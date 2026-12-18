@@ -16,7 +16,7 @@ describe('combat figure proportions', () => {
     expect(fighterVisualHeight(hero, true)).toBe(1.6);
     expect(fighterVisualHeight(foe, true)).toBe(1.86);
     expect(fighterVisualHeight({ ...foe, level: 21, rarity: 'Legendary' }, true)).toBe(1.86);
-    for (const [fighter, aspect] of [[hero, 512 / 555], [foe, 382 / 444]] as const) {
+    for (const [fighter, aspect] of [[hero, 473 / 481], [foe, 411 / 597]] as const) {
       const current = fighterPosition(fighters, fighter, true);
       const old = fighterPosition(fighters, fighter);
       expect(current.width / current.head).toBeCloseTo(aspect);

@@ -1,11 +1,17 @@
-# Combat illustré · Hall et Palier
+# Combat illustré · Figures du Palais
 
-Le lot ASTRA **Figures du Palais** fixe les silhouettes et leurs proportions : 89 fichiers contrôlés, 15 poses WebP. Seules les images de combat transparentes du dossier `art` entrent dans le jeu. Les planches PNG, le prototype, les portraits et les atlas d’exploration du lot ne remplacent pas les ressources canoniques.
+Le lot ASTRA **Palais-01-Edene** est la référence graphique. Les figurines de combat peintes du Palier sont utilisées dans toutes les salles, y compris les entraînements, sans changer le décor de chacune. Les bustes expressifs, médaillons et pleins pieds livrés sont réservés aux dialogues, menus, HUD et intertours. Les atlas de la carte, les animations de déplacement et les cinématiques existantes restent inchangés.
 
-Le registre [illustratedCombat.ts](../../apps/game-client/src/features/side-battle/illustratedCombat.ts) résout les clés de figurine, jamais le nom affiché. Les deux camps partagent une échelle en unités de scène ; le ratio peint détermine la largeur, et le pivot reste au centre bas. La projection des étiquettes et des cibles emploie la même géométrie. Le niveau et la rareté ne changent pas la taille.
+## Contrat graphique
 
-La scène Three.js et le repli SVG donnent priorité à une seule illustration animée par le déplacement de son ancrage, avec un seul substitut si nécessaire. Au repos, les silhouettes fixes ne se déforment pas. L’écriture du Tome et son pupitre restent séparés de ce registre. Les variantes ne doivent s’afficher que sur un déclencheur identifié du combat, au même ancrage que la pose neutre.
+- Déclarer la clé réellement émise par le moteur (et ses alias) dans [battleArtRegistry.ts](../../apps/game-client/src/features/side-battle/battleArtRegistry.ts). Puis enregistrer une illustration WebP transparente propre au combattant dans [illustratedCombat.ts](../../apps/game-client/src/features/side-battle/illustratedCombat.ts). Ne pas utiliser un portrait, un atlas de déplacement ni l’illustration d’un autre combattant. Des clés d’instances ou de rareté peuvent en revanche pointer vers une même identité (exemple : les mannequins de bois).
+- Respecter le camp, le ratio exact de l’image, les hauteurs relatives, et le pivot centre bas. Dessiner les alliés tournés vers la droite et les ennemis vers la gauche, sans miroir supplémentaire. Le niveau et la rareté ne changent pas la taille. Préserver la sélection et les ombres aux mêmes points d’ancrage.
+- Donner la priorité à une seule illustration à la fois, en Three.js comme en SVG. Les silhouettes restent stables à l’attente, avec une légère dérive des entités spectrales et un flottement particulier pour la Page. Le Tome Ouvert garde ses pièces et animations indépendantes : ne pas l’aplatir en carte fixe.
+- Les variantes ne s’affichent que sur un déclencheur du combattant concerné ; retour à la pose neutre après l’action. La Révérence du Majordome dispose d’un déclencheur de combat. La salutation de Him’Lit se déroule dans sa cinématique existante : sa pose d’accueil reste disponible, sans remplacer aujourd’hui la pose de combat neutre.
+- Le halo doré léger suit le contour de la silhouette au survol ou au ciblage. Les indications distinctes de garde, de menace, de rareté et de statut restent en place.
 
-Le halo du prototype correspond à `drop-shadow(0 0 5px #ffe192)`. Il suit le contour de la silhouette au survol ou au ciblage, sans réintroduire l’ancien contour posé au sol et sans remplacer les indications de menace ou de statut. Aucun de ces réglages ne pilote un choix du moteur.
+## Vérification d’un nouvel ajout
 
-Pour contrôler un prochain ajout : comparer les deux pièces, 16:9 et 21:9, deux instances de la même figure, une technique, un K.-O., la reprise de l’exploration et le rendu sans WebGL. Aucun contenu métier ne doit être ajouté par l’enregistrement d’un visuel.
+Le contrôle [combatIllustrationCoverage.test.ts](../../apps/game-client/src/features/side-battle/combatIllustrationCoverage.test.ts) relie les clés publiées à leurs illustrations. Il doit passer avant publication ; une identité inconnue est signalée dans la console du client, avec un secours visuel pour ne pas rendre une sauvegarde injouable. Ce secours ne vaut pas validation d’une nouvelle identité.
+
+Vérifier au moins deux scènes avec un changement de rang, deux instances de la même figure, une technique, un K.-O., la reprise de l’exploration et le rendu sans WebGL. Pour un dialogue, définir explicitement `neutral`, `pensive`, `alert` ou `reassuring` quand un buste correspondant est disponible. L’absence d’expression et les valeurs non reconnues reviennent au neutre du même personnage.

@@ -2,7 +2,8 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import PalaceDialogue from './PalaceDialogue.vue';
-import type { PalaceDialogueLine } from './palaceDialogue';
+import { palaceDialoguePortraits, palaceExpressionSources, type PalaceDialogueLine } from './palaceDialogue';
+import { preloadDialogueExpressions } from './dialoguePortraitPreload';
 import { heroPortraitForDefinition } from '../side-battle/heroPortraits';
 
 const first: PalaceDialogueLine = { speakerId: 'mane', text: 'PLACEHOLDER 01', expression: 'pensive', kind: 'thought' };
@@ -17,13 +18,13 @@ describe('L’Écho', () => {
     expect(view.find('[data-dialogue-previous]').exists()).toBe(false);
   });
 
-  it('keeps only the provided preceding line while switching full-body portrait', async () => {
+  it('keeps only the provided preceding line while switching painted expression', async () => {
     const view = mount(PalaceDialogue, { props: { line: first } });
-    expect(view.get('img').attributes('src')).toContain('mane-figure.webp');
+    expect(view.get('img').attributes('src')).toContain('mane-pensive.webp');
     await view.setProps({ line: second, previous: first });
     expect(view.get('[data-dialogue-previous]').text()).toContain(first.text);
     expect(view.get('[data-dialogue-active]').text()).toContain(second.text);
-    expect(view.get('img').attributes('src')).toContain('mina-figure.webp');
+    expect(view.get('img').attributes('src')).toContain('mina-neutral.webp');
     expect(view.findAll('img')).toHaveLength(1);
   });
 
@@ -31,10 +32,10 @@ describe('L’Écho', () => {
     expect(heroPortraitForDefinition('character.elise')?.face).toContain('elise-face.webp');
     const view = mount(PalaceDialogue, { props: { line: { speakerId: 'npc.himlit', text: 'PLACEHOLDER' } } });
     expect(view.get('[data-dialogue-active]').text()).toContain('Him’Lit');
-    expect(view.get('img').attributes('src')).toContain('himlit-figure.webp');
+    expect(view.get('img').attributes('src')).toContain('himlit-neutral.webp');
     await view.setProps({ line: { speakerId: 'npc.elise', text: 'PLACEHOLDER' } });
     expect(view.get('[data-dialogue-active]').text()).toContain('Élise');
-    expect(view.get('img').attributes('src')).toContain('elise-figure.webp');
+    expect(view.get('img').attributes('src')).toContain('elise-neutral.webp');
     view.unmount();
   });
 
@@ -54,6 +55,51 @@ describe('L’Écho', () => {
     expect(view.get('img').attributes('src')).toContain('majordome-figure.webp');
     await view.get('img').trigger('error');
     expect(view.find('img').exists()).toBe(false);
+  });
+
+  it.each([
+    ['character.player.self', 'porteur'],
+    ['character.mina', 'mina'],
+    ['character.thomas', 'thomas'],
+    ['character.mane', 'mane'],
+    ['character.elise', 'elise'],
+    ['canon.enemy.himlit.weakened', 'himlit'],
+  ])('resolves all four explicit expressions for %s and defaults to the same neutral face', (speakerId, file) => {
+    const line = { speakerId, text: 'PLACEHOLDER !?' };
+    for (const expression of ['neutral', 'pensive', 'alert', 'reassuring']) {
+      const expected = file + '-' + expression + '.webp';
+      expect(palaceDialoguePortraits({ ...line, expression })[0]).toContain(expected);
+      expect(palaceExpressionSources(speakerId).some(source => source.endsWith(expected))).toBe(true);
+    }
+    expect(palaceDialoguePortraits(line)[0]).toContain(file + '-neutral.webp');
+    expect(palaceDialoguePortraits({ ...line, expression: 'invalid' })[0]).toContain(file + '-neutral.webp');
+    expect(palaceExpressionSources(speakerId)).toHaveLength(4);
+  });
+
+  it('falls back from a painted expression to the same neutral expression, then the same figure', async () => {
+    const view = mount(PalaceDialogue, { props: { line: { ...second, expression: 'alert' } } });
+    expect(view.get('img').classes()).toContain('palace-echo__portrait--expression');
+    expect(view.get('img').attributes('src')).toContain('mina-alert.webp');
+    await view.get('img').trigger('error');
+    expect(view.get('img').classes()).toContain('palace-echo__portrait--expression');
+    expect(view.get('img').attributes('src')).toContain('mina-neutral.webp');
+    await view.get('img').trigger('error');
+    expect(view.get('img').classes()).not.toContain('palace-echo__portrait--expression');
+    expect(view.get('img').attributes('src')).toContain('mina-figure.webp');
+    view.unmount();
+  });
+
+  it('warms each speaker’s four variants once when a scene starts, regardless of aliases', () => {
+    const started: string[] = [];
+    vi.stubGlobal('Image', class {
+      set src(value: string) { started.push(value); }
+    });
+    try {
+      preloadDialogueExpressions(['character.thomas', 'npc.unknown']);
+      preloadDialogueExpressions(['thomas']);
+      expect(started).toEqual(palaceExpressionSources('character.thomas'));
+      expect(started).toHaveLength(4);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('lets narrative dialogue continue but has no focusable control for a combat bark', async () => {

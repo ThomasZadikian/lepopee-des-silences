@@ -38,14 +38,13 @@ type Rig = {
 };
 
 export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void,
-  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean; diorama?: boolean; palier?: boolean; illustratedRoom?: boolean }) {
+  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean; diorama?: boolean; palier?: boolean }) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
   const scene = new Scene();
   const units = new Scene();
   const foreground = new Scene();
   const lifted = new Set<string>();
-  const illustratedRoom = Boolean(room?.illustratedRoom);
   const camera = new PerspectiveCamera(fieldOfView(16 / 9), 16 / 9, .1, 55);
   const art = makeConstellationArt();
   const island = room?.island ? createIslandBattleStage(room.doors) : undefined;
@@ -76,11 +75,11 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     for (const rig of figures.values()) syncSprite(rig);
     render();
   }) : undefined;
-  const palierArt = illustratedRoom || room?.palier ? createPalierCombatFigures(() => {
+  const palierArt = createPalierCombatFigures(() => {
     if (disposed) return;
     for (const rig of figures.values()) syncSprite(rig);
     render();
-  }) : undefined;
+  });
   type IllustratedPose = { id: string; pose: BattleIllustrationPose };
   let illustratedPose: IllustratedPose | null = null;
   function syncSprite(rig: Rig) {
@@ -96,17 +95,15 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
           ? illustratedPose.pose : undefined);
       syncSprite(rig);
     }
-    if (illustratedRoom) {
-      const shown = fighters.flatMap(fighter => {
-        const visual = figures.get(fighter.id)?.palierVisual;
-        return fighter.hp && visual?.kind === 'illustration' && visual.ready()
-          ? [`${fighter.id}:${visual.card.userData.pose ?? fighter.figure}`] : [];
-      });
-      canvas.dataset.combatFigures = shown.join(' ');
-      if (highlighted && figures.get(highlighted.id)?.palierVisual?.ready() && !muted.has(highlighted.id)) {
-        canvas.dataset.combatFocus = highlighted.id;
-      } else delete canvas.dataset.combatFocus;
-    }
+    const shown = fighters.flatMap(fighter => {
+      const visual = figures.get(fighter.id)?.palierVisual;
+      return fighter.hp && visual?.kind === 'illustration' && visual.ready()
+        ? [`${fighter.id}:${visual.card.userData.pose ?? fighter.figure}`] : [];
+    });
+    canvas.dataset.combatFigures = shown.join(' ');
+    if (highlighted && figures.get(highlighted.id)?.palierVisual?.ready() && !muted.has(highlighted.id)) {
+      canvas.dataset.combatFocus = highlighted.id;
+    } else delete canvas.dataset.combatFocus;
   }
   const tone = createFigureTone();
   const rearProtection = createRearProtectionOutline();
@@ -148,7 +145,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
 
   function render() {
     if (disposed) return;
-    if (illustratedRoom) syncIllustratedPoses();
+    syncIllustratedPoses();
     const now = performance.now();
     if (floorCracks.group.visible) floorCracks.pulse(now, idle);
     if (diorama && !illustratedHall) {
@@ -195,12 +192,12 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     hall?.setCandlesLit(candlesLit);
     render();
   }
-  function project(offsets?: StageOffsets, now?: number) { onAnchors(projectFormation(fighters, camera.aspect, offsets, now, illustratedRoom)); }
+  function project(offsets?: StageOffsets, now?: number) { onAnchors(projectFormation(fighters, camera.aspect, offsets, now, true)); }
   function configureCamera() {
     const { height, distanceZ, aim } = battleCameraFor(fighters);
     camera.position.set(0, height, distanceZ);
     camera.lookAt(0, aim, 0);
-    camera.fov = fieldOfView(camera.aspect, fighters, illustratedRoom);
+    camera.fov = fieldOfView(camera.aspect, fighters, true);
     camera.updateMatrixWorld();
     camera.updateProjectionMatrix();
   }
@@ -212,7 +209,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     configureCamera();
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
     renderer.setPixelRatio(pixelRatio);
-    palierArt?.setPixelRatio(pixelRatio);
+    palierArt.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     rearProtection.resize(width, height);
     project();
@@ -228,7 +225,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     const opening = motion && openingAt !== null ? now - openingAt : null;
     const active = motion && opening === null ? action : undefined;
     const progress = active ? motionCueProgress(active.action, now - active.start) : 1;
-    const interpose = motion ? counterGuardOffset(fighters, counterGuard.sample(now), illustratedRoom) : undefined;
+    const interpose = motion ? counterGuardOffset(fighters, counterGuard.sample(now), true) : undefined;
     const shifting = motion ? sampleFormationMotion(movingFormation, now) : {};
     const front = new Set(foregroundFighterIds(progress < 1 || keepsMotionPose(active?.action) ? active?.action : null, interpose?.id));
     for (const id of lifted) {
@@ -246,7 +243,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     const source = active && fighters.find(f => f.id === active.action.actor);
     const target = active && fighters.find(f => f.id === active.action.target);
     function visualPosition(fighter: Fighter) {
-      const world = fighterPosition(fighters, fighter, illustratedRoom);
+      const world = fighterPosition(fighters, fighter, true);
       const base = { ...world, ...himlitDuelPosition(fighter, world.x, world.z, now) };
       return interpose?.id === fighter.id
         ? { ...base, x: base.x + interpose.x, z: base.z + interpose.z }
@@ -367,25 +364,25 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     if (room?.palier) {
       canvas.dataset.palierFoes = fighters.filter(fighter => fighter.hp && palierEnemyVisual(fighter.figure))
         .map(fighter => fighter.figure).join(' ');
-      if (fighters.some(fighter => fighter.hp && fighter.figure === TOME_FIGURE)) {
-        canvas.dataset.palierTome = tomeCue?.tomeAction ?? 'face';
-      } else delete canvas.dataset.palierTome;
     }
+    if (fighters.some(fighter => fighter.hp && fighter.side === 'enemy' && fighter.figure === TOME_FIGURE)) {
+      canvas.dataset.palierTome = tomeCue?.tomeAction ?? 'face';
+    } else delete canvas.dataset.palierTome;
     for (const fighter of fighters) {
       const existing = figures.get(fighter.id);
       if (existing) {
         existing.setProtectionAura(hasAllyProtectionAura(fighter));
         continue;
       }
-      const { scale } = fighterPosition(fighters, fighter, illustratedRoom);
+      const { scale } = fighterPosition(fighters, fighter, true);
       const model = art.figure(fighter.figure);
       const root = new Group();
       root.add(model);
       const spriteKey = characterSpriteFor(fighter, allowSprites);
       const head = battleFigureMetrics(fighter.figure, fighter.side).head;
-      const isTome = Boolean(room?.palier && fighter.side === 'enemy' && fighter.figure === TOME_FIGURE);
-      const illustration = illustratedRoom ? fighterIllustration(fighter) : undefined;
-      const palierVisual = illustration || isTome ? palierArt?.make(fighter.figure, fighter.side, head, isTome) : undefined;
+      const isTome = fighter.side === 'enemy' && fighter.figure === TOME_FIGURE;
+      const illustration = fighterIllustration(fighter);
+      const palierVisual = illustration || isTome ? palierArt.make(fighter.figure, fighter.side, head, isTome) : undefined;
       const sprite = !palierVisual && spriteKey
         ? spriteArt?.make(spriteKey, head, combatSpriteView(fighter.side, false)) : undefined;
       if (palierVisual) root.add(palierVisual.card);
@@ -450,7 +447,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   }
 
   function setIllustratedPose(next: IllustratedPose | null) {
-    if (!illustratedRoom || (next?.id === illustratedPose?.id && next?.pose === illustratedPose?.pose)) return;
+    if (next?.id === illustratedPose?.id && next?.pose === illustratedPose?.pose) return;
     illustratedPose = next;
     render();
   }
@@ -474,7 +471,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     canvas.remove();
     tone.dispose();
     spriteArt?.dispose();
-    palierArt?.dispose();
+    palierArt.dispose();
     rearProtection.dispose();
     floorCracks.dispose();
     lights?.dispose();

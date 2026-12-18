@@ -183,8 +183,7 @@ Un geste générique de base dure 640 ms. Les sorts animés durent 30 % de plus 
 intercepteur passent devant le décor et les combattants inactifs pendant le
 geste, sans changer de rang. Les tracés et chiffres d’impact restent au premier
 plan dans la scène. Les menus et verdicts restent utilisables.
-Le rendu est procédural. Les éléments d’exploration et les rangs réels ne
-se déplacent pas avec les silhouettes.
+Les silhouettes de combat sont illustrées selon la direction peinte du Palier, dans toutes les salles et en entraînement. Le Tome Ouvert conserve ses pièces animées. Les effets et déplacements de présentation restent indépendants des illustrations ; les éléments d’exploration et les rangs réels ne se déplacent pas avec les silhouettes. Voir le [contrat des figures illustrées](../reference/combat-illustre.md).
 
 Une Contre-garde présente d’abord la cible choisie par l’ennemi, puis déplace
 visuellement le Porteur sur la trajectoire avant l’impact. Le Porteur encaisse

@@ -33,8 +33,8 @@ export function fighterVisualHeight(fighter: Fighter, illustrated = false) {
 // Natural alpha-cropped WebP frame aspect ratios. The SVG fallback is measured
 // from its viewBox. These dimensions apply only to the introduction.
 const portraitAspects: Readonly<Record<string, number>> = {
-  porteur: 235 / 512, thomas: 346 / 512, 'mane-canon': 344 / 512, mina: 423 / 512,
-  himlit: 332 / 512, majordome: 316 / 512, 'porteur-plateau': 493 / 512, 'veilleur-tapis': 502 / 512,
+  porteur: 478 / 1006, thomas: 495 / 1006, 'mane-canon': 376 / 1017, mina: 459 / 983,
+  'elise-canon': 472 / 1013, himlit: 454 / 1005, majordome: 316 / 512, 'porteur-plateau': 493 / 512, 'veilleur-tapis': 502 / 512,
   'veilleur-lanterne': 502 / 512, 'sentinelle-seuil': 512 / 490,
   'copiste-aveugle': 716 / 1024, 'page-inachevee': 500 / 1024, 'echo-politesse': 500 / 1024, 'tome-ouvert': 709 / 1024,
 };

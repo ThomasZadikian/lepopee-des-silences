@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import passageUrl from '../../../assets/cinematics/room-passage.mp4?url';
 import openingUrl from '../../../assets/cinematics/palace-opening.mp4?url';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
+import { preloadDialogueExpressions } from '../../dialogue/dialoguePortraitPreload';
 import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import { hallHimlitDialogue, hallHimlitOutroDialogue, hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
 import { chooseHallRestScene, HALL_REST_MEDIA_REVISION } from './hallRestScenes';
@@ -42,6 +43,9 @@ const clip = computed(() => {
   };
   return videos[props.variant === 'rest' ? 'passage' : props.variant];
 });
+watch(clip, ({ cues }) => {
+  preloadDialogueExpressions(cues.flatMap(cue => cue.lines.map(line => line.speakerId)));
+}, { immediate: true });
 const finishesBlack = computed(() => props.variant === 'rest' || props.variant === 'treasure' || props.variant === 'hall-himlit-outro');
 
 const remember = usePalaceDialogueHistory()?.conversation(() => props.roomNumber

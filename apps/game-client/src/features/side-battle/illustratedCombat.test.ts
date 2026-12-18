@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fighterIllustration, illustratedCombat, illustratedFootPivot } from './illustratedCombat';
+import { battleArtMissing, fighterIllustration, illustratedCombat, illustratedFootPivot } from './illustratedCombat';
 
 describe('the illustrated battle cast', () => {
   it('resolves the four heroes and nine enemies without borrowing a portrait or a map sprite', () => {
@@ -19,6 +19,13 @@ describe('the illustrated battle cast', () => {
     expect(illustratedFootPivot).toEqual([.5, 1]);
   });
 
+  it('reports an unmapped source identity without mistaking the animated Tome for missing art', () => {
+    expect(battleArtMissing({ figure: 'porteur', side: 'ally', sourceKey: 'fixture.hero.unknown' })).toBe(true);
+    expect(battleArtMissing({ figure: 'unknown-enemy', side: 'enemy', sourceKey: 'canon.enemy.future' })).toBe(true);
+    expect(battleArtMissing({ figure: 'tome-ouvert', side: 'enemy', sourceKey: 'boss.tome-ouvert' })).toBe(false);
+    expect(battleArtMissing({ figure: 'porteur', side: 'ally', sourceKey: 'player.self' })).toBe(false);
+  });
+
   it('keeps waiting postures stable, and lets only the pose owner swap to a special frame', () => {
     expect(illustratedCombat('mina')?.idle).toBe('still');
     expect(illustratedCombat('copiste-aveugle')?.idle).toBe('still');
@@ -26,7 +33,7 @@ describe('the illustrated battle cast', () => {
     expect(illustratedCombat('page-inachevee')?.idle).toBe('flutter');
     expect(illustratedCombat('majordome', 'enemy', 'majordome-reverence')?.combatUrl)
       .toContain('/art/majordome-reverence.webp');
-    expect(illustratedCombat('himlit', 'enemy', 'himlit-accueil')?.aspect).toBe(511 / 617);
+    expect(illustratedCombat('himlit', 'enemy', 'himlit-accueil')?.aspect).toBe(578 / 572);
     expect(illustratedCombat('mina', 'ally', 'himlit-accueil')).toBe(illustratedCombat('mina'));
   });
 });

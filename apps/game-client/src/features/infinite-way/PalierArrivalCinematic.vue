@@ -7,6 +7,7 @@ import porteur from '../../assets/hero-portraits/porteur-figure.webp';
 import mina from '../../assets/hero-portraits/mina-figure.webp';
 import thomas from '../../assets/hero-portraits/thomas-figure.webp';
 import mane from '../../assets/hero-portraits/mane-figure.webp';
+import { preloadDialogueExpressions } from '../dialogue/dialoguePortraitPreload';
 import { PALIER_ARRIVAL_TEXT, palierArrivalMarks, samplePalierArrival } from './palierArrivalTiming';
 import type { createPalierArrivalScene } from './palierArrivalScene';
 
@@ -103,6 +104,7 @@ watch(() => props.motion, value => {
 });
 
 onMounted(() => {
+  preloadDialogueExpressions(['porteur', 'mina', 'thomas', 'mane-canon']);
   mounted = true;
   osPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   osPreference?.addEventListener?.('change', onOsChange);

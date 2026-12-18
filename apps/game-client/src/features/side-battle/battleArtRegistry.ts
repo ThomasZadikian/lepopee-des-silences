@@ -3,6 +3,7 @@ type Metrics = { scale: number; head: number; width: number };
 
 const allies = new Map([
   ['character.player.self', 'porteur'],
+  ['player.self', 'porteur'],
   ['archetype.porteur', 'porteur'],
   ['character.thomas', 'thomas'],
   ['character.mane', 'mane-canon'],
@@ -38,6 +39,17 @@ const enemies = new Map([
   ['developer.enemy.training-dummy', 'training-dummy'],
   ['developer.enemy.training-warden', 'training-warden'],
   ['developer.enemy.rare-training-dummy', 'training-dummy'],
+  // The scenario identities are independent of catalogue mannequin templates.
+  ['developer.training.instructor', 'training-instructor'],
+  ['developer.training.archer', 'training-archer'],
+  ['developer.training.mage', 'training-mage'],
+  ['developer.training.rank-1', 'training-rank-1'],
+  ['developer.training.rank-2', 'training-rank-2'],
+  ['developer.training.rank-3', 'training-rank-3'],
+  ['developer.training.sweep', 'training-sweep'],
+  ['developer.training.sword', 'training-sword'],
+  ['developer.training.claw', 'training-claw'],
+  ['developer.training.fist', 'training-fist'],
 ]);
 
 export function knownAllyFigure(sourceKey: string | null | undefined) {

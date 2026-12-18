@@ -16,6 +16,7 @@ import BattleOpeningCard from './BattleOpeningCard.vue';
 import HimlitRewriteEffect from './HimlitRewriteEffect.vue';
 import { rewriteCrossMs } from './himlitDuel';
 import ImportantBattleDialogue from './ImportantBattleDialogue.vue';
+import { preloadDialogueExpressions } from '../dialogue/dialoguePortraitPreload';
 import { usePalaceDialogueHistory } from '../dialogue/dialogueHistory';
 import BattleAtmosphere from './BattleAtmosphere.vue';
 import BattleResourceBars from './BattleResourceBars.vue';
@@ -63,7 +64,7 @@ import IslandScenerySvg from '../infinite-way/IslandScenerySvg.vue';
 import HallCombatBackdrop from './HallCombatBackdrop.vue';
 import PalierTomeFrame from './PalierTomeFrame.vue';
 import { PALIER_ROOM_KEY, palierCombatBackdropUrl, palierEnemyVisual, TOME_FIGURE } from './palierCombatArt';
-import { fighterIllustration, illustratedCombat, type BattleIllustrationPose } from './illustratedCombat';
+import { battleArtMissing, fighterIllustration, illustratedCombat, type BattleIllustrationPose } from './illustratedCombat';
 import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import type { RoomDto } from '../runs/types/runTypes';
 import type { createSideBattleScene } from './scene';
@@ -74,7 +75,8 @@ const illustratedHall = ref(false);
 watch(sharedHall, () => { illustratedHall.value = false; });
 const sharedDiorama = computed(() => sharedHall.value && hallDioramaEnabled());
 const sharedPalier = computed(() => props.room?.catalogRoomKey === PALIER_ROOM_KEY);
-const illustratedRoom = computed(() => sharedHall.value || sharedPalier.value);
+// The cast is shared by every stage; room keys select only the scenery.
+const illustratedRoom = true;
 const sharedIsland = computed(() => isDeveloperIslandRoom(props.room?.catalogRoomKey));
 const stageDoors = computed(() => hallDoorAnchors(props.room?.nodes ?? []));
 const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped']; sceneReady: []; scriptedDefeat: [] }>();
@@ -130,6 +132,10 @@ const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value, tru
   () => motionEnabled.value && (typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
 const sconcesExtinguished = computed(() => live.hallSconcesExtinguished?.value ?? !!props.room?.hallSconcesExtinguished);
 const battle = live.battle;
+const dialogueCast = computed(() => [...new Set(battle.value.fighters.map(fighter => fighter.figure))].sort().join(','));
+watch(dialogueCast, cast => {
+  if (cast) preloadDialogueExpressions(cast.split(','));
+}, { immediate: true });
 const damageMeter = computed(() => live.damageMeter?.value ?? null);
 const damageMeterContext = computed(() => live.damageMeterContext?.value ?? undefined);
 const damageMeterOpen = ref(false);
@@ -272,9 +278,31 @@ function tooltipSide(id: string) {
 
 // Keep the full replay roster for impact coordinates and rules; only living units have a world figure.
 const sceneFighters = computed(() => battle.value.fighters.filter(unit => unit.hp > 0));
+const warnedArt = new Set<string>();
+watch(sceneFighters, fighters => {
+  for (const fighter of fighters) {
+    if (!fighter.sourceKey || !battleArtMissing(fighter) || warnedArt.has(fighter.sourceKey)) continue;
+    warnedArt.add(fighter.sourceKey);
+    console.warn('[Combat illustré] Illustration manquante :', fighter.sourceKey, fighter.side, fighter.figure);
+  }
+}, { immediate: true });
+// Warm SVG variant images along with their owners regardless of the scenery.
+const warmedPoses = new Set<string>();
+watch(sceneFighters, fighters => {
+  if (typeof Image === 'undefined') return;
+  for (const [figure, pose] of [['majordome', 'majordome-reverence'], ['himlit', 'himlit-accueil']] as const) {
+    if (!fighters.some(fighter => fighter.figure === figure && fighter.side === 'enemy')) continue;
+    const url = illustratedCombat(figure, 'enemy', pose)?.combatUrl;
+    if (!url || warmedPoses.has(url)) continue;
+    warmedPoses.add(url);
+    const image = new Image();
+    image.src = url;
+    void image.decode?.().catch(() => {});
+  }
+}, { immediate: true });
 const visibleFrames = computed(() => battle.value.fighters.filter(unit => unit.side === 'ally' || unit.hp > 0));
-const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value, undefined, undefined, illustratedRoom.value));
-const lanes = computed(() => projectRankLanes(aspect.value, battle.value.fighters, illustratedRoom.value));
+const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value, undefined, undefined, illustratedRoom));
+const lanes = computed(() => projectRankLanes(aspect.value, battle.value.fighters, illustratedRoom));
 const sentinelFracture = computed(() => live.sentinelFracture?.value ?? null);
 const markedRanks = computed(() => new Set((live.sentinelSeals?.value ?? []).flatMap(seal => seal.ranks)));
 const safeRanks = computed(() => new Set((live.sentinelSeals?.value ?? []).flatMap(seal => seal.safeRank ? [seal.safeRank] : [])));
@@ -289,11 +317,11 @@ const sealAnnouncement = computed(() => {
 const poseSerial = ref(0);
 const sprites = characterSpritesEnabled();
 const spriteKey = (fighter: Fighter) => characterSpriteFor(fighter, sprites);
-const palierTome = (fighter: Fighter) => sharedPalier.value && fighter.side === 'enemy' && fighter.figure === TOME_FIGURE;
+const palierTome = (fighter: Fighter) => fighter.side === 'enemy' && fighter.figure === TOME_FIGURE;
 const palierCreature = (fighter: Fighter) => sharedPalier.value && fighter.side === 'enemy' && !!palierEnemyVisual(fighter.figure);
 const illustrationPose = computed<{ id: string; pose: BattleIllustrationPose } | null>(() => {
   const cue = announcement.value;
-  if (!sharedHall.value || !cue || livePose.value?.actor !== cue.actorId || !(cue.phase === 'cast' || cue.phase === 'impact'))
+  if (!cue || livePose.value?.actor !== cue.actorId || !(cue.phase === 'cast' || cue.phase === 'impact'))
     return null;
   const source = battle.value.fighters.find(fighter => fighter.id === cue.actorId);
   if (source?.figure === 'majordome' && source.side === 'enemy'
@@ -305,7 +333,6 @@ const illustrationPose = computed<{ id: string; pose: BattleIllustrationPose } |
   return null;
 });
 const illustrationCards = computed(() => {
-  if (!illustratedRoom.value) return new Map<string, NonNullable<ReturnType<typeof fighterIllustration>>>();
   const pose = illustrationPose.value;
   return new Map(sceneFighters.value.flatMap(fighter => {
     const variant = pose?.id === fighter.id ? fighterIllustration(fighter, pose.pose) : undefined;
@@ -367,7 +394,7 @@ const svgPose = computed(() => {
   const now = svgClock.value;
   return hasScene.value || !motionEnabled.value || !now ? undefined
     : projectActionFrame(battle.value.fighters, aspect.value, livePose.value,
-      motionCueProgress(livePose.value, now - beganAt), svgCounterGuard.sample(now), now, sampleFormationMotion(svgFormation, now), illustratedRoom.value);
+      motionCueProgress(livePose.value, now - beganAt), svgCounterGuard.sample(now), now, sampleFormationMotion(svgFormation, now), illustratedRoom);
 });
 const svgForeground = computed(() => {
   if (!svgPose.value) return [];
@@ -516,8 +543,8 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   const previousRank = cue.kind === 'heroic-accent' ? cue.previousRank : undefined;
   const trailFrom = sourceId ? fallback.value[sourceId]
     : previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId
-      ? { ...unit, rank: previousRank } : unit), aspect.value, undefined, undefined, illustratedRoom.value)[cue.anchorId] : undefined;
-  const groundWave = cue.kind === 'judgement' ? projectSpellGroundWave(battle.value.fighters, aspect.value, cue.anchorId, illustratedRoom.value) : undefined;
+      ? { ...unit, rank: previousRank } : unit), aspect.value, undefined, undefined, illustratedRoom)[cue.anchorId] : undefined;
+  const groundWave = cue.kind === 'judgement' ? projectSpellGroundWave(battle.value.fighters, aspect.value, cue.anchorId, illustratedRoom) : undefined;
   const reader = cue.kind === 'analyst-reading' ? fallback.value[cue.readerId] : undefined;
   return point ? [{ cue, point, row, trailFrom, groundWave, reader }] : [];
 }));
@@ -526,7 +553,7 @@ const castFootprint = computed(() => {
   if (!cue?.spellFootprint || cue.flurryChain === 'middle' || cue.flurryChain === 'closing' || cue.riposteChain === 'closing') return;
   if (live.talentStageCues?.value?.some(effect => effect.kind === 'judgement')) return;
   const tone = cue.spellFootprint;
-  const projection = projectSpellFootprint(battle.value.fighters, aspect.value, cue.actor, spellFootprintStyle[tone].shape, 1.15, illustratedRoom.value);
+  const projection = projectSpellFootprint(battle.value.fighters, aspect.value, cue.actor, spellFootprintStyle[tone].shape, 1.15, illustratedRoom);
   if (projection) return { tone, projection, duration: (cue.timing?.contactMs ?? 450) + 145 };
 });
 const impactFootprints = computed(() => {
@@ -556,7 +583,7 @@ const impactFootprints = computed(() => {
     const rapid = cue?.flurryChain || cue?.riposteChain || ['spin-hit', 'spin-last'].some(motion => motion === cue?.motion);
     const strength = impact.quality?.critical ? 1.23 : impact.quality?.affinity === 'Resistant' ? .85 : 1;
     const projection = projectSpellFootprint(battle.value.fighters, aspect.value, impact.targetId,
-      spellFootprintStyle[tone].shape, (rapid ? .92 : 1.52) * strength, illustratedRoom.value);
+      spellFootprintStyle[tone].shape, (rapid ? .92 : 1.52) * strength, illustratedRoom);
     return projection ? [{ key: `${feedback.id}:${impact.targetId}`, projection, tone, duration: rapid ? 360 : 825 }] : [];
   });
 });
@@ -761,7 +788,7 @@ const bondRankTargets = computed(() => {
 const stageHighlight = computed(() => {
   const subject = availableTargets.value.find(fighter => fighter.id === activeStageTarget.value);
   if (subject) return { id: subject.id, side: subject.side };
-  if (!illustratedRoom.value || resolvingAction.value || livePose.value || entering.value || verdict.value) return null;
+  if (resolvingAction.value || livePose.value || entering.value || verdict.value) return null;
   const id = pickedEnemy.value ?? (canInspect.value ? inspectionId.value ?? inspectedHover.value : null);
   const enemy = id && sceneFighters.value.find(fighter => fighter.id === id && isIllustratedEnemy(fighter));
   return enemy ? { id: enemy.id, side: enemy.side } : null;
@@ -996,14 +1023,6 @@ onMounted(async () => {
   reduceMotion?.addEventListener?.('change', syncReducedMotion);
   dialog.value?.showModal();
   emit('sceneReady');
-  if (sharedHall.value) {
-    // Both neutral and alternate files are baked at native resolution. Warm
-    // the browser's decode/cache before any brief cast replay may show them.
-    for (const [figure, pose] of [['majordome', 'majordome-reverence'], ['himlit', 'himlit-accueil']] as const) {
-      const url = illustratedCombat(figure, 'enemy', pose)?.combatUrl;
-      if (url) { const image = new Image(); image.src = url; void image.decode?.().catch(() => {}); }
-    }
-  }
   const host = stage.value;
   const hud = dialog.value?.querySelector('.hud');
   if (host?.clientWidth && host.clientHeight) {
@@ -1030,7 +1049,7 @@ onMounted(async () => {
     scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; },
       (sharedHall.value || sharedIsland.value || sharedPalier.value) ? { doors: stageDoors.value,
         sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value,
-        diorama: sharedDiorama.value, palier: sharedPalier.value, illustratedRoom: illustratedRoom.value } : undefined);
+        diorama: sharedDiorama.value, palier: sharedPalier.value } : undefined);
     scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value, entering.value);
     scene.setPendingSeals(entering.value ? new Set() : markedRanks.value);
     scene.setUnavailable(unavailableIds.value);
@@ -1529,7 +1548,12 @@ onBeforeUnmount(() => {
 .stage { position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at 63% 31%,#99eed2 0,#32b8b2 32%,#0a6a83 70%,#1b4e74) }
 .stage[data-room-art='shared-hall']{background:#24212f}
 .stage[data-room-art='shared-hall-diorama']{background:#191126}
-.side-battle:has(.stage[data-room-art='palier-archives']) { background:#080609 }
+/* The 2:1 backdrop is centered. Keep outer controls above the party band,
+   which sits inside that stage rather than at the viewport bottom. */
+.side-battle:has(.stage[data-room-art='palier-archives']) {
+  background:#080609;
+  --arena-bottom-inset:max(0px, calc(50dvh - 25vw));
+}
 .stage[data-room-art='palier-archives'] {
   inset:50% auto auto 50%; width:min(100%, 200dvh); height:min(100dvh, 50vw); translate:-50% -50%;
   background:#080609;
@@ -1791,7 +1815,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .turn-menu {
   --frame:var(--gold); --surface:var(--combat-panel);
   position:absolute; z-index:4; box-sizing:border-box; left:50%; translate:-50% 0;
-  bottom:calc(var(--party-height) + 10px); width:max-content; max-width:min(760px,54vw);
+  bottom:calc(var(--party-height) + var(--arena-bottom-inset, 0px) + 10px); width:max-content; max-width:min(760px,54vw);
   max-height:40dvh; overflow:auto; padding:7px; color:var(--combat-ink);
   background:var(--surface); border:1px solid var(--combat-edge); border-radius:5px;
   box-shadow:0 10px 24px #0806118c;
@@ -1915,12 +1939,12 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 .fighter[data-side='enemy'].current { box-shadow:none; border-color:transparent; }
 .fighter[data-side='enemy'] > strong { font:400 clamp(11px,1.13vw,18px)/1.1 Georgia,serif; }
 .fighter[data-side='enemy'] .fighter-meta { font-size:9px; }
-.ally-inspection { position:absolute; z-index:8; left:clamp(12px,3vw,54px); bottom:calc(var(--party-height) + 10px);
+.ally-inspection { position:absolute; z-index:8; left:clamp(12px,3vw,54px); bottom:calc(var(--party-height) + var(--arena-bottom-inset, 0px) + 10px);
   width:min(330px,90vw); padding:18px; color:var(--combat-ink); background:var(--combat-panel); border:1px solid #cba161; border-radius:4px; }
 .ally-inspection h3 { margin:.3em 0; font:400 27px Georgia,serif; }
 .ally-inspection small { color:#f1ce96; }
 .ally-inspection button { float:right; }
-.hud { bottom:calc(var(--party-height) + 10px); right:clamp(8px,1.4vw,25px); width:min(320px,22vw); }
+.hud { bottom:calc(var(--party-height) + var(--arena-bottom-inset, 0px) + 10px); right:clamp(8px,1.4vw,25px); width:min(320px,22vw); }
 .side-battle[data-result] .hud { bottom:14px; }
 .hud :deep(.battle-journal),.hud .journal-meter {
   background:var(--combat-panel); border:1px solid var(--combat-edge); border-radius:4px; color:var(--combat-ink); }
@@ -2027,6 +2051,6 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 @media (max-width:950px) { .action-banner { top:clamp(110px,21dvh,153px); } }
 @media (max-width:760px) {
   .turn-menu { max-width:calc(100% - 24px); }
-  .hud { bottom:calc(var(--party-height) + min(32dvh,148px)); width:min(235px,36vw); }
+  .hud { bottom:calc(var(--party-height) + var(--arena-bottom-inset, 0px) + min(32dvh,148px)); width:min(235px,36vw); }
 }
 </style>

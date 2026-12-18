@@ -8,8 +8,9 @@ import type { Battle, BattlePose } from './battle';
 const spy = vi.hoisted(() => ({
   render: vi.fn(), depth: vi.fn(), size: vi.fn(), pixelRatio: vi.fn(), rendererDispose: vi.fn(),
   decorate: vi.fn(), dim: vi.fn(), disposeDecor: vi.fn(), changeCandle: vi.fn(),
-  lights: vi.fn(), spriteRefresh: undefined as (() => void) | undefined,
-  spriteReady: true, sprites: [] as { face: ReturnType<typeof vi.fn>; tone: ReturnType<typeof vi.fn>; protect: ReturnType<typeof vi.fn> }[],
+  lights: vi.fn(),
+  cardReady: true, cardRefresh: undefined as (() => void) | undefined,
+  cards: [] as { tone: ReturnType<typeof vi.fn>; protect: ReturnType<typeof vi.fn>; setPose: ReturnType<typeof vi.fn> }[],
 }));
 vi.mock('three', async original => ({
   ...await original<typeof import('three')>(),
@@ -42,16 +43,20 @@ vi.mock('../infinite-way/hallCandlelight', () => ({
   makeHallCandlelight: () => ({ scene: new Scene(), update: spy.lights, dispose: spy.dim }),
 }));
 vi.mock('./characterSpriteArt', () => ({
-  createCharacterSpriteArt: (notify: () => void) => {
-    spy.spriteRefresh = notify;
+  createCharacterSpriteArt: () => ({ make: vi.fn(), dispose: vi.fn() }),
+}));
+vi.mock('./palierCombatFigures', () => ({
+  createPalierCombatFigures: (notify: () => void) => {
+    spy.cardRefresh = notify;
     return {
       make(key: string) {
         const card = new Group();
-        card.name = 'sprite:' + key;
-        const entry = { card, ready: () => spy.spriteReady, face: vi.fn(), tone: vi.fn(), protect: vi.fn() };
-        spy.sprites.push(entry);
+        card.name = 'illustration:' + key;
+        const entry = { kind: 'illustration', card, ready: () => spy.cardReady, tone: vi.fn(), protect: vi.fn(), setPose: vi.fn() };
+        spy.cards.push(entry);
         return entry;
       },
+      setPixelRatio: vi.fn(),
       dispose: vi.fn(),
     };
   },
@@ -82,9 +87,9 @@ const releases: Array<() => void> = [];
 beforeEach(() => {
   vi.clearAllMocks();
   now = 100;
-  spy.spriteReady = true;
-  spy.sprites = [];
-  spy.spriteRefresh = undefined;
+  spy.cardReady = true;
+  spy.cards = [];
+  spy.cardRefresh = undefined;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   vi.stubGlobal('requestAnimationFrame', (call: FrameRequestCallback) => { raf = call; return 1; });
   vi.stubGlobal('cancelAnimationFrame', () => { raf = undefined; });
@@ -131,7 +136,7 @@ describe('combat renderer boundaries', () => {
       const battle = makeBattleFixture();
       scene.update(battle, true);
       expect(find(group)?.visible).toBe(true);
-      expect(find('sprite:porteur')?.visible).toBe(true);
+      expect(find('illustration:porteur')?.visible).toBe(true);
       const initial = project.mock.lastCall?.[0];
       expect(initial.watcher.x).toBeGreaterThan(initial.pilgrim.x);
       expect(spy.size).toHaveBeenLastCalledWith(1280, 720, false);
@@ -157,8 +162,8 @@ describe('combat renderer boundaries', () => {
       scene.setTargetHighlight(null);
       scene.setTargetHighlight(null);
       scene.setUnavailable([]);
-      expect(spy.sprites.some(sprite => sprite.tone.mock.calls.some(args => args[0] === true))).toBe(true);
-      expect(spy.sprites.some(sprite => sprite.tone.mock.calls.some(args => args[1] === 'ally'))).toBe(true);
+      expect(spy.cards.some(sprite => sprite.tone.mock.calls.some(args => args[0] === true))).toBe(true);
+      expect(spy.cards.some(sprite => sprite.tone.mock.calls.some(args => args[1] === 'ally'))).toBe(true);
 
       resize();
       const lostEvent = new Event('webglcontextlost', { cancelable: true });
@@ -167,7 +172,7 @@ describe('combat renderer boundaries', () => {
       expect(lost).toHaveBeenCalledOnce();
       dispose();
       resize();
-      spy.spriteRefresh?.();
+      spy.cardRefresh?.();
       expect(host.childElementCount).toBe(0);
       expect(spy.rendererDispose).toHaveBeenCalledOnce();
     },
@@ -188,14 +193,14 @@ describe('combat renderer boundaries', () => {
     advance(160);
     advance(450);
     expect(project.mock.lastCall?.[0].pilgrim.x).toBeLessThan(before.pilgrim.x);
-    expect(spy.sprites.some(sprite => sprite.protect.mock.calls.some(args => args[0] === true))).toBe(true);
+    expect(spy.cards.some(sprite => sprite.protect.mock.calls.some(args => args[0] === true))).toBe(true);
     scene.update({ ...changed, fighters: changed.fighters.filter(f => f.id !== 'clay') }, false);
     scene.update(battle, false);
     expect(find('model:clay')?.parent?.visible).toBe(true);
-    spy.spriteReady = false;
-    spy.spriteRefresh?.();
+    spy.cardReady = false;
+    spy.cardRefresh?.();
     expect(find('model:porteur')?.visible).toBe(true);
-    expect(find('sprite:porteur')?.visible).toBe(false);
+    expect(find('illustration:porteur')?.visible).toBe(false);
   });
 
   it.each([
@@ -222,6 +227,18 @@ describe('combat renderer boundaries', () => {
     expect(project.mock.lastCall?.[0]).toEqual(stable);
     scene.update({ ...battle, outcome: 'victory' }, true);
   });
+
+  it.each([undefined, { doors: [], sconcesExtinguished: false, island: true }])(
+    'renders the painted cast independently of the backdrop (%j)', room => {
+      const { scene, host } = make(room);
+      const battle = makeBattleFixture();
+      scene.update(battle, false);
+      expect(find('illustration:porteur')?.visible).toBe(true);
+      expect(find('model:porteur')?.visible).toBe(false);
+      expect(find('illustration:veilleur-tapis')?.visible).toBe(true);
+      expect((host.firstChild as HTMLCanvasElement).dataset.combatFigures).toContain('watcher:veilleur-tapis');
+    },
+  );
 
   it('does not replace a non-Hall backdrop, including a zero-size initial host', () => {
     const { scene, project } = make(undefined, 0);

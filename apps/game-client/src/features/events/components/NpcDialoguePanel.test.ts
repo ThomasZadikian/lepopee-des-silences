@@ -44,11 +44,11 @@ describe('NpcDialoguePanel', () => {
     expect(wrapper.exists()).toBe(true);
   });
 
-  it('uses full portraits by stable catalogue identity, not display name', async () => {
+  it('uses neutral portraits by stable catalogue identity, not display name', async () => {
     const wrapper = mountPanel({ ...baseDialogue, speaker: 'Nom visible', speakerDefinitionKey: 'character.mina' });
-    expect(wrapper.get('img').attributes('src')).toContain('mina-figure');
+    expect(wrapper.get('img').attributes('src')).toContain('mina-neutral');
     await wrapper.setProps({ dialogue: { ...baseDialogue, npcKey: 'character.thomas' } });
-    expect(wrapper.get('img').attributes('src')).toContain('thomas-figure');
+    expect(wrapper.get('img').attributes('src')).toContain('thomas-neutral');
     await wrapper.setProps({ dialogue: { ...baseDialogue, speaker: 'Mina' } });
     expect(wrapper.find('img').exists()).toBe(false);
     expect(wrapper.text()).toContain('Mina');
