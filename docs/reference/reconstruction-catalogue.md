@@ -45,7 +45,7 @@ Un objet existant sans origine connue ne doit pas recevoir un lieu fictif.
   plus au tirage lorsque le bestiaire reconstruit est présent. Rareté et talents
   suivent les règles de la campagne, pas les réglages de l’atelier. Les nœuds
   n’ont plus de classe de danger ni de bonus liés à cette classe.
-- Huit étapes de graphe précèdent la porte dans les nouvelles traversées. Elle mène au Palier après le premier duel et conserve le retour au Hall lors des visites suivantes. Un Repos est
+- Huit étapes de graphe précèdent la porte dans les nouvelles traversées. Elle mène au Palier si celui-ci est publié, y compris au retour dans le Hall ; seul le premier passage déclenche le duel. Un Repos est
   tiré parmi les deuxième à quatrième rangées ; la Halte du seuil et le
   Comptoir sont hors graphe. Le premier passage enchaîne le
   [duel scénarisé de Him’Lit](../sfd/125-himlit-au-seuil.md), sa conclusion

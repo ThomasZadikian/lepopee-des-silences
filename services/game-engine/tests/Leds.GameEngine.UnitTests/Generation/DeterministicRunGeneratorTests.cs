@@ -66,7 +66,7 @@ public sealed class DeterministicRunGeneratorTests
     }
 
     [Fact]
-    public async Task PublishedPalierUsesTheFirstHallDoorAndHasAnOrdinaryReturnWhenFutureRoomsAreUnavailable()
+    public async Task PublishedPalierUsesEveryHallDoorAndKeepsTheReturnWhenFutureRoomsAreUnavailable()
     {
         const string palierKey = "room.palier";
         var catalog = GatewayWithPalaisAndDeveloperIsland();
@@ -76,8 +76,8 @@ public sealed class DeterministicRunGeneratorTests
             Key = palierKey, DisplayName = "Palier", Theme = "Memory", MinDepth = 1, MaxDepth = 9,
             IsWorldEntryRoom = false, ReachableRoomKeys = ["room.couloirs", "room.meditation"],
         };
-        catalog.RoomDefinitions = [.. catalog.RoomDefinitions.Where(row => row.Key != hall.Key),
-            hall with { ReachableRoomKeys = [palierKey] }, palier];
+        hall = hall with { ReachableRoomKeys = [palierKey] };
+        catalog.RoomDefinitions = [.. catalog.RoomDefinitions.Where(row => row.Key != hall.Key), hall, palier];
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
 
         for (var index = 0; index < 12; index++)
@@ -107,7 +107,12 @@ public sealed class DeterministicRunGeneratorTests
             var third = await generator.GenerateSpecificRoomAsync(
                 RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first, second]), hall);
             third.Nodes.Single(node => node.EventType == NodeEventType.Exit).ExitDestinationRoomKey
-                .Should().Be(Room.HallCatalogKey);
+                .Should().Be(palierKey);
+            var backInHall = RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first, second, third]);
+            var fourth = await generator.GenerateNextRoomAsync(backInHall);
+            var preview = await generator.PreviewUpcomingRoomNamesAsync(backInHall);
+            fourth.CatalogBinding!.Key.Should().Be(palierKey);
+            preview[0].Key.Should().Be(palierKey);
         }
     }
 

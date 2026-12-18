@@ -282,7 +282,7 @@ public sealed class CatalogIntegrityValidatorTests
     }
 
     [Fact]
-    public async Task PalierPublishesOnlyItsOrdinaryBestiaryAndFirstHallLink()
+    public async Task PalierPublishesItsOrdinaryBestiaryAndKeepsTheHallLinkBeyondTheFirstFloor()
     {
         await using var context = _fixture.CreateContext().Context;
         await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
@@ -299,6 +299,12 @@ public sealed class CatalogIntegrityValidatorTests
         {
             await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
             await CatalogPalierBootstrap.ApplyAsync(context);
+            if (restart == 0)
+            {
+                var oldPalier = await context.RoomDefinitions.SingleAsync(room => room.Key == "room.palier");
+                oldPalier.MaxDepth = 9;
+                await context.SaveChangesAsync();
+            }
             context.ChangeTracker.Clear();
         }
         await new CatalogIntegrityValidator(context).ValidateAsync(hallCombatLoop: true);
@@ -314,6 +320,7 @@ public sealed class CatalogIntegrityValidatorTests
         hall.Id.Should().Be(hallBefore.Id);
         hall.NarrativeText.Should().Be("Contenu Hall déjà personnalisé");
         var palier = rooms.Single(room => room.Key == "room.palier");
+        palier.MaxDepth.Should().Be(int.MaxValue);
         palier.ReachableRoomKeys.Should().BeEmpty();
         palier.BossDefinitionKey.Should().BeNull();
 

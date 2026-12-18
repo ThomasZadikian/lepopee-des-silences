@@ -152,7 +152,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
                 break;
             }
             var exitNode = exitPath[^1];
-            var destination = await ResolveExitDestinationAsync(exitNode, cancellationToken);
+            var destination = await ResolveExitDestinationAsync(run, exitNode, cancellationToken);
             var nextRoom = await _runGenerator.GenerateSpecificRoomAsync(run, destination, cancellationToken);
             var previousRoomLawKeys = AmbientPalaceLawPromulgator.CaptureDepartureKeys(run);
             run.ConfirmRoomExit(exitNode.Id, nextRoom);
@@ -586,7 +586,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
     /// <summary>Same resolution as ConfirmRoomExitCommandHandler's — re-read fresh, never trust
     /// a possibly-stale cached definition; null key means the old per-theme roll decides.</summary>
     private async Task<CatalogRoomDefinition?> ResolveExitDestinationAsync(
-        MapNode exitNode, CancellationToken cancellationToken)
+        Run run, MapNode exitNode, CancellationToken cancellationToken)
     {
         if (exitNode.ExitDestinationRoomKey is null)
         {
@@ -594,9 +594,10 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         }
 
         var definitions = await _catalogContentGateway.ListRoomDefinitionsAsync(cancellationToken);
-        return definitions.FirstOrDefault(d =>
+        var destination = definitions.FirstOrDefault(d =>
             string.Equals(d.Key, exitNode.ExitDestinationRoomKey, StringComparison.OrdinalIgnoreCase))
             ?? throw new DomainException("This exit no longer leads anywhere.");
+        return HallPassage.ResolveRecordedDestination(run, destination, definitions);
     }
 
     private static double? MapClimate(string? climate)

@@ -82,10 +82,16 @@ public static class CatalogPalierBootstrap
                 Id = Guid.NewGuid(), Key = RoomKey, DisplayName = "Palier",
                 Description = "Huit marches séparent le Hall du Palier. Au fond des archives, le Tome Ouvert s’écrit seul.",
                 RoomFamily = "Palais intérieur", RoomRarity = "Rare", Theme = "Memory",
-                MinDepth = 1, MaxDepth = 9, BaseWeight = 1, ReachabilityMode = "Explicit",
+                MinDepth = 1, MaxDepth = int.MaxValue, BaseWeight = 1, ReachabilityMode = "Explicit",
                 WorldDefinitionId = world.Id, Version = Version, Status = "Active", CreatedAtUtc = now, UpdatedAtUtc = now,
             };
             context.RoomDefinitions.Add(palier);
+        }
+        else if (palier.Version == Version && palier.MaxDepth == 9)
+        {
+            // Keep the published Hall → Palier route available after the first floor.
+            palier.MaxDepth = int.MaxValue;
+            palier.UpdatedAtUtc = now;
         }
 
         var hallId = world.EntryRoomDefinitionId;

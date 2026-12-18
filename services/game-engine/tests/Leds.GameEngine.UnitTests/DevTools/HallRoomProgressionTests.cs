@@ -175,6 +175,72 @@ public sealed class HallRoomProgressionTests
             Times.Once());
     }
 
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    [InlineData(false, 10)]
+    [InlineData(true, 10)]
+    public async Task A_saved_Hall_exit_leads_to_Palier_on_a_return_visit(bool devTools, int hallDepth)
+    {
+        var hall = Hall with { ReachableRoomKeys = [Room.PalierCatalogKey] };
+        var palier = Hall with
+        {
+            Key = Room.PalierCatalogKey, DisplayName = "Palier", MinDepth = 1, Theme = "Memory",
+            IsWorldEntryRoom = false, ReachableRoomKeys = ["room.couloirs"],
+        };
+        var couloirs = Hall with
+        {
+            Key = "room.couloirs", DisplayName = "Couloirs", MinDepth = 1, IsWorldEntryRoom = false,
+            ReachableRoomKeys = [Room.HallCatalogKey],
+        };
+        var catalog = new StubCatalogContentGateway
+        {
+            RoomDefinitions = [hall, palier, couloirs],
+            WorldDefinitions = [new("palais", "Palais", hall.Key)],
+        };
+        var generator = Leds.GameEngine.UnitTests.Common.Factories.TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
+        var run = Run.StartNew(Guid.NewGuid(), "hall-retour", Room.InfiniteWayLayout,
+            generator.MarkovMatrixVersion, BuildRoom(0), DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+        var firstExit = HallExitGuardTestSetup.WalkToExit(run);
+        HallExitGuardTestSetup.DefeatGuardForTraversal(run, firstExit);
+        run.ConfirmRoomExit(firstExit, await generator.GenerateSpecificRoomAsync(run, palier));
+        MapNode Exit()
+        {
+            while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            {
+                run.SelectNode(run.CurrentRoom.AvailableNodes.First().Id.Value);
+                run.ResolveCurrentEvent();
+                run.ProgressCurrentRoom();
+            }
+            return run.CurrentRoom.AvailableNodes.Single(n => n.EventType == NodeEventType.Exit);
+        }
+        // Reach a later Hall with an exit persisted by the previous generator.
+        while (run.CurrentDepth < hallDepth)
+        {
+            var next = run.CurrentDepth + 1 == hallDepth ? BuildRoom(hallDepth)
+                : await generator.GenerateSpecificRoomAsync(run, run.CurrentRoom.IsPalier ? couloirs : palier);
+            run.ConfirmRoomExit(Exit().Id, next);
+        }
+        run.CurrentRoom.IsEntranceHall.Should().BeTrue();
+        run.MustDefeatHallExitGuard.Should().BeFalse();
+        run.ApplyVitalityLoss(10);
+        var hp = run.PlayerState.CurrentVitality;
+        var exit = Exit();
+        exit.ExitDestinationRoomKey.Should().Be(Room.HallCatalogKey);
+        var repository = new StubRunRepository();
+        await repository.AddAsync(run, CancellationToken.None);
+        var law = Mock.Of<IAmbientPalaceLawPromulgator>();
+        var result = devTools
+            ? (await new DevToolsRunDebugService(repository, generator, catalog, Mock.Of<ICombatResolutionService>(),
+                Mock.Of<IRewardOfferRepository>(), Mock.Of<ISender>(), law).AdvanceRoomAsync(run.Id.Value)).Run
+            : (await new ConfirmRoomExitCommandHandler(repository, generator, catalog, law)
+                .Handle(new ConfirmRoomExitCommand(run.Id.Value, exit.Id.Value), CancellationToken.None)).Run;
+
+        result.CurrentRoom.CatalogRoomKey.Should().Be(Room.PalierCatalogKey);
+        result.CurrentRoomNumber.Should().Be(hallDepth + 2);
+        run.PlayerState.CurrentVitality.Should().Be(hp, "revisiting the Palier must not replay the first arrival heal");
+    }
+
     [Fact]
     public async Task Hall_guard_requires_its_own_tactical_victory_and_a_settled_event()
     {

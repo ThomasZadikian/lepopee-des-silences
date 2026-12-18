@@ -118,6 +118,9 @@ public sealed class DeterministicRunGenerator : IRunGenerator
             .OrderBy(destination => destination.Key, StringComparer.Ordinal)
             .Select(destination => (Destination: destination, Order: stream.Next())).OrderBy(x => x.Order)
             .Take(3).Select(x => x.Destination).ToArray();
+        if (definition.Key == Room.HallCatalogKey
+            && HallPassage.FindPalier(definition, definitions, depth + 1) is { } palierDestination)
+            destinations = [palierDestination];
         // These are physical doors, not interchangeable slots. Reachability still
         // controls which doors the room exposes as selectable exit nodes.
         if (definition.Key == Room.PalierCatalogKey)
@@ -247,13 +250,10 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         IReadOnlyCollection<CatalogRoomDefinition> definitions, IReadOnlyCollection<CatalogWorldDefinition> worlds,
         IReadOnlyCollection<CatalogRoomThemeAffinity> affinities, int depth, IReadOnlyCollection<string> visited, string seed)
     {
-        // Like the Hall's actual exit node: the authored opening ends in the Palier
-        // when it is published. Later Hall revisits keep their temporary Hall loop.
-        if (current.Key == Room.HallCatalogKey && current.ReachableRoomKeys.Contains(Room.PalierCatalogKey))
-            return depth == 1
-                ? _roomReachabilitySelector.SelectEligibleRooms(current, definitions, worlds, depth)
-                    .FirstOrDefault(destination => destination.Key == Room.PalierCatalogKey) ?? current
-                : current;
+        // A Hall door always prefers the authored Palier, including on revisits.
+        if (current.Key == Room.HallCatalogKey
+            && current.ReachableRoomKeys.Contains(Room.PalierCatalogKey, StringComparer.OrdinalIgnoreCase))
+            return HallPassage.FindPalier(current, definitions, depth) ?? current;
 
         return _roomReachabilitySelector.SelectNextRoom(current, definitions, worlds, affinities, depth, visited, seed);
     }

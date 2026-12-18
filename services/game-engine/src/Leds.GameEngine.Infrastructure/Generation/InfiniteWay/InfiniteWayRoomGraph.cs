@@ -61,7 +61,7 @@ public static class InfiniteWayRoomGraph
     {
         if (isHall)
             return CreateHall(depth, type, theme, profile, stream,
-                depth == 0 ? destinations.FirstOrDefault(destination => destination.Key == Room.PalierCatalogKey) : null);
+                destinations.FirstOrDefault(destination => destination.Key == Room.PalierCatalogKey));
 
         var opening = new List<MapNode>();
         var middle = new List<MapNode>();

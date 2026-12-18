@@ -130,22 +130,8 @@ public sealed class ConfirmRoomExitCommandHandler
         var destination = definitions.FirstOrDefault(d =>
             string.Equals(d.Key, exitNode.ExitDestinationRoomKey, StringComparison.OrdinalIgnoreCase));
 
-        // Old saves already contain the placeholder Hall → Hall node. Migrate
-        // only that first Hall's passage, after verifying the scripted duel or
-        // the actual exit state, not the saved graph or the party resources.
-        if (run.HasHallExitGuard && destination is { Key: Room.HallCatalogKey }
-            && destination.ReachableRoomKeys.Contains(Room.PalierCatalogKey))
-        {
-            var nextDepth = run.CurrentDepth + 1;
-            var palier = definitions.FirstOrDefault(definition => definition.Key == Room.PalierCatalogKey
-                && definition.MinDepth <= nextDepth && nextDepth <= definition.MaxDepth);
-            if (palier is not null)
-                return palier;
-        }
-
-        return destination
-            ?? throw new DomainException(
-                "This exit no longer leads anywhere — the catalog room it pointed to is gone.");
+        return HallPassage.ResolveRecordedDestination(run, destination
+            ?? throw new DomainException("This exit no longer leads anywhere — the catalog room it pointed to is gone."), definitions);
     }
 
     private static bool HasResolvedCombatNode(Room room)
