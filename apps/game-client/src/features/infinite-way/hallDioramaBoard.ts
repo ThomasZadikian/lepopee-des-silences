@@ -17,7 +17,7 @@ import { orbitGesture } from './hallDioramaInput';
 import { hallFloorLinks, hallTrailTone, type HallFloorPoint } from './hallFloorLayout';
 import { placeHallTreasures, type HallTreasurePlacement } from './hallTreasures';
 import {
-  createHallDioramaCamera, HALL_DIORAMA, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets,
+  createHallDioramaCamera, EXPLORATION_ROOM_FOOTPRINT, HALL_DIORAMA, HALL_DIORAMA_ENTRY, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets,
   nocturneHallWideOrbit, placeHallDioramaCamera, projectHallDioramaPoint, type HallDioramaCameraOrbit,
 } from './hallDioramaLayout';
 
@@ -68,15 +68,16 @@ export function createHallDioramaBoard(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   host.append(renderer.domElement);
   const scene = new Scene();
-  const widePreset = palierArt ? PALIER_ORBIT : nocturne ? nocturneHallWideOrbit : hallOrbitPresets.wide;
+  const widePreset = palierArt ? PALIER_ORBIT : nocturneHallWideOrbit;
   const orbitKey = `${nocturne ? 'nocturne' : 'classic'}:${roomId}`;
   const camera = createHallDioramaCamera(1, widePreset);
   const gameplay = new Group();
-  const scenery = palierArt ?? createHallDioramaArt(redraw);
+  const scenery = palierArt ?? createHallDioramaArt(redraw, EXPLORATION_ROOM_FOOTPRINT);
   scene.add(scenery.group, gameplay);
   const loader = new TextureLoader();
   const texture = loader.load(atlasUrl, redraw);
   const localTextures = new Map<string, Texture>();
+  const restAnchor = palierArt ? { x: 3.42, z: -5.14 } : HALL_DIORAMA_EXIT_REST;
   const merchantAnchor = palierArt ? PALIER_MERCHANT : HALL_DIORAMA_MERCHANT;
   const doorTarget: [number, number] = [0, 0];
   const occlusionTargets: Array<{ x: number; y: number; z: number }> = [];
@@ -91,7 +92,7 @@ export function createHallDioramaBoard(
   const orbit: HallDioramaCameraOrbit = { ...goal };
   let followBlend = orbit.mode === 'follow' ? 1 : 0;
   const anchors = new Map(floor.map(point => [point.id, point]));
-  const start = anchors.get('start') ?? (palierArt ? PALIER_ENTRY : { x: 0, z: HALL_DIORAMA.entrance });
+  const start = anchors.get('start') ?? (palierArt ? PALIER_ENTRY : { x: 0, z: HALL_DIORAMA_ENTRY });
   const player = { x: start.x, z: start.z, heading: Math.PI };
   let travel: { from: { x: number; z: number }; to: { x: number; z: number }; time: number } | undefined;
   let state: DioramaState | undefined;
@@ -283,7 +284,7 @@ export function createHallDioramaBoard(
       if (point.exit && next.boss && !actorAt('himlit', 'himlit', point, 0)) objectAt('himlit', 'boss', point, 1.55);
     }
     for (const treasure of placeHallTreasures(floor, next.treasures)) objectAt(`treasure:${treasure.nodeId}`, 'eclats-palais', treasure);
-    if (next.exitRest) { objectAt('exit-rest', 'feu-gauche', HALL_DIORAMA_EXIT_REST); glowAt('fire:exit', HALL_DIORAMA_EXIT_REST, true); }
+    if (next.exitRest) { objectAt('exit-rest', 'feu-gauche', restAnchor); glowAt('fire:exit', restAnchor, true); }
     if (next.merchant) {
       objectAt('cart', 'carriole-face', { x: merchantAnchor.x - .49, z: merchantAnchor.z }, 1.22);
       actorAt('marchand', 'marchand', { x: merchantAnchor.x + .60, z: merchantAnchor.z + .23 }, .3);
@@ -307,7 +308,7 @@ export function createHallDioramaBoard(
       const p = project(site, .28);
       if (p) treasures[site.nodeId] = p;
     }
-    onProjection({ nodes, treasures, merchant: project(merchantAnchor, .25), exitRest: project(HALL_DIORAMA_EXIT_REST, .35) });
+    onProjection({ nodes, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35) });
   }
 
   function draw(now: number) {
@@ -338,7 +339,7 @@ export function createHallDioramaBoard(
       if (p.isDefeated) continue;
       const [x, z] = offsets[i]!;
       const figure = battleFigureFor(p.definitionKey, 'ally');
-      if (!actorAt(`party:${i}`, figure, { x: player.x + x * (palierArt ? 1.5 : 1), z: Math.min(palierArt ? 9.73 : 6.78, player.z + z) }, player.heading))
+      if (!actorAt(`party:${i}`, figure, { x: player.x + x * (palierArt ? 1.5 : 1), z: Math.min(palierArt ? 9.73 : EXPLORATION_ROOM_FOOTPRINT.depth / 2 - .22, player.z + z) }, player.heading))
         objectAt(`party-fallback:${i}`, 'selection', player, .55);
     }
     for (const a of actors.values()) {

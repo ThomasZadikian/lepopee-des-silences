@@ -12,6 +12,14 @@ export const HALL_DIORAMA = {
   floorY: .045,
 } as const;
 
+/** Option 02: reference footprint of standard exploration maps, in world units.
+ * It does not set combat-map dimensions or override bespoke room art. */
+export const EXPLORATION_ROOM_FOOTPRINT = { width: 18, depth: 17 } as const;
+const widthRatio = EXPLORATION_ROOM_FOOTPRINT.width / 14;
+const depthRatio = EXPLORATION_ROOM_FOOTPRINT.depth / 14;
+const nearMarginOffset = (depthRatio - 1) * 1.75;
+export const HALL_DIORAMA_ENTRY = HALL_DIORAMA.entrance + nearMarginOffset;
+export const HALL_DIORAMA_EXIT = HALL_DIORAMA.stairFoot * depthRatio;
 export interface HallDioramaOrbit {
   yaw: number;
   pitch: number;
@@ -22,11 +30,11 @@ export interface HallDioramaOrbit {
 export function layoutHallDiorama(floor: readonly HallFloorPoint[]) {
   const lastRow = Math.max(0, ...floor.filter(point => !point.exit).map(point => point.row));
   return floor.map(point => {
-    const z = point.exit ? HALL_DIORAMA.stairFoot : point.id === 'start' ? HALL_DIORAMA.entrance
-      : MathUtils.lerp(HALL_DIORAMA.firstRow, HALL_DIORAMA.lastRow, MathUtils.clamp(point.row / (lastRow || 1), 0, 1));
+    const z = point.exit ? HALL_DIORAMA_EXIT : point.id === 'start' ? HALL_DIORAMA_ENTRY
+      : depthRatio * MathUtils.lerp(HALL_DIORAMA.firstRow, HALL_DIORAMA.lastRow, MathUtils.clamp(point.row / (lastRow || 1), 0, 1));
     return {
       ...point,
-      x: point.exit ? point.x * .75 : point.x * HALL_DIORAMA.laneScale,
+      x: (point.exit ? point.x * .75 : point.x * HALL_DIORAMA.laneScale) * widthRatio,
       z,
     };
   });
@@ -43,14 +51,14 @@ export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, 
   // Nocturne brings the normal desktop view closer, but leaves enough width
   // for the full play surface on narrow canvases. Free zoom still works.
   const wideDistance = framing === 'palier' ? Math.max(PALIER_FRAMING.distance, 60 / camera.aspect)
-    : framing === 'nocturne' ? Math.max(26.55, 35.9 / camera.aspect) : Math.max(33, 31 / camera.aspect);
+    : framing === 'nocturne' ? Math.max(26.55 * (1 + .57 * (depthRatio - 1)), 49 / camera.aspect) : Math.max(33, 31 / camera.aspect);
   const followDistance = framing === 'palier' ? Math.max(25, 29 / camera.aspect) : Math.max(15, 15 / camera.aspect);
   const baseDistance = MathUtils.lerp(wideDistance, followDistance, followBlend);
   const distance = Math.max(MathUtils.lerp(10.7, 14.8, followBlend), baseDistance / MathUtils.clamp(zoom, .7, 2.55));
   const horizontal = distance * Math.cos(elevation);
-  const pivot = { x: .65 * (focus?.x ?? 0) * followBlend,
+  const pivot = { x: (framing === 'nocturne' ? -.36 * (1 - followBlend) : 0) + .65 * (focus?.x ?? 0) * followBlend,
     z: (framing === 'palier' ? PALIER_FRAMING.cible[2]! * (1 - followBlend) : 0) + .73 * (focus?.z ?? 0) * followBlend };
-  const y = MathUtils.lerp(framing === 'palier' ? PALIER_FRAMING.cible[1]! : 1.1, .34, followBlend);
+  const y = MathUtils.lerp(framing === 'palier' ? PALIER_FRAMING.cible[1]! : framing === 'nocturne' ? 1.23 : 1.1, .34, followBlend);
   camera.position.set(pivot.x + horizontal * Math.sin(yaw), y + distance * Math.sin(elevation), pivot.z + horizontal * Math.cos(yaw));
   camera.lookAt(pivot.x, y, pivot.z);
   camera.updateMatrixWorld();
@@ -66,14 +74,14 @@ export function projectHallDioramaPoint(
   return { x: 50 + 50 * clip.x, y: 50 - 50 * clip.y };
 }
 
-export const HALL_DIORAMA_MERCHANT = { x: -5.18, z: 5.83 } as const;
-export const HALL_DIORAMA_EXIT_REST = { x: 3.42, z: -5.14 } as const;
+export const HALL_DIORAMA_MERCHANT = { x: -5.18 * widthRatio - .32, z: 6.32 + nearMarginOffset } as const;
+export const HALL_DIORAMA_EXIT_REST = { x: 3.42 * widthRatio, z: -5.14 * depthRatio } as const;
 
 export const hallOrbitPresets = {
   wide: { yaw: .29, pitch: .68, zoom: 1, mode: 'wide' },
   follow: { yaw: 0, pitch: .56, zoom: 1, mode: 'follow' },
 } as const;
 
-export const nocturneHallWideOrbit = { ...hallOrbitPresets.wide, pitch: .62, framing: 'nocturne' } as const;
+export const nocturneHallWideOrbit = { ...hallOrbitPresets.wide, yaw: .15, pitch: .455, zoom: 1.51, framing: 'nocturne' } as const;
 
 export type HallDioramaCameraOrbit = HallDioramaOrbit & { mode?: 'wide' | 'follow'; framing?: 'nocturne' | 'palier' };

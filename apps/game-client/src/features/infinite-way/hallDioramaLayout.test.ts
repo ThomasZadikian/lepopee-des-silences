@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { hallFloorLayout } from './hallFloorLayout';
-import { createHallDioramaCamera, HALL_DIORAMA, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets, layoutHallDiorama, nocturneHallWideOrbit, projectHallDioramaPoint } from './hallDioramaLayout';
+import { EXPLORATION_ROOM_FOOTPRINT, HALL_DIORAMA_ENTRY, HALL_DIORAMA_EXIT, createHallDioramaCamera, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets, layoutHallDiorama, nocturneHallWideOrbit, projectHallDioramaPoint } from './hallDioramaLayout';
 
 describe('Hall diorama display coordinates', () => {
   it('keeps all lane positions on the island without changing nodes or connections', () => {
@@ -15,11 +15,12 @@ describe('Hall diorama display coordinates', () => {
     const result = layoutHallDiorama(floor);
     expect(result.map(({ id, row, parents, exit, rest }) => ({ id, row, parents, exit, rest })))
       .toEqual(floor.map(({ id, row, parents, exit, rest }) => ({ id, row, parents, exit, rest })));
-    expect(result[0]?.z).toBeCloseTo(5.96);
-    expect(result.at(-1)?.z).toBeCloseTo(-5.24);
+    expect(EXPLORATION_ROOM_FOOTPRINT).toEqual({width:18,depth:17});
+    expect(result[0]?.z).toBeCloseTo(HALL_DIORAMA_ENTRY);
+    expect(result.at(-1)?.z).toBeCloseTo(HALL_DIORAMA_EXIT);
     for (const point of result) {
-      expect(Math.abs(point.x)).toBeLessThan(HALL_DIORAMA.halfSide - 1.5);
-      expect(Math.abs(point.z)).toBeLessThan(7);
+      expect(Math.abs(point.x)).toBeLessThan(EXPLORATION_ROOM_FOOTPRINT.width/2 - 1.5);
+      expect(Math.abs(point.z)).toBeLessThan(EXPLORATION_ROOM_FOOTPRINT.depth/2);
     }
     expect(result.find(p => p.id === '4-0')!.z).toBeGreaterThan(result.at(-1)!.z);
     expect(floor.at(-1)?.z).toBeCloseTo(-9.14);
@@ -61,15 +62,16 @@ describe('Hall diorama display coordinates', () => {
     const previous = createHallDioramaCamera(aspect, hallOrbitPresets.wide);
     const nocturne = createHallDioramaCamera(aspect, nocturneHallWideOrbit);
     expect(nocturne.position.length()).toBeLessThan(previous.position.length() * .86);
-    expect(area(nocturne) / area(previous)).toBeGreaterThan(1.40);
-    expect(area(nocturne) / area(previous)).toBeLessThan(1.63);
+    expect(area(nocturne) / area(previous)).toBeGreaterThan(1.75);
+    expect(nocturneHallWideOrbit).toMatchObject({yaw:.15,pitch:.455,zoom:1.51});
   });
   it('keeps Nocturne routes and optional stops within the opening frame, including portrait', () => {
     for (const aspect of [.62, .83, 1, 1.23, 1.45, 1.8]) {
       const camera = createHallDioramaCamera(aspect, nocturneHallWideOrbit);
-      for (const point of [HALL_DIORAMA_MERCHANT, HALL_DIORAMA_EXIT_REST, { x: 0, z: 5.96 }, { x: 0, z: -5.24 }, { x: -5.418, z: 3.84 }, { x: 5.418, z: 3.84 }]) {
+      for (const point of [HALL_DIORAMA_MERCHANT, HALL_DIORAMA_EXIT_REST, { x: 0, z: HALL_DIORAMA_ENTRY }, { x: 0, z: HALL_DIORAMA_EXIT },
+        { x: -5.418*18/14, z: 3.84*17/14 }, { x: 5.418*18/14, z: 3.84*17/14 }]) {
         const projection = projectHallDioramaPoint(camera, point)!;
-        expect(projection.x).toBeGreaterThan(7);
+        expect(projection.x, `format ${aspect}: ${JSON.stringify(point)}`).toBeGreaterThan(7);
         expect(projection.x).toBeLessThan(93);
         expect(projection.y).toBeGreaterThan(9);
         expect(projection.y).toBeLessThan(91);

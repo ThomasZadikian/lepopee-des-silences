@@ -23,7 +23,11 @@ export interface HallDioramaArt {
 }
 
 // Shared by the run map and the combat stage; this group owns only static art.
-export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
+export function createHallDioramaArt(onReady?: () => void, footprint: { width: number; depth: number } = { width: 14, depth: 14 }): HallDioramaArt {
+  // Combat uses the original footprint and the original texture UVs.
+  const { width, depth } = footprint
+  const growX = width / 14, growZ = depth / 14
+  const expanded = growX !== 1 || growZ !== 1
   const group = new Group()
   group.name = 'hall-diorama'
   const textures = new Set<Texture>()
@@ -52,7 +56,7 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
     const value = loader.load(url, finished, undefined, finished)
     textures.add(value)
     value.colorSpace = SRGBColorSpace
-    value.anisotropy = 4
+    value.anisotropy = expanded ? 8 : 4
     return value
   }
   const mesh = <M extends Material>(parent: Object3D, geometry: BufferGeometry, material: M, x: number, y: number, z: number) => {
@@ -90,8 +94,7 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
 
   const floor = texture(floorUrl)
   floor.wrapS = floor.wrapT = RepeatWrapping
-  floor.repeat.set(2, 2)
-  floor.offset.x = -.5
+  if (!expanded) { floor.repeat.set(2, 2); floor.offset.x = -.5 }
   const sideWall = texture(lateralWallUrl)
   const endWall = texture(farWallUrl)
   const salon = texture(salonUrl)
@@ -100,12 +103,46 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
     [14.55, -.15, .28, STONE], [14.65, -.33, .09, GOLD], [14.3, -.67, .62, DARK],
     [14.4, -1, .09, GOLD], [14, -1.23, .38, STONE],
   ] as const
-  foundation.forEach(([side, y, h, c]) => box(island, 0, y, 0, side, h, side, c))
-  const floorMesh = card(island, 0, .005, 0, 14, 14, { map: floor })
-  const interiorMaterials = [floorMesh.material]
-  floorMesh.name = 'hall-diorama-floor'
-  floorMesh.rotation.x = -HALF_PI
-  const floorTint = card(island, 0, .007, 0, 14, 14, {
+  foundation.forEach(([side, y, h, c]) => box(island, 0, y, 0, side+width-14, h, side+depth-14, c))
+  const interiorMaterials: MeshBasicMaterial[] = []
+  if (!expanded) {
+    const original = card(island, 0, .005, 0, 14, 14, { map: floor })
+    original.rotation.x = -HALF_PI
+    original.name = 'hall-diorama-floor'
+    interiorMaterials.push(original.material)
+  } else {
+    // Repeat the existing marbling at the same scale; the centre rug stays single.
+    const rugHalf = 1.03
+    const rug = new PlaneGeometry(rugHalf * 2, depth)
+    const v = depth / 7
+    rug.setAttribute('uv', new Float32BufferAttribute([.353, v, .647, v, .353, 0, .647, 0], 2))
+    const material = new MeshBasicMaterial({ map: floor, toneMapped: false })
+    const rugMesh = mesh(island, rug, material, 0, .005, 0)
+    rugMesh.name = 'hall-diorama-floor'
+    rugMesh.rotation.x = -HALF_PI
+    interiorMaterials.push(material)
+    const xyz: number[] = [], uv: number[] = [], indices: number[] = []
+    function addMarbleStrip(x0: number, x1: number, u0: number, u1: number) {
+      const first = xyz.length / 3
+      xyz.push(x0, 0, -depth/2, x1, 0, -depth/2, x0, 0, depth/2, x1, 0, depth/2)
+      uv.push(u0, v, u1, v, u0, 0, u1, 0)
+      indices.push(first, first+2, first+1, first+1, first+2, first+3)
+    }
+    for (let edge = rugHalf, course = 0; edge < width / 2 - .001; course++) {
+      const end = Math.min(width / 2, edge + .70)
+      const u0 = course % 2 === 0 ? .1 : .2
+      const u1 = u0 + .10 * (end - edge) / .70
+      addMarbleStrip(edge, end, u0, u1)
+      addMarbleStrip(-end, -edge, u1, u0)
+      edge = end
+    }
+    const marble = new BufferGeometry()
+    marble.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+    marble.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+    marble.setIndex(indices)
+    mesh(island, marble, material, 0, .005, 0).name = 'hall-diorama-marble'
+  }
+  const floorTint = card(island, 0, .007, 0, width, depth, {
     color: 0x140e26, transparent: true, opacity: 80 / 255, depthWrite: false,
   })
   floorTint.rotation.x = -HALF_PI
@@ -114,7 +151,8 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
       const height = 1.5 + (4 - Math.hypot(x, z)) * .91 + random() * 1.4
       const color = [0x302440, 0x473355, 0x26223e, 0x433151][Math.floor(random() * 4)]!
       const rock = mesh(island, new CylinderGeometry(1.48, .06, height, 5), material(color),
-        x * 1.94, -1.29 - height / 2, z * 1.94)
+        x * 1.94*growX, -1.29 - height / 2, z * 1.94*growZ)
+      rock.scale.set(growX,1,growZ)
       rock.rotation.set((random() - .5) * .24, random() * 4, (random() - .5) * .24)
     }
   }
@@ -123,7 +161,7 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
   const floaterGeometry = new DodecahedronGeometry(1)
   for (let i = 0; i < 48; i++) {
     const theta = random() * Math.PI * 2
-    const radius = 10 + random() * 5
+    const radius = (expanded ? Math.max(10, Math.hypot(width / 2, depth / 2) + .55) : 10) + random() * 5
     const rock = mesh(group, floaterGeometry, material(i % 9 ? STONE : GOLD),
       Math.cos(theta) * radius, random() * 6 - 6, Math.sin(theta) * radius)
     rock.scale.setScalar(.05 + random() ** 3 * .49)
@@ -179,29 +217,41 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
   for (let index = 0; index < 4; index++) {
     const side = add(island, new Group())
     side.rotation.y = index * HALF_PI
+    const long=index%2!==0
+    const span=long?depth:width
+    const perpendicular=long?width:depth
     for (let x = -6; x <= 6; x += 2)
-      box(side, x, -.67, 7.165, .235, .235, .08, GOLD).rotation.z = Math.PI / 4
-    if (index === 2) continue // Open entrance at +Z, never a fourth wall.
-    const wall = add(side, new Group(), 0, 0, -6.96)
+      box(side, x*span/14, -.67, perpendicular/2+.165, .235, .235, .08, GOLD).rotation.z = Math.PI / 4
+    if (index === 2) continue
+    const wall = add(side, new Group(), 0, 0, -perpendicular/2+.04)
     wall.name = `hall-diorama-wall-${index}`
     walls.push({ wall, index })
-    interiorMaterials.push(card(wall, 0, 3.54, .02, 14, 7.08, { map: index === 0 ? endWall : sideWall }).material)
+    if (!expanded || long)
+      interiorMaterials.push(card(wall, 0, 3.54, .02, span, 7.08, { map: index === 0 ? endWall : sideWall }).material)
+    else for(const [a,b,u,v] of [[-span/2,-2.36,0,.3314],[-2.36,2.36,.3314,.6686],[2.36,span/2,.6686,1]]) {
+      const tile = new PlaneGeometry(b-a,7.08)
+      tile.setAttribute('uv',new Float32BufferAttribute([u,1,v,1,u,0,v,0],2))
+      const face=mesh(wall,tile,new MeshBasicMaterial({map:endWall,toneMapped:false}),(a+b)/2,3.54,.02)
+      if (a === -2.36) face.name = 'hall-diorama-door'
+      interiorMaterials.push(face.material)
+    }
     for (const [y, h, d, c] of [[7.12, .18, .44, STONE], [7.24, .07, .49, GOLD], [7.31, .1, .38, DARK]] as const)
-      box(wall, 0, y, 0, 14.18, h, d, c)
+      box(wall, 0, y, 0, span+.18, h, d, c)
+    const glowX = (x:number) => long||!expanded? x*span/14 : Math.sign(x)*(Math.abs(x)<=2.36?Math.abs(x): 2.36+(Math.abs(x)-2.36)*(span/2-2.36)/(7-2.36))
     for (const x of [-5.7, -3.74, -1.72, 1.72, 3.74, 5.7])
-      glow(wall, x, 2.73, .1, 1.38)
+      glow(wall, glowX(x), 2.73, .1, 1.38)
   }
   for (let index = 0; index < 5; index++) {
     const depth = 1.46 - index * .28
-    box(island, 0, .09 + index * .18, -6.89 + depth / 2, 4.6 - .28 * index, .18, depth, 0xc3a17d)
-    box(island, 0, .177 + index * .18, -6.89 + depth, 4.64 - .28 * index, .035, .05, GOLD)
+    box(island, 0, .09 + index * .18, -footprint.depth/2+.11 + depth / 2, 4.6 - .28 * index, .18, depth, 0xc3a17d)
+    box(island, 0, .177 + index * .18, -footprint.depth/2+.11 + depth, 4.64 - .28 * index, .035, .05, GOLD)
   }
   const columns: Group[] = []
   const shaft = new CylinderGeometry(.34, .4, 5.58, 16)
   const flute = new CylinderGeometry(.047, .054, 5.15, 6)
   const band = new CylinderGeometry(.48, .48, .12, 16)
-  for (const x of [-6.32, 6.32]) {
-    for (const z of [-6.29, -2.52, 1.85, 6.28]) {
+  for (const x of [-width/2+.68, width/2-.68]) {
+    for (const z of [-depth/2+.71, -2.52*growZ, 1.85*growZ, depth/2-.72]) {
       const column = add(island, new Group(), x, 0, z)
       column.name = `hall-diorama-column-${columns.length}`
       column.scale.set(.74, 1, .74)
@@ -229,12 +279,12 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
   const furniture = add(island, new Group())
   furniture.name = 'hall-diorama-furniture'
   const chairs: Mesh[] = []
-  for (const x of [-5.47, 5.47]) {
-    shade(furniture, x, -4.96, 3.6, 1.6)
-    const chair = card(furniture, x, .55, -4.96, 2.1, 1.4, { map: salon, alphaTest: .49, side: DoubleSide })
+  for (const x of [-width/2+1.53, width/2-1.53]) {
+    shade(furniture, x, -depth/2+2.04, 3.6, 1.6)
+    const chair = card(furniture, x, .55, -depth/2+2.04, 2.1, 1.4, { map: salon, alphaTest: .49, side: DoubleSide })
     chairs.push(chair)
     interiorMaterials.push(chair.material)
-    add(sconces, new PointLight(0xffb359, 4, 4), x, 1.8, -3.85)
+    add(sconces, new PointLight(0xffb359, 4, 4), x, 1.8, -depth/2+3.15)
   }
 
   const direction = new Vector3()

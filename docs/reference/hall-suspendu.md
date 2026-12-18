@@ -18,3 +18,17 @@ Dans la traversée Nocturne, le diorama du Hall est le rendu par défaut. `?hall
 ## Points de contrôle
 
 Tester les deux rendus avec la même traversée. Vérifier la lisibilité à chaque angle, l’absence d’activation pendant un glissement, le choix au clavier, la reprise après combat, les cibles au maximum de la formation, le seuil de Him’Lit et la restauration sans WebGL. Un rendu Chromium sur données de test ne valide ni une run sur le serveur ni le nombre d’images par seconde sur une machine de joueur.
+
+## Gabarit de référence de l’exploration : Hall 02
+
+La surface d’exploration du Hall mesure **18 × 17 unités** (largeur × profondeur),
+contre 14 × 14 auparavant. Ce gabarit sert de référence pour concevoir les prochaines
+cartes, sans déformer les salles existantes ayant leur propre direction artistique.
+La caméra s’ouvre sur le cadrage rapproché validé, avec davantage de recul sur les
+écrans étroits afin de préserver les premières destinations et le marchand.
+
+Le graphe est inchangé : le diorama redistribue les positions, mais conserve les
+identifiants, les états, les parcours et les événements. Les nouvelles bandes latérales
+sont des dalles supplémentaires, pas un décor ou des figurines étirés ; la porte,
+le tapis central et les colonnes gardent leur échelle. Le combat et le Palier conservent
+leurs dimensions et leurs projections. Les anciens rendus de secours restent utilisables.

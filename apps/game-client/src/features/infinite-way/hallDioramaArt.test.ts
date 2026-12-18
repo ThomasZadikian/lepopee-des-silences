@@ -41,6 +41,22 @@ describe('Hall diorama art', () => {
     art.dispose()
   })
 
+  it('extends exploration to 18 × 17 without scaling the carpet, door or columns', () => {
+    const { textures } = mockTextures()
+    const art = createHallDioramaArt(undefined, { width: 18, depth: 17 })
+    const floor = art.group.getObjectByName('hall-diorama-floor')
+    expect(((floor as Mesh).geometry as PlaneGeometry).parameters).toMatchObject({ width: 2.06, height: 17 })
+    expect(textures[0]!.repeat.toArray()).toEqual([1, 1])
+    const column = art.group.getObjectByName('hall-diorama-column-0')!
+    expect(column.position.x).toBeCloseTo(-8.32)
+    expect(column.scale.toArray()).toEqual([.74, 1, .74])
+    const end = art.group.getObjectByName('hall-diorama-wall-0')!
+    expect(end.position.z).toBeCloseTo(-8.46)
+    const door = end.getObjectByName('hall-diorama-door') as Mesh
+    expect((door.geometry as PlaneGeometry).parameters.width).toBeCloseTo(4.72)
+    art.dispose()
+  })
+
   it('opens the near side and hides foreground columns in the rotated stage', () => {
     mockTextures()
     const art = createHallDioramaArt()
