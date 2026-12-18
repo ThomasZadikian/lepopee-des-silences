@@ -12,9 +12,9 @@ export const HALL_DIORAMA = {
   floorY: .045,
 } as const;
 
-/** Option 02: reference footprint of standard exploration maps, in world units.
+/** Hall exploration matches the Palier V2 footprint, in world units.
  * It does not set combat-map dimensions or override bespoke room art. */
-export const EXPLORATION_ROOM_FOOTPRINT = { width: 18, depth: 17 } as const;
+export const EXPLORATION_ROOM_FOOTPRINT = { width: 24, depth: 20 } as const;
 const widthRatio = EXPLORATION_ROOM_FOOTPRINT.width / 14;
 const depthRatio = EXPLORATION_ROOM_FOOTPRINT.depth / 14;
 const nearMarginOffset = (depthRatio - 1) * 1.75;
@@ -51,7 +51,7 @@ export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, 
   // Nocturne brings the normal desktop view closer, but leaves enough width
   // for the full play surface on narrow canvases. Free zoom still works.
   const wideDistance = framing === 'palier' ? Math.max(PALIER_FRAMING.distance, 60 / camera.aspect)
-    : framing === 'nocturne' ? Math.max(26.55 * (1 + .57 * (depthRatio - 1)), 49 / camera.aspect) : Math.max(33, 31 / camera.aspect);
+    : framing === 'nocturne' ? Math.max(26.55 * (1 + .57 * (depthRatio - 1)), 63 / camera.aspect) : Math.max(37, 45 / camera.aspect);
   const followDistance = framing === 'palier' ? Math.max(25, 29 / camera.aspect) : Math.max(15, 15 / camera.aspect);
   const baseDistance = MathUtils.lerp(wideDistance, followDistance, followBlend);
   const distance = Math.max(MathUtils.lerp(10.7, 14.8, followBlend), baseDistance / MathUtils.clamp(zoom, .7, 2.55));
@@ -74,7 +74,7 @@ export function projectHallDioramaPoint(
   return { x: 50 + 50 * clip.x, y: 50 - 50 * clip.y };
 }
 
-export const HALL_DIORAMA_MERCHANT = { x: -5.18 * widthRatio - .32, z: 6.32 + nearMarginOffset } as const;
+export const HALL_DIORAMA_MERCHANT = { x: -5 * widthRatio, z: EXPLORATION_ROOM_FOOTPRINT.depth / 2 - 1.92 } as const;
 export const HALL_DIORAMA_EXIT_REST = { x: 3.42 * widthRatio, z: -5.14 * depthRatio } as const;
 
 export const hallOrbitPresets = {

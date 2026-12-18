@@ -1,4 +1,4 @@
-export const PALIER_ARRIVAL_TEXT = "Soudainement, la vie repris sa pleine puissance dans les veines de nos quatres protagonistes, tandis qu'ils font leurs premiers pas dans le hall";
+export const PALIER_ARRIVAL_TEXT = "Soudainement, la vie reprit toute sa force dans les veines de nos quatre protagonistes, tandis qu’ils faisaient leurs premiers pas sur le Palier.";
 
 export const palierArrivalMarks = {
   established: 2.3, ink: 6.4, reading: 11.9, arc: 14.6, steps: 19.2, push: 21.5, end: 24,

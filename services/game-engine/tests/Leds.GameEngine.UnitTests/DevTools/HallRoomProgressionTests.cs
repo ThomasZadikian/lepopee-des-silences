@@ -1,4 +1,5 @@
 using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
 using FluentAssertions;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Catalog;
@@ -66,6 +67,8 @@ public sealed class HallRoomProgressionTests
             .Returns(Task.CompletedTask);
         HallExitGuardTestSetup.DefeatGuardForTraversal(run);
         var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law.Object);
+        run.ApplyVitalityLoss(10);
+        var vitality = run.PlayerState.CurrentVitality;
         for (var expected = 2; expected <= 13; expected++)
         {
             while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
@@ -79,6 +82,7 @@ public sealed class HallRoomProgressionTests
             outcome.Run.CurrentRoomNumber.Should().Be(expected);
             outcome.Run.EnemyRoomStatBonusPercent.Should().Be((expected - 1) * 2);
             outcome.Run.CurrentRoom.CatalogRoomKey.Should().Be(Room.HallCatalogKey);
+            run.PlayerState.CurrentVitality.Should().Be(vitality);
             outcome.Run.CurrentRoom.AvailableNodes.Should().NotBeEmpty();
         }
         run.FloorIndex.Should().Be(1);
@@ -88,7 +92,7 @@ public sealed class HallRoomProgressionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Scripted_defeat_keeps_its_one_vitality_and_acknowledgement_crosses_to_Palier_once(bool savedHall)
+    public async Task Scripted_defeat_leaves_the_party_at_one_hp_until_the_first_Palier_entry(bool savedHall)
     {
         const string palierKey = "room.palier";
         var palier = Hall with
@@ -112,27 +116,60 @@ public sealed class HallRoomProgressionTests
             .Returns(Task.CompletedTask);
         var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law.Object);
 
+        var members = new[]
+        {
+            Member("character.player.self", "Le Porteur", run.PlayerState.MaxVitality),
+            Member("character.mina", "Mina", 75),
+            Member("character.mane", "Mané", 95),
+            Member("character.thomas", "Thomas", 110),
+        };
+        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(run.PlayerId, "Joueur", members, DateTimeOffset.UtcNow));
+
         var exit = HallExitGuardTestSetup.WalkToExit(run);
-        var battle = HallExitGuardTestSetup.StartGuard(run, exit);
+        run.SelectHallExitGuard(exit);
+        var allies = members.Select((member, index) =>
+        {
+            var ally = Combatant.CreateAlly(member.DefinitionKey, member.DisplayName, "Hero",
+                member.StatBlock.MaxVitality, characterInstanceId: member.CharacterId);
+            ally.GainMana(10 + index);
+            return (Combatant: ally, Position: new SideBattlePosition((SideBattleRank)(index % 3), index));
+        }).ToArray();
+        var boss = Combatant.CreateEnemy(Run.HallExitGuardEnemyKey, "Him’Lit", "Boss", 180);
+        var battle = TacticalCombat.Create(CombatId.New(), run.Id, run.CurrentRoomId, exit, allies,
+            [(boss, new SideBattlePosition(SideBattleRank.Front, 0))], DateTime.UtcNow,
+            canFlee: false, emotionalAffinityMatrix: run.EmotionalAffinityMatrix);
         run.StartTacticalCombat(battle);
-        battle.AdvanceToNextCombatant();
+        for (var index = 0; index < allies.Length; index++)
+            battle.AdvanceToNextCombatant();
         battle.ResolveHallHimlit();
-        run.SyncProtagonistCombatResources(battle.Allies.Single());
+        run.SyncProtagonistCombatResources(allies[0].Combatant);
+        run.CapturePartyResources(battle.Allies);
 
         run.CurrentRoomIndex.Should().Be(0);
         run.PlayerState.CurrentVitality.Should().Be(1);
+        members.Should().OnlyContain(member => member.CurrentVitality == 1);
         run.HasPendingRewardOffer.Should().BeFalse();
         var wrong = () => handler.Handle(new ConfirmRoomExitCommand(run.Id.Value, exit.Value, Guid.NewGuid()), CancellationToken.None);
         await wrong.Should().ThrowAsync<DomainException>();
         run.CurrentRoomIndex.Should().Be(0);
+        members.Should().OnlyContain(member => member.CurrentVitality == 1);
 
         var request = new ConfirmRoomExitCommand(run.Id.Value, exit.Value, battle.Id.Value);
+        var manaBeforeEntry = new[] { run.PlayerState.Mana }.Concat(members.Skip(1).Select(member => member.CurrentMana)).ToArray();
         var first = await handler.Handle(request, CancellationToken.None);
-        var replay = await handler.Handle(request, CancellationToken.None);
         first.Run.CurrentRoom.CatalogRoomKey.Should().Be(palierKey);
         first.Run.CurrentRoomNumber.Should().Be(2);
+        first.Run.Party!.Members.Should().HaveCount(4)
+            .And.OnlyContain(member => member.CurrentVitality == member.MaxVitality && !member.IsDefeated);
+        first.Run.Party.Members.Select(member => member.Mana).Should().Equal(manaBeforeEntry);
+        members.Should().OnlyContain(member => member.CurrentVitality == member.StatBlock.MaxVitality);
+        run.SnapshotData!.CurrentHp.Should().Be(run.PlayerState.MaxVitality);
+        battle.Allies.Should().OnlyContain(ally => ally.CurrentVitality == 1);
+
+        run.ApplyVitalityLoss(10);
+        var replay = await handler.Handle(request, CancellationToken.None);
         replay.Run.CurrentRoom.Id.Should().Be(first.Run.CurrentRoom.Id);
-        run.PlayerState.CurrentVitality.Should().Be(1);
+        run.PlayerState.CurrentVitality.Should().Be(run.PlayerState.MaxVitality - 10);
         run.HasPendingRewardOffer.Should().BeFalse();
         law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()),
             Times.Once());
@@ -198,6 +235,10 @@ public sealed class HallRoomProgressionTests
         var catalog = new StubCatalogContentGateway { RoomDefinitions = [Hall] };
         return (run, repository, generator.Object, catalog);
     }
+
+    private static RunCharacterSnapshot Member(string key, string name, int vitality) =>
+        RunCharacterSnapshot.Create(Guid.NewGuid(), key, name,
+            RunCharacterStatSnapshot.Create(vitality, 12, 7, 0, 10, 10, 0, 50, 0), [], emotionalRegisterCode: "Neutral");
 
     private static Room BuildRoom(int depth)
     {

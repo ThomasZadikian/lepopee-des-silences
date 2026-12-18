@@ -98,8 +98,8 @@ public static class InfiniteWayRoomGraph
             for (var i = 0; i < DefaultEntry.Length; i++)
             {
                 var kind = Pick(DefaultEntry[i]);
-                // Offer the established rest action before the first possible combat
-                // after Him’Lit's duel. Arrival itself never changes the party's health.
+                // Keep the optional entry rest. The first Hall passage's vitality
+                // restoration is handled by the run, not by room generation.
                 opening.Add(Event(isPalier && i == 0 ? NodeEventType.Rest : kind, 0, 2 + i * 2, []));
             }
 

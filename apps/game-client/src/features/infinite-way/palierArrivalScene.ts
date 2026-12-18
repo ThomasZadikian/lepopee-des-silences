@@ -5,7 +5,7 @@ import {
 import { createCharacterSpriteArt } from '../side-battle/characterSpriteArt';
 import { hallDioramaSpriteFace } from './hallDioramaBoard';
 import { loadPalierDioramaArt, type PalierDioramaArt } from './palierDioramaArt';
-import { PALIER_ARRIVAL_TEXT, palierArrivalMarks, type samplePalierArrival } from './palierArrivalTiming';
+import { palierArrivalMarks, type samplePalierArrival } from './palierArrivalTiming';
 
 type CinematicFrame = ReturnType<typeof samplePalierArrival>;
 const heroes = [
@@ -36,88 +36,6 @@ function radialMap(inner: string, middle: string, outer: string) {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 128, 128);
   }).texture;
-}
-
-const writingAreas = [
-  { shape: [[204, 76], [279, 57], [363, 62], [444, 89], [447, 435], [350, 402], [243, 408], [166, 439]], textX: 207 },
-  { shape: [[520, 86], [606, 62], [708, 61], [780, 76], [814, 440], [730, 408], [629, 402], [510, 437]], textX: 523 },
-] as const;
-
-function createInscription(art: PalierDioramaArt) {
-  const { texture, context: ctx } = canvasMap(() => {}, 970, 676);
-  const pageGeometry = new PlaneGeometry(1, 338 / 485);
-  const pageInk = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false });
-  const page = new Mesh(pageGeometry, pageInk);
-  page.name = 'palier-arrival-inscription';
-  // The text is painted in the coordinate system of the original open pages,
-  // not in a HUD. It goes away when the travelling leaves their face.
-  page.position.set(0, .939, .048);
-  art.tomeRoot.add(page);
-
-  ctx.font = '31px Georgia, serif';
-  const lines: Array<{ text: string; first: number }> = [];
-  let i = 0, current = '';
-  for (const word of PALIER_ARRIVAL_TEXT.split(' ')) {
-    if (current && ctx.measureText(`${current} ${word}`).width > 215) {
-      lines.push({ text: current, first: i });
-      i += current.length + 1;
-      current = word;
-    } else current += current ? ` ${word}` : word;
-  }
-  if (current) lines.push({ text: current, first: i });
-  const columns = [lines.slice(0, Math.ceil(lines.length / 2)), lines.slice(Math.ceil(lines.length / 2))];
-  let previous = -1;
-  function paint(letters: number) {
-    if (letters === previous) return;
-    previous = letters;
-    ctx.clearRect(0, 0, 970, 676);
-    for (const [index, { shape, textX }] of writingAreas.entries()) {
-      ctx.save();
-      ctx.beginPath();
-      shape.forEach(([x, y], position) => position ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-      ctx.closePath();
-      const parchment = ctx.createLinearGradient(0, 56, 0, 452);
-      parchment.addColorStop(0, '#f7cb90');
-      parchment.addColorStop(.59, '#f8d69f');
-      parchment.addColorStop(1, '#edbc83');
-      ctx.fillStyle = parchment;
-      ctx.filter = 'blur(8px)';
-      ctx.fill();
-      ctx.filter = 'none';
-      ctx.clip();
-      // A tiny grain and thin ruling keep the new writing in the original illustration.
-      for (let speck = 0; speck < 240; speck++) {
-        const x = (speck * 187.17) % 970, y = (speck * 123.967) % 676;
-        ctx.fillStyle = speck % 2 ? '#f5ead435' : '#a66f4a19';
-        ctx.fillRect(x, y, speck % 3 + .8, 1);
-      }
-      ctx.font = '31px Georgia, serif';
-      ctx.textBaseline = 'alphabetic';
-      for (const [lineIndex, line] of (columns[index] ?? []).entries()) {
-        const y = 131 + lineIndex * 42;
-        ctx.fillStyle = '#9b60392d';
-        ctx.fillRect(textX - 1, y + 6, 215, 1);
-        ctx.fillStyle = '#4f2755';
-        ctx.fillText(line.text.slice(0, Math.max(0, letters - line.first)), textX, y);
-      }
-      ctx.restore();
-    }
-    texture.needsUpdate = true;
-  }
-  return {
-    draw(frame: CinematicFrame, time: number) {
-      page.visible = time >= palierArrivalMarks.ink - .52 && time < palierArrivalMarks.arc + .25;
-      if (!page.visible) return;
-      pageInk.opacity = Math.min(1, (time - palierArrivalMarks.ink + .52) / .52);
-      paint(frame.letters);
-    },
-    dispose() {
-      page.removeFromParent();
-      pageGeometry.dispose();
-      pageInk.dispose();
-      texture.dispose();
-    },
-  };
 }
 
 export async function createPalierArrivalScene(host: HTMLElement, signal: AbortSignal, onContextLoss: () => void) {
@@ -154,7 +72,6 @@ export async function createPalierArrivalScene(host: HTMLElement, signal: AbortS
   const shadeMat = new MeshBasicMaterial({ map: shadows, transparent: true, depthWrite: false, toneMapped: false });
   const greenFloorMat = new MeshBasicMaterial({ map: green, transparent: true, depthWrite: false,
     blending: AdditiveBlending, toneMapped: false, opacity: 0 });
-  const inscription = createInscription(art);
   const sight = heroes.map(hero => ({ x: hero.x as number, y: .9, z: hero.z as number }));
   const party = heroes.map(hero => {
     const sprite = sprites.make(hero.figure, hero.height, 'N');
@@ -247,7 +164,6 @@ export async function createPalierArrivalScene(host: HTMLElement, signal: AbortS
       moteMaterial.opacity = frame.aura * .78;
       moteAttribute.needsUpdate = true;
       art.update(camera, dt, time, true, [0, 0], sight);
-      inscription.draw(frame, time);
       renderer.render(root, camera);
     },
     dispose() {
@@ -255,7 +171,6 @@ export async function createPalierArrivalScene(host: HTMLElement, signal: AbortS
       disposed = true;
       observer.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', contextLost);
-      inscription.dispose();
       sprites.dispose();
       shadeGeo.dispose();
       shadeMat.dispose();

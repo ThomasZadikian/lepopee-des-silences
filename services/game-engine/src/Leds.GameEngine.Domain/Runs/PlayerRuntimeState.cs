@@ -110,6 +110,8 @@ public sealed class PlayerRuntimeState
         CurrentVitality = Math.Min(MaxVitality, CurrentVitality + amount);
     }
 
+    internal void RestoreFullVitality() => CurrentVitality = MaxVitality;
+
     public void GainGuard(int amount)
     {
         if (amount <= 0)

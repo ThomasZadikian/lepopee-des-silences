@@ -1188,6 +1188,7 @@ public sealed class Run
             || (completedDuelId is null && !CurrentRoom.AvailableNodes.Contains(exitNode)))
             throw new DomainException("Cette sortie n’est pas reliée à ton chemin.");
 
+        var enteringFirstPalier = HasHallExitGuard && nextRoom.IsPalier;
         _roomSnapshot = CreateSnapshot();
 
         // The guard fight already resolved and marked this exit. Reusing the same node is
@@ -1228,11 +1229,25 @@ public sealed class Run
         CurrentRoomIndex++;
         Status = RunStatus.Active;
 
+        // The duel still ends at 1 HP. The first Hall door restores vitality on arrival,
+        // once, before the new room state is persisted; mana is not part of this recovery.
+        if (enteringFirstPalier)
+            RestorePartyVitality();
+
         ApplyForcedWeatherPlanToCurrentRoom();
 
         return FloorIndex != previousFloorIndex
             ? ConsumeFloorEndModifiers()
             : FloorEndModifierConsumptionResult.None;
+    }
+
+    private void RestorePartyVitality()
+    {
+        PlayerState.RestoreFullVitality();
+        CurrentHp = PlayerState.CurrentVitality;
+
+        foreach (var member in PlayerSnapshot?.Characters ?? [])
+            member.UpdateCurrentResources(member.StatBlock.MaxVitality, member.CurrentMana);
     }
 
     public void CompleteRun(DateTimeOffset endedAt)

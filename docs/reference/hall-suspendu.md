@@ -21,9 +21,9 @@ Tester les deux rendus avec la même traversée. Vérifier la lisibilité à cha
 
 ## Gabarit de référence de l’exploration : Hall 02
 
-La surface d’exploration du Hall mesure **18 × 17 unités** (largeur × profondeur),
-contre 14 × 14 auparavant. Ce gabarit sert de référence pour concevoir les prochaines
-cartes, sans déformer les salles existantes ayant leur propre direction artistique.
+La surface d’exploration du Hall mesure **24 × 20 unités** (largeur × profondeur),
+comme le Palier V2, contre 18 × 17 dans le premier agrandissement du Hall.
+Cette égalité concerne les sols d’exploration, pas leurs arènes de combat.
 La caméra s’ouvre sur le cadrage rapproché validé, avec davantage de recul sur les
 écrans étroits afin de préserver les premières destinations et le marchand.
 

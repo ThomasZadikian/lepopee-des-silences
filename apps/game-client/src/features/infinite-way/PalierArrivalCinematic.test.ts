@@ -39,6 +39,30 @@ describe('cinématique d’arrivée du Palier', () => {
     } finally { view.unmount(); }
   });
 
+  it('révèle progressivement un texte séparé du Tome, y compris avec WebGL', async () => {
+    let frame: FrameRequestCallback | undefined;
+    vi.stubGlobal('requestAnimationFrame', vi.fn((cb: FrameRequestCallback) => { frame = cb; return 1; }));
+    const view = mount(PalierArrivalCinematic, { props: { motion: true } });
+    try {
+      await flushPromises();
+      expect(view.get('[data-palier-arrival="three"]')).toBeDefined();
+      frame?.(100);
+      expect(view.find('[data-palier-arrival-caption]').exists()).toBe(false);
+      frame?.(9_000);
+      await view.vm.$nextTick();
+      const visibleText = view.get('[data-palier-arrival-caption]').text();
+      expect(visibleText).toBe(PALIER_ARRIVAL_TEXT.slice(0, visibleText.length));
+      expect(visibleText.length).toBeGreaterThan(10);
+      expect(visibleText.length).toBeLessThan(PALIER_ARRIVAL_TEXT.length);
+      frame?.(12_100);
+      await view.vm.$nextTick();
+      expect(view.get('[data-palier-arrival-caption]').text()).toBe(PALIER_ARRIVAL_TEXT);
+      frame?.(15_100);
+      await view.vm.$nextTick();
+      expect(view.find('[data-palier-arrival-caption]').exists()).toBe(false);
+    } finally { view.unmount(); }
+  });
+
   it('libère la caméra et émet une seule fin quand les animations sont coupées', async () => {
     const view = mount(PalierArrivalCinematic, { props: { motion: true } });
     try {

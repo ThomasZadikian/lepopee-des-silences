@@ -18,7 +18,7 @@ const control = ref<HTMLButtonElement>();
 const mode = ref<'loading' | 'three' | 'illustrated' | 'still'>('loading');
 const frame = ref(samplePalierArrival(0));
 const phase = computed(() => mode.value === 'still' ? 'reading' : frame.value.phase);
-const fallbackBook = computed(() => mode.value === 'still' || frame.value.phase === 'writing' || frame.value.phase === 'reading');
+const tomeInFrame = computed(() => mode.value === 'still' || frame.value.phase === 'writing' || frame.value.phase === 'reading');
 const fallbackHeroes = computed(() => frame.value.phase === 'travelling' || frame.value.phase === 'heroes' || frame.value.phase === 'fade');
 const written = computed(() => mode.value === 'still' ? PALIER_ARRIVAL_TEXT : PALIER_ARRIVAL_TEXT.slice(0, frame.value.letters));
 const portraits = [porteur, mina, thomas, mane];
@@ -123,19 +123,18 @@ onBeforeUnmount(() => {
     :data-palier-arrival="mode" :data-palier-arrival-phase="phase" :data-palier-arrival-letters="written.length"
     @keydown.esc.stop.prevent="finish" @keydown.tab.stop.prevent="control?.focus()">
     <div ref="host" class="native-frame" aria-hidden="true" />
-    <div v-if="(mode === 'illustrated' || mode === 'still')" class="illustrated" :class="{ 'is-reading': fallbackBook, 'is-walking': fallbackHeroes, 'is-still': mode === 'still' }">
+    <div v-if="(mode === 'illustrated' || mode === 'still')" class="illustrated" :class="{ 'is-reading': tomeInFrame, 'is-walking': fallbackHeroes, 'is-still': mode === 'still' }">
       <img class="illustrated__room" :src="roomArtwork" alt="" />
       <img class="illustrated__room" :src="tomeArtwork" alt="" />
-      <div v-if="fallbackBook" class="illustrated__caption">
-        <img :src="bookArtwork" alt="" />
-        <p>{{ written }}</p>
-      </div>
+      <img v-if="tomeInFrame" class="illustrated__book" :src="bookArtwork" alt="" />
       <div v-if="fallbackHeroes" class="illustrated__heroes" aria-hidden="true"
         :style="{ '--aura': frame.aura, '--walk': frame.walk }">
         <img v-for="portrait in portraits" :key="portrait" :src="portrait" alt="" />
       </div>
     </div>
-    <p v-if="mode === 'three' && frame.letters === PALIER_ARRIVAL_TEXT.length" class="screen-reader">{{ PALIER_ARRIVAL_TEXT }}</p>
+    <div v-if="mode !== 'loading'" class="scene-grade" aria-hidden="true" />
+    <p v-if="mode !== 'loading' && tomeInFrame" class="tome-caption" data-palier-arrival-caption
+      :aria-hidden="written.length !== PALIER_ARRIVAL_TEXT.length ? true : undefined">{{ written }}</p>
     <div v-if="mode !== 'still' && mode !== 'loading'" class="blackout" :style="{ opacity: frame.black }" aria-hidden="true" />
     <button ref="control" type="button" class="cinematic-control" data-palier-arrival-continue @click="finish">
       {{ mode === 'still' ? 'Continuer' : 'Passer' }}
@@ -154,15 +153,21 @@ onBeforeUnmount(() => {
 .illustrated__room { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: contain; }
 .illustrated.is-reading .illustrated__room,
 .illustrated.is-walking .illustrated__room { filter: brightness(.28) blur(4px); }
-.illustrated__caption {
-  position: absolute; inset: 7% 7% 15%; display: grid; place-items: center;
-  font: 500 clamp(20px, 3.2vw, 45px)/1.36 Georgia, serif;
+.illustrated__book {
+  position: absolute; inset: 3% 12% 18%; width: 76%; height: 79%; object-fit: contain;
+  filter: brightness(.84) drop-shadow(0 .6rem 2rem #100916e0);
 }
-.illustrated__caption img { grid-area: 1/1; width: min(91%, 64rem); max-height: 100%; object-fit: contain; opacity: .63; }
-.illustrated__caption p {
-  grid-area: 1/1; z-index: 1; width: min(68%, 29em); text-wrap: pretty; text-align: center;
-  box-sizing: border-box; padding: 1.15em 1.45em; border: 1px solid #977447;
-  border-radius: .68rem; background: #1c111df5; box-shadow: 0 .45rem 2rem #100916e0;
+.scene-grade {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 43%, transparent 36%, #120d1b33 72%, #0c0812b0 100%);
+}
+.tome-caption {
+  position: absolute; inset: auto 0 clamp(4.5rem, 11vh, 7rem);
+  box-sizing: border-box; width: min(81%, 47rem); min-height: 3.8em; margin: auto;
+  padding: .65em clamp(1rem, 3vw, 2.2rem); text-align: center; text-wrap: pretty;
+  border: 1px solid #a87b4e73; border-radius: .55rem;
+  color: #fae7cd; background: #1a1220ed; box-shadow: 0 .45rem 2rem #0d0813bf;
+  font: italic 500 clamp(16px, 2.1vw, 29px)/1.31 Georgia, serif;
 }
 .illustrated__heroes {
   position: absolute; inset: 10% 12% 9%; display: flex; justify-content: center;
@@ -180,5 +185,4 @@ onBeforeUnmount(() => {
 }
 .cinematic-control:hover { background: #342133; }
 .cinematic-control:focus-visible { outline: 2px solid #efd0a0; outline-offset: 3px; }
-.screen-reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>

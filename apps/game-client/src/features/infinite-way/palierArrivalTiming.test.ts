@@ -3,7 +3,7 @@ import { PALIER_ARRIVAL_TEXT, palierArrivalMarks, samplePalierArrival } from './
 
 describe('arrivée au Palier', () => {
   it('conserve exactement la phrase fournie et la révèle sur les pages, puis la laisse lisible', () => {
-    expect(PALIER_ARRIVAL_TEXT).toBe("Soudainement, la vie repris sa pleine puissance dans les veines de nos quatres protagonistes, tandis qu'ils font leurs premiers pas dans le hall");
+    expect(PALIER_ARRIVAL_TEXT).toBe("Soudainement, la vie reprit toute sa force dans les veines de nos quatre protagonistes, tandis qu’ils faisaient leurs premiers pas sur le Palier.");
     const { ink, reading, arc } = palierArrivalMarks;
     expect(samplePalierArrival(ink).letters).toBe(0);
     expect(samplePalierArrival((ink + reading) / 2).letters).toBeGreaterThan(0);

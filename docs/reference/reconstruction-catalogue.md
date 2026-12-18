@@ -59,7 +59,7 @@ Un objet existant sans origine connue ne doit pas recevoir un lieu fictif.
 
 ## Le Palier
 
-- Le Palier (`room.palier`) suit le Hall après la conclusion scénarisée, sans gain de butin ni soin gratuit. Un Repos facultatif est accessible dès l’entrée ; le Comptoir conserve le fonctionnement commun.
+- Le Palier (`room.palier`) suit le Hall après la conclusion scénarisée, sans gain de butin. Au premier passage, l’équipe retrouve tous ses PV sans récupérer de mana. Un Repos facultatif est accessible dès l’entrée ; le Comptoir conserve le fonctionnement commun.
 - Les rencontres ordinaires utilisent le Copiste aveugle, la Page inachevée, l’Écho de politesse et le Porteur de Plateau. Les trois premières fiches reprennent leurs valeurs historiques sans rééquilibrage ; la dernière réutilise la définition existante.
 - La porte des Couloirs et celle de Méditation restent fermées tant que leur destination n’est pas raccordée. Le retour temporaire au Hall évite une impasse de traversée. Le Tome est présent visuellement, sans rencontre jouable ni génération de règles à partir de la maquette. Voir la [référence artistique V2](palier-v2.md).
 
