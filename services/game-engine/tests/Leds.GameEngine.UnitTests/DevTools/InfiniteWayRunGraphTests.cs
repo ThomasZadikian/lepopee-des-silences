@@ -48,11 +48,39 @@ public sealed class InfiniteWayRunGraphTests
         }
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void EveryCampaignRouteRequiresEightEventsBeforeAnExit(bool isHall, bool isPalier)
+    {
+        foreach (var seed in Enumerable.Range(0, 60))
+        {
+            var room = Create(isHall: isHall, isPalier: isPalier, seed: seed);
+            var shortestRoute = new Dictionary<NodeId, int>();
+            foreach (var node in room.Nodes.OrderBy(node => node.Row))
+            {
+                if (node.EventType == NodeEventType.Exit)
+                {
+                    Assert.NotEmpty(node.ParentNodeIds);
+                    Assert.Equal(8, node.ParentNodeIds.Min(parent => shortestRoute[parent]));
+                    continue;
+                }
+
+                if (node.Row > 0) Assert.NotEmpty(node.ParentNodeIds);
+                shortestRoute[node.Id] = node.ParentNodeIds.Count == 0 ? 1
+                    : 1 + node.ParentNodeIds.Min(parent => shortestRoute[parent]);
+                Assert.Contains(room.Nodes, next => next.ParentNodeIds.Contains(node.Id));
+            }
+            Assert.InRange(room.ContentNodeCount, 8, 30);
+        }
+    }
+
     [Fact]
     public void HallHasSharedDestinationsRatherThanIsolatedPaths()
     {
         var room = Create();
-        Assert.Equal(23, room.Nodes.Count);
+        Assert.Equal(31, room.Nodes.Count);
         Assert.All(room.Nodes.Where(node => node.Row == 1), node =>
             Assert.True(node.ParentNodeIds.Count > 1, "Hall paths rejoin already on the middle row."));
         Assert.Equal(12, room.Nodes.Where(node => node.Row == 1).Sum(node => node.ParentNodeIds.Count));
@@ -68,7 +96,10 @@ public sealed class InfiniteWayRunGraphTests
             [2, 5], [5, 8], [2, 8], [2, 5], [5, 8],
             [1, 3], [3, 7], [1, 9],
             [1, 7], [1, 7], [3, 7], [3, 9],
-            [5], [5], [5], [5],
+            [2, 5], [5, 8], [2, 8], [5, 8],
+            [1, 5], [1, 9], [5, 9],
+            [3, 7], [3, 7], [3, 7],
+            [5], [5],
         ];
         foreach (var seed in Enumerable.Range(0, 60))
         {
@@ -89,15 +120,15 @@ public sealed class InfiniteWayRunGraphTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void HallHasSixLayersAndOneOptionalRestNode(bool hasBoss)
+    public void HallHasEightStagesAndOneOptionalRestNode(bool hasBoss)
     {
         var boss = hasBoss
             ? RoomBossProfile.Create("boss.hall", "Impératrice", RoomType.Threshold, "Fatal", "enemy.hall")
             : null;
         var room = Create(boss: boss, destinations: [Destination("room.palier", "Palier"), Destination("room.couloirs", "Couloirs")]);
         var rows = room.Nodes.GroupBy(node => node.Row).OrderBy(row => row.Key).ToArray();
-        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5 }, rows.Select(row => row.Key));
-        Assert.Equal(new[] { 6, 5, 3, 4, 4, 1 }, rows.Select(row => row.Count()));
+        Assert.Equal(Enumerable.Range(0, 9), rows.Select(row => row.Key));
+        Assert.Equal(new[] { 6, 5, 3, 4, 4, 3, 3, 2, 1 }, rows.Select(row => row.Count()));
 
         for (var row = 0; row < rows.Length - 1; row++)
         {
@@ -122,8 +153,8 @@ public sealed class InfiniteWayRunGraphTests
 
         var rests = room.Nodes.Where(node => node.EventType == NodeEventType.Rest).OrderBy(node => node.Row).ToArray();
         Assert.InRange(Assert.Single(rests).Row, 1, 3);
-        Assert.All(rows[4], node => Assert.Equal(NodeEventType.Combat, node.EventType));
-        Assert.All(room.Nodes.Where(node => node.EventType != NodeEventType.Rest && node.Row < 5),
+        Assert.All(rows[^2], node => Assert.Equal(NodeEventType.Combat, node.EventType));
+        Assert.All(room.Nodes.Where(node => node.EventType != NodeEventType.Rest && node.Row < 8),
             node => Assert.Equal(NodeEventType.Combat, node.EventType));
         Assert.Equal(6, room.AvailableNodes.Count(node => node.EventType == NodeEventType.Combat));
     }
@@ -221,7 +252,7 @@ public sealed class InfiniteWayRunGraphTests
     {
         var room = Create(14, isHall, training);
         var expectedOpenings = isHall || training ? 6 : 4;
-        var expectedNodes = isHall || training ? 23 : 13;
+        var expectedNodes = isHall ? 31 : training ? 23 : 28;
         Assert.Equal(14, room.Depth);
         Assert.Equal(expectedNodes, room.Nodes.Count);
         Assert.Equal(expectedOpenings, room.AvailableNodes.Count);
@@ -244,10 +275,10 @@ public sealed class InfiniteWayRunGraphTests
     }
 
     private static Room Create(int depth = 0, bool isHall = true, bool training = false, RoomBossProfile? boss = null,
-        IReadOnlyList<CatalogRoomDefinition>? destinations = null, int seed = 11) => InfiniteWayRoomGraph.Create(depth, RoomType.Threshold,
+        IReadOnlyList<CatalogRoomDefinition>? destinations = null, int seed = 11, bool isPalier = false) => InfiniteWayRoomGraph.Create(depth, RoomType.Threshold,
         "seuil", isHall, boss,
         new HardcodedRoomTypeGenerationProfileProvider().GetProfile(RoomType.Threshold),
-        new Random(seed), destinations ?? [], training);
+        new Random(seed), destinations ?? [], training, isPalier);
 
     private static CatalogRoomDefinition Destination(string key, string displayName) =>
         new(key, displayName, "", null, "Threshold", "Common", "Threshold",

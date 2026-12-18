@@ -14,6 +14,7 @@ import { createHallDioramaArt } from './hallDioramaArt';
 import { palierEnemyVisual } from '../side-battle/palierCombatArt';
 import type { PalierDioramaArt } from './palierDioramaArt';
 import { PALIER_ENTRY, PALIER_MERCHANT, PALIER_ORBIT, palierOpenDoors } from './palierDioramaLayout';
+import { horizonFrame } from './palaceHorizon';
 import { orbitGesture } from './hallDioramaInput';
 import { hallFloorLinks, hallTrailTone, type HallFloorPoint } from './hallFloorLayout';
 import { placeHallTreasures, type HallTreasurePlacement } from './hallTreasures';
@@ -104,7 +105,7 @@ export function createHallDioramaBoard(
   const projectedCamera = [...camera.matrixWorld.elements];
   const haloGeometry = new PlaneGeometry(2.1, 2.1);
   const halos = new Map<string, Mesh<PlaneGeometry, ShaderMaterial>>();
-  function glowAt(id: string, point: { x: number; z: number }, warm: boolean) {
+  function glowAt(id: string, point: { x: number; z: number }, warm: boolean, scale = 1) {
     let halo = halos.get(id);
     if (!halo) {
       halo = new Mesh(haloGeometry, new ShaderMaterial({
@@ -120,6 +121,7 @@ export function createHallDioramaBoard(
       halos.set(id, halo);
     }
     halo.position.set(point.x, .038, point.z);
+    halo.scale.setScalar(scale);
     halo.visible = true;
   }
   const floorCards = new Map<string, ReturnType<typeof makeTile>>();
@@ -292,7 +294,13 @@ export function createHallDioramaBoard(
         actorAt('hall-gate-elise', 'elise-canon', { x: point.x - 1.24, z: point.z + .16 }, 0);
       }
     }
-    for (const treasure of placeHallTreasures(floor, next.treasures)) objectAt(`treasure:${treasure.nodeId}`, 'eclats-palais', treasure);
+    for (const treasure of placeHallTreasures(floor, next.treasures)) {
+      const id = `treasure:${treasure.nodeId}`;
+      objectAt(id, 'eclats-palais', treasure, 1.65);
+      // The visible part of the atlas tile is small; a soft floor glint makes
+      // it discoverable without placing a screen-space sprite over a fighter.
+      glowAt(id, treasure, false, .62);
+    }
     if (next.exitRest) { objectAt('exit-rest', 'feu-gauche', restAnchor); glowAt('fire:exit', restAnchor, true); }
     if (next.merchant) {
       objectAt('cart', 'carriole-face', { x: merchantAnchor.x - .49, z: merchantAnchor.z }, 1.22);
@@ -320,6 +328,7 @@ export function createHallDioramaBoard(
     onProjection({ nodes, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35) });
   }
 
+  let bearing = '';
   function draw(now: number) {
     if (!active || !width || !height || !state) return;
     const dt = prev ? Math.min(.09, (now - prev) / 1000) : .016;
@@ -338,6 +347,15 @@ export function createHallDioramaBoard(
     orbit.zoom = MathUtils.lerp(orbit.zoom, goal.zoom, blend);
     followBlend = MathUtils.lerp(followBlend, goal.mode === 'follow' ? 1 : 0, blend);
     placeHallDioramaCamera(camera, orbit, player, followBlend);
+    const horizon = horizonFrame(orbit.yaw, orbit.pitch, orbit.zoom);
+    const alpha = horizon.opacity.toFixed(3);
+    const x = horizon.left.toFixed(2) + '%';
+    const key = alpha === '0.000' ? 'hidden' : x + alpha;
+    if (key !== bearing) {
+      bearing = key;
+      surface.style.setProperty('--echo-x', x);
+      surface.style.setProperty('--echo-opacity', alpha);
+    }
     if (palierArt) {
       occlusionTargets[0] = { x: player.x, y: 1.15, z: player.z };
       palierArt.update(camera, state.motion ? dt : 0, time, state.lit, doorTarget, occlusionTargets);
@@ -475,6 +493,8 @@ export function createHallDioramaBoard(
     dispose() {
       active = false;
       cancelAnimationFrame(frame);
+      surface.style.removeProperty('--echo-x');
+      surface.style.removeProperty('--echo-opacity');
       detachInput();
       observer.disconnect();
       document.removeEventListener('visibilitychange', redraw);

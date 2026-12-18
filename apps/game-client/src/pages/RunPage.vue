@@ -35,6 +35,7 @@ import PalierArrivalCinematic from '../features/infinite-way/PalierArrivalCinema
 import PalierArrivalDialogue from '../features/infinite-way/PalierArrivalDialogue.vue';
 import NocturneRunDock from '../features/infinite-way/NocturneRunDock.vue';
 import { runInspectionHero } from '../features/runs/runInspectionHero';
+import { usePalaceHorizon } from '../features/infinite-way/palaceHorizon';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
@@ -56,6 +57,7 @@ import NodeOverlay from '../shared/components/NodeOverlay.vue';
 const route = useRoute();
 const router = useRouter();
 const runStore = useRunStore();
+const previousView = usePalaceHorizon(() => runStore.currentRun);
 providePalaceDialogueHistory(computed(() => runStore.currentRun?.id ?? null));
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(allowsPalaceCinematic());
@@ -629,7 +631,7 @@ async function finishTreasureScene(fromBlack = false) {
 
 async function claimHallTreasure(nodeId: string) {
   const run = runStore.currentRun;
-  if (!normalHall(run) || !run.currentRoom.hallTreasures?.some(site => site.nodeId === nodeId && site.canClaim)
+  if (run?.mode !== 'Normal' || !run.currentRoom.hallTreasures?.some(site => site.nodeId === nodeId && site.canClaim)
     || runStore.gameplayPhase !== 'Map' || runStore.isLoading || treasureScene.value || restScene.value || roomPassage.value) return;
   const routeId = route.params.runId;
   clearTimeout(treasureReceiptTimer);
@@ -844,6 +846,7 @@ watch(() => route.params.runId, async () => {
             <InfiniteWayRunBoard
               v-if="palierArrival !== 'cinematic'"
               ref="board"
+              :previous-view="previousView"
               :nocturne="nocturne"
               :show-menu-controls="false"
               :entrance-merchant-open="merchantOffer?.source === 'EntranceMerchant'"

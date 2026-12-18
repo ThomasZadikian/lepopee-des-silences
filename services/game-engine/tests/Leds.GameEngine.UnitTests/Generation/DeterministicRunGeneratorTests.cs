@@ -61,8 +61,8 @@ public sealed class DeterministicRunGeneratorTests
         room.CatalogBinding!.DisplayName.Should().Be("Hall d'entrée");
         room.CatalogBinding!.NarrativeText.Should().Be("Un tapis rouge et quatre piliers de marbre.");
         room.AvailableNodes.Should().HaveCount(6);
-        room.TotalNodeCount.Should().Be(23);
-        room.MaxNodeDepth.Should().Be(5);
+        room.TotalNodeCount.Should().Be(31);
+        room.MaxNodeDepth.Should().Be(8);
     }
 
     [Fact]
@@ -88,11 +88,19 @@ public sealed class DeterministicRunGeneratorTests
                 .Should().Be(palierKey);
             var run = RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first]);
             var second = await generator.GenerateSpecificRoomAsync(run, palier);
+            second.ContentNodeCount.Should().BeGreaterThanOrEqualTo(8);
+            second.TreasureStates.Count.Should().BeInRange(2, 5);
+            second.TreasureStates.Values.Should().OnlyContain(state => state == HallTreasureState.WaitingForVictory);
+            second.Nodes.Where(node => second.TreasureStates.ContainsKey(node.Id.Value)).Should()
+                .OnlyContain(node => node.EventType == NodeEventType.Combat || node.EventType == NodeEventType.Rest);
+            RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first, second])
+                .VisibleHallTreasureNodeIds().Select(id => id.Value).Should().BeEquivalentTo(second.TreasureStates.Keys);
+
             second.Nodes.Should().Contain(node => node.EventType == NodeEventType.Combat);
             second.Nodes.Should().OnlyContain(node => node.EventType == NodeEventType.Combat
                 || node.EventType == NodeEventType.Rest || node.EventType == NodeEventType.Exit);
             second.AvailableNodes.Should().Contain(node => node.EventType == NodeEventType.Rest,
-                "the existing rest action must be an option after the scripted duel; there is no automatic heal");
+                "the optional rest should remain available after the scripted duel");
             var exit = second.Nodes.Single(node => node.EventType == NodeEventType.Exit);
             exit.ExitDestinationRoomKey.Should().Be(Room.HallCatalogKey);
             exit.ExitDestinationDisplayName.Should().Be("Retour au Hall");
@@ -326,7 +334,7 @@ public sealed class DeterministicRunGeneratorTests
         room.Theme.Should().Be("Threshold");
         room.State.Should().Be(RoomState.Active);
 
-        room.TotalNodeCount.Should().Be(13);
+        room.TotalNodeCount.Should().Be(28);
         room.AvailableNodes.Should().HaveCount(4);
         room.Nodes.Should().HaveCount(room.TotalNodeCount);
         room.Nodes.Should().NotContain(node => node.IsBoss);

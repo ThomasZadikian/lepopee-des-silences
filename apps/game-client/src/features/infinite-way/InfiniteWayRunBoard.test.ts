@@ -189,6 +189,21 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
+  it('projects optional Palace treasures for rooms without an authored diorama', async () => {
+    const event = node('treasure-rest', 'Rest', 0, []);
+    const newRoom = { ...room([event], [event]), catalogRoomKey: 'room.couloirs', catalogName: 'Couloirs',
+      hallTreasures: [{ nodeId: event.id, canClaim: true }] };
+    const view = mount(InfiniteWayRunBoard, { props: { room: newRoom, busy: false } });
+    try {
+      await flushPromises();
+      const treasure = view.get('[data-hall-treasure="treasure-rest"]');
+      expect(treasure.find('.treasure-art').exists()).toBe(true);
+      await treasure.get('button').trigger('click');
+      expect(view.emitted('claimTreasure')).toEqual([[event.id]]);
+      expect(view.emitted('enter')).toBeUndefined();
+    } finally { view.unmount(); }
+  });
+
   it('shows multiple optional treasures, with only the treasure of the cleared combat claimable', async () => {
     const fight = node('treasure-fight', 'Combat', 1, ['m']);
     const later = { ...node('later-fight', 'Combat', 2, [fight.id]), lane: 8 };

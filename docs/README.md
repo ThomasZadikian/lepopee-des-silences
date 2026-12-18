@@ -36,6 +36,7 @@
 | [Génération d’unités](reference/generation-unites.md) | Comment raccorder une unité réelle du Catalogue à la simulation et à son rendu procédural. |
 | [Ajouter une pièce ou un événement](reference/ajouter-une-piece.md) | Recette de conception, raccordement et vérification, de la définition au retour au graphe. |
 | [Hall suspendu](reference/hall-suspendu.md) | Rendu 3D expérimental, activation et limites. |
+| [Horizons du Palais](reference/horizons-du-palais.md) | Ciel des dioramas, aperçu de la salle précédente et ajout de nouvelles vues. |
 | [Le Palier V2](reference/palier-v2.md) | Sources approuvées, calques, explorations et décor de combat. |
 | [Combat illustré](reference/combat-illustre.md) | Figurines de combat, proportions, poses et ciblage du Hall et du Palier. |
 | [Animations des techniques](reference/animations-techniques-palais.md) | Inventaire vérifié et brief de production pour les effets de combat. |

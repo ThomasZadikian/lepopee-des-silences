@@ -137,6 +137,7 @@ public sealed class DeterministicRunGenerator : IRunGenerator
             definition.Key == Room.HallCatalogKey, boss, profile, stream, destinations,
             training: definition.WorldKey == "developer-island", isPalier: definition.Key == Room.PalierCatalogKey);
         AttachCatalogRoom(room, definition);
+        if (definition.WorldKey == "palais") room.SeedCampaignTreasureSites();
         return room;
     }
 

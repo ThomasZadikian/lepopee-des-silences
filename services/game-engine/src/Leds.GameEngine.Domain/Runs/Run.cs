@@ -1107,7 +1107,7 @@ public sealed class Run
     public void ClaimHallTreasure(NodeId nodeId)
     {
         if (!CanClaimHallTreasure(nodeId))
-            throw new DomainException("Le trésor est accessible après la victoire, tant que tu es sur ce nœud.");
+            throw new DomainException("Le trésor est accessible après la résolution de l’étape, tant que tu es sur ce nœud.");
         CurrentRoom.RecordHallTreasureClaim(nodeId);
         AppendJournalEntry($"Trésor ramassé : +{HallTreasurePalaceShards} Éclats du Palais.");
     }
@@ -1449,7 +1449,7 @@ public sealed class Run
             && _activeTacticalCombat.Enemies.Count == 1
             && _activeTacticalCombat.Enemies.Single() is { SourceKey: HallExitGuardEnemyKey, IsDefeated: true };
         OnCombatWon();
-        if (Mode == RunMode.Normal) CurrentRoom.UnlockHallTreasureAfterCombat();
+        if (Mode == RunMode.Normal) CurrentRoom.UnlockTreasureAtCurrentNode();
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;

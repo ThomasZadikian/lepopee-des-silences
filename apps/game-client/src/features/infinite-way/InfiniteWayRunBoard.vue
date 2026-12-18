@@ -32,7 +32,12 @@ import NocturnePartyRail from './NocturnePartyRail.vue';
 import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
-const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[]; nocturne?: boolean }>(), { showMenuControls: true });
+import hallView from '../../assets/horizons/hall.webp';
+import unlitView from '../../assets/horizons/hall-eteint.webp';
+import palierView from '../../assets/horizons/palier.webp';
+
+const horizons = { hall: hallView, 'hall-eteint': unlitView, palier: palierView };
+const props = withDefaults(defineProps<{ room: RoomDto; previousView?: keyof typeof horizons; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[]; nocturne?: boolean }>(), { showMenuControls: true });
 const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: []; claimTreasure: [nodeId: string]; inspectHero: [memberId: string, event: MouseEvent] }>();
 const merchantCart = ref<InstanceType<typeof EntranceMerchantCart>>();
 const labels: Record<string, [string, string, string]> = {
@@ -128,13 +133,6 @@ function projectFloor(point: { x: number; z: number }, height?: number) {
 const floorById = computed(() => new Map(hallFloor.value.map(point => [point.id, point])));
 const treasureSvgId = useId();
 const worldTreasures = computed(() => placeHallTreasures(hallFloor.value, props.room.hallTreasures ?? []));
-const treasures = computed(() => worldTreasures.value.map(site => {
-  const position = projection.value?.treasures[site.nodeId] ?? projectFloor(site);
-  const svgId = `${treasureSvgId}-${site.nodeId}`;
-  return { ...site, ...position,
-    scale: Math.max(.58, 1 - .12 * (floorById.value.get(site.nodeId)?.row ?? 0)),
-    artId: `${svgId}-art`, lightId: `${svgId}-light` };
-}));
 const lastRow = computed(() => Math.max(...props.room.nodes.map(node => node.row), 0));
 const plotted = computed(() => {
   const maximum = lastRow.value;
@@ -158,6 +156,25 @@ const plotted = computed(() => {
       return { id: node.id, ...position, ...(door && (isPalier.value ? { door } : { x: projectHallDoorX(position.x, canvasAspect.value), y: HALL_DOOR_THRESHOLD_Y, door })), ...projection.value?.nodes[node.id],
         name: name ?? '', glyph: glyph ?? '◇', asset: encounter?.enemyKey ?? asset ?? 'registre', node, encounter };
     }))];
+});
+const treasures = computed(() => {
+  const anchors = new Map(worldTreasures.value.map(site => [site.nodeId, site]));
+  const nodes = new Map(plotted.value.map(point => [point.id, point]));
+  return (props.room.hallTreasures ?? []).flatMap(site => {
+    const node = nodes.get(site.nodeId);
+    if (!node?.node || node.node.type === 'Exit') return [];
+    const anchor = anchors.get(site.nodeId);
+    const direction = node.node.row % 2 === 0 ? -1 : 1;
+    const position = projection.value?.treasures[site.nodeId] ?? (anchor ? projectFloor(anchor) : {
+      x: Math.max(4, Math.min(96, node.x + direction * 4)),
+      y: Math.max(4, Math.min(96, node.y - 5)),
+    });
+    const svgId = `${treasureSvgId}-${site.nodeId}`;
+    return [{ ...site, ...position,
+      scale: Math.max(.58, 1 - .12 * node.node.row),
+      afterCombat: ['Combat', 'Elite', 'Rare', 'RoomBoss', 'FinalBoss'].includes(node.node.type),
+      artId: `${svgId}-art`, lightId: `${svgId}-light` }];
+  });
 });
 const doors = computed(() => plotted.value.filter(point => point.door));
 const hallExitGuard = computed(() => {
@@ -421,8 +438,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="run-way" :class="{ still: !motion, 'depth-way': usesPerspective, 'hall-way': isHall, 'palier-way': isPalier, 'island-way': isIsland, 'sconces-out': room.hallSconcesExtinguished, 'nocturne-way': nocturne }"
+  <section class="run-way" :class="{ still: !motion, 'depth-way': usesPerspective, 'hall-way': isHall, 'palier-way': isPalier, 'island-way': isIsland, 'sconces-out': room.hallSconcesExtinguished, 'nocturne-way': nocturne, 'palace-sky': floating }"
     aria-label="Carte Infinite Way" @keydown.esc="cancelRoute($event)">
+    <div v-if="floating" class="sky-painting" aria-hidden="true"></div>
     <header>
       <div>
         <p>Infinite Way · Pièce {{ roomNumber ?? room.depth + 1 }}</p>
@@ -445,6 +463,8 @@ onBeforeUnmount(() => {
     <div class="board-layout" :style="advanceStyle">
     <div ref="graph" class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle">
       <div v-if="renderer === 'loading'" class="map-render-wait" role="status" aria-label="Chargement de la carte" />
+      <img v-if="floating && previousView" :key="previousView" class="previous-room"
+        :src="horizons[previousView]" alt="" aria-hidden="true" draggable="false" @error="($event.target as HTMLImageElement).hidden = true" />
       <div class="advance-scene" :inert="renderer === 'loading' || undefined" @transitionend.self="transitionEnded">
         <div ref="canvas" class="view" aria-hidden="true"></div>
         <template v-if="isPalier && renderer === 'flat'">
@@ -536,11 +556,11 @@ onBeforeUnmount(() => {
           :style="{ left: `${treasure.x}%`, top: `${treasure.y}%`, '--treasure-scale': treasure.scale }">
           <button v-if="treasure.canClaim" type="button" :disabled="busy || !!advance"
             aria-label="Ramasser le trésor" title="Ramasser le trésor" @click="emit('claimTreasure', treasure.nodeId)" />
-          <span v-else class="treasure-label" role="img" aria-label="Trésor à ramasser après le combat"></span>
-          <svg v-if="renderer === 'flat'" class="treasure-art" viewBox="0 0 42 38" aria-hidden="true">
+          <span v-else class="treasure-label" role="img" :aria-label="treasure.afterCombat ? 'Trésor à ramasser après le combat' : 'Trésor à ramasser après l’étape'"></span>
+          <svg v-if="renderer === 'flat' || (!isHall && !isPalier)" class="treasure-art" viewBox="0 0 42 38" aria-hidden="true">
             <use :href="`#${treasure.artId}`" />
           </svg>
-          <svg v-if="renderer === 'flat'" class="treasure-defs" width="0" height="0" aria-hidden="true">
+          <svg v-if="renderer === 'flat' || (!isHall && !isPalier)" class="treasure-defs" width="0" height="0" aria-hidden="true">
             <defs>
               <radialGradient :id="treasure.lightId">
                 <stop stop-color="#ffda85" stop-opacity=".85" />
@@ -631,7 +651,7 @@ onBeforeUnmount(() => {
       <template v-if="previewPoint">
         <div class="route-caption">
           <strong>{{ previewPoint.encounter ? previewPoint.encounter.displayName : previewPoint.name }}</strong>
-          <span v-if="treasures.some(site => site.nodeId === previewPoint?.id)">Un trésor brille à côté. Il sera accessible après la victoire.</span>
+          <span v-if="treasures.some(site => site.nodeId === previewPoint?.id)">Un trésor brille à côté. Il sera accessible après {{ treasures.find(site => site.nodeId === previewPoint?.id)?.afterCombat ? 'la victoire' : 'l’étape' }}.</span>
           <span v-if="previewPoint.encounter && itemRarityMeta(previewPoint.encounter.rarity).code">Rareté : {{ itemRarityMeta(previewPoint.encounter.rarity).label }}</span>
           <span>{{ hallExitGuard?.id === previewPoint.id ? 'Him’Lit garde encore la porte.' : isIsland && previewPoint.node?.type === 'Combat' ? 'Un combat d’essai, sans enjeu pour ta traversée du Palais.'
             : isIsland && previewPoint.node?.type === 'Exit' ? 'Franchir le passage du belvédère.'
@@ -883,4 +903,35 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .palier-fallback { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
 .palier-card { object-fit:contain; object-position:bottom; }
 .palier-route-card { width:100%; height:100%; object-fit:contain; }
+/* One sky behind all the columns, including the space behind the party. */
+.run-way.palace-sky { isolation:isolate; position:relative; background:#141a36; }
+.palace-sky .graph[data-renderer="diorama"] { background:transparent; box-shadow:none; }
+@media (min-width:901px) {
+  .palace-sky.nocturne-way > .route-preview { background:transparent; text-shadow:0 1px 5px #02040e; }
+}
+.sky-painting {
+  position:absolute; inset:0; z-index:-1; overflow:hidden; pointer-events:none;
+  background:radial-gradient(ellipse at 50% 35%,#475579,#12152b);
+}
+.sky-painting::before,.sky-painting::after { content:""; position:absolute; inset:0; }
+.sky-painting::before {
+  inset:-2%; background:center / cover no-repeat url('../../assets/horizons/ciel.webp');
+}
+.palier-way .sky-painting::before { filter:hue-rotate(11deg) saturate(.92); }
+.sky-painting::after {
+  background:linear-gradient(180deg,#07091960,transparent 24% 76%,#060819ac),
+    radial-gradient(ellipse 30% 46% at 3% 50%,#06081ae5,transparent),
+    radial-gradient(ellipse 34% 48% at 96% 50%,#060819f5,#080b20bc 45%,transparent);
+}
+.previous-room {
+  position:absolute; pointer-events:none; user-select:none;
+  top:0; width:27%; height:24%; object-fit:contain; object-position:50% 65%;
+  left:var(--echo-x,50%); transform:translateX(-50%); opacity:var(--echo-opacity,0);
+  filter:contrast(.83) saturate(.9) brightness(1.09) blur(.55px);
+  mask-image:linear-gradient(to bottom,transparent 0%,black 9% 44%,transparent 89%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .palace-sky:not(.still) .sky-painting::before { animation:sky-breath 46s ease-in-out infinite alternate; }
+}
+@keyframes sky-breath { from { transform:translate(-1%,.45%); } to { transform:translate(1%,-.45%); } }
 </style>

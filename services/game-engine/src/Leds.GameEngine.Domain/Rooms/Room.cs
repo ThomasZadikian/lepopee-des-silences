@@ -133,11 +133,46 @@ public sealed class Room
     private MapNode[]? _hallTreasureSites;
     private NodeId? _legacyTreasureSiteId;
 
-    /// <summary>A deterministic, uniform count of 2–5 distinct combat sites, never graph nodes of their own.</summary>
+    /// <summary>
+    /// Persists the 2–5 optional treasure sites of a generated Palace room.
+    /// This is deliberately not called when rehydrating a saved room.
+    /// </summary>
+    public void SeedCampaignTreasureSites()
+    {
+        if (_treasureStates.Count != 0 || State != RoomState.Active
+            || _currentNodeId is not null || _nodes.Any(node => node.State != NodeState.Available)) return;
+
+        if (IsEntranceHall)
+        {
+            // Keep the Hall's existing deterministic placement and old-save rules.
+            foreach (var site in HallTreasureSites())
+                _treasureStates.Add(site.Id.Value, HallTreasureState.WaitingForVictory);
+            return;
+        }
+
+        // Prefer normal combats. A room with fewer than five battles can still
+        // provide optional treasure beside a resolved non-combat event.
+        var candidates = _nodes.Where(node => !node.IsBoss && node.EventType != NodeEventType.Exit
+            && node.EventType is not (NodeEventType.RoomBoss or NodeEventType.FinalBoss));
+        var seed = Id.Value.ToByteArray();
+        foreach (var site in candidates.OrderByDescending(node => node.EventType == NodeEventType.Combat)
+                     .ThenBy(node => TreasurePlacementOrder(seed, node.Id), StringComparer.Ordinal)
+                     .Take(2 + (seed[4] & 3)))
+            _treasureStates.Add(site.Id.Value, HallTreasureState.WaitingForVictory);
+    }
+
+    /// <summary>Optional treasure sites are attached to existing graph nodes.</summary>
     internal IReadOnlyList<MapNode> HallTreasureSites()
     {
-        if (!IsEntranceHall) return [];
         if (_hallTreasureSites is not null) return _hallTreasureSites;
+        if (!IsEntranceHall)
+        {
+            if (_treasureStates.Count == 0) return [];
+            var seedForRoom = Id.Value.ToByteArray();
+            return _hallTreasureSites = _nodes.Where(node => _treasureStates.ContainsKey(node.Id.Value))
+                .OrderByDescending(node => node.EventType == NodeEventType.Combat)
+                .ThenBy(node => TreasurePlacementOrder(seedForRoom, node.Id), StringComparer.Ordinal).ToArray();
+        }
 
         var candidates = _nodes.Where(node => node.EventType == NodeEventType.Combat && node.Row is >= 1 and <= 3)
             .OrderBy(node => node.Row).ThenBy(node => node.Lane).ThenBy(node => node.Id.Value).ToArray();
@@ -153,17 +188,19 @@ public sealed class Room
 
         // Hash-based ordering is stable under framework upgrades, enumeration order and reloads.
         _hallTreasureSites = candidates.OrderByDescending(node => node.Id == _legacyTreasureSiteId)
-            .ThenBy(node => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                [..seed, ..node.Id.Value.ToByteArray()])), StringComparer.Ordinal)
+            .ThenBy(node => TreasurePlacementOrder(seed, node.Id), StringComparer.Ordinal)
             .Take(count).ToArray();
         return _hallTreasureSites;
     }
+
+    private static string TreasurePlacementOrder(byte[] seed, NodeId nodeId) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([..seed, ..nodeId.Value.ToByteArray()]));
 
     internal HallTreasureState HallTreasureStateOf(NodeId nodeId) =>
         _treasureStates.TryGetValue(nodeId.Value, out var state) ? state
         : nodeId == _legacyTreasureSiteId ? LegacyTreasureState : HallTreasureState.WaitingForVictory;
 
-    internal void UnlockHallTreasureAfterCombat()
+    internal void UnlockTreasureAtCurrentNode()
     {
         if (CurrentNodeId is { } current && HallTreasureSites().Any(site => site.Id == current)
             && HallTreasureStateOf(current) == HallTreasureState.WaitingForVictory)
@@ -318,6 +355,10 @@ public sealed class Room
             ?? throw new DomainException("No node has been selected in this room.");
 
         selectedNode.Resolve();
+        // A non-combat site opens with its event. Combat sites still require
+        // an actual victory, not merely a resolved node (e.g. after fleeing).
+        if (!MapNode.IsCombatFlavored(selectedNode.EventType) && selectedNode.EventType != NodeEventType.Exit)
+            UnlockTreasureAtCurrentNode();
 
         // The boss no longer locks the room shut once defeated (see Run.ConfirmRoomExit) —
         // resolving it is just another resolved node, same as any other. RoomState.Completed

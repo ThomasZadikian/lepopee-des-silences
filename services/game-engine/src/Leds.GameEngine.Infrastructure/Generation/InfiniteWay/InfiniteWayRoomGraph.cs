@@ -10,6 +10,8 @@ namespace Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
 /// <summary>Génère le graphe des événements et sorties d’une pièce.</summary>
 public static class InfiniteWayRoomGraph
 {
+    public const int MinCampaignSteps = 8;
+
     private static readonly NodeEventType[] DefaultEntry =
         [NodeEventType.Npc, NodeEventType.Item, NodeEventType.Memory, NodeEventType.Rest];
 
@@ -20,6 +22,9 @@ public static class InfiniteWayRoomGraph
         [[0, 2, 3], [0, 1, 3, 4], [1, 2, 4]],
         [[0, 2], [0, 1], [1], [2]],
         [[0, 1], [2, 3], [0, 1, 2], [3]],
+        [[0, 2], [0, 1, 3], [1, 2, 3]],
+        [[0, 1], [0, 2], [1, 2]],
+        [[0, 1, 2], [0, 1, 2]],
     ];
 
     private static readonly int[][] HallLanesByRow =
@@ -29,6 +34,9 @@ public static class InfiniteWayRoomGraph
         [2, 5, 8],
         [1, 3, 7, 9],
         [1, 3, 7, 9],
+        [2, 5, 8],
+        [1, 5, 9],
+        [3, 7],
     ];
 
     // La première entrée reste un Combat standard pour le lanceur de scénarios.
@@ -111,18 +119,30 @@ public static class InfiniteWayRoomGraph
             }
         }
 
-        for (var i = 0; i < StandardLast.Length; i++)
+        var depthExtension = new List<MapNode>();
+        IReadOnlyList<MapNode> previous = middle;
+        var lastRow = training ? 2 : MinCampaignSteps - 1;
+        for (var row = 2; row < lastRow; row++)
         {
-            var parents = middle.Where((_, j) => (i - j % 3 + 3) % 3 < 2)
-                .Select(p => p.Id).ToArray();
-            var eventType = training ? TrainingLast[i] : boss is not null && i == 1
-                ? NodeEventType.RoomBoss : Pick(StandardLast[i]);
-            last.Add(Event(eventType, 2, 2 + i * 3, parents));
+            // Keep each choice connected to the previous rank. Every parent
+            // has two successors, so no route can bypass a traversal stage.
+            var choices = new List<MapNode>(3);
+            for (var slot = 0; slot < 3; slot++)
+                choices.Add(Event(slot == 0 ? NodeEventType.Combat : Pick(StandardMiddle[(row + slot) % StandardMiddle.Length]),
+                    row, 2 + slot * 3, CampaignParents(previous, slot)));
+            depthExtension.AddRange(choices);
+            previous = choices;
         }
 
-        var exitRow = 3;
+        for (var i = 0; i < StandardLast.Length; i++)
+        {
+            var eventType = training ? TrainingLast[i] : boss is not null && i == 1
+                ? NodeEventType.RoomBoss : Pick(StandardLast[i]);
+            last.Add(Event(eventType, lastRow, 2 + i * 3, CampaignParents(previous, i)));
+        }
+
+        var exitRow = lastRow + 1;
         var exitSources = last;
-        var depthExtension = new List<MapNode>();
         if (training)
         {
             var gallery = new[]
@@ -154,8 +174,13 @@ public static class InfiniteWayRoomGraph
         if (exits.Count == 0)
             exits.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", exitRow, 5, exitParents, exitDestinationDisplayName: "Poursuivre"));
 
-        return Room.Create(depth, type, theme, boss, [.. opening, .. middle, .. last, .. depthExtension, .. exits]);
+        return Room.Create(depth, type, theme, boss, [.. opening, .. middle,
+            .. (training ? last : depthExtension), .. (training ? depthExtension : last), .. exits]);
     }
+
+    private static NodeId[] CampaignParents(IReadOnlyList<MapNode> previous, int slot) =>
+        previous.Where((_, j) => (slot - j % 3 + 3) % 3 < 2)
+            .Select(node => node.Id).ToArray();
 
     private static Room CreateHall(int depth, RoomType type, string theme, RoomTypeGenerationProfile profile, Random stream, CatalogRoomDefinition? destination)
     {

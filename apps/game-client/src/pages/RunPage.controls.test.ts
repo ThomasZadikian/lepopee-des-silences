@@ -256,6 +256,7 @@ describe('RunPage session and test controls', () => {
     { mode: 'refused' },
     { mode: 'only-mane', roll: 0, expected: 'hall-treasure-pickup-mane.mp4' },
     { mode: 'none' },
+    { mode: 'ended', roll: 0, expected: 'hall-treasure-pickup.mp4', roomKey: 'room.palier' },
   ] as const)(
     'presents a confirmed treasure pickup and returns to the same map ($mode, $expected)', async ({ mode, ...scene }) => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -273,7 +274,7 @@ describe('RunPage session and test controls', () => {
       const view = mountRun('Normal', { party });
       const store = useRunStore();
       const initial = { ...store.currentRun!, currentRoom: {
-        ...currentRoom, hallTreasures: [{ nodeId: 'site', canClaim: true }, { nodeId: 'later', canClaim: false }],
+        ...currentRoom, ...('roomKey' in scene && { catalogRoomKey: scene.roomKey }), hallTreasures: [{ nodeId: 'site', canClaim: true }, { nodeId: 'later', canClaim: false }],
       } };
       store.currentRun = initial;
       let complete!: () => void;
