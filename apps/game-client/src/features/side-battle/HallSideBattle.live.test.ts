@@ -352,13 +352,13 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
-  it('keeps native Garde on the general page but puts magical protection in Techniques', async () => {
+  it('hides both native Garde keys without hiding protection techniques', async () => {
     const {view, commands} = liveSetup();
     commands.value = [...commands.value,
-      command({
-        key: 'skill:action.basic.guard', label: 'Garde', description: 'Posture défensive physique',
+      ...['skill:action.basic.guard', 'skill:skill.basic.guard'].map(key => command({
+        key, label: 'Garde', description: 'Posture défensive physique',
         action: 'cover', needsTarget: false, targetIds: [ally], unavailableTargetIds: [],
-      }),
+      })),
       command({
         key: 'skill:skill.temp.construction-ephemere', label: 'Construction éphémère',
         description: 'Érige une garde provisoire par la magie.', action: 'cover',
@@ -367,10 +367,8 @@ describe('combat de profil dans une traversée', () => {
     ];
     await flushPromises();
 
-    expect(view.get('[data-action-key="skill:action.basic.guard"]').text()).toBe('Garde');
+    expect(buttons(view, 'Garde')).toBeUndefined();
     expect(buttons(view, 'Construction éphémère')).toBeUndefined();
-    await buttons(view, 'Garde').trigger('click');
-    expect(bindings.apply).toHaveBeenLastCalledWith('skill:action.basic.guard', undefined, false);
 
     await buttons(view, 'Techniques').trigger('click');
     expect(buttons(view, 'Garde')).toBeUndefined();
@@ -585,6 +583,23 @@ describe('combat de profil dans une traversée', () => {
     expect(rows()[1]!.text()).toContain('Indisponible ce tour');
     expect(rows()[2]!.get('.recharge').attributes('title')).toBe('Recharge : 2 tours restants');
     expect(rows()[2]!.text()).not.toContain('Indisponible ce tour');
+    view.unmount();
+  });
+
+  it('hides native Garde from enemy menus without hiding other choices', async () => {
+    const {view, battle, enemyPreview} = liveSetup();
+    battle.value = { ...battle.value, cursor: 1 };
+    enemyPreview.value = { actorId: front, label: 'Assise de pierre', category: 'Compétences',
+      options: ['Garde', 'Assise de pierre'], phase: 'locked', cursor: 1 };
+    await flushPromises();
+
+    expect(view.findAll('.enemy-options li')).toHaveLength(1);
+    expect(view.get('.enemy-options .locked').text()).toContain('Assise de pierre');
+
+    enemyPreview.value = { actorId: front, label: 'Garde', category: 'Garde',
+      options: [], phase: 'cast' };
+    await flushPromises();
+    expect(view.get('.turn-menu').text()).not.toContain('Garde');
     view.unmount();
   });
 

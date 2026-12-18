@@ -20,6 +20,7 @@ import palierFallback from '../../assets/palier/fallback/ensemble.png';
 import palierFallbackTome from '../../assets/palier/fallback/tome.png';
 import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, HALL_MAIN_DOOR_LANE, hallArchitectureDoors, hallSecondaryDoor, hallDoorAnchors, mainHallExit, projectHallArchitectureDoor, projectHallDoorX } from './hallDecor';
 import { exitRouteSurvey } from './exitRouteSurvey';
+import { HALL_ORBIT_DRAG_THRESHOLD } from './hallDioramaInput';
 import { hallMoteSeeds } from './hallMotes';
 import { HALL_MOTION_STORAGE_KEY } from './motionPreference';
 import { hallFloorLayout, projectHallFloor } from './hallFloorLayout';
@@ -260,6 +261,30 @@ function previewExit(id: string) {
   hovered.value = focused.value = null;
   surveyedExit.value = id === surveyedExit.value ? null : id;
 }
+let exitSurveyPress: { pointerId: number; x: number; y: number; ignoreClick: boolean } | undefined;
+function isMapControl(target: EventTarget | null) {
+  return target instanceof Element && !!target.closest('button, a[href], input, select, textarea, [role="button"], .exit-map-note');
+}
+function beginExitSurveyPress(event: PointerEvent) {
+  if (!surveyedExit.value || event.button !== 0) return;
+  if (event.isPrimary === false) {
+    if (exitSurveyPress) exitSurveyPress.ignoreClick = true;
+    return;
+  }
+  exitSurveyPress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, ignoreClick: isMapControl(event.target) };
+}
+function trackExitSurveyPress(event: PointerEvent) {
+  const press = exitSurveyPress;
+  if (!press || press.pointerId !== event.pointerId) return;
+  if (event.type === 'pointercancel' || Math.hypot(event.clientX - press.x, event.clientY - press.y) >= HALL_ORBIT_DRAG_THRESHOLD)
+    press.ignoreClick = true;
+}
+function dismissExitSurveyOnBackground(event: MouseEvent) {
+  const press = exitSurveyPress;
+  exitSurveyPress = undefined;
+  if (event.defaultPrevented || event.button !== 0 || isMapControl(event.target) || (event.detail > 0 && press?.ignoreClick)) return;
+  if (surveyedExit.value && !props.busy && !advance.value) surveyedExit.value = null;
+}
 const showSprites = characterSpritesEnabled();
 const encounterSprite = (point: Plotted) => {
   const figure = point.encounter ? battleFigureFor(point.encounter.enemyKey, 'enemy') : point.asset;
@@ -481,6 +506,9 @@ watch([current, () => props.busy], ([now, busy], [, wasBusy]) => {
   if (selected?.committed && (now === selected.id || (wasBusy && !busy))) clearAdvance();
 });
 onMounted(() => {
+  // Native orbit already captures drags; track them here too for the SVG/classic maps.
+  window.addEventListener('pointermove', trackExitSurveyPress, { passive: true });
+  window.addEventListener('pointercancel', trackExitSurveyPress);
   preference = window.matchMedia('(prefers-reduced-motion: reduce)');
   try {
     const stored = localStorage.getItem(HALL_MOTION_STORAGE_KEY);
@@ -499,6 +527,8 @@ onMounted(() => {
   void replaceScene();
 });
 onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', trackExitSurveyPress);
+  window.removeEventListener('pointercancel', trackExitSurveyPress);
   window.removeEventListener('keydown', restoreInterface, true);
   clearAdvance();
   generation++;
@@ -541,7 +571,8 @@ onBeforeUnmount(() => {
     </header>
     <NocturnePartyRail v-if="nocturne" :members="party ?? []" :disabled="busy || !!advance" @inspect="(id, event) => emit('inspectHero', id, event)" />
     <div class="board-layout" :style="advanceStyle">
-    <div ref="graph" class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle">
+    <div ref="graph" class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle"
+      @pointerdown.capture="beginExitSurveyPress" @click="dismissExitSurveyOnBackground">
       <div v-if="renderer === 'loading'" class="map-render-wait" role="status" aria-label="Chargement de la carte" />
       <img v-if="floating && previousView" :key="previousView" class="previous-room"
         :src="horizons[previousView]" alt="" aria-hidden="true" draggable="false" @error="($event.target as HTMLImageElement).hidden = true" />
@@ -873,7 +904,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .exit-map-inspect:disabled{pointer-events:none}
 .exit-map-inspect:hover,.exit-map-inspect:focus-visible,.exit-map-inspect[aria-pressed="true"]{
   border-color:#ffe4a3;outline:none;background:#ffe5a41a;box-shadow:0 0 12px #ecaf4559}
-.exit-map-note{position:absolute;left:0;top:clamp(19px,3vw,34px);display:grid;justify-items:center;gap:4px;
+.exit-map-note{pointer-events:auto;position:absolute;left:0;top:clamp(19px,3vw,34px);display:grid;justify-items:center;gap:4px;
   transform:translateX(-50%);white-space:nowrap;z-index:1}
 .exit-map-note--left{transform:translateX(-10%)}
 .exit-map-note--right{transform:translateX(-90%)}

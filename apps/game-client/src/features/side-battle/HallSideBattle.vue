@@ -200,10 +200,13 @@ watch(visibleBattleDialogue, (speech) => {
   transcribedSpeech.add(speech);
   remember?.(speech.line);
 }, { immediate: true, flush: 'post' });
-const selectedLive = computed(() => live.commands.value.find(command => command.key === liveKey.value));
+// The native guard still exists in the engine and replay, not in the action bars.
+const nativeGuardCommands = new Set(['skill:action.basic.guard', 'skill:skill.basic.guard']);
+const visibleCommands = computed(() => live.commands.value.filter(command => !nativeGuardCommands.has(command.key)));
+const selectedLive = computed(() => visibleCommands.value.find(command => command.key === liveKey.value));
 const choiceOpen = computed(() => Boolean(selectedLive.value && (liveKey.value === 'move' || selectedLive.value.formationChoices?.length || selectedLive.value.needsTarget)));
 const rootInactive = computed(() => actionPage.value !== 'general' || choiceOpen.value);
-const basicActionKeys = ['action.basic.attack', 'skill:action.basic.guard', 'skill:skill.basic.strike', 'skill:skill.basic.guard'];
+const basicActionKeys = ['action.basic.attack', 'skill:skill.basic.strike'];
 const isBasicAction = (command: LiveCommand) => basicActionKeys.includes(command.key);
 function commandPage(command: LiveCommand): ActionPage {
   if (command.key === 'ally') return 'ally';
@@ -212,7 +215,7 @@ function commandPage(command: LiveCommand): ActionPage {
   if (command.key.startsWith('skill:') && !isBasicAction(command)) return 'spells';
   return 'general';
 }
-const generalCommands = computed(() => live.commands.value.filter(command => commandPage(command) === 'general'));
+const generalCommands = computed(() => visibleCommands.value.filter(command => commandPage(command) === 'general'));
 const actionPageTitle = computed(() => actionPage.value === 'spells' ? 'Techniques'
   : actionPage.value === 'items' ? 'Objets' : 'Allié');
 const basicActions = computed(() => basicActionKeys.flatMap(key =>
@@ -220,7 +223,7 @@ const basicActions = computed(() => basicActionKeys.flatMap(key =>
 ));
 const generalActions = computed(() => generalCommands.value.filter(command => !isBasicAction(command)));
 const submenuCommands = computed(() => actionPage.value === 'general'
-  ? [] : live.commands.value.filter(command => commandPage(command) === actionPage.value));
+  ? [] : visibleCommands.value.filter(command => commandPage(command) === actionPage.value));
 const restrictions = (commands: LiveCommand[]) => [...new Set(
   commands.flatMap(command => command.unavailableReason ? [command.unavailableReason] : []),
 )];
@@ -251,7 +254,7 @@ const enemyMenuRows = computed(() => {
   const labels = [...new Set([...(roster ?? []), ...cue.options, ...Object.keys(cue.optionCooldowns ?? {})])];
   const available = new Set(cue.availableOptions ?? cue.options);
   const selected = cue.cursor === undefined ? undefined : cue.options[cue.cursor];
-  return labels.map(label => ({
+  return labels.filter(label => label.trim().toLowerCase() !== 'garde').map(label => ({
     label, unavailable: !available.has(label), highlighted: label === selected,
     cooldown: available.has(label) ? undefined : cue.optionCooldowns?.[label],
   }));
@@ -1487,7 +1490,7 @@ onBeforeUnmount(() => {
           </div>
           <p v-for="restriction in generalRestrictions" :key="restriction" class="action-description skill-restriction">{{ restriction }}</p>
         </div>
-        <div v-else-if="announcement" class="enemy-live-menu" :data-phase="announcement.phase">
+        <div v-else-if="announcement && announcement.category !== 'Garde'" class="enemy-live-menu" :data-phase="announcement.phase">
           <p class="enemy-category" :class="{ 'category-active': announcement.phase === 'menu' }">
             <span aria-hidden="true">›</span> {{ announcement.category }}
           </p>

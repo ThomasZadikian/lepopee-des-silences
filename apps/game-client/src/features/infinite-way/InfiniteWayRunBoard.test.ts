@@ -96,6 +96,52 @@ describe('Infinite Way run board', () => {
     } finally { view.unmount(); }
   });
 
+  it.each([['room.halldentree', 'end'], ['room.palier', 'end']])(
+    'dismisses a surveyed door only on a blank map click in %s',
+    async (catalogRoomKey, exitId) => {
+      const door = { ...exit, exitDestinationRoomKey: catalogRoomKey === 'room.palier' ? 'room.couloirs' : 'room.palier' };
+      const view = mount(InfiniteWayRunBoard, { props: {
+        room: { ...room([memory], [memory, door]), catalogRoomKey }, busy: false, nocturne: true,
+      } });
+      try {
+        await vi.waitFor(() => expect(view.get('.graph').attributes('data-renderer')).not.toBe('loading'));
+        const graph = view.get('.graph');
+        const selector = `[data-map-exit-preview="${exitId}"]`;
+        const select = () => view.get(selector).trigger('click');
+        await select();
+        expect(view.get(selector).attributes('aria-pressed')).toBe('true');
+        expect(view.find('.exit-map-note').exists()).toBe(true);
+        await view.get('.exit-map-note').trigger('click');
+        expect(view.get(selector).attributes('aria-pressed')).toBe('true');
+
+        const pointer = (kind: string, x: number) => {
+          const event = new MouseEvent(kind, { bubbles: true, clientX: x, clientY: 10, button: 0 });
+          Object.defineProperty(event, 'pointerId', { value: 1 });
+          return event;
+        };
+        const down = () => graph.element.dispatchEvent(pointer('pointerdown', 10));
+        const click = async () => {
+          graph.element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+          await view.vm.$nextTick();
+        };
+        down();
+        window.dispatchEvent(pointer('pointermove', 21));
+        // A gesture returning to its starting point is still a drag.
+        window.dispatchEvent(pointer('pointermove', 10));
+        await click();
+        expect(view.get(selector).attributes('aria-pressed')).toBe('true');
+
+        down();
+        await click();
+        expect(view.get(selector).attributes('aria-pressed')).toBe('false');
+        expect(view.find('.exit-map-note').exists()).toBe(false);
+        expect(view.findAll('.exit-survey-line')).toHaveLength(0);
+        expect(view.emitted('enter')).toBeUndefined();
+        expect(view.emitted('exit')).toBeUndefined();
+      } finally { view.unmount(); }
+    },
+  );
+
   it('activates the accessible steps directly by means of their native buttons', async () => {
     const url = window.location.href;
     history.replaceState(null, '', '?hall=classique');
