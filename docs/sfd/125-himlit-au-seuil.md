@@ -1,6 +1,6 @@
 # SFD 125 · Him’Lit au seuil du Hall
 
-Le dernier nœud du premier Hall d’une traversée normale conduit d’abord à une rencontre contre Him’Lit affaibli. Le gardien est visible devant la porte, séparé du nœud. Cette rencontre n’est ni le combat facultatif du Majordome, ni le combat final contre Him’Lit. Elle ne s’ajoute pas au tirage des adversaires ordinaires. La scène ne se répète pas à chaque boucle du Hall.
+La première tentative de franchir la porte principale du Hall en traversée normale conduit à une rencontre contre Him’Lit affaibli. Une porte secondaire ne lance ni ne consomme ce duel : un détour qui ramène à l’entrée du Hall laisse Him’Lit en place. Le gardien est visible devant la porte, séparé du nœud. Cette rencontre n’est ni le combat facultatif du Majordome, ni le combat final contre Him’Lit. Elle ne s’ajoute pas au tirage des adversaires ordinaires. La scène ne se répète pas à chaque boucle du Hall.
 
 ## Ouverture
 
@@ -12,7 +12,7 @@ Le dernier nœud du premier Hall d’une traversée normale conduit d’abord à
 
 La vidéo est muette, dure 15 s et est encodée en 720p à 60 images/s ; les points de pause sont à 4,5 s et 9,5 s. Les huit répliques sont provisoirement **PLACEHOLDER** : elles sont jouées par L’Écho et ne sont ni gravées ni enregistrées dans la vidéo. Son contenu visuel peut être remplacé sans changer les textes, en mettant à jour les deux points de pause. Si la vidéo est indisponible ou les animations désactivées, les dialogues restent consultables ; le joueur peut passer la scène. Un rechargement sur un affrontement déjà lancé ne rejoue pas son introduction.
 
-## Duel du premier Hall
+## Duel à la porte principale
 
 - **Him’Lit : Légendaire d’origine, Mélancolie, niveau 21.** Ce n’est pas sa version de fin de jeu. Aucun talent actif ni répertoire ordinaire n’est attribué à cette rencontre. Les valeurs techniques du moteur ne sont pas un équilibrage pour le boss final.
 - Les héros jouent chacun avant Him’Lit, quelle que soit sa Vitesse ou la règle de tri de l’initiative. Il ne contre-attaque pas. La portée du personnage n’empêche pas de le viser pendant ce duel.

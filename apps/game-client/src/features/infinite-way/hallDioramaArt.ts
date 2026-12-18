@@ -2,13 +2,14 @@ import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CylinderGeometry, DataTexture,
   DirectionalLight, DodecahedronGeometry, DoubleSide, Float32BufferAttribute, Group,
   HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points,
-  PointsMaterial, PointLight, RepeatWrapping, RGBAFormat, Sprite, SpriteMaterial, SRGBColorSpace,
+  PointsMaterial, PointLight, RepeatWrapping, RGBAFormat, Sprite, SpriteMaterial, SRGBColorSpace, Shape, ShapeGeometry,
   TextureLoader, Vector3, type Camera, type Material, type Object3D, type Texture,
 } from 'three'
 import floorUrl from '@/assets/hall-diorama/sol.webp'
 import farWallUrl from '@/assets/hall-diorama/fond.webp'
 import lateralWallUrl from '@/assets/hall-diorama/lateral.webp'
 import salonUrl from '@/assets/hall-diorama/salon.webp'
+import { HALL_SECONDARY_DOORS } from './hallDecor'
 
 const GOLD = 0xe0a44c
 const STONE = 0x43344b
@@ -18,6 +19,7 @@ const HALF_PI = Math.PI / 2
 export interface HallDioramaArt {
   readonly group: Group
   update(camera: Camera, dtSeconds: number, timeSeconds: number, lit?: boolean): void
+  setReachableDoors(lanes: readonly number[]): void
   setFurnitureVisible(visible: boolean): void
   dispose(): void
 }
@@ -241,6 +243,47 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     for (const x of [-5.7, -3.74, -1.72, 1.72, 3.74, 5.7])
       glow(wall, glowX(x), 2.73, .1, 1.38)
   }
+  // The main Palier door stays painted in its original texture. Only the Hall
+  // exploration footprint has these lower passages in the stone behind it.
+  const exitSignals = new Map<number, Mesh>()
+  const rear = walls.find(({ index }) => index === 0)?.wall
+  if (expanded && rear) for (const gap of HALL_SECONDARY_DOORS) {
+    const door = add(rear, new Group(), gap.x, 0, .08)
+    door.name = 'hall-diorama-side-door-' + gap.lane
+    const radius = gap.width * .5, spring = gap.height - radius * .55
+    const outline = (r: number, inset: number) => {
+      const curve = new Shape()
+      curve.moveTo(-r, inset)
+      curve.lineTo(r, inset)
+      curve.lineTo(r, spring)
+      curve.quadraticCurveTo(.83 * r, gap.height - inset, 0, gap.height - inset)
+      curve.quadraticCurveTo(-.83 * r, gap.height - inset, -r, spring)
+      curve.closePath()
+      return new ShapeGeometry(curve, 12)
+    }
+    mesh(door, outline(radius + .16, 0), material(STONE), 0, 0, .01)
+    mesh(door, outline(radius + .08, .05), material(gap.arch), 0, 0, .04)
+    mesh(door, outline(radius - .04, .09), material(DARK), 0, 0, .065)
+    mesh(door, outline(radius - .15, .12), material(gap.wood), 0, 0, .084)
+    const panelWidth = (gap.width - .38) / gap.leaves
+    for (let leaf = 0; leaf < gap.leaves; leaf++) {
+      const x = (leaf - (gap.leaves - 1) * .5) * panelWidth
+      for (const y of [.66, 1.89]) {
+        box(door, x, y, .115, panelWidth - .10, 1.08, .065, 0x23182b)
+        box(door, x, y, .153, panelWidth - .20, .95, .028, gap.wood)
+      }
+      const latchX = gap.leaves === 1 ? panelWidth * .30 : x * .25
+      box(door, latchX, 1.18, .161, .11, .26, .075, GOLD)
+    }
+    if (gap.leaves === 2) box(door, 0, 1.54, .12, .039, 2.82, .05, DARK)
+    box(door, 0, .06, .48, gap.width + .38, .12, .99, STONE)
+    box(door, 0, .121, .79, gap.width + .25, .026, .43, gap.arch)
+    box(door, 0, .143, .91, gap.width + .12, .024, .058, 0x7d604e)
+    const signal = box(door, 0, .164, .91, gap.width + .12, .022, .058, 0xf6c776)
+    signal.name = 'hall-diorama-exit-signal-' + gap.lane
+    signal.visible = false
+    exitSignals.set(gap.lane, signal)
+  }
   for (let index = 0; index < 5; index++) {
     const depth = 1.46 - index * .28
     box(island, 0, .09 + index * .18, -footprint.depth/2+.11 + depth / 2, 4.6 - .28 * index, .18, depth, 0xc3a17d)
@@ -316,6 +359,9 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
         rock.rotation.y += dtSeconds * .17
         rock.position.y = y + .21 * Math.sin(timeSeconds * .7 + i)
       })
+    },
+    setReachableDoors(lanes) {
+      for (const [lane, signal] of exitSignals) signal.visible = lanes.includes(lane)
     },
     setFurnitureVisible(visible) {
       furniture.visible = visible

@@ -12,6 +12,7 @@ export type HallFloorPoint = {
   z: number;
   parents: readonly string[];
   exit: boolean;
+  exitLane?: number;
   rest?: true;
 };
 
@@ -42,7 +43,7 @@ export function hallFloorLayout(nodes: readonly Pick<NodeDto, 'id' | 'row' | 'la
     }));
     doors.forEach((n, slot) => result.push({
       id: n.id, row, x: (slot - (doors.length - 1) / 2) * 2.7, z: HALL_STAIR_FOOT,
-      parents: n.parentNodeIds.length ? n.parentNodeIds : ['start'], exit: true,
+      parents: n.parentNodeIds.length ? n.parentNodeIds : ['start'], exit: true, exitLane: n.lane,
     }));
   }
   return result;

@@ -61,7 +61,8 @@ public sealed class DeterministicRunGeneratorTests
         room.CatalogBinding!.DisplayName.Should().Be("Hall d'entrée");
         room.CatalogBinding!.NarrativeText.Should().Be("Un tapis rouge et quatre piliers de marbre.");
         room.AvailableNodes.Should().HaveCount(4);
-        room.TotalNodeCount.Should().Be(30);
+        room.ContentNodeCount.Should().Be(30);
+        room.TotalNodeCount.Should().BeInRange(32, 34);
         room.MaxNodeDepth.Should().Be(8);
     }
 
@@ -84,7 +85,7 @@ public sealed class DeterministicRunGeneratorTests
         {
             var seed = $"palier-{index}";
             var first = await generator.GenerateInitialRoomAsync(seed);
-            first.Nodes.Single(node => node.EventType == NodeEventType.Exit).ExitDestinationRoomKey
+            first.Nodes.Single(first.IsHallMainExit).ExitDestinationRoomKey
                 .Should().Be(palierKey);
             var run = RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first]);
             var second = await generator.GenerateSpecificRoomAsync(run, palier);
@@ -106,7 +107,7 @@ public sealed class DeterministicRunGeneratorTests
             exit.ExitDestinationDisplayName.Should().Be("Retour au Hall");
             var third = await generator.GenerateSpecificRoomAsync(
                 RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first, second]), hall);
-            third.Nodes.Single(node => node.EventType == NodeEventType.Exit).ExitDestinationRoomKey
+            third.Nodes.Single(third.IsHallMainExit).ExitDestinationRoomKey
                 .Should().Be(palierKey);
             var backInHall = RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first, second, third]);
             var fourth = await generator.GenerateNextRoomAsync(backInHall);
@@ -166,7 +167,7 @@ public sealed class DeterministicRunGeneratorTests
                 old.ResolveSelectedNodeEvent();
                 old.ReturnToExploration();
             }
-            var exit = old.AvailableNodes.Single();
+            var exit = old.AvailableNodes.Single(old.IsHallMainExit);
             exit.ExitDestinationRoomKey.Should().Be(Room.HallCatalogKey);
             var definition = catalog.RoomDefinitions.Single(r => r.Key == exit.ExitDestinationRoomKey);
             var next = await generator.GenerateSpecificRoomAsync(run, definition);

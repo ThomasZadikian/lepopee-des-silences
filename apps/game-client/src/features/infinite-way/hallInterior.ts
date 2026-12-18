@@ -6,7 +6,7 @@ import {
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 
 import { HALL_VANISHING_POINT } from './hallPerspective';
-import { HALL_DECOR_ASPECT, type HallDoorAnchor } from './hallDecor';
+import { HALL_DECOR_ASPECT, HALL_MAIN_DOOR_LANE, type HallDoorAnchor } from './hallDecor';
 export type { HallDoorAnchor } from './hallDecor';
 import { HALL_CAMERA } from './hallFloorLayout';
 const rearDoorDepth = -12.43;
@@ -254,18 +254,21 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
     const portal = new Group();
     portal.name = anchor.id;
     doors.add(portal);
+    if (anchor.lane !== undefined && anchor.lane !== HALL_MAIN_DOOR_LANE)
+      portal.scale.set(anchor.leaves === 1 ? .74 : .96, .9, 1);
     for (const [index, [, color, z]] of archLayers.entries()) {
       const form = new Mesh(archForms[index]!, paint(color));
       form.position.z = z;
       portal.add(form);
     }
     part(portal, 'box', '#5d3d2c', [0, 1.05, -.062], [2.54, 2.09, .07]);
-    part(portal, 'box', brass, [0, 1.03, -.018], [.026, 2.04, .016]);
-    for (const sign of [-1, 1]) {
-      part(portal, 'box', '#956944', [sign * .62, 1.07, -.014], [1.05, 1.82, .038]);
-      part(portal, 'box', '#594031', [sign * .62, 1.10, .016], [.91, 1.68, .027]);
-      part(portal, 'box', brass, [sign * .62, .60, .036], [.77, .027, .025]);
-      part(portal, 'ring', gold, [sign * .17, 1.02, .052], [.17, .17, .15], .12);
+    if (anchor.leaves !== 1) part(portal, 'box', brass, [0, 1.03, -.018], [.026, 2.04, .016]);
+    for (const sign of anchor.leaves === 1 ? [0] : [-1, 1]) {
+      const leafWidth = anchor.leaves === 1 ? 2 : 1;
+      part(portal, 'box', '#956944', [sign * .62, 1.07, -.014], [1.05 * leafWidth, 1.82, .038]);
+      part(portal, 'box', '#594031', [sign * .62, 1.10, .016], [.91 * leafWidth, 1.68, .027]);
+      part(portal, 'box', brass, [sign * .62, .60, .036], [.77 * leafWidth, .027, .025]);
+      part(portal, 'ring', gold, [sign === 0 ? .69 : sign * .17, 1.02, .052], [.17, .17, .15], .12);
     }
     part(portal, 'box', highlightedIvory, [0, -.025, 0], [3.27, .05, .32]);
     return { anchor, portal };
@@ -276,11 +279,13 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   function placeDoors(camera: PerspectiveCamera) {
     for (const { anchor, portal } of portals) portal.position.copy(hallDoorThreshold(camera, anchor));
     if (!portals.length) return;
-    const xs = portals.map(({ portal }) => portal.position.x);
+    const main = portals.find(({ anchor }) => anchor.lane === HALL_MAIN_DOOR_LANE);
+    const landings = main ? [main] : portals;
+    const xs = landings.map(({ portal }) => portal.position.x);
     const min = Math.min(...xs), max = Math.max(...xs);
     const finalWidth = Math.max(4.28, max - min + 4.12);
     const center = (max + min) / 2;
-    const height = portals[0]!.portal.position.y;
+    const height = landings[0]!.portal.position.y;
     landing.position.x = center;
     landing.position.y = height / 2;
     landing.scale.x = finalWidth;

@@ -4,6 +4,19 @@ import palier from '../../assets/palier/implantation.json';
 import { hallFloorLayout } from './hallFloorLayout';
 import { EXPLORATION_ROOM_FOOTPRINT, HALL_DIORAMA_ENTRY, HALL_DIORAMA_EXIT, createHallDioramaCamera, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets, layoutHallDiorama, nocturneHallWideOrbit, placeHallDioramaCamera, projectHallDioramaPoint } from './hallDioramaLayout';
 
+it('keeps Hall side exit anchors independent from which alternatives are generated', () => {
+  const door = (lane: number) => ({ id: 'exit-' + lane, lane, row: 3, type: 'Exit', parentNodeIds: ['end'] });
+  const canvas = (slots: number[]) => layoutHallDiorama(hallFloorLayout(slots.map(door)));
+  const all = canvas([9, 7, 5, 1]);
+  const x = (lane: number, floor = all) => floor.find(point => point.id === 'exit-' + lane)?.x;
+  expect(x(1)).toBeLessThan(x(5)!);
+  expect(x(5)).toBe(0);
+  expect(x(5)).toBeLessThan(x(7)!);
+  expect(x(7)).toBeLessThan(x(9)!);
+  expect(x(7, canvas([5, 7]))).toBe(x(7));
+  expect(x(5, canvas([5, 1]))).toBe(0);
+});
+
 describe('Hall diorama display coordinates', () => {
   it('keeps all lane positions on the island without changing nodes or connections', () => {
     const floor = hallFloorLayout([

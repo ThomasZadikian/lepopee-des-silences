@@ -75,7 +75,7 @@ public sealed class ConfirmRoomExitCommandHandler
             throw new DomainException("This node is not an exit.");
         }
 
-        if (run.MustDefeatHallExitGuard && completedDuelId is null)
+        if (run.MustDefeatHallExitGuardAt(exitNode) && completedDuelId is null)
             return await (_hallGuard ?? throw new InvalidOperationException("Hall exit guard is not configured."))
                 .OpenAsync(run, exitNode.Id, cancellationToken);
 
@@ -130,7 +130,7 @@ public sealed class ConfirmRoomExitCommandHandler
         var destination = definitions.FirstOrDefault(d =>
             string.Equals(d.Key, exitNode.ExitDestinationRoomKey, StringComparison.OrdinalIgnoreCase));
 
-        return HallPassage.ResolveRecordedDestination(run, destination
+        return HallPassage.ResolveRecordedDestination(run, exitNode, destination
             ?? throw new DomainException("This exit no longer leads anywhere — the catalog room it pointed to is gone."), definitions);
     }
 

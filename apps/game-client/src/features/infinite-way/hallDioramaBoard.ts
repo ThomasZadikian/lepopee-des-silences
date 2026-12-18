@@ -75,7 +75,8 @@ export function createHallDioramaBoard(
   const camera = createHallDioramaCamera(1, widePreset);
   const gameplay = new Group();
   let artReady = !!palierArt, nodesReady = false, presented = false;
-  const scenery = palierArt ?? createHallDioramaArt(() => { artReady = true; redraw(); }, EXPLORATION_ROOM_FOOTPRINT);
+  const hallArt = palierArt ? undefined : createHallDioramaArt(() => { artReady = true; redraw(); }, EXPLORATION_ROOM_FOOTPRINT);
+  const scenery = palierArt ?? hallArt!;
   scene.add(scenery.group, gameplay);
   const loader = new TextureLoader();
   const settleNodes = () => { nodesReady = true; redraw(); };
@@ -477,6 +478,10 @@ export function createHallDioramaBoard(
         }
       }
       state = next;
+      hallArt?.setReachableDoors(next.reachable.flatMap(id => {
+        const point = anchors.get(id);
+        return point?.exit && point.exitLane !== undefined ? [point.exitLane] : [];
+      }));
       if (palierArt) {
         const result = palierOpenDoors(floor, [...next.reachable, ...next.visited]);
         doorTarget[0] = result[0]; doorTarget[1] = result[1];

@@ -57,6 +57,24 @@ describe('Hall diorama art', () => {
     art.dispose()
   })
 
+  it('builds the three secondary passages only for the exploration diorama', () => {
+    mockTextures()
+    const art = createHallDioramaArt(undefined, { width: 24, depth: 20 })
+    const combat = createHallDioramaArt()
+    for (const lane of [1, 7, 9]) {
+      expect(art.group.getObjectByName('hall-diorama-side-door-' + lane)).toBeInstanceOf(Group)
+      expect(combat.group.getObjectByName('hall-diorama-side-door-' + lane)).toBeUndefined()
+    }
+    const indicator = art.group.getObjectByName('hall-diorama-exit-signal-9')!
+    expect(indicator.visible).toBe(false)
+    art.setReachableDoors([9])
+    expect(indicator.visible).toBe(true)
+    art.setReachableDoors([])
+    expect(indicator.visible).toBe(false)
+    art.dispose()
+    combat.dispose()
+  })
+
   it('opens the near side and hides foreground columns in the rotated stage', () => {
     mockTextures()
     const art = createHallDioramaArt()

@@ -97,8 +97,13 @@ public sealed class Room
         exit.ChooseEventOption(HallExitGuardVictory);
     }
 
+    private const string HallDuelOutroPrefix = "hall-duel-outro:";
+    internal bool HallDuelWasConcluded => HallExitGuardDefeated
+        || _nodes.Any(node => IsHallMainExit(node)
+            && node.ChosenEventOptionId?.StartsWith(HallDuelOutroPrefix, StringComparison.Ordinal) == true);
+
     private static string HallDuelOutroChoice(CombatId combatId) =>
-        $"hall-duel-outro:{combatId.Value:N}";
+        $"{HallDuelOutroPrefix}{combatId.Value:N}";
 
     internal bool HasAcknowledgedHallDuelOutro(NodeId exitNodeId, CombatId combatId)
         => _nodes.Any(node => node.Id == exitNodeId && node.EventType == NodeEventType.Exit
@@ -117,6 +122,19 @@ public sealed class Room
     public const string PalierCatalogKey = "room.palier";
     public bool IsPalier => CatalogBinding?.Key == PalierCatalogKey;
     public bool IsEntranceHall => CatalogBinding?.Key == HallCatalogKey;
+
+    // Exit slots are persisted in the existing Lane column. Legacy Hall saves
+    // have only the main exit and remain eligible for the old Palier redirect.
+    public const int HallMainExitLane = 5;
+    public const int HallBasementExitLane = 1;
+    public const int HallTurtleExitLane = 7;
+    public const int HallEmotionsExitLane = 9;
+
+    public bool IsHallSideExit(MapNode node) => IsEntranceHall && node.EventType == NodeEventType.Exit
+        && node.Lane is HallBasementExitLane or HallTurtleExitLane or HallEmotionsExitLane;
+
+    public bool IsHallMainExit(MapNode node) => IsEntranceHall && node.EventType == NodeEventType.Exit
+        && !IsHallSideExit(node);
     public bool HallSconcesExtinguished { get; private set; }
 
     public bool EntranceMerchantTraded { get; private set; }

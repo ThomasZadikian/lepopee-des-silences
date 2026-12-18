@@ -18,7 +18,7 @@ import { PALIER_ROOM_KEY } from './palierRoomKey';
 import { palierEnemyVisual } from '../side-battle/palierCombatArt';
 import palierFallback from '../../assets/palier/fallback/ensemble.png';
 import palierFallbackTome from '../../assets/palier/fallback/tome.png';
-import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } from './hallDecor';
+import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, HALL_MAIN_DOOR_LANE, hallArchitectureDoors, hallDoorAnchors, mainHallExit, projectHallDoorX } from './hallDecor';
 import { hallMoteSeeds } from './hallMotes';
 import { HALL_MOTION_STORAGE_KEY } from './motionPreference';
 import { hallFloorLayout, projectHallFloor } from './hallFloorLayout';
@@ -101,7 +101,7 @@ function positionAt(point: { x: number; y: number } | undefined, fallback?: { x:
 const renderer = ref<'loading' | 'diorama' | 'three' | 'flat'>(wantsDiorama.value ? 'loading' : 'flat');
 const canvasAspect = ref(HALL_DECOR_ASPECT);
 let canvasResize: ResizeObserver | undefined;
-const canonicalDoors = computed(() => hallDoorAnchors(props.room.nodes));
+const canonicalDoors = computed(() => isHall.value ? hallArchitectureDoors(props.room.nodes) : hallDoorAnchors(props.room.nodes));
 let preference: MediaQueryList | undefined;
 let manual = false;
 let scene: ReturnType<typeof createHallBoard> | undefined;
@@ -166,7 +166,8 @@ const plotted = computed(() => {
         : usesPerspective.value ? projectHallStop(slot, nodes.length, row, maximum)
         : { x: (slot + .5) * 100 / nodes.length, y: 72 - row * 60 / Math.max(1, maximum) };
       const door = usesPerspective.value && node.type === 'Exit';
-      return { id: node.id, ...position, ...(door && (isPalier.value ? { door } : { x: projectHallDoorX(position.x, canvasAspect.value), y: HALL_DOOR_THRESHOLD_Y, door })), ...projection.value?.nodes[node.id],
+      const hallDoor = isHall.value && door ? canonicalDoors.value.find(anchor => anchor.id === node.id) : undefined;
+      return { id: node.id, ...position, ...(door && (isPalier.value ? { door } : { x: projectHallDoorX(hallDoor?.x ?? position.x, canvasAspect.value), y: hallDoor?.y ?? HALL_DOOR_THRESHOLD_Y, door })), ...projection.value?.nodes[node.id],
         name: name ?? '', glyph: glyph ?? '◇', asset: encounter?.enemyKey ?? asset ?? 'registre', node, encounter };
     }))];
 });
@@ -190,18 +191,18 @@ const treasures = computed(() => {
   });
 });
 const doors = computed(() => plotted.value.filter(point => point.door));
-const hallExitGuard = computed(() => {
-  const door = doors.value[0];
-  return isHall.value && props.room.hallExitGuard === 'Waiting' && door ? door : null;
+const hallMainDoor = computed(() => {
+  const exit = mainHallExit(props.room.nodes);
+  return exit ? doors.value.find(door => door.id === exit.id) : undefined;
 });
+const hallExitGuard = computed(() => isHall.value && props.room.hallExitGuard === 'Waiting' ? hallMainDoor.value : undefined);
 const hallExitGuardFigure = computed(() => hallExitGuard.value ? miniatureFor('canon.enemy.himlit') : undefined);
-const flatLanding = computed(() => {
-  const anchors = doors.value.map(door => door.x);
-  const a = Math.min(50, ...anchors) - 5, b = Math.max(50, ...anchors) + 5;
-  const y = HALL_DOOR_THRESHOLD_Y;
-  return `M ${a} ${y} H ${b} L ${b + 3} 51 H ${a - 3} Z M ${a - 1} 44 H ${b + 1}
-    M ${a - 1.8} 47 H ${b + 1.8} M ${a - 2.7} 50 H ${b + 2.7}`;
-});
+const flatHallDoors = computed(() => canonicalDoors.value.map(anchor => ({
+  ...anchor, x: projectHallDoorX(anchor.x, canvasAspect.value),
+  active: props.room.availableNodes.some(node => node.id === anchor.id),
+})));
+const flatLanding = `M 45 ${HALL_DOOR_THRESHOLD_Y} H 55 L 58 51 H 42 Z M 44 44 H 56
+    M 43.2 47 H 56.8 M 42.3 50 H 57.7`;
 const reachable = computed(() => new Set(props.room.availableNodes.map(node => node.id)));
 const passed = computed(() => new Set(['start', ...props.room.nodes.filter(node =>
   node.state === 'Resolved' || node.state === 'Selected').map(node => node.id)]));
@@ -504,9 +505,12 @@ onBeforeUnmount(() => {
             M 24 24 H 27 V 56 H 24 Z M 73 24 H 76 V 56 H 73 Z" vector-effect="non-scaling-stroke" />
           <path class="flat-stairs" :d="flatLanding"
             vector-effect="non-scaling-stroke" />
-          <g v-for="door in doors" :key="door.id" :transform="`translate(${door.x}, ${door.y})`" class="flat-door">
+          <g v-for="door in flatHallDoors" :key="door.id" :transform="`translate(${door.x}, ${door.y})`" class="flat-door"
+            :data-hall-door-slot="door.lane" :data-hall-door-active="door.active"
+            :class="{ 'flat-door--active': door.active, 'flat-door--secondary': door.lane !== HALL_MAIN_DOOR_LANE }">
             <path d="M -3.4 0 V -5.3 A 3.4 3.4 0 0 1 3.4 -5.3 V 0 Z" vector-effect="non-scaling-stroke" />
-            <path d="M 0 -7.5 V 0" vector-effect="non-scaling-stroke" />
+            <path v-if="door.leaves === 2" d="M 0 -7.5 V 0" vector-effect="non-scaling-stroke" />
+            <path v-else d="M 1.75 -3.7 V -2.6" vector-effect="non-scaling-stroke" />
           </g>
           <g v-if="!room.hallSconcesExtinguished" fill="#ffce87" filter="none">
             <circle v-for="x in [32, 45, 55, 68]" :key="x" :cx="x" cy="33" r=".7" />
@@ -554,8 +558,8 @@ onBeforeUnmount(() => {
             </svg>
           </div>
         </div>
-        <HallExitCamp v-if="isHall && room.canUseHallExitRest && doors[0] && !advance"
-          class="hall-exit-camp" :style="floating ? positionAt(projection?.exitRest) : { left: `${doors[0].x + 12}%`, top: `${doors[0].y + 13}%` }"
+        <HallExitCamp v-if="isHall && room.canUseHallExitRest && hallMainDoor && !advance"
+          class="hall-exit-camp" :style="floating ? positionAt(projection?.exitRest) : { left: `${hallMainDoor.x + 12}%`, top: `${hallMainDoor.y + 13}%` }"
           :motion="motion" :busy="busy" @rest="emit('restAtExit')" />
       </div>
       <div v-if="floating" class="orbit-controls" data-orbit-controls :aria-label="isPalier ? 'Caméra du Palier' : 'Caméra du Hall'">
@@ -795,6 +799,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .depth-fallback .flat-wall{fill:#4c4047;stroke:none;opacity:.52}
 .depth-fallback .flat-columns{fill:#bda78f;stroke:#eac484;opacity:.5}
 .depth-fallback .flat-door path{fill:#643948;stroke:#d9af6c;opacity:.9}.depth-fallback .flat-door path+path{fill:none;stroke:#c19358}
+.depth-fallback .flat-door--secondary path{stroke:#9b785e}.depth-fallback .flat-door--active path{stroke:#ffdb8d}
 .sconces-out [data-renderer='flat'] .depth-fallback{filter:brightness(.72) saturate(.8)}
 .depth-fallback .flat-stairs{fill:#355c6c;stroke:#d9bd8f;opacity:.62}
 .depth-fallback .aisle{fill:#a9617480;stroke:#edb47a85;opacity:1}.depth-fallback .floor-guides{stroke:#aa8e7c;opacity:.29}

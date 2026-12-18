@@ -40,7 +40,7 @@ public sealed class HallRoomProgressionTests
         var stopped = await service.AdvanceRoomsAsync(run.Id.Value, 10);
         stopped.Run.CurrentRoomNumber.Should().Be(1);
         stopped.Run.CurrentRoom.HallExitGuard.Should().Be("Waiting");
-        stopped.Run.CurrentRoom.AvailableNodes.Should().ContainSingle(n => n.Type == "Exit");
+        stopped.Run.CurrentRoom.AvailableNodes.Should().ContainSingle(n => n.Type == "Exit" && n.Lane == Room.HallMainExitLane);
         HallExitGuardTestSetup.DefeatGuardForTraversal(run);
 
         var eleven = await service.AdvanceRoomsAsync(run.Id.Value, 10);
@@ -77,7 +77,7 @@ public sealed class HallRoomProgressionTests
                 run.ResolveCurrentEvent();
                 run.ProgressCurrentRoom();
             }
-            var exit = run.CurrentRoom.AvailableNodes.Single(n => n.EventType == NodeEventType.Exit);
+            var exit = run.CurrentRoom.AvailableNodes.Single(n => run.CurrentRoom.IsHallMainExit(n));
             var outcome = await handler.Handle(new ConfirmRoomExitCommand(run.Id.Value, exit.Id.Value), CancellationToken.None);
             outcome.Run.CurrentRoomNumber.Should().Be(expected);
             outcome.Run.EnemyRoomStatBonusPercent.Should().Be((expected - 1) * 2);
@@ -175,6 +175,60 @@ public sealed class HallRoomProgressionTests
             Times.Once());
     }
 
+    [Fact]
+    public async Task HallSideDoorReturnsToTheEntranceWithoutConsumingTheDuelAtTheMainDoor()
+    {
+        var hall = Hall with { ReachableRoomKeys = [Room.PalierCatalogKey] };
+        var palier = Hall with { Key = Room.PalierCatalogKey, Theme = "Memory", MinDepth = 1, IsWorldEntryRoom = false };
+        var catalog = new StubCatalogContentGateway
+        {
+            RoomDefinitions = [hall, palier],
+            WorldDefinitions = [new("palais", "Palais", hall.Key)],
+        };
+        var generator = Leds.GameEngine.UnitTests.Common.Factories.TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
+        var first = await generator.GenerateInitialRoomAsync("hall-side-door");
+        var run = Run.StartNew(Guid.NewGuid(), "hall-side-door", Room.InfiniteWayLayout,
+            generator.MarkovMatrixVersion, first, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+        var repository = new StubRunRepository();
+        await repository.AddAsync(run, CancellationToken.None);
+        var law = Mock.Of<IAmbientPalaceLawPromulgator>();
+        var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law);
+        var secondary = first.Nodes.First(n => n.EventType == NodeEventType.Exit && n.Lane != 5);
+        var command = new ConfirmRoomExitCommand(run.Id.Value, secondary.Id.Value);
+        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+
+        var route = new Stack<NodeId>();
+        var step = secondary;
+        while (step.ParentNodeIds.Count > 0)
+        {
+            var parent = step.ParentNodeIds.First();
+            route.Push(parent);
+            step = first.GetNode(parent);
+        }
+        foreach (var node in route)
+        {
+            run.SelectNode(node.Value);
+            run.ResolveCurrentEvent();
+            run.ProgressCurrentRoom();
+        }
+        run.CurrentRoom.AvailableNodes.Should().Contain(secondary);
+        Assert.Throws<DomainException>(() => run.SelectHallExitGuard(secondary.Id));
+        var result = await handler.Handle(command, CancellationToken.None);
+        result.Run.CurrentRoom.CatalogRoomKey.Should().Be(Room.HallCatalogKey);
+        result.Run.CurrentRoom.AvailableNodes.Should().OnlyContain(n => n.Row == 0);
+        result.Run.CurrentRoom.Id.Should().NotBe(first.Id.Value);
+        result.Run.CurrentRoom.HallExitGuard.Should().Be("Waiting");
+        run.HasActiveCombat.Should().BeFalse();
+        var main = HallExitGuardTestSetup.WalkToExit(run);
+        var duel = HallExitGuardTestSetup.StartGuard(run, main);
+        run.StartTacticalCombat(duel);
+        duel.AdvanceToNextCombatant();
+        duel.ResolveHallHimlit();
+        var entered = await handler.Handle(new ConfirmRoomExitCommand(run.Id.Value, main.Value, duel.Id.Value), CancellationToken.None);
+        entered.Run.CurrentRoom.CatalogRoomKey.Should().Be(Room.PalierCatalogKey);
+        run.PlayerState.CurrentVitality.Should().Be(run.PlayerState.MaxVitality);
+    }
+
     [Theory]
     [InlineData(false, 2)]
     [InlineData(true, 2)]
@@ -212,7 +266,7 @@ public sealed class HallRoomProgressionTests
                 run.ResolveCurrentEvent();
                 run.ProgressCurrentRoom();
             }
-            return run.CurrentRoom.AvailableNodes.Single(n => n.EventType == NodeEventType.Exit);
+            return run.CurrentRoom.AvailableNodes.Single(n => n.EventType == NodeEventType.Exit && !run.CurrentRoom.IsHallSideExit(n));
         }
         // Reach a later Hall with an exit persisted by the previous generator.
         while (run.CurrentDepth < hallDepth)

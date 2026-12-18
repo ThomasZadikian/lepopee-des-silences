@@ -15,7 +15,7 @@ public static class HallExitGuardTestSetup
             run.ResolveCurrentEvent();
             run.ProgressCurrentRoom();
         }
-        return run.CurrentRoom.AvailableNodes.Single(n => n.EventType == NodeEventType.Exit).Id;
+        return run.CurrentRoom.AvailableNodes.Single(n => run.CurrentRoom.IsHallMainExit(n)).Id;
     }
 
     public static TacticalCombat StartGuard(Run run, NodeId node, string sourceKey = Run.HallExitGuardEnemyKey, bool allowFlee = false)

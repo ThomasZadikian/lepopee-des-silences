@@ -170,8 +170,7 @@ public static class InfiniteWayRoomGraph
             // creating new routes or using eight choices on the same turn.
             int[] lanes = row == forkRow ? HallForkLanes : row switch
             {
-                5 or 6 => [3, 7],
-                7 => [5],
+                5 or 6 or 7 => [3, 7],
                 _ => HallEntrances,
             };
             var current = new MapNode[lanes.Length];
@@ -193,10 +192,29 @@ public static class InfiniteWayRoomGraph
             previous = current;
         }
 
-        all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", HallSteps, 5, previous.Select(node => node.Id).ToArray(),
+        all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", HallSteps, Room.HallMainExitLane, previous.Select(node => node.Id).ToArray(),
             exitDestinationRoomKey: destination?.Key ?? Room.HallCatalogKey,
             exitDestinationDisplayName: destination?.DisplayName ?? "Retour au Hall"));
-        // The scripted guardian belongs to the exit, never to a graph lane.
+
+        // The three physical doors are always visible in the client. Only the
+        // sampled doors are graph exits; no locked decorative door can be used.
+        var sideDoors = new List<(int Lane, string Name)>
+        {
+            (Room.HallBasementExitLane, "Sous-sol"),
+            (Room.HallTurtleExitLane, "Salle de la tortue"),
+            (Room.HallEmotionsExitLane, "Salle des émotions"),
+        };
+        var sideCount = stream.Next(1, sideDoors.Count + 1);
+        for (var i = 0; i < sideCount; i++)
+        {
+            var index = stream.Next(sideDoors.Count);
+            var (lane, name) = sideDoors[index];
+            sideDoors.RemoveAt(index);
+            var parent = previous[stream.Next(previous.Length)];
+            all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", HallSteps, lane, [parent.Id],
+                exitDestinationRoomKey: Room.HallCatalogKey, exitDestinationDisplayName: name));
+        }
+        // The scripted guardian belongs to the main exit only.
         return Room.Create(depth, type, theme, null, all);
     }
 

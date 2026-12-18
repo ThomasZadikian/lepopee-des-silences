@@ -702,7 +702,7 @@ public sealed class DevToolsEndpointTests
         var started = (await StartRunAsync(client)).Run;
         started.CurrentRoom.HallExitGuard.Should().Be("Waiting");
         var path = $"/api/v2/runs/{started.Id}";
-        var exitNode = started.CurrentRoom.Nodes.Single(n => n.Type == "Exit");
+        var exitNode = started.CurrentRoom.Nodes.Single(n => n.Type == "Exit" && n.Lane == Room.HallMainExitLane);
         var door = $"{path}/nodes/{exitNode.Id}/exit";
         using var early = await client.PostAsync(door, null);
         early.IsSuccessStatusCode.Should().BeFalse("the actual final path must be reached first");
@@ -888,7 +888,7 @@ public sealed class DevToolsEndpointTests
                 atDoor.ResolveCurrentEvent();
                 atDoor.ProgressCurrentRoom();
             }
-            var exitId = atDoor.CurrentRoom.AvailableNodes.Single(n => n.EventType == NodeEventType.Exit).Id.Value;
+            var exitId = atDoor.CurrentRoom.AvailableNodes.Single(n => n.EventType == NodeEventType.Exit && !atDoor.CurrentRoom.IsHallSideExit(n)).Id.Value;
             await repository.UpdateAsync(atDoor, CancellationToken.None);
             using var exit = await client.PostAsync($"{path}/nodes/{exitId}/exit", null);
             exit.StatusCode.Should().Be(HttpStatusCode.OK, because: await exit.Content.ReadAsStringAsync());

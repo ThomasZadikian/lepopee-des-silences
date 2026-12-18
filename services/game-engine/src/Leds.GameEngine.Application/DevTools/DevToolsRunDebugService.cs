@@ -146,12 +146,12 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
                 run.ProgressCurrentRoom();
                 pathChanged = true;
             }
-            if (run.MustDefeatHallExitGuard)
+            var exitNode = exitPath[^1];
+            if (run.MustDefeatHallExitGuardAt(exitNode))
             {
                 blocked = "Him’Lit garde la porte. Termine le combat pour franchir le seuil.";
                 break;
             }
-            var exitNode = exitPath[^1];
             var destination = await ResolveExitDestinationAsync(run, exitNode, cancellationToken);
             var nextRoom = await _runGenerator.GenerateSpecificRoomAsync(run, destination, cancellationToken);
             var previousRoomLawKeys = AmbientPalaceLawPromulgator.CaptureDepartureKeys(run);
@@ -182,7 +182,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
     private static IReadOnlyList<MapNode> FindExitPath(Room room)
     {
-        var pending = new Queue<MapNode[]>(room.AvailableNodes.OrderBy(node => node.Lane)
+        var pending = new Queue<MapNode[]>(room.AvailableNodes.OrderBy(room.IsHallSideExit).ThenBy(node => node.Lane)
             .Select(node => new[] { node }));
         var visited = new HashSet<NodeId>();
         while (pending.TryDequeue(out var path))
@@ -193,7 +193,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             if (last.EventType == NodeEventType.Exit)
                 return path;
             foreach (var next in room.Nodes.Where(node => node.State == NodeState.Available
-                         && node.ParentNodeIds.Contains(last.Id)).OrderBy(node => node.Lane))
+                         && node.ParentNodeIds.Contains(last.Id)).OrderBy(room.IsHallSideExit).ThenBy(node => node.Lane))
                 pending.Enqueue([.. path, next]);
         }
 
@@ -597,7 +597,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         var destination = definitions.FirstOrDefault(d =>
             string.Equals(d.Key, exitNode.ExitDestinationRoomKey, StringComparison.OrdinalIgnoreCase))
             ?? throw new DomainException("This exit no longer leads anywhere.");
-        return HallPassage.ResolveRecordedDestination(run, destination, definitions);
+        return HallPassage.ResolveRecordedDestination(run, exitNode, destination, definitions);
     }
 
     private static double? MapClimate(string? climate)

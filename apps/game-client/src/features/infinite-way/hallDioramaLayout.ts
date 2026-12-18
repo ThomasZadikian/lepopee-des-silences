@@ -1,5 +1,6 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { type HallFloorPoint } from './hallFloorLayout';
+import { hallSecondaryDoor } from './hallDecor';
 import { PALIER_FRAMING } from './palierDioramaLayout';
 
 export const HALL_DIORAMA = {
@@ -20,6 +21,7 @@ const depthRatio = EXPLORATION_ROOM_FOOTPRINT.depth / 14;
 const nearMarginOffset = (depthRatio - 1) * 1.75;
 export const HALL_DIORAMA_ENTRY = HALL_DIORAMA.entrance + nearMarginOffset;
 export const HALL_DIORAMA_EXIT = HALL_DIORAMA.stairFoot * depthRatio;
+export const HALL_SECONDARY_DOOR_THRESHOLD = -EXPLORATION_ROOM_FOOTPRINT.depth / 2 + 1.42;
 export interface HallDioramaOrbit {
   yaw: number;
   pitch: number;
@@ -30,11 +32,12 @@ export interface HallDioramaOrbit {
 export function layoutHallDiorama(floor: readonly HallFloorPoint[]) {
   const lastRow = Math.max(0, ...floor.filter(point => !point.exit).map(point => point.row));
   return floor.map(point => {
-    const z = point.exit ? HALL_DIORAMA_EXIT : point.id === 'start' ? HALL_DIORAMA_ENTRY
+    const side = point.exit && point.exitLane !== undefined ? hallSecondaryDoor(point.exitLane) : undefined;
+    const z = point.exit ? side ? HALL_SECONDARY_DOOR_THRESHOLD : HALL_DIORAMA_EXIT : point.id === 'start' ? HALL_DIORAMA_ENTRY
       : depthRatio * MathUtils.lerp(HALL_DIORAMA.firstRow, HALL_DIORAMA.lastRow, MathUtils.clamp(point.row / (lastRow || 1), 0, 1));
     return {
       ...point,
-      x: (point.exit ? point.x * .75 : point.x * HALL_DIORAMA.laneScale) * widthRatio,
+      x: point.exit ? side?.x ?? 0 : point.x * HALL_DIORAMA.laneScale * widthRatio,
       z,
     };
   });

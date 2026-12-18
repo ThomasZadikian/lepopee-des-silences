@@ -118,6 +118,27 @@ describe('Infinite Way run board', () => {
     } finally { view.unmount(); }
   });
 
+  it('keeps absent secondary Hall doors decorative and the guard on the central exit', async () => {
+    const url = window.location.href;
+    history.replaceState(null, '', '?hall=classique');
+    const left = { ...exit, id: 'sous-sol', lane: 1, exitDestinationDisplayName: 'Sous-sol' };
+    const middle = { ...exit, id: 'palier', lane: 5, exitDestinationDisplayName: 'Palier' };
+    const hall = { ...room([left], [memory, left, middle]), hallExitGuard: 'Waiting' as const };
+    const view = mount(InfiniteWayRunBoard, { props: { room: hall, nocturne: true, busy: false } });
+    try {
+      await flushPromises();
+      loseContext();
+      await view.vm.$nextTick();
+      expect(view.findAll('[data-hall-door-slot]')).toHaveLength(4);
+      expect(view.get('[data-hall-door-slot="9"]').attributes('data-hall-door-active')).toBe('false');
+      expect(view.get('[data-hall-door-slot="1"]').attributes('data-hall-door-active')).toBe('true');
+      expect(view.get('[data-hall-exit-guard]').find('button').exists()).toBe(false);
+      expect(view.get('[data-route-option="sous-sol"]').text()).not.toContain('Him’Lit');
+      await view.get('[data-map-node="sous-sol"]').trigger('click');
+      expect(view.emitted('exit')).toEqual([['sous-sol']]);
+    } finally { view.unmount(); history.replaceState(null, '', url); }
+  });
+
   it('shows Élise beside Him’Lit without adding a choice, and clears both after the duel', async () => {
     const hall = { ...room([memory]), hallExitGuard: 'Waiting' as const };
     const view = mount(InfiniteWayRunBoard, { props: { room: hall, busy: false } });
