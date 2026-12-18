@@ -235,17 +235,17 @@ describe('ciblage et inspection directement dans la scène', () => {
 
     const alert = view.get('.encounter-intro');
     expect(alert.attributes('data-opening-phase')).toBe('faceoff');
-    expect(alert.findAll('[data-opening-unit]')).toHaveLength(7);
+    const portraits = code === 'epic' ? 1 : ['legendary','chromatic'].includes(code) ? 2 : 0;
+    expect(alert.findAll('[data-opening-unit]')).toHaveLength(portraits);
     expect(alert.find('.encounter-rarity-warning').exists()).toBe(false);
     openingPhase.value = 'rarity';
     await flushPromises();
 
     expect(alert.attributes('data-featured')).toBe(code);
-    expect(alert.get('[role="status"]').text()).toContain(label.toLowerCase());
-    expect(alert.get('.encounter-rarity-warning').attributes('aria-hidden')).toBe('true');
+    expect(alert.get('[role="status"]').text()).toContain(label);
+    expect(alert.findAll('[role=status]')).toHaveLength(1);
     expect(alert.classes()).toContain('still');
-    expect(alert.get('.opening-focus-portrait').find('svg, img').exists()).toBe(true);
-    expect(alert.findAll('.opening-focus-portrait')).toHaveLength(1);
+    expect(alert.findAll('.figure.right')).toHaveLength(portraits ? 1 : 0);
 
     presenting.value = false;
     await flushPromises();
@@ -270,31 +270,19 @@ describe('ciblage et inspection directement dans la scène', () => {
     const portraits = { pilgrim: 'porteur', guardian: 'mane-canon', scribe: 'thomas', wayfinder: 'mina',
       watcher: 'sentinelle-seuil', clay: 'veilleur-tapis', mask: 'porteur-plateau' };
     const roster = battle.value.fighters.map(fighter => ({
-      ...fighter, figure: portraits[fighter.id as keyof typeof portraits] ?? fighter.figure,
+      ...fighter, rarity: fighter.id === 'watcher' ? 'Legendary' : 'Common', figure: portraits[fighter.id as keyof typeof portraits] ?? fighter.figure,
     }));
     battle.value = { ...battle.value, fighters: roster.filter(f => f.side === 'ally' || f.id === 'watcher') };
     presenting.value = true;
     await flushPromises();
 
-    const faceoff = view.get('.opening-faceoff');
-    const allyLineup = faceoff.get<HTMLElement>('[data-side="ally"] .opening-roster');
-    const foeLineup = faceoff.get<HTMLElement>('[data-side="enemy"] .opening-roster');
-    const hero = allyLineup.get<HTMLElement>('[data-opening-unit="pilgrim"]');
-    const sentinel = foeLineup.get<HTMLElement>('[data-opening-unit="watcher"]');
-    const height = (el: HTMLElement) => Number(el.style.getPropertyValue('--portrait-height'));
-    expect(height(sentinel.element)).toBeGreaterThan(1.15 * height(hero.element));
-    expect(sentinel.get('img').attributes('src')).toContain('sentinelle-figure');
-    const fit = (el: HTMLElement) => ['--tallest-portrait', '--widest-roster'].map(k => Number(el.style.getPropertyValue(k)));
-    const allyFit = fit(allyLineup.element);
-    const foeFit = fit(foeLineup.element);
-    expect(allyFit).toEqual(foeFit);
-    expect(allyFit[0]).toBeGreaterThan(0);
-
+    const hero = view.get('.figure.left').element;
+    expect(view.get('.figure.right img').attributes('src')).toContain('sentinelle-figure');
     battle.value = { ...battle.value, fighters: roster.map(f => f.side === 'enemy' ? { ...f, level: 7 } : f) };
     await flushPromises();
-    expect(fit(allyLineup.element)).toEqual(allyFit);
-    expect(fit(foeLineup.element)[0]).toBe(foeFit[0]);
-    expect(fit(foeLineup.element)[1]).toBeGreaterThan(foeFit[1]!);
+    expect(view.get('.figure.left').element).toBe(hero);
+    expect(view.findAll('[data-opening-unit]')).toHaveLength(2);
+    expect(view.get('.figure.right').attributes('data-opening-unit')).toBe('watcher');
     view.unmount();
   });
 

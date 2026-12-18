@@ -38,6 +38,34 @@ describe('Infinite Way run board', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
+  it('hides the old layout through a delayed first render and dismisses it on context loss', async () => {
+    let present!: () => void;
+    let lost!: () => void;
+    vi.doMock('./hallDioramaBoard', () => ({
+      createHallDioramaBoard: (...args: unknown[]) => {
+        present = args[8] as () => void;
+        lost = args[5] as () => void;
+        return { update, dispose };
+      },
+    }));
+    const view = mount(InfiniteWayRunBoard, { props:{ room: room([memory]), nocturne:true, busy:false } });
+    try {
+      await vi.waitFor(() => expect(present).toBeTypeOf('function'));
+      expect(view.get('.graph').attributes('data-renderer')).toBe('loading');
+      expect(view.classes()).toContain('palace-sky');
+      expect(view.emitted('mapPresented')).toBeUndefined();
+      present();
+      await vi.waitFor(() => expect(view.emitted('mapPresented')).toEqual([['room']]));
+      expect(view.get('.graph').attributes('data-renderer')).toBe('diorama');
+      lost();
+      present();
+      await vi.waitFor(() => expect(view.get('.graph').attributes('data-renderer')).toBe('flat'));
+    } finally {
+      view.unmount();
+      vi.doUnmock('./hallDioramaBoard');
+    }
+  });
+
   it('previews all six authoritative Nocturne routes and enters a stage once at the map marker', async () => {
     const url = window.location.href;
     history.replaceState(null, '', '?hall=classique');

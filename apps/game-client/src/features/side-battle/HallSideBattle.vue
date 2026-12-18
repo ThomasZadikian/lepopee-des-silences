@@ -1438,7 +1438,7 @@ onBeforeUnmount(() => {
     </div>
 
     <BattleOpeningCard v-if="entering" :phase="openingPhase" :fighters="battle.fighters"
-      :featured="openingFeatured" :motion="motionEnabled"
+      :featured="openingFeatured" :actor-id="actor?.id" :motion="motionEnabled"
       :room-name="roomName || (sharedHall ? 'Hall du Palais' : 'Le Palais')" @skip="skipEntrance" />
 
     <ImportantBattleDialogue v-if="visibleBattleDialogue" :line="visibleBattleDialogue.line"
@@ -1672,17 +1672,6 @@ onBeforeUnmount(() => {
 @keyframes palier-flutter { 30% { translate:0 -4px; } 64% { translate:0 -1px; } 80% { translate:0 -3px; } }
 @keyframes palier-drift { 50% { translate:2px -2px; } }
 
-@media (prefers-reduced-motion: no-preference) {
-  .side-battle:not(.still):has([data-combat-handoff="entry"][data-handoff-frame="reveal"]) > .stage {
-    transform-origin: 50% 32%;
-    animation: hall-spiral-settle var(--spiral-reveal, 450ms) cubic-bezier(.21,.64,.27,1) both;
-  }
-}
-@keyframes hall-spiral-settle {
-  from { transform: rotate(-8deg) scale(1.17); filter: blur(7px) saturate(.78); }
-  55% { filter: blur(1.25px); }
-  to { transform: none; filter: none; }
-}
 .stage[data-sconces='out'] .hall-side-fallback{filter:brightness(.7)}
 .stage[data-illustrated-hall]::after{display:none}
 .side-battle[data-result] .stage { filter:grayscale(1) brightness(.71); }

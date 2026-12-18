@@ -26,7 +26,7 @@ import LawArrivalCard from '../features/palace-laws/LawArrivalCard.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
 import RunRoomModifiers from '../features/runs/components/RunRoomModifiers.vue';
-import { hallSpiralCoverMs, hallSpiralRevealMs } from '../features/infinite-way/hallCombatSpiralTiming';
+import { hallSpiralCoverMs, hallSpiralRevealMs, returnCoverMs, returnRevealMs, returnGate } from '../features/infinite-way/hallCombatSpiralTiming';
 import HallCombatHandoff from '../features/infinite-way/HallCombatHandoff.vue';
 import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
@@ -127,7 +127,9 @@ async function loadDevToolsAccess() {
     devToolsAuthorized.value = false;
   }
 }
-type Handoff = { direction: 'entry' | 'return'; frame: 'cover' | 'reveal'; covered: boolean; runId: string; roomId: string };
+let waitingMap: ReturnType<typeof returnGate> | undefined;
+function onMapPresented(id: string) { waitingMap?.present(id); }
+type Handoff = { rarity?: string; direction: 'entry' | 'return'; frame: 'cover' | 'reveal'; covered: boolean; runId: string; roomId: string };
 const handoff = ref<Handoff | null>(null);
 const spiralTiming = { '--spiral-cover': `${hallSpiralCoverMs}ms`, '--spiral-reveal': `${hallSpiralRevealMs}ms` };
 const spiralCovering = computed(() => handoff.value?.direction === 'entry' && handoff.value.frame === 'cover');
@@ -137,6 +139,8 @@ const rewardSurface = ref<HTMLElement>();
 
 function clearHandoff() {
   clearTimeout(handoffTimer);
+  waitingMap?.cancel();
+  waitingMap = undefined;
   handoff.value = null;
 }
 function startHandoff(direction: Handoff['direction'], run: RunDto) {
@@ -156,7 +160,7 @@ function revealHandoff(passage: Handoff) {
     || runStore.currentRoom?.id !== passage.roomId) { clearHandoff(); return; }
   passage.frame = 'reveal';
   clearTimeout(handoffTimer);
-  handoffTimer = setTimeout(clearHandoff, passage.direction === 'entry' ? hallSpiralRevealMs + 24 : 360);
+  handoffTimer = setTimeout(clearHandoff, passage.direction === 'entry' ? hallSpiralRevealMs + 24 : returnRevealMs + 24);
 }
 function normalHall(run: RunDto | null | undefined): run is RunDto {
   return run?.mode === 'Normal' && run.currentRoom.catalogRoomKey === HALL_ROOM_KEY;
@@ -283,9 +287,9 @@ async function handleNodeEnter(nodeId: string) {
   // two renderers at that boundary, never submits a second request.
   const node = from?.currentRoom.availableNodes.find(node => node.id === nodeId);
   if (normalAuthoredRoom(from) && node?.type === 'Rest') return enterCampRest(nodeId, from);
-  const passage = normalAuthoredRoom(from) && node?.type === 'Combat' && motionForPassage()
+  const passage = normalAuthoredRoom(from) && node && ['Combat', 'Rare', 'Elite', 'RoomBoss', 'FinalBoss'].includes(node.type) && motionForPassage()
     ? startHandoff('entry', from) : null;
-  // Fetch the arena while the room winds in, rather than after it disappears.
+  if (passage) passage.rarity = hallEncounterPreviews.value?.previews.find(item => item.nodeId === nodeId)?.rarity?.toLowerCase();
   if (passage) void loadHallSideBattle().catch(() => { /* The async component owns its normal error path. */ });
   try {
     await runStore.enterNode(nodeId);
@@ -307,11 +311,18 @@ async function finishSideCombat(status: 'Completed' | 'Failed' | 'Escaped') {
     return;
   }
   if (status === 'Failed') { await runStore.handleCombatFailed(); return; }
-  if (status === 'Escaped') { await runStore.handleCombatEscaped(); return; }
+  if (handoff.value?.direction === 'return') return;
   const routeId = route.params.runId;
   const passage = normalAuthoredRoom(from) && motionForPassage() ? startHandoff('return', from) : null;
+  let armed = false;
   try {
-    await runStore.handleCombatCompleted();
+    if (passage) {
+      waitingMap = returnGate(passage.roomId, () => revealHandoff(passage));
+      await new Promise(resolve => setTimeout(resolve, returnCoverMs));
+      if (route.params.runId !== routeId || runStore.currentRun?.id !== passage.runId) return;
+    }
+    if (status === 'Escaped') await runStore.handleCombatEscaped();
+    else await runStore.handleCombatCompleted();
     await nextTick();
     const sameRoom = normalAuthoredRoom(from) && route.params.runId === routeId && !runStore.error
       && runStore.currentRun?.id === from.id && runStore.currentRoom?.id === from.currentRoom.id;
@@ -320,10 +331,13 @@ async function finishSideCombat(status: 'Completed' | 'Failed' | 'Escaped') {
       // Let the server put any reward in front of it and restore keyboard focus.
       const surface = runStore.gameplayPhase === 'Reward' ? rewardSurface.value : mapSurface.value;
       surface?.focus({ preventScroll: true });
-      if (passage) revealHandoff(passage);
+      if (passage && handoff.value === passage && waitingMap) {
+        armed = true;
+        waitingMap.confirm();
+      }
     }
   } finally {
-    if (passage && handoff.value === passage && passage.frame === 'cover') clearHandoff();
+    if (!armed && passage && handoff.value === passage && passage.frame === 'cover') clearHandoff();
   }
 }
 
@@ -815,7 +829,7 @@ watch(() => route.params.runId, async () => {
       />
 
       <HallCombatHandoff v-if="handoff && graphMotion && (spiralCovering || !isCombatPhase || !tacticalCombatStore.combat)"
-        :direction="handoff.direction" :frame="handoff.frame" />
+        :direction="handoff.direction" :frame="handoff.frame" :rarity="handoff.rarity" />
 
       <Teleport to="body">
         <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-if="hallExitIntro === 'playing'" key="hall-himlit" variant="hall-himlit"
@@ -847,6 +861,7 @@ watch(() => route.params.runId, async () => {
             <InfiniteWayRunBoard
               v-if="palierArrival !== 'cinematic'"
               ref="board"
+              @map-presented="onMapPresented"
               :previous-view="previousView"
               :nocturne="nocturne"
               :show-menu-controls="false"
@@ -1131,7 +1146,7 @@ watch(() => route.params.runId, async () => {
           @scene-ready="combatSceneReady"
         >
           <template #scene-handoff>
-            <HallCombatHandoff v-if="handoff && graphMotion" :direction="handoff.direction" :frame="handoff.frame" />
+            <HallCombatHandoff v-if="handoff && graphMotion" inside-dialog :rarity="handoff.rarity" :direction="handoff.direction" :frame="handoff.frame" />
           </template>
           <template #session><SessionMenu inline /></template>
           <template #developer-tools>
@@ -1281,6 +1296,12 @@ watch(() => route.params.runId, async () => {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .phase-map--spiral :deep(.run-way > header),
+  .phase-map--spiral :deep(.route-preview),
+  .phase-map--spiral :deep(.nocturne-party),
+  .phase-map--spiral :deep(.orbit-controls),
+  .phase-map--spiral :deep(.tools) { opacity:0; transition:opacity 190ms; }
+  .phase-map--returning :deep(.point.reachable) { animation: path-return 600ms 300ms both; }
   .phase-map--spiral :deep(.graph) {
     transform-origin: 50% 32%;
     animation: hall-spiral-pull var(--spiral-cover) cubic-bezier(.45,.12,.58,1) both;
@@ -1297,10 +1318,10 @@ watch(() => route.params.runId, async () => {
   }
 }
 @keyframes hall-spiral-pull {
-  0% { transform: none; filter: none; }
-  45% { transform: rotate(4deg) scale(1.075); filter: blur(1.6px); }
-  100% { transform: rotate(12deg) scale(1.28); filter: blur(7px) saturate(.78); }
+  from { filter: brightness(1); }
+  to { filter: brightness(.28) saturate(.55); }
 }
+@keyframes path-return { from { opacity:0; } to { opacity:1; } }
 @keyframes hall-anchor-glint {
   from { opacity:0; transform:scale(.7,.5); }
   55% { opacity:.9; }

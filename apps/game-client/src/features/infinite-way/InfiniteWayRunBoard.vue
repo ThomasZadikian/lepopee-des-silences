@@ -40,7 +40,7 @@ import palierView from '../../assets/horizons/palier.webp';
 
 const horizons = { hall: hallView, 'hall-eteint': unlitView, palier: palierView };
 const props = withDefaults(defineProps<{ room: RoomDto; previousView?: keyof typeof horizons; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[]; nocturne?: boolean }>(), { showMenuControls: true });
-const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: []; claimTreasure: [nodeId: string]; inspectHero: [memberId: string, event: MouseEvent] }>();
+const emit = defineEmits<{ mapPresented: [roomId: string]; enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: []; claimTreasure: [nodeId: string]; inspectHero: [memberId: string, event: MouseEvent] }>();
 const merchantCart = ref<InstanceType<typeof EntranceMerchantCart>>();
 const labels: Record<string, [string, string, string]> = {
   Entry: ['Entrée', '◇', 'hall-entree'], Exit: ['Porte', '◇', 'hall-sortie'],
@@ -110,6 +110,21 @@ let preference: MediaQueryList | undefined;
 let manual = false;
 let scene: ReturnType<typeof createHallBoard> | undefined;
 let generation = 0;
+let loadingTimer: ReturnType<typeof setTimeout> | undefined;
+let presentationFrame = 0;
+function notifyPresented(token: number) {
+  clearTimeout(loadingTimer);
+  cancelAnimationFrame(presentationFrame);
+  // Let Vue apply projected anchors and ResizeObserver settle the final viewport.
+  void nextTick(() => {
+    if (token !== generation) return;
+    presentationFrame = requestAnimationFrame(() => {
+      presentationFrame = requestAnimationFrame(() => {
+        if (token === generation) emit('mapPresented', props.room.id);
+      });
+    });
+  });
+}
 const flatMotes = hallMoteSeeds(23);
 const start: Plotted = { id: 'start', x: 50, y: 90, asset: 'hall-entree', name: 'Entrée', glyph: '◇' };
 
@@ -381,6 +396,18 @@ function updateScene() {
 }
 async function replaceScene() {
   const token = ++generation;
+  clearTimeout(loadingTimer);
+  if (wantsDiorama.value) {
+    loadingTimer = setTimeout(() => {
+      if (token !== generation || renderer.value !== 'loading') return;
+      ++generation;
+      diorama?.dispose();
+      diorama = undefined;
+      projection.value = undefined;
+      renderer.value = 'flat';
+      notifyPresented(generation);
+    }, 8000);
+  }
   scene?.dispose(); scene = undefined;
   diorama?.dispose(); diorama = undefined;
   projection.value = undefined;
@@ -397,9 +424,12 @@ async function replaceScene() {
     diorama?.dispose(); diorama = undefined;
     projection.value = undefined;
     renderer.value = 'flat';
+    notifyPresented(token);
   };
   const onPresented = () => {
-    if (token === generation && !contextLost) renderer.value = 'diorama';
+    if (token !== generation || contextLost) return;
+    renderer.value = 'diorama';
+    notifyPresented(token);
   };
   try {
     if (isPalier.value) {
@@ -429,7 +459,7 @@ async function replaceScene() {
     }
   } catch (error) { if (import.meta.env.DEV) console.debug('Diorama indisponible', error); }
   if (token !== generation) return;
-  if (isPalier.value) { renderer.value = 'flat'; return; }
+  if (isPalier.value) { renderer.value = 'flat'; notifyPresented(token); return; }
   try {
     const { createHallBoard: build } = await import('./hallBoard');
     if (!canvas.value || token !== generation) return;
@@ -438,9 +468,11 @@ async function replaceScene() {
     }, props.room.theme, { hall: isHall.value, island: isIsland.value, doors: canonicalDoors.value, floor: hallFloor.value });
     renderer.value = 'three';
     updateScene();
+    notifyPresented(token);
   } catch (error) {
     if (token !== generation) return;
     renderer.value = 'flat';
+    notifyPresented(token);
     if (import.meta.env.DEV) console.debug('Projection Infinite Way indisponible', error);
   }
 }
@@ -532,6 +564,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', restoreInterface, true);
   clearAdvance();
   generation++;
+  clearTimeout(loadingTimer);
+  cancelAnimationFrame(presentationFrame);
   canvasResize?.disconnect();
   diorama?.dispose();
   scene?.dispose();
@@ -540,9 +574,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="run-way" :class="{ still: !motion, 'depth-way': usesPerspective, 'hall-way': isHall, 'palier-way': isPalier, 'island-way': isIsland, 'sconces-out': room.hallSconcesExtinguished, 'nocturne-way': nocturne, 'palace-sky': floating, 'map-only': quiet }"
+  <section class="run-way" :class="{ still: !motion, 'depth-way': usesPerspective, 'hall-way': isHall, 'palier-way': isPalier, 'island-way': isIsland, 'sconces-out': room.hallSconcesExtinguished, 'nocturne-way': nocturne, 'palace-sky': floating || renderer === 'loading', 'map-only': quiet }"
     aria-label="Carte Infinite Way" @keydown.esc="cancelRoute($event)">
-    <div v-if="floating" class="sky-painting" aria-hidden="true"></div>
+    <div v-if="floating || renderer === 'loading'" class="sky-painting" aria-hidden="true"></div>
     <button v-if="nocturne && floating" ref="viewToggle" type="button" class="hud-toggle" :aria-pressed="quiet"
       :title="quiet ? 'Afficher l’interface (Échap)' : 'Masquer l’interface'"
       :aria-label="quiet ? 'Afficher l’interface' : 'Masquer l’interface'" @click="quiet = !quiet">
@@ -562,11 +596,11 @@ onBeforeUnmount(() => {
       <div class="tools">
         <span v-if="vitality !== undefined && !nocturne">{{ vitality }} PV</span>
         <button v-if="showMenuControls !== false" type="button" @click="emit('laws')">Lois</button>
-        <slot name="room-modifiers" :panoramic="nocturne && floating" />
+        <slot name="room-modifiers" :panoramic="nocturne && (floating || renderer === 'loading')" />
         <button v-for="item in room.groundItems" :key="item.id" type="button" :disabled="busy"
           @click="emit('compareLoot', item.id)">Comparer : {{ item.displayName }}</button>
         <button v-if="showMenuControls !== false" type="button" :aria-pressed="motion" @click="toggleMotion">Animations : {{ motion ? 'oui' : 'non' }}</button>
-        <slot name="session-controls" :panoramic="nocturne && floating" />
+        <slot name="session-controls" :panoramic="nocturne && (floating || renderer === 'loading')" />
       </div>
     </header>
     <NocturnePartyRail v-if="nocturne" :members="party ?? []" :disabled="busy || !!advance" @inspect="(id, event) => emit('inspectHero', id, event)" />
@@ -820,6 +854,7 @@ header{display:flex;align-items:end;justify-content:space-between;gap:10px;paddi
 .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:end;color:#faddaa}.tools button{background:#33243d;color:#fff4f5;border:1px solid #896a91;border-radius:6px;padding:5px 8px;cursor:pointer}
 .graph{position:relative;overflow:hidden;isolation:isolate;border:1px solid #71567d;border-radius:13px;background:radial-gradient(ellipse at 50% 43%,#654a68,#2a1d36 64%,#171123 100%)}
 .advance-scene{position:absolute;inset:0}
+.run-way:has(.graph[data-renderer="loading"]) { visibility:hidden; }
 .graph[data-renderer="loading"] .advance-scene{visibility:hidden}
 .map-render-wait{position:absolute;inset:0;background:radial-gradient(ellipse at 53% 56%,#25202b,#0d0e16 71%,#08090e)}
 

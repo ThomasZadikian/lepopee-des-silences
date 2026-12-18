@@ -24,7 +24,7 @@ import type { Battle, BattleAction, Fighter, StandProudVariant } from './battle'
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey, counterGuardRiposteKey, secondRiposteKey, delayedRiposteKey } from './porteurTalentEffects';
 import { actionDuration, defeatDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
-import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
+import { openingPlan, faceoffDuration, type OpeningPhase } from './battleEntrance';
 import { TOME_FIGURE } from './palierCombatArt';
 import { basicSignature, nativeStrikeArt } from './nativeStrikeArt';
 import { mannequinSpellArt } from './mannequinSpellArt';
@@ -778,15 +778,15 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const motion = motionEnabled();
         entranceStartedAt.value = motion ? performance.now() : null;
         let skipped = false;
-        const showWarning = entranceHighlight(before.fighters)?.rarity;
+        const plan = openingPlan(before.fighters, motion);
         const interrupt = () => { skipped = true; cancelWait?.(); };
         stopEntrance = interrupt;
         await wait(faceoffDuration(motion));
         if (cancelled) return;
         entranceStartedAt.value = null;
-        if (!skipped && showWarning) {
+        if (!skipped && plan.extra) {
           openingPhase.value = 'rarity';
-          await wait(rarityDuration(motionEnabled(), showWarning));
+          await wait(plan.extra);
           if (cancelled) return;
         }
         stopEntrance = undefined;

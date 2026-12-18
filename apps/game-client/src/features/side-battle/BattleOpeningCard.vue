@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import type { Fighter } from './battle';
-import { faceoffDuration, rarityDuration, type EntranceRarity, type OpeningPhase } from './battleEntrance';
-import { openingPortraitFit, openingPortraitSize, OPENING_PORTRAIT_OVERLAP } from './fighterVisualScale';
+import { openingPlan, type EntranceRarity, type OpeningPhase } from './battleEntrance';
 import TurnActorPortrait from './TurnActorPortrait.vue';
+import { palierTomeArt } from './palierCombatArt';
+import fracture from '../../assets/transitions/silences.webp';
 
 const props = defineProps<{
+  actorId?: string;
   phase: OpeningPhase;
   roomName: string;
   fighters: readonly Fighter[];
@@ -15,70 +17,35 @@ const props = defineProps<{
 const emit = defineEmits<{ skip: [] }>();
 const skip = ref<HTMLButtonElement>();
 onMounted(() => skip.value?.focus({ preventScroll: true }));
-
-const ranks = { front: 0, middle: 1, back: 2 } as const;
-const order = (side: Fighter['side'], direction: number) => props.fighters
-  .filter(unit => unit.side === side && unit.hp > 0)
-  .sort((a, b) => direction * (ranks[a.rank] - ranks[b.rank]));
-const phaseMs = computed(() => props.phase === 'faceoff' ? faceoffDuration(props.motion)
-  : rarityDuration(props.motion, props.featured?.rarity));
-const allies = computed(() => order('ally', -1));
-const enemies = computed(() => order('enemy', 1));
-const sides = computed(() => [
-  { key: 'ally', label: 'Ton équipe', units: allies.value },
-  { key: 'enemy', label: 'Adversaires', units: enemies.value },
-] as const);
-function rosterFit(units: readonly Fighter[]) {
-  const { height, width } = openingPortraitFit(units);
-  return { '--tallest-portrait': height, '--widest-roster': width, '--portrait-overlap': OPENING_PORTRAIT_OVERLAP };
-}
-function portraitStyle(unit: Fighter, index: number) {
-  const { height, width } = openingPortraitSize(unit);
-  return { '--delay': `${110 + 80 * index}ms`, '--rank': ranks[unit.rank], '--portrait-height': height, '--portrait-width': width };
-}
+const plan = computed(() => openingPlan(props.fighters, props.motion, props.actorId));
+const name = computed(() => props.featured && props.featured.fighter.id === plan.value.enemy?.id
+  ? props.featured.name : plan.value.enemy?.name);
 </script>
 
 <template>
-  <div class="encounter-intro" :class="{ still: !motion }" :data-opening-phase="phase" :style="{ '--phase-ms': `${phaseMs}ms` }"
-    :data-featured="phase === 'rarity' ? featured?.rarity : undefined">
-    <div v-if="phase === 'faceoff'" class="opening-faceoff">
-      <span class="opening-band" aria-hidden="true" />
-      <svg class="opening-lines" viewBox="0 0 1024 576" preserveAspectRatio="none" fill="none" aria-hidden="true">
-        <path d="M35 83V38h57m896 45V38h-57M35 493v45h57m896-45v45h-57" />
-        <path class="opening-inner" d="M49 66V52h29m897 14V52h-29M49 509v15h29m897-15v15h-29" />
-      </svg>
-      <div class="opening-heading" role="status" aria-live="polite">
-        <span>{{ roomName }}</span>
-        <svg viewBox="0 0 52 33" fill="none" aria-hidden="true">
-          <path d="M26 3 39 16.5 26 30 13 16.5 26 3Z M26 10 32.5 16.5 26 23 19.5 16.5Z M1 16.5h8m34 0h8" stroke="currentColor" />
-        </svg>
-        <strong>Début du combat</strong>
-      </div>
-      <div v-for="group in sides" :key="group.key" class="opening-group" :data-side="group.key"
-        role="group" :aria-label="group.label">
-        <ul class="opening-roster" :style="rosterFit(group.units)">
-          <li v-for="(unit, index) in group.units" :key="unit.id" :data-opening-unit="unit.id"
-            :style="portraitStyle(unit, index)">
-            <TurnActorPortrait :fighter="unit" />
-            <span class="opening-sr">{{ unit.name }}</span>
-          </li>
-        </ul>
-        <span class="opening-side-label" aria-hidden="true">{{ group.label }}</span>
-      </div>
-    </div>
-
-    <div v-else-if="featured" class="opening-rarity">
-      <span class="encounter-rarity-warning" aria-hidden="true" />
-      <span class="opening-band" aria-hidden="true" />
-      <div class="opening-focus">
-        <div class="opening-focus-portrait"><TurnActorPortrait :fighter="featured.fighter" /></div>
-        <div class="opening-focus-copy" role="status" aria-live="polite">
-          <span>◆ &nbsp; Présence {{ featured.label.toLocaleLowerCase('fr') }}</span>
-          <strong>{{ featured.name }}</strong>
+  <div class="encounter-intro" :class="{ still: !motion }" :data-opening-phase="phase" :data-mode="plan.mode"
+    :style="{ '--span': plan.duration + 'ms' }" :data-featured="plan.tier">
+    <div class="scene">
+      <template v-if="plan.mode === 'pages'">
+        <div class="volume" aria-hidden="true">
+          <img :src="palierTomeArt.face" alt="" />
+          <img v-for="i in 3" :key="i" class="leaf" :style="{ animationDelay: i * 240 + 'ms' }" :src="palierTomeArt.feuillet" alt="" />
         </div>
+      </template>
+      <template v-else-if="plan.mode !== 'ink'">
+        <div v-if="plan.hero && plan.mode !== 'portrait'" class="figure left" :data-opening-unit="plan.hero.id">
+          <TurnActorPortrait :fighter="plan.hero" />
+        </div>
+        <div v-if="plan.enemy" class="figure right" :data-opening-unit="plan.enemy.id">
+          <TurnActorPortrait :fighter="plan.enemy" />
+        </div>
+      </template>
+      <div class="legend" role="status">
+        <span>{{ roomName }}<template v-if="featured && featured.fighter.id === plan.enemy?.id"> · {{ featured.label }}</template></span>
+        <strong>{{ plan.mode === 'ink' ? 'Début du combat' : name }}</strong>
+        <img :src="fracture" alt="" />
       </div>
     </div>
-
     <button ref="skip" type="button" class="skip-entrance" data-skip-entrance @click="emit('skip')">
       Passer l’intro <kbd aria-hidden="true">Échap</kbd>
     </button>
@@ -86,86 +53,40 @@ function portraitStyle(unit: Fighter, index: number) {
 </template>
 
 <style scoped>
-.encounter-intro { position:absolute; inset:0; z-index:12; overflow:hidden; color:#fff1d6; }
-.opening-faceoff,.opening-rarity { position:absolute; inset:0; isolation:isolate; overflow:hidden; }
-.opening-faceoff {
-  container-type:size;
-  background:radial-gradient(ellipse at 18% 55%,#3b91753c,transparent 45%),
-    radial-gradient(ellipse at 83% 55%,#7d3c4b50,transparent 47%),
-    linear-gradient(180deg,#071019e8 0%,#09182277 26%,#09141a86 54%,#0d1117d9 86%,#090f16ee);
-}
-.opening-lines { position:absolute; inset:0; width:100%; height:100%; stroke:#f6ce9270; pointer-events:none; }
-.opening-band { position:absolute; inset-inline:0; top:50%; transform:translateY(-50%);
-  height:clamp(128px,29vh,235px); pointer-events:none;
-  background:
-    linear-gradient(90deg,transparent 1%,color-mix(in srgb,var(--opening-accent,#ffdaa1),transparent 63%) 24% 76%,transparent 99%) top / 100% 1px no-repeat,
-    linear-gradient(90deg,transparent 1%,color-mix(in srgb,var(--opening-accent,#ffdaa1),transparent 63%) 24% 76%,transparent 99%) bottom / 100% 1px no-repeat,
-    linear-gradient(90deg,#0b14254d,#0c1724ee 29% 71%,#0b14254d);
-  box-shadow:0 12px 35px #02050846; }
-.opening-inner { stroke:#f6ce9248; }
-.opening-heading { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:5; text-align:center;
-  width:29%; display:grid; justify-items:center; gap:clamp(4px,1.2vh,12px); isolation:isolate;
-  text-shadow:0 3px 13px #010309; }
-.opening-heading > span,.opening-side-label,.opening-focus-copy > span {
-  color:var(--opening-accent,#ffdaa1); font:700 clamp(9px,1vw,12px)/1.2 system-ui; letter-spacing:.28em; text-transform:uppercase;
-}
-.opening-heading > svg { width:clamp(27px,4vw,47px); height:clamp(16px,4vh,30px); color:#f7ce91; }
-.opening-heading > strong {
-  width:100%; padding:0 4px clamp(4px,1.75vh,15px);
-  font:italic 400 clamp(20px,3.8vw,61px)/1.04 Georgia,serif; text-wrap:balance;
-}
-.opening-heading::after { content:""; width:clamp(62px,13vw,135px); height:1px;
-  background:linear-gradient(90deg,transparent,#ffe1a3,transparent); }
-.opening-group { position:absolute; bottom:19%; left:2%; width:34%; height:59%; display:flex; flex-direction:column; }
-.opening-group[data-side=enemy] { left:auto; right:2%; --slide:60px; --opening-accent:#f1c8b7; }
-.opening-group[data-side=ally] { --slide:-60px; --opening-accent:#b7ebd8; }
-.opening-roster {
-  --height-unit:min(calc(52cqh / var(--tallest-portrait)),calc(33cqw / var(--widest-roster)));
-  width:100%; flex:1; min-height:0; padding:0; margin:0; display:flex; align-items:flex-end; justify-content:center;
-  list-style:none; user-select:none;
-}
-.opening-roster > li { position:relative; flex:0 0 calc(var(--height-unit) * var(--portrait-width)); min-width:0;
-  height:calc(var(--height-unit) * var(--portrait-height)); z-index:calc(4 - var(--rank));
-  filter:drop-shadow(0 10px 10px #08080cb5); }
-.opening-roster > li + li { margin-left:calc(-1 * var(--portrait-overlap) * var(--height-unit)); }
-.opening-roster :deep(.turn-actor-portrait) { height:100%; }
-.opening-side-label { text-align:center; width:100%; padding-top:clamp(5px,1.15vh,12px); text-shadow:0 2px 6px #000; }
-.opening-sr { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.opening-rarity { background:radial-gradient(ellipse at 27% 55%,color-mix(in srgb,var(--opening-tint) 35%,transparent),transparent 62%),
-  linear-gradient(90deg,#091928ce,#07131cef 72%,#0a1a2ed9); }
-.encounter-intro[data-featured=uncommon] { --opening-tint:#68d795; --opening-accent:#c9fadb; }
-.encounter-intro[data-featured=rare] { --opening-tint:#57b9ff; --opening-accent:#b9e3ff; }
-.encounter-intro[data-featured=epic] { --opening-tint:#b67dff; --opening-accent:#e0bbff; }
-.encounter-intro[data-featured=legendary] { --opening-tint:#ff9e4f; --opening-accent:#ffc47b; }
-.encounter-intro[data-featured=chromatic] { --opening-tint:#d9b8ff; --opening-accent:#fff0d6; }
-.encounter-rarity-warning { position:absolute; inset:0; pointer-events:none; opacity:.72;
-  box-shadow:inset 0 0 48px color-mix(in srgb,var(--opening-tint) 55%,transparent),
-    inset 0 0 0 2px color-mix(in srgb,var(--opening-accent) 56%,transparent); }
-.encounter-intro[data-featured=chromatic] .encounter-rarity-warning {
-  background:var(--chromatic-wheel);
-  mask-image:radial-gradient(ellipse at center,transparent 58%,#0002 77%,#0008 91%,#000 100%);
-}
-.opening-focus { position:absolute; inset:6% 6% 8%; display:grid; grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr); align-items:center; gap:3%; }
-.opening-focus-portrait { height:100%; min-height:0; padding:1vh 1vw;
-  filter:drop-shadow(0 0 17px color-mix(in srgb,var(--opening-tint) 47%,transparent)) drop-shadow(0 9px 10px #0008); }
-.opening-focus-copy { position:relative; isolation:isolate; display:grid; gap:9px; color:#fff5e3; min-width:0;
-  padding:clamp(12px,3vh,26px) clamp(8px,2vw,24px); text-shadow:0 3px 11px #020408; }
-.opening-focus-copy > strong { font:400 clamp(25px,4.6vw,65px)/1.08 Georgia,serif; overflow-wrap:anywhere; text-wrap:balance; }
-.skip-entrance { position:absolute; z-index:8; bottom:clamp(9px,2.4vh,22px); right:clamp(12px,3vw,34px); cursor:pointer;
-  background:#121d2b; color:#fff1da; border:1px solid #a48d69; border-radius:5px; padding:6px 10px;
-  font:500 12px/1.2 system-ui; }
-.skip-entrance kbd { color:#f5d399; padding-left:.35em; }
-.skip-entrance:focus-visible { outline:2px solid #ffe6b9; outline-offset:3px; }
+.encounter-intro { --light:#ebc98e; position:absolute; inset:0; z-index:12; overflow:hidden; color:#fff1d6; }
+[data-featured=uncommon] { --light:#78ecad; }
+[data-featured=rare] { --light:#80beff; }
+[data-featured=epic] { --light:#d0a1ff; }
+[data-featured=legendary] { --light:#ffa95b; }
+[data-featured=chromatic] .legend strong { color:transparent; background:linear-gradient(95deg,#9ffce2,#bdbaff,#ffc5cb,#ffe597); background-clip:text; }
+.scene { position:absolute; inset:0; background:radial-gradient(ellipse,#191320ce,#06050af7);
+  box-shadow:inset 0 0 10vh color-mix(in srgb,var(--light) 17%,transparent); }
+[data-mode=ink] .scene { background:linear-gradient(transparent 48%,#080510aa); }
+.figure { position:absolute; height:98%; width:43%; top:8%; mask-image:linear-gradient(#000 52%,transparent 90%); }
+.figure > * { filter:drop-shadow(0 0 2.2vh color-mix(in srgb,var(--light) 24%,transparent)); }
+.left { left:3%; --from:-9%; }
+.right { right:3%; --from:9%; }
+[data-mode=portrait] .right { right:28.5%; }
+[data-mode=boss] .right { width:52%; height:110%; top:2%; right:0; }
+[data-mode=boss] .left { height:73%; top:24%; }
+.legend { position:absolute; top:68%; width:100%; text-align:center; text-shadow:0 2px 9px #000,0 0 18px #000; }
+.legend span { font:600 clamp(11px,1.4vh,18px) system-ui; text-transform:uppercase; letter-spacing:.24em; color:var(--light); }
+.legend strong { display:block; font:clamp(23px,5.6vh,72px) Georgia,serif; margin-top:.5vh; }
+.legend img { width:min(48vw,66vh); height:11vh; margin-top:-1vh; }
+[data-mode=ink] strong { font-size:clamp(21px,3.8vh,48px); }
+.volume { position:absolute; inset:8% 12% 39%; perspective:950px; }
+.volume img { position:absolute; width:100%; height:100%; object-fit:contain; }
+.volume .leaf { width:50%; height:86%; top:5%; left:50%; object-position:left; transform-origin:left; opacity:0; }
+.skip-entrance { position:absolute; right:3%; bottom:4%; background:#100e18df; color:#fae3b8; border:1px solid #d6ad6755; padding:.6em 1em; }
+kbd { margin-left:.6em; color:#c6bda8; }
 @media (prefers-reduced-motion:no-preference) {
-  .encounter-intro:not(.still) .opening-faceoff { animation:opening-veil var(--phase-ms) ease-in-out both; }
-  .encounter-intro:not(.still) .opening-heading { animation:opening-title 490ms ease-out 180ms both; }
-  .encounter-intro:not(.still) .opening-roster > li { animation:opening-lineup 640ms cubic-bezier(.15,.72,.2,1) var(--delay) both; }
-  .encounter-intro:not(.still) .opening-rarity { animation:opening-veil var(--phase-ms) ease-in-out both; }
-  .encounter-intro:not(.still) .opening-focus { animation:opening-title 340ms ease-out both; }
-  .encounter-intro:not(.still) .encounter-rarity-warning { animation:opening-warning 1.24s ease-in-out both; }
+  .encounter-intro:not(.still) .scene { animation:veil var(--span) both; }
+  .encounter-intro:not(.still) .figure { animation:arrive var(--span) ease-out both; }
+  .encounter-intro:not(.still) .leaf { animation:turn 1.2s ease-in-out; }
+  .encounter-intro:not(.still) .legend img { animation:write var(--span) both; }
 }
-@keyframes opening-veil { 0% { opacity:.35; } 11%,93% { opacity:1; } 100% { opacity:.35; } }
-@keyframes opening-title { from { opacity:0; margin-top:10px; } to { opacity:1; margin-top:0; } }
-@keyframes opening-lineup { from { opacity:0; transform:translateX(var(--slide)) scale(.97); } to { opacity:1; transform:none; } }
-@keyframes opening-warning { 0% { opacity:.24; } 27% { opacity:1; } 53% { opacity:.4; } 80% { opacity:.92; } 100% { opacity:.72; } }
+@keyframes veil { 0%,100% { opacity:0 } 24%,73% { opacity:1 } }
+@keyframes arrive { from { transform:translateX(var(--from)); } 40% { transform:none; } to { transform:scale(1.045); } }
+@keyframes write { from { clip-path:inset(0 100% 0 0) } 60%,100% { clip-path:inset(0) } }
+@keyframes turn { from { opacity:0; transform:rotateY(0); } 25%,74% { opacity:1 } to { opacity:0; transform:rotateY(-173deg) } }
 </style>

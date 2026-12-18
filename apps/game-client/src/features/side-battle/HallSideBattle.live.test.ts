@@ -401,8 +401,8 @@ describe('combat de profil dans une traversée', () => {
     entranceStartedAt.value = 12;
     await flushPromises();
     expect(view.get('dialog').attributes('data-entering')).toBe('true');
-    expect(view.get('.opening-heading').text()).toContain('Hall réel');
-    expect(view.findAll('[data-side=enemy] [data-opening-unit]')).toHaveLength(2);
+    expect(view.get('.legend').text()).toContain('Hall réel');
+    expect(view.get('.encounter-intro').attributes('data-mode')).toBe('ink');
     expect(view.find('.turn-menu').exists()).toBe(false);
     expect(view.findAll('.silhouette.arriving')).toHaveLength(3);
     await view.get('dialog').trigger('keydown', { key: '4' });
@@ -415,7 +415,7 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
-  it('shows only the highest rarity portrait after the static face-off', async () => {
+  it('pairs the highest rarity enemy with the hero in a single face-off', async () => {
     const {view, battle, presenting, openingPhase} = liveSetup();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => ({
       ...fighter, level: 2, rarity: fighter.id === front ? 'Legendary' : 'Common',
@@ -424,12 +424,12 @@ describe('combat de profil dans une traversée', () => {
     await flushPromises();
 
     expect(view.get('.encounter-intro').attributes('data-opening-phase')).toBe('faceoff');
-    expect(view.findAll('[data-opening-unit]')).toHaveLength(3);
+    expect(view.findAll('[data-opening-unit]').map(el => el.attributes('data-opening-unit'))).toEqual([ally, front]);
     openingPhase.value = 'rarity';
     await flushPromises();
 
     expect(view.get('.encounter-intro').attributes('data-featured')).toBe('legendary');
-    expect(view.get('.opening-focus-copy').text()).toContain('Présence légendaire');
+    expect(view.get('.legend').text()).toContain('Légendaire');
     expect(view.findAll('.silhouette.arriving')).toHaveLength(0);
     expect(view.find('.turn-menu').exists()).toBe(false);
     await view.get('[data-skip-entrance]').trigger('click');

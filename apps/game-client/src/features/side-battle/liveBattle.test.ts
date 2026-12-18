@@ -1586,7 +1586,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.openingPhase.value).toBe('faceoff');
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.hp).toBe(10);
     expect(ui.battle.value.fighters.some(fighter => fighter.id === 'reinforcement')).toBe(false);
-    await vi.advanceTimersByTimeAsync(2999);
+    await vi.advanceTimersByTimeAsync(faceoffDuration(true) - 1);
     expect(ui.openingPhase.value).toBe('faceoff');
     expect(ui.turnPresentation.value).toBeNull();
     await vi.advanceTimersByTimeAsync(1);
