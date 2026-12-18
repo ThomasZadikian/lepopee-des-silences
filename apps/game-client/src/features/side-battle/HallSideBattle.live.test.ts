@@ -706,7 +706,7 @@ describe('combat de profil dans une traversée', () => {
     poseCue.value = { actor: ally, target: front, action: 'strike', motion: 'fist', message: 'Élise · frappe' };
     await flushPromises();
     expect(sprite.attributes('style')).toBe(home);
-    expect(view.get('[data-motion="fist"]').classes()).not.toContain('animated');
+    expect(view.find('[data-motion="fist"]').exists()).toBe(false);
     impactFeedback.value = { id: 1, actorId: front, label: 'Charge', targets: [
       { targetId: front, labels: [{ kind: 'damage', text: '−8 PV' }] },
       { targetId: ally, labels: [{ kind: 'heal', text: '+3 PV' }] },
@@ -762,7 +762,7 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
-  it('marks a reduced-motion interception on the Porteur, then gives the counter its own cue', async () => {
+  it('keeps reduced-motion interception on the Porteur and clears it when the counter starts', async () => {
     const {view, battle, poseCue, impactFeedback} = liveSetup();
     battle.value = { ...battle.value, fighters: [...battle.value.fighters,
       { ...makeBattleFixture().fighters[1]!, id: companion, name: 'Mina', side: 'ally' }] };
@@ -775,14 +775,14 @@ describe('combat de profil dans une traversée', () => {
     ] };
     await flushPromises();
     expect(view.get('.interposition-trace[data-motion="guard"]').classes()).not.toContain('animated');
-    expect(view.get('[data-motion="sword"]').exists()).toBe(true);
+    expect(view.find('[data-motion="sword"]').exists()).toBe(false);
     expect(view.get(`[data-impact-target="${ally}"] .status`).text()).toBe('Interception');
     expect(view.find(`[data-impact-target="${companion}"]`).exists()).toBe(false);
     expect(position.attributes('style')).toBe(before);
     poseCue.value = { actor: ally, target: front, message: 'Riposte', action: 'strike', motion: 'riposte', interpose };
     await flushPromises();
     expect(view.find('.interposition-trace').exists()).toBe(false);
-    expect(view.get('[data-motion="riposte"]').classes()).not.toContain('animated');
+    expect(view.find('[data-motion="riposte"]').exists()).toBe(false);
     view.unmount();
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { makeBattleFixture } from './battle.fixture';
-import { battleCamera, battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectActionFrame, projectFormation, projectRankZones, worldRankZones, projectSpellGroundWave } from './formation';
+import { battleCamera, battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectActionFrame, projectFormation, projectRankZones, worldRankZones } from './formation';
 import { combatRanks } from './ranks';
 
 const aspect = 16 / 9;
@@ -270,25 +270,6 @@ describe('formation du combat de profil', () => {
     expect(points[far.id]!.fxScale).toBeLessThan(.95);
     const tall = projectFormation([{ ...near, figure:'thomas' }, far], aspect);
     expect(tall[near.id]!.fxScale).toBe(points[near.id]!.fxScale);
-  });
-
-  it('projects a floor wave from the caster, with a larger foreground crest and stable path topology', () => {
-    const wave = projectSpellGroundWave(fighters, aspect, pilgrim.id)!;
-    expect(projectSpellGroundWave(fighters, aspect, 'missing')).toBeUndefined();
-    expect(wave.frames).toHaveLength(10);
-    expect(wave.frames.at(-1)?.curl).not.toBe(wave.frames[0]?.curl);
-    expect(wave.frames.some(frame => /NaN|Infinity/.test(Object.values(frame).join('')))).toBe(false);
-    const topology = (path: string) => path.match(/[MLlZ]/g);
-    expect(topology(wave.frames[0]!.curl)).toEqual(topology(wave.frames.at(-1)!.curl));
-    expect(topology(wave.frames[0]!.motes)).toEqual(topology(wave.frames.at(-1)!.motes));
-    const numbers = (path: string) => path.match(/-?\d+\.\d+/g)!.map(Number);
-    const ground = projectFormation(fighters, aspect)[pilgrim.id]!.feet * 6;
-    const front = numbers(wave.still.reflection).filter((_, index) => index % 2);
-    const back = numbers(wave.still.rear).filter((_, index) => index % 2);
-    expect(Math.max(...front)).toBeGreaterThan(ground);
-    expect(Math.min(...back)).toBeLessThan(ground);
-    const narrower = projectSpellGroundWave(fighters, 4 / 3, pilgrim.id)!;
-    expect(narrower.origin).not.toBe(wave.origin);
   });
 
   it('keeps the reader on the same spot while they raise the grimoire', () => {

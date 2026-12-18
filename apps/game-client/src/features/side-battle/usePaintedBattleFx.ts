@@ -2,11 +2,10 @@ import { computed, onBeforeUnmount, shallowRef, watch, type Ref } from 'vue';
 import { finishContacts } from './paintedMotion';
 import { defeatDuration } from './poses';
 import type { TacticalCombatEventDto } from '../combat/types/combatContracts';
-import { isReadingTechnique } from './thomasReading';
-import { basicSignature } from './nativeStrikeArt';
+import { paintedEventAssets, paintedRosterAssets } from './paintedFxPreload';
 import type { Fighter } from './battle';
 import { sentinelFloorPhase } from './paintedGroundFx';
-import { createPaintedAtlasCache, paintedLayers, paintedModule, paintedPreloadLayers } from './paintedFxCatalog';
+import { createPaintedAtlasCache, paintedLayers, paintedModule } from './paintedFxCatalog';
 import { paintBattleBeat, type PaintedBeat, type PaintedTrack } from './paintedFxTracks';
 import type { TalentStageCue } from './talentStageEffects';
 import type { CombatRank } from './ranks';
@@ -15,12 +14,6 @@ const illustrations = import.meta.glob<string>('../../assets/combat-fx/signature
   import: 'default', query: '?url', eager: true,
 });
 const art = Object.fromEntries(Object.entries(illustrations).map(([path,url]) => [path.split('/').pop()!, url]));
-const signatureParts: Readonly<Record<string, readonly string[]>> = {
-  mina: ['clock','echo','star'],
-  thomas: ['grimoire','dial','prism'],
-  'sentinelle-seuil': ['gate'],
-};
-
 type RankLane = { side: Fighter['side']; rank: CombatRank; near: {x:number;y:number}; far: {x:number;y:number} };
 type Seal = { casterId:string; ranks:readonly CombatRank[]; safeRank?:CombatRank | null };
 type Rewrite = { actorId: string; phase: 'cast'|'distortion'|'dialogue'|'wave'|'release'; step: number };
@@ -36,36 +29,27 @@ export function usePaintedBattleFx(input: {
   motion: () => boolean;
   canPaint: () => boolean;
 }) {
-  const enabled = typeof window !== 'undefined' && new URLSearchParams(location.search).get('painted-fx') !== 'off';
   const revision = shallowRef(0);
-  const cache = createPaintedAtlasCache(() => { revision.value++; }, undefined, art);
+  const logged = new Set<string>();
+  const cache = createPaintedAtlasCache(() => { revision.value++; }, undefined, art, id => {
+    if (logged.has(id)) return;
+    logged.add(id);
+    console.warn('[Effets du Palais] Ressource graphique indisponible :', id);
+  });
   function prepare(event: TacticalCombatEventDto) {
-    if (!enabled || !event.skillKey) return;
-    const ids = paintedPreloadLayers(event.skillKey);
-    if (isReadingTechnique(event.skillKey)) ids.push('letters', 'book');
-    if (event.impacts.some(hit => hit.critical)) ids.push('crit');
-    if (event.impacts.some(hit => hit.dodged)) ids.push('dodge');
-    if (event.impacts.some(hit => (hit.guardAbsorbed ?? 0) > 0)) ids.push('catch');
-    if (event.impacts.some(hit => hit.effectiveness === 'Immune')) ids.push(...paintedLayers(96, 'immune'));
-    const actor = input.fighters().find(fighter => fighter.id === event.actorId);
-    const hero = actor && basicSignature(event, actor);
-    if (hero === 'mina') ids.push('echo.webp','star.webp','pink');
-    if (hero === 'thomas') ids.push('grimoire.webp','dial.webp','prism.webp','bluehit');
-    if (event.skillKey === 'skill.mina.the-world') ids.push('clock.webp');
-    if (sentinelFloorPhase(event.skillKey))
-      ids.push('gate.webp');
-    return cache.prepare(ids);
+    return cache.prepare(paintedEventAssets(event, input.fighters().find(fighter => fighter.id === event.actorId)));
   }
   // Pin the available artwork for the whole beat, including subsequent targets.
   // Persistent terrain, KO and dialogue cues have their own lifetimes.
   const atCast = shallowRef<Set<string>>();
   watch(() => input.beat?.value?.id, id => {
-    atCast.value = id != null && input.beat?.value?.event.kind === 'Skill' ? cache.snapshot() : undefined;
+    const kind = input.beat?.value?.event.kind;
+    atCast.value = id != null && input.motion() && (kind === 'Skill' || kind === 'Item') ? cache.snapshot() : undefined;
   }, { flush:'sync', immediate:true });
   const available = (id: string) => atCast.value?.has(id) ?? cache.ready(id);
   const heldSince = new Map<string, number>();
   const layers = computed(() => {
-    if (!enabled || !input.canPaint()) return [];
+    if (!input.canPaint()) return [];
     const beat = input.beat?.value;
     const fighters = input.fighters();
     const tracks = beat ? paintBattleBeat(beat, fighters, input.cues(), input.motion()) : [];
@@ -96,7 +80,7 @@ export function usePaintedBattleFx(input: {
     const incoming = beat && floorPhase === 'mark' && beat.settled == null
       && beat.event.sentinelSeal?.casterId === beat.event.actorId ? beat.event.sentinelSeal : null;
     const seals = incoming ? [...input.seals().filter(s => s.casterId !== incoming.casterId), incoming] : input.seals();
-    if (input.motion()) for (const seal of seals) {
+    for (const seal of seals) {
       if (!living.has(seal.casterId)) continue;
       for (const rank of new Set(seal.ranks)) {
         if (rank === seal.safeRank) continue;
@@ -124,8 +108,7 @@ export function usePaintedBattleFx(input: {
       if (!track.rank) return [track];
       const lane = input.lanes().find(lane => lane.side === 'ally' && lane.rank === track.rank);
       if (!lane) return [];
-      if (input.motion() && (track.module === 'gatehold'
-        || (track.module === 'quake' && floorPhase === 'release'))) {
+      if (track.module === 'gatehold' || (track.module === 'quake' && floorPhase === 'release')) {
         const { far, near } = lane;
         // Bound the doorway by the narrowest (far) gap, even on ultrawide stages.
         const width = Math.min(12, ...input.lanes().filter(other => other.side === 'ally' && other.rank !== lane.rank)
@@ -135,32 +118,18 @@ export function usePaintedBattleFx(input: {
       return [{ ...track, fixed: { x: lane.near.x * .64 + lane.far.x * .36, y: lane.near.y * .64 + lane.far.y * .36 } }];
     });
   });
-  // The first cast may be shorter than a network round trip. Warm only the
-  // figures that entered this fight, including later reinforcements.
-  watch(() => input.fighters().map(fighter => fighter.figure), figures => {
-    if (!enabled) return;
-    for (const figure of figures) for (const part of signatureParts[figure] ?? [])
-      cache.load(part + '.webp');
+  // Key by asset set, not by changing health/positions during replay. Reinforcements
+  // can extend the set without re-enqueueing unrelated art on each impact.
+  watch(() => JSON.stringify(paintedRosterAssets(input.fighters())), () => {
+    for (const id of paintedRosterAssets(input.fighters())) cache.load(id);
   }, { immediate:true });
-  const preloadSignature = computed(() => new Set(input.fighters().flatMap(fighter => Object.keys(fighter.spellRegisters ?? {})).sort()));
-  watch(preloadSignature, keys => {
-    if (!enabled) return;
-    for (const id of new Set([
-      ...[...keys].flatMap(paintedPreloadLayers), 'bear','help','goldbear','tiny','small','pink','mint','cage','violet','bless','burn','wings',
-      'big','medium','call','bud','wave','lily','ruby','book','letters','scan','confirm','portal','crack','gatehold',
-      'fault','gatefault','quake','rock','slide','hit','blade','staff','punch','claws','catch','dodge','grace',
-      'tray','trail','brass','ricochet','shield','glass','leaf','ward','weaken','knot','node','link','shadow','eye',
-      'base','readfloor','ash','bloom','sweep','fade',
-      'bluehit','arc','back','finish','ember','land','arrow','bolt','fire','quill','paper','prism',
-    ])) cache.load(id);
-  }, { immediate:true });
-  watch(layers, tracks => { for (const track of tracks) cache.load(track.module); }, { immediate:true });
+  watch(layers, tracks => { for (const track of tracks) cache.load(track.gate ? 'gate.webp' : track.module); }, { immediate:true });
   onBeforeUnmount(() => cache.dispose());
   const ready = computed(() => {
     revision.value;
-    // Treat the paired reading art atomically: a missing book or glyph atlas
-    // leaves the SVG reading trace available instead of showing a half effect.
-    return layers.value.filter(track => (track.gate ||
+    // Skip an unavailable layer without selecting a different animation.
+    // Book/letters and the two panels of the lattice are atomic.
+    return layers.value.filter(track => (track.gate ? cache.ready('gate.webp') :
       (track.phase === 'cast' || track.phase === 'impact' ? available(track.module) : cache.ready(track.module)))
       && (!(track.readingPacket || track.readingBook) || available('letters') && available('book'))
       && ((track.minaState !== 'lattice' && track.minaState !== 'lattice-floor') || available('cage') && available('violet')));
@@ -176,21 +145,9 @@ export function usePaintedBattleFx(input: {
     const ground = (track: PaintedTrack) => paintedModule(track.module)?.layer === 'ground';
     return [...low.filter(ground), ...low.filter(track => !ground(track))];
   });
-  const replaces = (phase: PaintedTrack['phase'], target?: string, only?: readonly string[]) =>
-    ready.value.some(track => track.phase === phase && (!target || track.target === target) && (!only || only.includes(track.module)));
-  const replacesCue = (cue: TalentStageCue) =>
-    ready.value.some(track => track.cueKind === cue.kind && track.target === cue.anchorId)
-      || (cue.kind === 'thomas-signature' && cue.variant === 'link' && replaces('cast',undefined,['link']))
-      || (cue.kind === 'support-signature' && cue.variant.startsWith('alert-') && replaces('impact',cue.anchorId,['ward','weaken']))
-      || (cue.kind === 'mane-signature' && cue.variant === 'brotherly-love' && replaces('impact',cue.anchorId,['glass','leaf','grace']))
-      || (cue.kind === 'watcher-signature' && ['inquisition','sentence'].includes(cue.variant) && replaces('impact',cue.anchorId,['shadow','eye']))
-      || (cue.kind === 'judgement' && replaces('cast',undefined,['wave']))
-      || (cue.kind === 'tea-item-cast' && replaces('cast',undefined,['tea']))
-      || (cue.kind === 'mina-signature' && cue.variant === 'echo-armed' && replaces('status',cue.anchorId,['tiny']))
-      || (['skill-art','glyph','mina-signature','hall-signature','training-signature'].includes(cue.kind) && replaces('impact',cue.anchorId));
   function assetsReady(ids: readonly string[]) {
     revision.value;
-    return enabled && ids.every(available);
+    return ids.every(available);
   }
-  return { prepare, motes, below, ready, visible, enabled, replaces, replacesCue, assetsReady };
+  return { prepare, motes, below, ready, visible, assetsReady };
 }

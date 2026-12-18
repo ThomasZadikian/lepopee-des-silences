@@ -1,6 +1,6 @@
 import {
-  AdditiveBlending, DataTexture, LinearFilter, Matrix4, Mesh, Object3D, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene,
-  ShaderMaterial, Sprite, SpriteMaterial, Texture, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
+  AdditiveBlending, DataTexture, LinearFilter, Object3D, Scene,
+  Sprite, SpriteMaterial, Vector3, Vector4,
 } from 'three';
 
 /** Layer smooth gusts and tremor; the flame, halo and bounced light share this signal. */
@@ -89,105 +89,6 @@ export function makeHallCandlelight(pins: readonly Object3D[], wallPins: readonl
         body.material.dispose();
         core.material.dispose();
       }
-    },
-  };
-}
-
-/**
- * Cache a soft, surface-aware mask for each wall candle. The moving composite
- * only blends the four channels, instead of unprojecting the room on each frame.
- */
-export function makeHallLightSurface(color: Texture, depth: Texture, spill: Vector4[]) {
-  const sources = Array.from({ length: 4 }, (_, i) => spill[i] ?? new Vector4(0, 0, 0, 0));
-  const strength = new Vector4();
-  const inverseProjection = new Matrix4();
-  const cameraWorld = new Matrix4();
-  const masks = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
-  const scene = new Scene();
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
-  camera.position.z = 1;
-  const geometry = new PlaneGeometry(2, 2);
-  const vertexShader = `
-    varying vec2 vSurfaceUv;
-    void main() {
-      vSurfaceUv = uv;
-      gl_Position = vec4(position.xy, 0.0, 1.0);
-    }
-  `;
-  const bake = new ShaderMaterial({
-    depthTest: false, depthWrite: false, toneMapped: false,
-    uniforms: {
-      architectureDepth: { value: depth },
-      inverseProjection: { value: inverseProjection }, cameraWorld: { value: cameraWorld },
-      candleSpill: { value: sources },
-    },
-    vertexShader,
-    fragmentShader: `
-      uniform sampler2D architectureDepth;
-      uniform mat4 inverseProjection;
-      uniform mat4 cameraWorld;
-      uniform vec4 candleSpill[4];
-      varying vec2 vSurfaceUv;
-
-      float maskAt(vec3 surface, vec3 source) {
-        vec3 delta = surface - source;
-        // Only silhouette-correct rear surfaces, not the nearer columns/graph.
-        float onWall = smoothstep(-1.85, -1.02, delta.z) * (1.0 - smoothstep(-.19, .035, delta.z));
-        float updraft = smoothstep(-.35, 1.25, delta.y);
-        vec2 shape = vec2((delta.x - delta.y * .075) * mix(.91, .69, updraft),
-          (delta.y - .16) * mix(.99, .61, updraft));
-        float fade = 1.0 - smoothstep(.44, 2.42, length(shape));
-        return fade * fade * onWall;
-      }
-      void main() {
-        float z = texture2D(architectureDepth, vSurfaceUv).r;
-        vec4 unprojected = inverseProjection * vec4(vSurfaceUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
-        vec3 surface = (cameraWorld * vec4(unprojected.xyz / unprojected.w, 1.0)).xyz;
-        gl_FragColor = vec4(maskAt(surface, candleSpill[0].xyz), maskAt(surface, candleSpill[1].xyz),
-          maskAt(surface, candleSpill[2].xyz), maskAt(surface, candleSpill[3].xyz));
-      }
-    `,
-  });
-  scene.add(new Mesh(geometry, bake));
-  const material = new ShaderMaterial({
-    depthTest: false, depthWrite: false, toneMapped: false,
-    uniforms: { architectureColor: { value: color }, lightMasks: { value: masks.texture }, candleStrength: { value: strength } },
-    vertexShader,
-    fragmentShader: `
-      uniform sampler2D architectureColor;
-      uniform sampler2D lightMasks;
-      uniform vec4 candleStrength;
-      varying vec2 vSurfaceUv;
-      void main() {
-        vec3 base = texture2D(architectureColor, vSurfaceUv).rgb;
-        float warmth = .24 * dot(texture2D(lightMasks, vSurfaceUv), candleStrength);
-        vec3 amber = vec3(1.0, .48, .16) * warmth;
-        gl_FragColor = vec4(base + amber * (vec3(1.0) - base * .62), 1.0);
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  return {
-    material,
-    bakeMaterial: bake,
-    setCamera(view: PerspectiveCamera) {
-      inverseProjection.copy(view.projectionMatrixInverse);
-      cameraWorld.copy(view.matrixWorld);
-    },
-    bake(renderer: WebGLRenderer, width: number, height: number) {
-      masks.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
-      renderer.setRenderTarget(masks);
-      try {
-        renderer.clear();
-        renderer.render(scene, camera);
-      } finally { renderer.setRenderTarget(null); }
-    },
-    update() { strength.set(sources[0]!.w, sources[1]!.w, sources[2]!.w, sources[3]!.w); },
-    dispose() {
-      masks.dispose();
-      geometry.dispose();
-      bake.dispose();
-      material.dispose();
     },
   };
 }

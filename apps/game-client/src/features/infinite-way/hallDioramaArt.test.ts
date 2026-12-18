@@ -5,13 +5,15 @@ import { createHallDioramaArt } from './hallDioramaArt'
 function mockTextures() {
   const finishes: (() => void)[] = []
   const textures: Texture[] = []
-  vi.spyOn(TextureLoader.prototype, 'load').mockImplementation((_url, ready) => {
+  const failures: (() => void)[] = []
+  vi.spyOn(TextureLoader.prototype, 'load').mockImplementation((_url, ready, _progress, failure) => {
     const texture = new Texture()
     textures.push(texture)
     finishes.push(() => ready?.(texture))
+    failures.push(() => failure?.(new Error('Texture failed to load')))
     return texture
   })
-  return { finishes, textures }
+  return { finishes, textures, failures }
 }
 
 function cameraFrom(x: number, z: number) {
@@ -38,6 +40,18 @@ describe('Hall diorama art', () => {
     expect(ready).not.toHaveBeenCalled()
     finishes[3]!()
     expect(ready).toHaveBeenCalledOnce()
+    art.dispose()
+  })
+
+  it('does not present a room with an incomplete texture set', () => {
+    const { finishes, failures } = mockTextures()
+    const ready = vi.fn(), failed = vi.fn()
+    const art = createHallDioramaArt(ready, undefined, failed)
+    failures[0]!()
+    failures[1]!()
+    finishes.slice(2).forEach(finish => finish())
+    expect(failed).toHaveBeenCalledOnce()
+    expect(ready).not.toHaveBeenCalled()
     art.dispose()
   })
 

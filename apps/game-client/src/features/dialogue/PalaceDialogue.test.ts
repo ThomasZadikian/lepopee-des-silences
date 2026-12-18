@@ -28,6 +28,12 @@ describe('L’Écho', () => {
     expect(view.findAll('img')).toHaveLength(1);
   });
 
+  it('shares the Porteur’s neutral illustration with the wardrobe bust', () => {
+    const speakerId = 'character.player.self';
+    expect(palaceDialoguePortraits({ speakerId, text: 'PLACEHOLDER' })[0])
+      .toBe(heroPortraitForDefinition(speakerId)?.bust);
+  });
+
   it('uses the dedicated Écho portraits for both speakers of the Hall encounter', async () => {
     expect(heroPortraitForDefinition('character.elise')?.face).toContain('elise-face.webp');
     const view = mount(PalaceDialogue, { props: { line: { speakerId: 'npc.himlit', text: 'PLACEHOLDER' } } });

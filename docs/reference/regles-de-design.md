@@ -24,9 +24,9 @@ Dans le Hall, les deux modes utilisent la même définition procédurale de la *
 
 Pour une autre pièce, relève dans le Catalogue ses sorties, sa population, ses textes et deux ou trois repères visuels. Décline la même grammaire de lisibilité, sans plaquer le Hall ou inventer du canon. L’Île des développeurs est la seconde référence commune : une terrasse hors canon, en pierre claire et ouverte sur la mer. Elle reprend la profondeur du Hall sans en copier le mobilier. Les seuils lisibles et l’aire de combat dégagée priment également sur le décor.
 
-Le [Hall suspendu](hall-suspendu.md) est une variante opt-in : les ressources de décor remises et validées pour cet essai sont une exception ciblée, pas une autorisation d’import générique pour les autres pièces.
+Le [Hall suspendu](hall-suspendu.md) est la référence d’exploration du Hall. Les ressources de décor remises et validées pour cette pièce demeurent une exception ciblée, pas une autorisation d’import générique pour les autres pièces.
 
-Source : [architecture du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [scène de combat du Hall](../../apps/game-client/src/features/side-battle/sharedHallStage.ts), [contrôle des bougies](../../apps/game-client/src/features/infinite-way/HallSconcesControl.vue).
+Source : [architecture du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [scène de combat du Hall](../../apps/game-client/src/features/side-battle/HallCombatBackdrop.vue), [contrôle des bougies](../../apps/game-client/src/features/infinite-way/HallSconcesControl.vue).
 
 ### Dimensions et itinéraires d’une pièce
 

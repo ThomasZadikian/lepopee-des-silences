@@ -1,13 +1,11 @@
 import { himlitDuelPosition } from './himlitDuel';
 import type { Battle, Fighter } from './battle';
-import type { SpellFootprintShape } from './spellFootprint';
 import { combatRanks, rankDistance, type CombatRank } from './ranks';
 import { actionPose, keepsMotionPose, motionForCue, type InterposePlacement } from './poses';
 import { battleFigureMetrics } from './battleArtRegistry';
 import { fighterIllustration } from './illustratedCombat';
 import { fighterVisualHeight } from './fighterVisualScale';
 import { openRankAxis, rankDepth, referenceAspect, referenceFeet, type ReferencePoint } from './rankBoard';
-import { allyFloorSpan, sentinelFloorCrack, sentinelFloorHeight } from './sentinelFloorPaths';
 
 function cameraGeometry(height: number, distanceZ: number) {
   const aim = 1.2;
@@ -32,7 +30,6 @@ export type BattleAnchors = Record<string, { x: number; y: number; feet: number;
 
 type Side = Fighter['side'];
 const rankX = (side: Side, rank: CombatRank) => (side === 'ally' ? -1 : 1) * (3.72 + rankDistance(rank) * 2.83);
-export const allyFloorRankCenters = { front: rankX('ally', 'front'), middle: rankX('ally', 'middle'), back: rankX('ally', 'back') };
 
 // Back-project the approved 1600 × 900 composition onto the floor using a
 // fixed reference camera so aspect changes do not alter world coordinates.
@@ -109,14 +106,8 @@ export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = 
   const floor = (x: number, z: number) => { const { x: sx, y } = project(x, .05, z); return { x: sx, y }; };
   return (['ally', 'enemy'] as const).flatMap(side => combatRanks.map(rank => {
     const x = rankX(side, rank);
-    // Keep both ends next to their actual foreground/background slots.
-    const near = side === 'ally' ? allyFloorSpan.near : 5.85;
-    const far = side === 'ally' ? allyFloorSpan.far : -5.3;
-    const pendingPath = side === 'ally' ? sentinelFloorCrack.map(points => points.map((point, index) => {
-      const p = project(point.x + x, sentinelFloorHeight, point.z);
-      return `${index === 0 ? 'M' : 'L'}${p.x.toFixed(3)} ${p.y.toFixed(3)}`;
-    }).join('')).join('') : undefined;
-    return { side, rank, near: floor(x, near), far: floor(x, far), pendingPath };
+    // The projected ends frame the battle floor independently of any effect.
+    return { side, rank, near: floor(x, 5.85), far: floor(x, -5.3) };
   }));
 }
 
@@ -170,85 +161,6 @@ export function projectFormation(fighters: readonly Fighter[], aspect: number, o
       fxScale: Math.min(1.34, Math.max(.72, referenceDepth / feet.depth)) }];
   }));
 }
-
-const waveSegments = 24;
-const waveSamples = 10;
-const pointText = ({ x, y }: { x: number; y: number }) => `${(x * 10).toFixed(2)} ${(y * 6).toFixed(2)}`;
-const tracePath = (points: { x: number; y: number }[]) => `M${points.map(pointText).join('L')}`;
-
-/** Sample a front and rear crest on the same ground plane as the formation.
- * Paths share their topology, so SVG can interpolate them without a JS render loop. */
-export function projectSpellGroundWave(fighters: readonly Fighter[], aspect: number, casterId: string, illustrated = false) {
-  const caster = fighters.find(fighter => fighter.id === casterId);
-  if (!caster) return undefined;
-  const { x, z } = fighterPosition(fighters, caster, illustrated);
-  const project = projection(aspect, fighters);
-  const radius = Math.max(14, ...fighters.map(fighter => {
-    const target = fighterPosition(fighters, fighter, illustrated);
-    return Math.hypot(target.x - x, (target.z - z) / .86) + 1.8;
-  }));
-  function arc(radius: number, height: number, near: boolean) {
-    return Array.from({ length: waveSegments + 1 }, (_, index) => {
-      const t = (index / waveSegments + (near ? 0 : 1)) * Math.PI;
-      return project(x + Math.cos(t) * radius, height, z + Math.sin(t) * radius * .86);
-    });
-  }
-  const centerDepth = project(0, .05, 0).depth;
-  function motes(size: number) {
-    return Array.from({ length: 8 }, (_, index) => {
-      const t = (index + (index % 2 ? .18 : .46)) * Math.PI / 4;
-      const p = project(x + Math.cos(t) * size, .37 + .15 * (index % 3), z + Math.sin(t) * size * .86);
-      const sparkle = Math.min(7, 3.2 * centerDepth / p.depth);
-      const u = p.x * 10, v = p.y * 6;
-      return `M${u.toFixed(2)} ${(v - sparkle).toFixed(2)}l${(sparkle * .8).toFixed(2)} ${sparkle.toFixed(2)}l${(-sparkle * .8).toFixed(2)} ${sparkle.toFixed(2)}l${(-sparkle * .8).toFixed(2)} ${(-sparkle).toFixed(2)}Z`;
-    }).join('');
-  }
-  function frame(size: number) {
-    const back = arc(size, .14, false);
-    const floor = arc(size, .07, true);
-    const crest = arc(size, .47, true);
-    return {
-      rear: tracePath(back),
-      curl: tracePath([...crest, ...floor.slice().reverse()]) + 'Z',
-      reflection: tracePath(arc(Math.max(.12, size - .65), .055, true)),
-      motes: motes(size),
-    };
-  }
-  return {
-    origin: [true, false].map(near => tracePath(arc(1.08, .045, near))).join(''),
-    still: frame(4.3),
-    frames: Array.from({ length: waveSamples }, (_, index) => frame(.42 + (radius - .42) * index / (waveSamples - 1))),
-  };
-}
-export type BattleGroundWave = NonNullable<ReturnType<typeof projectSpellGroundWave>>;
-
-const fullTurn = Math.PI * 2;
-const shapeSides: Record<SpellFootprintShape, number> = { broken: 24, hex: 6, petals: 28, reticle: 4, diamond: 4 };
-
-/** A compact family-specific mark in world space, using the same camera as the wave and fighters. */
-export function projectSpellFootprint(fighters: readonly Fighter[], aspect: number, anchorId: string,
-  shape: SpellFootprintShape, radius: number, illustrated = false) {
-  const anchor = fighters.find(fighter => fighter.id === anchorId);
-  if (!anchor) return undefined;
-  const { x, z } = fighterPosition(fighters, anchor, illustrated);
-  const project = projection(aspect, fighters);
-  const sides = shapeSides[shape];
-  const phase = shape === 'reticle' ? Math.PI / 4 : 0;
-  const at = (turn: number, distance: number, y = .065) => {
-    const t = turn * fullTurn + phase;
-    const r = shape === 'petals' ? distance * (.87 + .13 * Math.cos(t * 5)) : distance;
-    return project(x + Math.cos(t) * r, y, z + Math.sin(t) * r);
-  };
-  const border = Array.from({ length: sides }, (_, index) => at(index / sides, radius));
-  const secondary = shape === 'reticle' ? border.map((p, index) => {
-    const next = border[(index + 1) % sides]!;
-    return tracePath([p, { x: .69 * p.x + .31 * next.x, y: .69 * p.y + .31 * next.y }]);
-  }).join('') : tracePath(Array.from({ length: sides }, (_, index) => at(index / sides, radius * .77))) + 'Z';
-  const flecks = Array.from({ length: 6 }, (_, index) => at(index / 6 + .04, radius * (1.07 + (index % 2) * .13),
-    .15 + (index % 3) * .09)).map(pointText);
-  return { border: tracePath(border) + 'Z', secondary, flecks };
-}
-export type BattleSpellFootprint = NonNullable<ReturnType<typeof projectSpellFootprint>>;
 
 export function combatMotion(action: Battle['last'], actor: { x: number; z: number }, target: { x: number; z: number }, progress: number) {
   if (action?.watcherPull) return { ...actionPose('pass', progress), x: 0, z: 0,

@@ -154,10 +154,8 @@ export function createPalierCombatFigures(onReady: () => void) {
       else delete card.userData.pose;
     }
 
-    for (const extra of ['majordome-reverence', 'himlit-accueil'] as const) {
-      const variant = illustratedCombat(figure, side, extra);
-      if (variant && variant !== base) getTexture(variant.combatUrl);
-    }
+    const reverence = illustratedCombat(figure, side, 'majordome-reverence');
+    if (reverence && reverence !== base) getTexture(reverence.combatUrl);
     syncPose();
     return { kind: 'illustration', card, ready: () => entry.ready,
       tone(muted: boolean, highlight?: Look) { brush.tone(muted, highlight); },

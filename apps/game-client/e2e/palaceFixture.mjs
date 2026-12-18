@@ -1,0 +1,156 @@
+// The browser runs the actual /run route, renderers and animations. Only the
+// HTTP service responses are fixtures; no renderer code is injected or mocked
+// (except for the explicit no-WebGL scenario).
+const fighters = {
+  p: ['Le Porteur', 'character.player.self', 'front'],
+  mina: ['Mina', 'character.mina', 'middle'],
+  thomas: ['Thomas', 'character.thomas', 'middle'],
+  mane: ['Mané', 'character.mane', 'back'],
+  plateau: ['Porteur de Plateau', 'canon.enemy.porteur-plateau', 'front'],
+  page: ['Page inachevée', 'canon.enemy.page-inachevee', 'middle'],
+};
+const rooms = {
+  hall: ['Hall du Palais', 'room.halldentree', 'plateau', 0],
+  palier: ['Le Palier', 'room.palier', 'page', 1],
+};
+const allies = ['p', 'mina', 'thomas', 'mane'];
+export const attack = 'action.basic.attack';
+
+const definition = (code, displayName = code, color = '#dac396') => ({ code, displayName, color, glyph: '◇' });
+const future = () => new Date(Date.now() + 3_600_000).toISOString();
+const node = {
+  id: 'node-a', type: 'Combat', row: 1, lane: 3, riskLevel: 1, rewardProfile: 'Common',
+  parentNodeIds: [], state: 'Available', isBoss: false, isInitial: true, hasChosenEventOption: false,
+};
+
+export async function palaceFixture(page, { room, resumeCombat = false, noWebGL = false }) {
+  const [name, roomKey, enemy, depth] = rooms[room];
+  const runId = `fixture-${room}`;
+  const combatId = `combat-${room}`;
+  const roomId = `room-${room}`;
+  let phase = resumeCombat ? 'combat' : 'map';
+  let progressed = false;
+  const requests = [];
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+
+  await page.addInitScript(({ noWebGL }) => {
+    sessionStorage.setItem('leds.selected-character-id', 'fixture-character');
+    // Match the OS setting and never override the reduced-motion preference.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      localStorage.setItem('leds.infinite-way.hall.motion', 'on');
+    if (noWebGL) {
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(name, ...args) {
+        return /webgl/i.test(String(name)) ? null : getContext.call(this, name, ...args);
+      };
+    }
+    const history = [];
+    window.presentationHistory = history;
+    new MutationObserver(() => {
+      const graph = document.querySelector('.graph');
+      const overlays = [...document.querySelectorAll('[data-combat-handoff]')];
+      const current = {
+        map: graph?.dataset.renderer,
+        combat: document.querySelector('dialog.side-battle .stage')?.dataset.renderer,
+        oldMap: !!graph?.querySelector('.depth-fallback'),
+        coverEntry: overlays.some(x => x.dataset.combatHandoff === 'entry' && x.dataset.handoffFrame === 'cover'),
+        revealEntry: overlays.some(x => x.dataset.combatHandoff === 'entry' && x.dataset.handoffFrame === 'reveal'),
+        coverReturn: overlays.some(x => x.dataset.combatHandoff === 'return' && x.dataset.handoffFrame === 'cover'),
+        revealReturn: overlays.some(x => x.dataset.combatHandoff === 'return' && x.dataset.handoffFrame === 'reveal'),
+      };
+      if (JSON.stringify(history.at(-1)) !== JSON.stringify(current)) history.push(current);
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  }, { noWebGL });
+
+  function unit(id, side, index) {
+    const [displayName, sourceKey, rank] = fighters[id];
+    const currentVitality = side === 'Enemy' && phase === 'resolved' ? 0 : 60;
+    const legalTargetIds = side === 'Player' ? [enemy] : allies;
+    return {
+      rank, slot: index, skillCooldowns: {}, hasActed: false, canInspect: true,
+      basicAttack: { damage: 60, category: 'Physical', legalTargetIds,
+        targetPreviews: legalTargetIds.map(targetId => ({ targetId, kind: 'Damage', amount: 60, effectiveness: 'Neutral' })) },
+      combatant: {
+        id, displayName, sourceKey, sourceDefinitionKey: sourceKey, side, archetype: 'Soldier',
+        rarity: side === 'Enemy' ? room === 'palier' ? 'Legendary' : 'Common' : null,
+        maxVitality: 60, currentVitality, guard: 0, mana: 25, maxMana: 30, charge: 2,
+        status: currentVitality > 0 ? 'Active' : 'Defeated',
+        naturalEmotionalRegister: 'Neutral', effectiveAttackRegister: 'Neutral', incomingAffinities: [], skills: [],
+      },
+    };
+  }
+  function combat() {
+    return { id: combatId, status: phase === 'resolved' ? 'Completed' : 'Active', roundNumber: 1,
+      activeCombatantId: phase === 'resolved' ? null : 'p', initiativeOrder: [...allies, enemy],
+      allies: allies.map((id, i) => unit(id, 'Player', i)), enemies: [unit(enemy, 'Enemy', 0)],
+      usableBattleItems: [], usedOnceSkillKeys: [], canFlee: false };
+  }
+  function run() {
+    const current = { ...node, state: progressed || phase === 'resolved' ? 'Resolved' : phase === 'selected' ? 'Selected' : 'Available' };
+    const next = { ...node, id: 'node-b', row: 2, parentNodeIds: [node.id], isInitial: false, state: progressed ? 'Available' : 'Locked' };
+    const currentRoom = {
+      id: roomId, depth, roomType: 'Main', theme: 'Memory',
+      state: phase === 'selected' ? 'NodeSelected' : phase === 'resolved' ? 'NodeResolved' : 'Active',
+      currentNodeDepth: progressed || phase !== 'map' ? 1 : 0, maxNodeDepth: 2, totalNodeCount: 2,
+      bossPreview: null, nodes: [current, next], availableNodes: phase === 'map' ? [progressed ? next : current] : [],
+      groundItems: [], catalogRoomKey: roomKey, catalogName: name, canOpenEntranceMerchant: true,
+    };
+    return {
+      id: runId, playerId: 'player-fixture', seed: 'stable-fixture', generatorVersion: 'fixture', markovMatrixVersion: 'fixture',
+      status: 'Active', mode: 'Normal', activeCombatId: phase === 'combat' ? combatId : null,
+      currentDepth: depth, currentRoomIndex: depth, currentRoomNumber: depth + 1, currentRoom, rooms: [currentRoom],
+      party: { members: allies.map(id => ({
+        id, definitionKey: fighters[id][1], displayName: fighters[id][0], maxVitality: 60, currentVitality: 60,
+        guard: 0, mana: 25, maxMana: 30, charge: 0, isActive: true, isDefeated: false, skills: [],
+      })) },
+      activePalaceLaws: [], inventoryItems: [], runItemCapacity: 10,
+    };
+  }
+
+  // Local smoke tests do not depend on third-party font availability.
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const method = request.method();
+    requests.push({ method, path, body: request.postDataJSON() });
+    const reply = json => route.fulfill({ status: 200, json });
+    if (path === '/api/v2/account/refresh') return reply({ accountId: 'fixture', sessionId: 'fixture',
+      accessToken: 'local-fixture-token', accessTokenExpiresAtUtc: future() });
+    if (path === '/api/v2/account/me') return reply({ accountId: 'fixture', role: 'Player', displayName: 'Fixture', characters: [] });
+    if (path.endsWith('/profile')) return reply({ playerId: 'player-fixture', characters: [], inventory: [],
+      progression: { palaceShardCount: 0 } });
+    if (path === '/api/v2/emotional-registers') return reply({ version: 'fixture', definitions: [
+      { ...definition('Neutral', 'Neutre'), incomingAffinities: [{ incomingRegister: 'Neutral', outcome: 'Neutral', multiplier: 1 }] },
+    ] });
+    if (path === '/api/v2/item-types') return reply({ version: 'fixture', definitions: [definition('Consumable', 'Consommable')] });
+    if (path === '/api/v2/item-effect-types') return reply({ version: 'fixture', definitions: [definition('Heal', 'Soin')] });
+    if (path === '/api/v2/item-rarities') return reply({ version: 'fixture', definitions: [
+      definition('Common', 'Commun'), definition('Legendary', 'Légendaire'),
+    ].map(d => ({ ...d, palaceShardCost: 0 })) });
+    if (path === `/api/v2/runs/${runId}`) return reply({ run: run() });
+    if (path.endsWith('/encounter-previews')) return reply({ roomId, previews: ['node-a', 'node-b'].map(nodeId => ({
+      nodeId, enemyKey: fighters[enemy][1], displayName: fighters[enemy][0], rarity: room === 'palier' ? 'Legendary' : 'Common',
+    })) });
+    if (path.endsWith('/enter')) { phase = 'selected'; return reply({ run: run() }); }
+    if (path.endsWith('/current-event/resolve')) {
+      phase = 'combat';
+      return reply({ run: run(), tacticalCombat: combat(), tacticalEvents: [], outcome: null });
+    }
+    if (path.endsWith('/tactical-combat')) return reply(combat());
+    if (path.endsWith('/skill')) {
+      const { actorId, targetCombatantId, skillKey } = request.postDataJSON();
+      phase = 'resolved';
+      return reply({ combat: combat(), events: [{
+        kind: 'Skill', actorId, actorName: fighters[actorId][0], skillKey, skillName: 'Attaque',
+        targetId: targetCombatantId, visual: 'sword',
+        impacts: [{ combatantId: targetCombatantId, vitalityDelta: 60, defeated: true, missed: false }],
+      }], logEntries: [] });
+    }
+    if (path.endsWith('/progress')) { phase = 'map'; progressed = true; return reply({ run: run() }); }
+    if (path.includes('/game-session/')) return reply({ status: 'Active', sessionId: 'fixture', expiresAtUtc: future() });
+    throw new Error(`Requête non prévue par la fixture : ${method} ${path}`);
+  });
+  return { enemy, requests, pageErrors, url: `/run/${runId}` };
+}

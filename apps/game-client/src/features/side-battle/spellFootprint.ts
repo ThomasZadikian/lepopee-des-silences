@@ -39,11 +39,3 @@ export function spellCastFootprint(event: TacticalCombatEventDto, nature?: Skill
   if (nature?.category === 'Magic' || event.visual === 'magic' || event.visual === 'grimoire') return 'ember';
   return 'sweep';
 }
-
-export function spellContactFootprint(labels: readonly { kind: string; text: string }[], base: SpellFootprintTone): SpellFootprintTone | undefined {
-  if (labels.some(({ kind }) => kind === 'miss' || kind === 'dodge' || kind === 'immune')) return;
-  if (labels.some(({ kind }) => kind === 'heal')) return base === 'bloom' ? 'bloom' : 'mend';
-  if (labels.some(({ kind }) => kind === 'damage')) return base;
-  if (labels.some(({ kind, text }) => kind === 'guard' && text.startsWith('+'))) return 'ward';
-  if (labels.some(({ kind }) => kind === 'guard' || kind === 'status')) return base;
-}

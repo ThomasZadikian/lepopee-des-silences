@@ -583,7 +583,8 @@ const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', l
 export const turnPresentationMs = 2000;
 
 export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false, animateHud = () => false,
-  prepareAnimation?: (event: TacticalCombatEventDto) => Promise<void> | undefined) {
+  prepareAnimation?: (event: TacticalCombatEventDto) => Promise<void> | undefined,
+  prepareOpening?: () => Promise<void> | undefined) {
   const store = useTacticalCombatStore();
   const runs = useRunStore();
   const replay = shallowRef<Snapshot | null>(null);
@@ -773,6 +774,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     void (async () => {
       if (firstEntry && before.fighters.some(fighter => fighter.hp > 0 && fighter.side === 'enemy')) {
         replay.value = before;
+        const frame = prepareOpening?.();
+        if (frame) {
+          await frame;
+          if (cancelled) return;
+        }
         openingPhase.value = 'faceoff';
         greetingSpeakerId = butler?.id;
         const motion = motionEnabled();
@@ -819,6 +825,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           || event.kind === 'HimlitRewriteDialogue' || event.kind === 'HimlitRewriteWave'
           || event.kind === 'HimlitRewriteComplete') {
           if (!resolvingAction.value) await beginResolution();
+          if (event.kind === 'HimlitRewriteStart') {
+            const pending = prepareAnimation?.(event);
+            if (pending && motionEnabled()) await pending;
+          }
           if (cancelled) return;
           const showEffect = (phase: 'cast' | 'distortion' | 'wave') => {
             rewriteEffect.value = { phase, actorId: actor.id, step: ++rewriteStep };
@@ -885,9 +895,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           }
           continue;
         }
-        if (motionEnabled() && (event.kind === 'Skill' || event.kind === 'Item')) {
+        if (event.kind === 'Skill' || event.kind === 'Item' || event.kind === 'Tick' || event.kind === 'Move') {
           const pending = prepareAnimation?.(event);
-          if (pending) await pending;
+          // Reduced motion still draws the same art, but never waits on the camera or FX.
+          if (pending && motionEnabled()) await pending;
           if (cancelled) return;
         }
         const redirect = event.allyRedirects?.find(item => item.kind === 'CounterGuard');

@@ -13,7 +13,7 @@ import { paintedEnemyEffectKeys, paintedEnemyGrandServiceSecondary, paintedEnemy
 import { readingBookAnchor, readingPacketPlacement, readingPackets, type ReadingPacket } from './thomasReadingFlow';
 import { readSubjects } from './thomasReading';
 import { paintedHeroEventVariant, paintedHeroVariant } from './paintedHeroFx';
-import { paintedLayers, paintedModule, type PaintedFxModule } from './paintedFxCatalog';
+import { paintedLayers, paintedModule, paintedPreloadLayers, type PaintedFxModule } from './paintedFxCatalog';
 import { sentinelFractureMs } from './poses';
 import type { CombatRank } from './ranks';
 import type { TalentStageCue } from './talentStageEffects';
@@ -257,7 +257,7 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
   // Replace only the procedural footprint. Keep bespoke travel, telegraphs,
   // multi-hit chains and reduced-motion cues intact.
   const tone = pose.spellFootprint;
-  if (motion && tone && event.kind === 'Skill' && !pose.lanternStrike && !pose.basicSignature
+  if (motion && tone && event.kind === 'Skill' && !!event.skillKey && paintedPreloadLayers(event.skillKey).length > 0 && !pose.lanternStrike && !pose.basicSignature
     && !pose.flurryChain && !pose.riposteChain && !pose.standProud && !pose.porteurArt
     && !event.sentinelSeal && !event.groundRanks?.length
     && !['skill.mina.the-world', 'skill.mane.brotherly-love', 'skill.thomas.tactical-alert'].includes(event.skillKey ?? '')
@@ -272,19 +272,13 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
     if (event.kind === 'Move') push('slide', 'ground', source, start, { duration: Math.max(220, Math.min(550, actionDuration)) });
     // The painted seal grows directly from its persistent mark. A second,
     // free-running fault sprite would cover the doorway as it appears.
-    if (event.sentinelSeal?.casterId === source && !(motion && sentinelFloorPhase(event.skillKey) === 'mark')) {
+    if (event.sentinelSeal?.casterId === source && !sentinelFloorPhase(event.skillKey)) {
       for (const rank of event.sentinelSeal.ranks)
         for (const id of paintedLayers(event.skillKey ?? '', 'mark')) push(id, 'ground', source, settled, { rank });
     }
-    const gate = event.skillKey === 'skill.hall.sentinel.gate.release';
     if (event.groundRanks?.length && sentinelFloorPhase(event.skillKey) === 'release') {
       for (const rank of event.groundRanks) {
-        if (motion) {
-          push('quake', 'ground', source, settled, { rank, duration: sentinelFractureMs });
-        } else {
-          for (const id of paintedLayers(event.skillKey ?? '', gate ? 'release' : 'break'))
-            push(id, 'ground', source, settled, { rank, duration: 540 });
-        }
+        push('quake', 'ground', source, settled, { rank, duration: motion ? sentinelFractureMs : 540 });
       }
     }
     if (event.skillKey === 'skill.training.boss.entrance' || event.skillKey === 'skill.training.boss.tremor')

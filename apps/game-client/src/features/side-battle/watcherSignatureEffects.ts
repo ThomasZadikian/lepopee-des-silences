@@ -1,12 +1,6 @@
 import type { TacticalImpactDto } from '../combat/types/combatContracts';
-import type { SpellFootprintTone } from './spellFootprint';
 
 export type WatcherSignature = 'ward' | 'ward-mirror' | 'inquisition' | 'sentence' | 'sight' | 'vigil' | 'grace';
-
-export const watcherSignatureFootprint = {
-  ward: 'ward', 'ward-mirror': 'ward', inquisition: 'binding', sentence: 'binding',
-  sight: 'scan', vigil: 'ember', grace: 'ward',
-} satisfies Record<WatcherSignature, SpellFootprintTone>;
 
 export function gainedWatcherMark(impact: TacticalImpactDto, key: string) {
   if (impact.appliedEffects?.some(effect => effect.key === key)) return true;

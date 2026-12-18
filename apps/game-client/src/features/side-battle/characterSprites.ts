@@ -1,4 +1,3 @@
-import type { Fighter } from './battle';
 import characterCast from './characterCast.json';
 
 export type SpriteView = 'SE' | 'SW' | 'N' | 'E' | 'W' | 'S';
@@ -20,22 +19,4 @@ const hallSpriteKeys = new Set(Object.entries(characterCast)
 const urls = import.meta.glob<string>('../../assets/character-sprites/*.png', { eager: true, import: 'default', query: '?url' });
 export function characterAtlas(figure: string | null | undefined) {
   return figure && hallSpriteKeys.has(figure) ? urls[`../../assets/character-sprites/${figure}.png`] : undefined;
-}
-
-export function characterSpritesEnabled(search = typeof window === 'undefined' ? '' : window.location.search) {
-  const params = new URLSearchParams(search);
-  return params.get('figures') !== 'original' && params.get('porteur') !== 'original';
-}
-
-export function characterSpriteFor(fighter: Pick<Fighter, 'side' | 'figure' | 'sourceKey'>, enabled: boolean) {
-  if (!enabled || !characterAtlas(fighter.figure)) return undefined;
-  const key = fighter.sourceKey?.trim().toLowerCase();
-  // Undefined catalogue allies can share the original Porteur shape as a fallback.
-  if (fighter.figure === 'porteur' && (fighter.side !== 'ally'
-    || key !== 'character.player.self' && key !== 'archetype.porteur')) return undefined;
-  return fighter.figure;
-}
-
-export function combatSpriteView(side: Fighter['side'], turning: boolean): SpriteView {
-  return (side === 'ally') !== turning ? 'E' : 'W';
 }

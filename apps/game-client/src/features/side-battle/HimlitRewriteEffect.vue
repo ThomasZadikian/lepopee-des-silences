@@ -6,7 +6,6 @@ const props = withDefaults(defineProps<{
   sourceX?: number;
   sourceY?: number;
   motion?: boolean;
-  painted?: boolean;
   step?: number;
 }>(), { motion: true, step: 0 });
 
@@ -35,32 +34,12 @@ const travel = computed(() => {
           <stop offset=".75" stop-color="#ae7be5" />
           <stop offset="1" stop-color="#70d3cd" />
         </linearGradient>
-        <linearGradient :id="id + '-paper'" x1="0" x2="1" y1="0" y2="1">
-          <stop stop-color="#fff0bd" />
-          <stop offset=".62" stop-color="#e0b778" />
-          <stop offset="1" stop-color="#76525f" />
-        </linearGradient>
         <radialGradient :id="id + '-halo'">
           <stop stop-color="#f8c3a2" stop-opacity=".48" />
           <stop offset=".38" stop-color="#9f61b0" stop-opacity=".25" />
           <stop offset="1" stop-color="#392953" stop-opacity="0" />
         </radialGradient>
       </defs>
-
-      <g v-if="(phase === 'cast' || phase === 'distortion') && !painted" :transform="`translate(${book.x} ${book.y})`">
-        <g class="rewrite__book">
-          <ellipse rx="186" ry="110" :fill="`url(#${id}-halo)`" />
-          <ellipse rx="93" ry="41" fill="none" stroke="#f3a5bf" stroke-opacity=".53" stroke-width="1" />
-          <ellipse rx="108" ry="53" fill="none" stroke="#dda877" stroke-opacity=".52" stroke-width="1.25" stroke-dasharray="2 7" />
-          <path d="M-65 -24 Q-32 -36 0 -12 Q35 -35 64 -19 L59 25 Q23 19 0 44 Q-29 24 -64 28Z" fill="#211626" stroke="#c58f68" stroke-width="3" />
-          <path d="M-63 -25 Q-25 -37 0 -12 L0 37 Q-26 16 -61 21Z M0 -12 Q27 -38 63 -24 L59 19 Q24 18 0 37Z"
-            :fill="`url(#${id}-paper)`" stroke="#f3d9a1" stroke-width="1.15" />
-          <path d="M-54 -18 Q-28 -22 -12 -9 M-50 -9 Q-30 -13 -10 1 M-49 1 Q-26 -1 -11 11 M-48 12 Q-24 10 -11 21
-                   M12 -10 Q34 -22 52 -17 M12 0 Q33 -13 50 -11 M11 10 Q33 -2 48 -2 M11 20 Q31 7 47 7"
-            fill="none" stroke="#5b394b" stroke-width="1.5" stroke-linecap="round" />
-          <path d="M1 34 L4 54 L10 45 L15 49 L10 29" fill="#a24760" />
-        </g>
-      </g>
 
       <g v-if="phase === 'cast'">
         <path class="rewrite__stream" :d="travel" fill="none" stroke="#f6c3a9"
@@ -73,20 +52,12 @@ const travel = computed(() => {
 
       <g v-if="phase === 'distortion'" :key="step" transform="translate(500 300)">
         <g class="rewrite__distortion" data-rewrite-shift="">
-          <ellipse v-for="(radius, index) in painted ? [323, 400] : [106, 175, 244, 323, 400]" :key="radius"
+          <ellipse v-for="(radius, index) in [323, 400]" :key="radius"
             :rx="radius" :ry="radius * .55" :transform="`rotate(${(index - 2) * 11})`"
             fill="none" :stroke="`url(#${id}-ink)`" :stroke-width="index % 2 ? 3 : 1.5" />
         </g>
       </g>
 
-      <g v-if="phase === 'wave' && !painted" :transform="`translate(${source.x} ${source.y})`">
-        <g class="rewrite__wave">
-          <ellipse rx="750" ry="392" :fill="`url(#${id}-halo)`" opacity=".8" />
-          <ellipse rx="750" ry="392" fill="none" stroke="#ffe8b7" stroke-width="9" />
-          <ellipse rx="685" ry="354" fill="none" stroke="#df81ae" stroke-width="3" />
-          <ellipse rx="795" ry="418" fill="none" :stroke="`url(#${id}-ink)`" stroke-width="5" />
-        </g>
-      </g>
     </svg>
   </div>
 </template>

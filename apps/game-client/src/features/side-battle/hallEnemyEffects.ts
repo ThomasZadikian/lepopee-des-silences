@@ -1,22 +1,11 @@
 import type { TacticalImpactDto } from '../combat/types/combatContracts';
 import { hasRecordedEffect } from './battleImpactPresentation';
-import type { SpellFootprintTone } from './spellFootprint';
 
 export type SentinelSignature = 'sentinel-assise' | 'sentinel-wave' | 'sentinel-lintel';
 export type HallEnemySignature = 'bow-inspire' | 'bow-fear' | 'tea-restore' | 'tea-scald' | SentinelSignature;
 
 export const isSentinelSignature = (variant: HallEnemySignature): variant is SentinelSignature =>
   variant === 'sentinel-assise' || variant === 'sentinel-wave' || variant === 'sentinel-lintel';
-
-export const hallSignatureFootprint = {
-  'bow-inspire': 'bloom',
-  'bow-fear': 'sweep',
-  'tea-restore': 'mend',
-  'tea-scald': 'ember',
-  'sentinel-assise': 'ward',
-  'sentinel-wave': 'sweep',
-  'sentinel-lintel': 'ember',
-} satisfies Record<HallEnemySignature, SpellFootprintTone>;
 
 // undefined: no authored variant for this technique. null: this recipient did not
 // suffer an authored effect, so don't fall back to a generic impact on them.

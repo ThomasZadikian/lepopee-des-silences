@@ -49,8 +49,8 @@ export function paintedFrame(id: string, elapsed: number, reduced: boolean,
   return raw < m.frames ? raw : -1;
 }
 
-/** Resource cache bounded to the current combat. An unknown/failed atlas never hides legacy art. */
-export function createPaintedAtlasCache(onReady: () => void, resolveUrl = paintedUrl, art: Readonly<Record<string, string>> = {}) {
+/** Resource cache bounded to the current combat. Absence of art never blocks game resolution. */
+export function createPaintedAtlasCache(onReady: () => void, resolveUrl = paintedUrl, art: Readonly<Record<string, string>> = {}, onError?: (id: string) => void) {
   type Record = {
     image: HTMLImageElement; ready: boolean; failed: boolean;
     loaded: Promise<void>; finish: () => void;
@@ -66,7 +66,7 @@ export function createPaintedAtlasCache(onReady: () => void, resolveUrl = painte
     const record = { image, ready: false, failed: false, loaded, finish };
     records.set(id, record);
     image.decoding = 'async';
-    const fail = () => { record.failed = true; finish(); };
+    const fail = () => { record.failed = true; finish(); if (!released) onError?.(id); };
     image.onerror = fail;
     image.onload = () => {
       if (released || record.failed) return;

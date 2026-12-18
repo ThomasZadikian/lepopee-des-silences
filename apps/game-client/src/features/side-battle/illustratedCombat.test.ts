@@ -33,7 +33,7 @@ describe('the illustrated battle cast', () => {
     expect(illustratedCombat('page-inachevee')?.idle).toBe('flutter');
     expect(illustratedCombat('majordome', 'enemy', 'majordome-reverence')?.combatUrl)
       .toContain('/art/majordome-reverence.webp');
-    expect(illustratedCombat('himlit', 'enemy', 'himlit-accueil')?.aspect).toBe(578 / 572);
-    expect(illustratedCombat('mina', 'ally', 'himlit-accueil')).toBe(illustratedCombat('mina'));
+    expect(illustratedCombat('himlit', 'enemy', 'majordome-reverence')).toBe(illustratedCombat('himlit', 'enemy'));
+    expect(illustratedCombat('mina', 'ally', 'majordome-reverence')).toBe(illustratedCombat('mina', 'ally'));
   });
 });

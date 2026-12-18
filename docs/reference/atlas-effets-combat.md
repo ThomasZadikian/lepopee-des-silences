@@ -27,10 +27,13 @@ Les GIF, le catalogue de visualisation et le lecteur externe ne sont pas livrés
 - Cadence et pivot proviennent du manifeste ; l’image de contact est alignée sur le signal du
   replay, pas sur le temps d’un GIF. Un état retiré, un KO ou la fermeture du combat interrompt
   ses boucles. Le cache d’images décodées n’appartient qu’au combat courant.
-- Si un atlas ne charge pas, n’est pas reconnu ou ne correspond pas au résultat, le tracé existant
-  reste disponible. On peut comparer l’ancien rendu avec `?painted-fx=off` (ou ajouter
-  `&painted-fx=off`). Le même atlas peut être dessiné avec le décor SVG sans WebGL. Les
-  signaux utiles au jeu, les nombres, le journal et les dialogues continuent indépendamment.
+- Le catalogue peint est l’unique rendu des effets raccordés. Aucun ancien
+  lancer, projectile, impact ou fissure ne remplace un atlas absent. Les
+  ancrages, le ciblage, les nombres, le journal et les dialogues continuent
+  indépendamment. Le même effet peint fonctionne sans WebGL et utilise
+  une image fixe en mouvement réduit. Le cadran de Mina, les glyphes de
+  Him’Lit et les autres éléments de chorégraphie propres au sort ne sont
+  pas des rendus de secours.
 
 ## Rythme et finitions du Palais
 
@@ -65,7 +68,11 @@ Les sept WebP de `src/assets/combat-fx/signatures` complètent les planches. Le 
 
 Le préchargement et la lecture utilisent la même clé de présentation (`combatAnimationKey.ts`). Conserver la clé du sort lors des améliorations de puissance, de portée ou de nombre de cibles. Déclarer explicitement les variantes visuelles et les alias. Les phases distinctes comme `.release` gardent leur identité. Le journal conserve les données du serveur.
 
-Avant le lancement, le client réessaie les ressources en erreur et attend jusqu’à 650 ms les illustrations manquantes. Les calques de lancement et d’impact disponibles sont figés pour l’action. Une illustration en retard devient utilisable au lancer suivant. Les effets persistants gardent leur propre cycle.
+Le client précharge un petit socle partagé, les signatures des combattants
+présents et les planches des techniques annoncées par la rencontre, y compris
+pour les renforts. Les dépendances propres au résultat (critique, absorption,
+réaction, etc.) sont préparées avant la lecture. Le client réessaie les
+ressources en erreur ; en mode animé, il attend jusqu’à 650 ms. Les calques de lancement et d’impact disponibles sont figés pour l’action. Une illustration en retard devient utilisable au lancer suivant. Les effets persistants gardent leur propre cycle.
 
 ## Ajouter une recette
 

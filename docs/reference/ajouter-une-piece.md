@@ -23,7 +23,7 @@ Le peuplement de l’ancien Palais a été retiré. Commence par le [statut du C
 
 ## Raccorder le décor et valider
 
-Le couple [Hall en exploration](../../apps/game-client/src/features/infinite-way/hallBoard.ts) et [Hall en combat](../../apps/game-client/src/features/side-battle/sharedHallStage.ts) montre comment dériver deux vues d’une fabrique. Pour une nouvelle salle, ne duplique pas arbitrairement l’intérieur du Hall. Vérifie les pieds des combattants, les volumes cachés au premier plan et les points de passage. La route, les indications et les boutons restent utilisables au clavier, en repli visuel et quand les animations sont désactivées.
+Déclare le décor, la caméra, les ancres et le fond de combat dans le [registre des profils visuels](../../apps/game-client/src/features/infinite-way/roomVisualProfile.ts). Le Hall et le Palier partagent la projection [du diorama](../../apps/game-client/src/features/infinite-way/hallDioramaBoard.ts), sans partager leurs coordonnées, leurs chemins ni leur mise en scène. Pour une nouvelle salle, ne duplique pas arbitrairement l’intérieur du Hall. Vérifie les pieds des combattants, les volumes cachés au premier plan et les points de passage. La route, les indications et les boutons restent utilisables au clavier, en repli visuel et quand les animations sont désactivées.
 
 Contrôles minimaux avant publication :
 

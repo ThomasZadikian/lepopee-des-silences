@@ -10,7 +10,6 @@ import art7 from '../../assets/combat-illustre/art/himlit.webp';
 import art8 from '../../assets/combat-illustre/art/veilleur-tapis.webp';
 import art9 from '../../assets/combat-illustre/art/veilleur-lanterne.webp';
 import art10 from '../../assets/combat-illustre/art/majordome-reverence.webp';
-import art11 from '../../assets/combat-illustre/art/himlit-accueil.webp';
 import art12 from '../../assets/combat-illustre/art/copiste-aveugle.webp';
 import art13 from '../../assets/combat-illustre/art/page-inachevee.webp';
 import art14 from '../../assets/combat-illustre/art/echo-politesse.webp';
@@ -36,7 +35,7 @@ import art33 from '../../assets/combat-illustre/art/training-claw.webp';
 import art34 from '../../assets/combat-illustre/art/training-fist.webp';
 
 /** Battle-only art, using the supplied neutral/variant plates at their original ratio. */
-export type BattleIllustrationPose = 'majordome-reverence' | 'himlit-accueil';
+export type BattleIllustrationPose = 'majordome-reverence';
 export type BattleIllustration = Readonly<{
   combatUrl: string;
   aspect: number;
@@ -58,7 +57,6 @@ const art = new Map<string, BattleIllustration>([
   ['veilleur-tapis', { combatUrl: art8, aspect: 472 / 488, height: 1.53, idle: 'drift', side: 'enemy' }],
   ['veilleur-lanterne', { combatUrl: art9, aspect: 474 / 486, height: 1.53, idle: 'drift', side: 'enemy' }],
   ['majordome-reverence', { combatUrl: art10, aspect: 440 / 500, height: 1.48, idle: 'still', side: 'enemy' }],
-  ['himlit-accueil', { combatUrl: art11, aspect: 578 / 572, height: 1.85, idle: 'still', side: 'enemy' }],
   ['copiste-aveugle', { combatUrl: art12, aspect: 523 / 492, height: 1.34, idle: 'still', side: 'enemy' }],
   ['page-inachevee', { combatUrl: art13, aspect: 327 / 548, height: 0.94, idle: 'flutter', side: 'enemy' }],
   ['echo-politesse', { combatUrl: art14, aspect: 411 / 597, height: 1.86, idle: 'drift', side: 'enemy' }],
@@ -85,7 +83,6 @@ const art = new Map<string, BattleIllustration>([
 ]);
 const poseOwner: Record<BattleIllustrationPose, string> = {
   'majordome-reverence': 'majordome',
-  'himlit-accueil': 'himlit',
 };
 
 export function illustratedCombat(figure: string, side?: BattleIllustration['side'], pose?: BattleIllustrationPose) {

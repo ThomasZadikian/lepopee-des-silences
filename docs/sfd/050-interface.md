@@ -2,7 +2,7 @@
 
 ## Direction Nocturne de la traversée
 
-- En traversée normale, la carte native conserve sa géométrie, son graphe généré, sa caméra et ses interactions indépendantes (marchand, trésors, feu de sortie). Dans le Hall, le diorama est le rendu par défaut de cette vue ; `?hall=classique` permet de conserver l’ancien rendu de carte. L’affichage du combat ne dépend pas de ce choix de thème.
+- En traversée normale, la carte native conserve sa géométrie, son graphe généré, sa caméra et ses interactions indépendantes (marchand, trésors, feu de sortie). Dans le Hall, le diorama est le seul décor d’exploration ; les choix restent utilisables en HTML/SVG si le navigateur ne peut pas le dessiner. Le combat ne dépend pas du rendu de la carte.
 - Le survol et le focus renseignent une voie. Un clic sur un nœud accessible de la carte ou de la liste lance directement le déplacement. Le clavier valide le même contrôle avec Entrée ou Espace. Un glissement ou un pincement n’avance pas. Une voie qui n’est plus autorisée ne peut pas être confirmée.
 - Cliquer sur un portrait ouvre ses statistiques. Le héros sélectionné reste le même entre équipe, équipement et Atlas. Les dix attributs et leurs colonnes Base, Tenue, Talents et Total restent visibles aux tailles d’écran ordinaires ; une grille compacte regroupe deux séries de cinq en paysage bas. Le défilement reste disponible pour les tailles de texte d’accessibilité qui l’exigent, et la hauteur du dock est mesurée pour qu’il ne masque pas les dernières valeurs.
 - Le Catalogue reste seul maître des libellés, couleurs et codes de rareté. Les halos restent locaux. Le losange et le nom indiquent la rareté ; le contour ivoire indique la sélection, indépendamment du focus clavier et de la couleur.

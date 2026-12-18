@@ -28,10 +28,12 @@ it('never mounts the old map while the diorama prepares its first frame, and fal
     await flushPromises();
     expect(board.get('.graph').attributes('data-renderer')).toBe('loading');
     expect(board.find('.depth-fallback').exists()).toBe(false);
+    expect(board.emitted('mapPresented')).toBeUndefined();
     expect(board.get('[data-route-option="first"]').attributes('disabled')).toBeDefined();
     present!(); await board.vm.$nextTick();
     expect(board.get('.graph').attributes('data-renderer')).toBe('diorama');
     expect(board.get('[data-route-option="first"]').attributes('disabled')).toBeUndefined();
+    await vi.waitFor(() => expect(board.emitted('mapPresented')).toEqual([['hall']]));
     const toggle = board.get('.hud-toggle');
     await toggle.trigger('click');
     expect(board.classes()).toContain('map-only');

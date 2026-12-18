@@ -36,7 +36,7 @@ export interface HallDioramaArt {
 }
 
 // Shared by the run map and the combat stage; this group owns only static art.
-export function createHallDioramaArt(onReady?: () => void, footprint: { width: number; depth: number } = { width: 14, depth: 14 }): HallDioramaArt {
+export function createHallDioramaArt(onReady?: () => void, footprint: { width: number; depth: number } = { width: 14, depth: 14 }, onFailure?: () => void): HallDioramaArt {
   // Combat uses the original footprint and the original texture UVs.
   const { width, depth } = footprint
   const growX = width / 14, growZ = depth / 14
@@ -50,6 +50,7 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
   const loader = new TextureLoader()
   let disposed = false
   let pendingTextures = 4
+  let failed = false
   let seed = 47
 
   const random = () => {
@@ -63,10 +64,15 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
   }
   const texture = (url: string) => {
     const finished = () => {
-      if (--pendingTextures === 0 && !disposed)
+      if (--pendingTextures === 0 && !disposed && !failed)
         onReady?.()
     }
-    const value = loader.load(url, finished, undefined, finished)
+    const value = loader.load(url, finished, undefined, () => {
+      if (disposed || failed) return
+      // Only a completed set of real textures is ready to reveal.
+      failed = true
+      onFailure?.()
+    })
     textures.add(value)
     value.colorSpace = SRGBColorSpace
     value.anisotropy = expanded ? 8 : 4

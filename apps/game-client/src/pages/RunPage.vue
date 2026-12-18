@@ -1138,6 +1138,7 @@ watch(() => route.params.runId, async () => {
         <HallSideBattle
           :key="tacticalCombatStore.combat.id"
           :motion="graphMotion"
+          :entry-covered="spiralCovering"
           :run-id="runStore.currentRun.id"
           :room-name="runStore.currentRun.currentRoom?.catalogName ?? undefined"
           :room="runStore.currentRun.currentRoom"

@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import CharacterSpriteFrame from '../side-battle/CharacterSpriteFrame.vue';
-import { characterSpritesEnabled } from '../side-battle/characterSprites';
-const showSprite = characterSpritesEnabled();
 
 defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ open: [] }>();
@@ -33,7 +31,7 @@ defineExpose({ focus: () => button.value?.focus() });
       <path d="M86 29v4m-3 1h8l2 3-2 9h-8l-1-9Z" fill="#f7be69" stroke="#81543c" stroke-width="1.4"/>
       <path d="M87 36v8" stroke="#fff1b1" stroke-width="1.6"/>
     </svg>
-    <CharacterSpriteFrame v-if="showSprite" figure="marchand" direction="SW" class="merchant-figurine" />
+    <CharacterSpriteFrame figure="marchand" direction="SW" class="merchant-figurine" />
     <span>Comptoir</span>
   </button>
 </template>

@@ -145,13 +145,15 @@ describe('ornements du Palais', () => {
       }
     }
   });
-  it('paints at the caster’s feet without anticipating a hit, with no second floor for a signature', () => {
+  it('uses the painted floor only for registered techniques and never adds one beneath a signature', () => {
     const cast = beat(event('skill.extra', [hit('foe')]));
-    cast.pose.spellFootprint = 'mend';
-    expect(paintBattleBeat(cast, fighters, [], true)).toMatchObject([{ module:'bloom', phase:'ground', target:'hero' }]);
+    cast.pose.spellFootprint = 'sweep';
+    expect(paintBattleBeat(cast, fighters, [], true)).toEqual([]);
+    cast.event.skillKey = 'action.basic.attack';
+    expect(paintBattleBeat(cast, fighters, [], true)).toMatchObject([{ module:'sweep', phase:'ground', target:'hero' }]);
     expect(paintBattleBeat(cast, fighters, [], false)).toEqual([]);
     cast.event.skillKey = 'skill.mane.brotherly-love';
-    expect(names(cast)).not.toContain('bloom');
+    expect(names(cast)).not.toContain('sweep');
   });
   it('draws the counter guard even if activating it generates no numeric result', () => {
     const cast = beat(event('skill.porteur.counter-guard', [], { targetId:null }));

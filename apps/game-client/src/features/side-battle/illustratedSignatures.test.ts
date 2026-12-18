@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, shallowRef } from 'vue';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Fighter } from './battle';
 import { basicSignature } from './nativeStrikeArt';
 import { paintBattleBeat, type PaintedBeat } from './paintedFxTracks';
@@ -23,6 +23,8 @@ const points = {
   caster: { x: 21, groundX: 21, feet: 56, y: 40 },
   other: { x: 70, groundX: 70, feet: 60, y: 45 },
 };
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('illustrated battle signatures', () => {
   it.each([
@@ -75,7 +77,12 @@ describe('illustrated battle signatures', () => {
   it.each([
     { skill: 'skill.hall.sentinel.gate', ranks: ['front', 'back'] as const, safeRank: 'middle' as const },
     { skill: 'skill.hall.sentinel.seal', ranks: ['middle'] as const, safeRank: undefined },
-  ])('projects the same painted gate on only the marked ranks for $skill', ({skill, ranks: marked, safeRank}) => {
+  ])('projects the same painted gate on only the marked ranks for $skill', async ({skill, ranks: marked, safeRank}) => {
+    vi.stubGlobal('Image', class {
+      onload: (() => void) | null = null;
+      set src(url: string) { if (url.includes('gate.webp')) queueMicrotask(() => this.onload?.()); }
+      removeAttribute() {}
+    });
     const actor: Fighter = { id:'caster',figure:'sentinel',side:'enemy',name:'Sentinelle',rank:'front',hp:50,maxHp:50 };
     const mark = beat(skill);
     const seal = { casterId:'caster', ranks:[...marked], safeRank };
@@ -91,6 +98,8 @@ describe('illustrated battle signatures', () => {
       return ()=>h('div');
     }}));
     const ranks = () => painted.below.value.filter(track=>track.gate).map(track=>track.rank);
+    expect(ranks()).toEqual([]); // The stage never draws a different mark while its art loads.
+    await flushPromises();
     expect(ranks()).toEqual(marked);
     const first = painted.below.value[0]!;
     const element = mount(LastGateFloor, { props:{ gate:first.gate!, age:600, duration:first.duration, breaking:false } });

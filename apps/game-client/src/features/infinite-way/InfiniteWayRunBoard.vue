@@ -4,28 +4,26 @@ import type { HallEncounterPreview, NodeDto, RoomDto, RunPartyMemberDto } from '
 import elisePortrait from '../../assets/hero-portraits/elise-figure.webp';
 import { battleFigureFor } from '../side-battle/battleArtRegistry';
 import CharacterSpriteFrame from '../side-battle/CharacterSpriteFrame.vue';
-import { characterAtlas, characterSpritesEnabled, spriteBody, spriteFoot } from '../side-battle/characterSprites';
+import { characterAtlas, spriteBody, spriteFoot } from '../side-battle/characterSprites';
 import { projectHallPorteur } from './hallPorteur';
 import { asSvgPath, profileDesigns } from '../side-battle/figureProfiles';
 import ItemRarityLabel from '../../shared/components/ItemRarityLabel.vue';
 import { itemRarityMeta } from '../../shared/theme/typeColors';
 import type { createHallBoard } from './hallBoard';
 import type { createHallDioramaBoard, DioramaExitMarker, DioramaProjection } from './hallDioramaBoard';
-import { hallDioramaEnabled } from './hallDioramaFlag';
-import { createHallDioramaCamera, EXPLORATION_ROOM_FOOTPRINT, layoutHallDiorama, projectHallDioramaPoint } from './hallDioramaLayout';
-import { layoutPalierDiorama, palierRouteHints, PALIER_DOORS, PALIER_MERCHANT, PALIER_ORBIT } from './palierDioramaLayout';
-import { PALIER_ROOM_KEY } from './palierRoomKey';
+import { createHallDioramaCamera, projectHallDioramaPoint } from './hallDioramaLayout';
+import { palierRouteHints } from './palierDioramaLayout';
+import { roomVisualProfile } from './roomVisualProfile';
 import { palierEnemyVisual } from '../side-battle/palierCombatArt';
 import palierFallback from '../../assets/palier/fallback/ensemble.png';
 import palierFallbackTome from '../../assets/palier/fallback/tome.png';
-import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, HALL_MAIN_DOOR_LANE, hallArchitectureDoors, hallSecondaryDoor, hallDoorAnchors, mainHallExit, projectHallArchitectureDoor, projectHallDoorX } from './hallDecor';
+import { HALL_DECOR_ASPECT, HALL_MAIN_DOOR_LANE, mainHallExit, projectHallArchitectureDoor, projectHallDoorX } from './hallDecor';
 import { exitRouteSurvey } from './exitRouteSurvey';
 import { HALL_ORBIT_DRAG_THRESHOLD } from './hallDioramaInput';
 import { hallMoteSeeds } from './hallMotes';
 import { HALL_MOTION_STORAGE_KEY } from './motionPreference';
-import { hallFloorLayout, projectHallFloor } from './hallFloorLayout';
+import { projectHallFloor } from './hallFloorLayout';
 import { placeHallTreasures } from './hallTreasures';
-import { isDeveloperIslandRoom } from './islandDecor';
 import EntranceMerchantCart from './EntranceMerchantCart.vue';
 import HallExitCamp from './HallExitCamp.vue';
 import HallCampMarker from './HallCampMarker.vue';
@@ -51,11 +49,16 @@ const labels: Record<string, [string, string, string]> = {
 };
 type Plotted = { id: string; x: number; y: number; miniatureScale?: number; door?: boolean; asset: string; name: string; glyph: string; node?: NodeDto; encounter?: HallEncounterPreview };
 const motion = ref(true);
-const isHall = computed(() => props.room.catalogRoomKey === HALL_ROOM_KEY);
-const isIsland = computed(() => isDeveloperIslandRoom(props.room.catalogRoomKey));
-const isPalier = computed(() => props.room.catalogRoomKey === PALIER_ROOM_KEY);
-const usesPerspective = computed(() => isHall.value || isIsland.value || isPalier.value);
-const previewId = computed(() => isIsland.value ? 'island-route-preview' : isPalier.value ? 'palier-route-preview' : 'hall-route-preview');
+const roomVisual = computed(() => roomVisualProfile(props.room.catalogRoomKey));
+const isHall = computed(() => roomVisual.value.kind === 'hall');
+const isIsland = computed(() => roomVisual.value.kind === 'island');
+const isPalier = computed(() => roomVisual.value.kind === 'palier');
+const usesPerspective = computed(() => roomVisual.value.perspective);
+const previewId = computed(() => roomVisual.value.routePreviewId);
+const dioramaProfile = computed(() => {
+  const visual = roomVisual.value.exploration;
+  return visual.mode === 'diorama' ? visual : undefined;
+});
 const hovered = ref<string | null>(null);
 const focused = ref<string | null>(null);
 const surveyedExit = ref<string | null>(null);
@@ -76,11 +79,6 @@ const hallHints: Record<string, string> = {
 };
 const canvas = ref<HTMLDivElement>();
 const graph = ref<HTMLDivElement>();
-const allowDiorama = computed(() => {
-  const search = typeof window === 'undefined' ? '' : window.location.search;
-  return hallDioramaEnabled(search) || (props.nocturne && !new URLSearchParams(search).has('hall'));
-});
-const wantsDiorama = computed(() => isPalier.value || (isHall.value && allowDiorama.value));
 const quiet = ref(false);
 const viewToggle = ref<HTMLButtonElement>();
 function restoreInterface(event: KeyboardEvent) {
@@ -102,10 +100,10 @@ function positionAt(point: { x: number; y: number } | undefined, fallback?: { x:
   const pos = point ?? fallback;
   return pos && { left: `${pos.x}%`, top: `${pos.y}%` };
 }
-const renderer = ref<'loading' | 'diorama' | 'three' | 'flat'>(wantsDiorama.value ? 'loading' : 'flat');
-const canvasAspect = ref(HALL_DECOR_ASPECT);
+const renderer = ref<'loading' | 'diorama' | 'three' | 'flat'>(dioramaProfile.value ? 'loading' : 'flat');
+const canvasAspect = ref(dioramaProfile.value?.viewportAspect ?? HALL_DECOR_ASPECT);
 let canvasResize: ResizeObserver | undefined;
-const canonicalDoors = computed(() => isHall.value ? hallArchitectureDoors(props.room.nodes) : hallDoorAnchors(props.room.nodes));
+const canonicalDoors = computed(() => roomVisual.value.navigationDoors(props.room.nodes));
 let preference: MediaQueryList | undefined;
 let manual = false;
 let scene: ReturnType<typeof createHallBoard> | undefined;
@@ -149,17 +147,21 @@ function display(node: NodeDto) {
 const encountersByNode = computed(() => new Map(props.encounterPreviews?.map(item => [item.nodeId, item])));
 const miniatureFor = (key: string) => profileDesigns[battleFigureFor(key, 'enemy')];
 
-const hallFloor = computed(() => isHall.value ? hallFloorLayout(props.room.nodes)
-  : isPalier.value ? layoutPalierDiorama(props.room.nodes) : []);
-// The supplied flat exports share the prototype's fixed 16:9 camera. Project
-// against the same box the CSS object-fit uses, including its letterboxing.
-const fallbackPalierCamera = createHallDioramaCamera(16 / 9, PALIER_ORBIT);
+const hallFloor = computed(() => dioramaProfile.value?.flatFloor(props.room.nodes) ?? []);
+// Flat illustration fits a fixed authored camera, including its letterboxing.
+const flatCamera = computed(() => {
+  const profile = dioramaProfile.value;
+  return profile?.flatCameraAspect ? {
+    aspect: profile.flatCameraAspect, camera: createHallDioramaCamera(profile.flatCameraAspect, profile.wideOrbit),
+  } : undefined;
+});
 function projectFloor(point: { x: number; z: number }, height?: number) {
-  if (!isPalier.value) return projectHallFloor(point, canvasAspect.value, height);
-  const position = projectHallDioramaPoint(fallbackPalierCamera, point, height);
+  const flat = flatCamera.value;
+  if (!flat) return projectHallFloor(point, canvasAspect.value, height);
+  const position = projectHallDioramaPoint(flat.camera, point, height);
   if (!position) return { x: 50, y: 80 };
-  const horizontal = Math.min(1, (16 / 9) / canvasAspect.value);
-  const vertical = Math.min(1, canvasAspect.value / (16 / 9));
+  const horizontal = Math.min(1, flat.aspect / canvasAspect.value);
+  const vertical = Math.min(1, canvasAspect.value / flat.aspect);
   return { x: 50 + (position.x - 50) * horizontal, y: 50 + (position.y - 50) * vertical };
 }
 const floorById = computed(() => new Map(hallFloor.value.map(point => [point.id, point])));
@@ -210,39 +212,19 @@ const treasures = computed(() => {
   });
 });
 const doors = computed(() => plotted.value.filter(point => point.door));
-const hallExitLabels: Readonly<Record<number, string>> = { 1: 'Sous-sol', 5: 'Palier', 7: 'Salle de la tortue', 9: 'Salle des émotions' };
-const palierExitLabels = ['Couloirs', 'Méditation'] as const;
-const palierExitKeys = ['room.couloirs', 'room.meditation'] as const;
 const exitMarkers = computed(() => {
-  const markers: Array<DioramaExitMarker & { name: string; flat?: { x: number; y: number }; node?: NodeDto }> = [];
-  if (isHall.value) {
-    const { width, depth } = EXPLORATION_ROOM_FOOTPRINT;
-    for (const anchor of canonicalDoors.value) {
-      const lane = anchor.lane ?? HALL_MAIN_DOOR_LANE;
-      const side = hallSecondaryDoor(lane);
-      const wall = anchor.sideWall;
-      const node = doors.value.find(door => door.id === anchor.id)?.node;
-      markers.push({
-        id: anchor.id, node, name: node?.exitDestinationDisplayName || hallExitLabels[lane] || 'Sortie du Hall',
-        x: wall ? wall * (width / 2 - .24) : side?.along ?? 0,
-        z: wall ? side!.along * wall : -depth / 2 + .20,
-        height: side ? side.height * .45 : 2.32,
-        artName: side ? `hall-diorama-side-door-${lane}` : 'hall-diorama-wall-0',
-        flat: { x: projectHallArchitectureDoor(anchor, canvasAspect.value, renderer.value === 'flat'), y: anchor.y - 3.5 },
-      });
-    }
-  } else if (isPalier.value) {
-    PALIER_DOORS.forEach((point, index) => {
-      const door = doors.value.find(door => door.node?.exitDestinationRoomKey === palierExitKeys[index]);
-      const name = palierExitLabels[index]!;
-      const position = { x: point.x, z: point.z - .72 };
-      markers.push({ ...position, id: door?.id ?? `palier-architecture-${index}`, node: door?.node,
-        name, height: 1.74, artName: name, flat: projectFloor(position, 1.74) });
-    });
-  }
+  const profile = dioramaProfile.value;
+  if (!profile) return [];
+  const markers: (DioramaExitMarker & { node?: NodeDto; name: string; flat: { x: number; y: number } })[] =
+    profile.doors(props.room.nodes).map(({ architecture, ...marker }) => ({
+      ...marker,
+      flat: architecture
+        ? { x: projectHallArchitectureDoor(architecture, canvasAspect.value, renderer.value === 'flat'), y: architecture.y - 3.5 }
+        : projectFloor(marker, marker.height),
+    }));
   const projectedIds = new Set(markers.map(marker => marker.id));
   for (const door of doors.value) {
-    if ((!isHall.value && !isPalier.value) || projectedIds.has(door.id)) continue;
+    if (projectedIds.has(door.id)) continue;
     const floor = floorById.value.get(door.id);
     if (floor) markers.push({ id: door.id, node: door.node, name: door.name, x: floor.x, z: floor.z, height: .50, flat: door });
   }
@@ -300,13 +282,11 @@ function dismissExitSurveyOnBackground(event: MouseEvent) {
   if (event.defaultPrevented || event.button !== 0 || isMapControl(event.target) || (event.detail > 0 && press?.ignoreClick)) return;
   if (surveyedExit.value && !props.busy && !advance.value) surveyedExit.value = null;
 }
-const showSprites = characterSpritesEnabled();
 const encounterSprite = (point: Plotted) => {
   const figure = point.encounter ? battleFigureFor(point.encounter.enemyKey, 'enemy') : point.asset;
-  return showSprites && characterAtlas(figure) ? figure : undefined;
+  return characterAtlas(figure) ? figure : undefined;
 };
 const flatPorteur = computed(() => {
-  if (!showSprites) return undefined;
   if (isHall.value) return projectHallPorteur(hallFloor.value, current.value, canvasAspect.value);
   const point = floorById.value.get(current.value);
   if (!isPalier.value || !point) return undefined;
@@ -389,15 +369,16 @@ function updateScene() {
     party: props.party ?? [], bossExitId: hallExitGuard.value?.id, exitRest: props.room.canUseHallExitRest === true,
     merchant: merchantVisible.value, motion: motion.value && !props.busy, lit: !props.room.hallSconcesExtinguished,
   });
-  scene?.update({ sconcesExtinguished: props.room.hallSconcesExtinguished, current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy,
+  scene?.update({ current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy,
     ...(usesPerspective.value && { preview: [...previewIds.value], hovered: previewPoint.value?.id ?? null,
       suspend: !!advance.value && !advance.value.committed }),
-    ...(isHall.value && { visited: [...passed.value], encounters: props.encounterPreviews, treasures: worldTreasures.value, zoom: advanceStyle.value['--camera-scale'] }) });
+  });
 }
 async function replaceScene() {
   const token = ++generation;
   clearTimeout(loadingTimer);
-  if (wantsDiorama.value) {
+  const profile = dioramaProfile.value;
+  if (profile) {
     loadingTimer = setTimeout(() => {
       if (token !== generation || renderer.value !== 'loading') return;
       ++generation;
@@ -411,7 +392,7 @@ async function replaceScene() {
   scene?.dispose(); scene = undefined;
   diorama?.dispose(); diorama = undefined;
   projection.value = undefined;
-  renderer.value = wantsDiorama.value ? 'loading' : 'flat';
+  renderer.value = profile ? 'loading' : 'flat';
   await nextTick();
   if (token !== generation) return;
   let contextLost = false;
@@ -419,7 +400,7 @@ async function replaceScene() {
     if (token === generation && !contextLost) projection.value = value;
   };
   const onContextLoss = () => {
-    if (token !== generation) return;
+    if (token !== generation || contextLost) return;
     contextLost = true;
     diorama?.dispose(); diorama = undefined;
     projection.value = undefined;
@@ -431,41 +412,41 @@ async function replaceScene() {
     renderer.value = 'diorama';
     notifyPresented(token);
   };
-  try {
-    if (isPalier.value) {
-      const [{ createHallDioramaBoard }, { loadPalierDioramaArt }] = await Promise.all([
-        import('./hallDioramaBoard'), import('./palierDioramaArt'),
-      ]);
-      if (!canvas.value || !graph.value || token !== generation) return;
-      const art = await loadPalierDioramaArt();
-      if (!canvas.value || !graph.value || token !== generation) { art.dispose(); return; }
+  if (profile) {
+    try {
+      const [board, artwork] = await Promise.allSettled([import('./hallDioramaBoard'), profile.loadArt?.()]);
+      if (token !== generation || !canvas.value || !graph.value) {
+        if (artwork.status === 'fulfilled') artwork.value?.dispose();
+        return;
+      }
+      if (artwork.status === 'rejected') throw artwork.reason;
+      const art = artwork.value;
+      if (board.status === 'rejected') { art?.dispose(); throw board.reason; }
+      const { createHallDioramaBoard } = board.value;
       try {
-        diorama = createHallDioramaBoard(canvas.value, graph.value, props.room.id, hallFloor.value,
-          onProjection, onContextLoss, props.nocturne, art, onPresented, exitMarkers.value);
+        diorama = createHallDioramaBoard(canvas.value, graph.value, props.room.id, profile.worldFloor(hallFloor.value),
+          onProjection, onContextLoss, props.nocturne, art, onPresented, exitMarkers.value, profile);
       } catch (error) {
-        art.dispose();
+        art?.dispose();
         throw error;
       }
       updateScene();
-      return;
+    } catch (error) {
+      onContextLoss();
+      if (import.meta.env.DEV) console.debug('Diorama indisponible', error);
     }
-    if (wantsDiorama.value) {
-      const { createHallDioramaBoard } = await import('./hallDioramaBoard');
-      if (!canvas.value || !graph.value || token !== generation) return;
-      diorama = createHallDioramaBoard(canvas.value, graph.value, props.room.id, layoutHallDiorama(hallFloor.value),
-        onProjection, onContextLoss, props.nocturne, undefined, onPresented, exitMarkers.value);
-      updateScene();
-      return;
-    }
-  } catch (error) { if (import.meta.env.DEV) console.debug('Diorama indisponible', error); }
-  if (token !== generation) return;
-  if (isPalier.value) { renderer.value = 'flat'; notifyPresented(token); return; }
+    return;
+  }
+
   try {
     const { createHallBoard: build } = await import('./hallBoard');
     if (!canvas.value || token !== generation) return;
     scene = build(canvas.value, plotted.value, () => {
-      if (token === generation) renderer.value = 'flat';
-    }, props.room.theme, { hall: isHall.value, island: isIsland.value, doors: canonicalDoors.value, floor: hallFloor.value });
+      if (token !== generation) return;
+      scene?.dispose(); scene = undefined;
+      renderer.value = 'flat';
+      notifyPresented(token);
+    }, props.room.theme, { island: isIsland.value, doors: canonicalDoors.value });
     renderer.value = 'three';
     updateScene();
     notifyPresented(token);
@@ -644,7 +625,7 @@ onBeforeUnmount(() => {
           :style="{ left: `${flatPorteur.x}%`, top: `${flatPorteur.y}%`, height: `${flatPorteur.height * 64 / spriteBody}%`,
             transform: `translate(-50%, -${100 * spriteFoot / 64}%)` }" />
         <IslandScenerySvg v-if="isIsland && renderer === 'flat'" :doors="doors" />
-        <svg v-if="usesPerspective && renderer === 'flat' && motion && !busy" class="comfort-motes"
+        <svg v-if="isIsland && renderer === 'flat' && motion && !busy" class="comfort-motes"
           viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <circle v-for="(mote, index) in flatMotes" :key="index" :cx="mote.x" :cy="mote.y"
             :r="mote.radius * .23" :fill="mote.color" :style="{ animationDelay: `-${mote.delay}s`,
@@ -654,7 +635,7 @@ onBeforeUnmount(() => {
         <RoomClimateEffects :climate="room.activeClimate ?? room.climate" :motion="motion" />
         <EntranceMerchantCart v-if="merchantVisible"
           ref="merchantCart" class="entrance-caravan"
-          :style="floating ? positionAt(projection?.merchant) : isPalier ? positionAt(projectFloor(PALIER_MERCHANT)) : { top: `${isHall ? 91 : plotted[0]?.y ?? 90}%` }"
+          :style="floating ? positionAt(projection?.merchant) : isPalier && dioramaProfile ? positionAt(projectFloor(dioramaProfile.merchant)) : { top: `${isHall ? 91 : plotted[0]?.y ?? 90}%` }"
           :busy="busy" @open="emit('openMerchant')" />
         <div v-if="hallExitGuard" class="hall-exit-guard" data-hall-exit-guard
           :style="{ left: `${hallExitGuard.x}%`, top: `${hallExitGuard.y + (floating ? 1 : 13)}%` }">
@@ -664,7 +645,7 @@ onBeforeUnmount(() => {
             @pointerenter="inspect(hallExitGuard.id, 'pointer')" @pointerleave="hovered = null"
             @focus="inspect(hallExitGuard.id, 'keyboard')" @blur="focused = null"
             @click="previewExit(hallExitGuard.id)" aria-label="Voir les trajets vers Him’Lit">
-            <CharacterSpriteFrame v-if="!floating && showSprites && characterAtlas('himlit')" figure="himlit" direction="S" />
+            <CharacterSpriteFrame v-if="!floating && characterAtlas('himlit')" figure="himlit" direction="S" />
             <svg v-else-if="!floating && hallExitGuardFigure" :viewBox="hallExitGuardFigure.viewBox.join(' ')" aria-hidden="true">
               <path v-for="layer in hallExitGuardFigure.layers" :key="layer.name"
                 :d="asSvgPath(layer)"  :style="{ fill: layer.color, stroke: 'none', opacity: 1 }" />
@@ -672,7 +653,7 @@ onBeforeUnmount(() => {
             <span>Him’Lit</span>
           </button>
           <div v-else class="hall-exit-guard__waiting" aria-label="Him’Lit garde la sortie" role="img">
-            <CharacterSpriteFrame v-if="!floating && showSprites && characterAtlas('himlit')" figure="himlit" direction="S" />
+            <CharacterSpriteFrame v-if="!floating && characterAtlas('himlit')" figure="himlit" direction="S" />
             <svg v-else-if="!floating && hallExitGuardFigure" :viewBox="hallExitGuardFigure.viewBox.join(' ')" aria-hidden="true">
               <path v-for="layer in hallExitGuardFigure.layers" :key="layer.name"
                 :d="asSvgPath(layer)"  :style="{ fill: layer.color, stroke: 'none', opacity: 1 }" />
@@ -683,7 +664,7 @@ onBeforeUnmount(() => {
           class="hall-exit-camp" :style="floating ? positionAt(projection?.exitRest) : { left: `${hallMainDoor.x + 12}%`, top: `${hallMainDoor.y + 13}%` }"
           :motion="motion" :busy="busy" @rest="emit('restAtExit')" />
       </div>
-      <div v-if="floating" class="orbit-controls" data-orbit-controls :aria-label="isPalier ? 'Caméra du Palier' : 'Caméra du Hall'">
+      <div v-if="floating" class="orbit-controls" data-orbit-controls :aria-label="dioramaProfile?.cameraLabel">
         <button type="button" @click="diorama?.preset('wide')">Îlot</button>
         <button type="button" @click="diorama?.preset('follow')">Suivi</button>
         <button type="button" aria-label="Tourner à gauche" @click="diorama?.turn(-1)">↶</button>

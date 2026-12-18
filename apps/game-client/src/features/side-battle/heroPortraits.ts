@@ -1,6 +1,6 @@
 import { knownAllyFigure } from './battleArtRegistry';
 import porteurFace from '../../assets/hero-portraits/porteur-face.webp';
-import porteurBust from '../../assets/hero-portraits/porteur-bust.webp';
+import porteurBust from '../../assets/dialogue-portraits/porteur-neutral.webp';
 import porteurFigure from '../../assets/hero-portraits/porteur-figure.webp';
 import minaFace from '../../assets/hero-portraits/mina-face.webp';
 import minaFigure from '../../assets/hero-portraits/mina-figure.webp';

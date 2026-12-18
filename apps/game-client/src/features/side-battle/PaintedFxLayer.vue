@@ -81,7 +81,7 @@ const rendered = computed(() => props.tracks.flatMap(track => {
     <template v-for="track in gates" :key="track.id">
       <LastGateFloor v-if="track.gate && (track.loop || time < track.start + track.duration)"
         :gate="track.gate" :data-painted-rank="track.rank" :data-painted-fx="track.module"
-        :age="Math.max(0, time - track.start)" :duration="track.duration" :breaking="!track.loop" />
+        :age="motion ? Math.max(0, time - track.start) : track.loop ? 560 : track.duration * .45" :duration="track.duration" :breaking="!track.loop" />
     </template>
     <template v-for="{track, style} in rendered" :key="track.id">
       <PaintedManeFlow v-if="track.module === 'wave' || track.maneFlow"

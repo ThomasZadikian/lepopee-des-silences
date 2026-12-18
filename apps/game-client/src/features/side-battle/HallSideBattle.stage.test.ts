@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils';
 import { ref, shallowRef } from 'vue';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
 import type { BattlePose } from './battle';
+import { paintedModule } from './paintedFxCatalog';
+import type { PaintedBeat } from './paintedFxTracks';
 import type { OpeningPhase } from './battleEntrance';
 import type { TalentStageCue } from './talentStageEffects';
 import { makeBattleFixture } from './battle.fixture';
@@ -13,9 +15,9 @@ import type { RoomDto } from '../runs/types/runTypes';
 import type { LiveCommand } from './liveBattle';
 import type { SideCombatRank, TacticalCombatantRuntimeDto, TacticalCombatRuntimeDto } from '../combat/types/combatContracts';
 
-const mock = vi.hoisted(() => ({ live: vi.fn(), apply: vi.fn(), skip: vi.fn() }));
+const mock = vi.hoisted(() => ({ live: vi.fn(), apply: vi.fn(), skip: vi.fn(), scene: vi.fn() }));
 vi.mock('./liveBattle', () => ({ useLiveSideBattle: mock.live }));
-vi.mock('./scene', () => ({ createSideBattleScene: () => { throw new Error('test fallback'); } }));
+vi.mock('./scene', () => ({ createSideBattleScene: mock.scene }));
 
 const atk: LiveCommand = {
   key: 'skill:skill.basic.strike', label: 'Attaque', description: 'Un coup', action: 'strike',
@@ -48,12 +50,13 @@ const enemy = (id: string, name: string) => ({
   },
 }) satisfies TacticalCombatantRuntimeDto;
 
-function sceneFixture(commands: LiveCommand[] = [atk, heal], room?: RoomDto, motion = false) {
+function sceneFixture(commands: LiveCommand[] = [atk, heal], room?: RoomDto, motion = false, entryCovered = false) {
   const battle = shallowRef(makeBattleFixture());
   const presenting = ref(false);
   const openingPhase = ref<OpeningPhase>('faceoff');
   const koHandoff = ref<TacticalCombatantRuntimeDto['combatant'] | null>(null);
   const poseCue = ref<BattlePose | null>(null);
+  const paintedBeat = shallowRef<PaintedBeat | null>(null);
   const talentStageCues = ref<TalentStageCue[]>([]);
   const enemyPreview = ref<TestEnemyCue | null>(null);
   const enemyThreats = ref<{ actorId: string; targetIds: string[] } | null>(null);
@@ -65,26 +68,100 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal], room?: RoomDto, mot
   const enemyRoster = ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]);
   mock.live.mockReturnValue({
     battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null), presenting, openingPhase,
-    terminal: ref(null), error: ref(null), enemyPreview, enemyThreats, impactFeedback, poseCue, talentStageCues, journal: ref([]),
+    terminal: ref(null), error: ref(null), enemyPreview, enemyThreats, impactFeedback, poseCue, paintedBeat, talentStageCues, journal: ref([]),
     apply: mock.apply, enemyRoster,
     koHandoff, sentinelSeals, sentinelFracture, skipKnockedOut: mock.skip,
   });
   const view = mount(HallSideBattle, {
-    props: { runId: 'active', motion, room }, attachTo: document.body,
+    props: { runId: 'active', motion, room, entryCovered }, attachTo: document.body,
     slots: { session: '<button>Session</button>', 'developer-tools': '<button>DevTools</button>' },
     global: { stubs: { EnemyBattleDossier: {
       props: ['enemy'],
       template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
     } } },
   });
-  return { view, battle, presenting, openingPhase, koHandoff, enemyPreview, enemyThreats, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback, enemyRoster };
+  return { view, battle, presenting, openingPhase, koHandoff, enemyPreview, enemyThreats, sentinelSeals, sentinelFracture, poseCue, paintedBeat, talentStageCues, impactFeedback, enemyRoster };
 }
+
+function loadedAssets(fail?: string) {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1280);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(720);
+  vi.stubGlobal('Image', class {
+    naturalWidth = 0;
+    naturalHeight = 0;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    set src(url: string) {
+      const file = new URL(url, 'http://example.test').pathname.split('/').pop()?.split('.')[0] ?? '';
+      const module = paintedModule(file);
+      if (module) {
+        this.naturalWidth = module.cell[0] * module.columns;
+        this.naturalHeight = module.cell[1] * Math.ceil(module.frames / module.columns);
+      }
+      queueMicrotask(() => file === fail ? this.onerror?.() : this.onload?.());
+    }
+    removeAttribute() {}
+  });
+}
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mock.scene.mockReset().mockImplementation(() => { throw new Error('test SVG'); });
   Object.defineProperties(HTMLDialogElement.prototype, {
     showModal: { configurable: true, value: vi.fn() },
     close: { configurable: true, value: vi.fn() },
+  });
+});
+
+describe('combat presentation', () => {
+  it.each([hallRoom, palierRoom])('keeps the $id entry covered until the backdrop and actual scene frame are ready', async room => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    let didRender!: () => void;
+    mock.scene.mockImplementation((_host, _lost, _anchors, _room, presented) => {
+      didRender = presented;
+      return { update: vi.fn(), setPendingSeals: vi.fn(), setUnavailable: vi.fn(),
+        setTargetHighlight: vi.fn(), setIllustratedHall: vi.fn(), dispose: vi.fn() };
+    });
+    const { view } = sceneFixture(undefined, room, true, true);
+    try {
+      await flushPromises();
+      expect(view.emitted('sceneReady')).toBeUndefined();
+      didRender();
+      await vi.advanceTimersByTimeAsync(80);
+      expect(view.emitted('sceneReady')).toBeUndefined();
+      const image = room === hallRoom ? '[data-hall-combat-backdrop] img' : '[data-palier-combat-backdrop]';
+      await view.get(image).trigger('load');
+      await vi.advanceTimersByTimeAsync(80);
+      expect(view.emitted('sceneReady')).toHaveLength(1);
+      expect(view.get('.stage').attributes('data-renderer')).toBe('three');
+    } finally { view.unmount(); vi.useRealTimers(); }
+  });
+
+  it('switches once to the accessible SVG presentation when a GPU frame never arrives', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    let lateFrame!: () => void;
+    const dispose = vi.fn();
+    mock.scene.mockImplementation((_host, _lost, _anchors, _room, presented) => {
+      lateFrame = presented;
+      return { update: vi.fn(), setPendingSeals: vi.fn(), setUnavailable: vi.fn(),
+        setTargetHighlight: vi.fn(), setIllustratedHall: vi.fn(), dispose };
+    });
+    const { view } = sceneFixture(undefined, palierRoom, true, true);
+    try {
+      await flushPromises();
+      await view.get('[data-palier-combat-backdrop]').trigger('load');
+      await vi.advanceTimersByTimeAsync(200);
+      expect(view.emitted('sceneReady')).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(view.get('.stage').attributes('data-renderer')).toBe('flat');
+      expect(dispose).toHaveBeenCalledTimes(1);
+      expect(view.emitted('sceneReady')).toHaveLength(1);
+      lateFrame();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(view.get('.stage').attributes('data-renderer')).toBe('flat');
+      expect(view.emitted('sceneReady')).toHaveLength(1);
+    } finally { view.unmount(); vi.useRealTimers(); }
   });
 });
 
@@ -101,7 +178,8 @@ describe('combat illustré, repli SVG', () => {
     expect(alliedCards.every(card => card.attributes('href')?.includes('combat-illustre'))).toBe(true);
     expect(view.get('.silhouette.watcher image').attributes('href')).toContain('combat-illustre');
     expect(view.get('.silhouette.mask').find('image').exists()).toBe(false);
-    expect(view.get('.silhouette.mask').findAll('path').length).toBeGreaterThan(1);
+    expect(view.get('.silhouette.mask').findAll('path')).toHaveLength(0);
+    expect(view.get('[data-fighter-id=mask]').text()).toContain('Masque');
     expect(view.findAll('[data-palier-foe]').map(card => card.attributes('data-palier-foe')))
       .toEqual(room.id === 'palier' ? ['copiste-aveugle'] : []);
     view.unmount();
@@ -327,39 +405,8 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
-  it('mounts a noninteractive static projection with animations off and removes it when the cue ends', async () => {
-    const { view, poseCue } = sceneFixture();
-    const slots = view.get('[aria-label="Ordre des tours"]').findAll('li').length;
-    const source = view.get('.silhouette.pilgrim').attributes('style');
-    poseCue.value = { actor: 'pilgrim', target: 'watcher', action: 'strike', message: '',
-      motion: 'fist', standProud: 'strike' };
-    await flushPromises();
-
-    const stand = view.get('[data-stand-proud="strike"]');
-    expect(stand.attributes('aria-hidden')).toBe('true');
-    expect(stand.classes()).not.toContain('animated');
-    expect(stand.findAll('svg path').length).toBeGreaterThan(7);
-    expect(view.get('.silhouette.pilgrim').attributes('style')).toBe(source);
-    expect(view.get('[aria-label="Ordre des tours"]').findAll('li')).toHaveLength(slots);
-
-    poseCue.value = null;
-    await flushPromises();
-    expect(view.find('[data-stand-proud]').exists()).toBe(false);
-    view.unmount();
-  });
-
-  it('uses the Watcher’s confirmed target for the lantern and shows blue ember only during the live burn', async () => {
+  it('keeps the Watcher’s separate blue-fire status active only during the live burn', async () => {
     const { battle, view, poseCue } = sceneFixture();
-    poseCue.value = { actor: 'watcher', target: 'guardian', action: 'enemy', message: '',
-      motion: 'magic', watcherLantern: true };
-    await flushPromises();
-
-    const flight = view.get('[data-watcher-lantern="flight"]');
-    expect(flight.get('.lantern-still').exists()).toBe(true);
-    expect(flight.find('animateMotion').exists()).toBe(false);
-    expect(view.find('[data-watcher-burn]').exists()).toBe(false);
-    expect(view.find('.motion-trace[data-motion="magic"]').exists()).toBe(false);
-
     const fighter = battle.value.fighters.find(unit => unit.id === 'guardian')!;
     const burn = { key: 'hall.watcher.blue-fire', kind: 'DamageOverTime', ticksRemaining: 3 } as NonNullable<typeof fighter.periodicEffects>[number];
     function state(hp: number, periodicEffects: typeof fighter.periodicEffects) {
@@ -384,85 +431,6 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
-  it('keeps the golden protector beside the summoner even with animations on', async () => {
-    const { view, poseCue } = sceneFixture();
-    await view.setProps({ motion: true });
-    const guard = { actor: 'pilgrim', target: 'pilgrim', action: 'cover', message: '',
-      motion: 'guard', standProud: 'gold-guard' } as const;
-    poseCue.value = guard;
-    await flushPromises();
-
-    const stand = view.get('[data-stand-proud="gold-guard"]');
-    expect(stand.classes()).not.toContain('animated');
-    expect(stand.find('.ward').exists()).toBe(true);
-    expect(view.get('.silhouette.pilgrim').classes()).not.toContain('pose-active');
-    view.unmount();
-  });
-
-  it('layers static spell effects on projected ground anchors with no extra actor', async () => {
-    const { view, talentStageCues } = sceneFixture();
-    const actors = view.get('[aria-label="Ordre des tours"]').findAll('li').length;
-    talentStageCues.value = [
-      { id: 1, kind: 'judgement', anchorId: 'guardian' },
-      { id: 2, kind: 'the-world', anchorId: 'pilgrim' },
-      { id: 3, kind: 'restoration', anchorId: 'watcher' },
-      { id: 4, kind: 'bomb', anchorId: 'clay', variant: 'spread' },
-      { id: 5, kind: 'bomb', anchorId: 'absent', variant: 'primary' },
-    ];
-    await flushPromises();
-
-    const effects = view.findAll('.stage [data-talent-fx]');
-    expect(effects).toHaveLength(4);
-    expect(effects.every(element => !element.classes().includes('animated') && element.attributes('aria-hidden') === 'true')).toBe(true);
-    const wave = view.get('[data-talent-fx="judgement"] [data-spell-ground-wave]');
-    expect(wave.get('.wave-still .wave-crest').attributes('d')).toMatch(/^M.*Z$/);
-    expect(wave.find('animate').exists()).toBe(false);
-    expect(view.get('[data-talent-fx="the-world"]').find('.time-dial').exists()).toBe(true);
-    expect(view.get('[data-talent-fx="restoration"]').findAll('.restore-slab')).toHaveLength(11);
-    expect(view.get('[data-talent-fx="bomb"]').attributes('data-fx-variant')).toBe('spread');
-    expect(view.get('[aria-label="Ordre des tours"]').findAll('li')).toHaveLength(actors);
-    view.unmount();
-  });
-
-  it('renders the Last Oath sweep separately from individual confirmed contacts', async () => {
-    const { view, talentStageCues } = sceneFixture();
-    talentStageCues.value = [
-      { id: 1, kind: 'last-oath', anchorId: 'watcher', rowIds: ['watcher', 'clay'] },
-      { id: 2, kind: 'oath-contact', anchorId: 'clay' },
-    ];
-    await flushPromises();
-
-    expect(view.get('[data-talent-fx="last-oath"] .oath-reflection').attributes('d')).toMatch(/^M.*Z$/);
-    expect(view.findAll('[data-talent-fx="oath-contact"]')).toHaveLength(1);
-    expect(view.get('[data-talent-fx="oath-contact"]').attributes('data-fx-anchor')).toBe('clay');
-    expect(view.get('[data-talent-fx="oath-contact"]').classes()).not.toContain('animated');
-    view.unmount();
-  });
-
-  it('uses the camera plane for casting and confirmed contact, but does not stamp a miss', async () => {
-    const { view, poseCue, impactFeedback } = sceneFixture();
-    poseCue.value = { actor: 'pilgrim', target: 'watcher', action: 'strike', message: '',
-      motion: 'grimoire', spellFootprint: 'scan' };
-    await flushPromises();
-    const cast = view.get('[data-spell-footprint="cast"][data-spell-tone="scan"]');
-    expect(cast.findAll('.spell-dust')).toHaveLength(6);
-    expect(view.find('[data-spell-footprint="contact"]').exists()).toBe(false);
-
-    impactFeedback.value = { id: 2, actorId: 'pilgrim', label: 'Analyste',
-      targets: [{ targetId: 'watcher', labels: [{ kind: 'miss', text: 'Raté' }] }] };
-    await flushPromises();
-    expect(view.find('[data-spell-footprint="contact"]').exists()).toBe(false);
-
-    impactFeedback.value = { id: 3, actorId: 'pilgrim', label: 'Analyste',
-      targets: [{ targetId: 'clay', labels: [{ kind: 'damage', text: '−18 PV' }] }] };
-    await flushPromises();
-    const contact = view.get('[data-spell-footprint="contact"][data-spell-tone="scan"]');
-    expect(contact.get('.spell-rim').attributes('d')).not.toBe(cast.get('.spell-rim').attributes('d'));
-    expect(view.findAll('[data-spell-footprint="contact"]')).toHaveLength(1);
-    expect(contact.classes()).not.toContain('spell-footprint--animated');
-    view.unmount();
-  });
-
   it('shows both affinity and critical text, including with animations off', async () => {
     const { view, impactFeedback } = sceneFixture();
     impactFeedback.value = { id: 1, actorId: 'pilgrim', label: 'Frappe', periodic: false, targets: [
@@ -482,30 +450,52 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
-  it('keeps the marked and fractured floor ranks separate and limits marks to the allied side', async () => {
-    const { view, sentinelSeals, sentinelFracture } = sceneFixture();
+  it('renders the same painted gate on only the marked and fractured ranks, with static art in reduced motion', async () => {
+    loadedAssets();
+    const { view, sentinelSeals, paintedBeat } = sceneFixture();
     sentinelSeals.value = [{ casterId: 'watcher', ranks: ['front'], safeRank: 'middle' }];
     await flushPromises();
 
-    const pending = view.findAll('.rank-lanes [data-phase="pending"]');
-    expect(pending.map(mark => mark.attributes('data-seal-rank'))).toEqual(['front']);
-    expect(view.find('.seal-announcement').exists()).toBe(false);
+    expect(view.findAll('[data-painted-fx="gatehold"]').map(mark => mark.attributes('data-painted-rank'))).toEqual(['front']);
     expect(view.get('.visually-hidden[data-seal-status]').text()).toBe('Sceau de la Sentinelle : Avant. Rang sûr : Milieu.');
-    expect(view.find('.rank-lanes [data-phase="fracture"]').exists()).toBe(false);
-
-    // One cast can crack an empty rank while another caster's seal is still waiting.
-    sentinelFracture.value = { id: 1, ranks: ['middle', 'back'] };
+    paintedBeat.value = {
+      id: 1, start: performance.now(), settled: performance.now(),
+      pose: { actor: 'watcher', target: 'guardian', action: 'enemy', message: '' },
+      event: { kind:'Skill', actorId:'watcher', actorName:'Sentinelle', skillKey:'skill.hall.sentinel.gate.release', skillName:'Dernière Porte',
+        impacts:[], groundRanks:['middle','back'] },
+    };
     await flushPromises();
+    expect(view.findAll('[data-painted-fx="quake"]').map(mark => mark.attributes('data-painted-rank'))).toEqual(['middle','back']);
+    expect(view.get('[data-painted-fx="gatehold"]').attributes('data-painted-rank')).toBe('front');
+    expect(view.find('.rank-lanes').exists()).toBe(false);
 
-    const fractures = view.findAll('.rank-lanes [data-phase="fracture"]');
-    expect(fractures.map(mark => mark.attributes('data-seal-rank'))).toEqual(['middle', 'back']);
-    expect(fractures.every(mark => mark.attributes('data-motion') === 'false')).toBe(true);
-    expect(view.find('[data-phase="pending"][data-seal-rank="front"]').exists()).toBe(true);
-
-    sentinelFracture.value = null;
+    paintedBeat.value = null;
     await flushPromises();
-    expect(view.find('.rank-lanes [data-phase="fracture"]').exists()).toBe(false);
-    expect(view.find('[data-phase="pending"][data-seal-rank="front"]').exists()).toBe(true);
+    expect(view.find('[data-painted-fx="quake"]').exists()).toBe(false);
+    expect(view.find('[data-painted-fx="gatehold"]').exists()).toBe(true);
+    view.unmount();
+  });
+
+  it.each([true, false])('uses only modern Rémanence artwork (available=%s), without losing the target or hit', async available => {
+    loadedAssets(available ? undefined : 'bear');
+    const warnings = vi.spyOn(console,'warn').mockImplementation(() => {});
+    const {view, paintedBeat, poseCue, impactFeedback} = sceneFixture();
+    const pose = { actor:'pilgrim', target:'watcher', action:'strike', message:'', standProud:'strike' } as const;
+    poseCue.value = pose;
+    // Simulate the asynchronous preload, before the replay pins the art for this action.
+    const prepare = mock.live.mock.lastCall?.[4] as ((event: PaintedBeat['event']) => Promise<void> | undefined) | undefined;
+    const event: PaintedBeat['event'] = { kind:'Skill', actorId:'pilgrim', actorName:'Mina', targetId:'watcher',
+      skillKey:'skill.mina.stand-proud', skillName:'Rémanence',
+      impacts:[{ combatantId:'watcher', vitalityDelta:10, missed:false, defeated:false }] };
+    await prepare?.(event);
+    paintedBeat.value = { id:1,start:performance.now(),event,pose };
+    impactFeedback.value = { id:1, actorId:'pilgrim',label:'Rémanence',periodic:false,
+      targets:[{targetId:'watcher',labels:[{kind:'damage',text:'−10 PV'}]}] };
+    await flushPromises();
+    expect(view.find('[data-painted-fx="bear"]').exists()).toBe(available);
+    expect(view.get('[data-impact-target="watcher"]').text()).toContain('−10 PV');
+    expect(view.find('[data-stand-proud], .spell-footprint').exists()).toBe(false);
+    warnings.mockRestore();
     view.unmount();
   });
 
