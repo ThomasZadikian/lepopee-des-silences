@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import RunPage from './RunPage.vue';
+import { hallSpiralCoverMs, returnCoverMs, returnRevealMs } from '../features/infinite-way/hallCombatSpiralTiming';
 import { useTacticalCombatStore } from '../features/combat/stores/useTacticalCombatStore';
 import type { TacticalCombatRuntimeDto } from '../features/combat/types/combatContracts';
 import { getAccessToken } from '../features/account/authSession';
@@ -181,7 +182,7 @@ describe('RunPage session and test controls', () => {
       }
       expect(store.enterNode).toHaveBeenCalledTimes(1);
       if (motion) {
-        await vi.advanceTimersByTimeAsync(360);
+        await vi.advanceTimersByTimeAsync(hallSpiralCoverMs);
         await flushPromises();
       }
       expect(view.find('.map-controls').exists()).toBe(false);
@@ -194,10 +195,26 @@ describe('RunPage session and test controls', () => {
       await view.get('[data-test="battle-finished"]').trigger('click');
       if (motion) expect(view.get('.battle-controls [data-combat-handoff="return"]').attributes('data-handoff-frame')).toBe('cover');
       else expect(view.find('[data-combat-handoff]').exists()).toBe(false);
+      if (motion) {
+        expect(store.handleCombatCompleted).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(returnCoverMs);
+      }
+      expect(store.handleCombatCompleted).toHaveBeenCalledTimes(1);
       conclude();
       await flushPromises();
-      if (motion) expect(view.get('[data-combat-handoff="return"]').attributes('data-handoff-frame')).toBe('reveal');
-      else expect(view.find('[data-combat-handoff]').exists()).toBe(false);
+      if (motion) {
+        const veil = () => view.get('[data-combat-handoff="return"]').attributes('data-handoff-frame');
+        expect(veil()).toBe('cover');
+        const board = view.getComponent({ ref: 'board' });
+        board.vm.$emit('map-presented', 'stale-room');
+        await flushPromises();
+        expect(veil()).toBe('cover');
+        board.vm.$emit('map-presented', store.currentRoom!.id);
+        await flushPromises();
+        expect(veil()).toBe('reveal');
+        await vi.advanceTimersByTimeAsync(returnRevealMs + 24);
+      }
+      expect(view.find('[data-combat-handoff]').exists()).toBe(false);
       expect(view.find('.battle-controls').exists()).toBe(false);
       expect(store.currentRoom?.hallSconcesExtinguished).toBe(true);
       expect(view.find('[aria-label="Butin du combat"]').exists()).toBe(reward);
