@@ -65,7 +65,7 @@ export function createPalierCombatFigures(onReady: () => void) {
     return loaded;
   }
 
-  function make(figure: string, side: Fighter['side'], localHeight: number, canUseTome = false, hall = false) {
+  function make(figure: string, side: Fighter['side'], localHeight: number, canUseTome = false, pixelArt = false) {
     const card = new Group();
     card.name = `battle-illustration-${figure}`;
     if (canUseTome && figure === TOME_FIGURE && side === 'enemy') {
@@ -134,7 +134,7 @@ export function createPalierCombatFigures(onReady: () => void) {
 
     const base = illustratedCombat(figure, side);
     if (!base) return undefined;
-    const sheet = hall ? hallCombatSheet(figure) : undefined;
+    const sheet = pixelArt ? hallCombatSheet(figure) : undefined;
     const entry = getTexture(sheet?.url ?? base.combatUrl);
     if (sheet) {
       entry.texture.minFilter = entry.texture.magFilter = NearestFilter;

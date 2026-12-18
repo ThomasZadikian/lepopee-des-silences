@@ -59,7 +59,7 @@ export function createHallPixelActors(redraw: () => void, fail: () => void) {
       const time = motion ? seconds : 0;
       const frame = hero ? mapPose(sector, time, walking && motion) : hallIdle(figure, time);
       mesh.scale.x = hero ? (sector > 4 ? -1 : 1) : (sector > 0 && sector < 4 ? -1 : 1);
-      const floating = figure.startsWith('veilleur-') || figure === 'porteur-plateau';
+      const floating = figure === 'echo-politesse' || figure === 'page-inachevee' || figure.startsWith('veilleur-') || figure === 'porteur-plateau';
       mesh.position.y = !motion ? 0 : walking ? .046 * Math.sin(time * Math.PI * 5) ** 2
         : floating ? .055 + .05 * Math.sin(time * 3.2) : .007 * Math.sin(time * 3);
       if (frame === last) return;

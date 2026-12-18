@@ -9,6 +9,7 @@ export function hallSheet(name: string): string | undefined {
 
 // Pixels from top of neutral pose to sole. All 16 cells share the same scale.
 const heights = new Map<string, number>([
+  ['copiste-aveugle', 104], ['page-inachevee', 104], ['echo-politesse', 104],
   ['porteur', 102], ['mina', 106], ['thomas', 112], ['mane-canon', 105],
   ['sentinelle-seuil', 106], ['veilleur-tapis', 107], ['veilleur-lanterne', 104],
   ['himlit', 104], ['majordome', 104], ['porteur-plateau', 104],
@@ -27,11 +28,11 @@ const idleCycles = {
 };
 
 export function hallIdle(figure: string, seconds: number) {
-  const floating = figure.startsWith('veilleur-') || figure === 'porteur-plateau';
+  const floating = figure === 'echo-politesse' || figure === 'page-inachevee' || figure.startsWith('veilleur-') || figure === 'porteur-plateau';
   const heavy = figure === 'sentinelle-seuil';
   const reading = figure === 'thomas';
   const frames = floating ? idleCycles.floating : heavy ? idleCycles.heavy : reading ? idleCycles.reading : idleCycles.breath;
-  const period = floating ? 1.8 : heavy ? 2.8 : reading ? 3.4 : figure === 'mina' ? 2.1 : 2.55;
+  const period = figure === 'page-inachevee' ? 1.12 : floating ? 1.8 : heavy ? 2.8 : reading ? 3.4 : figure === 'mina' ? 2.1 : 2.55;
   return frames[Math.floor(seconds / period * frames.length) % frames.length]!;
 }
 

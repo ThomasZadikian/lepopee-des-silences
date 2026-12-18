@@ -1,5 +1,6 @@
 import { CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial,
   PlaneGeometry, SRGBColorSpace, TextureLoader, type Texture } from 'three';
+import { palierPixelFinish } from './palierPixelFinish';
 import { palierTomeArt } from './palierCombatArt';
 
 export type PalierTomeAction = 'face' | 'dos' | 'ferme' | 'ecrire' | 'raturer' | 'tourner';
@@ -56,6 +57,7 @@ export function createPalierTome(textures: PalierTomeTextures) {
     const mesh = new Mesh(geometry, new MeshBasicMaterial({
       map: textures[key], side: DoubleSide, alphaTest: .16, toneMapped: false,
     }));
+    palierPixelFinish(mesh.material, width * 152, height * 152);
     mesh.position.set(0, y, z);
     parent.add(mesh);
     parts.push(mesh);

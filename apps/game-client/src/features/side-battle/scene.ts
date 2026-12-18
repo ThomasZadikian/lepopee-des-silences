@@ -338,7 +338,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const head = battleFigureMetrics(fighter.figure, fighter.side).head;
       const isTome = fighter.side === 'enemy' && fighter.figure === TOME_FIGURE;
       const illustration = fighterIllustration(fighter);
-      const palierVisual = illustration || isTome ? palierArt.make(fighter.figure, fighter.side, head, isTome, room?.backdrop === 'hall') : undefined;
+      const palierVisual = illustration || isTome ? palierArt.make(fighter.figure, fighter.side, head, isTome, authoredBackdrop) : undefined;
       if (palierVisual) root.add(palierVisual.card);
       root.rotation.y = fighter.side === 'ally' ? -.06 : .04;
       root.scale.setScalar(scale);
@@ -405,7 +405,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   resize();
   function receiveHit(id: string) {
     const rig = figures.get(id);
-    if (!idle || !rig || room?.backdrop !== 'hall') return;
+    if (!idle || !rig || !authoredBackdrop) return;
     rig.hitAt = performance.now();
     lastRender = Number.NaN;
   }

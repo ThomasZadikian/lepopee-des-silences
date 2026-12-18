@@ -1,12 +1,14 @@
 # Combat illustré · Figures du Palais
 
-Le lot ASTRA **Palais-01-Edene** reste la référence des figurines peintes hors du Hall et du rendu SVG. Les bustes, médaillons et pleins pieds restent réservés aux dialogues, menus, HUD et intertours.
+Le lot ASTRA **Palais-01-Edene** reste la référence des figurines peintes hors du Hall et du Palier, ainsi que du rendu SVG. Les bustes, médaillons et pleins pieds restent réservés aux dialogues, menus, HUD et intertours.
 
-## Hall en WebGL
+## Hall et Palier en WebGL
 
 Dans `src/assets/hall-pixel`, les planches de combat ont 4 × 4 cases de 192 × 144 px, ancrées à (96, 132). Les indices 0 à 3 servent à l’attente, 4 à 11 au geste et 12 à 15 à la réaction. Le contact en case 9 suit la chronologie du sort. Seul un impact de dégâts déclenche la réaction. Chaque instance a ses propres coordonnées UV. Les identités sans planche gardent leur illustration.
 
 Les quatre planches map-* ont 4 × 6 cases de 128 × 128 px, ancrées à (64, 114). Les quatre premières lignes associent repos et marche vers le sud, le sud-est, l’est et le nord. Les deux dernières séparent repos et marche vers le nord-est. Le miroir horizontal complète les huit orientations des héros. Les ennemis sur la carte reprennent les poses d’attente de combat. En mouvement réduit, conserver l’orientation et la pose neutre.
+
+Le Palier réutilise les héros du Hall. Le Copiste aveugle, la Page inachevée et l’Écho de politesse partagent leurs planches entre exploration et combat. Conserver les hauteurs de carte de 1,85, 1,25 et 2,10 unités. Le Tome Ouvert garde son pupitre, ses feuillets mobiles, son encre et son masque de ciblage. Le traitement pixel s’applique aux textures dans leurs coordonnées locales, y compris sur les portes en mouvement. Les halos et les ombres restent continus. Le fond des archives reste indépendant du boss.
 
 ## Contrat graphique
 

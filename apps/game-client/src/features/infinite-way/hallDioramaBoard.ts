@@ -96,7 +96,7 @@ export function createHallDioramaBoard(
   texture.generateMipmaps = false;
   const atlasUniforms = { size: { value: new Vector2(...atlasInfo.size as [number, number]) } };
   const sprites = createCharacterSpriteArt(redraw);
-  const pixels = profile.art === 'hall' ? createHallPixelActors(redraw, queueArtFailure) : undefined;
+  const pixels = createHallPixelActors(redraw, queueArtFailure);
 
   const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(orbitKey) ?? widePreset) };
   const orbit: HallDioramaCameraOrbit = { ...goal };
@@ -221,9 +221,10 @@ export function createHallDioramaBoard(
     }
     const size = (spriteSide[figure] ?? 1.16) * profile.spriteScale;
     if (!a) {
-      const illustrated = illustratedActor(id, figure, size);
-      const sprite = illustrated ? undefined
-        : pixels?.make(figure, size * 1.35) ?? sprites.make(figure, size * spriteBody / 64, 'S');
+      const mapHeight = palierArt ? palierEnemyVisual(figure)?.mapHeight : undefined;
+      const pixel = pixels.make(figure, mapHeight ?? size * (palierArt ? 1.08 : 1.35));
+      const illustrated = pixel ? undefined : illustratedActor(id, figure, size);
+      const sprite = illustrated ? undefined : pixel ?? sprites.make(figure, size * spriteBody / 64, 'S');
       if (!illustrated && !sprite) return false;
       const shadow = new Mesh(shadowGeometry, shadowMaterial);
       shadow.rotation.x = -Math.PI / 2;
@@ -381,9 +382,9 @@ export function createHallDioramaBoard(
       if (p.isDefeated) continue;
       const [x, z] = offsets[i]!;
       const figure = battleFigureFor(p.definitionKey, 'ally');
-      const partyX = player.x + x * profile.partySpread * (pixels ? 1.65 : 1);
+      const partyX = player.x + x * profile.partySpread * (palierArt ? 1.28 : 1.65);
       const edge = EXPLORATION_ROOM_FOOTPRINT.width / 2 - .32;
-      const position = { x: pixels ? MathUtils.clamp(partyX, -edge, edge) : partyX, z: Math.min(profile.partyMaxZ, player.z + z) };
+      const position = { x: MathUtils.clamp(partyX, -edge, edge), z: Math.min(profile.partyMaxZ, player.z + z) };
       if (!actorAt(`party:${i}`, figure, position, player.heading))
         objectAt(`party-fallback:${i}`, 'selection', player, .55);
     }
@@ -535,7 +536,7 @@ export function createHallDioramaBoard(
       observer.disconnect();
       document.removeEventListener('visibilitychange', redraw);
       renderer.domElement.removeEventListener('webglcontextlost', lose);
-      scenery.dispose(); pixels?.dispose(); sprites.dispose(); texture.dispose();
+      scenery.dispose(); pixels.dispose(); sprites.dispose(); texture.dispose();
       for (const a of actors.values()) a.illustrated?.dispose();
       localTextures.forEach(value => value.dispose());
       shadowGeometry.dispose(); shadowMaterial.dispose(); haloGeometry.dispose();

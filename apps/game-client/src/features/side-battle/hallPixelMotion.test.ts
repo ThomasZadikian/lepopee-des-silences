@@ -4,7 +4,7 @@ import { createHallPixelActors, hallSector, mapPose } from '../infinite-way/hall
 import { hallCombatFrame, hallCombatSheet } from './hallPixelMotion';
 import { createPalierCombatFigures } from './palierCombatFigures';
 
-describe('Hall pixel art', () => {
+describe('Hall and Palier pixel art', () => {
   it('wraps all eight headings and holds the last view near a seam', () => {
     for (let i = 0; i < 8; i++) {
       expect(hallSector((i - 8) * Math.PI / 4)).toBe(i);
@@ -47,18 +47,34 @@ describe('Hall pixel art', () => {
     expect(dispose).toHaveBeenCalledTimes(4);
   });
 
-  it('only enables animated figures in Hall combat', () => {
+  it('uses the same Palier figures on the map with separate hovering and reduced motion', () => {
+    const load = vi.spyOn(TextureLoader.prototype, 'load').mockImplementation(() => new Texture<HTMLImageElement>());
+    const actors = createHallPixelActors(vi.fn(), vi.fn());
+    try {
+      for (const name of ['copiste-aveugle','page-inachevee','echo-politesse']) {
+        const actor = actors.make(name, 1)!;
+        expect(load).toHaveBeenLastCalledWith(hallCombatSheet(name)?.url, expect.any(Function), undefined, expect.any(Function));
+        actor.animate(0, .5, false, true);
+        expect(actor.card.children[0]!.position.y > .05).toBe(name !== 'copiste-aveugle');
+        actor.animate(0, .5, false, false);
+        expect(actor.card.children[0]!.position.y).toBe(0);
+      }
+      expect(actors.make('tome-ouvert', 1)).toBeUndefined();
+    } finally { actors.dispose(); load.mockRestore(); }
+  });
+
+  it('enables sheets on both authored stages and keeps the default illustration elsewhere', () => {
     const load = vi.spyOn(TextureLoader.prototype, 'load').mockImplementation(() => new Texture<HTMLImageElement>());
     const figures = createPalierCombatFigures(vi.fn());
     try {
-      for (const name of ['mina','thomas','porteur','mane-canon','sentinelle-seuil','veilleur-tapis','veilleur-lanterne','himlit','majordome','porteur-plateau']) {
+      for (const name of ['mina','thomas','porteur','mane-canon','sentinelle-seuil','veilleur-tapis','veilleur-lanterne','himlit','majordome','porteur-plateau','copiste-aveugle','page-inachevee','echo-politesse']) {
         expect(hallCombatSheet(name)?.url).toBeTruthy();
         const figure = figures.make(name, ['mina','thomas','porteur','mane-canon'].includes(name) ? 'ally' : 'enemy', 1, false, true);
         expect(figure?.kind === 'illustration' && figure.setFrame, name).toBeTypeOf('function');
       }
       const other = figures.make('mina','ally',1);
       expect(other?.kind === 'illustration' && other.setFrame).toBeUndefined();
-      expect(hallCombatSheet('copiste-aveugle')).toBeUndefined();
+      expect(hallCombatSheet('tome-ouvert')).toBeUndefined();
     } finally { figures.dispose(); load.mockRestore(); }
   });
 });

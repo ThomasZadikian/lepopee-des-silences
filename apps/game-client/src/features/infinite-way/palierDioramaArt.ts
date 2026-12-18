@@ -4,6 +4,7 @@ import {
   PlaneGeometry, Ray, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
   Vector3, type BufferGeometry, type Camera, type Material, type Object3D, type Texture,
 } from 'three';
+import { palierPixelFinish } from '../side-battle/palierPixelFinish';
 import alcoves from '../../assets/palier/textures/alcoves.png';
 import bench from '../../assets/palier/textures/banquette.png';
 import rightLeaf from '../../assets/palier/textures/battant-d.png';
@@ -93,8 +94,9 @@ function createPalierDioramaArt(
   function card(p: Group, key: MapKey | Texture, x: number, y: number, z: number, w: number, h: number,
     options?: ConstructorParameters<typeof MeshBasicMaterial>[0]) {
     const map = typeof key === 'string' ? maps[key] : key;
-    return add(p, tracked(new PlaneGeometry(w, h),
-      new MeshBasicMaterial({ map, side: DoubleSide, alphaTest: .28, ...options })), x, y, z);
+    const material = new MeshBasicMaterial({ map, side: DoubleSide, alphaTest: .28, ...options });
+    if (typeof key === 'string') palierPixelFinish(material, w * 32, h * 32);
+    return add(p, tracked(new PlaneGeometry(w, h), material), x, y, z);
   }
   function ground(p: Group, key: MapKey | Texture, x: number, y: number, z: number, w: number, d: number,
     options?: ConstructorParameters<typeof MeshBasicMaterial>[0]) {

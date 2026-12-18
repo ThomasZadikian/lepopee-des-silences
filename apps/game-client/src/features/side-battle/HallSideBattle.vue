@@ -923,7 +923,7 @@ function releaseScene() {
 
 // This event fires once per actual impact, including sequential and reflected hits.
 watch(live.impactFeedback, feedback => {
-  if (!motionEnabled.value || !sharedHall.value || !feedback) return;
+  if (!motionEnabled.value || !(sharedHall.value || sharedPalier.value) || !feedback) return;
   for (const target of feedback.targets) {
     if (target.labels.some(label => label.kind === 'damage')) scene?.receiveHit?.(target.targetId);
   }
@@ -1438,7 +1438,7 @@ onBeforeUnmount(() => {
   background:#080609;
 }
 .stage[data-room-art='palier-archives']::after { display:none }
-.palier-battle-backdrop { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+.palier-battle-backdrop { image-rendering:pixelated; position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
 .side-battle:not(.still) .silhouette:not(.pose-active) [data-illustration-idle='flutter'] {
   animation:palier-flutter 2.8s ease-in-out infinite;
 }
