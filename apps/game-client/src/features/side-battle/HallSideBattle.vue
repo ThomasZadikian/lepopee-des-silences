@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import PaintedFxLayer from './PaintedFxLayer.vue';
+import MinaSuspendedTargets from './MinaSuspendedTargets.vue';
+import { isTimeSuspended } from './minaTimeSuspension';
+import PaintedPorteurTrace from './PaintedPorteurTrace.vue';
+import { porteurFlow } from './paintedPorteurFlow';
 import { usePaintedBattleFx } from './usePaintedBattleFx';
 import { followsInterposingGuard } from './guardSignature';
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useId, watch } from 'vue';
@@ -415,6 +419,13 @@ const painted = usePaintedBattleFx({
   motion: () => motionEnabled.value,
   canPaint: () => !entering.value && !verdict.value,
 });
+const paintedPorteur = computed(() => {
+  if (!motionEnabled.value || !resolvingAction.value || entering.value || verdict.value) return;
+  const flow = porteurFlow(live.paintedBeat?.value);
+  return flow && painted.assetsReady([flow.asset]) ? flow : undefined;
+});
+const paintedPorteurTracks = computed(() => painted.motes.value.filter(track =>
+  !(paintedPorteur.value && track.module === 'jump' && track.source === paintedPorteur.value.actor)));
 const paintedOnFloor = computed(() => hasScene.value && (sharedPalier.value || illustratedHall.value));
 const paintedPendingRanks = computed(() => new Set(painted.ready.value.filter(track => track.loop && track.rank)
   .flatMap(track => track.rank ? [track.rank] : [])));
@@ -430,7 +441,7 @@ const paintedOrdinaryContact = (id: string) => painted.replaces('impact', id, [
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
-  if (paintedCast.value || !cue || !motion || cue.reading || cue.porteurArt || cue.plateauArt || cue.mannequinArt || cue.nativeStrikeArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath' || effect.kind === 'sentinel-windup')) return;
+  if (paintedPorteur.value || paintedCast.value || !cue || !motion || cue.reading || cue.porteurArt || cue.plateauArt || cue.mannequinArt || cue.nativeStrikeArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath' || effect.kind === 'sentinel-windup')) return;
   // Service and the bow belong to the caster; only the recorded impact draws a motif on a recipient.
   const sourceGesture = motion === 'guard' || motion === 'butler-bow' || motion === 'butler-tea';
   const source = points.value[cue.actor], target = points.value[sourceGesture ? cue.actor : cue.target];
@@ -478,6 +489,13 @@ const plateauFlight = computed(() => {
   if (!source || !target) return;
   return { source, target, variant: art.variant, duration: cue.timing?.contactMs ?? motionContactMs(cue.motion) };
 });
+const plateauRebound = computed(() => {
+  const cue = live.paintedBeat?.value?.trayRebound;
+  if (!cue || !motionEnabled.value || painted.replaces('cast', cue.to, ['tray'])) return;
+  const source = fallback.value[cue.from], target = fallback.value[cue.to];
+  if (!source || !target) return;
+  return { source, target, delay: cue.delay, duration: cue.duration, shorten: cue.shorten };
+});
 const plateauContacts = computed(() => {
   const cue = livePose.value;
   const art = cue?.plateauArt;
@@ -487,11 +505,8 @@ const plateauContacts = computed(() => {
     const target = fallback.value[impact.targetId];
     if (!target) return [];
     const landed = art.contactIds.includes(impact.targetId);
-    const continuation = art.secondaryId === impact.targetId;
-    if (!landed && !continuation) return [];
-    const source = continuation ? fallback.value[art.primaryId] : undefined;
-    return [{ key: `${feedback.id}:${impact.targetId}`, props: { landed, continuation, source, target,
-      variant: art.variant, rebound: continuation && art.contactIds.includes(art.primaryId), duration: 620 } }];
+    if (!landed) return [];
+    return [{ key: `${feedback.id}:${impact.targetId}`, props: { landed, target, variant: art.variant, duration: 620 } }];
   });
 });
 const nativeWindup = computed(() => {
@@ -563,6 +578,9 @@ const tamedFrenzy = (fighter: Fighter) => fighter.side === 'ally' && (fighter.le
   && fighter.counterGuardPrimed && fighter.otherEffects?.some(effect => effect.key === frenzyEffectKey);
 const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).flatMap(cue => {
   if (painted.replacesCue(cue)) return [];
+  // Keep the existing readout dwell, but do not superimpose a generic cage on
+  // Mina's range buff or on the target-specific stopped clock motifs.
+  if (cue.kind === 'skill-art' && live.talentStageCues?.value?.some(effect => effect.kind === 'the-world')) return [];
   // Keep the generic cue's existing replay hold and ground footprint, but don't
   // draw its tray icon on top of the authored, target-synced artwork.
   if (livePose.value?.plateauArt && cue.kind === 'skill-art' && cue.variant === 'tray') return [];
@@ -584,14 +602,14 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
 const castFootprint = computed(() => {
   const cue = livePose.value;
   if (paintedCast.value || !cue?.spellFootprint || cue.flurryChain === 'middle' || cue.flurryChain === 'closing' || cue.riposteChain === 'closing') return;
-  if (live.talentStageCues?.value?.some(effect => effect.kind === 'judgement')) return;
+  if (live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world')) return;
   const tone = cue.spellFootprint;
   const projection = projectSpellFootprint(battle.value.fighters, aspect.value, cue.actor, spellFootprintStyle[tone].shape, 1.15, illustratedRoom);
   if (projection) return { tone, projection, duration: (cue.timing?.contactMs ?? 450) + 145 };
 });
 const impactFootprints = computed(() => {
   const feedback = live.impactFeedback.value;
-  if (!feedback) return [];
+  if (!feedback || live.talentStageCues?.value?.some(effect => effect.kind === 'the-world')) return [];
   const cue = livePose.value;
   return feedback.targets.flatMap(impact => {
     if (paintedOrdinaryContact(impact.targetId)) return [];
@@ -714,6 +732,10 @@ const actionBanner = computed(() => {
   };
   if (resolvingAction.value && livePose.value) {
     const pose = livePose.value;
+    // The first result of a room-wide cast is not an aim reticle.
+    if (live.paintedBeat?.value?.event.skillKey === 'skill.mane.judgement') return {
+      actor: journalFighterName(battle.value.fighters, pose.actor), title: 'Jugement · Toute l’arène',
+    };
     // The replay carries the authored technique label; remove only the actor prefix.
     const separator = pose.message.indexOf(' · ');
     const title = separator >= 0 ? pose.message.slice(separator + 3).split(' · ')[0] : pose.message;
@@ -1180,6 +1202,7 @@ onBeforeUnmount(() => {
           :data-butler="fighter.figure === 'majordome' || undefined"
           :data-boss="fighter.figure === 'grand-mannequin' && !!fighter.hp || undefined"
           :data-spinning="livePose?.actor === fighter.id && livePose.motion?.startsWith('spin') || undefined"
+          :data-time-still="isTimeSuspended(fighter) || undefined"
           :data-rear-protected="hasRearProtectionAura(fighter) || undefined"
           :data-protection-aura="hasAllyProtectionAura(fighter) || undefined"
           :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, ...figureSize(fighter),
@@ -1229,6 +1252,8 @@ onBeforeUnmount(() => {
         phase="impact" v-bind="impact.props" :animated="motionEnabled" />
       <PlateauSignatureVfx v-if="plateauFlight && !paintedCast" :key="`tray-flight-${poseSerial}`" phase="cast"
         v-bind="plateauFlight" :animated="motionEnabled" />
+      <PlateauSignatureVfx v-if="plateauRebound" :key="`tray-rebound-${poseSerial}`" phase="cast"
+        variant="grand" rebound v-bind="plateauRebound" :animated="motionEnabled" />
       <PlateauSignatureVfx v-for="impact in plateauContacts.filter(contact => !paintedOrdinaryContact(contact.key.slice(contact.key.indexOf(':') + 1)))" :key="`tray-impact-${impact.key}`" phase="impact"
         v-bind="impact.props" :animated="motionEnabled" />
       <WatcherLanternVfx v-if="watcherLantern && !paintedCast" :key="`lantern-${poseSerial}`" phase="flight"
@@ -1236,8 +1261,8 @@ onBeforeUnmount(() => {
       <WatcherLanternVfx v-for="burn in watcherBurns" :key="`lantern-burn-${burn.id}`" phase="burn"
         :data-watcher-burn="burn.id" :target="burn.target" :animated="motionEnabled" />
       <StandProudApparition v-if="standProud && !paintedApparition" :key="`stand-${poseSerial}`" v-bind="standProud" :animated="motionEnabled" />
-      <PorteurSpellArtwork v-if="porteurArt" :key="`porteur-art-${poseSerial}`" v-bind="porteurArt" :animated="motionEnabled" />
-      <PorteurSpellArtwork v-for="impact in porteurRankContacts.filter(contact => !paintedOrdinaryContact(contact.key.slice(contact.key.indexOf(':') + 1)))" :key="`porteur-impact-${impact.key}`"
+      <PorteurSpellArtwork v-if="porteurArt && !paintedPorteur" :key="`porteur-art-${poseSerial}`" v-bind="porteurArt" :animated="motionEnabled" />
+      <PorteurSpellArtwork v-for="impact in (paintedPorteur ? [] : porteurRankContacts).filter(contact => !paintedOrdinaryContact(contact.key.slice(contact.key.indexOf(':') + 1)))" :key="`porteur-impact-${impact.key}`"
         variant="rank-bond" :point="impact.point" :contacts="[impact.point]" :duration="620"
         impact-only :animated="motionEnabled" />
       <CombatMotionTrace v-if="trace" :key="poseSerial" v-bind="trace" :animated="motionEnabled && livePose?.standProud !== 'gold-guard'" />
@@ -1245,10 +1270,11 @@ onBeforeUnmount(() => {
         v-bind="castFootprint" phase="cast" :animated="motionEnabled" />
       <BattleSpellFootprint v-for="mark in impactFootprints" :key="mark.key"
         :projection="mark.projection" :tone="mark.tone" :duration="mark.duration" phase="contact" :animated="motionEnabled" />
-      <PaintedFxLayer front :tracks="painted.motes.value" :points="points"
+      <PaintedPorteurTrace v-if="paintedPorteur" :key="paintedPorteur.id" :flow="paintedPorteur" :stable="fallback" :live="points" />
+      <PaintedFxLayer front :tracks="paintedPorteurTracks" :points="points"
         :width="arenaSize.width" :height="arenaSize.height" :motion="motionEnabled" />
-      <BattleTalentStageEffect v-for="item in talentStageEffects" :key="item.cue.id" v-bind="item" :animated="motionEnabled"
-        :painted-clock="item.cue.kind === 'the-world' && painted.replaces('cast',undefined,['clock'])"  />
+      <MinaSuspendedTargets v-if="!entering && !verdict" :fighters="battle.fighters" :points="points" :animated="motionEnabled" />
+      <BattleTalentStageEffect v-for="item in talentStageEffects" :key="item.cue.id" v-bind="item" :animated="motionEnabled" />
       <span class="enemy-threat-announcer" aria-live="polite">{{ !announcement && enemyThreatLabels.length
         ? `Cible${enemyThreatLabels.length === 1 ? '' : 's'} : ${enemyThreatLabels.join(', ')}` : '' }}</span>
       <svg v-if="threatPath" class="trajectory" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -1607,6 +1633,9 @@ onBeforeUnmount(() => {
 }
 .side-battle:not(.still) .silhouette:not(.pose-active) [data-illustration-idle='drift'] {
   animation:palier-drift 4.1s ease-in-out infinite;
+}
+.side-battle:not(.still) .silhouette[data-time-still] :is([data-illustration-idle], .joint-cloth, .joint-gesture) {
+  animation-play-state:paused;
 }
 @keyframes palier-flutter { 30% { translate:0 -4px; } 64% { translate:0 -1px; } 80% { translate:0 -3px; } }
 @keyframes palier-drift { 50% { translate:2px -2px; } }

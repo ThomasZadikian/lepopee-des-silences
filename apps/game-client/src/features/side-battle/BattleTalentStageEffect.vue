@@ -15,6 +15,7 @@ import BattleReadingTrace from './BattleReadingTrace.vue';
 import ThomasTechniqueFx from './ThomasTechniqueFx.vue';
 import ManeSpellSignature from './ManeSpellSignature.vue';
 import MinaSignatureImpact from './MinaSignatureImpact.vue';
+import MinaTimeSuspension from './MinaTimeSuspension.vue';
 import TeaItemSignature from './TeaItemSignature.vue';
 import HeroicSurvivalFx from './HeroicSurvivalFx.vue';
 import ReflectiveReactionFx from './ReflectiveReactionFx.vue';
@@ -26,7 +27,6 @@ const props = defineProps<{
   cue: TalentStageCue;
   point: BattleAnchors[string];
   animated: boolean;
-  paintedClock?: boolean;
   row?: BattleAnchors[string][];
   trailFrom?: BattleAnchors[string];
   groundWave?: GroundWave;
@@ -65,7 +65,6 @@ const embers = Array.from({ length: 11 }, (_, i) => {
   return { angle: angle * 180 / Math.PI, ray: 15 + (i * 3) % 22,
     x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
 });
-const clockMarks = Array.from({ length: 12 }, (_, i) => i * 30);
 const slabs = [
   { path: 'M-98 5-84-12-52-14-58 5Z', x: -67, y: -7, turn: -38 },
   { path: 'M56 5 52-14 84-12 98 5Z', x: 60, y: -32, turn: 28 },
@@ -136,23 +135,8 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
     <BattleGroundWave v-else-if="cue.kind === 'judgement' && groundWave" :geometry="groundWave"
       :duration="talentStageDuration(cue)" :animated="animated" />
 
-    <template v-else-if="cue.kind === 'the-world'">
-      <span class="time-wash" />
-      <svg class="room-geometry time-geometry" viewBox="0 0 1000 600" preserveAspectRatio="none">
-        <path class="time-band time-band-a" d="M-50 114C173-22 283 290 522 179S821 48 1040 196L1040 221C826 67 749 88 526 206S199 15-50 143Z" />
-        <path class="time-band time-band-b" d="M-50 360C173 205 283 572 522 456S821 330 1040 476L1040 505C826 351 749 363 526 484S199 247-50 406Z" />
-        <g :transform="`translate(${point.groundX * 10} ${point.feet * 6})`">
-          <g v-if="!paintedClock" class="time-dial">
-            <ellipse rx="156" ry="111" />
-            <ellipse rx="129" ry="92" />
-            <g transform="scale(1 .72)">
-              <path v-for="angle in clockMarks" :key="angle" d="M0-156v14" :transform="`rotate(${angle})`" />
-              <path class="time-hand" d="M0-110V0l61 39M-4 0h8M0-4v8" />
-            </g>
-          </g>
-        </g>
-      </svg>
-    </template>
+    <MinaTimeSuspension v-else-if="cue.kind === 'the-world'" :point="point" :duration="talentStageDuration(cue)"
+      :animated="animated" />
 
     <HeroicSurvivalFx v-else-if="cue.kind === 'heroic-accent'
       && (cue.variant === 'HeroicLastBreath' || cue.variant === 'HeroicSecondWind')"
@@ -284,7 +268,7 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 .ember-step:nth-of-type(even) { fill:#ff859f; }
 .talent-stage-fx[data-fx-variant='spread'] .bomb-wave { stroke:#ffc878; }
 .talent-stage-fx[data-fx-variant='miniature'] .bomb-wave { stroke:#e7adff; stroke-width:4; }
-.bomb-core,.bomb-wave,.bomb-smoke,.time-dial {
+.bomb-core,.bomb-wave,.bomb-smoke {
   transform-box:fill-box;
   transform-origin:center;
 }
@@ -297,19 +281,6 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 @keyframes blast-smoke { 0% { opacity:.3; scale:.3; } 35% { opacity:.76; scale:.88; } 100% { opacity:0; scale:1.16; } }
 @keyframes blast-wave { 0% { opacity:.84; scale:.16; } 43% { opacity:1; } 100% { opacity:0; scale:1.15; } }
 @keyframes blast-ember { 0% { opacity:0; transform:translate(0,0) scale(.5); } 16% { opacity:1; } 65% { opacity:.66; } 100% { opacity:0; transform:translate(var(--dx),var(--dy)) scale(.55); } }
-
-.time-wash { position:absolute; inset:0; background:radial-gradient(ellipse at var(--fx-x) var(--fx-feet), #e5dcff26 0,#4755a458 47%,#17112b94 100%); }
-.time-band { fill:#b4adf2; opacity:.22; }
-.time-dial { fill:none; stroke:#d4cbff; stroke-width:2.5; opacity:.75; }
-.time-dial ellipse:nth-child(2) { stroke:#927faa; stroke-dasharray:4 9; }
-.time-hand { stroke:#fff1b6; stroke-width:4; stroke-linecap:round; }
-.animated .time-wash { animation:world-wash var(--fx-duration) ease-in-out both; }
-.animated .time-band-a { animation:world-band var(--fx-duration) ease-in-out both; }
-.animated .time-band-b { animation:world-band var(--fx-duration) ease-in-out reverse both; }
-.animated .time-dial { animation:world-dial var(--fx-duration) ease-out both; }
-@keyframes world-wash { 0%,100% { opacity:0; } 36%,73% { opacity:1; } }
-@keyframes world-band { 0%,100% { opacity:0; transform:translate(-16%,-19%) skewY(-11deg); } 52%,74% { opacity:.29; transform:translate(0,0) skewY(0); } }
-@keyframes world-dial { 0% { opacity:0; transform:rotate(-30deg) scale(.42); } 52%,78% { opacity:.85; transform:rotate(0) scale(1.15); } 100% { opacity:0; transform:rotate(0) scale(1.23); } }
 
 .minor-glyph {
   position:absolute; width:calc(clamp(35px,5%,76px) * var(--fx-depth)); left:var(--fx-x); top:var(--fx-center); transform:translate(-50%,-50%);

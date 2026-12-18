@@ -2,6 +2,7 @@ import manifest from '../../assets/combat-fx/manifest.json';
 
 export type PaintedFxModule = {
   file: string;
+  color?: string;
   phase: 'cast' | 'travel' | 'impact' | 'hold' | 'release' | 'ground';
   layer: 'ground' | 'mid' | 'foreground';
   mode: string;

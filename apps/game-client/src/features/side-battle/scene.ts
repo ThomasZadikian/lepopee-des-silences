@@ -16,6 +16,7 @@ import { palierEnemyVisual, TOME_FIGURE } from './palierCombatArt';
 import { palierTomeDuration } from './palierTome';
 import { createFigureTone } from './figureTone';
 import { battleFigureMetrics } from './battleArtRegistry';
+import { createSuspensionClock } from './minaTimeSuspension';
 import { hasAllyProtectionAura, type Battle, type BattlePose, type Fighter } from './battle';
 import { createRearProtectionOutline } from './rearProtectionOutline';
 import { createSentinelFloorCracks } from './sentinelFloorCrack';
@@ -221,6 +222,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   host.appendChild(canvas);
   observer.observe(host);
 
+  const suspensionClock = createSuspensionClock();
   function pose(now: number, motion: boolean) {
     const opening = motion && openingAt !== null ? now - openingAt : null;
     const active = motion && opening === null ? action : undefined;
@@ -260,8 +262,9 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const isAttacking = !!offsets && fighter.id === source?.id && !active?.action.standProud;
       const isTarget = !!offsets && fighter.id === target?.id && fighter.id !== source?.id;
       const direction = fighter.side === 'enemy' ? -1 : 1;
+      const idleNow = suspensionClock.at(fighter, now);
       const waiting = motion && idle && opening === null && fighter.hp
-        ? idlePose(fighter.id, now / 1000 + index * .37) : { lean: 0, cloth: 0, gesture: 0 };
+        ? idlePose(fighter.id, idleNow / 1000 + index * .37) : { lean: 0, cloth: 0, gesture: 0 };
       const swing = isAttacking ? offsets.swing : 0;
       const hit = isTarget ? offsets.recoil : 0;
       const step = isAttacking ? offsets.x : 0;
@@ -288,7 +291,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       if (rig.palierVisual) {
         syncSprite(rig);
         rig.palierVisual.card.rotation.y = -rig.root.rotation.y;
-        const t = now / 1000 + index * .43;
+        const t = idleNow / 1000 + index * .43;
         const idle = motion && opening === null && !!fighter.hp && !isAttacking && !isTarget;
         const mode = idle && rig.palierVisual.kind === 'illustration'
           ? fighterIllustration(fighter)?.idle : undefined;
@@ -347,6 +350,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     if (!motion || hideSubjects || !fighters.length) movingFormation = undefined;
     else if (rosterChanged) movingFormation = formationMotion(fighters, battle.fighters, now, movingFormation);
     fighters = battle.fighters;
+    suspensionClock.retain(fighters);
     // A replacement may remove its predecessor from the latest snapshot.
     const rosterIds = new Set(fighters.map(fighter => fighter.id));
     for (const [id, rig] of figures) {

@@ -37,12 +37,12 @@ type Anchor = BattleAnchors[string];
 export const trayChest = (anchor: Anchor) =>
   ({ x: anchor.x * 10, y: (anchor.y * .57 + anchor.feet * .43) * 6 });
 export const trayDepth = (anchor: Anchor) => Math.min(1.34, Math.max(.72, anchor.fxScale ?? 1));
-export function trayFlight(source: Anchor, target: Anchor, rebound = false) {
+export function trayFlight(source: Anchor, target: Anchor, rebound = false, shorten = false) {
   const from = trayChest(source), to = trayChest(target);
   const direction = to.x > from.x ? 1 : -1;
   const span = Math.hypot(to.x - from.x, to.y - from.y);
   const arc = Math.min(rebound ? 72 : 54, span * (rebound ? .5 : .16));
-  const stops = [0, .25, .5, .75, 1].map(t => ({
+  const stops = [0, .25, .5, .75, 1].map(p => p * (shorten ? .79 : 1)).map(t => ({
     x: from.x + (to.x - from.x) * t,
     y: from.y + (to.y - from.y) * t - arc * 4 * (1 - t) * t,
   }));

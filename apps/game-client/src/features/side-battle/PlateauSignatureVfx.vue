@@ -14,10 +14,12 @@ const props = withDefaults(defineProps<{
   continuation?: boolean;
   rebound?: boolean;
   landed?: boolean;
+  delay?: number;
+  shorten?: boolean;
 }>(), { landed: false });
 const travel = computed(() => props.source && props.source !== props.target &&
   (props.continuation || (props.phase === 'cast' && !['step', 'revers'].includes(props.variant)))
-  ? trayFlight(props.source, props.target, props.rebound) : undefined);
+  ? trayFlight(props.source, props.target, props.rebound, props.shorten) : undefined);
 const local = computed(() => {
   const p = props.phase === 'cast' ? props.source ?? props.target : props.target;
   const { x, y } = trayChest(p);
@@ -28,7 +30,7 @@ const style = computed(() => ({
   ...Object.fromEntries((travel.value?.stops ?? []).map(({ x, y }, i) => [`--stop-${i}`, `${x}px,${y}px`])),
   '--start-size': props.source ? trayDepth(props.source) : 1,
   '--end-size': trayDepth(props.target), '--dir': travel.value?.direction ?? -1,
-  '--flight': `${elapsed.value}ms`, '--impact-delay': `${props.continuation ? elapsed.value : 0}ms`,
+  '--departure': `${props.delay ?? 0}ms`, '--flight': `${elapsed.value}ms`, '--impact-delay': `${props.continuation ? elapsed.value : 0}ms`,
   '--impact-life': `${Math.max(120, props.duration - (props.continuation ? elapsed.value : 0))}ms`,
 }));
 const sparks = Array.from({ length: 7 }, (_, i) => {
@@ -96,7 +98,7 @@ const sparks = Array.from({ length: 7 }, (_, i) => {
 .tray-spark { fill:#ffda8b; }
 .tray-flight { display:none; }
 @media (prefers-reduced-motion:no-preference) {
-  .plateau-signature--animated .tray-flight { display:inline; animation:tray-flight var(--flight) linear both; }
+  .plateau-signature--animated .tray-flight { display:inline; animation:tray-flight var(--flight) linear var(--departure) both; }
   .plateau-signature--animated .tray-static { display:none; }
   .plateau-signature--animated .tray-orbit { animation:tray-spin var(--flight) linear both; }
   .plateau-signature--animated[data-plateau-signature='renverse'] .tray-metal { animation:tray-wobble var(--flight) linear both; }
@@ -106,7 +108,7 @@ const sparks = Array.from({ length: 7 }, (_, i) => {
   .plateau-signature--animated .tray-spark { animation:tray-spark var(--impact-life) ease-out var(--impact-delay) both; }
 }
 @keyframes tray-flight {
-  0% { transform:translate(var(--stop-0)) scale(var(--start-size)); opacity:.8; }
+  0% { transform:translate(var(--stop-0)) scale(var(--start-size)); opacity:0; }
   25% { transform:translate(var(--stop-1)) scale(calc((3 * var(--start-size) + var(--end-size)) / 4)); opacity:1; }
   50% { transform:translate(var(--stop-2)) scale(calc((var(--start-size) + var(--end-size)) / 2)); }
   75% { transform:translate(var(--stop-3)) scale(calc((var(--start-size) + 3 * var(--end-size)) / 4)); }

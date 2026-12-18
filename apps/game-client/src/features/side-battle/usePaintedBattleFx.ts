@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, shallowRef, watch, type Ref } from 'vue';
+import { finishContacts } from './paintedMotion';
 import type { Fighter } from './battle';
 import { sealedRankArt } from './paintedGroundFx';
 import { createPaintedAtlasCache, paintedLayers, paintedModule, paintedPreloadLayers } from './paintedFxCatalog';
@@ -78,19 +79,33 @@ export function usePaintedBattleFx(input: {
   watch(preloadSignature, keys => {
     if (!enabled) return;
     for (const id of new Set([
-      ...[...keys].flatMap(paintedPreloadLayers), 'bear','help','goldbear','tiny','small','pink','mint',
+      ...[...keys].flatMap(paintedPreloadLayers), 'bear','help','goldbear','tiny','small','pink','mint','cage','violet','bless','burn','wings',
       'big','medium','call','bud','wave','lily','ruby','book','letters','scan','confirm','portal','crack','gatehold',
       'fault','gatefault','quake','rock','slide','hit','blade','staff','punch','claws','catch','dodge','grace',
+      'arc','back','finish','ember','land','arrow','bolt','fire','quill','paper','prism',
     ])) cache.load(id);
   }, { immediate:true });
   watch(layers, tracks => { for (const track of tracks) cache.load(track.module); }, { immediate:true });
   onBeforeUnmount(() => cache.dispose());
   const ready = computed(() => {
     revision.value;
-    return layers.value.filter(track => cache.ready(track.module));
+    // Treat the paired reading art atomically: a missing book or glyph atlas
+    // leaves the SVG reading trace available instead of showing a half effect.
+    return layers.value.filter(track => cache.ready(track.module)
+      && (!(track.readingPacket || track.readingBook) || cache.ready('letters') && cache.ready('book'))
+      && ((track.minaState !== 'lattice' && track.minaState !== 'lattice-floor') || cache.ready('cage') && cache.ready('violet')));
   });
-  const motes = computed(() => ready.value.filter(track => paintedModule(track.module)?.layer === 'foreground'));
-  const below = computed(() => ready.value.filter(track => paintedModule(track.module)?.layer !== 'foreground'));
+  const visible = computed<readonly PaintedTrack[]>((previous) => {
+    const beat = input.beat?.value;
+    if (!beat || !input.motion() || !input.canPaint()) return ready.value;
+    return finishContacts(ready.value, previous ?? [], beat.id, performance.now());
+  });
+  const motes = computed(() => visible.value.filter(track => paintedModule(track.module)?.layer === 'foreground'));
+  const below = computed(() => {
+    const low = visible.value.filter(track => paintedModule(track.module)?.layer !== 'foreground');
+    const ground = (track: PaintedTrack) => paintedModule(track.module)?.layer === 'ground';
+    return [...low.filter(ground), ...low.filter(track => !ground(track))];
+  });
   const replaces = (phase: PaintedTrack['phase'], target?: string, only?: readonly string[]) =>
     ready.value.some(track => track.phase === phase && (!target || track.target === target) && (!only || only.includes(track.module)));
   const replacesCue = (cue: TalentStageCue) =>
@@ -99,5 +114,9 @@ export function usePaintedBattleFx(input: {
       || (cue.kind === 'tea-item-cast' && replaces('cast',undefined,['tea']))
       || (cue.kind === 'mina-signature' && cue.variant === 'echo-armed' && replaces('status',cue.anchorId,['tiny']))
       || (['skill-art','glyph','mina-signature','hall-signature','training-signature'].includes(cue.kind) && replaces('impact',cue.anchorId));
-  return { motes, below, ready, replaces, replacesCue };
+  function assetsReady(ids: readonly string[]) {
+    revision.value;
+    return enabled && ids.every(id=>cache.ready(id));
+  }
+  return { motes, below, ready, replaces, replacesCue, assetsReady };
 }
