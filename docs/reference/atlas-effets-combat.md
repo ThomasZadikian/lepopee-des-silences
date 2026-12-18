@@ -61,6 +61,12 @@ Les sept WebP de `src/assets/combat-fx/signatures` complètent les planches. Le 
 - Temps dérobé superpose le cadran peint de la planche de Mina et ses deux aiguilles indépendantes. La course des aiguilles s’arrête au contact de la technique. Le voile bleu se dissipe séparément des effets individuels, qui dépendent de l’état de paralysie transmis par le moteur.
 - Dernière Porte projette deux battants sur chaque rang de `sentinelSeal.ranks`. La largeur s’adapte à la perspective et le rang sûr reste libre. Au déclenchement, seuls les rangs de `groundRanks` se fendent, même vides. Les impacts individuels suivent les résultats successifs. Le Sceau du Seuil à un rang conserve sa fissure.
 
+## Stabilité entre les traversées
+
+Le préchargement et la lecture utilisent la même clé de présentation (`combatAnimationKey.ts`). Conserver la clé du sort lors des améliorations de puissance, de portée ou de nombre de cibles. Déclarer explicitement les variantes visuelles et les alias. Les phases distinctes comme `.release` gardent leur identité. Le journal conserve les données du serveur.
+
+Avant le lancement, le client réessaie les ressources en erreur et attend jusqu’à 650 ms les illustrations manquantes. Les calques de lancement et d’impact disponibles sont figés pour l’action. Une illustration en retard devient utilisable au lancer suivant. Les effets persistants gardent leur propre cycle.
+
 ## Ajouter une recette
 
 Associer un identifiant exact du moteur à une variante dans `paintedHeroFx.ts` ou

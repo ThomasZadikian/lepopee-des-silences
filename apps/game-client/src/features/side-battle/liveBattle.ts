@@ -1,3 +1,4 @@
+import { animationEvent } from './combatAnimationKey';
 import type { PaintedBeat } from './paintedFxTracks';
 import { planTrayRebound, type TrayRebound } from './paintedTrayFlight';
 import { combatHudLeadMs, combatHudTailMs } from './combatHudTiming';
@@ -581,7 +582,8 @@ const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', l
 
 export const turnPresentationMs = 2000;
 
-export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false, animateHud = () => false) {
+export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false, animateHud = () => false,
+  prepareAnimation?: (event: TacticalCombatEventDto) => Promise<void> | undefined) {
   const store = useTacticalCombatStore();
   const runs = useRunStore();
   const replay = shallowRef<Snapshot | null>(null);
@@ -802,7 +804,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       }
       replay.value = before;
       let interposed: NonNullable<Battle['last']>['interpose'];
-      for (const [index, event] of batch.events.entries()) {
+      // Normalize only the presentation copy. The server log remains untouched.
+      const presentation = batch.events.map(animationEvent);
+      for (const [index, event] of presentation.entries()) {
         const previous: Snapshot = replay.value ?? before;
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
         if (!actor) continue;
@@ -881,17 +885,22 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           }
           continue;
         }
+        if (motionEnabled() && (event.kind === 'Skill' || event.kind === 'Item')) {
+          const pending = prepareAnimation?.(event);
+          if (pending) await pending;
+          if (cancelled) return;
+        }
         const redirect = event.allyRedirects?.find(item => item.kind === 'CounterGuard');
         const isFirstRiposte = event.skillKey === counterGuardRiposteKey || event.skillKey === delayedRiposteKey || event.skillKey === lastOathRiposteKey;
         const isRiposte = isFirstRiposte || event.skillKey === secondRiposteKey;
-        const nextEvent = batch.events[index + 1];
+        const nextEvent = presentation[index + 1];
         const butlerCall = isButlerCall(event, butlerId);
         const spinning = event.visual === 'spin' || event.visual === 'spin-hit' || event.visual === 'spin-last';
         const spinFollows = spinning && nextEvent?.skillKey === event.skillKey && nextEvent.actorId === actor.id;
         const targetId = eventTarget(event);
         const forcedPull = watcherPull(event);
         const rapid = event.skillKey === rafaleSkillKey;
-        const previousEvent = batch.events[index - 1];
+        const previousEvent = presentation[index - 1];
         const rapidContinues = rapid && previousEvent?.skillKey === event.skillKey && previousEvent.actorId === actor.id
           && eventTarget(previousEvent) === targetId;
         const rapidFollows = rapid && nextEvent?.skillKey === rafaleSkillKey && nextEvent.actorId === actor.id
@@ -947,7 +956,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : motionTiming(motion, isSpell, animatedMotion && event.kind === 'Skill');
         const leadMs = animatedMotion ? timing.contactMs : rapid ? motionContactMs(motion) : castLeadMs;
         const flurryChain = rapidFollows ? rapidContinues ? 'middle' : 'opening' : rapidContinues ? 'closing' : undefined;
-        const firstRapid = batch.events[index - 2];
+        const firstRapid = presentation[index - 2];
         const porteurArt = porteurMotionArt(event, !rapidContinues ? 0
           : firstRapid?.skillKey === rafaleSkillKey && firstRapid.actorId === actor.id
             && eventTarget(firstRapid) === targetId ? 2 : 1);
