@@ -2,7 +2,7 @@ import { paintedModule } from './paintedFxCatalog';
 import type { PaintedBeat, PaintedTrack } from './paintedFxTracks';
 import type { BattleAnchors } from './formation';
 
-type Motif = 'lantern' | 'bastion' | 'embrace' | 'compass' | 'vigil' | 'expose'
+type Motif = 'echo-jab' | 'index-prism' | 'lantern' | 'bastion' | 'embrace' | 'compass' | 'vigil' | 'expose'
   | 'thread' | 'eclipse' | 'petals' | 'embers' | 'sparks' | 'summon';
 export type InkStroke = {
   id: string; motif: Motif; actor: string; target: string;
@@ -25,6 +25,10 @@ export function palaceInk(beat: PaintedBeat, tracks: readonly PaintedTrack[]): I
   const stroke = (motif: Motif, target: string, color: string, at: number, duration: number) => {
     strokes.push({ id: [beat.id, motif, target, at].join(':'), actor: pose.actor, target, motif, color, start: at, duration });
   };
+  if (pose.basicSignature) {
+    const motif = pose.basicSignature === 'mina' ? 'echo-jab' : 'index-prism';
+    stroke(motif, pose.target, motif === 'echo-jab' ? '#fa77c8' : '#50edff', start, lead + 275);
+  }
   if (pose.lanternStrike) stroke('lantern', pose.target, '#ffb34e', start, lead);
   if (key === 'skill.porteur.counter-guard') stroke('bastion', pose.actor, '#ffbd58', start, lead + 490);
   if (key === 'skill.thomas.tactical-alert') stroke('compass', pose.actor, '#65e5ef', start, lead + 230);

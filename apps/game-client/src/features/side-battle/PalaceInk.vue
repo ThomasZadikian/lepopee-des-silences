@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import type { BattleAnchors } from './formation';
+import IllustratedStrike from './IllustratedStrike.vue';
 import { inkFrame, type InkStroke } from './palaceInk';
 
 const props = defineProps<{
@@ -30,7 +31,9 @@ const travel = (t: number) => Math.pow(Math.min(1, Math.max(0, (t - .31) / .69))
           <stop offset="1" :stop-color="f.color" stop-opacity="0" />
         </radialGradient>
       </defs>
-      <template v-if="f.motif === 'lantern'">
+      <IllustratedStrike v-if="f.motif === 'echo-jab' || f.motif === 'index-prism'"
+        :frame="f" :light="`url(#${uid}-${f.id})`" />
+      <template v-else-if="f.motif === 'lantern'">
         <g :transform="`translate(${f.dx + 31*f.dir} ${f.dy - 9}) scale(${f.dir} 1)`" :opacity="f.alpha">
           <circle :r="19 + 17*f.open" :fill="`url(#${uid}-${f.id})`" />
           <path :d="diamond" fill="#fff3bc" :transform="`rotate(${90*f.t}) scale(${2*f.open})`" />

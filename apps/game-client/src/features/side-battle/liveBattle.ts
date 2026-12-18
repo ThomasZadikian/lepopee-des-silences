@@ -25,7 +25,7 @@ import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription
 import { actionDuration, defeatDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
 import { TOME_FIGURE } from './palierCombatArt';
-import { nativeStrikeArt } from './nativeStrikeArt';
+import { basicSignature, nativeStrikeArt } from './nativeStrikeArt';
 import { mannequinSpellArt } from './mannequinSpellArt';
 import { plateauArtFor } from './plateauSignature';
 import { porteurMotionArt } from './porteurSpellArt';
@@ -964,6 +964,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           ...(porteurArt && { porteurArt }),
           ...(plateauArt && { plateauArt }),
           ...(mannequinArt && { mannequinArt }),
+          basicSignature: basicSignature(event, actor),
           ...(nativeArt && { nativeStrikeArt: nativeArt }),
           // The existing ordinary attack can turn a leaf; no Tome-specific rule
           // is inferred from a skill name, raw damage, or combat-room identity.

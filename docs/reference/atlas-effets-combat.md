@@ -53,6 +53,14 @@ Les GIF, le catalogue de visualisation et le lecteur externe ne sont pas livrés
   se jouent sur place avant le regroupement. La fin de combat attend cette phase. Le mode
   sans animations et l’annulation de la lecture libèrent directement les places.
 
+## Illustrations du Palais
+
+Les sept WebP de `src/assets/combat-fx/signatures` complètent les planches. Le client les précharge selon les figures du combat.
+
+- `action.basic.attack` et `skill.basic.strike` utilisent la figure alliée. Le grimoire de Thomas lance un prisme le long de la courbe. L’ours de Mina apparaît près de sa cible. Une blessure confirmée déclenche respectivement `bluehit` ou `pink`. Sur absorption totale, seule la garde réagit. Aucun dégât n’est déduit du trajet.
+- Temps dérobé superpose le cadran peint de la planche de Mina et ses deux aiguilles indépendantes. La course des aiguilles s’arrête au contact de la technique. Le voile bleu se dissipe séparément des effets individuels, qui dépendent de l’état de paralysie transmis par le moteur.
+- Dernière Porte projette deux battants sur chaque rang de `sentinelSeal.ranks`. La largeur s’adapte à la perspective et le rang sûr reste libre. Au déclenchement, seuls les rangs de `groundRanks` se fendent, même vides. Les impacts individuels suivent les résultats successifs. Le Sceau du Seuil à un rang conserve sa fissure.
+
 ## Ajouter une recette
 
 Associer un identifiant exact du moteur à une variante dans `paintedHeroFx.ts` ou

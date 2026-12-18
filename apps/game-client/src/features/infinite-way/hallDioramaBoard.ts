@@ -328,6 +328,7 @@ export function createHallDioramaBoard(
     onProjection({ nodes, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35) });
   }
 
+  let panoramic = false;
   let bearing = '';
   function draw(now: number) {
     if (!active || !width || !height || !state) return;
@@ -346,7 +347,7 @@ export function createHallDioramaBoard(
     orbit.pitch = MathUtils.lerp(orbit.pitch, goal.pitch, blend);
     orbit.zoom = MathUtils.lerp(orbit.zoom, goal.zoom, blend);
     followBlend = MathUtils.lerp(followBlend, goal.mode === 'follow' ? 1 : 0, blend);
-    placeHallDioramaCamera(camera, orbit, player, followBlend);
+    placeHallDioramaCamera(camera, orbit, player, followBlend, panoramic);
     const horizon = horizonFrame(orbit.yaw, orbit.pitch, orbit.zoom);
     const alpha = horizon.opacity.toFixed(3);
     const x = horizon.left.toFixed(2) + '%';
@@ -433,6 +434,7 @@ export function createHallDioramaBoard(
   function resize() {
     width = host.clientWidth; height = host.clientHeight;
     if (!width || !height) return;
+    panoramic = nocturne && getComputedStyle(surface).getPropertyValue('--full-map').trim() === '1';
     camera.aspect = width / height; camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     resizeDirty = true;

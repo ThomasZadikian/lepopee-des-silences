@@ -77,6 +77,19 @@ const allowDiorama = computed(() => {
   return hallDioramaEnabled(search) || (props.nocturne && !new URLSearchParams(search).has('hall'));
 });
 const wantsDiorama = computed(() => isPalier.value || (isHall.value && allowDiorama.value));
+const quiet = ref(false);
+const viewToggle = ref<HTMLButtonElement>();
+function restoreInterface(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !quiet.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  quiet.value = false;
+  viewToggle.value?.focus({ preventScroll: true });
+}
+watch(quiet, hidden => {
+  if (hidden) window.addEventListener('keydown', restoreInterface, true);
+  else window.removeEventListener('keydown', restoreInterface, true);
+});
 const floating = computed(() => renderer.value === 'diorama');
 const projection = ref<DioramaProjection>();
 let diorama: ReturnType<typeof createHallDioramaBoard> | undefined;
@@ -396,6 +409,7 @@ function choose(node?: NodeDto) {
   advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
 }
 watch([current, reachable, motion, () => previewPoint.value?.id, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, () => props.party, () => props.room.canUseHallExitRest, merchantVisible, worldTreasures, () => hallExitGuard.value?.id], updateScene);
+watch([() => props.room.id, floating, () => props.busy, current, advance], () => { quiet.value = false; });
 watch(motion, value => {
   emit('motion', value);
   if (!value && advance.value) commitAdvance();
@@ -428,6 +442,7 @@ onMounted(() => {
   void replaceScene();
 });
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', restoreInterface, true);
   clearAdvance();
   generation++;
   canvasResize?.disconnect();
@@ -438,9 +453,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="run-way" :class="{ still: !motion, 'depth-way': usesPerspective, 'hall-way': isHall, 'palier-way': isPalier, 'island-way': isIsland, 'sconces-out': room.hallSconcesExtinguished, 'nocturne-way': nocturne, 'palace-sky': floating }"
+  <section class="run-way" :class="{ still: !motion, 'depth-way': usesPerspective, 'hall-way': isHall, 'palier-way': isPalier, 'island-way': isIsland, 'sconces-out': room.hallSconcesExtinguished, 'nocturne-way': nocturne, 'palace-sky': floating, 'map-only': quiet }"
     aria-label="Carte Infinite Way" @keydown.esc="cancelRoute($event)">
     <div v-if="floating" class="sky-painting" aria-hidden="true"></div>
+    <button v-if="nocturne && floating" ref="viewToggle" type="button" class="hud-toggle" :aria-pressed="quiet"
+      :title="quiet ? 'Afficher l’interface (Échap)' : 'Masquer l’interface'"
+      :aria-label="quiet ? 'Afficher l’interface' : 'Masquer l’interface'" @click="quiet = !quiet">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3.1"/>
+        <path v-if="quiet" d="M3 3L21 21"/>
+      </svg>
+    </button>
     <header>
       <div>
         <p>Infinite Way · Pièce {{ roomNumber ?? room.depth + 1 }}</p>
@@ -452,11 +475,11 @@ onBeforeUnmount(() => {
       <div class="tools">
         <span v-if="vitality !== undefined && !nocturne">{{ vitality }} PV</span>
         <button v-if="showMenuControls !== false" type="button" @click="emit('laws')">Lois</button>
-        <slot name="room-modifiers" />
+        <slot name="room-modifiers" :panoramic="nocturne && floating" />
         <button v-for="item in room.groundItems" :key="item.id" type="button" :disabled="busy"
           @click="emit('compareLoot', item.id)">Comparer : {{ item.displayName }}</button>
         <button v-if="showMenuControls !== false" type="button" :aria-pressed="motion" @click="toggleMotion">Animations : {{ motion ? 'oui' : 'non' }}</button>
-        <slot name="session-controls" />
+        <slot name="session-controls" :panoramic="nocturne && floating" />
       </div>
     </header>
     <NocturnePartyRail v-if="nocturne" :members="party ?? []" :disabled="busy || !!advance" @inspect="(id, event) => emit('inspectHero', id, event)" />
@@ -647,7 +670,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </template>
-      <div class="route-announcement" aria-live="polite">
+      <div class="route-announcement" :class="{ idle: !previewPoint }" aria-live="polite">
       <template v-if="previewPoint">
         <div class="route-caption">
           <strong>{{ previewPoint.encounter ? previewPoint.encounter.displayName : previewPoint.name }}</strong>
@@ -934,4 +957,96 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
   .palace-sky:not(.still) .sky-painting::before { animation:sky-breath 46s ease-in-out infinite alternate; }
 }
 @keyframes sky-breath { from { transform:translate(-1%,.45%); } to { transform:translate(1%,-.45%); } }
+/* One render surface. Only the controls occupy the old grid tracks. */
+.hud-toggle {
+  position:absolute; z-index:11; top:clamp(.75rem,2.2vh,1.9rem); right:1.55vw; width:38px; height:38px;
+  padding:0; border:1px solid #e8c99666; border-radius:50%; background:#090c1b66; color:#f8dfaf; cursor:pointer;
+}
+.hud-toggle svg { position:static; width:21px; height:21px; vertical-align:middle; }
+.hud-toggle svg path { stroke:currentColor; stroke-width:1.5; opacity:1; }
+.hud-toggle:hover,.hud-toggle:focus-visible { background:#151426; outline:1px solid #eccb88; }
+.palace-sky.nocturne-way > header { padding-inline-end:54px; }
+.map-only > header,.map-only > .nocturne-party,.map-only > .route-preview,.map-only .orbit-controls { visibility:hidden; }
+.map-only .hud-toggle:not(:hover):not(:focus-visible) { opacity:.18; }
+.palace-sky .tools :deep(.hall-more) { position:relative; }
+.palace-sky .tools :deep(.hall-more summary) {
+  cursor:pointer; padding:9px 10px; white-space:nowrap; list-style:none; color:#f4e8d2; font:500 13px/1.3 system-ui;
+}
+.palace-sky .tools :deep(.hall-more summary::after) { content:'⌄'; margin-left:7px; color:#e7bf83; }
+.palace-sky .tools :deep(.hall-more summary b) { color:#f2d594; font-weight:600; }
+.palace-sky .tools :deep(.hall-popover) {
+  position:absolute; top:calc(100% + .4rem); right:0; z-index:15; padding:8px;
+  background:#0b0d1afa; border:1px solid #b7996559; box-shadow:0 12px 30px #0405158c;
+  display:grid; gap:4px; min-width:190px;
+}
+.palace-sky .tools :deep(.hall-popover > *) { justify-self:stretch; }
+.palace-sky .tools :deep(.hall-popover .room-modifiers) { min-width:230px; }
+.palace-sky .tools :deep(.hall-popover .session-menu__panel) { right:0; }
+@media (max-width:960px),(max-height:519px) {
+  .palace-sky.nocturne-way .graph :deep(.rce-root) {
+    mask-image:radial-gradient(ellipse 50% 50% at center,black 60%,transparent);
+  }
+  .palace-sky .tools :deep(.hall-more:first-child .hall-popover) { right:auto; left:0; }
+}
+@media (min-width:961px) and (min-height:520px) {
+  .nocturne-way.palace-sky {
+    padding:clamp(16px,2.2vh,28px) 2.1vw 74px;
+    grid-template-columns:clamp(148px,12.5vw,218px) minmax(0,1fr) clamp(186px,15vw,272px);
+  }
+  .nocturne-way.palace-sky > .board-layout { position:absolute; inset:0; grid-area:auto; z-index:0; }
+  .nocturne-way.palace-sky .graph[data-renderer="diorama"] { --full-map:1; }
+  .nocturne-way.palace-sky .graph :deep(.rce-root--grey) { opacity:.32; }
+  .nocturne-way.palace-sky .graph .view :deep(canvas) { filter:none; }
+  .nocturne-way.palace-sky .sky-painting::after {
+    background:linear-gradient(#050818c9,transparent 19% 73%,#040513eb),
+      radial-gradient(ellipse 32% 49% at 0% 50%,#06091ae8 22%,transparent),
+      radial-gradient(ellipse 33% 48% at 100% 50%,#070917f5 26%,transparent);
+  }
+  .palace-sky.nocturne-way > header { align-items:start; pointer-events:none; text-shadow:0 2px 6px #060718; }
+  .nocturne-way.palace-sky header h1 { font-size:clamp(26px,2.2vw,40px); }
+  .nocturne-way.palace-sky header p { letter-spacing:.23em; }
+  .palace-sky .tools { pointer-events:auto; gap:clamp(5px,.8vw,16px); }
+  .palace-sky .tools :deep([data-map-pause]),.palace-sky .tools :deep(.nocturne-weather) {
+    background:none; padding:8px; font-size:13px; font-weight:500; color:#faf0dd;
+  }
+  .palace-sky .tools :deep(.nocturne-shards) { color:#f5d698; font-size:15px; }
+  .palace-sky .tools :deep([data-map-pause]) { order:3; font:500 18px/1 Georgia; }
+  .palace-sky .tools :deep(summary:hover),.palace-sky .tools :deep(button:hover) { color:#ffda90; }
+  .palace-sky .nocturne-party,.nocturne-way.palace-sky > .route-preview {
+    z-index:3; position:relative; align-self:center; text-shadow:0 1px 5px #010416; background:none;
+  }
+  .palace-sky .nocturne-party { pointer-events:none; }
+  .palace-sky .nocturne-party :deep(button) { pointer-events:auto; }
+  .palace-sky .nocturne-party :deep(.nocturne-face) { box-shadow:0 0 0 2px #100f21,0 0 0 3px #d6bd8544,0 6px 15px #01041480; }
+  .palace-sky .nocturne-party :deep(.nocturne-hero-line span) { font-size:11px; }
+  .nocturne-way.palace-sky > .route-preview {
+    padding:0 3px; margin:0; align-self:center; overflow:visible; max-height:none;
+  }
+  .palace-sky .route-preview > small {
+    display:flex; align-items:center; gap:10px; color:#efd3a1; font-size:10px; letter-spacing:.2em;
+  }
+  .palace-sky .route-preview > small::after {
+    content:''; flex:1; height:1px; background:linear-gradient(90deg,#c59e64a1,transparent);
+  }
+  .palace-sky .route-preview h2 { font-size:clamp(20px,1.6vw,29px); margin:.5rem 0 .65rem; }
+  .palace-sky .nocturne-routes { max-height:40vh; overflow:auto; scrollbar-width:thin; }
+  .palace-sky .nocturne-routes button { min-height:clamp(49px,7vh,69px); grid-template-columns:2.25rem 1fr auto; padding:6px; }
+  .palace-sky .nocturne-routes button::after { content:'›'; color:#ebcd93; font:20px/1 Georgia; }
+  .palace-sky .nocturne-routes button strong { font-size:clamp(14px,1vw,18px); }
+  .palace-sky .nocturne-routes button small { font-size:12px; color:#c8c8d6; margin-top:4px; }
+  .palace-sky .nocturne-routes button:focus-visible { outline-offset:-2px; }
+  .palace-sky .nocturne-routes .route-symbol :deep(svg) { height:2.2rem; width:2.2rem; }
+  .palace-sky .route-announcement { position:absolute; width:100%; overflow:auto; max-height:16vh; scrollbar-width:thin; }
+  .palace-sky .route-announcement.idle { clip-path:inset(50%); width:1px; height:1px; pointer-events:none; }
+  .palace-sky .orbit-controls { bottom:clamp(.55rem,2.4vh,1.35rem); left:2vw; align-items:center; gap:2px; }
+  .palace-sky .orbit-controls button { background:transparent; min-width:30px; min-height:40px; font:15px Georgia; }
+  .palace-sky .orbit-controls button:nth-child(2) { border-right:1px solid #d5b37555; padding-right:14px; margin-right:4px; }
+  .palace-sky .orbit-controls button:hover { color:#ffe7b0; background:#0a0c1c80; }
+  .palace-sky .previous-room { top:3%; height:21%; width:23%; }
+}
+@media (min-width:961px) and (max-width:1220px) {
+  .palace-sky .orbit-controls button { min-width:26px; padding:4px; font-size:13px; }
+  .palace-sky .tools :deep(.hall-more:first-child .hall-popover) { right:auto; left:0; }
+}
+
 </style>

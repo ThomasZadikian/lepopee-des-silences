@@ -257,6 +257,16 @@ export function combatMotion(action: Battle['last'], actor: { x: number; z: numb
   const pose = actionPose(action?.reading ? 'cover' : action?.action ?? 'pass', progress, motion, action?.riposteChain ?? action?.flurryChain);
   if (action?.reading) return { ...pose, x: 0, z: 0, lift: 0, tilt: 0, recoil: 0 };
   const dx = target.x - actor.x, dz = target.z - actor.z;
+  if (action?.basicSignature) {
+    // Keep both casters in their rank. The apparition or the crystal covers the distance.
+    const mina = action.basicSignature === 'mina';
+    const wind = Math.sin(Math.PI * Math.min(1, progress / .45));
+    const step = Math.sin(Math.PI * Math.max(0, Math.min(1, (progress - .29) / .64)));
+    const sign = Math.sign(dx);
+    return { ...pose, x: sign * (step * (mina ? .18 : .28) - .11 * wind), z: -.04 * step,
+      tilt: sign * (.09 * wind - .13 * step), lift: (mina ? .16 : .055) * step - .038 * wind,
+      rotation: sign * (.12 * wind - .15 * step), recoil: sign * pose.contact * .24 };
+  }
   if (action?.lanternStrike) {
     // Load the back foot, step into a short rising stroke, settle on the heel.
     // The light carries the reach, so the step never scales with the rank gap.

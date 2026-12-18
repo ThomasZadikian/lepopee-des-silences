@@ -33,6 +33,7 @@ import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
 import { PALIER_ROOM_KEY } from '../features/infinite-way/palierRoomKey';
 import PalierArrivalCinematic from '../features/infinite-way/PalierArrivalCinematic.vue';
 import PalierArrivalDialogue from '../features/infinite-way/PalierArrivalDialogue.vue';
+import MapDisclosure from '../features/infinite-way/MapDisclosure.vue';
 import NocturneRunDock from '../features/infinite-way/NocturneRunDock.vue';
 import { runInspectionHero } from '../features/runs/runInspectionHero';
 import { usePalaceHorizon } from '../features/infinite-way/palaceHorizon';
@@ -866,7 +867,7 @@ watch(() => route.params.runId, async () => {
               @compare-loot="runStore.inspectInfiniteWayGroundItem"
               @motion="graphMotion = $event"
             >
-              <template #session-controls v-if="isMapPhase">
+              <template #session-controls="map" v-if="isMapPhase">
                 <template v-if="nocturne">
                   <button type="button" class="nocturne-weather" @click="openChapter('laws', $event)">
                     <span aria-hidden="true">☁</span> {{ routeWeather?.displayName ?? 'Climat' }} · {{ lawCount }} {{ lawCount === 1 ? 'loi' : 'lois' }}
@@ -876,14 +877,20 @@ watch(() => route.params.runId, async () => {
                   </span>
                   <button type="button" data-map-pause aria-label="Pause" @click="openChapter('pause', $event)">Ⅱ</button>
                 </template>
-                <DialogueHistoryButton />
-                <RouterLink v-if="islandSource" class="es-btn" data-hall-workshop
-                  :to="{ name: 'developer-island', query: { hall: islandSource } }">Île des développeurs</RouterLink>
-                <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
-                <SessionMenu inline />
+                <MapDisclosure :active="map?.panoramic">
+                  <template #label>Menu</template>
+                  <DialogueHistoryButton />
+                  <RouterLink v-if="islandSource" class="es-btn" data-hall-workshop
+                    :to="{ name: 'developer-island', query: { hall: islandSource } }">Île des développeurs</RouterLink>
+                  <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
+                  <SessionMenu inline />
+                </MapDisclosure>
               </template>
-              <template v-if="runStore.currentRun.enemyRoomStatBonusPercent !== undefined" #room-modifiers>
-                <RunRoomModifiers :enemy-bonus-percent="runStore.currentRun.enemyRoomStatBonusPercent" />
+              <template v-if="runStore.currentRun.enemyRoomStatBonusPercent !== undefined" #room-modifiers="map">
+                <MapDisclosure :active="map?.panoramic">
+                  <template #label>Ennemis <b>+{{ runStore.currentRun.enemyRoomStatBonusPercent }} %</b></template>
+                  <RunRoomModifiers :enemy-bonus-percent="runStore.currentRun.enemyRoomStatBonusPercent" />
+                </MapDisclosure>
               </template>
             </InfiniteWayRunBoard>
           </div>
@@ -1309,6 +1316,7 @@ watch(() => route.params.runId, async () => {
   pointer-events:none;
 }
 
+.phase-map:has(.map-only) > :deep(.nocturne-dock) { visibility:hidden; }
 .phase-map__canvas {
   height: 100%;
   overflow: hidden;

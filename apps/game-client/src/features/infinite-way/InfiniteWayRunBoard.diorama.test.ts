@@ -32,7 +32,16 @@ it('never mounts the old map while the diorama prepares its first frame, and fal
     present!(); await board.vm.$nextTick();
     expect(board.get('.graph').attributes('data-renderer')).toBe('diorama');
     expect(board.get('[data-route-option="first"]').attributes('disabled')).toBeUndefined();
+    const toggle = board.get('.hud-toggle');
+    await toggle.trigger('click');
+    expect(board.classes()).toContain('map-only');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await board.vm.$nextTick();
+    expect(board.classes()).not.toContain('map-only');
+    await toggle.trigger('click');
     lose(); await board.vm.$nextTick();
+    expect(board.classes()).not.toContain('map-only');
+    expect(board.find('.hud-toggle').exists()).toBe(false);
     expect(board.get('.graph').attributes('data-renderer')).toBe('flat');
     expect(board.find('.depth-fallback').exists()).toBe(true);
     present!(); await board.vm.$nextTick();

@@ -28,7 +28,7 @@ Dans le Hall, les **Médaillons vivants** sont cliquables sur le plateau lui-mê
 | Dialogues et offres pendant l’exploration | Superpositions de résolution sur la carte assombrie : PNJ, issue/choix, objet, marchand ou récompense selon la phase. Une comparaison ou un remplacement d’objet doit rester dans son parcours de résolution. |
 | Combat | Interface compacte : un dock de commandes commun, cibles accessibles en scène, journal d’action autonome, indicateurs, verdict puis suite. Le Carnet de l’exploration n’est pas la source des commandes de combat. |
 | Bilan et récompenses | Surfaces de fin de rencontre ou de traversée, distinctes de l’état du groupe, de la boutique et du compte. |
-| Île des développeurs | Le bouton **Île des développeurs** ouvre un essai isolé depuis le Hall en exploration, avec l’équipe courante. Le bouton figure près de **DevTools** et **Session**, uniquement si l’atelier est autorisé. Le point de retour est le Hall d’origine. En combat, les deux sont dans **Menu**, dans l’Île comme dans une traversée normale active. En développement, il est réservé aux rôles Developer et Administrator avec les outils activés ; le serveur contrôle également le jeton et la propriété de la traversée. Le joueur n’en a pas besoin pour progresser. |
+| Île des développeurs | Le bouton **Île des développeurs** ouvre un essai isolé depuis le Hall en exploration, avec l’équipe courante. Dans le diorama, le bouton rejoint **DevTools** et **Session** dans **Menu**. Il apparaît uniquement si l’atelier est autorisé. Le point de retour est le Hall d’origine. En combat, les deux sont dans **Menu**, dans l’Île comme dans une traversée normale active. En développement, il est réservé aux rôles Developer et Administrator avec les outils activés ; le serveur contrôle également le jeton et la propriété de la traversée. Le joueur n’en a pas besoin pour progresser. |
 
 
 ### Le Comptoir
@@ -89,3 +89,7 @@ Sources : [composant partagé](../../apps/game-client/src/features/dialogue/Pala
 ## Préparation et lecture de la carte
 
 L’écran **Au seuil du Palais** propose **Reprendre** et **Nouvelle traversée**. En exploration, le survol ou le focus montre toujours le chemin et ses suites immédiates, sans ancien panneau de risque ni mode de ciblage de Lanterne. Le Carnet reste accessible depuis la carte.
+
+Dans le Hall et le Palier, le diorama Nocturne s’étend sous les commandes dès 961 × 520 pixels disponibles. Le groupe et les destinations flottent sur les côtés. Le focus au clavier et le survol révèlent les détails d’une étape. **Ennemis** indique le bonus de la salle et permet de consulter son détail. **Menu** regroupe l’historique, la session et les outils autorisés.
+
+Le bouton en forme d’œil masque les panneaux et la navigation. Les nœuds et la caméra restent utilisables. Le même bouton ou **Échap** rétablit l’interface. Le changement de pièce, le début d’une action et le retour à la carte de secours restaurent aussi les commandes. Sur un écran plus étroit ou plus bas, la carte conserve sa disposition compacte.
