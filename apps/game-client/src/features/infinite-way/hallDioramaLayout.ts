@@ -53,7 +53,7 @@ export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, 
   // Full-screen exploration reserves a safe area for the floating HUD.
   // Move the real camera so picking, sprites and DOM labels still share the same projection.
   const wideDistance = panoramic && framing === 'nocturne' ? nocturneHallWideOrbit.zoom * Math.max(35.6, 12 + 48 / camera.aspect)
-    : panoramic && framing === 'palier' ? Math.max(52, 88 / camera.aspect)
+    : panoramic && framing === 'palier' ? Math.max(PALIER_FRAMING.distance, 80 / camera.aspect)
     : framing === 'palier' ? Math.max(PALIER_FRAMING.distance, 60 / camera.aspect)
     : framing === 'nocturne' ? Math.max(26.55 * (1 + .57 * (depthRatio - 1)), 63 / camera.aspect) : Math.max(37, 45 / camera.aspect);
   const followDistance = framing === 'palier' ? Math.max(25, 29 / camera.aspect) : Math.max(15, 15 / camera.aspect);

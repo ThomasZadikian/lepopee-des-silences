@@ -15,6 +15,9 @@ export const PALIER_ORBIT = {
   yaw: PALIER_FRAMING.azimutRad, pitch: PALIER_FRAMING.elevationRad, zoom: 1, mode: 'wide', framing: 'palier',
 } as const;
 
+// The island keeps its authored dimensions; use more of the unobstructed floor.
+const PALIER_ROUTE = { near: 5.85, far: -5.95, narrowHalfWidth: 6.2, wideHalfWidth: 8.25, campLeft: -5.35 } as const;
+
 type LayoutNode = Pick<NodeDto, 'id' | 'type' | 'row' | 'lane' | 'parentNodeIds' | 'exitDestinationRoomKey'>;
 export type PalierFloorPoint = HallFloorPoint & { tome?: true; doorIndex?: 0 | 1 };
 
@@ -33,14 +36,17 @@ export function layoutPalierDiorama(nodes: readonly LayoutNode[]): PalierFloorPo
   const points: PalierFloorPoint[] = [{ id: 'start', row: -1, ...PALIER_ENTRY, parents: [], exit: false }];
   for (const [row, group] of [...rows].sort(([a], [b]) => a - b)) {
     const sorted = group.sort((a, b) => a.lane - b.lane);
+    const halfWidth = sorted.length > 3 ? PALIER_ROUTE.wideHalfWidth : PALIER_ROUTE.narrowHalfWidth;
+    // Leave a clear sightline between the optional camp and the cart at the entrance.
+    const left = row === first && sorted[0]?.type === 'Rest' ? PALIER_ROUTE.campLeft : -halfWidth;
     sorted.forEach((node, slot) => {
       const isTome = node.type === 'RoomBoss' || node.type === 'FinalBoss';
       const progress = (row - first) / (last - first);
       const x = sorted.length === 1 ? 0
-        : (2 * slot / (sorted.length - 1) - 1) * (sorted.length > 3 ? 7.55 : 4.8);
+        : MathUtils.lerp(left, halfWidth, slot / (sorted.length - 1));
       points.push({ id: node.id, row, parents: parents(node), exit: false,
         x: isTome ? 0 : x,
-        z: isTome ? -6.08 : MathUtils.lerp(5.36, -4.56, progress),
+        z: isTome ? -6.08 : MathUtils.lerp(PALIER_ROUTE.near, PALIER_ROUTE.far, progress),
         ...(node.type === 'Rest' && { rest: true }), ...(isTome && { tome: true }),
       });
     });

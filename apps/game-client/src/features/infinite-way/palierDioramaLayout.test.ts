@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { layoutPalierDiorama, palierOpenDoors, PALIER_TOME } from './palierDioramaLayout';
+import { layoutPalierDiorama, palierOpenDoors, PALIER_MERCHANT, PALIER_ORBIT, PALIER_TOME } from './palierDioramaLayout';
+import { createHallDioramaCamera, placeHallDioramaCamera, projectHallDioramaPoint } from './hallDioramaLayout';
 import type { NodeDto } from '../runs/types/runTypes';
 
 function node(id: string, type: string, row: number, lane: number, parentNodeIds: string[], exitDestinationRoomKey?: string) {
@@ -41,6 +42,37 @@ describe('placement du Palier', () => {
     const floor = layoutPalierDiorama([...points, fallback]);
     expect(floor.find(point => point.id === 'return')).toMatchObject({ z: 8.88, exit: true });
     expect(palierOpenDoors(floor, ['return'])).toEqual([0, 0]);
+  });
+
+  it('aère les rangées de la traversée complète et garde les choix dans le cadrage d’entrée', () => {
+    const rows = [4, 5, 3, 3, 3, 3, 3, 3].map((count, row) => Array.from({ length: count }, (_, lane) =>
+      node(`n-${row}-${lane}`, row === 7 && lane === 1 ? 'RoomBoss' : row === 0 && lane === 0 ? 'Rest' : 'Combat',
+        row, lane, row ? [`n-${row - 1}-${lane % 3}`] : [])));
+    const floor = layoutPalierDiorama(rows.flat());
+    const ordinary = rows.map((_, row) => floor.filter(point => point.row === row && !point.tome));
+    for (let row = 1; row < ordinary.length; row++)
+      expect(ordinary[row - 1]![0]!.z - ordinary[row]![0]!.z).toBeGreaterThan(1.65);
+    for (const choices of ordinary)
+      expect(choices.at(-1)!.x - choices[0]!.x).toBeGreaterThanOrEqual(12);
+    for (const point of ordinary[0]!)
+      expect(Math.hypot(point.x - PALIER_MERCHANT.x, point.z - PALIER_MERCHANT.z)).toBeGreaterThan(1.8);
+    for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
+      const cam = createHallDioramaCamera(aspect, PALIER_ORBIT);
+      placeHallDioramaCamera(cam, PALIER_ORBIT, undefined, 0, true);
+      const project = (point: {x: number; z: number}) => projectHallDioramaPoint(cam, point)!;
+      for (const point of [...floor, PALIER_MERCHANT]) {
+        const { x, y } = project(point);
+        expect(x).toBeGreaterThan(16);
+        expect(x).toBeLessThan(84);
+        expect(y).toBeGreaterThan(14);
+        expect(y).toBeLessThan(84);
+      }
+      const merchant = project(PALIER_MERCHANT);
+      const entryRest = project(ordinary[0]![0]!);
+      // A shared vertical slice makes the camp look attached to the cart.
+      expect(aspect * (entryRest.x - merchant.x)).toBeGreaterThan(6.5);
+      expect(project(ordinary[0]![0]!).y - project(ordinary.at(-1)![0]!).y).toBeGreaterThan(aspect < 1.5 ? 18.5 : 23);
+    }
   });
 
   it('garde une concentration de choix lisible à la même rangée sans écraser un nœud', () => {
