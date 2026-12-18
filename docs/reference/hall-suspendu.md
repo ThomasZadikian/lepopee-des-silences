@@ -15,6 +15,8 @@ Dans la traversée Nocturne, le diorama du Hall est le rendu par défaut. `?hall
 - Ancres de sol, ombres, météo, sceaux, silhouettes, ciblage et effets restent séparés du fond. Les anciens rendus du Hall sont gardés en repli tant que l’image n’est pas disponible. L’illustration de combat n’affecte ni la scène de l’Île ni les autres salles. La cinématique d’ouverture de la porte reste indépendante.
 - La carriole d’entrée et la halte de sortie restent optionnelles. L’illustration d’un coffre, d’un pupitre ou d’un fragment n’ajoute pas de nouvel événement. Aucun contenu historique n’est réactivé par l’atlas.
 
+- Le Sous-sol et les Émotions sont posés dans les travées centrales des murs latéraux, avec le point cliquable sur leur seuil. La Tortue reste à droite de l’escalier. Les vantaux reprennent les fleurons et les motifs dorés des textures d’architecture du Hall, sans nouveau chargement. Les murs latéraux et leurs portes se masquent ensemble au passage de la caméra en coupe. La présence d’une porte dans le décor ne crée aucun nœud serveur.
+
 ## Points de contrôle
 
 Tester les deux rendus avec la même traversée. Vérifier la lisibilité à chaque angle, l’absence d’activation pendant un glissement, le choix au clavier, la reprise après combat, les cibles au maximum de la formation, le seuil de Him’Lit et la restauration sans WebGL. Un rendu Chromium sur données de test ne valide ni une run sur le serveur ni le nombre d’images par seconde sur une machine de joueur.

@@ -26,7 +26,9 @@ export function hallDoorThreshold(camera: PerspectiveCamera, anchor: HallDoorAnc
   const sightLine = new Vector3(anchor.x / 50 - 1, 1 - anchor.y / 50, .5)
     .unproject(camera)
     .sub(camera.position);
-  return sightLine.multiplyScalar((rearDoorDepth - camera.position.z) / sightLine.z).add(camera.position);
+  const travel = anchor.sideWall ? (anchor.sideWall * 9.25 - camera.position.x) / sightLine.x
+    : (rearDoorDepth - camera.position.z) / sightLine.z;
+  return sightLine.multiplyScalar(travel).add(camera.position);
 }
 
 type XYZ = [number, number, number];
@@ -234,7 +236,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   const landing = part(stairs, 'box', ivory, [0, 0, -12.35], [1, 1, 1.10]);
   stairs.visible = exitAnchors.length > 0;
   const doors = new Group();
-  doors.name = 'Portes du fond';
+  doors.name = 'Portes de la Galerie';
   hall.add(doors);
 
   function archShape(width: number, spring: number, inset = 0) {
@@ -254,6 +256,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
     const portal = new Group();
     portal.name = anchor.id;
     doors.add(portal);
+    if (anchor.sideWall) portal.rotation.y = -anchor.sideWall * Math.PI / 2;
     if (anchor.lane !== undefined && anchor.lane !== HALL_MAIN_DOOR_LANE)
       portal.scale.set(anchor.leaves === 1 ? .74 : .96, .9, 1);
     for (const [index, [, color, z]] of archLayers.entries()) {
@@ -268,6 +271,12 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
       part(portal, 'box', '#956944', [sign * .62, 1.07, -.014], [1.05 * leafWidth, 1.82, .038]);
       part(portal, 'box', '#594031', [sign * .62, 1.10, .016], [.91 * leafWidth, 1.68, .027]);
       part(portal, 'box', brass, [sign * .62, .60, .036], [.77 * leafWidth, .027, .025]);
+      if (anchor.lane !== undefined && anchor.lane !== HALL_MAIN_DOOR_LANE) {
+        for (const edge of [-.40, .40])
+          part(portal, 'box', brass, [sign * .62 + edge * leafWidth, 1.20, .040], [.023, 1.48, .026]);
+        const crest = part(portal, 'ring', gold, [sign * .62, 1.55, .047], [.42, .53, .16]);
+        crest.rotation.z = Math.PI / 4;
+      }
       part(portal, 'ring', gold, [sign === 0 ? .69 : sign * .17, 1.02, .052], [.17, .17, .15], .12);
     }
     part(portal, 'box', highlightedIvory, [0, -.025, 0], [3.27, .05, .32]);

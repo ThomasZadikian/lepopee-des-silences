@@ -2,7 +2,7 @@ import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createHallInterior, frameHallInterior } from './hallInterior';
 import { HALL_VANISHING_POINT } from './hallPerspective';
-import { projectHallDoorX } from './hallDecor';
+import { hallArchitectureDoors, projectHallDoorX } from './hallDecor';
 
 function screen(point: Vector3, camera: PerspectiveCamera) {
   const projection = point.project(camera);
@@ -31,7 +31,7 @@ describe('Hall intérieur', () => {
     const exits = xs.map((x, i) => ({ id: `exit-${i}`, x, y: 41 }));
     const art = createHallInterior(exits);
     try {
-      const doors = art.group.getObjectByName('Portes du fond')!;
+      const doors = art.group.getObjectByName('Portes de la Galerie')!;
       expect(doors.children).toHaveLength(exits.length);
       expect(art.group.getObjectByName('Vitrail')).toBeUndefined();
       for (const exit of exits) {
@@ -42,10 +42,24 @@ describe('Hall intérieur', () => {
     } finally { art.dispose(); }
   });
 
+  it('rotates the gallery doors toward the aisle without moving the stair-side one', () => {
+    const anchors = hallArchitectureDoors([]);
+    const art = createHallInterior(anchors);
+    try {
+      const door = (lane: number) => art.group.getObjectByName('hall-architecture-' + lane)!;
+      expect(door(1).rotation.y).toBeCloseTo(Math.PI / 2);
+      expect(door(9).rotation.y).toBeCloseTo(-Math.PI / 2);
+      expect(door(1).position.x).toBeCloseTo(-9.25);
+      expect(door(9).position.x).toBeCloseTo(9.25);
+      expect(door(7).position.z).toBeCloseTo(door(5).position.z);
+      expect(door(1).position.z).toBeGreaterThan(door(7).position.z + 7);
+    } finally { art.dispose(); }
+  });
+
   it('does not draw a false exit if the room offers none', () => {
     const art = createHallInterior();
     try {
-      expect(art.group.getObjectByName('Portes du fond')?.children).toHaveLength(0);
+      expect(art.group.getObjectByName('Portes de la Galerie')?.children).toHaveLength(0);
       expect(art.group.getObjectByName('Escalier du fond')?.visible).toBe(false);
       expect(art.candlePins.length).toBeGreaterThan(0);
     } finally { art.dispose(); }

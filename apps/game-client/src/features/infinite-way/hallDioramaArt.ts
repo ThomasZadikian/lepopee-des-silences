@@ -243,42 +243,69 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     for (const x of [-5.7, -3.74, -1.72, 1.72, 3.74, 5.7])
       glow(wall, glowX(x), 2.73, .1, 1.38)
   }
-  // The main Palier door stays painted in its original texture. Only the Hall
-  // exploration footprint has these lower passages in the stone behind it.
+  // Reuse the painted fleurons and gilded leaves already approved for this room.
+  // Mount the portals directly on the facade that owns each bay, so the existing
+  // cutaway hides the near-side door and wall together as the camera orbits.
   const exitSignals = new Map<number, Mesh>()
-  const rear = walls.find(({ index }) => index === 0)?.wall
-  if (expanded && rear) for (const gap of HALL_SECONDARY_DOORS) {
-    const door = add(rear, new Group(), gap.x, 0, .08)
+  if (expanded) for (const gap of HALL_SECONDARY_DOORS) {
+    const facade = walls.find(({ index }) => index === gap.wall)?.wall
+    if (!facade) continue
+    const door = add(facade, new Group(), gap.along, 0, .058)
     door.name = 'hall-diorama-side-door-' + gap.lane
-    const radius = gap.width * .5, spring = gap.height - radius * .55
+    const radius = gap.width * .5
+    const crown = Math.min(.70, radius * .57)
+    const spring = gap.height - crown
     const outline = (r: number, inset: number) => {
       const curve = new Shape()
       curve.moveTo(-r, inset)
       curve.lineTo(r, inset)
       curve.lineTo(r, spring)
-      curve.quadraticCurveTo(.83 * r, gap.height - inset, 0, gap.height - inset)
-      curve.quadraticCurveTo(-.83 * r, gap.height - inset, -r, spring)
+      curve.bezierCurveTo(r, gap.height - inset - crown * .43, .48 * r, gap.height - inset, 0, gap.height - inset)
+      curve.bezierCurveTo(-.48 * r, gap.height - inset, -r, gap.height - inset - crown * .43, -r, spring)
       curve.closePath()
-      return new ShapeGeometry(curve, 12)
+      return new ShapeGeometry(curve, 16)
     }
-    mesh(door, outline(radius + .16, 0), material(STONE), 0, 0, .01)
-    mesh(door, outline(radius + .08, .05), material(gap.arch), 0, 0, .04)
-    mesh(door, outline(radius - .04, .09), material(DARK), 0, 0, .065)
-    mesh(door, outline(radius - .15, .12), material(gap.wood), 0, 0, .084)
-    const panelWidth = (gap.width - .38) / gap.leaves
-    for (let leaf = 0; leaf < gap.leaves; leaf++) {
-      const x = (leaf - (gap.leaves - 1) * .5) * panelWidth
-      for (const y of [.66, 1.89]) {
-        box(door, x, y, .115, panelWidth - .10, 1.08, .065, 0x23182b)
-        box(door, x, y, .153, panelWidth - .20, .95, .028, gap.wood)
+    const brass = 0xc28c52, buff = 0xb99572, shadowGold = 0x67452e
+    for (const [r, inset, z, color] of [
+      [radius + .16, 0, .009, DARK],
+      [radius + .105, .02, .031, buff],
+      [radius + .068, .034, .039, shadowGold],
+      [radius + .03, .065, .051, brass],
+      [radius - .016, .093, .060, 0x21172c],
+      [radius - .072, .129, .067, 0x845431],
+    ] as const) mesh(door, outline(r, inset), material(color), 0, 0, z)
+
+    const leafRadius = radius - .11
+    const leaf = outline(leafRadius, .18)
+    const [u0, v0, u1, v1] = gap.leaves === 2 ? [.420, .124, .580, .533] : [.425, .17, .575, .60]
+    const positions = leaf.getAttribute('position'), uv: number[] = []
+    for (let i = 0; i < positions.count; i++) {
+      uv.push(u0 + (positions.getX(i) + leafRadius) * (u1 - u0) / (2 * leafRadius),
+        v0 + (positions.getY(i) - .18) * (v1 - v0) / (gap.height - .36))
+    }
+    leaf.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+    const painted = mesh(door, leaf, new MeshBasicMaterial({
+      map: gap.leaves === 2 ? endWall : sideWall, toneMapped: false,
+    }), 0, 0, .078)
+    painted.name = 'hall-door-illustrated-inlay'
+    interiorMaterials.push(painted.material)
+
+    for (const sign of [-1, 1]) {
+      const jamb = sign * (radius + .035)
+      box(door, jamb, spring * .49, .083, .099, spring - .10, .095, buff)
+      box(door, jamb - sign * .036, spring * .49, .139, .032, spring - .16, .028, brass)
+      for (const y of [.23, spring - .02]) {
+        box(door, jamb, y, .122, .20, .099, .12, shadowGold)
+        box(door, jamb, y + .045, .141, .193, .033, .115, brass)
       }
-      const latchX = gap.leaves === 1 ? panelWidth * .30 : x * .25
-      box(door, latchX, 1.18, .161, .11, .26, .075, GOLD)
     }
-    if (gap.leaves === 2) box(door, 0, 1.54, .12, .039, 2.82, .05, DARK)
+    // A brass lozenge ties this gate to the repeated gold hardware of the Hall.
+    box(door, 0, gap.height - .039, .124, .16, .16, .065, brass).rotation.z = Math.PI / 4
+    if (gap.leaves === 1)
+      box(door, leafRadius * .61, gap.height * .325, .132, .105, .105, .069, brass).rotation.z = Math.PI / 4
     box(door, 0, .06, .48, gap.width + .38, .12, .99, STONE)
-    box(door, 0, .121, .79, gap.width + .25, .026, .43, gap.arch)
-    box(door, 0, .143, .91, gap.width + .12, .024, .058, 0x7d604e)
+    box(door, 0, .121, .79, gap.width + .25, .026, .43, buff)
+    box(door, 0, .143, .91, gap.width + .12, .024, .058, shadowGold)
     const signal = box(door, 0, .164, .91, gap.width + .12, .022, .058, 0xf6c776)
     signal.name = 'hall-diorama-exit-signal-' + gap.lane
     signal.visible = false
@@ -330,7 +357,7 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     add(sconces, new PointLight(0xffb359, 4, 4), x, 1.8, -depth/2+3.15)
   }
 
-  const direction = new Vector3()
+  const direction = new Vector3(), eye = new Vector3()
   const inverse = new Matrix4()
   return {
     group,
@@ -341,12 +368,16 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
       keyLight.intensity = lit ? 2.1 : 1.35
       for (const value of interiorMaterials) value.color.setScalar(lit ? 1 : .68)
       group.updateWorldMatrix(true, false)
-      camera.getWorldDirection(direction).negate().transformDirection(inverse.copy(group.matrixWorld).invert())
+      inverse.copy(group.matrixWorld).invert()
+      camera.getWorldDirection(direction).negate().transformDirection(inverse)
+      if (expanded) camera.getWorldPosition(eye).applyMatrix4(inverse)
       const angle = Math.atan2(direction.x, direction.z)
       const sin = Math.sin(angle)
       const cos = Math.cos(angle)
       for (const { wall, index } of walls)
-        wall.visible = Math.cos(angle - index * HALF_PI) > .045
+        wall.visible = expanded && index % 2 !== 0
+          ? (index === 1 ? eye.x : -eye.x) > -width / 2 + .05
+          : Math.cos(angle - index * HALF_PI) > .045
       for (const column of columns)
         column.visible = column.position.x * sin + column.position.z * cos < 1.6
       for (const chair of chairs)

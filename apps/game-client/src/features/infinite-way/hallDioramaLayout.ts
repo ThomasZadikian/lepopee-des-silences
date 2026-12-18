@@ -33,11 +33,14 @@ export function layoutHallDiorama(floor: readonly HallFloorPoint[]) {
   const lastRow = Math.max(0, ...floor.filter(point => !point.exit).map(point => point.row));
   return floor.map(point => {
     const side = point.exit && point.exitLane !== undefined ? hallSecondaryDoor(point.exitLane) : undefined;
-    const z = point.exit ? side ? HALL_SECONDARY_DOOR_THRESHOLD : HALL_DIORAMA_EXIT : point.id === 'start' ? HALL_DIORAMA_ENTRY
+    const sideWall = side?.wall === 1 ? -1 : side?.wall === 3 ? 1 : 0;
+    const z = point.exit ? side ? sideWall ? side.along * sideWall : HALL_SECONDARY_DOOR_THRESHOLD
+      : HALL_DIORAMA_EXIT : point.id === 'start' ? HALL_DIORAMA_ENTRY
       : depthRatio * MathUtils.lerp(HALL_DIORAMA.firstRow, HALL_DIORAMA.lastRow, MathUtils.clamp(point.row / (lastRow || 1), 0, 1));
     return {
       ...point,
-      x: point.exit ? side?.x ?? 0 : point.x * HALL_DIORAMA.laneScale * widthRatio,
+      x: point.exit ? sideWall ? sideWall * (EXPLORATION_ROOM_FOOTPRINT.width / 2 - 1.42) : side?.along ?? 0
+        : point.x * HALL_DIORAMA.laneScale * widthRatio,
       z,
     };
   });

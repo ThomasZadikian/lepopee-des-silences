@@ -75,6 +75,26 @@ describe('Hall diorama art', () => {
     combat.dispose()
   })
 
+  it('fits the left and right doors inside their side-wall bays with painted Hall motifs', () => {
+    const { textures } = mockTextures()
+    const art = createHallDioramaArt(undefined, { width: 24, depth: 20 })
+    art.group.updateMatrixWorld(true)
+    const door = (lane: number) => art.group.getObjectByName('hall-diorama-side-door-' + lane)!
+    for (const [lane, wall, texture] of [[1, 1, 1], [7, 0, 1], [9, 3, 2]] as const) {
+      expect(door(lane).parent?.name).toBe('hall-diorama-wall-' + wall)
+      expect((door(lane).getObjectByName('hall-door-illustrated-inlay') as Mesh)?.material)
+        .toMatchObject({ map: textures[texture] })
+      if (lane !== 7) expect(Math.abs(door(lane).position.x)).toBeLessThan(1.25)
+    }
+    art.update(cameraFrom(5, 28), .016, 1)
+    expect(door(1).parent?.visible).toBe(true)
+    expect(door(9).parent?.visible).toBe(true)
+    art.update(cameraFrom(28, 0), .016, 2)
+    expect(door(1).parent?.visible).toBe(true)
+    expect(door(9).parent?.visible).toBe(false)
+    art.dispose()
+  })
+
   it('opens the near side and hides foreground columns in the rotated stage', () => {
     mockTextures()
     const art = createHallDioramaArt()

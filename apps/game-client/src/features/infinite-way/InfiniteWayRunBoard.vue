@@ -18,7 +18,7 @@ import { PALIER_ROOM_KEY } from './palierRoomKey';
 import { palierEnemyVisual } from '../side-battle/palierCombatArt';
 import palierFallback from '../../assets/palier/fallback/ensemble.png';
 import palierFallbackTome from '../../assets/palier/fallback/tome.png';
-import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, HALL_MAIN_DOOR_LANE, hallArchitectureDoors, hallDoorAnchors, mainHallExit, projectHallDoorX } from './hallDecor';
+import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, HALL_MAIN_DOOR_LANE, hallArchitectureDoors, hallDoorAnchors, mainHallExit, projectHallArchitectureDoor, projectHallDoorX } from './hallDecor';
 import { hallMoteSeeds } from './hallMotes';
 import { HALL_MOTION_STORAGE_KEY } from './motionPreference';
 import { hallFloorLayout, projectHallFloor } from './hallFloorLayout';
@@ -167,7 +167,7 @@ const plotted = computed(() => {
         : { x: (slot + .5) * 100 / nodes.length, y: 72 - row * 60 / Math.max(1, maximum) };
       const door = usesPerspective.value && node.type === 'Exit';
       const hallDoor = isHall.value && door ? canonicalDoors.value.find(anchor => anchor.id === node.id) : undefined;
-      return { id: node.id, ...position, ...(door && (isPalier.value ? { door } : { x: projectHallDoorX(hallDoor?.x ?? position.x, canvasAspect.value), y: hallDoor?.y ?? HALL_DOOR_THRESHOLD_Y, door })), ...projection.value?.nodes[node.id],
+      return { id: node.id, ...position, ...(door && (isPalier.value ? { door } : { x: hallDoor ? projectHallArchitectureDoor(hallDoor, canvasAspect.value, renderer.value === 'flat') : projectHallDoorX(position.x, canvasAspect.value), y: hallDoor?.y ?? HALL_DOOR_THRESHOLD_Y, door })), ...projection.value?.nodes[node.id],
         name: name ?? '', glyph: glyph ?? '◇', asset: encounter?.enemyKey ?? asset ?? 'registre', node, encounter };
     }))];
 });
@@ -198,7 +198,7 @@ const hallMainDoor = computed(() => {
 const hallExitGuard = computed(() => isHall.value && props.room.hallExitGuard === 'Waiting' ? hallMainDoor.value : undefined);
 const hallExitGuardFigure = computed(() => hallExitGuard.value ? miniatureFor('canon.enemy.himlit') : undefined);
 const flatHallDoors = computed(() => canonicalDoors.value.map(anchor => ({
-  ...anchor, x: projectHallDoorX(anchor.x, canvasAspect.value),
+  ...anchor, x: projectHallArchitectureDoor(anchor, canvasAspect.value),
   active: props.room.availableNodes.some(node => node.id === anchor.id),
 })));
 const flatLanding = `M 45 ${HALL_DOOR_THRESHOLD_Y} H 55 L 58 51 H 42 Z M 44 44 H 56
@@ -505,10 +505,12 @@ onBeforeUnmount(() => {
             M 24 24 H 27 V 56 H 24 Z M 73 24 H 76 V 56 H 73 Z" vector-effect="non-scaling-stroke" />
           <path class="flat-stairs" :d="flatLanding"
             vector-effect="non-scaling-stroke" />
-          <g v-for="door in flatHallDoors" :key="door.id" :transform="`translate(${door.x}, ${door.y})`" class="flat-door"
+          <g v-for="door in flatHallDoors" :key="door.id" :transform="`translate(${door.x}, ${door.y})${door.sideWall ? ` skewY(${door.sideWall * 32})` : ''}`" class="flat-door"
             :data-hall-door-slot="door.lane" :data-hall-door-active="door.active"
             :class="{ 'flat-door--active': door.active, 'flat-door--secondary': door.lane !== HALL_MAIN_DOOR_LANE }">
             <path d="M -3.4 0 V -5.3 A 3.4 3.4 0 0 1 3.4 -5.3 V 0 Z" vector-effect="non-scaling-stroke" />
+            <path v-if="door.lane !== HALL_MAIN_DOOR_LANE" d="M -2.7 -.35 V -5.3 A 2.7 2.7 0 0 1 2.7 -5.3 V -.35 Z M -2.3 -.95 H 2.3 M -2.2 -1.6 H 2.2 M -1 -4.6 L 0 -6 L 1 -4.6 L 0 -3.2 Z"
+              vector-effect="non-scaling-stroke" />
             <path v-if="door.leaves === 2" d="M 0 -7.5 V 0" vector-effect="non-scaling-stroke" />
             <path v-else d="M 1.75 -3.7 V -2.6" vector-effect="non-scaling-stroke" />
           </g>
