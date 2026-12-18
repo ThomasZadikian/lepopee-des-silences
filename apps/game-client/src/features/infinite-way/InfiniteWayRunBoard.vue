@@ -108,6 +108,9 @@ let preference: MediaQueryList | undefined;
 let manual = false;
 let scene: ReturnType<typeof createHallBoard> | undefined;
 let generation = 0;
+// Cold returns load the map module, decode the actor/decor sheets and paint
+// the first WebGL frame. A slow load is not itself a renderer failure.
+const DIORAMA_LOAD_DEADLINE_MS = 25_000;
 let loadingTimer: ReturnType<typeof setTimeout> | undefined;
 let presentationFrame = 0;
 function notifyPresented(token: number) {
@@ -387,7 +390,7 @@ async function replaceScene() {
       projection.value = undefined;
       renderer.value = 'flat';
       notifyPresented(generation);
-    }, 8000);
+    }, DIORAMA_LOAD_DEADLINE_MS);
   }
   scene?.dispose(); scene = undefined;
   diorama?.dispose(); diorama = undefined;

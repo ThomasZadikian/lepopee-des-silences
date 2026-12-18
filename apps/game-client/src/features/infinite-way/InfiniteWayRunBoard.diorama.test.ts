@@ -16,14 +16,18 @@ vi.mock('./hallDioramaBoard', () => ({
 }));
 afterEach(() => vi.unstubAllGlobals());
 
-it('never mounts the old map while the diorama prepares its first frame, and falls back on actual failure', async () => {
+function mountHall() {
   vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   const node: NodeDto = { id:'first',type:'Combat',row:0,lane:0,riskLevel:0,rewardProfile:'standard',
     parentNodeIds:[],state:'Available',isBoss:false,isInitial:true,hasChosenEventOption:false };
   const room: RoomDto = { id:'hall',catalogName:'Hall du Palais',catalogRoomKey:'room.halldentree',depth:0,theme:'seuil',
     roomType:'Threshold',state:'Active',currentNodeDepth:0,maxNodeDepth:1,totalNodeCount:1,
     bossPreview:null,nodes:[node],availableNodes:[node],groundItems:[] };
-  const board = mount(InfiniteWayRunBoard,{props:{nocturne:true,room,busy:false}});
+  return mount(InfiniteWayRunBoard,{props:{nocturne:true,room,busy:false}});
+}
+
+it('never mounts the old map while the diorama prepares its first frame, and falls back on actual failure', async () => {
+  const board = mountHall();
   try {
     await flushPromises();
     expect(board.get('.graph').attributes('data-renderer')).toBe('loading');
@@ -49,4 +53,25 @@ it('never mounts the old map while the diorama prepares its first frame, and fal
     present!(); await board.vm.$nextTick();
     expect(board.get('.graph').attributes('data-renderer')).toBe('flat');
   } finally { board.unmount(); }
+});
+
+it('keeps waiting for a slow first frame, then retires a stalled load only once', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const board = mountHall();
+  try {
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(board.get('.graph').attributes('data-renderer')).toBe('loading');
+    expect(board.emitted('mapPresented')).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(board.get('.graph').attributes('data-renderer')).toBe('flat');
+    present!(); // A retired loading generation cannot replace the map mid-exploration.
+    await board.vm.$nextTick();
+    expect(board.get('.graph').attributes('data-renderer')).toBe('flat');
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(board.emitted('mapPresented')).toEqual([['hall']]));
+  } finally {
+    board.unmount();
+    vi.useRealTimers();
+  }
 });

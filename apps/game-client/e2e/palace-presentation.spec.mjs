@@ -81,6 +81,11 @@ test('Hall : au retour, le voile reste en place jusqu’au diorama, sans ancienn
     await map.requested;
     await expect(handoff(page, 'return').first()).toHaveAttribute('data-handoff-frame', 'cover');
     await expect(currentGraph(page)).toHaveAttribute('data-renderer', 'loading');
+    // Exceed the old watchdog while the first frame is still pending.
+    await page.waitForTimeout(9_000);
+    await expect(page.getByText('Chargement de la carte…', { exact: true })).toBeVisible();
+    await expect(currentGraph(page)).toHaveAttribute('data-renderer', 'loading');
+    await expect(handoff(page, 'return').first()).toHaveAttribute('data-handoff-frame', 'cover');
   } finally { map.release(); }
   await expect(currentGraph(page)).toHaveAttribute('data-renderer', 'diorama');
   await expect(handoff(page, 'return')).toHaveCount(0);

@@ -9,8 +9,10 @@ defineProps<{ direction: 'entry' | 'return'; frame: 'cover' | 'reveal'; insideDi
     :class="{ closing: frame === 'cover' && (direction === 'entry' ? !insideDialog : insideDialog) }"
     :style="{ '--span': (direction === 'entry'
       ? frame === 'cover' ? hallSpiralCoverMs : hallSpiralRevealMs
-      : frame === 'cover' ? returnCoverMs : returnRevealMs) + 'ms' }" aria-hidden="true">
+      : frame === 'cover' ? returnCoverMs : returnRevealMs) + 'ms' }">
     <img class="fracture" :src="fracture" alt="" />
+    <p v-if="direction === 'return' && frame === 'cover' && !insideDialog"
+      class="return-wait" role="status">Chargement de la carte…</p>
     <i v-for="i in 28" :key="i" :style="{ left: (i * 37 % 100) + '%', '--rise': (6 + i * 19 % 28) + 'vh',
       '--lag': (i * 17 % 120) + 'ms' }" />
   </div>
@@ -29,6 +31,12 @@ defineProps<{ direction: 'entry' | 'return'; frame: 'cover' | 'reveal'; insideDi
 [data-rarity="epic"] { --hue:228deg }
 [data-rarity="legendary"] { --hue:-22deg }
 [data-rarity="chromatic"] .fracture { animation:prism 720ms linear infinite; }
+.return-wait {
+  position:absolute; inset:auto 0 15%; margin:0; color:#e4cfaa; text-align:center;
+  letter-spacing:.12em; font-size:.875rem; opacity:0;
+  animation:wait-map 280ms ease-out 1400ms forwards;
+}
+@keyframes wait-map { to { opacity:1 } }
 .closing { animation:ink var(--span) ease-in both; }
 .closing .fracture { animation:wound var(--span) cubic-bezier(.22,.6,.4,1) both; }
 [data-handoff-frame="reveal"] { animation:open var(--span) ease-out both; }
