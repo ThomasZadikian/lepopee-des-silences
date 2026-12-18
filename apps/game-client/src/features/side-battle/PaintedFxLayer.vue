@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { atlasClock } from './paintedMotion';
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import type { BattleAnchors } from './formation';
 import { minaEchoPlacement, minaEchoSample } from './minaEchoChoreography';
@@ -33,15 +34,10 @@ onBeforeUnmount(() => { if (raf) cancelAnimationFrame(raf); });
 function sprite(track: PaintedTrack) {
   const m = paintedModule(track.module);
   if (!m) return;
+  if (props.motion && time.value < track.start) return;
   const elapsed = Math.max(0, time.value - track.start);
   if (!track.loop && elapsed > track.duration) return;
-  const clip = (m.frames - (track.contact ? m.contactFrame ?? 0 : 0)) * 1000 / m.fps;
-  let clock = track.loop ? elapsed : elapsed * Math.min(1, (clip - 1) / Math.max(1, track.duration));
-  if (track.contactAt != null && m.contactFrame != null && track.contactAt < track.duration && props.motion) {
-    const contactClock = m.contactFrame * 1000 / m.fps;
-    clock = elapsed <= track.contactAt ? elapsed / Math.max(1,track.contactAt) * contactClock
-      : contactClock + (elapsed - track.contactAt) / Math.max(1,track.duration - track.contactAt) * Math.max(0,clip - contactClock - 1);
-  }
+  const clock = atlasClock(track, elapsed, m.frames, m.fps, m.contactFrame, props.motion);
   const sample = track.minaEcho ? minaEchoSample(track.minaEcho, elapsed, track.duration, !props.motion) : undefined;
   const image = sample?.frame ?? paintedFrame(track.module, clock, !props.motion || track.module === 'still',
     { loop: track.loop, contact: track.contact, approach: track.approach });
@@ -63,6 +59,8 @@ function sprite(track: PaintedTrack) {
     backgroundSize: `${m.columns * 100}% ${rows * 100}%`,
     backgroundPosition: `${m.columns > 1 ? 100 * x / (m.columns - 1) : 0}% ${rows > 1 ? 100 * y / (rows - 1) : 0}%`,
     opacity: position.opacity,
+    '--fx-light': props.motion && !track.loop && !track.readingPacket && !track.minaEcho?.trail
+      && (m.anchor === 'path' || (track.contact && m.anchor === 'target')) ? m.color : undefined,
   };
 }
 const rendered = computed(() => props.tracks.flatMap(track => {
@@ -91,6 +89,11 @@ const rendered = computed(() => props.tracks.flatMap(track => {
 .painted-atlases { position:absolute; inset:0; pointer-events:none; }
 .painted-front { z-index:8; }
 .painted-atlases i { position:absolute; display:block; pointer-events:none; background-repeat:no-repeat; }
+.painted-atlases i::before {
+  content: ""; position:absolute; inset:-12%; pointer-events:none;
+  background:radial-gradient(ellipse, var(--fx-light, transparent), transparent 67%);
+  opacity:.16; mix-blend-mode:screen;
+}
 .painted-atlases i[data-reading-glyph]::after {
   content:attr(data-reading-glyph); position:absolute; inset:0; display:grid; place-items:center;
   font:700 clamp(14px,1.36vw,22px)/1 Georgia,serif; color:#ecfff3;

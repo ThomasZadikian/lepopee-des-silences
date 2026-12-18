@@ -6,6 +6,7 @@ import type { PaintedTrack } from './paintedFxTracks';
 
 const props = defineProps<{ track: PaintedTrack; points: BattleAnchors; progress:number; motion:boolean }>();
 const id = useId();
+const attack = computed(() => props.track.maneFlow === 'thorns');
 const room = computed(() => props.track.module === 'wave' ? judgementCrest(props.track,props.points,props.motion?props.progress:.11) : undefined);
 const boon = computed(() => props.track.module === 'bud' && props.motion && props.track.maneFlow
   ? compassionFlow(props.track,props.points,props.progress) : undefined);
@@ -49,8 +50,8 @@ const petals = computed(()=>{
     :data-spell-choreography="room ? 'judgement' : 'compassion'" :data-wave-front-x="room?.center[0].toFixed(1)" aria-hidden="true">
     <defs>
       <radialGradient :id="id+'glow'">
-        <stop stop-color="#f8ffe3" stop-opacity=".85" /><stop offset=".27" stop-color="#bcffd5" stop-opacity=".69" />
-        <stop offset=".62" stop-color="#69eec4" stop-opacity=".34" /><stop offset="1" stop-color="#319d76" stop-opacity="0" />
+        <stop stop-color="#f8ffe3" stop-opacity=".85" /><stop offset=".27" :stop-color="attack ? '#ffb481' : '#bcffd5'" stop-opacity=".69" />
+        <stop offset=".62" :stop-color="attack ? '#dd3a34' : '#69eec4'" stop-opacity=".34" /><stop offset="1" stop-color="#319d76" stop-opacity="0" />
       </radialGradient>
       <linearGradient :id="id+'edge'" x1="0" y1="0" x2=".28" y2="1">
         <stop stop-color="#dcfff3" stop-opacity=".57" /><stop offset=".38" stop-color="#f3ffdb" />
@@ -79,11 +80,15 @@ const petals = computed(()=>{
     </template>
     <g v-if="boon" :opacity="boon.alpha">
       <ellipse :cx="boon.a[0]" :cy="boon.a[1]" rx="37" ry="29" :fill="`url(#${id}glow)`" />
-      <path :d="`M${boon.a.join(' ')} Q${boon.c.join(' ')} ${boon.b.join(' ')}`" pathLength="100" fill="none" stroke="#adffcb"
+      <path :d="`M${boon.a.join(' ')} Q${boon.c.join(' ')} ${boon.b.join(' ')}`" pathLength="100" fill="none" :stroke="attack ? '#ff7258' : '#adffcb'"
         stroke-width="2.8" :stroke-dasharray="`${Math.min(44,100*boon.t)} 160`"
         :stroke-dashoffset="-Math.max(0,100*boon.t-44)" opacity=".8" />
+      <g :transform="'translate(' + boon.at(boon.t).join(' ') + ')'">
+        <ellipse rx="39" ry="33" :fill="'url(#'+id+'glow)'" opacity=".76"/>
+        <path d="M-16 0 -3 -2 0 -14 2 -2 16 0 2 2 0 14 -3 2Z" fill="#fff5c3"/>
+      </g>
       <path v-for="(petal,i) in petals" :key="i" :d="`M0 ${-petal.r}Q${1.4*petal.r} 0 0 ${petal.r}Q${-.8*petal.r} 0 0 ${-petal.r}Z`"
-        :transform="`translate(${petal.x} ${petal.y}) rotate(${petal.angle})`" :opacity="petal.opacity" :fill="i%3 ? '#c1ffe0' : '#f7ffe2'" />
+        :transform="`translate(${petal.x} ${petal.y}) rotate(${petal.angle})`" :opacity="petal.opacity" :fill="attack ? (i%2 ? '#f74d42' : '#ffc48c') : (i%3 ? '#c1ffe0' : '#f7ffe2')" />
     </g>
   </svg>
 </template>

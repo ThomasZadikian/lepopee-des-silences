@@ -1,3 +1,4 @@
+import { flight } from './paintedMotion';
 import type { TacticalCombatEventDto, TacticalImpactDto } from '../combat/types/combatContracts';
 import type { BattlePose, Fighter } from './battle';
 import type { BattleAnchors } from './formation';
@@ -42,7 +43,7 @@ export type PaintedTrack = {
   rank?: CombatRank;
   fixed?: { x: number; y: number };
   cueKind?: TalentStageCue['kind'];
-  maneFlow?: 'healing';
+  maneFlow?: 'healing' | 'thorns';
   readingPacket?: ReadingPacket;
   readingIndex?: string;
   readingBook?: true;
@@ -187,8 +188,10 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
       destination = fighters.filter(fighter => fighter.side !== attacker?.side && fighter.hp > 0)
         .sort((a, b) => Number(b.rank === 'back') - Number(a.rank === 'back'))[0]?.id ?? target;
     }
-    const compassion = id === 'bud' && event.skillKey === 'skill.mane.compassion' && target !== source
-      && event.impacts.some(result => result.combatantId === target && !invalid(result) && result.vitalityDelta < 0);
+    const recipient = id === 'bud' && event.skillKey === 'skill.mane.compassion' && target !== source
+      ? event.impacts.find(result => result.combatantId === target && !invalid(result) && result.vitalityDelta !== 0)
+      : undefined;
+    const compassion: PaintedTrack['maneFlow'] = recipient && (recipient.vitalityDelta < 0 ? 'healing' : 'thorns');
     const duration = compassion ? contactLead : m.phase === 'travel' ? contactLead : id === 'clock' ? actionDuration
       : isApparition ? actionDuration : Math.min(actionDuration, 620);
     if (id === 'goldbear' && minaBeam && (minaBeam.state === 'gold-travel' || minaBeam.state === 'gold-rise')) {
@@ -222,7 +225,7 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
       continue;
     }
     push(id, 'cast', destination, start, { duration: Math.max(120, duration), shorten: id !== 'wave' && contactInvalid,
-      ...(compassion && { maneFlow:'healing' }),
+      ...(compassion && { maneFlow:compassion }),
       approach: isApparition && contactInvalid,
       ...(isApparition && { contactAt: contactLead }) });
   }
@@ -349,15 +352,21 @@ export function paintedPlacement(track: PaintedTrack, m: PaintedFxModule, points
       if (rotation > Math.PI / 2) rotation -= Math.PI;
       if (rotation < -Math.PI / 2) rotation += Math.PI;
     } else {
-      const p = progress * (track.shorten ? .79 : 1);
-      x = a.x + dx * p; y = a.y + dy * p;
+      const reach = track.shorten ? .79 : 1;
+      const shot = animated && flight(track.module, progress, figure, dx * reach, dy * reach);
+      const p = (shot ? shot.p : progress) * reach;
+      x = a.x + dx * p; y = a.y + dy * p - (shot ? shot.lift : 0);
       if (['jump','tray','ricochet'].includes(track.module)) y -= Math.sin(p * Math.PI) * figure * .32;
-      rotation = Math.atan2(dy, Math.max(1, Math.abs(dx))) * direction;
+      rotation = (shot ? shot.angle : Math.atan2(dy, Math.max(1, Math.abs(dx)))) * direction;
     }
+  } else if (track.module === 'thorn' || track.module === 'lily') {
+    // Thorn cuts across the torso. Frame the healed figure inside the petals.
+    w = h = figure * (track.module === 'thorn' ? 1.24 : 1.52);
+    y = home.feet * height / 100 - figure * (track.module === 'thorn' ? .53 : .63);
   } else if (apparition.has(track.module) && from !== to) {
     x -= direction * figure * .58;
     y += figure * .055;
   }
   return { x, y, w, h, rotation, flip:direction < 0 && oriented.has(track.module),
-    opacity: track.loop || progress < .79 ? 1 : Math.max(0, 1 - (progress - .79) * 3.2) };
+    opacity: track.loop || progress < .79 ? 1 : Math.max(0, (1 - progress) / .21) };
 }

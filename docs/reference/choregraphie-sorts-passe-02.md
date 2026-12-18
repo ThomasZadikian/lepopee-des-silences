@@ -42,3 +42,9 @@ Les ajouts se replient vers le rendu précédent si l'atlas d'appui est absent.
 Le mode mouvement réduit conserve les signaux statiques. Les GIFs de validation
 sont capturés dans le client à partir de scénarios à réponses HTTP contrôlées :
 la preuve couvre le rendu et le respect du journal, pas une campagne connectée.
+
+## Intégration dans le lecteur de combat
+
+Le lecteur conserve les contacts encore visibles pendant les révélations successives de la même action. Ces traces restent purement visuelles. Les instants de lancement et d’impact proviennent du replay. Les couches au sol précèdent les silhouettes intermédiaires. Les projectiles ont une trajectoire propre et gardent le point d’arrivée du moteur. Compassion réserve la courbe verte au soin et la courbe rouge aux dégâts confirmés.
+
+Pour contrôler le rendu, comparer le même scénario avec et sans `?painted-fx=off`. Tester en particulier Rémanence sur esquive, Compassion dans les deux sens, Jugement sur plusieurs rangs, Temps dérobé à la reprise et Analyste sur plusieurs sujets. Contrôler aussi les mouvements réduits et le repli sans WebGL. Les tests de géométrie ne valident pas à eux seuls le résultat en partie.

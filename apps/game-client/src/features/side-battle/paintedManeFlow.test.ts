@@ -58,3 +58,13 @@ describe('Mané: preparation, travel and result',()=>{
     expect(paintBattleBeat({...beat,event:{...beat.event,impacts:[{...beat.event.impacts[0],vitalityDelta:0}]}},roster,[],true)[0]?.maneFlow).toBeUndefined();
   });
 });
+
+it('sends thorns only for a confirmed offensive Compassion', () => {
+  const b = judgement();
+  b.event.skillKey = 'skill.mane.compassion';
+  b.pose.target = 'veilleur';
+  const launch = () => paintBattleBeat(b, roster, [], true)[0]?.maneFlow;
+  expect(launch()).toBe('thorns');
+  const dodge = {...b, event:{...b.event, impacts:b.event.impacts.map(hit => ({...hit, dodged:true}))}};
+  expect(paintBattleBeat(dodge, roster, [], true)[0]?.maneFlow).toBeUndefined();
+});

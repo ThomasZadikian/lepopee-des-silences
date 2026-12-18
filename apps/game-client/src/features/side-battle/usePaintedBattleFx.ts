@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, shallowRef, watch, type Ref } from 'vue';
+import { finishContacts } from './paintedMotion';
 import type { Fighter } from './battle';
 import { sealedRankArt } from './paintedGroundFx';
 import { createPaintedAtlasCache, paintedLayers, paintedModule, paintedPreloadLayers } from './paintedFxCatalog';
@@ -81,7 +82,7 @@ export function usePaintedBattleFx(input: {
       ...[...keys].flatMap(paintedPreloadLayers), 'bear','help','goldbear','tiny','small','pink','mint','cage','violet','bless','burn','wings',
       'big','medium','call','bud','wave','lily','ruby','book','letters','scan','confirm','portal','crack','gatehold',
       'fault','gatefault','quake','rock','slide','hit','blade','staff','punch','claws','catch','dodge','grace',
-      'arc','back','finish','ember','land',
+      'arc','back','finish','ember','land','arrow','bolt','fire','quill','paper','prism',
     ])) cache.load(id);
   }, { immediate:true });
   watch(layers, tracks => { for (const track of tracks) cache.load(track.module); }, { immediate:true });
@@ -94,8 +95,17 @@ export function usePaintedBattleFx(input: {
       && (!(track.readingPacket || track.readingBook) || cache.ready('letters') && cache.ready('book'))
       && ((track.minaState !== 'lattice' && track.minaState !== 'lattice-floor') || cache.ready('cage') && cache.ready('violet')));
   });
-  const motes = computed(() => ready.value.filter(track => paintedModule(track.module)?.layer === 'foreground'));
-  const below = computed(() => ready.value.filter(track => paintedModule(track.module)?.layer !== 'foreground'));
+  const visible = computed<readonly PaintedTrack[]>((previous) => {
+    const beat = input.beat?.value;
+    if (!beat || !input.motion() || !input.canPaint()) return ready.value;
+    return finishContacts(ready.value, previous ?? [], beat.id, performance.now());
+  });
+  const motes = computed(() => visible.value.filter(track => paintedModule(track.module)?.layer === 'foreground'));
+  const below = computed(() => {
+    const low = visible.value.filter(track => paintedModule(track.module)?.layer !== 'foreground');
+    const ground = (track: PaintedTrack) => paintedModule(track.module)?.layer === 'ground';
+    return [...low.filter(ground), ...low.filter(track => !ground(track))];
+  });
   const replaces = (phase: PaintedTrack['phase'], target?: string, only?: readonly string[]) =>
     ready.value.some(track => track.phase === phase && (!target || track.target === target) && (!only || only.includes(track.module)));
   const replacesCue = (cue: TalentStageCue) =>
