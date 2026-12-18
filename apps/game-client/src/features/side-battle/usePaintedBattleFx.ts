@@ -5,7 +5,7 @@ import type { TacticalCombatEventDto } from '../combat/types/combatContracts';
 import { isReadingTechnique } from './thomasReading';
 import { basicSignature } from './nativeStrikeArt';
 import type { Fighter } from './battle';
-import { sealedRankArt } from './paintedGroundFx';
+import { sentinelFloorPhase } from './paintedGroundFx';
 import { createPaintedAtlasCache, paintedLayers, paintedModule, paintedPreloadLayers } from './paintedFxCatalog';
 import { paintBattleBeat, type PaintedBeat, type PaintedTrack } from './paintedFxTracks';
 import type { TalentStageCue } from './talentStageEffects';
@@ -52,7 +52,7 @@ export function usePaintedBattleFx(input: {
     if (hero === 'mina') ids.push('echo.webp','star.webp','pink');
     if (hero === 'thomas') ids.push('grimoire.webp','dial.webp','prism.webp','bluehit');
     if (event.skillKey === 'skill.mina.the-world') ids.push('clock.webp');
-    if (event.skillKey === 'skill.hall.sentinel.gate' || event.skillKey === 'skill.hall.sentinel.gate.release')
+    if (sentinelFloorPhase(event.skillKey))
       ids.push('gate.webp');
     return cache.prepare(ids);
   }
@@ -90,9 +90,10 @@ export function usePaintedBattleFx(input: {
         start:started(key), duration:800 });
     }
     const living = new Set(fighters.filter(f => f.hp > 0).map(f => f.id));
-    // Announce the server's two lanes during the cast, then retain their start
-    // times across the replay snapshot. A single-rank seal keeps its old timing.
-    const incoming = beat?.event.skillKey === 'skill.hall.sentinel.gate' && beat.settled == null
+    // Begin on the server-marked lanes during the cast, then retain their start
+    // times across the replay snapshot. The safe lane remains unpainted.
+    const floorPhase = sentinelFloorPhase(beat?.event.skillKey);
+    const incoming = beat && floorPhase === 'mark' && beat.settled == null
       && beat.event.sentinelSeal?.casterId === beat.event.actorId ? beat.event.sentinelSeal : null;
     const seals = incoming ? [...input.seals().filter(s => s.casterId !== incoming.casterId), incoming] : input.seals();
     if (input.motion()) for (const seal of seals) {
@@ -100,7 +101,7 @@ export function usePaintedBattleFx(input: {
       for (const rank of new Set(seal.ranks)) {
         if (rank === seal.safeRank) continue;
         const key = `pending:${seal.casterId}:${rank}`;
-        tracks.push({ id:key, module:sealedRankArt(seal), phase:'status', source:seal.casterId, target:seal.casterId,
+        tracks.push({ id:key, module:'gatehold', phase:'status', source:seal.casterId, target:seal.casterId,
           rank, loop:true, start:started(key), duration:800 });
       }
     }
@@ -124,7 +125,7 @@ export function usePaintedBattleFx(input: {
       const lane = input.lanes().find(lane => lane.side === 'ally' && lane.rank === track.rank);
       if (!lane) return [];
       if (input.motion() && (track.module === 'gatehold'
-        || (track.module === 'quake' && beat?.event.skillKey === 'skill.hall.sentinel.gate.release'))) {
+        || (track.module === 'quake' && floorPhase === 'release'))) {
         const { far, near } = lane;
         // Bound the doorway by the narrowest (far) gap, even on ultrawide stages.
         const width = Math.min(12, ...input.lanes().filter(other => other.side === 'ally' && other.rank !== lane.rank)

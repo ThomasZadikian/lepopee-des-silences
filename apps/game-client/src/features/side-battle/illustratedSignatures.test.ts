@@ -72,10 +72,13 @@ describe('illustrated battle signatures', () => {
     } finally { view.unmount(); vi.useRealTimers(); }
   });
 
-  it('projects both actual ranks even if empty, preserves the safe rank and clears a defeated caster', () => {
+  it.each([
+    { skill: 'skill.hall.sentinel.gate', ranks: ['front', 'back'] as const, safeRank: 'middle' as const },
+    { skill: 'skill.hall.sentinel.seal', ranks: ['middle'] as const, safeRank: undefined },
+  ])('projects the same painted gate on only the marked ranks for $skill', ({skill, ranks: marked, safeRank}) => {
     const actor: Fighter = { id:'caster',figure:'sentinel',side:'enemy',name:'Sentinelle',rank:'front',hp:50,maxHp:50 };
-    const mark = beat('skill.hall.sentinel.gate');
-    const seal = { casterId:'caster', ranks:['front','back'] as ['front','back'], safeRank:'middle' as const };
+    const mark = beat(skill);
+    const seal = { casterId:'caster', ranks:[...marked], safeRank };
     mark.event.sentinelSeal = seal;
     const active = shallowRef<PaintedBeat|null>(mark);
     const seals = shallowRef<typeof seal[]>([]);
@@ -88,27 +91,29 @@ describe('illustrated battle signatures', () => {
       return ()=>h('div');
     }}));
     const ranks = () => painted.below.value.filter(track=>track.gate).map(track=>track.rank);
-    expect(ranks()).toEqual(['front','back']);
+    expect(ranks()).toEqual(marked);
     const first = painted.below.value[0]!;
     const element = mount(LastGateFloor, { props:{ gate:first.gate!, age:600, duration:first.duration, breaking:false } });
     expect(element.get('image').attributes('href')).toContain('gate.webp');
     element.unmount();
     seals.value = [seal];
     active.value = null;
-    expect(ranks()).toEqual(['front','back']);
+    expect(ranks()).toEqual(marked);
     expect(painted.below.value[0]?.start).toEqual(first.start);
     fighters.value = [{...actor,hp:0}];
     expect(ranks()).toEqual([]);
     fighters.value = [actor];
     seals.value = [];
-    const release = beat('skill.hall.sentinel.gate.release');
-    release.event.groundRanks = ['front','back'];
+    const release = beat(skill + '.release');
+    release.event.groundRanks = [...marked];
     release.event.impacts = [];
     active.value = {...release, settled:500};
-    expect(ranks()).toEqual(['front','back']);
+    expect(ranks()).toEqual(marked);
     expect(painted.below.value.every(track=>track.duration===sentinelFractureMs && !track.loop)).toBe(true);
-    active.value = {...active.value, event:{...release.event, skillKey:'skill.hall.sentinel.seal.release',groundRanks:['front']}};
-    expect(ranks()).toEqual([]);
+    const broken = mount(LastGateFloor, { props:{ gate:painted.below.value[0]!.gate!, age:425, duration:sentinelFractureMs, breaking:true } });
+    expect(broken.findAll('image').map(image => image.attributes('href'))).toEqual(
+      expect.arrayContaining([expect.stringContaining('gate.webp')]));
+    broken.unmount();
     wrapper.unmount();
   });
 });

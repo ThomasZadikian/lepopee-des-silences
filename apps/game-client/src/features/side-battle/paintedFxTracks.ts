@@ -1,3 +1,4 @@
+import { sentinelFloorPhase } from './paintedGroundFx';
 import { animationKey } from './combatAnimationKey';
 import { hasRecordedEffect } from './battleImpactPresentation';
 import { tacticalSupportImpact } from './supportSignatures';
@@ -269,16 +270,16 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
     if (event.spawnedId && fighters.some(fighter => fighter.id === event.spawnedId && fighter.hp > 0))
       push('portal', 'spawn', event.spawnedId, settled);
     if (event.kind === 'Move') push('slide', 'ground', source, start, { duration: Math.max(220, Math.min(550, actionDuration)) });
-    // The double seal grows directly from its persistent mark. A second,
+    // The painted seal grows directly from its persistent mark. A second,
     // free-running fault sprite would cover the doorway as it appears.
-    if (event.sentinelSeal?.casterId === source && !(motion && event.skillKey === 'skill.hall.sentinel.gate')) {
+    if (event.sentinelSeal?.casterId === source && !(motion && sentinelFloorPhase(event.skillKey) === 'mark')) {
       for (const rank of event.sentinelSeal.ranks)
         for (const id of paintedLayers(event.skillKey ?? '', 'mark')) push(id, 'ground', source, settled, { rank });
     }
     const gate = event.skillKey === 'skill.hall.sentinel.gate.release';
-    if (event.groundRanks?.length && (event.skillKey === 'skill.hall.sentinel.seal.release' || gate)) {
+    if (event.groundRanks?.length && sentinelFloorPhase(event.skillKey) === 'release') {
       for (const rank of event.groundRanks) {
-        if (gate && motion) {
+        if (motion) {
           push('quake', 'ground', source, settled, { rank, duration: sentinelFractureMs });
         } else {
           for (const id of paintedLayers(event.skillKey ?? '', gate ? 'release' : 'break'))

@@ -59,7 +59,7 @@ Les sept WebP de `src/assets/combat-fx/signatures` complètent les planches. Le 
 
 - `action.basic.attack` et `skill.basic.strike` utilisent la figure alliée. Le grimoire de Thomas lance un prisme le long de la courbe. L’ours de Mina apparaît près de sa cible. Une blessure confirmée déclenche respectivement `bluehit` ou `pink`. Sur absorption totale, seule la garde réagit. Aucun dégât n’est déduit du trajet.
 - Temps dérobé superpose le cadran peint de la planche de Mina et ses deux aiguilles indépendantes. La course des aiguilles s’arrête au contact de la technique. Le voile bleu se dissipe séparément des effets individuels, qui dépendent de l’état de paralysie transmis par le moteur.
-- Dernière Porte projette deux battants sur chaque rang de `sentinelSeal.ranks`. La largeur s’adapte à la perspective et le rang sûr reste libre. Au déclenchement, seuls les rangs de `groundRanks` se fendent, même vides. Les impacts individuels suivent les résultats successifs. Le Sceau du Seuil à un rang conserve sa fissure.
+- Dernière Porte projette deux battants sur chaque rang de `sentinelSeal.ranks`. La largeur s’adapte à la perspective et le rang sûr reste libre. Au déclenchement, seuls les rangs de `groundRanks` se fendent, même vides. Les impacts individuels suivent les résultats successifs. Le Sceau du Seuil réutilise la même animation de battants, de la pose à la fracture, mais sur son unique rang ciblé.
 
 ## Stabilité entre les traversées
 

@@ -3,6 +3,7 @@ import PaintedFxLayer from './PaintedFxLayer.vue';
 import MinaSuspendedTargets from './MinaSuspendedTargets.vue';
 import { isTimeSuspended } from './minaTimeSuspension';
 import PaintedPorteurTrace from './PaintedPorteurTrace.vue';
+import { sentinelFloorPhase } from './paintedGroundFx';
 import { porteurFlow } from './paintedPorteurFlow';
 import { palaceInk } from './palaceInk';
 import { usePaintedBattleFx } from './usePaintedBattleFx';
@@ -446,7 +447,7 @@ const ink = computed(() => {
 });
 const paintedGate = computed(() => {
   const event = live.paintedBeat?.value?.event;
-  return (event?.skillKey === 'skill.hall.sentinel.gate' || event?.skillKey === 'skill.hall.sentinel.gate.release')
+  return event && !!sentinelFloorPhase(event.skillKey)
     && painted.ready.value.some(track => track.gate && track.source === event.actorId);
 });
 const paintedCast = computed(() => paintedGate.value || painted.replaces('cast') || ink.value.some(stroke =>
