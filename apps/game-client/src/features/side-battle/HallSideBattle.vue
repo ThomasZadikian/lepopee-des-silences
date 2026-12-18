@@ -921,6 +921,13 @@ function releaseScene() {
   scheduleCombatPresentation();
 }
 
+// This event fires once per actual impact, including sequential and reflected hits.
+watch(live.impactFeedback, feedback => {
+  if (!motionEnabled.value || !sharedHall.value || !feedback) return;
+  for (const target of feedback.targets) {
+    if (target.labels.some(label => label.kind === 'damage')) scene?.receiveHit?.(target.targetId);
+  }
+});
 watch([stageBattle, motionEnabled, live.entranceStartedAt, livePose, entering], ([state, motion, startedAt, cue, opening]) => {
   try { scene?.update(state, motion, startedAt, cue, opening); } catch { releaseScene(); }
 });

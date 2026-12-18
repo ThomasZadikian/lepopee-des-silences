@@ -1,5 +1,5 @@
 import { targetHaloColors, type TargetHaloSide } from './targetHalo';
-import { Color, DoubleSide, MeshBasicMaterial, type Texture } from 'three';
+import { Vector4, Color, DoubleSide, MeshBasicMaterial, type Texture } from 'three';
 
 /**
  * Native version of the prototype's alpha-cutout drop shadow.
@@ -7,6 +7,7 @@ import { Color, DoubleSide, MeshBasicMaterial, type Texture } from 'three';
  * gives the filter room around alpha cut-outs without widening the hitbox.
  */
 const alphaFilter = `
+uniform vec4 illustrationCell;
 uniform float illustrationFocus;
 uniform float illustrationHaloOnly;
 uniform float illustrationMuted;
@@ -18,7 +19,7 @@ uniform vec3 illustrationGreen;
 #ifdef USE_MAP
 vec4 illustrationPixel(vec2 uv) {
   vec2 inside = step(vec2(0.), uv) * step(uv, vec2(1.));
-  return texture2D(map, clamp(uv, 0., 1.)) * inside.x * inside.y;
+  return texture2D(map, illustrationCell.xy + clamp(uv, 0., 1.) * illustrationCell.zw) * inside.x * inside.y;
 }
 float illustrationGaussian(int i) {
   int distance = abs(i);
@@ -66,6 +67,7 @@ const mapFragment = `
 
 export function createIllustratedCombatMaterial(texture: Texture, haloOnly = false) {
   const values = {
+    illustrationCell: { value: new Vector4(0, 0, 1, 1) },
     illustrationFocus: { value: 0 },
     illustrationHaloOnly: { value: Number(haloOnly) },
     illustrationMuted: { value: 0 },
@@ -83,8 +85,11 @@ export function createIllustratedCombatMaterial(texture: Texture, haloOnly = fal
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${alphaFilter}\nvoid main() {`)
       .replace('#include <map_fragment>', mapFragment);
   };
-  material.customProgramCacheKey = () => 'illustrated-combat-alpha-v2';
+  material.customProgramCacheKey = () => 'illustrated-combat-alpha-v3';
   return { material,
+    setFrame(frame: number) {
+      values.illustrationCell.value.set((frame % 4) / 4, (3 - Math.floor(frame / 4)) / 4, .25, .25);
+    },
     tone(muted: boolean, side?: TargetHaloSide) {
       values.illustrationMuted.value = Number(muted);
       values.illustrationFocus.value = Number(!muted && side !== undefined);

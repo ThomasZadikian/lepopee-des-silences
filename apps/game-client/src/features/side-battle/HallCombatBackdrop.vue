@@ -36,11 +36,19 @@ onMounted(() => {
 }
 .hall-battle-backdrop img {
   position: absolute;
-  inset: 0 auto 0 50%;
-  height: 100%;
+  inset: auto auto 0 50%;
+  image-rendering: pixelated;
+  height: 114%;
   width: auto;
   max-width: none;
   translate: -50% 0;
+}
+.hall-battle-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#070412cd, transparent 40%, #07051734 75%, #0707139c),
+    linear-gradient(90deg, #09081d80, transparent 22% 78%, #09081d80);
 }
 .hall-battle-backdrop[data-dimmed] img { filter: brightness(.72); }
 /* Ratios wider than the illustration gain soft side margins, not lost walls

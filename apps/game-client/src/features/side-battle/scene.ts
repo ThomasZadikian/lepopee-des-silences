@@ -1,3 +1,4 @@
+import { hallCombatFrame } from './hallPixelMotion';
 import { targetHaloStrength, type TargetHalo } from './targetHalo';
 import {
   AmbientLight, CircleGeometry, Color, DirectionalLight, Fog, Group, Mesh, MeshBasicMaterial, PerspectiveCamera,
@@ -21,6 +22,7 @@ import { battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighter
 import { defeatDuration, motionCueDuration, motionCueProgress, keepsMotionPose, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval } from './poses';
 
 type Rig = {
+  hitAt?: number;
   root: Group;
   shadow: Mesh;
   palierVisual?: ReturnType<ReturnType<typeof createPalierCombatFigures>['make']>;
@@ -230,6 +232,18 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const dissolve = fade * fade * (3 - 2 * fade);
       const illustration = rig.palierVisual?.kind === 'illustration' ? rig.palierVisual : undefined;
       illustration?.fade(1 - dissolve);
+      if (illustration?.setFrame) {
+        if (!motion || opening !== null) rig.hitAt = undefined;
+        const age = rig.hitAt === undefined ? Infinity : now - rig.hitAt;
+        const frameIndex = motion && opening === null ? hallCombatFrame(fighter.figure, idleNow / 1000 + index * .43,
+          fighter.id === source?.id ? active?.action : undefined, progress, age) : 0;
+        illustration.setFrame(frameIndex);
+        // Keep the pivot planted between hand-drawn poses.
+        const rest = motion && opening === null && !isAttacking && !isTarget && !fighter.defeatAt;
+        const breath = rest ? Math.sin(idleNow * .003 + index * 1.9) * .012 : 0;
+        const compression = motion && rig.hitAt !== undefined ? .04 * Math.sin(Math.PI * Math.min(1, Math.max(0, now - rig.hitAt) / 175)) : 0;
+        illustration.card.scale.set(1 - breath * .45 + compression * .5, 1 + breath - compression, 1);
+      }
       rig.root.scale.setScalar(pos.scale * (1 - dissolve * (illustration?.ready() ? .075 : 1)));
       if (fade > .45) rig.shadow.visible = false;
       const bracing = fighter.id === interpose?.id && active?.action.motion !== 'riposte';
@@ -324,7 +338,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const head = battleFigureMetrics(fighter.figure, fighter.side).head;
       const isTome = fighter.side === 'enemy' && fighter.figure === TOME_FIGURE;
       const illustration = fighterIllustration(fighter);
-      const palierVisual = illustration || isTome ? palierArt.make(fighter.figure, fighter.side, head, isTome) : undefined;
+      const palierVisual = illustration || isTome ? palierArt.make(fighter.figure, fighter.side, head, isTome, room?.backdrop === 'hall') : undefined;
       if (palierVisual) root.add(palierVisual.card);
       root.rotation.y = fighter.side === 'ally' ? -.06 : .04;
       root.scale.setScalar(scale);
@@ -389,7 +403,14 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   }
 
   resize();
-  return { update, setUnavailable, setTargetHighlight, setIllustratedPose, setSconcesExtinguished, dispose() {
+  function receiveHit(id: string) {
+    const rig = figures.get(id);
+    if (!idle || !rig || room?.backdrop !== 'hall') return;
+    rig.hitAt = performance.now();
+    lastRender = Number.NaN;
+  }
+
+  return { update, receiveHit, setUnavailable, setTargetHighlight, setIllustratedPose, setSconcesExtinguished, dispose() {
     disposed = true;
     cancelAnimationFrame(frame);
     observer.disconnect();

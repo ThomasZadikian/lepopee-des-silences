@@ -2,6 +2,7 @@ import {
   DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Scene, ShaderMaterial,
   SRGBColorSpace, TextureLoader, Vector2, WebGLRenderer, type Texture,
 } from 'three';
+import { createHallPixelActors } from './hallPixelActors';
 import elisePortrait from '../../assets/hero-portraits/elise-figure.webp';
 import atlasUrl from '../../assets/hall-diorama/noeuds.png';
 import atlasInfo from '../../assets/hall-diorama/noeuds.json';
@@ -25,6 +26,7 @@ import {
 type NodeFrame = keyof typeof atlasInfo.frames;
 type CameraPreset = keyof typeof hallOrbitPresets;
 type PixelCard = ReturnType<ReturnType<typeof createCharacterSpriteArt>['make']>;
+type AnimatedCard = NonNullable<ReturnType<ReturnType<typeof createHallPixelActors>['make']>>;
 type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
 export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
 export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>; merchant?: Projection; exitRest?: Projection };
@@ -94,6 +96,7 @@ export function createHallDioramaBoard(
   texture.generateMipmaps = false;
   const atlasUniforms = { size: { value: new Vector2(...atlasInfo.size as [number, number]) } };
   const sprites = createCharacterSpriteArt(redraw);
+  const pixels = profile.art === 'hall' ? createHallPixelActors(redraw, queueArtFailure) : undefined;
 
   const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(orbitKey) ?? widePreset) };
   const orbit: HallDioramaCameraOrbit = { ...goal };
@@ -130,7 +133,7 @@ export function createHallDioramaBoard(
   const floorCards = new Map<string, ReturnType<typeof makeTile>>();
   const objects = new Map<string, ReturnType<typeof makeTile>>();
   type IllustratedCard = { card: Mesh<PlaneGeometry, MeshBasicMaterial>; height: number; idle: string; grounded?: boolean; dispose: () => void };
-  type Actor = { sprite?: NonNullable<PixelCard>; illustrated?: IllustratedCard; shadow: Mesh;
+  type Actor = { sprite?: NonNullable<PixelCard> | AnimatedCard; illustrated?: IllustratedCard; shadow: Mesh;
     figure: string; heading: number; last?: SpriteView };
   const actors = new Map<string, Actor>();
   const shadowGeometry = new PlaneGeometry(1, .52);
@@ -219,7 +222,8 @@ export function createHallDioramaBoard(
     const size = (spriteSide[figure] ?? 1.16) * profile.spriteScale;
     if (!a) {
       const illustrated = illustratedActor(id, figure, size);
-      const sprite = !illustrated ? sprites.make(figure, size * spriteBody / 64, 'S') : undefined;
+      const sprite = illustrated ? undefined
+        : pixels?.make(figure, size * 1.35) ?? sprites.make(figure, size * spriteBody / 64, 'S');
       if (!illustrated && !sprite) return false;
       const shadow = new Mesh(shadowGeometry, shadowMaterial);
       shadow.rotation.x = -Math.PI / 2;
@@ -377,10 +381,13 @@ export function createHallDioramaBoard(
       if (p.isDefeated) continue;
       const [x, z] = offsets[i]!;
       const figure = battleFigureFor(p.definitionKey, 'ally');
-      if (!actorAt(`party:${i}`, figure, { x: player.x + x * profile.partySpread, z: Math.min(profile.partyMaxZ, player.z + z) }, player.heading))
+      const partyX = player.x + x * profile.partySpread * (pixels ? 1.65 : 1);
+      const edge = EXPLORATION_ROOM_FOOTPRINT.width / 2 - .32;
+      const position = { x: pixels ? MathUtils.clamp(partyX, -edge, edge) : partyX, z: Math.min(profile.partyMaxZ, player.z + z) };
+      if (!actorAt(`party:${i}`, figure, position, player.heading))
         objectAt(`party-fallback:${i}`, 'selection', player, .55);
     }
-    for (const a of actors.values()) {
+    for (const [id, a] of actors) {
       if (!a.shadow.visible) continue;
       if (a.illustrated) {
         const { card, height: h, idle, grounded } = a.illustrated;
@@ -401,6 +408,12 @@ export function createHallDioramaBoard(
       const card = a.sprite.card;
       card.visible = a.sprite.ready();
       card.rotation.y = Math.atan2(camera.position.x - card.position.x, camera.position.z - card.position.z);
+      if ('animate' in a.sprite) {
+        const party = id.startsWith('party:');
+        const phase = party ? Number(id.slice(6)) * .37 : a.shadow.position.x * .21 + 5;
+        a.sprite.animate(a.heading - card.rotation.y, time + phase, party && !!travel, state.motion);
+        continue;
+      }
       const view = hallDioramaSpriteFace(a.heading - card.rotation.y, a.last);
       if (view !== a.last) { a.sprite.face(view); a.last = view; }
     }
@@ -426,7 +439,8 @@ export function createHallDioramaBoard(
       resizeDirty = stateDirty = false;
     }
     renderer.render(scene, camera);
-    if (!presented && artReady && nodesReady) {
+    if (!presented && artReady && nodesReady && [...actors.values()].every(a =>
+      !a.shadow.visible || !a.sprite || !('animate' in a.sprite) || a.sprite.ready())) {
       presented = true;
       onPresented?.();
     }
@@ -521,7 +535,7 @@ export function createHallDioramaBoard(
       observer.disconnect();
       document.removeEventListener('visibilitychange', redraw);
       renderer.domElement.removeEventListener('webglcontextlost', lose);
-      scenery.dispose(); sprites.dispose(); texture.dispose();
+      scenery.dispose(); pixels?.dispose(); sprites.dispose(); texture.dispose();
       for (const a of actors.values()) a.illustrated?.dispose();
       localTextures.forEach(value => value.dispose());
       shadowGeometry.dispose(); shadowMaterial.dispose(); haloGeometry.dispose();

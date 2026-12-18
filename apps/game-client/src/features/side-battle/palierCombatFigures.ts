@@ -1,4 +1,5 @@
-import { CanvasTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, SRGBColorSpace, TextureLoader, type Texture } from 'three';
+import { hallCombatSheet } from './hallPixelMotion';
+import { NearestFilter, CanvasTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, SRGBColorSpace, TextureLoader, type Texture } from 'three';
 import type { Fighter } from './battle';
 import { illustratedCombat, type BattleIllustrationPose } from './illustratedCombat';
 import { createIllustratedCombatMaterial } from './illustratedCombatMaterial';
@@ -64,7 +65,7 @@ export function createPalierCombatFigures(onReady: () => void) {
     return loaded;
   }
 
-  function make(figure: string, side: Fighter['side'], localHeight: number, canUseTome = false) {
+  function make(figure: string, side: Fighter['side'], localHeight: number, canUseTome = false, hall = false) {
     const card = new Group();
     card.name = `battle-illustration-${figure}`;
     if (canUseTome && figure === TOME_FIGURE && side === 'enemy') {
@@ -133,7 +134,12 @@ export function createPalierCombatFigures(onReady: () => void) {
 
     const base = illustratedCombat(figure, side);
     if (!base) return undefined;
-    const entry = getTexture(base.combatUrl);
+    const sheet = hall ? hallCombatSheet(figure) : undefined;
+    const entry = getTexture(sheet?.url ?? base.combatUrl);
+    if (sheet) {
+      entry.texture.minFilter = entry.texture.magFilter = NearestFilter;
+      entry.texture.generateMipmaps = false;
+    }
     const brush = createIllustratedCombatMaterial(entry.texture);
     brush.setPixelRatio(pixelRatio);
     const picture = new Mesh(geometry, brush.material);
@@ -141,7 +147,19 @@ export function createPalierCombatFigures(onReady: () => void) {
     card.add(picture);
     let pose: BattleIllustrationPose | undefined;
 
+    if (sheet) {
+      // The material pads the quad on all four sides for the targeting halo.
+      const unit = localHeight / sheet.height;
+      picture.scale.set(384 * unit, 288 * unit, 1);
+      picture.position.y = 60 * unit;
+      brush.setFrame(0);
+    }
     function syncPose() {
+      if (sheet) {
+        if (pose) card.userData.pose = pose;
+        else delete card.userData.pose;
+        return;
+      }
       const proposed = illustratedCombat(figure, side, pose);
       const variant = proposed && proposed !== base ? proposed : undefined;
       const swap = variant ? cards.get(variant.combatUrl) : undefined;
@@ -155,13 +173,14 @@ export function createPalierCombatFigures(onReady: () => void) {
     }
 
     const reverence = illustratedCombat(figure, side, 'majordome-reverence');
-    if (reverence && reverence !== base) getTexture(reverence.combatUrl);
+    if (!sheet && reverence && reverence !== base) getTexture(reverence.combatUrl);
     syncPose();
     return { kind: 'illustration', card, ready: () => entry.ready,
       tone(muted: boolean, highlight?: Look) { brush.tone(muted, highlight); },
       haloStrength(strength: number) { brush.haloStrength(strength); },
       fade(alpha: number) { brush.material.opacity = alpha; },
       protect(enabled: boolean) { brush.protect(enabled); },
+      setFrame: sheet ? brush.setFrame : undefined,
       setPose(next?: BattleIllustrationPose) { pose = next; syncPose(); },
     } as const;
   }

@@ -1,4 +1,4 @@
-import hallVitraux from '../../assets/hall-combat/vitraux-de-nuit.webp';
+import hallVitraux from '../../assets/hall-pixel/vitraux.webp';
 
 export const hallCombatBackdropUrl = hallVitraux;
 

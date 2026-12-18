@@ -27,6 +27,33 @@ function portalArch<T extends Path>(curve: T, x: number, radius: number, height:
   return curve
 }
 
+// Snap in the texture's own coordinate system. Mip gradients come from the
+// unrounded UVs so the pattern stays attached to the floor during an orbit.
+function hallPixelFinish(material: MeshBasicMaterial, floor: boolean) {
+  material.customProgramCacheKey = () => floor ? 'hall-marble-v1' : 'hall-wall-v1'
+  material.onBeforeCompile = shader => {
+    const grade = floor ? `
+      float rug = step(.35, fract(vMapUv.x)) * step(fract(vMapUv.x), .65);
+      vec3 marble = ink.rgb * vec3(.52, .66, 1.68) + vec3(.009, .008, .041);
+      float windowLight = pow(abs(cos(vMapUv.y * 6.28318)), 12.);
+      marble += windowLight * vec3(.008, .013, .052);
+      ink.rgb = mix(marble, ink.rgb * vec3(1.45, .90, 1.6), rug);
+    ` : `
+      float glass = smoothstep(.015, .18, ink.b - ink.r);
+      ink.rgb *= vec3(1.07, .90, 1.21) + glass * vec3(.05, .75, 1.4);
+      ink.rgb += vec3(.006, .003, .019);
+    `
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      vec2 grid = ${floor ? 'vec2(180.)' : 'vec2(528., 352.)'};
+      vec2 point = (floor(vMapUv * grid) + .5) / grid;
+      vec4 ink = textureGrad(map, point, dFdx(vMapUv), dFdy(vMapUv));
+      ${grade}
+      vec3 bands = floor(sqrt(max(ink.rgb, vec3(0.))) * 28. + .5) / 28.;
+      diffuseColor *= vec4(bands * bands, ink.a);
+    `)
+  }
+}
+
 export interface HallDioramaArt {
   readonly group: Group
   update(camera: Camera, dtSeconds: number, timeSeconds: number, lit?: boolean): void
@@ -403,6 +430,11 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     add(sconces, new PointLight(0xffb359, 4, 4), x, 1.8, -depth/2+3.15)
   }
 
+  if (expanded) {
+    for (const surface of interiorMaterials) {
+      if (surface.map) hallPixelFinish(surface, surface.map === floor)
+    }
+  }
   const direction = new Vector3(), eye = new Vector3()
   const inverse = new Matrix4()
   return {
