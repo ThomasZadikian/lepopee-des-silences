@@ -12,6 +12,7 @@ import { readingBookAnchor, readingPacketPlacement, readingPackets, type Reading
 import { readSubjects } from './thomasReading';
 import { paintedHeroEventVariant, paintedHeroVariant } from './paintedHeroFx';
 import { paintedLayers, paintedModule, type PaintedFxModule } from './paintedFxCatalog';
+import { sentinelFractureMs } from './poses';
 import type { CombatRank } from './ranks';
 import type { TalentStageCue } from './talentStageEffects';
 import { trayFlightPlacement, type TrayRebound, type TrayStage } from './paintedTrayFlight';
@@ -43,6 +44,7 @@ export type PaintedTrack = {
   approach?: boolean;
   shorten?: boolean;
   rank?: CombatRank;
+  gate?: { far: {x:number;y:number}; near: {x:number;y:number}; width: number };
   fixed?: { x: number; y: number };
   cueKind?: TalentStageCue['kind'];
   maneFlow?: 'healing' | 'thorns';
@@ -79,6 +81,8 @@ function selected(key: string | null | undefined, signal: Signal) {
 function forImpact(event: TacticalCombatEventDto, impact: TacticalImpactDto, step: number, pose: BattlePose, cues: readonly TalentStageCue[]) {
   if (invalid(impact)) return impact.dodged ? [...paintedLayers(96, 'dodge')]
     : impact.effectiveness === 'Immune' ? [...paintedLayers(96, 'immune')] : [];
+  if (pose.basicSignature)
+    return impact.combatantId !== event.actorId && impact.vitalityDelta > 0 ? [pose.basicSignature === 'mina' ? 'pink' : 'bluehit'] : [];
   if (event.kind === 'Tick') {
     const key = impact.periodicEffect?.effectKey;
     if (impact.vitalityDelta !== 0 || (impact.guardAbsorbed ?? 0) > 0)
@@ -171,8 +175,9 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
     : event.skillKey === 'skill.mane.compassion' ? 'compassion-prepare' : undefined);
   const signaled = { cue:castCue, visual: event.visual ?? pose.motion, targetCount: event.impacts.length };
   let castLayers = event.kind === 'Skill' || event.kind === 'Item' ? selected(event.skillKey, { ...signaled, kind:'cast' }) : [];
-  // The authored clock is self-contained and cannot be replaced by a linear atlas sweep.
-  if (event.skillKey === 'skill.mina.the-world') castLayers = [];
+  // The large, split-hand illustration is drawn by MinaTimeSuspension.
+  // Avoid a second low-resolution dial or a generic projectile under the illustration.
+  if (event.skillKey === 'skill.mina.the-world' || (motion && pose.basicSignature)) castLayers = [];
   if (firstSignature?.startsWith('gold-')) castLayers = selected(event.skillKey, {...signaled,kind:'status'});
   if (pose.standProud === 'restoration') castLayers = paintedLayers('skill.mina.restoration','strike').filter(id => id === 'bear');
   if (pose.reading && event.kind === 'Skill') {
@@ -251,7 +256,7 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
   // Replace only the procedural footprint. Keep bespoke travel, telegraphs,
   // multi-hit chains and reduced-motion cues intact.
   const tone = pose.spellFootprint;
-  if (motion && tone && event.kind === 'Skill' && !pose.lanternStrike
+  if (motion && tone && event.kind === 'Skill' && !pose.lanternStrike && !pose.basicSignature
     && !pose.flurryChain && !pose.riposteChain && !pose.standProud && !pose.porteurArt
     && !event.sentinelSeal && !event.groundRanks?.length
     && !['skill.mina.the-world', 'skill.mane.brotherly-love', 'skill.thomas.tactical-alert'].includes(event.skillKey ?? '')
@@ -264,12 +269,23 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
     if (event.spawnedId && fighters.some(fighter => fighter.id === event.spawnedId && fighter.hp > 0))
       push('portal', 'spawn', event.spawnedId, settled);
     if (event.kind === 'Move') push('slide', 'ground', source, start, { duration: Math.max(220, Math.min(550, actionDuration)) });
-    if (event.sentinelSeal && event.sentinelSeal.casterId === source) for (const rank of event.sentinelSeal.ranks)
-      for (const id of paintedLayers(event.skillKey ?? '', 'mark')) push(id, 'ground', source, settled, { rank });
-    if (event.groundRanks?.length && (event.skillKey === 'skill.hall.sentinel.seal.release'
-      || event.skillKey === 'skill.hall.sentinel.gate.release')) for (const rank of event.groundRanks)
-      for (const id of paintedLayers(event.skillKey, event.skillKey.endsWith('gate.release') ? 'release' : 'break'))
-        push(id, 'ground', source, settled, { rank, duration: 540 });
+    // The double seal grows directly from its persistent mark. A second,
+    // free-running fault sprite would cover the doorway as it appears.
+    if (event.sentinelSeal?.casterId === source && !(motion && event.skillKey === 'skill.hall.sentinel.gate')) {
+      for (const rank of event.sentinelSeal.ranks)
+        for (const id of paintedLayers(event.skillKey ?? '', 'mark')) push(id, 'ground', source, settled, { rank });
+    }
+    const gate = event.skillKey === 'skill.hall.sentinel.gate.release';
+    if (event.groundRanks?.length && (event.skillKey === 'skill.hall.sentinel.seal.release' || gate)) {
+      for (const rank of event.groundRanks) {
+        if (gate && motion) {
+          push('quake', 'ground', source, settled, { rank, duration: sentinelFractureMs });
+        } else {
+          for (const id of paintedLayers(event.skillKey ?? '', gate ? 'release' : 'break'))
+            push(id, 'ground', source, settled, { rank, duration: 540 });
+        }
+      }
+    }
     if (event.skillKey === 'skill.training.boss.entrance' || event.skillKey === 'skill.training.boss.tremor')
       push('tremor', 'ground', source, settled);
   }

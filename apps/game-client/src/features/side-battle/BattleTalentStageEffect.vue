@@ -135,7 +135,7 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
     <BattleGroundWave v-else-if="cue.kind === 'judgement' && groundWave" :geometry="groundWave"
       :duration="talentStageDuration(cue)" :animated="animated" />
 
-    <MinaTimeSuspension v-else-if="cue.kind === 'the-world'" :point="point" :duration="talentStageDuration(cue)"
+    <MinaTimeSuspension v-else-if="cue.kind === 'the-world'" :point="point" :contact-ms="talentStageLead(cue)" :duration="talentStageDuration(cue)"
       :animated="animated" />
 
     <HeroicSurvivalFx v-else-if="cue.kind === 'heroic-accent'

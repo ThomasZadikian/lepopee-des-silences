@@ -441,8 +441,13 @@ const ink = computed(() => {
   return beat && painted.enabled && motionEnabled.value && !entering.value && !verdict.value
     ? palaceInk(beat, painted.visible.value) : [];
 });
-const paintedCast = computed(() => painted.replaces('cast') || ink.value.some(stroke =>
-  ['lantern','embrace','compass','bastion'].includes(stroke.motif)));
+const paintedGate = computed(() => {
+  const event = live.paintedBeat?.value?.event;
+  return (event?.skillKey === 'skill.hall.sentinel.gate' || event?.skillKey === 'skill.hall.sentinel.gate.release')
+    && painted.ready.value.some(track => track.gate && track.source === event.actorId);
+});
+const paintedCast = computed(() => paintedGate.value || painted.replaces('cast') || ink.value.some(stroke =>
+  ['lantern','embrace','compass','bastion','echo-jab','index-prism'].includes(stroke.motif)));
 const paintedOrdinaryContact = (id: string) => painted.replaces('impact', id, [
   'blade','staff','arc','back','finish','thorn','claws','punch','hit','wood','heavy','brass','trayarc','revers','pink','spark','ruby','bluehit',
   'inkhit','paperdust','ghost','cut','cloth','pulse','lens','ward','lantern','stone','catch',
@@ -529,6 +534,7 @@ const nativeWindup = computed(() => {
 });
 const nativeContacts = computed(() => {
   const cue = livePose.value;
+  if (cue?.basicSignature && paintedCast.value) return [];
   const art = cue?.nativeStrikeArt;
   const feedback = live.impactFeedback.value;
   if (!cue || !art || !feedback || feedback.periodic || cue.actor !== feedback.actorId) return [];
@@ -944,8 +950,8 @@ function toggleMotion() {
 }
 // The aim guide belongs to the telegraph. During a painted throw it would
 // advertise a different path to the moving projectile.
-const showThreatGuide = computed(() => !motionEnabled.value || !paintedCast.value
-  || announcement.value?.phase === 'locked');
+const showThreatGuide = computed(() => !paintedGate.value
+  && (!motionEnabled.value || !paintedCast.value || announcement.value?.phase === 'locked'));
 const threatPath = computed(() => {
   const threats = enemyThreats.value;
   if (threats?.targetIds.length !== 1) return null;

@@ -8,6 +8,15 @@ import { paintBattleBeat, type PaintedBeat, type PaintedTrack } from './paintedF
 import type { TalentStageCue } from './talentStageEffects';
 import type { CombatRank } from './ranks';
 
+const illustrations = import.meta.glob<string>('../../assets/combat-fx/signatures/*.webp', {
+  import: 'default', query: '?url', eager: true,
+});
+const signatureParts: Readonly<Record<string, readonly string[]>> = {
+  mina: ['clock','echo','star'],
+  thomas: ['grimoire','dial','prism'],
+  'sentinelle-seuil': ['gate'],
+};
+
 type RankLane = { side: Fighter['side']; rank: CombatRank; near: {x:number;y:number}; far: {x:number;y:number} };
 type Seal = { casterId:string; ranks:readonly CombatRank[]; safeRank?:CombatRank | null };
 type Rewrite = { actorId: string; phase: 'cast'|'distortion'|'dialogue'|'wave'|'release'; step: number };
@@ -53,9 +62,15 @@ export function usePaintedBattleFx(input: {
         start:started(key), duration:800 });
     }
     const living = new Set(fighters.filter(f => f.hp > 0).map(f => f.id));
-    if (input.motion()) for (const seal of input.seals()) {
+    // Announce the server's two lanes during the cast, then retain their start
+    // times across the replay snapshot. A single-rank seal keeps its old timing.
+    const incoming = beat?.event.skillKey === 'skill.hall.sentinel.gate' && beat.settled == null
+      && beat.event.sentinelSeal?.casterId === beat.event.actorId ? beat.event.sentinelSeal : null;
+    const seals = incoming ? [...input.seals().filter(s => s.casterId !== incoming.casterId), incoming] : input.seals();
+    if (input.motion()) for (const seal of seals) {
       if (!living.has(seal.casterId)) continue;
-      for (const rank of seal.ranks) {
+      for (const rank of new Set(seal.ranks)) {
+        if (rank === seal.safeRank) continue;
         const key = `pending:${seal.casterId}:${rank}`;
         tracks.push({ id:key, module:sealedRankArt(seal), phase:'status', source:seal.casterId, target:seal.casterId,
           rank, loop:true, start:started(key), duration:800 });
@@ -80,9 +95,31 @@ export function usePaintedBattleFx(input: {
       if (!track.rank) return [track];
       const lane = input.lanes().find(lane => lane.side === 'ally' && lane.rank === track.rank);
       if (!lane) return [];
+      if (input.motion() && (track.module === 'gatehold'
+        || (track.module === 'quake' && beat?.event.skillKey === 'skill.hall.sentinel.gate.release'))) {
+        const { far, near } = lane;
+        // Bound the doorway by the narrowest (far) gap, even on ultrawide stages.
+        const width = Math.min(12, ...input.lanes().filter(other => other.side === 'ally' && other.rank !== lane.rank)
+          .map(other => Math.abs(other.far.x - far.x))) * .89;
+        return [{ ...track, gate: { far, near, width } }];
+      }
       return [{ ...track, fixed: { x: lane.near.x * .64 + lane.far.x * .36, y: lane.near.y * .64 + lane.far.y * .36 } }];
     });
   });
+  // The first cast may be shorter than a network round trip. Warm only the
+  // figures that entered this fight, including later reinforcements.
+  const warmed = new Map<string, HTMLImageElement>();
+  watch(() => input.fighters().map(fighter => fighter.figure), figures => {
+    if (!enabled || typeof Image === 'undefined') return;
+    for (const figure of figures) for (const part of signatureParts[figure] ?? []) {
+      const url = illustrations[`../../assets/combat-fx/signatures/${part}.webp`];
+      if (!url || warmed.has(url)) continue;
+      const image = new Image();
+      image.decoding = 'async';
+      image.src = url;
+      warmed.set(url, image);
+    }
+  }, { immediate:true });
   const preloadSignature = computed(() => new Set(input.fighters().flatMap(fighter => Object.keys(fighter.spellRegisters ?? {})).sort()));
   watch(preloadSignature, keys => {
     if (!enabled) return;
@@ -92,16 +129,19 @@ export function usePaintedBattleFx(input: {
       'fault','gatefault','quake','rock','slide','hit','blade','staff','punch','claws','catch','dodge','grace',
       'tray','trail','brass','ricochet','shield','glass','leaf','ward','weaken','knot','node','link','shadow','eye',
       'base','readfloor','ash','bloom','sweep','fade',
-      'arc','back','finish','ember','land','arrow','bolt','fire','quill','paper','prism',
+      'bluehit','arc','back','finish','ember','land','arrow','bolt','fire','quill','paper','prism',
     ])) cache.load(id);
   }, { immediate:true });
   watch(layers, tracks => { for (const track of tracks) cache.load(track.module); }, { immediate:true });
-  onBeforeUnmount(() => cache.dispose());
+  onBeforeUnmount(() => {
+    warmed.clear();
+    cache.dispose();
+  });
   const ready = computed(() => {
     revision.value;
     // Treat the paired reading art atomically: a missing book or glyph atlas
     // leaves the SVG reading trace available instead of showing a half effect.
-    return layers.value.filter(track => cache.ready(track.module)
+    return layers.value.filter(track => (track.gate || cache.ready(track.module))
       && (!(track.readingPacket || track.readingBook) || cache.ready('letters') && cache.ready('book'))
       && ((track.minaState !== 'lattice' && track.minaState !== 'lattice-floor') || cache.ready('cage') && cache.ready('violet')));
   });

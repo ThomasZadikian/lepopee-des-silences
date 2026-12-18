@@ -1184,6 +1184,27 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.impactFeedback.value?.targets).toMatchObject([{ targetId: 'e1', labels: [{ text: '−3 PV' }] }]);
   });
 
+  it.each([
+    ['character.thomas','action.basic.attack','thomas'],
+    ['character.mina','skill.basic.strike','mina'],
+  ] as const)('selects the %s illustration in replay for %s', async (sourceKey,skillKey,figure) => {
+    vi.useFakeTimers();
+    const before = state(), after = state();
+    before.allies[0]!.combatant.sourceKey = after.allies[0]!.combatant.sourceKey = sourceKey;
+    after.enemies[0] = unit('e1', 'Enemy', 'front', 0, 7);
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId:'ally1', skillKey, targetId:'e1', visual:'fist',
+        impacts:[{ combatantId:'e1', vitalityDelta:3, defeated:false, missed:false }] }),
+    ]));
+    useTacticalCombatStore().setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
+    await ui.apply('skill:strike', 'e1');
+    expect(ui.paintedBeat.value?.pose.basicSignature).toBe(figure);
+    expect(ui.paintedBeat.value?.impact).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(397);
+    expect(ui.paintedBeat.value?.impact?.targetId).toBe('e1');
+  });
+
   it('reveals lethal damage immediately but releases the enemy slot only after the whole action and fade', async () => {
     vi.useFakeTimers();
     const before = state(), after = state();

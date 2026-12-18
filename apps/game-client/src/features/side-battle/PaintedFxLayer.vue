@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LastGateFloor from './LastGateFloor.vue';
 import PalaceInk from './PalaceInk.vue';
 import type { InkStroke } from './palaceInk';
 import { atlasClock } from './paintedMotion';
@@ -67,7 +68,9 @@ function sprite(track: PaintedTrack) {
       && (m.anchor === 'path' || (track.contact && m.anchor === 'target')) ? m.color : undefined,
   };
 }
+const gates = computed(() => props.tracks.filter(track => track.gate));
 const rendered = computed(() => props.tracks.flatMap(track => {
+  if (track.gate) return [];
   const style = sprite(track);
   return style ? [{ track, style }] : [];
 }));
@@ -75,6 +78,11 @@ const rendered = computed(() => props.tracks.flatMap(track => {
 
 <template>
   <div v-if="tracks.length || ink?.length" class="painted-atlases" :class="{ 'painted-front': front }" aria-hidden="true">
+    <template v-for="track in gates" :key="track.id">
+      <LastGateFloor v-if="track.gate && (track.loop || time < track.start + track.duration)"
+        :gate="track.gate" :data-painted-rank="track.rank" :data-painted-fx="track.module"
+        :age="Math.max(0, time - track.start)" :duration="track.duration" :breaking="!track.loop" />
+    </template>
     <template v-for="{track, style} in rendered" :key="track.id">
       <PaintedManeFlow v-if="track.module === 'wave' || track.maneFlow"
         :track="track" :points="points" :progress="Math.min(1, Math.max(0, (time - track.start) / track.duration))" :motion="motion" />

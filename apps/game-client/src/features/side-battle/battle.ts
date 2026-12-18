@@ -28,6 +28,7 @@ export type BattlePose = {
   mannequinArt?: MannequinSpellArt;
   nativeStrikeArt?: NativeStrikeArt;
   lanternStrike?: true;
+  basicSignature?: 'mina' | 'thomas';
   reading?: true;
   watcherLantern?: true;
   watcherPull?: true;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import palier from '../../assets/palier/implantation.json';
 import { hallFloorLayout } from './hallFloorLayout';
-import { EXPLORATION_ROOM_FOOTPRINT, HALL_DIORAMA_ENTRY, HALL_DIORAMA_EXIT, createHallDioramaCamera, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets, layoutHallDiorama, nocturneHallWideOrbit, projectHallDioramaPoint } from './hallDioramaLayout';
+import { EXPLORATION_ROOM_FOOTPRINT, HALL_DIORAMA_ENTRY, HALL_DIORAMA_EXIT, createHallDioramaCamera, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets, layoutHallDiorama, nocturneHallWideOrbit, placeHallDioramaCamera, projectHallDioramaPoint } from './hallDioramaLayout';
 
 describe('Hall diorama display coordinates', () => {
   it('keeps all lane positions on the island without changing nodes or connections', () => {
@@ -77,6 +77,22 @@ describe('Hall diorama display coordinates', () => {
         expect(projection.x).toBeLessThan(93);
         expect(projection.y).toBeGreaterThan(9);
         expect(projection.y).toBeLessThan(91);
+      }
+    }
+  });
+  it('keeps the panoramic entrance, walls and foundation clear of the HUD in wide view', () => {
+    for (const aspect of [4 / 3, 1.6, 1366 / 768, 1913 / 901, 21 / 9]) {
+      const cam = createHallDioramaCamera(aspect, nocturneHallWideOrbit);
+      placeHallDioramaCamera(cam, nocturneHallWideOrbit, undefined, 0, true);
+      for (const x of [-12, 12]) for (const z of [-10, 10]) {
+        const base = projectHallDioramaPoint(cam, { x, z }, -1.3)!;
+        expect(base.y).toBeLessThan(90);
+        expect(base.x).toBeGreaterThan(14);
+        expect(base.x).toBeLessThan(85);
+        if (x === 12 && z === 10) continue; // the open side has no column
+        const wall = projectHallDioramaPoint(cam, { x, z }, 7.08)!;
+        expect(wall.x).toBeGreaterThan(14);
+        expect(wall.y).toBeGreaterThan(10);
       }
     }
   });
