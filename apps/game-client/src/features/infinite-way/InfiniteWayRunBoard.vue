@@ -13,7 +13,7 @@ import type { createHallBoard } from './hallBoard';
 import type { createHallDioramaBoard, DioramaProjection } from './hallDioramaBoard';
 import { hallDioramaEnabled } from './hallDioramaFlag';
 import { createHallDioramaCamera, layoutHallDiorama, projectHallDioramaPoint } from './hallDioramaLayout';
-import { layoutPalierDiorama, PALIER_MERCHANT, PALIER_ORBIT } from './palierDioramaLayout';
+import { layoutPalierDiorama, palierRouteHints, PALIER_MERCHANT, PALIER_ORBIT } from './palierDioramaLayout';
 import { PALIER_ROOM_KEY } from './palierRoomKey';
 import { palierEnemyVisual } from '../side-battle/palierCombatArt';
 import palierFallback from '../../assets/palier/fallback/ensemble.png';
@@ -256,6 +256,8 @@ function routeLine(from: Plotted, to: Plotted) {
   const mid = (from.y + to.y) / 2;
   return `M ${from.x} ${from.y} C ${from.x} ${mid}, ${to.x} ${mid}, ${to.x} ${to.y}`;
 }
+const palierHints = computed(() => isPalier.value ? palierRouteHints(props.room.nodes) : new Map<number, string>());
+const palierRouteHint = (point: Plotted) => point.node && point.node.type !== 'Exit' ? palierHints.value.get(point.node.lane) : undefined;
 const routeOptions = computed(() => plotted.value.filter(point => point.node && reachable.value.has(point.id)));
 const currentRouteName = computed(() => plotted.value.find(point => point.id === current.value)?.name ?? 'Entrée');
 function cancelRoute(event?: KeyboardEvent) {
@@ -653,7 +655,7 @@ onBeforeUnmount(() => {
         <h2>Prochaine étape</h2>
         <div class="nocturne-routes" role="group" aria-label="Destinations accessibles">
           <button v-for="(point,index) in routeOptions" :key="point.id" type="button" :data-route-option="point.id"
-            :aria-label="`Voie ${index + 1} : ${hallExitGuard?.id === point.id ? 'Him’Lit' : point.encounter?.displayName ?? point.name}`"
+            :aria-label="`${palierRouteHint(point) ?? `Voie ${index + 1}`} : ${hallExitGuard?.id === point.id ? 'Him’Lit' : point.encounter?.displayName ?? point.name}`"
             :disabled="renderer === 'loading' || busy || entranceMerchantOpen || !!advance"
             @pointerenter="inspect(point.id, 'pointer')" @pointerleave="hovered = null"
             @focus="inspect(point.id, 'keyboard')" @blur="focused = null"
@@ -665,8 +667,9 @@ onBeforeUnmount(() => {
               <template v-else>{{ point.node?.type === 'Rest' ? '▲' : point.glyph }}</template>
             </span>
             <span><strong>{{ hallExitGuard?.id === point.id ? 'Him’Lit' : point.encounter?.displayName ?? point.name }}</strong>
-              <small><template v-if="point.encounter">{{ point.name }} · <ItemRarityLabel :rarity="point.encounter.rarity" /></template>
-                <template v-else>{{ point.name }}</template></small></span>
+              <small v-if="point.encounter || !palierRouteHint(point)"><template v-if="point.encounter">{{ point.name }} · <ItemRarityLabel :rarity="point.encounter.rarity" /></template>
+                <template v-else-if="!palierRouteHint(point)">{{ point.name }}</template></small>
+              <small v-if="palierRouteHint(point)">{{ palierRouteHint(point) }}</small></span>
           </button>
         </div>
       </template>
@@ -674,6 +677,7 @@ onBeforeUnmount(() => {
       <template v-if="previewPoint">
         <div class="route-caption">
           <strong>{{ previewPoint.encounter ? previewPoint.encounter.displayName : previewPoint.name }}</strong>
+          <span v-if="palierRouteHint(previewPoint)">{{ palierRouteHint(previewPoint) }}</span>
           <span v-if="treasures.some(site => site.nodeId === previewPoint?.id)">Un trésor brille à côté. Il sera accessible après {{ treasures.find(site => site.nodeId === previewPoint?.id)?.afterCombat ? 'la victoire' : 'l’étape' }}.</span>
           <span v-if="previewPoint.encounter && itemRarityMeta(previewPoint.encounter.rarity).code">Rareté : {{ itemRarityMeta(previewPoint.encounter.rarity).label }}</span>
           <span>{{ hallExitGuard?.id === previewPoint.id ? 'Him’Lit garde encore la porte.' : isIsland && previewPoint.node?.type === 'Combat' ? 'Un combat d’essai, sans enjeu pour ta traversée du Palais.'

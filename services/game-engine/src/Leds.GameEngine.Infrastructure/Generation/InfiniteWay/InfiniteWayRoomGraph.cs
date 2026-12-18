@@ -15,29 +15,12 @@ public static class InfiniteWayRoomGraph
     private static readonly NodeEventType[] DefaultEntry =
         [NodeEventType.Npc, NodeEventType.Item, NodeEventType.Memory, NodeEventType.Rest];
 
-    // Geometry only: rows reference positions, not event kinds.
-    private static readonly int[][][] HallParentsByRow =
-    [
-        [[0, 5], [0, 1], [1, 2, 4], [2, 3, 5], [3, 4]],
-        [[0, 2, 3], [0, 1, 3, 4], [1, 2, 4]],
-        [[0, 2], [0, 1], [1], [2]],
-        [[0, 1], [2, 3], [0, 1, 2], [3]],
-        [[0, 2], [0, 1, 3], [1, 2, 3]],
-        [[0, 1], [0, 2], [1, 2]],
-        [[0, 1, 2], [0, 1, 2]],
-    ];
-
-    private static readonly int[][] HallLanesByRow =
-    [
-        [0, 2, 4, 6, 8, 10],
-        [1, 3, 5, 7, 9],
-        [2, 5, 8],
-        [1, 3, 7, 9],
-        [1, 3, 7, 9],
-        [2, 5, 8],
-        [1, 5, 9],
-        [3, 7],
-    ];
+    private const int HallSteps = 8;
+    private const int PalierSteps = 5;
+    internal const string PalierLeftKey = "room.couloirs";
+    internal const string PalierRightKey = "room.meditation";
+    private static readonly int[] HallEntrances = [1, 3, 7, 9];
+    private static readonly int[] HallForkLanes = [0, 2, 3, 4, 6, 7, 8, 10];
 
     // La première entrée reste un Combat standard pour le lanceur de scénarios.
     private static readonly (NodeEventType Entry, NodeEventType Left, NodeEventType Right)[] TrainingBranches =
@@ -62,6 +45,8 @@ public static class InfiniteWayRoomGraph
         if (isHall)
             return CreateHall(depth, type, theme, profile, stream,
                 destinations.FirstOrDefault(destination => destination.Key == Room.PalierCatalogKey));
+        if (isPalier && !training)
+            return CreatePalier(depth, type, theme, boss, profile, stream, destinations);
 
         var opening = new List<MapNode>();
         var middle = new List<MapNode>();
@@ -71,11 +56,6 @@ public static class InfiniteWayRoomGraph
         {
             eventType = !training && eventType == NodeEventType.Merchant
                 ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
-            // The archive has no authored item, curse or narrative nodes yet.
-            // Reuse the campaign encounters and rests without exposing legacy
-            // placeholder rewards or dialogues. Entry trade is a separate action.
-            if (isPalier && eventType is not (NodeEventType.Combat or NodeEventType.Rest or NodeEventType.RoomBoss))
-                eventType = NodeEventType.Combat;
             return CreateEvent(eventType, row, x, parents, profile, stream);
         }
 
@@ -106,9 +86,7 @@ public static class InfiniteWayRoomGraph
             for (var i = 0; i < DefaultEntry.Length; i++)
             {
                 var kind = Pick(DefaultEntry[i]);
-                // Keep the optional entry rest. The first Hall passage's vitality
-                // restoration is handled by the run, not by room generation.
-                opening.Add(Event(isPalier && i == 0 ? NodeEventType.Rest : kind, 0, 2 + i * 2, []));
+                opening.Add(Event(kind, 0, 2 + i * 2, []));
             }
 
             for (var i = 0; i < StandardMiddle.Length; i++)
@@ -168,9 +146,7 @@ public static class InfiniteWayRoomGraph
         var exitParents = exitSources.Select(node => node.Id).ToArray();
         var exits = destinations.Take(3).Select((destination, i) => MapNode.Create(NodeEventType.Exit, 0,
             "exit", exitRow, destinations.Count == 1 ? 5 : 2 + i * 3, exitParents,
-            exitDestinationRoomKey: destination.Key,
-            exitDestinationDisplayName: isPalier && destination.Key == Room.HallCatalogKey
-                ? "Retour au Hall" : destination.DisplayName)).ToList();
+            exitDestinationRoomKey: destination.Key, exitDestinationDisplayName: destination.DisplayName)).ToList();
         if (exits.Count == 0)
             exits.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", exitRow, 5, exitParents, exitDestinationDisplayName: "Poursuivre"));
 
@@ -184,30 +160,92 @@ public static class InfiniteWayRoomGraph
 
     private static Room CreateHall(int depth, RoomType type, string theme, RoomTypeGenerationProfile profile, Random stream, CatalogRoomDefinition? destination)
     {
-        var restRow = stream.Next(1, 4);
-        var restIndex = stream.Next(HallLanesByRow[restRow].Length);
+        var forkRow = stream.Next(1, 4);
+        var restIndex = stream.Next(HallForkLanes.Length);
         var all = new List<MapNode>();
         MapNode[] previous = [];
-        for (var row = 0; row < HallLanesByRow.Length; row++)
+        for (var row = 0; row < HallSteps; row++)
         {
-            var lanes = HallLanesByRow[row];
+            // Four departures, one split per departure; later ranks merge without
+            // creating new routes or using eight choices on the same turn.
+            int[] lanes = row == forkRow ? HallForkLanes : row switch
+            {
+                5 or 6 => [3, 7],
+                7 => [5],
+                _ => HallEntrances,
+            };
             var current = new MapNode[lanes.Length];
             for (var index = 0; index < lanes.Length; index++)
             {
-                NodeId[] parents = row == 0 ? [] : HallParentsByRow[row - 1][index]
-                    .Select(parent => previous[parent].Id).ToArray();
-                var kind = row == restRow && index == restIndex ? NodeEventType.Rest : NodeEventType.Combat;
+                NodeId[] parents = row switch
+                {
+                    0 => [],
+                    _ when row == forkRow => [previous[index / 2].Id],
+                    _ when previous.Length > lanes.Length => previous
+                        .Skip(index * (previous.Length / lanes.Length)).Take(previous.Length / lanes.Length)
+                        .Select(parent => parent.Id).ToArray(),
+                    _ => [previous[index].Id],
+                };
+                var kind = row == forkRow && index == restIndex ? NodeEventType.Rest : NodeEventType.Combat;
                 current[index] = CreateEvent(kind, row, lanes[index], parents, profile, stream);
             }
             all.AddRange(current);
             previous = current;
         }
 
-        all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", HallLanesByRow.Length, 5, previous.Select(node => node.Id).ToArray(),
+        all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", HallSteps, 5, previous.Select(node => node.Id).ToArray(),
             exitDestinationRoomKey: destination?.Key ?? Room.HallCatalogKey,
             exitDestinationDisplayName: destination?.DisplayName ?? "Retour au Hall"));
         // The scripted guardian belongs to the exit, never to a graph lane.
         return Room.Create(depth, type, theme, null, all);
+    }
+
+    private static Room CreatePalier(int depth, RoomType type, string theme, RoomBossProfile? boss,
+        RoomTypeGenerationProfile profile, Random stream, IReadOnlyList<CatalogRoomDefinition> destinations)
+    {
+        const int left = 2, centre = 5, right = 8;
+        var all = new List<MapNode>();
+        var endings = new Dictionary<int, NodeId>();
+        foreach (var lane in new[] { left, centre, right })
+        {
+            NodeId[] parents = [];
+            for (var row = 0; row < PalierSteps; row++)
+            {
+                var kind = (lane, row) switch
+                {
+                    (left, 0) or (right, 2) => NodeEventType.Rest,
+                    (centre, _) when row == PalierSteps - 1 && boss is not null => NodeEventType.RoomBoss,
+                    _ => NodeEventType.Combat,
+                };
+                var node = CreateEvent(kind, row, lane, parents, profile, stream);
+                all.Add(node);
+                parents = [node.Id];
+            }
+            endings[lane] = parents[0];
+        }
+
+        var fallback = new List<NodeId>();
+        void AddDoor(int lane, string key)
+        {
+            var destination = destinations.FirstOrDefault(candidate => candidate.Key == key);
+            if (destination is null)
+            {
+                fallback.Add(endings[lane]);
+                return;
+            }
+            all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", PalierSteps, lane, [endings[lane], endings[centre]],
+                exitDestinationRoomKey: destination.Key, exitDestinationDisplayName: destination.DisplayName));
+        }
+
+        AddDoor(left, PalierLeftKey);
+        AddDoor(right, PalierRightKey);
+        // The temporary Hall return keeps unpublished side routes playable
+        // without granting access to the opposite physical door.
+        if (fallback.Count == 2) fallback.Add(endings[centre]);
+        if (fallback.Count > 0)
+            all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", PalierSteps, centre, fallback,
+                exitDestinationRoomKey: Room.HallCatalogKey, exitDestinationDisplayName: "Retour au Hall"));
+        return Room.Create(depth, type, theme, boss, all);
     }
 
     private static MapNode CreateEvent(NodeEventType kind, int row, int lane, IReadOnlyCollection<NodeId> parents,

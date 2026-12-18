@@ -28,6 +28,13 @@ Le [Hall suspendu](hall-suspendu.md) est une variante opt-in : les ressources de
 
 Source : [architecture du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [scène de combat du Hall](../../apps/game-client/src/features/side-battle/sharedHallStage.ts), [contrôle des bougies](../../apps/game-client/src/features/infinite-way/HallSconcesControl.vue).
 
+### Dimensions et itinéraires d’une pièce
+
+- Prendre **24 × 20** comme point de départ pour le diorama. **18 × 16** pour une pièce intime et **32 × 26** pour une pièce monumentale sont des repères de conception, pas des dimensions imposées par le moteur. Le décor validé du Hall et celui du Palier conservent leur gabarit actuel.
+- Décrire séparément le nombre de **voies**, les **étapes jouées par voie** et les **choix réellement accessibles** à chaque instant. Une voie peut partager des étapes avec une autre. Huit voies ne signifient donc ni huit boutons ouverts ensemble ni huit exemplaires du même trajet.
+- Donner à chaque voie une raison d’être : destination, repos avant ou après le risque, rencontre ou événement distinct. Les portes, le commerce hors graphe et les ramassages ne rallongent pas le parcours. La longueur n’est pas une contrainte commune à toutes les pièces.
+- Vérifier le cadrage d’entrée et les zones cliquables avant de densifier. Les accessoires peuvent varier en profondeur et en orientation, mais aucun ne doit masquer durablement un choix ou barrer un parcours.
+
 ## Unités et combat
 
 - Une silhouette se reconnaît de profil même en petit : forme extérieure, volume dominant, détail signature, contraste avant couleur. Fais différer le Veilleur, le Porteur de Plateau et la Sentinelle par leur posture et leurs formes, pas seulement leur palette.

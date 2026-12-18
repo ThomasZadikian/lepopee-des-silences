@@ -60,8 +60,8 @@ public sealed class DeterministicRunGeneratorTests
         room.CatalogBinding!.Key.Should().Be("room.halldentree");
         room.CatalogBinding!.DisplayName.Should().Be("Hall d'entrée");
         room.CatalogBinding!.NarrativeText.Should().Be("Un tapis rouge et quatre piliers de marbre.");
-        room.AvailableNodes.Should().HaveCount(6);
-        room.TotalNodeCount.Should().Be(31);
+        room.AvailableNodes.Should().HaveCount(4);
+        room.TotalNodeCount.Should().Be(30);
         room.MaxNodeDepth.Should().Be(8);
     }
 
@@ -137,7 +137,7 @@ public sealed class DeterministicRunGeneratorTests
 
         var atDepthOne = await generator.GenerateSpecificRoomAsync(run, palier);
         atDepthOne.Nodes.Where(node => node.EventType == NodeEventType.Exit)
-            .Select(node => node.ExitDestinationRoomKey).Should().Equal(couloirs);
+            .Select(node => node.ExitDestinationRoomKey).Should().BeEquivalentTo(couloirs, Room.HallCatalogKey);
 
         catalog.RoomDefinitions = [hall, palier, left, right with { MinDepth = 2 }];
         var both = await generator.GenerateSpecificRoomAsync(run, palier);

@@ -17,21 +17,79 @@ export const PALIER_ORBIT = {
 
 // The island keeps its authored dimensions; use more of the unobstructed floor.
 const PALIER_ROUTE = { near: 5.85, far: -5.95, narrowHalfWidth: 6.2, wideHalfWidth: 8.25, campLeft: -5.35 } as const;
+const PALIER_LANES = [2, 5, 8] as const;
+const PALIER_STEPS = 5;
+
+// Small authored groups keep the middle of the room and the door landings free.
+export const PALIER_FURNITURE = [
+  { art: 'library', x: -11.42, z: -6.9, yaw: 1.53, height: 4.35 },
+  { art: 'library', x: -11.28, z: -3.4, yaw: 1.39, height: 3.8 },
+  { art: 'library', x: -11.5, z: 3.9, yaw: 1.57, height: 4.2 },
+  { art: 'desk', x: -10.25, z: -4.85, yaw: .96, height: 1.87 },
+  { art: 'desk', x: -10.03, z: 1.18, yaw: 1.08, height: 1.78 },
+  { art: 'bench', x: 10.64, z: -5.3, yaw: -.78, height: 2.26 },
+  { art: 'bench', x: 10.46, z: -.87, yaw: -1.24, height: 2.18 },
+  { art: 'desk', x: 10.42, z: 4.8, yaw: -.91, height: 1.76 },
+] as const;
+
+export const PALIER_SIDE_LIGHTS = {
+  '-1': [-6.4, -2.6, 4.55],
+  '1': [-5.62, .2, 5.35],
+} as const;
 
 type LayoutNode = Pick<NodeDto, 'id' | 'type' | 'row' | 'lane' | 'parentNodeIds' | 'exitDestinationRoomKey'>;
 export type PalierFloorPoint = HallFloorPoint & { tome?: true; doorIndex?: 0 | 1 };
+
+// Recognise only the authored lane graph. Older saves use their original visual mapping.
+function hasAuthoredPalierLanes(rows: ReadonlyMap<number, readonly LayoutNode[]>) {
+  return rows.size === PALIER_STEPS && Array.from({ length: PALIER_STEPS }, (_, row) => {
+    const group = rows.get(row);
+    return group?.length === PALIER_LANES.length && PALIER_LANES.every(lane => group.some(node => node.lane === lane));
+  }).every(Boolean);
+}
+
+function collectPalierRows(nodes: readonly LayoutNode[]) {
+  const rows = new Map<number, LayoutNode[]>();
+  for (const node of nodes) {
+    if (node.type === 'Exit') continue;
+    const row = rows.get(node.row) ?? [];
+    row.push(node);
+    rows.set(node.row, row);
+  }
+  return rows;
+}
+
+// Announce only destinations represented by the server graph, never a future Catalogue room.
+export function palierRouteHints(nodes: readonly LayoutNode[]) {
+  const rows = collectPalierRows(nodes);
+  const hints = new Map<number, string>();
+  if (!hasAuthoredPalierLanes(rows)) return hints;
+  const finalRow = rows.get(PALIER_STEPS - 1)!;
+  const exits = nodes.filter(node => node.type === 'Exit');
+  for (const [slot, lane] of PALIER_LANES.entries()) {
+    const end = finalRow.find(node => node.lane === lane)!;
+    const possible = exits.filter(node => node.parentNodeIds.includes(end.id));
+    if (slot === 1) {
+      const byTome = end.type === 'RoomBoss' || end.type === 'FinalBoss' ? 'Tome' : 'Au pied du Tome';
+      hints.set(lane, `Centre · ${byTome}${possible.length > 1 ? ' · Choix de la sortie' : ''}`);
+      continue;
+    }
+    const side = slot === 0 ? 'Gauche' : 'Droite';
+    const name = possible.some(node => node.exitDestinationRoomKey === 'room.couloirs') ? 'Couloirs'
+      : possible.some(node => node.exitDestinationRoomKey === 'room.meditation') ? 'Méditation'
+        : possible.some(node => node.exitDestinationRoomKey === 'room.halldentree') ? 'Retour au Hall' : undefined;
+    hints.set(lane, name ? `${side} · ${name}` : side);
+  }
+  return hints;
+}
 
 /** A visual placement only. Exits respond to catalogue identity, not to the random graph's lane. */
 export function layoutPalierDiorama(nodes: readonly LayoutNode[]): PalierFloorPoint[] {
   const ordinary = nodes.filter(node => node.type !== 'Exit');
   const first = Math.min(0, ...ordinary.map(node => node.row));
   const last = Math.max(first + 1, ...ordinary.map(node => node.row));
-  const rows = new Map<number, LayoutNode[]>();
-  for (const node of ordinary) {
-    const row = rows.get(node.row) ?? [];
-    row.push(node);
-    rows.set(node.row, row);
-  }
+  const rows = collectPalierRows(nodes);
+  const authoredLanes = hasAuthoredPalierLanes(rows);
   const parents = (node: LayoutNode) => node.parentNodeIds.length ? node.parentNodeIds : ['start'];
   const points: PalierFloorPoint[] = [{ id: 'start', row: -1, ...PALIER_ENTRY, parents: [], exit: false }];
   for (const [row, group] of [...rows].sort(([a], [b]) => a - b)) {
@@ -42,11 +100,14 @@ export function layoutPalierDiorama(nodes: readonly LayoutNode[]): PalierFloorPo
     sorted.forEach((node, slot) => {
       const isTome = node.type === 'RoomBoss' || node.type === 'FinalBoss';
       const progress = (row - first) / (last - first);
-      const x = sorted.length === 1 ? 0
-        : MathUtils.lerp(left, halfWidth, slot / (sorted.length - 1));
+      const lane = PALIER_LANES.findIndex(value => value === node.lane);
+      const x = authoredLanes
+        ? lane === 1 ? 0 : MathUtils.lerp(lane === 0 ? PALIER_ROUTE.campLeft : PALIER_ROUTE.narrowHalfWidth,
+          PALIER_DOORS[lane === 0 ? 0 : 1]!.x, progress)
+        : sorted.length === 1 ? 0 : MathUtils.lerp(left, halfWidth, slot / (sorted.length - 1));
       points.push({ id: node.id, row, parents: parents(node), exit: false,
         x: isTome ? 0 : x,
-        z: isTome ? -6.08 : MathUtils.lerp(PALIER_ROUTE.near, PALIER_ROUTE.far, progress),
+        z: isTome || (authoredLanes && row === last && lane === 1) ? -6.08 : MathUtils.lerp(PALIER_ROUTE.near, PALIER_ROUTE.far, progress),
         ...(node.type === 'Rest' && { rest: true }), ...(isTome && { tome: true }),
       });
     });

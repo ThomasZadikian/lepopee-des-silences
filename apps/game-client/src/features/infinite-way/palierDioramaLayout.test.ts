@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutPalierDiorama, palierOpenDoors, PALIER_MERCHANT, PALIER_ORBIT, PALIER_TOME } from './palierDioramaLayout';
+import { layoutPalierDiorama, palierOpenDoors, palierRouteHints, PALIER_FURNITURE, PALIER_MERCHANT, PALIER_ORBIT, PALIER_TOME } from './palierDioramaLayout';
 import { createHallDioramaCamera, placeHallDioramaCamera, projectHallDioramaPoint } from './hallDioramaLayout';
 import type { NodeDto } from '../runs/types/runTypes';
 
@@ -73,6 +73,42 @@ describe('placement du Palier', () => {
       expect(aspect * (entryRest.x - merchant.x)).toBeGreaterThan(6.5);
       expect(project(ordinary[0]![0]!).y - project(ordinary.at(-1)![0]!).y).toBeGreaterThan(aspect < 1.5 ? 18.5 : 23);
     }
+  });
+
+  it('amène les trois nouvelles voies à leur destination en dégageant le feu de camp', () => {
+    const lanes = [2, 5, 8];
+    const rows = Array.from({ length: 5 }, (_, row) => lanes.map(lane =>
+      node(`${row}-${lane}`, row === 0 && lane === 2 ? 'Rest' : 'Combat',
+        row, lane, row ? [`${row - 1}-${lane}`] : [])));
+    const westExit = node('couloirs', 'Exit', 5, 2, ['4-2', '4-5'], 'room.couloirs');
+    const eastExit = node('meditation', 'Exit', 5, 8, ['4-8', '4-5'], 'room.meditation');
+    const floor = layoutPalierDiorama([...rows.flat(), westExit, eastExit]);
+    const byId = Object.fromEntries(floor.map(point => [point.id, point]));
+    expect(byId['0-2']!.x).toBeCloseTo(-5.35);
+    expect(byId['0-5']!.x).toBe(0);
+    expect(byId['0-8']!.x).toBeGreaterThan(5);
+    expect(byId['4-2']!.x).toBe(byId.couloirs!.x);
+    expect(byId['4-8']!.x).toBe(byId.meditation!.x);
+    expect(byId['4-5']).toMatchObject({ x: 0, z: -6.08, parents: ['3-5'] });
+    expect(byId['4-5']!.tome).toBeUndefined(); // ordinary combat until the boss is authored
+    expect(byId.couloirs!.parents).toEqual(['4-2', '4-5']);
+    expect(byId.meditation!.parents).toEqual(['4-8', '4-5']);
+    const hints = palierRouteHints([...rows.flat(), westExit, eastExit]);
+    expect([...hints.values()]).toEqual(['Gauche · Couloirs', 'Centre · Au pied du Tome · Choix de la sortie', 'Droite · Méditation']);
+    const fallback = node('return', 'Exit', 5, 5, ['4-8', '4-5'], 'room.halldentree');
+    expect(palierRouteHints([...rows.flat(), westExit, fallback]).get(8)).toBe('Droite · Retour au Hall');
+    expect(palierRouteHints(points).size).toBe(0);
+  });
+
+  it('garde le mobilier hors des voies et des trésors, même près des portes', () => {
+    // Conservatively bound each supplied, rotated plane by its horizontal reach.
+    const textureAspect = { library: 362 / 421, desk: 346 / 367, bench: 479 / 367 };
+    const routeHalfWidth = 7.6, treasureOffset = .86;
+    for (const prop of PALIER_FURNITURE) {
+      const halfProjectedWidth = prop.height * textureAspect[prop.art] * Math.abs(Math.cos(prop.yaw)) / 2;
+      expect(Math.abs(prop.x) - halfProjectedWidth).toBeGreaterThan(routeHalfWidth + treasureOffset + .5);
+    }
+
   });
 
   it('garde une concentration de choix lisible à la même rangée sans écraser un nœud', () => {

@@ -17,7 +17,7 @@ import pillar from '../../assets/palier/textures/pilier.png';
 import rail from '../../assets/palier/textures/rampe.png';
 import implantation from '../../assets/palier/implantation.json';
 import { createPalierTome, disposePalierTomeTextures, loadPalierTomeTextures } from '../side-battle/palierTome';
-import { PALIER_TOME } from './palierDioramaLayout';
+import { PALIER_FURNITURE, PALIER_SIDE_LIGHTS, PALIER_TOME } from './palierDioramaLayout';
 
 const urls = { alcoves, bench, rightLeaf, leftLeaf, library, desk, inlay, wainscot, marble, pillar, rail };
 type MapKey = keyof typeof urls;
@@ -183,7 +183,7 @@ function createPalierDioramaArt(
   }
 
   const height = implantation.diorama.hauteurMur;
-  for (const index of [-1, 0, 1]) {
+  for (const index of [-1, 0, 1] as const) {
     const wall = add(walls, new Group()), decor = add(furniture, new Group());
     const fixtures = add(flames, new Group()), columns = add(foreground, new Group());
     const art = [wall, decor, fixtures, columns];
@@ -204,17 +204,20 @@ function createPalierDioramaArt(
       card(column, 'pillar', x, height / 2, -d + .36, .88, height + .02);
       for (const y of [.2, height - .15]) box(column, x, y, -d + .12, .84, .16, .78, gold);
     }
-    if (!back) for (const k of [-1, 0, 1]) {
-      const u = k * 6.45;
-      if (index < 0) {
-        cut(decor, 'library', u, 0, -d + .56, 4.35);
-        cut(decor, 'desk', u - .5, .015, -d + 2.17, 1.87, -.68);
-        shadow(decor, u, -d + 2.18, 4, 2);
-      } else {
-        cut(decor, 'bench', u, 0, -d + 1.24, 2.28, .6);
-        shadow(decor, u, -d + 1.17, 5, 2);
+    if (index !== 0) {
+      // The side groups rotate out with their walls during the orbit. Convert
+      // the authored room coordinates to local space without re-spacing props.
+      for (const prop of PALIER_FURNITURE) {
+        if (Math.sign(prop.x) !== index) continue;
+        const x = index * prop.z, z = -index * prop.x;
+        const yaw = prop.yaw + index * Math.PI / 2;
+        cut(decor, prop.art, x, .015, z, prop.height, yaw);
+        if (prop.art !== 'library') {
+          const footprint = shadow(decor, x, z, prop.art === 'bench' ? 3.5 : 2.7, 1.5);
+          footprint.rotateZ(yaw);
+        }
       }
-      lamp(fixtures, u + 1.55, 3.55, -d + .67);
+      for (const z of PALIER_SIDE_LIGHTS[index]) lamp(fixtures, index * z, 3.55, -d + .67);
     }
   }
 

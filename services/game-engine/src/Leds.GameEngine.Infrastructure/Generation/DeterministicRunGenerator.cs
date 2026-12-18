@@ -114,22 +114,16 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         var stream = _randomFactory.CreateForRoom(seed, depth, Room.InfiniteWayLayout);
         var definitions = await _catalogContentGateway.ListRoomDefinitionsAsync(cancellationToken);
         var worlds = await _catalogContentGateway.ListWorldDefinitionsAsync(cancellationToken);
-        var destinations = _roomReachabilitySelector.SelectEligibleRooms(definition, definitions, worlds, depth + 1)
-            .OrderBy(destination => destination.Key, StringComparer.Ordinal)
+        var eligible = _roomReachabilitySelector.SelectEligibleRooms(definition, definitions, worlds, depth + 1);
+        // Named doors must never lose an eligible destination to the general random draw.
+        var destinations = definition.Key == Room.PalierCatalogKey
+            ? eligible.Where(destination => destination.Key is InfiniteWayRoomGraph.PalierLeftKey or InfiniteWayRoomGraph.PalierRightKey).ToArray()
+            : eligible.OrderBy(destination => destination.Key, StringComparer.Ordinal)
             .Select(destination => (Destination: destination, Order: stream.Next())).OrderBy(x => x.Order)
             .Take(3).Select(x => x.Destination).ToArray();
         if (definition.Key == Room.HallCatalogKey
             && HallPassage.FindPalier(definition, definitions, depth + 1) is { } palierDestination)
             destinations = [palierDestination];
-        // These are physical doors, not interchangeable slots. Reachability still
-        // controls which doors the room exposes as selectable exit nodes.
-        if (definition.Key == Room.PalierCatalogKey)
-            destinations = destinations.OrderBy(destination => destination.Key switch
-            {
-                "room.couloirs" => 0,
-                "room.meditation" => 1,
-                _ => 2,
-            }).ToArray();
         RoomBossProfile? boss = null;
         if (!string.Equals(definition.Key, Room.HallCatalogKey, StringComparison.OrdinalIgnoreCase)
             && !string.IsNullOrWhiteSpace(definition.BossDefinitionKey))
