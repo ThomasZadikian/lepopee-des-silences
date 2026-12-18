@@ -72,6 +72,7 @@ export function createPalierCombatFigures(onReady: () => void) {
       let look: readonly [boolean, Look] = [false, undefined];
       let pose: TomeMaskPose = 'face';
       let halo: Mesh | undefined;
+      let strength = 1;
       let haloBrush: ReturnType<typeof createIllustratedCombatMaterial> | undefined;
       function syncLook() {
         tome?.tone(look[0]);
@@ -85,14 +86,17 @@ export function createPalierCombatFigures(onReady: () => void) {
             if (!halo) {
               haloBrush = createIllustratedCombatMaterial(map, true);
               haloBrush.setPixelRatio(pixelRatio);
-              haloBrush.tone(false, true);
               materials.push(haloBrush);
               halo = new Mesh(geometry, haloBrush.material);
               halo.scale.set(tomeMaskSize[0] * 2, tomeMaskSize[1] * 2, 1);
               halo.position.set(0, tomeMaskSize[1] / 2, -.018);
               tome.root.add(halo);
             }
-            if (haloBrush) haloBrush.material.map = map;
+            if (haloBrush) {
+              haloBrush.material.map = map;
+              haloBrush.tone(false, look[1]);
+              haloBrush.haloStrength(strength);
+            }
           }
         }
         if (halo) halo.visible = !look[0] && Boolean(look[1]);
@@ -115,6 +119,9 @@ export function createPalierCombatFigures(onReady: () => void) {
       return { kind: 'tome', card, ready: () => !!tome, tone(muted: boolean, highlight?: Look) {
         look = [muted, highlight];
         syncLook();
+      }, haloStrength(next: number) {
+        strength = next;
+        haloBrush?.haloStrength(next);
       }, update(action: PalierTomeAction, seconds: number, sway = 0) {
         if (!tome) return;
         tome.book.position.y = .69 + sway;
@@ -153,7 +160,8 @@ export function createPalierCombatFigures(onReady: () => void) {
     }
     syncPose();
     return { kind: 'illustration', card, ready: () => entry.ready,
-      tone(muted: boolean, highlight?: Look) { brush.tone(muted, highlight !== undefined); },
+      tone(muted: boolean, highlight?: Look) { brush.tone(muted, highlight); },
+      haloStrength(strength: number) { brush.haloStrength(strength); },
       fade(alpha: number) { brush.material.opacity = alpha; },
       protect(enabled: boolean) { brush.protect(enabled); },
       setPose(next?: BattleIllustrationPose) { pose = next; syncPose(); },

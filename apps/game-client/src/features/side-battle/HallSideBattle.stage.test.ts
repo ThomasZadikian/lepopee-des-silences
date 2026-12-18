@@ -120,6 +120,10 @@ describe('combat illustré, repli SVG', () => {
     expect(first.attributes('data-illustrated-target')).toBe('true');
     expect(second.attributes('data-illustrated-target')).toBe('true');
     expect(view.find('[data-stage-target=mask]').exists()).toBe(false);
+    expect(view.findAll('[data-target-halo="enemy"]')).toHaveLength(2);
+    expect(view.findAll('[data-target-halo="ally"]')).toHaveLength(0);
+    expect(view.findAll('[data-target-halo-pulse]')).toHaveLength(0);
+
 
     await first.trigger('pointerenter');
     expect(view.get('.silhouette.watcher image').attributes('data-illustrated-highlight')).toBe('true');
@@ -136,6 +140,22 @@ describe('combat illustré, repli SVG', () => {
     finish();
     await flushPromises();
     expect(view.get('.silhouette.clay image').attributes('data-illustrated-highlight')).toBeUndefined();
+    view.unmount();
+  });
+
+  it('pulse en vert toutes les cibles de soins vivantes et retire le halo en annulant', async () => {
+    const {view, battle} = sceneFixture([atk, {...heal, targetIds:['pilgrim','guardian','scribe']}], hallRoom, true);
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.id === 'scribe'
+      ? { ...fighter, hp:0 } : fighter) };
+    await flushPromises();
+
+    await view.get('[data-action-page=spells]').trigger('click');
+    await view.get('[data-action-key="skill:heal"]').trigger('click');
+    expect(view.findAll('[data-target-halo="ally"][data-target-halo-pulse]')).toHaveLength(2);
+    expect(view.findAll('[data-target-halo="enemy"]')).toHaveLength(0);
+    expect(view.find('.silhouette.scribe[data-target-halo]').exists()).toBe(false);
+    await view.get('.cancel-target').trigger('click');
+    expect(view.findAll('[data-target-halo]')).toHaveLength(0);
     view.unmount();
   });
 

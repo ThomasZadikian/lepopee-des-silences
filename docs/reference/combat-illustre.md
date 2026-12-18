@@ -8,7 +8,7 @@ Le lot ASTRA **Palais-01-Edene** est la référence graphique. Les figurines de 
 - Respecter le camp, le ratio exact de l’image, les hauteurs relatives, et le pivot centre bas. Dessiner les alliés tournés vers la droite et les ennemis vers la gauche, sans miroir supplémentaire. Le niveau et la rareté ne changent pas la taille. Préserver la sélection et les ombres aux mêmes points d’ancrage.
 - Donner la priorité à une seule illustration à la fois, en Three.js comme en SVG. Les silhouettes restent stables à l’attente, avec une légère dérive des entités spectrales et un flottement particulier pour la Page. Le Tome Ouvert garde ses pièces et animations indépendantes : ne pas l’aplatir en carte fixe.
 - Les variantes ne s’affichent que sur un déclencheur du combattant concerné ; retour à la pose neutre après l’action. La Révérence du Majordome dispose d’un déclencheur de combat. La salutation de Him’Lit se déroule dans sa cinématique existante : sa pose d’accueil reste disponible, sans remplacer aujourd’hui la pose de combat neutre.
-- Le halo doré léger suit le contour de la silhouette au survol ou au ciblage. Les indications distinctes de garde, de menace, de rareté et de statut restent en place.
+- Le halo suit le contour de la silhouette : vert pour un allié, rouge pour un ennemi. Pendant le ciblage, les combattants légalement ciblables pulsent ; le halo reste fixe si les mouvements sont désactivés. Les indications distinctes de garde, de menace, de rareté et de statut restent en place.
 
 ## Vérification d’un nouvel ajout
 

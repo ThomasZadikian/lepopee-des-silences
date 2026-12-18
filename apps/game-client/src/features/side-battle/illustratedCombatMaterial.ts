@@ -1,7 +1,8 @@
+import { targetHaloColors, type TargetHaloSide } from './targetHalo';
 import { Color, DoubleSide, MeshBasicMaterial, type Texture } from 'three';
 
 /**
- * Native version of the prototype's CSS drop-shadow(0 0 5px #ffe192).
+ * Native version of the prototype's alpha-cutout drop shadow.
  * The textured part occupies the middle half of the padded quad; the rest
  * gives the filter room around alpha cut-outs without widening the hitbox.
  */
@@ -11,7 +12,8 @@ uniform float illustrationHaloOnly;
 uniform float illustrationMuted;
 uniform float illustrationProtected;
 uniform float illustrationPixelRatio;
-uniform vec3 illustrationGold;
+uniform float illustrationTargetStrength;
+uniform vec3 illustrationTargetColor;
 uniform vec3 illustrationGreen;
 #ifdef USE_MAP
 vec4 illustrationPixel(vec2 uv) {
@@ -53,9 +55,9 @@ const mapFragment = `
     bool focused = illustrationFocus > .5;
     float sigma = focused ? 4.0 : 2.3;
     float shadow = illustrationShadow(spriteUv, screenDx * sigma, screenDy * sigma) * (1. - pixel.a);
-    if (!focused) shadow *= .85;
+    shadow *= focused ? illustrationTargetStrength : .85;
     float outAlpha = pixel.a + shadow;
-    vec3 glowColor = focused ? illustrationGold : illustrationGreen;
+    vec3 glowColor = focused ? illustrationTargetColor : illustrationGreen;
     pixel = vec4((pixel.rgb * pixel.a + glowColor * shadow) / max(outAlpha, .0001), outAlpha);
   }
   diffuseColor *= pixel;
@@ -69,7 +71,8 @@ export function createIllustratedCombatMaterial(texture: Texture, haloOnly = fal
     illustrationMuted: { value: 0 },
     illustrationProtected: { value: 0 },
     illustrationPixelRatio: { value: 1 },
-    illustrationGold: { value: new Color('#ffe192') },
+    illustrationTargetStrength: { value: 1 },
+    illustrationTargetColor: { value: new Color(targetHaloColors.enemy) },
     illustrationGreen: { value: new Color('#80f5ac') },
   };
   const material = new MeshBasicMaterial({
@@ -80,12 +83,14 @@ export function createIllustratedCombatMaterial(texture: Texture, haloOnly = fal
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${alphaFilter}\nvoid main() {`)
       .replace('#include <map_fragment>', mapFragment);
   };
-  material.customProgramCacheKey = () => 'illustrated-combat-alpha-v1';
+  material.customProgramCacheKey = () => 'illustrated-combat-alpha-v2';
   return { material,
-    tone(muted: boolean, focused: boolean) {
+    tone(muted: boolean, side?: TargetHaloSide) {
       values.illustrationMuted.value = Number(muted);
-      values.illustrationFocus.value = Number(!muted && focused);
+      values.illustrationFocus.value = Number(!muted && side !== undefined);
+      if (side) values.illustrationTargetColor.value.set(targetHaloColors[side]);
     },
+    haloStrength(strength: number) { values.illustrationTargetStrength.value = strength; },
     protect(enabled: boolean) { values.illustrationProtected.value = Number(enabled); },
     setPixelRatio(dpr: number) { values.illustrationPixelRatio.value = dpr; },
   };

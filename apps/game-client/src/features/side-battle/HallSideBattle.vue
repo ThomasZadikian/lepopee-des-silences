@@ -3,6 +3,7 @@ import PaintedFxLayer from './PaintedFxLayer.vue';
 import MinaSuspendedTargets from './MinaSuspendedTargets.vue';
 import { isTimeSuspended } from './minaTimeSuspension';
 import PaintedPorteurTrace from './PaintedPorteurTrace.vue';
+import { targetHaloColors, targetHaloPeriodMs } from './targetHalo';
 import { sentinelFloorPhase } from './paintedGroundFx';
 import { porteurFlow } from './paintedPorteurFlow';
 import { palaceInk } from './palaceInk';
@@ -356,7 +357,8 @@ const illustrationCards = computed(() => {
   }));
 });
 const illustratedCard = (fighter: Fighter) => illustrationCards.value.get(fighter.id);
-const isIllustratedEnemy = (fighter: Fighter) => fighter.side === 'enemy' && (palierTome(fighter) || !!illustratedCard(fighter));
+const hasIllustratedTarget = (fighter: Fighter) => palierTome(fighter) || !!illustratedCard(fighter);
+const isIllustratedEnemy = (fighter: Fighter) => fighter.side === 'enemy' && hasIllustratedTarget(fighter);
 function failIllustration(event: Event) {
   const url = (event.currentTarget as SVGImageElement | null)?.getAttribute('href');
   if (url && !unavailableArt.value.has(url)) unavailableArt.value = new Set([...unavailableArt.value, url]);
@@ -856,16 +858,23 @@ const bondRankTargets = computed(() => {
   return subject ? new Set(availableTargets.value.filter(fighter => fighter.side === 'enemy'
     && fighter.rank === subject.rank && fighter.hp > 0).map(fighter => fighter.id)) : new Set<string>();
 });
+const stageHaloCandidates = computed(() => (resolvingAction.value || turnCard.value ? [] : availableTargets.value)
+  .filter(unit => unit.hp > 0 && !selectedLive.value?.unavailableTargetIds.includes(unit.id))
+  .map(({id, side}) => ({id, side})));
+const haloCandidateIds = computed(() => new Set(stageHaloCandidates.value.map(({id}) => id)));
 const stageHighlight = computed(() => {
-  const subject = availableTargets.value.find(fighter => fighter.id === activeStageTarget.value);
-  if (subject) return { id: subject.id, side: subject.side };
+  const subject = availableTargets.value.find(fighter => fighter.id === (activeStageTarget.value ?? pickedEnemy.value));
+  if (subject?.hp && haloCandidateIds.value.has(subject.id)) return { id: subject.id, side: subject.side };
+  if (targeting.value) return null;
   if (resolvingAction.value || livePose.value || entering.value || verdict.value) return null;
   const id = pickedEnemy.value ?? (canInspect.value ? inspectionId.value ?? inspectedHover.value : null);
   const enemy = id && sceneFighters.value.find(fighter => fighter.id === id && isIllustratedEnemy(fighter));
   return enemy ? { id: enemy.id, side: enemy.side } : null;
 });
 const illustrationHighlighted = (fighter: Fighter) =>
-  isIllustratedEnemy(fighter) && stageHighlight.value?.id === fighter.id;
+  hasIllustratedTarget(fighter) && stageHighlight.value?.id === fighter.id;
+const showTargetHalo = (fighter: Fighter) => fighter.hp > 0
+  && (haloCandidateIds.value.has(fighter.id) || stageHighlight.value?.id === fighter.id);
 function inspectPoint(id: string) { inspectedHover.value = id; }
 function clearInspectPoint(id: string) { if (inspectedHover.value === id) inspectedHover.value = null; }
 function sceneButton(attribute: 'data-stage-target' | 'data-inspect-enemy', id: string) {
@@ -1088,8 +1097,8 @@ watch([visiblePendingRanks, entering], ([ranks, opening]) => {
 watch(unavailableIds, ids => {
   try { scene?.setUnavailable(ids); } catch { releaseScene(); }
 });
-watch(stageHighlight, highlighted => {
-  try { scene?.setTargetHighlight(highlighted); } catch { releaseScene(); }
+watch([stageHighlight, stageHaloCandidates], ([highlighted, eligible]) => {
+  try { scene?.setTargetHighlight(highlighted, eligible); } catch { releaseScene(); }
 });
 watch(illustrationPose, pose => {
   try { scene?.setIllustratedPose?.(pose); } catch { releaseScene(); }
@@ -1128,7 +1137,7 @@ onMounted(async () => {
     scene.update(stageBattle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value, entering.value);
     scene.setPendingSeals(entering.value ? new Set() : visiblePendingRanks.value);
     scene.setUnavailable(unavailableIds.value);
-    scene.setTargetHighlight(stageHighlight.value);
+    scene.setTargetHighlight(stageHighlight.value, stageHaloCandidates.value);
     scene.setIllustratedPose?.(illustrationPose.value);
     scene.setIllustratedHall?.(illustratedHall.value);
     hasScene.value = true;
@@ -1218,6 +1227,8 @@ onBeforeUnmount(() => {
             arriving: live.entranceStartedAt.value !== null && fighter.hp }]"
           :data-illustrated-silhouette="(palierTome(fighter) || !!illustratedCard(fighter)) || undefined"
           :data-illustrated-tome="palierTome(fighter) || undefined"
+          :data-target-halo="showTargetHalo(fighter) ? fighter.side : undefined"
+          :data-target-halo-pulse="motionEnabled && haloCandidateIds.has(fighter.id) || undefined"
           :data-butler="fighter.figure === 'majordome' || undefined"
           :data-boss="fighter.figure === 'grand-mannequin' && !!fighter.hp || undefined"
           :data-spinning="livePose?.actor === fighter.id && livePose.motion?.startsWith('spin') || undefined"
@@ -1225,7 +1236,8 @@ onBeforeUnmount(() => {
           :data-rear-protected="hasRearProtectionAura(fighter) || undefined"
           :data-protection-aura="hasAllyProtectionAura(fighter) || undefined"
           :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, ...figureSize(fighter),
-            ...spriteMotion(fighter), opacity: fighter.defeatAt != null ? 0 : undefined,
+            ...spriteMotion(fighter), '--target-halo-color': targetHaloColors[fighter.side], '--target-halo-period': `${targetHaloPeriodMs}ms`,
+            opacity: fighter.defeatAt != null ? 0 : undefined,
             transition: fighter.defeatAt != null ? `opacity ${defeatDuration}ms ease` : undefined, '--entry-delay': `${entranceDelay(fighter.slot ?? 0)}ms`, '--entry-duration': `${entranceTravelDuration}ms` }"
           :viewBox="silhouetteViewBox(fighter)"
           aria-hidden="true">
@@ -1316,9 +1328,9 @@ onBeforeUnmount(() => {
         <button v-if="fighter.hp && points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
           :aria-label="[`Viser ${journalFighterName(battle.fighters, fighter.id)}`, targetPreviews.get(fighter.id)?.label].filter(Boolean).join(' · ')"
           :data-stage-target="fighter.id" :data-side="fighter.side" :data-bond-rank="bondRankTargets.has(fighter.id) || undefined"
-          :data-illustrated-target="isIllustratedEnemy(fighter) || undefined"
+          :data-illustrated-target="hasIllustratedTarget(fighter) || undefined"
           :class="{ aiming: activeStageTarget === fighter.id }"
-          :style="targetStyle(fighter.id)" @pointerenter="pointAt(fighter.id)" @pointerleave="pointAway(fighter.id)"
+          :style="{ ...targetStyle(fighter.id), '--target-halo-color': targetHaloColors[fighter.side] }" @pointerenter="pointAt(fighter.id)" @pointerleave="pointAway(fighter.id)"
           @focus="focusTarget(fighter.id, $event)" @blur="blurTarget(fighter.id)" @click="targetOnStage(fighter.id)">
           <span class="target-marker" aria-hidden="true">{{ fighter.side === 'ally' ? '+' : '⌖' }}</span>
         </button>
@@ -1838,10 +1850,19 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .stage-inspect span { opacity:0 }
 .stage-inspect:is(:hover,:focus-visible,[aria-expanded=true]) { border-color:#f8dfab; background:#edd19718 }
 .stage-inspect:is(:hover,:focus-visible,[aria-expanded=true]) span { opacity:1 }
-.silhouette.enemy.target-hover:not([data-illustrated-silhouette]) { filter:grayscale(.4) sepia(.35) saturate(1.6) hue-rotate(317deg) drop-shadow(0 0 5px #ff5b72b0) }
 .combat-illustration { filter:drop-shadow(0 2px 2px #100814ad); }
-.combat-illustration[data-illustrated-highlight],
-.silhouette.enemy[data-illustrated-tome].target-hover { filter:drop-shadow(0 0 5px #ffe192); }
+.silhouette[data-target-halo]:is(:not([data-illustrated-silhouette]),[data-illustrated-tome]),
+.silhouette[data-target-halo] > .combat-illustration {
+  filter:drop-shadow(0 0 5px var(--target-halo-color));
+}
+.silhouette[data-target-halo-pulse]:is(:not([data-illustrated-silhouette]),[data-illustrated-tome]),
+.silhouette[data-target-halo-pulse] > .combat-illustration {
+  animation:target-halo-pulse var(--target-halo-period,1400ms) ease-in-out infinite;
+}
+@keyframes target-halo-pulse {
+  0%,100% { filter:drop-shadow(0 0 5px var(--target-halo-color)) }
+  50% { filter:drop-shadow(0 0 5px color-mix(in srgb,var(--target-halo-color) 58%,transparent)) }
+}
 /* Selection still uses the real accessible action buttons. The illustration,
  * not a tinted body-sized hit zone, shows which legal opponent has focus. */
 :is(.stage-target,.stage-inspect)[data-illustrated-target],
@@ -1854,9 +1875,8 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   color:transparent; font-size:0; background:#221720bb; box-shadow:0 1px 3px #100814;
 }
 .stage-target[data-illustrated-target]:is(.aiming,:focus-visible,[data-bond-rank]) .target-marker {
-  border-color:#ffe192; background:#ffe192; box-shadow:0 0 5px #ffe1929c;
+  border-color:var(--target-halo-color); background:var(--target-halo-color); box-shadow:0 0 5px var(--target-halo-color);
 }
-.silhouette.ally.target-hover { filter:grayscale(.4) sepia(.38) saturate(1.65) hue-rotate(77deg) drop-shadow(0 0 5px #61f39ab0) }
 .boss-aura { position:absolute; z-index:1; pointer-events:none; transform:translate(-50%,-6%);
   border-radius:46%; background:radial-gradient(ellipse at 50% 54%, transparent 26%, #bf72ff30 47%, #af65ff27 56%, transparent 73%);
   box-shadow:inset 0 0 14px -9px #bd75fd; }
@@ -1872,9 +1892,6 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 @keyframes boss-shiver { 0%,100% { translate:0 0 } 18%,60% { translate:-3px 2px } 38%,78% { translate:3px -2px } }
 .silhouette[data-protection-aura] { filter:var(--green-ward) }
 .silhouette.unreachable[data-protection-aura] { filter:grayscale(1) var(--green-ward) }
-.silhouette.ally.target-hover[data-protection-aura] {
-  filter:grayscale(.4) sepia(.38) saturate(1.65) hue-rotate(77deg) var(--green-ward);
-}
 .battle-inspection {
   position:absolute; z-index:6; right:clamp(16px,4vw,70px); top:clamp(110px,17vh,164px);
   --inspection-width:min(340px,calc(100vw - 32px));

@@ -10,7 +10,7 @@ const spy = vi.hoisted(() => ({
   decorate: vi.fn(), dim: vi.fn(), disposeDecor: vi.fn(), changeCandle: vi.fn(),
   lights: vi.fn(),
   cardReady: true, cardRefresh: undefined as (() => void) | undefined,
-  cards: [] as { tone: ReturnType<typeof vi.fn>; protect: ReturnType<typeof vi.fn>; setPose: ReturnType<typeof vi.fn> }[],
+  cards: [] as { haloStrength: ReturnType<typeof vi.fn>; tone: ReturnType<typeof vi.fn>; protect: ReturnType<typeof vi.fn>; setPose: ReturnType<typeof vi.fn> }[],
 }));
 vi.mock('three', async original => ({
   ...await original<typeof import('three')>(),
@@ -52,7 +52,7 @@ vi.mock('./palierCombatFigures', () => ({
       make(key: string) {
         const card = new Group();
         card.name = 'illustration:' + key;
-        const entry = { kind: 'illustration', card, ready: () => spy.cardReady, fade: vi.fn(), tone: vi.fn(), protect: vi.fn(), setPose: vi.fn() };
+        const entry = { kind: 'illustration', card, ready: () => spy.cardReady, fade: vi.fn(), tone: vi.fn(), haloStrength: vi.fn(), protect: vi.fn(), setPose: vi.fn() };
         spy.cards.push(entry);
         return entry;
       },
@@ -177,6 +177,22 @@ describe('combat renderer boundaries', () => {
       expect(spy.rendererDispose).toHaveBeenCalledOnce();
     },
   );
+
+  it('renders all eligible target halos and clears them without changing eligibility', () => {
+    const { host, scene } = make();
+    scene.update(makeBattleFixture(), true);
+    const canvas = host.querySelector('canvas')!;
+    scene.setTargetHighlight(null, [{ id:'pilgrim', side:'ally' }, { id:'watcher', side:'enemy' }]);
+    expect(canvas.dataset.combatTargets).toBe('pilgrim:ally watcher:enemy');
+    advance(700);
+    expect(spy.cards[0]!.haloStrength.mock.lastCall?.[0]).toBeCloseTo(.58);
+    scene.setUnavailable(['watcher']);
+    expect(canvas.dataset.combatTargets).toBe('pilgrim:ally');
+    scene.update(makeBattleFixture(), false);
+    expect(spy.cards[0]!.haloStrength.mock.lastCall?.[0]).toBe(1);
+    scene.setTargetHighlight(null);
+    expect(canvas.dataset.combatTargets).toBeUndefined();
+  });
 
   it('uses the visual roster for KO, replacements, and combat opening without changing anchors', () => {
     const { scene, project } = make({ doors: [], sconcesExtinguished: true, diorama: true });

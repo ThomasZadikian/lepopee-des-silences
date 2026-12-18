@@ -1,3 +1,4 @@
+import { targetHaloStrength, type TargetHalo } from './targetHalo';
 import {
   AmbientLight, CircleGeometry, Color, DirectionalLight, Fog, Group, Mesh, MeshBasicMaterial, PerspectiveCamera,
   Scene, WebGLRenderer,
@@ -105,11 +106,17 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     if (highlighted && figures.get(highlighted.id)?.palierVisual?.ready() && !muted.has(highlighted.id)) {
       canvas.dataset.combatFocus = highlighted.id;
     } else delete canvas.dataset.combatFocus;
+    const legal = fighters.filter(unit => candidates.has(unit.id) && unit.hp > 0 && !muted.has(unit.id));
+    if (legal.length) canvas.dataset.combatTargets = legal.map(unit => `${unit.id}:${unit.side}`).join(' ');
+    else delete canvas.dataset.combatTargets;
   }
   const tone = createFigureTone();
   const rearProtection = createRearProtectionOutline();
   let muted = new Set<string>();
-  let highlighted: { id: string; side: Fighter['side'] } | null = null;
+  let highlighted: TargetHalo | null = null;
+  let candidates = new Map<string, Fighter['side']>();
+  let haloPulseAt = 0;
+  const targetSide = (id: string) => candidates.get(id) ?? (highlighted?.id === id ? highlighted.side : undefined);
   const shadowGeometry = new CircleGeometry(.62, 18);
   const shadowMaterial = new MeshBasicMaterial({ color: room?.palier ? '#090608' : '#143348', transparent: true, opacity: .43, depthWrite: false });
   let frame = 0;
@@ -148,6 +155,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     if (disposed) return;
     syncIllustratedPoses();
     const now = performance.now();
+    const glow = idle ? targetHaloStrength(now - haloPulseAt) : 1;
+    for (const [id, rig] of figures) rig.palierVisual?.haloStrength(candidates.has(id) ? glow : 1);
     if (floorCracks.group.visible) floorCracks.pulse(now, idle);
     if (diorama && !illustratedHall) {
       const animate = idle && !portraitsCoverStage && previousDioramaFrame > 0;
@@ -414,7 +423,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         sprite?.tone(unavailable, highlight);
         palierVisual?.tone(unavailable, highlight);
       };
-      mute(muted.has(fighter.id), highlighted?.id === fighter.id ? highlighted.side : undefined);
+      mute(muted.has(fighter.id), targetSide(fighter.id));
       const protectModel = rearProtection.register(model);
       const setProtectionAura = (visible: boolean) => {
         protectModel(visible);
@@ -450,7 +459,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   function setUnavailable(ids: readonly string[]) {
     const next = new Set(ids);
     for (const [id, rig] of figures)
-      if (next.has(id) !== muted.has(id)) rig.mute(next.has(id), highlighted?.id === id ? highlighted.side : undefined);
+      if (next.has(id) !== muted.has(id)) rig.mute(next.has(id), targetSide(id));
     muted = next;
     render();
   }
@@ -461,11 +470,18 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     render();
   }
 
-  function setTargetHighlight(next: typeof highlighted) {
-    if (next?.id === highlighted?.id && next?.side === highlighted?.side) return;
-    if (highlighted) figures.get(highlighted.id)?.mute(muted.has(highlighted.id));
+  function setTargetHighlight(next: TargetHalo | null, eligible: readonly TargetHalo[] = []) {
+    const nextCandidates = new Map(eligible.map(({id, side}) => [id, side]));
+    const changed = nextCandidates.size !== candidates.size
+      || Array.from(nextCandidates).some(([id, side]) => candidates.get(id) !== side);
+    if (!changed && next?.id === highlighted?.id && next?.side === highlighted?.side) return;
+    const touched = new Set([...candidates.keys(), ...nextCandidates.keys()]);
+    if (highlighted) touched.add(highlighted.id);
+    if (next) touched.add(next.id);
+    if (changed) haloPulseAt = performance.now();
     highlighted = next;
-    if (next) figures.get(next.id)?.mute(muted.has(next.id), next.side);
+    candidates = nextCandidates;
+    for (const id of touched) figures.get(id)?.mute(muted.has(id), targetSide(id));
     render();
   }
 

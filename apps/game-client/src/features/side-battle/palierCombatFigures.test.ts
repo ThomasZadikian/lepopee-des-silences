@@ -1,3 +1,4 @@
+import { targetHaloStrength } from './targetHalo';
 import { LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, SRGBColorSpace, Texture, TextureLoader } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { illustratedCombat } from './illustratedCombat';
@@ -79,21 +80,28 @@ describe('illustrated fighter textures', () => {
     figures.dispose();
   });
 
-  it('keeps focus gold at the same CSS size without turning guard status into targeting', () => {
+  it('renders different ally and enemy halo colors without altering protection or unreachable figures', () => {
     const brush = createIllustratedCombatMaterial(new Texture());
     const shader = { uniforms: {}, fragmentShader: 'void main() { #include <map_fragment> }' } as
       Parameters<MeshBasicMaterial['onBeforeCompile']>[0];
     brush.material.onBeforeCompile(shader, {} as Parameters<MeshBasicMaterial['onBeforeCompile']>[1]);
     expect(shader.fragmentShader).toContain('illustrationGaussian');
     expect(shader.fragmentShader).toContain('dFdx(spriteUv) * illustrationPixelRatio');
-    expect(shader.uniforms.illustrationGold!.value.getHexString()).toBe('ffe192');
+    expect(shader.uniforms.illustrationTargetColor!.value.getHexString()).toBe('ff737d');
     brush.setPixelRatio(1.5);
     brush.protect(true);
-    brush.tone(false, true);
+    brush.tone(false, 'ally');
+    brush.haloStrength(targetHaloStrength(700));
+    expect(shader.uniforms.illustrationTargetColor!.value.getHexString()).toBe('79f2a5');
+    expect(shader.uniforms.illustrationTargetStrength!.value).toBeCloseTo(.58);
     expect(shader.uniforms.illustrationPixelRatio!.value).toBe(1.5);
     expect(shader.uniforms.illustrationProtected!.value).toBe(1);
     expect(shader.uniforms.illustrationFocus!.value).toBe(1);
-    brush.tone(true, true);
+    brush.tone(false, 'enemy');
+    brush.haloStrength(targetHaloStrength(1400));
+    expect(shader.uniforms.illustrationTargetColor!.value.getHexString()).toBe('ff737d');
+    expect(shader.uniforms.illustrationTargetStrength!.value).toBe(1);
+    brush.tone(true, 'enemy');
     expect(shader.uniforms.illustrationMuted!.value).toBe(1);
     expect(shader.uniforms.illustrationFocus!.value).toBe(0);
     expect(shader.uniforms.illustrationProtected!.value).toBe(1);
