@@ -521,7 +521,7 @@ onBeforeUnmount(() => {
         <button v-if="nocturne" type="button" aria-label="Dézoomer" @click="diorama?.zoomBy(.88)">−</button>
         <button v-if="nocturne" type="button" aria-label="Zoomer" @click="diorama?.zoomBy(1.14)">+</button>
       </div>
-    <aside v-show="renderer !== 'loading'" class="route-layer route-overlay" :class="{ 'hall-floor-routes': isHall || (isPalier && floating), surveying: previewPoint }"
+    <aside v-show="renderer !== 'loading'" class="route-layer route-overlay" :class="{ 'hall-floor-routes': isHall || isPalier, surveying: previewPoint }"
       :aria-label="isHall ? 'Passages du Hall' : 'Chemins de la pièce'" :data-renderer="renderer">
       <div class="route-chart">
         <svg v-if="(!isHall && !isPalier) || renderer === 'flat'" class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -570,7 +570,7 @@ onBeforeUnmount(() => {
             :motion="motion && !busy" :style="{ '--camp-scale': point.miniatureScale ?? 1 }" />
           <span v-if="(isHall || isPalier) && point.node?.type === 'Rest' && !reachable.has(point.id)"
             class="camp-map-label" role="img" :aria-label="passed.has(point.id) ? 'Feu de camp utilisé' : 'Feu de camp à venir'" />
-          <span v-if="isHall && renderer === 'flat' && (reachable.has(point.id) || passed.has(point.id) || previewIds.has(point.id))"
+          <span v-if="(isHall || isPalier) && renderer === 'flat' && (reachable.has(point.id) || passed.has(point.id) || previewIds.has(point.id))"
             class="floor-seal" aria-hidden="true" />
           <img v-if="renderer === 'flat' && reachable.has(point.id) && palierEncounterCard(point)"
             :src="palierEncounterCard(point)" class="encounter-miniature palier-card" alt="" aria-hidden="true"
@@ -733,6 +733,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .hall-rest-point.reachable .hall-camp-marker{opacity:1}
 .hall-rest-point.visited:not(.reachable) .hall-camp-marker{opacity:.63}
 .camp-map-label{position:absolute;width:0;height:0}
+.palier-way .hall-floor-routes .point.inspected .encounter-miniature{filter:drop-shadow(0 0 5px #ffe192)}
 .hall-floor-routes .floor-seal{position:absolute;left:0;top:0;width:20px;height:10px;border:1.5px solid var(--seal-color,#dbb880);
   transform:translate(-50%,-50%);border-radius:50%;background:#272131a0;box-shadow:0 0 5px #edc58331}
 .hall-floor-routes :is(.inspected,.foreshadowed) .floor-seal{border-color:#ffe8b1;box-shadow:0 0 8px #f4bc777f}
@@ -759,8 +760,8 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .depth-way .point button,.depth-way .locked{max-width:clamp(115px,14vw,188px);
   background:linear-gradient(155deg,#14394cf5,#09263cf5);border:1px solid #79c3b9;color:#e0fff3;
   box-shadow:0 4px 11px #06182592;padding:5px 9px;border-radius:4px 9px 5px 5px;font-weight:650;font-size:12px}
-/* Hall highlights are painted on the floor; never fill its invisible hitboxes. */
-.depth-way:not(.hall-way) .point button:hover,.depth-way:not(.hall-way) .inspected button{
+/* Diorama and illustrated fallbacks use floor markers, not filled hitboxes. */
+.depth-way .route-overlay:not(.hall-floor-routes) :is(.point button:hover,.inspected button){
   color:#ffe8a3;background:#16394a;border-color:#ffe8a3}
 .depth-way .door-point button,.depth-way .door-point.foreshadowed .locked{
   background:linear-gradient(155deg,#253d45,#102937);color:#fae3aa;border-color:#c49b62}

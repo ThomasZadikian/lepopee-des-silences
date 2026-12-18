@@ -1,7 +1,5 @@
-export const PALIER_ARRIVAL_TEXT = "Soudainement, la vie reprit toute sa force dans les veines de nos quatre protagonistes, tandis qu’ils faisaient leurs premiers pas sur le Palier.";
-
 export const palierArrivalMarks = {
-  established: 2.3, ink: 6.4, reading: 11.9, arc: 14.6, steps: 19.2, push: 21.5, end: 24,
+  established: 2.3, tome: 6.4, arc: 9.3, steps: 13.9, push: 16.2, end: 18.7,
 } as const;
 
 type XYZ = readonly [number, number, number];
@@ -23,10 +21,10 @@ function bezier(from: XYZ, a: XYZ, b: XYZ, to: XYZ, t: number): XYZ {
 
 /** Shared timing for the native camera and the illustrated playback. No battle state. */
 export function samplePalierArrival(time: number) {
-  const { established, ink, reading, arc, steps, push, end } = palierArrivalMarks;
+  const { established, tome, arc, steps, push, end } = palierArrivalMarks;
   let position = wide, aim = wideAim;
-  if (time < ink) {
-    const t = ease(range(time, established, ink));
+  if (time < tome) {
+    const t = ease(range(time, established, tome));
     position = bezier(wide, [.7, 24.5, 28.5], [.3, 10.1, 4.6], page, t);
     aim = lerp(wideAim, pageAim, ease(t));
   } else if (time < arc) {
@@ -44,9 +42,7 @@ export function samplePalierArrival(time: number) {
   }
   return {
     position, aim,
-    phase: time < established ? 'room' : time < ink ? 'push' : time < reading ? 'writing'
-      : time < arc ? 'reading' : time < steps ? 'travelling' : time < push ? 'heroes' : 'fade',
-    letters: Math.floor(PALIER_ARRIVAL_TEXT.length * range(time, ink, reading)),
+    phase: time < established ? 'room' : time < tome ? 'push' : time < arc ? 'tome' : time < steps ? 'travelling' : time < push ? 'heroes' : 'fade',
     walk: ease(range(time, steps, push)),
     aura: ease(range(time, steps - .38, steps + .6)),
     black: Math.max(1 - ease(range(time, 0, .9)), ease(range(time, push + .45, end - .13))),

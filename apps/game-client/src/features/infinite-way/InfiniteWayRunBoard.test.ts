@@ -72,6 +72,8 @@ describe('Infinite Way run board', () => {
     try {
       await vi.waitFor(() => expect(view.get('.graph').attributes('data-renderer')).toBe('flat'));
       expect(view.get('.palier-fallback').attributes('alt')).toBe('');
+      expect(view.get('.route-overlay').classes()).toContain('hall-floor-routes');
+      expect(view.get('[data-map-node="a"]').element.parentElement?.querySelector('.floor-seal')).not.toBeNull();
       expect(view.find('[data-map-node="to-meditation"]').exists()).toBe(false);
       expect(view.find('[data-map-node="to-couloirs"]').exists()).toBe(false);
       await view.get('[data-map-node="a"]').trigger('pointerenter');

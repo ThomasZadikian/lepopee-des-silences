@@ -2,7 +2,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PalierArrivalCinematic from './PalierArrivalCinematic.vue';
-import { PALIER_ARRIVAL_TEXT } from './palierArrivalTiming';
 
 const { build, dispose, draw } = vi.hoisted(() => ({ build: vi.fn(), dispose: vi.fn(), draw: vi.fn() }));
 vi.mock('./palierArrivalScene', () => ({ createPalierArrivalScene: build }));
@@ -18,7 +17,9 @@ describe('cinématique d’arrivée du Palier', () => {
     const view = mount(PalierArrivalCinematic, { props: { motion: false } });
     try {
       await flushPromises();
-      expect(view.get('[data-palier-arrival="still"]').find('p').text()).toBe(PALIER_ARRIVAL_TEXT);
+      const shot = view.get('[data-palier-arrival="still"]');
+      expect(shot.find('.illustrated__book').exists()).toBe(true);
+      expect(shot.text()).toBe('Continuer');
       expect(build).not.toHaveBeenCalled();
       const button = view.get('[data-palier-arrival-continue]');
       expect(button.text()).toBe('Continuer');
@@ -39,27 +40,19 @@ describe('cinématique d’arrivée du Palier', () => {
     } finally { view.unmount(); }
   });
 
-  it('révèle progressivement un texte séparé du Tome, y compris avec WebGL', async () => {
+  it('présente le Tome dans un plan WebGL sans narration à l’écran', async () => {
     let frame: FrameRequestCallback | undefined;
     vi.stubGlobal('requestAnimationFrame', vi.fn((cb: FrameRequestCallback) => { frame = cb; return 1; }));
     const view = mount(PalierArrivalCinematic, { props: { motion: true } });
     try {
       await flushPromises();
-      expect(view.get('[data-palier-arrival="three"]')).toBeDefined();
+      const shot = view.get('[data-palier-arrival="three"]');
       frame?.(100);
-      expect(view.find('[data-palier-arrival-caption]').exists()).toBe(false);
-      frame?.(9_000);
+      frame?.(8_000);
       await view.vm.$nextTick();
-      const visibleText = view.get('[data-palier-arrival-caption]').text();
-      expect(visibleText).toBe(PALIER_ARRIVAL_TEXT.slice(0, visibleText.length));
-      expect(visibleText.length).toBeGreaterThan(10);
-      expect(visibleText.length).toBeLessThan(PALIER_ARRIVAL_TEXT.length);
-      frame?.(12_100);
-      await view.vm.$nextTick();
-      expect(view.get('[data-palier-arrival-caption]').text()).toBe(PALIER_ARRIVAL_TEXT);
-      frame?.(15_100);
-      await view.vm.$nextTick();
-      expect(view.find('[data-palier-arrival-caption]').exists()).toBe(false);
+      expect(shot.text()).toBe('Passer');
+      expect(shot.attributes('data-palier-arrival-phase')).toBe('tome');
+      expect(draw.mock.lastCall?.[0].phase).toBe('tome');
     } finally { view.unmount(); }
   });
 

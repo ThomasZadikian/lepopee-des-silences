@@ -8,7 +8,7 @@ import mina from '../../assets/hero-portraits/mina-figure.webp';
 import thomas from '../../assets/hero-portraits/thomas-figure.webp';
 import mane from '../../assets/hero-portraits/mane-figure.webp';
 import { preloadDialogueExpressions } from '../dialogue/dialoguePortraitPreload';
-import { PALIER_ARRIVAL_TEXT, palierArrivalMarks, samplePalierArrival } from './palierArrivalTiming';
+import { palierArrivalMarks, samplePalierArrival } from './palierArrivalTiming';
 import type { createPalierArrivalScene } from './palierArrivalScene';
 
 const props = defineProps<{ motion: boolean }>();
@@ -17,10 +17,9 @@ const host = ref<HTMLDivElement>();
 const control = ref<HTMLButtonElement>();
 const mode = ref<'loading' | 'three' | 'illustrated' | 'still'>('loading');
 const frame = ref(samplePalierArrival(0));
-const phase = computed(() => mode.value === 'still' ? 'reading' : frame.value.phase);
-const tomeInFrame = computed(() => mode.value === 'still' || frame.value.phase === 'writing' || frame.value.phase === 'reading');
+const phase = computed(() => mode.value === 'still' ? 'tome' : frame.value.phase);
+const tomeInFrame = computed(() => phase.value === 'tome');
 const fallbackHeroes = computed(() => frame.value.phase === 'travelling' || frame.value.phase === 'heroes' || frame.value.phase === 'fade');
-const written = computed(() => mode.value === 'still' ? PALIER_ARRIVAL_TEXT : PALIER_ARRIVAL_TEXT.slice(0, frame.value.letters));
 const portraits = [porteur, mina, thomas, mane];
 
 let complete = false, mounted = false;
@@ -120,7 +119,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="palier-arrival" role="dialog" aria-modal="true" aria-label="Arrivée au Palier"
-    :data-palier-arrival="mode" :data-palier-arrival-phase="phase" :data-palier-arrival-letters="written.length"
+    :data-palier-arrival="mode" :data-palier-arrival-phase="phase"
     @keydown.esc.stop.prevent="finish" @keydown.tab.stop.prevent="control?.focus()">
     <div ref="host" class="native-frame" aria-hidden="true" />
     <div v-if="(mode === 'illustrated' || mode === 'still')" class="illustrated" :class="{ 'is-reading': tomeInFrame, 'is-walking': fallbackHeroes, 'is-still': mode === 'still' }">
@@ -133,8 +132,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div v-if="mode !== 'loading'" class="scene-grade" aria-hidden="true" />
-    <p v-if="mode !== 'loading' && tomeInFrame" class="tome-caption" data-palier-arrival-caption
-      :aria-hidden="written.length !== PALIER_ARRIVAL_TEXT.length ? true : undefined">{{ written }}</p>
     <div v-if="mode !== 'still' && mode !== 'loading'" class="blackout" :style="{ opacity: frame.black }" aria-hidden="true" />
     <button ref="control" type="button" class="cinematic-control" data-palier-arrival-continue @click="finish">
       {{ mode === 'still' ? 'Continuer' : 'Passer' }}
@@ -160,14 +157,6 @@ onBeforeUnmount(() => {
 .scene-grade {
   position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse at 50% 43%, transparent 36%, #120d1b33 72%, #0c0812b0 100%);
-}
-.tome-caption {
-  position: absolute; inset: auto 0 clamp(4.5rem, 11vh, 7rem);
-  box-sizing: border-box; width: min(81%, 47rem); min-height: 3.8em; margin: auto;
-  padding: .65em clamp(1rem, 3vw, 2.2rem); text-align: center; text-wrap: pretty;
-  border: 1px solid #a87b4e73; border-radius: .55rem;
-  color: #fae7cd; background: #1a1220ed; box-shadow: 0 .45rem 2rem #0d0813bf;
-  font: italic 500 clamp(16px, 2.1vw, 29px)/1.31 Georgia, serif;
 }
 .illustrated__heroes {
   position: absolute; inset: 10% 12% 9%; display: flex; justify-content: center;
