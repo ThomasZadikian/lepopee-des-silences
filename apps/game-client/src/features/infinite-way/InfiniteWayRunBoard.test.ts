@@ -111,11 +111,15 @@ describe('Infinite Way run board', () => {
     } finally { view.unmount(); }
   });
 
-  it('shows Him’Lit in front of the gate and uses the same exit when it becomes reachable', async () => {
+  it('shows Élise beside Him’Lit without adding a choice, and clears both after the duel', async () => {
     const hall = { ...room([memory]), hallExitGuard: 'Waiting' as const };
     const view = mount(InfiniteWayRunBoard, { props: { room: hall, busy: false } });
     try {
       const marker = '[data-hall-exit-guard]';
+      const elise = '[data-hall-elise]';
+      expect(view.findAll(elise)).toHaveLength(1);
+      expect(view.get(elise).attributes('alt')).toBe('Élise');
+      expect(view.get(elise).element.closest('button')).toBeNull();
       expect(view.get(marker).find('button').exists()).toBe(false);
       expect(view.get(marker).find('[aria-label="Him’Lit garde la sortie"]').exists()).toBe(true);
       await view.setProps({ room: { ...hall, availableNodes: [exit] } });
@@ -124,6 +128,7 @@ describe('Infinite Way run board', () => {
       expect(view.emitted('enter')).toBeUndefined();
       await view.setProps({ room: { ...hall, availableNodes: [exit], hallExitGuard: 'Defeated' } });
       expect(view.find(marker).exists()).toBe(false);
+      expect(view.find(elise).exists()).toBe(false);
       await view.get('.reachable button').trigger('click');
       expect(view.emitted('exit')).toEqual([[exit.id], [exit.id]]);
     } finally { view.unmount(); }

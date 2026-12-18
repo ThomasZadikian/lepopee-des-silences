@@ -2,6 +2,7 @@ import {
   DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Scene, ShaderMaterial,
   SRGBColorSpace, TextureLoader, Vector2, WebGLRenderer, type Texture,
 } from 'three';
+import elisePortrait from '../../assets/hero-portraits/elise-figure.webp';
 import atlasUrl from '../../assets/hall-diorama/noeuds.png';
 import atlasInfo from '../../assets/hall-diorama/noeuds.json';
 import { makeConstellationArt } from '../side-battle/constellationArt';
@@ -36,7 +37,7 @@ export interface DioramaState {
   encounters: readonly HallEncounterPreview[];
   treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
   party: readonly RunPartyMemberDto[];
-  boss: boolean;
+  bossExitId?: string;
   exitRest: boolean;
   merchant: boolean;
   motion: boolean;
@@ -45,7 +46,7 @@ export interface DioramaState {
 
 const orbitByRoom = new Map<string, HallDioramaCameraOrbit>();
 const spriteSide: Record<string, number> = {
-  porteur: 1.04, mina: .89, 'mane-canon': 1, thomas: 1.08, himlit: 1.22, marchand: 1,
+  porteur: 1.04, mina: .89, 'mane-canon': 1, thomas: 1.08, himlit: 1.22, 'elise-canon': 1.146, marchand: 1,
   'sentinelle-seuil': 1.5, 'porteur-plateau': 1.07,
 };
 const offsets = [[-.38, .29], [.35, .46], [-.92, .88], [.96, .95]] as const;
@@ -121,7 +122,7 @@ export function createHallDioramaBoard(
   }
   const floorCards = new Map<string, ReturnType<typeof makeTile>>();
   const objects = new Map<string, ReturnType<typeof makeTile>>();
-  type IllustratedCard = { card: Mesh<PlaneGeometry, MeshBasicMaterial>; height: number; idle: string; dispose: () => void };
+  type IllustratedCard = { card: Mesh<PlaneGeometry, MeshBasicMaterial>; height: number; idle: string; grounded?: boolean; dispose: () => void };
   type Actor = { sprite?: NonNullable<PixelCard>; illustrated?: IllustratedCard; fallback?: Group; shadow: Mesh;
     figure: string; heading: number; last?: SpriteView };
   const actors = new Map<string, Actor>();
@@ -182,20 +183,23 @@ export function createHallDioramaBoard(
     return o;
   }
 
-  function palierCreature(figure: string): IllustratedCard | undefined {
-    const visual = palierEnemyVisual(figure);
-    if (!palierArt || !visual) return;
-    let map = localTextures.get(visual.mapUrl);
+  function illustratedActor(id: string, figure: string, size: number): IllustratedCard | undefined {
+    const hallGuest = !palierArt && id === 'hall-gate-elise';
+    const visual = palierArt ? palierEnemyVisual(figure) : undefined;
+    const url = hallGuest ? elisePortrait : visual?.mapUrl;
+    if (!url) return;
+    const height = hallGuest ? size * spriteBody / 64 : visual!.mapHeight;
+    let map = localTextures.get(url);
     if (!map) {
-      map = loader.load(visual.mapUrl, redraw);
+      map = loader.load(url, redraw);
       map.colorSpace = SRGBColorSpace;
       map.anisotropy = 4;
-      localTextures.set(visual.mapUrl, map);
+      localTextures.set(url, map);
     }
-    const card = new Mesh(new PlaneGeometry(1, visual.mapHeight),
+    const card = new Mesh(new PlaneGeometry(1, height),
       new MeshBasicMaterial({ map, side: DoubleSide, alphaTest: .22, toneMapped: false }));
-    card.name = `palier-creature-${figure}`;
-    return { card, height: visual.mapHeight, idle: visual.idle, dispose() {
+    card.name = hallGuest ? 'hall-gate-elise' : `palier-creature-${figure}`;
+    return { card, height, idle: visual?.idle ?? 'still', grounded: hallGuest, dispose() {
       card.removeFromParent(); card.geometry.dispose(); card.material.dispose();
     } };
   }
@@ -208,7 +212,7 @@ export function createHallDioramaBoard(
     }
     const size = (spriteSide[figure] ?? 1.16) * (palierArt ? 1.58 : 1);
     if (!a) {
-      const illustrated = palierCreature(figure);
+      const illustrated = illustratedActor(id, figure, size);
       const sprite = !illustrated && showSprites ? sprites.make(figure, size * spriteBody / 64, 'S') : undefined;
       const shadow = new Mesh(shadowGeometry, shadowMaterial);
       shadow.rotation.x = -Math.PI / 2;
@@ -249,7 +253,7 @@ export function createHallDioramaBoard(
     for (const point of floor) {
       const encounter = next.encounters.find(e => e.nodeId === point.id);
       const hot = available.has(point.id) || next.hovered === point.id;
-      const key: NodeFrame = point.exit && next.boss ? 'boss'
+      const key: NodeFrame = point.exit && point.id === next.bossExitId ? 'boss'
         : point.id === next.current ? 'selection'
         : visited.has(point.id) ? 'visite'
         : hot && encounter?.rarity.toLowerCase() === 'rare' ? 'rencontre-speciale'
@@ -281,7 +285,10 @@ export function createHallDioramaBoard(
       }
       const encounter = next.reachable.includes(point.id) && next.encounters.find(e => e.nodeId === point.id);
       if (encounter && encounter.enemyKey !== 'boss.tome-ouvert' && !actorAt(`node:${point.id}`, battleFigureFor(encounter.enemyKey, 'enemy'), point, 0)) objectAt(`fallback:${point.id}`, 'combat', point);
-      if (point.exit && next.boss && !actorAt('himlit', 'himlit', point, 0)) objectAt('himlit', 'boss', point, 1.55);
+      if (!palierArt && point.exit && point.id === next.bossExitId) {
+        actorAt('himlit', 'himlit', point, -1.05);
+        actorAt('hall-gate-elise', 'elise-canon', { x: point.x - 1.24, z: point.z + .16 }, 0);
+      }
     }
     for (const treasure of placeHallTreasures(floor, next.treasures)) objectAt(`treasure:${treasure.nodeId}`, 'eclats-palais', treasure);
     if (next.exitRest) { objectAt('exit-rest', 'feu-gauche', restAnchor); glowAt('fire:exit', restAnchor, true); }
@@ -345,7 +352,7 @@ export function createHallDioramaBoard(
     for (const a of actors.values()) {
       if (!a.shadow.visible) continue;
       if (a.illustrated) {
-        const { card, height: h, idle } = a.illustrated;
+        const { card, height: h, idle, grounded } = a.illustrated;
         const map = card.material.map?.image as HTMLImageElement | undefined;
         if (!map) continue;
         card.visible = true;
@@ -353,8 +360,8 @@ export function createHallDioramaBoard(
         const breath = idle === 'breath';
         const scaleY = breath ? 1 + .014 * Math.sin(time * 2.8) : 1;
         card.scale.set(h * map.width / map.height, scaleY, 1);
-        const bob = breath ? 0 : .065 + .056 * Math.sin(time * (idle === 'flutter' ? 3.8 : 2.1));
-        const sway = breath ? .012 : .05;
+        const bob = breath || grounded ? 0 : .065 + .056 * Math.sin(time * (idle === 'flutter' ? 3.8 : 2.1));
+        const sway = grounded ? 0 : breath ? .012 : .05;
         card.position.set(x + sway * Math.sin(time * 2), HALL_DIORAMA.floorY + h * scaleY / 2 + bob, z);
         card.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
         continue;

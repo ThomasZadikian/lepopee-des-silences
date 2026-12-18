@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import type { HallEncounterPreview, NodeDto, RoomDto, RunPartyMemberDto } from '../runs/types/runTypes';
+import elisePortrait from '../../assets/hero-portraits/elise-figure.webp';
 import { battleFigureFor } from '../side-battle/battleArtRegistry';
 import CharacterSpriteFrame from '../side-battle/CharacterSpriteFrame.vue';
 import { characterAtlas, characterSpritesEnabled, spriteBody, spriteFoot } from '../side-battle/characterSprites';
@@ -258,7 +259,7 @@ function updateScene() {
     current: current.value, advancing: advance.value?.id,
     reachable: [...reachable.value], preview: [...previewIds.value], hovered: previewPoint.value?.id,
     visited: [...passed.value], encounters: props.encounterPreviews ?? [], treasures: props.room.hallTreasures ?? [],
-    party: props.party ?? [], boss: !!hallExitGuard.value, exitRest: props.room.canUseHallExitRest === true,
+    party: props.party ?? [], bossExitId: hallExitGuard.value?.id, exitRest: props.room.canUseHallExitRest === true,
     merchant: merchantVisible.value, motion: motion.value && !props.busy, lit: !props.room.hallSconcesExtinguished,
   });
   scene?.update({ sconcesExtinguished: props.room.hallSconcesExtinguished, current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy,
@@ -468,6 +469,8 @@ onBeforeUnmount(() => {
           :busy="busy" @open="emit('openMerchant')" />
         <div v-if="hallExitGuard" class="hall-exit-guard" data-hall-exit-guard
           :style="{ left: `${hallExitGuard.x}%`, top: `${hallExitGuard.y + (floating ? 1 : 13)}%` }">
+          <img v-if="!floating" class="hall-exit-guard__guest" data-hall-elise :src="elisePortrait" alt="Élise" draggable="false" />
+          <span v-else class="hall-exit-guard__sr">Élise se tient près de Him’Lit.</span>
           <button v-if="reachable.has(hallExitGuard.id)" type="button" :disabled="busy || !!advance"
             @pointerenter="inspect(hallExitGuard.id, 'pointer')" @pointerleave="hovered = null"
             @focus="inspect(hallExitGuard.id, 'keyboard')" @blur="focused = null"
@@ -665,6 +668,10 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .hall-exit-guard{position:absolute;z-index:3;transform:translate(-50%,-95%)}
 .hall-exit-guard svg{display:block;position:static;width:auto;height:clamp(54px,9vh,84px);margin:auto;
   filter:drop-shadow(0 3px 4px #100e20) drop-shadow(0 0 6px #b9a2ff80)}
+.hall-exit-guard__sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.hall-exit-guard__guest{position:absolute;right:calc(50% + clamp(14px,2.1vw,30px));bottom:0;
+  height:clamp(43px,6.65vh,65px);width:auto;pointer-events:none}
+.hall-exit-guard:has(button) .hall-exit-guard__guest{bottom:1.13rem}
 .hall-exit-guard svg[data-character-sprite]{height:clamp(48px,7.2vh,70px)}
 .hall-exit-guard button{display:grid;justify-items:center;gap:2px;cursor:pointer;background:none;border:0;color:#f6e5ff}
 .hall-exit-guard button:disabled{cursor:wait}
