@@ -1,3 +1,4 @@
+import { animationKey } from './combatAnimationKey';
 import { hasRecordedEffect } from './battleImpactPresentation';
 import { tacticalSupportImpact } from './supportSignatures';
 import { flight } from './paintedMotion';
@@ -68,12 +69,11 @@ function resultCue(event: TacticalCombatEventDto, impact: TacticalImpactDto) {
     ?? (impact.vitalityDelta < 0 ? 'heal' : impact.vitalityDelta > 0 ? 'damage' : (impact.guardGranted ?? 0) > 0 ? 'guard' : undefined);
 }
 
-const aliasKey = (key?: string | null) => key === 'skill.basic.strike' ? 'action.basic.attack' : key === 'action.basic.guard' ? 'skill.basic.guard' : key;
 function selected(key: string | null | undefined, signal: Signal) {
   // One throw for both techniques. Grand service alone can schedule a second flight.
   if (key === 'skill.hall.plateau.service' && (signal.kind === 'cast' || signal.kind === 'impact'))
     return paintedLayers('skill.hall.plateau.grand-service', 'primary');
-  const skill = aliasKey(key);
+  const skill = key && animationKey(key);
   if (!skill) return [];
   return paintedLayers(skill, paintedHeroVariant(skill, signal) ?? paintedEnemyVariant(skill, signal));
 }

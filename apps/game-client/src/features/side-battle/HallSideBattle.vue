@@ -135,8 +135,10 @@ if (typeof window !== 'undefined') {
     else if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) motionOverride.value = false;
   } catch { /* local storage can be disabled */ }
 }
+let prepareAnimation: ReturnType<typeof usePaintedBattleFx>['prepare'] | undefined;
 const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value, true,
-  () => motionEnabled.value && (typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
+  () => motionEnabled.value && (typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+  event => prepareAnimation?.(event));
 const sconcesExtinguished = computed(() => live.hallSconcesExtinguished?.value ?? !!props.room?.hallSconcesExtinguished);
 const battle = live.battle;
 const stageBattle = live.stageBattle ?? battle;
@@ -422,6 +424,7 @@ const painted = usePaintedBattleFx({
   motion: () => motionEnabled.value,
   canPaint: () => !entering.value && !verdict.value,
 });
+prepareAnimation = painted.prepare;
 const paintedPorteur = computed(() => {
   if (!motionEnabled.value || !resolvingAction.value || entering.value || verdict.value) return;
   const flow = porteurFlow(live.paintedBeat?.value);

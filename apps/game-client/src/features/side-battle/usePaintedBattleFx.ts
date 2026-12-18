@@ -1,6 +1,9 @@
 import { computed, onBeforeUnmount, shallowRef, watch, type Ref } from 'vue';
 import { finishContacts } from './paintedMotion';
 import { defeatDuration } from './poses';
+import type { TacticalCombatEventDto } from '../combat/types/combatContracts';
+import { isReadingTechnique } from './thomasReading';
+import { basicSignature } from './nativeStrikeArt';
 import type { Fighter } from './battle';
 import { sealedRankArt } from './paintedGroundFx';
 import { createPaintedAtlasCache, paintedLayers, paintedModule, paintedPreloadLayers } from './paintedFxCatalog';
@@ -11,6 +14,7 @@ import type { CombatRank } from './ranks';
 const illustrations = import.meta.glob<string>('../../assets/combat-fx/signatures/*.webp', {
   import: 'default', query: '?url', eager: true,
 });
+const art = Object.fromEntries(Object.entries(illustrations).map(([path,url]) => [path.split('/').pop()!, url]));
 const signatureParts: Readonly<Record<string, readonly string[]>> = {
   mina: ['clock','echo','star'],
   thomas: ['grimoire','dial','prism'],
@@ -34,7 +38,31 @@ export function usePaintedBattleFx(input: {
 }) {
   const enabled = typeof window !== 'undefined' && new URLSearchParams(location.search).get('painted-fx') !== 'off';
   const revision = shallowRef(0);
-  const cache = createPaintedAtlasCache(() => { revision.value++; });
+  const cache = createPaintedAtlasCache(() => { revision.value++; }, undefined, art);
+  function prepare(event: TacticalCombatEventDto) {
+    if (!enabled || !event.skillKey) return;
+    const ids = paintedPreloadLayers(event.skillKey);
+    if (isReadingTechnique(event.skillKey)) ids.push('letters', 'book');
+    if (event.impacts.some(hit => hit.critical)) ids.push('crit');
+    if (event.impacts.some(hit => hit.dodged)) ids.push('dodge');
+    if (event.impacts.some(hit => (hit.guardAbsorbed ?? 0) > 0)) ids.push('catch');
+    if (event.impacts.some(hit => hit.effectiveness === 'Immune')) ids.push(...paintedLayers(96, 'immune'));
+    const actor = input.fighters().find(fighter => fighter.id === event.actorId);
+    const hero = actor && basicSignature(event, actor);
+    if (hero === 'mina') ids.push('echo.webp','star.webp','pink');
+    if (hero === 'thomas') ids.push('grimoire.webp','dial.webp','prism.webp','bluehit');
+    if (event.skillKey === 'skill.mina.the-world') ids.push('clock.webp');
+    if (event.skillKey === 'skill.hall.sentinel.gate' || event.skillKey === 'skill.hall.sentinel.gate.release')
+      ids.push('gate.webp');
+    return cache.prepare(ids);
+  }
+  // Pin the available artwork for the whole beat, including subsequent targets.
+  // Persistent terrain, KO and dialogue cues have their own lifetimes.
+  const atCast = shallowRef<Set<string>>();
+  watch(() => input.beat?.value?.id, id => {
+    atCast.value = id != null && input.beat?.value?.event.kind === 'Skill' ? cache.snapshot() : undefined;
+  }, { flush:'sync', immediate:true });
+  const available = (id: string) => atCast.value?.has(id) ?? cache.ready(id);
   const heldSince = new Map<string, number>();
   const layers = computed(() => {
     if (!enabled || !input.canPaint()) return [];
@@ -108,17 +136,10 @@ export function usePaintedBattleFx(input: {
   });
   // The first cast may be shorter than a network round trip. Warm only the
   // figures that entered this fight, including later reinforcements.
-  const warmed = new Map<string, HTMLImageElement>();
   watch(() => input.fighters().map(fighter => fighter.figure), figures => {
-    if (!enabled || typeof Image === 'undefined') return;
-    for (const figure of figures) for (const part of signatureParts[figure] ?? []) {
-      const url = illustrations[`../../assets/combat-fx/signatures/${part}.webp`];
-      if (!url || warmed.has(url)) continue;
-      const image = new Image();
-      image.decoding = 'async';
-      image.src = url;
-      warmed.set(url, image);
-    }
+    if (!enabled) return;
+    for (const figure of figures) for (const part of signatureParts[figure] ?? [])
+      cache.load(part + '.webp');
   }, { immediate:true });
   const preloadSignature = computed(() => new Set(input.fighters().flatMap(fighter => Object.keys(fighter.spellRegisters ?? {})).sort()));
   watch(preloadSignature, keys => {
@@ -133,17 +154,15 @@ export function usePaintedBattleFx(input: {
     ])) cache.load(id);
   }, { immediate:true });
   watch(layers, tracks => { for (const track of tracks) cache.load(track.module); }, { immediate:true });
-  onBeforeUnmount(() => {
-    warmed.clear();
-    cache.dispose();
-  });
+  onBeforeUnmount(() => cache.dispose());
   const ready = computed(() => {
     revision.value;
     // Treat the paired reading art atomically: a missing book or glyph atlas
     // leaves the SVG reading trace available instead of showing a half effect.
-    return layers.value.filter(track => (track.gate || cache.ready(track.module))
-      && (!(track.readingPacket || track.readingBook) || cache.ready('letters') && cache.ready('book'))
-      && ((track.minaState !== 'lattice' && track.minaState !== 'lattice-floor') || cache.ready('cage') && cache.ready('violet')));
+    return layers.value.filter(track => (track.gate ||
+      (track.phase === 'cast' || track.phase === 'impact' ? available(track.module) : cache.ready(track.module)))
+      && (!(track.readingPacket || track.readingBook) || available('letters') && available('book'))
+      && ((track.minaState !== 'lattice' && track.minaState !== 'lattice-floor') || available('cage') && available('violet')));
   });
   const visible = computed<readonly PaintedTrack[]>((previous) => {
     const beat = input.beat?.value;
@@ -170,7 +189,7 @@ export function usePaintedBattleFx(input: {
       || (['skill-art','glyph','mina-signature','hall-signature','training-signature'].includes(cue.kind) && replaces('impact',cue.anchorId));
   function assetsReady(ids: readonly string[]) {
     revision.value;
-    return enabled && ids.every(id=>cache.ready(id));
+    return enabled && ids.every(available);
   }
-  return { motes, below, ready, visible, enabled, replaces, replacesCue, assetsReady };
+  return { prepare, motes, below, ready, visible, enabled, replaces, replacesCue, assetsReady };
 }
