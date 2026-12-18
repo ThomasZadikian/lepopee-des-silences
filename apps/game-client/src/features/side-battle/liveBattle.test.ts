@@ -18,7 +18,7 @@ import { combatHudLeadMs, combatHudTailMs } from './combatHudTiming';
 import { commandVitalityCost } from './targetPreview';
 import { faceoffDuration, rarityDuration } from './battleEntrance';
 import { impactTalentEffects, talentStageImpactHold, talentStageLead } from './talentStageEffects';
-import { actionDuration, castLeadMs, motionContactMs, motionDuration, motionTiming } from './poses';
+import { actionDuration, castLeadMs, defeatDuration, motionContactMs, motionDuration, motionTiming } from './poses';
 
 const attack: CombatantSkillRuntimeDto = {
   key: 'strike', displayName: 'Frappe', skillType: 'Damage', targetingType: 'SingleEnemy',
@@ -1162,10 +1162,10 @@ describe('adaptateur du combat de profil en jeu', () => {
   });
 
   it.each([
-    ['action.basic.attack', true, 640, 346],
-    ['skill.basic.strike', true, 640, 346],
-    ['skill.mina.stand-proud', true, 832, 449],
-    ['skill.mina.stand-proud', false, 832, 346],
+    ['action.basic.attack', true, 736, 397],
+    ['skill.basic.strike', true, 736, 397],
+    ['skill.mina.stand-proud', true, 960, 518],
+    ['skill.mina.stand-proud', false, 960, 346],
   ] as const)('uses the expected timeline for %s (animated %s)', async (skillKey, animate, durationMs, expectedLead) => {
     vi.useFakeTimers();
     const before = state(), after = state();
@@ -1182,6 +1182,41 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.impactFeedback.value).toBeNull();
     await vi.advanceTimersByTimeAsync(1);
     expect(ui.impactFeedback.value?.targets).toMatchObject([{ targetId: 'e1', labels: [{ text: '−3 PV' }] }]);
+  });
+
+  it('reveals lethal damage immediately but releases the enemy slot only after the whole action and fade', async () => {
+    vi.useFakeTimers();
+    const before = state(), after = state();
+    before.allies[0]!.combatant.sourceKey = 'character.player.self';
+    before.enemies[1]!.rank = after.enemies[1]!.rank = 'front';
+    after.enemies[0] = unit('e1', 'Enemy', 'front', 0, 0);
+    after.enemies[1]!.combatant.currentVitality = 6;
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: 'action.basic.attack', targetId: 'e1', visual: 'sword', impacts: [
+        { combatantId: 'e1', vitalityDelta: 10, defeated: true, missed: false },
+        { combatantId: 'e2', vitalityDelta: 4, defeated: false, missed: false },
+      ] }),
+    ]));
+    useTacticalCombatStore().setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
+    const staged = () => ui.stageBattle.value.fighters.find(unit => unit.id === 'e1')!;
+    await ui.apply('skill:strike', 'e1');
+    expect(ui.poseCue.value?.lanternStrike).toBe(true);
+    await vi.advanceTimersByTimeAsync(397);
+    expect(ui.battle.value.fighters.find(unit => unit.id === 'e1')!.hp).toBe(0);
+    expect(staged().hp).toBe(10);
+    await vi.advanceTimersByTimeAsync(multiTargetReadMs(true));
+    expect(ui.paintedBeat.value?.impact?.targetId).toBe('e2');
+    expect(staged().defeatAt).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1400);
+    expect(ui.poseCue.value).toBeNull();
+    expect(ui.paintedBeat.value).toBeNull();
+    expect(staged().defeatAt).toBeTypeOf('number');
+    await vi.advanceTimersByTimeAsync(defeatDuration - 1);
+    expect(staged().hp).toBe(10);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(staged().hp).toBe(0);
+    expect(ui.stageBattle.value).toBe(ui.battle.value);
   });
 
   it.each([true, false])('keeps Rémanence as one cast by Mina with one impact (motion: %s)', async motion => {

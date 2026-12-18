@@ -14,15 +14,14 @@ const place = (elapsed: number, cue: MinaEchoChoreography = timing, reduced = fa
 };
 
 describe('Rémanence choreography', () => {
-  it('comes from Mina, recoils for the wind-up, and accelerates visibly toward the target', () => {
-    const emerged = place(80), crouch = place(157), launch = place(270), approach = place(390);
-    expect(emerged.x).toBeLessThan(460);
-    expect(crouch.x).toBeLessThan(emerged.x!);
-    expect(crouch.h).toBeLessThan(emerged.h!);
-    expect(launch.x).toBeGreaterThan(crouch.x!);
-    expect(approach.x! - launch.x!).toBeGreaterThan(launch.x! - crouch.x!);
-    expect(approach.y).toBeLessThan(launch.y!);
+  it('forms beside the recipient, winds up locally and never crosses the board', () => {
+    const samples = Array.from({ length: 46 }, (_, i) => place(i * 10));
+    for (const p of samples) expect(p.x).toBeGreaterThan(1440 * .74 - 810 * .15);
+    expect(place(35).opacity).toBeLessThan(place(190).opacity);
+    expect(place(35).h).toBeLessThan(place(190).h);
+    expect(place(145).x).toBeLessThan(place(420).x);
   });
+
   it('holds a non-contact pose until the actual reveal, then strikes once and dissolves away', () => {
     const resolved = { ...timing, actualContact: 520 };
     expect(place(519, resolved).frame).toBeLessThan(12);
@@ -50,7 +49,7 @@ describe('Rémanence choreography', () => {
     expect(active.frame).toBeLessThan(12);
     expect(place(700, cue).opacity).toBe(0);
   });
-  it('mirrors the traveling echo, but close-range self-aid does not cross the avatar', () => {
+  it('mirrors the summoned echo, but close-range self-aid does not cross the avatar', () => {
     expect(place(290, timing, false, true).flip).toBe(true);
     expect(place(290).flip).toBe(false);
     const selfHeal = place(450, { ...timing, variant: 'heal', actualContact: 450 }, false, false, 'mina');

@@ -88,7 +88,12 @@ const timing = {
   'heroic-accent': { lead: 0, duration: 570 },
 } satisfies Record<TalentStageEffect['kind'], { lead: number; duration: number }>;
 
-export const talentStageDuration = (effect: TalentStageEffect) => spellAnimationMs(timing[effect.kind].duration);
+// Stretch the animated cast alongside its lead. Keep existing reading windows on
+// repeated impacts so a four-person buff does not add four pauses.
+export const talentStageDuration = (effect: TalentStageEffect) => {
+  const { lead, duration } = timing[effect.kind];
+  return lead ? spellAnimationMs(duration) : Math.round(duration * 1.3);
+};
 export const talentStageLead = (effect: CastEffect) => spellAnimationMs(timing[effect.kind].lead);
 export const talentStageImpactHold = (effect: ImpactEffect, motion: boolean) => effect.kind === 'guard-signature' || effect.kind === 'oath-contact' ? 0 : motion ? talentStageDuration(effect) : 480;
 

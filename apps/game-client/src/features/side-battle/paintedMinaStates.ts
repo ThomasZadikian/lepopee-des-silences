@@ -63,15 +63,15 @@ export function minaStatePlacement(state: PaintedMinaState, from: Point, to: Poi
       flip:sign < 0, opacity:ease(t * 7) };
   }
   if (state === 'gold-travel') {
-    const arrive = .88 * ease((t - .12) / .56) + .12 * ease((t - .48) / .28);
-    const margin = Math.min(tf * .53, Math.abs(tx - sx) * .65);
-    const self = tx === sx;
-    const end = tx + sign * (self ? .55 * tf : -margin);
-    return { ...base, x:motion ? lerp(sx + sign * Math.min(sf * .34, Math.abs(tx - sx) * .26), end, arrive)
-      - sign * tf * .11 * ease((t - .68) / .32) : end,
-      y:motion ? lerp(sy,ty,arrive) - tf * (.64 * Math.sin(Math.PI * arrive) + .24) : ty - .13 * tf,
-      rotation: motion ? sign * (.09 * Math.sin(Math.PI * arrive)) : 0, flip:self ? sign > 0 : sign < 0,
-      opacity:motion ? ease(t * 6) * (1 - ease((t - .80) / .20)) : .88 };
+    const facing = tx === sx ? -sign : sign;
+    const appear = motion ? ease(t / .24) : 1;
+    const dissolve = motion ? ease((t - .70) / .30) : 0;
+    const thrust = motion ? Math.sin(Math.PI * ease((t - .24) / .60)) : 1;
+    const size = w * (.68 + .32 * appear - .14 * dissolve);
+    return { ...base, w:size, h:size, x:tx - facing * tf * (.68 - .15 * thrust),
+      y:ty - tf * (.16 + .22 * (1 - appear + dissolve) - .08 * thrust),
+      rotation:motion ? facing * (.10 * thrust - .08 * dissolve) : 0, flip:facing < 0,
+      opacity:motion ? appear * (1 - dissolve) : .88 };
   }
   if (state === 'gold-rise') {
     return { ...base, x:tx + sign * .60 * tf,

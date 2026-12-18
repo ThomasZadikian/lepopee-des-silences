@@ -26,7 +26,8 @@ export function plateauArtFor(event: TacticalCombatEventDto, target?: string): P
   const secondaryId = variant === 'grand'
     ? event.threatenedTargetIds?.find(id => id !== primaryId && id !== event.actorId) : undefined;
   const contactIds = [...new Set(event.impacts
-    .filter(impact => impact.combatantId !== event.actorId && !impact.missed && !impact.dodged
+    .filter(impact => (variant !== 'service' || impact.combatantId === primaryId)
+      && impact.combatantId !== event.actorId && !impact.missed && !impact.dodged
       && impact.effectiveness !== 'Immune' && !impact.vitalityCapacityOnly
       && (impact.vitalityDelta > 0 || (impact.guardAbsorbed ?? 0) > 0))
     .map(impact => impact.combatantId))];

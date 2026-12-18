@@ -25,7 +25,6 @@ type EchoSample = {
 };
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
-const mix = (a: number, b: number, n: number) => a + (b - a) * n;
 const smooth = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n));
 
 /** Indices refer to the unchanged ASTRA painted atlas: curl 1–11, punch 12–22. */
@@ -59,11 +58,11 @@ export function minaEchoSample(timing: MinaEchoChoreography, elapsed: number, du
   // His silhouette remains curled until the hit actually appears, including
   // a delayed server/reader tick. The punch is not anticipated by the artwork.
   const amount = Math.min(.985, launch ** (visual === 'strike' ? 2.16 : 1.65));
-  const fadeIn = smooth(approach / .20);
+  const fadeIn = smooth(approach / .38);
   const trailOpacity = .19 * smooth((approach - .48) / .18) * (1 - smooth((approach - .79) / .15));
   return {
     frame: Math.max(1, Math.min(11, Math.floor(approach * 12))),
-    amount, windup, recoil: 0, scale: .80 + .23 * fadeIn - .16 * windup + .12 * launch ** 3,
+    amount, windup, recoil: 0, scale: .52 + .52 * fadeIn - .10 * windup + .04 * launch ** 3,
     cant: -.20 * windup + .14 * launch, opacity: trail ? (after >= 0 ? 0 : trailOpacity) : fadeIn,
     contact: false, visual, standoff,
   };
@@ -72,25 +71,18 @@ export function minaEchoSample(timing: MinaEchoChoreography, elapsed: number, du
 /** Return viewport coordinates in the same projected actor space as the HUD. */
 export function minaEchoPlacement(sample: EchoSample, source: BattleAnchors[string], target: BattleAnchors[string],
   width: number, height: number, widthInHeights: number) {
-  const sourceHeight = Math.max(24, (source.feet - source.y) * height / 100);
-  const targetHeight = Math.max(24, (target.feet - target.y) * height / 100);
-  const from = width * source.x / 100;
+  const figure = Math.max(24, (target.feet - target.y) * height / 100);
   const to = width * target.x / 100;
-  const distance = Math.abs(to - from);
-  const self = distance < Math.max(sourceHeight, targetHeight) * .42;
-  const direction = self ? (source.x < 54 ? 1 : -1) : Math.sign(to - from);
-  const figure = mix(sourceHeight, targetHeight, sample.amount);
+  const dx = (target.x - source.x) * width / 100;
+  // Materialise on the open side of a nearby ally, never on top of Mina.
+  const self = Math.abs(dx) < figure * .42;
+  const direction = self ? (target.x < 54 ? -1 : 1) : Math.sign(dx);
   const near = sample.visual === 'heal' ? .61 : .55;
-  const contactGap = targetHeight * (near + (sample.standoff ? .26 : 0));
-  const start = from + direction * (self ? sourceHeight * .42 : Math.min(sourceHeight * .39, distance * .25));
-  const end = to + direction * (self ? targetHeight * .64 : -Math.min(distance * .69, contactGap));
-  const movement = Math.min(distance, figure);
-  const x = mix(start, end, sample.amount)
-    - direction * (sample.windup * movement * .18 + sample.recoil * movement * .36);
-  const arc = .47 * Math.sin(Math.PI * sample.amount) * (self ? .30 : 1);
-  const y = mix(height * (source.feet - (source.feet - source.y) * .52) / 100,
-    height * (target.feet - (target.feet - target.y) * .48) / 100, sample.amount)
-    - figure * (sample.still ? 0 : arc + .10 * sample.recoil - .10 * sample.windup);
+  const gap = near + (sample.standoff ? .26 : 0);
+  const x = to - direction * figure * (gap + .12 * (1 - sample.amount)
+    + .10 * sample.windup + .16 * sample.recoil);
+  const rise = .15 * (1 - sample.opacity) + .11 * sample.recoil;
+  const y = target.feet * height / 100 - figure * (.50 + rise + .07 * sample.amount - .06 * sample.windup);
   const w = figure * widthInHeights * sample.scale;
-  return { x, y, w, h: w, rotation: sample.cant * direction, flip: self ? direction > 0 : direction < 0, opacity: sample.opacity };
+  return { x, y, w, h: w, rotation: sample.cant * direction, flip: direction < 0, opacity: sample.opacity };
 }

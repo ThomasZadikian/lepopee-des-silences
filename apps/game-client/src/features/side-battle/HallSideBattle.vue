@@ -4,6 +4,7 @@ import MinaSuspendedTargets from './MinaSuspendedTargets.vue';
 import { isTimeSuspended } from './minaTimeSuspension';
 import PaintedPorteurTrace from './PaintedPorteurTrace.vue';
 import { porteurFlow } from './paintedPorteurFlow';
+import { palaceInk } from './palaceInk';
 import { usePaintedBattleFx } from './usePaintedBattleFx';
 import { followsInterposingGuard } from './guardSignature';
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useId, watch } from 'vue';
@@ -56,7 +57,7 @@ import { characterSpriteFor, characterSpritesEnabled, combatSpriteView, spriteBo
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { placeFighterFrames } from './fighterFramePlacement';
 import { projectActionFrame, projectFormation, projectRankLanes, projectSpellFootprint, projectSpellGroundWave, type BattleAnchors } from './formation';
-import { motionCueDuration, motionCueProgress, motionContactMs, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
+import { defeatDuration, motionCueDuration, motionCueProgress, motionContactMs, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
 import BattleImpactReadout from './BattleImpactReadout.vue';
 import { rankLabels, type CombatRank } from './ranks';
 import { combatHudFadeMs } from './combatHudTiming';
@@ -138,6 +139,7 @@ const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value, tru
   () => motionEnabled.value && (typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
 const sconcesExtinguished = computed(() => live.hallSconcesExtinguished?.value ?? !!props.room?.hallSconcesExtinguished);
 const battle = live.battle;
+const stageBattle = live.stageBattle ?? battle;
 const dialogueCast = computed(() => [...new Set(battle.value.fighters.map(fighter => fighter.figure))].sort().join(','));
 watch(dialogueCast, cast => {
   if (cast) preloadDialogueExpressions(cast.split(','));
@@ -283,7 +285,7 @@ function tooltipSide(id: string) {
 }
 
 // Keep the full replay roster for impact coordinates and rules; only living units have a world figure.
-const sceneFighters = computed(() => battle.value.fighters.filter(unit => unit.hp > 0));
+const sceneFighters = computed(() => stageBattle.value.fighters.filter(unit => unit.hp > 0));
 const warnedArt = new Set<string>();
 watch(sceneFighters, fighters => {
   for (const fighter of fighters) {
@@ -307,7 +309,7 @@ watch(sceneFighters, fighters => {
   }
 }, { immediate: true });
 const visibleFrames = computed(() => battle.value.fighters.filter(unit => unit.side === 'ally' || unit.hp > 0));
-const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value, undefined, undefined, illustratedRoom));
+const fallback = computed(() => projectFormation(stageBattle.value.fighters, aspect.value, undefined, undefined, illustratedRoom));
 const lanes = computed(() => projectRankLanes(aspect.value, battle.value.fighters, illustratedRoom));
 const sentinelFracture = computed(() => live.sentinelFracture?.value ?? null);
 const markedRanks = computed(() => new Set((live.sentinelSeals?.value ?? []).flatMap(seal => seal.ranks)));
@@ -364,7 +366,7 @@ const svgCounterGuard = createInterposeTracker();
 const svgClock = ref<number>(0);
 let beganAt = 0;
 let svgFormation: ReturnType<typeof formationMotion>;
-const formationRoster = computed(() => battle.value.fighters);
+const formationRoster = computed(() => stageBattle.value.fighters);
 watch(() => formationKey(formationRoster.value), (_, previous) => {
   const next = formationRoster.value;
   const now = performance.now();
@@ -399,7 +401,7 @@ watch([livePose, motionEnabled, hasScene, rewritePose], ([cue, motion, three]) =
 const svgPose = computed(() => {
   const now = svgClock.value;
   return hasScene.value || !motionEnabled.value || !now ? undefined
-    : projectActionFrame(battle.value.fighters, aspect.value, livePose.value,
+    : projectActionFrame(stageBattle.value.fighters, aspect.value, livePose.value,
       motionCueProgress(livePose.value, now - beganAt), svgCounterGuard.sample(now), now, sampleFormationMotion(svgFormation, now), illustratedRoom);
 });
 const svgForeground = computed(() => {
@@ -412,6 +414,7 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const painted = usePaintedBattleFx({
   beat: live.paintedBeat,
   fighters: () => battle.value.fighters,
+  defeats: () => stageBattle.value.fighters.filter(unit => unit.defeatAt != null),
   cues: () => live.talentStageCues?.value ?? [],
   lanes: () => lanes.value,
   seals: () => live.sentinelSeals?.value ?? [],
@@ -433,7 +436,13 @@ const visiblePendingRanks = computed(() => new Set([...markedRanks.value].filter
 const paintedFractureRanks = computed(() => new Set(painted.ready.value.filter(track => track.module === 'quake' && track.rank)
   .flatMap(track => track.rank ? [track.rank] : [])));
 const paintedApparition = computed(() => painted.replaces('cast', undefined, ['bear','help','goldbear']));
-const paintedCast = computed(() => painted.replaces('cast'));
+const ink = computed(() => {
+  const beat = live.paintedBeat?.value;
+  return beat && painted.enabled && motionEnabled.value && !entering.value && !verdict.value
+    ? palaceInk(beat, painted.visible.value) : [];
+});
+const paintedCast = computed(() => painted.replaces('cast') || ink.value.some(stroke =>
+  ['lantern','embrace','compass','bastion'].includes(stroke.motif)));
 const paintedOrdinaryContact = (id: string) => painted.replaces('impact', id, [
   'blade','staff','arc','back','finish','thorn','claws','punch','hit','wood','heavy','brass','trayarc','revers','pink','spark','ruby','bluehit',
   'inkhit','paperdust','ghost','cut','cloth','pulse','lens','ward','lantern','stone','catch',
@@ -557,14 +566,6 @@ const watcherBurns = computed(() => sceneFighters.value.flatMap(fighter => {
   const target = points.value[fighter.id];
   return target && hasWatcherBlueFire(fighter) ? [{ id: fighter.id, target }] : [];
 }));
-// Keep photo moves authored to their replay cues, not artwork DOM. The stage
-// composes the Three/SVG world with every target, readout and floor effect.
-const cameraShot = computed(() => {
-  if (!motionEnabled.value || !resolvingAction.value || entering.value || verdict.value || turnCard.value
-    || visibleBattleDialogue.value || rewrite.value || duelEnded.value || choiceOpen.value || targeting.value) return;
-  if (live.talentStageCues?.value?.some(cue => cue.kind === 'judgement')) return 'wide';
-  if (livePose.value?.standProud === 'strike') return 'focus';
-});
 const standProud = computed(() => {
   const cue = livePose.value;
   if (!cue?.standProud) return;
@@ -603,8 +604,9 @@ const castFootprint = computed(() => {
   const cue = livePose.value;
   if (paintedCast.value || !cue?.spellFootprint || cue.flurryChain === 'middle' || cue.flurryChain === 'closing' || cue.riposteChain === 'closing') return;
   if (live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world')) return;
+  if (painted.replaces('ground', cue.actor, ['base','readfloor','ash','violet','bloom','sweep'])) return;
   const tone = cue.spellFootprint;
-  const projection = projectSpellFootprint(battle.value.fighters, aspect.value, cue.actor, spellFootprintStyle[tone].shape, 1.15, illustratedRoom);
+  const projection = projectSpellFootprint(stageBattle.value.fighters, aspect.value, cue.actor, spellFootprintStyle[tone].shape, 1.15, illustratedRoom);
   if (projection) return { tone, projection, duration: (cue.timing?.contactMs ?? 450) + 145 };
 });
 const impactFootprints = computed(() => {
@@ -612,7 +614,7 @@ const impactFootprints = computed(() => {
   if (!feedback || live.talentStageCues?.value?.some(effect => effect.kind === 'the-world')) return [];
   const cue = livePose.value;
   return feedback.targets.flatMap(impact => {
-    if (paintedOrdinaryContact(impact.targetId)) return [];
+    if (painted.replaces('impact', impact.targetId) || painted.replaces('release', impact.targetId)) return [];
     if (live.talentStageCues?.value?.some(effect => effect.kind === 'reflection-signature' && effect.anchorId === impact.targetId
       && (effect.phase === 'return' || effect.variant === 'gold'))) return [];
     const local = live.talentStageCues?.value?.find(effect => effect.anchorId === impact.targetId
@@ -634,7 +636,7 @@ const impactFootprints = computed(() => {
     if (!tone) return [];
     const rapid = cue?.flurryChain || cue?.riposteChain || ['spin-hit', 'spin-last'].some(motion => motion === cue?.motion);
     const strength = impact.quality?.critical ? 1.23 : impact.quality?.affinity === 'Resistant' ? .85 : 1;
-    const projection = projectSpellFootprint(battle.value.fighters, aspect.value, impact.targetId,
+    const projection = projectSpellFootprint(stageBattle.value.fighters, aspect.value, impact.targetId,
       spellFootprintStyle[tone].shape, (rapid ? .92 : 1.52) * strength, illustratedRoom);
     return projection ? [{ key: `${feedback.id}:${impact.targetId}`, projection, tone, duration: rapid ? 360 : 825 }] : [];
   });
@@ -940,6 +942,10 @@ function toggleMotion() {
   motionOverride.value = !motionEnabled.value;
   try { window.localStorage.setItem(motionKey, motionEnabled.value ? 'on' : 'off'); } catch { /* current encounter only */ }
 }
+// The aim guide belongs to the telegraph. During a painted throw it would
+// advertise a different path to the moving projectile.
+const showThreatGuide = computed(() => !motionEnabled.value || !paintedCast.value
+  || announcement.value?.phase === 'locked');
 const threatPath = computed(() => {
   const threats = enemyThreats.value;
   if (threats?.targetIds.length !== 1) return null;
@@ -1060,7 +1066,7 @@ function releaseScene() {
   hasScene.value = false;
 }
 
-watch([battle, motionEnabled, live.entranceStartedAt, livePose, entering], ([state, motion, startedAt, cue, opening]) => {
+watch([stageBattle, motionEnabled, live.entranceStartedAt, livePose, entering], ([state, motion, startedAt, cue, opening]) => {
   try { scene?.update(state, motion, startedAt, cue, opening); } catch { releaseScene(); }
 });
 watch([visiblePendingRanks, entering], ([ranks, opening]) => {
@@ -1106,7 +1112,7 @@ onMounted(async () => {
       (sharedHall.value || sharedIsland.value || sharedPalier.value) ? { doors: stageDoors.value,
         sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value,
         diorama: sharedDiorama.value, palier: sharedPalier.value } : undefined);
-    scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value, entering.value);
+    scene.update(stageBattle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value, entering.value);
     scene.setPendingSeals(entering.value ? new Set() : visiblePendingRanks.value);
     scene.setUnavailable(unavailableIds.value);
     scene.setTargetHighlight(stageHighlight.value);
@@ -1131,7 +1137,7 @@ onBeforeUnmount(() => {
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
     :data-resolving-action="resolvingAction || undefined" :data-turn-presentation="!!turnCard || undefined" :style="{ '--combat-hud-fade': `${combatHudFadeMs}ms` }"
     aria-labelledby="side-battle-title" closedby="none" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
-    <div class="stage" :data-camera-shot="cameraShot" :data-room-art="sharedDiorama && hasScene ? 'shared-hall-diorama' : sharedHall ? 'shared-hall' : sharedPalier ? 'palier-archives' : sharedIsland ? 'shared-island' : 'classic'"
+    <div class="stage" :data-room-art="sharedDiorama && hasScene ? 'shared-hall-diorama' : sharedHall ? 'shared-hall' : sharedPalier ? 'palier-archives' : sharedIsland ? 'shared-island' : 'classic'"
       :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'" :style="quakeTiming"
       :data-illustrated-hall="illustratedHall || undefined" :data-illustrated-room="illustratedRoom || undefined">
       <HallCombatBackdrop v-if="sharedHall" :dimmed="sconcesExtinguished" @ready="illustratedHall = $event" />
@@ -1206,7 +1212,8 @@ onBeforeUnmount(() => {
           :data-rear-protected="hasRearProtectionAura(fighter) || undefined"
           :data-protection-aura="hasAllyProtectionAura(fighter) || undefined"
           :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, ...figureSize(fighter),
-            ...spriteMotion(fighter), '--entry-delay': `${entranceDelay(fighter.slot ?? 0)}ms`, '--entry-duration': `${entranceTravelDuration}ms` }"
+            ...spriteMotion(fighter), opacity: fighter.defeatAt != null ? 0 : undefined,
+            transition: fighter.defeatAt != null ? `opacity ${defeatDuration}ms ease` : undefined, '--entry-delay': `${entranceDelay(fighter.slot ?? 0)}ms`, '--entry-duration': `${entranceTravelDuration}ms` }"
           :viewBox="silhouetteViewBox(fighter)"
           aria-hidden="true">
           <template v-if="palierTome(fighter)">
@@ -1271,13 +1278,13 @@ onBeforeUnmount(() => {
       <BattleSpellFootprint v-for="mark in impactFootprints" :key="mark.key"
         :projection="mark.projection" :tone="mark.tone" :duration="mark.duration" phase="contact" :animated="motionEnabled" />
       <PaintedPorteurTrace v-if="paintedPorteur" :key="paintedPorteur.id" :flow="paintedPorteur" :stable="fallback" :live="points" />
-      <PaintedFxLayer front :tracks="paintedPorteurTracks" :points="points"
+      <PaintedFxLayer front :tracks="paintedPorteurTracks" :ink="ink" :points="points"
         :width="arenaSize.width" :height="arenaSize.height" :motion="motionEnabled" />
       <MinaSuspendedTargets v-if="!entering && !verdict" :fighters="battle.fighters" :points="points" :animated="motionEnabled" />
       <BattleTalentStageEffect v-for="item in talentStageEffects" :key="item.cue.id" v-bind="item" :animated="motionEnabled" />
       <span class="enemy-threat-announcer" aria-live="polite">{{ !announcement && enemyThreatLabels.length
         ? `Cible${enemyThreatLabels.length === 1 ? '' : 's'} : ${enemyThreatLabels.join(', ')}` : '' }}</span>
-      <svg v-if="threatPath" class="trajectory" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <svg v-if="showThreatGuide && threatPath" class="trajectory" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <marker id="constellation-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M0 0 8 4 0 8Z" fill="#ff785f"/>
@@ -1316,12 +1323,12 @@ onBeforeUnmount(() => {
         <span v-if="fighter.hp && !entering && actor?.id === fighter.id && points[fighter.id]" class="turn-light"
           :class="{ 'enemy-light': fighter.side === 'enemy' }"
           :style="{ ...targetStyle(fighter.id), width: `${Math.min(points[fighter.id]?.width ?? 8, 11)}%`, height: '22px', top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
-        <span v-if="fighter.hp && !entering && points[fighter.id] && enemyThreats?.targetIds.includes(fighter.id)"
+        <span v-if="fighter.hp && !entering && points[fighter.id] && showThreatGuide && enemyThreats?.targetIds.includes(fighter.id)"
           class="enemy-threat-marker" :data-enemy-threat="fighter.id" :style="targetStyle(fighter.id)" aria-hidden="true">
           <span>⌖</span>
         </span>
         <div v-if="!entering && points[fighter.id]" :data-fighter-id="fighter.id" :data-side="fighter.side" :inert="(resolvingAction || !!turnCard) || undefined" class="fighter" :ref="element => registerFrame(fighter.id, element)" :class="[fighter.id, { current: actor?.id === fighter.id,
-          threatened: enemyThreats?.targetIds.includes(fighter.id), unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
+          threatened: showThreatGuide && enemyThreats?.targetIds.includes(fighter.id), unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
           :style="frameStyle(fighter)">
           <span v-if="tamedFrenzy(fighter)" class="tamed-frenzy"
             title="Frénésie maîtrisée : +5 % de dégâts subis tant que la garde est préparée">Frénésie maîtrisée</span>
@@ -1381,7 +1388,7 @@ onBeforeUnmount(() => {
           v-show="points[impact.targetId]" :impact="impact" :actor-id="live.impactFeedback.value.actorId"
           :periodic="live.impactFeedback.value.periodic" :source="live.impactFeedback.value.label" :motion="motionEnabled"
           :x="points[impact.targetId]?.x ?? 0"
-          :y="(points[impact.targetId]?.y ?? 0) * .63 + (points[impact.targetId]?.feet ?? 0) * .37" />
+          :y="Math.max(17, (points[impact.targetId]?.y ?? 0) - 6)" />
       </template>
     </div>
 
@@ -1657,15 +1664,6 @@ onBeforeUnmount(() => {
 .side-battle[data-result] .title { filter:grayscale(1); opacity:.72; }
 .side-battle:not(.still) :is(.stage,.title) { transition:filter 360ms ease, opacity 360ms ease; }
 @media (prefers-reduced-motion: no-preference) {
-  /* No resize/reprojection: animate the composed stage, including its world hit
-     areas, not the canvas alone. Initiative and command panels stay pinned. */
-  .side-battle:not(.still) > .stage {
-    scale:1; transform-origin:50% 49%;
-    transition:scale 380ms cubic-bezier(.36,0,.24,1), filter 360ms ease, opacity 360ms ease;
-  }
-  .side-battle:not(.still) > .stage[data-camera-shot='wide'] { scale:.955; transition-duration:300ms,360ms,360ms; }
-  .side-battle:not(.still) > .stage[data-camera-shot='focus'] { scale:1.04; transition-duration:280ms,360ms,360ms; }
-  /* The wide shot exposes a slim, deliberately dark matte instead of the default cyan. */
   .side-battle { background-color:#101019; }
 }
 .verdict-enter-active { transition:opacity 360ms ease, transform 420ms ease-out; }
