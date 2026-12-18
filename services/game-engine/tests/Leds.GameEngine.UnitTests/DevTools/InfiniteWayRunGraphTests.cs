@@ -28,11 +28,13 @@ public sealed class InfiniteWayRunGraphTests
                 if (node.EventType == NodeEventType.Exit)
                 {
                     Assert.NotEmpty(node.ParentNodeIds);
-                    Assert.Equal(steps, node.ParentNodeIds.Min(parent => routes[parent].Min));
-                    Assert.Equal(steps, node.ParentNodeIds.Max(parent => routes[parent].Max));
-                    if (routeCount is { } count)
-                        Assert.Equal(isHall && node.Lane != Room.HallMainExitLane ? 4 : count,
-                            node.ParentNodeIds.Sum(parent => routes[parent].Count));
+                    var side = isHall && node.Lane != Room.HallMainExitLane;
+                    if (side) Assert.InRange(node.Row, 4, 7);
+                    var requiredSteps = side ? node.Row : steps;
+                    Assert.Equal(requiredSteps, node.ParentNodeIds.Min(parent => routes[parent].Min));
+                    Assert.Equal(requiredSteps, node.ParentNodeIds.Max(parent => routes[parent].Max));
+                    if (!side && routeCount is { } count)
+                        Assert.Equal(count, node.ParentNodeIds.Sum(parent => routes[parent].Count));
                     continue;
                 }
 
@@ -81,7 +83,7 @@ public sealed class InfiniteWayRunGraphTests
             Assert.InRange(exits.Length, 2, 4);
             var main = Assert.Single(exits, n => n.Lane == 5);
             Assert.Equal(Room.PalierCatalogKey, main.ExitDestinationRoomKey);
-            Assert.Equal(room.Nodes.Where(n => n.Row == 7).Select(n => n.Id).OrderBy(n => n.Value),
+            Assert.Equal(room.Nodes.Where(n => n.Row == 7 && n.EventType != NodeEventType.Exit).Select(n => n.Id).OrderBy(n => n.Value),
                 main.ParentNodeIds.OrderBy(n => n.Value));
             var secondary = exits.Where(n => n.Lane != 5).ToArray();
             Assert.Equal(secondary.Length, secondary.Select(n => n.Lane).Distinct().Count());
@@ -89,7 +91,11 @@ public sealed class InfiniteWayRunGraphTests
             {
                 Assert.Equal(Room.HallCatalogKey, door.ExitDestinationRoomKey);
                 Assert.Equal(possibleLanes[door.Lane], door.ExitDestinationDisplayName);
-                Assert.Contains(Assert.Single(door.ParentNodeIds), main.ParentNodeIds);
+                var arrival = room.GetNode(Assert.Single(door.ParentNodeIds));
+                Assert.Equal(door.Row - 1, arrival.Row);
+                Assert.InRange(arrival.Row, 3, 6);
+                Assert.DoesNotContain(arrival.Id, main.ParentNodeIds);
+                Assert.Contains(room.Nodes, choice => choice.EventType != NodeEventType.Exit && choice.ParentNodeIds.Contains(arrival.Id));
             }
             seenCounts.Add(exits.Length);
         }
@@ -199,7 +205,7 @@ public sealed class InfiniteWayRunGraphTests
 
         var next = Create(1);
         next.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
-        while (room.AvailableNodes.First().EventType != NodeEventType.Exit)
+        while (!room.AvailableNodes.Any(room.IsHallMainExit))
             SelectFirst(room);
         HallExitGuardTestSetup.DefeatGuardForTraversal(run, room.AvailableNodes.Single(room.IsHallMainExit).Id);
         run.ConfirmRoomExit(room.AvailableNodes.Single(room.IsHallMainExit).Id, next);
@@ -263,7 +269,7 @@ public sealed class InfiniteWayRunGraphTests
 
     private static void SelectFirst(Room room)
     {
-        room.SelectNode(room.AvailableNodes.First().Id);
+        room.SelectNode(room.AvailableNodes.First(n => n.EventType != NodeEventType.Exit).Id);
         room.ResolveSelectedNodeEvent();
         room.ReturnToExploration();
     }

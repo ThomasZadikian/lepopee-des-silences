@@ -182,22 +182,29 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
     private static IReadOnlyList<MapNode> FindExitPath(Room room)
     {
-        var pending = new Queue<MapNode[]>(room.AvailableNodes.OrderBy(room.IsHallSideExit).ThenBy(node => node.Lane)
+        var pending = new Queue<MapNode[]>(room.AvailableNodes.OrderBy(node => node.Lane)
             .Select(node => new[] { node }));
         var visited = new HashSet<NodeId>();
+        MapNode[]? hallSideFallback = null;
         while (pending.TryDequeue(out var path))
         {
             var last = path[^1];
             if (!visited.Add(last.Id))
                 continue;
             if (last.EventType == NodeEventType.Exit)
-                return path;
+            {
+                // DevTools keeps its room-to-room progression instead of taking
+                // a shorter loop back to the Hall while the Palier path exists.
+                if (!room.IsHallSideExit(last)) return path;
+                hallSideFallback ??= path;
+                continue;
+            }
             foreach (var next in room.Nodes.Where(node => node.State == NodeState.Available
-                         && node.ParentNodeIds.Contains(last.Id)).OrderBy(room.IsHallSideExit).ThenBy(node => node.Lane))
+                         && node.ParentNodeIds.Contains(last.Id)).OrderBy(node => node.Lane))
                 pending.Enqueue([.. path, next]);
         }
 
-        return [];
+        return hallSideFallback ?? [];
     }
 
     public async Task<DevToolsRunDebugResult> ForceCurrentRoomClimateAsync(

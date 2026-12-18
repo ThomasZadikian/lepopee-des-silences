@@ -71,9 +71,9 @@ public sealed class HallRoomProgressionTests
         var vitality = run.PlayerState.CurrentVitality;
         for (var expected = 2; expected <= 13; expected++)
         {
-            while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit || run.CurrentRoom.IsHallSideExit(n)))
             {
-                run.SelectNode(run.CurrentRoom.AvailableNodes.First().Id.Value);
+                run.SelectNode(run.CurrentRoom.AvailableNodes.First(n => n.EventType != NodeEventType.Exit).Id.Value);
                 run.ResolveCurrentEvent();
                 run.ProgressCurrentRoom();
             }
@@ -212,6 +212,9 @@ public sealed class HallRoomProgressionTests
             run.ProgressCurrentRoom();
         }
         run.CurrentRoom.AvailableNodes.Should().Contain(secondary);
+        run.CurrentRoom.AvailableNodes.Should().NotContain(n => run.CurrentRoom.IsHallMainExit(n));
+        run.CurrentRoom.AvailableNodes.Should().Contain(n => n.EventType != NodeEventType.Exit);
+        run.CanUseHallExitRest.Should().BeFalse("the fire belongs to the central stairs, not a side door");
         Assert.Throws<DomainException>(() => run.SelectHallExitGuard(secondary.Id));
         var result = await handler.Handle(command, CancellationToken.None);
         result.Run.CurrentRoom.CatalogRoomKey.Should().Be(Room.HallCatalogKey);
@@ -260,9 +263,9 @@ public sealed class HallRoomProgressionTests
         run.ConfirmRoomExit(firstExit, await generator.GenerateSpecificRoomAsync(run, palier));
         MapNode Exit()
         {
-            while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit || run.CurrentRoom.IsHallSideExit(n)))
             {
-                run.SelectNode(run.CurrentRoom.AvailableNodes.First().Id.Value);
+                run.SelectNode(run.CurrentRoom.AvailableNodes.First(n => n.EventType != NodeEventType.Exit).Id.Value);
                 run.ResolveCurrentEvent();
                 run.ProgressCurrentRoom();
             }

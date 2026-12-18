@@ -1116,7 +1116,7 @@ public sealed class Run
     public bool CanUseHallExitRest => Status == RunStatus.Active && Mode == RunMode.Normal
         && CurrentRoom.IsEntranceHall && CurrentRoom.State == RoomState.Active
         && !HasActiveCombat && !HasPendingRewardOffer && !CurrentRoom.HallExitRestUsed
-        && CurrentRoom.AvailableNodes.Any(node => node.EventType == NodeEventType.Exit)
+        && CurrentRoom.AvailableNodes.Any(CurrentRoom.IsHallMainExit)
         // Older saved maps already offer their own rest on the last row.
         && !CurrentRoom.Nodes.Any(node => node.EventType == NodeEventType.Rest && node.Row == CurrentRoom.MaxNodeDepth - 1);
 

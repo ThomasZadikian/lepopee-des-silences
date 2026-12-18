@@ -882,9 +882,9 @@ public sealed class DevToolsEndpointTests
             using var scope = _factory.Services.CreateScope();
             var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
             var atDoor = (await repository.GetByIdAsync(new RunId(run.Run.Id), CancellationToken.None))!;
-            while (atDoor.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            while (atDoor.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit || atDoor.CurrentRoom.IsHallSideExit(n)))
             {
-                atDoor.SelectNode(atDoor.CurrentRoom.AvailableNodes.First().Id.Value);
+                atDoor.SelectNode(atDoor.CurrentRoom.AvailableNodes.First(n => n.EventType != NodeEventType.Exit).Id.Value);
                 atDoor.ResolveCurrentEvent();
                 atDoor.ProgressCurrentRoom();
             }

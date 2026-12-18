@@ -9,7 +9,7 @@ public static class HallExitGuardTestSetup
 {
     public static NodeId WalkToExit(Run run)
     {
-        while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+        while (!run.CurrentRoom.AvailableNodes.Any(run.CurrentRoom.IsHallMainExit))
         {
             run.SelectNode(run.CurrentRoom.AvailableNodes.First(n => n.EventType == NodeEventType.Combat).Id.Value);
             run.ResolveCurrentEvent();

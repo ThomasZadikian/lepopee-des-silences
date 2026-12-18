@@ -159,7 +159,7 @@ public sealed class DeterministicRunGeneratorTests
         for (var depth = 1; depth <= 3; depth++)
         {
             var old = run.CurrentRoom;
-            while (old.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            while (!old.AvailableNodes.Any(old.IsHallMainExit))
             {
                 // Every optional rest must still leave a combat route through the Hall.
                 var node = old.AvailableNodes.First(node => node.EventType == NodeEventType.Combat);

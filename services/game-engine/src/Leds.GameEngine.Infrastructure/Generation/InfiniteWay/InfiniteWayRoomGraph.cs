@@ -170,7 +170,9 @@ public static class InfiniteWayRoomGraph
             // creating new routes or using eight choices on the same turn.
             int[] lanes = row == forkRow ? HallForkLanes : row switch
             {
-                5 or 6 or 7 => [3, 7],
+                // Keep the side-door slots 1/7/9 free wherever a branch can end.
+                4 => [0, 3, 6, 10],
+                5 or 6 or 7 => [3, 6],
                 _ => HallEntrances,
             };
             var current = new MapNode[lanes.Length];
@@ -204,14 +206,22 @@ public static class InfiniteWayRoomGraph
             (Room.HallTurtleExitLane, "Salle de la tortue"),
             (Room.HallEmotionsExitLane, "Salle des émotions"),
         };
+        // Each side door branches from an intermediate rank; continuing on the
+        // main path is always an option. Prefer its own side of the current rank.
+        var branchParents = all.Where(node => node.EventType != NodeEventType.Exit && node.Row >= 3 && node.Row < HallSteps - 1)
+            .GroupBy(node => node.Row).Select(row => row.ToArray()).ToArray();
+        var usedBranchParents = new HashSet<NodeId>();
         var sideCount = stream.Next(1, sideDoors.Count + 1);
         for (var i = 0; i < sideCount; i++)
         {
             var index = stream.Next(sideDoors.Count);
             var (lane, name) = sideDoors[index];
             sideDoors.RemoveAt(index);
-            var parent = previous[stream.Next(previous.Length)];
-            all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", HallSteps, lane, [parent.Id],
+            var candidates = branchParents[stream.Next(branchParents.Length)];
+            var parent = candidates.OrderBy(node => usedBranchParents.Contains(node.Id))
+                .ThenBy(node => Math.Abs(node.Lane - lane)).First();
+            usedBranchParents.Add(parent.Id);
+            all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", parent.Row + 1, lane, [parent.Id],
                 exitDestinationRoomKey: Room.HallCatalogKey, exitDestinationDisplayName: name));
         }
         // The scripted guardian belongs to the main exit only.
