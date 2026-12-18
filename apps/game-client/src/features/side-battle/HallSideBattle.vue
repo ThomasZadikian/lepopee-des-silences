@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PaintedFxLayer from './PaintedFxLayer.vue';
+import { usePaintedBattleFx } from './usePaintedBattleFx';
 import { followsInterposingGuard } from './guardSignature';
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useId, watch } from 'vue';
 import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, type Fighter } from './battle';
@@ -403,10 +405,32 @@ const svgForeground = computed(() => {
     interpose && interpose.factor > 0 ? interpose.protectorId : undefined);
 });
 const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : svgPose.value?.points ?? fallback.value);
+const painted = usePaintedBattleFx({
+  beat: live.paintedBeat,
+  fighters: () => battle.value.fighters,
+  cues: () => live.talentStageCues?.value ?? [],
+  lanes: () => lanes.value,
+  seals: () => live.sentinelSeals?.value ?? [],
+  rewrite: () => live.paintedRewrite?.value ?? rewrite.value,
+  motion: () => motionEnabled.value,
+  canPaint: () => !entering.value && !verdict.value,
+});
+const paintedOnFloor = computed(() => hasScene.value && (sharedPalier.value || illustratedHall.value));
+const paintedPendingRanks = computed(() => new Set(painted.ready.value.filter(track => track.loop && track.rank)
+  .flatMap(track => track.rank ? [track.rank] : [])));
+const visiblePendingRanks = computed(() => new Set([...markedRanks.value].filter(rank => !paintedPendingRanks.value.has(rank))));
+const paintedFractureRanks = computed(() => new Set(painted.ready.value.filter(track => track.module === 'quake' && track.rank)
+  .flatMap(track => track.rank ? [track.rank] : [])));
+const paintedApparition = computed(() => painted.replaces('cast', undefined, ['bear','help','goldbear']));
+const paintedCast = computed(() => painted.replaces('cast'));
+const paintedOrdinaryContact = (id: string) => painted.replaces('impact', id, [
+  'blade','staff','arc','back','finish','thorn','claws','punch','hit','wood','heavy','brass','trayarc','revers','pink','spark','ruby','bluehit',
+  'inkhit','paperdust','ghost','cut','cloth','pulse','lens','ward','lantern','stone','catch',
+]);
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
-  if (!cue || !motion || cue.reading || cue.porteurArt || cue.plateauArt || cue.mannequinArt || cue.nativeStrikeArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath' || effect.kind === 'sentinel-windup')) return;
+  if (paintedCast.value || !cue || !motion || cue.reading || cue.porteurArt || cue.plateauArt || cue.mannequinArt || cue.nativeStrikeArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath' || effect.kind === 'sentinel-windup')) return;
   // Service and the bow belong to the caster; only the recorded impact draws a motif on a recipient.
   const sourceGesture = motion === 'guard' || motion === 'butler-bow' || motion === 'butler-tea';
   const source = points.value[cue.actor], target = points.value[sourceGesture ? cue.actor : cue.target];
@@ -518,6 +542,14 @@ const watcherBurns = computed(() => sceneFighters.value.flatMap(fighter => {
   const target = points.value[fighter.id];
   return target && hasWatcherBlueFire(fighter) ? [{ id: fighter.id, target }] : [];
 }));
+// Keep photo moves authored to their replay cues, not artwork DOM. The stage
+// composes the Three/SVG world with every target, readout and floor effect.
+const cameraShot = computed(() => {
+  if (!motionEnabled.value || !resolvingAction.value || entering.value || verdict.value || turnCard.value
+    || visibleBattleDialogue.value || rewrite.value || duelEnded.value || choiceOpen.value || targeting.value) return;
+  if (live.talentStageCues?.value?.some(cue => cue.kind === 'judgement')) return 'wide';
+  if (livePose.value?.standProud === 'strike') return 'focus';
+});
 const standProud = computed(() => {
   const cue = livePose.value;
   if (!cue?.standProud) return;
@@ -530,6 +562,7 @@ const standProud = computed(() => {
 const tamedFrenzy = (fighter: Fighter) => fighter.side === 'ally' && (fighter.level ?? 0) >= 13
   && fighter.counterGuardPrimed && fighter.otherEffects?.some(effect => effect.key === frenzyEffectKey);
 const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).flatMap(cue => {
+  if (painted.replacesCue(cue)) return [];
   // Keep the generic cue's existing replay hold and ground footprint, but don't
   // draw its tray icon on top of the authored, target-synced artwork.
   if (livePose.value?.plateauArt && cue.kind === 'skill-art' && cue.variant === 'tray') return [];
@@ -550,7 +583,7 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
 }));
 const castFootprint = computed(() => {
   const cue = livePose.value;
-  if (!cue?.spellFootprint || cue.flurryChain === 'middle' || cue.flurryChain === 'closing' || cue.riposteChain === 'closing') return;
+  if (paintedCast.value || !cue?.spellFootprint || cue.flurryChain === 'middle' || cue.flurryChain === 'closing' || cue.riposteChain === 'closing') return;
   if (live.talentStageCues?.value?.some(effect => effect.kind === 'judgement')) return;
   const tone = cue.spellFootprint;
   const projection = projectSpellFootprint(battle.value.fighters, aspect.value, cue.actor, spellFootprintStyle[tone].shape, 1.15, illustratedRoom);
@@ -561,6 +594,7 @@ const impactFootprints = computed(() => {
   if (!feedback) return [];
   const cue = livePose.value;
   return feedback.targets.flatMap(impact => {
+    if (paintedOrdinaryContact(impact.targetId)) return [];
     if (live.talentStageCues?.value?.some(effect => effect.kind === 'reflection-signature' && effect.anchorId === impact.targetId
       && (effect.phase === 'return' || effect.variant === 'gold'))) return [];
     const local = live.talentStageCues?.value?.find(effect => effect.anchorId === impact.targetId
@@ -1007,7 +1041,7 @@ function releaseScene() {
 watch([battle, motionEnabled, live.entranceStartedAt, livePose, entering], ([state, motion, startedAt, cue, opening]) => {
   try { scene?.update(state, motion, startedAt, cue, opening); } catch { releaseScene(); }
 });
-watch([markedRanks, entering], ([ranks, opening]) => {
+watch([visiblePendingRanks, entering], ([ranks, opening]) => {
   try { scene?.setPendingSeals(opening ? new Set() : ranks); } catch { releaseScene(); }
 });
 watch(unavailableIds, ids => {
@@ -1051,7 +1085,7 @@ onMounted(async () => {
         sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value,
         diorama: sharedDiorama.value, palier: sharedPalier.value } : undefined);
     scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value, entering.value);
-    scene.setPendingSeals(entering.value ? new Set() : markedRanks.value);
+    scene.setPendingSeals(entering.value ? new Set() : visiblePendingRanks.value);
     scene.setUnavailable(unavailableIds.value);
     scene.setTargetHighlight(stageHighlight.value);
     scene.setIllustratedPose?.(illustrationPose.value);
@@ -1075,12 +1109,14 @@ onBeforeUnmount(() => {
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
     :data-resolving-action="resolvingAction || undefined" :data-turn-presentation="!!turnCard || undefined" :style="{ '--combat-hud-fade': `${combatHudFadeMs}ms` }"
     aria-labelledby="side-battle-title" closedby="none" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
-    <div class="stage" :data-room-art="sharedDiorama && hasScene ? 'shared-hall-diorama' : sharedHall ? 'shared-hall' : sharedPalier ? 'palier-archives' : sharedIsland ? 'shared-island' : 'classic'"
+    <div class="stage" :data-camera-shot="cameraShot" :data-room-art="sharedDiorama && hasScene ? 'shared-hall-diorama' : sharedHall ? 'shared-hall' : sharedPalier ? 'palier-archives' : sharedIsland ? 'shared-island' : 'classic'"
       :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'" :style="quakeTiming"
       :data-illustrated-hall="illustratedHall || undefined" :data-illustrated-room="illustratedRoom || undefined">
       <HallCombatBackdrop v-if="sharedHall" :dimmed="sconcesExtinguished" @ready="illustratedHall = $event" />
       <img v-if="sharedPalier" class="palier-battle-backdrop" :src="palierCombatBackdropUrl" alt=""
         data-palier-combat-backdrop width="1774" height="887" fetchpriority="high" decoding="async" />
+      <PaintedFxLayer v-if="paintedOnFloor" :tracks="painted.below.value" :points="points"
+        :width="arenaSize.width" :height="arenaSize.height" :motion="motionEnabled" />
       <div ref="stage" class="canvas" aria-hidden="true"></div>
       <span v-for="fighter in battle.fighters.filter(unit => unit.figure === 'grand-mannequin' && unit.hp && points[unit.id])"
         :key="`aura-${fighter.id}`" class="boss-aura" aria-hidden="true"
@@ -1123,12 +1159,14 @@ onBeforeUnmount(() => {
       <BattleAtmosphere v-if="!entering && !verdict" :motion="motionEnabled" />
       <RoomClimateEffects :climate="room?.activeClimate ?? room?.climate" :motion="motionEnabled" surface="combat" />
       <svg class="rank-lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <SentinelGroundEffect v-for="lane in hasScene ? [] : markedSealLanes" :key="`pending:${lane.rank}`"
+        <SentinelGroundEffect v-for="lane in hasScene ? [] : markedSealLanes.filter(lane => !paintedPendingRanks.has(lane.rank))" :key="`pending:${lane.rank}`"
           :lane="lane" :pending-path="lane.pendingPath" :data-seal-rank="lane.rank" phase="pending" :motion="motionEnabled" />
-        <SentinelGroundEffect v-for="lane in fractureLanes" :key="`${sentinelFracture?.id}:${lane.rank}`"
+        <SentinelGroundEffect v-for="lane in fractureLanes.filter(lane => !paintedFractureRanks.has(lane.rank))" :key="`${sentinelFracture?.id}:${lane.rank}`"
           :lane="lane" :data-seal-rank="lane.rank" phase="fracture" :motion="motionEnabled" />
       </svg>
       <span class="visually-hidden" data-seal-status aria-live="polite">{{ sealAnnouncement }}</span>
+      <PaintedFxLayer v-if="!paintedOnFloor" :tracks="painted.below.value" :points="points"
+        :width="arenaSize.width" :height="arenaSize.height" :motion="motionEnabled" />
       <template v-if="!hasScene">
         <svg v-for="fighter in sceneFighters"
           :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id),
@@ -1181,25 +1219,25 @@ onBeforeUnmount(() => {
       </template>
       <CombatMotionTrace v-if="interposeTrace" :key="`ward-${poseSerial}`" class="interposition-trace"
         v-bind="interposeTrace" :animated="motionEnabled" />
-      <NativeStrikeVfx v-if="nativeWindup" :key="`native-pose-${poseSerial}`"
+      <NativeStrikeVfx v-if="nativeWindup && !paintedCast" :key="`native-pose-${poseSerial}`"
         phase="pose" v-bind="nativeWindup" :animated="motionEnabled" />
-      <NativeStrikeVfx v-for="impact in nativeContacts" :key="`native-impact-${impact.key}`"
+      <NativeStrikeVfx v-for="impact in nativeContacts.filter(contact => !paintedOrdinaryContact(contact.key.slice(contact.key.indexOf(':') + 1)))" :key="`native-impact-${impact.key}`"
         phase="impact" v-bind="impact.props" :animated="motionEnabled" />
-      <MannequinSpellVfx v-if="mannequinWindup" :key="`mannequin-pose-${poseSerial}`"
+      <MannequinSpellVfx v-if="mannequinWindup && !paintedCast" :key="`mannequin-pose-${poseSerial}`"
         phase="pose" v-bind="mannequinWindup" :animated="motionEnabled" />
-      <MannequinSpellVfx v-for="impact in mannequinContacts" :key="`mannequin-impact-${impact.key}`"
+      <MannequinSpellVfx v-for="impact in mannequinContacts.filter(contact => !paintedOrdinaryContact(contact.key.slice(contact.key.indexOf(':') + 1)))" :key="`mannequin-impact-${impact.key}`"
         phase="impact" v-bind="impact.props" :animated="motionEnabled" />
-      <PlateauSignatureVfx v-if="plateauFlight" :key="`tray-flight-${poseSerial}`" phase="cast"
+      <PlateauSignatureVfx v-if="plateauFlight && !paintedCast" :key="`tray-flight-${poseSerial}`" phase="cast"
         v-bind="plateauFlight" :animated="motionEnabled" />
-      <PlateauSignatureVfx v-for="impact in plateauContacts" :key="`tray-impact-${impact.key}`" phase="impact"
+      <PlateauSignatureVfx v-for="impact in plateauContacts.filter(contact => !paintedOrdinaryContact(contact.key.slice(contact.key.indexOf(':') + 1)))" :key="`tray-impact-${impact.key}`" phase="impact"
         v-bind="impact.props" :animated="motionEnabled" />
-      <WatcherLanternVfx v-if="watcherLantern" :key="`lantern-${poseSerial}`" phase="flight"
+      <WatcherLanternVfx v-if="watcherLantern && !paintedCast" :key="`lantern-${poseSerial}`" phase="flight"
         v-bind="watcherLantern" :animated="motionEnabled" />
       <WatcherLanternVfx v-for="burn in watcherBurns" :key="`lantern-burn-${burn.id}`" phase="burn"
         :data-watcher-burn="burn.id" :target="burn.target" :animated="motionEnabled" />
-      <StandProudApparition v-if="standProud" :key="`stand-${poseSerial}`" v-bind="standProud" :animated="motionEnabled" />
+      <StandProudApparition v-if="standProud && !paintedApparition" :key="`stand-${poseSerial}`" v-bind="standProud" :animated="motionEnabled" />
       <PorteurSpellArtwork v-if="porteurArt" :key="`porteur-art-${poseSerial}`" v-bind="porteurArt" :animated="motionEnabled" />
-      <PorteurSpellArtwork v-for="impact in porteurRankContacts" :key="`porteur-impact-${impact.key}`"
+      <PorteurSpellArtwork v-for="impact in porteurRankContacts.filter(contact => !paintedOrdinaryContact(contact.key.slice(contact.key.indexOf(':') + 1)))" :key="`porteur-impact-${impact.key}`"
         variant="rank-bond" :point="impact.point" :contacts="[impact.point]" :duration="620"
         impact-only :animated="motionEnabled" />
       <CombatMotionTrace v-if="trace" :key="poseSerial" v-bind="trace" :animated="motionEnabled && livePose?.standProud !== 'gold-guard'" />
@@ -1207,7 +1245,10 @@ onBeforeUnmount(() => {
         v-bind="castFootprint" phase="cast" :animated="motionEnabled" />
       <BattleSpellFootprint v-for="mark in impactFootprints" :key="mark.key"
         :projection="mark.projection" :tone="mark.tone" :duration="mark.duration" phase="contact" :animated="motionEnabled" />
-      <BattleTalentStageEffect v-for="item in talentStageEffects" :key="item.cue.id" v-bind="item" :animated="motionEnabled" />
+      <PaintedFxLayer front :tracks="painted.motes.value" :points="points"
+        :width="arenaSize.width" :height="arenaSize.height" :motion="motionEnabled" />
+      <BattleTalentStageEffect v-for="item in talentStageEffects" :key="item.cue.id" v-bind="item" :animated="motionEnabled"
+        :painted-clock="item.cue.kind === 'the-world' && painted.replaces('cast',undefined,['clock'])"  />
       <span class="enemy-threat-announcer" aria-live="polite">{{ !announcement && enemyThreatLabels.length
         ? `Cible${enemyThreatLabels.length === 1 ? '' : 's'} : ${enemyThreatLabels.join(', ')}` : '' }}</span>
       <svg v-if="threatPath" class="trajectory" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -1306,6 +1347,7 @@ onBeforeUnmount(() => {
       </template>
       <div v-if="rewrite?.phase === 'cast'" class="himlit-rewrite-title" role="status">Réécriture infinie</div>
       <HimlitRewriteEffect v-if="rewrite" :phase="rewrite.phase" :step="rewrite.step" :motion="motionEnabled"
+        :painted="painted.replaces('cast',undefined,['sigil']) || painted.replaces('release',undefined,['vortex','doom'])"
         :source-x="points[rewrite.actorId]?.x"
         :source-y="rewrite.phase === 'cast' ? (points[rewrite.actorId]?.y ?? 39) + 5 : points[rewrite.actorId]?.feet" />
       <template v-if="live.impactFeedback.value">
@@ -1585,6 +1627,18 @@ onBeforeUnmount(() => {
 .side-battle[data-result] .stage { filter:grayscale(1) brightness(.71); }
 .side-battle[data-result] .title { filter:grayscale(1); opacity:.72; }
 .side-battle:not(.still) :is(.stage,.title) { transition:filter 360ms ease, opacity 360ms ease; }
+@media (prefers-reduced-motion: no-preference) {
+  /* No resize/reprojection: animate the composed stage, including its world hit
+     areas, not the canvas alone. Initiative and command panels stay pinned. */
+  .side-battle:not(.still) > .stage {
+    scale:1; transform-origin:50% 49%;
+    transition:scale 380ms cubic-bezier(.36,0,.24,1), filter 360ms ease, opacity 360ms ease;
+  }
+  .side-battle:not(.still) > .stage[data-camera-shot='wide'] { scale:.955; transition-duration:300ms,360ms,360ms; }
+  .side-battle:not(.still) > .stage[data-camera-shot='focus'] { scale:1.04; transition-duration:280ms,360ms,360ms; }
+  /* The wide shot exposes a slim, deliberately dark matte instead of the default cyan. */
+  .side-battle { background-color:#101019; }
+}
 .verdict-enter-active { transition:opacity 360ms ease, transform 420ms ease-out; }
 .verdict-enter-from { opacity:0; transform:scaleX(.94); }
 @media(prefers-reduced-motion:reduce) {

@@ -26,6 +26,7 @@ const props = defineProps<{
   cue: TalentStageCue;
   point: BattleAnchors[string];
   animated: boolean;
+  paintedClock?: boolean;
   row?: BattleAnchors[string][];
   trailFrom?: BattleAnchors[string];
   groundWave?: GroundWave;
@@ -141,7 +142,7 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
         <path class="time-band time-band-a" d="M-50 114C173-22 283 290 522 179S821 48 1040 196L1040 221C826 67 749 88 526 206S199 15-50 143Z" />
         <path class="time-band time-band-b" d="M-50 360C173 205 283 572 522 456S821 330 1040 476L1040 505C826 351 749 363 526 484S199 247-50 406Z" />
         <g :transform="`translate(${point.groundX * 10} ${point.feet * 6})`">
-          <g class="time-dial">
+          <g v-if="!paintedClock" class="time-dial">
             <ellipse rx="156" ry="111" />
             <ellipse rx="129" ry="92" />
             <g transform="scale(1 .72)">

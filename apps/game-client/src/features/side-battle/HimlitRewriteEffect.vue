@@ -6,6 +6,7 @@ const props = withDefaults(defineProps<{
   sourceX?: number;
   sourceY?: number;
   motion?: boolean;
+  painted?: boolean;
   step?: number;
 }>(), { motion: true, step: 0 });
 
@@ -46,7 +47,7 @@ const travel = computed(() => {
         </radialGradient>
       </defs>
 
-      <g v-if="phase === 'cast' || phase === 'distortion'" :transform="`translate(${book.x} ${book.y})`">
+      <g v-if="(phase === 'cast' || phase === 'distortion') && !painted" :transform="`translate(${book.x} ${book.y})`">
         <g class="rewrite__book">
           <ellipse rx="186" ry="110" :fill="`url(#${id}-halo)`" />
           <ellipse rx="93" ry="41" fill="none" stroke="#f3a5bf" stroke-opacity=".53" stroke-width="1" />
@@ -72,13 +73,13 @@ const travel = computed(() => {
 
       <g v-if="phase === 'distortion'" :key="step" transform="translate(500 300)">
         <g class="rewrite__distortion" data-rewrite-shift="">
-          <ellipse v-for="(radius, index) in [106, 175, 244, 323, 400]" :key="radius"
+          <ellipse v-for="(radius, index) in painted ? [323, 400] : [106, 175, 244, 323, 400]" :key="radius"
             :rx="radius" :ry="radius * .55" :transform="`rotate(${(index - 2) * 11})`"
             fill="none" :stroke="`url(#${id}-ink)`" :stroke-width="index % 2 ? 3 : 1.5" />
         </g>
       </g>
 
-      <g v-if="phase === 'wave'" :transform="`translate(${source.x} ${source.y})`">
+      <g v-if="phase === 'wave' && !painted" :transform="`translate(${source.x} ${source.y})`">
         <g class="rewrite__wave">
           <ellipse rx="750" ry="392" :fill="`url(#${id}-halo)`" opacity=".8" />
           <ellipse rx="750" ry="392" fill="none" stroke="#ffe8b7" stroke-width="9" />

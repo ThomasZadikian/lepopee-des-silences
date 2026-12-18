@@ -1,3 +1,4 @@
+import type { PaintedBeat } from './paintedFxTracks';
 import { combatHudLeadMs, combatHudTailMs } from './combatHudTiming';
 import { hallReactionEffects, watcherPull } from './hallReactionEffects';
 import { computed, nextTick, onScopeDispose, shallowRef, watch } from 'vue';
@@ -622,6 +623,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const sentinelFracture = shallowRef<{ id: number; ranks: SideCombatRank[] } | null>(null);
   let fractureId = 0;
   const talentStageCues = shallowRef<TalentStageCue[]>([]);
+  const paintedBeat = shallowRef<PaintedBeat | null>(null);
+  let paintedId = 0;
   let talentStageId = 0;
   const enemyPreview = shallowRef<Announcement | null>(null);
   const enemyThreats = shallowRef<{ actorId: string; targetIds: string[] } | null>(null);
@@ -631,6 +634,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   let finishDialogue: (() => void) | undefined;
   let greetingSpeakerId: string | undefined;
   const rewriteEffect = shallowRef<{ phase: 'cast' | 'distortion' | 'wave'; actorId: string; step: number } | null>(null);
+  const paintedRewrite = shallowRef<{phase:'cast' | 'distortion' | 'dialogue' | 'wave' | 'release'; actorId:string;step:number} | null>(null);
   const rewritePosition = shallowRef<{ actorId: string; pose: HimlitDuelPose } | null>(null);
   let rewriteStep = 0;
   function showButlerDialogue(expression: keyof typeof butlerLines, speakerName: string) {
@@ -707,7 +711,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     openingPhase.value = null;
     replayedSeals.value = sentinelFracture.value = battleDialogue.value = replayedSconces.value = null;
     talentStageCues.value = [];
+    paintedBeat.value = null;
     rewriteEffect.value = rewritePosition.value = null;
+    paintedRewrite.value = null;
     stopEntrance = undefined;
     const encounter = activeRun && live.value ? `${activeRun}:${live.value.id}` : '';
     if (encounter !== journalEncounter) {
@@ -803,6 +809,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
           const showEffect = (phase: 'cast' | 'distortion' | 'wave') => {
             rewriteEffect.value = { phase, actorId: actor.id, step: ++rewriteStep };
+            paintedRewrite.value = rewriteEffect.value;
           };
           const pause = async (ms: number) => {
             await nextTick();
@@ -831,7 +838,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             rewritePosition.value = { actorId: actor.id, pose: { phase: 'cross', startedAt: motionEnabled() ? performance.now() : undefined } };
             await pause(rewriteCrossMs);
             if (cancelled) return;
+            paintedRewrite.value = { phase:'dialogue', actorId:actor.id, step:rewriteStep*10+1 };
             await showDialogue({ speakerId: 'himlit', speakerName: actor.name, text: hallHimlitClosingLine, expression: 'neutral' });
+            paintedRewrite.value = null;
           } else if (event.kind === 'HimlitRewriteWave') {
             showEffect('wave');
             await pause(330);
@@ -840,6 +849,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             await pause(900);
           } else {
             rewriteEffect.value = impactFeedback.value = null;
+            paintedRewrite.value = {phase:'release', actorId:actor.id, step:rewriteStep*10+2};
           }
           if (cancelled) return;
           continue;
@@ -954,7 +964,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           ...(event.previousRank && { previousRank: event.previousRank }),
           ...(chained ? { riposteChain: 'opening' } : closing ? { riposteChain: 'closing' } : {}),
         };
+        let painting: PaintedBeat | undefined;
+        function paintUpdate(patch?: Partial<PaintedBeat>) {
+          painting = { ...(painting ?? { id: ++paintedId, event, pose: played, start: performance.now() }), ...patch };
+          paintedBeat.value = painting;
+        }
         const beginPose = () => {
+          paintUpdate();
           last.value = poseCue.value = played;
           if (talentCast) talentStageCues.value = [{ ...talentCast, id: ++talentStageId }];
         };
@@ -1071,6 +1087,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if ((atContact && event.sentinelSeal) || seals.length !== marked.length) replayedSeals.value = seals;
         };
         syncSeals(true);
+        paintUpdate({ settled: performance.now() });
 
         const guardAccents = guardSignatureEffects(event);
         const castCues = talentStageCues.value;
@@ -1081,7 +1098,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const sconcesCue = event.hallSconcesExtinguishedBy;
         if (sconcesCue && !impacts.some(impact => impact.targetId === sconcesCue))
           replayedSconces.value = true; // authoritative transition, even without separately displayed damage
-        const revealImpact = (impact: ImpactFeedback) => {
+        const revealImpact = (impact: ImpactFeedback, step: number) => {
+          paintUpdate({ impact: { targetId: impact.targetId, step, at: performance.now() } });
           if (sconcesCue === impact.targetId) replayedSconces.value = true;
           impactFeedback.value = {
             id: ++impactId, actorId: actor.id, label, targets: [impact],
@@ -1109,7 +1127,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             // Decorative guard marks follow this exact recipient without adding a hold.
             publishCues(lastEffects, guardAccents.filter(effect => effect.anchorId === impact.targetId
               || (step === 0 && !allTargets.has(effect.anchorId))));
-            revealImpact(impact);
+            revealImpact(impact, step);
             if (lastTarget) {
               publishJournal();
             } else {
@@ -1124,7 +1142,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           }
         } else {
           publishCues(talentImpacts, guardAccents);
-          if (impacts[0]) revealImpact(impacts[0]);
+          if (impacts[0]) revealImpact(impacts[0], 0);
         }
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
@@ -1149,6 +1167,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }
         enemyPreview.value = impactFeedback.value = summonCue.value = sentinelFracture.value = null;
         talentStageCues.value = [];
+        paintedBeat.value = null;
         if (keepAttackPose) interposed = interpose;
         else poseCue.value = null;
         if (!reactionFollows) {
@@ -1266,6 +1285,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const hallSconcesExtinguished = computed(() => replayedSconces.value ?? live.value?.hallSconcesExtinguished);
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
-  return { battle, commands, busy, resolvingAction, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, summonCue, battleDialogue, continueDialogue, rewriteEffect, activeCounterGuard, koHandoff, skipKnockedOut, apply };
+  return { battle, commands, busy, resolvingAction, talentStageCues, paintedBeat, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
+    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, summonCue, battleDialogue, continueDialogue, rewriteEffect, paintedRewrite, activeCounterGuard, koHandoff, skipKnockedOut, apply };
 }

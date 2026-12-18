@@ -1,0 +1,103 @@
+import { computed, onBeforeUnmount, shallowRef, watch, type Ref } from 'vue';
+import type { Fighter } from './battle';
+import { sealedRankArt } from './paintedGroundFx';
+import { createPaintedAtlasCache, paintedLayers, paintedModule, paintedPreloadLayers } from './paintedFxCatalog';
+import { paintBattleBeat, type PaintedBeat, type PaintedTrack } from './paintedFxTracks';
+import type { TalentStageCue } from './talentStageEffects';
+import type { CombatRank } from './ranks';
+
+type RankLane = { side: Fighter['side']; rank: CombatRank; near: {x:number;y:number}; far: {x:number;y:number} };
+type Seal = { casterId:string; ranks:readonly CombatRank[]; safeRank?:CombatRank | null };
+type Rewrite = { actorId: string; phase: 'cast'|'distortion'|'dialogue'|'wave'|'release'; step: number };
+
+export function usePaintedBattleFx(input: {
+  beat: Ref<PaintedBeat | null> | undefined;
+  fighters: () => readonly Fighter[];
+  cues: () => readonly TalentStageCue[];
+  lanes: () => readonly RankLane[];
+  seals: () => readonly Seal[];
+  rewrite: () => Rewrite | null;
+  motion: () => boolean;
+  canPaint: () => boolean;
+}) {
+  const enabled = typeof window !== 'undefined' && new URLSearchParams(location.search).get('painted-fx') !== 'off';
+  const revision = shallowRef(0);
+  const cache = createPaintedAtlasCache(() => { revision.value++; });
+  const heldSince = new Map<string, number>();
+  const layers = computed(() => {
+    if (!enabled || !input.canPaint()) return [];
+    const beat = input.beat?.value;
+    const fighters = input.fighters();
+    const tracks = beat ? paintBattleBeat(beat, fighters, input.cues(), input.motion()) : [];
+    const held = new Set<string>();
+    const now = performance.now();
+    const started = (id: string) => {
+      held.add(id);
+      let value = heldSince.get(id);
+      if (value == null) heldSince.set(id, value = now);
+      return value;
+    };
+    if (input.motion()) for (const fighter of fighters) {
+      if (!fighter.hp || ![...fighter.otherEffects ?? [], ...fighter.periodicEffects ?? []].some(effect => effect.key === 'mina.miniature')) continue;
+      const key = `miniature:${fighter.id}`;
+      tracks.push({ id:key, module:'tiny', phase:'status', source:fighter.id, target:fighter.id, loop:true,
+        start:started(key), duration:800 });
+    }
+    const living = new Set(fighters.filter(f => f.hp > 0).map(f => f.id));
+    if (input.motion()) for (const seal of input.seals()) {
+      if (!living.has(seal.casterId)) continue;
+      for (const rank of seal.ranks) {
+        const key = `pending:${seal.casterId}:${rank}`;
+        tracks.push({ id:key, module:sealedRankArt(seal), phase:'status', source:seal.casterId, target:seal.casterId,
+          rank, loop:true, start:started(key), duration:800 });
+      }
+    }
+    const rewrite = input.rewrite();
+    if (rewrite) {
+      const row = 'skill.hall.himlit.rewrite';
+      const names = rewrite.phase === 'cast' ? [...paintedLayers(row,'rise'),...paintedLayers(row,'summon')]
+        : paintedLayers(row, {distortion:'distort', dialogue:'dialogue', wave:'final', release:'release'}[rewrite.phase]);
+      for (const module of names) {
+        const id = `rewrite:${rewrite.step}:${module}`;
+        tracks.push({ id, module, phase:rewrite.phase === 'cast' ? 'cast' : 'release',
+          source:rewrite.actorId, target:rewrite.actorId, start:started(id),
+          ...(rewrite.phase === 'dialogue' && {loop:true}), duration:rewrite.phase === 'cast' ? module === 'sigil' ? 1800 : 780 : 530,
+          ...(module === 'sigil' ? {fixed:{x:50,y:45}} : module === 'vortex' ? {fixed:{x:50,y:48}}
+            : module === 'doom' ? {fixed:{x:50,y:55}} : {}) });
+      }
+    }
+    for (const key of heldSince.keys()) if (!held.has(key)) heldSince.delete(key);
+    return tracks.flatMap(track => {
+      if (!track.rank) return [track];
+      const lane = input.lanes().find(lane => lane.side === 'ally' && lane.rank === track.rank);
+      if (!lane) return [];
+      return [{ ...track, fixed: { x: lane.near.x * .64 + lane.far.x * .36, y: lane.near.y * .64 + lane.far.y * .36 } }];
+    });
+  });
+  const preloadSignature = computed(() => new Set(input.fighters().flatMap(fighter => Object.keys(fighter.spellRegisters ?? {})).sort()));
+  watch(preloadSignature, keys => {
+    if (!enabled) return;
+    for (const id of new Set([
+      ...[...keys].flatMap(paintedPreloadLayers), 'bear','help','goldbear','tiny','small','pink','mint',
+      'big','medium','call','bud','wave','lily','ruby','book','letters','scan','confirm','portal','crack','gatehold',
+      'fault','gatefault','quake','rock','slide','hit','blade','staff','punch','claws','catch','dodge','grace',
+    ])) cache.load(id);
+  }, { immediate:true });
+  watch(layers, tracks => { for (const track of tracks) cache.load(track.module); }, { immediate:true });
+  onBeforeUnmount(() => cache.dispose());
+  const ready = computed(() => {
+    revision.value;
+    return layers.value.filter(track => cache.ready(track.module));
+  });
+  const motes = computed(() => ready.value.filter(track => paintedModule(track.module)?.layer === 'foreground'));
+  const below = computed(() => ready.value.filter(track => paintedModule(track.module)?.layer !== 'foreground'));
+  const replaces = (phase: PaintedTrack['phase'], target?: string, only?: readonly string[]) =>
+    ready.value.some(track => track.phase === phase && (!target || track.target === target) && (!only || only.includes(track.module)));
+  const replacesCue = (cue: TalentStageCue) =>
+    ready.value.some(track => track.cueKind === cue.kind && track.target === cue.anchorId)
+      || (cue.kind === 'judgement' && replaces('cast',undefined,['wave']))
+      || (cue.kind === 'tea-item-cast' && replaces('cast',undefined,['tea']))
+      || (cue.kind === 'mina-signature' && cue.variant === 'echo-armed' && replaces('status',cue.anchorId,['tiny']))
+      || (['skill-art','glyph','mina-signature','hall-signature','training-signature'].includes(cue.kind) && replaces('impact',cue.anchorId));
+  return { motes, below, ready, replaces, replacesCue };
+}

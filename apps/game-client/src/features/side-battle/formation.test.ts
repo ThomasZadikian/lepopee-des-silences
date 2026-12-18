@@ -232,7 +232,7 @@ describe('formation du combat de profil', () => {
 
   it('aligns the click areas and rank guides to the perspective camera', () => {
     const {height, distanceZ, aim} = battleCamera;
-    const camera = new PerspectiveCamera(fieldOfView(aspect), aspect, .1, 64);
+    const camera = new PerspectiveCamera(fieldOfView(aspect, fighters), aspect, .1, 64);
     camera.position.set(0, height, distanceZ);
     camera.lookAt(0, aim, 0);
     camera.updateMatrixWorld();
