@@ -71,6 +71,7 @@ const allowDiorama = computed(() => {
   const search = typeof window === 'undefined' ? '' : window.location.search;
   return hallDioramaEnabled(search) || (props.nocturne && !new URLSearchParams(search).has('hall'));
 });
+const wantsDiorama = computed(() => isPalier.value || (isHall.value && allowDiorama.value));
 const floating = computed(() => renderer.value === 'diorama');
 const projection = ref<DioramaProjection>();
 let diorama: ReturnType<typeof createHallDioramaBoard> | undefined;
@@ -79,7 +80,7 @@ function positionAt(point: { x: number; y: number } | undefined, fallback?: { x:
   const pos = point ?? fallback;
   return pos && { left: `${pos.x}%`, top: `${pos.y}%` };
 }
-const renderer = ref('flat');
+const renderer = ref<'loading' | 'diorama' | 'three' | 'flat'>(wantsDiorama.value ? 'loading' : 'flat');
 const canvasAspect = ref(HALL_DECOR_ASPECT);
 let canvasResize: ResizeObserver | undefined;
 const canonicalDoors = computed(() => hallDoorAnchors(props.room.nodes));
@@ -271,8 +272,24 @@ async function replaceScene() {
   const token = ++generation;
   scene?.dispose(); scene = undefined;
   diorama?.dispose(); diorama = undefined;
-  projection.value = undefined; renderer.value = 'flat';
+  projection.value = undefined;
+  renderer.value = wantsDiorama.value ? 'loading' : 'flat';
   await nextTick();
+  if (token !== generation) return;
+  let contextLost = false;
+  const onProjection = (value: DioramaProjection) => {
+    if (token === generation && !contextLost) projection.value = value;
+  };
+  const onContextLoss = () => {
+    if (token !== generation) return;
+    contextLost = true;
+    diorama?.dispose(); diorama = undefined;
+    projection.value = undefined;
+    renderer.value = 'flat';
+  };
+  const onPresented = () => {
+    if (token === generation && !contextLost) renderer.value = 'diorama';
+  };
   try {
     if (isPalier.value) {
       const [{ createHallDioramaBoard }, { loadPalierDioramaArt }] = await Promise.all([
@@ -283,37 +300,38 @@ async function replaceScene() {
       if (!canvas.value || !graph.value || token !== generation) { art.dispose(); return; }
       try {
         diorama = createHallDioramaBoard(canvas.value, graph.value, props.room.id, hallFloor.value,
-          value => { projection.value = value; }, () => {
-            diorama?.dispose(); diorama = undefined; projection.value = undefined; renderer.value = 'flat';
-          }, props.nocturne, art);
+          onProjection, onContextLoss, props.nocturne, art, onPresented);
       } catch (error) {
         art.dispose();
         throw error;
       }
-      renderer.value = 'diorama';
       updateScene();
       return;
     }
-    if (allowDiorama.value && isHall.value) {
+    if (wantsDiorama.value) {
       const { createHallDioramaBoard } = await import('./hallDioramaBoard');
       if (!canvas.value || !graph.value || token !== generation) return;
       diorama = createHallDioramaBoard(canvas.value, graph.value, props.room.id, layoutHallDiorama(hallFloor.value),
-        value => { projection.value = value; }, () => {
-          diorama?.dispose(); diorama = undefined; projection.value = undefined; renderer.value = 'flat';
-        }, props.nocturne);
-      renderer.value = 'diorama';
+        onProjection, onContextLoss, props.nocturne, undefined, onPresented);
       updateScene();
       return;
     }
   } catch (error) { if (import.meta.env.DEV) console.debug('Diorama indisponible', error); }
-  if (isPalier.value || token !== generation) return;
+  if (token !== generation) return;
+  if (isPalier.value) { renderer.value = 'flat'; return; }
   try {
     const { createHallBoard: build } = await import('./hallBoard');
     if (!canvas.value || token !== generation) return;
-    scene = build(canvas.value, plotted.value, () => { renderer.value = 'flat'; }, props.room.theme, { hall: isHall.value, island: isIsland.value, doors: canonicalDoors.value, floor: hallFloor.value });
+    scene = build(canvas.value, plotted.value, () => {
+      if (token === generation) renderer.value = 'flat';
+    }, props.room.theme, { hall: isHall.value, island: isIsland.value, doors: canonicalDoors.value, floor: hallFloor.value });
     renderer.value = 'three';
     updateScene();
-  } catch (error) { if (import.meta.env.DEV) console.debug('Projection Infinite Way indisponible', error); }
+  } catch (error) {
+    if (token !== generation) return;
+    renderer.value = 'flat';
+    if (import.meta.env.DEV) console.debug('Projection Infinite Way indisponible', error);
+  }
 }
 function osMotion() {
   if (!manual) motion.value = !(preference?.matches ?? false);
@@ -352,7 +370,7 @@ function transitionEnded(event: TransitionEvent) {
   if (event.propertyName === 'transform') commitAdvance();
 }
 function choose(node?: NodeDto) {
-  if (!node || !reachable.value.has(node.id) || props.busy || props.entranceMerchantOpen || advance.value) return;
+  if (!node || renderer.value === 'loading' || !reachable.value.has(node.id) || props.busy || props.entranceMerchantOpen || advance.value) return;
   advance.value = { id: node.id, roomId: props.room.id, committed: false };
   // Lock the choice synchronously even in reduced-motion mode so the second
   // activation of a double click cannot race the request's busy prop.
@@ -360,7 +378,7 @@ function choose(node?: NodeDto) {
   // Fallback for hidden tabs or environments that don't deliver transitionend.
   advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
 }
-watch([current, reachable, motion, () => previewPoint.value?.id, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, () => props.party, () => props.room.canUseHallExitRest, merchantVisible, worldTreasures], updateScene);
+watch([current, reachable, motion, () => previewPoint.value?.id, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, () => props.party, () => props.room.canUseHallExitRest, merchantVisible, worldTreasures, () => hallExitGuard.value?.id], updateScene);
 watch(motion, value => {
   emit('motion', value);
   if (!value && advance.value) commitAdvance();
@@ -426,7 +444,8 @@ onBeforeUnmount(() => {
     <NocturnePartyRail v-if="nocturne" :members="party ?? []" :disabled="busy || !!advance" @inspect="(id, event) => emit('inspectHero', id, event)" />
     <div class="board-layout" :style="advanceStyle">
     <div ref="graph" class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle">
-      <div class="advance-scene" @transitionend.self="transitionEnded">
+      <div v-if="renderer === 'loading'" class="map-render-wait" role="status" aria-label="Chargement de la carte" />
+      <div class="advance-scene" :inert="renderer === 'loading' || undefined" @transitionend.self="transitionEnded">
         <div ref="canvas" class="view" aria-hidden="true"></div>
         <template v-if="isPalier && renderer === 'flat'">
           <img class="palier-fallback" :src="palierFallback" alt="" aria-hidden="true" />
@@ -502,7 +521,7 @@ onBeforeUnmount(() => {
         <button v-if="nocturne" type="button" aria-label="Dézoomer" @click="diorama?.zoomBy(.88)">−</button>
         <button v-if="nocturne" type="button" aria-label="Zoomer" @click="diorama?.zoomBy(1.14)">+</button>
       </div>
-    <aside class="route-layer route-overlay" :class="{ 'hall-floor-routes': isHall || (isPalier && floating), surveying: previewPoint }"
+    <aside v-show="renderer !== 'loading'" class="route-layer route-overlay" :class="{ 'hall-floor-routes': isHall || (isPalier && floating), surveying: previewPoint }"
       :aria-label="isHall ? 'Passages du Hall' : 'Chemins de la pièce'" :data-renderer="renderer">
       <div class="route-chart">
         <svg v-if="(!isHall && !isPalier) || renderer === 'flat'" class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -592,7 +611,7 @@ onBeforeUnmount(() => {
         <div class="nocturne-routes" role="group" aria-label="Destinations accessibles">
           <button v-for="(point,index) in routeOptions" :key="point.id" type="button" :data-route-option="point.id"
             :aria-label="`Voie ${index + 1} : ${hallExitGuard?.id === point.id ? 'Him’Lit' : point.encounter?.displayName ?? point.name}`"
-            :disabled="busy || entranceMerchantOpen || !!advance"
+            :disabled="renderer === 'loading' || busy || entranceMerchantOpen || !!advance"
             @pointerenter="inspect(point.id, 'pointer')" @pointerleave="hovered = null"
             @focus="inspect(point.id, 'keyboard')" @blur="focused = null"
             @click="choose(point.node)">
@@ -645,6 +664,9 @@ header{display:flex;align-items:end;justify-content:space-between;gap:10px;paddi
 .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:end;color:#faddaa}.tools button{background:#33243d;color:#fff4f5;border:1px solid #896a91;border-radius:6px;padding:5px 8px;cursor:pointer}
 .graph{position:relative;overflow:hidden;isolation:isolate;border:1px solid #71567d;border-radius:13px;background:radial-gradient(ellipse at 50% 43%,#654a68,#2a1d36 64%,#171123 100%)}
 .advance-scene{position:absolute;inset:0}
+.graph[data-renderer="loading"] .advance-scene{visibility:hidden}
+.map-render-wait{position:absolute;inset:0;background:radial-gradient(ellipse at 53% 56%,#25202b,#0d0e16 71%,#08090e)}
+
 .depth-way .advance-scene{
   transform-origin:var(--vanishing-x,50%) var(--vanishing-y,23%);
   transform:translateX(var(--camera-drift,0%)) scale(var(--camera-scale,1));

@@ -15,6 +15,10 @@ vi.mock('./hallBoard', () => ({
   },
 }));
 
+vi.mock('./palierDioramaArt', () => ({
+  loadPalierDioramaArt: () => Promise.reject(new Error('WebGL art unavailable in this fallback test')),
+}));
+
 function node(id: string, type: string, row: number, parents: string[]): NodeDto {
   return { id, type, row, lane: 0, parentNodeIds: parents, riskLevel: 0, rewardProfile: 'standard',
     state: 'Available', isBoss: false, isInitial: row === 0, hasChosenEventOption: false };
@@ -66,6 +70,7 @@ describe('Infinite Way run board', () => {
     const palier = { ...room([fight], [fight, left, right]), catalogRoomKey: 'room.palier', catalogName: 'Le Palier' };
     const view = mount(InfiniteWayRunBoard, { props: { room: palier, busy: false, nocturne: true } });
     try {
+      await vi.waitFor(() => expect(view.get('.graph').attributes('data-renderer')).toBe('flat'));
       expect(view.get('.palier-fallback').attributes('alt')).toBe('');
       expect(view.find('[data-map-node="to-meditation"]').exists()).toBe(false);
       expect(view.find('[data-map-node="to-couloirs"]').exists()).toBe(false);

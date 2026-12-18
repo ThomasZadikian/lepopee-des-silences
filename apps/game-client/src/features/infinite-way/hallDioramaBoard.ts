@@ -62,7 +62,7 @@ export function hallDioramaSpriteFace(relativeYaw: number, previous?: SpriteView
 export function createHallDioramaBoard(
   host: HTMLElement, surface: HTMLElement, roomId: string, floor: readonly HallFloorPoint[],
   onProjection: (projection: DioramaProjection) => void, onContextLoss: () => void, nocturne = false,
-  palierArt?: PalierDioramaArt,
+  palierArt?: PalierDioramaArt, onPresented?: () => void,
 ) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x100b1b, 0);
@@ -73,10 +73,12 @@ export function createHallDioramaBoard(
   const orbitKey = `${nocturne ? 'nocturne' : 'classic'}:${roomId}`;
   const camera = createHallDioramaCamera(1, widePreset);
   const gameplay = new Group();
-  const scenery = palierArt ?? createHallDioramaArt(redraw, EXPLORATION_ROOM_FOOTPRINT);
+  let artReady = !!palierArt, nodesReady = false, presented = false;
+  const scenery = palierArt ?? createHallDioramaArt(() => { artReady = true; redraw(); }, EXPLORATION_ROOM_FOOTPRINT);
   scene.add(scenery.group, gameplay);
   const loader = new TextureLoader();
-  const texture = loader.load(atlasUrl, redraw);
+  const settleNodes = () => { nodesReady = true; redraw(); };
+  const texture = loader.load(atlasUrl, settleNodes, undefined, settleNodes);
   const localTextures = new Map<string, Texture>();
   const restAnchor = palierArt ? { x: 3.42, z: -5.14 } : HALL_DIORAMA_EXIT_REST;
   const merchantAnchor = palierArt ? PALIER_MERCHANT : HALL_DIORAMA_MERCHANT;
@@ -396,6 +398,10 @@ export function createHallDioramaBoard(
       resizeDirty = stateDirty = false;
     }
     renderer.render(scene, camera);
+    if (!presented && artReady && nodesReady) {
+      presented = true;
+      onPresented?.();
+    }
   }
 
   function tick(now: number) {
