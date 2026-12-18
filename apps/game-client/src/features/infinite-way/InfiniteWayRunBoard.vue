@@ -10,15 +10,16 @@ import { asSvgPath, profileDesigns } from '../side-battle/figureProfiles';
 import ItemRarityLabel from '../../shared/components/ItemRarityLabel.vue';
 import { itemRarityMeta } from '../../shared/theme/typeColors';
 import type { createHallBoard } from './hallBoard';
-import type { createHallDioramaBoard, DioramaProjection } from './hallDioramaBoard';
+import type { createHallDioramaBoard, DioramaExitMarker, DioramaProjection } from './hallDioramaBoard';
 import { hallDioramaEnabled } from './hallDioramaFlag';
-import { createHallDioramaCamera, layoutHallDiorama, projectHallDioramaPoint } from './hallDioramaLayout';
-import { layoutPalierDiorama, palierRouteHints, PALIER_MERCHANT, PALIER_ORBIT } from './palierDioramaLayout';
+import { createHallDioramaCamera, EXPLORATION_ROOM_FOOTPRINT, layoutHallDiorama, projectHallDioramaPoint } from './hallDioramaLayout';
+import { layoutPalierDiorama, palierRouteHints, PALIER_DOORS, PALIER_MERCHANT, PALIER_ORBIT } from './palierDioramaLayout';
 import { PALIER_ROOM_KEY } from './palierRoomKey';
 import { palierEnemyVisual } from '../side-battle/palierCombatArt';
 import palierFallback from '../../assets/palier/fallback/ensemble.png';
 import palierFallbackTome from '../../assets/palier/fallback/tome.png';
-import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, HALL_MAIN_DOOR_LANE, hallArchitectureDoors, hallDoorAnchors, mainHallExit, projectHallArchitectureDoor, projectHallDoorX } from './hallDecor';
+import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, HALL_MAIN_DOOR_LANE, hallArchitectureDoors, hallSecondaryDoor, hallDoorAnchors, mainHallExit, projectHallArchitectureDoor, projectHallDoorX } from './hallDecor';
+import { exitRouteSurvey } from './exitRouteSurvey';
 import { hallMoteSeeds } from './hallMotes';
 import { HALL_MOTION_STORAGE_KEY } from './motionPreference';
 import { hallFloorLayout, projectHallFloor } from './hallFloorLayout';
@@ -56,6 +57,8 @@ const usesPerspective = computed(() => isHall.value || isIsland.value || isPalie
 const previewId = computed(() => isIsland.value ? 'island-route-preview' : isPalier.value ? 'palier-route-preview' : 'hall-route-preview');
 const hovered = ref<string | null>(null);
 const focused = ref<string | null>(null);
+const surveyedExit = ref<string | null>(null);
+const exitNoticeId = useId();
 const intent = ref<'pointer' | 'keyboard'>('pointer');
 const advance = ref<{ id: string; roomId: string; committed: boolean } | null>(null);
 let advanceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -191,6 +194,48 @@ const treasures = computed(() => {
   });
 });
 const doors = computed(() => plotted.value.filter(point => point.door));
+const hallExitLabels: Readonly<Record<number, string>> = { 1: 'Sous-sol', 5: 'Palier', 7: 'Salle de la tortue', 9: 'Salle des émotions' };
+const palierExitLabels = ['Couloirs', 'Méditation'] as const;
+const palierExitKeys = ['room.couloirs', 'room.meditation'] as const;
+const exitMarkers = computed(() => {
+  const markers: Array<DioramaExitMarker & { name: string; flat?: { x: number; y: number }; node?: NodeDto }> = [];
+  if (isHall.value) {
+    const { width, depth } = EXPLORATION_ROOM_FOOTPRINT;
+    for (const anchor of canonicalDoors.value) {
+      const lane = anchor.lane ?? HALL_MAIN_DOOR_LANE;
+      const side = hallSecondaryDoor(lane);
+      const wall = anchor.sideWall;
+      const node = doors.value.find(door => door.id === anchor.id)?.node;
+      markers.push({
+        id: anchor.id, node, name: node?.exitDestinationDisplayName || hallExitLabels[lane] || 'Sortie du Hall',
+        x: wall ? wall * (width / 2 - .24) : side?.along ?? 0,
+        z: wall ? side!.along * wall : -depth / 2 + .20,
+        height: side ? side.height * .45 : 2.32,
+        artName: side ? `hall-diorama-side-door-${lane}` : 'hall-diorama-wall-0',
+        flat: { x: projectHallArchitectureDoor(anchor, canvasAspect.value, renderer.value === 'flat'), y: anchor.y - 3.5 },
+      });
+    }
+  } else if (isPalier.value) {
+    PALIER_DOORS.forEach((point, index) => {
+      const door = doors.value.find(door => door.node?.exitDestinationRoomKey === palierExitKeys[index]);
+      const name = palierExitLabels[index]!;
+      const position = { x: point.x, z: point.z - .72 };
+      markers.push({ ...position, id: door?.id ?? `palier-architecture-${index}`, node: door?.node,
+        name, height: 1.74, artName: name, flat: projectFloor(position, 1.74) });
+    });
+  }
+  const projectedIds = new Set(markers.map(marker => marker.id));
+  for (const door of doors.value) {
+    if ((!isHall.value && !isPalier.value) || projectedIds.has(door.id)) continue;
+    const floor = floorById.value.get(door.id);
+    if (floor) markers.push({ id: door.id, node: door.node, name: door.name, x: floor.x, z: floor.z, height: .50, flat: door });
+  }
+  return markers;
+});
+const visibleExits = computed(() => exitMarkers.value.flatMap(marker => {
+  const screen = floating.value ? projection.value?.exits[marker.id] : marker.flat;
+  return screen ? [{ ...marker, ...screen }] : [];
+}));
 const hallMainDoor = computed(() => {
   const exit = mainHallExit(props.room.nodes);
   return exit ? doors.value.find(door => door.id === exit.id) : undefined;
@@ -208,6 +253,13 @@ const passed = computed(() => new Set(['start', ...props.room.nodes.filter(node 
   node.state === 'Resolved' || node.state === 'Selected').map(node => node.id)]));
 const current = computed(() => props.room.nodes.filter(node => passed.value.has(node.id))
   .reduce<NodeDto | undefined>((a, n) => !a || n.row > a.row ? n : a, undefined)?.id ?? 'start');
+const exitSurvey = computed(() => surveyedExit.value && !props.busy && !advance.value
+  ? exitRouteSurvey(props.room.nodes, reachable.value, current.value, surveyedExit.value) : undefined);
+function previewExit(id: string) {
+  if (props.busy || advance.value || props.entranceMerchantOpen) return;
+  hovered.value = focused.value = null;
+  surveyedExit.value = id === surveyedExit.value ? null : id;
+}
 const showSprites = characterSpritesEnabled();
 const encounterSprite = (point: Plotted) => {
   const figure = point.encounter ? battleFigureFor(point.encounter.enemyKey, 'enemy') : point.asset;
@@ -262,7 +314,7 @@ const palierRouteHint = (point: Plotted) => point.node && point.node.type !== 'E
 const routeOptions = computed(() => plotted.value.filter(point => point.node && reachable.value.has(point.id)));
 const currentRouteName = computed(() => plotted.value.find(point => point.id === current.value)?.name ?? 'Entrée');
 function cancelRoute(event?: KeyboardEvent) {
-  if (advance.value || (!hovered.value && !focused.value)) return;
+  if (advance.value || (!hovered.value && !focused.value && !surveyedExit.value)) return;
   resetPreview();
   event?.stopPropagation();
   event?.preventDefault();
@@ -276,11 +328,12 @@ function inspect(id: string, method: 'pointer' | 'keyboard') {
   else focused.value = id;
 }
 function resetPreview() {
-  hovered.value = focused.value = null;
+  hovered.value = focused.value = surveyedExit.value = null;
 }
 function pathClass(from: Plotted, to: Plotted) {
   const chosen = previewPoint.value?.id;
   return {
+    'exit-survey-line': exitSurvey.value?.edges.has(`${from.id}:${to.id}`),
     walked: passed.value.has(from.id) && passed.value.has(to.id),
     lit: from.id === current.value && reachable.value.has(to.id),
     previewed: (from.id === current.value && to.id === chosen) || from.id === chosen,
@@ -291,7 +344,7 @@ function pathClass(from: Plotted, to: Plotted) {
 function updateScene() {
   diorama?.update({
     current: current.value, advancing: advance.value?.id,
-    reachable: [...reachable.value], preview: [...previewIds.value], hovered: previewPoint.value?.id,
+    reachable: [...reachable.value], exitRouteEdges: exitSurvey.value?.edges, preview: [...previewIds.value], hovered: previewPoint.value?.id,
     visited: [...passed.value], encounters: props.encounterPreviews ?? [], treasures: props.room.hallTreasures ?? [],
     party: props.party ?? [], bossExitId: hallExitGuard.value?.id, exitRest: props.room.canUseHallExitRest === true,
     merchant: merchantVisible.value, motion: motion.value && !props.busy, lit: !props.room.hallSconcesExtinguished,
@@ -333,7 +386,7 @@ async function replaceScene() {
       if (!canvas.value || !graph.value || token !== generation) { art.dispose(); return; }
       try {
         diorama = createHallDioramaBoard(canvas.value, graph.value, props.room.id, hallFloor.value,
-          onProjection, onContextLoss, props.nocturne, art, onPresented);
+          onProjection, onContextLoss, props.nocturne, art, onPresented, exitMarkers.value);
       } catch (error) {
         art.dispose();
         throw error;
@@ -345,7 +398,7 @@ async function replaceScene() {
       const { createHallDioramaBoard } = await import('./hallDioramaBoard');
       if (!canvas.value || !graph.value || token !== generation) return;
       diorama = createHallDioramaBoard(canvas.value, graph.value, props.room.id, layoutHallDiorama(hallFloor.value),
-        onProjection, onContextLoss, props.nocturne, undefined, onPresented);
+        onProjection, onContextLoss, props.nocturne, undefined, onPresented, exitMarkers.value);
       updateScene();
       return;
     }
@@ -411,7 +464,7 @@ function choose(node?: NodeDto) {
   // Fallback for hidden tabs or environments that don't deliver transitionend.
   advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
 }
-watch([current, reachable, motion, () => previewPoint.value?.id, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, () => props.party, () => props.room.canUseHallExitRest, merchantVisible, worldTreasures, () => hallExitGuard.value?.id], updateScene);
+watch([current, reachable, motion, exitSurvey, () => previewPoint.value?.id, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, () => props.party, () => props.room.canUseHallExitRest, merchantVisible, worldTreasures, () => hallExitGuard.value?.id], updateScene);
 watch([() => props.room.id, floating, () => props.busy, current, advance], () => { quiet.value = false; });
 watch(motion, value => {
   emit('motion', value);
@@ -422,6 +475,7 @@ watch(() => props.room.id, () => {
   resetPreview();
   void replaceScene();
 });
+watch(current, () => { surveyedExit.value = null; });
 watch([current, () => props.busy], ([now, busy], [, wasBusy]) => {
   const selected = advance.value;
   if (selected?.committed && (now === selected.id || (wasBusy && !busy))) clearAdvance();
@@ -544,7 +598,7 @@ onBeforeUnmount(() => {
           <button v-if="reachable.has(hallExitGuard.id)" type="button" :disabled="busy || !!advance"
             @pointerenter="inspect(hallExitGuard.id, 'pointer')" @pointerleave="hovered = null"
             @focus="inspect(hallExitGuard.id, 'keyboard')" @blur="focused = null"
-            @click="choose(hallExitGuard.node)" aria-label="Affronter Him’Lit">
+            @click="previewExit(hallExitGuard.id)" aria-label="Voir les trajets vers Him’Lit">
             <CharacterSpriteFrame v-if="!floating && showSprites && characterAtlas('himlit')" figure="himlit" direction="S" />
             <svg v-else-if="!floating && hallExitGuardFigure" :viewBox="hallExitGuardFigure.viewBox.join(' ')" aria-hidden="true">
               <path v-for="layer in hallExitGuardFigure.layers" :key="layer.name"
@@ -575,7 +629,8 @@ onBeforeUnmount(() => {
     <aside v-show="renderer !== 'loading'" class="route-layer route-overlay" :class="{ 'hall-floor-routes': isHall || isPalier, surveying: previewPoint }"
       :aria-label="isHall ? 'Passages du Hall' : 'Chemins de la pièce'" :data-renderer="renderer">
       <div class="route-chart">
-        <svg v-if="(!isHall && !isPalier) || renderer === 'flat'" class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <svg v-if="(!isHall && !isPalier) || renderer === 'flat' || (renderer === 'three' && exitSurvey?.edges.size)"
+          class="paths" :class="{ 'survey-only': renderer === 'three' && (isHall || isPalier), 'exit-survey-open': exitSurvey?.edges.size }" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <template v-for="{ key, from, to } in ancestry" :key="key">
             <path :class="pathClass(from, to)" :data-route="key"
               :d="routeLine(from, to)"
@@ -608,6 +663,23 @@ onBeforeUnmount(() => {
             </defs>
           </svg>
         </div>
+        <div v-for="marker in visibleExits" :key="marker.id" class="exit-map-marker" :style="positionAt(marker)">
+          <button type="button" class="exit-map-inspect" :data-map-exit-preview="marker.id"
+            :disabled="busy || !!advance || entranceMerchantOpen"
+            :aria-label="`Voir les trajets vers ${marker.name}`" :aria-pressed="surveyedExit === marker.id"
+            :aria-describedby="surveyedExit === marker.id && exitSurvey ? exitNoticeId : undefined"
+            @click="previewExit(marker.id)" />
+          <div v-if="surveyedExit === marker.id && exitSurvey" class="exit-map-note"
+            :class="{ 'exit-map-note--left': marker.x < 23, 'exit-map-note--right': marker.x > 77 }">
+            <span v-if="!exitSurvey.reachable" :id="exitNoticeId" role="tooltip">Aucun trajet disponible</span>
+            <span v-else :id="exitNoticeId">{{ marker.name }}</span>
+            <button v-if="exitSurvey.reachable && marker.node && reachable.has(marker.id)"
+              type="button" class="exit-map-travel" :data-map-node="marker.id" @click="choose(marker.node)">
+              {{ hallExitGuard?.id === marker.id ? 'Affronter Him’Lit' : 'Franchir la porte' }}
+            </button>
+          </div>
+        </div>
+        <span class="exit-map-live" aria-live="polite">{{ exitSurvey ? (exitSurvey.reachable ? 'Trajets mis en évidence sur la carte' : 'Aucun trajet disponible') : '' }}</span>
         <div v-for="point in plotted" :key="point.id" class="point"
           :class="{ active: point.id === current, reachable: reachable.has(point.id), visited: passed.has(point.id),
             foreshadowed: previewIds.has(point.id), inspected: previewPoint?.id === point.id, 'door-point': point.door,
@@ -635,7 +707,7 @@ onBeforeUnmount(() => {
             <path v-for="layer in miniatureFor(point.encounter.enemyKey)?.layers" :key="layer.name"
               :d="asSvgPath(layer)" :fill="layer.color" />
           </svg>
-          <button v-if="reachable.has(point.id) && !(floating && hallExitGuard?.id === point.id)" type="button" :disabled="busy || entranceMerchantOpen"
+          <button v-if="reachable.has(point.id) && !((isHall || isPalier) && point.door)" type="button" :disabled="busy || entranceMerchantOpen"
             :data-map-node="point.id"
             :aria-label="point.encounter ? `${point.name} : ${point.encounter.displayName}` : point.name"
             :aria-disabled="advance ? true : undefined"
@@ -699,7 +771,7 @@ onBeforeUnmount(() => {
       </template>
       <template v-else>
         <div class="route-caption"><strong>{{ isIsland ? 'Terrasse des essais' : isPalier ? 'Itinéraires du Palier' : 'Itinéraires du Hall' }}</strong>
-          <span v-if="nocturne">{{ currentRouteName }} · Survole une étape pour l’examiner. Clique sur son repère pour y aller.</span>
+          <span v-if="nocturne">{{ currentRouteName }} · Survole une étape pour l’examiner. Clique sur une porte pour voir ses trajets.</span>
           <span v-else>Survole un nœud éclairé ou sélectionne-le au clavier pour voir où il mène.</span>
         </div>
         <div class="route-next"><span>{{ reachable.size }} {{ reachable.size === 1 ? 'choix accessible' : 'choix accessibles' }}</span></div>
@@ -791,7 +863,25 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
   transform:translate(-50%,-50%);border-radius:50%;background:#272131a0;box-shadow:0 0 5px #edc58331}
 .hall-floor-routes :is(.inspected,.foreshadowed) .floor-seal{border-color:#ffe8b1;box-shadow:0 0 8px #f4bc777f}
 .hall-floor-routes .paths path{visibility:hidden}
-.hall-floor-routes .paths :is(.lit,.walked,.previewed){visibility:visible}
+.hall-floor-routes .paths :is(.lit,.walked,.previewed,.exit-survey-line){visibility:visible}
+.hall-floor-routes .paths.survey-only path:not(.exit-survey-line){visibility:hidden}
+.depth-way .paths.exit-survey-open path:not(.exit-survey-line){opacity:.22}
+.depth-way .paths .exit-survey-line{stroke:#ffe8a6;opacity:1;stroke-width:3.3;stroke-linecap:round;filter:drop-shadow(0 0 3px #ffd074)}
+.exit-map-marker{position:absolute;width:0;height:0;z-index:5}
+.exit-map-inspect{pointer-events:auto;position:absolute;left:0;top:0;width:clamp(34px,4.2vw,64px);height:clamp(30px,5vw,58px);
+  transform:translate(-50%,-50%);border:1px solid transparent;border-radius:12px;background:transparent;cursor:pointer}
+.exit-map-inspect:disabled{pointer-events:none}
+.exit-map-inspect:hover,.exit-map-inspect:focus-visible,.exit-map-inspect[aria-pressed="true"]{
+  border-color:#ffe4a3;outline:none;background:#ffe5a41a;box-shadow:0 0 12px #ecaf4559}
+.exit-map-note{position:absolute;left:0;top:clamp(19px,3vw,34px);display:grid;justify-items:center;gap:4px;
+  transform:translateX(-50%);white-space:nowrap;z-index:1}
+.exit-map-note--left{transform:translateX(-10%)}
+.exit-map-note--right{transform:translateX(-90%)}
+.exit-map-note>span,.exit-map-travel{border:1px solid #bd975d90;border-radius:8px;
+  background:#211a2be8;color:#ffe8b7;padding:4px 8px;font-size:12px}
+.exit-map-travel{pointer-events:auto;cursor:pointer;background:#37294a}
+.exit-map-travel:hover,.exit-map-travel:focus-visible{outline:2px solid #ffe4a3}
+.exit-map-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .hall-way{--gold:#ffdf91;--aqua:#9cf3df;color:#fff4db;gap:8px;
   background:radial-gradient(ellipse at 31% 1%,#3b3c44 0,#242834 46%,#171723 100%)}
 .hall-way header{border-color:#bea27566}.hall-way header p{color:#f2d69f}

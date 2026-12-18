@@ -27,13 +27,15 @@ type NodeFrame = keyof typeof atlasInfo.frames;
 type CameraPreset = keyof typeof hallOrbitPresets;
 type PixelCard = ReturnType<ReturnType<typeof createCharacterSpriteArt>['make']>;
 type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
-export type DioramaProjection = { nodes: Record<string, Projection>; treasures: Record<string, Projection>; merchant?: Projection; exitRest?: Projection };
+export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
+export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>; merchant?: Projection; exitRest?: Projection };
 export interface DioramaState {
   current: string;
   advancing?: string;
   reachable: readonly string[];
   visited: readonly string[];
   preview: readonly string[];
+  exitRouteEdges?: ReadonlySet<string>;
   hovered?: string;
   encounters: readonly HallEncounterPreview[];
   treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
@@ -63,7 +65,7 @@ export function hallDioramaSpriteFace(relativeYaw: number, previous?: SpriteView
 export function createHallDioramaBoard(
   host: HTMLElement, surface: HTMLElement, roomId: string, floor: readonly HallFloorPoint[],
   onProjection: (projection: DioramaProjection) => void, onContextLoss: () => void, nocturne = false,
-  palierArt?: PalierDioramaArt, onPresented?: () => void,
+  palierArt?: PalierDioramaArt, onPresented?: () => void, exitMarkers: readonly DioramaExitMarker[] = [],
 ) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x100b1b, 0);
@@ -252,6 +254,11 @@ export function createHallDioramaBoard(
     return true;
   }
 
+  const exitMarkerObjects = exitMarkers.map(marker => ({
+    ...marker,
+    object: marker.artName ? scenery.group.getObjectByName(marker.artName) : undefined,
+  }));
+
   function frameFloor(next: DioramaState) {
     const available = new Set(next.reachable), visited = new Set(next.visited);
     for (const halo of halos.values()) halo.visible = false;
@@ -273,9 +280,12 @@ export function createHallDioramaBoard(
       card.mesh.material.color.set(hot || point.id === next.current ? '#fff1be' : visited.has(point.id) ? '#e5c494' : '#84718a');
     }
     for (const { from, to, strip } of edges) {
+      const surveyed = next.exitRouteEdges?.has(`${from.id}:${to.id}`);
       const tone = hallTrailTone(from.id, to.id, next);
-      strip.material.opacity = tone === 'hidden' ? .19 : tone === 'visited' ? .6 : 1;
-      strip.material.color.set(tone === 'highlight' ? '#fff0b0' : tone === 'hidden' ? '#b4957c' : '#ffce79');
+      strip.scale.x = surveyed ? 2.8 : 1;
+      strip.material.opacity = surveyed ? 1 : next.exitRouteEdges?.size && tone !== 'visited' ? .18
+        : tone === 'hidden' ? .19 : tone === 'visited' ? .6 : 1;
+      strip.material.color.set(surveyed || tone === 'highlight' ? '#fff0b0' : tone === 'hidden' ? '#b4957c' : '#ffce79');
     }
   }
 
@@ -326,7 +336,17 @@ export function createHallDioramaBoard(
       const p = project(site, .28);
       if (p) treasures[site.nodeId] = p;
     }
-    onProjection({ nodes, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35) });
+    const exits: Record<string, Projection> = {};
+    for (const marker of exitMarkerObjects) {
+      let visible = true;
+      for (let object = marker.object; object; object = object.parent ?? undefined) {
+        if (!object.visible) { visible = false; break; }
+      }
+      if (!visible) continue;
+      const p = projectHallDioramaPoint(camera, marker, marker.height);
+      if (p && p.x >= 2 && p.x <= 98 && p.y >= 3 && p.y <= 97) exits[marker.id] = p;
+    }
+    onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35) });
   }
 
   let panoramic = false;

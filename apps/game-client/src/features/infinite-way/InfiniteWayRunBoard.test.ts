@@ -76,11 +76,20 @@ describe('Infinite Way run board', () => {
       expect(view.get('[data-map-node="a"]').element.parentElement?.querySelector('.floor-seal')).not.toBeNull();
       expect(view.find('[data-map-node="to-meditation"]').exists()).toBe(false);
       expect(view.find('[data-map-node="to-couloirs"]').exists()).toBe(false);
+      await view.get('[data-map-exit-preview="to-couloirs"]').trigger('click');
+      expect(view.findAll('.exit-survey-line').map(edge => edge.attributes('data-route'))).toEqual(['start:a', 'a:to-couloirs']);
+      expect(view.emitted('enter')).toBeUndefined();
+      expect(view.emitted('exit')).toBeUndefined();
       await view.get('[data-map-node="a"]').trigger('pointerenter');
       expect(view.get('.route-caption').text()).toContain('dans les archives');
       await view.get('[data-map-node="a"]').trigger('click');
       expect(view.emitted('enter')).toEqual([[fight.id]]);
       await view.setProps({ room: { ...palier, availableNodes: [left], nodes: [{ ...fight, state: 'Resolved' }, left, right] } });
+      await view.get('[data-map-exit-preview="to-meditation"]').trigger('click');
+      expect(view.get('[role="tooltip"]').text()).toBe('Aucun trajet disponible');
+      await view.get('[data-map-exit-preview="to-couloirs"]').trigger('click');
+      expect(view.find('[role="tooltip"]').exists()).toBe(false);
+      expect(view.emitted('exit')).toBeUndefined();
       await view.get('[data-map-node="to-couloirs"]').trigger('click');
       expect(view.emitted('exit')).toEqual([[left.id]]);
       expect(view.find('[data-map-node="to-meditation"]').exists()).toBe(false);
@@ -118,7 +127,7 @@ describe('Infinite Way run board', () => {
     } finally { view.unmount(); }
   });
 
-  it('keeps absent secondary Hall doors decorative and the guard on the central exit', async () => {
+  it('lets players inspect all Hall doors without stepping through decorative doors or finding Him’Lit at a side exit', async () => {
     const url = window.location.href;
     history.replaceState(null, '', '?hall=classique');
     const left = { ...exit, id: 'sous-sol', lane: 1, exitDestinationDisplayName: 'Sous-sol' };
@@ -134,6 +143,11 @@ describe('Infinite Way run board', () => {
       expect(view.get('[data-hall-door-slot="1"]').attributes('data-hall-door-active')).toBe('true');
       expect(view.get('[data-hall-exit-guard]').find('button').exists()).toBe(false);
       expect(view.get('[data-route-option="sous-sol"]').text()).not.toContain('Him’Lit');
+      await view.get('[data-map-exit-preview="hall-architecture-9"]').trigger('click');
+      expect(view.get('[role="tooltip"]').text()).toBe('Aucun trajet disponible');
+      expect(view.emitted('exit')).toBeUndefined();
+      await view.get('[data-map-exit-preview="sous-sol"]').trigger('click');
+      expect(view.emitted('exit')).toBeUndefined();
       await view.get('[data-map-node="sous-sol"]').trigger('click');
       expect(view.emitted('exit')).toEqual([['sous-sol']]);
     } finally { view.unmount(); history.replaceState(null, '', url); }
@@ -152,12 +166,17 @@ describe('Infinite Way run board', () => {
       expect(view.get(marker).find('[aria-label="Him’Lit garde la sortie"]').exists()).toBe(true);
       await view.setProps({ room: { ...hall, availableNodes: [exit] } });
       await view.get(marker).get('button').trigger('click');
+      expect(view.emitted('exit')).toBeUndefined();
+      expect(view.get('[data-map-node="end"]').text()).toBe('Affronter Him’Lit');
+      await view.get('[data-map-node="end"]').trigger('click');
       expect(view.emitted('exit')).toEqual([[exit.id]]);
       expect(view.emitted('enter')).toBeUndefined();
       await view.setProps({ room: { ...hall, availableNodes: [exit], hallExitGuard: 'Defeated' } });
       expect(view.find(marker).exists()).toBe(false);
       expect(view.find(elise).exists()).toBe(false);
-      await view.get('.reachable button').trigger('click');
+      await view.get('[data-map-exit-preview="end"]').trigger('click');
+      expect(view.get('[data-map-node="end"]').text()).toBe('Franchir la porte');
+      await view.get('[data-map-node="end"]').trigger('click');
       expect(view.emitted('exit')).toEqual([[exit.id], [exit.id]]);
     } finally { view.unmount(); }
   });
@@ -309,9 +328,11 @@ describe('Infinite Way run board', () => {
     await view.get('.reachable button').trigger('click');
     expect(view.emitted('enter')).toEqual([['m']]);
     await view.setProps({ room: room([exit], [{ ...memory, state: 'Resolved' }, exit]) });
-    expect(view.get('.reachable button').text()).toContain('Couloirs');
+    expect(view.get('[data-map-exit-preview="end"]').attributes('aria-label')).toContain('Couloirs');
     expect(view.findAll('.point.visited').map(point => point.text())).toEqual(['◇ Entrée', '▤ Mémoire']);
-    await view.get('.reachable button').trigger('click');
+    await view.get('[data-map-exit-preview="end"]').trigger('click');
+    expect(view.emitted('exit')).toBeUndefined();
+    await view.get('[data-map-node="end"]').trigger('click');
     expect(view.emitted('exit')).toEqual([['end']]);
     view.unmount();
   });
@@ -467,11 +488,13 @@ describe('Infinite Way run board', () => {
     const toggle = view.get('.tools button[aria-pressed]');
     expect(view.get('.graph .door-point').attributes('style')).toContain('top: 41%');
     await toggle.trigger('click');
-    await view.get('.reachable button').trigger('click');
+    await view.get('[data-map-exit-preview="end"]').trigger('click');
+    await view.get('[data-map-node="end"]').trigger('click');
     await vi.advanceTimersByTimeAsync(HALL_ADVANCE_MS + 80);
     expect(view.emitted('exit')).toEqual([['end']]);
     await toggle.trigger('click');
-    await view.get('.reachable button').trigger('click');
+    await view.get('[data-map-exit-preview="end"]').trigger('click');
+    await view.get('[data-map-node="end"]').trigger('click');
     expect(view.get('.graph').classes()).not.toContain('advancing');
     expect(view.emitted('exit')).toEqual([['end'], ['end']]);
     view.unmount();
