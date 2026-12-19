@@ -3,68 +3,86 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PalierArrivalCinematic from './PalierArrivalCinematic.vue';
 
-const { build, dispose, draw } = vi.hoisted(() => ({ build: vi.fn(), dispose: vi.fn(), draw: vi.fn() }));
-vi.mock('./palierArrivalScene', () => ({ createPalierArrivalScene: build }));
-
+const control = '[data-palier-arrival-continue]';
+const open = (motion = true) => mount(PalierArrivalCinematic, { props: { motion } });
 beforeEach(() => {
-  vi.clearAllMocks();
-  build.mockReset().mockResolvedValue({ dispose, draw });
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('cinématique d’arrivée du Palier', () => {
-  it('joue le plan fixe sans WebGL en mouvement réduit et ne termine qu’une fois', async () => {
-    const view = mount(PalierArrivalCinematic, { props: { motion: false } });
+  it('joue le film dans un seul lecteur et émet la fin une seule fois', async () => {
+    const view = open();
     try {
-      await flushPromises();
-      const shot = view.get('[data-palier-arrival="still"]');
-      expect(shot.find('.illustrated__book').exists()).toBe(true);
-      expect(shot.text()).toBe('Continuer');
-      expect(build).not.toHaveBeenCalled();
-      const button = view.get('[data-palier-arrival-continue]');
-      expect(button.text()).toBe('Continuer');
-      await button.trigger('keydown', { key: 'Escape' });
-      await button.trigger('click');
+      expect(view.get('[data-palier-arrival="video"]').text()).toBe('Passer');
+      const video = view.get('video');
+      expect(video.attributes('src')).toContain('palier-arrival-v2.mp4');
+      expect(video.element.muted).toBe(true);
+      expect(video.attributes('playsinline')).toBeDefined();
+      expect(view.find('canvas').exists()).toBe(false);
+      expect(view.find('img').exists()).toBe(false);
+      await video.trigger('playing');
+      expect(view.emitted('complete')).toBeUndefined();
+      await video.trigger('ended');
+      await view.get(control).trigger('click');
       expect(view.emitted('complete')).toEqual([[]]);
     } finally { view.unmount(); }
   });
 
-  it('remplace WebGL par le rendu illustré quand la scène échoue, puis laisse passer', async () => {
-    build.mockRejectedValue(new Error('WebGL absent'));
-    const view = mount(PalierArrivalCinematic, { props: { motion: true } });
-    try {
-      await flushPromises();
-      expect(view.get('[data-palier-arrival="illustrated"]')).toBeDefined();
-      await view.get('[data-palier-arrival-continue]').trigger('click');
-      expect(view.emitted('complete')).toEqual([[]]);
-    } finally { view.unmount(); }
-  });
+  it.each(['option', 'système', 'erreur', 'autoplay', 'démarrage bloqué', 'lecture bloquée'] as const)(
+    'montre un plan fixe, sans rejouer le diorama (%s)', async (mode) => {
+      vi.useFakeTimers();
+      if (mode === 'système') vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      if (mode === 'autoplay') vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValue(new Error('Autoplay bloqué'));
+      const view = open(mode !== 'option');
+      try {
+        if (mode === 'erreur') await view.get('video').trigger('error');
+        if (mode === 'démarrage bloqué') await vi.advanceTimersByTimeAsync(6500);
+        if (mode === 'lecture bloquée') {
+          const video = view.get('video');
+          await video.trigger('playing');
+          await vi.advanceTimersByTimeAsync(4500);
+          video.element.currentTime = 3.9;
+          await video.trigger('timeupdate');
+          await vi.advanceTimersByTimeAsync(4900);
+          expect(view.find('video').exists()).toBe(true);
+          await vi.advanceTimersByTimeAsync(100);
+        }
+        await flushPromises();
+        expect(view.get('[data-palier-arrival="still"]').find('img').exists()).toBe(true);
+        expect(view.find('video').exists()).toBe(false);
+        expect(view.get(control).text()).toBe('Continuer');
+        expect(view.emitted('complete')).toBeUndefined();
+        await view.get(control).trigger('keydown', { key: 'Escape' });
+        await view.get(control).trigger('click');
+        expect(view.emitted('complete')).toEqual([[]]);
+      } finally { view.unmount(); }
+    },
+  );
 
-  it('présente le Tome dans un plan WebGL sans narration à l’écran', async () => {
-    let frame: FrameRequestCallback | undefined;
-    vi.stubGlobal('requestAnimationFrame', vi.fn((cb: FrameRequestCallback) => { frame = cb; return 1; }));
-    const view = mount(PalierArrivalCinematic, { props: { motion: true } });
+  it('arrête le film si les animations sont coupées pendant la scène', async () => {
+    const view = open();
     try {
-      await flushPromises();
-      const shot = view.get('[data-palier-arrival="three"]');
-      frame?.(100);
-      frame?.(8_000);
-      await view.vm.$nextTick();
-      expect(shot.text()).toBe('Passer');
-      expect(shot.attributes('data-palier-arrival-phase')).toBe('tome');
-      expect(draw.mock.lastCall?.[0].phase).toBe('tome');
-    } finally { view.unmount(); }
-  });
-
-  it('libère la caméra et émet une seule fin quand les animations sont coupées', async () => {
-    const view = mount(PalierArrivalCinematic, { props: { motion: true } });
-    try {
-      await flushPromises();
-      expect(view.get('[data-palier-arrival="three"]')).toBeDefined();
       await view.setProps({ motion: false });
-      await view.get('[data-palier-arrival-continue]').trigger('click');
-      expect(dispose).toHaveBeenCalledTimes(1);
+      await view.get(control).trigger('click');
+      expect(HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(1);
       expect(view.emitted('complete')).toEqual([[]]);
+    } finally { view.unmount(); }
+  });
+
+  it('passe au plan fixe si la préférence système change pendant la lecture', async () => {
+    const target = new EventTarget() as EventTarget & { matches: boolean };
+    target.matches = false;
+    vi.stubGlobal('matchMedia', () => target);
+    const view = open();
+    try {
+      target.matches = true;
+      target.dispatchEvent(new Event('change'));
+      await flushPromises();
+      expect(view.get('[data-palier-arrival="still"]').text()).toBe('Continuer');
+      expect(view.find('video').exists()).toBe(false);
+      expect(view.emitted('complete')).toBeUndefined();
     } finally { view.unmount(); }
   });
 });

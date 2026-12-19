@@ -9,10 +9,10 @@ Le Palier est identifié par `room.palier`. Le jeu charge les textures retenues 
 - **Bestiaire :** le Porteur de Plateau réemploie le matériel du Hall ; les visuels dédiés du Copiste aveugle, de la Page inachevée et de l’Écho de politesse se chargent à partir de leurs clés de Catalogue, jamais d’un nom traduit ou d’un rang.
 
 
-## Mini-cinématique d’arrivée
+## Cinématique d’arrivée
 
-Une **mini-cinématique** est une scène jouée dans le diorama du jeu. Le terme **cinématique** est réservé aux séquences 2D montées. L’entrée du Palier reste une mini-cinématique : l’animatique 2D proposée n’est ni intégrée ni empaquetée dans le client.
+Une **mini-cinématique** est une scène jouée dans le diorama du jeu. L’arrivée au Palier est désormais une **cinématique** montée, distincte du diorama d’exploration. Elle utilise le film V2 depuis l’intérieur des archives (13,8 s, 1080p60) : le Tome est déjà ouvert, l’encre s’ajoute à la page sans la tourner, puis la caméra revient vers l’équipe. Il n’y a ni narration superposée ni dialogue gravé dans la vidéo.
 
-Après une transition confirmée par le moteur vers le Palier, le passage de porte précède la vue d’ensemble, le plan sur le Tome aux pages d’origine, l’arc de caméra vers le groupe et le retour à l’exploration. La mini-cinématique n’affiche aucune narration superposée, même sans WebGL ou en mouvement réduit. Lorsqu’on reprend une sauvegarde déjà dans le Palier, la scène ne se rejoue pas. La lueur verte représente la vitalité restaurée côté moteur au premier passage depuis le Hall, sans gain de mana ; elle ne déclenche aucun soin supplémentaire.
+Après une transition confirmée par le moteur vers le Palier, le passage de porte précède la cinématique. La vidéo est servie par le client avec une URL d’asset versionnée. En mouvements réduits ou si le média n’est pas lisible, le joueur voit un plan fixe du Tome et le bouton **Continuer** ; le diorama n’est pas lancé en parallèle. Lorsqu’on reprend une sauvegarde déjà dans le Palier, la scène ne se rejoue pas. La lueur verte représente la vitalité restaurée côté moteur au premier passage depuis le Hall, sans gain de mana ; elle ne déclenche aucun soin supplémentaire.
 
 Une fois la scène terminée ou passée, le dialogue reprend l’interface commune et son historique. L’ordre est Porteur, Mina, Thomas, Mané, Porteur. Les répliques sont volontairement provisoires. Les annonces de lois et de climat restent distinctes et attendent la fin du dialogue.
