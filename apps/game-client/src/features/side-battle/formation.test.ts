@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { makeBattleFixture } from './battle.fixture';
-import { battleCamera, battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectActionFrame, projectFormation, projectRankZones, worldRankZones, projectSpellGroundWave } from './formation';
+import { battleCamera, battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectActionFrame, projectFormation, projectRankZones, worldRankZones } from './formation';
 import { combatRanks } from './ranks';
 
 const aspect = 16 / 9;
@@ -9,6 +9,15 @@ const { fighters } = makeBattleFixture();
 const pilgrim = fighters[0]!, scribe = fighters[2]!, watcher = fighters[4]!;
 
 describe('formation du combat de profil', () => {
+  it('uses the moving pages rather than a lunge from the Tome pedestal', () => {
+    const cue = { actor: 'tome', target: 'hero', action: 'enemy', motion: 'claw',
+      message: '', tomeAction: 'tourner' } as const;
+    for (const progress of [.15, .45, .70, 1]) {
+      expect(combatMotion(cue, { x: 4, z: 0 }, { x: -4, z: 0 }, progress))
+        .toMatchObject({ x: 0, z: 0, lift: 0, tilt: 0 });
+    }
+  });
+
   it('moves a Bond animation across the arena in an arc and returns to the original rank', () => {
     const source = { x: -9, z: 2 };
     const target = { x: 6, z: -2 };
@@ -24,6 +33,17 @@ describe('formation du combat de profil', () => {
     const home = projectFormation(fighters, aspect);
     const result = projectActionFrame(fighters, aspect, { ...leap, actor: pilgrim.id, target: watcher.id }, 1);
     expect(result.points[pilgrim.id]).toEqual(home[pilgrim.id]);
+  });
+
+  it('loads the lantern on the back foot and steps up without travelling across ranks', () => {
+    const strike = { actor: pilgrim.id, target: watcher.id, action: 'strike', message: '', lanternStrike: true } as const;
+    const pose = (t: number, x = 14) => combatMotion(strike, { x: 0, z: 0 }, { x, z: -4 }, t);
+    expect(pose(.24).x).toBeLessThan(0);
+    expect(pose(.54).x).toBeGreaterThan(0);
+    expect(pose(.54).lift).toBeGreaterThan(0);
+    expect(pose(.54, 4).x).toBeCloseTo(pose(.54).x);
+    expect(pose(1).x).toBeCloseTo(0);
+    expect(pose(1).lift).toBeCloseTo(0);
   });
 
   it('holds the summoner on her rank while the target recoils', () => {
@@ -223,7 +243,7 @@ describe('formation du combat de profil', () => {
 
   it('aligns the click areas and rank guides to the perspective camera', () => {
     const {height, distanceZ, aim} = battleCamera;
-    const camera = new PerspectiveCamera(fieldOfView(aspect), aspect, .1, 64);
+    const camera = new PerspectiveCamera(fieldOfView(aspect, fighters), aspect, .1, 64);
     camera.position.set(0, height, distanceZ);
     camera.lookAt(0, aim, 0);
     camera.updateMatrixWorld();
@@ -250,25 +270,6 @@ describe('formation du combat de profil', () => {
     expect(points[far.id]!.fxScale).toBeLessThan(.95);
     const tall = projectFormation([{ ...near, figure:'thomas' }, far], aspect);
     expect(tall[near.id]!.fxScale).toBe(points[near.id]!.fxScale);
-  });
-
-  it('projects a floor wave from the caster, with a larger foreground crest and stable path topology', () => {
-    const wave = projectSpellGroundWave(fighters, aspect, pilgrim.id)!;
-    expect(projectSpellGroundWave(fighters, aspect, 'missing')).toBeUndefined();
-    expect(wave.frames).toHaveLength(10);
-    expect(wave.frames.at(-1)?.curl).not.toBe(wave.frames[0]?.curl);
-    expect(wave.frames.some(frame => /NaN|Infinity/.test(Object.values(frame).join('')))).toBe(false);
-    const topology = (path: string) => path.match(/[MLlZ]/g);
-    expect(topology(wave.frames[0]!.curl)).toEqual(topology(wave.frames.at(-1)!.curl));
-    expect(topology(wave.frames[0]!.motes)).toEqual(topology(wave.frames.at(-1)!.motes));
-    const numbers = (path: string) => path.match(/-?\d+\.\d+/g)!.map(Number);
-    const ground = projectFormation(fighters, aspect)[pilgrim.id]!.feet * 6;
-    const front = numbers(wave.still.reflection).filter((_, index) => index % 2);
-    const back = numbers(wave.still.rear).filter((_, index) => index % 2);
-    expect(Math.max(...front)).toBeGreaterThan(ground);
-    expect(Math.min(...back)).toBeLessThan(ground);
-    const narrower = projectSpellGroundWave(fighters, 4 / 3, pilgrim.id)!;
-    expect(narrower.origin).not.toBe(wave.origin);
   });
 
   it('keeps the reader on the same spot while they raise the grimoire', () => {

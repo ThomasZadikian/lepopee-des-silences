@@ -1,15 +1,7 @@
 import type { TacticalCombatEventDto, TacticalImpactDto } from '../combat/types/combatContracts';
 import { hasRecordedEffect } from './battleImpactPresentation';
-import type { SpellFootprintTone } from './spellFootprint';
 
 export type SupportSignature = 'arrival' | 'alert-guard' | 'alert-weakened' | 'mutual-strike';
-
-export const supportSignatureFootprint = {
-  arrival: 'bloom',
-  'alert-guard': 'ward',
-  'alert-weakened': 'binding',
-  'mutual-strike': 'sweep',
-} satisfies Record<SupportSignature, SpellFootprintTone>;
 
 export const butlerArrival = (event: TacticalCombatEventDto) =>
   event.kind === 'Skill' && event.skillKey === 'skill.hall.butler.call'

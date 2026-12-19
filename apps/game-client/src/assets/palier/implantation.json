@@ -1,0 +1,20 @@
+{
+  "id":"palier","piece":2,"version":2,
+  "axes":{"haut":"+Y","entree":"+Z","droite":"+X"},
+  "diorama":{
+    "solXZ":[24,20],"solY":0,"hauteurMur":6,
+    "escalier":{"largeur":6,"marches":8,"hauteur":0.21,"profondeur":0.36},
+    "portes":[{"nom":"Couloirs","xyz":[-7.6,0,-9.73]},{"nom":"Méditation","xyz":[7.6,0,-9.73]}],
+    "tome":{"xyz":[0,0.61,-7.72],"largeur":3.55},
+    "camera":{"fovVerticalDeg":33,"distance":47,"elevationRad":0.62,"azimutRad":0,"cible":[0,1.25,1]},
+    "calques":{"pixels":[1920,1080],"ordre":["sol","marches","murs","portes","mobilier","occlusion","flammes"]},
+    "hauteursCarte":{"copiste":1.85,"page":1.25,"echo":2.1}
+  },
+  "combat":{
+    "fond":"02-Combat/archives.webp","pixels":[1774,887],"cadre":[20,10],
+    "xRangsDepuisCentre":[1.9,4.26,6.62],"ordre":["avant","milieu","arrière"],
+    "hauteursCombat":{"copiste":1.34,"page":0.94,"echo":1.86},"largeurTome":2.55,
+    "atlas":{"cellule":[64,64],"pivotPx":[32,60],"colonnes":["carte","combat"]}
+  },
+  "tome":{"cycleSec":6.4,"ecritureSec":1.85,"ratureSec":0.54,"feuilletSec":1.38,"pivot":"centre bas du pupitre"}
+}

@@ -1,10 +1,14 @@
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Application.Events;
+using Leds.GameEngine.Application.IntegrationEvents;
+using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Infrastructure.Persistence.Entities;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.GameEngine.Infrastructure.Persistence.Outbox;
 using Microsoft.EntityFrameworkCore;
 using System.Data;
 
@@ -74,10 +78,40 @@ public sealed class EfRunRepository : IRunRepository
                 .Select(previous => previous.KnowledgeEntriesJson)
                 .FirstOrDefaultAsync(cancellationToken);
             RunPersistenceMapper.CopyAnalyzedEnemyKnowledge(run, previousKnowledge);
+            await StageLegacyServantRelationshipsAsync(run.PlayerId, cancellationToken);
         }
         var entity = RunPersistenceMapper.ToEntity(run);
         _dbContext.Runs.Add(entity);
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task StageLegacyServantRelationshipsAsync(Guid ownerId, CancellationToken cancellationToken)
+    {
+        // Only completed choices on this exact initiative, never the old "ask" or another
+        // player's runs. Do not recover from an open run or fabricate a choice timestamp.
+        var facts = await (
+            from previous in _dbContext.Runs.AsNoTracking()
+            where previous.PlayerId == ownerId && previous.Mode == nameof(RunMode.Normal)
+                && previous.GeneratorVersion == Room.InfiniteWayLayout
+                && previous.Status != nameof(RunStatus.Active) && previous.Status != nameof(RunStatus.Suspended)
+            from room in previous.Rooms
+            where room.CatalogRoomKey == Room.HallCatalogKey
+            from node in room.Nodes
+            where node.EventType == nameof(NodeEventType.Memory) && node.RewardProfile == HallCrackedTray.NodeKey
+                && node.State == nameof(NodeState.Resolved)
+                && (node.ChosenEventOptionId == "help" || node.ChosenEventOptionId == "report")
+                && !_dbContext.OutboxMessages.Any(receipt => receipt.Id == node.Id)
+                && !_dbContext.RunMemoryFragments.Any(fragment => fragment.RunId == previous.Id
+                    && fragment.FragmentKey == (node.ChosenEventOptionId == "help"
+                        ? HallCrackedTrayEffects.Help : HallCrackedTrayEffects.Report))
+            select new { NodeId = node.Id, RunId = previous.Id, Choice = node.ChosenEventOptionId!, previous.CreatedAtUtc })
+            .ToListAsync(cancellationToken);
+
+        var writer = new EfOutboxWriter(_dbContext);
+        foreach (var fact in facts)
+            await writer.WriteAsync(new ServantRelationshipFactIntegrationEvent(fact.RunId, ownerId, fact.Choice,
+                OccurredAtUtc: null, SourceRunStartedAtUtc: new(DateTime.SpecifyKind(fact.CreatedAtUtc, DateTimeKind.Utc)),
+                LegacyNodeId: fact.NodeId), cancellationToken);
     }
 
     public async Task<Run?> GetOpenByPlayerIdAsync(

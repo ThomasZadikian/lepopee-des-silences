@@ -6,7 +6,7 @@ import {
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 
 import { HALL_VANISHING_POINT } from './hallPerspective';
-import { HALL_DECOR_ASPECT, type HallDoorAnchor } from './hallDecor';
+import { HALL_DECOR_ASPECT, HALL_MAIN_DOOR_LANE, type HallDoorAnchor } from './hallDecor';
 export type { HallDoorAnchor } from './hallDecor';
 import { HALL_CAMERA } from './hallFloorLayout';
 const rearDoorDepth = -12.43;
@@ -26,7 +26,9 @@ export function hallDoorThreshold(camera: PerspectiveCamera, anchor: HallDoorAnc
   const sightLine = new Vector3(anchor.x / 50 - 1, 1 - anchor.y / 50, .5)
     .unproject(camera)
     .sub(camera.position);
-  return sightLine.multiplyScalar((rearDoorDepth - camera.position.z) / sightLine.z).add(camera.position);
+  const travel = anchor.sideWall ? (anchor.sideWall * 9.25 - camera.position.x) / sightLine.x
+    : (rearDoorDepth - camera.position.z) / sightLine.z;
+  return sightLine.multiplyScalar(travel).add(camera.position);
 }
 
 type XYZ = [number, number, number];
@@ -234,7 +236,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   const landing = part(stairs, 'box', ivory, [0, 0, -12.35], [1, 1, 1.10]);
   stairs.visible = exitAnchors.length > 0;
   const doors = new Group();
-  doors.name = 'Portes du fond';
+  doors.name = 'Portes de la Galerie';
   hall.add(doors);
 
   function archShape(width: number, spring: number, inset = 0) {
@@ -254,18 +256,28 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
     const portal = new Group();
     portal.name = anchor.id;
     doors.add(portal);
+    if (anchor.sideWall) portal.rotation.y = -anchor.sideWall * Math.PI / 2;
+    if (anchor.lane !== undefined && anchor.lane !== HALL_MAIN_DOOR_LANE)
+      portal.scale.set(anchor.leaves === 1 ? .74 : .96, .9, 1);
     for (const [index, [, color, z]] of archLayers.entries()) {
       const form = new Mesh(archForms[index]!, paint(color));
       form.position.z = z;
       portal.add(form);
     }
     part(portal, 'box', '#5d3d2c', [0, 1.05, -.062], [2.54, 2.09, .07]);
-    part(portal, 'box', brass, [0, 1.03, -.018], [.026, 2.04, .016]);
-    for (const sign of [-1, 1]) {
-      part(portal, 'box', '#956944', [sign * .62, 1.07, -.014], [1.05, 1.82, .038]);
-      part(portal, 'box', '#594031', [sign * .62, 1.10, .016], [.91, 1.68, .027]);
-      part(portal, 'box', brass, [sign * .62, .60, .036], [.77, .027, .025]);
-      part(portal, 'ring', gold, [sign * .17, 1.02, .052], [.17, .17, .15], .12);
+    if (anchor.leaves !== 1) part(portal, 'box', brass, [0, 1.03, -.018], [.026, 2.04, .016]);
+    for (const sign of anchor.leaves === 1 ? [0] : [-1, 1]) {
+      const leafWidth = anchor.leaves === 1 ? 2 : 1;
+      part(portal, 'box', '#956944', [sign * .62, 1.07, -.014], [1.05 * leafWidth, 1.82, .038]);
+      part(portal, 'box', '#594031', [sign * .62, 1.10, .016], [.91 * leafWidth, 1.68, .027]);
+      part(portal, 'box', brass, [sign * .62, .60, .036], [.77 * leafWidth, .027, .025]);
+      if (anchor.lane !== undefined && anchor.lane !== HALL_MAIN_DOOR_LANE) {
+        for (const edge of [-.40, .40])
+          part(portal, 'box', brass, [sign * .62 + edge * leafWidth, 1.20, .040], [.023, 1.48, .026]);
+        const crest = part(portal, 'ring', gold, [sign * .62, 1.55, .047], [.42, .53, .16]);
+        crest.rotation.z = Math.PI / 4;
+      }
+      part(portal, 'ring', gold, [sign === 0 ? .69 : sign * .17, 1.02, .052], [.17, .17, .15], .12);
     }
     part(portal, 'box', highlightedIvory, [0, -.025, 0], [3.27, .05, .32]);
     return { anchor, portal };
@@ -276,11 +288,13 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   function placeDoors(camera: PerspectiveCamera) {
     for (const { anchor, portal } of portals) portal.position.copy(hallDoorThreshold(camera, anchor));
     if (!portals.length) return;
-    const xs = portals.map(({ portal }) => portal.position.x);
+    const main = portals.find(({ anchor }) => anchor.lane === HALL_MAIN_DOOR_LANE);
+    const landings = main ? [main] : portals;
+    const xs = landings.map(({ portal }) => portal.position.x);
     const min = Math.min(...xs), max = Math.max(...xs);
     const finalWidth = Math.max(4.28, max - min + 4.12);
     const center = (max + min) / 2;
-    const height = portals[0]!.portal.position.y;
+    const height = landings[0]!.portal.position.y;
     landing.position.x = center;
     landing.position.y = height / 2;
     landing.scale.x = finalWidth;

@@ -24,7 +24,7 @@ public sealed class ClaimHallTreasureCommandHandler(IRunRepository runs, IOutbox
 
         var nodeId = new NodeId(request.NodeId);
         if (run.CurrentRoomId.Value != request.RoomId || !run.CanClaimHallTreasure(nodeId))
-            throw new ConflictException("Le trésor est accessible une seule fois après la victoire, sur ce nœud.");
+            throw new ConflictException("Le trésor est accessible une seule fois après la résolution de l’étape, sur ce nœud.");
 
         run.ClaimHallTreasure(nodeId);
         const int shards = Run.HallTreasurePalaceShards;

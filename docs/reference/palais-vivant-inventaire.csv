@@ -1,0 +1,44 @@
+Clé;Nom;Portée;Source;Case ou série;Complément
+deuil.voile;Tenture noire argentée;commun;tentures.webp;0;
+deuil.chute;Pan de velours vertical;commun;tentures.webp;8;
+deuil.rose;Rosette de fixation;commun;rites.webp;0;
+deuil.ruban;Ruban noir;commun;rites.webp;1;
+deuil.lys;Lys blanc isolé;commun;rites.webp;2;
+deuil.bouquet;Bouquet ivoire;commun;rites.webp;3;
+deuil.urne;Vase funéraire;commun;rites.webp;4;
+deuil.drap;Housse tombante;commun;rites.webp;5;
+deuil.petales;Pétales au sol;commun;architecture.ts;sol;
+deuil.poussiere;Poussière argentée;commun;architecture.ts;air;
+deuil.bougies;Bougies basses;commun;rites.webp;6;
+deuil.portefleurs;Domestique au bouquet;commun;domestique.webp;32 poses;domestique-gestes.webp
+deuil.couronne;Couronne sur chevalet;hall;rites.webp;7;
+deuil.fauteuil;Fauteuil voilé interactif;hall;salles.webp;0;
+deuil.brassard;Brassard du Majordome;hall;rites.webp;8;
+deuil.tissu;Tissu du Majordome au sol;hall;rites.webp;9;
+deuil.registre;Registre de condoléances;palier;salles.webp;8;
+deuil.dentelle;Chemin de table funèbre;palier;rites.webp;10;
+deuil.copiste;Copiste assis en deuil;palier;copiste.webp;16 poses;
+fete.feston;Velours écarlate;commun;tentures.webp;1;
+fete.fanions;Guirlande or;commun;reception.webp;7;
+fete.banniere;Bannière brodée;commun;tentures.webp;9;
+fete.attache;Broche dorée;commun;rites.webp;13;
+fete.confettis;Éclats au sol;commun;architecture.ts;sol;
+fete.etincelles;Paillettes ambre;commun;architecture.ts;air;
+fete.chandelier;Candélabre de fête;commun;mobilier.webp;1;
+fete.coupe;Coupe dorée;commun;rites.webp;14;
+fete.invitation;Enveloppe cachetée;commun;mobilier.webp;7;
+fete.masque;Demi-masque;commun;mobilier.webp;6;
+fete.ruban;Ruban écarlate;commun;rites.webp;15;
+fete.plateau;Plateau de service;commun;reception.webp;0;
+fete.serveuse;Serveuse au plateau;commun;serveuse.webp;32 poses;serveuse-gestes.webp
+fete.invite;Invité masqué;commun;invite.webp;32 poses;invite-gestes.webp
+fete.invitee;Invitée masquée;commun;invitee.webp;32 poses;invitee-gestes.webp
+fete.buffet;Table nappée;hall;reception.webp;1;
+fete.gateau;Pièce montée;hall;reception.webp;2;
+fete.fruits;Coupe de fruits;hall;reception.webp;3;
+fete.vase;Vase de roses rouges;hall;reception.webp;4;
+fete.violon;Violoniste masqué;hall;violon.webp;16 poses;
+fete.pile;Pile de lettres;palier;reception.webp;5;
+fete.sceau;Cire et tampon;palier;rites.webp;12;
+fete.envol;Lettre volante;palier;reception.webp;6;
+fete.messager;Messager masqué;palier;messager.webp;32 poses;messager-gestes.webp

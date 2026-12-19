@@ -114,10 +114,16 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         var stream = _randomFactory.CreateForRoom(seed, depth, Room.InfiniteWayLayout);
         var definitions = await _catalogContentGateway.ListRoomDefinitionsAsync(cancellationToken);
         var worlds = await _catalogContentGateway.ListWorldDefinitionsAsync(cancellationToken);
-        var destinations = _roomReachabilitySelector.SelectEligibleRooms(definition, definitions, worlds, depth + 1)
-            .OrderBy(destination => destination.Key, StringComparer.Ordinal)
+        var eligible = _roomReachabilitySelector.SelectEligibleRooms(definition, definitions, worlds, depth + 1);
+        // Named doors must never lose an eligible destination to the general random draw.
+        var destinations = definition.Key == Room.PalierCatalogKey
+            ? eligible.Where(destination => destination.Key is InfiniteWayRoomGraph.PalierLeftKey or InfiniteWayRoomGraph.PalierRightKey).ToArray()
+            : eligible.OrderBy(destination => destination.Key, StringComparer.Ordinal)
             .Select(destination => (Destination: destination, Order: stream.Next())).OrderBy(x => x.Order)
             .Take(3).Select(x => x.Destination).ToArray();
+        if (definition.Key == Room.HallCatalogKey
+            && HallPassage.FindPalier(definition, definitions, depth + 1) is { } palierDestination)
+            destinations = [palierDestination];
         RoomBossProfile? boss = null;
         if (!string.Equals(definition.Key, Room.HallCatalogKey, StringComparison.OrdinalIgnoreCase)
             && !string.IsNullOrWhiteSpace(definition.BossDefinitionKey))
@@ -125,9 +131,10 @@ public sealed class DeterministicRunGenerator : IRunGenerator
                 .ResolveAsync(roomType, cancellationToken);
         var profile = _eventProfiles.GetProfile(roomType);
         var room = InfiniteWayRoomGraph.Create(depth, roomType, definition.Theme,
-            definition.Key == "room.halldentree", boss, profile, stream, destinations,
-            training: definition.WorldKey == "developer-island");
+            definition.Key == Room.HallCatalogKey, boss, profile, stream, destinations,
+            training: definition.WorldKey == "developer-island", isPalier: definition.Key == Room.PalierCatalogKey);
         AttachCatalogRoom(room, definition);
+        if (definition.WorldKey == "palais") room.SeedCampaignTreasureSites();
         return room;
     }
 
@@ -165,8 +172,7 @@ public sealed class DeterministicRunGenerator : IRunGenerator
             var depth = run.CurrentRoomIndex + 1 + i;
 
             var selected = currentDefinition is not null && !string.IsNullOrWhiteSpace(currentDefinition.WorldKey)
-                ? _roomReachabilitySelector.SelectNextRoom(
-                    currentDefinition, definitions, worlds, themeAffinities, depth, visitedKeys, run.Seed)
+                ? SelectConnectedRoom(currentDefinition, definitions, worlds, themeAffinities, depth, visitedKeys, run.Seed)
                 : null;
 
             if (selected is null)
@@ -221,9 +227,8 @@ public sealed class DeterministicRunGenerator : IRunGenerator
                     .Select(key => key!)
                     .ToArray();
 
-                var selected = _roomReachabilitySelector.SelectNextRoom(
-                    currentDefinition, definitions, worldsTask.Result, themeAffinitiesTask.Result,
-                    nextRoomDepth, visitedKeys, run.Seed);
+                var selected = SelectConnectedRoom(currentDefinition, definitions, worldsTask.Result,
+                    themeAffinitiesTask.Result, nextRoomDepth, visitedKeys, run.Seed);
 
                 if (selected is not null)
                 {
@@ -233,6 +238,18 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         }
 
         return await ResolveThemeRoomAsync(run, nextRoomDepth, cancellationToken);
+    }
+
+    private CatalogRoomDefinition? SelectConnectedRoom(CatalogRoomDefinition current,
+        IReadOnlyCollection<CatalogRoomDefinition> definitions, IReadOnlyCollection<CatalogWorldDefinition> worlds,
+        IReadOnlyCollection<CatalogRoomThemeAffinity> affinities, int depth, IReadOnlyCollection<string> visited, string seed)
+    {
+        // A Hall door always prefers the authored Palier, including on revisits.
+        if (current.Key == Room.HallCatalogKey
+            && current.ReachableRoomKeys.Contains(Room.PalierCatalogKey, StringComparer.OrdinalIgnoreCase))
+            return HallPassage.FindPalier(current, definitions, depth) ?? current;
+
+        return _roomReachabilitySelector.SelectNextRoom(current, definitions, worlds, affinities, depth, visited, seed);
     }
 
     private async Task<(RoomType RoomType, string ThemeKey, CatalogRoomDefinition? PreResolvedDefinition)> ResolveThemeRoomAsync(

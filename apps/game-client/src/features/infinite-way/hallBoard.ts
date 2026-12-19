@@ -5,22 +5,16 @@ import {
 } from 'three';
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 import type { HallDoorAnchor } from './hallDecor';
-import { createHallProjectionArt } from './hallProjectionArt';
-import type { HallFloorPoint } from './hallFloorLayout';
-import type { HallTreasurePlacement } from './hallTreasures';
-import type { HallMedallion } from './hallFloorMedallions';
 import { createIslandProjectionArt } from './islandProjectionArt';
 import { hallMoteSeeds } from './hallMotes';
 
 export type HallPosition = { id: string; x: number; y: number; asset?: string; miniatureScale?: number; door?: boolean };
 
-export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean; island?: boolean; doors?: HallDoorAnchor[]; floor?: readonly HallFloorPoint[] }) {
+export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { island?: boolean; doors?: HallDoorAnchor[] }) {
   const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
   const doors = options?.doors ?? positions.filter(pos => pos.door);
-  const backdrop = options?.island ? createIslandProjectionArt(doors)
-    : options?.hall ? createHallProjectionArt(doors, options.floor, refresh) : undefined;
+  const backdrop = options?.island ? createIslandProjectionArt(doors) : undefined;
   const depth = !!backdrop;
-  const fineHall = !!options?.hall && !options?.island;
   if (depth) renderer.autoClear = false;
   renderer.setClearColor(depth ? '#122a41' : '#100f1a');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -114,7 +108,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     color: '#f5ead0', emissive: '#e5c4a4', emissiveIntensity: .35, transparent: true, opacity: .43, depthWrite: false,
   }) : undefined;
   if (steamPaint) materials.add(steamPaint);
-  for (const pos of options?.hall ? [] : positions) {
+  for (const pos of positions) {
     if (depth && pos.door) continue;
     const anchor = new Group();
     anchor.name = pos.id;
@@ -277,13 +271,10 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   // The camera is a scene-wide compositor transform. Keep the existing frame
   // during travel, rather than asking WebGL to repaint behind every CSS frame.
   let suspended = false;
-  let zoom = 1;
-  let surfaceWidth = 0, surfaceHeight = 0, surfaceRatio = 0;
   let focus: string | null = null;
   let available = new Set<string>();
   let future = new Set<string>();
   let candidate: string | null = null;
-  let candlesLit = true;
 
   function draw(time: number) {
     if (lost || !active || suspended) return;
@@ -317,7 +308,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
         prop.sculpture.rotation.y = -.29 + sway * .13;
       }
     }
-    backdrop?.render(renderer, time, !reduced, candlesLit);
+    backdrop?.render(renderer);
     renderer.render(scene, camera);
   }
 
@@ -332,20 +323,6 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     if (suspended) return;
     draw(reduced ? 0 : performance.now());
     if (!reduced && !lost && active && !document.hidden) frame = requestAnimationFrame(tick);
-  }
-
-  function resizeHallSurface(w: number, h: number) {
-    if (!fineHall || !backdrop || !w || !h || lost) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    // The CSS perspective magnifies the whole canvas. Match only committed
-    // zooms, bounded to 3.2 MP of extra-detail budget (native CSS at larger sizes).
-    const pixelBudget = Math.max(3_200_000, w * h);
-    const ratio = Math.min(dpr * zoom, Math.sqrt(pixelBudget / (w * h)), 4096 / Math.max(w, h));
-    if (w === surfaceWidth && h === surfaceHeight && ratio === surfaceRatio) return;
-    surfaceWidth = w; surfaceHeight = h; surfaceRatio = ratio;
-    renderer.setDrawingBufferSize(w, h, ratio);
-    if (moteMaterial) moteMaterial.uniforms.pixelRatio!.value = ratio;
-    backdrop.resize(renderer, w, h, ratio);
   }
 
   function resize() {
@@ -363,11 +340,8 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
         p.anchor.position.set((pos.x / 50 - 1) * width, (1 - pos.y / 50) * 5 + baseLift, 0);
       }
     }
-    if (fineHall) resizeHallSurface(w, h);
-    else {
-      renderer.setSize(w, h, false);
-      backdrop?.resize(renderer, w, h);
-    }
+    renderer.setSize(w, h, false);
+    backdrop?.resize(renderer, w, h);
     draw(reduced ? 0 : performance.now());
   }
 
@@ -383,22 +357,15 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   document.addEventListener('visibilitychange', refresh);
   resize();
   return {
-    update({ current, reachable, motion, preview, hovered, suspend, sconcesExtinguished, visited, encounters, treasures, zoom: requestedZoom = 1 }: {
-      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null; suspend?: boolean; sconcesExtinguished?: boolean; visited?: readonly string[]; encounters?: readonly HallMedallion[]; treasures?: readonly HallTreasurePlacement[]; zoom?: number;
+    update({ current, reachable, motion, preview, hovered, suspend }: {
+      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null; suspend?: boolean;
     }) {
-      if (backdrop && 'setTrail' in backdrop) {
-        backdrop.setTrail({ current, reachable, visited, hovered, preview, encounters });
-        backdrop.setTreasures(treasures ?? []);
-      }
-      candlesLit = !sconcesExtinguished;
       focus = current;
       available = new Set(reachable);
       future = new Set(preview);
       candidate = depth ? hovered ?? null : null;
       reduced = !motion;
       suspended = !!depth && !!suspend;
-      zoom = Math.max(1, requestedZoom);
-      if (!suspended) resizeHallSurface(host.clientWidth, host.clientHeight);
       refresh();
     },
     dispose() {

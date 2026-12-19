@@ -1029,9 +1029,11 @@ public sealed class Run
     public const string HallExitGuardEnemyKey = "canon.enemy.himlit.weakened";
 
     public bool HasHallExitGuard => Mode == RunMode.Normal && GeneratorVersion == Room.InfiniteWayLayout
-        && CurrentRoomIndex == 0 && CurrentRoom.IsEntranceHall;
+        && CurrentRoom.IsEntranceHall
+        && !_rooms.Any(room => room.Id != CurrentRoomId && (room.IsPalier || (room.IsEntranceHall && room.HallDuelWasConcluded)));
 
     public bool MustDefeatHallExitGuard => HasHallExitGuard && !CurrentRoom.HallExitGuardDefeated;
+    public bool MustDefeatHallExitGuardAt(MapNode exit) => MustDefeatHallExitGuard && CurrentRoom.IsHallMainExit(exit);
 
     public bool HasAcknowledgedHallDuelOutro(NodeId exitNodeId, CombatId duelId)
         => Mode == RunMode.Normal && GeneratorVersion == Room.InfiniteWayLayout
@@ -1045,7 +1047,7 @@ public sealed class Run
         if (!HasHallExitGuard || HasPendingRewardOffer || ActiveCombatId != duelId
             || _activeTacticalCombat is not { Status: CombatStatus.ScriptedDefeat } combat
             || combat.Id != duelId || combat.RoomId != CurrentRoomId || combat.NodeId != exitNodeId
-            || CurrentRoom.CurrentSelectedNode is not { EventType: NodeEventType.Exit } exit || exit.Id != exitNodeId
+            || CurrentRoom.CurrentSelectedNode is not { } exit || exit.Id != exitNodeId || !CurrentRoom.IsHallMainExit(exit)
             || combat.Enemies.Count != 1 || !Combats.Tactical.TacticalCombat.IsHallHimlit(combat.Enemies.Single()))
             throw new DomainException("Aucune conclusion de duel ne correspond à cette porte.");
     }
@@ -1053,8 +1055,7 @@ public sealed class Run
     public void SelectHallExitGuard(NodeId exitNodeId)
     {
         EnsureActive();
-        if (!MustDefeatHallExitGuard || HasActiveCombat || HasPendingRewardOffer
-            || CurrentRoom.GetNode(exitNodeId).EventType != NodeEventType.Exit)
+        if (!MustDefeatHallExitGuardAt(CurrentRoom.GetNode(exitNodeId)) || HasActiveCombat || HasPendingRewardOffer)
             throw new DomainException("La confrontation à la porte n’est pas disponible.");
         CurrentRoom.SelectNode(exitNodeId);
     }
@@ -1063,7 +1064,7 @@ public sealed class Run
     {
         EnsureActive();
 
-        if (MustDefeatHallExitGuard && CurrentRoom.CurrentSelectedNode?.EventType == NodeEventType.Exit)
+        if (CurrentRoom.CurrentSelectedNode is { } exit && MustDefeatHallExitGuardAt(exit))
             throw new DomainException("Him’Lit doit être vaincu pour ouvrir la porte.");
         CurrentRoom.ResolveSelectedNodeEvent();
     }
@@ -1107,7 +1108,7 @@ public sealed class Run
     public void ClaimHallTreasure(NodeId nodeId)
     {
         if (!CanClaimHallTreasure(nodeId))
-            throw new DomainException("Le trésor est accessible après la victoire, tant que tu es sur ce nœud.");
+            throw new DomainException("Le trésor est accessible après la résolution de l’étape, tant que tu es sur ce nœud.");
         CurrentRoom.RecordHallTreasureClaim(nodeId);
         AppendJournalEntry($"Trésor ramassé : +{HallTreasurePalaceShards} Éclats du Palais.");
     }
@@ -1115,7 +1116,7 @@ public sealed class Run
     public bool CanUseHallExitRest => Status == RunStatus.Active && Mode == RunMode.Normal
         && CurrentRoom.IsEntranceHall && CurrentRoom.State == RoomState.Active
         && !HasActiveCombat && !HasPendingRewardOffer && !CurrentRoom.HallExitRestUsed
-        && CurrentRoom.AvailableNodes.Any(node => node.EventType == NodeEventType.Exit)
+        && CurrentRoom.AvailableNodes.Any(CurrentRoom.IsHallMainExit)
         // Older saved maps already offer their own rest on the last row.
         && !CurrentRoom.Nodes.Any(node => node.EventType == NodeEventType.Rest && node.Row == CurrentRoom.MaxNodeDepth - 1);
 
@@ -1129,6 +1130,17 @@ public sealed class Run
 
     private void RecoverFromRest()
     {
+        if (CurrentRoom.IsEntranceHall && _memoryFragments.Any(f => f.StartsWith("palace.v2.", StringComparison.Ordinal))
+            && !_memoryFragments.Contains("palace.rest"))
+        {
+            _memoryFragments.Add("palace.rest");
+            var party = PlayerSnapshot?.Characters ?? [];
+            if (party.Any(m => m.DisplayName == "Mané" && m.CurrentVitality > 0 && m.CurrentVitality < m.StatBlock.MaxVitality)
+                && party.Any(m => m.DisplayName == "Mina" && m.CurrentVitality > 0))
+                _memoryFragments.Add("palace.rest.mina");
+            if (_memoryFragments.Contains("palace.choice.start.accept"))
+                _memoryFragments.Add("palace.rest.sealed");
+        }
         if (!PlayerState.IsDefeated)
         {
             var vitality = PercentOf(PlayerState.MaxVitality, RestRecoveryPercent);
@@ -1180,14 +1192,15 @@ public sealed class Run
             throw new DomainException("Next room depth must be current depth + 1.");
         }
 
-        if (MustDefeatHallExitGuard && completedDuelId is null)
+        var exitNode = CurrentRoom.GetNode(exitNodeId);
+        if (MustDefeatHallExitGuardAt(exitNode) && completedDuelId is null)
             throw new DomainException("La confrontation de Him’Lit doit d’abord se conclure.");
 
-        var exitNode = CurrentRoom.GetNode(exitNodeId);
         if (exitNode.EventType != NodeEventType.Exit
             || (completedDuelId is null && !CurrentRoom.AvailableNodes.Contains(exitNode)))
             throw new DomainException("Cette sortie n’est pas reliée à ton chemin.");
 
+        var enteringFirstPalier = HasHallExitGuard && CurrentRoom.IsHallMainExit(exitNode) && nextRoom.IsPalier;
         _roomSnapshot = CreateSnapshot();
 
         // The guard fight already resolved and marked this exit. Reusing the same node is
@@ -1228,11 +1241,25 @@ public sealed class Run
         CurrentRoomIndex++;
         Status = RunStatus.Active;
 
+        // The duel still ends at 1 HP. The first Hall door restores vitality on arrival,
+        // once, before the new room state is persisted; mana is not part of this recovery.
+        if (enteringFirstPalier)
+            RestorePartyVitality();
+
         ApplyForcedWeatherPlanToCurrentRoom();
 
         return FloorIndex != previousFloorIndex
             ? ConsumeFloorEndModifiers()
             : FloorEndModifierConsumptionResult.None;
+    }
+
+    private void RestorePartyVitality()
+    {
+        PlayerState.RestoreFullVitality();
+        CurrentHp = PlayerState.CurrentVitality;
+
+        foreach (var member in PlayerSnapshot?.Characters ?? [])
+            member.UpdateCurrentResources(member.StatBlock.MaxVitality, member.CurrentMana);
     }
 
     public void CompleteRun(DateTimeOffset endedAt)
@@ -1362,7 +1389,7 @@ public sealed class Run
             throw new DomainException("Combat does not match the active run combat.");
         }
 
-        if (MustDefeatHallExitGuard && CurrentRoom.CurrentSelectedNode is { EventType: NodeEventType.Exit } exit
+        if (CurrentRoom.CurrentSelectedNode is { } exit && MustDefeatHallExitGuardAt(exit)
             && (combat.RoomId != CurrentRoomId || combat.NodeId != exit.Id || combat.FleePermitted
                 || combat.Enemies.Count != 1 || combat.Enemies.Single().SourceKey != HallExitGuardEnemyKey))
             throw new DomainException("Ce combat ne correspond pas au gardien de la porte.");
@@ -1370,6 +1397,11 @@ public sealed class Run
         ActiveCombatId = combat.Id;
         _activeTacticalCombat = combat;
         combat.BindHallSconces(CurrentRoom);
+        // The combat and these receipts are stored together on this aggregate.
+        if (combat.HallCrackedTrayWatchApplied && !MemoryFragments.Contains(HallCrackedTrayEffects.WatchConsumed))
+            AddMemoryFragment(HallCrackedTrayEffects.WatchConsumed);
+        if (combat.HallCrackedTrayReportApplied && !MemoryFragments.Contains(HallCrackedTrayEffects.ReportConsumed))
+            AddMemoryFragment(HallCrackedTrayEffects.ReportConsumed);
     }
 
     /// <summary>
@@ -1401,7 +1433,7 @@ public sealed class Run
             throw new DomainException("Combat does not match the active run combat.");
         }
 
-        if (MustDefeatHallExitGuard && CurrentRoom.CurrentSelectedNode?.EventType == NodeEventType.Exit)
+        if (CurrentRoom.CurrentSelectedNode is { } exit && MustDefeatHallExitGuardAt(exit))
             throw new DomainException("La victoire tactique contre Him’Lit est requise.");
 
         ActiveCombatId = null;
@@ -1428,13 +1460,13 @@ public sealed class Run
             throw new DomainException("Active combat must be completed before resolving combat victory.");
         }
 
-        var guardVictory = MustDefeatHallExitGuard
-            && CurrentRoom.CurrentSelectedNode is { EventType: NodeEventType.Exit } exit
+        var guardVictory = CurrentRoom.CurrentSelectedNode is { } exit
+            && MustDefeatHallExitGuardAt(exit)
             && _activeTacticalCombat!.RoomId == CurrentRoomId && _activeTacticalCombat.NodeId == exit.Id
             && _activeTacticalCombat.Enemies.Count == 1
             && _activeTacticalCombat.Enemies.Single() is { SourceKey: HallExitGuardEnemyKey, IsDefeated: true };
         OnCombatWon();
-        if (Mode == RunMode.Normal) CurrentRoom.UnlockHallTreasureAfterCombat();
+        if (Mode == RunMode.Normal) CurrentRoom.UnlockTreasureAtCurrentNode();
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;
@@ -1476,7 +1508,7 @@ public sealed class Run
     /// </summary>
     public void EscapeActiveCombat()
     {
-        if (MustDefeatHallExitGuard && CurrentRoom.CurrentSelectedNode?.EventType == NodeEventType.Exit)
+        if (CurrentRoom.CurrentSelectedNode is { } exit && MustDefeatHallExitGuardAt(exit))
             throw new DomainException("La porte reste fermée tant que Him’Lit n’est pas vaincu.");
 
         if (_activeTacticalCombat?.Status != CombatStatus.Escaped)

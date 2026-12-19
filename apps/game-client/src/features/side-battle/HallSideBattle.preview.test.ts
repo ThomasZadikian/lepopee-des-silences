@@ -34,7 +34,8 @@ it('previews eligible targets before applying a live action, directly on the hov
     enemyPreview: ref(null), enemyThreats: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]), apply: bindings.apply,
   });
   const view = mount(HallSideBattle, { props: { runId: 'live', motion: false } });
-  expect(view.get('svg.silhouette.ally [data-character-sprite="porteur"]').attributes('viewBox')).toBe('128 0 64 64');
+  expect(view.get('svg.silhouette.ally [data-combat-figure="porteur"]').attributes('href')).toContain('/art/porteur.webp');
+  expect(view.find('svg.silhouette.ally [data-character-sprite]').exists()).toBe(false);
   expect(view.find('svg.silhouette.enemy [data-character-sprite="porteur"]').exists()).toBe(false);
   const action = (label: string) => view.findAll('button').find(button => button.text() === label)!;
   await view.get('[data-action-page=spells]').trigger('click');
@@ -55,7 +56,7 @@ it('previews eligible targets before applying a live action, directly on the hov
   view.unmount();
 });
 
-it('retains the Island terrace and its procedural silhouettes when WebGL is unavailable', async () => {
+it('retains the Island terrace with painted silhouettes when WebGL is unavailable', async () => {
   const b = makeBattleFixture();
   const actor = b.fighters[0]!;
   const enemy = { ...b.fighters[4]!, figure: 'training-warden', name: 'Gardien de l’Île' };
@@ -76,7 +77,8 @@ it('retains the Island terrace and its procedural silhouettes when WebGL is unav
   expect(view.get('.stage').attributes('data-renderer')).toBe('flat');
   expect(view.get('.island-scenery').attributes('data-view')).toBe('battle');
   expect(view.find('svg.silhouette.enemy [data-character-sprite]').exists()).toBe(false);
-  expect(view.get('svg.silhouette.enemy').findAll('path').length).toBeGreaterThan(7);
+  expect(view.get('svg.silhouette.enemy [data-combat-figure="training-warden"]').attributes('href')).toContain('/art/training-warden.webp');
+  expect(view.get('svg.silhouette.enemy').find('path').exists()).toBe(false);
   expect(view.get('[data-fighter-id="' + enemy.id + '"]').exists()).toBe(true);
   view.unmount();
 });

@@ -1,4 +1,6 @@
 using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Events;
+using Leds.GameEngine.Application.Events.Dtos;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
@@ -61,7 +63,10 @@ public sealed record RunDto(
     StoryRunOverlayDto? Story = null,
     string Mode = "Normal",
     int EnemyRoomStatBonusPercent = 0,
-    Guid? DeveloperSourceRunId = null)
+    Guid? DeveloperSourceRunId = null,
+    Palace.PalaceView? Ambience = null,
+    ResolvedNodeEventOutcomeDto? HallCrackedTrayOutcome = null,
+    HallCrackedTrayBenefitsDto? HallCrackedTrayBenefits = null)
 {
     public static RunDto FromDomain(Run run)
     {
@@ -83,6 +88,7 @@ public sealed record RunDto(
                     .Select(id => new HallTreasureDto(id.Value, run.CanClaimHallTreasure(id))).ToArray()
             };
 
+        var party = RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState, run.OwnedRunItems);
         return new RunDto(
             run.Id.Value,
             run.PlayerId,
@@ -105,7 +111,7 @@ public sealed record RunDto(
             AbandonedAt: run.Outcome == RunOutcome.Abandon ? run.EndedAt : null,
             PlayerState: PlayerRuntimeStateDto.FromDomain(run),
             ActiveModifiers: activeModifiers.Length > 0 ? activeModifiers : null,
-            Party: RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState, run.OwnedRunItems),
+            Party: party,
             JournalEnabled: run.JournalEnabled,
             JournalEntries: run.JournalEntries.Select(RunJournalEntryDto.FromDomain).ToArray(),
             LawDenialEnabled: run.LawDenialEnabled,
@@ -122,7 +128,33 @@ public sealed record RunDto(
             Mode: run.Mode.ToString(),
             EnemyRoomStatBonusPercent: EnemyRoomProgression.StatBonusPercent(
                 run.Mode == RunMode.Normal ? run.CurrentRoomIndex : 0),
-            DeveloperSourceRunId: DevTools.DeveloperHallTraining.SourceRunId(run));
+            DeveloperSourceRunId: DevTools.DeveloperHallTraining.SourceRunId(run),
+            Ambience: Palace.PalaceLife.Project(run, party),
+            HallCrackedTrayOutcome: run.CurrentRoom is { State: RoomState.NodeResolved, CurrentResolvedNode: { } node }
+                && HallCrackedTray.IsNode(node)
+                    ? ResolvedNodeEventOutcomeDto.FromResult(node, HallCrackedTray.Describe(node))
+                    : null,
+            HallCrackedTrayBenefits: HallCrackedTrayBenefitsDto.FromDomain(run));
+    }
+}
+
+public sealed record HallCrackedTrayBenefitsDto(
+    int DeferredShards,
+    int BonusDamagePercent,
+    bool ButlerProtectionPending,
+    bool EscortFavorPending)
+{
+    public static HallCrackedTrayBenefitsDto? FromDomain(Run run)
+    {
+        if (run.Mode != RunMode.Normal || run.Status == RunStatus.Resolved)
+            return null;
+
+        var markers = run.MemoryFragments;
+        var deferred = markers.Contains(ServantRelationship.PassageConfirmed) ? 0 : HallCrackedTrayEffects.DeferredPalaceShards(run);
+        var damage = markers.Contains(HallCrackedTrayEffects.Help) ? HallCrackedTrayEffects.HelpDamagePercent : 0;
+        var butler = markers.Contains(HallCrackedTrayEffects.Watch) && !markers.Contains(HallCrackedTrayEffects.WatchConsumed);
+        var escort = markers.Contains(HallCrackedTrayEffects.Report) && !markers.Contains(HallCrackedTrayEffects.ReportConsumed);
+        return deferred > 0 || damage > 0 || butler || escort ? new(deferred, damage, butler, escort) : null;
     }
 }
 

@@ -22,13 +22,13 @@ describe('battle introduction', () => {
     expect(entranceHighlight(line.slice(0, 3))).toBeNull();
   });
 
-  it('reserves the warning time for non-common enemies after the three-second face-off', () => {
-    expect(faceoffDuration(true)).toBe(3000);
+  it('reserves the warning time for non-common enemies within one continuous reveal', () => {
+    expect(faceoffDuration(true)).toBe(1200);
     expect(faceoffDuration(false)).toBe(580);
     expect(rarityDuration(true)).toBe(0);
     const tiers = ['uncommon', 'rare', 'epic', 'legendary', 'chromatic'] as const;
     const animated = tiers.map(tier => rarityDuration(true, tier));
-    expect(animated[1]).toBe(1450);
+    expect(animated[1]).toBe(400);
     expect(animated.every((duration, i) => i === 0 || duration > animated[i - 1]!)).toBe(true);
     expect(tiers.every(tier => rarityDuration(false, tier) === 600)).toBe(true);
   });

@@ -129,6 +129,14 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             sentinelEffects.ResolveSentinelPendingSeal(combat, actor, events, log);
         if (actor.IsDefeated || combat.Status != CombatStatus.Active || combat.Allies.All(x => x.IsDefeated))
             return log;
+        if (combat.TryPassCrackedTrayEscortAction(actor))
+        {
+            combat.ConsumeBasicAttackRestriction();
+            combat.MarkActiveCombatantActed();
+            log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime, "EnemyTurnResolved",
+                $"{actor.DisplayName} passe son action à la suite du signalement.", actorId, null, []));
+            return log;
+        }
         var prey = TacticalEnemyAi.ChooseTarget(combat, actorId);
         if (prey is null)
             return log;

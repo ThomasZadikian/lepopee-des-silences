@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Events;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
@@ -60,9 +61,134 @@ public sealed class DeterministicRunGeneratorTests
         room.CatalogBinding!.Key.Should().Be("room.halldentree");
         room.CatalogBinding!.DisplayName.Should().Be("Hall d'entrée");
         room.CatalogBinding!.NarrativeText.Should().Be("Un tapis rouge et quatre piliers de marbre.");
-        room.AvailableNodes.Should().HaveCount(6);
-        room.TotalNodeCount.Should().Be(23);
-        room.MaxNodeDepth.Should().Be(5);
+        room.AvailableNodes.Should().HaveCount(4);
+        room.ContentNodeCount.Should().Be(30);
+        room.TotalNodeCount.Should().BeInRange(32, 34);
+        room.MaxNodeDepth.Should().Be(8);
+    }
+
+    [Fact]
+    public async Task TheFirstHallPlacesExactlyOneReachableCrackedTrayWithoutChangingTheGates()
+    {
+        var catalog = GatewayWithPalaisAndDeveloperIsland();
+        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
+        var definition = catalog.RoomDefinitions.Single(row => row.Key == Room.HallCatalogKey);
+
+        for (var index = 0; index < 24; index++)
+        {
+            var seed = $"cracked-tray-{index}";
+            var hall = await generator.GenerateInitialRoomAsync(seed);
+            var encounter = hall.Nodes.Should().ContainSingle(node => HallCrackedTray.IsNode(node)).Which;
+
+            encounter.Row.Should().BeInRange(1, 2);
+            encounter.ParentNodeIds.Should().NotBeEmpty();
+            hall.ContentNodeCount.Should().Be(30);
+            hall.AvailableNodes.Should().HaveCount(4);
+            var rest = hall.Nodes.Should().ContainSingle(node => node.EventType == NodeEventType.Rest).Which;
+            hall.Nodes.Should().Contain(node => node.Row == rest.Row && node.EventType == NodeEventType.Combat
+                && node.ParentNodeIds.Contains(rest.ParentNodeIds.Single()));
+
+            var pathsWithTray = hall.Nodes.Where(node => node.ParentNodeIds.Contains(encounter.Id)).ToList();
+            pathsWithTray.Should().NotBeEmpty();
+            var main = hall.Nodes.Single(hall.IsHallMainExit);
+            main.Row.Should().Be(8);
+            for (var row = encounter.Row + 2; row <= main.Row; row++)
+            {
+                var reached = pathsWithTray.Select(node => node.Id).ToHashSet();
+                pathsWithTray = hall.Nodes.Where(node => node.Row == row
+                    && node.ParentNodeIds.Any(reached.Contains)).ToList();
+            }
+            pathsWithTray.Should().Contain(main);
+
+            var run = RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [hall]);
+            var returnHall = await generator.GenerateSpecificRoomAsync(run, definition);
+            returnHall.Nodes.Should().NotContain(node => HallCrackedTray.IsNode(node));
+        }
+
+        var developerIsland = await generator.GenerateInitialRoomForWorldAsync("cracked-tray-dev", "developer-island");
+        developerIsland.Nodes.Should().NotContain(node => HallCrackedTray.IsNode(node));
+    }
+
+    [Fact]
+    public async Task PublishedPalierUsesEveryHallDoorAndKeepsTheReturnWhenFutureRoomsAreUnavailable()
+    {
+        const string palierKey = "room.palier";
+        var catalog = GatewayWithPalaisAndDeveloperIsland();
+        var hall = catalog.RoomDefinitions.Single(row => row.Key == Room.HallCatalogKey);
+        var palier = hall with
+        {
+            Key = palierKey, DisplayName = "Palier", Theme = "Memory", MinDepth = 1, MaxDepth = 9,
+            IsWorldEntryRoom = false, ReachableRoomKeys = ["room.couloirs", "room.meditation"],
+        };
+        hall = hall with { ReachableRoomKeys = [palierKey] };
+        catalog.RoomDefinitions = [.. catalog.RoomDefinitions.Where(row => row.Key != hall.Key), hall, palier];
+        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
+
+        for (var index = 0; index < 12; index++)
+        {
+            var seed = $"palier-{index}";
+            var first = await generator.GenerateInitialRoomAsync(seed);
+            first.Nodes.Single(first.IsHallMainExit).ExitDestinationRoomKey
+                .Should().Be(palierKey);
+            var run = RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first]);
+            var second = await generator.GenerateSpecificRoomAsync(run, palier);
+            second.ContentNodeCount.Should().BeGreaterThanOrEqualTo(8);
+            second.TreasureStates.Count.Should().BeInRange(2, 5);
+            second.TreasureStates.Values.Should().OnlyContain(state => state == HallTreasureState.WaitingForVictory);
+            second.Nodes.Where(node => second.TreasureStates.ContainsKey(node.Id.Value)).Should()
+                .OnlyContain(node => node.EventType == NodeEventType.Combat || node.EventType == NodeEventType.Rest);
+            RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first, second])
+                .VisibleHallTreasureNodeIds().Select(id => id.Value).Should().BeEquivalentTo(second.TreasureStates.Keys);
+
+            second.Nodes.Should().Contain(node => node.EventType == NodeEventType.Combat);
+            second.Nodes.Should().OnlyContain(node => node.EventType == NodeEventType.Combat
+                || node.EventType == NodeEventType.Rest || node.EventType == NodeEventType.Exit);
+            var rest = second.Nodes.Should().ContainSingle(node => node.EventType == NodeEventType.Rest,
+                "the Palier offers one optional rest on a lateral route").Which;
+            (rest.Lane, rest.Row).Should().BeOneOf((2, 0), (8, 2));
+            var exit = second.Nodes.Single(node => node.EventType == NodeEventType.Exit);
+            exit.ExitDestinationRoomKey.Should().Be(Room.HallCatalogKey);
+            exit.ExitDestinationDisplayName.Should().Be("Retour au Hall");
+            var third = await generator.GenerateSpecificRoomAsync(
+                RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first, second]), hall);
+            third.Nodes.Single(third.IsHallMainExit).ExitDestinationRoomKey
+                .Should().Be(palierKey);
+            var backInHall = RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first, second, third]);
+            var fourth = await generator.GenerateNextRoomAsync(backInHall);
+            var preview = await generator.PreviewUpcomingRoomNamesAsync(backInHall);
+            fourth.CatalogBinding!.Key.Should().Be(palierKey);
+            preview[0].Key.Should().Be(palierKey);
+        }
+    }
+
+    [Fact]
+    public async Task PalierDoorsKeepTheirRespectiveDestinationsOnlyWhenCatalogAllowsThem()
+    {
+        const string couloirs = "room.couloirs";
+        const string meditation = "room.meditation";
+        var catalog = GatewayWithPalaisAndDeveloperIsland();
+        var hall = catalog.RoomDefinitions.Single(row => row.Key == Room.HallCatalogKey);
+        var palier = hall with
+        {
+            Key = Room.PalierCatalogKey, Theme = "Memory", MinDepth = 1, MaxDepth = 9,
+            ReachableRoomKeys = [couloirs, meditation], IsWorldEntryRoom = false,
+        };
+        var left = palier with { Key = couloirs, DisplayName = "Couloirs", MinDepth = 2, ReachableRoomKeys = [] };
+        var right = palier with { Key = meditation, DisplayName = "Méditation", MinDepth = 3, ReachableRoomKeys = [] };
+        catalog.RoomDefinitions = [hall, palier, left, right];
+        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
+        var first = await generator.GenerateInitialRoomAsync("palier-doors");
+        var run = RehydrateRunAt("palier-doors", generator.GeneratorVersion, generator.MarkovMatrixVersion, [first]);
+
+        var atDepthOne = await generator.GenerateSpecificRoomAsync(run, palier);
+        atDepthOne.Nodes.Where(node => node.EventType == NodeEventType.Exit)
+            .Select(node => node.ExitDestinationRoomKey).Should().BeEquivalentTo(couloirs, Room.HallCatalogKey);
+
+        catalog.RoomDefinitions = [hall, palier, left, right with { MinDepth = 2 }];
+        var both = await generator.GenerateSpecificRoomAsync(run, palier);
+        both.Nodes.Where(node => node.EventType == NodeEventType.Exit).OrderBy(node => node.Lane)
+            .Select(node => node.ExitDestinationRoomKey).Should().Equal(couloirs, meditation);
+        both.AvailableNodes.Should().NotContain(node => node.EventType == NodeEventType.Exit);
     }
 
     [Fact]
@@ -77,7 +203,7 @@ public sealed class DeterministicRunGeneratorTests
         for (var depth = 1; depth <= 3; depth++)
         {
             var old = run.CurrentRoom;
-            while (old.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            while (!old.AvailableNodes.Any(old.IsHallMainExit))
             {
                 // Every optional rest must still leave a combat route through the Hall.
                 var node = old.AvailableNodes.First(node => node.EventType == NodeEventType.Combat);
@@ -85,7 +211,7 @@ public sealed class DeterministicRunGeneratorTests
                 old.ResolveSelectedNodeEvent();
                 old.ReturnToExploration();
             }
-            var exit = old.AvailableNodes.Single();
+            var exit = old.AvailableNodes.Single(old.IsHallMainExit);
             exit.ExitDestinationRoomKey.Should().Be(Room.HallCatalogKey);
             var definition = catalog.RoomDefinitions.Single(r => r.Key == exit.ExitDestinationRoomKey);
             var next = await generator.GenerateSpecificRoomAsync(run, definition);
@@ -258,7 +384,7 @@ public sealed class DeterministicRunGeneratorTests
         room.Theme.Should().Be("Threshold");
         room.State.Should().Be(RoomState.Active);
 
-        room.TotalNodeCount.Should().Be(13);
+        room.TotalNodeCount.Should().Be(28);
         room.AvailableNodes.Should().HaveCount(4);
         room.Nodes.Should().HaveCount(room.TotalNodeCount);
         room.Nodes.Should().NotContain(node => node.IsBoss);

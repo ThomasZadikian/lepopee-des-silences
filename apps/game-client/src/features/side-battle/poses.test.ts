@@ -12,7 +12,7 @@ describe('poses du combat de profil', () => {
   it('uses one timeline for the ordinary spell gesture, dedicated FX contact and motion-only jumps', () => {
     const ordinary = { actor: 'mane', target: 'enemy', action: 'strike', message: '', motion: 'magic',
       timing: motionTiming('magic', true) } as const;
-    expect(ordinary.timing).toEqual({ durationMs: 832, contactMs: 449 });
+    expect(ordinary.timing).toEqual({ durationMs: 960, contactMs: 518 });
     expect(motionCueProgress(ordinary, ordinary.timing.contactMs)).toBe(.54);
     const dedicated = { ...ordinary, timing: { durationMs: 1612, contactMs: 949 } };
     expect(motionCueProgress(dedicated, 0)).toBe(0);

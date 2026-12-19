@@ -10,6 +10,7 @@ using Leds.GameEngine.Application.Combats.Resolution;
 using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Events.Contracts;
+using Leds.GameEngine.Application.Events;
 using Leds.GameEngine.Application.Events.Dtos;
 using Leds.GameEngine.Application.Events.Ports;
 using Leds.GameEngine.Application.Events.ResolveNodeEvent;
@@ -98,7 +99,9 @@ public sealed class ResolveCurrentEventCommandHandler
             room,
             selectedNode);
 
-        var resolutionResult = _nodeEventResolverDispatcher.Resolve(resolutionContext);
+        var resolutionResult = HallCrackedTray.IsNode(selectedNode)
+            ? HallCrackedTray.Describe(selectedNode)
+            : _nodeEventResolverDispatcher.Resolve(resolutionContext);
 
         var isCombat = resolutionResult.ResolutionKind is NodeEventResolutionKind.CombatStarted
             or NodeEventResolutionKind.RoomBossEncounterStarted

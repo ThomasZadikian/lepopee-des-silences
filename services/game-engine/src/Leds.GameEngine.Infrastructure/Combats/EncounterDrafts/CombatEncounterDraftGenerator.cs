@@ -205,7 +205,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         CancellationToken cancellationToken)
     {
         var room = run.CurrentRoom;
-        if (run.Mode != RunMode.Normal || !room.IsEntranceHall) return [];
+        if (run.Mode != RunMode.Normal || !(room.IsEntranceHall || room.IsPalier)) return [];
         var available = await _catalogContentGateway.ListActiveEnemyDefinitionsAsync(cancellationToken);
         if (available.Count == 0) return [];
         var result = new List<HallEncounterPreview>();

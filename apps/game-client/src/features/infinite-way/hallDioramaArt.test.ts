@@ -1,17 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Group, Mesh, PerspectiveCamera, PlaneGeometry, Sprite, Texture, TextureLoader } from 'three'
+import { Group, Mesh, PerspectiveCamera, PlaneGeometry, ShapeGeometry, Sprite, Texture, TextureLoader } from 'three'
 import { createHallDioramaArt } from './hallDioramaArt'
 
 function mockTextures() {
   const finishes: (() => void)[] = []
   const textures: Texture[] = []
-  vi.spyOn(TextureLoader.prototype, 'load').mockImplementation((_url, ready) => {
+  const failures: (() => void)[] = []
+  vi.spyOn(TextureLoader.prototype, 'load').mockImplementation((_url, ready, _progress, failure) => {
     const texture = new Texture()
     textures.push(texture)
     finishes.push(() => ready?.(texture))
+    failures.push(() => failure?.(new Error('Texture failed to load')))
     return texture
   })
-  return { finishes, textures }
+  return { finishes, textures, failures }
 }
 
 function cameraFrom(x: number, z: number) {
@@ -38,6 +40,88 @@ describe('Hall diorama art', () => {
     expect(ready).not.toHaveBeenCalled()
     finishes[3]!()
     expect(ready).toHaveBeenCalledOnce()
+    art.dispose()
+  })
+
+  it('does not present a room with an incomplete texture set', () => {
+    const { finishes, failures } = mockTextures()
+    const ready = vi.fn(), failed = vi.fn()
+    const art = createHallDioramaArt(ready, undefined, failed)
+    failures[0]!()
+    failures[1]!()
+    finishes.slice(2).forEach(finish => finish())
+    expect(failed).toHaveBeenCalledOnce()
+    expect(ready).not.toHaveBeenCalled()
+    art.dispose()
+  })
+
+  it('extends exploration to 24 × 20 without scaling the carpet, door or columns', () => {
+    const { textures } = mockTextures()
+    const art = createHallDioramaArt(undefined, { width: 24, depth: 20 })
+    const floor = art.group.getObjectByName('hall-diorama-floor')
+    expect(((floor as Mesh).geometry as PlaneGeometry).parameters).toMatchObject({ width: 2.06, height: 20 })
+    expect(textures[0]!.repeat.toArray()).toEqual([1, 1])
+    const column = art.group.getObjectByName('hall-diorama-column-0')!
+    expect(column.position.x).toBeCloseTo(-11.32)
+    expect(column.scale.toArray()).toEqual([.74, 1, .74])
+    const end = art.group.getObjectByName('hall-diorama-wall-0')!
+    expect(end.position.z).toBeCloseTo(-9.96)
+    const door = end.getObjectByName('hall-diorama-door') as Mesh
+    expect((door.geometry as PlaneGeometry).parameters.width).toBeCloseTo(4.72)
+    art.dispose()
+  })
+
+  it('builds the three secondary passages only for the exploration diorama', () => {
+    mockTextures()
+    const art = createHallDioramaArt(undefined, { width: 24, depth: 20 })
+    const combat = createHallDioramaArt()
+    for (const lane of [1, 7, 9]) {
+      expect(art.group.getObjectByName('hall-diorama-side-door-' + lane)).toBeInstanceOf(Group)
+      expect(combat.group.getObjectByName('hall-diorama-side-door-' + lane)).toBeUndefined()
+    }
+    const indicator = art.group.getObjectByName('hall-diorama-exit-signal-9')!
+    expect(indicator.visible).toBe(false)
+    art.setReachableDoors([9])
+    expect(indicator.visible).toBe(true)
+    art.setReachableDoors([])
+    expect(indicator.visible).toBe(false)
+    art.dispose()
+    combat.dispose()
+  })
+
+  it('fits the left and right doors inside their side-wall bays with painted Hall motifs', () => {
+    const { textures } = mockTextures()
+    const art = createHallDioramaArt(undefined, { width: 24, depth: 20 })
+    art.group.updateMatrixWorld(true)
+    const door = (lane: number) => art.group.getObjectByName('hall-diorama-side-door-' + lane)!
+    for (const [lane, wall, texture] of [[1, 1, 1], [7, 0, 1], [9, 3, 2]] as const) {
+      expect(door(lane).parent?.name).toBe('hall-diorama-wall-' + wall)
+      expect((door(lane).getObjectByName('hall-door-illustrated-inlay') as Mesh)?.material)
+        .toMatchObject({ map: textures[texture] })
+      if (lane !== 7) expect(Math.abs(door(lane).position.x)).toBeLessThan(1.25)
+    }
+    art.update(cameraFrom(5, 28), .016, 1)
+    expect(door(1).parent?.visible).toBe(true)
+    expect(door(9).parent?.visible).toBe(true)
+    art.update(cameraFrom(28, 0), .016, 2)
+    expect(door(1).parent?.visible).toBe(true)
+    expect(door(9).parent?.visible).toBe(false)
+    art.dispose()
+  })
+
+  it('replaces the window bay beside the stairs and recesses the Turtle leaf inside its opening', () => {
+    const { textures } = mockTextures()
+    const art = createHallDioramaArt(undefined, { width: 24, depth: 20 })
+    const wall = art.group.getObjectByName('hall-diorama-wall-0')!
+    const bay = wall.getObjectByName('hall-diorama-turtle-bay') as Mesh<ShapeGeometry>
+    const turtle = wall.getObjectByName('hall-diorama-side-door-7')!
+    const leaf = turtle.getObjectByName('hall-door-illustrated-inlay')!
+    expect(bay.material).toMatchObject({ map: textures[1] })
+    const shape = bay.geometry.parameters.shapes
+    expect((Array.isArray(shape) ? shape[0] : shape)?.holes).toHaveLength(1)
+    expect(turtle.position.z + leaf.position.z).toBeLessThan(bay.position.z - .05)
+    expect(turtle.getObjectByName('hall-diorama-exit-signal-7')!.position.z).toBeLessThan(.55)
+    expect(wall.getObjectByName('hall-diorama-door')!.position.x).toBe(0)
     art.dispose()
   })
 

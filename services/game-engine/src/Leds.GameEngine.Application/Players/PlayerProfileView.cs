@@ -8,7 +8,8 @@ public sealed record PlayerProfileView(
     IReadOnlyCollection<PlayerCharacterView> Characters,
     PlayerProgressionView Progression,
     IReadOnlyCollection<PlayerPermanentItemView>? PermanentItems = null,
-    MainStoryProgressView? MainStory = null);
+    MainStoryProgressView? MainStory = null,
+    IReadOnlyCollection<string>? PalaceMemories = null);
 
 public sealed record MainStoryProgressView(
     string? SequenceKey,

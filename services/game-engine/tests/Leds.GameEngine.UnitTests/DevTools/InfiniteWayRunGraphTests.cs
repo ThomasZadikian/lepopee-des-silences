@@ -14,118 +14,194 @@ namespace Leds.GameEngine.UnitTests.DevTools;
 
 public sealed class InfiniteWayRunGraphTests
 {
-    [Fact]
-    public void AllSixOpeningsGiveTwoLegalChoicesAndEventuallyReachTheHallDoor()
+    [Theory]
+    [InlineData(true, 8, 8)]
+    [InlineData(false, 8, null)]
+    public void CampaignRoutesHaveTheAuthoredLength(bool isHall, int steps, int? routeCount)
     {
-        foreach (var lane in Enumerable.Range(0, 6))
-        {
-            var room = Create();
-            var opening = room.AvailableNodes.OrderBy(n => n.Lane).ElementAt(lane);
-            var unstarted = room.Nodes.First(node => node.Row == 1);
-            Assert.Throws<DomainException>(() => room.SelectNode(unstarted.Id));
-            room.SelectNode(opening.Id);
-            Assert.Empty(room.AvailableNodes);
-            room.ResolveSelectedNodeEvent();
-            room.ReturnToExploration();
-
-            var portal = room.Nodes.Single(n => n.EventType == NodeEventType.Exit);
-            Assert.Equal(Room.HallCatalogKey, portal.ExitDestinationRoomKey);
-            Assert.Throws<DomainException>(() => room.SelectNode(portal.Id));
-
-            for (var row = 1; row < portal.Row; row++)
-            {
-                Assert.Equal(2, room.AvailableNodes.Count);
-                Assert.All(room.AvailableNodes, child =>
-                {
-                    Assert.Contains(child.EventType, new[] { NodeEventType.Combat, NodeEventType.Rest });
-                    Assert.Equal(row, child.Row);
-                    Assert.Contains(room.CurrentNodeId!.Value, child.ParentNodeIds);
-                });
-                SelectFirst(room);
-            }
-
-            Assert.Equal(portal.Id, Assert.Single(room.AvailableNodes).Id);
-        }
-    }
-
-    [Fact]
-    public void HallHasSharedDestinationsRatherThanIsolatedPaths()
-    {
-        var room = Create();
-        Assert.Equal(23, room.Nodes.Count);
-        Assert.All(room.Nodes.Where(node => node.Row == 1), node =>
-            Assert.True(node.ParentNodeIds.Count > 1, "Hall paths rejoin already on the middle row."));
-        Assert.Equal(12, room.Nodes.Where(node => node.Row == 1).Sum(node => node.ParentNodeIds.Count));
-        Assert.DoesNotContain(room.AvailableNodes, node => node.IsBoss);
-    }
-
-    [Fact]
-    public void HallLinksAreStableAndIndependentOfRestPlacement()
-    {
-        int[][] expectedSuccessors =
-        [
-            [1, 3], [3, 5], [5, 7], [7, 9], [5, 9], [1, 7],
-            [2, 5], [5, 8], [2, 8], [2, 5], [5, 8],
-            [1, 3], [3, 7], [1, 9],
-            [1, 7], [1, 7], [3, 7], [3, 9],
-            [5], [5], [5], [5],
-        ];
         foreach (var seed in Enumerable.Range(0, 60))
         {
-            var room = Create(seed: seed);
-            var choices = room.Nodes.Where(node => node.EventType != NodeEventType.Exit)
-                .OrderBy(node => node.Row).ThenBy(node => node.Lane).ToArray();
-            Assert.Equal(expectedSuccessors.Length, choices.Length);
-            for (var index = 0; index < choices.Length; index++)
+            var room = Create(isHall: isHall, seed: seed);
+            var routes = new Dictionary<NodeId, (int Min, int Max, int Count)>();
+            foreach (var node in room.Nodes.OrderBy(node => node.Row))
             {
-                var node = choices[index];
-                var childLanes = room.Nodes.Where(child => child.ParentNodeIds.Contains(node.Id))
-                    .Select(child => child.Lane).Order().ToArray();
-                Assert.Equal(expectedSuccessors[index], childLanes);
+                if (node.EventType == NodeEventType.Exit)
+                {
+                    Assert.NotEmpty(node.ParentNodeIds);
+                    var side = isHall && node.Lane != Room.HallMainExitLane;
+                    if (side) Assert.InRange(node.Row, 4, 7);
+                    var requiredSteps = side ? node.Row : steps;
+                    Assert.Equal(requiredSteps, node.ParentNodeIds.Min(parent => routes[parent].Min));
+                    Assert.Equal(requiredSteps, node.ParentNodeIds.Max(parent => routes[parent].Max));
+                    if (!side && routeCount is { } count)
+                        Assert.Equal(count, node.ParentNodeIds.Sum(parent => routes[parent].Count));
+                    continue;
+                }
+
+                if (node.Row > 0) Assert.NotEmpty(node.ParentNodeIds);
+                routes[node.Id] = node.ParentNodeIds.Count == 0 ? (1, 1, 1) :
+                    (1 + node.ParentNodeIds.Min(parent => routes[parent].Min),
+                     1 + node.ParentNodeIds.Max(parent => routes[parent].Max),
+                     node.ParentNodeIds.Sum(parent => routes[parent].Count));
+                Assert.Contains(room.Nodes, next => next.ParentNodeIds.Contains(node.Id));
             }
         }
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void HallHasSixLayersAndOneOptionalRestNode(bool hasBoss)
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void CampaignGeneratesAtMostOneRestPerRoom(bool isHall, bool isPalier)
     {
-        var boss = hasBoss
-            ? RoomBossProfile.Create("boss.hall", "Impératrice", RoomType.Threshold, "Fatal", "enemy.hall")
-            : null;
-        var room = Create(boss: boss, destinations: [Destination("room.palier", "Palier"), Destination("room.couloirs", "Couloirs")]);
-        var rows = room.Nodes.GroupBy(node => node.Row).OrderBy(row => row.Key).ToArray();
-        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5 }, rows.Select(row => row.Key));
-        Assert.Equal(new[] { 6, 5, 3, 4, 4, 1 }, rows.Select(row => row.Count()));
-
-        for (var row = 0; row < rows.Length - 1; row++)
+        var restPositions = new HashSet<(int Row, int Lane)>();
+        foreach (var seed in Enumerable.Range(0, 100))
         {
-            var parents = rows[row].Select(node => node.Id).ToHashSet();
-            foreach (var successor in rows[row + 1])
-            {
-                Assert.NotEmpty(successor.ParentNodeIds);
-                Assert.All(successor.ParentNodeIds, id => Assert.Contains(id, parents));
-            }
-
-            foreach (var parent in rows[row])
-            {
-                var successors = rows[row + 1].Where(node => node.ParentNodeIds.Contains(parent.Id)).ToArray();
-                var finalRow = row == rows.Length - 2;
-                Assert.Equal(finalRow ? 1 : 2, successors.Length);
-                if (finalRow)
-                    Assert.All(successors, node => Assert.Equal(NodeEventType.Exit, node.EventType));
-                else
-                    Assert.Contains(successors, node => node.EventType == NodeEventType.Combat);
-            }
+            var room = Create(isHall: isHall, isPalier: isPalier, seed: seed);
+            var rests = room.Nodes.Where(node => node.EventType == NodeEventType.Rest).ToArray();
+            Assert.InRange(rests.Length, 0, 1);
+            if (isHall || isPalier)
+                Assert.Single(rests);
+            foreach (var rest in rests)
+                restPositions.Add((rest.Row, rest.Lane));
         }
 
-        var rests = room.Nodes.Where(node => node.EventType == NodeEventType.Rest).OrderBy(node => node.Row).ToArray();
-        Assert.InRange(Assert.Single(rests).Row, 1, 3);
-        Assert.All(rows[4], node => Assert.Equal(NodeEventType.Combat, node.EventType));
-        Assert.All(room.Nodes.Where(node => node.EventType != NodeEventType.Rest && node.Row < 5),
-            node => Assert.Equal(NodeEventType.Combat, node.EventType));
-        Assert.Equal(6, room.AvailableNodes.Count(node => node.EventType == NodeEventType.Combat));
+        Assert.True(restPositions.Count > 1, "The cap must not freeze the placement.");
+    }
+
+    [Fact]
+    public void HallExitRestRemainsSeparateAfterUsingTheGeneratedRest()
+    {
+        var room = Create();
+        room.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+        var run = Run.StartNew(Guid.NewGuid(), "rest-budget", Room.InfiniteWayLayout,
+            "test", room, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+        var rest = Assert.Single(room.Nodes, node => node.EventType == NodeEventType.Rest);
+        var route = new Stack<MapNode>();
+        route.Push(rest);
+        while (route.Peek().ParentNodeIds.Count > 0)
+            route.Push(room.GetNode(Assert.Single(route.Peek().ParentNodeIds)));
+
+        Assert.False(run.CanUseHallExitRest);
+        while (route.TryPop(out var node))
+        {
+            run.SelectNode(node.Id.Value);
+            if (node.Id == rest.Id)
+                run.ResolveCurrentRest();
+            else
+                run.ResolveCurrentEvent();
+            run.ProgressCurrentRoom();
+        }
+
+        HallExitGuardTestSetup.DefeatGuardForTraversal(run);
+        Assert.True(run.CanUseHallExitRest);
+        run.UseHallExitRest();
+        Assert.False(run.CanUseHallExitRest);
+        Assert.Contains(room.AvailableNodes, room.IsHallMainExit);
+    }
+
+    [Fact]
+    public void HallPresentsFourOpeningsAndAnOptionalForkWithoutBypassingTheGuardedExit()
+    {
+        var room = Create(destinations: [Destination(Room.PalierCatalogKey, "Palier")]);
+        Assert.Equal(4, room.AvailableNodes.Count);
+        Assert.All(room.AvailableNodes, node => Assert.Equal(NodeEventType.Combat, node.EventType));
+        var exit = room.Nodes.Single(node => node.EventType == NodeEventType.Exit && node.Lane == Room.HallMainExitLane);
+        Assert.Equal(Room.PalierCatalogKey, exit.ExitDestinationRoomKey);
+        Assert.Throws<DomainException>(() => room.SelectNode(exit.Id));
+        var rest = Assert.Single(room.Nodes, node => node.EventType == NodeEventType.Rest);
+        var parent = Assert.Single(rest.ParentNodeIds);
+        var fork = room.Nodes.Where(node => node.ParentNodeIds.Contains(parent)).ToArray();
+        Assert.Equal(2, fork.Length);
+        Assert.Contains(fork, node => node.EventType == NodeEventType.Combat);
+        Assert.DoesNotContain(room.Nodes, node => node.IsBoss);
+        for (var row = 0; row < 8; row++)
+        {
+            Assert.All(room.AvailableNodes, node => Assert.Equal(row, node.Row));
+            SelectFirst(room);
+        }
+        Assert.Contains(exit, room.AvailableNodes);
+    }
+
+    [Fact]
+    public void HallAlwaysOffersTheMainDoorAndAtLeastOneReachableSecondaryDoor()
+    {
+        var seenCounts = new HashSet<int>();
+        var possibleLanes = new Dictionary<int, string> { [1] = "Sous-sol", [7] = "Salle de la tortue", [9] = "Salle des émotions" };
+        foreach (var seed in Enumerable.Range(0, 60))
+        {
+            var room = Create(seed: seed, destinations: [Destination(Room.PalierCatalogKey, "Palier")]);
+            var exits = room.Nodes.Where(n => n.EventType == NodeEventType.Exit).ToArray();
+            Assert.InRange(exits.Length, 2, 4);
+            var main = Assert.Single(exits, n => n.Lane == 5);
+            Assert.Equal(Room.PalierCatalogKey, main.ExitDestinationRoomKey);
+            Assert.Equal(room.Nodes.Where(n => n.Row == 7 && n.EventType != NodeEventType.Exit).Select(n => n.Id).OrderBy(n => n.Value),
+                main.ParentNodeIds.OrderBy(n => n.Value));
+            var secondary = exits.Where(n => n.Lane != 5).ToArray();
+            Assert.Equal(secondary.Length, secondary.Select(n => n.Lane).Distinct().Count());
+            foreach (var door in secondary)
+            {
+                Assert.Equal(Room.HallCatalogKey, door.ExitDestinationRoomKey);
+                Assert.Equal(possibleLanes[door.Lane], door.ExitDestinationDisplayName);
+                var arrival = room.GetNode(Assert.Single(door.ParentNodeIds));
+                Assert.Equal(door.Row - 1, arrival.Row);
+                Assert.InRange(arrival.Row, 3, 6);
+                Assert.DoesNotContain(arrival.Id, main.ParentNodeIds);
+                Assert.Contains(room.Nodes, choice => choice.EventType != NodeEventType.Exit && choice.ParentNodeIds.Contains(arrival.Id));
+            }
+            seenCounts.Add(exits.Length);
+        }
+        Assert.Equal(new[] { 2, 3, 4 }, seenCounts.Order());
+    }
+
+    [Theory]
+    [InlineData(2, true, true, new[] { "room.couloirs" })]
+    [InlineData(5, true, true, new[] { "room.couloirs", "room.meditation" })]
+    [InlineData(8, true, true, new[] { "room.meditation" })]
+    [InlineData(2, false, true, new[] { Room.HallCatalogKey })]
+    [InlineData(5, false, true, new[] { "room.meditation" })]
+    [InlineData(8, false, true, new[] { "room.meditation" })]
+    [InlineData(2, true, false, new[] { "room.couloirs" })]
+    [InlineData(5, true, false, new[] { "room.couloirs" })]
+    [InlineData(8, true, false, new[] { Room.HallCatalogKey })]
+    [InlineData(2, false, false, new[] { Room.HallCatalogKey })]
+    [InlineData(5, false, false, new[] { Room.HallCatalogKey })]
+    [InlineData(8, false, false, new[] { Room.HallCatalogKey })]
+    public void PalierLocksInTheChosenWayForFiveStepsAndOnlyOpensItsDoors(
+        int lane, bool hasLeft, bool hasRight, string[] exitKeys)
+    {
+        var destinations = new List<CatalogRoomDefinition>();
+        if (hasRight) destinations.Add(Destination("room.meditation", "Méditation"));
+        if (hasLeft) destinations.Add(Destination("room.couloirs", "Couloirs"));
+        var boss = RoomBossProfile.Create("boss.tome-ouvert", "Tome Ouvert", RoomType.Threshold, "High", "tome");
+        var room = Create(isHall: false, isPalier: true, destinations: destinations, boss: boss);
+        Assert.Equal(new[] { 2, 5, 8 }, room.AvailableNodes.Select(node => node.Lane).Order());
+        Assert.Equal(15, room.ContentNodeCount);
+        var current = room.AvailableNodes.Single(node => node.Lane == lane);
+        for (var row = 0; row < 5; row++)
+        {
+            Assert.Equal((row, lane), (current.Row, current.Lane));
+            Assert.Equal(row == 4 && lane == 5, current.EventType == NodeEventType.RoomBoss);
+            Assert.All(room.Nodes.Where(node => node.EventType == NodeEventType.Exit), exit =>
+                Assert.Throws<DomainException>(() => room.SelectNode(exit.Id)));
+            room.SelectNode(current.Id);
+            room.ResolveSelectedNodeEvent();
+            room.ReturnToExploration();
+            if (row < 4) current = Assert.Single(room.AvailableNodes);
+        }
+
+        Assert.All(room.AvailableNodes, node => Assert.Equal(NodeEventType.Exit, node.EventType));
+        Assert.Equal(exitKeys.Order(), room.AvailableNodes.Select(node => node.ExitDestinationRoomKey).Order());
+        foreach (var wrongExit in room.Nodes.Where(node => node.EventType == NodeEventType.Exit && !exitKeys.Contains(node.ExitDestinationRoomKey)))
+            Assert.Throws<DomainException>(() => room.SelectNode(wrongExit.Id));
+    }
+
+    [Fact]
+    public void PalierWithoutPublishedBossKeepsTheCentralRoutePlayableWithoutAFakeBoss()
+    {
+        var room = Create(isHall: false, isPalier: true);
+        Assert.DoesNotContain(room.Nodes, node => node.EventType == NodeEventType.RoomBoss);
+        Assert.Equal(NodeEventType.Combat, room.Nodes.Single(node => node.Row == 4 && node.Lane == 5).EventType);
     }
 
     [Fact]
@@ -181,10 +257,10 @@ public sealed class InfiniteWayRunGraphTests
 
         var next = Create(1);
         next.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
-        while (room.AvailableNodes.First().EventType != NodeEventType.Exit)
+        while (!room.AvailableNodes.Any(room.IsHallMainExit))
             SelectFirst(room);
-        HallExitGuardTestSetup.DefeatGuardForTraversal(run, room.AvailableNodes.Single().Id);
-        run.ConfirmRoomExit(room.AvailableNodes.Single().Id, next);
+        HallExitGuardTestSetup.DefeatGuardForTraversal(run, room.AvailableNodes.Single(room.IsHallMainExit).Id);
+        run.ConfirmRoomExit(room.AvailableNodes.Single(room.IsHallMainExit).Id, next);
         Assert.True(run.CanOpenEntranceMerchant);
         run.SelectNode(next.AvailableNodes.First().Id.Value);
         Assert.False(run.CanOpenEntranceMerchant);
@@ -220,10 +296,17 @@ public sealed class InfiniteWayRunGraphTests
         bool isHall, bool training)
     {
         var room = Create(14, isHall, training);
-        var expectedOpenings = isHall || training ? 6 : 4;
-        var expectedNodes = isHall || training ? 23 : 13;
+        var expectedOpenings = training ? 6 : 4;
         Assert.Equal(14, room.Depth);
-        Assert.Equal(expectedNodes, room.Nodes.Count);
+        if (isHall)
+        {
+            Assert.Equal(30, room.ContentNodeCount);
+            Assert.InRange(room.Nodes.Count, 32, 34);
+        }
+        else
+        {
+            Assert.Equal(training ? 23 : 28, room.Nodes.Count);
+        }
         Assert.Equal(expectedOpenings, room.AvailableNodes.Count);
         Assert.Contains(room.Nodes, n => n.EventType == NodeEventType.Combat);
         if (training)
@@ -238,16 +321,16 @@ public sealed class InfiniteWayRunGraphTests
 
     private static void SelectFirst(Room room)
     {
-        room.SelectNode(room.AvailableNodes.First().Id);
+        room.SelectNode(room.AvailableNodes.First(n => n.EventType != NodeEventType.Exit).Id);
         room.ResolveSelectedNodeEvent();
         room.ReturnToExploration();
     }
 
     private static Room Create(int depth = 0, bool isHall = true, bool training = false, RoomBossProfile? boss = null,
-        IReadOnlyList<CatalogRoomDefinition>? destinations = null, int seed = 11) => InfiniteWayRoomGraph.Create(depth, RoomType.Threshold,
+        IReadOnlyList<CatalogRoomDefinition>? destinations = null, int seed = 11, bool isPalier = false) => InfiniteWayRoomGraph.Create(depth, RoomType.Threshold,
         "seuil", isHall, boss,
         new HardcodedRoomTypeGenerationProfileProvider().GetProfile(RoomType.Threshold),
-        new Random(seed), destinations ?? [], training);
+        new Random(seed), destinations ?? [], training, isPalier);
 
     private static CatalogRoomDefinition Destination(string key, string displayName) =>
         new(key, displayName, "", null, "Threshold", "Common", "Threshold",

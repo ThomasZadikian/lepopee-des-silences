@@ -19,11 +19,15 @@ public sealed record PlayerProfileDto(
             profile.Id.Value,
             profile.DisplayName,
             profile.Roster.Characters.Select(PlayerCharacterDto.FromDomain).ToArray(),
-            PlayerProgressionDto.FromDomain(profile.Progression),
+            PlayerProgressionDto.FromDomain(profile.Progression) with
+            {
+                PalaceRelationshipHistory = ServantRelationshipHistory.Read(profile)
+            },
             profile.CreatedAtUtc,
             profile.UpdatedAtUtc,
             MainStoryProgressDto.FromDomain(profile.MainStoryProgress),
-            profile.PermanentUnlocks.Select(PlayerPermanentUnlockDto.FromDomain).ToArray(),
+            profile.PermanentUnlocks.Where(unlock => !ServantRelationshipHistory.IsRelationship(unlock))
+                .Select(PlayerPermanentUnlockDto.FromDomain).ToArray(),
             profile.PermanentItems.Select(PlayerPermanentItemDto.FromDomain).ToArray());
     }
 }
@@ -190,7 +194,8 @@ public sealed record PlayerProgressionDto(
     int TotalRunsCompleted,
     int TotalRunsFailed,
     int TotalRunsAbandoned,
-    int PalaceShardCount)
+    int PalaceShardCount,
+    IReadOnlyCollection<PalaceRelationshipFact>? PalaceRelationshipHistory = null)
 {
     public static PlayerProgressionDto FromDomain(PlayerProgression progression)
     {

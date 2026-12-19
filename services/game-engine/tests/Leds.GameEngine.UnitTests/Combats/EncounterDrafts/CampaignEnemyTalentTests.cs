@@ -24,6 +24,35 @@ namespace Leds.GameEngine.UnitTests.Combats.EncounterDrafts;
 public sealed class CampaignEnemyTalentTests
 {
     [Theory]
+    [InlineData("room.halldentree", "Combat", 1, 100, 20)]
+    [InlineData("room.halldentree", "Combat", 2, 75, 18)]
+    [InlineData("room.halldentree", "Combat", 3, 60, 17)]
+    [InlineData("room.halldentree", "RoomBoss", 3, 100, 20)]
+    [InlineData("room.palier", "Combat", 3, 100, 20)]
+    public void HallPacksShareDurabilityAndOffenseWithoutChangingInitiative(
+        string room, string type, int count, int hp, int attack)
+    {
+        var build = new CampaignEnemyBuild(100, 0, ["skill.fixture.strike"],
+            new EnemyTalentLoadout(0, 0, false, null, SideBattleRank.Front, []));
+        var enemy = new CombatEncounterDraftEnemy("enemy.fixture", "Fixture", "", "Guard", 1, 1, 5,
+            [], build.SkillKeys, [Skill("strike", 16)], "Neutral", AttackPower: 20, Defense: 10,
+            Speed: 15, MagicAttack: 20, Rarity: "Common", CampaignBuild: build);
+        var draft = new CombatEncounterDraft(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Threshold",
+            0, 0, type, Enumerable.Repeat(enemy, count).ToArray(),
+            [new("player.self", "Porteur", "Protagonist", [], "Neutral",
+                IsProtagonist: true, CharacterInstanceId: Guid.NewGuid())], RoomKey: room);
+        var roster = new CombatFactory().BuildRoster(CombatId.New(), draft);
+        foreach (var unit in roster.Enemies)
+        {
+            unit.MaxVitality.Should().Be(hp);
+            unit.EffectiveAttackPower.Should().Be(attack);
+            unit.EffectiveMagicAttack.Should().Be(attack);
+            unit.EffectiveSpeed.Should().Be(15);
+            unit.EffectiveDefense.Should().Be(10);
+        }
+    }
+
+    [Theory]
     [InlineData(1, 114, "skill.fixture.strike", 1)]
     [InlineData(3, 127, "skill.fixture.upgrade", 2)]
     [InlineData(7, 153, "skill.fixture.upgrade", 3)]

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
 import { revealDialogueText, useDialogueMotion } from '../../dialogue/dialogueReveal';
+import { preloadDialogueExpressions } from '../../dialogue/dialoguePortraitPreload';
 import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import type { PalaceDialogueLine } from '../../dialogue/palaceDialogue';
 import type { NpcDialogueViewDto, NarrativeFragmentDto } from '../../runs/types/runTypes';
@@ -102,6 +103,7 @@ function pick(choiceId: string) {
 const canAdvance = computed(() => !props.ended && (typing.value || lineIndex.value < lines.value.length - 1));
 
 watch(() => props.dialogue, (dialogue) => {
+  if (dialogue) preloadDialogueExpressions(['player', dialogue.speakerDefinitionKey || dialogue.npcKey]);
   clearTimer();
   typing.value = false;
   lineIndex.value = 0;

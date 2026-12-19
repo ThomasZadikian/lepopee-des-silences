@@ -9,13 +9,13 @@ public static class HallExitGuardTestSetup
 {
     public static NodeId WalkToExit(Run run)
     {
-        while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+        while (!run.CurrentRoom.AvailableNodes.Any(run.CurrentRoom.IsHallMainExit))
         {
             run.SelectNode(run.CurrentRoom.AvailableNodes.First(n => n.EventType == NodeEventType.Combat).Id.Value);
             run.ResolveCurrentEvent();
             run.ProgressCurrentRoom();
         }
-        return run.CurrentRoom.AvailableNodes.Single(n => n.EventType == NodeEventType.Exit).Id;
+        return run.CurrentRoom.AvailableNodes.Single(n => run.CurrentRoom.IsHallMainExit(n)).Id;
     }
 
     public static TacticalCombat StartGuard(Run run, NodeId node, string sourceKey = Run.HallExitGuardEnemyKey, bool allowFlee = false)

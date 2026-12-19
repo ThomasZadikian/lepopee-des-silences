@@ -146,13 +146,13 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
                 run.ProgressCurrentRoom();
                 pathChanged = true;
             }
-            if (run.MustDefeatHallExitGuard)
+            var exitNode = exitPath[^1];
+            if (run.MustDefeatHallExitGuardAt(exitNode))
             {
                 blocked = "Him’Lit garde la porte. Termine le combat pour franchir le seuil.";
                 break;
             }
-            var exitNode = exitPath[^1];
-            var destination = await ResolveExitDestinationAsync(exitNode, cancellationToken);
+            var destination = await ResolveExitDestinationAsync(run, exitNode, cancellationToken);
             var nextRoom = await _runGenerator.GenerateSpecificRoomAsync(run, destination, cancellationToken);
             var previousRoomLawKeys = AmbientPalaceLawPromulgator.CaptureDepartureKeys(run);
             run.ConfirmRoomExit(exitNode.Id, nextRoom);
@@ -185,19 +185,26 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         var pending = new Queue<MapNode[]>(room.AvailableNodes.OrderBy(node => node.Lane)
             .Select(node => new[] { node }));
         var visited = new HashSet<NodeId>();
+        MapNode[]? hallSideFallback = null;
         while (pending.TryDequeue(out var path))
         {
             var last = path[^1];
             if (!visited.Add(last.Id))
                 continue;
             if (last.EventType == NodeEventType.Exit)
-                return path;
+            {
+                // DevTools keeps its room-to-room progression instead of taking
+                // a shorter loop back to the Hall while the Palier path exists.
+                if (!room.IsHallSideExit(last)) return path;
+                hallSideFallback ??= path;
+                continue;
+            }
             foreach (var next in room.Nodes.Where(node => node.State == NodeState.Available
                          && node.ParentNodeIds.Contains(last.Id)).OrderBy(node => node.Lane))
                 pending.Enqueue([.. path, next]);
         }
 
-        return [];
+        return hallSideFallback ?? [];
     }
 
     public async Task<DevToolsRunDebugResult> ForceCurrentRoomClimateAsync(
@@ -586,7 +593,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
     /// <summary>Same resolution as ConfirmRoomExitCommandHandler's — re-read fresh, never trust
     /// a possibly-stale cached definition; null key means the old per-theme roll decides.</summary>
     private async Task<CatalogRoomDefinition?> ResolveExitDestinationAsync(
-        MapNode exitNode, CancellationToken cancellationToken)
+        Run run, MapNode exitNode, CancellationToken cancellationToken)
     {
         if (exitNode.ExitDestinationRoomKey is null)
         {
@@ -594,9 +601,10 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         }
 
         var definitions = await _catalogContentGateway.ListRoomDefinitionsAsync(cancellationToken);
-        return definitions.FirstOrDefault(d =>
+        var destination = definitions.FirstOrDefault(d =>
             string.Equals(d.Key, exitNode.ExitDestinationRoomKey, StringComparison.OrdinalIgnoreCase))
             ?? throw new DomainException("This exit no longer leads anywhere.");
+        return HallPassage.ResolveRecordedDestination(run, exitNode, destination, definitions);
     }
 
     private static double? MapClimate(string? climate)

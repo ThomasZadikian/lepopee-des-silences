@@ -6,7 +6,13 @@ using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.EncounterComposition;
 using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Infrastructure.Combats.EncounterComposition;
 using Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
+using Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
+using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
 using Leds.GameEngine.UnitTests.Common;
 using Moq;
@@ -108,6 +114,58 @@ public sealed class CombatEncounterDraftGeneratorTests
                 Defense: 10,
                 CharacterInstanceId: Guid.NewGuid())
         ]);
+
+    [Fact]
+    public async Task PalierMapUsesTheMostDangerousResidentOfTheActualOrdinaryCombat()
+    {
+        const string roomKey = "room.palier";
+        var residents = new[] { "canon.enemy.copiste-aveugle", "canon.enemy.echo-politesse",
+            "canon.enemy.page-inachevee", "canon.enemy.porteur-plateau" };
+        var enemies = residents.Select(key => FragmentDoute with
+            { Key = key, DisplayName = key, BoundRoomKeys = [roomKey] }).Concat(
+            [
+                FragmentDoute with { Key = "boss.tome-ouvert", Archetype = "Boss", BoundRoomKeys = [roomKey] },
+                FragmentDoute with { Key = "canon.enemy.sentinelle-seuil", BoundRoomKeys = ["room.halldentree"] },
+            ]).ToArray();
+        var catalog = CreateGatewayWithSkills(enemies);
+        catalog.Setup(gateway => gateway.ListActiveEnemyDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(enemies);
+
+        var stage = new CombatEncounterDraftGenerator(catalog.Object,
+            new EncounterCompositionPolicy(),
+            new CombatRiskProfileResolver());
+        var profile = new HardcodedRoomTypeGenerationProfileProvider();
+        var type = RoomType.Memory;
+        var encountered = new HashSet<string>();
+
+        for (var trial = 0; trial < 8; trial++)
+        {
+            var room = InfiniteWayRoomGraph.Create(0, type,
+                "Memory", false, null, profile.GetProfile(type), new Random(trial), [], isPalier: true);
+            room.AttachCatalogBinding(new(roomKey, "Palier", null, null, null, null, null, false));
+            var run = Run.StartNew(Guid.NewGuid(), $"palier-roster-{trial}",
+                Room.InfiniteWayLayout, "test", room, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+
+            var previews = await stage.GetPreviewsAsync(run, CancellationToken.None);
+            previews.Should().HaveCount(room.Nodes.Count(node => node.EventType == NodeEventType.Combat));
+            foreach (var preview in previews)
+            {
+                var draft = await stage.GenerateAsync(DefaultContext with
+                {
+                    RunId = run.Id.Value, RoomId = room.Id.Value, NodeId = preview.NodeId,
+                    RoomKey = roomKey, RoomType = "Memory", InfiniteWayEncounterSeed = run.Seed,
+                });
+                draft.Enemies.Select(enemy => enemy.EnemyKey).Should().OnlyContain(key => residents.Contains(key));
+                draft.Enemies.Should().HaveCountGreaterThan(0).And.HaveCountLessThan(4);
+                var leader = draft.Enemies.MaxBy(enemy => CampaignRoomRarity.Priority(enemy.Rarity!))!;
+                leader.EnemyKey.Should().Be(preview.EnemyKey);
+                leader.Rarity.Should().Be(preview.Rarity);
+                encountered.UnionWith(draft.Enemies.Select(enemy => enemy.EnemyKey));
+            }
+        }
+
+        encountered.Should().BeEquivalentTo(residents);
+    }
 
     private static Mock<ICatalogContentGateway> CreateGatewayWithSkills(
         CatalogEnemyDefinition[] enemies)

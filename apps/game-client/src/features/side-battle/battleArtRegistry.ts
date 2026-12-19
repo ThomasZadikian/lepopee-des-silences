@@ -3,6 +3,7 @@ type Metrics = { scale: number; head: number; width: number };
 
 const allies = new Map([
   ['character.player.self', 'porteur'],
+  ['player.self', 'porteur'],
   ['archetype.porteur', 'porteur'],
   ['character.thomas', 'thomas'],
   ['character.mane', 'mane-canon'],
@@ -31,10 +32,24 @@ const enemies = new Map([
   ['canon.enemy.himlit.weakened', 'himlit'],
   ['boss.final.himlit', 'himlit'],
   ['canon.enemy.echo-politesse', 'echo-politesse'],
+  ['canon.enemy.copiste-aveugle', 'copiste-aveugle'],
+  ['canon.enemy.page-inachevee', 'page-inachevee'],
+  ['boss.tome-ouvert', 'tome-ouvert'],
   ['developer.enemy.grand-mannequin', 'grand-mannequin'],
   ['developer.enemy.training-dummy', 'training-dummy'],
   ['developer.enemy.training-warden', 'training-warden'],
   ['developer.enemy.rare-training-dummy', 'training-dummy'],
+  // The scenario identities are independent of catalogue mannequin templates.
+  ['developer.training.instructor', 'training-instructor'],
+  ['developer.training.archer', 'training-archer'],
+  ['developer.training.mage', 'training-mage'],
+  ['developer.training.rank-1', 'training-rank-1'],
+  ['developer.training.rank-2', 'training-rank-2'],
+  ['developer.training.rank-3', 'training-rank-3'],
+  ['developer.training.sweep', 'training-sweep'],
+  ['developer.training.sword', 'training-sword'],
+  ['developer.training.claw', 'training-claw'],
+  ['developer.training.fist', 'training-fist'],
 ]);
 
 export function knownAllyFigure(sourceKey: string | null | undefined) {
@@ -81,6 +96,9 @@ const metrics: Record<string, Metrics> = {
   'echo-colere': { scale: .62, head: 2.52, width: 2.41 },
   'imperatrice-vipere': { scale: .72, head: 2.91, width: 3.47 },
   'echo-politesse': { scale: .60, head: 2.44, width: 2.34 },
+  'copiste-aveugle': { scale: .68, head: 2.44, width: 2.44 * 437 / 431 },
+  'page-inachevee': { scale: .60, head: 2.10, width: 2.10 * 276 / 438 },
+  'tome-ouvert': { scale: .74, head: 2.69, width: 2.69 / 1.28 },
   'grand-mannequin': { scale: .98, head: 2.45, width: 1.94 },
   'training-dummy': { scale: .64, head: 1.98, width: 1.32 },
   'training-warden': { scale: .66, head: 2.36, width: 2.36 },
@@ -95,5 +113,5 @@ export function battleFigureMetrics(figure: string, side: BattleSide): Metrics {
 
 /** The combat archetype covers catalogue bosses; named content can also use its own archetype. */
 export function battleFigureIsBoss(figure: string, archetype: string): boolean {
-  return archetype.trim().toLowerCase() === 'boss' || figure === 'grand-mannequin' || figure === 'imperatrice-vipere' || figure === 'himlit';
+  return archetype.trim().toLowerCase() === 'boss' || figure === 'grand-mannequin' || figure === 'imperatrice-vipere' || figure === 'himlit' || figure === 'tome-ouvert';
 }

@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue';
 import { revealDialogueText, useDialogueMotion } from './dialogueReveal';
 import DialogueHistoryButton from './DialogueHistoryButton.vue';
-import { palaceDialoguePortraits, palaceSpeakerName, type PalaceDialogueLine } from './palaceDialogue';
+import { palaceDialoguePortraits, palaceExpressionSources, palaceSpeakerName, type PalaceDialogueLine } from './palaceDialogue';
+import { preloadDialogueExpressions } from './dialoguePortraitPreload';
 
 const props = withDefaults(defineProps<{
   line: PalaceDialogueLine;
@@ -27,6 +28,11 @@ const emit = defineEmits<{ advance: [] }>();
 const failedSources = ref<string[]>([]);
 const portrait = computed(() => props.portraitPresented ? undefined
   : palaceDialoguePortraits(props.line).find(source => !failedSources.value.includes(source)));
+const paintedPortrait = computed(() => portrait.value !== undefined
+  && palaceExpressionSources(props.line.speakerId).includes(portrait.value));
+watch(() => props.portraitPresented ? undefined : props.line.speakerId, speakerId => {
+  if (speakerId) preloadDialogueExpressions([speakerId]);
+}, { immediate: true });
 const previousLine = computed(() => props.previous?.text.trim() ? props.previous : null);
 
 const motionAllowed = useDialogueMotion(() => props.motion);
@@ -70,13 +76,14 @@ function markPortraitFailed(event: Event) {
 </script>
 
 <template>
-  <div class="palace-echo" :class="{ 'palace-echo--compact': compact, 'palace-echo--portrait': portrait }">
+  <div class="palace-echo" :class="{ 'palace-echo--compact': compact, 'palace-echo--portrait': portrait, 'palace-echo--expression': paintedPortrait }">
     <div v-if="previousLine" class="palace-echo__previous" data-dialogue-previous>
       <span>{{ palaceSpeakerName(previousLine) }}</span>
       <p>{{ previousLine.text }}</p>
     </div>
 
-    <img v-if="portrait" :key="portrait" class="palace-echo__portrait" :src="portrait"
+    <img v-if="portrait" :key="portrait" class="palace-echo__portrait"
+      :class="{ 'palace-echo__portrait--expression': paintedPortrait }" :src="portrait"
       decoding="async" draggable="false" alt="" @error="markPortraitFailed" />
 
     <section class="palace-echo__active" data-dialogue-active>
@@ -125,6 +132,11 @@ function markPortraitFailed(event: Event) {
   pointer-events: none;
   z-index: 1;
 }
+.palace-echo--expression {
+  --echo-rail: clamp(7rem, 18vw, 13rem);
+  --echo-portrait-height: calc(var(--echo-rail) + var(--echo-margin));
+}
+.palace-echo__portrait--expression { aspect-ratio: 1; }
 .palace-echo__active, .palace-echo__previous {
   min-width: 0;
   border: 1px solid #f4d8ac42;
@@ -212,12 +224,18 @@ function markPortraitFailed(event: Event) {
   --echo-portrait-height: clamp(5.3rem, 15vh, 8rem);
   font-size: .85rem;
 }
+.palace-echo--compact.palace-echo--expression {
+  --echo-rail: clamp(4.5rem, 10vw, 7rem);
+  --echo-portrait-height: calc(var(--echo-rail) + var(--echo-margin));
+}
 .palace-echo--compact .palace-echo__active { padding: .48rem .7rem .54rem; border-radius: 13px; }
 .palace-echo--compact .palace-echo__previous { padding: .28rem .52rem; margin-inline-start: .34rem; }
 .palace-echo--compact .palace-echo__text { font: 500 .9rem/1.35 var(--font, system-ui, sans-serif); }
 @media (max-width: 500px) {
   .palace-echo { --echo-rail: 4.5rem; --echo-portrait-height: 7.5rem; }
   .palace-echo--compact { --echo-rail: 3rem; --echo-portrait-height: 5.1rem; }
+  .palace-echo--expression { --echo-rail: 5rem; --echo-portrait-height: calc(var(--echo-rail) + var(--echo-margin)); }
+  .palace-echo--compact.palace-echo--expression { --echo-rail: 3.5rem; }
   .palace-echo__active, .palace-echo--portrait .palace-echo__active { padding: .68rem .72rem; }
   .palace-echo__previous { margin-inline-start: 0; max-width: 100%; }
 }

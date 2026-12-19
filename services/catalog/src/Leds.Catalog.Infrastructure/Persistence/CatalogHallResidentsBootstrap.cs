@@ -40,8 +40,8 @@ internal static class CatalogHallResidentsBootstrap
             [
                 new("skill.hall.butler.bow", "Révérence", "Rend 5 % des PV max au groupe et augmente ses dégâts de 15 % pendant 3 tours.",
                     0, 15, 4, "Support", "Self", "ButlerBow", Category: "Magic"),
-                new("skill.hall.butler.bow-fear", "Révérence", "Rend 5 % des PV max au groupe, augmente ses dégâts de 15 % pendant 3 tours et frappe tous les héros. Puissance : 16.",
-                    16, 15, 4, "Damage", "Self", "ButlerBow", Category: "Magic", Register: "Effroi"),
+                new("skill.hall.butler.bow-fear", "Révérence", "Rend 5 % des PV max au groupe, augmente ses dégâts de 15 % pendant 3 tours et frappe tous les héros. Puissance : 8.",
+                    8, 15, 4, "Damage", "Self", "ButlerBow", Category: "Magic", Register: "Effroi"),
                 new("skill.hall.butler.call", "Appel du Hall", "Invoque jusqu’à deux Porteurs de Plateau communs, dans les places libres.",
                     0, 0, 4, "Support", "Self", "ButlerCall", Category: "Magic"),
                 new("skill.hall.butler.tea", "Un peu de thé ?", "Soigne un allié de 25 % de ses PV max et lui donne +10 % d’attaque, ou frappe un héros et lui fait subir +10 % de dégâts. Bonus et malus : 3 tours.",
@@ -57,7 +57,8 @@ internal static class CatalogHallResidentsBootstrap
             foreach (var technique in resident.Skills)
             {
                 var skill = await context.SkillDefinitions.SingleOrDefaultAsync(row => row.Key == technique.Key, ct);
-                if (skill?.Version == Version) continue;
+                var skillVersion = technique.Key == "skill.hall.butler.bow-fear" ? "hall-campaign-1.0.1" : Version;
+                if (skill?.Version == skillVersion) continue;
                 if (skill is null)
                 {
                     skill = new SkillDefinitionEntity { Id = Guid.NewGuid(), Key = technique.Key, CreatedAtUtc = now };
@@ -66,7 +67,7 @@ internal static class CatalogHallResidentsBootstrap
 
                 skill.Name = skill.DisplayName = technique.Name;
                 skill.Description = technique.Description;
-                skill.Version = Version;
+                skill.Version = skillVersion;
                 skill.Status = "Active";
                 skill.Audience = "Enemy";
                 skill.SkillType = technique.Kind;

@@ -1,5 +1,7 @@
 # SFD-100 · Adversaires du Hall et essais sur l’Île
 
+Les valeurs de base suivent les [coefficients de groupe du Hall](030-combat.md#groupes-de-campagne-du-hall) en combat ordinaire avant progression.
+
 **Campagne locale :** Jouer → Nouvelle traversée → Hall. Le Porteur de Plateau
 et la Sentinelle du Seuil sont des résidents ordinaires. Le [Veilleur](090-veilleur-du-hall.md)
 les accompagne au besoin ; jamais seul. Les niveaux de campagne sont tirés à

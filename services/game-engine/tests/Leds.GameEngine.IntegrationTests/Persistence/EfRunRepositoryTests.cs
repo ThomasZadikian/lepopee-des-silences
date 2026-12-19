@@ -1,4 +1,7 @@
 using FluentAssertions;
+using Leds.GameEngine.Application.Events;
+using Leds.GameEngine.Application.IntegrationEvents;
+using System.Text.Json;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Domain.Rooms;
@@ -119,6 +122,56 @@ public sealed class EfRunRepositoryTests : IDisposable
 
         loaded.Should().NotBeNull();
         loaded!.MemoryFragments.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task StartingANewRunQueuesOnlyOwnedVerifiedOldServantChoicesOnce()
+    {
+        var owner = Guid.NewGuid();
+        var legacyHelp = await AddClosedHallAsync(owner, "help");
+        await _repository.AddAsync(CreateTestRun(), CancellationToken.None);
+        (await _context.OutboxMessages.ToListAsync()).Should().BeEmpty();
+
+        var legacyReport = await AddClosedHallAsync(owner, "report");
+        var oldAsk = await AddClosedHallAsync(owner, "ask");
+        var currentHelp = await AddClosedHallAsync(owner, "help", HallCrackedTrayEffects.Help);
+        var next = CreateTestRun(owner);
+        await _repository.AddAsync(next, CancellationToken.None);
+        next.Abandon(DateTimeOffset.UtcNow);
+        await _repository.UpdateAsync(next, CancellationToken.None);
+        await _repository.AddAsync(CreateTestRun(owner), CancellationToken.None);
+
+        var rows = await _context.OutboxMessages.AsNoTracking().ToListAsync();
+        rows.Should().HaveCount(2).And.OnlyContain(row => row.Type == nameof(ServantRelationshipFactIntegrationEvent));
+        rows.Select(row => row.Id).Should().BeEquivalentTo(new[] { legacyHelp.NodeId, legacyReport.NodeId });
+        rows.Select(row => row.Id).Should().NotContain(oldAsk.NodeId).And.NotContain(currentHelp.NodeId);
+        foreach (var row in rows)
+        {
+            var fact = JsonSerializer.Deserialize<ServantRelationshipFactIntegrationEvent>(row.PayloadJson)!;
+            var expected = row.Id == legacyHelp.NodeId ? legacyHelp : legacyReport;
+            fact.PlayerId.Should().Be(owner);
+            fact.RunId.Should().Be(expected.RunId);
+            fact.Choice.Should().Be(expected.Choice);
+            fact.OccurredAtUtc.Should().BeNull();
+            fact.SourceRunStartedAtUtc.Should().NotBeNull();
+            fact.LegacyNodeId.Should().Be(row.Id);
+        }
+
+        async Task<(Guid RunId, Guid NodeId, string Choice)> AddClosedHallAsync(Guid playerId, string choice, string? marker = null)
+        {
+            var choiceNode = MapNode.Create(NodeEventType.Memory, 0, HallCrackedTray.NodeKey, 0, 0, []);
+            var room = Room.Create(0, RoomType.Memory, "Test Room", bossProfile: null, nodes: [choiceNode]);
+            room.AttachCatalogBinding(new(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+            var run = Run.StartNew(playerId, "legacy-hall", Room.InfiniteWayLayout, "1.0", room, DateTimeOffset.UtcNow,
+                emotionalAffinityMatrix: Leds.GameEngine.IntegrationTests.Common.TestEmotionalAffinityMatrix.Create());
+            run.SelectNode(choiceNode.Id.Value);
+            run.ResolveCurrentEvent();
+            choiceNode.ChooseEventOption(choice);
+            if (marker is not null) run.AddMemoryFragment(marker);
+            run.Abandon(DateTimeOffset.UtcNow);
+            await _repository.AddAsync(run, CancellationToken.None);
+            return (run.Id.Value, choiceNode.Id.Value, choice);
+        }
     }
 
     [Fact]

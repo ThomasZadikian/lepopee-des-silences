@@ -1,6 +1,7 @@
 import type { NodeDto } from '../runs/types/runTypes';
 import { HALL_VANISHING_POINT } from './hallPerspective';
 
+export const HALL_MARBLE_TILE = .70;
 export const HALL_CAMERA = { height: 5.05, depth: 14.2, fov: 42 } as const;
 export const HALL_FLOOR_Y = .045; // just above the highest rug inlay
 export const HALL_STAIR_FOOT = -9.14;
@@ -12,6 +13,7 @@ export type HallFloorPoint = {
   z: number;
   parents: readonly string[];
   exit: boolean;
+  exitLane?: number;
   rest?: true;
 };
 
@@ -26,7 +28,7 @@ export function hallFloorLayout(nodes: readonly Pick<NodeDto, 'id' | 'row' | 'la
     rows.set(n.row, row);
   }
   const last = Math.max(0, ...nodes.filter(n => n.type !== 'Exit').map(n => n.row));
-  const result: HallFloorPoint[] = [{ id: 'start', row: -1, x: 0, z: 4.85, parents: [], exit: false }];
+  const result: HallFloorPoint[] = [{ id: 'start', row: -1, x: 0, z: 5.10, parents: [], exit: false }];
   for (const [row, children] of [...rows.entries()].sort(([a], [b]) => a - b)) {
     const ordinary = children.filter(n => n.type !== 'Exit').sort((a, b) => a.lane - b.lane);
     const doors = children.filter(n => n.type === 'Exit').sort((a, b) => a.lane - b.lane);
@@ -35,14 +37,17 @@ export function hallFloorLayout(nodes: readonly Pick<NodeDto, 'id' | 'row' | 'la
     const [nearX, nearZ] = lanes[lower]!;
     const [farX, farZ] = lanes[Math.min(4, lower + 1)]!;
     const part = Math.max(0, Math.min(1, lane - lower));
+    // A wide fork needs breathing room even when it lands on a narrow display row.
+    const halfWidth = Math.max(nearX + part * (farX - nearX), ordinary.length >= 8 ? 4.12 : 0);
+    const depth = last >= 7 ? 3.08 - (10.91 * row / last) : nearZ + part * (farZ - nearZ);
     ordinary.forEach((n, slot) => result.push({
-      id: n.id, row, x: ordinary.length === 1 ? 0 : (2 * slot / (ordinary.length - 1) - 1) * (nearX + part * (farX - nearX)),
-      z: nearZ + part * (farZ - nearZ), parents: n.parentNodeIds.length ? n.parentNodeIds : ['start'], exit: false,
+      id: n.id, row, x: ordinary.length === 1 ? 0 : (2 * slot / (ordinary.length - 1) - 1) * halfWidth,
+      z: depth, parents: n.parentNodeIds.length ? n.parentNodeIds : ['start'], exit: false,
       ...(n.type === 'Rest' && { rest: true as const }),
     }));
     doors.forEach((n, slot) => result.push({
       id: n.id, row, x: (slot - (doors.length - 1) / 2) * 2.7, z: HALL_STAIR_FOOT,
-      parents: n.parentNodeIds.length ? n.parentNodeIds : ['start'], exit: true,
+      parents: n.parentNodeIds.length ? n.parentNodeIds : ['start'], exit: true, exitLane: n.lane,
     }));
   }
   return result;

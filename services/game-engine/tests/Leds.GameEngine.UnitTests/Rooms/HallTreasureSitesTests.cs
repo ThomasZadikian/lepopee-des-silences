@@ -43,6 +43,34 @@ public sealed class HallTreasureSitesTests
         run.VisibleHallTreasureNodeIds().Should().NotContain(first);
     }
 
+    [Fact]
+    public void ANewCampaignRestTreasureBecomesClaimableOnlyAfterItsEventAndOnlyOnce()
+    {
+        var rest = MapNode.Create(NodeEventType.Rest, 0, "standard", 0, 0, []);
+        var combat = MapNode.Create(NodeEventType.Combat, 0, "standard", 1, 0, [rest.Id]);
+        var portal = MapNode.Create(NodeEventType.Exit, 0, "exit", 2, 0, [combat.Id]);
+        var room = Room.Create(0, RoomType.Threshold, "Threshold", null, [rest, combat, portal]);
+        room.AttachCatalogBinding(new CatalogRoomBinding(Room.PalierCatalogKey, "Palier", null, null, null, null, null, false));
+        var run = Run.StartNew(Guid.NewGuid(), "palace-test", Room.InfiniteWayLayout, "matrix-test",
+            room, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+
+        run.VisibleHallTreasureNodeIds().Should().BeEmpty("old non-Hall rooms are not retrospectively seeded");
+        room.SeedCampaignTreasureSites();
+        run.VisibleHallTreasureNodeIds().Should().BeEquivalentTo([rest.Id, combat.Id]);
+        run.CanClaimHallTreasure(rest.Id).Should().BeFalse();
+        run.SelectNode(rest.Id.Value);
+        run.ResolveCurrentRest();
+        run.CanClaimHallTreasure(rest.Id).Should().BeFalse("the player has not returned to exploration");
+        run.ProgressCurrentRoom();
+
+        run.CanClaimHallTreasure(rest.Id).Should().BeTrue();
+        run.ClaimHallTreasure(rest.Id);
+        room.SeedCampaignTreasureSites();
+        run.CanClaimHallTreasure(rest.Id).Should().BeFalse();
+        room.TreasureStates[rest.Id.Value].Should().Be(HallTreasureState.Claimed);
+        run.VisibleHallTreasureNodeIds().Should().ContainSingle().Which.Should().Be(combat.Id);
+    }
+
     private static Run CreateHallRun(RoomId id, IEnumerable<MapNode> nodes, RunMode mode = RunMode.Normal,
         NodeId? currentNode = null, IReadOnlyDictionary<Guid, HallTreasureState>? states = null)
     {

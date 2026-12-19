@@ -96,31 +96,3 @@ export function createCharacterSpriteArt(onReady: () => void) {
     },
   };
 }
-
-/** A miniature stays procedural while its image loads or if it can't be loaded. */
-export function mountSpriteMiniature(art: ReturnType<typeof createCharacterSpriteArt> | undefined,
-  model: Group, figure: string, height: number, view: SpriteView) {
-  const sprite = art?.make(figure, height, view);
-  if (!sprite) return { root: model, refresh: () => {} };
-  const root = new Group();
-  root.name = model.name;
-  root.userData.spriteMiniature = figure;
-  root.add(model, sprite.card);
-  const refresh = () => {
-    model.visible = !sprite.ready();
-    sprite.card.visible = !model.visible;
-  };
-  refresh();
-  return { root, refresh };
-}
-
-/** The Hall clones cached medallion templates. Update each clone's visibility too. */
-export function refreshSpriteMiniatures(root: Group, art: ReturnType<typeof createCharacterSpriteArt>) {
-  root.traverse(node => {
-    const figure = node.userData.spriteMiniature;
-    if (typeof figure !== 'string' || node.children.length !== 2) return;
-    const ready = art.ready(figure);
-    node.children[0]!.visible = !ready;
-    node.children[1]!.visible = ready;
-  });
-}

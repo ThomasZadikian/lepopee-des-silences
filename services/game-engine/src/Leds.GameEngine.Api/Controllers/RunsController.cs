@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Runs.Palace;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs;
 using Leds.GameEngine.Application.Runs.EntranceMerchant;
@@ -104,6 +105,16 @@ public sealed class RunsController : ControllerBase
         var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(subject, out var playerId)) return Unauthorized();
         return Ok(await _sender.Send(new OpenEntranceMerchantCommand(runId, roomId, playerId), cancellationToken));
+    }
+
+    [Authorize]
+    [HttpPost("{runId:guid}/palace/interactions")]
+    public async Task<ActionResult<RunDto>> ResolvePalaceInteraction(
+        Guid runId, [FromBody] PalaceDecision decision, CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId)) return Unauthorized();
+        return Ok(await _sender.Send(new ResolvePalace(runId, playerId, decision), cancellationToken));
     }
 
     [Authorize]

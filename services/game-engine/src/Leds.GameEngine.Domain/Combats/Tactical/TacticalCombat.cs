@@ -438,7 +438,7 @@ public sealed partial class TacticalCombat : ICombatContext
             * WatcherIncomingMultiplier(combatant) * ButlerIncomingMultiplier(combatant) * MinaCombatKit.IncomingDamageMultiplier(combatant) * ManeTalents.IncomingDamageMultiplier(combatant),
             WatcherProtector(combatant) is not null || ManeTalents.Effect(combatant, ManeTalents.Soothing) is not null ? SharePeriodicDamage : null,
             status => status.FirstStackSourceId is { } sourceId && AllCombatants.FirstOrDefault(unit => unit.Id.Value == sourceId) is { } source
-                ? ButlerOutgoingMultiplier(source) : 1m);
+                ? ButlerOutgoingMultiplier(source) * HallCrackedTrayDamageMultiplier(source, combatant) : 1m);
 
         int SharePeriodicDamage(CombatStatusEffect effect, int incoming)
         {
@@ -901,7 +901,10 @@ public sealed partial class TacticalCombat : ICombatContext
         IReadOnlyDictionary<Guid, (IReadOnlyCollection<CombatantSkill> Skills, int Points)>? heroKits = null,
         bool talentTechniquesOnly = false,
         bool turnOrderReversed = false,
-        bool turnOrderLocked = false)
+        bool turnOrderLocked = false,
+        bool crackedTrayHelp = false,
+        bool crackedTrayWatch = false,
+        bool crackedTrayReport = false)
     {
         if (allies.Count == 0)
             throw new DomainException("A tactical combat requires at least one ally.");
@@ -981,6 +984,7 @@ public sealed partial class TacticalCombat : ICombatContext
         }
         if (combat.PorteurTalentProgression.Points > 0 || heroKits?.Count > 0)
             combat.RebuildInitiativeOrder();
+        combat.ApplyHallCrackedTrayPreparation(crackedTrayHelp, crackedTrayWatch, crackedTrayReport);
         combat.BeginActiveActivation();
         return combat;
     }

@@ -31,6 +31,8 @@ public sealed class ConsumeRunOutcomeCommandHandler
             token => ApplyAsync(request, now, token), cancellationToken);
     }
 
+    private sealed record PalaceMemory(Guid RunId, Guid PlayerId, string Theme);
+
     private async Task<ConsumeRunOutcomeResponse> ApplyAsync(
         ConsumeRunOutcomeCommand request,
         DateTimeOffset now,
@@ -54,6 +56,65 @@ public sealed class ConsumeRunOutcomeCommandHandler
             var credit = System.Text.Json.JsonSerializer.Deserialize<HallTreasurePalaceShardPayload>(request.PayloadJson);
             return await ApplyPalaceShardsAsync(request, credit?.NodeId, credit?.PlayerId,
                 credit?.Amount, now, cancellationToken);
+        }
+
+        if (request.EventType == "ServantPalierPalaceShardsIntegrationEvent")
+        {
+            var credit = System.Text.Json.JsonSerializer.Deserialize<ServantPalierShardPayload>(request.PayloadJson);
+            if (request.EventVersion != "v1" || credit?.Amount is not (25 or 50))
+                return new(false, "Invalid servant payout.");
+            return await ApplyPalaceShardsAsync(request, credit.RunId, credit.PlayerId, credit.Amount, now, cancellationToken);
+        }
+
+        if (request.EventType == "ServantRelationshipFactIntegrationEvent")
+        {
+            var fact = System.Text.Json.JsonSerializer.Deserialize<ServantRelationshipPayload>(request.PayloadJson);
+            if (request.EventVersion != "v1" || fact is null || fact.RunId == Guid.Empty || fact.PlayerId == Guid.Empty
+                || fact.Choice is not ("help" or "report"))
+                return new(false, "Invalid servant relationship fact.");
+
+            var historical = fact.LegacyNodeId.HasValue;
+            if (historical && (fact.LegacyNodeId != request.EventId || fact.LegacyNodeId == Guid.Empty
+                    || fact.OccurredAtUtc.HasValue || !HasTimestamp(fact.SourceRunStartedAtUtc))
+                || !historical && (!HasTimestamp(fact.OccurredAtUtc) || fact.SourceRunStartedAtUtc.HasValue))
+                return new(false, "Invalid servant relationship chronology.");
+            var id = new PlayerId(fact.PlayerId);
+            var owner = await _processedEvents.LockPlayerAsync(id, cancellationToken)
+                ? await _profileRepository.GetByIdAsync(id, cancellationToken) : null;
+            if (owner is null) return new(false, "Player not found.");
+
+            var key = ServantRelationshipHistory.BuildKey(fact.RunId, fact.Choice);
+            if (!owner.HasPermanentUnlock(key))
+            {
+                var unlockType = historical ? ServantRelationshipHistory.HistoricalUnlockType
+                    : ServantRelationshipHistory.UnlockType;
+                var chronology = (fact.OccurredAtUtc ?? fact.SourceRunStartedAtUtc)!.Value.ToUniversalTime();
+                owner.GrantPermanentUnlock(key, unlockType, fact.RunId, chronology);
+                owner.Touch(now);
+                await _profileRepository.SaveAsync(owner, cancellationToken);
+            }
+            return new(true, null);
+        }
+
+        if (request.EventType == "PalaceMemoryIntegrationEvent")
+        {
+            var memory = System.Text.Json.JsonSerializer.Deserialize<PalaceMemory>(request.PayloadJson);
+            if (request.EventVersion != "v1" || memory is null || memory.RunId == Guid.Empty ||
+                memory.PlayerId == Guid.Empty || memory.Theme is not ("ordinaire" or "deuil" or "fete" or
+                    "melancolique" or "hostile" or "assoupi" or "curieux" or "bienveillant" or "oublie"))
+                return new ConsumeRunOutcomeResponse(false, "Invalid palace memory.");
+            var id = new PlayerId(memory.PlayerId);
+            var owner = await _processedEvents.LockPlayerAsync(id, cancellationToken)
+                ? await _profileRepository.GetByIdAsync(id, cancellationToken) : null;
+            if (owner is null) return new ConsumeRunOutcomeResponse(false, "Player not found.");
+            var key = $"memory.{memory.Theme}.1";
+            if (!owner.HasPermanentUnlock(key))
+            {
+                owner.GrantPermanentUnlock(key, "PalaceMemory", memory.RunId, now);
+                owner.Touch(now);
+                await _profileRepository.SaveAsync(owner, cancellationToken);
+            }
+            return new ConsumeRunOutcomeResponse(true, null);
         }
 
         var payload = System.Text.Json.JsonSerializer.Deserialize<RunOutcomePayload>(request.PayloadJson);
@@ -116,6 +177,10 @@ public sealed class ConsumeRunOutcomeCommandHandler
         return new(true, null);
     }
 
+    private static bool HasTimestamp(DateTimeOffset? timestamp) => timestamp.HasValue && timestamp.Value != default;
+    private sealed record ServantRelationshipPayload(Guid RunId, Guid PlayerId, string Choice, DateTimeOffset? OccurredAtUtc,
+        DateTimeOffset? SourceRunStartedAtUtc, Guid? LegacyNodeId);
+    private sealed record ServantPalierShardPayload(Guid RunId, Guid PlayerId, int Amount);
     private sealed record HallTreasurePalaceShardPayload(Guid NodeId, Guid PlayerId, int Amount);
     private sealed record MerchantSalePalaceShardPayload(Guid OfferId, Guid PlayerId, int Amount);
     private sealed record CombatPalaceShardPayload(Guid CombatId, Guid PlayerId, int Amount);

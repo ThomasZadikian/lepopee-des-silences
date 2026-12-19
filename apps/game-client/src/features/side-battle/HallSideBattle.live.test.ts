@@ -352,13 +352,13 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
-  it('keeps native Garde on the general page but puts magical protection in Techniques', async () => {
+  it('hides both native Garde keys without hiding protection techniques', async () => {
     const {view, commands} = liveSetup();
     commands.value = [...commands.value,
-      command({
-        key: 'skill:action.basic.guard', label: 'Garde', description: 'Posture défensive physique',
+      ...['skill:action.basic.guard', 'skill:skill.basic.guard'].map(key => command({
+        key, label: 'Garde', description: 'Posture défensive physique',
         action: 'cover', needsTarget: false, targetIds: [ally], unavailableTargetIds: [],
-      }),
+      })),
       command({
         key: 'skill:skill.temp.construction-ephemere', label: 'Construction éphémère',
         description: 'Érige une garde provisoire par la magie.', action: 'cover',
@@ -367,10 +367,8 @@ describe('combat de profil dans une traversée', () => {
     ];
     await flushPromises();
 
-    expect(view.get('[data-action-key="skill:action.basic.guard"]').text()).toBe('Garde');
+    expect(buttons(view, 'Garde')).toBeUndefined();
     expect(buttons(view, 'Construction éphémère')).toBeUndefined();
-    await buttons(view, 'Garde').trigger('click');
-    expect(bindings.apply).toHaveBeenLastCalledWith('skill:action.basic.guard', undefined, false);
 
     await buttons(view, 'Techniques').trigger('click');
     expect(buttons(view, 'Garde')).toBeUndefined();
@@ -403,8 +401,8 @@ describe('combat de profil dans une traversée', () => {
     entranceStartedAt.value = 12;
     await flushPromises();
     expect(view.get('dialog').attributes('data-entering')).toBe('true');
-    expect(view.get('.opening-heading').text()).toContain('Hall réel');
-    expect(view.findAll('[data-side=enemy] [data-opening-unit]')).toHaveLength(2);
+    expect(view.get('.legend').text()).toContain('Hall réel');
+    expect(view.get('.encounter-intro').attributes('data-mode')).toBe('ink');
     expect(view.find('.turn-menu').exists()).toBe(false);
     expect(view.findAll('.silhouette.arriving')).toHaveLength(3);
     await view.get('dialog').trigger('keydown', { key: '4' });
@@ -417,7 +415,7 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
-  it('shows only the highest rarity portrait after the static face-off', async () => {
+  it('pairs the highest rarity enemy with the hero in a single face-off', async () => {
     const {view, battle, presenting, openingPhase} = liveSetup();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => ({
       ...fighter, level: 2, rarity: fighter.id === front ? 'Legendary' : 'Common',
@@ -426,12 +424,12 @@ describe('combat de profil dans une traversée', () => {
     await flushPromises();
 
     expect(view.get('.encounter-intro').attributes('data-opening-phase')).toBe('faceoff');
-    expect(view.findAll('[data-opening-unit]')).toHaveLength(3);
+    expect(view.findAll('[data-opening-unit]').map(el => el.attributes('data-opening-unit'))).toEqual([ally, front]);
     openingPhase.value = 'rarity';
     await flushPromises();
 
     expect(view.get('.encounter-intro').attributes('data-featured')).toBe('legendary');
-    expect(view.get('.opening-focus-copy').text()).toContain('Présence légendaire');
+    expect(view.get('.legend').text()).toContain('Légendaire');
     expect(view.findAll('.silhouette.arriving')).toHaveLength(0);
     expect(view.find('.turn-menu').exists()).toBe(false);
     await view.get('[data-skip-entrance]').trigger('click');
@@ -588,6 +586,23 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
+  it('hides native Garde from enemy menus without hiding other choices', async () => {
+    const {view, battle, enemyPreview} = liveSetup();
+    battle.value = { ...battle.value, cursor: 1 };
+    enemyPreview.value = { actorId: front, label: 'Assise de pierre', category: 'Compétences',
+      options: ['Garde', 'Assise de pierre'], phase: 'locked', cursor: 1 };
+    await flushPromises();
+
+    expect(view.findAll('.enemy-options li')).toHaveLength(1);
+    expect(view.get('.enemy-options .locked').text()).toContain('Assise de pierre');
+
+    enemyPreview.value = { actorId: front, label: 'Garde', category: 'Garde',
+      options: [], phase: 'cast' };
+    await flushPromises();
+    expect(view.get('.turn-menu').text()).not.toContain('Garde');
+    view.unmount();
+  });
+
   it('shows the server’s enemy decision and hands a terminal encounter back to the run', async () => {
     const {view, battle, enemyPreview, enemyThreats, terminal} = liveSetup();
     battle.value = { ...battle.value, cursor: 1 };
@@ -691,7 +706,7 @@ describe('combat de profil dans une traversée', () => {
     poseCue.value = { actor: ally, target: front, action: 'strike', motion: 'fist', message: 'Élise · frappe' };
     await flushPromises();
     expect(sprite.attributes('style')).toBe(home);
-    expect(view.get('[data-motion="fist"]').classes()).not.toContain('animated');
+    expect(view.find('[data-motion="fist"]').exists()).toBe(false);
     impactFeedback.value = { id: 1, actorId: front, label: 'Charge', targets: [
       { targetId: front, labels: [{ kind: 'damage', text: '−8 PV' }] },
       { targetId: ally, labels: [{ kind: 'heal', text: '+3 PV' }] },
@@ -747,7 +762,7 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
-  it('marks a reduced-motion interception on the Porteur, then gives the counter its own cue', async () => {
+  it('keeps reduced-motion interception on the Porteur and clears it when the counter starts', async () => {
     const {view, battle, poseCue, impactFeedback} = liveSetup();
     battle.value = { ...battle.value, fighters: [...battle.value.fighters,
       { ...makeBattleFixture().fighters[1]!, id: companion, name: 'Mina', side: 'ally' }] };
@@ -760,14 +775,14 @@ describe('combat de profil dans une traversée', () => {
     ] };
     await flushPromises();
     expect(view.get('.interposition-trace[data-motion="guard"]').classes()).not.toContain('animated');
-    expect(view.get('[data-motion="sword"]').exists()).toBe(true);
+    expect(view.find('[data-motion="sword"]').exists()).toBe(false);
     expect(view.get(`[data-impact-target="${ally}"] .status`).text()).toBe('Interception');
     expect(view.find(`[data-impact-target="${companion}"]`).exists()).toBe(false);
     expect(position.attributes('style')).toBe(before);
     poseCue.value = { actor: ally, target: front, message: 'Riposte', action: 'strike', motion: 'riposte', interpose };
     await flushPromises();
     expect(view.find('.interposition-trace').exists()).toBe(false);
-    expect(view.get('[data-motion="riposte"]').classes()).not.toContain('animated');
+    expect(view.find('[data-motion="riposte"]').exists()).toBe(false);
     view.unmount();
   });
 

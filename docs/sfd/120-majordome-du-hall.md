@@ -1,5 +1,7 @@
 # SFD 120 · Le Majordome du Hall
 
+Les valeurs de base suivent les [coefficients de groupe du Hall](030-combat.md#groupes-de-campagne-du-hall) en combat ordinaire avant progression.
+
 Chaque traversée normale du Hall du Palais réserve une des cinq profondeurs de combat au Majordome. Le tirage dépend de la run et du Hall visité, pas du nœud choisi : tous les chemins rencontrent le Majordome exactement une fois s’ils atteignent la sortie. Les autres combats conservent leur tirage ordinaire. Le Majordome est **Rare**, pas un boss ; ses deux Porteurs de Plateau initiaux sont communs, au niveau du Majordome moins 2 (minimum 1). La figurine de chaque nœud représente l’ennemi le plus rare de sa rencontre réelle ; en cas d’égalité, le premier dans la formation est retenu.
 
 ## Profil et techniques
@@ -9,7 +11,7 @@ Déni, rang Arrière. Statistiques avant progression : 145 PV, 19/17 en attaque/
 | Niveau | Déblocage |
 | --- | --- |
 | 1 | **Révérence** : chaque allié vivant, Majordome compris, récupère 5 % de ses PV max et inflige +15 % de dégâts pendant 3 tours. 15 mana, recharge 4 tours. |
-| 2 | Révérence ajoute un impact magique d’Effroi de puissance 16 sur chaque héros. |
+| 2 | Révérence ajoute un impact magique d’Effroi de puissance 8 sur chaque héros. |
 | 3 | Chaque autre allié vivant retire 15 points au modificateur de dégâts subis du Majordome. Chaque mort alliée lui ajoute 5 points jusqu’à la fin du combat ; une mort sous Révérence lui donne aussi +5 % à ses attaques physique et magique. Les effets de mort se cumulent. |
 | 4 | **Appel du Hall** : remplit jusqu’à deux places libres, sans dépasser trois ennemis vivants. Les renforts sont des Porteurs de Plateau communs, niveau du Majordome moins 1 (minimum 1). 0 mana, recharge 4 tours. |
 | 5 | Le Majordome reste à l’Arrière tant qu’un autre allié vit. S’il a avancé alors qu’il était seul, un renfort le fait revenir à l’Arrière. |

@@ -26,19 +26,28 @@ import LawArrivalCard from '../features/palace-laws/LawArrivalCard.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
 import RunRoomModifiers from '../features/runs/components/RunRoomModifiers.vue';
-import { hallSpiralCoverMs, hallSpiralRevealMs } from '../features/infinite-way/hallCombatSpiralTiming';
+import { hallSpiralCoverMs, hallSpiralRevealMs, returnCoverMs, returnRevealMs, returnGate } from '../features/infinite-way/hallCombatSpiralTiming';
 import HallCombatHandoff from '../features/infinite-way/HallCombatHandoff.vue';
 import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
+import { PALIER_ROOM_KEY } from '../features/infinite-way/palierRoomKey';
+import PalierArrivalCinematic from '../features/infinite-way/PalierArrivalCinematic.vue';
+import PalierArrivalDialogue from '../features/infinite-way/PalierArrivalDialogue.vue';
+import MapDisclosure from '../features/infinite-way/MapDisclosure.vue';
 import NocturneRunDock from '../features/infinite-way/NocturneRunDock.vue';
 import { runInspectionHero } from '../features/runs/runInspectionHero';
+import { usePalaceHorizon } from '../features/infinite-way/palaceHorizon';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
+import { HALL_SERVANT_PROFILE, type HallServantReportStage } from '../features/infinite-way/hallServant';
+import HallServantEvent from '../features/infinite-way/servant/HallServantEvent.vue';
+import PalaceRelationshipsPanel from '../features/infinite-way/servant/PalaceRelationshipsPanel.vue';
+import { servantRelationship } from '../features/infinite-way/servant/palaceRelationships';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
 import { resolveRoomClimateDisplay, type RoomClimateDisplay } from '../features/room-climate/roomClimateDisplay';
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
-import { chooseHallTreasureHero, type HallTreasureHero } from '../features/runs/components/hallTreasureScenes';
+import PalaceEcho from '../features/infinite-way/palace/PalaceEcho.vue';
 import DialogueHistoryButton from '../features/dialogue/DialogueHistoryButton.vue';
 import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import PalaceMenuScreen from '../shared/components/PalaceMenuScreen.vue';
@@ -53,10 +62,12 @@ import NodeOverlay from '../shared/components/NodeOverlay.vue';
 const route = useRoute();
 const router = useRouter();
 const runStore = useRunStore();
+const previousView = usePalaceHorizon(() => runStore.currentRun);
 providePalaceDialogueHistory(computed(() => runStore.currentRun?.id ?? null));
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(allowsPalaceCinematic());
 const roomPassage = ref<'pending' | 'playing' | 'duel' | null>(null);
+const palierArrival = ref<'after-door' | 'cinematic' | 'dialogue' | null>(null);
 const hallExitIntro = ref<'pending' | 'playing' | null>(null);
 type HallDuelOutro = {
   status: 'playing' | 'confirming' | 'retry';
@@ -67,14 +78,14 @@ type HallDuelOutro = {
 };
 const hallDuelOutro = shallowRef<HallDuelOutro | null>(null);
 const hallDuelRetry = ref<HTMLButtonElement>();
+const treasureSceneCast = ['character.player.self', 'character.mina', 'character.thomas', 'character.mane'] as const;
 type TreasureScene = { status: 'entering' }
-  | { status: 'playing'; hero: HallTreasureHero; amount: number }
-  | { status: 'collected'; amount: number };
+  | { status: 'playing' | 'collected'; amount: number };
 const treasureScene = ref<TreasureScene | null>(null);
 const motionForPassage = () => graphMotion.value
   && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 watch(graphMotion, (enabled) => {
-  if (!enabled && (roomPassage.value === 'playing' || roomPassage.value === 'duel')) roomPassage.value = null;
+  if (!enabled && (roomPassage.value === 'playing' || roomPassage.value === 'duel')) finishRoomPassage();
   if (!enabled && restScene.value === 'playing') void finishRestScene();
   if (!enabled && treasureScene.value?.status === 'playing') void finishTreasureScene();
   if (!enabled) {
@@ -87,7 +98,7 @@ const hallEncounterPreviews = ref<HallEncounterPreviewsResponse>();
 watch(() => runStore.currentRun?.currentRoom.id, async (roomId, _, onCleanup) => {
   hallEncounterPreviews.value = undefined;
   const run = runStore.currentRun;
-  if (!roomId || !run || run.mode !== 'Normal' || run.currentRoom.catalogRoomKey !== HALL_ROOM_KEY || !getAccessToken()) return;
+  if (!roomId || !normalAuthoredRoom(run) || !getAccessToken()) return;
   let active = true;
   onCleanup(() => { active = false; });
   try {
@@ -120,7 +131,9 @@ async function loadDevToolsAccess() {
     devToolsAuthorized.value = false;
   }
 }
-type Handoff = { direction: 'entry' | 'return'; frame: 'cover' | 'reveal'; covered: boolean; runId: string; roomId: string };
+let waitingMap: ReturnType<typeof returnGate> | undefined;
+function onMapPresented(id: string) { waitingMap?.present(id); }
+type Handoff = { rarity?: string; direction: 'entry' | 'return'; frame: 'cover' | 'reveal'; covered: boolean; runId: string; roomId: string };
 const handoff = ref<Handoff | null>(null);
 const spiralTiming = { '--spiral-cover': `${hallSpiralCoverMs}ms`, '--spiral-reveal': `${hallSpiralRevealMs}ms` };
 const spiralCovering = computed(() => handoff.value?.direction === 'entry' && handoff.value.frame === 'cover');
@@ -130,6 +143,8 @@ const rewardSurface = ref<HTMLElement>();
 
 function clearHandoff() {
   clearTimeout(handoffTimer);
+  waitingMap?.cancel();
+  waitingMap = undefined;
   handoff.value = null;
 }
 function startHandoff(direction: Handoff['direction'], run: RunDto) {
@@ -149,12 +164,16 @@ function revealHandoff(passage: Handoff) {
     || runStore.currentRoom?.id !== passage.roomId) { clearHandoff(); return; }
   passage.frame = 'reveal';
   clearTimeout(handoffTimer);
-  handoffTimer = setTimeout(clearHandoff, passage.direction === 'entry' ? hallSpiralRevealMs + 24 : 360);
+  handoffTimer = setTimeout(clearHandoff, passage.direction === 'entry' ? hallSpiralRevealMs + 24 : returnRevealMs + 24);
 }
 function normalHall(run: RunDto | null | undefined): run is RunDto {
   return run?.mode === 'Normal' && run.currentRoom.catalogRoomKey === HALL_ROOM_KEY;
 }
-// Pause only a confirmed, non-interactive rest in the normal Hall. The server
+function normalAuthoredRoom(run: RunDto | null | undefined): run is RunDto {
+  return run?.mode === 'Normal' && (run.currentRoom.catalogRoomKey === HALL_ROOM_KEY
+    || run.currentRoom.catalogRoomKey === PALIER_ROOM_KEY);
+}
+// Pause only a confirmed, non-interactive rest in an authored room. The server
 // has already recorded the recovery before the film starts; finishing only
 // returns the resolved node to exploration.
 type RestScene = 'entering' | 'playing' | 'returning' | 'retry';
@@ -187,7 +206,7 @@ const restRetry = ref<HTMLButtonElement>();
 const restOutcomeKey = computed(() => {
   const run = runStore.currentRun;
   const outcome = runStore.lastOutcome;
-  if (!normalHall(run) || run.currentRoom.state !== 'NodeResolved'
+  if (!normalAuthoredRoom(run) || run.currentRoom.state !== 'NodeResolved'
     || runStore.gameplayPhase !== 'EventOutcome' || outcome?.resolutionKind !== 'RestResolved'
     || isChoiceOutcome(outcome)) return null;
   return `${run.id}:${run.currentRoom.id}:${outcome.nodeId}`;
@@ -251,7 +270,7 @@ async function restAtHallExit() {
   else await finishRestScene();
 }
 
-async function enterHallRest(nodeId: string, from: RunDto) {
+async function enterCampRest(nodeId: string, from: RunDto) {
   const routeId = route.params.runId;
   restScene.value = 'entering';
   await Promise.all([runStore.enterNode(nodeId), startSceneFade()]);
@@ -266,15 +285,15 @@ async function enterHallRest(nodeId: string, from: RunDto) {
 }
 
 async function handleNodeEnter(nodeId: string) {
-  if (runStore.isLoading || spiralCovering.value || restScene.value || treasureScene.value) return;
+  if (runStore.isLoading || spiralCovering.value || restScene.value || treasureScene.value || palierArrival.value) return;
   const from = runStore.currentRun;
   // The graph has already moved to the selected node. This only bridges the
   // two renderers at that boundary, never submits a second request.
   const node = from?.currentRoom.availableNodes.find(node => node.id === nodeId);
-  if (normalHall(from) && node?.type === 'Rest') return enterHallRest(nodeId, from);
-  const passage = normalHall(from) && node?.type === 'Combat' && motionForPassage()
+  if (normalAuthoredRoom(from) && node?.type === 'Rest') return enterCampRest(nodeId, from);
+  const passage = normalAuthoredRoom(from) && node && ['Combat', 'Rare', 'Elite', 'RoomBoss', 'FinalBoss'].includes(node.type) && motionForPassage()
     ? startHandoff('entry', from) : null;
-  // Fetch the arena while the room winds in, rather than after it disappears.
+  if (passage) passage.rarity = hallEncounterPreviews.value?.previews.find(item => item.nodeId === nodeId)?.rarity?.toLowerCase();
   if (passage) void loadHallSideBattle().catch(() => { /* The async component owns its normal error path. */ });
   try {
     await runStore.enterNode(nodeId);
@@ -296,23 +315,33 @@ async function finishSideCombat(status: 'Completed' | 'Failed' | 'Escaped') {
     return;
   }
   if (status === 'Failed') { await runStore.handleCombatFailed(); return; }
-  if (status === 'Escaped') { await runStore.handleCombatEscaped(); return; }
+  if (handoff.value?.direction === 'return') return;
   const routeId = route.params.runId;
-  const passage = normalHall(from) && motionForPassage() ? startHandoff('return', from) : null;
+  const passage = normalAuthoredRoom(from) && motionForPassage() ? startHandoff('return', from) : null;
+  let armed = false;
   try {
-    await runStore.handleCombatCompleted();
+    if (passage) {
+      waitingMap = returnGate(passage.roomId, () => revealHandoff(passage));
+      await new Promise(resolve => setTimeout(resolve, returnCoverMs));
+      if (route.params.runId !== routeId || runStore.currentRun?.id !== passage.runId) return;
+    }
+    if (status === 'Escaped') await runStore.handleCombatEscaped();
+    else await runStore.handleCombatCompleted();
     await nextTick();
-    const sameRoom = normalHall(from) && route.params.runId === routeId && !runStore.error
+    const sameRoom = normalAuthoredRoom(from) && route.params.runId === routeId && !runStore.error
       && runStore.currentRun?.id === from.id && runStore.currentRoom?.id === from.currentRoom.id;
     if (sameRoom && (isMapPhase.value || runStore.gameplayPhase === 'Reward')) {
       // The board already derives the camera from the server-confirmed node.
       // Let the server put any reward in front of it and restore keyboard focus.
       const surface = runStore.gameplayPhase === 'Reward' ? rewardSurface.value : mapSurface.value;
       surface?.focus({ preventScroll: true });
-      if (passage) revealHandoff(passage);
+      if (passage && handoff.value === passage && waitingMap) {
+        armed = true;
+        waitingMap.confirm();
+      }
     }
   } finally {
-    if (passage && handoff.value === passage && passage.frame === 'cover') clearHandoff();
+    if (!armed && passage && handoff.value === passage && passage.frame === 'cover') clearHandoff();
   }
 }
 
@@ -417,7 +446,7 @@ const chapters = {
   party: { label: 'Équipe', title: 'Vestiaire', pages: ['party', 'statistiques', 'equipement', 'talents'] },
   besace: { label: 'Besace', title: 'La Besace', pages: ['besace'] },
   laws: { label: 'Lois', title: 'Lois du Palais', pages: ['laws'] },
-  journal: { label: 'Journal', title: 'Journal', pages: ['journal', 'aide'] },
+  journal: { label: 'Journal', title: 'Journal', pages: ['journal', 'relations', 'aide'] },
   pause: { label: 'Pause', title: 'Traversée', pages: ['pause', 'options'] },
 } as const;
 type Chapter = keyof typeof chapters;
@@ -425,7 +454,7 @@ type CarnetPage = typeof chapters[Chapter]['pages'][number];
 const pageLabels: Record<CarnetPage, string> = {
   party: 'État de l’équipe', statistiques: 'Statistiques', equipement: 'Équipement', talents: 'Talents',
   besace: 'Besace de traversée', laws: 'Lois & climat', journal: 'Journal de traversée',
-  aide: 'Aide & références', pause: 'Pause', options: 'Options',
+  relations: 'Relations', aide: 'Aide & références', pause: 'Pause', options: 'Options',
 };
 const bookChapter = ref<Chapter | null>(null);
 const atlasOpen = ref(false);
@@ -463,6 +492,9 @@ function openDockPage(page: CarnetPage) {
   if (atlasOpen.value) openChapter('party');
   bookPage.value = page;
 }
+watch(bookPage, page => {
+  if (page === 'relations' && !playerStore.isLoading) void playerStore.loadProfile();
+});
 function closeBook() { atlasOpen.value = false; bookChapter.value = null; }
 function inspectHero(id: string, event: MouseEvent) {
   if (!runStore.currentRun?.party?.members.some(member => member.id === id)) return;
@@ -478,6 +510,30 @@ function openNocturnePage(page: Chapter | 'hall' | 'talents', event: MouseEvent)
     return;
   }
   openChapter(page, event);
+}
+
+function queuePalierArrival(run: RunDto) {
+  if (run.mode !== 'Normal' || run.currentRoom.catalogRoomKey !== PALIER_ROOM_KEY
+    || run.status !== 'Active' || runStore.gameplayPhase !== 'Map') return;
+  roomArrival.value = null;
+  palierArrival.value = motionForPassage() ? 'after-door' : 'cinematic';
+}
+
+function finishRoomPassage() {
+  if (palierArrival.value === 'after-door') palierArrival.value = 'cinematic';
+  roomPassage.value = null;
+}
+
+function finishPalierCinematic() {
+  if (palierArrival.value === 'cinematic') palierArrival.value = 'dialogue';
+}
+
+async function finishPalierDialogue() {
+  if (palierArrival.value !== 'dialogue') return;
+  palierArrival.value = null;
+  await nextTick();
+  if (!roomArrival.value) mapSurface.value?.focus({ preventScroll: true });
+  if (!playerStore.isLoading) void playerStore.loadProfile();
 }
 
 function playHallDuelOutro() {
@@ -505,7 +561,8 @@ async function finishHallDuelOutro() {
   if (!mounted || route.params.runId !== routeId || hallDuelOutro.value !== confirming) return;
   const next = runStore.currentRun;
   if (!runStore.error && next?.id === outro.runId && next.currentRoom.id !== outro.roomId) {
-    // Use the ordinary passage, but leave the arrival announcement on hold until it ends.
+    // Keep the crossing, authored arrival and weather in separate steps.
+    queuePalierArrival(next);
     roomPassage.value = runStore.gameplayPhase === 'Map' && motionForPassage() ? 'duel' : null;
     hallDuelOutro.value = null;
   } else {
@@ -518,7 +575,7 @@ async function finishHallDuelOutro() {
 
 async function handleRoomExit(nodeId: string) {
   const from = runStore.currentRun;
-  if (!from || roomPassage.value || hallExitIntro.value || hallDuelOutro.value || treasureScene.value || restScene.value || runStore.isConfirmingRoomExit) return;
+  if (!from || roomPassage.value || palierArrival.value || hallExitIntro.value || hallDuelOutro.value || treasureScene.value || restScene.value || runStore.isConfirmingRoomExit) return;
   const routeId = route.params.runId;
   const animate = motionForPassage();
   closeBook();
@@ -537,10 +594,11 @@ async function handleRoomExit(nodeId: string) {
       void loadHallSideBattle().catch(() => { /* Keep the component’s normal loading/error path. */ });
       return;
     }
-    if (animate && motionForPassage() && route.params.runId === routeId && !runStore.error
-      && to?.id === from.id && to.status === 'Active' && to.currentRoom.id !== from.currentRoom.id
-      && runStore.gameplayPhase === 'Map') {
-      roomPassage.value = 'playing';
+    if (!runStore.error && to?.id === from.id && to.status === 'Active'
+      && to.currentRoom.id !== from.currentRoom.id && runStore.gameplayPhase === 'Map') {
+      queuePalierArrival(to);
+      if (animate && motionForPassage()) roomPassage.value = 'playing';
+      else if (palierArrival.value === 'after-door') palierArrival.value = 'cinematic';
     }
   } finally {
     if (mounted && route.params.runId === routeId) {
@@ -557,6 +615,37 @@ async function handleRoomExit(nodeId: string) {
 // salle et états de fin de run gardent leur traitement plein cadre.
 const NODE_OVERLAY_PHASES = ['NpcDialogue', 'EventOutcome', 'EventChoiceResult', 'Reward'];
 const isNodeOverlayPhase = computed(() => NODE_OVERLAY_PHASES.includes(runStore.gameplayPhase));
+const servantEventOpen = computed(() => {
+  if (runStore.gameplayPhase === 'EventOutcome')
+    return runStore.lastOutcome?.rewardProfile === HALL_SERVANT_PROFILE;
+  const room = runStore.currentRoom;
+  return runStore.gameplayPhase === 'EventChoiceResult' && !!runStore.lastChoiceResult
+    && !!room?.nodes.some(node => node.state === 'Resolved' && node.row === room.currentNodeDepth
+      && node.rewardProfile === HALL_SERVANT_PROFILE);
+});
+const servantReportStage = ref<HallServantReportStage>();
+const servantRecognition = computed(() => {
+  const runId = runStore.currentRun?.id;
+  const previous = (playerStore.profile?.progression?.palaceRelationshipHistory ?? []).filter(fact => fact.runId !== runId);
+  const relation = servantRelationship(previous);
+  switch (relation.attitude) {
+    case 'Reconnaissante': return 'Cette fois, je le tiens à deux mains.';
+    case 'Reconnaissante, mais prudente': return 'Tu peux m’aider. Mais laisse l’enveloppe où elle est.';
+    case 'Sur ses gardes': return 'Pas un mot, je vous prie. La dernière fois a suffi.';
+    default: return null;
+  }
+});
+async function leaveServantEvent(relations?: boolean) {
+  if (runStore.lastChoiceResult) await runStore.continueAfterChoiceResult();
+  else await runStore.continueAfterOutcome();
+  if (runStore.gameplayPhase !== 'Map') return;
+  await nextTick();
+  if (relations) {
+    openChapter('journal');
+    openDockPage('relations');
+  } else mapSurface.value?.focus({ preventScroll: true });
+}
+
 // The request starts immediately. Keep its outgoing picture long enough to
 // finish winding in, even on a fast response. Never mount both renderers.
 const retainingSpiralSource = computed(() => spiralCovering.value && isCombatPhase.value
@@ -596,7 +685,7 @@ async function finishTreasureScene(fromBlack = false) {
 
 async function claimHallTreasure(nodeId: string) {
   const run = runStore.currentRun;
-  if (!normalHall(run) || !run.currentRoom.hallTreasures?.some(site => site.nodeId === nodeId && site.canClaim)
+  if (run?.mode !== 'Normal' || !run.currentRoom.hallTreasures?.some(site => site.nodeId === nodeId && site.canClaim)
     || runStore.gameplayPhase !== 'Map' || runStore.isLoading || treasureScene.value || restScene.value || roomPassage.value) return;
   const routeId = route.params.runId;
   clearTimeout(treasureReceiptTimer);
@@ -610,9 +699,12 @@ async function claimHallTreasure(nodeId: string) {
     treasureScene.value = null;
     return;
   }
-  const hero = motionForPassage() ? chooseHallTreasureHero(runStore.currentRun.party?.members ?? []) : undefined;
-  treasureScene.value = hero ? { status: 'playing', hero, amount } : { status: 'collected', amount };
-  if (!hero) await finishTreasureScene();
+  // The film shows all four standing. Keep the receipt even when the scene cannot fit this party.
+  const party = runStore.currentRun.party?.members ?? [];
+  const playScene = motionForPassage() && treasureSceneCast.every(key =>
+    party.some(member => member.definitionKey === key && !member.isDefeated));
+  treasureScene.value = { status: playScene ? 'playing' : 'collected', amount };
+  if (!playScene) await finishTreasureScene();
 }
 
 const merchantReceipt = ref<string | null>(null);
@@ -684,14 +776,14 @@ let lastLawEntry: (LawEntry & { runId: string }) | undefined;
 
 watch(() => [
   runStore.currentRun?.id, runStore.currentRun?.currentRoom.id,
-  runStore.gameplayPhase, runStore.isLoading, runStore.isConfirmingRoomExit, pendingGroundItem.value?.id, roomPassage.value,
-] as const, ([runId, roomId, phase, loading, confirming, pickup, passage]) => {
+  runStore.gameplayPhase, runStore.isLoading, runStore.isConfirmingRoomExit, pendingGroundItem.value?.id, roomPassage.value, palierArrival.value,
+] as const, ([runId, roomId, phase, loading, confirming, pickup, passage, palierScene]) => {
   const run = runStore.currentRun;
   if (!runId || !roomId || !run || phase !== 'Map') {
     roomArrival.value = null;
     return;
   }
-  if (run.mode !== 'Normal' || run.status !== 'Active' || loading || confirming || pickup || passage) return;
+  if (run.mode !== 'Normal' || run.status !== 'Active' || loading || confirming || pickup || passage || palierScene) return;
   const key = `leds.laws-at-entry.${runId}`;
   let previous: LawEntry | undefined = lastLawEntry?.runId === runId ? lastLawEntry : undefined;
   if (!previous) {
@@ -750,6 +842,7 @@ onMounted(() => {
 });
 watch(() => route.params.runId, async () => {
   roomPassage.value = null;
+  palierArrival.value = null;
   hallExitIntro.value = null;
   hallDuelOutro.value = null;
   restScene.value = null;
@@ -778,7 +871,7 @@ watch(() => route.params.runId, async () => {
       />
 
       <HallCombatHandoff v-if="handoff && graphMotion && (spiralCovering || !isCombatPhase || !tacticalCombatStore.combat)"
-        :direction="handoff.direction" :frame="handoff.frame" />
+        :direction="handoff.direction" :frame="handoff.frame" :rarity="handoff.rarity" />
 
       <Teleport to="body">
         <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-if="hallExitIntro === 'playing'" key="hall-himlit" variant="hall-himlit"
@@ -798,7 +891,7 @@ watch(() => route.params.runId, async () => {
 
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
-        <div class="phase-map" :inert="(!!merchantOffer || !!roomPassage || !!restScene || !!treasureScene || spiralCovering) || undefined"
+        <div class="phase-map" :inert="(servantEventOpen || !!merchantOffer || !!roomPassage || !!palierArrival || !!restScene || !!treasureScene || spiralCovering) || undefined"
           :class="{ 'phase-map--blocked': isNodeOverlayPhase, 'phase-map--spiral': spiralCovering,
             'phase-map--returning': graphMotion && handoff?.direction === 'return' && handoff.frame === 'reveal' }">
           <p v-if="isMapPhase && runStore.error && !roomPassage" class="map-action-error" role="alert">
@@ -806,8 +899,13 @@ watch(() => route.params.runId, async () => {
           </p>
           <!-- Map canvas -->
           <div ref="mapSurface" class="phase-map__canvas" tabindex="-1" role="group" aria-label="Retour à la carte">
+            <!-- The introductory camera owns WebGL while the floor is covered. -->
             <InfiniteWayRunBoard
+              :ambience="runStore.currentRun.ambience"
+              v-if="palierArrival !== 'cinematic'"
               ref="board"
+              @map-presented="onMapPresented"
+              :previous-view="previousView"
               :nocturne="nocturne"
               :show-menu-controls="false"
               :entrance-merchant-open="merchantOffer?.source === 'EntranceMerchant'"
@@ -815,11 +913,12 @@ watch(() => route.params.runId, async () => {
               @rest-at-exit="restAtHallExit"
               @claim-treasure="claimHallTreasure"
               :room="runStore.currentRun.currentRoom"
-              :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!restScene || !!treasureScene || !!pendingGroundItem || !!roomArrival"
+              :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!palierArrival || !!restScene || !!treasureScene || !!pendingGroundItem || !!roomArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :party="runStore.currentRun.party?.members"
               :room-number="runStore.currentRun.currentRoomNumber"
               :encounter-previews="hallEncounterPreviews?.previews"
+              :servant-event-open="servantEventOpen" :servant-report-stage="servantReportStage"
               @enter="handleNodeEnter"
               @exit="handleRoomExit"
               @laws="openChapter('laws')"
@@ -827,7 +926,19 @@ watch(() => route.params.runId, async () => {
               @compare-loot="runStore.inspectInfiniteWayGroundItem"
               @motion="graphMotion = $event"
             >
-              <template #session-controls v-if="isMapPhase">
+              <template #room-ambience v-if="isMapPhase">
+                <PalaceEcho v-if="runStore.currentRun.ambience?.version === 2"
+                  :key="runStore.currentRun.currentRoom.id"
+                  :view="runStore.currentRun.ambience"
+                  :members="runStore.currentRun.party?.members ?? []"
+                  :motion="graphMotion" :loading="runStore.isLoading"
+                  :blocked="!!bookChapter || atlasOpen || isNodeOverlayPhase || spiralCovering || runStore.isConfirmingRoomExit || !!roomPassage || !!palierArrival || !!restScene || !!treasureScene || !!pendingGroundItem || !!roomArrival || !!merchantOffer"
+                  :instance="runStore.currentRun.currentRoom.id"
+                  :traversal="runStore.currentRun.id"
+                  :revision="runStore.currentRun.revision ?? 0"
+                  @decide="runStore.resolvePalace" />
+              </template>
+              <template #session-controls="map" v-if="isMapPhase">
                 <template v-if="nocturne">
                   <button type="button" class="nocturne-weather" @click="openChapter('laws', $event)">
                     <span aria-hidden="true">☁</span> {{ routeWeather?.displayName ?? 'Climat' }} · {{ lawCount }} {{ lawCount === 1 ? 'loi' : 'lois' }}
@@ -835,16 +946,37 @@ watch(() => route.params.runId, async () => {
                   <span v-if="playerStore.profile?.progression?.palaceShardCount != null" class="nocturne-shards">
                     <span aria-hidden="true">◆</span> {{ playerStore.profile.progression.palaceShardCount }} éclats
                   </span>
+                  <span v-if="runStore.currentRun.hallCrackedTrayBenefits?.deferredShards"
+                    class="nocturne-shards nocturne-shards--reserved" :title="'Crédités au premier passage du Hall vers le Palier'">
+                    ◇ {{ runStore.currentRun.hallCrackedTrayBenefits.deferredShards }} réservés
+                  </span>
                   <button type="button" data-map-pause aria-label="Pause" @click="openChapter('pause', $event)">Ⅱ</button>
                 </template>
-                <DialogueHistoryButton />
-                <RouterLink v-if="islandSource" class="es-btn" data-hall-workshop
-                  :to="{ name: 'developer-island', query: { hall: islandSource } }">Île des développeurs</RouterLink>
-                <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
-                <SessionMenu inline />
+                <MapDisclosure :active="map?.panoramic">
+                  <template #label>Menu</template>
+                  <DialogueHistoryButton />
+                  <RouterLink v-if="islandSource" class="es-btn" data-hall-workshop
+                    :to="{ name: 'developer-island', query: { hall: islandSource } }">Île des développeurs</RouterLink>
+                  <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
+                  <SessionMenu inline />
+                </MapDisclosure>
               </template>
-              <template v-if="runStore.currentRun.enemyRoomStatBonusPercent !== undefined" #room-modifiers>
-                <RunRoomModifiers :enemy-bonus-percent="runStore.currentRun.enemyRoomStatBonusPercent" />
+              <template v-if="runStore.currentRun.enemyRoomStatBonusPercent !== undefined" #room-modifiers="map">
+                <MapDisclosure :active="map?.panoramic">
+                  <template #label>Ennemis <b>+{{ runStore.currentRun.enemyRoomStatBonusPercent }} %</b></template>
+                  <RunRoomModifiers :enemy-bonus-percent="runStore.currentRun.enemyRoomStatBonusPercent" />
+                  <ul v-if="runStore.currentRun.hallCrackedTrayBenefits" class="servant-modifiers">
+                    <li v-if="runStore.currentRun.hallCrackedTrayBenefits.bonusDamagePercent">
+                      +{{ runStore.currentRun.hallCrackedTrayBenefits.bonusDamagePercent }} % de dégâts infligés · cette traversée
+                    </li>
+                    <li v-if="runStore.currentRun.hallCrackedTrayBenefits.butlerProtectionPending">
+                      Indice de la servante · −50 % de dégâts subis du Majordome lors du prochain affrontement contre lui
+                    </li>
+                    <li v-if="runStore.currentRun.hallCrackedTrayBenefits.escortFavorPending">
+                      Faveur du Majordome · un Porteur de Plateau passe sa première action
+                    </li>
+                  </ul>
+                </MapDisclosure>
               </template>
             </InfiniteWayRunBoard>
           </div>
@@ -857,9 +989,13 @@ watch(() => route.params.runId, async () => {
           </Transition>
           <Teleport to="body">
             <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-if="roomPassage === 'playing' || roomPassage === 'duel'"
-              :variant="roomPassage === 'duel' ? 'passage-silent' : 'passage'" @finish="roomPassage = null" />
-            <LawArrivalCard v-if="roomArrival && !roomPassage" :class="{ 'nocturne-ui': nocturne }" v-bind="roomArrival" :motion="graphMotion" @dismiss="roomArrival = null" />
-            <GroundPickupDialog v-if="pendingGroundItem && !roomPassage" :class="{ 'nocturne-ui': nocturne }"
+              :variant="roomPassage === 'duel' ? 'passage-silent' : 'passage'" @finish="finishRoomPassage" />
+            <PalierArrivalCinematic v-else-if="palierArrival === 'cinematic'"
+              :motion="motionForPassage()" @complete="finishPalierCinematic" />
+            <PalierArrivalDialogue v-else-if="palierArrival === 'dialogue'"
+              :motion="motionForPassage()" @complete="finishPalierDialogue" />
+            <LawArrivalCard v-if="roomArrival && !roomPassage && !palierArrival" :class="{ 'nocturne-ui': nocturne }" v-bind="roomArrival" :motion="graphMotion" @dismiss="roomArrival = null" />
+            <GroundPickupDialog v-if="pendingGroundItem && !roomPassage && !palierArrival" :class="{ 'nocturne-ui': nocturne }"
               :item="pendingGroundItem" :candidates="dropCandidates" :busy="runStore.isLoading"
               @swap="runStore.swapGroundItem(pendingGroundItem.id, $event)"
               @leave="runStore.keepInventoryForGroundItem(pendingGroundItem.id)" />
@@ -913,6 +1049,9 @@ watch(() => route.params.runId, async () => {
                   :can-use-law-denial="runStore.currentRun.canUseLawDenial ?? false"
                   @revoke-law="runStore.removePalaceLaw" />
                 <JournalModal v-else-if="bookPage === 'journal' && journalEnabled" embedded />
+                <PalaceRelationshipsPanel v-else-if="bookPage === 'relations'"
+                  :facts="playerStore.profile?.progression?.palaceRelationshipHistory ?? []"
+                  :loading="playerStore.isLoading" :error="playerStore.error" />
                 <template v-else-if="bookPage === 'aide'">
                   <p class="carnet-subtitle">Les références du Palais, sans multiplier les raccourcis sur la carte.</p>
                   <nav class="carnet-actions" aria-label="Références">
@@ -989,12 +1128,18 @@ watch(() => route.params.runId, async () => {
           <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-if="restScene === 'playing' && (restOutcomeKey || exitCampRoomId)" key="rest" variant="rest"
             :room-number="runStore.currentRun.currentRoomNumber" @finish="finishRestScene" />
           <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-else-if="treasureScene?.status === 'playing'" key="treasure" variant="treasure"
-            :treasure-hero="treasureScene.hero" @finish="finishTreasureScene" />
+            @finish="finishTreasureScene" />
         </Teleport>
+
+        <HallServantEvent v-if="servantEventOpen"
+          :outcome="runStore.lastOutcome" :result="runStore.lastChoiceResult"
+          :benefits="runStore.currentRun.hallCrackedTrayBenefits" :motion="motionForPassage()" :recognition="servantRecognition"
+          :busy="runStore.isLoading" :error="runStore.error"
+          @select="runStore.selectCurrentEventChoice" @continue="leaveServantEvent" @report-stage="servantReportStage = $event" />
 
         <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->
         <NodeOverlay :nocturne="nocturne"
-          v-if="!(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventOutcome' && runStore.lastOutcome && !restOutcomeKey"
+          v-if="!servantEventOpen && !(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventOutcome' && runStore.lastOutcome && !restOutcomeKey"
           :size="runStore.lastOutcome.resolutionKind === 'RestResolved' ? 'wide' : 'card'"
           :motion="graphMotion"
         >
@@ -1036,7 +1181,7 @@ watch(() => route.params.runId, async () => {
 
         <!-- Suite de Marchand/Loi/Malédiction/Repos/Souvenir — forme C, écho -->
         <NodeOverlay :nocturne="nocturne"
-          v-else-if="!(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventChoiceResult' && runStore.lastChoiceResult"
+          v-else-if="!servantEventOpen && !(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventChoiceResult' && runStore.lastChoiceResult"
           size="echo"
         >
           <EventChoiceResultPanel
@@ -1071,8 +1216,10 @@ watch(() => route.params.runId, async () => {
       <div v-else-if="isCombatPhase && (hallExitIntro || hallDuelOutro)" class="hall-guard-curtain" aria-hidden="true" />
       <template v-else-if="isCombatPhase && tacticalCombatStore.combat">
         <HallSideBattle
+          :palace-theme="runStore.currentRun.ambience?.theme"
           :key="tacticalCombatStore.combat.id"
           :motion="graphMotion"
+          :entry-covered="spiralCovering"
           :run-id="runStore.currentRun.id"
           :room-name="runStore.currentRun.currentRoom?.catalogName ?? undefined"
           :room="runStore.currentRun.currentRoom"
@@ -1081,7 +1228,7 @@ watch(() => route.params.runId, async () => {
           @scene-ready="combatSceneReady"
         >
           <template #scene-handoff>
-            <HallCombatHandoff v-if="handoff && graphMotion" :direction="handoff.direction" :frame="handoff.frame" />
+            <HallCombatHandoff v-if="handoff && graphMotion" inside-dialog :rarity="handoff.rarity" :direction="handoff.direction" :frame="handoff.frame" />
           </template>
           <template #session><SessionMenu inline /></template>
           <template #developer-tools>
@@ -1231,6 +1378,12 @@ watch(() => route.params.runId, async () => {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .phase-map--spiral :deep(.run-way > header),
+  .phase-map--spiral :deep(.route-preview),
+  .phase-map--spiral :deep(.nocturne-party),
+  .phase-map--spiral :deep(.orbit-controls),
+  .phase-map--spiral :deep(.tools) { opacity:0; transition:opacity 190ms; }
+  .phase-map--returning :deep(.point.reachable) { animation: path-return 600ms 300ms both; }
   .phase-map--spiral :deep(.graph) {
     transform-origin: 50% 32%;
     animation: hall-spiral-pull var(--spiral-cover) cubic-bezier(.45,.12,.58,1) both;
@@ -1247,10 +1400,10 @@ watch(() => route.params.runId, async () => {
   }
 }
 @keyframes hall-spiral-pull {
-  0% { transform: none; filter: none; }
-  45% { transform: rotate(4deg) scale(1.075); filter: blur(1.6px); }
-  100% { transform: rotate(12deg) scale(1.28); filter: blur(7px) saturate(.78); }
+  from { filter: brightness(1); }
+  to { filter: brightness(.28) saturate(.55); }
 }
+@keyframes path-return { from { opacity:0; } to { opacity:1; } }
 @keyframes hall-anchor-glint {
   from { opacity:0; transform:scale(.7,.5); }
   55% { opacity:.9; }
@@ -1266,6 +1419,7 @@ watch(() => route.params.runId, async () => {
   pointer-events:none;
 }
 
+.phase-map:has(.map-only) > :deep(.nocturne-dock) { visibility:hidden; }
 .phase-map__canvas {
   height: 100%;
   overflow: hidden;
@@ -1329,4 +1483,6 @@ watch(() => route.params.runId, async () => {
 :global(.palace-screen--nocturne .run-menu-subdock button[aria-current='page']) { border-bottom-color:var(--gold); color:var(--gold-hi); }
 @media(max-width:720px) and (orientation:portrait) { .nocturne-shards { display:none; } .nocturne-weather { font-size:.65rem; } }
 
+.nocturne-shards--reserved{font-size:.77em;color:#e5c28a}
+.servant-modifiers{margin:.4rem 0;padding-inline-start:1.2rem;color:#efdbb9;font-size:.81rem}
 </style>

@@ -7,6 +7,7 @@ import type { MannequinSpellArt } from './mannequinSpellArt';
 import type { PlateauArt } from './plateauSignature';
 import type { PorteurMotionArt } from './porteurSpellArt';
 import type { HimlitDuelPose } from './himlitDuel';
+import type { PalierTomeAction } from './palierTome';
 import type { CombatRank } from './ranks';
 
 export type BattleAction = 'strike' | 'cover' | 'interrupt' | 'pass' | 'move' | 'enemy';
@@ -18,12 +19,16 @@ export type BattlePose = {
   action: BattleAction;
   message: string;
   motion?: CombatMotion;
+  /** A presentation cue, not a skill, an effect, or a request to the engine. */
+  tomeAction?: PalierTomeAction;
   timing?: MotionTiming;
   spellFootprint?: SpellFootprintTone;
   porteurArt?: PorteurMotionArt;
   plateauArt?: PlateauArt;
   mannequinArt?: MannequinSpellArt;
   nativeStrikeArt?: NativeStrikeArt;
+  lanternStrike?: true;
+  basicSignature?: 'mina' | 'thomas';
   reading?: true;
   watcherLantern?: true;
   watcherPull?: true;
@@ -37,6 +42,8 @@ type Side = 'ally' | 'enemy';
 export type Fighter = {
   id: string; name: string; side: Side; figure: string; sourceKey?: string | null;
   hp: number; maxHp: number;
+  /** Stage copy only, after the last contact has finished. */
+  defeatAt?: number;
   level?: number | null;
   rarity?: string | null;
   rarityStatBonusPercent?: number;

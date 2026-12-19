@@ -25,6 +25,19 @@ public sealed class CombatFactory : ICombatFactory
 
     private readonly EnemyStatScaler _enemyStatScaler = new();
 
+    // Campaign profiles bypass the draft generator's legacy group scaling.
+    // Apply this only to new Hall encounters, before rarity and talents.
+    private static (double Vitality, double Attack) HallPackFactors(CombatEncounterDraft draft) =>
+        (draft.RoomKey, draft.EncounterType, draft.Enemies.Count) switch
+        {
+            (Room.HallCatalogKey, nameof(NodeEventType.Combat), 2) => (.75, .92),
+            (Room.HallCatalogKey, nameof(NodeEventType.Combat), 3) => (.60, .85),
+            _ => (1, 1)
+        };
+
+    private static int AdjustPackStat(int value, double factor) =>
+        Math.Max(1, (int)Math.Round(value * factor, MidpointRounding.AwayFromZero));
+
     private static (double VitalityMultiplier, double PowerMultiplier, int GuardBonus) EncounterBonus(string encounterType)
     {
         return encounterType switch
@@ -325,6 +338,7 @@ public sealed class CombatFactory : ICombatFactory
 
         var (bossVitalityMultiplier, bossPowerMultiplier, bossGuardBonus) = EncounterBonus(draft.EncounterType);
 
+        var pack = HallPackFactors(draft);
         var enemies = draft.TrainingEnemies ?? draft.Enemies
             .SelectMany(enemy =>
             {
@@ -355,6 +369,12 @@ public sealed class CombatFactory : ICombatFactory
                 var scaledMagicAttack = _enemyStatScaler.ScaleValue(enemy.MagicAttack, difficulty);
                 var scaledMagicDefense = _enemyStatScaler.ScaleValue(enemy.MagicDefense, difficulty);
 
+                if (build is not null && pack.Attack < 1)
+                {
+                    scaledAttackPower = AdjustPackStat(scaledAttackPower, pack.Attack);
+                    scaledMagicAttack = AdjustPackStat(scaledMagicAttack, pack.Attack);
+                }
+
                 var skills = enemy.Skills
                     .Select(s =>
                     {
@@ -383,7 +403,7 @@ public sealed class CombatFactory : ICombatFactory
                     })
                     .ToArray();
 
-                var scaledEnemyVitality = Math.Max(1, scaled.Vitality);
+                var scaledEnemyVitality = build is null ? scaled.Vitality : AdjustPackStat(scaled.Vitality, pack.Vitality);
 
                 return new[]
                 {

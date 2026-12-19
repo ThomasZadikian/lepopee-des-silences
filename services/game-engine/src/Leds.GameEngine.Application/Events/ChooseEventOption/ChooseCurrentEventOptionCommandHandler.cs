@@ -16,15 +16,18 @@ public sealed class ChooseCurrentEventOptionCommandHandler
     private readonly IRunRepository _runRepository;
     private readonly ICurrentEventChoiceResolverDispatcher _choiceResolverDispatcher;
     private readonly ICatalogContentGateway _catalogContentGateway;
+    private readonly IOutboxWriter? _outbox;
 
     public ChooseCurrentEventOptionCommandHandler(
         IRunRepository runRepository,
         ICurrentEventChoiceResolverDispatcher choiceResolverDispatcher,
-        ICatalogContentGateway catalogContentGateway)
+        ICatalogContentGateway catalogContentGateway,
+        IOutboxWriter? outbox = null)
     {
         _runRepository = runRepository;
         _choiceResolverDispatcher = choiceResolverDispatcher;
         _catalogContentGateway = catalogContentGateway;
+        _outbox = outbox;
     }
 
     public async Task<ChooseCurrentEventOptionResponse> Handle(
@@ -63,13 +66,21 @@ public sealed class ChooseCurrentEventOptionCommandHandler
             resolvedNode,
             request.ChoiceId);
 
-        var result = await _choiceResolverDispatcher.ResolveAsync(context, cancellationToken);
+        var isCrackedTray = HallCrackedTray.IsNode(resolvedNode);
+        var result = isCrackedTray
+            ? HallCrackedTray.Choose(request.ChoiceId)
+            : await _choiceResolverDispatcher.ResolveAsync(context, cancellationToken);
 
         // Only finalise the node when the encounter is truly over. A multi-step NPC
         // dialogue keeps the node "resolved" (awaiting choice) until the graph ends.
         if (result.Accepted && result.EncounterCompleted)
         {
             resolvedNode.ChooseEventOption(result.ChoiceId);
+            if (isCrackedTray)
+            {
+                HallCrackedTray.RecordChoice(run, resolvedNode);
+                await ServantRelationship.StageChoiceAsync(_outbox, run, resolvedNode, result.ChoiceId, cancellationToken);
+            }
         }
 
         await _runRepository.UpdateAsync(run, cancellationToken);

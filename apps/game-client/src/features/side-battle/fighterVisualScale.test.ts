@@ -9,6 +9,26 @@ function unit(figure: string, side: Fighter['side'], level = 1, slot = 0): Fight
 }
 
 describe('combat figure proportions', () => {
+  it('uses the supplied combat-only size and aspect without changing feet or face-off portraits', () => {
+    const hero = unit('porteur', 'ally');
+    const foe = unit('echo-politesse', 'enemy');
+    const fighters = [hero, foe];
+    expect(fighterVisualHeight(hero, true)).toBe(1.6);
+    expect(fighterVisualHeight(foe, true)).toBe(1.86);
+    expect(fighterVisualHeight({ ...foe, level: 21, rarity: 'Legendary' }, true)).toBe(1.86);
+    for (const [fighter, aspect] of [[hero, 473 / 481], [foe, 411 / 597]] as const) {
+      const current = fighterPosition(fighters, fighter, true);
+      const old = fighterPosition(fighters, fighter);
+      expect(current.width / current.head).toBeCloseTo(aspect);
+      expect([current.x, current.z]).toEqual([old.x, old.z]);
+      expect(fighterVisualHeight(fighter, false)).toBe(openingPortraitSize(fighter).height);
+    }
+    const normal = projectFormation(fighters, 16 / 9);
+    const illustrated = projectFormation(fighters, 16 / 9, {}, undefined, true);
+    expect(illustrated[hero.id]!.y).toBeLessThan(normal[hero.id]!.y);
+    expect(illustrated[hero.id]!.feet).toBe(normal[hero.id]!.feet);
+  });
+
   it('scales tall exports down and keeps their painted head anchors consistent', () => {
     const party = [unit('porteur', 'ally'), unit('mina', 'ally', 7, 1),
       unit('thomas', 'ally', 1, 2), unit('mane-canon', 'ally', 1, 3)];

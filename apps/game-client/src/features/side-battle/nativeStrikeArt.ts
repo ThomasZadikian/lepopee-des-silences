@@ -1,5 +1,15 @@
 import type { TacticalCombatEventDto } from '../combat/types/combatContracts';
 
+import type { Fighter } from './battle';
+
+// The weapon visual may change with equipment. The underlying action and
+// the fighter's canonical figure identify the two illustrated signatures.
+export function basicSignature(event: TacticalCombatEventDto, actor: Pick<Fighter,'side'|'figure'>) {
+  if (actor.side !== 'ally' || event.kind !== 'Skill'
+    || (event.skillKey !== 'action.basic.attack' && event.skillKey !== 'skill.basic.strike')) return;
+  if (actor.figure === 'mina' || actor.figure === 'thomas') return actor.figure;
+}
+
 const authored = ['fist', 'claw', 'sword', 'staff', 'sceptre', 'grimoire', 'magic', 'bow', 'crossbow'] as const;
 export type NativeStrikeVariant = typeof authored[number];
 export type NativeStrikeArt = { variant: NativeStrikeVariant; contacts: readonly string[] };

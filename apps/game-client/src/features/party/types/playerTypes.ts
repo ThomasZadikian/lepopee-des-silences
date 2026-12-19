@@ -55,8 +55,18 @@ export type PlayerCharacterView = {
   baseStats?: PlayerCharacterStatsView | null;
 };
 
+export type PalaceRelationshipFact = {
+  npcKey: 'servant';
+  choice: 'help' | 'report';
+  occurredAtUtc: string | null;
+  runId: string;
+  source?: 'recorded' | 'historical';
+  sourceRunStartedAtUtc?: string | null;
+};
+
 export type PlayerProgressionView = {
   palaceShardCount: number;
+  palaceRelationshipHistory?: PalaceRelationshipFact[];
 };
 
 export type PlayerPermanentItemView = {

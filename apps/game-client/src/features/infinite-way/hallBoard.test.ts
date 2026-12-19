@@ -5,8 +5,6 @@ import { createHallBoard, type HallPosition } from './hallBoard';
 
 const backdrop = vi.hoisted(() => ({
   figure: vi.fn(),
-  setTrail: vi.fn(),
-  setTreasures: vi.fn(),
   render: vi.fn(),
   resize: vi.fn(),
   dispose: vi.fn(),
@@ -15,13 +13,11 @@ const renderer = vi.hoisted(() => ({
   target: null as Scene | null,
   render: vi.fn(),
   setSize: vi.fn(),
-  setDrawingBufferSize: vi.fn(),
   setClearColor: vi.fn(),
   setPixelRatio: vi.fn(),
   forceContextLoss: vi.fn(),
   dispose: vi.fn(),
 }));
-vi.mock('./hallProjectionArt', () => ({ createHallProjectionArt: () => backdrop }));
 vi.mock('./islandProjectionArt', () => ({ createIslandProjectionArt: () => backdrop }));
 vi.mock('three', async importOriginal => {
   const three = await importOriginal<typeof import('three')>();
@@ -29,7 +25,6 @@ vi.mock('three', async importOriginal => {
     domElement = document.createElement('canvas');
     autoClear = true;
     setSize = renderer.setSize;
-    setDrawingBufferSize = renderer.setDrawingBufferSize;
     setClearColor = renderer.setClearColor;
     setPixelRatio = renderer.setPixelRatio;
     forceContextLoss = renderer.forceContextLoss;
@@ -94,59 +89,6 @@ describe('plateau de projection Infinite Way', () => {
     callbacks.forEach(callback => callback(time));
   }
   const anchors = () => renderer.target?.children.filter(child => child instanceof Group) ?? [];
-
-  it('shows no Hall node overlays and forwards only the hovered destination to the backdrop', () => {
-    board = createHallBoard(host, positions, vi.fn(), 'Seuil', { hall: true });
-    expect(host.querySelector('canvas')).not.toBeNull();
-    expect(renderer.setDrawingBufferSize).toHaveBeenLastCalledWith(1366, 575, 1);
-    expect(backdrop.resize).toHaveBeenCalledTimes(1);
-    expect(backdrop.figure).not.toHaveBeenCalled();
-    expect(anchors()).toHaveLength(0);
-
-    const treasures = [{ nodeId: 'comb', x: .86, z: -2, canClaim: false }];
-    board.update({ current: 'memory', reachable: ['rest'], preview: ['comb'], hovered: 'rest', motion: true, treasures });
-    expect(backdrop.setTreasures).toHaveBeenLastCalledWith(treasures);
-    expect(backdrop.setTrail).toHaveBeenLastCalledWith(expect.objectContaining({ hovered: 'rest', preview: ['comb'] }));
-    const old = renderer.render.mock.calls.length;
-    nextFrame(100);
-    nextFrame(105);
-    expect(renderer.render).toHaveBeenCalledTimes(old + 1);
-    expect(backdrop.render).toHaveBeenLastCalledWith(expect.anything(), 100, true, true);
-
-    board.update({ current: 'rest', reachable: ['merchant'], motion: true, suspend: true });
-    expect(frames.size).toBe(0);
-    expect(renderer.render).toHaveBeenCalledTimes(old + 1);
-    board.update({ current: 'rest', reachable: ['merchant'], motion: false });
-    expect(backdrop.setTrail).toHaveBeenLastCalledWith(expect.objectContaining({ hovered: undefined }));
-    expect(backdrop.render).toHaveBeenLastCalledWith(expect.anything(), 0, false, true);
-    expect(renderer.target?.children.find(child => child instanceof Points)?.visible).toBe(false);
-    expect(frames.size).toBe(0);
-  });
-
-  it('matches Hall raster detail to the committed zoom without allocating on hover or per travel frame', () => {
-    board = createHallBoard(host, positions, vi.fn(), 'Seuil', { hall: true });
-    const base = { current: 'memory', reachable: ['rest'], motion: false };
-    board.update({ ...base, zoom: 1.55, suspend: true });
-    expect(renderer.setDrawingBufferSize).toHaveBeenCalledTimes(1);
-    board.update({ ...base, zoom: 1.55 });
-    expect(renderer.setDrawingBufferSize).toHaveBeenLastCalledWith(1366, 575, 1.55);
-    expect(backdrop.resize).toHaveBeenLastCalledWith(expect.anything(), 1366, 575, 1.55);
-    board.update({ ...base, zoom: 1.55, hovered: 'rest' });
-    expect(renderer.setDrawingBufferSize).toHaveBeenCalledTimes(2);
-    board.update({ ...base, zoom: 1 });
-    expect(renderer.setDrawingBufferSize).toHaveBeenLastCalledWith(1366, 575, 1);
-  });
-
-  it('bounds extra Hall pixels on wide HiDPI screens', () => {
-    vi.stubGlobal('devicePixelRatio', 2);
-    size = { width: 2560, height: 1080 };
-    board = createHallBoard(host, positions, vi.fn(), 'Seuil', { hall: true });
-    board.update({ current: 'memory', reachable: [], motion: false, zoom: 1.55 });
-    const [w, h, ratio] = renderer.setDrawingBufferSize.mock.lastCall!;
-    expect(ratio).toBeGreaterThan(1);
-    expect(Math.floor(w * ratio) * Math.floor(h * ratio)).toBeLessThanOrEqual(3_200_000);
-    expect(renderer.setDrawingBufferSize).toHaveBeenCalledOnce();
-  });
 
   it('animates the detail of visible props and drifts the motes in a single fixed buffer on the island', () => {
     board = createHallBoard(host, positions, vi.fn(), 'Seuil', { island: true });

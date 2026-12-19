@@ -130,6 +130,9 @@ public sealed class CombatResolutionService : ICombatResolutionService
         var roomName = run.CurrentRoom.CatalogBinding?.DisplayName;
         if (hasButler)
         {
+            if (run.MemoryFragments.Any(f => f.StartsWith("palace.v2.", StringComparison.Ordinal))
+                && !run.MemoryFragments.Contains("palace.butler"))
+                run.AddMemoryFragment("palace.butler");
             var shards = await _catalog.GetItemDefinitionByKeyAsync(RunItem.PalaceForgeShardKey, ct);
             var tea = await _catalog.GetItemDefinitionByKeyAsync(TacticalCombat.ButlerTeaItem, ct);
             if (!shards.IsSuccess || !tea.IsSuccess)

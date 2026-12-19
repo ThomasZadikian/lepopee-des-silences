@@ -2,12 +2,14 @@
 
 Ce guide complète les SFD du jeu **Le tome des silences - Infinite way**. Il distingue le langage à préserver des extensions encore à concevoir. Rien ici ne transforme une proposition en fonctionnalité existante.
 
+La [charte du Gothique des Veilles](gothique-des-veilles.md) encadre les artworks et le rendu en jeu. Les références techniques par support restent applicables.
+
 ## Boucle de jeu
 
 Le jeu doit permettre de lancer une traversée courte, décider vite, puis vouloir revenir pour essayer un autre chemin. Une branche n’est pas le « bon » chemin caché parmi des erreurs : elle donne une situation, un risque ou une opportunité différente. Les chemins divergent puis convergent. Le joueur doit pouvoir lire la nature de son prochain choix et ses suites immédiates sans qu’on lui révèle tous les résultats du tirage.
 
 - La carte est un graphe de nœuds, non un sol découpé en cases de déplacement. Clic et clavier sélectionnent une décision ; survol et focus servent à l’anticiper, sans engager la run.
-- Le Hall de référence utilise cinq rangées de décisions, puis les portes. Le circuit propose un Repos aléatoire entre les deuxième et quatrième choix, en alternative à un combat. La carriole d’entrée et le feu de sortie sont des interactions facultatives hors graphe. Place le feu près de la porte, dans une couche lisible qui ne masque ni le seuil ni son bouton. Le graphe se lit dans le Hall : médaillons au ras des dalles, figurines des rencontres accessibles et deux suites éclairées au survol ou au focus. Le décor passe devant ces éléments s’il les cache ; les noms restent sous la scène, pas au-dessus des piliers.
+- Le Hall et les autres nouvelles pièces de campagne demandent au moins huit décisions successives avant la sortie. Le circuit propose un Repos aléatoire entre les deuxième et quatrième choix, en alternative à un combat. La carriole d’entrée et le feu de sortie sont des interactions facultatives hors graphe. Place le feu près de la porte, dans une couche lisible qui ne masque ni le seuil ni son bouton. Le graphe se lit dans le Hall : médaillons au ras des dalles, figurines des rencontres accessibles et deux suites éclairées au survol ou au focus. Le décor passe devant ces éléments s’il les cache ; les noms restent sous la scène, pas au-dessus des piliers.
 - Le Comptoir d’une pièce de campagne se visite uniquement à son entrée, depuis une carriole hors graphe. Il n’avance pas la traversée et ne prend la place d’aucun choix. Ne place ni nœud de commerce ni Comptoir de sortie.
 - Fais une distinction entre un **événement à choisir**, une **conséquence qui persiste** et un **détail qui fait vivre la pièce**. Si un détail d’ambiance n’a pas de véritable choix, ne lui ajoute pas de nœud ni une étape obligatoire.
 - Quand une idée ancienne suppose de marcher librement jusqu’à un objet ou de sortir d’une zone d’écoute, transpose sa fonction au graphe au lieu de recréer la navigation de la grille.
@@ -24,14 +26,21 @@ Dans le Hall, les deux modes utilisent la même définition procédurale de la *
 
 Pour une autre pièce, relève dans le Catalogue ses sorties, sa population, ses textes et deux ou trois repères visuels. Décline la même grammaire de lisibilité, sans plaquer le Hall ou inventer du canon. L’Île des développeurs est la seconde référence commune : une terrasse hors canon, en pierre claire et ouverte sur la mer. Elle reprend la profondeur du Hall sans en copier le mobilier. Les seuils lisibles et l’aire de combat dégagée priment également sur le décor.
 
-Le [Hall suspendu](hall-suspendu.md) est une variante opt-in : les ressources de décor remises et validées pour cet essai sont une exception ciblée, pas une autorisation d’import générique pour les autres pièces.
+Le [Hall suspendu](hall-suspendu.md) est la référence d’exploration du Hall. Les ressources de décor remises et validées pour cette pièce demeurent une exception ciblée, pas une autorisation d’import générique pour les autres pièces.
 
-Source : [architecture du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [scène de combat du Hall](../../apps/game-client/src/features/side-battle/sharedHallStage.ts), [contrôle des bougies](../../apps/game-client/src/features/infinite-way/HallSconcesControl.vue).
+Source : [architecture du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [scène de combat du Hall](../../apps/game-client/src/features/side-battle/HallCombatBackdrop.vue), [contrôle des bougies](../../apps/game-client/src/features/infinite-way/HallSconcesControl.vue).
+
+### Dimensions et itinéraires d’une pièce
+
+- Prendre **24 × 20** comme point de départ pour le diorama. **18 × 16** pour une pièce intime et **32 × 26** pour une pièce monumentale sont des repères de conception, pas des dimensions imposées par le moteur. Le décor validé du Hall et celui du Palier conservent leur gabarit actuel.
+- Décrire séparément le nombre de **voies**, les **étapes jouées par voie** et les **choix réellement accessibles** à chaque instant. Une voie peut partager des étapes avec une autre. Huit voies ne signifient donc ni huit boutons ouverts ensemble ni huit exemplaires du même trajet.
+- Donner à chaque voie une raison d’être : destination, repos avant ou après le risque, rencontre ou événement distinct. Les portes, le commerce hors graphe et les ramassages ne rallongent pas le parcours. La longueur n’est pas une contrainte commune à toutes les pièces.
+- Vérifier le cadrage d’entrée et les zones cliquables avant de densifier. Les accessoires peuvent varier en profondeur et en orientation, mais aucun ne doit masquer durablement un choix ou barrer un parcours.
 
 ## Unités et combat
 
 - Une silhouette se reconnaît de profil même en petit : forme extérieure, volume dominant, détail signature, contraste avant couleur. Fais différer le Veilleur, le Porteur de Plateau et la Sentinelle par leur posture et leurs formes, pas seulement leur palette.
-- Génère la figure, les formes, les matériaux et les variantes par code ; ne charge pas de PNG, de modèle importé, ni la maquette, hors les atlas pixel art du casting suivant la référence approuvée du Porteur. Garde le cel shading et une lecture claire des cibles. Le [guide de génération](generation-unites.md) donne les clés Catalogue et les points d’entrée.
+- Le Hall et le Palier en WebGL utilisent les planches pixel art animées pour les héros et ennemis couverts. Pour le reste, chaque combattant conserve un WebP transparent dédié dans la direction peinte du Palier, y compris en entraînement et dans les prochaines salles. Les proportions, l’orientation, l’ancrage et les poses du registre s’appliquent en Three.js et en SVG. Un portrait, un atlas de déplacement ou un modèle de secours ne vaut pas une illustration de combat. Le Tome Ouvert garde ses pièces animées ; les atlas d’exploration et les cinématiques conservent leurs usages. Voir le [guide des unités](generation-unites.md) et la [référence du combat illustré](combat-illustre.md).
 - Les rangs Avant, Milieu et Arrière doivent se lire sans déduire une règle d’une simple taille ou d’un changement de perspective. Tous les combattants doivent rester visibles dans la formation maximale. Les menus apparaissent près de l’unité active, sans couvrir les cibles ou le journal.
 - Communique la **portée** séparément d’une **loi**, d’un **coût** ou d’une **immunité**. Le serveur fixe cibles et prévisions ; ne les déduis pas de la position des modèles. Une attaque ou un soin donne un retour à son moment d’exécution, pas à la fin de tous les tours ennemis.
 - Le mouvement est un renfort visuel : petites attentes, pas d’approche, impacts et déploiement. Garder le texte, la sélection et les prévisions utilisables quand les animations sont coupées. Le journal reste accessible au verdict.

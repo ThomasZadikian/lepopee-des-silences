@@ -2,28 +2,73 @@ import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CylinderGeometry, DataTexture,
   DirectionalLight, DodecahedronGeometry, DoubleSide, Float32BufferAttribute, Group,
   HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points,
-  PointsMaterial, PointLight, RepeatWrapping, RGBAFormat, Sprite, SpriteMaterial, SRGBColorSpace,
+  PointsMaterial, PointLight, Path, RepeatWrapping, RGBAFormat, Sprite, SpriteMaterial, SRGBColorSpace, Shape, ShapeGeometry,
   TextureLoader, Vector3, type Camera, type Material, type Object3D, type Texture,
 } from 'three'
+import { HALL_MARBLE_TILE } from './hallFloorLayout'
 import floorUrl from '@/assets/hall-diorama/sol.webp'
 import farWallUrl from '@/assets/hall-diorama/fond.webp'
 import lateralWallUrl from '@/assets/hall-diorama/lateral.webp'
 import salonUrl from '@/assets/hall-diorama/salon.webp'
+import { HALL_SECONDARY_DOORS } from './hallDecor'
 
 const GOLD = 0xe0a44c
 const STONE = 0x43344b
 const DARK = 0x20182d
 const HALF_PI = Math.PI / 2
 
+function portalArch<T extends Path>(curve: T, x: number, radius: number, height: number, crown: number, inset: number) {
+  const spring = height - crown
+  curve.moveTo(x - radius, inset)
+  curve.lineTo(x + radius, inset)
+  curve.lineTo(x + radius, spring)
+  curve.bezierCurveTo(x + radius, height - inset - crown * .43, x + .48 * radius, height - inset, x, height - inset)
+  curve.bezierCurveTo(x - .48 * radius, height - inset, x - radius, height - inset - crown * .43, x - radius, spring)
+  curve.closePath()
+  return curve
+}
+
+// Snap in the texture's own coordinate system. Mip gradients come from the
+// unrounded UVs so the pattern stays attached to the floor during an orbit.
+function hallPixelFinish(material: MeshBasicMaterial, floor: boolean) {
+  material.customProgramCacheKey = () => floor ? 'hall-marble-v1' : 'hall-wall-v1'
+  material.onBeforeCompile = shader => {
+    const grade = floor ? `
+      float rug = step(.35, fract(vMapUv.x)) * step(fract(vMapUv.x), .65);
+      vec3 marble = ink.rgb * vec3(.52, .66, 1.68) + vec3(.009, .008, .041);
+      float windowLight = pow(abs(cos(vMapUv.y * 6.28318)), 12.);
+      marble += windowLight * vec3(.008, .013, .052);
+      ink.rgb = mix(marble, ink.rgb * vec3(1.45, .90, 1.6), rug);
+    ` : `
+      float glass = smoothstep(.015, .18, ink.b - ink.r);
+      ink.rgb *= vec3(1.07, .90, 1.21) + glass * vec3(.05, .75, 1.4);
+      ink.rgb += vec3(.006, .003, .019);
+    `
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      vec2 grid = ${floor ? 'vec2(180.)' : 'vec2(528., 352.)'};
+      vec2 point = (floor(vMapUv * grid) + .5) / grid;
+      vec4 ink = textureGrad(map, point, dFdx(vMapUv), dFdy(vMapUv));
+      ${grade}
+      vec3 bands = floor(sqrt(max(ink.rgb, vec3(0.))) * 28. + .5) / 28.;
+      diffuseColor *= vec4(bands * bands, ink.a);
+    `)
+  }
+}
+
 export interface HallDioramaArt {
   readonly group: Group
   update(camera: Camera, dtSeconds: number, timeSeconds: number, lit?: boolean): void
+  setReachableDoors(lanes: readonly number[]): void
   setFurnitureVisible(visible: boolean): void
   dispose(): void
 }
 
 // Shared by the run map and the combat stage; this group owns only static art.
-export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
+export function createHallDioramaArt(onReady?: () => void, footprint: { width: number; depth: number } = { width: 14, depth: 14 }, onFailure?: () => void): HallDioramaArt {
+  // Combat uses the original footprint and the original texture UVs.
+  const { width, depth } = footprint
+  const growX = width / 14, growZ = depth / 14
+  const expanded = growX !== 1 || growZ !== 1
   const group = new Group()
   group.name = 'hall-diorama'
   const textures = new Set<Texture>()
@@ -33,6 +78,7 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
   const loader = new TextureLoader()
   let disposed = false
   let pendingTextures = 4
+  let failed = false
   let seed = 47
 
   const random = () => {
@@ -46,13 +92,18 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
   }
   const texture = (url: string) => {
     const finished = () => {
-      if (--pendingTextures === 0 && !disposed)
+      if (--pendingTextures === 0 && !disposed && !failed)
         onReady?.()
     }
-    const value = loader.load(url, finished, undefined, finished)
+    const value = loader.load(url, finished, undefined, () => {
+      if (disposed || failed) return
+      // Only a completed set of real textures is ready to reveal.
+      failed = true
+      onFailure?.()
+    })
     textures.add(value)
     value.colorSpace = SRGBColorSpace
-    value.anisotropy = 4
+    value.anisotropy = expanded ? 8 : 4
     return value
   }
   const mesh = <M extends Material>(parent: Object3D, geometry: BufferGeometry, material: M, x: number, y: number, z: number) => {
@@ -90,8 +141,7 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
 
   const floor = texture(floorUrl)
   floor.wrapS = floor.wrapT = RepeatWrapping
-  floor.repeat.set(2, 2)
-  floor.offset.x = -.5
+  if (!expanded) { floor.repeat.set(2, 2); floor.offset.x = -.5 }
   const sideWall = texture(lateralWallUrl)
   const endWall = texture(farWallUrl)
   const salon = texture(salonUrl)
@@ -100,12 +150,46 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
     [14.55, -.15, .28, STONE], [14.65, -.33, .09, GOLD], [14.3, -.67, .62, DARK],
     [14.4, -1, .09, GOLD], [14, -1.23, .38, STONE],
   ] as const
-  foundation.forEach(([side, y, h, c]) => box(island, 0, y, 0, side, h, side, c))
-  const floorMesh = card(island, 0, .005, 0, 14, 14, { map: floor })
-  const interiorMaterials = [floorMesh.material]
-  floorMesh.name = 'hall-diorama-floor'
-  floorMesh.rotation.x = -HALF_PI
-  const floorTint = card(island, 0, .007, 0, 14, 14, {
+  foundation.forEach(([side, y, h, c]) => box(island, 0, y, 0, side+width-14, h, side+depth-14, c))
+  const interiorMaterials: MeshBasicMaterial[] = []
+  if (!expanded) {
+    const original = card(island, 0, .005, 0, 14, 14, { map: floor })
+    original.rotation.x = -HALF_PI
+    original.name = 'hall-diorama-floor'
+    interiorMaterials.push(original.material)
+  } else {
+    // Repeat the existing marbling at the same scale; the centre rug stays single.
+    const rugHalf = 1.03
+    const rug = new PlaneGeometry(rugHalf * 2, depth)
+    const v = depth / (10 * HALL_MARBLE_TILE)
+    rug.setAttribute('uv', new Float32BufferAttribute([.353, v, .647, v, .353, 0, .647, 0], 2))
+    const material = new MeshBasicMaterial({ map: floor, toneMapped: false })
+    const rugMesh = mesh(island, rug, material, 0, .005, 0)
+    rugMesh.name = 'hall-diorama-floor'
+    rugMesh.rotation.x = -HALF_PI
+    interiorMaterials.push(material)
+    const xyz: number[] = [], uv: number[] = [], indices: number[] = []
+    function addMarbleStrip(x0: number, x1: number, u0: number, u1: number) {
+      const first = xyz.length / 3
+      xyz.push(x0, 0, -depth/2, x1, 0, -depth/2, x0, 0, depth/2, x1, 0, depth/2)
+      uv.push(u0, v, u1, v, u0, 0, u1, 0)
+      indices.push(first, first+2, first+1, first+1, first+2, first+3)
+    }
+    for (let edge = rugHalf, course = 0; edge < width / 2 - .001; course++) {
+      const end = Math.min(width / 2, edge + HALL_MARBLE_TILE)
+      const u0 = course % 2 === 0 ? .1 : .2
+      const u1 = u0 + .10 * (end - edge) / HALL_MARBLE_TILE
+      addMarbleStrip(edge, end, u0, u1)
+      addMarbleStrip(-end, -edge, u1, u0)
+      edge = end
+    }
+    const marble = new BufferGeometry()
+    marble.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+    marble.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+    marble.setIndex(indices)
+    mesh(island, marble, material, 0, .005, 0).name = 'hall-diorama-marble'
+  }
+  const floorTint = card(island, 0, .007, 0, width, depth, {
     color: 0x140e26, transparent: true, opacity: 80 / 255, depthWrite: false,
   })
   floorTint.rotation.x = -HALF_PI
@@ -114,7 +198,8 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
       const height = 1.5 + (4 - Math.hypot(x, z)) * .91 + random() * 1.4
       const color = [0x302440, 0x473355, 0x26223e, 0x433151][Math.floor(random() * 4)]!
       const rock = mesh(island, new CylinderGeometry(1.48, .06, height, 5), material(color),
-        x * 1.94, -1.29 - height / 2, z * 1.94)
+        x * 1.94*growX, -1.29 - height / 2, z * 1.94*growZ)
+      rock.scale.set(growX,1,growZ)
       rock.rotation.set((random() - .5) * .24, random() * 4, (random() - .5) * .24)
     }
   }
@@ -123,7 +208,7 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
   const floaterGeometry = new DodecahedronGeometry(1)
   for (let i = 0; i < 48; i++) {
     const theta = random() * Math.PI * 2
-    const radius = 10 + random() * 5
+    const radius = (expanded ? Math.max(10, Math.hypot(width / 2, depth / 2) + .55) : 10) + random() * 5
     const rock = mesh(group, floaterGeometry, material(i % 9 ? STONE : GOLD),
       Math.cos(theta) * radius, random() * 6 - 6, Math.sin(theta) * radius)
     rock.scale.setScalar(.05 + random() ** 3 * .49)
@@ -179,29 +264,138 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
   for (let index = 0; index < 4; index++) {
     const side = add(island, new Group())
     side.rotation.y = index * HALF_PI
+    const long=index%2!==0
+    const span=long?depth:width
+    const perpendicular=long?width:depth
     for (let x = -6; x <= 6; x += 2)
-      box(side, x, -.67, 7.165, .235, .235, .08, GOLD).rotation.z = Math.PI / 4
-    if (index === 2) continue // Open entrance at +Z, never a fourth wall.
-    const wall = add(side, new Group(), 0, 0, -6.96)
+      box(side, x*span/14, -.67, perpendicular/2+.165, .235, .235, .08, GOLD).rotation.z = Math.PI / 4
+    if (index === 2) continue
+    const wall = add(side, new Group(), 0, 0, -perpendicular/2+.04)
     wall.name = `hall-diorama-wall-${index}`
     walls.push({ wall, index })
-    interiorMaterials.push(card(wall, 0, 3.54, .02, 14, 7.08, { map: index === 0 ? endWall : sideWall }).material)
+    if (!expanded || long)
+      interiorMaterials.push(card(wall, 0, 3.54, .02, span, 7.08, { map: index === 0 ? endWall : sideWall }).material)
+    else {
+      const wallHeight = 7.08
+      const panel = (a: number, b: number, low: number, high: number, u: number, v: number) => {
+        const tile = new PlaneGeometry(b - a, high - low)
+        const top = high / wallHeight, bottom = low / wallHeight
+        tile.setAttribute('uv', new Float32BufferAttribute([u, top, v, top, u, bottom, v, bottom], 2))
+        const face = mesh(wall, tile, new MeshBasicMaterial({ map: endWall, toneMapped: false }), (a + b) / 2, (low + high) / 2, .02)
+        interiorMaterials.push(face.material)
+        return face
+      }
+      const jamb = 2.36
+      panel(-span / 2, -jamb, 0, wallHeight, 0, .3314)
+      panel(-jamb, jamb, 0, wallHeight, .3314, .6686).name = 'hall-diorama-door'
+
+      // Replace only the first stained-glass bay to the right of the grand
+      // staircase. The upper gallery and the next window keep their original UVs.
+      const turtle = HALL_SECONDARY_DOORS.find(portal => portal.wall === 0)!
+      const bayEnd = turtle.along + 1.39, bayTop = 4.49
+      const uEnd = .6686 + (bayEnd - jamb) * (1 - .6686) / (span / 2 - jamb)
+      panel(jamb, bayEnd, bayTop, wallHeight, .6686, uEnd)
+      panel(bayEnd, span / 2, 0, wallHeight, uEnd, 1)
+
+      const bay = new Shape()
+      bay.moveTo(jamb, 0).lineTo(bayEnd, 0).lineTo(bayEnd, bayTop).lineTo(jamb, bayTop).closePath()
+      const radius = turtle.width * .5
+      bay.holes.push(portalArch(new Path(), turtle.along, radius + .11, turtle.height, radius * .57, .025))
+      const faceGeometry = new ShapeGeometry(bay, 16)
+      const positions = faceGeometry.getAttribute('position'), uv: number[] = []
+      for (let i = 0; i < positions.count; i++) {
+        uv.push(.423 + .154 * (positions.getX(i) - jamb) / (bayEnd - jamb), positions.getY(i) / wallHeight)
+      }
+      faceGeometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+      const face = mesh(wall, faceGeometry, new MeshBasicMaterial({ map: sideWall, toneMapped: false }), 0, 0, .02)
+      face.name = 'hall-diorama-turtle-bay'
+      interiorMaterials.push(face.material)
+    }
     for (const [y, h, d, c] of [[7.12, .18, .44, STONE], [7.24, .07, .49, GOLD], [7.31, .1, .38, DARK]] as const)
-      box(wall, 0, y, 0, 14.18, h, d, c)
+      box(wall, 0, y, 0, span+.18, h, d, c)
+    const glowX = (x:number) => long||!expanded? x*span/14 : Math.sign(x)*(Math.abs(x)<=2.36?Math.abs(x): 2.36+(Math.abs(x)-2.36)*(span/2-2.36)/(7-2.36))
     for (const x of [-5.7, -3.74, -1.72, 1.72, 3.74, 5.7])
-      glow(wall, x, 2.73, .1, 1.38)
+      glow(wall, glowX(x), 2.73, .1, 1.38)
+  }
+  // Reuse the painted fleurons and gilded leaves already approved for this room.
+  // Mount the portals directly on the facade that owns each bay, so the existing
+  // cutaway hides the near-side door and wall together as the camera orbits.
+  const exitSignals = new Map<number, Mesh>()
+  if (expanded) for (const gap of HALL_SECONDARY_DOORS) {
+    const facade = walls.find(({ index }) => index === gap.wall)?.wall
+    if (!facade) continue
+    const recessed = gap.wall === 0
+    const door = add(facade, new Group(), gap.along, 0, recessed ? -.16 : .058)
+    door.name = 'hall-diorama-side-door-' + gap.lane
+    const radius = gap.width * .5
+    const crown = Math.min(.70, radius * .57)
+    const spring = gap.height - crown
+    const outline = (r: number, inset: number) => new ShapeGeometry(portalArch(new Shape(), 0, r, gap.height, crown, inset), 16)
+    const brass = 0xc28c52, buff = 0xb99572, shadowGold = 0x67452e
+    for (const [r, inset, z, color] of [
+      [radius + .16, 0, .009, DARK],
+      [radius + .105, .02, .031, buff],
+      [radius + .068, .034, .039, shadowGold],
+      [radius + .03, .065, .051, brass],
+      [radius - .016, .093, .060, 0x21172c],
+      [radius - .072, .129, .067, 0x845431],
+    ] as const) mesh(door, outline(r, inset), material(color), 0, 0, z)
+
+    const leafRadius = radius - .11
+    const leaf = outline(leafRadius, .18)
+    const [u0, v0, u1, v1] = gap.leaves === 2 ? [.420, .124, .580, .533] : [.425, .17, .575, .60]
+    const positions = leaf.getAttribute('position'), uv: number[] = []
+    for (let i = 0; i < positions.count; i++) {
+      uv.push(u0 + (positions.getX(i) + leafRadius) * (u1 - u0) / (2 * leafRadius),
+        v0 + (positions.getY(i) - .18) * (v1 - v0) / (gap.height - .36))
+    }
+    leaf.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+    const painted = mesh(door, leaf, new MeshBasicMaterial({
+      map: gap.leaves === 2 ? endWall : sideWall, toneMapped: false,
+    }), 0, 0, .078)
+    painted.name = 'hall-door-illustrated-inlay'
+    interiorMaterials.push(painted.material)
+
+    for (const sign of [-1, 1]) {
+      const jamb = sign * (radius + .035)
+      box(door, jamb, spring * .49, .083, .099, spring - .10, .095, buff)
+      box(door, jamb - sign * .036, spring * .49, .139, .032, spring - .16, .028, brass)
+      for (const y of [.23, spring - .02]) {
+        box(door, jamb, y, .122, .20, .099, .12, shadowGold)
+        box(door, jamb, y + .045, .141, .193, .033, .115, brass)
+      }
+    }
+    // A brass lozenge ties this gate to the repeated gold hardware of the Hall.
+    box(door, 0, gap.height - .039, .124, .16, .16, .065, brass).rotation.z = Math.PI / 4
+    if (gap.leaves === 1)
+      box(door, leafRadius * .61, gap.height * .325, .132, .105, .105, .069, brass).rotation.z = Math.PI / 4
+    if (!recessed) {
+      box(door, 0, .06, .48, gap.width + .38, .12, .99, STONE)
+      box(door, 0, .121, .79, gap.width + .25, .026, .43, buff)
+      box(door, 0, .143, .91, gap.width + .12, .024, .058, shadowGold)
+    } else {
+      // A low sill spans the inset without creating a plinth in the aisle.
+      box(door, 0, .023, .16, gap.width + .22, .046, .42, shadowGold)
+      box(door, 0, .046, .32, gap.width + .08, .016, .075, buff)
+    }
+    const signal = recessed
+      ? box(door, 0, .057, .32, gap.width + .08, .012, .050, 0xf6c776)
+      : box(door, 0, .164, .91, gap.width + .12, .022, .058, 0xf6c776)
+    signal.name = 'hall-diorama-exit-signal-' + gap.lane
+    signal.visible = false
+    exitSignals.set(gap.lane, signal)
   }
   for (let index = 0; index < 5; index++) {
     const depth = 1.46 - index * .28
-    box(island, 0, .09 + index * .18, -6.89 + depth / 2, 4.6 - .28 * index, .18, depth, 0xc3a17d)
-    box(island, 0, .177 + index * .18, -6.89 + depth, 4.64 - .28 * index, .035, .05, GOLD)
+    box(island, 0, .09 + index * .18, -footprint.depth/2+.11 + depth / 2, 4.6 - .28 * index, .18, depth, 0xc3a17d)
+    box(island, 0, .177 + index * .18, -footprint.depth/2+.11 + depth, 4.64 - .28 * index, .035, .05, GOLD)
   }
   const columns: Group[] = []
   const shaft = new CylinderGeometry(.34, .4, 5.58, 16)
   const flute = new CylinderGeometry(.047, .054, 5.15, 6)
   const band = new CylinderGeometry(.48, .48, .12, 16)
-  for (const x of [-6.32, 6.32]) {
-    for (const z of [-6.29, -2.52, 1.85, 6.28]) {
+  for (const x of [-width/2+.68, width/2-.68]) {
+    for (const z of [-depth/2+.71, -2.52*growZ, 1.85*growZ, depth/2-.72]) {
       const column = add(island, new Group(), x, 0, z)
       column.name = `hall-diorama-column-${columns.length}`
       column.scale.set(.74, 1, .74)
@@ -229,15 +423,20 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
   const furniture = add(island, new Group())
   furniture.name = 'hall-diorama-furniture'
   const chairs: Mesh[] = []
-  for (const x of [-5.47, 5.47]) {
-    shade(furniture, x, -4.96, 3.6, 1.6)
-    const chair = card(furniture, x, .55, -4.96, 2.1, 1.4, { map: salon, alphaTest: .49, side: DoubleSide })
+  for (const x of [-width/2+1.53, width/2-1.53]) {
+    shade(furniture, x, -depth/2+2.04, 3.6, 1.6)
+    const chair = card(furniture, x, .55, -depth/2+2.04, 2.1, 1.4, { map: salon, alphaTest: .49, side: DoubleSide })
     chairs.push(chair)
     interiorMaterials.push(chair.material)
-    add(sconces, new PointLight(0xffb359, 4, 4), x, 1.8, -3.85)
+    add(sconces, new PointLight(0xffb359, 4, 4), x, 1.8, -depth/2+3.15)
   }
 
-  const direction = new Vector3()
+  if (expanded) {
+    for (const surface of interiorMaterials) {
+      if (surface.map) hallPixelFinish(surface, surface.map === floor)
+    }
+  }
+  const direction = new Vector3(), eye = new Vector3()
   const inverse = new Matrix4()
   return {
     group,
@@ -248,12 +447,16 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
       keyLight.intensity = lit ? 2.1 : 1.35
       for (const value of interiorMaterials) value.color.setScalar(lit ? 1 : .68)
       group.updateWorldMatrix(true, false)
-      camera.getWorldDirection(direction).negate().transformDirection(inverse.copy(group.matrixWorld).invert())
+      inverse.copy(group.matrixWorld).invert()
+      camera.getWorldDirection(direction).negate().transformDirection(inverse)
+      if (expanded) camera.getWorldPosition(eye).applyMatrix4(inverse)
       const angle = Math.atan2(direction.x, direction.z)
       const sin = Math.sin(angle)
       const cos = Math.cos(angle)
       for (const { wall, index } of walls)
-        wall.visible = Math.cos(angle - index * HALF_PI) > .045
+        wall.visible = expanded && index % 2 !== 0
+          ? (index === 1 ? eye.x : -eye.x) > -width / 2 + .05
+          : Math.cos(angle - index * HALF_PI) > .045
       for (const column of columns)
         column.visible = column.position.x * sin + column.position.z * cos < 1.6
       for (const chair of chairs)
@@ -266,6 +469,9 @@ export function createHallDioramaArt(onReady?: () => void): HallDioramaArt {
         rock.rotation.y += dtSeconds * .17
         rock.position.y = y + .21 * Math.sin(timeSeconds * .7 + i)
       })
+    },
+    setReachableDoors(lanes) {
+      for (const [lane, signal] of exitSignals) signal.visible = lanes.includes(lane)
     },
     setFurnitureVisible(visible) {
       furniture.visible = visible

@@ -65,6 +65,8 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
 
         var selectedNode = room.GetNode(nodeId);
         var eventType = CampaignCombatEvent.Normalize(selectedNode.EventType);
+        var memory = run.MemoryFragments;
+        var normalRun = run.Mode == RunMode.Normal;
         return TacticalCombat.Create(
             combatId,
             run.Id,
@@ -95,7 +97,12 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             heroKits: heroKits,
             talentTechniquesOnly: true,
             turnOrderReversed: roster.TurnOrderReversed,
-            turnOrderLocked: roster.TurnOrderLocked);
+            turnOrderLocked: roster.TurnOrderLocked,
+            crackedTrayHelp: normalRun && memory.Contains(HallCrackedTrayEffects.Help),
+            crackedTrayWatch: normalRun && memory.Contains(HallCrackedTrayEffects.Watch)
+                && !memory.Contains(HallCrackedTrayEffects.WatchConsumed),
+            crackedTrayReport: normalRun && memory.Contains(HallCrackedTrayEffects.Report)
+                && !memory.Contains(HallCrackedTrayEffects.ReportConsumed));
     }
 
     private static SideBattleRank InitialRank(Combatant actor, SideBattleRank defaultRank) =>

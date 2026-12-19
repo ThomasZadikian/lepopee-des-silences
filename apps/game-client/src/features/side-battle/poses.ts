@@ -1,9 +1,10 @@
 import type { BattleAction, BattlePose, CombatMotion, MotionTiming } from './battle';
 
+export const defeatDuration = 340;
 export const actionDuration = 640;
 const leapDuration = 1440;
 const normalContact = .54;
-export const spellAnimationMs = (milliseconds: number) => Math.round(milliseconds * 1.3);
+export const spellAnimationMs = (milliseconds: number) => Math.round(milliseconds * 1.5);
 export const sentinelFractureMs = spellAnimationMs(620);
 
 export function motionDuration(motion?: CombatMotion) {
@@ -11,9 +12,9 @@ export function motionDuration(motion?: CombatMotion) {
     : motion === 'quake' ? 920 : motion === 'back-jump' ? 820
     : motion === 'flurry' ? 350 : motion === 'spin-hit' || motion === 'spin-last' ? 420 : actionDuration;
 }
-export function motionTiming(motion?: CombatMotion, spell = false): MotionTiming {
+export function motionTiming(motion?: CombatMotion, spell = false, animateBasic = false): MotionTiming {
   const base = motionDuration(motion);
-  const durationMs = spell ? spellAnimationMs(base) : base;
+  const durationMs = spell ? spellAnimationMs(base) : animateBasic ? Math.round(base * 1.15) : base;
   return { durationMs, contactMs: Math.round(durationMs * normalContact) };
 }
 export function motionContactMs(motion?: CombatMotion) {

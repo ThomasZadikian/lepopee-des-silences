@@ -1,3 +1,6 @@
+import { animationEvent } from './combatAnimationKey';
+import type { PaintedBeat } from './paintedFxTracks';
+import { planTrayRebound, type TrayRebound } from './paintedTrayFlight';
 import { combatHudLeadMs, combatHudTailMs } from './combatHudTiming';
 import { hallReactionEffects, watcherPull } from './hallReactionEffects';
 import { computed, nextTick, onScopeDispose, shallowRef, watch } from 'vue';
@@ -19,10 +22,11 @@ import type { PalaceDialogueLine } from '../dialogue/palaceDialogue';
 import { battleEnemyFigureFor, battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter, StandProudVariant } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
-import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
-import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
-import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
-import { nativeStrikeArt } from './nativeStrikeArt';
+import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey, counterGuardRiposteKey, secondRiposteKey, delayedRiposteKey } from './porteurTalentEffects';
+import { actionDuration, defeatDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
+import { openingPlan, faceoffDuration, type OpeningPhase } from './battleEntrance';
+import { TOME_FIGURE } from './palierCombatArt';
+import { basicSignature, nativeStrikeArt } from './nativeStrikeArt';
 import { mannequinSpellArt } from './mannequinSpellArt';
 import { plateauArtFor } from './plateauSignature';
 import { porteurMotionArt } from './porteurSpellArt';
@@ -95,9 +99,6 @@ const enemyLockedMs = 900;
 const impactGapMs = 160;
 const rapidFeedbackMs = 450;
 const counterGuardKey = 'skill.porteur.counter-guard';
-const counterGuardRiposteKey = 'skill.porteur.counter-guard.riposte';
-const secondRiposteKey = 'skill.porteur.counter-guard.second-riposte';
-const delayedRiposteKey = 'skill.porteur.counter-guard.delayed-riposte';
 
 const allUnits = (combat: TacticalCombatRuntimeDto) => [...combat.allies, ...combat.enemies];
 const activeUnit = (combat: TacticalCombatRuntimeDto) =>
@@ -581,7 +582,9 @@ const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', l
 
 export const turnPresentationMs = 2000;
 
-export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false, animateHud = () => false) {
+export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false, animateHud = () => false,
+  prepareAnimation?: (event: TacticalCombatEventDto) => Promise<void> | undefined,
+  prepareOpening?: () => Promise<void> | undefined) {
   const store = useTacticalCombatStore();
   const runs = useRunStore();
   const replay = shallowRef<Snapshot | null>(null);
@@ -621,6 +624,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const sentinelFracture = shallowRef<{ id: number; ranks: SideCombatRank[] } | null>(null);
   let fractureId = 0;
   const talentStageCues = shallowRef<TalentStageCue[]>([]);
+  // Keep the stage roster stable through every ordered impact, including rebounds.
+  // HP, journals, targeting and victory still come from the authoritative replay.
+  const heldEnemies = shallowRef<readonly Fighter[]>([]);
+  const paintedBeat = shallowRef<PaintedBeat | null>(null);
+  let paintedId = 0;
   let talentStageId = 0;
   const enemyPreview = shallowRef<Announcement | null>(null);
   const enemyThreats = shallowRef<{ actorId: string; targetIds: string[] } | null>(null);
@@ -630,6 +638,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   let finishDialogue: (() => void) | undefined;
   let greetingSpeakerId: string | undefined;
   const rewriteEffect = shallowRef<{ phase: 'cast' | 'distortion' | 'wave'; actorId: string; step: number } | null>(null);
+  const paintedRewrite = shallowRef<{phase:'cast' | 'distortion' | 'dialogue' | 'wave' | 'release'; actorId:string;step:number} | null>(null);
   const rewritePosition = shallowRef<{ actorId: string; pose: HimlitDuelPose } | null>(null);
   let rewriteStep = 0;
   function showButlerDialogue(expression: keyof typeof butlerLines, speakerName: string) {
@@ -682,6 +691,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     };
   });
 
+  const stageBattle = computed<Battle>(() => {
+    const current = battle.value;
+    if (!heldEnemies.value.length) return current;
+    return { ...current, fighters: current.fighters.map(unit => unit.hp > 0 ? unit
+      : heldEnemies.value.find(held => held.id === unit.id) ?? unit) };
+  });
+
   watch([() => store.sidePlaybackBatch, runId, () => live.value?.id], ([batch, activeRun], _previous, onCleanup) => {
     let cancelled = false;
     let cancelWait: (() => void) | undefined;
@@ -706,7 +722,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     openingPhase.value = null;
     replayedSeals.value = sentinelFracture.value = battleDialogue.value = replayedSconces.value = null;
     talentStageCues.value = [];
+    heldEnemies.value = [];
+    paintedBeat.value = null;
     rewriteEffect.value = rewritePosition.value = null;
+    paintedRewrite.value = null;
     stopEntrance = undefined;
     const encounter = activeRun && live.value ? `${activeRun}:${live.value.id}` : '';
     if (encounter !== journalEncounter) {
@@ -755,20 +774,25 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     void (async () => {
       if (firstEntry && before.fighters.some(fighter => fighter.hp > 0 && fighter.side === 'enemy')) {
         replay.value = before;
+        const frame = prepareOpening?.();
+        if (frame) {
+          await frame;
+          if (cancelled) return;
+        }
         openingPhase.value = 'faceoff';
         greetingSpeakerId = butler?.id;
         const motion = motionEnabled();
         entranceStartedAt.value = motion ? performance.now() : null;
         let skipped = false;
-        const showWarning = entranceHighlight(before.fighters)?.rarity;
+        const plan = openingPlan(before.fighters, motion);
         const interrupt = () => { skipped = true; cancelWait?.(); };
         stopEntrance = interrupt;
         await wait(faceoffDuration(motion));
         if (cancelled) return;
         entranceStartedAt.value = null;
-        if (!skipped && showWarning) {
+        if (!skipped && plan.extra) {
           openingPhase.value = 'rarity';
-          await wait(rarityDuration(motionEnabled(), showWarning));
+          await wait(plan.extra);
           if (cancelled) return;
         }
         stopEntrance = undefined;
@@ -786,7 +810,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       }
       replay.value = before;
       let interposed: NonNullable<Battle['last']>['interpose'];
-      for (const [index, event] of batch.events.entries()) {
+      // Normalize only the presentation copy. The server log remains untouched.
+      const presentation = batch.events.map(animationEvent);
+      for (const [index, event] of presentation.entries()) {
         const previous: Snapshot = replay.value ?? before;
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
         if (!actor) continue;
@@ -799,9 +825,14 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           || event.kind === 'HimlitRewriteDialogue' || event.kind === 'HimlitRewriteWave'
           || event.kind === 'HimlitRewriteComplete') {
           if (!resolvingAction.value) await beginResolution();
+          if (event.kind === 'HimlitRewriteStart') {
+            const pending = prepareAnimation?.(event);
+            if (pending && motionEnabled()) await pending;
+          }
           if (cancelled) return;
           const showEffect = (phase: 'cast' | 'distortion' | 'wave') => {
             rewriteEffect.value = { phase, actorId: actor.id, step: ++rewriteStep };
+            paintedRewrite.value = rewriteEffect.value;
           };
           const pause = async (ms: number) => {
             await nextTick();
@@ -830,7 +861,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             rewritePosition.value = { actorId: actor.id, pose: { phase: 'cross', startedAt: motionEnabled() ? performance.now() : undefined } };
             await pause(rewriteCrossMs);
             if (cancelled) return;
+            paintedRewrite.value = { phase:'dialogue', actorId:actor.id, step:rewriteStep*10+1 };
             await showDialogue({ speakerId: 'himlit', speakerName: actor.name, text: hallHimlitClosingLine, expression: 'neutral' });
+            paintedRewrite.value = null;
           } else if (event.kind === 'HimlitRewriteWave') {
             showEffect('wave');
             await pause(330);
@@ -839,6 +872,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             await pause(900);
           } else {
             rewriteEffect.value = impactFeedback.value = null;
+            paintedRewrite.value = {phase:'release', actorId:actor.id, step:rewriteStep*10+2};
           }
           if (cancelled) return;
           continue;
@@ -861,17 +895,23 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           }
           continue;
         }
+        if (event.kind === 'Skill' || event.kind === 'Item' || event.kind === 'Tick' || event.kind === 'Move') {
+          const pending = prepareAnimation?.(event);
+          // Reduced motion still draws the same art, but never waits on the camera or FX.
+          if (pending && motionEnabled()) await pending;
+          if (cancelled) return;
+        }
         const redirect = event.allyRedirects?.find(item => item.kind === 'CounterGuard');
         const isFirstRiposte = event.skillKey === counterGuardRiposteKey || event.skillKey === delayedRiposteKey || event.skillKey === lastOathRiposteKey;
         const isRiposte = isFirstRiposte || event.skillKey === secondRiposteKey;
-        const nextEvent = batch.events[index + 1];
+        const nextEvent = presentation[index + 1];
         const butlerCall = isButlerCall(event, butlerId);
         const spinning = event.visual === 'spin' || event.visual === 'spin-hit' || event.visual === 'spin-last';
         const spinFollows = spinning && nextEvent?.skillKey === event.skillKey && nextEvent.actorId === actor.id;
         const targetId = eventTarget(event);
         const forcedPull = watcherPull(event);
         const rapid = event.skillKey === rafaleSkillKey;
-        const previousEvent = batch.events[index - 1];
+        const previousEvent = presentation[index - 1];
         const rapidContinues = rapid && previousEvent?.skillKey === event.skillKey && previousEvent.actorId === actor.id
           && eventTarget(previousEvent) === targetId;
         const rapidFollows = rapid && nextEvent?.skillKey === rafaleSkillKey && nextEvent.actorId === actor.id
@@ -924,23 +964,31 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           previous.fighters.find(fighter => fighter.id === selectedTarget)?.side === actor.side) : undefined;
         const timing = talentCast
           ? { durationMs: talentStageDuration(talentCast), contactMs: talentStageLead(talentCast) }
-          : motionTiming(motion, isSpell);
+          : motionTiming(motion, isSpell, animatedMotion && event.kind === 'Skill');
         const leadMs = animatedMotion ? timing.contactMs : rapid ? motionContactMs(motion) : castLeadMs;
         const flurryChain = rapidFollows ? rapidContinues ? 'middle' : 'opening' : rapidContinues ? 'closing' : undefined;
-        const firstRapid = batch.events[index - 2];
+        const firstRapid = presentation[index - 2];
         const porteurArt = porteurMotionArt(event, !rapidContinues ? 0
           : firstRapid?.skillKey === rafaleSkillKey && firstRapid.actorId === actor.id
             && eventTarget(firstRapid) === targetId ? 2 : 1);
         const plateauArt = plateauArtFor(event, targetId);
         const mannequinArt = mannequinSpellArt(event);
-        const nativeArt = nativeStrikeArt(event);
+        const turnsTomeLeaf = actor.figure === TOME_FIGURE && event.kind === 'Skill' && event.skillKey === basicAttackKey;
+        const nativeArt = turnsTomeLeaf ? undefined : nativeStrikeArt(event);
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText, timing,
+          ...(actor.side === 'ally' && actor.figure === 'porteur' && event.kind === 'Skill'
+            && (event.skillKey === basicAttackKey || event.skillKey === 'skill.basic.strike')
+            && motion !== 'leap' && motion !== 'bow' && motion !== 'crossbow' && { lanternStrike: true as const }),
           ...(spellFootprint && { spellFootprint }),
           ...(porteurArt && { porteurArt }),
           ...(plateauArt && { plateauArt }),
           ...(mannequinArt && { mannequinArt }),
+          basicSignature: basicSignature(event, actor),
           ...(nativeArt && { nativeStrikeArt: nativeArt }),
+          // The existing ordinary attack can turn a leaf; no Tome-specific rule
+          // is inferred from a skill name, raw damage, or combat-room identity.
+          ...(turnsTomeLeaf && { tomeAction: 'tourner' as const }),
           ...(reading && { reading: true }),
           ...(forcedPull && { watcherPull: true }),
           ...(isWatcherLanternCast(event, targetId) && { watcherLantern: true }),
@@ -949,7 +997,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           ...(event.previousRank && { previousRank: event.previousRank }),
           ...(chained ? { riposteChain: 'opening' } : closing ? { riposteChain: 'closing' } : {}),
         };
+        let painting: PaintedBeat | undefined;
+        function paintUpdate(patch?: Partial<PaintedBeat>) {
+          painting = { ...(painting ?? { id: ++paintedId, event, pose: played, start: performance.now() }), ...patch };
+          paintedBeat.value = painting;
+        }
         const beginPose = () => {
+          paintUpdate();
           last.value = poseCue.value = played;
           if (talentCast) talentStageCues.value = [{ ...talentCast, id: ++talentStageId }];
         };
@@ -1046,6 +1100,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const impactStart: Snapshot = replay.value ?? previous;
         const settled = settleEvent(impactStart, event, batch.after,
           event.spawnedId ? batch.events.slice(index + 1) : []);
+        const defeated = animatedMotion ? impactStart.fighters.filter(unit => unit.side === 'enemy' && unit.hp > 0
+          && settled.fighters.some(after => after.id === unit.id && after.hp <= 0)) : [];
+        if (defeated.length) heldEnemies.value = defeated;
         const sequential = impacts.length > 1;
         if (!sequential) {
           publishJournal();
@@ -1066,6 +1123,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if ((atContact && event.sentinelSeal) || seals.length !== marked.length) replayedSeals.value = seals;
         };
         syncSeals(true);
+        paintUpdate({ settled: performance.now() });
 
         const guardAccents = guardSignatureEffects(event);
         const castCues = talentStageCues.value;
@@ -1076,7 +1134,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const sconcesCue = event.hallSconcesExtinguishedBy;
         if (sconcesCue && !impacts.some(impact => impact.targetId === sconcesCue))
           replayedSconces.value = true; // authoritative transition, even without separately displayed damage
-        const revealImpact = (impact: ImpactFeedback) => {
+        const revealImpact = (impact: ImpactFeedback, step: number, rebound?: (at: number) => TrayRebound | undefined) => {
+          const at = performance.now();
+          const trayRebound = rebound?.(at);
+          paintUpdate({ impact: { targetId: impact.targetId, step, at }, ...(trayRebound && { trayRebound }) });
           if (sconcesCue === impact.targetId) replayedSconces.value = true;
           impactFeedback.value = {
             id: ++impactId, actorId: actor.id, label, targets: [impact],
@@ -1088,7 +1149,12 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         let lastEffects = talentImpacts;
         if (sequential) {
           const revealed = new Set<string>();
-          const allTargets = new Set(impacts.map(impact => impact.targetId));
+          const sequence = impacts.map(impact => impact.targetId);
+          const allTargets = new Set(sequence);
+          const effectsAt = (step: number) => talentImpacts.filter(effect => effect.anchorId === sequence[step]
+            || (step === 0 && !allTargets.has(effect.anchorId)));
+          const readHold = (effects: typeof talentImpacts, animateTarget: boolean) => Math.max(multiTargetReadMs(animateTarget),
+            ...effects.map(effect => Math.min(1150, talentStageImpactHold(effect, animateTarget))));
           const finalById = new Map(settled.fighters.map(unit => [unit.id, unit]));
           for (const [step, impact] of impacts.entries()) {
             const lastTarget = step === impacts.length - 1;
@@ -1099,18 +1165,17 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
               fighters: impactStart.fighters.map(unit => revealed.has(unit.id) ? finalById.get(unit.id) ?? unit : unit),
             };
             syncSeals(false);
-            lastEffects = talentImpacts.filter(effect => effect.anchorId === impact.targetId
-              || (step === 0 && !allTargets.has(effect.anchorId)));
+            lastEffects = effectsAt(step);
             // Decorative guard marks follow this exact recipient without adding a hold.
             publishCues(lastEffects, guardAccents.filter(effect => effect.anchorId === impact.targetId
               || (step === 0 && !allTargets.has(effect.anchorId))));
-            revealImpact(impact);
+            revealImpact(impact, step, plateauArt?.variant === 'grand' && motionEnabled()
+              ? at => planTrayRebound(event, sequence, step, at, i => readHold(effectsAt(i), true)) : undefined);
             if (lastTarget) {
               publishJournal();
             } else {
               const animateTarget = motionEnabled();
-              const hold = Math.max(multiTargetReadMs(animateTarget),
-                ...lastEffects.map(effect => Math.min(1150, talentStageImpactHold(effect, animateTarget))));
+              const hold = readHold(lastEffects, animateTarget);
               await nextTick();
               if (cancelled) return;
               await wait(hold);
@@ -1119,7 +1184,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           }
         } else {
           publishCues(talentImpacts, guardAccents);
-          if (impacts[0]) revealImpact(impacts[0]);
+          if (impacts[0]) revealImpact(impacts[0], 0);
         }
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
@@ -1132,7 +1197,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : (event.visual === 'back-jump' || forcedPull) && animatedMotion ? timing.durationMs
           : event.kind === 'Ally' || event.spawnedId ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
           : enemyActing || animatedMotion ? actionDuration : 0;
-        const visualDwellMs = Math.max(dwellMs, sentinelFracture.value ? animatedMotion ? sentinelFractureMs : 640 : 0,
+        const visualDwellMs = Math.max(dwellMs, defeated.length ? 900 : 0,
+          animatedMotion && !reactionFollows ? timing.durationMs - leadMs : 0, sentinelFracture.value ? animatedMotion ? sentinelFractureMs : 640 : 0,
           talentCast ? animatedMotion ? talentStageDuration(talentCast) - leadMs : 420 : 0,
           ...lastEffects.map(effect => talentStageImpactHold(effect, animatedMotion)));
         if (visualDwellMs) {
@@ -1144,6 +1210,21 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }
         enemyPreview.value = impactFeedback.value = summonCue.value = sentinelFracture.value = null;
         talentStageCues.value = [];
+        paintedBeat.value = null;
+        if (defeated.length) {
+          // No live pose without its atlas, even for one frame during the fade.
+          // Otherwise the SVG fallback replays a second cast over a defeated unit.
+          poseCue.value = null;
+          if (motionEnabled()) {
+            const defeatAt = performance.now();
+            heldEnemies.value = defeated.map(unit => ({ ...unit, defeatAt }));
+            await nextTick();
+            if (cancelled) return;
+            await wait(defeatDuration);
+            if (cancelled) return;
+          }
+          heldEnemies.value = [];
+        }
         if (keepAttackPose) interposed = interpose;
         else poseCue.value = null;
         if (!reactionFollows) {
@@ -1261,6 +1342,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const hallSconcesExtinguished = computed(() => replayedSconces.value ?? live.value?.hallSconcesExtinguished);
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
-  return { battle, commands, busy, resolvingAction, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, summonCue, battleDialogue, continueDialogue, rewriteEffect, activeCounterGuard, koHandoff, skipKnockedOut, apply };
+  return { battle, stageBattle, commands, busy, resolvingAction, talentStageCues, paintedBeat, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
+    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, summonCue, battleDialogue, continueDialogue, rewriteEffect, paintedRewrite, activeCounterGuard, koHandoff, skipKnockedOut, apply };
 }

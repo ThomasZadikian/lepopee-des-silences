@@ -8,11 +8,28 @@ import { HALL_ADVANCE_MS } from './hallPerspective';
 const update = vi.fn();
 const dispose = vi.fn();
 let loseContext: () => void;
+vi.mock('./hallDioramaBoard', () => ({
+  createHallDioramaBoard: (...args: unknown[]) => {
+    loseContext = args[5] as () => void;
+    const project = args[4] as (value: { exits: Record<string, { x: number; y: number }> }) => void;
+    const markers = args[9] as { id: string; flat: { x: number; y: number } }[];
+    queueMicrotask(() => {
+      project({ exits: Object.fromEntries(markers.map(marker => [marker.id, marker.flat])), nodes: {}, treasures: {} } as Parameters<typeof project>[0]);
+      (args[8] as () => void)();
+    });
+    return { update, dispose };
+  },
+}));
+
 vi.mock('./hallBoard', () => ({
   createHallBoard: (_host: HTMLElement, _positions: unknown, fallback: () => void) => {
     loseContext = fallback;
     return { update, dispose };
   },
+}));
+
+vi.mock('./palierDioramaArt', () => ({
+  loadPalierDioramaArt: () => Promise.reject(new Error('WebGL art unavailable in this fallback test')),
 }));
 
 function node(id: string, type: string, row: number, parents: string[]): NodeDto {
@@ -34,13 +51,14 @@ describe('Infinite Way run board', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-  it('previews all six authoritative Nocturne routes and enters a stage once at the map marker', async () => {
+  it('keeps six authoritative Nocturne routes on the diorama even with a legacy map URL', async () => {
     const url = window.location.href;
     history.replaceState(null, '', '?hall=classique');
     const choices = Array.from({length:6}, (_, i) => ({...node('choice-' + i, 'Combat', 0, []), lane:i}));
     const view = mount(InfiniteWayRunBoard, { props:{ room: room(choices, choices), nocturne:true, busy:false } });
     try {
       await flushPromises();
+      expect(view.get('.graph').attributes('data-renderer')).toBe('diorama');
       expect(view.findAll('[data-route-option]')).toHaveLength(6);
       expect(view.find('[data-confirm-step]').exists()).toBe(false);
       const marker = view.get('[data-map-node="choice-5"]');
@@ -58,17 +76,96 @@ describe('Infinite Way run board', () => {
     } finally { view.unmount(); history.replaceState(null, '', url); }
   });
 
+  it('preserves actual Palier exits and actionable nodes in the illustrated fallback', async () => {
+    const fight = node('a', 'Combat', 0, []);
+    const left = { ...exit, id: 'to-couloirs', parentNodeIds: [fight.id], exitDestinationRoomKey: 'room.couloirs' };
+    const right = { ...exit, id: 'to-meditation', parentNodeIds: [fight.id], exitDestinationRoomKey: 'room.meditation',
+      exitDestinationDisplayName: 'Méditation', state: 'Locked' };
+    const palier = { ...room([fight], [fight, left, right]), catalogRoomKey: 'room.palier', catalogName: 'Le Palier' };
+    const view = mount(InfiniteWayRunBoard, { props: { room: palier, busy: false, nocturne: true } });
+    try {
+      await vi.waitFor(() => expect(view.get('.graph').attributes('data-renderer')).toBe('flat'));
+      expect(view.get('.palier-fallback').attributes('alt')).toBe('');
+      expect(view.get('.route-overlay').classes()).toContain('hall-floor-routes');
+      expect(view.get('[data-map-node="a"]').element.parentElement?.querySelector('.floor-seal')).not.toBeNull();
+      expect(view.find('[data-map-node="to-meditation"]').exists()).toBe(false);
+      expect(view.find('[data-map-node="to-couloirs"]').exists()).toBe(false);
+      await view.get('[data-map-exit-preview="to-couloirs"]').trigger('click');
+      expect(view.findAll('.exit-survey-line').map(edge => edge.attributes('data-route'))).toEqual(['start:a', 'a:to-couloirs']);
+      expect(view.emitted('enter')).toBeUndefined();
+      expect(view.emitted('exit')).toBeUndefined();
+      await view.get('[data-map-node="a"]').trigger('pointerenter');
+      expect(view.get('.route-caption').text()).toContain('dans les archives');
+      await view.get('[data-map-node="a"]').trigger('click');
+      expect(view.emitted('enter')).toEqual([[fight.id]]);
+      await view.setProps({ room: { ...palier, availableNodes: [left], nodes: [{ ...fight, state: 'Resolved' }, left, right] } });
+      await view.get('[data-map-exit-preview="to-meditation"]').trigger('click');
+      expect(view.get('[role="tooltip"]').text()).toBe('Aucun trajet disponible');
+      await view.get('[data-map-exit-preview="to-couloirs"]').trigger('click');
+      expect(view.find('[role="tooltip"]').exists()).toBe(false);
+      expect(view.emitted('exit')).toBeUndefined();
+      await view.get('[data-map-node="to-couloirs"]').trigger('click');
+      expect(view.emitted('exit')).toEqual([[left.id]]);
+      expect(view.find('[data-map-node="to-meditation"]').exists()).toBe(false);
+    } finally { view.unmount(); }
+  });
+
+  it.each([['room.halldentree', 'end'], ['room.palier', 'end']])(
+    'dismisses a surveyed door only on a blank map click in %s',
+    async (catalogRoomKey, exitId) => {
+      const door = { ...exit, exitDestinationRoomKey: catalogRoomKey === 'room.palier' ? 'room.couloirs' : 'room.palier' };
+      const view = mount(InfiniteWayRunBoard, { props: {
+        room: { ...room([memory], [memory, door]), catalogRoomKey }, busy: false, nocturne: true,
+      } });
+      try {
+        await vi.waitFor(() => expect(view.get('.graph').attributes('data-renderer')).not.toBe('loading'));
+        const graph = view.get('.graph');
+        const selector = `[data-map-exit-preview="${exitId}"]`;
+        const select = () => view.get(selector).trigger('click');
+        await select();
+        expect(view.get(selector).attributes('aria-pressed')).toBe('true');
+        expect(view.find('.exit-map-note').exists()).toBe(true);
+        await view.get('.exit-map-note').trigger('click');
+        expect(view.get(selector).attributes('aria-pressed')).toBe('true');
+
+        const pointer = (kind: string, x: number) => {
+          const event = new MouseEvent(kind, { bubbles: true, clientX: x, clientY: 10, button: 0 });
+          Object.defineProperty(event, 'pointerId', { value: 1 });
+          return event;
+        };
+        const down = () => graph.element.dispatchEvent(pointer('pointerdown', 10));
+        const click = async () => {
+          graph.element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+          await view.vm.$nextTick();
+        };
+        down();
+        window.dispatchEvent(pointer('pointermove', 21));
+        // A gesture returning to its starting point is still a drag.
+        window.dispatchEvent(pointer('pointermove', 10));
+        await click();
+        expect(view.get(selector).attributes('aria-pressed')).toBe('true');
+
+        down();
+        await click();
+        expect(view.get(selector).attributes('aria-pressed')).toBe('false');
+        expect(view.find('.exit-map-note').exists()).toBe(false);
+        expect(view.findAll('.exit-survey-line')).toHaveLength(0);
+        expect(view.emitted('enter')).toBeUndefined();
+        expect(view.emitted('exit')).toBeUndefined();
+      } finally { view.unmount(); }
+    },
+  );
+
   it('activates the accessible steps directly by means of their native buttons', async () => {
-    const url = window.location.href;
-    history.replaceState(null, '', '?hall=classique');
     const view = mount(InfiniteWayRunBoard, { props:{ room: room([memory]), nocturne:true, busy:false } });
     try {
+      await vi.dynamicImportSettled();
       const shortcut = view.get('[data-route-option="m"]');
       await shortcut.trigger('focus');
       expect(view.emitted('enter')).toBeUndefined();
       shortcut.element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
       expect(view.emitted('enter')).toEqual([['m']]);
-    } finally { view.unmount(); history.replaceState(null, '', url); }
+    } finally { view.unmount(); }
   });
 
   it('keeps the portrait marker beside the last confirmed stop without intercepting choices', async () => {
@@ -89,20 +186,58 @@ describe('Infinite Way run board', () => {
     } finally { view.unmount(); }
   });
 
-  it('shows Him’Lit in front of the gate and uses the same exit when it becomes reachable', async () => {
+  it('lets players inspect all Hall doors without stepping through decorative doors or finding Him’Lit at a side exit', async () => {
+    const left = { ...exit, id: 'sous-sol', lane: 1, exitDestinationDisplayName: 'Sous-sol' };
+    const middle = { ...exit, id: 'palier', lane: 5, exitDestinationDisplayName: 'Palier' };
+    const hall = { ...room([left], [memory, left, middle]), hallExitGuard: 'Waiting' as const };
+    const view = mount(InfiniteWayRunBoard, { props: { room: hall, nocturne: true, busy: false } });
+    try {
+      await flushPromises();
+      loseContext();
+      await view.vm.$nextTick();
+      expect(view.findAll('[data-hall-door-slot]')).toHaveLength(4);
+      expect(view.get('[data-hall-door-slot="9"]').attributes('data-hall-door-active')).toBe('false');
+      expect(view.get('[data-hall-door-slot="1"]').attributes('data-hall-door-active')).toBe('true');
+      expect(view.get('[data-hall-exit-guard]').find('button').exists()).toBe(false);
+      expect(view.get('[data-route-option="sous-sol"]').text()).not.toContain('Him’Lit');
+      await view.get('[data-map-exit-preview="hall-architecture-9"]').trigger('click');
+      expect(view.get('[role="tooltip"]').text()).toBe('Aucun trajet disponible');
+      expect(view.emitted('exit')).toBeUndefined();
+      await view.get('[data-map-exit-preview="sous-sol"]').trigger('click');
+      expect(view.emitted('exit')).toBeUndefined();
+      await view.get('[data-map-node="sous-sol"]').trigger('click');
+      expect(view.emitted('exit')).toEqual([['sous-sol']]);
+    } finally { view.unmount(); }
+  });
+
+  it('shows Élise beside Him’Lit without adding a choice, and clears both after the duel', async () => {
     const hall = { ...room([memory]), hallExitGuard: 'Waiting' as const };
     const view = mount(InfiniteWayRunBoard, { props: { room: hall, busy: false } });
     try {
+      await vi.dynamicImportSettled();
+      loseContext();
+      await view.vm.$nextTick();
       const marker = '[data-hall-exit-guard]';
+      const elise = '[data-hall-elise]';
+      expect(view.findAll(elise)).toHaveLength(1);
+      expect(view.get(elise).attributes('alt')).toBe('Élise');
+      expect(view.get(elise).attributes('src')).toContain('elise-guest');
+      expect(view.get(elise).element.closest('button')).toBeNull();
       expect(view.get(marker).find('button').exists()).toBe(false);
       expect(view.get(marker).find('[aria-label="Him’Lit garde la sortie"]').exists()).toBe(true);
       await view.setProps({ room: { ...hall, availableNodes: [exit] } });
       await view.get(marker).get('button').trigger('click');
+      expect(view.emitted('exit')).toBeUndefined();
+      expect(view.get('[data-map-node="end"]').text()).toBe('Affronter Him’Lit');
+      await view.get('[data-map-node="end"]').trigger('click');
       expect(view.emitted('exit')).toEqual([[exit.id]]);
       expect(view.emitted('enter')).toBeUndefined();
       await view.setProps({ room: { ...hall, availableNodes: [exit], hallExitGuard: 'Defeated' } });
       expect(view.find(marker).exists()).toBe(false);
-      await view.get('.reachable button').trigger('click');
+      expect(view.find(elise).exists()).toBe(false);
+      await view.get('[data-map-exit-preview="end"]').trigger('click');
+      expect(view.get('[data-map-node="end"]').text()).toBe('Franchir la porte');
+      await view.get('[data-map-node="end"]').trigger('click');
       expect(view.emitted('exit')).toEqual([[exit.id], [exit.id]]);
     } finally { view.unmount(); }
   });
@@ -153,6 +288,21 @@ describe('Infinite Way run board', () => {
     await view.setProps({ room: room([exit], [{ ...memory, state: 'Resolved' }, exit]), busy: false });
     expect(view.find(cart).exists()).toBe(false);
     view.unmount();
+  });
+
+  it('projects optional Palace treasures for rooms without an authored diorama', async () => {
+    const event = node('treasure-rest', 'Rest', 0, []);
+    const newRoom = { ...room([event], [event]), catalogRoomKey: 'room.couloirs', catalogName: 'Couloirs',
+      hallTreasures: [{ nodeId: event.id, canClaim: true }] };
+    const view = mount(InfiniteWayRunBoard, { props: { room: newRoom, busy: false } });
+    try {
+      await flushPromises();
+      const treasure = view.get('[data-hall-treasure="treasure-rest"]');
+      expect(treasure.find('.treasure-art').exists()).toBe(true);
+      await treasure.get('button').trigger('click');
+      expect(view.emitted('claimTreasure')).toEqual([[event.id]]);
+      expect(view.emitted('enter')).toBeUndefined();
+    } finally { view.unmount(); }
   });
 
   it('shows multiple optional treasures, with only the treasure of the cleared combat claimable', async () => {
@@ -239,9 +389,15 @@ describe('Infinite Way run board', () => {
     await view.get('.reachable button').trigger('click');
     expect(view.emitted('enter')).toEqual([['m']]);
     await view.setProps({ room: room([exit], [{ ...memory, state: 'Resolved' }, exit]) });
-    expect(view.get('.reachable button').text()).toContain('Couloirs');
+    expect(view.get('[data-map-exit-preview="end"]').attributes('aria-label')).toContain('Couloirs');
     expect(view.findAll('.point.visited').map(point => point.text())).toEqual(['◇ Entrée', '▤ Mémoire']);
-    await view.get('.reachable button').trigger('click');
+    await view.get('[data-map-exit-preview="end"]').trigger('click');
+    expect(view.emitted('exit')).toBeUndefined();
+    await view.get('.graph').trigger('keydown', { key: 'Escape' });
+    expect(view.find('[data-map-node="end"]').exists()).toBe(false);
+    expect(view.emitted('exit')).toBeUndefined();
+    await view.get('[data-map-exit-preview="end"]').trigger('click');
+    await view.get('[data-map-node="end"]').trigger('click');
     expect(view.emitted('exit')).toEqual([['end']]);
     view.unmount();
   });
@@ -272,6 +428,7 @@ describe('Infinite Way run board', () => {
   it('uses the normal event action for a reachable Hall combat', async () => {
     const combat = node('hall-combat', 'Combat', 0, []);
     const view = mount(InfiniteWayRunBoard, { props: { room: room([combat], [combat]), busy: false } });
+    await vi.dynamicImportSettled();
     const button = view.get('.reachable button');
     expect(button.text()).toContain('Combat');
     await button.trigger('click');
@@ -301,7 +458,6 @@ describe('Infinite Way run board', () => {
     expect(view.findAll('.route-chip').map(chip => chip.text())).toEqual(['✦ Objet', '✷ Combat']);
     expect(view.findAll('.foreshadowed button')).toHaveLength(0);
     expect(view.findAll('.reachable button')).toHaveLength(2);
-    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ preview: ['object', 'combat'], hovered: 'rest' }));
     expect(view.emitted('enter')).toBeUndefined();
     await restButton.trigger('pointerleave');
     expect(view.findAll('.previewed')).toHaveLength(0);
@@ -335,6 +491,7 @@ describe('Infinite Way run board', () => {
     expect(view.get('.island-arch').attributes('transform')).toBe('translate(50, 41)');
     expect(view.find('.comfort-motes').exists()).toBe(false);
 
+    await vi.dynamicImportSettled();
     const button = view.get('.reachable button');
     await button.trigger('focus');
     expect(button.attributes('aria-describedby')).toBe('island-route-preview');
@@ -364,24 +521,26 @@ describe('Infinite Way run board', () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
     await vi.dynamicImportSettled();
     await view.get('.tools button[aria-pressed]').trigger('click');
+    await vi.dynamicImportSettled();
     const button = view.get('.reachable button');
     await button.trigger('click');
     expect(view.get('.graph').classes()).toContain('advancing');
     expect(button.attributes('aria-disabled')).toBe('true');
-    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ suspend: true }));
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ advancing: 'm' }));
     expect(view.findAll('.point.foreshadowed')).toHaveLength(1);
     expect(view.emitted('enter')).toBeUndefined();
     await button.trigger('click');
     await view.get('.advance-scene').trigger('transitionend', { propertyName: 'transform' });
     await view.get('.advance-scene').trigger('transitionend', { propertyName: 'transform' });
     expect(view.emitted('enter')).toEqual([['m']]);
-    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ suspend: false }));
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ advancing: undefined }));
     view.unmount();
   });
 
   it('does not send a delayed visit into a replacement room', async () => {
     vi.useFakeTimers();
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
+    await vi.dynamicImportSettled();
     await view.get('.tools button[aria-pressed]').trigger('click');
     await view.get('.reachable button').trigger('click');
     await view.setProps({ room: { ...room([memory]), id: 'another-room' } });
@@ -394,14 +553,17 @@ describe('Infinite Way run board', () => {
   it('falls back to the timer for leaving the room, or skips the wait if animations are disabled', async () => {
     vi.useFakeTimers();
     const view = mount(InfiniteWayRunBoard, { props: { room: room([exit]), busy: false } });
+    await vi.dynamicImportSettled();
     const toggle = view.get('.tools button[aria-pressed]');
     expect(view.get('.graph .door-point').attributes('style')).toContain('top: 41%');
     await toggle.trigger('click');
-    await view.get('.reachable button').trigger('click');
+    await view.get('[data-map-exit-preview="end"]').trigger('click');
+    await view.get('[data-map-node="end"]').trigger('click');
     await vi.advanceTimersByTimeAsync(HALL_ADVANCE_MS + 80);
     expect(view.emitted('exit')).toEqual([['end']]);
     await toggle.trigger('click');
-    await view.get('.reachable button').trigger('click');
+    await view.get('[data-map-exit-preview="end"]').trigger('click');
+    await view.get('[data-map-node="end"]').trigger('click');
     expect(view.get('.graph').classes()).not.toContain('advancing');
     expect(view.emitted('exit')).toEqual([['end'], ['end']]);
     view.unmount();
@@ -417,6 +579,7 @@ describe('Infinite Way run board', () => {
     });
     const scale = () => view.get('.graph').element.style.getPropertyValue('--camera-scale');
     expect(scale()).toBe('1');
+    await vi.dynamicImportSettled();
     await view.get('.tools button[aria-pressed]').trigger('click');
     await view.get('.reachable button').trigger('click');
     expect(scale()).toBe('1.12');
@@ -445,6 +608,7 @@ describe('Infinite Way run board', () => {
     const view = mount(InfiniteWayRunBoard, {
       props: { room: room([memory]), busy: false, onEnter: () => { void view.setProps({ busy: true }); } },
     });
+    await vi.dynamicImportSettled();
     await view.get('.tools button[aria-pressed]').trigger('click');
     await view.get('.reachable button').trigger('click');
     await view.get('.advance-scene').trigger('transitionend', { propertyName: 'transform' });
@@ -457,26 +621,20 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
-  it('keeps soft motes in the SVG fallback only while motion is enabled', async () => {
+  it('keeps the SVG choices usable without replaying older effects after losing the Hall diorama', async () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
-    await vi.dynamicImportSettled();
-    expect(view.get('.graph').attributes('data-renderer')).toBe('three');
-    expect(view.find('.comfort-motes').exists()).toBe(false);
-    loseContext();
-    await flushPromises();
-    expect(view.find('.depth-fallback').exists()).toBe(true);
-    expect(view.find('.comfort-motes').exists()).toBe(false); // OS reduced motion
-    await view.get('.tools button[aria-pressed]').trigger('click');
-    const particles = view.get('.comfort-motes');
-    expect(particles.attributes('aria-hidden')).toBe('true');
-    expect(particles.findAll('circle')).toHaveLength(23);
-    await view.setProps({ busy: true });
-    expect(view.find('.comfort-motes').exists()).toBe(false);
-    await view.setProps({ busy: false });
-    expect(view.find('.comfort-motes').exists()).toBe(true);
-    await view.get('.tools button[aria-pressed]').trigger('click');
-    expect(view.find('.comfort-motes').exists()).toBe(false);
-    view.unmount();
+    try {
+      await vi.dynamicImportSettled();
+      expect(view.get('.graph').attributes('data-renderer')).toBe('diorama');
+      loseContext();
+      await flushPromises();
+      expect(view.find('.depth-fallback').exists()).toBe(true);
+      await view.get('.tools button[aria-pressed]').trigger('click');
+      expect(view.find('.comfort-motes').exists()).toBe(false);
+      await view.get('.tools button[aria-pressed]').trigger('click');
+      await view.get('.reachable button').trigger('click');
+      expect(view.emitted('enter')).toEqual([['m']]);
+    } finally { view.unmount(); }
   });
 
   it('initializes without animation from the OS and applies the saved override', async () => {

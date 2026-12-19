@@ -1,0 +1,227 @@
+[
+  {
+    "id": "ordinaire",
+    "name": "Ordinaire",
+    "sign": "Lumière native",
+    "hall": "Un intendant redresse un tapis",
+    "palier": "Une copiste classe les feuillets",
+    "sound": "Pas feutrés",
+    "guard": "Conserver la lumière de la pièce",
+    "thread": "Le service du matin",
+    "accept": "Signaler le pli du tapis",
+    "callback": "Un merci au registre",
+    "anomaly": "La pendule sans aiguilles",
+    "scene": "Deux coups sans mouvement du cadran",
+    "notice": "Le service a repris.",
+    "weight": 20,
+    "flow": "simple",
+    "exchange": [
+      "L’intendant · Un pli de moins sur le tapis.",
+      "La copiste · Et trois de plus sur mon registre."
+    ],
+    "landingExchange": [
+      "La copiste · Où va cette feuille sans date ?",
+      "Le commis · Entre hier et demain. Laissez-lui de la place."
+    ]
+  },
+  {
+    "id": "deuil",
+    "name": "Deuil",
+    "sign": "Lys et voiles argentés",
+    "hall": "Un domestique porte les fleurs",
+    "palier": "L’archiviste reçoit les condoléances",
+    "sound": "Piano espacé",
+    "guard": "Aucune bougie ne rallume une applique",
+    "thread": "Les fleurs blanches",
+    "accept": "Aider le domestique",
+    "callback": "Le registre conserve un lys après dépôt",
+    "anomaly": "Le cinquième convive",
+    "scene": "Quatre doubles et une chaise vide",
+    "notice": "Un cortège traverse le Hall.",
+    "weight": 10,
+    "flow": "fleurs",
+    "exchange": [
+      "Le domestique · Quel nom dois-je inscrire sous les lys ?",
+      "L’archiviste · Laissez la ligne vide. Quelqu’un viendra la remplir."
+    ],
+    "landingExchange": [
+      "L’archiviste · Pas d’encre sur cette page, je vous prie.",
+      "Le commis · Même pour un nom ?"
+    ]
+  },
+  {
+    "id": "fete",
+    "name": "Fête",
+    "sign": "Festons et or ambré",
+    "hall": "Les invités rejoignent le buffet",
+    "palier": "Les messagers trient les plis",
+    "sound": "Valse lointaine",
+    "guard": "Aucun éclat sur une récompense",
+    "thread": "L’invitation",
+    "accept": "Accepter le pli scellé",
+    "callback": "Une page réservée attend Thomas",
+    "anomaly": "Le bal des absents",
+    "scene": "Deux couples puis un Thomas âgé",
+    "notice": "Les invités prennent place.",
+    "weight": 10,
+    "flow": "invitation",
+    "exchange": [
+      "La serveuse · Encore deux couverts ?",
+      "Le messager · Deux invitations. Personne n’a promis de venir."
+    ],
+    "landingExchange": [
+      "Le messager · Encore un pli pour la même chambre.",
+      "La copiste · Glissez-le sous la porte. La fête y dure depuis trois jours."
+    ]
+  },
+  {
+    "id": "melancolique",
+    "name": "Mélancolique",
+    "sign": "Reflets bleus décalés",
+    "hall": "Une musicienne répète trois notes",
+    "palier": "Un copiste laisse la portée inachevée",
+    "sound": "Trois notes de verre",
+    "guard": "Le reflet reste au sol même sous la brume",
+    "thread": "La note perdue",
+    "accept": "Fredonner la fin",
+    "callback": "La partition porte la quatrième note",
+    "anomaly": "Le reflet en retard",
+    "scene": "Le reflet salue après le départ de sa propriétaire",
+    "notice": "Une mélodie reste en suspens.",
+    "weight": 10,
+    "flow": "simple",
+    "exchange": [
+      "La musicienne · J’ai perdu la fin de cet air.",
+      "Le copiste · Je vous ai gardé une mesure de silence."
+    ],
+    "landingExchange": [
+      "Le copiste · J’ai laissé un silence ici.",
+      "La musicienne · Alors ne tournez pas la page tout de suite."
+    ]
+  },
+  {
+    "id": "hostile",
+    "name": "Hostile",
+    "sign": "Sceaux de cire fendus",
+    "hall": "Des gardes tournent le dos au groupe",
+    "palier": "Un greffier rature les noms",
+    "sound": "Verrou étouffé",
+    "guard": "Aucun sceau sur une vraie porte ou cible",
+    "thread": "La protestation",
+    "accept": "Contresigner la plainte",
+    "callback": "Le greffier conserve la signature",
+    "anomaly": "Le tribunal vide",
+    "scene": "Des ombres se lèvent derrière un banc vide",
+    "notice": "Les gardes se détournent.",
+    "weight": 10,
+    "flow": "simple",
+    "exchange": [
+      "Le garde · Ils ont déjà passé cette porte.",
+      "Le greffier · Alors je raye leurs noms une seconde fois."
+    ],
+    "landingExchange": [
+      "Le greffier · Qui vous a permis de lire ce nom ?",
+      "Le commis · Vous. En le rayant si fort."
+    ]
+  },
+  {
+    "id": "assoupi",
+    "name": "Assoupi",
+    "sign": "Lampes sous verre dépoli",
+    "hall": "Un veilleur s’endort sur son banc",
+    "palier": "Une relieuse travaille au ralenti",
+    "sound": "Souffle régulier",
+    "guard": "Préserver le contraste des nœuds et le repos normal",
+    "thread": "La ronde",
+    "accept": "Déposer la clochette",
+    "callback": "La relieuse l’enveloppe de tissu",
+    "anomaly": "Le souffle des rideaux",
+    "scene": "Tous les plis se soulèvent ensemble puis retombent",
+    "notice": "Le veilleur s’est assoupi.",
+    "weight": 10,
+    "flow": "simple",
+    "exchange": [
+      "Le veilleur · Il me reste une ronde avant l’aube.",
+      "La relieuse · Vous disiez déjà cela hier."
+    ],
+    "landingExchange": [
+      "La relieuse · Tiens le fil. Doucement.",
+      "L’apprenti · Le livre respire sous ma main."
+    ]
+  },
+  {
+    "id": "curieux",
+    "name": "Curieux",
+    "sign": "Loupes et annotations mobiles",
+    "hall": "Un observateur esquisse les silhouettes",
+    "palier": "Un scribe compare les croquis",
+    "sound": "Mine sur papier",
+    "guard": "Aucun détail caché du combat ou des voies révélé",
+    "thread": "Le portrait",
+    "accept": "Poser pour le dessin",
+    "callback": "Une silhouette rejoint le carnet",
+    "anomaly": "La marge attentive",
+    "scene": "Une encre suit le groupe puis dessine un point",
+    "notice": "Quelqu’un dessine vos pas.",
+    "weight": 10,
+    "flow": "simple",
+    "exchange": [
+      "Le dessinateur · Lequel des quatre marchait devant ?",
+      "Le scribe · Sur votre premier dessin, ils étaient cinq."
+    ],
+    "landingExchange": [
+      "Le scribe · Sur ce dessin, ils nous regardent.",
+      "La copiste · Cachez le crayon. Ils vont comprendre."
+    ]
+  },
+  {
+    "id": "bienveillant",
+    "name": "Bienveillant",
+    "sign": "Lanternes abritées de laiton",
+    "hall": "Une hôte propose un ruban",
+    "palier": "Une intendante répare une reliure",
+    "sound": "Cordes pincées",
+    "guard": "Aucun soin, gain ou guidage vers une sortie secrète",
+    "thread": "Le ruban prêté",
+    "accept": "Confier le ruban",
+    "callback": "La reliure tient grâce au ruban",
+    "anomaly": "La main invisible",
+    "scene": "Une étoffe tombe puis se replie seule",
+    "notice": "Une place vous est réservée.",
+    "weight": 10,
+    "flow": "simple",
+    "exchange": [
+      "L’hôtesse · Le ruban tiendra jusqu’au prochain palier.",
+      "L’intendante · Donnez-moi le reste. Le livre aussi en a besoin."
+    ],
+    "landingExchange": [
+      "L’intendante · Passe-moi le fil doré.",
+      "L’apprenti · Pour le dos du livre ? Je croyais que personne ne le voyait."
+    ]
+  },
+  {
+    "id": "oublie",
+    "name": "Oublié",
+    "sign": "Cartels effacés et poussière",
+    "hall": "Un balayeur dégage une plaque",
+    "palier": "Un archiviste cherche une cote",
+    "sound": "Frottement de craie",
+    "guard": "Ne masquer ni texte fonctionnel ni fait acquis",
+    "thread": "La cote absente",
+    "accept": "Recopier le numéro",
+    "callback": "Une fiche retrouve sa place",
+    "anomaly": "L’étagère manquante",
+    "scene": "Un livre flotte un instant sur une tablette absente",
+    "notice": "Les plaques ont perdu leurs noms.",
+    "weight": 10,
+    "flow": "simple",
+    "exchange": [
+      "Le balayeur · Il y avait une date sur cette plaque.",
+      "L’archiviste · Je me souviens du jour. Plus de l’année."
+    ],
+    "landingExchange": [
+      "L’archiviste · Je connais cette écriture.",
+      "La copiste · C’est la vôtre. Vous avez classé cette fiche hier."
+    ]
+  }
+]

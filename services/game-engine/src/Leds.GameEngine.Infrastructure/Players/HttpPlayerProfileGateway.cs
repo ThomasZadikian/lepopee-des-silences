@@ -307,7 +307,9 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
                     dto.MainStory.IsCompleted,
                     dto.MainStory.HighestDifficultyLevelUnlocked,
                     dto.MainStory.UnlockedRoomKeys,
-                    dto.MainStory.VisibleRoomKeys));
+                    dto.MainStory.VisibleRoomKeys),
+            PalaceMemories: dto.PermanentUnlocks?.Where(u => u.UnlockType == "PalaceMemory")
+                .Select(u => u.UnlockKey).ToArray());
     }
 
 
@@ -335,7 +337,10 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
         IReadOnlyCollection<PlayerCharacterResponse> Characters,
         PlayerProgressionResponse Progression,
         IReadOnlyCollection<PlayerPermanentItemResponse>? PermanentItems = null,
-        MainStoryProgressResponse? MainStory = null);
+        MainStoryProgressResponse? MainStory = null,
+        IReadOnlyCollection<UnlockResponse>? PermanentUnlocks = null);
+
+    private sealed record UnlockResponse(string UnlockKey, string UnlockType);
 
     private sealed record MainStoryProgressResponse(
         string? SequenceKey,

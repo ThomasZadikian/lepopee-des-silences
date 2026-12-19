@@ -32,10 +32,16 @@
 | Document | Usage |
 | --- | --- |
 | [Reconstruction du Catalogue](reference/reconstruction-catalogue.md) | État du catalogue vide et contrôles pour rouvrir les traversées. |
+| [Le Gothique des Veilles](reference/gothique-des-veilles.md) | Charte artistique commune : artworks, rendu en jeu et validation des nouveaux visuels. |
 | [Règles de design](reference/regles-de-design.md) | Principes et critères à vérifier avant de dessiner une pièce, un événement, un menu ou un combat. |
 | [Génération d’unités](reference/generation-unites.md) | Comment raccorder une unité réelle du Catalogue à la simulation et à son rendu procédural. |
 | [Ajouter une pièce ou un événement](reference/ajouter-une-piece.md) | Recette de conception, raccordement et vérification, de la définition au retour au graphe. |
-| [Hall suspendu](reference/hall-suspendu.md) | Rendu 3D expérimental, activation et limites. |
+| [Hall suspendu](reference/hall-suspendu.md) | Diorama d’exploration du Hall, profils visuels et limites. |
+| [Horizons du Palais](reference/horizons-du-palais.md) | Ciel des dioramas, aperçu de la salle précédente et ajout de nouvelles vues. |
+| [Le Palier V2](reference/palier-v2.md) | Sources approuvées, calques, explorations et décor de combat. |
+| [Combat illustré](reference/combat-illustre.md) | Figurines de combat, proportions, poses et ciblage du Hall et du Palier. |
+| [Animations des techniques](reference/animations-techniques-palais.md) | Inventaire vérifié et brief de production pour les effets de combat. |
+| [Atlas peints des effets de combat](reference/atlas-effets-combat.md) | Ancrages, signaux du replay et retour au rendu de secours. |
 | [Architecture](reference/architecture.md) | Responsabilités, frontières et contrats entre client, Game Engine, Catalog et Player. |
 | [Vérification et livraison](reference/verification-et-livraison.md) | Lancement, tests, coverage, CI/CD et gestion des branches. |
 | [Migrations locales](quality/migrations-locales.md) | Fabriques EF, configuration locale et précautions. |

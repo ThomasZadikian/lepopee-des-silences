@@ -70,6 +70,12 @@ export const runApi = {
     );
   },
 
+  resolvePalace(run: RunDto, offerId: string, choiceId: string, requestId: string) {
+    return gameEngineApi.post<RunDto>(`/api/v2/runs/${run.id}/palace/interactions`, {
+      roomId: run.currentRoom.id, expectedRevision: run.revision, requestId, offerId, choiceId,
+    });
+  },
+
   useHallExitRest(runId: string, roomId: string) {
     return gameEngineApi.post<RunDto>(`/api/v2/runs/${runId}/rooms/${roomId}/exit-rest`);
   },
