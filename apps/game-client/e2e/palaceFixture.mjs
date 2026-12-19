@@ -118,7 +118,7 @@ export async function palaceFixture(page, { room, resumeCombat = false, noWebGL 
     requests.push({ method, path, body: request.postDataJSON() });
     const reply = json => route.fulfill({ status: 200, json });
     if (ambience && path.endsWith("/palace/interactions")) {
-      ambience = { ...ambience, offers: [], history: ["Un lys reste sur le fauteuil."] };
+      ambience = { ...ambience, traces: [], offers: [], history: ["Un lys reste sur le fauteuil."] };
       return reply({ ...run(), revision: 2 });
     }
     if (path === '/api/v2/account/refresh') return reply({ accountId: 'fixture', sessionId: 'fixture',

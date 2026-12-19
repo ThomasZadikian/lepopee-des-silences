@@ -14,7 +14,11 @@
     "scene": "Deux coups sans mouvement du cadran",
     "notice": "Le service a repris.",
     "weight": 20,
-    "flow": "simple"
+    "flow": "simple",
+    "exchange": [
+      "L’intendant · Un pli de moins sur le tapis.",
+      "La copiste · Et trois de plus sur mon registre."
+    ]
   },
   {
     "id": "deuil",
@@ -31,7 +35,11 @@
     "scene": "Quatre doubles et une chaise vide",
     "notice": "Un cortège traverse le Hall.",
     "weight": 10,
-    "flow": "fleurs"
+    "flow": "fleurs",
+    "exchange": [
+      "Le domestique · Quel nom dois-je inscrire sous les lys ?",
+      "L’archiviste · Laissez la ligne vide. Quelqu’un viendra la remplir."
+    ]
   },
   {
     "id": "fete",
@@ -48,7 +56,11 @@
     "scene": "Deux couples puis un Thomas âgé",
     "notice": "Les invités prennent place.",
     "weight": 10,
-    "flow": "invitation"
+    "flow": "invitation",
+    "exchange": [
+      "La serveuse · Encore deux couverts ?",
+      "Le messager · Deux invitations. Personne n’a promis de venir."
+    ]
   },
   {
     "id": "melancolique",
@@ -65,7 +77,11 @@
     "scene": "Le reflet salue après le départ de sa propriétaire",
     "notice": "Une mélodie reste en suspens.",
     "weight": 10,
-    "flow": "simple"
+    "flow": "simple",
+    "exchange": [
+      "La musicienne · J’ai perdu la fin de cet air.",
+      "Le copiste · Je vous ai gardé une mesure de silence."
+    ]
   },
   {
     "id": "hostile",
@@ -82,7 +98,11 @@
     "scene": "Des ombres se lèvent derrière un banc vide",
     "notice": "Les gardes se détournent.",
     "weight": 10,
-    "flow": "simple"
+    "flow": "simple",
+    "exchange": [
+      "Le garde · Ils ont déjà passé cette porte.",
+      "Le greffier · Alors je raye leurs noms une seconde fois."
+    ]
   },
   {
     "id": "assoupi",
@@ -99,7 +119,11 @@
     "scene": "Tous les plis se soulèvent ensemble puis retombent",
     "notice": "Le veilleur s’est assoupi.",
     "weight": 10,
-    "flow": "simple"
+    "flow": "simple",
+    "exchange": [
+      "Le veilleur · Il me reste une ronde avant l’aube.",
+      "La relieuse · Vous disiez déjà cela hier."
+    ]
   },
   {
     "id": "curieux",
@@ -116,7 +140,11 @@
     "scene": "Une encre suit le groupe puis dessine un point",
     "notice": "Quelqu’un dessine vos pas.",
     "weight": 10,
-    "flow": "simple"
+    "flow": "simple",
+    "exchange": [
+      "Le dessinateur · Lequel des quatre marchait devant ?",
+      "Le scribe · Sur votre premier dessin, ils étaient cinq."
+    ]
   },
   {
     "id": "bienveillant",
@@ -133,7 +161,11 @@
     "scene": "Une étoffe tombe puis se replie seule",
     "notice": "Une place vous est réservée.",
     "weight": 10,
-    "flow": "simple"
+    "flow": "simple",
+    "exchange": [
+      "L’hôtesse · Le ruban tiendra jusqu’au prochain palier.",
+      "L’intendante · Donnez-moi le reste. Le livre aussi en a besoin."
+    ]
   },
   {
     "id": "oublie",
@@ -150,6 +182,10 @@
     "scene": "Un livre flotte un instant sur une tablette absente",
     "notice": "Les plaques ont perdu leurs noms.",
     "weight": 10,
-    "flow": "simple"
+    "flow": "simple",
+    "exchange": [
+      "Le balayeur · Il y avait une date sur cette plaque.",
+      "L’archiviste · Je me souviens du jour. Plus de l’année."
+    ]
   }
 ]

@@ -363,7 +363,7 @@ export function createHallDioramaBoard(
     orbit.zoom = MathUtils.lerp(orbit.zoom, goal.zoom, blend);
     followBlend = MathUtils.lerp(followBlend, goal.mode === 'follow' ? 1 : 0, blend);
     placeHallDioramaCamera(camera, orbit, player, followBlend, panoramic);
-    life.draw(camera, state.motion ? time : 0, player);
+    life.draw(camera, dt, player, state.motion);
     const horizon = horizonFrame(orbit.yaw, orbit.pitch, orbit.zoom);
     const alpha = horizon.opacity.toFixed(3);
     const x = horizon.left.toFixed(2) + '%';

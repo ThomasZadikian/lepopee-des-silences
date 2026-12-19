@@ -90,4 +90,24 @@ public sealed class PalaceLifeTests
         Assert.DoesNotContain(after.Offers, o => o.Id == offer.Id);
         Assert.Equal(run.CurrentRoom.AvailableNodes.Count, restored.CurrentRoom.AvailableNodes.Count);
     }
+
+    [Fact]
+    public void VisionResumesWithoutLosingOtherOffers()
+    {
+        var scene = View("deuil", ["start.accept", "anomaly.see"]);
+        Assert.Equal("vision", Assert.Single(scene.Offers).Id);
+        Assert.Contains("anomaly",scene.Traces);
+        var returned = View("deuil", ["start.accept", "anomaly.see", "vision.finish"]);
+        Assert.Contains(returned.Offers, o => o.Id == "seat");
+        Assert.DoesNotContain(returned.Offers, o => o.Id is "vision" or "anomaly");
+    }
+
+    [Fact]
+    public void OpeningAtFireCancelsBallAndAffectsRegistry()
+    {
+        string[] facts = ["start.accept", "fire.open"];
+        Assert.DoesNotContain(View("fete",facts).Offers, o => o.Id == "anomaly");
+        Assert.Contains(View("fete",facts,false).Offers, o => o.Id == "end" && o.Title.Contains("ouvert"));
+        Assert.Contains("lily",View("deuil",["start.accept","seat.leave"],false).Traces);
+    }
 }

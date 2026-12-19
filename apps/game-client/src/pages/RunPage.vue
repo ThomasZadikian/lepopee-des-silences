@@ -894,6 +894,7 @@ watch(() => route.params.runId, async () => {
                   :motion="graphMotion" :loading="runStore.isLoading"
                   :blocked="!!bookChapter || atlasOpen || isNodeOverlayPhase || spiralCovering || runStore.isConfirmingRoomExit || !!roomPassage || !!palierArrival || !!restScene || !!treasureScene || !!pendingGroundItem || !!roomArrival || !!merchantOffer"
                   :instance="runStore.currentRun.currentRoom.id"
+                  :traversal="runStore.currentRun.id"
                   :revision="runStore.currentRun.revision ?? 0"
                   @decide="runStore.resolvePalace" />
                 <template v-if="nocturne">
@@ -1149,6 +1150,7 @@ watch(() => route.params.runId, async () => {
       <div v-else-if="isCombatPhase && (hallExitIntro || hallDuelOutro)" class="hall-guard-curtain" aria-hidden="true" />
       <template v-else-if="isCombatPhase && tacticalCombatStore.combat">
         <HallSideBattle
+          :palace-theme="runStore.currentRun.ambience?.theme"
           :key="tacticalCombatStore.combat.id"
           :motion="graphMotion"
           :entry-covered="spiralCovering"

@@ -1130,6 +1130,17 @@ public sealed class Run
 
     private void RecoverFromRest()
     {
+        if (CurrentRoom.IsEntranceHall && _memoryFragments.Any(f => f.StartsWith("palace.v2.", StringComparison.Ordinal))
+            && !_memoryFragments.Contains("palace.rest"))
+        {
+            _memoryFragments.Add("palace.rest");
+            var party = PlayerSnapshot?.Characters ?? [];
+            if (party.Any(m => m.DisplayName == "Mané" && m.CurrentVitality > 0 && m.CurrentVitality < m.StatBlock.MaxVitality)
+                && party.Any(m => m.DisplayName == "Mina" && m.CurrentVitality > 0))
+                _memoryFragments.Add("palace.rest.mina");
+            if (_memoryFragments.Contains("palace.choice.start.accept"))
+                _memoryFragments.Add("palace.rest.sealed");
+        }
         if (!PlayerState.IsDefeated)
         {
             var vitality = PercentOf(PlayerState.MaxVitality, RestRecoveryPercent);

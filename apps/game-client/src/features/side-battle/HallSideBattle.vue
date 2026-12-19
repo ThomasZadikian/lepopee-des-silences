@@ -60,7 +60,10 @@ import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import type { RoomDto } from '../runs/types/runTypes';
 import type { createSideBattleScene } from './scene';
 
-const props = defineProps<{ motion: boolean; runId: string; roomName?: string; room?: RoomDto; entryCovered?: boolean }>();
+import mourningRibbon from '../infinite-way/palace/rites.webp'
+import { themes as palaceThemes } from '../infinite-way/palace/choreography'
+import { cell as palaceCell } from '../infinite-way/palace/palaceLife'
+const props = defineProps<{ palaceTheme?:string; motion: boolean; runId: string; roomName?: string; room?: RoomDto; entryCovered?: boolean }>();
 const roomVisual = computed(() => roomVisualProfile(props.room?.catalogRoomKey));
 const sharedHall = computed(() => roomVisual.value.combatBackdrop === 'hall');
 const illustratedHall = ref(false);
@@ -1013,6 +1016,9 @@ onBeforeUnmount(() => {
       <PaintedFxLayer v-if="paintedOnFloor" :tracks="painted.below.value" :points="points"
         :width="arenaSize.width" :height="arenaSize.height" :motion="motionEnabled" />
       <div ref="stage" class="canvas" aria-hidden="true"></div>
+      <div v-if="(sharedHall || sharedPalier) && palaceTheme && palaceThemes.includes(palaceTheme)" class="palace-drapes" aria-hidden="true">
+        <i v-for="side in 2" :key="side" :style="palaceCell(8 + palaceThemes.indexOf(palaceTheme))"></i>
+      </div>
       <span v-for="fighter in battle.fighters.filter(unit => unit.figure === 'grand-mannequin' && unit.hp && points[unit.id])"
         :key="`aura-${fighter.id}`" class="boss-aura" aria-hidden="true"
         :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%`,
@@ -1076,6 +1082,11 @@ onBeforeUnmount(() => {
               :data-illustration-idle="illustratedCard(fighter)?.idle"
               :data-illustrated-highlight="illustrationHighlighted(fighter) || undefined"
               @error="failIllustration" />
+            <svg v-if="palaceTheme==='deuil' && fighter.figure==='majordome'"
+              :x="18 * (illustratedCard(fighter)?.aspect ?? 1)" y="34" width="12" height="10"
+              viewBox="0 512 256 256" overflow="hidden" aria-hidden="true">
+              <image :href="mourningRibbon" width="1024" height="1024" />
+            </svg>
           </template>
         </svg>
       </template>
@@ -1425,6 +1436,8 @@ onBeforeUnmount(() => {
   width:100vw; max-width:none; height:100dvh; max-height:none; border:0; padding:0;
   overflow:auto; color:var(--pale); color-scheme:dark; background:#07485b; font:14px/1.35 system-ui;
 }
+.palace-drapes {position:absolute;inset:0 6% auto;pointer-events:none;display:flex;justify-content:space-between;opacity:.85}
+.palace-drapes i {background:url('../infinite-way/palace/tentures.webp') no-repeat;background-size:400% 400%;width:min(7vw,12vh);height:22vh}
 .stage { position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at 63% 31%,#99eed2 0,#32b8b2 32%,#0a6a83 70%,#1b4e74) }
 .stage[data-room-art='shared-hall']{background:#24212f}
 /* The 2:1 backdrop is centered. Keep outer controls above the party band,

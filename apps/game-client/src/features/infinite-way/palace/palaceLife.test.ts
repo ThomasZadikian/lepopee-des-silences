@@ -3,7 +3,8 @@ import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import PalaceEcho from './PalaceEcho.vue'
 import { actorRow, cell, signFor, type PalaceView } from './palaceLife'
-import { slots } from './palaceLayer'
+import { encounter, frameFor, routeFor, themes } from './choreography'
+import { signals, enqueue } from './notifications'
 
 const view: PalaceView = {
   version: 2, theme: 'deuil', name: 'Deuil', intensity: 3, notice: 'Cortège',
@@ -16,22 +17,32 @@ it('maps the four companions without replacing unknown characters', () => {
   expect(cell(15).backgroundPosition).toBe('100% 100%')
 })
 
-it('keeps the historic scene empty and skips reserved positions', () => {
-  expect(slots(undefined, false, [])).toEqual([])
-  expect(slots({...view, version: 3}, true, [])).toEqual([])
-  const plan = slots(view, false, [])
-  expect(plan).toHaveLength(4)
-  expect(slots(view, false, plan)).toEqual([])
-})
-
-it('covers every room and intensity with valid atlas coordinates', () => {
-  const themes = ['ordinaire','deuil','fete','melancolique','hostile','assoupi','curieux','bienveillant','oublie']
-  expect(new Set(themes.map(signFor)).size).toBe(9)
-  for (const theme of themes) for (const palier of [true,false]) for (const intensity of [1,2,3,4]) {
-    const plan = slots({...view,theme,intensity},palier,[])
-    expect(plan.length).toBeGreaterThan(0)
-    expect(plan.every(p => p.tile >= 0 && p.tile <= 15)).toBe(true)
+it('tests complete paths and keeps actors apart for the entire encounter', () => {
+  for (const palier of [true,false]) for (const side of [-1,1]) {
+    const obstacle = {x:side*8.6,z:0}
+    const route = routeFor([obstacle],side,palier)!
+    for (let t=0;t<23;t+=.1) {
+      const pair = encounter(route,t)
+      expect(pair.partner-pair.z).toBeGreaterThan(1.2)
+      expect(Math.hypot(route.x-obstacle.x,pair.z)).toBeGreaterThan(1.9)
+      if (pair.transfer) expect(pair.gesture).toBe(true)
+    }
+    expect(encounter(route,7).transfer).toBe(true)
+    expect(encounter(route,23).z).toBe(route.start)
+    expect(routeFor([-5,-2,0,2,5].map(z=>({...obstacle,z})),side,palier)).toBeNull()
   }
+})
+it('maps all bearings to a supported frame and all states to distinct symbols',()=>{
+  expect(new Set(['ordinaire',...themes].map(signFor)).size).toBe(9)
+  for(let i=0;i<8;i++) expect(frameFor(i*Math.PI/4,1,2).row).toBeLessThan(5)
+})
+it('prioritizes a conversation, drops expired offers and deduplicates messages',()=>{
+  const active = {...view,offers:['fire','end','witness','anomaly'].map(id=>({id,title:id,choices:[]}))}
+  const messages = signals(active,'hall',undefined)
+  const pending = enqueue(messages,messages,active)
+  expect(pending).toHaveLength(3)
+  expect(pending[0]?.offer).toBe('fire')
+  expect(enqueue(pending,[],view)).toEqual([])
 })
 
 it('sends only an offered choice and reuses the request id on retry', async () => {

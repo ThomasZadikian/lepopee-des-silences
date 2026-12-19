@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import PalaceVision from './PalaceVision.vue'
+import { palaceSound } from './palaceSound'
+import { enqueue, signals, type Signal } from './notifications'
 import { actorRow, cell, signFor, type PalaceView } from './palaceLife'
 
 const props = defineProps<{
   view: PalaceView
   instance: string
+  traversal?: string
   revision: number
   members: readonly {displayName: string; isDefeated: boolean}[]
   motion: boolean
@@ -15,6 +19,9 @@ const emit = defineEmits<{decide: [offer: string, choice: string, request: strin
 const dialog = ref<HTMLDialogElement>()
 const visible = ref(false)
 const hidden = ref(document.hidden)
+const volume = ref(0)
+const sound = palaceSound()
+const queue = ref<Signal[]>([])
 const notice = ref('')
 const quiet = ref(false)
 const tick = ref(0)
@@ -43,9 +50,18 @@ function preference(value?: boolean) {
 }
 onMounted(() => {
   preference()
+  try { volume.value = Math.max(0, Math.min(1, Number(localStorage.getItem('iw.palace.volume')) || 0)) } catch { /* session */ }
   document.addEventListener('visibilitychange', updateVisibility)
 })
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', updateVisibility))
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', updateVisibility)
+  sound.dispose()
+})
+watch([paused, volume, () => props.view.nuance], () => {
+  if (paused.value) sound.stop()
+  else sound.play(props.view.nuance ? 'deuil' : props.view.theme,volume.value)
+  try { localStorage.setItem('iw.palace.volume',String(volume.value)) } catch { /* session */ }
+})
 watch(() => props.blocked, b => { if (b && visible.value) dialog.value?.close() })
 watch([visible, hidden, () => props.motion], (_, __, cleanup) => {
   tick.value = 0
@@ -60,19 +76,37 @@ function pose(row: number) {
   if (phase >= 24 && phase < 32) return 2
   return phase >= 59 && phase < 68 ? 3 : 0
 }
-watch([paused, quiet, () => props.view.history.length, () => props.view.offers.length], (_, __, cleanup) => {
-  notice.value = ''
-  if (paused.value || quiet.value) return
-  const key = 'iw.echo.' + props.instance + '.' + props.view.history.length + '.' + props.view.offers.length
-  try { if (sessionStorage.getItem(key)) return } catch { /* private browsing */ }
-  const start = window.setTimeout(() => {
-    notice.value = props.view.offers.find(o => o.id === 'end')?.title
-      ?? props.view.history.at(-1) ?? props.view.notice
-    try { sessionStorage.setItem(key, '1') } catch { /* optional */ }
-  }, 400)
-  const stop = window.setTimeout(() => { notice.value = '' }, 4400)
-  cleanup(() => { clearTimeout(start); clearTimeout(stop) })
-}, { immediate: true })
+function seen(id:string) {
+  try { return !!sessionStorage.getItem('iw.echo.'+id) } catch { return false }
+}
+function remember(id:string) {
+  try { sessionStorage.setItem('iw.echo.'+id,'1') } catch { /* private browsing */ }
+}
+watch(()=>props.view,(view,prior)=>{
+  const changes = signals(view,props.instance,prior).map(s =>
+    s.id.endsWith('.arrival') && props.traversal ? {...s,id:props.traversal+'.arrival'} : s
+  ).filter(s=>!seen(s.id))
+  if (visible.value) changes.forEach(s=>remember(s.id))
+  queue.value = enqueue(queue.value,visible.value ? [] : changes,view)
+},{immediate:true})
+watch(visible,open=>{
+  if (open) { queue.value.forEach(s=>remember(s.id)); queue.value=[] }
+})
+let lastShown = 0
+watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
+  notice.value=''
+  const first = queue.value[0]
+  if (paused.value || quiet.value || !first) return
+  if (seen(first.id)) { queue.value.shift(); return }
+  const delay = Math.max(400,lastShown + 8000 - Date.now())
+  const start = window.setTimeout(()=>{
+    notice.value=first.text
+    lastShown=Date.now()
+    remember(first.id)
+  },delay)
+  const stop = window.setTimeout(()=>{ queue.value.shift();notice.value='' },delay+4000)
+  cleanup(()=>{clearTimeout(start);clearTimeout(stop)})
+},{immediate:true})
 </script>
 
 <template>
@@ -95,14 +129,20 @@ watch([paused, quiet, () => props.view.history.length, () => props.view.offers.l
           <i v-if="view.theme === 'deuil' || view.theme === 'fete'" class="sprite resident"
             :style="cell((view.theme === 'deuil' ? 0 : 2) * 4 + pose(0))"></i>
         </div>
+        <p v-if="view.traces?.includes('butler') && view.theme==='deuil'">Un domestique ramasse le tissu du Majordome.</p>
+        <p v-if="view.traces?.includes('lily')">Un lys témoigne de votre passage.</p>
         <h3 v-if="view.offers.length">À découvrir</h3>
         <section v-for="offer in view.offers" :key="offer.id">
           <p>{{ offer.title }}</p>
           <button v-for="choice in offer.choices" :key="choice.id" type="button"
             :disabled="loading || blocked" @click="decide(offer.id, choice.id)">{{ choice.label }}</button>
         </section>
+        <PalaceVision v-if="view.traces?.includes('anomaly')" :theme="view.theme" :motion="motion"/>
         <h3 v-if="view.history.length">Souvenirs du trajet</h3>
-        <ol aria-live="polite"><li v-for="(line, index) in [...view.history].reverse()" :key="index">{{ line }}</li></ol>
+        <ol aria-live="polite"><li v-for="(line, index) in [...view.history].reverse()" :key="index"><span v-for="part in line.split('  /  ')" :key="part" style="display:block">{{ part }}</span></li></ol>
+        <label>Ambiance sonore · {{ Math.round(volume*100) }} %
+          <input v-model.number="volume" type="range" min="0" max="1" step=".05">
+        </label>
         <label><input type="checkbox" :checked="quiet" @change="preference(!quiet)"> Masquer les bandeaux</label>
       </template>
     </dialog>

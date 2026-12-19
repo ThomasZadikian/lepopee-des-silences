@@ -1,0 +1,72 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { PerspectiveCamera, Scene, Sprite, Texture, TextureLoader } from 'three'
+import { createPalaceLayer } from './palaceLayer'
+import { themes } from './choreography'
+import type { PalaceView } from './palaceLife'
+
+afterEach(()=>vi.restoreAllMocks())
+
+function setup(missing = '') {
+  vi.spyOn(TextureLoader.prototype,'load').mockImplementation(url=>{
+    const texture = new Texture()
+    if (!missing || !url.includes(missing)) texture.image = {width:1024,height:1024}
+    return texture
+  })
+  const camera = new PerspectiveCamera(38,16/9,.1,120)
+  camera.position.set(0,20,20)
+  camera.lookAt(0,0,0)
+  camera.updateMatrixWorld()
+  return {camera,scene:new Scene()}
+}
+const dto = (theme:string,intensity=4):PalaceView=>({
+  version:2,theme,intensity,notice:'',name:theme,history:[],activity:'',offers:[],
+})
+const party = {x:0,z:7}
+
+it('mounts, moves, freezes and frees every Hall and Palier theme and intensity',()=>{
+  const {scene,camera}=setup()
+  for (const palier of [true,false]) for (const theme of ['ordinaire', ...themes]) for (let level=1;level<=4;level++){
+    const layer = createPalaceLayer(scene,palier,.045,()=>{})
+    layer.update(dto(theme,level),[])
+    const actor = scene.children.find(obj=>obj instanceof Sprite)!
+    const start = actor.position.z
+    layer.draw(camera,2,party,true)
+    const mid = actor.position.z
+    expect(mid).toBeGreaterThan(start)
+    layer.draw(camera,2,party,false)
+    expect(actor.position.z).toBe(mid)
+    layer.draw(camera,21,party,true)
+    expect(actor.position.z).toBeCloseTo(start)
+    layer.dispose()
+    expect(scene.children).toHaveLength(0)
+  }
+})
+it('prevents a floating place setting when the buffet texture fails',()=>{
+  const {scene,camera}=setup('reception')
+  const layer=createPalaceLayer(scene,false,.045,()=>{})
+  layer.update(dto('fete'),[])
+  layer.draw(camera,.05,party,true)
+  const elevated=scene.children.filter(obj=>obj instanceof Sprite && obj.position.y>.25)
+  expect(elevated.length).toBeGreaterThan(0)
+  expect(elevated.every(o=>!o.visible)).toBe(true)
+  layer.update(undefined,[])
+  expect(scene.children).toHaveLength(0)
+})
+it('keeps actors on their lanes across a full orbit and both zoom limits',()=>{
+  const {scene,camera}=setup()
+  const layer=createPalaceLayer(scene,true,.045,()=>{})
+  const points=[{x:-8,z:-3},{x:8,z:2}]
+  layer.update(dto('curieux'),points)
+  for(const zoom of [.6,1.65]) for(let i=0;i<8;i++){
+    camera.position.set(Math.sin(i*Math.PI/4)*24,18,Math.cos(i*Math.PI/4)*24)
+    camera.zoom=zoom
+    camera.lookAt(0,0,0)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    layer.draw(camera,1,party,true)
+    for (const obj of scene.children.filter(o=>o instanceof Sprite && o.visible)) {
+      expect(points.every(p=>Math.hypot(p.x-obj.position.x,p.z-obj.position.z)>1.7)).toBe(true)
+    }
+  }
+  layer.dispose()
+})

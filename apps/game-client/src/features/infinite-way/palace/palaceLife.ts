@@ -8,6 +8,7 @@ export type PalaceView = {
   nuance?: string | null
   offers: { id: string; title: string; choices: { id: string; label: string }[] }[]
   history: string[]
+  traces?: string[]
 }
 
 const signs: Record<string, number> = {
