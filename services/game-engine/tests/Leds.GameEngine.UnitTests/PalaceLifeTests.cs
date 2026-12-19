@@ -24,6 +24,48 @@ public sealed class PalaceLifeTests
             "Fil", "Aider", "Rappel", "Anomalie", "Apparition"),
             2, hall ? "room.halldentree" : "room.palier", 2, free, thomas, true, true, facts);
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OnlyTheMatchingAccountMemorySurvivesAsAWitness(bool matches)
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        run.CurrentRoom.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null,
+            null, null, null, null, false));
+        var theme = PalaceLife.Select(run.Seed).Id;
+        var other = theme == "deuil" ? "fete" : "deuil";
+        PalaceLife.Initialize(run, [$"memory.{other}.1", $"memory.{theme}.{(matches ? 1 : 2)}"]);
+        var saved = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
+        Assert.Equal(matches, saved.MemoryFragments.Contains("palace.witness"));
+        Assert.DoesNotContain(PalaceLife.Project(saved)!.Offers, offer => offer.Id == "witness");
+    }
+
+    [Theory]
+    [InlineData("ordinaire")]
+    [InlineData("deuil")]
+    [InlineData("fete")]
+    [InlineData("melancolique")]
+    [InlineData("hostile")]
+    [InlineData("assoupi")]
+    [InlineData("curieux")]
+    [InlineData("bienveillant")]
+    [InlineData("oublie")]
+    public void WitnessAppearsOnceAfterTheFirstLandingStep(string theme)
+    {
+        var entry = new PalaceDefinition(theme, "Nom", 10, "Indice", "Hall", "Palier",
+            "Fil", "Aider", "Rappel", "Anomalie", "Apparition");
+        PalaceView Project(int step, params string[] facts) => PalaceLife.Compose(entry, 2,
+            "room.palier", step, true, true, true, false, facts, witness: true);
+
+        Assert.DoesNotContain(Project(0).Offers, offer => offer.Id == "witness");
+        var offer = Assert.Single(Project(1).Offers, item => item.Id == "witness");
+        Assert.Contains(offer.Choices, choice => choice.Id == "remember");
+        var after = Project(2, "witness.remember");
+        Assert.DoesNotContain(after.Offers, item => item.Id == "witness");
+        Assert.Contains("Indice", Assert.Single(after.History));
+        Assert.DoesNotContain(Project(2, "witness.pass").Offers, item => item.Id == "witness");
+    }
+
     [Fact]
     public void SeedIsStableAndAllStatesReachable()
     {

@@ -161,3 +161,31 @@ Temps locaux aller-retour sur le parcours renforcé, lecture du corps comprise. 
 La projection réutilise le groupe déjà construit. Chaque pièce possède son propre échange de deux répliques. Un changement de mouvement seul ne recharge plus les planches. Après douze intervalles consécutifs de plus de 45 ms et de moins d’une seconde, la résolution interne WebGL descend par pas de 0,25 jusqu’à 0,65 au minimum sur écran standard. Après 180 intervalles rapides consécutifs, elle remonte par pas de 0,125. Les cibles HTML restent à leur taille initiale.
 
 Sur le Palier, Chromium 1280 × 720, SwiftShader, panneau fermé, 60 intervalles requestAnimationFrame, la moyenne passe de 9,9 à 12,6 images/s. Le 95e centile du temps de trame passe de 150 à 133 ms. Cette mesure de cadence du navigateur ne certifie pas la présentation de chaque image par le GPU. Refaire le test sur carte graphique physique avant validation de la fluidité.
+
+### Souvenirs des sept autres états · 19 décembre 2026
+
+La recette utilise les API Player, Catalog et Game Engine et trois bases locales PostgreSQL 16.16. Le compte est distinct de celui du premier essai. Son courriel a été confirmé en base et le second facteur enrôlé par Player. Le moteur tire les états. Les tirages sans scénario restant sont abandonnés via l’API. Les statistiques des quatre personnages sont renforcées dans les instantanés de test comme lors du précédent contrôle. Aucun souvenir ni choix n’est injecté.
+
+Pour chaque état, le premier passage résout huit étapes du Hall, le duel, cinq étapes du Palier et les deux sorties. Le deuxième va jusqu’à la reconnaissance du souvenir au Palier. Les identifiants ci-dessous sont les huit premiers caractères des identifiants de traversée de cette base éphémère. L’intensité est indiquée pour chaque passage.
+
+| État | Boucle complète | Seconde traversée | Intensités | Clé Player |
+| --- | --- | --- | --- | --- |
+| Fête | 4031dba4 | 75564199 | 4 → 4 | memory.fete.1 |
+| Deuil | 51f06f99 | 0260553d | 3 → 1 | memory.deuil.1 |
+| Mélancolique | 1e05c725 | c2f3343d | 1 → 3 | memory.melancolique.1 |
+| Curieux | a8353de3 | e694cb36 | 1 → 3 | memory.curieux.1 |
+| Assoupi | 624f3b7d | 738f71e8 | 2 → 3 | memory.assoupi.1 |
+| Oublié | bfd1a252 | 15c8e6d2 | 3 → 2 | memory.oublie.1 |
+| Hostile | e5b94a8c | 59248942 | 2 → 4 | memory.hostile.1 |
+
+Les sept contrôles de stockage ont donné les mêmes résultats avant et après redémarrage de PostgreSQL. Sept événements de mémoire ont été traités sans erreur ni nouvelle tentative. Chaque clé conserve le premier identifiant de traversée. Les sept secondes traversées ont confirmé le choix du témoin au Palier.
+
+Contrôles à reproduire sur un compte vierge pour chaque état testé
+
+1. Accepter le fil narratif. Pour le Deuil, déposer les lys. Pour la Fête, prendre le pli avec Thomas présent. Écouter les conversations et conclure toute vision ouverte.
+2. Au Palier, soumettre deux fois la lecture du registre avec les mêmes identifiants et la même révision. La seconde réponse doit conserver la révision de la première. Suspendre et reprendre. Le registre consommé ne doit plus être proposé.
+3. Vérifier les nœuds résolus dans run_nodes par profondeur de run_rooms, hors sorties. Contrôler que game_engine_outbox_messages contient un seul PalaceMemoryIntegrationEvent traité pour le compte et cet état. La ligne de player_permanent_unlocks doit référencer la traversée qui a produit cet événement.
+4. Sur une nouvelle traversée du même état, vérifier la présence de palace.witness dans run_memory_fragments. Relire le registre puis choisir « Reconnaître la voix » au Palier. Vérifier palace.choice.witness.remember et l’absence de second événement ou de changement de source.
+5. Arrêter les services, redémarrer PostgreSQL et répéter les contrôles de stockage. Comparer les lignes de chaque compte séparément.
+
+Ce contrôle porte sur les commandes HTTP et la persistance. Il ne couvre ni le rendu dans le navigateur, ni les performances GPU, ni l’équilibrage.
