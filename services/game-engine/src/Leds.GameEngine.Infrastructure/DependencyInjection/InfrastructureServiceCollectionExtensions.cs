@@ -17,6 +17,7 @@ using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.RoomMaps;
+using Leds.GameEngine.Application.Runs.Spatial;
 using Leds.GameEngine.Application.Selection.Ports;
 using Leds.GameEngine.Domain.Markov;
 using Leds.GameEngine.Domain.Selection;
@@ -28,6 +29,7 @@ using Leds.GameEngine.Infrastructure.Events.Resolution;
 using Leds.GameEngine.Infrastructure.Generation;
 using Leds.GameEngine.Infrastructure.Generation.Randomness;
 using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
+using Leds.GameEngine.Infrastructure.Generation.Spatial;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Bosses;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Reachability;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Themes;
@@ -59,6 +61,8 @@ public static class InfrastructureServiceCollectionExtensions
             options.UseNpgsql(configuration.GetConnectionString("GameEngineDb")));
 
         services.AddScoped<IRunRepository, EfRunRepository>();
+        services.AddScoped<ISpatialHallPreviewStore, EfSpatialHallPreviewStore>();
+        services.AddSingleton<ISpatialHallPreviewLayout>(_ => new SpatialHallPreviewLayout());
         services.AddScoped<ICombatActionRecordRepository, EfCombatActionRecordRepository>();
         services.AddScoped<IRewardOfferRepository, EfRewardOfferRepository>();
         services.AddScoped<ISelectionDecisionRepository, EfSelectionDecisionRepository>();

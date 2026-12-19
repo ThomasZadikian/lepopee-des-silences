@@ -49,27 +49,42 @@ export function createHallSpatialParty(entry: HallSpatialPoint, onArrival: () =>
     return { ...first, heading: direction(first, trail[1] ?? first), walking: false };
   }
 
+  function advance(budget: number) {
+    while (route.length && budget > epsilon) {
+      const next = route[0]!;
+      const length = distance(position, next);
+      if (length <= budget || length < epsilon) {
+        route.shift();
+        record(next);
+        budget -= length;
+      } else {
+        record(interpolate(position, next, budget / length));
+        break;
+      }
+    }
+  }
+
   return {
     position: () => position,
+    /** Rebuild a server-approved path at its authoritative elapsed time,
+     * without firing a local arrival callback during synchronization. */
+    restore(path: readonly HallSpatialPoint[], elapsedSeconds: number) {
+      const start = path[0];
+      if (!start) return;
+      if (distance(position, start) >= epsilon) {
+        position = start;
+        trail.splice(0, trail.length, start);
+      }
+      route = path.slice(1);
+      advance(Math.max(0, elapsedSeconds) * speed);
+    },
     move(path: readonly HallSpatialPoint[]) {
       route = path.filter((point, index) => index > 0 || distance(position, point) >= epsilon);
     },
     stop() { route = []; },
     frame(dt: number, motion: boolean): readonly HallSpatialPose[] {
       const wasWalking = route.length > 0;
-      let budget = motion ? Math.max(0, dt) * speed : Number.POSITIVE_INFINITY;
-      while (route.length && budget > epsilon) {
-        const next = route[0]!;
-        const length = distance(position, next);
-        if (length <= budget || length < epsilon) {
-          route.shift();
-          record(next);
-          budget -= length;
-        } else {
-          record(interpolate(position, next, budget / length));
-          break;
-        }
-      }
+      advance(motion ? Math.max(0, dt) * speed : Number.POSITIVE_INFINITY);
       if (wasWalking && !route.length) onArrival();
       const walking = motion && route.length > 0;
       return [{ ...position, heading, walking }, ...[1, 2, 3].map(i => follower(i * spacing, walking))];

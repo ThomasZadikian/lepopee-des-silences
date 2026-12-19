@@ -39,9 +39,30 @@ nouvel ordre repart de la dernière cellule effectivement atteinte ; un arrêt
 retardé ne peut pas interrompre un nouveau trajet. Les révisions obsolètes et
 les destinations bloquées sont refusées sans modifier l'état courant.
 
-Cette étape ne branche pas encore d'API ou de sauvegarde : la scène de test
-reste locale. Le prochain lot doit persister position, trajet, révision et
-reçus sans détourner les commandes historiques.
+### Essai connecté et reprise
+
+Le laboratoire peut aussi persister ses déplacements. Il ne crée ni traversée
+normale, ni récompense, ni achat. Même désactivée, l'ancienne traversée à
+nœuds ne change pas. Pour activer explicitement le laboratoire côté moteur
+en développement, avant de démarrer Game Engine :
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+$env:HallSpatialPreview__Enabled = "true"
+```
+
+Démarrer aussi Player et le client, s'authentifier normalement, puis ouvrir
+**/prototype/hall-libre?serveur=1** avec `VITE_HALL_SPATIAL_PREVIEW=1`.
+Sans le paramètre, la démo précédente reste locale. Une erreur de connexion
+ne fait jamais basculer le mode connecté vers une simulation locale.
+
+L'API du laboratoire est propriétaire-seulement. La position et le reçu du
+dernier mouvement sont mis à jour en une seule écriture PostgreSQL avec
+comparaison de révision. Recharger la page récupère le même trajet et la
+cellule effectivement atteinte. Deux onglets qui présentent le même ordre
+reçoivent le même résultat ; un identifiant réutilisé avec d'autres
+paramètres est refusé. Les reçus récents sont bornés et une révision obsolète
+ne peut pas déplacer le groupe. Aucune sauvegarde de run n'est convertie.
 
 ## Suite et règles à préserver
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { createHallDioramaBoard } from '../features/infinite-way/hallDioramaBoard';
 import { roomVisualProfile } from '../features/infinite-way/roomVisualProfile';
 import { createHallSpatialParty } from '../features/infinite-way/spatial/hallSpatialParty';
@@ -7,6 +7,11 @@ import {
   findHallSpatialPath, HALL_SPATIAL_DESTINATIONS, HALL_SPATIAL_ENTRY, type HallSpatialPoint,
 } from '../features/infinite-way/spatial/hallSpatialNavigation';
 import type { RunPartyMemberDto } from '../features/runs/types/runTypes';
+import {
+  createHallSpatialPreviewApi, hallSpatialPlayback, targetHallSpatialCell,
+  type HallSpatialIntent, type HallSpatialPreviewView,
+} from '../features/infinite-way/spatial/hallSpatialPreviewApi';
+import { HttpError } from '../shared/api/httpClient';
 
 const surface = ref<HTMLElement>();
 const host = ref<HTMLElement>();
@@ -16,6 +21,15 @@ const walking = ref(false);
 const position = ref<HallSpatialPoint>(HALL_SPATIAL_ENTRY);
 const message = ref('Le Hall se charge.');
 const activeLabel = ref('');
+const connected = typeof location !== 'undefined' && new URLSearchParams(location.search).get('serveur') === '1';
+const server = connected ? createHallSpatialPreviewApi() : undefined;
+const projection = ref<HallSpatialPreviewView>();
+const pending = ref(false);
+const mustReload = ref(false);
+const canOrder = computed(() => ready.value && !unavailable.value
+  && (!connected || (!!projection.value && !pending.value && !mustReload.value)));
+let closed = false;
+let arrivalCheck: ReturnType<typeof setTimeout> | undefined;
 const motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
 let destination: HallSpatialPoint | undefined;
 let board: ReturnType<typeof createHallDioramaBoard> | undefined;
@@ -23,6 +37,11 @@ const previewParty = createHallSpatialParty(HALL_SPATIAL_ENTRY, () => {
   walking.value = false;
   position.value = previewParty.position();
   destination = undefined;
+  if (connected) {
+    // The animation ending is not an authoritative arrival: read the server.
+    queueMicrotask(() => { if (!pending.value && !mustReload.value && !closed) void refreshPilot(); });
+    return;
+  }
   message.value = activeLabel.value ? `Arrivée : ${activeLabel.value}.` : 'Arrivée au point choisi.';
 });
 const party: readonly RunPartyMemberDto[] = ([
@@ -34,14 +53,134 @@ const party: readonly RunPartyMemberDto[] = ([
   isActive: true, isDefeated: false, skills: [],
 }));
 
+function explainRequest(error: unknown) {
+  if (error instanceof HttpError) {
+    if (error.status === 401 || error.status === 403) return 'Connecte-toi au jeu pour reprendre le Hall connecté.';
+    if (error.status === 404) return 'Le pilote connecté n’est pas activé sur ce moteur de jeu.';
+  }
+  if (error instanceof Error && !(error instanceof TypeError) && !(error instanceof HttpError)) return error.message;
+  return 'Le serveur du Hall ne répond pas. Aucun basculement local.';
+}
+
+function checkArrivalForReducedMotion() {
+  clearTimeout(arrivalCheck);
+  if (!connected || !motionQuery?.matches || closed || mustReload.value || projection.value?.hasArrived !== false) return;
+  const { path, elapsedSeconds } = hallSpatialPlayback(projection.value);
+  const length = path.slice(1).reduce((sum, point, index) => {
+    const previous = path[index]!;
+    return sum + Math.hypot(point.x - previous.x, point.z - previous.z);
+  }, 0);
+  arrivalCheck = setTimeout(() => { void refreshPilot(); }, Math.max(150, (length / 3 - elapsedSeconds) * 1000 + 100));
+}
+
+function acceptProjection(view: HallSpatialPreviewView, label = '', stopped = false) {
+  if (view.revision < (projection.value?.revision ?? 0)) throw new Error('Cet état du Hall a été dépassé.');
+  const playback = hallSpatialPlayback(view);
+  if (stopped && projection.value?.walk) {
+    // An acknowledged stop materializes a cell on the previous path. Use the
+    // known prefix for the three followers instead of cutting through scenery.
+    const last = projection.value.walk.path.findIndex(cell =>
+      cell.column === view.lastReachedCell.column && cell.row === view.lastReachedCell.row);
+    if (last >= 0) previewParty.restore(hallSpatialPlayback(projection.value).path.slice(0, last + 1), Infinity);
+    else previewParty.restore(playback.path, playback.elapsedSeconds);
+  } else {
+    previewParty.restore(playback.path, playback.elapsedSeconds);
+  }
+  projection.value = view;
+  mustReload.value = false;
+  position.value = previewParty.position();
+  activeLabel.value = label;
+  walking.value = !view.hasArrived;
+  destination = walking.value ? playback.path.at(-1) : undefined;
+  message.value = stopped ? 'Arrêt confirmé par le serveur.'
+    : walking.value ? label ? `En route : ${label}…` : 'Trajet du serveur en cours…'
+      : label ? `Arrivée : ${label}.` : 'Position confirmée par le serveur.';
+  checkArrivalForReducedMotion();
+  board?.redraw();
+}
+
+async function refreshPilot() {
+  if (!server || pending.value || closed) return;
+  pending.value = true;
+  try {
+    const current = projection.value;
+    const view = await (current ? server.project(current.roomInstanceId) : server.open());
+    if (!closed) {
+      acceptProjection(view, current ? activeLabel.value : '');
+      if (!current && !view.hasArrived) message.value = 'Trajet repris depuis le serveur…';
+    }
+  } catch (error) {
+    if (!closed) {
+      mustReload.value = true;
+      message.value = explainRequest(error);
+    }
+  } finally { pending.value = false; }
+}
+
+async function sendPilotOrder(intent: HallSpatialIntent, label = '') {
+  const prior = projection.value;
+  if (!server || !prior || !canOrder.value || closed) return;
+  pending.value = true;
+  try {
+    const view = await server.command(prior, crypto.randomUUID(), intent);
+    if (closed) return;
+    acceptProjection(view, label, !!intent.stopMovementId);
+    if (walking.value && !motionQuery?.matches) board?.preset('follow');
+  } catch (error) {
+    if (closed) return;
+    if (error instanceof HttpError && error.status === 422) {
+      message.value = 'Le serveur refuse ce point. Essaie un endroit dégagé.';
+      return;
+    }
+    mustReload.value = true;
+    const lostResponse = !(error instanceof HttpError) || error.status === 409 || error.status >= 500;
+    if (lostResponse) {
+      try {
+        const view = await server.project(prior.roomInstanceId);
+        if (!closed) {
+          acceptProjection(view);
+          message.value = 'Position resynchronisée. Aucun ordre n’a été relancé.';
+        }
+        return;
+      } catch (readError) {
+        if (!closed) message.value = explainRequest(readError);
+        return;
+      }
+    }
+    message.value = explainRequest(error);
+  } finally { pending.value = false; }
+}
+
+function frame(dt: number, motion: boolean) {
+  // For reduced motion the connected view holds still until a new
+  // authoritative projection, rather than jumping ahead of the server.
+  const poses = previewParty.frame(connected && !motion ? 0 : dt, connected || motion);
+  if (connected && motion && walking.value && poses[0]) {
+    const { x, z } = poses[0];
+    if (Math.hypot(position.value.x - x, position.value.z - z) >= .25) position.value = { x, z };
+  }
+  return connected && !motion ? poses.map(pose => ({ ...pose, walking: false })) : poses;
+}
+
+function restoreVisibility() {
+  if (connected && !document.hidden) void refreshPilot();
+}
+
 function applyMotion() {
   board?.update({
     current: 'start', reachable: [], visited: [], preview: [], encounters: [], treasures: [], party,
     exitRest: false, merchant: true, motion: !motionQuery?.matches, lit: true,
   });
+  checkArrivalForReducedMotion();
 }
 function go(point: HallSpatialPoint, label = '') {
-  if (!ready.value || unavailable.value) return;
+  if (!canOrder.value) return;
+  if (connected) {
+    const target = targetHallSpatialCell(point);
+    if (target) void sendPilotOrder({ target }, label);
+    else message.value = 'Ce point est hors du sol praticable. Essaie un endroit dégagé.';
+    return;
+  }
   const path = findHallSpatialPath(previewParty.position(), point);
   const target = path?.at(-1);
   if (!path || !target) {
@@ -64,7 +203,12 @@ function go(point: HallSpatialPoint, label = '') {
   board?.redraw();
 }
 function stop() {
-  if (!walking.value) return;
+  if (!walking.value || !canOrder.value) return;
+  if (connected) {
+    const movementId = projection.value?.walk?.movementId;
+    if (movementId) void sendPilotOrder({ stopMovementId: movementId });
+    return;
+  }
   previewParty.stop();
   walking.value = false;
   position.value = previewParty.position();
@@ -100,16 +244,24 @@ onMounted(() => {
     board = createHallDioramaBoard(
       host.value, surface.value, 'architecture-c-preview', [],
       () => undefined, showUnavailable, true, undefined,
-      () => { ready.value = true; message.value = 'Clique sur le sol ou choisis un repère.'; },
-      [], profile, { frame: previewParty.frame, onGround: go, destination: () => destination },
+      () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
+      [], profile, { frame, onGround: go, destination: () => destination },
     );
     applyMotion();
     motionQuery?.addEventListener('change', applyMotion);
+    if (connected) {
+      message.value = 'Connexion au moteur du Hall…';
+      document.addEventListener('visibilitychange', restoreVisibility);
+      void refreshPilot();
+    }
   } catch {
     showUnavailable();
   }
 });
 onUnmounted(() => {
+  closed = true;
+  clearTimeout(arrivalCheck);
+  document.removeEventListener('visibilitychange', restoreVisibility);
   motionQuery?.removeEventListener('change', applyMotion);
   board?.dispose();
 });
@@ -120,7 +272,8 @@ onUnmounted(() => {
     <header>
       <p>Infinite Way · Architecture C</p>
       <h1>Le Hall en marche libre</h1>
-      <p>Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
+      <p v-if="connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
+      <p v-else>Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
     </header>
     <section ref="surface" class="spatial-surface" tabindex="0" aria-label="Diorama du Hall. Utiliser les flèches pour avancer."
       @keydown="key">
@@ -134,12 +287,16 @@ onUnmounted(() => {
     </section>
     <footer>
       <div class="spatial-actions" aria-label="Repères accessibles">
-        <button type="button" :disabled="!ready" @click="go(HALL_SPATIAL_ENTRY, 'Entrée')">Revenir à l’entrée</button>
-        <button v-for="spot in HALL_SPATIAL_DESTINATIONS" :key="spot.id" type="button" :disabled="!ready"
+        <button type="button" :disabled="!canOrder" @click="go(HALL_SPATIAL_ENTRY, 'Entrée')">Revenir à l’entrée</button>
+        <button v-for="spot in HALL_SPATIAL_DESTINATIONS" :key="spot.id" type="button" :disabled="!canOrder"
           :data-spatial-anchor="spot.id" @click="go(spot.point, spot.label)">{{ spot.label }}</button>
-        <button type="button" :disabled="!walking" @click="stop">Arrêter</button>
+        <button type="button" :disabled="!walking || !canOrder" @click="stop">Arrêter</button>
+        <button v-if="connected && mustReload" type="button" :disabled="pending" @click="refreshPilot">Resynchroniser</button>
       </div>
-      <p class="spatial-status" aria-live="polite" :data-walking="walking" :data-x="position.x" :data-z="position.z">{{ message }}</p>
+      <p class="spatial-status" aria-live="polite" :data-walking="walking" :data-x="position.x" :data-z="position.z"
+        :data-server-room="projection?.roomInstanceId" :data-server-revision="projection?.revision">
+        {{ message }}
+      </p>
     </footer>
   </main>
 </template>

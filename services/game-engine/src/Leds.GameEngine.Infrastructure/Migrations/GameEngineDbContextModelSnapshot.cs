@@ -2852,6 +2852,34 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                     b.ToTable("run_selection_decisions", (string)null);
                 });
 
+            modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.SpatialHallPreviewSessionEntity", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Guid>("RoomInstanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_instance_id");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<long>("StorageRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("storage_revision");
+
+                    b.HasKey("OwnerId");
+
+                    b.ToTable("spatial_hall_preview_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_spatial_hall_preview_storage_revision", "storage_revision >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.ActiveCurseEntity", b =>
                 {
                     b.HasOne("Leds.GameEngine.Infrastructure.Persistence.Entities.RunEntity", null)

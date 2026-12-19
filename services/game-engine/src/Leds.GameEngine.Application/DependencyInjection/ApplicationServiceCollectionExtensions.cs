@@ -13,6 +13,8 @@ using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Rewards.Loot;
 using Leds.GameEngine.Application.Rewards.RewardOfferFactory;
 using Leds.GameEngine.Application.Runs.StartRun;
+using Leds.GameEngine.Application.Runs.Spatial;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -30,6 +32,8 @@ public static class ApplicationServiceCollectionExtensions
         });
 
         services.AddValidatorsFromAssembly(applicationAssembly);
+        services.AddScoped<SpatialHallPreviewService>();
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 

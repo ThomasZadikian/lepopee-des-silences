@@ -55,6 +55,20 @@ public sealed class SpatialMovementState
         return new(grid, geometryRevision, revision, cellSize, speed, entry, null, null);
     }
 
+    public static SpatialMovementState Restore(SpatialNavigationGrid grid, SpatialCell stableCell,
+        int geometryRevision, double cellSize, double speed, long revision, Guid movementId,
+        IReadOnlyList<SpatialCell> path, DateTimeOffset startedAtUtc)
+    {
+        var idle = At(grid, stableCell, geometryRevision, cellSize, speed, revision);
+        if (movementId == Guid.Empty)
+            throw new ArgumentException("An active movement requires an identifier.", nameof(movementId));
+        ArgumentNullException.ThrowIfNull(path);
+        if (path.Count < 2 || path[0] != stableCell)
+            throw new ArgumentException("The saved movement must start at the stored cell.", nameof(path));
+        var walk = new SpatialWalk(idle.Grid, path, startedAtUtc, cellSize, speed);
+        return new(idle.Grid, geometryRevision, revision, cellSize, speed, stableCell, movementId, walk);
+    }
+
     public SpatialWalkProjection Project(DateTimeOffset now) =>
         ActiveWalk?.Project(now) ?? new(StableCell, StableCell.Column, StableCell.Row, true);
 
