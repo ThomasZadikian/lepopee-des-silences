@@ -221,6 +221,7 @@ describe('Infinite Way run board', () => {
       const elise = '[data-hall-elise]';
       expect(view.findAll(elise)).toHaveLength(1);
       expect(view.get(elise).attributes('alt')).toBe('Élise');
+      expect(view.get(elise).attributes('src')).toContain('elise-guest');
       expect(view.get(elise).element.closest('button')).toBeNull();
       expect(view.get(marker).find('button').exists()).toBe(false);
       expect(view.get(marker).find('[aria-label="Him’Lit garde la sortie"]').exists()).toBe(true);

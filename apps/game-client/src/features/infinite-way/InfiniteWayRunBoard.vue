@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import type { HallEncounterPreview, NodeDto, RoomDto, RunPartyMemberDto } from '../runs/types/runTypes';
-import elisePortrait from '../../assets/hero-portraits/elise-figure.webp';
+import eliseGuest from '../../assets/hall-pixel/elise-guest.webp';
 import { battleFigureFor } from '../side-battle/battleArtRegistry';
 import CharacterSpriteFrame from '../side-battle/CharacterSpriteFrame.vue';
 import { characterAtlas, spriteBody, spriteFoot } from '../side-battle/characterSprites';
@@ -642,7 +642,7 @@ onBeforeUnmount(() => {
           :busy="busy" @open="emit('openMerchant')" />
         <div v-if="hallExitGuard" class="hall-exit-guard" data-hall-exit-guard
           :style="{ left: `${hallExitGuard.x}%`, top: `${hallExitGuard.y + (floating ? 1 : 13)}%` }">
-          <img v-if="!floating" class="hall-exit-guard__guest" data-hall-elise :src="elisePortrait" alt="Élise" draggable="false" />
+          <img v-if="!floating" class="hall-exit-guard__guest" data-hall-elise :src="eliseGuest" alt="Élise" draggable="false" />
           <span v-else class="hall-exit-guard__sr">Élise se tient près de Him’Lit.</span>
           <button v-if="reachable.has(hallExitGuard.id)" type="button" :disabled="busy || !!advance"
             @pointerenter="inspect(hallExitGuard.id, 'pointer')" @pointerleave="hovered = null"

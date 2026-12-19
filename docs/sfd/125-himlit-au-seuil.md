@@ -4,13 +4,15 @@ La première tentative de franchir la porte principale du Hall en traversée nor
 
 ## Ouverture
 
-1. Élise et Him’Lit sont devant la porte. Les quatre protagonistes approchent d’un pas continu et s’arrêtent successivement. Élise reste impassible, tandis que Him’Lit salue le groupe.
-2. L’Écho suspend la vidéo. Ordre : **Him’Lit → Élise → le Porteur → Mina**.
-3. Élise ouvre et franchit la porte. Him’Lit fait face au groupe et ouvre les bras.
-4. L’Écho suspend de nouveau la vidéo. Ordre : **Him’Lit → le Porteur → Mané → Thomas**.
-5. Un travelling continu contourne Him’Lit jusqu’à le montrer de dos face au groupe, sans déplacer les personnages. Le recul de la caméra pendant l’arc laisse place à un rapprochement plus rapide, puis au combat. Les commandes et la lecture des actions restent cachées jusqu’à la fin de la scène.
+Dans le diorama, Élise utilise la planche directionnelle `map-elise-canon.webp` et garde son portrait dans L’Écho. La Révérence emploie des poses de cinématique dédiées.
 
-La vidéo est muette, dure 15 s et est encodée en 720p à 60 images/s ; les points de pause sont à 4,5 s et 9,5 s. Les huit répliques sont provisoirement **PLACEHOLDER** : elles sont jouées par L’Écho et ne sont ni gravées ni enregistrées dans la vidéo. Son contenu visuel peut être remplacé sans changer les textes, en mettant à jour les deux points de pause. Si la vidéo est indisponible ou les animations désactivées, les dialogues restent consultables ; le joueur peut passer la scène. Un rechargement sur un affrontement déjà lancé ne rejoue pas son introduction.
+1. Devant les quatre héros, Him’Lit se penche pour murmurer à l’oreille d’Élise.
+2. À 4,5 s, L’Écho suspend la scène pour Him’Lit et Élise, puis passe en contrechamp sur le Porteur et Mina.
+3. Élise se retourne, gravit les marches et franchit la porte. Him’Lit salue brièvement, la main sur le cœur.
+4. À 13,5 s, L’Écho suspend la scène pour Him’Lit, puis montre le groupe pour le Porteur, Mané et Thomas.
+5. La lumière quitte la lanterne et la déchirure se ferme sur le noir. Le duel prend alors le relais.
+
+Le MP4 muet dure 17,13 s en 1080p à 60 images/s hors temps de lecture. Les deux repères de `hallHimlitDialogue` dans `cinematicDialogue.ts` précèdent chacun une marge de 0,5 s pour les événements du lecteur. Chaque échange attend la validation du joueur sans limite de temps. Les huit répliques sont provisoirement **PLACEHOLDER** : elles sont jouées par L’Écho et ne sont ni gravées ni enregistrées dans la vidéo. Son contenu visuel peut être remplacé sans changer les textes, en mettant à jour les deux points de pause. Si la vidéo est indisponible ou les animations désactivées, les dialogues restent consultables ; le joueur peut passer la scène. Un rechargement sur un affrontement déjà lancé ne rejoue pas son introduction.
 
 ## Duel à la porte principale
 

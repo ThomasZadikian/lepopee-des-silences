@@ -3,7 +3,6 @@ import {
   SRGBColorSpace, TextureLoader, Vector2, WebGLRenderer, type Texture,
 } from 'three';
 import { createHallPixelActors } from './hallPixelActors';
-import elisePortrait from '../../assets/hero-portraits/elise-figure.webp';
 import atlasUrl from '../../assets/hall-diorama/noeuds.png';
 import atlasInfo from '../../assets/hall-diorama/noeuds.json';
 import { battleFigureFor } from '../side-battle/battleArtRegistry';
@@ -132,7 +131,7 @@ export function createHallDioramaBoard(
   }
   const floorCards = new Map<string, ReturnType<typeof makeTile>>();
   const objects = new Map<string, ReturnType<typeof makeTile>>();
-  type IllustratedCard = { card: Mesh<PlaneGeometry, MeshBasicMaterial>; height: number; idle: string; grounded?: boolean; dispose: () => void };
+  type IllustratedCard = { card: Mesh<PlaneGeometry, MeshBasicMaterial>; height: number; idle: string; dispose: () => void };
   type Actor = { sprite?: NonNullable<PixelCard> | AnimatedCard; illustrated?: IllustratedCard; shadow: Mesh;
     figure: string; heading: number; last?: SpriteView };
   const actors = new Map<string, Actor>();
@@ -192,12 +191,10 @@ export function createHallDioramaBoard(
     return o;
   }
 
-  function illustratedActor(id: string, figure: string, size: number): IllustratedCard | undefined {
-    const hallGuest = !palierArt && id === 'hall-gate-elise';
+  function illustratedActor(figure: string): IllustratedCard | undefined {
     const visual = palierArt ? palierEnemyVisual(figure) : undefined;
-    const url = hallGuest ? elisePortrait : visual?.mapUrl;
-    if (!url) return;
-    const height = hallGuest ? size * spriteBody / 64 : visual!.mapHeight;
+    if (!visual?.mapUrl) return;
+    const { mapUrl: url, mapHeight: height } = visual;
     let map = localTextures.get(url);
     if (!map) {
       map = loader.load(url, redraw);
@@ -207,8 +204,8 @@ export function createHallDioramaBoard(
     }
     const card = new Mesh(new PlaneGeometry(1, height),
       new MeshBasicMaterial({ map, side: DoubleSide, alphaTest: .22, toneMapped: false }));
-    card.name = hallGuest ? 'hall-gate-elise' : `palier-creature-${figure}`;
-    return { card, height, idle: visual?.idle ?? 'still', grounded: hallGuest, dispose() {
+    card.name = `palier-creature-${figure}`;
+    return { card, height, idle: visual.idle ?? 'still', dispose() {
       card.removeFromParent(); card.geometry.dispose(); card.material.dispose();
     } };
   }
@@ -223,7 +220,7 @@ export function createHallDioramaBoard(
     if (!a) {
       const mapHeight = palierArt ? palierEnemyVisual(figure)?.mapHeight : undefined;
       const pixel = pixels.make(figure, mapHeight ?? size * (palierArt ? 1.08 : 1.35));
-      const illustrated = pixel ? undefined : illustratedActor(id, figure, size);
+      const illustrated = pixel ? undefined : illustratedActor(figure);
       const sprite = illustrated ? undefined : pixel ?? sprites.make(figure, size * spriteBody / 64, 'S');
       if (!illustrated && !sprite) return false;
       const shadow = new Mesh(shadowGeometry, shadowMaterial);
@@ -391,7 +388,7 @@ export function createHallDioramaBoard(
     for (const [id, a] of actors) {
       if (!a.shadow.visible) continue;
       if (a.illustrated) {
-        const { card, height: h, idle, grounded } = a.illustrated;
+        const { card, height: h, idle } = a.illustrated;
         const map = card.material.map?.image as HTMLImageElement | undefined;
         if (!map) continue;
         card.visible = true;
@@ -399,8 +396,8 @@ export function createHallDioramaBoard(
         const breath = idle === 'breath';
         const scaleY = breath ? 1 + .014 * Math.sin(time * 2.8) : 1;
         card.scale.set(h * map.width / map.height, scaleY, 1);
-        const bob = breath || grounded ? 0 : .065 + .056 * Math.sin(time * (idle === 'flutter' ? 3.8 : 2.1));
-        const sway = grounded ? 0 : breath ? .012 : .05;
+        const bob = breath ? 0 : .065 + .056 * Math.sin(time * (idle === 'flutter' ? 3.8 : 2.1));
+        const sway = breath ? .012 : .05;
         card.position.set(x + sway * Math.sin(time * 2), HALL_DIORAMA.floorY + h * scaleY / 2 + bob, z);
         card.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
         continue;

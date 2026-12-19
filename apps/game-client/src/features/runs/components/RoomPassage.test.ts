@@ -36,7 +36,8 @@ describe('RoomPassage', () => {
     const view = mountClip('hall-himlit', mode !== 'still');
     try {
       if (mode === 'playback') {
-        expect(view.get('video').attributes('src')).toBe('/cinematics/hall-himlit-intro.mp4?v=2');
+        expect(view.get('video').attributes('src')).toBe('/cinematics/hall-himlit-intro.mp4?v=3');
+        expect(hallHimlitDialogue.map(cue => cue.atSeconds)).toEqual([4.5, 13.5]);
         await seek(view, hallHimlitDialogue[0]!.atSeconds - .1);
         expect(lines(view).exists()).toBe(false);
         await seek(view, hallHimlitDialogue[0]!.atSeconds + .01);
@@ -53,6 +54,9 @@ describe('RoomPassage', () => {
         for (const [index, speakerId] of speakers.entries()) {
           expect(lines(view).props('line')).toMatchObject({ speakerId, text: 'PLACEHOLDER' });
           expect(lines(view).props('previous')?.speakerId).toBe(speakers[index - 1]);
+          const reverse = view.find('.room-passage__reverse');
+          expect(reverse.exists()).toBe(mode === 'playback' && index >= (exchange ? 1 : 2));
+          if (reverse.exists()) expect(reverse.attributes('src')).toContain('reverence-' + exchange);
           await view.get('.echo-test').trigger('click');
         }
         if (mode === 'playback') {

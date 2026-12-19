@@ -40,7 +40,7 @@ export const hallHimlitDialogue: readonly CinematicDialogueCue[] = [{
   lines: [placeholder('npc.himlit', 'neutral'), placeholder('npc.elise', 'neutral'),
     placeholder('porteur', 'neutral'), placeholder('mina', 'neutral')],
 }, {
-  atSeconds: 9.5,
+  atSeconds: 13.5,
   lines: [placeholder('npc.himlit', 'neutral'), placeholder('porteur', 'neutral'),
     placeholder('mane', 'neutral'), placeholder('thomas', 'neutral')],
 }];

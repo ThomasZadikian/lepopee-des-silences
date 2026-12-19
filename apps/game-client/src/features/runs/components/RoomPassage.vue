@@ -20,7 +20,7 @@ const videos = {
   passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: roomPassageDialogue },
   'passage-silent': { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: [] },
   opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction', cues: palaceOpeningDialogue },
-  'hall-himlit': { url: `${import.meta.env.BASE_URL}cinematics/hall-himlit-intro.mp4?v=2`,
+  'hall-himlit': { url: `${import.meta.env.BASE_URL}cinematics/hall-himlit-intro.mp4?v=3`,
     label: 'Him’Lit au seuil du Hall', skip: 'Passer la scène', cues: hallHimlitDialogue },
   'hall-himlit-outro': { url: `${import.meta.env.BASE_URL}cinematics/hall-himlit-outro.mp4`,
     label: 'Après le duel de Him’Lit', skip: 'Passer la scène', cues: hallHimlitOutroDialogue },
@@ -60,6 +60,14 @@ const lineIndex = ref(0);
 const mediaUnavailable = ref(false);
 const firstFrame = ref(false);
 const line = computed(() => activeCue.value?.lines[lineIndex.value]);
+// Only this scene cuts back to the listeners while the film clock is paused.
+const reverseShot = computed(() => {
+  if (props.variant !== 'hall-himlit' || !activeCue.value || mediaUnavailable.value) return;
+  const first = nextCueIndex === 1;
+  if (lineIndex.value < (first ? 2 : 1)) return;
+  return first ? new URL('../../../assets/cinematics/reverence-0.webp', import.meta.url).href
+    : new URL('../../../assets/cinematics/reverence-1.webp', import.meta.url).href;
+});
 const previous = computed(() => activeCue.value?.lines[lineIndex.value - 1]);
 watch(activeCue, (cue) => {
   if (finished) return;
@@ -157,6 +165,10 @@ function advanceDialogue() {
     if (next) remember?.(next);
     return;
   }
+  // Skip the half-second safety margin for delayed timeupdate events after a reverse shot.
+  const media = video.value;
+  if (reverseShot.value && media && media.currentTime < cue.atSeconds + .5)
+    media.currentTime = cue.atSeconds + .5;
   activeCue.value = undefined;
   if (mediaUnavailable.value) {
     const next = clip.value.cues[nextCueIndex];
@@ -205,6 +217,7 @@ onBeforeUnmount(() => {
       :muted="variant === 'treasure' || variant === 'hall-himlit' || variant === 'hall-himlit-outro'"
       :class="{ 'rest-video': finishesBlack, 'rest-video--ready': firstFrame }"
       @playing="playing" @timeupdate="playbackProgress" @ended="ended" @error="fallbackDialogue" />
+    <img v-if="reverseShot" class="room-passage__reverse" :src="reverseShot" alt="" />
     <div v-if="line" class="room-passage__dialogue">
       <PalaceDialogue :line="line" :previous="previous" :motion="motion ? undefined : false" @advance="advanceDialogue" />
     </div>
@@ -219,6 +232,7 @@ onBeforeUnmount(() => {
 }
 .room-passage::backdrop { background: #000; }
 .room-passage video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.room-passage__reverse { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .room-passage video[hidden] { display: none; }
 .room-passage .rest-video { opacity: 0; transition: opacity 380ms ease-out; }
 .room-passage .rest-video--ready { opacity: 1; }
