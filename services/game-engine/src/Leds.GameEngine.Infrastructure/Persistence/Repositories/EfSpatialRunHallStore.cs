@@ -2,6 +2,7 @@ using System.Text.Json;
 using Leds.GameEngine.Application.Runs.Spatial;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
@@ -89,6 +90,17 @@ public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunH
             new NpgsqlParameter("room_state", nameof(RoomState.Active)),
         ];
 
+    internal static SpatialPreviewSession? DecodeSnapshot(SpatialRunScope scope, SpatialRunHallSessionEntity? row)
+    {
+        if (row is null) return null;
+        var snapshot = JsonSerializer.Deserialize<SpatialPreviewSession>(row.SnapshotJson, SnapshotOptions);
+        if (row.RunId != scope.RunId || row.RoomInstanceId != scope.RoomId
+            || snapshot is null || snapshot.OwnerId != scope.OwnerId || snapshot.RoomInstanceId != scope.RoomId
+            || snapshot.StorageRevision != row.StorageRevision)
+            throw new InvalidDataException("A Hall movement snapshot does not match its store scope.");
+        return snapshot;
+    }
+
     private sealed class ScopedHallStore(GameEngineDbContext db, SpatialRunScope scope) : ISpatialHallPreviewStore
     {
         public async Task<SpatialPreviewSession?> ReadAsync(Guid ownerId, CancellationToken cancellationToken)
@@ -98,15 +110,7 @@ public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunH
 
             var row = await db.SpatialRunHallSessions.FromSqlRaw(ReadSql, ScopeParameters(scope))
                 .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-            if (row is null)
-                return null;
-
-            var snapshot = JsonSerializer.Deserialize<SpatialPreviewSession>(row.SnapshotJson, SnapshotOptions);
-            if (snapshot is null || snapshot.OwnerId != scope.OwnerId || snapshot.RoomInstanceId != scope.RoomId
-                || snapshot.StorageRevision != row.StorageRevision)
-                throw new InvalidDataException("A Hall movement snapshot does not match its store scope.");
-
-            return snapshot;
+            return DecodeSnapshot(scope, row);
         }
 
         public async Task<bool> TryCreateAsync(SpatialPreviewSession session, CancellationToken cancellationToken)

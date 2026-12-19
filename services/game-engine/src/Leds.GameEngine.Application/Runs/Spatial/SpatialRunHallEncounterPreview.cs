@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Ports;
 using TacticalEncounter = Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat;
 using Leds.GameEngine.Domain.Rooms;
@@ -27,13 +28,18 @@ public sealed class SpatialRunHallEncounterPreview(
         if (site is null)
             return new([]);
 
-        var definitions = await catalog.ListActiveEnemyDefinitionsAsync(cancellationToken);
-        var resident = definitions.FirstOrDefault(definition => definition.Key == TacticalEncounter.WatcherKey
-            && definition.BoundRoomKeys?.Contains(Room.HallCatalogKey, StringComparer.OrdinalIgnoreCase) == true
-            && !string.IsNullOrWhiteSpace(definition.DisplayName));
-
+        var resident = await ReadWatcherAsync(catalog, cancellationToken);
         return resident is null ? new([]) : new([
             new(WatcherSite, resident.Key, resident.DisplayName, site.Anchor, site.RangeInWorldUnits, Enabled: false),
         ]);
+    }
+
+    internal static async Task<CatalogEnemyDefinition?> ReadWatcherAsync(
+        ICatalogContentGateway catalog, CancellationToken cancellationToken)
+    {
+        var definitions = await catalog.ListActiveEnemyDefinitionsAsync(cancellationToken);
+        return definitions.FirstOrDefault(definition => definition.Key == TacticalEncounter.WatcherKey
+            && definition.BoundRoomKeys?.Contains(Room.HallCatalogKey, StringComparer.OrdinalIgnoreCase) == true
+            && !string.IsNullOrWhiteSpace(definition.DisplayName));
     }
 }

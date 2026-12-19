@@ -218,9 +218,20 @@ public sealed class EfRunRepository : IRunRepository
     private async Task SaveAsync(Run run, RewardOffer? offer, CancellationToken cancellationToken)
     {
         var runId = run.Id.Value;
-        await using var transaction = await _dbContext.Database.BeginTransactionAsync(
-            IsolationLevel.Serializable,
-            cancellationToken);
+        var spatial = _dbContext.SpatialCombatWriteScope;
+        if (spatial is not null && (_dbContext.Database.CurrentTransaction is null
+            || spatial.RunId != runId || spatial.OwnerId != run.PlayerId || spatial.RoomId != run.CurrentRoomId.Value))
+            throw new InvalidOperationException("The run write does not match the authorized spatial combat transaction.");
+
+        await using var transaction = spatial is null
+            ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            : null;
+
+        // Always lock the parent before touching the aggregate graph. The spatial boundary
+        // already owns that lock; other writers (e.g. abandon) must use the same order.
+        if (spatial is null)
+            await _dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM runs WHERE id = {runId} FOR UPDATE", cancellationToken);
 
         // Delete existing entity graph first to avoid EF tracking conflicts.
         var existing = await _dbContext.Runs
@@ -286,7 +297,10 @@ public sealed class EfRunRepository : IRunRepository
             _dbContext.RewardOffers.Add(RunPersistenceMapper.ToRewardOfferEntity(offer, runId));
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
+        // In the spatial scope the callback may build a response with this revision. It is
+        // returned to the caller only if the owning transaction commits; discard it on errors.
         run.AcceptPersistedRevision(nextRevision);
     }
 

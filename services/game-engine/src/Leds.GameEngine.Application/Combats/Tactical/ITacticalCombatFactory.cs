@@ -18,4 +18,13 @@ public interface ITacticalCombatFactory
         NodeId nodeId,
         Run run,
         DateTime createdAtUtc);
+
+    /// <summary>Deploys an authored ordinary spatial encounter, without a map node.</summary>
+    TacticalCombat CreateSpatialOrdinary(
+        CombatId combatId,
+        CombatRoster roster,
+        Room room,
+        NodeId encounterId,
+        Run run,
+        DateTime createdAtUtc);
 }

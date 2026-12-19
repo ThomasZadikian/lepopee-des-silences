@@ -18,7 +18,20 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
         Room room,
         NodeId nodeId,
         Run run,
-        DateTime createdAtUtc)
+        DateTime createdAtUtc) => CreateCore(combatId, roster, room, nodeId, run, createdAtUtc, spatial: false);
+
+    public TacticalCombat CreateSpatialOrdinary(CombatId combatId, CombatRoster roster, Room room,
+        NodeId encounterId, Run run, DateTime createdAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        if (run.ExplorationMode != ExplorationMode.Spatial || room.Id != run.CurrentRoomId
+            || encounterId.Value == Guid.Empty)
+            throw new Leds.GameEngine.Domain.Common.DomainException("Le combat spatial doit appartenir à la pièce active.");
+        return CreateCore(combatId, roster, room, encounterId, run, createdAtUtc, spatial: true);
+    }
+
+    private static TacticalCombat CreateCore(CombatId combatId, CombatRoster roster, Room room, NodeId nodeId,
+        Run run, DateTime createdAtUtc, bool spatial)
     {
         ArgumentNullException.ThrowIfNull(roster);
         ArgumentNullException.ThrowIfNull(room);
@@ -63,8 +76,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
         var porteurTalents = HeroTalentTrees.CounterGuardFor(
             run.PlayerSnapshot?.Characters.FirstOrDefault()?.TalentKeys ?? []);
 
-        var selectedNode = room.GetNode(nodeId);
-        var eventType = CampaignCombatEvent.Normalize(selectedNode.EventType);
+        var eventType = spatial ? NodeEventType.Combat : CampaignCombatEvent.Normalize(room.GetNode(nodeId).EventType);
         var memory = run.MemoryFragments;
         var normalRun = run.Mode == RunMode.Normal;
         return TacticalCombat.Create(

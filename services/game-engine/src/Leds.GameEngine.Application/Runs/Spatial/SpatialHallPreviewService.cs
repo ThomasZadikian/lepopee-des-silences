@@ -216,6 +216,10 @@ public sealed class SpatialHallPreviewService(ISpatialHallPreviewStore store, IS
     private static bool Matches(SpatialPreviewSession current, SpatialPreviewLayout profile) =>
         current.LayoutKey == profile.Key && current.GeometryRevision == profile.GeometryRevision;
 
+    internal static SpatialWalkProjection ReadPosition(
+        SpatialPreviewSession current, SpatialPreviewLayout profile, DateTimeOffset now) =>
+        Restore(current, profile).Project(now);
+
     private static SpatialMovementState Restore(SpatialPreviewSession current, SpatialPreviewLayout profile) =>
         current.Walk is { } walk
             ? SpatialMovementState.Restore(profile.Grid, current.StableCell, profile.GeometryRevision,

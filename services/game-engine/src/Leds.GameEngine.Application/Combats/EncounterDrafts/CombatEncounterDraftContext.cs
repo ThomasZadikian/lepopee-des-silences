@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Domain.PalaceLaws;
 using Leds.GameEngine.Domain.Rooms;
 
@@ -20,4 +21,5 @@ public sealed record CombatEncounterDraftContext(
     string? InfiniteWayEncounterSeed = null,
     int HeroLevel = 1,
     int CompletedRooms = 0,
-    bool IsHallButlerEncounter = false);
+    bool IsHallButlerEncounter = false,
+    CatalogEnemyDefinition? AuthoredHallWatcher = null);

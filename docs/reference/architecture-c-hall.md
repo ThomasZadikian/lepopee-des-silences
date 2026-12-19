@@ -148,6 +148,26 @@ victoire, la fuite et la défaite pour un site spatial, sans résoudre un
 nœud ni ouvrir une sortie ; cette clôture n’est pas encore appelée par
 l’interface.
 
+## Lot 6 : sécuriser le déclenchement dans le moteur
+
+Le démarrage interne du Veilleur prépare le vrai combat avec le groupe,
+les compétences du Catalogue et les règles tactiques existantes. Il ne
+sélectionne pas de nœud. Sous verrou de traversée, le moteur vérifie la
+révision demandée, la fin du trajet, la portée et la visibilité. Le reçu
+d’un démarrage validé empêche un doublon lors d’une reprise, y compris si
+l’ouverture du combat a déjà décidé de l’issue.
+
+L’état de la traversée, le reçu, la récompense éventuelle et l’événement
+sortant basé sur l’issue sont enregistrés ensemble dans PostgreSQL. Une
+écriture de marche concurrente ne peut pas déplacer le groupe derrière
+l’engagement. Une annulation de la transaction ne laisse aucun de ces
+éléments publié séparément.
+
+Ce service **n’est pas encore accessible depuis le bouton Affronter**.
+Les commandes de tour, la reprise de l’écran tactique et le traitement de la
+récompense doivent d’abord passer par le même engagement. Les routes de
+combat historiques restent fermées au Hall spatial.
+
 ## Suite et règles à préserver
 
 1. **Profil de salle et autorité.** Extraire les empreintes fixes vers un profil
