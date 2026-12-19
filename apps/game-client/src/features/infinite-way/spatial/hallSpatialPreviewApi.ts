@@ -45,6 +45,21 @@ export type HallSpatialEncounterPreview = Readonly<{
   encounterState?: string;
 }>;
 
+export type HallSpatialRestSite = Readonly<{
+  siteId: 'feu-du-hall';
+  approachCell: HallSpatialCell;
+  range: number;
+  used: boolean;
+  recoveryPercent: number;
+  runRevision: number;
+}>;
+
+export type HallSpatialRestResult = Readonly<{
+  status: 'Rested' | 'Replayed';
+  site: HallSpatialRestSite;
+  run: RunDto;
+}>;
+
 export type HallSpatialBattleView = Readonly<{
   combatId: string;
   runRevision: number;
@@ -131,6 +146,14 @@ function readProjection(view: HallSpatialPreviewView, roomInstanceId?: string): 
   }
   if (!includesLastReached) throw invalid();
   return view;
+}
+
+function validateRest(site: HallSpatialRestSite): HallSpatialRestSite {
+  if (!site || site.siteId !== 'feu-du-hall' || !walkableCell(site.approachCell)
+    || !Number.isFinite(site.range) || site.range <= 0 || typeof site.used !== 'boolean'
+    || !Number.isFinite(site.recoveryPercent) || site.recoveryPercent <= 0 || site.recoveryPercent > 100
+    || !Number.isSafeInteger(site.runRevision) || site.runRevision < 0) throw invalid();
+  return site;
 }
 
 export function hallSpatialPlayback(view: HallSpatialPreviewView) {
@@ -311,6 +334,30 @@ export function createHallSpatialPreviewApi(runId?: string) {
         || !entry.displayName.trim() || !walkableCell(entry.approachCell) || typeof entry.enabled !== 'boolean'
         || !Number.isFinite(entry.range) || entry.range <= 0) throw invalid();
       return entry;
+    },
+    async readRest(roomId: string): Promise<HallSpatialRestSite | undefined> {
+      const root = confirmedRunRoute(roomId);
+      try {
+        return validateRest(await forOwner(headers =>
+          gameEngineApi.getWithHeaders<HallSpatialRestSite>(`${root}/rest`, headers)));
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) return undefined;
+        throw error;
+      }
+    },
+    async rest(movement: HallSpatialPreviewView, site: HallSpatialRestSite, requestId: string) {
+      const root = confirmedRunRoute(movement.roomInstanceId);
+      const response = await forOwner(headers => gameEngineApi.postWithHeaders<HallSpatialRestResult>(
+        `${root}/rest`, {
+          requestId, expectedRunRevision: site.runRevision, expectedMovementRevision: movement.revision,
+          expectedGeometryRevision: movement.geometryRevision,
+        }, headers));
+      if (!response || (response.status !== 'Rested' && response.status !== 'Replayed')) throw invalid();
+      const resolved = validateRest(response.site);
+      const info = runInfoFrom(response.run, activeRun!.id);
+      if (!resolved.used || resolved.runRevision !== info.run.revision || info.roomId !== movement.roomInstanceId) throw invalid();
+      activeRun = info;
+      return response;
     },
     command: (view: HallSpatialPreviewView, requestId: string, intent: HallSpatialIntent) => authenticated(
       headers => gameEngineApi.postWithHeaders(runId === undefined

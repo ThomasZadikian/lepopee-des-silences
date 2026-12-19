@@ -332,13 +332,14 @@ describe('Traversée spatiale réelle', () => {
     party: { members: actualParty }, activeCombatId: null, pendingRewardOfferId: null,
   };
   const actualPosition = { ...base, roomInstanceId: roomId };
+  const noCamp = () => new HttpError('', 404, null);
 
   beforeEach(() => {
     window.history.replaceState({}, '', `/run/${runId}/hall`);
   });
 
   it('loads the authorized party and sends only a command bound to the active Hall', async () => {
-    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] });
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockRejectedValueOnce(noCamp());
     mocks.post.mockResolvedValueOnce(actualPosition);
     const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
@@ -375,12 +376,12 @@ describe('Traversée spatiale réelle', () => {
       id: 'veilleur-tapis', enemyKey: 'canon.enemy.veilleur-tapis', displayName: 'Veilleur du Tapis',
       approachCell: { column: 60, row: 38 }, range: 1.25, enabled: false,
     };
-    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [encounter] });
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [encounter] }).mockRejectedValueOnce(noCamp());
     mocks.post.mockResolvedValueOnce(actualPosition);
     const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
       await flushPromises();
-      expect(mocks.get).toHaveBeenLastCalledWith(`${root}/encounters`, { Authorization: 'Bearer token-a' });
+      expect(mocks.get).toHaveBeenCalledWith(`${root}/encounters`, { Authorization: 'Bearer token-a' });
       const entry = page.get('[data-spatial-encounter="veilleur-tapis"]');
       expect(entry.text()).toContain('Veilleur du Tapis');
       expect(page.find('[data-spatial-threat-preview]').exists()).toBe(false);
@@ -413,7 +414,7 @@ describe('Traversée spatiale réelle', () => {
   });
 
   it('does not fake a threat or block movement when the encounter lookup fails', async () => {
-    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockRejectedValueOnce(new TypeError('Service unavailable'));
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockRejectedValueOnce(new TypeError('Service unavailable')).mockRejectedValueOnce(noCamp());
     mocks.post.mockResolvedValueOnce(actualPosition);
     const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
@@ -458,7 +459,7 @@ describe('Traversée spatiale réelle', () => {
     mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [{
       id: 'veilleur-tapis', enemyKey: 'canon.enemy.veilleur-tapis', displayName: 'Le Veilleur',
       approachCell: near.lastReachedCell, range: 1.25, enabled: true,
-    }] }).mockResolvedValueOnce(battle);
+    }] }).mockRejectedValueOnce(noCamp()).mockResolvedValueOnce(battle);
     mocks.post.mockResolvedValueOnce(near).mockResolvedValueOnce({
       combatId, runRevision: 18, encounterState: 'Active', openingEvents: [{ kind: 'Ally' }],
     });
@@ -549,6 +550,96 @@ describe('Traversée spatiale réelle', () => {
       expect(status(page).text()).toContain('Retour au Hall à la position du combat');
       expect(status(page).attributes('data-x')).toBe('3.125');
       expect(status(page).attributes('data-z')).toBe('-0.375');
+    } finally { page.unmount(); }
+  });
+
+  it('approaches a live camp without healing until confirmation, then reads the persisted recovery', async () => {
+    const site = { siteId: 'feu-du-hall', approachCell: { column: 21, row: 44 }, range: 1.25,
+      used: false, recoveryPercent: 25, runRevision: 17 };
+    const near = { ...actualPosition, column: 21, row: 44, lastReachedCell: site.approachCell, revision: 3 };
+    const curedRun = { ...actualRun, revision: 18, party: { members: [
+      { ...actualParty[0], currentVitality: 55, mana: 18, maxMana: 20 }, ...actualParty.slice(1),
+    ] } };
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockResolvedValueOnce(site);
+    mocks.post.mockResolvedValueOnce(actualPosition).mockResolvedValueOnce(near).mockResolvedValueOnce({
+      status: 'Rested', site: { ...site, used: true, runRevision: 18 }, run: curedRun,
+    });
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: {
+      SessionMenu: true, RouterLink: true, teleport: true, RoomPassage: { name: 'RestFilmFixture', template: '<button data-test-rest-film>Terminer</button>' },
+    } } });
+    try {
+      await flushPromises();
+      await page.get('[data-spatial-rest="feu-du-hall"]').trigger('click');
+      const panel = page.get('[data-spatial-rest-panel]');
+      expect(panel.attributes('data-in-range')).toBe('false');
+      expect(panel.text()).toContain('25 %');
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+      expect(panel.findAll('button').find(button => button.text() === 'Se reposer')?.attributes('disabled')).toBeDefined();
+      await panel.findAll('button').find(button => button.text() === 'S’approcher')!.trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, expect.objectContaining({ target: site.approachCell }),
+        { Authorization: 'Bearer token-a' });
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+      expect(panel.attributes('data-in-range')).toBe('true');
+      expect(page.get('[data-spatial-party="live"]').text()).toContain('38 / 66 PV');
+      await panel.findAll('button').find(button => button.text() === 'Se reposer')!.trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/rest`, {
+        requestId: expect.any(String), expectedRunRevision: 17, expectedMovementRevision: 3, expectedGeometryRevision: 1,
+      }, { Authorization: 'Bearer token-a' });
+      expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+        spatialRest: expect.objectContaining({ id: site.siteId, used: true }),
+      }));
+      expect(page.get('[data-spatial-party="live"]').text()).toContain('55 / 66 PV');
+      expect(page.get('[data-spatial-party="live"]').text()).toContain('18 / 20 Mana');
+      await page.findComponent({ name: 'RestFilmFixture' }).vm.$emit('finish');
+      expect(page.find('[data-test-rest-film]').exists()).toBe(false);
+      expect(panel.attributes('data-used')).toBe('true');
+      await panel.findAll('button').find(button => button.text() === 'Se reposer')!.trigger('click');
+      expect(mocks.post).toHaveBeenCalledTimes(3);
+    } finally { page.unmount(); }
+  });
+
+  it.each([
+    { status: 'Rested', reduced: true }, { status: 'Replayed', reduced: false },
+  ])('does not open a cinematic for $status with reduced motion=$reduced', async ({ status: restStatus, reduced }) => {
+    mocks.motion = reduced;
+    const site = { siteId: 'feu-du-hall', approachCell: { column: 21, row: 44 }, range: 1.25,
+      used: false, recoveryPercent: 25, runRevision: 17 };
+    const near = { ...actualPosition, column: 21, row: 44, lastReachedCell: site.approachCell };
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockResolvedValueOnce(site);
+    mocks.post.mockResolvedValueOnce(near).mockResolvedValueOnce({
+      status: restStatus, site: { ...site, used: true, runRevision: 18 }, run: { ...actualRun, revision: 18 },
+    });
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: {
+      SessionMenu: true, RouterLink: true, teleport: true, RoomPassage: true,
+    } } });
+    try {
+      await flushPromises();
+      await page.get('[data-spatial-rest="feu-du-hall"]').trigger('click');
+      const panel = page.get('[data-spatial-rest-panel]');
+      await panel.findAll('button').find(button => button.text() === 'Se reposer')!.trigger('click');
+      await flushPromises();
+      expect(panel.attributes('data-used')).toBe('true');
+      expect(page.find('[data-spatial-rest-film]').exists()).toBe(false);
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+    } finally { page.unmount(); }
+  });
+
+  it('loads spent embers without starting a rest or replaying a film', async () => {
+    const site = { siteId: 'feu-du-hall', approachCell: { column: 21, row: 44 }, range: 1.25,
+      used: true, recoveryPercent: 25, runRevision: 17 };
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockResolvedValueOnce(site);
+    mocks.post.mockResolvedValueOnce(actualPosition);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: {
+      SessionMenu: true, RouterLink: true, teleport: true, RoomPassage: true,
+    } } });
+    try {
+      await flushPromises();
+      await page.get('[data-spatial-rest="feu-du-hall"]').trigger('click');
+      expect(page.get('[data-spatial-rest-panel]').attributes('data-used')).toBe('true');
+      expect(page.find('[data-spatial-rest-film]').exists()).toBe(false);
+      expect(mocks.post).toHaveBeenCalledTimes(1);
     } finally { page.unmount(); }
   });
 

@@ -13,7 +13,7 @@ namespace Leds.GameEngine.Api.Controllers;
 [Route("api/v2/runs/{runId:guid}/rooms/{roomId:guid}/spatial")]
 public sealed class SpatialRunHallController(SpatialRunHallNavigation navigation, SpatialRunHallEncounterPreview encounters,
     SpatialRunHallCombatStart combatStart, SpatialRunHallCombatTurns combatTurns, SpatialRunHallCombatRewards combatRewards,
-    SpatialRunStartup startup) : ControllerBase
+    SpatialRunHallRest rest, SpatialRunStartup startup) : ControllerBase
 {
     [AllowsSpatialRun]
     [HttpPost("session")]
@@ -41,6 +41,31 @@ public sealed class SpatialRunHallController(SpatialRunHallNavigation navigation
             var engagement = await combatTurns.ReadAsync(scope, null, cancellationToken);
             return Ok(new SpatialRunHallEncounters(engagement is null
                 ? response.Encounters.Select(site => site with { Enabled = true }).ToArray() : []));
+        });
+
+    [AllowsSpatialRun]
+    [HttpGet("rest")]
+    public Task<IActionResult> RestSite(Guid runId, Guid roomId, CancellationToken ct) =>
+        ForOwner(runId, roomId, async scope =>
+        {
+            var site = await rest.ReadAsync(scope, ct);
+            return site is null ? NotFound() : Ok(site);
+        });
+
+    [AllowsSpatialRun]
+    [HttpPost("rest")]
+    public Task<IActionResult> Rest(Guid runId, Guid roomId, SpatialHallRestOrder order, CancellationToken ct) =>
+        ForOwner(runId, roomId, async scope =>
+        {
+            var result = await rest.UseAsync(scope, order, ct);
+            return result.Status switch
+            {
+                SpatialHallRestStatus.Rested or SpatialHallRestStatus.Replayed =>
+                    Ok(new { Status = result.Status.ToString(), result.Site, result.Run }),
+                SpatialHallRestStatus.NotFound => NotFound(),
+                SpatialHallRestStatus.BadRequest => BadRequest(new { code = result.Status.ToString() }),
+                _ => Conflict(new { code = result.Status.ToString(), result.Site }),
+            };
         });
 
     private const string WatcherPath = "encounters/veilleur-tapis/";

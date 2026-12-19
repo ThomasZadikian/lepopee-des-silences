@@ -145,7 +145,7 @@ vérifie propriétaire, mode spatial, partie active, Hall courant et absence de
 combat ou de récompense à traiter. Les déplacements et reçus sont enregistrés
 par salle dans un stockage distinct ; ils ne changent ni les PV, ni les nœuds,
 ni la révision de la traversée. Recharger reprend le même trajet dans le
-même Hall. La broche reste dans le pilote indépendant. La boutique, le feu
+même Hall. La broche reste dans le pilote indépendant. La boutique
 et la sortie ne sont pas encore jouables sur cette carte.
 
 ## Lot 5 : repérer le premier adversaire
@@ -218,6 +218,26 @@ consommée. Il n’y a aucun nouvel achat ni appel de mutation au service
 Player dans ce parcours. Les consommables ne sont pas utilisables pendant
 ce pilote, et la collecte d’un objet posé au sol faute de place reste à
 brancher côté exploration spatiale.
+
+## Lot 9 : se reposer au feu du Hall
+
+Le feu se trouve dans l’aile ouest, à côté du passage libre. Il ne fait
+pas obstacle à la marche. « S’approcher » déplace le groupe vers le point
+d’accès ; seul « Se reposer » utilise la charge. L’ordre ne prend effet
+qu’après l’arrivée et à 1,25 unité au plus, en vue du feu, dans le Hall
+de la partie et avec les révisions d’état attendues.
+
+Le repos existant rend jusqu’à **25 % des PV et du mana maximum** à chaque
+héros vivant, sans relever un héros K.O. Le feu possède une seule charge :
+le moteur persiste le même état que le feu de sortie, pour éviter de
+doubler le repos quand ce raccourci sera raccordé. Réessayer la même
+commande après une réponse perdue ne soigne pas de nouveau. La marche,
+les nœuds, le butin et les portes ne sont pas modifiés.
+
+Le client reprend le feu et ses braises depuis la sauvegarde. La
+cinématique de repos existante se joue après une nouvelle validation,
+pas sur un rejeu, et respecte la préférence de mouvement. Quitter la
+cinématique laisse le groupe à la même place.
 
 ## Suite et règles à préserver
 

@@ -50,7 +50,7 @@ public sealed record SpatialPreviewSite(SpatialCell Anchor, double RangeInWorldU
 public sealed record SpatialPreviewLayout(string Key, int GeometryRevision, double CellSize,
     SpatialCell Entry, SpatialNavigationGrid Grid,
     SpatialPreviewSite? BroochServant = null, SpatialPreviewSite? BroochConsole = null,
-    SpatialPreviewSite? Watcher = null);
+    SpatialPreviewSite? Watcher = null, SpatialPreviewSite? Campfire = null);
 
 public interface ISpatialHallPreviewLayout
 {

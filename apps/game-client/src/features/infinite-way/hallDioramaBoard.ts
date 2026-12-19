@@ -38,7 +38,7 @@ type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
 export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
 export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>;
   merchant?: Projection; exitRest?: Projection; spatialInterests?: Partial<Record<HallBroochPlace, Projection>>;
-  spatialEncounter?: { id: string; screen: Projection } };
+  spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection } };
 export type HallSpatialPreview = Readonly<{
   frame(dt: number, motion: boolean): readonly HallSpatialPose[];
   onGround(point: HallSpatialPoint): void;
@@ -56,6 +56,7 @@ export interface DioramaState {
   hovered?: string;
   encounters: readonly HallEncounterPreview[];
   spatialEncounter?: { id: string; enemyKey: string; approach: HallSpatialPoint };
+  spatialRest?: { id: string; approach: HallSpatialPoint; used: boolean };
   treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
   party: readonly RunPartyMemberDto[];
   bossExitId?: string;
@@ -74,6 +75,8 @@ const spriteSide: Record<string, number> = {
 const offsets = [[-.38, .29], [.35, .46], [-.92, .88], [.96, .95]] as const;
 // The neutral preview has no obstacle. Keep the actual sprite off the
 // authored approach cell so the leader can stop with both figures legible.
+// The fire is decorative and off the approach cell: it never changes the collision mask.
+const restArtPoint = (approach: HallSpatialPoint) => ({ x: approach.x - .70, z: approach.z - .65 });
 const encounterArtPoint = (approach: HallSpatialPoint) => ({ x: approach.x + .95, z: approach.z - .70 });
 
 /** A pure direction selector keeps east and west correct as the camera crosses the back. */
@@ -336,6 +339,11 @@ export function createHallDioramaBoard(
       const offer = next.spatialEncounter;
       actorAt(`spatial-threat:${offer.id}`, battleFigureFor(offer.enemyKey, 'enemy'), encounterArtPoint(offer.approach), Math.PI / 3);
     }
+    if (spatialPreview && !palierArt && next.spatialRest) {
+      const camp = next.spatialRest, art = restArtPoint(camp.approach);
+      objectAt(`spatial-rest:${camp.id}`, camp.used ? 'braises' : 'feu-gauche', art);
+      if (!camp.used) glowAt(`fire:spatial:${camp.id}`, art, true);
+    }
     for (const point of floor) {
       if (point.rest) {
         const used = next.visited.includes(point.id);
@@ -401,8 +409,13 @@ export function createHallDioramaBoard(
     const screen = threat && projectHallDioramaPoint(camera, encounterArtPoint(threat.approach), 1.45);
     const spatialEncounter = threat && screen && screen.x >= 4 && screen.x <= 96 && screen.y >= 5 && screen.y <= 96
       ? { id: threat.id, screen } : undefined;
+    const camp = spatialPreview && !palierArt ? state?.spatialRest : undefined;
+    const campScreen = camp && projectHallDioramaPoint(camera, restArtPoint(camp.approach), .58);
+    const spatialRest = camp && campScreen && campScreen.x >= 4 && campScreen.x <= 96 && campScreen.y >= 5 && campScreen.y <= 96
+      ? { id: camp.id, screen: campScreen } : undefined;
     onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35),
-      ...(spatialInterests ? { spatialInterests } : {}), ...(spatialEncounter ? { spatialEncounter } : {}) });
+      ...(spatialInterests ? { spatialInterests } : {}), ...(spatialEncounter ? { spatialEncounter } : {}),
+      ...(spatialRest ? { spatialRest } : {}) });
   }
 
   let servant: ReturnType<typeof createHallServantWorld> | undefined;

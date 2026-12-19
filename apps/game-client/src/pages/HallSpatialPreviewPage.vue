@@ -10,7 +10,7 @@ import type { TacticalCombatEventDto } from '../features/combat/types/combatCont
 import type { RunPartyMemberDto } from '../features/runs/types/runTypes';
 import {
   createHallSpatialPreviewApi, hallSpatialPlayback, pointForHallSpatialCell, targetHallSpatialCell,
-  type HallSpatialIntent, type HallSpatialPreviewView, type HallSpatialRunInfo, type HallSpatialEncounterPreview,
+  type HallSpatialIntent, type HallSpatialPreviewView, type HallSpatialRestSite, type HallSpatialRunInfo, type HallSpatialEncounterPreview,
 } from '../features/infinite-way/spatial/hallSpatialPreviewApi';
 import { createHallSpatialBattleTransport } from '../features/infinite-way/spatial/hallSpatialBattleTransport';
 import type { HallSpatialBattleView } from '../features/infinite-way/spatial/hallSpatialPreviewApi';
@@ -20,6 +20,10 @@ import { HttpError } from '../shared/api/httpClient';
 import hallProfile from '../assets/hall-diorama/hall.spatial.1.json';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import HallSpatialBroochPanel from '../features/infinite-way/spatial/HallSpatialBroochPanel.vue';
+import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
+import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
+import RoomPassage from '../features/runs/components/RoomPassage.vue';
+import HallSpatialRestPanel from '../features/infinite-way/spatial/HallSpatialRestPanel.vue';
 import HallSpatialEncounterPanel from '../features/infinite-way/spatial/HallSpatialEncounterPanel.vue';
 import {
   HALL_BROOCH_TAKE_RADIUS, HALL_BROOCH_TALK_RADIUS, hallBroochNext,
@@ -45,6 +49,22 @@ const connected = realRun || query.get('serveur') === '1';
 const server = connected ? createHallSpatialPreviewApi(runId) : undefined;
 const projection = ref<HallSpatialPreviewView>();
 const actualRun = ref<HallSpatialRunInfo>();
+providePalaceDialogueHistory(computed(() => actualRun.value?.id ?? null));
+const rest = ref<HallSpatialRestSite>();
+const restProjection = ref<DioramaProjection['spatialRest']>();
+const restSelected = ref(false);
+const restFilm = ref(false);
+const restReadFailed = ref(false);
+const restError = ref<string>();
+const restPoint = computed(() => rest.value ? pointForHallSpatialCell(rest.value.approachCell) : undefined);
+const restInRange = computed(() => {
+  const snapshot = projection.value;
+  const target = restPoint.value;
+  const site = rest.value;
+  if (walking.value || !snapshot?.hasArrived || !target || !site) return false;
+  const at = pointForHallSpatialCell(snapshot.lastReachedCell);
+  return Math.hypot(at.x - target.x, at.z - target.z) <= site.range;
+});
 const scopedBattle = realRun && server ? createHallSpatialBattleTransport(server, () => !closed, view => enterBattle(view, undefined, true)) : undefined;
 const combatView = computed(() => scopedBattle?.snapshot.value);
 const combatVisible = ref(false);
@@ -69,7 +89,7 @@ const encounterInRange = computed(() => {
 const movementSpots = realRun ? HALL_SPATIAL_DESTINATIONS.filter(spot => spot.id !== 'merchant') : HALL_SPATIAL_DESTINATIONS;
 const pending = ref(false);
 const mustReload = ref(false);
-const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value
+const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value
   && (!connected || (!!projection.value && !pending.value && !mustReload.value)));
 const localBrooch = ref<HallBroochStage>('unoffered');
 const broochPlace = ref<HallBroochPlace>();
@@ -180,6 +200,85 @@ async function readEncounter(roomId: string) {
     if (!closed && projection.value?.roomInstanceId === roomId) encounterUnavailable.value = true;
   }
 }
+async function readRest(roomId: string) {
+  if (!realRun || !server) return;
+  try {
+    const site = await server.readRest(roomId);
+    if (!closed && projection.value?.roomInstanceId === roomId
+      && (site?.runRevision ?? Infinity) >= (rest.value?.runRevision ?? 0)) {
+      rest.value = site;
+      restReadFailed.value = false;
+      applyMotion();
+    }
+  } catch {
+    // An unavailable camp read must never prevent walking or fake a heal.
+    if (!closed) restReadFailed.value = true;
+  }
+}
+
+async function readHallInterests(roomId: string) {
+  await Promise.all([readEncounter(roomId), readRest(roomId)]);
+}
+
+function selectRest() {
+  encounterSelected.value = false;
+  restSelected.value = true;
+}
+
+function selectEncounter() {
+  restSelected.value = false;
+  encounterSelected.value = true;
+}
+
+function approachRest() {
+  if (restPoint.value && restSelected.value && !restInRange.value) go(restPoint.value, 'Feu de camp');
+}
+
+async function confirmRest() {
+  const movement = projection.value;
+  const site = rest.value;
+  if (!server || !movement || !site || site.used || !restSelected.value || !restInRange.value || !canOrder.value || closed) return;
+  pending.value = true;
+  restError.value = undefined;
+  try {
+    const result = await server.rest(movement, site, crypto.randomUUID());
+    if (closed) return;
+    rest.value = result.site;
+    adoptRun();
+    restReadFailed.value = false;
+    message.value = 'Repos enregistré. Le feu laisse place aux braises.';
+    applyMotion();
+    if (result.status === 'Rested' && allowsPalaceCinematic()) restFilm.value = true;
+  } catch (error) {
+    if (closed) return;
+    // Refus et réponse perdue se traitent par une lecture, jamais par un
+    // deuxième POST automatique. Si le repos a été accepté, montrer les braises
+    // et les PV persistés sans relancer la scène.
+    try {
+      const info = await server.readRun();
+      if (closed) return;
+      if (info.roomId !== movement.roomInstanceId) throw new Error('La pièce active a changé.');
+      if (info.run.activeCombatId || info.run.pendingRewardOfferId || info.run.status !== 'Active') {
+        await restoreRunView();
+        return;
+      }
+      adoptRun();
+      const current = await server.project(info.roomId);
+      if (closed) return;
+      acceptProjection(current);
+      await readRest(info.roomId);
+      if (restReadFailed.value) throw new Error('Le feu n’a pas pu être vérifié.');
+      if (rest.value?.used) message.value = 'Repos déjà enregistré. Le feu laisse place aux braises.';
+      else restError.value = 'Le repos n’a pas été confirmé. Tu peux réessayer.';
+    } catch {
+      if (!closed) {
+        restError.value = explainRequest(error);
+        mustReload.value = true;
+      }
+    }
+  } finally { pending.value = false; }
+}
+
 function approachEncounter() {
   const target = encounterPoint.value;
   if (!target || !encounter.value || !encounterSelected.value || encounterInRange.value) return;
@@ -208,7 +307,7 @@ async function enterBattle(view: HallSpatialBattleView, opening?: TacticalCombat
   scopedBattle?.open(view, opening);
   adoptRun();
   clearTimeout(arrivalCheck);
-  encounterSelected.value = false;
+  encounterSelected.value = restSelected.value = false;
   mustReload.value = false;
   if (view.pendingRewardOfferId && (!view.combat || (skipVerdict && view.combat.status !== 'Active'))) {
     combatVisible.value = false;
@@ -239,7 +338,7 @@ async function restoreRunView() {
     acceptProjection(view);
     if (!view.hasArrived) message.value = 'Trajet repris depuis le serveur…';
     applyMotion();
-    void readEncounter(view.roomInstanceId);
+    void readHallInterests(view.roomInstanceId);
   }
 }
 
@@ -253,6 +352,7 @@ async function refreshPilot() {
     if (!closed) {
       acceptProjection(view, current ? activeLabel.value : '');
       if (realRun && encounterUnavailable.value) void readEncounter(view.roomInstanceId);
+      if (realRun && restReadFailed.value) void readRest(view.roomInstanceId);
       if (!current && !view.hasArrived) message.value = 'Trajet repris depuis le serveur…';
     }
   } catch (error) {
@@ -315,7 +415,7 @@ async function returnToHall() {
   message.value = 'Retour au Hall à la position du combat.';
   await nextTick();
   applyMotion();
-  void readEncounter(info.roomId);
+  void readHallInterests(info.roomId);
 }
 
 async function finishCombat() {
@@ -465,9 +565,11 @@ function restoreVisibility() {
 function applyMotion() {
   const offer = encounter.value;
   const approach = encounterPoint.value;
+  const camp = rest.value, campApproach = restPoint.value;
   board?.update({
     current: 'start', reachable: [], visited: [], preview: [], encounters: [], treasures: [],
     ...(realRun && offer && approach ? { spatialEncounter: { id: offer.id, enemyKey: offer.enemyKey, approach } } : {}),
+    ...(realRun && camp && campApproach ? { spatialRest: { id: camp.siteId, approach: campApproach, used: camp.used } } : {}),
     party: realRun ? actualRun.value?.party ?? [] : demoParty,
     exitRest: false, merchant: !realRun, motion: !motionQuery?.matches, lit: actualRun.value?.lit ?? true,
   });
@@ -546,6 +648,7 @@ onMounted(() => {
       result => {
         markerProjection.value = result.spatialInterests;
         encounterProjection.value = result.spatialEncounter;
+        restProjection.value = result.spatialRest;
       }, showUnavailable, true, undefined,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
       [], profile, { frame, onGround: go, destination: () => destination, interests: realRun ? undefined : interests },
@@ -586,10 +689,11 @@ onUnmounted(() => {
         <li v-for="member in actualRun.party" :key="member.id" :data-spatial-party-member="member.id">
           <strong>{{ member.displayName }}</strong>
           <small><template v-if="member.combatLevel !== undefined">Niv. {{ member.combatLevel }} · </template>{{ member.currentVitality }} / {{ member.maxVitality }} PV</small>
+          <small v-if="member.maxMana != null && member.maxMana > 0">{{ member.mana }} / {{ member.maxMana }} Mana</small>
         </li>
       </ul>
     </header>
-    <section v-show="showingHall" ref="surface" class="spatial-surface" tabindex="0" aria-label="Diorama du Hall. Utiliser les flèches pour avancer."
+    <section v-show="showingHall" :inert="restFilm" ref="surface" class="spatial-surface" tabindex="0" aria-label="Diorama du Hall. Utiliser les flèches pour avancer."
       @keydown="key">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'Le Hall se dessine…' }}</p>
@@ -610,10 +714,18 @@ onUnmounted(() => {
         <button v-if="encounterProjection?.id === encounter.id" type="button" class="spatial-interest-marker spatial-threat-marker" data-orbit-controls
           :data-map-encounter="encounter.id" :aria-label="`Observer : ${encounter.displayName}`" :aria-pressed="encounterSelected"
           :style="{ left: `${encounterProjection.screen.x}%`, top: `${encounterProjection.screen.y}%` }"
-          @click.stop="encounterSelected = true">{{ encounter.displayName }}</button>
+          @click.stop="selectEncounter">{{ encounter.displayName }}</button>
         <HallSpatialEncounterPanel v-if="encounterSelected" :encounter="encounter" :in-range="encounterInRange" :can-approach="canOrder"
           :can-fight="encounter.enabled && canOrder && encounterInRange"
           @close="encounterSelected = false" @approach="approachEncounter" @fight="fightEncounter" />
+      </template>
+      <template v-if="ready && rest">
+        <button v-if="restProjection?.id === rest.siteId" type="button" class="spatial-interest-marker spatial-camp-marker" data-orbit-controls
+          :data-map-rest="rest.siteId" :data-used="rest.used" :aria-pressed="restSelected"
+          :style="{ left: `${restProjection.screen.x}%`, top: `${restProjection.screen.y}%` }"
+          @click.stop="selectRest">{{ rest.used ? 'Braises' : 'Feu de camp' }}</button>
+        <HallSpatialRestPanel v-if="restSelected" :site="rest" :in-range="restInRange" :can-act="canOrder" :error="restError"
+          @close="restSelected = false" @approach="approachRest" @rest="confirmRest" />
       </template>
       <div class="spatial-orbit" data-orbit-controls aria-label="Caméra">
         <button type="button" aria-label="Tourner à gauche" :disabled="!ready" @click="board?.turn(-1)">↶</button>
@@ -621,7 +733,7 @@ onUnmounted(() => {
         <button type="button" aria-label="Tourner à droite" :disabled="!ready" @click="board?.turn(1)">↷</button>
       </div>
     </section>
-    <footer v-show="showingHall">
+    <footer v-show="showingHall" :inert="restFilm">
       <div class="spatial-actions" aria-label="Repères accessibles">
         <button type="button" :disabled="!canOrder" @click="go(HALL_SPATIAL_ENTRY, 'Entrée')">Revenir à l’entrée</button>
         <button v-for="spot in movementSpots" :key="spot.id" type="button" :disabled="!canOrder"
@@ -638,15 +750,23 @@ onUnmounted(() => {
       </div>
       <div v-if="ready && encounter" class="spatial-actions spatial-interests" aria-label="Rencontres visibles">
         <button type="button" :data-spatial-encounter="encounter.id" :aria-pressed="encounterSelected"
-          @click="encounterSelected = true"><span aria-hidden="true">◇ </span>{{ encounter.displayName }}</button>
+          @click="selectEncounter"><span aria-hidden="true">◇ </span>{{ encounter.displayName }}</button>
       </div>
       <p v-else-if="ready && encounterUnavailable" class="threat-unavailable">L’aperçu des rencontres est indisponible. Le groupe peut encore se déplacer.</p>
+      <div v-if="ready && rest" class="spatial-actions spatial-interests" aria-label="Haltes du Hall">
+        <button type="button" :data-spatial-rest="rest.siteId" :data-used="rest.used" :aria-pressed="restSelected"
+          @click="selectRest"><span aria-hidden="true">◇ </span>{{ rest.used ? 'Feu de camp · Braises' : 'Feu de camp' }}</button>
+      </div>
       <p class="spatial-status" aria-live="polite" :data-walking="walking" :data-x="position.x" :data-z="position.z"
         :data-server-room="projection?.roomInstanceId" :data-server-revision="projection?.revision"
         :data-interaction-revision="projection?.interactionRevision" :data-brooch-status="broochStage">
         {{ message }}
       </p>
     </footer>
+    <Teleport to="body">
+      <RoomPassage v-if="restFilm" class="nocturne-ui" variant="rest" data-spatial-rest-film
+        :room-number="actualRun?.run.currentRoomNumber" @finish="restFilm = false" />
+    </Teleport>
     <HallSideBattle v-if="combatVisible && combatView && scopedBattle" :key="combatView.combatId"
       :transport="scopedBattle.transport" :run-id="combatView.run.id" :room="combatView.run.currentRoom"
       :room-name="combatView.run.currentRoom.catalogName ?? undefined"

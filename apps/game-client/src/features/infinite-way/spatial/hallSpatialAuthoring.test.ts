@@ -18,17 +18,19 @@ describe('the pinned Hall navigation profile', () => {
       }
     }
     expect(HALL_SPATIAL_ENTRY).toEqual(center(profile.entry[0]!, profile.entry[1]!));
-    const interactions = ['servant', 'console', 'watcher'] as const;
+    const interactions = ['servant', 'console', 'watcher', 'campfire'] as const;
     expect(Object.keys(profile.anchors).sort()).toEqual([...HALL_SPATIAL_DESTINATIONS.map(target => target.id), ...interactions].sort());
     for (const target of HALL_SPATIAL_DESTINATIONS) {
       const cell = profile.anchors[target.id as keyof typeof profile.anchors];
       expect(target.point).toEqual(center(cell[0]!, cell[1]!));
     }
-    const [servant, console, watcher] = interactions.map(id => center(profile.anchors[id][0]!, profile.anchors[id][1]!));
+    const [servant, console, watcher, fire] = interactions.map(id => center(profile.anchors[id][0]!, profile.anchors[id][1]!));
     expect(findHallSpatialPath(HALL_SPATIAL_ENTRY, servant!)?.at(-1)).toEqual(servant);
     expect(findHallSpatialPath(servant!, console!)?.at(-1)).toEqual(console);
     expect(findHallSpatialPath(console!, servant!)?.at(-1)).toEqual(servant);
     expect(findHallSpatialPath(HALL_SPATIAL_ENTRY, watcher!)?.at(-1)).toEqual(watcher);
+    expect(profile.anchors.campfire).toEqual([21, 44]);
+    expect(findHallSpatialPath(HALL_SPATIAL_ENTRY, fire!)?.at(-1)).toEqual(fire);
     const threshold = HALL_SPATIAL_DESTINATIONS.find(point => point.id === 'threshold')!.point;
     const bypass = findHallSpatialPath(HALL_SPATIAL_ENTRY, threshold);
     expect(bypass?.every(point => Math.hypot(point.x - watcher!.x, point.z - watcher!.z) > 1.25)).toBe(true);
