@@ -1,4 +1,6 @@
 using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Events;
+using Leds.GameEngine.Application.Events.Dtos;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
@@ -62,7 +64,8 @@ public sealed record RunDto(
     string Mode = "Normal",
     int EnemyRoomStatBonusPercent = 0,
     Guid? DeveloperSourceRunId = null,
-    Palace.PalaceView? Ambience = null)
+    Palace.PalaceView? Ambience = null,
+    ResolvedNodeEventOutcomeDto? HallCrackedTrayOutcome = null)
 {
     public static RunDto FromDomain(Run run)
     {
@@ -125,7 +128,11 @@ public sealed record RunDto(
             EnemyRoomStatBonusPercent: EnemyRoomProgression.StatBonusPercent(
                 run.Mode == RunMode.Normal ? run.CurrentRoomIndex : 0),
             DeveloperSourceRunId: DevTools.DeveloperHallTraining.SourceRunId(run),
-            Ambience: Palace.PalaceLife.Project(run, party));
+            Ambience: Palace.PalaceLife.Project(run, party),
+            HallCrackedTrayOutcome: run.CurrentRoom is { State: RoomState.NodeResolved, CurrentResolvedNode: { } node }
+                && HallCrackedTray.IsNode(node)
+                    ? ResolvedNodeEventOutcomeDto.FromResult(node, HallCrackedTray.Describe(node))
+                    : null);
     }
 }
 

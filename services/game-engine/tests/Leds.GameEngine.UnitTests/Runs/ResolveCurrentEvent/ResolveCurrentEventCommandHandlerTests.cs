@@ -8,6 +8,8 @@ using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Application.Combats.Ports;
 using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.Common.Exceptions;
+using Leds.GameEngine.Application.Events;
+using Leds.GameEngine.Application.Events.ChooseEventOption;
 using Leds.GameEngine.Application.Events.Contracts;
 using Leds.GameEngine.Application.Events.Dtos;
 using Leds.GameEngine.Application.Events.Ports;
@@ -16,6 +18,8 @@ using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Rewards.Loot;
 using Leds.GameEngine.Application.Rewards.RewardOfferFactory;
 using Leds.GameEngine.Application.Runs.ChangeRunTalents;
+using Leds.GameEngine.Application.Runs.Dtos;
+using Leds.GameEngine.Application.Runs.ProgressRun;
 using Leds.GameEngine.Application.Runs.ResolveCurrentEvent;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Nodes;
@@ -93,6 +97,46 @@ public sealed class ResolveCurrentEventCommandHandlerTests
             new Mock<IRewardOfferRepository>().Object,
             new RewardOfferFactory(new Mock<Leds.GameEngine.Application.Combats.ICombatRiskProfileResolver>().Object, Mock.Of<ICatalogContentGateway>(), new EnemyLootRewardBuilder(Mock.Of<ICatalogContentGateway>())),
             Mock.Of<IClock>());
+    }
+
+    [Fact]
+    public async Task CrackedTrayUsesNativeResolveChoiceAndProgressWithoutRewards()
+    {
+        var node = MapNode.Create(NodeEventType.Memory, 0, HallCrackedTray.NodeKey, 0, 0, []);
+        var next = MapNode.Create(NodeEventType.Combat, 0, "combat-common", 1, 0, [node.Id]);
+        var exit = MapNode.Create(NodeEventType.Exit, 0, "exit", 2, 0, [next.Id]);
+        var room = Room.Create(0, RoomType.Threshold, "Threshold", null, [node, next, exit]);
+        var run = Run.StartNew(Guid.NewGuid(), "tray", Room.InfiniteWayLayout, "matrix-v1", room,
+            DateTimeOffset.UtcNow, emotionalAffinityMatrix: Common.TestEmotionalAffinityMatrix.Create());
+        run.SelectNode(node.Id.Value);
+
+        var repository = new Mock<IRunRepository>();
+        repository.Setup(repo => repo.GetByIdAsync(run.Id, CancellationToken.None)).ReturnsAsync(run);
+        var dispatcher = new Mock<INodeEventResolverDispatcher>(MockBehavior.Strict);
+        var resolve = CreateHandler(repository, dispatcher);
+        var progress = new ProgressRunCommandHandler(repository.Object, new CurrentEventChoiceRequirementResolver([]));
+        var choose = new ChooseCurrentEventOptionCommandHandler(repository.Object,
+            Mock.Of<ICurrentEventChoiceResolverDispatcher>(MockBehavior.Strict), Mock.Of<ICatalogContentGateway>(MockBehavior.Strict));
+
+        var opened = await resolve.Handle(new ResolveCurrentEventCommand(run.Id.Value), CancellationToken.None);
+        opened.Outcome.RequiresPlayerChoice.Should().BeTrue();
+        opened.Run.HallCrackedTrayOutcome!.Choices.Should().HaveCount(4);
+        opened.Run.ActiveCombatId.Should().BeNull();
+        opened.Run.PendingRewardOfferId.Should().BeNull();
+
+        var advance = () => progress.Handle(new ProgressRunCommand(run.Id.Value), CancellationToken.None);
+        await advance.Should().ThrowAsync<Leds.GameEngine.Domain.Common.DomainException>()
+            .WithMessage("*requires a player choice*");
+
+        var answered = await choose.Handle(new ChooseCurrentEventOptionCommand(run.Id.Value, "help"), CancellationToken.None);
+        answered.Result.Accepted.Should().BeTrue();
+        answered.Run.HallCrackedTrayOutcome!.RequiresPlayerChoice.Should().BeFalse();
+        RunDto.FromDomain(run).HallCrackedTrayOutcome!.NarrativeFragments.Should().Equal(answered.Result.NarrativeFragments);
+        answered.Run.InventoryItems.Should().BeEmpty();
+
+        var continued = await advance();
+        continued.Run.HallCrackedTrayOutcome.Should().BeNull();
+        continued.Run.CurrentRoom.AvailableNodes.Should().ContainSingle(candidate => candidate.Id == next.Id.Value);
     }
 
     [Fact]

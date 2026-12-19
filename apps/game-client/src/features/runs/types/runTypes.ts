@@ -131,6 +131,7 @@ export type RoomDto = {
 
 export type RunDto = {
   revision?: number;
+  hallCrackedTrayOutcome?: ResolvedNodeEventOutcomeDto | null;
   ambience?: import('../../infinite-way/palace/palaceLife').PalaceView | null;
   id: string;
   playerId: string;

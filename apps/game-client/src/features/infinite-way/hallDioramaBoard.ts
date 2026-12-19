@@ -1,3 +1,5 @@
+import type { HallServantCue } from './hallServant';
+import { createHallServantWorld } from './servant/hallServantWorld';
 import { dioramaResolution } from './dioramaResolution';
 import { createPalaceLayer } from "./palace/palaceLayer";
 import {
@@ -44,6 +46,7 @@ export interface DioramaState {
   treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
   party: readonly RunPartyMemberDto[];
   bossExitId?: string;
+  servant?: { id: string; cue: HallServantCue };
   exitRest: boolean;
   merchant: boolean;
   motion: boolean;
@@ -345,6 +348,7 @@ export function createHallDioramaBoard(
     onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35) });
   }
 
+  let servant: ReturnType<typeof createHallServantWorld> | undefined;
   let panoramic = false;
   let bearing = '';
   function draw(now: number) {
@@ -444,6 +448,7 @@ export function createHallDioramaBoard(
       camera.matrixWorld.toArray(projectedCamera);
       resizeDirty = stateDirty = false;
     }
+    servant?.draw(camera.position, time);
     renderer.render(scene, camera);
     if (!presented && artReady && nodesReady && [...actors.values()].every(a =>
       !a.shadow.visible || !a.sprite || !('animate' in a.sprite) || a.sprite.ready())) {
@@ -514,6 +519,12 @@ export function createHallDioramaBoard(
         }
       }
       state = next;
+      if (next.servant && !palierArt) {
+        servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
+        servant.set(anchors.get(next.servant.id), next.servant.cue, time);
+      } else {
+        servant?.set(undefined, 'offstage', time);
+      }
       hallArt?.setReachableDoors(next.reachable.flatMap(id => {
         const point = anchors.get(id);
         return point?.exit && point.exitLane !== undefined ? [point.exitLane] : [];
@@ -543,6 +554,7 @@ export function createHallDioramaBoard(
       document.removeEventListener('visibilitychange', redraw);
       renderer.domElement.removeEventListener('webglcontextlost', lose);
       life.dispose();
+      servant?.dispose();
       scenery.dispose(); pixels.dispose(); sprites.dispose(); texture.dispose();
       for (const a of actors.values()) a.illustrated?.dispose();
       localTextures.forEach(value => value.dispose());

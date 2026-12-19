@@ -1,4 +1,5 @@
 import { isDeveloperRunMode, type DeveloperTrainingSelection } from '../types/runTypes';
+import { HALL_SERVANT_PROFILE } from '../../infinite-way/hallServant';
 import type { StartRunResponse, DeveloperTrainingSetup } from '../types/runTypes';
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
@@ -494,7 +495,7 @@ export const useRunStore = defineStore('run', () => {
       // The recovery was saved with the node. Refresh the scene, not the action.
       const rest = room?.state === 'NodeResolved' && room.nodes?.find(node =>
         node.row === room.currentNodeDepth && node.state === 'Resolved' && node.type === 'Rest');
-      lastOutcome.value = rest ? {
+      lastOutcome.value = run.hallCrackedTrayOutcome ?? (rest ? {
         nodeId: rest.id,
         eventTypes: ['Rest'],
         primaryEventType: 'Rest',
@@ -504,7 +505,7 @@ export const useRunStore = defineStore('run', () => {
         title: 'Une halte au coin du feu',
         description: 'La récupération est déjà enregistrée. Tu peux reprendre la traversée.',
         requiresPlayerChoice: false,
-      } : null;
+      } : null);
 
       const tactical = useTacticalCombatStore();
       if (run.activeCombatId) {
@@ -513,6 +514,10 @@ export const useRunStore = defineStore('run', () => {
         tactical.clearCombat();
       }
 
+      if (room?.state === 'NodeSelected' && room.nodes.some(node =>
+        node.state === 'Selected' && node.rewardProfile === HALL_SERVANT_PROFILE)) {
+        await resolveSelectedNodeIfAny();
+      }
       await refreshPendingRewardIfNeeded();
     });
   }

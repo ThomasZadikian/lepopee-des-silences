@@ -23,13 +23,25 @@ const node = {
   parentNodeIds: [], state: 'Available', isBoss: false, isInitial: true, hasChosenEventOption: false,
 };
 
-export async function palaceFixture(page, { room, resumeCombat = false, noWebGL = false, ambience, denseHall = false, ambienceAfterChoice }) {
+export async function palaceFixture(page, { room, resumeCombat = false, noWebGL = false, ambience, denseHall = false, ambienceAfterChoice, servant = false }) {
   const [name, roomKey, enemy, depth] = rooms[room];
   const runId = `fixture-${room}`;
   const combatId = `combat-${room}`;
   const roomId = `room-${room}`;
   let phase = resumeCombat ? 'combat' : 'map';
   let progressed = false;
+  let servantChoice;
+  const servantId = 'cracked-tray';
+  const servantProfile = 'event.hall.cracked-tray';
+  function servantOutcome() {
+    return { nodeId: servantId, eventTypes: ['Memory'], primaryEventType: 'Memory',
+      resolutionKind: 'NarrativeFragmentRevealed', riskLevel: 0, rewardProfile: servantProfile,
+      title: 'Le plateau fêlé', description: servantChoice ? 'Choix enregistré.' : 'Une rencontre sans combat.',
+      requiresPlayerChoice: !servantChoice,
+      choices: servantChoice ? [] : [['help','L’aider à ramasser'], ['ask','Lui demander conseil'],
+        ['report','Prévenir le Majordome'], ['pass','Poursuivre']].map(([id,label]) => ({ id, label, description:'PLACEHOLDER' })),
+      narrativeFragments:[{ speaker: 'La servante', text: servantChoice ? 'PLACEHOLDER · réponse' : 'PLACEHOLDER · ouverture' }] };
+  }
   const requests = [];
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -118,8 +130,19 @@ export async function palaceFixture(page, { room, resumeCombat = false, noWebGL 
       availableNodes: phase === 'map' ? denseHall ? denseNodes.filter(n => n.isInitial) : [progressed ? next : current] : [],
       groundItems: [], catalogRoomKey: roomKey, catalogName: name, canOpenEntranceMerchant: true,
     };
+    if (servant) {
+      const parent = { ...node, row: 0, state: 'Resolved' };
+      const maid = { ...node, id: servantId, type: 'Memory', rewardProfile: servantProfile,
+        row: 1, lane: 2, isInitial: false, parentNodeIds: [parent.id],
+        state: progressed || phase === 'resolved' ? 'Resolved' : phase === 'selected' ? 'Selected' : 'Available',
+        hasChosenEventOption: !!servantChoice };
+      const after = { ...next, parentNodeIds: [maid.id] };
+      currentRoom.nodes = [parent, maid, after];
+      currentRoom.availableNodes = phase === 'map' ? [progressed ? after : maid] : [];
+      currentRoom.totalNodeCount = 3;
+    }
     return {
-      ambience, revision: 1,
+      ambience, revision: 1, hallCrackedTrayOutcome: servant && phase === 'resolved' ? servantOutcome() : null,
       id: runId, playerId: 'player-fixture', seed: 'stable-fixture', generatorVersion: 'fixture', markovMatrixVersion: 'fixture',
       status: 'Active', mode: 'Normal', activeCombatId: phase === 'combat' ? combatId : null,
       currentDepth: depth, currentRoomIndex: depth, currentRoomNumber: depth + 1, currentRoom, rooms: [currentRoom],
@@ -161,7 +184,13 @@ export async function palaceFixture(page, { room, resumeCombat = false, noWebGL 
       nodeId, enemyKey: fighters[enemy][1], displayName: fighters[enemy][0], rarity: room === 'palier' ? 'Legendary' : 'Common',
     })) });
     if (path.endsWith('/enter')) { phase = 'selected'; return reply({ run: run() }); }
+    if (servant && path.endsWith('/current-event/choice')) {
+      servantChoice = request.postDataJSON().choiceId;
+      return reply({ run: run(), choiceResult: { choiceId: servantChoice, description: 'Choix enregistré.',
+        narrativeFragments: servantOutcome().narrativeFragments } });
+    }
     if (path.endsWith('/current-event/resolve')) {
+      if (servant) { phase = 'resolved'; return reply({ run: run(), outcome: servantOutcome() }); }
       phase = 'combat';
       return reply({ run: run(), tacticalCombat: combat(), tacticalEvents: [], outcome: null });
     }

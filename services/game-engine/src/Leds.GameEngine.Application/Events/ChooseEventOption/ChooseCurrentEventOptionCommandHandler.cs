@@ -63,7 +63,9 @@ public sealed class ChooseCurrentEventOptionCommandHandler
             resolvedNode,
             request.ChoiceId);
 
-        var result = await _choiceResolverDispatcher.ResolveAsync(context, cancellationToken);
+        var result = HallCrackedTray.IsNode(resolvedNode)
+            ? HallCrackedTray.Choose(request.ChoiceId)
+            : await _choiceResolverDispatcher.ResolveAsync(context, cancellationToken);
 
         // Only finalise the node when the encounter is truly over. A multi-step NPC
         // dialogue keeps the node "resolved" (awaiting choice) until the graph ends.

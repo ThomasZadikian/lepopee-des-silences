@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Events;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
@@ -64,6 +65,48 @@ public sealed class DeterministicRunGeneratorTests
         room.ContentNodeCount.Should().Be(30);
         room.TotalNodeCount.Should().BeInRange(32, 34);
         room.MaxNodeDepth.Should().Be(8);
+    }
+
+    [Fact]
+    public async Task TheFirstHallPlacesExactlyOneReachableCrackedTrayWithoutChangingTheGates()
+    {
+        var catalog = GatewayWithPalaisAndDeveloperIsland();
+        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
+        var definition = catalog.RoomDefinitions.Single(row => row.Key == Room.HallCatalogKey);
+
+        for (var index = 0; index < 24; index++)
+        {
+            var seed = $"cracked-tray-{index}";
+            var hall = await generator.GenerateInitialRoomAsync(seed);
+            var encounter = hall.Nodes.Should().ContainSingle(node => HallCrackedTray.IsNode(node)).Which;
+
+            encounter.Row.Should().BeInRange(1, 2);
+            encounter.ParentNodeIds.Should().NotBeEmpty();
+            hall.ContentNodeCount.Should().Be(30);
+            hall.AvailableNodes.Should().HaveCount(4);
+            var rest = hall.Nodes.Should().ContainSingle(node => node.EventType == NodeEventType.Rest).Which;
+            hall.Nodes.Should().Contain(node => node.Row == rest.Row && node.EventType == NodeEventType.Combat
+                && node.ParentNodeIds.Contains(rest.ParentNodeIds.Single()));
+
+            var pathsWithTray = hall.Nodes.Where(node => node.ParentNodeIds.Contains(encounter.Id)).ToList();
+            pathsWithTray.Should().NotBeEmpty();
+            var main = hall.Nodes.Single(hall.IsHallMainExit);
+            main.Row.Should().Be(8);
+            for (var row = encounter.Row + 2; row <= main.Row; row++)
+            {
+                var reached = pathsWithTray.Select(node => node.Id).ToHashSet();
+                pathsWithTray = hall.Nodes.Where(node => node.Row == row
+                    && node.ParentNodeIds.Any(reached.Contains)).ToList();
+            }
+            pathsWithTray.Should().Contain(main);
+
+            var run = RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [hall]);
+            var returnHall = await generator.GenerateSpecificRoomAsync(run, definition);
+            returnHall.Nodes.Should().NotContain(node => HallCrackedTray.IsNode(node));
+        }
+
+        var developerIsland = await generator.GenerateInitialRoomForWorldAsync("cracked-tray-dev", "developer-island");
+        developerIsland.Nodes.Should().NotContain(node => HallCrackedTray.IsNode(node));
     }
 
     [Fact]

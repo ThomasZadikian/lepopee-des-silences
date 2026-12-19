@@ -1,4 +1,5 @@
 using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Events;
 using Leds.GameEngine.Application.RoomMaps;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Nodes;
@@ -44,7 +45,8 @@ public static class InfiniteWayRoomGraph
     {
         if (isHall)
             return CreateHall(depth, type, theme, profile, stream,
-                destinations.FirstOrDefault(destination => destination.Key == Room.PalierCatalogKey));
+                destinations.FirstOrDefault(destination => destination.Key == Room.PalierCatalogKey),
+                includeCrackedTray: depth == 0 && !training);
         if (isPalier && !training)
             return CreatePalier(depth, type, theme, boss, profile, stream, destinations);
 
@@ -167,10 +169,15 @@ public static class InfiniteWayRoomGraph
         previous.Where((_, j) => (slot - j % 3 + 3) % 3 < 2)
             .Select(node => node.Id).ToArray();
 
-    private static Room CreateHall(int depth, RoomType type, string theme, RoomTypeGenerationProfile profile, Random stream, CatalogRoomDefinition? destination)
+    private static Room CreateHall(int depth, RoomType type, string theme, RoomTypeGenerationProfile profile, Random stream, CatalogRoomDefinition? destination, bool includeCrackedTray)
     {
         var forkRow = stream.Next(1, 4);
         var restIndex = stream.Next(HallForkLanes.Length);
+        // Keep the rest and its combat sibling untouched. When the late fork is
+        // at step four, place the encounter on the right-hand route at step three.
+        var encounterRow = Math.Min(2, forkRow);
+        var encounterIndex = encounterRow == forkRow && restIndex >= HallForkLanes.Length - 2
+            ? HallForkLanes.Length - 3 : encounterRow == forkRow ? HallForkLanes.Length - 1 : HallEntrances.Length - 1;
         var all = new List<MapNode>();
         MapNode[] previous = [];
         for (var row = 0; row < HallSteps; row++)
@@ -197,7 +204,11 @@ public static class InfiniteWayRoomGraph
                     _ => [previous[index].Id],
                 };
                 var kind = row == forkRow && index == restIndex ? NodeEventType.Rest : NodeEventType.Combat;
-                current[index] = CreateEvent(kind, row, lanes[index], parents, profile, stream);
+                var generated = CreateEvent(kind, row, lanes[index], parents, profile, stream);
+                // Preserve the generator draw stream and the original graph edges.
+                current[index] = includeCrackedTray && row == encounterRow && index == encounterIndex
+                    ? MapNode.Create(NodeEventType.Memory, 0, HallCrackedTray.NodeKey, row, lanes[index], parents)
+                    : generated;
             }
             all.AddRange(current);
             previous = current;

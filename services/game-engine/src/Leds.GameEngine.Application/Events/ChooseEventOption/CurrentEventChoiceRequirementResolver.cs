@@ -17,6 +17,6 @@ public sealed class CurrentEventChoiceRequirementResolver
 
     public bool RequiresChoice(MapNode node)
     {
-        return _eventTypesRequiringChoice.Contains(node.EventType);
+        return HallCrackedTray.IsNode(node) || _eventTypesRequiringChoice.Contains(node.EventType);
     }
 }

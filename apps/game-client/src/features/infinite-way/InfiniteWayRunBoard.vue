@@ -5,6 +5,8 @@ import eliseGuest from '../../assets/hall-pixel/elise-guest.webp';
 import { battleFigureFor } from '../side-battle/battleArtRegistry';
 import CharacterSpriteFrame from '../side-battle/CharacterSpriteFrame.vue';
 import { characterAtlas, spriteBody, spriteFoot } from '../side-battle/characterSprites';
+import { HALL_SERVANT_PROFILE, hallServantCue } from './hallServant';
+import servantAtlas from './servant/servante-poses.webp';
 import { projectHallPorteur } from './hallPorteur';
 import { asSvgPath, profileDesigns } from '../side-battle/figureProfiles';
 import ItemRarityLabel from '../../shared/components/ItemRarityLabel.vue';
@@ -37,7 +39,7 @@ import unlitView from '../../assets/horizons/hall-eteint.webp';
 import palierView from '../../assets/horizons/palier.webp';
 
 const horizons = { hall: hallView, 'hall-eteint': unlitView, palier: palierView };
-const props = withDefaults(defineProps<{ ambience?: import("./palace/palaceLife").PalaceView | null; room: RoomDto; previousView?: keyof typeof horizons; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[]; nocturne?: boolean }>(), { showMenuControls: true });
+const props = withDefaults(defineProps<{ ambience?: import("./palace/palaceLife").PalaceView | null; room: RoomDto; previousView?: keyof typeof horizons; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[]; nocturne?: boolean; servantEventOpen?: boolean }>(), { showMenuControls: true });
 const emit = defineEmits<{ mapPresented: [roomId: string]; enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: []; claimTreasure: [nodeId: string]; inspectHero: [memberId: string, event: MouseEvent] }>();
 const merchantCart = ref<InstanceType<typeof EntranceMerchantCart>>();
 const labels: Record<string, [string, string, string]> = {
@@ -139,6 +141,7 @@ function display(node: NodeDto) {
     if (type === 'Combat') return [name, glyph, 'training-dummy'];
     if (type === 'RoomBoss') return [name, glyph, 'training-warden'];
   }
+  if (isHall.value && node.rewardProfile === HALL_SERVANT_PROFILE) return ['Le plateau fêlé', '◇', 'servant'];
   if (isHall.value && type === 'Merchant') return [name, glyph, 'marchand'];
   if (isHall.value && type === 'RoomBoss') return [name, glyph, 'viper'];
   if (isHall.value && type === 'Combat') return [name, glyph, 'combat-marker'];
@@ -254,6 +257,14 @@ const passed = computed(() => new Set(['start', ...props.room.nodes.filter(node 
   node.state === 'Resolved' || node.state === 'Selected').map(node => node.id)]));
 const current = computed(() => props.room.nodes.filter(node => passed.value.has(node.id))
   .reduce<NodeDto | undefined>((a, n) => !a || n.row > a.row ? n : a, undefined)?.id ?? 'start');
+const servantMarker = computed(() => {
+  if (!isHall.value) return undefined;
+  const node = props.room.nodes.find(candidate => candidate.rewardProfile === HALL_SERVANT_PROFILE);
+  if (!node) return undefined;
+  const cue = props.servantEventOpen && current.value === node.id ? 'dialogue'
+    : hallServantCue(node, current.value, reachable.value.has(node.id), props.busy || !!advance.value, motion.value);
+  return cue === 'offstage' ? undefined : { id: node.id, cue };
+});
 const exitSurvey = computed(() => surveyedExit.value && !props.busy && !advance.value
   ? exitRouteSurvey(props.room.nodes, reachable.value, current.value, surveyedExit.value) : undefined);
 function previewExit(id: string) {
@@ -366,7 +377,7 @@ function pathClass(from: Plotted, to: Plotted) {
 
 function updateScene() {
   diorama?.update({
-    ambience: props.ambience,
+    ambience: props.ambience, servant: servantMarker.value,
     current: current.value, advancing: advance.value?.id,
     reachable: [...reachable.value], exitRouteEdges: exitSurvey.value?.edges, preview: [...previewIds.value], hovered: previewPoint.value?.id,
     visited: [...passed.value], encounters: props.encounterPreviews ?? [], treasures: props.room.hallTreasures ?? [],
@@ -506,7 +517,7 @@ function choose(node?: NodeDto) {
   // Fallback for hidden tabs or environments that don't deliver transitionend.
   advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
 }
-watch([() => props.ambience, current, reachable, motion, exitSurvey, () => previewPoint.value?.id, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, () => props.party, () => props.room.canUseHallExitRest, merchantVisible, worldTreasures, () => hallExitGuard.value?.id], updateScene);
+watch([() => props.ambience, servantMarker, current, reachable, motion, exitSurvey, () => previewPoint.value?.id, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, () => props.party, () => props.room.canUseHallExitRest, merchantVisible, worldTreasures, () => hallExitGuard.value?.id], updateScene);
 watch([() => props.room.id, floating, () => props.busy, current, advance], () => { quiet.value = false; });
 watch(motion, value => {
   emit('motion', value);
@@ -740,6 +751,12 @@ onBeforeUnmount(() => {
           :data-encounter-rarity="(!(isHall || isPalier) || reachable.has(point.id)) ? point.encounter?.rarity : undefined"
           :style="{ left: `${point.x}%`, top: `${point.y}%`,
             '--seal-color': point.node?.type === 'Rest' ? '#f2b871' : reachable.has(point.id) && point.encounter ? itemRarityMeta(point.encounter.rarity).color : undefined }">
+          <span v-if="servantMarker?.id === point.id" class="hall-servant-marker"
+            :data-hall-servant="servantMarker.cue"
+            :class="{ 'hall-servant-marker--flat': renderer === 'flat' }" aria-hidden="true"
+            :style="{ '--servant-sheet': `url(${servantAtlas})`, '--servant-scale': point.miniatureScale ?? 1 }">
+            <i/><b v-if="renderer === 'flat' && servantMarker.cue === 'loop'"/>
+          </span>
           <HallCampMarker v-if="(isHall || isPalier) && point.node?.type === 'Rest' && renderer === 'flat'"
             :motion="motion && !busy" :style="{ '--camp-scale': point.miniatureScale ?? 1 }" />
           <span v-if="(isHall || isPalier) && point.node?.type === 'Rest' && !reachable.has(point.id)"
@@ -778,7 +795,7 @@ onBeforeUnmount(() => {
     </aside>
     </div>
     </div>
-    <div v-if="usesPerspective || nocturne" :id="previewId" class="route-preview">
+    <div v-if="usesPerspective || nocturne" :id="previewId" class="route-preview" :class="{ 'route-preview--servant': servantEventOpen }">
       <template v-if="nocturne">
         <small>Itinéraire · {{ reachable.size }} {{ reachable.size === 1 ? 'voie' : 'voies' }}</small>
         <h2>Prochaine étape</h2>
@@ -796,7 +813,8 @@ onBeforeUnmount(() => {
               <template v-else>{{ point.node?.type === 'Rest' ? '▲' : point.glyph }}</template>
             </span>
             <span><strong>{{ hallExitGuard?.id === point.id ? 'Him’Lit' : point.encounter?.displayName ?? point.name }}</strong>
-              <small v-if="point.encounter || !palierRouteHint(point)"><template v-if="point.encounter">{{ point.name }} · <ItemRarityLabel :rarity="point.encounter.rarity" /></template>
+              <small v-if="point.asset === 'servant'">Rencontre · Aucun combat</small>
+              <small v-else-if="point.encounter || !palierRouteHint(point)"><template v-if="point.encounter">{{ point.name }} · <ItemRarityLabel :rarity="point.encounter.rarity" /></template>
                 <template v-else-if="!palierRouteHint(point)">{{ point.name }}</template></small>
               <small v-if="palierRouteHint(point)">{{ palierRouteHint(point) }}</small></span>
           </button>
@@ -811,6 +829,7 @@ onBeforeUnmount(() => {
           <span v-if="previewPoint.encounter && itemRarityMeta(previewPoint.encounter.rarity).code">Rareté : {{ itemRarityMeta(previewPoint.encounter.rarity).label }}</span>
           <span>{{ hallExitGuard?.id === previewPoint.id ? 'Him’Lit garde encore la porte.' : isIsland && previewPoint.node?.type === 'Combat' ? 'Un combat d’essai, sans enjeu pour ta traversée du Palais.'
             : isIsland && previewPoint.node?.type === 'Exit' ? 'Franchir le passage du belvédère.'
+            : previewPoint.asset === 'servant' ? 'Une domestique ramasse les morceaux de son plateau. Aucun combat.'
             : isPalier && previewPoint.node?.type === 'Combat' ? 'Une rencontre hostile dans les archives.'
             : isPalier && previewPoint.node?.type === 'Exit' ? 'Franchir ce passage.'
             : hallHints[previewPoint.node?.type ?? ''] ?? 'Un événement à découvrir.' }}</span>
@@ -909,6 +928,21 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
   transform:translateX(-50%);filter:drop-shadow(0 1px 5px #f4a54d40);opacity:.84}
 .hall-rest-point.reachable .hall-camp-marker{opacity:1}
 .hall-rest-point.visited:not(.reachable) .hall-camp-marker{opacity:.63}
+.route-preview--servant{visibility:hidden}
+.hall-servant-marker{position:absolute;width:0;height:0;pointer-events:none}
+.hall-servant-marker--flat i{display:block;position:absolute;left:0;bottom:calc(-7px * var(--servant-scale));transform:translateX(-50%);
+  width:calc(65px * var(--servant-scale));aspect-ratio:1;background:var(--servant-sheet) 0 0/200% 200%;image-rendering:pixelated}
+.hall-servant-marker--flat[data-hall-servant="dialogue"] i{background-position:100% 100%}
+.hall-servant-marker--flat[data-hall-servant="loop"] i{animation:servant-pose 4.8s steps(1,end) infinite}
+.hall-servant-marker--flat b{position:absolute;left:calc(12px * var(--servant-scale));bottom:0;width:calc(7px * var(--servant-scale));
+  height:calc(3px * var(--servant-scale));border:1px solid #e8ddc5;border-radius:50%;background:#aab1bf;
+  animation:servant-plate 4.8s linear infinite}
+@keyframes servant-pose{0%,100%{background-position:0 0}24%{background-position:100% 0}
+  51%{background-position:0 100%}71%{background-position:0 0}}
+@keyframes servant-plate{0%,14%,52%,100%{opacity:0;transform:translateY(-21px)}
+  15%{opacity:1;transform:translateY(-21px) rotate(38deg)}
+  24%,50%{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.hall-servant-marker--flat i{animation:none!important}.hall-servant-marker--flat b{display:none}}
 .camp-map-label{position:absolute;width:0;height:0}
 .palier-way .hall-floor-routes .point.inspected .encounter-miniature{filter:drop-shadow(0 0 5px #ffe192)}
 .hall-floor-routes .floor-seal{position:absolute;left:0;top:0;width:20px;height:10px;border:1.5px solid var(--seal-color,#dbb880);

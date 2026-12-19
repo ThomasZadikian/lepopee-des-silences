@@ -25,6 +25,10 @@ Une sortie confirmée qui crée une nouvelle instance de salle (même un retour 
 
 La **Halte du seuil** est un feu de camp cliquable à droite de la porte, visible dès que celle-ci est accessible. Comme la carriole, c’est une interaction hors graphe, qui ne compte pas dans la limite d’un feu généré : ni déplacement, ni validation d’un nœud, ni changement de pièce. Elle utilise la même récupération, le même fondu et les mêmes scènettes que le Repos. Le moteur enregistre le soin une fois par Hall ; fermer ou passer le film laisse la porte utilisable. On peut ignorer ce feu. Les cartes enregistrées avec un Repos sur la dernière rangée gardent leur ancien comportement jusqu’au prochain Hall.
 
+### Le plateau fêlé
+
+Dans le premier Hall d’une nouvelle traversée normale, un emplacement de l’étape 2 ou 3 accueille une rencontre sans combat. L’événement occupe un nœud existant et ne crée ni lien ni salle. À un nœud direct de la servante et tant que son médaillon est accessible, l’assiette tombe, puis la servante s’agenouille et dissimule le billet, en boucle. Les animations désactivées gardent la figurine immobile. À l’engagement, un panneau sur la droite présente son portrait et quatre choix provisoires. Fermer ou recharger ne choisit pas à la place du joueur. Le moteur enregistre le choix et la traversée reprend après le panneau de résultat ; aucun gain, fil futur ni modification de l’IA du Majordome n’est appliqué par ce prototype.
+
 ### Trésors facultatifs du Palais
 
 Chaque nouvelle pièce du Palais en traversée normale tire **de deux à cinq trésors**, visibles dès l’entrée sous forme d’éclats dorés. Dans le Hall, ils se placent toujours à côté de combats distincts des deuxième à quatrième rangées. Ailleurs, ils privilégient les combats ordinaires, puis les autres événements si nécessaire, sans ajouter ni remplacer de nœud. Les portes et les gardiens n’accueillent pas de trésor. Le placement est enregistré à la génération ; la reprise conserve le tirage et ne rajoute rien aux pièces déjà créées. Certains trésors se trouvent sur des branches incompatibles : un parcours ne donne pas accès à tous les trésors tirés.

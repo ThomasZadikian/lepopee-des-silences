@@ -38,6 +38,8 @@ import NocturneRunDock from '../features/infinite-way/NocturneRunDock.vue';
 import { runInspectionHero } from '../features/runs/runInspectionHero';
 import { usePalaceHorizon } from '../features/infinite-way/palaceHorizon';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
+import { HALL_SERVANT_PROFILE } from '../features/infinite-way/hallServant';
+import HallServantEvent from '../features/infinite-way/servant/HallServantEvent.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
 import { resolveRoomClimateDisplay, type RoomClimateDisplay } from '../features/room-climate/roomClimateDisplay';
@@ -607,6 +609,18 @@ async function handleRoomExit(nodeId: string) {
 // salle et états de fin de run gardent leur traitement plein cadre.
 const NODE_OVERLAY_PHASES = ['NpcDialogue', 'EventOutcome', 'EventChoiceResult', 'Reward'];
 const isNodeOverlayPhase = computed(() => NODE_OVERLAY_PHASES.includes(runStore.gameplayPhase));
+const servantEventOpen = computed(() => {
+  if (runStore.gameplayPhase === 'EventOutcome')
+    return runStore.lastOutcome?.rewardProfile === HALL_SERVANT_PROFILE;
+  const room = runStore.currentRoom;
+  return runStore.gameplayPhase === 'EventChoiceResult' && !!runStore.lastChoiceResult
+    && !!room?.nodes.some(node => node.state === 'Resolved' && node.row === room.currentNodeDepth
+      && node.rewardProfile === HALL_SERVANT_PROFILE);
+});
+function leaveServantEvent() {
+  return runStore.lastChoiceResult ? runStore.continueAfterChoiceResult() : runStore.continueAfterOutcome();
+}
+
 // The request starts immediately. Keep its outgoing picture long enough to
 // finish winding in, even on a fast response. Never mount both renderers.
 const retainingSpiralSource = computed(() => spiralCovering.value && isCombatPhase.value
@@ -852,7 +866,7 @@ watch(() => route.params.runId, async () => {
 
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
-        <div class="phase-map" :inert="(!!merchantOffer || !!roomPassage || !!palierArrival || !!restScene || !!treasureScene || spiralCovering) || undefined"
+        <div class="phase-map" :inert="(servantEventOpen || !!merchantOffer || !!roomPassage || !!palierArrival || !!restScene || !!treasureScene || spiralCovering) || undefined"
           :class="{ 'phase-map--blocked': isNodeOverlayPhase, 'phase-map--spiral': spiralCovering,
             'phase-map--returning': graphMotion && handoff?.direction === 'return' && handoff.frame === 'reveal' }">
           <p v-if="isMapPhase && runStore.error && !roomPassage" class="map-action-error" role="alert">
@@ -879,6 +893,7 @@ watch(() => route.params.runId, async () => {
               :party="runStore.currentRun.party?.members"
               :room-number="runStore.currentRun.currentRoomNumber"
               :encounter-previews="hallEncounterPreviews?.previews"
+              :servant-event-open="servantEventOpen"
               @enter="handleNodeEnter"
               @exit="handleRoomExit"
               @laws="openChapter('laws')"
@@ -1073,9 +1088,14 @@ watch(() => route.params.runId, async () => {
             @finish="finishTreasureScene" />
         </Teleport>
 
+        <HallServantEvent v-if="servantEventOpen"
+          :outcome="runStore.lastOutcome" :result="runStore.lastChoiceResult"
+          :busy="runStore.isLoading" :error="runStore.error"
+          @select="runStore.selectCurrentEventChoice" @continue="leaveServantEvent" />
+
         <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->
         <NodeOverlay :nocturne="nocturne"
-          v-if="!(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventOutcome' && runStore.lastOutcome && !restOutcomeKey"
+          v-if="!servantEventOpen && !(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventOutcome' && runStore.lastOutcome && !restOutcomeKey"
           :size="runStore.lastOutcome.resolutionKind === 'RestResolved' ? 'wide' : 'card'"
           :motion="graphMotion"
         >
@@ -1117,7 +1137,7 @@ watch(() => route.params.runId, async () => {
 
         <!-- Suite de Marchand/Loi/Malédiction/Repos/Souvenir — forme C, écho -->
         <NodeOverlay :nocturne="nocturne"
-          v-else-if="!(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventChoiceResult' && runStore.lastChoiceResult"
+          v-else-if="!servantEventOpen && !(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventChoiceResult' && runStore.lastChoiceResult"
           size="echo"
         >
           <EventChoiceResultPanel
