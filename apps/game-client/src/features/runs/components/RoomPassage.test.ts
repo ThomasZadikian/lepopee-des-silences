@@ -154,20 +154,25 @@ describe('RoomPassage', () => {
     }
   });
 
-  it('plays the Palace film past 6.5 seconds and releases on natural completion', async () => {
-    vi.useFakeTimers();
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  it('pauses the Palace V3 on the four portraits, resumes, and releases at natural completion', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const pause = vi.mocked(HTMLMediaElement.prototype.pause);
     const view = mountClip('opening');
     try {
       const media = view.get('video');
       expect(media.attributes('src')).toContain('palace-opening.mp4');
       await media.trigger('playing');
-      for (let second = 1; second <= 21; second++) {
-        vi.advanceTimersByTime(1000);
-        await seek(view, second);
-        await advanceUntilClosed(view);
-        expect(view.emitted('finish')).toBeUndefined();
-      }
+      await seek(view, 6.44);
+      expect(lines(view).exists()).toBe(false);
+      await seek(view, 6.45);
+      expect(pause).toHaveBeenCalledTimes(1);
+      expect(lines(view).props('line')).toMatchObject({ speakerId: 'mina', text: 'PLACEHOLDER' });
+      await advanceUntilClosed(view);
+      expect(play).toHaveBeenCalledTimes(2);
+      expect(media.element.currentTime).toBe(6.45);
+      await seek(view, 13.94);
+      expect(lines(view).exists()).toBe(false);
+      expect(view.emitted('finish')).toBeUndefined();
       await media.trigger('ended');
       expect(view.emitted('finish')).toHaveLength(1);
     } finally { view.unmount(); }

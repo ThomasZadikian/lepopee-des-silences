@@ -30,7 +30,7 @@ export const roomPassageDialogue: readonly CinematicDialogueCue[] = [{
 }];
 
 export const palaceOpeningDialogue: readonly CinematicDialogueCue[] = [{
-  atSeconds: 7.5,
+  atSeconds: 6.45,
   lines: [placeholder('mina', 'alert'), placeholder('thomas', 'pensive'), placeholder('mane', 'reassuring'), placeholder('porteur', 'neutral')],
 }];
 
