@@ -7,9 +7,9 @@ export const HALL_DIORAMA = {
   halfSide: 7,
   stairFoot: -5.24,
   entrance: 5.96,
-  laneScale: 1.05,
-  firstRow: 3.84,
-  lastRow: -4.18,
+  laneScale: 1.16,
+  firstRow: 4.26,
+  lastRow: -4.50,
   floorY: .045,
 } as const;
 

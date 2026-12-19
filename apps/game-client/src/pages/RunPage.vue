@@ -886,7 +886,7 @@ watch(() => route.params.runId, async () => {
               @compare-loot="runStore.inspectInfiniteWayGroundItem"
               @motion="graphMotion = $event"
             >
-              <template #session-controls="map" v-if="isMapPhase">
+              <template #room-ambience v-if="isMapPhase">
                 <PalaceEcho v-if="runStore.currentRun.ambience?.version === 2"
                   :key="runStore.currentRun.currentRoom.id"
                   :view="runStore.currentRun.ambience"
@@ -897,6 +897,8 @@ watch(() => route.params.runId, async () => {
                   :traversal="runStore.currentRun.id"
                   :revision="runStore.currentRun.revision ?? 0"
                   @decide="runStore.resolvePalace" />
+              </template>
+              <template #session-controls="map" v-if="isMapPhase">
                 <template v-if="nocturne">
                   <button type="button" class="nocturne-weather" @click="openChapter('laws', $event)">
                     <span aria-hidden="true">☁</span> {{ routeWeather?.displayName ?? 'Climat' }} · {{ lawCount }} {{ lawCount === 1 ? 'loi' : 'lois' }}

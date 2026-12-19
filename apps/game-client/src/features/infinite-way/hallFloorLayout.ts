@@ -36,9 +36,12 @@ export function hallFloorLayout(nodes: readonly Pick<NodeDto, 'id' | 'row' | 'la
     const [nearX, nearZ] = lanes[lower]!;
     const [farX, farZ] = lanes[Math.min(4, lower + 1)]!;
     const part = Math.max(0, Math.min(1, lane - lower));
+    // A wide fork needs breathing room even when it lands on a narrow display row.
+    const halfWidth = Math.max(nearX + part * (farX - nearX), ordinary.length >= 8 ? 4.12 : 0);
+    const depth = last >= 7 ? 3.08 - (10.91 * row / last) : nearZ + part * (farZ - nearZ);
     ordinary.forEach((n, slot) => result.push({
-      id: n.id, row, x: ordinary.length === 1 ? 0 : (2 * slot / (ordinary.length - 1) - 1) * (nearX + part * (farX - nearX)),
-      z: nearZ + part * (farZ - nearZ), parents: n.parentNodeIds.length ? n.parentNodeIds : ['start'], exit: false,
+      id: n.id, row, x: ordinary.length === 1 ? 0 : (2 * slot / (ordinary.length - 1) - 1) * halfWidth,
+      z: depth, parents: n.parentNodeIds.length ? n.parentNodeIds : ['start'], exit: false,
       ...(n.type === 'Rest' && { rest: true as const }),
     }));
     doors.forEach((n, slot) => result.push({

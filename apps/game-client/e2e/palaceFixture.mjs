@@ -23,7 +23,7 @@ const node = {
   parentNodeIds: [], state: 'Available', isBoss: false, isInitial: true, hasChosenEventOption: false,
 };
 
-export async function palaceFixture(page, { room, resumeCombat = false, noWebGL = false, ambience }) {
+export async function palaceFixture(page, { room, resumeCombat = false, noWebGL = false, ambience, denseHall = false }) {
   const [name, roomKey, enemy, depth] = rooms[room];
   const runId = `fixture-${room}`;
   const combatId = `combat-${room}`;
@@ -86,14 +86,36 @@ export async function palaceFixture(page, { room, resumeCombat = false, noWebGL 
       allies: allies.map((id, i) => unit(id, 'Player', i)), enemies: [unit(enemy, 'Enemy', 0)],
       usableBattleItems: [], usedOnceSkillKeys: [], canFlee: false };
   }
+  // The actual Hall can put the eight-way split on rows 1, 2 or 3.
+  const denseNodes = [];
+  if (denseHall) {
+    let previous = [];
+    for (let row = 0; row < 8; row++) {
+      const rowLanes = row === 3 ? [0, 2, 3, 4, 6, 7, 8, 10] : row === 4 ? [0, 3, 6, 10] : row >= 5 ? [3, 6] : [1, 3, 7, 9];
+      const next = rowLanes.map((lane, i) => ({
+        ...node, id: `hall-${row}-${lane}`, row, lane,
+        type: row === 3 && i === 3 ? 'Rest' : 'Combat',
+        isInitial: row === 0, state: row === 0 ? 'Available' : 'Locked',
+        parentNodeIds: row === 0 ? [] : row === 3 ? [previous[Math.floor(i / 2)].id]
+          : previous.length > rowLanes.length ? previous.slice(2 * i, 2 * i + 2).map(p => p.id) : [previous[i].id],
+      }));
+      denseNodes.push(...next);
+      previous = next;
+    }
+    denseNodes.push({ ...node, id: 'exit-palier', row: 8, lane: 5, type: 'Exit', isInitial: false, state: 'Locked',
+      parentNodeIds: previous.map(p => p.id), exitDestinationDisplayName: 'Palier' });
+  }
+
   function run() {
     const current = { ...node, state: progressed || phase === 'resolved' ? 'Resolved' : phase === 'selected' ? 'Selected' : 'Available' };
     const next = { ...node, id: 'node-b', row: 2, parentNodeIds: [node.id], isInitial: false, state: progressed ? 'Available' : 'Locked' };
     const currentRoom = {
       id: roomId, depth, roomType: 'Main', theme: 'Memory',
       state: phase === 'selected' ? 'NodeSelected' : phase === 'resolved' ? 'NodeResolved' : 'Active',
-      currentNodeDepth: progressed || phase !== 'map' ? 1 : 0, maxNodeDepth: 2, totalNodeCount: 2,
-      bossPreview: null, nodes: [current, next], availableNodes: phase === 'map' ? [progressed ? next : current] : [],
+      currentNodeDepth: progressed || phase !== 'map' ? 1 : 0,
+      maxNodeDepth: denseHall ? 8 : 2, totalNodeCount: denseHall ? denseNodes.length : 2,
+      bossPreview: null, nodes: denseHall ? denseNodes : [current, next],
+      availableNodes: phase === 'map' ? denseHall ? denseNodes.filter(n => n.isInitial) : [progressed ? next : current] : [],
       groundItems: [], catalogRoomKey: roomKey, catalogName: name, canOpenEntranceMerchant: true,
     };
     return {
@@ -135,7 +157,7 @@ export async function palaceFixture(page, { room, resumeCombat = false, noWebGL 
       definition('Common', 'Commun'), definition('Legendary', 'Légendaire'),
     ].map(d => ({ ...d, palaceShardCost: 0 })) });
     if (path === `/api/v2/runs/${runId}`) return reply({ run: run() });
-    if (path.endsWith('/encounter-previews')) return reply({ roomId, previews: ['node-a', 'node-b'].map(nodeId => ({
+    if (path.endsWith('/encounter-previews')) return reply({ roomId, previews: (denseHall ? denseNodes.filter(n => n.type === 'Combat').map(n => n.id) : ['node-a', 'node-b']).map(nodeId => ({
       nodeId, enemyKey: fighters[enemy][1], displayName: fighters[enemy][0], rarity: room === 'palier' ? 'Legendary' : 'Common',
     })) });
     if (path.endsWith('/enter')) { phase = 'selected'; return reply({ run: run() }); }

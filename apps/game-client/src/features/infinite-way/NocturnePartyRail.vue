@@ -27,16 +27,17 @@ defineEmits<{ inspect: [id: string, event: MouseEvent] }>();
 <style scoped>
 .nocturne-party { display:grid; align-content:center; gap:clamp(.65rem,2.1vh,1.35rem); min-width:0; }
 .nocturne-hero { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:clamp(.35rem,.8vw,.9rem);
-  border:0; padding:2px; min-height:44px; background:none; color:inherit; text-align:left; cursor:pointer; }
-.nocturne-hero:hover { color:#ffe4ad; }
+  border:0; padding:4px clamp(4px,.5vw,8px); min-height:44px; border-radius:5px;
+  background:linear-gradient(90deg,#050507f2 0%,#08080ee8 72%,#0a0a118f 100%); color:inherit; text-align:left; cursor:pointer; }
+.nocturne-hero:hover { color:#ffe4ad; background:linear-gradient(90deg,#100e15fa,#0c0b13e8 72%,#0a0a11a6); }
 .nocturne-hero:focus-visible { outline:1px solid #ffe4ad; outline-offset:3px; border-radius:3px; }
 .nocturne-hero[data-ko] .nocturne-face { filter:grayscale(1); opacity:.72; }
 .nocturne-face { display:grid; place-items:center; width:clamp(34px,3.8vw,60px); aspect-ratio:1; border-radius:50%;
   border:1px solid #bba076a9; overflow:hidden; background:#282337; color:#f0d9b4; font:600 1.05rem Georgia,serif; }
 .nocturne-face img { width:100%; height:100%; object-fit:cover; }
 .nocturne-hero-info { display:grid; gap:4px; min-width:0; }
-.nocturne-hero-line { display:flex; align-items:baseline; justify-content:space-between; gap:4px; min-width:0; }
-.nocturne-hero-line strong { font:400 clamp(12px,1.1vw,17px)/1.1 Georgia,serif; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.nocturne-hero-line { display:grid; grid-template-columns:minmax(0,1fr); gap:2px; min-width:0; }
+.nocturne-hero-line strong { font:400 clamp(12px,1.1vw,17px)/1.1 Georgia,serif; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .nocturne-hero-line span { color:#cbc3be; font:400 10px/1 system-ui; white-space:nowrap; }
 meter { display:block; appearance:none; padding:0; width:100%; height:3px; background:#3a3441; border:0; }
 meter::-webkit-meter-bar { background:#3a3441; border:0; border-radius:0; height:100%; }

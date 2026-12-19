@@ -25,6 +25,11 @@ const queue = ref<Signal[]>([])
 const notice = ref('')
 const quiet = ref(false)
 const tick = ref(0)
+const interactionCount = computed(() => props.view.offers.length)
+const mood = computed(() => props.view.nuance ? `${props.view.name} · ${props.view.nuance}` : props.view.name)
+const triggerLabel = computed(() => `Humeur du Palais : ${mood.value}` + (interactionCount.value
+  ? `, ${interactionCount.value} interaction${interactionCount.value > 1 ? 's disponibles' : ' disponible'}`
+  : ''))
 const heroes = computed(() => props.members.filter(m => !m.isDefeated)
   .map(m => actorRow(m.displayName)).filter(row => row >= 0))
 const paused = computed(() => props.blocked || hidden.value || props.loading || visible.value)
@@ -111,8 +116,10 @@ watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
 
 <template>
   <button type="button" class="echo-trigger" :disabled="blocked || loading" @click="open"
-    :title="view.notice" aria-haspopup="dialog">
-    ✧ {{ view.theme === 'ordinaire' ? 'L’Écho' : view.name }}<span v-if="view.offers.length"> · {{ view.offers.length }}</span>
+    :title="view.notice" :aria-label="triggerLabel" aria-haspopup="dialog" :aria-expanded="visible">
+    <i class="echo-symbol" aria-hidden="true">✧</i>
+    <span class="echo-mood"><small>Humeur du Palais</small><strong>{{ mood }}</strong></span>
+    <span v-if="interactionCount" class="echo-count" aria-hidden="true">{{ interactionCount }}</span>
   </button>
   <Teleport to="body">
     <p v-if="notice" role="status" class="echo-notice">{{ notice }}</p>
@@ -150,7 +157,19 @@ watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
 </template>
 
 <style scoped>
-.echo-trigger { white-space:nowrap; color:#f2d69d }
+.echo-trigger {
+  display:inline-flex; align-items:center; gap:.46rem; max-width:100%; min-height:33px; margin-top:.4rem;
+  padding:.22rem .5rem; border-radius:4px; border:1px solid #9c7d555e; color:#f4dfb8;
+  text-align:left; background:linear-gradient(90deg,#100e17fa,#09090fd6); cursor:pointer;
+}
+.echo-trigger:hover:not(:disabled) { border-color:#cca66b; color:#ffe5b6 }
+.echo-trigger:focus-visible { outline:1px solid #ffe1a8; outline-offset:2px }
+.echo-trigger:disabled { cursor:default; opacity:.72 }
+.echo-symbol { font:normal 1rem Georgia,serif; color:#dfba80 }
+.echo-mood { display:grid; gap:1px }
+.echo-mood small { font:650 .56rem/1.1 system-ui; letter-spacing:.11em; text-transform:uppercase; color:#ddc699 }
+.echo-mood strong { font:400 .83rem/1.12 Georgia,serif }
+.echo-count { align-self:center; font:650 .65rem/1.3 system-ui; padding:.1rem .25rem; color:#3e2818; background:#e7c68c; border-radius:3px }
 .echo-notice,.echo-panel { color:#f4ead6; background:#141523f7; border:1px solid #8e7650; box-shadow:0 12px 40px #0007 }
 .echo-notice { position:fixed; z-index:12; top:12%; left:50%; transform:translateX(-50%); pointer-events:none; padding:.65rem 1.4rem; border-radius:3px; max-width:32rem }
 .echo-panel { margin:auto; width:min(32rem,90vw); max-height:80vh; overflow:auto; padding:1.4rem; border-radius:8px; line-height:1.5 }

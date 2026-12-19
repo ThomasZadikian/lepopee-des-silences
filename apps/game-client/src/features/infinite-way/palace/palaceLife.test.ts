@@ -61,3 +61,15 @@ it('sends only an offered choice and reuses the request id on retry', async () =
     expect(wrapper.get('section button').attributes('disabled')).toBeDefined()
   } finally { wrapper.unmount() }
 })
+
+it('names even the ordinary mood and distinguishes the available interactions', async () => {
+  const ordinary = { ...view, theme: 'ordinaire', name: 'Ordinaire', offers: [] };
+  const wrapper = mount(PalaceEcho, { props: { view: ordinary, instance: 'hall', members: [],
+    motion: false, revision: 1, loading: false, blocked: false }, global: { stubs: { teleport: true } } });
+  try {
+    expect(wrapper.get('.echo-trigger').text()).toContain('Ordinaire');
+    expect(wrapper.get('.echo-trigger').attributes('aria-label')).toBe('Humeur du Palais : Ordinaire');
+    await wrapper.setProps({ view });
+    expect(wrapper.get('.echo-trigger').attributes('aria-label')).toBe('Humeur du Palais : Deuil, 1 interaction disponible');
+  } finally { wrapper.unmount(); }
+});

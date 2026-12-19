@@ -571,9 +571,10 @@ onBeforeUnmount(() => {
       </svg>
     </button>
     <header>
-      <div>
+      <div class="room-title">
         <p>Infinite Way · Pièce {{ roomNumber ?? room.depth + 1 }}</p>
         <h1>{{ room.catalogName ?? room.theme }}</h1>
+        <slot name="room-ambience" />
         <span v-if="!room.catalogName && room.catalogNarrative" class="system-notice" role="status">
           {{ room.catalogNarrative }}
         </span>
@@ -1143,7 +1144,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 @media (min-width:961px) and (min-height:520px) {
   .nocturne-way.palace-sky {
     padding:clamp(16px,2.2vh,28px) 2.1vw 74px;
-    grid-template-columns:clamp(148px,12.5vw,218px) minmax(0,1fr) clamp(186px,15vw,272px);
+    grid-template-columns:clamp(170px,14vw,218px) minmax(0,1fr) clamp(186px,15vw,272px);
   }
   .nocturne-way.palace-sky > .board-layout { position:absolute; inset:0; grid-area:auto; z-index:0; }
   .nocturne-way.palace-sky .graph[data-renderer="diorama"] { --full-map:1; }
@@ -1200,5 +1201,30 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
   .palace-sky .orbit-controls button { min-width:26px; padding:4px; font-size:13px; }
   .palace-sky .tools :deep(.hall-more:first-child .hall-popover) { right:auto; left:0; }
 }
+
+
+/* Nocturne HUD: shade only the parts that need contrast, not the playable map. */
+.nocturne-way > header > .room-title {
+  min-width:0; max-width:100%; pointer-events:none; padding:.32rem .75rem .45rem .45rem;
+  background:linear-gradient(90deg,#050507f2 0%,#08080de5 70%,#09090e32 100%);
+}
+.nocturne-way .room-title :deep(.echo-trigger) { pointer-events:auto; }
+.nocturne-way > header > .tools {
+  background:linear-gradient(270deg,#050507ed 0%,#08080ee0 86%,#08080e16 100%);
+  border-radius:4px;
+}
+.nocturne-way.palace-sky > .route-preview {
+  background:linear-gradient(270deg,#050508f5 0%,#09090eee 72%,#0b0b1366 100%);
+  padding-inline:.55rem .4rem; border-radius:3px;
+}
+.nocturne-way.palace-sky .route-announcement:not(.idle) {
+  background:linear-gradient(180deg,#0b0a10fa,#0a0a11e8);
+  padding:.42rem .5rem; box-sizing:border-box;
+}
+.nocturne-way .orbit-controls {
+  background:linear-gradient(90deg,#050508f5,#08080ee7 78%,#08080e8c);
+  border-radius:4px; padding-inline:4px;
+}
+.nocturne-way .hud-toggle { background:linear-gradient(140deg,#08080aeb,#0c0b14b8); }
 
 </style>

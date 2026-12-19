@@ -63,6 +63,30 @@ describe('Hall diorama display coordinates', () => {
     const x = (point: typeof opening[number]) => projectHallDioramaPoint(camera, point)!.x;
     expect(x(opening.at(-1)!) - x(opening[0]!)).toBeGreaterThan(40);
   });
+  it.each([1, 2, 3])('spaces the eight stages and the eight-way fork at row %s', fork => {
+    const lanes = [0, 2, 3, 4, 6, 7, 8, 10];
+    const nodes = Array.from({ length: 8 }, (_, row) =>
+      (row === fork ? lanes : row >= 5 ? [3, 6] : [1, 3, 7, 9]).map((lane, i) => ({
+        id: `${row}-${lane}`, row, lane, type: row === fork && i === 3 ? 'Rest' : 'Combat',
+        parentNodeIds: row === 0 ? [] : ['previous-' + lane],
+      }))).flat().concat({ id: 'exit', row: 8, lane: 5, type: 'Exit', parentNodeIds: ['7-3', '7-6'] });
+    const flat = hallFloorLayout(nodes);
+    const world = layoutHallDiorama(flat);
+    for (const [points, dx, dz] of [[flat, 1.13, 1.41], [world, 2.30, 1.78]] as const) {
+      const row = points.filter(p => p.row === fork);
+      expect(row).toHaveLength(8);
+      for (let i = 1; i < row.length; i++) expect(row[i]!.x - row[i - 1]!.x).toBeGreaterThanOrEqual(dx);
+      for (let i = 1; i < 8; i++) {
+        const previous = points.find(p => p.row === i - 1)!;
+        const current = points.find(p => p.row === i)!;
+        expect(previous.z - current.z).toBeGreaterThanOrEqual(dz);
+      }
+    }
+    expect(world.map(({ id, parents, rest }) => ({ id, parents, rest })))
+      .toEqual(flat.map(({ id, parents, rest }) => ({ id, parents, rest })));
+    expect(world.at(-1)?.z).toBeCloseTo(HALL_DIORAMA_EXIT);
+  });
+
   it('frames the enlarged map more prominently in Nocturne on desktop', () => {
     const aspect = 1.45;
     const { width, depth } = EXPLORATION_ROOM_FOOTPRINT;
