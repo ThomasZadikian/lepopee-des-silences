@@ -1,0 +1,68 @@
+# Infinite Way : expérimentation du Hall libre
+
+## Lot 1 : essayer la marche, sans écrire dans une partie
+
+Le prototype peut être ouvert dans le vrai client, sur la branche `feature/architecture-c-hall` issue de `develop` à `ec16ecc` :
+
+```powershell
+cd apps/game-client
+$env:VITE_HALL_SPATIAL_PREVIEW = "1"
+npm run dev
+```
+
+Ouvrir ensuite **/prototype/hall-libre** sur l'adresse affichée par Vite.
+La configuration est désactivée par défaut. Sans elle, cette entrée ne s'ouvre
+pas, et la traversée à nœuds reste inchangée. Aucun compte n'est nécessaire pour
+le prototype. Le chargement du catalogue est toujours obligatoire pour le jeu.
+
+Cliquer au sol ou choisir un repère. Glisser pour tourner, défiler pour zoomer.
+Les flèches déplacent lorsque la scène a le focus ; Échap arrête la marche.
+Les quatre héros réutilisent leurs charsets. Le meneur calcule un trajet sur
+une grille de 0,25 unité et les suivants réutilisent ses virages. Les bases
+des colonnes, des fauteuils et des seuils restent bloquantes, même cachées ou
+tournées par la caméra. Le retour jusqu'au chariot est une démonstration de
+déplacement, pas une ouverture de boutique ou un gain de la traversée.
+
+Vérification : `npm test -- src/features/infinite-way/spatial`, `npm run typecheck`,
+et `npm exec -- playwright test -c playwright.hall-spatial.config.ts`.
+Les tests navigateur ouvrent le vrai rendu WebGL, pas une simulation DOM du
+renderer. Ils couvrent l'aller-retour, le geste d'orbite et le mouvement réduit.
+Ni les statistiques des héros ni les personnages du client ne sont modifiés.
+
+## Suite et règles à préserver
+
+1. **Profil de salle et autorité.** Extraire les empreintes fixes vers un profil
+   immuable commun au client et à Game Engine. Distinguer le mode d'exploration
+   du mode de run. Position et trajet acceptés par le serveur dans une mise à
+   jour ciblée : ne pas utiliser `EfRunRepository.UpdateAsync` pour chaque
+   déplacement, car il réécrit l'agrégat. Reprendre un trajet sûr après coupure.
+2. **Interactions explicites et persistantes.** Autoriser côté serveur selon
+   instance, portée, visibilité et révision. Ne pas appeler `SelectNode` pour
+   marcher. L'arrivée ne démarrera ni dialogue, ni combat, ni transition.
+   Le feu conserve une seule charge et la même récupération. Une fuite
+   n'autorise pas le passage. Le Plateau fêlé reste indépendant d'une
+   éventuelle scène de broche.
+3. **Combat et vraie sortie.** Réutiliser la résolution des combats et
+   l'attribution unique du butin par engagement. Garder la politique de
+   destination des portes latérales, la défaite scriptée d'Him'Lit et le crédit
+   d'Éclats de la servante au premier vrai Hall → Palier. Dans le mode spatial,
+   empêcher les anciennes routes d'activation de contourner les règles de
+   portée, dont sélection de nœud, sortie, progression, marchand, repos et
+   collecte. Une victoire n'est pas assimilée à un passage uniquement parce
+   que le nœud est marqué résolu.
+4. **Marchand réutilisable.** Le contrat historique réserve le Comptoir à
+   l'entrée et consomme le droit de commercer après la transaction. En mode C,
+   une visite ne renouvelle pas le stock. Sécuriser le paiement côté Player
+   avec un identifiant durable rejouable : le débit distant actuel a lieu
+   avant l'écriture Game Engine, donc un reçu uniquement local ne garantit
+   pas l'unicité après une coupure.
+5. **Comparer avant de généraliser.** Tester avec PostgreSQL et les services
+   réels, comparer chemin court et chemin exploratoire, puis configurer le
+   Palier après validation du Hall. Pas de généralisation automatique ni de
+   fusion de cette branche de prototype.
+
+Régressions à conserver : passage de la pièce 11 à 12, repos du Hall consommé
+une fois, réutilisation du combat de seuil à la reprise, récompenses du Plateau
+fêlé créditées une seule fois après le vrai passage, et restauration du même
+stock/état de partie après rechargement. Les plans Hall/Palier du dossier C
+sont des exemples de conception, pas les profils de production.

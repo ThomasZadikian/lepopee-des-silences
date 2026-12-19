@@ -1,10 +1,12 @@
+import type { HallSpatialPose } from './spatial/hallSpatialParty';
+import type { HallSpatialPoint } from './spatial/hallSpatialNavigation';
 import type { HallServantCue } from './hallServant';
 import { createHallServantWorld } from './servant/hallServantWorld';
 import { dioramaResolution } from './dioramaResolution';
 import { createPalaceLayer } from "./palace/palaceLayer";
 import {
-  DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Scene, ShaderMaterial,
-  SRGBColorSpace, TextureLoader, Vector2, WebGLRenderer, type Texture,
+  DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Plane, Raycaster, Scene, ShaderMaterial,
+  SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer, type Texture,
 } from 'three';
 import { createHallPixelActors } from './hallPixelActors';
 import atlasUrl from '../../assets/hall-diorama/noeuds.png';
@@ -33,6 +35,11 @@ type AnimatedCard = NonNullable<ReturnType<ReturnType<typeof createHallPixelActo
 type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
 export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
 export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>; merchant?: Projection; exitRest?: Projection };
+export type HallSpatialPreview = Readonly<{
+  frame(dt: number, motion: boolean): readonly HallSpatialPose[];
+  onGround(point: HallSpatialPoint): void;
+  destination(): HallSpatialPoint | undefined;
+}>;
 export interface DioramaState {
   ambience?: import("./palace/palaceLife").PalaceView | null;
   current: string;
@@ -72,7 +79,7 @@ export function createHallDioramaBoard(
   host: HTMLElement, surface: HTMLElement, roomId: string, floor: readonly HallFloorPoint[],
   onProjection: (projection: DioramaProjection) => void, onContextLoss: () => void, nocturne = false,
   palierArt: PalierDioramaArt | undefined, onPresented: () => void, exitMarkers: readonly DioramaExitMarker[],
-  profile: DioramaRoomVisualProfile,
+  profile: DioramaRoomVisualProfile, spatialPreview?: HallSpatialPreview,
 ) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x100b1b, 0);
@@ -358,7 +365,10 @@ export function createHallDioramaBoard(
     const dt = prev ? Math.min(.09, (now - prev) / 1000) : .016;
     prev = now;
     if (state.motion) time += dt;
-    if (travel) {
+    const spatialPoses = spatialPreview?.frame(dt, state.motion);
+    if (spatialPoses?.[0]) {
+      Object.assign(player, spatialPoses[0]);
+    } else if (travel) {
       const ratio = state.motion ? MathUtils.clamp((now - travel.time) / 550, 0, 1) : 1;
       const blend = ratio * ratio * (3 - 2 * ratio);
       player.x = MathUtils.lerp(travel.from.x, travel.to.x, blend);
@@ -393,8 +403,9 @@ export function createHallDioramaBoard(
       const figure = battleFigureFor(p.definitionKey, 'ally');
       const partyX = player.x + x * profile.partySpread * (palierArt ? 1.28 : 1.65);
       const edge = EXPLORATION_ROOM_FOOTPRINT.width / 2 - .32;
-      const position = { x: MathUtils.clamp(partyX, -edge, edge), z: Math.min(profile.partyMaxZ, player.z + z) };
-      if (!actorAt(`party:${i}`, figure, position, player.heading))
+      const pose = spatialPoses?.[i];
+      const position = pose ?? { x: MathUtils.clamp(partyX, -edge, edge), z: Math.min(profile.partyMaxZ, player.z + z) };
+      if (!actorAt(`party:${i}`, figure, position, pose?.heading ?? player.heading))
         objectAt(`party-fallback:${i}`, 'selection', player, .55);
     }
     for (const [id, a] of actors) {
@@ -421,7 +432,8 @@ export function createHallDioramaBoard(
       if ('animate' in a.sprite) {
         const party = id.startsWith('party:');
         const phase = party ? Number(id.slice(6)) * .37 : a.shadow.position.x * .21 + 5;
-        a.sprite.animate(a.heading - card.rotation.y, time + phase, party && !!travel, state.motion, party && state.ambience?.version === 2);
+        const isWalking = spatialPoses ? spatialPoses[Number(id.slice(6))]?.walking === true : !!travel;
+        a.sprite.animate(a.heading - card.rotation.y, time + phase, party && isWalking, state.motion, party && state.ambience?.version === 2);
         continue;
       }
       const view = hallDioramaSpriteFace(a.heading - card.rotation.y, a.last);
@@ -437,6 +449,14 @@ export function createHallDioramaBoard(
       } else if (id === 'cart') {
         const d = Math.abs(Math.atan2(Math.sin(o.mesh.rotation.y), Math.cos(o.mesh.rotation.y)));
         o.setFrame(d < .38 ? 'carriole-face' : d < 1.12 ? 'carriole-oblique' : d < 2.1 ? 'carriole-profil' : 'carriole-dos');
+      }
+    }
+    if (spatialPreview) {
+      const pin = spatialPreview.destination();
+      if (pin) glowAt('spatial-destination', pin, false, .6);
+      else {
+        const previousPin = halos.get('spatial-destination');
+        if (previousPin) previousPin.visible = false;
       }
     }
     for (const [id, halo] of halos) {
@@ -490,6 +510,22 @@ export function createHallDioramaBoard(
     goal.pitch = MathUtils.clamp(goal.pitch + dy * .006, .10, 1.21);
     remember();
   }, zoomBy);
+  const groundRay = new Raycaster();
+  const floorPlane = new Plane(new Vector3(0, 1, 0), -HALL_DIORAMA.floorY);
+  const pointer = new Vector2(), groundPoint = new Vector3();
+  function groundClick(event: MouseEvent) {
+    // orbitGesture cancels the trailing click after dragging or pinching.
+    if (!spatialPreview || !presented || event.defaultPrevented || event.button !== 0
+      || event.target !== renderer.domElement) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
+    groundRay.setFromCamera(pointer, camera);
+    if (groundRay.ray.intersectPlane(floorPlane, groundPoint)) {
+      spatialPreview.onGround({ x: groundPoint.x, z: groundPoint.z });
+    }
+  }
+  if (spatialPreview) surface.addEventListener('click', groundClick);
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   function retireRenderer() {
@@ -506,12 +542,13 @@ export function createHallDioramaBoard(
 
   return {
     zoomBy,
+    redraw,
     turn(direction: number) { goal.yaw += direction * Math.PI / 8; remember(); },
     preset(name: CameraPreset) { Object.assign(goal, name === 'wide' ? widePreset : hallOrbitPresets.follow); remember(); },
     update(next: DioramaState) {
       life.update(next.ambience, [...floor, ...exitMarkers, merchantAnchor, restAnchor, ...placeHallTreasures(floor, next.treasures)]);
       const id = next.advancing ?? next.current;
-      if (!state || id !== (state.advancing ?? state.current)) {
+      if (!spatialPreview && (!state || id !== (state.advancing ?? state.current))) {
         const target = anchors.get(id) ?? start;
         if (!state || !next.motion) { player.x = target.x; player.z = target.z; travel = undefined; }
         else {
@@ -551,6 +588,7 @@ export function createHallDioramaBoard(
       surface.style.removeProperty('--echo-x');
       surface.style.removeProperty('--echo-opacity');
       detachInput();
+      if (spatialPreview) surface.removeEventListener('click', groundClick);
       observer.disconnect();
       document.removeEventListener('visibilitychange', redraw);
       renderer.domElement.removeEventListener('webglcontextlost', lose);
