@@ -100,8 +100,9 @@ public sealed class DeterministicRunGeneratorTests
             second.Nodes.Should().Contain(node => node.EventType == NodeEventType.Combat);
             second.Nodes.Should().OnlyContain(node => node.EventType == NodeEventType.Combat
                 || node.EventType == NodeEventType.Rest || node.EventType == NodeEventType.Exit);
-            second.AvailableNodes.Should().Contain(node => node.EventType == NodeEventType.Rest,
-                "the optional rest should remain available after the scripted duel");
+            var rest = second.Nodes.Should().ContainSingle(node => node.EventType == NodeEventType.Rest,
+                "the Palier offers one optional rest on a lateral route").Which;
+            (rest.Lane, rest.Row).Should().BeOneOf((2, 0), (8, 2));
             var exit = second.Nodes.Single(node => node.EventType == NodeEventType.Exit);
             exit.ExitDestinationRoomKey.Should().Be(Room.HallCatalogKey);
             exit.ExitDestinationDisplayName.Should().Be("Retour au Hall");

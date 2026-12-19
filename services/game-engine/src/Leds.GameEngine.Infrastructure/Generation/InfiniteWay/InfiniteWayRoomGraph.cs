@@ -51,11 +51,20 @@ public static class InfiniteWayRoomGraph
         var opening = new List<MapNode>();
         var middle = new List<MapNode>();
         var last = new List<MapNode>();
+        var restPlaced = false;
 
         MapNode Event(NodeEventType eventType, int row, int x, IReadOnlyCollection<NodeId> parents)
         {
             eventType = !training && eventType == NodeEventType.Merchant
                 ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
+            // The authored testing gallery deliberately keeps multiple resting scenarios.
+            if (!training && eventType == NodeEventType.Rest)
+            {
+                if (restPlaced)
+                    eventType = NodeEventType.Combat;
+                else
+                    restPlaced = true;
+            }
             return CreateEvent(eventType, row, x, parents, profile, stream);
         }
 
@@ -232,6 +241,7 @@ public static class InfiniteWayRoomGraph
         RoomTypeGenerationProfile profile, Random stream, IReadOnlyList<CatalogRoomDefinition> destinations)
     {
         const int left = 2, centre = 5, right = 8;
+        (int Lane, int Row) restPosition = stream.Next(2) == 0 ? (left, 0) : (right, 2);
         var all = new List<MapNode>();
         var endings = new Dictionary<int, NodeId>();
         foreach (var lane in new[] { left, centre, right })
@@ -241,7 +251,7 @@ public static class InfiniteWayRoomGraph
             {
                 var kind = (lane, row) switch
                 {
-                    (left, 0) or (right, 2) => NodeEventType.Rest,
+                    var position when position == restPosition => NodeEventType.Rest,
                     (centre, _) when row == PalierSteps - 1 && boss is not null => NodeEventType.RoomBoss,
                     _ => NodeEventType.Combat,
                 };

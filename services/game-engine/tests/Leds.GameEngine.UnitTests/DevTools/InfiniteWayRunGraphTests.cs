@@ -48,6 +48,58 @@ public sealed class InfiniteWayRunGraphTests
         }
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void CampaignGeneratesAtMostOneRestPerRoom(bool isHall, bool isPalier)
+    {
+        var restPositions = new HashSet<(int Row, int Lane)>();
+        foreach (var seed in Enumerable.Range(0, 100))
+        {
+            var room = Create(isHall: isHall, isPalier: isPalier, seed: seed);
+            var rests = room.Nodes.Where(node => node.EventType == NodeEventType.Rest).ToArray();
+            Assert.InRange(rests.Length, 0, 1);
+            if (isHall || isPalier)
+                Assert.Single(rests);
+            foreach (var rest in rests)
+                restPositions.Add((rest.Row, rest.Lane));
+        }
+
+        Assert.True(restPositions.Count > 1, "The cap must not freeze the placement.");
+    }
+
+    [Fact]
+    public void HallExitRestRemainsSeparateAfterUsingTheGeneratedRest()
+    {
+        var room = Create();
+        room.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+        var run = Run.StartNew(Guid.NewGuid(), "rest-budget", Room.InfiniteWayLayout,
+            "test", room, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+        var rest = Assert.Single(room.Nodes, node => node.EventType == NodeEventType.Rest);
+        var route = new Stack<MapNode>();
+        route.Push(rest);
+        while (route.Peek().ParentNodeIds.Count > 0)
+            route.Push(room.GetNode(Assert.Single(route.Peek().ParentNodeIds)));
+
+        Assert.False(run.CanUseHallExitRest);
+        while (route.TryPop(out var node))
+        {
+            run.SelectNode(node.Id.Value);
+            if (node.Id == rest.Id)
+                run.ResolveCurrentRest();
+            else
+                run.ResolveCurrentEvent();
+            run.ProgressCurrentRoom();
+        }
+
+        HallExitGuardTestSetup.DefeatGuardForTraversal(run);
+        Assert.True(run.CanUseHallExitRest);
+        run.UseHallExitRest();
+        Assert.False(run.CanUseHallExitRest);
+        Assert.Contains(room.AvailableNodes, room.IsHallMainExit);
+    }
+
     [Fact]
     public void HallPresentsFourOpeningsAndAnOptionalForkWithoutBypassingTheGuardedExit()
     {
