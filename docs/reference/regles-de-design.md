@@ -2,6 +2,8 @@
 
 Ce guide complète les SFD du jeu **Le tome des silences - Infinite way**. Il distingue le langage à préserver des extensions encore à concevoir. Rien ici ne transforme une proposition en fonctionnalité existante.
 
+La [charte du Gothique des Veilles](gothique-des-veilles.md) encadre les artworks et le rendu en jeu. Les références techniques par support restent applicables.
+
 ## Boucle de jeu
 
 Le jeu doit permettre de lancer une traversée courte, décider vite, puis vouloir revenir pour essayer un autre chemin. Une branche n’est pas le « bon » chemin caché parmi des erreurs : elle donne une situation, un risque ou une opportunité différente. Les chemins divergent puis convergent. Le joueur doit pouvoir lire la nature de son prochain choix et ses suites immédiates sans qu’on lui révèle tous les résultats du tirage.

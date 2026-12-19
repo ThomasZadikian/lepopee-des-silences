@@ -1,0 +1,34 @@
+# Le Gothique des Veilles
+
+**Charte artistique d’Infinite Way · v1.** Référence commune pour les artworks, les décors, les personnages en jeu, les interfaces, les effets et les cinématiques. **Nocturne** reste le nom de l’interface d’exploration : c’est la déclinaison UI de cette direction, pas un nouveau nom pour le jeu.
+
+> Un gothique symboliste en clair-obscur : le Palais paraît immense et impossible, mais les personnes, les matières et les gestes restent crédibles.
+
+## Les règles qui ne changent pas
+
+1. **Une lumière que l’on peut situer.** Une flamme réchauffe le laiton et les pierres proches ; une ouverture refroidit les ombres. Garder du détail dans les noirs. Pas de voile qui décolore toute une scène, de néon permanent ni de bloom qui efface les silhouettes.
+2. **De la matière avant de l’ornement.** Pierre, marbre, bois, tissu, laiton patiné, cire ou encre doivent se distinguer. L’or souligne un seuil ou un détail ; il n’habille pas chaque bord. L’étrangeté vient d’un motif, d’une échelle d’architecture ou d’un phénomène, pas d’une accumulation d’effets.
+3. **Une identité, plusieurs rendus.** Entre portrait, plein pied, sprite et plan de cinématique, on conserve la silhouette, les proportions relatives, les vêtements-signatures et le tempérament. On change le niveau de détail, pas la personne. Un Palais monumental n’implique pas des personnages géants.
+4. **Le jeu se lit avant le décor.** Les personnages, cibles et chemins utiles restent reconnaissables à leur taille réelle à l’écran. Un effet peut attirer l’œil, jamais remplacer une indication de jeu ni rendre un choix illisible.
+
+## Ce que chaque support doit montrer
+
+| Support | Référence retenue | À conserver |
+| --- | --- | --- |
+| **Artworks, portraits et pleins pieds** | [Figures du Palais](combat-illustre.md), lot Palais-01-Edene | Illustration peinte, matières lisibles, ombres colorées, traits propres et silhouettes distinctes. Les expressions prolongent le visage canonique. Élise garde sa retenue, Him’Lit sa maîtrise et Mané sa réserve ; pas de même visage ou de posture héroïque générique pour tout le monde. |
+| **Exploration** | [Hall suspendu](hall-suspendu.md), [Palier V2](palier-v2.md), [Horizons](horizons-du-palais.md) | Diorama profond, architecture lisible, personnages ancrés au sol, mobilier hors des chemins. Le Hall reste plus chaleureux, avec pierre claire, tapis bordeaux et laiton ; le Palier peut être plus sombre, avec marbre et encre. Les deux appartiennent au même monde sans se ressembler pièce pour pièce. |
+| **Sprites et figurines** | [Contrat du combat illustré et des atlas](combat-illustre.md) | Le pixel art du Hall et du Palier adapte les identités peintes avec des pixels nets et des proportions lisibles. Portrait, sprite de carte et figurine de combat ont chacun leur usage : ne pas poser un artwork en guise de sprite. Une seule représentation à l’écran ; taille indépendante de la rareté. |
+| **Interface** | [Nocturne et ses règles d’interface](regles-de-design.md#interface-du-carnet) | Surfaces sombres, filet de laiton, titres serif, texte courant sobre, états lisibles et focus visible. En combat, pas de panneau crème ni d’empilement sur la scène. Les couleurs de rareté, de type et de ciblage restent sémantiques ; on ne les recycle pas pour décorer. |
+| **Effets de combat** | [Contrat des animations](animations-techniques-palais.md) | Chaque geste donne à lire son effet et son contact. Lumière locale, encre, particules ou traînée selon la technique. Halos discrets au contour : allié vert, ennemi rouge. Un effet au sol suit la perspective et passe derrière les personnages ; les retours multicibles suivent les impacts. Pas de grand cadre au survol ni d’aura arc-en-ciel envahissante. |
+| **Cinématiques et mini-cinématiques** | [L’Ouverture V3](../sfd/010-compte-et-traversee.md), [La Révérence](../sfd/125-himlit-au-seuil.md) et [l’arrivée au Palier](palier-v2.md#mini-cinématique-darrivée) | Gestes sobres, appuis visibles, déplacements continus, regard puis mouvement. Ne pas déplacer les personnages pour fabriquer un contrechamp. Tenir un plan stable le temps du dialogue. Une cinématique est montée ; une mini-cinématique se joue dans le diorama. Les dialogues sont pilotés par le jeu, pas gravés dans la vidéo. |
+
+**Mouvement et export.** Les 60 images/s des films actuels servent la caméra, les trajectoires et les effets ; ils n’obligent pas à interpoler artificiellement les poses dessinées. Conserver un master de production séparé du média livré au jeu. Comparer les encodages sur les aplats sombres, la brume et les bords des sprites ; relever le poids en plus de la résolution. Un gros fichier n’est pas un critère d’acceptation, et le débit ne se choisit pas à partir du seul nombre d’images par seconde.
+
+## Validation avant intégration
+
+1. **Nommer le support et sa référence** dans le brief. Partir d’un visuel validé du jeu avant d’ajouter une référence extérieure.
+2. **Montrer l’asset isolé et en contexte**, à sa taille finale. Pour un personnage : comparer côte à côte portrait, sprite et voisin de même échelle. Pour une salle : vue de départ et angle le plus encombré. Pour du mouvement : montrer un arrêt, une action et leur transition.
+3. **Vérifier identité, appuis, lisibilité et cohérence lumineuse.** En interface ou en combat, vérifier aussi clavier, mouvement réduit et états indisponibles lorsque le support les prévoit.
+4. **Ne pas intégrer une divergence non validée.** Joindre les preuves dans la livraison. Une exception doit nommer la pièce ou la scène concernée, la règle dérogée et la raison ; elle reste locale jusqu’à validation explicite de Thomas. Une maquette non retenue ou un ancien asset ne prévaut pas sur la référence intégrée.
+
+Le nom et le vocabulaire constituent la charte ; les fichiers et notes techniques liés restent la source pour les dimensions, pivots, clés, validations et palettes d’exécution. Cette charte ne change ni les mécaniques ni les règles de progression.

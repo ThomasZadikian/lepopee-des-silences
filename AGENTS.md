@@ -11,6 +11,7 @@ Le jeu s’appelle **Le tome des silences - Infinite way**. Ce n’est pas le li
 
 ## Invariants de travail
 
+- Pour tout nouveau visuel ou toute refonte, appliquer la [charte du Gothique des Veilles](docs/reference/gothique-des-veilles.md) et vérifier le rendu en contexte avant intégration. Une dérogation visuelle doit être validée par Thomas et documentée.
 - Voir les [règles de design](docs/reference/regles-de-design.md) avant de toucher à l’exploration, à l’UI ou à la DA. Ne pas réintroduire la grille, l’ancien Atelier ou un moteur TRPG.
 - Le Catalog possède les définitions ; le Game Engine tranche les actions en cours de run ; Player possède le compte et la progression durable. Le client présente et rejoue les résultats. Ne duplique pas une règle d’autorité pour alléger un écran.
 - Le jeu cible le navigateur desktop. Garde des contrôles lisibles à la souris et au clavier, et ne repousse pas la lisibilité vers les animations ou WebGL. Pas de chantier mobile sans demande.
