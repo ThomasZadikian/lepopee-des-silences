@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   getGate: vi.fn(),
   getTray: vi.fn(),
+  getGround: vi.fn(),
   restore: vi.fn(),
   current: vi.fn(),
   refresh: vi.fn(),
@@ -29,7 +30,8 @@ const mocks = vi.hoisted(() => ({
   loadPalier: vi.fn(),
 }));
 vi.mock('../shared/api/gameEngineApi', () => ({ gameEngineApi: { getWithHeaders: (path: string, headers: HeadersInit) => path.endsWith('/gate') ? mocks.getGate(path, headers)
-  : path.endsWith('/encounters/plateau-fele') ? mocks.getTray(path, headers) : mocks.get(path, headers), postWithHeaders: mocks.post } }));
+  : path.endsWith('/encounters/plateau-fele') ? mocks.getTray(path, headers)
+  : path.endsWith('/ground-loot') ? mocks.getGround(path, headers) : mocks.get(path, headers), postWithHeaders: mocks.post } }));
 vi.mock('../shared/api/playerApi', () => ({ playerApi: { refreshSession: mocks.refresh } }));
 vi.mock('../features/account/authSession', () => ({
   restoreAuthenticatedSession: mocks.restore,
@@ -87,6 +89,7 @@ beforeEach(() => {
   mocks.post.mockResolvedValue(base);
   mocks.getGate.mockRejectedValue(new HttpError('', 404, null));
   mocks.getTray.mockRejectedValue(new HttpError('', 404, null));
+  mocks.getGround.mockRejectedValue(new HttpError('', 404, null));
   vi.stubGlobal('matchMedia', vi.fn(() => ({
     matches: mocks.motion, addEventListener: vi.fn(), removeEventListener: vi.fn(),
   })));
@@ -454,6 +457,42 @@ describe('Traversée spatiale réelle', () => {
       mocks.scene!.onGround({ x: .875, z: 8.875 });
       await flushPromises();
       expect(mocks.post).not.toHaveBeenCalled();
+    } finally { page.unmount(); }
+  });
+
+  it('recovers a real Watcher drop only on request, and opens an exchange on a full bag', async () => {
+    const groundId = '00686e51-fbb2-442a-87c4-5cf471d9d855';
+    const heldId = '35b90534-555c-4c36-a03a-d7a5815f1398';
+    const groundPath = `${root}/encounters/veilleur-tapis/ground-loot`;
+    const near = { ...actualPosition, column: 60, row: 38, lastReachedCell: { column: 60, row: 38 } };
+    const pile = { siteId: 'butin-du-veilleur', approachCell: near.lastReachedCell, range: 1.25, canInteract: true, runRevision: 17,
+      items: [{ id: groundId, definitionKey: 'item.watcher', displayName: 'Médaillon', rarity: 'Rare', quantity: 1 }] };
+    const run = { ...actualRun, inventoryItems: [{ id: heldId, definitionKey: 'item.held', displayName: 'Anneau', rarity: 'Common', quantity: 1 }] };
+    mocks.get.mockResolvedValue({ run }).mockResolvedValueOnce({ run })
+      .mockResolvedValueOnce({ encounters: [] }).mockRejectedValueOnce(noCamp());
+    mocks.getGround.mockResolvedValue(pile);
+    mocks.post.mockResolvedValueOnce(near);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
+    try {
+      await flushPromises();
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+      await page.get('[data-spatial-ground]').trigger('click');
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+      mocks.post.mockRejectedValueOnce(new HttpError('', 409, { code: 'BagFull' }));
+      await page.get('[data-spatial-ground-collect]').trigger('click');
+      await flushPromises();
+      expect(page.get('dialog.ground-choice').text()).toContain('Anneau');
+      mocks.post.mockResolvedValueOnce({ status: 'Applied',
+        view: { ...pile, runRevision: 18, items: [{ ...pile.items[0], id: heldId, displayName: 'Anneau' }] },
+        run: { ...run, revision: 18, inventoryItems: [{ ...run.inventoryItems[0], id: groundId }] },
+      });
+      await page.get('dialog.ground-choice button.ground-choice__item').trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(groundPath,
+        expect.objectContaining({ groundItemId: groundId, heldItemId: heldId, expectedRunRevision: 17, expectedMovementRevision: 1 }),
+        { Authorization: 'Bearer token-a' });
+      expect(page.find('dialog.ground-choice').exists()).toBe(false);
+      expect(page.get('[data-spatial-ground-panel]').text()).toContain('Anneau');
     } finally { page.unmount(); }
   });
 

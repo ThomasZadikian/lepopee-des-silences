@@ -357,3 +357,14 @@ passage réel au Palier. Les effets qui concernent le Majordome ne se
 déclenchent ni sur le Veilleur ni sur Him’Lit. Une décision résolue est
 relisible après rechargement, sans répéter la scène de signalement ni ses
 effets. Le départ du Hall ne dépend pas de cette rencontre.
+
+## Lot 14 : récupérer le butin laissé près du Veilleur
+
+Lorsqu’un butin sélectionné après la victoire est posé au sol par manque
+de place dans la besace, le serveur le rattache au point d’approche du
+Veilleur. À portée, on peut le ramasser ou échanger un objet non équipé ;
+l’objet laissé en échange reste récupérable à cet endroit. Une réponse
+perdue n’entraîne pas un deuxième ramassage. Les ordres valident le
+propriétaire, la salle, la position, les révisions d’état et la provenance
+de l’objet. Cela ne couvre ni les caches d’Éclats ni les autres objets qui
+n’ont pas encore de position spatiale authentique.

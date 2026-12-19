@@ -25,8 +25,11 @@
   décision reste relisible. Les Éclats promis sont crédités au Palier,
   pas au moment du choix.
 
+- Le butin du Veilleur laissé au sol parce que la besace est pleine
+  reste récupérable. On peut le ramasser ou échanger un objet à portée.
+
 ## Encore en cours
 
 Le défi alternatif du poste, les autres interactions avec les habitants, le
-marchand, le ramassage des objets et les activités du Palier ne font pas
+marchand, le ramassage des autres objets et les activités du Palier ne font pas
 partie de ce premier passage jouable.

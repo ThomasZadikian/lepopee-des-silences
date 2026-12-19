@@ -9,6 +9,7 @@ import { unwrapRunResponse, type RunDto, type RunPartyMemberDto, type RunRespons
 import type { CombatLogEntryDto, SideCombatRank, TacticalCombatEventDto, TacticalCombatRuntimeDto } from '../../combat/types/combatContracts';
 import { unwrapRewardOffer, type PendingRewardOfferResponse, type RewardOfferDto } from '../../rewards/types/rewardTypes';
 import { isHallSpatialTrayChoice, type HallSpatialTrayChoice, type HallSpatialTrayView } from './hallSpatialTray';
+import { isHallSpatialGroundLootView, type HallSpatialGroundLootResult, type HallSpatialGroundLootView } from './hallSpatialGroundLoot';
 import { isHallBroochStage, type HallBroochAction, type HallBroochStage } from './hallSpatialBrooch';
 
 export type HallSpatialCell = Readonly<{ column: number; row: number }>;
@@ -433,6 +434,36 @@ export function createHallSpatialPreviewApi(runId?: string) {
       if ((receipt?.status !== 'Applied' && receipt?.status !== 'Replayed') || receipt.view?.sourceRoomId !== sourceRoomId
         || receipt.view.duelId !== view.combatId || !validGuid(receipt.view.destinationRoomId)) throw invalid();
       return receipt.view;
+    },
+    async readGroundLoot(roomId: string): Promise<HallSpatialGroundLootView | undefined> {
+      const root = battleRoute(roomId);
+      try {
+        const view = await forOwner(headers =>
+          gameEngineApi.getWithHeaders<HallSpatialGroundLootView>(`${root}/ground-loot`, headers));
+        if (!isHallSpatialGroundLootView(view, walkableCell, validGuid)) throw invalid();
+        return view;
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) return undefined;
+        throw error;
+      }
+    },
+    async collectGroundLoot(movement: HallSpatialPreviewView, pile: HallSpatialGroundLootView,
+      groundItemId: string, requestId: string, heldItemId?: string) {
+      const roomId = movement.roomInstanceId;
+      if (!activeRun || !pile.items.some(item => item.id === groundItemId) || !validGuid(requestId)
+        || (heldItemId !== undefined && !validGuid(heldItemId))) throw invalid();
+      const result = await forOwner(headers => gameEngineApi.postWithHeaders<HallSpatialGroundLootResult>(
+        `${battleRoute(roomId)}/ground-loot`, {
+          requestId, expectedRunRevision: pile.runRevision, expectedMovementRevision: movement.revision,
+          expectedGeometryRevision: movement.geometryRevision, groundItemId, heldItemId,
+        }, headers));
+      if ((result?.status !== 'Applied' && result?.status !== 'Replayed') ||
+        !isHallSpatialGroundLootView(result.view, walkableCell, validGuid)) throw invalid();
+      const info = runInfoFrom(result.run, activeRun.id);
+      if (info.roomId !== roomId || result.view.runRevision < pile.runRevision
+        || result.view.runRevision !== info.run.revision) throw invalid();
+      activeRun = info;
+      return result.view;
     },
     async readTray(roomId: string): Promise<HallSpatialTrayView | undefined> {
       const root = hallRunRoute(roomId);

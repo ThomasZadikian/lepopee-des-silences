@@ -10,7 +10,7 @@ import {
   findHallSpatialPath, HALL_SPATIAL_DESTINATIONS, HALL_SPATIAL_ENTRY, type HallSpatialPoint,
 } from '../features/infinite-way/spatial/hallSpatialNavigation';
 import type { TacticalCombatEventDto } from '../features/combat/types/combatContracts';
-import type { RunDto, RunPartyMemberDto } from '../features/runs/types/runTypes';
+import type { GroundItemDto, RunDto, RunPartyMemberDto } from '../features/runs/types/runTypes';
 import {
   createHallSpatialPreviewApi, hallSpatialPlayback, pointForHallSpatialCell, targetHallSpatialCell,
   type HallSpatialGateView, type HallSpatialIntent, type HallSpatialPreviewView, type HallSpatialRestSite, type HallSpatialRunInfo, type HallSpatialEncounterPreview,
@@ -31,6 +31,9 @@ import HallServantEvent from '../features/infinite-way/servant/HallServantEvent.
 import type { HallServantCue, HallServantReportStage } from '../features/infinite-way/hallServant';
 import HallSpatialTrayPanel from '../features/infinite-way/spatial/HallSpatialTrayPanel.vue';
 import { isHallSpatialTrayChoice, trayOutcome, trayReceipts, type HallSpatialTrayView } from '../features/infinite-way/spatial/hallSpatialTray';
+import HallSpatialGroundLootPanel from '../features/infinite-way/spatial/HallSpatialGroundLootPanel.vue';
+import type { HallSpatialGroundLootView } from '../features/infinite-way/spatial/hallSpatialGroundLoot';
+import GroundPickupDialog from '../features/runs/components/GroundPickupDialog.vue';
 import HallSpatialGatePanel from '../features/infinite-way/spatial/HallSpatialGatePanel.vue';
 import HallSpatialEncounterPanel from '../features/infinite-way/spatial/HallSpatialEncounterPanel.vue';
 import {
@@ -139,6 +142,23 @@ const mustReload = ref(false);
 const tray = ref<HallSpatialTrayView>();
 const trayProjection = ref<DioramaProjection['spatialTray']>();
 const traySelected = ref(false);
+const ground = ref<HallSpatialGroundLootView>();
+const groundSelected = ref(false);
+const groundSwap = ref<GroundItemDto>();
+const groundError = ref<string>();
+const groundPoint = computed(() => ground.value ? pointForHallSpatialCell(ground.value.approachCell) : undefined);
+const groundInRange = computed(() => {
+  const snapshot = projection.value, place = groundPoint.value;
+  if (!snapshot?.hasArrived || walking.value || !ground.value || !place) return false;
+  const at = pointForHallSpatialCell(snapshot.lastReachedCell);
+  return Math.hypot(at.x - place.x, at.z - place.z) <= ground.value.range;
+});
+const dropCandidates = computed(() => {
+  const run = actualRun.value?.run;
+  const equipped = new Set(run?.party?.members.flatMap(member =>
+    member.equipmentLoadout?.map(slot => slot.itemId) ?? []) ?? []);
+  return run?.inventoryItems?.filter(item => item.quantity > 0 && !equipped.has(item.id)) ?? [];
+});
 const trayDialog = ref(false);
 const trayError = ref<string>();
 const trayReportScene = ref(false);
@@ -161,7 +181,7 @@ const trayCue = computed<HallServantCue>(() => {
 });
 const trayDialogOutcome = computed(() => tray.value ? trayOutcome(tray.value) : null);
 const trayEffectReceipts = computed(() => trayReceipts(tray.value));
-const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value && !trayDialog.value
+const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value && !trayDialog.value && !groundSwap.value
   && (!connected || (!!projection.value && !pending.value && !mustReload.value)));
 const localBrooch = ref<HallBroochStage>('unoffered');
 const broochPlace = ref<HallBroochPlace>();
@@ -317,6 +337,7 @@ async function readTray(roomId: string) {
 }
 
 function selectTray() {
+  groundSelected.value = false;
   encounterSelected.value = restSelected.value = false;
   gateSelected.value = undefined;
   traySelected.value = true;
@@ -391,11 +412,69 @@ async function commitTray(id: string) {
   } finally { pending.value = false; }
 }
 
+async function readGroundLoot(roomId: string) {
+  if (!realRun || !server || onPalier) return;
+  try {
+    const view = await server.readGroundLoot(roomId);
+    if (!closed && projection.value?.roomInstanceId === roomId
+      && (view?.runRevision ?? Infinity) >= (ground.value?.runRevision ?? 0)) ground.value = view;
+  } catch { /* Optional overflow is unavailable; walking and combat remain usable. */ }
+}
+
+function selectGroundLoot() {
+  encounterSelected.value = restSelected.value = traySelected.value = false;
+  gateSelected.value = undefined;
+  groundSelected.value = true;
+  groundError.value = undefined;
+  if (projection.value) void readGroundLoot(projection.value.roomInstanceId);
+}
+
+async function collectGroundLoot(itemId: string, heldId?: string) {
+  const snapshot = projection.value, pile = ground.value;
+  if (!server || !snapshot || !pile || !groundSelected.value || !groundInRange.value
+    || pending.value || mustReload.value || closed || (heldId ? groundSwap.value?.id !== itemId : !canOrder.value)) return;
+  pending.value = true;
+  groundError.value = undefined;
+  try {
+    const refreshed = await server.readGroundLoot(snapshot.roomInstanceId);
+    if (closed) return;
+    if (refreshed) ground.value = refreshed;
+    if (!refreshed?.items.some(item => item.id === itemId) || !refreshed.canInteract) {
+      groundSwap.value = undefined;
+      groundError.value = 'Le butin a changé ou n’est plus à portée.';
+      return;
+    }
+    const next = await server.collectGroundLoot(snapshot, refreshed, itemId, crypto.randomUUID(), heldId);
+    if (closed) return;
+    ground.value = next;
+    groundSwap.value = undefined;
+    adoptRun();
+    message.value = heldId ? 'Objet échangé. L’autre reste récupérable ici.' : 'Objet rangé dans la besace.';
+  } catch (error) {
+    if (closed) return;
+    const code = error instanceof HttpError ? (error.body as { code?: string } | null)?.code : undefined;
+    // A conflicting or ambiguous write never causes an automatic retry.
+    try {
+      const info = await server.readRun();
+      if (closed) return;
+      if (info.roomKey !== roomKey) { emit('activeRoom', info.run); return; }
+      adoptRun();
+      await readGroundLoot(snapshot.roomInstanceId);
+      if (closed) return;
+    } catch { if (!closed) mustReload.value = true; }
+    const item = ground.value?.items.find(entry => entry.id === itemId);
+    groundSwap.value = code === 'BagFull' && !heldId && !mustReload.value ? item : undefined;
+    if (!groundSwap.value) groundError.value = item ? 'Ramassage non confirmé. Aucune action n’a été renvoyée.'
+      : 'Le butin au sol a été actualisé.';
+  } finally { pending.value = false; }
+}
+
 async function readHallInterests(roomId: string) {
-  await Promise.all([readEncounter(roomId), readRest(roomId), readGate(roomId), readTray(roomId)]);
+  await Promise.all([readEncounter(roomId), readRest(roomId), readGate(roomId), readTray(roomId), readGroundLoot(roomId)]);
 }
 
 function selectGate(site: GateSite) {
+  groundSelected.value = false;
   traySelected.value = false;
   encounterSelected.value = restSelected.value = false;
   gateSelected.value = site;
@@ -520,6 +599,7 @@ async function completeDuelDeparture() {
 }
 
 function selectRest() {
+  groundSelected.value = false;
   traySelected.value = false;
   gateSelected.value = undefined;
   encounterSelected.value = false;
@@ -527,6 +607,7 @@ function selectRest() {
 }
 
 function selectEncounter() {
+  groundSelected.value = false;
   traySelected.value = false;
   gateSelected.value = undefined;
   restSelected.value = false;
@@ -615,6 +696,8 @@ async function enterBattle(view: HallSpatialBattleView, opening?: TacticalCombat
   encounterSelected.value = restSelected.value = false;
   gateSelected.value = undefined;
   traySelected.value = trayDialog.value = false;
+  groundSelected.value = false;
+  groundSwap.value = undefined;
   mustReload.value = false;
   if (view.site === 'himlit') {
     duelDepartureId.value = undefined;
@@ -1036,7 +1119,7 @@ onUnmounted(() => {
         </li>
       </ul>
     </header>
-    <section v-show="showingHall" :inert="restFilm || trayDialog" ref="surface" class="spatial-surface" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
+    <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap" ref="surface" class="spatial-surface" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
       @keydown="key">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'La salle se dessine…' }}</p>
@@ -1088,13 +1171,17 @@ onUnmounted(() => {
         <HallSpatialTrayPanel v-if="traySelected" :view="tray" :in-range="trayInRange" :can-act="canOrder"
           @close="traySelected = false" @approach="trayPoint && go(trayPoint, 'Le plateau fêlé')" @open="openTray" />
       </template>
+      <HallSpatialGroundLootPanel v-if="ready && groundSelected && ground" :items="ground.items"
+        :can-approach="canOrder" :can-collect="groundInRange && canOrder" :busy="pending" :error="groundError"
+        @approach="groundPoint && go(groundPoint, 'Butin du Veilleur')" @collect="collectGroundLoot"
+        @close="groundSelected = false" />
       <div class="spatial-orbit" data-orbit-controls aria-label="Caméra">
         <button type="button" aria-label="Tourner à gauche" :disabled="!ready" @click="board?.turn(-1)">↶</button>
         <button type="button" aria-label="Recentrer la caméra" :disabled="!ready" @click="board?.preset('follow')">◎</button>
         <button type="button" aria-label="Tourner à droite" :disabled="!ready" @click="board?.turn(1)">↷</button>
       </div>
     </section>
-    <footer v-show="showingHall" :inert="restFilm || trayDialog">
+    <footer v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap">
       <div class="spatial-actions" aria-label="Repères accessibles">
         <button type="button" :disabled="!canOrder" @click="go(entry, 'Entrée')">Revenir à l’entrée</button>
         <button v-for="spot in movementSpots" :key="spot.id" type="button" :disabled="!canOrder"
@@ -1127,6 +1214,10 @@ onUnmounted(() => {
         <button type="button" :data-spatial-tray="tray.siteId" :data-state="tray.state" :aria-pressed="traySelected"
           @click="selectTray">{{ tray.encounter.title }}<template v-if="tray.state === 'Resolved'"> · Résolu</template></button>
       </div>
+      <div v-if="ready && ground?.items.length" class="spatial-actions spatial-interests" aria-label="Butin au sol">
+        <button type="button" :data-spatial-ground="ground.siteId" :aria-pressed="groundSelected"
+          @click="selectGroundLoot">Butin du Veilleur · {{ ground.items.length }}</button>
+      </div>
       <p class="spatial-status" aria-live="polite" :data-walking="walking" :data-x="position.x" :data-z="position.z"
         :data-server-room="projection?.roomInstanceId" :data-server-revision="projection?.revision"
         :data-interaction-revision="projection?.interactionRevision" :data-brooch-status="broochStage">
@@ -1136,6 +1227,8 @@ onUnmounted(() => {
     <HallServantEvent v-if="trayDialog && tray" data-spatial-tray-dialog spatial :outcome="trayDialogOutcome" :result="tray.result ?? null"
       :busy="pending" :blocked="mustReload" :motion="allowsPalaceCinematic()" :error="trayError" :show-report-scene="trayReportScene"
       :confirmed-receipts="trayEffectReceipts" @close="closeTray" @continue="closeTray" @select="commitTray" @report-stage="trayReportStage = $event" />
+    <GroundPickupDialog v-if="groundSwap" class="nocturne-ui" :item="groundSwap" :candidates="dropCandidates" :busy="pending"
+      @swap="collectGroundLoot(groundSwap.id, $event)" @leave="groundSwap = undefined" />
     <Teleport to="body">
       <RoomPassage v-if="restFilm" class="nocturne-ui" variant="rest" data-spatial-rest-film
         :room-number="actualRun?.run.currentRoomNumber" @finish="restFilm = false" />
