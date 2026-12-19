@@ -38,7 +38,8 @@
 
 - Le Hall et le Palier libres retrouvent les choix de l’Écho. Les repères
   s’examinent volontairement ; les décisions restent lisibles à la reprise
-  et les récits qui se terminent au Palier rendent le souvenir habituel.
+  et les récits qui se terminent au Palier rendent le souvenir habituel. En
+  humeur de Deuil, l’Écho indique quand examiner un repère du Hall.
 
 ## Encore en cours
 
