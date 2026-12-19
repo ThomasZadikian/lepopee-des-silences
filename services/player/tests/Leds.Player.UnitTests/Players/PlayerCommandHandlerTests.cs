@@ -202,7 +202,7 @@ public sealed class PlayerCommandHandlerTests
         var profile = PlayerProfile.Create("Test", DateTimeOffset.UtcNow);
         profile.AwardCurrency(DateTimeOffset.UtcNow, 100);
         var repository = RepositoryFor(profile);
-        var handler = new SpendCurrencyCommandHandler(repository.Object, TimeProvider.System);
+        var handler = new SpendCurrencyCommandHandler(repository.Object, TimeProvider.System, new InlinePlayerWalletTransaction());
 
         var response = await handler.Handle(new SpendCurrencyCommand(profile.Id.Value, 30), CancellationToken.None);
 
@@ -217,7 +217,7 @@ public sealed class PlayerCommandHandlerTests
         var profile = PlayerProfile.Create("Test", DateTimeOffset.UtcNow);
         profile.AwardCurrency(DateTimeOffset.UtcNow, 10);
         var repository = RepositoryFor(profile);
-        var handler = new SpendCurrencyCommandHandler(repository.Object, TimeProvider.System);
+        var handler = new SpendCurrencyCommandHandler(repository.Object, TimeProvider.System, new InlinePlayerWalletTransaction());
 
         var response = await handler.Handle(new SpendCurrencyCommand(profile.Id.Value, 30), CancellationToken.None);
 

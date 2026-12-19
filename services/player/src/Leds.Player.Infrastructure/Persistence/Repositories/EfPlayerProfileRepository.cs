@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Leds.Player.Application.Abstractions;
+using Leds.Player.Application.Common.Exceptions;
 using Leds.Player.Domain.Players;
 using Leds.Player.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -56,6 +57,7 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
         }
 
         await _context.SaveChangesAsync(cancellationToken);
+        profile.Progression.ConfirmPalaceShardCountPersisted();
     }
 
     private static PlayerProfileEntity ToEntity(PlayerProfile profile)
@@ -111,7 +113,15 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
         existing.TotalRunsCompleted = incoming.Progression.TotalRunsCompleted;
         existing.TotalRunsFailed = incoming.Progression.TotalRunsFailed;
         existing.TotalRunsAbandoned = incoming.Progression.TotalRunsAbandoned;
-        existing.PalaceShardCount = incoming.Progression.PalaceShardCount;
+        // A non-wallet mutation must not copy an old balance back to the row from a detached snapshot.
+        var progression = incoming.Progression;
+        if (progression.PalaceShardCount != progression.PersistedPalaceShardCount)
+        {
+            if (_context.Database.CurrentTransaction is null
+                || existing.PalaceShardCount != progression.PersistedPalaceShardCount)
+                throw new ConflictException("The player's wallet changed before this update.");
+            existing.PalaceShardCount = progression.PalaceShardCount;
+        }
         existing.MainStorySequenceKey = incoming.MainStoryProgress.SequenceKey;
         existing.MainStorySequenceVersion = incoming.MainStoryProgress.SequenceVersion;
         existing.MainStoryStepKey = incoming.MainStoryProgress.StepKey;

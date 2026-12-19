@@ -6,7 +6,7 @@ import type { HallServantCue } from './hallServant';
 import { createHallServantWorld } from './servant/hallServantWorld';
 import { dioramaResolution } from './dioramaResolution';
 import {
-  spatialPalaceReservations, spatialRestArtPoint, spatialEncounterArtPoint, spatialTrayArtPoint,
+  spatialPalaceReservations, spatialMerchantArtPoint, spatialRestArtPoint, spatialEncounterArtPoint, spatialTrayArtPoint,
 } from './palace/spatialReservations';
 import { createPalaceLayer } from "./palace/palaceLayer";
 import {
@@ -41,6 +41,7 @@ type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
 export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
 export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>;
   merchant?: Projection; exitRest?: Projection; spatialInterests?: Partial<Record<HallBroochPlace, Projection>>;
+  spatialMerchant?: Projection;
   spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection }; spatialGate?: Record<string, Projection>; spatialTray?: { id: string; screen: Projection }; spatialCaches?: Record<string, Projection>; spatialEcho?: Record<string, Projection> };
 export type HallSpatialPreview = Readonly<{
   frame(dt: number, motion: boolean): readonly HallSpatialPose[];
@@ -59,6 +60,7 @@ export interface DioramaState {
   hovered?: string;
   encounters: readonly HallEncounterPreview[];
   spatialEncounter?: { id: string; enemyKey: string; approach: HallSpatialPoint };
+  spatialMerchant?: { id: string; approach: HallSpatialPoint };
   spatialRest?: { id: string; approach: HallSpatialPoint; used: boolean };
   spatialGate?: readonly { id: string; approach: HallSpatialPoint }[];
   spatialTray?: { id: string; approach: HallSpatialPoint; cue: HallServantCue };
@@ -375,6 +377,11 @@ export function createHallDioramaBoard(
       glowAt(id, treasure, false, .62);
     }
     if (next.exitRest) { objectAt('exit-rest', 'feu-gauche', restAnchor); glowAt('fire:exit', restAnchor, true); }
+    if (spatialPreview && !palierArt && next.spatialMerchant) {
+      const art = spatialMerchantArtPoint(next.spatialMerchant.approach);
+      objectAt('spatial-merchant-cart', 'carriole-face', { x: art.x - .52, z: art.z }, 1.22);
+      actorAt('spatial-marchande', 'marchand', { x: art.x + .55, z: art.z + .16 }, .3);
+    }
     if (next.merchant) {
       objectAt('cart', 'carriole-face', { x: merchantAnchor.x - .49, z: merchantAnchor.z }, 1.22);
       actorAt('marchand', 'marchand', { x: merchantAnchor.x + .60, z: merchantAnchor.z + .23 }, .3);
@@ -419,6 +426,10 @@ export function createHallDioramaBoard(
     const screen = threat && projectHallDioramaPoint(camera, spatialEncounterArtPoint(threat.approach), 1.45);
     const spatialEncounter = threat && screen && screen.x >= 4 && screen.x <= 96 && screen.y >= 5 && screen.y <= 96
       ? { id: threat.id, screen } : undefined;
+    const comptoir = spatialPreview && !palierArt ? state?.spatialMerchant : undefined;
+    const comptoirScreen = comptoir && projectHallDioramaPoint(camera, spatialMerchantArtPoint(comptoir.approach), 1.28);
+    const spatialMerchant = comptoirScreen && comptoirScreen.x >= 4 && comptoirScreen.x <= 96
+      && comptoirScreen.y >= 5 && comptoirScreen.y <= 96 ? comptoirScreen : undefined;
     const camp = spatialPreview && !palierArt ? state?.spatialRest : undefined;
     const campScreen = camp && projectHallDioramaPoint(camera, spatialRestArtPoint(camp.approach), .58);
     const spatialRest = camp && campScreen && campScreen.x >= 4 && campScreen.x <= 96 && campScreen.y >= 5 && campScreen.y <= 96
@@ -446,7 +457,7 @@ export function createHallDioramaBoard(
       if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialEcho[site.id] = pin;
     }
     onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35),
-      ...(spatialTray ? { spatialTray } : {}), ...(gate ? { spatialGate } : {}),
+      ...(spatialMerchant ? { spatialMerchant } : {}), ...(spatialTray ? { spatialTray } : {}), ...(gate ? { spatialGate } : {}),
       ...(spatialInterests ? { spatialInterests } : {}), ...(spatialEncounter ? { spatialEncounter } : {}),
       ...(spatialRest ? { spatialRest } : {}), ...(state?.spatialCaches ? { spatialCaches } : {}), ...(state?.spatialEcho ? { spatialEcho } : {}) });
   }
@@ -687,6 +698,10 @@ export function createHallDioramaBoard(
         for (const id of next.reachable) {
           const point = anchors.get(id);
           if (point) occlusionTargets.push({ x: point.x, y: .15, z: point.z });
+        }
+        if (next.spatialMerchant) {
+          const art = spatialMerchantArtPoint(next.spatialMerchant.approach);
+          occlusionTargets.push({ x: art.x, y: .55, z: art.z });
         }
         if (next.merchant) occlusionTargets.push({ x: merchantAnchor.x, y: .55, z: merchantAnchor.z });
       }

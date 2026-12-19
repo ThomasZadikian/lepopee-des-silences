@@ -37,6 +37,13 @@ import { isHallSpatialTrayChoice, trayOutcome, trayReceipts, type HallSpatialTra
 import HallSpatialGroundLootPanel from '../features/infinite-way/spatial/HallSpatialGroundLootPanel.vue';
 import type { HallSpatialGroundLootView } from '../features/infinite-way/spatial/hallSpatialGroundLoot';
 import GroundPickupDialog from '../features/runs/components/GroundPickupDialog.vue';
+import HallSpatialMerchantSite from '../features/infinite-way/spatial/HallSpatialMerchantSite.vue';
+import MerchantPanel from '../features/events/components/MerchantPanel.vue';
+import NodeOverlay from '../shared/components/NodeOverlay.vue';
+import {
+  merchantPresentation, spatialMerchantBuyChoice,
+  type HallSpatialMerchantOrder, type HallSpatialMerchantResult, type HallSpatialMerchantView,
+} from '../features/infinite-way/spatial/hallSpatialMerchant';
 import HallSpatialCachePanel from '../features/infinite-way/spatial/HallSpatialCachePanel.vue';
 import { hallCacheCreditPending, type HallSpatialCache, type HallSpatialCachesView } from '../features/infinite-way/spatial/hallSpatialCaches';
 import PalaceEcho from '../features/infinite-way/palace/PalaceEcho.vue';
@@ -189,6 +196,29 @@ const trayCue = computed<HallServantCue>(() => {
 });
 const trayDialogOutcome = computed(() => tray.value ? trayOutcome(tray.value) : null);
 const trayEffectReceipts = computed(() => trayReceipts(tray.value));
+const merchant = ref<HallSpatialMerchantView>();
+const merchantProjection = ref<DioramaProjection['spatialMerchant']>();
+const merchantButton = ref<HTMLButtonElement>();
+const merchantSelected = ref(false);
+const merchantOpen = ref(false);
+const merchantError = ref<string>();
+// Keep the full immutable command for an explicit retry. Never create a new
+// debit request because a response was delayed or lost.
+const merchantAttempt = ref<HallSpatialMerchantOrder>();
+const merchantPoint = computed(() => merchant.value ? pointForHallSpatialCell(merchant.value.approachCell) : undefined);
+const merchantPanelOffer = computed(() => merchant.value ? merchantPresentation(merchant.value) : undefined);
+const merchantLocked = computed(() => merchant.value?.state === 'pending');
+function isAtMerchant(site?: HallSpatialMerchantView) {
+  const snapshot = projection.value;
+  if (walking.value || !snapshot?.hasArrived || !site) return false;
+  const at = pointForHallSpatialCell(snapshot.lastReachedCell), point = pointForHallSpatialCell(site.approachCell);
+  return Math.hypot(at.x - point.x, at.z - point.z) <= site.range;
+}
+const merchantAtSite = computed(() => realRun && !onPalier && isAtMerchant(merchant.value));
+const merchantReceipt = computed(() => {
+  const trade = merchant.value?.lastTrade;
+  return trade ? `${trade.action === 'buy' ? 'Achat' : 'Vente'} confirmé${trade.action === 'sell' ? 'e' : ''} · ${trade.price} éclats du Palais. L’échange de cette salle a été effectué.` : undefined;
+});
 const caches = ref<HallSpatialCachesView>();
 const cacheProjection = ref<DioramaProjection['spatialCaches']>();
 const cacheSelected = ref<string>();
@@ -215,7 +245,7 @@ function atPalaceSite(site?: SpatialPalaceSite) {
 }
 const palaceInRange = computed(() => atPalaceSite(palaceSite.value));
 const palaceBlocked = computed(() => !showingHall.value || !ready.value || unavailable.value
-  || !projection.value?.hasArrived || walking.value || restFilm.value || trayDialog.value || !!groundSwap.value || cacheFilm.value);
+  || !projection.value?.hasArrived || walking.value || restFilm.value || trayDialog.value || !!groundSwap.value || cacheFilm.value || merchantOpen.value || merchantLocked.value);
 const drawnAuthoredLandmarks = [
   ['watcher', spatialEncounterArtPoint], ['campfire', spatialRestArtPoint], ['servant', spatialTrayArtPoint],
 ] as const;
@@ -240,7 +270,7 @@ function isCacheInRange(site: HallSpatialCache | undefined) {
   return Math.hypot(at.x - point.x, at.z - point.z) <= site.range;
 }
 const cacheInRange = computed(() => isCacheInRange(cache.value));
-const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value && !trayDialog.value && !groundSwap.value && !cacheFilm.value && !palaceOpened.value
+const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value && !trayDialog.value && !groundSwap.value && !cacheFilm.value && !palaceOpened.value && !merchantOpen.value && !merchantLocked.value
   && (!connected || (!!projection.value && !pending.value && !mustReload.value)));
 const localBrooch = ref<HallBroochStage>('unoffered');
 const broochPlace = ref<HallBroochPlace>();
@@ -396,6 +426,7 @@ async function readTray(roomId: string) {
 }
 
 function selectTray() {
+  merchantSelected.value = false;
   palaceSelected.value = undefined;
   cacheSelected.value = undefined;
   groundSelected.value = false;
@@ -483,6 +514,7 @@ async function readGroundLoot(roomId: string) {
 }
 
 function selectGroundLoot() {
+  merchantSelected.value = false;
   palaceSelected.value = undefined;
   cacheSelected.value = undefined;
   encounterSelected.value = restSelected.value = traySelected.value = false;
@@ -532,6 +564,185 @@ async function collectGroundLoot(itemId: string, heldId?: string) {
   } finally { pending.value = false; }
 }
 
+function applyMerchant(view: HallSpatialMerchantView | undefined, roomId: string) {
+  if (closed || (projection.value?.roomInstanceId ?? actualRun.value?.roomId) !== roomId) return;
+  if (view && view.runRevision < (merchant.value?.runRevision ?? 0)) return;
+  merchant.value = view;
+  if (view?.state === 'pending' || view?.state === 'traded') merchantAttempt.value = undefined;
+  if (!view) merchantOpen.value = merchantSelected.value = false;
+  applyMotion();
+}
+
+async function readMerchant(roomId: string) {
+  if (!realRun || !server || onPalier) return;
+  try { applyMerchant(await server.readMerchant(roomId), roomId); }
+  catch { /* Optional merchant reads never invent a shop or block movement. */ }
+}
+
+function selectMerchant() {
+  palaceSelected.value = cacheSelected.value = gateSelected.value = undefined;
+  groundSelected.value = encounterSelected.value = traySelected.value = restSelected.value = false;
+  merchantSelected.value = true;
+  merchantError.value = undefined;
+}
+function approachMerchant() {
+  if (merchantPoint.value && !merchantAtSite.value) go(merchantPoint.value, 'Le Comptoir');
+}
+async function openMerchant() {
+  const movement = projection.value;
+  if (!server || pending.value || mustReload.value || closed) return;
+  if (!movement && merchant.value?.state === 'pending') {
+    merchantOpen.value = true;
+    return;
+  }
+  if (!movement || !merchantAtSite.value) return;
+  pending.value = true;
+  merchantError.value = undefined;
+  try {
+    const view = await server.readMerchant(movement.roomInstanceId);
+    if (closed) return;
+    applyMerchant(view, movement.roomInstanceId);
+    if (!view || (!view.canInteract && view.state !== 'pending') || !isAtMerchant(view)) {
+      merchantError.value = 'Le Comptoir n’est pas accessible à cette position.';
+      return;
+    }
+    merchantOpen.value = true;
+  } catch (error) {
+    if (!closed) merchantError.value = explainRequest(error);
+  } finally { pending.value = false; }
+}
+
+async function closeMerchant() {
+  if (pending.value) return;
+  merchantOpen.value = false;
+  await nextTick();
+  merchantButton.value?.focus({ preventScroll: true });
+}
+
+function merchantOutcome(result: HallSpatialMerchantResult, roomId: string) {
+  applyMerchant(result.view, roomId);
+  adoptRun();
+  merchantAttempt.value = undefined;
+  if (result.status === 'InsufficientFunds') merchantError.value = 'Solde insuffisant. Aucun échange n’a été effectué.';
+  if (result.view.state === 'traded') {
+    if (merchantReceipt.value) message.value = merchantReceipt.value;
+    void readHallInterests(roomId);
+    void readPalace(roomId);
+  }
+}
+
+async function reconcileMerchant(roomId: string, error: unknown) {
+  const ambiguous = !(error instanceof HttpError) || error.status >= 500 || error.status === 408;
+  if (!ambiguous) merchantAttempt.value = undefined;
+  let found: HallSpatialMerchantView | undefined;
+  try {
+    found = await server!.readMerchant(roomId);
+    if (closed) return;
+    applyMerchant(found, roomId);
+    if (found?.state === 'traded') {
+      // Only a durable server receipt can establish that a trade took place.
+      message.value = merchantReceipt.value ?? 'Le Comptoir a enregistré un échange.';
+      const run = await server!.readRun();
+      if (!closed && run.roomId === roomId) {
+        adoptRun();
+        if (!projection.value && !run.run.pendingRewardOfferId) await synchronizeMerchantHall(roomId);
+      }
+      if (!closed && run.roomId !== roomId) emit('activeRoom', run.run);
+    } else if (ambiguous && found?.state === 'available' && merchantAttempt.value &&
+      found.runRevision !== merchantAttempt.value.expectedRunRevision) {
+      // This exact buy/sell can no longer be sent with an old quote or revision.
+      merchantAttempt.value = undefined;
+    }
+  } catch { /* Keep the same request available under an uncertain response. */ }
+  if (closed || found?.state === 'traded' || found?.state === 'pending') return;
+  merchantError.value = ambiguous
+    ? 'Le serveur n’a pas confirmé l’échange. Il n’a pas été renvoyé automatiquement.'
+    : error instanceof HttpError && error.status === 409
+      ? 'Le Comptoir a changé. Vérifie les conditions avant de confirmer.' : explainRequest(error);
+}
+
+async function sendMerchant(order: HallSpatialMerchantOrder) {
+  const movement = projection.value;
+  if (!server || !movement || !merchantOpen.value || pending.value || closed) return;
+  pending.value = true;
+  merchantError.value = undefined;
+  merchantAttempt.value = order;
+  try {
+    const outcome = await server.sendMerchantOrder(movement.roomInstanceId, order);
+    if (!closed) merchantOutcome(outcome, movement.roomInstanceId);
+  } catch (error) {
+    if (!closed) await reconcileMerchant(movement.roomInstanceId, error);
+  } finally { pending.value = false; }
+}
+
+async function chooseMerchant(choiceId: string) {
+  const movement = projection.value, shown = merchant.value;
+  if (!server || !movement || !shown?.canInteract || shown.state !== 'available' || !merchantAtSite.value
+    || !merchantOpen.value || merchantAttempt.value || closed || pending.value) return;
+  const buy = choiceId === spatialMerchantBuyChoice;
+  const listed = buy ? shown.purchase : shown.sales.find(quote => quote.itemId === choiceId);
+  if (!listed) return;
+  pending.value = true;
+  merchantError.value = undefined;
+  let confirmed: HallSpatialMerchantView | undefined;
+  try {
+    confirmed = await server.readMerchant(movement.roomInstanceId);
+    if (closed) return;
+    applyMerchant(confirmed, movement.roomInstanceId);
+    const quote = buy ? confirmed?.purchase : confirmed?.sales.find(sale => sale.itemId === choiceId);
+    if (!confirmed?.canInteract || confirmed.state !== 'available' || confirmed.runRevision !== shown.runRevision
+      || quote?.price !== listed.price || quote?.displayName !== listed.displayName
+      || (buy && confirmed.purchase?.definitionKey !== shown.purchase?.definitionKey)) {
+      merchantError.value = 'Le Comptoir a changé. Vérifie les conditions avant de confirmer.';
+      return;
+    }
+  } catch (error) {
+    if (!closed) merchantError.value = explainRequest(error);
+    return;
+  } finally { pending.value = false; }
+  if (!closed && confirmed) await sendMerchant({
+    requestId: crypto.randomUUID(), expectedRunRevision: confirmed.runRevision, expectedMovementRevision: movement.revision,
+    expectedGeometryRevision: movement.geometryRevision, action: buy ? 'buy' : 'sell',
+    ...(buy ? {} : { itemId: choiceId }),
+  });
+}
+
+function retryMerchant() {
+  if (merchantAttempt.value && merchant.value?.state === 'available') void sendMerchant(merchantAttempt.value);
+}
+
+async function synchronizeMerchantHall(roomId: string) {
+  const view = await server!.openRunSession(roomId);
+  if (closed) return;
+  acceptProjection(view);
+  if (merchantReceipt.value) message.value = merchantReceipt.value;
+  applyMotion();
+  void readHallInterests(roomId);
+  void readPalace(roomId);
+}
+
+async function recoverMerchant() {
+  const roomId = actualRun.value?.roomId, view = merchant.value;
+  if (!server || !roomId || view?.state !== 'pending' || !merchantOpen.value || pending.value || closed) return;
+  pending.value = true;
+  merchantError.value = undefined;
+  try {
+    const outcome = await server.recoverMerchant(roomId, view);
+    if (!closed) {
+      merchantOutcome(outcome, roomId);
+      if (outcome.view.state !== 'pending' && !projection.value) await synchronizeMerchantHall(roomId);
+    }
+  } catch (error) {
+    if (!closed) {
+      if (merchant.value?.state === 'pending') await reconcileMerchant(roomId, error);
+      else {
+        mustReload.value = true;
+        merchantError.value = 'L’état du Comptoir a été retrouvé, mais le Hall doit être resynchronisé.';
+      }
+    }
+  } finally { pending.value = false; }
+}
+
 async function readCaches(roomId: string) {
   if (!realRun || !server || onPalier) return;
   try {
@@ -547,6 +758,7 @@ async function readCaches(roomId: string) {
 }
 
 function selectCache(anchorId: string) {
+  merchantSelected.value = false;
   palaceSelected.value = undefined;
   encounterSelected.value = restSelected.value = traySelected.value = groundSelected.value = false;
   gateSelected.value = undefined;
@@ -640,6 +852,7 @@ async function readPalace(roomId: string) {
 }
 
 function selectPalace(landmark: SpatialPalaceLandmark) {
+  merchantSelected.value = false;
   encounterSelected.value = restSelected.value = traySelected.value = groundSelected.value = false;
   cacheSelected.value = gateSelected.value = undefined;
   palaceSelected.value = landmark;
@@ -740,10 +953,11 @@ async function choosePalace(offerId: string, choiceId: string, requestId: string
 }
 
 async function readHallInterests(roomId: string) {
-  await Promise.all([readEncounter(roomId), readRest(roomId), readGate(roomId), readTray(roomId), readGroundLoot(roomId), readCaches(roomId)]);
+  await Promise.all([readEncounter(roomId), readRest(roomId), readGate(roomId), readTray(roomId), readGroundLoot(roomId), readCaches(roomId), readMerchant(roomId)]);
 }
 
 function selectGate(site: GateSite) {
+  merchantSelected.value = false;
   palaceSelected.value = undefined;
   cacheSelected.value = undefined;
   groundSelected.value = false;
@@ -871,6 +1085,7 @@ async function completeDuelDeparture() {
 }
 
 function selectRest() {
+  merchantSelected.value = false;
   palaceSelected.value = undefined;
   cacheSelected.value = undefined;
   groundSelected.value = false;
@@ -881,6 +1096,7 @@ function selectRest() {
 }
 
 function selectEncounter() {
+  merchantSelected.value = false;
   palaceSelected.value = undefined;
   cacheSelected.value = undefined;
   groundSelected.value = false;
@@ -966,6 +1182,7 @@ async function displayReward(view: HallSpatialBattleView) {
 }
 
 async function enterBattle(view: HallSpatialBattleView, opening?: TacticalCombatEventDto[], skipVerdict = false): Promise<void> {
+  merchantSelected.value = merchantOpen.value = false;
   scopedBattle?.open(view, opening);
   adoptRun();
   clearTimeout(arrivalCheck);
@@ -1005,6 +1222,29 @@ async function restoreRunView() {
     return;
   }
   adoptRun();
+  if (!onPalier && !info.run.activeCombatId && info.run.spatialMerchantAttemptId) {
+    // Restore the durable intent before synchronizing the movement projection.
+    // Generic combat/reward recovery must never handle a Comptoir payment.
+    const counter = await server!.readMerchant(info.roomId);
+    if (closed) return;
+    if (!counter) throw new Error('L’échange en attente est indisponible. Réessaie de synchroniser.');
+    if (counter.state === 'pending') {
+      if (counter.pendingAttemptId !== info.run.spatialMerchantAttemptId)
+        throw new Error('La référence de l’échange a changé. Réessaie de synchroniser.');
+      applyMerchant(counter, info.roomId);
+      merchantSelected.value = merchantOpen.value = true;
+      mustReload.value = false;
+      message.value = 'Un échange du Comptoir est en attente de confirmation.';
+      return;
+    }
+    // A companion tab may have completed the transaction between the two reads.
+    const current = await server!.readRun();
+    if (closed) return;
+    if (current.roomId !== info.roomId) { emit('activeRoom', current.run); return; }
+    if (current.run.spatialMerchantAttemptId || current.run.pendingRewardOfferId || current.run.activeCombatId)
+      throw new Error('La traversée a changé. Réessaie de synchroniser.');
+    adoptRun();
+  }
   if (info.run.activeCombatId || info.run.pendingRewardOfferId) {
     if (onPalier) throw new Error('Une interaction doit se terminer avant de reprendre cette traversée du Palier.');
     const battle = await readResumableBattle(info);
@@ -1258,6 +1498,7 @@ function applyMotion() {
     ...(realRun && actualRun.value ? { ambience: palace.value?.ambience ?? actualRun.value.run.ambience,
       spatialLandmarks: spatialLandmarks.value, spatialEcho: palaceSites.value } : {}),
     ...(realRun && offer && approach ? { spatialEncounter: { id: offer.id, enemyKey: offer.enemyKey, approach } } : {}),
+    ...(merchant.value && merchantPoint.value ? { spatialMerchant: { id: merchant.value.siteId, approach: merchantPoint.value } } : {}),
     ...(caches.value ? { spatialCaches: availableCaches.value.map(site => ({ id: site.anchorId, point: pointForHallSpatialCell(site.cell) })) } : {}),
     ...(tray.value && trayPoint.value ? { spatialTray: { id: tray.value.siteId, approach: trayPoint.value, cue: trayCue.value } } : {}),
     ...(gate.value ? { spatialGate: gatePoints.value } : {}),
@@ -1355,6 +1596,7 @@ async function mountDiorama() {
         gateProjection.value = result.spatialGate;
         trayProjection.value = result.spatialTray;
         cacheProjection.value = result.spatialCaches;
+        merchantProjection.value = result.spatialMerchant;
         palaceProjection.value = result.spatialEcho;
       }, showUnavailable, true, palierArt,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
@@ -1388,8 +1630,8 @@ onUnmounted(() => {
 <template>
   <main class="hall-preview" :class="{ 'nocturne-ui': realRun }" :data-exploration-mode="realRun ? 'spatial-run' : connected ? 'connected-preview' : 'local-preview'"
     :data-spatial-run-id="actualRun?.id" :data-spatial-room="realRun ? roomKey : undefined">
-    <SessionMenu v-if="realRun && !combatVisible" />
-    <header>
+    <SessionMenu v-if="realRun && !combatVisible" :inert="merchantOpen" />
+    <header :inert="merchantOpen">
       <RouterLink v-if="realRun" class="spatial-seuil" :to="{ name: 'threshold' }">Retour au Seuil</RouterLink>
       <p>{{ realRun ? onPalier ? 'Infinite Way · Traversée réelle · Palier spatial' : 'Infinite Way · Traversée réelle · Hall spatial' : 'Infinite Way · Architecture C' }}</p>
       <h1>{{ realRun ? actualRun?.roomName || (onPalier ? 'Le Palier' : 'Le Hall du Palais') : 'Le Hall en marche libre' }}</h1>
@@ -1405,7 +1647,7 @@ onUnmounted(() => {
         </li>
       </ul>
     </header>
-    <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm" ref="surface" class="spatial-surface" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
+    <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen" ref="surface" class="spatial-surface" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
       @keydown="key">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'La salle se dessine…' }}</p>
@@ -1461,6 +1703,14 @@ onUnmounted(() => {
         :can-approach="canOrder" :can-collect="groundInRange && canOrder" :busy="pending" :error="groundError"
         @approach="groundPoint && go(groundPoint, 'Butin du Veilleur')" @collect="collectGroundLoot"
         @close="groundSelected = false" />
+      <template v-if="ready && merchant">
+        <button v-if="merchantProjection" type="button" class="spatial-interest-marker" data-orbit-controls
+          data-map-merchant="comptoir-du-hall" :aria-pressed="merchantSelected"
+          :style="{ left: `${merchantProjection.x}%`, top: `${merchantProjection.y}%` }" @click.stop="selectMerchant">Le Comptoir</button>
+        <HallSpatialMerchantSite v-if="merchantSelected" :view="merchant" :in-range="merchantAtSite || (!projection && merchantLocked)"
+          :can-approach="canOrder" :busy="pending || mustReload" :error="merchantError"
+          @close="merchantSelected = false" @open="openMerchant" @approach="approachMerchant" />
+      </template>
       <template v-if="ready && caches">
         <template v-for="(site, index) in availableCaches" :key="site.anchorId">
           <button v-if="cacheProjection?.[site.anchorId]" type="button" class="spatial-interest-marker" data-orbit-controls
@@ -1487,7 +1737,7 @@ onUnmounted(() => {
         <button type="button" aria-label="Tourner à droite" :disabled="!ready" @click="board?.turn(1)">↷</button>
       </div>
     </section>
-    <footer v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm">
+    <footer v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen">
       <div class="spatial-actions" aria-label="Repères accessibles">
         <button type="button" :disabled="!canOrder" @click="go(entry, 'Entrée')">Revenir à l’entrée</button>
         <button v-for="spot in movementSpots" :key="spot.id" type="button" :disabled="!canOrder"
@@ -1507,6 +1757,11 @@ onUnmounted(() => {
           @click="selectEncounter"><span aria-hidden="true">◇ </span>{{ encounter.displayName }}</button>
       </div>
       <p v-else-if="ready && encounterUnavailable" class="threat-unavailable">L’aperçu des rencontres est indisponible. Le groupe peut encore se déplacer.</p>
+      <div v-if="ready && merchant" class="spatial-actions spatial-interests" aria-label="Commerce du Hall">
+        <button ref="merchantButton" type="button" data-spatial-merchant="comptoir-du-hall" :data-state="merchant.state"
+          :aria-pressed="merchantSelected" @click="selectMerchant">Le Comptoir</button>
+        <p v-if="merchantLocked" class="brooch-objective" role="status">Un échange est en attente. Consulter le Comptoir pour le vérifier.</p>
+      </div>
       <div v-if="ready && rest" class="spatial-actions spatial-interests" aria-label="Haltes du Hall">
         <button type="button" :data-spatial-rest="rest.siteId" :data-used="rest.used" :aria-pressed="restSelected"
           @click="selectRest"><span aria-hidden="true">◇ </span>{{ rest.used ? 'Feu de camp · Braises' : 'Feu de camp' }}</button>
@@ -1552,6 +1807,24 @@ onUnmounted(() => {
       :confirmed-receipts="trayEffectReceipts" @close="closeTray" @continue="closeTray" @select="commitTray" @report-stage="trayReportStage = $event" />
     <GroundPickupDialog v-if="groundSwap" class="nocturne-ui" :item="groundSwap" :candidates="dropCandidates" :busy="pending"
       @swap="collectGroundLoot(groundSwap.id, $event)" @leave="groundSwap = undefined" />
+    <Teleport to="body">
+      <NodeOverlay v-if="merchantOpen && merchant && merchantPanelOffer" nocturne size="merchant"
+        :motion="allowsPalaceCinematic()">
+        <MerchantPanel spatial :offer="merchantPanelOffer" :motion="allowsPalaceCinematic()" :busy="pending" :error="merchantError"
+          :balance="null" :read-only="merchant.state !== 'available' || !merchant.canInteract || !!merchantAttempt"
+          :room-name="actualRun?.roomName ?? undefined" @close="closeMerchant" @select="chooseMerchant">
+          <template #receipt>
+            <p v-if="merchantReceipt" data-spatial-merchant-receipt role="status">{{ merchantReceipt }}</p>
+            <div v-else-if="merchantLocked" aria-live="polite">
+              <p>Le paiement est en attente de confirmation. Aucun achat n’est encore affiché comme réussi.</p>
+              <button type="button" data-spatial-merchant-recover :disabled="pending" @click="recoverMerchant">Vérifier l’échange</button>
+            </div>
+            <button v-else-if="merchantAttempt" type="button" data-spatial-merchant-retry :disabled="pending"
+              @click="retryMerchant">Réessayer le même échange</button>
+          </template>
+        </MerchantPanel>
+      </NodeOverlay>
+    </Teleport>
     <Teleport to="body">
       <RoomPassage v-if="restFilm" class="nocturne-ui" variant="rest" data-spatial-rest-film
         :room-number="actualRun?.run.currentRoomNumber" @finish="restFilm = false" />

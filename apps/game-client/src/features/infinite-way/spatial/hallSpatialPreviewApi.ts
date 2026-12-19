@@ -13,6 +13,7 @@ import { isSpatialPalaceLandmark, type SpatialPalaceLandmark, type SpatialPalace
 import type { HallSpatialCachesView } from './hallSpatialCaches';
 import { isHallSpatialTrayChoice, type HallSpatialTrayChoice, type HallSpatialTrayView } from './hallSpatialTray';
 import { isHallSpatialGroundLootView, type HallSpatialGroundLootResult, type HallSpatialGroundLootView } from './hallSpatialGroundLoot';
+import { isHallSpatialMerchantView, type HallSpatialMerchantOrder, type HallSpatialMerchantResult, type HallSpatialMerchantView } from './hallSpatialMerchant';
 import { isHallBroochStage, type HallBroochAction, type HallBroochStage } from './hallSpatialBrooch';
 
 export type HallSpatialCell = Readonly<{ column: number; row: number }>;
@@ -354,6 +355,23 @@ export function createHallSpatialPreviewApi(runId?: string) {
     return { ...view, site };
   }
 
+  function merchantResult(response: HallSpatialMerchantResult, roomId: string, minimumRevision = 0) {
+    if (!response || !['Purchased', 'Sold', 'Replayed', 'Pending', 'InsufficientFunds'].includes(response.status)
+      || !isHallSpatialMerchantView(response.view, walkableCell, validGuid)
+      || response.view.runRevision < minimumRevision
+      || (response.status === 'Purchased' && response.view.lastTrade?.action !== 'buy')
+      || (response.status === 'Sold' && response.view.lastTrade?.action !== 'sell')
+      || (response.status === 'Pending' && response.view.state !== 'pending')) throw invalid();
+    if (response.run) {
+      const info = runInfoFrom(response.run, activeRun!.id);
+      if (info.roomId !== roomId || info.run.revision !== response.view.runRevision) throw invalid();
+      activeRun = info;
+    } else if (activeRun && response.view.runRevision >= (activeRun.run.revision ?? 0)) {
+      activeRun = { ...activeRun, run: { ...activeRun.run, revision: response.view.runRevision } };
+    }
+    return response;
+  }
+
   async function readBattle(roomId: string, combatId?: string, site: HallSpatialFightSite = 'veilleur-tapis', allowMissing = false) {
     const root = battleRoute(roomId, site);
     try {
@@ -605,6 +623,29 @@ export function createHallSpatialPreviewApi(runId?: string) {
         activeRun = { ...activeRun, run: { ...activeRun.run, revision: resolved.runRevision } };
       }
       return { status: response.status, view: resolved };
+    },
+    async readMerchant(roomId: string): Promise<HallSpatialMerchantView | undefined> {
+      const root = hallRunRoute(roomId);
+      try {
+        const view = await forOwner(headers => gameEngineApi.getWithHeaders<HallSpatialMerchantView>(`${root}/merchant`, headers));
+        if (!isHallSpatialMerchantView(view, walkableCell, validGuid)) throw invalid();
+        return view;
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) return undefined;
+        throw error;
+      }
+    },
+    async sendMerchantOrder(roomId: string, order: HallSpatialMerchantOrder) {
+      if (!validGuid(order.requestId) || (order.action === 'sell' ? !order.itemId || !validGuid(order.itemId) : order.itemId !== undefined)) throw invalid();
+      const root = hallRunRoute(roomId);
+      return merchantResult(await forOwner(headers => gameEngineApi.postWithHeaders<HallSpatialMerchantResult>(
+        `${root}/merchant`, order, headers)), roomId, order.expectedRunRevision);
+    },
+    async recoverMerchant(roomId: string, view: HallSpatialMerchantView) {
+      if (view.state !== 'pending' || !view.pendingAttemptId || !validGuid(view.pendingAttemptId)) throw invalid();
+      const root = hallRunRoute(roomId);
+      return merchantResult(await forOwner(headers => gameEngineApi.postWithHeaders<HallSpatialMerchantResult>(
+        `${root}/merchant/recover`, { attemptId: view.pendingAttemptId }, headers)), roomId, view.runRevision);
     },
     async readRest(roomId: string): Promise<HallSpatialRestSite | undefined> {
       const root = hallRunRoute(roomId);

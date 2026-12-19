@@ -60,7 +60,7 @@ public sealed class PlayerApplicationCoverageTests
     public async Task AwardCurrency_ShouldPersistPalaceShards()
     {
         var (profile, repository) = CreateProfileFixture();
-        var handler = new AwardCurrencyCommandHandler(repository.Object, new FixedTimeProvider(Now));
+        var handler = new AwardCurrencyCommandHandler(repository.Object, new FixedTimeProvider(Now), new InlinePlayerWalletTransaction());
 
         var result = await handler.Handle(new AwardCurrencyCommand(profile.Id.Value, 7), CancellationToken.None);
 
@@ -73,7 +73,7 @@ public sealed class PlayerApplicationCoverageTests
     public async Task AwardCurrency_ShouldThrow_WhenPlayerDoesNotExist()
     {
         var repository = MissingProfileRepository();
-        var handler = new AwardCurrencyCommandHandler(repository.Object, new FixedTimeProvider(Now));
+        var handler = new AwardCurrencyCommandHandler(repository.Object, new FixedTimeProvider(Now), new InlinePlayerWalletTransaction());
 
         var act = () => handler.Handle(new AwardCurrencyCommand(Guid.NewGuid(), 1), CancellationToken.None);
 

@@ -16,6 +16,7 @@ public sealed class PlayerProgression
         TotalRunsFailed = totalRunsFailed;
         TotalRunsAbandoned = totalRunsAbandoned;
         PalaceShardCount = palaceShardCount;
+        PersistedPalaceShardCount = palaceShardCount;
     }
 
     public int TotalRunsStarted { get; private set; }
@@ -27,6 +28,11 @@ public sealed class PlayerProgression
     /// "Éclats du Palais" — the player's persistent currency (John's rare offering).
     /// </summary>
     public int PalaceShardCount { get; private set; }
+
+    /// <summary>The wallet snapshot used for dirty checking; not part of the player DTO.</summary>
+    public int PersistedPalaceShardCount { get; private set; }
+
+    public void ConfirmPalaceShardCountPersisted() => PersistedPalaceShardCount = PalaceShardCount;
 
     public static PlayerProgression CreateDefault()
     {

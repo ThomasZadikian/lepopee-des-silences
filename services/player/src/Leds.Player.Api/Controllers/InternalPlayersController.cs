@@ -60,6 +60,21 @@ public sealed class InternalPlayersController : ControllerBase
         return Ok(response);
     }
 
+    /// <summary>Decides a single purchase debit, replaying the original receipt for the same purchase ID.</summary>
+    [HttpPost("{playerId:guid}/currency/spend-once")]
+    [ProducesResponseType(typeof(SpendCurrencyOnceResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<SpendCurrencyOnceResult>> SpendCurrencyOnce(
+        Guid playerId,
+        [FromBody] SpendCurrencyOnceRequest request,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _sender.Send(
+            new SpendCurrencyOnceCommand(playerId, request.PurchaseId, request.Amount), cancellationToken));
+    }
+
     [HttpPost("{playerId:guid}/characters/{characterId:guid}/skills/{skillKey}/unlock")]
     [ProducesResponseType(typeof(PlayerProfileDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -190,6 +205,9 @@ public sealed class InternalPlayersController : ControllerBase
 public sealed record AwardCurrencyRequest([property: JsonRequired] int Amount);
 
 public sealed record SpendCurrencyRequest([property: JsonRequired] int Amount);
+public sealed record SpendCurrencyOnceRequest(
+    [property: JsonRequired] Guid PurchaseId,
+    [property: JsonRequired] int Amount);
 
 public sealed record UnlockSkillRequest(string? Source);
 

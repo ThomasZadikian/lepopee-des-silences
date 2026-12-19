@@ -6,11 +6,13 @@ type SpatialPlaces = Readonly<{
   spatialRest?: { approach: Point };
   spatialGate?: readonly { approach: Point }[];
   spatialTray?: { approach: Point };
+  spatialMerchant?: { approach: Point };
   spatialCaches?: readonly { point: Point }[];
 }>;
 
 // Offset props away from the party's measured approach cell. Reused for the
 // actual art and its reserved positions, without changing collision or targeting.
+export const spatialMerchantArtPoint = (point: Point) => ({ x: point.x - .45, z: point.z - 1 });
 export const spatialRestArtPoint = (point: Point) => ({ x: point.x - .70, z: point.z - .65 });
 export const spatialEncounterArtPoint = (point: Point) => ({ x: point.x + .95, z: point.z - .70 });
 export const spatialTrayArtPoint = (point: Point) => ({ x: point.x - .75, z: point.z - .65 });
@@ -19,10 +21,11 @@ export const spatialTrayArtPoint = (point: Point) => ({ x: point.x - .75, z: poi
  * Never puts the moving party into the placement geometry: the frame renderer
  * already softens residents near the party without destroying the sprites. */
 export function spatialPalaceReservations(places: SpatialPlaces): Point[] {
-  const { spatialLandmarks, spatialEncounter, spatialRest, spatialGate, spatialTray, spatialCaches } = places;
+  const { spatialLandmarks, spatialEncounter, spatialRest, spatialGate, spatialTray, spatialCaches, spatialMerchant } = places;
   const points = [
     ...(spatialLandmarks ?? []),
     ...(spatialEncounter ? [spatialEncounter.approach, spatialEncounterArtPoint(spatialEncounter.approach)] : []),
+    ...(spatialMerchant ? [spatialMerchant.approach, spatialMerchantArtPoint(spatialMerchant.approach)] : []),
     ...(spatialRest ? [spatialRest.approach, spatialRestArtPoint(spatialRest.approach)] : []),
     ...(spatialTray ? [spatialTray.approach, spatialTrayArtPoint(spatialTray.approach)] : []),
     ...(spatialGate?.map(site => site.approach) ?? []),

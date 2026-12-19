@@ -138,6 +138,7 @@ public static class InfrastructureServiceCollectionExtensions
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .AddHttpMessageHandler<PlayerServiceAuthenticationHandler>();
 
+        services.AddScoped<ISpatialHallCurrencyDebit>(scope => scope.GetRequiredService<HttpPlayerProfileGateway>());
         services.AddScoped<IPlayerProfileGateway>(serviceProvider =>
             new EquipmentAwarePlayerProfileGateway(
                 serviceProvider.GetRequiredService<HttpPlayerProfileGateway>(),

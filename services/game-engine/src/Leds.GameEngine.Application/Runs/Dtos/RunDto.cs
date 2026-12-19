@@ -67,7 +67,8 @@ public sealed record RunDto(
     Palace.PalaceView? Ambience = null,
     ResolvedNodeEventOutcomeDto? HallCrackedTrayOutcome = null,
     HallCrackedTrayBenefitsDto? HallCrackedTrayBenefits = null,
-    string ExplorationMode = "legacyNode")
+    string ExplorationMode = "legacyNode",
+    Guid? SpatialMerchantAttemptId = null)
 {
     public static RunDto FromDomain(Run run)
     {
@@ -79,6 +80,7 @@ public sealed record RunDto(
             .Select(RunModifierDto.FromDomain)
             .ToArray();
 
+        var merchantAttempt = run.GetSpatialMerchantIntent()?.AttemptId;
         var currentRoomDto = RoomDto.FromDomain(run.CurrentRoom, run.RunModifiers, run.GroundItems)
             with
             {
@@ -99,7 +101,7 @@ public sealed record RunDto(
             run.Status.ToString(),
             run.CurrentDepth,
             run.ActiveCombatId?.Value,
-            run.PendingRewardOfferId?.Value,
+            merchantAttempt.HasValue ? null : run.PendingRewardOfferId?.Value,
             currentRoomDto,
             new[] { currentRoomDto },
             run.ActivePalaceLaws.Where(law => !law.IsConsumed).Select(ActivePalaceLawDto.FromDomain).ToArray(),
@@ -136,7 +138,8 @@ public sealed record RunDto(
                     ? ResolvedNodeEventOutcomeDto.FromResult(node, HallCrackedTray.Describe(node))
                     : null,
             HallCrackedTrayBenefits: HallCrackedTrayBenefitsDto.FromDomain(run),
-            ExplorationMode: run.ExplorationMode == Domain.Runs.ExplorationMode.Spatial ? "spatial" : "legacyNode");
+            ExplorationMode: run.ExplorationMode == Domain.Runs.ExplorationMode.Spatial ? "spatial" : "legacyNode",
+            SpatialMerchantAttemptId: merchantAttempt);
     }
 }
 

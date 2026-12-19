@@ -16,8 +16,10 @@ const props = withDefaults(defineProps<{
   error?: string | null;
   roomName?: string;
   motion?: boolean;
+  spatial?: boolean;
+  readOnly?: boolean;
 }>(), { motion: undefined });
-const emit = defineEmits<{ select: [choiceId: string] }>();
+const emit = defineEmits<{ select: [choiceId: string]; close: [] }>();
 
 const panel = ref<HTMLElement | null>(null);
 type View = 'Acheter' | 'Vendre' | 'Discuter';
@@ -48,7 +50,8 @@ const selected = computed(() => options.value.find(o => o.id === selectedId.valu
 const price = computed(() => (view.value === 'Vendre'
   ? selected.value?.palaceShardSalePrice : selected.value?.palaceShardCost) ?? 0);
 const needsBalance = computed(() => view.value === 'Acheter' && price.value > 0);
-const canAfford = computed(() => !needsBalance.value || (props.balance !== null && props.balance >= price.value));
+const canAfford = computed(() => !needsBalance.value
+  || (props.balance === null ? props.spatial : props.balance >= price.value));
 async function show(tab: View) {
   view.value = tab;
   selectedId.value = null;
@@ -56,10 +59,12 @@ async function show(tab: View) {
   panel.value?.querySelector<HTMLButtonElement>('.merchant__tabs button[aria-pressed=true]')?.focus();
 }
 function leave() {
-  if (!props.busy && exit.value) emit('select', exit.value.id);
+  if (props.busy) return;
+  if (props.spatial) emit('close');
+  else if (exit.value) emit('select', exit.value.id);
 }
 function trade() {
-  if (!props.busy && selected.value && canAfford.value) emit('select', selected.value.id);
+  if (!props.busy && !props.readOnly && selected.value && canAfford.value) emit('select', selected.value.id);
 }
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
@@ -84,7 +89,7 @@ onMounted(() => {
 
 <template>
   <div ref="panel" class="merchant" tabindex="-1" role="dialog" aria-modal="true"
-    aria-label="Le Comptoir" @keydown="onKeydown">
+    aria-label="Le Comptoir" :data-spatial-merchant-dialog="spatial ? 'true' : undefined" @keydown="onKeydown">
     <i class="merchant__frame" aria-hidden="true" />
     <i class="merchant__axis" aria-hidden="true" />
     <aside class="merchant__portrait">
@@ -96,7 +101,7 @@ onMounted(() => {
       <header class="merchant__heading">
         <small>◆ &nbsp; Commerce du Palais</small>
         <h2>Le Comptoir</h2>
-        <div class="merchant__balance" aria-label="Solde en Éclats du Palais">
+        <div v-if="!spatial || balance !== null" class="merchant__balance" aria-label="Solde en Éclats du Palais">
           <b>◆ &nbsp;{{ balance ?? '…' }}</b><span>Éclats du Palais</span>
         </div>
       </header>
@@ -139,18 +144,19 @@ onMounted(() => {
           <section class="merchant__detail nocturne-rarity-surface" v-bind="nocturneRarityAttrs(selected.rarity)" aria-label="Détail de l’article">
             <ItemRarityLabel v-if="selected.rarity" :rarity="selected.rarity" />
             <h3>{{ selected.label }}</h3>
-            <p>{{ selected.description }}</p>
+            <p v-if="selected.description">{{ selected.description }}</p>
             <p v-if="!canAfford" class="merchant__note">{{ balance === null ? 'Solde en cours de chargement.' : 'Solde insuffisant.' }}</p>
-            <button type="button" class="merchant__confirm" :disabled="busy || !canAfford" @click="trade">
+            <button type="button" class="merchant__confirm" :data-spatial-merchant-confirm="spatial ? (view === 'Acheter' ? 'buy' : 'sell') : undefined" :disabled="busy || readOnly || !canAfford" @click="trade">
               {{ view }} {{ selected.rewardType === 'Heal' ? 'le soin' : '1' }} · {{ view === 'Vendre' ? '+' : '' }}{{ price }} ◆
             </button>
           </section>
         </div>
         <p v-else class="merchant__empty">{{ view === 'Acheter' ? 'Aucun article en stock.' : 'Aucun objet à revendre.' }}</p>
+        <slot name="receipt" />
         <p v-if="error" role="alert" class="merchant__error">{{ error }}</p>
         <footer>
-          <span>Un échange possible par visite.</span>
-          <button type="button" :disabled="busy || !exit" @click="leave"><kbd>Échap</kbd> Reprendre la run</button>
+          <span>{{ spatial ? 'Un seul échange par salle.' : 'Un échange possible par visite.' }}</span>
+          <button type="button" :disabled="busy || (!spatial && !exit)" :data-spatial-merchant-close="spatial ? 'true' : undefined" @click="leave"><kbd>Échap</kbd> {{ spatial ? 'Reprendre la traversée' : 'Reprendre la run' }}</button>
         </footer>
       </div>
     </div>

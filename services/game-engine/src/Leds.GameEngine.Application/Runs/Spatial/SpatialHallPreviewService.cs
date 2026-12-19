@@ -209,8 +209,11 @@ public sealed class SpatialHallPreviewService(ISpatialHallPreviewStore store, IS
     }
 
     private SpatialPreviewResult ReadView(SpatialPreviewSession current, SpatialPreviewLayout profile) =>
+        ReadSnapshot(current, profile, time.GetUtcNow());
+
+    internal static SpatialPreviewResult ReadSnapshot(SpatialPreviewSession current, SpatialPreviewLayout profile, DateTimeOffset now) =>
         Matches(current, profile)
-            ? new(SpatialPreviewStatus.Ok, Project(current, Restore(current, profile), time.GetUtcNow()))
+            ? new(SpatialPreviewStatus.Ok, Project(current, Restore(current, profile), now))
             : new(SpatialPreviewStatus.StaleGeometry);
 
     private static bool Matches(SpatialPreviewSession current, SpatialPreviewLayout profile) =>

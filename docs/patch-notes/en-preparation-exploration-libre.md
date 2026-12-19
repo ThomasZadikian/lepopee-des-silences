@@ -41,8 +41,14 @@
   et les récits qui se terminent au Palier rendent le souvenir habituel. En
   humeur de Deuil, l’Écho indique quand examiner un repère du Hall.
 
+- Le Comptoir du Hall se visite à nouveau depuis sa carriole. Consulter et
+  repartir ne consomment rien. Le Reste de thé peut être acheté et un
+  consommable éligible revendu, à raison d’un échange par salle. Après une
+  coupure, la reprise confirme le même règlement sans doubler le débit
+  ni remettre l’article deux fois.
+
 ## Encore en cours
 
 Le défi alternatif du poste, les autres interactions avec les habitants, le
-marchand, le ramassage des autres objets et les activités du Palier ne font pas
+ramassage des autres objets et les activités du Palier ne font pas
 partie de ce premier passage jouable.

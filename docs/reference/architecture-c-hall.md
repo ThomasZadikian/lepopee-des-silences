@@ -414,3 +414,28 @@ suite au Palier et ne se rejoue pas au rechargement. Le souvenir gagné à
 la conclusion est crédité une fois par Player ; l’ancienne route de choix
 reste fermée aux traversées spatiales. Les repères ne sont ni des PNJ
 générés, ni des combats, ni une condition pour quitter une salle.
+
+## Lot 18 : le Comptoir du Hall en exploration libre
+
+Le chariot du Comptoir est un repère facultatif du Hall, près de l’entrée.
+On s’en approche avant de choisir « Ouvrir le Comptoir ». Consulter, discuter
+ou repartir ne consomme rien : une visite n’ajoute ni stock, ni nouvel échange.
+La vente est réservée aux objets éligibles de la besace (hors équipement
+porté et objets au sol). Si le Catalogue publie le Reste de thé canonique,
+le Comptoir en propose un à **350 Éclats du Palais**. Ni les tables de récompense
+historiques ni un objet de secours ne remplissent le comptoir. Un achat ou une
+vente confirmé consomme l’unique échange du Hall courant.
+
+Game Engine vérifie la portée, la ligne de vue, l’arrivée et les révisions.
+La place et l’article exact sont réservés durablement avant toute demande
+de débit à Player. Si le résultat est incertain, les opérations concurrentes
+sur la traversée attendent le règlement, mais le jeu peut relire le Comptoir
+et reprendre le même paiement : la référence est attribuée par le serveur,
+et le débit et sa décision sont sauvegardés ensemble dans Player.
+Une confirmation ne remet l’article qu’une fois ; un vrai solde insuffisant
+libère la réservation sans dépenser l’échange. Les crédits d’une vente sont
+enregistrés avec le retrait de l’objet et transmis par l’outbox existante.
+
+Le Comptoir spatial n’active ni la boutique historique à nœuds, ni un
+marchand générique au Palier. Avant désactivation du mode sur un environnement
+déjà ouvert aux joueurs, solder les échanges en attente.

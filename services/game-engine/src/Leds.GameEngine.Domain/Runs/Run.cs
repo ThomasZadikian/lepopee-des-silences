@@ -189,8 +189,14 @@ public sealed partial class Run
         PlayerSnapshot?.Characters.Any(character =>
             character.EquipmentLoadout.Any(item => item.RunItemId == id.Value)) == true;
 
-    public IReadOnlyCollection<RunItem> GroundItems =>
-        _runItems.Where(item => item.IsOnGround).ToArray();
+    public IReadOnlyCollection<RunItem> GroundItems
+    {
+        get
+        {
+            var reserved = GetSpatialMerchantIntent()?.ReservedItemId;
+            return _runItems.Where(item => item.IsOnGround && item.Id != reserved).ToArray();
+        }
+    }
 
     /// <summary>Persistence-only view containing inventory and room-local ground loot.</summary>
     public IReadOnlyCollection<RunItem> PersistedRunItems => _runItems.AsReadOnly();
@@ -1287,6 +1293,8 @@ public sealed partial class Run
 
     public void Abandon(DateTimeOffset endedAt)
     {
+        if (GetSpatialMerchantIntent() is not null)
+            throw new DomainException("Récupère d’abord le règlement en cours au Comptoir.");
         ResolveRun(RunOutcome.Abandon, endedAt);
     }
 
@@ -1591,6 +1599,8 @@ public sealed partial class Run
 
     public void ClearPendingRewardOffer()
     {
+        if (GetSpatialMerchantIntent() is not null)
+            throw new DomainException("Le règlement du Comptoir doit libérer sa propre réservation.");
         if (!HasPendingRewardOffer)
         {
             throw new DomainException("Run has no pending reward offer.");
@@ -2962,6 +2972,12 @@ public sealed partial class Run
                 || CurrentRoom.GetNode(nodeId).EventType != NodeEventType.Merchant)))
             throw new DomainException("La revente nécessite un marchand dans une traversée normale.");
 
+        SellHeldMerchantItem(id, expectedPrice);
+        return expectedPrice;
+    }
+
+    private RunItem SellHeldMerchantItem(RunItemId id, int expectedPrice)
+    {
         var item = RunItems.SingleOrDefault(item => item.Id == id);
         if (item is null || MerchantTrade.SalePrice(item) is not > 0)
             throw new DomainException("Cet objet ne peut plus être vendu.");
@@ -2971,7 +2987,7 @@ public sealed partial class Run
             throw new DomainException("Le prix de cet objet a changé.");
         item.ConsumeOne();
         if (item.Quantity == 0) _runItems.Remove(item);
-        return price;
+        return item;
     }
 
     /// <summary>"Loi des Poches Cousues" (law.poches-cousues) out-of-combat consumable bonus, in percent.</summary>

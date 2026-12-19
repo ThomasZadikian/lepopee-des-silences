@@ -23,21 +23,22 @@ public interface ISpatialRunPalierLayout
 }
 
 public sealed class SpatialRunHallNavigation(
-    ISpatialRunHallStore store, ISpatialHallPreviewLayout hall, ISpatialRunPalierLayout palier, TimeProvider time)
+    ISpatialRunHallStore store, ISpatialHallPreviewLayout hall, ISpatialRunPalierLayout palier, TimeProvider time,
+    ISpatialRunCombatTransaction transactions)
 {
     public Task<SpatialPreviewResult> OpenAsync(SpatialRunScope scope, CancellationToken cancellationToken) =>
-        UseAsync(scope, navigation => navigation.OpenBoundAsync(scope.OwnerId, scope.RoomId, cancellationToken), cancellationToken);
+        UseAsync(scope, navigation => navigation.OpenBoundAsync(scope.OwnerId, scope.RoomId, cancellationToken), false, cancellationToken);
 
     public Task<SpatialPreviewResult> ReadAsync(SpatialRunScope scope, CancellationToken cancellationToken) =>
-        UseAsync(scope, navigation => navigation.ReadAsync(scope.OwnerId, scope.RoomId, cancellationToken), cancellationToken);
+        UseAsync(scope, navigation => navigation.ReadAsync(scope.OwnerId, scope.RoomId, cancellationToken), false, cancellationToken);
 
     public Task<SpatialPreviewResult> MoveAsync(SpatialRunScope scope, SpatialPreviewOrder order, CancellationToken cancellationToken) =>
         order.RoomInstanceId != scope.RoomId
             ? Task.FromResult(new SpatialPreviewResult(SpatialPreviewStatus.BadRequest))
-            : UseAsync(scope, navigation => navigation.ExecuteAsync(scope.OwnerId, order, cancellationToken), cancellationToken);
+            : UseAsync(scope, navigation => navigation.ExecuteAsync(scope.OwnerId, order, cancellationToken), true, cancellationToken);
 
     private async Task<SpatialPreviewResult> UseAsync(SpatialRunScope scope,
-        Func<SpatialHallPreviewService, Task<SpatialPreviewResult>> action, CancellationToken cancellationToken)
+        Func<SpatialHallPreviewService, Task<SpatialPreviewResult>> action, bool movement, CancellationToken cancellationToken)
     {
         if (scope.OwnerId == Guid.Empty || scope.RunId == Guid.Empty || scope.RoomId == Guid.Empty)
             return new(SpatialPreviewStatus.NotFound);
@@ -50,16 +51,35 @@ public sealed class SpatialRunHallNavigation(
             _ => null,
         };
         if (key is null || selectedLayout is null)
-            return new(SpatialPreviewStatus.NotFound);
+            return await PendingMerchantNavigationAsync(scope, movement, cancellationToken);
 
         var navigation = new SpatialHallPreviewService(store.For(scope, key), selectedLayout, time);
         var result = await action(navigation);
-        if (result.Status == SpatialPreviewStatus.Busy && !await store.IsAvailableAsync(scope, cancellationToken, key))
-            return new(SpatialPreviewStatus.NotFound);
+        if (result.Status is SpatialPreviewStatus.Busy or SpatialPreviewStatus.NotFound
+            && !await store.IsAvailableAsync(scope, cancellationToken, key))
+            return await PendingMerchantNavigationAsync(scope, movement, cancellationToken);
 
         // The illustration-exploration demo owns its fictional brooch state.
         // Staying on the same navigation DTO does not expose a run interaction.
         return result;
     }
+    private async Task<SpatialPreviewResult> PendingMerchantNavigationAsync(
+        SpatialRunScope scope, bool movement, CancellationToken ct)
+    {
+        // Only a valid committed merchant reservation opens this trusted read fallback.
+        // Ordinary rewards/combat still block the room, and no movement/create write can run.
+        var reading = await transactions.ExecuteAsync(scope, (run, snapshot, _) =>
+        {
+            var result = run.GetSpatialMerchantIntent() is null || snapshot is null
+                ? new SpatialPreviewResult(SpatialPreviewStatus.NotFound)
+                : movement ? new SpatialPreviewResult(SpatialPreviewStatus.Busy)
+                : SpatialHallPreviewService.ReadSnapshot(snapshot, hall.Hall, time.GetUtcNow());
+            return Task.FromResult(new PendingMerchantNavigationReading(result));
+        }, ct);
+        return reading?.Result ?? new(SpatialPreviewStatus.NotFound);
+    }
+
+    private sealed record PendingMerchantNavigationReading(SpatialPreviewResult Result);
+
     private sealed record BoundRoomLayout(SpatialPreviewLayout Hall) : ISpatialHallPreviewLayout;
 }

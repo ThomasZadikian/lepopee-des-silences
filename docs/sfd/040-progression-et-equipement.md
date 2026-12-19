@@ -90,6 +90,22 @@ En traversée, **Équipe → Statistiques** affiche les caractéristiques qui se
 - Le serveur vérifie le propriétaire de l’offre, le solde de l’achat et la place en Besace. Un achat impossible laisse l’offre ouverte. L’offre en cours est reprise au rechargement. Si elle date d’avant le retrait du stock historique, les anciens articles à acheter sont masqués et leur sélection est refusée par le serveur ; on peut toujours quitter ou vendre. Un achat ou une vente réussi ne peut pas être répété dans la même pièce.
 - Pour vérifier le retrait du stock historique, ouvrir le Comptoir dans un Hall dont le Catalogue contient encore `reward.item.default`. Aucun article de cette table ne doit être proposé. Sans Reste de thé publié, vérifier que l’on peut toujours vendre un consommable admissible ou quitter sans transaction.
 
+### Exploration libre
+
+Dans le Hall libre, la carriole reste à l’entrée. On doit être arrivé à
+portée et en vue du Comptoir pour conclure un achat ou une vente. On peut
+s’en éloigner et revenir, sans réapprovisionnement et sans étape de carte.
+Le Reste de thé publié est un consommable rare à **350 Éclats du Palais**.
+L’échange est confirmé expressément, une fois par instance du Hall.
+
+Un solde insuffisant laisse la possibilité de retenter un **nouvel** achat
+plus tard. Si la réponse au paiement est incertaine, le jeu permet de
+vérifier le **même** échange après rechargement. Tant qu’il est en attente,
+on ne peut ni quitter la pièce, ni modifier la Besace, ni abandonner la
+traversée. L’objet n’apparaît qu’après confirmation. La vente et son crédit
+gardent les règles du Comptoir historique. Voir le
+[contrat de règlement spatial](../reference/architecture-c-hall.md#lot-18--le-comptoir-du-hall-en-exploration-libre).
+
 ## Vérification fonctionnelle
 
 - Comparer deux exemplaires pour un emplacement, lire les variations, annuler, vérifier que le personnage n’a pas changé, puis confirmer et recharger l’écran.

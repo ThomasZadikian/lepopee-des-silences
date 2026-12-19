@@ -172,6 +172,7 @@ export type RunDto = {
   currentRoom: RoomDto;
   rooms: RoomDto[];
   pendingRewardOfferId?: string | null;
+  spatialMerchantAttemptId?: string | null;
   activePalaceLaws: ActivePalaceLawDto[];
   inventoryItems: RunItemDto[];
   /** Run-bag capacity — distinct item slots (SFD "Système d'équipement et sac permanent" § 5). */
