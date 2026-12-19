@@ -34,7 +34,9 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
   let walls: ReturnType<typeof hangings> | undefined
   const cards: Sprite[] = []
   const residents: Job[] = []
-  const livingCards = new Set<Sprite>()
+  // The same non-disappearing mask applies to roaming actors and complete
+  // vignettes: several room plates contain their inhabitants in the artwork.
+  const scenePresence = new Set<Sprite>()
   const decor: Lamp[] = []
   const textures = new Map<string,Texture>()
   let handoff: Sprite | undefined
@@ -58,7 +60,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     for (const t of textures.values()) t.dispose()
     textures.clear()
     cards.length = residents.length = decor.length = 0
-    livingCards.clear()
+    scenePresence.clear()
     handoff = guestWalk = undefined
     children.length = 0
     signature = ''
@@ -133,7 +135,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
         const gestures = texture(patrol ? staff : mobile(name+'-gestes') ?? people, row*4, 'work'+who)
         const obj = card(walk,route!.x,who ? route!.end : route!.start,1.58)
         residents.push({card:obj,walk,gestures,role:who,row:patrol ? row : -1})
-        livingCards.add(obj)
+        scenePresence.add(obj)
       }
       job(feast ? palier ? 'messager' : 'serveuse' : role >= 0 ? 'rondes' : funeral ? 'domestique' : 'messager',0)
       if (intensity >= 2 && index >= 0) {
@@ -144,7 +146,10 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     if (index<0) {
       if (palier && opposite) {
         const clerk = prop(scribe,0,opposite.x,opposite.start,1.52)
-        if (clerk) clerk.name = 'full'
+        if (clerk) {
+          clerk.name = 'full'
+          scenePresence.add(clerk)
+        }
       }
       return
     }
@@ -153,6 +158,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     const station = opposite ? opposite.start+.35 : -3
     const sign = feast && !palier ? prop(reception,1,x,z,2.9) : prop(interiors,index+(palier ? 8 : 0),x,z,2.55)
     support = sign
+    if (sign) scenePresence.add(sign)
     if (sign && feast) {
       const samples = palier ? [[reception,5],[rites,12],[reception,6]] as const
         : [[reception,2],[reception,3],[reception,4]] as const
@@ -174,13 +180,14 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       const desk = palier || theme === 'oublie'
       const actor = prop(desk ? scribe : instrument ? violin : sheet,
         desk || instrument ? 0 : tile,x,station,1.7)
+      if (actor) scenePresence.add(actor)
       if (actor && desk && feast) actor.material.color.setHex(0xffc28e)
       if (actor && (desk || instrument || sheet === staff || sheet === people)) actor.name = desk || instrument ? 'full' : 'idle'
     }
     if (feast && !palier && intensity >= 3 && opposite) {
       const guest = prop(mobile('invitee-gestes'),8,x,(station+z)/2,1.68)
       if (guest) {
-        livingCards.add(guest)
+        scenePresence.add(guest)
         guest.name = 'guest'
         guestOrigin = guest.position.z
         guestWalk = texture(mobile('invitee') ?? people,0,'guest')
@@ -252,7 +259,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       }
       center.set(x, obj.position.y + obj.scale.y / 2, z).project(camera)
       const playerGap = Math.hypot(player.x - x, player.z - z)
-      if (livingCards.has(obj)) {
+      if (scenePresence.has(obj)) {
         // The HTML map owns selection. A short overlap is presentational only:
         // soften a resident in front of a marker, without breaking the choreography.
         let cover = Math.max(0, 1 - playerGap / 1.65)
@@ -273,7 +280,10 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
         })
       }
     }
-    for (const {parent,child} of children) if (!parent.visible) child.visible = false
+    for (const {parent,child} of children) {
+      if (!parent.visible) child.visible = false
+      else child.material.opacity = parent.material.opacity
+    }
     if (handoff && residents.some(r=>!r.card.visible)) handoff.visible = false
   }
   return { update, draw, dispose }

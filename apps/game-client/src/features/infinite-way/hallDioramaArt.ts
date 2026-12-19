@@ -5,6 +5,7 @@ import {
   PointsMaterial, PointLight, Path, RepeatWrapping, RGBAFormat, Sprite, SpriteMaterial, SRGBColorSpace, Shape, ShapeGeometry,
   TextureLoader, Vector3, type Camera, type Material, type Object3D, type Texture,
 } from 'three'
+import { HALL_MARBLE_TILE } from './hallFloorLayout'
 import floorUrl from '@/assets/hall-diorama/sol.webp'
 import farWallUrl from '@/assets/hall-diorama/fond.webp'
 import lateralWallUrl from '@/assets/hall-diorama/lateral.webp'
@@ -160,7 +161,7 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     // Repeat the existing marbling at the same scale; the centre rug stays single.
     const rugHalf = 1.03
     const rug = new PlaneGeometry(rugHalf * 2, depth)
-    const v = depth / 7
+    const v = depth / (10 * HALL_MARBLE_TILE)
     rug.setAttribute('uv', new Float32BufferAttribute([.353, v, .647, v, .353, 0, .647, 0], 2))
     const material = new MeshBasicMaterial({ map: floor, toneMapped: false })
     const rugMesh = mesh(island, rug, material, 0, .005, 0)
@@ -175,9 +176,9 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
       indices.push(first, first+2, first+1, first+1, first+2, first+3)
     }
     for (let edge = rugHalf, course = 0; edge < width / 2 - .001; course++) {
-      const end = Math.min(width / 2, edge + .70)
+      const end = Math.min(width / 2, edge + HALL_MARBLE_TILE)
       const u0 = course % 2 === 0 ? .1 : .2
-      const u1 = u0 + .10 * (end - edge) / .70
+      const u1 = u0 + .10 * (end - edge) / HALL_MARBLE_TILE
       addMarbleStrip(edge, end, u0, u1)
       addMarbleStrip(-end, -edge, u1, u0)
       edge = end

@@ -132,3 +132,28 @@ it('keeps actors and the dancer visible across an overlap while the camera turns
   }
   layer.dispose();
 });
+
+it('keeps the staffed vignette visible when a rotated camera aligns it with a node', () => {
+  const { scene, camera } = setup();
+  const layer = createPalaceLayer(scene, false, .045, () => {});
+  // Fixed physical reservations leave the vignette room on the ground.
+  // Align a marker with its centre through perspective, not by moving it.
+  layer.update(dto('bienveillant'), []);
+  const vignette = scene.children.find(obj => obj instanceof Sprite && obj.scale.y === 2.55) as Sprite;
+  expect(vignette).toBeDefined();
+  const {x,z} = vignette.position;
+  camera.position.set(x + 24, 10, z + 4);
+  camera.lookAt(x, 0, z);
+  camera.updateMatrixWorld();
+  const ratio = (10 - .595) / (10 - (.045 + 2.55 / 2));
+  const point = {x: x + 24 - 24 * ratio, z: z + 4 - 4 * ratio};
+  expect(Math.hypot(x - point.x, z - point.z)).toBeGreaterThan(1.76);
+  layer.update(dto('bienveillant'), [point]);
+  layer.draw(camera, .016, party, false);
+  const projectedVignette = scene.children.find(obj => obj instanceof Sprite && obj.scale.y === 2.55) as Sprite;
+  expect(projectedVignette).toBeDefined();
+  expect(projectedVignette.position.x).toBeCloseTo(x);
+  expect(projectedVignette.position.z).toBeCloseTo(z);
+  expect(projectedVignette.visible).toBe(true);
+  layer.dispose();
+});

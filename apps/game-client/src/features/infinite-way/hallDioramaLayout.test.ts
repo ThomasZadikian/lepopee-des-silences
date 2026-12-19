@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import palier from '../../assets/palier/implantation.json';
-import { hallFloorLayout } from './hallFloorLayout';
+import { hallFloorLayout, projectHallFloor } from './hallFloorLayout';
 import { EXPLORATION_ROOM_FOOTPRINT, HALL_DIORAMA_ENTRY, HALL_DIORAMA_EXIT, createHallDioramaCamera, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets, layoutHallDiorama, nocturneHallWideOrbit, placeHallDioramaCamera, projectHallDioramaPoint } from './hallDioramaLayout';
 
 it('keeps Hall side exit anchors independent from which alternatives are generated', () => {
@@ -18,6 +18,21 @@ it('keeps Hall side exit anchors independent from which alternatives are generat
 });
 
 describe('Hall diorama display coordinates', () => {
+  it('moves only the entry seal three marble tiles toward the threshold', () => {
+    const floor = hallFloorLayout([
+      { id: 'step', row: 0, lane: 3, type: 'Combat', parentNodeIds: [] },
+      { id: 'exit', row: 1, lane: 5, type: 'Exit', parentNodeIds: ['step'] },
+    ]);
+    const result = layoutHallDiorama(floor);
+    const start = result.find(point => point.id === 'start')!;
+    expect(start.z).toBeCloseTo(8.81);
+    expect(result.find(point => point.id === 'step')!.z).toBeCloseTo(4.26 * 20 / 14);
+    expect(result.at(-1)?.z).toBeCloseTo(HALL_DIORAMA_EXIT);
+    expect(projectHallFloor(floor[0]!, 1.5).y).toBeLessThan(96);
+    expect(floor[0]!.z).toBeGreaterThan(4.85);
+    expect(start.z + .95).toBeLessThan(EXPLORATION_ROOM_FOOTPRINT.depth / 2 - .22);
+  });
+
   it('keeps all lane positions on the island without changing nodes or connections', () => {
     const floor = hallFloorLayout([
       ...Array.from({ length: 5 }, (_, row) => [-1, 0, 1].map((lane, slot) => ({

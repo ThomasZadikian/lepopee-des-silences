@@ -1,6 +1,7 @@
 import type { NodeDto } from '../runs/types/runTypes';
 import { HALL_VANISHING_POINT } from './hallPerspective';
 
+export const HALL_MARBLE_TILE = .70;
 export const HALL_CAMERA = { height: 5.05, depth: 14.2, fov: 42 } as const;
 export const HALL_FLOOR_Y = .045; // just above the highest rug inlay
 export const HALL_STAIR_FOOT = -9.14;
@@ -27,7 +28,7 @@ export function hallFloorLayout(nodes: readonly Pick<NodeDto, 'id' | 'row' | 'la
     rows.set(n.row, row);
   }
   const last = Math.max(0, ...nodes.filter(n => n.type !== 'Exit').map(n => n.row));
-  const result: HallFloorPoint[] = [{ id: 'start', row: -1, x: 0, z: 4.85, parents: [], exit: false }];
+  const result: HallFloorPoint[] = [{ id: 'start', row: -1, x: 0, z: 5.10, parents: [], exit: false }];
   for (const [row, children] of [...rows.entries()].sort(([a], [b]) => a - b)) {
     const ordinary = children.filter(n => n.type !== 'Exit').sort((a, b) => a.lane - b.lane);
     const doors = children.filter(n => n.type === 'Exit').sort((a, b) => a.lane - b.lane);

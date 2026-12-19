@@ -1147,6 +1147,8 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
     grid-template-columns:clamp(170px,14vw,218px) minmax(0,1fr) clamp(186px,15vw,272px);
   }
   .nocturne-way.palace-sky > .board-layout { position:absolute; inset:0; grid-area:auto; z-index:0; }
+  /* The Hall renderer reads this on its first resize, while the map is still loading. */
+  .nocturne-way.palace-sky.hall-way .graph,
   .nocturne-way.palace-sky .graph[data-renderer="diorama"] { --full-map:1; }
   .nocturne-way.palace-sky .graph :deep(.rce-root--grey) { opacity:.32; }
   .nocturne-way.palace-sky .graph .view :deep(canvas) { filter:none; }

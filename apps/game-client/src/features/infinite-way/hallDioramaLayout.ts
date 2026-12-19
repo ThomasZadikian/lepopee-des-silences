@@ -1,5 +1,5 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
-import { type HallFloorPoint } from './hallFloorLayout';
+import { HALL_MARBLE_TILE, type HallFloorPoint } from './hallFloorLayout';
 import { hallSecondaryDoor } from './hallDecor';
 import { PALIER_FRAMING } from './palierDioramaLayout';
 
@@ -19,7 +19,8 @@ export const EXPLORATION_ROOM_FOOTPRINT = { width: 24, depth: 20 } as const;
 const widthRatio = EXPLORATION_ROOM_FOOTPRINT.width / 14;
 const depthRatio = EXPLORATION_ROOM_FOOTPRINT.depth / 14;
 const nearMarginOffset = (depthRatio - 1) * 1.75;
-export const HALL_DIORAMA_ENTRY = HALL_DIORAMA.entrance + nearMarginOffset;
+// Three courses toward the open threshold; the first playable rank stays put.
+export const HALL_DIORAMA_ENTRY = HALL_DIORAMA.entrance + nearMarginOffset + 3 * HALL_MARBLE_TILE;
 export const HALL_DIORAMA_EXIT = HALL_DIORAMA.stairFoot * depthRatio;
 export const HALL_SECONDARY_DOOR_THRESHOLD = -EXPLORATION_ROOM_FOOTPRINT.depth / 2 + 1.42;
 export interface HallDioramaOrbit {
@@ -58,7 +59,9 @@ export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, 
   // for the full play surface on narrow canvases. Free zoom still works.
   // Full-screen exploration reserves a safe area for the floating HUD.
   // Move the real camera so picking, sprites and DOM labels still share the same projection.
-  const wideDistance = panoramic && framing === 'nocturne' ? nocturneHallWideOrbit.zoom * Math.max(35.6, 12 + 48 / camera.aspect)
+  const entranceFacing = framing === 'nocturne' ? Math.max(0, Math.cos(yaw)) : 0;
+  const wideDistance = panoramic && framing === 'nocturne'
+    ? nocturneHallWideOrbit.zoom * Math.max(35.6, 12 + 48 / camera.aspect) * (1 + .06 * entranceFacing)
     : panoramic && framing === 'palier' ? Math.max(PALIER_FRAMING.distance, 80 / camera.aspect)
     : framing === 'palier' ? Math.max(PALIER_FRAMING.distance, 60 / camera.aspect)
     : framing === 'nocturne' ? Math.max(26.55 * (1 + .57 * (depthRatio - 1)), 63 / camera.aspect) : Math.max(37, 45 / camera.aspect);
@@ -66,11 +69,13 @@ export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, 
   const baseDistance = MathUtils.lerp(wideDistance, followDistance, followBlend);
   const distance = Math.max(MathUtils.lerp(10.7, 14.8, followBlend), baseDistance / MathUtils.clamp(zoom, .7, 2.55));
   const horizontal = distance * Math.cos(elevation);
+  // Keep the new threshold and the party’s feet clear of the lower HUD.
+  const entranceBias = (panoramic ? 2.06 : 1.55) * entranceFacing * (1 - followBlend);
   const pivot = { x: (framing === 'nocturne' ? (panoramic ? -1.02 : -.36) * (1 - followBlend) : 0) + .65 * (focus?.x ?? 0) * followBlend,
     z: (framing === 'palier' ? PALIER_FRAMING.cible[2]! * (1 - followBlend) : 0) + .73 * (focus?.z ?? 0) * followBlend };
   const y = MathUtils.lerp(framing === 'palier' ? PALIER_FRAMING.cible[1]! : framing === 'nocturne' ? (panoramic ? .51 : 1.23) : 1.1, .34, followBlend);
   camera.position.set(pivot.x + horizontal * Math.sin(yaw), y + distance * Math.sin(elevation), pivot.z + horizontal * Math.cos(yaw));
-  camera.lookAt(pivot.x, y, pivot.z);
+  camera.lookAt(pivot.x, y, pivot.z + entranceBias);
   camera.updateMatrixWorld();
 }
 
