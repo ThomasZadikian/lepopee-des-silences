@@ -163,10 +163,22 @@ sortant basé sur l’issue sont enregistrés ensemble dans PostgreSQL. Une
 l’engagement. Une annulation de la transaction ne laisse aucun de ces
 éléments publié séparément.
 
-Ce service **n’est pas encore accessible depuis le bouton Affronter**.
-Les commandes de tour, la reprise de l’écran tactique et le traitement de la
-récompense doivent d’abord passer par le même engagement. Les routes de
-combat historiques restent fermées au Hall spatial.
+## Lot 7 : jouer et retrouver les tours du Veilleur côté moteur
+
+Les techniques, la fin de tour, le changement de rang et la fuite passent
+par les mêmes règles que dans le combat historique. L’adaptateur spatial
+vérifie l’instance de salle et le propriétaire, le combat et l’engagement
+exacts, la révision de traversée et le héros qui a effectivement la main.
+La résolution, les ressources du groupe, le reçu et la récompense éventuelle
+sont écrits dans la même transaction. Une commande rejouée récupère l’état
+courant sans relancer les animations ni réattribuer la récompense.
+
+Après un rechargement, on retrouve le combat actif ou son issue ainsi que
+l’identité de l’offre de victoire encore en attente. L’offre et les Éclats
+proviennent de la résolution habituelle ; la fuite ne donne pas de butin.
+Le bouton **Affronter** reste désactivé : le transport de l’écran tactique,
+les objets utilisés en combat et le choix de la récompense doivent être
+raccordés avant d’ouvrir ce parcours. Les anciennes routes restent fermées.
 
 ## Suite et règles à préserver
 

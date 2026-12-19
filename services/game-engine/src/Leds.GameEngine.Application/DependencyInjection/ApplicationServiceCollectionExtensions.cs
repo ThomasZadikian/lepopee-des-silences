@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using FluentValidation;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Resolution;
@@ -38,6 +39,11 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<SpatialRunHallEncounterPreview>();
         services.AddScoped<ISpatialHallWatcherCombatPreparation, SpatialHallWatcherCombatPreparation>();
         services.AddScoped<SpatialRunHallCombatStart>();
+        services.AddScoped<SpatialRunHallCombatTurns>();
+        services.AddScoped<UseTacticalSkillCommandHandler>();
+        services.AddScoped<EndTacticalTurnCommandHandler>();
+        services.AddScoped<FleeSideBattleCommandHandler>();
+        services.AddScoped<MoveSideBattleRankCommandHandler>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));

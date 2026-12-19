@@ -55,6 +55,19 @@ public sealed class UseTacticalSkillCommandHandler
             ?? throw new NotFoundException("Run", request.RunId);
 
         var combat = run.RequireActiveTacticalCombat();
+        var (reward, logs, events) = await ExecuteAsync(run, combat, request, cancellationToken);
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, reward, cancellationToken);
+
+        return new TacticalCombatResponse(
+            RunDto.FromDomain(run),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
+            logs, events);
+    }
+
+    internal async Task<(RewardOffer? Reward, IReadOnlyCollection<CombatLogEntryDto> Logs,
+        IReadOnlyList<TacticalCombatEventDto> Events)> ExecuteAsync(Run run,
+        Domain.Combats.Tactical.TacticalCombat combat, UseTacticalSkillCommand request, CancellationToken cancellationToken)
+    {
 
         var actorId = combat.ActiveCombatantId
             ?? throw new DomainException("No combatant is currently active.");
@@ -261,8 +274,6 @@ public sealed class UseTacticalSkillCommandHandler
         CombatDamageRecorder.Record(combat, events);
         var rewardOffer = await SettleAsync(run, combat, cancellationToken);
 
-        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, rewardOffer, cancellationToken);
-
         var actionEntry = new CombatLogEntryDto(
             OccurredAtUtc: _clock.UtcNow.UtcDateTime,
             Type: "ActionAccepted",
@@ -271,11 +282,7 @@ public sealed class UseTacticalSkillCommandHandler
             SkillKey: skill.Key,
             TargetIds: [.. targets.Select(t => t.Id.Value)]);
 
-        return new TacticalCombatResponse(
-            RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
-            [actionEntry, .. logEntries],
-            events);
+        return (rewardOffer, [actionEntry, .. logEntries], events);
     }
 
     private void AppendMutualStrike(Domain.Combats.Tactical.TacticalCombat battle, Combatant actor,

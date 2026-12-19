@@ -28,12 +28,23 @@ public sealed class MoveSideBattleRankCommandHandler(
     public async Task<TacticalCombatResponse> Handle(
         MoveSideBattleRankCommand request, CancellationToken cancellationToken)
     {
-        if (!SideBattleRanks.TryParse(request.Rank, out var rank))
-            throw new ConflictException("Rang inconnu : avant, milieu ou arrière attendu.");
-
+        _ = ParseRank(request.Rank);
         var run = await runs.GetByIdAsync(new RunId(request.RunId), cancellationToken)
             ?? throw new NotFoundException("Run", request.RunId);
         var combat = run.RequireActiveTacticalCombat();
+        var (reward, logs, events) = await ExecuteAsync(run, combat, request, cancellationToken);
+        await runs.SaveTacticalOutcomeAsync(rewards, run, reward, cancellationToken);
+        return new TacticalCombatResponse(
+            RunDto.FromDomain(run),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
+            logs, events);
+    }
+
+    internal async Task<(Domain.Rewards.RewardOffer? Reward, IReadOnlyCollection<CombatLogEntryDto> Logs,
+        IReadOnlyList<TacticalCombatEventDto> Events)> ExecuteAsync(Run run,
+        Domain.Combats.Tactical.TacticalCombat combat, MoveSideBattleRankCommand request, CancellationToken cancellationToken)
+    {
+        var rank = ParseRank(request.Rank);
         var actor = combat.Allies.FirstOrDefault(ally => ally.Id.Value == request.ActorId);
 
         if (combat.ActiveCombatantId != request.ActorId || actor is null || actor.IsDefeated)
@@ -49,15 +60,14 @@ public sealed class MoveSideBattleRankCommandHandler(
         var now = clock.UtcNow;
         CombatDamageRecorder.Record(combat, following.Events);
         var reward = await resolution.ApplyOutcomeAsync(run, combat, now, cancellationToken);
-        await runs.SaveTacticalOutcomeAsync(rewards, run, reward, cancellationToken);
 
         var movement = new CombatLogEntryDto(now.UtcDateTime, "TacticalMove",
             $"{actor.DisplayName} change de rang.",
             request.ActorId, null, []);
-        return new TacticalCombatResponse(
-            RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
-            [movement, .. following.LogEntries],
+        return (reward, [movement, .. following.LogEntries],
             [TacticalCombatEventDto.Move(request.ActorId, actor.DisplayName, rank, previousRank), .. following.Events]);
     }
+    private static SideBattleRank ParseRank(string value) =>
+        SideBattleRanks.TryParse(value, out var rank) ? rank
+            : throw new ConflictException("Rang inconnu : avant, milieu ou arrière attendu.");
 }
