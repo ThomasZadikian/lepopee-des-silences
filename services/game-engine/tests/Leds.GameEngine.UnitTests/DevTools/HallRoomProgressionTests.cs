@@ -6,6 +6,7 @@ using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats.Resolution;
 using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Application.IntegrationEvents;
 using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
@@ -90,9 +91,13 @@ public sealed class HallRoomProgressionTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Scripted_defeat_leaves_the_party_at_one_hp_until_the_first_Palier_entry(bool savedHall)
+    [InlineData(false, HallCrackedTrayEffects.Help, 50)]
+    [InlineData(true, HallCrackedTrayEffects.Watch, 25)]
+    [InlineData(true, HallCrackedTrayEffects.Report, 0)]
+    [InlineData(false, "ask", 0)]
+    [InlineData(false, null, 0)]
+    public async Task Scripted_defeat_leaves_the_party_at_one_hp_until_the_first_Palier_entry(
+        bool savedHall, string? encounterMarker, int expectedCredit)
     {
         const string palierKey = "room.palier";
         var palier = Hall with
@@ -114,7 +119,9 @@ public sealed class HallRoomProgressionTests
         var law = new Mock<IAmbientPalaceLawPromulgator>();
         law.Setup(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
-        var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law.Object);
+        if (encounterMarker is not null) run.AddMemoryFragment(encounterMarker);
+        var outbox = new Mock<IOutboxWriter>();
+        var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law.Object, outbox: outbox.Object);
 
         var members = new[]
         {
@@ -151,6 +158,7 @@ public sealed class HallRoomProgressionTests
         run.HasPendingRewardOffer.Should().BeFalse();
         var wrong = () => handler.Handle(new ConfirmRoomExitCommand(run.Id.Value, exit.Value, Guid.NewGuid()), CancellationToken.None);
         await wrong.Should().ThrowAsync<DomainException>();
+        outbox.VerifyNoOtherCalls();
         run.CurrentRoomIndex.Should().Be(0);
         members.Should().OnlyContain(member => member.CurrentVitality == 1);
 
@@ -171,6 +179,10 @@ public sealed class HallRoomProgressionTests
         replay.Run.CurrentRoom.Id.Should().Be(first.Run.CurrentRoom.Id);
         run.PlayerState.CurrentVitality.Should().Be(run.PlayerState.MaxVitality - 10);
         run.HasPendingRewardOffer.Should().BeFalse();
+        if (expectedCredit == 0) outbox.VerifyNoOtherCalls();
+        else outbox.Verify(writer => writer.WriteAsync(
+            new ServantPalierPalaceShardsIntegrationEvent(run.Id.Value, run.PlayerId, expectedCredit),
+            It.IsAny<CancellationToken>()), Times.Once);
         law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()),
             Times.Once());
     }
@@ -287,12 +299,17 @@ public sealed class HallRoomProgressionTests
         var repository = new StubRunRepository();
         await repository.AddAsync(run, CancellationToken.None);
         var law = Mock.Of<IAmbientPalaceLawPromulgator>();
+        var outbox = new Mock<IOutboxWriter>();
+        // Mimic a historical Palier crossing with no settlement marker; a later Hall
+        // still may not grant the new reward even if its event was selected.
+        run.AddMemoryFragment(HallCrackedTrayEffects.Help);
         var result = devTools
             ? (await new DevToolsRunDebugService(repository, generator, catalog, Mock.Of<ICombatResolutionService>(),
                 Mock.Of<IRewardOfferRepository>(), Mock.Of<ISender>(), law).AdvanceRoomAsync(run.Id.Value)).Run
-            : (await new ConfirmRoomExitCommandHandler(repository, generator, catalog, law)
+            : (await new ConfirmRoomExitCommandHandler(repository, generator, catalog, law, outbox: outbox.Object)
                 .Handle(new ConfirmRoomExitCommand(run.Id.Value, exit.Id.Value), CancellationToken.None)).Run;
 
+        outbox.VerifyNoOtherCalls();
         result.CurrentRoom.CatalogRoomKey.Should().Be(Room.PalierCatalogKey);
         result.CurrentRoomNumber.Should().Be(hallDepth + 2);
         run.PlayerState.CurrentVitality.Should().Be(hp, "revisiting the Palier must not replay the first arrival heal");

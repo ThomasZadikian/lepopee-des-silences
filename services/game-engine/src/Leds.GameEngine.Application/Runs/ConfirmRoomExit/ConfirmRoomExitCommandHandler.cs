@@ -2,6 +2,7 @@ using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Common.Exceptions;
+using Leds.GameEngine.Application.Events;
 using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs.ChangeRunEquipment;
@@ -29,6 +30,7 @@ public sealed class ConfirmRoomExitCommandHandler
     private readonly ICatalogContentGateway _catalogContentGateway;
     private readonly IAmbientPalaceLawPromulgator _palaceLawPromulgator;
     private readonly HallExitGuardEncounter? _hallGuard;
+    private readonly IOutboxWriter? _outbox;
 
     public ConfirmRoomExitCommandHandler(
         IRunRepository runRepository,
@@ -36,13 +38,15 @@ public sealed class ConfirmRoomExitCommandHandler
         ICatalogContentGateway catalogContentGateway,
         IAmbientPalaceLawPromulgator palaceLawPromulgator,
         IClock? clock = null,
-        HallExitGuardEncounter? hallGuard = null)
+        HallExitGuardEncounter? hallGuard = null,
+        IOutboxWriter? outbox = null)
     {
         _runRepository = runRepository;
         _runGenerator = runGenerator;
         _catalogContentGateway = catalogContentGateway;
         _palaceLawPromulgator = palaceLawPromulgator;
         _hallGuard = hallGuard;
+        _outbox = outbox;
     }
 
     public async Task<ConfirmRoomExitResponse> Handle(
@@ -110,6 +114,7 @@ public sealed class ConfirmRoomExitCommandHandler
                     new RunItemOrigin(RunItemOriginKind.Exploration, hall.DisplayName));
         }
 
+        await ServantRelationship.StagePassageAsync(_outbox, run, leftRoom, nextRoom, cancellationToken);
         run.CaptureRoomEntryState();
         await _runRepository.UpdateAsync(run, cancellationToken);
 

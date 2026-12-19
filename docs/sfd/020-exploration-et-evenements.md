@@ -27,7 +27,18 @@ La **Halte du seuil** est un feu de camp cliquable à droite de la porte, visibl
 
 ### Le plateau fêlé
 
-Dans le premier Hall d’une nouvelle traversée normale, un emplacement de l’étape 2 ou 3 accueille une rencontre sans combat. L’événement occupe un nœud existant et ne crée ni lien ni salle. À un nœud direct de la servante et tant que son médaillon est accessible, l’assiette tombe, puis la servante s’agenouille et dissimule le billet, en boucle. Les animations désactivées gardent la figurine immobile. À l’engagement, un panneau sur la droite présente son portrait et quatre choix provisoires. Fermer ou recharger ne choisit pas à la place du joueur. Le moteur enregistre le choix et la traversée reprend après le panneau de résultat ; aucun gain, fil futur ni modification de l’IA du Majordome n’est appliqué par ce prototype.
+Dans le premier Hall d’une nouvelle traversée normale, un emplacement de l’étape 2 ou 3 accueille une rencontre sans combat. L’événement occupe un nœud existant et ne crée ni lien ni salle. À un nœud direct de la servante et tant que son médaillon est accessible, l’assiette tombe, puis la servante s’agenouille et dissimule l’enveloppe, en boucle. Les animations désactivées gardent la figurine immobile. À l’engagement, un panneau sur la droite présente son portrait et les choix. Un rechargement reprend la scène ou son résultat sans réappliquer une conséquence.
+
+| Choix | Traversée en cours | Compte |
+|---|---|---|
+| Aider discrètement | +2 % de dégâts infligés par le groupe, sans cumul, hors duel écrit de Him’Lit | 50 éclats réservés et souvenir de l’aide |
+| La regarder sans rien dire | Indice révélé : −50 % sur les dégâts infligés à l’équipe par le **Majordome** lors d’un seul affrontement contre lui. Ni ses escortes ni les combats ordinaires ne déclenchent ce bonus | 25 éclats réservés, aucune trace relationnelle |
+| Prévenir le Majordome | Il s’approche dans le diorama, échange provisoire, puis la servante se dissipe. Un Porteur de Plateau passe sa première action lors du prochain affrontement contre le Majordome | Souvenir du signalement, pas d’éclats |
+| Ignorer la rencontre | Aucune conséquence | Aucune |
+
+Les 50 ou 25 Éclats du Palais sont crédités **une fois**, lors du premier passage effectif du Hall vers le Palier, pas à l’ouverture de la rencontre, à une sortie latérale, au rechargement ni à l’abandon. Les bénéfices non consommés visant le Majordome expirent en fin de traversée. Aide et signalement restent des faits durables distincts ; les anciens choix d’aide ou de signalement identifiables rejoignent le compte lors d’une nouvelle traversée normale, sans crédit rétroactif, et sont présentés sans fausse date de choix.
+
+**Journal → Relations** donne accès aux visages et faits connus, y compris sans le Carnet de bord. Le résumé d’attitude dépend des faits, mais n’efface aucune ancienne décision et ne sert pas de jauge de réputation.
 
 ### Trésors facultatifs du Palais
 

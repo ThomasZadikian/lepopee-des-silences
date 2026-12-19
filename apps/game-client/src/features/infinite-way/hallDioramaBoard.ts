@@ -460,7 +460,8 @@ export function createHallDioramaBoard(
   function tick(now: number) {
     frame = 0;
     try { draw(now); } catch { retireRenderer(); return; }
-    if (active && state?.motion && !document.hidden) frame = requestAnimationFrame(tick);
+    if (active && (state?.motion || state?.servant?.cue === 'arrival' || state?.servant?.cue === 'vanish')
+      && !document.hidden) frame = requestAnimationFrame(tick);
   }
   function redraw() {
     if (active && !frame && !document.hidden) frame = requestAnimationFrame(tick);

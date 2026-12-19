@@ -23,7 +23,7 @@ const node = {
   parentNodeIds: [], state: 'Available', isBoss: false, isInitial: true, hasChosenEventOption: false,
 };
 
-export async function palaceFixture(page, { room, resumeCombat = false, noWebGL = false, ambience, denseHall = false, ambienceAfterChoice, servant = false }) {
+export async function palaceFixture(page, { room, resumeCombat = false, noWebGL = false, ambience, denseHall = false, ambienceAfterChoice, servant = false, servantHistory = [] }) {
   const [name, roomKey, enemy, depth] = rooms[room];
   const runId = `fixture-${room}`;
   const combatId = `combat-${room}`;
@@ -33,14 +33,33 @@ export async function palaceFixture(page, { room, resumeCombat = false, noWebGL 
   let servantChoice;
   const servantId = 'cracked-tray';
   const servantProfile = 'event.hall.cracked-tray';
+  function servantBenefits() {
+    return servantChoice ? {
+      deferredShards: servantChoice === 'help' ? 50 : servantChoice === 'watch' ? 25 : 0,
+      bonusDamagePercent: servantChoice === 'help' ? 2 : 0,
+      butlerProtectionPending: servantChoice === 'watch',
+      escortFavorPending: servantChoice === 'report',
+    } : null;
+  }
+  function servantDialogue() {
+    if (servantChoice === 'report') return [{ speaker: 'Le Majordome', text: 'PLACEHOLDER · le Majordome' },
+      { speaker: 'La servante', text: 'PLACEHOLDER · la servante' }];
+    if (servantChoice === 'watch') return [{ speaker: 'La servante', text:
+      'Le Majordome et ses satanées politesses. Et dire qu’il suffit de les lui rendre pour ne pas subir ses frappes entièrement.' }];
+    return [{ speaker: 'La servante', text: servantChoice ? 'PLACEHOLDER · réponse' : 'Vous avez entendu le plateau. Vous n’avez pas vu l’enveloppe. D’accord ?' }];
+  }
   function servantOutcome() {
     return { nodeId: servantId, eventTypes: ['Memory'], primaryEventType: 'Memory',
       resolutionKind: 'NarrativeFragmentRevealed', riskLevel: 0, rewardProfile: servantProfile,
       title: 'Le plateau fêlé', description: servantChoice ? 'Choix enregistré.' : 'Une rencontre sans combat.',
       requiresPlayerChoice: !servantChoice,
-      choices: servantChoice ? [] : [['help','L’aider à ramasser'], ['ask','Lui demander conseil'],
-        ['report','Prévenir le Majordome'], ['pass','Poursuivre']].map(([id,label]) => ({ id, label, description:'PLACEHOLDER' })),
-      narrativeFragments:[{ speaker: 'La servante', text: servantChoice ? 'PLACEHOLDER · réponse' : 'PLACEHOLDER · ouverture' }] };
+      choices: servantChoice ? [] : [
+        ['help','L’aider discrètement','50 éclats au Palier · +2 % de dégâts dès maintenant'],
+        ['watch','La regarder sans rien dire','25 éclats au Palier · Indice sur le Majordome'],
+        ['report','Prévenir le Majordome','Faveur au prochain affrontement contre le Majordome'],
+        ['pass','Ignorer la rencontre','Continuer sans gain ni souvenir'],
+      ].map(([id,label,description]) => ({ id, label, description })),
+      narrativeFragments: servantDialogue() };
   }
   const requests = [];
   const pageErrors = [];
@@ -143,6 +162,7 @@ export async function palaceFixture(page, { room, resumeCombat = false, noWebGL 
     }
     return {
       ambience, revision: 1, hallCrackedTrayOutcome: servant && phase === 'resolved' ? servantOutcome() : null,
+      hallCrackedTrayBenefits: servant ? servantBenefits() : null,
       id: runId, playerId: 'player-fixture', seed: 'stable-fixture', generatorVersion: 'fixture', markovMatrixVersion: 'fixture',
       status: 'Active', mode: 'Normal', activeCombatId: phase === 'combat' ? combatId : null,
       currentDepth: depth, currentRoomIndex: depth, currentRoomNumber: depth + 1, currentRoom, rooms: [currentRoom],
@@ -170,7 +190,8 @@ export async function palaceFixture(page, { room, resumeCombat = false, noWebGL 
       accessToken: 'local-fixture-token', accessTokenExpiresAtUtc: future() });
     if (path === '/api/v2/account/me') return reply({ accountId: 'fixture', role: 'Player', displayName: 'Fixture', characters: [] });
     if (path.endsWith('/profile')) return reply({ playerId: 'player-fixture', characters: [], inventory: [],
-      progression: { palaceShardCount: 0 } });
+      progression: { palaceShardCount: 0, palaceRelationshipHistory: [...servantHistory, ...(['help', 'report'].includes(servantChoice)
+        ? [{ npcKey: 'servant', choice: servantChoice, occurredAtUtc: '2026-12-19T13:00:00Z', runId }] : [])] } });
     if (path === '/api/v2/emotional-registers') return reply({ version: 'fixture', definitions: [
       { ...definition('Neutral', 'Neutre'), incomingAffinities: [{ incomingRegister: 'Neutral', outcome: 'Neutral', multiplier: 1 }] },
     ] });

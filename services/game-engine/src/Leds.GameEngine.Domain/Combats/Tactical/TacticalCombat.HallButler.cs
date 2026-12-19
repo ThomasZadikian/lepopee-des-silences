@@ -95,5 +95,5 @@ public sealed partial class TacticalCombat
     }
 
     public decimal ButlerDamageMultiplier(Combatant source, Combatant target) =>
-        ButlerOutgoingMultiplier(source) * ButlerIncomingMultiplier(target);
+        ButlerOutgoingMultiplier(source) * ButlerIncomingMultiplier(target) * HallCrackedTrayDamageMultiplier(source, target);
 }

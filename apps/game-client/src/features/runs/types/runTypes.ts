@@ -129,9 +129,17 @@ export type RoomDto = {
   hallTreasures?: HallTreasureDto[];
 };
 
+export type HallCrackedTrayBenefits = {
+  deferredShards: number;
+  bonusDamagePercent: number;
+  butlerProtectionPending: boolean;
+  escortFavorPending: boolean;
+};
+
 export type RunDto = {
   revision?: number;
   hallCrackedTrayOutcome?: ResolvedNodeEventOutcomeDto | null;
+  hallCrackedTrayBenefits?: HallCrackedTrayBenefits | null;
   ambience?: import('../../infinite-way/palace/palaceLife').PalaceView | null;
   id: string;
   playerId: string;

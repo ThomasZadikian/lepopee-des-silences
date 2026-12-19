@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Leds.Player.Application.Abstractions;
 using Leds.Player.Application.Internal.ConsumeRunOutcome;
+using Leds.Player.Application.Players;
 using Leds.Player.Domain.Players;
 using Moq;
 
@@ -51,6 +52,61 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
     }
 
     [Fact]
+    public async Task ServantFactsProjectBothChoicesByOccurrenceAndRejectInvalidChoices()
+    {
+        var profile = PlayerProfile.Create("Test Player", DateTimeOffset.UtcNow);
+        _profileRepository.Setup(r => r.GetByIdAsync(profile.Id, It.IsAny<CancellationToken>())).ReturnsAsync(profile);
+        var runId = Guid.NewGuid();
+        var reportTime = DateTimeOffset.UtcNow;
+        var helpTime = reportTime.AddHours(-1);
+
+        async Task<ConsumeRunOutcomeResponse> Deliver(string choice, DateTimeOffset occurredAtUtc)
+        {
+            var payload = System.Text.Json.JsonSerializer.Serialize(new
+                { PlayerId = profile.Id.Value, RunId = runId, Choice = choice, OccurredAtUtc = occurredAtUtc });
+            return await _handler.Handle(new ConsumeRunOutcomeCommand(Guid.NewGuid(),
+                "ServantRelationshipFactIntegrationEvent", "v1", DateTime.UtcNow, payload), default);
+        }
+
+        // Even when the help projection arrives late and its envelope is sent twice,
+        // report is still the latest attitude; no overwriting or fabricated currency.
+        (await Deliver("report", reportTime)).Processed.Should().BeTrue();
+        (await Deliver("help", helpTime)).Processed.Should().BeTrue();
+        (await Deliver("help", helpTime)).Processed.Should().BeTrue();
+        (await Deliver("ask", reportTime.AddMinutes(1))).Processed.Should().BeFalse();
+        profile.Progression.PalaceShardCount.Should().Be(0);
+        PlayerProfileDto.FromDomain(profile).Progression.PalaceRelationshipHistory.Should().Equal(
+            new PalaceRelationshipFact("servant", "help", helpTime, runId),
+            new PalaceRelationshipFact("servant", "report", reportTime, runId));
+        _profileRepository.Verify(r => r.SaveAsync(profile, It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task HistoricalServantFactUsesOnlyRunChronologyAndCannotPayOrDuplicate()
+    {
+        var profile = PlayerProfile.Create("Test Player", DateTimeOffset.UtcNow);
+        _profileRepository.Setup(r => r.GetByIdAsync(profile.Id, It.IsAny<CancellationToken>())).ReturnsAsync(profile);
+        var runId = Guid.NewGuid();
+        var legacyNodeId = Guid.NewGuid();
+        var started = DateTimeOffset.UtcNow.AddDays(-20);
+        var payload = System.Text.Json.JsonSerializer.Serialize(new
+            { PlayerId = profile.Id.Value, RunId = runId, Choice = "help", LegacyNodeId = legacyNodeId, SourceRunStartedAtUtc = started });
+        var command = new ConsumeRunOutcomeCommand(legacyNodeId, "ServantRelationshipFactIntegrationEvent", "v1",
+            DateTime.UtcNow, payload);
+
+        (await _handler.Handle(command with { EventId = Guid.NewGuid() }, default)).Processed.Should().BeFalse();
+        (await _handler.Handle(command, default)).Processed.Should().BeTrue();
+        (await _handler.Handle(command, default)).Processed.Should().BeTrue();
+
+        profile.Progression.PalaceShardCount.Should().Be(0);
+        var projection = PlayerProfileDto.FromDomain(profile);
+        projection.Progression.PalaceRelationshipHistory.Should().Equal(
+            new PalaceRelationshipFact("servant", "help", OccurredAtUtc: null, runId, "historical", started));
+        projection.PermanentUnlocks.Should().BeEmpty();
+        _profileRepository.Verify(r => r.SaveAsync(profile, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnIdempotentResponse_WhenEventAlreadyProcessed()
     {
         var command = new ConsumeRunOutcomeCommand(
@@ -77,6 +133,8 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
     [InlineData("CombatVictoryPalaceShardsIntegrationEvent", "CombatId", 30)]
     [InlineData("MerchantSalePalaceShardsIntegrationEvent", "OfferId", 30)]
     [InlineData("HallTreasurePalaceShardsIntegrationEvent", "NodeId", 15)]
+    [InlineData("ServantPalierPalaceShardsIntegrationEvent", "RunId", 25)]
+    [InlineData("ServantPalierPalaceShardsIntegrationEvent", "RunId", 50)]
     public async Task PalaceShardCreditIsAppliedExactlyOnceWithoutChangingRunCounters(string eventType, string idField, int amount)
     {
         var profile = PlayerProfile.Create("Test Player", DateTimeOffset.UtcNow);

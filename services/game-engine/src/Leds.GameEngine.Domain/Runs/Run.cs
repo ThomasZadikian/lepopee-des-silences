@@ -1397,6 +1397,11 @@ public sealed class Run
         ActiveCombatId = combat.Id;
         _activeTacticalCombat = combat;
         combat.BindHallSconces(CurrentRoom);
+        // The combat and these receipts are stored together on this aggregate.
+        if (combat.HallCrackedTrayWatchApplied && !MemoryFragments.Contains(HallCrackedTrayEffects.WatchConsumed))
+            AddMemoryFragment(HallCrackedTrayEffects.WatchConsumed);
+        if (combat.HallCrackedTrayReportApplied && !MemoryFragments.Contains(HallCrackedTrayEffects.ReportConsumed))
+            AddMemoryFragment(HallCrackedTrayEffects.ReportConsumed);
     }
 
     /// <summary>

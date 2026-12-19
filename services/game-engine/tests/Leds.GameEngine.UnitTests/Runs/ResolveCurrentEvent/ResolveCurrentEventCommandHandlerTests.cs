@@ -100,7 +100,7 @@ public sealed class ResolveCurrentEventCommandHandlerTests
     }
 
     [Fact]
-    public async Task CrackedTrayUsesNativeResolveChoiceAndProgressWithoutRewards()
+    public async Task CrackedTrayRecordsDeferredBenefitsThroughNativeResolveChoiceAndProgress()
     {
         var node = MapNode.Create(NodeEventType.Memory, 0, HallCrackedTray.NodeKey, 0, 0, []);
         var next = MapNode.Create(NodeEventType.Combat, 0, "combat-common", 1, 0, [node.Id]);
@@ -133,6 +133,14 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         answered.Run.HallCrackedTrayOutcome!.RequiresPlayerChoice.Should().BeFalse();
         RunDto.FromDomain(run).HallCrackedTrayOutcome!.NarrativeFragments.Should().Equal(answered.Result.NarrativeFragments);
         answered.Run.InventoryItems.Should().BeEmpty();
+        answered.Run.PendingRewardOfferId.Should().BeNull();
+        run.MemoryFragments.Should().ContainSingle(marker => marker == HallCrackedTrayEffects.Help);
+        answered.Run.HallCrackedTrayBenefits.Should().Be(
+            new HallCrackedTrayBenefitsDto(50, 2, ButlerProtectionPending: false, EscortFavorPending: false));
+        var repeat = () => choose.Handle(new ChooseCurrentEventOptionCommand(run.Id.Value, "help"), CancellationToken.None);
+        await repeat.Should().ThrowAsync<Leds.GameEngine.Domain.Common.DomainException>()
+            .WithMessage("*already been resolved*");
+        run.MemoryFragments.Should().ContainSingle(marker => marker == HallCrackedTrayEffects.Help);
 
         var continued = await advance();
         continued.Run.HallCrackedTrayOutcome.Should().BeNull();

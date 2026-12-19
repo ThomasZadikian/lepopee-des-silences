@@ -5,8 +5,9 @@ import eliseGuest from '../../assets/hall-pixel/elise-guest.webp';
 import { battleFigureFor } from '../side-battle/battleArtRegistry';
 import CharacterSpriteFrame from '../side-battle/CharacterSpriteFrame.vue';
 import { characterAtlas, spriteBody, spriteFoot } from '../side-battle/characterSprites';
-import { HALL_SERVANT_PROFILE, hallServantCue } from './hallServant';
+import { HALL_SERVANT_PROFILE, hallServantCue, type HallServantReportStage } from './hallServant';
 import servantAtlas from './servant/servante-poses.webp';
+import butlerAtlas from '../../assets/hall-pixel/majordome.webp';
 import { projectHallPorteur } from './hallPorteur';
 import { asSvgPath, profileDesigns } from '../side-battle/figureProfiles';
 import ItemRarityLabel from '../../shared/components/ItemRarityLabel.vue';
@@ -39,7 +40,7 @@ import unlitView from '../../assets/horizons/hall-eteint.webp';
 import palierView from '../../assets/horizons/palier.webp';
 
 const horizons = { hall: hallView, 'hall-eteint': unlitView, palier: palierView };
-const props = withDefaults(defineProps<{ ambience?: import("./palace/palaceLife").PalaceView | null; room: RoomDto; previousView?: keyof typeof horizons; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[]; nocturne?: boolean; servantEventOpen?: boolean }>(), { showMenuControls: true });
+const props = withDefaults(defineProps<{ ambience?: import("./palace/palaceLife").PalaceView | null; room: RoomDto; previousView?: keyof typeof horizons; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[]; nocturne?: boolean; servantEventOpen?: boolean; servantReportStage?: HallServantReportStage }>(), { showMenuControls: true });
 const emit = defineEmits<{ mapPresented: [roomId: string]; enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: []; claimTreasure: [nodeId: string]; inspectHero: [memberId: string, event: MouseEvent] }>();
 const merchantCart = ref<InstanceType<typeof EntranceMerchantCart>>();
 const labels: Record<string, [string, string, string]> = {
@@ -261,7 +262,7 @@ const servantMarker = computed(() => {
   if (!isHall.value) return undefined;
   const node = props.room.nodes.find(candidate => candidate.rewardProfile === HALL_SERVANT_PROFILE);
   if (!node) return undefined;
-  const cue = props.servantEventOpen && current.value === node.id ? 'dialogue'
+  const cue = props.servantEventOpen && current.value === node.id ? props.servantReportStage ?? 'dialogue'
     : hallServantCue(node, current.value, reachable.value.has(node.id), props.busy || !!advance.value, motion.value);
   return cue === 'offstage' ? undefined : { id: node.id, cue };
 });
@@ -756,6 +757,9 @@ onBeforeUnmount(() => {
             :class="{ 'hall-servant-marker--flat': renderer === 'flat' }" aria-hidden="true"
             :style="{ '--servant-sheet': `url(${servantAtlas})`, '--servant-scale': point.miniatureScale ?? 1 }">
             <i/><b v-if="renderer === 'flat' && servantMarker.cue === 'loop'"/>
+            <span v-if="renderer === 'flat' && ['arrival','exchange','vanish','done'].includes(servantMarker.cue)"
+              class="hall-servant-butler" :style="{ '--butler-sheet': `url(${butlerAtlas})` }"/>
+            <span v-if="renderer === 'flat' && servantMarker.cue === 'vanish'" class="hall-servant-ash"/>
           </span>
           <HallCampMarker v-if="(isHall || isPalier) && point.node?.type === 'Rest' && renderer === 'flat'"
             :motion="motion && !busy" :style="{ '--camp-scale': point.miniatureScale ?? 1 }" />
@@ -932,11 +936,23 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .hall-servant-marker{position:absolute;width:0;height:0;pointer-events:none}
 .hall-servant-marker--flat i{display:block;position:absolute;left:0;bottom:calc(-7px * var(--servant-scale));transform:translateX(-50%);
   width:calc(65px * var(--servant-scale));aspect-ratio:1;background:var(--servant-sheet) 0 0/200% 200%;image-rendering:pixelated}
-.hall-servant-marker--flat[data-hall-servant="dialogue"] i{background-position:100% 100%}
+.hall-servant-marker--flat:is([data-hall-servant="dialogue"],[data-hall-servant="arrival"],[data-hall-servant="exchange"],[data-hall-servant="vanish"]) i{background-position:100% 100%}
 .hall-servant-marker--flat[data-hall-servant="loop"] i{animation:servant-pose 4.8s steps(1,end) infinite}
 .hall-servant-marker--flat b{position:absolute;left:calc(12px * var(--servant-scale));bottom:0;width:calc(7px * var(--servant-scale));
   height:calc(3px * var(--servant-scale));border:1px solid #e8ddc5;border-radius:50%;background:#aab1bf;
   animation:servant-plate 4.8s linear infinite}
+.hall-servant-marker--flat[data-hall-servant="vanish"] i{animation:servant-dissolve .9s ease forwards}
+.hall-servant-marker--flat[data-hall-servant="done"] i{display:none}
+.hall-servant-butler{position:absolute;left:9px;bottom:-6px;width:62px;height:47px;background:var(--butler-sheet) 0 0/400% 400%;image-rendering:pixelated}
+.hall-servant-marker[data-hall-servant="arrival"] .hall-servant-butler{animation:servant-approach 1.45s ease both}
+.hall-servant-ash{position:absolute;bottom:2px;left:-18px;width:36px;height:48px;
+  background:radial-gradient(circle at 23% 69%,#08070d 0 2px,transparent 3px),radial-gradient(circle at 65% 80%,#140d1b 0 2px,transparent 3px),
+  radial-gradient(circle at 42% 52%,#0a080e 0 2px,transparent 4px),radial-gradient(circle at 71% 28%,#100c17 0 2px,transparent 3px),
+  radial-gradient(circle at 30% 25%,#110e18 0 2px,transparent 3px),radial-gradient(circle at 16% 42%,#0a080f 0 2px,transparent 3px);
+  animation:servant-ash .9s ease-out both}
+@keyframes servant-approach{from{transform:translate(55px,-42px) scale(.8);opacity:0}to{transform:none;opacity:1}}
+@keyframes servant-dissolve{to{opacity:0}}
+@keyframes servant-ash{0%{opacity:0;transform:scale(.6)}32%{opacity:1}100%{opacity:0;transform:translateY(-21px) scale(1.5)}}
 @keyframes servant-pose{0%,100%{background-position:0 0}24%{background-position:100% 0}
   51%{background-position:0 100%}71%{background-position:0 0}}
 @keyframes servant-plate{0%,14%,52%,100%{opacity:0;transform:translateY(-21px)}

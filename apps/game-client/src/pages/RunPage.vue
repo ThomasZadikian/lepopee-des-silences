@@ -38,8 +38,10 @@ import NocturneRunDock from '../features/infinite-way/NocturneRunDock.vue';
 import { runInspectionHero } from '../features/runs/runInspectionHero';
 import { usePalaceHorizon } from '../features/infinite-way/palaceHorizon';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
-import { HALL_SERVANT_PROFILE } from '../features/infinite-way/hallServant';
+import { HALL_SERVANT_PROFILE, type HallServantReportStage } from '../features/infinite-way/hallServant';
 import HallServantEvent from '../features/infinite-way/servant/HallServantEvent.vue';
+import PalaceRelationshipsPanel from '../features/infinite-way/servant/PalaceRelationshipsPanel.vue';
+import { servantRelationship } from '../features/infinite-way/servant/palaceRelationships';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
 import { resolveRoomClimateDisplay, type RoomClimateDisplay } from '../features/room-climate/roomClimateDisplay';
@@ -444,7 +446,7 @@ const chapters = {
   party: { label: 'Équipe', title: 'Vestiaire', pages: ['party', 'statistiques', 'equipement', 'talents'] },
   besace: { label: 'Besace', title: 'La Besace', pages: ['besace'] },
   laws: { label: 'Lois', title: 'Lois du Palais', pages: ['laws'] },
-  journal: { label: 'Journal', title: 'Journal', pages: ['journal', 'aide'] },
+  journal: { label: 'Journal', title: 'Journal', pages: ['journal', 'relations', 'aide'] },
   pause: { label: 'Pause', title: 'Traversée', pages: ['pause', 'options'] },
 } as const;
 type Chapter = keyof typeof chapters;
@@ -452,7 +454,7 @@ type CarnetPage = typeof chapters[Chapter]['pages'][number];
 const pageLabels: Record<CarnetPage, string> = {
   party: 'État de l’équipe', statistiques: 'Statistiques', equipement: 'Équipement', talents: 'Talents',
   besace: 'Besace de traversée', laws: 'Lois & climat', journal: 'Journal de traversée',
-  aide: 'Aide & références', pause: 'Pause', options: 'Options',
+  relations: 'Relations', aide: 'Aide & références', pause: 'Pause', options: 'Options',
 };
 const bookChapter = ref<Chapter | null>(null);
 const atlasOpen = ref(false);
@@ -490,6 +492,9 @@ function openDockPage(page: CarnetPage) {
   if (atlasOpen.value) openChapter('party');
   bookPage.value = page;
 }
+watch(bookPage, page => {
+  if (page === 'relations' && !playerStore.isLoading) void playerStore.loadProfile();
+});
 function closeBook() { atlasOpen.value = false; bookChapter.value = null; }
 function inspectHero(id: string, event: MouseEvent) {
   if (!runStore.currentRun?.party?.members.some(member => member.id === id)) return;
@@ -528,6 +533,7 @@ async function finishPalierDialogue() {
   palierArrival.value = null;
   await nextTick();
   if (!roomArrival.value) mapSurface.value?.focus({ preventScroll: true });
+  if (!playerStore.isLoading) void playerStore.loadProfile();
 }
 
 function playHallDuelOutro() {
@@ -617,8 +623,27 @@ const servantEventOpen = computed(() => {
     && !!room?.nodes.some(node => node.state === 'Resolved' && node.row === room.currentNodeDepth
       && node.rewardProfile === HALL_SERVANT_PROFILE);
 });
-function leaveServantEvent() {
-  return runStore.lastChoiceResult ? runStore.continueAfterChoiceResult() : runStore.continueAfterOutcome();
+const servantReportStage = ref<HallServantReportStage>();
+const servantRecognition = computed(() => {
+  const runId = runStore.currentRun?.id;
+  const previous = (playerStore.profile?.progression?.palaceRelationshipHistory ?? []).filter(fact => fact.runId !== runId);
+  const relation = servantRelationship(previous);
+  switch (relation.attitude) {
+    case 'Reconnaissante': return 'Cette fois, je le tiens à deux mains.';
+    case 'Reconnaissante, mais prudente': return 'Tu peux m’aider. Mais laisse l’enveloppe où elle est.';
+    case 'Sur ses gardes': return 'Pas un mot, je vous prie. La dernière fois a suffi.';
+    default: return null;
+  }
+});
+async function leaveServantEvent(relations?: boolean) {
+  if (runStore.lastChoiceResult) await runStore.continueAfterChoiceResult();
+  else await runStore.continueAfterOutcome();
+  if (runStore.gameplayPhase !== 'Map') return;
+  await nextTick();
+  if (relations) {
+    openChapter('journal');
+    openDockPage('relations');
+  } else mapSurface.value?.focus({ preventScroll: true });
 }
 
 // The request starts immediately. Keep its outgoing picture long enough to
@@ -893,7 +918,7 @@ watch(() => route.params.runId, async () => {
               :party="runStore.currentRun.party?.members"
               :room-number="runStore.currentRun.currentRoomNumber"
               :encounter-previews="hallEncounterPreviews?.previews"
-              :servant-event-open="servantEventOpen"
+              :servant-event-open="servantEventOpen" :servant-report-stage="servantReportStage"
               @enter="handleNodeEnter"
               @exit="handleRoomExit"
               @laws="openChapter('laws')"
@@ -921,6 +946,10 @@ watch(() => route.params.runId, async () => {
                   <span v-if="playerStore.profile?.progression?.palaceShardCount != null" class="nocturne-shards">
                     <span aria-hidden="true">◆</span> {{ playerStore.profile.progression.palaceShardCount }} éclats
                   </span>
+                  <span v-if="runStore.currentRun.hallCrackedTrayBenefits?.deferredShards"
+                    class="nocturne-shards nocturne-shards--reserved" :title="'Crédités au premier passage du Hall vers le Palier'">
+                    ◇ {{ runStore.currentRun.hallCrackedTrayBenefits.deferredShards }} réservés
+                  </span>
                   <button type="button" data-map-pause aria-label="Pause" @click="openChapter('pause', $event)">Ⅱ</button>
                 </template>
                 <MapDisclosure :active="map?.panoramic">
@@ -936,6 +965,17 @@ watch(() => route.params.runId, async () => {
                 <MapDisclosure :active="map?.panoramic">
                   <template #label>Ennemis <b>+{{ runStore.currentRun.enemyRoomStatBonusPercent }} %</b></template>
                   <RunRoomModifiers :enemy-bonus-percent="runStore.currentRun.enemyRoomStatBonusPercent" />
+                  <ul v-if="runStore.currentRun.hallCrackedTrayBenefits" class="servant-modifiers">
+                    <li v-if="runStore.currentRun.hallCrackedTrayBenefits.bonusDamagePercent">
+                      +{{ runStore.currentRun.hallCrackedTrayBenefits.bonusDamagePercent }} % de dégâts infligés · cette traversée
+                    </li>
+                    <li v-if="runStore.currentRun.hallCrackedTrayBenefits.butlerProtectionPending">
+                      Indice de la servante · −50 % de dégâts subis du Majordome lors du prochain affrontement contre lui
+                    </li>
+                    <li v-if="runStore.currentRun.hallCrackedTrayBenefits.escortFavorPending">
+                      Faveur du Majordome · un Porteur de Plateau passe sa première action
+                    </li>
+                  </ul>
                 </MapDisclosure>
               </template>
             </InfiniteWayRunBoard>
@@ -1009,6 +1049,9 @@ watch(() => route.params.runId, async () => {
                   :can-use-law-denial="runStore.currentRun.canUseLawDenial ?? false"
                   @revoke-law="runStore.removePalaceLaw" />
                 <JournalModal v-else-if="bookPage === 'journal' && journalEnabled" embedded />
+                <PalaceRelationshipsPanel v-else-if="bookPage === 'relations'"
+                  :facts="playerStore.profile?.progression?.palaceRelationshipHistory ?? []"
+                  :loading="playerStore.isLoading" :error="playerStore.error" />
                 <template v-else-if="bookPage === 'aide'">
                   <p class="carnet-subtitle">Les références du Palais, sans multiplier les raccourcis sur la carte.</p>
                   <nav class="carnet-actions" aria-label="Références">
@@ -1090,8 +1133,9 @@ watch(() => route.params.runId, async () => {
 
         <HallServantEvent v-if="servantEventOpen"
           :outcome="runStore.lastOutcome" :result="runStore.lastChoiceResult"
+          :benefits="runStore.currentRun.hallCrackedTrayBenefits" :motion="motionForPassage()" :recognition="servantRecognition"
           :busy="runStore.isLoading" :error="runStore.error"
-          @select="runStore.selectCurrentEventChoice" @continue="leaveServantEvent" />
+          @select="runStore.selectCurrentEventChoice" @continue="leaveServantEvent" @report-stage="servantReportStage = $event" />
 
         <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->
         <NodeOverlay :nocturne="nocturne"
@@ -1439,4 +1483,6 @@ watch(() => route.params.runId, async () => {
 :global(.palace-screen--nocturne .run-menu-subdock button[aria-current='page']) { border-bottom-color:var(--gold); color:var(--gold-hi); }
 @media(max-width:720px) and (orientation:portrait) { .nocturne-shards { display:none; } .nocturne-weather { font-size:.65rem; } }
 
+.nocturne-shards--reserved{font-size:.77em;color:#e5c28a}
+.servant-modifiers{margin:.4rem 0;padding-inline-start:1.2rem;color:#efdbb9;font-size:.81rem}
 </style>

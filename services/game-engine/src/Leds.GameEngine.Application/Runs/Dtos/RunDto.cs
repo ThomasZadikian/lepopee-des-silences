@@ -65,7 +65,8 @@ public sealed record RunDto(
     int EnemyRoomStatBonusPercent = 0,
     Guid? DeveloperSourceRunId = null,
     Palace.PalaceView? Ambience = null,
-    ResolvedNodeEventOutcomeDto? HallCrackedTrayOutcome = null)
+    ResolvedNodeEventOutcomeDto? HallCrackedTrayOutcome = null,
+    HallCrackedTrayBenefitsDto? HallCrackedTrayBenefits = null)
 {
     public static RunDto FromDomain(Run run)
     {
@@ -132,7 +133,28 @@ public sealed record RunDto(
             HallCrackedTrayOutcome: run.CurrentRoom is { State: RoomState.NodeResolved, CurrentResolvedNode: { } node }
                 && HallCrackedTray.IsNode(node)
                     ? ResolvedNodeEventOutcomeDto.FromResult(node, HallCrackedTray.Describe(node))
-                    : null);
+                    : null,
+            HallCrackedTrayBenefits: HallCrackedTrayBenefitsDto.FromDomain(run));
+    }
+}
+
+public sealed record HallCrackedTrayBenefitsDto(
+    int DeferredShards,
+    int BonusDamagePercent,
+    bool ButlerProtectionPending,
+    bool EscortFavorPending)
+{
+    public static HallCrackedTrayBenefitsDto? FromDomain(Run run)
+    {
+        if (run.Mode != RunMode.Normal || run.Status == RunStatus.Resolved)
+            return null;
+
+        var markers = run.MemoryFragments;
+        var deferred = markers.Contains(ServantRelationship.PassageConfirmed) ? 0 : HallCrackedTrayEffects.DeferredPalaceShards(run);
+        var damage = markers.Contains(HallCrackedTrayEffects.Help) ? HallCrackedTrayEffects.HelpDamagePercent : 0;
+        var butler = markers.Contains(HallCrackedTrayEffects.Watch) && !markers.Contains(HallCrackedTrayEffects.WatchConsumed);
+        var escort = markers.Contains(HallCrackedTrayEffects.Report) && !markers.Contains(HallCrackedTrayEffects.ReportConsumed);
+        return deferred > 0 || damage > 0 || butler || escort ? new(deferred, damage, butler, escort) : null;
     }
 }
 
