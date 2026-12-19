@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { createHallDioramaBoard } from '../features/infinite-way/hallDioramaBoard';
+import { createHallDioramaBoard, type DioramaProjection } from '../features/infinite-way/hallDioramaBoard';
 import { roomVisualProfile } from '../features/infinite-way/roomVisualProfile';
 import { createHallSpatialParty } from '../features/infinite-way/spatial/hallSpatialParty';
 import {
@@ -8,10 +8,16 @@ import {
 } from '../features/infinite-way/spatial/hallSpatialNavigation';
 import type { RunPartyMemberDto } from '../features/runs/types/runTypes';
 import {
-  createHallSpatialPreviewApi, hallSpatialPlayback, targetHallSpatialCell,
+  createHallSpatialPreviewApi, hallSpatialPlayback, pointForHallSpatialCell, targetHallSpatialCell,
   type HallSpatialIntent, type HallSpatialPreviewView,
 } from '../features/infinite-way/spatial/hallSpatialPreviewApi';
 import { HttpError } from '../shared/api/httpClient';
+import hallProfile from '../assets/hall-diorama/hall.spatial.1.json';
+import HallSpatialBroochPanel from '../features/infinite-way/spatial/HallSpatialBroochPanel.vue';
+import {
+  HALL_BROOCH_TAKE_RADIUS, HALL_BROOCH_TALK_RADIUS, hallBroochNext,
+  type HallBroochAction, type HallBroochPlace, type HallBroochStage,
+} from '../features/infinite-way/spatial/hallSpatialBrooch';
 
 const surface = ref<HTMLElement>();
 const host = ref<HTMLElement>();
@@ -28,6 +34,25 @@ const pending = ref(false);
 const mustReload = ref(false);
 const canOrder = computed(() => ready.value && !unavailable.value
   && (!connected || (!!projection.value && !pending.value && !mustReload.value)));
+const localBrooch = ref<HallBroochStage>('unoffered');
+const broochPlace = ref<HallBroochPlace>();
+const broochOpened = ref(false);
+const markerProjection = ref<DioramaProjection['spatialInterests']>();
+const interestNames = { servant: 'La servante', console: 'La console' } as const;
+const interestIds = ['servant', 'console'] as const;
+const interests = {
+  servant: pointForHallSpatialCell({ column: hallProfile.anchors.servant[0]!, row: hallProfile.anchors.servant[1]! }),
+  console: pointForHallSpatialCell({ column: hallProfile.anchors.console[0]!, row: hallProfile.anchors.console[1]! }),
+};
+const broochStage = computed(() => connected ? projection.value?.broochStage : localBrooch.value);
+const broochDistance = computed(() => {
+  const place = broochPlace.value;
+  if (!place || walking.value || (connected && !projection.value?.hasArrived)) return Infinity;
+  const at = connected ? pointForHallSpatialCell(projection.value!.lastReachedCell) : position.value;
+  return Math.hypot(at.x - interests[place].x, at.z - interests[place].z);
+});
+const canReadBrooch = computed(() => broochDistance.value <= HALL_BROOCH_TALK_RADIUS);
+const canCollectBrooch = computed(() => broochDistance.value <= HALL_BROOCH_TAKE_RADIUS);
 let closed = false;
 let arrivalCheck: ReturnType<typeof setTimeout> | undefined;
 const motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
@@ -74,7 +99,10 @@ function checkArrivalForReducedMotion() {
 }
 
 function acceptProjection(view: HallSpatialPreviewView, label = '', stopped = false) {
-  if (view.revision < (projection.value?.revision ?? 0)) throw new Error('Cet état du Hall a été dépassé.');
+  if (view.revision < (projection.value?.revision ?? 0)
+    || (view.interactionRevision ?? 0) < (projection.value?.interactionRevision ?? 0)) {
+    throw new Error('Cet état du Hall a été dépassé.');
+  }
   const playback = hallSpatialPlayback(view);
   if (stopped && projection.value?.walk) {
     // An acknowledged stop materializes a cell on the previous path. Use the
@@ -140,6 +168,57 @@ async function sendPilotOrder(intent: HallSpatialIntent, label = '') {
         if (!closed) {
           acceptProjection(view);
           message.value = 'Position resynchronisée. Aucun ordre n’a été relancé.';
+        }
+        return;
+      } catch (readError) {
+        if (!closed) message.value = explainRequest(readError);
+        return;
+      }
+    }
+    message.value = explainRequest(error);
+  } finally { pending.value = false; }
+}
+
+function selectInterest(place: HallBroochPlace) {
+  broochPlace.value = place;
+  broochOpened.value = false;
+}
+function approachInterest() {
+  const place = broochPlace.value;
+  if (!place) return;
+  broochOpened.value = false;
+  go(interests[place], interestNames[place]);
+}
+async function actOnBrooch(action: HallBroochAction) {
+  const stage = broochStage.value;
+  const place = broochPlace.value;
+  if (!stage || !place || !broochOpened.value || !canReadBrooch.value || !canOrder.value || closed
+    || (action === 'take' && !canCollectBrooch.value)) return;
+  const next = hallBroochNext(stage, place, action);
+  if (!next) return;
+  const prior = projection.value;
+  if (!connected) {
+    localBrooch.value = next;
+    return;
+  }
+  if (!server || !prior || prior.interactionRevision === undefined) return;
+  pending.value = true;
+  try {
+    const view = await server.interact(prior, crypto.randomUUID(), action);
+    if (!closed) acceptProjection(view);
+  } catch (error) {
+    if (closed) return;
+    if (error instanceof HttpError && error.status === 422) {
+      message.value = 'L’action n’est pas disponible à cet emplacement.';
+      return;
+    }
+    mustReload.value = true;
+    if (!(error instanceof HttpError) || error.status === 409 || error.status >= 500) {
+      try {
+        const view = await server.project(prior.roomInstanceId);
+        if (!closed) {
+          acceptProjection(view);
+          message.value = 'Interaction resynchronisée. Aucun choix n’a été rejoué.';
         }
         return;
       } catch (readError) {
@@ -243,9 +322,9 @@ onMounted(() => {
   try {
     board = createHallDioramaBoard(
       host.value, surface.value, 'architecture-c-preview', [],
-      () => undefined, showUnavailable, true, undefined,
+      result => { markerProjection.value = result.spatialInterests; }, showUnavailable, true, undefined,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
-      [], profile, { frame, onGround: go, destination: () => destination },
+      [], profile, { frame, onGround: go, destination: () => destination, interests },
     );
     applyMotion();
     motionQuery?.addEventListener('change', applyMotion);
@@ -279,6 +358,19 @@ onUnmounted(() => {
       @keydown="key">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'Le Hall se dessine…' }}</p>
+      <template v-if="ready && broochStage">
+        <template v-for="spot in interestIds" :key="spot">
+          <button v-if="markerProjection?.[spot]" type="button" class="spatial-interest-marker" data-orbit-controls
+            :data-map-interest="spot" :aria-label="`Voir : ${interestNames[spot]}`" :aria-pressed="broochPlace === spot"
+            :style="{ left: `${markerProjection[spot]!.x}%`, top: `${markerProjection[spot]!.y}%` }"
+            @click.stop="selectInterest(spot)">{{ interestNames[spot] }}</button>
+        </template>
+        <HallSpatialBroochPanel v-if="broochPlace"
+          :place="broochPlace" :stage="broochStage" :opened="broochOpened"
+          :can-read="canReadBrooch" :can-collect="canCollectBrooch" :disabled="!canOrder"
+          @close="broochPlace = undefined" @approach="approachInterest"
+          @read="broochOpened = true" @act="actOnBrooch" />
+      </template>
       <div class="spatial-orbit" data-orbit-controls aria-label="Caméra">
         <button type="button" aria-label="Tourner à gauche" :disabled="!ready" @click="board?.turn(-1)">↶</button>
         <button type="button" aria-label="Recentrer la caméra" :disabled="!ready" @click="board?.preset('follow')">◎</button>
@@ -293,8 +385,16 @@ onUnmounted(() => {
         <button type="button" :disabled="!walking || !canOrder" @click="stop">Arrêter</button>
         <button v-if="connected && mustReload" type="button" :disabled="pending" @click="refreshPilot">Resynchroniser</button>
       </div>
+      <div v-if="ready && broochStage" class="spatial-actions spatial-interests" aria-label="Points d’intérêt">
+        <button v-for="spot in interestIds" :key="spot" type="button" :data-spatial-interest="spot"
+          :aria-pressed="broochPlace === spot" @click="selectInterest(spot)">{{ interestNames[spot] }}</button>
+        <p v-if="broochStage === 'looking' || broochStage === 'found'" class="brooch-objective" aria-live="polite">
+          <strong>La broche égarée</strong> · {{ broochStage === 'looking' ? 'Examiner la console' : 'Rapporter la broche à la servante' }}
+        </p>
+      </div>
       <p class="spatial-status" aria-live="polite" :data-walking="walking" :data-x="position.x" :data-z="position.z"
-        :data-server-room="projection?.roomInstanceId" :data-server-revision="projection?.revision">
+        :data-server-room="projection?.roomInstanceId" :data-server-revision="projection?.revision"
+        :data-interaction-revision="projection?.interactionRevision" :data-brooch-status="broochStage">
         {{ message }}
       </p>
     </footer>
@@ -311,6 +411,10 @@ header p:first-child { color:#e4be8b; letter-spacing:.12em; font-size:.78rem; }
 .spatial-canvas { position:absolute; inset:0; }
 .spatial-canvas :deep(canvas) { width:100%; height:100%; display:block; cursor:crosshair; }
 .spatial-cover { place-self:center; color:#e4be8b; }
+.spatial-interest-marker { position:absolute; transform:translate(-50%,-100%); z-index:1; white-space:nowrap; font-size:.8rem; }
+.spatial-interests { margin-top:.4rem; align-items:center; }
+.spatial-interests button[aria-pressed=true],.spatial-interest-marker[aria-pressed=true] { border-color:#e4be8b; }
+.brooch-objective { color:#e4be8b; margin:0 .2rem; }
 .spatial-orbit { position:absolute; right:.7rem; bottom:.7rem; display:flex; gap:.4rem; }
 .spatial-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
 button { min-height:44px; min-width:44px; border:1px solid #705d83; border-radius:.6rem; padding:.45rem .65rem; background:#221831; color:#f8e9d8; font:inherit; }

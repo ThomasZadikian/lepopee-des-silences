@@ -7,16 +7,33 @@ public sealed record SpatialPreviewWalk(Guid MovementId, DateTimeOffset StartedA
 
 public sealed record SpatialPreviewSession(Guid OwnerId, Guid RoomInstanceId, string LayoutKey,
     int GeometryRevision, long StorageRevision, long MovementRevision, SpatialCell StableCell,
-    SpatialPreviewWalk? Walk, SpatialPreviewReceipt[] Receipts);
+    SpatialPreviewWalk? Walk, SpatialPreviewReceipt[] Receipts,
+    string BroochStage = SpatialBroochStages.Unoffered, long InteractionRevision = 0,
+    SpatialPreviewInteractionReceipt[]? InteractionReceipts = null);
 
 public sealed record SpatialPreviewOrder(Guid RequestId, Guid RoomInstanceId, long ExpectedRevision,
     int ExpectedGeometryRevision, SpatialCell? Target, Guid? StopMovementId);
 
 public sealed record SpatialPreviewView(Guid RoomInstanceId, string LayoutKey, int GeometryRevision,
     long Revision, SpatialCell LastReachedCell, double Column, double Row, bool HasArrived,
-    DateTimeOffset ServerNowUtc, SpatialPreviewWalk? Walk);
+    DateTimeOffset ServerNowUtc, SpatialPreviewWalk? Walk,
+    string BroochStage = SpatialBroochStages.Unoffered, long InteractionRevision = 0);
 
 public sealed record SpatialPreviewReceipt(SpatialPreviewOrder Order, SpatialPreviewView View);
+
+public static class SpatialBroochStages
+{
+    public const string Unoffered = "unoffered";
+    public const string Looking = "looking";
+    public const string Found = "found";
+    public const string Returned = "returned";
+    public const string Declined = "declined";
+}
+
+public sealed record SpatialPreviewInteractionOrder(Guid RequestId, Guid RoomInstanceId,
+    long ExpectedRevision, int ExpectedGeometryRevision, long ExpectedInteractionRevision, string Action);
+
+public sealed record SpatialPreviewInteractionReceipt(SpatialPreviewInteractionOrder Order, SpatialPreviewView View);
 
 /// <summary>Atomic, owner-scoped compare-and-swap. A false result means a competing commit,
 /// not a retryable database exception. The complete snapshot includes the bounded receipts.</summary>
@@ -28,8 +45,11 @@ public interface ISpatialHallPreviewStore
         CancellationToken cancellationToken);
 }
 
+public sealed record SpatialPreviewSite(SpatialCell Anchor, double RangeInWorldUnits);
+
 public sealed record SpatialPreviewLayout(string Key, int GeometryRevision, double CellSize,
-    SpatialCell Entry, SpatialNavigationGrid Grid);
+    SpatialCell Entry, SpatialNavigationGrid Grid,
+    SpatialPreviewSite? BroochServant = null, SpatialPreviewSite? BroochConsole = null);
 
 public interface ISpatialHallPreviewLayout
 {

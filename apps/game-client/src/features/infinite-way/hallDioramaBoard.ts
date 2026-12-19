@@ -1,5 +1,7 @@
 import type { HallSpatialPose } from './spatial/hallSpatialParty';
 import type { HallSpatialPoint } from './spatial/hallSpatialNavigation';
+import type { HallBroochPlace } from './spatial/hallSpatialBrooch';
+import furnitureAtlas from './palace/mobilier.webp';
 import type { HallServantCue } from './hallServant';
 import { createHallServantWorld } from './servant/hallServantWorld';
 import { dioramaResolution } from './dioramaResolution';
@@ -34,11 +36,13 @@ type PixelCard = ReturnType<ReturnType<typeof createCharacterSpriteArt>['make']>
 type AnimatedCard = NonNullable<ReturnType<ReturnType<typeof createHallPixelActors>['make']>>;
 type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
 export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
-export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>; merchant?: Projection; exitRest?: Projection };
+export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>;
+  merchant?: Projection; exitRest?: Projection; spatialInterests?: Partial<Record<HallBroochPlace, Projection>> };
 export type HallSpatialPreview = Readonly<{
   frame(dt: number, motion: boolean): readonly HallSpatialPose[];
   onGround(point: HallSpatialPoint): void;
   destination(): HallSpatialPoint | undefined;
+  interests?: Readonly<Record<HallBroochPlace, HallSpatialPoint>>;
 }>;
 export interface DioramaState {
   ambience?: import("./palace/palaceLife").PalaceView | null;
@@ -100,6 +104,31 @@ export function createHallDioramaBoard(
   const settleNodes = () => { nodesReady = true; redraw(); };
   const texture = loader.load(atlasUrl, settleNodes, undefined, queueArtFailure);
   const localTextures = new Map<string, Texture>();
+  const interestSpots = palierArt ? undefined : spatialPreview?.interests;
+  // Interact from the clear tiles in front of the decorative poses; the
+  // shared approach anchors and the server's radii stay unchanged.
+  const interestArt = interestSpots && {
+    servant: { x: interestSpots.servant.x - .75, z: interestSpots.servant.z - .65 },
+    console: { x: interestSpots.console.x, z: interestSpots.console.z - .65 },
+  };
+  const consoleArt = interestArt && (() => {
+    // Existing Palace furniture atlas: top row, fourth cell. Keep the
+    // floor approach point just in front of this decorative billboard.
+    const texture = loader.load(furnitureAtlas, redraw);
+    texture.colorSpace = SRGBColorSpace;
+    texture.repeat.set(.246, .246);
+    texture.offset.set(.752, .752);
+    localTextures.set(furnitureAtlas, texture);
+    const geometry = new PlaneGeometry(1.46, 1.46);
+    geometry.translate(0, .60, 0);
+    const material = new MeshBasicMaterial({ map: texture, side: DoubleSide, alphaTest: .14, toneMapped: false });
+    const mesh = new Mesh(geometry, material);
+    mesh.name = 'spatial-brooch-console';
+    mesh.position.set(interestArt.console.x, HALL_DIORAMA.floorY, interestArt.console.z);
+    mesh.visible = false;
+    gameplay.add(mesh);
+    return mesh;
+  })();
   const restAnchor = profile.rest;
   const merchantAnchor = profile.merchant;
   const doorTarget: [number, number] = [0, 0];
@@ -352,7 +381,15 @@ export function createHallDioramaBoard(
       const p = projectHallDioramaPoint(camera, marker, marker.height);
       if (p && p.x >= 2 && p.x <= 98 && p.y >= 3 && p.y <= 97) exits[marker.id] = p;
     }
-    onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35) });
+    const spatialInterests: Partial<Record<HallBroochPlace, Projection>> | undefined = interestSpots ? {} : undefined;
+    if (interestArt && spatialInterests) {
+      for (const id of ['servant', 'console'] as const) {
+        const p = projectHallDioramaPoint(camera, interestArt[id], id === 'servant' ? 1.72 : 1.05);
+        if (p && p.x >= 4 && p.x <= 96 && p.y >= 5 && p.y <= 96) spatialInterests[id] = p;
+      }
+    }
+    onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35),
+      ...(spatialInterests ? { spatialInterests } : {}) });
   }
 
   let servant: ReturnType<typeof createHallServantWorld> | undefined;
@@ -450,6 +487,13 @@ export function createHallDioramaBoard(
         const d = Math.abs(Math.atan2(Math.sin(o.mesh.rotation.y), Math.cos(o.mesh.rotation.y)));
         o.setFrame(d < .38 ? 'carriole-face' : d < 1.12 ? 'carriole-oblique' : d < 2.1 ? 'carriole-profil' : 'carriole-dos');
       }
+    }
+    if (interestSpots && consoleArt) {
+      const { x, z } = consoleArt.position;
+      consoleArt.visible = !!consoleArt.material.map?.image;
+      consoleArt.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
+      glowAt('spatial-interest:servant', interestSpots.servant, false, .62);
+      glowAt('spatial-interest:console', interestSpots.console, false, .54);
     }
     if (spatialPreview) {
       const pin = spatialPreview.destination();
@@ -557,7 +601,10 @@ export function createHallDioramaBoard(
         }
       }
       state = next;
-      if (next.servant && !palierArt) {
+      if (interestArt) {
+        servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
+        servant.set(interestArt.servant, 'still', time);
+      } else if (next.servant && !palierArt) {
         servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
         servant.set(anchors.get(next.servant.id), next.servant.cue, time);
       } else {
@@ -594,6 +641,8 @@ export function createHallDioramaBoard(
       renderer.domElement.removeEventListener('webglcontextlost', lose);
       life.dispose();
       servant?.dispose();
+      consoleArt?.geometry.dispose();
+      consoleArt?.material.dispose();
       scenery.dispose(); pixels.dispose(); sprites.dispose(); texture.dispose();
       for (const a of actors.values()) a.illustrated?.dispose();
       localTextures.forEach(value => value.dispose());

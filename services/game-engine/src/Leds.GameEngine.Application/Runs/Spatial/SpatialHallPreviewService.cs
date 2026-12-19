@@ -5,6 +5,7 @@ namespace Leds.GameEngine.Application.Runs.Spatial;
 public enum SpatialPreviewStatus
 {
     Ok, NotFound, BadRequest, StaleRevision, StaleGeometry, DuplicatePayload, Unreachable, Busy,
+    StaleInteractionRevision, NotArrived, OutOfRange, Obscured, InvalidInteractionState,
 }
 
 public readonly record struct SpatialPreviewResult(SpatialPreviewStatus Status, SpatialPreviewView? View = null);
@@ -69,6 +70,8 @@ public sealed class SpatialHallPreviewService(ISpatialHallPreviewStore store, IS
                 return cached.Order == order
                     ? new(SpatialPreviewStatus.Ok, cached.View)
                     : new(SpatialPreviewStatus.DuplicatePayload);
+            if (current.InteractionReceipts?.Any(receipt => receipt.Order.RequestId == order.RequestId) == true)
+                return new(SpatialPreviewStatus.DuplicatePayload);
             if (!Matches(current, profile))
                 return new(SpatialPreviewStatus.StaleGeometry);
 
@@ -115,6 +118,86 @@ public sealed class SpatialHallPreviewService(ISpatialHallPreviewStore store, IS
         return new(SpatialPreviewStatus.Busy);
     }
 
+    public async Task<SpatialPreviewResult> InteractAsync(Guid ownerId, SpatialPreviewInteractionOrder order,
+        CancellationToken cancellationToken)
+    {
+        if (ownerId == Guid.Empty)
+            return new(SpatialPreviewStatus.NotFound);
+        if (order.RequestId == Guid.Empty || order.RoomInstanceId == Guid.Empty
+            || order.ExpectedRevision < 0 || order.ExpectedGeometryRevision < 1 || order.ExpectedInteractionRevision < 0
+            || order.Action is not ("accept" or "decline" or "take" or "return"))
+            return new(SpatialPreviewStatus.BadRequest);
+
+        var profile = layout.Hall;
+        var site = order.Action == "take" ? profile.BroochConsole : profile.BroochServant;
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            var current = await store.ReadAsync(ownerId, cancellationToken);
+            if (current is null || current.RoomInstanceId != order.RoomInstanceId)
+                return new(SpatialPreviewStatus.NotFound);
+
+            var cached = current.InteractionReceipts?.FirstOrDefault(receipt => receipt.Order.RequestId == order.RequestId);
+            if (cached is not null)
+                return cached.Order == order
+                    ? new(SpatialPreviewStatus.Ok, cached.View)
+                    : new(SpatialPreviewStatus.DuplicatePayload);
+            if (current.Receipts.Any(receipt => receipt.Order.RequestId == order.RequestId))
+                return new(SpatialPreviewStatus.DuplicatePayload);
+
+            if (!Matches(current, profile) || order.ExpectedGeometryRevision != current.GeometryRevision)
+                return new(SpatialPreviewStatus.StaleGeometry);
+            if (order.ExpectedRevision != current.MovementRevision)
+                return new(SpatialPreviewStatus.StaleRevision);
+            if (order.ExpectedInteractionRevision != current.InteractionRevision)
+                return new(SpatialPreviewStatus.StaleInteractionRevision);
+            if (site is null)
+                return new(SpatialPreviewStatus.NotFound);
+
+            var now = time.GetUtcNow();
+            var state = Restore(current, profile);
+            var position = state.Project(now);
+            if (!position.HasArrived)
+                return new(SpatialPreviewStatus.NotArrived);
+            var rangeInCells = site.RangeInWorldUnits / profile.CellSize;
+            var dx = position.LastReachedCell.Column - site.Anchor.Column;
+            var dy = position.LastReachedCell.Row - site.Anchor.Row;
+            if (dx * dx + dy * dy > rangeInCells * rangeInCells)
+                return new(SpatialPreviewStatus.OutOfRange);
+            if (!profile.Grid.HasLineOfSight(position.LastReachedCell, site.Anchor))
+                return new(SpatialPreviewStatus.Obscured);
+
+            var stage = (current.BroochStage, order.Action) switch
+            {
+                (SpatialBroochStages.Unoffered, "accept") => SpatialBroochStages.Looking,
+                (SpatialBroochStages.Unoffered, "decline") => SpatialBroochStages.Declined,
+                (SpatialBroochStages.Looking, "take") => SpatialBroochStages.Found,
+                (SpatialBroochStages.Found, "return") => SpatialBroochStages.Returned,
+                _ => null,
+            };
+            if (stage is null)
+                return new(SpatialPreviewStatus.InvalidInteractionState);
+
+            var next = current with {
+                StorageRevision = checked(current.StorageRevision + 1),
+                BroochStage = stage,
+                InteractionRevision = checked(current.InteractionRevision + 1),
+            };
+            var view = Project(next, state, now);
+            next = next with {
+                InteractionReceipts = [
+                    ..(current.InteractionReceipts ?? []).TakeLast(ReceiptLimit - 1),
+                    new SpatialPreviewInteractionReceipt(order, view),
+                ],
+            };
+
+            if (await store.TrySaveAsync(next, current.StorageRevision, cancellationToken))
+                return new(SpatialPreviewStatus.Ok, view);
+            // A concurrent request either committed this exact receipt or invalidated a revision.
+        }
+
+        return new(SpatialPreviewStatus.Busy);
+    }
+
     private SpatialPreviewResult ReadView(SpatialPreviewSession current, SpatialPreviewLayout profile) =>
         Matches(current, profile)
             ? new(SpatialPreviewStatus.Ok, Project(current, Restore(current, profile), time.GetUtcNow()))
@@ -137,6 +220,7 @@ public sealed class SpatialHallPreviewService(ISpatialHallPreviewStore store, IS
         var walk = state.ActiveWalk is { } active
             ? new SpatialPreviewWalk(state.MovementId!.Value, active.StartsAtUtc, [..active.Cells]) : null;
         return new(snapshot.RoomInstanceId, snapshot.LayoutKey, state.GeometryRevision, state.Revision,
-            point.LastReachedCell, point.Column, point.Row, point.HasArrived, now, walk);
+            point.LastReachedCell, point.Column, point.Row, point.HasArrived, now, walk,
+            snapshot.BroochStage, snapshot.InteractionRevision);
     }
 }

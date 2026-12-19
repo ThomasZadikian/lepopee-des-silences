@@ -23,6 +23,13 @@ public sealed class HallSpatialPreviewController(SpatialHallPreviewService previ
     public Task<IActionResult> Command(SpatialPreviewOrder order, CancellationToken cancellationToken) =>
         ForOwner(owner => preview.ExecuteAsync(owner, order, cancellationToken));
 
+    [HttpPost("session/{roomInstanceId:guid}/interactions")]
+    public Task<IActionResult> Interact(Guid roomInstanceId, SpatialPreviewInteractionOrder order,
+        CancellationToken cancellationToken) =>
+        ForOwner(owner => roomInstanceId == order.RoomInstanceId
+            ? preview.InteractAsync(owner, order, cancellationToken)
+            : Task.FromResult(new SpatialPreviewResult(SpatialPreviewStatus.BadRequest)));
+
     private async Task<IActionResult> ForOwner(Func<Guid, Task<SpatialPreviewResult>> getResult)
     {
         if (!environment.IsDevelopment() || !configuration.GetValue<bool>("HallSpatialPreview:Enabled"))
@@ -43,6 +50,11 @@ public sealed class HallSpatialPreviewController(SpatialHallPreviewService previ
             SpatialPreviewStatus.StaleGeometry => Conflict(new { code = "stale_geometry" }),
             SpatialPreviewStatus.DuplicatePayload => Conflict(new { code = "duplicate_payload" }),
             SpatialPreviewStatus.Unreachable => UnprocessableEntity(new { code = "unreachable" }),
+            SpatialPreviewStatus.StaleInteractionRevision => Conflict(new { code = "stale_interaction_revision" }),
+            SpatialPreviewStatus.NotArrived => Conflict(new { code = "not_arrived" }),
+            SpatialPreviewStatus.OutOfRange => UnprocessableEntity(new { code = "out_of_range" }),
+            SpatialPreviewStatus.Obscured => UnprocessableEntity(new { code = "obscured" }),
+            SpatialPreviewStatus.InvalidInteractionState => Conflict(new { code = "invalid_interaction_state" }),
             _ => Conflict(new { code = "spatial_busy" }),
         };
     }

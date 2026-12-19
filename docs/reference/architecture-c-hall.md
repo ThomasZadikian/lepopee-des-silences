@@ -64,6 +64,29 @@ reçoivent le même résultat ; un identifiant réutilisé avec d'autres
 paramètres est refusé. Les reçus récents sont bornés et une révision obsolète
 ne peut pas déplacer le groupe. Aucune sauvegarde de run n'est convertie.
 
+## Lot 2 : une rencontre facultative avec aller-retour
+
+Dans le Hall libre, sélectionner **La servante** ou **La console** ouvre un
+aperçu. **S’approcher** donne un ordre de marche. L’arrivée montre l’action
+possible ; elle ne parle pas, ne prend rien et ne rend rien. Parler à la
+servante permet d’accepter **La broche égarée** ou de passer son chemin. Une
+fois l’offre acceptée, il faut examiner la console, y prendre la broche, puis
+revenir parler à la servante pour la lui rendre. Un refus ferme l’offre dans
+cette session d’essai. Une reprise n’annule ni la décision ni le ramassage.
+
+En mode connecté, le moteur vérifie l’instance, la fin du trajet, la portée
+(1,25 unité pour la servante, 0,75 pour le ramassage) et le segment visible sur
+le masque versionné. Il arbitre aussi les étapes et conserve le reçu des
+mutations avec l’état sauvegardé. Une révision d’interaction distincte de
+celle du trajet empêche deux onglets de prendre des décisions concurrentes.
+Les sessions précédentes commencent sans offre résolue ; aucune migration de
+sauvegarde de traversée n’est requise.
+
+La broche est un état local à cette session, pas un objet d’inventaire. Elle
+ne donne pas d’Éclats, n’écrit pas de relation de compte et n’altère pas
+**Le Plateau fêlé**. La véritable traversée, ses combats, sa boutique et le
+changement de pièce ne sont pas encore raccordés au déplacement libre.
+
 ## Suite et règles à préserver
 
 1. **Profil de salle et autorité.** Extraire les empreintes fixes vers un profil

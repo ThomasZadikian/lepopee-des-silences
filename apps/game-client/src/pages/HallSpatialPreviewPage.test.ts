@@ -193,3 +193,105 @@ describe('Hall spatial API contract', () => {
     expect(hallSpatialPlayback({ ...moving, hasArrived: true }).elapsedSeconds).toBe(Infinity);
   });
 });
+
+describe('La broche égarée', () => {
+  function choose(page: ReturnType<typeof mount>, place: 'servant' | 'console') {
+    return page.get(`[data-spatial-interest="${place}"]`).trigger('click');
+  }
+  function button(page: ReturnType<typeof mount>, title: string) {
+    return page.findAll('button').find(candidate => candidate.text() === title);
+  }
+  async function press(page: ReturnType<typeof mount>, title: string) {
+    const control = button(page, title);
+    expect(control, title).toBeDefined();
+    await control!.trigger('click');
+  }
+  async function arriveLocal() {
+    mocks.scene!.frame(20, true);
+    await flushPromises();
+  }
+
+  it('lets the player inspect, accept, collect and return in the demo; arrival alone never acts', async () => {
+    window.history.replaceState({}, '', '/prototype/hall-libre');
+    const page = mount(HallSpatialPreviewPage);
+    try {
+      await flushPromises();
+      await choose(page, 'console');
+      expect(status(page).attributes('data-walking')).toBe('false');
+      expect(button(page, 'Examiner')).toBeUndefined();
+      await press(page, 'S’approcher');
+      expect(status(page).attributes('data-walking')).toBe('true');
+      await arriveLocal();
+      expect(button(page, 'Prendre la broche')).toBeUndefined();
+      await press(page, 'Examiner');
+      expect(page.get('[data-brooch-place="console"]').text()).not.toContain('Une broche en cuivre');
+      expect(button(page, 'Prendre la broche')).toBeUndefined();
+
+      await choose(page, 'servant');
+      await press(page, 'S’approcher');
+      await arriveLocal();
+      expect(button(page, 'Je vais regarder')).toBeUndefined();
+      await press(page, 'Parler');
+      await press(page, 'Je vais regarder');
+      expect(page.get('[data-brooch-stage="looking"]').exists()).toBe(true);
+      await choose(page, 'console');
+      await press(page, 'S’approcher');
+      await arriveLocal();
+      expect(button(page, 'Prendre la broche')).toBeUndefined();
+      await press(page, 'Examiner');
+      expect(page.get('[data-brooch-place="console"]').text()).toContain('Une broche en cuivre');
+      await press(page, 'Prendre la broche');
+      expect(page.get('[data-brooch-stage="found"]').exists()).toBe(true);
+      expect(button(page, 'Prendre la broche')).toBeUndefined();
+
+      await choose(page, 'servant');
+      await press(page, 'S’approcher');
+      await arriveLocal();
+      await press(page, 'Parler');
+      await press(page, 'Rendre la broche');
+      expect(page.get('[data-brooch-stage="returned"]').text()).toContain('Vous êtes revenus');
+      expect(button(page, 'Rendre la broche')).toBeUndefined();
+      expect(mocks.post).not.toHaveBeenCalled();
+    } finally { page.unmount(); }
+  });
+
+  it('does not reoffer the brooch after an explicit decline, even after reopening the panel', async () => {
+    window.history.replaceState({}, '', '/prototype/hall-libre');
+    const page = mount(HallSpatialPreviewPage);
+    try {
+      await flushPromises();
+      await choose(page, 'servant');
+      await press(page, 'S’approcher');
+      await arriveLocal();
+      await press(page, 'Parler');
+      await press(page, 'Je dois continuer');
+      expect(page.get('[data-brooch-stage="declined"]').exists()).toBe(true);
+      await press(page, 'Fermer');
+      await choose(page, 'servant');
+      await press(page, 'Parler');
+      expect(button(page, 'Je vais regarder')).toBeUndefined();
+      expect(mocks.post).not.toHaveBeenCalled();
+    } finally { page.unmount(); }
+  });
+
+  it('opens and reads locally but sends exactly one revision-checked connected action', async () => {
+    const there = { ...base, lastReachedCell: { column: 33, row: 62 }, column: 33, row: 62, broochStage: 'unoffered', interactionRevision: 7 };
+    mocks.post.mockResolvedValueOnce(there);
+    mocks.post.mockResolvedValueOnce({ ...there, broochStage: 'looking', interactionRevision: 8 });
+    const page = mount(HallSpatialPreviewPage);
+    try {
+      await flushPromises();
+      await choose(page, 'servant');
+      await press(page, 'Parler');
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+      await press(page, 'Je vais regarder');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+      expect(mocks.post).toHaveBeenLastCalledWith('/api/v2/hall-spatial-preview/session/hall-instance/interactions', {
+        requestId: expect.any(String), roomInstanceId: 'hall-instance', expectedRevision: 1,
+        expectedGeometryRevision: 1, expectedInteractionRevision: 7, action: 'accept',
+      }, { Authorization: 'Bearer token-a' });
+      expect(page.get('[data-brooch-stage="looking"]').exists()).toBe(true);
+    } finally { page.unmount(); }
+  });
+});

@@ -29,6 +29,14 @@
     "threshold": [
       48,
       10
+    ],
+    "servant": [
+      33,
+      62
+    ],
+    "console": [
+      65,
+      28
     ]
   },
   "rows": [

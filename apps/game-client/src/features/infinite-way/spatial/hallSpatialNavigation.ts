@@ -25,13 +25,13 @@ const walkable = Uint8Array.from({ length: CELLS }, (_, id) =>
 
 const centerOfAnchor = ([column, row]: readonly number[]) => centerOf(row! * COLUMNS + column!);
 export const HALL_SPATIAL_ENTRY = centerOfAnchor(hallProfile.entry);
-const labels: Readonly<Record<keyof typeof hallProfile.anchors, string>> = {
+const labels = {
   merchant: 'Près du comptoir', 'west-gallery': 'Galerie ouest', 'east-gallery': 'Galerie est',
   threshold: 'Au pied du grand escalier',
-};
+} as const;
 export const HALL_SPATIAL_DESTINATIONS: readonly Readonly<{ id: string; label: string; point: HallSpatialPoint }>[] =
-  Object.entries(hallProfile.anchors).map(([id, cell]) => ({
-    id, label: labels[id as keyof typeof labels], point: centerOfAnchor(cell),
+  Object.entries(labels).map(([id, label]) => ({
+    id, label, point: centerOfAnchor(hallProfile.anchors[id as keyof typeof labels]),
   }));
 
 export function isHallSpatialWalkable(point: HallSpatialPoint): boolean {

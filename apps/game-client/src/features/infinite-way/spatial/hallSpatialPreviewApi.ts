@@ -3,6 +3,7 @@ import { gameEngineApi } from '../../../shared/api/gameEngineApi';
 import { playerApi } from '../../../shared/api/playerApi';
 import { getAuthenticatedSession, restoreAuthenticatedSession } from '../../account/authSession';
 import type { HallSpatialPoint } from './hallSpatialNavigation';
+import { isHallBroochStage, type HallBroochAction, type HallBroochStage } from './hallSpatialBrooch';
 
 export type HallSpatialCell = Readonly<{ column: number; row: number }>;
 export type HallSpatialPreviewView = Readonly<{
@@ -14,6 +15,8 @@ export type HallSpatialPreviewView = Readonly<{
   column: number;
   row: number;
   hasArrived: boolean;
+  broochStage?: HallBroochStage;
+  interactionRevision?: number;
   serverNowUtc: string;
   walk: Readonly<{ movementId: string; startedAtUtc: string; path: readonly HallSpatialCell[] }> | null;
 }>;
@@ -49,6 +52,11 @@ function readProjection(view: HallSpatialPreviewView, roomInstanceId?: string): 
     || !Number.isSafeInteger(view.revision) || view.revision < 0 || !walkableCell(view.lastReachedCell)
     || !Number.isFinite(view.column) || !Number.isFinite(view.row) || !Number.isFinite(Date.parse(view.serverNowUtc))
     || typeof view.hasArrived !== 'boolean') throw invalid();
+
+  if (view.broochStage !== undefined || view.interactionRevision !== undefined) {
+    if (!isHallBroochStage(view.broochStage) || !Number.isSafeInteger(view.interactionRevision)
+      || view.interactionRevision! < 0) throw invalid();
+  }
 
   const walk = view.walk;
   if (walk === null) {
@@ -124,5 +132,20 @@ export function createHallSpatialPreviewApi() {
       }, headers),
       view.roomInstanceId,
     ),
+    interact: (view: HallSpatialPreviewView, requestId: string, action: HallBroochAction) => {
+      if (view.interactionRevision === undefined) throw new Error('Cet aperçu ne gère pas cette interaction.');
+      return authenticated(headers => gameEngineApi.postWithHeaders(
+        `${route}/session/${encodeURIComponent(view.roomInstanceId)}/interactions`,
+        {
+          requestId,
+          roomInstanceId: view.roomInstanceId,
+          expectedRevision: view.revision,
+          expectedGeometryRevision: view.geometryRevision,
+          expectedInteractionRevision: view.interactionRevision,
+          action,
+        },
+        headers,
+      ), view.roomInstanceId);
+    },
   };
 }

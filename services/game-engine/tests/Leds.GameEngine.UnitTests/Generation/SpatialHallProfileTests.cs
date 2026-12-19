@@ -7,7 +7,7 @@ namespace Leds.GameEngine.UnitTests.Generation;
 public sealed class SpatialHallProfileTests
 {
     [Fact]
-    public void Embedded_Hall_profile_has_the_client_dimensions_and_five_mutually_accessible_landmarks()
+    public void Embedded_Hall_profile_has_the_client_dimensions_and_seven_mutually_accessible_landmarks()
     {
         var profile = SpatialHallProfile.Load();
         profile.Key.Should().Be("hall.spatial.1");
@@ -20,7 +20,9 @@ public sealed class SpatialHallProfileTests
         profile.Entry.Should().Be(new SpatialCell(48, 75));
 
         var sites = profile.Anchors.Values.Prepend(profile.Entry).ToArray();
-        sites.Should().HaveCount(5);
+        sites.Should().HaveCount(7);
+        profile.Anchors["servant"].Should().Be(new SpatialCell(33, 62));
+        profile.Anchors["console"].Should().Be(new SpatialCell(65, 28));
         foreach (var first in sites)
         foreach (var last in sites)
         {
