@@ -70,3 +70,25 @@ it('keeps actors on their lanes across a full orbit and both zoom limits',()=>{
   }
   layer.dispose()
 })
+
+it('keeps loaded textures during greetings and visions, rebuilding only for new props',()=>{
+  const {scene,camera}=setup()
+  const layer=createPalaceLayer(scene,false,.045,()=>{})
+  const view=dto('deuil')
+  layer.update(view,[])
+  const loads=vi.mocked(TextureLoader.prototype.load)
+  const initial=loads.mock.calls.length
+  const actor=scene.children.find(o=>o instanceof Sprite)!
+  layer.update({...view,traces:['greet','anomaly']},[])
+  layer.draw(camera,1,party,true)
+  const frozen=actor.position.z
+  layer.draw(camera,7,party,true)
+  expect(actor.position.z).toBe(frozen)
+  layer.update({...view,traces:['greet']},[])
+  layer.draw(camera,7,party,true)
+  expect(loads.mock.calls.length).toBe(initial)
+  expect(actor.position.z).not.toBe(frozen)
+  layer.update({...view,traces:['greet','lily']},[])
+  expect(loads.mock.calls.length).toBeGreaterThan(initial)
+  layer.dispose()
+})

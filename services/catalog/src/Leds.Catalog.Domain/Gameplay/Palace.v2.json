@@ -18,6 +18,10 @@
     "exchange": [
       "L’intendant · Un pli de moins sur le tapis.",
       "La copiste · Et trois de plus sur mon registre."
+    ],
+    "landingExchange": [
+      "La copiste · Où va cette feuille sans date ?",
+      "Le commis · Entre hier et demain. Laissez-lui de la place."
     ]
   },
   {
@@ -39,6 +43,10 @@
     "exchange": [
       "Le domestique · Quel nom dois-je inscrire sous les lys ?",
       "L’archiviste · Laissez la ligne vide. Quelqu’un viendra la remplir."
+    ],
+    "landingExchange": [
+      "L’archiviste · Pas d’encre sur cette page, je vous prie.",
+      "Le commis · Même pour un nom ?"
     ]
   },
   {
@@ -60,6 +68,10 @@
     "exchange": [
       "La serveuse · Encore deux couverts ?",
       "Le messager · Deux invitations. Personne n’a promis de venir."
+    ],
+    "landingExchange": [
+      "Le messager · Encore un pli pour la même chambre.",
+      "La copiste · Glissez-le sous la porte. La fête y dure depuis trois jours."
     ]
   },
   {
@@ -81,6 +93,10 @@
     "exchange": [
       "La musicienne · J’ai perdu la fin de cet air.",
       "Le copiste · Je vous ai gardé une mesure de silence."
+    ],
+    "landingExchange": [
+      "Le copiste · J’ai laissé un silence ici.",
+      "La musicienne · Alors ne tournez pas la page tout de suite."
     ]
   },
   {
@@ -102,6 +118,10 @@
     "exchange": [
       "Le garde · Ils ont déjà passé cette porte.",
       "Le greffier · Alors je raye leurs noms une seconde fois."
+    ],
+    "landingExchange": [
+      "Le greffier · Qui vous a permis de lire ce nom ?",
+      "Le commis · Vous. En le rayant si fort."
     ]
   },
   {
@@ -123,6 +143,10 @@
     "exchange": [
       "Le veilleur · Il me reste une ronde avant l’aube.",
       "La relieuse · Vous disiez déjà cela hier."
+    ],
+    "landingExchange": [
+      "La relieuse · Tiens le fil. Doucement.",
+      "L’apprenti · Le livre respire sous ma main."
     ]
   },
   {
@@ -144,6 +168,10 @@
     "exchange": [
       "Le dessinateur · Lequel des quatre marchait devant ?",
       "Le scribe · Sur votre premier dessin, ils étaient cinq."
+    ],
+    "landingExchange": [
+      "Le scribe · Sur ce dessin, ils nous regardent.",
+      "La copiste · Cachez le crayon. Ils vont comprendre."
     ]
   },
   {
@@ -165,6 +193,10 @@
     "exchange": [
       "L’hôtesse · Le ruban tiendra jusqu’au prochain palier.",
       "L’intendante · Donnez-moi le reste. Le livre aussi en a besoin."
+    ],
+    "landingExchange": [
+      "L’intendante · Passe-moi le fil doré.",
+      "L’apprenti · Pour le dos du livre ? Je croyais que personne ne le voyait."
     ]
   },
   {
@@ -186,6 +218,10 @@
     "exchange": [
       "Le balayeur · Il y avait une date sur cette plaque.",
       "L’archiviste · Je me souviens du jour. Plus de l’année."
+    ],
+    "landingExchange": [
+      "L’archiviste · Je connais cette écriture.",
+      "La copiste · C’est la vôtre. Vous avez classé cette fiche hier."
     ]
   }
 ]

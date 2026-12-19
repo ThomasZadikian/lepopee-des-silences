@@ -9,6 +9,16 @@ namespace Leds.GameEngine.UnitTests;
 
 public sealed class PalaceLifeTests
 {
+    [Fact]
+    public void ReturningToHallPreservesBothRoomConversations()
+    {
+        var entry = new PalaceDefinition("curieux", "Nom", 10, "Indice", "Hall", "Palier",
+            "Fil", "Aider", "Rappel", "Anomalie", "Apparition", ["A", "B"], ["C", "D"]);
+        var view = PalaceLife.Compose(entry, 2, "room.halldentree", 2, true, true, true,
+            false, ["hallTalk.listen", "landingTalk.listen"]);
+        Assert.Equal(new[] { "A  /  B", "C  /  D" }, view.History);
+    }
+
     private static PalaceView View(string id, string[] facts, bool hall = true, bool free = true, bool thomas = true) =>
         PalaceLife.Compose(new PalaceDefinition(id, "Nom", 10, "Indice", "Hall", "Palier",
             "Fil", "Aider", "Rappel", "Anomalie", "Apparition"),

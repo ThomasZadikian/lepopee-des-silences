@@ -12,7 +12,7 @@ public sealed record PalaceOffer(string Id, string Title, PalaceChoice[] Choices
 public sealed record PalaceView(int Version, string Theme, string Name, int Intensity, string Notice,
     string Activity, string? Nuance, PalaceOffer[] Offers, string[] History, string[] Traces);
 public sealed record PalaceDefinition(string Id, string Name, int Weight, string Notice, string Hall,
-    string Palier, string Thread, string Accept, string Callback, string Anomaly, string Scene, string[]? Exchange = null);
+    string Palier, string Thread, string Accept, string Callback, string Anomaly, string Scene, string[]? Exchange = null, string[]? LandingExchange = null);
 
 public static class PalaceLife
 {
@@ -24,7 +24,8 @@ public static class PalaceLife
         using var stream = typeof(PalaceLife).Assembly.GetManifestResourceStream("Palace.v2.json")
             ?? throw new InvalidOperationException("Missing Palace.v2.json");
         var entries = JsonSerializer.Deserialize<PalaceDefinition[]>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
-        if (entries.Length != 9 || entries.Any(e => e.Weight <= 0) ||
+        if (entries.Length != 9 || entries.Any(e => e.Weight <= 0 || e.Exchange is not { Length: 2 } ||
+                e.LandingExchange is not { Length: 2 } || e.Exchange.SequenceEqual(e.LandingExchange)) ||
             entries.Select(e => e.Id).Distinct().Count() != entries.Length)
             throw new InvalidOperationException("Invalid palace catalogue");
         return entries;
@@ -55,7 +56,7 @@ public static class PalaceLife
         if (memories?.Contains($"memory.{id}.1") == true) run.AddMemoryFragment("palace.witness");
     }
 
-    public static PalaceView? Project(Run run)
+    public static PalaceView? Project(Run run, RunPartySnapshotDto? party = null)
     {
         var marker = run.MemoryFragments.FirstOrDefault(f => f.StartsWith(Prefix, StringComparison.Ordinal));
         var room = run.CurrentRoom.CatalogBinding?.Key;
@@ -64,7 +65,7 @@ public static class PalaceLife
         if (parts.Length != 4 || !int.TryParse(parts[3], out var level) || level is < 1 or > 4) return null;
         var e = Entries.SingleOrDefault(x => x.Id == parts[2]);
         if (e is null) return null;
-        var members = RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState, run.OwnedRunItems)?.Members
+        var members = (party ?? RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState, run.OwnedRunItems))?.Members
             .Where(m => !m.IsDefeated && m.CurrentVitality > 0).ToArray() ?? [];
         bool thomas = members.Any(m => m.DisplayName.Equals("Thomas", StringComparison.OrdinalIgnoreCase));
         return Compose(e, level, room, run.CurrentRoom.CurrentNodeDepth, run.IsAtSafePoint,
@@ -95,7 +96,7 @@ public static class PalaceLife
         if (Did("anomaly.see") && !Done("vision"))
             Offer("vision", e.Anomaly, new("finish", "Revenir au Palais"), new("skip", "Passer la scène"));
         var exchange = hall ? "hallTalk" : "landingTalk";
-        if (step > 0 && e.Exchange is { Length: 2 })
+        if (step > 0 && (hall ? e.Exchange : e.LandingExchange) is { Length: 2 })
             Offer(exchange, "Deux voix à proximité", new("listen", "Écouter la conversation"), new("pass", "Continuer"));
         if (Did(exchange + ".listen")) traces.Add("greet");
         if (opened) traces.Add("opened");
@@ -130,7 +131,8 @@ public static class PalaceLife
             Offer("anomaly", "Une présence inhabituelle", new("see", "Observer"), new("pass", "Passer"));
         string Describe(string f) => f switch
         {
-            "hallTalk.listen" or "landingTalk.listen" => string.Join("  /  ", e.Exchange ?? []),
+            "landingTalk.listen" => string.Join("  /  ", e.LandingExchange ?? []),
+            "hallTalk.listen" => string.Join("  /  ", e.Exchange ?? []),
             "hallTalk.pass" or "landingTalk.pass" => "La conversation se poursuit à voix basse.",
             "vision.skip" or "vision.finish" => "Les silhouettes reprennent leur mouvement.",
             "fire.listen" => "Mina · Laisse-moi refaire le bandage. — Mané · D’accord. Mais reste encore un peu après.",
@@ -177,10 +179,11 @@ public sealed class ResolvePalaceHandler(IRunRepository runs, IOutboxWriter outb
             throw new ConflictException("Cette interaction n’est plus disponible. Actualisez la partie.");
         run.AddMemoryFragment($"palace.choice.{d.OfferId}.{d.ChoiceId}");
         run.AddMemoryFragment(receipt);
-        run.AppendJournalEntry(PalaceLife.Project(run)!.History.Last());
+        var result = PalaceLife.Project(run)!;
+        run.AppendJournalEntry(result.History.Last());
         if (d is { OfferId: "end", ChoiceId: "read" } && !run.MemoryFragments.Contains("palace.witness"))
             await outbox.WriteAsync(new PalaceMemoryIntegrationEvent(run.Id.Value, run.PlayerId,
-                PalaceLife.Project(run)!.Theme), token);
+                result.Theme), token);
         await runs.UpdateAsync(run, token);
         return RunDto.FromDomain(run);
     }

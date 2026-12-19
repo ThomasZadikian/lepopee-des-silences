@@ -105,7 +105,9 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     const moveRight = palier || theme === 'fete'
     route = (moveRight ? right : left) ?? (moveRight ? left : right)
     const opposite = route === right ? left : right
-    const key = JSON.stringify([theme,intensity,route,opposite,view.traces,reserved.map(r=>[r.x,r.z])])
+    // Greetings and visions affect the clock only. Keep the existing GPU resources.
+    const props = ['lily','butler'].filter(id => view.traces?.includes(id))
+    const key = JSON.stringify([theme,intensity,route,opposite,props,reserved.map(r=>[r.x,r.z])])
     if (signature === key) return
     dispose()
     signature = key

@@ -1,3 +1,4 @@
+import { dioramaResolution } from './dioramaResolution';
 import { createPalaceLayer } from "./palace/palaceLayer";
 import {
   DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Scene, ShaderMaterial,
@@ -73,6 +74,7 @@ export function createHallDioramaBoard(
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x100b1b, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const resolution = dioramaResolution(window.devicePixelRatio);
   host.append(renderer.domElement);
   const scene = new Scene();
   const widePreset = profile.wideOrbit;
@@ -347,6 +349,8 @@ export function createHallDioramaBoard(
   let bearing = '';
   function draw(now: number) {
     if (!active || !width || !height || !state) return;
+    const ratio = resolution(state.motion && presented && prev ? now - prev : 0);
+    if (ratio !== undefined) renderer.setPixelRatio(ratio);
     const dt = prev ? Math.min(.09, (now - prev) / 1000) : .016;
     prev = now;
     if (state.motion) time += dt;

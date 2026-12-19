@@ -84,6 +84,7 @@ public sealed record RunDto(
                     .Select(id => new HallTreasureDto(id.Value, run.CanClaimHallTreasure(id))).ToArray()
             };
 
+        var party = RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState, run.OwnedRunItems);
         return new RunDto(
             run.Id.Value,
             run.PlayerId,
@@ -106,7 +107,7 @@ public sealed record RunDto(
             AbandonedAt: run.Outcome == RunOutcome.Abandon ? run.EndedAt : null,
             PlayerState: PlayerRuntimeStateDto.FromDomain(run),
             ActiveModifiers: activeModifiers.Length > 0 ? activeModifiers : null,
-            Party: RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState, run.OwnedRunItems),
+            Party: party,
             JournalEnabled: run.JournalEnabled,
             JournalEntries: run.JournalEntries.Select(RunJournalEntryDto.FromDomain).ToArray(),
             LawDenialEnabled: run.LawDenialEnabled,
@@ -124,7 +125,7 @@ public sealed record RunDto(
             EnemyRoomStatBonusPercent: EnemyRoomProgression.StatBonusPercent(
                 run.Mode == RunMode.Normal ? run.CurrentRoomIndex : 0),
             DeveloperSourceRunId: DevTools.DeveloperHallTraining.SourceRunId(run),
-            Ambience: Palace.PalaceLife.Project(run));
+            Ambience: Palace.PalaceLife.Project(run, party));
     }
 }
 

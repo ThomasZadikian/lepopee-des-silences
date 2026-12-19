@@ -149,3 +149,15 @@ Les offres et traces viennent du moteur. Les échanges de repos tiennent compte 
 ### Recette
 
 Exécuter PalaceLifeTests côté moteur, puis npm test et npm run build dans apps/game-client. Lancer npm run test:e2e -- palace-life palace-scenes palace-visions avec Chromium. Comparer les deux salles pour chaque état, vérifier les interactions à mouvement réduit et contrôler la disparition des offres consommées. Les scénarios navigateur utilisent la route réelle du jeu avec réponses HTTP simulées. Compléter sur environnement intégré par un passage Hall → Palier, une reconnexion après interruption et une nouvelle traversée après consommation de la mémoire par Player. Mesurer les temps de trame sur machine cible. Les captures ne valident ni tous les graphes générés ni les performances. Les visions sont de courtes scènes illustrées dans le panneau.
+
+### Recette locale du 19 décembre 2026
+
+PostgreSQL 16.16 isolé, trois bases migrées par les API en mode développement. Catalogue de la boucle du Hall. Compte créé par Player avec adresse de test validée en base et authentification multifacteur. Traversée pilotée par les commandes HTTP du jeu. Chromium ouvre les sauvegardes réelles pour les mesures visuelles. Aucun remplacement de réponse HTTP.
+
+Les deux premiers essais se terminent en défaite. Pour isoler le parcours narratif, le troisième utilise des instantanés de personnages renforcés en base dans cette seule traversée (attaques à 350, défenses, vitesse et initiative à 100). Aucune validation de l’équilibrage ne peut en être déduite. État Bienveillant, huit étapes, repos de sortie, duel de Him’Lit, passage au Palier, cinq étapes et retour temporaire au Hall, puis suspension et reprise. Le registre lu deux fois avec le même identifiant conserve la révision 66 et une seule ligne memory.bienveillant.1 dans player_permanent_unlocks.
+
+Temps locaux aller-retour sur le parcours renforcé, lecture du corps comprise. Avant optimisation, les 13 entrées de nœud ont une médiane de 117 ms, les 13 résolutions de 116 ms et les 26 techniques de 130 ms. Ces petits échantillons ne constituent pas un objectif de production.
+
+La projection réutilise le groupe déjà construit. Chaque pièce possède son propre échange de deux répliques. Un changement de mouvement seul ne recharge plus les planches. Après douze intervalles consécutifs de plus de 45 ms et de moins d’une seconde, la résolution interne WebGL descend par pas de 0,25 jusqu’à 0,65 au minimum sur écran standard. Après 180 intervalles rapides consécutifs, elle remonte par pas de 0,125. Les cibles HTML restent à leur taille initiale.
+
+Sur le Palier, Chromium 1280 × 720, SwiftShader, panneau fermé, 60 intervalles requestAnimationFrame, la moyenne passe de 9,9 à 12,6 images/s. Le 95e centile du temps de trame passe de 150 à 133 ms. Cette mesure de cadence du navigateur ne certifie pas la présentation de chaque image par le GPU. Refaire le test sur carte graphique physique avant validation de la fluidité.
