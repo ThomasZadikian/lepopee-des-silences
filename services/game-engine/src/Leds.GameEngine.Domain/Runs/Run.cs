@@ -254,7 +254,8 @@ public sealed class Run
         RunOutcome? outcome = null,
         long revision = 0,
         TechnicalRecoveryState technicalRecoveryState = TechnicalRecoveryState.None,
-        RunMode mode = RunMode.Normal)
+        RunMode mode = RunMode.Normal,
+        ExplorationMode explorationMode = default)
     {
         Id = id;
         PlayerId = playerId;
@@ -266,6 +267,9 @@ public sealed class Run
         Revision = revision;
         TechnicalRecoveryState = technicalRecoveryState;
         Mode = mode;
+        if (!Enum.IsDefined(explorationMode))
+            throw new DomainException("Unknown run exploration mode.");
+        ExplorationMode = explorationMode;
         CurrentRoomId = initialRoom.Id;
         StartedAt = startedAt;
         MaxHp = maxHp;
@@ -315,6 +319,8 @@ public sealed class Run
     public Guid PlayerId { get; }
 
     public RunMode Mode { get; }
+
+    public ExplorationMode ExplorationMode { get; }
 
     public string Seed { get; }
 
@@ -858,7 +864,8 @@ public sealed class Run
         int magicAttack = 0,
         int magicDefense = 0,
         EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
-        RunMode mode = RunMode.Normal)
+        RunMode mode = RunMode.Normal,
+        ExplorationMode explorationMode = default)
     {
         ValidateStartIdentity(playerId, seed, generatorVersion, markovMatrixVersion);
         ValidateInitialRoom(initialRoom);
@@ -926,7 +933,8 @@ public sealed class Run
             magicAttack: magicAttack,
             magicDefense: magicDefense,
             emotionalAffinityMatrix: emotionalAffinityMatrix,
-            mode: mode);
+            mode: mode,
+            explorationMode: explorationMode);
 
         run.PlayerState = PlayerRuntimeState.Create(
             maxVitality: maxHp,
@@ -3177,11 +3185,12 @@ public sealed class Run
         RunOutcome? outcome = null,
         long revision = 0,
         TechnicalRecoveryState technicalRecoveryState = TechnicalRecoveryState.None,
-        RunMode mode = RunMode.Normal)
+        RunMode mode = RunMode.Normal,
+        ExplorationMode explorationMode = default)
     {
         var firstRoom = rooms.First();
 
-        var run = new Run(id, playerId, seed, generatorVersion, markovMatrixVersion, status, firstRoom, startedAt, maxHp, currentHp, attack, defense, speed, focus, currentRoomIndex, activeCombatId, pendingRewardOfferId, runItemCapacity, typedDamageReductions, hitChanceBonusPercent, dotDurationReductionPercent, dotDamageReductionPercent, dotDamageBonusPercent, magicDamageBonusPercent, magicDamageReductionPercent, criticalChanceBonusPercent, guardBonusPercent, journalEnabled, lawDenialEnabled, lawDenialLastUsedRoomIndex, himLitProtectionEnabled, healingBonusPercent, caliceInfiniEnabled, caliceInfiniLastUsedRoomIndex, magicAttack, magicDefense, lastPromulgationFloorIndex, forgottenSkillKey, emotionalAffinityMatrix, outcome, revision, technicalRecoveryState, mode);
+        var run = new Run(id, playerId, seed, generatorVersion, markovMatrixVersion, status, firstRoom, startedAt, maxHp, currentHp, attack, defense, speed, focus, currentRoomIndex, activeCombatId, pendingRewardOfferId, runItemCapacity, typedDamageReductions, hitChanceBonusPercent, dotDurationReductionPercent, dotDamageReductionPercent, dotDamageBonusPercent, magicDamageBonusPercent, magicDamageReductionPercent, criticalChanceBonusPercent, guardBonusPercent, journalEnabled, lawDenialEnabled, lawDenialLastUsedRoomIndex, himLitProtectionEnabled, healingBonusPercent, caliceInfiniEnabled, caliceInfiniLastUsedRoomIndex, magicAttack, magicDefense, lastPromulgationFloorIndex, forgottenSkillKey, emotionalAffinityMatrix, outcome, revision, technicalRecoveryState, mode, explorationMode);
         foreach (var room in rooms.Skip(1))
         {
             run._rooms.Add(room);

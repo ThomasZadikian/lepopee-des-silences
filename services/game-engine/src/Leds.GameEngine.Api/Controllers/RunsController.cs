@@ -1,3 +1,4 @@
+using Leds.GameEngine.Api.Middleware;
 using Leds.GameEngine.Application.Runs.Palace;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs;
@@ -74,6 +75,7 @@ public sealed class RunsController : ControllerBase
     }
 
     [HttpGet("{runId:guid}")]
+    [AllowsSpatialRun]
     [ProducesResponseType(typeof(GetRunByIdResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<GetRunByIdResponse>> GetRunById(
@@ -147,6 +149,13 @@ public sealed class RunsController : ControllerBase
             new GetOpenRunForPlayerQuery(playerId),
             cancellationToken);
 
+        // This lookup uses a query identity rather than the run id route value.
+        if (response.Run is { ExplorationMode: "spatial" } spatial
+            && !SpatialRunBoundary.IsOwner(User, spatial.PlayerId))
+        {
+            return Ok(new GetOpenRunForPlayerResponse(null));
+        }
+
         return Ok(response);
     }
 
@@ -213,6 +222,7 @@ public sealed class RunsController : ControllerBase
     }
 
     [HttpPost("{runId:guid}/abandon")]
+    [AllowsSpatialRun]
     [ProducesResponseType(typeof(AbandonRunResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -286,6 +296,7 @@ public sealed class RunsController : ControllerBase
     }
 
     [HttpGet("{runId:guid}/inventory")]
+    [AllowsSpatialRun]
     [ProducesResponseType(typeof(GetRunInventoryResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<GetRunInventoryResponse>> GetRunInventory(

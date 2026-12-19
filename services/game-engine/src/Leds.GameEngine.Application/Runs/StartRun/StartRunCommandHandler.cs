@@ -273,7 +273,8 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
             healingBonusPercent: healingBonusPercent,
             caliceInfiniEnabled: caliceInfiniEnabled,
             emotionalAffinityMatrix: emotionalAffinityMatrix,
-            mode: request.Mode);
+            mode: request.Mode,
+            explorationMode: request.ExplorationMode);
 
         if (progressionSelection.Mode == RunProgressionMode.Story)
         {

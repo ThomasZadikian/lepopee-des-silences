@@ -10,4 +10,8 @@ public sealed record StartRunCommand(
     Guid PlayerId,
     int? DifficultyLevel = null,
     Guid? CharacterId = null,
-    RunMode Mode = RunMode.Normal) : IRequest<StartRunResponse>;
+    RunMode Mode = RunMode.Normal,
+    ExplorationMode ExplorationMode = default) : IRequest<StartRunResponse>;
+
+/// <summary>Development-only opt-in for trusted callers, not part of the public start request.</summary>
+public sealed record SpatialRunStartup(bool Enabled);

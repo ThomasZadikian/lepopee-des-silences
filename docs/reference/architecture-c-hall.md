@@ -87,6 +87,29 @@ ne donne pas d’Éclats, n’écrit pas de relation de compte et n’altère pa
 **Le Plateau fêlé**. La véritable traversée, ses combats, sa boutique et le
 changement de pièce ne sont pas encore raccordés au déplacement libre.
 
+## Lot 3 : séparer les deux modes de traversée
+
+Une traversée enregistre désormais son mode d’exploration indépendamment de
+son mode de jeu. Les traversées existantes et le bouton de départ normal
+restent en `legacyNode`. Le moteur peut créer une traversée `spatial` dans les
+tests et via des appels internes, uniquement en développement avec
+`HallSpatialRun__Enabled=true`. Ce réglage n’ajoute ni option publique ni
+mutation de mode à une traversée existante.
+
+Pour une traversée spatiale, les routes historiques par `runId` refusent
+l’action par défaut, avant tout appel à leur gestionnaire. Sont notamment
+bloqués la sélection d’un nœud, la sortie, le combat, le commerce, les
+récompenses, le repos, le ramassage et les outils de développement. Le
+propriétaire peut consulter la traversée et l’inventaire et abandonner ;
+la sauvegarde aux points sûrs historiques ne s’applique pas au Hall libre.
+La protection ne dépend pas du réglage qui autorise la création. Les futures
+routes spatiales doivent vérifier leur action, leur portée et leur engagement
+en plus de cette vérification de propriétaire.
+
+Ce lot ne convertit pas une traversée ni ne relie encore la marche du
+laboratoire au groupe d’une vraie partie. Cette liaison doit persister à
+part, par salle et traversée, avec des écritures ciblées.
+
 ## Suite et règles à préserver
 
 1. **Profil de salle et autorité.** Extraire les empreintes fixes vers un profil

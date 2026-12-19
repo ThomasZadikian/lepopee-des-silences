@@ -2175,6 +2175,12 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("focus");
 
+                    b.Property<int>("ExplorationMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("exploration_mode");
+
                     b.Property<string>("ForgottenSkillKey")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
@@ -2424,6 +2430,8 @@ namespace Leds.GameEngine.Infrastructure.Migrations
 
                     b.ToTable("runs", null, t =>
                         {
+                            t.HasCheckConstraint("ck_runs_exploration_mode", "exploration_mode IN (0, 1)");
+
                             t.HasCheckConstraint("ck_runs_lifecycle_outcome", "(status = 'Resolved' AND outcome IS NOT NULL) OR (status IN ('Active', 'Suspended') AND outcome IS NULL)");
 
                             t.HasCheckConstraint("ck_runs_progression_mode", "(progression_mode = 'Story' AND story_difficulty IS NOT NULL AND difficulty_level IS NULL) OR (progression_mode = 'Standard' AND story_difficulty IS NULL)");

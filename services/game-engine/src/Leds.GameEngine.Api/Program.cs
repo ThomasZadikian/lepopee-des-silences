@@ -3,6 +3,7 @@ using Leds.GameEngine.Api.DevTools;
 using Leds.GameEngine.Application.DependencyInjection;
 using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Application.Runs.StartRun;
 using Leds.GameEngine.Infrastructure.DependencyInjection;
 using Leds.GameEngine.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -20,6 +21,12 @@ builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+builder.Services.AddSingleton(provider =>
+{
+    var environment = provider.GetRequiredService<IWebHostEnvironment>();
+    var configuration = provider.GetRequiredService<IConfiguration>();
+    return new SpatialRunStartup(environment.IsDevelopment() && configuration.GetValue<bool>("HallSpatialRun:Enabled"));
+});
 builder.Services.AddGameEngineApplication();
 builder.Services.AddGameEngineInfrastructure(builder.Configuration);
 var enemyProfiles = builder.Configuration.GetSection("CatalogContent:CampaignEnemyProfiles").Get<CampaignEnemyProfile[]>() ?? [];
@@ -105,6 +112,7 @@ app.UseCors(CorsPolicyName);
 app.UseAuthentication();
 app.UseTraversalAvailability();
 app.UseAuthorization();
+app.UseMiddleware<SpatialRunBoundary>();
 
 app.MapControllers();
 app.MapHealthChecks("/health/live");

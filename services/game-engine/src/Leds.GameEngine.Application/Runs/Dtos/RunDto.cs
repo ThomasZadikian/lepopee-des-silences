@@ -66,7 +66,8 @@ public sealed record RunDto(
     Guid? DeveloperSourceRunId = null,
     Palace.PalaceView? Ambience = null,
     ResolvedNodeEventOutcomeDto? HallCrackedTrayOutcome = null,
-    HallCrackedTrayBenefitsDto? HallCrackedTrayBenefits = null)
+    HallCrackedTrayBenefitsDto? HallCrackedTrayBenefits = null,
+    string ExplorationMode = "legacyNode")
 {
     public static RunDto FromDomain(Run run)
     {
@@ -134,7 +135,8 @@ public sealed record RunDto(
                 && HallCrackedTray.IsNode(node)
                     ? ResolvedNodeEventOutcomeDto.FromResult(node, HallCrackedTray.Describe(node))
                     : null,
-            HallCrackedTrayBenefits: HallCrackedTrayBenefitsDto.FromDomain(run));
+            HallCrackedTrayBenefits: HallCrackedTrayBenefitsDto.FromDomain(run),
+            ExplorationMode: run.ExplorationMode == Domain.Runs.ExplorationMode.Spatial ? "spatial" : "legacyNode");
     }
 }
 

@@ -28,6 +28,7 @@ public static class RunPersistenceMapper
             Id = run.Id.Value,
             PlayerId = run.PlayerId,
             Mode = run.Mode.ToString(),
+            ExplorationMode = (int)run.ExplorationMode,
             Status = run.Status.ToString(),
             Outcome = run.Outcome?.ToString(),
             Revision = run.Revision,
@@ -536,7 +537,8 @@ public static class RunPersistenceMapper
             caliceInfiniLastUsedRoomIndex: entity.CaliceInfiniLastUsedRoomIndex,
             magicAttack: entity.MagicAttack,
             magicDefense: entity.MagicDefense,
-            mode: mode);
+            mode: mode,
+            explorationMode: (ExplorationMode)entity.ExplorationMode);
 
         RehydrateNpcEncounters(run, entity);
         run.RestoreProgressionMode(

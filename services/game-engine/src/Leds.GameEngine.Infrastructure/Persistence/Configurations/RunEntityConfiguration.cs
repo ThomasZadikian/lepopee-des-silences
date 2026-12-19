@@ -11,6 +11,7 @@ public sealed class RunEntityConfiguration : IEntityTypeConfiguration<RunEntity>
     {
         builder.ToTable("runs", table =>
         {
+            table.HasCheckConstraint("ck_runs_exploration_mode", "exploration_mode IN (0, 1)");
             table.HasCheckConstraint(
                 "ck_runs_lifecycle_outcome",
                 "(status = 'Resolved' AND outcome IS NOT NULL) OR (status IN ('Active', 'Suspended') AND outcome IS NULL)");
@@ -25,6 +26,7 @@ public sealed class RunEntityConfiguration : IEntityTypeConfiguration<RunEntity>
         builder.Property(run => run.Id).HasColumnName("id");
         builder.Property(run => run.PlayerId).HasColumnName("player_id");
         builder.Property(run => run.Mode).HasColumnName("mode").HasMaxLength(32).HasDefaultValue("Normal").IsRequired();
+        builder.Property(run => run.ExplorationMode).HasColumnName("exploration_mode").HasDefaultValue(0);
         builder.Property(run => run.Status).HasColumnName("status").HasMaxLength(64).IsRequired();
         builder.Property(run => run.Outcome).HasColumnName("outcome").HasMaxLength(32);
         builder.Property(run => run.Revision).HasColumnName("revision").IsConcurrencyToken();

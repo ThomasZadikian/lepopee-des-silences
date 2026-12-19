@@ -31,6 +31,7 @@ public static class ApplicationServiceCollectionExtensions
             configuration.RegisterServicesFromAssembly(applicationAssembly);
         });
 
+        services.TryAddSingleton(new SpatialRunStartup(false));
         services.AddValidatorsFromAssembly(applicationAssembly);
         services.AddScoped<SpatialHallPreviewService>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
