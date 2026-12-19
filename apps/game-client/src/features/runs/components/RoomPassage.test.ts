@@ -80,7 +80,8 @@ describe('RoomPassage', () => {
     try {
       await view.vm.$nextTick();
       expect(view.get('dialog').attributes('data-hall-himlit-outro')).toBeDefined();
-      if (motion) expect(view.get('video').attributes('src')).toContain('hall-himlit-outro.mp4');
+      expect(hallHimlitOutroDialogue.map(cue => cue.atSeconds)).toEqual([2.8, 9.0]);
+      if (motion) expect(view.get('video').attributes('src')).toBe('/cinematics/hall-himlit-outro.mp4?v=4');
       if (!motion) expect(view.find('video').exists()).toBe(false);
       for (const [exchange, cue] of hallHimlitOutroDialogue.entries()) {
         if (motion) {
