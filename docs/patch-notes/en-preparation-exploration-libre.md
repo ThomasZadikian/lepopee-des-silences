@@ -20,8 +20,13 @@
   et reprendre la même traversée sur place. Les portes du Palier ne sont pas
   encore des sorties actives.
 
+- Le Plateau fêlé redevient accessible en parlant volontairement à la
+  servante dans le Hall libre. Ses quatre choix sont conservés et la
+  décision reste relisible. Les Éclats promis sont crédités au Palier,
+  pas au moment du choix.
+
 ## Encore en cours
 
-Le défi alternatif du poste, les interactions avec les habitants et le
+Le défi alternatif du poste, les autres interactions avec les habitants, le
 marchand, le ramassage des objets et les activités du Palier ne font pas
 partie de ce premier passage jouable.

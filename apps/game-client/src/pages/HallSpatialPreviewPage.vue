@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { createHallDioramaBoard, type DioramaProjection } from '../features/infinite-way/hallDioramaBoard';
 import { spatialGeometryFor, type SpatialRoomKey } from '../features/infinite-way/spatial/spatialRoomProfile';
 import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
@@ -27,6 +27,10 @@ import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference
 import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
 import HallSpatialRestPanel from '../features/infinite-way/spatial/HallSpatialRestPanel.vue';
+import HallServantEvent from '../features/infinite-way/servant/HallServantEvent.vue';
+import type { HallServantCue, HallServantReportStage } from '../features/infinite-way/hallServant';
+import HallSpatialTrayPanel from '../features/infinite-way/spatial/HallSpatialTrayPanel.vue';
+import { isHallSpatialTrayChoice, trayOutcome, trayReceipts, type HallSpatialTrayView } from '../features/infinite-way/spatial/hallSpatialTray';
 import HallSpatialGatePanel from '../features/infinite-way/spatial/HallSpatialGatePanel.vue';
 import HallSpatialEncounterPanel from '../features/infinite-way/spatial/HallSpatialEncounterPanel.vue';
 import {
@@ -132,7 +136,32 @@ const movementSpots = computed(() => onPalier ? palierScenicSpots.flatMap(([id, 
   : HALL_SPATIAL_DESTINATIONS);
 const pending = ref(false);
 const mustReload = ref(false);
-const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value
+const tray = ref<HallSpatialTrayView>();
+const trayProjection = ref<DioramaProjection['spatialTray']>();
+const traySelected = ref(false);
+const trayDialog = ref(false);
+const trayError = ref<string>();
+const trayReportScene = ref(false);
+const trayReportStage = ref<HallServantReportStage>();
+const trayPoint = computed(() => tray.value ? pointForHallSpatialCell(tray.value.approachCell) : undefined);
+const trayInRange = computed(() => {
+  const snapshot = projection.value, target = trayPoint.value, site = tray.value;
+  if (walking.value || !snapshot?.hasArrived || !target || !site) return false;
+  const at = pointForHallSpatialCell(snapshot.lastReachedCell);
+  return Math.hypot(at.x - target.x, at.z - target.z) <= site.range;
+});
+const trayCue = computed<HallServantCue>(() => {
+  const site = tray.value, target = trayPoint.value;
+  if (!site || !target) return 'offstage';
+  if (trayReportStage.value) return trayReportStage.value;
+  if (trayDialog.value && site.state === 'Available') return 'dialogue';
+  if (site.state === 'Resolved') return 'offstage';
+  return !motionQuery?.matches && site.state === 'Available'
+    && Math.hypot(position.value.x - target.x, position.value.z - target.z) <= 3.5 ? 'loop' : 'still';
+});
+const trayDialogOutcome = computed(() => tray.value ? trayOutcome(tray.value) : null);
+const trayEffectReceipts = computed(() => trayReceipts(tray.value));
+const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value && !trayDialog.value
   && (!connected || (!!projection.value && !pending.value && !mustReload.value)));
 const localBrooch = ref<HallBroochStage>('unoffered');
 const broochPlace = ref<HallBroochPlace>();
@@ -273,11 +302,101 @@ async function readGate(roomId: string) {
   }
 }
 
+async function readTray(roomId: string) {
+  if (!realRun || !server || onPalier) return;
+  try {
+    const view = await server.readTray(roomId);
+    if (!closed && projection.value?.roomInstanceId === roomId
+      && (view?.runRevision ?? Infinity) >= (tray.value?.runRevision ?? 0)) {
+      tray.value = view;
+      applyMotion();
+    }
+  } catch {
+    // The optional servant can be absent while the real Hall still runs.
+  }
+}
+
+function selectTray() {
+  encounterSelected.value = restSelected.value = false;
+  gateSelected.value = undefined;
+  traySelected.value = true;
+  trayError.value = undefined;
+}
+
+function openTray() {
+  if (!traySelected.value || !trayInRange.value || !tray.value || tray.value.state === 'Busy' || !canOrder.value) return;
+  trayReportScene.value = false;
+  trayDialog.value = true;
+}
+
+function closeTray() {
+  if (pending.value) return;
+  trayDialog.value = traySelected.value = trayReportScene.value = false;
+  trayReportStage.value = undefined;
+  void nextTick(() => surface.value?.focus({ preventScroll: true }));
+}
+
+async function commitTray(id: string) {
+  const view = tray.value, movement = projection.value;
+  if (!server || !view || !movement || !trayDialog.value || !trayInRange.value || !isHallSpatialTrayChoice(id)
+    || pending.value || mustReload.value || closed || view.state !== 'Available' || !view.encounter.requiresPlayerChoice
+    || !view.encounter.choices.some(choice => choice.choiceId === id)) return;
+  pending.value = true;
+  trayError.value = undefined;
+  try {
+    const result = await server.chooseTray(movement, view, id, crypto.randomUUID());
+    if (closed) return;
+    trayReportScene.value = result.status === 'Applied';
+    tray.value = result.view;
+    adoptRun();
+    message.value = 'Le plateau fêlé est résolu.';
+    if (gate.value) void readGate(movement.roomInstanceId);
+    if (rest.value) void readRest(movement.roomInstanceId);
+  } catch (error) {
+    if (closed) return;
+    try {
+      // Read back once after a lost response. The persisted result comes first
+      // and the Majordome's arrival is not replayed for an ambiguous choice.
+      const current = await server.readRun();
+      if (closed) return;
+      if (current.roomId !== movement.roomInstanceId) {
+        trayDialog.value = false;
+        emit('activeRoom', current.run);
+        return;
+      }
+      adoptRun();
+      if (current.run.activeCombatId || current.run.pendingRewardOfferId || current.run.status !== 'Active') {
+        trayDialog.value = false;
+        await restoreRunView();
+        return;
+      }
+      const refreshed = await server.project(current.roomId);
+      const persisted = await server.readTray(current.roomId);
+      if (closed) return;
+      acceptProjection(refreshed);
+      trayReportScene.value = false;
+      tray.value = persisted;
+      if (!persisted || !trayInRange.value || persisted.state === 'Busy') {
+        trayDialog.value = false;
+        message.value = 'La rencontre n’est plus disponible ici.';
+      } else if (persisted.state !== 'Resolved') {
+        trayError.value = 'Le choix n’a pas été confirmé. Tu peux le soumettre à nouveau.';
+      } else message.value = 'Le choix du plateau fêlé est enregistré.';
+    } catch {
+      if (!closed) {
+        mustReload.value = true;
+        trayError.value = explainRequest(error);
+      }
+    }
+  } finally { pending.value = false; }
+}
+
 async function readHallInterests(roomId: string) {
-  await Promise.all([readEncounter(roomId), readRest(roomId), readGate(roomId)]);
+  await Promise.all([readEncounter(roomId), readRest(roomId), readGate(roomId), readTray(roomId)]);
 }
 
 function selectGate(site: GateSite) {
+  traySelected.value = false;
   encounterSelected.value = restSelected.value = false;
   gateSelected.value = site;
   gateError.value = undefined;
@@ -313,6 +432,7 @@ async function commitGate() {
         adoptRun();
         message.value = site === 'register' ? 'Laissez-passer obtenu. Présente-le au poste du seuil.' : 'Laissez-passer accepté. Rejoins la porte du Palier.';
         applyMotion();
+        if (tray.value) void readTray(movement.roomInstanceId);
       }
     }
   } catch (error) {
@@ -400,12 +520,14 @@ async function completeDuelDeparture() {
 }
 
 function selectRest() {
+  traySelected.value = false;
   gateSelected.value = undefined;
   encounterSelected.value = false;
   restSelected.value = true;
 }
 
 function selectEncounter() {
+  traySelected.value = false;
   gateSelected.value = undefined;
   restSelected.value = false;
   encounterSelected.value = true;
@@ -430,6 +552,7 @@ async function confirmRest() {
     message.value = 'Repos enregistré. Le feu laisse place aux braises.';
     applyMotion();
     if (gate.value) void readGate(movement.roomInstanceId);
+    if (tray.value) void readTray(movement.roomInstanceId);
     if (result.status === 'Rested' && allowsPalaceCinematic()) restFilm.value = true;
   } catch (error) {
     if (closed) return;
@@ -491,6 +614,7 @@ async function enterBattle(view: HallSpatialBattleView, opening?: TacticalCombat
   clearTimeout(arrivalCheck);
   encounterSelected.value = restSelected.value = false;
   gateSelected.value = undefined;
+  traySelected.value = trayDialog.value = false;
   mustReload.value = false;
   if (view.site === 'himlit') {
     duelDepartureId.value = undefined;
@@ -768,6 +892,7 @@ function applyMotion() {
   board?.update({
     current: 'start', reachable: [], visited: [], preview: [], encounters: [], treasures: [],
     ...(realRun && offer && approach ? { spatialEncounter: { id: offer.id, enemyKey: offer.enemyKey, approach } } : {}),
+    ...(tray.value && trayPoint.value ? { spatialTray: { id: tray.value.siteId, approach: trayPoint.value, cue: trayCue.value } } : {}),
     ...(gate.value ? { spatialGate: gatePoints.value } : {}),
     ...(realRun && camp && campApproach ? { spatialRest: { id: camp.siteId, approach: campApproach, used: camp.used } } : {}),
     party: realRun ? actualRun.value?.party ?? [] : demoParty,
@@ -775,6 +900,7 @@ function applyMotion() {
   });
   checkArrivalForReducedMotion();
 }
+watch(trayCue, applyMotion);
 function go(point: HallSpatialPoint, label = '') {
   if (!canOrder.value) return;
   if (connected) {
@@ -860,6 +986,7 @@ async function mountDiorama() {
         encounterProjection.value = result.spatialEncounter;
         restProjection.value = result.spatialRest;
         gateProjection.value = result.spatialGate;
+        trayProjection.value = result.spatialTray;
       }, showUnavailable, true, palierArt,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
       [], profile, { frame, onGround: go, destination: () => destination, interests: realRun ? undefined : interests },
@@ -909,7 +1036,7 @@ onUnmounted(() => {
         </li>
       </ul>
     </header>
-    <section v-show="showingHall" :inert="restFilm" ref="surface" class="spatial-surface" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
+    <section v-show="showingHall" :inert="restFilm || trayDialog" ref="surface" class="spatial-surface" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
       @keydown="key">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'La salle se dessine…' }}</p>
@@ -953,13 +1080,21 @@ onUnmounted(() => {
         <HallSpatialGatePanel v-if="gateSelected" :site="gateSelected" :gate="gate" :in-range="gateInRange"
           :can-act="canOrder" :error="gateError" @close="gateSelected = undefined" @approach="approachGate" @commit="commitGate" />
       </template>
+      <template v-if="ready && tray">
+        <button v-if="tray.state !== 'Resolved' && trayProjection?.id === tray.siteId" type="button" class="spatial-interest-marker"
+          data-orbit-controls :data-map-tray="tray.siteId" :aria-pressed="traySelected"
+          :style="{ left: `${trayProjection.screen.x}%`, top: `${trayProjection.screen.y}%` }"
+          @click.stop="selectTray">{{ tray.encounter.title }}</button>
+        <HallSpatialTrayPanel v-if="traySelected" :view="tray" :in-range="trayInRange" :can-act="canOrder"
+          @close="traySelected = false" @approach="trayPoint && go(trayPoint, 'Le plateau fêlé')" @open="openTray" />
+      </template>
       <div class="spatial-orbit" data-orbit-controls aria-label="Caméra">
         <button type="button" aria-label="Tourner à gauche" :disabled="!ready" @click="board?.turn(-1)">↶</button>
         <button type="button" aria-label="Recentrer la caméra" :disabled="!ready" @click="board?.preset('follow')">◎</button>
         <button type="button" aria-label="Tourner à droite" :disabled="!ready" @click="board?.turn(1)">↷</button>
       </div>
     </section>
-    <footer v-show="showingHall" :inert="restFilm">
+    <footer v-show="showingHall" :inert="restFilm || trayDialog">
       <div class="spatial-actions" aria-label="Repères accessibles">
         <button type="button" :disabled="!canOrder" @click="go(entry, 'Entrée')">Revenir à l’entrée</button>
         <button v-for="spot in movementSpots" :key="spot.id" type="button" :disabled="!canOrder"
@@ -988,12 +1123,19 @@ onUnmounted(() => {
           @click="selectGate(site.id)">{{ site.name }}</button>
         <p class="brooch-objective" aria-live="polite"><strong>Prochaine étape</strong> · {{ gateObjective }}</p>
       </div>
+      <div v-if="ready && tray" class="spatial-actions spatial-interests" aria-label="Rencontres du Hall">
+        <button type="button" :data-spatial-tray="tray.siteId" :data-state="tray.state" :aria-pressed="traySelected"
+          @click="selectTray">{{ tray.encounter.title }}<template v-if="tray.state === 'Resolved'"> · Résolu</template></button>
+      </div>
       <p class="spatial-status" aria-live="polite" :data-walking="walking" :data-x="position.x" :data-z="position.z"
         :data-server-room="projection?.roomInstanceId" :data-server-revision="projection?.revision"
         :data-interaction-revision="projection?.interactionRevision" :data-brooch-status="broochStage">
         {{ message }}
       </p>
     </footer>
+    <HallServantEvent v-if="trayDialog && tray" data-spatial-tray-dialog spatial :outcome="trayDialogOutcome" :result="tray.result ?? null"
+      :busy="pending" :blocked="mustReload" :motion="allowsPalaceCinematic()" :error="trayError" :show-report-scene="trayReportScene"
+      :confirmed-receipts="trayEffectReceipts" @close="closeTray" @continue="closeTray" @select="commitTray" @report-stage="trayReportStage = $event" />
     <Teleport to="body">
       <RoomPassage v-if="restFilm" class="nocturne-ui" variant="rest" data-spatial-rest-film
         :room-number="actualRun?.run.currentRoomNumber" @finish="restFilm = false" />

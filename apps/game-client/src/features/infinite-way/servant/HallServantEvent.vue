@@ -7,15 +7,19 @@ import butler from '../../../assets/enemy-portraits/majordome-figure.webp';
 import { HALL_SERVANT_REPORT_ARRIVAL_MS, HALL_SERVANT_REPORT_VANISH_MS, type HallServantReportStage } from '../hallServant';
 
 const props = defineProps<{
-  outcome: EventOutcomeDto | null;
+  outcome: Pick<EventOutcomeDto, 'description' | 'requiresPlayerChoice' | 'narrativeFragments' | 'choices'> | null;
   result: CurrentEventChoiceResultDto | null;
   benefits?: HallCrackedTrayBenefits | null;
   busy: boolean;
   motion: boolean;
   recognition?: string | null;
   error?: string | null;
+  spatial?: boolean;
+  showReportScene?: boolean;
+  confirmedReceipts?: readonly (readonly [string, string])[];
+  blocked?: boolean;
 }>();
-const emit = defineEmits<{ select: [choiceId: string]; continue: [relations?: boolean]; reportStage: [stage: HallServantReportStage | undefined] }>();
+const emit = defineEmits<{ select: [choiceId: string]; close: []; continue: [relations?: boolean]; reportStage: [stage: HallServantReportStage | undefined] }>();
 const dialog = ref<HTMLDialogElement>();
 const continuation = ref<HTMLButtonElement>();
 const stage = ref<HallServantReportStage>();
@@ -38,7 +42,7 @@ function advanceReport() {
   timer = setTimeout(() => changeStage('done'), HALL_SERVANT_REPORT_VANISH_MS);
 }
 watch(choiceId, id => {
-  if (id !== 'report') return;
+  if (id !== 'report' || (props.spatial && !props.showReportScene)) return;
   if (!props.motion) { changeStage('exchange'); return; }
   changeStage('arrival');
   timer = setTimeout(() => changeStage('exchange'), HALL_SERVANT_REPORT_ARRIVAL_MS);
@@ -51,6 +55,7 @@ const finished = computed(() => !!props.result || props.outcome?.requiresPlayerC
 const choices = computed(() => props.outcome ? getOutcomeChoices(props.outcome) : []);
 const lines = computed(() => props.result?.narrativeFragments ?? props.outcome?.narrativeFragments ?? []);
 const recap = computed(() => {
+  if (props.spatial) return props.confirmedReceipts ?? [];
   const amount = props.benefits?.deferredShards ?? 0;
   const deferred = amount > 0 ? [['Éclats réservés', `${amount} éclats du Palais · crédités à l’arrivée au Palier`]] : [];
   if (displayedChoice.value === 'help') return [
@@ -73,7 +78,15 @@ const description = computed(() => {
   return lines.value.some(line => line.text === text) ? undefined : text;
 });
 
-onMounted(() => dialog.value?.showModal());
+function cancel() {
+  if (props.spatial && !props.busy && !reporting.value) emit('close');
+}
+onMounted(() => {
+  const view = dialog.value;
+  if (!view) return;
+  if (typeof view.showModal === 'function') view.showModal();
+  else view.setAttribute('open', '');
+});
 watch([finished, () => props.busy, stage], async ([done, busy, report]) => {
   if (done && !busy && report !== 'arrival' && report !== 'vanish') {
     await nextTick();
@@ -83,7 +96,7 @@ watch([finished, () => props.busy, stage], async ([done, busy, report]) => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="servant-event" aria-labelledby="servant-event-title" @cancel.prevent @keydown.stop>
+  <dialog ref="dialog" class="servant-event" aria-labelledby="servant-event-title" @cancel.prevent="cancel" @keydown.stop>
     <header>
       <div>
         <p class="eyebrow">◇ &nbsp; Rencontre · Hall du Palais</p>
@@ -103,10 +116,13 @@ watch([finished, () => props.busy, stage], async ([done, busy, report]) => {
     </header>
     <div v-if="!finished" class="choices" aria-label="Choix de la rencontre">
       <button v-for="choice in choices" :key="choice.id" type="button" class="choice"
-        :class="{ 'choice--pass': choice.id === 'pass' }" :disabled="busy || !choice.isEnabled" @click="emit('select', choice.id)">
+        :class="{ 'choice--pass': choice.id === 'pass' }" :data-servant-choice="choice.id" :disabled="busy || blocked || !choice.isEnabled" @click="emit('select', choice.id)">
         <span aria-hidden="true">{{ choice.id === 'pass' ? '·' : '◇' }}</span>
         <span><strong>{{ choice.label }}</strong><small v-if="choice.description">{{ choice.description }}</small></span>
         <span aria-hidden="true">›</span>
+      </button>
+      <button v-if="spatial" type="button" data-servant-close class="choice choice--pass" :disabled="busy" @click="emit('close')">
+        <span aria-hidden="true">·</span><strong>Repartir sans décider</strong><span aria-hidden="true">›</span>
       </button>
     </div>
     <div v-else-if="reporting" class="choices">
@@ -119,17 +135,17 @@ watch([finished, () => props.busy, stage], async ([done, busy, report]) => {
       <div v-for="[label, detail] in recap" :key="label" class="receipt">
         <b>{{ label }}</b><span>{{ detail }}</span>
       </div>
-      <div class="next-actions" :class="{ 'next-actions--with-relations': displayedChoice === 'help' || displayedChoice === 'report' }">
+      <div class="next-actions" :class="{ 'next-actions--with-relations': !spatial && (displayedChoice === 'help' || displayedChoice === 'report') }">
         <button ref="continuation" type="button" class="choice" :disabled="busy" @click="emit('continue')">
           <span aria-hidden="true">◇</span><strong>Reprendre la traversée</strong><span aria-hidden="true">›</span>
         </button>
-        <button v-if="displayedChoice === 'help' || displayedChoice === 'report'" type="button" class="choice related"
+        <button v-if="!spatial && (displayedChoice === 'help' || displayedChoice === 'report')" type="button" class="choice related"
           :disabled="busy" @click="emit('continue', true)">Journal · Relations</button>
       </div>
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <footer v-if="!finished">Les éclats réservés sont crédités au premier passage vers le Palier.</footer>
-    <footer v-else-if="!reporting">Rencontre résolue</footer>
+    <footer v-if="!finished && !spatial">Les éclats réservés sont crédités au premier passage vers le Palier.</footer>
+    <footer v-else-if="finished && !reporting">Rencontre résolue</footer>
   </dialog>
 </template>
 

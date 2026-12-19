@@ -343,3 +343,17 @@ traversée. Reprendre avant ce départ retrouve le même combat terminal ;
 reprendre au Palier retrouve la salle et le dernier déplacement, sans
 rejouer le duel ni restaurer à nouveau les PV. Si le Palier n’est pas publié,
 le registre ne donne pas accès à un duel sans issue.
+
+## Lot 13 : retrouver la servante dans le Hall libre
+
+Le Plateau fêlé est la rencontre du jeu, indépendante de la broche du
+laboratoire. La servante est visible près de son ancre. Il faut s’approcher
+et choisir volontairement de lui parler ; le choix n’est appliqué qu’à
+portée et en vue, après contrôle des révisions de la salle et de la marche.
+
+Aider, se taire, prévenir le Majordome ou ignorer conserve les conséquences
+existantes. Les Éclats d’aide ou de veille restent réservés au premier
+passage réel au Palier. Les effets qui concernent le Majordome ne se
+déclenchent ni sur le Veilleur ni sur Him’Lit. Une décision résolue est
+relisible après rechargement, sans répéter la scène de signalement ni ses
+effets. Le départ du Hall ne dépend pas de cette rencontre.

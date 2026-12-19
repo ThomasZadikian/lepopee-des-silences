@@ -51,7 +51,8 @@ public sealed record SpatialPreviewLayout(string Key, int GeometryRevision, doub
     SpatialCell Entry, SpatialNavigationGrid Grid,
     SpatialPreviewSite? BroochServant = null, SpatialPreviewSite? BroochConsole = null,
     SpatialPreviewSite? Watcher = null, SpatialPreviewSite? Campfire = null,
-    SpatialPreviewSite? Register = null, SpatialPreviewSite? GatePost = null, SpatialPreviewSite? MainThreshold = null);
+    SpatialPreviewSite? Register = null, SpatialPreviewSite? GatePost = null, SpatialPreviewSite? MainThreshold = null,
+    SpatialPreviewSite? CrackedTrayServant = null);
 
 public interface ISpatialHallPreviewLayout
 {

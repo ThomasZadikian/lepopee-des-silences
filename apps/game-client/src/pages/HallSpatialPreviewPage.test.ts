@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   post: vi.fn(),
   get: vi.fn(),
   getGate: vi.fn(),
+  getTray: vi.fn(),
   restore: vi.fn(),
   current: vi.fn(),
   refresh: vi.fn(),
@@ -27,7 +28,8 @@ const mocks = vi.hoisted(() => ({
   boardArt: undefined as unknown,
   loadPalier: vi.fn(),
 }));
-vi.mock('../shared/api/gameEngineApi', () => ({ gameEngineApi: { getWithHeaders: (path: string, headers: HeadersInit) => path.endsWith('/gate') ? mocks.getGate(path, headers) : mocks.get(path, headers), postWithHeaders: mocks.post } }));
+vi.mock('../shared/api/gameEngineApi', () => ({ gameEngineApi: { getWithHeaders: (path: string, headers: HeadersInit) => path.endsWith('/gate') ? mocks.getGate(path, headers)
+  : path.endsWith('/encounters/plateau-fele') ? mocks.getTray(path, headers) : mocks.get(path, headers), postWithHeaders: mocks.post } }));
 vi.mock('../shared/api/playerApi', () => ({ playerApi: { refreshSession: mocks.refresh } }));
 vi.mock('../features/account/authSession', () => ({
   restoreAuthenticatedSession: mocks.restore,
@@ -84,6 +86,7 @@ beforeEach(() => {
   mocks.current.mockReturnValue(session);
   mocks.post.mockResolvedValue(base);
   mocks.getGate.mockRejectedValue(new HttpError('', 404, null));
+  mocks.getTray.mockRejectedValue(new HttpError('', 404, null));
   vi.stubGlobal('matchMedia', vi.fn(() => ({
     matches: mocks.motion, addEventListener: vi.fn(), removeEventListener: vi.fn(),
   })));
@@ -834,6 +837,119 @@ describe('Traversée spatiale réelle', () => {
       expect(page.find('[data-spatial-duel-intro]').exists()).toBe(false);
       expect(page.find('[data-test-scoped-battle]').exists()).toBe(false);
       expect(mocks.post).not.toHaveBeenCalled();
+    } finally { page.unmount(); }
+  });
+
+  const traySite = {
+    siteId: 'plateau-fele', approachCell: { column: 33, row: 62 }, range: 1.25, runRevision: 17,
+    state: 'Available', encounter: {
+      resolutionKind: 'CrackedTray', title: 'Le plateau fêlé', description: 'Un plateau vient de se fendre.', requiresPlayerChoice: true,
+      choices: [
+        { choiceId: 'help', label: 'L’aider discrètement', consequencePreview: 'Aider à ramasser.' },
+        { choiceId: 'watch', label: 'Se taire', consequencePreview: 'Écouter sans se faire remarquer.' },
+        { choiceId: 'report', label: 'Prévenir le Majordome', consequencePreview: 'Faire venir le Majordome.' },
+        { choiceId: 'pass', label: 'Ignorer', consequencePreview: 'Reprendre la traversée.' },
+      ],
+      narrativeFragments: [{ speaker: 'La servante', text: 'Il est fêlé…' }],
+    },
+  };
+  const trayNear = { ...actualPosition, ...traySite.approachCell, lastReachedCell: traySite.approachCell, revision: 3 };
+  const trayRoute = `${root}/encounters/plateau-fele`;
+  const beginTray = (near = false) => {
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockRejectedValueOnce(noCamp());
+    mocks.getTray.mockResolvedValueOnce(traySite);
+    mocks.post.mockResolvedValueOnce(near ? trayNear : actualPosition);
+  };
+
+  it('approaches the real servant, opens the authored dialog explicitly, and shows only the authoritative future benefits', async () => {
+    beginTray();
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
+    try {
+      await flushPromises();
+      expect(mocks.getTray).toHaveBeenCalledExactlyOnceWith(trayRoute, { Authorization: 'Bearer token-a' });
+      await page.get('[data-spatial-tray="plateau-fele"]').trigger('click');
+      const panel = page.get('[data-spatial-tray-panel]');
+      expect(panel.get<HTMLButtonElement>('[data-spatial-tray-open]').element.disabled).toBe(true);
+      mocks.post.mockResolvedValueOnce(trayNear);
+      await panel.findAll('button').find(button => button.text() === 'S’approcher')!.trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, expect.objectContaining({ target: traySite.approachCell }),
+        { Authorization: 'Bearer token-a' });
+      expect(page.find('[data-spatial-tray-dialog]').exists()).toBe(false);
+      expect(panel.attributes('data-in-range')).toBe('true');
+      await panel.get('[data-spatial-tray-open]').trigger('click');
+      const dialog = page.get('[data-spatial-tray-dialog]');
+      expect(dialog.findAll('[data-servant-choice]').map(choice => choice.attributes('data-servant-choice')))
+        .toEqual(['help', 'watch', 'report', 'pass']);
+      expect(dialog.text()).toContain('Écouter sans se faire remarquer.');
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+      await dialog.get('[data-servant-close]').trigger('click');
+      expect(page.find('[data-spatial-tray-dialog]').exists()).toBe(false);
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+      await page.get('[data-spatial-tray="plateau-fele"]').trigger('click');
+      await page.get('[data-spatial-tray-open]').trigger('click');
+      mocks.post.mockResolvedValueOnce({ status: 'Applied', view: {
+        ...traySite, runRevision: 18, state: 'Resolved', encounter: { ...traySite.encounter, choices: [], requiresPlayerChoice: false },
+        result: { choiceId: 'watch', accepted: true, message: 'Elle te confie un indice.', narrativeFragments: [],
+          appliedEffects: [{ kind: 'next-majordome-damage-reduction-percent', amount: 50, label: '−50 % lors du prochain affrontement contre lui.' }] },
+      } });
+      await page.get('[data-servant-choice="watch"]').trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(trayRoute, {
+        requestId: expect.any(String), expectedRunRevision: 17, expectedMovementRevision: 3,
+        expectedGeometryRevision: 1, choiceId: 'watch',
+      }, { Authorization: 'Bearer token-a' });
+      expect(page.get('[data-spatial-tray-dialog]').text()).toContain('Lors d’un futur combat contre le Majordome');
+      expect(page.get('[data-spatial-tray-dialog]').text()).not.toContain('Éclats réservés');
+      expect(page.find('[data-servant-choice]').exists()).toBe(false);
+      expect(page.get('[data-spatial-tray]').attributes('data-state')).toBe('Resolved');
+    } finally { page.unmount(); }
+  });
+
+  it('recovers a lost report response with the persisted receipt, never retrying the choice or playing the report anew', async () => {
+    beginTray(true);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
+    try {
+      await flushPromises();
+      await page.get('[data-spatial-tray]').trigger('click');
+      await page.get('[data-spatial-tray-open]').trigger('click');
+      mocks.post.mockRejectedValueOnce(new TypeError('Connection interrupted'));
+      mocks.get.mockResolvedValueOnce({ run: { ...actualRun, revision: 18 } }).mockResolvedValueOnce(trayNear);
+      mocks.getTray.mockResolvedValueOnce({
+        ...traySite, runRevision: 18, state: 'Resolved', encounter: { ...traySite.encounter, choices: [], requiresPlayerChoice: false },
+        result: { choiceId: 'report', accepted: true, message: 'Elle se souvient du signalement.', narrativeFragments: [], appliedEffects: [] },
+      });
+      await page.get('[data-servant-choice="report"]').trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+      expect(page.get('[data-spatial-tray-dialog]').text()).toContain('Elle se souvient du signalement.');
+      expect(page.get('[data-spatial-tray-dialog]').text()).not.toContain('Le Majordome approche');
+      expect(page.get('[data-spatial-tray-dialog]').text()).not.toContain('Journal · Relations');
+      expect(page.find('[data-servant-choice]').exists()).toBe(false);
+      expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+        spatialTray: expect.objectContaining({ id: 'plateau-fele', cue: 'offstage' }),
+      }));
+    } finally { page.unmount(); }
+  });
+
+  it('re-reads a resolved pass choice with no receipt entries, without offering or dispatching it twice', async () => {
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockRejectedValueOnce(noCamp());
+    mocks.post.mockResolvedValueOnce(trayNear);
+    mocks.getTray.mockResolvedValueOnce({
+      ...traySite, runRevision: 17, state: 'Resolved', encounter: { ...traySite.encounter, choices: [], requiresPlayerChoice: false },
+      result: { choiceId: 'pass', accepted: true, message: 'Vous reprenez la traversée.', narrativeFragments: [], appliedEffects: null },
+    });
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
+    try {
+      await flushPromises();
+      expect(page.find('[data-spatial-tray-dialog]').exists()).toBe(false);
+      await page.get('[data-spatial-tray]').trigger('click');
+      expect(page.get('[data-spatial-tray-open]').text()).toBe('Relire le résultat');
+      await page.get('[data-spatial-tray-open]').trigger('click');
+      expect(page.get('[data-spatial-tray-dialog]').text()).toContain('Vous reprenez la traversée.');
+      expect(page.find('[data-servant-choice]').exists()).toBe(false);
+      expect(mocks.post).toHaveBeenCalledTimes(1);
     } finally { page.unmount(); }
   });
 

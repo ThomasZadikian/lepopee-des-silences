@@ -38,7 +38,7 @@ type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
 export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
 export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>;
   merchant?: Projection; exitRest?: Projection; spatialInterests?: Partial<Record<HallBroochPlace, Projection>>;
-  spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection }; spatialGate?: Record<string, Projection> };
+  spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection }; spatialGate?: Record<string, Projection>; spatialTray?: { id: string; screen: Projection } };
 export type HallSpatialPreview = Readonly<{
   frame(dt: number, motion: boolean): readonly HallSpatialPose[];
   onGround(point: HallSpatialPoint): void;
@@ -58,6 +58,7 @@ export interface DioramaState {
   spatialEncounter?: { id: string; enemyKey: string; approach: HallSpatialPoint };
   spatialRest?: { id: string; approach: HallSpatialPoint; used: boolean };
   spatialGate?: readonly { id: string; approach: HallSpatialPoint }[];
+  spatialTray?: { id: string; approach: HallSpatialPoint; cue: HallServantCue };
   treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
   party: readonly RunPartyMemberDto[];
   bossExitId?: string;
@@ -77,6 +78,7 @@ const offsets = [[-.38, .29], [.35, .46], [-.92, .88], [.96, .95]] as const;
 // The neutral preview has no obstacle. Keep the actual sprite off the
 // authored approach cell so the leader can stop with both figures legible.
 // The fire is decorative and off the approach cell: it never changes the collision mask.
+const trayArtPoint = (approach: HallSpatialPoint) => ({ x: approach.x - .75, z: approach.z - .65 });
 const restArtPoint = (approach: HallSpatialPoint) => ({ x: approach.x - .70, z: approach.z - .65 });
 const encounterArtPoint = (approach: HallSpatialPoint) => ({ x: approach.x + .95, z: approach.z - .70 });
 
@@ -420,13 +422,18 @@ export function createHallDioramaBoard(
       const pin = projectHallDioramaPoint(camera, site.approach, site.id === 'threshold' ? 1.18 : .75);
       if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialGate[site.id] = pin;
     }
+    const tray = spatialPreview && !palierArt ? state?.spatialTray : undefined;
+    const trayScreen = tray && projectHallDioramaPoint(camera, trayArtPoint(tray.approach), 1.72);
+    const spatialTray = tray && trayScreen && trayScreen.x >= 4 && trayScreen.x <= 96 && trayScreen.y >= 5 && trayScreen.y <= 96
+      ? { id: tray.id, screen: trayScreen } : undefined;
     onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35),
-      ...(gate ? { spatialGate } : {}),
+      ...(spatialTray ? { spatialTray } : {}), ...(gate ? { spatialGate } : {}),
       ...(spatialInterests ? { spatialInterests } : {}), ...(spatialEncounter ? { spatialEncounter } : {}),
       ...(spatialRest ? { spatialRest } : {}) });
   }
 
   let servant: ReturnType<typeof createHallServantWorld> | undefined;
+  let trayActorPoint: HallSpatialPoint | undefined;
   let panoramic = false;
   let bearing = '';
   function draw(now: number) {
@@ -638,6 +645,11 @@ export function createHallDioramaBoard(
       if (interestArt) {
         servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
         servant.set(interestArt.servant, 'still', time);
+      } else if (spatialPreview && next.spatialTray && !palierArt) {
+        servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
+        const point = trayArtPoint(next.spatialTray.approach);
+        if (!trayActorPoint || point.x !== trayActorPoint.x || point.z !== trayActorPoint.z) trayActorPoint = point;
+        servant.set(trayActorPoint, next.spatialTray.cue, time);
       } else if (next.servant && !palierArt) {
         servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
         servant.set(anchors.get(next.servant.id), next.servant.cue, time);

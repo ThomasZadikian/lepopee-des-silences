@@ -7,6 +7,8 @@ using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.UnitTests.Common;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
 using Leds.GameEngine.UnitTests.Common.Factories;
 using Leds.SharedBuildingBlocks.Time;
@@ -156,6 +158,38 @@ public sealed class HallCrackedTrayCombatTests
             && log.Message.Contains("à la suite du signalement"));
     }
 
+    [Theory]
+    [InlineData("help", 102)]
+    [InlineData("watch", 100)]
+    [InlineData("report", 100)]
+    [InlineData("pass", 100)]
+    public void Spatial_choice_reaches_the_real_ordinary_factory_without_arming_effects_in_the_scripted_duel(
+        string choice, int wantedDamage)
+    {
+        var room = TestGameEngineFactory.CreateThresholdRoom(NodeEventType.Combat);
+        room.AttachCatalogBinding(new(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+        var run = Run.StartNew(Guid.NewGuid(), "spatial-tray", Room.InfiniteWayLayout, "matrix", room, DateTimeOffset.UtcNow,
+            emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create(), explorationMode: ExplorationMode.Spatial);
+        run.RecordSpatialHallCrackedTrayChoice(new(Guid.NewGuid(), run.Revision, 0, 1, choice));
+
+        var factory = new TacticalCombatFactory();
+        var site = NodeId.New();
+        var battle = factory.CreateSpatialOrdinary(CombatId.New(), Roster(Enemy(TacticalCombat.WatcherKey, 8)),
+            run.CurrentRoom, site, run, DateTime.UtcNow);
+        run.StartSpatialHallCombat(battle, site);
+        var reloaded = Reload(run);
+        battle = reloaded.RequireActiveTacticalCombat();
+        Attack(battle, battle.Allies.Single(), battle.Enemies.Single()).Should().Be(wantedDamage);
+        Attack(battle, battle.Enemies.Single(), battle.Allies.Single()).Should().Be(100);
+        reloaded.MemoryFragments.Should().NotContain(HallCrackedTrayEffects.WatchConsumed)
+            .And.NotContain(HallCrackedTrayEffects.ReportConsumed);
+
+        // These effects target actual opponents, not just the first combat or a matching display name.
+        var scripted = factory.CreateSpatialHallHimlit(CombatId.New(), Roster(Enemy(Run.HallExitGuardEnemyKey, 99)),
+            reloaded.CurrentRoom, NodeId.New(), reloaded, DateTime.UtcNow);
+        scripted.UsedOnceSkillKeys.Should().NotContain(key => key.StartsWith("encounter.hall.cracked-tray."));
+    }
+
     private static Run Reload(Run run) => RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
 
     private static MapNode EnterNextCombat(Run run)
@@ -178,16 +212,18 @@ public sealed class HallCrackedTrayCombatTests
         => Combatant.CreateEnemy("instance-" + Guid.NewGuid(), displayName ?? sourceDefinitionKey, "Fighter", 2000,
             attackPower: 100, speed: speed, sourceDefinitionKey: sourceDefinitionKey);
 
-    private static TacticalCombat Create(Run run, MapNode node, params Combatant[] enemies)
+    private static TacticalCombat Create(Run run, MapNode node, params Combatant[] enemies) =>
+        new TacticalCombatFactory().CreateFromRoster(CombatId.New(), Roster(enemies), run.CurrentRoom, node.Id, run, DateTime.UtcNow);
+
+    private static CombatRoster Roster(params Combatant[] enemies)
     {
         var hero = Combatant.Create(CombatantId.New(), "player.self", "Porteur", CombatantSide.Player,
             "Protagonist", 2000, 2000, 0, 0, 0, 0, [], attackPower: 100, speed: 10);
-        var roster = new CombatRoster([hero], enemies, HitCounterDoubleDamageEnabled: false,
+        return new CombatRoster([hero], enemies, HitCounterDoubleDamageEnabled: false,
             FirstHitCriticalEnabled: false, LowHpDamageAmplificationEnabled: false, DotDurationExtensionTicks: 0,
             DuelDamageAsymmetryEnabled: false, DotMagnitudeBonus: 0, HealingBlocked: false, FalaiseWindEnabled: false,
             PostDeathBasicAttackOnlyEnabled: false, TapisPropreEnabled: false, ThirdCupHealCorruptionEnabled: false,
             PresentationsEnabled: false, MiroirEnabled: false, ForgottenSkillKey: null);
-        return new TacticalCombatFactory().CreateFromRoster(CombatId.New(), roster, run.CurrentRoom, node.Id, run, DateTime.UtcNow);
     }
 
     private static int Attack(TacticalCombat combat, Combatant actor, Combatant target)

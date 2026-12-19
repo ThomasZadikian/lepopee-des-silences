@@ -8,6 +8,7 @@ import { HALL_ROOM_KEY } from '../hallDecor';
 import { unwrapRunResponse, type RunDto, type RunPartyMemberDto, type RunResponse } from '../../runs/types/runTypes';
 import type { CombatLogEntryDto, SideCombatRank, TacticalCombatEventDto, TacticalCombatRuntimeDto } from '../../combat/types/combatContracts';
 import { unwrapRewardOffer, type PendingRewardOfferResponse, type RewardOfferDto } from '../../rewards/types/rewardTypes';
+import { isHallSpatialTrayChoice, type HallSpatialTrayChoice, type HallSpatialTrayView } from './hallSpatialTray';
 import { isHallBroochStage, type HallBroochAction, type HallBroochStage } from './hallSpatialBrooch';
 
 export type HallSpatialCell = Readonly<{ column: number; row: number }>;
@@ -182,6 +183,26 @@ function validateGate(view: HallSpatialGateView) {
   if (!view || !['Uncommitted', 'PassSigned', 'PassPresented'].includes(view.stage)
     || view.hasClearance !== (view.stage === 'PassPresented') || !Number.isSafeInteger(view.runRevision)
     || view.runRevision < 0 || !validSite(view.registry) || !validSite(view.post) || !validSite(view.threshold)) throw invalid();
+  return view;
+}
+
+function validateTray(view: HallSpatialTrayView): HallSpatialTrayView {
+  const linesAreText = (lines: unknown): boolean => Array.isArray(lines) && lines.every(line => line
+    && typeof line.speaker === 'string' && typeof line.text === 'string');
+  if (!view || view.siteId !== 'plateau-fele' || !walkableCell(view.approachCell) || !Number.isFinite(view.range) || view.range <= 0
+    || !Number.isSafeInteger(view.runRevision) || view.runRevision < 0
+    || !['Available', 'Busy', 'Resolved'].includes(view.state)) throw invalid();
+  const offer = view.encounter;
+  if (!offer || typeof offer.title !== 'string' || typeof offer.description !== 'string' || typeof offer.resolutionKind !== 'string'
+    || typeof offer.requiresPlayerChoice !== 'boolean' || !Array.isArray(offer.choices) || !linesAreText(offer.narrativeFragments)
+    || offer.choices.some(choice => !choice || !isHallSpatialTrayChoice(choice.choiceId)
+      || typeof choice.label !== 'string' || typeof choice.consequencePreview !== 'string')
+    || new Set(offer.choices.map(choice => choice.choiceId)).size !== offer.choices.length) throw invalid();
+  if (view.state === 'Resolved' && (!view.result || !isHallSpatialTrayChoice(view.result.choiceId) || view.result.accepted !== true
+    || !linesAreText(view.result.narrativeFragments) || (view.result.appliedEffects !== null
+      && (!Array.isArray(view.result.appliedEffects) || view.result.appliedEffects.some(effect => !effect
+        || typeof effect.kind !== 'string' || typeof effect.label !== 'string' || !Number.isFinite(effect.amount)))))) throw invalid();
+  if (view.state !== 'Resolved' && view.result) throw invalid();
   return view;
 }
 
@@ -412,6 +433,32 @@ export function createHallSpatialPreviewApi(runId?: string) {
       if ((receipt?.status !== 'Applied' && receipt?.status !== 'Replayed') || receipt.view?.sourceRoomId !== sourceRoomId
         || receipt.view.duelId !== view.combatId || !validGuid(receipt.view.destinationRoomId)) throw invalid();
       return receipt.view;
+    },
+    async readTray(roomId: string): Promise<HallSpatialTrayView | undefined> {
+      const root = hallRunRoute(roomId);
+      try {
+        return validateTray(await forOwner(headers =>
+          gameEngineApi.getWithHeaders<HallSpatialTrayView>(`${root}/encounters/plateau-fele`, headers)));
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) return undefined;
+        throw error;
+      }
+    },
+    async chooseTray(movement: HallSpatialPreviewView, tray: HallSpatialTrayView, choiceId: HallSpatialTrayChoice, requestId: string) {
+      const root = hallRunRoute(movement.roomInstanceId);
+      const response = await forOwner(headers => gameEngineApi.postWithHeaders<{
+        status: 'Applied' | 'Replayed'; view: HallSpatialTrayView;
+      }>(`${root}/encounters/plateau-fele`, {
+        requestId, expectedRunRevision: tray.runRevision, expectedMovementRevision: movement.revision,
+        expectedGeometryRevision: movement.geometryRevision, choiceId,
+      }, headers));
+      if (response?.status !== 'Applied' && response?.status !== 'Replayed') throw invalid();
+      const resolved = validateTray(response.view);
+      if (resolved.state !== 'Resolved' || resolved.result?.choiceId !== choiceId || resolved.runRevision < tray.runRevision) throw invalid();
+      if (activeRun && resolved.runRevision >= (activeRun.run.revision ?? 0)) {
+        activeRun = { ...activeRun, run: { ...activeRun.run, revision: resolved.runRevision } };
+      }
+      return { status: response.status, view: resolved };
     },
     async readRest(roomId: string): Promise<HallSpatialRestSite | undefined> {
       const root = hallRunRoute(roomId);
