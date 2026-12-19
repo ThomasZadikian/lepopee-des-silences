@@ -1231,6 +1231,11 @@ public sealed partial class Run
         if (applyRoomTraversalDrain && completedDuelId is null)
             OnRoomEnteredWithoutCombat();
 
+        return EnterConfirmedRoom(nextRoom, enteringFirstPalier);
+    }
+
+    private FloorEndModifierConsumptionResult EnterConfirmedRoom(Room nextRoom, bool restoreVitality)
+    {
         var previousFloorIndex = FloorIndex;
         _runItems.RemoveAll(item =>
             item.GroundRoomId == CurrentRoom.Id.Value);
@@ -1251,7 +1256,7 @@ public sealed partial class Run
 
         // The duel still ends at 1 HP. The first Hall door restores vitality on arrival,
         // once, before the new room state is persisted; mana is not part of this recovery.
-        if (enteringFirstPalier)
+        if (restoreVitality)
             RestorePartyVitality();
 
         ApplyForcedWeatherPlanToCurrentRoom();

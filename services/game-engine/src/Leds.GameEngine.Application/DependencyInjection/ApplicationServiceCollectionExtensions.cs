@@ -36,6 +36,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddValidatorsFromAssembly(applicationAssembly);
         services.AddScoped<SpatialHallPreviewService>();
         services.AddScoped<SpatialRunHallNavigation>();
+        services.AddScoped<SpatialRunHallDeparture>();
         services.AddScoped<SpatialRunHallEncounterPreview>();
         services.AddScoped<ISpatialHallWatcherCombatPreparation, SpatialHallWatcherCombatPreparation>();
         services.AddScoped<SpatialRunHallCombatStart>();

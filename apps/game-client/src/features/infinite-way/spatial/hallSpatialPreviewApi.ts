@@ -1,4 +1,4 @@
-import hallProfile from '../../../assets/hall-diorama/hall.spatial.1.json';
+import { hallSpatialGeometry, spatialGeometryFor, spatialRoomKey, type SpatialGeometry, type SpatialRoomKey } from './spatialRoomProfile';
 import { gameEngineApi } from '../../../shared/api/gameEngineApi';
 import { HttpError } from '../../../shared/api/httpClient';
 import { playerApi } from '../../../shared/api/playerApi';
@@ -30,6 +30,7 @@ export type HallSpatialRunInfo = Readonly<{
   id: string;
   roomId: string;
   roomName: string | null;
+  roomKey: SpatialRoomKey;
   party: readonly RunPartyMemberDto[];
   lit: boolean;
   run: RunDto;
@@ -90,30 +91,29 @@ export type HallSpatialIntent =
 const route = '/api/v2/hall-spatial-preview';
 const validGuid = (id: string) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
   && id !== '00000000-0000-0000-0000-000000000000';
-const invalid = () => new Error('La géométrie du Hall ne correspond pas à celle du serveur.');
-const [originX, originZ] = hallProfile.origin as [number, number];
-const { cellSize, width, height } = hallProfile;
+const invalid = () => new Error('La géométrie de cette salle ne correspond pas à celle du serveur.');
 
-export function pointForHallSpatialCell({ column, row }: HallSpatialCell): HallSpatialPoint {
-  return { x: originX + (column + .5) * cellSize, z: originZ + (row + .5) * cellSize };
+export function pointForHallSpatialCell({ column, row }: HallSpatialCell, geometry = hallSpatialGeometry): HallSpatialPoint {
+  return { x: geometry.origin[0]! + (column + .5) * geometry.cellSize, z: geometry.origin[1]! + (row + .5) * geometry.cellSize };
 }
 
-function walkableCell(cell: HallSpatialCell | null | undefined): cell is HallSpatialCell {
+function walkableCell(cell: HallSpatialCell | null | undefined, geometry = hallSpatialGeometry): cell is HallSpatialCell {
   return !!cell && Number.isInteger(cell.column) && Number.isInteger(cell.row)
-    && cell.column >= 0 && cell.column < width && cell.row >= 0 && cell.row < height
-    && hallProfile.rows[cell.row]?.[cell.column] === '.';
+    && cell.column >= 0 && cell.column < geometry.width && cell.row >= 0 && cell.row < geometry.height
+    && geometry.rows[cell.row]?.[cell.column] === '.';
 }
 
-export function targetHallSpatialCell({ x, z }: HallSpatialPoint): HallSpatialCell | null {
-  const cell = { column: Math.floor((x - originX) / cellSize), row: Math.floor((z - originZ) / cellSize) };
-  return walkableCell(cell) ? cell : null;
+export function targetHallSpatialCell({ x, z }: HallSpatialPoint, geometry = hallSpatialGeometry): HallSpatialCell | null {
+  const { origin, cellSize } = geometry;
+  const cell = { column: Math.floor((x - origin[0]!) / cellSize), row: Math.floor((z - origin[1]!) / cellSize) };
+  return walkableCell(cell, geometry) ? cell : null;
 }
 
-function readProjection(view: HallSpatialPreviewView, roomInstanceId?: string): HallSpatialPreviewView {
+function readProjection(view: HallSpatialPreviewView, geometry: SpatialGeometry, roomInstanceId?: string): HallSpatialPreviewView {
   if (!view || typeof view.roomInstanceId !== 'string' || !view.roomInstanceId
     || (roomInstanceId !== undefined && view.roomInstanceId !== roomInstanceId)
-    || view.layoutKey !== hallProfile.key || view.geometryRevision !== hallProfile.geometryRevision
-    || !Number.isSafeInteger(view.revision) || view.revision < 0 || !walkableCell(view.lastReachedCell)
+    || view.layoutKey !== geometry.key || view.geometryRevision !== geometry.geometryRevision
+    || !Number.isSafeInteger(view.revision) || view.revision < 0 || !walkableCell(view.lastReachedCell, geometry)
     || !Number.isFinite(view.column) || !Number.isFinite(view.row) || !Number.isFinite(Date.parse(view.serverNowUtc))
     || typeof view.hasArrived !== 'boolean') throw invalid();
 
@@ -128,17 +128,17 @@ function readProjection(view: HallSpatialPreviewView, roomInstanceId?: string): 
     return view;
   }
   if (!walk || typeof walk.movementId !== 'string' || !walk.movementId || !Number.isFinite(Date.parse(walk.startedAtUtc))
-    || !Array.isArray(walk.path) || !walk.path.length || walk.path.length > width * height) throw invalid();
+    || !Array.isArray(walk.path) || !walk.path.length || walk.path.length > geometry.width * geometry.height) throw invalid();
   let includesLastReached = false;
   let previous: HallSpatialCell | undefined;
   for (const cell of walk.path) {
-    if (!walkableCell(cell)) throw invalid();
+    if (!walkableCell(cell, geometry)) throw invalid();
     if (previous) {
       const dx = Math.abs(cell.column - previous.column);
       const dz = Math.abs(cell.row - previous.row);
       if (Math.max(dx, dz) !== 1 || (dx && dz && (
-        !walkableCell({ column: cell.column, row: previous.row })
-        || !walkableCell({ column: previous.column, row: cell.row })
+        !walkableCell({ column: cell.column, row: previous.row }, geometry)
+        || !walkableCell({ column: previous.column, row: cell.row }, geometry)
       ))) throw invalid();
     }
     if (cell.column === view.lastReachedCell.column && cell.row === view.lastReachedCell.row) includesLastReached = true;
@@ -156,8 +156,9 @@ function validateRest(site: HallSpatialRestSite): HallSpatialRestSite {
   return site;
 }
 
-export function hallSpatialPlayback(view: HallSpatialPreviewView) {
-  const path = view.walk?.path.map(pointForHallSpatialCell) ?? [pointForHallSpatialCell(view.lastReachedCell)];
+export function hallSpatialPlayback(view: HallSpatialPreviewView, geometry = hallSpatialGeometry) {
+  const point = (cell: HallSpatialCell) => pointForHallSpatialCell(cell, geometry);
+  const path = view.walk?.path.map(point) ?? [point(view.lastReachedCell)];
   // Elapsed server time survives a reload without trusting the browser clock.
   // An arrived path is retained by the server, so replay can place the trail
   // without moving the group through already traversed space on the screen.
@@ -189,7 +190,9 @@ export function createHallSpatialPreviewApi(runId?: string) {
     return view;
   }
   async function authenticated(request: (headers: HeadersInit) => Promise<HallSpatialPreviewView>, id?: string) {
-    return readProjection(await forOwner(request), id);
+    const geometry = activeRun ? spatialGeometryFor(activeRun.roomKey) : hallSpatialGeometry;
+    if (!geometry) throw new Error('Le plan de cette salle n’est pas disponible.');
+    return readProjection(await forOwner(request), geometry, id);
   }
 
   function runRoute(scope: HallSpatialRunInfo) {
@@ -203,10 +206,11 @@ export function createHallSpatialPreviewApi(runId?: string) {
 
   function runInfoFrom(run: RunDto, id: string, allowTerminal = false): HallSpatialRunInfo {
     const room = run?.currentRoom;
+    const roomKey = spatialRoomKey(room?.catalogRoomKey);
     if (typeof run?.id !== 'string' || run.id.toLowerCase() !== id.toLowerCase()
       || run.explorationMode !== 'spatial' || run.mode !== 'Normal'
       || (!allowTerminal && (run.status !== 'Active' || room?.state !== 'Active')) || !room
-      || room.catalogRoomKey !== HALL_ROOM_KEY || typeof room.id !== 'string' || !validGuid(room.id)) {
+      || !roomKey || typeof room.id !== 'string' || !validGuid(room.id)) {
       throw new Error('Cette traversée n’est pas disponible dans le Hall spatial actif.');
     }
     const members = run.party?.members;
@@ -221,7 +225,7 @@ export function createHallSpatialPreviewApi(runId?: string) {
     if (!allowTerminal && !run.activeCombatId && !run.pendingRewardOfferId && !party.length) {
       throw new Error('Aucun membre du groupe ne peut avancer dans cette traversée.');
     }
-    return { id: run.id, roomId: room.id, roomName: room.catalogName ?? null, party,
+    return { id: run.id, roomId: room.id, roomName: room.catalogName ?? null, roomKey, party,
       lit: !room.hallSconcesExtinguished, run };
   }
 
@@ -233,7 +237,13 @@ export function createHallSpatialPreviewApi(runId?: string) {
     return runInfoFrom(unwrapRunResponse(result), id, allowTerminal);
   }
 
-  function battleRoute(roomId: string) { return `${confirmedRunRoute(roomId)}/encounters/veilleur-tapis`; }
+  function hallRunRoute(roomId: string) {
+    const prefix = confirmedRunRoute(roomId);
+    if (activeRun?.roomKey !== HALL_ROOM_KEY) throw new Error('Cette interaction est réservée au Hall.');
+    return prefix;
+  }
+
+  function battleRoute(roomId: string) { return `${hallRunRoute(roomId)}/encounters/veilleur-tapis`; }
 
   function scopedBattle(view: HallSpatialBattleView, roomId: string, combatId?: string) {
     if (!activeRun || !view || !Number.isSafeInteger(view.runRevision) || view.runRevision < 0
@@ -323,7 +333,7 @@ export function createHallSpatialPreviewApi(runId?: string) {
     ),
     async readEncounter(roomId: string): Promise<HallSpatialEncounterPreview | undefined> {
       // No encounter lookup exists in the standalone demonstrations.
-      const root = confirmedRunRoute(roomId);
+      const root = hallRunRoute(roomId);
       const response = await forOwner(headers => gameEngineApi.getWithHeaders<{
         encounters: readonly HallSpatialEncounterPreview[];
       }>(`${root}/encounters`, headers));
@@ -336,7 +346,7 @@ export function createHallSpatialPreviewApi(runId?: string) {
       return entry;
     },
     async readRest(roomId: string): Promise<HallSpatialRestSite | undefined> {
-      const root = confirmedRunRoute(roomId);
+      const root = hallRunRoute(roomId);
       try {
         return validateRest(await forOwner(headers =>
           gameEngineApi.getWithHeaders<HallSpatialRestSite>(`${root}/rest`, headers)));
@@ -346,7 +356,7 @@ export function createHallSpatialPreviewApi(runId?: string) {
       }
     },
     async rest(movement: HallSpatialPreviewView, site: HallSpatialRestSite, requestId: string) {
-      const root = confirmedRunRoute(movement.roomInstanceId);
+      const root = hallRunRoute(movement.roomInstanceId);
       const response = await forOwner(headers => gameEngineApi.postWithHeaders<HallSpatialRestResult>(
         `${root}/rest`, {
           requestId, expectedRunRevision: site.runRevision, expectedMovementRevision: movement.revision,

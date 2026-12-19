@@ -9,6 +9,8 @@
   <ItemGroup>
     <EmbeddedResource Include="../../../../apps/game-client/src/assets/hall-diorama/hall.spatial.1.json"
                       LogicalName="InfiniteWay.HallSpatial.v1" />
+    <EmbeddedResource Include="../../../../apps/game-client/src/assets/palier/palier.spatial.1.json"
+                      LogicalName="InfiniteWay.PalierSpatial.v1" />
   </ItemGroup>
 
   <ItemGroup>

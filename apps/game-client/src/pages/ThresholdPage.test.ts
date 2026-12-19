@@ -10,7 +10,7 @@ vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvail
 const router = { push: vi.fn() };
 const runStore: {
   resumableRun: { id: string; seed: string; currentRoomNumber: number; status: string } | null;
-  currentRun: { id: string; explorationMode?: 'legacyNode' | 'spatial' } | null;
+  currentRun: { id: string; explorationMode?: 'legacyNode' | 'spatial'; currentRoom?: { catalogRoomKey: string } } | null;
   isLoading: boolean;
   isLoadingResumableRun: boolean;
   error: string | null;
@@ -225,6 +225,21 @@ describe('ThresholdPage tactical-only flow', () => {
       expect(runStore.startRun).not.toHaveBeenCalled();
       expect(document.body.querySelector('video')).toBeNull();
       expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-spatial/hall');
+    } finally { page.unmount(); }
+  });
+
+  it('resumes directly in the current Palier instead of replaying the Hall', async () => {
+    runStore.resumableRun = { id: 'run-palier', seed: 'S', currentRoomNumber: 2, status: 'Active' };
+    runStore.loadRun.mockImplementationOnce(async () => {
+      runStore.currentRun = { id: 'run-palier', explorationMode: 'spatial', currentRoom: { catalogRoomKey: 'room.palier' } };
+    });
+    const page = mount(ThresholdPage);
+    try {
+      await flushPromises();
+      await page.findAll('.threshold-link')[0].trigger('click');
+      await flushPromises();
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-palier/palier');
+      expect(runStore.startRun).not.toHaveBeenCalled();
     } finally { page.unmount(); }
   });
 

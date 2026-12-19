@@ -9,9 +9,12 @@ using Leds.GameEngine.Application.Runs.GetRunById;
 using Leds.GameEngine.Application.Runs.Spatial;
 using Leds.GameEngine.Application.Runs.StartRun;
 using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Domain.Runs.Spatial;
 using Leds.GameEngine.UnitTests.Common;
+using Leds.GameEngine.Infrastructure.Persistence;
+using Leds.GameEngine.Infrastructure.Persistence.Repositories;
 using MediatR;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -25,6 +28,59 @@ namespace Leds.GameEngine.IntegrationTests.Runs;
 [Collection("GameEngineApi")]
 public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory factory)
 {
+    [Fact]
+    public async Task Palier_session_uses_its_own_geometry_and_resumes_without_activating_Hall_or_legacy_actions()
+    {
+        factory.ResetDatabase();
+        var clock = new NavigationTestClock();
+        using var hall = HallHost(factory, publishWatcher: true, navigationClock: clock);
+        using var client = AsPlayer(hall, GameEngineApiFactory.TestPlayerId);
+        using var foreign = AsPlayer(hall, Guid.NewGuid());
+        var room = Room.Create(0, RoomType.Memory, "palier-spatial-test", null,
+            [MapNode.Create(NodeEventType.Combat, 0, "test", 0, 0, [])]);
+        room.AttachCatalogBinding(new(Room.PalierCatalogKey, "Palier", null, null, null, null, null, true));
+        var run = Run.StartNew(GameEngineApiFactory.TestPlayerId, "palier-spatial-test",
+            Room.InfiniteWayLayout, "v1", room, DateTimeOffset.UtcNow,
+            emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create(), explorationMode: ExplorationMode.Spatial);
+        using (var scope = hall.Services.CreateScope())
+            await new EfRunRepository(scope.ServiceProvider.GetRequiredService<GameEngineDbContext>()).AddAsync(run, default);
+
+        var path = $"/api/v2/runs/{run.Id.Value}/rooms/{room.Id.Value}/spatial";
+        using var stolen = await foreign.PostAsync($"{path}/session", content: null);
+        stolen.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var session = await client.PostAsync($"{path}/session", content: null);
+        var opened = await View(session);
+        opened.LayoutKey.Should().Be("palier.spatial.1");
+        opened.LastReachedCell.Should().Be(new SpatialCell(48, 72));
+
+        var order = Move(opened) with { Target = new(48, 16) };
+        using var intoTome = await client.PostAsJsonAsync($"{path}/commands", order with { Target = new(48, 9) });
+        intoTome.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        using var movement = await client.PostAsJsonAsync($"{path}/commands", order);
+        var walking = await View(movement);
+        walking.Revision.Should().Be(1);
+        walking.Walk!.Path[^1].Should().Be(order.Target!.Value);
+        clock.Now += TimeSpan.FromMinutes(1);
+        using var resumedHost = HallHost(factory, navigationClock: clock);
+        using var resumed = AsPlayer(resumedHost, run.PlayerId);
+        using var resume = await resumed.PostAsync($"{path}/session", content: null);
+        var state = await View(resume);
+        state.HasArrived.Should().BeTrue();
+        state.LastReachedCell.Should().Be(order.Target!.Value);
+        state.RoomInstanceId.Should().Be(room.Id.Value);
+        state.LayoutKey.Should().Be(opened.LayoutKey);
+        state.Revision.Should().Be(walking.Revision);
+        using var watcher = await client.GetAsync($"{path}/encounters");
+        watcher.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var rest = await client.GetAsync($"{path}/rest");
+        rest.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var current = await client.GetAsync($"/api/v2/runs/{run.Id.Value}");
+        var stored = (await current.Content.ReadFromJsonAsync<GetRunByIdResponse>())!.Run;
+        stored.CurrentRoom.Id.Should().Be(room.Id.Value);
+        stored.CurrentRoom.CatalogRoomKey.Should().Be(Room.PalierCatalogKey);
+        stored.Revision.Should().Be(run.Revision);
+    }
+
     [Fact]
     public async Task Resumes_the_real_rooms_walk_without_selecting_a_node_or_touching_party_or_run_revision()
     {
@@ -163,7 +219,7 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
     }
 
     internal static WebApplicationFactory<Program> HallHost(GameEngineApiFactory factory, bool publishWatcher = false, bool defaultToSpatial = false,
-        bool fourParty = false) =>
+        bool fourParty = false, TimeProvider? navigationClock = null) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -175,6 +231,11 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<ICatalogContentGateway>();
+                if (navigationClock is not null)
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton(navigationClock);
+                }
                 services.AddSingleton<ICatalogContentGateway>(new StubCatalogContentGateway
                 {
                     RoomDefinitions = [new CatalogRoomDefinition(Room.HallCatalogKey, "Hall", "", null,
@@ -224,6 +285,12 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
     {
         response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
         return (await response.Content.ReadFromJsonAsync<SpatialPreviewView>())!;
+    }
+
+    private sealed class NavigationTestClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.Parse("2026-12-19T19:00:00Z");
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private sealed class HallSpatialTestParty(bool fourParty) : IPlayerRunSnapshotGateway

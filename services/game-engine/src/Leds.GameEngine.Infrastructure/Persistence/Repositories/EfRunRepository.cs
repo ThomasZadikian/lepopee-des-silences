@@ -219,17 +219,24 @@ public sealed class EfRunRepository : IRunRepository
     {
         var runId = run.Id.Value;
         var spatial = _dbContext.SpatialCombatWriteScope;
+        var departure = _dbContext.SpatialHallDepartureScope;
+        if (departure is not null && (_dbContext.Database.CurrentTransaction is null || spatial is not null
+            || departure.Source.RunId != runId || departure.Source.OwnerId != run.PlayerId || offer is not null
+            || departure.DestinationRoomId != run.CurrentRoomId.Value || !run.CurrentRoom.IsPalier
+            || departure.DestinationRoomId == departure.Source.RoomId))
+            throw new InvalidOperationException("The run write does not match the authorized Hall departure transaction.");
         if (spatial is not null && (_dbContext.Database.CurrentTransaction is null
             || spatial.RunId != runId || spatial.OwnerId != run.PlayerId || spatial.RoomId != run.CurrentRoomId.Value))
             throw new InvalidOperationException("The run write does not match the authorized spatial combat transaction.");
 
-        await using var transaction = spatial is null
+        var parentAlreadyLocked = spatial is not null || departure is not null;
+        await using var transaction = !parentAlreadyLocked
             ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
             : null;
 
         // Always lock the parent before touching the aggregate graph. The spatial boundary
         // already owns that lock; other writers (e.g. abandon) must use the same order.
-        if (spatial is null)
+        if (!parentAlreadyLocked)
             await _dbContext.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT id FROM runs WHERE id = {runId} FOR UPDATE", cancellationToken);
 
@@ -270,6 +277,9 @@ public sealed class EfRunRepository : IRunRepository
         {
             throw new InvalidOperationException($"Run with id '{runId}' was not found for update.");
         }
+
+        if (departure is not null && existing.CurrentRoomId != departure.Source.RoomId)
+            throw new DbUpdateConcurrencyException("The authorized Hall is no longer the current room.");
 
         if (existing.Revision != run.Revision)
         {

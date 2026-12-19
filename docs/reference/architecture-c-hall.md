@@ -300,3 +300,30 @@ une fois, réutilisation du combat de seuil à la reprise, récompenses du Plate
 fêlé créditées une seule fois après le vrai passage, et restauration du même
 stock/état de partie après rechargement. Les plans Hall/Palier du dossier C
 sont des exemples de conception, pas les profils de production.
+
+## Lot 11 : Palier libre et reprise après le seuil
+
+Le profil partagé `palier.spatial.1.json` épouse le sol du diorama existant
+(24 × 20 unités, cellules de 0,25). Il bloque les bords, le mobilier latéral
+et l’estrade du Tome ; les approches du Tome et des deux portes sont
+accessibles. Ces repères n’ouvrent ni dialogue, ni combat, ni destination.
+La caméra, le décor et les charsets existants restent en place.
+
+Le serveur choisit le masque à partir de la salle courante enregistrée par
+le Catalogue. Les ordres et le stockage restent liés à la traversée et à
+l’instance active ; ni les actions du Hall, ni les anciens nœuds ne sont
+utilisés au Palier. Dans le client, « Reprendre » lit cette même salle :
+une sauvegarde spatiale du Palier ouvre `/run/<id>/palier`, même depuis
+un ancien lien vers son Hall. Une salle spatiale inconnue n’est jamais
+ouverte dans l’ancienne carte.
+
+Le moteur peut désormais accuser réception de la défaite scénarisée et
+enregistrer dans la même transaction le Palier publié, sa position
+d’arrivée et le reçu du seuil. Un rejeu exact retrouve ce reçu sans
+réappliquer les soins ni déplacer le groupe. Le premier passage restaure
+les PV, pas le mana, et ne donne ni butin ni crédit de victoire. Si le
+Catalogue ou le profil de destination manque, la traversée reste dans le
+Hall ; une réponse tardive ne peut pas rouvrir l’ancienne salle. Le
+registre, le duel de porte et le départ ne sont pas encore exposés dans
+le jeu : ce lot sépare la preuve du parcours moteur du futur branchement
+des commandes et des cinématiques côté joueur.

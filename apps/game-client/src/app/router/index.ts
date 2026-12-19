@@ -101,6 +101,12 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/run/:runId/palier',
+      name: 'run-spatial-palier',
+      component: () => import('../../pages/SpatialHallRunPage.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/statuts',
       name: 'statuts',
       component: StatutsPage,

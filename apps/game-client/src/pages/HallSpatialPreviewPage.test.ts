@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   scene: null as Scene | null,
   motion: false,
+  boardArt: undefined as unknown,
+  loadPalier: vi.fn(),
 }));
 vi.mock('../shared/api/gameEngineApi', () => ({ gameEngineApi: { getWithHeaders: mocks.get, postWithHeaders: mocks.post } }));
 vi.mock('../shared/api/playerApi', () => ({ playerApi: { refreshSession: mocks.refresh } }));
@@ -30,9 +32,11 @@ vi.mock('../features/account/authSession', () => ({
   restoreAuthenticatedSession: mocks.restore,
   getAuthenticatedSession: mocks.current,
 }));
+vi.mock('../features/infinite-way/palierDioramaArt', () => ({ loadPalierDioramaArt: mocks.loadPalier }));
 vi.mock('../features/infinite-way/hallDioramaBoard', () => ({
   createHallDioramaBoard: (...args: unknown[]) => {
     mocks.scene = args[11] as Scene;
+    mocks.boardArt = args[7];
     (args[8] as () => void)();
     return { update: mocks.update, redraw: vi.fn(), dispose: vi.fn(), turn: vi.fn(), preset: vi.fn() };
   },
@@ -73,6 +77,7 @@ const status = (view: ReturnType<typeof mount>) => view.get('.spatial-status');
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.scene = null;
+  mocks.boardArt = undefined;
   mocks.motion = false;
   mocks.restore.mockResolvedValue(session);
   mocks.current.mockReturnValue(session);
@@ -194,11 +199,11 @@ describe('Hall spatial API contract', () => {
   it('rejects a response with incompatible geometry or a path through an obstacle', async () => {
     const api = createHallSpatialPreviewApi();
     mocks.post.mockResolvedValueOnce({ ...base, geometryRevision: 999 });
-    await expect(api.open()).rejects.toThrow('géométrie du Hall');
+    await expect(api.open()).rejects.toThrow('géométrie de cette salle');
     mocks.post.mockResolvedValueOnce({ ...moving, walk: {
       ...moving.walk!, path: [{ column: 49, row: 75 }, { column: 0, row: 0 }],
     } });
-    await expect(api.open()).rejects.toThrow('géométrie du Hall');
+    await expect(api.open()).rejects.toThrow('géométrie de cette salle');
     expect(targetHallSpatialCell({ x: -12, z: -10 })).toBeNull();
     expect(hallSpatialPlayback({ ...moving, hasArrived: true }).elapsedSeconds).toBe(Infinity);
   });
@@ -431,7 +436,7 @@ describe('Traversée spatiale réelle', () => {
 
   it.each([
     { ...actualRun, explorationMode: 'legacyNode' },
-    { ...actualRun, currentRoom: { ...actualRun.currentRoom, catalogRoomKey: 'room.palier' } },
+    { ...actualRun, currentRoom: { ...actualRun.currentRoom, catalogRoomKey: 'room.inconnue' } },
     { ...actualRun, party: { members: [] } },
   ])('does not open a spatial session for a rejected Run', async run => {
     mocks.get.mockResolvedValueOnce({ run });
@@ -639,6 +644,74 @@ describe('Traversée spatiale réelle', () => {
       await page.get('[data-spatial-rest="feu-du-hall"]').trigger('click');
       expect(page.get('[data-spatial-rest-panel]').attributes('data-used')).toBe('true');
       expect(page.find('[data-spatial-rest-film]').exists()).toBe(false);
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+    } finally { page.unmount(); }
+  });
+
+  it('redirects an old Hall URL to the server’s current Palier before opening any movement session', async () => {
+    const palier = { ...actualRun, currentRoom: { ...actualRun.currentRoom, catalogRoomKey: 'room.palier', catalogName: 'Le Palier' } };
+    mocks.get.mockResolvedValueOnce({ run: palier });
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
+    try {
+      await flushPromises();
+      expect(page.emitted('activeRoom')).toEqual([[palier]]);
+      expect(mocks.post).not.toHaveBeenCalled();
+      expect(mocks.loadPalier).not.toHaveBeenCalled();
+      mocks.scene?.onGround({ x: .375, z: 8.875 });
+      await flushPromises();
+      expect(mocks.post).not.toHaveBeenCalled();
+    } finally { page.unmount(); }
+  });
+
+  it('restores a persisted Palier walk, mounts authored Palier art, and sends no Hall-only interaction requests', async () => {
+    const palierId = 'c0bfca78-76b5-48c8-81fd-c4d42df90901';
+    const palier = { ...actualRun, currentRoom: { ...actualRun.currentRoom, id: palierId, catalogRoomKey: 'room.palier', catalogName: 'Le Palier' } };
+    const palierRoute = `/api/v2/runs/${runId}/rooms/${palierId}/spatial`;
+    const initial = {
+      ...actualPosition, roomInstanceId: palierId, layoutKey: 'palier.spatial.1', hasArrived: false, row: 72,
+      lastReachedCell: { column: 48, row: 72 }, walk: {
+        movementId: 'palier-order', startedAtUtc: base.serverNowUtc,
+        path: [48, 49, 50].map(column => ({ column, row: 72 })),
+      },
+    };
+    const art = { dispose: vi.fn() };
+    mocks.loadPalier.mockResolvedValueOnce(art);
+    mocks.get.mockResolvedValueOnce({ run: palier });
+    mocks.post.mockResolvedValueOnce(initial);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId, roomCatalogKey: 'room.palier' },
+      global: { stubs: { SessionMenu: true, RouterLink: true } } });
+    try {
+      await vi.waitFor(() => expect(mocks.boardArt).toBe(art));
+      expect(mocks.get).toHaveBeenCalledExactlyOnceWith(`/api/v2/runs/${runId}`, { Authorization: 'Bearer token-a' });
+      expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${palierRoute}/session`, {}, { Authorization: 'Bearer token-a' });
+      expect(page.get('[data-spatial-room="room.palier"]').exists()).toBe(true);
+      expect(status(page).attributes('data-walking')).toBe('true');
+      expect(status(page).attributes('data-z')).toBe('8.125');
+      expect(page.find('[data-spatial-anchor="tome"]').exists()).toBe(true);
+      expect(page.find('[data-spatial-anchor="merchant"], [data-spatial-rest], [data-spatial-encounter]').exists()).toBe(false);
+      mocks.post.mockResolvedValueOnce({ ...initial, revision: 2 });
+      mocks.scene!.onGround({ x: .375, z: 8.125 });
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${palierRoute}/commands`, {
+        requestId: expect.any(String), roomInstanceId: palierId, expectedRevision: 1,
+        expectedGeometryRevision: 1, target: { column: 49, row: 72 }, stopMovementId: null,
+      }, { Authorization: 'Bearer token-a' });
+    } finally { page.unmount(); }
+  });
+
+  it.each(['missing', 'wrong-geometry'])('fails closed in the Palier with %s server support', async failure => {
+    const palier = { ...actualRun, currentRoom: { ...actualRun.currentRoom, catalogRoomKey: 'room.palier', catalogName: 'Le Palier' } };
+    mocks.get.mockResolvedValueOnce({ run: palier });
+    if (failure === 'missing') mocks.post.mockRejectedValueOnce(new HttpError('', 404, null));
+    else mocks.post.mockResolvedValueOnce(actualPosition); // Hall collision manifest cannot load a Palier scene.
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId, roomCatalogKey: 'room.palier' },
+      global: { stubs: { SessionMenu: true, RouterLink: true } } });
+    try {
+      await flushPromises();
+      expect(mocks.loadPalier).not.toHaveBeenCalled();
+      expect(mocks.scene).toBeNull();
+      expect(status(page).attributes('data-server-room')).toBeUndefined();
+      expect(page.get<HTMLButtonElement>('[data-spatial-anchor="tome"]').element.disabled).toBe(true);
       expect(mocks.post).toHaveBeenCalledTimes(1);
     } finally { page.unmount(); }
   });

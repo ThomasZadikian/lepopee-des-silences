@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { createHallDioramaBoard, type DioramaProjection } from '../features/infinite-way/hallDioramaBoard';
+import { spatialGeometryFor, type SpatialRoomKey } from '../features/infinite-way/spatial/spatialRoomProfile';
+import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
+import { PALIER_ROOM_KEY } from '../features/infinite-way/palierRoomKey';
 import { roomVisualProfile } from '../features/infinite-way/roomVisualProfile';
 import { createHallSpatialParty } from '../features/infinite-way/spatial/hallSpatialParty';
 import {
   findHallSpatialPath, HALL_SPATIAL_DESTINATIONS, HALL_SPATIAL_ENTRY, type HallSpatialPoint,
 } from '../features/infinite-way/spatial/hallSpatialNavigation';
 import type { TacticalCombatEventDto } from '../features/combat/types/combatContracts';
-import type { RunPartyMemberDto } from '../features/runs/types/runTypes';
+import type { RunDto, RunPartyMemberDto } from '../features/runs/types/runTypes';
 import {
   createHallSpatialPreviewApi, hallSpatialPlayback, pointForHallSpatialCell, targetHallSpatialCell,
   type HallSpatialIntent, type HallSpatialPreviewView, type HallSpatialRestSite, type HallSpatialRunInfo, type HallSpatialEncounterPreview,
@@ -31,18 +34,25 @@ import {
 } from '../features/infinite-way/spatial/hallSpatialBrooch';
 
 const HallSideBattle = defineAsyncComponent(() => import('../features/side-battle/HallSideBattle.vue').then(component => component.default));
+const props = defineProps<{ runInstanceId?: string; roomCatalogKey?: SpatialRoomKey }>();
+const emit = defineEmits<{ activeRoom: [run: RunDto] }>();
+const roomKey = props.roomCatalogKey ?? HALL_ROOM_KEY;
+const onPalier = roomKey === PALIER_ROOM_KEY;
+const geometry = spatialGeometryFor(roomKey);
+const entry = geometry
+  ? pointForHallSpatialCell({ column: geometry.entry[0]!, row: geometry.entry[1]! }, geometry)
+  : HALL_SPATIAL_ENTRY;
 const surface = ref<HTMLElement>();
 const host = ref<HTMLElement>();
 const ready = ref(false);
 const unavailable = ref(false);
 const walking = ref(false);
-const position = ref<HallSpatialPoint>(HALL_SPATIAL_ENTRY);
+const position = ref<HallSpatialPoint>(entry);
 const message = ref('Le Hall se charge.');
 const activeLabel = ref('');
 const query = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 // Only the authenticated game route passes a Run ID. The detached
 // laboratory demo cannot access a traversal via a query parameter.
-const props = defineProps<{ runInstanceId?: string }>();
 const runId = props.runInstanceId;
 const realRun = runId !== undefined;
 const connected = realRun || query.get('serveur') === '1';
@@ -86,7 +96,13 @@ const encounterInRange = computed(() => {
   const at = pointForHallSpatialCell(snapshot.lastReachedCell);
   return Math.hypot(at.x - target.x, at.z - target.z) <= interest.range;
 });
-const movementSpots = realRun ? HALL_SPATIAL_DESTINATIONS.filter(spot => spot.id !== 'merchant') : HALL_SPATIAL_DESTINATIONS;
+const palierScenicSpots = [
+  ['tome', 'Près du Tome'], ['west-door', 'Près de la porte ouest'], ['east-door', 'Près de la porte est'],
+] as const;
+const movementSpots = onPalier ? palierScenicSpots.flatMap(([id, label]) => {
+  const cell = geometry?.anchors[id];
+  return cell ? [{ id, label, point: pointForHallSpatialCell({ column: cell[0]!, row: cell[1]! }, geometry) }] : [];
+}) : realRun ? HALL_SPATIAL_DESTINATIONS.filter(spot => spot.id !== 'merchant') : HALL_SPATIAL_DESTINATIONS;
 const pending = ref(false);
 const mustReload = ref(false);
 const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value
@@ -115,7 +131,7 @@ let arrivalCheck: ReturnType<typeof setTimeout> | undefined;
 const motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
 let destination: HallSpatialPoint | undefined;
 let board: ReturnType<typeof createHallDioramaBoard> | undefined;
-const previewParty = createHallSpatialParty(HALL_SPATIAL_ENTRY, () => {
+const previewParty = createHallSpatialParty(entry, () => {
   walking.value = false;
   position.value = previewParty.position();
   destination = undefined;
@@ -148,7 +164,7 @@ function explainRequest(error: unknown) {
 function checkArrivalForReducedMotion() {
   clearTimeout(arrivalCheck);
   if (!connected || !motionQuery?.matches || closed || mustReload.value || projection.value?.hasArrived !== false) return;
-  const { path, elapsedSeconds } = hallSpatialPlayback(projection.value);
+  const { path, elapsedSeconds } = hallSpatialPlayback(projection.value, geometry);
   const length = path.slice(1).reduce((sum, point, index) => {
     const previous = path[index]!;
     return sum + Math.hypot(point.x - previous.x, point.z - previous.z);
@@ -161,13 +177,13 @@ function acceptProjection(view: HallSpatialPreviewView, label = '', stopped = fa
     || (view.interactionRevision ?? 0) < (projection.value?.interactionRevision ?? 0)) {
     throw new Error('Cet état du Hall a été dépassé.');
   }
-  const playback = hallSpatialPlayback(view);
+  const playback = hallSpatialPlayback(view, geometry);
   if (stopped && projection.value?.walk) {
     // An acknowledged stop materializes a cell on the previous path. Use the
     // known prefix for the three followers instead of cutting through scenery.
     const last = projection.value.walk.path.findIndex(cell =>
       cell.column === view.lastReachedCell.column && cell.row === view.lastReachedCell.row);
-    if (last >= 0) previewParty.restore(hallSpatialPlayback(projection.value).path.slice(0, last + 1), Infinity);
+    if (last >= 0) previewParty.restore(hallSpatialPlayback(projection.value, geometry).path.slice(0, last + 1), Infinity);
     else previewParty.restore(playback.path, playback.elapsedSeconds);
   } else {
     previewParty.restore(playback.path, playback.elapsedSeconds);
@@ -186,7 +202,7 @@ function acceptProjection(view: HallSpatialPreviewView, label = '', stopped = fa
 }
 
 async function readEncounter(roomId: string) {
-  if (!realRun || !server) return;
+  if (!realRun || !server || onPalier) return;
   try {
     const offer = await server.readEncounter(roomId);
     if (!closed && projection.value?.roomInstanceId === roomId) {
@@ -201,7 +217,7 @@ async function readEncounter(roomId: string) {
   }
 }
 async function readRest(roomId: string) {
-  if (!realRun || !server) return;
+  if (!realRun || !server || onPalier) return;
   try {
     const site = await server.readRest(roomId);
     if (!closed && projection.value?.roomInstanceId === roomId
@@ -321,8 +337,15 @@ async function enterBattle(view: HallSpatialBattleView, opening?: TacticalCombat
 async function restoreRunView() {
   const info = await server!.readRun();
   if (closed) return;
+  if (info.roomKey !== roomKey) {
+    mustReload.value = true;
+    message.value = 'La traversée reprend dans sa salle active…';
+    emit('activeRoom', info.run);
+    return;
+  }
   adoptRun();
   if (info.run.activeCombatId || info.run.pendingRewardOfferId) {
+    if (onPalier) throw new Error('Une interaction doit se terminer avant de reprendre cette traversée du Palier.');
     const battle = await server!.readBattle(info.roomId, info.run.activeCombatId ?? undefined);
     if (!battle) throw new Error('Le moteur n’a pas retrouvé le combat de cette traversée.');
     if (!closed) await enterBattle(battle, undefined, true);
@@ -337,8 +360,9 @@ async function restoreRunView() {
   if (!closed) {
     acceptProjection(view);
     if (!view.hasArrived) message.value = 'Trajet repris depuis le serveur…';
+    if (onPalier && !board) await mountDiorama();
     applyMotion();
-    void readHallInterests(view.roomInstanceId);
+    if (!onPalier) void readHallInterests(view.roomInstanceId);
   }
 }
 
@@ -578,7 +602,7 @@ function applyMotion() {
 function go(point: HallSpatialPoint, label = '') {
   if (!canOrder.value) return;
   if (connected) {
-    const target = targetHallSpatialCell(point);
+    const target = geometry && targetHallSpatialCell(point, geometry);
     if (target) void sendPilotOrder({ target }, label);
     else message.value = 'Ce point est hors du sol praticable. Essaie un endroit dégagé.';
     return;
@@ -633,35 +657,50 @@ function key(event: KeyboardEvent) {
   go({ x: from.x + shift[0]!, z: from.z + shift[1]! });
 }
 
-onMounted(() => {
-  const profile = roomVisualProfile('room.halldentree').exploration;
-  if (!host.value || !surface.value || profile.mode !== 'diorama') return;
-  function showUnavailable() {
-    unavailable.value = true;
-    ready.value = false;
-    walking.value = false;
-    message.value = 'La scène 3D est indisponible sur cet appareil.';
-  }
+function showUnavailable() {
+  unavailable.value = true;
+  ready.value = false;
+  walking.value = false;
+  message.value = 'La scène 3D est indisponible sur cet appareil.';
+}
+
+async function mountDiorama() {
+  const profile = roomVisualProfile(roomKey).exploration;
+  const canvas = host.value, input = surface.value;
+  if (board || !canvas || !input || profile.mode !== 'diorama' || closed) return;
+  let palierArt: Awaited<ReturnType<NonNullable<typeof profile.loadArt>>> | undefined;
   try {
+    if (onPalier) {
+      // Only fetch the authored art after the live run + projection have both
+      // confirmed that this is the current Palier, never as a backup for Hall.
+      palierArt = await profile.loadArt?.();
+      if (closed) { palierArt?.dispose(); return; }
+      if (!palierArt) throw new Error('Décor du Palier indisponible.');
+    }
     board = createHallDioramaBoard(
-      host.value, surface.value, realRun ? 'architecture-c-run' : 'architecture-c-preview', [],
+      canvas, input, realRun ? `architecture-c-${roomKey}` : 'architecture-c-preview', [],
       result => {
         markerProjection.value = result.spatialInterests;
         encounterProjection.value = result.spatialEncounter;
         restProjection.value = result.spatialRest;
-      }, showUnavailable, true, undefined,
+      }, showUnavailable, true, palierArt,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
       [], profile, { frame, onGround: go, destination: () => destination, interests: realRun ? undefined : interests },
     );
     applyMotion();
-    motionQuery?.addEventListener('change', applyMotion);
-    if (connected) {
-      message.value = realRun ? 'Ouverture de la traversée…' : 'Connexion au moteur du Hall…';
-      document.addEventListener('visibilitychange', restoreVisibility);
-      void refreshPilot();
-    }
   } catch {
-    showUnavailable();
+    palierArt?.dispose();
+    if (!closed) showUnavailable();
+  }
+}
+
+onMounted(() => {
+  if (!onPalier) void mountDiorama();
+  motionQuery?.addEventListener('change', applyMotion);
+  if (connected) {
+    message.value = realRun ? 'Ouverture de la traversée…' : 'Connexion au moteur du Hall…';
+    document.addEventListener('visibilitychange', restoreVisibility);
+    void refreshPilot();
   }
 });
 onUnmounted(() => {
@@ -675,12 +714,12 @@ onUnmounted(() => {
 
 <template>
   <main class="hall-preview" :class="{ 'nocturne-ui': realRun }" :data-exploration-mode="realRun ? 'spatial-run' : connected ? 'connected-preview' : 'local-preview'"
-    :data-spatial-run-id="actualRun?.id">
+    :data-spatial-run-id="actualRun?.id" :data-spatial-room="realRun ? roomKey : undefined">
     <SessionMenu v-if="realRun && !combatVisible" />
     <header>
       <RouterLink v-if="realRun" class="spatial-seuil" :to="{ name: 'threshold' }">Retour au Seuil</RouterLink>
-      <p>{{ realRun ? 'Infinite Way · Traversée réelle · Hall spatial' : 'Infinite Way · Architecture C' }}</p>
-      <h1>{{ realRun ? actualRun?.roomName || 'Le Hall du Palais' : 'Le Hall en marche libre' }}</h1>
+      <p>{{ realRun ? onPalier ? 'Infinite Way · Traversée réelle · Palier spatial' : 'Infinite Way · Traversée réelle · Hall spatial' : 'Infinite Way · Architecture C' }}</p>
+      <h1>{{ realRun ? actualRun?.roomName || (onPalier ? 'Le Palier' : 'Le Hall du Palais') : 'Le Hall en marche libre' }}</h1>
       <p v-if="realRun && showingHall">Clique sur le sol pour déplacer le groupe. Tes déplacements sont sauvegardés.</p>
       <p v-if="realRun && showingHall" class="spatial-exit-note">La sortie vers la salle suivante n’est pas encore accessible.</p>
       <p v-if="!realRun && connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
@@ -693,10 +732,10 @@ onUnmounted(() => {
         </li>
       </ul>
     </header>
-    <section v-show="showingHall" :inert="restFilm" ref="surface" class="spatial-surface" tabindex="0" aria-label="Diorama du Hall. Utiliser les flèches pour avancer."
+    <section v-show="showingHall" :inert="restFilm" ref="surface" class="spatial-surface" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
       @keydown="key">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
-      <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'Le Hall se dessine…' }}</p>
+      <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'La salle se dessine…' }}</p>
       <template v-if="ready && broochStage">
         <template v-for="spot in interestIds" :key="spot">
           <button v-if="markerProjection?.[spot]" type="button" class="spatial-interest-marker" data-orbit-controls
@@ -735,7 +774,7 @@ onUnmounted(() => {
     </section>
     <footer v-show="showingHall" :inert="restFilm">
       <div class="spatial-actions" aria-label="Repères accessibles">
-        <button type="button" :disabled="!canOrder" @click="go(HALL_SPATIAL_ENTRY, 'Entrée')">Revenir à l’entrée</button>
+        <button type="button" :disabled="!canOrder" @click="go(entry, 'Entrée')">Revenir à l’entrée</button>
         <button v-for="spot in movementSpots" :key="spot.id" type="button" :disabled="!canOrder"
           :data-spatial-anchor="spot.id" @click="go(spot.point, spot.label)">{{ spot.label }}</button>
         <button type="button" :disabled="!walking || !canOrder" @click="stop">Arrêter</button>

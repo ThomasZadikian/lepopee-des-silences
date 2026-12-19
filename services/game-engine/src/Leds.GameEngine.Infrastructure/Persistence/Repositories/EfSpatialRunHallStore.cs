@@ -13,8 +13,7 @@ public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunH
 {
     private static readonly JsonSerializerOptions SnapshotOptions = new(JsonSerializerDefaults.Web);
 
-    private const string AuthorityQuery = """
-        SELECT r.id
+    private const string AuthorityScope = """
         FROM runs AS r
         JOIN run_rooms AS room ON room.run_id = r.id AND room.id = r.current_room_id
         WHERE r.id = @run_id
@@ -22,13 +21,19 @@ public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunH
           AND r.current_room_id = @room_id
           AND r.exploration_mode = @exploration_mode
           AND r.mode = @run_mode
+          AND r.generator_version = @layout_version
           AND r.status = @run_status
           AND r.active_combat_id IS NULL
           AND r.pending_reward_offer_id IS NULL
-          AND room.catalog_room_key = @hall_key
           AND room.state = @room_state
           AND room.current_node_id IS NULL
         """;
+
+    private const string AuthorityQuery = "SELECT r.id\n" + AuthorityScope
+        + "\nAND room.catalog_room_key = @catalog_key";
+
+    private const string AvailableRoomSql = "SELECT room.catalog_room_key AS \"Value\"\n" + AuthorityScope
+        + "\nAND room.catalog_room_key IN (@hall_key, @palier_key)";
 
     private const string ExistsSql = "SELECT EXISTS (\n" + AuthorityQuery + "\n) AS \"Value\"";
 
@@ -59,16 +64,33 @@ public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunH
           AND EXISTS (SELECT 1 FROM authority)
         """;
 
-    public Task<bool> IsAvailableAsync(SpatialRunScope scope, CancellationToken cancellationToken)
+    public Task<bool> IsAvailableAsync(SpatialRunScope scope, CancellationToken cancellationToken,
+        string catalogRoomKey = Room.HallCatalogKey)
     {
         ValidateScope(scope);
-        return db.Database.SqlQueryRaw<bool>(ExistsSql, ScopeParameters(scope)).SingleAsync(cancellationToken);
+        return db.Database.SqlQueryRaw<bool>(ExistsSql, RoomParameters(scope, catalogRoomKey)).SingleAsync(cancellationToken);
     }
 
-    public ISpatialHallPreviewStore For(SpatialRunScope scope)
+    public Task<string?> FindAvailableRoomKeyAsync(SpatialRunScope scope, CancellationToken cancellationToken)
     {
         ValidateScope(scope);
-        return new ScopedHallStore(db, scope);
+        return db.Database.SqlQueryRaw<string?>(AvailableRoomSql,
+            [..ScopeParameters(scope), new NpgsqlParameter("hall_key", Room.HallCatalogKey),
+                new NpgsqlParameter("palier_key", Room.PalierCatalogKey)])
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public ISpatialHallPreviewStore For(SpatialRunScope scope, string catalogRoomKey = Room.HallCatalogKey)
+    {
+        ValidateScope(scope);
+        return new ScopedHallStore(db, scope, catalogRoomKey);
+    }
+
+    private static object[] RoomParameters(SpatialRunScope scope, string catalogRoomKey)
+    {
+        if (catalogRoomKey is not (Room.HallCatalogKey or Room.PalierCatalogKey))
+            throw new ArgumentOutOfRangeException(nameof(catalogRoomKey));
+        return [..ScopeParameters(scope), new NpgsqlParameter("catalog_key", catalogRoomKey)];
     }
 
     private static void ValidateScope(SpatialRunScope scope)
@@ -85,8 +107,8 @@ public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunH
             new NpgsqlParameter("room_id", scope.RoomId),
             new NpgsqlParameter("exploration_mode", (int)ExplorationMode.Spatial),
             new NpgsqlParameter("run_mode", nameof(RunMode.Normal)),
+            new NpgsqlParameter("layout_version", Room.InfiniteWayLayout),
             new NpgsqlParameter("run_status", nameof(RunStatus.Active)),
-            new NpgsqlParameter("hall_key", Room.HallCatalogKey),
             new NpgsqlParameter("room_state", nameof(RoomState.Active)),
         ];
 
@@ -101,14 +123,14 @@ public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunH
         return snapshot;
     }
 
-    private sealed class ScopedHallStore(GameEngineDbContext db, SpatialRunScope scope) : ISpatialHallPreviewStore
+    private sealed class ScopedHallStore(GameEngineDbContext db, SpatialRunScope scope, string catalogRoomKey) : ISpatialHallPreviewStore
     {
         public async Task<SpatialPreviewSession?> ReadAsync(Guid ownerId, CancellationToken cancellationToken)
         {
             if (ownerId != scope.OwnerId)
                 return null;
 
-            var row = await db.SpatialRunHallSessions.FromSqlRaw(ReadSql, ScopeParameters(scope))
+            var row = await db.SpatialRunHallSessions.FromSqlRaw(ReadSql, RoomParameters(scope, catalogRoomKey))
                 .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
             return DecodeSnapshot(scope, row);
         }
@@ -146,7 +168,7 @@ public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunH
 
         private object[] WriteParameters(SpatialPreviewSession session) =>
             [
-                ..ScopeParameters(scope),
+                ..RoomParameters(scope, catalogRoomKey),
                 new NpgsqlParameter("storage_revision", session.StorageRevision),
                 new NpgsqlParameter("snapshot_json", NpgsqlDbType.Jsonb)
                 {

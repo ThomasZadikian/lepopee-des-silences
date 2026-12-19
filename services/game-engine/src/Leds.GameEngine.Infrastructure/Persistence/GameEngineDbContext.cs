@@ -1,5 +1,6 @@
 using Leds.GameEngine.Application.Runs.Spatial;
 using Leds.GameEngine.Infrastructure.Persistence.Entities;
+using Leds.GameEngine.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 namespace Leds.GameEngine.Infrastructure.Persistence;
@@ -13,6 +14,7 @@ public sealed class GameEngineDbContext : DbContext
 
     // Set only by EfSpatialRunCombatTransaction, scoped to this context and one transaction.
     internal SpatialRunScope? SpatialCombatWriteScope { get; set; }
+    internal SpatialHallDepartureWriteScope? SpatialHallDepartureScope { get; set; }
 
     public DbSet<RunEntity> Runs => Set<RunEntity>();
     public DbSet<RoomEntity> Rooms => Set<RoomEntity>();
