@@ -62,6 +62,7 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddScoped<IRunRepository, EfRunRepository>();
         services.AddScoped<ISpatialHallPreviewStore, EfSpatialHallPreviewStore>();
+        services.AddScoped<ISpatialRunHallStore, EfSpatialRunHallStore>();
         services.AddSingleton<ISpatialHallPreviewLayout>(_ => new SpatialHallPreviewLayout());
         services.AddScoped<ICombatActionRecordRepository, EfCombatActionRecordRepository>();
         services.AddScoped<IRewardOfferRepository, EfRewardOfferRepository>();

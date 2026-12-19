@@ -3,6 +3,8 @@ import { gameEngineApi } from '../../../shared/api/gameEngineApi';
 import { playerApi } from '../../../shared/api/playerApi';
 import { getAuthenticatedSession, restoreAuthenticatedSession } from '../../account/authSession';
 import type { HallSpatialPoint } from './hallSpatialNavigation';
+import { HALL_ROOM_KEY } from '../hallDecor';
+import { unwrapRunResponse, type RunPartyMemberDto, type RunResponse } from '../../runs/types/runTypes';
 import { isHallBroochStage, type HallBroochAction, type HallBroochStage } from './hallSpatialBrooch';
 
 export type HallSpatialCell = Readonly<{ column: number; row: number }>;
@@ -21,11 +23,21 @@ export type HallSpatialPreviewView = Readonly<{
   walk: Readonly<{ movementId: string; startedAtUtc: string; path: readonly HallSpatialCell[] }> | null;
 }>;
 
+export type HallSpatialRunInfo = Readonly<{
+  id: string;
+  roomId: string;
+  roomName: string | null;
+  party: readonly RunPartyMemberDto[];
+  lit: boolean;
+}>;
+
 export type HallSpatialIntent =
   | { target: HallSpatialCell; stopMovementId?: never }
   | { target?: never; stopMovementId: string };
 
 const route = '/api/v2/hall-spatial-preview';
+const validGuid = (id: string) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
+  && id !== '00000000-0000-0000-0000-000000000000';
 const invalid = () => new Error('La géométrie du Hall ne correspond pas à celle du serveur.');
 const [originX, originZ] = hallProfile.origin as [number, number];
 const { cellSize, width, height } = hallProfile;
@@ -98,13 +110,14 @@ export function hallSpatialPlayback(view: HallSpatialPreviewView) {
 
 /** A page instance is bound to the identity that opened it. Auth refresh never
  * silently reopens its Hall for a different account. No mutation auto-retry. */
-export function createHallSpatialPreviewApi() {
+export function createHallSpatialPreviewApi(runId?: string) {
   let owner: { accountId: string; sessionId: string } | undefined;
+  let activeRun: HallSpatialRunInfo | undefined;
 
   function sameOwner(current: { accountId: string; sessionId: string } | null) {
     return !!current && current.accountId === owner?.accountId && current.sessionId === owner?.sessionId;
   }
-  async function authenticated(request: (headers: HeadersInit) => Promise<HallSpatialPreviewView>, id?: string) {
+  async function forOwner<T>(request: (headers: HeadersInit) => Promise<T>): Promise<T> {
     const session = await restoreAuthenticatedSession(playerApi.refreshSession);
     if (!session) throw new Error('Connecte-toi au jeu pour reprendre le Hall connecté.');
     owner ??= { accountId: session.accountId, sessionId: session.sessionId };
@@ -113,16 +126,68 @@ export function createHallSpatialPreviewApi() {
     }
     const view = await request({ Authorization: `Bearer ${session.accessToken}` });
     if (!sameOwner(getAuthenticatedSession())) throw new Error('La session du Hall a changé. Recharge cet aperçu.');
-    return readProjection(view, id);
+    return view;
+  }
+  async function authenticated(request: (headers: HeadersInit) => Promise<HallSpatialPreviewView>, id?: string) {
+    return readProjection(await forOwner(request), id);
+  }
+
+  function runRoute(scope: HallSpatialRunInfo) {
+    return `/api/v2/runs/${encodeURIComponent(scope.id)}/rooms/${encodeURIComponent(scope.roomId)}/spatial`;
+  }
+
+  function confirmedRunRoute(roomId: string) {
+    if (!activeRun || activeRun.roomId !== roomId) throw new Error('La pièce active de cette traversée a changé.');
+    return runRoute(activeRun);
+  }
+
+  async function loadRun(id: string): Promise<HallSpatialRunInfo> {
+    if (!validGuid(id)) throw new Error('Identifiant de traversée invalide.');
+    const result = await forOwner(headers => gameEngineApi.getWithHeaders<RunResponse>(
+      `/api/v2/runs/${encodeURIComponent(id)}`, headers,
+    ));
+    const run = unwrapRunResponse(result);
+    const room = run.currentRoom;
+    if (typeof run.id !== 'string' || run.id.toLowerCase() !== id.toLowerCase()
+      || run.explorationMode !== 'spatial' || run.mode !== 'Normal' || run.status !== 'Active'
+      || run.activeCombatId || run.pendingRewardOfferId || !room
+      || room.catalogRoomKey !== HALL_ROOM_KEY || room.state !== 'Active'
+      || typeof room.id !== 'string' || !validGuid(room.id)) {
+      throw new Error('Cette traversée n’est pas disponible dans le Hall spatial actif.');
+    }
+    const members = run.party?.members;
+    if (!Array.isArray(members) || !members.length || members.some(member => !member
+      || typeof member.id !== 'string' || !member.id || typeof member.definitionKey !== 'string' || !member.definitionKey
+      || typeof member.displayName !== 'string' || !member.displayName
+      || typeof member.isDefeated !== 'boolean' || !Number.isFinite(member.currentVitality)
+      || !Number.isFinite(member.maxVitality) || member.maxVitality <= 0)) {
+      throw new Error('Le moteur n’a pas fourni le groupe réel de cette traversée.');
+    }
+    // isActive identifies the lead character in RunPartySnapshot, not the
+    // presence of other heroes. Keep the four-hero order sent by the server.
+    const party = members.filter(member => !member.isDefeated && member.currentVitality > 0);
+    if (!party.length) throw new Error('Aucun membre du groupe ne peut avancer dans cette traversée.');
+    return { id: run.id, roomId: room.id, roomName: room.catalogName ?? null, party, lit: !room.hallSconcesExtinguished };
   }
 
   return {
-    open: () => authenticated(headers => gameEngineApi.postWithHeaders(`${route}/session`, {}, headers)),
+    runInfo: () => activeRun,
+    async open() {
+      if (runId === undefined) return authenticated(headers => gameEngineApi.postWithHeaders(`${route}/session`, {}, headers));
+      const info = await loadRun(runId);
+      const view = await authenticated(
+        headers => gameEngineApi.postWithHeaders(`${runRoute(info)}/session`, {}, headers), info.roomId,
+      );
+      activeRun = info;
+      return view;
+    },
     project: (id: string) => authenticated(
-      headers => gameEngineApi.getWithHeaders(`${route}/session/${encodeURIComponent(id)}`, headers), id,
+      headers => gameEngineApi.getWithHeaders(runId === undefined
+        ? `${route}/session/${encodeURIComponent(id)}` : `${confirmedRunRoute(id)}/session`, headers), id,
     ),
     command: (view: HallSpatialPreviewView, requestId: string, intent: HallSpatialIntent) => authenticated(
-      headers => gameEngineApi.postWithHeaders(`${route}/commands`, {
+      headers => gameEngineApi.postWithHeaders(runId === undefined
+        ? `${route}/commands` : `${confirmedRunRoute(view.roomInstanceId)}/commands`, {
         requestId,
         roomInstanceId: view.roomInstanceId,
         expectedRevision: view.revision,
@@ -133,7 +198,7 @@ export function createHallSpatialPreviewApi() {
       view.roomInstanceId,
     ),
     interact: (view: HallSpatialPreviewView, requestId: string, action: HallBroochAction) => {
-      if (view.interactionRevision === undefined) throw new Error('Cet aperçu ne gère pas cette interaction.');
+      if (runId !== undefined || view.interactionRevision === undefined) throw new Error('Cet aperçu ne gère pas cette interaction.');
       return authenticated(headers => gameEngineApi.postWithHeaders(
         `${route}/session/${encodeURIComponent(view.roomInstanceId)}/interactions`,
         {

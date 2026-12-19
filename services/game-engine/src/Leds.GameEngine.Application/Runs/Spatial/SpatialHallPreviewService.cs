@@ -19,23 +19,33 @@ public sealed class SpatialHallPreviewService(ISpatialHallPreviewStore store, IS
     private const int MaxSavedPath = 512;
     private const double Speed = 3;
 
-    public async Task<SpatialPreviewResult> OpenAsync(Guid ownerId, CancellationToken cancellationToken)
+    public Task<SpatialPreviewResult> OpenAsync(Guid ownerId, CancellationToken cancellationToken) =>
+        OpenCoreAsync(ownerId, null, cancellationToken);
+
+    internal Task<SpatialPreviewResult> OpenBoundAsync(Guid ownerId, Guid roomInstanceId, CancellationToken cancellationToken) =>
+        OpenCoreAsync(ownerId, roomInstanceId, cancellationToken);
+
+    private async Task<SpatialPreviewResult> OpenCoreAsync(Guid ownerId, Guid? boundRoomId, CancellationToken cancellationToken)
     {
-        if (ownerId == Guid.Empty)
+        if (ownerId == Guid.Empty || boundRoomId == Guid.Empty)
             return new(SpatialPreviewStatus.NotFound);
 
         var profile = layout.Hall;
         var current = await store.ReadAsync(ownerId, cancellationToken);
         if (current is not null)
-            return ReadView(current, profile);
+            return AttachedView(current);
 
-        var session = new SpatialPreviewSession(ownerId, Guid.NewGuid(), profile.Key,
+        var session = new SpatialPreviewSession(ownerId, boundRoomId ?? Guid.NewGuid(), profile.Key,
             profile.GeometryRevision, StorageRevision: 0, MovementRevision: 0, profile.Entry, null, []);
         if (await store.TryCreateAsync(session, cancellationToken))
             return ReadView(session, profile);
 
         current = await store.ReadAsync(ownerId, cancellationToken);
-        return current is null ? new(SpatialPreviewStatus.Busy) : ReadView(current, profile);
+        return current is null ? new(SpatialPreviewStatus.Busy) : AttachedView(current);
+
+        SpatialPreviewResult AttachedView(SpatialPreviewSession existing) =>
+            !boundRoomId.HasValue || existing.RoomInstanceId == boundRoomId.Value
+                ? ReadView(existing, profile) : new(SpatialPreviewStatus.NotFound);
     }
 
     public async Task<SpatialPreviewResult> ReadAsync(Guid ownerId, Guid roomInstanceId, CancellationToken cancellationToken)

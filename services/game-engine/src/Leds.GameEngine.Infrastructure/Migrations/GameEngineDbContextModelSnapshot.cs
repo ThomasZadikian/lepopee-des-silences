@@ -2888,6 +2888,34 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.SpatialRunHallSessionEntity", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<Guid>("RoomInstanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_instance_id");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<long>("StorageRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("storage_revision");
+
+                    b.HasKey("RunId", "RoomInstanceId");
+
+                    b.ToTable("spatial_run_hall_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_spatial_run_hall_storage_revision", "storage_revision >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.ActiveCurseEntity", b =>
                 {
                     b.HasOne("Leds.GameEngine.Infrastructure.Persistence.Entities.RunEntity", null)

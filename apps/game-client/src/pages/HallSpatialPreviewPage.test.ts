@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   restore: vi.fn(),
   current: vi.fn(),
   refresh: vi.fn(),
+  update: vi.fn(),
   scene: null as Scene | null,
   motion: false,
 }));
@@ -33,7 +34,7 @@ vi.mock('../features/infinite-way/hallDioramaBoard', () => ({
   createHallDioramaBoard: (...args: unknown[]) => {
     mocks.scene = args[11] as Scene;
     (args[8] as () => void)();
-    return { update: vi.fn(), redraw: vi.fn(), dispose: vi.fn(), turn: vi.fn(), preset: vi.fn() };
+    return { update: mocks.update, redraw: vi.fn(), dispose: vi.fn(), turn: vi.fn(), preset: vi.fn() };
   },
 }));
 
@@ -292,6 +293,89 @@ describe('La broche égarée', () => {
         expectedGeometryRevision: 1, expectedInteractionRevision: 7, action: 'accept',
       }, { Authorization: 'Bearer token-a' });
       expect(page.get('[data-brooch-stage="looking"]').exists()).toBe(true);
+    } finally { page.unmount(); }
+  });
+});
+
+describe('Traversée spatiale réelle', () => {
+  const runId = 'c0476796-8d48-4aeb-82f5-ba45daab2fef';
+  const roomId = '103ec730-d39c-4486-a3b6-a12bd198e596';
+  const root = `/api/v2/runs/${runId}/rooms/${roomId}/spatial`;
+  const actualParty = [
+    { id: 'real-mina', definitionKey: 'character.mina', displayName: 'Mina du test', currentVitality: 38, maxVitality: 66, combatLevel: 4, isActive: true, isDefeated: false },
+    { id: 'real-thomas', definitionKey: 'character.thomas', displayName: 'Thomas K.-O.', currentVitality: 0, maxVitality: 80, combatLevel: 3, isActive: false, isDefeated: true },
+    { id: 'real-mane', definitionKey: 'character.mane', displayName: 'Mané du test', currentVitality: 25, maxVitality: 44, combatLevel: 2, isActive: false, isDefeated: false },
+  ];
+  const actualRun = {
+    id: runId, status: 'Active', mode: 'Normal', explorationMode: 'spatial',
+    currentRoom: { id: roomId, state: 'Active', catalogRoomKey: 'room.halldentree', catalogName: 'Le Hall' },
+    party: { members: actualParty }, activeCombatId: null, pendingRewardOfferId: null,
+  };
+  const actualPosition = { ...base, roomInstanceId: roomId };
+
+  beforeEach(() => {
+    window.history.replaceState({}, '', `/prototype/hall-libre?partie=${runId}&serveur=1`);
+  });
+
+  it('loads the authorized party and sends only a command bound to the active Hall', async () => {
+    mocks.get.mockResolvedValueOnce({ run: actualRun });
+    mocks.post.mockResolvedValueOnce(actualPosition);
+    const page = mount(HallSpatialPreviewPage);
+    try {
+      await flushPromises();
+      expect(mocks.get).toHaveBeenCalledExactlyOnceWith(`/api/v2/runs/${runId}`, { Authorization: 'Bearer token-a' });
+      expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${root}/session`, {}, { Authorization: 'Bearer token-a' });
+      expect(page.get('[data-exploration-mode="spatial-run"]').exists()).toBe(true);
+      expect(page.get('[data-spatial-party="live"]').text()).toContain('38 / 66 PV');
+      expect(page.get('[data-spatial-party="live"]').text()).toContain('Niv. 4');
+      expect(page.findAll('[data-spatial-party-member]').map(m => m.attributes('data-spatial-party-member'))).toEqual(['real-mina', 'real-mane']);
+      expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({ party: [actualParty[0], actualParty[2]], merchant: false }));
+      expect(page.find('[data-spatial-interest="servant"]').exists()).toBe(false);
+      expect(page.find('[data-spatial-anchor="merchant"]').exists()).toBe(false);
+
+      mocks.post.mockResolvedValueOnce({ ...moving, roomInstanceId: roomId });
+      mocks.scene!.onGround({ x: .875, z: 8.875 });
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, {
+        requestId: expect.any(String), roomInstanceId: roomId, expectedRevision: 1,
+        expectedGeometryRevision: 1, target: { column: 51, row: 75 }, stopMovementId: null,
+      }, { Authorization: 'Bearer token-a' });
+
+      mocks.get.mockResolvedValueOnce({ ...moving, roomInstanceId: roomId, hasArrived: true, lastReachedCell: { column: 51, row: 75 } });
+      mocks.scene!.frame(2, true);
+      await flushPromises();
+      expect(mocks.get).toHaveBeenLastCalledWith(`${root}/session`, { Authorization: 'Bearer token-a' });
+    } finally { page.unmount(); }
+  });
+
+  it.each([
+    { ...actualRun, explorationMode: 'legacyNode' },
+    { ...actualRun, currentRoom: { ...actualRun.currentRoom, catalogRoomKey: 'room.palier' } },
+    { ...actualRun, pendingRewardOfferId: 'pending-reward' },
+    { ...actualRun, party: { members: [] } },
+  ])('does not open a spatial session for a rejected Run', async run => {
+    mocks.get.mockResolvedValueOnce({ run });
+    const page = mount(HallSpatialPreviewPage);
+    try {
+      await flushPromises();
+      expect(mocks.get).toHaveBeenCalledTimes(1);
+      expect(mocks.post).not.toHaveBeenCalled();
+      expect(page.find('[data-spatial-party]').exists()).toBe(false);
+      mocks.scene!.onGround({ x: .875, z: 8.875 });
+      await flushPromises();
+      expect(mocks.post).not.toHaveBeenCalled();
+    } finally { page.unmount(); }
+  });
+
+  it('fails closed for malformed opt-in instead of opening the local demo', async () => {
+    window.history.replaceState({}, '', '/prototype/hall-libre?partie=');
+    const page = mount(HallSpatialPreviewPage);
+    try {
+      await flushPromises();
+      expect(status(page).text()).toContain('Identifiant de traversée invalide');
+      expect(mocks.get).not.toHaveBeenCalled();
+      expect(mocks.post).not.toHaveBeenCalled();
+      expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({ party: [], merchant: false }));
     } finally { page.unmount(); }
   });
 });

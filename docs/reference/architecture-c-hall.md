@@ -106,9 +106,27 @@ La protection ne dépend pas du réglage qui autorise la création. Les futures
 routes spatiales doivent vérifier leur action, leur portée et leur engagement
 en plus de cette vérification de propriétaire.
 
-Ce lot ne convertit pas une traversée ni ne relie encore la marche du
-laboratoire au groupe d’une vraie partie. Cette liaison doit persister à
-part, par salle et traversée, avec des écritures ciblées.
+Le mode ne convertit aucune traversée : le pilote et une partie restent
+séparés, même lorsque le même compte utilise les deux.
+
+## Lot 4 : marcher avec le groupe d’une traversée de test
+
+Avec le client de développement déjà lancé selon le lot 1, ouvrir
+`/prototype/hall-libre?partie=<identifiant-de-traversée>` après authentification.
+La traversée spatiale de test doit déjà exister. Activer côté moteur
+`HallSpatialRun__Enabled=true` et la disponibilité du catalogue
+(`CatalogContent__RunsEnabled=true`). Aucun nouveau bouton de départ n’est
+proposé sur l’écran principal. Sans traversée compatible ou si la salle n’est
+plus active, le client refuse plutôt que d’afficher les quatre héros du pilote.
+
+La carte charge l’équipe et les PV de cette traversée. Un clic au sol envoie
+un ordre à `/api/v2/runs/{runId}/rooms/{roomId}/spatial/commands`. Le serveur
+vérifie propriétaire, mode spatial, partie active, Hall courant et absence de
+combat ou de récompense à traiter. Les déplacements et reçus sont enregistrés
+par salle dans un stockage distinct ; ils ne changent ni les PV, ni les nœuds,
+ni la révision de la traversée. Recharger reprend le même trajet dans le
+même Hall. La broche reste dans le pilote indépendant. Les combats, la
+boutique, le feu et la sortie ne sont pas encore jouables sur cette carte.
 
 ## Suite et règles à préserver
 

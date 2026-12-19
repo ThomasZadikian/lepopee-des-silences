@@ -1,0 +1,159 @@
+using System.Net;
+using System.Net.Http.Json;
+using FluentAssertions;
+using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Catalog.Ports;
+using Leds.GameEngine.Application.Players.Ports;
+using Leds.GameEngine.Application.Runs.Dtos;
+using Leds.GameEngine.Application.Runs.GetRunById;
+using Leds.GameEngine.Application.Runs.Spatial;
+using Leds.GameEngine.Application.Runs.StartRun;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Runs.Spatial;
+using Leds.GameEngine.UnitTests.Common;
+using MediatR;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Leds.GameEngine.IntegrationTests.Runs;
+
+[Collection("GameEngineApi")]
+public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory factory)
+{
+    [Fact]
+    public async Task Resumes_the_real_rooms_walk_without_selecting_a_node_or_touching_party_or_run_revision()
+    {
+        factory.ResetDatabase();
+        using var hall = HallHost(factory);
+        using var client = AsPlayer(hall, GameEngineApiFactory.TestPlayerId);
+        var run = await Start(hall, GameEngineApiFactory.TestPlayerId);
+        var path = PathFor(run);
+        using var session = await client.PostAsync($"{path}/session", content: null);
+        var opened = await View(session);
+        opened.RoomInstanceId.Should().Be(run.CurrentRoom.Id);
+        opened.LastReachedCell.Should().Be(new SpatialCell(48, 75));
+
+        var order = Move(opened);
+        var responses = await Task.WhenAll(client.PostAsJsonAsync($"{path}/commands", order),
+            client.PostAsJsonAsync($"{path}/commands", order));
+        using var one = responses[0];
+        using var two = responses[1];
+        var first = await View(one);
+        (await two.Content.ReadAsStringAsync()).Should().Be(await one.Content.ReadAsStringAsync());
+        first.Revision.Should().Be(1);
+
+        using var resumedHost = HallHost(factory);
+        using var resumed = AsPlayer(resumedHost, run.PlayerId);
+        using var resume = await resumed.PostAsync($"{path}/session", content: null);
+        var state = await View(resume);
+        state.RoomInstanceId.Should().Be(run.CurrentRoom.Id);
+        state.Revision.Should().Be(1);
+        state.Walk!.Path.Should().Equal(first.Walk!.Path);
+        using var read = await resumed.GetAsync($"/api/v2/runs/{run.Id}");
+        var unchanged = (await read.Content.ReadFromJsonAsync<GetRunByIdResponse>())!.Run;
+        unchanged.Revision.Should().Be(run.Revision);
+        unchanged.CurrentRoom.Should().BeEquivalentTo(run.CurrentRoom);
+        unchanged.Party!.Members.Should().HaveCount(3);
+        unchanged.Party.Members.Should().BeEquivalentTo(run.Party!.Members);
+    }
+
+    [Fact]
+    public async Task Rejects_foreign_or_closed_rooms_and_does_not_consume_the_test_pilots_session()
+    {
+        factory.ResetDatabase();
+        using var hall = HallHost(factory);
+        using var owner = AsPlayer(hall, GameEngineApiFactory.TestPlayerId);
+        var run = await Start(hall, GameEngineApiFactory.TestPlayerId);
+        var path = PathFor(run);
+        using var foreign = AsPlayer(hall, Guid.NewGuid());
+        using var stolen = await foreign.PostAsync($"{path}/session", null);
+        stolen.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var wrong = await owner.PostAsync($"/api/v2/runs/{run.Id}/rooms/{Guid.NewGuid()}/spatial/session", null);
+        wrong.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        using var opened = await owner.PostAsync($"{path}/session", null);
+        var state = await View(opened);
+        using var pilot = await owner.PostAsync("/api/v2/hall-spatial-preview/session", null);
+        (await View(pilot)).RoomInstanceId.Should().NotBe(state.RoomInstanceId);
+        using var wrongBody = await owner.PostAsJsonAsync($"{path}/commands", Move(state) with { RoomInstanceId = Guid.NewGuid() });
+        wrongBody.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var abandoned = await owner.PostAsync($"/api/v2/runs/{run.Id}/abandon", null);
+        abandoned.StatusCode.Should().Be(HttpStatusCode.OK, because: await abandoned.Content.ReadAsStringAsync());
+        using var closed = await owner.PostAsJsonAsync($"{path}/commands", Move(state));
+        closed.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    internal static WebApplicationFactory<Program> HallHost(GameEngineApiFactory factory) =>
+        factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["HallSpatialRun:Enabled"] = "true",
+                ["HallSpatialPreview:Enabled"] = "true",
+            }));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<ICatalogContentGateway>();
+                services.AddSingleton<ICatalogContentGateway>(new StubCatalogContentGateway
+                {
+                    RoomDefinitions = [new CatalogRoomDefinition(Room.HallCatalogKey, "Hall", "", null,
+                        "Palais intérieur", "Common", "Welcome", 0, int.MaxValue, 1, null, null, null,
+                        null, null, false, "palais", true, false, [])],
+                    WorldDefinitions = [new CatalogWorldDefinition("palais", "Palais", Room.HallCatalogKey)],
+                CharacterCombatDefinitions =
+                [
+                    new("character.player.self", "Protagonist", "adaptive", "memoire"),
+                    new("character.mina", "Companion", "support", "folie"),
+                    new("character.thomas", "Companion", "tank", "silence")
+                ]
+                });
+                services.RemoveAll<IPlayerRunSnapshotGateway>();
+                services.AddSingleton<IPlayerRunSnapshotGateway>(new HallSpatialTestParty());
+            });
+        });
+
+    internal static async Task<RunDto> Start(WebApplicationFactory<Program> hall, Guid playerId)
+    {
+        using var scope = hall.Services.CreateScope();
+        var result = await scope.ServiceProvider.GetRequiredService<ISender>().Send(
+            new StartRunCommand(playerId, ExplorationMode: ExplorationMode.Spatial));
+        return result.Run;
+    }
+
+    private static HttpClient AsPlayer(WebApplicationFactory<Program> hall, Guid owner)
+    {
+        var client = hall.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", "Player");
+        client.DefaultRequestHeaders.Add("X-Test-Player-Id", owner.ToString());
+        return client;
+    }
+
+    private static string PathFor(RunDto run) => $"/api/v2/runs/{run.Id}/rooms/{run.CurrentRoom.Id}/spatial";
+
+    private static SpatialPreviewOrder Move(SpatialPreviewView opened) =>
+        new(Guid.NewGuid(), opened.RoomInstanceId, opened.Revision, opened.GeometryRevision, new(27, 2), null);
+
+    private static async Task<SpatialPreviewView> View(HttpResponseMessage response)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<SpatialPreviewView>())!;
+    }
+
+    private sealed class HallSpatialTestParty : IPlayerRunSnapshotGateway
+    {
+        public Task<PlayerRunSnapshot> GetRunSnapshotAsync(Guid playerId, CancellationToken cancellationToken) =>
+            Task.FromResult(new PlayerRunSnapshot(playerId, "Équipe d’intégration", [
+                Member(playerId, "character.player.self", "Le Porteur", 112),
+                Member(Guid.NewGuid(), "character.mina", "Mina", 78),
+                Member(Guid.NewGuid(), "character.thomas", "Thomas", 93),
+            ]));
+
+        private static PlayerRunSnapshotCharacter Member(Guid id, string key, string name, int health) =>
+            new(id, key, name, new(health, 12, 8, 0, 20, 20, 10, 12, 0), []);
+    }
+}

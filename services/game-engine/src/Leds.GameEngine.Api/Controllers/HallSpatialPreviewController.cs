@@ -41,21 +41,6 @@ public sealed class HallSpatialPreviewController(SpatialHallPreviewService previ
 
         Response.Headers.CacheControl = "no-store";
         var result = await getResult(owner);
-        return result.Status switch
-        {
-            SpatialPreviewStatus.Ok => Ok(result.View),
-            SpatialPreviewStatus.NotFound => NotFound(),
-            SpatialPreviewStatus.BadRequest => BadRequest(new { code = "invalid_spatial_command" }),
-            SpatialPreviewStatus.StaleRevision => Conflict(new { code = "stale_revision" }),
-            SpatialPreviewStatus.StaleGeometry => Conflict(new { code = "stale_geometry" }),
-            SpatialPreviewStatus.DuplicatePayload => Conflict(new { code = "duplicate_payload" }),
-            SpatialPreviewStatus.Unreachable => UnprocessableEntity(new { code = "unreachable" }),
-            SpatialPreviewStatus.StaleInteractionRevision => Conflict(new { code = "stale_interaction_revision" }),
-            SpatialPreviewStatus.NotArrived => Conflict(new { code = "not_arrived" }),
-            SpatialPreviewStatus.OutOfRange => UnprocessableEntity(new { code = "out_of_range" }),
-            SpatialPreviewStatus.Obscured => UnprocessableEntity(new { code = "obscured" }),
-            SpatialPreviewStatus.InvalidInteractionState => Conflict(new { code = "invalid_interaction_state" }),
-            _ => Conflict(new { code = "spatial_busy" }),
-        };
+        return SpatialHallHttpResult.Map(this, result);
     }
 }

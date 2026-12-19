@@ -39,6 +39,7 @@ public sealed class GameEngineDbContext : DbContext
     public DbSet<SelectionDecisionEntity> SelectionDecisions => Set<SelectionDecisionEntity>();
     public DbSet<AdaptiveInfluenceEntity> AdaptiveInfluences => Set<AdaptiveInfluenceEntity>();
     public DbSet<SpatialHallPreviewSessionEntity> SpatialHallPreviewSessions => Set<SpatialHallPreviewSessionEntity>();
+    public DbSet<SpatialRunHallSessionEntity> SpatialRunHallSessions => Set<SpatialRunHallSessionEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

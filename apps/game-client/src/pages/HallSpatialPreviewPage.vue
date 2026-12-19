@@ -9,7 +9,7 @@ import {
 import type { RunPartyMemberDto } from '../features/runs/types/runTypes';
 import {
   createHallSpatialPreviewApi, hallSpatialPlayback, pointForHallSpatialCell, targetHallSpatialCell,
-  type HallSpatialIntent, type HallSpatialPreviewView,
+  type HallSpatialIntent, type HallSpatialPreviewView, type HallSpatialRunInfo,
 } from '../features/infinite-way/spatial/hallSpatialPreviewApi';
 import { HttpError } from '../shared/api/httpClient';
 import hallProfile from '../assets/hall-diorama/hall.spatial.1.json';
@@ -27,9 +27,14 @@ const walking = ref(false);
 const position = ref<HallSpatialPoint>(HALL_SPATIAL_ENTRY);
 const message = ref('Le Hall se charge.');
 const activeLabel = ref('');
-const connected = typeof location !== 'undefined' && new URLSearchParams(location.search).get('serveur') === '1';
-const server = connected ? createHallSpatialPreviewApi() : undefined;
+const query = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+const runId = query.get('partie');
+const realRun = runId !== null;
+const connected = realRun || query.get('serveur') === '1';
+const server = connected ? createHallSpatialPreviewApi(runId ?? undefined) : undefined;
 const projection = ref<HallSpatialPreviewView>();
+const actualRun = ref<HallSpatialRunInfo>();
+const movementSpots = realRun ? HALL_SPATIAL_DESTINATIONS.filter(spot => spot.id !== 'merchant') : HALL_SPATIAL_DESTINATIONS;
 const pending = ref(false);
 const mustReload = ref(false);
 const canOrder = computed(() => ready.value && !unavailable.value
@@ -44,7 +49,7 @@ const interests = {
   servant: pointForHallSpatialCell({ column: hallProfile.anchors.servant[0]!, row: hallProfile.anchors.servant[1]! }),
   console: pointForHallSpatialCell({ column: hallProfile.anchors.console[0]!, row: hallProfile.anchors.console[1]! }),
 };
-const broochStage = computed(() => connected ? projection.value?.broochStage : localBrooch.value);
+const broochStage = computed(() => realRun ? undefined : connected ? projection.value?.broochStage : localBrooch.value);
 const broochDistance = computed(() => {
   const place = broochPlace.value;
   if (!place || walking.value || (connected && !projection.value?.hasArrived)) return Infinity;
@@ -69,7 +74,7 @@ const previewParty = createHallSpatialParty(HALL_SPATIAL_ENTRY, () => {
   }
   message.value = activeLabel.value ? `Arrivée : ${activeLabel.value}.` : 'Arrivée au point choisi.';
 });
-const party: readonly RunPartyMemberDto[] = ([
+const demoParty: readonly RunPartyMemberDto[] = ([
   ['character.player.self', 'Le Porteur'], ['character.mina', 'Mina'],
   ['character.thomas', 'Thomas'], ['character.mane', 'Mané'],
 ] as const).map(([definitionKey, displayName]) => ({
@@ -81,7 +86,8 @@ const party: readonly RunPartyMemberDto[] = ([
 function explainRequest(error: unknown) {
   if (error instanceof HttpError) {
     if (error.status === 401 || error.status === 403) return 'Connecte-toi au jeu pour reprendre le Hall connecté.';
-    if (error.status === 404) return 'Le pilote connecté n’est pas activé sur ce moteur de jeu.';
+    if (error.status === 404) return realRun ? 'Cette traversée spatiale est introuvable ou inaccessible.'
+      : 'Le pilote connecté n’est pas activé sur ce moteur de jeu.';
   }
   if (error instanceof Error && !(error instanceof TypeError) && !(error instanceof HttpError)) return error.message;
   return 'Le serveur du Hall ne répond pas. Aucun basculement local.';
@@ -134,6 +140,12 @@ async function refreshPilot() {
     const current = projection.value;
     const view = await (current ? server.project(current.roomInstanceId) : server.open());
     if (!closed) {
+      if (realRun && !current) {
+        const run = server.runInfo();
+        if (!run) throw new Error('Le moteur n’a pas confirmé le groupe de cette traversée.');
+        actualRun.value = run;
+        applyMotion();
+      }
       acceptProjection(view, current ? activeLabel.value : '');
       if (!current && !view.hasArrived) message.value = 'Trajet repris depuis le serveur…';
     }
@@ -247,8 +259,9 @@ function restoreVisibility() {
 
 function applyMotion() {
   board?.update({
-    current: 'start', reachable: [], visited: [], preview: [], encounters: [], treasures: [], party,
-    exitRest: false, merchant: true, motion: !motionQuery?.matches, lit: true,
+    current: 'start', reachable: [], visited: [], preview: [], encounters: [], treasures: [],
+    party: realRun ? actualRun.value?.party ?? [] : demoParty,
+    exitRest: false, merchant: !realRun, motion: !motionQuery?.matches, lit: actualRun.value?.lit ?? true,
   });
   checkArrivalForReducedMotion();
 }
@@ -321,15 +334,15 @@ onMounted(() => {
   }
   try {
     board = createHallDioramaBoard(
-      host.value, surface.value, 'architecture-c-preview', [],
+      host.value, surface.value, realRun ? 'architecture-c-run' : 'architecture-c-preview', [],
       result => { markerProjection.value = result.spatialInterests; }, showUnavailable, true, undefined,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
-      [], profile, { frame, onGround: go, destination: () => destination, interests },
+      [], profile, { frame, onGround: go, destination: () => destination, interests: realRun ? undefined : interests },
     );
     applyMotion();
     motionQuery?.addEventListener('change', applyMotion);
     if (connected) {
-      message.value = 'Connexion au moteur du Hall…';
+      message.value = realRun ? 'Ouverture de la traversée…' : 'Connexion au moteur du Hall…';
       document.addEventListener('visibilitychange', restoreVisibility);
       void refreshPilot();
     }
@@ -347,12 +360,20 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="hall-preview">
+  <main class="hall-preview" :data-exploration-mode="realRun ? 'spatial-run' : connected ? 'connected-preview' : 'local-preview'"
+    :data-spatial-run-id="actualRun?.id">
     <header>
-      <p>Infinite Way · Architecture C</p>
+      <p>{{ realRun ? 'Infinite Way · Traversée réelle · Hall spatial' : 'Infinite Way · Architecture C' }}</p>
       <h1>Le Hall en marche libre</h1>
-      <p v-if="connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
+      <p v-if="realRun">La marche est enregistrée dans cette traversée. Rencontres, commerce et sortie ne sont pas raccordés sur cet écran.</p>
+      <p v-else-if="connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
       <p v-else>Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
+      <ul v-if="actualRun" class="spatial-party" data-spatial-party="live" aria-label="Groupe de la traversée">
+        <li v-for="member in actualRun.party" :key="member.id" :data-spatial-party-member="member.id">
+          <strong>{{ member.displayName }}</strong>
+          <small><template v-if="member.combatLevel !== undefined">Niv. {{ member.combatLevel }} · </template>{{ member.currentVitality }} / {{ member.maxVitality }} PV</small>
+        </li>
+      </ul>
     </header>
     <section ref="surface" class="spatial-surface" tabindex="0" aria-label="Diorama du Hall. Utiliser les flèches pour avancer."
       @keydown="key">
@@ -380,7 +401,7 @@ onUnmounted(() => {
     <footer>
       <div class="spatial-actions" aria-label="Repères accessibles">
         <button type="button" :disabled="!canOrder" @click="go(HALL_SPATIAL_ENTRY, 'Entrée')">Revenir à l’entrée</button>
-        <button v-for="spot in HALL_SPATIAL_DESTINATIONS" :key="spot.id" type="button" :disabled="!canOrder"
+        <button v-for="spot in movementSpots" :key="spot.id" type="button" :disabled="!canOrder"
           :data-spatial-anchor="spot.id" @click="go(spot.point, spot.label)">{{ spot.label }}</button>
         <button type="button" :disabled="!walking || !canOrder" @click="stop">Arrêter</button>
         <button v-if="connected && mustReload" type="button" :disabled="pending" @click="refreshPilot">Resynchroniser</button>
@@ -406,6 +427,10 @@ onUnmounted(() => {
 header h1 { margin:.12em 0; font:500 clamp(1.7rem,4vw,2.7rem)/1.15 Georgia,serif; }
 header p { margin:0; color:#d5c6e1; }
 header p:first-child { color:#e4be8b; letter-spacing:.12em; font-size:.78rem; }
+.spatial-party { display:flex; flex-wrap:wrap; gap:.3rem .6rem; list-style:none; margin:.42rem 0 0; padding:0; }
+.spatial-party li { display:flex; align-items:baseline; gap:.4rem; border-inline-start:1px solid #97774e; padding:.13rem .5rem; background:#221831; }
+.spatial-party strong { color:#f8e9d8; font:500 .9rem Georgia,serif; }
+.spatial-party small { color:#d5c6e1; font-size:.73rem; white-space:nowrap; }
 .spatial-surface { position:relative; isolation:isolate; display:grid; min-width:0; min-height:0; overflow:hidden; border:1px solid #695776; border-radius:.9rem; background:radial-gradient(ellipse at 50% 45%,#30223c,#0c0914 85%); touch-action:none; }
 .spatial-surface:focus-visible { outline:2px solid #e4be8b; outline-offset:3px; }
 .spatial-canvas { position:absolute; inset:0; }

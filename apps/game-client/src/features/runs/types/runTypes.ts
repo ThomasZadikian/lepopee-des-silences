@@ -150,6 +150,7 @@ export type RunDto = {
   /** Terminal result when status === 'Resolved'. Legacy payloads may still use terminal statuses. */
   outcome?: 'Success' | 'Defeat' | 'Abandon' | null;
   mode?: 'Normal' | 'DeveloperSandbox' | 'DeveloperCombatTraining';
+  explorationMode?: 'legacyNode' | 'spatial';
   developerSourceRunId?: string | null;
   progressionMode?: 'Story' | 'Standard';
   storyDifficulty?: 'Canonical' | null;
