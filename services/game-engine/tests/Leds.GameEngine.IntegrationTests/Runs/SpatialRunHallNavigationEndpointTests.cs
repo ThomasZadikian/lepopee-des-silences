@@ -88,7 +88,46 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
         closed.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    internal static WebApplicationFactory<Program> HallHost(GameEngineApiFactory factory) =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Watcher_preview_depends_on_publication_and_does_not_open_a_combat(bool published)
+    {
+        factory.ResetDatabase();
+        using var hall = HallHost(factory, published);
+        using var client = AsPlayer(hall, GameEngineApiFactory.TestPlayerId);
+        using var stranger = AsPlayer(hall, Guid.NewGuid());
+        var run = await Start(hall, GameEngineApiFactory.TestPlayerId);
+        var path = PathFor(run);
+        using var foreign = await stranger.GetAsync($"{path}/encounters");
+        foreign.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        using var visible = await client.GetAsync($"{path}/encounters");
+        visible.StatusCode.Should().Be(HttpStatusCode.OK, because: await visible.Content.ReadAsStringAsync());
+        var preview = (await visible.Content.ReadFromJsonAsync<SpatialRunHallEncounters>())!;
+        if (published)
+        {
+            var resident = preview.Encounters.Should().ContainSingle().Which;
+            resident.Id.Should().Be("veilleur-tapis");
+            resident.EnemyKey.Should().Be("canon.enemy.veilleur-tapis");
+            resident.DisplayName.Should().Be("Le Veilleur");
+            resident.ApproachCell.Should().Be(new SpatialCell(60, 38));
+            resident.Range.Should().Be(1.25);
+            resident.Enabled.Should().BeFalse();
+        }
+        else
+            preview.Encounters.Should().BeEmpty();
+
+        using var noSession = await client.GetAsync($"{path}/session");
+        noSession.StatusCode.Should().Be(HttpStatusCode.NotFound, "reading the index must not initialize a walk");
+        using var reloaded = await client.GetAsync($"/api/v2/runs/{run.Id}");
+        var unchanged = (await reloaded.Content.ReadFromJsonAsync<GetRunByIdResponse>())!.Run;
+        unchanged.Revision.Should().Be(run.Revision);
+        unchanged.ActiveCombatId.Should().BeNull();
+        unchanged.CurrentRoom.Should().BeEquivalentTo(run.CurrentRoom);
+    }
+
+    internal static WebApplicationFactory<Program> HallHost(GameEngineApiFactory factory, bool publishWatcher = false) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -105,6 +144,11 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
                         "Palais intérieur", "Common", "Welcome", 0, int.MaxValue, 1, null, null, null,
                         null, null, false, "palais", true, false, [])],
                     WorldDefinitions = [new CatalogWorldDefinition("palais", "Palais", Room.HallCatalogKey)],
+                ActiveEnemyDefinitions = publishWatcher ? [
+                    new CatalogEnemyDefinition("canon.enemy.veilleur-tapis", "Le Veilleur", "Gardien du Hall", "Guard",
+                        ["Threshold"], 2, 1, 5, ["hall", "unique-escort"], ["skill.hall.watcher.attack"], 2,
+                        BoundRoomKeys: [Room.HallCatalogKey])
+                ] : [],
                 CharacterCombatDefinitions =
                 [
                     new("character.player.self", "Protagonist", "adaptive", "memoire"),

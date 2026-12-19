@@ -9,25 +9,34 @@ namespace Leds.GameEngine.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v2/runs/{runId:guid}/rooms/{roomId:guid}/spatial")]
-public sealed class SpatialRunHallController(SpatialRunHallNavigation navigation,
+public sealed class SpatialRunHallController(SpatialRunHallNavigation navigation, SpatialRunHallEncounterPreview encounters,
     IWebHostEnvironment environment, IConfiguration configuration) : ControllerBase
 {
     [AllowsSpatialRun]
     [HttpPost("session")]
     public Task<IActionResult> Open(Guid runId, Guid roomId, CancellationToken cancellationToken) =>
-        ForOwner(runId, roomId, scope => navigation.OpenAsync(scope, cancellationToken));
+        ForOwner(runId, roomId, async scope => SpatialHallHttpResult.Map(this, await navigation.OpenAsync(scope, cancellationToken)));
 
     [AllowsSpatialRun]
     [HttpGet("session")]
     public Task<IActionResult> Read(Guid runId, Guid roomId, CancellationToken cancellationToken) =>
-        ForOwner(runId, roomId, scope => navigation.ReadAsync(scope, cancellationToken));
+        ForOwner(runId, roomId, async scope => SpatialHallHttpResult.Map(this, await navigation.ReadAsync(scope, cancellationToken)));
 
     [AllowsSpatialRun]
     [HttpPost("commands")]
     public Task<IActionResult> Command(Guid runId, Guid roomId, SpatialPreviewOrder order, CancellationToken cancellationToken) =>
-        ForOwner(runId, roomId, scope => navigation.MoveAsync(scope, order, cancellationToken));
+        ForOwner(runId, roomId, async scope => SpatialHallHttpResult.Map(this, await navigation.MoveAsync(scope, order, cancellationToken)));
 
-    private async Task<IActionResult> ForOwner(Guid runId, Guid roomId, Func<SpatialRunScope, Task<SpatialPreviewResult>> action)
+    [AllowsSpatialRun]
+    [HttpGet("encounters")]
+    public Task<IActionResult> Encounters(Guid runId, Guid roomId, CancellationToken cancellationToken) =>
+        ForOwner(runId, roomId, async scope =>
+        {
+            var response = await encounters.ReadAsync(scope, cancellationToken);
+            return response is null ? NotFound() : Ok(response);
+        });
+
+    private async Task<IActionResult> ForOwner(Guid runId, Guid roomId, Func<SpatialRunScope, Task<IActionResult>> action)
     {
         if (!environment.IsDevelopment() || !configuration.GetValue<bool>("HallSpatialRun:Enabled"))
             return NotFound();
@@ -36,6 +45,6 @@ public sealed class SpatialRunHallController(SpatialRunHallNavigation navigation
             return Unauthorized();
 
         Response.Headers.CacheControl = "no-store";
-        return SpatialHallHttpResult.Map(this, await action(new SpatialRunScope(owner, runId, roomId)));
+        return await action(new SpatialRunScope(owner, runId, roomId));
     }
 }

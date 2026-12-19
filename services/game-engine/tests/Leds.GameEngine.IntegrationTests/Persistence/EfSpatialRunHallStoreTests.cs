@@ -190,10 +190,10 @@ public sealed class EfSpatialRunHallStoreTests(GameEnginePostgresFixture fixture
         var ally = Combatant.CreateAlly("ally", "A", "Warrior", 100, 0, []);
         var enemy = Combatant.CreateEnemy("enemy", "E", "Scout", 30, []);
         var position = new SideBattlePosition(SideBattleRank.Front, 0);
-        var node = run.CurrentRoom.Nodes.Single();
-        run.StartTacticalCombat(TacticalCombat.Create(
-            CombatId.New(), run.Id, run.CurrentRoom.Id, node.Id, [(ally, position)], [(enemy, position)],
-            DateTime.UtcNow, emotionalAffinityMatrix: run.EmotionalAffinityMatrix));
+        var site = NodeId.New();
+        run.StartSpatialHallCombat(TacticalCombat.Create(
+            CombatId.New(), run.Id, run.CurrentRoom.Id, site, [(ally, position)], [(enemy, position)],
+            DateTime.UtcNow, emotionalAffinityMatrix: run.EmotionalAffinityMatrix), site);
     }
 
     private static SpatialRunScope Scope(Run run) => new(run.PlayerId, run.Id.Value, run.CurrentRoomId.Value);

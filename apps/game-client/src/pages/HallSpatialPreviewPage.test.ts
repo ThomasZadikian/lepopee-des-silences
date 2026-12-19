@@ -318,12 +318,14 @@ describe('Traversée spatiale réelle', () => {
   });
 
   it('loads the authorized party and sends only a command bound to the active Hall', async () => {
-    mocks.get.mockResolvedValueOnce({ run: actualRun });
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] });
     mocks.post.mockResolvedValueOnce(actualPosition);
     const page = mount(HallSpatialPreviewPage);
     try {
       await flushPromises();
-      expect(mocks.get).toHaveBeenCalledExactlyOnceWith(`/api/v2/runs/${runId}`, { Authorization: 'Bearer token-a' });
+      expect(mocks.get).toHaveBeenNthCalledWith(1, `/api/v2/runs/${runId}`, { Authorization: 'Bearer token-a' });
+      expect(mocks.get).toHaveBeenNthCalledWith(2, `${root}/encounters`, { Authorization: 'Bearer token-a' });
+      expect(page.find('[data-spatial-encounter]').exists()).toBe(false);
       expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${root}/session`, {}, { Authorization: 'Bearer token-a' });
       expect(page.get('[data-exploration-mode="spatial-run"]').exists()).toBe(true);
       expect(page.get('[data-spatial-party="live"]').text()).toContain('38 / 66 PV');
@@ -345,6 +347,64 @@ describe('Traversée spatiale réelle', () => {
       mocks.scene!.frame(2, true);
       await flushPromises();
       expect(mocks.get).toHaveBeenLastCalledWith(`${root}/session`, { Authorization: 'Bearer token-a' });
+    } finally { page.unmount(); }
+  });
+
+  it('lets the player separately select and approach the published Veilleur, without starting combat', async () => {
+    const encounter = {
+      id: 'veilleur-tapis', enemyKey: 'canon.enemy.veilleur-tapis', displayName: 'Veilleur du Tapis',
+      approachCell: { column: 60, row: 38 }, range: 1.25, enabled: false,
+    };
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [encounter] });
+    mocks.post.mockResolvedValueOnce(actualPosition);
+    const page = mount(HallSpatialPreviewPage);
+    try {
+      await flushPromises();
+      expect(mocks.get).toHaveBeenLastCalledWith(`${root}/encounters`, { Authorization: 'Bearer token-a' });
+      const entry = page.get('[data-spatial-encounter="veilleur-tapis"]');
+      expect(entry.text()).toContain('Veilleur du Tapis');
+      expect(page.find('[data-spatial-threat-preview]').exists()).toBe(false);
+      await entry.trigger('click');
+      const panel = page.get('[data-spatial-threat-preview="veilleur-tapis"]');
+      expect(panel.attributes('data-in-range')).toBe('false');
+      expect(panel.text()).toContain('Rencontre facultative');
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+
+      mocks.post.mockResolvedValueOnce({
+        ...actualPosition, column: 60, row: 38, lastReachedCell: encounter.approachCell, revision: 2,
+      });
+      const approach = panel.findAll('button').find(control => control.text() === 'S’approcher');
+      expect(approach).toBeDefined();
+      await approach!.trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, {
+        requestId: expect.any(String), roomInstanceId: roomId, expectedRevision: 1,
+        expectedGeometryRevision: 1, target: encounter.approachCell, stopMovementId: null,
+      }, { Authorization: 'Bearer token-a' });
+      expect(panel.attributes('data-in-range')).toBe('true');
+      const fight = panel.findAll('button').find(control => control.text() === 'Affronter');
+      expect(fight?.attributes('disabled')).toBeDefined();
+      await fight!.trigger('click');
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+      expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+        spatialEncounter: expect.objectContaining({ id: 'veilleur-tapis', enemyKey: 'canon.enemy.veilleur-tapis' }),
+      }));
+    } finally { page.unmount(); }
+  });
+
+  it('does not fake a threat or block movement when the encounter lookup fails', async () => {
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockRejectedValueOnce(new TypeError('Service unavailable'));
+    mocks.post.mockResolvedValueOnce(actualPosition);
+    const page = mount(HallSpatialPreviewPage);
+    try {
+      await flushPromises();
+      expect(page.find('[data-spatial-encounter]').exists()).toBe(false);
+      expect(page.get('.threat-unavailable').text()).toContain('peut encore se déplacer');
+      mocks.post.mockResolvedValueOnce({ ...moving, roomInstanceId: roomId });
+      mocks.scene!.onGround({ x: .875, z: 8.875 });
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, expect.objectContaining({ roomInstanceId: roomId }),
+        { Authorization: 'Bearer token-a' });
     } finally { page.unmount(); }
   });
 

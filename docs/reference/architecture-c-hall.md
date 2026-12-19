@@ -128,6 +128,26 @@ ni la révision de la traversée. Recharger reprend le même trajet dans le
 même Hall. La broche reste dans le pilote indépendant. Les combats, la
 boutique, le feu et la sortie ne sont pas encore jouables sur cette carte.
 
+## Lot 5 : repérer le premier adversaire
+
+Le Hall spatial affiche **Le Veilleur** lorsque sa fiche active
+`canon.enemy.veilleur-tapis` est publiée et rattachée au Hall dans Catalog.
+La carte demande la liste au serveur pour la salle courante ; aucun ennemi de
+remplacement n’est inventé si la fiche manque. Sélectionner la silhouette
+montre l’aperçu. **S’approcher** donne un ordre de marche vers le repère
+`watcher` du profil commun. Ni la sélection ni l’arrivée ne lancent d’action
+automatique. La rencontre est contournable et n’ajoute pas de collision.
+
+Cette livraison permet seulement de repérer l’adversaire et de l’approcher.
+Le bouton **Affronter** reste indisponible : ouvrir ensuite un vrai combat
+exigera une commande séparée, avec vérification serveur de la fin du trajet,
+de la portée et de la ligne de vue, puis une résolution et des récompenses
+persistées par engagement. Le point d’approche ne correspond à aucun nœud
+sélectionné du graphe historique. Le domaine sait déjà distinguer la
+victoire, la fuite et la défaite pour un site spatial, sans résoudre un
+nœud ni ouvrir une sortie ; cette clôture n’est pas encore appelée par
+l’interface.
+
 ## Suite et règles à préserver
 
 1. **Profil de salle et autorité.** Extraire les empreintes fixes vers un profil

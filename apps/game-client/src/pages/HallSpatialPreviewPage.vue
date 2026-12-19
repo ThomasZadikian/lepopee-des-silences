@@ -9,11 +9,12 @@ import {
 import type { RunPartyMemberDto } from '../features/runs/types/runTypes';
 import {
   createHallSpatialPreviewApi, hallSpatialPlayback, pointForHallSpatialCell, targetHallSpatialCell,
-  type HallSpatialIntent, type HallSpatialPreviewView, type HallSpatialRunInfo,
+  type HallSpatialIntent, type HallSpatialPreviewView, type HallSpatialRunInfo, type HallSpatialEncounterPreview,
 } from '../features/infinite-way/spatial/hallSpatialPreviewApi';
 import { HttpError } from '../shared/api/httpClient';
 import hallProfile from '../assets/hall-diorama/hall.spatial.1.json';
 import HallSpatialBroochPanel from '../features/infinite-way/spatial/HallSpatialBroochPanel.vue';
+import HallSpatialEncounterPanel from '../features/infinite-way/spatial/HallSpatialEncounterPanel.vue';
 import {
   HALL_BROOCH_TAKE_RADIUS, HALL_BROOCH_TALK_RADIUS, hallBroochNext,
   type HallBroochAction, type HallBroochPlace, type HallBroochStage,
@@ -34,6 +35,19 @@ const connected = realRun || query.get('serveur') === '1';
 const server = connected ? createHallSpatialPreviewApi(runId ?? undefined) : undefined;
 const projection = ref<HallSpatialPreviewView>();
 const actualRun = ref<HallSpatialRunInfo>();
+const encounter = ref<HallSpatialEncounterPreview>();
+const encounterProjection = ref<DioramaProjection['spatialEncounter']>();
+const encounterSelected = ref(false);
+const encounterUnavailable = ref(false);
+const encounterPoint = computed(() => encounter.value ? pointForHallSpatialCell(encounter.value.approachCell) : undefined);
+const encounterInRange = computed(() => {
+  const snapshot = projection.value;
+  const target = encounterPoint.value;
+  const interest = encounter.value;
+  if (walking.value || !snapshot?.hasArrived || !target || !interest) return false;
+  const at = pointForHallSpatialCell(snapshot.lastReachedCell);
+  return Math.hypot(at.x - target.x, at.z - target.z) <= interest.range;
+});
 const movementSpots = realRun ? HALL_SPATIAL_DESTINATIONS.filter(spot => spot.id !== 'merchant') : HALL_SPATIAL_DESTINATIONS;
 const pending = ref(false);
 const mustReload = ref(false);
@@ -133,6 +147,26 @@ function acceptProjection(view: HallSpatialPreviewView, label = '', stopped = fa
   board?.redraw();
 }
 
+async function readEncounter(roomId: string) {
+  if (!realRun || !server) return;
+  try {
+    const offer = await server.readEncounter(roomId);
+    if (!closed && projection.value?.roomInstanceId === roomId) {
+      encounter.value = offer;
+      encounterUnavailable.value = false;
+      applyMotion();
+    }
+  } catch {
+    // Movement remains available; failures never produce a fixture threat.
+    if (!closed && projection.value?.roomInstanceId === roomId) encounterUnavailable.value = true;
+  }
+}
+function approachEncounter() {
+  const target = encounterPoint.value;
+  if (!target || !encounter.value || !encounterSelected.value || encounterInRange.value) return;
+  go(target, encounter.value.displayName);
+}
+
 async function refreshPilot() {
   if (!server || pending.value || closed) return;
   pending.value = true;
@@ -147,6 +181,7 @@ async function refreshPilot() {
         applyMotion();
       }
       acceptProjection(view, current ? activeLabel.value : '');
+      if (realRun && (!current || encounterUnavailable.value)) void readEncounter(view.roomInstanceId);
       if (!current && !view.hasArrived) message.value = 'Trajet repris depuis le serveur…';
     }
   } catch (error) {
@@ -258,8 +293,11 @@ function restoreVisibility() {
 }
 
 function applyMotion() {
+  const offer = encounter.value;
+  const approach = encounterPoint.value;
   board?.update({
     current: 'start', reachable: [], visited: [], preview: [], encounters: [], treasures: [],
+    ...(realRun && offer && approach ? { spatialEncounter: { id: offer.id, enemyKey: offer.enemyKey, approach } } : {}),
     party: realRun ? actualRun.value?.party ?? [] : demoParty,
     exitRest: false, merchant: !realRun, motion: !motionQuery?.matches, lit: actualRun.value?.lit ?? true,
   });
@@ -335,7 +373,10 @@ onMounted(() => {
   try {
     board = createHallDioramaBoard(
       host.value, surface.value, realRun ? 'architecture-c-run' : 'architecture-c-preview', [],
-      result => { markerProjection.value = result.spatialInterests; }, showUnavailable, true, undefined,
+      result => {
+        markerProjection.value = result.spatialInterests;
+        encounterProjection.value = result.spatialEncounter;
+      }, showUnavailable, true, undefined,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
       [], profile, { frame, onGround: go, destination: () => destination, interests: realRun ? undefined : interests },
     );
@@ -365,7 +406,7 @@ onUnmounted(() => {
     <header>
       <p>{{ realRun ? 'Infinite Way · Traversée réelle · Hall spatial' : 'Infinite Way · Architecture C' }}</p>
       <h1>Le Hall en marche libre</h1>
-      <p v-if="realRun">La marche est enregistrée dans cette traversée. Rencontres, commerce et sortie ne sont pas raccordés sur cet écran.</p>
+      <p v-if="realRun">La marche est enregistrée dans cette traversée. Combat, commerce et sortie ne sont pas raccordés sur cet écran.</p>
       <p v-else-if="connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
       <p v-else>Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
       <ul v-if="actualRun" class="spatial-party" data-spatial-party="live" aria-label="Groupe de la traversée">
@@ -392,6 +433,14 @@ onUnmounted(() => {
           @close="broochPlace = undefined" @approach="approachInterest"
           @read="broochOpened = true" @act="actOnBrooch" />
       </template>
+      <template v-if="ready && encounter">
+        <button v-if="encounterProjection?.id === encounter.id" type="button" class="spatial-interest-marker spatial-threat-marker" data-orbit-controls
+          :data-map-encounter="encounter.id" :aria-label="`Observer : ${encounter.displayName}`" :aria-pressed="encounterSelected"
+          :style="{ left: `${encounterProjection.screen.x}%`, top: `${encounterProjection.screen.y}%` }"
+          @click.stop="encounterSelected = true">{{ encounter.displayName }}</button>
+        <HallSpatialEncounterPanel v-if="encounterSelected" :encounter="encounter" :in-range="encounterInRange" :can-approach="canOrder"
+          @close="encounterSelected = false" @approach="approachEncounter" />
+      </template>
       <div class="spatial-orbit" data-orbit-controls aria-label="Caméra">
         <button type="button" aria-label="Tourner à gauche" :disabled="!ready" @click="board?.turn(-1)">↶</button>
         <button type="button" aria-label="Recentrer la caméra" :disabled="!ready" @click="board?.preset('follow')">◎</button>
@@ -413,6 +462,11 @@ onUnmounted(() => {
           <strong>La broche égarée</strong> · {{ broochStage === 'looking' ? 'Examiner la console' : 'Rapporter la broche à la servante' }}
         </p>
       </div>
+      <div v-if="ready && encounter" class="spatial-actions spatial-interests" aria-label="Rencontres visibles">
+        <button type="button" :data-spatial-encounter="encounter.id" :aria-pressed="encounterSelected"
+          @click="encounterSelected = true"><span aria-hidden="true">◇ </span>{{ encounter.displayName }}</button>
+      </div>
+      <p v-else-if="ready && encounterUnavailable" class="threat-unavailable">L’aperçu des rencontres est indisponible. Le groupe peut encore se déplacer.</p>
       <p class="spatial-status" aria-live="polite" :data-walking="walking" :data-x="position.x" :data-z="position.z"
         :data-server-room="projection?.roomInstanceId" :data-server-revision="projection?.revision"
         :data-interaction-revision="projection?.interactionRevision" :data-brooch-status="broochStage">
@@ -437,6 +491,8 @@ header p:first-child { color:#e4be8b; letter-spacing:.12em; font-size:.78rem; }
 .spatial-canvas :deep(canvas) { width:100%; height:100%; display:block; cursor:crosshair; }
 .spatial-cover { place-self:center; color:#e4be8b; }
 .spatial-interest-marker { position:absolute; transform:translate(-50%,-100%); z-index:1; white-space:nowrap; font-size:.8rem; }
+.spatial-threat-marker { background:#21192cde; border-color:#97774e; color:#f1d4a9; }
+.threat-unavailable { color:#c6b7cd; margin:.4rem 0 0; font-size:.8rem; }
 .spatial-interests { margin-top:.4rem; align-items:center; }
 .spatial-interests button[aria-pressed=true],.spatial-interest-marker[aria-pressed=true] { border-color:#e4be8b; }
 .brooch-objective { color:#e4be8b; margin:0 .2rem; }

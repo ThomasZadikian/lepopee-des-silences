@@ -31,6 +31,15 @@ export type HallSpatialRunInfo = Readonly<{
   lit: boolean;
 }>;
 
+export type HallSpatialEncounterPreview = Readonly<{
+  id: 'veilleur-tapis';
+  enemyKey: 'canon.enemy.veilleur-tapis';
+  displayName: string;
+  approachCell: HallSpatialCell;
+  range: number;
+  enabled: false;
+}>;
+
 export type HallSpatialIntent =
   | { target: HallSpatialCell; stopMovementId?: never }
   | { target?: never; stopMovementId: string };
@@ -185,6 +194,20 @@ export function createHallSpatialPreviewApi(runId?: string) {
       headers => gameEngineApi.getWithHeaders(runId === undefined
         ? `${route}/session/${encodeURIComponent(id)}` : `${confirmedRunRoute(id)}/session`, headers), id,
     ),
+    async readEncounter(roomId: string): Promise<HallSpatialEncounterPreview | undefined> {
+      // No encounter lookup exists in the standalone demonstrations.
+      const root = confirmedRunRoute(roomId);
+      const response = await forOwner(headers => gameEngineApi.getWithHeaders<{
+        encounters: readonly HallSpatialEncounterPreview[];
+      }>(`${root}/encounters`, headers));
+      if (!Array.isArray(response?.encounters)) throw invalid();
+      const entry = response.encounters.find(candidate => candidate?.id === 'veilleur-tapis');
+      if (!entry) return undefined;
+      if (entry.enemyKey !== 'canon.enemy.veilleur-tapis' || typeof entry.displayName !== 'string'
+        || !entry.displayName.trim() || !walkableCell(entry.approachCell) || entry.enabled !== false
+        || !Number.isFinite(entry.range) || entry.range <= 0) throw invalid();
+      return entry;
+    },
     command: (view: HallSpatialPreviewView, requestId: string, intent: HallSpatialIntent) => authenticated(
       headers => gameEngineApi.postWithHeaders(runId === undefined
         ? `${route}/commands` : `${confirmedRunRoute(view.roomInstanceId)}/commands`, {

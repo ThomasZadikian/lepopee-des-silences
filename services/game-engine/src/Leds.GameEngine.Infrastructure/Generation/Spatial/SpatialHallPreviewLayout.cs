@@ -10,7 +10,8 @@ internal sealed class SpatialHallPreviewLayout : ISpatialHallPreviewLayout
         Hall = new SpatialPreviewLayout(profile.Key, profile.GeometryRevision, profile.CellSize,
             profile.Entry, profile.Grid,
             profile.Anchors.TryGetValue("servant", out var servant) ? new(servant, 1.25) : null,
-            profile.Anchors.TryGetValue("console", out var console) ? new(console, .75) : null);
+            profile.Anchors.TryGetValue("console", out var console) ? new(console, .75) : null,
+            profile.Anchors.TryGetValue("watcher", out var watcher) ? new(watcher, 1.25) : null);
     }
 
     public SpatialPreviewLayout Hall { get; }

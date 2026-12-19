@@ -37,7 +37,8 @@ type AnimatedCard = NonNullable<ReturnType<ReturnType<typeof createHallPixelActo
 type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
 export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
 export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>;
-  merchant?: Projection; exitRest?: Projection; spatialInterests?: Partial<Record<HallBroochPlace, Projection>> };
+  merchant?: Projection; exitRest?: Projection; spatialInterests?: Partial<Record<HallBroochPlace, Projection>>;
+  spatialEncounter?: { id: string; screen: Projection } };
 export type HallSpatialPreview = Readonly<{
   frame(dt: number, motion: boolean): readonly HallSpatialPose[];
   onGround(point: HallSpatialPoint): void;
@@ -54,6 +55,7 @@ export interface DioramaState {
   exitRouteEdges?: ReadonlySet<string>;
   hovered?: string;
   encounters: readonly HallEncounterPreview[];
+  spatialEncounter?: { id: string; enemyKey: string; approach: HallSpatialPoint };
   treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
   party: readonly RunPartyMemberDto[];
   bossExitId?: string;
@@ -70,6 +72,9 @@ const spriteSide: Record<string, number> = {
   'sentinelle-seuil': 1.5, 'porteur-plateau': 1.07,
 };
 const offsets = [[-.38, .29], [.35, .46], [-.92, .88], [.96, .95]] as const;
+// The neutral preview has no obstacle. Keep the actual sprite off the
+// authored approach cell so the leader can stop with both figures legible.
+const encounterArtPoint = (approach: HallSpatialPoint) => ({ x: approach.x + .95, z: approach.z - .70 });
 
 /** A pure direction selector keeps east and west correct as the camera crosses the back. */
 export function hallDioramaSpriteFace(relativeYaw: number, previous?: SpriteView): SpriteView {
@@ -327,6 +332,10 @@ export function createHallDioramaBoard(
   function updateObjects(next: DioramaState) {
     for (const o of objects.values()) o.mesh.visible = false;
     for (const a of actors.values()) { if (a.sprite) a.sprite.card.visible = false; if (a.illustrated) a.illustrated.card.visible = false; a.shadow.visible = false; }
+    if (spatialPreview && !palierArt && next.spatialEncounter) {
+      const offer = next.spatialEncounter;
+      actorAt(`spatial-threat:${offer.id}`, battleFigureFor(offer.enemyKey, 'enemy'), encounterArtPoint(offer.approach), Math.PI / 3);
+    }
     for (const point of floor) {
       if (point.rest) {
         const used = next.visited.includes(point.id);
@@ -388,8 +397,12 @@ export function createHallDioramaBoard(
         if (p && p.x >= 4 && p.x <= 96 && p.y >= 5 && p.y <= 96) spatialInterests[id] = p;
       }
     }
+    const threat = spatialPreview && !palierArt ? state?.spatialEncounter : undefined;
+    const screen = threat && projectHallDioramaPoint(camera, encounterArtPoint(threat.approach), 1.45);
+    const spatialEncounter = threat && screen && screen.x >= 4 && screen.x <= 96 && screen.y >= 5 && screen.y <= 96
+      ? { id: threat.id, screen } : undefined;
     onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35),
-      ...(spatialInterests ? { spatialInterests } : {}) });
+      ...(spatialInterests ? { spatialInterests } : {}), ...(spatialEncounter ? { spatialEncounter } : {}) });
   }
 
   let servant: ReturnType<typeof createHallServantWorld> | undefined;

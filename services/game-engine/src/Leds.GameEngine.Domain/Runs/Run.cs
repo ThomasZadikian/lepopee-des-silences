@@ -12,7 +12,7 @@ using Leds.GameEngine.Domain.Selection;
 
 namespace Leds.GameEngine.Domain.Runs;
 
-public sealed class Run
+public sealed partial class Run
 {
     /// <summary>
     /// Base run-bag capacity (SFD "Système d'équipement et sac permanent" § 5) — raised by
@@ -1365,6 +1365,14 @@ public sealed class Run
     /// </summary>
     public void StartTacticalCombat(Combats.Tactical.TacticalCombat combat)
     {
+        if (ExplorationMode == ExplorationMode.Spatial)
+            throw new DomainException("Une rencontre spatiale requiert un site d’engagement explicite.");
+
+        AttachTacticalCombat(combat);
+    }
+
+    private void AttachTacticalCombat(Combats.Tactical.TacticalCombat combat)
+    {
         ArgumentNullException.ThrowIfNull(combat);
 
         if (combat.Id.Value == Guid.Empty)
@@ -1431,6 +1439,9 @@ public sealed class Run
 
     public void CompleteActiveCombat(CombatId combatId)
     {
+        if (ExplorationMode == ExplorationMode.Spatial)
+            throw new DomainException("Un combat spatial doit être résolu par son issue tactique.");
+
         if (!HasActiveCombat)
         {
             throw new DomainException("Run has no active combat.");
@@ -1466,6 +1477,14 @@ public sealed class Run
         if (status != CombatStatus.Completed)
         {
             throw new DomainException("Active combat must be completed before resolving combat victory.");
+        }
+
+        if (ExplorationMode == ExplorationMode.Spatial)
+        {
+            SettleSpatialHallEncounter("won");
+            OnCombatWon();
+            ClearActiveSpatialCombat();
+            return;
         }
 
         var guardVictory = CurrentRoom.CurrentSelectedNode is { } exit
@@ -1504,9 +1523,17 @@ public sealed class Run
             throw new DomainException("Active combat must be failed before resolving combat defeat.");
         }
 
-        ActiveCombatId = null;
-        _activeTacticalCombat = null;
-        PlayerState.ClearGuard();
+        if (ExplorationMode == ExplorationMode.Spatial)
+        {
+            SettleSpatialHallEncounter("defeated");
+            ClearActiveSpatialCombat();
+        }
+        else
+        {
+            ActiveCombatId = null;
+            _activeTacticalCombat = null;
+            PlayerState.ClearGuard();
+        }
         ResolveRun(RunOutcome.Defeat, endedAt);
     }
 
@@ -1521,6 +1548,14 @@ public sealed class Run
 
         if (_activeTacticalCombat?.Status != CombatStatus.Escaped)
             throw new DomainException("Active tactical combat must be escaped before resolving a flee.");
+
+        if (ExplorationMode == ExplorationMode.Spatial)
+        {
+            SettleSpatialHallEncounter("fled");
+            ClearActiveSpatialCombat();
+            PendingRewardOfferId = null;
+            return;
+        }
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;
@@ -1659,7 +1694,11 @@ public sealed class Run
             throw new DomainException("Memory fragment key is required.");
         }
 
-        _memoryFragments.Add(fragmentKey.Trim());
+        var key = fragmentKey.Trim();
+        if (key.StartsWith(SpatialHallEncounterPrefix, StringComparison.Ordinal))
+            throw new DomainException("Cette clé est réservée au suivi des rencontres spatiales.");
+
+        _memoryFragments.Add(key);
     }
 
     /// <summary>
@@ -2428,6 +2467,11 @@ public sealed class Run
     /// </summary>
     public void ExitMidRoom(DateTimeOffset savedAt)
     {
+        // This legacy operation restores pre-room fragments and inventory; spatial encounters
+        // persist across sessions instead and may already have published their victory reward.
+        if (ExplorationMode == ExplorationMode.Spatial)
+            throw new DomainException("La traversée spatiale ne se réinitialise pas en quittant la pièce.");
+
         if (Status is RunStatus.Resolved or RunStatus.Suspended)
         {
             throw new DomainException("Run is closed.");

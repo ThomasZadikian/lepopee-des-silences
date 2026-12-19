@@ -35,6 +35,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddValidatorsFromAssembly(applicationAssembly);
         services.AddScoped<SpatialHallPreviewService>();
         services.AddScoped<SpatialRunHallNavigation>();
+        services.AddScoped<SpatialRunHallEncounterPreview>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
