@@ -40,9 +40,18 @@ public sealed class SpatialRunHallCombatTurns(ISpatialRunCombatTransaction trans
 {
     private static readonly Leds.GameEngine.Domain.Nodes.NodeId Site = SpatialRunHallCombatStart.WatcherSiteId;
 
-    public Task<SpatialHallBattleView?> ReadAsync(SpatialRunScope scope, Guid combatId, CancellationToken ct) =>
-        transactions.ExecuteAsync<SpatialHallBattleView>(scope, (run, _, _) =>
-            Task.FromResult(Matches(run, combatId) ? View(run, combatId) : null!), ct);
+    public async Task<SpatialHallBattleView?> ReadAsync(SpatialRunScope scope, Guid? combatId, CancellationToken ct)
+    {
+        var reading = await transactions.ExecuteAsync(scope, (run, _, _) =>
+        {
+            var id = run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, Site)?.CombatId.Value;
+            return Task.FromResult(new BattleReading(id is { } known && (combatId is null || combatId == known)
+                ? View(run, known) : null));
+        }, ct);
+        return reading?.View;
+    }
+
+    private sealed record BattleReading(SpatialHallBattleView? View);
 
     public async Task<SpatialHallTurnResult> PlayAsync(SpatialRunScope scope, SpatialHallTurnOrder order,
         CancellationToken ct)
@@ -110,9 +119,6 @@ public sealed class SpatialRunHallCombatTurns(ISpatialRunCombatTransaction trans
         else await runs.UpdateWithRewardAsync(run, reward, ct);
         return new(SpatialHallTurnStatus.Applied, View(run, order.CombatId, combat), logs, events);
     }
-
-    private static bool Matches(Run run, Guid combatId) => combatId != Guid.Empty
-        && run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, Site)?.CombatId.Value == combatId;
 
     private static Battle? Active(Run run, Guid combatId) =>
         run.Status == RunStatus.Active && !run.HasPendingRewardOffer && run.ActiveCombatId?.Value == combatId

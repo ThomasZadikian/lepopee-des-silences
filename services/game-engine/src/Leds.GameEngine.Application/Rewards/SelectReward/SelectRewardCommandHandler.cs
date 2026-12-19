@@ -147,10 +147,7 @@ public sealed class SelectRewardCommandHandler
         }
         else if (combatLoot)
         {
-            // Build a combat drop from structured data before applying it: descriptions can
-            // contain ':', and enriching the last bag entry after merging can change another item.
-            var catalogItem = itemDefinition is not null ? CatalogRunItemMapper.Create(itemDefinition, quantity: 1, sourceRewardOptionId: choiceId.Value) : null;
-            groundItemId = run.ApplyReward(selectedChoice, catalogItem, respectBagCapacity: true);
+            groundItemId = ApplyCombatChoice(run, selectedChoice, itemDefinition);
         }
         else
         {
@@ -221,7 +218,13 @@ public sealed class SelectRewardCommandHandler
         return new SelectRewardResponse(RunDto.FromDomain(run), RewardOfferDto.FromDomain(rewardOffer));
     }
 
-    private static string? ParseItemDefinitionKey(string payloadKey)
+    internal static RunItemId? ApplyCombatChoice(Run run, RewardChoice choice, CatalogItemDefinitionSnapshot? definition)
+    {
+        var item = definition is null ? null : CatalogRunItemMapper.Create(definition, quantity: 1, sourceRewardOptionId: choice.Id.Value);
+        return run.ApplyReward(choice, item, respectBagCapacity: true);
+    }
+
+    internal static string? ParseItemDefinitionKey(string payloadKey)
     {
         // Payload format: "item:<definitionKey>:..."
         var parts = payloadKey.Split(':', StringSplitOptions.TrimEntries);

@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Leds.GameEngine.Application.Rewards.Dtos;
+using Microsoft.Extensions.Configuration;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Infrastructure.Persistence;
@@ -25,14 +28,15 @@ namespace Leds.GameEngine.IntegrationTests.Runs;
 public sealed class SpatialRunHallCombatStartIntegrationTests(GameEngineApiFactory factory)
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Internal_Watcher_start_and_turns_persist_and_resume_through_flee_or_victory(bool win)
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task Internal_Watcher_start_and_turns_persist_and_resume_through_flee_or_victory(bool win, bool authoredItem)
     {
         factory.ResetDatabase();
         using var hall = SpatialRunHallNavigationEndpointTests.HallHost(factory);
         var run = await SpatialRunHallNavigationEndpointTests.Start(hall, GameEngineApiFactory.TestPlayerId);
-        using var battleHost = CombatHost(hall, new ArrivalClock());
+        using var battleHost = CombatHost(hall, new ArrivalClock(), authoredItem);
         var scope = new SpatialRunScope(run.PlayerId, run.Id, run.CurrentRoom.Id);
         using var client = battleHost.CreateClient();
         client.DefaultRequestHeaders.Add("X-Test-Role", "Player");
@@ -56,16 +60,22 @@ public sealed class SpatialRunHallCombatStartIntegrationTests(GameEngineApiFacto
         clock.Arrive();
 
         // No outside client can select this path until the scoped combat/loot routes exist.
-        using var hiddenStart = await client.PostAsJsonAsync($"{root}/encounters/veilleur-tapis/start", order);
+        using var disabled = hall.CreateClient();
+        disabled.DefaultRequestHeaders.Add("X-Test-Role", "Player");
+        var watcher = $"{root}/encounters/veilleur-tapis";
+        using var hiddenStart = await disabled.PostAsJsonAsync($"{watcher}/start", order);
         hiddenStart.StatusCode.Should().Be(HttpStatusCode.NotFound);
         var before = (await repo.GetByIdAsync(new RunId(run.Id), default))!;
         before.ActiveCombatId.Should().BeNull();
 
-        var start = await app.StartWatcherAsync(scope, order, default);
-        start.Status.Should().Be(SpatialHallStartStatus.Started);
+        using var noBattleYet = await client.GetAsync($"{watcher}/battle");
+        noBattleYet.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var fromNear = await client.PostAsJsonAsync($"{watcher}/start", order);
+        fromNear.StatusCode.Should().Be(HttpStatusCode.OK, because: await fromNear.Content.ReadAsStringAsync());
+        var newCombatId = (await fromNear.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("combatId").GetGuid();
         var persisted = (await repo.GetByIdAsync(new RunId(run.Id), default))!;
         var actual = persisted.RequireActiveTacticalCombat();
-        actual.Id.Value.Should().Be(start.View!.CombatId);
+        actual.Id.Value.Should().Be(newCombatId);
         actual.Enemies.Should().ContainSingle().Which.SourceKey.Should().Be(TacticalCombat.WatcherKey);
         actual.Allies.Should().HaveCount(3);
         persisted.CurrentRoom.CurrentNodeId.Should().BeNull();
@@ -76,7 +86,7 @@ public sealed class SpatialRunHallCombatStartIntegrationTests(GameEngineApiFacto
         var otherApp = retryScope.ServiceProvider.GetRequiredService<SpatialRunHallCombatStart>();
         var same = await otherApp.StartWatcherAsync(scope, order, default);
         same.Status.Should().Be(SpatialHallStartStatus.Replayed);
-        same.View!.CombatId.Should().Be(start.View.CombatId);
+        same.View!.CombatId.Should().Be(newCombatId);
         same.View.RunRevision.Should().Be(persisted.Revision);
         var turns = retryScope.ServiceProvider.GetRequiredService<SpatialRunHallCombatTurns>();
         var loaded = await turns.ReadAsync(scope, actual.Id.Value, default);
@@ -90,15 +100,20 @@ public sealed class SpatialRunHallCombatStartIntegrationTests(GameEngineApiFacto
             .Status.Should().Be(SpatialHallTurnStatus.NotFound);
         (await turns.PlayAsync(scope, skip with { ActingCombatantId = actual.Enemies.Single().Id.Value }, default))
             .Status.Should().Be(SpatialHallTurnStatus.WrongActor);
-        var result = await turns.PlayAsync(scope, skip, default);
-        result.Status.Should().Be(SpatialHallTurnStatus.Applied);
-        result.View!.RunRevision.Should().Be(persisted.Revision + 1);
+        using var throughApi = await client.PostAsJsonAsync($"{watcher}/turns", new
+        {
+            skip.RequestId, skip.CombatId, skip.ExpectedRunRevision, skip.ActingCombatantId, Action = "EndTurn",
+        });
+        throughApi.StatusCode.Should().Be(HttpStatusCode.OK, because: await throughApi.Content.ReadAsStringAsync());
+        var action = await throughApi.Content.ReadFromJsonAsync<JsonElement>();
+        action.GetProperty("status").GetString().Should().Be("Applied");
+        action.GetProperty("view").GetProperty("runRevision").GetInt64().Should().Be(persisted.Revision + 1);
         using var replayScope = battleHost.Services.CreateScope();
         var reloaded = replayScope.ServiceProvider.GetRequiredService<SpatialRunHallCombatTurns>();
         var replay = await reloaded.PlayAsync(scope, skip, default);
         replay.Status.Should().Be(SpatialHallTurnStatus.Replayed);
         replay.Events.Should().BeEmpty();
-        replay.View!.Combat!.ActiveCombatantId.Should().Be(result.View.Combat!.ActiveCombatantId);
+        replay.View!.Combat!.ActiveCombatantId.Should().Be(action.GetProperty("view").GetProperty("combat").GetProperty("activeCombatantId").GetGuid());
         (await reloaded.PlayAsync(scope, skip with { Action = SpatialHallTurnAction.Flee }, default))
             .Status.Should().Be(SpatialHallTurnStatus.DuplicatePayload);
         (await reloaded.PlayAsync(scope, skip with { RequestId = Guid.NewGuid() }, default))
@@ -175,39 +190,89 @@ public sealed class SpatialRunHallCombatStartIntegrationTests(GameEngineApiFacto
         retried.Status.Should().Be(SpatialHallTurnStatus.Replayed);
         retried.Events.Should().BeEmpty();
         retried.View!.RunRevision.Should().Be(terminal.View.RunRevision);
+        using var rejoin = await client.GetAsync($"{watcher}/battle");
+        rejoin.StatusCode.Should().Be(HttpStatusCode.OK);
+        var persistedView = await rejoin.Content.ReadFromJsonAsync<JsonElement>();
+        persistedView.GetProperty("encounterState").GetString().Should().Be(win ? "Won" : "Fled");
+        if (win)
+        {
+            using var rewardResponse = await client.GetAsync($"{watcher}/reward");
+            rewardResponse.StatusCode.Should().Be(HttpStatusCode.OK, because: await rewardResponse.Content.ReadAsStringAsync());
+            var offer = (await rewardResponse.Content.ReadFromJsonAsync<RewardOfferDto>())!;
+            offer.Choices.Single().RewardType.Should().Be(authoredItem ? "TemporaryItem" : "Decline");
+            var chosen = new SpatialHallRewardOrder(Guid.NewGuid(), actual.Id.Value, offer.Id,
+                offer.Choices.Single().Id, terminal.View.RunRevision);
+            using var wrong = await client.PostAsJsonAsync($"{watcher}/reward", chosen with { OfferId = Guid.NewGuid() });
+            wrong.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            using var claim = await client.PostAsJsonAsync($"{watcher}/reward", chosen);
+            claim.StatusCode.Should().Be(HttpStatusCode.OK, because: await claim.Content.ReadAsStringAsync());
+            var selected = await claim.Content.ReadFromJsonAsync<JsonElement>();
+            selected.GetProperty("offer").GetProperty("selectedChoiceId").GetGuid().Should().Be(chosen.ChoiceId);
+            using var retry = await client.PostAsJsonAsync($"{watcher}/reward", chosen);
+            retry.StatusCode.Should().Be(HttpStatusCode.OK, because: await retry.Content.ReadAsStringAsync());
+            var repeated = await retry.Content.ReadFromJsonAsync<JsonElement>();
+            if (authoredItem)
+            {
+                var carrying = (await repo.GetByIdAsync(new RunId(run.Id), default))!;
+                carrying.RunItems.Should().ContainSingle(item => item.DefinitionKey == "item.consumable.minor-heal");
+            }
+            repeated.GetProperty("offerId").GetGuid().Should().Be(chosen.OfferId);
+            repeated.GetProperty("choiceId").GetGuid().Should().Be(chosen.ChoiceId);
+            repeated.GetProperty("run").GetProperty("revision").GetInt64().Should().Be(terminal.View.RunRevision + 1);
+            using var stale = await client.PostAsJsonAsync($"{watcher}/reward", chosen with { RequestId = Guid.NewGuid() });
+            stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            using var done = await client.GetAsync($"{watcher}/reward");
+            done.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        using var walkAfterDuel = await client.GetAsync($"{root}/session");
+        walkAfterDuel.StatusCode.Should().Be(HttpStatusCode.OK);
+        var samePosition = (await walkAfterDuel.Content.ReadFromJsonAsync<SpatialPreviewView>())!;
+        samePosition.Revision.Should().Be(1);
+        var seen = await client.GetFromJsonAsync<SpatialRunHallEncounters>($"{root}/encounters");
+        seen!.Encounters.Should().BeEmpty();
+
         var db = finishedScope.ServiceProvider.GetRequiredService<GameEngineDbContext>();
         (await db.OutboxMessages.CountAsync(message => message.Id == actual.Id.Value))
             .Should().Be(win ? 1 : 0);
 
     }
 
-    private static WebApplicationFactory<Program> CombatHost(WebApplicationFactory<Program> hall, ArrivalClock clock) =>
-        hall.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+    private static WebApplicationFactory<Program> CombatHost(WebApplicationFactory<Program> hall, ArrivalClock clock, bool authoredItem) =>
+        hall.WithWebHostBuilder(builder =>
         {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(clock);
-            string[] keys =
-            [
-                TacticalCombat.WatcherAttack, TacticalCombat.WatcherWard, TacticalCombat.WatcherInquisition,
-                TacticalCombat.WatcherVigil, TacticalCombat.WatcherSight, TacticalCombat.WatcherLantern
-            ];
-            services.RemoveAll<ICatalogContentGateway>();
-            services.AddSingleton<ICatalogContentGateway>(new StubCatalogContentGateway
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["HallSpatialRun:CombatEnabled"] = "true" }));
+            builder.ConfigureTestServices(services =>
             {
-                ActiveEnemyDefinitions =
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton<TimeProvider>(clock);
+                string[] keys =
                 [
-                    new CatalogEnemyDefinition(TacticalCombat.WatcherKey, "Le Veilleur", "Gardien du Hall",
-                        "Guard", ["Threshold"], 2, 1, 5, ["hall", "unique-escort"],
-                        keys, 2, AttackPower: 12, Defense: 12, Speed: 9, Focus: 4, Mana: 60,
-                        MagicAttack: 10, MagicDefense: 16, Registre: "Deni", BoundRoomKeys: [Room.HallCatalogKey])
-                ],
-                SupplementalSkillDefinitions = keys.Select(key => key == TacticalCombat.WatcherWard
-                    ? new CatalogSkillDefinition(key, "Regard protecteur", "Protection", "Buff", "SingleAlly",
-                        "WatcherWard", 15, 0, 0, [], EmotionalRegister: "Deni")
-                    : new CatalogSkillDefinition(key, "Frappe du Veilleur", "Frappe", "Damage", "SingleEnemy",
-                        "Damage", 0, 0, 14, [], EmotionalRegister: "Deni")).ToArray(),
+                    TacticalCombat.WatcherAttack, TacticalCombat.WatcherWard, TacticalCombat.WatcherInquisition,
+                    TacticalCombat.WatcherVigil, TacticalCombat.WatcherSight, TacticalCombat.WatcherLantern
+                ];
+                services.RemoveAll<ICatalogContentGateway>();
+                services.AddSingleton<ICatalogContentGateway>(new StubCatalogContentGateway
+                {
+                    SupplementalEnemyLootTables = authoredItem
+                        ? [new("fixture.loot.watcher", TacticalCombat.WatcherKey, "Butin du Veilleur", "", "1",
+                            [new("item.consumable.minor-heal", 100)])] : [],
+                    ActiveEnemyDefinitions =
+                    [
+                        new CatalogEnemyDefinition(TacticalCombat.WatcherKey, "Le Veilleur", "Gardien du Hall",
+                            "Guard", ["Threshold"], 2, 1, 5, ["hall", "unique-escort"],
+                            keys, 2, AttackPower: 12, Defense: 12, Speed: 9, Focus: 4, Mana: 60,
+                            MagicAttack: 10, MagicDefense: 16, Registre: "Deni", BoundRoomKeys: [Room.HallCatalogKey])
+                    ],
+                    SupplementalSkillDefinitions = keys.Select(key => key == TacticalCombat.WatcherWard
+                        ? new CatalogSkillDefinition(key, "Regard protecteur", "Protection", "Buff", "SingleAlly",
+                            "WatcherWard", 15, 0, 0, [], EmotionalRegister: "Deni")
+                        : new CatalogSkillDefinition(key, "Frappe du Veilleur", "Frappe", "Damage", "SingleEnemy",
+                            "Damage", 0, 0, 14, [], EmotionalRegister: "Deni")).ToArray(),
+                });
             });
-        }));
+        });
 
     private sealed class ArrivalClock : TimeProvider
     {

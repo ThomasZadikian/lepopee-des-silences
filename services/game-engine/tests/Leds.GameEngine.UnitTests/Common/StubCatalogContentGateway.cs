@@ -1470,6 +1470,8 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
         ]);
     }
 
+    public IReadOnlyCollection<CatalogEnemyLootTable> SupplementalEnemyLootTables { get; init; } = [];
+
     public Task<CatalogEnemyLootTable?> GetEnemyLootTableByKeyAsync(
         string enemyKey,
         CancellationToken cancellationToken = default)
@@ -1479,7 +1481,9 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
             return Task.FromResult<CatalogEnemyLootTable?>(null);
         }
 
-        var table = EnemyLootTables.GetValueOrDefault(enemyKey.Trim());
+        var table = SupplementalEnemyLootTables.FirstOrDefault(candidate =>
+            string.Equals(candidate.EnemyDefinitionKey, enemyKey.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?? EnemyLootTables.GetValueOrDefault(enemyKey.Trim());
         return Task.FromResult(table);
     }
 

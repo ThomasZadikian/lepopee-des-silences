@@ -40,6 +40,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISpatialHallWatcherCombatPreparation, SpatialHallWatcherCombatPreparation>();
         services.AddScoped<SpatialRunHallCombatStart>();
         services.AddScoped<SpatialRunHallCombatTurns>();
+        services.AddScoped<SpatialRunHallCombatRewards>();
         services.AddScoped<UseTacticalSkillCommandHandler>();
         services.AddScoped<EndTacticalTurnCommandHandler>();
         services.AddScoped<FleeSideBattleCommandHandler>();

@@ -176,9 +176,26 @@ courant sans relancer les animations ni réattribuer la récompense.
 Après un rechargement, on retrouve le combat actif ou son issue ainsi que
 l’identité de l’offre de victoire encore en attente. L’offre et les Éclats
 proviennent de la résolution habituelle ; la fuite ne donne pas de butin.
-Le bouton **Affronter** reste désactivé : le transport de l’écran tactique,
-les objets utilisés en combat et le choix de la récompense doivent être
-raccordés avant d’ouvrir ce parcours. Les anciennes routes restent fermées.
+## Lot 8 : ouvrir le parcours du Veilleur en développement
+
+La surface d’essai du Veilleur est disponible uniquement dans l’environnement
+Development, avec `HallSpatialRun__Enabled=true` et
+`HallSpatialRun__CombatEnabled=true`. Le serveur expose, par traversée et
+instance du Hall, un démarrage explicite, l’état de l’engagement, les ordres
+de combat et l’offre de victoire. Sans ce double réglage, l’inspection
+du Veilleur ne rend pas le bouton disponible. Les routes historiques ne
+permettent toujours ni de l’affronter ni de choisir son butin.
+
+L’offre doit être celle liée à la victoire du Veilleur. Choisir le vrai
+bouton « Continuer » quand aucun objet n’a été tiré, ou un objet proposé
+par le Catalogue, clôt l’offre et rend la marche à nouveau disponible au
+même endroit. Une réponse perdue peut être redemandée avec le même
+identifiant de commande, sans recréer l’offre ni l’objet. La révision et les
+identifiants de résultat sont alors renvoyés même si l’offre a déjà été
+consommée. Il n’y a aucun nouvel achat ni appel de mutation au service
+Player dans ce parcours. Les consommables ne sont pas utilisables pendant
+ce pilote, et la collecte d’un objet posé au sol faute de place reste à
+brancher côté exploration spatiale.
 
 ## Suite et règles à préserver
 
