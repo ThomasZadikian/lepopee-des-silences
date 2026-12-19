@@ -32,6 +32,10 @@
   endroits après reprise. Chaque cache rapporte 15 Éclats du Palais, sans
   prendre de place dans la besace.
 
+- Les habitants et les décors liés à l’humeur du Palais sont de nouveau
+  visibles dans le Hall et le Palier libres, y compris après reprise.
+  Leur présence est décorative et ne bloque pas la marche.
+
 ## Encore en cours
 
 Le défi alternatif du poste, les autres interactions avec les habitants, le

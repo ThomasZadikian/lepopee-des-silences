@@ -2,6 +2,9 @@
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { createHallDioramaBoard, type DioramaProjection } from '../features/infinite-way/hallDioramaBoard';
 import { spatialGeometryFor, type SpatialRoomKey } from '../features/infinite-way/spatial/spatialRoomProfile';
+import {
+  spatialEncounterArtPoint, spatialRestArtPoint, spatialTrayArtPoint,
+} from '../features/infinite-way/palace/spatialReservations';
 import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
 import { PALIER_ROOM_KEY } from '../features/infinite-way/palierRoomKey';
 import { roomVisualProfile } from '../features/infinite-way/roomVisualProfile';
@@ -191,6 +194,22 @@ const cacheFilm = ref(false);
 const cache = computed(() => caches.value?.caches.find(site => site.anchorId === cacheSelected.value));
 const cachePoint = computed(() => cache.value ? pointForHallSpatialCell(cache.value.cell) : undefined);
 const availableCaches = computed(() => caches.value?.caches.filter(site => site.state === 'Available') ?? []);
+const drawnAuthoredLandmarks = [
+  ['watcher', spatialEncounterArtPoint], ['campfire', spatialRestArtPoint], ['servant', spatialTrayArtPoint],
+] as const;
+const authoredLandmarks = geometry ? [entry, ...Object.values(geometry.anchors).map(([column, row]) =>
+  pointForHallSpatialCell({ column: column!, row: row! }, geometry)),
+  ...drawnAuthoredLandmarks.flatMap(([id, offset]) => {
+    const cell = geometry.anchors[id];
+    return cell ? [offset(pointForHallSpatialCell({ column: cell[0]!, row: cell[1]! }, geometry))] : [];
+  }),
+] : [];
+const spatialLandmarks = computed(() => [
+  ...authoredLandmarks,
+  ...(groundPoint.value ? [groundPoint.value] : []),
+  // Keep the décor's lanes stable when a verified cache is collected.
+  ...(caches.value?.caches.map(site => pointForHallSpatialCell(site.cell)) ?? []),
+]);
 const hasCollectedCaches = computed(() => caches.value?.caches.some(site => site.state === 'Collected') ?? false);
 function isCacheInRange(site: HallSpatialCache | undefined) {
   const snapshot = projection.value;
@@ -1085,6 +1104,7 @@ function applyMotion() {
   const camp = rest.value, campApproach = restPoint.value;
   board?.update({
     current: 'start', reachable: [], visited: [], preview: [], encounters: [], treasures: [],
+    ...(realRun && actualRun.value ? { ambience: actualRun.value.run.ambience, spatialLandmarks: spatialLandmarks.value } : {}),
     ...(realRun && offer && approach ? { spatialEncounter: { id: offer.id, enemyKey: offer.enemyKey, approach } } : {}),
     ...(caches.value ? { spatialCaches: availableCaches.value.map(site => ({ id: site.anchorId, point: pointForHallSpatialCell(site.cell) })) } : {}),
     ...(tray.value && trayPoint.value ? { spatialTray: { id: tray.value.siteId, approach: trayPoint.value, cue: trayCue.value } } : {}),
@@ -1095,7 +1115,7 @@ function applyMotion() {
   });
   checkArrivalForReducedMotion();
 }
-watch(trayCue, applyMotion);
+watch([trayCue, spatialLandmarks], applyMotion);
 function go(point: HallSpatialPoint, label = '') {
   if (!canOrder.value) return;
   if (connected) {

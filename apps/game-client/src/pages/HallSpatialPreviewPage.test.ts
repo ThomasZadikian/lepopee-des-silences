@@ -330,6 +330,7 @@ it('does not use a query parameter to connect the standalone demo to a real trav
     expect(page.get('[data-exploration-mode="local-preview"]').exists()).toBe(true);
     expect(mocks.get).not.toHaveBeenCalled();
     expect(mocks.getCaches).not.toHaveBeenCalled();
+    expect(mocks.update.mock.lastCall?.[0]).not.toHaveProperty('ambience');
     expect(mocks.post).not.toHaveBeenCalled();
   } finally { page.unmount(); }
 });
@@ -385,6 +386,24 @@ describe('Traversée spatiale réelle', () => {
       mocks.scene!.frame(2, true);
       await flushPromises();
       expect(mocks.get).toHaveBeenLastCalledWith(`${root}/session`, { Authorization: 'Bearer token-a' });
+    } finally { page.unmount(); }
+  });
+
+  it('feeds the real Hall ambience to the board without a merchant or legacy-node interaction', async () => {
+    const ambience = { version: 2, theme: 'fete', intensity: 3, name: 'Fête', notice: 'Une fête.', activity: 'Les habitants dansent.',
+      offers: [{ id: 'legacy-only', title: 'Ne pas utiliser', choices: [{ id: 'x', label: 'x' }] }], history: [], traces: ['greet'] };
+    mocks.get.mockResolvedValueOnce({ run: { ...actualRun, ambience } }).mockResolvedValueOnce({ encounters: [] }).mockRejectedValueOnce(noCamp());
+    mocks.post.mockResolvedValueOnce(actualPosition);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
+    try {
+      await flushPromises();
+      expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+        ambience, merchant: false, exitRest: false, reachable: [], visited: [], encounters: [], treasures: [],
+        spatialLandmarks: expect.arrayContaining([expect.objectContaining({ x: .125, z: 8.875 })]),
+      }));
+      expect(page.find('[data-spatial-anchor="merchant"]').exists()).toBe(false);
+      expect(page.text()).not.toContain('Ne pas utiliser');
+      expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${root}/session`, {}, { Authorization: 'Bearer token-a' });
     } finally { page.unmount(); }
   });
 
@@ -713,7 +732,8 @@ describe('Traversée spatiale réelle', () => {
 
   it('restores a persisted Palier walk, mounts authored Palier art, and sends no Hall-only interaction requests', async () => {
     const palierId = 'c0bfca78-76b5-48c8-81fd-c4d42df90901';
-    const palier = { ...actualRun, currentRoom: { ...actualRun.currentRoom, id: palierId, catalogRoomKey: 'room.palier', catalogName: 'Le Palier' } };
+    const ambience = { version: 2, theme: 'deuil', intensity: 2, history: [], offers: [], traces: ['lily'] };
+    const palier = { ...actualRun, ambience, currentRoom: { ...actualRun.currentRoom, id: palierId, catalogRoomKey: 'room.palier', catalogName: 'Le Palier' } };
     const palierRoute = `/api/v2/runs/${runId}/rooms/${palierId}/spatial`;
     const initial = {
       ...actualPosition, roomInstanceId: palierId, layoutKey: 'palier.spatial.1', hasArrived: false, row: 72,
@@ -734,6 +754,11 @@ describe('Traversée spatiale réelle', () => {
       expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${palierRoute}/session`, {}, { Authorization: 'Bearer token-a' });
       expect(page.get('[data-spatial-room="room.palier"]').exists()).toBe(true);
       expect(mocks.getCaches).not.toHaveBeenCalled();
+      expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+        ambience, merchant: false, spatialLandmarks: expect.arrayContaining([
+          { x: .125, z: -5.875 }, { x: .125, z: 8.125 },
+        ]),
+      }));
       expect(status(page).attributes('data-walking')).toBe('true');
       expect(status(page).attributes('data-z')).toBe('8.125');
       expect(page.find('[data-spatial-anchor="tome"]').exists()).toBe(true);

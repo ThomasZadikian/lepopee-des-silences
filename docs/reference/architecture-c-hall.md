@@ -384,3 +384,18 @@ par cache. Cela ne consomme aucune place dans la besace. Le client signale le
 crédit en cours sans simuler le solde. La scène de Mina accompagne une seule
 fois le ramassage confirmé, pas la relecture ni la reprise. Le Palier
 spatial ne réutilise pas les emplacements du Hall.
+
+## Lot 16 : habitants et décors d’ambiance en exploration libre
+
+Le Hall et le Palier libres affichent la mise en scène correspondant à
+l’humeur V2 de la traversée. Ils reçoivent la projection du serveur et
+réutilisent les sprites, décors et déplacements des habitants déjà définis
+pour cette humeur. Le client ne tire pas une nouvelle humeur au chargement.
+Sans projection V2 valide, il n’ajoute pas de foule synthétique.
+
+Les trajectoires décoratives protègent les points d’approche et les
+emplacements visibles des interactions spatiales. Ces habitants ne modifient
+pas le masque de marche et ne prennent aucun clic de jeu. La servante, le
+Veilleur et Him’Lit restent des rencontres à part. Ce raccord ne réactive pas
+les choix de l’Écho, la création de PNJ interactifs issue des nœuds ni le
+Comptoir : ils nécessitent leurs propres points et règles spatiales.

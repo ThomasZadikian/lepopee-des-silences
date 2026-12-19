@@ -5,6 +5,9 @@ import furnitureAtlas from './palace/mobilier.webp';
 import type { HallServantCue } from './hallServant';
 import { createHallServantWorld } from './servant/hallServantWorld';
 import { dioramaResolution } from './dioramaResolution';
+import {
+  spatialPalaceReservations, spatialRestArtPoint, spatialEncounterArtPoint, spatialTrayArtPoint,
+} from './palace/spatialReservations';
 import { createPalaceLayer } from "./palace/palaceLayer";
 import {
   DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Plane, Raycaster, Scene, ShaderMaterial,
@@ -60,6 +63,7 @@ export interface DioramaState {
   spatialGate?: readonly { id: string; approach: HallSpatialPoint }[];
   spatialTray?: { id: string; approach: HallSpatialPoint; cue: HallServantCue };
   spatialCaches?: readonly { id: string; point: HallSpatialPoint }[];
+  spatialLandmarks?: readonly HallSpatialPoint[];
   treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
   party: readonly RunPartyMemberDto[];
   bossExitId?: string;
@@ -76,12 +80,6 @@ const spriteSide: Record<string, number> = {
   'sentinelle-seuil': 1.5, 'porteur-plateau': 1.07,
 };
 const offsets = [[-.38, .29], [.35, .46], [-.92, .88], [.96, .95]] as const;
-// The neutral preview has no obstacle. Keep the actual sprite off the
-// authored approach cell so the leader can stop with both figures legible.
-// The fire is decorative and off the approach cell: it never changes the collision mask.
-const trayArtPoint = (approach: HallSpatialPoint) => ({ x: approach.x - .75, z: approach.z - .65 });
-const restArtPoint = (approach: HallSpatialPoint) => ({ x: approach.x - .70, z: approach.z - .65 });
-const encounterArtPoint = (approach: HallSpatialPoint) => ({ x: approach.x + .95, z: approach.z - .70 });
 
 /** A pure direction selector keeps east and west correct as the camera crosses the back. */
 export function hallDioramaSpriteFace(relativeYaw: number, previous?: SpriteView): SpriteView {
@@ -341,10 +339,10 @@ export function createHallDioramaBoard(
     for (const a of actors.values()) { if (a.sprite) a.sprite.card.visible = false; if (a.illustrated) a.illustrated.card.visible = false; a.shadow.visible = false; }
     if (spatialPreview && !palierArt && next.spatialEncounter) {
       const offer = next.spatialEncounter;
-      actorAt(`spatial-threat:${offer.id}`, battleFigureFor(offer.enemyKey, 'enemy'), encounterArtPoint(offer.approach), Math.PI / 3);
+      actorAt(`spatial-threat:${offer.id}`, battleFigureFor(offer.enemyKey, 'enemy'), spatialEncounterArtPoint(offer.approach), Math.PI / 3);
     }
     if (spatialPreview && !palierArt && next.spatialRest) {
-      const camp = next.spatialRest, art = restArtPoint(camp.approach);
+      const camp = next.spatialRest, art = spatialRestArtPoint(camp.approach);
       objectAt(`spatial-rest:${camp.id}`, camp.used ? 'braises' : 'feu-gauche', art);
       if (!camp.used) glowAt(`fire:spatial:${camp.id}`, art, true);
     }
@@ -417,11 +415,11 @@ export function createHallDioramaBoard(
       }
     }
     const threat = spatialPreview && !palierArt ? state?.spatialEncounter : undefined;
-    const screen = threat && projectHallDioramaPoint(camera, encounterArtPoint(threat.approach), 1.45);
+    const screen = threat && projectHallDioramaPoint(camera, spatialEncounterArtPoint(threat.approach), 1.45);
     const spatialEncounter = threat && screen && screen.x >= 4 && screen.x <= 96 && screen.y >= 5 && screen.y <= 96
       ? { id: threat.id, screen } : undefined;
     const camp = spatialPreview && !palierArt ? state?.spatialRest : undefined;
-    const campScreen = camp && projectHallDioramaPoint(camera, restArtPoint(camp.approach), .58);
+    const campScreen = camp && projectHallDioramaPoint(camera, spatialRestArtPoint(camp.approach), .58);
     const spatialRest = camp && campScreen && campScreen.x >= 4 && campScreen.x <= 96 && campScreen.y >= 5 && campScreen.y <= 96
       ? { id: camp.id, screen: campScreen } : undefined;
     const gate = spatialPreview && !palierArt ? state?.spatialGate : undefined;
@@ -431,7 +429,7 @@ export function createHallDioramaBoard(
       if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialGate[site.id] = pin;
     }
     const tray = spatialPreview && !palierArt ? state?.spatialTray : undefined;
-    const trayScreen = tray && projectHallDioramaPoint(camera, trayArtPoint(tray.approach), 1.72);
+    const trayScreen = tray && projectHallDioramaPoint(camera, spatialTrayArtPoint(tray.approach), 1.72);
     const spatialTray = tray && trayScreen && trayScreen.x >= 4 && trayScreen.x <= 96 && trayScreen.y >= 5 && trayScreen.y <= 96
       ? { id: tray.id, screen: trayScreen } : undefined;
     const spatialCaches: Record<string, Projection> = {};
@@ -646,7 +644,8 @@ export function createHallDioramaBoard(
     turn(direction: number) { goal.yaw += direction * Math.PI / 8; remember(); },
     preset(name: CameraPreset) { Object.assign(goal, name === 'wide' ? widePreset : hallOrbitPresets.follow); remember(); },
     update(next: DioramaState) {
-      life.update(next.ambience, [...floor, ...exitMarkers, merchantAnchor, restAnchor, ...placeHallTreasures(floor, next.treasures)]);
+      life.update(next.ambience, [...floor, ...exitMarkers, merchantAnchor, restAnchor, ...placeHallTreasures(floor, next.treasures),
+        ...(spatialPreview ? spatialPalaceReservations(next) : [])]);
       const id = next.advancing ?? next.current;
       if (!spatialPreview && (!state || id !== (state.advancing ?? state.current))) {
         const target = anchors.get(id) ?? start;
@@ -662,7 +661,7 @@ export function createHallDioramaBoard(
         servant.set(interestArt.servant, 'still', time);
       } else if (spatialPreview && next.spatialTray && !palierArt) {
         servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
-        const point = trayArtPoint(next.spatialTray.approach);
+        const point = spatialTrayArtPoint(next.spatialTray.approach);
         if (!trayActorPoint || point.x !== trayActorPoint.x || point.z !== trayActorPoint.z) trayActorPoint = point;
         servant.set(trayActorPoint, next.spatialTray.cue, time);
       } else if (next.servant && !palierArt) {
