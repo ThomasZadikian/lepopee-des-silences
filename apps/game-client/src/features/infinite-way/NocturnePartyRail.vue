@@ -28,8 +28,10 @@ defineEmits<{ inspect: [id: string, event: MouseEvent] }>();
 .nocturne-party { display:grid; align-content:center; gap:clamp(.65rem,2.1vh,1.35rem); min-width:0; }
 .nocturne-hero { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:clamp(.35rem,.8vw,.9rem);
   border:0; padding:4px clamp(4px,.5vw,8px); min-height:44px; border-radius:5px;
-  background:linear-gradient(90deg,#050507f2 0%,#08080ee8 72%,#0a0a118f 100%); color:inherit; text-align:left; cursor:pointer; }
-.nocturne-hero:hover { color:#ffe4ad; background:linear-gradient(90deg,#100e15fa,#0c0b13e8 72%,#0a0a11a6); }
+  background-image:var(--hud-etching,none),linear-gradient(90deg,#050507f2 0%,#08080ee8 72%,#0a0a118f 100%);
+  background-size:144px 96px,100% 100%; background-repeat:repeat,no-repeat;
+  box-shadow:inset 1px 0 #c6aa7435; color:inherit; text-align:left; cursor:pointer; }
+.nocturne-hero:hover { color:#ffe4ad; background-image:var(--hud-etching,none),linear-gradient(90deg,#100e15fa,#0c0b13e8 72%,#0a0a11a6); }
 .nocturne-hero:focus-visible { outline:1px solid #ffe4ad; outline-offset:3px; border-radius:3px; }
 .nocturne-hero[data-ko] .nocturne-face { filter:grayscale(1); opacity:.72; }
 .nocturne-face { display:grid; place-items:center; width:clamp(34px,3.8vw,60px); aspect-ratio:1; border-radius:50%;

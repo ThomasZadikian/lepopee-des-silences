@@ -34,6 +34,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
   let walls: ReturnType<typeof hangings> | undefined
   const cards: Sprite[] = []
   const residents: Job[] = []
+  const livingCards = new Set<Sprite>()
   const decor: Lamp[] = []
   const textures = new Map<string,Texture>()
   let handoff: Sprite | undefined
@@ -57,6 +58,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     for (const t of textures.values()) t.dispose()
     textures.clear()
     cards.length = residents.length = decor.length = 0
+    livingCards.clear()
     handoff = guestWalk = undefined
     children.length = 0
     signature = ''
@@ -131,6 +133,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
         const gestures = texture(patrol ? staff : mobile(name+'-gestes') ?? people, row*4, 'work'+who)
         const obj = card(walk,route!.x,who ? route!.end : route!.start,1.58)
         residents.push({card:obj,walk,gestures,role:who,row:patrol ? row : -1})
+        livingCards.add(obj)
       }
       job(feast ? palier ? 'messager' : 'serveuse' : role >= 0 ? 'rondes' : funeral ? 'domestique' : 'messager',0)
       if (intensity >= 2 && index >= 0) {
@@ -177,6 +180,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     if (feast && !palier && intensity >= 3 && opposite) {
       const guest = prop(mobile('invitee-gestes'),8,x,(station+z)/2,1.68)
       if (guest) {
+        livingCards.add(guest)
         guest.name = 'guest'
         guestOrigin = guest.position.z
         guestWalk = texture(mobile('invitee') ?? people,0,'guest')
@@ -242,12 +246,32 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     }
     for (const obj of cards) {
       const {x,z} = obj.position
+      if (!obj.material.map?.image || obj.userData.hidden) {
+        obj.visible = false
+        continue
+      }
       center.set(x, obj.position.y + obj.scale.y / 2, z).project(camera)
-      obj.visible = !!obj.material.map?.image && !obj.userData.hidden && Math.hypot(player.x-x,player.z-z)>2.2 &&
-        !protectedPoints.some(p => {
-          projected.copy(p).project(camera)
-          return Math.abs(projected.x-center.x)<.074 && Math.abs(projected.y-center.y)<.127
+      const playerGap = Math.hypot(player.x - x, player.z - z)
+      if (livingCards.has(obj)) {
+        // The HTML map owns selection. A short overlap is presentational only:
+        // soften a resident in front of a marker, without breaking the choreography.
+        let cover = Math.max(0, 1 - playerGap / 1.65)
+        if (center.z >= -1 && center.z <= 1) for (const point of protectedPoints) {
+          projected.copy(point).project(camera)
+          if (projected.z < center.z || projected.z > 1) continue
+          const screenGap = Math.hypot((projected.x - center.x) / .064, (projected.y - center.y) / .106)
+          cover = Math.max(cover, 1 - screenGap)
+        }
+        const target = 1 - .45 * cover * cover * (3 - 2 * cover)
+        const blend = motion ? 1 - Math.exp(-12 * dt) : 1
+        obj.visible = true
+        obj.material.opacity += (target - obj.material.opacity) * blend
+      } else {
+        obj.visible = playerGap > 2.2 && !protectedPoints.some(point => {
+          projected.copy(point).project(camera)
+          return Math.abs(projected.x - center.x) < .074 && Math.abs(projected.y - center.y) < .127
         })
+      }
     }
     for (const {parent,child} of children) if (!parent.visible) child.visible = false
     if (handoff && residents.some(r=>!r.card.visible)) handoff.visible = false

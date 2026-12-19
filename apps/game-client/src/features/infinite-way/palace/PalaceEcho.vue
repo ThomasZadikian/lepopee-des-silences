@@ -131,6 +131,9 @@ watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
           <div><h2>{{ view.name }}<small v-if="view.nuance"> · {{ view.nuance }}</small></h2>
           <p>{{ view.activity }}.</p></div>
         </div>
+        <p v-if="view.nextStep && !view.traces?.includes('anomaly')" class="echo-next-step" role="status">
+          <strong>Suite du récit</strong><span>{{ view.nextStep }}</span>
+        </p>
         <div class="cast" aria-hidden="true">
           <i v-for="row in heroes" :key="row" class="sprite hero" :style="cell(row * 4 + pose(row))"></i>
           <i v-if="view.theme === 'deuil' || view.theme === 'fete'" class="sprite resident"
@@ -177,6 +180,9 @@ watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
 header,.state,.cast { display:flex; align-items:center; gap:1rem }
 header { justify-content:space-between; letter-spacing:.16em; font-size:.75rem; color:#ddc397 }
 .state { margin:1rem 0 }
+.echo-next-step { display:grid; gap:.18rem; padding:.45rem .7rem; border-inline-start:1px solid #a68b60;
+  color:#f2e7d4; background:linear-gradient(90deg,#2c2633,#1b1a27); font-size:.86rem }
+.echo-next-step strong { font:650 .61rem/1.2 system-ui; letter-spacing:.13em; text-transform:uppercase; color:#e4c695 }
 .cast { justify-content:center; gap:0; border-bottom:1px solid #826e5377; padding-bottom:.5rem }
 .sprite { flex:none; width:4.7rem; aspect-ratio:1; background-size:400% 400%; background-repeat:no-repeat }
 .object { background-image:url('./mobilier.webp') }

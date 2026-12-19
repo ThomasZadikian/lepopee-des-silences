@@ -23,7 +23,7 @@ const node = {
   parentNodeIds: [], state: 'Available', isBoss: false, isInitial: true, hasChosenEventOption: false,
 };
 
-export async function palaceFixture(page, { room, resumeCombat = false, noWebGL = false, ambience, denseHall = false }) {
+export async function palaceFixture(page, { room, resumeCombat = false, noWebGL = false, ambience, denseHall = false, ambienceAfterChoice }) {
   const [name, roomKey, enemy, depth] = rooms[room];
   const runId = `fixture-${room}`;
   const combatId = `combat-${room}`;
@@ -140,7 +140,7 @@ export async function palaceFixture(page, { room, resumeCombat = false, noWebGL 
     requests.push({ method, path, body: request.postDataJSON() });
     const reply = json => route.fulfill({ status: 200, json });
     if (ambience && path.endsWith("/palace/interactions")) {
-      ambience = { ...ambience, traces: [], offers: [], history: ["Un lys reste sur le fauteuil."] };
+      ambience = ambienceAfterChoice ?? { ...ambience, traces: [], offers: [], history: ["Un lys reste sur le fauteuil."] };
       return reply({ ...run(), revision: 2 });
     }
     if (path === '/api/v2/account/refresh') return reply({ accountId: 'fixture', sessionId: 'fixture',

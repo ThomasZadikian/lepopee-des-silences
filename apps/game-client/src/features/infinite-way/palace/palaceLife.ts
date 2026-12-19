@@ -5,6 +5,7 @@ export type PalaceView = {
   intensity: number
   notice: string
   activity: string
+  nextStep?: string | null
   nuance?: string | null
   offers: { id: string; title: string; choices: { id: string; label: string }[] }[]
   history: string[]

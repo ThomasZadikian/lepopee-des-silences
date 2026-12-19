@@ -92,3 +92,43 @@ it('keeps loaded textures during greetings and visions, rebuilding only for new 
   expect(loads.mock.calls.length).toBeGreaterThan(initial)
   layer.dispose()
 })
+
+it('softens a moving resident near the group without making them disappear', () => {
+  const { scene, camera } = setup();
+  const layer = createPalaceLayer(scene, false, .045, () => {});
+  layer.update(dto('fete'), []);
+  const resident = scene.children.find(obj => obj instanceof Sprite) as Sprite;
+  layer.draw(camera, .016, party, true);
+  expect(resident.visible).toBe(true);
+  layer.draw(camera, .09, resident.position, true);
+  expect(resident.visible).toBe(true);
+  expect(resident.material.opacity).toBeLessThan(1);
+  expect(resident.material.opacity).toBeGreaterThanOrEqual(.55);
+  layer.draw(camera, .016, party, false);
+  expect(resident.material.opacity).toBe(1);
+  layer.dispose();
+});
+
+it('keeps actors and the dancer visible across an overlap while the camera turns', () => {
+  const { scene, camera } = setup();
+  const layer = createPalaceLayer(scene, false, .045, () => {});
+  layer.update(dto('fete'), [{x: 0, z: 0}]);
+  const actors = scene.children.filter(obj => obj instanceof Sprite && (obj.scale.y === 1.58 || obj.name === 'guest')) as Sprite[];
+  expect(actors).toHaveLength(3);
+  for (const actor of actors) {
+    layer.draw(camera, .016, actor.position, false);
+    expect(actor.visible).toBe(true);
+    expect(actor.material.opacity).toBeCloseTo(.55);
+  }
+  for (let i = 0; i < 12; i++) {
+    camera.position.set(Math.sin(i*Math.PI/6)*19, 9, Math.cos(i*Math.PI/6)*19);
+    camera.lookAt(0,0,0);
+    camera.updateMatrixWorld();
+    layer.draw(camera, .06, party, true);
+    for (const actor of actors) {
+      expect(actor.visible).toBe(true);
+      expect(actor.material.opacity).toBeGreaterThanOrEqual(.55);
+    }
+  }
+  layer.dispose();
+});

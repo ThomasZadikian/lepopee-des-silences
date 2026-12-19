@@ -116,6 +116,22 @@ public sealed class PalaceLifeTests
     }
 
     [Fact]
+    public void RibbonPointsToTheLandingAndRemovesTheHintOnceRead()
+    {
+        Assert.Null(View("bienveillant", []).NextStep);
+        Assert.Null(View("bienveillant", ["start.decline"]).NextStep);
+        var hall = View("bienveillant", ["start.accept"]);
+        Assert.Contains("Palier", hall.NextStep);
+        Assert.DoesNotContain(hall.Offers, offer => offer.Id == "end");
+        var landing = View("bienveillant", ["start.accept"], false);
+        Assert.Contains("Lire le registre", landing.NextStep);
+        Assert.Contains(landing.Offers, offer => offer.Id == "end" && offer.Choices.Any(choice => choice.Id == "read"));
+        var resolved = View("bienveillant", ["start.accept", "end.read"], false);
+        Assert.Null(resolved.NextStep);
+        Assert.DoesNotContain(resolved.Offers, offer => offer.Id == "end");
+    }
+
+    [Fact]
     public async Task ServerValidatesOwnershipRevisionAndReplayAfterStorage()
     {
         var run = TestGameEngineFactory.CreateRun();

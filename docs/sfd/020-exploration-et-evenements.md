@@ -132,7 +132,7 @@ Le moteur enregistre dans les fragments de la traversée le marqueur, les décis
 
 ### Contrat
 
-Le champ facultatif RunDto.ambience contient version, theme, name, intensity, notice, activity, nuance, traces, offers et history. Envoyer POST /api/v2/runs/{runId}/palace/interactions avec roomId, expectedRevision, requestId (UUID), offerId et choiceId. Le serveur lit le propriétaire dans l’identité authentifiée. Instance, révision ou offre périmées entraînent un conflit. Une répétition exacte renvoie la projection courante sans réappliquer le choix. La lecture finale écrit un événement PalaceMemoryIntegrationEvent dans la boîte d’envoi. Player applique une seule fois la clé memory.{theme}.1. La prochaine traversée du même état peut rencontrer le témoin au Palier.
+Le champ facultatif RunDto.ambience contient version, theme, name, intensity, notice, activity, nuance, traces, offers, history et éventuellement nextStep. Envoyer POST /api/v2/runs/{runId}/palace/interactions avec roomId, expectedRevision, requestId (UUID), offerId et choiceId. Le serveur lit le propriétaire dans l’identité authentifiée. Instance, révision ou offre périmées entraînent un conflit. Une répétition exacte renvoie la projection courante sans réappliquer le choix. La lecture finale écrit un événement PalaceMemoryIntegrationEvent dans la boîte d’envoi. Player applique une seule fois la clé memory.{theme}.1. La prochaine traversée du même état peut rencontrer le témoin au Palier.
 
 ### Intégration visuelle
 
@@ -140,11 +140,11 @@ Le [registre des 43 usages](../reference/palais-vivant-inventaire.csv) distingue
 
 Le Hall et le Palier partagent neuf états. Ordinaire conserve le décor de base. Deuil, Fête, Mélancolique, Hostile, Assoupi, Curieux, Bienveillant et Oublié associent accessoires de salle, tentures et lumière. Le combat reprend les signes de l’état sur le décor existant. Le Majordome peut porter un brassard.
 
-Les domestiques, serveuses, invités, invitées et messagers disposent de poses directionnelles et de gestes. Copiste et violoniste restent à leur poste. Le client recherche une bande latérale libre d’au moins trois unités. Si elle manque, il omet la ronde. Chaque duo avance cinq secondes, interagit cinq secondes, revient cinq secondes puis attend huit secondes. Le transfert d’objet est visuel et ne modifie aucun inventaire. Les nœuds gardent la priorité. La réduction de mouvement permet une lecture statique.
+Les domestiques, serveuses, invités, invitées et messagers disposent de poses directionnelles et de gestes. Copiste et violoniste restent à leur poste. Le client recherche une bande latérale libre d’au moins trois unités. Si elle manque, il omet la ronde. Chaque duo avance cinq secondes, interagit cinq secondes, revient cinq secondes puis attend huit secondes. Le transfert d’objet est visuel et ne modifie aucun inventaire. Les habitants restent visibles pendant la ronde et la danse ; une atténuation locale peut les faire passer au second plan devant un repère ou à proximité du groupe. Les nœuds gardent la priorité et les accessoires fixes conservent leurs masques. La réduction de mouvement permet une lecture statique.
 
 ### Écho et mémoire
 
-Les offres et traces viennent du moteur. Les échanges de repos tiennent compte de la situation avant les soins. La résolution du combat alimente les traces de victoire. Les visions s’ouvrent dans L’Écho et peuvent être passées. La reprise dépend de la projection serveur. Les notifications ont trois places avec priorité et délai de répétition. La discrétion et le volume restent locaux. Les motifs Web Audio sont synthétisés et démarrent à volume nul. Les actions textuelles restent disponibles sans WebGL.
+Les offres et traces viennent du moteur. Le fil Bienveillant indique le Palier une fois le ruban confié, puis invite à lire le registre. Le rappel disparaît après la lecture ; le ruban n’est ni ajouté à la besace ni consommé. Les échanges de repos tiennent compte de la situation avant les soins. La résolution du combat alimente les traces de victoire. Les visions s’ouvrent dans L’Écho et peuvent être passées. La reprise dépend de la projection serveur. Les notifications ont trois places avec priorité et délai de répétition. La discrétion et le volume restent locaux. Les motifs Web Audio sont synthétisés et démarrent à volume nul. Les actions textuelles restent disponibles sans WebGL.
 
 ### Recette
 

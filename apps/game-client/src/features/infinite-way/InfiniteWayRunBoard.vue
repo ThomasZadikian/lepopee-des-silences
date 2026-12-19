@@ -1203,18 +1203,27 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 }
 
 
-/* Nocturne HUD: shade only the parts that need contrast, not the playable map. */
+/* Nocturne HUD: graphite over smoked ink, with no full-canvas filter. */
+.nocturne-way { --hud-etching:url('./nocturneEtching.svg'); }
+.nocturne-way > header > .room-title,
+.nocturne-way > header > .tools,
+.nocturne-way.palace-sky > .route-preview,
+.nocturne-way .orbit-controls {
+  background-size:144px 96px, 100% 100%;
+  background-repeat:repeat, no-repeat;
+  box-shadow:inset 1px 0 #c6aa7440;
+}
 .nocturne-way > header > .room-title {
   min-width:0; max-width:100%; pointer-events:none; padding:.32rem .75rem .45rem .45rem;
-  background:linear-gradient(90deg,#050507f2 0%,#08080de5 70%,#09090e32 100%);
+  background-image:var(--hud-etching),linear-gradient(90deg,#050507f2 0%,#08080de5 70%,#09090e32 100%);
 }
 .nocturne-way .room-title :deep(.echo-trigger) { pointer-events:auto; }
 .nocturne-way > header > .tools {
-  background:linear-gradient(270deg,#050507ed 0%,#08080ee0 86%,#08080e16 100%);
+  background-image:var(--hud-etching),linear-gradient(270deg,#050507ed 0%,#08080ee0 86%,#08080e16 100%);
   border-radius:4px;
 }
 .nocturne-way.palace-sky > .route-preview {
-  background:linear-gradient(270deg,#050508f5 0%,#09090eee 72%,#0b0b1366 100%);
+  background-image:var(--hud-etching),linear-gradient(270deg,#050508f5 0%,#09090eee 72%,#0b0b1366 100%);
   padding-inline:.55rem .4rem; border-radius:3px;
 }
 .nocturne-way.palace-sky .route-announcement:not(.idle) {
@@ -1222,7 +1231,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
   padding:.42rem .5rem; box-sizing:border-box;
 }
 .nocturne-way .orbit-controls {
-  background:linear-gradient(90deg,#050508f5,#08080ee7 78%,#08080e8c);
+  background-image:var(--hud-etching),linear-gradient(90deg,#050508f5,#08080ee7 78%,#08080e8c);
   border-radius:4px; padding-inline:4px;
 }
 .nocturne-way .hud-toggle { background:linear-gradient(140deg,#08080aeb,#0c0b14b8); }
