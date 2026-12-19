@@ -31,6 +31,8 @@ public sealed class ConsumeRunOutcomeCommandHandler
             token => ApplyAsync(request, now, token), cancellationToken);
     }
 
+    private sealed record PalaceMemory(Guid RunId, Guid PlayerId, string Theme);
+
     private async Task<ConsumeRunOutcomeResponse> ApplyAsync(
         ConsumeRunOutcomeCommand request,
         DateTimeOffset now,
@@ -54,6 +56,27 @@ public sealed class ConsumeRunOutcomeCommandHandler
             var credit = System.Text.Json.JsonSerializer.Deserialize<HallTreasurePalaceShardPayload>(request.PayloadJson);
             return await ApplyPalaceShardsAsync(request, credit?.NodeId, credit?.PlayerId,
                 credit?.Amount, now, cancellationToken);
+        }
+
+        if (request.EventType == "PalaceMemoryIntegrationEvent")
+        {
+            var memory = System.Text.Json.JsonSerializer.Deserialize<PalaceMemory>(request.PayloadJson);
+            if (request.EventVersion != "v1" || memory is null || memory.RunId == Guid.Empty ||
+                memory.PlayerId == Guid.Empty || memory.Theme is not ("ordinaire" or "deuil" or "fete" or
+                    "melancolique" or "hostile" or "assoupi" or "curieux" or "bienveillant" or "oublie"))
+                return new ConsumeRunOutcomeResponse(false, "Invalid palace memory.");
+            var id = new PlayerId(memory.PlayerId);
+            var owner = await _processedEvents.LockPlayerAsync(id, cancellationToken)
+                ? await _profileRepository.GetByIdAsync(id, cancellationToken) : null;
+            if (owner is null) return new ConsumeRunOutcomeResponse(false, "Player not found.");
+            var key = $"memory.{memory.Theme}.1";
+            if (!owner.HasPermanentUnlock(key))
+            {
+                owner.GrantPermanentUnlock(key, "PalaceMemory", memory.RunId, now);
+                owner.Touch(now);
+                await _profileRepository.SaveAsync(owner, cancellationToken);
+            }
+            return new ConsumeRunOutcomeResponse(true, null);
         }
 
         var payload = System.Text.Json.JsonSerializer.Deserialize<RunOutcomePayload>(request.PayloadJson);

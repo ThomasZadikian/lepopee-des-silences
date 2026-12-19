@@ -1,3 +1,4 @@
+import { createPalaceLayer } from "./palace/palaceLayer";
 import {
   DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Scene, ShaderMaterial,
   SRGBColorSpace, TextureLoader, Vector2, WebGLRenderer, type Texture,
@@ -30,6 +31,7 @@ type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
 export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
 export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>; merchant?: Projection; exitRest?: Projection };
 export interface DioramaState {
+  ambience?: import("./palace/palaceLife").PalaceView | null;
   current: string;
   advancing?: string;
   reachable: readonly string[];
@@ -101,6 +103,7 @@ export function createHallDioramaBoard(
   const orbit: HallDioramaCameraOrbit = { ...goal };
   let followBlend = orbit.mode === 'follow' ? 1 : 0;
   const anchors = new Map(floor.map(point => [point.id, point]));
+  const life = createPalaceLayer(scene, !!palierArt, HALL_DIORAMA.floorY, redraw);
   const start = anchors.get('start') ?? profile.entry;
   const player = { x: start.x, z: start.z, heading: Math.PI };
   let travel: { from: { x: number; z: number }; to: { x: number; z: number }; time: number } | undefined;
@@ -360,6 +363,7 @@ export function createHallDioramaBoard(
     orbit.zoom = MathUtils.lerp(orbit.zoom, goal.zoom, blend);
     followBlend = MathUtils.lerp(followBlend, goal.mode === 'follow' ? 1 : 0, blend);
     placeHallDioramaCamera(camera, orbit, player, followBlend, panoramic);
+    life.draw(camera, state.motion ? time : 0, player);
     const horizon = horizonFrame(orbit.yaw, orbit.pitch, orbit.zoom);
     const alpha = horizon.opacity.toFixed(3);
     const x = horizon.left.toFixed(2) + '%';
@@ -409,7 +413,7 @@ export function createHallDioramaBoard(
       if ('animate' in a.sprite) {
         const party = id.startsWith('party:');
         const phase = party ? Number(id.slice(6)) * .37 : a.shadow.position.x * .21 + 5;
-        a.sprite.animate(a.heading - card.rotation.y, time + phase, party && !!travel, state.motion);
+        a.sprite.animate(a.heading - card.rotation.y, time + phase, party && !!travel, state.motion, party && state.ambience?.version === 2);
         continue;
       }
       const view = hallDioramaSpriteFace(a.heading - card.rotation.y, a.last);
@@ -495,6 +499,7 @@ export function createHallDioramaBoard(
     turn(direction: number) { goal.yaw += direction * Math.PI / 8; remember(); },
     preset(name: CameraPreset) { Object.assign(goal, name === 'wide' ? widePreset : hallOrbitPresets.follow); remember(); },
     update(next: DioramaState) {
+      life.update(next.ambience, [...floor, ...exitMarkers, merchantAnchor, restAnchor, ...placeHallTreasures(floor, next.treasures)]);
       const id = next.advancing ?? next.current;
       if (!state || id !== (state.advancing ?? state.current)) {
         const target = anchors.get(id) ?? start;
@@ -533,6 +538,7 @@ export function createHallDioramaBoard(
       observer.disconnect();
       document.removeEventListener('visibilitychange', redraw);
       renderer.domElement.removeEventListener('webglcontextlost', lose);
+      life.dispose();
       scenery.dispose(); pixels.dispose(); sprites.dispose(); texture.dispose();
       for (const a of actors.values()) a.illustrated?.dispose();
       localTextures.forEach(value => value.dispose());

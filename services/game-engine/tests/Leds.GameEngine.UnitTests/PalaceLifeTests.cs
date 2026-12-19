@@ -1,0 +1,93 @@
+using Leds.GameEngine.Application.Common.Exceptions;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.GameEngine.UnitTests.Common;
+using Leds.GameEngine.UnitTests.Common.Factories;
+using Leds.GameEngine.Application.Runs.Palace;
+
+namespace Leds.GameEngine.UnitTests;
+
+public sealed class PalaceLifeTests
+{
+    private static PalaceView View(string id, string[] facts, bool hall = true, bool free = true, bool thomas = true) =>
+        PalaceLife.Compose(new PalaceDefinition(id, "Nom", 10, "Indice", "Hall", "Palier",
+            "Fil", "Aider", "Rappel", "Anomalie", "Apparition"),
+            2, hall ? "room.halldentree" : "room.palier", 2, free, thomas, true, true, facts);
+
+    [Fact]
+    public void SeedIsStableAndAllStatesReachable()
+    {
+        var ids = new HashSet<string>();
+        for (int i = 0; i < 1000; i++)
+        {
+            var seed = $"test-{i}";
+            var selection = PalaceLife.Select(seed);
+            Assert.Equal(selection, PalaceLife.Select(seed));
+            Assert.InRange(selection.Intensity, 1, 4);
+            ids.Add(selection.Id);
+        }
+        Assert.Equal(9, ids.Count);
+    }
+
+    [Fact]
+    public void BouquetCanBeLeftOnAnyRouteAndOnlyReadOnce()
+    {
+        Assert.Contains(View("deuil", ["start.accept"]).Offers, o => o.Id == "seat");
+        string[] facts = ["start.accept", "seat.keep"];
+        Assert.Contains(View("deuil", facts, false).Offers, o => o.Id == "late");
+        Assert.Contains(View("deuil", [.. facts, "late.leave"], false).Offers, o => o.Id == "end");
+        Assert.DoesNotContain(View("deuil", [.. facts, "late.leave", "end.read"], false).Offers, o => o.Id == "end");
+    }
+
+    [Fact]
+    public void PartyRequiresThomasAndSealedLetterForBall()
+    {
+        Assert.DoesNotContain(View("fete", [], thomas: false).Offers, o => o.Id == "start");
+        Assert.Contains(View("fete", ["start.accept"]).Offers, o => o.Id == "anomaly");
+        Assert.DoesNotContain(View("fete", ["start.open"]).Offers, o => o.Id == "anomaly");
+        Assert.Null(View("fete", ["music.march"], false).Nuance);
+    }
+
+    [Theory]
+    [InlineData("ordinaire")]
+    [InlineData("melancolique")]
+    [InlineData("hostile")]
+    [InlineData("assoupi")]
+    [InlineData("curieux")]
+    [InlineData("bienveillant")]
+    [InlineData("oublie")]
+    public void FreeExplorationOnlyAndDeclineHasNoConclusion(string theme)
+    {
+        Assert.Empty(View(theme, [], free: false).Offers);
+        Assert.Empty(View(theme, ["start.decline", "anomaly.pass"], false).Offers);
+        Assert.Contains(View(theme, ["start.accept"], false).Offers, o => o.Id == "end");
+    }
+
+    [Fact]
+    public async Task ServerValidatesOwnershipRevisionAndReplayAfterStorage()
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        run.CurrentRoom.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null,
+            null, null, null, null, false));
+        Assert.Null(PalaceLife.Project(run));
+        PalaceLife.Initialize(run);
+        var view = PalaceLife.Project(run)!;
+        var offer = view.Offers.First();
+        var repo = new StubRunRepository();
+        await repo.AddAsync(run, CancellationToken.None);
+        var handler = new ResolvePalaceHandler(repo, Moq.Mock.Of<Leds.GameEngine.Application.Abstractions.IOutboxWriter>());
+        var d = new PalaceDecision(run.CurrentRoom.Id.Value, run.Revision, Guid.NewGuid(), offer.Id, offer.Choices.First().Id);
+        var cmd = new ResolvePalace(run.Id.Value, run.PlayerId, d);
+        await Assert.ThrowsAsync<NotFoundException>(() => handler.Handle(cmd with { PlayerId = Guid.NewGuid() }, default));
+        await Assert.ThrowsAsync<ConflictException>(() => handler.Handle(cmd with { Decision = d with { ExpectedRevision = -1 } }, default));
+        await Assert.ThrowsAsync<ConflictException>(() => handler.Handle(cmd with { Decision = d with { ChoiceId = "fake" } }, default));
+        await handler.Handle(cmd, default);
+        await handler.Handle(cmd, default);
+        var restored = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
+        var after = PalaceLife.Project(restored)!;
+        Assert.Single(after.History);
+        Assert.Equal(view.Theme, after.Theme);
+        Assert.DoesNotContain(after.Offers, o => o.Id == offer.Id);
+        Assert.Equal(run.CurrentRoom.AvailableNodes.Count, restored.CurrentRoom.AvailableNodes.Count);
+    }
+}

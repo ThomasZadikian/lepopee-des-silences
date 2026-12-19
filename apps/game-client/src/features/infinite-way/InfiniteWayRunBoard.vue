@@ -37,7 +37,7 @@ import unlitView from '../../assets/horizons/hall-eteint.webp';
 import palierView from '../../assets/horizons/palier.webp';
 
 const horizons = { hall: hallView, 'hall-eteint': unlitView, palier: palierView };
-const props = withDefaults(defineProps<{ room: RoomDto; previousView?: keyof typeof horizons; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[]; nocturne?: boolean }>(), { showMenuControls: true });
+const props = withDefaults(defineProps<{ ambience?: import("./palace/palaceLife").PalaceView | null; room: RoomDto; previousView?: keyof typeof horizons; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[]; nocturne?: boolean }>(), { showMenuControls: true });
 const emit = defineEmits<{ mapPresented: [roomId: string]; enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: []; claimTreasure: [nodeId: string]; inspectHero: [memberId: string, event: MouseEvent] }>();
 const merchantCart = ref<InstanceType<typeof EntranceMerchantCart>>();
 const labels: Record<string, [string, string, string]> = {
@@ -366,6 +366,7 @@ function pathClass(from: Plotted, to: Plotted) {
 
 function updateScene() {
   diorama?.update({
+    ambience: props.ambience,
     current: current.value, advancing: advance.value?.id,
     reachable: [...reachable.value], exitRouteEdges: exitSurvey.value?.edges, preview: [...previewIds.value], hovered: previewPoint.value?.id,
     visited: [...passed.value], encounters: props.encounterPreviews ?? [], treasures: props.room.hallTreasures ?? [],
@@ -505,7 +506,7 @@ function choose(node?: NodeDto) {
   // Fallback for hidden tabs or environments that don't deliver transitionend.
   advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
 }
-watch([current, reachable, motion, exitSurvey, () => previewPoint.value?.id, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, () => props.party, () => props.room.canUseHallExitRest, merchantVisible, worldTreasures, () => hallExitGuard.value?.id], updateScene);
+watch([() => props.ambience, current, reachable, motion, exitSurvey, () => previewPoint.value?.id, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, () => props.party, () => props.room.canUseHallExitRest, merchantVisible, worldTreasures, () => hallExitGuard.value?.id], updateScene);
 watch([() => props.room.id, floating, () => props.busy, current, advance], () => { quiet.value = false; });
 watch(motion, value => {
   emit('motion', value);

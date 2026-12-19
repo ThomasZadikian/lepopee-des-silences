@@ -43,6 +43,7 @@ import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vu
 import { resolveRoomClimateDisplay, type RoomClimateDisplay } from '../features/room-climate/roomClimateDisplay';
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
+import PalaceEcho from '../features/infinite-way/palace/PalaceEcho.vue';
 import DialogueHistoryButton from '../features/dialogue/DialogueHistoryButton.vue';
 import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import PalaceMenuScreen from '../shared/components/PalaceMenuScreen.vue';
@@ -861,6 +862,7 @@ watch(() => route.params.runId, async () => {
           <div ref="mapSurface" class="phase-map__canvas" tabindex="-1" role="group" aria-label="Retour à la carte">
             <!-- The introductory camera owns WebGL while the floor is covered. -->
             <InfiniteWayRunBoard
+              :ambience="runStore.currentRun.ambience"
               v-if="palierArrival !== 'cinematic'"
               ref="board"
               @map-presented="onMapPresented"
@@ -885,6 +887,15 @@ watch(() => route.params.runId, async () => {
               @motion="graphMotion = $event"
             >
               <template #session-controls="map" v-if="isMapPhase">
+                <PalaceEcho v-if="runStore.currentRun.ambience?.version === 2"
+                  :key="runStore.currentRun.currentRoom.id"
+                  :view="runStore.currentRun.ambience"
+                  :members="runStore.currentRun.party?.members ?? []"
+                  :motion="graphMotion" :loading="runStore.isLoading"
+                  :blocked="!!bookChapter || atlasOpen || isNodeOverlayPhase || spiralCovering || runStore.isConfirmingRoomExit || !!roomPassage || !!palierArrival || !!restScene || !!treasureScene || !!pendingGroundItem || !!roomArrival || !!merchantOffer"
+                  :instance="runStore.currentRun.currentRoom.id"
+                  :revision="runStore.currentRun.revision ?? 0"
+                  @decide="runStore.resolvePalace" />
                 <template v-if="nocturne">
                   <button type="button" class="nocturne-weather" @click="openChapter('laws', $event)">
                     <span aria-hidden="true">☁</span> {{ routeWeather?.displayName ?? 'Climat' }} · {{ lawCount }} {{ lawCount === 1 ? 'loi' : 'lois' }}

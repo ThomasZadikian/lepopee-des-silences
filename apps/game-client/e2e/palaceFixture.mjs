@@ -23,7 +23,7 @@ const node = {
   parentNodeIds: [], state: 'Available', isBoss: false, isInitial: true, hasChosenEventOption: false,
 };
 
-export async function palaceFixture(page, { room, resumeCombat = false, noWebGL = false }) {
+export async function palaceFixture(page, { room, resumeCombat = false, noWebGL = false, ambience }) {
   const [name, roomKey, enemy, depth] = rooms[room];
   const runId = `fixture-${room}`;
   const combatId = `combat-${room}`;
@@ -97,6 +97,7 @@ export async function palaceFixture(page, { room, resumeCombat = false, noWebGL 
       groundItems: [], catalogRoomKey: roomKey, catalogName: name, canOpenEntranceMerchant: true,
     };
     return {
+      ambience, revision: 1,
       id: runId, playerId: 'player-fixture', seed: 'stable-fixture', generatorVersion: 'fixture', markovMatrixVersion: 'fixture',
       status: 'Active', mode: 'Normal', activeCombatId: phase === 'combat' ? combatId : null,
       currentDepth: depth, currentRoomIndex: depth, currentRoomNumber: depth + 1, currentRoom, rooms: [currentRoom],
@@ -116,6 +117,10 @@ export async function palaceFixture(page, { room, resumeCombat = false, noWebGL 
     const method = request.method();
     requests.push({ method, path, body: request.postDataJSON() });
     const reply = json => route.fulfill({ status: 200, json });
+    if (ambience && path.endsWith("/palace/interactions")) {
+      ambience = { ...ambience, offers: [], history: ["Un lys reste sur le fauteuil."] };
+      return reply({ ...run(), revision: 2 });
+    }
     if (path === '/api/v2/account/refresh') return reply({ accountId: 'fixture', sessionId: 'fixture',
       accessToken: 'local-fixture-token', accessTokenExpiresAtUtc: future() });
     if (path === '/api/v2/account/me') return reply({ accountId: 'fixture', role: 'Player', displayName: 'Fixture', characters: [] });

@@ -1,6 +1,8 @@
 import { DoubleSide, Group, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, SRGBColorSpace, TextureLoader, type Texture } from 'three';
 import { hallCombatSheet, hallIdle, hallSheet } from '../side-battle/hallPixelMotion';
 
+import idleSheet from './palace/attente.webp'
+const waitRows = ['porteur', 'mina', 'thomas', 'mane-canon']
 const rows = [0, 1, 2, 4, 3, 4, 2, 1];
 const stride = [0, 2, 1, 3];
 const gesture = [0,0,0,1,2,2,3,3,1,0,0,0];
@@ -54,7 +56,8 @@ export function createHallPixelActors(redraw: () => void, fail: () => void) {
     planes.add(mesh);
     let last = -1;
     let sector: number | undefined;
-    function animate(yaw: number, seconds: number, walking: boolean, motion: boolean) {
+    const waitRow = waitRows.indexOf(figure)
+    function animate(yaw: number, seconds: number, walking: boolean, motion: boolean, living = false) {
       sector = hallSector(yaw, sector);
       const time = motion ? seconds : 0;
       const frame = hero ? mapPose(sector, time, walking && motion) : hallIdle(figure, time);
@@ -62,6 +65,30 @@ export function createHallPixelActors(redraw: () => void, fail: () => void) {
       const floating = figure === 'echo-politesse' || figure === 'page-inachevee' || figure.startsWith('veilleur-') || figure === 'porteur-plateau';
       mesh.position.y = !motion ? 0 : walking ? .046 * Math.sin(time * Math.PI * 5) ** 2
         : floating ? .055 + .05 * Math.sin(time * 3.2) : .007 * Math.sin(time * 3);
+      // Only replace the matching three-quarter facing. Other bearings keep their map atlas.
+      if (living && motion && hero && waitRow >= 0 && !walking && (sector === 1 || sector === 7)) {
+        let atlas = maps.get(idleSheet)
+        if (!atlas) {
+          atlas = loader.load(idleSheet, () => { if (!disposed) redraw() })
+          atlas.colorSpace = SRGBColorSpace
+          maps.set(idleSheet, atlas)
+        }
+        if (atlas.image) {
+          const cycle = (time + waitRow * 2.3) % 12
+          const pose = cycle < .18 ? 1 : cycle > 4 && cycle < 5 ? 2 : cycle > 9 && cycle < 10 ? 3 : 0
+          mesh.material.map = atlas
+          mesh.scale.set(sector === 7 ? -.76 : .76, .76, 1)
+          mesh.position.y += .10 * height
+          if (last === 100 + pose) return
+          last = 100 + pose
+          const idleUv = plane.getAttribute('uv')
+          for (let i = 0; i < 4; i++) idleUv.setXY(i, (pose + i % 2) / 4, 1 - (waitRow + Math.floor(i / 2)) / 4)
+          idleUv.needsUpdate = true
+          return
+        }
+      }
+      mesh.scale.y = 1
+      mesh.material.map = texture!
       if (frame === last) return;
       last = frame;
       const uv = plane.getAttribute('uv');

@@ -130,6 +130,8 @@ export type RoomDto = {
 };
 
 export type RunDto = {
+  revision?: number;
+  ambience?: import('../../infinite-way/palace/palaceLife').PalaceView | null;
   id: string;
   playerId: string;
   seed: string;

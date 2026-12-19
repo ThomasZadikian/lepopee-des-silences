@@ -618,6 +618,17 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
+  async function resolvePalace(offerId: string, choiceId: string, requestId: string) {
+    const run = currentRun.value;
+    if (!run?.ambience || gameplayPhase.value !== 'Map' || isLoading.value) return;
+    await execute(async () => {
+      const updated = await runApi.resolvePalace(run, offerId, choiceId, requestId);
+      const live = currentRun.value;
+      if (live?.id === run.id && live.currentRoom.id === run.currentRoom.id
+        && (updated.revision ?? 0) >= (live.revision ?? 0)) currentRun.value = updated;
+    });
+  }
+
   async function useHallExitRest() {
     const run = currentRun.value;
     if (!run?.currentRoom.canUseHallExitRest || gameplayPhase.value !== 'Map' || isLoading.value) return false;
@@ -1054,6 +1065,7 @@ export const useRunStore = defineStore('run', () => {
     loadPendingReward,
     selectReward,
     openEntranceMerchant,
+    resolvePalace,
     useHallExitRest,
     claimHallTreasure,
     handleCombatCompleted,

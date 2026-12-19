@@ -35,6 +35,22 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
     }
 
     [Fact]
+    public async Task PalaceMemoryIsUniqueAcrossTraversals()
+    {
+        var profile = PlayerProfile.Create("Test Player", DateTimeOffset.UtcNow);
+        _profileRepository.Setup(r => r.GetByIdAsync(profile.Id, It.IsAny<CancellationToken>())).ReturnsAsync(profile);
+        for (var i = 0; i < 2; i++)
+        {
+            var payload = System.Text.Json.JsonSerializer.Serialize(new { PlayerId = profile.Id.Value,
+                RunId = Guid.NewGuid(), Theme = "deuil" });
+            await _handler.Handle(new ConsumeRunOutcomeCommand(Guid.NewGuid(), "PalaceMemoryIntegrationEvent",
+                "v1", DateTime.UtcNow, payload), default);
+        }
+        profile.PermanentUnlocks.Should().ContainSingle(x => x.UnlockKey == "memory.deuil.1");
+        _profileRepository.Verify(r => r.SaveAsync(profile, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnIdempotentResponse_WhenEventAlreadyProcessed()
     {
         var command = new ConsumeRunOutcomeCommand(

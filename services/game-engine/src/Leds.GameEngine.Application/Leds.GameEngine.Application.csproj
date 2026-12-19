@@ -18,4 +18,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="../../../catalog/src/Leds.Catalog.Domain/Gameplay/Palace.v2.json" LogicalName="Palace.v2.json" />
+  </ItemGroup>
 </Project>

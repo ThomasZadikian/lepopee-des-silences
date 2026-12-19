@@ -12,6 +12,7 @@ RUN dotnet restore services/game-engine/src/Leds.GameEngine.Api/Leds.GameEngine.
 
 COPY packages/shared-building-blocks/src/Leds.SharedBuildingBlocks/ packages/shared-building-blocks/src/Leds.SharedBuildingBlocks/
 COPY services/game-engine/src/ services/game-engine/src/
+COPY services/catalog/src/Leds.Catalog.Domain/Gameplay/Palace.v2.json services/catalog/src/Leds.Catalog.Domain/Gameplay/
 RUN dotnet publish services/game-engine/src/Leds.GameEngine.Api/Leds.GameEngine.Api.csproj \
     --configuration Release \
     --no-restore \

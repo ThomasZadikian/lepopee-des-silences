@@ -404,6 +404,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         foreach (var (item, origin) in hallChromaticReserves)
             run.AddRunItem(item, origin);
 
+        Palace.PalaceLife.Initialize(run, profile.PalaceMemories);
         run.CaptureRoomEntryState();
         await _runRepository.AddAsync(run, cancellationToken);
 

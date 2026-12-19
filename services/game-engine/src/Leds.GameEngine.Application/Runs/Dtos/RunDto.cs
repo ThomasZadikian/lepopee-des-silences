@@ -61,7 +61,8 @@ public sealed record RunDto(
     StoryRunOverlayDto? Story = null,
     string Mode = "Normal",
     int EnemyRoomStatBonusPercent = 0,
-    Guid? DeveloperSourceRunId = null)
+    Guid? DeveloperSourceRunId = null,
+    Palace.PalaceView? Ambience = null)
 {
     public static RunDto FromDomain(Run run)
     {
@@ -122,7 +123,8 @@ public sealed record RunDto(
             Mode: run.Mode.ToString(),
             EnemyRoomStatBonusPercent: EnemyRoomProgression.StatBonusPercent(
                 run.Mode == RunMode.Normal ? run.CurrentRoomIndex : 0),
-            DeveloperSourceRunId: DevTools.DeveloperHallTraining.SourceRunId(run));
+            DeveloperSourceRunId: DevTools.DeveloperHallTraining.SourceRunId(run),
+            Ambience: Palace.PalaceLife.Project(run));
     }
 }
 

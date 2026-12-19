@@ -121,3 +121,23 @@ de difficulté ne sont plus proposés.
 
 
 Références : [publication Catalog](../../services/catalog/src/Leds.Catalog.Infrastructure/Persistence/CatalogCampaignLawsBootstrap.cs), [tirage en traversée](../../services/game-engine/src/Leds.GameEngine.Application/PalaceLaws/AmbientPalaceLawPromulgator.cs), [météo effective](../../services/game-engine/src/Leds.GameEngine.Domain/Rooms/RoomWeather.cs).
+
+## Palais vivant V2 · branche de travail
+
+### Déclenchement
+
+StartRun initialise les nouvelles traversées normales du Hall ou du Palier. Une sauvegarde sans marqueur reste inchangée. Le fichier Catalog `services/catalog/src/Leds.Catalog.Domain/Gameplay/Palace.v2.json` est embarqué à la compilation du moteur. Pour une nouvelle version, conserver la table V2 pour les parties ouvertes. La sélection dérive de deux flux distincts de la graine. Ordinaire pèse 20, les huit autres états 10 chacun. L’intensité varie de 1 à 4.
+
+Le moteur enregistre dans les fragments de la traversée le marqueur, les décisions et les identifiants de reprise. Aucun changement de nœud, d’inventaire, de combat ou de récompense. Les interactions ne sont disponibles qu’en exploration libre. Le Palier conclut les choix du Hall sur toutes les voies. Une anomalie textuelle peut se manifester à partir de la deuxième étape. La Fête nécessite Thomas pour recevoir le pli. La marche funèbre ajoute la nuance Contrarié au Hall.
+
+### Contrat
+
+Le champ facultatif RunDto.ambience contient version, theme, name, intensity, notice, activity, nuance, offers et history. Envoyer POST /api/v2/runs/{runId}/palace/interactions avec roomId, expectedRevision, requestId (UUID), offerId et choiceId. Le serveur lit le propriétaire dans l’identité authentifiée. Instance, révision ou offre périmées entraînent un conflit. Une répétition exacte renvoie la projection courante sans réappliquer le choix. La lecture finale écrit un événement PalaceMemoryIntegrationEvent dans la boîte d’envoi. Player applique une seule fois la clé memory.{theme}.1. La prochaine traversée du même état peut rencontrer le témoin au Palier.
+
+### Intégration visuelle
+
+Les cinq atlas WebP de features/infinite-way/palace contiennent chacun 16 cellules en quatre lignes. Attente suit Le Porteur, Mina, Thomas et Mané. Les vues de trois quarts compatibles utilisent ces poses à l’arrêt. La marche et les autres orientations gardent les sprites directionnels. Habitants et veilleurs offrent huit rôles en quatre poses. Mobilier fournit les objets génériques et signes. Salles contient huit objets du Hall puis huit du Palier dans l’ordre des thèmes hors Ordinaire. Le placement provisoire évite les nœuds proches et s’efface en projection. Le panneau L’Écho reste accessible indépendamment du chargement des atlas. Le réglage de discrétion est local.
+
+### Vérification et limites
+
+Tester les suites PalaceLifeTests, ConsumeRunOutcomeCommandHandlerTests, palaceLife.test.ts et e2e/palace-life.spec.mjs. Les scénarios Chromium montent la route du jeu et les dioramas avec réponses HTTP simulées. L’échange interservices avec base réelle reste à vérifier. Les atlas sont des propositions à contrôler aux zooms et orientations extrêmes. La couche actuelle ne réalise pas les scènes filmées, les bandes sonores, les fonds de combat thématiques, la totalité des dialogues conditionnels de repos et d’après-combat, ni les patrouilles. Les anomalies sont lisibles dans le journal. Le panneau utilise une notification courante, sans file à priorités multiples. Ne pas promouvoir cette branche comme recette complète de la V2.
