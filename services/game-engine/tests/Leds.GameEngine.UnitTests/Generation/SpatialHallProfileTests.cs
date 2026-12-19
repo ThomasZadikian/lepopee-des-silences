@@ -7,7 +7,7 @@ namespace Leds.GameEngine.UnitTests.Generation;
 public sealed class SpatialHallProfileTests
 {
     [Fact]
-    public void Embedded_Hall_profile_has_the_client_dimensions_and_eight_mutually_accessible_landmarks()
+    public void Embedded_Hall_profile_has_the_client_dimensions_and_mutually_accessible_authored_landmarks()
     {
         var profile = SpatialHallProfile.Load();
         profile.Key.Should().Be("hall.spatial.1");
@@ -20,10 +20,15 @@ public sealed class SpatialHallProfileTests
         profile.Entry.Should().Be(new SpatialCell(48, 75));
 
         var sites = profile.Anchors.Values.Prepend(profile.Entry).ToArray();
-        sites.Should().HaveCount(8);
+        profile.Anchors.Keys.Should().BeEquivalentTo("merchant", "west-gallery", "east-gallery",
+            "register", "gate-post", "threshold", "servant", "console", "campfire", "watcher");
+        sites.Should().OnlyHaveUniqueItems();
         profile.Anchors["servant"].Should().Be(new SpatialCell(33, 62));
         profile.Anchors["console"].Should().Be(new SpatialCell(65, 28));
         profile.Anchors["watcher"].Should().Be(new SpatialCell(60, 38));
+        profile.Anchors["campfire"].Should().Be(new SpatialCell(21, 44));
+        profile.Anchors["register"].Should().Be(new SpatialCell(20, 27));
+        profile.Anchors["gate-post"].Should().Be(new SpatialCell(48, 24));
         foreach (var first in sites)
         foreach (var last in sites)
         {

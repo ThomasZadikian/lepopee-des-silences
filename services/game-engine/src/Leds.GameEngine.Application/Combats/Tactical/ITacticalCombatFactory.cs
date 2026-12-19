@@ -27,4 +27,8 @@ public interface ITacticalCombatFactory
         NodeId encounterId,
         Run run,
         DateTime createdAtUtc);
+
+    /// <summary>Deploys the non-fleeable scripted Hall duel without selecting a graph exit.</summary>
+    TacticalCombat CreateSpatialHallHimlit(
+        CombatId combatId, CombatRoster roster, Room room, NodeId encounterId, Run run, DateTime createdAtUtc);
 }

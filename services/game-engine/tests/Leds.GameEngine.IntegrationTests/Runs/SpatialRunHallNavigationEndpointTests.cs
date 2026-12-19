@@ -162,7 +162,8 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
         foyer.LastReachedCell.Should().Be(new SpatialCell(48, 75));
     }
 
-    internal static WebApplicationFactory<Program> HallHost(GameEngineApiFactory factory, bool publishWatcher = false, bool defaultToSpatial = false) =>
+    internal static WebApplicationFactory<Program> HallHost(GameEngineApiFactory factory, bool publishWatcher = false, bool defaultToSpatial = false,
+        bool fourParty = false) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -189,11 +190,12 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
                 [
                     new("character.player.self", "Protagonist", "adaptive", "memoire"),
                     new("character.mina", "Companion", "support", "folie"),
-                    new("character.thomas", "Companion", "tank", "silence")
+                    new("character.thomas", "Companion", "tank", "silence"),
+                    new("character.mane", "Companion", "glass-cannon", "rupture")
                 ]
                 });
                 services.RemoveAll<IPlayerRunSnapshotGateway>();
-                services.AddSingleton<IPlayerRunSnapshotGateway>(new HallSpatialTestParty());
+                services.AddSingleton<IPlayerRunSnapshotGateway>(new HallSpatialTestParty(fourParty));
             });
         });
 
@@ -224,11 +226,12 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
         return (await response.Content.ReadFromJsonAsync<SpatialPreviewView>())!;
     }
 
-    private sealed class HallSpatialTestParty : IPlayerRunSnapshotGateway
+    private sealed class HallSpatialTestParty(bool fourParty) : IPlayerRunSnapshotGateway
     {
         public Task<PlayerRunSnapshot> GetRunSnapshotAsync(Guid playerId, CancellationToken cancellationToken) =>
             Task.FromResult(new PlayerRunSnapshot(playerId, "Équipe d’intégration", [
                 Member(playerId, "character.player.self", "Le Porteur", 112),
+                .. (fourParty ? new[] { Member(Guid.NewGuid(), "character.mane", "Mané", 95) } : []),
                 Member(Guid.NewGuid(), "character.mina", "Mina", 78),
                 Member(Guid.NewGuid(), "character.thomas", "Thomas", 93),
             ]));

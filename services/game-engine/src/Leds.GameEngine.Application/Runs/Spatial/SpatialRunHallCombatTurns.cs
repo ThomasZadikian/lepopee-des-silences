@@ -7,6 +7,7 @@ using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Domain.Runs.Spatial;
@@ -34,26 +35,38 @@ public sealed record SpatialHallTurnResult(SpatialHallTurnStatus Status, Spatial
     public IReadOnlyList<TacticalCombatEventDto> Events => EventBatch ?? [];
 }
 
-/// <summary>Internal shared-rule adapter for one Hall encounter. Legacy graph routes never reach this adapter.</summary>
+/// <summary>Internal shared-rule adapter for server-selected spatial sites. Legacy graph routes never reach it.</summary>
 public sealed class SpatialRunHallCombatTurns(ISpatialRunCombatTransaction transactions, IRunRepository runs,
     UseTacticalSkillCommandHandler useSkill, EndTacticalTurnCommandHandler endTurn, FleeSideBattleCommandHandler flee, MoveSideBattleRankCommandHandler move)
 {
-    private static readonly Leds.GameEngine.Domain.Nodes.NodeId Site = SpatialRunHallCombatStart.WatcherSiteId;
+    private static readonly NodeId WatcherSite = SpatialRunHallCombatStart.WatcherSiteId;
 
-    public async Task<SpatialHallBattleView?> ReadAsync(SpatialRunScope scope, Guid? combatId, CancellationToken ct)
+    public Task<SpatialHallBattleView?> ReadAsync(SpatialRunScope scope, Guid? combatId, CancellationToken ct) =>
+        ReadSiteAsync(scope, WatcherSite, combatId, ct);
+
+    public Task<SpatialHallBattleView?> ReadHimlitAsync(SpatialRunScope scope, Guid? combatId, CancellationToken ct) =>
+        ReadSiteAsync(scope, SpatialRunHallHimlitStart.HimlitSiteId, combatId, ct);
+
+    private async Task<SpatialHallBattleView?> ReadSiteAsync(SpatialRunScope scope, NodeId site, Guid? combatId, CancellationToken ct)
     {
         var reading = await transactions.ExecuteAsync(scope, (run, _, _) =>
         {
-            var id = run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, Site)?.CombatId.Value;
+            var id = run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, site)?.CombatId.Value;
             return Task.FromResult(new BattleReading(id is { } known && (combatId is null || combatId == known)
-                ? View(run, known) : null));
+                ? View(run, site, known) : null));
         }, ct);
         return reading?.View;
     }
 
     private sealed record BattleReading(SpatialHallBattleView? View);
 
-    public async Task<SpatialHallTurnResult> PlayAsync(SpatialRunScope scope, SpatialHallTurnOrder order,
+    public Task<SpatialHallTurnResult> PlayAsync(SpatialRunScope scope, SpatialHallTurnOrder order, CancellationToken ct) =>
+        PlayAtSiteAsync(scope, WatcherSite, order, ct);
+
+    public Task<SpatialHallTurnResult> PlayHimlitAsync(SpatialRunScope scope, SpatialHallTurnOrder order, CancellationToken ct) =>
+        PlayAtSiteAsync(scope, SpatialRunHallHimlitStart.HimlitSiteId, order, ct);
+
+    private async Task<SpatialHallTurnResult> PlayAtSiteAsync(SpatialRunScope scope, NodeId site, SpatialHallTurnOrder order,
         CancellationToken ct)
     {
         if (order.RequestId == Guid.Empty || order.CombatId == Guid.Empty || order.ActingCombatantId == Guid.Empty
@@ -67,29 +80,29 @@ public sealed class SpatialRunHallCombatTurns(ISpatialRunCombatTransaction trans
                     || order.ConfirmVitalitySacrifice || order.ChosenRegister is not null))
             return new(SpatialHallTurnStatus.BadRequest);
 
-        return await transactions.ExecuteAsync(scope, (run, _, token) => PlayLocked(run, order, token), ct)
+        return await transactions.ExecuteAsync(scope, (run, _, token) => PlayLocked(run, site, order, token), ct)
             ?? new(SpatialHallTurnStatus.NotFound);
     }
 
-    private async Task<SpatialHallTurnResult> PlayLocked(Run run, SpatialHallTurnOrder order, CancellationToken ct)
+    private async Task<SpatialHallTurnResult> PlayLocked(Run run, NodeId site, SpatialHallTurnOrder order, CancellationToken ct)
     {
-        var start = run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, Site);
+        var start = run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, site);
         if (start?.CombatId.Value != order.CombatId)
             return new(SpatialHallTurnStatus.NotFound);
         var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(order)));
         if (start.RequestId == order.RequestId) return new(SpatialHallTurnStatus.DuplicatePayload);
-        if (run.GetSpatialHallTurnFingerprint(Site, order.RequestId) is { } recorded)
-            return recorded == fingerprint ? new(SpatialHallTurnStatus.Replayed, View(run, order.CombatId))
+        if (run.GetSpatialHallTurnFingerprint(site, order.RequestId) is { } recorded)
+            return recorded == fingerprint ? new(SpatialHallTurnStatus.Replayed, View(run, site, order.CombatId))
                 : new(SpatialHallTurnStatus.DuplicatePayload);
         if (run.Revision != order.ExpectedRunRevision)
-            return new(SpatialHallTurnStatus.StaleRun, View(run, order.CombatId));
-        if (Active(run, order.CombatId) is not { } combat)
-            return new(SpatialHallTurnStatus.BattleNotActive, View(run, order.CombatId));
+            return new(SpatialHallTurnStatus.StaleRun, View(run, site, order.CombatId));
+        if (RecoverBattle(run, site, order.CombatId) is not { Status: CombatStatus.Active } combat)
+            return new(SpatialHallTurnStatus.BattleNotActive, View(run, site, order.CombatId));
         if (combat.ActiveCombatantId != order.ActingCombatantId
             || !combat.Allies.Any(ally => ally.Id.Value == order.ActingCombatantId && !ally.IsDefeated))
             return new(SpatialHallTurnStatus.WrongActor);
 
-        run.RecordSpatialHallTurn(Site, combat.Id, order.RequestId, fingerprint);
+        run.RecordSpatialHallTurn(site, combat.Id, order.RequestId, fingerprint);
         RewardOffer? reward = null;
         IReadOnlyCollection<CombatLogEntryDto> logs;
         IReadOnlyList<TacticalCombatEventDto> events = [];
@@ -117,20 +130,22 @@ public sealed class SpatialRunHallCombatTurns(ISpatialRunCombatTransaction trans
 
         if (reward is null) await runs.UpdateAsync(run, ct);
         else await runs.UpdateWithRewardAsync(run, reward, ct);
-        return new(SpatialHallTurnStatus.Applied, View(run, order.CombatId, combat), logs, events);
+        return new(SpatialHallTurnStatus.Applied, View(run, site, order.CombatId, combat), logs, events);
     }
 
-    private static Battle? Active(Run run, Guid combatId) =>
+    private static Battle? RecoverBattle(Run run, NodeId site, Guid combatId) =>
         run.Status == RunStatus.Active && !run.HasPendingRewardOffer && run.ActiveCombatId?.Value == combatId
-        && run.ActiveTacticalCombat is { Status: CombatStatus.Active } combat
-        && combat.Id.Value == combatId && combat.RoomId == run.CurrentRoomId && combat.NodeId == Site
-        && run.GetSpatialHallEncounterState(run.CurrentRoomId, Site) == SpatialHallEncounterState.Active
+        && run.ActiveTacticalCombat is { } combat
+        && (combat.Status == CombatStatus.Active || (site == SpatialRunHallHimlitStart.HimlitSiteId && combat.Status == CombatStatus.ScriptedDefeat))
+        && combat.Id.Value == combatId && combat.RoomId == run.CurrentRoomId && combat.NodeId == site
+        && run.GetSpatialHallEncounterState(run.CurrentRoomId, site) == SpatialHallEncounterState.Active
             ? combat : null;
 
-    private static SpatialHallBattleView View(Run run, Guid combatId, Battle? executed = null)
+    private static SpatialHallBattleView View(Run run, NodeId site, Guid combatId, Battle? executed = null)
     {
-        var combat = executed ?? Active(run, combatId);
-        return new(combatId, run.Revision, run.GetSpatialHallEncounterState(run.CurrentRoomId, Site),
+        var combat = executed ?? RecoverBattle(run, site, combatId);
+        return new(combatId, run.Revision, combat?.Status == CombatStatus.ScriptedDefeat
+            ? SpatialHallEncounterState.ScriptedDefeat : run.GetSpatialHallEncounterState(run.CurrentRoomId, site),
             run.PendingRewardOfferId?.Value, RunDto.FromDomain(run),
             combat is null ? null : TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run));
     }

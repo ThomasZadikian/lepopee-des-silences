@@ -1,5 +1,6 @@
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
@@ -18,20 +19,36 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
         Room room,
         NodeId nodeId,
         Run run,
-        DateTime createdAtUtc) => CreateCore(combatId, roster, room, nodeId, run, createdAtUtc, spatial: false);
+        DateTime createdAtUtc) => CreateCore(combatId, roster, room, nodeId, run, createdAtUtc, authoredSpatialEvent: null);
 
     public TacticalCombat CreateSpatialOrdinary(CombatId combatId, CombatRoster roster, Room room,
         NodeId encounterId, Run run, DateTime createdAtUtc)
     {
+        EnsureSpatialRoom(room, encounterId, run);
+        return CreateCore(combatId, roster, room, encounterId, run, createdAtUtc, NodeEventType.Combat);
+    }
+
+    public TacticalCombat CreateSpatialHallHimlit(CombatId combatId, CombatRoster roster, Room room,
+        NodeId encounterId, Run run, DateTime createdAtUtc)
+    {
+        EnsureSpatialRoom(room, encounterId, run);
+        ArgumentNullException.ThrowIfNull(roster);
+        if (!room.IsEntranceHall || roster.Enemies.Count != 1 || !TacticalCombat.IsHallHimlit(roster.Enemies.Single()))
+            throw new DomainException("Le duel spatial exige Him’Lit seul à la porte du Hall.");
+        return CreateCore(combatId, roster, room, encounterId, run, createdAtUtc, NodeEventType.RoomBoss);
+    }
+
+    private static void EnsureSpatialRoom(Room room, NodeId encounterId, Run run)
+    {
+        ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(run);
         if (run.ExplorationMode != ExplorationMode.Spatial || room.Id != run.CurrentRoomId
             || encounterId.Value == Guid.Empty)
-            throw new Leds.GameEngine.Domain.Common.DomainException("Le combat spatial doit appartenir à la pièce active.");
-        return CreateCore(combatId, roster, room, encounterId, run, createdAtUtc, spatial: true);
+            throw new DomainException("Le combat spatial doit appartenir à la pièce active.");
     }
 
     private static TacticalCombat CreateCore(CombatId combatId, CombatRoster roster, Room room, NodeId nodeId,
-        Run run, DateTime createdAtUtc, bool spatial)
+        Run run, DateTime createdAtUtc, NodeEventType? authoredSpatialEvent)
     {
         ArgumentNullException.ThrowIfNull(roster);
         ArgumentNullException.ThrowIfNull(room);
@@ -76,7 +93,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
         var porteurTalents = HeroTalentTrees.CounterGuardFor(
             run.PlayerSnapshot?.Characters.FirstOrDefault()?.TalentKeys ?? []);
 
-        var eventType = spatial ? NodeEventType.Combat : CampaignCombatEvent.Normalize(room.GetNode(nodeId).EventType);
+        var eventType = authoredSpatialEvent ?? CampaignCombatEvent.Normalize(room.GetNode(nodeId).EventType);
         var memory = run.MemoryFragments;
         var normalRun = run.Mode == RunMode.Normal;
         return TacticalCombat.Create(

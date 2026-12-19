@@ -8,4 +8,5 @@ public enum SpatialHallEncounterState
     Won,
     Fled,
     Defeated,
+    ScriptedDefeat,
 }

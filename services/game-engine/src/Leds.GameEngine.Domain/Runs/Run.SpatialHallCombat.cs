@@ -57,7 +57,7 @@ public sealed partial class Run
     {
         EnsureSpatialHallCombatRoom();
         if (_activeTacticalCombat is not { } combat || ActiveCombatId != combat.Id
-            || combat.RunId != Id || combat.RoomId != CurrentRoomId
+            || combat.RunId != Id || combat.RoomId != CurrentRoomId || combat.Enemies.Any(TacticalCombat.IsHallHimlit)
             || !_memoryFragments.Remove(SpatialHallActiveReceipt(combat)))
             throw new DomainException("Le combat actif n’est pas lié à cette rencontre spatiale.");
         _memoryFragments.Add(SpatialHallSitePrefix(combat.RoomId, combat.NodeId) + outcome);

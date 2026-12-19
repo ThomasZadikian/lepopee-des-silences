@@ -12,7 +12,10 @@ internal sealed class SpatialHallPreviewLayout : ISpatialHallPreviewLayout
             profile.Anchors.TryGetValue("servant", out var servant) ? new(servant, 1.25) : null,
             profile.Anchors.TryGetValue("console", out var console) ? new(console, .75) : null,
             profile.Anchors.TryGetValue("watcher", out var watcher) ? new(watcher, 1.25) : null,
-            profile.Anchors.TryGetValue("campfire", out var fire) ? new(fire, 1.25) : null);
+            profile.Anchors.TryGetValue("campfire", out var fire) ? new(fire, 1.25) : null,
+            profile.Anchors.TryGetValue("register", out var register) ? new(register, 1.25) : null,
+            profile.Anchors.TryGetValue("gate-post", out var post) ? new(post, 1.25) : null,
+            profile.Anchors.TryGetValue("threshold", out var threshold) ? new(threshold, 1.25) : null);
     }
 
     public SpatialPreviewLayout Hall { get; }

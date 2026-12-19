@@ -239,6 +239,30 @@ cinématique de repos existante se joue après une nouvelle validation,
 pas sur un rejeu, et respecte la préférence de mouvement. Quitter la
 cinématique laisse le groupe à la même place.
 
+## Lot 10 : préparer la sortie, sans quitter le Hall
+
+Le registre, le poste et le grand escalier ont trois points d’approche
+distincts. Le moteur vérifie l’arrivée, la portée, la ligne de vue, la salle
+et les révisions pour chacune des décisions. Signer réserve la voie du
+laissez-passer ; le présenter au poste enregistre l’autorisation. Le
+laissez-passer appartient à cette traversée, pas à la besace ni au compte.
+Les deux reçus persistent et une répétition n’accorde aucune nouvelle
+autorisation. Le trajet court ne passe ni par le Veilleur ni par le feu.
+
+L’autorisation au poste ne vaut ni rencontre gagnée ni changement de pièce.
+Le seuil peut préparer le vrai duel scripté de Him’Lit : quatre héros
+agissent, puis la Réécriture laisse le groupe à un PV et ne donne aucun
+butin. Le combat, toujours rattaché à la porte, reste lisible après
+reconnexion jusqu’à l’acquittement de sa conclusion. Ni un combat ordinaire
+ni une ancienne route du graphe ne peuvent le remplacer.
+
+Ces étapes sont internes au moteur : la sortie n’est pas encore affichée
+comme franchissable. Le défi alternatif du poste et l’acquittement de
+l’outro doivent être connectés sans contourner l’autorité du seuil. Une
+transition atomique ne sera exposée qu’avec un Palier dans lequel on peut
+vraiment continuer et reprendre la partie ; reconnaître son nom dans une
+réponse API ne suffit pas.
+
 ## Suite et règles à préserver
 
 1. **Profil de salle et autorité.** Extraire les empreintes fixes vers un profil

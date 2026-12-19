@@ -16,7 +16,7 @@ public sealed record SpatialHallStartOrder(
 public enum SpatialHallStartStatus
 {
     Started, Replayed, NotFound, BadRequest, Busy, StaleRun, StaleMovement, StaleGeometry,
-    NotArrived, OutOfRange, Obscured, EncounterUnavailable, DuplicatePayload,
+    NotArrived, OutOfRange, Obscured, EncounterUnavailable, DuplicatePayload, ClearanceRequired,
 }
 
 public sealed record SpatialHallStartView(
