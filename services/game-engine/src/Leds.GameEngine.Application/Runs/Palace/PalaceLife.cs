@@ -8,9 +8,9 @@ using MediatR;
 namespace Leds.GameEngine.Application.Runs.Palace;
 
 public sealed record PalaceChoice(string Id, string Label);
-public sealed record PalaceOffer(string Id, string Title, PalaceChoice[] Choices);
+public sealed record PalaceOffer(string Id, string Title, PalaceChoice[] Choices, string? Hint = null);
 public sealed record PalaceView(int Version, string Theme, string Name, int Intensity, string Notice,
-    string Activity, string? Nuance, PalaceOffer[] Offers, string[] History, string[] Traces, string? NextStep = null);
+    string Activity, string? Nuance, PalaceOffer[] Offers, string[] History, string[] Traces, string? NextStep = null, string? LastInteraction = null);
 public sealed record PalaceDefinition(string Id, string Name, int Weight, string Notice, string Hall,
     string Palier, string Thread, string Accept, string Callback, string Anomaly, string Scene, string[]? Exchange = null, string[]? LandingExchange = null);
 
@@ -85,7 +85,7 @@ public static class PalaceLife
         var offers = new List<PalaceOffer>();
         void Offer(string key, string title, params PalaceChoice[] options)
         {
-            if (free && !Done(key)) offers.Add(new(key, title, options));
+            if (free && !Done(key)) offers.Add(new(key, title, options, PalaceGuidance.ExplainOffer(key, e.Id)));
         }
         bool flowers = e.Id == "deuil", party = e.Id == "fete";
         var traces = new List<string>();
@@ -152,14 +152,13 @@ public static class PalaceLife
             "music.march" => "Les invités s’immobilisent.", "anomaly.see" => $"{e.Anomaly} — {e.Scene}.",
             "anomaly.pass" => "Vous avez poursuivi votre chemin.", _ => ""
         };
-        // A projected reminder, not a second quest state. The accepted choice survives a reload.
-        var nextStep = e.Id == "bienveillant" && Did("start.accept") && !Did("end.read")
-            ? hall ? "Ruban confié. Poursuis jusqu’au Palier, puis rouvre L’Écho du Palais."
-                : "Le ruban a servi à la reliure. Choisis « Lire le registre » pour conclure."
-            : null;
+        var visibleOffers = offers.Any(o => o.Id == "vision")
+            ? offers.Where(o => o.Id == "vision").ToArray() : offers.ToArray();
         return new(2, e.Id, e.Name, level, e.Notice, hall ? e.Hall : e.Palier,
-            hall && Did("music.march") ? "Contrarié" : null, offers.Any(o => o.Id == "vision") ? offers.Where(o => o.Id == "vision").ToArray() : offers.ToArray(),
-            facts.Select(Describe).Where(t => t.Length > 0).ToArray(), traces.ToArray(), nextStep);
+            hall && Did("music.march") ? "Contrarié" : null, visibleOffers,
+            facts.Select(Describe).Where(t => t.Length > 0).ToArray(), traces.ToArray(),
+            PalaceGuidance.Next(e.Id, hall, facts, visibleOffers),
+            PalaceGuidance.After(facts.LastOrDefault(), witness));
     }
 }
 

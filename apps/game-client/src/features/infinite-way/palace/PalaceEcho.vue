@@ -131,7 +131,10 @@ watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
           <div><h2>{{ view.name }}<small v-if="view.nuance"> · {{ view.nuance }}</small></h2>
           <p>{{ view.activity }}.</p></div>
         </div>
-        <p v-if="view.nextStep && !view.traces?.includes('anomaly')" class="echo-next-step" role="status">
+        <p v-if="view.lastInteraction" class="echo-last-interaction" :role="view.nextStep ? undefined : 'status'">
+          <strong>Dernier choix</strong><span>{{ view.lastInteraction }}</span>
+        </p>
+        <p v-if="view.nextStep" class="echo-next-step" role="status">
           <strong>Suite du récit</strong><span>{{ view.nextStep }}</span>
         </p>
         <div class="cast" aria-hidden="true">
@@ -144,6 +147,7 @@ watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
         <h3 v-if="view.offers.length">À découvrir</h3>
         <section v-for="offer in view.offers" :key="offer.id">
           <p>{{ offer.title }}</p>
+          <p v-if="offer.hint" class="echo-offer-hint">{{ offer.hint }}</p>
           <button v-for="choice in offer.choices" :key="choice.id" type="button"
             :disabled="loading || blocked" @click="decide(offer.id, choice.id)">{{ choice.label }}</button>
         </section>
@@ -180,9 +184,11 @@ watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
 header,.state,.cast { display:flex; align-items:center; gap:1rem }
 header { justify-content:space-between; letter-spacing:.16em; font-size:.75rem; color:#ddc397 }
 .state { margin:1rem 0 }
-.echo-next-step { display:grid; gap:.18rem; padding:.45rem .7rem; border-inline-start:1px solid #a68b60;
+.echo-next-step,.echo-last-interaction { display:grid; gap:.18rem; padding:.45rem .7rem; border-inline-start:1px solid #a68b60;
   color:#f2e7d4; background:linear-gradient(90deg,#2c2633,#1b1a27); font-size:.86rem }
-.echo-next-step strong { font:650 .61rem/1.2 system-ui; letter-spacing:.13em; text-transform:uppercase; color:#e4c695 }
+.echo-last-interaction { background:linear-gradient(90deg,#201d2b,#1a1924); border-inline-start-color:#77708b }
+.echo-offer-hint { color:#d5c7b5; font-size:.8rem }
+.echo-next-step strong,.echo-last-interaction strong { font:650 .61rem/1.2 system-ui; letter-spacing:.13em; text-transform:uppercase; color:#e4c695 }
 .cast { justify-content:center; gap:0; border-bottom:1px solid #826e5377; padding-bottom:.5rem }
 .sprite { flex:none; width:4.7rem; aspect-ratio:1; background-size:400% 400%; background-repeat:no-repeat }
 .object { background-image:url('./mobilier.webp') }

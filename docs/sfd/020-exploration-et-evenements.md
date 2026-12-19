@@ -132,7 +132,7 @@ Le moteur enregistre dans les fragments de la traversée le marqueur, les décis
 
 ### Contrat
 
-Le champ facultatif RunDto.ambience contient version, theme, name, intensity, notice, activity, nuance, traces, offers, history et éventuellement nextStep. Envoyer POST /api/v2/runs/{runId}/palace/interactions avec roomId, expectedRevision, requestId (UUID), offerId et choiceId. Le serveur lit le propriétaire dans l’identité authentifiée. Instance, révision ou offre périmées entraînent un conflit. Une répétition exacte renvoie la projection courante sans réappliquer le choix. La lecture finale écrit un événement PalaceMemoryIntegrationEvent dans la boîte d’envoi. Player applique une seule fois la clé memory.{theme}.1. La prochaine traversée du même état peut rencontrer le témoin au Palier.
+Le champ facultatif RunDto.ambience contient version, theme, name, intensity, notice, activity, nuance, traces, offers, history et éventuellement nextStep et lastInteraction. Chaque offre peut exposer un hint contextuel sur son objectif. Envoyer POST /api/v2/runs/{runId}/palace/interactions avec roomId, expectedRevision, requestId (UUID), offerId et choiceId. Le serveur lit le propriétaire dans l’identité authentifiée. Instance, révision ou offre périmées entraînent un conflit. Une répétition exacte renvoie la projection courante sans réappliquer le choix. La lecture finale écrit un événement PalaceMemoryIntegrationEvent dans la boîte d’envoi. Player applique une seule fois la clé memory.{theme}.1. La prochaine traversée du même état peut rencontrer le témoin au Palier.
 
 ### Intégration visuelle
 
@@ -144,7 +144,25 @@ Les domestiques, serveuses, invités, invitées et messagers disposent de poses 
 
 ### Écho et mémoire
 
-Les offres et traces viennent du moteur. Le fil Bienveillant indique le Palier une fois le ruban confié, puis invite à lire le registre. Le rappel disparaît après la lecture ; le ruban n’est ni ajouté à la besace ni consommé. Les échanges de repos tiennent compte de la situation avant les soins. La résolution du combat alimente les traces de victoire. Les visions s’ouvrent dans L’Écho et peuvent être passées. La reprise dépend de la projection serveur. Les notifications ont trois places avec priorité et délai de répétition. La discrétion et le volume restent locaux. Les motifs Web Audio sont synthétisés et démarrent à volume nul. Les actions textuelles restent disponibles sans WebGL.
+Les offres et traces viennent du moteur. Les neuf fils indiquent la prochaine action à partir des offres et choix confirmés. Un choix autonome ou une conclusion indique que l’on peut reprendre le parcours ; sa confirmation ne masque pas un récit encore ouvert. Une vision active prend la priorité sur le fil jusqu’au retour. Le guidage est recomposé après rechargement sans autre état à persister. Ces interactions racontent des scènes et peuvent laisser un souvenir de compte, sans gains d’inventaire ni passage obligatoire. Les échanges de repos tiennent compte de la situation avant les soins. La résolution du combat alimente les traces de victoire. Les visions s’ouvrent dans L’Écho et peuvent être passées. La reprise dépend de la projection serveur. Les notifications ont trois places avec priorité et délai de répétition. La discrétion et le volume restent locaux. Les motifs Web Audio sont synthétisés et démarrent à volume nul. Les actions textuelles restent disponibles sans WebGL.
+
+### Récits et anomalies par état
+
+Chaque état a son propre récit et sa propre anomalie, mais réutilise le même système d’offres, de visions et de souvenirs. Sauf les branches particulières du Deuil et de la Fête, le récit accepté dans le Hall se conclut en lisant le registre au Palier. Les anomalies sont facultatives et ne sont pas garanties à chaque traversée. Les conversations, le feu, la musique et le buffet sont des moments de récit ou d’ambiance, pas des objectifs de progression.
+
+| État | Récit du Hall | Anomalie possible |
+| --- | --- | --- |
+| Ordinaire | Le service du matin | La pendule sans aiguilles |
+| Deuil | Les fleurs blanches | Le cinquième convive |
+| Fête | L’invitation | Le bal des absents |
+| Mélancolique | La note perdue | Le reflet en retard |
+| Hostile | La protestation | Le tribunal vide |
+| Assoupi | La ronde | Le souffle des rideaux |
+| Curieux | Le portrait | La marge attentive |
+| Bienveillant | Le ruban prêté | La main invisible |
+| Oublié | La cote absente | L’étagère manquante |
+
+**Deuil** : les lys peuvent être déposés au Hall ou au Palier, avant de lire le registre au Palier. **Fête** : l’invitation peut être ouverte tout de suite ou rester scellée, avec une possibilité supplémentaire au feu sous conditions. Ces branches modifient la scène ou le rappel au registre, pas l’accès au Palier.
 
 ### Recette
 

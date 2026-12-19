@@ -131,6 +131,74 @@ public sealed class PalaceLifeTests
         Assert.DoesNotContain(resolved.Offers, offer => offer.Id == "end");
     }
 
+    [Theory]
+    [InlineData("ordinaire")]
+    [InlineData("deuil")]
+    [InlineData("fete")]
+    [InlineData("melancolique")]
+    [InlineData("hostile")]
+    [InlineData("assoupi")]
+    [InlineData("curieux")]
+    [InlineData("bienveillant")]
+    [InlineData("oublie")]
+    public void EveryAcceptedThreadShowsTheNextConcreteAction(string theme)
+    {
+        Assert.Null(View(theme, ["start.decline"]).NextStep);
+        Assert.Contains("Palier", View(theme, ["start.accept"]).NextStep);
+        var landing = View(theme, ["start.accept"], false);
+        Assert.Contains(theme == "deuil" ? "Déposer les lys" : "Lire le registre", landing.NextStep);
+        Assert.Null(View(theme, ["start.accept", "end.read"], false).NextStep);
+    }
+
+    [Fact]
+    public void SpecialBranchesAndVisionsPointToActionsActuallyAvailable()
+    {
+        Assert.Contains("Déposer les lys", View("deuil", ["start.accept"]).NextStep);
+        Assert.Contains("Palier", View("deuil", ["start.accept", "seat.keep"]).NextStep);
+        Assert.Contains("Lire le registre", View("deuil", ["start.accept", "late.leave"], false).NextStep);
+        Assert.Contains("Lire le registre", View("fete", ["start.open"], false).NextStep);
+        var scene = View("deuil", ["start.accept", "anomaly.see"]);
+        Assert.Contains("Revenir au Palais", scene.NextStep);
+        Assert.Contains("Passer la scène", scene.NextStep);
+        Assert.Contains("Déposer les lys", View("deuil", ["start.accept", "anomaly.see", "vision.finish"]).NextStep);
+    }
+
+    [Theory]
+    [InlineData("start.ask")]
+    [InlineData("start.decline")]
+    [InlineData("hallTalk.listen")]
+    [InlineData("hallTalk.pass")]
+    [InlineData("landingTalk.listen")]
+    [InlineData("landingTalk.pass")]
+    [InlineData("fire.listen")]
+    [InlineData("fire.pass")]
+    [InlineData("buffet.taste")]
+    [InlineData("buffet.pass")]
+    [InlineData("music.waltz")]
+    [InlineData("music.march")]
+    [InlineData("anomaly.pass")]
+    [InlineData("vision.finish")]
+    [InlineData("vision.skip")]
+    [InlineData("end.read")]
+    [InlineData("witness.remember")]
+    [InlineData("witness.pass")]
+    public void StandaloneChoicesAndConclusionsHaveExplicitFeedback(string choice)
+    {
+        Assert.False(string.IsNullOrWhiteSpace(View("ordinaire", [choice]).LastInteraction));
+    }
+
+    [Fact]
+    public void EventHintsExplainOfferedChoicesWithoutChangingThem()
+    {
+        var festival = View("fete", ["start.accept"], thomas: true);
+        Assert.All(festival.Offers, offer => Assert.False(string.IsNullOrWhiteSpace(offer.Hint)));
+        var end = Assert.Single(View("fete", ["start.open"], false).Offers, offer => offer.Id == "end");
+        Assert.Contains("conclure", end.Hint);
+        Assert.Equal("read", Assert.Single(end.Choices).Id);
+        Assert.Contains("vision", Assert.Single(View("fete", ["start.accept", "anomaly.see"]).Offers).Id);
+        Assert.Null(View("fete", []).LastInteraction);
+    }
+
     [Fact]
     public async Task ServerValidatesOwnershipRevisionAndReplayAfterStorage()
     {
