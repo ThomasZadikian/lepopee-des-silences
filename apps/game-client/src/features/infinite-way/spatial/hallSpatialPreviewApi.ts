@@ -1,10 +1,13 @@
 import hallProfile from '../../../assets/hall-diorama/hall.spatial.1.json';
 import { gameEngineApi } from '../../../shared/api/gameEngineApi';
+import { HttpError } from '../../../shared/api/httpClient';
 import { playerApi } from '../../../shared/api/playerApi';
 import { getAuthenticatedSession, restoreAuthenticatedSession } from '../../account/authSession';
 import type { HallSpatialPoint } from './hallSpatialNavigation';
 import { HALL_ROOM_KEY } from '../hallDecor';
-import { unwrapRunResponse, type RunPartyMemberDto, type RunResponse } from '../../runs/types/runTypes';
+import { unwrapRunResponse, type RunDto, type RunPartyMemberDto, type RunResponse } from '../../runs/types/runTypes';
+import type { CombatLogEntryDto, SideCombatRank, TacticalCombatEventDto, TacticalCombatRuntimeDto } from '../../combat/types/combatContracts';
+import { unwrapRewardOffer, type PendingRewardOfferResponse, type RewardOfferDto } from '../../rewards/types/rewardTypes';
 import { isHallBroochStage, type HallBroochAction, type HallBroochStage } from './hallSpatialBrooch';
 
 export type HallSpatialCell = Readonly<{ column: number; row: number }>;
@@ -29,6 +32,7 @@ export type HallSpatialRunInfo = Readonly<{
   roomName: string | null;
   party: readonly RunPartyMemberDto[];
   lit: boolean;
+  run: RunDto;
 }>;
 
 export type HallSpatialEncounterPreview = Readonly<{
@@ -37,8 +41,32 @@ export type HallSpatialEncounterPreview = Readonly<{
   displayName: string;
   approachCell: HallSpatialCell;
   range: number;
-  enabled: false;
+  enabled: boolean;
+  encounterState?: string;
 }>;
+
+export type HallSpatialBattleView = Readonly<{
+  combatId: string;
+  runRevision: number;
+  encounterState: string;
+  pendingRewardOfferId: string | null;
+  run: RunDto;
+  combat: TacticalCombatRuntimeDto | null;
+}>;
+type HallSpatialStartView = Readonly<{
+  combatId: string; runRevision: number; encounterState: string; openingEvents: TacticalCombatEventDto[];
+}>;
+export type HallSpatialBattleAction =
+  | { action: 'Skill'; skillKey: string; targetCombatantId: string; confirmVitalitySacrifice: boolean; chosenRegister?: string }
+  | { action: 'Move'; rank: SideCombatRank }
+  | { action: 'EndTurn' | 'Flee' };
+export type HallSpatialBattleTurn = Readonly<{
+  status: 'Applied' | 'Replayed';
+  view: HallSpatialBattleView;
+  events: TacticalCombatEventDto[];
+  logs: CombatLogEntryDto[];
+}>;
+type HallSpatialRewardSelection = Readonly<{ run: RunDto; offer: RewardOfferDto | null; offerId: string; choiceId: string; groundItemId?: string | null }>;
 
 export type HallSpatialIntent =
   | { target: HallSpatialCell; stopMovementId?: never }
@@ -150,18 +178,12 @@ export function createHallSpatialPreviewApi(runId?: string) {
     return runRoute(activeRun);
   }
 
-  async function loadRun(id: string): Promise<HallSpatialRunInfo> {
-    if (!validGuid(id)) throw new Error('Identifiant de traversée invalide.');
-    const result = await forOwner(headers => gameEngineApi.getWithHeaders<RunResponse>(
-      `/api/v2/runs/${encodeURIComponent(id)}`, headers,
-    ));
-    const run = unwrapRunResponse(result);
-    const room = run.currentRoom;
-    if (typeof run.id !== 'string' || run.id.toLowerCase() !== id.toLowerCase()
-      || run.explorationMode !== 'spatial' || run.mode !== 'Normal' || run.status !== 'Active'
-      || run.activeCombatId || run.pendingRewardOfferId || !room
-      || room.catalogRoomKey !== HALL_ROOM_KEY || room.state !== 'Active'
-      || typeof room.id !== 'string' || !validGuid(room.id)) {
+  function runInfoFrom(run: RunDto, id: string, allowTerminal = false): HallSpatialRunInfo {
+    const room = run?.currentRoom;
+    if (typeof run?.id !== 'string' || run.id.toLowerCase() !== id.toLowerCase()
+      || run.explorationMode !== 'spatial' || run.mode !== 'Normal'
+      || (!allowTerminal && (run.status !== 'Active' || room?.state !== 'Active')) || !room
+      || room.catalogRoomKey !== HALL_ROOM_KEY || typeof room.id !== 'string' || !validGuid(room.id)) {
       throw new Error('Cette traversée n’est pas disponible dans le Hall spatial actif.');
     }
     const members = run.party?.members;
@@ -172,11 +194,43 @@ export function createHallSpatialPreviewApi(runId?: string) {
       || !Number.isFinite(member.maxVitality) || member.maxVitality <= 0)) {
       throw new Error('Le moteur n’a pas fourni le groupe réel de cette traversée.');
     }
-    // isActive identifies the lead character in RunPartySnapshot, not the
-    // presence of other heroes. Keep the four-hero order sent by the server.
     const party = members.filter(member => !member.isDefeated && member.currentVitality > 0);
-    if (!party.length) throw new Error('Aucun membre du groupe ne peut avancer dans cette traversée.');
-    return { id: run.id, roomId: room.id, roomName: room.catalogName ?? null, party, lit: !room.hallSconcesExtinguished };
+    if (!allowTerminal && !run.activeCombatId && !run.pendingRewardOfferId && !party.length) {
+      throw new Error('Aucun membre du groupe ne peut avancer dans cette traversée.');
+    }
+    return { id: run.id, roomId: room.id, roomName: room.catalogName ?? null, party,
+      lit: !room.hallSconcesExtinguished, run };
+  }
+
+  async function loadRun(id: string, allowTerminal = false): Promise<HallSpatialRunInfo> {
+    if (!validGuid(id)) throw new Error('Identifiant de traversée invalide.');
+    const result = await forOwner(headers => gameEngineApi.getWithHeaders<RunResponse>(
+      `/api/v2/runs/${encodeURIComponent(id)}`, headers,
+    ));
+    return runInfoFrom(unwrapRunResponse(result), id, allowTerminal);
+  }
+
+  function battleRoute(roomId: string) { return `${confirmedRunRoute(roomId)}/encounters/veilleur-tapis`; }
+
+  function scopedBattle(view: HallSpatialBattleView, roomId: string, combatId?: string) {
+    if (!activeRun || !view || !Number.isSafeInteger(view.runRevision) || view.runRevision < 0
+      || typeof view.combatId !== 'string' || !validGuid(view.combatId) || (view.combat !== null && view.combat?.id !== view.combatId)
+      || (combatId && view.combatId !== combatId)) throw invalid();
+    const info = runInfoFrom(view.run, activeRun.id, true);
+    if (info.roomId !== roomId) throw invalid();
+    activeRun = info;
+    return view;
+  }
+
+  async function readBattle(roomId: string, combatId?: string) {
+    const root = battleRoute(roomId);
+    try {
+      return scopedBattle(await forOwner(headers =>
+        gameEngineApi.getWithHeaders<HallSpatialBattleView>(`${root}/battle`, headers)), roomId, combatId);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 404 && !combatId) return undefined;
+      throw error;
+    }
   }
 
   return {
@@ -184,11 +238,61 @@ export function createHallSpatialPreviewApi(runId?: string) {
     async open() {
       if (runId === undefined) return authenticated(headers => gameEngineApi.postWithHeaders(`${route}/session`, {}, headers));
       const info = await loadRun(runId);
-      const view = await authenticated(
-        headers => gameEngineApi.postWithHeaders(`${runRoute(info)}/session`, {}, headers), info.roomId,
-      );
+      if (info.run.activeCombatId || info.run.pendingRewardOfferId) throw new Error('Cette traversée est déjà en combat.');
       activeRun = info;
-      return view;
+      return authenticated(headers => gameEngineApi.postWithHeaders(`${runRoute(info)}/session`, {}, headers), info.roomId);
+    },
+    async readRun() {
+      if (runId === undefined) throw invalid();
+      const info = await loadRun(runId, true);
+      activeRun = info;
+      return info;
+    },
+    openRunSession: (roomId: string) => authenticated(
+      headers => gameEngineApi.postWithHeaders(`${confirmedRunRoute(roomId)}/session`, {}, headers), roomId,
+    ),
+    readBattle,
+    async startBattle(movement: HallSpatialPreviewView, requestId: string) {
+      const roomId = movement.roomInstanceId;
+      if (!activeRun || !Number.isSafeInteger(activeRun.run.revision)) throw invalid();
+      const started = await forOwner(headers => gameEngineApi.postWithHeaders<HallSpatialStartView>(
+        `${battleRoute(roomId)}/start`, {
+          requestId, expectedRunRevision: activeRun!.run.revision,
+          expectedMovementRevision: movement.revision, expectedGeometryRevision: movement.geometryRevision,
+        }, headers));
+      if (!started?.combatId || !validGuid(started.combatId)) throw invalid();
+      const view = await readBattle(roomId, started.combatId);
+      if (!view) throw invalid();
+      return { view, events: started.openingEvents ?? [] };
+    },
+    async sendTurn(current: HallSpatialBattleView, requestId: string, actingCombatantId: string, action: HallSpatialBattleAction) {
+      const roomId = current.run.currentRoom.id;
+      const response = await forOwner(headers => gameEngineApi.postWithHeaders<HallSpatialBattleTurn>(
+        `${battleRoute(roomId)}/turns`, {
+          requestId, combatId: current.combatId, expectedRunRevision: current.runRevision, actingCombatantId, ...action,
+        }, headers));
+      if (response?.status !== 'Applied' && response?.status !== 'Replayed') throw invalid();
+      return { ...response, view: scopedBattle(response.view, roomId, current.combatId) };
+    },
+    async readReward(view: HallSpatialBattleView) {
+      const offer = unwrapRewardOffer(await forOwner(headers => gameEngineApi.getWithHeaders<PendingRewardOfferResponse>(
+        `${battleRoute(view.run.currentRoom.id)}/reward`, headers)));
+      if (!offer || offer.id !== view.pendingRewardOfferId) throw invalid();
+      return offer;
+    },
+    async selectReward(view: HallSpatialBattleView, choiceId: string, requestId: string) {
+      if (!view.pendingRewardOfferId) throw invalid();
+      const roomId = view.run.currentRoom.id;
+      const response = await forOwner(headers => gameEngineApi.postWithHeaders<HallSpatialRewardSelection>(
+        `${battleRoute(roomId)}/reward`, {
+          requestId, combatId: view.combatId, offerId: view.pendingRewardOfferId, choiceId,
+          expectedRunRevision: view.runRevision,
+        }, headers));
+      const info = runInfoFrom(response?.run, view.run.id, true);
+      if (info.roomId !== roomId || info.run.pendingRewardOfferId
+        || response.offerId !== view.pendingRewardOfferId || response.choiceId !== choiceId) throw invalid();
+      activeRun = info;
+      return response;
     },
     project: (id: string) => authenticated(
       headers => gameEngineApi.getWithHeaders(runId === undefined
@@ -204,7 +308,7 @@ export function createHallSpatialPreviewApi(runId?: string) {
       const entry = response.encounters.find(candidate => candidate?.id === 'veilleur-tapis');
       if (!entry) return undefined;
       if (entry.enemyKey !== 'canon.enemy.veilleur-tapis' || typeof entry.displayName !== 'string'
-        || !entry.displayName.trim() || !walkableCell(entry.approachCell) || entry.enabled !== false
+        || !entry.displayName.trim() || !walkableCell(entry.approachCell) || typeof entry.enabled !== 'boolean'
         || !Number.isFinite(entry.range) || entry.range <= 0) throw invalid();
       return entry;
     },

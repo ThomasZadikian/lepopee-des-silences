@@ -5,8 +5,9 @@ defineProps<{
   encounter: HallSpatialEncounterPreview;
   inRange: boolean;
   canApproach: boolean;
+  canFight?: boolean;
 }>();
-const emit = defineEmits<{ close: []; approach: [] }>();
+const emit = defineEmits<{ close: []; approach: []; fight: [] }>();
 </script>
 
 <template>
@@ -19,12 +20,14 @@ const emit = defineEmits<{ close: []; approach: [] }>();
       </div>
       <button type="button" class="quiet" @click="emit('close')">Fermer</button>
     </div>
-    <p>{{ inRange ? 'Le groupe est à portée. Le Veilleur ne réagit pas.' : 'Tu peux t’approcher de ce Veilleur ou continuer ton chemin.' }}</p>
+    <p>{{ inRange ? 'Le groupe est à portée. C’est à toi de choisir.' : 'Tu peux t’approcher de ce Veilleur ou continuer ton chemin.' }}</p>
     <div class="threat-choices">
       <button v-if="!inRange" type="button" :disabled="!canApproach" @click="emit('approach')">S’approcher</button>
-      <button type="button" disabled aria-describedby="hall-spatial-fight-disabled">Affronter</button>
+      <button type="button" :disabled="!canFight"
+        :aria-describedby="!encounter.enabled ? 'hall-spatial-fight-disabled' : undefined"
+        @click="emit('fight')">Affronter</button>
     </div>
-    <p id="hall-spatial-fight-disabled" class="threat-note">Le combat n’est pas encore disponible dans cet aperçu.</p>
+    <p v-if="!encounter.enabled" id="hall-spatial-fight-disabled" class="threat-note">Le combat n’est pas encore disponible dans cet aperçu.</p>
   </aside>
 </template>
 

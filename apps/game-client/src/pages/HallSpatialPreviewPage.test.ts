@@ -38,6 +38,15 @@ vi.mock('../features/infinite-way/hallDioramaBoard', () => ({
   },
 }));
 
+vi.mock('../features/side-battle/HallSideBattle.vue', () => ({
+  default: {
+    name: 'ScopedBattleTestView',
+    props: ['runId', 'transport', 'room'],
+    emits: ['finished'],
+    template: '<div data-test-scoped-battle />',
+  },
+}));
+
 const session = { accountId: 'player-a', sessionId: 'session-a', accessToken: 'token-a' };
 const base: HallSpatialPreviewView = {
   roomInstanceId: 'hall-instance',
@@ -307,7 +316,7 @@ describe('Traversée spatiale réelle', () => {
     { id: 'real-mane', definitionKey: 'character.mane', displayName: 'Mané du test', currentVitality: 25, maxVitality: 44, combatLevel: 2, isActive: false, isDefeated: false },
   ];
   const actualRun = {
-    id: runId, status: 'Active', mode: 'Normal', explorationMode: 'spatial',
+    id: runId, revision: 17, status: 'Active', mode: 'Normal', explorationMode: 'spatial',
     currentRoom: { id: roomId, state: 'Active', catalogRoomKey: 'room.halldentree', catalogName: 'Le Hall' },
     party: { members: actualParty }, activeCombatId: null, pendingRewardOfferId: null,
   };
@@ -411,7 +420,6 @@ describe('Traversée spatiale réelle', () => {
   it.each([
     { ...actualRun, explorationMode: 'legacyNode' },
     { ...actualRun, currentRoom: { ...actualRun.currentRoom, catalogRoomKey: 'room.palier' } },
-    { ...actualRun, pendingRewardOfferId: 'pending-reward' },
     { ...actualRun, party: { members: [] } },
   ])('does not open a spatial session for a rejected Run', async run => {
     mocks.get.mockResolvedValueOnce({ run });
@@ -424,6 +432,112 @@ describe('Traversée spatiale réelle', () => {
       mocks.scene!.onGround({ x: .875, z: 8.875 });
       await flushPromises();
       expect(mocks.post).not.toHaveBeenCalled();
+    } finally { page.unmount(); }
+  });
+
+  it('starts only on explicit engagement and sends a skill to the scoped battle transport', async () => {
+    const combatId = '504a8a62-0eb0-404a-813e-8e779177a6d9';
+    const combatRoot = `${root}/encounters/veilleur-tapis`;
+    const near = { ...actualPosition, column: 60, row: 38, lastReachedCell: { column: 60, row: 38 } };
+    const battle = {
+      combatId, runRevision: 18, encounterState: 'Active', pendingRewardOfferId: null,
+      run: { ...actualRun, revision: 18, activeCombatId: combatId },
+      combat: { id: combatId, status: 'Active' },
+    };
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [{
+      id: 'veilleur-tapis', enemyKey: 'canon.enemy.veilleur-tapis', displayName: 'Le Veilleur',
+      approachCell: near.lastReachedCell, range: 1.25, enabled: true,
+    }] }).mockResolvedValueOnce(battle);
+    mocks.post.mockResolvedValueOnce(near).mockResolvedValueOnce({
+      combatId, runRevision: 18, encounterState: 'Active', openingEvents: [{ kind: 'Ally' }],
+    });
+    const page = mount(HallSpatialPreviewPage);
+    try {
+      await flushPromises();
+      await page.get('[data-spatial-encounter="veilleur-tapis"]').trigger('click');
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+      const fight = page.get('[data-spatial-threat-preview]').findAll('button').find(button => button.text() === 'Affronter')!;
+      expect(fight.attributes('disabled')).toBeUndefined();
+      await fight.trigger('click');
+      await vi.waitFor(() => expect(page.find('[data-test-scoped-battle]').exists()).toBe(true));
+      expect(mocks.post).toHaveBeenLastCalledWith(`${combatRoot}/start`, {
+        requestId: expect.any(String), expectedRunRevision: 17, expectedMovementRevision: 1, expectedGeometryRevision: 1,
+      }, { Authorization: 'Bearer token-a' });
+      const stage = page.findComponent({ name: 'ScopedBattleTestView' });
+      const transport = stage.props('transport');
+      expect(transport.combat.id).toBe(combatId);
+      expect(transport.takeEntrance(combatId)).toBe(true);
+      expect(transport.takeEntrance(combatId)).toBe(false);
+      expect(transport.supports({ key: 'item:foo' })).toBe(false);
+      expect(transport.supports({ key: 'counter-guard' })).toBe(false);
+      mocks.post.mockResolvedValueOnce({
+        status: 'Applied', view: { ...battle, runRevision: 19 }, events: [{ kind: 'Ally' }], logs: [],
+      });
+      await transport.useSkill(runId, 'action.basic.attack', 'enemy-b', false, 'real-mina');
+      expect(mocks.post).toHaveBeenLastCalledWith(`${combatRoot}/turns`, {
+        requestId: expect.any(String), combatId, expectedRunRevision: 18, action: 'Skill',
+        skillKey: 'action.basic.attack', targetCombatantId: 'enemy-b', actingCombatantId: 'real-mina',
+        confirmVitalitySacrifice: false, chosenRegister: undefined,
+      }, { Authorization: 'Bearer token-a' });
+      expect(transport.sidePlaybackBatch.events).toEqual([{ kind: 'Ally' }]);
+    } finally { page.unmount(); }
+  });
+
+  it('resumes an active scoped battle before trying any movement or replaying an opening', async () => {
+    const combatId = '504a8a62-0eb0-404a-813e-8e779177a6d9';
+    const combatRoot = `${root}/encounters/veilleur-tapis`;
+    const run = { ...actualRun, revision: 19, activeCombatId: combatId };
+    const battle = {
+      combatId, runRevision: 19, encounterState: 'Active', pendingRewardOfferId: null,
+      run, combat: { id: combatId, status: 'Active' },
+    };
+    mocks.get.mockResolvedValueOnce({ run }).mockResolvedValueOnce(battle);
+    const page = mount(HallSpatialPreviewPage);
+    try {
+      await vi.waitFor(() => expect(page.find('[data-test-scoped-battle]').exists()).toBe(true));
+      expect(mocks.get.mock.calls.map(call => call[0])).toEqual([`/api/v2/runs/${runId}`, `${combatRoot}/battle`]);
+      expect(mocks.post).not.toHaveBeenCalled();
+      const stage = page.findComponent({ name: 'ScopedBattleTestView' });
+      const transport = stage.props('transport');
+      expect(transport.takeEntrance(combatId)).toBe(false);
+      expect(transport.sidePlaybackBatch).toBeNull();
+      mocks.post.mockRejectedValueOnce(new TypeError('Connection interrupted'));
+      mocks.get.mockResolvedValueOnce({ ...battle, runRevision: 20 });
+      await transport.endTurn(runId, 'real-mina');
+      expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${combatRoot}/turns`, {
+        requestId: expect.any(String), combatId, expectedRunRevision: 19, action: 'EndTurn', actingCombatantId: 'real-mina',
+      }, { Authorization: 'Bearer token-a' });
+      expect(mocks.get).toHaveBeenLastCalledWith(`${combatRoot}/battle`, { Authorization: 'Bearer token-a' });
+      expect(transport.error).toContain('L’action n’a pas été renvoyée');
+    } finally { page.unmount(); }
+  });
+
+  it('resumes a pending real reward before reading movement, then returns to the persisted fight location', async () => {
+    const combatId = '504a8a62-0eb0-404a-813e-8e779177a6d9';
+    const rewardRoot = `${root}/encounters/veilleur-tapis`;
+    const pendingRun = { ...actualRun, revision: 20, pendingRewardOfferId: 'offer-watch' };
+    const returnedRun = { ...actualRun, revision: 21 };
+    const near = { ...actualPosition, column: 60, row: 38, lastReachedCell: { column: 60, row: 38 } };
+    const offer = { id: 'offer-watch', choices: [{ id: 'choice-watch', label: 'Prendre le butin', rewardType: 'TemporaryItem' }] };
+    mocks.get.mockResolvedValueOnce({ run: pendingRun }).mockResolvedValueOnce({
+      combatId, runRevision: 20, encounterState: 'Won', pendingRewardOfferId: offer.id, run: pendingRun, combat: null,
+    }).mockResolvedValueOnce(offer).mockResolvedValueOnce({ run: returnedRun }).mockResolvedValueOnce(near).mockResolvedValueOnce({ encounters: [] });
+    mocks.post.mockResolvedValueOnce({ run: returnedRun, offer, offerId: offer.id, choiceId: 'choice-watch' });
+    const page = mount(HallSpatialPreviewPage);
+    try {
+      await flushPromises();
+      expect(mocks.get.mock.calls.map(call => call[0])).toEqual([`/api/v2/runs/${runId}`, `${rewardRoot}/battle`, `${rewardRoot}/reward`]);
+      expect(mocks.post).not.toHaveBeenCalled();
+      expect(page.get('[data-spatial-reward]').text()).toContain('Prendre le butin');
+      await page.findComponent({ name: 'RewardOfferPanel' }).vm.$emit('selectReward', 'choice-watch');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${rewardRoot}/reward`, {
+        requestId: expect.any(String), combatId, expectedRunRevision: 20, offerId: 'offer-watch', choiceId: 'choice-watch',
+      }, { Authorization: 'Bearer token-a' });
+      expect(page.find('[data-spatial-reward]').exists()).toBe(false);
+      expect(status(page).text()).toContain('Retour au Hall à la position du combat');
+      expect(status(page).attributes('data-x')).toBe('3.125');
+      expect(status(page).attributes('data-z')).toBe('-0.375');
     } finally { page.unmount(); }
   });
 

@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { createHallDioramaBoard, type DioramaProjection } from '../features/infinite-way/hallDioramaBoard';
 import { roomVisualProfile } from '../features/infinite-way/roomVisualProfile';
 import { createHallSpatialParty } from '../features/infinite-way/spatial/hallSpatialParty';
 import {
   findHallSpatialPath, HALL_SPATIAL_DESTINATIONS, HALL_SPATIAL_ENTRY, type HallSpatialPoint,
 } from '../features/infinite-way/spatial/hallSpatialNavigation';
+import type { TacticalCombatEventDto } from '../features/combat/types/combatContracts';
 import type { RunPartyMemberDto } from '../features/runs/types/runTypes';
 import {
   createHallSpatialPreviewApi, hallSpatialPlayback, pointForHallSpatialCell, targetHallSpatialCell,
   type HallSpatialIntent, type HallSpatialPreviewView, type HallSpatialRunInfo, type HallSpatialEncounterPreview,
 } from '../features/infinite-way/spatial/hallSpatialPreviewApi';
+import { createHallSpatialBattleTransport } from '../features/infinite-way/spatial/hallSpatialBattleTransport';
+import type { HallSpatialBattleView } from '../features/infinite-way/spatial/hallSpatialPreviewApi';
+import type { RewardOfferDto } from '../features/rewards/types/rewardTypes';
+import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
 import { HttpError } from '../shared/api/httpClient';
 import hallProfile from '../assets/hall-diorama/hall.spatial.1.json';
 import HallSpatialBroochPanel from '../features/infinite-way/spatial/HallSpatialBroochPanel.vue';
@@ -20,6 +25,7 @@ import {
   type HallBroochAction, type HallBroochPlace, type HallBroochStage,
 } from '../features/infinite-way/spatial/hallSpatialBrooch';
 
+const HallSideBattle = defineAsyncComponent(() => import('../features/side-battle/HallSideBattle.vue').then(component => component.default));
 const surface = ref<HTMLElement>();
 const host = ref<HTMLElement>();
 const ready = ref(false);
@@ -35,6 +41,14 @@ const connected = realRun || query.get('serveur') === '1';
 const server = connected ? createHallSpatialPreviewApi(runId ?? undefined) : undefined;
 const projection = ref<HallSpatialPreviewView>();
 const actualRun = ref<HallSpatialRunInfo>();
+const scopedBattle = realRun && server ? createHallSpatialBattleTransport(server, () => !closed, view => enterBattle(view, undefined, true)) : undefined;
+const combatView = computed(() => scopedBattle?.snapshot.value);
+const combatVisible = ref(false);
+const rewardVisible = ref(false);
+const reward = ref<RewardOfferDto>();
+const rewardError = ref<string>();
+const runEnded = ref(false);
+const showingHall = computed(() => !combatVisible.value && !rewardVisible.value && !runEnded.value);
 const encounter = ref<HallSpatialEncounterPreview>();
 const encounterProjection = ref<DioramaProjection['spatialEncounter']>();
 const encounterSelected = ref(false);
@@ -51,7 +65,7 @@ const encounterInRange = computed(() => {
 const movementSpots = realRun ? HALL_SPATIAL_DESTINATIONS.filter(spot => spot.id !== 'merchant') : HALL_SPATIAL_DESTINATIONS;
 const pending = ref(false);
 const mustReload = ref(false);
-const canOrder = computed(() => ready.value && !unavailable.value
+const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value
   && (!connected || (!!projection.value && !pending.value && !mustReload.value)));
 const localBrooch = ref<HallBroochStage>('unoffered');
 const broochPlace = ref<HallBroochPlace>();
@@ -152,7 +166,8 @@ async function readEncounter(roomId: string) {
   try {
     const offer = await server.readEncounter(roomId);
     if (!closed && projection.value?.roomInstanceId === roomId) {
-      encounter.value = offer;
+      encounter.value = offer?.encounterState &&
+        ['Won', 'Defeated', 'Fled'].includes(offer.encounterState) ? undefined : offer;
       encounterUnavailable.value = false;
       applyMotion();
     }
@@ -167,21 +182,73 @@ function approachEncounter() {
   go(target, encounter.value.displayName);
 }
 
+function adoptRun() {
+  const run = server?.runInfo();
+  if (!run) throw new Error('Le moteur n’a pas confirmé le groupe de cette traversée.');
+  actualRun.value = run;
+}
+
+async function displayReward(view: HallSpatialBattleView) {
+  rewardVisible.value = true;
+  reward.value = undefined;
+  rewardError.value = undefined;
+  try {
+    const offer = await server!.readReward(view);
+    if (!closed) reward.value = offer;
+  } catch (error) {
+    if (!closed) rewardError.value = explainRequest(error);
+  }
+}
+
+async function enterBattle(view: HallSpatialBattleView, opening?: TacticalCombatEventDto[], skipVerdict = false): Promise<void> {
+  scopedBattle?.open(view, opening);
+  adoptRun();
+  clearTimeout(arrivalCheck);
+  encounterSelected.value = false;
+  mustReload.value = false;
+  if (view.pendingRewardOfferId && (!view.combat || (skipVerdict && view.combat.status !== 'Active'))) {
+    combatVisible.value = false;
+    await displayReward(view);
+  } else if (view.combat) combatVisible.value = true;
+  else if (view.encounterState === 'Fled' || view.encounterState === 'Defeated' || view.encounterState === 'Won') await returnToHall();
+  else throw new Error('Le moteur n’a pas fourni l’état du combat.');
+
+}
+
+async function restoreRunView() {
+  const info = await server!.readRun();
+  if (closed) return;
+  adoptRun();
+  if (info.run.activeCombatId || info.run.pendingRewardOfferId) {
+    const battle = await server!.readBattle(info.roomId, info.run.activeCombatId ?? undefined);
+    if (!battle) throw new Error('Le moteur n’a pas retrouvé le combat de cette traversée.');
+    if (!closed) await enterBattle(battle, undefined, true);
+    return;
+  }
+  if (info.run.status !== 'Active') {
+    runEnded.value = true;
+    message.value = 'Cette traversée est terminée.';
+    return;
+  }
+  const view = await server!.openRunSession(info.roomId);
+  if (!closed) {
+    acceptProjection(view);
+    if (!view.hasArrived) message.value = 'Trajet repris depuis le serveur…';
+    applyMotion();
+    void readEncounter(view.roomInstanceId);
+  }
+}
+
 async function refreshPilot() {
-  if (!server || pending.value || closed) return;
+  if (!server || pending.value || closed || !showingHall.value) return;
   pending.value = true;
   try {
     const current = projection.value;
+    if (realRun && (!current || mustReload.value)) return await restoreRunView();
     const view = await (current ? server.project(current.roomInstanceId) : server.open());
     if (!closed) {
-      if (realRun && !current) {
-        const run = server.runInfo();
-        if (!run) throw new Error('Le moteur n’a pas confirmé le groupe de cette traversée.');
-        actualRun.value = run;
-        applyMotion();
-      }
       acceptProjection(view, current ? activeLabel.value : '');
-      if (realRun && (!current || encounterUnavailable.value)) void readEncounter(view.roomInstanceId);
+      if (realRun && encounterUnavailable.value) void readEncounter(view.roomInstanceId);
       if (!current && !view.hasArrived) message.value = 'Trajet repris depuis le serveur…';
     }
   } catch (error) {
@@ -189,6 +256,105 @@ async function refreshPilot() {
       mustReload.value = true;
       message.value = explainRequest(error);
     }
+  } finally { pending.value = false; }
+}
+
+async function fightEncounter() {
+  const view = projection.value;
+  if (!server || !view || !encounter.value?.enabled || !encounterSelected.value || !canOrder.value || !encounterInRange.value) return;
+  pending.value = true;
+  try {
+    const started = await server.startBattle(view, crypto.randomUUID());
+    if (!closed) await enterBattle(started.view, started.events);
+  } catch (error) {
+    if (closed) return;
+    try {
+      // Only a read after ambiguous starts; never send a second start automatically.
+      const current = await server.readRun();
+      if (closed) return;
+      if (current.run.activeCombatId || current.run.pendingRewardOfferId) {
+        const battle = await server.readBattle(current.roomId, current.run.activeCombatId ?? undefined);
+        if (!battle) throw new Error('Combat spatial introuvable.');
+        if (!closed) await enterBattle(battle, undefined, true);
+      } else {
+        adoptRun();
+        const currentPosition = await server.project(view.roomInstanceId);
+        if (closed) return;
+        acceptProjection(currentPosition);
+        message.value = 'Le combat n’a pas été engagé. Position resynchronisée.';
+      }
+    } catch {
+      if (!closed) { mustReload.value = true; message.value = explainRequest(error); }
+    }
+  } finally { pending.value = false; }
+}
+
+async function returnToHall() {
+  const info = await server!.readRun();
+  if (closed) return;
+  adoptRun();
+  if (info.run.status !== 'Active') {
+    combatVisible.value = rewardVisible.value = false;
+    runEnded.value = true;
+    message.value = 'Cette traversée est terminée.';
+    return;
+  }
+  if (info.run.activeCombatId || info.run.pendingRewardOfferId) throw new Error('Ce combat doit encore être résolu.');
+  const view = await server!.project(info.roomId);
+  if (closed) return;
+  encounterSelected.value = false;
+  encounter.value = undefined;
+  activeLabel.value = '';
+  combatVisible.value = rewardVisible.value = false;
+  reward.value = undefined;
+  acceptProjection(view);
+  message.value = 'Retour au Hall à la position du combat.';
+  await nextTick();
+  applyMotion();
+  void readEncounter(info.roomId);
+}
+
+async function finishCombat() {
+  const view = combatView.value;
+  if (!server || !view || view.combat?.status === 'Active' || pending.value) return;
+  pending.value = true;
+  rewardError.value = undefined;
+  try {
+    if (view.pendingRewardOfferId) {
+      combatVisible.value = false;
+      await displayReward(view);
+    } else await returnToHall();
+  } catch (error) {
+    if (!closed) rewardError.value = explainRequest(error);
+  } finally { pending.value = false; }
+}
+
+async function reloadReward() {
+  if (!server || pending.value || !combatView.value) return;
+  pending.value = true;
+  try {
+    const info = await server.readRun();
+    if (closed) return;
+    if (!info.run.pendingRewardOfferId) { await returnToHall(); return; }
+    const current = await server.readBattle(info.roomId, info.run.activeCombatId ?? undefined);
+    if (current && !closed) {
+      scopedBattle?.open(current);
+      await displayReward(current);
+    }
+  } catch (error) {
+    if (!closed) rewardError.value = explainRequest(error);
+  } finally { pending.value = false; }
+}
+
+async function selectReward(choiceId: string) {
+  const view = combatView.value;
+  if (!server || !view || !reward.value || !view.pendingRewardOfferId || pending.value || rewardError.value || closed) return;
+  pending.value = true;
+  try {
+    await server.selectReward(view, choiceId, crypto.randomUUID());
+    if (!closed) await returnToHall();
+  } catch (error) {
+    if (!closed) rewardError.value = explainRequest(error);
   } finally { pending.value = false; }
 }
 
@@ -406,7 +572,7 @@ onUnmounted(() => {
     <header>
       <p>{{ realRun ? 'Infinite Way · Traversée réelle · Hall spatial' : 'Infinite Way · Architecture C' }}</p>
       <h1>Le Hall en marche libre</h1>
-      <p v-if="realRun">La marche est enregistrée dans cette traversée. Combat, commerce et sortie ne sont pas raccordés sur cet écran.</p>
+      <p v-if="realRun">La marche est enregistrée dans cette traversée. Commerce et sortie ne sont pas raccordés sur cet écran.</p>
       <p v-else-if="connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
       <p v-else>Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
       <ul v-if="actualRun" class="spatial-party" data-spatial-party="live" aria-label="Groupe de la traversée">
@@ -416,7 +582,7 @@ onUnmounted(() => {
         </li>
       </ul>
     </header>
-    <section ref="surface" class="spatial-surface" tabindex="0" aria-label="Diorama du Hall. Utiliser les flèches pour avancer."
+    <section v-show="showingHall" ref="surface" class="spatial-surface" tabindex="0" aria-label="Diorama du Hall. Utiliser les flèches pour avancer."
       @keydown="key">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'Le Hall se dessine…' }}</p>
@@ -439,7 +605,8 @@ onUnmounted(() => {
           :style="{ left: `${encounterProjection.screen.x}%`, top: `${encounterProjection.screen.y}%` }"
           @click.stop="encounterSelected = true">{{ encounter.displayName }}</button>
         <HallSpatialEncounterPanel v-if="encounterSelected" :encounter="encounter" :in-range="encounterInRange" :can-approach="canOrder"
-          @close="encounterSelected = false" @approach="approachEncounter" />
+          :can-fight="encounter.enabled && canOrder && encounterInRange"
+          @close="encounterSelected = false" @approach="approachEncounter" @fight="fightEncounter" />
       </template>
       <div class="spatial-orbit" data-orbit-controls aria-label="Caméra">
         <button type="button" aria-label="Tourner à gauche" :disabled="!ready" @click="board?.turn(-1)">↶</button>
@@ -447,7 +614,7 @@ onUnmounted(() => {
         <button type="button" aria-label="Tourner à droite" :disabled="!ready" @click="board?.turn(1)">↷</button>
       </div>
     </section>
-    <footer>
+    <footer v-show="showingHall">
       <div class="spatial-actions" aria-label="Repères accessibles">
         <button type="button" :disabled="!canOrder" @click="go(HALL_SPATIAL_ENTRY, 'Entrée')">Revenir à l’entrée</button>
         <button v-for="spot in movementSpots" :key="spot.id" type="button" :disabled="!canOrder"
@@ -473,10 +640,28 @@ onUnmounted(() => {
         {{ message }}
       </p>
     </footer>
+    <HallSideBattle v-if="combatVisible && combatView && scopedBattle" :key="combatView.combatId"
+      :transport="scopedBattle.transport" :run-id="combatView.run.id" :room="combatView.run.currentRoom"
+      :room-name="combatView.run.currentRoom.catalogName ?? undefined"
+      :palace-theme="combatView.run.ambience?.theme" :motion="!motionQuery?.matches" @finished="finishCombat">
+      <template v-if="rewardError" #verdict-extra><p role="alert">{{ rewardError }}</p></template>
+    </HallSideBattle>
+    <section v-if="rewardVisible" class="spatial-interlude" data-spatial-reward aria-label="Butin du Veilleur">
+      <RewardOfferPanel v-if="reward" :offer="reward" :is-loading="pending || !!rewardError"
+        :error-message="rewardError" @select-reward="selectReward" />
+      <p v-else-if="!rewardError" role="status">Le Palais rassemble le butin…</p>
+      <p v-if="!reward && rewardError" role="alert">{{ rewardError }}</p>
+      <button v-if="rewardError" type="button" :disabled="pending" @click="reloadReward">Vérifier le butin</button>
+    </section>
+    <section v-if="runEnded" class="spatial-interlude" data-spatial-run-ended>
+      <h2>Traversée terminée</h2>
+      <p>Cette partie ne peut plus avancer dans le Hall.</p>
+    </section>
   </main>
 </template>
 
 <style scoped>
+.spatial-interlude { max-width:76rem; margin:1.75rem auto; padding:1rem; }
 .hall-preview { min-height:100dvh; display:grid; grid-template-rows:auto minmax(350px,1fr) auto; gap:.65rem; padding:clamp(.65rem,2vw,1.5rem); background:#100b1b; color:#f8e9d8; }
 header h1 { margin:.12em 0; font:500 clamp(1.7rem,4vw,2.7rem)/1.15 Georgia,serif; }
 header p { margin:0; color:#d5c6e1; }

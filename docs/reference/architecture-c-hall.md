@@ -186,6 +186,12 @@ de combat et l’offre de victoire. Sans ce double réglage, l’inspection
 du Veilleur ne rend pas le bouton disponible. Les routes historiques ne
 permettent toujours ni de l’affronter ni de choisir son butin.
 
+Le client partage le même écran tactique que les traversées historiques.
+L’observation et l’approche ne démarrent pas le duel : seul « Affronter »
+l’ouvre. Une reprise retrouve le combat en cours ou l’offre de victoire, sans
+rejouer son ouverture. Une mutation dont la réponse est incertaine déclenche
+une lecture de l’état du serveur, jamais un renvoi automatique de l’action.
+
 L’offre doit être celle liée à la victoire du Veilleur. Choisir le vrai
 bouton « Continuer » quand aucun objet n’a été tiré, ou un objet proposé
 par le Catalogue, clôt l’offre et rend la marche à nouveau disponible au
