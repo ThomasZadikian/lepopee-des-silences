@@ -17,6 +17,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{decide: [offer: string, choice: string, request: string]}>()
 const dialog = ref<HTMLDialogElement>()
+const guidance = ref<HTMLDivElement>()
+let chosenRevision: number | undefined
 const visible = ref(false)
 const hidden = ref(document.hidden)
 const volume = ref(0)
@@ -39,8 +41,17 @@ function decide(offer: string, choice: string) {
   const key = [props.instance, props.revision, offer, choice].join('/')
   const request = cache.get(key) ?? crypto.randomUUID()
   cache.set(key, request)
+  chosenRevision = props.revision
   emit('decide', offer, choice, request)
 }
+watch([() => props.loading, () => props.revision], ([loading, revision]) => {
+  if (loading || chosenRevision === undefined) return
+  const confirmed = revision > chosenRevision
+  chosenRevision = undefined
+  if (confirmed && visible.value && (props.view.nextStep || props.view.lastInteraction)) {
+    guidance.value?.scrollIntoView({ block: 'nearest' })
+  }
+}, { flush: 'post' })
 function updateVisibility() { hidden.value = document.hidden }
 function open() {
   if (props.blocked || props.loading) return
@@ -131,12 +142,6 @@ watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
           <div><h2>{{ view.name }}<small v-if="view.nuance"> · {{ view.nuance }}</small></h2>
           <p>{{ view.activity }}.</p></div>
         </div>
-        <p v-if="view.lastInteraction" class="echo-last-interaction" :role="view.nextStep ? undefined : 'status'">
-          <strong>Dernier choix</strong><span>{{ view.lastInteraction }}</span>
-        </p>
-        <p v-if="view.nextStep" class="echo-next-step" role="status">
-          <strong>Suite du récit</strong><span>{{ view.nextStep }}</span>
-        </p>
         <div class="cast" aria-hidden="true">
           <i v-for="row in heroes" :key="row" class="sprite hero" :style="cell(row * 4 + pose(row))"></i>
           <i v-if="view.theme === 'deuil' || view.theme === 'fete'" class="sprite resident"
@@ -144,12 +149,23 @@ watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
         </div>
         <p v-if="view.traces?.includes('butler') && view.theme==='deuil'">Un domestique ramasse le tissu du Majordome.</p>
         <p v-if="view.traces?.includes('lily')">Un lys témoigne de votre passage.</p>
-        <h3 v-if="view.offers.length">À découvrir</h3>
-        <section v-for="offer in view.offers" :key="offer.id">
-          <p>{{ offer.title }}</p>
-          <p v-if="offer.hint" class="echo-offer-hint">{{ offer.hint }}</p>
-          <button v-for="choice in offer.choices" :key="choice.id" type="button"
-            :disabled="loading || blocked" @click="decide(offer.id, choice.id)">{{ choice.label }}</button>
+        <section v-if="view.offers.length || view.nextStep || view.lastInteraction"
+          class="echo-interactions" aria-label="Interactions du Palais" :aria-busy="loading">
+          <h3>Interactions du Palais</h3>
+          <div ref="guidance" role="status">
+            <p v-if="view.nextStep" class="echo-next-step">
+              <strong>Prochaine étape</strong><span>{{ view.nextStep }}</span>
+            </p>
+            <p v-if="view.lastInteraction" class="echo-last-interaction">
+              <strong>Dernier choix</strong><span>{{ view.lastInteraction }}</span>
+            </p>
+          </div>
+          <div v-for="offer in view.offers" :key="offer.id" class="echo-offer">
+            <p>{{ offer.title }}</p>
+            <p v-if="offer.hint" class="echo-offer-hint">{{ offer.hint }}</p>
+            <button v-for="choice in offer.choices" :key="choice.id" type="button"
+              :disabled="loading || blocked" @click="decide(offer.id, choice.id)">{{ choice.label }}</button>
+          </div>
         </section>
         <PalaceVision v-if="view.traces?.includes('anomaly')" :theme="view.theme" :motion="motion"/>
         <h3 v-if="view.history.length">Souvenirs du trajet</h3>
@@ -187,6 +203,10 @@ header { justify-content:space-between; letter-spacing:.16em; font-size:.75rem; 
 .echo-next-step,.echo-last-interaction { display:grid; gap:.18rem; padding:.45rem .7rem; border-inline-start:1px solid #a68b60;
   color:#f2e7d4; background:linear-gradient(90deg,#2c2633,#1b1a27); font-size:.86rem }
 .echo-last-interaction { background:linear-gradient(90deg,#201d2b,#1a1924); border-inline-start-color:#77708b }
+.echo-interactions { margin-top:.85rem; padding:.7rem .85rem; border:1px solid #826e5377;
+  border-radius:4px; background:#181724 }
+.echo-interactions h3 { margin:0 }
+.echo-offer + .echo-offer { margin-top:.55rem; padding-top:.35rem; border-top:1px solid #826e5344 }
 .echo-offer-hint { color:#d5c7b5; font-size:.8rem }
 .echo-next-step strong,.echo-last-interaction strong { font:650 .61rem/1.2 system-ui; letter-spacing:.13em; text-transform:uppercase; color:#e4c695 }
 .cast { justify-content:center; gap:0; border-bottom:1px solid #826e5377; padding-bottom:.5rem }

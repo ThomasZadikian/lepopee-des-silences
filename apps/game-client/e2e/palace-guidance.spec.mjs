@@ -50,3 +50,29 @@ test('an active vision explains how to return, including in reduced motion', asy
   await expect(echo.getByText(scene.nextStep)).toHaveCount(0);
   expect(f.pageErrors).toEqual([]);
 });
+
+test('resolving a story step updates the next step beside the new choice', async ({ page }) => {
+  const prior = 'Dépose les lys pour accéder au registre.';
+  const next = 'Choisis « Lire le registre » pour conclure le récit.';
+  const scene = {
+    ...feast, theme: 'deuil', name: 'Deuil', nextStep: prior,
+    offers: [{ id: 'late', title: 'Une place pour les lys',
+      choices: [{ id: 'leave', label: 'Déposer les lys' }] }],
+  };
+  const f = await palaceFixture(page, { room: 'palier', ambience: scene, noWebGL: true,
+    ambienceAfterChoice: { ...scene, nextStep: next, offers: [
+      { id: 'end', title: 'Le registre attend', choices: [{ id: 'read', label: 'Lire le registre' }] },
+    ] },
+  });
+  await page.goto(f.url);
+  await page.getByRole('button', { name: /Humeur du Palais : Deuil/ }).click();
+  const quests = page.getByRole('dialog', { name: 'L’Écho du Palais' })
+    .getByRole('region', { name: 'Interactions du Palais' });
+  await expect(quests.getByText(prior)).toBeVisible();
+  await quests.getByRole('button', { name: 'Déposer les lys' }).click();
+  await expect(quests.getByRole('status')).toContainText(next);
+  await expect(quests.getByText(next)).toBeInViewport();
+  await expect(quests.getByRole('button', { name: 'Lire le registre' })).toBeVisible();
+  await expect(quests.getByText(prior)).toHaveCount(0);
+  expect(f.pageErrors).toEqual([]);
+});
