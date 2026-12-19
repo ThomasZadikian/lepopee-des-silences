@@ -237,7 +237,8 @@ public sealed class CatalogIntegrityValidatorTests
         (await context.SkillDefinitions.CountAsync()).Should().Be(20);
         var fear = await context.SkillDefinitions.SingleAsync(skill => skill.Key == "skill.hall.butler.bow-fear");
         fear.EmotionalRegister.Should().Be("Effroi");
-        fear.BasePower.Should().Be(16);
+        fear.BasePower.Should().Be(8);
+        fear.Power.Should().Be(8);
         var items = await context.ItemDefinitions.AsNoTracking().ToArrayAsync();
         items.Should().HaveCount(112);
         var tea = items.Single(item => item.Key == "item.hall.butler-tea");

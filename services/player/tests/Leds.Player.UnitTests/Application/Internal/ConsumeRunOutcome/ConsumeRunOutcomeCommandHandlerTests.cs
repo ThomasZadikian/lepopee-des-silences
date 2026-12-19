@@ -106,6 +106,113 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
         _profileRepository.Verify(r => r.SaveAsync(profile, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData("unsupported-version", "Invalid servant relationship fact.")]
+    [InlineData("null-payload", "Invalid servant relationship fact.")]
+    [InlineData("empty-run", "Invalid servant relationship fact.")]
+    [InlineData("empty-owner", "Invalid servant relationship fact.")]
+    [InlineData("recorded-without-time", "Invalid servant relationship chronology.")]
+    [InlineData("recorded-with-default-time", "Invalid servant relationship chronology.")]
+    [InlineData("recorded-with-legacy-time", "Invalid servant relationship chronology.")]
+    [InlineData("historical-without-time", "Invalid servant relationship chronology.")]
+    [InlineData("historical-with-recorded-time", "Invalid servant relationship chronology.")]
+    [InlineData("historical-with-empty-node", "Invalid servant relationship chronology.")]
+    public async Task ServantRelationshipRejectsInvalidEnvelopesBeforeLookingUpAnAccount(string invalid, string reason)
+    {
+        var now = new DateTimeOffset(2026, 12, 19, 8, 0, 0, TimeSpan.Zero);
+        var historical = invalid.StartsWith("historical-", StringComparison.Ordinal);
+        var eventId = invalid == "historical-with-empty-node" ? Guid.Empty : Guid.NewGuid();
+        var runId = invalid == "empty-run" ? Guid.Empty : Guid.NewGuid();
+        var owner = invalid == "empty-owner" ? Guid.Empty : Guid.NewGuid();
+        DateTimeOffset? occurred = invalid switch
+        {
+            "recorded-without-time" or "historical-without-time" or "historical-with-empty-node" => null,
+            "recorded-with-default-time" => default(DateTimeOffset),
+            _ => now,
+        };
+        DateTimeOffset? sourceStart = invalid == "historical-without-time" ? null
+            : historical || invalid == "recorded-with-legacy-time" ? now.AddDays(-1) : null;
+        Guid? node = historical ? eventId : null;
+        var payload = invalid == "null-payload" ? "null" : System.Text.Json.JsonSerializer.Serialize(new
+        {
+            PlayerId = owner,
+            RunId = runId,
+            Choice = "help",
+            OccurredAtUtc = occurred,
+            SourceRunStartedAtUtc = sourceStart,
+            LegacyNodeId = node,
+        });
+
+        var result = await _handler.Handle(new ConsumeRunOutcomeCommand(eventId,
+            "ServantRelationshipFactIntegrationEvent", invalid == "unsupported-version" ? "v2" : "v1",
+            now.UtcDateTime, payload), default);
+
+        result.Should().Be(new ConsumeRunOutcomeResponse(false, reason));
+        _processedEvents.Verify(events => events.LockPlayerAsync(It.IsAny<PlayerId>(), It.IsAny<CancellationToken>()), Times.Never);
+        _profileRepository.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("unsupported-version", "Invalid servant payout.")]
+    [InlineData("null-payload", "Invalid servant payout.")]
+    [InlineData("wrong-amount", "Invalid servant payout.")]
+    [InlineData("empty-run", "Invalid Palace-shard payout.")]
+    [InlineData("different-event", "Invalid Palace-shard payout.")]
+    [InlineData("empty-owner", "Invalid Palace-shard payout.")]
+    public async Task ServantRewardRejectsMismatchedPayoutsBeforeLookingUpAnAccount(string invalid, string reason)
+    {
+        var eventId = Guid.NewGuid();
+        var payload = invalid == "null-payload" ? "null" : System.Text.Json.JsonSerializer.Serialize(new
+        {
+            RunId = invalid == "empty-run" ? Guid.Empty : invalid == "different-event" ? Guid.NewGuid() : eventId,
+            PlayerId = invalid == "empty-owner" ? Guid.Empty : Guid.NewGuid(),
+            Amount = invalid == "wrong-amount" ? 30 : 50,
+        });
+
+        var result = await _handler.Handle(new ConsumeRunOutcomeCommand(eventId,
+            "ServantPalierPalaceShardsIntegrationEvent", invalid == "unsupported-version" ? "v2" : "v1",
+            DateTime.UnixEpoch, payload), default);
+
+        result.Should().Be(new ConsumeRunOutcomeResponse(false, reason));
+        _processedEvents.Verify(events => events.LockPlayerAsync(It.IsAny<PlayerId>(), It.IsAny<CancellationToken>()), Times.Never);
+        _profileRepository.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ServantProjectionsNeverWriteForAMissingAccount(bool relationship, bool canLock)
+    {
+        var now = new DateTimeOffset(2026, 12, 19, 8, 0, 0, TimeSpan.Zero);
+        var playerId = PlayerId.New();
+        var runId = Guid.NewGuid();
+        _processedEvents.Setup(events => events.LockPlayerAsync(playerId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(canLock);
+        _profileRepository.Setup(repository => repository.GetByIdAsync(playerId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((PlayerProfile?)null);
+        var payload = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            PlayerId = playerId.Value,
+            RunId = runId,
+            Choice = "report",
+            OccurredAtUtc = now.AddMinutes(-1),
+            Amount = 25,
+        });
+
+        var result = await _handler.Handle(new ConsumeRunOutcomeCommand(runId,
+            relationship ? "ServantRelationshipFactIntegrationEvent" : "ServantPalierPalaceShardsIntegrationEvent",
+            "v1", now.UtcDateTime, payload), default);
+
+        result.Should().Be(new ConsumeRunOutcomeResponse(false,
+            relationship ? "Player not found." : $"Player '{playerId.Value}' not found."));
+        _profileRepository.Verify(repository => repository.GetByIdAsync(playerId, It.IsAny<CancellationToken>()),
+            canLock ? Times.Once() : Times.Never());
+        _profileRepository.Verify(repository => repository.SaveAsync(It.IsAny<PlayerProfile>(), It.IsAny<CancellationToken>()),
+            Times.Never());
+    }
+
     [Fact]
     public async Task Handle_ShouldReturnIdempotentResponse_WhenEventAlreadyProcessed()
     {

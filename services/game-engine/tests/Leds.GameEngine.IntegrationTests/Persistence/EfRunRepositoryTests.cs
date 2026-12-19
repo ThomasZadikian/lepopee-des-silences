@@ -160,8 +160,7 @@ public sealed class EfRunRepositoryTests : IDisposable
         async Task<(Guid RunId, Guid NodeId, string Choice)> AddClosedHallAsync(Guid playerId, string choice, string? marker = null)
         {
             var choiceNode = MapNode.Create(NodeEventType.Memory, 0, HallCrackedTray.NodeKey, 0, 0, []);
-            var boss = RoomBossProfile.Create("boss-1", "Test Boss", RoomType.Memory, "A dark presence", "enemy.boss.1");
-            var room = Room.Create(0, RoomType.Memory, "Test Room", boss, [choiceNode]);
+            var room = Room.Create(0, RoomType.Memory, "Test Room", bossProfile: null, nodes: [choiceNode]);
             room.AttachCatalogBinding(new(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
             var run = Run.StartNew(playerId, "legacy-hall", Room.InfiniteWayLayout, "1.0", room, DateTimeOffset.UtcNow,
                 emotionalAffinityMatrix: Leds.GameEngine.IntegrationTests.Common.TestEmotionalAffinityMatrix.Create());
