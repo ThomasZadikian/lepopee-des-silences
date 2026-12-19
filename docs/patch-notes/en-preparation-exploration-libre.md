@@ -28,6 +28,10 @@
 - Le butin du Veilleur laissé au sol parce que la besace est pleine
   reste récupérable. On peut le ramasser ou échanger un objet à portée.
 
+- Le Hall contient de deux à cinq caches d’Éclats facultatives, aux mêmes
+  endroits après reprise. Chaque cache rapporte 15 Éclats du Palais, sans
+  prendre de place dans la besace.
+
 ## Encore en cours
 
 Le défi alternatif du poste, les autres interactions avec les habitants, le

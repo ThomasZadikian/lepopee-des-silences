@@ -42,6 +42,10 @@ Les 50 ou 25 Éclats du Palais sont crédités **une fois**, lors du premier pas
 
 ### Trésors facultatifs du Palais
 
+**Hall spatial (mode développement)** : le moteur expose entre deux et cinq caches facultatives au sol sur des emplacements praticables du Hall. Le tirage dépend de la traversée et de l’instance de salle ; recharger ne déplace ni ne renouvelle les caches. Il n’est pas nécessaire de gagner un combat : le groupe doit avoir terminé son déplacement, se trouver à 0,75 unité ou moins et disposer d’une ligne de vue. Une cache ramassée est retirée des interactions et envoie un seul crédit de 15 Éclats au service Player, sans objet en Besace et sans modifier le graphe. Le ramassage confirmé par le moteur ne garantit pas que le solde de compte a déjà été mis à jour. Ce lot n’étend pas les caches spatiales aux autres salles.
+
+**Parcours à nœuds** :
+
 Chaque nouvelle pièce du Palais en traversée normale tire **de deux à cinq trésors**, visibles dès l’entrée sous forme d’éclats dorés. Dans le Hall, ils se placent toujours à côté de combats distincts des deuxième à quatrième rangées. Ailleurs, ils privilégient les combats ordinaires, puis les autres événements si nécessaire, sans ajouter ni remplacer de nœud. Les portes et les gardiens n’accueillent pas de trésor. Le placement est enregistré à la génération ; la reprise conserve le tirage et ne rajoute rien aux pièces déjà créées. Certains trésors se trouvent sur des branches incompatibles : un parcours ne donne pas accès à tous les trésors tirés.
 
 Le bouton **Ramasser le trésor** apparaît une fois l’événement associé terminé et son bilan fermé, tant que l’équipe reste sur ce nœud. Si l’étape est un combat, seule une victoire donne accès au trésor. Fuir ou emprunter un autre chemin ne permet pas de le récupérer. Chaque ramassage crédite **15 Éclats du Palais** au compte, une seule fois par trésor, sans prendre de place en Besace et sans modifier le butin de combat. Il ne fait pas avancer le groupe et ne rouvre pas le combat.

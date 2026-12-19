@@ -368,3 +368,19 @@ perdue n’entraîne pas un deuxième ramassage. Les ordres valident le
 propriétaire, la salle, la position, les révisions d’état et la provenance
 de l’objet. Cela ne couvre ni les caches d’Éclats ni les autres objets qui
 n’ont pas encore de position spatiale authentique.
+
+## Lot 15 : ramasser les Éclats du Hall
+
+Chaque Hall libre propose de deux à cinq caches, réparties parmi huit points
+validés sur le sol du diorama. Les emplacements restent les mêmes à la
+reprise. Ils ne bloquent pas le trajet et ne se ramassent jamais par
+proximité seule. « Ramasser les éclats » confirme un choix à 0,75 unité,
+en vue de la cache, sans combat ni étape de carte à nœuds.
+
+Le ramassage marque définitivement l’emplacement et enregistre un seul
+crédit de **15 Éclats du Palais**. Le serveur inscrit le reçu et l’événement
+de crédit dans la même transaction ; Player traite cet événement une fois
+par cache. Cela ne consomme aucune place dans la besace. Le client signale le
+crédit en cours sans simuler le solde. La scène de Mina accompagne une seule
+fois le ramassage confirmé, pas la relecture ni la reprise. Le Palier
+spatial ne réutilise pas les emplacements du Hall.

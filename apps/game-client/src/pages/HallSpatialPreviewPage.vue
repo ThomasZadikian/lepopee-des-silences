@@ -34,6 +34,8 @@ import { isHallSpatialTrayChoice, trayOutcome, trayReceipts, type HallSpatialTra
 import HallSpatialGroundLootPanel from '../features/infinite-way/spatial/HallSpatialGroundLootPanel.vue';
 import type { HallSpatialGroundLootView } from '../features/infinite-way/spatial/hallSpatialGroundLoot';
 import GroundPickupDialog from '../features/runs/components/GroundPickupDialog.vue';
+import HallSpatialCachePanel from '../features/infinite-way/spatial/HallSpatialCachePanel.vue';
+import { hallCacheCreditPending, type HallSpatialCache, type HallSpatialCachesView } from '../features/infinite-way/spatial/hallSpatialCaches';
 import HallSpatialGatePanel from '../features/infinite-way/spatial/HallSpatialGatePanel.vue';
 import HallSpatialEncounterPanel from '../features/infinite-way/spatial/HallSpatialEncounterPanel.vue';
 import {
@@ -181,7 +183,23 @@ const trayCue = computed<HallServantCue>(() => {
 });
 const trayDialogOutcome = computed(() => tray.value ? trayOutcome(tray.value) : null);
 const trayEffectReceipts = computed(() => trayReceipts(tray.value));
-const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value && !trayDialog.value && !groundSwap.value
+const caches = ref<HallSpatialCachesView>();
+const cacheProjection = ref<DioramaProjection['spatialCaches']>();
+const cacheSelected = ref<string>();
+const cacheError = ref<string>();
+const cacheFilm = ref(false);
+const cache = computed(() => caches.value?.caches.find(site => site.anchorId === cacheSelected.value));
+const cachePoint = computed(() => cache.value ? pointForHallSpatialCell(cache.value.cell) : undefined);
+const availableCaches = computed(() => caches.value?.caches.filter(site => site.state === 'Available') ?? []);
+const hasCollectedCaches = computed(() => caches.value?.caches.some(site => site.state === 'Collected') ?? false);
+function isCacheInRange(site: HallSpatialCache | undefined) {
+  const snapshot = projection.value;
+  if (walking.value || !snapshot?.hasArrived || !site) return false;
+  const at = pointForHallSpatialCell(snapshot.lastReachedCell), point = pointForHallSpatialCell(site.cell);
+  return Math.hypot(at.x - point.x, at.z - point.z) <= site.range;
+}
+const cacheInRange = computed(() => isCacheInRange(cache.value));
+const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value && !trayDialog.value && !groundSwap.value && !cacheFilm.value
   && (!connected || (!!projection.value && !pending.value && !mustReload.value)));
 const localBrooch = ref<HallBroochStage>('unoffered');
 const broochPlace = ref<HallBroochPlace>();
@@ -337,6 +355,7 @@ async function readTray(roomId: string) {
 }
 
 function selectTray() {
+  cacheSelected.value = undefined;
   groundSelected.value = false;
   encounterSelected.value = restSelected.value = false;
   gateSelected.value = undefined;
@@ -422,6 +441,7 @@ async function readGroundLoot(roomId: string) {
 }
 
 function selectGroundLoot() {
+  cacheSelected.value = undefined;
   encounterSelected.value = restSelected.value = traySelected.value = false;
   gateSelected.value = undefined;
   groundSelected.value = true;
@@ -469,11 +489,99 @@ async function collectGroundLoot(itemId: string, heldId?: string) {
   } finally { pending.value = false; }
 }
 
+async function readCaches(roomId: string) {
+  if (!realRun || !server || onPalier) return;
+  try {
+    const view = await server.readCaches(roomId);
+    if (!closed && projection.value?.roomInstanceId === roomId
+      && (view?.runRevision ?? Infinity) >= (caches.value?.runRevision ?? 0)) {
+      caches.value = view;
+      applyMotion();
+    }
+  } catch {
+    // The optional field treasures must not block exploration.
+  }
+}
+
+function selectCache(anchorId: string) {
+  encounterSelected.value = restSelected.value = traySelected.value = groundSelected.value = false;
+  gateSelected.value = undefined;
+  cacheSelected.value = anchorId;
+  cacheError.value = undefined;
+}
+
+function approachCache() {
+  const point = cachePoint.value;
+  if (point && cache.value?.state === 'Available' && !cacheInRange.value) go(point, 'Éclats du Palais');
+}
+
+function refreshAfterCache(roomId: string) {
+  if (gate.value) void readGate(roomId);
+  if (rest.value) void readRest(roomId);
+  if (tray.value) void readTray(roomId);
+  if (ground.value) void readGroundLoot(roomId);
+}
+
+async function collectCache() {
+  const movement = projection.value, selected = cache.value;
+  if (!server || !movement || !selected || selected.state !== 'Available' || !cacheInRange.value || !canOrder.value || closed) return;
+  pending.value = true;
+  cacheError.value = undefined;
+  try {
+    // An optional action elsewhere can change the Run revision without moving
+    // the group. Re-read the same cache and authoritative radius before sending.
+    const live = await server.readCaches(movement.roomInstanceId);
+    if (closed) return;
+    if (live) { caches.value = live; applyMotion(); }
+    const current = live?.caches.find(site => site.anchorId === selected.anchorId);
+    if (current?.state === 'Collected') { message.value = hallCacheCreditPending; return; }
+    if (!live || !current || !isCacheInRange(current)) {
+      cacheError.value = 'La cache n’est plus disponible à cet emplacement.';
+      return;
+    }
+    const receipt = await server.collectCache(movement, live, current.anchorId, crypto.randomUUID());
+    if (closed) return;
+    caches.value = receipt.view;
+    adoptRun();
+    message.value = hallCacheCreditPending;
+    applyMotion();
+    refreshAfterCache(movement.roomInstanceId);
+    if (receipt.status === 'Applied' && allowsPalaceCinematic()) cacheFilm.value = true;
+  } catch (error) {
+    if (closed) return;
+    try {
+      // If the connection dropped after applying the command, only re-read.
+      // Keep credit explicitly unconfirmed, and do not replay Mina’s scene.
+      const current = await server.readRun();
+      if (closed) return;
+      if (current.roomId !== movement.roomInstanceId) { emit('activeRoom', current.run); return; }
+      if (current.run.activeCombatId || current.run.pendingRewardOfferId || current.run.status !== 'Active') {
+        await restoreRunView();
+        return;
+      }
+      adoptRun();
+      const position = await server.project(current.roomId);
+      const persisted = await server.readCaches(current.roomId);
+      if (closed) return;
+      acceptProjection(position);
+      caches.value = persisted;
+      applyMotion();
+      if (persisted?.caches.find(site => site.anchorId === selected.anchorId)?.state === 'Collected') {
+        message.value = hallCacheCreditPending;
+        refreshAfterCache(current.roomId);
+      } else cacheError.value = 'Le ramassage n’a pas été confirmé. L’action n’a pas été renvoyée.';
+    } catch {
+      if (!closed) { mustReload.value = true; cacheError.value = explainRequest(error); }
+    }
+  } finally { pending.value = false; }
+}
+
 async function readHallInterests(roomId: string) {
-  await Promise.all([readEncounter(roomId), readRest(roomId), readGate(roomId), readTray(roomId), readGroundLoot(roomId)]);
+  await Promise.all([readEncounter(roomId), readRest(roomId), readGate(roomId), readTray(roomId), readGroundLoot(roomId), readCaches(roomId)]);
 }
 
 function selectGate(site: GateSite) {
+  cacheSelected.value = undefined;
   groundSelected.value = false;
   traySelected.value = false;
   encounterSelected.value = restSelected.value = false;
@@ -599,6 +707,7 @@ async function completeDuelDeparture() {
 }
 
 function selectRest() {
+  cacheSelected.value = undefined;
   groundSelected.value = false;
   traySelected.value = false;
   gateSelected.value = undefined;
@@ -607,6 +716,7 @@ function selectRest() {
 }
 
 function selectEncounter() {
+  cacheSelected.value = undefined;
   groundSelected.value = false;
   traySelected.value = false;
   gateSelected.value = undefined;
@@ -698,6 +808,7 @@ async function enterBattle(view: HallSpatialBattleView, opening?: TacticalCombat
   traySelected.value = trayDialog.value = false;
   groundSelected.value = false;
   groundSwap.value = undefined;
+  cacheSelected.value = undefined;
   mustReload.value = false;
   if (view.site === 'himlit') {
     duelDepartureId.value = undefined;
@@ -975,6 +1086,7 @@ function applyMotion() {
   board?.update({
     current: 'start', reachable: [], visited: [], preview: [], encounters: [], treasures: [],
     ...(realRun && offer && approach ? { spatialEncounter: { id: offer.id, enemyKey: offer.enemyKey, approach } } : {}),
+    ...(caches.value ? { spatialCaches: availableCaches.value.map(site => ({ id: site.anchorId, point: pointForHallSpatialCell(site.cell) })) } : {}),
     ...(tray.value && trayPoint.value ? { spatialTray: { id: tray.value.siteId, approach: trayPoint.value, cue: trayCue.value } } : {}),
     ...(gate.value ? { spatialGate: gatePoints.value } : {}),
     ...(realRun && camp && campApproach ? { spatialRest: { id: camp.siteId, approach: campApproach, used: camp.used } } : {}),
@@ -1070,6 +1182,7 @@ async function mountDiorama() {
         restProjection.value = result.spatialRest;
         gateProjection.value = result.spatialGate;
         trayProjection.value = result.spatialTray;
+        cacheProjection.value = result.spatialCaches;
       }, showUnavailable, true, palierArt,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
       [], profile, { frame, onGround: go, destination: () => destination, interests: realRun ? undefined : interests },
@@ -1119,7 +1232,7 @@ onUnmounted(() => {
         </li>
       </ul>
     </header>
-    <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap" ref="surface" class="spatial-surface" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
+    <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm" ref="surface" class="spatial-surface" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
       @keydown="key">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'La salle se dessine…' }}</p>
@@ -1175,13 +1288,23 @@ onUnmounted(() => {
         :can-approach="canOrder" :can-collect="groundInRange && canOrder" :busy="pending" :error="groundError"
         @approach="groundPoint && go(groundPoint, 'Butin du Veilleur')" @collect="collectGroundLoot"
         @close="groundSelected = false" />
+      <template v-if="ready && caches">
+        <template v-for="(site, index) in availableCaches" :key="site.anchorId">
+          <button v-if="cacheProjection?.[site.anchorId]" type="button" class="spatial-interest-marker" data-orbit-controls
+            :data-map-cache="site.anchorId" :aria-pressed="cacheSelected === site.anchorId" :aria-label="`Cache d’éclats ${index + 1}`"
+            :style="{ left: `${cacheProjection[site.anchorId]!.x}%`, top: `${cacheProjection[site.anchorId]!.y}%` }"
+            @click.stop="selectCache(site.anchorId)">◇ Éclats au sol</button>
+        </template>
+        <HallSpatialCachePanel v-if="cache" :cache="cache" :in-range="cacheInRange" :can-act="canOrder" :error="cacheError"
+          @close="cacheSelected = undefined" @approach="approachCache" @collect="collectCache" />
+      </template>
       <div class="spatial-orbit" data-orbit-controls aria-label="Caméra">
         <button type="button" aria-label="Tourner à gauche" :disabled="!ready" @click="board?.turn(-1)">↶</button>
         <button type="button" aria-label="Recentrer la caméra" :disabled="!ready" @click="board?.preset('follow')">◎</button>
         <button type="button" aria-label="Tourner à droite" :disabled="!ready" @click="board?.turn(1)">↷</button>
       </div>
     </section>
-    <footer v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap">
+    <footer v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm">
       <div class="spatial-actions" aria-label="Repères accessibles">
         <button type="button" :disabled="!canOrder" @click="go(entry, 'Entrée')">Revenir à l’entrée</button>
         <button v-for="spot in movementSpots" :key="spot.id" type="button" :disabled="!canOrder"
@@ -1218,6 +1341,13 @@ onUnmounted(() => {
         <button type="button" :data-spatial-ground="ground.siteId" :aria-pressed="groundSelected"
           @click="selectGroundLoot">Butin du Veilleur · {{ ground.items.length }}</button>
       </div>
+      <div v-if="ready && (availableCaches.length || hasCollectedCaches)" class="spatial-actions spatial-interests" aria-label="Éclats au sol">
+        <button v-for="(site, index) in availableCaches" :key="site.anchorId" type="button"
+          :data-spatial-cache="site.anchorId" :aria-pressed="cacheSelected === site.anchorId" @click="selectCache(site.anchorId)">
+          Cache d’éclats {{ index + 1 }} · {{ site.amount }}
+        </button>
+        <p v-if="hasCollectedCaches" class="brooch-objective" data-spatial-cache-credit="pending">{{ hallCacheCreditPending }}</p>
+      </div>
       <p class="spatial-status" aria-live="polite" :data-walking="walking" :data-x="position.x" :data-z="position.z"
         :data-server-room="projection?.roomInstanceId" :data-server-revision="projection?.revision"
         :data-interaction-revision="projection?.interactionRevision" :data-brooch-status="broochStage">
@@ -1232,6 +1362,8 @@ onUnmounted(() => {
     <Teleport to="body">
       <RoomPassage v-if="restFilm" class="nocturne-ui" variant="rest" data-spatial-rest-film
         :room-number="actualRun?.run.currentRoomNumber" @finish="restFilm = false" />
+      <RoomPassage v-if="cacheFilm" class="nocturne-ui" variant="treasure" data-spatial-cache-film
+        :room-number="actualRun?.run.currentRoomNumber" @finish="cacheFilm = false" />
       <RoomPassage v-if="duelPhase === 'intro'" key="spatial-intro" class="nocturne-ui" variant="hall-himlit" data-spatial-duel-intro
         :motion="allowsPalaceCinematic()" :room-number="actualRun?.run.currentRoomNumber" @finish="finishDuelIntro" />
       <RoomPassage v-else-if="duelPhase === 'outro'" key="spatial-outro" class="nocturne-ui" variant="hall-himlit-outro" data-spatial-duel-outro

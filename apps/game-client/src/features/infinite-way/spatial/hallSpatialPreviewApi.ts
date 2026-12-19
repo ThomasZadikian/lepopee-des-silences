@@ -8,6 +8,7 @@ import { HALL_ROOM_KEY } from '../hallDecor';
 import { unwrapRunResponse, type RunDto, type RunPartyMemberDto, type RunResponse } from '../../runs/types/runTypes';
 import type { CombatLogEntryDto, SideCombatRank, TacticalCombatEventDto, TacticalCombatRuntimeDto } from '../../combat/types/combatContracts';
 import { unwrapRewardOffer, type PendingRewardOfferResponse, type RewardOfferDto } from '../../rewards/types/rewardTypes';
+import type { HallSpatialCachesView } from './hallSpatialCaches';
 import { isHallSpatialTrayChoice, type HallSpatialTrayChoice, type HallSpatialTrayView } from './hallSpatialTray';
 import { isHallSpatialGroundLootView, type HallSpatialGroundLootResult, type HallSpatialGroundLootView } from './hallSpatialGroundLoot';
 import { isHallBroochStage, type HallBroochAction, type HallBroochStage } from './hallSpatialBrooch';
@@ -204,6 +205,16 @@ function validateTray(view: HallSpatialTrayView): HallSpatialTrayView {
       && (!Array.isArray(view.result.appliedEffects) || view.result.appliedEffects.some(effect => !effect
         || typeof effect.kind !== 'string' || typeof effect.label !== 'string' || !Number.isFinite(effect.amount)))))) throw invalid();
   if (view.state !== 'Resolved' && view.result) throw invalid();
+  return view;
+}
+
+function validateCaches(view: HallSpatialCachesView): HallSpatialCachesView {
+  if (!view || !Number.isSafeInteger(view.runRevision) || view.runRevision < 0 || !Array.isArray(view.caches)
+    || view.caches.some(cache => !cache || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(cache.anchorId)
+      || !walkableCell(cache.cell) || !Number.isFinite(cache.range) || cache.range <= 0
+      || !Number.isSafeInteger(cache.amount) || cache.amount <= 0
+      || (cache.state !== 'Available' && cache.state !== 'Collected'))
+    || new Set(view.caches.map(cache => cache.anchorId)).size !== view.caches.length) throw invalid();
   return view;
 }
 
@@ -464,6 +475,33 @@ export function createHallSpatialPreviewApi(runId?: string) {
         || result.view.runRevision !== info.run.revision) throw invalid();
       activeRun = info;
       return result.view;
+    },
+    async readCaches(roomId: string): Promise<HallSpatialCachesView | undefined> {
+      const root = hallRunRoute(roomId);
+      try {
+        return validateCaches(await forOwner(headers =>
+          gameEngineApi.getWithHeaders<HallSpatialCachesView>(`${root}/hall-caches`, headers)));
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) return undefined;
+        throw error;
+      }
+    },
+    async collectCache(movement: HallSpatialPreviewView, caches: HallSpatialCachesView, anchorId: string, requestId: string) {
+      const root = hallRunRoute(movement.roomInstanceId);
+      if (!caches.caches.some(cache => cache.anchorId === anchorId && cache.state === 'Available')) throw invalid();
+      const response = await forOwner(headers => gameEngineApi.postWithHeaders<{
+        status: 'Applied' | 'Replayed'; view: HallSpatialCachesView;
+      }>(`${root}/hall-caches/${encodeURIComponent(anchorId)}/collect`, {
+        requestId, expectedRunRevision: caches.runRevision, expectedMovementRevision: movement.revision,
+        expectedGeometryRevision: movement.geometryRevision,
+      }, headers));
+      if (response?.status !== 'Applied' && response?.status !== 'Replayed') throw invalid();
+      const view = validateCaches(response.view);
+      if (view.runRevision < caches.runRevision || !view.caches.some(cache => cache.anchorId === anchorId && cache.state === 'Collected')) throw invalid();
+      if (activeRun && view.runRevision >= (activeRun.run.revision ?? 0)) {
+        activeRun = { ...activeRun, run: { ...activeRun.run, revision: view.runRevision } };
+      }
+      return { status: response.status, view };
     },
     async readTray(roomId: string): Promise<HallSpatialTrayView | undefined> {
       const root = hallRunRoute(roomId);

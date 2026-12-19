@@ -38,7 +38,7 @@ type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
 export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
 export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>;
   merchant?: Projection; exitRest?: Projection; spatialInterests?: Partial<Record<HallBroochPlace, Projection>>;
-  spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection }; spatialGate?: Record<string, Projection>; spatialTray?: { id: string; screen: Projection } };
+  spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection }; spatialGate?: Record<string, Projection>; spatialTray?: { id: string; screen: Projection }; spatialCaches?: Record<string, Projection> };
 export type HallSpatialPreview = Readonly<{
   frame(dt: number, motion: boolean): readonly HallSpatialPose[];
   onGround(point: HallSpatialPoint): void;
@@ -59,6 +59,7 @@ export interface DioramaState {
   spatialRest?: { id: string; approach: HallSpatialPoint; used: boolean };
   spatialGate?: readonly { id: string; approach: HallSpatialPoint }[];
   spatialTray?: { id: string; approach: HallSpatialPoint; cue: HallServantCue };
+  spatialCaches?: readonly { id: string; point: HallSpatialPoint }[];
   treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
   party: readonly RunPartyMemberDto[];
   bossExitId?: string;
@@ -360,6 +361,13 @@ export function createHallDioramaBoard(
         actorAt('hall-gate-elise', 'elise-canon', { x: point.x - 1.24, z: point.z + .16 }, 0);
       }
     }
+    if (spatialPreview && !palierArt) {
+      for (const cache of next.spatialCaches ?? []) {
+        const id = `spatial-cache:${cache.id}`;
+        objectAt(id, 'eclats-palais', cache.point, 1.65);
+        glowAt(id, cache.point, false, .62);
+      }
+    }
     for (const treasure of placeHallTreasures(floor, next.treasures)) {
       const id = `treasure:${treasure.nodeId}`;
       objectAt(id, 'eclats-palais', treasure, 1.65);
@@ -426,10 +434,17 @@ export function createHallDioramaBoard(
     const trayScreen = tray && projectHallDioramaPoint(camera, trayArtPoint(tray.approach), 1.72);
     const spatialTray = tray && trayScreen && trayScreen.x >= 4 && trayScreen.x <= 96 && trayScreen.y >= 5 && trayScreen.y <= 96
       ? { id: tray.id, screen: trayScreen } : undefined;
+    const spatialCaches: Record<string, Projection> = {};
+    if (spatialPreview && !palierArt) {
+      for (const cache of state?.spatialCaches ?? []) {
+        const pin = projectHallDioramaPoint(camera, cache.point, .28);
+        if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialCaches[cache.id] = pin;
+      }
+    }
     onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35),
       ...(spatialTray ? { spatialTray } : {}), ...(gate ? { spatialGate } : {}),
       ...(spatialInterests ? { spatialInterests } : {}), ...(spatialEncounter ? { spatialEncounter } : {}),
-      ...(spatialRest ? { spatialRest } : {}) });
+      ...(spatialRest ? { spatialRest } : {}), ...(state?.spatialCaches ? { spatialCaches } : {}) });
   }
 
   let servant: ReturnType<typeof createHallServantWorld> | undefined;

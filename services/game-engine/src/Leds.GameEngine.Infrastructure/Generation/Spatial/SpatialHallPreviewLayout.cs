@@ -17,7 +17,8 @@ internal sealed class SpatialHallPreviewLayout : ISpatialHallPreviewLayout
             profile.Anchors.TryGetValue("gate-post", out var post) ? new(post, 1.25) : null,
             profile.Anchors.TryGetValue("threshold", out var threshold) ? new(threshold, 1.25) : null,
             // Same physical Servante position as the art. The authored encounter never reads pilot quest state.
-            CrackedTrayServant: profile.Anchors.TryGetValue("servant", out var crackedTray) ? new(crackedTray, 1.25) : null);
+            CrackedTrayServant: profile.Anchors.TryGetValue("servant", out var crackedTray) ? new(crackedTray, 1.25) : null,
+            CacheAnchors: SpatialHallCacheAnchors.ForProfile(profile));
     }
 
     public SpatialPreviewLayout Hall { get; }

@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   getGate: vi.fn(),
   getTray: vi.fn(),
   getGround: vi.fn(),
+  getCaches: vi.fn(),
   restore: vi.fn(),
   current: vi.fn(),
   refresh: vi.fn(),
@@ -31,7 +32,8 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('../shared/api/gameEngineApi', () => ({ gameEngineApi: { getWithHeaders: (path: string, headers: HeadersInit) => path.endsWith('/gate') ? mocks.getGate(path, headers)
   : path.endsWith('/encounters/plateau-fele') ? mocks.getTray(path, headers)
-  : path.endsWith('/ground-loot') ? mocks.getGround(path, headers) : mocks.get(path, headers), postWithHeaders: mocks.post } }));
+  : path.endsWith('/ground-loot') ? mocks.getGround(path, headers)
+  : path.endsWith('/hall-caches') ? mocks.getCaches(path, headers) : mocks.get(path, headers), postWithHeaders: mocks.post } }));
 vi.mock('../shared/api/playerApi', () => ({ playerApi: { refreshSession: mocks.refresh } }));
 vi.mock('../features/account/authSession', () => ({
   restoreAuthenticatedSession: mocks.restore,
@@ -90,6 +92,7 @@ beforeEach(() => {
   mocks.getGate.mockRejectedValue(new HttpError('', 404, null));
   mocks.getTray.mockRejectedValue(new HttpError('', 404, null));
   mocks.getGround.mockRejectedValue(new HttpError('', 404, null));
+  mocks.getCaches.mockRejectedValue(new HttpError('', 404, null));
   vi.stubGlobal('matchMedia', vi.fn(() => ({
     matches: mocks.motion, addEventListener: vi.fn(), removeEventListener: vi.fn(),
   })));
@@ -326,6 +329,7 @@ it('does not use a query parameter to connect the standalone demo to a real trav
     await flushPromises();
     expect(page.get('[data-exploration-mode="local-preview"]').exists()).toBe(true);
     expect(mocks.get).not.toHaveBeenCalled();
+    expect(mocks.getCaches).not.toHaveBeenCalled();
     expect(mocks.post).not.toHaveBeenCalled();
   } finally { page.unmount(); }
 });
@@ -729,6 +733,7 @@ describe('Traversée spatiale réelle', () => {
       expect(mocks.get).toHaveBeenCalledExactlyOnceWith(`/api/v2/runs/${runId}`, { Authorization: 'Bearer token-a' });
       expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${palierRoute}/session`, {}, { Authorization: 'Bearer token-a' });
       expect(page.get('[data-spatial-room="room.palier"]').exists()).toBe(true);
+      expect(mocks.getCaches).not.toHaveBeenCalled();
       expect(status(page).attributes('data-walking')).toBe('true');
       expect(status(page).attributes('data-z')).toBe('8.125');
       expect(page.find('[data-spatial-anchor="tome"]').exists()).toBe(true);
@@ -988,6 +993,107 @@ describe('Traversée spatiale réelle', () => {
       await page.get('[data-spatial-tray-open]').trigger('click');
       expect(page.get('[data-spatial-tray-dialog]').text()).toContain('Vous reprenez la traversée.');
       expect(page.find('[data-servant-choice]').exists()).toBe(false);
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+    } finally { page.unmount(); }
+  });
+
+  const leftCache = { anchorId: 'cache-west', cell: { column: 56, row: 75 }, state: 'Available', range: .75, amount: 15 };
+  const rightCache = { anchorId: 'cache-east', cell: { column: 48, row: 72 }, state: 'Available', range: .75, amount: 15 };
+  const cacheList = { runRevision: 17, caches: [leftCache, rightCache] };
+  const cacheTaken = { runRevision: 18, caches: [{ ...leftCache, state: 'Collected' }, rightCache] };
+  const atCache = { ...actualPosition, ...leftCache.cell, lastReachedCell: leftCache.cell, revision: 3 };
+  const cacheRoute = `${root}/hall-caches`;
+  function openCaches(near = false) {
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockRejectedValueOnce(noCamp());
+    mocks.getCaches.mockResolvedValue(cacheList);
+    mocks.post.mockResolvedValueOnce(near ? atCache : actualPosition);
+    return mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: {
+      SessionMenu: true, RouterLink: true, teleport: true,
+      RoomPassage: { name: 'CacheFilmFixture', template: '<div />' },
+    } } });
+  }
+
+  it('shows only server caches, approaches without picking up, then collects one and plays Mina once without crediting a wallet', async () => {
+    const page = openCaches();
+    try {
+      await flushPromises();
+      expect(mocks.getCaches).toHaveBeenCalledExactlyOnceWith(cacheRoute, { Authorization: 'Bearer token-a' });
+      await page.get('[data-spatial-cache="cache-west"]').trigger('click');
+      const panel = page.get('[data-spatial-cache-panel]');
+      expect(panel.get<HTMLButtonElement>('[data-spatial-cache-collect]').element.disabled).toBe(true);
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+      expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+        spatialCaches: expect.arrayContaining([expect.objectContaining({ id: 'cache-west', point: { x: 2.125, z: 8.875 } })]),
+      }));
+      mocks.post.mockResolvedValueOnce(atCache);
+      await panel.findAll('button').find(button => button.text() === 'S’approcher')!.trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, expect.objectContaining({ target: leftCache.cell }),
+        { Authorization: 'Bearer token-a' });
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+      expect(page.find('[data-spatial-cache-film]').exists()).toBe(false);
+      expect(panel.attributes('data-in-range')).toBe('true');
+      mocks.post.mockResolvedValueOnce({ status: 'Applied', view: cacheTaken });
+      await panel.get('[data-spatial-cache-collect]').trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${cacheRoute}/cache-west/collect`, {
+        requestId: expect.any(String), expectedRunRevision: 17, expectedMovementRevision: 3, expectedGeometryRevision: 1,
+      }, { Authorization: 'Bearer token-a' });
+      expect(page.get('[data-spatial-cache-film]').attributes('variant')).toBe('treasure');
+      expect(page.find('[data-spatial-cache="cache-west"]').exists()).toBe(false);
+      expect(page.find('[data-spatial-cache="cache-east"]').exists()).toBe(true);
+      expect(page.get('[data-spatial-cache-credit="pending"]').text()).toContain('Crédit en attente de confirmation.');
+      await page.findComponent({ name: 'CacheFilmFixture' }).vm.$emit('finish');
+      expect(page.find('[data-spatial-cache-film]').exists()).toBe(false);
+      expect(mocks.get.mock.calls.some(call => /player|wallet/.test(call[0]))).toBe(false);
+      expect(mocks.post).toHaveBeenCalledTimes(3);
+    } finally { page.unmount(); }
+  });
+
+  it.each([{ status: 'Replayed', reduced: false }, { status: 'Applied', reduced: true }])(
+    'does not play the cache film for $status with reduced motion=$reduced', async ({ status: cacheStatus, reduced }) => {
+      mocks.motion = reduced;
+      const page = openCaches(true);
+      try {
+        await flushPromises();
+        await page.get('[data-spatial-cache="cache-west"]').trigger('click');
+        mocks.post.mockResolvedValueOnce({ status: cacheStatus, view: cacheTaken });
+        await page.get('[data-spatial-cache-collect]').trigger('click');
+        await flushPromises();
+        expect(page.find('[data-spatial-cache-film]').exists()).toBe(false);
+        expect(page.get('[data-spatial-cache-panel]').attributes('data-state')).toBe('Collected');
+        expect(page.find('[data-spatial-cache-collect]').exists()).toBe(false);
+        expect(mocks.post).toHaveBeenCalledTimes(2);
+      } finally { page.unmount(); }
+    },
+  );
+
+  it('re-reads a lost cache response without retrying the pick-up', async () => {
+    const page = openCaches(true);
+    try {
+      await flushPromises();
+      await page.get('[data-spatial-cache="cache-west"]').trigger('click');
+      mocks.getCaches.mockResolvedValueOnce(cacheList).mockResolvedValueOnce(cacheTaken);
+      mocks.post.mockRejectedValueOnce(new TypeError('Connection interrupted'));
+      mocks.get.mockResolvedValueOnce({ run: { ...actualRun, revision: 18 } }).mockResolvedValueOnce(atCache);
+      await page.get('[data-spatial-cache-collect]').trigger('click');
+      await flushPromises();
+      expect(page.find('[data-spatial-cache-film]').exists()).toBe(false);
+      expect(page.get('[data-spatial-cache-panel]').attributes('data-state')).toBe('Collected');
+      expect(page.get('[data-spatial-cache-credit]').text()).toContain('Crédit en attente');
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+    } finally { page.unmount(); }
+  });
+
+  it('restores a collected cache after reloading without offering to collect it or opening a film', async () => {
+    const page = openCaches(true);
+    mocks.getCaches.mockResolvedValueOnce(cacheTaken);
+    try {
+      await flushPromises();
+      expect(page.find('[data-spatial-cache="cache-west"]').exists()).toBe(false);
+      expect(page.find('[data-spatial-cache="cache-east"]').exists()).toBe(true);
+      expect(page.get('[data-spatial-cache-credit]').text()).toContain('Crédit en attente');
+      expect(page.find('[data-spatial-cache-film]').exists()).toBe(false);
       expect(mocks.post).toHaveBeenCalledTimes(1);
     } finally { page.unmount(); }
   });
