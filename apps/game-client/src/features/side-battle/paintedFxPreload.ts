@@ -36,7 +36,7 @@ export function paintedRosterAssets(fighters: readonly Fighter[]) {
         return key === 'action.basic.attack' ? [] : [...paintedPreloadLayers(key), ...specialty(key)];
       }),
     ]),
-  ]).sort();
+  ]).sort((left, right) => left.localeCompare(right));
 }
 
 export function paintedEventAssets(event: TacticalCombatEventDto, actor?: Pick<Fighter,'side'|'figure'>) {

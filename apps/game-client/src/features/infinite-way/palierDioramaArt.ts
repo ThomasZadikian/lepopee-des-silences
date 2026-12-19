@@ -200,7 +200,7 @@ function createPalierDioramaArt(
       box(wall, 0, y, -d, span + .24, .12, .32, y > height ? stone : gold);
     for (const t of [-1, -.6667, -.3333, 0, .3333, .6667, 1]) {
       if (back && t === 0) continue;
-      const x = back && Math.abs(t) === .6667 ? Math.sign(t) * 9.83 : t * span / 2;
+      const x = back && Math.abs(Math.abs(t) - .6667) < 1e-4 ? Math.sign(t) * 9.83 : t * span / 2;
       const column = occluder(columns, `pilier-${index}-${t}`);
       box(column, x, height / 2, -d + .11, .47, height, .47, stone);
       card(column, 'pillar', x, height / 2, -d + .36, .88, height + .02);

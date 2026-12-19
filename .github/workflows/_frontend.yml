@@ -46,7 +46,7 @@ jobs:
         run: npm run build
 
       - name: Install Chromium for browser smoke tests
-        run: npx playwright install --with-deps chromium --only-shell
+        run: npm run test:e2e:install-browser
 
       - name: Verify the Hall and Palier in Chromium
         env:

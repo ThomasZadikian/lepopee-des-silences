@@ -274,24 +274,25 @@ public static class InfiniteWayRoomGraph
         }
 
         var fallback = new List<NodeId>();
-        void AddDoor(int lane, string key)
+        bool AddDoor(int lane, string key)
         {
             var destination = destinations.FirstOrDefault(candidate => candidate.Key == key);
             if (destination is null)
             {
                 fallback.Add(endings[lane]);
-                return;
+                return false;
             }
             all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", PalierSteps, lane, [endings[lane], endings[centre]],
                 exitDestinationRoomKey: destination.Key, exitDestinationDisplayName: destination.DisplayName));
+            return true;
         }
 
-        AddDoor(left, PalierLeftKey);
-        AddDoor(right, PalierRightKey);
+        var hasLeftDoor = AddDoor(left, PalierLeftKey);
+        var hasRightDoor = AddDoor(right, PalierRightKey);
         // The temporary Hall return keeps unpublished side routes playable
         // without granting access to the opposite physical door.
-        if (fallback.Count == 2) fallback.Add(endings[centre]);
-        if (fallback.Count > 0)
+        if (!hasLeftDoor && !hasRightDoor) fallback.Add(endings[centre]);
+        if (!hasLeftDoor || !hasRightDoor)
             all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", PalierSteps, centre, fallback,
                 exitDestinationRoomKey: Room.HallCatalogKey, exitDestinationDisplayName: "Retour au Hall"));
         return Room.Create(depth, type, theme, boss, all);

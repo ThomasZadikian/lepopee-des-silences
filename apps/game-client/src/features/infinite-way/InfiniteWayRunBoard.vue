@@ -604,7 +604,7 @@ onBeforeUnmount(() => {
     <NocturnePartyRail v-if="nocturne" :members="party ?? []" :disabled="busy || !!advance" @inspect="(id, event) => emit('inspectHero', id, event)" />
     <div class="board-layout" :style="advanceStyle">
     <div ref="graph" class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle"
-      @pointerdown.capture="beginExitSurveyPress" @click="dismissExitSurveyOnBackground">
+      @pointerdown.capture="beginExitSurveyPress" @click="dismissExitSurveyOnBackground" @keydown.esc="cancelRoute($event)">
       <div v-if="renderer === 'loading'" class="map-render-wait" role="status" aria-label="Chargement de la carte" />
       <img v-if="floating && previousView" :key="previousView" class="previous-room"
         :src="horizons[previousView]" alt="" aria-hidden="true" draggable="false" @error="($event.target as HTMLImageElement).hidden = true" />
@@ -1215,7 +1215,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
     background:none; padding:8px; font-size:13px; font-weight:500; color:#faf0dd;
   }
   .palace-sky .tools :deep(.nocturne-shards) { color:#f5d698; font-size:15px; }
-  .palace-sky .tools :deep([data-map-pause]) { order:3; font:500 18px/1 Georgia; }
+  .palace-sky .tools :deep([data-map-pause]) { order:3; font:500 18px/1 Georgia, serif; }
   .palace-sky .tools :deep(summary:hover),.palace-sky .tools :deep(button:hover) { color:#ffda90; }
   .palace-sky .nocturne-party,.nocturne-way.palace-sky > .route-preview {
     z-index:3; position:relative; align-self:center; text-shadow:0 1px 5px #010416; background:none;
@@ -1236,7 +1236,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
   .palace-sky .route-preview h2 { font-size:clamp(20px,1.6vw,29px); margin:.5rem 0 .65rem; }
   .palace-sky .nocturne-routes { max-height:40vh; overflow:auto; scrollbar-width:thin; }
   .palace-sky .nocturne-routes button { min-height:clamp(49px,7vh,69px); grid-template-columns:2.25rem 1fr auto; padding:6px; }
-  .palace-sky .nocturne-routes button::after { content:'›'; color:#ebcd93; font:20px/1 Georgia; }
+  .palace-sky .nocturne-routes button::after { content:'›'; color:#ebcd93; font:20px/1 Georgia, serif; }
   .palace-sky .nocturne-routes button strong { font-size:clamp(14px,1vw,18px); }
   .palace-sky .nocturne-routes button small { font-size:12px; color:#c8c8d6; margin-top:4px; }
   .palace-sky .nocturne-routes button:focus-visible { outline-offset:-2px; }
@@ -1244,7 +1244,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
   .palace-sky .route-announcement { position:absolute; width:100%; overflow:auto; max-height:16vh; scrollbar-width:thin; }
   .palace-sky .route-announcement.idle { clip-path:inset(50%); width:1px; height:1px; pointer-events:none; }
   .palace-sky .orbit-controls { bottom:clamp(.55rem,2.4vh,1.35rem); left:2vw; align-items:center; gap:2px; }
-  .palace-sky .orbit-controls button { background:transparent; min-width:30px; min-height:40px; font:15px Georgia; }
+  .palace-sky .orbit-controls button { background:transparent; min-width:30px; min-height:40px; font:15px Georgia, serif; }
   .palace-sky .orbit-controls button:nth-child(2) { border-right:1px solid #d5b37555; padding-right:14px; margin-right:4px; }
   .palace-sky .orbit-controls button:hover { color:#ffe7b0; background:#0a0c1c80; }
   .palace-sky .previous-room { top:3%; height:21%; width:23%; }

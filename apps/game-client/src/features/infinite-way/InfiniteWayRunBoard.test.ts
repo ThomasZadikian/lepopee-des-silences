@@ -393,6 +393,10 @@ describe('Infinite Way run board', () => {
     expect(view.findAll('.point.visited').map(point => point.text())).toEqual(['◇ Entrée', '▤ Mémoire']);
     await view.get('[data-map-exit-preview="end"]').trigger('click');
     expect(view.emitted('exit')).toBeUndefined();
+    await view.get('.graph').trigger('keydown', { key: 'Escape' });
+    expect(view.find('[data-map-node="end"]').exists()).toBe(false);
+    expect(view.emitted('exit')).toBeUndefined();
+    await view.get('[data-map-exit-preview="end"]').trigger('click');
     await view.get('[data-map-node="end"]').trigger('click');
     expect(view.emitted('exit')).toEqual([['end']]);
     view.unmount();

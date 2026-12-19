@@ -126,7 +126,7 @@ export function usePaintedBattleFx(input: {
   watch(layers, tracks => { for (const track of tracks) cache.load(track.gate ? 'gate.webp' : track.module); }, { immediate:true });
   onBeforeUnmount(() => cache.dispose());
   const ready = computed(() => {
-    revision.value;
+    void revision.value;
     // Skip an unavailable layer without selecting a different animation.
     // Book/letters and the two panels of the lattice are atomic.
     return layers.value.filter(track => (track.gate ? cache.ready('gate.webp') :
@@ -146,7 +146,7 @@ export function usePaintedBattleFx(input: {
     return [...low.filter(ground), ...low.filter(track => !ground(track))];
   });
   function assetsReady(ids: readonly string[]) {
-    revision.value;
+    void revision.value;
     return ids.every(available);
   }
   return { prepare, motes, below, ready, visible, assetsReady };

@@ -133,7 +133,7 @@ const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value, tru
 const sconcesExtinguished = computed(() => live.hallSconcesExtinguished?.value ?? !!props.room?.hallSconcesExtinguished);
 const battle = live.battle;
 const stageBattle = live.stageBattle ?? battle;
-const dialogueCast = computed(() => [...new Set(battle.value.fighters.map(fighter => fighter.figure))].sort().join(','));
+const dialogueCast = computed(() => [...new Set(battle.value.fighters.map(fighter => fighter.figure))].sort((left, right) => left.localeCompare(right)).join(','));
 watch(dialogueCast, cast => {
   if (cast) preloadDialogueExpressions(cast.split(','));
 }, { immediate: true });

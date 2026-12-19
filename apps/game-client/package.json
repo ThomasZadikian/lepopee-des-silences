@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "typecheck": "vue-tsc -b",
     "test:e2e": "playwright test",
+    "test:e2e:install-browser": "playwright install --with-deps chromium --only-shell",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:update": "playwright test --update-snapshots"
   },
