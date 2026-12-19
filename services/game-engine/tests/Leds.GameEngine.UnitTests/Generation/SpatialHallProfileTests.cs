@@ -1,0 +1,46 @@
+using FluentAssertions;
+using Leds.GameEngine.Domain.Runs.Spatial;
+using Leds.GameEngine.Infrastructure.Generation.Spatial;
+
+namespace Leds.GameEngine.UnitTests.Generation;
+
+public sealed class SpatialHallProfileTests
+{
+    [Fact]
+    public void Embedded_Hall_profile_has_the_client_dimensions_and_five_mutually_accessible_landmarks()
+    {
+        var profile = SpatialHallProfile.Load();
+        profile.Key.Should().Be("hall.spatial.1");
+        profile.CellSize.Should().Be(.25);
+        profile.GeometryRevision.Should().Be(1);
+        profile.OriginX.Should().Be(-12);
+        profile.OriginZ.Should().Be(-10);
+        profile.Grid.Width.Should().Be(96);
+        profile.Grid.Height.Should().Be(80);
+        profile.Entry.Should().Be(new SpatialCell(48, 75));
+
+        var sites = profile.Anchors.Values.Prepend(profile.Entry).ToArray();
+        sites.Should().HaveCount(5);
+        foreach (var first in sites)
+        foreach (var last in sites)
+        {
+            var route = profile.Grid.FindPath(first, last);
+            route.Should().NotBeNull();
+            route![0].Should().Be(first);
+            route[^1].Should().Be(last);
+        }
+    }
+
+    [Fact]
+    public void Both_galleries_are_connected_around_but_not_through_the_staircase()
+    {
+        var profile = SpatialHallProfile.Load();
+        var west = profile.Anchors["west-gallery"];
+        var east = profile.Anchors["east-gallery"];
+        profile.Grid.HasLineOfSight(west, east).Should().BeFalse();
+        var path = profile.Grid.FindPath(west, east);
+        path.Should().NotBeNull();
+        path!.Max(point => point.Row).Should().BeGreaterThan(west.Row);
+        path[^1].Should().Be(east);
+    }
+}

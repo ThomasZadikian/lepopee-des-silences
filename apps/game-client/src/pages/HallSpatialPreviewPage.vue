@@ -59,7 +59,7 @@ function go(point: HallSpatialPoint, label = '') {
     position.value = previewParty.position();
     destination = undefined;
   }
-  if (walking.value) message.value = label ? `Vers ${label}…` : 'Le groupe avance…';
+  if (walking.value) message.value = label ? `En route : ${label}…` : 'Le groupe avance…';
   else if (path.length === 1) message.value = 'Le groupe est déjà là.';
   board?.redraw();
 }

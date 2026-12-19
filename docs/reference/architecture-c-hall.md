@@ -29,6 +29,20 @@ Les tests navigateur ouvrent le vrai rendu WebGL, pas une simulation DOM du
 renderer. Ils couvrent l'aller-retour, le geste d'orbite et le mouvement réduit.
 Ni les statistiques des héros ni les personnages du client ne sont modifiés.
 
+## Socle serveur : même géométrie, sans nouveau mode de run actif
+
+`hall.spatial.1.json` est le masque versionné commun au renderer et à Game
+Engine. Le client et le serveur utilisent les mêmes cellules de 0,25 unité.
+Le serveur sait calculer une trajectoire déterministe, vérifier la portée et
+la visibilité et projeter l'avancement d'un trajet à une heure donnée. Un
+nouvel ordre repart de la dernière cellule effectivement atteinte ; un arrêt
+retardé ne peut pas interrompre un nouveau trajet. Les révisions obsolètes et
+les destinations bloquées sont refusées sans modifier l'état courant.
+
+Cette étape ne branche pas encore d'API ou de sauvegarde : la scène de test
+reste locale. Le prochain lot doit persister position, trajet, révision et
+reçus sans détourner les commandes historiques.
+
 ## Suite et règles à préserver
 
 1. **Profil de salle et autorité.** Extraire les empreintes fixes vers un profil
