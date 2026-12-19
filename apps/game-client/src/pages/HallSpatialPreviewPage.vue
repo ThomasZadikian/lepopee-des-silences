@@ -39,6 +39,9 @@ import type { HallSpatialGroundLootView } from '../features/infinite-way/spatial
 import GroundPickupDialog from '../features/runs/components/GroundPickupDialog.vue';
 import HallSpatialCachePanel from '../features/infinite-way/spatial/HallSpatialCachePanel.vue';
 import { hallCacheCreditPending, type HallSpatialCache, type HallSpatialCachesView } from '../features/infinite-way/spatial/hallSpatialCaches';
+import PalaceEcho from '../features/infinite-way/palace/PalaceEcho.vue';
+import SpatialPalaceLandmarkPanel from '../features/infinite-way/spatial/SpatialPalaceLandmarkPanel.vue';
+import { palaceLandmarkLabels, type SpatialPalaceLandmark, type SpatialPalaceSite, type SpatialPalaceView } from '../features/infinite-way/spatial/spatialPalaceEcho';
 import HallSpatialGatePanel from '../features/infinite-way/spatial/HallSpatialGatePanel.vue';
 import HallSpatialEncounterPanel from '../features/infinite-way/spatial/HallSpatialEncounterPanel.vue';
 import {
@@ -194,6 +197,25 @@ const cacheFilm = ref(false);
 const cache = computed(() => caches.value?.caches.find(site => site.anchorId === cacheSelected.value));
 const cachePoint = computed(() => cache.value ? pointForHallSpatialCell(cache.value.cell) : undefined);
 const availableCaches = computed(() => caches.value?.caches.filter(site => site.state === 'Available') ?? []);
+const palace = ref<SpatialPalaceView>();
+const palaceEcho = ref<InstanceType<typeof PalaceEcho>>();
+const palaceOpened = ref(false);
+const palaceProjection = ref<DioramaProjection['spatialEcho']>();
+const palaceSelected = ref<SpatialPalaceLandmark>();
+const palaceError = ref<string>();
+const palaceSite = computed(() => palace.value?.sites.find(site => site.landmark === palaceSelected.value));
+const palaceSites = computed(() => geometry ? palace.value?.sites.map(site => ({
+  id: site.landmark, site, point: pointForHallSpatialCell(site.cell, geometry),
+})) ?? [] : []);
+function atPalaceSite(site?: SpatialPalaceSite) {
+  const snapshot = projection.value;
+  if (!snapshot?.hasArrived || walking.value || !site || !geometry) return false;
+  const at = pointForHallSpatialCell(snapshot.lastReachedCell, geometry), landmark = pointForHallSpatialCell(site.cell, geometry);
+  return Math.hypot(at.x - landmark.x, at.z - landmark.z) <= site.range;
+}
+const palaceInRange = computed(() => atPalaceSite(palaceSite.value));
+const palaceBlocked = computed(() => !showingHall.value || !ready.value || unavailable.value
+  || !projection.value?.hasArrived || walking.value || restFilm.value || trayDialog.value || !!groundSwap.value || cacheFilm.value);
 const drawnAuthoredLandmarks = [
   ['watcher', spatialEncounterArtPoint], ['campfire', spatialRestArtPoint], ['servant', spatialTrayArtPoint],
 ] as const;
@@ -205,7 +227,7 @@ const authoredLandmarks = geometry ? [entry, ...Object.values(geometry.anchors).
   }),
 ] : [];
 const spatialLandmarks = computed(() => [
-  ...authoredLandmarks,
+  ...authoredLandmarks, ...palaceSites.value.map(site => site.point),
   ...(groundPoint.value ? [groundPoint.value] : []),
   // Keep the décor's lanes stable when a verified cache is collected.
   ...(caches.value?.caches.map(site => pointForHallSpatialCell(site.cell)) ?? []),
@@ -218,7 +240,7 @@ function isCacheInRange(site: HallSpatialCache | undefined) {
   return Math.hypot(at.x - point.x, at.z - point.z) <= site.range;
 }
 const cacheInRange = computed(() => isCacheInRange(cache.value));
-const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value && !trayDialog.value && !groundSwap.value && !cacheFilm.value
+const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value && !trayDialog.value && !groundSwap.value && !cacheFilm.value && !palaceOpened.value
   && (!connected || (!!projection.value && !pending.value && !mustReload.value)));
 const localBrooch = ref<HallBroochStage>('unoffered');
 const broochPlace = ref<HallBroochPlace>();
@@ -374,6 +396,7 @@ async function readTray(roomId: string) {
 }
 
 function selectTray() {
+  palaceSelected.value = undefined;
   cacheSelected.value = undefined;
   groundSelected.value = false;
   encounterSelected.value = restSelected.value = false;
@@ -460,6 +483,7 @@ async function readGroundLoot(roomId: string) {
 }
 
 function selectGroundLoot() {
+  palaceSelected.value = undefined;
   cacheSelected.value = undefined;
   encounterSelected.value = restSelected.value = traySelected.value = false;
   gateSelected.value = undefined;
@@ -523,6 +547,7 @@ async function readCaches(roomId: string) {
 }
 
 function selectCache(anchorId: string) {
+  palaceSelected.value = undefined;
   encounterSelected.value = restSelected.value = traySelected.value = groundSelected.value = false;
   gateSelected.value = undefined;
   cacheSelected.value = anchorId;
@@ -595,11 +620,131 @@ async function collectCache() {
   } finally { pending.value = false; }
 }
 
+function showPalace(view: SpatialPalaceView | undefined, roomId: string) {
+  if (closed || projection.value?.roomInstanceId !== roomId
+    || (view && view.runRevision < (palace.value?.runRevision ?? 0))) return;
+  palace.value = view;
+  if (!view) palaceOpened.value = false;
+  if (view) adoptRun();
+  applyMotion();
+}
+
+async function readPalace(roomId: string) {
+  if (!realRun || !server) return;
+  try {
+    showPalace(await server.readPalace(roomId), roomId);
+  } catch {
+    // Unavailable content never falls back to the legacy offer list.
+    showPalace(undefined, roomId);
+  }
+}
+
+function selectPalace(landmark: SpatialPalaceLandmark) {
+  encounterSelected.value = restSelected.value = traySelected.value = groundSelected.value = false;
+  cacheSelected.value = gateSelected.value = undefined;
+  palaceSelected.value = landmark;
+  palaceError.value = undefined;
+}
+
+function approachPalace() {
+  const target = palaceSites.value.find(site => site.id === palaceSelected.value);
+  if (target && !palaceInRange.value) go(target.point, palaceLandmarkLabels[target.id]);
+}
+
+async function reconcilePalace(movement: HallSpatialPreviewView) {
+  const current = await server!.readRun();
+  if (closed) return false;
+  if (current.roomId !== movement.roomInstanceId) {
+    emit('activeRoom', current.run);
+    return false;
+  }
+  if (current.run.activeCombatId || current.run.pendingRewardOfferId || current.run.status !== 'Active') {
+    await restoreRunView();
+    return false;
+  }
+  adoptRun();
+  const actual = await server!.project(current.roomId);
+  const journal = await server!.readPalace(current.roomId);
+  if (closed) return false;
+  acceptProjection(actual);
+  showPalace(journal, current.roomId);
+  return true;
+}
+
+async function inspectPalace() {
+  const movement = projection.value, selected = palaceSite.value;
+  if (!server || !movement || !selected || !palaceInRange.value || !canOrder.value || closed) return;
+  pending.value = true;
+  palaceError.value = undefined;
+  let reopen = false;
+  try {
+    const fetched = await server.readPalace(movement.roomInstanceId);
+    if (closed) return;
+    showPalace(fetched, movement.roomInstanceId);
+    const site = fetched?.sites.find(candidate => candidate.landmark === selected.landmark);
+    if (!fetched || !site) return;
+    if (!atPalaceSite(site)) { palaceError.value = 'Approche-toi de ce repère pour l’examiner.'; return; }
+    if (!site.discovered) {
+      const confirmed = await server.discoverPalace(movement, fetched, site.landmark, crypto.randomUUID());
+      if (closed) return;
+      showPalace(confirmed, movement.roomInstanceId);
+    }
+    reopen = true;
+  } catch (error) {
+    if (closed) return;
+    try {
+      if (!await reconcilePalace(movement)) return;
+      reopen = !!palaceSite.value?.discovered && palaceInRange.value;
+      if (!reopen) palaceError.value = 'L’inspection n’a pas été confirmée. Aucune action n’a été renvoyée.';
+    } catch {
+      if (!closed) { mustReload.value = true; palaceError.value = explainRequest(error); }
+    }
+  } finally { pending.value = false; }
+  if (reopen && !closed) {
+    await nextTick();
+    palaceEcho.value?.open();
+  }
+}
+
+async function choosePalace(offerId: string, choiceId: string, requestId: string) {
+  const movement = projection.value, displayed = palace.value;
+  if (!server || !movement || !displayed || palaceBlocked.value || pending.value || mustReload.value || closed
+    || !displayed.ambience.offers.some(offer => offer.id === offerId && offer.choices.some(choice => choice.id === choiceId))) return;
+  pending.value = true;
+  palaceError.value = undefined;
+  try {
+    const fresh = await server.readPalace(movement.roomInstanceId);
+    if (closed) return;
+    showPalace(fresh, movement.roomInstanceId);
+    if (!fresh) return;
+    // The modal's stable request ID belongs to the revision shown when the
+    // player chose. Don't turn a consent for old content into a new mutation.
+    if (fresh.runRevision !== displayed.runRevision || !fresh.ambience.offers.some(offer =>
+      offer.id === offerId && offer.choices.some(choice => choice.id === choiceId))) {
+      palaceError.value = 'L’Écho a changé. Vérifie le nouvel état avant de choisir.';
+      return;
+    }
+    const result = await server.choosePalace(movement, fresh, offerId, choiceId, requestId);
+    if (!closed) showPalace(result, movement.roomInstanceId);
+  } catch (error) {
+    if (closed) return;
+    try {
+      if (!await reconcilePalace(movement)) return;
+      if (palace.value?.runRevision === displayed.runRevision) {
+        palaceError.value = 'Le choix n’a pas été confirmé. Aucune action n’a été renvoyée.';
+      }
+    } catch {
+      if (!closed) { mustReload.value = true; palaceError.value = explainRequest(error); }
+    }
+  } finally { pending.value = false; }
+}
+
 async function readHallInterests(roomId: string) {
   await Promise.all([readEncounter(roomId), readRest(roomId), readGate(roomId), readTray(roomId), readGroundLoot(roomId), readCaches(roomId)]);
 }
 
 function selectGate(site: GateSite) {
+  palaceSelected.value = undefined;
   cacheSelected.value = undefined;
   groundSelected.value = false;
   traySelected.value = false;
@@ -726,6 +871,7 @@ async function completeDuelDeparture() {
 }
 
 function selectRest() {
+  palaceSelected.value = undefined;
   cacheSelected.value = undefined;
   groundSelected.value = false;
   traySelected.value = false;
@@ -735,6 +881,7 @@ function selectRest() {
 }
 
 function selectEncounter() {
+  palaceSelected.value = undefined;
   cacheSelected.value = undefined;
   groundSelected.value = false;
   traySelected.value = false;
@@ -827,6 +974,8 @@ async function enterBattle(view: HallSpatialBattleView, opening?: TacticalCombat
   traySelected.value = trayDialog.value = false;
   groundSelected.value = false;
   groundSwap.value = undefined;
+  palaceSelected.value = undefined;
+  palaceOpened.value = false;
   cacheSelected.value = undefined;
   mustReload.value = false;
   if (view.site === 'himlit') {
@@ -874,6 +1023,7 @@ async function restoreRunView() {
     if (!view.hasArrived) message.value = 'Trajet repris depuis le serveur…';
     if (onPalier && !board) await mountDiorama();
     applyMotion();
+    void readPalace(view.roomInstanceId);
     if (!onPalier) void readHallInterests(view.roomInstanceId);
   }
 }
@@ -951,6 +1101,7 @@ async function returnToHall() {
   message.value = 'Retour au Hall à la position du combat.';
   await nextTick();
   applyMotion();
+  void readPalace(info.roomId);
   void readHallInterests(info.roomId);
 }
 
@@ -1104,7 +1255,8 @@ function applyMotion() {
   const camp = rest.value, campApproach = restPoint.value;
   board?.update({
     current: 'start', reachable: [], visited: [], preview: [], encounters: [], treasures: [],
-    ...(realRun && actualRun.value ? { ambience: actualRun.value.run.ambience, spatialLandmarks: spatialLandmarks.value } : {}),
+    ...(realRun && actualRun.value ? { ambience: palace.value?.ambience ?? actualRun.value.run.ambience,
+      spatialLandmarks: spatialLandmarks.value, spatialEcho: palaceSites.value } : {}),
     ...(realRun && offer && approach ? { spatialEncounter: { id: offer.id, enemyKey: offer.enemyKey, approach } } : {}),
     ...(caches.value ? { spatialCaches: availableCaches.value.map(site => ({ id: site.anchorId, point: pointForHallSpatialCell(site.cell) })) } : {}),
     ...(tray.value && trayPoint.value ? { spatialTray: { id: tray.value.siteId, approach: trayPoint.value, cue: trayCue.value } } : {}),
@@ -1203,6 +1355,7 @@ async function mountDiorama() {
         gateProjection.value = result.spatialGate;
         trayProjection.value = result.spatialTray;
         cacheProjection.value = result.spatialCaches;
+        palaceProjection.value = result.spatialEcho;
       }, showUnavailable, true, palierArt,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
       [], profile, { frame, onGround: go, destination: () => destination, interests: realRun ? undefined : interests },
@@ -1318,6 +1471,16 @@ onUnmounted(() => {
         <HallSpatialCachePanel v-if="cache" :cache="cache" :in-range="cacheInRange" :can-act="canOrder" :error="cacheError"
           @close="cacheSelected = undefined" @approach="approachCache" @collect="collectCache" />
       </template>
+      <template v-if="ready && palace">
+        <template v-for="spot in palaceSites" :key="spot.id">
+          <button v-if="palaceProjection?.[spot.id]" type="button" class="spatial-interest-marker" data-orbit-controls
+            :data-map-echo-site="spot.id" :aria-pressed="palaceSelected === spot.id"
+            :style="{ left: `${palaceProjection[spot.id]!.x}%`, top: `${palaceProjection[spot.id]!.y}%` }"
+            @click.stop="selectPalace(spot.id)">✧ {{ palaceLandmarkLabels[spot.id] }}</button>
+        </template>
+        <SpatialPalaceLandmarkPanel v-if="palaceSite" :site="palaceSite" :in-range="palaceInRange" :can-act="canOrder" :error="palaceError"
+          @close="palaceSelected = undefined" @approach="approachPalace" @inspect="inspectPalace" />
+      </template>
       <div class="spatial-orbit" data-orbit-controls aria-label="Caméra">
         <button type="button" aria-label="Tourner à gauche" :disabled="!ready" @click="board?.turn(-1)">↶</button>
         <button type="button" aria-label="Recentrer la caméra" :disabled="!ready" @click="board?.preset('follow')">◎</button>
@@ -1367,6 +1530,16 @@ onUnmounted(() => {
           Cache d’éclats {{ index + 1 }} · {{ site.amount }}
         </button>
         <p v-if="hasCollectedCaches" class="brooch-objective" data-spatial-cache-credit="pending">{{ hallCacheCreditPending }}</p>
+      </div>
+      <div v-if="ready && palace && actualRun" class="spatial-actions spatial-interests" aria-label="Écho du Palais">
+        <PalaceEcho ref="palaceEcho" spatial :view="palace.ambience" :members="actualRun.party" :instance="actualRun.roomId"
+          :traversal="actualRun.id" :revision="palace.runRevision" :motion="allowsPalaceCinematic()"
+          :loading="pending || mustReload" :blocked="palaceBlocked" :error-message="palaceError"
+          @visibility="palaceOpened = $event" @decide="choosePalace" />
+        <button v-for="site in palace.sites" :key="site.landmark" type="button" :data-spatial-echo-site="site.landmark"
+          :data-discovered="site.discovered" :aria-pressed="palaceSelected === site.landmark" @click="selectPalace(site.landmark)">
+          {{ palaceLandmarkLabels[site.landmark] }}<template v-if="site.discovered"> · Découvert</template>
+        </button>
       </div>
       <p class="spatial-status" aria-live="polite" :data-walking="walking" :data-x="position.x" :data-z="position.z"
         :data-server-room="projection?.roomInstanceId" :data-server-revision="projection?.revision"

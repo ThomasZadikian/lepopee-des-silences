@@ -399,3 +399,18 @@ pas le masque de marche et ne prennent aucun clic de jeu. La servante, le
 Veilleur et Him’Lit restent des rencontres à part. Ce raccord ne réactive pas
 les choix de l’Écho, la création de PNJ interactifs issue des nœuds ni le
 Comptoir : ils nécessitent leurs propres points et règles spatiales.
+
+## Lot 17 : les choix de l’Écho sans nœud
+
+Chaque Hall et Palier libre dispose de deux repères d’inspection. Il faut
+arriver volontairement à portée, les voir et confirmer « Examiner ».
+Marcher, relire la pièce ou examiner le même repère ne fait pas progresser
+l’histoire une seconde fois. Ces découvertes sont propres à la salle.
+
+Le panneau de l’Écho emploie les offres et le texte du serveur pour l’humeur
+de la partie. Les décisions suivent la même politique que les traversées
+historiques : un choix accepté reste dans l’historique, peut avoir une
+suite au Palier et ne se rejoue pas au rechargement. Le souvenir gagné à
+la conclusion est crédité une fois par Player ; l’ancienne route de choix
+reste fermée aux traversées spatiales. Les repères ne sont ni des PNJ
+générés, ni des combats, ni une condition pour quitter une salle.

@@ -8,6 +8,8 @@ import { HALL_ROOM_KEY } from '../hallDecor';
 import { unwrapRunResponse, type RunDto, type RunPartyMemberDto, type RunResponse } from '../../runs/types/runTypes';
 import type { CombatLogEntryDto, SideCombatRank, TacticalCombatEventDto, TacticalCombatRuntimeDto } from '../../combat/types/combatContracts';
 import { unwrapRewardOffer, type PendingRewardOfferResponse, type RewardOfferDto } from '../../rewards/types/rewardTypes';
+import type { PalaceView } from '../palace/palaceLife';
+import { isSpatialPalaceLandmark, type SpatialPalaceLandmark, type SpatialPalaceView } from './spatialPalaceEcho';
 import type { HallSpatialCachesView } from './hallSpatialCaches';
 import { isHallSpatialTrayChoice, type HallSpatialTrayChoice, type HallSpatialTrayView } from './hallSpatialTray';
 import { isHallSpatialGroundLootView, type HallSpatialGroundLootResult, type HallSpatialGroundLootView } from './hallSpatialGroundLoot';
@@ -218,6 +220,25 @@ function validateCaches(view: HallSpatialCachesView): HallSpatialCachesView {
   return view;
 }
 
+function validatePalaceAmbience(view: PalaceView) {
+  if (!view || view.version !== 2 || typeof view.theme !== 'string' || typeof view.name !== 'string'
+    || !Number.isFinite(view.intensity) || typeof view.notice !== 'string' || typeof view.activity !== 'string'
+    || !Array.isArray(view.history) || !view.history.every(line => typeof line === 'string')
+    || !Array.isArray(view.offers) || view.offers.some(offer => !offer?.id || typeof offer.id !== 'string'
+      || typeof offer.title !== 'string' || !Array.isArray(offer.choices)
+      || offer.choices.some(choice => !choice?.id || typeof choice.id !== 'string' || typeof choice.label !== 'string'))) throw invalid();
+  return view;
+}
+
+function validateSpatialPalace(view: SpatialPalaceView, geometry: SpatialGeometry): SpatialPalaceView {
+  if (!view || !Number.isSafeInteger(view.runRevision) || view.runRevision < 0 || !Array.isArray(view.sites)
+    || view.sites.length !== 2 || new Set(view.sites.map(site => site?.landmark)).size !== 2
+    || view.sites.some(site => !site || !isSpatialPalaceLandmark(site.landmark) || typeof site.discovered !== 'boolean'
+      || !walkableCell(site.cell, geometry) || !Number.isFinite(site.range) || site.range <= 0)) throw invalid();
+  validatePalaceAmbience(view.ambience);
+  return view;
+}
+
 export function hallSpatialPlayback(view: HallSpatialPreviewView, geometry = hallSpatialGeometry) {
   const point = (cell: HallSpatialCell) => pointForHallSpatialCell(cell, geometry);
   const path = view.walk?.path.map(point) ?? [point(view.lastReachedCell)];
@@ -303,6 +324,20 @@ export function createHallSpatialPreviewApi(runId?: string) {
     const prefix = confirmedRunRoute(roomId);
     if (activeRun?.roomKey !== HALL_ROOM_KEY) throw new Error('Cette interaction est réservée au Hall.');
     return prefix;
+  }
+
+  function palaceRoute(roomId: string) {
+    const prefix = confirmedRunRoute(roomId);
+    const geometry = activeRun && spatialGeometryFor(activeRun.roomKey);
+    if (!geometry) throw invalid();
+    return { route: `${prefix}/palace`, geometry };
+  }
+
+  function storePalace(view: Pick<SpatialPalaceView, 'runRevision' | 'ambience'>, roomId: string) {
+    if (!activeRun || activeRun.roomId !== roomId) throw invalid();
+    if (view.runRevision >= (activeRun.run.revision ?? 0)) {
+      activeRun = { ...activeRun, run: { ...activeRun.run, revision: view.runRevision, ambience: view.ambience } };
+    }
   }
 
   function battleRoute(roomId: string, site: HallSpatialFightSite = 'veilleur-tapis') {
@@ -475,6 +510,48 @@ export function createHallSpatialPreviewApi(runId?: string) {
         || result.view.runRevision !== info.run.revision) throw invalid();
       activeRun = info;
       return result.view;
+    },
+    async readPalace(roomId: string): Promise<SpatialPalaceView | undefined> {
+      const { route: path, geometry } = palaceRoute(roomId);
+      try {
+        const view = validateSpatialPalace(await forOwner(headers =>
+          gameEngineApi.getWithHeaders<SpatialPalaceView>(path, headers)), geometry);
+        storePalace(view, roomId);
+        return view;
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) return undefined;
+        throw error;
+      }
+    },
+    async discoverPalace(movement: HallSpatialPreviewView, view: SpatialPalaceView, landmark: SpatialPalaceLandmark, requestId: string) {
+      const { route: path, geometry } = palaceRoute(movement.roomInstanceId);
+      if (!view.sites.some(site => site.landmark === landmark && !site.discovered)) throw invalid();
+      const response = await forOwner(headers => gameEngineApi.postWithHeaders<{
+        status: 'Applied' | 'Replayed'; view: SpatialPalaceView;
+      }>(`${path}/discoveries`, {
+        requestId, expectedRunRevision: view.runRevision, expectedMovementRevision: movement.revision,
+        expectedGeometryRevision: movement.geometryRevision, landmark,
+      }, headers));
+      if (response?.status !== 'Applied' && response?.status !== 'Replayed') throw invalid();
+      const resolved = validateSpatialPalace(response.view, geometry);
+      if (resolved.runRevision < view.runRevision || !resolved.sites.some(site => site.landmark === landmark && site.discovered)) throw invalid();
+      storePalace(resolved, movement.roomInstanceId);
+      return resolved;
+    },
+    async choosePalace(movement: HallSpatialPreviewView, view: SpatialPalaceView, offerId: string, choiceId: string, requestId: string) {
+      const { route: path } = palaceRoute(movement.roomInstanceId);
+      if (!view.ambience.offers.some(offer => offer.id === offerId && offer.choices.some(choice => choice.id === choiceId))) throw invalid();
+      const response = await forOwner(headers => gameEngineApi.postWithHeaders<{
+        status: 'Applied' | 'Replayed'; runRevision: number; ambience: PalaceView;
+      }>(`${path}/choices`, {
+        requestId, expectedRunRevision: view.runRevision, expectedMovementRevision: movement.revision,
+        expectedGeometryRevision: movement.geometryRevision, offerId, choiceId,
+      }, headers));
+      if ((response?.status !== 'Applied' && response?.status !== 'Replayed')
+        || !Number.isSafeInteger(response.runRevision) || response.runRevision < view.runRevision) throw invalid();
+      const resolved = { ...view, runRevision: response.runRevision, ambience: validatePalaceAmbience(response.ambience) };
+      storePalace(resolved, movement.roomInstanceId);
+      return resolved;
     },
     async readCaches(roomId: string): Promise<HallSpatialCachesView | undefined> {
       const root = hallRunRoute(roomId);

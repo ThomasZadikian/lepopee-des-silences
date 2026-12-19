@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   getTray: vi.fn(),
   getGround: vi.fn(),
   getCaches: vi.fn(),
+  getPalace: vi.fn(),
   restore: vi.fn(),
   current: vi.fn(),
   refresh: vi.fn(),
@@ -33,7 +34,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../shared/api/gameEngineApi', () => ({ gameEngineApi: { getWithHeaders: (path: string, headers: HeadersInit) => path.endsWith('/gate') ? mocks.getGate(path, headers)
   : path.endsWith('/encounters/plateau-fele') ? mocks.getTray(path, headers)
   : path.endsWith('/ground-loot') ? mocks.getGround(path, headers)
-  : path.endsWith('/hall-caches') ? mocks.getCaches(path, headers) : mocks.get(path, headers), postWithHeaders: mocks.post } }));
+  : path.endsWith('/hall-caches') ? mocks.getCaches(path, headers)
+  : path.endsWith('/spatial/palace') ? mocks.getPalace(path, headers) : mocks.get(path, headers), postWithHeaders: mocks.post } }));
 vi.mock('../shared/api/playerApi', () => ({ playerApi: { refreshSession: mocks.refresh } }));
 vi.mock('../features/account/authSession', () => ({
   restoreAuthenticatedSession: mocks.restore,
@@ -93,6 +95,7 @@ beforeEach(() => {
   mocks.getTray.mockRejectedValue(new HttpError('', 404, null));
   mocks.getGround.mockRejectedValue(new HttpError('', 404, null));
   mocks.getCaches.mockRejectedValue(new HttpError('', 404, null));
+  mocks.getPalace.mockRejectedValue(new HttpError('', 404, null));
   vi.stubGlobal('matchMedia', vi.fn(() => ({
     matches: mocks.motion, addEventListener: vi.fn(), removeEventListener: vi.fn(),
   })));
@@ -330,6 +333,7 @@ it('does not use a query parameter to connect the standalone demo to a real trav
     expect(page.get('[data-exploration-mode="local-preview"]').exists()).toBe(true);
     expect(mocks.get).not.toHaveBeenCalled();
     expect(mocks.getCaches).not.toHaveBeenCalled();
+    expect(mocks.getPalace).not.toHaveBeenCalled();
     expect(mocks.update.mock.lastCall?.[0]).not.toHaveProperty('ambience');
     expect(mocks.post).not.toHaveBeenCalled();
   } finally { page.unmount(); }
@@ -403,6 +407,7 @@ describe('Traversée spatiale réelle', () => {
       }));
       expect(page.find('[data-spatial-anchor="merchant"]').exists()).toBe(false);
       expect(page.text()).not.toContain('Ne pas utiliser');
+      expect(page.find('[data-spatial-echo-trigger], [data-spatial-echo-site]').exists()).toBe(false);
       expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${root}/session`, {}, { Authorization: 'Bearer token-a' });
     } finally { page.unmount(); }
   });
@@ -1120,6 +1125,107 @@ describe('Traversée spatiale réelle', () => {
       expect(page.get('[data-spatial-cache-credit]').text()).toContain('Crédit en attente');
       expect(page.find('[data-spatial-cache-film]').exists()).toBe(false);
       expect(mocks.post).toHaveBeenCalledTimes(1);
+    } finally { page.unmount(); }
+  });
+
+  const echoRoute = `${root}/palace`;
+  const echoFirst = { landmark: 'First', cell: { column: 56, row: 75 }, range: .75, discovered: false };
+  const echoSecond = { landmark: 'Second', cell: { column: 48, row: 72 }, range: .75, discovered: false };
+  const echoMood = { version: 2, theme: 'deuil', name: 'Deuil', intensity: 3, notice: 'Le Palais change.',
+    activity: 'Le Palais est en deuil', history: [] as string[],
+    offers: [{ id: 'real-offer', title: 'Un véritable choix', choices: [{ id: 'read', label: 'Lire' }] }],
+  };
+  const echoView = { runRevision: 17, sites: [echoFirst, echoSecond], ambience: echoMood };
+  const echoSeen = { ...echoView, runRevision: 18, sites: [{ ...echoFirst, discovered: true }, echoSecond],
+    ambience: { ...echoMood, history: ['Une inscription vérifiée.'] } };
+  const echoPosition = { ...actualPosition, ...echoFirst.cell, lastReachedCell: echoFirst.cell, revision: 3 };
+
+  it('approaches and inspects a real Echo landmark explicitly, then sends the authoritative choice only through the scoped API', async () => {
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockRejectedValueOnce(noCamp());
+    mocks.getPalace.mockResolvedValue(echoView);
+    mocks.post.mockResolvedValueOnce(actualPosition);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true, teleport: true } } });
+    try {
+      await flushPromises();
+      expect(mocks.getPalace).toHaveBeenCalledExactlyOnceWith(echoRoute, { Authorization: 'Bearer token-a' });
+      await page.get('[data-spatial-echo-site="First"]').trigger('click');
+      const panel = page.get('[data-spatial-echo-panel]');
+      expect(panel.get<HTMLButtonElement>('[data-spatial-echo-inspect]').element.disabled).toBe(true);
+      mocks.post.mockResolvedValueOnce(echoPosition);
+      await panel.findAll('button').find(button => button.text() === 'S’approcher')!.trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenCalledTimes(2);
+      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, expect.objectContaining({ target: echoFirst.cell }),
+        { Authorization: 'Bearer token-a' });
+      expect(page.find('[data-spatial-echo-dialog] .state').exists()).toBe(false);
+      expect(panel.attributes('data-in-range')).toBe('true');
+      mocks.post.mockResolvedValueOnce({ status: 'Applied', view: echoSeen });
+      await panel.get('[data-spatial-echo-inspect]').trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${echoRoute}/discoveries`, {
+        requestId: expect.any(String), landmark: 'First', expectedRunRevision: 17, expectedMovementRevision: 3, expectedGeometryRevision: 1,
+      }, { Authorization: 'Bearer token-a' });
+      const dialog = page.get('[data-spatial-echo-dialog]');
+      expect(dialog.text()).toContain('Une inscription vérifiée.');
+      expect(panel.attributes('data-discovered')).toBe('true');
+      const chosen = { ...echoSeen.ambience, offers: [], nextStep: 'Poursuis vers le seuil.', lastInteraction: 'La lecture est enregistrée.' };
+      mocks.getPalace.mockResolvedValueOnce(echoSeen);
+      mocks.post.mockResolvedValueOnce({ status: 'Applied', runRevision: 19, ambience: chosen });
+      await dialog.get('[data-echo-offer="real-offer"][data-echo-choice="read"]').trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${echoRoute}/choices`, {
+        requestId: expect.any(String), offerId: 'real-offer', choiceId: 'read',
+        expectedRunRevision: 18, expectedMovementRevision: 3, expectedGeometryRevision: 1,
+      }, { Authorization: 'Bearer token-a' });
+      await vi.waitFor(() => {
+        expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({ ambience: chosen }));
+        const current = page.get('[data-spatial-echo-dialog]');
+        expect(current.text()).toContain('La lecture est enregistrée.');
+        expect(current.text()).toContain('Poursuis vers le seuil.');
+      });
+    } finally { page.unmount(); }
+  });
+
+  it('restores a discovered Palier repère on reload and reopens the existing mood with no new mutation', async () => {
+    const palier = { ...actualRun, revision: 20, currentRoom: { ...actualRun.currentRoom, catalogRoomKey: 'room.palier', catalogName: 'Le Palier' } };
+    const first = { landmark: 'First', cell: { column: 48, row: 72 }, range: .75, discovered: true };
+    const second = { landmark: 'Second', cell: { column: 49, row: 71 }, range: .75, discovered: false };
+    const persisted = { runRevision: 20, sites: [first, second], ambience: { ...echoMood, offers: [], history: ['Une mémoire confirmée.'] } };
+    mocks.loadPalier.mockResolvedValueOnce({ dispose: vi.fn() });
+    mocks.get.mockResolvedValueOnce({ run: palier });
+    mocks.getPalace.mockResolvedValue(persisted);
+    mocks.post.mockResolvedValueOnce({ ...actualPosition, layoutKey: 'palier.spatial.1', row: 72, lastReachedCell: first.cell });
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId, roomCatalogKey: 'room.palier' },
+      global: { stubs: { SessionMenu: true, RouterLink: true, teleport: true } } });
+    try {
+      await vi.waitFor(() => expect(page.find('[data-spatial-echo-site="First"]').exists()).toBe(true));
+      expect(mocks.getPalace).toHaveBeenCalledExactlyOnceWith(echoRoute, { Authorization: 'Bearer token-a' });
+      expect(mocks.getTray).not.toHaveBeenCalled();
+      expect(mocks.getGround).not.toHaveBeenCalled();
+      expect(mocks.getCaches).not.toHaveBeenCalled();
+      expect(page.find('[data-spatial-echo-dialog] .state').exists()).toBe(false);
+      await page.get('[data-spatial-echo-site="First"]').trigger('click');
+      expect(page.get('[data-spatial-echo-inspect]').text()).toBe('Relire l’Écho');
+      await page.get('[data-spatial-echo-inspect]').trigger('click');
+      await flushPromises();
+      expect(page.get('[data-spatial-echo-dialog]').text()).toContain('Une mémoire confirmée.');
+      expect(page.find('[data-echo-choice]').exists()).toBe(false);
+      expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${root}/session`, {}, { Authorization: 'Bearer token-a' });
+    } finally { page.unmount(); }
+  });
+
+  it('does not send an Echo choice for a new revision that the player has not reviewed', async () => {
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockRejectedValueOnce(noCamp());
+    mocks.getPalace.mockResolvedValueOnce(echoView).mockResolvedValueOnce(echoSeen);
+    mocks.post.mockResolvedValueOnce(actualPosition);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true, teleport: true } } });
+    try {
+      await flushPromises();
+      await page.get('[data-spatial-echo-trigger]').trigger('click');
+      await page.get('[data-echo-choice="read"]').trigger('click');
+      await flushPromises();
+      expect(page.get('[data-spatial-echo-dialog]').text()).toContain('Vérifie le nouvel état avant de choisir.');
+      expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${root}/session`, {}, { Authorization: 'Bearer token-a' });
     } finally { page.unmount(); }
   });
 

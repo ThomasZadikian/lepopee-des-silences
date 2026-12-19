@@ -41,7 +41,7 @@ type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
 export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
 export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>;
   merchant?: Projection; exitRest?: Projection; spatialInterests?: Partial<Record<HallBroochPlace, Projection>>;
-  spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection }; spatialGate?: Record<string, Projection>; spatialTray?: { id: string; screen: Projection }; spatialCaches?: Record<string, Projection> };
+  spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection }; spatialGate?: Record<string, Projection>; spatialTray?: { id: string; screen: Projection }; spatialCaches?: Record<string, Projection>; spatialEcho?: Record<string, Projection> };
 export type HallSpatialPreview = Readonly<{
   frame(dt: number, motion: boolean): readonly HallSpatialPose[];
   onGround(point: HallSpatialPoint): void;
@@ -64,6 +64,7 @@ export interface DioramaState {
   spatialTray?: { id: string; approach: HallSpatialPoint; cue: HallServantCue };
   spatialCaches?: readonly { id: string; point: HallSpatialPoint }[];
   spatialLandmarks?: readonly HallSpatialPoint[];
+  spatialEcho?: readonly { id: string; point: HallSpatialPoint }[];
   treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
   party: readonly RunPartyMemberDto[];
   bossExitId?: string;
@@ -439,10 +440,15 @@ export function createHallDioramaBoard(
         if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialCaches[cache.id] = pin;
       }
     }
+    const spatialEcho: Record<string, Projection> = {};
+    if (spatialPreview) for (const site of state?.spatialEcho ?? []) {
+      const pin = projectHallDioramaPoint(camera, site.point, .6);
+      if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialEcho[site.id] = pin;
+    }
     onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35),
       ...(spatialTray ? { spatialTray } : {}), ...(gate ? { spatialGate } : {}),
       ...(spatialInterests ? { spatialInterests } : {}), ...(spatialEncounter ? { spatialEncounter } : {}),
-      ...(spatialRest ? { spatialRest } : {}), ...(state?.spatialCaches ? { spatialCaches } : {}) });
+      ...(spatialRest ? { spatialRest } : {}), ...(state?.spatialCaches ? { spatialCaches } : {}), ...(state?.spatialEcho ? { spatialEcho } : {}) });
   }
 
   let servant: ReturnType<typeof createHallServantWorld> | undefined;

@@ -36,6 +36,10 @@
   visibles dans le Hall et le Palier libres, y compris après reprise.
   Leur présence est décorative et ne bloque pas la marche.
 
+- Le Hall et le Palier libres retrouvent les choix de l’Écho. Les repères
+  s’examinent volontairement ; les décisions restent lisibles à la reprise
+  et les récits qui se terminent au Palier rendent le souvenir habituel.
+
 ## Encore en cours
 
 Le défi alternatif du poste, les autres interactions avec les habitants, le

@@ -1700,7 +1700,9 @@ public sealed partial class Run
         }
 
         var key = fragmentKey.Trim();
-        if (key.StartsWith(SpatialHallEncounterPrefix, StringComparison.Ordinal))
+        if (key.StartsWith(SpatialHallEncounterPrefix, StringComparison.Ordinal)
+            || key.StartsWith(SpatialPalaceDiscoveryPrefix, StringComparison.Ordinal)
+            || key.StartsWith(SpatialPalaceChoicePrefix, StringComparison.Ordinal))
             throw new DomainException("Cette clé est réservée au suivi des rencontres spatiales.");
 
         _memoryFragments.Add(key);

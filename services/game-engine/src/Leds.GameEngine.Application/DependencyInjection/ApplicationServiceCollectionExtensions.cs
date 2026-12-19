@@ -39,6 +39,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<SpatialRunHallDeparture>();
         services.AddScoped<SpatialRunHallCrackedTray>();
         services.AddScoped<SpatialRunHallCaches>();
+        services.AddScoped<SpatialRunPalaceDiscovery>();
+        services.AddScoped<SpatialRunPalaceChoices>();
         services.AddScoped<SpatialRunHallGroundLoot>();
         services.AddScoped<SpatialRunHallEncounterPreview>();
         services.AddScoped<ISpatialHallWatcherCombatPreparation, SpatialHallWatcherCombatPreparation>();

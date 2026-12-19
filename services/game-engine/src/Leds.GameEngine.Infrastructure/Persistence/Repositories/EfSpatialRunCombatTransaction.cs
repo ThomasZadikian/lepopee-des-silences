@@ -10,22 +10,31 @@ using Npgsql;
 namespace Leds.GameEngine.Infrastructure.Persistence.Repositories;
 
 public sealed class EfSpatialRunCombatTransaction(GameEngineDbContext db, IRunRepository runs)
-    : ISpatialRunCombatTransaction
+    : ISpatialRunCombatTransaction, ISpatialRunPalaceTransaction
 {
     private const int LockAttempts = 3;
 
-    public async Task<T?> ExecuteAsync<T>(SpatialRunScope scope,
+    public Task<T?> ExecuteAsync<T>(SpatialRunScope scope,
         Func<Run, SpatialPreviewSession?, CancellationToken, Task<T>> action,
+        CancellationToken cancellationToken) where T : class => ExecuteCoreAsync(scope, action, false, cancellationToken);
+
+    Task<T?> ISpatialRunPalaceTransaction.ExecuteNarrativeAsync<T>(SpatialRunScope scope,
+        Func<Run, SpatialPreviewSession?, CancellationToken, Task<T>> action,
+        CancellationToken cancellationToken) where T : class => ExecuteCoreAsync(scope, action, true, cancellationToken);
+
+    private async Task<T?> ExecuteCoreAsync<T>(SpatialRunScope scope,
+        Func<Run, SpatialPreviewSession?, CancellationToken, Task<T>> action, bool narrative,
         CancellationToken cancellationToken) where T : class
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(action);
         if (scope.OwnerId == Guid.Empty || scope.RunId == Guid.Empty || scope.RoomId == Guid.Empty)
             return null;
-        if (db.Database.CurrentTransaction is not null || db.SpatialCombatWriteScope is not null)
-            throw new InvalidOperationException("The spatial combat boundary owns its database transaction.");
+        if (db.Database.CurrentTransaction is not null || db.SpatialCombatWriteScope is not null
+            || db.SpatialNarrativeWriteScope is not null)
+            throw new InvalidOperationException("The spatial mutation boundary owns its database transaction.");
         if (db.ChangeTracker.HasChanges())
-            throw new InvalidOperationException("The spatial combat boundary cannot commit unrelated staged writes.");
+            throw new InvalidOperationException("The spatial mutation boundary cannot commit unrelated staged writes.");
         db.ChangeTracker.Clear();
 
         for (var attempt = 1; ; attempt++)
@@ -42,7 +51,9 @@ public sealed class EfSpatialRunCombatTransaction(GameEngineDbContext db, IRunRe
                     WHERE r.id = {scope.RunId} AND r.player_id = {scope.OwnerId}
                       AND r.current_room_id = {scope.RoomId}
                       AND r.exploration_mode = {(int)ExplorationMode.Spatial} AND r.mode = {nameof(RunMode.Normal)}
-                      AND r.generator_version = {Room.InfiniteWayLayout} AND room.catalog_room_key = {Room.HallCatalogKey}
+                      AND r.generator_version = {Room.InfiniteWayLayout}
+                      AND (room.catalog_room_key = {Room.HallCatalogKey}
+                        OR ({narrative} AND room.catalog_room_key = {Room.PalierCatalogKey}))
                     FOR UPDATE OF r
                     """).ToListAsync(cancellationToken);
                 if (locked.Count == 0) return null;
@@ -50,7 +61,7 @@ public sealed class EfSpatialRunCombatTransaction(GameEngineDbContext db, IRunRe
                 var run = await runs.GetByIdAsync(new RunId(scope.RunId), cancellationToken);
                 if (run is null || run.Id.Value != scope.RunId || run.PlayerId != scope.OwnerId
                     || run.ExplorationMode != ExplorationMode.Spatial || run.Mode != RunMode.Normal
-                    || run.CurrentRoomId.Value != scope.RoomId || !run.CurrentRoom.IsEntranceHall)
+                    || run.CurrentRoomId.Value != scope.RoomId || !(run.CurrentRoom.IsEntranceHall || (narrative && run.CurrentRoom.IsPalier)))
                     return null;
 
                 // This boundary also reads snapshots while combat is active or the run is terminal.
@@ -59,7 +70,8 @@ public sealed class EfSpatialRunCombatTransaction(GameEngineDbContext db, IRunRe
                     session => session.RunId == scope.RunId && session.RoomInstanceId == scope.RoomId, cancellationToken);
                 var snapshot = EfSpatialRunHallStore.DecodeSnapshot(scope, row);
 
-                db.SpatialCombatWriteScope = scope;
+                if (narrative) db.SpatialNarrativeWriteScope = scope;
+                else db.SpatialCombatWriteScope = scope;
                 callbackStarted = true;
                 var result = await action(run, snapshot, cancellationToken);
                 if (db.ChangeTracker.HasChanges())
@@ -80,6 +92,7 @@ public sealed class EfSpatialRunCombatTransaction(GameEngineDbContext db, IRunRe
             finally
             {
                 db.SpatialCombatWriteScope = null;
+                db.SpatialNarrativeWriteScope = null;
                 // The transaction has already disposed (rollback if needed) when this runs.
                 // Detached in-memory graph/outbox entities must never be resaved after rollback.
                 db.ChangeTracker.Clear();

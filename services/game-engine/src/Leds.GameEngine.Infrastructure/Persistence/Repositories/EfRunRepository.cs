@@ -218,7 +218,12 @@ public sealed class EfRunRepository : IRunRepository
     private async Task SaveAsync(Run run, RewardOffer? offer, CancellationToken cancellationToken)
     {
         var runId = run.Id.Value;
-        var spatial = _dbContext.SpatialCombatWriteScope;
+        var combat = _dbContext.SpatialCombatWriteScope;
+        var narrative = _dbContext.SpatialNarrativeWriteScope;
+        if (narrative is not null && (combat is not null || offer is not null ||
+            !(run.CurrentRoom.IsEntranceHall || run.CurrentRoom.IsPalier)))
+            throw new InvalidOperationException("The narrative boundary cannot open rewards or write outside Hall and Palier.");
+        var spatial = combat ?? narrative;
         var departure = _dbContext.SpatialHallDepartureScope;
         if (departure is not null && (_dbContext.Database.CurrentTransaction is null || spatial is not null
             || departure.Source.RunId != runId || departure.Source.OwnerId != run.PlayerId || offer is not null
@@ -227,7 +232,7 @@ public sealed class EfRunRepository : IRunRepository
             throw new InvalidOperationException("The run write does not match the authorized Hall departure transaction.");
         if (spatial is not null && (_dbContext.Database.CurrentTransaction is null
             || spatial.RunId != runId || spatial.OwnerId != run.PlayerId || spatial.RoomId != run.CurrentRoomId.Value))
-            throw new InvalidOperationException("The run write does not match the authorized spatial combat transaction.");
+            throw new InvalidOperationException("The run write does not match the authorized spatial transaction.");
 
         var parentAlreadyLocked = spatial is not null || departure is not null;
         await using var transaction = !parentAlreadyLocked

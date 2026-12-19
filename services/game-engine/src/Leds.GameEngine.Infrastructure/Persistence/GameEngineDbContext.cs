@@ -14,6 +14,7 @@ public sealed class GameEngineDbContext : DbContext
 
     // Set only by EfSpatialRunCombatTransaction, scoped to this context and one transaction.
     internal SpatialRunScope? SpatialCombatWriteScope { get; set; }
+    internal SpatialRunScope? SpatialNarrativeWriteScope { get; set; }
     internal SpatialHallDepartureWriteScope? SpatialHallDepartureScope { get; set; }
 
     public DbSet<RunEntity> Runs => Set<RunEntity>();
