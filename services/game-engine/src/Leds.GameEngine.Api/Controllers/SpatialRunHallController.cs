@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Runs.StartRun;
 using System.Text.Json.Serialization;
 using System.Security.Claims;
 using Leds.GameEngine.Api.Middleware;
@@ -12,7 +13,7 @@ namespace Leds.GameEngine.Api.Controllers;
 [Route("api/v2/runs/{runId:guid}/rooms/{roomId:guid}/spatial")]
 public sealed class SpatialRunHallController(SpatialRunHallNavigation navigation, SpatialRunHallEncounterPreview encounters,
     SpatialRunHallCombatStart combatStart, SpatialRunHallCombatTurns combatTurns, SpatialRunHallCombatRewards combatRewards,
-    IWebHostEnvironment environment, IConfiguration configuration) : ControllerBase
+    SpatialRunStartup startup) : ControllerBase
 {
     [AllowsSpatialRun]
     [HttpPost("session")]
@@ -43,7 +44,7 @@ public sealed class SpatialRunHallController(SpatialRunHallNavigation navigation
         });
 
     private const string WatcherPath = "encounters/veilleur-tapis/";
-    private bool CombatEnabled => configuration.GetValue<bool>("HallSpatialRun:CombatEnabled");
+    private bool CombatEnabled => startup.CombatEnabled;
 
     [AllowsSpatialRun]
     [HttpPost(WatcherPath + "start")]
@@ -126,7 +127,7 @@ public sealed class SpatialRunHallController(SpatialRunHallNavigation navigation
 
     private async Task<IActionResult> ForOwner(Guid runId, Guid roomId, Func<SpatialRunScope, Task<IActionResult>> action)
     {
-        if (!environment.IsDevelopment() || !configuration.GetValue<bool>("HallSpatialRun:Enabled"))
+        if (!startup.Enabled)
             return NotFound();
         var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(subject, out var owner) || owner == Guid.Empty)

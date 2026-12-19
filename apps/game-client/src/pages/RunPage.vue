@@ -52,6 +52,7 @@ import DialogueHistoryButton from '../features/dialogue/DialogueHistoryButton.vu
 import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import PalaceMenuScreen from '../shared/components/PalaceMenuScreen.vue';
 import RunPartyTalents from '../features/runs/components/RunPartyTalents.vue';
+import { isSpatialRun, runLocation } from '../features/runs/runLocation';
 import { useRunStore } from '../features/runs/stores/runStore';
 import { getTraversalAvailability } from '../features/runs/api/traversalAvailability';
 import { runApi } from '../features/runs/api/runApi';
@@ -62,7 +63,8 @@ import NodeOverlay from '../shared/components/NodeOverlay.vue';
 const route = useRoute();
 const router = useRouter();
 const runStore = useRunStore();
-const previousView = usePalaceHorizon(() => runStore.currentRun);
+const spatialRun = computed(() => isSpatialRun(runStore.currentRun));
+const previousView = usePalaceHorizon(() => spatialRun.value ? null : runStore.currentRun);
 providePalaceDialogueHistory(computed(() => runStore.currentRun?.id ?? null));
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(allowsPalaceCinematic());
@@ -98,7 +100,7 @@ const hallEncounterPreviews = ref<HallEncounterPreviewsResponse>();
 watch(() => runStore.currentRun?.currentRoom.id, async (roomId, _, onCleanup) => {
   hallEncounterPreviews.value = undefined;
   const run = runStore.currentRun;
-  if (!roomId || !normalAuthoredRoom(run) || !getAccessToken()) return;
+  if (!roomId || isSpatialRun(run) || !normalAuthoredRoom(run) || !getAccessToken()) return;
   let active = true;
   onCleanup(() => { active = false; });
   try {
@@ -779,7 +781,7 @@ watch(() => [
   runStore.gameplayPhase, runStore.isLoading, runStore.isConfirmingRoomExit, pendingGroundItem.value?.id, roomPassage.value, palierArrival.value,
 ] as const, ([runId, roomId, phase, loading, confirming, pickup, passage, palierScene]) => {
   const run = runStore.currentRun;
-  if (!runId || !roomId || !run || phase !== 'Map') {
+  if (!runId || !roomId || !run || isSpatialRun(run) || phase !== 'Map') {
     roomArrival.value = null;
     return;
   }
@@ -829,11 +831,15 @@ function getRouteRunId(): string | null {
 async function loadRunFromRoute() {
   const runId = getRouteRunId();
   if (!runId) return;
-  if (runStore.currentRun?.id === runId) {
-    await runStore.refreshPendingRewardIfNeeded();
+  const reused = runStore.currentRun?.id === runId;
+  if (!reused) await runStore.loadRun(runId);
+  if (!mounted || getRouteRunId() !== runId) return;
+  const loaded = runStore.currentRun;
+  if (loaded?.id === runId && isSpatialRun(loaded)) {
+    await router.replace(runLocation(loaded));
     return;
   }
-  await runStore.loadRun(runId);
+  if (reused) await runStore.refreshPendingRewardIfNeeded();
 }
 
 onMounted(() => {
@@ -862,7 +868,7 @@ watch(() => route.params.runId, async () => {
     :style="spiralTiming" :class="{ 'nocturne-ui': nocturne && !isCombatPhase }"
     :hide-session-menu="!!runStore.currentRoom && (isMapPhase || !!merchantOffer || (isCombatPhase && !!tacticalCombatStore.combat))"
   >
-    <template v-if="runStore.currentRun && runStore.currentRun.currentRoom">
+    <template v-if="runStore.currentRun && runStore.currentRun.currentRoom && !spatialRun">
       <div
         v-if="phaseVeilVisible && graphMotion"
         :key="phaseVeilKey"
@@ -1311,7 +1317,7 @@ watch(() => route.params.runId, async () => {
     <!-- ── Loading / Error ── -->
     <template v-else>
       <section class="phase-center carnet-paper">
-        <template v-if="runStore.isLoading">
+        <template v-if="runStore.isLoading || spatialRun">
           <p class="es-kicker">Chargement</p>
           <h3 class="es-h2">Le Palais recompose la pièce…</h3>
         </template>

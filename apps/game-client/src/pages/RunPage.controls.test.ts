@@ -24,8 +24,8 @@ vi.mock('../shared/api/playerApi', async (importOriginal) => {
 });
 const getAvailability = vi.hoisted(() => vi.fn());
 vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvailability: getAvailability }));
-const router = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: {} }), useRouter: () => router }));
+const router = vi.hoisted(() => ({ replace: vi.fn(), params: {} as { runId?: string } }));
+vi.mock('vue-router', () => ({ useRoute: () => ({ params: router.params }), useRouter: () => router }));
 vi.mock('../features/side-battle/HallSideBattle.vue', () => ({
   __esModule: true,
   default: { template: '<div class="battle-controls"><button data-test="battle-mounted" @click="$emit(\'scene-ready\')">Prêt</button><button data-test="scripted-defeat" @click="$emit(\'scripted-defeat\')">Fin du duel</button><button data-test="battle-finished" @click="$emit(\'finished\', \'Completed\')">Continuer</button><slot name="scene-handoff" /><slot name="session" /><slot name="developer-tools" /><slot name="room-modifiers" /></div>' },
@@ -68,9 +68,9 @@ function account(role: string) {
   );
 }
 
-function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false, party = [] as RunPartyMemberDto[], realTeleport = false } = {}) {
+function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false, party = [] as RunPartyMemberDto[], realTeleport = false, explorationMode = 'legacyNode' as RunDto['explorationMode'] } = {}) {
   useRunStore().currentRun = {
-    id: 'run-1', mode, currentRoom, status: 'Active', journalEnabled, inventoryItems: [], activeModifiers: [], activePalaceLaws: [], activeCombatId: combat ? 'combat' : null,
+    id: 'run-1', mode, explorationMode, currentRoom, status: 'Active', journalEnabled, inventoryItems: [], activeModifiers: [], activePalaceLaws: [], activeCombatId: combat ? 'combat' : null,
     party: { members: party },
   } as RunDto;
   if (combat) useTacticalCombatStore().combat = { id: 'combat' } as TacticalCombatRuntimeDto;
@@ -98,12 +98,26 @@ describe('RunPage session and test controls', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.resetAllMocks();
+    delete router.params.runId;
     account('Player');
     getAvailability.mockResolvedValue({ enabled: true, developerTrainingEnabled: true });
     vi.stubEnv('DEV', true);
     vi.stubEnv('VITE_GAME_CLIENT_DEVTOOLS_ENABLED', 'true');
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it('redirects an old direct link to the saved spatial Hall without a frame of the old map', async () => {
+    router.params.runId = 'run-1';
+    const previews = vi.spyOn(runApi, 'getHallEncounterPreviews');
+    const view = mountRun('Normal', { explorationMode: 'spatial' });
+    try {
+      expect(view.find('.map-controls').exists()).toBe(false);
+      await flushPromises();
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith('/run/run-1/hall');
+      expect(previews).not.toHaveBeenCalled();
+      expect(view.find('.map-controls').exists()).toBe(false);
+    } finally { view.unmount(); previews.mockRestore(); }
+  });
 
   it('fetches the server bestiary previews when entering the Palier', async () => {
     const previews = vi.spyOn(runApi, 'getHallEncounterPreviews')

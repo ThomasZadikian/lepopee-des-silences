@@ -306,6 +306,17 @@ describe('La broche égarée', () => {
   });
 });
 
+it('does not use a query parameter to connect the standalone demo to a real traversal', async () => {
+  window.history.replaceState({}, '', '/prototype/hall-libre?partie=c0476796-8d48-4aeb-82f5-ba45daab2fef');
+  const page = mount(HallSpatialPreviewPage);
+  try {
+    await flushPromises();
+    expect(page.get('[data-exploration-mode="local-preview"]').exists()).toBe(true);
+    expect(mocks.get).not.toHaveBeenCalled();
+    expect(mocks.post).not.toHaveBeenCalled();
+  } finally { page.unmount(); }
+});
+
 describe('Traversée spatiale réelle', () => {
   const runId = 'c0476796-8d48-4aeb-82f5-ba45daab2fef';
   const roomId = '103ec730-d39c-4486-a3b6-a12bd198e596';
@@ -323,13 +334,13 @@ describe('Traversée spatiale réelle', () => {
   const actualPosition = { ...base, roomInstanceId: roomId };
 
   beforeEach(() => {
-    window.history.replaceState({}, '', `/prototype/hall-libre?partie=${runId}&serveur=1`);
+    window.history.replaceState({}, '', `/run/${runId}/hall`);
   });
 
   it('loads the authorized party and sends only a command bound to the active Hall', async () => {
     mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] });
     mocks.post.mockResolvedValueOnce(actualPosition);
-    const page = mount(HallSpatialPreviewPage);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
       await flushPromises();
       expect(mocks.get).toHaveBeenNthCalledWith(1, `/api/v2/runs/${runId}`, { Authorization: 'Bearer token-a' });
@@ -366,7 +377,7 @@ describe('Traversée spatiale réelle', () => {
     };
     mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [encounter] });
     mocks.post.mockResolvedValueOnce(actualPosition);
-    const page = mount(HallSpatialPreviewPage);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
       await flushPromises();
       expect(mocks.get).toHaveBeenLastCalledWith(`${root}/encounters`, { Authorization: 'Bearer token-a' });
@@ -404,7 +415,7 @@ describe('Traversée spatiale réelle', () => {
   it('does not fake a threat or block movement when the encounter lookup fails', async () => {
     mocks.get.mockResolvedValueOnce({ run: actualRun }).mockRejectedValueOnce(new TypeError('Service unavailable'));
     mocks.post.mockResolvedValueOnce(actualPosition);
-    const page = mount(HallSpatialPreviewPage);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
       await flushPromises();
       expect(page.find('[data-spatial-encounter]').exists()).toBe(false);
@@ -423,7 +434,7 @@ describe('Traversée spatiale réelle', () => {
     { ...actualRun, party: { members: [] } },
   ])('does not open a spatial session for a rejected Run', async run => {
     mocks.get.mockResolvedValueOnce({ run });
-    const page = mount(HallSpatialPreviewPage);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
       await flushPromises();
       expect(mocks.get).toHaveBeenCalledTimes(1);
@@ -451,7 +462,7 @@ describe('Traversée spatiale réelle', () => {
     mocks.post.mockResolvedValueOnce(near).mockResolvedValueOnce({
       combatId, runRevision: 18, encounterState: 'Active', openingEvents: [{ kind: 'Ally' }],
     });
-    const page = mount(HallSpatialPreviewPage);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
       await flushPromises();
       await page.get('[data-spatial-encounter="veilleur-tapis"]').trigger('click');
@@ -492,7 +503,7 @@ describe('Traversée spatiale réelle', () => {
       run, combat: { id: combatId, status: 'Active' },
     };
     mocks.get.mockResolvedValueOnce({ run }).mockResolvedValueOnce(battle);
-    const page = mount(HallSpatialPreviewPage);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
       await vi.waitFor(() => expect(page.find('[data-test-scoped-battle]').exists()).toBe(true));
       expect(mocks.get.mock.calls.map(call => call[0])).toEqual([`/api/v2/runs/${runId}`, `${combatRoot}/battle`]);
@@ -523,7 +534,7 @@ describe('Traversée spatiale réelle', () => {
       combatId, runRevision: 20, encounterState: 'Won', pendingRewardOfferId: offer.id, run: pendingRun, combat: null,
     }).mockResolvedValueOnce(offer).mockResolvedValueOnce({ run: returnedRun }).mockResolvedValueOnce(near).mockResolvedValueOnce({ encounters: [] });
     mocks.post.mockResolvedValueOnce({ run: returnedRun, offer, offerId: offer.id, choiceId: 'choice-watch' });
-    const page = mount(HallSpatialPreviewPage);
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
       await flushPromises();
       expect(mocks.get.mock.calls.map(call => call[0])).toEqual([`/api/v2/runs/${runId}`, `${rewardRoot}/battle`, `${rewardRoot}/reward`]);
@@ -542,8 +553,8 @@ describe('Traversée spatiale réelle', () => {
   });
 
   it('fails closed for malformed opt-in instead of opening the local demo', async () => {
-    window.history.replaceState({}, '', '/prototype/hall-libre?partie=');
-    const page = mount(HallSpatialPreviewPage);
+    window.history.replaceState({}, '', '/run/invalide/hall');
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: 'invalide' }, global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
       await flushPromises();
       expect(status(page).text()).toContain('Identifiant de traversée invalide');

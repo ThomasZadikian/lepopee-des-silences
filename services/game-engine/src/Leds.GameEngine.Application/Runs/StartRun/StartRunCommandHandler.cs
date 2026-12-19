@@ -2,6 +2,7 @@ using Leds.GameEngine.Application.Abstractions;
 using Leds.SharedBuildingBlocks.Time;
 using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Catalog.Ports;
+using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Combats.Typing;
@@ -98,6 +99,10 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         var initialRoom = request.Mode == RunMode.DeveloperSandbox
             ? await _runGenerator.GenerateInitialRoomForWorldAsync(seed, "developer-island", cancellationToken)
             : await _runGenerator.GenerateInitialRoomAsync(seed, cancellationToken);
+        if (request.ExplorationMode == ExplorationMode.Spatial
+            && (!initialRoom.IsEntranceHall || initialRoom.CatalogBinding?.Key != Room.HallCatalogKey
+                || _runGenerator.GeneratorVersion != Room.InfiniteWayLayout))
+            throw new ConflictException("Le Hall libre n’est pas disponible dans cette configuration du Catalogue.");
         var emotionalAffinityMatrix = EmotionalAffinityMatrixProjection.ToDomain(
             await _catalogContentGateway.GetEmotionalAffinityMatrixAsync(cancellationToken));
         var characterDefinitions = (await _catalogContentGateway

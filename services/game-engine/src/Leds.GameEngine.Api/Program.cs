@@ -25,7 +25,12 @@ builder.Services.AddSingleton(provider =>
 {
     var environment = provider.GetRequiredService<IWebHostEnvironment>();
     var configuration = provider.GetRequiredService<IConfiguration>();
-    return new SpatialRunStartup(environment.IsDevelopment() && configuration.GetValue<bool>("HallSpatialRun:Enabled"));
+    // Architecture C is the default in local development on this branch. Existing
+    // saves keep their stored mode. Stop spatial creation separately from its reader.
+    var enabled = environment.IsDevelopment() && configuration.GetValue("HallSpatialRun:Enabled", true);
+    return new SpatialRunStartup(enabled,
+        DefaultForNewRuns: enabled && configuration.GetValue("HallSpatialRun:DefaultForNewRuns", true),
+        CombatEnabled: enabled && configuration.GetValue("HallSpatialRun:CombatEnabled", true));
 });
 builder.Services.AddGameEngineApplication();
 builder.Services.AddGameEngineInfrastructure(builder.Configuration);

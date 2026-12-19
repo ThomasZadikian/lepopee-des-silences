@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Api.Middleware;
 using Leds.GameEngine.Application.Runs.Palace;
 using Leds.GameEngine.Application.Runs.Dtos;
@@ -50,9 +51,12 @@ public sealed class RunsController : ControllerBase
 {
     private readonly ISender _sender;
 
-    public RunsController(ISender sender)
+    private readonly SpatialRunStartup _spatialStartup;
+
+    public RunsController(ISender sender, SpatialRunStartup spatialStartup)
     {
         _sender = sender;
+        _spatialStartup = spatialStartup;
     }
 
     [HttpPost]
@@ -61,10 +65,18 @@ public sealed class RunsController : ControllerBase
         [FromBody] StartRunRequest request,
         CancellationToken cancellationToken)
     {
+        var exploration = _spatialStartup.MenuStartMode;
+        if (exploration == ExplorationMode.Spatial)
+        {
+            if (User.Identity?.IsAuthenticated != true) return Unauthorized();
+            if (!SpatialRunBoundary.IsOwner(User, request.PlayerId)) return NotFound();
+        }
+
         var command = new StartRunCommand(
             request.PlayerId,
             request.DifficultyLevel,
-            request.CharacterId);
+            request.CharacterId,
+            ExplorationMode: exploration);
 
         var response = await _sender.Send(command, cancellationToken);
 

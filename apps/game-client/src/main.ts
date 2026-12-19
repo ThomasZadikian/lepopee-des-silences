@@ -16,7 +16,7 @@ const standalonePreview = import.meta.env.VITE_HALL_SPATIAL_PREVIEW === '1'
   && location.pathname.replace(/\/$/, '') === previewPath;
 
 if (standalonePreview) {
-  // A separate laboratory scene, with no run or account API calls.
+  // A separate laboratory scene, detached from actual traversals and the game router.
   const { default: HallSpatialPreviewPage } = await import('./pages/HallSpatialPreviewPage.vue');
   createApp(HallSpatialPreviewPage).mount('#app');
 } else {

@@ -1,5 +1,29 @@
 # Infinite Way : expérimentation du Hall libre
 
+## Jouer depuis le Seuil
+
+Sur `feature/architecture-c-hall`, en **Development** et avec le Catalogue
+des traversées actif (`CatalogContent__RunsEnabled=true`), **Nouvelle
+traversée** crée une partie spatiale par défaut. Après l’introduction, le jeu
+ouvre `/run/<id>/hall`. **Reprendre** suit le mode enregistré par le
+serveur, sans rejouer l’introduction. Une ancienne partie conserve sa carte
+à nœuds. Sans compte ou si le Hall du Catalogue est incompatible, le moteur
+refuse avant de créer une sauvegarde spatiale.
+
+Le Seuil et le jeu n’ont pas besoin de `VITE_HALL_SPATIAL_PREVIEW`. Ce drapeau
+n’active que le laboratoire de mouvement isolé. Dans la vraie partie,
+**Retour au Seuil** n’abandonne rien. La sortie vers le Palier n’est pas encore
+branchée et le jeu l’indique ; le retour au Seuil permet toujours de
+reprendre, ou de démarrer une autre partie après confirmation d’abandon.
+
+Pour créer à nouveau des parties à nœuds tout en laissant les parties
+spatiales lisibles, définir `HallSpatialRun__DefaultForNewRuns=false`.
+`HallSpatialRun__Enabled=false` ferme les routes spatiales de jeu et
+`HallSpatialRun__CombatEnabled=false` ferme seulement le duel. Hors de
+Development, le départ reste historique. Aucun réglage ne convertit une
+sauvegarde, ne contourne l’ouverture du Catalogue ni ne change les modes
+d’entraînement.
+
 ## Lot 1 : essayer la marche, sans écrire dans une partie
 
 Le prototype peut être ouvert dans le vrai client, sur la branche `feature/architecture-c-hall` issue de `develop` à `ec16ecc` :
@@ -12,7 +36,7 @@ npm run dev
 
 Ouvrir ensuite **/prototype/hall-libre** sur l'adresse affichée par Vite.
 La configuration est désactivée par défaut. Sans elle, cette entrée ne s'ouvre
-pas, et la traversée à nœuds reste inchangée. Aucun compte n'est nécessaire pour
+pas. Cela ne change pas le mode des vraies traversées. Aucun compte n'est nécessaire pour
 le prototype. Le chargement du catalogue est toujours obligatoire pour le jeu.
 
 Cliquer au sol ou choisir un repère. Glisser pour tourner, défiler pour zoomer.
@@ -89,12 +113,11 @@ changement de pièce ne sont pas encore raccordés au déplacement libre.
 
 ## Lot 3 : séparer les deux modes de traversée
 
-Une traversée enregistre désormais son mode d’exploration indépendamment de
-son mode de jeu. Les traversées existantes et le bouton de départ normal
-restent en `legacyNode`. Le moteur peut créer une traversée `spatial` dans les
-tests et via des appels internes, uniquement en développement avec
-`HallSpatialRun__Enabled=true`. Ce réglage n’ajoute ni option publique ni
-mutation de mode à une traversée existante.
+Une traversée enregistre son mode d’exploration indépendamment de son
+mode de jeu. Le premier lot n’autorisait le démarrage spatial que dans les
+tests et via des appels internes. Le départ normal suit désormais la
+politique du serveur décrite en tête de ce document, sans muter une
+sauvegarde existante.
 
 Pour une traversée spatiale, les routes historiques par `runId` refusent
 l’action par défaut, avant tout appel à leur gestionnaire. Sont notamment
@@ -111,13 +134,10 @@ séparés, même lorsque le même compte utilise les deux.
 
 ## Lot 4 : marcher avec le groupe d’une traversée de test
 
-Avec le client de développement déjà lancé selon le lot 1, ouvrir
-`/prototype/hall-libre?partie=<identifiant-de-traversée>` après authentification.
-La traversée spatiale de test doit déjà exister. Activer côté moteur
-`HallSpatialRun__Enabled=true` et la disponibilité du catalogue
-(`CatalogContent__RunsEnabled=true`). Aucun nouveau bouton de départ n’est
-proposé sur l’écran principal. Sans traversée compatible ou si la salle n’est
-plus active, le client refuse plutôt que d’afficher les quatre héros du pilote.
+Après authentification, le Hall d’une traversée spatiale active se
+retrouve via `/run/<id>/hall`. Cette page ne se substitue jamais à une
+sauvegarde classique et n’affiche pas l’équipe de démonstration si la
+traversée ou la salle ne sont pas compatibles.
 
 La carte charge l’équipe et les PV de cette traversée. Un clic au sol envoie
 un ordre à `/api/v2/runs/{runId}/rooms/{roomId}/spatial/commands`. Le serveur
@@ -125,8 +145,8 @@ vérifie propriétaire, mode spatial, partie active, Hall courant et absence de
 combat ou de récompense à traiter. Les déplacements et reçus sont enregistrés
 par salle dans un stockage distinct ; ils ne changent ni les PV, ni les nœuds,
 ni la révision de la traversée. Recharger reprend le même trajet dans le
-même Hall. La broche reste dans le pilote indépendant. Les combats, la
-boutique, le feu et la sortie ne sont pas encore jouables sur cette carte.
+même Hall. La broche reste dans le pilote indépendant. La boutique, le feu
+et la sortie ne sont pas encore jouables sur cette carte.
 
 ## Lot 5 : repérer le premier adversaire
 
@@ -138,15 +158,11 @@ montre l’aperçu. **S’approcher** donne un ordre de marche vers le repère
 `watcher` du profil commun. Ni la sélection ni l’arrivée ne lancent d’action
 automatique. La rencontre est contournable et n’ajoute pas de collision.
 
-Cette livraison permet seulement de repérer l’adversaire et de l’approcher.
-Le bouton **Affronter** reste indisponible : ouvrir ensuite un vrai combat
-exigera une commande séparée, avec vérification serveur de la fin du trajet,
-de la portée et de la ligne de vue, puis une résolution et des récompenses
-persistées par engagement. Le point d’approche ne correspond à aucun nœud
-sélectionné du graphe historique. Le domaine sait déjà distinguer la
-victoire, la fuite et la défaite pour un site spatial, sans résoudre un
-nœud ni ouvrir une sortie ; cette clôture n’est pas encore appelée par
-l’interface.
+Le point d’approche ne correspond à aucun nœud sélectionné du graphe
+historique. Le bouton **Affronter** utilise depuis le lot 8 une commande
+explicite, avec validation serveur du site, de la portée, de l’arrivée et
+de la visibilité. Une victoire, une fuite ou une défaite clôt ce combat
+sans résoudre de nœud ni ouvrir de sortie.
 
 ## Lot 6 : sécuriser le déclenchement dans le moteur
 
@@ -179,8 +195,8 @@ proviennent de la résolution habituelle ; la fuite ne donne pas de butin.
 ## Lot 8 : ouvrir le parcours du Veilleur en développement
 
 La surface d’essai du Veilleur est disponible uniquement dans l’environnement
-Development, avec `HallSpatialRun__Enabled=true` et
-`HallSpatialRun__CombatEnabled=true`. Le serveur expose, par traversée et
+Development, lorsque le Hall spatial et le duel sont activés (leurs valeurs
+par défaut sur cette branche). Le serveur expose, par traversée et
 instance du Hall, un démarrage explicite, l’état de l’engagement, les ordres
 de combat et l’offre de victoire. Sans ce double réglage, l’inspection
 du Veilleur ne rend pas le bouton disponible. Les routes historiques ne

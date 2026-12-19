@@ -133,9 +133,21 @@ public sealed class SpatialRunBoundaryTests(GameEngineApiFactory factory)
             .WithMessage("*Starting a spatial exploration run is disabled*");
     }
 
-    private WebApplicationFactory<Program> EnabledHost() => factory.WithWebHostBuilder(builder =>
-        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
-            new Dictionary<string, string?> { ["HallSpatialRun:Enabled"] = "true" })));
+    [Fact]
+    public async Task Menu_start_cannot_save_a_spatial_run_when_the_catalogue_has_no_spatial_hall()
+    {
+        factory.ResetDatabase();
+        using var unbound = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["HallSpatialRun:Enabled"] = "true" })));
+        using var owner = OwnerClient(unbound);
+        using var rejected = await owner.PostAsJsonAsync("/api/v2/runs", new { PlayerId = GameEngineApiFactory.TestPlayerId });
+        rejected.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using var open = await owner.GetAsync($"/api/v2/runs/open?playerId={GameEngineApiFactory.TestPlayerId}");
+        (await open.Content.ReadFromJsonAsync<GetOpenRunForPlayerResponse>())!.Run.Should().BeNull();
+    }
+
+    private WebApplicationFactory<Program> EnabledHost() => SpatialRunHallNavigationEndpointTests.HallHost(factory);
 
     private static HttpClient OwnerClient(WebApplicationFactory<Program> host)
     {

@@ -127,12 +127,48 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
         unchanged.CurrentRoom.Should().BeEquivalentTo(run.CurrentRoom);
     }
 
-    internal static WebApplicationFactory<Program> HallHost(GameEngineApiFactory factory, bool publishWatcher = false) =>
+    [Theory]
+    [InlineData(true, "spatial")]
+    [InlineData(false, "legacyNode")]
+    public async Task Menu_start_chooses_the_configured_mode_without_accepting_a_client_override(bool defaultToSpatial, string expectedMode)
+    {
+        factory.ResetDatabase();
+        using var hall = HallHost(factory, defaultToSpatial: defaultToSpatial);
+        using var owner = AsPlayer(hall, GameEngineApiFactory.TestPlayerId);
+        using var stranger = AsPlayer(hall, Guid.NewGuid());
+        var body = new { PlayerId = GameEngineApiFactory.TestPlayerId, ExplorationMode = defaultToSpatial ? "legacyNode" : "spatial" };
+
+        if (defaultToSpatial)
+        {
+            using var refused = await stranger.PostAsJsonAsync("/api/v2/runs", body);
+            refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+        using var started = await owner.PostAsJsonAsync("/api/v2/runs", body);
+        started.StatusCode.Should().Be(HttpStatusCode.Created, because: await started.Content.ReadAsStringAsync());
+        var run = (await started.Content.ReadFromJsonAsync<StartRunResponse>())!.Run;
+        run.ExplorationMode.Should().Be(expectedMode);
+        run.CurrentRoom.CatalogRoomKey.Should().Be(Room.HallCatalogKey);
+
+        using var resume = await owner.GetAsync($"/api/v2/runs/{run.Id}");
+        var saved = (await resume.Content.ReadFromJsonAsync<GetRunByIdResponse>())!.Run;
+        saved.Id.Should().Be(run.Id);
+        saved.ExplorationMode.Should().Be(expectedMode);
+        if (!defaultToSpatial) return;
+        using var exposed = await stranger.GetAsync($"/api/v2/runs/{run.Id}");
+        exposed.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var session = await owner.PostAsync($"{PathFor(run)}/session", content: null);
+        session.StatusCode.Should().Be(HttpStatusCode.OK, because: await session.Content.ReadAsStringAsync());
+        var foyer = (await session.Content.ReadFromJsonAsync<SpatialPreviewView>())!;
+        foyer.LastReachedCell.Should().Be(new SpatialCell(48, 75));
+    }
+
+    internal static WebApplicationFactory<Program> HallHost(GameEngineApiFactory factory, bool publishWatcher = false, bool defaultToSpatial = false) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["HallSpatialRun:Enabled"] = "true",
+                ["HallSpatialRun:DefaultForNewRuns"] = defaultToSpatial.ToString(),
                 ["HallSpatialPreview:Enabled"] = "true",
             }));
             builder.ConfigureTestServices(services =>

@@ -75,6 +75,21 @@ describe('httpRequest', () => {
     vi.mocked(getAccessToken).mockReturnValue(null);
   });
 
+  it('authenticates normal run creation without expanding the scope to unrelated paths', async () => {
+    vi.mocked(getAccessToken).mockReturnValue('map-session');
+    global.fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response('{}', {
+      headers: { 'Content-Type': 'application/json' },
+    })));
+    try {
+      await httpRequest('/api/v2/runs', { method: 'POST' });
+      expect(fetch).toHaveBeenLastCalledWith('http://localhost:5187/api/v2/runs', expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer map-session' }),
+      }));
+      await httpRequest('/api/v2/runs');
+      expect(vi.mocked(fetch).mock.lastCall?.[1]?.headers).not.toHaveProperty('Authorization');
+    } finally { vi.mocked(getAccessToken).mockReturnValue(null); }
+  });
+
   it('sends POST with body', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,

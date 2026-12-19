@@ -1,3 +1,4 @@
+import { isSpatialRun } from '../runLocation';
 import { isDeveloperRunMode, type DeveloperTrainingSelection } from '../types/runTypes';
 import { HALL_SERVANT_PROFILE } from '../../infinite-way/hallServant';
 import type { StartRunResponse, DeveloperTrainingSetup } from '../types/runTypes';
@@ -193,7 +194,7 @@ export const useRunStore = defineStore('run', () => {
   // Guarded so it only fires the network call the first time a terminal state is seen —
   // every subsequent execute() call after that is a cheap no-op.
   async function refreshPermanentItemCandidatesIfNeeded() {
-    if (!currentRun.value) return;
+    if (!currentRun.value || isSpatialRun(currentRun.value)) return;
     if (isPermanentItemSelectionResolved.value) return;
     if (permanentItemCandidates.value.length > 0) return;
 
@@ -371,7 +372,7 @@ export const useRunStore = defineStore('run', () => {
   }
 
   async function refreshPendingRewardIfNeeded() {
-    if (!currentRun.value?.pendingRewardOfferId) {
+    if (!currentRun.value?.pendingRewardOfferId || isSpatialRun(currentRun.value)) {
       pendingRewardOffer.value = null;
       return;
     }
@@ -397,7 +398,8 @@ export const useRunStore = defineStore('run', () => {
     terminalTraining?: StartRunResponse['terminalTrainingOpening']) {
     // Training can arrive with an already-active fight. Fetch it before exposing
     // the run so navigation cannot get stuck in the combat preparation screen.
-    const openedCombat = terminalTraining ?? (run.activeCombatId ? await combatApi.getCurrentTacticalCombat(run.id) : null);
+    const openedCombat = terminalTraining
+      ?? (run.activeCombatId && !isSpatialRun(run) ? await combatApi.getCurrentTacticalCombat(run.id) : null);
     terminalOpening.value = terminalTraining && openingEvents.length
       ? { runId: run.id, combatId: terminalTraining.id } : null;
     lastChoiceResult.value = null;
@@ -479,6 +481,13 @@ export const useRunStore = defineStore('run', () => {
       // Auto-resume suspended runs
       const initialResponse = await runApi.getRun(runId);
       const initialRun = unwrapRunResponse(initialResponse);
+
+      // The Hall route owns spatial movement, combat and rewards. Loading its
+      // authoritative mode must not touch the old node graph's lifecycle APIs.
+      if (isSpatialRun(initialRun)) {
+        await activateStartedRun(initialRun);
+        return;
+      }
 
       if (initialRun.status === 'Suspended') {
         await runApi.resumeRun(runId);

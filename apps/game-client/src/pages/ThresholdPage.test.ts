@@ -10,7 +10,7 @@ vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvail
 const router = { push: vi.fn() };
 const runStore: {
   resumableRun: { id: string; seed: string; currentRoomNumber: number; status: string } | null;
-  currentRun: { id: string } | null;
+  currentRun: { id: string; explorationMode?: 'legacyNode' | 'spatial' } | null;
   isLoading: boolean;
   isLoadingResumableRun: boolean;
   error: string | null;
@@ -193,6 +193,39 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(runStore.startRun).not.toHaveBeenCalled();
     expect(runStore.abandonResumableRun).not.toHaveBeenCalled();
     view.unmount();
+  });
+
+  it('uses the normal start command, preserves the opening and enters the canonical spatial Hall', async () => {
+    runStore.startRun.mockImplementationOnce(async () => {
+      runStore.currentRun = { id: 'run-spatial', explorationMode: 'spatial' };
+    });
+    const page = mount(ThresholdPage, { attachTo: document.body });
+    try {
+      await flushPromises();
+      await page.findAll('.threshold-link')[1].trigger('click');
+      await flushPromises();
+      expect(runStore.startRun).toHaveBeenCalledExactlyOnceWith();
+      expect(document.body.querySelector('video')).not.toBeNull();
+      await finishPalaceOpening('movie');
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-spatial/hall');
+    } finally { page.unmount(); }
+  });
+
+  it('resumes the saved spatial Hall from server mode without starting or replaying the opening', async () => {
+    runStore.resumableRun = { id: 'run-spatial', seed: 'S', currentRoomNumber: 1, status: 'Active' };
+    runStore.loadRun.mockImplementationOnce(async () => {
+      runStore.currentRun = { id: 'run-spatial', explorationMode: 'spatial' };
+    });
+    const page = mount(ThresholdPage, { attachTo: document.body });
+    try {
+      await flushPromises();
+      await page.findAll('.threshold-link')[0].trigger('click');
+      await flushPromises();
+      expect(runStore.loadRun).toHaveBeenCalledExactlyOnceWith('run-spatial');
+      expect(runStore.startRun).not.toHaveBeenCalled();
+      expect(document.body.querySelector('video')).toBeNull();
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-spatial/hall');
+    } finally { page.unmount(); }
   });
 
   it('lets the user return to the account character list', async () => {

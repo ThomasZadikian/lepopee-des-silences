@@ -87,6 +87,23 @@ describe('useRunStore computed properties', () => {
     });
   });
 
+  it.each([{ activeCombatId: 'live-spatial-combat' }, { pendingRewardOfferId: 'spatial-reward' }])(
+    'loads an active spatial traversal without calling legacy combat or reward APIs', async pending => {
+      const store = useRunStore();
+      const run = {
+        id: 'run-spatial', mode: 'Normal', status: 'Active', explorationMode: 'spatial',
+        currentRoom: { id: 'hall', state: 'Active', nodes: [] }, ...pending,
+      } as RunDto;
+      vi.mocked(runApi.getRun).mockResolvedValue({ run });
+      await store.loadRun(run.id);
+      expect(store.currentRun?.explorationMode).toBe('spatial');
+      expect(combatApi.getCurrentTacticalCombat).not.toHaveBeenCalled();
+      expect(rewardApi.getPendingReward).not.toHaveBeenCalled();
+      expect(runApi.progressRun).not.toHaveBeenCalled();
+      expect(runApi.startRun).not.toHaveBeenCalled();
+    },
+  );
+
   it('ignores a cached Island run when the player opens the Palace threshold', async () => {
     const values = new Map<string, string>([['rpg:suspended_run_id', 'island-run']]);
     vi.stubGlobal('localStorage', {

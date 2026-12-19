@@ -13,5 +13,9 @@ public sealed record StartRunCommand(
     RunMode Mode = RunMode.Normal,
     ExplorationMode ExplorationMode = default) : IRequest<StartRunResponse>;
 
-/// <summary>Development-only opt-in for trusted callers, not part of the public start request.</summary>
-public sealed record SpatialRunStartup(bool Enabled);
+/// <summary>Server-owned policy for development builds; never controlled by the public request body.</summary>
+public sealed record SpatialRunStartup(bool Enabled, bool DefaultForNewRuns = false, bool CombatEnabled = false)
+{
+    public ExplorationMode MenuStartMode => Enabled && DefaultForNewRuns
+        ? ExplorationMode.Spatial : ExplorationMode.LegacyNode;
+}

@@ -18,6 +18,7 @@ import type { RewardOfferDto } from '../features/rewards/types/rewardTypes';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
 import { HttpError } from '../shared/api/httpClient';
 import hallProfile from '../assets/hall-diorama/hall.spatial.1.json';
+import SessionMenu from '../features/account/components/SessionMenu.vue';
 import HallSpatialBroochPanel from '../features/infinite-way/spatial/HallSpatialBroochPanel.vue';
 import HallSpatialEncounterPanel from '../features/infinite-way/spatial/HallSpatialEncounterPanel.vue';
 import {
@@ -35,10 +36,13 @@ const position = ref<HallSpatialPoint>(HALL_SPATIAL_ENTRY);
 const message = ref('Le Hall se charge.');
 const activeLabel = ref('');
 const query = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
-const runId = query.get('partie');
-const realRun = runId !== null;
+// Only the authenticated game route passes a Run ID. The detached
+// laboratory demo cannot access a traversal via a query parameter.
+const props = defineProps<{ runInstanceId?: string }>();
+const runId = props.runInstanceId;
+const realRun = runId !== undefined;
 const connected = realRun || query.get('serveur') === '1';
-const server = connected ? createHallSpatialPreviewApi(runId ?? undefined) : undefined;
+const server = connected ? createHallSpatialPreviewApi(runId) : undefined;
 const projection = ref<HallSpatialPreviewView>();
 const actualRun = ref<HallSpatialRunInfo>();
 const scopedBattle = realRun && server ? createHallSpatialBattleTransport(server, () => !closed, view => enterBattle(view, undefined, true)) : undefined;
@@ -567,14 +571,17 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="hall-preview" :data-exploration-mode="realRun ? 'spatial-run' : connected ? 'connected-preview' : 'local-preview'"
+  <main class="hall-preview" :class="{ 'nocturne-ui': realRun }" :data-exploration-mode="realRun ? 'spatial-run' : connected ? 'connected-preview' : 'local-preview'"
     :data-spatial-run-id="actualRun?.id">
+    <SessionMenu v-if="realRun && !combatVisible" />
     <header>
+      <RouterLink v-if="realRun" class="spatial-seuil" :to="{ name: 'threshold' }">Retour au Seuil</RouterLink>
       <p>{{ realRun ? 'Infinite Way · Traversée réelle · Hall spatial' : 'Infinite Way · Architecture C' }}</p>
-      <h1>Le Hall en marche libre</h1>
-      <p v-if="realRun">La marche est enregistrée dans cette traversée. Commerce et sortie ne sont pas raccordés sur cet écran.</p>
-      <p v-else-if="connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
-      <p v-else>Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
+      <h1>{{ realRun ? actualRun?.roomName || 'Le Hall du Palais' : 'Le Hall en marche libre' }}</h1>
+      <p v-if="realRun && showingHall">Clique sur le sol pour déplacer le groupe. Tes déplacements sont sauvegardés.</p>
+      <p v-if="realRun && showingHall" class="spatial-exit-note">La sortie vers la salle suivante n’est pas encore accessible.</p>
+      <p v-if="!realRun && connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
+      <p v-else-if="!realRun">Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
       <ul v-if="actualRun" class="spatial-party" data-spatial-party="live" aria-label="Groupe de la traversée">
         <li v-for="member in actualRun.party" :key="member.id" :data-spatial-party-member="member.id">
           <strong>{{ member.displayName }}</strong>
@@ -644,6 +651,7 @@ onUnmounted(() => {
       :transport="scopedBattle.transport" :run-id="combatView.run.id" :room="combatView.run.currentRoom"
       :room-name="combatView.run.currentRoom.catalogName ?? undefined"
       :palace-theme="combatView.run.ambience?.theme" :motion="!motionQuery?.matches" @finished="finishCombat">
+      <template #session><SessionMenu inline /></template>
       <template v-if="rewardError" #verdict-extra><p role="alert">{{ rewardError }}</p></template>
     </HallSideBattle>
     <section v-if="rewardVisible" class="spatial-interlude" data-spatial-reward aria-label="Butin du Veilleur">
@@ -661,6 +669,8 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.spatial-exit-note { font-size: .85rem; opacity: .8; }
+.spatial-seuil { color: #e4be8b; display: inline-block; font-size: .85rem; margin-bottom: .35rem; }
 .spatial-interlude { max-width:76rem; margin:1.75rem auto; padding:1rem; }
 .hall-preview { min-height:100dvh; display:grid; grid-template-rows:auto minmax(350px,1fr) auto; gap:.65rem; padding:clamp(.65rem,2vw,1.5rem); background:#100b1b; color:#f8e9d8; }
 header h1 { margin:.12em 0; font:500 clamp(1.7rem,4vw,2.7rem)/1.15 Georgia,serif; }

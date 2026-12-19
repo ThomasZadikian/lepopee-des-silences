@@ -14,7 +14,7 @@ export async function httpRequest<TResponse>(
   const authorization = supplied.get('authorization');
   // Never attach a bearer outside the existing implicit run scope or replace an unrelated explicit bearer.
   const usesSession = !!accessToken && (authorization === null
-    ? path.startsWith('/api/v2/runs/')
+    ? path.startsWith('/api/v2/runs/') || (path === '/api/v2/runs' && options.method?.toUpperCase() === 'POST')
     : authorization === `Bearer ${accessToken}`);
   if (usesSession) {
     const current = await renewAuthenticatedSessionIfNeeded(refreshSession);

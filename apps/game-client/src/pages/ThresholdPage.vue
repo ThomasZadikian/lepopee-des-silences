@@ -11,6 +11,7 @@ import { getTraversalAvailability, type TraversalAvailability } from '../feature
 import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
 import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
+import { runLocation } from '../features/runs/runLocation';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router   = useRouter();
@@ -51,7 +52,8 @@ async function resumeRun() {
   startTransition('Vous reprenez votre traversée…');
   try {
     await runStore.loadRun(run.id);
-    if (runStore.currentRun?.id) await router.push(`/run/${run.id}`);
+    const loaded = runStore.currentRun;
+    if (active && !runStore.error && loaded?.id === run.id) await router.push(runLocation(loaded));
   } finally {
     isTransitioning.value = false;
   }
@@ -62,7 +64,8 @@ async function finishOpening() {
   if (!runId) return;
   openingRunId.value = null;
   try {
-    if (active && runStore.currentRun?.id === runId) await router.push(`/run/${runId}`);
+    const started = runStore.currentRun;
+    if (active && started?.id === runId) await router.push(runLocation(started));
   } finally {
     isTransitioning.value = false;
   }
@@ -72,12 +75,12 @@ async function startRun() {
   startTransition('Vous franchissez le seuil…');
   try {
     await runStore.startRun();
-    const runId = runStore.currentRun?.id;
-    if (!active || !runId) return;
+    const started = runStore.currentRun;
+    if (!active || !started || runStore.error) return;
     if (allowsPalaceCinematic()) {
-      openingRunId.value = runId;
+      openingRunId.value = started.id;
     } else {
-      await router.push(`/run/${runId}`);
+      await router.push(runLocation(started));
     }
   } finally {
     if (!openingRunId.value) isTransitioning.value = false;

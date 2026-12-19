@@ -77,6 +77,8 @@ public sealed class GameEngineApiFactory : WebApplicationFactory<Program>, IAsyn
                 ["CatalogGateway:BaseUrl"] = "http://catalog.test",
                 ["PlayerGateway:BaseUrl"] = "http://player.test",
                 ["CatalogContent:RunsEnabled"] = "true",
+                ["HallSpatialRun:Enabled"] = "false",
+                ["HallSpatialRun:CombatEnabled"] = "false",
                 ["Outbox:DispatcherEnabled"] = "false",
                 ["DevTools:Enabled"] = "true",
                 ["DevTools:Token"] = DevToolsToken
