@@ -1,5 +1,7 @@
 # SFD-090 · Le Veilleur
 
+Les valeurs de base suivent les [coefficients de groupe du Hall](030-combat.md#groupes-de-campagne-du-hall) en combat ordinaire avant progression.
+
 Le Veilleur est un gardien **Déni**, au rang Avant, lié au Hall sous sa clé stable
 `canon.enemy.veilleur-tapis`. Base : 90 PV, ATQ/DEF physiques 12/12, ATQ/DEF
 magiques 10/16, vitesse 9, mana 60, focus 4, garde 0. Une rencontre ne contient

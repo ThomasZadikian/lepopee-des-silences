@@ -103,6 +103,20 @@ La rareté de l’ennemi est indépendante de son niveau. Les **talents et la ra
 
 Ces facteurs ne modifient ni les coûts ni les recharges. Les bonus de dégâts ne deviennent pas des bonus de caractéristiques. Une rencontre déjà créée conserve ses valeurs à la reprise.
 
+### Groupes de campagne du Hall
+
+Lors de la création d’un combat ordinaire du Hall, compter les ennemis initiaux. Pour les profils de campagne uniquement, ajuster les bases du Catalogue avant d’appliquer la rareté, les talents et la progression des pièces. Arrondir à l’entier le plus proche, avec les demi-unités à l’entier supérieur, minimum 1.
+
+| Ennemis initiaux | PV max | Attaques physique et magique |
+| --- | ---: | ---: |
+| 1 | 100 % | 100 % |
+| 2 | 75 % | 92 % |
+| 3 | 60 % | 85 % |
+
+Cet ajustement conserve les défenses, la vitesse, le mana, la garde et les chances de rareté. Il concerne aussi le trio du Majordome. Les renforts invoqués en cours de combat, les combats enregistrés, les profils historiques déjà ajustés par le générateur, le Palier, les boss et les ennemis d’entraînement conservent leurs propres règles. La règle est commune aux neuf ambiances. Le [compte rendu des traversées](../reference/equilibrage-palais-vivant.md) précise les conditions d’essai.
+
+### Rareté et composition
+
 En traversée normale, il n’y a qu’un nœud **Combat** hors boss. La rareté est
 affichée sur chaque ennemi et indépendante du danger de la rencontre. Chaque
 adversaire ordinaire a son propre tirage, stable pour la graine, la traversée,
