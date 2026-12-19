@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import passageUrl from '../../../assets/cinematics/room-passage.mp4?url';
 import openingUrl from '../../../assets/cinematics/palace-opening.mp4?url';
+import treasureUrl from '../../../assets/cinematics/palace-treasure-mina-v2.mp4?url';
 import restUrl from '../../../assets/cinematics/hall-rest-common.mp4?url';
 import restStill from '../../../assets/cinematics/hall-rest-common-still.webp';
 import HallRestPortraits from './HallRestPortraits.vue';
@@ -11,18 +12,17 @@ import { preloadDialogueExpressions } from '../../dialogue/dialoguePortraitPrelo
 import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import { hallHimlitDialogue, hallHimlitOutroDialogue, hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
 import { chooseHallRestScene, HALL_REST_TIMING, sampleHallRestFrame } from './hallRestScenes';
-import { hallTreasureScenes, type HallTreasureHero } from './hallTreasureScenes';
 
 const props = withDefaults(defineProps<{
   variant?: 'passage' | 'passage-silent' | 'opening' | 'rest' | 'treasure' | 'hall-himlit' | 'hall-himlit-outro';
   motion?: boolean;
   roomNumber?: number;
-  treasureHero?: HallTreasureHero;
-}>(), { variant: 'passage', treasureHero: 'porteur', motion: true });
+}>(), { variant: 'passage', motion: true });
 
 const videos = {
   passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: roomPassageDialogue },
   'passage-silent': { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: [] },
+  treasure: { url: treasureUrl, label: 'L’Éclat de Mina', skip: 'Passer la scène', cues: [] },
   opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction', cues: palaceOpeningDialogue },
   'hall-himlit': { url: `${import.meta.env.BASE_URL}cinematics/hall-himlit-intro.mp4?v=3`,
     label: 'Him’Lit au seuil du Hall', skip: 'Passer la scène', cues: hallHimlitDialogue },
@@ -33,12 +33,6 @@ const videos = {
 // The reader mounts only for a newly confirmed rest. Playback progress never re-rolls it.
 const restShot = computed(() => props.variant === 'rest' ? chooseHallRestScene() : null);
 const clip = computed(() => {
-  if (props.variant === 'treasure') return {
-    url: `${import.meta.env.BASE_URL}cinematics/${hallTreasureScenes[props.treasureHero]}`,
-    label: 'Ramassage du trésor',
-    skip: 'Passer la scène',
-    cues: [] as CinematicDialogueCue[],
-  };
   if (restShot.value) return {
     url: restUrl,
     label: 'Halte au feu du Hall',

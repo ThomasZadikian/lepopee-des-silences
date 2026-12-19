@@ -43,7 +43,6 @@ import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vu
 import { resolveRoomClimateDisplay, type RoomClimateDisplay } from '../features/room-climate/roomClimateDisplay';
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
-import { chooseHallTreasureHero, type HallTreasureHero } from '../features/runs/components/hallTreasureScenes';
 import DialogueHistoryButton from '../features/dialogue/DialogueHistoryButton.vue';
 import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import PalaceMenuScreen from '../shared/components/PalaceMenuScreen.vue';
@@ -74,9 +73,9 @@ type HallDuelOutro = {
 };
 const hallDuelOutro = shallowRef<HallDuelOutro | null>(null);
 const hallDuelRetry = ref<HTMLButtonElement>();
+const treasureSceneCast = ['character.player.self', 'character.mina', 'character.thomas', 'character.mane'] as const;
 type TreasureScene = { status: 'entering' }
-  | { status: 'playing'; hero: HallTreasureHero; amount: number }
-  | { status: 'collected'; amount: number };
+  | { status: 'playing' | 'collected'; amount: number };
 const treasureScene = ref<TreasureScene | null>(null);
 const motionForPassage = () => graphMotion.value
   && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -660,9 +659,12 @@ async function claimHallTreasure(nodeId: string) {
     treasureScene.value = null;
     return;
   }
-  const hero = motionForPassage() ? chooseHallTreasureHero(runStore.currentRun.party?.members ?? []) : undefined;
-  treasureScene.value = hero ? { status: 'playing', hero, amount } : { status: 'collected', amount };
-  if (!hero) await finishTreasureScene();
+  // The film shows all four standing. Keep the receipt even when the scene cannot fit this party.
+  const party = runStore.currentRun.party?.members ?? [];
+  const playScene = motionForPassage() && treasureSceneCast.every(key =>
+    party.some(member => member.definitionKey === key && !member.isDefeated));
+  treasureScene.value = { status: playScene ? 'playing' : 'collected', amount };
+  if (!playScene) await finishTreasureScene();
 }
 
 const merchantReceipt = ref<string | null>(null);
@@ -1054,7 +1056,7 @@ watch(() => route.params.runId, async () => {
           <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-if="restScene === 'playing' && (restOutcomeKey || exitCampRoomId)" key="rest" variant="rest"
             :room-number="runStore.currentRun.currentRoomNumber" @finish="finishRestScene" />
           <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-else-if="treasureScene?.status === 'playing'" key="treasure" variant="treasure"
-            :treasure-hero="treasureScene.hero" @finish="finishTreasureScene" />
+            @finish="finishTreasureScene" />
         </Teleport>
 
         <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->

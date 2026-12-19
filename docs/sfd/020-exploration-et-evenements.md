@@ -31,7 +31,7 @@ Chaque nouvelle pièce du Palais en traversée normale tire **de deux à cinq tr
 
 Le bouton **Ramasser le trésor** apparaît une fois l’événement associé terminé et son bilan fermé, tant que l’équipe reste sur ce nœud. Si l’étape est un combat, seule une victoire donne accès au trésor. Fuir ou emprunter un autre chemin ne permet pas de le récupérer. Chaque ramassage crédite **15 Éclats du Palais** au compte, une seule fois par trésor, sans prendre de place en Besace et sans modifier le butin de combat. Il ne fait pas avancer le groupe et ne rouvre pas le combat.
 
-Le clic lance un fondu au noir. Une fois le ramassage confirmé, un des protagonistes présents et encore debout, tiré au hasard à chances égales, ramasse l’éclat dans une cinématique 2D (4,8 s, 60 images/s). La carte réapparaît en fondu et indique le montant gagné. Échap, **Passer la scène**, un média indisponible, les animations désactivées ou l’absence de protagoniste admissible ne retirent pas la récompense. Le film ne se rejoue pas à la reprise de la traversée.
+Le clic lance un fondu au noir. Après confirmation du ramassage, **L’Éclat de Mina** montre les quatre protagonistes autour du trésor : Mina se baisse, le récupère et le présente au groupe (7,5 s, 60 images/s). La carte réapparaît en fondu et indique le montant gagné. Si l’un des quatre est absent ou K.O., le jeu affiche le montant sans jouer la scène. Échap, **Passer la scène**, un média indisponible ou les animations désactivées ne retirent pas la récompense. Le film ne se rejoue pas à la reprise de la traversée.
 
 ## Ce que les événements exécutent
 

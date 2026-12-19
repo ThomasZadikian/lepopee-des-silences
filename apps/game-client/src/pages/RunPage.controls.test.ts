@@ -263,19 +263,17 @@ describe('RunPage session and test controls', () => {
   });
 
   it.each([
-    { mode: 'ended', roll: 0, expected: 'hall-treasure-pickup.mp4' },
-    { mode: 'ended', roll: .25, expected: 'hall-treasure-pickup-mina.mp4' },
-    { mode: 'ended', roll: .5, expected: 'hall-treasure-pickup-thomas.mp4' },
-    { mode: 'ended', roll: .999, expected: 'hall-treasure-pickup-mane.mp4' },
-    { mode: 'cancel', roll: 0, expected: 'hall-treasure-pickup.mp4' },
-    { mode: 'error', roll: .5, expected: 'hall-treasure-pickup-thomas.mp4' },
-    { mode: 'disabled' },
-    { mode: 'refused' },
-    { mode: 'only-mane', roll: 0, expected: 'hall-treasure-pickup-mane.mp4' },
-    { mode: 'none' },
-    { mode: 'ended', roll: 0, expected: 'hall-treasure-pickup.mp4', roomKey: 'room.palier' },
+    { mode: 'ended', plays: true, roomKey: 'room.halldentree' },
+    { mode: 'ended', plays: true, roomKey: 'room.palier' },
+    { mode: 'cancel', plays: true },
+    { mode: 'error', plays: true },
+    { mode: 'disabled', plays: false },
+    { mode: 'refused', plays: false },
+    { mode: 'mina-ko', plays: false },
+    { mode: 'thomas-ko', plays: false },
+    { mode: 'mina-absent', plays: false },
   ] as const)(
-    'presents a confirmed treasure pickup and returns to the same map ($mode, $expected)', async ({ mode, ...scene }) => {
+    'presents a confirmed treasure pickup and returns to the same map ($mode, $roomKey)', async ({ mode, plays, ...scene }) => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
       const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
@@ -286,8 +284,9 @@ describe('RunPage session and test controls', () => {
         { ...mina, id: 'hero-mane', definitionKey: 'character.mane', displayName: 'Mané', isActive: false },
       ].map(hero => ({
         ...hero,
-        isDefeated: mode === 'none' || (mode === 'only-mane' && hero.definitionKey !== 'character.mane'),
-      }));
+        isDefeated: (mode === 'mina-ko' && hero.definitionKey === 'character.mina')
+          || (mode === 'thomas-ko' && hero.definitionKey === 'character.thomas'),
+      })).filter(hero => mode !== 'mina-absent' || hero.definitionKey !== 'character.mina');
       const view = mountRun('Normal', { party });
       const store = useRunStore();
       const initial = { ...store.currentRun!, currentRoom: {
@@ -313,16 +312,13 @@ describe('RunPage session and test controls', () => {
         expect(view.find('[data-rest-fade]').exists()).toBe(mode !== 'disabled');
         await vi.advanceTimersByTimeAsync(500);
         expect(view.find(clip).exists()).toBe(false); // The film waits for the server.
-        const random = vi.spyOn(Math, 'random').mockReturnValue('roll' in scene ? scene.roll : 0);
-        try {
-          complete();
-          await flushPromises();
-        } finally { random.mockRestore(); }
+        complete();
+        await flushPromises();
 
-        if (!('expected' in scene)) expect(play).not.toHaveBeenCalled();
+        if (!plays) expect(play).not.toHaveBeenCalled();
         else {
           const video = view.get(`${clip} video`);
-          expect(video.attributes('src')).toBe(`/cinematics/${scene.expected}`);
+          expect(video.attributes('src')).toContain('palace-treasure-mina-v2.mp4');
           expect(view.find('[data-rest-fade]').exists()).toBe(false);
           expect(view.find('.ground-pickup-notice').exists()).toBe(false);
           await video.trigger('playing');
