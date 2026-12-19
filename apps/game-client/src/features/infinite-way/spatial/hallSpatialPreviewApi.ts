@@ -61,8 +61,26 @@ export type HallSpatialRestResult = Readonly<{
   run: RunDto;
 }>;
 
+export type HallSpatialGateStage = 'Uncommitted' | 'PassSigned' | 'PassPresented';
+export type HallSpatialGateAction = 'Sign' | 'Present';
+export type HallSpatialGateSiteView = Readonly<{ siteId: string; approachCell: HallSpatialCell; range: number }>;
+export type HallSpatialGateView = Readonly<{
+  stage: HallSpatialGateStage;
+  registry: HallSpatialGateSiteView;
+  post: HallSpatialGateSiteView;
+  threshold: HallSpatialGateSiteView;
+  runRevision: number;
+  hasClearance: boolean;
+}>;
+export type HallSpatialFightSite = 'veilleur-tapis' | 'himlit';
+type HallSpatialDeparture = Readonly<{
+  status: 'Applied' | 'Replayed';
+  view: Readonly<{ sourceRoomId: string; destinationRoomId: string; duelId: string; appliedRunRevision: number }>;
+}>;
+
 export type HallSpatialBattleView = Readonly<{
   combatId: string;
+  site?: HallSpatialFightSite;
   runRevision: number;
   encounterState: string;
   pendingRewardOfferId: string | null;
@@ -156,6 +174,17 @@ function validateRest(site: HallSpatialRestSite): HallSpatialRestSite {
   return site;
 }
 
+function validateGate(view: HallSpatialGateView) {
+  function validSite(site: HallSpatialGateSiteView | undefined) {
+    return !!site && typeof site.siteId === 'string' && !!site.siteId
+      && walkableCell(site.approachCell) && Number.isFinite(site.range) && site.range > 0;
+  }
+  if (!view || !['Uncommitted', 'PassSigned', 'PassPresented'].includes(view.stage)
+    || view.hasClearance !== (view.stage === 'PassPresented') || !Number.isSafeInteger(view.runRevision)
+    || view.runRevision < 0 || !validSite(view.registry) || !validSite(view.post) || !validSite(view.threshold)) throw invalid();
+  return view;
+}
+
 export function hallSpatialPlayback(view: HallSpatialPreviewView, geometry = hallSpatialGeometry) {
   const point = (cell: HallSpatialCell) => pointForHallSpatialCell(cell, geometry);
   const path = view.walk?.path.map(point) ?? [point(view.lastReachedCell)];
@@ -243,25 +272,28 @@ export function createHallSpatialPreviewApi(runId?: string) {
     return prefix;
   }
 
-  function battleRoute(roomId: string) { return `${hallRunRoute(roomId)}/encounters/veilleur-tapis`; }
+  function battleRoute(roomId: string, site: HallSpatialFightSite = 'veilleur-tapis') {
+    return `${hallRunRoute(roomId)}/encounters/${site}`;
+  }
 
-  function scopedBattle(view: HallSpatialBattleView, roomId: string, combatId?: string) {
+  function scopedBattle(view: HallSpatialBattleView, roomId: string, site: HallSpatialFightSite, combatId?: string) {
     if (!activeRun || !view || !Number.isSafeInteger(view.runRevision) || view.runRevision < 0
       || typeof view.combatId !== 'string' || !validGuid(view.combatId) || (view.combat !== null && view.combat?.id !== view.combatId)
       || (combatId && view.combatId !== combatId)) throw invalid();
     const info = runInfoFrom(view.run, activeRun.id, true);
     if (info.roomId !== roomId) throw invalid();
     activeRun = info;
-    return view;
+    return { ...view, site };
   }
 
-  async function readBattle(roomId: string, combatId?: string) {
-    const root = battleRoute(roomId);
+  async function readBattle(roomId: string, combatId?: string, site: HallSpatialFightSite = 'veilleur-tapis', allowMissing = false) {
+    const root = battleRoute(roomId, site);
     try {
-      return scopedBattle(await forOwner(headers =>
-        gameEngineApi.getWithHeaders<HallSpatialBattleView>(`${root}/battle`, headers)), roomId, combatId);
+      const view = await forOwner(headers => gameEngineApi.getWithHeaders<HallSpatialBattleView>(`${root}/battle`, headers));
+      if (combatId && view?.combatId !== combatId && allowMissing) return undefined;
+      return scopedBattle(view, roomId, site, combatId);
     } catch (error) {
-      if (error instanceof HttpError && error.status === 404 && !combatId) return undefined;
+      if (error instanceof HttpError && error.status === 404 && (!combatId || allowMissing)) return undefined;
       throw error;
     }
   }
@@ -285,27 +317,29 @@ export function createHallSpatialPreviewApi(runId?: string) {
       headers => gameEngineApi.postWithHeaders(`${confirmedRunRoute(roomId)}/session`, {}, headers), roomId,
     ),
     readBattle,
-    async startBattle(movement: HallSpatialPreviewView, requestId: string) {
+    async startBattle(movement: HallSpatialPreviewView, requestId: string,
+      site: HallSpatialFightSite = 'veilleur-tapis', gateRunRevision?: number) {
       const roomId = movement.roomInstanceId;
-      if (!activeRun || !Number.isSafeInteger(activeRun.run.revision)) throw invalid();
+      const expectedRunRevision = site === 'himlit' ? gateRunRevision : activeRun?.run.revision;
+      if (!activeRun || !Number.isSafeInteger(expectedRunRevision)) throw invalid();
       const started = await forOwner(headers => gameEngineApi.postWithHeaders<HallSpatialStartView>(
-        `${battleRoute(roomId)}/start`, {
-          requestId, expectedRunRevision: activeRun!.run.revision,
+        `${battleRoute(roomId, site)}/start`, {
+          requestId, expectedRunRevision,
           expectedMovementRevision: movement.revision, expectedGeometryRevision: movement.geometryRevision,
         }, headers));
       if (!started?.combatId || !validGuid(started.combatId)) throw invalid();
-      const view = await readBattle(roomId, started.combatId);
+      const view = await readBattle(roomId, started.combatId, site);
       if (!view) throw invalid();
       return { view, events: started.openingEvents ?? [] };
     },
     async sendTurn(current: HallSpatialBattleView, requestId: string, actingCombatantId: string, action: HallSpatialBattleAction) {
       const roomId = current.run.currentRoom.id;
       const response = await forOwner(headers => gameEngineApi.postWithHeaders<HallSpatialBattleTurn>(
-        `${battleRoute(roomId)}/turns`, {
+        `${battleRoute(roomId, current.site)}/turns`, {
           requestId, combatId: current.combatId, expectedRunRevision: current.runRevision, actingCombatantId, ...action,
         }, headers));
       if (response?.status !== 'Applied' && response?.status !== 'Replayed') throw invalid();
-      return { ...response, view: scopedBattle(response.view, roomId, current.combatId) };
+      return { ...response, view: scopedBattle(response.view, roomId, current.site ?? 'veilleur-tapis', current.combatId) };
     },
     async readReward(view: HallSpatialBattleView) {
       const offer = unwrapRewardOffer(await forOwner(headers => gameEngineApi.getWithHeaders<PendingRewardOfferResponse>(
@@ -344,6 +378,40 @@ export function createHallSpatialPreviewApi(runId?: string) {
         || !entry.displayName.trim() || !walkableCell(entry.approachCell) || typeof entry.enabled !== 'boolean'
         || !Number.isFinite(entry.range) || entry.range <= 0) throw invalid();
       return entry;
+    },
+    async readGate(roomId: string): Promise<HallSpatialGateView | undefined> {
+      const root = hallRunRoute(roomId);
+      try {
+        return validateGate(await forOwner(headers => gameEngineApi.getWithHeaders<HallSpatialGateView>(`${root}/gate`, headers)));
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) return undefined;
+        throw error;
+      }
+    },
+    async actGate(movement: HallSpatialPreviewView, gate: HallSpatialGateView, action: HallSpatialGateAction, requestId: string) {
+      const result = await forOwner(headers => gameEngineApi.postWithHeaders<{
+        status: 'Applied' | 'Replayed'; view: HallSpatialGateView;
+      }>(`${hallRunRoute(movement.roomInstanceId)}/gate`, {
+        requestId, expectedRunRevision: gate.runRevision, expectedMovementRevision: movement.revision,
+        expectedGeometryRevision: movement.geometryRevision, action,
+      }, headers));
+      if (result?.status !== 'Applied' && result?.status !== 'Replayed') throw invalid();
+      const next = validateGate(result.view);
+      if (activeRun && next.runRevision >= (activeRun.run.revision ?? 0)) {
+        activeRun = { ...activeRun, run: { ...activeRun.run, revision: next.runRevision } };
+      }
+      return next;
+    },
+    async departHimlit(view: HallSpatialBattleView, requestId: string) {
+      if (view.site !== 'himlit' || view.encounterState !== 'ScriptedDefeat') throw invalid();
+      const sourceRoomId = view.run.currentRoom.id;
+      const receipt = await forOwner(headers => gameEngineApi.postWithHeaders<HallSpatialDeparture>(
+        `${battleRoute(sourceRoomId, 'himlit')}/departure`, {
+          requestId, duelId: view.combatId, expectedRunRevision: view.runRevision,
+        }, headers));
+      if ((receipt?.status !== 'Applied' && receipt?.status !== 'Replayed') || receipt.view?.sourceRoomId !== sourceRoomId
+        || receipt.view.duelId !== view.combatId || !validGuid(receipt.view.destinationRoomId)) throw invalid();
+      return receipt.view;
     },
     async readRest(roomId: string): Promise<HallSpatialRestSite | undefined> {
       const root = hallRunRoute(roomId);

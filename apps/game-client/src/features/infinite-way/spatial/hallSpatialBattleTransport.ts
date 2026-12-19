@@ -24,7 +24,7 @@ export function createHallSpatialBattleTransport(
   }
 
   async function reconcile(current: HallSpatialBattleView) {
-    const authoritative = await api.readBattle(current.run.currentRoom.id, current.combatId);
+    const authoritative = await api.readBattle(current.run.currentRoom.id, current.combatId, current.site);
     if (authoritative && stillMounted()) {
       if (!authoritative.combat && onTerminalProjection) await onTerminalProjection(authoritative);
       else open(authoritative);
@@ -77,7 +77,8 @@ export function createHallSpatialBattleTransport(
       entrance = undefined;
       return true;
     },
-    supports: command => !command.key.startsWith('item:') && command.key !== 'counter-guard',
+    supports: command => !command.key.startsWith('item:') && command.key !== 'counter-guard'
+      && (snapshot.value?.site !== 'himlit' || command.key !== 'flee'),
     endTurn: (id, actorId) => dispatch(id, actorId, { action: 'EndTurn' }),
     moveToRank: (id, rank, actorId) => dispatch(id, actorId, { action: 'Move', rank }),
     flee: (id, actorId) => dispatch(id, actorId, { action: 'Flee' }),

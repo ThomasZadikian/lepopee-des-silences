@@ -74,21 +74,14 @@ public sealed class SpatialRunHallDeparture(ISpatialRunHallDepartureTransaction 
         var duelId = new CombatId(order.DuelId);
         if (!run.CanAcknowledgeSpatialHallDuel(site, duelId)) return NoChange(SpatialHallDepartureStatus.DuelNotReady);
 
-        var definitions = await catalog.ListRoomDefinitionsAsync(ct);
-        var hall = definitions.SingleOrDefault(room => room.Key == Room.HallCatalogKey);
-        var destination = hall is null ? null : HallPassage.FindPalier(hall, definitions, run.CurrentDepth + 1);
+        var destination = await ResolveDestinationAsync(run, ct);
         if (destination is null) return NoChange(SpatialHallDepartureStatus.PalierUnavailable);
         var next = await rooms.GenerateSpecificRoomAsync(run, destination, ct);
         if (!next.IsPalier || next.Depth != run.CurrentDepth + 1 || next.Id == run.CurrentRoomId
             || next.State != RoomState.Active || next.CurrentNodeId.HasValue)
             return NoChange(SpatialHallDepartureStatus.PalierUnavailable);
-        var arrival = arrivalPreparation.Prepare(new(scope.OwnerId, scope.RunId, next.Id.Value));
-        if (arrival is null || arrival.OwnerId != scope.OwnerId || arrival.RoomInstanceId != next.Id.Value
-            || arrival.LayoutKey != ISpatialRunPalierArrivalPreparation.LayoutKey || arrival.GeometryRevision < 1
-            || arrival.StorageRevision != 0 || arrival.MovementRevision != 0 || arrival.Walk is not null
-            || arrival.InteractionRevision != 0 || arrival.Receipts is not { Length: 0 }
-            || arrival.InteractionReceipts is { Length: > 0 } || arrival.BroochStage != SpatialBroochStages.Unoffered)
-            return NoChange(SpatialHallDepartureStatus.PalierUnavailable);
+        var arrival = PrepareArrival(scope with { RoomId = next.Id.Value });
+        if (arrival is null) return NoChange(SpatialHallDepartureStatus.PalierUnavailable);
 
         var left = run.CurrentRoom;
         var previousLaws = AmbientPalaceLawPromulgator.CaptureDepartureKeys(run);
@@ -98,6 +91,31 @@ public sealed class SpatialRunHallDeparture(ISpatialRunHallDepartureTransaction 
         await ServantRelationship.StagePassageAsync(outbox, run, left, next, ct);
         run.CaptureRoomEntryState();
         return new(View(SpatialHallDepartureStatus.Applied, source, receipt), arrival);
+    }
+
+    // Preflight under the authorized source lock before entering a duel that cannot be left.
+    // The later acknowledgement still revalidates the live descriptor and generates the real room.
+    internal async Task<bool> IsPalierAvailableAsync(Run run, CancellationToken ct) =>
+        await ResolveDestinationAsync(run, ct) is not null
+        && PrepareArrival(new(run.PlayerId, run.Id.Value, run.CurrentRoomId.Value)) is not null;
+
+    private async Task<CatalogRoomDefinition?> ResolveDestinationAsync(Run run, CancellationToken ct)
+    {
+        var definitions = await catalog.ListRoomDefinitionsAsync(ct);
+        var hall = definitions.SingleOrDefault(room => room.Key == Room.HallCatalogKey);
+        return hall is null ? null : HallPassage.FindPalier(hall, definitions, run.CurrentDepth + 1);
+    }
+
+    private SpatialPreviewSession? PrepareArrival(SpatialRunScope scope)
+    {
+        var arrival = arrivalPreparation.Prepare(scope);
+        if (arrival is null || arrival.OwnerId != scope.OwnerId || arrival.RoomInstanceId != scope.RoomId
+            || arrival.LayoutKey != ISpatialRunPalierArrivalPreparation.LayoutKey || arrival.GeometryRevision < 1
+            || arrival.StorageRevision != 0 || arrival.MovementRevision != 0 || arrival.Walk is not null
+            || arrival.InteractionRevision != 0 || arrival.Receipts is not { Length: 0 }
+            || arrival.InteractionReceipts is { Length: > 0 } || arrival.BroochStage != SpatialBroochStages.Unoffered)
+            return null;
+        return arrival;
     }
 
     private static SpatialHallDepartureCommit NoChange(SpatialHallDepartureStatus status) => new(new(status));

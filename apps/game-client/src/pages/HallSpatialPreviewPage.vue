@@ -13,7 +13,7 @@ import type { TacticalCombatEventDto } from '../features/combat/types/combatCont
 import type { RunDto, RunPartyMemberDto } from '../features/runs/types/runTypes';
 import {
   createHallSpatialPreviewApi, hallSpatialPlayback, pointForHallSpatialCell, targetHallSpatialCell,
-  type HallSpatialIntent, type HallSpatialPreviewView, type HallSpatialRestSite, type HallSpatialRunInfo, type HallSpatialEncounterPreview,
+  type HallSpatialGateView, type HallSpatialIntent, type HallSpatialPreviewView, type HallSpatialRestSite, type HallSpatialRunInfo, type HallSpatialEncounterPreview,
 } from '../features/infinite-way/spatial/hallSpatialPreviewApi';
 import { createHallSpatialBattleTransport } from '../features/infinite-way/spatial/hallSpatialBattleTransport';
 import type { HallSpatialBattleView } from '../features/infinite-way/spatial/hallSpatialPreviewApi';
@@ -27,6 +27,7 @@ import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference
 import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
 import HallSpatialRestPanel from '../features/infinite-way/spatial/HallSpatialRestPanel.vue';
+import HallSpatialGatePanel from '../features/infinite-way/spatial/HallSpatialGatePanel.vue';
 import HallSpatialEncounterPanel from '../features/infinite-way/spatial/HallSpatialEncounterPanel.vue';
 import {
   HALL_BROOCH_TAKE_RADIUS, HALL_BROOCH_TALK_RADIUS, hallBroochNext,
@@ -82,7 +83,32 @@ const rewardVisible = ref(false);
 const reward = ref<RewardOfferDto>();
 const rewardError = ref<string>();
 const runEnded = ref(false);
-const showingHall = computed(() => !combatVisible.value && !rewardVisible.value && !runEnded.value);
+type GateSite = 'register' | 'post' | 'threshold';
+type DuelPhase = 'intro' | 'outro' | 'departing' | 'retry' | 'crossing';
+const duelPhase = ref<DuelPhase>();
+const duelDestination = ref<RunDto>();
+const duelDepartureId = ref<string>();
+const gate = ref<HallSpatialGateView>();
+const gateSelected = ref<GateSite>();
+const gateError = ref<string>();
+const gateProjection = ref<DioramaProjection['spatialGate']>();
+const gateSites = [{ id: 'register', name: 'Registre du Hall' }, { id: 'post', name: 'Poste du seuil' },
+  { id: 'threshold', name: 'Porte du Palier' }] as const;
+const gatePoints = computed(() => gate.value ? gateSites.map(site => {
+  const view = site.id === 'register' ? gate.value!.registry : gate.value![site.id];
+  return { ...site, range: view.range, approach: pointForHallSpatialCell(view.approachCell) };
+}) : []);
+const gateTarget = computed(() => gatePoints.value.find(site => site.id === gateSelected.value));
+const gateInRange = computed(() => {
+  const snapshot = projection.value, target = gateTarget.value;
+  if (walking.value || !snapshot?.hasArrived || !target) return false;
+  const at = pointForHallSpatialCell(snapshot.lastReachedCell);
+  return Math.hypot(at.x - target.approach.x, at.z - target.approach.z) <= target.range;
+});
+const gateObjective = computed(() => gate.value?.stage === 'Uncommitted' ? 'Signer le registre'
+  : gate.value?.stage === 'PassSigned' ? 'Présenter le laissez-passer au poste'
+  : 'Rejoindre la porte du Palier');
+const showingHall = computed(() => !combatVisible.value && !rewardVisible.value && !runEnded.value && !duelPhase.value);
 const encounter = ref<HallSpatialEncounterPreview>();
 const encounterProjection = ref<DioramaProjection['spatialEncounter']>();
 const encounterSelected = ref(false);
@@ -99,10 +125,11 @@ const encounterInRange = computed(() => {
 const palierScenicSpots = [
   ['tome', 'Près du Tome'], ['west-door', 'Près de la porte ouest'], ['east-door', 'Près de la porte est'],
 ] as const;
-const movementSpots = onPalier ? palierScenicSpots.flatMap(([id, label]) => {
+const movementSpots = computed(() => onPalier ? palierScenicSpots.flatMap(([id, label]) => {
   const cell = geometry?.anchors[id];
   return cell ? [{ id, label, point: pointForHallSpatialCell({ column: cell[0]!, row: cell[1]! }, geometry) }] : [];
-}) : realRun ? HALL_SPATIAL_DESTINATIONS.filter(spot => spot.id !== 'merchant') : HALL_SPATIAL_DESTINATIONS;
+}) : realRun ? HALL_SPATIAL_DESTINATIONS.filter(spot => spot.id !== 'merchant' && (spot.id !== 'threshold' || !gate.value))
+  : HALL_SPATIAL_DESTINATIONS);
 const pending = ref(false);
 const mustReload = ref(false);
 const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value
@@ -232,16 +259,154 @@ async function readRest(roomId: string) {
   }
 }
 
+async function readGate(roomId: string) {
+  if (!realRun || !server || onPalier) return;
+  try {
+    const view = await server.readGate(roomId);
+    if (!closed && projection.value?.roomInstanceId === roomId
+      && (view?.runRevision ?? Infinity) >= (gate.value?.runRevision ?? 0)) {
+      gate.value = view;
+      applyMotion();
+    }
+  } catch {
+    // Movement and optional content are still available if the gate read fails.
+  }
+}
+
 async function readHallInterests(roomId: string) {
-  await Promise.all([readEncounter(roomId), readRest(roomId)]);
+  await Promise.all([readEncounter(roomId), readRest(roomId), readGate(roomId)]);
+}
+
+function selectGate(site: GateSite) {
+  encounterSelected.value = restSelected.value = false;
+  gateSelected.value = site;
+  gateError.value = undefined;
+}
+
+function approachGate() {
+  const target = gateTarget.value;
+  if (target && !gateInRange.value) go(target.approach, target.name);
+}
+
+async function readResumableBattle(info: HallSpatialRunInfo) {
+  const id = info.run.activeCombatId ?? undefined;
+  const watcher = await server!.readBattle(info.roomId, id, 'veilleur-tapis', true);
+  if (watcher || !id) return watcher;
+  return server!.readBattle(info.roomId, id, 'himlit');
+}
+
+async function commitGate() {
+  const movement = projection.value, current = gate.value, site = gateSelected.value;
+  if (!server || !movement || !current || !site || !gateInRange.value || !canOrder.value || closed) return;
+  if ((site === 'register' && current.stage !== 'Uncommitted')
+    || (site === 'post' && current.stage !== 'PassSigned') || (site === 'threshold' && !current.hasClearance)) return;
+  pending.value = true;
+  gateError.value = undefined;
+  try {
+    if (site === 'threshold') {
+      const started = await server.startBattle(movement, crypto.randomUUID(), 'himlit', current.runRevision);
+      if (!closed) await enterBattle(started.view, started.events);
+    } else {
+      const accepted = await server.actGate(movement, current, site === 'register' ? 'Sign' : 'Present', crypto.randomUUID());
+      if (!closed) {
+        gate.value = accepted;
+        adoptRun();
+        message.value = site === 'register' ? 'Laissez-passer obtenu. Présente-le au poste du seuil.' : 'Laissez-passer accepté. Rejoins la porte du Palier.';
+        applyMotion();
+      }
+    }
+  } catch (error) {
+    if (closed) return;
+    if (error instanceof HttpError && (error.body as { code?: string } | null)?.code === 'PalierUnavailable') {
+      gateError.value = 'Le Palier n’est pas disponible. Aucun duel n’a été engagé.';
+      return;
+    }
+    try {
+      // Reconcile via reads only after an uncertain command. A confirmed duel never
+      // starts a second time and gets no fresh intro when recovered here.
+      const currentRun = await server.readRun();
+      if (closed) return;
+      if (currentRun.roomKey !== roomKey) { emit('activeRoom', currentRun.run); return; }
+      if (currentRun.run.activeCombatId || currentRun.run.pendingRewardOfferId) {
+        const battle = await readResumableBattle(currentRun);
+        if (!battle) throw new Error('Combat spatial introuvable.');
+        if (!closed) await enterBattle(battle, undefined, true);
+      } else {
+        const refreshed = await server.project(currentRun.roomId);
+        if (closed) return;
+        adoptRun();
+        acceptProjection(refreshed);
+        await readGate(currentRun.roomId);
+        if (!closed) gateError.value = 'État du seuil vérifié. Aucune action n’a été renvoyée.';
+      }
+    } catch {
+      if (!closed) { mustReload.value = true; gateError.value = explainRequest(error); }
+    }
+  } finally { pending.value = false; }
+}
+
+function finishDuelIntro() {
+  if (duelPhase.value !== 'intro') return;
+  duelPhase.value = undefined;
+  combatVisible.value = true;
+}
+
+function playDuelOutro() {
+  if (duelPhase.value || combatView.value?.site !== 'himlit' || combatView.value.combat?.status !== 'ScriptedDefeat') return;
+  combatVisible.value = false;
+  duelPhase.value = 'outro';
+}
+
+function finishDuelCrossing() {
+  const target = duelDestination.value;
+  if (target && !closed) emit('activeRoom', target);
+}
+
+async function completeDuelDeparture() {
+  const view = combatView.value;
+  const retry = duelPhase.value === 'retry';
+  if (!server || !view || view.site !== 'himlit' || !['outro', 'retry'].includes(duelPhase.value ?? '') || pending.value) return;
+  pending.value = true;
+  duelPhase.value = 'departing';
+  gateError.value = undefined;
+  const confirmDestination = (info: HallSpatialRunInfo, destinationRoomId?: string) => {
+    if (info.id !== view.run.id || info.roomKey !== PALIER_ROOM_KEY || info.roomId === view.run.currentRoom.id
+      || (destinationRoomId && info.roomId !== destinationRoomId)) return false;
+    duelDestination.value = info.run;
+    if (allowsPalaceCinematic()) duelPhase.value = 'crossing';
+    else finishDuelCrossing();
+    return true;
+  };
+  try {
+    if (retry) {
+      const existing = await server.readRun();
+      if (closed || confirmDestination(existing)) return;
+    }
+    // A user-triggered retry may reuse this receipt ID. Never send another
+    // mutation by itself after a network error or after a reload.
+    duelDepartureId.value ??= crypto.randomUUID();
+    const receipt = await server.departHimlit(view, duelDepartureId.value);
+    const info = await server.readRun();
+    if (closed || confirmDestination(info, receipt.destinationRoomId)) return;
+    throw new Error('La destination confirmée par le Palais ne correspond pas à la traversée.');
+  } catch (error) {
+    if (closed) return;
+    try {
+      const info = await server.readRun();
+      if (closed || confirmDestination(info)) return;
+    } catch { /* keep the original message */ }
+    if (!closed) { gateError.value = explainRequest(error); duelPhase.value = 'retry'; }
+  } finally { pending.value = false; }
 }
 
 function selectRest() {
+  gateSelected.value = undefined;
   encounterSelected.value = false;
   restSelected.value = true;
 }
 
 function selectEncounter() {
+  gateSelected.value = undefined;
   restSelected.value = false;
   encounterSelected.value = true;
 }
@@ -264,6 +429,7 @@ async function confirmRest() {
     restReadFailed.value = false;
     message.value = 'Repos enregistré. Le feu laisse place aux braises.';
     applyMotion();
+    if (gate.value) void readGate(movement.roomInstanceId);
     if (result.status === 'Rested' && allowsPalaceCinematic()) restFilm.value = true;
   } catch (error) {
     if (closed) return;
@@ -324,7 +490,16 @@ async function enterBattle(view: HallSpatialBattleView, opening?: TacticalCombat
   adoptRun();
   clearTimeout(arrivalCheck);
   encounterSelected.value = restSelected.value = false;
+  gateSelected.value = undefined;
   mustReload.value = false;
+  if (view.site === 'himlit') {
+    duelDepartureId.value = undefined;
+    if (view.combat?.status === 'ScriptedDefeat') playDuelOutro();
+    else if (view.combat && opening && !skipVerdict) duelPhase.value = 'intro';
+    else if (view.combat) combatVisible.value = true;
+    else throw new Error('Le moteur n’a pas fourni l’état du duel.');
+    return;
+  }
   if (view.pendingRewardOfferId && (!view.combat || (skipVerdict && view.combat.status !== 'Active'))) {
     combatVisible.value = false;
     await displayReward(view);
@@ -346,7 +521,7 @@ async function restoreRunView() {
   adoptRun();
   if (info.run.activeCombatId || info.run.pendingRewardOfferId) {
     if (onPalier) throw new Error('Une interaction doit se terminer avant de reprendre cette traversée du Palier.');
-    const battle = await server!.readBattle(info.roomId, info.run.activeCombatId ?? undefined);
+    const battle = await readResumableBattle(info);
     if (!battle) throw new Error('Le moteur n’a pas retrouvé le combat de cette traversée.');
     if (!closed) await enterBattle(battle, undefined, true);
     return;
@@ -401,7 +576,7 @@ async function fightEncounter() {
       const current = await server.readRun();
       if (closed) return;
       if (current.run.activeCombatId || current.run.pendingRewardOfferId) {
-        const battle = await server.readBattle(current.roomId, current.run.activeCombatId ?? undefined);
+        const battle = await readResumableBattle(current);
         if (!battle) throw new Error('Combat spatial introuvable.');
         if (!closed) await enterBattle(battle, undefined, true);
       } else {
@@ -593,6 +768,7 @@ function applyMotion() {
   board?.update({
     current: 'start', reachable: [], visited: [], preview: [], encounters: [], treasures: [],
     ...(realRun && offer && approach ? { spatialEncounter: { id: offer.id, enemyKey: offer.enemyKey, approach } } : {}),
+    ...(gate.value ? { spatialGate: gatePoints.value } : {}),
     ...(realRun && camp && campApproach ? { spatialRest: { id: camp.siteId, approach: campApproach, used: camp.used } } : {}),
     party: realRun ? actualRun.value?.party ?? [] : demoParty,
     exitRest: false, merchant: !realRun, motion: !motionQuery?.matches, lit: actualRun.value?.lit ?? true,
@@ -683,6 +859,7 @@ async function mountDiorama() {
         markerProjection.value = result.spatialInterests;
         encounterProjection.value = result.spatialEncounter;
         restProjection.value = result.spatialRest;
+        gateProjection.value = result.spatialGate;
       }, showUnavailable, true, palierArt,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
       [], profile, { frame, onGround: go, destination: () => destination, interests: realRun ? undefined : interests },
@@ -721,7 +898,7 @@ onUnmounted(() => {
       <p>{{ realRun ? onPalier ? 'Infinite Way · Traversée réelle · Palier spatial' : 'Infinite Way · Traversée réelle · Hall spatial' : 'Infinite Way · Architecture C' }}</p>
       <h1>{{ realRun ? actualRun?.roomName || (onPalier ? 'Le Palier' : 'Le Hall du Palais') : 'Le Hall en marche libre' }}</h1>
       <p v-if="realRun && showingHall">Clique sur le sol pour déplacer le groupe. Tes déplacements sont sauvegardés.</p>
-      <p v-if="realRun && showingHall" class="spatial-exit-note">La sortie vers la salle suivante n’est pas encore accessible.</p>
+      <p v-if="realRun && showingHall && !gate" class="spatial-exit-note">La sortie vers la salle suivante n’est pas encore accessible.</p>
       <p v-if="!realRun && connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
       <p v-else-if="!realRun">Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
       <ul v-if="actualRun" class="spatial-party" data-spatial-party="live" aria-label="Groupe de la traversée">
@@ -766,6 +943,16 @@ onUnmounted(() => {
         <HallSpatialRestPanel v-if="restSelected" :site="rest" :in-range="restInRange" :can-act="canOrder" :error="restError"
           @close="restSelected = false" @approach="approachRest" @rest="confirmRest" />
       </template>
+      <template v-if="ready && gate">
+        <template v-for="site in gateSites" :key="site.id">
+          <button v-if="gateProjection?.[site.id]" type="button" class="spatial-interest-marker" data-orbit-controls
+            :data-map-gate-site="site.id" :aria-pressed="gateSelected === site.id"
+            :style="{ left: `${gateProjection[site.id]!.x}%`, top: `${gateProjection[site.id]!.y}%` }"
+            @click.stop="selectGate(site.id)">{{ site.name }}</button>
+        </template>
+        <HallSpatialGatePanel v-if="gateSelected" :site="gateSelected" :gate="gate" :in-range="gateInRange"
+          :can-act="canOrder" :error="gateError" @close="gateSelected = undefined" @approach="approachGate" @commit="commitGate" />
+      </template>
       <div class="spatial-orbit" data-orbit-controls aria-label="Caméra">
         <button type="button" aria-label="Tourner à gauche" :disabled="!ready" @click="board?.turn(-1)">↶</button>
         <button type="button" aria-label="Recentrer la caméra" :disabled="!ready" @click="board?.preset('follow')">◎</button>
@@ -796,6 +983,11 @@ onUnmounted(() => {
         <button type="button" :data-spatial-rest="rest.siteId" :data-used="rest.used" :aria-pressed="restSelected"
           @click="selectRest"><span aria-hidden="true">◇ </span>{{ rest.used ? 'Feu de camp · Braises' : 'Feu de camp' }}</button>
       </div>
+      <div v-if="ready && gate" class="spatial-actions spatial-interests" aria-label="Passage vers le Palier" :data-spatial-gate-stage="gate.stage">
+        <button v-for="site in gateSites" :key="site.id" type="button" :data-spatial-gate-site="site.id" :aria-pressed="gateSelected === site.id"
+          @click="selectGate(site.id)">{{ site.name }}</button>
+        <p class="brooch-objective" aria-live="polite"><strong>Prochaine étape</strong> · {{ gateObjective }}</p>
+      </div>
       <p class="spatial-status" aria-live="polite" :data-walking="walking" :data-x="position.x" :data-z="position.z"
         :data-server-room="projection?.roomInstanceId" :data-server-revision="projection?.revision"
         :data-interaction-revision="projection?.interactionRevision" :data-brooch-status="broochStage">
@@ -805,11 +997,25 @@ onUnmounted(() => {
     <Teleport to="body">
       <RoomPassage v-if="restFilm" class="nocturne-ui" variant="rest" data-spatial-rest-film
         :room-number="actualRun?.run.currentRoomNumber" @finish="restFilm = false" />
+      <RoomPassage v-if="duelPhase === 'intro'" key="spatial-intro" class="nocturne-ui" variant="hall-himlit" data-spatial-duel-intro
+        :motion="allowsPalaceCinematic()" :room-number="actualRun?.run.currentRoomNumber" @finish="finishDuelIntro" />
+      <RoomPassage v-else-if="duelPhase === 'outro'" key="spatial-outro" class="nocturne-ui" variant="hall-himlit-outro" data-spatial-duel-outro
+        :motion="allowsPalaceCinematic()" :room-number="actualRun?.run.currentRoomNumber" @finish="completeDuelDeparture" />
+      <div v-else-if="duelPhase === 'departing'" class="spatial-duel-cover" aria-label="Ouverture du passage" role="status" />
+      <section v-else-if="duelPhase === 'retry'" class="spatial-duel-cover nocturne-ui" data-spatial-duel-retry aria-label="Reprendre le passage">
+        <div class="spatial-interlude">
+          <h2>Le passage n’a pas pu être confirmé</h2>
+          <p v-if="gateError" role="alert">{{ gateError }}</p>
+          <button type="button" autofocus @click="completeDuelDeparture">Réessayer le passage</button>
+        </div>
+      </section>
+      <RoomPassage v-else-if="duelPhase === 'crossing'" key="spatial-crossing" class="nocturne-ui" variant="passage-silent" data-spatial-duel-crossing
+        :room-number="duelDestination?.currentRoomNumber" @finish="finishDuelCrossing" />
     </Teleport>
     <HallSideBattle v-if="combatVisible && combatView && scopedBattle" :key="combatView.combatId"
       :transport="scopedBattle.transport" :run-id="combatView.run.id" :room="combatView.run.currentRoom"
       :room-name="combatView.run.currentRoom.catalogName ?? undefined"
-      :palace-theme="combatView.run.ambience?.theme" :motion="!motionQuery?.matches" @finished="finishCombat">
+      :palace-theme="combatView.run.ambience?.theme" :motion="!motionQuery?.matches" @finished="finishCombat" @scripted-defeat="playDuelOutro">
       <template #session><SessionMenu inline /></template>
       <template v-if="rewardError" #verdict-extra><p role="alert">{{ rewardError }}</p></template>
     </HallSideBattle>
@@ -828,6 +1034,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.spatial-duel-cover { position:fixed; inset:0; z-index:8999; display:grid; place-items:center; background:#000; }
 .spatial-exit-note { font-size: .85rem; opacity: .8; }
 .spatial-seuil { color: #e4be8b; display: inline-block; font-size: .85rem; margin-bottom: .35rem; }
 .spatial-interlude { max-width:76rem; margin:1.75rem auto; padding:1rem; }

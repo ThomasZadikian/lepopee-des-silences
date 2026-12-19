@@ -8,10 +8,10 @@ using Leds.GameEngine.Domain.Runs.Spatial;
 
 namespace Leds.GameEngine.Application.Runs.Spatial;
 
-/// <summary>Starts the authored threshold duel without selecting a graph node.
-/// No public API exposes this until a persisted finale can lead to a playable Palier.</summary>
+/// <summary>Starts the authored threshold duel without selecting a graph node,
+/// after the canonical spatial Palier is confirmed available.</summary>
 public sealed class SpatialRunHallHimlitStart(ISpatialRunCombatTransaction transactions, ISpatialHallPreviewLayout layout,
-    ISpatialHallHimlitCombatPreparation preparation, IRunRepository runs, TimeProvider time)
+    ISpatialHallHimlitCombatPreparation preparation, IRunRepository runs, TimeProvider time, SpatialRunHallDeparture departure)
 {
     internal static readonly NodeId HimlitSiteId = new(Guid.Parse("f9805c2a-a58a-41f2-b41f-572109856804"));
 
@@ -62,6 +62,9 @@ public sealed class SpatialRunHallHimlitStart(ISpatialRunCombatTransaction trans
         var range = site.RangeInWorldUnits / profile.CellSize;
         if (dx * dx + dz * dz > range * range) return new(SpatialHallStartStatus.OutOfRange);
         if (!profile.Grid.HasLineOfSight(position.LastReachedCell, site.Anchor)) return new(SpatialHallStartStatus.Obscured);
+
+        if (!await departure.IsPalierAvailableAsync(run, ct))
+            return new(SpatialHallStartStatus.PalierUnavailable);
 
         var opened = await preparation.PrepareAsync(run, HimlitSiteId, ct);
         if (opened.Combat.Status != CombatStatus.Active)

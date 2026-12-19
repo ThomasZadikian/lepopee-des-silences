@@ -17,6 +17,7 @@ type Scene = {
 const mocks = vi.hoisted(() => ({
   post: vi.fn(),
   get: vi.fn(),
+  getGate: vi.fn(),
   restore: vi.fn(),
   current: vi.fn(),
   refresh: vi.fn(),
@@ -26,7 +27,7 @@ const mocks = vi.hoisted(() => ({
   boardArt: undefined as unknown,
   loadPalier: vi.fn(),
 }));
-vi.mock('../shared/api/gameEngineApi', () => ({ gameEngineApi: { getWithHeaders: mocks.get, postWithHeaders: mocks.post } }));
+vi.mock('../shared/api/gameEngineApi', () => ({ gameEngineApi: { getWithHeaders: (path: string, headers: HeadersInit) => path.endsWith('/gate') ? mocks.getGate(path, headers) : mocks.get(path, headers), postWithHeaders: mocks.post } }));
 vi.mock('../shared/api/playerApi', () => ({ playerApi: { refreshSession: mocks.refresh } }));
 vi.mock('../features/account/authSession', () => ({
   restoreAuthenticatedSession: mocks.restore,
@@ -46,7 +47,7 @@ vi.mock('../features/side-battle/HallSideBattle.vue', () => ({
   default: {
     name: 'ScopedBattleTestView',
     props: ['runId', 'transport', 'room'],
-    emits: ['finished'],
+    emits: ['finished', 'scriptedDefeat'],
     template: '<div data-test-scoped-battle />',
   },
 }));
@@ -82,6 +83,7 @@ beforeEach(() => {
   mocks.restore.mockResolvedValue(session);
   mocks.current.mockReturnValue(session);
   mocks.post.mockResolvedValue(base);
+  mocks.getGate.mockRejectedValue(new HttpError('', 404, null));
   vi.stubGlobal('matchMedia', vi.fn(() => ({
     matches: mocks.motion, addEventListener: vi.fn(), removeEventListener: vi.fn(),
   })));
@@ -713,6 +715,125 @@ describe('Traversée spatiale réelle', () => {
       expect(status(page).attributes('data-server-room')).toBeUndefined();
       expect(page.get<HTMLButtonElement>('[data-spatial-anchor="tome"]').element.disabled).toBe(true);
       expect(mocks.post).toHaveBeenCalledTimes(1);
+    } finally { page.unmount(); }
+  });
+
+  it('signs and presents only on confirmation, engages Him’Lit by his own transport, then departs to the persisted Palier', async () => {
+    const duelId = '504a8a62-0eb0-404a-813e-8e779177a6d9';
+    const palierId = 'c0bfca78-76b5-48c8-81fd-c4d42df90901';
+    const himlit = `${root}/encounters/himlit`;
+    const registry = { siteId: 'registre-du-hall', approachCell: { column: 20, row: 27 }, range: 1.25 };
+    const post = { siteId: 'poste-du-seuil', approachCell: { column: 48, row: 24 }, range: 1.25 };
+    const threshold = { siteId: 'seuil-du-palier', approachCell: { column: 48, row: 10 }, range: 1.25 };
+    const view = (stage: string, runRevision: number) => ({ stage, registry, post, threshold, runRevision, hasClearance: stage === 'PassPresented' });
+    const at = (site: typeof registry, revision: number) => ({
+      ...actualPosition, ...site.approachCell, lastReachedCell: site.approachCell, revision,
+    });
+    const inDuel = { ...actualRun, revision: 20, activeCombatId: duelId };
+    const battle = { run: inDuel, combatId: duelId, runRevision: 20, pendingRewardOfferId: null,
+      encounterState: 'Active', combat: { id: duelId, status: 'Active' } };
+    const terminal = { ...battle, runRevision: 21, encounterState: 'ScriptedDefeat', combat: { id: duelId, status: 'ScriptedDefeat' } };
+    const palier = { ...actualRun, revision: 22, currentRoom: { ...actualRun.currentRoom, id: palierId, catalogRoomKey: 'room.palier' } };
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockRejectedValueOnce(noCamp());
+    mocks.getGate.mockResolvedValueOnce(view('Uncommitted', 17));
+    mocks.post.mockResolvedValueOnce(at(registry, 1));
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: {
+      SessionMenu: true, RouterLink: true, teleport: true,
+      RoomPassage: { name: 'DuelFilmFixture', template: '<div />' },
+    } } });
+    const choose = (site: string) => page.get(`[data-spatial-gate-site="${site}"]`).trigger('click');
+    const commit = () => page.get<HTMLButtonElement>('[data-spatial-gate-commit]');
+    const finishFilm = () => page.findComponent({ name: 'DuelFilmFixture' }).vm.$emit('finish');
+    try {
+      await flushPromises();
+      await choose('threshold');
+      expect(commit().element.disabled).toBe(true);
+      await choose('register');
+      expect(commit().element.disabled).toBe(false);
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+      mocks.post.mockResolvedValueOnce({ status: 'Applied', view: view('PassSigned', 18) });
+      await commit().trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/gate`, {
+        requestId: expect.any(String), action: 'Sign', expectedRunRevision: 17,
+        expectedMovementRevision: 1, expectedGeometryRevision: 1,
+      }, { Authorization: 'Bearer token-a' });
+      await choose('post');
+      expect(commit().element.disabled).toBe(true);
+      mocks.post.mockResolvedValueOnce(at(post, 2));
+      await page.get('[data-spatial-gate-panel]').findAll('button').find(button => button.text() === 'S’approcher')!.trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenCalledTimes(3);
+      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, expect.objectContaining({ target: post.approachCell }),
+        { Authorization: 'Bearer token-a' });
+      mocks.post.mockResolvedValueOnce({ status: 'Applied', view: view('PassPresented', 19) });
+      await commit().trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/gate`, {
+        requestId: expect.any(String), action: 'Present', expectedRunRevision: 18,
+        expectedMovementRevision: 2, expectedGeometryRevision: 1,
+      }, { Authorization: 'Bearer token-a' });
+      await choose('threshold');
+      mocks.post.mockResolvedValueOnce(at(threshold, 3));
+      await page.get('[data-spatial-gate-panel]').findAll('button').find(button => button.text() === 'S’approcher')!.trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenCalledTimes(5);
+      mocks.post.mockResolvedValueOnce({ combatId: duelId, runRevision: 20, encounterState: 'Active', openingEvents: [] });
+      mocks.get.mockResolvedValueOnce(battle);
+      await commit().trigger('click');
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${himlit}/start`, {
+        requestId: expect.any(String), expectedRunRevision: 19, expectedMovementRevision: 3, expectedGeometryRevision: 1,
+      }, { Authorization: 'Bearer token-a' });
+      expect(page.find('[data-spatial-duel-intro]').exists()).toBe(true);
+      expect(page.find('[data-test-scoped-battle]').exists()).toBe(false);
+      await finishFilm();
+      await vi.waitFor(() => expect(page.find('[data-test-scoped-battle]').exists()).toBe(true));
+      const stage = page.findComponent({ name: 'ScopedBattleTestView' });
+      const transport = stage.props('transport');
+      expect(transport.supports({ key: 'flee' })).toBe(false);
+      mocks.post.mockResolvedValueOnce({ status: 'Applied', view: terminal, events: [{ kind: 'HimlitRewriteComplete' }] });
+      await transport.endTurn(runId, 'real-mina');
+      expect(mocks.post).toHaveBeenLastCalledWith(`${himlit}/turns`, {
+        requestId: expect.any(String), combatId: duelId, expectedRunRevision: 20, action: 'EndTurn', actingCombatantId: 'real-mina',
+      }, { Authorization: 'Bearer token-a' });
+      expect(transport.sidePlaybackBatch.events).toEqual([{ kind: 'HimlitRewriteComplete' }]);
+      await stage.vm.$emit('scriptedDefeat');
+      expect(page.find('[data-spatial-duel-outro]').exists()).toBe(true);
+      expect(page.emitted('activeRoom')).toBeUndefined();
+      mocks.post.mockResolvedValueOnce({ status: 'Applied', view: {
+        sourceRoomId: roomId, destinationRoomId: palierId, duelId, appliedRunRevision: 22,
+      } });
+      mocks.get.mockResolvedValueOnce({ run: palier });
+      await finishFilm();
+      await flushPromises();
+      expect(mocks.post).toHaveBeenLastCalledWith(`${himlit}/departure`, {
+        requestId: expect.any(String), duelId, expectedRunRevision: 21,
+      }, { Authorization: 'Bearer token-a' });
+      expect(page.find('[data-spatial-duel-crossing]').exists()).toBe(true);
+      expect(page.emitted('activeRoom')).toBeUndefined();
+      await finishFilm();
+      expect(page.emitted('activeRoom')).toEqual([[palier]]);
+    } finally { page.unmount(); }
+  });
+
+  it('resumes a terminal Him’Lit receipt at the outro without replaying the encounter or mutating the run', async () => {
+    const duelId = '504a8a62-0eb0-404a-813e-8e779177a6d9';
+    const saved = { ...actualRun, revision: 21, activeCombatId: duelId };
+    mocks.get.mockResolvedValueOnce({ run: saved }).mockRejectedValueOnce(new HttpError('', 404, null)).mockResolvedValueOnce({
+      run: saved, combatId: duelId, runRevision: 21, pendingRewardOfferId: null,
+      encounterState: 'ScriptedDefeat', combat: { id: duelId, status: 'ScriptedDefeat' },
+    });
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: {
+      SessionMenu: true, RouterLink: true, teleport: true, RoomPassage: true,
+    } } });
+    try {
+      await flushPromises();
+      expect(mocks.get).toHaveBeenLastCalledWith(`${root}/encounters/himlit/battle`, { Authorization: 'Bearer token-a' });
+      expect(page.find('[data-spatial-duel-outro]').exists()).toBe(true);
+      expect(page.find('[data-spatial-duel-intro]').exists()).toBe(false);
+      expect(page.find('[data-test-scoped-battle]').exists()).toBe(false);
+      expect(mocks.post).not.toHaveBeenCalled();
     } finally { page.unmount(); }
   });
 

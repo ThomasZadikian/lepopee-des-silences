@@ -12,14 +12,16 @@ refuse avant de créer une sauvegarde spatiale.
 
 Le Seuil et le jeu n’ont pas besoin de `VITE_HALL_SPATIAL_PREVIEW`. Ce drapeau
 n’active que le laboratoire de mouvement isolé. Dans la vraie partie,
-**Retour au Seuil** n’abandonne rien. La sortie vers le Palier n’est pas encore
-branchée et le jeu l’indique ; le retour au Seuil permet toujours de
-reprendre, ou de démarrer une autre partie après confirmation d’abandon.
+**Retour au Seuil** n’abandonne rien. Le passage vers le Palier passe par
+le registre, le contrôle du laissez-passer puis Him’Lit. Le retour au Seuil
+permet toujours de reprendre dans la salle courante ou de démarrer une autre
+partie après confirmation d’abandon.
 
 Pour créer à nouveau des parties à nœuds tout en laissant les parties
 spatiales lisibles, définir `HallSpatialRun__DefaultForNewRuns=false`.
 `HallSpatialRun__Enabled=false` ferme les routes spatiales de jeu et
-`HallSpatialRun__CombatEnabled=false` ferme seulement le duel. Hors de
+`HallSpatialRun__CombatEnabled=false` ferme les combats spatiaux et le passage
+scripté du Hall. Hors de
 Development, le départ reste historique. Aucun réglage ne convertit une
 sauvegarde, ne contourne l’ouverture du Catalogue ni ne change les modes
 d’entraînement.
@@ -324,6 +326,20 @@ réappliquer les soins ni déplacer le groupe. Le premier passage restaure
 les PV, pas le mana, et ne donne ni butin ni crédit de victoire. Si le
 Catalogue ou le profil de destination manque, la traversée reste dans le
 Hall ; une réponse tardive ne peut pas rouvrir l’ancienne salle. Le
-registre, le duel de porte et le départ ne sont pas encore exposés dans
-le jeu : ce lot sépare la preuve du parcours moteur du futur branchement
-des commandes et des cinématiques côté joueur.
+registre, le duel de porte et le départ ont d’abord été vérifiés en interne ;
+leur raccordement au client est décrit au lot 12.
+
+## Lot 12 : jouer le passage du Hall vers le Palier
+
+En développement, une nouvelle traversée libre peut passer par le registre,
+présenter son laissez-passer au poste, puis choisir d’affronter Him’Lit devant
+la porte. Se déplacer ou survoler une interaction ne déclenche ni le combat
+ni le passage. Il n’y a pas de route alternative de garde dans ce lot.
+
+Le duel conserve ses quatre premiers tours alliés, sa Réécriture infinie
+et son issue scénarisée. Après l’outro (ou son saut volontaire), le client
+confirme le départ auprès du serveur et rejoint le Palier dans la même
+traversée. Reprendre avant ce départ retrouve le même combat terminal ;
+reprendre au Palier retrouve la salle et le dernier déplacement, sans
+rejouer le duel ni restaurer à nouveau les PV. Si le Palier n’est pas publié,
+le registre ne donne pas accès à un duel sans issue.

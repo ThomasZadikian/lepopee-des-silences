@@ -23,7 +23,7 @@ public sealed record SpatialHallTurnOrder(Guid RequestId, Guid CombatId, long Ex
 
 public enum SpatialHallTurnStatus
 {
-    Applied, Replayed, NotFound, BadRequest, DuplicatePayload, StaleRun, BattleNotActive, WrongActor,
+    Applied, Replayed, NotFound, BadRequest, DuplicatePayload, StaleRun, BattleNotActive, WrongActor, FleeUnavailable,
 }
 
 public sealed record SpatialHallBattleView(Guid CombatId, long RunRevision, SpatialHallEncounterState EncounterState,
@@ -101,6 +101,10 @@ public sealed class SpatialRunHallCombatTurns(ISpatialRunCombatTransaction trans
         if (combat.ActiveCombatantId != order.ActingCombatantId
             || !combat.Allies.Any(ally => ally.Id.Value == order.ActingCombatantId && !ally.IsDefeated))
             return new(SpatialHallTurnStatus.WrongActor);
+
+        if (site == SpatialRunHallHimlitStart.HimlitSiteId
+            && order.Action == SpatialHallTurnAction.Flee && !combat.FleePermitted)
+            return new(SpatialHallTurnStatus.FleeUnavailable, View(run, site, order.CombatId));
 
         run.RecordSpatialHallTurn(site, combat.Id, order.RequestId, fingerprint);
         RewardOffer? reward = null;

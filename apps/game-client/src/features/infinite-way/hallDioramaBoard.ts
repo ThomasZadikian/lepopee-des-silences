@@ -38,7 +38,7 @@ type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
 export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
 export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>;
   merchant?: Projection; exitRest?: Projection; spatialInterests?: Partial<Record<HallBroochPlace, Projection>>;
-  spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection } };
+  spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection }; spatialGate?: Record<string, Projection> };
 export type HallSpatialPreview = Readonly<{
   frame(dt: number, motion: boolean): readonly HallSpatialPose[];
   onGround(point: HallSpatialPoint): void;
@@ -57,6 +57,7 @@ export interface DioramaState {
   encounters: readonly HallEncounterPreview[];
   spatialEncounter?: { id: string; enemyKey: string; approach: HallSpatialPoint };
   spatialRest?: { id: string; approach: HallSpatialPoint; used: boolean };
+  spatialGate?: readonly { id: string; approach: HallSpatialPoint }[];
   treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
   party: readonly RunPartyMemberDto[];
   bossExitId?: string;
@@ -413,7 +414,14 @@ export function createHallDioramaBoard(
     const campScreen = camp && projectHallDioramaPoint(camera, restArtPoint(camp.approach), .58);
     const spatialRest = camp && campScreen && campScreen.x >= 4 && campScreen.x <= 96 && campScreen.y >= 5 && campScreen.y <= 96
       ? { id: camp.id, screen: campScreen } : undefined;
+    const gate = spatialPreview && !palierArt ? state?.spatialGate : undefined;
+    const spatialGate: Record<string, Projection> = {};
+    for (const site of gate ?? []) {
+      const pin = projectHallDioramaPoint(camera, site.approach, site.id === 'threshold' ? 1.18 : .75);
+      if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialGate[site.id] = pin;
+    }
     onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35),
+      ...(gate ? { spatialGate } : {}),
       ...(spatialInterests ? { spatialInterests } : {}), ...(spatialEncounter ? { spatialEncounter } : {}),
       ...(spatialRest ? { spatialRest } : {}) });
   }

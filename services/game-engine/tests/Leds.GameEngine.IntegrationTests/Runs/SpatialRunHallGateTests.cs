@@ -26,6 +26,7 @@ public sealed class SpatialRunHallGateTests(GameEngineApiFactory factory)
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(clock);
+            SpatialHallPublicGateEndpointTests.PublishPalier(services);
         }));
         var run = await SpatialRunHallNavigationEndpointTests.Start(host, GameEngineApiFactory.TestPlayerId);
         using var client = host.CreateClient();

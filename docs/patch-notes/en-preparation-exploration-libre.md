@@ -1,0 +1,27 @@
+# Infinite Way : exploration libre
+
+**Version en préparation.** Disponible en développement sur
+`feature/architecture-c-hall`. Pas de fusion dans `develop`, ni de déploiement.
+
+## Le Hall et le Palier sans carte à nœuds
+
+- Une nouvelle traversée démarre en exploration libre sur cette branche. Les
+  parties existantes conservent leur mode. Le groupe de quatre héros marche
+  sur le diorama et retrouve la même position à la reprise.
+- Le Veilleur est facultatif. On peut l’observer, le contourner ou l’affronter
+  et obtenir son butin normal. Le feu du Hall ne rend des PV et du mana
+  qu’une seule fois, sans relever les héros K.O.
+- Le chemin court passe par le registre et le poste : signer puis présenter
+  le laissez-passer donne accès au duel de Him’Lit. Le combat ne démarre que
+  sur confirmation à portée de la porte. Après la défaite prévue par
+  l’histoire, la cinématique mène au Palier et le groupe récupère ses PV,
+  sans gain de mana ni récompense de victoire.
+- Le Palier conserve son décor. On peut marcher jusqu’au Tome ou aux portes
+  et reprendre la même traversée sur place. Les portes du Palier ne sont pas
+  encore des sorties actives.
+
+## Encore en cours
+
+Le défi alternatif du poste, les interactions avec les habitants et le
+marchand, le ramassage des objets et les activités du Palier ne font pas
+partie de ce premier passage jouable.
