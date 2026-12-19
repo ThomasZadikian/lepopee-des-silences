@@ -2,11 +2,15 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import passageUrl from '../../../assets/cinematics/room-passage.mp4?url';
 import openingUrl from '../../../assets/cinematics/palace-opening.mp4?url';
+import restUrl from '../../../assets/cinematics/hall-rest-common.mp4?url';
+import restStill from '../../../assets/cinematics/hall-rest-common-still.webp';
+import HallRestPortraits from './HallRestPortraits.vue';
+import { heroPortrait } from '../../side-battle/heroPortraits';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
 import { preloadDialogueExpressions } from '../../dialogue/dialoguePortraitPreload';
 import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import { hallHimlitDialogue, hallHimlitOutroDialogue, hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
-import { chooseHallRestScene, HALL_REST_MEDIA_REVISION } from './hallRestScenes';
+import { chooseHallRestScene, HALL_REST_TIMING, sampleHallRestFrame } from './hallRestScenes';
 import { hallTreasureScenes, type HallTreasureHero } from './hallTreasureScenes';
 
 const props = withDefaults(defineProps<{
@@ -36,7 +40,7 @@ const clip = computed(() => {
     cues: [] as CinematicDialogueCue[],
   };
   if (restShot.value) return {
-    url: `${import.meta.env.BASE_URL}${restShot.value.path}?v=${HALL_REST_MEDIA_REVISION}`,
+    url: restUrl,
     label: 'Halte au feu du Hall',
     skip: 'Passer la scène',
     cues: hallRestDialogue[restShot.value.id],
@@ -44,7 +48,12 @@ const clip = computed(() => {
   return videos[props.variant === 'rest' ? 'passage' : props.variant];
 });
 watch(clip, ({ cues }) => {
-  preloadDialogueExpressions(cues.flatMap(cue => cue.lines.map(line => line.speakerId)));
+  if (restShot.value) {
+    for (const id of restShot.value.cast) {
+      const portrait = heroPortrait(id === 'mane' ? 'mane-canon' : id);
+      if (portrait) new Image().src = portrait.figure;
+    }
+  } else preloadDialogueExpressions(cues.flatMap(cue => cue.lines.map(line => line.speakerId)));
 }, { immediate: true });
 const finishesBlack = computed(() => props.variant === 'rest' || props.variant === 'treasure' || props.variant === 'hall-himlit-outro');
 
@@ -59,6 +68,18 @@ const activeCue = ref<CinematicDialogueCue>();
 const lineIndex = ref(0);
 const mediaUnavailable = ref(false);
 const firstFrame = ref(false);
+const restTime = ref(0);
+const restPhase = computed(() => {
+  if (!restShot.value) return undefined;
+  if (mediaUnavailable.value || !props.motion) return 'still';
+  if (activeCue.value) return 'dialogue';
+  return restTime.value >= HALL_REST_TIMING.dialogueAtSeconds ? 'outro' : 'intro';
+});
+const restFrame = computed(() => restShot.value
+  ? sampleHallRestFrame(restShot.value, restTime.value, props.motion && !mediaUnavailable.value) : null);
+const restTransform = computed(() => restFrame.value ? {
+  transform: `translate(${restFrame.value.x}%, ${restFrame.value.y}%) scale(${restFrame.value.zoom})`,
+} : undefined);
 const line = computed(() => activeCue.value?.lines[lineIndex.value]);
 // Only this scene cuts back to the listeners while the film clock is paused.
 const reverseShot = computed(() => {
@@ -79,6 +100,7 @@ let nextCueIndex = 0;
 let deadline: ReturnType<typeof setTimeout> | undefined;
 let finished = false;
 let lastPlaybackTime = 0;
+let restCallback: number | undefined;
 const VIDEO_STALL_MS = 5000;
 
 function clearDeadline() {
@@ -91,10 +113,27 @@ function watchProgress(timeout: number) {
   deadline = setTimeout(fallbackDialogue, timeout);
 }
 
+function clearRestCamera() {
+  if (restCallback !== undefined) video.value?.cancelVideoFrameCallback?.(restCallback);
+  restCallback = undefined;
+}
+
+function followRestCamera() {
+  const media = video.value;
+  if (!restShot.value || !media?.requestVideoFrameCallback || finished || mediaUnavailable.value
+    || activeCue.value || restCallback !== undefined) return;
+  restCallback = media.requestVideoFrameCallback((_, frame) => {
+    restCallback = undefined;
+    updatePlayback(frame.mediaTime);
+    followRestCamera();
+  });
+}
+
 function finish(fromBlack = false) {
   if (finished) return;
   finished = true;
   clearDeadline();
+  clearRestCamera();
   activeCue.value = undefined;
   video.value?.pause();
   emit('finish', fromBlack);
@@ -103,6 +142,7 @@ function finish(fromBlack = false) {
 function openCue(cue: CinematicDialogueCue) {
   nextCueIndex++;
   clearDeadline();
+  clearRestCamera();
   activeCue.value = cue;
   lineIndex.value = 0;
   remember?.(cue.lines[0]);
@@ -113,6 +153,7 @@ function fallbackDialogue() {
   if (finished || mediaUnavailable.value) return;
   mediaUnavailable.value = true;
   clearDeadline();
+  clearRestCamera();
   if (!activeCue.value) {
     const next = clip.value.cues[nextCueIndex];
     if (next) openCue(next);
@@ -145,14 +186,19 @@ function playing() {
   if (finished || mediaUnavailable.value || activeCue.value) return;
   firstFrame.value = true;
   watchProgress(VIDEO_STALL_MS);
+  followRestCamera();
 }
 
 function playbackProgress() {
+  if (restCallback === undefined) updatePlayback(video.value?.currentTime);
+}
+
+function updatePlayback(time: number | undefined) {
   if (finished || mediaUnavailable.value || activeCue.value) return;
-  const time = video.value?.currentTime;
   if (time === undefined || time <= lastPlaybackTime) return;
   lastPlaybackTime = time;
   const next = clip.value.cues[nextCueIndex];
+  if (restShot.value) restTime.value = next ? Math.min(time, next.atSeconds) : time;
   if (next && time >= next.atSeconds) openCue(next);
   else watchProgress(VIDEO_STALL_MS);
 }
@@ -203,6 +249,7 @@ watch(() => props.motion, enabled => { if (!enabled) fallbackDialogue(); });
 onBeforeUnmount(() => {
   finished = true;
   clearDeadline();
+  clearRestCamera();
   video.value?.pause();
   dialog.value?.close?.();
 });
@@ -210,16 +257,23 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog ref="dialog" class="room-passage" :aria-label="clip.label" :data-rest-scene="restShot?.id"
+    :data-rest-phase="restPhase" :class="{ 'room-passage--camp': restShot }"
     :data-treasure-scene="variant === 'treasure' || undefined"
     :data-hall-himlit-intro="variant === 'hall-himlit' || undefined"
     :data-hall-himlit-outro="variant === 'hall-himlit-outro' || undefined" @cancel.prevent="finish()">
-    <video v-if="motion" ref="video" :src="clip.url" :hidden="mediaUnavailable" playsinline preload="auto" aria-hidden="true"
-      :muted="variant === 'treasure' || variant === 'hall-himlit' || variant === 'hall-himlit-outro'"
-      :class="{ 'rest-video': finishesBlack, 'rest-video--ready': firstFrame }"
-      @playing="playing" @timeupdate="playbackProgress" @ended="ended" @error="fallbackDialogue" />
+    <div class="room-passage__media" :class="{ 'rest-stage': restShot }">
+      <video v-if="motion" ref="video" :src="clip.url" :hidden="mediaUnavailable" playsinline preload="auto" aria-hidden="true"
+        :muted="!!restShot || variant === 'treasure' || variant === 'hall-himlit' || variant === 'hall-himlit-outro'"
+        :class="{ 'rest-video': finishesBlack, 'rest-video--ready': firstFrame }" :style="restTransform"
+        @playing="playing" @timeupdate="playbackProgress" @ended="ended" @error="fallbackDialogue" />
+      <img v-if="restShot && mediaUnavailable" class="rest-still" :src="restStill" alt="" />
+      <div v-if="restShot && line" class="rest-shadow" aria-hidden="true" />
+      <HallRestPortraits v-if="restShot && line" :cast="restShot.cast" :speaker="line.speakerId" />
+      <div v-if="restFrame?.black" class="rest-curtain" :style="{ opacity: restFrame.black }" aria-hidden="true" />
+    </div>
     <img v-if="reverseShot" class="room-passage__reverse" :src="reverseShot" alt="" />
     <div v-if="line" class="room-passage__dialogue">
-      <PalaceDialogue :line="line" :previous="previous" :motion="motion ? undefined : false" @advance="advanceDialogue" />
+      <PalaceDialogue :line="line" :previous="previous" :portrait-presented="!!restShot" :motion="motion ? undefined : false" @advance="advanceDialogue" />
     </div>
     <button ref="skip" class="room-passage__skip" type="button" autofocus @click="finish()">{{ clip.skip }} <kbd aria-hidden="true">Échap</kbd></button>
   </dialog>
@@ -231,6 +285,18 @@ onBeforeUnmount(() => {
   margin: 0; padding: 0; border: 0; overflow: hidden; background: #000;
 }
 .room-passage::backdrop { background: #000; }
+.room-passage__media { position: absolute; inset: 0; }
+.rest-stage {
+  width: min(100vw, calc(100dvh * 16 / 9)); aspect-ratio: 16 / 9; height: auto; margin: auto;
+  inset: auto; top: 50%; left: 50%; transform: translate(-50%, -50%); overflow: hidden;
+}
+.rest-stage video { transform-origin: 0 0; }
+.rest-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rest-shadow, .rest-curtain { position: absolute; inset: 0; pointer-events: none; }
+.rest-shadow { background: linear-gradient(0deg, #0d0815d0, #18102250 58%, #110b1833); }
+.rest-curtain { background: #08050d; z-index: 2; }
+.room-passage--camp .room-passage__dialogue { max-width: min(72vw, 40rem); }
+
 .room-passage video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .room-passage__reverse { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .room-passage video[hidden] { display: none; }

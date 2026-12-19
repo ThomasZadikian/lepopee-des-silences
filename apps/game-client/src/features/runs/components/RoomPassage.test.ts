@@ -245,39 +245,46 @@ describe('RoomPassage', () => {
   });
 
   it.each([
-    ['groupe', 'cinematics/hall-rest.mp4', 'porteur,mina,thomas,mane'],
-    ['duo-porteur-mina', 'cinematics/hall-rest/duo-porteur-mina.mp4', 'porteur,mina'],
-    ['duo-thomas-mane', 'cinematics/hall-rest/duo-thomas-mane.mp4', 'thomas,mane'],
-    ['duo-porteur-mane', 'cinematics/hall-rest/duo-porteur-mane.mp4', 'porteur,mane'],
-    ['duo-mina-mane', 'cinematics/hall-rest/duo-mina-mane.mp4', 'mina,mane'],
-    ['solo-porteur', 'cinematics/hall-rest/solo-porteur.mp4', 'porteur,porteur'],
-    ['solo-mina', 'cinematics/hall-rest/solo-mina.mp4', 'mina,mina'],
-    ['solo-thomas', 'cinematics/hall-rest/solo-thomas.mp4', 'thomas,thomas'],
-    ['solo-mane', 'cinematics/hall-rest/solo-mane.mp4', 'mane,mane'],
-  ].map(([id, path, speakers], index) => ({ id, path, speakers: speakers!.split(','), draw: (index + 0.5) / 9 })))(
+    ['groupe', 'porteur,mina,thomas,mane'],
+    ['duo-porteur-mina', 'porteur,mina'],
+    ['duo-thomas-mane', 'thomas,mane'],
+    ['duo-porteur-mane', 'porteur,mane'],
+    ['duo-mina-mane', 'mina,mane'],
+    ['solo-porteur', 'porteur,porteur'],
+    ['solo-mina', 'mina,mina'],
+    ['solo-thomas', 'thomas,thomas'],
+    ['solo-mane', 'mane,mane'],
+  ].map(([id, speakers], index) => ({ id, speakers: speakers!.split(','), draw: (index + 0.5) / 9 })))(
     'can play $id with an exchange matching its cast and a stable selection',
-    async ({ id, path, speakers, draw }) => {
+    async ({ id, speakers, draw }) => {
       vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
       const random = vi.spyOn(Math, 'random').mockReturnValue(draw);
       const view = mountClip('rest');
       try {
         expect(view.get('dialog').attributes('data-rest-scene')).toBe(id);
-        expect(view.get('video').attributes('src')).toContain(path!);
+        expect(view.get('video').attributes('src')).toContain('hall-rest-common.mp4');
         random.mockReturnValue((draw + 0.37) % 1);
         await view.get('video').trigger('playing');
-        await seek(view, 2.6);
+        await seek(view, 3.69);
         expect(lines(view).exists()).toBe(false); // the full group and push-in are uninterrupted
-        await seek(view, 2.9);
+        await seek(view, 3.70);
+        expect(view.get('dialog').attributes('data-rest-phase')).toBe('dialogue');
+        const figureCount = id === 'groupe' || id!.startsWith('solo-') ? 1 : 2;
+        expect(view.findAll('[data-rest-camp-portrait]')).toHaveLength(figureCount);
         for (const speakerId of speakers) {
           expect(lines(view).props('line')).toMatchObject({
             speakerId,
             text: 'PLACEHOLDER',
             kind: id!.startsWith('solo-') ? 'thought' : 'speech',
           });
+          expect(view.get('[data-rest-speaker=true]').attributes('data-rest-camp-portrait')).toBe(speakerId);
           await view.get('.echo-test').trigger('click');
         }
         expect(lines(view).exists()).toBe(false);
-        expect(view.get('video').attributes('src')).toContain(path!);
+        expect(view.get('dialog').attributes('data-rest-phase')).toBe('outro');
+        expect(view.find('[data-rest-camp-portrait]').exists()).toBe(false);
+        expect(view.get('video').element.currentTime).toBe(3.70);
+        expect(view.get('video').attributes('src')).toContain('hall-rest-common.mp4');
         expect(view.emitted('finish')).toBeUndefined();
         await view.get('video').trigger('ended');
         expect(view.emitted('finish')).toEqual([[true]]);

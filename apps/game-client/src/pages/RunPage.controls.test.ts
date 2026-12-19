@@ -416,7 +416,7 @@ describe('RunPage session and test controls', () => {
           expect(view.find('[aria-label="Halte au feu du Hall"]').exists()).toBe(false);
           await vi.advanceTimersByTimeAsync(340);
           const dialogue = view.get('[aria-label="Halte au feu du Hall"]');
-          expect(dialogue.get('video').attributes('src')).toContain('cinematics/hall-rest/solo-mane.mp4');
+          expect(dialogue.get('video').attributes('src')).toContain('hall-rest-common.mp4');
           expect(dialogue.attributes('data-rest-scene')).toBe('solo-mane');
           expect(progress).not.toHaveBeenCalled();
           const movie = dialogue.get('video');
