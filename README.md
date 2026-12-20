@@ -2,10 +2,8 @@
 
 Roguelite narratif sur navigateur PC. Le jeu est un projet distinct du livre *Le Regard d’Élise*, même s’il réemploie l’univers du Palais. Le nom public est **Le tome des silences - Infinite way** ; l’adresse GitHub et les identifiants techniques `Leds.*` ne changent pas.
 
-**État de `feature/room-2` : le Hall et le Palier sont jouables en traversée normale dans le lanceur local.**
-Le Veilleur, le Porteur de Plateau et la Sentinelle du Seuil composent les rencontres ordinaires du Hall ; le Majordome a sa propre rencontre. Quatre départs donnent huit itinéraires de huit étapes, avec un Repos facultatif, une halte près de la sortie et un Comptoir facultatif à l’entrée. Le Comptoir ne vend que le Reste de thé s’il est disponible, sans puiser dans les anciens stocks. À la porte principale, le premier duel scénarisé de Him’Lit se termine sans victoire ni butin ; les héros reprennent la traversée à 1 PV et retrouvent leur vitalité au premier passage vers le Palier. Aucun équipement n’est requis. Selon la génération et le chemin, une à trois portes latérales s’ajoutent au parcours et ramènent provisoirement à l’entrée d’un nouveau Hall.
-Le Palier propose trois voies de cinq étapes. Les destinations latérales restent soumises au Catalogue ; la traversée reste possible avec un retour temporaire au Hall. Le combat scénarisé du Tome reste à intégrer. Voir [la note de version en préparation](docs/patch-notes/0.0.2-le-palier.md).
-Les anciens objets, sorts, ennemis et butins ne sont pas réinjectés, et le démarrage ne supprime ni les anciennes données ni les sauvegardes.
+**État de `develop` : le Hall et le Palier sont jouables en exploration libre dans le lanceur local.**
+Le groupe marche jusqu’aux repères et le joueur choisit quand interagir. La porte principale du Hall mène au duel scénarisé de Him’Lit, puis au Palier. La reprise retrouve la dernière position enregistrée. Les sauvegardes historiques à nœuds sont conservées mais ne sont pas jouables dans cette version. Voir [le compte et la traversée](docs/sfd/010-compte-et-traversee.md) et [la note de version en préparation](docs/patch-notes/0.0.2-le-palier.md).
 
 **Jalon :** [Infinite Way V0.0.1 - Le hall](docs/patch-notes/0.0.1-le-hall.md), intégré à `develop` via la [PR #219](https://github.com/ThomasZadikian/lepopee-des-silences/pull/219). L’intégration Git ne constitue pas une mise en production.
 

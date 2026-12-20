@@ -160,6 +160,44 @@ describe('Hall diorama art', () => {
     art.dispose()
   })
 
+  it('uses the painted bay only in exploration and lights it without hiding its fixture', () => {
+    const { finishes, textures } = mockTextures()
+    const ready = vi.fn()
+    const art = createHallDioramaArt(ready, { width: 24, depth: 20 })
+    const sconce = art.group.getObjectByName('hall-diorama-painted-sconce') as Mesh
+    const flame = art.group.getObjectByName('hall-diorama-painted-flame') as Mesh
+    const column = art.group.getObjectByName('hall-diorama-column-2')!
+    const paint = column.getObjectByName('hall-diorama-painted-column') as Mesh
+    expect(column.children).toEqual([paint])
+    expect(paint.material).toMatchObject({ map: textures[4], depthWrite: true, alphaTest: .42 })
+    expect(sconce.parent?.name).toBe('hall-diorama-wall-0')
+    expect(sconce.material).toMatchObject({ map: textures[5] })
+    expect(flame.material).toMatchObject({ map: textures[6] })
+    expect(sconce.parent?.children.filter(child => child instanceof Sprite &&
+      child.position.x === sconce.position.x && child.position.y === sconce.position.y)).toHaveLength(1)
+    finishes.slice(0, 6).forEach(finish => finish())
+    expect(ready).not.toHaveBeenCalled()
+    finishes[6]!()
+    expect(ready).toHaveBeenCalledOnce()
+
+    art.update(cameraFrom(11, 20), .016, 1, false)
+    expect(column.visible).toBe(true)
+    expect(sconce.visible).toBe(true)
+    expect(flame.visible).toBe(false)
+    expect(art.group.getObjectByName('hall-diorama-lighting')!.children
+      .filter(child => child instanceof Group).flatMap(child => child.children)).toHaveLength(2)
+    const rotation = paint.rotation.y
+    art.update(cameraFrom(-20, 0), .016, 2)
+    expect(column.visible).toBe(false)
+    expect(paint.rotation.y).not.toBe(rotation)
+    expect(flame.visible).toBe(true)
+    const small = createHallDioramaArt()
+    expect(small.group.getObjectByName(paint.name)).toBeUndefined()
+    expect(small.group.getObjectByName(sconce.name)).toBeUndefined()
+    small.dispose()
+    art.dispose()
+  })
+
   it('releases each resource once, removes its scene group, and ignores late texture completion', () => {
     const { finishes, textures } = mockTextures()
     const ready = vi.fn()

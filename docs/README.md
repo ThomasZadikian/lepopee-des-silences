@@ -1,6 +1,6 @@
 # Documentation de référence
 
-**Le tome des silences - Infinite way** est le jeu ; le livre *Le Regard d’Élise* demeure un projet distinct. Ce corpus décrit la branche de travail **`feature/infinite-way`**, pas un environnement déployé.
+**Le tome des silences - Infinite way** est le jeu ; le livre *Le Regard d’Élise* demeure un projet distinct. Ce corpus décrit la branche de travail **`develop`**, pas un environnement déployé.
 
 ## Point d’entrée
 

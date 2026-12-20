@@ -10,6 +10,9 @@ import floorUrl from '@/assets/hall-diorama/sol.webp'
 import farWallUrl from '@/assets/hall-diorama/fond.webp'
 import lateralWallUrl from '@/assets/hall-diorama/lateral.webp'
 import salonUrl from '@/assets/hall-diorama/salon.webp'
+import paintedColumnUrl from '@/assets/hall-diorama/painted/colonne.webp'
+import paintedSconceUrl from '@/assets/hall-diorama/painted/applique.webp'
+import paintedFlameUrl from '@/assets/hall-diorama/painted/flamme.webp'
 import { HALL_SECONDARY_DOORS } from './hallDecor'
 
 const GOLD = 0xe0a44c
@@ -77,7 +80,7 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
   const knownMaterials = new Map<number, MeshStandardMaterial>()
   const loader = new TextureLoader()
   let disposed = false
-  let pendingTextures = 4
+  let pendingTextures = expanded ? 7 : 4
   let failed = false
   let seed = 47
 
@@ -145,6 +148,13 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
   const sideWall = texture(lateralWallUrl)
   const endWall = texture(farWallUrl)
   const salon = texture(salonUrl)
+  const painted = expanded ? {
+    column: texture(paintedColumnUrl),
+    sconce: texture(paintedSconceUrl),
+    flame: texture(paintedFlameUrl),
+  } : undefined
+  let trialColumn: Mesh<BufferGeometry, MeshBasicMaterial> | undefined
+  let trialFlame: Mesh<BufferGeometry, MeshBasicMaterial> | undefined
 
   const foundation = [
     [14.55, -.15, .28, STONE], [14.65, -.33, .09, GOLD], [14.3, -.67, .62, DARK],
@@ -314,8 +324,18 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     for (const [y, h, d, c] of [[7.12, .18, .44, STONE], [7.24, .07, .49, GOLD], [7.31, .1, .38, DARK]] as const)
       box(wall, 0, y, 0, span+.18, h, d, c)
     const glowX = (x:number) => long||!expanded? x*span/14 : Math.sign(x)*(Math.abs(x)<=2.36?Math.abs(x): 2.36+(Math.abs(x)-2.36)*(span/2-2.36)/(7-2.36))
-    for (const x of [-5.7, -3.74, -1.72, 1.72, 3.74, 5.7])
-      glow(wall, glowX(x), 2.73, .1, 1.38)
+    for (const x of [-5.7, -3.74, -1.72, 1.72, 3.74, 5.7]) {
+      const wallX = glowX(x)
+      if (painted && index === 0 && x === -3.74) {
+        const sconce = card(wall, wallX, 2.73, .06, .46, 1.56, { map: painted.sconce, alphaTest: .40 })
+        sconce.name = 'hall-diorama-painted-sconce'
+        interiorMaterials.push(sconce.material)
+        trialFlame = card(wall, wallX, 2.73, .082, .132, .145, { map: painted.flame, alphaTest: .36 })
+        trialFlame.name = 'hall-diorama-painted-flame'
+        // Reuse this bay's original glow; the painted support has no baked halo.
+      }
+      glow(wall, wallX, 2.73, .1, 1.38)
+    }
   }
   // Reuse the painted fleurons and gilded leaves already approved for this room.
   // Mount the portals directly on the facade that owns each bay, so the existing
@@ -401,6 +421,14 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
       column.scale.set(.74, 1, .74)
       columns.push(column)
       shade(island, x, z, 2.6, 2.1)
+      if (painted && columns.length === 3) {
+        const height = 7.24
+        trialColumn = card(column, 0, height / 2, 0, height * 86 / 436, height,
+          { map: painted.column, alphaTest: .42, side: DoubleSide })
+        trialColumn.name = 'hall-diorama-painted-column'
+        interiorMaterials.push(trialColumn.material)
+        continue
+      }
       for (const [y, s, h, c] of [
         [.14, 1.24, .28, STONE], [.32, 1.14, .09, GOLD], [.65, .96, .6, 0x59273d],
         [.98, 1.08, .12, GOLD], [6.68, .99, .21, GOLD], [6.95, 1.28, .34, STONE], [7.18, 1.37, .13, GOLD],
@@ -433,7 +461,8 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
 
   if (expanded) {
     for (const surface of interiorMaterials) {
-      if (surface.map) hallPixelFinish(surface, surface.map === floor)
+      if (surface.map && surface.map !== painted?.column && surface.map !== painted?.sconce)
+        hallPixelFinish(surface, surface.map === floor)
     }
   }
   const direction = new Vector3(), eye = new Vector3()
@@ -459,6 +488,10 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
           : Math.cos(angle - index * HALF_PI) > .045
       for (const column of columns)
         column.visible = column.position.x * sin + column.position.z * cos < 1.6
+      // The card writes to the depth buffer only on opaque pixels and inherits
+      // the original column cutaway. Collision remains in the spatial profile.
+      if (trialColumn) trialColumn.rotation.y = angle
+      if (trialFlame) trialFlame.visible = lit
       for (const chair of chairs)
         chair.rotation.y = angle
       flares.forEach(({ sprite, material }, i) => {

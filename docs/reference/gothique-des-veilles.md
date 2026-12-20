@@ -40,3 +40,7 @@ Avant de livrer une nouvelle pièce, contrôler l’entrée, les quatre portrait
 4. **Ne pas intégrer une divergence non validée.** Joindre les preuves dans la livraison. Une exception doit nommer la pièce ou la scène concernée, la règle dérogée et la raison ; elle reste locale jusqu’à validation explicite de Thomas. Une maquette non retenue ou un ancien asset ne prévaut pas sur la référence intégrée.
 
 Le nom et le vocabulaire constituent la charte ; les fichiers et notes techniques liés restent la source pour les dimensions, pivots, clés, validations et palettes d’exécution. Cette charte ne change ni les mécaniques ni les règles de progression.
+
+### Décors peints de l’exploration libre : premier lot
+
+Le Hall teste une applique de la façade du grand escalier et une colonne latérale. Le Palier utilise deux lampes de lecture peintes ; le Tome, les battants et le mobilier existants gardent leurs ressources. Les trois planches de proposition servent de masters ; les WebP d’exécution sont des découpes avec canal alpha et ancrage au sol ou sur la façade. La flamme des modules communs reste indépendante du support. L’éclairage éteint conserve les lampes et masque la flamme ; la coupe de caméra masque la colonne et son occlusion ensemble. Le lot ne touche ni aux empreintes de marche ni au décor de combat. Escaliers, encadrements, corniches et bordures restent à traiter séparément : leur profondeur doit rester crédible en rotation.

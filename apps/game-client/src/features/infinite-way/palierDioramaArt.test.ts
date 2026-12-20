@@ -66,6 +66,27 @@ describe('the Palier diorama', () => {
     expect(dispose).toHaveBeenCalledTimes(loaded.length);
   });
 
+  it('keeps the dedicated reading lamp supports in the room when their lights go out', async () => {
+    const art = await loadPalierDioramaArt();
+    const mounts = art.group.getObjectByName('mobilier')!.children
+      .filter(child => child.name === 'palier-reading-lamp');
+    expect(mounts.map(mount => mount.position.toArray())).toEqual([
+      [-4.68, .025, -8.35], [4.68, .025, -8.35],
+    ]);
+    const light = (mount: typeof mounts[number]) => mount.getObjectByName('palier-reading-lamp-light')!;
+    const front = cameraFrom(0, 5, 15);
+    art.update(front, 0, .5, false, [0, 0], []);
+    for (const mount of mounts) {
+      expect(mount.visible).toBe(true);
+      expect(mount.children[0]).toBeInstanceOf(Mesh);
+      expect(light(mount).visible).toBe(false);
+    }
+    art.update(cameraFrom(12, 5, 15), 0, 1, true, [0, 0], []);
+    expect(mounts.every(mount => light(mount).visible && mount.rotation.y > 0)).toBe(true);
+    expect(mounts.map(mount => mount.children[0]!.scale.x)).toEqual([1, -1]);
+    art.dispose();
+  });
+
   it('rejects a missing room texture and frees every texture already obtained', async () => {
     const failure = new Error('missing room asset');
     vi.mocked(TextureLoader.prototype.loadAsync).mockRejectedValueOnce(failure);

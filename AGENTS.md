@@ -4,7 +4,7 @@ Le jeu s’appelle **Le tome des silences - Infinite way**. Ce n’est pas le li
 
 ## Avant de changer quoi que ce soit
 
-1. Vérifie la branche réellement demandée, le statut du worktree et la tête distante. Pour Infinite Way, le point de départ normal est `feature/infinite-way`, pas `main`. Ne travaille pas sur un worktree utilisateur sale et ne réinitialise pas son contenu.
+1. Vérifie la branche réellement demandée, le statut du worktree et la tête distante. Pour Infinite Way, le point de départ normal est `origin/develop`, pas `main`. Ne travaille pas sur un worktree utilisateur sale et ne réinitialise pas son contenu.
 2. Ouvre le [portail documentaire](docs/README.md), puis la SFD et les sources citées. Le code et les tests établissent l’existant. Une maquette, un brouillon narratif ou une ancienne version ne suffisent pas à déclarer une fonctionnalité livrée.
 3. Isole le travail dans un worktree propre. Évite les branches en parallèle pour le même livrable ; si nécessaire, crée une branche dérivée directement de la branche de travail. Ne force pas de push et ne supprime pas de développement pour résoudre un conflit.
 4. Si le besoin change une règle, documente la décision et adapte le code et les tests ensemble. Marque clairement ce qui est proposé, vérifié statiquement ou testé en exécution.

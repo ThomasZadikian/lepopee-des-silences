@@ -16,11 +16,13 @@ import wainscot from '../../assets/palier/textures/lambris.png';
 import marble from '../../assets/palier/textures/marbre.png';
 import pillar from '../../assets/palier/textures/pilier.png';
 import rail from '../../assets/palier/textures/rampe.png';
+import paintedLamp from '../../assets/palier/painted/pied-de-lampe.webp';
+import paintedFlame from '../../assets/hall-diorama/painted/flamme.webp';
 import implantation from '../../assets/palier/implantation.json';
 import { createPalierTome, disposePalierTomeTextures, loadPalierTomeTextures } from '../side-battle/palierTome';
 import { PALIER_FURNITURE, PALIER_SIDE_LIGHTS, PALIER_TOME } from './palierDioramaLayout';
 
-const urls = { alcoves, bench, rightLeaf, leftLeaf, library, desk, inlay, wainscot, marble, pillar, rail };
+const urls = { alcoves, bench, rightLeaf, leftLeaf, library, desk, inlay, wainscot, marble, pillar, rail, paintedLamp, paintedFlame };
 type MapKey = keyof typeof urls;
 type OcclusionTarget = Readonly<{ x: number; y: number; z: number }>;
 
@@ -130,6 +132,7 @@ function createPalierDioramaArt(
   const furniture = layer('mobilier'), foreground = layer('occlusion'), flames = layer('flammes');
   const tomeLayer = layer('tome');
   const gates: Group[] = [];
+  const paintedLamps: Array<{ mount: Group; support: Mesh<BufferGeometry, MeshBasicMaterial>; ember: Group; halo: Sprite }> = [];
   const lights: Array<{ glow: Sprite; flame: Mesh }> = [];
   const sides: Array<{ index: number; art: Group[] }> = [];
   const pillars: Array<{ root: Group; bounds: Box3; materials: { value: Material; alphaTest: number }[]; opacity: number }> = [];
@@ -146,11 +149,23 @@ function createPalierDioramaArt(
     const flame = add(mount, tracked(sphere, new MeshBasicMaterial({ color: 0xfff0a8 })), 0, .155, 0);
     lights.push({ glow, flame });
   }
-  function candle(x: number, z: number, h: number) {
-    box(furniture, x, h / 2, z, .085, h, .085, gold);
-    box(furniture, x, .08, z, .4, .16, .4, stone);
-    box(furniture, x, h - .18, z, .76, .055, .08, gold);
-    for (let i = -1; i <= 1; i++) lamp(flames, x + i * .32, h + (i ? 0 : .32), z);
+  function readingLamp(x: number, z: number, h: number, facesInward: -1 | 1) {
+    const mount = add(furniture, new Group(), x, .025, z);
+    mount.name = 'palier-reading-lamp';
+    // The asymmetric illustration is anchored under its foot, not its shade.
+    const width = h * 228 / 463;
+    const support = card(mount, maps.paintedLamp, facesInward * .11 * width, h / 2, 0, width, h,
+      { toneMapped: false, alphaTest: .40 });
+    support.scale.x = facesInward;
+    const ember = add(mount, new Group(), facesInward * .36 * width, h * .79, .035);
+    ember.name = 'palier-reading-lamp-light';
+    card(ember, maps.paintedFlame, 0, 0, .009, .10, .12, { toneMapped: false, alphaTest: .36 });
+    const m = new SpriteMaterial({ map: soft, color: 0xffa04e, transparent: true,
+      depthWrite: false, blending: AdditiveBlending, toneMapped: false });
+    materials.add(m);
+    const halo = add(ember, new Sprite(m), 0, 0, .027);
+    halo.scale.setScalar(1.7);
+    paintedLamps.push({ mount, support, ember, halo });
     ground(flames, soft, x, .028, z, 3.8, 3.8,
       { transparent: true, opacity: .27, depthWrite: false, alphaTest: 0, color: 0xff8837, blending: AdditiveBlending });
   }
@@ -238,7 +253,7 @@ function createPalierDioramaArt(
       card(hinge, side < 0 ? 'leftLeaf' : 'rightLeaf', -side * .777, 1.97, 0, 1.554, 3.94);
     }
     const sign = i === 0 ? -1 : 1;
-    candle(sign * 4.68, -8.35, 2.75);
+    readingLamp(sign * 4.68, -8.35, 2.75, i === 0 ? 1 : -1);
     for (let railIndex = 0; railIndex < 3; railIndex++)
       card(occluder(foreground, `rampe-${sign}-${railIndex}`), 'rail', sign * (4.5 + 3 * railIndex), .76, 9.95, 3.04, 1.52);
     const post = occluder(foreground, `poteau-${sign}`);
@@ -292,6 +307,12 @@ function createPalierDioramaArt(
       sky.intensity = lit ? 1.35 : .8;
       keyLight.intensity = lit ? 2 : 1.2;
       flames.visible = lit;
+      for (const { mount, support, ember, halo } of paintedLamps) {
+        mount.rotation.y = yaw;
+        support.material.color.setScalar(lit ? 1 : .68);
+        ember.visible = lit;
+        halo.material.opacity = .76 + .08 * Math.sin(time * 8);
+      }
       lights.forEach(({ glow, flame }, i) => {
         const pulse = .88 + .09 * Math.sin(time * 8 + i * 12) + .045 * Math.sin(time * 14 + i);
         glow.material.opacity = pulse;
