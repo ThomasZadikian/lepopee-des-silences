@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, Box3, BoxGeometry, CanvasTexture, DirectionalLight, DoubleSide,
   Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, Ray, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
+  PlaneGeometry, Ray, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
   Vector3, type BufferGeometry, type Camera, type Material, type Object3D, type Texture,
 } from 'three';
 import { palierPixelFinish } from '../side-battle/palierPixelFinish';
@@ -17,12 +17,22 @@ import marble from '../../assets/palier/textures/marbre.png';
 import pillar from '../../assets/palier/textures/pilier.png';
 import rail from '../../assets/palier/textures/rampe.png';
 import paintedLamp from '../../assets/palier/painted/pied-de-lampe.webp';
-import paintedFlame from '../../assets/hall-diorama/painted/flamme.webp';
+import stairRise from '../../assets/palier/painted/marche-contremarche.webp';
+import stairTread from '../../assets/palier/painted/marche-giron.webp';
+import stairStone from '../../assets/palier/painted/marche-pierre.webp';
+import columnCapital from '../../assets/palier/painted/pilier-chapiteau.webp';
+import columnBase from '../../assets/palier/painted/pilier-socle.webp';
+import lantern from '../../assets/palier/painted/lanterne.webp';
+import hangingLantern from '../../assets/palier/painted/suspension.webp';
+import doorLintel from '../../assets/palier/painted/portail-linteau.webp';
+import doorJamb from '../../assets/palier/painted/portail-montant.webp';
+import { framePaintedFlames, paintedExplorationUrls, createPaintedIslandRim } from './paintedExplorationModules';
 import implantation from '../../assets/palier/implantation.json';
 import { createPalierTome, disposePalierTomeTextures, loadPalierTomeTextures } from '../side-battle/palierTome';
 import { PALIER_FURNITURE, PALIER_SIDE_LIGHTS, PALIER_TOME } from './palierDioramaLayout';
 
-const urls = { alcoves, bench, rightLeaf, leftLeaf, library, desk, inlay, wainscot, marble, pillar, rail, paintedLamp, paintedFlame };
+const urls = { alcoves, bench, rightLeaf, leftLeaf, library, desk, inlay, wainscot, marble, pillar, rail, paintedLamp, paintedFlame: paintedExplorationUrls.flames, stairRise, stairTread,
+  stairStone, columnCapital, columnBase, lantern, hangingLantern, doorLintel, doorJamb, rimStone: paintedExplorationUrls.stone, rimCorner: paintedExplorationUrls.corner, rimOrnament: paintedExplorationUrls.ornament };
 type MapKey = keyof typeof urls;
 type OcclusionTarget = Readonly<{ x: number; y: number; z: number }>;
 
@@ -62,7 +72,6 @@ function createPalierDioramaArt(
   const materials = new Set<Material>();
   const solids = new Map<number, MeshStandardMaterial>();
   const cube = new BoxGeometry();
-  const sphere = new SphereGeometry(.062, 10, 8);
   const gold = 0xb0854f, stone = 0x594348, base = 0x32262f;
 
   function add<T extends Object3D>(parent: Group, value: T, x = 0, y = 0, z = 0): T {
@@ -92,6 +101,19 @@ function createPalierDioramaArt(
     const shape = add(p, tracked(cube, solid(c)), x, y, z);
     shape.scale.set(w, h, d);
     return shape;
+  }
+  const stairFront = new MeshBasicMaterial({ map: maps.stairRise, toneMapped: false });
+  const stairTop = new MeshBasicMaterial({ map: maps.stairTread, toneMapped: false });
+  const stairSide = new MeshBasicMaterial({ map: maps.stairStone, toneMapped: false, color: 0xcbbfbd });
+  for (const material of [stairFront, stairTop, stairSide]) materials.add(material);
+  // Faces from the flat bands of the painted steps, on the original slabs:
+  // +X, −X, +Y, −Y, +Z (the leading edge), −Z.
+  const stairMaterials = [stairSide, stairSide, stairTop, stairSide, stairFront, stairSide];
+  function step(x: number, y: number, z: number, width: number, height: number, depth: number) {
+    geometry.add(cube);
+    const volume = add(steps, new Mesh(cube, stairMaterials), x, y, z);
+    volume.name = 'palier-painted-step';
+    volume.scale.set(width, height, depth);
   }
   function card(p: Group, key: MapKey | Texture, x: number, y: number, z: number, w: number, h: number,
     options?: ConstructorParameters<typeof MeshBasicMaterial>[0]) {
@@ -132,22 +154,40 @@ function createPalierDioramaArt(
   const furniture = layer('mobilier'), foreground = layer('occlusion'), flames = layer('flammes');
   const tomeLayer = layer('tome');
   const gates: Group[] = [];
-  const paintedLamps: Array<{ mount: Group; support: Mesh<BufferGeometry, MeshBasicMaterial>; ember: Group; halo: Sprite }> = [];
-  const lights: Array<{ glow: Sprite; flame: Mesh }> = [];
+  const fixtures: Array<{
+    mount: Group; support: Mesh<BufferGeometry, MeshBasicMaterial>; ember: Group; halo: Sprite; followYaw: boolean;
+  }> = [];
   const sides: Array<{ index: number; art: Group[] }> = [];
   const pillars: Array<{ root: Group; bounds: Box3; materials: { value: Material; alphaTest: number }[]; opacity: number }> = [];
 
-  function lamp(parent: Group, x: number, y: number, z: number) {
+  function paintedLight(mount: Group, support: Mesh<BufferGeometry, MeshBasicMaterial>,
+    emberX: number, emberY: number, followYaw = false) {
+    const ember = add(mount, new Group(), emberX, emberY, .055);
+    ember.name = 'palier-light-ember';
+    card(ember, maps.paintedFlame, 0, 0, .009, .10, .12, { toneMapped: false, alphaTest: .36 });
+    const m = new SpriteMaterial({ map: soft, color: 0xff9a32, transparent: true,
+      depthWrite: false, blending: AdditiveBlending, toneMapped: false });
+    materials.add(m);
+    const halo = add(ember, new Sprite(m), 0, 0, .027);
+    halo.scale.setScalar(1.7);
+    fixtures.push({ mount, support, ember, halo, followYaw });
+    return ember;
+  }
+  function wallLamp(parent: Group, x: number, y: number, z: number) {
     const mount = add(parent, new Group(), x, y, z);
-    box(mount, 0, -.17, 0, .26, .12, .26, gold);
-    box(mount, 0, -.041, 0, .09, .19, .09, 0xffcd86);
-    const material = new SpriteMaterial({ map: soft, color: 0xff9a32, transparent: true,
-      depthWrite: false, blending: AdditiveBlending });
-    materials.add(material);
-    const glow = add(mount, new Sprite(material), 0, .16, .03);
-    glow.scale.setScalar(1.7);
-    const flame = add(mount, tracked(sphere, new MeshBasicMaterial({ color: 0xfff0a8 })), 0, .155, 0);
-    lights.push({ glow, flame });
+    mount.name = 'palier-hanging-lamp';
+    // The top cap sits closer to the wall; its chain and shade remain visible
+    // when the flames are off. Keep the light at the old palette/height.
+    const support = card(mount, maps.hangingLantern, 0, .74, -.12, .76, 1.52,
+      { toneMapped: false, alphaTest: .40 });
+    support.rotation.x = -.20;
+    paintedLight(mount, support, 0, .13);
+  }
+  function entranceLantern(x: number, z: number) {
+    const mount = add(furniture, new Group(), x, 2.01, z);
+    mount.name = 'palier-entrance-lantern';
+    const support = card(mount, maps.lantern, 0, .19, 0, .51, .38, { toneMapped: false, alphaTest: .40 });
+    paintedLight(mount, support, 0, .11, true);
   }
   function readingLamp(x: number, z: number, h: number, facesInward: -1 | 1) {
     const mount = add(furniture, new Group(), x, .025, z);
@@ -157,15 +197,7 @@ function createPalierDioramaArt(
     const support = card(mount, maps.paintedLamp, facesInward * .11 * width, h / 2, 0, width, h,
       { toneMapped: false, alphaTest: .40 });
     support.scale.x = facesInward;
-    const ember = add(mount, new Group(), facesInward * .36 * width, h * .79, .035);
-    ember.name = 'palier-reading-lamp-light';
-    card(ember, maps.paintedFlame, 0, 0, .009, .10, .12, { toneMapped: false, alphaTest: .36 });
-    const m = new SpriteMaterial({ map: soft, color: 0xffa04e, transparent: true,
-      depthWrite: false, blending: AdditiveBlending, toneMapped: false });
-    materials.add(m);
-    const halo = add(ember, new Sprite(m), 0, 0, .027);
-    halo.scale.setScalar(1.7);
-    paintedLamps.push({ mount, support, ember, halo });
+    paintedLight(mount, support, facesInward * .36 * width, h * .79, true).name = 'palier-reading-lamp-light';
     ground(flames, soft, x, .028, z, 3.8, 3.8,
       { transparent: true, opacity: .27, depthWrite: false, alphaTest: 0, color: 0xff8837, blending: AdditiveBlending });
   }
@@ -180,6 +212,10 @@ function createPalierDioramaArt(
   const keyLight = add(group, new DirectionalLight(0xffdaae, 2), -4, 9, 7);
   const [width, depth] = implantation.diorama.solXZ as [number, number];
   const halfDepth = depth / 2;
+  const rim = createPaintedIslandRim({
+    stone: maps.rimStone, corner: maps.rimCorner, ornament: maps.rimOrnament,
+  }, width, depth, -.8, 1.45);
+  floor.add(rim.group);
   for (const [y, h, w, d, c] of [
     [-.8, 1.54, width, depth, base], [-.12, .1, width + .13, depth + .13, gold],
     [-1.42, .09, width + .14, depth + .14, gold], [-1.64, .25, width - .3, depth - .3, stone],
@@ -190,20 +226,18 @@ function createPalierDioramaArt(
   const stair = implantation.diorama.escalier;
   for (let i = 0; i < stair.marches; i++) {
     const y = -i * stair.hauteur, z = halfDepth + stair.profondeur * i;
-    box(steps, 0, y - .13, z + .16, stair.largeur, .25, stair.profondeur + .025, stone);
-    box(steps, 0, y - .036, z + .34, stair.largeur + .03, .046, .045, gold);
+    step(0, y - .13, z + .16, stair.largeur, .25, stair.profondeur + .025);
   }
   for (let i = 0; i < 3; i++) {
     const d = 3.45 - i * .49;
-    box(steps, 0, .1 + i * .2, -halfDepth + d / 2, 8.4 - i * .64, .2, d, stone);
-    box(steps, 0, .18 + i * .2, -halfDepth + d, 8.41 - i * .64, .043, .05, gold);
+    step(0, .1 + i * .2, -halfDepth + d / 2, 8.4 - i * .64, .2, d);
   }
 
   const height = implantation.diorama.hauteurMur;
   for (const index of [-1, 0, 1] as const) {
     const wall = add(walls, new Group()), decor = add(furniture, new Group());
-    const fixtures = add(flames, new Group()), columns = add(foreground, new Group());
-    const art = [wall, decor, fixtures, columns];
+    const columns = add(foreground, new Group());
+    const art = [wall, decor, columns];
     for (const item of art) item.rotation.y = -index * Math.PI / 2;
     sides.push({ index, art });
     const back = index === 0;
@@ -219,7 +253,20 @@ function createPalierDioramaArt(
       const column = occluder(columns, `pilier-${index}-${t}`);
       box(column, x, height / 2, -d + .11, .47, height, .47, stone);
       card(column, 'pillar', x, height / 2, -d + .36, .88, height + .02);
-      for (const y of [.2, height - .15]) box(column, x, y, -d + .12, .84, .16, .78, gold);
+      for (const [texture, y, h, finish] of [
+        [maps.columnBase, .215, .43, 'socle'],
+        [maps.columnCapital, height - .21, .42, 'chapiteau'],
+      ] as const) {
+        const z = -d + .12;
+        box(column, x, y, z, .84, h, .78, stone);
+        const bands = card(column, texture, x, y, z + .392, .84, h, { toneMapped: false, alphaTest: .4 });
+        bands.name = 'palier-column-' + finish;
+        for (const side of [-1, 1]) {
+          const face = card(column, texture, x + .422 * side, y, z, .78, h,
+            { toneMapped: false, alphaTest: .4, color: 0xc5babc });
+          face.rotation.y = side * Math.PI / 2;
+        }
+      }
     }
     if (index !== 0) {
       // The side groups rotate out with their walls during the orbit. Convert
@@ -234,7 +281,7 @@ function createPalierDioramaArt(
           footprint.rotateZ(yaw);
         }
       }
-      for (const z of PALIER_SIDE_LIGHTS[index]) lamp(fixtures, index * z, 3.55, -d + .67);
+      for (const z of PALIER_SIDE_LIGHTS[index]) wallLamp(decor, index * z, 3.55, -d + .67);
     }
   }
 
@@ -242,9 +289,14 @@ function createPalierDioramaArt(
   for (const [i, door] of implantation.diorama.portes.entries()) {
     const [x, y, z] = door.xyz as [number, number, number];
     box(backWall, x, 1.96, z - .18, 3.1, 3.92, .17, 0x0d0915);
-    for (const jamb of [-1, 1]) box(backWall, x + jamb * 1.65, 2, z + .01, .24, 4, .5, stone);
-    box(backWall, x, 4.09, z + .01, 3.8, .28, .52, stone);
-    box(backWall, x, 4.24, z + .01, 3.87, .07, .55, gold);
+    for (const jamb of [-1, 1]) {
+      box(backWall, x + jamb * 1.65, 2, z + .01, .24, 4, .5, stone);
+      card(backWall, maps.doorJamb, x + jamb * 1.65, 2, z + .264, .32, 4,
+        { toneMapped: false, alphaTest: .40 }).name = 'palier-door-painted-jamb';
+    }
+    box(backWall, x, 4.11, z + .01, 3.8, .32, .52, stone);
+    card(backWall, maps.doorLintel, x, 4.11, z + .273, 3.87, .34,
+      { toneMapped: false, alphaTest: .40 }).name = 'palier-door-painted-lintel';
     const gate = add(doors, new Group(), x, y, z);
     gate.name = door.nom;
     gates.push(gate);
@@ -259,7 +311,7 @@ function createPalierDioramaArt(
     const post = occluder(foreground, `poteau-${sign}`);
     box(post, sign * 3.35, .2, 10, .78, 3.35, .78, stone);
     for (const plinthY of [0, 1.74]) box(post, sign * 3.35, plinthY, 10, .89, .12, .89, gold);
-    lamp(flames, sign * 3.35, 2.01, 10);
+    entranceLantern(sign * 3.35, 10);
   }
 
   const tome = createPalierTome(tomeTextures);
@@ -285,10 +337,12 @@ function createPalierDioramaArt(
   const ray = new Ray();
   const opening = [0, 0];
   let disposed = false;
+  let flameTime = 0;
+  framePaintedFlames(maps.paintedFlame);
   return {
     group,
     tomeRoot: tome.root,
-    update(camera: Camera, dt: number, time: number, lit: boolean, requested: readonly [number, number], targets: readonly OcclusionTarget[]) {
+    update(camera: Camera, dt: number, _time: number, lit: boolean, requested: readonly [number, number], targets: readonly OcclusionTarget[]) {
       if (disposed) return;
       camera.getWorldDirection(direction).negate();
       const yaw = Math.atan2(direction.x, direction.z);
@@ -307,16 +361,13 @@ function createPalierDioramaArt(
       sky.intensity = lit ? 1.35 : .8;
       keyLight.intensity = lit ? 2 : 1.2;
       flames.visible = lit;
-      for (const { mount, support, ember, halo } of paintedLamps) {
-        mount.rotation.y = yaw;
-        support.material.color.setScalar(lit ? 1 : .68);
+      if (dt > 0) flameTime += dt;
+      framePaintedFlames(maps.paintedFlame, flameTime);
+      fixtures.forEach(({ mount, support, ember, halo, followYaw }, i) => {
+        if (followYaw) mount.rotation.y = yaw;
+        support.material.color.setScalar(lit ? .88 : .56);
         ember.visible = lit;
-        halo.material.opacity = .76 + .08 * Math.sin(time * 8);
-      }
-      lights.forEach(({ glow, flame }, i) => {
-        const pulse = .88 + .09 * Math.sin(time * 8 + i * 12) + .045 * Math.sin(time * 14 + i);
-        glow.material.opacity = pulse;
-        flame.scale.set(1, pulse * 2.35, 1);
+        halo.material.opacity = .76 + .08 * Math.sin(flameTime * 8 + i * 12);
       });
 
       ray.origin.copy(camera.position);
@@ -343,6 +394,7 @@ function createPalierDioramaArt(
       disposed = true;
       tome.dispose();
       disposePalierTomeTextures(tomeTextures);
+      rim.dispose();
       Object.values(maps).forEach(map => map.dispose());
       soft.dispose();
       geometry.forEach(item => item.dispose());

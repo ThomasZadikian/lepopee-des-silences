@@ -41,6 +41,10 @@ Avant de livrer une nouvelle pièce, contrôler l’entrée, les quatre portrait
 
 Le nom et le vocabulaire constituent la charte ; les fichiers et notes techniques liés restent la source pour les dimensions, pivots, clés, validations et palettes d’exécution. Cette charte ne change ni les mécaniques ni les règles de progression.
 
-### Décors peints de l’exploration libre : premier lot
+### Décors peints de l’exploration libre
 
-Le Hall teste une applique de la façade du grand escalier et une colonne latérale. Le Palier utilise deux lampes de lecture peintes ; le Tome, les battants et le mobilier existants gardent leurs ressources. Les trois planches de proposition servent de masters ; les WebP d’exécution sont des découpes avec canal alpha et ancrage au sol ou sur la façade. La flamme des modules communs reste indépendante du support. L’éclairage éteint conserve les lampes et masque la flamme ; la coupe de caméra masque la colonne et son occlusion ensemble. Le lot ne touche ni aux empreintes de marche ni au décor de combat. Escaliers, encadrements, corniches et bordures restent à traiter séparément : leur profondeur doit rester crédible en rotation.
+- **Hall :** série complète de colonnes, appliques et corniches, escaliers et portes secondaires peints. Les nouvelles colonnes sont assombries pour s’accorder à la façade. La porte principale déjà dessinée et les positions de toutes les sorties restent inchangées.
+- **Palier :** marches, bases et chapiteaux, cadres des portes et luminaires peints. Les battants, le Tome, les rampes et le mobilier déjà illustrés conservent leurs ressources et animations.
+- **Commun :** bordures peintes sur les quatre faces des socles, plaques et angles en relief apparent, pierres flottantes peintes dans le Hall, quatre poses de flamme. Les supports de lampes restent visibles quand les flammes s’éteignent ; les halos ne doublent pas les images et les flammes suivent le réglage de mouvement réduit.
+
+Les trois planches de proposition servent de masters ; les WebP d’exécution sont des découpes ou des surfaces reprojetées. Les faces horizontales et verticales des marches gardent leur profondeur réelle, et la coupe masque les colonnes avec leur occlusion. Les volumes porteurs nécessaires à la perspective et à l’occultation ne fixent pas la navigation : empreintes de marche, accès aux portes, interactions, animations et fonds de combat restent inchangés.

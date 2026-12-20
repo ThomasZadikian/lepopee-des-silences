@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CylinderGeometry, DataTexture,
+  AdditiveBlending, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DataTexture,
   DirectionalLight, DodecahedronGeometry, DoubleSide, Float32BufferAttribute, Group,
   HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points,
   PointsMaterial, PointLight, Path, RepeatWrapping, RGBAFormat, Sprite, SpriteMaterial, SRGBColorSpace, Shape, ShapeGeometry,
@@ -12,8 +12,12 @@ import lateralWallUrl from '@/assets/hall-diorama/lateral.webp'
 import salonUrl from '@/assets/hall-diorama/salon.webp'
 import paintedColumnUrl from '@/assets/hall-diorama/painted/colonne.webp'
 import paintedSconceUrl from '@/assets/hall-diorama/painted/applique.webp'
-import paintedFlameUrl from '@/assets/hall-diorama/painted/flamme.webp'
+import paintedCorniceUrl from '@/assets/hall-diorama/painted/corniche.webp'
+import paintedDoorUrl from '@/assets/hall-diorama/painted/porte-fermee.webp'
+import paintedRiserUrl from '@/assets/hall-diorama/painted/contremarche.webp'
+import paintedTreadUrl from '@/assets/hall-diorama/painted/marche.webp'
 import { HALL_SECONDARY_DOORS } from './hallDecor'
+import { framePaintedFlames, paintedExplorationUrls, createPaintedIslandRim } from './paintedExplorationModules'
 
 const GOLD = 0xe0a44c
 const STONE = 0x43344b
@@ -34,7 +38,7 @@ function portalArch<T extends Path>(curve: T, x: number, radius: number, height:
 // Snap in the texture's own coordinate system. Mip gradients come from the
 // unrounded UVs so the pattern stays attached to the floor during an orbit.
 function hallPixelFinish(material: MeshBasicMaterial, floor: boolean) {
-  material.customProgramCacheKey = () => floor ? 'hall-marble-v1' : 'hall-wall-v1'
+  material.customProgramCacheKey = () => floor ? 'hall-marble-v1' : 'hall-wall-no-baked-fixtures-v2'
   material.onBeforeCompile = shader => {
     const grade = floor ? `
       float rug = step(.35, fract(vMapUv.x)) * step(fract(vMapUv.x), .65);
@@ -51,6 +55,16 @@ function hallPixelFinish(material: MeshBasicMaterial, floor: boolean) {
       vec2 grid = ${floor ? 'vec2(180.)' : 'vec2(528., 352.)'};
       vec2 point = (floor(vMapUv * grid) + .5) / grid;
       vec4 ink = textureGrad(map, point, dFdx(vMapUv), dFdy(vMapUv));
+      ${floor ? '' : `
+        // The diffuse walls carry static lamps from the previous art pass.
+        // Borrow clean stone just below each lamp, preserving the pier's x UV.
+        float fixtureX = min(min(abs(point.x - .094), abs(point.x - .232)),
+          min(abs(point.x - .376), min(abs(point.x - .623), min(abs(point.x - .768), abs(point.x - .907)))));
+        float fixture = (1. - smoothstep(.014, .025, fixtureX))
+          * smoothstep(.307, .331, point.y) * (1. - smoothstep(.468, .497, point.y));
+        vec2 plainPier = vec2(point.x, mix(.164, .277, clamp((point.y - .307) / .19, 0., 1.)));
+        ink = mix(ink, textureGrad(map, plainPier, dFdx(vMapUv), dFdy(vMapUv)), fixture);
+      `}
       ${grade}
       vec3 bands = floor(sqrt(max(ink.rgb, vec3(0.))) * 28. + .5) / 28.;
       diffuseColor *= vec4(bands * bands, ink.a);
@@ -80,7 +94,7 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
   const knownMaterials = new Map<number, MeshStandardMaterial>()
   const loader = new TextureLoader()
   let disposed = false
-  let pendingTextures = expanded ? 7 : 4
+  let pendingTextures = expanded ? 15 : 4
   let failed = false
   let seed = 47
 
@@ -151,10 +165,34 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
   const painted = expanded ? {
     column: texture(paintedColumnUrl),
     sconce: texture(paintedSconceUrl),
-    flame: texture(paintedFlameUrl),
+    flame: texture(paintedExplorationUrls.flames),
+    cornice: texture(paintedCorniceUrl),
+    door: texture(paintedDoorUrl),
+    riser: texture(paintedRiserUrl),
+    tread: texture(paintedTreadUrl),
   } : undefined
-  let trialColumn: Mesh<BufferGeometry, MeshBasicMaterial> | undefined
-  let trialFlame: Mesh<BufferGeometry, MeshBasicMaterial> | undefined
+  let flameTime = 0
+  if (painted) framePaintedFlames(painted.flame)
+  const portraitColumns: Mesh<BufferGeometry, MeshBasicMaterial>[] = []
+  const sconceFlames: Mesh<BufferGeometry, MeshBasicMaterial>[] = []
+  const paintedMaterials = new Map<MeshBasicMaterial, Color>()
+  const paintedCard = (
+    parent: Object3D, x: number, y: number, z: number, w: number, h: number,
+    options: ConstructorParameters<typeof MeshBasicMaterial>[0],
+  ) => {
+    const value = card(parent, x, y, z, w, h, options)
+    paintedMaterials.set(value.material, value.material.color.clone())
+    return value
+  }
+
+  const sharedPaint = expanded ? {
+    stone: texture(paintedExplorationUrls.stone),
+    corner: texture(paintedExplorationUrls.corner),
+    ornament: texture(paintedExplorationUrls.ornament),
+    drift: texture(paintedExplorationUrls.driftingStone),
+  } : undefined
+  const rim = sharedPaint ? createPaintedIslandRim(sharedPaint, width + .3, depth + .3, -.67, .62) : undefined
+  if (rim) island.add(rim.group)
 
   const foundation = [
     [14.55, -.15, .28, STONE], [14.65, -.33, .09, GOLD], [14.3, -.67, .62, DARK],
@@ -214,15 +252,21 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     }
   }
 
-  const floaters: { rock: Mesh; y: number }[] = []
-  const floaterGeometry = new DodecahedronGeometry(1)
+  const floaters: { rock: Object3D; y: number }[] = []
+  const drift = sharedPaint ? new SpriteMaterial({ map: sharedPaint.drift, color: 0x74617d,
+    alphaTest: .44, toneMapped: false }) : undefined
+  if (drift) materials.add(drift)
+  const driftingSolid = drift ? undefined : new DodecahedronGeometry(1)
   for (let i = 0; i < 48; i++) {
     const theta = random() * Math.PI * 2
     const radius = (expanded ? Math.max(10, Math.hypot(width / 2, depth / 2) + .55) : 10) + random() * 5
-    const rock = mesh(group, floaterGeometry, material(i % 9 ? STONE : GOLD),
+    const rock = drift ? add(group, new Sprite(drift),
       Math.cos(theta) * radius, random() * 6 - 6, Math.sin(theta) * radius)
+      : mesh(group, driftingSolid!, material(i % 9 ? STONE : GOLD),
+      Math.cos(theta) * radius, random() * 6 - 6, Math.sin(theta) * radius)
+    if (drift) rock.name = 'hall-diorama-painted-drift'
     rock.scale.setScalar(.05 + random() ** 3 * .49)
-    rock.scale.y *= 1.6
+    rock.scale.y *= expanded ? 1.08 : 1.6
     floaters.push({ rock, y: rock.position.y })
   }
   const starGeometry = new BufferGeometry()
@@ -277,7 +321,7 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     const long=index%2!==0
     const span=long?depth:width
     const perpendicular=long?width:depth
-    for (let x = -6; x <= 6; x += 2)
+    for (let x = -6; !expanded && x <= 6; x += 2)
       box(side, x*span/14, -.67, perpendicular/2+.165, .235, .235, .08, GOLD).rotation.z = Math.PI / 4
     if (index === 2) continue
     const wall = add(side, new Group(), 0, 0, -perpendicular/2+.04)
@@ -321,74 +365,60 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
       face.name = 'hall-diorama-turtle-bay'
       interiorMaterials.push(face.material)
     }
-    for (const [y, h, d, c] of [[7.12, .18, .44, STONE], [7.24, .07, .49, GOLD], [7.31, .1, .38, DARK]] as const)
-      box(wall, 0, y, 0, span+.18, h, d, c)
+    if (painted) {
+      // A low backing retains the edge thickness; one repeated illustrated
+      // surface replaces the former three strips of flat color.
+      box(wall, 0, 7.22, .02, span + .18, .41, .40, DARK)
+      const cornice = paintedCard(wall, 0, 7.20, .226, span + .18, .43,
+        { map: painted.cornice, color: 0xbda6b6 })
+      cornice.name = 'hall-diorama-painted-cornice'
+      painted.cornice.wrapS = RepeatWrapping
+      const u = cornice.geometry.getAttribute('uv')
+      const repeats = Math.max(1, Math.round(span / 1.86))
+      for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * repeats)
+    } else {
+      for (const [y, h, d, c] of [[7.12, .18, .44, STONE], [7.24, .07, .49, GOLD], [7.31, .1, .38, DARK]] as const)
+        box(wall, 0, y, 0, span+.18, h, d, c)
+    }
     const glowX = (x:number) => long||!expanded? x*span/14 : Math.sign(x)*(Math.abs(x)<=2.36?Math.abs(x): 2.36+(Math.abs(x)-2.36)*(span/2-2.36)/(7-2.36))
     for (const x of [-5.7, -3.74, -1.72, 1.72, 3.74, 5.7]) {
+      // The entrance to the Turtle room occupies this pier.
+      if (painted && index === 0 && x === 3.74) continue
       const wallX = glowX(x)
-      if (painted && index === 0 && x === -3.74) {
-        const sconce = card(wall, wallX, 2.73, .06, .46, 1.56, { map: painted.sconce, alphaTest: .40 })
+      if (painted) {
+        const sconce = paintedCard(wall, wallX, 2.73, .06, .385, 1.31,
+          { map: painted.sconce, alphaTest: .40, color: 0xd8c5cb })
         sconce.name = 'hall-diorama-painted-sconce'
-        interiorMaterials.push(sconce.material)
-        trialFlame = card(wall, wallX, 2.73, .082, .132, .145, { map: painted.flame, alphaTest: .36 })
-        trialFlame.name = 'hall-diorama-painted-flame'
-        // Reuse this bay's original glow; the painted support has no baked halo.
+        // Its visible flame gets the one existing bay halo.
+        const flame = card(wall, wallX, 2.73, .082, .132, .145, { map: painted.flame, alphaTest: .36 })
+        flame.name = 'hall-diorama-painted-flame'
+        sconceFlames.push(flame)
       }
-      glow(wall, wallX, 2.73, .1, 1.38)
+      glow(wall, wallX, 2.73, .1, painted ? 1.10 : 1.38)
     }
   }
-  // Reuse the painted fleurons and gilded leaves already approved for this room.
-  // Mount the portals directly on the facade that owns each bay, so the existing
+  // Mount the illustrated doors on the facade that owns each bay, so the
   // cutaway hides the near-side door and wall together as the camera orbits.
+
   const exitSignals = new Map<number, Mesh>()
-  if (expanded) for (const gap of HALL_SECONDARY_DOORS) {
+  if (painted) for (const gap of HALL_SECONDARY_DOORS) {
     const facade = walls.find(({ index }) => index === gap.wall)?.wall
     if (!facade) continue
     const recessed = gap.wall === 0
     const door = add(facade, new Group(), gap.along, 0, recessed ? -.16 : .058)
     door.name = 'hall-diorama-side-door-' + gap.lane
+    const buff = 0xb99572, shadowGold = 0x67452e
     const radius = gap.width * .5
-    const crown = Math.min(.70, radius * .57)
-    const spring = gap.height - crown
-    const outline = (r: number, inset: number) => new ShapeGeometry(portalArch(new Shape(), 0, r, gap.height, crown, inset), 16)
-    const brass = 0xc28c52, buff = 0xb99572, shadowGold = 0x67452e
-    for (const [r, inset, z, color] of [
-      [radius + .16, 0, .009, DARK],
-      [radius + .105, .02, .031, buff],
-      [radius + .068, .034, .039, shadowGold],
-      [radius + .03, .065, .051, brass],
-      [radius - .016, .093, .060, 0x21172c],
-      [radius - .072, .129, .067, 0x845431],
-    ] as const) mesh(door, outline(r, inset), material(color), 0, 0, z)
-
-    const leafRadius = radius - .11
-    const leaf = outline(leafRadius, .18)
-    const [u0, v0, u1, v1] = gap.leaves === 2 ? [.420, .124, .580, .533] : [.425, .17, .575, .60]
-    const positions = leaf.getAttribute('position'), uv: number[] = []
-    for (let i = 0; i < positions.count; i++) {
-      uv.push(u0 + (positions.getX(i) + leafRadius) * (u1 - u0) / (2 * leafRadius),
-        v0 + (positions.getY(i) - .18) * (v1 - v0) / (gap.height - .36))
-    }
-    leaf.setAttribute('uv', new Float32BufferAttribute(uv, 2))
-    const painted = mesh(door, leaf, new MeshBasicMaterial({
-      map: gap.leaves === 2 ? endWall : sideWall, toneMapped: false,
-    }), 0, 0, .078)
-    painted.name = 'hall-door-illustrated-inlay'
-    interiorMaterials.push(painted.material)
-
-    for (const sign of [-1, 1]) {
-      const jamb = sign * (radius + .035)
-      box(door, jamb, spring * .49, .083, .099, spring - .10, .095, buff)
-      box(door, jamb - sign * .036, spring * .49, .139, .032, spring - .16, .028, brass)
-      for (const y of [.23, spring - .02]) {
-        box(door, jamb, y, .122, .20, .099, .12, shadowGold)
-        box(door, jamb, y + .045, .141, .193, .033, .115, brass)
-      }
-    }
-    // A brass lozenge ties this gate to the repeated gold hardware of the Hall.
-    box(door, 0, gap.height - .039, .124, .16, .16, .065, brass).rotation.z = Math.PI / 4
-    if (gap.leaves === 1)
-      box(door, leafRadius * .61, gap.height * .325, .132, .105, .105, .069, brass).rotation.z = Math.PI / 4
+    // A real recessed lining closes the rear opening behind the illustrated
+    // face. Flush portals sit on the wall's opaque panel; the cutout remains
+    // confined to the actual Turtle doorway.
+    if (recessed)
+      mesh(door, new ShapeGeometry(portalArch(new Shape(), 0, radius + .14, gap.height, radius * .57, 0), 16),
+        material(DARK), 0, 0, .009)
+    const doorFace = paintedCard(door, 0, gap.height * .5, recessed ? .044 : .034,
+      gap.width + .24, gap.height,
+      { map: painted.door, color: 0xd1bbbf, alphaTest: .4 })
+    doorFace.name = 'hall-door-illustrated-inlay'
     if (!recessed) {
       box(door, 0, .06, .48, gap.width + .38, .12, .99, STONE)
       box(door, 0, .121, .79, gap.width + .25, .026, .43, buff)
@@ -406,9 +436,22 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     exitSignals.set(gap.lane, signal)
   }
   for (let index = 0; index < 5; index++) {
-    const depth = 1.46 - index * .28
-    box(island, 0, .09 + index * .18, -footprint.depth/2+.11 + depth / 2, 4.6 - .28 * index, .18, depth, 0xc3a17d)
-    box(island, 0, .177 + index * .18, -footprint.depth/2+.11 + depth, 4.64 - .28 * index, .035, .05, GOLD)
+    const stepDepth = 1.46 - index * .28
+    const stepWidth = 4.6 - .28 * index
+    const centerY = .09 + index * .18
+    const centerZ = -depth / 2 + .11 + stepDepth / 2
+    box(island, 0, centerY, centerZ, stepWidth, .18, stepDepth, painted ? STONE : 0xc3a17d)
+    if (painted) {
+      const face = paintedCard(island, 0, centerY, centerZ + stepDepth / 2 + .002, stepWidth, .18,
+        { map: painted.riser, color: 0xbc9aac })
+      face.name = 'hall-diorama-painted-step-riser'
+      const tread = paintedCard(island, 0, centerY + .092, centerZ, stepWidth, stepDepth,
+        { map: painted.tread, color: 0x93798e })
+      tread.rotation.x = -HALF_PI
+      tread.name = 'hall-diorama-painted-step-tread'
+    } else {
+      box(island, 0, .177 + index * .18, -depth / 2 + .11 + stepDepth, 4.64 - .28 * index, .035, .05, GOLD)
+    }
   }
   const columns: Group[] = []
   const shaft = new CylinderGeometry(.34, .4, 5.58, 16)
@@ -421,12 +464,12 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
       column.scale.set(.74, 1, .74)
       columns.push(column)
       shade(island, x, z, 2.6, 2.1)
-      if (painted && columns.length === 3) {
+      if (painted) {
         const height = 7.24
-        trialColumn = card(column, 0, height / 2, 0, height * 86 / 436, height,
-          { map: painted.column, alphaTest: .42, side: DoubleSide })
-        trialColumn.name = 'hall-diorama-painted-column'
-        interiorMaterials.push(trialColumn.material)
+        const portrait = paintedCard(column, 0, height / 2, 0, height * 86 / 436, height,
+          { map: painted.column, color: 0xb3a0b1, alphaTest: .42, side: DoubleSide })
+        portrait.name = 'hall-diorama-painted-column'
+        portraitColumns.push(portrait)
         continue
       }
       for (const [y, s, h, c] of [
@@ -461,7 +504,7 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
 
   if (expanded) {
     for (const surface of interiorMaterials) {
-      if (surface.map && surface.map !== painted?.column && surface.map !== painted?.sconce)
+      if (surface.map === floor || surface.map === endWall || surface.map === sideWall)
         hallPixelFinish(surface, surface.map === floor)
     }
   }
@@ -475,6 +518,7 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
       hemisphere.intensity = lit ? 1.35 : .95
       keyLight.intensity = lit ? 2.1 : 1.35
       for (const value of interiorMaterials) value.color.setScalar(lit ? 1 : .68)
+      for (const [value, tint] of paintedMaterials) value.color.copy(tint).multiplyScalar(lit ? 1 : .68)
       group.updateWorldMatrix(true, false)
       inverse.copy(group.matrixWorld).invert()
       camera.getWorldDirection(direction).negate().transformDirection(inverse)
@@ -490,8 +534,12 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
         column.visible = column.position.x * sin + column.position.z * cos < 1.6
       // The card writes to the depth buffer only on opaque pixels and inherits
       // the original column cutaway. Collision remains in the spatial profile.
-      if (trialColumn) trialColumn.rotation.y = angle
-      if (trialFlame) trialFlame.visible = lit
+      for (const portrait of portraitColumns) portrait.rotation.y = angle
+      for (const flame of sconceFlames) flame.visible = lit
+      if (painted && lit && dtSeconds > 0) {
+        flameTime += dtSeconds
+        framePaintedFlames(painted.flame, flameTime)
+      }
       for (const chair of chairs)
         chair.rotation.y = angle
       flares.forEach(({ sprite, material }, i) => {
@@ -514,6 +562,7 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
       disposed = true
       group.removeFromParent()
       group.clear()
+      rim?.dispose()
       textures.forEach(value => value.dispose())
       materials.forEach(value => value.dispose())
       geometries.forEach(value => value.dispose())
