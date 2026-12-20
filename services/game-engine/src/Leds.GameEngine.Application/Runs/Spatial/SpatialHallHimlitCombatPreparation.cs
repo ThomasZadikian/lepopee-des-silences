@@ -1,7 +1,6 @@
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Tactical;
-using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Runs;
 using Leds.SharedBuildingBlocks.Time;
@@ -22,7 +21,7 @@ public sealed class SpatialHallHimlitCombatPreparation(
     {
         ArgumentNullException.ThrowIfNull(run);
         run.EnsureCanStartSpatialHallHimlit(site);
-        var (duel, events) = await HallHimlitBattlePreparation.BuildAsync(run, site, spatial: true,
+        var (duel, events) = await HallHimlitBattlePreparation.BuildAsync(run, site,
             combatFactory, catalog, tacticalFactory, enemyTurns, clock, ct);
         return new(duel, events);
     }

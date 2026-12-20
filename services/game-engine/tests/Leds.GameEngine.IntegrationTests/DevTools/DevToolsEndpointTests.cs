@@ -14,7 +14,6 @@ using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog.Ports;
-using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Rewards.Dtos;
@@ -343,6 +342,7 @@ public sealed class DevToolsEndpointTests
     {
         using var client = CreateClient(environment: "Development", enabled: true, includeToken: true, combatTraining: false);
         var run = await StartSandboxAsync(client);
+        run.Run.CurrentRoom.Nodes.Should().BeEmpty();
 
         var response = await client.PostAsJsonAsync(
             $"/api/dev/v2/runs/{run.Run.Id}/current-room/climate",
@@ -484,7 +484,7 @@ public sealed class DevToolsEndpointTests
             "/api/dev/v2/sandboxes/reset",
             new { CharacterId = GameEngineApiFactory.TestPlayerId });
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
         var payload = await response.Content.ReadFromJsonAsync<StartRunResponse>();
         payload.Should().NotBeNull();
         return payload!;

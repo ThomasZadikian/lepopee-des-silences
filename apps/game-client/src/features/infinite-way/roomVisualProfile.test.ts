@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { NodeDto } from '../runs/types/runTypes';
 import { roomVisualProfile } from './roomVisualProfile';
 
 describe('profils visuels des salles', () => {
@@ -13,18 +12,11 @@ describe('profils visuels des salles', () => {
     const profile = roomVisualProfile(key);
     expect(profile.combatBackdrop).toBe(combatBackdrop);
     expect(profile.exploration.mode).toBe(mode);
-    expect(profile.navigationDoors([]).every(door => door.id.startsWith('hall-architecture-'))).toBe(true);
+    expect(profile.stageDoors.every(door => door.id.startsWith('hall-architecture-'))).toBe(true);
   });
 
-  it('distinguishes authored doors from a real server exit', () => {
-    const profile = roomVisualProfile('room.palier').exploration;
-    if (profile.mode !== 'diorama') throw new Error('Diorama expected');
-    const door: NodeDto = { id: 'real', type: 'Exit', row: 1, lane: 8, parentNodeIds: ['step'],
-      riskLevel: 0, rewardProfile: 'standard', state: 'Available', isBoss: false, isInitial: false,
-      hasChosenEventOption: false, exitDestinationRoomKey: 'room.meditation' };
-    expect(profile.doors([door])).toEqual([
-      expect.objectContaining({ id: 'palier-architecture-0', node: undefined, name: 'Couloirs' }),
-      expect.objectContaining({ id: 'real', node: door, name: 'Méditation' }),
-    ]);
+  it('keeps the four Hall door decorations independent of traversal state', () => {
+    const doors = roomVisualProfile('room.halldentree').stageDoors;
+    expect(doors.map(d => d.lane).sort()).toEqual([1, 5, 7, 9]);
   });
 });

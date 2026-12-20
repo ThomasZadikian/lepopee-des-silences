@@ -244,40 +244,10 @@ public sealed class DeterministicRunGeneratorTests
             "seed-developer-island",
             "developer-island");
 
-        room.AvailableNodes.Should().Contain(node => node.EventType == NodeEventType.Combat);
         room.CatalogBinding!.Key.Should().Be("room.developer-island.hub");
         room.CatalogBinding.DisplayName.Should().Be("Île des développeurs");
-        room.Nodes.Should().Contain(node =>
-            node.EventType == NodeEventType.Combat && node.State == NodeState.Available,
-            because: "the developer island must always expose a scenario-launchable combat node");
-    }
-
-    [Fact]
-    public async Task DeveloperIsland_ShouldOfferSixDepthsAndAPlayablePeacefulCircuit()
-    {
-        const string entry = "room.developer-island.hub";
-        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(GatewayWithPalaisAndDeveloperIsland());
-        var island = await generator.GenerateInitialRoomForWorldAsync("seed-developer-island", "developer-island");
-
-        island.Nodes.GroupBy(node => node.Row).OrderBy(row => row.Key)
-            .Select(row => row.Count()).Should().Equal(6, 5, 3, 4, 4, 1);
-        island.AvailableNodes.OrderBy(node => node.Lane).Select(node => node.EventType)
-            .Should().Equal(NodeEventType.Combat, NodeEventType.Npc, NodeEventType.Item,
-                NodeEventType.Rest, NodeEventType.Merchant, NodeEventType.Memory);
-        island.Nodes.Should().NotContain(node => node.EventType == NodeEventType.Elite || node.EventType == NodeEventType.Rare);
-        var exit = island.Nodes.Single(node => node.EventType == NodeEventType.Exit);
-        exit.ExitDestinationRoomKey.Should().Be(entry);
-
-        var route = new[] { NodeEventType.Rest, NodeEventType.Item, NodeEventType.Memory,
-            NodeEventType.Rest, NodeEventType.Memory, NodeEventType.Exit };
-        MapNode? previous = null;
-        for (var row = 0; row < route.Length; row++)
-        {
-            var next = island.Nodes.Single(node => node.Row == row && node.EventType == route[row]);
-            if (previous is not null)
-                next.ParentNodeIds.Should().Contain(previous.Id);
-            previous = next;
-        }
+        room.Nodes.Should().BeEmpty();
+        room.AvailableNodes.Should().BeEmpty();
     }
 
     [Fact]

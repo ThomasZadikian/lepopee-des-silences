@@ -3,7 +3,7 @@ import {ref} from 'vue'
 import NvIcon from './NvIcon.vue'
 import NvMeter from './NvMeter.vue'
 import './nocturne.css'
-const props=defineProps<{heroes:{level?:number,id:string,name:string,face:string,hp:number,maxHp:number,mp:number,maxMp:number}[],room:string,mood:string,shards?:number,quest?:string,goal?:string,action?:{id:string,label:string,disabled?:boolean},places:{id:string,label:string}[],busy?:boolean}>()
+const props=defineProps<{heroes:{level?:number,id:string,name:string,face:string,hp:number,maxHp:number,mp:number,maxMp:number}[],room:string,mood:string,shards?:number,quest?:string,goal?:string,action?:{id:string,label:string,disabled?:boolean},places:{id:string,label:string}[],echoDisabled?:boolean,busy?:boolean}>()
 const emit=defineEmits<{open:[key:string],hero:[id:string],inspect:[id:string],act:[id:string]}>()
 const sheet=ref<HTMLDialogElement>()
 function inspect(id:string){sheet.value?.close();emit('inspect',id)}
@@ -15,7 +15,7 @@ function act(){if(props.action&&!props.action.disabled&&!props.busy)emit('act',p
 <button :data-spatial-party-member="h.id" v-for="h in heroes" :key="h.id" class="nv-hero" :aria-label="h.name+' · '+h.hp+'/'+h.maxHp+' PV · '+h.mp+'/'+h.maxMp+' mana'" @click="emit('hero',h.id)">
 <img v-if="h.face" :src="h.face" alt=""><span v-else>{{h.name.slice(0,1)}}</span><NvMeter kind="hp" :value="h.hp" :max="h.maxHp"/><NvMeter v-if="h.maxMp" kind="mp" :value="h.mp" :max="h.maxMp"/><em>{{h.name}}</em><span class="nv-sr"><template v-if="h.level">Niv. {{h.level}} · </template>{{h.hp}} / {{h.maxHp}} PV · {{h.mp}} / {{h.maxMp}} Mana</span>
 </button></div>
-<button class="nv-room" :aria-label="room + ' · ' + mood + ' · Écho du Palais'" @click="emit('open','echo')"><NvIcon name="eclipse"/><span>{{room}}</span><em>{{mood}}</em></button>
+<button class="nv-room" :disabled="echoDisabled" :aria-label="'Humeur du Palais : ' + mood + ' · ' + room + ' · Écho du Palais'" @click="emit('open','echo')"><NvIcon name="eclipse"/><span>{{room}}</span><em>{{mood}}</em></button>
 <div class="nv-wallet"><template v-if="shards != null"><NvIcon name="shard"/><span>{{shards}}</span></template><button aria-label="Journal" @click="emit('open','journal')"><NvIcon name="feather"/></button><button aria-label="Pause" @click="emit('open','pause')"><NvIcon name="gear"/></button></div>
 <button v-if="quest" class="nv-goal nv-stroke" @click="emit('open','atlas')"><NvIcon name="objective"/><span>{{quest}}<em>{{goal}}</em></span></button>
 <button v-if="action" class="nv-action nv-stroke" :disabled="busy||action.disabled" @click="act">{{action.label}}</button>

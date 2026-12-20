@@ -15,17 +15,17 @@ test('a finished side event does not remove the guidance for the active story', 
     ambienceAfterChoice: { ...feast, offers: [], lastInteraction: after, history: ['La valse reprend.'] },
   });
   await page.goto(f.url);
-  await page.getByRole('button', { name: /Humeur du Palais : Fête/ }).click();
+  await page.getByRole('button', { name: /Humeur du Palais : Fête.*Écho du Palais/ }).click();
   const echo = page.getByRole('dialog', { name: 'L’Écho du Palais' });
   await expect(echo.getByText('Le choix change l’ambiance du Hall, pas le parcours.')).toBeVisible();
   await echo.getByRole('button', { name: 'Demander une valse' }).click();
   await expect(echo.getByText(after)).toBeVisible();
   await expect(echo.getByText(feast.nextStep)).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: /Humeur du Palais : Fête/ }).click();
+  await page.getByRole('button', { name: /Humeur du Palais : Fête.*Écho du Palais/ }).click();
   await expect(echo.getByText(after)).toBeVisible();
   await expect(echo.getByText(feast.nextStep)).toBeVisible();
-  expect(f.requests.filter(r => r.path.endsWith('/palace/interactions'))).toHaveLength(1);
+  expect(f.requests.filter(r => r.path.endsWith('/palace/choices'))).toHaveLength(1);
   expect(f.pageErrors).toEqual([]);
 });
 
@@ -42,7 +42,7 @@ test('an active vision explains how to return, including in reduced motion', asy
       lastInteraction: 'La vision est close. Tu peux reprendre ton chemin.' },
   });
   await page.goto(f.url);
-  await page.getByRole('button', { name: /Humeur du Palais : Deuil/ }).click();
+  await page.getByRole('button', { name: /Humeur du Palais : Deuil.*Écho du Palais/ }).click();
   const echo = page.getByRole('dialog', { name: 'L’Écho du Palais' });
   await expect(echo.getByText(scene.nextStep)).toBeVisible();
   await echo.getByRole('button', { name: 'Passer la scène' }).click();
@@ -65,7 +65,7 @@ test('resolving a story step updates the next step beside the new choice', async
     ] },
   });
   await page.goto(f.url);
-  await page.getByRole('button', { name: /Humeur du Palais : Deuil/ }).click();
+  await page.getByRole('button', { name: /Humeur du Palais : Deuil.*Écho du Palais/ }).click();
   const quests = page.getByRole('dialog', { name: 'L’Écho du Palais' })
     .getByRole('region', { name: 'Interactions du Palais' });
   await expect(quests.getByText(prior)).toBeVisible();

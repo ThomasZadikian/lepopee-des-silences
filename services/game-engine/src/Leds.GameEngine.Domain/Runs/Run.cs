@@ -874,7 +874,7 @@ public sealed partial class Run
         ExplorationMode explorationMode = default)
     {
         ValidateStartIdentity(playerId, seed, generatorVersion, markovMatrixVersion);
-        ValidateInitialRoom(initialRoom, explorationMode);
+        ValidateInitialRoom(initialRoom, explorationMode, mode);
 
         if (currentHp <= 0)
         {
@@ -982,7 +982,7 @@ public sealed partial class Run
         }
     }
 
-    private static void ValidateInitialRoom(Room initialRoom, ExplorationMode exploration)
+    private static void ValidateInitialRoom(Room initialRoom, ExplorationMode exploration, RunMode mode)
     {
         if (initialRoom.Depth != 0)
         {
@@ -995,6 +995,10 @@ public sealed partial class Run
         }
 
         if (exploration == ExplorationMode.Spatial && initialRoom.IsEntranceHall && initialRoom.TotalNodeCount == 0)
+            return;
+
+        if (mode == RunMode.DeveloperSandbox && initialRoom.CatalogBinding?.Key == "room.developer-island.hub"
+            && initialRoom.TotalNodeCount == 0)
             return;
 
         if (initialRoom.ContentNodeCount is < 1 or > 30)

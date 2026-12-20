@@ -14,22 +14,18 @@ Le choix et la création du Porteur, le Seuil, sa confirmation de remplacement d
 
 ## Parcours et hiérarchie des menus
 
-Dans le Hall, les **Médaillons vivants** sont cliquables sur le plateau lui-même. Au clavier, le focus présente la même rencontre et les mêmes deux suites qu’à la souris. La fiche reste sous la scène ; les médaillons ne se retrouvent pas dans l’interface de combat.
+Le groupe reste visible pendant la marche. Cliquer sur un portrait ouvre la fiche correspondante. Observer réunit les interactions et les destinations proposées par la scène. Les flèches permettent aussi de marcher. Lorsque WebGL est indisponible, la vue textuelle conserve les actions accessibles par ces commandes.
 
 | Surface | Rôle |
 | --- | --- |
-| Accès, choix du personnage, compte | Écrans autonomes dans la DA commune ; la session (accès au compte et sortie de session) n’est pas rangée dans les actions de traversée. |
-| Seuil du Palais | Lancer ou reprendre une traversée, consulter les accès de préparation et de référence. |
-| Barre du Carnet en exploration | Cinq accès directs : **Équipe**, **Besace**, **Lois**, **Journal**, **Pause**. Le plateau reste ouvert derrière le carnet ; pas de deuxième rangée de raccourcis dupliqués en tête de carte. |
-| Dialogues et offres pendant l’exploration | Superpositions de résolution sur la carte assombrie : PNJ, issue/choix, objet, marchand ou récompense selon la phase. Une comparaison ou un remplacement d’objet doit rester dans son parcours de résolution. |
-| Combat | Interface compacte : un dock de commandes commun, cibles accessibles en scène, journal d’action autonome, indicateurs, verdict puis suite. Le Carnet de l’exploration n’est pas la source des commandes de combat. |
-| Bilan et récompenses | Surfaces de fin de rencontre ou de traversée, distinctes de l’état du groupe, de la boutique et du compte. |
-| Île des développeurs | Le bouton **Île des développeurs** ouvre un essai isolé depuis le Hall en exploration, avec l’équipe courante. Dans le diorama, le bouton rejoint **DevTools** et **Session** dans **Menu**. Il apparaît uniquement si l’atelier est autorisé. Le point de retour est le Hall d’origine. En combat, les deux sont dans **Menu**, dans l’Île comme dans une traversée normale active. En développement, il est réservé aux rôles Developer et Administrator avec les outils activés ; le serveur contrôle également le jeton et la propriété de la traversée. Le joueur n’en a pas besoin pour progresser. |
-
-
-### Le Comptoir
-
-La carriole à gauche du repère **Entrée** ouvre le Comptoir sans sélection de nœud. Le plateau courant reste visible sous un voile noir à 65 %, sans flou et sans interaction. La marchande occupe la gauche avec son portrait en pied détouré ; la diagonale dorée et le titre reprennent les annonces de combat. À droite, la conversation donne trois réponses et les onglets **Acheter**, **Vendre** et **Discuter** restent accessibles. La liste et la fiche détaillée sont côte à côte ; le solde est visible, la sélection d’un article ne lance pas l’échange. Échap ou **Reprendre la run** permet de partir sans transaction. Les onglets et les boutons restent accessibles au clavier, même sans animation. Dans le Hall, **Acheter** ne présente que le Reste de thé si sa définition est disponible ; sinon le Comptoir ne propose aucun article à l’achat. **Vendre** et **Discuter** restent indépendants. Voir [le contrat de vente et de stock](040-progression-et-equipement.md#marchand-du-hall).
+| Seuil | Créer, reprendre, confirmer un abandon et préparer le personnage. |
+| Humeur | Ouvrir l’Écho dès que la session et ses interactions sont prêtes. |
+| Objectif | Consulter la suite du récit sans superposer un dialogue obligatoire. |
+| Carnet | Feuilleter les chapitres sans déplacer le groupe. |
+| Pause | Reprendre, gérer la session ou revenir au Seuil. |
+| Comptoir | Approcher la carriole, consulter les offres et régler les achats. |
+| Combat | Conserver les cibles en scène et le journal d’action. |
+| Récompenses | Résoudre le choix en cours avant de reprendre la marche. |
 
 ## Repères dans l’arène
 

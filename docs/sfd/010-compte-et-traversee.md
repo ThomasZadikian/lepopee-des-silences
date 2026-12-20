@@ -28,9 +28,7 @@ Une fois la **nouvelle traversée normale** créée par le moteur, le Seuil joue
 
 ## Accès de développement
 
-- Les **DevTools** accompagnent la traversée active en exploration et en combat, qu’elle parte du Seuil (mode normal) ou de l’Île. Il faut une compilation de développement avec les outils activés et un compte Developer ou Administrator. Chaque commande serveur vérifie aussi l’environnement Development, le jeton local et le propriétaire de la traversée. Une mutation est refusée si la traversée est suspendue ou résolue.
-- L’ajout d’un sort ou d’un objet via le panneau modifie l’instantané ou la Besace de la traversée, pas directement le profil permanent. Si les outils sont utilisés dans une traversée normale, les conséquences de ses actions et les règles usuelles de progression peuvent s’appliquer à la base locale.
-- **Réinitialiser** depuis l’Île ne remplace que la traversée de test concernée ; le Seuil ne réinitialise pas la sandbox ni la traversée normale.
+Dans le Hall, le menu Pause donne accès à l’atelier si le serveur l’autorise et si le compte possède le rôle Developer ou Administrator. L’atelier copie les combattants dans une session d’essai indépendante. La traversée normale conserve sa position, ses objets et ses récompenses. Le bac à sable technique sans entraînement reste une salle de test statique.
 
 ### Combat d’essai sans catalogue
 

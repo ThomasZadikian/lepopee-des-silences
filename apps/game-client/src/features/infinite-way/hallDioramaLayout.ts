@@ -1,6 +1,5 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
-import { HALL_MARBLE_TILE, type HallFloorPoint } from './hallFloorLayout';
-import { hallSecondaryDoor } from './hallDecor';
+import { HALL_MARBLE_TILE } from './hallFloorLayout';
 import { PALIER_FRAMING } from './palierDioramaLayout';
 
 export const HALL_DIORAMA = {
@@ -22,29 +21,10 @@ const nearMarginOffset = (depthRatio - 1) * 1.75;
 // Three courses toward the open threshold; the first playable rank stays put.
 export const HALL_DIORAMA_ENTRY = HALL_DIORAMA.entrance + nearMarginOffset + 3 * HALL_MARBLE_TILE;
 export const HALL_DIORAMA_EXIT = HALL_DIORAMA.stairFoot * depthRatio;
-export const HALL_SECONDARY_DOOR_THRESHOLD = -EXPLORATION_ROOM_FOOTPRINT.depth / 2 + 1.42;
 export interface HallDioramaOrbit {
   yaw: number;
   pitch: number;
   zoom: number;
-}
-
-/** Pure display mapping: retain IDs, links and event state from the run. */
-export function layoutHallDiorama(floor: readonly HallFloorPoint[]) {
-  const lastRow = Math.max(0, ...floor.filter(point => !point.exit).map(point => point.row));
-  return floor.map(point => {
-    const side = point.exit && point.exitLane !== undefined ? hallSecondaryDoor(point.exitLane) : undefined;
-    const sideWall = side?.wall === 1 ? -1 : side?.wall === 3 ? 1 : 0;
-    const z = point.exit ? side ? sideWall ? side.along * sideWall : HALL_SECONDARY_DOOR_THRESHOLD
-      : HALL_DIORAMA_EXIT : point.id === 'start' ? HALL_DIORAMA_ENTRY
-      : depthRatio * MathUtils.lerp(HALL_DIORAMA.firstRow, HALL_DIORAMA.lastRow, MathUtils.clamp(point.row / (lastRow || 1), 0, 1));
-    return {
-      ...point,
-      x: point.exit ? sideWall ? sideWall * (EXPLORATION_ROOM_FOOTPRINT.width / 2 - 1.42) : side?.along ?? 0
-        : point.x * HALL_DIORAMA.laneScale * widthRatio,
-      z,
-    };
-  });
 }
 
 export function createHallDioramaCamera(aspect: number, orbit: HallDioramaCameraOrbit) {
@@ -81,7 +61,7 @@ export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, 
 
 export function projectHallDioramaPoint(
   camera: PerspectiveCamera,
-  point: Pick<HallFloorPoint, 'x' | 'z'>,
+  point: { x: number; z: number },
   height: number = HALL_DIORAMA.floorY,
 ) {
   const clip = new Vector3(point.x, height, point.z).project(camera);

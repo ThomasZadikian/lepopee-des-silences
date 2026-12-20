@@ -89,7 +89,7 @@ describe('useRunStore computed properties', () => {
       const store = useRunStore();
       const run = {
         id: 'run-spatial', mode: 'Normal', status: 'Active', explorationMode: 'spatial',
-        currentRoom: { id: 'hall', state: 'Active', nodes: [] }, ...pending,
+        currentRoom: { id: 'hall', state: 'Active' }, ...pending,
       } as RunDto;
       vi.mocked(runApi.getRun).mockResolvedValue({ run });
       await store.loadRun(run.id);
@@ -206,10 +206,8 @@ describe('useRunStore computed properties', () => {
       currentRoom: {
         id: 'room-1',
         roomType: 'Combat',
-        currentNodeDepth: 0,
-        maxNodeDepth: 3,
-        nodes: [],
-        availableNodes: [],
+
+
         bossPreview: { name: 'Boss', dangerHint: 'High' },
       },
     } as any;
@@ -232,10 +230,8 @@ describe('useRunStore computed properties', () => {
       currentRoom: {
         id: 'room-1',
         roomType: 'Combat',
-        currentNodeDepth: 0,
-        maxNodeDepth: 3,
-        nodes: [],
-        availableNodes: [],
+
+
         bossPreview: { name: 'Boss', dangerHint: 'High' },
       },
     } as any;

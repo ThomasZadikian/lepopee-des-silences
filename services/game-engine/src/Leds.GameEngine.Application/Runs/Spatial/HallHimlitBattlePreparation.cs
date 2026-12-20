@@ -11,13 +11,13 @@ using Leds.GameEngine.Domain.Runs;
 using Leds.SharedBuildingBlocks.Time;
 using Battle = Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat;
 
-namespace Leds.GameEngine.Application.Runs.ConfirmRoomExit;
+namespace Leds.GameEngine.Application.Runs.Spatial;
 
-/// <summary>The same authored Hall duel starts in either exploration mode.</summary>
+/// <summary>Prepare the scripted Hall duel at the spatial gate.</summary>
 internal static class HallHimlitBattlePreparation
 {
     internal static async Task<(Battle Combat, IReadOnlyList<TacticalCombatEventDto> OpeningEvents)> BuildAsync(
-        Run run, NodeId encounter, bool spatial, ICombatFactory combatFactory, ICatalogContentGateway catalog,
+        Run run, NodeId encounter, ICombatFactory combatFactory, ICatalogContentGateway catalog,
         ITacticalCombatFactory tacticalFactory, ITacticalEnemyTurnDriver enemyTurns, IClock clock, CancellationToken ct)
     {
         var room = run.CurrentRoom;
@@ -25,13 +25,8 @@ internal static class HallHimlitBattlePreparation
         var draft = CreateDraft(run, encounter);
         var (roster, _) = await RunBattlePreparation.BuildRosterAsync(combatFactory, catalog, id, run, room, draft, ct);
         var now = clock.UtcNow.UtcDateTime;
-        var battle = spatial
-            ? tacticalFactory.CreateSpatialHallHimlit(id, roster, room, encounter, run, now)
-            : tacticalFactory.CreateFromRoster(id, roster, room, encounter, run, now);
-        if (spatial)
-            run.StartSpatialHallHimlit(battle, encounter);
-        else
-            run.StartTacticalCombat(battle);
+        var battle = tacticalFactory.CreateSpatialHallHimlit(id, roster, room, encounter, run, now);
+        run.StartSpatialHallHimlit(battle, encounter);
 
         var ticks = TacticalImpactRecorder.BuildTickEvents(battle);
         var openingTurns = enemyTurns.PlayWhileEnemyHasInitiative(battle);

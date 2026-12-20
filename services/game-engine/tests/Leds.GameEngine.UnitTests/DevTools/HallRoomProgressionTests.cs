@@ -9,7 +9,6 @@ using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Application.IntegrationEvents;
 using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Rewards.Ports;
-using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Rooms;
@@ -59,197 +58,10 @@ public sealed class HallRoomProgressionTests
         law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()), Times.Exactly(21));
     }
 
-    [Fact]
-    public async Task Confirming_the_real_Hall_exit_still_works_before_and_after_room_eleven()
-    {
-        var (run, repository, generator, catalog) = await CreateHallRunAsync();
-        var law = new Mock<IAmbientPalaceLawPromulgator>();
-        law.Setup(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-        HallExitGuardTestSetup.DefeatGuardForTraversal(run);
-        var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law.Object);
-        run.ApplyVitalityLoss(10);
-        var vitality = run.PlayerState.CurrentVitality;
-        for (var expected = 2; expected <= 13; expected++)
-        {
-            while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit || run.CurrentRoom.IsHallSideExit(n)))
-            {
-                run.SelectNode(run.CurrentRoom.AvailableNodes.First(n => n.EventType != NodeEventType.Exit).Id.Value);
-                run.ResolveCurrentEvent();
-                run.ProgressCurrentRoom();
-            }
-            var exit = run.CurrentRoom.AvailableNodes.Single(n => run.CurrentRoom.IsHallMainExit(n));
-            var outcome = await handler.Handle(new ConfirmRoomExitCommand(run.Id.Value, exit.Id.Value), CancellationToken.None);
-            outcome.Run.CurrentRoomNumber.Should().Be(expected);
-            outcome.Run.EnemyRoomStatBonusPercent.Should().Be((expected - 1) * 2);
-            outcome.Run.CurrentRoom.CatalogRoomKey.Should().Be(Room.HallCatalogKey);
-            run.PlayerState.CurrentVitality.Should().Be(vitality);
-            outcome.Run.CurrentRoom.AvailableNodes.Should().NotBeEmpty();
-        }
-        run.FloorIndex.Should().Be(1);
-        law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()), Times.Exactly(12));
-    }
-
     [Theory]
-    [InlineData(false, HallCrackedTrayEffects.Help, 50)]
-    [InlineData(true, HallCrackedTrayEffects.Watch, 25)]
-    [InlineData(true, HallCrackedTrayEffects.Report, 0)]
-    [InlineData(false, "ask", 0)]
-    [InlineData(false, null, 0)]
-    public async Task Scripted_defeat_leaves_the_party_at_one_hp_until_the_first_Palier_entry(
-        bool savedHall, string? encounterMarker, int expectedCredit)
-    {
-        const string palierKey = "room.palier";
-        var palier = Hall with
-        {
-            Key = palierKey, DisplayName = "Palier", MinDepth = 1, Theme = "Memory",
-            IsWorldEntryRoom = false,
-        };
-        var catalog = new StubCatalogContentGateway
-        {
-            RoomDefinitions = [Hall with { ReachableRoomKeys = [palierKey] }, palier],
-            WorldDefinitions = [new("palais", "Palais", Hall.Key)],
-        };
-        var generator = Leds.GameEngine.UnitTests.Common.Factories.TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
-        var initial = savedHall ? BuildRoom(0) : await generator.GenerateInitialRoomForWorldAsync("hall-palier-outro", "palais");
-        var run = Run.StartNew(Guid.NewGuid(), "hall-palier-outro", Room.InfiniteWayLayout,
-            generator.MarkovMatrixVersion, initial, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
-        var repository = new StubRunRepository();
-        await repository.AddAsync(run, CancellationToken.None);
-        var law = new Mock<IAmbientPalaceLawPromulgator>();
-        law.Setup(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-        if (encounterMarker is not null) run.AddMemoryFragment(encounterMarker);
-        var outbox = new Mock<IOutboxWriter>();
-        var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law.Object, outbox: outbox.Object);
-
-        var members = new[]
-        {
-            Member("character.player.self", "Le Porteur", run.PlayerState.MaxVitality),
-            Member("character.mina", "Mina", 75),
-            Member("character.mane", "Mané", 95),
-            Member("character.thomas", "Thomas", 110),
-        };
-        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(run.PlayerId, "Joueur", members, DateTimeOffset.UtcNow));
-
-        var exit = HallExitGuardTestSetup.WalkToExit(run);
-        run.SelectHallExitGuard(exit);
-        var allies = members.Select((member, index) =>
-        {
-            var ally = Combatant.CreateAlly(member.DefinitionKey, member.DisplayName, "Hero",
-                member.StatBlock.MaxVitality, characterInstanceId: member.CharacterId);
-            ally.GainMana(10 + index);
-            return (Combatant: ally, Position: new SideBattlePosition((SideBattleRank)(index % 3), index));
-        }).ToArray();
-        var boss = Combatant.CreateEnemy(Run.HallExitGuardEnemyKey, "Him’Lit", "Boss", 180);
-        var battle = TacticalCombat.Create(CombatId.New(), run.Id, run.CurrentRoomId, exit, allies,
-            [(boss, new SideBattlePosition(SideBattleRank.Front, 0))], DateTime.UtcNow,
-            canFlee: false, emotionalAffinityMatrix: run.EmotionalAffinityMatrix);
-        run.StartTacticalCombat(battle);
-        for (var index = 0; index < allies.Length; index++)
-            battle.AdvanceToNextCombatant();
-        battle.ResolveHallHimlit();
-        run.SyncProtagonistCombatResources(allies[0].Combatant);
-        run.CapturePartyResources(battle.Allies);
-
-        run.CurrentRoomIndex.Should().Be(0);
-        run.PlayerState.CurrentVitality.Should().Be(1);
-        members.Should().OnlyContain(member => member.CurrentVitality == 1);
-        run.HasPendingRewardOffer.Should().BeFalse();
-        var wrong = () => handler.Handle(new ConfirmRoomExitCommand(run.Id.Value, exit.Value, Guid.NewGuid()), CancellationToken.None);
-        await wrong.Should().ThrowAsync<DomainException>();
-        outbox.VerifyNoOtherCalls();
-        run.CurrentRoomIndex.Should().Be(0);
-        members.Should().OnlyContain(member => member.CurrentVitality == 1);
-
-        var request = new ConfirmRoomExitCommand(run.Id.Value, exit.Value, battle.Id.Value);
-        var manaBeforeEntry = new[] { run.PlayerState.Mana }.Concat(members.Skip(1).Select(member => member.CurrentMana)).ToArray();
-        var first = await handler.Handle(request, CancellationToken.None);
-        first.Run.CurrentRoom.CatalogRoomKey.Should().Be(palierKey);
-        first.Run.CurrentRoomNumber.Should().Be(2);
-        first.Run.Party!.Members.Should().HaveCount(4)
-            .And.OnlyContain(member => member.CurrentVitality == member.MaxVitality && !member.IsDefeated);
-        first.Run.Party.Members.Select(member => member.Mana).Should().Equal(manaBeforeEntry);
-        members.Should().OnlyContain(member => member.CurrentVitality == member.StatBlock.MaxVitality);
-        run.SnapshotData!.CurrentHp.Should().Be(run.PlayerState.MaxVitality);
-        battle.Allies.Should().OnlyContain(ally => ally.CurrentVitality == 1);
-
-        run.ApplyVitalityLoss(10);
-        var replay = await handler.Handle(request, CancellationToken.None);
-        replay.Run.CurrentRoom.Id.Should().Be(first.Run.CurrentRoom.Id);
-        run.PlayerState.CurrentVitality.Should().Be(run.PlayerState.MaxVitality - 10);
-        run.HasPendingRewardOffer.Should().BeFalse();
-        if (expectedCredit == 0) outbox.VerifyNoOtherCalls();
-        else outbox.Verify(writer => writer.WriteAsync(
-            new ServantPalierPalaceShardsIntegrationEvent(run.Id.Value, run.PlayerId, expectedCredit),
-            It.IsAny<CancellationToken>()), Times.Once);
-        law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()),
-            Times.Once());
-    }
-
-    [Fact]
-    public async Task HallSideDoorReturnsToTheEntranceWithoutConsumingTheDuelAtTheMainDoor()
-    {
-        var hall = Hall with { ReachableRoomKeys = [Room.PalierCatalogKey] };
-        var palier = Hall with { Key = Room.PalierCatalogKey, Theme = "Memory", MinDepth = 1, IsWorldEntryRoom = false };
-        var catalog = new StubCatalogContentGateway
-        {
-            RoomDefinitions = [hall, palier],
-            WorldDefinitions = [new("palais", "Palais", hall.Key)],
-        };
-        var generator = Leds.GameEngine.UnitTests.Common.Factories.TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
-        var first = await generator.GenerateInitialRoomForWorldAsync("hall-side-door", "palais");
-        var run = Run.StartNew(Guid.NewGuid(), "hall-side-door", Room.InfiniteWayLayout,
-            generator.MarkovMatrixVersion, first, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
-        var repository = new StubRunRepository();
-        await repository.AddAsync(run, CancellationToken.None);
-        var law = Mock.Of<IAmbientPalaceLawPromulgator>();
-        var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law);
-        var secondary = first.Nodes.First(n => n.EventType == NodeEventType.Exit && n.Lane != 5);
-        var command = new ConfirmRoomExitCommand(run.Id.Value, secondary.Id.Value);
-        await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
-
-        var route = new Stack<NodeId>();
-        var step = secondary;
-        while (step.ParentNodeIds.Count > 0)
-        {
-            var parent = step.ParentNodeIds.First();
-            route.Push(parent);
-            step = first.GetNode(parent);
-        }
-        foreach (var node in route)
-        {
-            run.SelectNode(node.Value);
-            run.ResolveCurrentEvent();
-            run.ProgressCurrentRoom();
-        }
-        run.CurrentRoom.AvailableNodes.Should().Contain(secondary);
-        run.CurrentRoom.AvailableNodes.Should().NotContain(n => run.CurrentRoom.IsHallMainExit(n));
-        run.CurrentRoom.AvailableNodes.Should().Contain(n => n.EventType != NodeEventType.Exit);
-        run.CanUseHallExitRest.Should().BeFalse("the fire belongs to the central stairs, not a side door");
-        Assert.Throws<DomainException>(() => run.SelectHallExitGuard(secondary.Id));
-        var result = await handler.Handle(command, CancellationToken.None);
-        result.Run.CurrentRoom.CatalogRoomKey.Should().Be(Room.HallCatalogKey);
-        result.Run.CurrentRoom.AvailableNodes.Should().OnlyContain(n => n.Row == 0);
-        result.Run.CurrentRoom.Id.Should().NotBe(first.Id.Value);
-        result.Run.CurrentRoom.HallExitGuard.Should().Be("Waiting");
-        run.HasActiveCombat.Should().BeFalse();
-        var main = HallExitGuardTestSetup.WalkToExit(run);
-        var duel = HallExitGuardTestSetup.StartGuard(run, main);
-        run.StartTacticalCombat(duel);
-        duel.AdvanceToNextCombatant();
-        duel.ResolveHallHimlit();
-        var entered = await handler.Handle(new ConfirmRoomExitCommand(run.Id.Value, main.Value, duel.Id.Value), CancellationToken.None);
-        entered.Run.CurrentRoom.CatalogRoomKey.Should().Be(Room.PalierCatalogKey);
-        run.PlayerState.CurrentVitality.Should().Be(run.PlayerState.MaxVitality);
-    }
-
-    [Theory]
-    [InlineData(false, 2)]
-    [InlineData(true, 2)]
-    [InlineData(false, 10)]
-    [InlineData(true, 10)]
-    public async Task A_saved_Hall_exit_leads_to_Palier_on_a_return_visit(bool devTools, int hallDepth)
+    [InlineData(2)]
+    [InlineData(10)]
+    public async Task A_saved_Hall_exit_leads_to_Palier_on_a_return_visit(int hallDepth)
     {
         var hall = Hall with { ReachableRoomKeys = [Room.PalierCatalogKey] };
         var palier = Hall with
@@ -299,17 +111,11 @@ public sealed class HallRoomProgressionTests
         var repository = new StubRunRepository();
         await repository.AddAsync(run, CancellationToken.None);
         var law = Mock.Of<IAmbientPalaceLawPromulgator>();
-        var outbox = new Mock<IOutboxWriter>();
         // Mimic a historical Palier crossing with no settlement marker; a later Hall
         // still may not grant the new reward even if its event was selected.
         run.AddMemoryFragment(HallCrackedTrayEffects.Help);
-        var result = devTools
-            ? (await new DevToolsRunDebugService(repository, generator, catalog, Mock.Of<ICombatResolutionService>(),
-                Mock.Of<IRewardOfferRepository>(), Mock.Of<ISender>(), law).AdvanceRoomAsync(run.Id.Value)).Run
-            : (await new ConfirmRoomExitCommandHandler(repository, generator, catalog, law, outbox: outbox.Object)
-                .Handle(new ConfirmRoomExitCommand(run.Id.Value, exit.Id.Value), CancellationToken.None)).Run;
-
-        outbox.VerifyNoOtherCalls();
+        var result = (await new DevToolsRunDebugService(repository, generator, catalog, Mock.Of<ICombatResolutionService>(),
+                Mock.Of<IRewardOfferRepository>(), Mock.Of<ISender>(), law).AdvanceRoomAsync(run.Id.Value)).Run;
         result.CurrentRoom.CatalogRoomKey.Should().Be(Room.PalierCatalogKey);
         result.CurrentRoomNumber.Should().Be(hallDepth + 2);
         run.PlayerState.CurrentVitality.Should().Be(hp, "revisiting the Palier must not replay the first arrival heal");

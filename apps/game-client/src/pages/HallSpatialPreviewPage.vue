@@ -248,7 +248,7 @@ function atPalaceSite(site?: SpatialPalaceSite) {
   return Math.hypot(at.x - landmark.x, at.z - landmark.z) <= site.range;
 }
 const palaceInRange = computed(() => atPalaceSite(palaceSite.value));
-const palaceBlocked = computed(() => !showingHall.value || !ready.value || unavailable.value
+const palaceBlocked = computed(() => !showingHall.value || !ready.value
   || !projection.value?.hasArrived || walking.value || restFilm.value || trayDialog.value || !!groundSwap.value || cacheFilm.value || merchantOpen.value || merchantLocked.value);
 const drawnAuthoredLandmarks = [
   ['watcher', spatialEncounterArtPoint], ['campfire', spatialRestArtPoint], ['servant', spatialTrayArtPoint],
@@ -274,7 +274,7 @@ function isCacheInRange(site: HallSpatialCache | undefined) {
   return Math.hypot(at.x - point.x, at.z - point.z) <= site.range;
 }
 const cacheInRange = computed(() => isCacheInRange(cache.value));
-const canOrder = computed(() => showingHall.value && ready.value && !unavailable.value && !restFilm.value && !trayDialog.value && !groundSwap.value && !cacheFilm.value && !palaceOpened.value && !merchantOpen.value && !merchantLocked.value
+const canOrder = computed(() => showingHall.value && ready.value && !restFilm.value && !trayDialog.value && !groundSwap.value && !cacheFilm.value && !palaceOpened.value && !merchantOpen.value && !merchantLocked.value
   && (!connected || (!!projection.value && !pending.value && !mustReload.value)));
 const localBrooch = ref<HallBroochStage>('unoffered');
 const broochPlace = ref<HallBroochPlace>();
@@ -332,7 +332,7 @@ function explainRequest(error: unknown) {
 
 function checkArrivalForReducedMotion() {
   clearTimeout(arrivalCheck);
-  if (!connected || !motionQuery?.matches || closed || mustReload.value || projection.value?.hasArrived !== false) return;
+  if (!connected || (!motionQuery?.matches && !unavailable.value) || closed || mustReload.value || projection.value?.hasArrived !== false) return;
   const { path, elapsedSeconds } = hallSpatialPlayback(projection.value, geometry);
   const length = path.slice(1).reduce((sum, point, index) => {
     const previous = path[index]!;
@@ -1573,8 +1573,9 @@ function key(event: KeyboardEvent) {
 
 function showUnavailable() {
   unavailable.value = true;
-  ready.value = false;
-  walking.value = false;
+  ready.value = realRun;
+  if (realRun) checkArrivalForReducedMotion();
+  else walking.value = false;
   message.value = 'La scène 3D est indisponible sur cet appareil.';
 }
 
@@ -1688,7 +1689,7 @@ function openHud(key:string){
     :data-spatial-run-id="actualRun?.id" :data-spatial-room="realRun ? roomKey : undefined">
     <template v-if="actualRun && realRun">
       <NvHud v-show="hudVisible" :heroes="heroes" :room="onPalier ? 'Le Palier' : 'Le Hall'"
-        :mood="mood ? mood.name + ' · ' + mood.intensity : 'Le Palais'" :shards="shards"
+        :echo-disabled="palaceBlocked || (!!mood && !palace)" :mood="mood ? mood.name + ' · ' + mood.intensity : 'Le Palais'" :shards="shards"
         :quest="onPalier ? 'Le Palier' : 'Le grand escalier'" :goal="objective"
         :places="publicPlaces" :action="contextual" :busy="pending" @inspect="inspectHud" @act="inspectHud"
         @open="openHud" @hero="id => carnet?.open('party',id)" />
@@ -1703,10 +1704,11 @@ function openHud(key:string){
       <p v-if="!realRun && connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
       <p v-else-if="!realRun">Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
     </header>
-    <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen" ref="surface" class="spatial-surface" :class="{ 'nv-focused': realRun && focusedSite }" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
+    <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen" ref="surface" class="spatial-surface" :data-renderer="unavailable ? 'accessible' : ready ? 'diorama' : 'loading'" :class="{ 'nv-focused': realRun && focusedSite }" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
       @keydown="key">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'La salle se dessine…' }}</p>
+      <p v-if="realRun && unavailable" class="spatial-cover">Scène 3D indisponible. Utilisez Observer pour choisir un repère ou les flèches pour marcher.</p>
       <template v-if="ready && broochStage">
         <template v-for="spot in interestIds" :key="spot">
           <button v-if="markerProjection?.[spot]" type="button" class="spatial-interest-marker" data-orbit-controls
@@ -1787,7 +1789,7 @@ function openHud(key:string){
         <SpatialPalaceLandmarkPanel v-if="palaceSite" :site="palaceSite" :in-range="palaceInRange" :can-act="canOrder" :error="palaceError"
           @close="palaceSelected = undefined" @approach="approachPalace" @inspect="inspectPalace" />
       </template>
-      <div class="spatial-orbit" data-orbit-controls aria-label="Caméra">
+      <div v-if="!unavailable" class="spatial-orbit" data-orbit-controls aria-label="Caméra">
         <button type="button" aria-label="Tourner à gauche" :disabled="!ready" @click="board?.turn(-1)">↶</button>
         <button type="button" aria-label="Recentrer la caméra" :disabled="!ready" @click="board?.preset('follow')">◎</button>
         <button type="button" aria-label="Tourner à droite" :disabled="!ready" @click="board?.turn(1)">↷</button>

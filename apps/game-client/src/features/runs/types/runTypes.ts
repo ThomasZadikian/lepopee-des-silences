@@ -33,27 +33,6 @@ export function isDeveloperRunMode(mode: RunDto['mode']): boolean {
 }
 
 
-export type NodeDto = {
-  id: string;
-  type: string;
-  row: number;
-  lane: number;
-  /** Legacy raw generation value used by non-combat event rewards. */
-  riskLevel: number;
-  rewardProfile: string;
-  parentNodeIds: string[];
-  state: string;
-  isBoss: boolean;
-  isInitial: boolean;
-  hasChosenEventOption: boolean;
-  /** Exit nodes only (type === 'Exit') — the catalog room this exit leads to. Null means the
-   * destination is only decided when the exit is confirmed (legacy content, no reachability
-   * graph at placement time). */
-  exitDestinationRoomKey?: string | null;
-  /** Exit nodes only — cached display name for exitDestinationRoomKey, "???" when unresolved. */
-  exitDestinationDisplayName?: string | null;
-};
-
 export type ActivePalaceLawDto = {
   lawId?: string;
   key: string;
@@ -102,12 +81,7 @@ export type RoomDto = {
   roomType: string;
   theme: string;
   state: string;
-  currentNodeDepth: number;
-  maxNodeDepth: number;
-  totalNodeCount: number;
   bossPreview: BossPreviewDto | null;
-  nodes: NodeDto[];
-  availableNodes: NodeDto[];
   activeClimate?: RoomClimateStateDto | null;
   climate?: RoomClimateStateDto | null;
     /** Catalog room this room was drawn from (e.g. "canon.room.mounkaanet"). Null = procedural. */

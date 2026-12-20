@@ -76,7 +76,7 @@ const sharedPalier = computed(() => roomVisual.value.combatBackdrop === 'palier'
 // The cast is shared by every stage; room keys select only the scenery.
 const illustratedRoom = true;
 const sharedIsland = computed(() => roomVisual.value.combatBackdrop === 'island');
-const stageDoors = computed(() => roomVisual.value.navigationDoors(props.room?.nodes ?? []));
+const stageDoors = computed(() => roomVisual.value.stageDoors);
 const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped']; sceneReady: []; scriptedDefeat: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLDivElement>();

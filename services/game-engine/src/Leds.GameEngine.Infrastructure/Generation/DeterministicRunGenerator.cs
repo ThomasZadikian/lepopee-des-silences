@@ -83,6 +83,13 @@ public sealed class DeterministicRunGenerator : IRunGenerator
             throw new ArgumentException("World key is required.", nameof(worldKey));
 
         var entry = await ResolveEntryAsync(worldKey, cancellationToken);
+        // The non-combat developer sandbox is a static test room, never a playable circuit.
+        if (worldKey.Equals("developer-island", StringComparison.OrdinalIgnoreCase))
+        {
+            var sandbox = Room.CreateSpatial(0, MapThemeToScaffold(entry.Theme), entry.Theme);
+            AttachCatalogRoom(sandbox, entry);
+            return sandbox;
+        }
         return await GenerateGraphRoomAsync(seed, 0, MapThemeToScaffold(entry.Theme),
             entry, cancellationToken);
     }

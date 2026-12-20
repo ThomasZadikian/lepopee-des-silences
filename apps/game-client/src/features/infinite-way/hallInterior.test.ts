@@ -43,7 +43,7 @@ describe('Hall intérieur', () => {
   });
 
   it('rotates the gallery doors toward the aisle without moving the stair-side one', () => {
-    const anchors = hallArchitectureDoors([]);
+    const anchors = hallArchitectureDoors();
     const art = createHallInterior(anchors);
     try {
       const door = (lane: number) => art.group.getObjectByName('hall-architecture-' + lane)!;

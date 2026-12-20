@@ -12,16 +12,7 @@ Les descriptions historiques des événements ci-dessous ne définissent plus le
 
 ## Île des développeurs
 
-La terrasse de l’Île est hors canon. Depuis le Hall d’une traversée normale, le bouton **Île des développeurs**, à côté de **DevTools**, apparaît seulement en exploration libre lorsque le client et le serveur de développement autorisent l’atelier et que le compte a le rôle Developer ou Administrator. Il ne consomme aucun nœud et ne fait avancer ni la salle ni la traversée.
-
-- L’atelier demande uniquement de configurer les adversaires. Au lancement, le moteur copie l’équipe courante : membres, registres, équipement porté, statistiques, talents, PV et mana, y compris les K.O. Les presets de héros ne s’appliquent pas à cette copie. L’atelier n’importe ni la Besace ni les lois et le climat du Hall.
-- L’essai utilise un identifiant distinct et ne rend ni récompense ni progression au compte ou à la traversée. **Retour au Hall** pendant l’essai ou à sa fin revient à la même traversée. Un nouvel essai relit l’équipe courante. L’accès serveur vérifie le rôle, la propriété et le point sûr.
-
-**Ancienne sandbox autonome.** Le parcours historique de test garde son mode distinct et n’est plus l’écran de départ. La terrasse est distincte du Hall. Elle conserve le même langage de perspective, de progression et de chemins, mais se reconnaît à ses arches de pierre claire au-dessus de la mer. Le décor est procédural et repris comme arène lors du combat de profil.
-
-- Nouveau parcours : cinq paliers jouables (6, 5, 3, 4 et 4 possibilités), puis une porte de retour vers la terrasse. Le premier palier propose Combat, Présence, Objet, Repos, Marchand et Souvenir. Les paliers suivants peuvent contenir des combats ordinaires. Le configurateur d’essai donne la rareté et le niveau de chaque ennemi.
-- Le Catalog lie les mannequins et la Gardienne du Phare à cette salle. Choisir la Présence permet de suivre le dialogue et de revenir sur le parcours. Le combat, les objets et le marchand passent par les résolveurs existants.
-- La traversée d’essai est distincte de la traversée du Palais. Un graphe déjà enregistré ne change pas quand le Catalog ou la topologie est mis à jour. Pour voir le nouveau circuit depuis une ancienne sandbox, utiliser **Réinitialiser** sur l’Île après confirmation. Ce bouton ne réinitialise pas la traversée normale. Sauvegarder et quitter la terrasse ramène à l’Île ; le bouton **Reprendre** du Seuil reste dédié à la traversée normale.
+Les essais de combat utilisent une copie de l’équipe, hors progression. Aucun déplacement dans la traversée réelle ne résulte d’une commande de l’atelier. L’identifiant d’un combat ou d’un emplacement de test ne peut pas servir de commande de marche.
 
 ## Vérification fonctionnelle
 
@@ -78,9 +69,9 @@ Le champ facultatif RunDto.ambience contient version, theme, name, intensity, no
 
 ### Écho en exploration libre
 
-Le Hall et le Palier spatiaux utilisent les mêmes récits, décisions et souvenirs que le parcours à nœuds. Les conditions « première étape » et « deuxième étape » correspondent ici à une puis deux **inspections distinctes** dans la salle courante. Il faut s’arrêter à portée du repère, avec une ligne de vue : marcher, combattre, ramasser une cache ou recharger ne comptent pas. Les inspections du Hall restent enregistrées mais ne comptent pas au Palier. Les choix narratifs se font dans L’Écho, à l’arrêt, sans obligation de parler à un personnage placé dans le décor. Aucun de ces choix ne bloque l’accès au Palier. Les habitants d’ambiance ne constituent pas une génération de PNJ interactifs.
+Le Hall et le Palier partagent les récits, décisions et souvenirs de la traversée. Les conditions « première étape » et « deuxième étape » correspondent ici à une puis deux **inspections distinctes** dans la salle courante. Il faut s’arrêter à portée du repère, avec une ligne de vue : marcher, combattre, ramasser une cache ou recharger ne comptent pas. Les inspections du Hall restent enregistrées mais ne comptent pas au Palier. Les choix narratifs se font dans L’Écho, à l’arrêt, sans obligation de parler à un personnage placé dans le décor. Aucun de ces choix ne bloque l’accès au Palier. Les habitants d’ambiance ne constituent pas une génération de PNJ interactifs.
 
-Pour une traversée spatiale activée, utiliser `GET /api/v2/runs/{runId}/rooms/{roomId}/spatial/palace` et ses opérations `POST /discoveries` et `POST /choices`. La lecture ne modifie rien. Les deux écritures exigent `requestId`, `expectedRunRevision`, `expectedMovementRevision` et `expectedGeometryRevision` ; l’inspection ajoute `landmark` (`First` ou `Second`) et le choix ajoute `offerId` et `choiceId`. Un rejeu exact restitue la projection courante sans réappliquer l’action. La route ancienne reste réservée au parcours à nœuds.
+Utiliser `GET /api/v2/runs/{runId}/rooms/{roomId}/spatial/palace` et ses opérations `POST /discoveries` et `POST /choices`. La lecture ne modifie rien. Les deux écritures exigent `requestId`, `expectedRunRevision`, `expectedMovementRevision` et `expectedGeometryRevision` ; l’inspection ajoute `landmark` (`First` ou `Second`) et le choix ajoute `offerId` et `choiceId`. Un rejeu exact restitue la projection courante sans réappliquer l’action. La route ancienne reste réservée au parcours à nœuds.
 
 ### Intégration visuelle
 
