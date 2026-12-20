@@ -6,9 +6,9 @@ defineProps<{ motion: boolean }>()
 // Full-body portraits from the same registry as the turn cards, not new character art.
 const travellers = [
   { key: 'porteur', label: 'Le Porteur', x: 161, y: 270, flip: 1, width: 106, height: 231, delay: '-6s' },
-  { key: 'mina', label: 'Mina', x: 273, y: 239, flip: 1, width: 157, height: 190, delay: '-.8s' },
-  { key: 'thomas', label: 'Thomas', x: 489, y: 240, flip: -1, width: 139, height: 206, delay: '-2.7s' },
-  { key: 'mane-canon', label: 'Mané', x: 605, y: 269, flip: -1, width: 146, height: 217, delay: '-4.6s' },
+  { key: 'mina', label: 'Mina Rastre', x: 273, y: 239, flip: 1, width: 157, height: 190, delay: '-.8s' },
+  { key: 'thomas', label: 'Satyr Rastre', x: 489, y: 240, flip: -1, width: 139, height: 206, delay: '-2.7s' },
+  { key: 'mane-canon', label: 'Hizumi Mastore', x: 605, y: 269, flip: -1, width: 146, height: 217, delay: '-4.6s' },
 ].map(person => ({ ...person, portrait: heroPortrait(person.key)?.figure }))
 const embers = [17, 26, 31, 35, 40, 45, 50, 59, 62, 67, 73]
 </script>

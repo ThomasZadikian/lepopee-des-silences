@@ -80,8 +80,8 @@ describe('CharacterSelectionPage', () => {
 
     expect(api.getAccount).toHaveBeenCalledWith('access-token');
     expect(api.createCharacter).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain('Aster');
-    expect(wrapper.text()).toContain('Nox');
+    expect(wrapper.text()).toContain('Aster Hisore');
+    expect(wrapper.text()).toContain('Nox Hisore');
     expect(wrapper.text()).toContain('Créer un nouveau personnage');
     expect(wrapper.find('form').exists()).toBe(false);
 

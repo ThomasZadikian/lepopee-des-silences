@@ -59,6 +59,7 @@ partie de ce premier passage jouable.
 
 ## Accueil Nocturne IV
 
-- L’écran titre reprend le diorama et les lavis de la maquette Nocturne IV. **Découvrir Le Palais** permet de reprendre ou de lancer une traversée normale, le temps de préparer le prologue. **Infinity Way** est visible mais en construction.
+- L’écran titre reprend la façade originale de la cinématique d’arrivée au Palais et les lavis Nocturne IV. Le titre officiel s’affiche sans sous-titre. **Découvrir Le Palais** permet de reprendre ou de lancer une traversée normale, le temps de préparer le prologue. **Infinity Way** est visible mais en construction.
 - Changer de menu n’altère aucune sauvegarde. La confirmation d’abandon et la cinématique d’ouverture sont conservées.
 - **Noctis Memoria** accompagne l’accueil en boucle, à faible volume, avec un bouton pour la couper. Sa partition est rangée dans le dossier `Partition`.
+- Les noms affichés des protagonistes deviennent **Hizumi Mastore**, **Satyr Rastre** et **Mina Rastre**. Le Porteur conserve le prénom choisi et porte le nom **Hisore**.

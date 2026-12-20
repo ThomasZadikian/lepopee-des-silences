@@ -15,15 +15,15 @@ test('title separates modes and preserves a saved traversal', async ({ page }) =
   });
 
   await page.goto('/palais');
-  const accueil = page.getByRole('heading', { name: 'Le Tome des Silences' });
+  const accueil = page.getByRole('heading', { name: 'Le tome des silences - Infinite way' });
   await expect(accueil).toBeVisible();
-  await expect(page.locator('.threshold-screen')).toHaveCSS('background-image', /nocturne-night/);
-  await expect(page.getByRole('button', { name: 'Infinity Way' })).toBeDisabled();
-  await expect(page.getByText('En construction.')).toBeVisible();
+  await expect(page.locator('.threshold-screen')).toHaveCSS('background-image', /palace-arrival/);
+  await expect(page.getByRole('button', { name: 'Infinity Way En construction' })).toBeDisabled();
+  await expect(page.getByText('En construction', { exact: true })).toBeVisible();
   const mode = page.getByRole('button', { name: 'Découvrir Le Palais', exact: true });
   await mode.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Découvrir Le Palais' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Le tome des silences - Infinite way' })).toBeFocused();
   const resume = page.getByRole('button', { name: 'Reprendre la traversée' });
   await expect(resume).toBeEnabled();
 
@@ -73,7 +73,7 @@ test('Noctis Memoria loops, survives menu navigation and remembers silence', asy
 
   const firstPlayer = await audio.elementHandle();
   await page.getByRole('button', { name: 'Découvrir Le Palais', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Découvrir Le Palais' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Le tome des silences - Infinite way' })).toBeVisible();
   expect(await firstPlayer.evaluate(element => element.isConnected && !element.paused)).toBe(true);
   await audio.evaluate(element => { element.currentTime = element.duration - 0.25; });
   await expect.poll(() => audio.evaluate(element => element.currentTime)).toBeLessThan(3);

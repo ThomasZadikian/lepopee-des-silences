@@ -183,7 +183,7 @@ public sealed class ChangeRunTalentsTests
             false, false, false, 0, false, 0, false, false, false, false, false, false, false, null),
             restored.CurrentRoom, node.Id, restored, DateTime.UtcNow);
         restored.StartTacticalCombat(battle);
-        var opening = TacticalCombatRuntimeDto.FromDomain(battle).Allies.Single(ally => ally.Combatant.DisplayName == hero.DisplayName);
+        var opening = TacticalCombatRuntimeDto.FromDomain(battle).Allies.Single(ally => ally.Combatant.Id == heroActor.Id.Value);
         opening.Level.Should().Be(level);
         opening.TalentStatBonusPercent.Should().Be(bonus);
         opening.Combatant.MaxVitality.Should().Be(maxVitality);
@@ -254,18 +254,18 @@ public sealed class ChangeRunTalentsTests
             restored.CurrentRoom, node.Id, restored, DateTime.UtcNow);
         restored.StartTacticalCombat(battle);
         var dto = TacticalCombatRuntimeDto.FromDomain(battle);
-        var combatMane = dto.Allies.Single(member => member.Combatant.DisplayName == "Mané");
+        var combatMane = dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.mane");
         combatMane.Level.Should().Be(7);
         combatMane.TalentStatBonusPercent.Should().Be(60);
         combatMane.Combatant.Skills.Select(skill => skill.DisplayName).Should().BeEquivalentTo("Compassion", "Vengeance", "Jugement");
         combatMane.BasicAttack!.Category.Should().Be("Magic");
-        var combatMina = dto.Allies.Single(member => member.Combatant.DisplayName == "Mina");
+        var combatMina = dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.mina");
         combatMina.BasicAttack!.Category.Should().Be("Magic");
         combatMina.Combatant.Skills.Should().ContainSingle(skill => skill.Key == MinaCombatKit.StandProud)
             .Which.Category.Should().Be("Magic");
-        dto.Allies.Single(member => member.Combatant.DisplayName == "Thomas").Combatant.Skills
+        dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.thomas").Combatant.Skills
             .Should().ContainSingle(skill => skill.Key == ThomasTalents.Analyst);
-        var combatPorteur = dto.Allies.Single(member => member.Combatant.DisplayName == "Le Porteur");
+        var combatPorteur = dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.player.self");
         combatPorteur.Level.Should().Be(1);
         // Contre-garde is a dedicated action, not part of the list of combat skills.
         dto.CounterGuard.Should().NotBeNull();

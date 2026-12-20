@@ -10,11 +10,13 @@ Le décor reste visible en exploration. Les portraits, la pièce, son humeur, l�
 
 ## Avant la traversée
 
-L’accueil **Le Tome des Silences** reprend le fond Nuit et le lavis de la maquette Nocturne IV. **Découvrir Le Palais** donne accès aux actions de création et de reprise d’une traversée normale tant que le prologue du mode Scénario n’est pas raccordé. **Infinity Way** est désactivé et marqué « En construction ». Ouvrir le sous-menu ou revenir à l’accueil ne crée, ne charge ni n’abandonne une traversée. Le choix du personnage, l’aide et la session restent accessibles. Aucun contrat moteur ni type de sauvegarde ne change.
+L’accueil **Le tome des silences - Infinite way** reprend les lavis Nocturne IV sur la façade originale de la cinématique d’arrivée, avant composition des personnages. Les écrans d’accueil et de traversée partagent le titre officiel sans sous-titres de présentation. **Découvrir Le Palais** donne accès aux actions de création et de reprise d’une traversée normale tant que le prologue du mode Scénario n’est pas raccordé. **Infinity Way** est désactivé et marqué « En construction ». Ouvrir le sous-menu ou revenir à l’accueil ne crée, ne charge ni n’abandonne une traversée. Le choix du personnage, l’aide et la session restent accessibles. Aucun contrat moteur ni type de sauvegarde ne change.
 
 **Noctis Memoria** tourne en boucle à faible volume sur l’accueil et son sous-menu. Un bouton Musique permet de lancer la lecture si le navigateur bloque le démarrage automatique, ou de la couper. La préférence est enregistrée localement. Le thème s’arrête avant la cinématique d’ouverture et à la sortie du menu. Voir la [partition](../../Partition/README.md).
 
 Le choix et la création du Porteur, le Seuil, sa confirmation de remplacement de traversée et les pages de préparation du personnage reprennent la palette Nocturne des menus en jeu. Le Seuil distingue clairement l’action disponible : démarrer sans traversée ouverte, ou reprendre quand une sauvegarde est disponible. L’habillage ne remplace ni les règles de compte, ni la confirmation avant abandon, ni la cinématique d’ouverture. Les écrans d’authentification ne font pas partie de cette passe.
+
+Le titre du Porteur reste celui de sa classe. À l’affichage, il porte le prénom choisi par le joueur suivi de **Hisore**. Les trois autres protagonistes sont **Hizumi Mastore**, **Satyr Rastre** et **Mina Rastre**. La sélection, le groupe, les portraits de dialogue et les fiches de combat conservent leurs identifiants historiques ; les sauvegardes et les règles de départage ne sont pas modifiées.
 
 ## Parcours et hiérarchie des menus
 

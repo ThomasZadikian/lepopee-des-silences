@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+
+import { GAME_TITLE } from '../shared/config/branding';
 import { useRouter } from 'vue-router';
 
 import TitleMusic from '../shared/components/TitleMusic.vue';
@@ -51,7 +53,7 @@ const showConfirm = ref(false);
 const isTransitioning = ref(false);
 const transitionLabel = ref('');
 const openingRunId = ref<string | null>(null);
-providePalaceDialogueHistory(openingRunId);
+providePalaceDialogueHistory(openingRunId, computed(() => runStore.currentRun?.party?.members[0]?.displayName));
 let active = true;
 onBeforeUnmount(() => { active = false; });
 function startTransition(label: string) {
@@ -143,8 +145,7 @@ async function confirmAbandon() {
 
     <div class="threshold-content">
       <template v-if="!showingTraversal">
-        <p class="threshold-kicker"><span aria-hidden="true">✦</span> Infinite Way</p>
-        <h1 class="threshold-title">Le Tome des Silences</h1>
+        <h1 class="threshold-title">{{ GAME_TITLE }}</h1>
         <div class="threshold-title-rule" aria-hidden="true" />
 
         <div class="title-modes" role="group" aria-label="Modes de jeu">
@@ -152,13 +153,11 @@ async function confirmAbandon() {
             <button ref="discoverEntry" type="button" class="title-command title-command--primary" data-mode-discover @click="chooseDiscovery">
               <span aria-hidden="true">✦</span> Découvrir Le Palais
             </button>
-            <p>Commencer ou retrouver une traversée.</p>
           </div>
           <div class="title-mode">
-            <button type="button" class="title-command" data-mode-infinity disabled aria-describedby="infinity-status">
-              <span aria-hidden="true">◇</span> Infinity Way
+            <button type="button" class="title-command" data-mode-infinity disabled>
+              <span aria-hidden="true">◇</span> Infinity Way <small class="title-mode-status">En construction</small>
             </button>
-            <p id="infinity-status"><span>En construction.</span></p>
           </div>
         </div>
 
@@ -172,8 +171,7 @@ async function confirmAbandon() {
         <button type="button" class="title-back" data-mode-back :disabled="isTransitioning" @click="returnToTitle">
           <span aria-hidden="true">‹</span> Retour à l’accueil
         </button>
-        <p class="threshold-kicker"><span aria-hidden="true">✦</span> Le Palais</p>
-        <h1 ref="title" class="threshold-title" tabindex="-1">Découvrir Le Palais</h1>
+        <h1 ref="title" class="threshold-title" tabindex="-1">{{ GAME_TITLE }}</h1>
         <div class="threshold-title-rule" aria-hidden="true" />
 
         <p v-if="availability && !traversalsEnabled" role="status" class="threshold-info">
@@ -204,7 +202,6 @@ async function confirmAbandon() {
           </button>
         </div>
 
-        <p v-if="traversalsEnabled" class="threshold-info">Exploration libre · Hall et Palier</p>
         <p v-if="traversalsEnabled && resumableRun" class="threshold-info">
           Semence {{ resumableRun.seed }} · Salle {{ resumableRun.currentRoomNumber }}
         </p>
@@ -257,8 +254,8 @@ async function confirmAbandon() {
   min-height: 100dvh;
   color: var(--ink);
   font-family: var(--font);
-  background: linear-gradient(90deg, #090813 0%, #090813ee 30%, #09081368 64%, #09081312 100%),
-    url('../assets/palace-title/nocturne-night.webp') center / cover no-repeat var(--void);
+  background: linear-gradient(90deg, #090813ed 0%, #090813c9 32%, #09081319 65%, #09081308 100%),
+    url('../assets/palace-title/palace-arrival.webp') center 43% / cover no-repeat var(--void);
 }
 
 .title-masthead {
@@ -271,8 +268,7 @@ async function confirmAbandon() {
   font: .9rem Georgia, serif;
   letter-spacing: .08em;
 }
-.title-masthead > span > span,
-.threshold-kicker > span { margin-right: .55em; }
+.title-masthead > span > span { margin-right: .55em; }
 
 .threshold-content {
   box-sizing: border-box;
@@ -282,18 +278,11 @@ async function confirmAbandon() {
   animation: title-reveal 320ms ease-out;
 }
 
-.threshold-kicker {
-  margin: 0 0 .75rem;
-  color: var(--gold-hi);
-  font: 600 .72rem var(--font);
-  text-transform: uppercase;
-  letter-spacing: .25em;
-}
-
 .threshold-content .threshold-title {
-  max-width: 7em;
+  max-width: min(9em, 61vw);
+  text-wrap: balance;
   margin: 0;
-  font: italic 400 clamp(2.8rem, 5.3vw, 6rem)/1.02 Georgia, serif;
+  font: italic 400 clamp(2.4rem, 5vw, 5.4rem)/1.02 Georgia, serif;
   letter-spacing: -.035em;
 }
 .threshold-title:focus { outline: none; }
@@ -307,14 +296,13 @@ async function confirmAbandon() {
 }
 
 .title-modes { display: grid; width: fit-content; gap: .75rem; }
-.title-mode p,
 .threshold-info {
   margin: .2rem .75rem .45rem;
   color: var(--ink-3);
   font-size: .88rem;
   text-shadow: 0 1px 5px #090813;
 }
-.title-mode p span { color: var(--gold-hi); }
+.title-mode-status { color: var(--gold-hi); font: .78rem var(--font); margin-left: .5em; }
 
 .threshold-links,
 .title-utilities { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .8rem; }
@@ -460,6 +448,10 @@ async function confirmAbandon() {
 .threshold-flood-leave-active { transition: opacity .3s ease; }
 .threshold-flood-enter-from,
 .threshold-flood-leave-to { opacity: 0; }
+
+@media (max-width: 620px) {
+  .threshold-content .threshold-title { max-width: 92%; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .threshold-content { animation: none; }

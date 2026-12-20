@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { revealDialogueText, useDialogueMotion } from './dialogueReveal';
 import DialogueHistoryButton from './DialogueHistoryButton.vue';
+import { usePalaceDialogueHistory } from './dialogueHistory';
 import { palaceDialoguePortraits, palaceExpressionSources, palaceSpeakerName, type PalaceDialogueLine } from './palaceDialogue';
 import { preloadDialogueExpressions } from './dialoguePortraitPreload';
 
@@ -24,6 +25,7 @@ const props = withDefaults(defineProps<{
   portraitPresented?: boolean;
 }>(), { advanceable: true, advanceLabel: 'Continuer', disabled: false, reveal: true, motion: undefined });
 
+const history = usePalaceDialogueHistory();
 const emit = defineEmits<{ advance: [] }>();
 const failedSources = ref<string[]>([]);
 const portrait = computed(() => props.portraitPresented ? undefined
@@ -78,7 +80,7 @@ function markPortraitFailed(event: Event) {
 <template>
   <div class="palace-echo" :class="{ 'palace-echo--compact': compact, 'palace-echo--portrait': portrait, 'palace-echo--expression': paintedPortrait }">
     <div v-if="previousLine" class="palace-echo__previous" data-dialogue-previous>
-      <span>{{ palaceSpeakerName(previousLine) }}</span>
+      <span>{{ palaceSpeakerName(previousLine, history?.porteurName?.value) }}</span>
       <p>{{ previousLine.text }}</p>
     </div>
 
@@ -89,7 +91,7 @@ function markPortraitFailed(event: Event) {
     <section class="palace-echo__active" data-dialogue-active>
       <div aria-live="polite" aria-atomic="true">
         <p class="palace-echo__speaker">
-          {{ palaceSpeakerName(line) }}
+          {{ palaceSpeakerName(line, history?.porteurName?.value) }}
           <span v-if="line.kind === 'thought'" class="palace-echo__kind">Pensée intérieure</span>
         </p>
         <p v-if="spoken !== undefined" class="palace-echo__spoken" data-dialogue-spoken>{{ spoken }}</p>

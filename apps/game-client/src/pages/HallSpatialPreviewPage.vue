@@ -86,7 +86,7 @@ const connected = realRun || query.get('serveur') === '1';
 const server = connected ? createHallSpatialPreviewApi(runId) : undefined;
 const projection = ref<HallSpatialPreviewView>();
 const actualRun = ref<HallSpatialRunInfo>();
-providePalaceDialogueHistory(computed(() => actualRun.value?.id ?? null));
+providePalaceDialogueHistory(computed(() => actualRun.value?.id ?? null), computed(() => actualRun.value?.party[0]?.displayName));
 const rest = ref<HallSpatialRestSite>();
 const restProjection = ref<DioramaProjection['spatialRest']>();
 const restSelected = ref(false);
@@ -303,8 +303,8 @@ const previewParty = createHallSpatialParty(entry, () => {
   message.value = activeLabel.value ? `Arrivée : ${activeLabel.value}.` : 'Arrivée au point choisi.';
 });
 const demoParty: readonly RunPartyMemberDto[] = ([
-  ['character.player.self', 'Le Porteur'], ['character.mina', 'Mina'],
-  ['character.thomas', 'Thomas'], ['character.mane', 'Mané'],
+  ['character.player.self', 'Le Porteur'], ['character.mina', 'Mina Rastre'],
+  ['character.thomas', 'Satyr Rastre'], ['character.mane', 'Hizumi Mastore'],
 ] as const).map(([definitionKey, displayName]) => ({
   id: definitionKey, definitionKey, displayName,
   maxVitality: 1, currentVitality: 1, guard: 0, mana: 0, charge: 0,

@@ -56,7 +56,7 @@ if (runId) watch(runId, () => { if (expanded.value) close(); });
               <li v-for="(line, number) in scene.lines" :key="number" :class="{ 'is-thought': line.kind === 'thought' }">
                 <DialogueHistoryPortrait :line="line" />
                 <div>
-                  <strong>{{ palaceSpeakerName(line) }}</strong>
+                  <strong>{{ palaceSpeakerName(line, history?.porteurName?.value) }}</strong>
                   <small v-if="line.kind === 'thought'">Pensée intérieure</small>
                   <p>{{ line.text }}</p>
                 </div>

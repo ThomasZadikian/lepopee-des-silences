@@ -10,7 +10,7 @@ vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvail
 const router = { push: vi.fn() };
 const runStore: {
   resumableRun: { id: string; seed: string; currentRoomNumber: number; status: string } | null;
-  currentRun: { id: string; explorationMode?: 'legacyNode' | 'spatial'; currentRoom?: { catalogRoomKey: string } } | null;
+  currentRun: { id: string; explorationMode?: 'legacyNode' | 'spatial'; currentRoom?: { catalogRoomKey: string }; party?: { members: { displayName: string }[] } } | null;
   isLoading: boolean;
   isLoadingResumableRun: boolean;
   error: string | null;
@@ -40,7 +40,7 @@ vi.mock('../features/runs/stores/runStore', () => ({
   useRunStore: () => runStore,
 }));
 
-async function finishPalaceOpening(mode: 'movie' | 'error') {
+async function finishPalaceOpening(mode: 'movie' | 'error', porteurName = 'Le Porteur') {
   const film = document.body.querySelector('video')!;
   if (mode === 'movie') {
     film.currentTime = 8;
@@ -49,7 +49,7 @@ async function finishPalaceOpening(mode: 'movie' | 'error') {
   await flushPromises();
 
   expect(document.body.querySelector('[data-dialogue-previous]')).toBeNull();
-  for (const speaker of ['Mina', 'Thomas', 'Mané', 'Le Porteur']) {
+  for (const speaker of ['Mina Rastre', 'Satyr Rastre', 'Hizumi Mastore', porteurName]) {
     const active = document.body.querySelector('[data-dialogue-active]');
     expect(active?.textContent).toContain(speaker);
     expect(active?.textContent).toContain('PLACEHOLDER');
@@ -94,6 +94,9 @@ describe('ThresholdPage tactical-only flow', () => {
   });
 
   it('starts a run directly (no resumable run) without an ATB choice', async () => {
+    runStore.startRun.mockImplementationOnce(async () => {
+      runStore.currentRun = { id: 'run-tactical', party: { members: [{ displayName: 'Elyas' }] } };
+    });
     const wrapper = mount(ThresholdPage, { attachTo: document.body });
     await flushPromises();
     await wrapper.get('[data-mode-discover]').trigger('click');
@@ -108,7 +111,7 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(vi.mocked(HTMLMediaElement.prototype.pause).mock.contexts).toContain(wrapper.get('audio').element);
     expect(document.body.querySelector('video')?.getAttribute('src')).toContain('palace-opening.mp4');
     expect(router.push).not.toHaveBeenCalled();
-    await finishPalaceOpening('movie');
+    await finishPalaceOpening('movie', 'Elyas Hisore');
     expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
   });
 
@@ -118,7 +121,7 @@ describe('ThresholdPage tactical-only flow', () => {
     await flushPromises();
 
     await view.get('[data-mode-discover]').trigger('click');
-    expect(view.text()).toContain('Exploration libre · Hall et Palier');
+    expect(view.text()).not.toContain('Exploration libre · Hall et Palier');
     expect(view.find('.portal-preparation').exists()).toBe(false);
     await view.findAll('.threshold-link')[1].trigger('click');
     await flushPromises();
@@ -182,20 +185,21 @@ describe('ThresholdPage tactical-only flow', () => {
 
   it('opens on the Nocturne title and enters the current run through Découvrir Le Palais', async () => {
     const view = mount(ThresholdPage, { attachTo: document.body });
-    expect(view.get('h1').text()).toBe('Le Tome des Silences');
+    expect(view.get('h1').text()).toBe('Le tome des silences - Infinite way');
     expect(view.get<HTMLButtonElement>('[data-mode-infinity]').element.disabled).toBe(true);
     expect(view.text()).toContain('En construction');
+    expect(view.text()).not.toContain('Commencer ou retrouver une traversée.');
     expect(view.find('.threshold-link').exists()).toBe(false);
 
     await view.get('[data-mode-discover]').trigger('click');
-    expect(view.get('h1').text()).toBe('Découvrir Le Palais');
+    expect(view.get('h1').text()).toBe('Le tome des silences - Infinite way');
     expect(document.activeElement).toBe(view.get('h1').element);
     expect(view.findAll('.threshold-link').map(button => button.get('.threshold-link__label').text())).toEqual([
       'Reprendre la traversée', 'Nouvelle traversée',
     ]);
 
     await view.get('[data-mode-back]').trigger('click');
-    expect(view.get('h1').text()).toBe('Le Tome des Silences');
+    expect(view.get('h1').text()).toBe('Le tome des silences - Infinite way');
     expect(document.activeElement).toBe(view.get('[data-mode-discover]').element);
     expect(runStore.startRun).not.toHaveBeenCalled();
     expect(runStore.loadRun).not.toHaveBeenCalled();

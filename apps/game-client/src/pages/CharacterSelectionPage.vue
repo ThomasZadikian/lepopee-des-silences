@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import AccountAccessShell from '../features/account/components/AccountAccessShell.vue';
 import { getAccessToken } from '../features/account/authSession';
 import { selectCharacter } from '../features/account/selectedCharacter';
+import { palaceHeroName } from '../shared/config/palaceHeroNames';
 import { playerApi, type AccountCharacterResponse } from '../shared/api/playerApi';
 
 const router = useRouter();
@@ -134,7 +135,7 @@ function archetypeName(character: AccountCharacterResponse): string {
         >
           <span class="character-card__glyph">◇</span>
           <span class="character-card__identity">
-            <strong>{{ character.displayName }}</strong>
+            <strong>{{ palaceHeroName(character.definitionKey || character.archetypeKey || '', character.displayName) }}</strong>
             <span>{{ archetypeName(character) }}</span>
           </span>
           <span class="character-card__action">Jouer</span>
@@ -144,7 +145,7 @@ function archetypeName(character: AccountCharacterResponse): string {
 
     <form v-else class="character-selection" @submit.prevent="continueToPalace">
       <label class="character-name">
-        <span class="character-name__label">Nom du personnage</span>
+        <span class="character-name__label">Prénom du personnage</span>
         <input v-model="characterName" class="character-name__input" maxlength="40" autocomplete="off" placeholder="Nommer votre personnage" />
       </label>
 

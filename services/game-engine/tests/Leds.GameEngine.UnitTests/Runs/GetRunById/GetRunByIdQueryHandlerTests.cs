@@ -66,7 +66,7 @@ public sealed class GetRunByIdQueryHandlerTests
         response.Run.Party!.Members.Should().HaveCount(1);
 
         var member = response.Run.Party.Members.First();
-        member.DisplayName.Should().Be("Le Porteur");
+        member.DisplayName.Should().Be("Le Porteur Hisore");
         member.DefinitionKey.Should().Be("character.player.self");
         member.MaxVitality.Should().Be(100);
         member.CurrentVitality.Should().BeGreaterThan(0);
