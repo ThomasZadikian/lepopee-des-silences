@@ -10,7 +10,7 @@ Le clic au sol demande un trajet vers une cellule. Le serveur vérifie la géom�
 
 ### Marche libre et patrouilles
 
-Le Hall et le Palier conservent leurs masques de 96 × 80 cellules et leurs coordonnées de sauvegarde. La propriété `worldScale` donne la distance de jeu par unité de décor. Les rectangles de référence mesurent 36 × 30 et 32 × 26,67 unités, avant retrait des zones bloquées. Une unité vaut deux pas. Le moteur divise la vitesse de base de trois unités par seconde par cette échelle. Courir multiplie la vitesse par 1,65 sans modifier le risque par mètre. Les diagonales comptent selon leur longueur.
+Le Hall et le Palier conservent leurs masques de 96 × 80 cellules et leurs coordonnées de sauvegarde. La propriété `worldScale` donne la distance de jeu par unité de décor. Les rectangles de référence mesurent 36 × 30 et 32 × 26,67 unités, avant retrait des zones bloquées. Une unité vaut deux pas. Le déplacement conserve trois unités de décor par seconde. L’échelle module le décompte des pas exposés. Courir multiplie la vitesse par 1,65 sans modifier le risque par mètre. Les diagonales comptent selon leur longueur.
 
 La session spatiale conserve le quota, le seuil courant, le nombre de rencontres engagées et la distance déjà acquise avant le trajet. Le serveur compte uniquement les cellules atteintes en cas d’arrêt ou de changement de cap. La graine détermine l’humeur. L’identifiant de salle et le numéro de la patrouille déterminent le tirage reproductible. Les plafonds sont de trois à cinq patrouilles dans le Hall et de deux à quatre au Palier.
 
@@ -26,13 +26,13 @@ La session spatiale conserve le quota, le seuil courant, le nombre de rencontres
 | Fête | 35–75 |
 | Mélancolique | 35–80 |
 
-L’entrée est protégée dans un rayon de 1,6 unité de décor. Les abords du marchand, du feu, du registre, du poste, de la porte, de la servante et du Veilleur sont protégés jusqu’à leur portée augmentée de 0,35 unité. Une zone protégée suspend le décompte. Attendre et tourner la caméra sont gratuits.
+L’entrée est protégée dans un rayon de 1,6 unité de décor. Les abords du marchand, du feu, de la porte, de la servante et du Veilleur sont protégés jusqu’à leur portée augmentée de 0,35 unité. Une zone protégée suspend le décompte. Attendre et tourner la caméra sont gratuits.
 
 Le serveur tronque le chemin sur la première cellule exposée atteignant le seuil. À l’arrivée, `ambush` impose la rencontre, y compris après reconnexion. La transaction d’ouverture consomme une seule patrouille et stabilise la position. La voie de combat ordinaire existante sélectionne le site côté serveur. Les reçus du Veilleur, des patrouilles et du duel restent distincts. Les objets excédentaires sont regroupés près du Veilleur dans le Hall et à l’entrée du Palier.
 
 ### Autorisation du Hall
 
-Le registre reste disponible. La graine retient également deux pistes parmi l’aide à la servante, la découverte de deux repères et la victoire sur le Veilleur. Une preuve valide autorise une présentation directe au poste. Le joueur doit toujours franchir le seuil et affronter Him’Lit.
+Le groupe rejoint directement la porte du Palier. Le serveur vérifie la portée, la ligne de vue, la disponibilité du Palier et les révisions. Le duel contre Him’Lit reste obligatoire. Aucune signature, preuve ni présentation ne conditionne le duel ou la sortie. Les anciens reçus restent lisibles.
 
 Pour ajouter une salle, fournir sa géométrie versionnée, ses ancres, ses zones protégées, son quota, sa composition de combat au Catalogue et son lieu de récupération du butin. Tester la reprise pendant la marche, à l’interception et après le combat. Une nouvelle géométrie incompatible exige une stratégie de reprise.
 
@@ -97,9 +97,9 @@ Le champ facultatif RunDto.ambience contient version, theme, name, intensity, no
 
 ### Écho en exploration libre
 
-Le Hall et le Palier partagent les récits, décisions et souvenirs de la traversée. Les conditions « première étape » et « deuxième étape » correspondent ici à une puis deux **inspections distinctes** dans la salle courante. Il faut s’arrêter à portée du repère, avec une ligne de vue : marcher, combattre, ramasser une cache ou recharger ne comptent pas. Les inspections du Hall restent enregistrées mais ne comptent pas au Palier. Les choix narratifs se font dans L’Écho, à l’arrêt, sans obligation de parler à un personnage placé dans le décor. Aucun de ces choix ne bloque l’accès au Palier. Les habitants d’ambiance ne constituent pas une génération de PNJ interactifs.
+Le Hall et le Palier ont chacun deux conversations d’ambiance. En passant à proximité d’un habitant, le joueur entend une courte réplique adaptée à l’humeur. La bulle laisse la marche et la caméra libres. À l’arrivée, le serveur valide la proximité et la ligne de vue sur les cellules du trajet achevé. Il comptabilise chaque conversation une fois dans la salle. Les décisions restent explicites dans l’Écho et conservent leurs effets et souvenirs. Les conversations sont facultatives.
 
-Utiliser `GET /api/v2/runs/{runId}/rooms/{roomId}/spatial/palace` et ses opérations `POST /discoveries` et `POST /choices`. La lecture ne modifie rien. Les deux écritures exigent `requestId`, `expectedRunRevision`, `expectedMovementRevision` et `expectedGeometryRevision` ; l’inspection ajoute `landmark` (`First` ou `Second`) et le choix ajoute `offerId` et `choiceId`. Un rejeu exact restitue la projection courante sans réappliquer l’action. La route ancienne reste réservée au parcours à nœuds.
+Utiliser `GET /api/v2/runs/{runId}/rooms/{roomId}/spatial/palace` et ses opérations `POST /discoveries` et `POST /choices`. La lecture ne modifie rien. Les deux écritures exigent `requestId`, `expectedRunRevision`, `expectedMovementRevision` et `expectedGeometryRevision` ; la conversation ajoute `landmark` (`First` ou `Second`) et le choix ajoute `offerId` et `choiceId`. Un rejeu exact restitue la projection courante sans réappliquer l’action. La route ancienne reste réservée au parcours à nœuds.
 
 ### Intégration visuelle
 

@@ -96,7 +96,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     return obj
   }
   let tempo = 1, subdued = false
-  function update(view: PalaceView | null | undefined, reserved: Point[]) {
+  function update(view: PalaceView | null | undefined, reserved: Point[], voices: readonly {id:string;point:Point}[] = []) {
     protectedPoints = reserved.map(p => new Vector3(p.x, y + .55, p.z))
     if (!view || view.version !== 2 || !Object.hasOwn(occupation,view.theme)) { dispose(); return }
     const {theme, intensity} = view
@@ -115,10 +115,16 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     const opposite = route === right ? left : right
     // Greetings and visions affect the clock only. Keep the existing GPU resources.
     const props = ['lily','butler'].filter(id => view.traces?.includes(id))
-    const key = JSON.stringify([theme,intensity,route,opposite,props,reserved.map(r=>[r.x,r.z])])
+    const key = JSON.stringify([theme,intensity,route,opposite,props,voices,reserved.map(r=>[r.x,r.z])])
     if (signature === key) return
     dispose()
     signature = key
+    for (const {id,point} of voices) {
+      const first = id === 'First'
+      const sheet = mobile(first ? 'domestique' : 'messager') ?? people
+      const speaker = card(texture(sheet,first ? 4 : 8),point.x,point.z-.48,1.58)
+      scenePresence.add(speaker)
+    }
     if (index>=0) walls = hangings(scene,palier ? 6 : 7.08,index,intensity,redraw)
     const safe = (x:number,z:number) => !reserved.some(r => Math.hypot(x-r.x,z-r.z)<1.76)
     let support:Sprite|undefined

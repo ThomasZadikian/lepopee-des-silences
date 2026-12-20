@@ -38,7 +38,7 @@ namespace Leds.GameEngine.Domain.Runs
         public bool CanAcknowledgeSpatialHallDuel(NodeId site, CombatId duelId)
             => ExplorationMode == ExplorationMode.Spatial && Mode == RunMode.Normal && Status == RunStatus.Active
                 && HasHallExitGuard && CurrentRoom.State == RoomState.Active && !CurrentRoom.CurrentNodeId.HasValue
-                && !HasPendingRewardOffer && GetSpatialHallGateStage() == SpatialHallGateStage.PassPresented
+                && !HasPendingRewardOffer
                 && _activeTacticalCombat is { Status: CombatStatus.ScriptedDefeat } combat
                 && ActiveCombatId == duelId && combat.Id == duelId && combat.RunId == Id
                 && combat.RoomId == CurrentRoomId && combat.NodeId == site

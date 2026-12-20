@@ -78,11 +78,14 @@ public sealed class SpatialRunPalaceDiscovery(ISpatialRunPalaceTransaction trans
 
         var position = SpatialHallPreviewService.ReadPosition(snapshot, geometry, time.GetUtcNow());
         if (!position.HasArrived) return new(SpatialPalaceDiscoveryStatus.NotArrived);
-        var dx = position.LastReachedCell.Column - site.Cell.Column;
-        var dz = position.LastReachedCell.Row - site.Cell.Row;
+        // Once the walk has completed, a conversation may have been heard en route.
+        // Never accept a planned path before arrival or coordinates from the client.
         var range = site.Range / geometry.CellSize;
-        if (dx * dx + dz * dz > range * range) return new(SpatialPalaceDiscoveryStatus.OutOfRange);
-        if (!geometry.Grid.HasLineOfSight(position.LastReachedCell, site.Cell)) return new(SpatialPalaceDiscoveryStatus.Obscured);
+        var nearby = (snapshot.Walk?.Path ?? [position.LastReachedCell]).Where(cell =>
+            Math.Pow(cell.Column - site.Cell.Column, 2) + Math.Pow(cell.Row - site.Cell.Row, 2) <= range * range).ToArray();
+        if (nearby.Length == 0) return new(SpatialPalaceDiscoveryStatus.OutOfRange);
+        if (!nearby.Any(cell => geometry.Grid.HasLineOfSight(cell, site.Cell)))
+            return new(SpatialPalaceDiscoveryStatus.Obscured);
 
         run.RecordSpatialPalaceDiscovery(receipt);
         await runs.UpdateAsync(run, ct);

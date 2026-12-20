@@ -45,14 +45,14 @@ export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, 
     : panoramic && framing === 'palier' ? Math.max(.82 * PALIER_FRAMING.distance, 64 / camera.aspect)
     : framing === 'palier' ? Math.max(PALIER_FRAMING.distance, 60 / camera.aspect)
     : framing === 'nocturne' ? Math.max(26.55 * (1 + .57 * (depthRatio - 1)), 63 / camera.aspect) : Math.max(37, 45 / camera.aspect);
-  const followDistance = panoramic ? Math.max(28, 32 / camera.aspect) : framing === 'palier' ? Math.max(25, 29 / camera.aspect) : Math.max(15, 15 / camera.aspect);
+  const followDistance = panoramic ? Math.max(framing === 'palier' ? 29 : 26, 34 / camera.aspect) : framing === 'palier' ? Math.max(25, 29 / camera.aspect) : Math.max(15, 15 / camera.aspect);
   const baseDistance = MathUtils.lerp(wideDistance, followDistance, followBlend);
   const distance = Math.max(MathUtils.lerp(10.7, 14.8, followBlend), baseDistance / MathUtils.clamp(zoom, .7, 2.55));
   const horizontal = distance * Math.cos(elevation);
   // Keep the new threshold and the party’s feet clear of the lower HUD.
   const entranceBias = (panoramic ? 2.06 : 1.55) * entranceFacing * (1 - followBlend);
-  const pivot = { x: (framing === 'nocturne' ? (panoramic ? -1.02 : -.36) * (1 - followBlend) : 0) + .65 * (focus?.x ?? 0) * followBlend,
-    z: (framing === 'palier' ? PALIER_FRAMING.cible[2]! * (1 - followBlend) : 0) + .73 * (focus?.z ?? 0) * followBlend };
+  const pivot = { x: (framing === 'nocturne' ? (panoramic ? -1.02 : -.36) * (1 - followBlend) : 0) + (panoramic ? .93 : .65) * (focus?.x ?? 0) * followBlend,
+    z: (framing === 'palier' ? PALIER_FRAMING.cible[2]! * (1 - followBlend) : 0) + (panoramic ? .9 : .73) * (focus?.z ?? 0) * followBlend };
   const y = MathUtils.lerp(framing === 'palier' ? PALIER_FRAMING.cible[1]! : framing === 'nocturne' ? (panoramic ? .51 : 1.23) : 1.1, .34, followBlend);
   camera.position.set(pivot.x + horizontal * Math.sin(yaw), y + distance * Math.sin(elevation), pivot.z + horizontal * Math.cos(yaw));
   camera.lookAt(pivot.x, y, pivot.z + entranceBias);

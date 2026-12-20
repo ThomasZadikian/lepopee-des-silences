@@ -291,7 +291,7 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
         var order = Move(await View(session)) with { Sprint = true, Target = new(45,15) };
         using var movement = await client.PostAsJsonAsync($"{path}/commands", order);
         var walking = await View(movement);
-        walking.Walk!.Speed.Should().BeApproximately(3.3, .001);
+        walking.Walk!.Speed.Should().BeApproximately(4.95, .001);
         walking.Walk.Path[^1].Should().NotBe(order.Target!.Value);
         walking.Ambush.Should().BeFalse();
         clock.Now += TimeSpan.FromMinutes(1);

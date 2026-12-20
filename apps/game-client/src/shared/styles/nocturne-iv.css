@@ -41,3 +41,13 @@ body .turn-deck .command-text,body .rop-screen .rop-header{font-family:Georgia,s
   body :is(.echo-panel,.hall-preview .spatial-surface>aside){animation:iv-appear 220ms cubic-bezier(.22,.7,.25,1)}
 }
 @keyframes iv-appear{from{opacity:0;translate:0 7px}to{opacity:1;translate:0}}
+
+/* Native dialogs can inherit the browser's black CanvasText in the top layer. */
+body :is(.servant-event,.combat-dialogue,.palier-arrival-talk,.dialogue-history__panel,.echo-panel,.palace-echo){
+  color-scheme:dark;color:#fff1d7
+}
+body :is(.palace-echo__active,.palace-echo__previous,.dialogue-history__scene,.servant-event,.echo-panel) :is(p,blockquote,.line,.palace-echo__text,[data-dialogue-text]){
+  color:#fff1d7;text-shadow:0 1px 3px #090714
+}
+body .palace-echo .palace-echo__active{background:linear-gradient(115deg,#231d32fa,#131021fa);border-color:#d6b17d66}
+body .palace-echo .palace-echo__speaker,body .dialogue-history__scene strong,body .servant-event .speaker{color:#ffd695}

@@ -61,19 +61,10 @@ public sealed class SpatialHallPublicGateEndpointTests(GameEngineApiFactory fact
         gate.GetProperty("stage").GetString().Should().Be("Uncommitted");
         gate.GetProperty("hasClearance").GetBoolean().Should().BeFalse();
         var early = new SpatialHallStartOrder(Guid.NewGuid(), run.Revision, position.Revision, position.GeometryRevision);
-        await Expect(owner.PostAsJsonAsync(duelPath + "/start", early), HttpStatusCode.Conflict, "ClearanceRequired");
+        await Expect(owner.PostAsJsonAsync(duelPath + "/start", early), HttpStatusCode.Conflict, "OutOfRange");
 
-        var atRegistry = await Walk(position, Cell(gate, "registry"));
-        var registered = await Ok(owner.PostAsJsonAsync(hallPath + "/gate", MoveAuthorized("Sign", run.Revision, atRegistry)));
-        registered.GetProperty("status").GetString().Should().Be("Applied");
-        registered.GetProperty("view").GetProperty("stage").GetString().Should().Be("PassSigned");
-        var atPost = await Walk(atRegistry, Cell(gate, "post"));
-        var presented = await Ok(owner.PostAsJsonAsync(hallPath + "/gate",
-            MoveAuthorized("Present", Revision(registered), atPost)));
-        presented.GetProperty("view").GetProperty("hasClearance").GetBoolean().Should().BeTrue();
-        presented.GetProperty("view").GetProperty("stage").GetString().Should().Be("PassPresented");
-        var atThreshold = await Walk(atPost, Cell(gate, "threshold"));
-        var startBody = new SpatialHallStartOrder(Guid.NewGuid(), Revision(presented), atThreshold.Revision,
+        var atThreshold = await Walk(position, Cell(gate, "threshold"));
+        var startBody = new SpatialHallStartOrder(Guid.NewGuid(), run.Revision, atThreshold.Revision,
             atThreshold.GeometryRevision);
         if (!publishPalier)
         {

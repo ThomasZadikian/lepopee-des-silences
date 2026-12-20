@@ -54,17 +54,22 @@ defineExpose({open});
 </script>
 <template>
 <dialog class="nv nv-carnet" ref="dialog" aria-label="Carnet de la traversée">
-  <header><em>Le Tome des Silences</em><button aria-label="Fermer le carnet" @click="dialog?.close()"><NvIcon name="close"/></button></header>
+  <header><em>Le Tome des Silences</em><span class="nv-chapter-rule" aria-hidden="true"></span><button aria-label="Fermer le carnet" @click="dialog?.close()"><NvIcon name="close"/></button></header>
   <nav aria-label="Chapitres"><button v-for="(label,key) in tabs" :key="key" :aria-current="page===key?'page':undefined" @click="page=key">{{label}}</button></nav>
   <section v-if="member && page==='party'" class="nv-fiche">
-    <div><button v-for="m in info.party" :key="m.id" class="nv-line" :aria-current="member.id===m.id?'page':undefined" @click="selected=m.id">{{m.displayName}} <small>{{m.currentVitality}} PV</small></button></div>
+    <div><button v-for="m in info.party" :key="m.id" class="nv-line nv-companion" :aria-current="member.id===m.id?'page':undefined" @click="selected=m.id">
+      <img v-if="heroPortraitForDefinition(m.definitionKey)?.face" :src="heroPortraitForDefinition(m.definitionKey)?.face" alt="">
+      <span>{{m.displayName}}<small>{{m.currentVitality}} / {{m.maxVitality}} PV</small></span></button></div>
     <img v-if="heroPortraitForDefinition(member.definitionKey)" :src="heroPortraitForDefinition(member.definitionKey)?.figure" alt="">
-    <article><h2>{{member.displayName}}</h2>
+    <article :key="member.id"><h2>{{member.displayName}}</h2>
       <template v-if="page==='party'">
-        <p>Vitalité · {{member.currentVitality}} / {{member.maxVitality}}</p>
-        <p v-if="member.maxMana">Mana · {{member.mana}} / {{member.maxMana}}</p>
-        <p>Garde · {{member.guard}}</p>
-        <div class="nv-stats"><span v-for="s in member.combatStats?.filter(s => !['MaxVitality','Mana'].includes(s.stat))" :key="s.stat">{{labels[s.stat] ?? s.stat}} · {{s.total}}</span></div>
+        <div class="nv-vitals">
+          <label>Vitalité <b>{{member.currentVitality}} / {{member.maxVitality}}</b>
+            <progress :max="member.maxVitality" :value="member.currentVitality"/></label>
+          <label v-if="member.maxMana">Mana <b>{{member.mana}} / {{member.maxMana}}</b>
+            <progress :max="member.maxMana" :value="member.mana"/></label>
+        </div>
+        <div class="nv-stats"><span>Garde <b>{{member.guard}}</b></span><span v-for="s in member.combatStats?.filter(s => !['MaxVitality','Mana'].includes(s.stat))" :key="s.stat">{{labels[s.stat] ?? s.stat}} <b>{{s.total}}</b></span></div>
         <details><summary>Compétences</summary><p v-for="s in member.skills" :key="s.key">{{s.displayName}}</p></details>
       </template>
     </article>

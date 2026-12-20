@@ -1,4 +1,3 @@
-import { roomProps } from './spatial/roomProps';
 import type { HallSpatialPose } from './spatial/hallSpatialParty';
 import type { HallSpatialPoint } from './spatial/hallSpatialNavigation';
 import type { HallBroochPlace } from './spatial/hallSpatialBrooch';
@@ -93,7 +92,7 @@ export function createHallDioramaBoard(
   const orbitKey = `${nocturne ? 'nocturne' : 'classic'}:${roomId}`;
   const camera = createHallDioramaCamera(1, widePreset);
   const gameplay = new Group();
-  const props = roomProps(gameplay,HALL_DIORAMA.floorY);
+
   let artReady = !!palierArt, atlasReady = false, presented = false;
   const hallArt = palierArt ? undefined
     : createHallDioramaArt(() => { artReady = true; redraw(); }, EXPLORATION_ROOM_FOOTPRINT, queueArtFailure);
@@ -139,7 +138,9 @@ export function createHallDioramaBoard(
   const sprites = createCharacterSpriteArt(redraw);
   const pixels = createHallPixelActors(redraw, queueArtFailure);
 
-  const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(orbitKey) ?? widePreset) };
+  const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(orbitKey) ?? (nocturne
+    ? {...widePreset, mode: 'follow', pitch:.59, zoom: palierArt ? 1.08 : 1.22}
+    : widePreset)) };
   const orbit: HallDioramaCameraOrbit = { ...goal };
   let manualCamera = false;
   let followBlend = orbit.mode === 'follow' ? 1 : 0;
@@ -158,11 +159,14 @@ export function createHallDioramaBoard(
     if (!halo) {
       halo = new Mesh(haloGeometry, new ShaderMaterial({
         transparent: true, depthWrite: false,
-        uniforms: { fire: { value: warm ? 1 : 0 }, strength: { value: 1 } },
+        uniforms: { npc:{value:id.startsWith('npc:') ? 1 : 0}, fire: { value: warm ? 1 : 0 }, strength: { value: 1 } },
         vertexShader: `varying vec2 coord; void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-        fragmentShader: `uniform float fire; uniform float strength; varying vec2 coord;
+        fragmentShader: `uniform float npc; uniform float fire; uniform float strength; varying vec2 coord;
           void main(){float a=1.-smoothstep(.0,.50,length(coord-.5));
-          gl_FragColor=vec4(1.,mix(.69,.43,fire),.13,a*a*.44*strength);}`,
+          float r=length(coord-.5);
+          float rim=1.-smoothstep(.0,.034,abs(r-.305));
+          float gold=.55*(1.-smoothstep(.18,.5,r))+.33*rim;
+          gl_FragColor=vec4(1.,mix(mix(.69,.43,fire),.84,npc),.29,mix(a*a*.44,gold,npc)*strength);}`,
       }));
       halo.rotation.x = -Math.PI / 2;
       gameplay.add(halo);
@@ -279,6 +283,7 @@ export function createHallDioramaBoard(
     for (const a of actors.values()) { if (a.sprite) a.sprite.card.visible = false; if (a.illustrated) a.illustrated.card.visible = false; a.shadow.visible = false; }
     if (!palierArt && next.spatialEncounter) {
       const offer = next.spatialEncounter;
+      glowAt('npc:watcher', spatialEncounterArtPoint(offer.approach), false, 1.12);
       actorAt(`spatial-threat:${offer.id}`, battleFigureFor(offer.enemyKey, 'enemy'), spatialEncounterArtPoint(offer.approach), Math.PI / 3);
     }
     if (!palierArt && next.spatialRest) {
@@ -296,8 +301,11 @@ export function createHallDioramaBoard(
     if (!palierArt && next.spatialMerchant) {
       const art = spatialMerchantArtPoint(next.spatialMerchant.approach);
       objectAt('spatial-merchant-cart', 'carriole-face', { x: art.x - .52, z: art.z }, 1.22);
+      glowAt('npc:merchant', {x:art.x+.55,z:art.z+.16}, false, 1);
       actorAt('spatial-marchande', 'marchand', { x: art.x + .55, z: art.z + .16 }, .3);
     }
+    if (!palierArt && next.spatialTray && !['offstage','vanish'].includes(next.spatialTray.cue))
+      glowAt('npc:servant', spatialTrayArtPoint(next.spatialTray.approach), false, 1);
     if (next.merchant) {
       objectAt('cart', 'carriole-face', { x: merchantAnchor.x - .49, z: merchantAnchor.z }, 1.22);
       actorAt('marchand', 'marchand', { x: merchantAnchor.x + .60, z: merchantAnchor.z + .23 }, .3);
@@ -343,7 +351,7 @@ export function createHallDioramaBoard(
     }
     const spatialEcho: Record<string, Projection> = {};
     for (const site of state?.spatialEcho ?? []) {
-      const pin = projectHallDioramaPoint(camera, site.point, .6);
+      const pin = projectHallDioramaPoint(camera, {x:site.point.x,z:site.point.z-.48}, 1.85);
       if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialEcho[site.id] = pin;
     }
     onProjection({
@@ -466,6 +474,7 @@ export function createHallDioramaBoard(
       }
     }
     for (const [id, halo] of halos) {
+      if (id.startsWith('npc:')) halo.material.uniforms.strength!.value = .93 + .07*Math.sin(time*2.7);
       if (id.startsWith('fire:')) halo.material.uniforms.strength!.value = .93 + .07 * Math.sin(time * 8);
     }
     const cameraMoved = camera.matrixWorld.elements.some((value, i) => Math.abs(value - projectedCamera[i]!) > .0001);
@@ -582,10 +591,11 @@ export function createHallDioramaBoard(
     yaw: () => orbit.yaw,
     follow() { if (!manualCamera) { goal.mode = 'follow'; remember(); } },
     turn(direction: number) { manualCamera = true; goal.yaw += direction * Math.PI / 8; remember(); },
-    preset(name: CameraPreset) { manualCamera = name === "wide"; Object.assign(goal, name === 'wide' ? widePreset : hallOrbitPresets.follow); remember(); },
+    preset(name: CameraPreset) { manualCamera = false; Object.assign(goal, name === 'wide' ? widePreset :
+        {...hallOrbitPresets.follow, pitch:.59,zoom:palierArt ? 1.08 : 1.22}); remember(); },
     update(next: DioramaState) {
-      props.update(next.spatialGate,next.spatialEcho);
-      life.update(next.ambience, [merchantAnchor, restAnchor, ...spatialPalaceReservations(next)]);
+
+      life.update(next.ambience, [merchantAnchor, restAnchor, ...spatialPalaceReservations(next)], next.spatialEcho);
       state = next;
       if (interestArt) {
         servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
@@ -627,7 +637,7 @@ export function createHallDioramaBoard(
       document.removeEventListener('visibilitychange', redraw);
       renderer.domElement.removeEventListener('webglcontextlost', lose);
       life.dispose();
-      props.dispose();
+
       servant?.dispose();
       consoleArt?.geometry.dispose();
       consoleArt?.material.dispose();

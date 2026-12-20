@@ -67,15 +67,12 @@ public sealed class SpatialHallHimlitCombatPreparationTests
     }
 
     [Fact]
-    public async Task Signed_but_unpresented_pass_or_real_graph_id_cannot_start_duel()
+    public async Task Door_requires_no_pass_and_rejects_graph_id()
     {
         var run = CreateRun();
         var (preparation, _) = CreatePreparation();
         var site = NodeId.New();
-        await Assert.ThrowsAsync<DomainException>(() => preparation.PrepareAsync(run, site, default));
-        run.RecordSpatialHallGateDecision(new(Guid.NewGuid(), run.Revision, 0, 1, SpatialHallGateAction.Sign));
-        await Assert.ThrowsAsync<DomainException>(() => preparation.PrepareAsync(run, site, default));
-        run.RecordSpatialHallGateDecision(new(Guid.NewGuid(), run.Revision, 0, 1, SpatialHallGateAction.Present));
+        run.EnsureCanStartSpatialHallHimlit(site);
         await Assert.ThrowsAsync<DomainException>(() => preparation.PrepareAsync(run, run.CurrentRoom.AvailableNodes.First().Id, default));
         Assert.False(run.HasActiveCombat);
         Assert.Null(run.CurrentRoom.CurrentNodeId);

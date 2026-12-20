@@ -116,7 +116,7 @@ public sealed class SpatialHallPreviewService(ISpatialHallPreviewStore store, IS
                     var stop = patrol?.StopAt(planned.Cells, profile) ?? -1;
                     if (stop > 0) patrol = patrol! with { Pending = true };
                     nextState = SpatialMovementState.Restore(profile.Grid, nextState.StableCell, profile.GeometryRevision,
-                        profile.CellSize, (order.Sprint ? Speed * 1.65 : Speed) / profile.WorldScale, nextState.Revision, order.RequestId,
+                        profile.CellSize, order.Sprint ? Speed * 1.65 : Speed, nextState.Revision, order.RequestId,
                         stop > 0 ? planned.Cells.Take(stop + 1).ToArray() : planned.Cells, now);
                 }
                 current = current with { Patrol = patrol };

@@ -11,7 +11,7 @@ public sealed partial class Run
     public void EnsureCanStartSpatialHallHimlit(NodeId doorSite)
     {
         EnsureSpatialHallCombatRoom();
-        if (!HasHallExitGuard || GetSpatialHallGateStage() != SpatialHallGateStage.PassPresented
+        if (!HasHallExitGuard
             || HasActiveCombat || HasPendingRewardOffer || doorSite.Value == Guid.Empty
             || CurrentRoom.Nodes.Any(node => node.Id == doorSite)
             || GetSpatialHallEncounterState(CurrentRoomId, doorSite) != SpatialHallEncounterState.Available)

@@ -52,7 +52,7 @@ public sealed record SpatialPatrol(string Mood, int Limit, int Used, double Dist
     {
         bool Near(SpatialCell cell, double radius) =>
             Math.Pow(at.Column - cell.Column, 2) + Math.Pow(at.Row - cell.Row, 2) <= Math.Pow(radius / layout.CellSize, 2);
-        return Near(layout.Entry, 1.6) || new[] { layout.Merchant, layout.Campfire, layout.Register, layout.GatePost,
+        return Near(layout.Entry, 1.6) || new[] { layout.Merchant, layout.Campfire,
             layout.MainThreshold, layout.CrackedTrayServant, layout.Watcher }.Any(site => site != null && Near(site.Anchor, site.RangeInWorldUnits + .35));
     }
 

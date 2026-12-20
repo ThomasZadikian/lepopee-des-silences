@@ -5,7 +5,7 @@ internal static class PalaceGuidance
 {
     internal static string? ExplainOffer(string id, string theme, bool spatial = false) => id switch
     {
-        "start" when theme == "deuil" && spatial => "Si tu acceptes, tu pourras déposer les lys après avoir examiné un repère du Hall, ou au Palier.",
+        "start" when theme == "deuil" && spatial => "Si tu acceptes, tu pourras déposer les lys après avoir entendu une conversation dans le Hall, ou au Palier.",
         "start" when theme == "deuil" => "Si tu acceptes, tu pourras déposer les lys après la première étape du Hall, ou au Palier.",
         "start" when theme == "fete" => "Tu peux garder le pli scellé jusqu’au Palier ou le lire maintenant. Le registre t’attend dans les deux cas.",
         "start" => "Si tu acceptes, ce récit facultatif se poursuit au Palier, dans L’Écho.",
@@ -49,7 +49,7 @@ internal static class PalaceGuidance
             return "Tu peux choisir « Déposer les lys » ici ou les garder jusqu’au Palier. Le registre conclut le récit.";
         if (needsFlowers && !Did("seat.keep"))
             return spatial
-                ? "Examine un repère du Hall, puis rouvre L’Écho pour déposer les lys. Tu peux aussi les déposer au Palier."
+                ? "Écoute une conversation dans le Hall, puis rouvre L’Écho pour déposer les lys. Tu peux aussi les déposer au Palier."
                 : "Après la première étape du Hall, rouvre L’Écho pour déposer les lys. Tu peux aussi les déposer au Palier.";
         if (needsFlowers)
             return "Poursuis jusqu’au Palier, puis rouvre L’Écho pour déposer les lys et lire le registre.";

@@ -23,7 +23,7 @@ public sealed class PalaceLifeTests
     }
 
     [Theory]
-    [InlineData(true, "repère du Hall")]
+    [InlineData(true, "conversation dans le Hall")]
     [InlineData(false, "première étape du Hall")]
     public void MourningGuidanceNamesTheActionAvailableInThisMode(bool spatial, string action)
     {
@@ -40,7 +40,7 @@ public sealed class PalaceLifeTests
         if (!spatial) return;
         run.RecordSpatialPalaceDiscovery(new(SpatialPalaceLandmark.First, Guid.NewGuid(), run.Revision, 0, 1));
         Assert.Contains("Déposer les lys", PalaceLife.Project(run)!.NextStep);
-        Assert.DoesNotContain("repère du Hall", PalaceLife.Project(run)!.NextStep);
+        Assert.DoesNotContain("conversation dans le Hall", PalaceLife.Project(run)!.NextStep);
     }
 
     private static PalaceView View(string id, string[] facts, bool hall = true, bool free = true, bool thomas = true) =>

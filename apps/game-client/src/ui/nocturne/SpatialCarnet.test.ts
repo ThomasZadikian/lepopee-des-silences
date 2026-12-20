@@ -113,8 +113,10 @@ describe('Carnet pendant l’exploration libre', () => {
     await nextTick();
     expect((wrapper.get('dialog').element as HTMLDialogElement).open).toBe(true);
     expect(wrapper.get('h2').text()).toBe('Mina');
-    expect(wrapper.text()).toContain('Mana · 3 / 8');
-    expect(wrapper.text()).toContain('Attaque · 7');
+    const mana = wrapper.get('.nv-vitals label:last-child');
+    expect(mana.text()).toContain('Mana');
+    expect(mana.get('progress').attributes()).toMatchObject({value:'3',max:'8'});
+    expect(wrapper.get('.nv-stats').text()).toMatch(/Attaque\s*7/);
 
     await button(wrapper, 'Besace').trigger('click');
     expect(wrapper.text()).toContain('La besace est vide.');

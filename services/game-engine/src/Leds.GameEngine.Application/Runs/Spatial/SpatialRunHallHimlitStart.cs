@@ -41,8 +41,6 @@ public sealed class SpatialRunHallHimlitStart(ISpatialRunCombatTransaction trans
         if (run.Status != RunStatus.Active || run.HasActiveCombat || run.HasPendingRewardOffer
             || run.CurrentRoom.State != RoomState.Active || run.CurrentRoom.CurrentNodeId.HasValue)
             return new(SpatialHallStartStatus.Busy);
-        if (run.GetSpatialHallGateStage() != SpatialHallGateStage.PassPresented)
-            return new(SpatialHallStartStatus.ClearanceRequired);
 
         var profile = layout.Hall;
         if (profile.MainThreshold is not { } site) return new(SpatialHallStartStatus.EncounterUnavailable);

@@ -799,7 +799,7 @@ describe('Traversée spatiale réelle', () => {
     } finally { page.unmount(); }
   });
 
-  it('signs and presents only on confirmation, engages Him’Lit by his own transport, then departs to the persisted Palier', async () => {
+  it('approaches the door without a pass, engages Him’Lit by his own transport, then departs to the persisted Palier', async () => {
     const duelId = '504a8a62-0eb0-404a-813e-8e779177a6d9';
     const palierId = 'c0bfca78-76b5-48c8-81fd-c4d42df90901';
     const himlit = `${root}/encounters/himlit`;
@@ -829,36 +829,12 @@ describe('Traversée spatiale réelle', () => {
       await flushPromises();
       await choose('threshold');
       expect(commit().element.disabled).toBe(true);
-      await choose('register');
-      expect(commit().element.disabled).toBe(false);
-      expect(mocks.post).toHaveBeenCalledTimes(1);
-      mocks.post.mockResolvedValueOnce({ status: 'Applied', view: view('PassSigned', 18) });
-      await commit().trigger('click');
-      await flushPromises();
-      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/gate`, {
-        requestId: expect.any(String), action: 'Sign', expectedRunRevision: 17,
-        expectedMovementRevision: 1, expectedGeometryRevision: 1,
-      }, { Authorization: 'Bearer token-a' });
-      await choose('post');
-      expect(commit().element.disabled).toBe(true);
-      mocks.post.mockResolvedValueOnce(at(post, 2));
-      await page.get('[data-spatial-gate-panel]').findAll('button').find(button => button.text() === 'S’approcher')!.trigger('click');
-      await flushPromises();
-      expect(mocks.post).toHaveBeenCalledTimes(3);
-      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, expect.objectContaining({ target: post.approachCell }),
-        { Authorization: 'Bearer token-a' });
-      mocks.post.mockResolvedValueOnce({ status: 'Applied', view: view('PassPresented', 19) });
-      await commit().trigger('click');
-      await flushPromises();
-      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/gate`, {
-        requestId: expect.any(String), action: 'Present', expectedRunRevision: 18,
-        expectedMovementRevision: 2, expectedGeometryRevision: 1,
-      }, { Authorization: 'Bearer token-a' });
-      await choose('threshold');
+      expect(page.find('[data-spatial-gate-site="register"],[data-spatial-gate-site="post"]').exists()).toBe(false);
+      mocks.getGate.mockResolvedValueOnce(view('Uncommitted',19));
       mocks.post.mockResolvedValueOnce(at(threshold, 3));
       await page.get('[data-spatial-gate-panel]').findAll('button').find(button => button.text() === 'S’approcher')!.trigger('click');
       await flushPromises();
-      expect(mocks.post).toHaveBeenCalledTimes(5);
+      expect(mocks.post).toHaveBeenCalledTimes(2);
       mocks.post.mockResolvedValueOnce({ combatId: duelId, runRevision: 20, encounterState: 'Active', openingEvents: [] });
       mocks.get.mockResolvedValueOnce(battle);
       await commit().trigger('click');
@@ -1134,7 +1110,7 @@ describe('Traversée spatiale réelle', () => {
 
   const echoRoute = `${root}/palace`;
   const echoFirst = { landmark: 'First', cell: { column: 56, row: 75 }, range: .75, discovered: false };
-  const echoSecond = { landmark: 'Second', cell: { column: 48, row: 72 }, range: .75, discovered: false };
+  const echoSecond = { landmark: 'Second', cell: { column: 48, row: 61 }, range: .75, discovered: false };
   const echoMood = { version: 2, theme: 'deuil', name: 'Deuil', intensity: 3, notice: 'Le Palais change.',
     activity: 'Le Palais est en deuil', history: [] as string[],
     offers: [{ id: 'real-offer', title: 'Un véritable choix', choices: [{ id: 'read', label: 'Lire' }] }],
@@ -1144,7 +1120,7 @@ describe('Traversée spatiale réelle', () => {
     ambience: { ...echoMood, history: ['Une inscription vérifiée.'] } };
   const echoPosition = { ...actualPosition, ...echoFirst.cell, lastReachedCell: echoFirst.cell, revision: 3 };
 
-  it('approaches and inspects a real Echo landmark explicitly, then sends the authoritative choice only through the scoped API', async () => {
+  it('overhears a conversation without opening the modal, then sends the authoritative choice only through the scoped API', async () => {
     mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockRejectedValueOnce(noCamp());
     mocks.getPalace.mockResolvedValue(echoView);
     mocks.post.mockResolvedValueOnce(actualPosition);
@@ -1152,26 +1128,19 @@ describe('Traversée spatiale réelle', () => {
     try {
       await flushPromises();
       expect(mocks.getPalace).toHaveBeenCalledExactlyOnceWith(echoRoute, { Authorization: 'Bearer token-a' });
-      await page.get('[data-spatial-echo-site="First"]').trigger('click');
-      const panel = page.get('[data-spatial-echo-panel]');
-      expect(panel.get<HTMLButtonElement>('[data-spatial-echo-inspect]').element.disabled).toBe(true);
-      mocks.post.mockResolvedValueOnce(echoPosition);
-      await panel.findAll('button').find(button => button.text() === 'S’approcher')!.trigger('click');
-      await flushPromises();
-      expect(mocks.post).toHaveBeenCalledTimes(2);
-      expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, expect.objectContaining({ target: echoFirst.cell }),
-        { Authorization: 'Bearer token-a' });
-      expect(page.find('[data-spatial-echo-dialog] .state').exists()).toBe(false);
-      expect(panel.attributes('data-in-range')).toBe('true');
-      mocks.post.mockResolvedValueOnce({ status: 'Applied', view: echoSeen });
-      await panel.get('[data-spatial-echo-inspect]').trigger('click');
+      expect(page.find('[data-spatial-echo-site],[data-map-echo-site]').exists()).toBe(false);
+      mocks.post.mockResolvedValueOnce(echoPosition).mockResolvedValueOnce({ status:'Applied',view:echoSeen });
+      mocks.scene!.onGround({x:2.125,z:8.875});
       await flushPromises();
       expect(mocks.post).toHaveBeenLastCalledWith(`${echoRoute}/discoveries`, {
         requestId: expect.any(String), landmark: 'First', expectedRunRevision: 17, expectedMovementRevision: 3, expectedGeometryRevision: 1,
       }, { Authorization: 'Bearer token-a' });
+      expect(page.find('[data-spatial-echo-dialog][open]').exists()).toBe(false);
+      expect(page.get('.resident-speech').text()).toContain('lys');
+      await page.get('[data-spatial-echo-trigger]').trigger('click');
+      await flushPromises();
       const dialog = page.get('[data-spatial-echo-dialog]');
       expect(dialog.text()).toContain('Une inscription vérifiée.');
-      expect(panel.attributes('data-discovered')).toBe('true');
       const chosen = { ...echoSeen.ambience, offers: [], nextStep: 'Poursuis vers le seuil.', lastInteraction: 'La lecture est enregistrée.' };
       mocks.getPalace.mockResolvedValueOnce(echoSeen);
       mocks.post.mockResolvedValueOnce({ status: 'Applied', runRevision: 19, ambience: chosen });
@@ -1238,10 +1207,10 @@ describe('Traversée spatiale réelle', () => {
     } finally { page.unmount(); }
   });
 
-  it('restores a discovered Palier repère on reload and reopens the existing mood with no new mutation', async () => {
+  it('restores an overheard conversation on reload and reopens the existing mood with no new mutation', async () => {
     const palier = { ...actualRun, revision: 20, currentRoom: { ...actualRun.currentRoom, catalogRoomKey: 'room.palier', catalogName: 'Le Palier' } };
     const first = { landmark: 'First', cell: { column: 48, row: 72 }, range: .75, discovered: true };
-    const second = { landmark: 'Second', cell: { column: 49, row: 71 }, range: .75, discovered: false };
+    const second = { landmark: 'Second', cell: { column: 49, row: 61 }, range: .75, discovered: false };
     const persisted = { runRevision: 20, sites: [first, second], ambience: { ...echoMood, offers: [], history: ['Une mémoire confirmée.'] } };
     mocks.loadPalier.mockResolvedValueOnce({ dispose: vi.fn() });
     mocks.get.mockResolvedValueOnce({ run: palier });
@@ -1250,15 +1219,14 @@ describe('Traversée spatiale réelle', () => {
     const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId, roomCatalogKey: 'room.palier' },
       global: { stubs: { SessionMenu: true, RouterLink: true, teleport: true } } });
     try {
-      await vi.waitFor(() => expect(page.find('[data-spatial-echo-site="First"]').exists()).toBe(true));
+      await vi.waitFor(() => expect(page.find('[data-spatial-echo-trigger]').exists()).toBe(true));
       expect(mocks.getPalace).toHaveBeenCalledExactlyOnceWith(echoRoute, { Authorization: 'Bearer token-a' });
       expect(mocks.getTray).not.toHaveBeenCalled();
       expect(mocks.getGround).not.toHaveBeenCalled();
       expect(mocks.getCaches).not.toHaveBeenCalled();
       expect(page.find('[data-spatial-echo-dialog] .state').exists()).toBe(false);
-      await page.get('[data-spatial-echo-site="First"]').trigger('click');
-      expect(page.get('[data-spatial-echo-inspect]').text()).toBe('Relire l’Écho');
-      await page.get('[data-spatial-echo-inspect]').trigger('click');
+      expect(page.find('.resident-speech').exists()).toBe(false);
+      await page.get('[data-spatial-echo-trigger]').trigger('click');
       await flushPromises();
       expect(page.get('[data-spatial-echo-dialog]').text()).toContain('Une mémoire confirmée.');
       expect(page.find('[data-echo-choice]').exists()).toBe(false);
