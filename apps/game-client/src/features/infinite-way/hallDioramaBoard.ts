@@ -360,10 +360,13 @@ export function createHallDioramaBoard(
     if (!active || !width || !height || !state) return;
     const ratio = resolution(state.motion && presented && prev ? now - prev : 0);
     if (ratio !== undefined) renderer.setPixelRatio(ratio);
-    const dt = prev ? Math.min(.09, (now - prev) / 1000) : .016;
+    // The party follows server time even when software rendering misses frames.
+    // Only decorative animation and camera smoothing use a capped timestep.
+    const elapsed = prev ? Math.max(0, (now - prev) / 1000) : .016;
+    const dt = Math.min(.09, elapsed);
     prev = now;
     if (state.motion) time += dt;
-    const spatialPoses = spatialPreview.frame(dt, state.motion);
+    const spatialPoses = spatialPreview.frame(elapsed, state.motion);
     if (spatialPoses?.[0]) {
       Object.assign(player, spatialPoses[0]);
     }

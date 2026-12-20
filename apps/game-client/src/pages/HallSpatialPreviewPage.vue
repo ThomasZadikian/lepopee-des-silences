@@ -308,6 +308,7 @@ const previewParty = createHallSpatialParty(entry, () => {
   destination = undefined;
   if (connected) {
     // The animation ending is not an authoritative arrival: read the server.
+    clearTimeout(arrivalCheck);
     queueMicrotask(() => { if (!pending.value && !mustReload.value && !closed) void refreshPilot(); });
     return;
   }
@@ -332,9 +333,9 @@ function explainRequest(error: unknown) {
   return 'Le serveur du Hall ne répond pas. Aucun basculement local.';
 }
 
-function checkArrivalForReducedMotion() {
+function scheduleArrivalCheck() {
   clearTimeout(arrivalCheck);
-  if (!connected || (!motionQuery?.matches && !unavailable.value) || closed || mustReload.value || projection.value?.hasArrived !== false) return;
+  if (!connected || closed || mustReload.value || projection.value?.hasArrived !== false) return;
   const { path, elapsedSeconds } = hallSpatialPlayback(projection.value, geometry);
   const length = path.slice(1).reduce((sum, point, index) => {
     const previous = path[index]!;
@@ -388,10 +389,10 @@ function acceptProjection(view: HallSpatialPreviewView, label = '', stopped = fa
   activeLabel.value = label;
   walking.value = !view.hasArrived;
   destination = walking.value ? playback.path.at(-1) : undefined;
-  message.value = stopped ? 'Arrêt confirmé par le serveur.'
-    : walking.value ? label ? `En route : ${label}…` : 'Trajet du serveur en cours…'
+  message.value = stopped ? realRun ? 'Le groupe s’arrête.' : 'Arrêt confirmé par le serveur.'
+    : walking.value ? label ? `En route : ${label}…` : realRun ? '' : 'Trajet du serveur en cours…'
       : label ? `Arrivée : ${label}.` : realRun ? '' : 'Position confirmée par le serveur.';
-  checkArrivalForReducedMotion();
+  scheduleArrivalCheck();
   board?.redraw();
 }
 
@@ -1553,7 +1554,7 @@ function applyMotion() {
     party: realRun ? actualRun.value?.party ?? [] : demoParty,
     merchant: !realRun, motion: !motionQuery?.matches, lit: actualRun.value?.lit ?? true,
   });
-  checkArrivalForReducedMotion();
+  scheduleArrivalCheck();
 }
 watch([trayCue, spatialLandmarks], applyMotion);
 function go(point: HallSpatialPoint, label = '', sprint = false) {
@@ -1638,7 +1639,7 @@ function key(event: KeyboardEvent) {
 function showUnavailable() {
   unavailable.value = true;
   ready.value = realRun;
-  if (realRun) checkArrivalForReducedMotion();
+  if (realRun) scheduleArrivalCheck();
   else walking.value = false;
   message.value = 'La scène 3D est indisponible sur cet appareil.';
 }

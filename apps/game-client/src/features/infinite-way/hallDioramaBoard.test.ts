@@ -60,9 +60,10 @@ function mount({ room = 'room.halldentree', art, sandbox = false }: { room?: str
   const entry = profile.entry;
   const poses = [{ ...entry, x: 0, z: 1, heading: 0, walking: true }] as ReturnType<HallSpatialPreview['frame']>;
   const onGround = vi.fn(), onProjection = vi.fn(), onPresented = vi.fn(), onContextLoss = vi.fn();
+  const frame = vi.fn<HallSpatialPreview["frame"]>(() => poses);
   const destination = vi.fn<HallSpatialPreview['destination']>();
   const board = createHallDioramaBoard(host, surface, room + sandbox, onProjection, onContextLoss, true, art, onPresented, profile, {
-    onGround, destination, frame: () => poses,
+    onGround, destination, frame,
     interests: sandbox ? { servant: { x: 0, z: 0 }, console: { x: 2, z: 0 } } : undefined,
   });
   scenes.push(board);
@@ -74,7 +75,7 @@ function mount({ room = 'room.halldentree', art, sandbox = false }: { room?: str
     frames.clear();
     callbacks.forEach(callback => callback(time));
   };
-  return { board, canvas, surface, flush, scans, fail, onGround, onProjection, onPresented, onContextLoss, clickFloor, destination };
+  return { frame, board, canvas, surface, flush, scans, fail, onGround, onProjection, onPresented, onContextLoss, clickFloor, destination };
 }
 
 describe('the spatial Hall and Palier board', () => {
@@ -100,6 +101,17 @@ describe('the spatial Hall and Palier board', () => {
     view.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
     view.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
     expect(view.onContextLoss).toHaveBeenCalledOnce();
+  });
+
+  it('keeps elapsed travel time after a slow frame and forwards sprint on double click', () => {
+    const view = mount();
+    view.board.update({ ...basic, motion: true });
+    view.scans.forEach(finish => finish());
+    view.flush(100);
+    view.flush(550);
+    expect(view.frame).toHaveBeenLastCalledWith(.45, true);
+    view.canvas.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2, clientX: 500, clientY: 400 }));
+    expect(view.onGround).toHaveBeenCalledWith({ x: expect.any(Number), z: expect.any(Number) }, true);
   });
 
   it('retires an incomplete Hall instead of making an invisible scene interactive', async () => {
