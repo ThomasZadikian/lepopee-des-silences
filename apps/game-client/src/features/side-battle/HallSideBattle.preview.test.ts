@@ -69,8 +69,8 @@ it('retains the Island terrace with painted silhouettes when WebGL is unavailabl
   const view = mount(HallSideBattle, { props: {
     runId: 'live', motion: false, roomName: 'Île des développeurs',
     room: { id: 'island', catalogRoomKey: 'room.developer-island.hub', depth: 0, theme: 'Peace',
-      roomType: 'Memory', state: 'Active', currentNodeDepth: 0, maxNodeDepth: 0, totalNodeCount: 0,
-      bossPreview: null, nodes: [], groundItems: [], availableNodes: [] },
+      roomType: 'Memory', state: 'Active',
+      bossPreview: null, groundItems: [], availableNodes: [] },
   } });
   await flushPromises();
   expect(view.get('.stage').attributes('data-room-art')).toBe('shared-island');

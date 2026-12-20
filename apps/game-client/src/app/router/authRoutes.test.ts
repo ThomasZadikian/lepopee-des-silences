@@ -20,6 +20,8 @@ const expectedRoutes = [
   ['character-selection', '/personnages'],
   ['account', '/compte'],
   ['developer-island', '/ile-des-developpeurs'],
+  ['run-spatial-hall', '/run/:runId/hall'],
+  ['run-spatial-palier', '/run/:runId/palier'],
 ] as const;
 
 describe('Account/Auth route contract', () => {
@@ -46,7 +48,7 @@ describe('Account/Auth route contract', () => {
     expect(root?.redirect).toEqual({ name: 'threshold' });
   });
 
-  it.each(['character-selection', 'account', 'threshold', 'developer-island', 'run'])('protects the %s route', (name) => {
+  it.each(['character-selection', 'account', 'threshold', 'developer-island', 'run', 'run-spatial-hall', 'run-spatial-palier'])('protects the %s route', (name) => {
     const route = router.getRoutes().find((candidate) => candidate.name === name);
     expect(route?.meta.requiresAuth).toBe(true);
   });

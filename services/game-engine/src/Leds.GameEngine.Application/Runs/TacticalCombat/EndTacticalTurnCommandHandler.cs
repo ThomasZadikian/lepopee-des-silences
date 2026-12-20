@@ -52,6 +52,19 @@ public sealed class EndTacticalTurnCommandHandler
             ?? throw new NotFoundException("Run", request.RunId);
 
         var combat = run.RequireActiveTacticalCombat();
+        var (reward, logs, events) = await ExecuteAsync(run, combat, request, cancellationToken);
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, reward, cancellationToken);
+
+        return new TacticalCombatResponse(
+            RunDto.FromDomain(run),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
+            logs, events);
+    }
+
+    internal async Task<(RewardOffer? Reward, IReadOnlyCollection<CombatLogEntryDto> Logs,
+        IReadOnlyList<TacticalCombatEventDto> Events)> ExecuteAsync(Run run,
+        Domain.Combats.Tactical.TacticalCombat combat, EndTacticalTurnCommand request, CancellationToken cancellationToken)
+    {
 
         if (combat.Enemies.Any(enemy => enemy.Id.Value == combat.ActiveCombatantId)
             || (request.ActorId is { } actorId && actorId != combat.ActiveCombatantId))
@@ -93,12 +106,6 @@ public sealed class EndTacticalTurnCommandHandler
         var rewardOffer = await _combatResolution.ApplyOutcomeAsync(
             run, combat, _clock.UtcNow, cancellationToken);
 
-        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, rewardOffer, cancellationToken);
-
-        return new TacticalCombatResponse(
-            RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
-            enemyTurns.LogEntries,
-            events);
+        return (rewardOffer, enemyTurns.LogEntries, events);
     }
 }

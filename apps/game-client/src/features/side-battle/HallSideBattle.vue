@@ -47,7 +47,7 @@ import { defeatDuration, motionCueDuration, motionCueProgress, motionContactMs, 
 import BattleImpactReadout from './BattleImpactReadout.vue';
 import { rankLabels, type CombatRank } from './ranks';
 import { combatHudFadeMs } from './combatHudTiming';
-import { useLiveSideBattle, turnPresentationMs, type LiveCommand } from './liveBattle';
+import { useLiveSideBattle, turnPresentationMs, type LiveBattleTransport, type LiveCommand } from './liveBattle';
 import { commandVitalityCost, targetPreviewLabel } from './targetPreview';
 import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
 import { roomVisualProfile } from '../infinite-way/roomVisualProfile';
@@ -63,7 +63,7 @@ import type { createSideBattleScene } from './scene';
 import mourningRibbon from '../infinite-way/palace/rites.webp'
 import { themes as palaceThemes } from '../infinite-way/palace/choreography'
 import { cell as palaceCell } from '../infinite-way/palace/palaceLife'
-const props = defineProps<{ palaceTheme?:string; motion: boolean; runId: string; roomName?: string; room?: RoomDto; entryCovered?: boolean }>();
+const props = defineProps<{ palaceTheme?:string; motion: boolean; runId: string; roomName?: string; room?: RoomDto; entryCovered?: boolean; transport?: LiveBattleTransport }>();
 const roomVisual = computed(() => roomVisualProfile(props.room?.catalogRoomKey));
 const sharedHall = computed(() => roomVisual.value.combatBackdrop === 'hall');
 const illustratedHall = ref(false);
@@ -76,7 +76,7 @@ const sharedPalier = computed(() => roomVisual.value.combatBackdrop === 'palier'
 // The cast is shared by every stage; room keys select only the scenery.
 const illustratedRoom = true;
 const sharedIsland = computed(() => roomVisual.value.combatBackdrop === 'island');
-const stageDoors = computed(() => roomVisual.value.navigationDoors(props.room?.nodes ?? []));
+const stageDoors = computed(() => roomVisual.value.stageDoors);
 const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped']; sceneReady: []; scriptedDefeat: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLDivElement>();
@@ -129,7 +129,7 @@ if (typeof window !== 'undefined') {
 let prepareAnimation: ReturnType<typeof usePaintedBattleFx>['prepare'] | undefined;
 const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value, true,
   () => motionEnabled.value && (typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
-  event => prepareAnimation?.(event), () => entryPending.value ? entryFrame : undefined);
+  event => prepareAnimation?.(event), () => entryPending.value ? entryFrame : undefined, props.transport);
 const sconcesExtinguished = computed(() => live.hallSconcesExtinguished?.value ?? !!props.room?.hallSconcesExtinguished);
 const battle = live.battle;
 const stageBattle = live.stageBattle ?? battle;
@@ -1400,6 +1400,7 @@ onBeforeUnmount(() => {
             data-damage-meter-open="verdict" aria-haspopup="dialog" :aria-expanded="damageMeterOpen"
             @click="openDamageMeter">Voir les dégâts</button>
         </template>
+        <slot name="verdict-extra" />
       </BattleVerdict>
     </Transition>
     <DamageMeterDialog v-if="damageMeterOpen && damageMeter" :report="damageMeter" :context="damageMeterContext"

@@ -136,6 +136,35 @@ public sealed class PlayerProfileRepositoryTests
     }
 
     [Fact]
+    public async Task SavingADetachedNonWalletEditDoesNotRestoreItsStaleBalance()
+    {
+        var (context, connectionString) = _fixture.CreateContext();
+        await using var _ = context;
+        var now = DateTimeOffset.UtcNow;
+        var profile = PlayerProfile.Create("Test", now);
+        profile.AwardCurrency(now, 90);
+        var repository = new EfPlayerProfileRepository(context);
+        await repository.SaveAsync(profile, CancellationToken.None);
+        var stale = (await repository.GetByIdAsync(profile.Id, CancellationToken.None))!;
+
+        await using (var walletContext = _fixture.CreateContext(connectionString))
+        {
+            // Model a separately committed debit before saving an old snapshot in another scope.
+            await walletContext.PlayerProfiles.Where(row => row.Id == profile.Id.Value)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.PalaceShardCount, 60));
+        }
+
+        stale.GrantPermanentUnlock("fixture.after.wallet", "test", null, now.AddMinutes(1));
+        await using var writeContext = _fixture.CreateContext(connectionString);
+        await new EfPlayerProfileRepository(writeContext).SaveAsync(stale, CancellationToken.None);
+        await using var verifyContext = _fixture.CreateContext(connectionString);
+        var verified = (await new EfPlayerProfileRepository(verifyContext).GetByIdAsync(
+            profile.Id, CancellationToken.None))!;
+        verified.Progression.PalaceShardCount.Should().Be(60);
+        verified.HasPermanentUnlock("fixture.after.wallet").Should().BeTrue();
+    }
+
+    [Fact]
     public async Task SaveAsync_ShouldResumeMainStoryAtThePersistedCheckpoint()
     {
         var (context, connectionString) = _fixture.CreateContext();

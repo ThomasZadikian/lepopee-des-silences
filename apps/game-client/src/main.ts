@@ -10,17 +10,25 @@ import './shared/styles/global.css';
 import './shared/styles/tokens.css';
 import './shared/styles/carnet.css';
 import './shared/styles/nocturne.css';
+import './shared/styles/nocturne-iv.css';
 
-const app = createApp(App);
-const pinia = createPinia();
+const previewPath = '/prototype/hall-libre';
+const standalonePreview = import.meta.env.VITE_HALL_SPATIAL_PREVIEW === '1'
+  && location.pathname.replace(/\/$/, '') === previewPath;
 
-app.use(pinia).use(router);
+if (standalonePreview) {
+  // A separate laboratory scene, detached from actual traversals and the game router.
+  const { default: HallSpatialPreviewPage } = await import('./pages/HallSpatialPreviewPage.vue');
+  createApp(HallSpatialPreviewPage).mount('#app');
+} else {
+  const app = createApp(App);
+  const pinia = createPinia();
+  app.use(pinia).use(router);
 
-// Load the Catalog-owned vocabulary before any page can render a type badge.
-// An invalid or unavailable vocabulary blocks startup: rendering a second local
-// interpretation would violate the Catalog-only contract.
-await Promise.all([
-  useEmotionalRegisterCatalog().load(),
-  useItemVocabulary().load(),
-]);
-app.mount('#app');
+  // The actual game still requires the Catalog-owned vocabulary before mount.
+  await Promise.all([
+    useEmotionalRegisterCatalog().load(),
+    useItemVocabulary().load(),
+  ]);
+  app.mount('#app');
+}

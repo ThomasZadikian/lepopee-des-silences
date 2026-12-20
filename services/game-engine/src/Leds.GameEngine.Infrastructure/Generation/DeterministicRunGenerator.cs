@@ -51,7 +51,27 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         string seed,
         CancellationToken cancellationToken = default)
     {
-        return await GenerateInitialRoomForWorldAsync(seed, "palais", cancellationToken);
+        var entry = await ResolveEntryAsync("palais", cancellationToken);
+        return CreateSpatialRoom(0, entry);
+    }
+
+    private static Room CreateSpatialRoom(int depth, CatalogRoomDefinition definition)
+    {
+        if (definition.Key is not (Room.HallCatalogKey or Room.PalierCatalogKey))
+            throw new Leds.GameEngine.Application.Common.Exceptions.ConflictException("Profil spatial indisponible.");
+        var room = Room.CreateSpatial(depth, MapThemeToScaffold(definition.Theme), definition.Theme);
+        AttachCatalogRoom(room, definition);
+        return room;
+    }
+
+    private async Task<CatalogRoomDefinition> ResolveEntryAsync(string worldKey, CancellationToken cancellationToken)
+    {
+        var worlds = await _catalogContentGateway.ListWorldDefinitionsAsync(cancellationToken);
+        var world = worlds.FirstOrDefault(w => string.Equals(w.Key, worldKey, StringComparison.OrdinalIgnoreCase));
+        var definitions = await _catalogContentGateway.ListRoomDefinitionsAsync(cancellationToken);
+        return definitions.FirstOrDefault(d => world != null &&
+            string.Equals(d.Key, world.EntryRoomKey, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException($"Le Catalogue ne publie pas l’entrée du monde « {worldKey} ».");
     }
 
     public async Task<Room> GenerateInitialRoomForWorldAsync(
@@ -62,15 +82,14 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         if (string.IsNullOrWhiteSpace(worldKey))
             throw new ArgumentException("World key is required.", nameof(worldKey));
 
-        var worlds = await _catalogContentGateway.ListWorldDefinitionsAsync(cancellationToken);
-        var world = worlds.FirstOrDefault(world => string.Equals(world.Key, worldKey, StringComparison.OrdinalIgnoreCase));
-        var definitions = await _catalogContentGateway.ListRoomDefinitionsAsync(cancellationToken);
-        var entry = world is null ? null : definitions.FirstOrDefault(definition =>
-            string.Equals(definition.Key, world.EntryRoomKey, StringComparison.OrdinalIgnoreCase));
-
-        if (entry is null)
-            throw new InvalidOperationException($"Le Catalogue ne publie pas l’entrée du monde « {worldKey} ».");
-
+        var entry = await ResolveEntryAsync(worldKey, cancellationToken);
+        // The non-combat developer sandbox is a static test room, never a playable circuit.
+        if (worldKey.Equals("developer-island", StringComparison.OrdinalIgnoreCase))
+        {
+            var sandbox = Room.CreateSpatial(0, MapThemeToScaffold(entry.Theme), entry.Theme);
+            AttachCatalogRoom(sandbox, entry);
+            return sandbox;
+        }
         return await GenerateGraphRoomAsync(seed, 0, MapThemeToScaffold(entry.Theme),
             entry, cancellationToken);
     }
@@ -89,6 +108,9 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         Run run, CatalogRoomDefinition? destination, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(run);
+        if (run.ExplorationMode == ExplorationMode.Spatial)
+            return CreateSpatialRoom(run.CurrentDepth + 1, destination
+                ?? throw new InvalidOperationException("Destination spatiale obligatoire."));
         if (destination is null)
             return await GenerateNextRoomAsync(run, cancellationToken);
 

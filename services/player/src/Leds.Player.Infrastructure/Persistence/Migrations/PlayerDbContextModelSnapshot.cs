@@ -161,6 +161,39 @@ namespace Leds.Player.Infrastructure.Persistence.Migrations
                     b.ToTable("active_game_session_leases", (string)null);
                 });
 
+            modelBuilder.Entity("Leds.Player.Infrastructure.Persistence.Entities.PalaceShardDebitEntity", b =>
+                {
+                    b.Property<Guid>("PurchaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_id");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("DecidedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at_utc");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<int>("RemainingBalance")
+                        .HasColumnType("integer")
+                        .HasColumnName("remaining_balance");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("succeeded");
+
+                    b.HasKey("PurchaseId");
+
+                    b.HasIndex("PlayerId");
+
+                    b.ToTable("player_palace_shard_debits", (string)null);
+                });
+
             modelBuilder.Entity("Leds.Player.Infrastructure.Persistence.Entities.PlayerCharacterEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -859,6 +892,15 @@ namespace Leds.Player.Infrastructure.Persistence.Migrations
                     b.HasOne("Leds.Player.Infrastructure.Persistence.Entities.PlayerProfileEntity", null)
                         .WithOne()
                         .HasForeignKey("Leds.Player.Infrastructure.Persistence.Entities.ActiveGameSessionLeaseEntity", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Leds.Player.Infrastructure.Persistence.Entities.PalaceShardDebitEntity", b =>
+                {
+                    b.HasOne("Leds.Player.Infrastructure.Persistence.Entities.PlayerProfileEntity", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -11,14 +11,14 @@ for (const state of catalogue) {
       offers:[{id:'vision',title:state.anomaly,choices:[{id:'finish',label:'Revenir au Palais'}]}]}
     const f=await palaceFixture(page,{room:'hall',noWebGL:true,ambience})
     await page.goto(f.url)
-    await expect(page.locator('.graph')).toHaveAttribute('data-renderer','flat')
-    await page.locator('.echo-trigger').click()
+    await expect(page.locator('.spatial-surface')).toHaveAttribute('data-renderer','accessible')
+    await page.locator('.nv-room').click()
     await expect(page.locator('.vision i').first()).toBeVisible()
     await expect(page.locator('.vision')).not.toHaveClass(/playing/)
     await expect(page.locator('.vision i')).toHaveCount(state.id==='deuil'?5:state.id==='fete'?3:state.id==='melancolique'?2:1)
     await page.getByText('Revenir au Palais',{exact:true}).click()
     await expect(page.locator('.vision')).toHaveCount(0)
-    expect(f.requests.find(r=>r.path.endsWith('/palace/interactions')).body).toMatchObject({offerId:'vision',choiceId:'finish',expectedRevision:1})
+    expect(f.requests.find(r=>r.path.endsWith('/palace/choices')).body).toMatchObject({offerId:'vision',choiceId:'finish',expectedRunRevision:1})
     expect(f.pageErrors).toEqual([])
   })
 }

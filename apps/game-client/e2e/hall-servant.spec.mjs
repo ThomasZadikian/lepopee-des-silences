@@ -1,70 +1,34 @@
 import { expect, test } from '@playwright/test';
 import { palaceFixture } from './palaceFixture.mjs';
 
-test('the first Hall micro-event loops nearby, resumes and leaves to the next node', async ({ page }) => {
-  const f = await palaceFixture(page, { room: 'hall', servant: true, servantHistory: [
-    { npcKey: 'servant', choice: 'report', occurredAtUtc: null, sourceRunStartedAtUtc: '2026-12-15T13:00:00Z',
-      source: 'historical', runId: 'old-fixture-run' },
-  ] });
-  await page.goto(f.url);
-  await expect(page.locator('.graph')).toHaveAttribute('data-renderer', 'diorama');
-  await expect(page.locator('[data-hall-servant="loop"]')).toHaveCount(1);
-  await page.screenshot({path: test.info().outputPath('plateau-sur-la-carte.png')});
-  await page.getByRole('button', { name: /Voie .*Le plateau fêlé/ }).click();
-  const scene = page.getByRole('dialog', { name:'Le plateau fêlé' });
-  await expect(scene.getByText(/Vous n’avez pas vu l’enveloppe/)).toBeVisible();
-  await expect(scene.getByText(/La dernière fois a suffi/)).toBeVisible();
-  await expect(page.locator('[data-hall-servant="loop"]')).toHaveCount(0);
-  await page.reload();
-  await expect(scene.getByText(/Vous n’avez pas vu l’enveloppe/)).toBeVisible();
-  await expect(page.locator('.graph')).toHaveAttribute('data-renderer', 'diorama');
-  await page.screenshot({path: test.info().outputPath('plateau-rencontre.png')});
-  await scene.getByRole('button', { name:/L’aider discrètement/ }).click();
-  await expect(scene.getByText('PLACEHOLDER · réponse')).toBeVisible();
-  await expect(scene.getByText(/50 éclats du Palais/)).toBeVisible();
-  await expect(scene.getByText(/\+2 % de dégâts infligés/)).toBeVisible();
-  await page.reload();
-  await expect(scene.getByText('PLACEHOLDER · réponse')).toBeVisible();
-  await scene.getByRole('button', { name:'Journal · Relations' }).click();
-  await expect(scene).toHaveCount(0);
-  const relations = page.getByRole('region', { name:'Relations du Palais' });
-  await expect(relations.getByText('Reconnaissante, mais prudente', { exact: true })).toBeVisible();
-  await expect(relations.getByText(/sans révéler l’enveloppe/)).toBeVisible();
-  await expect(relations.getByText(/Ancienne traversée/)).toBeVisible();
-  await page.screenshot({path: test.info().outputPath('relations-en-jeu.png')});
-  expect(f.requests.filter(r => r.path.endsWith('/current-event/choice'))).toHaveLength(1);
-  expect(f.pageErrors).toEqual([]);
-});
+  const traySite = {
+    siteId: 'plateau-fele', approachCell: { column: 33, row: 62 }, range: 1.25, runRevision: 17,
+    state: 'Available', encounter: {
+      resolutionKind: 'CrackedTray', title: 'Le plateau fêlé', description: 'Un plateau vient de se fendre.', requiresPlayerChoice: true,
+      choices: [
+        { choiceId: 'help', label: 'L’aider discrètement', consequencePreview: 'Aider à ramasser.' },
+        { choiceId: 'watch', label: 'Se taire', consequencePreview: 'Écouter sans se faire remarquer.' },
+        { choiceId: 'report', label: 'Prévenir le Majordome', consequencePreview: 'Faire venir le Majordome.' },
+        { choiceId: 'pass', label: 'Ignorer', consequencePreview: 'Reprendre la traversée.' },
+      ],
+      narrativeFragments: [{ speaker: 'La servante', text: 'Il est fêlé…' }],
+    },
+  };
 
-test('the fallback keeps a still servant and an actionable choice with motion reduced', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion:'reduce' });
-  const f = await palaceFixture(page, { room:'hall', servant:true, noWebGL:true });
-  await page.goto(f.url);
-  await expect(page.locator('.graph')).toHaveAttribute('data-renderer','flat');
-  await expect(page.locator('[data-hall-servant="still"]')).toHaveCount(1);
-  await page.getByRole('button', { name:/Voie .*Le plateau fêlé/ }).click();
-  const scene = page.getByRole('dialog', { name:'Le plateau fêlé' });
-  await expect(scene.getByRole('button', { name:/Ignorer la rencontre/ })).toBeVisible();
-  await scene.getByRole('button', { name:/La regarder sans rien dire/ }).click();
-  await expect(scene.getByText(/il suffit de les lui rendre/)).toBeVisible();
-  await expect(scene.getByText(/25 éclats du Palais/)).toBeVisible();
-  await expect(scene.getByText(/−50 % de dégâts/)).toBeVisible();
-  expect(f.pageErrors).toEqual([]);
-});
-
-test('reporting plays the exchange and then removes the servant without resubmitting', async ({ page }) => {
-  const f = await palaceFixture(page, { room:'hall', servant:true, noWebGL:true });
-  await page.goto(f.url);
-  await page.getByRole('button', { name:/Voie .*Le plateau fêlé/ }).click();
-  const scene = page.getByRole('dialog', { name:'Le plateau fêlé' });
-  await scene.getByRole('button', { name:/Prévenir le Majordome/ }).click();
-  await expect(page.locator('[data-hall-servant="arrival"]')).toHaveCount(1);
-  await expect(scene.getByText(/PLACEHOLDER · le Majordome/)).toBeVisible();
-  await expect(scene.getByText(/PLACEHOLDER · la servante/)).toBeVisible();
-  await scene.getByRole('button', { name:'Continuer', exact:true }).click();
-  await expect(page.locator('[data-hall-servant="vanish"]')).toHaveCount(1);
-  await expect(scene.getByText(/Un Porteur de Plateau passe sa première action/)).toBeVisible();
-  await expect(page.locator('[data-hall-servant="done"]')).toHaveCount(1);
-  expect(f.requests.filter(r => r.path.endsWith('/current-event/choice'))).toHaveLength(1);
-  expect(f.pageErrors).toEqual([]);
-});
+for (const choice of traySite.encounter.choices) {
+  test('Plateau fêlé · ' + choice.label, async ({page}) => {
+    const f = await palaceFixture(page, {tray:traySite, noWebGL:true});
+    await page.goto(f.url);
+    await page.getByRole('button',{name:'Observer',exact:true}).click();
+    await page.locator('.nv-sheet').getByText(traySite.encounter.title).click();
+    await page.locator('[data-spatial-tray-open]').click();
+    await expect(page.locator('[data-servant-choice]')).toHaveCount(4);
+    const decisions = () => f.requests.filter(r => r.method==='POST' && r.path.endsWith('/plateau-fele'));
+    expect(decisions()).toHaveLength(0);
+    await page.locator('[data-servant-choice="'+choice.choiceId+'"]').click();
+    await expect(page.locator('[data-servant-choice]')).toHaveCount(0);
+    expect(decisions()).toHaveLength(1);
+    expect(decisions()[0].body).toMatchObject({choiceId:choice.choiceId,expectedRunRevision:17,expectedMovementRevision:1});
+    expect(f.pageErrors).toEqual([]);
+  });
+}

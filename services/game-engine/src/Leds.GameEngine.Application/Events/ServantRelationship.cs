@@ -13,13 +13,18 @@ public static class ServantRelationship
     public static Task StageChoiceAsync(IOutboxWriter? outbox, Run run, MapNode node, string choiceId,
         CancellationToken cancellationToken)
     {
-        if (outbox is null || run.Mode != RunMode.Normal || !HallCrackedTray.IsNode(node)
-            || choiceId is not ("help" or "report"))
+        if (outbox is null || !HallCrackedTray.IsNode(node))
             return Task.CompletedTask;
-
-        return outbox.WriteAsync(new ServantRelationshipFactIntegrationEvent(
-            run.Id.Value, run.PlayerId, choiceId, DateTimeOffset.UtcNow), cancellationToken);
+        return StageVerifiedChoiceAsync(outbox, run, choiceId, DateTimeOffset.UtcNow, cancellationToken);
     }
+
+    /// <summary>Called after a graph or spatial authority records an accepted choice.</summary>
+    internal static Task StageVerifiedChoiceAsync(IOutboxWriter outbox, Run run, string choiceId,
+        DateTimeOffset occurredAtUtc, CancellationToken cancellationToken) =>
+        run.Mode == RunMode.Normal && choiceId is "help" or "report"
+            ? outbox.WriteAsync(new ServantRelationshipFactIntegrationEvent(
+                run.Id.Value, run.PlayerId, choiceId, occurredAtUtc), cancellationToken)
+            : Task.CompletedTask;
 
     /// <summary>Called after a confirmed transition and before the run and its outbox commit.</summary>
     internal static async Task StagePassageAsync(IOutboxWriter? outbox, Run run, Room leftRoom, Room nextRoom,

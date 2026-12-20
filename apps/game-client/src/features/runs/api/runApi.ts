@@ -1,20 +1,14 @@
 import { gameEngineApi } from '../../../shared/api/gameEngineApi';
 
-import type { RewardOfferDto } from '../../rewards/types/rewardTypes';
-
 import type {
   ConfirmPermanentItemSelectionResponse,
-  ConfirmRoomExitResponse,
   DeveloperTrainingScenario,
   DeveloperTrainingSelection,
   DeveloperTrainingSetup,
   GetOpenRunResponse,
-  HallEncounterPreviewsResponse,
-  HallTreasureClaimResponse,
   GetPermanentItemCandidatesResponse,
   ResolveCurrentEventResponse,
   RunResponse,
-  RunDto,
   StartRunResponse,
   SwapGroundItemResponse,
 } from '../types/runTypes';
@@ -60,30 +54,6 @@ export const runApi = {
     return gameEngineApi.get<RunResponse>(`/api/v2/runs/${runId}`);
   },
 
-  getHallEncounterPreviews(runId: string, roomId: string) {
-    return gameEngineApi.get<HallEncounterPreviewsResponse>(`/api/v2/runs/${runId}/rooms/${roomId}/encounter-previews`);
-  },
-
-  openEntranceMerchant(runId: string, roomId: string) {
-    return gameEngineApi.post<{ run: RunDto; rewardOffer: RewardOfferDto }>(
-      `/api/v2/runs/${runId}/rooms/${roomId}/entrance-merchant`,
-    );
-  },
-
-  resolvePalace(run: RunDto, offerId: string, choiceId: string, requestId: string) {
-    return gameEngineApi.post<RunDto>(`/api/v2/runs/${run.id}/palace/interactions`, {
-      roomId: run.currentRoom.id, expectedRevision: run.revision, requestId, offerId, choiceId,
-    });
-  },
-
-  useHallExitRest(runId: string, roomId: string) {
-    return gameEngineApi.post<RunDto>(`/api/v2/runs/${runId}/rooms/${roomId}/exit-rest`);
-  },
-
-  claimHallTreasure(runId: string, roomId: string, nodeId: string) {
-    return gameEngineApi.post<HallTreasureClaimResponse>(`/api/v2/runs/${runId}/rooms/${roomId}/treasure/${nodeId}`);
-  },
-
   getOpenRun(playerId: string) {
     return gameEngineApi.get<GetOpenRunResponse>(
       `/api/v2/runs/open?playerId=${encodeURIComponent(playerId)}`,
@@ -99,14 +69,6 @@ export const runApi = {
   progressRun(runId: string) {
     return gameEngineApi.post<RunResponse>(
       `/api/v2/runs/${runId}/progress`,
-    );
-  },
-
-  /** Confirms the exit or opens its required encounter in the same room. */
-  confirmRoomExit(runId: string, nodeId: string, completedDuelId?: string) {
-    const ack = completedDuelId ? `?completedDuelId=${encodeURIComponent(completedDuelId)}` : '';
-    return gameEngineApi.post<ConfirmRoomExitResponse>(
-      `/api/v2/runs/${runId}/nodes/${nodeId}/exit${ack}`,
     );
   },
 
@@ -159,12 +121,6 @@ export const runApi = {
     return gameEngineApi.post<SwapGroundItemResponse, { heldItemId: string }>(
       `/api/v2/runs/${runId}/ground-items/${groundItemId}/swap`,
       { heldItemId },
-    );
-  },
-
-  enterNode(runId: string, nodeId: string) {
-    return gameEngineApi.post<RunResponse>(
-      `/api/v2/runs/${runId}/nodes/${nodeId}/enter`,
     );
   },
 

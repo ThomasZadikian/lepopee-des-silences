@@ -32,31 +32,6 @@ export function isDeveloperRunMode(mode: RunDto['mode']): boolean {
   return mode === 'DeveloperSandbox' || mode === 'DeveloperCombatTraining';
 }
 
-export type HallEncounterPreview = { nodeId: string; enemyKey: string; displayName: string; rarity: string };
-export type HallEncounterPreviewsResponse = { roomId: string; previews: HallEncounterPreview[] };
-export type HallTreasureDto = { nodeId: string; canClaim: boolean };
-export type HallTreasureClaimResponse = { run: RunDto; palaceShardsAwarded: number };
-
-export type NodeDto = {
-  id: string;
-  type: string;
-  row: number;
-  lane: number;
-  /** Legacy raw generation value used by non-combat event rewards. */
-  riskLevel: number;
-  rewardProfile: string;
-  parentNodeIds: string[];
-  state: string;
-  isBoss: boolean;
-  isInitial: boolean;
-  hasChosenEventOption: boolean;
-  /** Exit nodes only (type === 'Exit') — the catalog room this exit leads to. Null means the
-   * destination is only decided when the exit is confirmed (legacy content, no reachability
-   * graph at placement time). */
-  exitDestinationRoomKey?: string | null;
-  /** Exit nodes only — cached display name for exitDestinationRoomKey, "???" when unresolved. */
-  exitDestinationDisplayName?: string | null;
-};
 
 export type ActivePalaceLawDto = {
   lawId?: string;
@@ -106,12 +81,7 @@ export type RoomDto = {
   roomType: string;
   theme: string;
   state: string;
-  currentNodeDepth: number;
-  maxNodeDepth: number;
-  totalNodeCount: number;
   bossPreview: BossPreviewDto | null;
-  nodes: NodeDto[];
-  availableNodes: NodeDto[];
   activeClimate?: RoomClimateStateDto | null;
   climate?: RoomClimateStateDto | null;
     /** Catalog room this room was drawn from (e.g. "canon.room.mounkaanet"). Null = procedural. */
@@ -122,11 +92,8 @@ export type RoomDto = {
   catalogNarrative?: string | null;
   groundItems: GroundItemDto[];
   hallSconcesExtinguished?: boolean;
-  canOpenEntranceMerchant?: boolean;
-  canUseHallExitRest?: boolean;
   /** Only the first Hall in a normal traversal can require a guarded exit. */
   hallExitGuard?: 'Waiting' | 'Defeated' | null;
-  hallTreasures?: HallTreasureDto[];
 };
 
 export type HallCrackedTrayBenefits = {
@@ -150,6 +117,7 @@ export type RunDto = {
   /** Terminal result when status === 'Resolved'. Legacy payloads may still use terminal statuses. */
   outcome?: 'Success' | 'Defeat' | 'Abandon' | null;
   mode?: 'Normal' | 'DeveloperSandbox' | 'DeveloperCombatTraining';
+  explorationMode?: 'legacyNode' | 'spatial';
   developerSourceRunId?: string | null;
   progressionMode?: 'Story' | 'Standard';
   storyDifficulty?: 'Canonical' | null;
@@ -171,6 +139,7 @@ export type RunDto = {
   currentRoom: RoomDto;
   rooms: RoomDto[];
   pendingRewardOfferId?: string | null;
+  spatialMerchantAttemptId?: string | null;
   activePalaceLaws: ActivePalaceLawDto[];
   inventoryItems: RunItemDto[];
   /** Run-bag capacity — distinct item slots (SFD "Système d'équipement et sac permanent" § 5). */
@@ -397,13 +366,6 @@ export type GetPermanentItemCandidatesResponse = {
 export type ConfirmPermanentItemSelectionResponse = {
   runId: string;
   confirmedItemDefinitionKeys: string[];
-};
-
-export type ConfirmRoomExitResponse = {
-  run: RunDto;
-  hallExitGuardStarted?: boolean;
-  tacticalCombat?: import('../../combat/types/combatContracts').TacticalCombatRuntimeDto | null;
-  tacticalEvents?: import('../../combat/types/combatContracts').TacticalCombatEventDto[] | null;
 };
 
 export type RunResponse =

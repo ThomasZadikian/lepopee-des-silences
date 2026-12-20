@@ -145,11 +145,10 @@ public sealed class DeveloperCombatTrainingApiTests(GameEngineApiFactory factory
         using var scope = factory.Services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
         var now = DateTimeOffset.UtcNow;
-        var node = MapNode.Create(NodeEventType.Combat, 1, "test", 0, 0, []);
-        var room = Room.Create(0, RoomType.Threshold, "Neutral", bossProfile: null, nodes: [node]);
+        var room = Room.CreateSpatial(0, RoomType.Threshold, "Neutral");
         room.AttachCatalogBinding(new(Room.HallCatalogKey, "Hall du Palais", null, null, null, null, null, false));
         var source = Run.StartNew(GameEngineApiFactory.TestPlayerId, "hall-copy-test", Room.InfiniteWayLayout,
-            "test", room, now, maxHp: 120, currentHp: 75, attack: 34, defense: 19, speed: 80,
+            "test", room, now, explorationMode: ExplorationMode.Spatial, maxHp: 120, currentHp: 75, attack: 34, defense: 19, speed: 80,
             mana: 30, maxMana: 60, focus: 6, magicAttack: 17, magicDefense: 22,
             emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
 
@@ -177,7 +176,7 @@ public sealed class DeveloperCombatTrainingApiTests(GameEngineApiFactory factory
         var createPath = $"/api/dev/v2/sandboxes/from-hall/{source.Id.Value:D}";
         var setup = new { enemies = new[] { new { kind = "dummy", level = 1, rarity = "Common" } } };
         Assert.Equal(HttpStatusCode.Forbidden, (await player.PostAsJsonAsync(createPath, setup)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await stranger.PostAsJsonAsync(createPath, setup)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsJsonAsync(createPath, setup)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await developer.PostAsJsonAsync(createPath,
             new { setup.enemies, reinforcedParty = true })).StatusCode);
         var before = (await Json(developer, sourcePath)).GetProperty("run").GetRawText();

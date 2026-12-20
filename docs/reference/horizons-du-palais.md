@@ -10,4 +10,4 @@ Le ciel fait partie du diorama d’exploration, pas du combat ni des cinématiqu
 
 ## Ajouter une salle
 
-Exporter une vue WebP sur fond transparent, depuis le décor en jeu, sans unités, nœuds, lignes ni interface. Associer sa clé de catalogue à sa clé de vue dans le suivi, puis enregistrer la ressource dans le [plateau](../../apps/game-client/src/features/infinite-way/InfiniteWayRunBoard.vue). Pour un diorama dont l’entrée n’est pas orientée sur +Z, adapter le calcul d’angle à son axe d’entrée. Vérifier la visibilité face à l’entrée, sa disparition en tournant, la reprise et la lisibilité des sélections.
+Exporter une vue WebP sur fond transparent, depuis le décor en jeu, sans unités, nœuds, lignes ni interface. Associer sa clé de catalogue à sa clé de vue dans le suivi, puis enregistrer la ressource dans le [plateau](../../apps/game-client/src/pages/HallSpatialPreviewPage.vue). Pour un diorama dont l’entrée n’est pas orientée sur +Z, adapter le calcul d’angle à son axe d’entrée. Vérifier la visibilité face à l’entrée, sa disparition en tournant, la reprise et la lisibilité des sélections.

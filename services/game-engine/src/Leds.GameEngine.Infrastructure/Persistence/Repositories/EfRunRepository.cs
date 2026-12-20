@@ -218,9 +218,32 @@ public sealed class EfRunRepository : IRunRepository
     private async Task SaveAsync(Run run, RewardOffer? offer, CancellationToken cancellationToken)
     {
         var runId = run.Id.Value;
-        await using var transaction = await _dbContext.Database.BeginTransactionAsync(
-            IsolationLevel.Serializable,
-            cancellationToken);
+        var combat = _dbContext.SpatialCombatWriteScope;
+        var narrative = _dbContext.SpatialNarrativeWriteScope;
+        if (narrative is not null && (combat is not null || offer is not null ||
+            !(run.CurrentRoom.IsEntranceHall || run.CurrentRoom.IsPalier)))
+            throw new InvalidOperationException("The narrative boundary cannot open rewards or write outside Hall and Palier.");
+        var spatial = combat ?? narrative;
+        var departure = _dbContext.SpatialHallDepartureScope;
+        if (departure is not null && (_dbContext.Database.CurrentTransaction is null || spatial is not null
+            || departure.Source.RunId != runId || departure.Source.OwnerId != run.PlayerId || offer is not null
+            || departure.DestinationRoomId != run.CurrentRoomId.Value || !run.CurrentRoom.IsPalier
+            || departure.DestinationRoomId == departure.Source.RoomId))
+            throw new InvalidOperationException("The run write does not match the authorized Hall departure transaction.");
+        if (spatial is not null && (_dbContext.Database.CurrentTransaction is null
+            || spatial.RunId != runId || spatial.OwnerId != run.PlayerId || spatial.RoomId != run.CurrentRoomId.Value))
+            throw new InvalidOperationException("The run write does not match the authorized spatial transaction.");
+
+        var parentAlreadyLocked = spatial is not null || departure is not null;
+        await using var transaction = !parentAlreadyLocked
+            ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            : null;
+
+        // Always lock the parent before touching the aggregate graph. The spatial boundary
+        // already owns that lock; other writers (e.g. abandon) must use the same order.
+        if (!parentAlreadyLocked)
+            await _dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM runs WHERE id = {runId} FOR UPDATE", cancellationToken);
 
         // Delete existing entity graph first to avoid EF tracking conflicts.
         var existing = await _dbContext.Runs
@@ -260,6 +283,9 @@ public sealed class EfRunRepository : IRunRepository
             throw new InvalidOperationException($"Run with id '{runId}' was not found for update.");
         }
 
+        if (departure is not null && existing.CurrentRoomId != departure.Source.RoomId)
+            throw new DbUpdateConcurrencyException("The authorized Hall is no longer the current room.");
+
         if (existing.Revision != run.Revision)
         {
             throw new DbUpdateConcurrencyException(
@@ -286,7 +312,10 @@ public sealed class EfRunRepository : IRunRepository
             _dbContext.RewardOffers.Add(RunPersistenceMapper.ToRewardOfferEntity(offer, runId));
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
+        // In the spatial scope the callback may build a response with this revision. It is
+        // returned to the caller only if the owning transaction commits; discard it on errors.
         run.AcceptPersistedRevision(nextRevision);
     }
 

@@ -1,4 +1,6 @@
+using Leds.GameEngine.Application.Runs.Spatial;
 using Leds.GameEngine.Infrastructure.Persistence.Entities;
+using Leds.GameEngine.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 namespace Leds.GameEngine.Infrastructure.Persistence;
@@ -9,6 +11,11 @@ public sealed class GameEngineDbContext : DbContext
         : base(options)
     {
     }
+
+    // Set only by EfSpatialRunCombatTransaction, scoped to this context and one transaction.
+    internal SpatialRunScope? SpatialCombatWriteScope { get; set; }
+    internal SpatialRunScope? SpatialNarrativeWriteScope { get; set; }
+    internal SpatialHallDepartureWriteScope? SpatialHallDepartureScope { get; set; }
 
     public DbSet<RunEntity> Runs => Set<RunEntity>();
     public DbSet<RoomEntity> Rooms => Set<RoomEntity>();
@@ -38,6 +45,8 @@ public sealed class GameEngineDbContext : DbContext
     public DbSet<RewardOptionEntity> RewardOptions => Set<RewardOptionEntity>();
     public DbSet<SelectionDecisionEntity> SelectionDecisions => Set<SelectionDecisionEntity>();
     public DbSet<AdaptiveInfluenceEntity> AdaptiveInfluences => Set<AdaptiveInfluenceEntity>();
+    public DbSet<SpatialHallPreviewSessionEntity> SpatialHallPreviewSessions => Set<SpatialHallPreviewSessionEntity>();
+    public DbSet<SpatialRunHallSessionEntity> SpatialRunHallSessions => Set<SpatialRunHallSessionEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -68,16 +68,18 @@ public static class PalaceLife
         var members = (party ?? RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState, run.OwnedRunItems))?.Members
             .Where(m => !m.IsDefeated && m.CurrentVitality > 0).ToArray() ?? [];
         bool thomas = members.Any(m => m.DisplayName.Equals("Thomas", StringComparison.OrdinalIgnoreCase));
-        return Compose(e, level, room, run.CurrentRoom.CurrentNodeDepth, run.IsAtSafePoint,
+        var spatial = run.ExplorationMode == ExplorationMode.Spatial;
+        return Compose(e, level, room, spatial ? run.SpatialPalaceDiscoveryDepth : run.CurrentRoom.CurrentNodeDepth,
+            spatial ? run.CanUseSpatialPalace : run.IsAtSafePoint,
             thomas, members.Length >= 4, Roll(run.Seed, "anomaly", 100) < 25,
             run.MemoryFragments.Where(f => f.StartsWith("palace.choice.", StringComparison.Ordinal))
                 .Select(f => f["palace.choice.".Length..]).ToArray(), run.MemoryFragments.Contains("palace.witness"),
             run.MemoryFragments.Contains("palace.rest.mina"), run.MemoryFragments.Contains("palace.rest.sealed"),
-            run.MemoryFragments.Contains("palace.butler"));
+            run.MemoryFragments.Contains("palace.butler"), spatial);
     }
 
     public static PalaceView Compose(PalaceDefinition e, int level, string room, int step, bool free,
-        bool thomas, bool fullParty, bool anomaly, string[] facts, bool witness = false, bool mina = false, bool sealedAtFire = false, bool butler = false)
+        bool thomas, bool fullParty, bool anomaly, string[] facts, bool witness = false, bool mina = false, bool sealedAtFire = false, bool butler = false, bool spatial = false)
     {
         bool hall = room == "room.halldentree";
         bool Did(string key) => facts.Contains(key);
@@ -85,7 +87,7 @@ public static class PalaceLife
         var offers = new List<PalaceOffer>();
         void Offer(string key, string title, params PalaceChoice[] options)
         {
-            if (free && !Done(key)) offers.Add(new(key, title, options, PalaceGuidance.ExplainOffer(key, e.Id)));
+            if (free && !Done(key)) offers.Add(new(key, title, options, PalaceGuidance.ExplainOffer(key, e.Id, spatial)));
         }
         bool flowers = e.Id == "deuil", party = e.Id == "fete";
         var traces = new List<string>();
@@ -157,7 +159,7 @@ public static class PalaceLife
         return new(2, e.Id, e.Name, level, e.Notice, hall ? e.Hall : e.Palier,
             hall && Did("music.march") ? "Contrarié" : null, visibleOffers,
             facts.Select(Describe).Where(t => t.Length > 0).ToArray(), traces.ToArray(),
-            PalaceGuidance.Next(e.Id, hall, facts, visibleOffers),
+            PalaceGuidance.Next(e.Id, hall, facts, visibleOffers, spatial),
             PalaceGuidance.After(facts.LastOrDefault(), witness));
     }
 }
@@ -179,15 +181,11 @@ public sealed class ResolvePalaceHandler(IRunRepository runs, IOutboxWriter outb
         if (run.MemoryFragments.Contains(receipt)) return RunDto.FromDomain(run);
         if (d.RequestId == Guid.Empty || run.MemoryFragments.Any(f => f.StartsWith(key, StringComparison.Ordinal))
             || d.ExpectedRevision != run.Revision || d.RoomId != run.CurrentRoomId.Value ||
-            PalaceLife.Project(run)?.Offers.Any(o => o.Id == d.OfferId && o.Choices.Any(c => c.Id == d.ChoiceId)) != true)
+            !PalaceChoicePolicy.IsOffered(PalaceLife.Project(run), d.OfferId, d.ChoiceId))
             throw new ConflictException("Cette interaction n’est plus disponible. Actualisez la partie.");
         run.AddMemoryFragment($"palace.choice.{d.OfferId}.{d.ChoiceId}");
         run.AddMemoryFragment(receipt);
-        var result = PalaceLife.Project(run)!;
-        run.AppendJournalEntry(result.History.Last());
-        if (d is { OfferId: "end", ChoiceId: "read" } && !run.MemoryFragments.Contains("palace.witness"))
-            await outbox.WriteAsync(new PalaceMemoryIntegrationEvent(run.Id.Value, run.PlayerId,
-                result.Theme), token);
+        await PalaceChoicePolicy.StageConfirmedAsync(run, d.OfferId, d.ChoiceId, outbox, token);
         await runs.UpdateAsync(run, token);
         return RunDto.FromDomain(run);
     }

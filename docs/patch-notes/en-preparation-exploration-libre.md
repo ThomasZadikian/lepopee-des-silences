@@ -1,0 +1,58 @@
+# Infinite Way : exploration libre
+
+**Version en préparation.** Disponible en développement sur
+`feature/architecture-c-hall`. Pas de fusion dans `develop`, ni de déploiement.
+
+## Le Hall et le Palier sans carte à nœuds
+
+- Une nouvelle traversée démarre en exploration libre sur cette branche. Les
+  anciennes parties à nœuds restent sauvegardées mais ne sont pas converties
+  ni jouables sous ce nouveau mode. Les quatre héros retrouvent leur position
+  à la reprise d’une traversée libre.
+- Le Veilleur est facultatif. On peut l’observer, le contourner ou l’affronter
+  et obtenir son butin normal. Le feu du Hall ne rend des PV et du mana
+  qu’une seule fois, sans relever les héros K.O.
+- Le chemin court passe par le registre et le poste : signer puis présenter
+  le laissez-passer donne accès au duel de Him’Lit. Le combat ne démarre que
+  sur confirmation à portée de la porte. Après la défaite prévue par
+  l’histoire, la cinématique mène au Palier et le groupe récupère ses PV,
+  sans gain de mana ni récompense de victoire. Une fois au Palier, le duel
+  reste enregistré comme terminé et ne redevient pas disponible à la reprise.
+- Le Palier conserve son décor. On peut marcher jusqu’au Tome ou aux portes
+  et reprendre la même traversée sur place. Les portes du Palier ne sont pas
+  encore des sorties actives.
+
+- Le Plateau fêlé redevient accessible en parlant volontairement à la
+  servante dans le Hall libre. Ses quatre choix sont conservés et la
+  décision reste relisible. Les Éclats promis sont crédités au Palier,
+  pas au moment du choix.
+
+- Le butin du Veilleur laissé au sol parce que la besace est pleine
+  reste récupérable. On peut le ramasser ou échanger un objet à portée.
+
+- Le Hall contient de deux à cinq caches d’Éclats facultatives, aux mêmes
+  endroits après reprise. Chaque cache rapporte 15 Éclats du Palais, sans
+  prendre de place dans la besace.
+
+- Les habitants et les décors liés à l’humeur du Palais sont de nouveau
+  visibles dans le Hall et le Palier libres, y compris après reprise.
+  Leur présence est décorative et ne bloque pas la marche.
+
+- Le Hall et le Palier libres retrouvent les choix de l’Écho. Les repères
+  s’examinent volontairement ; les décisions restent lisibles à la reprise
+  et les récits qui se terminent au Palier rendent le souvenir habituel. En
+  humeur de Deuil, l’Écho indique quand examiner un repère du Hall. En Fête,
+  le choix du pli apparaît dès le retour du feu de camp, sans devoir examiner
+  un autre repère.
+
+- Le Comptoir du Hall se visite à nouveau depuis sa carriole. Consulter et
+  repartir ne consomment rien. Le Reste de thé peut être acheté et un
+  consommable éligible revendu, à raison d’un échange par salle. Après une
+  coupure, la reprise confirme le même règlement sans doubler le débit
+  ni remettre l’article deux fois.
+
+## Encore en cours
+
+Le défi alternatif du poste, les autres interactions avec les habitants, le
+ramassage des autres objets et les activités du Palier ne font pas
+partie de ce premier passage jouable.

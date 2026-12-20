@@ -10,7 +10,6 @@ using Leds.GameEngine.Application.Rewards.Loot;
 using Leds.GameEngine.Application.Rewards.RewardOfferFactory;
 using Leds.GameEngine.Application.Rewards.SelectReward;
 using Leds.GameEngine.Application.Runs.Dtos;
-using Leds.GameEngine.Application.Runs.SelectNode;
 using Leds.GameEngine.Application.Runs.GetRunById;
 using Leds.GameEngine.Application.Runs.ProgressRun;
 using Leds.GameEngine.Domain.Nodes;
@@ -60,23 +59,13 @@ public sealed class CurrentRoomIndexHandlerTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public async Task SelectNode_ShouldPreserveCurrentRoomIndex()
+    public void SelectNode_ShouldPreserveCurrentRoomIndex()
     {
         var run = TestGameEngineFactory.CreateRun(NodeEventType.Item);
         var selectedNode = run.CurrentRoom.AvailableNodes.First();
 
-        var repository = new Mock<IRunRepository>();
-        repository
-            .Setup(r => r.GetByIdAsync(run.Id, CancellationToken.None))
-            .ReturnsAsync(run);
-
-        var handler = new SelectNodeCommandHandler(repository.Object);
-
-        var response = await handler.Handle(
-            new SelectNodeCommand(run.Id.Value, selectedNode.Id.Value),
-            CancellationToken.None);
-
-        response.Run.CurrentRoomIndex.Should().Be(0,
+        run.SelectNode(selectedNode.Id.Value);
+        RunDto.FromDomain(run).CurrentRoomIndex.Should().Be(0,
             because: "Entering a node within the current room must not change CurrentRoomIndex.");
     }
 

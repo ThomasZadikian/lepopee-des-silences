@@ -20,19 +20,15 @@ Player est propriétaire du compte, des personnages et de leur état permanent. 
 
 ## Démarrer, suspendre, reprendre
 
-1. Au Seuil, démarrer une traversée pour le personnage sélectionné ou reprendre une traversée ouverte. Le Game Engine possède la traversée, ses PV/PM, ses événements et son état courant, et relit le profil de départ côté serveur.
-2. En exploration, **Pause → Sauvegarder et quitter** suspend la traversée à son état courant. Le point sûr exige une traversée active, une salle en exploration libre, aucun combat actif et aucune récompense en attente. Aucun boss n’est exigé pour sauvegarder.
-3. **Quitter la salle**, quand l’option est présentée, n’est pas une sauvegarde de la position courante : le serveur revient à l’instantané d’entrée et suspend la traversée. Le serveur refuse notamment cette opération en combat ou avec une offre de récompense en attente.
-4. **Abandonner la traversée…** est une action destructrice distincte, protégée par une confirmation dans l’interface. Ne pas la présenter comme une suspension ou une déconnexion.
-5. Les sauvegardes des anciens modes ne constituent pas une exigence de compatibilité. Ne pas promettre la reprise d’une sauvegarde TRPG ni recommander une remise à zéro pour un problème de connexion.
+Une traversée normale commence dans le Hall en exploration libre. Le moteur crée une salle spatiale sans graphe de déplacement. La reprise utilise la salle et la position enregistrées par le serveur. Le retour au Seuil conserve la partie. Le joueur peut abandonner explicitement pour recommencer.
+
+Les anciennes sauvegardes à nœuds restent stockées, consultables par l’API et abandonnables. Le client explique pourquoi elles ne sont plus jouables. Aucune conversion automatique. Les routes publiques de déplacement par nœud sont retirées. Les identifiants historiques encore utilisés dans les données de combat et d’entraînement ne sont pas des destinations de marche.
 
 Une fois la **nouvelle traversée normale** créée par le moteur, le Seuil joue **L’Ouverture du Palais** (V3, 1080p à 60 images/s, 13,95 s hors dialogue), y compris après confirmation de l’abandon d’une ancienne traversée. Une reprise, un rechargement, l’Île des développeurs ou une création refusée ne déclenchent pas le film. Sa fin naturelle, **Passer l’introduction** ou Échap ouvrent la salle d’entrée ; l’annonce de loi et météo ne se montre qu’ensuite. À 6,45 s, sur l’écran des quatre portraits, la vidéo se met en pause pour un échange de test `PLACEHOLDER` entre les quatre protagonistes, puis reprend à la même image. La première réplique n’affiche aucun rappel ; les suivantes montrent seulement la réplique précédente. Si le média est indisponible, l’échange reste lisible sur fond fixe. Échap permet toujours de passer la scène, dialogue compris. Sans animations ou avec une préférence de mouvements réduits, le Seuil ouvre directement la traversée. Le [passage entre deux salles](020-exploration-et-evenements.md) reste une vidéo distincte.
 
 ## Accès de développement
 
-- Les **DevTools** accompagnent la traversée active en exploration et en combat, qu’elle parte du Seuil (mode normal) ou de l’Île. Il faut une compilation de développement avec les outils activés et un compte Developer ou Administrator. Chaque commande serveur vérifie aussi l’environnement Development, le jeton local et le propriétaire de la traversée. Une mutation est refusée si la traversée est suspendue ou résolue.
-- L’ajout d’un sort ou d’un objet via le panneau modifie l’instantané ou la Besace de la traversée, pas directement le profil permanent. Si les outils sont utilisés dans une traversée normale, les conséquences de ses actions et les règles usuelles de progression peuvent s’appliquer à la base locale.
-- **Réinitialiser** depuis l’Île ne remplace que la traversée de test concernée ; le Seuil ne réinitialise pas la sandbox ni la traversée normale.
+Dans le Hall, le menu Pause donne accès à l’atelier si le serveur l’autorise et si le compte possède le rôle Developer ou Administrator. L’atelier copie les combattants dans une session d’essai indépendante. La traversée normale conserve sa position, ses objets et ses récompenses. Le bac à sable technique sans entraînement reste une salle de test statique.
 
 ### Combat d’essai sans catalogue
 
@@ -50,11 +46,7 @@ butin ni la progression du compte.
 
 ## Vérification fonctionnelle
 
-- Sans session, ouvrir directement `/run` : connexion obligatoire ; avec session sans personnage, retour au choix du personnage.
-- Choisir un personnage, ouvrir le Seuil, démarrer une traversée normale, choisir un nœud, résoudre l’événement, puis sauvegarder à un point sûr. Reprendre et confirmer que la progression est conservée.
-- En développement, contrôler le bouton DevTools sur le plateau et en combat pour les deux modes, puis vérifier son absence avec un compte Player et le refus serveur sur une traversée d’un autre compte.
-- Ouvrir Pause hors résolution et vérifier le comportement de la confirmation d’abandon : annuler ne doit ni suspendre ni terminer la traversée.
-- Depuis un événement, vérifier séparément que la poursuite du parcours n’est pas remplacée par une sortie silencieuse. Les cas de refus de sauvegarde sont aussi vérifiables côté domaine.
+Démarrer une partie normale, marcher puis revenir sur ses pas. Recharger et contrôler la position. Ouvrir puis fermer le carnet sans lancer de déplacement. Vérifier le refus d’une révision périmée, le verrouillage pendant un combat et la reprise au Palier après le passage du Hall. Vérifier qu’une ancienne URL de déplacement renvoie 404.
 
 ## Sources de vérité
 

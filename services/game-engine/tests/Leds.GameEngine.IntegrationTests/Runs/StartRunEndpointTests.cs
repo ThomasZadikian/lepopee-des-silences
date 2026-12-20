@@ -6,13 +6,13 @@ using System.Net.Http.Json;
 namespace Leds.GameEngine.IntegrationTests.Runs;
 
 [Collection("GameEngineApi")]
-public sealed class StartRunEndpointTests
+public sealed class StartRunEndpointTests : RunIntegrationTestBase
 {
     private readonly HttpClient _client;
 
-    public StartRunEndpointTests(GameEngineApiFactory factory)
+    public StartRunEndpointTests(GameEngineApiFactory factory) : base(factory)
     {
-        _client = factory.CreateClient();
+        _client = Client;
     }
 
     [Fact]
@@ -46,27 +46,11 @@ public sealed class StartRunEndpointTests
 
         payload.Run.CurrentRoom.Id.Should().NotBeEmpty();
         payload.Run.CurrentRoom.Depth.Should().Be(0);
-        payload.Run.CurrentRoom.RoomType.Should().Be("Threshold");
-        payload.Run.CurrentRoom.Theme.Should().Be("Threshold");
+        payload.Run.CurrentRoom.CatalogRoomKey.Should().Be("room.halldentree");
         payload.Run.CurrentRoom.State.Should().Be("Active");
-        payload.Run.CurrentRoom.CurrentNodeDepth.Should().Be(0);
-        payload.Run.CurrentRoom.MaxNodeDepth.Should().BeGreaterThan(0);
-
-        payload.Run.CurrentRoom.BossPreview.Should().BeNull(
-            because: "a traversable entrance does not require a boss");
-
-        var allNodes = payload.Run.CurrentRoom.Nodes.ToArray();
-
-        allNodes.Should().HaveCount(payload.Run.CurrentRoom.TotalNodeCount);
-        payload.Run.CurrentRoom.AvailableNodes.Should().HaveCount(4)
-            .And.OnlyContain(node => node.ParentNodeIds.Count == 0);
-        var later = allNodes.First(node => node.ParentNodeIds.Count > 0 && node.Type != "Exit");
-        using var rejected = await _client.PostAsync($"/api/v2/runs/{payload.Run.Id}/nodes/{later.Id}/enter", null);
-        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
-        allNodes.Should().OnlyContain(node => node.State == "Available");
-        allNodes.Should().NotContain(node => node.IsBoss);
-
+        payload.Run.CurrentRoom.Nodes.Should().BeEmpty();
+        payload.Run.CurrentRoom.AvailableNodes.Should().BeEmpty();
+        payload.Run.ExplorationMode.Should().Be("spatial");
     }
 
     [Fact]
@@ -104,7 +88,7 @@ public sealed class StartRunEndpointTests
     }
 
     [Fact]
-    public async Task StartRun_ShouldReturnBadRequest_WhenPlayerIdIsEmpty()
+    public async Task StartRun_ShouldHideOtherIdentities_WhenPlayerIdIsEmpty()
     {
         var response = await _client.PostAsJsonAsync(
             "/api/v2/runs",
@@ -113,12 +97,7 @@ public sealed class StartRunEndpointTests
                 PlayerId = Guid.Empty
             });
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
-        var body = await response.Content.ReadAsStringAsync();
-
-        body.Should().Contain("Validation failed.");
-        body.Should().Contain("Player id is required.");
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

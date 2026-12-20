@@ -18,6 +18,8 @@ public static class InfrastructureServiceCollectionExtensions
             options.UseNpgsql(configuration.GetConnectionString("PlayerDb")));
 
         services.AddScoped<IPlayerProfileRepository, EfPlayerProfileRepository>();
+        services.AddScoped<IPalaceShardPurchaseDebitStore, EfPalaceShardPurchaseDebitStore>();
+        services.AddScoped<IPlayerWalletTransaction, EfPlayerWalletTransaction>();
         services.Configure<CatalogGatewayOptions>(configuration.GetSection(CatalogGatewayOptions.SectionName));
         services.AddHttpClient<IArchetypeDefinitionGateway, HttpArchetypeDefinitionGateway>((provider, client) =>
         {

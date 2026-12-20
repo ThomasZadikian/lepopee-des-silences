@@ -11,6 +11,7 @@ public sealed class PlayerDbContext : DbContext
     }
 
     public DbSet<PlayerProfileEntity> PlayerProfiles => Set<PlayerProfileEntity>();
+    public DbSet<PalaceShardDebitEntity> PalaceShardDebits => Set<PalaceShardDebitEntity>();
     public DbSet<PlayerCharacterEntity> PlayerCharacters => Set<PlayerCharacterEntity>();
     public DbSet<PlayerCharacterStatBlockEntity> PlayerCharacterStatBlocks => Set<PlayerCharacterStatBlockEntity>();
     public DbSet<PlayerCharacterSkillEntity> PlayerCharacterSkills => Set<PlayerCharacterSkillEntity>();

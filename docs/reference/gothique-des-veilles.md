@@ -4,6 +4,14 @@
 
 > Un gothique symboliste en clair-obscur : le Palais paraît immense et impossible, mais les personnes, les matières et les gestes restent crédibles.
 
+## Interface Nocturne IV
+
+Pour l’exploration, suivre [la fiche d’interface](../sfd/050-interface.md). Garder le centre libre et les quatre héros identifiables. Utiliser les bords brossés sur les fonds et les séparateurs, sans rogner textes et zones de clic. L’humeur colore la lecture du lieu sans changer la signification des jauges.
+
+Depuis `apps/game-client`, modifier `src/ui/nocturne/tokens.json` pour la palette ou le dictionnaire de tracés de `src/ui/nocturne/generate.mjs` pour les icônes. Exécuter `node src/ui/nocturne/generate.mjs` puis vérifier les différences des SVG, de `paths.ts` et de `tokens.css`. Le pinceau `art/ink.png` est une source indépendante. Réutiliser NvHud, NvIcon et NvMeter. Les règles partagées des menus vivent dans `src/shared/styles/nocturne-iv.css`.
+
+Avant de livrer une nouvelle pièce, contrôler l’entrée, les quatre portraits, le cadrage après rotation, le focus clavier, les libellés longs, l’ouverture et la fermeture du carnet, l’Écho et l’absence de départ involontaire en combat. Essayer aussi le mode sans WebGL et la préférence de réduction des animations.
+
 ## Les règles qui ne changent pas
 
 1. **Une lumière que l’on peut situer.** Une flamme réchauffe le laiton et les pierres proches ; une ouverture refroidit les ombres. Garder du détail dans les noirs. Pas de voile qui décolore toute une scène, de néon permanent ni de bloom qui efface les silhouettes.

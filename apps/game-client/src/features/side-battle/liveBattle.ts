@@ -17,6 +17,7 @@ import type {
   TacticalTargetPreviewDto,
 } from '../combat/types/combatContracts';
 import { rankAreaLabel } from '../combat/rankArea';
+import type { RunDto } from '../runs/types/runTypes';
 import { useRunStore } from '../runs/stores/runStore';
 import type { PalaceDialogueLine } from '../dialogue/palaceDialogue';
 import { battleEnemyFigureFor, battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
@@ -582,11 +583,18 @@ const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', l
 
 export const turnPresentationMs = 2000;
 
+export type LiveBattleTransport = Pick<ReturnType<typeof useTacticalCombatStore>,
+  'combat' | 'sidePlaybackBatch' | 'isExecuting' | 'error' | 'takeEntrance' | 'endTurn'
+  | 'moveToRank' | 'flee' | 'armCounterGuard' | 'useSkill' | 'useItem'> & {
+  currentRun: () => RunDto | null;
+  supports?: (command: LiveCommand) => boolean;
+};
+
 export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false, animateHud = () => false,
   prepareAnimation?: (event: TacticalCombatEventDto) => Promise<void> | undefined,
-  prepareOpening?: () => Promise<void> | undefined) {
-  const store = useTacticalCombatStore();
-  const runs = useRunStore();
+  prepareOpening?: () => Promise<void> | undefined, transport?: LiveBattleTransport) {
+  const store = transport ?? useTacticalCombatStore();
+  const runs = transport ? null : useRunStore();
   const replay = shallowRef<Snapshot | null>(null);
   const entranceStartedAt = shallowRef<number | null>(null);
   const openingPhase = shallowRef<OpeningPhase | null>(null);
@@ -675,7 +683,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const terminal = computed<Terminal | null>(() =>
     !busy.value && live.value && live.value.status !== 'Active' ? live.value.status : null);
   const error = computed(() => store.error);
-  const commands = computed(() => live.value ? liveCommands(live.value) : []);
+  const commands = computed(() => live.value ? liveCommands(live.value).filter(command => !transport?.supports || transport.supports(command)) : []);
   const battle = computed<Battle>(() => {
     const state = live.value;
     if (!state) return empty;
@@ -1309,7 +1317,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const damageMeterContext = computed(() => {
     const combat = live.value;
     if (!combat) return null;
-    const run = runs.currentRun?.id === runId() ? runs.currentRun : null;
+    const sourceRun = transport?.currentRun() ?? runs?.currentRun;
+    const run = sourceRun?.id === runId() ? sourceRun : null;
     const climate = run?.currentRoom.activeClimate ?? run?.currentRoom.climate;
     return {
       combatId: combat.id,

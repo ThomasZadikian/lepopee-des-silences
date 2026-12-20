@@ -61,10 +61,9 @@ public sealed class DeterministicRunGeneratorTests
         room.CatalogBinding!.Key.Should().Be("room.halldentree");
         room.CatalogBinding!.DisplayName.Should().Be("Hall d'entrée");
         room.CatalogBinding!.NarrativeText.Should().Be("Un tapis rouge et quatre piliers de marbre.");
-        room.AvailableNodes.Should().HaveCount(4);
-        room.ContentNodeCount.Should().Be(30);
-        room.TotalNodeCount.Should().BeInRange(32, 34);
-        room.MaxNodeDepth.Should().Be(8);
+        room.Nodes.Should().BeEmpty();
+        room.AvailableNodes.Should().BeEmpty();
+        room.TotalNodeCount.Should().Be(0);
     }
 
     [Fact]
@@ -77,7 +76,7 @@ public sealed class DeterministicRunGeneratorTests
         for (var index = 0; index < 24; index++)
         {
             var seed = $"cracked-tray-{index}";
-            var hall = await generator.GenerateInitialRoomAsync(seed);
+            var hall = await generator.GenerateInitialRoomForWorldAsync(seed, "palais");
             var encounter = hall.Nodes.Should().ContainSingle(node => HallCrackedTray.IsNode(node)).Which;
 
             encounter.Row.Should().BeInRange(1, 2);
@@ -127,7 +126,7 @@ public sealed class DeterministicRunGeneratorTests
         for (var index = 0; index < 12; index++)
         {
             var seed = $"palier-{index}";
-            var first = await generator.GenerateInitialRoomAsync(seed);
+            var first = await generator.GenerateInitialRoomForWorldAsync(seed, "palais");
             first.Nodes.Single(first.IsHallMainExit).ExitDestinationRoomKey
                 .Should().Be(palierKey);
             var run = RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first]);
@@ -177,7 +176,7 @@ public sealed class DeterministicRunGeneratorTests
         var right = palier with { Key = meditation, DisplayName = "Méditation", MinDepth = 3, ReachableRoomKeys = [] };
         catalog.RoomDefinitions = [hall, palier, left, right];
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
-        var first = await generator.GenerateInitialRoomAsync("palier-doors");
+        var first = await generator.GenerateInitialRoomForWorldAsync("palier-doors", "palais");
         var run = RehydrateRunAt("palier-doors", generator.GeneratorVersion, generator.MarkovMatrixVersion, [first]);
 
         var atDepthOne = await generator.GenerateSpecificRoomAsync(run, palier);
@@ -196,7 +195,7 @@ public sealed class DeterministicRunGeneratorTests
     {
         var catalog = GatewayWithPalaisAndDeveloperIsland();
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
-        var first = await generator.GenerateInitialRoomAsync("hall-loop");
+        var first = await generator.GenerateInitialRoomForWorldAsync("hall-loop", "palais");
         var run = Run.StartNew(Guid.NewGuid(), "hall-loop", Room.InfiniteWayLayout, generator.MarkovMatrixVersion,
             first, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
 
@@ -230,7 +229,7 @@ public sealed class DeterministicRunGeneratorTests
         var catalogGateway = GatewayWithPalaisAndDeveloperIsland();
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalogGateway);
 
-        var room = await generator.GenerateInitialRoomAsync("seed-default-world");
+        var room = await generator.GenerateInitialRoomForWorldAsync("seed-default-world", "palais");
 
         room.CatalogBinding!.Key.Should().Be("room.halldentree");
     }
@@ -245,40 +244,10 @@ public sealed class DeterministicRunGeneratorTests
             "seed-developer-island",
             "developer-island");
 
-        room.AvailableNodes.Should().Contain(node => node.EventType == NodeEventType.Combat);
         room.CatalogBinding!.Key.Should().Be("room.developer-island.hub");
         room.CatalogBinding.DisplayName.Should().Be("Île des développeurs");
-        room.Nodes.Should().Contain(node =>
-            node.EventType == NodeEventType.Combat && node.State == NodeState.Available,
-            because: "the developer island must always expose a scenario-launchable combat node");
-    }
-
-    [Fact]
-    public async Task DeveloperIsland_ShouldOfferSixDepthsAndAPlayablePeacefulCircuit()
-    {
-        const string entry = "room.developer-island.hub";
-        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(GatewayWithPalaisAndDeveloperIsland());
-        var island = await generator.GenerateInitialRoomForWorldAsync("seed-developer-island", "developer-island");
-
-        island.Nodes.GroupBy(node => node.Row).OrderBy(row => row.Key)
-            .Select(row => row.Count()).Should().Equal(6, 5, 3, 4, 4, 1);
-        island.AvailableNodes.OrderBy(node => node.Lane).Select(node => node.EventType)
-            .Should().Equal(NodeEventType.Combat, NodeEventType.Npc, NodeEventType.Item,
-                NodeEventType.Rest, NodeEventType.Merchant, NodeEventType.Memory);
-        island.Nodes.Should().NotContain(node => node.EventType == NodeEventType.Elite || node.EventType == NodeEventType.Rare);
-        var exit = island.Nodes.Single(node => node.EventType == NodeEventType.Exit);
-        exit.ExitDestinationRoomKey.Should().Be(entry);
-
-        var route = new[] { NodeEventType.Rest, NodeEventType.Item, NodeEventType.Memory,
-            NodeEventType.Rest, NodeEventType.Memory, NodeEventType.Exit };
-        MapNode? previous = null;
-        for (var row = 0; row < route.Length; row++)
-        {
-            var next = island.Nodes.Single(node => node.Row == row && node.EventType == route[row]);
-            if (previous is not null)
-                next.ParentNodeIds.Should().Contain(previous.Id);
-            previous = next;
-        }
+        room.Nodes.Should().BeEmpty();
+        room.AvailableNodes.Should().BeEmpty();
     }
 
     [Fact]
@@ -326,7 +295,7 @@ public sealed class DeterministicRunGeneratorTests
 
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalogGateway);
 
-        var room = await generator.GenerateInitialRoomAsync("seed-jardin-entry");
+        var room = await generator.GenerateInitialRoomForWorldAsync("seed-jardin-entry", "palais");
 
         room.CatalogBinding!.Key.Should().Be("room.jardin");
         room.AvailableNodes.Should().OnlyContain(node => node.Row == 0 && node.ParentNodeIds.Count == 0);
@@ -377,7 +346,7 @@ public sealed class DeterministicRunGeneratorTests
     {
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator();
 
-        var room = await generator.GenerateInitialRoomAsync("seed-test-001");
+        var room = await generator.GenerateInitialRoomForWorldAsync("seed-test-001", "palais");
 
         room.Depth.Should().Be(0);
         room.RoomType.Should().Be(RoomType.Threshold);
@@ -396,7 +365,7 @@ public sealed class DeterministicRunGeneratorTests
     {
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator();
 
-        var room = await generator.GenerateInitialRoomAsync("seed-test-001");
+        var room = await generator.GenerateInitialRoomForWorldAsync("seed-test-001", "palais");
 
         room.BossProfile.Should().BeNull();
         room.Nodes.Should().NotContain(node => node.IsBoss);
@@ -407,8 +376,8 @@ public sealed class DeterministicRunGeneratorTests
     {
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator();
 
-        var firstRoom = await generator.GenerateInitialRoomAsync("seed-test-001");
-        var secondRoom = await generator.GenerateInitialRoomAsync("seed-test-001");
+        var firstRoom = await generator.GenerateInitialRoomForWorldAsync("seed-test-001", "palais");
+        var secondRoom = await generator.GenerateInitialRoomForWorldAsync("seed-test-001", "palais");
 
         var firstSnapshot = CreateRoomPlanSnapshot(firstRoom);
         var secondSnapshot = CreateRoomPlanSnapshot(secondRoom);
@@ -423,8 +392,8 @@ public sealed class DeterministicRunGeneratorTests
     {
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator();
 
-        var firstRoom = await generator.GenerateInitialRoomAsync("seed-test-001");
-        var secondRoom = await generator.GenerateInitialRoomAsync("seed-test-002");
+        var firstRoom = await generator.GenerateInitialRoomForWorldAsync("seed-test-001", "palais");
+        var secondRoom = await generator.GenerateInitialRoomForWorldAsync("seed-test-002", "palais");
 
         var firstSnapshot = CreateRoomPlanSnapshot(firstRoom);
         var secondSnapshot = CreateRoomPlanSnapshot(secondRoom);
@@ -457,7 +426,7 @@ public sealed class DeterministicRunGeneratorTests
     {
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator();
 
-        var room = await generator.GenerateInitialRoomAsync("seed-test-001");
+        var room = await generator.GenerateInitialRoomForWorldAsync("seed-test-001", "palais");
 
         room.Nodes.Select(node => (node.Lane, node.Row)).Distinct().Should().HaveCount(room.Nodes.Count);
         room.Nodes.Should().OnlyContain(node => node.Lane >= 0 && node.Row >= 0);
@@ -467,7 +436,7 @@ public sealed class DeterministicRunGeneratorTests
     public async Task GenerateNextRoom_ShouldContinueOnInfiniteWay()
     {
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator();
-        var initialRoom = await generator.GenerateInitialRoomAsync("seed-next");
+        var initialRoom = await generator.GenerateInitialRoomForWorldAsync("seed-next", "palais");
         var run = Run.StartNew(
             Guid.NewGuid(),
             "seed-next",
@@ -578,7 +547,7 @@ public sealed class DeterministicRunGeneratorTests
         var catalogGateway = CreateWorldGraphGateway();
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalogGateway);
 
-        var initialRoom = await generator.GenerateInitialRoomAsync("seed-preview");
+        var initialRoom = await generator.GenerateInitialRoomForWorldAsync("seed-preview", "palais");
         var run = Run.StartNew(
             Guid.NewGuid(),
             "seed-preview",
@@ -614,7 +583,7 @@ public sealed class DeterministicRunGeneratorTests
         var catalogGateway = CreateWorldGraphGateway();
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalogGateway);
 
-        var initialRoom = await generator.GenerateInitialRoomAsync("seed-preview-names");
+        var initialRoom = await generator.GenerateInitialRoomForWorldAsync("seed-preview-names", "palais");
         var run = Run.StartNew(
             Guid.NewGuid(),
             "seed-preview-names",
@@ -635,7 +604,7 @@ public sealed class DeterministicRunGeneratorTests
     public async Task PreviewUpcomingRoomNames_ShouldReturnEmpty_WhenAlreadyOnTheLastRoomOfTheFloor()
     {
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator();
-        var initialRoom = await generator.GenerateInitialRoomAsync("seed-preview-last");
+        var initialRoom = await generator.GenerateInitialRoomForWorldAsync("seed-preview-last", "palais");
 
         var rooms = new List<Room> { initialRoom };
 

@@ -14,7 +14,7 @@ test('shows the next room after lending the ribbon, including after reload', asy
     ambienceAfterChoice: { ...ribbon, offers: [], nextStep: hint, history: ['Confier le ruban'] },
   });
   await page.goto(f.url);
-  await page.getByRole('button', { name: /Humeur du Palais : Bienveillant/ }).click();
+  await page.getByRole('button', { name: /Humeur du Palais : Bienveillant.*Écho du Palais/ }).click();
   const echo = page.getByRole('dialog', { name: 'L’Écho du Palais' });
   const quests = echo.getByRole('region', { name: 'Interactions du Palais' });
   await expect(quests).toBeVisible();
@@ -24,9 +24,9 @@ test('shows the next room after lending the ribbon, including after reload', asy
   await expect(quests.getByText(hint)).toBeInViewport();
   await expect(quests.getByRole('button', { name: 'Confier le ruban' })).toHaveCount(0);
   await page.reload();
-  await page.getByRole('button', { name: /Humeur du Palais : Bienveillant/ }).click();
+  await page.getByRole('button', { name: /Humeur du Palais : Bienveillant.*Écho du Palais/ }).click();
   await expect(quests.getByText(hint)).toBeVisible();
-  expect(f.requests.filter(r => r.path.endsWith('/palace/interactions'))).toHaveLength(1);
+  expect(f.requests.filter(r => r.path.endsWith('/palace/choices'))).toHaveLength(1);
   expect(f.pageErrors).toEqual([]);
 });
 
@@ -40,7 +40,7 @@ test('the register concludes the story and removes its reminder', async ({ page 
       history: ['Le ruban réunit les feuillets.'] },
   });
   await page.goto(f.url);
-  await page.getByRole('button', { name: /Humeur du Palais : Bienveillant/ }).click();
+  await page.getByRole('button', { name: /Humeur du Palais : Bienveillant.*Écho du Palais/ }).click();
   const echo = page.getByRole('dialog', { name: 'L’Écho du Palais' });
   const quests = echo.getByRole('region', { name: 'Interactions du Palais' });
   await expect(quests.getByText('Prochaine étape')).toBeVisible();
@@ -48,7 +48,7 @@ test('the register concludes the story and removes its reminder', async ({ page 
   await expect(quests.getByRole('status')).toContainText('Récit terminé. Tu peux reprendre ton chemin.');
   await expect(echo.getByText('Le ruban réunit les feuillets.')).toBeVisible();
   await expect(quests.getByText('Prochaine étape')).toHaveCount(0);
-  const event = f.requests.find(r => r.path.endsWith('/palace/interactions'));
+  const event = f.requests.find(r => r.path.endsWith('/palace/choices'));
   expect(event?.body).toMatchObject({ offerId: 'end', choiceId: 'read' });
   expect(f.pageErrors).toEqual([]);
 });

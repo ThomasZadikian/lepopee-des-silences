@@ -58,9 +58,12 @@ public static class HallCrackedTray
     public static bool IsNode(MapNode node) => node.EventType == NodeEventType.Memory
         && string.Equals(node.RewardProfile, NodeKey, StringComparison.Ordinal);
 
-    public static NodeEventResolutionResult Describe(MapNode node)
+    public static NodeEventResolutionResult Describe(MapNode node) => DescribeChoice(node.ChosenEventOptionId);
+
+    // The spatial source uses the authored encounter directly, not a proxy MapNode.
+    public static NodeEventResolutionResult DescribeChoice(string? choiceId)
     {
-        if (node.ChosenEventOptionId is { } choice && Find(choice) is { } answer)
+        if (Find(choiceId) is { } answer)
             return NodeEventResolutionResult.Create(NodeEventResolutionKind.NarrativeFragmentRevealed,
                 Title, answer.Summary, narrativeFragments: answer.Lines);
 

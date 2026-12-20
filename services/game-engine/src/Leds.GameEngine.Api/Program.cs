@@ -3,6 +3,7 @@ using Leds.GameEngine.Api.DevTools;
 using Leds.GameEngine.Application.DependencyInjection;
 using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Application.Runs.StartRun;
 using Leds.GameEngine.Infrastructure.DependencyInjection;
 using Leds.GameEngine.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -20,6 +21,8 @@ builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// Production and development use the same exploration policy. The isolated preview
+// remains development-only and never opens a real traversal.
 builder.Services.AddGameEngineApplication();
 builder.Services.AddGameEngineInfrastructure(builder.Configuration);
 var enemyProfiles = builder.Configuration.GetSection("CatalogContent:CampaignEnemyProfiles").Get<CampaignEnemyProfile[]>() ?? [];
@@ -105,6 +108,7 @@ app.UseCors(CorsPolicyName);
 app.UseAuthentication();
 app.UseTraversalAvailability();
 app.UseAuthorization();
+app.UseMiddleware<SpatialRunBoundary>();
 
 app.MapControllers();
 app.MapHealthChecks("/health/live");

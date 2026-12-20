@@ -30,8 +30,8 @@ const heal: LiveCommand = {
 };
 const palierRoom: RoomDto = {
   id: 'palier', depth: 2, roomType: 'Main', theme: 'Memory', state: 'Active',
-  currentNodeDepth: 1, maxNodeDepth: 5, totalNodeCount: 0, bossPreview: null,
-  nodes: [], availableNodes: [], groundItems: [], catalogRoomKey: PALIER_ROOM_KEY,
+  bossPreview: null,
+  groundItems: [], catalogRoomKey: PALIER_ROOM_KEY,
 };
 
 const hallRoom: RoomDto = { ...palierRoom, id: 'hall', depth: 0, roomType: 'Threshold',
@@ -377,8 +377,8 @@ describe('ciblage et inspection directement dans la scène', () => {
     const { view } = sceneFixture();
     await view.setProps({ room: {
       id: 'hall', catalogRoomKey: 'room.halldentree', depth: 0, theme: 'seuil',
-      roomType: 'Threshold', state: 'Active', currentNodeDepth: 0, maxNodeDepth: 0, totalNodeCount: 0,
-      bossPreview: null, nodes: [], availableNodes: [], activeClimate: 'Brume', climate: 'Rain',
+      roomType: 'Threshold', state: 'Active',
+      bossPreview: null, activeClimate: 'Brume', climate: 'Rain',
     } });
     const layer = view.get('.stage [data-weather-layer="combat"]');
     expect(layer.attributes('data-climate-effect')).toBe('Brume');

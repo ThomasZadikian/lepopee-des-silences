@@ -12,7 +12,7 @@ using Leds.GameEngine.Domain.Selection;
 
 namespace Leds.GameEngine.Domain.Runs;
 
-public sealed class Run
+public sealed partial class Run
 {
     /// <summary>
     /// Base run-bag capacity (SFD "Système d'équipement et sac permanent" § 5) — raised by
@@ -189,8 +189,14 @@ public sealed class Run
         PlayerSnapshot?.Characters.Any(character =>
             character.EquipmentLoadout.Any(item => item.RunItemId == id.Value)) == true;
 
-    public IReadOnlyCollection<RunItem> GroundItems =>
-        _runItems.Where(item => item.IsOnGround).ToArray();
+    public IReadOnlyCollection<RunItem> GroundItems
+    {
+        get
+        {
+            var reserved = GetSpatialMerchantIntent()?.ReservedItemId;
+            return _runItems.Where(item => item.IsOnGround && item.Id != reserved).ToArray();
+        }
+    }
 
     /// <summary>Persistence-only view containing inventory and room-local ground loot.</summary>
     public IReadOnlyCollection<RunItem> PersistedRunItems => _runItems.AsReadOnly();
@@ -254,7 +260,8 @@ public sealed class Run
         RunOutcome? outcome = null,
         long revision = 0,
         TechnicalRecoveryState technicalRecoveryState = TechnicalRecoveryState.None,
-        RunMode mode = RunMode.Normal)
+        RunMode mode = RunMode.Normal,
+        ExplorationMode explorationMode = default)
     {
         Id = id;
         PlayerId = playerId;
@@ -266,6 +273,9 @@ public sealed class Run
         Revision = revision;
         TechnicalRecoveryState = technicalRecoveryState;
         Mode = mode;
+        if (!Enum.IsDefined(explorationMode))
+            throw new DomainException("Unknown run exploration mode.");
+        ExplorationMode = explorationMode;
         CurrentRoomId = initialRoom.Id;
         StartedAt = startedAt;
         MaxHp = maxHp;
@@ -315,6 +325,8 @@ public sealed class Run
     public Guid PlayerId { get; }
 
     public RunMode Mode { get; }
+
+    public ExplorationMode ExplorationMode { get; }
 
     public string Seed { get; }
 
@@ -858,10 +870,11 @@ public sealed class Run
         int magicAttack = 0,
         int magicDefense = 0,
         EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
-        RunMode mode = RunMode.Normal)
+        RunMode mode = RunMode.Normal,
+        ExplorationMode explorationMode = default)
     {
         ValidateStartIdentity(playerId, seed, generatorVersion, markovMatrixVersion);
-        ValidateInitialRoom(initialRoom);
+        ValidateInitialRoom(initialRoom, explorationMode, mode);
 
         if (currentHp <= 0)
         {
@@ -926,7 +939,8 @@ public sealed class Run
             magicAttack: magicAttack,
             magicDefense: magicDefense,
             emotionalAffinityMatrix: emotionalAffinityMatrix,
-            mode: mode);
+            mode: mode,
+            explorationMode: explorationMode);
 
         run.PlayerState = PlayerRuntimeState.Create(
             maxVitality: maxHp,
@@ -968,7 +982,7 @@ public sealed class Run
         }
     }
 
-    private static void ValidateInitialRoom(Room initialRoom)
+    private static void ValidateInitialRoom(Room initialRoom, ExplorationMode exploration, RunMode mode)
     {
         if (initialRoom.Depth != 0)
         {
@@ -979,6 +993,13 @@ public sealed class Run
         {
             throw new DomainException("Initial room node depth must be 0.");
         }
+
+        if (exploration == ExplorationMode.Spatial && initialRoom.IsEntranceHall && initialRoom.TotalNodeCount == 0)
+            return;
+
+        if (mode == RunMode.DeveloperSandbox && initialRoom.CatalogBinding?.Key == "room.developer-island.hub"
+            && initialRoom.TotalNodeCount == 0)
+            return;
 
         if (initialRoom.ContentNodeCount is < 1 or > 30)
         {
@@ -1223,6 +1244,11 @@ public sealed class Run
         if (applyRoomTraversalDrain && completedDuelId is null)
             OnRoomEnteredWithoutCombat();
 
+        return EnterConfirmedRoom(nextRoom, enteringFirstPalier);
+    }
+
+    private FloorEndModifierConsumptionResult EnterConfirmedRoom(Room nextRoom, bool restoreVitality)
+    {
         var previousFloorIndex = FloorIndex;
         _runItems.RemoveAll(item =>
             item.GroundRoomId == CurrentRoom.Id.Value);
@@ -1243,7 +1269,7 @@ public sealed class Run
 
         // The duel still ends at 1 HP. The first Hall door restores vitality on arrival,
         // once, before the new room state is persisted; mana is not part of this recovery.
-        if (enteringFirstPalier)
+        if (restoreVitality)
             RestorePartyVitality();
 
         ApplyForcedWeatherPlanToCurrentRoom();
@@ -1274,6 +1300,8 @@ public sealed class Run
 
     public void Abandon(DateTimeOffset endedAt)
     {
+        if (GetSpatialMerchantIntent() is not null)
+            throw new DomainException("Récupère d’abord le règlement en cours au Comptoir.");
         ResolveRun(RunOutcome.Abandon, endedAt);
     }
 
@@ -1357,6 +1385,14 @@ public sealed class Run
     /// </summary>
     public void StartTacticalCombat(Combats.Tactical.TacticalCombat combat)
     {
+        if (ExplorationMode == ExplorationMode.Spatial)
+            throw new DomainException("Une rencontre spatiale requiert un site d’engagement explicite.");
+
+        AttachTacticalCombat(combat);
+    }
+
+    private void AttachTacticalCombat(Combats.Tactical.TacticalCombat combat)
+    {
         ArgumentNullException.ThrowIfNull(combat);
 
         if (combat.Id.Value == Guid.Empty)
@@ -1423,6 +1459,9 @@ public sealed class Run
 
     public void CompleteActiveCombat(CombatId combatId)
     {
+        if (ExplorationMode == ExplorationMode.Spatial)
+            throw new DomainException("Un combat spatial doit être résolu par son issue tactique.");
+
         if (!HasActiveCombat)
         {
             throw new DomainException("Run has no active combat.");
@@ -1458,6 +1497,14 @@ public sealed class Run
         if (status != CombatStatus.Completed)
         {
             throw new DomainException("Active combat must be completed before resolving combat victory.");
+        }
+
+        if (ExplorationMode == ExplorationMode.Spatial)
+        {
+            SettleSpatialHallEncounter("won");
+            OnCombatWon();
+            ClearActiveSpatialCombat();
+            return;
         }
 
         var guardVictory = CurrentRoom.CurrentSelectedNode is { } exit
@@ -1496,9 +1543,17 @@ public sealed class Run
             throw new DomainException("Active combat must be failed before resolving combat defeat.");
         }
 
-        ActiveCombatId = null;
-        _activeTacticalCombat = null;
-        PlayerState.ClearGuard();
+        if (ExplorationMode == ExplorationMode.Spatial)
+        {
+            SettleSpatialHallEncounter("defeated");
+            ClearActiveSpatialCombat();
+        }
+        else
+        {
+            ActiveCombatId = null;
+            _activeTacticalCombat = null;
+            PlayerState.ClearGuard();
+        }
         ResolveRun(RunOutcome.Defeat, endedAt);
     }
 
@@ -1513,6 +1568,14 @@ public sealed class Run
 
         if (_activeTacticalCombat?.Status != CombatStatus.Escaped)
             throw new DomainException("Active tactical combat must be escaped before resolving a flee.");
+
+        if (ExplorationMode == ExplorationMode.Spatial)
+        {
+            SettleSpatialHallEncounter("fled");
+            ClearActiveSpatialCombat();
+            PendingRewardOfferId = null;
+            return;
+        }
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;
@@ -1543,6 +1606,8 @@ public sealed class Run
 
     public void ClearPendingRewardOffer()
     {
+        if (GetSpatialMerchantIntent() is not null)
+            throw new DomainException("Le règlement du Comptoir doit libérer sa propre réservation.");
         if (!HasPendingRewardOffer)
         {
             throw new DomainException("Run has no pending reward offer.");
@@ -1651,7 +1716,13 @@ public sealed class Run
             throw new DomainException("Memory fragment key is required.");
         }
 
-        _memoryFragments.Add(fragmentKey.Trim());
+        var key = fragmentKey.Trim();
+        if (key.StartsWith(SpatialHallEncounterPrefix, StringComparison.Ordinal)
+            || key.StartsWith(SpatialPalaceDiscoveryPrefix, StringComparison.Ordinal)
+            || key.StartsWith(SpatialPalaceChoicePrefix, StringComparison.Ordinal))
+            throw new DomainException("Cette clé est réservée au suivi des rencontres spatiales.");
+
+        _memoryFragments.Add(key);
     }
 
     /// <summary>
@@ -2420,6 +2491,11 @@ public sealed class Run
     /// </summary>
     public void ExitMidRoom(DateTimeOffset savedAt)
     {
+        // This legacy operation restores pre-room fragments and inventory; spatial encounters
+        // persist across sessions instead and may already have published their victory reward.
+        if (ExplorationMode == ExplorationMode.Spatial)
+            throw new DomainException("La traversée spatiale ne se réinitialise pas en quittant la pièce.");
+
         if (Status is RunStatus.Resolved or RunStatus.Suspended)
         {
             throw new DomainException("Run is closed.");
@@ -2903,6 +2979,12 @@ public sealed class Run
                 || CurrentRoom.GetNode(nodeId).EventType != NodeEventType.Merchant)))
             throw new DomainException("La revente nécessite un marchand dans une traversée normale.");
 
+        SellHeldMerchantItem(id, expectedPrice);
+        return expectedPrice;
+    }
+
+    private RunItem SellHeldMerchantItem(RunItemId id, int expectedPrice)
+    {
         var item = RunItems.SingleOrDefault(item => item.Id == id);
         if (item is null || MerchantTrade.SalePrice(item) is not > 0)
             throw new DomainException("Cet objet ne peut plus être vendu.");
@@ -2912,7 +2994,7 @@ public sealed class Run
             throw new DomainException("Le prix de cet objet a changé.");
         item.ConsumeOne();
         if (item.Quantity == 0) _runItems.Remove(item);
-        return price;
+        return item;
     }
 
     /// <summary>"Loi des Poches Cousues" (law.poches-cousues) out-of-combat consumable bonus, in percent.</summary>
@@ -3177,11 +3259,12 @@ public sealed class Run
         RunOutcome? outcome = null,
         long revision = 0,
         TechnicalRecoveryState technicalRecoveryState = TechnicalRecoveryState.None,
-        RunMode mode = RunMode.Normal)
+        RunMode mode = RunMode.Normal,
+        ExplorationMode explorationMode = default)
     {
         var firstRoom = rooms.First();
 
-        var run = new Run(id, playerId, seed, generatorVersion, markovMatrixVersion, status, firstRoom, startedAt, maxHp, currentHp, attack, defense, speed, focus, currentRoomIndex, activeCombatId, pendingRewardOfferId, runItemCapacity, typedDamageReductions, hitChanceBonusPercent, dotDurationReductionPercent, dotDamageReductionPercent, dotDamageBonusPercent, magicDamageBonusPercent, magicDamageReductionPercent, criticalChanceBonusPercent, guardBonusPercent, journalEnabled, lawDenialEnabled, lawDenialLastUsedRoomIndex, himLitProtectionEnabled, healingBonusPercent, caliceInfiniEnabled, caliceInfiniLastUsedRoomIndex, magicAttack, magicDefense, lastPromulgationFloorIndex, forgottenSkillKey, emotionalAffinityMatrix, outcome, revision, technicalRecoveryState, mode);
+        var run = new Run(id, playerId, seed, generatorVersion, markovMatrixVersion, status, firstRoom, startedAt, maxHp, currentHp, attack, defense, speed, focus, currentRoomIndex, activeCombatId, pendingRewardOfferId, runItemCapacity, typedDamageReductions, hitChanceBonusPercent, dotDurationReductionPercent, dotDamageReductionPercent, dotDamageBonusPercent, magicDamageBonusPercent, magicDamageReductionPercent, criticalChanceBonusPercent, guardBonusPercent, journalEnabled, lawDenialEnabled, lawDenialLastUsedRoomIndex, himLitProtectionEnabled, healingBonusPercent, caliceInfiniEnabled, caliceInfiniLastUsedRoomIndex, magicAttack, magicDefense, lastPromulgationFloorIndex, forgottenSkillKey, emotionalAffinityMatrix, outcome, revision, technicalRecoveryState, mode, explorationMode);
         foreach (var room in rooms.Skip(1))
         {
             run._rooms.Add(room);

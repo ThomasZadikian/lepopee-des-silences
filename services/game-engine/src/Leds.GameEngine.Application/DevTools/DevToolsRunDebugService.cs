@@ -590,7 +590,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         return run.Status is RunStatus.Resolved or RunStatus.Suspended;
     }
 
-    /// <summary>Same resolution as ConfirmRoomExitCommandHandler's — re-read fresh, never trust
+    /// <summary>Re-read fresh, never trust
     /// a possibly-stale cached definition; null key means the old per-theme roll decides.</summary>
     private async Task<CatalogRoomDefinition?> ResolveExitDestinationAsync(
         Run run, MapNode exitNode, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Runs.Spatial;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Players.Ports;
@@ -6,7 +7,7 @@ using System.Net.Http.Json;
 
 namespace Leds.GameEngine.Infrastructure.Players;
 
-public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
+public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway, ISpatialHallCurrencyDebit
 {
     private readonly HttpClient _httpClient;
 
@@ -167,6 +168,18 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
         var dto = await response.Content.ReadFromJsonAsync<SpendCurrencyResponse>(cancellationToken);
         return dto?.Succeeded ?? false;
     }
+
+    public async Task<bool> TrySpendOnceAsync(Guid playerId, Guid purchaseId, int amount, CancellationToken ct)
+    {
+        using var response = await _httpClient.PostAsJsonAsync(
+            $"/api/v2/internal/players/{playerId}/currency/spend-once", new { purchaseId, amount }, ct);
+        response.EnsureSuccessStatusCode();
+        var reply = await response.Content.ReadFromJsonAsync<SpendOnceReply>(ct);
+        // A missing success flag is not an authoritative refusal; leave the intent pending.
+        return reply?.Succeeded ?? throw new System.Text.Json.JsonException("Missing Player debit decision.");
+    }
+
+    private sealed record SpendOnceReply(bool? Succeeded);
 
     public async Task<bool> HasClaimedNpcOfferingAsync(Guid playerId, string npcKey, string offeringKey, CancellationToken cancellationToken)
     {

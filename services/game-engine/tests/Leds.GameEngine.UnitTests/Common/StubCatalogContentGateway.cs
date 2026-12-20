@@ -12,6 +12,12 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
 {
     public IReadOnlyCollection<CatalogEnemyDefinition> ActiveEnemyDefinitions { get; set; } = EnemyDefinitions.Values.ToArray();
 
+    public IReadOnlyCollection<CatalogSkillDefinition> SupplementalSkillDefinitions { get; init; } = [];
+
+    private IEnumerable<CatalogSkillDefinition> PublishedSkills =>
+        SupplementalSkillDefinitions.Concat(SkillDefinitions.Values)
+            .DistinctBy(definition => definition.Key, StringComparer.OrdinalIgnoreCase);
+
     public Task<IReadOnlyCollection<CatalogEnemyDefinition>> ListActiveEnemyDefinitionsAsync(
         CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyCollection<CatalogEnemyDefinition>>(
@@ -1296,7 +1302,7 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
             return Task.FromResult<CatalogSkillDefinition?>(null);
         }
 
-        var definition = SkillDefinitions.GetValueOrDefault(key.Trim());
+        var definition = PublishedSkills.FirstOrDefault(skill => string.Equals(skill.Key, key.Trim(), StringComparison.OrdinalIgnoreCase));
         return Task.FromResult(definition);
     }
 
@@ -1310,7 +1316,7 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
         }
 
         var distinctKeys = keys.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var results = SkillDefinitions.Values
+        var results = PublishedSkills
             .Where(d => distinctKeys.Any(k =>
                 string.Equals(d.Key, k, StringComparison.OrdinalIgnoreCase)))
             .ToArray();
@@ -1328,7 +1334,7 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
         }
 
         var trimmed = skillType.Trim();
-        var results = SkillDefinitions.Values
+        var results = PublishedSkills
             .Where(d => string.Equals(d.SkillType, trimmed, StringComparison.OrdinalIgnoreCase))
             .ToArray();
 
@@ -1339,7 +1345,7 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyCollection<CatalogSkillDefinition>>(
-            SkillDefinitions.Values
+            PublishedSkills
                 .OrderBy(definition => definition.Key, StringComparer.OrdinalIgnoreCase)
                 .ToArray());
     }
@@ -1464,6 +1470,8 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
         ]);
     }
 
+    public IReadOnlyCollection<CatalogEnemyLootTable> SupplementalEnemyLootTables { get; init; } = [];
+
     public Task<CatalogEnemyLootTable?> GetEnemyLootTableByKeyAsync(
         string enemyKey,
         CancellationToken cancellationToken = default)
@@ -1473,7 +1481,9 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
             return Task.FromResult<CatalogEnemyLootTable?>(null);
         }
 
-        var table = EnemyLootTables.GetValueOrDefault(enemyKey.Trim());
+        var table = SupplementalEnemyLootTables.FirstOrDefault(candidate =>
+            string.Equals(candidate.EnemyDefinitionKey, enemyKey.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?? EnemyLootTables.GetValueOrDefault(enemyKey.Trim());
         return Task.FromResult(table);
     }
 

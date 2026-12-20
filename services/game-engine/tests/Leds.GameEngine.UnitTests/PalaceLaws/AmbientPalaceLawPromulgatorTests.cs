@@ -14,7 +14,7 @@ namespace Leds.GameEngine.UnitTests.Runs;
 
 /// <summary>
 /// <see cref="AmbientPalaceLawPromulgator"/> — the ambient promulgation trigger wired into
-/// room transitions (<see cref="Application.Runs.ConfirmRoomExit.ConfirmRoomExitCommandHandler"/>),
+/// room transitions (spatial passage),
 /// replacing the retired player-chosen "Loi" map node.
 /// </summary>
 public sealed class AmbientPalaceLawPromulgatorTests

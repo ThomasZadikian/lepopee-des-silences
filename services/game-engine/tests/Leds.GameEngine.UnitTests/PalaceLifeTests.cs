@@ -1,5 +1,8 @@
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.NodeEvents;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
 using Leds.GameEngine.UnitTests.Common;
 using Leds.GameEngine.UnitTests.Common.Factories;
@@ -17,6 +20,27 @@ public sealed class PalaceLifeTests
         var view = PalaceLife.Compose(entry, 2, "room.halldentree", 2, true, true, true,
             false, ["hallTalk.listen", "landingTalk.listen"]);
         Assert.Equal(new[] { "A  /  B", "C  /  D" }, view.History);
+    }
+
+    [Theory]
+    [InlineData(true, "repère du Hall")]
+    [InlineData(false, "première étape du Hall")]
+    public void MourningGuidanceNamesTheActionAvailableInThisMode(bool spatial, string action)
+    {
+        var room = Room.Create(0, RoomType.Memory, "test", null,
+            [MapNode.Create(NodeEventType.Combat, 0, "test", 0, 0, [])]);
+        room.AttachCatalogBinding(new(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+        var mode = spatial ? ExplorationMode.Spatial : ExplorationMode.LegacyNode;
+        var run = Run.StartNew(Guid.NewGuid(), "guidance", Room.InfiniteWayLayout, "v1", room,
+            DateTimeOffset.UtcNow, explorationMode: mode, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+        run.AddMemoryFragment("palace.v2.deuil.1");
+        Assert.Contains(action, PalaceLife.Project(run)!.Offers.Single(offer => offer.Id == "start").Hint);
+        run.AddMemoryFragment("palace.choice.start.accept");
+        Assert.Contains(action, PalaceLife.Project(run)!.NextStep);
+        if (!spatial) return;
+        run.RecordSpatialPalaceDiscovery(new(SpatialPalaceLandmark.First, Guid.NewGuid(), run.Revision, 0, 1));
+        Assert.Contains("Déposer les lys", PalaceLife.Project(run)!.NextStep);
+        Assert.DoesNotContain("repère du Hall", PalaceLife.Project(run)!.NextStep);
     }
 
     private static PalaceView View(string id, string[] facts, bool hall = true, bool free = true, bool thomas = true) =>

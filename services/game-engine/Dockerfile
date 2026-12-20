@@ -12,6 +12,8 @@ RUN dotnet restore services/game-engine/src/Leds.GameEngine.Api/Leds.GameEngine.
 
 COPY packages/shared-building-blocks/src/Leds.SharedBuildingBlocks/ packages/shared-building-blocks/src/Leds.SharedBuildingBlocks/
 COPY services/game-engine/src/ services/game-engine/src/
+COPY apps/game-client/src/assets/hall-diorama/hall.spatial.1.json apps/game-client/src/assets/hall-diorama/
+COPY apps/game-client/src/assets/palier/palier.spatial.1.json apps/game-client/src/assets/palier/
 COPY services/catalog/src/Leds.Catalog.Domain/Gameplay/Palace.v2.json services/catalog/src/Leds.Catalog.Domain/Gameplay/
 RUN dotnet publish services/game-engine/src/Leds.GameEngine.Api/Leds.GameEngine.Api.csproj \
     --configuration Release \

@@ -10,7 +10,7 @@ vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvail
 const router = { push: vi.fn() };
 const runStore: {
   resumableRun: { id: string; seed: string; currentRoomNumber: number; status: string } | null;
-  currentRun: { id: string } | null;
+  currentRun: { id: string; explorationMode?: 'legacyNode' | 'spatial'; currentRoom?: { catalogRoomKey: string } } | null;
   isLoading: boolean;
   isLoadingResumableRun: boolean;
   error: string | null;
@@ -108,12 +108,12 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
   });
 
-  it('opens the Hall loop without showing the preparation for other rooms', async () => {
+  it('shows free exploration even if an old host advertises the Hall loop', async () => {
     getAvailability.mockResolvedValue({ enabled: true, hallCombatLoop: true, message: null });
     const view = mount(ThresholdPage, { attachTo: document.body });
     await flushPromises();
 
-    expect(view.text()).toContain('Hall du Palais · Traversée de combat en boucle');
+    expect(view.text()).toContain('Exploration libre · Hall et Palier');
     expect(view.find('.portal-preparation').exists()).toBe(false);
     await view.findAll('.threshold-link')[1].trigger('click');
     await flushPromises();
@@ -193,6 +193,54 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(runStore.startRun).not.toHaveBeenCalled();
     expect(runStore.abandonResumableRun).not.toHaveBeenCalled();
     view.unmount();
+  });
+
+  it('uses the normal start command, preserves the opening and enters the canonical spatial Hall', async () => {
+    runStore.startRun.mockImplementationOnce(async () => {
+      runStore.currentRun = { id: 'run-spatial', explorationMode: 'spatial' };
+    });
+    const page = mount(ThresholdPage, { attachTo: document.body });
+    try {
+      await flushPromises();
+      await page.findAll('.threshold-link')[1].trigger('click');
+      await flushPromises();
+      expect(runStore.startRun).toHaveBeenCalledExactlyOnceWith();
+      expect(document.body.querySelector('video')).not.toBeNull();
+      await finishPalaceOpening('movie');
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-spatial/hall');
+    } finally { page.unmount(); }
+  });
+
+  it('resumes the saved spatial Hall from server mode without starting or replaying the opening', async () => {
+    runStore.resumableRun = { id: 'run-spatial', seed: 'S', currentRoomNumber: 1, status: 'Active' };
+    runStore.loadRun.mockImplementationOnce(async () => {
+      runStore.currentRun = { id: 'run-spatial', explorationMode: 'spatial' };
+    });
+    const page = mount(ThresholdPage, { attachTo: document.body });
+    try {
+      await flushPromises();
+      await page.findAll('.threshold-link')[0].trigger('click');
+      await flushPromises();
+      expect(runStore.loadRun).toHaveBeenCalledExactlyOnceWith('run-spatial');
+      expect(runStore.startRun).not.toHaveBeenCalled();
+      expect(document.body.querySelector('video')).toBeNull();
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-spatial/hall');
+    } finally { page.unmount(); }
+  });
+
+  it('resumes directly in the current Palier instead of replaying the Hall', async () => {
+    runStore.resumableRun = { id: 'run-palier', seed: 'S', currentRoomNumber: 2, status: 'Active' };
+    runStore.loadRun.mockImplementationOnce(async () => {
+      runStore.currentRun = { id: 'run-palier', explorationMode: 'spatial', currentRoom: { catalogRoomKey: 'room.palier' } };
+    });
+    const page = mount(ThresholdPage);
+    try {
+      await flushPromises();
+      await page.findAll('.threshold-link')[0].trigger('click');
+      await flushPromises();
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-palier/palier');
+      expect(runStore.startRun).not.toHaveBeenCalled();
+    } finally { page.unmount(); }
   });
 
   it('lets the user return to the account character list', async () => {

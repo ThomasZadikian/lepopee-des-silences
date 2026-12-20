@@ -113,7 +113,7 @@ export function unwrapNpcDialogueFromEventChoiceResponse(
   return null;
 }
 
-export function getOutcomeChoices(outcome: EventOutcomeDto): NormalizedEventChoice[] {
+export function getOutcomeChoices(outcome: Pick<EventOutcomeDto, 'choices'>): NormalizedEventChoice[] {
   const rawChoices = Array.isArray(outcome.choices)
     ? outcome.choices
     : [];

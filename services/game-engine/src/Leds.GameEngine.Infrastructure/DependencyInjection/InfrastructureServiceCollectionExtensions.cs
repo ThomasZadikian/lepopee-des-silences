@@ -17,6 +17,7 @@ using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.RoomMaps;
+using Leds.GameEngine.Application.Runs.Spatial;
 using Leds.GameEngine.Application.Selection.Ports;
 using Leds.GameEngine.Domain.Markov;
 using Leds.GameEngine.Domain.Selection;
@@ -28,6 +29,7 @@ using Leds.GameEngine.Infrastructure.Events.Resolution;
 using Leds.GameEngine.Infrastructure.Generation;
 using Leds.GameEngine.Infrastructure.Generation.Randomness;
 using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
+using Leds.GameEngine.Infrastructure.Generation.Spatial;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Bosses;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Reachability;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Themes;
@@ -59,6 +61,17 @@ public static class InfrastructureServiceCollectionExtensions
             options.UseNpgsql(configuration.GetConnectionString("GameEngineDb")));
 
         services.AddScoped<IRunRepository, EfRunRepository>();
+        services.AddScoped<ISpatialHallPreviewStore, EfSpatialHallPreviewStore>();
+        services.AddScoped<ISpatialRunHallStore, EfSpatialRunHallStore>();
+        services.AddScoped<EfSpatialRunCombatTransaction>();
+        services.AddScoped<ISpatialRunCombatTransaction>(sp => sp.GetRequiredService<EfSpatialRunCombatTransaction>());
+        services.AddScoped<ISpatialRunPalaceTransaction>(sp => sp.GetRequiredService<EfSpatialRunCombatTransaction>());
+        services.AddScoped<ISpatialRunHallDepartureTransaction, EfSpatialRunHallDepartureTransaction>();
+        services.AddSingleton<ISpatialHallPreviewLayout>(_ => new SpatialHallPreviewLayout());
+        services.AddSingleton<SpatialPalierLayout>();
+        services.AddSingleton<ISpatialPalaceLayout, SpatialPalaceLayout>();
+        services.AddSingleton<ISpatialRunPalierLayout>(sp => sp.GetRequiredService<SpatialPalierLayout>());
+        services.AddSingleton<ISpatialRunPalierArrivalPreparation>(sp => sp.GetRequiredService<SpatialPalierLayout>());
         services.AddScoped<ICombatActionRecordRepository, EfCombatActionRecordRepository>();
         services.AddScoped<IRewardOfferRepository, EfRewardOfferRepository>();
         services.AddScoped<ISelectionDecisionRepository, EfSelectionDecisionRepository>();
@@ -125,6 +138,7 @@ public static class InfrastructureServiceCollectionExtensions
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .AddHttpMessageHandler<PlayerServiceAuthenticationHandler>();
 
+        services.AddScoped<ISpatialHallCurrencyDebit>(scope => scope.GetRequiredService<HttpPlayerProfileGateway>());
         services.AddScoped<IPlayerProfileGateway>(serviceProvider =>
             new EquipmentAwarePlayerProfileGateway(
                 serviceProvider.GetRequiredService<HttpPlayerProfileGateway>(),

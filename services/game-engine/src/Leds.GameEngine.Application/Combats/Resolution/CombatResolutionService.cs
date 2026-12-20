@@ -82,6 +82,9 @@ public sealed class CombatResolutionService : ICombatResolutionService
 
                 var rewardOffer = await CreateRewardOfferAsync(run, combat, combatNode, cancellationToken);
                 run.SetPendingRewardOffer(rewardOffer.Id);
+                if (run.ExplorationMode == ExplorationMode.Spatial)
+                    run.BindSpatialHallReward((combat as TacticalCombat
+                        ?? throw new InvalidOperationException("The spatial engagement must be tactical.")).NodeId, combat.Id, rewardOffer.Id);
                 if (run.Mode == RunMode.Normal)
                 {
                     var bonusLoot = await GrantGuaranteedLootAsync(run, combat.Enemies, cancellationToken);

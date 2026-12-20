@@ -1,6 +1,7 @@
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.EncounterComposition;
@@ -64,14 +65,26 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         // endpoint filters that pool with a category-specific lookup value, not node risk.
         var selectionLevel = encounterRisk == (int)RiskTier.Unrated && infiniteWayRoll is null
             ? (encounterType is "RoomBoss" or "FinalBoss" ? 5 : 2) : encounterRisk;
-        var availableEnemies = infiniteWayRoll is not null
-            ? await _catalogContentGateway.ListActiveEnemyDefinitionsAsync(cancellationToken)
-            : await _catalogContentGateway.ListCompatibleEnemyDefinitionsAsync(
-                context.RoomType, selectionLevel, cancellationToken);
+        IReadOnlyCollection<CatalogEnemyDefinition> selected;
+        if (context.AuthoredHallWatcher is { } watcher)
+        {
+            if (infiniteWayRoll is null || context.RoomKey != Room.HallCatalogKey || context.EnemyCount != 1
+                || context.EncounterType != nameof(NodeEventType.Combat) || context.IsHallButlerEncounter
+                || watcher.Key != TacticalCombat.WatcherKey
+                || watcher.BoundRoomKeys?.Contains(Room.HallCatalogKey, StringComparer.OrdinalIgnoreCase) != true
+                || !watcher.Tags.Contains("unique-escort", StringComparer.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The authored spatial Watcher is not a published Hall resident.");
+            selected = [watcher];
+        }
+        else
+        {
+            var availableEnemies = infiniteWayRoll is not null
+                ? await _catalogContentGateway.ListActiveEnemyDefinitionsAsync(cancellationToken)
+                : await _catalogContentGateway.ListCompatibleEnemyDefinitionsAsync(
+                    context.RoomType, selectionLevel, cancellationToken);
+            selected = Compose(context, availableEnemies, selectionLevel, encounterType, infiniteWayRoll).SelectedEnemies;
+        }
 
-        var compositionResult = Compose(context, availableEnemies, selectionLevel, encounterType, infiniteWayRoll);
-
-        var selected = compositionResult.SelectedEnemies;
         var butlerBuild = infiniteWayRoll is not null
             && selected.FirstOrDefault() is { Key: TacticalCombat.ButlerKey } butler
                 ? _campaignProfiles?.Select(butler.Key, butler.SkillKeys, encounterRisk, infiniteWayRoll.Seed,
@@ -119,6 +132,8 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                     : infiniteWayRoll is null || !hasAuthoredKit ? null : _campaignProfiles?.Select(
                     e.Key, e.SkillKeys, encounterRisk, infiniteWayRoll.Seed, context.RunId, context.NodeId, index,
                     context.HeroLevel, butlerBuild is null ? null : butlerBuild.Talents.Progression.Level - 2);
+                if (context.AuthoredHallWatcher is not null && build is null)
+                    throw new InvalidOperationException("The published spatial Watcher requires its authored campaign build.");
                 var statMultiplier = build is null ? groupSizeMultiplier : 1.0;
                 var activeSkillKeys = build?.SkillKeys ?? e.SkillKeys;
 

@@ -21,6 +21,7 @@ onMounted(() => continueButton.value?.focus({ preventScroll: true }));
           Continuer <span aria-hidden="true">→</span>
         </button>
       </div>
+      <slot />
     </div>
   </div>
 </template>

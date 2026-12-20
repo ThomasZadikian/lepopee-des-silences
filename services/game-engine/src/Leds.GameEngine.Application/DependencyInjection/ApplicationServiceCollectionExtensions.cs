@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using FluentValidation;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Resolution;
@@ -13,6 +14,8 @@ using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Rewards.Loot;
 using Leds.GameEngine.Application.Rewards.RewardOfferFactory;
 using Leds.GameEngine.Application.Runs.StartRun;
+using Leds.GameEngine.Application.Runs.Spatial;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,7 +32,31 @@ public static class ApplicationServiceCollectionExtensions
             configuration.RegisterServicesFromAssembly(applicationAssembly);
         });
 
+        services.TryAddSingleton(new SpatialRunStartup(true, CombatEnabled: true));
         services.AddValidatorsFromAssembly(applicationAssembly);
+        services.AddScoped<SpatialHallPreviewService>();
+        services.AddScoped<SpatialRunHallNavigation>();
+        services.AddScoped<SpatialRunHallDeparture>();
+        services.AddScoped<SpatialRunHallCrackedTray>();
+        services.AddScoped<SpatialRunHallCaches>();
+        services.AddScoped<SpatialRunPalaceDiscovery>();
+        services.AddScoped<SpatialRunPalaceChoices>();
+        services.AddScoped<SpatialRunHallGroundLoot>();
+        services.AddScoped<SpatialRunHallMerchant>();
+        services.AddScoped<SpatialRunHallEncounterPreview>();
+        services.AddScoped<ISpatialHallWatcherCombatPreparation, SpatialHallWatcherCombatPreparation>();
+        services.AddScoped<SpatialRunHallCombatStart>();
+        services.AddScoped<SpatialRunHallCombatTurns>();
+        services.AddScoped<SpatialRunHallCombatRewards>();
+        services.AddScoped<SpatialRunHallRest>();
+        services.AddScoped<SpatialRunHallGate>();
+        services.AddScoped<SpatialRunHallHimlitStart>();
+        services.AddScoped<ISpatialHallHimlitCombatPreparation, SpatialHallHimlitCombatPreparation>();
+        services.AddScoped<UseTacticalSkillCommandHandler>();
+        services.AddScoped<EndTacticalTurnCommandHandler>();
+        services.AddScoped<FleeSideBattleCommandHandler>();
+        services.AddScoped<MoveSideBattleRankCommandHandler>();
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
@@ -64,7 +91,6 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<Combats.Tactical.ITacticalEnemyTurnDriver, Combats.Tactical.TacticalEnemyTurnDriver>();
         services.AddScoped<IDevToolsRunDebugService, DevToolsRunDebugService>();
         services.AddScoped<ICombatResolutionService, CombatResolutionService>();
-        services.AddScoped<Runs.ConfirmRoomExit.HallExitGuardEncounter>();
 
         return services;
     }

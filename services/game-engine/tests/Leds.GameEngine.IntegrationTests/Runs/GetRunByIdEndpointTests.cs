@@ -12,7 +12,7 @@ public sealed class GetRunByIdEndpointTests : RunIntegrationTestBase
     private readonly HttpClient _client;
 
     public GetRunByIdEndpointTests(GameEngineApiFactory factory)
-        : base(factory.CreateClient())
+        : base(factory)
     {
         _client = Client;
     }
@@ -32,16 +32,9 @@ public sealed class GetRunByIdEndpointTests : RunIntegrationTestBase
         payload!.Run.Id.Should().Be(startRunResponse.Run.Id);
         payload.Run.PlayerId.Should().Be(startRunResponse.Run.PlayerId);
         payload.Run.Status.Should().Be("Active");
-        var allNodes = payload!.Run.CurrentRoom.Nodes.ToArray();
-
-        payload.Run.CurrentRoom.TotalNodeCount.Should().BeGreaterThan(0,
-            because: "authored rooms may legitimately contain more nodes than procedural rooms");
-        allNodes.Should().NotBeEmpty();
-        allNodes.Should().HaveCount(payload.Run.CurrentRoom.TotalNodeCount,
-            because: "hover previews use the complete room graph");
-        allNodes.Should().OnlyContain(node => node.State == "Available");
-        payload.Run.CurrentRoom.BossPreview.Should().BeNull();
-        payload.Run.CurrentRoom.AvailableNodes.Should().OnlyContain(node => node.Row == 0);
+        payload.Run.ExplorationMode.Should().Be("spatial");
+        payload.Run.CurrentRoom.Nodes.Should().BeEmpty();
+        payload.Run.CurrentRoom.AvailableNodes.Should().BeEmpty();
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         document.RootElement.GetProperty("run").TryGetProperty("palaceIndicators", out _)
             .Should().BeFalse("the orphan indicator projection is no longer part of the run API");
@@ -99,15 +92,16 @@ public sealed class GetRunByIdEndpointTests : RunIntegrationTestBase
         member.CurrentVitality.Should().BeGreaterThan(0);
         member.CurrentVitality.Should().BeLessThanOrEqualTo(member.MaxVitality);
         member.IsActive.Should().BeTrue();
-        member.Skills.Should().NotBeEmpty();
+        member.Skills.Should().BeEquivalentTo(startRunResponse.Run.Party!.Members.First().Skills);
     }
 
     [Fact]
-    public async Task GetRunById_ShouldReturnPartySnapshot_AfterNodeSelection()
+    public async Task GetRunById_ShouldReturnPartySnapshot_AfterOpeningTheWalk()
     {
-        var (run, combatNode) = await StartRunWithCombatNodeAsync();
+        var run = (await StartRunAsync()).Run;
         var runId = run.Id;
-        await EnterNodeAsync(runId, combatNode);
+        using var walk = await Client.PostAsync($"/api/v2/runs/{runId}/rooms/{run.CurrentRoom.Id}/spatial/session", null);
+        walk.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var response = await _client.GetAsync($"/api/v2/runs/{runId}");
 
@@ -117,7 +111,7 @@ public sealed class GetRunByIdEndpointTests : RunIntegrationTestBase
 
         payload.Should().NotBeNull();
         payload!.Run.Party.Should().NotBeNull(
-            "party snapshot must remain available after node choice, independent of combat state");
+            "party snapshot must remain available after opening the walk, independent of combat state");
     }
 
     [Fact]

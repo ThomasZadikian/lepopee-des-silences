@@ -10,4 +10,8 @@ public sealed record StartRunCommand(
     Guid PlayerId,
     int? DifficultyLevel = null,
     Guid? CharacterId = null,
-    RunMode Mode = RunMode.Normal) : IRequest<StartRunResponse>;
+    RunMode Mode = RunMode.Normal,
+    ExplorationMode ExplorationMode = ExplorationMode.Spatial) : IRequest<StartRunResponse>;
+
+/// <summary>Spatial services available to the running host.</summary>
+public sealed record SpatialRunStartup(bool Enabled, bool CombatEnabled = false);

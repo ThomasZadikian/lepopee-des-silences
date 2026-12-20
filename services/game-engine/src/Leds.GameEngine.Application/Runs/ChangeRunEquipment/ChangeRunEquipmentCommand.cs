@@ -34,6 +34,9 @@ public sealed class ChangeRunEquipmentCommandHandler(
         if (run is null || run.PlayerId != command.PlayerId)
             throw new NotFoundException("Run", command.RunId);
 
+        if (run.ExplorationMode == ExplorationMode.Spatial && (run.HasPendingRewardOffer || run.GetSpatialMerchantIntent() is not null))
+            throw new ConflictException("Termine la récompense ou l’échange en cours avant de modifier le groupe.");
+
         if (run.Status != RunStatus.Active || run.HasActiveCombat)
             throw new ConflictException("L’équipement se change uniquement entre les combats, dans une partie active.");
 

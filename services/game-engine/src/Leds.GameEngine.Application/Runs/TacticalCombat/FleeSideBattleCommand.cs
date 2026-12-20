@@ -22,6 +22,18 @@ public sealed class FleeSideBattleCommandHandler(IRunRepository runs, IClock clo
         var run = await runs.GetByIdAsync(new RunId(request.RunId), cancellationToken)
             ?? throw new NotFoundException("Run", request.RunId);
         var combat = run.RequireActiveTacticalCombat();
+        var logs = Execute(run, combat, request);
+        await runs.UpdateAsync(run, cancellationToken);
+
+        return new TacticalCombatResponse(
+            RunDto.FromDomain(run),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
+            logs, []);
+    }
+
+    internal IReadOnlyCollection<CombatLogEntryDto> Execute(Run run,
+        Domain.Combats.Tactical.TacticalCombat combat, FleeSideBattleCommand request)
+    {
         var actor = combat.Allies.FirstOrDefault(ally => ally.Id.Value == combat.ActiveCombatantId);
         if (actor is null || actor.IsDefeated || (request.ActorId is { } expected && expected != actor.Id.Value))
             throw new ConflictException("Ce combattant n’a plus la main.");
@@ -33,13 +45,8 @@ public sealed class FleeSideBattleCommandHandler(IRunRepository runs, IClock clo
             run.SyncProtagonistCombatResources(protagonist);
         run.CapturePartyResources(combat.Allies);
         run.EscapeActiveCombat();
-        await runs.UpdateAsync(run, cancellationToken);
-
         var log = new CombatLogEntryDto(clock.UtcNow.UtcDateTime,
             "TacticalMove", "Le groupe se retire du combat.", actor.Id.Value, null, []);
-        return new TacticalCombatResponse(
-            RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
-            [log], []);
+        return [log];
     }
 }

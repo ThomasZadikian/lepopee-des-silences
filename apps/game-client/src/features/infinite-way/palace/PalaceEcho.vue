@@ -14,8 +14,10 @@ const props = defineProps<{
   motion: boolean
   loading: boolean
   blocked: boolean
+  spatial?: boolean
+  errorMessage?: string
 }>()
-const emit = defineEmits<{decide: [offer: string, choice: string, request: string]}>()
+const emit = defineEmits<{decide: [offer: string, choice: string, request: string]; visibility: [open: boolean]}>()
 const dialog = ref<HTMLDialogElement>()
 const guidance = ref<HTMLDivElement>()
 let chosenRevision: number | undefined
@@ -49,15 +51,27 @@ watch([() => props.loading, () => props.revision], ([loading, revision]) => {
   const confirmed = revision > chosenRevision
   chosenRevision = undefined
   if (confirmed && visible.value && (props.view.nextStep || props.view.lastInteraction)) {
-    guidance.value?.scrollIntoView({ block: 'nearest' })
+    guidance.value?.scrollIntoView?.({ block: 'nearest' })
   }
 }, { flush: 'post' })
 function updateVisibility() { hidden.value = document.hidden }
 function open() {
   if (props.blocked || props.loading) return
-  dialog.value?.showModal()
+  const view = dialog.value
+  if (!view) return
+  if (!view.open) {
+    if (typeof view.showModal === 'function') view.showModal()
+    else view.setAttribute('open', '')
+  }
   visible.value = true
 }
+function close() {
+  const view = dialog.value
+  if (typeof view?.close === 'function') view.close()
+  else view?.removeAttribute('open')
+  visible.value = false
+}
+defineExpose({ open })
 function preference(value?: boolean) {
   try {
     if (value !== undefined) localStorage.setItem('iw.palace.quiet', String(value))
@@ -78,7 +92,7 @@ watch([paused, volume, () => props.view.nuance], () => {
   else sound.play(props.view.nuance ? 'deuil' : props.view.theme,volume.value)
   try { localStorage.setItem('iw.palace.volume',String(volume.value)) } catch { /* session */ }
 })
-watch(() => props.blocked, b => { if (b && visible.value) dialog.value?.close() })
+watch(() => props.blocked, b => { if (b && visible.value) close() })
 watch([visible, hidden, () => props.motion], (_, __, cleanup) => {
   tick.value = 0
   if (!visible.value || !props.motion || hidden.value || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
@@ -106,6 +120,7 @@ watch(()=>props.view,(view,prior)=>{
   queue.value = enqueue(queue.value,visible.value ? [] : changes,view)
 },{immediate:true})
 watch(visible,open=>{
+  emit('visibility', open)
   if (open) { queue.value.forEach(s=>remember(s.id)); queue.value=[] }
 })
 let lastShown = 0
@@ -127,16 +142,17 @@ watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
 
 <template>
   <button type="button" class="echo-trigger" :disabled="blocked || loading" @click="open"
-    :title="view.notice" :aria-label="triggerLabel" aria-haspopup="dialog" :aria-expanded="visible">
+    :data-spatial-echo-trigger="spatial || undefined" :title="view.notice" :aria-label="triggerLabel" aria-haspopup="dialog" :aria-expanded="visible">
     <i class="echo-symbol" aria-hidden="true">✧</i>
     <span class="echo-mood"><small>Humeur du Palais</small><strong>{{ mood }}</strong></span>
     <span v-if="interactionCount" class="echo-count" aria-hidden="true">{{ interactionCount }}</span>
   </button>
   <Teleport to="body">
     <p v-if="notice" role="status" class="echo-notice">{{ notice }}</p>
-    <dialog ref="dialog" class="echo-panel" aria-label="L’Écho du Palais" @close="visible = false" @keydown.stop>
+    <dialog ref="dialog" class="echo-panel" :data-spatial-echo-dialog="spatial || undefined" aria-label="L’Écho du Palais" @close="visible = false" @keydown.stop>
       <template v-if="visible">
-        <header><span>L’ÉCHO DU PALAIS</span><button type="button" @click="dialog?.close()">Fermer</button></header>
+        <header><span>L’ÉCHO DU PALAIS</span><button type="button" @click="close">Fermer</button></header>
+        <p v-if="errorMessage" class="echo-error" role="alert">{{ errorMessage }}</p>
         <div class="state">
           <i class="sprite object" :style="cell(signFor(view.theme))" aria-hidden="true"></i>
           <div><h2>{{ view.name }}<small v-if="view.nuance"> · {{ view.nuance }}</small></h2>
@@ -164,6 +180,7 @@ watch([paused,quiet,()=>queue.value[0]],(_,__,cleanup)=>{
             <p>{{ offer.title }}</p>
             <p v-if="offer.hint" class="echo-offer-hint">{{ offer.hint }}</p>
             <button v-for="choice in offer.choices" :key="choice.id" type="button"
+              :data-echo-offer="offer.id" :data-echo-choice="choice.id"
               :disabled="loading || blocked" @click="decide(offer.id, choice.id)">{{ choice.label }}</button>
           </div>
         </section>
@@ -206,6 +223,7 @@ header { justify-content:space-between; letter-spacing:.16em; font-size:.75rem; 
 .echo-interactions { margin-top:.85rem; padding:.7rem .85rem; border:1px solid #826e5377;
   border-radius:4px; background:#181724 }
 .echo-interactions h3 { margin:0 }
+.echo-error { color:#f6cbaa; }
 .echo-offer + .echo-offer { margin-top:.55rem; padding-top:.35rem; border-top:1px solid #826e5344 }
 .echo-offer-hint { color:#d5c7b5; font-size:.8rem }
 .echo-next-step strong,.echo-last-interaction strong { font:650 .61rem/1.2 system-ui; letter-spacing:.13em; text-transform:uppercase; color:#e4c695 }

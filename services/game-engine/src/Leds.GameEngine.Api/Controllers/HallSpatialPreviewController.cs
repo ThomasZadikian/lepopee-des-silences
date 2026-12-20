@@ -1,0 +1,46 @@
+using System.Security.Claims;
+using Leds.GameEngine.Application.Runs.Spatial;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Leds.GameEngine.Api.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/v2/hall-spatial-preview")]
+public sealed class HallSpatialPreviewController(SpatialHallPreviewService preview,
+    IWebHostEnvironment environment, IConfiguration configuration) : ControllerBase
+{
+    [HttpPost("session")]
+    public Task<IActionResult> Open(CancellationToken cancellationToken) =>
+        ForOwner(owner => preview.OpenAsync(owner, cancellationToken));
+
+    [HttpGet("session/{roomInstanceId:guid}")]
+    public Task<IActionResult> Read(Guid roomInstanceId, CancellationToken cancellationToken) =>
+        ForOwner(owner => preview.ReadAsync(owner, roomInstanceId, cancellationToken));
+
+    [HttpPost("commands")]
+    public Task<IActionResult> Command(SpatialPreviewOrder order, CancellationToken cancellationToken) =>
+        ForOwner(owner => preview.ExecuteAsync(owner, order, cancellationToken));
+
+    [HttpPost("session/{roomInstanceId:guid}/interactions")]
+    public Task<IActionResult> Interact(Guid roomInstanceId, SpatialPreviewInteractionOrder order,
+        CancellationToken cancellationToken) =>
+        ForOwner(owner => roomInstanceId == order.RoomInstanceId
+            ? preview.InteractAsync(owner, order, cancellationToken)
+            : Task.FromResult(new SpatialPreviewResult(SpatialPreviewStatus.BadRequest)));
+
+    private async Task<IActionResult> ForOwner(Func<Guid, Task<SpatialPreviewResult>> getResult)
+    {
+        if (!environment.IsDevelopment() || !configuration.GetValue<bool>("HallSpatialPreview:Enabled"))
+            return NotFound();
+
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var owner) || owner == Guid.Empty)
+            return Unauthorized();
+
+        Response.Headers.CacheControl = "no-store";
+        var result = await getResult(owner);
+        return SpatialHallHttpResult.Map(this, result);
+    }
+}

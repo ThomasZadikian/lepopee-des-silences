@@ -2175,6 +2175,12 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("focus");
 
+                    b.Property<int>("ExplorationMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("exploration_mode");
+
                     b.Property<string>("ForgottenSkillKey")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
@@ -2424,6 +2430,8 @@ namespace Leds.GameEngine.Infrastructure.Migrations
 
                     b.ToTable("runs", null, t =>
                         {
+                            t.HasCheckConstraint("ck_runs_exploration_mode", "exploration_mode IN (0, 1)");
+
                             t.HasCheckConstraint("ck_runs_lifecycle_outcome", "(status = 'Resolved' AND outcome IS NOT NULL) OR (status IN ('Active', 'Suspended') AND outcome IS NULL)");
 
                             t.HasCheckConstraint("ck_runs_progression_mode", "(progression_mode = 'Story' AND story_difficulty IS NOT NULL AND difficulty_level IS NULL) OR (progression_mode = 'Standard' AND story_difficulty IS NULL)");
@@ -2850,6 +2858,62 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasDatabaseName("IX_run_selection_decisions_selected_key");
 
                     b.ToTable("run_selection_decisions", (string)null);
+                });
+
+            modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.SpatialHallPreviewSessionEntity", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Guid>("RoomInstanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_instance_id");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<long>("StorageRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("storage_revision");
+
+                    b.HasKey("OwnerId");
+
+                    b.ToTable("spatial_hall_preview_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_spatial_hall_preview_storage_revision", "storage_revision >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.SpatialRunHallSessionEntity", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<Guid>("RoomInstanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_instance_id");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<long>("StorageRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("storage_revision");
+
+                    b.HasKey("RunId", "RoomInstanceId");
+
+                    b.ToTable("spatial_run_hall_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_spatial_run_hall_storage_revision", "storage_revision >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.ActiveCurseEntity", b =>

@@ -276,6 +276,14 @@ public sealed class Room
         return node?.State == expectedState ? node : null;
     }
 
+    /// <summary>Movement and interaction sites belong to the spatial session.</summary>
+    public static Room CreateSpatial(int depth, RoomType type, string theme)
+    {
+        if (depth < 0 || string.IsNullOrWhiteSpace(theme))
+            throw new DomainException("Invalid spatial room.");
+        return new Room(RoomId.New(), depth, type, theme.Trim(), null, RoomState.Active, []);
+    }
+
     public static Room Create(
         int depth,
         RoomType roomType,

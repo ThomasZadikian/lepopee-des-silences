@@ -11,6 +11,7 @@ import { getTraversalAvailability, type TraversalAvailability } from '../feature
 import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
 import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
+import { runLocation } from '../features/runs/runLocation';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router   = useRouter();
@@ -22,7 +23,6 @@ const lifecycleError = computed(() => runStore.runActionError || runStore.error)
 
 const availability = ref<TraversalAvailability | null>(null);
 const traversalsEnabled = computed(() => availability.value?.enabled === true);
-const hallCombatLoop = computed(() => availability.value?.hallCombatLoop === true);
 
 onMounted(async () => {
   try {
@@ -51,7 +51,8 @@ async function resumeRun() {
   startTransition('Vous reprenez votre traversée…');
   try {
     await runStore.loadRun(run.id);
-    if (runStore.currentRun?.id) await router.push(`/run/${run.id}`);
+    const loaded = runStore.currentRun;
+    if (active && !runStore.error && loaded?.id === run.id) await router.push(runLocation(loaded));
   } finally {
     isTransitioning.value = false;
   }
@@ -62,7 +63,8 @@ async function finishOpening() {
   if (!runId) return;
   openingRunId.value = null;
   try {
-    if (active && runStore.currentRun?.id === runId) await router.push(`/run/${runId}`);
+    const started = runStore.currentRun;
+    if (active && started?.id === runId) await router.push(runLocation(started));
   } finally {
     isTransitioning.value = false;
   }
@@ -72,12 +74,12 @@ async function startRun() {
   startTransition('Vous franchissez le seuil…');
   try {
     await runStore.startRun();
-    const runId = runStore.currentRun?.id;
-    if (!active || !runId) return;
+    const started = runStore.currentRun;
+    if (!active || !started || runStore.error) return;
     if (allowsPalaceCinematic()) {
-      openingRunId.value = runId;
+      openingRunId.value = started.id;
     } else {
-      await router.push(`/run/${runId}`);
+      await router.push(runLocation(started));
     }
   } finally {
     if (!openingRunId.value) isTransitioning.value = false;
@@ -115,8 +117,6 @@ async function confirmAbandon() {
   if (active) await startRun();
 }
 
-/** Constante du monde du Palais (structure fixe à 27 salles) — pas une donnée de run. */
-const TOTAL_ROOMS = 27;
 </script>
 
 <template>
@@ -170,12 +170,12 @@ const TOTAL_ROOMS = 27;
 
       </div>
 
-      <p v-if="hallCombatLoop" class="threshold-info">Hall du Palais · Traversée de combat en boucle.</p>
+      <p v-if="traversalsEnabled" class="threshold-info">Exploration libre · Hall et Palier</p>
 
       <div v-if="traversalsEnabled && resumableRun" class="threshold-info">
         <span>Semence <span class="threshold-info__value">{{ resumableRun.seed }}</span></span>
         <span class="threshold-info__sep">·</span>
-        <span>Salle <span class="threshold-info__value">{{ resumableRun.currentRoomNumber }}</span><template v-if="!hallCombatLoop"> / {{ TOTAL_ROOMS }}</template></span>
+        <span>Salle <span class="threshold-info__value">{{ resumableRun.currentRoomNumber }}</span></span>
       </div>
 
       <p v-if="lifecycleError" class="threshold-error">{{ lifecycleError }}</p>
@@ -192,7 +192,7 @@ const TOTAL_ROOMS = 27;
             <div class="confirm-dialog__body">
               <h2 class="confirm-dialog__title">Abandonner la traversée&nbsp;?</h2>
               <p class="confirm-dialog__desc">
-                La traversée en cours — semence {{ resumableRun?.seed }}, salle {{ resumableRun?.currentRoomNumber }}<template v-if="!hallCombatLoop"> sur {{ TOTAL_ROOMS }}</template> — sera perdue. Le Palais n'attend pas deux fois.
+                La traversée en cours — semence {{ resumableRun?.seed }}, salle {{ resumableRun?.currentRoomNumber }} — sera perdue. Le Palais n'attend pas deux fois.
               </p>
             </div>
             <div class="confirm-dialog__actions">

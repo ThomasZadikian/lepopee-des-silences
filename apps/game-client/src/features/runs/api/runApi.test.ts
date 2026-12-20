@@ -118,11 +118,6 @@ describe('runApi', () => {
     expect(gameEngineApi.post).toHaveBeenCalledWith('/api/v2/runs/run-1/progress');
   });
 
-  it('confirmRoomExit sends POST request', async () => {
-    vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
-    await runApi.confirmRoomExit('run-1', 'node-1');
-    expect(gameEngineApi.post).toHaveBeenCalledWith('/api/v2/runs/run-1/nodes/node-1/exit');
-  });
 
   it('saveAndExitRun sends POST request', async () => {
     vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
@@ -191,7 +186,6 @@ describe('runApi', () => {
 
   const runRequests: { name: string; invoke: () => unknown; request: unknown[] }[] = [
     { name: 'item swap', invoke: () => runApi.swapGroundItem('run-1', 'ground-2', 'held-3'), request: ['/api/v2/runs/run-1/ground-items/ground-2/swap', { heldItemId: 'held-3' }] },
-    { name: 'enter a node', invoke: () => runApi.enterNode('run-1', 'node-2'), request: ['/api/v2/runs/run-1/nodes/node-2/enter'] },
     { name: 'sync stats', invoke: () => runApi.syncPartyStats('run-1'), request: ['/api/v2/runs/run-1/sync-stats'] },
     { name: 'targeted Calice', invoke: () => runApi.useCaliceInfini('run-1', 'ally-2'), request: ['/api/v2/runs/run-1/calice-infini/use', { targetCombatantId: 'ally-2' }] },
   ];
