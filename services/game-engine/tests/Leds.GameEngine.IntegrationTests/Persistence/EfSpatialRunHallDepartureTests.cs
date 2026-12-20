@@ -138,6 +138,54 @@ public sealed class EfSpatialRunHallDepartureTests(GameEnginePostgresFixture fix
         Assert.Equal(SpatialHallDepartureStatus.Applied, (await departure.AcknowledgeAsync(source, order, default)).Status);
     }
 
+    [Fact]
+    public async Task Resumed_duel_rejects_an_old_tab_and_ids_from_prior_actions_without_consuming_the_exit()
+    {
+        var (schema, connection) = fixture.CreateContext();
+        using var db = schema;
+        using var services = Services(connection);
+        using var scope = services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+        var turnRequestId = Guid.NewGuid();
+        var (run, duel) = RunAtDoor(scripted: true, turnRequestId: turnRequestId);
+        // Model a reload after the register, engagement and turn have already been saved.
+        run.AcceptPersistedRevision(5);
+        await runs.AddAsync(run, default);
+
+        var source = new SpatialRunScope(run.PlayerId, run.Id.Value, run.CurrentRoomId.Value);
+        var order = new SpatialHallDepartureOrder(Guid.NewGuid(), duel.Value, run.Revision);
+        var departure = scope.ServiceProvider.GetRequiredService<SpatialRunHallDeparture>();
+        Assert.Equal(SpatialHallDepartureStatus.StaleRun,
+            (await departure.AcknowledgeAsync(source, order with { ExpectedRunRevision = 4 }, default)).Status);
+        Assert.Equal(SpatialHallDepartureStatus.BadRequest,
+            (await departure.AcknowledgeAsync(source, order with { ExpectedRunRevision = long.MaxValue }, default)).Status);
+
+        var usedIds = new[]
+        {
+            run.GetSpatialHallGateReceipt(SpatialHallGateAction.Present)!.RequestId,
+            run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, Door)!.RequestId,
+            turnRequestId,
+        };
+        foreach (var requestId in usedIds)
+        {
+            Assert.Equal(SpatialHallDepartureStatus.DuplicatePayload,
+                (await departure.AcknowledgeAsync(source, order with { RequestId = requestId }, default)).Status);
+        }
+
+        var unchanged = (await runs.GetByIdAsync(run.Id, default))!;
+        Assert.Single(unchanged.Rooms);
+        Assert.Equal(5, unchanged.Revision);
+        Assert.Equal(duel, unchanged.ActiveCombatId);
+        Assert.Equal(CombatStatus.ScriptedDefeat, unchanged.ActiveTacticalCombat!.Status);
+        Assert.Equal(1, unchanged.CurrentHp);
+        Assert.Null(unchanged.GetSpatialHallDepartureReceipt(unchanged.CurrentRoomId));
+        Assert.Empty(await db.SpatialRunHallSessions.ToListAsync());
+
+        var crossed = await departure.AcknowledgeAsync(source, order, default);
+        Assert.Equal(SpatialHallDepartureStatus.Applied, crossed.Status);
+        Assert.Equal(6, crossed.View!.AppliedRunRevision);
+    }
+
     [Theory]
     [InlineData(false, true, true, SpatialHallDepartureStatus.DuelNotReady)]
     [InlineData(true, false, true, SpatialHallDepartureStatus.PalierUnavailable)]
@@ -191,7 +239,7 @@ public sealed class EfSpatialRunHallDepartureTests(GameEnginePostgresFixture fix
         public SpatialPreviewSession? Prepare(SpatialRunScope arrival) => null;
     }
 
-    private static (Run, CombatId) RunAtDoor(bool scripted)
+    private static (Run, CombatId) RunAtDoor(bool scripted, Guid? turnRequestId = null)
     {
         var room = Room.CreateSpatial(0, RoomType.Threshold, "Threshold");
         room.AttachCatalogBinding(new(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
@@ -208,6 +256,8 @@ public sealed class EfSpatialRunHallDepartureTests(GameEnginePostgresFixture fix
             DateTime.UtcNow, canFlee: false, emotionalAffinityMatrix: matrix);
         run.StartSpatialHallHimlit(duel, Door);
         run.RecordSpatialHallEngagement(Door, new(Guid.NewGuid(), run.Revision, 0, 1, duel.Id));
+        if (turnRequestId is { } recordedTurn)
+            run.RecordSpatialHallTurn(Door, duel.Id, recordedTurn, new string('a', 64));
         if (scripted)
         {
             duel.AdvanceToNextCombatant();
