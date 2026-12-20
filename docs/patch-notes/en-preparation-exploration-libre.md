@@ -59,5 +59,6 @@ partie de ce premier passage jouable.
 
 ## Accueil Nocturne IV
 
-- L’écran titre reprend le diorama et les lavis de la maquette Nocturne IV. Le mode **Infinite Way** permet de reprendre ou de lancer une traversée comme avant ; **Scénario** est visible, mais reste en préparation.
+- L’écran titre reprend le diorama et les lavis de la maquette Nocturne IV. **Découvrir Le Palais** permet de reprendre ou de lancer une traversée normale, le temps de préparer le prologue. **Infinity Way** est visible mais en construction.
 - Changer de menu n’altère aucune sauvegarde. La confirmation d’abandon et la cinématique d’ouverture sont conservées.
+- **Noctis Memoria** accompagne l’accueil en boucle, à faible volume, avec un bouton pour la couper. Sa partition est rangée dans le dossier `Partition`.

@@ -111,5 +111,5 @@ export async function palaceFixture(page, {room='hall', noWebGL=false, ambience,
     if (path.includes('/game-session/')) return reply({status:'Active',sessionId:'fixture',expiresAtUtc:future()});
     return route.fulfill({status:404,json:{}});
   });
-  return {url:'/run/'+runId+'/'+room,runId,requests,pageErrors};
+  return {url:'/run/'+runId+'/'+room,runId,requests,pageErrors,runSnapshot:run};
 }

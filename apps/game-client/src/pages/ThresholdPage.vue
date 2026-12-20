@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
+import TitleMusic from '../shared/components/TitleMusic.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import { clearSelectedCharacter } from '../features/account/selectedCharacter';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
@@ -32,9 +33,9 @@ onMounted(async () => {
 
 const showingTraversal = ref(false);
 const title = ref<HTMLHeadingElement | null>(null);
-const infiniteEntry = ref<HTMLButtonElement | null>(null);
+const discoverEntry = ref<HTMLButtonElement | null>(null);
 
-async function chooseInfiniteWay() {
+async function chooseDiscovery() {
   showingTraversal.value = true;
   await nextTick();
   title.value?.focus();
@@ -43,7 +44,7 @@ async function chooseInfiniteWay() {
 async function returnToTitle() {
   showingTraversal.value = false;
   await nextTick();
-  infiniteEntry.value?.focus();
+  discoverEntry.value?.focus();
 }
 
 const showConfirm = ref(false);
@@ -136,6 +137,7 @@ async function confirmAbandon() {
   <main class="threshold-screen nocturne-ui" :inert="!!openingRunId">
     <header class="title-masthead">
       <span><span aria-hidden="true">✦</span> Le Tome des Silences</span>
+      <TitleMusic :suspended="!!openingRunId" />
       <SessionMenu />
     </header>
 
@@ -147,16 +149,16 @@ async function confirmAbandon() {
 
         <div class="title-modes" role="group" aria-label="Modes de jeu">
           <div class="title-mode">
-            <button type="button" class="title-command" data-mode-scenario disabled aria-describedby="scenario-status">
-              <span aria-hidden="true">◇</span> Scénario
-            </button>
-            <p id="scenario-status">La première traversée racontée. <span>En préparation.</span></p>
-          </div>
-          <div class="title-mode">
-            <button ref="infiniteEntry" type="button" class="title-command title-command--primary" data-mode-infinite @click="chooseInfiniteWay">
-              <span aria-hidden="true">✦</span> Infinite Way
+            <button ref="discoverEntry" type="button" class="title-command title-command--primary" data-mode-discover @click="chooseDiscovery">
+              <span aria-hidden="true">✦</span> Découvrir Le Palais
             </button>
             <p>Commencer ou retrouver une traversée.</p>
+          </div>
+          <div class="title-mode">
+            <button type="button" class="title-command" data-mode-infinity disabled aria-describedby="infinity-status">
+              <span aria-hidden="true">◇</span> Infinity Way
+            </button>
+            <p id="infinity-status"><span>En construction.</span></p>
           </div>
         </div>
 
@@ -171,7 +173,7 @@ async function confirmAbandon() {
           <span aria-hidden="true">‹</span> Retour à l’accueil
         </button>
         <p class="threshold-kicker"><span aria-hidden="true">✦</span> Le Palais</p>
-        <h1 ref="title" class="threshold-title" tabindex="-1">Infinite Way</h1>
+        <h1 ref="title" class="threshold-title" tabindex="-1">Découvrir Le Palais</h1>
         <div class="threshold-title-rule" aria-hidden="true" />
 
         <p v-if="availability && !traversalsEnabled" role="status" class="threshold-info">
