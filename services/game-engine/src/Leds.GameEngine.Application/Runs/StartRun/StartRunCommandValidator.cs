@@ -13,6 +13,8 @@ public sealed class StartRunCommandValidator : AbstractValidator<StartRunCommand
 
         RuleFor(command => command.ExplorationMode)
             .IsInEnum()
+            .Must((command, mode) => command.Mode != RunMode.Normal || mode == ExplorationMode.Spatial)
+            .WithMessage("A Palace traversal requires spatial exploration.")
             .Must(mode => mode == ExplorationMode.LegacyNode || spatial?.Enabled == true)
             .WithMessage("Starting a spatial exploration run is disabled.")
             .Must((command, mode) => mode == ExplorationMode.LegacyNode || command.Mode == RunMode.Normal)

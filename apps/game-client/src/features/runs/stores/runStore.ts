@@ -1,6 +1,5 @@
 import { isSpatialRun } from '../runLocation';
 import { isDeveloperRunMode, type DeveloperTrainingSelection } from '../types/runTypes';
-import { HALL_SERVANT_PROFILE } from '../../infinite-way/hallServant';
 import type { StartRunResponse, DeveloperTrainingSetup } from '../types/runTypes';
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
@@ -73,7 +72,6 @@ export const useRunStore = defineStore('run', () => {
   const npcDialogueEnded = ref(false);
   const lastChoiceResult = ref<CurrentEventChoiceResultDto | null>(null);
 
-  const isConfirmingRoomExit = ref(false);
 
   const permanentItemCandidates = ref<PermanentItemCandidateDto[]>([]);
   const isPermanentItemSelectionResolved = ref(false);
@@ -283,60 +281,6 @@ export const useRunStore = defineStore('run', () => {
       : 'Objet laissé au sol.';
   }
 
-  async function resolveSelectedNodeIfAny() {
-    if (currentRun.value?.currentRoom?.state !== 'NodeSelected') return;
-    if (currentRun.value.activeCombatId) {
-      const tactical = useTacticalCombatStore();
-      if (tactical.combat?.id !== currentRun.value.activeCombatId) {
-        tactical.setCombat(await combatApi.getCurrentTacticalCombat(currentRun.value.id));
-      }
-      return;
-    }
-
-    const resolveResponse = await runApi.resolveCurrentEvent(currentRun.value.id);
-    currentRun.value = resolveResponse.run;
-    lastOutcome.value = resolveResponse.outcome;
-    npcDialogue.value = resolveResponse.npcDialogue ?? null;
-    npcDialogueEchoes.value = [];
-    npcDialogueEnded.value = false;
-    if (resolveResponse.tacticalCombat) {
-      const tactical = useTacticalCombatStore();
-      tactical.setCombat(resolveResponse.tacticalCombat);
-      if (resolveResponse.tacticalCombat.status !== 'Active' && resolveResponse.tacticalEvents?.length) {
-        terminalOpening.value = { runId: resolveResponse.run.id, combatId: resolveResponse.tacticalCombat.id };
-      }
-
-      // Quand la créature la plus rapide ouvre le bal, le serveur a déjà joué son tour : il
-      // reste à le montrer, sans quoi le joueur reprend la main devant un plateau qui a bougé
-      // sans lui.
-      void tactical.playOpening(
-        resolveResponse.tacticalEvents ?? [], resolveResponse.tacticalCombat);
-    } else if (resolveResponse.run.activeCombatId) {
-      // The run is the source of truth for the phase. A contact response can legitimately reach
-      // the browser without the embedded tactical snapshot (for example after an intermediary
-      // strips an optional payload). Entering Combat with an empty tactical store leaves the UI
-      // forever on "Le champ de bataille se met en place". Rehydrate through the dedicated GET,
-      // the same path used when a run containing an active combat is reopened.
-      const tactical = useTacticalCombatStore();
-      const opened = await combatApi.getCurrentTacticalCombat(resolveResponse.run.id);
-      tactical.setCombat(opened);
-      tactical.playOpening(resolveResponse.tacticalEvents ?? [], opened);
-    }
-
-    await refreshPendingRewardIfNeeded();
-  }
-
-  async function enterNode(nodeId: string) {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const enterResponse = await runApi.enterNode(currentRun.value!.id, nodeId);
-      currentRun.value = unwrapRunResponse(enterResponse);
-
-      await resolveSelectedNodeIfAny();
-    });
-  }
-
   async function useCaliceInfini(targetCombatantId?: string | null) {
     if (!currentRun.value) return;
 
@@ -482,58 +426,15 @@ export const useRunStore = defineStore('run', () => {
       const initialResponse = await runApi.getRun(runId);
       const initialRun = unwrapRunResponse(initialResponse);
 
-      // The Hall route owns spatial movement, combat and rewards. Loading its
-      // authoritative mode must not touch the old node graph's lifecycle APIs.
-      if (isSpatialRun(initialRun)) {
-        await activateStartedRun(initialRun);
+      // An old save has no authoritative spatial position. Never resume or resolve it implicitly.
+      if (!isSpatialRun(initialRun) && !isDeveloperRunMode(initialRun.mode)) {
+        clearCurrentRun();
+        currentRun.value = initialRun;
         return;
       }
-
-      if (initialRun.status === 'Suspended') {
-        await runApi.resumeRun(runId);
-      }
-
-      const response = await runApi.getRun(runId);
-      const run = unwrapRunResponse(response);
-
-      lastChoiceResult.value = null;
-      currentRun.value = run;
-      resetNpcDialogue();
-
-      const room = run.currentRoom;
-      // The recovery was saved with the node. Refresh the scene, not the action.
-      const rest = room?.state === 'NodeResolved' && room.nodes?.find(node =>
-        node.row === room.currentNodeDepth && node.state === 'Resolved' && node.type === 'Rest');
-      lastOutcome.value = run.hallCrackedTrayOutcome ?? (rest ? {
-        nodeId: rest.id,
-        eventTypes: ['Rest'],
-        primaryEventType: 'Rest',
-        resolutionKind: 'RestResolved',
-        riskLevel: rest.riskLevel,
-        rewardProfile: rest.rewardProfile,
-        title: 'Une halte au coin du feu',
-        description: 'La récupération est déjà enregistrée. Tu peux reprendre la traversée.',
-        requiresPlayerChoice: false,
-      } : null);
-
-      const tactical = useTacticalCombatStore();
-      if (run.activeCombatId) {
-        tactical.setCombat(await combatApi.getCurrentTacticalCombat(run.id));
-      } else {
-        tactical.clearCombat();
-      }
-
-      if (room?.state === 'NodeSelected' && room.nodes.some(node =>
-        node.state === 'Selected' && node.rewardProfile === HALL_SERVANT_PROFILE)) {
-        await resolveSelectedNodeIfAny();
-      }
-      await refreshPendingRewardIfNeeded();
+      await activateStartedRun(initialRun);
     });
   }
-
-  // -------------------------------------------------------------------------
-  // Map / node actions
-  // -------------------------------------------------------------------------
 
   async function progressRun() {
     if (!currentRun.value) return;
@@ -621,55 +522,6 @@ export const useRunStore = defineStore('run', () => {
   // Rewards
   // -------------------------------------------------------------------------
 
-  async function openEntranceMerchant() {
-    const run = currentRun.value;
-    if (!run?.currentRoom.canOpenEntranceMerchant || gameplayPhase.value !== 'Map' || isLoading.value) return;
-    await execute(async () => {
-      const response = await runApi.openEntranceMerchant(run.id, run.currentRoom.id);
-      if (currentRun.value?.id !== run.id) return;
-      currentRun.value = response.run;
-      pendingRewardOffer.value = response.rewardOffer;
-    });
-  }
-
-  async function resolvePalace(offerId: string, choiceId: string, requestId: string) {
-    const run = currentRun.value;
-    if (!run?.ambience || gameplayPhase.value !== 'Map' || isLoading.value) return;
-    await execute(async () => {
-      const updated = await runApi.resolvePalace(run, offerId, choiceId, requestId);
-      const live = currentRun.value;
-      if (live?.id === run.id && live.currentRoom.id === run.currentRoom.id
-        && (updated.revision ?? 0) >= (live.revision ?? 0)) currentRun.value = updated;
-    });
-  }
-
-  async function useHallExitRest() {
-    const run = currentRun.value;
-    if (!run?.currentRoom.canUseHallExitRest || gameplayPhase.value !== 'Map' || isLoading.value) return false;
-    let used = false;
-    await execute(async () => {
-      const updated = await runApi.useHallExitRest(run.id, run.currentRoom.id);
-      if (currentRun.value?.id !== run.id || currentRun.value.currentRoom.id !== run.currentRoom.id) return;
-      currentRun.value = updated;
-      used = true;
-    });
-    return used;
-  }
-
-  async function claimHallTreasure(nodeId: string): Promise<number | null> {
-    const run = currentRun.value;
-    if (!run?.currentRoom.hallTreasures?.some(site => site.nodeId === nodeId && site.canClaim)
-      || gameplayPhase.value !== 'Map' || isLoading.value) return null;
-    let awarded: number | null = null;
-    await execute(async () => {
-      const result = await runApi.claimHallTreasure(run.id, run.currentRoom.id, nodeId);
-      if (currentRun.value?.id !== run.id || currentRun.value.currentRoom.id !== run.currentRoom.id) return;
-      currentRun.value = result.run;
-      awarded = result.palaceShardsAwarded;
-    });
-    return awarded;
-  }
-
   async function selectReward(optionId: string) {
     if (!currentRun.value || !pendingRewardOffer.value) return;
 
@@ -700,57 +552,6 @@ export const useRunStore = defineStore('run', () => {
       if (!entranceVisit) await progressRunInlineIfReady();
       if (groundItemId) inspectInfiniteWayGroundItem(groundItemId);
     });
-  }
-
-  // -------------------------------------------------------------------------
-  // Room exit
-  // -------------------------------------------------------------------------
-
-  /** Confirms the exit or receives its already-resolved combat opening. */
-  async function confirmRoomExit(nodeId: string, completedDuelId?: string): Promise<boolean> {
-    const from = currentRun.value;
-    if (!from || isConfirmingRoomExit.value) return false;
-
-    isConfirmingRoomExit.value = true;
-    error.value = null;
-    const stillAtExit = () => currentRun.value?.id === from.id
-      && currentRun.value.currentRoom.id === from.currentRoom.id;
-
-    try {
-      const response = await runApi.confirmRoomExit(from.id, nodeId, ...(completedDuelId ? [completedDuelId] as const : []));
-      const run = unwrapRunResponse(response);
-      if (!stillAtExit()) return false;
-      const opened = response.tacticalCombat ?? (run.activeCombatId
-        ? await combatApi.getCurrentTacticalCombat(run.id) : null);
-      if (!stillAtExit()) return false;
-      const newGuard = response.hallExitGuardStarted === true && opened !== null;
-      if (opened) {
-        const tactical = useTacticalCombatStore();
-        tactical.setCombat(opened);
-        if (newGuard) {
-          if (opened.status !== 'Active' && response.tacticalEvents?.length) {
-            terminalOpening.value = { runId: run.id, combatId: opened.id };
-          }
-          tactical.playOpening(response.tacticalEvents ?? [], opened);
-        }
-      }
-      if (completedDuelId && !opened && run.currentRoom.id !== from.currentRoom.id) {
-        useTacticalCombatStore().clearCombat();
-        terminalOpening.value = null;
-      }
-      currentRun.value = run;
-      lastOutcome.value = null;
-      resetNpcDialogue();
-      lastChoiceResult.value = null;
-      return newGuard;
-    } catch (caught) {
-      if (stillAtExit()) error.value = caught instanceof Error
-        ? caught.message
-        : 'Impossible de franchir cette sortie.';
-      return false;
-    } finally {
-      isConfirmingRoomExit.value = false;
-    }
   }
 
   // -------------------------------------------------------------------------
@@ -1057,7 +858,6 @@ export const useRunStore = defineStore('run', () => {
     npcDialogueEchoes,
     npcDialogueEnded,
     pendingRewardOffer,
-    isConfirmingRoomExit,
     shouldShowCombatScene,
     shouldShowRewardPanel,
     shouldShowRunMap,
@@ -1078,10 +878,6 @@ export const useRunStore = defineStore('run', () => {
     progressRun,
     loadPendingReward,
     selectReward,
-    openEntranceMerchant,
-    resolvePalace,
-    useHallExitRest,
-    claimHallTreasure,
     handleCombatCompleted,
     handleCombatFailed,
     handleCombatEscaped,
@@ -1091,14 +887,12 @@ export const useRunStore = defineStore('run', () => {
     selectCurrentEventChoice,
     selectNpcDialogueChoice,
     continueAfterNpcDialogue,
-    confirmRoomExit,
     confirmPermanentItemSelection,
     grantPermanentItem,
     removePalaceLaw,
     swapGroundItem,
     keepInventoryForGroundItem,
     inspectInfiniteWayGroundItem,
-    enterNode,
     useCaliceInfini,
     syncPartyStats,
     applyPartyTalents,

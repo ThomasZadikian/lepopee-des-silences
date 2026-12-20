@@ -19,28 +19,24 @@ import atlasInfo from '../../assets/hall-diorama/noeuds.json';
 import { battleFigureFor } from '../side-battle/battleArtRegistry';
 import { createCharacterSpriteArt } from '../side-battle/characterSpriteArt';
 import { spriteBody, type SpriteView } from '../side-battle/characterSprites';
-import type { HallEncounterPreview, RunPartyMemberDto } from '../runs/types/runTypes';
+import type { RunPartyMemberDto } from '../runs/types/runTypes';
 import { createHallDioramaArt } from './hallDioramaArt';
 import { palierEnemyVisual } from '../side-battle/palierCombatArt';
 import type { PalierDioramaArt } from './palierDioramaArt';
-import { palierOpenDoors } from './palierDioramaLayout';
 import type { DioramaRoomVisualProfile } from './roomVisualProfile';
 import { horizonFrame } from './palaceHorizon';
 import { orbitGesture } from './hallDioramaInput';
-import { hallFloorLinks, hallTrailTone, type HallFloorPoint } from './hallFloorLayout';
-import { placeHallTreasures, type HallTreasurePlacement } from './hallTreasures';
 import {
   createHallDioramaCamera, EXPLORATION_ROOM_FOOTPRINT, HALL_DIORAMA, hallOrbitPresets, placeHallDioramaCamera, projectHallDioramaPoint, type HallDioramaCameraOrbit,
 } from './hallDioramaLayout';
 
-type NodeFrame = keyof typeof atlasInfo.frames;
+type AtlasFrame = keyof typeof atlasInfo.frames;
 type CameraPreset = keyof typeof hallOrbitPresets;
 type PixelCard = ReturnType<ReturnType<typeof createCharacterSpriteArt>['make']>;
 type AnimatedCard = NonNullable<ReturnType<ReturnType<typeof createHallPixelActors>['make']>>;
 type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
-export type DioramaExitMarker = { id: string; x: number; z: number; height: number; artName?: string };
-export type DioramaProjection = { exits: Record<string, Projection>; nodes: Record<string, Projection>; treasures: Record<string, Projection>;
-  merchant?: Projection; exitRest?: Projection; spatialInterests?: Partial<Record<HallBroochPlace, Projection>>;
+export type DioramaProjection = {
+  spatialInterests?: Partial<Record<HallBroochPlace, Projection>>;
   spatialMerchant?: Projection;
   spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection }; spatialGate?: Record<string, Projection>; spatialTray?: { id: string; screen: Projection }; spatialCaches?: Record<string, Projection>; spatialEcho?: Record<string, Projection> };
 export type HallSpatialPreview = Readonly<{
@@ -51,14 +47,6 @@ export type HallSpatialPreview = Readonly<{
 }>;
 export interface DioramaState {
   ambience?: import("./palace/palaceLife").PalaceView | null;
-  current: string;
-  advancing?: string;
-  reachable: readonly string[];
-  visited: readonly string[];
-  preview: readonly string[];
-  exitRouteEdges?: ReadonlySet<string>;
-  hovered?: string;
-  encounters: readonly HallEncounterPreview[];
   spatialEncounter?: { id: string; enemyKey: string; approach: HallSpatialPoint };
   spatialMerchant?: { id: string; approach: HallSpatialPoint };
   spatialRest?: { id: string; approach: HallSpatialPoint; used: boolean };
@@ -67,11 +55,7 @@ export interface DioramaState {
   spatialCaches?: readonly { id: string; point: HallSpatialPoint }[];
   spatialLandmarks?: readonly HallSpatialPoint[];
   spatialEcho?: readonly { id: string; point: HallSpatialPoint }[];
-  treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
   party: readonly RunPartyMemberDto[];
-  bossExitId?: string;
-  servant?: { id: string; cue: HallServantCue };
-  exitRest: boolean;
   merchant: boolean;
   motion: boolean;
   lit: boolean;
@@ -93,10 +77,10 @@ export function hallDioramaSpriteFace(relativeYaw: number, previous?: SpriteView
 }
 
 export function createHallDioramaBoard(
-  host: HTMLElement, surface: HTMLElement, roomId: string, floor: readonly HallFloorPoint[],
+  host: HTMLElement, surface: HTMLElement, roomId: string,
   onProjection: (projection: DioramaProjection) => void, onContextLoss: () => void, nocturne = false,
-  palierArt: PalierDioramaArt | undefined, onPresented: () => void, exitMarkers: readonly DioramaExitMarker[],
-  profile: DioramaRoomVisualProfile, spatialPreview?: HallSpatialPreview,
+  palierArt: PalierDioramaArt | undefined, onPresented: () => void,
+  profile: DioramaRoomVisualProfile, spatialPreview: HallSpatialPreview,
 ) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x100b1b, 0);
@@ -108,16 +92,16 @@ export function createHallDioramaBoard(
   const orbitKey = `${nocturne ? 'nocturne' : 'classic'}:${roomId}`;
   const camera = createHallDioramaCamera(1, widePreset);
   const gameplay = new Group();
-  let artReady = !!palierArt, nodesReady = false, presented = false;
+  let artReady = !!palierArt, atlasReady = false, presented = false;
   const hallArt = palierArt ? undefined
     : createHallDioramaArt(() => { artReady = true; redraw(); }, EXPLORATION_ROOM_FOOTPRINT, queueArtFailure);
   const scenery = palierArt ?? hallArt!;
   scene.add(scenery.group, gameplay);
   const loader = new TextureLoader();
-  const settleNodes = () => { nodesReady = true; redraw(); };
-  const texture = loader.load(atlasUrl, settleNodes, undefined, queueArtFailure);
+  const settleAtlas = () => { atlasReady = true; redraw(); };
+  const texture = loader.load(atlasUrl, settleAtlas, undefined, queueArtFailure);
   const localTextures = new Map<string, Texture>();
-  const interestSpots = palierArt ? undefined : spatialPreview?.interests;
+  const interestSpots = palierArt ? undefined : spatialPreview.interests;
   // Interact from the clear tiles in front of the decorative poses; the
   // shared approach anchors and the server's radii stay unchanged.
   const interestArt = interestSpots && {
@@ -156,11 +140,9 @@ export function createHallDioramaBoard(
   const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(orbitKey) ?? widePreset) };
   const orbit: HallDioramaCameraOrbit = { ...goal };
   let followBlend = orbit.mode === 'follow' ? 1 : 0;
-  const anchors = new Map(floor.map(point => [point.id, point]));
   const life = createPalaceLayer(scene, !!palierArt, HALL_DIORAMA.floorY, redraw);
-  const start = anchors.get('start') ?? profile.entry;
+  const start = profile.entry;
   const player = { x: start.x, z: start.z, heading: Math.PI };
-  let travel: { from: { x: number; z: number }; to: { x: number; z: number }; time: number } | undefined;
   let state: DioramaState | undefined;
   let frame = 0, prev = 0, time = 0, active = true;
   let width = 0, height = 0, resizeDirty = true, stateDirty = true;
@@ -186,7 +168,6 @@ export function createHallDioramaBoard(
     halo.scale.setScalar(scale);
     halo.visible = true;
   }
-  const floorCards = new Map<string, ReturnType<typeof makeTile>>();
   const objects = new Map<string, ReturnType<typeof makeTile>>();
   type IllustratedCard = { card: Mesh<PlaneGeometry, MeshBasicMaterial>; height: number; idle: string; dispose: () => void };
   type Actor = { sprite?: NonNullable<PixelCard> | AnimatedCard; illustrated?: IllustratedCard; shadow: Mesh;
@@ -199,24 +180,11 @@ export function createHallDioramaBoard(
     fragmentShader: `varying vec2 coord; void main(){float a=1.-smoothstep(.16,.5,length(coord-.5));
       gl_FragColor=vec4(.04,.023,.065,.66*a);}`,
   });
-  const edges = hallFloorLinks(floor).map(({ from, to }) => {
-    const dx = to.x - from.x, dz = to.z - from.z;
-    const strip = new Mesh(new PlaneGeometry(.035, Math.hypot(dx, dz)), new MeshBasicMaterial({
-      color: 0xffd686, transparent: true, opacity: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
-    }));
-    strip.position.set((from.x + to.x) / 2, .032, (from.z + to.z) / 2);
-    strip.rotation.order = 'YXZ';
-    strip.rotation.set(-Math.PI / 2, Math.atan2(dx, dz), 0);
-    gameplay.add(strip);
-    return { from, to, strip };
-  });
-
-  function makeTile(kind: NodeFrame, size: number, isFloor = false) {
+  function makeTile(kind: AtlasFrame, size: number) {
     const shape = new PlaneGeometry(1, 1);
-    if (!isFloor) shape.translate(0, .4375, 0);
+    shape.translate(0, .4375, 0);
     const rect = { value: new Vector2() };
-    const mat = new MeshBasicMaterial({ map: texture, side: DoubleSide, alphaTest: .14, toneMapped: false,
-      polygonOffset: isFloor, polygonOffsetFactor: -2 });
+    const mat = new MeshBasicMaterial({ map: texture, side: DoubleSide, alphaTest: .14, toneMapped: false });
     mat.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, { atlasSize: atlasUniforms.size, tileOrigin: rect });
       shader.fragmentShader = 'uniform vec2 atlasSize; uniform vec2 tileOrigin;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
@@ -227,10 +195,9 @@ export function createHallDioramaBoard(
     };
     const mesh = new Mesh(shape, mat);
     mesh.scale.setScalar(size);
-    if (isFloor) mesh.rotation.x = -Math.PI / 2;
     gameplay.add(mesh);
     let shown = kind;
-    function setFrame(key: NodeFrame) {
+    function setFrame(key: AtlasFrame) {
       shown = key;
       const [x, y] = atlasInfo.frames[key].rect;
       rect.value.set(x!, atlasInfo.size[1]! - y! - 128);
@@ -239,7 +206,7 @@ export function createHallDioramaBoard(
     return { mesh, setFrame, get frame() { return shown; }, dispose() { mesh.removeFromParent(); shape.dispose(); mat.dispose(); } };
   }
 
-  function objectAt(id: string, kind: NodeFrame, point: { x: number; z: number }, size = 1.35) {
+  function objectAt(id: string, kind: AtlasFrame, point: { x: number; z: number }, size = 1.35) {
     let o = objects.get(id);
     if (!o) { o = makeTile(kind, size * 2); objects.set(id, o); }
     o.mesh.position.set(point.x, HALL_DIORAMA.floorY, point.z);
@@ -302,82 +269,27 @@ export function createHallDioramaBoard(
     return true;
   }
 
-  const exitMarkerObjects = exitMarkers.map(marker => ({
-    ...marker,
-    object: marker.artName ? scenery.group.getObjectByName(marker.artName) : undefined,
-  }));
-
-  function frameFloor(next: DioramaState) {
-    const available = new Set(next.reachable), visited = new Set(next.visited);
-    for (const halo of halos.values()) halo.visible = false;
-    for (const point of floor) {
-      const encounter = next.encounters.find(e => e.nodeId === point.id);
-      const hot = available.has(point.id) || next.hovered === point.id;
-      const key: NodeFrame = point.exit && point.id === next.bossExitId ? 'boss'
-        : point.id === next.current ? 'selection'
-        : visited.has(point.id) ? 'visite'
-        : hot && encounter?.rarity.toLowerCase() === 'rare' ? 'rencontre-speciale'
-        : hot && encounter ? 'combat'
-        : hot ? 'accessible' : 'verrouille';
-      let card = floorCards.get(point.id);
-      if (!card) { card = makeTile(key, 2.08, true); floorCards.set(point.id, card); }
-      if (card.frame !== key) card.setFrame(key);
-      card.mesh.position.set(point.x, .04, point.z);
-      if (hot) glowAt(`node:${point.id}`, point, false);
-      card.mesh.scale.setScalar(hot ? 2.64 : 2.08);
-      card.mesh.material.color.set(hot || point.id === next.current ? '#fff1be' : visited.has(point.id) ? '#e5c494' : '#84718a');
-    }
-    for (const { from, to, strip } of edges) {
-      const surveyed = next.exitRouteEdges?.has(`${from.id}:${to.id}`);
-      const tone = hallTrailTone(from.id, to.id, next);
-      strip.scale.x = surveyed ? 2.8 : 1;
-      strip.material.opacity = surveyed ? 1 : next.exitRouteEdges?.size && tone !== 'visited' ? .18
-        : tone === 'hidden' ? .19 : tone === 'visited' ? .6 : 1;
-      strip.material.color.set(surveyed || tone === 'highlight' ? '#fff0b0' : tone === 'hidden' ? '#b4957c' : '#ffce79');
-    }
-  }
-
   function updateObjects(next: DioramaState) {
+    for (const halo of halos.values()) halo.visible = false;
     for (const o of objects.values()) o.mesh.visible = false;
     for (const a of actors.values()) { if (a.sprite) a.sprite.card.visible = false; if (a.illustrated) a.illustrated.card.visible = false; a.shadow.visible = false; }
-    if (spatialPreview && !palierArt && next.spatialEncounter) {
+    if (!palierArt && next.spatialEncounter) {
       const offer = next.spatialEncounter;
       actorAt(`spatial-threat:${offer.id}`, battleFigureFor(offer.enemyKey, 'enemy'), spatialEncounterArtPoint(offer.approach), Math.PI / 3);
     }
-    if (spatialPreview && !palierArt && next.spatialRest) {
+    if (!palierArt && next.spatialRest) {
       const camp = next.spatialRest, art = spatialRestArtPoint(camp.approach);
       objectAt(`spatial-rest:${camp.id}`, camp.used ? 'braises' : 'feu-gauche', art);
       if (!camp.used) glowAt(`fire:spatial:${camp.id}`, art, true);
     }
-    for (const point of floor) {
-      if (point.rest) {
-        const used = next.visited.includes(point.id);
-        objectAt(`rest:${point.id}`, used ? 'braises' : 'feu-gauche', point);
-        if (!used) glowAt(`fire:${point.id}`, point, true);
-      }
-      const encounter = next.reachable.includes(point.id) && next.encounters.find(e => e.nodeId === point.id);
-      if (encounter && encounter.enemyKey !== 'boss.tome-ouvert' && !actorAt(`node:${point.id}`, battleFigureFor(encounter.enemyKey, 'enemy'), point, 0)) objectAt(`fallback:${point.id}`, 'combat', point);
-      if (!palierArt && point.exit && point.id === next.bossExitId) {
-        actorAt('himlit', 'himlit', point, -1.05);
-        actorAt('hall-gate-elise', 'elise-canon', { x: point.x - 1.24, z: point.z + .16 }, 0);
-      }
-    }
-    if (spatialPreview && !palierArt) {
+    if (!palierArt) {
       for (const cache of next.spatialCaches ?? []) {
         const id = `spatial-cache:${cache.id}`;
         objectAt(id, 'eclats-palais', cache.point, 1.65);
         glowAt(id, cache.point, false, .62);
       }
     }
-    for (const treasure of placeHallTreasures(floor, next.treasures)) {
-      const id = `treasure:${treasure.nodeId}`;
-      objectAt(id, 'eclats-palais', treasure, 1.65);
-      // The visible part of the atlas tile is small; a soft floor glint makes
-      // it discoverable without placing a screen-space sprite over a fighter.
-      glowAt(id, treasure, false, .62);
-    }
-    if (next.exitRest) { objectAt('exit-rest', 'feu-gauche', restAnchor); glowAt('fire:exit', restAnchor, true); }
-    if (spatialPreview && !palierArt && next.spatialMerchant) {
+    if (!palierArt && next.spatialMerchant) {
       const art = spatialMerchantArtPoint(next.spatialMerchant.approach);
       objectAt('spatial-merchant-cart', 'carriole-face', { x: art.x - .52, z: art.z }, 1.22);
       actorAt('spatial-marchande', 'marchand', { x: art.x + .55, z: art.z + .16 }, .3);
@@ -389,32 +301,6 @@ export function createHallDioramaBoard(
   }
 
   function projection() {
-    // Use real interactive IDs. Clamp only DOM hit areas, not any world marker,
-    // so doors/available choices can still be clicked at aggressive zoom.
-    function project(point: { x: number; z: number }, lift: number) {
-      const p = projectHallDioramaPoint(camera, point, lift);
-      if (!p) return undefined;
-      return { x: MathUtils.clamp(p.x, 5, 95), y: MathUtils.clamp(p.y, 7, 94) };
-    }
-    const nodes: Record<string, Projection> = {}, treasures: Record<string, Projection> = {};
-    for (const point of floor) {
-      const p = project(point, 0);
-      if (p) nodes[point.id] = p;
-    }
-    for (const site of placeHallTreasures(floor, state?.treasures ?? [])) {
-      const p = project(site, .28);
-      if (p) treasures[site.nodeId] = p;
-    }
-    const exits: Record<string, Projection> = {};
-    for (const marker of exitMarkerObjects) {
-      let visible = true;
-      for (let object = marker.object; object; object = object.parent ?? undefined) {
-        if (!object.visible) { visible = false; break; }
-      }
-      if (!visible) continue;
-      const p = projectHallDioramaPoint(camera, marker, marker.height);
-      if (p && p.x >= 2 && p.x <= 98 && p.y >= 3 && p.y <= 97) exits[marker.id] = p;
-    }
     const spatialInterests: Partial<Record<HallBroochPlace, Projection>> | undefined = interestSpots ? {} : undefined;
     if (interestArt && spatialInterests) {
       for (const id of ['servant', 'console'] as const) {
@@ -422,41 +308,41 @@ export function createHallDioramaBoard(
         if (p && p.x >= 4 && p.x <= 96 && p.y >= 5 && p.y <= 96) spatialInterests[id] = p;
       }
     }
-    const threat = spatialPreview && !palierArt ? state?.spatialEncounter : undefined;
+    const threat = !palierArt ? state?.spatialEncounter : undefined;
     const screen = threat && projectHallDioramaPoint(camera, spatialEncounterArtPoint(threat.approach), 1.45);
     const spatialEncounter = threat && screen && screen.x >= 4 && screen.x <= 96 && screen.y >= 5 && screen.y <= 96
       ? { id: threat.id, screen } : undefined;
-    const comptoir = spatialPreview && !palierArt ? state?.spatialMerchant : undefined;
+    const comptoir = !palierArt ? state?.spatialMerchant : undefined;
     const comptoirScreen = comptoir && projectHallDioramaPoint(camera, spatialMerchantArtPoint(comptoir.approach), 1.28);
     const spatialMerchant = comptoirScreen && comptoirScreen.x >= 4 && comptoirScreen.x <= 96
       && comptoirScreen.y >= 5 && comptoirScreen.y <= 96 ? comptoirScreen : undefined;
-    const camp = spatialPreview && !palierArt ? state?.spatialRest : undefined;
+    const camp = !palierArt ? state?.spatialRest : undefined;
     const campScreen = camp && projectHallDioramaPoint(camera, spatialRestArtPoint(camp.approach), .58);
     const spatialRest = camp && campScreen && campScreen.x >= 4 && campScreen.x <= 96 && campScreen.y >= 5 && campScreen.y <= 96
       ? { id: camp.id, screen: campScreen } : undefined;
-    const gate = spatialPreview && !palierArt ? state?.spatialGate : undefined;
+    const gate = !palierArt ? state?.spatialGate : undefined;
     const spatialGate: Record<string, Projection> = {};
     for (const site of gate ?? []) {
       const pin = projectHallDioramaPoint(camera, site.approach, site.id === 'threshold' ? 1.18 : .75);
       if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialGate[site.id] = pin;
     }
-    const tray = spatialPreview && !palierArt ? state?.spatialTray : undefined;
+    const tray = !palierArt ? state?.spatialTray : undefined;
     const trayScreen = tray && projectHallDioramaPoint(camera, spatialTrayArtPoint(tray.approach), 1.72);
     const spatialTray = tray && trayScreen && trayScreen.x >= 4 && trayScreen.x <= 96 && trayScreen.y >= 5 && trayScreen.y <= 96
       ? { id: tray.id, screen: trayScreen } : undefined;
     const spatialCaches: Record<string, Projection> = {};
-    if (spatialPreview && !palierArt) {
+    if (!palierArt) {
       for (const cache of state?.spatialCaches ?? []) {
         const pin = projectHallDioramaPoint(camera, cache.point, .28);
         if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialCaches[cache.id] = pin;
       }
     }
     const spatialEcho: Record<string, Projection> = {};
-    if (spatialPreview) for (const site of state?.spatialEcho ?? []) {
+    for (const site of state?.spatialEcho ?? []) {
       const pin = projectHallDioramaPoint(camera, site.point, .6);
       if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialEcho[site.id] = pin;
     }
-    onProjection({ nodes, exits, treasures, merchant: project(merchantAnchor, .25), exitRest: project(restAnchor, .35),
+    onProjection({
       ...(spatialMerchant ? { spatialMerchant } : {}), ...(spatialTray ? { spatialTray } : {}), ...(gate ? { spatialGate } : {}),
       ...(spatialInterests ? { spatialInterests } : {}), ...(spatialEncounter ? { spatialEncounter } : {}),
       ...(spatialRest ? { spatialRest } : {}), ...(state?.spatialCaches ? { spatialCaches } : {}), ...(state?.spatialEcho ? { spatialEcho } : {}) });
@@ -473,15 +359,9 @@ export function createHallDioramaBoard(
     const dt = prev ? Math.min(.09, (now - prev) / 1000) : .016;
     prev = now;
     if (state.motion) time += dt;
-    const spatialPoses = spatialPreview?.frame(dt, state.motion);
+    const spatialPoses = spatialPreview.frame(dt, state.motion);
     if (spatialPoses?.[0]) {
       Object.assign(player, spatialPoses[0]);
-    } else if (travel) {
-      const ratio = state.motion ? MathUtils.clamp((now - travel.time) / 550, 0, 1) : 1;
-      const blend = ratio * ratio * (3 - 2 * ratio);
-      player.x = MathUtils.lerp(travel.from.x, travel.to.x, blend);
-      player.z = MathUtils.lerp(travel.from.z, travel.to.z, blend);
-      if (ratio === 1) travel = undefined;
     }
     const blend = state.motion ? 1 - Math.exp(-7 * dt) : 1;
     orbit.yaw += Math.atan2(Math.sin(goal.yaw - orbit.yaw), Math.cos(goal.yaw - orbit.yaw)) * blend;
@@ -540,7 +420,7 @@ export function createHallDioramaBoard(
       if ('animate' in a.sprite) {
         const party = id.startsWith('party:');
         const phase = party ? Number(id.slice(6)) * .37 : a.shadow.position.x * .21 + 5;
-        const isWalking = spatialPoses ? spatialPoses[Number(id.slice(6))]?.walking === true : !!travel;
+        const isWalking = spatialPoses[Number(id.slice(6))]?.walking === true;
         a.sprite.animate(a.heading - card.rotation.y, time + phase, party && isWalking, state.motion, party && state.ambience?.version === 2);
         continue;
       }
@@ -552,7 +432,7 @@ export function createHallDioramaBoard(
       o.mesh.rotation.y = Math.atan2(camera.position.x - o.mesh.position.x, camera.position.z - o.mesh.position.z);
       if (id.startsWith('rest:') || id === 'exit-rest') {
         if (o.frame === 'braises') continue;
-        const key = atlasInfo.fire.sequence[Math.floor(time * 7) % atlasInfo.fire.sequence.length] as NodeFrame;
+        const key = atlasInfo.fire.sequence[Math.floor(time * 7) % atlasInfo.fire.sequence.length] as AtlasFrame;
         if (key !== o.frame) o.setFrame(key);
       } else if (id === 'cart') {
         const d = Math.abs(Math.atan2(Math.sin(o.mesh.rotation.y), Math.cos(o.mesh.rotation.y)));
@@ -566,7 +446,7 @@ export function createHallDioramaBoard(
       glowAt('spatial-interest:servant', interestSpots.servant, false, .62);
       glowAt('spatial-interest:console', interestSpots.console, false, .54);
     }
-    if (spatialPreview) {
+    {
       const pin = spatialPreview.destination();
       if (pin) glowAt('spatial-destination', pin, false, .6);
       else {
@@ -585,7 +465,7 @@ export function createHallDioramaBoard(
     }
     servant?.draw(camera.position, time);
     renderer.render(scene, camera);
-    if (!presented && artReady && nodesReady && [...actors.values()].every(a =>
+    if (!presented && artReady && atlasReady && [...actors.values()].every(a =>
       !a.shadow.visible || !a.sprite || !('animate' in a.sprite) || a.sprite.ready())) {
       presented = true;
       onPresented?.();
@@ -595,7 +475,7 @@ export function createHallDioramaBoard(
   function tick(now: number) {
     frame = 0;
     try { draw(now); } catch { retireRenderer(); return; }
-    if (active && (state?.motion || state?.servant?.cue === 'arrival' || state?.servant?.cue === 'vanish')
+    if (active && (state?.motion || state?.spatialTray?.cue === 'arrival' || state?.spatialTray?.cue === 'vanish')
       && !document.hidden) frame = requestAnimationFrame(tick);
   }
   function redraw() {
@@ -630,7 +510,7 @@ export function createHallDioramaBoard(
   const pointer = new Vector2(), groundPoint = new Vector3();
   function groundClick(event: MouseEvent) {
     // orbitGesture cancels the trailing click after dragging or pinching.
-    if (!spatialPreview || !presented || event.defaultPrevented || event.button !== 0
+    if (!presented || event.defaultPrevented || event.button !== 0
       || event.target !== renderer.domElement) return;
     const rect = renderer.domElement.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -640,7 +520,7 @@ export function createHallDioramaBoard(
       spatialPreview.onGround({ x: groundPoint.x, z: groundPoint.z });
     }
   }
-  if (spatialPreview) surface.addEventListener('click', groundClick);
+  surface.addEventListener('click', groundClick);
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   function retireRenderer() {
@@ -661,51 +541,27 @@ export function createHallDioramaBoard(
     turn(direction: number) { goal.yaw += direction * Math.PI / 8; remember(); },
     preset(name: CameraPreset) { Object.assign(goal, name === 'wide' ? widePreset : hallOrbitPresets.follow); remember(); },
     update(next: DioramaState) {
-      life.update(next.ambience, [...floor, ...exitMarkers, merchantAnchor, restAnchor, ...placeHallTreasures(floor, next.treasures),
-        ...(spatialPreview ? spatialPalaceReservations(next) : [])]);
-      const id = next.advancing ?? next.current;
-      if (!spatialPreview && (!state || id !== (state.advancing ?? state.current))) {
-        const target = anchors.get(id) ?? start;
-        if (!state || !next.motion) { player.x = target.x; player.z = target.z; travel = undefined; }
-        else {
-          player.heading = Math.atan2(target.x - player.x, target.z - player.z);
-          travel = { from: { x: player.x, z: player.z }, to: target, time: performance.now() };
-        }
-      }
+      life.update(next.ambience, [merchantAnchor, restAnchor, ...spatialPalaceReservations(next)]);
       state = next;
       if (interestArt) {
         servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
         servant.set(interestArt.servant, 'still', time);
-      } else if (spatialPreview && next.spatialTray && !palierArt) {
+      } else if (next.spatialTray && !palierArt) {
         servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
         const point = spatialTrayArtPoint(next.spatialTray.approach);
         if (!trayActorPoint || point.x !== trayActorPoint.x || point.z !== trayActorPoint.z) trayActorPoint = point;
         servant.set(trayActorPoint, next.spatialTray.cue, time);
-      } else if (next.servant && !palierArt) {
-        servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
-        servant.set(anchors.get(next.servant.id), next.servant.cue, time);
       } else {
         servant?.set(undefined, 'offstage', time);
       }
-      hallArt?.setReachableDoors(next.reachable.flatMap(id => {
-        const point = anchors.get(id);
-        return point?.exit && point.exitLane !== undefined ? [point.exitLane] : [];
-      }));
       if (palierArt) {
-        const result = palierOpenDoors(floor, [...next.reachable, ...next.visited]);
-        doorTarget[0] = result[0]; doorTarget[1] = result[1];
         occlusionTargets.length = 1;
-        for (const id of next.reachable) {
-          const point = anchors.get(id);
-          if (point) occlusionTargets.push({ x: point.x, y: .15, z: point.z });
-        }
         if (next.spatialMerchant) {
           const art = spatialMerchantArtPoint(next.spatialMerchant.approach);
           occlusionTargets.push({ x: art.x, y: .55, z: art.z });
         }
         if (next.merchant) occlusionTargets.push({ x: merchantAnchor.x, y: .55, z: merchantAnchor.z });
       }
-      frameFloor(next);
       updateObjects(next);
       stateDirty = true;
       redraw();
@@ -716,7 +572,7 @@ export function createHallDioramaBoard(
       surface.style.removeProperty('--echo-x');
       surface.style.removeProperty('--echo-opacity');
       detachInput();
-      if (spatialPreview) surface.removeEventListener('click', groundClick);
+      surface.removeEventListener('click', groundClick);
       observer.disconnect();
       document.removeEventListener('visibilitychange', redraw);
       renderer.domElement.removeEventListener('webglcontextlost', lose);
@@ -729,8 +585,7 @@ export function createHallDioramaBoard(
       localTextures.forEach(value => value.dispose());
       shadowGeometry.dispose(); shadowMaterial.dispose(); haloGeometry.dispose();
       for (const halo of halos.values()) halo.material.dispose();
-      for (const c of [...floorCards.values(), ...objects.values()]) c.dispose();
-      for (const { strip } of edges) { strip.geometry.dispose(); strip.material.dispose(); }
+      for (const c of objects.values()) c.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();

@@ -108,12 +108,12 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
   });
 
-  it('opens the Hall loop without showing the preparation for other rooms', async () => {
+  it('shows free exploration even if an old host advertises the Hall loop', async () => {
     getAvailability.mockResolvedValue({ enabled: true, hallCombatLoop: true, message: null });
     const view = mount(ThresholdPage, { attachTo: document.body });
     await flushPromises();
 
-    expect(view.text()).toContain('Hall du Palais · Traversée de combat en boucle');
+    expect(view.text()).toContain('Exploration libre · Hall et Palier');
     expect(view.find('.portal-preparation').exists()).toBe(false);
     await view.findAll('.threshold-link')[1].trigger('click');
     await flushPromises();

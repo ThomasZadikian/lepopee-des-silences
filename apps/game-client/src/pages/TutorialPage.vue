@@ -17,8 +17,9 @@ const sections: TutorialSection[] = [
     title: 'Infinite Way : choisir son chemin',
     color: 'var(--mint-dim)',
     paragraphs: [
-      "Dans chaque salle, choisissez un nœud accessible. Il déclenche un événement, et les branches suivantes s’ouvrent après sa résolution.",
-      "Dans le Hall, survolez un nœud accessible pour repérer les chemins qu’il ouvre. Au fond, choisissez une porte pour passer dans la salle indiquée.",
+      "Cliquez sur le sol pour déplacer le groupe. Vous pouvez vous arrêter, revenir sur vos pas ou changer de direction dans la salle.",
+      "Ouvrez Observer pour repérer les habitants et les lieux. Sélectionnez le Veilleur pour l’examiner. Vous pouvez encore vous éloigner avant d’engager le combat.",
+      "Le titre de la salle donne accès à l’Écho du Palais. L’objectif en bas à gauche indique la prochaine étape.",
     ],
   },
   {
@@ -32,12 +33,11 @@ const sections: TutorialSection[] = [
     ],
   },
   {
-    title: 'La matrice de Markov — un Palais sans plan fixe',
+    title: 'Du Hall au Palier',
     color: 'var(--mint-dim)',
     paragraphs: [
-      "Le Palais ne suit aucun plan prédéfini : à chaque nouvelle salle, la suivante est tirée au sort selon des probabilités de transition depuis la salle courante — une chaîne de Markov. Certaines salles ont plus de chances de s'enchaîner que d'autres, selon leurs affinités thématiques.",
-      "Une salle à « chaîne stricte » déjà visitée voit sa probabilité de réapparition chuter fortement à chaque nouveau passage — sans jamais tomber à zéro. Revenir sur ses pas reste possible, juste improbable.",
-      "Tout ce tirage est déterministe : il dépend uniquement de la seed de votre run. Rejouer la même seed reproduit exactement le même enchaînement de salles.",
+      "Dans le Hall, cherchez le registre. Présentez ensuite votre laissez-passer au poste du seuil avant de prendre le grand escalier.",
+      "Pour interrompre votre traversée, ouvrez Pause puis Retour au Seuil. Reprendre vous ramène à la position enregistrée dans la salle en cours.",
     ],
   },
   {

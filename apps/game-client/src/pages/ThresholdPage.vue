@@ -23,7 +23,6 @@ const lifecycleError = computed(() => runStore.runActionError || runStore.error)
 
 const availability = ref<TraversalAvailability | null>(null);
 const traversalsEnabled = computed(() => availability.value?.enabled === true);
-const hallCombatLoop = computed(() => availability.value?.hallCombatLoop === true);
 
 onMounted(async () => {
   try {
@@ -118,8 +117,6 @@ async function confirmAbandon() {
   if (active) await startRun();
 }
 
-/** Constante du monde du Palais (structure fixe à 27 salles) — pas une donnée de run. */
-const TOTAL_ROOMS = 27;
 </script>
 
 <template>
@@ -173,12 +170,12 @@ const TOTAL_ROOMS = 27;
 
       </div>
 
-      <p v-if="hallCombatLoop" class="threshold-info">Hall du Palais · Traversée de combat en boucle.</p>
+      <p v-if="traversalsEnabled" class="threshold-info">Exploration libre · Hall et Palier</p>
 
       <div v-if="traversalsEnabled && resumableRun" class="threshold-info">
         <span>Semence <span class="threshold-info__value">{{ resumableRun.seed }}</span></span>
         <span class="threshold-info__sep">·</span>
-        <span>Salle <span class="threshold-info__value">{{ resumableRun.currentRoomNumber }}</span><template v-if="!hallCombatLoop"> / {{ TOTAL_ROOMS }}</template></span>
+        <span>Salle <span class="threshold-info__value">{{ resumableRun.currentRoomNumber }}</span></span>
       </div>
 
       <p v-if="lifecycleError" class="threshold-error">{{ lifecycleError }}</p>
@@ -195,7 +192,7 @@ const TOTAL_ROOMS = 27;
             <div class="confirm-dialog__body">
               <h2 class="confirm-dialog__title">Abandonner la traversée&nbsp;?</h2>
               <p class="confirm-dialog__desc">
-                La traversée en cours — semence {{ resumableRun?.seed }}, salle {{ resumableRun?.currentRoomNumber }}<template v-if="!hallCombatLoop"> sur {{ TOTAL_ROOMS }}</template> — sera perdue. Le Palais n'attend pas deux fois.
+                La traversée en cours — semence {{ resumableRun?.seed }}, salle {{ resumableRun?.currentRoomNumber }} — sera perdue. Le Palais n'attend pas deux fois.
               </p>
             </div>
             <div class="confirm-dialog__actions">

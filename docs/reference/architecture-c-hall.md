@@ -1,30 +1,18 @@
-# Infinite Way : expérimentation du Hall libre
+# Infinite Way · Exploration libre
 
-## Jouer depuis le Seuil
+Une traversée normale commence dans le Hall en exploration libre. Le moteur crée une salle spatiale sans graphe de déplacement. La reprise utilise la salle et la position enregistrées par le serveur. Le retour au Seuil conserve la partie. Le joueur peut abandonner explicitement pour recommencer.
 
-Sur `feature/architecture-c-hall`, en **Development** et avec le Catalogue
-des traversées actif (`CatalogContent__RunsEnabled=true`), **Nouvelle
-traversée** crée une partie spatiale par défaut. Après l’introduction, le jeu
-ouvre `/run/<id>/hall`. **Reprendre** suit le mode enregistré par le
-serveur, sans rejouer l’introduction. Une ancienne partie conserve sa carte
-à nœuds. Sans compte ou si le Hall du Catalogue est incompatible, le moteur
-refuse avant de créer une sauvegarde spatiale.
+Les anciennes sauvegardes à nœuds restent stockées, consultables par l’API et abandonnables. Le client explique pourquoi elles ne sont plus jouables. Aucune conversion automatique. Les routes publiques de déplacement par nœud sont retirées. Les identifiants historiques encore utilisés dans les données de combat et d’entraînement ne sont pas des destinations de marche.
 
-Le Seuil et le jeu n’ont pas besoin de `VITE_HALL_SPATIAL_PREVIEW`. Ce drapeau
-n’active que le laboratoire de mouvement isolé. Dans la vraie partie,
-**Retour au Seuil** n’abandonne rien. Le passage vers le Palier passe par
-le registre, le contrôle du laissez-passer puis Him’Lit. Le retour au Seuil
-permet toujours de reprendre dans la salle courante ou de démarrer une autre
-partie après confirmation d’abandon.
+Le drapeau VITE_HALL_SPATIAL_PREVIEW concerne le laboratoire isolé. Aucun réglage ne rétablit le déplacement par nœuds. Pour ajouter une pièce, déclarer sa géométrie versionnée, les cellules praticables, les arrivées, les obstacles, les interactions et les passages côté moteur. Relier la scène et Observer à la même session. Tester le retour, la reprise et les accès interdits avant d’ouvrir la pièce.
 
-Pour créer à nouveau des parties à nœuds tout en laissant les parties
-spatiales lisibles, définir `HallSpatialRun__DefaultForNewRuns=false`.
-`HallSpatialRun__Enabled=false` ferme les routes spatiales de jeu et
-`HallSpatialRun__CombatEnabled=false` ferme les combats spatiaux et le passage
-scripté du Hall. Hors de
-Development, le départ reste historique. Aucun réglage ne convertit une
-sauvegarde, ne contourne l’ouverture du Catalogue ni ne change les modes
-d’entraînement.
+## Vérification fonctionnelle
+
+Démarrer une partie normale, marcher puis revenir sur ses pas. Recharger et contrôler la position. Ouvrir puis fermer le carnet sans lancer de déplacement. Vérifier le refus d’une révision périmée, le verrouillage pendant un combat et la reprise au Palier après le passage du Hall. Vérifier qu’une ancienne URL de déplacement renvoie 404.
+
+# Historique des lots expérimentaux
+
+Les lots ci-dessous décrivent les prototypes successifs. Le contrat ci-dessus prévaut sur les anciens réglages et parcours.
 
 ## Lot 1 : essayer la marche, sans écrire dans une partie
 

@@ -8,7 +8,10 @@ namespace Leds.GameEngine.Api.Middleware;
 /// <summary>Marks an endpoint whose contract is suitable for spatial traversals.
 /// Ownership is enforced here; future actions must also enforce their own engagement or proximity.</summary>
 [AttributeUsage(AttributeTargets.Method)]
-internal sealed class AllowsSpatialRunAttribute : Attribute;
+internal sealed class AllowsSpatialRunAttribute(bool spatialOnly = false) : Attribute
+{
+    public bool SpatialOnly { get; } = spatialOnly;
+}
 
 /// <summary>Fail closed on legacy run routes before they reach handlers that can write rewards,
 /// progress a room or call Player. A persisted spatial run remains protected after flag changes.</summary>
@@ -24,8 +27,8 @@ internal sealed class SpatialRunBoundary(RequestDelegate next)
 
         // A lightweight indexed read. Walking and access checks must not reload the run aggregate.
         var target = await database.Runs.AsNoTracking()
-            .Where(run => run.Id == runId && run.ExplorationMode != (int)ExplorationMode.LegacyNode)
-            .Select(run => new { run.PlayerId })
+            .Where(run => run.Id == runId && (run.Mode == nameof(RunMode.Normal) || run.ExplorationMode != (int)ExplorationMode.LegacyNode))
+            .Select(run => new { run.PlayerId, run.ExplorationMode })
             .SingleOrDefaultAsync(context.RequestAborted);
         if (target is null)
         {
@@ -40,7 +43,8 @@ internal sealed class SpatialRunBoundary(RequestDelegate next)
             return;
         }
 
-        if (context.GetEndpoint()?.Metadata.GetMetadata<AllowsSpatialRunAttribute>() is not null)
+        if (context.GetEndpoint()?.Metadata.GetMetadata<AllowsSpatialRunAttribute>() is { } access
+            && (!access.SpatialOnly || target.ExplorationMode == (int)ExplorationMode.Spatial))
         {
             await next(context);
             return;

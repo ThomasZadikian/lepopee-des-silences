@@ -21,17 +21,8 @@ builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-builder.Services.AddSingleton(provider =>
-{
-    var environment = provider.GetRequiredService<IWebHostEnvironment>();
-    var configuration = provider.GetRequiredService<IConfiguration>();
-    // Architecture C is the default in local development on this branch. Existing
-    // saves keep their stored mode. Stop spatial creation separately from its reader.
-    var enabled = environment.IsDevelopment() && configuration.GetValue("HallSpatialRun:Enabled", true);
-    return new SpatialRunStartup(enabled,
-        DefaultForNewRuns: enabled && configuration.GetValue("HallSpatialRun:DefaultForNewRuns", true),
-        CombatEnabled: enabled && configuration.GetValue("HallSpatialRun:CombatEnabled", true));
-});
+// Production and development use the same exploration policy. The isolated preview
+// remains development-only and never opens a real traversal.
 builder.Services.AddGameEngineApplication();
 builder.Services.AddGameEngineInfrastructure(builder.Configuration);
 var enemyProfiles = builder.Configuration.GetSection("CatalogContent:CampaignEnemyProfiles").Get<CampaignEnemyProfile[]>() ?? [];

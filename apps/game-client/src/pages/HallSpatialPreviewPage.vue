@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SessionMenu from "../features/account/components/SessionMenu.vue";
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { createHallDioramaBoard, type DioramaProjection } from '../features/infinite-way/hallDioramaBoard';
 import { spatialGeometryFor, type SpatialRoomKey } from '../features/infinite-way/spatial/spatialRoomProfile';
@@ -24,7 +25,10 @@ import type { RewardOfferDto } from '../features/rewards/types/rewardTypes';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
 import { HttpError } from '../shared/api/httpClient';
 import hallProfile from '../assets/hall-diorama/hall.spatial.1.json';
-import SessionMenu from '../features/account/components/SessionMenu.vue';
+import NvHud from '../ui/nocturne/NvHud.vue';
+import SpatialCarnet from '../ui/nocturne/SpatialCarnet.vue';
+import { heroPortraitForDefinition } from '../features/side-battle/heroPortraits';
+import type { PalaceRelationshipFact } from '../features/party/types/playerTypes';
 import HallSpatialBroochPanel from '../features/infinite-way/spatial/HallSpatialBroochPanel.vue';
 import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
@@ -57,8 +61,8 @@ import {
 } from '../features/infinite-way/spatial/hallSpatialBrooch';
 
 const HallSideBattle = defineAsyncComponent(() => import('../features/side-battle/HallSideBattle.vue').then(component => component.default));
-const props = defineProps<{ runInstanceId?: string; roomCatalogKey?: SpatialRoomKey }>();
-const emit = defineEmits<{ activeRoom: [run: RunDto] }>();
+const props = defineProps<{ shards?: number; facts?: PalaceRelationshipFact[]; runInstanceId?: string; roomCatalogKey?: SpatialRoomKey }>();
+const emit = defineEmits<{ activeRoom: [run: RunDto]; profileChanged: [] }>();
 const roomKey = props.roomCatalogKey ?? HALL_ROOM_KEY;
 const onPalier = roomKey === PALIER_ROOM_KEY;
 const geometry = spatialGeometryFor(roomKey);
@@ -361,7 +365,7 @@ function acceptProjection(view: HallSpatialPreviewView, label = '', stopped = fa
   destination = walking.value ? playback.path.at(-1) : undefined;
   message.value = stopped ? 'Arrêt confirmé par le serveur.'
     : walking.value ? label ? `En route : ${label}…` : 'Trajet du serveur en cours…'
-      : label ? `Arrivée : ${label}.` : 'Position confirmée par le serveur.';
+      : label ? `Arrivée : ${label}.` : realRun ? '' : 'Position confirmée par le serveur.';
   checkArrivalForReducedMotion();
   board?.redraw();
 }
@@ -1166,6 +1170,7 @@ function approachEncounter() {
 function adoptRun() {
   const run = server?.runInfo();
   if (!run) throw new Error('Le moteur n’a pas confirmé le groupe de cette traversée.');
+  if (actualRun.value && actualRun.value.run.revision !== run.run.revision) emit('profileChanged');
   actualRun.value = run;
 }
 
@@ -1494,7 +1499,6 @@ function applyMotion() {
   const approach = encounterPoint.value;
   const camp = rest.value, campApproach = restPoint.value;
   board?.update({
-    current: 'start', reachable: [], visited: [], preview: [], encounters: [], treasures: [],
     ...(realRun && actualRun.value ? { ambience: palace.value?.ambience ?? actualRun.value.run.ambience,
       spatialLandmarks: spatialLandmarks.value, spatialEcho: palaceSites.value } : {}),
     ...(realRun && offer && approach ? { spatialEncounter: { id: offer.id, enemyKey: offer.enemyKey, approach } } : {}),
@@ -1504,7 +1508,7 @@ function applyMotion() {
     ...(gate.value ? { spatialGate: gatePoints.value } : {}),
     ...(realRun && camp && campApproach ? { spatialRest: { id: camp.siteId, approach: campApproach, used: camp.used } } : {}),
     party: realRun ? actualRun.value?.party ?? [] : demoParty,
-    exitRest: false, merchant: !realRun, motion: !motionQuery?.matches, lit: actualRun.value?.lit ?? true,
+    merchant: !realRun, motion: !motionQuery?.matches, lit: actualRun.value?.lit ?? true,
   });
   checkArrivalForReducedMotion();
 }
@@ -1588,7 +1592,7 @@ async function mountDiorama() {
       if (!palierArt) throw new Error('Décor du Palier indisponible.');
     }
     board = createHallDioramaBoard(
-      canvas, input, realRun ? `architecture-c-${roomKey}` : 'architecture-c-preview', [],
+      canvas, input, realRun ? `architecture-c-${roomKey}` : 'architecture-c-preview',
       result => {
         markerProjection.value = result.spatialInterests;
         encounterProjection.value = result.spatialEncounter;
@@ -1600,7 +1604,7 @@ async function mountDiorama() {
         palaceProjection.value = result.spatialEcho;
       }, showUnavailable, true, palierArt,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
-      [], profile, { frame, onGround: go, destination: () => destination, interests: realRun ? undefined : interests },
+      profile, { frame, onGround: go, destination: () => destination, interests: realRun ? undefined : interests },
     );
     applyMotion();
   } catch {
@@ -1625,13 +1629,72 @@ onUnmounted(() => {
   motionQuery?.removeEventListener('change', applyMotion);
   board?.dispose();
 });
+const carnet = ref<InstanceType<typeof SpatialCarnet>>();
+const mood = computed(() => palace.value?.ambience ?? actualRun.value?.run.ambience);
+const objective = computed(() => mood.value?.nextStep || (gate.value ? gateObjective.value : onPalier ? 'Explorer les galeries' : 'Explorer le Hall'));
+const heroes = computed(() => (actualRun.value?.party ?? []).map(member => ({
+  level: member.combatLevel, id: member.id, name: member.displayName, face: heroPortraitForDefinition(member.definitionKey)?.face ?? '',
+  hp: member.currentVitality, maxHp: member.maxVitality, mp: member.mana, maxMp: member.maxMana ?? 0,
+})));
+type HudPlace = { id: string; label: string; near: boolean; show: () => void };
+const publicPlaces = computed(() => {
+  const places: HudPlace[] = [];
+  function add(id:string, label:string, near:boolean, show:()=>void) { places.push({id,label,near,show}); }
+  if (merchant.value) add('shop','Le Comptoir',merchantAtSite.value,selectMerchant);
+  if (tray.value) add('tray',tray.value.encounter.title,trayInRange.value,selectTray);
+  if (ground.value?.items.length) add('loot','Butin du Veilleur',groundInRange.value,selectGroundLoot);
+  if (encounter.value) add('watcher',encounter.value.displayName,encounterInRange.value,selectEncounter);
+  if (rest.value) add('camp',rest.value.used?'Braises':'Feu de camp',restInRange.value,selectRest);
+  for(const [index,site] of availableCaches.value.entries())
+    add(site.anchorId,'Cache d’éclats '+(index+1),isCacheInRange(site),()=>selectCache(site.anchorId));
+  for(const {id,site} of palaceSites.value)
+    add(id,palaceLandmarkLabels[id],atPalaceSite(site),()=>selectPalace(id));
+  for(const site of gatePoints.value){
+    const at = projection.value?.hasArrived ? pointForHallSpatialCell(projection.value.lastReachedCell) : undefined;
+    add(site.id,site.name,!!at && Math.hypot(at.x-site.approach.x, at.z-site.approach.z)<=site.range,()=>selectGate(site.id));
+  }
+  for(const spot of movementSpots.value) add(spot.id,spot.label,false,()=>go(spot.point,spot.label));
+  add('entry','Revenir à l’entrée',false,()=>go(entry,'Entrée'));
+  return places;
+});
+const hudVisible = computed(()=>showingHall.value && !restFilm.value && !trayDialog.value && !groundSwap.value
+  && !cacheFilm.value && !merchantOpen.value && !palaceOpened.value);
+const focusedSite = computed(()=>merchantSelected.value || traySelected.value || groundSelected.value || encounterSelected.value
+  || restSelected.value || gateSelected.value || cacheSelected.value || palaceSelected.value);
+const contextual = computed(()=>{
+  if(mustReload.value) return { id:'sync', label:'Resynchroniser' };
+  if(walking.value) return { id:'stop', label:'Arrêter' };
+  if(focusedSite.value) return;
+  const site = publicPlaces.value.find(p=>p.near);
+  return site ? {id:site.id,label:site.label} : undefined;
+});
+function inspectHud(id:string){
+  if (id==='sync') { void refreshPilot(); return; }
+  if (id==='stop') { stop(); return; }
+  publicPlaces.value.find(site=>site.id===id)?.show();
+}
+function reloadAfterLoadout(){
+  mustReload.value = true;
+  void refreshPilot();
+}
+function openHud(key:string){
+  if(key==='echo' && palace.value && !palaceBlocked.value) palaceEcho.value?.open();
+  else carnet.value?.open(key==='echo'?'atlas':key);
+}
 </script>
 
 <template>
   <main class="hall-preview" :class="{ 'nocturne-ui': realRun }" :data-exploration-mode="realRun ? 'spatial-run' : connected ? 'connected-preview' : 'local-preview'"
     :data-spatial-run-id="actualRun?.id" :data-spatial-room="realRun ? roomKey : undefined">
-    <SessionMenu v-if="realRun && !combatVisible" :inert="merchantOpen" />
-    <header :inert="merchantOpen">
+    <template v-if="actualRun && realRun">
+      <NvHud v-show="hudVisible" :heroes="heroes" :room="onPalier ? 'Le Palier' : 'Le Hall'"
+        :mood="mood ? mood.name + ' · ' + mood.intensity : 'Le Palais'" :shards="shards"
+        :quest="onPalier ? 'Le Palier' : 'Le grand escalier'" :goal="objective"
+        :places="publicPlaces" :action="contextual" :busy="pending" @inspect="inspectHud" @act="inspectHud"
+        @open="openHud" @hero="id => carnet?.open('party',id)" />
+      <SpatialCarnet v-if="hudVisible" ref="carnet" @changed="reloadAfterLoadout" :info="actualRun" :facts="facts" :mood="mood" :objective="objective"/>
+    </template>
+    <header v-if="!realRun || !actualRun" :inert="merchantOpen">
       <RouterLink v-if="realRun" class="spatial-seuil" :to="{ name: 'threshold' }">Retour au Seuil</RouterLink>
       <p>{{ realRun ? onPalier ? 'Infinite Way · Traversée réelle · Palier spatial' : 'Infinite Way · Traversée réelle · Hall spatial' : 'Infinite Way · Architecture C' }}</p>
       <h1>{{ realRun ? actualRun?.roomName || (onPalier ? 'Le Palier' : 'Le Hall du Palais') : 'Le Hall en marche libre' }}</h1>
@@ -1639,15 +1702,8 @@ onUnmounted(() => {
       <p v-if="realRun && showingHall && !gate" class="spatial-exit-note">La sortie vers la salle suivante n’est pas encore accessible.</p>
       <p v-if="!realRun && connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
       <p v-else-if="!realRun">Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
-      <ul v-if="actualRun" class="spatial-party" data-spatial-party="live" aria-label="Groupe de la traversée">
-        <li v-for="member in actualRun.party" :key="member.id" :data-spatial-party-member="member.id">
-          <strong>{{ member.displayName }}</strong>
-          <small><template v-if="member.combatLevel !== undefined">Niv. {{ member.combatLevel }} · </template>{{ member.currentVitality }} / {{ member.maxVitality }} PV</small>
-          <small v-if="member.maxMana != null && member.maxMana > 0">{{ member.mana }} / {{ member.maxMana }} Mana</small>
-        </li>
-      </ul>
     </header>
-    <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen" ref="surface" class="spatial-surface" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
+    <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen" ref="surface" class="spatial-surface" :class="{ 'nv-focused': realRun && focusedSite }" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
       @keydown="key">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'La salle se dessine…' }}</p>
@@ -1737,7 +1793,7 @@ onUnmounted(() => {
         <button type="button" aria-label="Tourner à droite" :disabled="!ready" @click="board?.turn(1)">↷</button>
       </div>
     </section>
-    <footer v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen">
+    <footer v-show="showingHall" :class="{ 'nv-support': realRun && actualRun }" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen">
       <div class="spatial-actions" aria-label="Repères accessibles">
         <button type="button" :disabled="!canOrder" @click="go(entry, 'Entrée')">Revenir à l’entrée</button>
         <button v-for="spot in movementSpots" :key="spot.id" type="button" :disabled="!canOrder"

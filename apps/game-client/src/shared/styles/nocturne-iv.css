@@ -1,0 +1,43 @@
+/* Painted surfaces stay independent of gameplay colours and the 3D canvas. */
+:root {
+  --iv-gouache:url('../../ui/nocturne/art/ink.png');
+  --iv-edge:url('../../ui/nocturne/art/separator.svg');
+  --iv-paper:#fff0d6;
+  --iv-gold:#ffce86;
+}
+body .nocturne-ui{
+  --nocturne-void:#090914;--nocturne-panel:#100e20;--nocturne-panel-2:#21172f;
+  --nocturne-accent:var(--iv-gold);--nocturne-ink:var(--iv-paper);--nocturne-dim:#ddd1e2;
+  --nocturne-selected:#543651;--nocturne-radius:0px;
+}
+body :is(.threshold-title,.team-hub__title,.tutorial-page__title,.statuts-page__title,.manif-page__title,.account-shell h1,.account-page h1,.rop-header h2,.merchant h2,.battle-verdict h2,.npc-wrap h2){
+  color:var(--iv-paper);font-family:Georgia,serif;font-style:italic;font-weight:400;
+  text-shadow:0 3px 15px #090914;
+}
+body :is(.threshold-title-rule,.rop-header,.account-section__heading,.team-hub__tabs,.merchant__tabs,.tutorial-section__title){
+  background-image:var(--iv-edge);background-position:bottom center;background-size:min(100%,36rem) 12px;
+  background-repeat:no-repeat;padding-bottom:16px;
+}
+body :is(.account-shell,.threshold-screen,.team-hub,.tutorial-page,.manif-page,.statuts-page,.account-page,.rop-screen,.merchant,.battle-journal,.damage-meter,.echo-panel,.run-talents,.npc-wrap,.jm-embedded,.session-menu__panel,.battle-verdict,.confirm-dialog,.turn-deck) :is(.es-btn,button:not(:disabled)):is(:focus-visible,:hover,[aria-selected=true],[aria-pressed=true]){
+  background-image:var(--iv-gouache);background-size:115% 205%;background-position:center;
+  text-shadow:0 1px 5px #090914;
+}
+body :is(.account-shell,.threshold-screen,.team-hub,.merchant,.rop-screen,.hall-preview,.echo-panel,.damage-meter,.turn-deck) :is(button,a):focus-visible{
+  outline:2px solid var(--iv-gold);outline-offset:2px
+}
+body :is(.threshold-screen,.account-shell,.account-page,.tutorial-page,.manif-page,.statuts-page,.team-hub) .es-btn,
+body .team-hub__tabs .team-hub__tab--active{
+  background:var(--iv-gouache) center/108% 210% no-repeat;
+  color:var(--iv-gold);border-color:transparent;border-radius:0;min-height:44px
+}
+body :is(.merchant__right,.echo-panel,.damage-meter,.session-menu__panel,.npc-wrap,.jm-embedded,.confirm-dialog,.battle-journal){
+  color:var(--iv-paper);background-color:#100e20;
+  background-image:var(--iv-gouache),linear-gradient(120deg,#241831,#100e20 65%);
+  background-repeat:no-repeat;background-position:top center;background-size:120% 12rem,cover;
+  border-radius:0;border-color:#99769955
+}
+body .turn-deck .command-text,body .rop-screen .rop-header{font-family:Georgia,serif}
+@media(prefers-reduced-motion:no-preference){
+  body :is(.echo-panel,.nv-carnet,.nv-sheet,.hall-preview .spatial-surface>aside){animation:iv-appear 180ms ease-out}
+}
+@keyframes iv-appear{from{opacity:.25}to{opacity:1}}

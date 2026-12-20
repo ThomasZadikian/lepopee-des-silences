@@ -10,6 +10,7 @@ import './shared/styles/global.css';
 import './shared/styles/tokens.css';
 import './shared/styles/carnet.css';
 import './shared/styles/nocturne.css';
+import './shared/styles/nocturne-iv.css';
 
 const previewPath = '/prototype/hall-libre';
 const standalonePreview = import.meta.env.VITE_HALL_SPATIAL_PREVIEW === '1'

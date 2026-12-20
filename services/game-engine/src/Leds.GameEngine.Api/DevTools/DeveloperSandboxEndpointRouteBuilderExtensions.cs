@@ -35,6 +35,7 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
         group.MapGet("/current", GetCurrentAsync);
         group.MapPost("/reset", ResetAsync);
         group.MapPost("/from-hall/{runId:guid}", StartFromHallAsync)
+            .WithMetadata(new Middleware.AllowsSpatialRunAttribute(spatialOnly: true))
             .AddEndpointFilter(new DeveloperRunAccessFilter());
         return endpoints;
     }
@@ -116,7 +117,7 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
         }
 
         var response = await sender.Send(new StartRunCommand(
-            PlayerId: playerId, CharacterId: request.CharacterId, Mode: RunMode.DeveloperSandbox), cancellationToken);
+            PlayerId: playerId, CharacterId: request.CharacterId, Mode: RunMode.DeveloperSandbox, ExplorationMode: ExplorationMode.LegacyNode), cancellationToken);
         return Results.Ok(response);
     }
 
@@ -133,7 +134,7 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
         var source = await repository.GetByIdAsync(new RunId(runId), cancellationToken);
         var character = source?.PlayerSnapshot?.Characters.FirstOrDefault();
         if (source is null || source.PlayerId != playerId || character is null) return Results.NotFound();
-        if (!DeveloperHallTraining.CanEnter(source, character.CharacterId))
+        if (source.GetSpatialMerchantIntent() is not null || !DeveloperHallTraining.CanEnter(source, character.CharacterId))
             return Results.Conflict(new { message = "L’atelier est accessible depuis le Hall, hors combat et hors événement." });
         if (setup.HeroTalent is not null || setup.HeroicRank is not null || setup.ReinforcedParty)
             return Results.BadRequest(new { message = "L’équipe reprend les talents et caractéristiques de la traversée." });

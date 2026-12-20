@@ -13,7 +13,6 @@ using Leds.GameEngine.Application.Events.ChooseEventOption;
 using Leds.GameEngine.Application.Runs.AbandonRun;
 using Leds.GameEngine.Application.Runs.ConfirmPermanentItemSelection;
 using Leds.GameEngine.Application.Runs.EmptyRunItemContainer;
-using Leds.GameEngine.Application.Runs.SelectNode;
 using Leds.GameEngine.Application.Runs.ExitMidRoom;
 using Leds.GameEngine.Application.Runs.GetPermanentItemCandidates;
 using Leds.GameEngine.Application.Runs.GetRunById;
@@ -22,7 +21,6 @@ using Leds.GameEngine.Application.Runs.GetRunInventory;
 using Leds.GameEngine.Application.Runs.GetUpcomingRooms;
 using Leds.GameEngine.Application.Runs.SwapGroundItem;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
-using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 using Leds.GameEngine.Application.Runs.PourRunItemLiquid;
 using Leds.GameEngine.Application.Runs.ProgressRun;
 using Leds.GameEngine.Application.Runs.RemovePalaceLaw;
@@ -51,12 +49,10 @@ public sealed class RunsController : ControllerBase
 {
     private readonly ISender _sender;
 
-    private readonly SpatialRunStartup _spatialStartup;
 
-    public RunsController(ISender sender, SpatialRunStartup spatialStartup)
+    public RunsController(ISender sender)
     {
         _sender = sender;
-        _spatialStartup = spatialStartup;
     }
 
     [HttpPost]
@@ -65,18 +61,14 @@ public sealed class RunsController : ControllerBase
         [FromBody] StartRunRequest request,
         CancellationToken cancellationToken)
     {
-        var exploration = _spatialStartup.MenuStartMode;
-        if (exploration == ExplorationMode.Spatial)
-        {
-            if (User.Identity?.IsAuthenticated != true) return Unauthorized();
-            if (!SpatialRunBoundary.IsOwner(User, request.PlayerId)) return NotFound();
-        }
+        if (User.Identity?.IsAuthenticated != true) return Unauthorized();
+        if (!SpatialRunBoundary.IsOwner(User, request.PlayerId)) return NotFound();
 
         var command = new StartRunCommand(
             request.PlayerId,
             request.DifficultyLevel,
             request.CharacterId,
-            ExplorationMode: exploration);
+            ExplorationMode: ExplorationMode.Spatial);
 
         var response = await _sender.Send(command, cancellationToken);
 
@@ -162,7 +154,7 @@ public sealed class RunsController : ControllerBase
             cancellationToken);
 
         // This lookup uses a query identity rather than the run id route value.
-        if (response.Run is { ExplorationMode: "spatial" } spatial
+        if (response.Run is { } spatial
             && !SpatialRunBoundary.IsOwner(User, spatial.PlayerId))
         {
             return Ok(new GetOpenRunForPlayerResponse(null));
@@ -195,23 +187,6 @@ public sealed class RunsController : ControllerBase
     CancellationToken cancellationToken)
     {
         var command = new ProgressRunCommand(runId);
-
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
-    [HttpPost("{runId:guid}/nodes/{nodeId:guid}/exit")]
-    [ProducesResponseType(typeof(ConfirmRoomExitResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ConfirmRoomExitResponse>> ConfirmRoomExit(
-        Guid runId,
-        Guid nodeId,
-        CancellationToken cancellationToken,
-        [FromQuery] Guid? completedDuelId = null)
-    {
-        var command = new ConfirmRoomExitCommand(runId, nodeId, completedDuelId);
 
         var response = await _sender.Send(command, cancellationToken);
 
@@ -344,6 +319,7 @@ public sealed class RunsController : ControllerBase
 
     [HttpPost("{runId:guid}/party/{characterId:guid}/talents")]
     [Authorize]
+    [AllowsSpatialRun(spatialOnly: true)]
     public async Task<ActionResult<ChangeRunTalentsResponse>> ChangeTalents(
         Guid runId, Guid characterId, [FromBody] ChangeRunTalentsRequest request,
         CancellationToken cancellationToken)
@@ -358,6 +334,7 @@ public sealed class RunsController : ControllerBase
 
     [HttpPost("{runId:guid}/party/{characterId:guid}/equipment/{position}")]
     [Authorize]
+    [AllowsSpatialRun(spatialOnly: true)]
     public async Task<ActionResult<ChangeRunEquipmentResponse>> ChangeEquipment(
         Guid runId, Guid characterId, string position, [FromBody] ChangeRunEquipmentRequest request,
         CancellationToken cancellationToken)
@@ -590,21 +567,6 @@ public sealed class RunsController : ControllerBase
         [FromQuery] Guid? actorId = null)
     {
         var response = await _sender.Send(new EndTacticalTurnCommand(runId, actorId), cancellationToken);
-
-        return Ok(response);
-    }
-
-    [HttpPost("{runId:guid}/nodes/{nodeId:guid}/enter")]
-    [ProducesResponseType(typeof(SelectNodeResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<SelectNodeResponse>> SelectNode(
-        Guid runId,
-        Guid nodeId,
-        CancellationToken cancellationToken)
-    {
-        var command = new SelectNodeCommand(runId, nodeId);
-        var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
     }

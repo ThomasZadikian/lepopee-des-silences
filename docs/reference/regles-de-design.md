@@ -14,7 +14,7 @@ Le jeu doit permettre de lancer une traversée courte, décider vite, puis voulo
 - Fais une distinction entre un **événement à choisir**, une **conséquence qui persiste** et un **détail qui fait vivre la pièce**. Si un détail d’ambiance n’a pas de véritable choix, ne lui ajoute pas de nœud ni une étape obligatoire.
 - Quand une idée ancienne suppose de marcher librement jusqu’à un objet ou de sortir d’une zone d’écoute, transpose sa fonction au graphe au lieu de recréer la navigation de la grille.
 
-Source : [graphe Infinite Way](../../services/game-engine/src/Leds.GameEngine.Infrastructure/Generation/InfiniteWay/InfiniteWayRoomGraph.cs), [plateau](../../apps/game-client/src/features/infinite-way/InfiniteWayRunBoard.vue), [SFD exploration](../sfd/020-exploration-et-evenements.md).
+Source : [graphe Infinite Way](../../services/game-engine/src/Leds.GameEngine.Infrastructure/Generation/InfiniteWay/InfiniteWayRoomGraph.cs), [plateau](../../apps/game-client/src/pages/HallSpatialPreviewPage.vue), [SFD exploration](../sfd/020-exploration-et-evenements.md).
 
 ## Une pièce, deux regards
 

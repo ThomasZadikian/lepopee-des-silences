@@ -98,10 +98,11 @@ public sealed class SpatialRunHallGroundLootTests
     public async Task An_equipped_item_cannot_be_deposited_in_exchange_for_the_drop()
     {
         var f = new Fixture(equipped: true);
-        var held = Assert.Single(f.Run.RunItems);
+        var held = Assert.Single(f.Run.OwnedRunItems);
+        Assert.Empty(f.Run.RunItems);
         var result = await f.Act(f.Order with { HeldItemId = held.Id.Value });
         Assert.Equal(SpatialHallGroundLootStatus.ReplacementUnavailable, result.Status);
-        Assert.Equal(held.Id, Assert.Single(f.Run.RunItems).Id);
+        Assert.Equal(held.Id, Assert.Single(f.Run.OwnedRunItems).Id);
         Assert.Equal(f.Drop.Id, Assert.Single(f.Run.GroundItems).Id);
         f.Repository.Verify(r => r.UpdateAsync(It.IsAny<Run>(), It.IsAny<CancellationToken>()), Times.Never);
     }

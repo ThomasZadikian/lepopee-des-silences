@@ -31,13 +31,17 @@ public sealed class HallMerchantStockEndpointTests(GameEngineApiFactory factory)
 
         using var opened = await client.PostAsync(
             $"/api/v2/runs/{started.Run.Id}/rooms/{started.Run.CurrentRoom.Id}/entrance-merchant", null);
-        opened.StatusCode.Should().Be(HttpStatusCode.OK, because: await opened.Content.ReadAsStringAsync());
-        var dto = (await opened.Content.ReadFromJsonAsync<OpenEntranceMerchantResponse>())!.RewardOffer;
-        dto.Choices.Should().ContainSingle().Which.PayloadKey.Should().Be(MerchantTrade.Exit);
+        opened.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var root = $"/api/v2/runs/{started.Run.Id}/rooms/{started.Run.CurrentRoom.Id}/spatial";
+        using var session = await client.PostAsync($"{root}/session", null);
+        session.EnsureSuccessStatusCode();
+        var counter = await client.GetFromJsonAsync<Leds.GameEngine.Application.Runs.Spatial.SpatialHallMerchantView>($"{root}/merchant");
+        counter.Should().NotBeNull();
+        counter!.Purchase.Should().BeNull();
     }
 
     [Fact]
-    public async Task HallMerchant_PreviouslySavedOffer_HidesAndRejectsLegacyPurchaseWithoutLockingExit()
+    public async Task HallMerchant_PreviouslySavedOffer_CannotBypassSpatialTrading()
     {
         factory.ResetDatabase();
         using var hall = CreateHallFactory();
@@ -58,18 +62,14 @@ public sealed class HallMerchantStockEndpointTests(GameEngineApiFactory factory)
         }
 
         using var pending = await client.GetAsync($"{path}/pending");
-        pending.StatusCode.Should().Be(HttpStatusCode.OK, because: await pending.Content.ReadAsStringAsync());
-        var dto = await pending.Content.ReadFromJsonAsync<RewardOfferDto>();
-        dto!.Choices.Should().ContainSingle().Which.Id.Should().Be(leave.Id.Value);
-
-        using var buy = await client.PostAsJsonAsync($"{path}/select", new { ChoiceId = legacyChoice.Id.Value });
-        buy.StatusCode.Should().Be(HttpStatusCode.Conflict, because: await buy.Content.ReadAsStringAsync());
-
-        using var exit = await client.PostAsJsonAsync($"{path}/select", new { ChoiceId = leave.Id.Value });
-        exit.StatusCode.Should().Be(HttpStatusCode.OK, because: await exit.Content.ReadAsStringAsync());
-        using var reopened = await client.PostAsync(
-            $"/api/v2/runs/{started.Run.Id}/rooms/{started.Run.CurrentRoom.Id}/entrance-merchant", null);
-        reopened.StatusCode.Should().Be(HttpStatusCode.OK, because: await reopened.Content.ReadAsStringAsync());
+        pending.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        foreach (var choice in new[] { legacyChoice, leave })
+        {
+            using var buy = await client.PostAsJsonAsync($"{path}/select", new { ChoiceId = choice.Id.Value });
+            buy.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+        using var abandoned = await client.PostAsync($"/api/v2/runs/{started.Run.Id}/abandon", null);
+        abandoned.StatusCode.Should().Be(HttpStatusCode.OK, because: await abandoned.Content.ReadAsStringAsync());
     }
 
     private WebApplicationFactory<Program> CreateHallFactory() =>

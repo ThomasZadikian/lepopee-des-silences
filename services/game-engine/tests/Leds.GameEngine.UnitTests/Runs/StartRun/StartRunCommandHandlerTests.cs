@@ -30,7 +30,7 @@ public sealed class StartRunCommandHandlerTests
         RunMode mode, string roomKey, int expectedReserve, bool returning = false, int chromaticReserve = 0)
     {
         var playerId = Guid.NewGuid();
-        var room = TestGameEngineFactory.CreateThresholdRoom();
+        var room = mode == RunMode.Normal ? Room.CreateSpatial(0, RoomType.Memory, "hall") : TestGameEngineFactory.CreateThresholdRoom();
         room.AttachCatalogBinding(new(roomKey, "Hall du Palais", null, null, null, null, null, false));
         var generator = new Mock<IRunGenerator>();
         generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
@@ -95,7 +95,15 @@ public sealed class StartRunCommandHandlerTests
             CreateProfileGateway(playerId).Object, Mock.Of<IAmbientPalaceLawPromulgator>(), skills,
             new PlayerStatMerger(), Mock.Of<IClock>(), catalog.Object);
 
-        var created = await handler.Handle(new StartRunCommand(playerId, Mode: mode), default);
+        var command = new StartRunCommand(playerId, Mode: mode,
+            ExplorationMode: mode == RunMode.Normal ? ExplorationMode.Spatial : ExplorationMode.LegacyNode);
+        if (mode == RunMode.Normal && roomKey != Room.HallCatalogKey)
+        {
+            var start = () => handler.Handle(command, default);
+            await start.Should().ThrowAsync<Exception>().WithMessage("*Hall libre*");
+            return;
+        }
+        var created = await handler.Handle(command, default);
         if (returning)
         {
             var mina = saved!.PlayerSnapshot!.Characters.Single(hero => hero.DefinitionKey == "character.mina");
@@ -269,10 +277,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 5, 30, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-001");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-001", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -349,24 +357,12 @@ public sealed class StartRunCommandHandlerTests
         response.Run.Id.Should().NotBeEmpty();
         response.Run.PlayerId.Should().Be(playerId);
         response.Run.Seed.Should().Be("seed-test-001");
-        response.Run.GeneratorVersion.Should().Be("gen-0.1.0");
+        response.Run.GeneratorVersion.Should().Be(Room.InfiniteWayLayout);
         response.Run.MarkovMatrixVersion.Should().Be("markov-0.1.0");
         response.Run.Status.Should().Be(RunStatus.Active.ToString());
-        var allNodes = response.Run.CurrentRoom.Nodes.ToArray();
-
-        allNodes.Should().HaveCount(7);
-
-        response.Run.CurrentRoom.AvailableNodes
-            .Should()
-            .HaveCount(2);
-
-        response.Run.CurrentRoom.AvailableNodes
-            .Should()
-            .OnlyContain(node => node.State == "Available");
-
-        allNodes
-            .Should()
-            .ContainSingle(node => node.IsBoss);
+        response.Run.ExplorationMode.Should().Be("spatial");
+        response.Run.CurrentRoom.Nodes.Should().BeEmpty();
+        response.Run.CurrentRoom.AvailableNodes.Should().BeEmpty();
 
         repository.Verify(
             repo => repo.AddAsync(
@@ -387,10 +383,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 5, 30, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-mana");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-mana", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -468,10 +464,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 5, 30, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-002");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-002", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -582,10 +578,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 5, 30, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-magic");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-magic", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -688,10 +684,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 5, 30, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-003");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-003", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -781,10 +777,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 5, 30, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-002");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-002", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -895,10 +891,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 5, 30, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-journal");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-journal", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -984,10 +980,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 5, 30, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-no-journal");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-no-journal", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -1072,10 +1068,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 7, 12, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-law-denial");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-law-denial", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -1162,10 +1158,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 7, 12, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-no-law-denial");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-no-law-denial", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -1251,10 +1247,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 7, 13, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-calice-infini");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-calice-infini", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -1341,10 +1337,10 @@ public sealed class StartRunCommandHandlerTests
         var playerId = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 7, 12, 12, 0, 0, TimeSpan.Zero);
 
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
+        var initialRoom = SpatialHall();
 
         var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
         generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
         generator.Setup(service => service.GenerateSeed()).Returns("seed-test-protection-himlit");
         generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-protection-himlit", CancellationToken.None)).ReturnsAsync(initialRoom);
@@ -1424,4 +1420,11 @@ public sealed class StartRunCommandHandlerTests
         capturedRun.HimLitProtectionEnabled.Should().BeTrue();
     }
 
+
+    private static Room SpatialHall()
+    {
+        var room = Room.CreateSpatial(0, RoomType.Memory, "hall");
+        room.AttachCatalogBinding(new(Room.HallCatalogKey, "Hall", null, null, null, null, null, false));
+        return room;
+    }
 }

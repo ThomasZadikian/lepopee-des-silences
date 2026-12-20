@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
-using FluentValidation;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs.GetRunById;
 using Leds.GameEngine.Application.Runs.GetOpenRunForPlayer;
@@ -27,12 +26,10 @@ public sealed class SpatialRunBoundaryTests(GameEngineApiFactory factory)
         var run = await StartSpatialAsync(host);
         run.ExplorationMode.Should().Be("spatial");
         var root = $"/api/v2/runs/{run.Id}";
-        var node = run.CurrentRoom.AvailableNodes.First();
+        var site = Guid.NewGuid();
         var emptyBody = new { };
         var blocked = new[]
         {
-            $"{root}/nodes/{node.Id}/enter",
-            $"{root}/nodes/{node.Id}/exit",
             $"{root}/current-event/resolve",
             $"{root}/current-event/choice",
             $"{root}/progress",
@@ -40,14 +37,13 @@ public sealed class SpatialRunBoundaryTests(GameEngineApiFactory factory)
             $"{root}/save-and-exit",
             $"{root}/rooms/{run.CurrentRoom.Id}/entrance-merchant",
             $"{root}/rooms/{run.CurrentRoom.Id}/exit-rest",
-            $"{root}/rooms/{run.CurrentRoom.Id}/treasure/{node.Id}",
+            $"{root}/rooms/{run.CurrentRoom.Id}/treasure/{site}",
             $"{root}/palace/interactions",
             $"{root}/rewards/select",
             $"{root}/permanent-items/confirm",
             $"{root}/tactical-combat/skill",
             $"{root}/tactical-combat/flee",
             $"/api/dev/v2/runs/{run.Id}/combat-scenarios/start",
-            $"/api/dev/v2/sandboxes/from-hall/{run.Id}",
         };
 
         owner.DefaultRequestHeaders.Add("X-Leds-DevTools-Token", GameEngineApiFactory.DevToolsToken);
@@ -111,26 +107,22 @@ public sealed class SpatialRunBoundaryTests(GameEngineApiFactory factory)
     }
 
     [Fact]
-    public async Task Public_start_still_creates_a_legacy_run_even_with_a_spatial_mode_in_the_body()
+    public async Task Public_start_ignores_legacy_requests_and_removes_both_navigation_routes()
     {
-        using var owner = factory.CreateClient();
+        factory.ResetDatabase();
+        using var hall = EnabledHost();
+        using var owner = OwnerClient(hall);
         using var response = await owner.PostAsJsonAsync("/api/v2/runs",
-            new { PlayerId = GameEngineApiFactory.TestPlayerId, ExplorationMode = "spatial" });
+            new { PlayerId = GameEngineApiFactory.TestPlayerId, ExplorationMode = "legacyNode" });
         response.StatusCode.Should().Be(HttpStatusCode.Created, because: await response.Content.ReadAsStringAsync());
         var run = (await response.Content.ReadFromJsonAsync<StartRunResponse>())!.Run;
-        run.ExplorationMode.Should().Be("legacyNode");
-        using var entered = await owner.PostAsync(
-            $"/api/v2/runs/{run.Id}/nodes/{run.CurrentRoom.AvailableNodes.First().Id}/enter", null);
-        entered.StatusCode.Should().Be(HttpStatusCode.OK, because: await entered.Content.ReadAsStringAsync());
-    }
-
-    [Fact]
-    public async Task Internal_start_rejects_spatial_runs_without_development_opt_in()
-    {
-        using var owner = factory.CreateClient();
-        var attempt = () => StartSpatialAsync(factory);
-        await attempt.Should().ThrowAsync<ValidationException>()
-            .WithMessage("*Starting a spatial exploration run is disabled*");
+        run.ExplorationMode.Should().Be("spatial");
+        run.CurrentRoom.Nodes.Should().BeEmpty();
+        foreach (var action in new[] { "enter", "exit" })
+        {
+            using var removed = await owner.PostAsync($"/api/v2/runs/{run.Id}/nodes/{Guid.NewGuid()}/{action}", null);
+            removed.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
     }
 
     [Fact]

@@ -99,8 +99,9 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         var initialRoom = request.Mode == RunMode.DeveloperSandbox
             ? await _runGenerator.GenerateInitialRoomForWorldAsync(seed, "developer-island", cancellationToken)
             : await _runGenerator.GenerateInitialRoomAsync(seed, cancellationToken);
-        if (request.ExplorationMode == ExplorationMode.Spatial
-            && (!initialRoom.IsEntranceHall || initialRoom.CatalogBinding?.Key != Room.HallCatalogKey
+        if (request.Mode == RunMode.Normal
+            && (request.ExplorationMode != ExplorationMode.Spatial || initialRoom.TotalNodeCount != 0
+                || !initialRoom.IsEntranceHall || initialRoom.CatalogBinding?.Key != Room.HallCatalogKey
                 || _runGenerator.GeneratorVersion != Room.InfiniteWayLayout))
             throw new ConflictException("Le Hall libre n’est pas disponible dans cette configuration du Catalogue.");
         var emotionalAffinityMatrix = EmotionalAffinityMatrixProjection.ToDomain(

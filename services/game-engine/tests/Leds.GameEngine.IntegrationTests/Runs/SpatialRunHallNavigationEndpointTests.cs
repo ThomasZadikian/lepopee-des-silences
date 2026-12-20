@@ -169,7 +169,7 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
             resident.DisplayName.Should().Be("Le Veilleur");
             resident.ApproachCell.Should().Be(new SpatialCell(60, 38));
             resident.Range.Should().Be(1.25);
-            resident.Enabled.Should().BeFalse();
+            resident.Enabled.Should().BeTrue();
         }
         else
             preview.Encounters.Should().BeEmpty();
@@ -185,8 +185,8 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
 
     [Theory]
     [InlineData(true, "spatial")]
-    [InlineData(false, "legacyNode")]
-    public async Task Menu_start_chooses_the_configured_mode_without_accepting_a_client_override(bool defaultToSpatial, string expectedMode)
+    [InlineData(false, "spatial")]
+    public async Task Menu_start_ignores_obsolete_configuration_and_client_override(bool defaultToSpatial, string expectedMode)
     {
         factory.ResetDatabase();
         using var hall = HallHost(factory, defaultToSpatial: defaultToSpatial);
@@ -209,7 +209,7 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
         var saved = (await resume.Content.ReadFromJsonAsync<GetRunByIdResponse>())!.Run;
         saved.Id.Should().Be(run.Id);
         saved.ExplorationMode.Should().Be(expectedMode);
-        if (!defaultToSpatial) return;
+        saved.CurrentRoom.Nodes.Should().BeEmpty();
         using var exposed = await stranger.GetAsync($"/api/v2/runs/{run.Id}");
         exposed.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var session = await owner.PostAsync($"{PathFor(run)}/session", content: null);

@@ -4,7 +4,6 @@ using Leds.SharedBuildingBlocks.Time;
 using Leds.GameEngine.Application.Events.ChooseEventOption;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Runs.AbandonRun;
-using Leds.GameEngine.Application.Runs.SelectNode;
 using Leds.GameEngine.Application.Runs.ProgressRun;
 using Leds.GameEngine.Application.Runs.SaveAndExitRun;
 using Leds.GameEngine.Domain.Common;
@@ -343,43 +342,23 @@ public sealed class RunExitDecisionsTests
     }
 
     [Fact]
-    public async Task SelectNode_ShouldFail_WhenRunIsSuspended()
+    public void SelectNode_ShouldFail_WhenRunIsSuspended()
     {
         var run = CreateRunSuspendedFromSafePoint();
 
-        var repo = new Mock<IRunRepository>();
-        repo.Setup(r => r.GetByIdAsync(run.Id, CancellationToken.None))
-            .ReturnsAsync(run);
-
-        var handler = new SelectNodeCommandHandler(repo.Object);
-
-        var act = () => handler.Handle(
-            new SelectNodeCommand(run.Id.Value, Guid.NewGuid()),
-            CancellationToken.None);
-
-        await act.Should()
-            .ThrowAsync<DomainException>()
+        var act = () => run.SelectNode(Guid.NewGuid());
+        act.Should().Throw<DomainException>()
             .WithMessage("*suspended*");
     }
 
     [Fact]
-    public async Task SelectNode_ShouldFail_WhenRunIsAbandoned()
+    public void SelectNode_ShouldFail_WhenRunIsAbandoned()
     {
         var run = TestGameEngineFactory.CreateRun();
         run.Abandon(DateTimeOffset.UtcNow);
 
-        var repo = new Mock<IRunRepository>();
-        repo.Setup(r => r.GetByIdAsync(run.Id, CancellationToken.None))
-            .ReturnsAsync(run);
-
-        var handler = new SelectNodeCommandHandler(repo.Object);
-
-        var act = () => handler.Handle(
-            new SelectNodeCommand(run.Id.Value, Guid.NewGuid()),
-            CancellationToken.None);
-
-        await act.Should()
-            .ThrowAsync<DomainException>()
+        var act = () => run.SelectNode(Guid.NewGuid());
+        act.Should().Throw<DomainException>()
             .WithMessage("*closed*");
     }
 

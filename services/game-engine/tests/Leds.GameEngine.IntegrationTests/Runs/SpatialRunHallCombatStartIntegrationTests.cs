@@ -59,11 +59,12 @@ public sealed class SpatialRunHallCombatStartIntegrationTests(GameEngineApiFacto
         (await app.StartWatcherAsync(scope, order, default)).Status.Should().Be(SpatialHallStartStatus.NotArrived);
         clock.Arrive();
 
-        // No outside client can select this path until the scoped combat/loot routes exist.
-        using var disabled = hall.CreateClient();
-        disabled.DefaultRequestHeaders.Add("X-Test-Role", "Player");
+        // A foreign account cannot open a combat, even with the correct order.
+        using var outsider = battleHost.CreateClient();
+        outsider.DefaultRequestHeaders.Add("X-Test-Role", "Player");
+        outsider.DefaultRequestHeaders.Add("X-Test-Player-Id", Guid.NewGuid().ToString());
         var watcher = $"{root}/encounters/veilleur-tapis";
-        using var hiddenStart = await disabled.PostAsJsonAsync($"{watcher}/start", order);
+        using var hiddenStart = await outsider.PostAsJsonAsync($"{watcher}/start", order);
         hiddenStart.StatusCode.Should().Be(HttpStatusCode.NotFound);
         var before = (await repo.GetByIdAsync(new RunId(run.Id), default))!;
         before.ActiveCombatId.Should().BeNull();

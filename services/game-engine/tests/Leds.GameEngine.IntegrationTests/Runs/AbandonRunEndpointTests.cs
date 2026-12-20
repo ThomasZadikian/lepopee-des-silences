@@ -9,7 +9,7 @@ namespace Leds.GameEngine.IntegrationTests.Runs;
 public sealed class AbandonRunEndpointTests : RunIntegrationTestBase
 {
     public AbandonRunEndpointTests(GameEngineApiFactory factory)
-        : base(factory.CreateClient())
+        : base(factory)
     {
     }
 

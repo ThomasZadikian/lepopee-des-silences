@@ -111,7 +111,7 @@ public sealed class HallRoomProgressionTests
             WorldDefinitions = [new("palais", "Palais", Hall.Key)],
         };
         var generator = Leds.GameEngine.UnitTests.Common.Factories.TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
-        var initial = savedHall ? BuildRoom(0) : await generator.GenerateInitialRoomAsync("hall-palier-outro");
+        var initial = savedHall ? BuildRoom(0) : await generator.GenerateInitialRoomForWorldAsync("hall-palier-outro", "palais");
         var run = Run.StartNew(Guid.NewGuid(), "hall-palier-outro", Room.InfiniteWayLayout,
             generator.MarkovMatrixVersion, initial, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
         var repository = new StubRunRepository();
@@ -198,7 +198,7 @@ public sealed class HallRoomProgressionTests
             WorldDefinitions = [new("palais", "Palais", hall.Key)],
         };
         var generator = Leds.GameEngine.UnitTests.Common.Factories.TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
-        var first = await generator.GenerateInitialRoomAsync("hall-side-door");
+        var first = await generator.GenerateInitialRoomForWorldAsync("hall-side-door", "palais");
         var run = Run.StartNew(Guid.NewGuid(), "hall-side-door", Room.InfiniteWayLayout,
             generator.MarkovMatrixVersion, first, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
         var repository = new StubRunRepository();

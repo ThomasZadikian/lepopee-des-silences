@@ -32,7 +32,7 @@ public static class ApplicationServiceCollectionExtensions
             configuration.RegisterServicesFromAssembly(applicationAssembly);
         });
 
-        services.TryAddSingleton(new SpatialRunStartup(false));
+        services.TryAddSingleton(new SpatialRunStartup(true, CombatEnabled: true));
         services.AddValidatorsFromAssembly(applicationAssembly);
         services.AddScoped<SpatialHallPreviewService>();
         services.AddScoped<SpatialRunHallNavigation>();

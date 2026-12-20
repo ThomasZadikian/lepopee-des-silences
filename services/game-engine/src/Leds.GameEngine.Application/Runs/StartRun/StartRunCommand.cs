@@ -11,11 +11,7 @@ public sealed record StartRunCommand(
     int? DifficultyLevel = null,
     Guid? CharacterId = null,
     RunMode Mode = RunMode.Normal,
-    ExplorationMode ExplorationMode = default) : IRequest<StartRunResponse>;
+    ExplorationMode ExplorationMode = ExplorationMode.Spatial) : IRequest<StartRunResponse>;
 
-/// <summary>Server-owned policy for development builds; never controlled by the public request body.</summary>
-public sealed record SpatialRunStartup(bool Enabled, bool DefaultForNewRuns = false, bool CombatEnabled = false)
-{
-    public ExplorationMode MenuStartMode => Enabled && DefaultForNewRuns
-        ? ExplorationMode.Spatial : ExplorationMode.LegacyNode;
-}
+/// <summary>Spatial services available to the running host.</summary>
+public sealed record SpatialRunStartup(bool Enabled, bool CombatEnabled = false);

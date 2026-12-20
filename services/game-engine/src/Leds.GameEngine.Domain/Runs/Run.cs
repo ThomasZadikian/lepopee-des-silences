@@ -874,7 +874,7 @@ public sealed partial class Run
         ExplorationMode explorationMode = default)
     {
         ValidateStartIdentity(playerId, seed, generatorVersion, markovMatrixVersion);
-        ValidateInitialRoom(initialRoom);
+        ValidateInitialRoom(initialRoom, explorationMode);
 
         if (currentHp <= 0)
         {
@@ -982,7 +982,7 @@ public sealed partial class Run
         }
     }
 
-    private static void ValidateInitialRoom(Room initialRoom)
+    private static void ValidateInitialRoom(Room initialRoom, ExplorationMode exploration)
     {
         if (initialRoom.Depth != 0)
         {
@@ -993,6 +993,9 @@ public sealed partial class Run
         {
             throw new DomainException("Initial room node depth must be 0.");
         }
+
+        if (exploration == ExplorationMode.Spatial && initialRoom.IsEntranceHall && initialRoom.TotalNodeCount == 0)
+            return;
 
         if (initialRoom.ContentNodeCount is < 1 or > 30)
         {

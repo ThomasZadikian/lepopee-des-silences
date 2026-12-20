@@ -46,9 +46,9 @@ vi.mock('../features/account/authSession', () => ({
 vi.mock('../features/infinite-way/palierDioramaArt', () => ({ loadPalierDioramaArt: mocks.loadPalier }));
 vi.mock('../features/infinite-way/hallDioramaBoard', () => ({
   createHallDioramaBoard: (...args: unknown[]) => {
-    mocks.scene = args[11] as Scene;
-    mocks.boardArt = args[7];
-    (args[8] as () => void)();
+    mocks.scene = args[9] as Scene;
+    mocks.boardArt = args[6];
+    (args[7] as () => void)();
     return { update: mocks.update, redraw: vi.fn(), dispose: vi.fn(), turn: vi.fn(), preset: vi.fn() };
   },
 }));
@@ -406,7 +406,7 @@ describe('Traversée spatiale réelle', () => {
     try {
       await flushPromises();
       expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
-        ambience, merchant: false, exitRest: false, reachable: [], visited: [], encounters: [], treasures: [],
+        ambience, merchant: false,
         spatialLandmarks: expect.arrayContaining([expect.objectContaining({ x: .125, z: 8.875 })]),
       }));
       expect(page.find('[data-spatial-anchor="merchant"]').exists()).toBe(false);
