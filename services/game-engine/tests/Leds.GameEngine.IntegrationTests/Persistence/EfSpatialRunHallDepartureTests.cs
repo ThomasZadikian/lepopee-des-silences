@@ -38,6 +38,11 @@ public sealed class EfSpatialRunHallDepartureTests(GameEnginePostgresFixture fix
         var source = new SpatialRunScope(run.PlayerId, run.Id.Value, run.CurrentRoomId.Value);
         var order = new SpatialHallDepartureOrder(Guid.NewGuid(), duel.Value, run.Revision);
         var departure = scope.ServiceProvider.GetRequiredService<SpatialRunHallDeparture>();
+        var beforeCrossing = (await runs.GetByIdAsync(run.Id, default))!;
+        Assert.Empty(beforeCrossing.CurrentRoom.Nodes);
+        Assert.Equal(CombatStatus.ScriptedDefeat, beforeCrossing.ActiveTacticalCombat!.Status);
+        Assert.Equal(1, beforeCrossing.CurrentHp);
+        Assert.Equal(17, beforeCrossing.PlayerState.Mana);
         Assert.Equal(SpatialHallDepartureStatus.NotFound,
             (await departure.AcknowledgeAsync(source with { OwnerId = Guid.NewGuid() }, order, default)).Status);
         Assert.Equal(SpatialHallDepartureStatus.DuelNotReady,
@@ -68,6 +73,7 @@ public sealed class EfSpatialRunHallDepartureTests(GameEnginePostgresFixture fix
         Assert.Equal(result.DestinationRoomId, arrived.CurrentRoomId.Value);
         Assert.Null(arrived.ActiveCombatId);
         Assert.Null(arrived.CurrentRoom.CurrentNodeId);
+        Assert.All(arrived.Rooms, room => Assert.Empty(room.Nodes));
         Assert.Equal(arrived.MaxHp, arrived.CurrentHp);
         Assert.Equal(17, arrived.PlayerState.Mana);
         Assert.Equal(SpatialHallEncounterState.ScriptedDefeat, arrived.GetSpatialHallEncounterState(new(source.RoomId), Door));
@@ -81,10 +87,24 @@ public sealed class EfSpatialRunHallDepartureTests(GameEnginePostgresFixture fix
         Assert.NotNull(snapshot.View);
         Assert.Equal(ISpatialRunPalierArrivalPreparation.LayoutKey, snapshot.View.LayoutKey);
         Assert.Equal(new SpatialCell(48, 72), snapshot.View.LastReachedCell);
-        var move = await navigation.MoveAsync(roomScope,
-            new(Guid.NewGuid(), roomScope.RoomId, 0, snapshot.View.GeometryRevision, new(48, 71), null), default);
+        var movement = new SpatialPreviewOrder(
+            Guid.NewGuid(), roomScope.RoomId, 0, snapshot.View.GeometryRevision, new(48, 71), null);
+        var move = await navigation.MoveAsync(roomScope, movement, default);
         Assert.Equal(SpatialPreviewStatus.Ok, move.Status);
         Assert.Equal(1, move.View!.Revision);
+
+        using var resumedScope = services.CreateScope();
+        var resumedNavigation = resumedScope.ServiceProvider.GetRequiredService<SpatialRunHallNavigation>();
+        var resumed = await resumedNavigation.OpenAsync(roomScope, default);
+        Assert.Equal(SpatialPreviewStatus.Ok, resumed.Status);
+        Assert.Equal(1, resumed.View!.Revision);
+        Assert.Equal(roomScope.RoomId, resumed.View.RoomInstanceId);
+        Assert.Equal(SpatialPreviewStatus.NotFound, (await resumedNavigation.OpenAsync(source, default)).Status);
+
+        var repeatedMove = await resumedNavigation.MoveAsync(roomScope, movement, default);
+        Assert.Equal(SpatialPreviewStatus.Ok, repeatedMove.Status);
+        Assert.Equal(1, repeatedMove.View!.Revision);
+        Assert.Equal(movement.RequestId, repeatedMove.View.Walk!.MovementId);
     }
 
     [Fact]
@@ -173,8 +193,7 @@ public sealed class EfSpatialRunHallDepartureTests(GameEnginePostgresFixture fix
 
     private static (Run, CombatId) RunAtDoor(bool scripted)
     {
-        var room = Room.Create(0, RoomType.Threshold, "Threshold", null,
-            [MapNode.Create(NodeEventType.Combat, 0, "standard", 0, 0, [])]);
+        var room = Room.CreateSpatial(0, RoomType.Threshold, "Threshold");
         room.AttachCatalogBinding(new(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
         var matrix = Common.TestEmotionalAffinityMatrix.Create();
         var run = Run.StartNew(Guid.NewGuid(), "spatial-departure", Room.InfiniteWayLayout, "matrix", room,

@@ -76,3 +76,41 @@ test('resolving a story step updates the next step beside the new choice', async
   await expect(quests.getByText(prior)).toHaveCount(0);
   expect(f.pageErrors).toEqual([]);
 });
+
+test('Fête : accepter le pli, se reposer et retrouver immédiatement le choix dans l’Écho', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const scene = { ...feast, nextStep: 'Accepte le pli.', offers: [{
+    id: 'start', title: 'Une invitation cachetée', choices: [{ id: 'accept', label: 'Prendre le pli sans l’ouvrir' }],
+  }] };
+  const accepted = { ...scene, offers: [], nextStep: 'Rejoins le feu sans ouvrir le pli.' };
+  const afterRest = { ...accepted, nextStep: 'Décide quoi faire du pli.', offers: [{
+    id: 'fire', title: 'Au feu, Thomas reconnaît son écriture.',
+    choices: [{ id: 'open', label: 'Ouvrir le pli' }, { id: 'keep', label: 'Garder le sceau intact' }],
+  }] };
+  const f = await palaceFixture(page, { ambience: scene, ambienceAfterChoice: accepted, camp: {
+    site: { siteId: 'feu-du-hall', approachCell: { column: 21, row: 44 }, range: 1.25, recoveryPercent: 25 },
+    ambienceAfterRest: afterRest,
+  } });
+  await page.goto(f.url);
+  await expect(page.locator('.spatial-canvas canvas')).toBeVisible();
+  const openEcho = () => page.locator('.nv-room').click();
+  const echo = page.getByRole('dialog', { name: 'L’Écho du Palais' });
+  await openEcho();
+  await echo.getByRole('button', { name: 'Prendre le pli sans l’ouvrir' }).click();
+  await expect(echo.getByText(accepted.nextStep)).toBeVisible();
+  await echo.getByRole('button', { name: 'Fermer' }).click();
+
+  await page.getByRole('button', { name: 'Observer', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Observer les environs' }).getByRole('button', { name: 'Feu de camp' }).click();
+  const panel = page.locator('[data-spatial-rest-panel]');
+  await panel.getByRole('button', { name: 'Se reposer' }).click();
+  await expect(panel).toHaveAttribute('data-used', 'true');
+  await expect(page.getByRole('button', { name: /Le Porteur · 45\/60 PV/ })).toBeVisible();
+
+  await openEcho();
+  await expect(echo.getByRole('button', { name: 'Ouvrir le pli' })).toBeVisible();
+  await expect(echo.getByRole('button', { name: 'Garder le sceau intact' })).toBeVisible();
+  expect(f.requests.filter(r => r.method === 'POST' && r.path.endsWith('/rest'))).toHaveLength(1);
+  expect(f.requests.filter(r => r.method === 'POST' && r.path.endsWith('/palace/discoveries'))).toHaveLength(0);
+  expect(f.pageErrors).toEqual([]);
+});

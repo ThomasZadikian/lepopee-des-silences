@@ -11,6 +11,7 @@ public sealed partial class Run
     // One run-local receipt per site; stored atomically with the combat/Run aggregate.
     // These are not lore rewards. Reserve the prefix against AddMemoryFragment.
     private const string SpatialHallEncounterPrefix = "spatial.hall.encounter.v1:";
+    private const string SpatialHallScriptedDefeat = "scripted-defeat";
 
     public SpatialHallEncounterState GetSpatialHallEncounterState(RoomId roomId, NodeId engagementSiteId)
     {
@@ -18,6 +19,7 @@ public sealed partial class Run
         if (_memoryFragments.Contains(prefix + "won")) return SpatialHallEncounterState.Won;
         if (_memoryFragments.Contains(prefix + "fled")) return SpatialHallEncounterState.Fled;
         if (_memoryFragments.Contains(prefix + "defeated")) return SpatialHallEncounterState.Defeated;
+        if (_memoryFragments.Contains(prefix + SpatialHallScriptedDefeat)) return SpatialHallEncounterState.ScriptedDefeat;
         return _memoryFragments.Any(fragment => fragment.StartsWith(prefix + "active:", StringComparison.Ordinal))
             ? SpatialHallEncounterState.Active
             : SpatialHallEncounterState.Available;

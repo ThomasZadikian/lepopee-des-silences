@@ -1131,6 +1131,8 @@ async function confirmRest() {
     if (gate.value) void readGate(movement.roomInstanceId);
     if (tray.value) void readTray(movement.roomInstanceId);
     if (result.status === 'Rested' && allowsPalaceCinematic()) restFilm.value = true;
+    // Un repos confirmé peut faire avancer une histoire de l’Écho sans nouvelle inspection.
+    await readPalace(movement.roomInstanceId);
   } catch (error) {
     if (closed) return;
     // Refus et réponse perdue se traitent par une lecture, jamais par un
@@ -1150,8 +1152,10 @@ async function confirmRest() {
       acceptProjection(current);
       await readRest(info.roomId);
       if (restReadFailed.value) throw new Error('Le feu n’a pas pu être vérifié.');
-      if (rest.value?.used) message.value = 'Repos déjà enregistré. Le feu laisse place aux braises.';
-      else restError.value = 'Le repos n’a pas été confirmé. Tu peux réessayer.';
+      if (rest.value?.used) {
+        message.value = 'Repos déjà enregistré. Le feu laisse place aux braises.';
+        await readPalace(info.roomId);
+      } else restError.value = 'Le repos n’a pas été confirmé. Tu peux réessayer.';
     } catch {
       if (!closed) {
         restError.value = explainRequest(error);

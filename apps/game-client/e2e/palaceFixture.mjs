@@ -19,12 +19,13 @@ const allies = ['p', 'mina', 'thomas', 'mane'];
 const definition = (code, displayName = code, color = '#dac396') => ({ code, displayName, color, glyph: '◇' });
 const future = () => new Date(Date.now() + 3_600_000).toISOString();
 
-export async function palaceFixture(page, {room='hall', noWebGL=false, ambience, ambienceAfterChoice, tray, archive=false}={}) {
+export async function palaceFixture(page, {room='hall', noWebGL=false, ambience, ambienceAfterChoice, camp, tray, archive=false}={}) {
   const [name,roomKey,,depth]=rooms[room];
   const runId='c0476796-8d48-4aeb-82f5-ba45daab2fef', roomId='103ec730-d39c-4486-a3b6-a12bd198e596';
   let revision=1, movementRevision=1;
-  const entry=tray?.approachCell ?? {column:48,row:room==='hall'?75:72};
+  const entry=camp?.site.approachCell ?? tray?.approachCell ?? {column:48,row:room==='hall'?75:72};
   let position=entry;
+  let rested=false;
   const sites=[{landmark:'First',cell:entry,discovered:true,range:.75},
     {landmark:'Second',cell:{column:49,row:71},discovered:false,range:.75}];
   const requests = [];
@@ -50,7 +51,7 @@ export async function palaceFixture(page, {room='hall', noWebGL=false, ambience,
       explorationMode:archive?'legacyNode':'spatial',activeCombatId:null,
       currentDepth: depth, currentRoomIndex: depth, currentRoomNumber: depth + 1, currentRoom, rooms: [currentRoom],
       party: { members: allies.map(id => ({
-        id, definitionKey: fighters[id][1], displayName: fighters[id][0], maxVitality: 60, currentVitality: 60,
+        id, definitionKey: fighters[id][1], displayName: fighters[id][0], maxVitality: 60, currentVitality: id === 'p' && camp ? (rested ? 45 : 30) : 60,
         guard: 0, mana: 25, maxMana: 30, charge: 0, isActive: true, isDefeated: false, skills: [],
       })) },
       activePalaceLaws: [], inventoryItems: [], runItemCapacity: 10,
@@ -89,6 +90,14 @@ export async function palaceFixture(page, {room='hall', noWebGL=false, ambience,
       if (path.endsWith('/commands')) { position=request.postDataJSON().target ?? position; movementRevision++; }
       return reply({roomInstanceId:roomId,layoutKey:room+'.spatial.1',geometryRevision:1,revision:movementRevision,
         lastReachedCell:position,...position,hasArrived:true,serverNowUtc:new Date().toISOString(),walk:null});
+    }
+    if (camp && path.endsWith('/spatial/rest')) {
+      if (method === 'GET') return reply({ ...camp.site, used: rested, runRevision: revision });
+      if (rested) return route.fulfill({ status: 409, json: { code: 'already_rested' } });
+      rested = true;
+      revision++;
+      ambience = camp.ambienceAfterRest;
+      return reply({ status: 'Rested', site: { ...camp.site, used: true, runRevision: revision }, run: run() });
     }
     if (path.endsWith('/encounters')) return reply({encounters:[]});
     if (tray && path.endsWith('/encounters/plateau-fele')) {

@@ -1190,6 +1190,54 @@ describe('Traversée spatiale réelle', () => {
     } finally { page.unmount(); }
   });
 
+  it.each([false, true])('shows the sealed Fête letter after a saved rest (response lost: %s)', async (lost) => {
+    const cell = { column: 21, row: 44 };
+    const position = { ...actualPosition, ...cell, lastReachedCell: cell };
+    const camp = { siteId: 'feu-du-hall', approachCell: cell, range: 1.25, used: false, recoveryPercent: 25, runRevision: 17 };
+    const restedCamp = { ...camp, used: true, runRevision: 18 };
+    const before = { ...echoView, ambience: { ...echoMood, theme: 'fete', offers: [], nextStep: 'Rejoins le feu sans ouvrir le pli.' } };
+    const after = { ...before, runRevision: 18, ambience: { ...before.ambience, offers: [{
+      id: 'fire', title: 'Au feu, Thomas reconnaît son écriture.',
+      choices: [{ id: 'open', label: 'Ouvrir le pli' }, { id: 'keep', label: 'Garder le sceau intact' }],
+    }] } };
+    const rested = { ...actualRun, revision: 18, party: { members: [
+      { ...actualParty[0], currentVitality: 55 }, ...actualParty.slice(1),
+    ] } };
+    mocks.get.mockResolvedValueOnce({ run: actualRun }).mockResolvedValueOnce({ encounters: [] }).mockResolvedValueOnce(camp);
+    mocks.getPalace.mockResolvedValueOnce(before).mockResolvedValue(after);
+    mocks.post.mockResolvedValueOnce(position);
+    if (lost) {
+      mocks.post.mockRejectedValueOnce(new Error('Connexion interrompue après enregistrement'));
+      mocks.get.mockResolvedValueOnce({ run: rested }).mockResolvedValueOnce(position).mockResolvedValueOnce(restedCamp);
+    } else {
+      mocks.post.mockResolvedValueOnce({ status: 'Rested', site: restedCamp, run: rested });
+    }
+    const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId }, global: { stubs: {
+      SessionMenu: true, RouterLink: true, teleport: true,
+      RoomPassage: { name: 'RestFilmFixture', template: '<button data-test-rest-film>Terminer</button>' },
+    } } });
+    try {
+      await flushPromises();
+      await page.get('[data-spatial-rest="feu-du-hall"]').trigger('click');
+      const panel = page.get('[data-spatial-rest-panel]');
+      await panel.findAll('button').find(button => button.text() === 'Se reposer')!.trigger('click');
+      await flushPromises();
+      expect(panel.attributes('data-used')).toBe('true');
+      expect(page.get('[data-spatial-party="live"]').text()).toContain('55 / 66 PV');
+      expect(page.find('[data-test-rest-film]').exists()).toBe(!lost);
+      if (!lost) {
+        page.findComponent({ name: 'RestFilmFixture' }).vm.$emit('finish');
+        await flushPromises();
+      }
+      await page.get('button[aria-label*="Écho du Palais"]').trigger('click');
+      const dialog = page.get('[data-spatial-echo-dialog]');
+      expect(dialog.get('[data-echo-offer="fire"][data-echo-choice="open"]').text()).toBe('Ouvrir le pli');
+      expect(dialog.get('[data-echo-offer="fire"][data-echo-choice="keep"]').text()).toBe('Garder le sceau intact');
+      expect(mocks.getPalace).toHaveBeenLastCalledWith(echoRoute, { Authorization: 'Bearer token-a' });
+      expect(mocks.post.mock.calls.map(call => call[0])).toEqual([`${root}/session`, `${root}/rest`]);
+    } finally { page.unmount(); }
+  });
+
   it('restores a discovered Palier repère on reload and reopens the existing mood with no new mutation', async () => {
     const palier = { ...actualRun, revision: 20, currentRoom: { ...actualRun.currentRoom, catalogRoomKey: 'room.palier', catalogName: 'Le Palier' } };
     const first = { landmark: 'First', cell: { column: 48, row: 72 }, range: .75, discovered: true };

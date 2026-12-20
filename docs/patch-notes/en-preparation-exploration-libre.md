@@ -6,8 +6,9 @@
 ## Le Hall et le Palier sans carte à nœuds
 
 - Une nouvelle traversée démarre en exploration libre sur cette branche. Les
-  parties existantes conservent leur mode. Le groupe de quatre héros marche
-  sur le diorama et retrouve la même position à la reprise.
+  anciennes parties à nœuds restent sauvegardées mais ne sont pas converties
+  ni jouables sous ce nouveau mode. Les quatre héros retrouvent leur position
+  à la reprise d’une traversée libre.
 - Le Veilleur est facultatif. On peut l’observer, le contourner ou l’affronter
   et obtenir son butin normal. Le feu du Hall ne rend des PV et du mana
   qu’une seule fois, sans relever les héros K.O.
@@ -15,7 +16,8 @@
   le laissez-passer donne accès au duel de Him’Lit. Le combat ne démarre que
   sur confirmation à portée de la porte. Après la défaite prévue par
   l’histoire, la cinématique mène au Palier et le groupe récupère ses PV,
-  sans gain de mana ni récompense de victoire.
+  sans gain de mana ni récompense de victoire. Une fois au Palier, le duel
+  reste enregistré comme terminé et ne redevient pas disponible à la reprise.
 - Le Palier conserve son décor. On peut marcher jusqu’au Tome ou aux portes
   et reprendre la même traversée sur place. Les portes du Palier ne sont pas
   encore des sorties actives.
@@ -39,7 +41,9 @@
 - Le Hall et le Palier libres retrouvent les choix de l’Écho. Les repères
   s’examinent volontairement ; les décisions restent lisibles à la reprise
   et les récits qui se terminent au Palier rendent le souvenir habituel. En
-  humeur de Deuil, l’Écho indique quand examiner un repère du Hall.
+  humeur de Deuil, l’Écho indique quand examiner un repère du Hall. En Fête,
+  le choix du pli apparaît dès le retour du feu de camp, sans devoir examiner
+  un autre repère.
 
 - Le Comptoir du Hall se visite à nouveau depuis sa carriole. Consulter et
   repartir ne consomment rien. Le Reste de thé peut être acheté et un

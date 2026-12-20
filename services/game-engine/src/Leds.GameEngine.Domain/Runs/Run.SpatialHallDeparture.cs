@@ -62,7 +62,7 @@ namespace Leds.GameEngine.Domain.Runs
             var receipt = new SpatialHallDepartureReceipt(requestId, duelId, expectedRunRevision, nextRoom.Id,
                 checked(Revision + 1));
             _memoryFragments.Remove(SpatialHallActiveReceipt(_activeTacticalCombat!));
-            _memoryFragments.Add(SpatialHallSitePrefix(source, site) + "scripted-defeat");
+            _memoryFragments.Add(SpatialHallSitePrefix(source, site) + SpatialHallScriptedDefeat);
             _memoryFragments.Add(FormattableString.Invariant(
                 $"{SpatialHallDeparturePrefix(source)}{requestId:N}:{duelId.Value:N}:{expectedRunRevision}:{nextRoom.Id.Value:N}:{receipt.AppliedRunRevision}"));
             ClearActiveSpatialCombat();
