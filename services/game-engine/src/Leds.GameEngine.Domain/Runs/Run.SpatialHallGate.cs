@@ -40,7 +40,20 @@ namespace Leds.GameEngine.Domain.Runs
             return new(id, run, movement, geometry, action);
         }
 
-        /// <summary>Records only the administrative route. This does not resolve a
+        public string? HallPassEvidence()
+        {
+            if (!CurrentRoom.IsEntranceHall || GetSpatialHallGateStage() != SpatialHallGateStage.Uncommitted) return null;
+            // Each run offers two leads in addition to the signed register.
+            var closedLead = Seed.Aggregate(17u, (hash, ch) => unchecked(hash * 31 + ch)) % 3;
+            if (closedLead != 0 && MemoryFragments.Contains(HallCrackedTrayEffects.Help)) return "La servante répond de vous";
+            if (closedLead != 1 && SpatialPalaceDiscoveryDepth >= 2) return "Les deux sceaux concordent";
+            if (closedLead != 2 && GetSpatialHallEncounterState(CurrentRoomId,
+                new Leds.GameEngine.Domain.Nodes.NodeId(Guid.Parse("7b8b5734-0868-4932-b3b2-e8768b8540ab"))) == SpatialHallEncounterState.Won)
+                return "Le Veilleur a cédé le passage";
+            return null;
+        }
+
+        /// <summary>Records an authorization. This does not resolve a
         /// graph exit, defeat Him’Lit, or make the transition to the Palier.</summary>
         public void RecordSpatialHallGateDecision(SpatialHallGateReceipt receipt)
         {
@@ -48,7 +61,7 @@ namespace Leds.GameEngine.Domain.Runs
             var expected = receipt.Action switch
             {
                 SpatialHallGateAction.Sign => SpatialHallGateStage.Uncommitted,
-                SpatialHallGateAction.Present => SpatialHallGateStage.PassSigned,
+                SpatialHallGateAction.Present => HallPassEvidence() == null ? SpatialHallGateStage.PassSigned : SpatialHallGateStage.Uncommitted,
                 _ => throw new DomainException("Cette action ne correspond pas au poste du Hall."),
             };
             if (!CanActOnSpatialHallGate || GetSpatialHallGateStage() != expected || receipt.RequestId == Guid.Empty

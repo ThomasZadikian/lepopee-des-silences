@@ -95,6 +95,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     cards.push(obj)
     return obj
   }
+  let tempo = 1, subdued = false
   function update(view: PalaceView | null | undefined, reserved: Point[]) {
     protectedPoints = reserved.map(p => new Vector3(p.x, y + .55, p.z))
     if (!view || view.version !== 2 || !Object.hasOwn(occupation,view.theme)) { dispose(); return }
@@ -104,6 +105,9 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     greeting = !!view.traces?.includes('greet')
     if (signature && nuance !== (view.nuance ?? '')) halt = 2.4
     nuance = view.nuance ?? ''
+    tempo = new Map([['hostile',1.22],['fete',1.34],['deuil',.68],['assoupi',.53],
+      ['bienveillant',.93],['oublie',.8],['curieux',1.12],['melancolique',.74]]).get(theme) ?? 1
+    subdued = ['deuil','assoupi','hostile'].includes(theme)
     const index = themes.indexOf(theme)
     const left = routeFor(reserved, -1, palier), right = routeFor(reserved, 1, palier)
     const moveRight = palier || theme === 'fete'
@@ -234,10 +238,17 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       }
     }
     if (route) {
-      const action = encounter(route,seconds)
+      // Preserve the greeting, handoff and 23-second rendezvous across moods.
+      const phase = seconds % 23
+      const local = phase < 5 ? phase : phase >= 10 && phase < 15 ? phase-10 : 0
+      const action = encounter(route,phase+(tempo-1)*Math.sin(Math.PI*local/5),subdued)
       for (const {card:obj,walk,gestures,role,row} of residents) {
         obj.position.z = role ? action.partner : action.z
-        const yaw = Math.atan2(camera.position.x-route.x,camera.position.z-obj.position.z)
+        const proximity = Math.max(0, 1-Math.hypot(player.x-route.x,player.z-obj.position.z)/2)
+        const side = player.x < route.x ? 1 : -1
+        const destination = route.x + side*proximity*.58
+        obj.position.x += (destination-obj.position.x)*(motion ? 1-Math.exp(-7*dt) : 1)
+        const yaw = Math.atan2(camera.position.x-obj.position.x,camera.position.z-obj.position.z)
         const facing = frameFor(yaw,action.direction*(role ? -1 : 1),action.step)
         const work = !action.walking && gestures?.image
         const backLeft = facing.row === 2 && facing.mirror

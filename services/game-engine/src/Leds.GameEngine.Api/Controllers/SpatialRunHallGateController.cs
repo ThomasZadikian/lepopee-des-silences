@@ -107,7 +107,7 @@ public sealed class SpatialRunHallGateController(SpatialRunStartup startup, ISpa
 
     private object GateView(SpatialHallGateView view) => new
     {
-        Stage = view.Stage.ToString(), view.Registry, view.Post, view.RunRevision, view.HasClearance,
+        Stage = view.Stage.ToString(), view.Registry, view.Post, view.RunRevision, view.HasClearance, view.Evidence,
         Threshold = layout.Hall.MainThreshold is { } site ? new SpatialHallGateSite("seuil-du-hall", site.Anchor, site.RangeInWorldUnits) : null,
     };
 

@@ -3,7 +3,10 @@ using Leds.GameEngine.Domain.Rooms;
 namespace Leds.GameEngine.Application.Runs.Spatial;
 
 /// <summary>A real traversal and its active room; never an owner-only demonstration session.</summary>
-public sealed record SpatialRunScope(Guid OwnerId, Guid RunId, Guid RoomId);
+public sealed record SpatialRunScope(Guid OwnerId, Guid RunId, Guid RoomId)
+{
+    public bool OrdinaryBattle { get; init; }
+}
 
 public interface ISpatialRunHallStore
 {

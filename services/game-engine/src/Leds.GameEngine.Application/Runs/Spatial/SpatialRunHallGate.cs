@@ -11,6 +11,7 @@ public sealed record SpatialHallGateSite(string SiteId, SpatialCell ApproachCell
 public sealed record SpatialHallGateView(SpatialHallGateStage Stage, SpatialHallGateSite Registry, SpatialHallGateSite Post,
     long RunRevision)
 {
+    public string? Evidence { get; init; }
     public bool HasClearance => Stage == SpatialHallGateStage.PassPresented;
 }
 public enum SpatialHallGateStatus
@@ -80,7 +81,7 @@ public sealed class SpatialRunHallGate(ISpatialRunCombatTransaction transactions
         if (!profile.Grid.HasLineOfSight(position.LastReachedCell, site.Anchor)) return new(SpatialHallGateStatus.Obscured);
 
         var stage = run.GetSpatialHallGateStage();
-        if (stage == SpatialHallGateStage.Uncommitted && order.Action == SpatialHallGateAction.Present)
+        if (stage == SpatialHallGateStage.Uncommitted && order.Action == SpatialHallGateAction.Present && run.HallPassEvidence() == null)
             return new(SpatialHallGateStatus.PassMissing, View(run, register, post));
         if ((order.Action == SpatialHallGateAction.Sign && stage != SpatialHallGateStage.Uncommitted)
             || (order.Action == SpatialHallGateAction.Present && stage == SpatialHallGateStage.PassPresented))
@@ -93,5 +94,5 @@ public sealed class SpatialRunHallGate(ISpatialRunCombatTransaction transactions
 
     private static SpatialHallGateView View(Run run, SpatialPreviewSite register, SpatialPreviewSite post) => new(
         run.GetSpatialHallGateStage(), new("registre-du-hall", register.Anchor, register.RangeInWorldUnits),
-        new("poste-du-seuil", post.Anchor, post.RangeInWorldUnits), run.Revision);
+        new("poste-du-seuil", post.Anchor, post.RangeInWorldUnits), run.Revision) { Evidence = run.HallPassEvidence() };
 }

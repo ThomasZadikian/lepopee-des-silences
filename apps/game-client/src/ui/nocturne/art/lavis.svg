@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 128" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="wash">
+   <stop stop-color="#635477" stop-opacity=".08"/><stop offset=".12" stop-color="#302443" stop-opacity=".88"/>
+   <stop offset=".35" stop-color="#100e20"/><stop offset=".76" stop-color="#191429"/>
+   <stop offset=".91" stop-color="#42324f" stop-opacity=".83"/><stop offset="1" stop-color="#685983" stop-opacity="0"/>
+  </linearGradient>
+  <path id="dry" d="M4 37 Q107 12 363 13 L288 17 419 16 621 24 541 24 628 32 565 30 635 40 579 37 620 43 638 52 598 50 631 57 622 62 636 70 602 69 623 77 591 76 617 84 553 82 621 92 586 93 615 99 485 95 566 102 Q324 94 26 116 L78 108 7 110 60 101 12 103 34 95 1 98 32 88 17 84 54 77 3 81 30 71 3 70 47 60 12 60 48 52 6 54 86 37 24 44 108 27Z"/>
+ </defs>
+ <g fill="url(#wash)">
+  <use href="#dry" opacity=".58" transform="translate(0 11) rotate(-1 320 60)"/>
+  <use href="#dry" opacity=".7" transform="translate(0 -8) rotate(1 320 60)"/>
+  <use href="#dry"/>
+ </g>
+ <g fill="none" stroke="#ad94c4" opacity=".22" stroke-linecap="round">
+  <path stroke-width="2" d="M44 38Q100 19 246 14M58 31L82 26M92 24L148 16M420 112L557 109M526 111L576 111M584 111L598 112"/>
+  <path d="M52 41Q133 15 299 14M103 18Q155 10 227 9M401 15L562 21M472 12L591 20M29 112L152 102M42 117L84 111M446 104L621 101"/>
+ </g>
+ <g fill="#ecc48e" opacity=".69">
+  <path d="M42 102Q164 93 348 101Q161 95 42 104M438 101L556 99 527 101Z"/>
+  <path d="M80 99l5-3 3 3-5 3ZM573 28l4-3 2 3-4 3Z"/>
+  <circle cx="64" cy="106" r="1.5"/><circle cx="55" cy="101" r=".8"/><circle cx="589" cy="30" r="1.1"/>
+ </g>
+</svg>

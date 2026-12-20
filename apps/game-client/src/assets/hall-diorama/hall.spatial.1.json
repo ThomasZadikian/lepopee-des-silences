@@ -7,6 +7,7 @@
     -10
   ],
   "cellSize": 0.25,
+  "worldScale": 1.5,
   "width": 96,
   "height": 80,
   "entry": [

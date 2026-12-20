@@ -8,6 +8,34 @@ Les anciennes sauvegardes à nœuds restent stockées, consultables par l’API 
 
 Le clic au sol demande un trajet vers une cellule. Le serveur vérifie la géométrie, la session et la révision, puis confirme la progression. Observer permet de sélectionner un repère. La consultation seule ne déclenche aucun combat. Les actions dépendent de la présence, de la portée, des choix déjà effectués et de la disponibilité de la session. Un affrontement ou un choix en cours doit être résolu avant de reprendre la marche.
 
+### Marche libre et patrouilles
+
+Le Hall et le Palier conservent leurs masques de 96 × 80 cellules et leurs coordonnées de sauvegarde. La propriété `worldScale` donne la distance de jeu par unité de décor. Les rectangles de référence mesurent 36 × 30 et 32 × 26,67 unités, avant retrait des zones bloquées. Une unité vaut deux pas. Le moteur divise la vitesse de base de trois unités par seconde par cette échelle. Courir multiplie la vitesse par 1,65 sans modifier le risque par mètre. Les diagonales comptent selon leur longueur.
+
+La session spatiale conserve le quota, le seuil courant, le nombre de rencontres engagées et la distance déjà acquise avant le trajet. Le serveur compte uniquement les cellules atteintes en cas d’arrêt ou de changement de cap. La graine détermine l’humeur. L’identifiant de salle et le numéro de la patrouille déterminent le tirage reproductible. Les plafonds sont de trois à cinq patrouilles dans le Hall et de deux à quatre au Palier.
+
+| Humeur | Intervalle en pas exposés |
+| --- | --- |
+| Ordinaire | 40–90 |
+| Hostile | 20–45 |
+| Assoupi | 60–110 |
+| Curieux | 30–65 |
+| Bienveillant | 60–100 |
+| Oublié | 25–90 |
+| Deuil | 40–80 |
+| Fête | 35–75 |
+| Mélancolique | 35–80 |
+
+L’entrée est protégée dans un rayon de 1,6 unité de décor. Les abords du marchand, du feu, du registre, du poste, de la porte, de la servante et du Veilleur sont protégés jusqu’à leur portée augmentée de 0,35 unité. Une zone protégée suspend le décompte. Attendre et tourner la caméra sont gratuits.
+
+Le serveur tronque le chemin sur la première cellule exposée atteignant le seuil. À l’arrivée, `ambush` impose la rencontre, y compris après reconnexion. La transaction d’ouverture consomme une seule patrouille et stabilise la position. La voie de combat ordinaire existante sélectionne le site côté serveur. Les reçus du Veilleur, des patrouilles et du duel restent distincts. Les objets excédentaires sont regroupés près du Veilleur dans le Hall et à l’entrée du Palier.
+
+### Autorisation du Hall
+
+Le registre reste disponible. La graine retient également deux pistes parmi l’aide à la servante, la découverte de deux repères et la victoire sur le Veilleur. Une preuve valide autorise une présentation directe au poste. Le joueur doit toujours franchir le seuil et affronter Him’Lit.
+
+Pour ajouter une salle, fournir sa géométrie versionnée, ses ancres, ses zones protégées, son quota, sa composition de combat au Catalogue et son lieu de récupération du butin. Tester la reprise pendant la marche, à l’interception et après le combat. Une nouvelle géométrie incompatible exige une stratégie de reprise.
+
 Les descriptions historiques des événements ci-dessous ne définissent plus le mode de déplacement.
 
 ## Île des développeurs

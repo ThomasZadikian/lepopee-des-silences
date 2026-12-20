@@ -105,6 +105,22 @@ public sealed class SpatialHallPreviewService(ISpatialHallPreviewStore store, IS
             var nextState = result.State;
             if (nextState.ActiveWalk is { Cells.Count: > MaxSavedPath })
                 return new(SpatialPreviewStatus.Unreachable);
+            if (current.Patrol is { Pending: true } && state.Project(now).HasArrived)
+                return new(SpatialPreviewStatus.Ok, Project(current, state, now));
+
+            if (nextState.Revision != state.Revision)
+            {
+                var patrol = current.Patrol?.Travelled(current.Walk, nextState.StableCell, profile);
+                if (nextState.ActiveWalk is { } planned)
+                {
+                    var stop = patrol?.StopAt(planned.Cells, profile) ?? -1;
+                    if (stop > 0) patrol = patrol! with { Pending = true };
+                    nextState = SpatialMovementState.Restore(profile.Grid, nextState.StableCell, profile.GeometryRevision,
+                        profile.CellSize, (order.Sprint ? Speed * 1.65 : Speed) / profile.WorldScale, nextState.Revision, order.RequestId,
+                        stop > 0 ? planned.Cells.Take(stop + 1).ToArray() : planned.Cells, now);
+                }
+                current = current with { Patrol = patrol };
+            }
             var view = Project(current, nextState, now);
             if (result.Result == SpatialMovementResult.ObsoleteStop)
                 return new(SpatialPreviewStatus.Ok, view);
@@ -226,7 +242,7 @@ public sealed class SpatialHallPreviewService(ISpatialHallPreviewStore store, IS
     private static SpatialMovementState Restore(SpatialPreviewSession current, SpatialPreviewLayout profile) =>
         current.Walk is { } walk
             ? SpatialMovementState.Restore(profile.Grid, current.StableCell, profile.GeometryRevision,
-                profile.CellSize, Speed, current.MovementRevision, walk.MovementId, walk.Path, walk.StartedAtUtc)
+                profile.CellSize, walk.Speed > 0 ? walk.Speed : Speed, current.MovementRevision, walk.MovementId, walk.Path, walk.StartedAtUtc)
             : SpatialMovementState.At(profile.Grid, current.StableCell, profile.GeometryRevision,
                 profile.CellSize, Speed, current.MovementRevision);
 
@@ -235,9 +251,10 @@ public sealed class SpatialHallPreviewService(ISpatialHallPreviewStore store, IS
     {
         var point = state.Project(now);
         var walk = state.ActiveWalk is { } active
-            ? new SpatialPreviewWalk(state.MovementId!.Value, active.StartsAtUtc, [..active.Cells]) : null;
+            ? new SpatialPreviewWalk(state.MovementId!.Value, active.StartsAtUtc, [..active.Cells], state.Speed) : null;
         return new(snapshot.RoomInstanceId, snapshot.LayoutKey, state.GeometryRevision, state.Revision,
             point.LastReachedCell, point.Column, point.Row, point.HasArrived, now, walk,
-            snapshot.BroochStage, snapshot.InteractionRevision);
+            snapshot.BroochStage, snapshot.InteractionRevision, point.HasArrived && snapshot.Patrol?.Pending == true,
+            snapshot.Patrol is { } p ? p.Limit - p.Used : null);
     }
 }

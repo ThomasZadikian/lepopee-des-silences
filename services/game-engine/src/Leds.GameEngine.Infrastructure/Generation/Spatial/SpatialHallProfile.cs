@@ -10,6 +10,7 @@ internal sealed record SpatialHallProfile(
     string Key, int GeometryRevision, double CellSize, double OriginX, double OriginZ,
     SpatialCell Entry, IReadOnlyDictionary<string, SpatialCell> Anchors, SpatialNavigationGrid Grid)
 {
+    public double WorldScale { get; init; } = 1;
     internal static SpatialHallProfile Load() => Load("InfiniteWay.HallSpatial.v1", "hall.spatial.1");
 
     internal static SpatialHallProfile Load(string resourceName, string expectedKey)
@@ -41,8 +42,11 @@ internal sealed record SpatialHallProfile(
 
         if (!grid.IsWalkable(entry) || anchors.Count == 0 || anchors.Values.Any(anchor => !grid.IsWalkable(anchor)))
             throw new InvalidDataException("The room must start on its walkable surface and expose valid anchors.");
+        var scale = root.GetProperty("worldScale").GetDouble();
+        if (!double.IsFinite(scale) || scale is < .5 or > 3)
+            throw new InvalidDataException("Invalid exploration scale.");
         return new(key, revision, size, origin[0], origin[1], entry,
-            new ReadOnlyDictionary<string, SpatialCell>(anchors), grid);
+            new ReadOnlyDictionary<string, SpatialCell>(anchors), grid) { WorldScale = scale };
     }
 
     private static SpatialNavigationGrid ReadMask(int width, int height, JsonElement rows)

@@ -1,6 +1,6 @@
 /* Painted surfaces stay independent of gameplay colours and the 3D canvas. */
 :root {
-  --iv-gouache:url('../../ui/nocturne/art/ink.png');
+  --iv-gouache:url('../../ui/nocturne/art/lavis.svg');
   --iv-edge:url('../../ui/nocturne/art/separator.svg');
   --iv-paper:#fff0d6;
   --iv-gold:#ffce86;
@@ -19,7 +19,7 @@ body :is(.threshold-title-rule,.rop-header,.account-section__heading,.team-hub__
   background-repeat:no-repeat;padding-bottom:16px;
 }
 body :is(.account-shell,.threshold-screen,.team-hub,.tutorial-page,.manif-page,.statuts-page,.account-page,.rop-screen,.merchant,.battle-journal,.damage-meter,.echo-panel,.run-talents,.npc-wrap,.jm-embedded,.session-menu__panel,.battle-verdict,.confirm-dialog,.turn-deck) :is(.es-btn,button:not(:disabled)):is(:focus-visible,:hover,[aria-selected=true],[aria-pressed=true]){
-  background-image:var(--iv-gouache);background-size:115% 205%;background-position:center;
+  background-image:var(--iv-gouache);background-size:119% 151%;background-position:center;
   text-shadow:0 1px 5px #090914;
 }
 body :is(.account-shell,.threshold-screen,.team-hub,.merchant,.rop-screen,.hall-preview,.echo-panel,.damage-meter,.turn-deck) :is(button,a):focus-visible{
@@ -27,7 +27,7 @@ body :is(.account-shell,.threshold-screen,.team-hub,.merchant,.rop-screen,.hall-
 }
 body :is(.threshold-screen,.account-shell,.account-page,.tutorial-page,.manif-page,.statuts-page,.team-hub) .es-btn,
 body .team-hub__tabs .team-hub__tab--active{
-  background:var(--iv-gouache) center/108% 210% no-repeat;
+  background:var(--iv-gouache) center/120% 152% no-repeat;
   color:var(--iv-gold);border-color:transparent;border-radius:0;min-height:44px
 }
 body :is(.merchant__right,.echo-panel,.damage-meter,.session-menu__panel,.npc-wrap,.jm-embedded,.confirm-dialog,.battle-journal){
@@ -38,6 +38,6 @@ body :is(.merchant__right,.echo-panel,.damage-meter,.session-menu__panel,.npc-wr
 }
 body .turn-deck .command-text,body .rop-screen .rop-header{font-family:Georgia,serif}
 @media(prefers-reduced-motion:no-preference){
-  body :is(.echo-panel,.nv-carnet,.nv-sheet,.hall-preview .spatial-surface>aside){animation:iv-appear 180ms ease-out}
+  body :is(.echo-panel,.hall-preview .spatial-surface>aside){animation:iv-appear 220ms cubic-bezier(.22,.7,.25,1)}
 }
-@keyframes iv-appear{from{opacity:.25}to{opacity:1}}
+@keyframes iv-appear{from{opacity:0;translate:0 7px}to{opacity:1;translate:0}}

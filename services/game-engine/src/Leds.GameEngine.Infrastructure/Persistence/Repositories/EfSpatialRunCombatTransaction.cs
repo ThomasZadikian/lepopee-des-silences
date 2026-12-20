@@ -53,7 +53,7 @@ public sealed class EfSpatialRunCombatTransaction(GameEngineDbContext db, IRunRe
                       AND r.exploration_mode = {(int)ExplorationMode.Spatial} AND r.mode = {nameof(RunMode.Normal)}
                       AND r.generator_version = {Room.InfiniteWayLayout}
                       AND (room.catalog_room_key = {Room.HallCatalogKey}
-                        OR ({narrative} AND room.catalog_room_key = {Room.PalierCatalogKey}))
+                        OR ({narrative || scope.OrdinaryBattle} AND room.catalog_room_key = {Room.PalierCatalogKey}))
                     FOR UPDATE OF r
                     """).ToListAsync(cancellationToken);
                 if (locked.Count == 0) return null;
@@ -61,7 +61,7 @@ public sealed class EfSpatialRunCombatTransaction(GameEngineDbContext db, IRunRe
                 var run = await runs.GetByIdAsync(new RunId(scope.RunId), cancellationToken);
                 if (run is null || run.Id.Value != scope.RunId || run.PlayerId != scope.OwnerId
                     || run.ExplorationMode != ExplorationMode.Spatial || run.Mode != RunMode.Normal
-                    || run.CurrentRoomId.Value != scope.RoomId || !(run.CurrentRoom.IsEntranceHall || (narrative && run.CurrentRoom.IsPalier)))
+                    || run.CurrentRoomId.Value != scope.RoomId || !(run.CurrentRoom.IsEntranceHall || ((narrative || scope.OrdinaryBattle) && run.CurrentRoom.IsPalier)))
                     return null;
 
                 // This boundary also reads snapshots while combat is active or the run is terminal.
@@ -74,6 +74,18 @@ public sealed class EfSpatialRunCombatTransaction(GameEngineDbContext db, IRunRe
                 else db.SpatialCombatWriteScope = scope;
                 callbackStarted = true;
                 var result = await action(run, snapshot, cancellationToken);
+                if (snapshot?.Patrol is { Pending: true } patrol && scope.OrdinaryBattle &&
+                    result is SpatialHallStartResult { Status: SpatialHallStartStatus.Started } && snapshot.Walk is { } walk)
+                {
+                    var settled = snapshot with { StableCell = walk.Path[^1], Walk = null,
+                        StorageRevision = snapshot.StorageRevision + 1, Patrol = patrol.Consumed(scope.RoomId) };
+                    var json = System.Text.Json.JsonSerializer.Serialize(settled, EfSpatialRunHallStore.SnapshotOptions);
+                    var changed = await db.SpatialRunHallSessions.Where(s => s.RunId == scope.RunId &&
+                        s.RoomInstanceId == scope.RoomId && s.StorageRevision == snapshot.StorageRevision)
+                        .ExecuteUpdateAsync(set => set.SetProperty(s => s.StorageRevision, settled.StorageRevision)
+                            .SetProperty(s => s.SnapshotJson, json), cancellationToken);
+                    if (changed != 1) throw new InvalidOperationException("La marche a changé pendant la rencontre.");
+                }
                 if (db.ChangeTracker.HasChanges())
                     await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);

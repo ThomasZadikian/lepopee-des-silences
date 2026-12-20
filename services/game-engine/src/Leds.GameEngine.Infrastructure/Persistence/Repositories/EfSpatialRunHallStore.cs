@@ -9,9 +9,9 @@ using NpgsqlTypes;
 
 namespace Leds.GameEngine.Infrastructure.Persistence.Repositories;
 
-public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunHallStore
+public sealed class EfSpatialRunHallStore(GameEngineDbContext db, SpatialPatrolFactory? factory = null) : ISpatialRunHallStore
 {
-    private static readonly JsonSerializerOptions SnapshotOptions = new(JsonSerializerDefaults.Web);
+    internal static readonly JsonSerializerOptions SnapshotOptions = new(JsonSerializerDefaults.Web);
 
     private const string AuthorityScope = """
         FROM runs AS r
@@ -83,7 +83,7 @@ public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunH
     public ISpatialHallPreviewStore For(SpatialRunScope scope, string catalogRoomKey = Room.HallCatalogKey)
     {
         ValidateScope(scope);
-        return new ScopedHallStore(db, scope, catalogRoomKey);
+        return new ScopedHallStore(db, scope, catalogRoomKey, factory ?? SpatialPatrol.Begin);
     }
 
     private static object[] RoomParameters(SpatialRunScope scope, string catalogRoomKey)
@@ -123,7 +123,7 @@ public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunH
         return snapshot;
     }
 
-    private sealed class ScopedHallStore(GameEngineDbContext db, SpatialRunScope scope, string catalogRoomKey) : ISpatialHallPreviewStore
+    private sealed class ScopedHallStore(GameEngineDbContext db, SpatialRunScope scope, string catalogRoomKey, SpatialPatrolFactory begin) : ISpatialHallPreviewStore
     {
         public async Task<SpatialPreviewSession?> ReadAsync(Guid ownerId, CancellationToken cancellationToken)
         {
@@ -132,7 +132,11 @@ public sealed class EfSpatialRunHallStore(GameEngineDbContext db) : ISpatialRunH
 
             var row = await db.SpatialRunHallSessions.FromSqlRaw(ReadSql, RoomParameters(scope, catalogRoomKey))
                 .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-            return DecodeSnapshot(scope, row);
+            var current = DecodeSnapshot(scope, row);
+            if (current is null || current.Patrol != null) return current;
+            var seed = await db.Runs.AsNoTracking().Where(r => r.Id == scope.RunId && r.PlayerId == scope.OwnerId)
+                .Select(r => r.Seed).SingleAsync(cancellationToken);
+            return current with { Patrol = begin(seed, scope.RoomId, catalogRoomKey == Room.PalierCatalogKey) };
         }
 
         public async Task<bool> TryCreateAsync(SpatialPreviewSession session, CancellationToken cancellationToken)

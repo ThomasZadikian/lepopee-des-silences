@@ -11,10 +11,11 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; approach: []; commit: [] }>();
 const title = computed(() => ({ register: 'Registre du Hall', post: 'Poste du seuil', threshold: 'Porte du Palier' })[props.site]);
-const action = computed(() => ({ register: 'Signer le registre', post: 'Présenter le laissez-passer', threshold: 'Affronter Him’Lit' })[props.site]);
+const action = computed(() => ({ register: 'Signer le registre', post: props.gate.evidence ? 'Faire valoir la preuve' : 'Présenter le laissez-passer', threshold: 'Affronter Him’Lit' })[props.site]);
 const allowed = computed(() => props.site === 'register' ? props.gate.stage === 'Uncommitted'
-  : props.site === 'post' ? props.gate.stage === 'PassSigned' : props.gate.hasClearance);
+  : props.site === 'post' ? (props.gate.stage === 'PassSigned' || !!props.gate.evidence) : props.gate.hasClearance);
 const instructions = computed(() => {
+  if (props.site === 'post' && props.gate.evidence) return props.gate.evidence + '. Le poste peut autoriser le passage.';
   if (props.site === 'register') return props.gate.stage === 'Uncommitted'
     ? 'Inscris ton groupe au registre pour recevoir un laissez-passer.' : 'Le registre a déjà été signé.';
   if (props.site === 'post') return props.gate.stage === 'Uncommitted' ? 'Le poste attend un laissez-passer signé au registre.'

@@ -57,3 +57,11 @@ Sources : [composant partagé](../../apps/game-client/src/features/dialogue/Pala
 Démarrer une partie normale, marcher puis revenir sur ses pas. Recharger et contrôler la position. Ouvrir puis fermer le carnet sans lancer de déplacement. Vérifier le refus d’une révision périmée, le verrouillage pendant un combat et la reprise au Palier après le passage du Hall. Vérifier qu’une ancienne URL de déplacement renvoie 404.
 
 Voir [le carnet](../../apps/game-client/src/ui/nocturne/SpatialCarnet.vue) et [la scène](../../apps/game-client/src/pages/HallSpatialPreviewPage.vue).
+
+## Exploration libre et lavis Nocturne
+
+Un clic au sol envoie le groupe vers une destination. Le maintien renouvelle le point sous le curseur. Le glisser reste réservé à la rotation et le pincement au zoom. Double clic ou Maj pour courir, flèches ou ZQSD / WASD pour marcher selon la caméra, E pour l’action contextuelle et Espace, Échap ou clic droit pour arrêter la marche. La caméra suit le groupe avec une marge de mouvement. Une rotation manuelle suspend le suivi automatique jusqu’au recentrage.
+
+Cliquer un élément du décor sélectionne le site et lance son approche. Le joueur confirme séparément tout achat, repos, choix ou duel. Observer regroupe les lieux par proximité et par fonction. Les caches apparaissent dans la liste à quatre unités de décor. Maintenir Tab fait apparaître les repères sans bloquer la navigation au clavier. L’objectif du passage localise le registre, le poste ou la porte pendant 3,2 secondes. Les autres objectifs ouvrent l’Atlas.
+
+Les lavis utilisent le fichier vectoriel partagé `lavis.svg`. Le milieu dense protège le contraste et les extrémités irrégulières s’effacent dans le décor. Les filets d’or restent secondaires. Les transitions du carnet et du panneau Observer agissent sur l’opacité et la translation sans modifier les dimensions du rendu 3D. Respecter la préférence de réduction des animations et préserver les zones de clic au clavier et au pointeur.

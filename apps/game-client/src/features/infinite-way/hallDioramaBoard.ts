@@ -1,3 +1,4 @@
+import { roomProps } from './spatial/roomProps';
 import type { HallSpatialPose } from './spatial/hallSpatialParty';
 import type { HallSpatialPoint } from './spatial/hallSpatialNavigation';
 import type { HallBroochPlace } from './spatial/hallSpatialBrooch';
@@ -41,7 +42,7 @@ export type DioramaProjection = {
   spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection }; spatialGate?: Record<string, Projection>; spatialTray?: { id: string; screen: Projection }; spatialCaches?: Record<string, Projection>; spatialEcho?: Record<string, Projection> };
 export type HallSpatialPreview = Readonly<{
   frame(dt: number, motion: boolean): readonly HallSpatialPose[];
-  onGround(point: HallSpatialPoint): void;
+  onGround(point: HallSpatialPoint, sprint?: boolean): void;
   destination(): HallSpatialPoint | undefined;
   interests?: Readonly<Record<HallBroochPlace, HallSpatialPoint>>;
 }>;
@@ -92,6 +93,7 @@ export function createHallDioramaBoard(
   const orbitKey = `${nocturne ? 'nocturne' : 'classic'}:${roomId}`;
   const camera = createHallDioramaCamera(1, widePreset);
   const gameplay = new Group();
+  const props = roomProps(gameplay,HALL_DIORAMA.floorY);
   let artReady = !!palierArt, atlasReady = false, presented = false;
   const hallArt = palierArt ? undefined
     : createHallDioramaArt(() => { artReady = true; redraw(); }, EXPLORATION_ROOM_FOOTPRINT, queueArtFailure);
@@ -139,9 +141,11 @@ export function createHallDioramaBoard(
 
   const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(orbitKey) ?? widePreset) };
   const orbit: HallDioramaCameraOrbit = { ...goal };
+  let manualCamera = false;
   let followBlend = orbit.mode === 'follow' ? 1 : 0;
   const life = createPalaceLayer(scene, !!palierArt, HALL_DIORAMA.floorY, redraw);
   const start = profile.entry;
+  const focus = { x: start.x, z: start.z };
   const player = { x: start.x, z: start.z, heading: Math.PI };
   let state: DioramaState | undefined;
   let frame = 0, prev = 0, time = 0, active = true;
@@ -368,7 +372,11 @@ export function createHallDioramaBoard(
     orbit.pitch = MathUtils.lerp(orbit.pitch, goal.pitch, blend);
     orbit.zoom = MathUtils.lerp(orbit.zoom, goal.zoom, blend);
     followBlend = MathUtils.lerp(followBlend, goal.mode === 'follow' ? 1 : 0, blend);
-    placeHallDioramaCamera(camera, orbit, player, followBlend, panoramic);
+    for (const axis of ['x','z'] as const) {
+      const delta = player[axis]-focus[axis];
+      focus[axis] += (delta - MathUtils.clamp(delta,-.42,.42))*blend;
+    }
+    placeHallDioramaCamera(camera, orbit, focus, followBlend, panoramic);
     life.draw(camera, dt, player, state.motion);
     const horizon = horizonFrame(orbit.yaw, orbit.pitch, orbit.zoom);
     const alpha = horizon.opacity.toFixed(3);
@@ -501,6 +509,7 @@ export function createHallDioramaBoard(
     remember();
   }
   const detachInput = orbitGesture(surface, (dx, dy) => {
+    manualCamera = true;
     goal.yaw -= dx * .009;
     goal.pitch = MathUtils.clamp(goal.pitch + dy * .006, .10, 1.21);
     remember();
@@ -508,7 +517,34 @@ export function createHallDioramaBoard(
   const groundRay = new Raycaster();
   const floorPlane = new Plane(new Vector3(0, 1, 0), -HALL_DIORAMA.floorY);
   const pointer = new Vector2(), groundPoint = new Vector3();
+  let held: ReturnType<typeof setInterval> | undefined;
+  let down: PointerEvent | undefined;
+  let lastHold = -Infinity;
+  function releaseFloor() {
+    clearInterval(held);
+    down = undefined;
+  }
+  function holdFloor(event: PointerEvent) {
+    releaseFloor();
+    lastHold = -Infinity;
+    if (!event.isPrimary || event.button !== 0 || event.target !== renderer.domElement) return;
+    down = event;
+    held = setInterval(()=>{
+      if (!down || document.hidden || !active || document.querySelector('dialog[open]')) return releaseFloor();
+      lastHold = performance.now();
+      groundClick(event);
+    },350);
+  }
+  function cancelDrag(event: PointerEvent) {
+    if (down && Math.hypot(event.clientX-down.clientX,event.clientY-down.clientY)>=6) releaseFloor();
+  }
+  surface.addEventListener('pointerdown',holdFloor);
+  window.addEventListener('pointermove',cancelDrag);
+  window.addEventListener('pointerup',releaseFloor);
+  window.addEventListener('pointercancel',releaseFloor);
+  window.addEventListener('blur',releaseFloor);
   function groundClick(event: MouseEvent) {
+    if (event.type==='click' && performance.now()-lastHold < 400) return;
     // orbitGesture cancels the trailing click after dragging or pinching.
     if (!presented || event.defaultPrevented || event.button !== 0
       || event.target !== renderer.domElement) return;
@@ -517,7 +553,9 @@ export function createHallDioramaBoard(
     pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
     groundRay.setFromCamera(pointer, camera);
     if (groundRay.ray.intersectPlane(floorPlane, groundPoint)) {
-      spatialPreview.onGround({ x: groundPoint.x, z: groundPoint.z });
+      const point = { x: groundPoint.x, z: groundPoint.z };
+      if (event.detail > 1 || event.shiftKey) spatialPreview.onGround(point, true);
+      else spatialPreview.onGround(point);
     }
   }
   surface.addEventListener('click', groundClick);
@@ -538,9 +576,12 @@ export function createHallDioramaBoard(
   return {
     zoomBy,
     redraw,
-    turn(direction: number) { goal.yaw += direction * Math.PI / 8; remember(); },
-    preset(name: CameraPreset) { Object.assign(goal, name === 'wide' ? widePreset : hallOrbitPresets.follow); remember(); },
+    yaw: () => orbit.yaw,
+    follow() { if (!manualCamera) { goal.mode = 'follow'; remember(); } },
+    turn(direction: number) { manualCamera = true; goal.yaw += direction * Math.PI / 8; remember(); },
+    preset(name: CameraPreset) { manualCamera = name === "wide"; Object.assign(goal, name === 'wide' ? widePreset : hallOrbitPresets.follow); remember(); },
     update(next: DioramaState) {
+      props.update(next.spatialGate,next.spatialEcho);
       life.update(next.ambience, [merchantAnchor, restAnchor, ...spatialPalaceReservations(next)]);
       state = next;
       if (interestArt) {
@@ -572,11 +613,18 @@ export function createHallDioramaBoard(
       surface.style.removeProperty('--echo-x');
       surface.style.removeProperty('--echo-opacity');
       detachInput();
+      releaseFloor();
+      surface.removeEventListener('pointerdown',holdFloor);
+      window.removeEventListener('pointermove',cancelDrag);
+      window.removeEventListener('pointerup',releaseFloor);
+      window.removeEventListener('pointercancel',releaseFloor);
+      window.removeEventListener('blur',releaseFloor);
       surface.removeEventListener('click', groundClick);
       observer.disconnect();
       document.removeEventListener('visibilitychange', redraw);
       renderer.domElement.removeEventListener('webglcontextlost', lose);
       life.dispose();
+      props.dispose();
       servant?.dispose();
       consoleArt?.geometry.dispose();
       consoleArt?.material.dispose();

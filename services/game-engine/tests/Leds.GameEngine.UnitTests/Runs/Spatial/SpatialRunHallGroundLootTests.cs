@@ -180,7 +180,7 @@ public sealed class SpatialRunHallGroundLootTests
 
         public async Task<T?> ExecuteAsync<T>(SpatialRunScope scope,
             Func<Run, SpatialPreviewSession?, CancellationToken, Task<T>> action, CancellationToken ct) where T : class =>
-            scope == Scope ? await action(Run, Position, ct) : null;
+            scope == (Scope with { OrdinaryBattle = true }) ? await action(Run, Position, ct) : null;
     }
 
     private sealed class FixedClock : TimeProvider

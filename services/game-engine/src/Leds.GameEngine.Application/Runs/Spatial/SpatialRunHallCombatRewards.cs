@@ -23,13 +23,14 @@ public sealed record SpatialHallRewardClaimView(RunDto Run, Guid OfferId, Guid C
 public sealed class SpatialRunHallCombatRewards(ISpatialRunCombatTransaction transactions,
     IRewardOfferRepository rewards, IRunRepository runs, ICatalogContentGateway catalog)
 {
-    private static readonly Leds.GameEngine.Domain.Nodes.NodeId Site = SpatialRunHallCombatStart.WatcherSiteId;
+
     private sealed record PendingReading(RewardOfferDto? Offer);
 
     public async Task<RewardOfferDto?> ReadPendingAsync(SpatialRunScope scope, CancellationToken ct)
     {
-        var reading = await transactions.ExecuteAsync(scope, async (run, _, token) =>
+        var reading = await transactions.ExecuteAsync(scope with { OrdinaryBattle = true }, async (run, _, token) =>
         {
+            var Site = SpatialPatrol.Resolve(run);
             if (run.Status != RunStatus.Active || run.GetSpatialHallReward(Site) is not { } id
                 || run.PendingRewardOfferId != id)
                 return new PendingReading(null);
@@ -41,8 +42,9 @@ public sealed class SpatialRunHallCombatRewards(ISpatialRunCombatTransaction tra
     }
 
     public Task<SpatialHallRewardClaimView?> ClaimAsync(SpatialRunScope scope, SpatialHallRewardOrder order, CancellationToken ct) =>
-        transactions.ExecuteAsync<SpatialHallRewardClaimView>(scope, async (run, _, token) =>
+        transactions.ExecuteAsync<SpatialHallRewardClaimView>(scope with { OrdinaryBattle = true }, async (run, _, token) =>
         {
+            var Site = SpatialPatrol.Resolve(run, order.CombatId);
             var start = run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, Site);
             if (start?.CombatId.Value != order.CombatId || run.GetSpatialHallReward(Site)?.Value != order.OfferId
                 || run.GetSpatialHallEncounterState(run.CurrentRoomId, Site) != SpatialHallEncounterState.Won)
@@ -72,7 +74,7 @@ public sealed class SpatialRunHallCombatRewards(ISpatialRunCombatTransaction tra
             var choice = offer.Choices.SingleOrDefault(candidate => candidate.Id.Value == order.ChoiceId);
             if (choice is null || choice.PalaceShardCost != 0
                 || choice.RewardType is not (RewardType.TemporaryItem or RewardType.Decline))
-                throw new ConflictException("Ce choix n'est pas proposé par le Veilleur.");
+                throw new ConflictException("Ce choix n'est pas proposé après ce combat.");
 
             CatalogItemDefinitionSnapshot? definition = null;
             if (choice.RewardType == RewardType.TemporaryItem)

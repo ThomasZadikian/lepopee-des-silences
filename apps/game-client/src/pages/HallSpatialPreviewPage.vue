@@ -9,6 +9,7 @@ import {
 import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
 import { PALIER_ROOM_KEY } from '../features/infinite-way/palierRoomKey';
 import { roomVisualProfile } from '../features/infinite-way/roomVisualProfile';
+import { keyboardStep, createFormation } from '../features/infinite-way/spatial/explorationControls';
 import { createHallSpatialParty } from '../features/infinite-way/spatial/hallSpatialParty';
 import {
   findHallSpatialPath, HALL_SPATIAL_DESTINATIONS, HALL_SPATIAL_ENTRY, type HallSpatialPoint,
@@ -131,7 +132,7 @@ const gateInRange = computed(() => {
   const at = pointForHallSpatialCell(snapshot.lastReachedCell);
   return Math.hypot(at.x - target.approach.x, at.z - target.approach.z) <= target.range;
 });
-const gateObjective = computed(() => gate.value?.stage === 'Uncommitted' ? 'Signer le registre'
+const gateObjective = computed(() => gate.value?.evidence ? 'Porter la preuve au poste' : gate.value?.stage === 'Uncommitted' ? 'Signer le registre'
   : gate.value?.stage === 'PassSigned' ? 'Présenter le laissez-passer au poste'
   : 'Rejoindre la porte du Palier');
 const showingHall = computed(() => !combatVisible.value && !rewardVisible.value && !runEnded.value && !duelPhase.value);
@@ -274,7 +275,8 @@ function isCacheInRange(site: HallSpatialCache | undefined) {
   return Math.hypot(at.x - point.x, at.z - point.z) <= site.range;
 }
 const cacheInRange = computed(() => isCacheInRange(cache.value));
-const canOrder = computed(() => showingHall.value && ready.value && !restFilm.value && !trayDialog.value && !groundSwap.value && !cacheFilm.value && !palaceOpened.value && !merchantOpen.value && !merchantLocked.value
+const intercepting = ref(false);
+const canOrder = computed(() => !intercepting.value && showingHall.value && ready.value && !restFilm.value && !trayDialog.value && !groundSwap.value && !cacheFilm.value && !palaceOpened.value && !merchantOpen.value && !merchantLocked.value
   && (!connected || (!!projection.value && !pending.value && !mustReload.value)));
 const localBrooch = ref<HallBroochStage>('unoffered');
 const broochPlace = ref<HallBroochPlace>();
@@ -338,7 +340,29 @@ function checkArrivalForReducedMotion() {
     const previous = path[index]!;
     return sum + Math.hypot(point.x - previous.x, point.z - previous.z);
   }, 0);
-  arrivalCheck = setTimeout(() => { void refreshPilot(); }, Math.max(150, (length / 3 - elapsedSeconds) * 1000 + 100));
+  arrivalCheck = setTimeout(() => { void refreshPilot(); }, Math.max(150, (length / (projection.value.walk?.speed || 3) - elapsedSeconds) * 1000 + 100));
+}
+
+async function intercept(view: HallSpatialPreviewView) {
+  if (!server || closed) return;
+  intercepting.value = true;
+  try {
+    await nextTick();
+    for (const modal of document.querySelectorAll<HTMLDialogElement>('.hall-preview dialog[open]')) modal.close();
+    if (!motionQuery?.matches) await new Promise(resolve => setTimeout(resolve, 980));
+    if (closed) return;
+    const run = await server.readRun();
+    if (closed || run.roomId !== view.roomInstanceId) return;
+    if (run.run.activeCombatId || run.run.pendingRewardOfferId) {
+      const resumed = await readResumableBattle(run);
+      if (resumed && !closed) await enterBattle(resumed, undefined, true);
+    } else {
+      const fight = await server.startBattle(view, crypto.randomUUID());
+      if (!closed) await enterBattle(fight.view, fight.events);
+    }
+  } catch (error) {
+    if (!closed) { mustReload.value = true; message.value = explainRequest(error); }
+  } finally { intercepting.value = false; }
 }
 
 function acceptProjection(view: HallSpatialPreviewView, label = '', stopped = false) {
@@ -353,11 +377,12 @@ function acceptProjection(view: HallSpatialPreviewView, label = '', stopped = fa
     const last = projection.value.walk.path.findIndex(cell =>
       cell.column === view.lastReachedCell.column && cell.row === view.lastReachedCell.row);
     if (last >= 0) previewParty.restore(hallSpatialPlayback(projection.value, geometry).path.slice(0, last + 1), Infinity);
-    else previewParty.restore(playback.path, playback.elapsedSeconds);
+    else previewParty.restore(playback.path, playback.elapsedSeconds, view.walk?.speed);
   } else {
-    previewParty.restore(playback.path, playback.elapsedSeconds);
+    previewParty.restore(playback.path, playback.elapsedSeconds, view.walk?.speed);
   }
   projection.value = view;
+  if (realRun && view.ambush && !intercepting.value) void intercept(view);
   mustReload.value = false;
   position.value = previewParty.position();
   activeLabel.value = label;
@@ -509,7 +534,7 @@ async function commitTray(id: string) {
 }
 
 async function readGroundLoot(roomId: string) {
-  if (!realRun || !server || onPalier) return;
+  if (!realRun || !server) return;
   try {
     const view = await server.readGroundLoot(roomId);
     if (!closed && projection.value?.roomInstanceId === roomId
@@ -905,6 +930,7 @@ async function inspectPalace() {
       const confirmed = await server.discoverPalace(movement, fetched, site.landmark, crypto.randomUUID());
       if (closed) return;
       showPalace(confirmed, movement.roomInstanceId);
+      if (gate.value) void readGate(movement.roomInstanceId);
     }
     reopen = true;
   } catch (error) {
@@ -987,7 +1013,7 @@ async function commitGate() {
   const movement = projection.value, current = gate.value, site = gateSelected.value;
   if (!server || !movement || !current || !site || !gateInRange.value || !canOrder.value || closed) return;
   if ((site === 'register' && current.stage !== 'Uncommitted')
-    || (site === 'post' && current.stage !== 'PassSigned') || (site === 'threshold' && !current.hasClearance)) return;
+    || (site === 'post' && !current.evidence && current.stage !== 'PassSigned') || (site === 'threshold' && !current.hasClearance)) return;
   pending.value = true;
   gateError.value = undefined;
   try {
@@ -998,6 +1024,7 @@ async function commitGate() {
       const accepted = await server.actGate(movement, current, site === 'register' ? 'Sign' : 'Present', crypto.randomUUID());
       if (!closed) {
         gate.value = accepted;
+        gateSelected.value = undefined;
         adoptRun();
         message.value = site === 'register' ? 'Laissez-passer obtenu. Présente-le au poste du seuil.' : 'Laissez-passer accepté. Rejoins la porte du Palier.';
         applyMotion();
@@ -1255,7 +1282,7 @@ async function restoreRunView() {
     adoptRun();
   }
   if (info.run.activeCombatId || info.run.pendingRewardOfferId) {
-    if (onPalier) throw new Error('Une interaction doit se terminer avant de reprendre cette traversée du Palier.');
+
     const battle = await readResumableBattle(info);
     if (!battle) throw new Error('Le moteur n’a pas retrouvé le combat de cette traversée.');
     if (!closed) await enterBattle(battle, undefined, true);
@@ -1274,6 +1301,7 @@ async function restoreRunView() {
     applyMotion();
     void readPalace(view.roomInstanceId);
     if (!onPalier) void readHallInterests(view.roomInstanceId);
+    else if (info.run.currentRoom?.groundItems?.length) void readGroundLoot(info.roomId);
   }
 }
 
@@ -1347,11 +1375,15 @@ async function returnToHall() {
   combatVisible.value = rewardVisible.value = false;
   reward.value = undefined;
   acceptProjection(view);
-  message.value = 'Retour au Hall à la position du combat.';
+  message.value = onPalier ? 'Retour au Palier à la position du combat.' : 'Retour au Hall à la position du combat.';
   await nextTick();
   applyMotion();
   void readPalace(info.roomId);
-  void readHallInterests(info.roomId);
+  if (!onPalier) void readHallInterests(info.roomId);
+  else {
+    void readGroundLoot(info.roomId);
+    if (!board) await mountDiorama();
+  }
 }
 
 async function finishCombat() {
@@ -1406,7 +1438,7 @@ async function sendPilotOrder(intent: HallSpatialIntent, label = '') {
     const view = await server.command(prior, crypto.randomUUID(), intent);
     if (closed) return;
     acceptProjection(view, label, !!intent.stopMovementId);
-    if (walking.value && !motionQuery?.matches) board?.preset('follow');
+    if (walking.value && !motionQuery?.matches) board?.follow?.();
   } catch (error) {
     if (closed) return;
     if (error instanceof HttpError && error.status === 422) {
@@ -1429,7 +1461,12 @@ async function sendPilotOrder(intent: HallSpatialIntent, label = '') {
       }
     }
     message.value = explainRequest(error);
-  } finally { pending.value = false; }
+  } finally {
+    pending.value = false;
+    const target = queuedSprint;
+    queuedSprint = undefined;
+    if(target && !closed && walking.value && canOrder.value) go(target,'',true);
+  }
 }
 
 function selectInterest(place: HallBroochPlace) {
@@ -1483,6 +1520,7 @@ async function actOnBrooch(action: HallBroochAction) {
   } finally { pending.value = false; }
 }
 
+const arrange = createFormation();
 function frame(dt: number, motion: boolean) {
   // For reduced motion the connected view holds still until a new
   // authoritative projection, rather than jumping ahead of the server.
@@ -1491,6 +1529,7 @@ function frame(dt: number, motion: boolean) {
     const { x, z } = poses[0];
     if (Math.hypot(position.value.x - x, position.value.z - z) >= .25) position.value = { x, z };
   }
+  if (realRun && geometry && (motion || !walking.value)) return arrange(poses, motion ? dt : 1, p => !!targetHallSpatialCell(p, geometry));
   return connected && !motion ? poses.map(pose => ({ ...pose, walking: false })) : poses;
 }
 
@@ -1517,11 +1556,11 @@ function applyMotion() {
   checkArrivalForReducedMotion();
 }
 watch([trayCue, spatialLandmarks], applyMotion);
-function go(point: HallSpatialPoint, label = '') {
+function go(point: HallSpatialPoint, label = '', sprint = false) {
   if (!canOrder.value) return;
   if (connected) {
     const target = geometry && targetHallSpatialCell(point, geometry);
-    if (target) void sendPilotOrder({ target }, label);
+    if (target) void sendPilotOrder({ target, ...(sprint ? { sprint } : {}) }, label);
     else message.value = 'Ce point est hors du sol praticable. Essaie un endroit dégagé.';
     return;
   }
@@ -1560,19 +1599,40 @@ function stop() {
   message.value = 'Le groupe s’arrête.';
   board?.redraw();
 }
+const observing = ref(false);
+let lastStep = -Infinity;
+let queuedSprint: HallSpatialPoint | undefined;
+function clickFloor(point:HallSpatialPoint,sprint=false) {
+  if (pending.value && sprint && walking.value === false && !focusedSite.value && hudVisible.value) {
+    queuedSprint = point;
+    return;
+  }
+  go(point,'',sprint);
+}
+function release(event: KeyboardEvent) { if (event.key === 'Tab') observing.value = false; }
 function key(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
+  if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || !hudVisible.value
+    || document.querySelector('dialog[open]') || (event.target instanceof HTMLElement &&
+    event.target.closest('input,textarea,select,[contenteditable=true]'))) return;
+  if (event.key === 'Tab') { observing.value = true; return; }
+  if (event.key === 'Escape' || event.code === 'Space') {
+    if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
     if (walking.value) { stop(); event.preventDefault(); }
     return;
   }
-  if (event.target !== surface.value) return;
-  const shift = {
-    ArrowLeft: [-.75, 0], ArrowRight: [.75, 0], ArrowUp: [0, -.75], ArrowDown: [0, .75],
-  }[event.key];
-  if (!shift) return;
+  if (event.key.toLowerCase()==='e' && contextual.value && !event.repeat) {
+    event.preventDefault();
+    inspectHud(contextual.value.id);
+    return;
+  }
+  const step = keyboardStep(event.key,board?.yaw?.() ?? 0);
+  if (!step) return;
   event.preventDefault();
+  if (!canOrder.value || event.repeat && performance.now()-lastStep < 175) return;
+  lastStep = performance.now();
   const from = previewParty.position();
-  go({ x: from.x + shift[0]!, z: from.z + shift[1]! });
+  const stride = event.repeat ? 1.35 : .75;
+  go({ x: from.x + step.x*stride, z: from.z + step.z*stride }, '', event.shiftKey);
 }
 
 function showUnavailable() {
@@ -1609,7 +1669,7 @@ async function mountDiorama() {
         palaceProjection.value = result.spatialEcho;
       }, showUnavailable, true, palierArt,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
-      profile, { frame, onGround: go, destination: () => destination, interests: realRun ? undefined : interests },
+      profile, { frame, onGround: clickFloor, destination: () => destination, interests: realRun ? undefined : interests },
     );
     applyMotion();
   } catch {
@@ -1619,6 +1679,8 @@ async function mountDiorama() {
 }
 
 onMounted(() => {
+  window.addEventListener('keydown', key);
+  window.addEventListener('keyup', release);
   if (!onPalier) void mountDiorama();
   motionQuery?.addEventListener('change', applyMotion);
   if (connected) {
@@ -1628,6 +1690,9 @@ onMounted(() => {
   }
 });
 onUnmounted(() => {
+  window.removeEventListener('keydown', key);
+  window.removeEventListener('keyup', release);
+  clearTimeout(guideTimer);
   closed = true;
   clearTimeout(arrivalCheck);
   document.removeEventListener('visibilitychange', restoreVisibility);
@@ -1641,28 +1706,30 @@ const heroes = computed(() => (actualRun.value?.party ?? []).map(member => ({
   level: member.combatLevel, id: member.id, name: member.displayName, face: heroPortraitForDefinition(member.definitionKey)?.face ?? '',
   hp: member.currentVitality, maxHp: member.maxVitality, mp: member.mana, maxMp: member.maxMana ?? 0,
 })));
-type HudPlace = { id: string; label: string; near: boolean; show: () => void };
+type HudPlace = { group:string; approach?:()=>void; id: string; label: string; near: boolean; show: () => void };
 const publicPlaces = computed(() => {
   const places: HudPlace[] = [];
-  function add(id:string, label:string, near:boolean, show:()=>void) { places.push({id,label,near,show}); }
-  if (merchant.value) add('shop','Le Comptoir',merchantAtSite.value,selectMerchant);
-  if (tray.value) add('tray',tray.value.encounter.title,trayInRange.value,selectTray);
-  if (ground.value?.items.length) add('loot','Butin du Veilleur',groundInRange.value,selectGroundLoot);
-  if (encounter.value) add('watcher',encounter.value.displayName,encounterInRange.value,selectEncounter);
-  if (rest.value) add('camp',rest.value.used?'Braises':'Feu de camp',restInRange.value,selectRest);
+  function add(id:string, label:string, near:boolean, show:()=>void, approach?:()=>void, group='Trajets') {
+    places.push({id,label,near,show,approach,group:near?'À proximité':group});
+  }
+  if (merchant.value) add('shop','Le Comptoir',merchantAtSite.value,selectMerchant,approachMerchant,'Services');
+  if (tray.value) add('tray',tray.value.encounter.title,trayInRange.value,selectTray,()=>trayPoint.value && go(trayPoint.value,'Le plateau fêlé'),'Rencontres');
+  if (ground.value?.items.length) add('loot','Butin au sol',groundInRange.value,selectGroundLoot,undefined,'Découvertes');
+  if (encounter.value) add('watcher',encounter.value.displayName,encounterInRange.value,selectEncounter,approachEncounter,'Dangers');
+  if (rest.value) add('camp',rest.value.used?'Braises':'Feu de camp',restInRange.value,selectRest,approachRest,'Services');
   for(const [index,site] of availableCaches.value.entries())
-    add(site.anchorId,'Cache d’éclats '+(index+1),isCacheInRange(site),()=>selectCache(site.anchorId));
+    if (knownCache(site.cell)) add(site.anchorId,'Cache d’éclats '+(index+1),isCacheInRange(site),()=>selectCache(site.anchorId),approachCache,'Découvertes');
   for(const {id,site} of palaceSites.value)
-    add(id,palaceLandmarkLabels[id],atPalaceSite(site),()=>selectPalace(id));
+    add(id,palaceLandmarkLabels[id],atPalaceSite(site),()=>selectPalace(id),approachPalace,'Échos');
   for(const site of gatePoints.value){
     const at = projection.value?.hasArrived ? pointForHallSpatialCell(projection.value.lastReachedCell) : undefined;
-    add(site.id,site.name,!!at && Math.hypot(at.x-site.approach.x, at.z-site.approach.z)<=site.range,()=>selectGate(site.id));
+    add(site.id,site.name,!!at && Math.hypot(at.x-site.approach.x, at.z-site.approach.z)<=site.range,()=>selectGate(site.id),approachGate,'Passage');
   }
   for(const spot of movementSpots.value) add(spot.id,spot.label,false,()=>go(spot.point,spot.label));
   add('entry','Revenir à l’entrée',false,()=>go(entry,'Entrée'));
   return places;
 });
-const hudVisible = computed(()=>showingHall.value && !restFilm.value && !trayDialog.value && !groundSwap.value
+const hudVisible = computed(()=>!intercepting.value && showingHall.value && !restFilm.value && !trayDialog.value && !groundSwap.value
   && !cacheFilm.value && !merchantOpen.value && !palaceOpened.value);
 const focusedSite = computed(()=>merchantSelected.value || traySelected.value || groundSelected.value || encounterSelected.value
   || restSelected.value || gateSelected.value || cacheSelected.value || palaceSelected.value);
@@ -1673,6 +1740,16 @@ const contextual = computed(()=>{
   const site = publicPlaces.value.find(p=>p.near);
   return site ? {id:site.id,label:site.label} : undefined;
 });
+function knownCache(cell:{column:number;row:number}) {
+  const point = pointForHallSpatialCell(cell);
+  return Math.hypot(position.value.x-point.x,position.value.z-point.z) <= 4;
+}
+function approachSite(id:string) {
+  const place = publicPlaces.value.find(p=>p.id===id);
+  if (!place || !canOrder.value) return;
+  place.show();
+  if (!place.near) place.approach?.();
+}
 function inspectHud(id:string){
   if (id==='sync') { void refreshPilot(); return; }
   if (id==='stop') { stop(); return; }
@@ -1682,7 +1759,18 @@ function reloadAfterLoadout(){
   mustReload.value = true;
   void refreshPilot();
 }
+let guideTimer: ReturnType<typeof setTimeout>;
+const guided = ref('');
 function openHud(key:string){
+  if (key==='locate' && gate.value && !mood.value?.nextStep && !unavailable.value) {
+    guided.value = gate.value.hasClearance ? 'threshold' :
+      gate.value.evidence || gate.value.stage==='PassSigned' ? 'post' : 'register';
+    board?.preset('wide');
+    clearTimeout(guideTimer);
+    guideTimer = setTimeout(()=>{ guided.value=''; }, 3200);
+    return;
+  }
+  if(key==='locate') key='atlas';
   if(key==='echo' && palace.value && !palaceBlocked.value) palaceEcho.value?.open();
   else carnet.value?.open(key==='echo'?'atlas':key);
 }
@@ -1691,11 +1779,15 @@ function openHud(key:string){
 <template>
   <main class="hall-preview" :class="{ 'nocturne-ui': realRun }" :data-exploration-mode="realRun ? 'spatial-run' : connected ? 'connected-preview' : 'local-preview'"
     :data-spatial-run-id="actualRun?.id" :data-spatial-room="realRun ? roomKey : undefined">
+    <div v-if="intercepting" class="patrol-curtain" role="alert">
+      <span>{{ onPalier ? 'Des pages frémissent…' : 'Des pas résonnent…' }}</span>
+      <strong>Une patrouille approche</strong>
+    </div>
     <template v-if="actualRun && realRun">
       <NvHud v-show="hudVisible" :heroes="heroes" :room="onPalier ? 'Le Palier' : 'Le Hall'"
         :echo-disabled="palaceBlocked || (!!mood && !palace)" :mood="mood ? mood.name + ' · ' + mood.intensity : 'Le Palais'" :shards="shards"
         :quest="onPalier ? 'Le Palier' : 'Le grand escalier'" :goal="objective"
-        :places="publicPlaces" :action="contextual" :busy="pending" @inspect="inspectHud" @act="inspectHud"
+        :quiet="projection?.patrolsRemaining === 0" :places="publicPlaces" :action="contextual" :busy="pending" @inspect="inspectHud" @act="inspectHud"
         @open="openHud" @hero="id => carnet?.open('party',id)" />
       <SpatialCarnet v-if="hudVisible" ref="carnet" @changed="reloadAfterLoadout" :info="actualRun" :facts="facts" :mood="mood" :objective="objective"/>
     </template>
@@ -1709,7 +1801,7 @@ function openHud(key:string){
       <p v-else-if="!realRun">Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
     </header>
     <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen" ref="surface" class="spatial-surface" :data-renderer="unavailable ? 'accessible' : ready ? 'diorama' : 'loading'" :class="{ 'nv-focused': realRun && focusedSite }" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
-      @keydown="key">
+      :data-observe="observing" @contextmenu.prevent="stop">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'La salle se dessine…' }}</p>
       <p v-if="realRun && unavailable" class="spatial-cover">Scène 3D indisponible. Utilisez Observer pour choisir un repère ou les flèches pour marcher.</p>
@@ -1730,7 +1822,7 @@ function openHud(key:string){
         <button v-if="encounterProjection?.id === encounter.id" type="button" class="spatial-interest-marker spatial-threat-marker" data-orbit-controls
           :data-map-encounter="encounter.id" :aria-label="`Observer : ${encounter.displayName}`" :aria-pressed="encounterSelected"
           :style="{ left: `${encounterProjection.screen.x}%`, top: `${encounterProjection.screen.y}%` }"
-          @click.stop="selectEncounter">{{ encounter.displayName }}</button>
+          @click.stop="approachSite('watcher')">{{ encounter.displayName }}</button>
         <HallSpatialEncounterPanel v-if="encounterSelected" :encounter="encounter" :in-range="encounterInRange" :can-approach="canOrder"
           :can-fight="encounter.enabled && canOrder && encounterInRange"
           @close="encounterSelected = false" @approach="approachEncounter" @fight="fightEncounter" />
@@ -1739,16 +1831,16 @@ function openHud(key:string){
         <button v-if="restProjection?.id === rest.siteId" type="button" class="spatial-interest-marker spatial-camp-marker" data-orbit-controls
           :data-map-rest="rest.siteId" :data-used="rest.used" :aria-pressed="restSelected"
           :style="{ left: `${restProjection.screen.x}%`, top: `${restProjection.screen.y}%` }"
-          @click.stop="selectRest">{{ rest.used ? 'Braises' : 'Feu de camp' }}</button>
+          @click.stop="approachSite('camp')">{{ rest.used ? 'Braises' : 'Feu de camp' }}</button>
         <HallSpatialRestPanel v-if="restSelected" :site="rest" :in-range="restInRange" :can-act="canOrder" :error="restError"
           @close="restSelected = false" @approach="approachRest" @rest="confirmRest" />
       </template>
       <template v-if="ready && gate">
         <template v-for="site in gateSites" :key="site.id">
           <button v-if="gateProjection?.[site.id]" type="button" class="spatial-interest-marker" data-orbit-controls
-            :data-map-gate-site="site.id" :aria-pressed="gateSelected === site.id"
+            :data-map-gate-site="site.id" :data-guided="guided===site.id" :aria-pressed="gateSelected === site.id"
             :style="{ left: `${gateProjection[site.id]!.x}%`, top: `${gateProjection[site.id]!.y}%` }"
-            @click.stop="selectGate(site.id)">{{ site.name }}</button>
+            @click.stop="approachSite(site.id)">{{ site.name }}</button>
         </template>
         <HallSpatialGatePanel v-if="gateSelected" :site="gateSelected" :gate="gate" :in-range="gateInRange"
           :can-act="canOrder" :error="gateError" @close="gateSelected = undefined" @approach="approachGate" @commit="commitGate" />
@@ -1757,28 +1849,28 @@ function openHud(key:string){
         <button v-if="tray.state !== 'Resolved' && trayProjection?.id === tray.siteId" type="button" class="spatial-interest-marker"
           data-orbit-controls :data-map-tray="tray.siteId" :aria-pressed="traySelected"
           :style="{ left: `${trayProjection.screen.x}%`, top: `${trayProjection.screen.y}%` }"
-          @click.stop="selectTray">{{ tray.encounter.title }}</button>
+          @click.stop="approachSite('tray')">{{ tray.encounter.title }}</button>
         <HallSpatialTrayPanel v-if="traySelected" :view="tray" :in-range="trayInRange" :can-act="canOrder"
           @close="traySelected = false" @approach="trayPoint && go(trayPoint, 'Le plateau fêlé')" @open="openTray" />
       </template>
       <HallSpatialGroundLootPanel v-if="ready && groundSelected && ground" :items="ground.items"
         :can-approach="canOrder" :can-collect="groundInRange && canOrder" :busy="pending" :error="groundError"
-        @approach="groundPoint && go(groundPoint, 'Butin du Veilleur')" @collect="collectGroundLoot"
+        @approach="groundPoint && go(groundPoint, 'Butin au sol')" @collect="collectGroundLoot"
         @close="groundSelected = false" />
       <template v-if="ready && merchant">
         <button v-if="merchantProjection" type="button" class="spatial-interest-marker" data-orbit-controls
           data-map-merchant="comptoir-du-hall" :aria-pressed="merchantSelected"
-          :style="{ left: `${merchantProjection.x}%`, top: `${merchantProjection.y}%` }" @click.stop="selectMerchant">Le Comptoir</button>
+          :style="{ left: `${merchantProjection.x}%`, top: `${merchantProjection.y}%` }" @click.stop="approachSite('shop')">Le Comptoir</button>
         <HallSpatialMerchantSite v-if="merchantSelected" :view="merchant" :in-range="merchantAtSite || (!projection && merchantLocked)"
           :can-approach="canOrder" :busy="pending || mustReload" :error="merchantError"
           @close="merchantSelected = false" @open="openMerchant" @approach="approachMerchant" />
       </template>
       <template v-if="ready && caches">
         <template v-for="(site, index) in availableCaches" :key="site.anchorId">
-          <button v-if="cacheProjection?.[site.anchorId]" type="button" class="spatial-interest-marker" data-orbit-controls
+          <button v-if="knownCache(site.cell) && cacheProjection?.[site.anchorId]" type="button" class="spatial-interest-marker" data-orbit-controls
             :data-map-cache="site.anchorId" :aria-pressed="cacheSelected === site.anchorId" :aria-label="`Cache d’éclats ${index + 1}`"
             :style="{ left: `${cacheProjection[site.anchorId]!.x}%`, top: `${cacheProjection[site.anchorId]!.y}%` }"
-            @click.stop="selectCache(site.anchorId)">◇ Éclats au sol</button>
+            @click.stop="approachSite(site.anchorId)">◇ Éclats au sol</button>
         </template>
         <HallSpatialCachePanel v-if="cache" :cache="cache" :in-range="cacheInRange" :can-act="canOrder" :error="cacheError"
           @close="cacheSelected = undefined" @approach="approachCache" @collect="collectCache" />
@@ -1788,7 +1880,7 @@ function openHud(key:string){
           <button v-if="palaceProjection?.[spot.id]" type="button" class="spatial-interest-marker" data-orbit-controls
             :data-map-echo-site="spot.id" :aria-pressed="palaceSelected === spot.id"
             :style="{ left: `${palaceProjection[spot.id]!.x}%`, top: `${palaceProjection[spot.id]!.y}%` }"
-            @click.stop="selectPalace(spot.id)">✧ {{ palaceLandmarkLabels[spot.id] }}</button>
+            @click.stop="approachSite(spot.id)">✧ {{ palaceLandmarkLabels[spot.id] }}</button>
         </template>
         <SpatialPalaceLandmarkPanel v-if="palaceSite" :site="palaceSite" :in-range="palaceInRange" :can-act="canOrder" :error="palaceError"
           @close="palaceSelected = undefined" @approach="approachPalace" @inspect="inspectPalace" />
@@ -1839,7 +1931,7 @@ function openHud(key:string){
       </div>
       <div v-if="ready && ground?.items.length" class="spatial-actions spatial-interests" aria-label="Butin au sol">
         <button type="button" :data-spatial-ground="ground.siteId" :aria-pressed="groundSelected"
-          @click="selectGroundLoot">Butin du Veilleur · {{ ground.items.length }}</button>
+          @click="selectGroundLoot">Butin au sol · {{ ground.items.length }}</button>
       </div>
       <div v-if="ready && (availableCaches.length || hasCollectedCaches)" class="spatial-actions spatial-interests" aria-label="Éclats au sol">
         <button v-for="(site, index) in availableCaches" :key="site.anchorId" type="button"
@@ -1914,7 +2006,7 @@ function openHud(key:string){
       <template #session><SessionMenu inline /></template>
       <template v-if="rewardError" #verdict-extra><p role="alert">{{ rewardError }}</p></template>
     </HallSideBattle>
-    <section v-if="rewardVisible" class="spatial-interlude" data-spatial-reward aria-label="Butin du Veilleur">
+    <section v-if="rewardVisible" class="spatial-interlude" data-spatial-reward aria-label="Butin au sol">
       <RewardOfferPanel v-if="reward" :offer="reward" :is-loading="pending || !!rewardError"
         :error-message="rewardError" @select-reward="selectReward" />
       <p v-else-if="!rewardError" role="status">Le Palais rassemble le butin…</p>

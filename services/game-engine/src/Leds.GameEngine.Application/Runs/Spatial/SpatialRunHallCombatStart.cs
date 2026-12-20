@@ -29,7 +29,7 @@ public sealed record SpatialHallStartResult(SpatialHallStartStatus Status, Spati
 public sealed class SpatialRunHallCombatStart(
     ISpatialRunCombatTransaction transactions, ISpatialHallPreviewLayout layout, TimeProvider time,
     ICatalogContentGateway catalog, ISpatialHallWatcherCombatPreparation preparation,
-    ICombatResolutionService resolution, IRunRepository runs)
+    ICombatResolutionService resolution, IRunRepository runs, ISpatialRunPalierLayout? landing = null)
 {
     // Stable site identity scoped by (run, room). The existing tactical NodeId slot carries it;
     // this GUID does not refer to a MapNode and is never chosen by the client.
@@ -44,7 +44,7 @@ public sealed class SpatialRunHallCombatStart(
             || order.ExpectedMovementRevision < 0 || order.ExpectedGeometryRevision < 1)
             return new(SpatialHallStartStatus.BadRequest);
 
-        return await transactions.ExecuteAsync(scope,
+        return await transactions.ExecuteAsync(scope with { OrdinaryBattle = true },
             (run, snapshot, ct) => StartInsideTransaction(scope, order, run, snapshot, ct), cancellationToken)
             ?? new SpatialHallStartResult(SpatialHallStartStatus.NotFound);
     }
@@ -53,7 +53,14 @@ public sealed class SpatialRunHallCombatStart(
         SpatialHallStartOrder order, Run run, SpatialPreviewSession? snapshot, CancellationToken cancellationToken)
     {
         // A replay must work even after the opening or a later action ended the battle.
-        var prior = run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, WatcherSiteId);
+        var patrol = snapshot?.Patrol;
+        var ambush = patrol?.Pending == true;
+        var siteId = ambush ? SpatialPatrol.Site(patrol!.Used) : WatcherSiteId;
+        if (patrol != null)
+            for (var i = 0; i < patrol.Used; i++)
+                if (run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, SpatialPatrol.Site(i))?.RequestId == order.RequestId)
+                    siteId = SpatialPatrol.Site(i);
+        var prior = run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, siteId);
         if (prior?.RequestId == order.RequestId)
         {
             if (prior.ExpectedRunRevision != order.ExpectedRunRevision
@@ -62,7 +69,7 @@ public sealed class SpatialRunHallCombatStart(
                 return new(SpatialHallStartStatus.DuplicatePayload);
 
             // Never play the opening animation or mint a new outcome for a retried request.
-            return View(SpatialHallStartStatus.Replayed, run, prior.CombatId, run.Revision, []);
+            return View(SpatialHallStartStatus.Replayed, run, prior.CombatId, run.Revision, [], siteId);
         }
 
         if (run.Revision != order.ExpectedRunRevision)
@@ -70,12 +77,13 @@ public sealed class SpatialRunHallCombatStart(
         if (run.Status != RunStatus.Active || run.HasActiveCombat || run.HasPendingRewardOffer
             || run.CurrentRoom.State != RoomState.Active || run.CurrentRoom.CurrentNodeId.HasValue)
             return new(SpatialHallStartStatus.Busy);
-        if (prior is not null || run.GetSpatialHallEncounterState(run.CurrentRoomId, WatcherSiteId) != SpatialHallEncounterState.Available)
+        if (prior is not null || run.GetSpatialHallEncounterState(run.CurrentRoomId, siteId) != SpatialHallEncounterState.Available)
             return new(SpatialHallStartStatus.EncounterUnavailable);
         if (snapshot is null || snapshot.OwnerId != scope.OwnerId || snapshot.RoomInstanceId != scope.RoomId)
             return new(SpatialHallStartStatus.NotArrived);
 
-        var profile = layout.Hall;
+        if (run.CurrentRoom.IsPalier && (!ambush || landing == null)) return new(SpatialHallStartStatus.NotFound);
+        var profile = run.CurrentRoom.IsPalier ? landing!.Palier : layout.Hall;
         if (profile.Key != snapshot.LayoutKey || profile.GeometryRevision != snapshot.GeometryRevision
             || profile.GeometryRevision != order.ExpectedGeometryRevision)
             return new(SpatialHallStartStatus.StaleGeometry);
@@ -83,12 +91,13 @@ public sealed class SpatialRunHallCombatStart(
             return new(SpatialHallStartStatus.StaleMovement);
         if (snapshot.Receipts.Any(receipt => receipt.Order.RequestId == order.RequestId))
             return new(SpatialHallStartStatus.DuplicatePayload);
-        if (profile.Watcher is not { } site)
+        if (!ambush && profile.Watcher == null)
             return new(SpatialHallStartStatus.EncounterUnavailable);
 
         var point = SpatialHallPreviewService.ReadPosition(snapshot, profile, time.GetUtcNow());
         if (!point.HasArrived)
             return new(SpatialHallStartStatus.NotArrived);
+        var site = ambush ? new SpatialPreviewSite(point.LastReachedCell, 0) : profile.Watcher!;
         var range = site.RangeInWorldUnits / profile.CellSize;
         var dx = point.LastReachedCell.Column - site.Anchor.Column;
         var dz = point.LastReachedCell.Row - site.Anchor.Row;
@@ -97,13 +106,13 @@ public sealed class SpatialRunHallCombatStart(
         if (!profile.Grid.HasLineOfSight(point.LastReachedCell, site.Anchor))
             return new(SpatialHallStartStatus.Obscured);
 
-        var resident = await SpatialRunHallEncounterPreview.ReadWatcherAsync(catalog, cancellationToken);
-        if (resident is null)
+        var resident = ambush ? null : await SpatialRunHallEncounterPreview.ReadWatcherAsync(catalog, cancellationToken);
+        if (!ambush && resident is null)
             return new(SpatialHallStartStatus.EncounterUnavailable);
 
-        var opened = await preparation.PrepareAsync(run, WatcherSiteId, resident, cancellationToken);
+        var opened = await preparation.PrepareAsync(run, siteId, resident, cancellationToken);
         var fight = opened.Combat;
-        run.RecordSpatialHallEngagement(WatcherSiteId, new(order.RequestId, order.ExpectedRunRevision,
+        run.RecordSpatialHallEngagement(siteId, new(order.RequestId, order.ExpectedRunRevision,
             order.ExpectedMovementRevision, order.ExpectedGeometryRevision, fight.Id));
         if (fight.Status is not (CombatStatus.Active or CombatStatus.Completed or CombatStatus.Failed))
             throw new InvalidOperationException("The Watcher opened into an unsupported battle state.");
@@ -116,10 +125,10 @@ public sealed class SpatialRunHallCombatStart(
         else
             await runs.UpdateWithRewardAsync(run, reward, cancellationToken);
 
-        return View(SpatialHallStartStatus.Started, run, fight.Id, resultingRevision, opened.OpeningEvents);
+        return View(SpatialHallStartStatus.Started, run, fight.Id, resultingRevision, opened.OpeningEvents, siteId);
     }
 
     private static SpatialHallStartResult View(SpatialHallStartStatus status, Run run, CombatId combatId,
-        long revision, IReadOnlyList<TacticalCombatEventDto> events) =>
-        new(status, new(combatId.Value, revision, run.GetSpatialHallEncounterState(run.CurrentRoomId, WatcherSiteId), events));
+        long revision, IReadOnlyList<TacticalCombatEventDto> events, NodeId siteId) =>
+        new(status, new(combatId.Value, revision, run.GetSpatialHallEncounterState(run.CurrentRoomId, siteId), events));
 }

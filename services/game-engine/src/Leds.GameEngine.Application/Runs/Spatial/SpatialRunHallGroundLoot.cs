@@ -26,20 +26,27 @@ public enum SpatialHallGroundLootStatus
 public sealed record SpatialHallGroundLootResult(SpatialHallGroundLootStatus Status,
     SpatialHallGroundLootView? View = null, RunDto? Run = null);
 
-/// <summary>Room-local Watcher reward overflow; no economy or progression side effects.</summary>
+/// <summary>Room-local battle reward overflow; no economy or progression side effects.</summary>
 public sealed class SpatialRunHallGroundLoot(ISpatialRunCombatTransaction transactions, ISpatialHallPreviewLayout layout,
-    IRunRepository runs, TimeProvider time)
+    IRunRepository runs, TimeProvider time, ISpatialRunPalierLayout? landing = null)
 {
     private const string PileId = "butin-du-veilleur";
-    private static readonly Leds.GameEngine.Domain.Nodes.NodeId Site = SpatialRunHallCombatStart.WatcherSiteId;
-    private sealed record Reading(SpatialHallGroundLootView View);
+    private static readonly Leds.GameEngine.Domain.Nodes.NodeId[] Sites =
+        [SpatialRunHallCombatStart.WatcherSiteId, ..Enumerable.Range(0,5).Select(SpatialPatrol.Site)];
+
+    private SpatialPreviewLayout Profile(Run run) => run.CurrentRoom.IsPalier ? landing!.Palier : layout.Hall;
+    private static SpatialPreviewSite? Pile(Run run, SpatialPreviewLayout profile) =>
+        run.CurrentRoom.IsPalier ? new SpatialPreviewSite(profile.Entry, 1) : profile.Watcher;
+    private sealed record Reading(SpatialHallGroundLootView? View);
 
     public async Task<SpatialHallGroundLootView?> ReadAsync(SpatialRunScope scope, CancellationToken ct)
     {
-        var profile = layout.Hall;
-        if (profile.Watcher is not { } site) return null;
-        var reading = await transactions.ExecuteAsync(scope, (run, snapshot, _) =>
-            Task.FromResult(new Reading(BuildView(scope, run, snapshot, profile, site))), ct);
+        var reading = await transactions.ExecuteAsync<Reading>(scope with { OrdinaryBattle = true }, (run, snapshot, _) =>
+        {
+            var profile = Profile(run);
+            return Task.FromResult(new Reading(Pile(run, profile) is { } site
+                ? BuildView(scope, run, snapshot, profile, site) : null));
+        }, ct);
         return reading?.View;
     }
 
@@ -50,7 +57,7 @@ public sealed class SpatialRunHallGroundLoot(ISpatialRunCombatTransaction transa
             || order.GroundItemId == Guid.Empty || order.HeldItemId == Guid.Empty || order.HeldItemId == order.GroundItemId)
             return new(SpatialHallGroundLootStatus.BadRequest);
 
-        return await transactions.ExecuteAsync(scope,
+        return await transactions.ExecuteAsync(scope with { OrdinaryBattle = true },
             (run, snapshot, token) => ApplyLockedAsync(scope, run, snapshot, order, token), ct)
             ?? new(SpatialHallGroundLootStatus.NotFound);
     }
@@ -58,8 +65,10 @@ public sealed class SpatialRunHallGroundLoot(ISpatialRunCombatTransaction transa
     private async Task<SpatialHallGroundLootResult> ApplyLockedAsync(SpatialRunScope scope, Run run,
         SpatialPreviewSession? snapshot, SpatialHallGroundLootOrder order, CancellationToken ct)
     {
-        var profile = layout.Hall;
-        if (profile.Watcher is not { } site) return new(SpatialHallGroundLootStatus.NotFound);
+        var profile = Profile(run);
+        var Site = Sites.FirstOrDefault(id => run.GetSpatialHallGroundLootFingerprint(id, order.RequestId) != null ||
+            run.GetSpatialHallGroundLoot(id).Any(item => item.Id.Value == order.GroundItemId), Sites[0]);
+        if (Pile(run, profile) is not { } site) return new(SpatialHallGroundLootStatus.NotFound);
 
         var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(order)));
         if (run.GetSpatialHallGroundLootFingerprint(Site, order.RequestId) is { } previous)
@@ -107,7 +116,7 @@ public sealed class SpatialRunHallGroundLoot(ISpatialRunCombatTransaction transa
     private SpatialHallGroundLootView BuildView(SpatialRunScope scope, Run run, SpatialPreviewSession? snapshot,
         SpatialPreviewLayout profile, SpatialPreviewSite site)
     {
-        var items = run.GetSpatialHallGroundLoot(Site).Select(GroundItemDto.FromDomain).ToArray();
+        var items = Sites.SelectMany(run.GetSpatialHallGroundLoot).Select(GroundItemDto.FromDomain).ToArray();
         var canInteract = items.Length > 0 && run.CanRecoverSpatialHallLoot && snapshot is not null
             && snapshot.OwnerId == scope.OwnerId && snapshot.RoomInstanceId == scope.RoomId
             && snapshot.LayoutKey == profile.Key && snapshot.GeometryRevision == profile.GeometryRevision

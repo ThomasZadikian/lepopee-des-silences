@@ -162,14 +162,14 @@ public sealed class SpatialRunHallCombatStartTests
 
         public async Task<T?> ExecuteAsync<T>(SpatialRunScope scope,
             Func<Run, SpatialPreviewSession?, CancellationToken, Task<T>> action, CancellationToken ct) where T : class =>
-            scope == Scope ? await action(Run, Snapshot, ct) : null;
+            scope == (Scope with { OrdinaryBattle = true }) ? await action(Run, Snapshot, ct) : null;
 
-        public Task<SpatialHallPreparedBattle> PrepareAsync(Run run, NodeId siteId, CatalogEnemyDefinition resident, CancellationToken ct)
+        public Task<SpatialHallPreparedBattle> PrepareAsync(Run run, NodeId siteId, CatalogEnemyDefinition? resident, CancellationToken ct)
         {
             Prepared++;
-            Assert.Equal(TacticalCombat.WatcherKey, resident.Key);
+            Assert.Equal(TacticalCombat.WatcherKey, resident!.Key);
             var ally = Combatant.CreateAlly("player.self", "Hero", "Fighter", 100);
-            var enemy = Combatant.CreateEnemy(resident.Key, resident.DisplayName, "Guard", 80);
+            var enemy = Combatant.CreateEnemy(resident!.Key, resident.DisplayName, "Guard", 80);
             var combat = TacticalCombat.Create(CombatId.New(), run.Id, run.CurrentRoomId, siteId,
                 [(ally, new SideBattlePosition(SideBattleRank.Back, 0))], [(enemy, new SideBattlePosition(SideBattleRank.Front, 0))],
                 Now.UtcDateTime, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());

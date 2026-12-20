@@ -2,7 +2,7 @@ import type { HallSpatialPoint } from './hallSpatialNavigation';
 
 export type HallSpatialPose = HallSpatialPoint & { heading: number; walking: boolean };
 const spacing = .84;
-const speed = 3;
+const defaultSpeed = 3;
 const epsilon = .00001;
 
 const distance = (a: HallSpatialPoint, b: HallSpatialPoint) => Math.hypot(b.x - a.x, b.z - a.z);
@@ -17,6 +17,7 @@ export function createHallSpatialParty(entry: HallSpatialPoint, onArrival: () =>
   const trail: HallSpatialPoint[] = [
     { x: entry.x - 3 * spacing, z: entry.z }, entry,
   ];
+  let speed = defaultSpeed;
   let position = entry, heading = Math.PI;
   let route: HallSpatialPoint[] = [];
 
@@ -68,7 +69,8 @@ export function createHallSpatialParty(entry: HallSpatialPoint, onArrival: () =>
     position: () => position,
     /** Rebuild a server-approved path at its authoritative elapsed time,
      * without firing a local arrival callback during synchronization. */
-    restore(path: readonly HallSpatialPoint[], elapsedSeconds: number) {
+    restore(path: readonly HallSpatialPoint[], elapsedSeconds: number, pace = defaultSpeed) {
+      speed = pace > 0 ? pace : defaultSpeed;
       const start = path[0];
       if (!start) return;
       if (distance(position, start) >= epsilon) {

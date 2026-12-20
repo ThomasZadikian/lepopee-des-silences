@@ -42,10 +42,10 @@ export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, 
   const entranceFacing = framing === 'nocturne' ? Math.max(0, Math.cos(yaw)) : 0;
   const wideDistance = panoramic && framing === 'nocturne'
     ? nocturneHallWideOrbit.zoom * Math.max(35.6, 12 + 48 / camera.aspect) * (1 + .06 * entranceFacing)
-    : panoramic && framing === 'palier' ? Math.max(PALIER_FRAMING.distance, 80 / camera.aspect)
+    : panoramic && framing === 'palier' ? Math.max(.82 * PALIER_FRAMING.distance, 64 / camera.aspect)
     : framing === 'palier' ? Math.max(PALIER_FRAMING.distance, 60 / camera.aspect)
     : framing === 'nocturne' ? Math.max(26.55 * (1 + .57 * (depthRatio - 1)), 63 / camera.aspect) : Math.max(37, 45 / camera.aspect);
-  const followDistance = framing === 'palier' ? Math.max(25, 29 / camera.aspect) : Math.max(15, 15 / camera.aspect);
+  const followDistance = panoramic ? Math.max(28, 32 / camera.aspect) : framing === 'palier' ? Math.max(25, 29 / camera.aspect) : Math.max(15, 15 / camera.aspect);
   const baseDistance = MathUtils.lerp(wideDistance, followDistance, followBlend);
   const distance = Math.max(MathUtils.lerp(10.7, 14.8, followBlend), baseDistance / MathUtils.clamp(zoom, .7, 2.55));
   const horizontal = distance * Math.cos(elevation);
