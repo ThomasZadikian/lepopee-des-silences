@@ -96,6 +96,7 @@ describe('ThresholdPage tactical-only flow', () => {
   it('starts a run directly (no resumable run) without an ATB choice', async () => {
     const wrapper = mount(ThresholdPage, { attachTo: document.body });
     await flushPromises();
+    await wrapper.get('[data-mode-infinite]').trigger('click');
     await wrapper.findAll('.threshold-link')[1].trigger('click');
     await flushPromises();
 
@@ -113,6 +114,7 @@ describe('ThresholdPage tactical-only flow', () => {
     const view = mount(ThresholdPage, { attachTo: document.body });
     await flushPromises();
 
+    await view.get('[data-mode-infinite]').trigger('click');
     expect(view.text()).toContain('Exploration libre · Hall et Palier');
     expect(view.find('.portal-preparation').exists()).toBe(false);
     await view.findAll('.threshold-link')[1].trigger('click');
@@ -129,6 +131,7 @@ describe('ThresholdPage tactical-only flow', () => {
     await flushPromises();
 
     expect(view.find('.portal-preparation').exists()).toBe(false);
+    await view.get('[data-mode-infinite]').trigger('click');
     await view.findAll('.threshold-link')[1].trigger('click');
     await flushPromises();
     expect(runStore.startRun).toHaveBeenCalledWith();
@@ -139,6 +142,7 @@ describe('ThresholdPage tactical-only flow', () => {
     runStore.startRun.mockResolvedValueOnce(undefined);
     const view = mount(ThresholdPage, { attachTo: document.body });
     await flushPromises();
+    await view.get('[data-mode-infinite]').trigger('click');
     await view.findAll('.threshold-link')[1].trigger('click');
     await flushPromises();
     expect(document.body.querySelector('video')).toBeNull();
@@ -152,6 +156,7 @@ describe('ThresholdPage tactical-only flow', () => {
     try {
       const view = mount(ThresholdPage, { attachTo: document.body });
       await flushPromises();
+      await view.get('[data-mode-infinite]').trigger('click');
       await view.findAll('.threshold-link')[1].trigger('click');
       await flushPromises();
       expect(document.body.querySelector('video')).toBeNull();
@@ -163,6 +168,7 @@ describe('ThresholdPage tactical-only flow', () => {
   it('cancels the pending introduction if the player leaves the page', async () => {
     const view = mount(ThresholdPage, { attachTo: document.body });
     await flushPromises();
+    await view.get('[data-mode-infinite]').trigger('click');
     await view.findAll('.threshold-link')[1].trigger('click');
     await flushPromises();
     expect(document.body.querySelector('video')).not.toBeNull();
@@ -171,11 +177,26 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('only offers normal traversal entry points at the threshold', () => {
-    const view = mount(ThresholdPage);
+  it('opens on the Nocturne title and keeps the unfinished scenario separate from the current run', async () => {
+    const view = mount(ThresholdPage, { attachTo: document.body });
+    expect(view.get('h1').text()).toBe('Le Tome des Silences');
+    expect(view.get<HTMLButtonElement>('[data-mode-scenario]').element.disabled).toBe(true);
+    expect(view.text()).toContain('En préparation');
+    expect(view.find('.threshold-link').exists()).toBe(false);
+
+    await view.get('[data-mode-infinite]').trigger('click');
+    expect(view.get('h1').text()).toBe('Infinite Way');
+    expect(document.activeElement).toBe(view.get('h1').element);
     expect(view.findAll('.threshold-link').map(button => button.get('.threshold-link__label').text())).toEqual([
       'Reprendre la traversée', 'Nouvelle traversée',
     ]);
+
+    await view.get('[data-mode-back]').trigger('click');
+    expect(view.get('h1').text()).toBe('Le Tome des Silences');
+    expect(document.activeElement).toBe(view.get('[data-mode-infinite]').element);
+    expect(runStore.startRun).not.toHaveBeenCalled();
+    expect(runStore.loadRun).not.toHaveBeenCalled();
+    expect(runStore.abandonResumableRun).not.toHaveBeenCalled();
     view.unmount();
   });
 
@@ -183,6 +204,7 @@ describe('ThresholdPage tactical-only flow', () => {
     getAvailability.mockResolvedValue({ enabled: false, message: 'Traversées suspendues.' });
     const view = mount(ThresholdPage);
     await flushPromises();
+    await view.get('[data-mode-infinite]').trigger('click');
     expect(view.get('[role="status"]').text()).toContain('Traversées suspendues.');
     expect(view.find('.portal-preparation').exists()).toBe(false);
     for (const button of view.findAll<HTMLButtonElement>('.threshold-link')) {
@@ -202,6 +224,7 @@ describe('ThresholdPage tactical-only flow', () => {
     const page = mount(ThresholdPage, { attachTo: document.body });
     try {
       await flushPromises();
+      await page.get('[data-mode-infinite]').trigger('click');
       await page.findAll('.threshold-link')[1].trigger('click');
       await flushPromises();
       expect(runStore.startRun).toHaveBeenCalledExactlyOnceWith();
@@ -219,6 +242,7 @@ describe('ThresholdPage tactical-only flow', () => {
     const page = mount(ThresholdPage, { attachTo: document.body });
     try {
       await flushPromises();
+      await page.get('[data-mode-infinite]').trigger('click');
       await page.findAll('.threshold-link')[0].trigger('click');
       await flushPromises();
       expect(runStore.loadRun).toHaveBeenCalledExactlyOnceWith('run-spatial');
@@ -236,6 +260,7 @@ describe('ThresholdPage tactical-only flow', () => {
     const page = mount(ThresholdPage);
     try {
       await flushPromises();
+      await page.get('[data-mode-infinite]').trigger('click');
       await page.findAll('.threshold-link')[0].trigger('click');
       await flushPromises();
       expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-palier/palier');
@@ -264,6 +289,7 @@ describe('ThresholdPage tactical-only flow', () => {
     const wrapper = mount(ThresholdPage, { attachTo: document.body });
 
     await flushPromises();
+    await wrapper.get('[data-mode-infinite]').trigger('click');
     await wrapper.findAll('.threshold-link')[0].trigger('click');
     await flushPromises();
     expect(runStore.startRun).not.toHaveBeenCalled();
@@ -279,6 +305,7 @@ describe('ThresholdPage tactical-only flow', () => {
     await flushPromises();
 
     expect(view.get('.threshold-screen').classes()).toContain('nocturne-ui');
+    await view.get('[data-mode-infinite]').trigger('click');
     expect(view.findAll('.threshold-link')[0].classes()).toContain('threshold-link--primary');
     await view.findAll('.threshold-link')[1].trigger('click');
 
@@ -301,6 +328,7 @@ describe('ThresholdPage tactical-only flow', () => {
     const wrapper = mount(ThresholdPage, { attachTo: document.body });
 
     await flushPromises();
+    await wrapper.get('[data-mode-infinite]').trigger('click');
     await wrapper.findAll('.threshold-link')[1].trigger('click');
     await document.body.querySelector<HTMLButtonElement>('.confirm-btn--danger')!.click();
     await flushPromises();

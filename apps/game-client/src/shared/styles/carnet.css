@@ -198,27 +198,6 @@
 .carnet-page:has(> .carnet-standalone) { padding-block: 0 4rem; }
 .carnet-index__links { display: grid; gap: .55rem; }
 .carnet-index__links :is(a,button) { justify-content: flex-start; text-align: left; }
-.threshold-screen.carnet-page { min-height: 100dvh; height: auto; overflow: auto; }
-.threshold-screen .threshold-content { width: min(1100px, 100%); min-height: 100dvh; padding: 3rem 1.6rem; margin-inline: auto; }
-.threshold-screen .carnet-spread { width: 100%; }
-.threshold-screen .threshold-title-block { align-items: flex-start; gap: .45rem; }
-.threshold-screen .threshold-title { font-style: normal; font-size: clamp(2.4rem,5vw,4rem); }
-.threshold-screen .threshold-title-rule { animation: none; background: var(--line); margin-block: .4rem; }
-.threshold-screen .threshold-links { align-items: stretch; flex-wrap: wrap; gap: .8rem; margin: 1.4rem 0 1rem; }
-.threshold-screen .threshold-links__divider { display: none; }
-.threshold-screen .threshold-link {
-  display: inline-flex; flex-direction: row; align-items: center;
-  padding: .8rem 1rem; background: #f7e6be; border: 1px solid var(--line);
-  border-radius: 6px; color: var(--ink);
-}
-.threshold-screen .threshold-link:first-child:not(:disabled) { background: #254c3e; color: #fff1cd; }
-.threshold-screen .threshold-link:not(:disabled):hover { filter: brightness(1.13); }
-.threshold-screen .threshold-link:first-child:not(:disabled) .threshold-link__glyph,
-.threshold-screen .threshold-link:first-child:not(:disabled):hover :is(.threshold-link__glyph,.threshold-link__label) { color: #ffe4a9; }
-.threshold-screen .threshold-link:disabled { opacity: .63; }
-.threshold-screen .threshold-link__label { letter-spacing: 0; text-transform: none; font-weight: 700; }
-.threshold-screen .threshold-info { border: 1px solid var(--line-soft); width: fit-content; text-align: start; border-radius: 5px; }
-.threshold-screen .threshold-character-switch { position: static; transform: none; opacity: 1; }
 .confirm-dialog.carnet-paper, .dialog.carnet-paper, .book.panel.carnet-paper {
   background: var(--carnet-parchment); color: var(--ink); border: 1px solid var(--carnet-edge);
   border-radius: 8px; box-shadow: var(--carnet-shadow);

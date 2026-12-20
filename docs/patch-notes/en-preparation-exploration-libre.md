@@ -56,3 +56,8 @@
 Le défi alternatif du poste, les autres interactions avec les habitants, le
 ramassage des autres objets et les activités du Palier ne font pas
 partie de ce premier passage jouable.
+
+## Accueil Nocturne IV
+
+- L’écran titre reprend le diorama et les lavis de la maquette Nocturne IV. Le mode **Infinite Way** permet de reprendre ou de lancer une traversée comme avant ; **Scénario** est visible, mais reste en préparation.
+- Changer de menu n’altère aucune sauvegarde. La confirmation d’abandon et la cinématique d’ouverture sont conservées.

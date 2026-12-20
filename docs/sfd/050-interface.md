@@ -10,6 +10,8 @@ Le décor reste visible en exploration. Les portraits, la pièce, son humeur, l�
 
 ## Avant la traversée
 
+L’accueil **Le Tome des Silences** reprend le fond Nuit et le lavis de la maquette Nocturne IV. Il distingue **Scénario**, indiqué « En préparation » tant qu’aucun prologue jouable n’est raccordé, et **Infinite Way**, qui ouvre les actions réelles de création et de reprise. Choisir le mode ou revenir à l’accueil ne crée, ne charge ni n’abandonne une traversée. Le choix du personnage, l’aide et la session restent accessibles. Aucun contrat moteur ni type de sauvegarde ne change.
+
 Le choix et la création du Porteur, le Seuil, sa confirmation de remplacement de traversée et les pages de préparation du personnage reprennent la palette Nocturne des menus en jeu. Le Seuil distingue clairement l’action disponible : démarrer sans traversée ouverte, ou reprendre quand une sauvegarde est disponible. L’habillage ne remplace ni les règles de compte, ni la confirmation avant abandon, ni la cinématique d’ouverture. Les écrans d’authentification ne font pas partie de cette passe.
 
 ## Parcours et hiérarchie des menus
