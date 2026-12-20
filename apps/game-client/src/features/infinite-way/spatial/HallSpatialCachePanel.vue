@@ -12,7 +12,7 @@ const emit = defineEmits<{ close: []; approach: []; collect: [] }>();
 
 <template>
   <aside class="cache-card" data-orbit-controls aria-labelledby="spatial-cache-title"
-    data-spatial-cache-panel :data-cache-id="cache.anchorId" :data-state="cache.state" :data-in-range="inRange" @click.stop>
+    data-spatial-cache-panel :data-cache-id="cache.anchorId" :data-state="cache.state" :data-in-range="inRange">
     <div class="cache-heading">
       <div>
         <p>Trésor facultatif</p>

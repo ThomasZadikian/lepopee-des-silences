@@ -14,7 +14,7 @@ const emit = defineEmits<{ approach: []; collect: [groundItemId: string]; close:
 
 <template>
   <aside class="ground-card" aria-label="Butin du Veilleur" data-orbit-controls
-    data-spatial-ground-panel :data-in-range="canCollect" @click.stop>
+    data-spatial-ground-panel :data-in-range="canCollect">
     <div class="ground-card__heading">
       <div>
         <p>Au sol</p>

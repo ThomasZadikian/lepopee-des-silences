@@ -12,7 +12,7 @@ const emit = defineEmits<{ close: []; approach: []; inspect: [] }>();
 
 <template>
   <aside class="landmark-card" data-orbit-controls aria-labelledby="spatial-echo-landmark-title"
-    data-spatial-echo-panel :data-site="site.landmark" :data-discovered="site.discovered" :data-in-range="inRange" @click.stop>
+    data-spatial-echo-panel :data-site="site.landmark" :data-discovered="site.discovered" :data-in-range="inRange">
     <div class="landmark-heading">
       <div>
         <p>Écho du Palais</p>

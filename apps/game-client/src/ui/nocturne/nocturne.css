@@ -66,10 +66,10 @@
 .hall-preview.nocturne-ui .spatial-interest-marker{
   min-width:44px;min-height:44px;font-size:0;background:none;border:0;color:#ffce86;text-shadow:0 2px 6px black;
 }
-.hall-preview.nocturne-ui .spatial-interest-marker:before{content:'◇';font:20px Georgia;opacity:.65}
+.hall-preview.nocturne-ui .spatial-interest-marker:before{content:'◇';font:20px Georgia,serif;opacity:.65}
 .hall-preview.nocturne-ui .spatial-threat-marker:before{content:'⚔';color:#ffb4a1}
 .hall-preview.nocturne-ui .spatial-interest-marker:is(:focus-visible,:hover){
-  background:#100e20ef; font:16px Georgia; padding-inline:12px; z-index:2;
+  background:#100e20ef; font:16px Georgia,serif; padding-inline:12px; z-index:2;
 }
 .hall-preview.nocturne-ui .spatial-interest-marker:is(:focus-visible,:hover):before{content:none}
 .hall-preview.nocturne-ui .spatial-surface>aside{

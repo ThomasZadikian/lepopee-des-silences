@@ -12,7 +12,7 @@ const emit = defineEmits<{ close: []; approach: []; rest: [] }>();
 
 <template>
   <aside class="camp-card" data-orbit-controls aria-labelledby="hall-spatial-camp-title"
-    data-spatial-rest-panel :data-used="site.used" :data-in-range="inRange" @click.stop>
+    data-spatial-rest-panel :data-used="site.used" :data-in-range="inRange">
     <div class="camp-heading">
       <div>
         <p>Halte facultative</p>

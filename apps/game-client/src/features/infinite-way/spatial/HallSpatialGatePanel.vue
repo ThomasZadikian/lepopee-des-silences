@@ -25,7 +25,7 @@ const instructions = computed(() => {
 
 <template>
   <aside class="gate-card" data-orbit-controls aria-labelledby="spatial-gate-site-title"
-    data-spatial-gate-panel :data-site="site" :data-stage="gate.stage" :data-in-range="inRange" @click.stop>
+    data-spatial-gate-panel :data-site="site" :data-stage="gate.stage" :data-in-range="inRange">
     <div class="gate-heading">
       <div>
         <p>Passage vers le Palier</p>

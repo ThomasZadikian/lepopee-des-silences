@@ -11,7 +11,7 @@ const emit = defineEmits<{ close: []; approach: []; open: [] }>();
 
 <template>
   <aside class="tray-card" data-orbit-controls aria-labelledby="spatial-tray-name" data-spatial-tray-panel
-    :data-state="view.state" :data-in-range="inRange" @click.stop>
+    :data-state="view.state" :data-in-range="inRange">
     <div class="tray-heading">
       <div>
         <p>Rencontre facultative</p>

@@ -12,7 +12,7 @@ const emit = defineEmits<{ close: []; approach: []; fight: [] }>();
 
 <template>
   <aside class="threat-card" data-orbit-controls aria-labelledby="hall-spatial-threat-name"
-    :data-spatial-threat-preview="encounter.id" :data-in-range="inRange" @click.stop>
+    :data-spatial-threat-preview="encounter.id" :data-in-range="inRange">
     <div class="threat-heading">
       <div>
         <p>Rencontre facultative</p>

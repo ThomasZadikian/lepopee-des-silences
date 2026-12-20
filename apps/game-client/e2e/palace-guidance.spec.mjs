@@ -103,7 +103,14 @@ test('Fête : accepter le pli, se reposer et retrouver immédiatement le choix d
   await page.getByRole('button', { name: 'Observer', exact: true }).click();
   await page.getByRole('dialog', { name: 'Observer les environs' }).getByRole('button', { name: 'Feu de camp' }).click();
   const panel = page.locator('[data-spatial-rest-panel]');
-  await panel.getByRole('button', { name: 'Se reposer' }).click();
+  // A click on the explanatory panel and arrows while focus is on a native
+  // action must not bubble into a floor movement.
+  await panel.getByRole('heading', { name: 'Feu de camp' }).click();
+  const rest = panel.getByRole('button', { name: 'Se reposer' });
+  await rest.focus();
+  await page.keyboard.press('ArrowUp');
+  expect(f.requests.filter(r => r.method === 'POST' && r.path.endsWith('/commands'))).toHaveLength(0);
+  await page.keyboard.press('Enter');
   await expect(panel).toHaveAttribute('data-used', 'true');
   await expect(page.getByRole('button', { name: /Le Porteur · 45\/60 PV/ })).toBeVisible();
 

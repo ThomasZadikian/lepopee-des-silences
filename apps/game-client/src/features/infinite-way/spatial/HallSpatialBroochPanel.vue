@@ -35,7 +35,7 @@ const line = computed(() => lines[props.place][props.stage]);
 
 <template>
   <aside class="brooch-panel" aria-labelledby="hall-brooch-title" data-orbit-controls
-    :data-brooch-place="place" :data-brooch-stage="stage" @click.stop>
+    :data-brooch-place="place" :data-brooch-stage="stage">
     <div class="brooch-heading">
       <div>
         <p>Point d’intérêt · Hall</p>
