@@ -4,21 +4,22 @@ export const tones = ['#d4dfef','#ffbe65','#83befa','#ed7767','#cab3fa','#6cd5cc
 export type Route = { x: number; start: number; end: number }
 
 // Only contiguous empty strips qualify. Test the entire path, including the endpoints.
-export function routeFor(reserved: readonly Point[], side: number, palier: boolean): Route | null {
+export function routeFor(reserved: readonly Point[], side: number, palier: boolean, scale = 1): Route | null {
   let best: Route | null = null
   for (const distance of (palier ? [8.9,8.35,7.8,7.25] : [9.25,8.6,8,7.4])) {
-    const x = side * distance
-    let start = -5.5
-    for (let i = 0; i <= 45; i++) {
-      const z = i * .25 - 5.5
-      if (i < 45 && !reserved.some(r => Math.hypot(x - r.x, z - r.z) < 1.94)) continue
+    const x = side * distance * scale
+    const half = Math.floor(22 * scale)
+    let start = -half / 4
+    for (let i = 0; i <= 2 * half + 1; i++) {
+      const z = (i - half) * .25
+      if (i <= 2 * half && !reserved.some(r => Math.hypot(x - r.x, z - r.z) < 1.94)) continue
       const end = z - .25
       if (end - start >= 3 && (!best || end - start > best.end - best.start)) best = { x, start, end }
       start = z + .25
     }
   }
   if (!best) return null
-  const trim = Math.max(0, best.end - best.start - 7) / 2
+  const trim = Math.max(0, best.end - best.start - 7 * scale) / 2
   return {x:best.x, start:best.start + trim, end:best.end - trim}
 }
 

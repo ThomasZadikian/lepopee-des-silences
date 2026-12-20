@@ -5,8 +5,8 @@ namespace Leds.GameEngine.UnitTests.Runs.Spatial;
 
 public class SpatialPatrolTests
 {
-    private static readonly SpatialPreviewLayout Hall = new("test", 1, .25, new(0,0),
-        new SpatialNavigationGrid(96,80, []), WorldScale: 1.5);
+    private static readonly SpatialPreviewLayout Hall = new("test", 1, .375, new(0,0),
+        new SpatialNavigationGrid(96,80, []));
     private static readonly SpatialCell[] Path = [new(10,10),new(11,10),new(12,11),new(13,11)];
 
     [Fact]

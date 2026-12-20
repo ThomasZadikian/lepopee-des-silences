@@ -10,7 +10,11 @@ Le clic au sol demande un trajet vers une cellule. Le serveur vérifie la géom�
 
 ### Marche libre et patrouilles
 
-Le Hall et le Palier conservent leurs masques de 96 × 80 cellules et leurs coordonnées de sauvegarde. La propriété `worldScale` donne la distance de jeu par unité de décor. Les rectangles de référence mesurent 36 × 30 et 32 × 26,67 unités, avant retrait des zones bloquées. Une unité vaut deux pas. Le déplacement conserve trois unités de décor par seconde. L’échelle module le décompte des pas exposés. Courir multiplie la vitesse par 1,65 sans modifier le risque par mètre. Les diagonales comptent selon leur longueur.
+Le Hall et le Palier conservent leurs masques de 96 × 80 cellules et leurs coordonnées de sauvegarde. La taille physique de chaque cellule détermine directement les distances de marche, les portées et les pas exposés aux patrouilles. Le Hall mesure 36 × 30 unités (cellule de 0,375), le Palier 32 × 26,67 (cellule de 1/3). Hors obstacles, les surfaces accessibles sont respectivement de 894,23 et 653,33 unités carrées. La marche reste à 3 unités par seconde et la course à 4,95. Une unité vaut deux pas, diagonales comprises selon leur longueur.
+
+Les éléments d’architecture et les tentures suivent l’échelle du sol. Le groupe, les habitants et leurs rayons d’interaction conservent leur taille. La caméra suit le groupe jusque dans les galeries, anticipe le pupitre du Palier et garde la marchande dans le champ à l’entrée du Hall au format bureau. La vue d’ensemble recule pour cadrer le sol. La marchande accueille le groupe à l’ouest de l’entrée (28, 72). Les conversations du Palier se déclenchent près de (39, 55) et (57, 32). Les identités des rencontres et des caches sont conservées.
+
+Publier le moteur et le client ensemble. La révision de grille reste à 1 car les indices, les obstacles et les chemins enregistrés sont compatibles. Une marche encore active à la mise à jour est recalculée avec sa date de départ et les nouvelles distances. Recharger le client après publication.
 
 La session spatiale conserve le quota, le seuil courant, le nombre de rencontres engagées et la distance déjà acquise avant le trajet. Le serveur compte uniquement les cellules atteintes en cas d’arrêt ou de changement de cap. La graine détermine l’humeur. L’identifiant de salle et le numéro de la patrouille déterminent le tirage reproductible. Les plafonds sont de trois à cinq patrouilles dans le Hall et de deux à quatre au Palier.
 

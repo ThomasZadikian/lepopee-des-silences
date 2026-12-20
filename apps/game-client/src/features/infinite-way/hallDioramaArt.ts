@@ -81,7 +81,7 @@ export interface HallDioramaArt {
 }
 
 // Shared by the run map and the combat stage; this group owns only static art.
-export function createHallDioramaArt(onReady?: () => void, footprint: { width: number; depth: number } = { width: 14, depth: 14 }, onFailure?: () => void): HallDioramaArt {
+export function createHallDioramaArt(onReady?: () => void, footprint: { width: number; depth: number } = { width: 14, depth: 14 }, onFailure?: () => void, roomScale = 1): HallDioramaArt {
   // Combat uses the original footprint and the original texture UVs.
   const { width, depth } = footprint
   const growX = width / 14, growZ = depth / 14
@@ -207,9 +207,10 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     interiorMaterials.push(original.material)
   } else {
     // Repeat the existing marbling at the same scale; the centre rug stays single.
-    const rugHalf = 1.03
+    const tile = HALL_MARBLE_TILE / roomScale
+    const rugHalf = 1.03 / roomScale
     const rug = new PlaneGeometry(rugHalf * 2, depth)
-    const v = depth / (10 * HALL_MARBLE_TILE)
+    const v = depth / (10 * tile)
     rug.setAttribute('uv', new Float32BufferAttribute([.353, v, .647, v, .353, 0, .647, 0], 2))
     const material = new MeshBasicMaterial({ map: floor, toneMapped: false })
     const rugMesh = mesh(island, rug, material, 0, .005, 0)
@@ -224,9 +225,9 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
       indices.push(first, first+2, first+1, first+1, first+2, first+3)
     }
     for (let edge = rugHalf, course = 0; edge < width / 2 - .001; course++) {
-      const end = Math.min(width / 2, edge + HALL_MARBLE_TILE)
+      const end = Math.min(width / 2, edge + tile)
       const u0 = course % 2 === 0 ? .1 : .2
-      const u1 = u0 + .10 * (end - edge) / HALL_MARBLE_TILE
+      const u1 = u0 + .10 * (end - edge) / tile
       addMarbleStrip(edge, end, u0, u1)
       addMarbleStrip(-end, -edge, u1, u0)
       edge = end

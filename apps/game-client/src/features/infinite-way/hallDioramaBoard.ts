@@ -1,3 +1,4 @@
+import { explorationScale } from './spatial/spatialRoomProfile';
 import type { HallSpatialPose } from './spatial/hallSpatialParty';
 import type { HallSpatialPoint } from './spatial/hallSpatialNavigation';
 import type { HallBroochPlace } from './spatial/hallSpatialBrooch';
@@ -94,9 +95,12 @@ export function createHallDioramaBoard(
   const gameplay = new Group();
 
   let artReady = !!palierArt, atlasReady = false, presented = false;
+  const scale = explorationScale(!!palierArt);
   const hallArt = palierArt ? undefined
-    : createHallDioramaArt(() => { artReady = true; redraw(); }, EXPLORATION_ROOM_FOOTPRINT, queueArtFailure);
+    : createHallDioramaArt(() => { artReady = true; redraw(); }, EXPLORATION_ROOM_FOOTPRINT, queueArtFailure, scale);
   const scenery = palierArt ?? hallArt!;
+  const fromArt = ({x,z}: HallSpatialPoint) => ({x:x*scale, z:z*scale});
+  scenery.group.scale.setScalar(scale);
   scene.add(scenery.group, gameplay);
   const loader = new TextureLoader();
   const settleAtlas = () => { atlasReady = true; redraw(); };
@@ -127,8 +131,8 @@ export function createHallDioramaBoard(
     gameplay.add(mesh);
     return mesh;
   })();
-  const restAnchor = profile.rest;
-  const merchantAnchor = profile.merchant;
+  const restAnchor = fromArt(profile.rest);
+  const merchantAnchor = fromArt(profile.merchant);
   const doorTarget: [number, number] = [0, 0];
   const occlusionTargets: Array<{ x: number; y: number; z: number }> = [];
   texture.colorSpace = SRGBColorSpace;
@@ -144,8 +148,8 @@ export function createHallDioramaBoard(
   const orbit: HallDioramaCameraOrbit = { ...goal };
   let manualCamera = false;
   let followBlend = orbit.mode === 'follow' ? 1 : 0;
-  const life = createPalaceLayer(scene, !!palierArt, HALL_DIORAMA.floorY, redraw);
-  const start = profile.entry;
+  const life = createPalaceLayer(scene, !!palierArt, HALL_DIORAMA.floorY, redraw, scale);
+  const start = fromArt(profile.entry);
   const focus = { x: start.x, z: start.z };
   const player = { x: start.x, z: start.z, heading: Math.PI };
   let state: DioramaState | undefined;
@@ -387,7 +391,7 @@ export function createHallDioramaBoard(
       const delta = player[axis]-focus[axis];
       focus[axis] += (delta - MathUtils.clamp(delta,-.42,.42))*blend;
     }
-    placeHallDioramaCamera(camera, orbit, focus, followBlend, panoramic);
+    placeHallDioramaCamera(camera, orbit, focus, followBlend, panoramic, scale);
     life.draw(camera, dt, player, state.motion);
     const horizon = horizonFrame(orbit.yaw, orbit.pitch, orbit.zoom);
     const alpha = horizon.opacity.toFixed(3);
@@ -409,9 +413,9 @@ export function createHallDioramaBoard(
       const [x, z] = offsets[i]!;
       const figure = battleFigureFor(p.definitionKey, 'ally');
       const partyX = player.x + x * profile.partySpread * (palierArt ? 1.28 : 1.65);
-      const edge = EXPLORATION_ROOM_FOOTPRINT.width / 2 - .32;
+      const edge = EXPLORATION_ROOM_FOOTPRINT.width * scale / 2 - .32;
       const pose = spatialPoses?.[i];
-      const position = pose ?? { x: MathUtils.clamp(partyX, -edge, edge), z: Math.min(profile.partyMaxZ, player.z + z) };
+      const position = pose ?? { x: MathUtils.clamp(partyX, -edge, edge), z: Math.min(profile.partyMaxZ * scale, player.z + z) };
       if (!actorAt(`party:${i}`, figure, position, pose?.heading ?? player.heading))
         objectAt(`party-fallback:${i}`, 'selection', player, .55);
     }

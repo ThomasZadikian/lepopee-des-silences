@@ -29,7 +29,7 @@ function atlas(t:Texture, tile:number, mirror = false) {
   t.offset.set((tile%4)*.25+(mirror ? .248 : .002), (3-Math.floor(tile/4))*.25+.002)
 }
 
-export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redraw: () => void) {
+export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redraw: () => void, scale = 1) {
   const loader = new TextureLoader()
   let walls: ReturnType<typeof hangings> | undefined
   const cards: Sprite[] = []
@@ -109,7 +109,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       ['bienveillant',.93],['oublie',.8],['curieux',1.12],['melancolique',.74]]).get(theme) ?? 1
     subdued = ['deuil','assoupi','hostile'].includes(theme)
     const index = themes.indexOf(theme)
-    const left = routeFor(reserved, -1, palier), right = routeFor(reserved, 1, palier)
+    const left = routeFor(reserved, -1, palier, scale), right = routeFor(reserved, 1, palier, scale)
     const moveRight = palier || theme === 'fete'
     route = (moveRight ? right : left) ?? (moveRight ? left : right)
     const opposite = route === right ? left : right
@@ -125,7 +125,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       const speaker = card(texture(sheet,first ? 4 : 8),point.x,point.z-.48,1.58)
       scenePresence.add(speaker)
     }
-    if (index>=0) walls = hangings(scene,palier ? 6 : 7.08,index,intensity,redraw)
+    if (index>=0) walls = hangings(scene,palier ? 6 : 7.08,index,intensity,redraw,scale)
     const safe = (x:number,z:number) => !reserved.some(r => Math.hypot(x-r.x,z-r.z)<1.76)
     let support:Sprite|undefined
     function prop(url:string,tile:number,x:number,z:number,size:number,height=0,moving=false) {
@@ -163,7 +163,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       }
       return
     }
-    const x = opposite?.x ?? (route && route.x>0 ? -9 : 9)
+    const x = opposite?.x ?? (route && route.x>0 ? -9 : 9)*scale
     const z = opposite ? Math.min(opposite.end-.45, opposite.start+4.4) : 2
     const station = opposite ? opposite.start+.35 : -3
     const sign = feast && !palier ? prop(reception,1,x,z,2.9) : prop(interiors,index+(palier ? 8 : 0),x,z,2.55)

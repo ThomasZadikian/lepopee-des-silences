@@ -32,7 +32,7 @@ le prototype. Le chargement du catalogue est toujours obligatoire pour le jeu.
 Cliquer au sol ou choisir un repère. Glisser pour tourner, défiler pour zoomer.
 Les flèches déplacent lorsque la scène a le focus ; Échap arrête la marche.
 Les quatre héros réutilisent leurs charsets. Le meneur calcule un trajet sur
-une grille de 0,25 unité et les suivants réutilisent ses virages. Les bases
+une grille de 0,375 unité et les suivants réutilisent ses virages. Les bases
 des colonnes, des fauteuils et des seuils restent bloquantes, même cachées ou
 tournées par la caméra. Le retour jusqu'au chariot est une démonstration de
 déplacement, pas une ouverture de boutique ou un gain de la traversée.
@@ -46,7 +46,7 @@ Ni les statistiques des héros ni les personnages du client ne sont modifiés.
 ## Socle serveur : même géométrie, sans nouveau mode de run actif
 
 `hall.spatial.1.json` est le masque versionné commun au renderer et à Game
-Engine. Le client et le serveur utilisent les mêmes cellules de 0,25 unité.
+Engine. Le client et le serveur utilisent les mêmes cellules de 0,375 unité.
 Le serveur sait calculer une trajectoire déterministe, vérifier la portée et
 la visibilité et projeter l'avancement d'un trajet à une heure donnée. Un
 nouvel ordre repart de la dernière cellule effectivement atteinte ; un arrêt
@@ -294,7 +294,7 @@ sont des exemples de conception, pas les profils de production.
 ## Lot 11 : Palier libre et reprise après le seuil
 
 Le profil partagé `palier.spatial.1.json` épouse le sol du diorama existant
-(24 × 20 unités, cellules de 0,25). Il bloque les bords, le mobilier latéral
+(32 × 26,67 unités, cellules de 1/3). Il bloque les bords, le mobilier latéral
 et l’estrade du Tome ; les approches du Tome et des deux portes sont
 accessibles. Ces repères n’ouvrent ni dialogue, ni combat, ni destination.
 La caméra, le décor et les charsets existants restent en place.

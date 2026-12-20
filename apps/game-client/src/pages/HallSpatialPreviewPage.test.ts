@@ -123,8 +123,8 @@ describe('Hall spatial pilot', () => {
       expect(status(page).attributes('data-walking')).toBe('true');
       expect(status(page).text()).toContain('Trajet repris depuis le serveur');
       const [leader] = mocks.scene!.frame(0, true);
-      expect(leader!.x).toBeCloseTo(.425);
-      expect(leader!.z).toBeCloseTo(8.875);
+      expect(leader!.x).toBeCloseTo(.4875);
+      expect(leader!.z).toBeCloseTo(13.3125);
     } finally { page.unmount(); }
   });
 
@@ -134,8 +134,8 @@ describe('Hall spatial pilot', () => {
       await flushPromises();
       let accept: (view: HallSpatialPreviewView) => void = () => undefined;
       mocks.post.mockReturnValueOnce(new Promise<HallSpatialPreviewView>(resolve => { accept = resolve; }));
-      mocks.scene!.onGround({ x: .875, z: 8.875 });
-      mocks.scene!.onGround({ x: 1.125, z: 8.875 });
+      mocks.scene!.onGround({ x: 1.3125, z: 13.3125 });
+      mocks.scene!.onGround({ x: 1.6875, z: 13.3125 });
       await flushPromises();
       expect(mocks.post).toHaveBeenCalledTimes(2);
       expect(mocks.post).toHaveBeenLastCalledWith('/api/v2/hall-spatial-preview/commands', {
@@ -154,7 +154,7 @@ describe('Hall spatial pilot', () => {
         expectedGeometryRevision: 1, target: null, stopMovementId: 'accepted-walk',
       }, { Authorization: 'Bearer token-a' });
       expect(status(page).text()).toContain('Arrêt confirmé');
-      expect(status(page).attributes('data-x')).toBe('0.375');
+      expect(status(page).attributes('data-x')).toBe('0.5625');
     } finally { page.unmount(); }
   });
 
@@ -164,7 +164,7 @@ describe('Hall spatial pilot', () => {
       await flushPromises();
       mocks.post.mockRejectedValueOnce(new TypeError('Service unavailable after sending'));
       mocks.get.mockResolvedValueOnce(moving);
-      mocks.scene!.onGround({ x: .875, z: 8.875 });
+      mocks.scene!.onGround({ x: 1.3125, z: 13.3125 });
       await flushPromises();
       expect(mocks.get).toHaveBeenCalledExactlyOnceWith('/api/v2/hall-spatial-preview/session/hall-instance', { Authorization: 'Bearer token-a' });
       expect(mocks.post).toHaveBeenCalledTimes(2);
@@ -221,7 +221,7 @@ describe('Hall spatial API contract', () => {
       ...moving.walk!, path: [{ column: 49, row: 75 }, { column: 0, row: 0 }],
     } });
     await expect(api.open()).rejects.toThrow('géométrie de cette salle');
-    expect(targetHallSpatialCell({ x: -12, z: -10 })).toBeNull();
+    expect(targetHallSpatialCell({ x: -18, z: -15 })).toBeNull();
     expect(hallSpatialPlayback({ ...moving, hasArrived: true }).elapsedSeconds).toBe(Infinity);
   });
 });
@@ -383,7 +383,7 @@ describe('Traversée spatiale réelle', () => {
       expect(page.find('[data-spatial-anchor="merchant"]').exists()).toBe(false);
 
       mocks.post.mockResolvedValueOnce({ ...moving, roomInstanceId: roomId });
-      mocks.scene!.onGround({ x: .875, z: 8.875 });
+      mocks.scene!.onGround({ x: 1.3125, z: 13.3125 });
       await flushPromises();
       expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, {
         requestId: expect.any(String), roomInstanceId: roomId, expectedRevision: 1,
@@ -407,7 +407,7 @@ describe('Traversée spatiale réelle', () => {
       await flushPromises();
       expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
         ambience, merchant: false,
-        spatialLandmarks: expect.arrayContaining([expect.objectContaining({ x: .125, z: 8.875 })]),
+        spatialLandmarks: expect.arrayContaining([expect.objectContaining({ x: .1875, z: 13.3125 })]),
       }));
       expect(page.find('[data-spatial-anchor="merchant"]').exists()).toBe(false);
       expect(page.text()).not.toContain('Ne pas utiliser');
@@ -467,7 +467,7 @@ describe('Traversée spatiale réelle', () => {
       expect(page.find('[data-spatial-encounter]').exists()).toBe(false);
       expect(page.get('.threat-unavailable').text()).toContain('peut encore se déplacer');
       mocks.post.mockResolvedValueOnce({ ...moving, roomInstanceId: roomId });
-      mocks.scene!.onGround({ x: .875, z: 8.875 });
+      mocks.scene!.onGround({ x: 1.3125, z: 13.3125 });
       await flushPromises();
       expect(mocks.post).toHaveBeenLastCalledWith(`${root}/commands`, expect.objectContaining({ roomInstanceId: roomId }),
         { Authorization: 'Bearer token-a' });
@@ -486,7 +486,7 @@ describe('Traversée spatiale réelle', () => {
       expect(mocks.get).toHaveBeenCalledTimes(1);
       expect(mocks.post).not.toHaveBeenCalled();
       expect(page.find('[data-spatial-party]').exists()).toBe(false);
-      mocks.scene!.onGround({ x: .875, z: 8.875 });
+      mocks.scene!.onGround({ x: 1.3125, z: 13.3125 });
       await flushPromises();
       expect(mocks.post).not.toHaveBeenCalled();
     } finally { page.unmount(); }
@@ -629,8 +629,8 @@ describe('Traversée spatiale réelle', () => {
       }, { Authorization: 'Bearer token-a' });
       expect(page.find('[data-spatial-reward]').exists()).toBe(false);
       expect(status(page).text()).toContain('Retour au Hall à la position du combat');
-      expect(status(page).attributes('data-x')).toBe('3.125');
-      expect(status(page).attributes('data-z')).toBe('-0.375');
+      expect(status(page).attributes('data-x')).toBe('4.6875');
+      expect(status(page).attributes('data-z')).toBe('-0.5625');
     } finally { page.unmount(); }
   });
 
@@ -733,7 +733,7 @@ describe('Traversée spatiale réelle', () => {
       expect(page.emitted('activeRoom')).toEqual([[palier]]);
       expect(mocks.post).not.toHaveBeenCalled();
       expect(mocks.loadPalier).not.toHaveBeenCalled();
-      mocks.scene?.onGround({ x: .375, z: 8.875 });
+      mocks.scene?.onGround({ x: .5625, z: 13.3125 });
       await flushPromises();
       expect(mocks.post).not.toHaveBeenCalled();
     } finally { page.unmount(); }
@@ -765,15 +765,15 @@ describe('Traversée spatiale réelle', () => {
       expect(mocks.getCaches).not.toHaveBeenCalled();
       expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
         ambience, merchant: false, spatialLandmarks: expect.arrayContaining([
-          { x: .125, z: -5.875 }, { x: .125, z: 8.125 },
+          { x: expect.closeTo(1/6), z: expect.closeTo(-47/6) }, { x: expect.closeTo(1/6), z: expect.closeTo(65/6) },
         ]),
       }));
       expect(status(page).attributes('data-walking')).toBe('true');
-      expect(status(page).attributes('data-z')).toBe('8.125');
+      expect(Number(status(page).attributes('data-z'))).toBeCloseTo(65/6);
       expect(page.find('[data-spatial-anchor="tome"]').exists()).toBe(true);
       expect(page.find('[data-spatial-anchor="merchant"], [data-spatial-rest], [data-spatial-encounter]').exists()).toBe(false);
       mocks.post.mockResolvedValueOnce({ ...initial, revision: 2 });
-      mocks.scene!.onGround({ x: .375, z: 8.125 });
+      mocks.scene!.onGround({ x: .5, z: 65/6 });
       await flushPromises();
       expect(mocks.post).toHaveBeenLastCalledWith(`${palierRoute}/commands`, {
         requestId: expect.any(String), roomInstanceId: palierId, expectedRevision: 1,
@@ -1033,7 +1033,7 @@ describe('Traversée spatiale réelle', () => {
       expect(panel.get<HTMLButtonElement>('[data-spatial-cache-collect]').element.disabled).toBe(true);
       expect(mocks.post).toHaveBeenCalledTimes(1);
       expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
-        spatialCaches: expect.arrayContaining([expect.objectContaining({ id: 'cache-west', point: { x: 2.125, z: 8.875 } })]),
+        spatialCaches: expect.arrayContaining([expect.objectContaining({ id: 'cache-west', point: { x: 3.1875, z: 13.3125 } })]),
       }));
       mocks.post.mockResolvedValueOnce(atCache);
       await panel.findAll('button').find(button => button.text() === 'S’approcher')!.trigger('click');
@@ -1130,7 +1130,7 @@ describe('Traversée spatiale réelle', () => {
       expect(mocks.getPalace).toHaveBeenCalledExactlyOnceWith(echoRoute, { Authorization: 'Bearer token-a' });
       expect(page.find('[data-spatial-echo-site],[data-map-echo-site]').exists()).toBe(false);
       mocks.post.mockResolvedValueOnce(echoPosition).mockResolvedValueOnce({ status:'Applied',view:echoSeen });
-      mocks.scene!.onGround({x:2.125,z:8.875});
+      mocks.scene!.onGround({x:3.1875,z:13.3125});
       await flushPromises();
       expect(mocks.post).toHaveBeenLastCalledWith(`${echoRoute}/discoveries`, {
         requestId: expect.any(String), landmark: 'First', expectedRunRevision: 17, expectedMovementRevision: 3, expectedGeometryRevision: 1,
@@ -1250,7 +1250,7 @@ describe('Traversée spatiale réelle', () => {
   });
 
   const merchantRoute = `${root}/merchant`;
-  const merchantCell = { column: 19, row: 72 };
+  const merchantCell = { column: 28, row: 72 };
   const merchantPosition = { ...actualPosition, ...merchantCell, lastReachedCell: merchantCell };
   const sellingItem = '2616c405-07d0-468a-81de-8140971275fa';
   const merchantAvailable = {
@@ -1297,7 +1297,7 @@ describe('Traversée spatiale réelle', () => {
     try {
       await flushPromises();
       expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({ merchant: false, spatialMerchant: {
-        id: 'comptoir-du-hall', approach: { x: -7.125, z: 8.125 },
+        id: 'comptoir-du-hall', approach: { x: -7.3125, z: 12.1875 },
       } }));
       await page.get('[data-spatial-merchant]').trigger('click');
       const panel = page.get('[data-spatial-merchant-panel]');

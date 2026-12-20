@@ -14,7 +14,7 @@ internal sealed class SpatialPalierLayout : ISpatialRunPalierLayout, ISpatialRun
                 throw new InvalidDataException($"Palier spatial approach '{name}' is not reachable from the entrance.");
         }
 
-        Palier = new(profile.Key, profile.GeometryRevision, profile.CellSize, profile.Entry, profile.Grid, MainThreshold: new(profile.Anchors["tome"], 1.25), WorldScale: profile.WorldScale);
+        Palier = new(profile.Key, profile.GeometryRevision, profile.CellSize, profile.Entry, profile.Grid, MainThreshold: new(profile.Anchors["tome"], 1.25));
     }
 
     public SpatialPreviewLayout Palier { get; }

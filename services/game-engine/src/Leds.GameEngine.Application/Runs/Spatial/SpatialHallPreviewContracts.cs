@@ -53,7 +53,7 @@ public sealed record SpatialPreviewLayout(string Key, int GeometryRevision, doub
     SpatialPreviewSite? Watcher = null, SpatialPreviewSite? Campfire = null,
     SpatialPreviewSite? Register = null, SpatialPreviewSite? GatePost = null, SpatialPreviewSite? MainThreshold = null,
     SpatialPreviewSite? CrackedTrayServant = null, IReadOnlyList<SpatialHallCacheAnchor>? CacheAnchors = null,
-    SpatialPreviewSite? Merchant = null, double WorldScale = 1);
+    SpatialPreviewSite? Merchant = null);
 
 public interface ISpatialHallPreviewLayout
 {

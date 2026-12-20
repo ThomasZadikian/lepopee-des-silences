@@ -4,6 +4,7 @@ import {
   PlaneGeometry, Ray, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
   Vector3, type BufferGeometry, type Camera, type Material, type Object3D, type Texture,
 } from 'three';
+import { explorationScale } from './spatial/spatialRoomProfile';
 import { palierPixelFinish } from '../side-battle/palierPixelFinish';
 import alcoves from '../../assets/palier/textures/alcoves.png';
 import bench from '../../assets/palier/textures/banquette.png';
@@ -220,8 +221,11 @@ function createPalierDioramaArt(
     [-.8, 1.54, width, depth, base], [-.12, .1, width + .13, depth + .13, gold],
     [-1.42, .09, width + .14, depth + .14, gold], [-1.64, .25, width - .3, depth - .3, stone],
   ] as const) box(floor, 0, y, 0, w, h, d, c);
-  for (const x of [-9, -3, 3, 9]) for (const z of [-7.5, -2.5, 2.5, 7.5])
-    ground(floor, 'marble', x, 0, z, 6, 5);
+  // Five courses keep the stone grain close to its original world density.
+  const courses = 5;
+  const w = width / courses, d = depth / courses;
+  for (let col = 0; col < courses; col++) for (let row = 0; row < courses; row++)
+    ground(floor, 'marble', (col + .5) * w - width / 2, 0, (row + .5) * d - halfDepth, w, d);
   ground(floor, 'inlay', 0, .012, 0, 10.3, 12.5, { color: 0xc2b0bc });
   const stair = implantation.diorama.escalier;
   for (let i = 0; i < stair.marches; i++) {
@@ -316,8 +320,8 @@ function createPalierDioramaArt(
 
   const tome = createPalierTome(tomeTextures);
   add(tomeLayer, tome.root, PALIER_TOME.x, PALIER_TOME.y, PALIER_TOME.z);
-  tome.root.scale.setScalar(PALIER_TOME.width);
-  shadow(tomeLayer, 0, PALIER_TOME.z, 5, 2, .619);
+  tome.root.scale.setScalar(PALIER_TOME.width / explorationScale(true));
+  shadow(tomeLayer, 0, PALIER_TOME.z, 5 / explorationScale(true), 2 / explorationScale(true), .619);
 
   // Independent material instances allow one overlapping pillar to fade
   // without affecting another pillar or the furniture sharing the base material.
@@ -370,10 +374,11 @@ function createPalierDioramaArt(
         halo.material.opacity = .76 + .08 * Math.sin(flameTime * 8 + i * 12);
       });
 
-      ray.origin.copy(camera.position);
+      // Pillar bounds are baked in the original diorama coordinates.
+      ray.origin.copy(camera.position).divideScalar(group.scale.x);
       for (const pillar of pillars) {
         const isOcclusion = pillar.root.parent?.visible && targets.some(target => {
-          const distance = targetVector.set(target.x, target.y, target.z).sub(ray.origin).length();
+          const distance = targetVector.set(target.x, target.y, target.z).divideScalar(group.scale.x).sub(ray.origin).length();
           ray.direction.copy(targetVector).normalize();
           return ray.intersectBox(pillar.bounds, intersection) !== null
             && intersection.distanceTo(ray.origin) + .2 < distance;

@@ -57,7 +57,7 @@ public sealed record SpatialPatrol(string Mood, int Limit, int Used, double Dist
     }
 
     private static double Steps(SpatialCell a, SpatialCell b, SpatialPreviewLayout layout) =>
-        Safe(b, layout) ? 0 : (a.Column == b.Column || a.Row == b.Row ? 1 : Math.Sqrt(2)) * layout.CellSize * layout.WorldScale * 2;
+        Safe(b, layout) ? 0 : (a.Column == b.Column || a.Row == b.Row ? 1 : Math.Sqrt(2)) * layout.CellSize * 2;
 
     public SpatialPatrol Travelled(SpatialPreviewWalk? previous, SpatialCell reached, SpatialPreviewLayout layout)
     {
