@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { palaceFixture } from './palaceFixture.mjs';
-import { talkToBasile } from './campQuestFixture.mjs';
+import { finishCampSpeech, talkToBasile } from './campQuestFixture.mjs';
 
 test('recrutement libre, fratrie inséparable et confirmation du seuil', async ({page}) => {
   test.setTimeout(160000);
@@ -24,8 +24,8 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
   await expect(camp).toHaveCSS('letter-spacing','normal');
   const iria = camp.getByLabel('Voir Iria');
   await iria.hover();
-  await expect(iria.locator('.label')).toHaveCSS('opacity','1');
-  await expect(iria.locator('.label')).toHaveCSS('background-image',/^url/);
+  await expect(camp.locator('.actor-hint')).toHaveText('Iria');
+  await expect(camp.locator('.actor-hint')).toHaveCSS('background-image',/^url/);
   expect(await iria.evaluate(el => getComputedStyle(el,'::before').borderBottomColor))
     .toBe('rgba(255, 220, 127, 0.53)');
   await camp.getByLabel('Quitter le camp').click();
@@ -47,13 +47,25 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
   await lookout.getByRole('button',{name:/Continuer/}).click();
   await expect(lookout).toContainText('j’ai trouvé des babioles');
   await expect(camp.locator('.notice')).toContainText('Appuyez sur « V » pour changer de point de vue');
-  await lookout.getByRole('button',{name:/Fermer/}).click();
+  // A slow reader can still act on the hint after closing the modal.
+  await expect(camp.locator('.notice')).toHaveText('',{timeout:10000});
+  await page.keyboard.press('Escape');
+  await expect(lookout).not.toBeVisible();
+  await expect(camp.locator('.notice')).toContainText('Appuyez sur « V » pour changer de point de vue');
+  await page.keyboard.press('v');
+  await expect(camp.getByRole('img',{name:'Cristal doré'})).toHaveCount(2);
+  await camp.getByRole('button',{name:'Vue d’ensemble',exact:true}).click();
   await expect(notes).toContainText('Découvrez la zone');
   await notes.getByRole('button').click();
   const briefing=camp.getByRole('dialog',{name:'Maître d’œuvre Basile'});
-  await expect(briefing).toContainText('Alix, je suis content',{timeout:45000});
+  await expect(briefing.locator('.spoken')).toContainText('Alix, je suis content',{timeout:45000});
   await expect(notes).toContainText('Retrouvez les trois compagnons');
-  await briefing.getByRole('button',{name:/Fermer/}).click();
+  await expect.poll(()=>briefing.locator('.camp-dialogue-text').getAttribute('data-pages').then(Number)).toBeGreaterThan(1);
+  const first=await briefing.locator('.spoken').textContent();
+  await briefing.locator('.speech-advance').click();
+  await expect(briefing.locator('.camp-dialogue-text')).toHaveAttribute('data-page','2');
+  await expect(briefing.locator('.spoken')).not.toHaveText(first);
+  await finishCampSpeech(briefing);
   await camp.locator('.ruins').click();
   await expect(camp.locator('.notice')).toContainText('Groupe incomplet', {timeout:45000});
   await expect(camp.locator('dialog[open]')).toHaveCount(0);

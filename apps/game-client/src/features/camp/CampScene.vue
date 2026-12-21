@@ -11,6 +11,7 @@ import groundAtlasUrl from '../../assets/hall-diorama/noeuds.png';
 import groundAtlas from '../../assets/hall-diorama/noeuds.json';
 import { usePrologueCamera, walkFacing } from './prologueMotion';
 import WalkingFigure from '../locomotion/WalkingFigure.vue';
+import CampDialogueText from './CampDialogueText.vue';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
 import '../../ui/nocturne/tokens.css';
 
@@ -58,6 +59,21 @@ const questTarget=computed(()=>phase.value==='recruit' ? missing.value[0] : phas
 const faceAssets=import.meta.glob<string>('../../assets/hero-portraits/*-face.webp',{eager:true,import:'default'});
 const face=(id:string)=>faceAssets['../../assets/hero-portraits/'+id+'-face.webp'];
 const current = ref<Site>();
+const spokenText=computed(()=>current.value?.id==='basile' && briefingShown.value
+  ? basileBriefing(playerName.value)
+  : current.value?.id==='anselme' ? southAdvice[southLine.value] : '');
+const hoveredPerson=ref<string>();
+const focusedPerson=ref<string>();
+const contextLabel=computed(()=>{
+  if(current.value) return;
+  const id=hoveredPerson.value ?? focusedPerson.value;
+  const npc=people.find(person=>person.id===id);
+  if(npc) return {at:npc.id==='silas'?porter.value:npc, label:npc.name};
+  const recruit=waiting.value.find(person=>person.id===id);
+  if(recruit) return {at:recruit,label:recruit.name};
+});
+function clearHovered(id:string){if(hoveredPerson.value===id) hoveredPerson.value=undefined;}
+function clearFocused(id:string){if(focusedPerson.value===id) focusedPerson.value=undefined;}
 // Unrecruited companions are on-map NPCs; after joining, only show formation at the ruin event.
 const shownMembers = computed(() => current.value?.id === 'ruin' ? group.value.members : []);
 const pending = ref<Site>();
@@ -118,7 +134,13 @@ async function inspect(site:Site){
   if(current.value?.id===site.id) modal.value?.showModal();
 }
 function dismiss(){
+  const renewCameraHint=current.value?.id==='anselme' && southLine.value===1;
   modal.value?.close(); current.value=undefined;
+  if(renewCameraHint) announce(cameraReminder,6500);
+}
+function finishSpeech(){
+  if(current.value?.id==='anselme' && southLine.value===0) advanceSouthDialogue();
+  else dismiss();
 }
 function go(to:Point,site?:Site){
   if(current.value || !walkable(to)) return;
@@ -250,17 +272,19 @@ onUnmounted(()=>{
         <button class="ruins" aria-label="Rejoindre les ruines" @click.stop="select(ruin)"/>
         <div v-if="destination" class="target" :style="place(destination)"/>
         <button v-for="p in people" :key="p.id" :data-person="p.id" class="person" :aria-label="'Voir '+p.name"
-          :class="{chosen:pending?.id===p.id || near?.id===p.id}" :style="{...place(p.id==='silas'?porter:p),zIndex:Math.round(p.id==='silas'?porter.y:p.y)}" @click.stop="select(p)">
+          :class="{chosen:pending?.id===p.id || near?.id===p.id}" :style="{...place(p.id==='silas'?porter:p),zIndex:Math.round(p.id==='silas'?porter.y:p.y)}" @click.stop="select(p)"
+          @pointerenter="hoveredPerson=p.id" @pointerleave="clearHovered(p.id)"
+          @focusin="focusedPerson=p.id" @focusout="clearFocused(p.id)">
           <WalkingFigure v-if="p.id==='silas'" figure="silas" :resident="image('silas-map')!" :point="porter"
             :row="backwards?1:4" :flip="backwards" :size="width*.061"/>
           <span v-else class="pose" :style="{backgroundImage:'url('+image(p.id+'-map')+')',backgroundPositionX:'33.333%'}"/>
-          <span class="label">{{p.name}}</span>
         </button>
         <button v-for="c in waiting" :key="c.id" class="hero recruit" :data-hero="c.id"
           :aria-label="'Recruter '+c.site.name+' · '+c.name" :style="{...place(c),zIndex:c.y}"
-          @click.stop="select(c.site)">
+          @click.stop="select(c.site)"
+          @pointerenter="hoveredPerson=c.id" @pointerleave="clearHovered(c.id)"
+          @focusin="focusedPerson=c.id" @focusout="clearFocused(c.id)">
           <WalkingFigure :figure="c.id" :point="c" :row="c.id==='mane'?0:1" :flip="c.id==='thomas'" :size="width*.09"/>
-          <em class="label">{{c.name}}</em>
         </button>
         <div v-for="m in shownMembers" :key="'ally-'+m.id" class="hero" aria-hidden="true" :data-hero="m.id"
           :style="{...place(m),zIndex:Math.round(m.y)}">
@@ -269,6 +293,9 @@ onUnmounted(()=>{
         <div class="hero" data-hero="porteur" aria-hidden="true" :style="{...place(player),zIndex:Math.round(player.y)}">
           <WalkingFigure figure="porteur" :point="player" :row="facing" :flip="flip" :size="width*.09"/>
         </div>
+        <span v-if="contextLabel" class="actor-hint" :style="place(contextLabel.at)" aria-hidden="true">
+          {{contextLabel.label}}
+        </span>
       </div>
       <aside class="roster" aria-label="Groupe">
         <img :src="face('porteur')" alt="Le Porteur">
@@ -285,14 +312,16 @@ onUnmounted(()=>{
           <button aria-label="Quitter le camp" title="Quitter le camp" @click="emit('leave')">×</button>
         </nav>
         <div class="notice" role="status">
-          <Transition name="camp-notice"><span v-if="notice" class="notice-card">{{notice}}</span></Transition>
+          <Transition name="camp-notice" mode="out-in"><span v-if="notice" :key="notice" class="notice-card">{{notice}}</span></Transition>
         </div>
       </div>
       <footer>
         <div class="quest-notes" :class="{'quest-notes--highlighted':notesHighlighted}" aria-label="Suivi de quête principale">
           <button type="button" class="quest-action" @click="questTarget && select(questTarget)">
             <NvIcon name="feather" aria-hidden="true"/>
-            <span><small>Quête principale</small><span aria-live="polite">{{campObjective[phase]}}</span></span>
+            <span><small>Quête principale</small><span class="quest-current" aria-live="polite">
+              <Transition name="camp-goal" mode="out-in"><span :key="phase" class="quest-current-text">{{campObjective[phase]}}</span></Transition>
+            </span></span>
           </button>
         </div>
       </footer>
@@ -303,11 +332,18 @@ onUnmounted(()=>{
         <div class="dialog-body">
           <small>{{current.job}}</small>
           <h2 id="name">{{current.name}}</h2>
-          <p v-if="current.id==='basile' && briefingShown">{{basileBriefing(playerName)}}</p>
-          <p v-if="current.id==='anselme'" aria-live="polite">{{southAdvice[southLine]}}</p>
-          <div class="answers">
-            <button v-if="current.id==='anselme' && southLine===0" @click="advanceSouthDialogue">Continuer ›</button>
-            <button v-else @click="dismiss">{{current.id==='ruin'?'Rester au camp':'Fermer'}} <kbd>Échap</kbd></button>
+          <CampDialogueText v-if="spokenText" :text="spokenText" @finish="finishSpeech">
+            <template #default="{advance, typing, hasNext, multi, pageNumber, pageCount}">
+              <div class="answers answers--speech">
+                <span v-if="multi" class="dialogue-page" aria-label="Page de dialogue">{{pageNumber}} / {{pageCount}}</span>
+                <button type="button" class="speech-advance" @click="advance">
+                  {{typing?'Afficher le texte':hasNext || (current.id==='anselme' && southLine===0)?'Continuer ›':'Fermer'}}
+                </button>
+              </div>
+            </template>
+          </CampDialogueText>
+          <div v-else class="answers">
+            <button @click="dismiss">{{current.id==='ruin'?'Rester au camp':'Fermer'}} <kbd>Échap</kbd></button>
             <button v-if="current.id==='ruin' && phase==='ruins' && group.ready" @click="dismiss();emit('enter')">Entrer dans le temple ›</button>
           </div>
         </div>

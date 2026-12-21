@@ -30,9 +30,7 @@
 .person[data-person=basile]{width:8%}
 .person[data-person=basile] .pose{clip-path:inset(0 0 37%)}
 .person[data-person=basile]:before{bottom:35%}
-.label,nav,header{background:url('../../ui/nocturne/art/lavis.svg') center/100% 140% no-repeat;text-shadow:0 2px 5px #090711}
-.label{pointer-events:none;opacity:0;position:absolute;bottom:99%;color:#ffe7b0;font-size:clamp(14px,1.08cqw,20px);padding:.5em 2em;transition:opacity .15s}
-.person:is(:hover,:focus-visible) .label{opacity:1}
+.actor-hint,nav,header{background:url('../../ui/nocturne/art/lavis.svg') center/100% 140% no-repeat;text-shadow:0 2px 5px #090711}
 .target{width:3%;height:1.75%;bottom:auto;border:1px solid #ffd688;transform:translate(-50%,-50%);box-shadow:0 0 .6cqw #ffd166;pointer-events:none}
 header,nav,footer{position:absolute;z-index:980;display:flex;align-items:center;font-size:clamp(13px,1.12cqw,21px)}
 header{top:-1%;left:50%;transform:translateX(-50%);flex-direction:column;padding:1.4em 4.5em 1.3em;white-space:nowrap;pointer-events:none}
@@ -61,7 +59,6 @@ p{margin:1em 0;color:#fff1d7}
 @media(prefers-reduced-motion:reduce){.camp *{animation:none;transition:none}.hearth i{display:none}}
 .camp button.recruit{pointer-events:auto;width:8.6%}
 .recruit:before{border:1px solid #ffdc7fbd;box-shadow:0 0 .9cqw #ffe27f96,inset 0 0 .74cqw #ffdb64ad}
-.recruit:is(:hover,:focus-visible) .label{opacity:1;white-space:nowrap;bottom:90%}
 .roster{position:absolute;z-index:980;display:flex;align-items:center;background:url('../../ui/nocturne/art/lavis.svg') center/100% 136% no-repeat;color:#ffdc9e;text-shadow:0 2px 6px #100a1c}
 .roster{top:0;left:-2%;gap:.35cqw;padding:1cqw 4cqw;font-size:clamp(13px,1.15cqw,20px)}
 .roster img{width:clamp(36px,4.35cqw,86px);aspect-ratio:1;object-fit:cover;border-radius:50%;border:1px solid #ffce8699;background:#291b2e}
@@ -76,9 +73,31 @@ p{margin:1em 0;color:#fff1d7}
 .notice-card{display:block;padding:.6em 1.25em;border-radius:10px;border:1px solid #bd996b75;
   color:#ffe4ad;background:linear-gradient(125deg,#2c2038f7,#131022f7);
   box-shadow:0 6px 20px #08061194;font-size:clamp(13px,1.04cqw,16px);line-height:1.3}
+/* UI sits in front of the painted meshes without lifting a character above the scenery. */
+.actor-hint{position:absolute;z-index:940;pointer-events:none;
+  transform:translate(-50%,calc(-100% - 5.2cqw));white-space:nowrap;
+  color:#ffe7b0;font-size:clamp(12px,1.08cqw,20px);padding:.5em 1.55em}
+.answers--speech{align-items:center;min-height:44px}
+.dialogue-page{margin-right:auto;opacity:.72;font-variant-numeric:tabular-nums}
+.camp button.speech-advance{min-width:8.5em}
+.quest-current{display:block;min-height:1.25em}
+.quest-current-text{display:block}
 @media (prefers-reduced-motion:no-preference){
-.camp-notice-enter-active,.camp-notice-leave-active{transition:opacity 160ms ease,translate 160ms ease}
-.camp-notice-enter-from,.camp-notice-leave-to{opacity:0;translate:0 -2px}
+  .camp-notice-enter-active{animation:camp-notice-arrive .36s cubic-bezier(.22,.72,.28,1) both}
+  .camp-notice-leave-active{animation:camp-notice-depart .26s ease-in both}
+  @keyframes camp-notice-arrive{
+    0%{opacity:0;transform:translateX(26px)}
+    72%{opacity:1;transform:translateX(-4px)}
+    100%{opacity:1;transform:translateX(0)}
+  }
+  @keyframes camp-notice-depart{
+    0%{opacity:1;transform:translateX(0)}
+    28%{opacity:1;transform:translateX(-4px)}
+    100%{opacity:0;transform:translateX(23px)}
+  }
+  .camp-goal-enter-active,.camp-goal-leave-active{transition:opacity .15s ease,transform .15s ease}
+  .camp-goal-enter-from{opacity:0;transform:translateY(5px)}
+  .camp-goal-leave-to{opacity:0;transform:translateY(-4px)}
 }
 /* Compact decision at the ruins; illustrated NPC cards retain their layout. */
 dialog.ruins-dialog{width:min(360px,calc(100vw - 32px));font-size:clamp(14px,1.1vw,17px)}
