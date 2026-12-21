@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue';
-import {approach, distance, entrance, height, path, people, ruin, sites, walkable, width, type Point, type Site} from './camp';
+import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, triggerRef} from 'vue';
+import {companions, siblings, hizumi, approach, distance, entrance, height, path, people, ruin, sites, walkable, width, type Point, type Site} from './camp';
+import { createFormation } from './formation';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
 import '../../ui/nocturne/tokens.css';
 
@@ -10,11 +11,24 @@ const image = (id:string) => art['./art/'+id+'.webp'];
 const world = ref<HTMLElement>();
 const modal = ref<HTMLDialogElement>();
 const player = ref<Point>({...entrance});
-const follow = ref(false);
+const follow = ref(true);
+const group=shallowRef(createFormation());
+const notice=ref('');
+let timer:ReturnType<typeof setTimeout>;
+function announce(text:string){
+  clearTimeout(timer);
+  notice.value=text;
+  timer=setTimeout(()=>notice.value='',2800);
+}
+const missing=computed(()=>[siblings,hizumi].filter(s=>!group.value.has(s)));
+const waiting=computed(()=>companions.filter(c=>!group.value.has(c.site)));
+const objective=computed(()=>missing.value.length?'Recruter '+missing.value[0]!.name:'Rejoindre les ruines');
+const faceAssets=import.meta.glob<string>('../../assets/hero-portraits/*-face.webp',{eager:true,import:'default'});
+const face=(id:string)=>faceAssets['../../assets/hero-portraits/'+id+'-face.webp'];
 const current = ref<Site>();
 const pending = ref<Site>();
 const destination = ref<Point>();
-const near = computed(()=>sites.find(site=>distance(player.value,stand(site))<57));
+const near = computed(()=>sites.find(site=>!group.value.has(site) && distance(player.value,stand(site))<55));
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 const keys = new Set<string>();
 const porter = ref<Point>({...people[2]});
@@ -41,6 +55,16 @@ async function inspect(site:Site){
   cancel(); keys.clear();
   facing.value=site.id==='ruin'?4:site.id==='nora'?1:3;
   flip.value=false;
+  if(site.id==='siblings' || site.id==='hizumi'){
+    group.value.recruit(site,player.value);
+    triggerRef(group);
+    announce(site.id==='siblings'?'Mina et Satyr ont rejoint le groupe':'Hizumi a rejoint le groupe');
+    return;
+  }
+  if(site.id==='ruin' && !group.value.ready){
+    announce('Groupe incomplet · '+missing.value.map(s=>s.name).join(' · '));
+    return;
+  }
   current.value=site;
   await nextTick();
   modal.value?.showModal();
@@ -56,6 +80,7 @@ function go(to:Point,site?:Site){
   keys.clear(); route=steps; destination.value=steps.at(-1); pending.value=site;
 }
 function select(site:Site){
+  if(group.value.has(site)) return;
   go(stand(site),site);
 }
 function clickGround(event:MouseEvent){
@@ -119,6 +144,7 @@ function draw(now:number){
   if(!current.value){
     const before=walked;
     advance(dt);
+    if(group.value.advance(player.value,dt)) triggerRef(group);
     gait.value=walked===before || reduced.matches?0:[0,2,1,3][Math.floor(walked/15)%4]!;
     if(!reduced.matches && pending.value?.id!=='silas' && distance(player.value,porter.value)>105){
       clock=(clock+dt)%16;
@@ -137,6 +163,7 @@ onMounted(()=>{
   window.addEventListener('blur',blur);frame=requestAnimationFrame(draw);
 });
 onUnmounted(()=>{
+  clearTimeout(timer);
   window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);
   window.removeEventListener('blur',blur);cancelAnimationFrame(frame);
 });
@@ -151,16 +178,35 @@ onUnmounted(()=>{
         <span v-for="[x,y] in [[445,375],[405,576],[1288,466],[780,300],[978,222]] as const" :key="x" class="light" :style="place({x,y})"/>
         <button class="ruins" aria-label="Rejoindre les ruines" @click.stop="select(ruin)"/>
         <div v-if="destination" class="target" :style="place(destination)"/>
-        <button v-for="p in people" :key="p.id" :data-person="p.id" class="person" :aria-label="'Parler à '+p.name"
+        <button v-for="p in people" :key="p.id" :data-person="p.id" class="person" :aria-label="'Voir '+p.name"
           :class="{chosen:pending?.id===p.id || near?.id===p.id}" :style="{...place(p.id==='silas'?porter:p),zIndex:Math.round(p.id==='silas'?porter.y:p.y)}" @click.stop="select(p)">
           <span class="pose" :class="{reverse:p.id==='silas' && backwards}"
             :style="{backgroundImage:'url('+image(p.id+'-map')+')',backgroundPositionX:((p.id==='silas'?carrying:1)*100/3)+'%'}"/>
           <span class="label">{{p.name}}</span>
         </button>
+        <button v-for="c in waiting" :key="c.id" class="hero recruit" :data-hero="c.id"
+          :aria-label="'Recruter '+c.site.name+' · '+c.name" :style="{...place(c),zIndex:c.y}"
+          @click.stop="select(c.site)">
+          <span :class="{reverse:c.id==='thomas'}" :style="{backgroundPosition:'0 '+(c.id==='mane'?0:20)+'%'}"/>
+          <em class="label">{{c.name}}</em>
+        </button>
+        <div v-for="m in group.members" :key="'ally-'+m.id" class="hero" aria-hidden="true" :data-hero="m.id"
+          :style="{...place(m),zIndex:Math.round(m.y)}">
+          <span :class="{reverse:m.flip}" :style="{backgroundPosition:((reduced.matches?0:[0,2,1,3][Math.floor(m.step/15)%4]!)*100/3)+'% '+m.row*20+'%'}"/>
+        </div>
         <div class="hero" aria-hidden="true" :style="{...place(player),zIndex:Math.round(player.y)}">
           <span :class="{reverse:flip}" :style="{backgroundPosition:(gait*100/3)+'% '+([0,1,2,4,3][facing]! *20)+'%'}"/>
         </div>
       </div>
+      <aside class="roster" aria-label="Groupe">
+        <img :src="face('porteur')" alt="Le Porteur">
+        <button v-for="c in companions" :key="c.id" :disabled="group.has(c.site)" :title="c.name"
+          :aria-label="group.has(c.site)?c.name+' dans le groupe':'Rejoindre '+c.name" @click="select(c.site)">
+          <img :src="face(c.id)" alt=""/>
+        </button>
+        <output>{{group.members.length+1}} / 4</output>
+      </aside>
+      <div class="notice" role="status">{{notice}}</div>
       <header><small>Prologue</small><h1>Le Camp des fouilles</h1></header>
       <nav>
         <button type="button" :aria-pressed="follow" @click="follow=!follow" title="Changer de vue (V)"><NvIcon name="observe"/>{{follow?'Vue d’ensemble':'Suivre le Porteur'}}</button>
@@ -168,8 +214,9 @@ onUnmounted(()=>{
       </nav>
       <footer>
         <span class="hint"><NvIcon name="feather"/> Clic au sol ou ZQSD <b>·</b> V pour changer de vue</span>
-        <button v-if="near" class="action" @click="select(near)"><kbd>E</kbd>{{near.id==='ruin'?'Examiner les ruines':'Parler à '+near.name}}</button>
-        <button v-else class="action" @click="select(ruin)"><NvIcon name="hall"/> Rejoindre les ruines</button>
+        <button v-if="near && (near.id==='siblings'||near.id==='hizumi')" class="action" @click="select(near)"><kbd>E</kbd>Recruter {{near.name}}</button>
+        <button v-else-if="near && (near.id!=='ruin'||group.ready)" class="action" @click="select(near)"><kbd>E</kbd>{{near.id==='ruin'?'Examiner les ruines':'Voir '+near.name}}</button>
+        <button v-else class="action" @click="select(missing[0] ?? ruin)"><NvIcon :name="group.ready?'hall':'team'"/> {{objective}}</button>
       </footer>
     </div>
     <dialog ref="modal" aria-labelledby="name" @cancel.prevent="dismiss" @click.self="dismiss">
@@ -178,10 +225,9 @@ onUnmounted(()=>{
         <div class="dialog-body">
           <small>{{current.job}}</small>
           <h2 id="name">{{current.name}}</h2>
-          <p v-if="current.id!=='ruin'">PLACEHOLDER</p>
           <div class="answers">
             <button @click="dismiss">{{current.id==='ruin'?'Rester au camp':'Fermer'}} <kbd>Échap</kbd></button>
-            <button v-if="current.id==='ruin'" @click="dismiss();emit('enter')">Franchir le seuil ›</button>
+            <button v-if="current.id==='ruin' && group.ready" @click="dismiss();emit('enter')">Franchir le seuil ›</button>
           </div>
         </div>
       </template>

@@ -15,8 +15,7 @@ import { runLocation } from '../features/runs/runLocation';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 // Opt-in until the prologue art and its place in the story are approved.
-const CampScene = import.meta.env.VITE_CAMP_PREVIEW === '1'
-  ? defineAsyncComponent(() => import('../features/camp/CampScene.vue')) : null;
+const CampScene = defineAsyncComponent(() => import('../features/camp/CampScene.vue'));
 const inCamp = ref(false);
 const newTraversal = ref<HTMLButtonElement>();
 async function exitCamp(enter: boolean) {
@@ -119,11 +118,7 @@ function onClickReprendre() {
 }
 
 function onClickNouvelle() {
-  if (CampScene) {
-    inCamp.value = true;
-    return;
-  }
-  beginTraversal();
+  if (traversalsEnabled.value && !isTransitioning.value) inCamp.value = true;
 }
 
 function beginTraversal() {

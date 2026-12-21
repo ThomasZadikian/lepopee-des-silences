@@ -1,6 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { palaceFixture } from './palaceFixture.mjs';
 
+async function gather(page) {
+  const camp = page.locator('.camp');
+  await camp.locator('.roster button').first().click();
+  await expect(camp.locator('output')).toHaveText('3 / 4');
+  await camp.locator('.roster button').last().click();
+  await expect(camp.locator('output')).toHaveText('4 / 4');
+  await camp.locator('footer button').click();
+  await camp.getByText('Franchir le seuil').click();
+}
+
 test('title separates modes and preserves a saved traversal', async ({ page }) => {
   const fixture = await palaceFixture(page, { noWebGL: true });
   const writes = [];
@@ -28,6 +38,7 @@ test('title separates modes and preserves a saved traversal', async ({ page }) =
   await expect(resume).toBeEnabled();
 
   await page.getByRole('button', { name: 'Nouvelle traversée' }).click();
+  await gather(page);
   await expect(page.getByRole('heading', { name: /Abandonner la traversée/ })).toBeVisible();
   await page.getByRole('button', { name: 'Annuler' }).click();
   await page.getByRole('button', { name: 'Retour à l’accueil' }).click();
@@ -114,6 +125,7 @@ test('a normal new run stops the title music before its opening film', async ({ 
   await page.getByRole('button', { name: 'Découvrir Le Palais', exact: true }).click();
   const started = page.waitForRequest(request => request.method() === 'POST' && /\/api\/v2\/runs$/.test(request.url()));
   await page.getByRole('button', { name: 'Nouvelle traversée' }).click();
+  await gather(page);
   expect((await started).postDataJSON()).toMatchObject({ characterId: 'fixture-character' });
   await expect(page.locator('video')).toHaveCount(1);
   expect(await page.locator('audio').evaluate(element => element.paused)).toBe(true);

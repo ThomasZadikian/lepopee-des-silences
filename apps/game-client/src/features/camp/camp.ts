@@ -1,3 +1,4 @@
+import { palaceHeroName } from '../../shared/config/palaceHeroNames';
 import { gridPath } from '../infinite-way/spatial/gridPath';
 
 export type Point = { x: number; y: number };
@@ -11,7 +12,16 @@ export const people = [
   { id: 'basile', name: 'Basile', job: 'Cartographe', x: 1350, y: 589, approach: [1184, 524] },
 ] as const;
 export const ruin = {id:'ruin', name:'Les ruines', job:'Entrée', x:1424, y:223, approach:[1400,240]} as const;
-export const sites = [...people, ruin];
+
+export const siblings = {id:'siblings',name:'Mina et Satyr',job:'Fratrie Rastre',x:804,y:709,approach:[704,704]} as const;
+export const hizumi = {id:'hizumi',name:'Hizumi',job:'Compagnon',x:952,y:448,approach:[872,432]} as const;
+export const companions = [
+  {id:'mina', name:palaceHeroName('character.mina',''),site:siblings,x:764,y:704},
+  {id:'thomas', name:palaceHeroName('character.thomas',''),site:siblings,x:859,y:696},
+  {id:'mane', name:palaceHeroName('character.mane',''),site:hizumi,x:hizumi.x,y:hizumi.y},
+] as const;
+export type Companion = typeof companions[number];
+export const sites = [siblings,hizumi,ruin,...people];
 export type Site = typeof sites[number];
 export const approach = (site: Site) => ({x:site.approach[0], y:site.approach[1]});
 export const distance = (a:Point,b:Point) => Math.hypot(a.x-b.x,a.y-b.y);

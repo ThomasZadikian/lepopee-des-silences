@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 
 import ThresholdPage from './ThresholdPage.vue';
+
+vi.mock('../features/camp/CampScene.vue', () => ({
+  __esModule: true,
+  default: { emits: ['enter'], template: `<button data-cross @click="$emit('enter')">Franchir</button>` },
+}));
 
 const getAvailability = vi.hoisted(() => vi.fn());
 vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvailability: getAvailability }));
@@ -39,6 +44,14 @@ vi.mock('vue-router', () => ({
 vi.mock('../features/runs/stores/runStore', () => ({
   useRunStore: () => runStore,
 }));
+
+async function crossCamp(view: VueWrapper) {
+  await view.findAll('.threshold-link')[1].trigger('click');
+  await vi.waitFor(() => expect(view.find('[data-cross]').exists()).toBe(true));
+  expect(runStore.startRun).not.toHaveBeenCalled();
+  await view.get('[data-cross]').trigger('click');
+  await flushPromises();
+}
 
 async function finishPalaceOpening(mode: 'movie' | 'error', porteurName = 'Le Porteur') {
   const film = document.body.querySelector('video')!;
@@ -100,8 +113,7 @@ describe('ThresholdPage tactical-only flow', () => {
     const wrapper = mount(ThresholdPage, { attachTo: document.body });
     await flushPromises();
     await wrapper.get('[data-mode-discover]').trigger('click');
-    await wrapper.findAll('.threshold-link')[1].trigger('click');
-    await flushPromises();
+    await crossCamp(wrapper);
 
     expect(document.body.textContent).not.toContain('Tempo');
     expect(document.body.querySelector('input[value="Atb"]')).toBeNull();
@@ -123,8 +135,7 @@ describe('ThresholdPage tactical-only flow', () => {
     await view.get('[data-mode-discover]').trigger('click');
     expect(view.text()).not.toContain('Exploration libre · Hall et Palier');
     expect(view.find('.portal-preparation').exists()).toBe(false);
-    await view.findAll('.threshold-link')[1].trigger('click');
-    await flushPromises();
+    await crossCamp(view);
     expect(runStore.startRun).toHaveBeenCalledWith();
     expect(document.body.querySelector('video')?.getAttribute('src')).toContain('palace-opening.mp4');
     expect(router.push).not.toHaveBeenCalled();
@@ -138,8 +149,7 @@ describe('ThresholdPage tactical-only flow', () => {
 
     expect(view.find('.portal-preparation').exists()).toBe(false);
     await view.get('[data-mode-discover]').trigger('click');
-    await view.findAll('.threshold-link')[1].trigger('click');
-    await flushPromises();
+    await crossCamp(view);
     expect(runStore.startRun).toHaveBeenCalledWith();
     view.unmount();
   });
@@ -149,8 +159,7 @@ describe('ThresholdPage tactical-only flow', () => {
     const view = mount(ThresholdPage, { attachTo: document.body });
     await flushPromises();
     await view.get('[data-mode-discover]').trigger('click');
-    await view.findAll('.threshold-link')[1].trigger('click');
-    await flushPromises();
+    await crossCamp(view);
     expect(document.body.querySelector('video')).toBeNull();
     expect(router.push).not.toHaveBeenCalled();
     view.unmount();
@@ -163,8 +172,7 @@ describe('ThresholdPage tactical-only flow', () => {
       const view = mount(ThresholdPage, { attachTo: document.body });
       await flushPromises();
       await view.get('[data-mode-discover]').trigger('click');
-      await view.findAll('.threshold-link')[1].trigger('click');
-      await flushPromises();
+      await crossCamp(view);
       expect(document.body.querySelector('video')).toBeNull();
       expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
       view.unmount();
@@ -175,8 +183,7 @@ describe('ThresholdPage tactical-only flow', () => {
     const view = mount(ThresholdPage, { attachTo: document.body });
     await flushPromises();
     await view.get('[data-mode-discover]').trigger('click');
-    await view.findAll('.threshold-link')[1].trigger('click');
-    await flushPromises();
+    await crossCamp(view);
     expect(document.body.querySelector('video')).not.toBeNull();
     view.unmount();
     expect(document.body.querySelector('video')).toBeNull();
@@ -232,8 +239,7 @@ describe('ThresholdPage tactical-only flow', () => {
     try {
       await flushPromises();
       await page.get('[data-mode-discover]').trigger('click');
-      await page.findAll('.threshold-link')[1].trigger('click');
-      await flushPromises();
+      await crossCamp(page);
       expect(runStore.startRun).toHaveBeenCalledExactlyOnceWith();
       expect(document.body.querySelector('video')).not.toBeNull();
       await finishPalaceOpening('movie');
@@ -314,7 +320,7 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(view.get('.threshold-screen').classes()).toContain('nocturne-ui');
     await view.get('[data-mode-discover]').trigger('click');
     expect(view.findAll('.threshold-link')[0].classes()).toContain('threshold-link--primary');
-    await view.findAll('.threshold-link')[1].trigger('click');
+    await crossCamp(view);
 
     const dialog = document.body.querySelector('.confirm-dialog');
     expect(dialog?.classList.contains('nocturne-ui')).toBe(true);
@@ -336,7 +342,7 @@ describe('ThresholdPage tactical-only flow', () => {
 
     await flushPromises();
     await wrapper.get('[data-mode-discover]').trigger('click');
-    await wrapper.findAll('.threshold-link')[1].trigger('click');
+    await crossCamp(wrapper);
     await document.body.querySelector<HTMLButtonElement>('.confirm-btn--danger')!.click();
     await flushPromises();
 

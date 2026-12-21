@@ -1,5 +1,6 @@
 import {expect, it} from 'vitest';
-import {entrance,sites,approach,path,walkable,distance} from './camp';
+import {companions,siblings,hizumi,ruin,people,entrance,sites,approach,path,walkable,distance} from './camp';
+import {createFormation} from './formation';
 it('reaches every interaction and returns around obstacles',()=>{
   const points=[entrance,...sites.map(approach),{x:944,y:296},{x:160,y:840}];
   for(const a of points) for(const b of points){
@@ -20,4 +21,26 @@ it('offers a clear approach throughout the basket route',()=>{
     expect(walkable(trail),JSON.stringify(trail)).toBe(true);
     expect(walkable({x:trail.x-74,y:trail.y+49}),JSON.stringify(trail)).toBe(true);
   }
+});
+
+
+it.each([[siblings,hizumi],[hizumi,siblings]])('forms the party starting with $id', (first,last)=>{
+  const group=createFormation();
+  group.recruit(people[0],entrance);
+  expect(group.members).toHaveLength(0);
+  for(const hero of companions) expect(walkable(hero),hero.name).toBe(true);
+  for(const site of [first,last]){
+    const player=approach(site);
+    group.recruit(site,player);
+    group.recruit(site,player);
+    expect(group.ready).toBe(site===last);
+    expect(group.members.length).toBe(site===last?3:first===siblings?2:1);
+    for(const p of path(player,approach(site===first?last:ruin))){
+      group.advance(p,0.06);
+      expect(group.members.every(walkable)).toBe(true);
+    }
+  }
+  expect(group.members.map(m=>m.id).sort()).toEqual(['mane','mina','thomas']);
+  for(let i=0;i<200;i++) group.advance(approach(ruin),0.05);
+  expect(group.members.every(m=>distance(m,approach(ruin))<240)).toBe(true);
 });

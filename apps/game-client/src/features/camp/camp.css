@@ -58,3 +58,20 @@ p{margin:1em 0;color:#fff1d7}
 @keyframes spark{to{transform:translate(calc((var(--i) - 4)*.5cqw),-6cqw);opacity:0}}
 @media(prefers-reduced-motion:reduce){.camp *{animation:none;transition:none}.hearth i{display:none}}
 @media(max-width:900px){.hint{display:none}footer{justify-content:flex-end}header{left:27%}}
+.hero[data-hero=mina] span{background-image:url('../../assets/hall-pixel/map-mina.webp')}
+.hero[data-hero=thomas] span{background-image:url('../../assets/hall-pixel/map-thomas.webp')}
+.hero[data-hero=mane] span{background-image:url('../../assets/hall-pixel/map-mane-canon.webp')}
+.camp button.recruit{pointer-events:auto;width:8.6%}
+.recruit:before{border:1px solid #ffdc7fbd;box-shadow:0 0 .9cqw #ffe27f96,inset 0 0 .74cqw #ffdb64ad}
+.recruit:is(:hover,:focus-visible) .label{opacity:1;white-space:nowrap;bottom:90%}
+.camp button.recruit:is(:hover,:focus-visible){z-index:950!important}
+.roster,.notice{position:absolute;z-index:980;display:flex;align-items:center;background:url('../../ui/nocturne/art/lavis.svg') center/100% 136% no-repeat;color:#ffdc9e;text-shadow:0 2px 6px #100a1c}
+.roster{top:0;left:-2%;gap:.35cqw;padding:1cqw 4cqw;font-size:clamp(13px,1.15cqw,20px)}
+.roster img{width:clamp(36px,4.35cqw,86px);aspect-ratio:1;object-fit:cover;border-radius:50%;border:1px solid #ffce8699;background:#291b2e}
+.roster button:enabled img{filter:saturate(.1) brightness(.66);border-style:dashed}
+.roster button:enabled:hover img{filter:none}
+.roster button:disabled{opacity:1;cursor:default}
+.roster output{margin-left:.5em;white-space:nowrap}
+.notice{bottom:14%;left:50%;transform:translateX(-50%);padding:1.2em 3.8em;font-size:clamp(15px,1.38cqw,28px);pointer-events:none;white-space:nowrap}
+.notice:empty{display:none}
+@media(max-width:900px){header{display:none}}

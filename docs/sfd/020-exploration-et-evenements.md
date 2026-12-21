@@ -179,11 +179,13 @@ Contrôles à reproduire sur un compte vierge pour chaque état testé
 
 Ce contrôle porte sur les commandes HTTP et la persistance. Il ne couvre ni le rendu dans le navigateur, ni les performances GPU, ni l’équilibrage.
 
-## Proposition jouable · Prologue au Camp des fouilles
+## Prologue · Le Camp des fouilles
 
-Activer `VITE_CAMP_PREVIEW=1` au lancement du client ou pendant sa compilation pour évaluer cette première scène. Le lot graphique est proposé à validation. Le parcours normal reste inchangé avec l’option absente. Dans « Découvrir Le Palais », choisir « Nouvelle traversée ». La reprise continue de rejoindre directement la salle sauvegardée.
+Dans « Découvrir Le Palais », « Nouvelle traversée » ouvre le camp. Une reprise rejoint directement la salle sauvegardée.
 
-Le Porteur arrive seul par le chemin au sud-ouest. La touche V alterne le tableau complet et le suivi rapproché. Les deux vues partagent la position et le masque de marche. Clic au sol, flèches et ZQSD déplacent le Porteur. Cliquer sur un habitant demande une approche puis une conversation. À portée, E ouvre aussi l’échange. Échap interrompt un trajet ou ferme le dialogue. Chaque réplique affiche littéralement PLACEHOLDER.
+Le Porteur arrive seul par le chemin au sud-ouest. La proposition B active le suivi rapproché. V alterne avec la vue complète sans changer la position. Clic au sol, flèches et ZQSD déplacent le Porteur. Échap interrompt un trajet ou ferme une fiche. Les cinq habitants facultatifs ont chacun une fiche illustrée sans dialogue.
+
+Le joueur choisit un compagnon sur la carte ou dans la galerie de portraits pour approcher et recruter. Au clavier, E à portée effectue la même action. Une seule interaction avec Mina ou son frère Satyr Rastre recrute les deux au sud du feu. Hizumi Mastore attend au nord-est du foyer et peut rejoindre avant ou après eux. Les anciens identifiants techniques thomas et mane restent stables. Les recrues suivent leur prédécesseur dans l’ordre de recrutement, avec un espacement de 72 pixels le long du trajet. Aucun dialogue ni combat ne conditionne le recrutement.
 
 | Identité proposée | Occupation | Position |
 | --- | --- | --- |
@@ -193,6 +195,6 @@ Le Porteur arrive seul par le chemin au sud-ouest. La touche V alterne le tablea
 | Nora | Céramologue, tri des tessons | Tamis au sud-est |
 | Basile | Cartographe, lecture du plan | Auvent est |
 
-Le chemin vers les ruines reste ouvert dès l’arrivée. « Rester au camp » conserve la position. « Franchir le seuil » redonne la main à la procédure normale de création, avec confirmation préalable si une ancienne traversée existe. Quitter le camp retourne au choix de traversée. Cette proposition locale précède la création de la partie. Elle ne modifie aucun souvenir, inventaire ni combat et ne sauvegarde pas les pas du prologue.
+Les ruines restent accessibles dès l’arrivée. Tant que le groupe compte moins de quatre membres, le seuil indique les recrues manquantes et refuse le passage. « Rester au camp » conserve la position. « Franchir le seuil » redonne la main à la procédure normale de création, avec confirmation préalable si une ancienne traversée existe. Quitter le camp retourne au choix de traversée. La formation reste en mémoire côté client jusqu’au départ. Quitter ou recharger le camp réinitialise le recrutement. Le serveur crée le groupe complet lors de la création de partie.
 
-Le fond sans personnes est une plaque 2D de 1672 × 941. Les polygones de circulation, obstacles, sites et points d’approche sont regroupés dans `apps/game-client/src/features/camp/camp.ts`. Un pas de grille vaut huit pixels de référence. Le calcul A* commun au prototype du Hall interdit de couper les angles. Les cinq portraits et leurs feuilles WebP indépendantes sont sous `art/`. Chaque feuille contient quatre cellules de 160 × 148, dans l’ordre face, occupation, pas et dos. Seul Silas parcourt une boucle dans cette version. Tester le chemin du titre au seuil avec `VITE_CAMP_PREVIEW=1 npx playwright test camp.spec` depuis le client. Les réponses des services de ce test sont simulées.
+Le fond sans personnes est une plaque 2D de 1672 × 941. Les polygones de circulation, obstacles, sites et points d’approche sont regroupés dans `apps/game-client/src/features/camp/camp.ts`. Un pas de grille vaut huit pixels de référence. Le calcul A* commun au prototype du Hall interdit de couper les angles. Les cinq portraits et leurs feuilles WebP indépendantes sont sous `art/`. Chaque feuille contient quatre cellules de 160 × 148, dans l’ordre face, occupation, pas et dos. Seul Silas parcourt une boucle dans cette version. Tester le chemin du titre au seuil avec `npx playwright test camp.spec palace-title` depuis le client. Les réponses des services de ce test sont simulées.
