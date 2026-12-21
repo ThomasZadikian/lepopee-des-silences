@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import SessionMenu from "../features/account/components/SessionMenu.vue";
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { paintedLandmark } from '../features/infinite-way/spatial/paintedRoom';
 import { createHallDioramaBoard, type DioramaProjection } from '../features/infinite-way/hallDioramaBoard';
 import { spatialGeometryFor, type SpatialRoomKey } from '../features/infinite-way/spatial/spatialRoomProfile';
 import {
@@ -301,7 +302,7 @@ const previewParty = createHallSpatialParty(entry, () => {
     return;
   }
   message.value = activeLabel.value ? `Arrivée : ${activeLabel.value}.` : 'Arrivée au point choisi.';
-});
+}, realRun ? 1.65 : .84);
 const demoParty: readonly RunPartyMemberDto[] = ([
   ['character.player.self', 'Le Porteur'], ['character.mina', 'Mina Rastre'],
   ['character.thomas', 'Satyr Rastre'], ['character.mane', 'Hizumi Mastore'],
@@ -1420,7 +1421,7 @@ async function sendPilotOrder(intent: HallSpatialIntent, label = '') {
     const view = await server.command(prior, crypto.randomUUID(), intent);
     if (closed) return;
     acceptProjection(view, label, !!intent.stopMovementId);
-    if (walking.value && !motionQuery?.matches) board?.follow?.();
+    if (!realRun && walking.value && !motionQuery?.matches) board?.follow?.();
   } catch (error) {
     if (closed) return;
     if (error instanceof HttpError && error.status === 422) {
@@ -1502,7 +1503,7 @@ async function actOnBrooch(action: HallBroochAction) {
   } finally { pending.value = false; }
 }
 
-const arrange = createFormation();
+const arrange = createFormation(1.48);
 function frame(dt: number, motion: boolean) {
   // For reduced motion the connected view holds still until a new
   // authoritative projection, rather than jumping ahead of the server.
@@ -1556,7 +1557,7 @@ function go(point: HallSpatialPoint, label = '', sprint = false) {
   walking.value = true;
   destination = target;
   previewParty.move(path);
-  if (!motionQuery?.matches) board?.preset('follow');
+  if (!realRun && !motionQuery?.matches) board?.preset('follow');
   if (motionQuery?.matches || path.length === 1) previewParty.frame(0, false);
   if (path.length === 1) {
     walking.value = false;
@@ -1585,17 +1586,31 @@ const observing = ref(false);
 let lastStep = -Infinity;
 let queuedSprint: HallSpatialPoint | undefined;
 function clickFloor(point:HallSpatialPoint,sprint=false) {
+  if (realRun) {
+    const landmark = paintedLandmark(onPalier,point);
+    if (landmark) {
+      if (landmark === 'threshold' && gate.value) return approachSite(landmark);
+      const spot = movementSpots.value.find(place=>place.id === landmark);
+      if (spot) return go(spot.point,spot.label,sprint);
+    }
+  }
   if (pending.value && sprint && walking.value === false && !focusedSite.value && hudVisible.value) {
     queuedSprint = point;
     return;
   }
   go(point,'',sprint);
 }
+const overview = ref(false);
+function changeView(wide = !overview.value) {
+  overview.value = wide;
+  board?.preset(wide ? 'wide' : 'follow');
+}
 function release(event: KeyboardEvent) { if (event.key === 'Tab') observing.value = false; }
 function key(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || !hudVisible.value
     || document.querySelector('dialog[open]') || (event.target instanceof HTMLElement &&
     event.target.closest('input,textarea,select,[contenteditable=true]'))) return;
+  if (realRun && event.key.toLowerCase() === 'v' && !event.repeat) { changeView(); event.preventDefault(); return; }
   if (event.key === 'Tab') { observing.value = true; return; }
   if (event.key === 'Escape' || event.code === 'Space') {
     if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
@@ -1631,9 +1646,7 @@ async function mountDiorama() {
   if (board || !canvas || !input || profile.mode !== 'diorama' || closed) return;
   let palierArt: Awaited<ReturnType<NonNullable<typeof profile.loadArt>>> | undefined;
   try {
-    if (onPalier) {
-      // Only fetch the authored art after the live run + projection have both
-      // confirmed that this is the current Palier, never as a backup for Hall.
+    if (onPalier && !realRun) {
       palierArt = await profile.loadArt?.();
       if (closed) { palierArt?.dispose(); return; }
       if (!palierArt) throw new Error('Décor du Palier indisponible.');
@@ -1651,7 +1664,7 @@ async function mountDiorama() {
         palaceProjection.value = result.spatialEcho;
       }, showUnavailable, true, palierArt,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
-      profile, { frame, onGround: clickFloor, destination: () => destination, interests: realRun ? undefined : interests },
+      profile, { painted: realRun, frame, onGround: clickFloor, destination: () => destination, interests: realRun ? undefined : interests },
     );
     applyMotion();
   } catch {
@@ -1745,7 +1758,7 @@ const guided = ref('');
 function openHud(key:string){
   if (key==='locate' && gate.value && !mood.value?.nextStep && !unavailable.value) {
     guided.value = 'threshold';
-    board?.preset('wide');
+    changeView(true);
     clearTimeout(guideTimer);
     guideTimer = setTimeout(()=>{ guided.value=''; }, 3200);
     return;
@@ -1780,8 +1793,8 @@ function openHud(key:string){
       <p v-if="!realRun && connected">Pilote connecté. La position et le trajet sont conservés par le serveur, à part des traversées. Pas de combat ni de transaction.</p>
       <p v-else-if="!realRun">Prototype de déplacement. Pas de combat, de transaction ni de sauvegarde sur cet écran.</p>
     </header>
-    <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen" ref="surface" class="spatial-surface" :data-renderer="unavailable ? 'accessible' : ready ? 'diorama' : 'loading'" :class="{ 'nv-focused': realRun && focusedSite }" tabindex="0" :aria-label="`Diorama ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
-      :data-observe="observing" @contextmenu.prevent="stop">
+    <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen" ref="surface" class="spatial-surface" :data-renderer="unavailable ? 'accessible' : ready ? 'diorama' : 'loading'" :class="{ 'nv-focused': realRun && focusedSite }" tabindex="0" :aria-label="`Carte ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
+      :data-map-view="realRun ? (overview ? 'wide' : 'follow') : undefined" :data-observe="observing" @contextmenu.prevent="stop">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'La salle se dessine…' }}</p>
       <p v-if="realRun && unavailable" class="spatial-cover">Scène 3D indisponible. Utilisez Observer pour choisir un repère ou les flèches pour marcher.</p>
@@ -1802,7 +1815,7 @@ function openHud(key:string){
         <button v-if="encounterProjection?.id === encounter.id" type="button" class="spatial-interest-marker spatial-threat-marker" data-orbit-controls
           :data-map-encounter="encounter.id" :aria-label="`Observer : ${encounter.displayName}`" :aria-pressed="encounterSelected"
           :style="{ left: `${encounterProjection.screen.x}%`, top: `${encounterProjection.screen.y}%` }"
-          @click.stop="approachSite('watcher')">{{ encounter.displayName }}</button>
+          @click.stop="approachSite('watcher')"><span>{{ encounter.displayName }}</span></button>
         <HallSpatialEncounterPanel v-if="encounterSelected" :encounter="encounter" :in-range="encounterInRange" :can-approach="canOrder"
           :can-fight="encounter.enabled && canOrder && encounterInRange"
           @close="encounterSelected = false" @approach="approachEncounter" @fight="fightEncounter" />
@@ -1811,7 +1824,7 @@ function openHud(key:string){
         <button v-if="restProjection?.id === rest.siteId" type="button" class="spatial-interest-marker spatial-camp-marker" data-orbit-controls
           :data-map-rest="rest.siteId" :data-used="rest.used" :aria-pressed="restSelected"
           :style="{ left: `${restProjection.screen.x}%`, top: `${restProjection.screen.y}%` }"
-          @click.stop="approachSite('camp')">{{ rest.used ? 'Braises' : 'Feu de camp' }}</button>
+          @click.stop="approachSite('camp')"><span>{{ rest.used ? 'Braises' : 'Feu de camp' }}</span></button>
         <HallSpatialRestPanel v-if="restSelected" :site="rest" :in-range="restInRange" :can-act="canOrder" :error="restError"
           @close="restSelected = false" @approach="approachRest" @rest="confirmRest" />
       </template>
@@ -1820,7 +1833,7 @@ function openHud(key:string){
           <button v-if="gateProjection?.[site.id]" type="button" class="spatial-interest-marker" data-orbit-controls
             :data-map-gate-site="site.id" :data-guided="guided===site.id" :aria-pressed="gateSelected === site.id"
             :style="{ left: `${gateProjection[site.id]!.x}%`, top: `${gateProjection[site.id]!.y}%` }"
-            @click.stop="approachSite(site.id)">{{ site.name }}</button>
+            @click.stop="approachSite(site.id)"><span>{{ site.name }}</span></button>
         </template>
         <HallSpatialGatePanel v-if="gateSelected" :site="gateSelected" :gate="gate" :in-range="gateInRange"
           :can-act="canOrder" :error="gateError" @close="gateSelected = undefined" @approach="approachGate" @commit="commitGate" />
@@ -1829,7 +1842,7 @@ function openHud(key:string){
         <button v-if="tray.state !== 'Resolved' && trayProjection?.id === tray.siteId" type="button" class="spatial-interest-marker"
           data-orbit-controls :data-map-tray="tray.siteId" :aria-pressed="traySelected"
           :style="{ left: `${trayProjection.screen.x}%`, top: `${trayProjection.screen.y}%` }"
-          @click.stop="approachSite('tray')">{{ tray.encounter.title }}</button>
+          @click.stop="approachSite('tray')"><span>{{ tray.encounter.title }}</span></button>
         <HallSpatialTrayPanel v-if="traySelected" :view="tray" :in-range="trayInRange" :can-act="canOrder"
           @close="traySelected = false" @approach="trayPoint && go(trayPoint, 'Le plateau fêlé')" @open="openTray" />
       </template>
@@ -1840,7 +1853,7 @@ function openHud(key:string){
       <template v-if="ready && merchant">
         <button v-if="merchantProjection" type="button" class="spatial-interest-marker" data-orbit-controls
           data-map-merchant="comptoir-du-hall" :aria-pressed="merchantSelected"
-          :style="{ left: `${merchantProjection.x}%`, top: `${merchantProjection.y}%` }" @click.stop="approachSite('shop')">Le Comptoir</button>
+          :style="{ left: `${merchantProjection.x}%`, top: `${merchantProjection.y}%` }" @click.stop="approachSite('shop')"><span>Le Comptoir</span></button>
         <HallSpatialMerchantSite v-if="merchantSelected" :view="merchant" :in-range="merchantAtSite || (!projection && merchantLocked)"
           :can-approach="canOrder" :busy="pending || mustReload" :error="merchantError"
           @close="merchantSelected = false" @open="openMerchant" @approach="approachMerchant" />
@@ -1850,14 +1863,16 @@ function openHud(key:string){
           <button v-if="knownCache(site.cell) && cacheProjection?.[site.anchorId]" type="button" class="spatial-interest-marker" data-orbit-controls
             :data-map-cache="site.anchorId" :aria-pressed="cacheSelected === site.anchorId" :aria-label="`Cache d’éclats ${index + 1}`"
             :style="{ left: `${cacheProjection[site.anchorId]!.x}%`, top: `${cacheProjection[site.anchorId]!.y}%` }"
-            @click.stop="approachSite(site.anchorId)">◇ Éclats au sol</button>
+            @click.stop="approachSite(site.anchorId)"><span>◇ Éclats au sol</span></button>
         </template>
         <HallSpatialCachePanel v-if="cache" :cache="cache" :in-range="cacheInRange" :can-act="canOrder" :error="cacheError"
           @close="cacheSelected = undefined" @approach="approachCache" @collect="collectCache" />
       </template>
       <div v-if="whisper && hudVisible" class="resident-speech" role="status"
         :style="{left:(whisper.pin?.x ?? 50)+'%',top:(whisper.pin?.y ?? 75)+'%'}">{{ whisper.text }}</div>
-      <div v-if="!unavailable" class="spatial-orbit" data-orbit-controls aria-label="Caméra">
+      <button v-if="realRun && ready && !unavailable" type="button" class="painted-view" v-show="hudVisible && !focusedSite" :aria-pressed="overview"
+        data-orbit-controls title="Changer de vue (V)" @click="changeView()">{{ overview ? 'Suivre le Porteur' : 'Vue d’ensemble' }} · V</button>
+      <div v-if="!realRun && !unavailable" class="spatial-orbit" data-orbit-controls aria-label="Caméra">
         <button type="button" aria-label="Tourner à gauche" :disabled="!ready" @click="board?.turn(-1)">↶</button>
         <button type="button" aria-label="Recentrer la caméra" :disabled="!ready" @click="board?.preset('follow')">◎</button>
         <button type="button" aria-label="Tourner à droite" :disabled="!ready" @click="board?.turn(1)">↷</button>
@@ -1988,6 +2003,7 @@ function openHud(key:string){
   </main>
 </template>
 
+<style src="../features/infinite-way/spatial/paintedRoom.css"></style>
 <style scoped>
 .spatial-duel-cover { position:fixed; inset:0; z-index:8999; display:grid; place-items:center; background:#000; }
 .spatial-exit-note { font-size: .85rem; opacity: .8; }

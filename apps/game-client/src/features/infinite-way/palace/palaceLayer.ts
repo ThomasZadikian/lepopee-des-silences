@@ -29,7 +29,7 @@ function atlas(t:Texture, tile:number, mirror = false) {
   t.offset.set((tile%4)*.25+(mirror ? .248 : .002), (3-Math.floor(tile/4))*.25+.002)
 }
 
-export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redraw: () => void, scale = 1) {
+export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redraw: () => void, scale = 1, painted = false) {
   const loader = new TextureLoader()
   let walls: ReturnType<typeof hangings> | undefined
   const cards: Sprite[] = []
@@ -122,10 +122,10 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     for (const {id,point} of voices) {
       const first = id === 'First'
       const sheet = mobile(first ? 'domestique' : 'messager') ?? people
-      const speaker = card(texture(sheet,first ? 4 : 8),point.x,point.z-.48,1.58)
+      const speaker = card(texture(sheet,first ? 4 : 8),point.x,point.z-.48,painted ? 2.45 : 1.58)
       scenePresence.add(speaker)
     }
-    if (index>=0) walls = hangings(scene,palier ? 6 : 7.08,index,intensity,redraw,scale)
+    if (index>=0 && !painted) walls = hangings(scene,palier ? 6 : 7.08,index,intensity,redraw,scale)
     const safe = (x:number,z:number) => !reserved.some(r => Math.hypot(x-r.x,z-r.z)<1.76)
     let support:Sprite|undefined
     function prop(url:string,tile:number,x:number,z:number,size:number,height=0,moving=false) {
@@ -135,6 +135,17 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       decor.push({card:obj,tile,height,moving})
       return obj
     }
+    // Side bays, outside the central walking lanes. Reserved sites always win.
+    if (painted) {
+      for (const side of [-1,1]) {
+        const x=side*11.35*scale;
+        prop(furniture,1,x,-6.5*scale,2.7);
+        prop(furniture,palier ? 2 : 0,x,-2*scale,2.95);
+        prop(furniture,theme === 'deuil' ? 4 : 12,x,2.4*scale,2.2);
+        prop(furniture,palier ? 3 : 14,x,6.6*scale,2.9);
+        prop(furniture,1,x,9*scale,3.2);
+      }
+    }
     const feast = theme === 'fete', funeral = theme === 'deuil'
     const role = ['hostile','assoupi','curieux','bienveillant'].indexOf(theme)
     if (route) {
@@ -143,7 +154,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
         const row = patrol ? Math.max(role,0) : 0
         const walk = texture(patrol ? patrols : mobile(name) ?? people, row*4,'walk'+who)
         const gestures = texture(patrol ? staff : mobile(name+'-gestes') ?? people, row*4, 'work'+who)
-        const obj = card(walk,route!.x,who ? route!.end : route!.start,1.58)
+        const obj = card(walk,route!.x,who ? route!.end : route!.start,painted ? 2.45 : 1.58)
         residents.push({card:obj,walk,gestures,role:who,row:patrol ? row : -1})
         scenePresence.add(obj)
       }
@@ -254,7 +265,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
         const side = player.x < route.x ? 1 : -1
         const destination = route.x + side*proximity*.58
         obj.position.x += (destination-obj.position.x)*(motion ? 1-Math.exp(-7*dt) : 1)
-        const yaw = Math.atan2(camera.position.x-obj.position.x,camera.position.z-obj.position.z)
+        const yaw = painted ? 0 : Math.atan2(camera.position.x-obj.position.x,camera.position.z-obj.position.z)
         const facing = frameFor(yaw,action.direction*(role ? -1 : 1),action.step)
         const work = !action.walking && gestures?.image
         const backLeft = facing.row === 2 && facing.mirror

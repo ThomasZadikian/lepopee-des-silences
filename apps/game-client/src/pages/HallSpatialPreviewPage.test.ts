@@ -751,14 +751,14 @@ describe('Traversée spatiale réelle', () => {
         path: [48, 49, 50].map(column => ({ column, row: 72 })),
       },
     };
-    const art = { dispose: vi.fn() };
-    mocks.loadPalier.mockResolvedValueOnce(art);
+
     mocks.get.mockResolvedValueOnce({ run: palier });
     mocks.post.mockResolvedValueOnce(initial);
     const page = mount(HallSpatialPreviewPage, { props: { runInstanceId: runId, roomCatalogKey: 'room.palier' },
       global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
-      await vi.waitFor(() => expect(mocks.boardArt).toBe(art));
+      await vi.waitFor(() => expect(mocks.scene).toMatchObject({ painted: true }));
+      expect(mocks.loadPalier).not.toHaveBeenCalled();
       expect(mocks.get).toHaveBeenCalledExactlyOnceWith(`/api/v2/runs/${runId}`, { Authorization: 'Bearer token-a' });
       expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${palierRoute}/session`, {}, { Authorization: 'Bearer token-a' });
       expect(page.get('[data-spatial-room="room.palier"]').exists()).toBe(true);
@@ -1212,7 +1212,7 @@ describe('Traversée spatiale réelle', () => {
     const first = { landmark: 'First', cell: { column: 48, row: 72 }, range: .75, discovered: true };
     const second = { landmark: 'Second', cell: { column: 49, row: 61 }, range: .75, discovered: false };
     const persisted = { runRevision: 20, sites: [first, second], ambience: { ...echoMood, offers: [], history: ['Une mémoire confirmée.'] } };
-    mocks.loadPalier.mockResolvedValueOnce({ dispose: vi.fn() });
+
     mocks.get.mockResolvedValueOnce({ run: palier });
     mocks.getPalace.mockResolvedValue(persisted);
     mocks.post.mockResolvedValueOnce({ ...actualPosition, layoutKey: 'palier.spatial.1', row: 72, lastReachedCell: first.cell });

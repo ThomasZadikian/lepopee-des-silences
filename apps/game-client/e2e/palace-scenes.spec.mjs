@@ -10,7 +10,7 @@ for (const state of catalogue) for (const room of ['hall','palier']) {
     const broken = [], painted = new Set()
     page.on('response', r => {
       if (r.status() >= 400 && r.url().includes('.webp')) broken.push(r.url())
-      const name = new URL(r.url()).pathname.match(/\/(flammes|socle-pierre|socle-angle|socle-ornement)(?:-[^/]+)?\.webp$/)?.[1]
+      const name = new URL(r.url()).pathname.match(/\/(hall-painted|palier-painted)(?:-[^/]+)?\.webp$/)?.[1]
       if (name && r.ok()) painted.add(name)
     })
     const fixture = await palaceFixture(page,{room,ambience})
@@ -21,7 +21,7 @@ for (const state of catalogue) for (const room of ['hall','palier']) {
     await page.waitForLoadState('networkidle')
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
     await page.screenshot({path:test.info().outputPath(room+'-'+state.id+'.png')})
-    expect([...painted].sort()).toEqual(['flammes', 'socle-angle', 'socle-ornement', 'socle-pierre'])
+    expect([...painted].sort()).toEqual([room+'-painted'])
     expect(broken).toEqual([])
     expect(fixture.pageErrors).toEqual([])
   })

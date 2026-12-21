@@ -69,7 +69,7 @@ export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, 
 }
 
 export function projectHallDioramaPoint(
-  camera: PerspectiveCamera,
+  camera: import("three").Camera,
   point: { x: number; z: number },
   height: number = HALL_DIORAMA.floorY,
 ) {

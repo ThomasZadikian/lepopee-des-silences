@@ -1,22 +1,34 @@
-import { expect, test } from '@playwright/test';
+import { expect,test } from '@playwright/test';
 import { palaceFixture } from './palaceFixture.mjs';
 
-
-test('La caméra tourne sans déplacer les quatre héros',async ({page})=>{
-  const f=await palaceFixture(page);
-  const paintedArt = [];
-  page.on('response', response => {
-    const file = new URL(response.url()).pathname.match(/\/(colonne|applique|flammes|socle-pierre|socle-angle|socle-ornement|pierre-flottante)(?:-[^/]+)?\.webp$/)?.[1];
-    if (file && response.ok()) paintedArt.push(file);
-  });
-  await page.goto(f.url);
-  await expect(page.locator('.spatial-surface')).toHaveAttribute('data-renderer','diorama');
-  await expect.poll(() => [...new Set(paintedArt)].sort()).toEqual(['applique', 'colonne', 'flammes', 'pierre-flottante', 'socle-angle', 'socle-ornement', 'socle-pierre']);
-  for(const name of ['Tourner à gauche','Tourner à droite','Recentrer la caméra']) {
-    await page.getByRole('button',{name}).click();
+for (const room of ['hall','palier']) {
+  test('Carte peinte, suivi et clic au sol · '+room, async ({page})=>{
+    const f=await palaceFixture(page,{room});
+    const artwork=page.waitForResponse(r=>r.url().includes(room+'-painted') && r.ok());
+    await page.goto(f.url);
+    await artwork;
+    const surface=page.locator('.spatial-surface');
+    await expect(surface).toHaveAttribute('data-renderer','diorama');
+    await expect(surface).toHaveAttribute('data-map-view','follow');
     await expect(page.locator('.nv-hero')).toHaveCount(4);
-    await expect(page.locator('.spatial-canvas canvas').first()).toBeVisible();
-  }
-  expect(f.requests.filter(r=>r.path.endsWith('/commands'))).toEqual([]);
-  expect(f.pageErrors).toEqual([]);
-});
+    await page.getByRole('button',{name:/Vue d’ensemble/}).click();
+    await expect(surface).toHaveAttribute('data-map-view','wide');
+    await expect(page.locator('.spatial-orbit')).toHaveCount(0);
+    const commands=()=>f.requests.filter(r=>r.path.endsWith('/commands'));
+    expect(commands()).toHaveLength(0);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForTimeout(500);
+    await page.locator('.spatial-canvas canvas').click({position:{x:640,y:440}});
+    await expect.poll(()=>commands().length).toBe(1);
+    expect(commands()[0].body.target.column).toBe(48);
+    expect(commands()[0].body.target.row).toBeLessThan(50);
+    await expect(surface).toHaveAttribute('data-map-view','wide');
+    await page.locator('.spatial-canvas canvas').click({position:{x:room==='hall'?307:243,y:140}});
+    await expect.poll(()=>commands().length).toBe(2);
+    expect(commands()[1].body.target).toEqual(room==='hall'?{column:27,row:2}:{column:17,row:4});
+    await page.keyboard.press('v');
+    await expect(surface).toHaveAttribute('data-map-view','follow');
+    expect(commands()).toHaveLength(2);
+    expect(f.pageErrors).toEqual([]);
+  });
+}

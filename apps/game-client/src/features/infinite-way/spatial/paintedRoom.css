@@ -1,0 +1,62 @@
+/* The camp's brush, frame and portrait proportions, with live party meters. */
+.hall-preview.nocturne-ui {
+  --room-brush: url('../../../ui/nocturne/art/lavis.svg');
+  letter-spacing:normal;
+}
+.hall-preview.nocturne-ui .spatial-surface[data-map-view] {background:#090810}
+.hall-preview.nocturne-ui .nv-team {gap:.35cqw}
+.hall-preview.nocturne-ui .nv-team .nv-hero {width:clamp(46px,4.8cqw,90px);padding:0 2px}
+.hall-preview.nocturne-ui .nv-hero img {
+  width:100%;height:auto;aspect-ratio:1;object-fit:cover;mask:none;
+  border-radius:50%;border:1px solid #ffce8699;background:#291b2e
+}
+.hall-preview.nocturne-ui .nv-team .nv-meter {height:3px;margin:2px auto}
+.hall-preview.nocturne-ui .nv-team .nv-hero em {display:none}
+.hall-preview.nocturne-ui .nv-hero:is(:hover,:focus-visible) em {
+  display:block;position:absolute;top:100%;left:0;padding:8px 32px;
+  background:var(--room-brush) center/100% 140% no-repeat;font-size:16px
+}
+.hall-preview.nocturne-ui .spatial-surface button.painted-view {
+  position:absolute;right:1%;top:clamp(65px,9vh,115px);
+  color:#ffdfaa;font:16px Georgia,serif;padding:14px 36px;border:0;
+  background:var(--room-brush) center/100% 140% no-repeat;z-index:2
+}
+.hall-preview.nocturne-ui [data-map-view] .spatial-interest-marker {
+  display:grid;place-items:center;transform:translate(-50%,-50%);width:clamp(44px,5vw,110px);
+  height:clamp(46px,6vw,130px);background:none;border:none;box-shadow:none;padding:0;
+  color:#ffe7b0;font:italic clamp(14px,1.08vw,20px) Georgia,serif
+}
+.hall-preview.nocturne-ui [data-map-view] .spatial-interest-marker:before {content:none}
+.hall-preview.nocturne-ui [data-map-view] .spatial-interest-marker span {
+  position:absolute;bottom:95%;pointer-events:none;opacity:0;padding:.5em 2em;
+  background:var(--room-brush) center/100% 140% no-repeat;text-shadow:0 2px 5px #090711
+}
+.hall-preview.nocturne-ui [data-map-view] .spatial-interest-marker:is(:hover,:focus-visible,[data-guided=true]) span {opacity:1}
+.hall-preview.nocturne-ui .spatial-surface[data-map-view]>aside,
+.hall-preview.nocturne-ui dialog.servant-event {
+  border:0;border-block:1px solid #cbaa69a6;border-radius:0;color:#fff1d7;
+  background:linear-gradient(120deg,#302137f7,#0f0d20fa 71%);
+  font:clamp(16px,1.3vw,23px)/1.4 Georgia,serif;box-shadow:0 0 34px #0e0915c9
+}
+.hall-preview.nocturne-ui .spatial-surface[data-map-view]>aside {
+  bottom:16%;right:50%;transform:translateX(50%);width:min(720px,88vw);
+  max-width:88vw;max-height:62vh;padding:1.2em 2em
+}
+.hall-preview.nocturne-ui [data-map-view]>aside:is(.tray-card,.counter-site) {
+  padding-left:min(24vw,240px);overflow:visible
+}
+.hall-preview.nocturne-ui [data-map-view]>aside:is(.tray-card,.counter-site)::before {
+  content:"";position:absolute;bottom:0;left:1%;width:min(22vw,220px);height:min(45vh,350px);
+  pointer-events:none;background:var(--speaker) center bottom/contain no-repeat;
+  mask-image:linear-gradient(black 86%,transparent);filter:drop-shadow(0 0 14px #10091b)
+}
+@media (max-height:620px), (max-width:860px) {
+  .hall-preview.nocturne-ui [data-map-view]>aside:is(.tray-card,.counter-site) {
+    overflow:auto;background-image:var(--speaker),linear-gradient(120deg,#302137f7,#0f0d20fa 71%);
+    background-repeat:no-repeat;background-position:left top,center;background-size:22vw auto,cover
+  }
+  .hall-preview.nocturne-ui [data-map-view]>aside:is(.tray-card,.counter-site)::before {content:none}
+}
+.hall-preview.nocturne-ui .tray-card {--speaker:url('../servant/servante-portrait.webp')}
+.hall-preview.nocturne-ui .counter-site {--speaker:url('../../../assets/npc-portraits/marchande-du-hall.webp')}
+.hall-preview.nocturne-ui .servant-event::backdrop {background:linear-gradient(transparent,#0b0714b3)}

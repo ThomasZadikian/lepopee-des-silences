@@ -14,7 +14,7 @@ export function keyboardStep(key: string, yaw: number) {
 }
 
 // Spread out at rest. In a narrow passage retain the validated breadcrumb trail.
-export function createFormation() {
+export function createFormation(spread = 1) {
   let previous: readonly HallSpatialPose[] = [];
   return (poses: readonly HallSpatialPose[], dt: number, clear: (point: HallSpatialPoint)=>boolean) => {
     const leader = poses[0]!;
@@ -25,11 +25,11 @@ export function createFormation() {
     }
     previous = poses.map((pose,i)=>{
       if (!i) return pose;
-      const lateral = [0,-1.15,1.15,0][i]!;
-      const behind = i===3 ? 1.65 : .77;
+      const lateral = [0,-1.15,1.15,0][i]! * spread;
+      const behind = (i===3 ? 1.65 : .77) * spread;
       const c = Math.cos(leader.heading), s = Math.sin(leader.heading);
       const slot = {x:leader.x+lateral*c-behind*s,z:leader.z-lateral*s-behind*c};
-      const row = { x:leader.x + [0,-1.2,1.2,2.4][i]!, z:leader.z };
+      const row = { x:leader.x + [0,-1.2,1.2,2.4][i]! * spread, z:leader.z };
       const target = leader.walking ? pose : accessible(leader,slot) ? slot :
         Math.abs(leader.z)>8 && accessible(leader,row) ? row : pose;
       const old = previous[i];

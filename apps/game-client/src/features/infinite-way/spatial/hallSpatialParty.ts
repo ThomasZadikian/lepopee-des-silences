@@ -1,7 +1,7 @@
 import type { HallSpatialPoint } from './hallSpatialNavigation';
 
 export type HallSpatialPose = HallSpatialPoint & { heading: number; walking: boolean };
-const spacing = .84;
+
 const defaultSpeed = 3;
 const epsilon = .00001;
 
@@ -13,7 +13,7 @@ const interpolate = (a: HallSpatialPoint, b: HallSpatialPoint, ratio: number) =>
 
 /** Keep the bends that the leader actually walked through. A follower is
  * sampled by distance, never by a world-space offset around the leader. */
-export function createHallSpatialParty(entry: HallSpatialPoint, onArrival: () => void = () => {}) {
+export function createHallSpatialParty(entry: HallSpatialPoint, onArrival: () => void = () => {}, spacing = .84) {
   const trail: HallSpatialPoint[] = [
     { x: entry.x - 3 * spacing, z: entry.z }, entry,
   ];

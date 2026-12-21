@@ -1,6 +1,6 @@
 # Exploration et événements
 
-Une traversée normale commence dans le Hall en exploration libre. Le moteur crée une salle spatiale sans graphe de déplacement. La reprise utilise la salle et la position enregistrées par le serveur. Le retour au Seuil conserve la partie. Le joueur peut abandonner explicitement pour recommencer.
+Une nouvelle traversée commence par le recrutement au Camp des fouilles. Au seuil des ruines, le serveur crée la partie dans le Hall en exploration libre. Le moteur crée une salle spatiale sans graphe de déplacement. La reprise utilise la salle et la position enregistrées par le serveur. Le retour au Seuil conserve la partie. Le joueur peut abandonner explicitement pour recommencer.
 
 Les anciennes sauvegardes à nœuds restent stockées, consultables par l’API et abandonnables. Le client explique pourquoi elles ne sont plus jouables. Aucune conversion automatique. Les routes publiques de déplacement par nœud sont retirées. Les identifiants historiques encore utilisés dans les données de combat et d’entraînement ne sont pas des destinations de marche.
 
@@ -12,7 +12,13 @@ Le clic au sol demande un trajet vers une cellule. Le serveur vérifie la géom�
 
 Le Hall et le Palier conservent leurs masques de 96 × 80 cellules et leurs coordonnées de sauvegarde. La taille physique de chaque cellule détermine directement les distances de marche, les portées et les pas exposés aux patrouilles. Le Hall mesure 36 × 30 unités (cellule de 0,375), le Palier 32 × 26,67 (cellule de 1/3). Hors obstacles, les surfaces accessibles sont respectivement de 894,23 et 653,33 unités carrées. La marche reste à 3 unités par seconde et la course à 4,95. Une unité vaut deux pas, diagonales comprises selon leur longueur.
 
-Les éléments d’architecture et les tentures suivent l’échelle du sol. Le groupe, les habitants et leurs rayons d’interaction conservent leur taille. La caméra suit le groupe jusque dans les galeries, anticipe le pupitre du Palier et garde la marchande dans le champ à l’entrée du Hall au format bureau. La vue d’ensemble recule pour cadrer le sol. La marchande accueille le groupe à l’ouest de l’entrée (28, 72). Les conversations du Palier se déclenchent près de (39, 55) et (57, 32). Les identités des rencontres et des caches sont conservées.
+### Cartes peintes du Hall et du Palier
+
+Les deux salles jouables reprennent le cadrage du Camp des fouilles. La touche V ou la commande « Vue d’ensemble » bascule entre le suivi rapproché (×1,48) et la carte entière. Le cadrage choisi est conservé pendant les trajets. La rotation reste réservée au laboratoire. Les portraits ronds conservent les jauges de vie et de mana. Un survol ou le focus clavier affiche le nom du site sur un cartouche au lavis. Observer reste disponible pour les cibles hors champ.
+
+Le client projette une illustration WebP 16:9 sur le sol avec une caméra orthographique. Le décor, les personnages et les zones cliquables partagent cette caméra. Les coordonnées sont définies dans `spatial/paintedRoom.ts`. Le Hall place son sol entre 28,5 % et 92,5 % de la hauteur du tableau, le Palier entre 31 % et 92,5 %. Le serveur conserve ses masques, ses distances et ses règles. Le clic sur une porte peinte ou sur le Tome rejoint le point d’approche existant. Le franchissement reste une action distincte. La formation conserve le trajet validé en passage étroit. La vue accessible reste disponible si le contexte WebGL est indisponible.
+
+La marchande accueille le groupe à l’ouest de l’entrée (28, 72). Les conversations du Palier se déclenchent près de (39, 55) et (57, 32). Les identités des rencontres et des caches sont conservées.
 
 Publier le moteur et le client ensemble. La révision de grille reste à 1 car les indices, les obstacles et les chemins enregistrés sont compatibles. Une marche encore active à la mise à jour est recalculée avec sa date de départ et les nouvelles distances. Recharger le client après publication.
 
@@ -107,7 +113,7 @@ Utiliser `GET /api/v2/runs/{runId}/rooms/{roomId}/spatial/palace` et ses opérat
 
 ### Intégration visuelle
 
-Le [registre des 43 usages](../reference/palais-vivant-inventaire.csv) distingue les illustrations, les éléments partagés et les effets calculés. Le client dispose de 21 atlas de 16 cases et de quatre bandes de trois poses assises. Les 348 cases ne représentent pas 348 personnages distincts. Pour remplacer un dessin, conserver son cadrage, sa transparence et sa position dans la planche. Contrôler son ancrage au sol aux deux niveaux de zoom et pendant la rotation.
+Le [registre des 43 usages](../reference/palais-vivant-inventaire.csv) distingue les illustrations, les éléments partagés et les effets calculés. Le client dispose de 21 atlas de 16 cases et de quatre bandes de trois poses assises. Les 348 cases ne représentent pas 348 personnages distincts. Pour remplacer un dessin, conserver son cadrage, sa transparence et sa position dans la planche. Contrôler son ancrage au sol dans les deux cadrages et pendant le suivi du groupe.
 
 Le Hall et le Palier partagent neuf états. Ordinaire conserve le décor de base. Deuil, Fête, Mélancolique, Hostile, Assoupi, Curieux, Bienveillant et Oublié associent accessoires de salle, tentures et lumière. Le combat reprend les signes de l’état sur le décor existant. Le Majordome peut porter un brassard.
 
