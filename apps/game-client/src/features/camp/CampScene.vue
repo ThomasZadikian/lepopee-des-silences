@@ -11,7 +11,7 @@ const image = (id:string) => art['./art/'+id+'.webp'];
 const world = ref<HTMLElement>();
 const modal = ref<HTMLDialogElement>();
 const player = ref<Point>({...entrance});
-const follow = ref(true);
+const follow = ref(false);
 const group=shallowRef(createFormation());
 const notice=ref('');
 let timer:ReturnType<typeof setTimeout>;
@@ -173,7 +173,7 @@ onUnmounted(()=>{
 
 <template>
   <section class="camp nv" aria-label="Camp des fouilles">
-    <div class="stage">
+    <div class="stage" :data-view="follow ? 'follow' : 'wide'">
       <div class="world" ref="world" :style="camera" @click="clickGround">
         <img class="land" src="./art/camp.webp" alt="Campement à la tombée du jour. Les ruines sont au nord-est." draggable="false">
         <div class="hearth" aria-hidden="true"><i v-for="i in 8" :key="i" :style="{'--i':i}"/></div>
@@ -211,7 +211,7 @@ onUnmounted(()=>{
       <div class="notice" role="status">{{notice}}</div>
       <header><small>Prologue</small><h1>Le Camp des fouilles</h1></header>
       <nav>
-        <button type="button" :aria-pressed="follow" @click="follow=!follow" title="Changer de vue (V)"><NvIcon name="observe"/>{{follow?'Vue d’ensemble':'Suivre le Porteur'}}</button>
+        <button type="button" :aria-pressed="!follow" @click="follow=!follow" title="Changer de vue (V)"><NvIcon name="observe"/>{{follow?'Vue d’ensemble':'Suivre le Porteur'}}</button>
         <button aria-label="Quitter le camp" title="Quitter le camp" @click="emit('leave')">×</button>
       </nav>
       <footer>
@@ -229,7 +229,7 @@ onUnmounted(()=>{
           <h2 id="name">{{current.name}}</h2>
           <div class="answers">
             <button @click="dismiss">{{current.id==='ruin'?'Rester au camp':'Fermer'}} <kbd>Échap</kbd></button>
-            <button v-if="current.id==='ruin' && group.ready" @click="dismiss();emit('enter')">Franchir le seuil ›</button>
+            <button v-if="current.id==='ruin' && group.ready" @click="dismiss();emit('enter')">Entrer dans le temple ›</button>
           </div>
         </div>
       </template>

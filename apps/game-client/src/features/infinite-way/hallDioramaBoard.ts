@@ -156,7 +156,7 @@ export function createHallDioramaBoard(
   const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(orbitKey) ?? (nocturne
     ? {...widePreset, mode: 'follow', pitch:.59, zoom: palierArt ? 1.08 : 1.22}
     : widePreset)) };
-  if (painting) Object.assign(goal,{mode:'follow', yaw:0});
+  if (painting) Object.assign(goal, { ...widePreset, mode: 'wide', yaw: 0 });
   const orbit: HallDioramaCameraOrbit = { ...goal };
   let manualCamera = false;
   let followBlend = orbit.mode === 'follow' ? 1 : 0;

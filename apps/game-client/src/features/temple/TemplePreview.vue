@@ -18,7 +18,7 @@ const formation = computed(() => [
   { id: 'porteur', point: player.value },
   ...(['mina','thomas','mane'] as const).map((id,i)=>({id,point:trail.value[(i+1)*6] ?? trail.value.at(-1)!})),
 ]);
-const follow = ref(true);
+const follow = ref(false);
 const observed = ref(false);
 const open = ref(false);
 const opening = ref(false);
@@ -137,7 +137,7 @@ onUnmounted(()=>{window.removeEventListener('keydown',key);cancelAnimationFrame(
         <button type="button" class="action" :disabled="arrived || opening" @click="observed?goDoor():goInscription()">{{open?'Franchir la porte':observed?'Rejoindre la porte':'Examiner la stèle'}}</button>
       </footer>
       <div v-if="arrived" class="terminal" role="status">
-        <p>Seuil franchi. Fin du prototype.</p>
+        <p>Porte franchie. La suite du prologue n’est pas encore accessible.</p>
         <button type="button" @click="emit('leave')">Retour au menu</button>
       </div>
     </div>

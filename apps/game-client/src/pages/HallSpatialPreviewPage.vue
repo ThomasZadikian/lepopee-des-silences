@@ -1612,7 +1612,7 @@ function clickFloor(point:HallSpatialPoint,sprint=false) {
   }
   go(point,'',sprint);
 }
-const overview = ref(false);
+const overview = ref(true);
 function changeView(wide = !overview.value) {
   overview.value = wide;
   board?.preset(wide ? 'wide' : 'follow');
@@ -1799,7 +1799,7 @@ function openHud(key:string){
       <SpatialCarnet v-if="hudVisible" ref="carnet" @changed="reloadAfterLoadout" :info="actualRun" :facts="facts" :mood="mood" :objective="objective"/>
     </template>
     <header v-if="!realRun || !actualRun" :inert="merchantOpen">
-      <RouterLink v-if="realRun" class="spatial-seuil" :to="{ name: 'threshold' }">Retour au Seuil</RouterLink>
+      <RouterLink v-if="realRun" class="spatial-seuil" :to="{ name: 'threshold' }">Retour à l’accueil</RouterLink>
       <p>{{ realRun ? onPalier ? 'Infinite Way · Traversée réelle · Palier spatial' : 'Infinite Way · Traversée réelle · Hall spatial' : 'Infinite Way · Architecture C' }}</p>
       <h1>{{ realRun ? actualRun?.roomName || (onPalier ? 'Le Palier' : 'Le Hall du Palais') : 'Le Hall en marche libre' }}</h1>
       <p v-if="realRun && showingHall">Clique sur le sol pour déplacer le groupe. Tes déplacements sont sauvegardés.</p>

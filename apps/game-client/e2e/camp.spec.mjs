@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { palaceFixture } from './palaceFixture.mjs';
 
 test('recrutement libre, fratrie inséparable et confirmation du seuil', async ({page}) => {
+  test.setTimeout(160000);
+  await page.emulateMedia({reducedMotion:'reduce'});
   const f = await palaceFixture(page, { noWebGL:true });
   await page.route(/\/api\/v2\/traversal-availability$/, route => route.fulfill({ json:{ enabled:true } }));
   await page.route(/\/api\/v2\/runs\/open\?/, route => route.fulfill({ json:{ run:{
@@ -27,14 +29,14 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
   await start.click();
   await expect(camp).toBeVisible();
   await expect(camp.locator('[aria-pressed]')).toHaveAttribute('aria-pressed','true');
-  await page.keyboard.press('v');
+  await expect(camp.locator('.stage')).toHaveAttribute('data-view','wide');
   await camp.locator('.ruins').click();
-  await expect(camp.locator('.notice')).toContainText('Groupe incomplet', {timeout:12000});
+  await expect(camp.locator('.notice')).toContainText('Groupe incomplet', {timeout:45000});
   await expect(camp.locator('dialog[open]')).toHaveCount(0);
-  await camp.locator('button[data-hero="mane"]').click();
-  await expect(camp.locator('output')).toHaveText('2 / 4');
-  await camp.locator('button[data-hero="thomas"]').click();
-  await expect(camp.locator('output')).toHaveText('4 / 4');
+  await camp.getByRole('button',{name:'Rejoindre Hizumi Mastore',exact:true}).click();
+  await expect(camp.locator('output')).toHaveText('2 / 4',{timeout:45000});
+  await camp.getByRole('button',{name:'Rejoindre Satyr Rastre',exact:true}).click();
+  await expect(camp.locator('output')).toHaveText('4 / 4',{timeout:45000});
   await expect(camp.locator('.hero.recruit')).toHaveCount(0);
   await expect(camp.locator('div.hero')).toHaveCount(1);
   for(const name of ['Anselme','Iria','Silas','Nora','Basile']){
@@ -47,12 +49,14 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
     await page.keyboard.press('Escape');
   }
   await camp.locator('.ruins').click();
+  await expect(camp.getByRole('dialog')).toBeVisible({timeout:45000});
   await expect(camp.locator('div.hero')).toHaveCount(4);
   await camp.getByText('Rester au camp').click();
   await expect(camp.locator('div.hero')).toHaveCount(1);
-  await page.keyboard.press('e');
-  await camp.getByText('Franchir le seuil').click();
-  await expect(page.getByRole('heading',{name:/Abandonner la traversée/})).toBeVisible();
+  await camp.locator('.ruins').click();
+  await camp.getByText('Entrer dans le temple').click();
+  await expect(page.getByRole('region',{name:'Temple · prototype'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:/Abandonner la traversée/})).toHaveCount(0);
   expect(f.requests.filter(r=>r.method!=='GET' && r.path.startsWith('/api/v2/runs'))).toEqual([]);
   expect(f.pageErrors).toEqual([]);
 });

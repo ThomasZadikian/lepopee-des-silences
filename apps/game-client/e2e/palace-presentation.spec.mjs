@@ -18,7 +18,7 @@ test('Une ancienne sauvegarde conserve ses données sans ouvrir de carte', async
   const f = await palaceFixture(page,{archive:true});
   await page.goto('/run/'+f.runId);
   await expect(page.getByText(/Sa sauvegarde est conservée/)).toBeVisible();
-  await expect(page.getByRole('button',{name:'Retour au Seuil'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Retour à l’accueil'})).toBeVisible();
   expect(f.requests.filter(r=>r.path.includes('/runs/') && r.method!=='GET')).toEqual([]);
   expect(f.pageErrors).toEqual([]);
 });

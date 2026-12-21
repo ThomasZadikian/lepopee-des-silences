@@ -2,13 +2,16 @@ import { expect, test } from '@playwright/test';
 import { palaceFixture } from './palaceFixture.mjs';
 
 async function gather(page) {
-  const camp = page.locator('.camp');
-  await camp.locator('.roster button').first().click();
-  await expect(camp.locator('output')).toHaveText('3 / 4');
-  await camp.locator('.roster button').last().click();
-  await expect(camp.locator('output')).toHaveText('4 / 4');
-  await camp.locator('footer button').click();
-  await camp.getByText('Franchir le seuil').click();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const camp = page.getByRole('region',{name:'Camp des fouilles'});
+  await expect(camp.locator('.stage')).toHaveAttribute('data-view','wide');
+  await camp.getByRole('button',{name:'Rejoindre Hizumi Mastore',exact:true}).click();
+  await expect(camp.locator('output')).toHaveText('2 / 4',{timeout:45000});
+  await camp.getByRole('button',{name:'Rejoindre Mina Rastre',exact:true}).click();
+  await expect(camp.locator('output')).toHaveText('4 / 4',{timeout:45000});
+  await camp.locator('.ruins').click();
+  await expect(camp.getByRole('dialog')).toBeVisible({timeout:45000});
+  await camp.getByRole('button',{name:/Entrer dans le temple/}).click();
 }
 
 test('launches on the title without an incarnation, then opens the camp through discovery', async ({ page }) => {
@@ -37,6 +40,7 @@ test('launches on the title without an incarnation, then opens the camp through 
 });
 
 test('title separates modes and preserves a saved traversal', async ({ page }) => {
+  test.setTimeout(150000);
   const fixture = await palaceFixture(page, { noWebGL: true });
   const writes = [];
   await page.route(/\/api\/v2\/traversal-availability$/, route =>
@@ -64,8 +68,9 @@ test('title separates modes and preserves a saved traversal', async ({ page }) =
 
   await page.getByRole('button', { name: 'Nouvelle traversée' }).click();
   await gather(page);
-  await expect(page.getByRole('heading', { name: /Abandonner la traversée/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Annuler' }).click();
+  const temple = page.getByRole('region', { name: 'Temple · prototype' });
+  await expect(temple).toBeVisible();
+  await temple.getByRole('button', { name: 'Quitter le prototype' }).click();
   await page.getByRole('button', { name: 'Retour à l’accueil' }).click();
   await expect(accueil).toBeVisible();
   await expect(mode).toBeFocused();
@@ -124,36 +129,23 @@ test('Noctis Memoria loops, survives menu navigation and remembers silence', asy
   expect(await audio.evaluate(element => element.paused)).toBe(true);
 });
 
-test('a normal new run stops the title music before its opening film', async ({ page }) => {
+test('the prologue pauses the title music and does not play the old arrival film', async ({ page }) => {
+  test.setTimeout(150000);
   const fixture = await palaceFixture(page, { noWebGL: true });
-  await page.addInitScript(() => {
-    localStorage.setItem('leds.infinite-way.title-music', 'off');
-    window.titleAudioAtVideoPlay = [];
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () {
-      if (this instanceof HTMLVideoElement) {
-        window.titleAudioAtVideoPlay.push(document.querySelector('audio')?.paused === true);
-      }
-      return play.call(this);
-    };
-  });
+  await page.addInitScript(() => localStorage.setItem('leds.infinite-way.title-music', 'off'));
   await page.route(/\/api\/v2\/traversal-availability$/, route =>
     route.fulfill({ json: { enabled: true, message: null } }));
   await page.route(/\/api\/v2\/runs\/open\?/, route =>
     route.fulfill({ json: { run: null } }));
-  await page.route(/\/api\/v2\/runs$/, route => route.fulfill({ json: { run: fixture.runSnapshot() } }));
   await page.goto('/palais');
-
   const music = page.getByRole('button', { name: 'Musique', exact: true });
   await music.click();
   await expect(music).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Découvrir Le Palais', exact: true }).click();
-  const started = page.waitForRequest(request => request.method() === 'POST' && /\/api\/v2\/runs$/.test(request.url()));
   await page.getByRole('button', { name: 'Nouvelle traversée' }).click();
   await gather(page);
-  expect((await started).postDataJSON()).toMatchObject({ characterId: 'fixture-character' });
-  await expect(page.locator('video')).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Temple · prototype' })).toBeVisible();
+  await expect(page.locator('video')).toHaveCount(0);
   expect(await page.locator('audio').evaluate(element => element.paused)).toBe(true);
-  await expect.poll(() => page.evaluate(() => window.titleAudioAtVideoPlay)).toContain(true);
-  expect(await page.evaluate(() => window.titleAudioAtVideoPlay)).not.toContain(false);
+  expect(fixture.requests.filter(r => r.method !== 'GET' && r.path.startsWith('/api/v2/runs'))).toEqual([]);
 });

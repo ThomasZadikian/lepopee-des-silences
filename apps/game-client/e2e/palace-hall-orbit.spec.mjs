@@ -9,8 +9,10 @@ for (const room of ['hall','palier']) {
     await artwork;
     const surface=page.locator('.spatial-surface');
     await expect(surface).toHaveAttribute('data-renderer','diorama');
-    await expect(surface).toHaveAttribute('data-map-view','follow');
+    await expect(surface).toHaveAttribute('data-map-view','wide');
     await expect(page.locator('.nv-hero')).toHaveCount(4);
+    await page.getByRole('button',{name:/Suivre le Porteur/}).click();
+    await expect(surface).toHaveAttribute('data-map-view','follow');
     await page.getByRole('button',{name:/Vue d’ensemble/}).click();
     await expect(surface).toHaveAttribute('data-map-view','wide');
     await expect(page.locator('.spatial-orbit')).toHaveCount(0);
@@ -23,9 +25,11 @@ for (const room of ['hall','palier']) {
     expect(commands()[0].body.target.column).toBe(48);
     expect(commands()[0].body.target.row).toBeLessThan(50);
     await expect(surface).toHaveAttribute('data-map-view','wide');
-    await page.locator('.spatial-canvas canvas').click({position:{x:room==='hall'?307:243,y:140}});
+    // The widened Hall uses near-profile doors on the outer sides, not the old rear openings.
+    const landmark = room === 'hall' ? {x: 50, y: 324} : {x:243,y:140};
+    await page.locator('.spatial-canvas canvas').click({position:landmark});
     await expect.poll(()=>commands().length).toBe(2);
-    expect(commands()[1].body.target).toEqual(room==='hall'?{column:27,row:2}:{column:17,row:4});
+    expect(commands()[1].body.target).toEqual(room==='hall'?{column:6,row:43}:{column:17,row:4});
     await page.keyboard.press('v');
     await expect(surface).toHaveAttribute('data-map-view','follow');
     expect(commands()).toHaveLength(2);

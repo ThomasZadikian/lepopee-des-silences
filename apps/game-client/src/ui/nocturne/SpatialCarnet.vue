@@ -95,7 +95,7 @@ defineExpose({open});
     <p v-for="(text,i) in mood?.traces" :key="i">{{text}}</p>
   </section>
   <section v-else><h2>Pause</h2><button class="nv-line" @click="dialog?.close()">Reprendre</button>
-    <RouterLink :to="{name:'threshold'}">Retour au Seuil</RouterLink>
+    <RouterLink :to="{name:'threshold'}">Retour à l’accueil</RouterLink>
     <RouterLink :to="{name:'tutoriel'}">Aide & références</RouterLink>
     <RouterLink v-if="workshop && !run.spatialMerchantAttemptId" :to="{name:'developer-island',query:{hall:run.id}}">Atelier de combat</RouterLink>
     <SessionMenu inline/>

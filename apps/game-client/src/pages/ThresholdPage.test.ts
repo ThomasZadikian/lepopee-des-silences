@@ -10,6 +10,11 @@ vi.mock('../features/camp/CampScene.vue', () => ({
   default: { emits: ['enter'], template: `<button data-cross @click="$emit('enter')">Franchir</button>` },
 }));
 
+vi.mock('../features/temple/TemplePreview.vue', () => ({
+  __esModule: true,
+  default: { emits: ['leave'], template: `<button data-close-temple @click="$emit('leave')">Quitter le temple</button>` },
+}));
+
 const getAvailability = vi.hoisted(() => vi.fn());
 vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvailability: getAvailability }));
 
@@ -56,38 +61,6 @@ async function crossCamp(view: VueWrapper) {
   await flushPromises();
 }
 
-async function finishPalaceOpening(mode: 'movie' | 'error', porteurName = 'Le Porteur') {
-  const film = document.body.querySelector('video')!;
-  if (mode === 'movie') {
-    film.currentTime = 8;
-    film.dispatchEvent(new Event('timeupdate'));
-  } else film.dispatchEvent(new Event('error'));
-  await flushPromises();
-
-  expect(document.body.querySelector('[data-dialogue-previous]')).toBeNull();
-  for (const speaker of ['Mina Rastre', 'Satyr Rastre', 'Hizumi Mastore', porteurName]) {
-    const active = document.body.querySelector('[data-dialogue-active]');
-    expect(active?.textContent).toContain(speaker);
-    expect(active?.textContent).toContain('PLACEHOLDER');
-    expect(router.push).not.toHaveBeenCalled();
-    const advance = active!.querySelector<HTMLButtonElement>('[data-dialogue-advance]')!;
-    if (advance.textContent?.trim() === 'Afficher la réplique') {
-      advance.click();
-      await flushPromises();
-      expect(document.body.querySelector('[data-dialogue-active]')).toBe(active);
-      expect(active!.querySelector('[data-dialogue-text]')?.textContent).toBe('PLACEHOLDER');
-    }
-    advance.click();
-    await flushPromises();
-  }
-  expect(document.body.querySelector('[data-dialogue-active]')).toBeNull();
-  if (mode === 'movie') {
-    expect(router.push).not.toHaveBeenCalled();
-    film.dispatchEvent(new Event('ended'));
-    await flushPromises();
-  }
-}
-
 describe('ThresholdPage tactical-only flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -110,90 +83,6 @@ describe('ThresholdPage tactical-only flow', () => {
     clearSelectedCharacter();
     vi.restoreAllMocks();
     document.body.innerHTML = '';
-  });
-
-  it('starts a run directly (no resumable run) without an ATB choice', async () => {
-    runStore.startRun.mockImplementationOnce(async () => {
-      runStore.currentRun = { id: 'run-tactical', party: { members: [{ displayName: 'Elyas' }] } };
-    });
-    const wrapper = mount(ThresholdPage, { attachTo: document.body });
-    await flushPromises();
-    await wrapper.get('[data-mode-discover]').trigger('click');
-    await crossCamp(wrapper);
-
-    expect(document.body.textContent).not.toContain('Tempo');
-    expect(document.body.querySelector('input[value="Atb"]')).toBeNull();
-    expect(runStore.startRun).toHaveBeenCalledWith();
-    expect(wrapper.get('audio').element.loop).toBe(true);
-    expect(wrapper.get('audio').element.volume).toBe(.22);
-    expect(vi.mocked(HTMLMediaElement.prototype.pause).mock.contexts).toContain(wrapper.get('audio').element);
-    expect(document.body.querySelector('video')?.getAttribute('src')).toContain('palace-opening.mp4');
-    expect(router.push).not.toHaveBeenCalled();
-    await finishPalaceOpening('movie', 'Elyas Hisore');
-    expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
-  });
-
-  it('shows free exploration even if an old host advertises the Hall loop', async () => {
-    getAvailability.mockResolvedValue({ enabled: true, hallCombatLoop: true, message: null });
-    const view = mount(ThresholdPage, { attachTo: document.body });
-    await flushPromises();
-
-    await view.get('[data-mode-discover]').trigger('click');
-    expect(view.text()).not.toContain('Exploration libre · Hall et Palier');
-    expect(view.find('.portal-preparation').exists()).toBe(false);
-    await crossCamp(view);
-    expect(runStore.startRun).toHaveBeenCalledWith();
-    expect(document.body.querySelector('video')?.getAttribute('src')).toContain('palace-opening.mp4');
-    expect(router.push).not.toHaveBeenCalled();
-    await finishPalaceOpening('error');
-    expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
-  });
-
-  it('starts without offering obsolete difficulty forecasts outside the Hall too', async () => {
-    const view = mount(ThresholdPage);
-    await flushPromises();
-
-    expect(view.find('.portal-preparation').exists()).toBe(false);
-    await view.get('[data-mode-discover]').trigger('click');
-    await crossCamp(view);
-    expect(runStore.startRun).toHaveBeenCalledWith();
-    view.unmount();
-  });
-
-  it('does not open the film if creation fails', async () => {
-    runStore.startRun.mockResolvedValueOnce(undefined);
-    const view = mount(ThresholdPage, { attachTo: document.body });
-    await flushPromises();
-    await view.get('[data-mode-discover]').trigger('click');
-    await crossCamp(view);
-    expect(document.body.querySelector('video')).toBeNull();
-    expect(router.push).not.toHaveBeenCalled();
-    view.unmount();
-  });
-
-  it.each(['game setting', 'OS preference'])('respects disabled motion from the %s', async (source) => {
-    if (source === 'game setting') localStorage.setItem('leds.infinite-way.hall.motion', 'off');
-    else vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
-    try {
-      const view = mount(ThresholdPage, { attachTo: document.body });
-      await flushPromises();
-      await view.get('[data-mode-discover]').trigger('click');
-      await crossCamp(view);
-      expect(document.body.querySelector('video')).toBeNull();
-      expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
-      view.unmount();
-    } finally { vi.unstubAllGlobals(); }
-  });
-
-  it('cancels the pending introduction if the player leaves the page', async () => {
-    const view = mount(ThresholdPage, { attachTo: document.body });
-    await flushPromises();
-    await view.get('[data-mode-discover]').trigger('click');
-    await crossCamp(view);
-    expect(document.body.querySelector('video')).not.toBeNull();
-    view.unmount();
-    expect(document.body.querySelector('video')).toBeNull();
-    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('opens on the Nocturne title and enters the current run through Découvrir Le Palais', async () => {
@@ -235,22 +124,6 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(runStore.startRun).not.toHaveBeenCalled();
     expect(runStore.abandonResumableRun).not.toHaveBeenCalled();
     view.unmount();
-  });
-
-  it('uses the normal start command, preserves the opening and enters the canonical spatial Hall', async () => {
-    runStore.startRun.mockImplementationOnce(async () => {
-      runStore.currentRun = { id: 'run-spatial', explorationMode: 'spatial' };
-    });
-    const page = mount(ThresholdPage, { attachTo: document.body });
-    try {
-      await flushPromises();
-      await page.get('[data-mode-discover]').trigger('click');
-      await crossCamp(page);
-      expect(runStore.startRun).toHaveBeenCalledExactlyOnceWith();
-      expect(document.body.querySelector('video')).not.toBeNull();
-      await finishPalaceOpening('movie');
-      expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-spatial/hall');
-    } finally { page.unmount(); }
   });
 
   it('resumes the saved spatial Hall from server mode without starting or replaying the opening', async () => {
@@ -345,48 +218,26 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(router.push).toHaveBeenCalledWith('/run/run-recovered');
   });
 
-  it('uses the same Nocturne theme on the threshold and its teleported confirmation, without abandoning on cancel', async () => {
-    runStore.resumableRun = { id: 'existing', seed: 'A', currentRoomNumber: 1, status: 'Active' };
+
+  it.each([false, true])('opens the temple without starting or abandoning a run (saved run: %s)', async (savedRun) => {
+    if (savedRun) runStore.resumableRun = { id: 'existing', seed: 'A', currentRoomNumber: 1, status: 'Active' };
     const view = mount(ThresholdPage, { attachTo: document.body });
-    await flushPromises();
-
-    expect(view.get('.threshold-screen').classes()).toContain('nocturne-ui');
-    await view.get('[data-mode-discover]').trigger('click');
-    expect(view.findAll('.threshold-link')[0].classes()).toContain('threshold-link--primary');
-    await crossCamp(view);
-
-    const dialog = document.body.querySelector('.confirm-dialog');
-    expect(dialog?.classList.contains('nocturne-ui')).toBe(true);
-    dialog?.querySelector<HTMLButtonElement>('.confirm-btn--cancel')?.click();
-    await flushPromises();
-    expect(document.body.querySelector('.confirm-dialog')).toBeNull();
-    expect(runStore.abandonResumableRun).not.toHaveBeenCalled();
-    view.unmount();
+    try {
+      await flushPromises();
+      await view.get('[data-mode-discover]').trigger('click');
+      await crossCamp(view);
+      await vi.waitFor(() => expect(view.find('[data-close-temple]').exists()).toBe(true));
+      expect(document.body.querySelector('video')).toBeNull();
+      expect(runStore.startRun).not.toHaveBeenCalled();
+      expect(runStore.abandonResumableRun).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+      expect(view.get('.threshold-screen').attributes('inert')).toBeDefined();
+      await view.get('[data-close-temple]').trigger('click');
+      await flushPromises();
+      expect(view.find('[data-close-temple]').exists()).toBe(false);
+      expect(document.activeElement).toBe(view.findAll('.threshold-link')[1]?.element);
+      expect(runStore.abandonResumableRun).not.toHaveBeenCalled();
+    } finally { view.unmount(); }
   });
 
-  it('abandons the discovered open run before starting a new traversal', async () => {
-    runStore.resumableRun = {
-      id: 'run-existing',
-      seed: 'old-seed',
-      currentRoomNumber: 3,
-      status: 'Active',
-    };
-    const wrapper = mount(ThresholdPage, { attachTo: document.body });
-
-    await flushPromises();
-    await wrapper.get('[data-mode-discover]').trigger('click');
-    await crossCamp(wrapper);
-    await document.body.querySelector<HTMLButtonElement>('.confirm-btn--danger')!.click();
-    await flushPromises();
-
-    expect(runStore.abandonResumableRun).toHaveBeenCalledWith();
-    expect(runStore.startRun).toHaveBeenCalledWith();
-    expect(runStore.abandonResumableRun.mock.invocationCallOrder[0])
-      .toBeLessThan(runStore.startRun.mock.invocationCallOrder[0]);
-    expect(router.push).not.toHaveBeenCalled();
-    document.body.querySelector<HTMLButtonElement>('dialog button')!.click();
-    await flushPromises();
-    expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
-    wrapper.unmount();
-  });
 });

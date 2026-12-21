@@ -8,20 +8,16 @@ import TitleMusic from '../shared/components/TitleMusic.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import { clearSelectedCharacter, getSelectedCharacterId } from '../features/account/selectedCharacter';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
-import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
-import RoomPassage from '../features/runs/components/RoomPassage.vue';
-import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import { runLocation } from '../features/runs/runLocation';
 import { useRunStore } from '../features/runs/stores/runStore';
 
-// The temple placeholder is opt-in. The default exit still starts the current traversal.
+// The prologue is local. The Hall stays outside the new-game path.
 const CampScene = defineAsyncComponent(() => import('../features/camp/CampScene.vue'));
 const inCamp = ref(false);
 const TemplePreview = defineAsyncComponent(() => import('../features/temple/TemplePreview.vue'));
 const inTemplePreview = ref(false);
 const prologueActive = computed(() => inCamp.value || inTemplePreview.value);
 function enterRuins() {
-  if (import.meta.env.VITE_TEMPLE_PREVIEW !== '1') return exitCamp(true);
   inCamp.value = false;
   inTemplePreview.value = true;
 }
@@ -31,11 +27,10 @@ async function closeTemplePreview() {
   newTraversal.value?.focus();
 }
 const newTraversal = ref<HTMLButtonElement>();
-async function exitCamp(enter: boolean) {
+async function exitCamp() {
   inCamp.value = false;
   await nextTick();
   newTraversal.value?.focus();
-  if (enter && active) beginTraversal();
 }
 
 const router   = useRouter();
@@ -85,11 +80,8 @@ async function returnToTitle() {
   discoverEntry.value?.focus();
 }
 
-const showConfirm = ref(false);
 const isTransitioning = ref(false);
 const transitionLabel = ref('');
-const openingRunId = ref<string | null>(null);
-providePalaceDialogueHistory(openingRunId, computed(() => runStore.currentRun?.party?.members[0]?.displayName));
 let active = true;
 onBeforeUnmount(() => { active = false; });
 function startTransition(label: string) {
@@ -110,34 +102,6 @@ async function resumeRun() {
   }
 }
 
-async function finishOpening() {
-  const runId = openingRunId.value;
-  if (!runId) return;
-  openingRunId.value = null;
-  try {
-    const started = runStore.currentRun;
-    if (active && started?.id === runId) await router.push(runLocation(started));
-  } finally {
-    isTransitioning.value = false;
-  }
-}
-
-async function startRun() {
-  startTransition('Vous franchissez le seuil…');
-  try {
-    await runStore.startRun();
-    const started = runStore.currentRun;
-    if (!active || !started || runStore.error) return;
-    if (allowsPalaceCinematic()) {
-      openingRunId.value = started.id;
-    } else {
-      await router.push(runLocation(started));
-    }
-  } finally {
-    if (!openingRunId.value) isTransitioning.value = false;
-  }
-}
-
 function onClickReprendre() {
   if (hasResumable.value) return resumeRun();
 }
@@ -146,40 +110,18 @@ function onClickNouvelle() {
   if (traversalsEnabled.value && !isTransitioning.value) inCamp.value = true;
 }
 
-function beginTraversal() {
-  if (!traversalsEnabled.value || isTransitioning.value) return;
-  if (hasResumable.value) {
-    showConfirm.value = true;
-    return;
-  }
-  return startRun();
-}
-
 async function changeCharacter() {
   clearSelectedCharacter();
   await router.push({ name: 'character-selection' });
 }
 
-async function confirmAbandon() {
-  if (!traversalsEnabled.value || isTransitioning.value) return;
-  showConfirm.value = false;
-  startTransition('Le Palais referme l’ancienne traversée…');
-  const abandoned = await runStore.abandonResumableRun();
-  if (!abandoned) {
-    isTransitioning.value = false;
-    return;
-  }
-
-  if (active) await startRun();
-}
-
 </script>
 
 <template>
-  <main class="threshold-screen nocturne-ui" :inert="!!openingRunId || prologueActive">
+  <main class="threshold-screen nocturne-ui" :inert="prologueActive">
     <header class="title-masthead">
       <span><span aria-hidden="true">✦</span> Le Tome des Silences</span>
-      <TitleMusic :suspended="!!openingRunId || prologueActive" />
+      <TitleMusic :suspended="prologueActive" />
       <SessionMenu v-if="!prologueActive" />
     </header>
 
@@ -249,41 +191,16 @@ async function confirmAbandon() {
       </template>
     </div>
 
-    <!-- ── Modale de confirmation ── -->
-    <Teleport to="body">
-      <Transition name="threshold-flood">
-        <div v-if="showConfirm" class="confirm-backdrop" @click.self="showConfirm = false" @keydown.esc.stop="showConfirm = false">
-          <div class="confirm-dialog carnet-paper nocturne-ui">
-            <div class="confirm-dialog__body">
-              <h2 class="confirm-dialog__title">Abandonner la traversée&nbsp;?</h2>
-              <p class="confirm-dialog__desc">
-                La traversée en cours — semence {{ resumableRun?.seed }}, salle {{ resumableRun?.currentRoomNumber }} — sera perdue. Le Palais n'attend pas deux fois.
-              </p>
-            </div>
-            <div class="confirm-dialog__actions">
-              <button type="button" class="confirm-btn confirm-btn--cancel" @click="showConfirm = false">
-                Annuler
-              </button>
-              <button type="button" class="confirm-btn confirm-btn--danger" @click="confirmAbandon">
-                Abandonner
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
     <!-- ── Transition plein écran ── -->
     <Teleport to="body">
       <Transition name="threshold-flood">
-        <div v-if="isTransitioning && !openingRunId" class="threshold-transition nocturne-ui">
+        <div v-if="isTransitioning" class="threshold-transition nocturne-ui">
           <span class="threshold-transition__label">{{ transitionLabel }}</span>
         </div>
       </Transition>
-      <RoomPassage v-if="openingRunId" class="nocturne-ui" variant="opening" @finish="finishOpening" />
     </Teleport>
   </main>
-  <CampScene v-if="inCamp" @leave="exitCamp(false)" @enter="enterRuins" />
+  <CampScene v-if="inCamp" @leave="exitCamp" @enter="enterRuins" />
   <TemplePreview v-if="inTemplePreview" @leave="closeTemplePreview" />
 </template>
 
@@ -397,77 +314,6 @@ async function confirmAbandon() {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Modale de confirmation ── */
-.confirm-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: oklch(0.05 0.008 262 / 0.7);
-  backdrop-filter: blur(3px);
-}
-
-.confirm-dialog {
-  width: min(400px, calc(100vw - 2rem));
-  background: var(--panel);
-  border: 1px solid var(--line);
-}
-
-.confirm-dialog__body {
-  padding: 28px 26px 20px;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.confirm-dialog__title {
-  margin: 0 0 10px;
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 22px;
-  color: var(--ink);
-}
-
-.confirm-dialog__desc {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ink-3);
-}
-
-.confirm-dialog__actions {
-  display: flex;
-  padding: 16px 26px 22px;
-  gap: 12px;
-  justify-content: flex-end;
-}
-
-.confirm-btn {
-  padding: 9px 18px;
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--ink-3);
-  font-family: var(--font);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: border-color .4s, background .4s;
-}
-
-.confirm-btn--cancel:hover { border-color: var(--ink-3); }
-
-.confirm-btn--danger {
-  border-color: var(--danger-dim);
-  color: var(--danger-dim);
-}
-
-.confirm-btn--danger:hover {
-  background: oklch(0.5 0.1 20 / 0.14);
-}
-
-/* ── Transition plein écran ── */
 .threshold-transition {
   position: fixed;
   inset: 0;

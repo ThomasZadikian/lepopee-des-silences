@@ -37,7 +37,7 @@ const sections: TutorialSection[] = [
     color: 'var(--mint-dim)',
     paragraphs: [
       "Dans le Hall, cherchez le registre. Présentez ensuite votre laissez-passer au poste du seuil avant de prendre le grand escalier.",
-      "Pour interrompre votre traversée, ouvrez Pause puis Retour au Seuil. Reprendre vous ramène à la position enregistrée dans la salle en cours.",
+      "Pour interrompre votre traversée, ouvrez Pause puis Retour à l’accueil. Reprendre vous ramène à la position enregistrée dans la salle en cours.",
     ],
   },
   {
