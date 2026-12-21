@@ -4,6 +4,7 @@
 .world,.land,.stage:after{position:absolute;inset:0;width:100%;height:100%}
 .world{transform-origin:0 0;cursor:crosshair;user-select:none}
 .land{pointer-events:none}
+.prop-foreground{user-select:none}
 .stage:after{content:'';pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,#0d08185c),linear-gradient(#0b081d40,transparent 14% 82%,#09061387);z-index:960}
 .camp button{display:inline-flex;align-items:center;justify-content:center;gap:.65em;border:none;background:none;cursor:pointer;font:inherit;color:inherit;padding:0;min-height:44px;text-transform:none;letter-spacing:normal}
 .camp button:hover,.camp button:focus-visible{color:#ffdc95;text-shadow:0 0 12px #ec9624}
@@ -64,7 +65,6 @@ p{margin:1em 0;color:#fff1d7}
 .camp button.recruit{pointer-events:auto;width:8.6%}
 .recruit:before{border:1px solid #ffdc7fbd;box-shadow:0 0 .9cqw #ffe27f96,inset 0 0 .74cqw #ffdb64ad}
 .recruit:is(:hover,:focus-visible) .label{opacity:1;white-space:nowrap;bottom:90%}
-.camp button.recruit:is(:hover,:focus-visible){z-index:950!important}
 .roster{position:absolute;z-index:980;display:flex;align-items:center;background:url('../../ui/nocturne/art/lavis.svg') center/100% 136% no-repeat;color:#ffdc9e;text-shadow:0 2px 6px #100a1c}
 .roster{top:0;left:-2%;gap:.35cqw;padding:1cqw 4cqw;font-size:clamp(13px,1.15cqw,20px)}
 .roster img{width:clamp(36px,4.35cqw,86px);aspect-ratio:1;object-fit:cover;border-radius:50%;border:1px solid #ffce8699;background:#291b2e}

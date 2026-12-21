@@ -29,6 +29,10 @@ export const distance = (a:Point,b:Point) => Math.hypot(a.x-b.x,a.y-b.y);
 // The coordinates are on the painted ground plane. Index the mask once,
 // independently of camera zoom, browser size, and flame or sprite animation.
 const ground = [
+  // West loop: around the foot of the little tent, then behind it to the clearing.
+  [88,581, 158,563, 192,536, 239,522, 302,524, 363,502, 450,482, 548,493,
+    600,539, 638,590, 709,654, 695,707, 540,732, 390,737, 333,770, 199,799,
+    112,750, 91,696, 90,647],
   [58,868, 265,740, 448,724, 556,705, 710,701, 779,759, 494,733, 305,815, 159,902],
   [390,500, 717,447, 832,392, 1000,413, 1128,381, 1244,414, 1207,565,
     1152,582, 1143,629, 969,646, 988,714, 1247,767, 1150,804, 868,815, 727,743,
@@ -45,6 +49,13 @@ function inside(p:number[], x:number, y:number) {
   }
   return hit;
 }
+// Ground footprints, not the projected height of the painted fabric and luggage.
+const westFootprints = [
+  [173,669, 214,629, 319,611, 435,597, 458,613, 477,648, 484,681, 438,698, 313,725, 243,714],
+  [478,613, 539,605, 568,682, 543,710, 483,703, 469,675],
+  [594,657, 674,647, 701,668, 684,714, 604,718, 583,690],
+  [148,441, 300,420, 334,473, 295,516, 173,508, 146,486],
+];
 const obstacles = [[834,526,98,53],[720,555,47,45],[938,501,46,34],[668,454,34,26],[1110,665,49,42]] as const;
 const unit=8, columns=width/unit;
 const cell = ({x,y}:Point) => Math.round(y/unit)*columns+Math.round(x/unit);
@@ -52,6 +63,7 @@ const center = (i:number) => ({x:i%columns*unit,y:Math.floor(i/columns)*unit});
 const mask = Uint8Array.from({length:columns*Math.ceil(height/unit)},(_,i)=>{
   const {x,y}=center(i);
   return Number(ground.some(p=>inside(p,x,y)) &&
+    !westFootprints.some(p=>inside(p,x,y)) &&
     !obstacles.some(([a,b,w,h])=>((x-a)/w)**2+((y-b)/h)**2<=1));
 });
 export function walkable(p:Point) {

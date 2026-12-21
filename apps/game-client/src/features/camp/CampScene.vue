@@ -2,6 +2,7 @@
 import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, triggerRef} from 'vue';
 import {companions, siblings, hizumi, approach, distance, entrance, height, path, people, ruin, sites, walkable, width, type Point, type Site} from './camp';
 import { createFormation } from './formation';
+import { campOccluders } from './campScenery';
 import { usePrologueCamera, walkFacing } from './prologueMotion';
 import WalkingFigure from '../locomotion/WalkingFigure.vue';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
@@ -177,6 +178,9 @@ onUnmounted(()=>{
     <div class="stage" :data-view="follow ? 'follow' : 'wide'">
       <div class="world" ref="world" :style="camera" @click="clickGround">
         <img class="land" src="./art/camp.webp" alt="Campement à la tombée du jour. Les ruines sont au nord-est." draggable="false">
+        <img v-for="prop in campOccluders" :key="prop.id" class="land prop-foreground"
+          :data-scenery="prop.id" :style="{clipPath: prop.clipPath, zIndex: prop.foot}"
+          src="./art/camp.webp" alt="" aria-hidden="true" draggable="false">
         <div class="hearth" aria-hidden="true"><i v-for="i in 8" :key="i" :style="{'--i':i}"/></div>
         <span v-for="[x,y] in [[445,375],[405,576],[1288,466],[780,300],[978,222]] as const" :key="x" class="light" :style="place({x,y})"/>
         <button class="ruins" aria-label="Rejoindre les ruines" @click.stop="select(ruin)"/>

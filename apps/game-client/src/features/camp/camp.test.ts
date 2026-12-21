@@ -44,3 +44,15 @@ it.each([[siblings,hizumi],[hizumi,siblings]])('forms the party starting with $i
   for(let i=0;i<200;i++) group.advance(approach(ruin),0.05);
   expect(group.members.every(m=>distance(m,approach(ruin))<240)).toBe(true);
 });
+
+it('opens a passage behind the left tent without making canvas or crates walkable',()=>{
+  const behind = {x:368,y:552};
+  const leftOfTent = {x:152,y:600};
+  const clearing = {x:520,y:536};
+  for (const [a,b] of [[entrance,leftOfTent],[leftOfTent,behind],[behind,clearing],[clearing,entrance]] as const) {
+    expect(path(a,b).length, JSON.stringify([a,b])).toBeGreaterThan(0);
+  }
+  for (const point of [{x:328,y:675},{x:500,y:656},{x:624,y:679},{x:230,y:478},{x:74,y:621}]) {
+    expect(walkable(point), JSON.stringify(point)).toBe(false);
+  }
+});
