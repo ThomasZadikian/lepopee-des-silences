@@ -4,6 +4,13 @@ import { gridPath } from '../infinite-way/spatial/gridPath';
 export type Point = { x: number; y: number };
 export const width = 1672, height = 941;
 export const entrance = { x: 352, y: 760 };
+
+// Ground anchors are in painted-map coordinates, independent of the camera.
+const crystal = { label: 'Cristal doré', art: 'eclats-palais' } as const;
+export const closeViewObjects = [
+  { ...crystal, id: 'cristal-tente', x: 548, y: 735 },
+  { ...crystal, id: 'cristal-sentier', x: 1052, y: 548 },
+] as const;
 export const people = [
   { id: 'anselme', name: 'Anselme', job: 'Chef de fouille', x: 668, y: 454, approach: [580, 504] },
   { id: 'iria', name: 'Iria', job: 'Intendante', x: 719, y: 572, approach: [632, 576] },

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, triggerRef} from 'vue';
-import {companions, siblings, hizumi, approach, distance, entrance, height, path, people, ruin, sites, walkable, width, type Point, type Site} from './camp';
+import {closeViewObjects, companions, siblings, hizumi, approach, distance, entrance, height, path, people, ruin, sites, walkable, width, type Point, type Site} from './camp';
 import { createFormation } from './formation';
 import { campOccluders } from './campScenery';
+import groundAtlasUrl from '../../assets/hall-diorama/noeuds.png';
+import groundAtlas from '../../assets/hall-diorama/noeuds.json';
 import { usePrologueCamera, walkFacing } from './prologueMotion';
 import WalkingFigure from '../locomotion/WalkingFigure.vue';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
@@ -43,6 +45,10 @@ const flip = ref(false);
 let clock=0, walked=0, frame=0, last=0;
 let route:Point[]=[];
 const place = (p:Point) => ({left:p.x/width*100+'%', top:p.y/height*100+'%'});
+function groundDetailBox(art: keyof typeof groundAtlas.frames) {
+  const {rect, pivot, width, height} = groundAtlas.frames[art];
+  return [rect[0]! + pivot[0]! - width / 2, rect[1]! + pivot[1]! - height, width, height].join(' ');
+}
 function stand(site:Site){
   if(site.id==='silas') return {x:porter.value.x-74,y:porter.value.y+49};
   return approach(site);
@@ -181,6 +187,12 @@ onUnmounted(()=>{
         <img v-for="prop in campOccluders" :key="prop.id" class="land prop-foreground"
           :data-scenery="prop.id" :style="{clipPath: prop.clipPath, zIndex: prop.foot}"
           src="./art/camp.webp" alt="" aria-hidden="true" draggable="false">
+        <template v-if="follow">
+          <svg v-for="object in closeViewObjects" :key="object.id" class="close-detail" role="img" :aria-label="object.label"
+            :viewBox="groundDetailBox(object.art)" :style="{...place(object),zIndex:object.y}">
+            <image :href="groundAtlasUrl" :width="groundAtlas.size[0]" :height="groundAtlas.size[1]"/>
+          </svg>
+        </template>
         <div class="hearth" aria-hidden="true"><i v-for="i in 8" :key="i" :style="{'--i':i}"/></div>
         <span v-for="[x,y] in [[445,375],[405,576],[1288,466],[780,300],[978,222]] as const" :key="x" class="light" :style="place({x,y})"/>
         <button class="ruins" aria-label="Rejoindre les ruines" @click.stop="select(ruin)"/>

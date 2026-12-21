@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {companions,siblings,hizumi,ruin,people,entrance,sites,approach,path,walkable,distance} from './camp';
+import {closeViewObjects,companions,siblings,hizumi,ruin,people,entrance,sites,approach,path,walkable,distance} from './camp';
 import {createFormation} from './formation';
 it('reaches every interaction and returns around obstacles',()=>{
   const points=[entrance,...sites.map(approach),{x:944,y:296},{x:160,y:840}];
@@ -10,6 +10,10 @@ it('reaches every interaction and returns around obstacles',()=>{
     expect(steps.every(walkable)).toBe(true);
     expect(distance(steps.at(-1)!,b)).toBeLessThan(6);
   }
+});
+it('places each close-view detail on reachable ground',()=>{
+  for (const object of closeViewObjects)
+    expect(path(entrance,object).length,object.id).toBeGreaterThan(0);
 });
 it('keeps actors off the fire, tents, stalls and rock faces',()=>{
   for (const [x,y] of [[830,520],[241,331],[1340,558],[1070,282],[930,500],[-1,780]] as const)

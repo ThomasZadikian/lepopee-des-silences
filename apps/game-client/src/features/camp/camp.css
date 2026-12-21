@@ -5,6 +5,7 @@
 .world{transform-origin:0 0;cursor:crosshair;user-select:none}
 .land{pointer-events:none}
 .prop-foreground{user-select:none}
+.close-detail{position:absolute;width:1.55%;height:auto;transform:translate(-50%,-100%);overflow:hidden;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #1a100b) drop-shadow(0 0 3px #ecad4855)}
 .stage:after{content:'';pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,#0d08185c),linear-gradient(#0b081d40,transparent 14% 82%,#09061387);z-index:960}
 .camp button{display:inline-flex;align-items:center;justify-content:center;gap:.65em;border:none;background:none;cursor:pointer;font:inherit;color:inherit;padding:0;min-height:44px;text-transform:none;letter-spacing:normal}
 .camp button:hover,.camp button:focus-visible{color:#ffdc95;text-shadow:0 0 12px #ec9624}

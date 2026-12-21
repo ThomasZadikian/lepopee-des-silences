@@ -6,6 +6,8 @@
 
 Avec une incarnation sélectionnée : Découvrir Le Palais → Nouvelle traversée → réunir les quatre héros au Camp des fouilles → rejoindre les ruines → **Entrer dans le temple**. Le prologue suit ce chemin par défaut, sans drapeau. Dans le temple, cliquer au sol ou sur les deux éléments interactifs. La carte s’affiche entière en arrivant au camp et au temple ; **V** ou le bouton de caméra permet de passer en suivi rapproché et de revenir à la vue d’ensemble. **E** interagit à proximité, **Échap** ferme le panneau ou arrête la marche.
 
+Au camp, deux cristaux dorés au sol ne se révèlent qu’en suivi rapproché. Ce sont des repères visuels : ils n’affectent ni le déplacement, ni l’inventaire, ni la sauvegarde.
+
 Examiner le relief de gauche, puis retrouver à la porte le signe qui y est indiqué. L’ouverture anime les deux vantaux, indépendants du fond ; le passage n’est praticable qu’une fois la porte ouverte. L’essai s’arrête à la porte, sans sortie vers le Palais. Fermer ramène au menu. Rien n’est écrit dans la sauvegarde : ce n’est ni une nouvelle traversée serveur ni une salle du Catalogue. Une nouvelle visite recommence l’essai. L’ancien film d’arrivée demeure une ressource du jeu mais ne se joue pas ici. Le Hall reste hors prologue ; ses routes existantes restent disponibles pour les sauvegardes déjà créées et les contrôles.
 
 ## Séparation des calques
