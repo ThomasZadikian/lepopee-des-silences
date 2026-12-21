@@ -1,8 +1,11 @@
 import {
-  BufferAttribute, BufferGeometry, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Points, PointsMaterial, SRGBColorSpace, TextureLoader, type Texture,
+  CanvasTexture, LinearFilter, BufferAttribute, BufferGeometry, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Points, PointsMaterial, SRGBColorSpace, TextureLoader, type Texture,
 } from 'three';
 import { HALL_SERVANT_REPORT_ARRIVAL_MS, HALL_SERVANT_REPORT_VANISH_MS, hallServantFrame, type HallServantCue } from '../hallServant';
-import butlerSheetUrl from '../../../assets/hall-pixel/majordome.webp';
+import butlerSheetUrl from '../../../assets/character-sprites/majordome.png';
+import { createButler } from '../../locomotion/butler';
+import { bearingRows } from '../../locomotion/actor';
+import { hallSector } from '../hallPixelActors';
 import sheetUrl from './servante-poses.webp';
 
 type Point = { x: number; z: number };
@@ -28,8 +31,9 @@ export function createHallServantWorld(group: Group, floor: number, redraw: () =
   inner.position.z = .002;
   plate.add(new Mesh(plateGeometry, rim), inner);
   actor.visible = plate.visible = false;
-  const butlerGeometry = new PlaneGeometry(1.78 * 192 / 104, 1.78 * 144 / 104);
-  butlerGeometry.translate(0, 1.78 * 60 / 104, 0);
+  const size = 1.78 * 128 / 112;
+  const butlerGeometry = new PlaneGeometry(size, size);
+  butlerGeometry.translate(0, size * (119 / 128 - .5), 0);
   const butlerMaterial = new MeshBasicMaterial({ alphaTest: .42, toneMapped: false });
   const butler = new Mesh(butlerGeometry, butlerMaterial);
   butler.name = 'hall-servant-majordome';
@@ -41,46 +45,62 @@ export function createHallServantWorld(group: Group, floor: number, redraw: () =
   ash.frustumCulled = false;
   ash.name = 'hall-servant-black-ash';
   butler.visible = ash.visible = false;
-  let butlerAtlas: Texture | undefined, previousButlerFrame = -1;
+  let butlerAtlas: Texture | undefined, animated: CanvasTexture | undefined;
+  let stride: ReturnType<typeof createButler> | undefined;
+  let previous: number | undefined;
   group.add(actor, plate, butler, ash);
   const uv = geometry.attributes.uv!;
   let point: Point | undefined, cue: HallServantCue = 'offstage', started = 0, sceneStarted = 0, priorPose = -1;
   return {
     set(next: Point | undefined, nextCue: HallServantCue, now: number) {
       if (next !== point || nextCue !== cue) { started = now; sceneStarted = performance.now(); }
+      if (cue !== 'arrival' && nextCue === 'arrival') previous = undefined;
       if (!butlerAtlas && next && (nextCue === 'arrival' || nextCue === 'exchange')) {
         butlerAtlas = loader.load(butlerSheetUrl, redraw);
         butlerAtlas.magFilter = butlerAtlas.minFilter = NearestFilter;
         butlerAtlas.colorSpace = SRGBColorSpace;
         butlerAtlas.generateMipmaps = false;
+        butlerAtlas.repeat.set(1/3, .5);
+        butlerAtlas.offset.set(1/3, .5);
         butlerMaterial.map = butlerAtlas;
         butlerMaterial.needsUpdate = true;
       }
       point = next;
       cue = nextCue;
     },
-    draw(camera: Point, now: number) {
+    draw(camera: Point, now: number, motion = true) {
       const sceneMs = performance.now() - sceneStarted;
       const showingButler = cue === 'arrival' || cue === 'exchange' || cue === 'vanish' || cue === 'done';
       actor.visible = !!point && cue !== 'offstage' && cue !== 'done' && !!atlas.image;
       plate.visible = ash.visible = butler.visible = false;
       if (!point) return;
       if (showingButler && butlerAtlas?.image) {
-        const p = cue === 'arrival' ? Math.min(sceneMs / HALL_SERVANT_REPORT_ARRIVAL_MS, 1) : 1;
+        const p = motion && cue === 'arrival' ? Math.min(sceneMs / HALL_SERVANT_REPORT_ARRIVAL_MS, 1) : 1;
         const move = p * p * (3 - 2 * p);
         const towardMiddle = point.x > 0 ? -1 : 1;
         const x = point.x + towardMiddle * (1.21 + (1 - move) * 1.3);
         const z = point.z - .48 - (1 - move) * 2.7;
-        butler.position.set(x, floor + (cue === 'arrival' ? .036 * Math.sin(sceneMs / 71) ** 2 : 0), z);
         butler.rotation.y = Math.atan2(camera.x - x, camera.z - z);
-        const index = cue === 'arrival' ? Math.floor(sceneMs / 138) % 4 : 0;
-        if (previousButlerFrame !== index) {
-          const u = butlerGeometry.attributes.uv!;
-          u.setXY(0, index / 4, 1); u.setXY(1, (index + 1) / 4, 1);
-          u.setXY(2, index / 4, .75); u.setXY(3, (index + 1) / 4, .75);
-          u.needsUpdate = true;
-          previousButlerFrame = index;
+        if (!stride && typeof CanvasRenderingContext2D !== 'undefined') {
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 192;
+          stride = createButler(canvas, butlerAtlas.image as HTMLImageElement);
+          animated = new CanvasTexture(canvas);
+          animated.colorSpace = SRGBColorSpace;
+          animated.minFilter = LinearFilter;
+          animated.generateMipmaps = false;
+          butlerMaterial.map = animated;
         }
+        if (stride && animated) {
+          const time = performance.now() / 1000;
+          const dt = previous === undefined ? 0 : time - previous;
+          const travel = dt ? Math.hypot(x - butler.position.x, z - butler.position.z) * 128 / size : 0;
+          const sector = hallSector(Math.atan2(-towardMiddle * 1.3, 2.7) - butler.rotation.y);
+          stride(dt, travel, bearingRows[sector]!, sector > 4, motion);
+          previous = time;
+          animated.needsUpdate = true;
+        }
+        butler.position.set(x, floor, z);
         butler.visible = true;
       }
       if (!actor.visible) return;
@@ -123,7 +143,7 @@ export function createHallServantWorld(group: Group, floor: number, redraw: () =
     },
     dispose() {
       actor.removeFromParent(); plate.removeFromParent(); butler.removeFromParent(); ash.removeFromParent();
-      butlerGeometry.dispose(); butlerMaterial.dispose(); butlerAtlas?.dispose();
+      butlerGeometry.dispose(); butlerMaterial.dispose(); butlerAtlas?.dispose(); animated?.dispose();
       ashGeometry.dispose(); ashMaterial.dispose();
       geometry.dispose(); plateGeometry.dispose(); material.dispose(); rim.dispose(); porcelain.dispose(); atlas.dispose();
     },

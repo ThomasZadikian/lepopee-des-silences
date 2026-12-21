@@ -2,6 +2,8 @@
 import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, triggerRef} from 'vue';
 import {companions, siblings, hizumi, approach, distance, entrance, height, path, people, ruin, sites, walkable, width, type Point, type Site} from './camp';
 import { createFormation } from './formation';
+import { usePrologueCamera, walkFacing } from './prologueMotion';
+import WalkingFigure from '../locomotion/WalkingFigure.vue';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
 import '../../ui/nocturne/tokens.css';
 
@@ -11,7 +13,6 @@ const image = (id:string) => art['./art/'+id+'.webp'];
 const world = ref<HTMLElement>();
 const modal = ref<HTMLDialogElement>();
 const player = ref<Point>({...entrance});
-const follow = ref(false);
 const group=shallowRef(createFormation());
 const notice=ref('');
 let timer:ReturnType<typeof setTimeout>;
@@ -32,20 +33,15 @@ const pending = ref<Site>();
 const destination = ref<Point>();
 const near = computed(()=>sites.find(site=>!group.value.has(site) && distance(player.value,stand(site))<55));
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+const {follow,style:camera,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
 const keys = new Set<string>();
 const porter = ref<Point>({...people[2]});
-const gait = ref(0);
 const facing = ref(1);
 const flip = ref(false);
-const carrying = ref(1);
+
 let clock=0, walked=0, frame=0, last=0;
 let route:Point[]=[];
 const place = (p:Point) => ({left:p.x/width*100+'%', top:p.y/height*100+'%'});
-const camera = computed(()=>{
-  const s=follow.value ? 1.48 : 1;
-  const pan = (n:number) => Math.min(0,Math.max(1-s,.5-s*n))*100;
-  return {transform:'translate('+pan(player.value.x/width)+'%,'+pan(player.value.y/height)+'%) scale('+s+')'};
-});
 function stand(site:Site){
   if(site.id==='silas') return {x:porter.value.x-74,y:porter.value.y+49};
   return approach(site);
@@ -55,7 +51,7 @@ function cancel(){
 }
 async function inspect(site:Site){
   cancel(); keys.clear();
-  facing.value=site.id==='ruin'?4:site.id==='nora'?1:3;
+  facing.value=site.id==='ruin'?3:site.id==='nora'?1:4;
   flip.value=false;
   if(site.id==='siblings' || site.id==='hizumi'){
     group.value.recruit(site,player.value);
@@ -100,7 +96,7 @@ function keyDown(event:KeyboardEvent){
     event.preventDefault(); cancel(); keys.add(key);
   }else if(!event.repeat){
     if(key==='e' && near.value) select(near.value);
-    if(key==='v') follow.value=!follow.value;
+    if(key==='v') toggleCamera();
     if(key==='escape') cancel();
   }
 }
@@ -113,8 +109,6 @@ function move(x:number,y:number){
   if (x!==0 && y!==0 && (!walkable({x:a.x,y:next.y}) || !walkable({x:next.x,y:a.y}))) return false;
   player.value=next;
   walked+=Math.hypot(x,y);
-  flip.value=x<0;
-  facing.value=Math.round(Math.atan2(Math.abs(x),y)*4/Math.PI);
   return true;
 }
 function advance(dt:number){
@@ -136,31 +130,38 @@ function advance(dt:number){
       if(gap<=step) route.shift();
       if(!route.length){
         const site=pending.value; cancel();
-        if(site && distance(player.value,stand(site))<55) void inspect(site);
+        if(site && distance(player.value,stand(site))<55) {void inspect(site); return true;}
       }
     }else break;
   }
+  return false;
 }
 function draw(now:number){
   const dt=last?Math.min(.1,(now-last)/1000):0; last=now;
   if(!current.value){
-    const before=walked;
-    advance(dt);
+    const before=walked, start=player.value;
+    const interacted=advance(dt);
+    if(walked!==before && !interacted){
+      const pose=walkFacing(player.value.x-start.x,player.value.y-start.y);
+      facing.value=pose.row;
+      flip.value=pose.flip;
+    }else walked=0;
     if(group.value.advance(player.value,dt)) triggerRef(group);
-    gait.value=walked===before || reduced.matches?0:[0,2,1,3][Math.floor(walked/15)%4]!;
     if(!reduced.matches && pending.value?.id!=='silas' && distance(player.value,porter.value)>105){
       clock=(clock+dt)%16;
       const t=clock<3 ? 0 : clock<8 ? (clock-3)/5 : clock<11 ? 1 : (16-clock)/5;
       const moving=t>0 && t<1;
-      carrying.value=moving?1+Math.floor(clock*6)%2:1;
+
       if(moving || porter.value.x!==1130+t*150) porter.value={x:1130+t*150,y:415-t*94};
       backwards.value=clock>=8;
     }
   }
+  advanceCamera(now);
   frame=requestAnimationFrame(draw);
 }
 const backwards=ref(false);
 onMounted(()=>{
+
   window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
   window.addEventListener('blur',blur);frame=requestAnimationFrame(draw);
 });
@@ -182,22 +183,23 @@ onUnmounted(()=>{
         <div v-if="destination" class="target" :style="place(destination)"/>
         <button v-for="p in people" :key="p.id" :data-person="p.id" class="person" :aria-label="'Voir '+p.name"
           :class="{chosen:pending?.id===p.id || near?.id===p.id}" :style="{...place(p.id==='silas'?porter:p),zIndex:Math.round(p.id==='silas'?porter.y:p.y)}" @click.stop="select(p)">
-          <span class="pose" :class="{reverse:p.id==='silas' && backwards}"
-            :style="{backgroundImage:'url('+image(p.id+'-map')+')',backgroundPositionX:((p.id==='silas'?carrying:1)*100/3)+'%'}"/>
+          <WalkingFigure v-if="p.id==='silas'" figure="silas" :resident="image('silas-map')!" :point="porter"
+            :row="backwards?1:4" :flip="backwards" :size="width*.061"/>
+          <span v-else class="pose" :style="{backgroundImage:'url('+image(p.id+'-map')+')',backgroundPositionX:'33.333%'}"/>
           <span class="label">{{p.name}}</span>
         </button>
         <button v-for="c in waiting" :key="c.id" class="hero recruit" :data-hero="c.id"
           :aria-label="'Recruter '+c.site.name+' · '+c.name" :style="{...place(c),zIndex:c.y}"
           @click.stop="select(c.site)">
-          <span :class="{reverse:c.id==='thomas'}" :style="{backgroundPosition:'0 '+(c.id==='mane'?0:20)+'%'}"/>
+          <WalkingFigure :figure="c.id" :point="c" :row="c.id==='mane'?0:1" :flip="c.id==='thomas'" :size="width*.09"/>
           <em class="label">{{c.name}}</em>
         </button>
         <div v-for="m in shownMembers" :key="'ally-'+m.id" class="hero" aria-hidden="true" :data-hero="m.id"
           :style="{...place(m),zIndex:Math.round(m.y)}">
-          <span :class="{reverse:m.flip}" :style="{backgroundPosition:((reduced.matches?0:[0,2,1,3][Math.floor(m.step/15)%4]!)*100/3)+'% '+m.row*20+'%'}"/>
+          <WalkingFigure :figure="m.id" :point="m" :row="m.row" :flip="m.flip" :size="width*.09"/>
         </div>
-        <div class="hero" aria-hidden="true" :style="{...place(player),zIndex:Math.round(player.y)}">
-          <span :class="{reverse:flip}" :style="{backgroundPosition:(gait*100/3)+'% '+([0,1,2,4,3][facing]! *20)+'%'}"/>
+        <div class="hero" data-hero="porteur" aria-hidden="true" :style="{...place(player),zIndex:Math.round(player.y)}">
+          <WalkingFigure figure="porteur" :point="player" :row="facing" :flip="flip" :size="width*.09"/>
         </div>
       </div>
       <aside class="roster" aria-label="Groupe">
@@ -211,7 +213,7 @@ onUnmounted(()=>{
       <header><small>Prologue</small><h1>Le Camp des fouilles</h1></header>
       <div class="camp-camera">
         <nav aria-label="Caméra et sortie du camp">
-          <button type="button" :aria-pressed="!follow" @click="follow=!follow" title="Changer de vue (V)"><NvIcon name="observe"/>{{follow?'Vue d’ensemble':'Suivre le Porteur'}}</button>
+          <button type="button" :aria-pressed="!follow" @click="toggleCamera()" title="Changer de vue (V)"><NvIcon name="observe"/>{{follow?'Vue d’ensemble':'Suivre le Porteur'}}</button>
           <button aria-label="Quitter le camp" title="Quitter le camp" @click="emit('leave')">×</button>
         </nav>
         <div class="notice" role="status">

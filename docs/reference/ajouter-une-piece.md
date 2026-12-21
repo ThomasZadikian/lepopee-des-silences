@@ -52,3 +52,13 @@ Contrôles minimaux avant publication :
 - mise à jour de la SFD concernée. Si seule la définition est ajoutée, la mentionner comme telle, pas comme un nouvel événement jouable.
 
 Voir [Règles de design](regles-de-design.md) et [Vérification et livraison](verification-et-livraison.md).
+
+### Marche des personnages sur une nouvelle carte
+
+Le client partage le [moteur de marche](../../apps/game-client/src/features/locomotion/gait.ts) entre les cartes du prologue et les pièces peintes du Palais. Il ne modifie ni les vitesses ni les trajectoires. Le groupe reste soumis aux règles de mise en scène de la pièce.
+
+- En Vue, instancier `WalkingFigure` avec une clé stable par personnage. Passer sa position au sol avant zoom, la largeur du sprite dans ces mêmes unités et le résultat de `walkFacing(dx, dy)`. Conserver le dernier cap au repos. Ancrer les pieds des héros à 114/128 de la hauteur.
+- Sur une carte peinte Three.js, passer par `createHallPixelActors` pour les héros et par `createPalaceLayer` pour les habitants. Une instance conserve sa phase de pas et ses ressorts. Libérer les textures à la sortie de la pièce. Ne pas appliquer un second rebond à la géométrie.
+- Les secteurs sont ordonnés sud, sud-est, est, nord-est, nord, nord-ouest, ouest, sud-ouest. Les cinq lignes sources sont ordonnées sud, sud-est, est, nord, nord-est. Les trois vues ouest utilisent une symétrie horizontale. Les patrouilles sans vue arrière réutilisent les panneaux de leurs costumes. Pour une nouvelle silhouette, vérifier la coiffe, les mains et les accessoires dans les huit secteurs.
+- Les planches des héros ont huit colonnes. La marche articulée utilise des découpes fixes et des points de pivot dans [hero.ts](../../apps/game-client/src/features/locomotion/hero.ts). Ne pas faire défiler simultanément les colonnes en CSS. Les gestes de travail, les échanges et la chute du plateau conservent leurs poses dédiées.
+- Tester départ, arrêt, demi-tour, zoom mobile, reprise après changement d’onglet et préférence de mouvement réduit. Depuis `apps/game-client`, lancer `npm test -- src/features/locomotion src/features/camp/prologueMotion.test.ts` et `npm run test:e2e -- e2e/locomotion.spec.mjs e2e/camp.spec.mjs e2e/temple-preview.spec.mjs e2e/palace-scenes.spec.mjs`.

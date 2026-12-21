@@ -267,7 +267,7 @@ export function createHallDioramaBoard(
     const size = (spriteSide[figure] ?? 1.16) * (painting ? (landing ? scale : 1.5) * 1.12 : profile.spriteScale);
     if (!a) {
       const mapHeight = palierArt ? palierEnemyVisual(figure)?.mapHeight : undefined;
-      const pixel = pixels.make(figure, mapHeight ?? size * (palierArt ? 1.08 : 1.35));
+      const pixel = pixels.make(figure, mapHeight ?? size * (palierArt ? 1.08 : 1.35), !!painting);
       const illustrated = pixel ? undefined : illustratedActor(figure);
       const sprite = illustrated ? undefined : pixel ?? sprites.make(figure, size * spriteBody / 64, 'S');
       if (!illustrated && !sprite) return false;
@@ -510,7 +510,7 @@ export function createHallDioramaBoard(
       camera.matrixWorld.toArray(projectedCamera);
       resizeDirty = stateDirty = false;
     }
-    servant?.draw(painting ? { x: 0, z: 10000 } : camera.position, time);
+    servant?.draw(painting ? { x: 0, z: 10000 } : camera.position, time, state.motion);
     renderer.render(scene, camera);
     if (!presented && artReady && atlasReady && [...actors.values()].every(a =>
       !a.shadow.visible || !a.sprite || !('animate' in a.sprite) || a.sprite.ready())) {

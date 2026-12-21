@@ -6,7 +6,10 @@ import violin from "./violon.webp"
 import scribe from "./copiste.webp"
 import patrols from "./rondes.webp"
 import type { Texture } from "three"
-import { Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader, Vector3, type Camera, type Scene } from 'three'
+import {createResident} from '../../locomotion/resident'
+import {bearingRows} from '../../locomotion/actor'
+import {hallSector} from '../hallPixelActors'
+import { CanvasTexture, LinearFilter, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader, Vector3, type Camera, type Scene } from 'three'
 import { signFor, type PalaceView } from './palaceLife'
 import furniture from './mobilier.webp'
 import people from './habitants.webp'
@@ -50,7 +53,31 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
   let route: Route | null = null
   let clock = 0, halt = 0, nuance = ''
   const projected = new Vector3(), center = new Vector3()
+  const walkers = new Map<Sprite,{render: ReturnType<typeof createResident>; map: CanvasTexture; sector?: number}>()
+  function stride(obj:Sprite,walk:Texture,gestures:Texture|undefined,row:number,dx:number,dz:number,dt:number){
+    if (!painted || !walk.image || !gestures?.image || typeof CanvasRenderingContext2D==='undefined') return false
+    let actor=walkers.get(obj)
+    if(!actor){
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=192
+      const map=new CanvasTexture(canvas)
+      map.colorSpace=SRGBColorSpace
+      map.minFilter=LinearFilter
+      map.generateMipmaps=false
+      actor={map,render:createResident(canvas,walk.image as HTMLImageElement,gestures.image as HTMLImageElement,row)}
+      walkers.set(obj,actor)
+    }
+    const distance=Math.hypot(dx,dz)
+    const sector=distance>.00001?hallSector(Math.atan2(dx,dz),actor.sector):actor.sector??0
+    actor.sector=sector
+    if(!actor.render(dt,distance*128/obj.scale.x,bearingRows[sector]!,sector>4,true))return false
+    actor.map.needsUpdate=true
+    obj.material.map=actor.map
+    return true
+  }
   function dispose() {
+    for(const actor of walkers.values())actor.map.dispose()
+    walkers.clear()
     walls?.dispose()
     walls = undefined
     for (const card of cards) {
@@ -241,7 +268,9 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       }
       if (obj.name==='guest' && guestWalk?.image && seconds%14 < 3.2) {
         const t = seconds%14
+        const prevZ=obj.position.z
         obj.position.z = guestOrigin + .42*Math.sin(t*Math.PI/1.6)
+        if(motion && stride(obj,guestWalk,texture(mobile("invitee-gestes"),8),-1,0,obj.position.z-prevZ,dt))continue
         obj.material.map = guestWalk
         atlas(guestWalk,4+Math.floor(t*5)%4,t>.8 && t<2.4)
       } else if (obj.name) {
@@ -260,11 +289,13 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       const local = phase < 5 ? phase : phase >= 10 && phase < 15 ? phase-10 : 0
       const action = encounter(route,phase+(tempo-1)*Math.sin(Math.PI*local/5),subdued)
       for (const {card:obj,walk,gestures,role,row} of residents) {
+        const {x,z}=obj.position
         obj.position.z = role ? action.partner : action.z
         const proximity = Math.max(0, 1-Math.hypot(player.x-route.x,player.z-obj.position.z)/2)
         const side = player.x < route.x ? 1 : -1
         const destination = route.x + side*proximity*.58
         obj.position.x += (destination-obj.position.x)*(motion ? 1-Math.exp(-7*dt) : 1)
+        if(motion && action.walking && stride(obj,walk,gestures,row,obj.position.x-x,obj.position.z-z,dt))continue
         const yaw = painted ? 0 : Math.atan2(camera.position.x-obj.position.x,camera.position.z-obj.position.z)
         const facing = frameFor(yaw,action.direction*(role ? -1 : 1),action.step)
         const work = !action.walking && gestures?.image

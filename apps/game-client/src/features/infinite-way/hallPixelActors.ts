@@ -1,9 +1,10 @@
-import { DoubleSide, Group, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, SRGBColorSpace, TextureLoader, type Texture } from 'three';
+import { createActor, heroIndex, bearingRows } from "../locomotion/actor";
+import { CanvasTexture, LinearFilter, DoubleSide, Group, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, SRGBColorSpace, TextureLoader, type Texture } from 'three';
 import { hallCombatSheet, hallIdle, hallSheet } from '../side-battle/hallPixelMotion';
 
 import idleSheet from './palace/attente.webp'
 const waitRows = ['porteur', 'mina', 'thomas', 'mane-canon']
-const rows = [0, 1, 2, 4, 3, 4, 2, 1];
+const rows = bearingRows;
 const stride = [0, 2, 1, 3];
 const gesture = [0,0,0,1,2,2,3,3,1,0,0,0];
 
@@ -33,11 +34,53 @@ export function createHallPixelActors(redraw: () => void, fail: () => void) {
   const planes = new Set<Mesh<PlaneGeometry, MeshBasicMaterial>>();
   let disposed = false;
 
-  function make(figure: string, height: number) {
+  function make(figure: string, height: number, articulated = false) {
     const hero = hallSheet('map-' + figure);
     const enemy = hero ? undefined : hallCombatSheet(figure);
     const url = hero ?? enemy?.url;
     if (!url) return;
+    const card = new Group();
+    card.name = 'hall-pixel-' + figure;
+    const px = height / (enemy?.height ?? 90);
+    const plane = new PlaneGeometry((hero ? 128 : 192) * px, (hero ? 128 : 144) * px);
+    plane.translate(0, (hero ? 50 : 60) * px, 0);
+    const mesh = new Mesh(plane, new MeshBasicMaterial({ side: DoubleSide, alphaTest: .5, toneMapped: false }));
+    card.add(mesh);
+    planes.add(mesh);
+    let last = -1;
+    let sector: number | undefined;
+    if (articulated && heroIndex(figure) >= 0 && typeof CanvasRenderingContext2D !== 'undefined') {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 192;
+      const render = createActor(canvas, figure, () => { if (!disposed) redraw(); }, () => { if (!disposed) fail(); });
+      const dynamic = new CanvasTexture(canvas);
+      dynamic.colorSpace = SRGBColorSpace;
+      dynamic.minFilter = LinearFilter;
+      dynamic.generateMipmaps = false;
+      maps.set(card.uuid, dynamic);
+      card.addEventListener('removed', () => {
+        if (!maps.delete(card.uuid)) return;
+        dynamic.dispose();
+        planes.delete(mesh);
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      });
+      let x = 0, z = 0, previous: number | undefined;
+      const animate = (yaw: number, now: number, _walking: boolean, motion: boolean) => {
+        sector = hallSector(yaw, sector);
+        const dt = previous === undefined ? 0 : now - previous;
+        const distance = dt > 0 ? Math.hypot(card.position.x - x, card.position.z - z) / px : 0;
+        x = card.position.x;
+        z = card.position.z;
+        previous = now;
+        if (render(dt, distance, rows[sector]!, sector > 4, motion)) {
+          card.visible = true;
+          mesh.material.map = dynamic;
+          dynamic.needsUpdate = true;
+        }
+      };
+      return { card, ready: () => mesh.material.map === dynamic, animate };
+    }
     let texture = maps.get(url);
     if (!texture) {
       texture = loader.load(url, () => { if (!disposed) redraw(); }, undefined, () => { if (!disposed) fail(); });
@@ -46,16 +89,7 @@ export function createHallPixelActors(redraw: () => void, fail: () => void) {
       texture.generateMipmaps = false;
       maps.set(url, texture);
     }
-    const card = new Group();
-    card.name = 'hall-pixel-' + figure;
-    const px = height / (enemy?.height ?? 90);
-    const plane = new PlaneGeometry((hero ? 128 : 192) * px, (hero ? 128 : 144) * px);
-    plane.translate(0, (hero ? 50 : 60) * px, 0);
-    const mesh = new Mesh(plane, new MeshBasicMaterial({ map: texture, side: DoubleSide, alphaTest: .5, toneMapped: false }));
-    card.add(mesh);
-    planes.add(mesh);
-    let last = -1;
-    let sector: number | undefined;
+    mesh.material.map = texture;
     const waitRow = waitRows.indexOf(figure)
     function animate(yaw: number, seconds: number, walking: boolean, motion: boolean, living = false) {
       sector = hallSector(yaw, sector);

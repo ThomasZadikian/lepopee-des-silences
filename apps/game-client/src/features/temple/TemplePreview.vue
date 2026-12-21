@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { distance, type Point } from '../camp/camp';
+import { usePrologueCamera, walkFacing } from '../camp/prologueMotion';
+import WalkingFigure from '../locomotion/WalkingFigure.vue';
 import { entrance, exit, height, inscription, symbols, templePath, threshold, unlocks, width, type SymbolId } from './temple';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
 import '../../ui/nocturne/tokens.css';
@@ -18,7 +20,6 @@ const formation = computed(() => [
   { id: 'porteur', point: player.value },
   ...(['mina','thomas','mane'] as const).map((id,i)=>({id,point:trail.value[(i+1)*6] ?? trail.value.at(-1)!})),
 ]);
-const follow = ref(false);
 const observed = ref(false);
 const open = ref(false);
 const opening = ref(false);
@@ -26,7 +27,6 @@ let doorTimer: ReturnType<typeof setTimeout>;
 const arrived = ref(false);
 const heading = ref(3);
 const reverse = ref(false);
-const gait = ref(0);
 const destination = ref<Point>();
 const panel = ref<'inscription'|'door'>();
 const actors = computed(() => panel.value === 'door' ? formation.value : formation.value.slice(0, 1));
@@ -35,16 +35,12 @@ const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLElement>();
 const world = ref<HTMLElement>();
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+const {follow,style:camera,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
 let path:Point[] = [], arrival:(()=>void)|undefined;
-let frame = 0, last = 0, walked = 0;
+let frame = 0, last = 0;
 const pos = (p:Point) => ({ left: p.x/width*100+'%', top: p.y/height*100+'%' });
-const camera = computed(()=>{
-  const scale = follow.value ? 1.48 : 1;
-  const pan = (n:number) => Math.min(0,Math.max(1-scale,.5-scale*n))*100;
-  return {transform:`translate(${pan(player.value.x/width)}%,${pan(player.value.y/height)}%) scale(${scale})`};
-});
 const sceneLight = computed(()=>({'--light-x':player.value.x/width*100+'%', '--light-y':(player.value.y-33)/height*100+'%'}));
-function stop(){path=[]; arrival=undefined; destination.value=undefined; gait.value=0;}
+function stop(){path=[]; arrival=undefined; destination.value=undefined;}
 function closePanel(){dialog.value?.close(); panel.value=undefined;}
 function walk(point:Point, then?:()=>void){
   if(panel.value || arrived.value || opening.value) return;
@@ -78,7 +74,7 @@ function select(id:SymbolId){
 function key(event:KeyboardEvent){
   if(event.defaultPrevented || event.repeat || panel.value || event.ctrlKey || event.metaKey || event.altKey) return;
   switch(event.key.toLowerCase()){
-    case 'v':follow.value=!follow.value;break;
+    case 'v':toggleCamera();break;
     case 'e':
       if(distance(player.value,inscription)<64) goInscription();
       else if(distance(player.value,threshold)<72) goDoor();
@@ -89,6 +85,7 @@ function key(event:KeyboardEvent){
 function draw(now:number){
   let budget=last?Math.min(.08,(now-last)/1000)*230:0;
   last=now;
+  const start=player.value;
   let moving=false;
   while(path.length && budget>0){
     const from=player.value, point=path[0]!, gap=distance(from,point);
@@ -96,19 +93,22 @@ function draw(now:number){
     if(gap){
       const dx=point.x-from.x,dy=point.y-from.y;
       player.value={x:from.x+dx*step/gap,y:from.y+dy*step/gap};
-      reverse.value=dx<0;
-      heading.value=[0,1,2,4,3][Math.round(Math.atan2(Math.abs(dx),dy)*4/Math.PI)]!;
-      moving=true; walked+=step;
+      moving=true;
       if(distance(trail.value[0]!,player.value)>=8) trail.value=[player.value,...trail.value.slice(0,22)];
     }
     budget-=step;
     if(gap<=step) path.shift();
     if(!path.length){const action=arrival;stop();action?.();}
   }
-  gait.value=moving&&!reduced.matches?[0,2,1,3][Math.floor(walked/16)%4]!:0;
+  if(moving){
+    const pose=walkFacing(player.value.x-start.x,player.value.y-start.y);
+    heading.value=pose.row;
+    reverse.value=pose.flip;
+  }
+  advanceCamera(now);
   frame=requestAnimationFrame(draw);
 }
-onMounted(()=>{stage.value?.focus(); window.addEventListener('keydown',key);frame=requestAnimationFrame(draw);});
+onMounted(()=>{ stage.value?.focus(); window.addEventListener('keydown',key);frame=requestAnimationFrame(draw);});
 onUnmounted(()=>{window.removeEventListener('keydown',key);cancelAnimationFrame(frame);clearTimeout(doorTimer);});
 </script>
 
@@ -123,13 +123,13 @@ onUnmounted(()=>{window.removeEventListener('keydown',key);cancelAnimationFrame(
         <button type="button" class="site slate" :style="pos(inscription)" aria-label="Examiner la stèle" @click.stop="goInscription"><span class="label">Stèle gravée</span></button>
         <button type="button" class="site threshold" :style="pos(threshold)" :aria-label="open?'Franchir la porte':'Examiner la porte'" @click.stop="goDoor"><span class="label">{{open?'Franchir la porte':'Porte de pierre'}}</span></button>
         <div v-for="a in actors" :key="a.id" class="hero" :data-hero="a.id" aria-hidden="true" :style="{...pos(a.point),zIndex:Math.round(a.point.y)}">
-          <span :class="{reverse}" :style="{backgroundPosition:(gait*100/3)+'% '+heading*20+'%'}"/>
+          <WalkingFigure :figure="a.id" :point="a.point" :row="heading" :flip="reverse" :size="width*.078"/>
         </div>
         <span class="lantern" :style="pos(player)" aria-hidden="true"/>
       </div>
       <header><small>Prologue · Prototype</small><h1>Le vestibule du temple</h1></header>
       <nav>
-        <button type="button" :aria-pressed="!follow" @click="follow=!follow"><NvIcon name="observe"/>{{follow?'Vue d’ensemble':'Suivre le Porteur'}}</button>
+        <button type="button" :aria-pressed="!follow" @click="toggleCamera()"><NvIcon name="observe"/>{{follow?'Vue d’ensemble':'Suivre le Porteur'}}</button>
         <button type="button" aria-label="Quitter le prototype" @click="emit('leave')">×</button>
       </nav>
       <footer>

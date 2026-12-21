@@ -2,7 +2,7 @@
 .camp *{box-sizing:border-box}
 .stage{position:relative;width:min(100vw,177.685vh);aspect-ratio:1672/941;overflow:hidden;container-type:inline-size}
 .world,.land,.stage:after{position:absolute;inset:0;width:100%;height:100%}
-.world{transform-origin:0 0;cursor:crosshair;user-select:none;transition:transform .32s cubic-bezier(.15,.55,.3,1)}
+.world{transform-origin:0 0;cursor:crosshair;user-select:none}
 .land{pointer-events:none}
 .stage:after{content:'';pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,#0d08185c),linear-gradient(#0b081d40,transparent 14% 82%,#09061387);z-index:960}
 .camp button{display:inline-flex;align-items:center;justify-content:center;gap:.65em;border:none;background:none;cursor:pointer;font:inherit;color:inherit;padding:0;min-height:44px;text-transform:none;letter-spacing:normal}
@@ -14,11 +14,14 @@
 .person:before,.hero:before,.target{content:'';position:absolute;bottom:-6%;width:78%;height:17%;border-radius:50%;background:radial-gradient(ellipse,#190d0fcc 12%,#3a180862 42%,transparent 71%)}
 .person:before{box-shadow:0 0 .85cqw #ffe27f96,inset 0 0 .64cqw #ffdb64ad;border:1px solid #ffdc7f87;background-color:#f5bf4840}
 .camp button.person:focus-visible{outline:none}.person:focus-visible:before,.person:hover:before,.person.chosen:before{box-shadow:0 0 1.15cqw #ffe37a,inset 0 0 .7cqw #ffde83}
-.hero{pointer-events:none;width:9%;aspect-ratio:1;transform:translate(-50%,-84%)}
+.hero{pointer-events:none;width:9%;aspect-ratio:1;transform:translate(-50%,-89%)}
 .hero:before{bottom:8%;left:18%;width:64%}
-.pose,.hero span{position:absolute;inset:0;background-size:400% 100%;background-repeat:no-repeat;filter:drop-shadow(0 2px 2px #190e18a6)}
-.hero span{background-image:url('../../assets/hall-pixel/map-porteur.webp');background-size:400% 600%;image-rendering:pixelated}
-.reverse{transform:scaleX(-1)}
+.pose{position:absolute;inset:0;background-size:400% 100%;background-repeat:no-repeat;filter:drop-shadow(0 2px 2px #190e18a6)}
+@media (prefers-reduced-motion:no-preference){
+ .person .pose{transform-origin:50% 94%;animation:camp-breath 3.9s ease-in-out infinite alternate}
+ .person:nth-of-type(even) .pose{animation-delay:-2.1s}
+}
+@keyframes camp-breath{to{transform:scaleY(1.007)}}
 .person[data-person=iria]{width:6.4%}
 .person[data-person=silas]{width:6.1%}
 .person[data-person=nora]{width:7.5%}
@@ -26,7 +29,7 @@
 .person[data-person=basile] .pose{clip-path:inset(0 0 37%)}
 .person[data-person=basile]:before{bottom:35%}
 .label,.action,.hint,nav,header{background:url('../../ui/nocturne/art/lavis.svg') center/100% 140% no-repeat;text-shadow:0 2px 5px #090711}
-.label{opacity:0;position:absolute;bottom:99%;color:#ffe7b0;font-size:clamp(14px,1.08cqw,20px);padding:.5em 2em;transition:opacity .15s}
+.label{pointer-events:none;opacity:0;position:absolute;bottom:99%;color:#ffe7b0;font-size:clamp(14px,1.08cqw,20px);padding:.5em 2em;transition:opacity .15s}
 .person:is(:hover,:focus-visible) .label{opacity:1}
 .target{width:3%;height:1.75%;bottom:auto;border:1px solid #ffd688;transform:translate(-50%,-50%);box-shadow:0 0 .6cqw #ffd166;pointer-events:none}
 header,nav,footer{position:absolute;z-index:980;display:flex;align-items:center;font-size:clamp(13px,1.12cqw,21px)}
@@ -58,9 +61,6 @@ p{margin:1em 0;color:#fff1d7}
 @keyframes spark{to{transform:translate(calc((var(--i) - 4)*.5cqw),-6cqw);opacity:0}}
 @media(prefers-reduced-motion:reduce){.camp *{animation:none;transition:none}.hearth i{display:none}}
 @media(max-width:900px){.hint{display:none}footer{justify-content:flex-end}header{left:27%}}
-.hero[data-hero=mina] span{background-image:url('../../assets/hall-pixel/map-mina.webp')}
-.hero[data-hero=thomas] span{background-image:url('../../assets/hall-pixel/map-thomas.webp')}
-.hero[data-hero=mane] span{background-image:url('../../assets/hall-pixel/map-mane-canon.webp')}
 .camp button.recruit{pointer-events:auto;width:8.6%}
 .recruit:before{border:1px solid #ffdc7fbd;box-shadow:0 0 .9cqw #ffe27f96,inset 0 0 .74cqw #ffdb64ad}
 .recruit:is(:hover,:focus-visible) .label{opacity:1;white-space:nowrap;bottom:90%}
@@ -79,8 +79,10 @@ p{margin:1em 0;color:#fff1d7}
 .notice-card{display:block;padding:.6em 1.25em;border-radius:10px;border:1px solid #bd996b75;
   color:#ffe4ad;background:linear-gradient(125deg,#2c2038f7,#131022f7);
   box-shadow:0 6px 20px #08061194;font-size:clamp(13px,1.04cqw,16px);line-height:1.3}
+@media (prefers-reduced-motion:no-preference){
 .camp-notice-enter-active,.camp-notice-leave-active{transition:opacity 160ms ease,translate 160ms ease}
-.camp-notice-enter-from,.camp-notice-leave-to{opacity:0;translate:0 -4px}
+.camp-notice-enter-from,.camp-notice-leave-to{opacity:0;translate:0 -2px}
+}
 /* Compact decision at the ruins; illustrated NPC cards retain their layout. */
 dialog.ruins-dialog{width:min(360px,calc(100vw - 32px));font-size:clamp(14px,1.1vw,17px)}
 .ruins-dialog .dialog-body{width:100%;padding:1em 1.25em}
