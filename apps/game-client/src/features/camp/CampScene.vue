@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, triggerRef} from 'vue';
-import {closeViewObjects, companions, siblings, hizumi, approach, distance, entrance, height, path, people, ruin, sites, walkable, width, type Point, type Site} from './camp';
+import {basile, closeViewObjects, companions, southExitBlocks, southExitNearby, southLookout, siblings, hizumi, approach, distance, entrance, height, path, people, ruin, sites, walkable, width, type Point, type Site} from './camp';
 import { createFormation } from './formation';
+import { basileBriefing, cameraReminder, campObjective, campQuestStep, southAdvice, type CampQuestPhase } from './campQuest';
+import { getSelectedCharacterId } from '../account/selectedCharacter';
+import { getAccessToken } from '../account/authSession';
+import { playerApi } from '../../shared/api/playerApi';
 import { campOccluders } from './campScenery';
 import groundAtlasUrl from '../../assets/hall-diorama/noeuds.png';
 import groundAtlas from '../../assets/hall-diorama/noeuds.json';
@@ -19,14 +23,38 @@ const player = ref<Point>({...entrance});
 const group=shallowRef(createFormation());
 const notice=ref('');
 let timer:ReturnType<typeof setTimeout>;
-function announce(text:string){
+let notesTimer:ReturnType<typeof setTimeout>;
+const playerName=ref('');
+const phase=ref<CampQuestPhase>('explore');
+const briefingShown=ref(false);
+const southLine=ref<0|1>(0);
+const notesHighlighted=ref(false);
+let wasNearSouth=false;
+function highlightNotes(){
+  clearTimeout(notesTimer);
+  notesHighlighted.value=true;
+  notesTimer=setTimeout(()=>notesHighlighted.value=false,3500);
+}
+function advanceSouthDialogue(){
+  southLine.value=1;
+  announce(cameraReminder,6500);
+}
+async function loadPlayerName(){
+  const id=getSelectedCharacterId(), token=getAccessToken();
+  if(!id || !token) return;
+  try {
+    const account=await playerApi.getAccount(token);
+    playerName.value=account.characters.find(c=>c.id===id)?.displayName ?? '';
+  }catch{ /* The local tutorial remains playable if the profile is unavailable. */ }
+}
+function announce(text:string, duration=2800){
   clearTimeout(timer);
   notice.value=text;
-  timer=setTimeout(()=>notice.value='',2800);
+  timer=setTimeout(()=>notice.value='',duration);
 }
 const missing=computed(()=>[siblings,hizumi].filter(s=>!group.value.has(s)));
 const waiting=computed(()=>companions.filter(c=>!group.value.has(c.site)));
-const objective=computed(()=>missing.value.length?'Recruter '+missing.value[0]!.name:'Rejoindre les ruines');
+const questTarget=computed(()=>phase.value==='recruit' ? missing.value[0] : phase.value==='ruins' ? ruin : basile);
 const faceAssets=import.meta.glob<string>('../../assets/hero-portraits/*-face.webp',{eager:true,import:'default'});
 const face=(id:string)=>faceAssets['../../assets/hero-portraits/'+id+'-face.webp'];
 const current = ref<Site>();
@@ -61,18 +89,33 @@ async function inspect(site:Site){
   facing.value=site.id==='ruin'?3:site.id==='nora'?1:4;
   flip.value=false;
   if(site.id==='siblings' || site.id==='hizumi'){
+    if(phase.value!=='recruit'){
+      if(phase.value==='explore') announce('Parlez au Maître d’œuvre Basile.');
+      return;
+    }
     group.value.recruit(site,player.value);
     triggerRef(group);
+    if(group.value.ready) phase.value=campQuestStep(phase.value,'recruitment-complete');
     announce(site.id==='siblings'?'Mina et Satyr ont rejoint le groupe':'Hizumi a rejoint le groupe');
     return;
   }
-  if(site.id==='ruin' && !group.value.ready){
-    announce('Groupe incomplet · '+missing.value.map(s=>s.name).join(' · '));
+  if(site.id==='ruin' && phase.value!=='ruins'){
+    if(phase.value==='recruit') announce('Groupe incomplet · '+missing.value.map(s=>s.name).join(' · '));
+    else announce(phase.value==='explore'?'Parlez au Maître d’œuvre Basile.':campObjective.report);
     return;
+  }
+  if(site.id==='basile'){
+    briefingShown.value=phase.value==='explore' || phase.value==='recruit';
+    phase.value=campQuestStep(phase.value,'talk-basile');
+  }
+  if(site.id==='anselme'){
+    southLine.value=0;
+    wasNearSouth=true;
+    highlightNotes();
   }
   current.value=site;
   await nextTick();
-  modal.value?.showModal();
+  if(current.value?.id===site.id) modal.value?.showModal();
 }
 function dismiss(){
   modal.value?.close(); current.value=undefined;
@@ -90,7 +133,9 @@ function select(site:Site){
 }
 function clickGround(event:MouseEvent){
   const rect=world.value!.getBoundingClientRect();
-  go({x:(event.clientX-rect.left)*width/rect.width,y:(event.clientY-rect.top)*height/rect.height});
+  const point={x:(event.clientX-rect.left)*width/rect.width,y:(event.clientY-rect.top)*height/rect.height};
+  if(southExitBlocks(point)){select(southLookout);return;}
+  go(point);
 }
 const direction:Record<string,[number,number]>={
   arrowup:[0,-1],z:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],
@@ -147,7 +192,13 @@ function draw(now:number){
   const dt=last?Math.min(.1,(now-last)/1000):0; last=now;
   if(!current.value){
     const before=walked, start=player.value;
-    const interacted=advance(dt);
+    let interacted=advance(dt);
+    const nearSouth=southExitNearby(player.value);
+    if(nearSouth && !wasNearSouth && !interacted && !current.value){
+      void inspect(southLookout);
+      interacted=true;
+    }
+    wasNearSouth=nearSouth;
     if(walked!==before && !interacted){
       const pose=walkFacing(player.value.x-start.x,player.value.y-start.y);
       facing.value=pose.row;
@@ -168,12 +219,13 @@ function draw(now:number){
 }
 const backwards=ref(false);
 onMounted(()=>{
+  void loadPlayerName();
 
   window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
   window.addEventListener('blur',blur);frame=requestAnimationFrame(draw);
 });
 onUnmounted(()=>{
-  clearTimeout(timer);
+  clearTimeout(timer);clearTimeout(notesTimer);
   window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);
   window.removeEventListener('blur',blur);cancelAnimationFrame(frame);
 });
@@ -237,21 +289,26 @@ onUnmounted(()=>{
         </div>
       </div>
       <footer>
-        <span class="hint"><NvIcon name="feather"/> Clic au sol ou ZQSD <b>·</b> V pour changer de vue</span>
-        <button v-if="near && (near.id==='siblings'||near.id==='hizumi')" class="action" @click="select(near)"><kbd>E</kbd>Recruter {{near.name}}</button>
-        <button v-else-if="near && (near.id!=='ruin'||group.ready)" class="action" @click="select(near)"><kbd>E</kbd>{{near.id==='ruin'?'Examiner les ruines':'Voir '+near.name}}</button>
-        <button v-else class="action" @click="select(missing[0] ?? ruin)"><NvIcon :name="group.ready?'hall':'team'"/> {{objective}}</button>
+        <div class="quest-notes" :class="{'quest-notes--highlighted':notesHighlighted}" aria-label="Suivi de quête principale">
+          <button type="button" class="quest-action" @click="questTarget && select(questTarget)">
+            <NvIcon name="feather" aria-hidden="true"/>
+            <span><small>Quête principale</small><span aria-live="polite">{{campObjective[phase]}}</span></span>
+          </button>
+        </div>
       </footer>
     </div>
-    <dialog ref="modal" :class="{'ruins-dialog':current?.id==='ruin'}" aria-labelledby="name" @cancel.prevent="dismiss" @click.self="dismiss">
+    <dialog ref="modal" :class="{'ruins-dialog':current?.id==='ruin','south-dialog':current?.id==='anselme'}" aria-labelledby="name" @cancel.prevent="dismiss" @click.self="dismiss">
       <template v-if="current">
         <img v-if="current.id!=='ruin'" :src="image(current.id)" alt=""/>
         <div class="dialog-body">
           <small>{{current.job}}</small>
           <h2 id="name">{{current.name}}</h2>
+          <p v-if="current.id==='basile' && briefingShown">{{basileBriefing(playerName)}}</p>
+          <p v-if="current.id==='anselme'" aria-live="polite">{{southAdvice[southLine]}}</p>
           <div class="answers">
-            <button @click="dismiss">{{current.id==='ruin'?'Rester au camp':'Fermer'}} <kbd>Échap</kbd></button>
-            <button v-if="current.id==='ruin' && group.ready" @click="dismiss();emit('enter')">Entrer dans le temple ›</button>
+            <button v-if="current.id==='anselme' && southLine===0" @click="advanceSouthDialogue">Continuer ›</button>
+            <button v-else @click="dismiss">{{current.id==='ruin'?'Rester au camp':'Fermer'}} <kbd>Échap</kbd></button>
+            <button v-if="current.id==='ruin' && phase==='ruins' && group.ready" @click="dismiss();emit('enter')">Entrer dans le temple ›</button>
           </div>
         </div>
       </template>

@@ -1,14 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { palaceFixture } from './palaceFixture.mjs';
+import { talkToBasile } from './campQuestFixture.mjs';
 
 async function gather(page) {
   await page.emulateMedia({reducedMotion:'reduce'});
   const camp = page.getByRole('region',{name:'Camp des fouilles'});
   await expect(camp.locator('.stage')).toHaveAttribute('data-view','wide');
+  await talkToBasile(camp,true);
   await camp.getByRole('button',{name:'Rejoindre Hizumi Mastore',exact:true}).click();
   await expect(camp.locator('output')).toHaveText('2 / 4',{timeout:45000});
   await camp.getByRole('button',{name:'Rejoindre Mina Rastre',exact:true}).click();
   await expect(camp.locator('output')).toHaveText('4 / 4',{timeout:45000});
+  await talkToBasile(camp);
   await camp.locator('.ruins').click();
   await expect(camp.getByRole('dialog')).toBeVisible({timeout:45000});
   await camp.getByRole('button',{name:/Entrer dans le temple/}).click();

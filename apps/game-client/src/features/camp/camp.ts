@@ -11,12 +11,16 @@ export const closeViewObjects = [
   { ...crystal, id: 'cristal-tente', x: 548, y: 735 },
   { ...crystal, id: 'cristal-sentier', x: 1052, y: 548 },
 ] as const;
+export const southLookout = { id: 'anselme', name: 'Anselme', job: 'Chef de fouille', x: 139, y: 851, approach: [160, 840] } as const;
+export const basile = { id: 'basile', name: 'Maître d’œuvre Basile', job: 'Expédition', x: 1350, y: 589, approach: [1184, 524] } as const;
+export const southExitNearby = ({x,y}:Point) => x <= 220 && y >= 820;
+export const southExitBlocks = ({x,y}:Point) => x <= 205 && y >= 857;
 export const people = [
-  { id: 'anselme', name: 'Anselme', job: 'Chef de fouille', x: 668, y: 454, approach: [580, 504] },
+  southLookout,
   { id: 'iria', name: 'Iria', job: 'Intendante', x: 719, y: 572, approach: [632, 576] },
   { id: 'silas', name: 'Silas', job: 'Manœuvre', x: 1130, y: 415, approach: [1056, 464] },
   { id: 'nora', name: 'Nora', job: 'Céramologue', x: 1106, y: 690, approach: [1016, 607] },
-  { id: 'basile', name: 'Basile', job: 'Cartographe', x: 1350, y: 589, approach: [1184, 524] },
+  basile,
 ] as const;
 export const ruin = {id:'ruin', name:'Les ruines', job:'Entrée', x:1424, y:223, approach:[1400,240]} as const;
 
@@ -69,7 +73,7 @@ const cell = ({x,y}:Point) => Math.round(y/unit)*columns+Math.round(x/unit);
 const center = (i:number) => ({x:i%columns*unit,y:Math.floor(i/columns)*unit});
 const mask = Uint8Array.from({length:columns*Math.ceil(height/unit)},(_,i)=>{
   const {x,y}=center(i);
-  return Number(ground.some(p=>inside(p,x,y)) &&
+  return Number(!southExitBlocks({x,y}) && ground.some(p=>inside(p,x,y)) &&
     !westFootprints.some(p=>inside(p,x,y)) &&
     !obstacles.some(([a,b,w,h])=>((x-a)/w)**2+((y-b)/h)**2<=1));
 });

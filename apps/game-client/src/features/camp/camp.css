@@ -30,7 +30,7 @@
 .person[data-person=basile]{width:8%}
 .person[data-person=basile] .pose{clip-path:inset(0 0 37%)}
 .person[data-person=basile]:before{bottom:35%}
-.label,.action,.hint,nav,header{background:url('../../ui/nocturne/art/lavis.svg') center/100% 140% no-repeat;text-shadow:0 2px 5px #090711}
+.label,nav,header{background:url('../../ui/nocturne/art/lavis.svg') center/100% 140% no-repeat;text-shadow:0 2px 5px #090711}
 .label{pointer-events:none;opacity:0;position:absolute;bottom:99%;color:#ffe7b0;font-size:clamp(14px,1.08cqw,20px);padding:.5em 2em;transition:opacity .15s}
 .person:is(:hover,:focus-visible) .label{opacity:1}
 .target{width:3%;height:1.75%;bottom:auto;border:1px solid #ffd688;transform:translate(-50%,-50%);box-shadow:0 0 .6cqw #ffd166;pointer-events:none}
@@ -41,10 +41,7 @@ small{font:normal .69em var(--nv-sans);letter-spacing:.29em;color:var(--nv-gold)
 h1,h2{font:normal 1.52em var(--nv-serif);margin:.12em 0;letter-spacing:.015em}
 nav{top:.4%;right:-1%;gap:1em;padding:.5em 2.6em}
 nav button:last-child{font-size:1.6em;width:44px}
-footer{bottom:1%;width:100%;justify-content:space-between;pointer-events:none}
-.hint,.camp button.action{display:flex;align-items:center;gap:.7em;padding:.8em 3.2em;min-height:4em}
-.camp button.action{pointer-events:auto;color:#ffdc9e}
-.hint{font-style:italic;color:#eee0cf}
+footer{bottom:1%;width:100%;pointer-events:none}
 svg,b{color:var(--nv-gold)}
 kbd{font:normal .78em var(--nv-sans);border:1px solid #d3b48788;border-radius:4px;padding:.2em .5em}
 dialog{position:fixed;inset:auto 0 6vh;margin:0 auto;width:min(950px,89vw);border:0;background:none;color:#fff1d7;padding:0;font:clamp(16px,1.4vw,25px) var(--nv-serif);overflow:visible}
@@ -62,7 +59,6 @@ p{margin:1em 0;color:#fff1d7}
 @keyframes light{from{opacity:.42}to{opacity:.94}}
 @keyframes spark{to{transform:translate(calc((var(--i) - 4)*.5cqw),-6cqw);opacity:0}}
 @media(prefers-reduced-motion:reduce){.camp *{animation:none;transition:none}.hearth i{display:none}}
-@media(max-width:900px){.hint{display:none}footer{justify-content:flex-end}header{left:27%}}
 .camp button.recruit{pointer-events:auto;width:8.6%}
 .recruit:before{border:1px solid #ffdc7fbd;box-shadow:0 0 .9cqw #ffe27f96,inset 0 0 .74cqw #ffdb64ad}
 .recruit:is(:hover,:focus-visible) .label{opacity:1;white-space:nowrap;bottom:90%}
@@ -92,3 +88,18 @@ dialog.ruins-dialog{width:min(360px,calc(100vw - 32px));font-size:clamp(14px,1.1
 .ruins-dialog .answers button+button{border-top:1px solid var(--nv-rule)}
 .ruins-dialog .answers button:hover{background:#ffdfaa15}
 @media(max-width:900px){header{display:none}}
+
+/* The mission replaces the old controls hint and contextual action panel. */
+.camp footer{justify-content:flex-end;right:0;padding:0 1.3cqw 1cqw}
+.quest-notes{pointer-events:auto;max-width:min(360px,52cqw);border:1px solid #aa8d593b;border-radius:11px;
+  background:linear-gradient(125deg,#302137f5,#131022f5 68%);box-shadow:0 5px 24px #0e0915a6;transition:box-shadow .3s,border-color .3s}
+.quest-notes--highlighted{border-color:#e9ba62c9;box-shadow:0 0 18px #f4c66b71,inset 0 0 12px #f4c66b28}
+.camp button.quest-action{padding:.75em 1.05em;min-height:44px;color:#ffdc95;text-align:left}
+.quest-action>span{display:grid;gap:.22em}
+.quest-action svg{width:1.15em;height:1.15em;flex:none}
+dialog.south-dialog{inset:auto auto 7vh max(16px,5vw);width:min(590px,58vw)}
+dialog.south-dialog::backdrop{background:#09081025}
+@media(max-width:780px){
+  dialog.south-dialog{inset:auto auto 22vh 4vw;width:92vw}
+  .quest-notes{max-width:70cqw}
+}

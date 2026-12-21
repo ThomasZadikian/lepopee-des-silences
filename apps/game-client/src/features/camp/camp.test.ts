@@ -4,7 +4,7 @@ import {createFormation} from './formation';
 it('reaches every interaction and returns around obstacles',()=>{
   const points=[entrance,...sites.map(approach),{x:944,y:296},{x:160,y:840}];
   for(const a of points) for(const b of points){
-    if(a===b) continue;
+    if(distance(a,b)===0) continue;
     const steps=path(a,b);
     expect(steps.length,JSON.stringify([a,b])).toBeGreaterThan(0);
     expect(steps.every(walkable)).toBe(true);
@@ -58,5 +58,14 @@ it('opens a passage behind the left tent without making canvas or crates walkabl
   }
   for (const point of [{x:328,y:675},{x:500,y:656},{x:624,y:679},{x:230,y:478},{x:74,y:621}]) {
     expect(walkable(point), JSON.stringify(point)).toBe(false);
+  }
+});
+
+it('laisse approcher les paniers et la corniche sans suivre leurs contours projetés',()=>{
+  for (const point of [{x:1016,y:632},{x:1040,y:632},{x:544,y:736},{x:720,y:752}]) {
+    expect(path(entrance,point).length, JSON.stringify(point)).toBeGreaterThan(0);
+  }
+  for (const point of [{x:1040,y:680},{x:1200,y:628},{x:534,y:800}]) {
+    expect(walkable(point),JSON.stringify(point)).toBe(false);
   }
 });

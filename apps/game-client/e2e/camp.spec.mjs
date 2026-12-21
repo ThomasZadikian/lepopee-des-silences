@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { palaceFixture } from './palaceFixture.mjs';
+import { talkToBasile } from './campQuestFixture.mjs';
 
 test('recrutement libre, fratrie inséparable et confirmation du seuil', async ({page}) => {
   test.setTimeout(160000);
@@ -9,6 +10,10 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
   await page.route(/\/api\/v2\/runs\/open\?/, route => route.fulfill({ json:{ run:{
     id:f.runId, seed:'AUBE', status:'Active', mode:'Normal', currentRoomNumber:1,
   } } }));
+  await page.route(/\/api\/v2\/account\/me$/,route=>route.fulfill({json:{
+    accountId:'fixture',role:'Player',displayName:'Compte de test',
+    characters:[{id:'fixture-character',displayName:'Alix',characterType:'Player'}],
+  }}));
   await page.goto('/palais');
   await page.locator('[data-mode-discover]').click();
   const start = page.getByRole('button', {name:'Nouvelle traversée'});
@@ -30,6 +35,25 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
   await expect(camp).toBeVisible();
   await expect(camp.locator('[aria-pressed]')).toHaveAttribute('aria-pressed','true');
   await expect(camp.locator('.stage')).toHaveAttribute('data-view','wide');
+  const notes=camp.locator('.quest-notes');
+  await expect(notes).toContainText('Découvrez la zone');
+  await expect(camp.locator('footer')).not.toContainText('ZQSD');
+  const bounds=await camp.locator('.world').boundingBox();
+  // Aim beside the NPC’s clickable sprite to exercise the approach trigger.
+  await page.mouse.click(bounds.x+200*bounds.width/1672,bounds.y+840*bounds.height/941);
+  const lookout=camp.getByRole('dialog',{name:'Anselme'});
+  await expect(lookout).toContainText('Tu n’as pas regardé tes notes', {timeout:45000});
+  await expect(notes).toHaveClass(/quest-notes--highlighted/);
+  await lookout.getByRole('button',{name:/Continuer/}).click();
+  await expect(lookout).toContainText('j’ai trouvé des babioles');
+  await expect(camp.locator('.notice')).toContainText('Appuyez sur « V » pour changer de point de vue');
+  await lookout.getByRole('button',{name:/Fermer/}).click();
+  await expect(notes).toContainText('Découvrez la zone');
+  await notes.getByRole('button').click();
+  const briefing=camp.getByRole('dialog',{name:'Maître d’œuvre Basile'});
+  await expect(briefing).toContainText('Alix, je suis content',{timeout:45000});
+  await expect(notes).toContainText('Retrouvez les trois compagnons');
+  await briefing.getByRole('button',{name:/Fermer/}).click();
   await camp.locator('.ruins').click();
   await expect(camp.locator('.notice')).toContainText('Groupe incomplet', {timeout:45000});
   await expect(camp.locator('dialog[open]')).toHaveCount(0);
@@ -39,7 +63,7 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
   await expect(camp.locator('output')).toHaveText('4 / 4',{timeout:45000});
   await expect(camp.locator('.hero.recruit')).toHaveCount(0);
   await expect(camp.locator('div.hero')).toHaveCount(1);
-  for(const name of ['Anselme','Iria','Silas','Nora','Basile']){
+  for(const name of ['Iria','Silas','Nora']){
     await camp.getByLabel('Voir '+name).click();
     const dialog = camp.getByRole('dialog');
     await expect(dialog.getByRole('heading')).toHaveText(name);
@@ -48,6 +72,9 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
     await expect.poll(()=>dialog.locator('img').evaluate(i=>i.naturalWidth)).toBeGreaterThan(0);
     await page.keyboard.press('Escape');
   }
+  await expect(notes).toContainText('Retournez voir le Maître d’œuvre Basile');
+  await talkToBasile(camp);
+  await expect(notes).toContainText('Rejoignez les ruines');
   await camp.locator('.ruins').click();
   await expect(camp.getByRole('dialog')).toBeVisible({timeout:45000});
   await expect(camp.locator('div.hero')).toHaveCount(4);

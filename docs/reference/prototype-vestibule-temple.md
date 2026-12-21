@@ -4,7 +4,9 @@
 
 ## Lancer l’exemple
 
-Avec une incarnation sélectionnée : Découvrir Le Palais → Nouvelle traversée → réunir les quatre héros au Camp des fouilles → rejoindre les ruines → **Entrer dans le temple**. Le prologue suit ce chemin par défaut, sans drapeau. Dans le temple, cliquer au sol ou sur les deux éléments interactifs. La carte s’affiche entière en arrivant au camp et au temple ; **V** ou le bouton de caméra permet de passer en suivi rapproché et de revenir à la vue d’ensemble. **E** interagit à proximité, **Échap** ferme le panneau ou arrête la marche.
+Avec une incarnation sélectionnée : Découvrir Le Palais → Nouvelle traversée → rencontrer le Maître d’œuvre Basile au Camp des fouilles → recruter Mina, Satyr et Hizumi → faire le point avec Basile → rejoindre les ruines → **Entrer dans le temple**. Le prologue suit ce chemin par défaut, sans drapeau. Dans le temple, cliquer au sol ou sur les deux éléments interactifs. La carte s’affiche entière en arrivant au camp et au temple ; **V** ou le bouton de caméra permet de passer en suivi rapproché et de revenir à la vue d’ensemble. **E** interagit à proximité, **Échap** ferme le panneau ou arrête la marche.
+
+Le panneau « Quête principale » suit la progression locale. À la sortie sud, Anselme bloque le passage, montre les notes et explique le suivi rapproché.
 
 Au camp, deux cristaux dorés au sol ne se révèlent qu’en suivi rapproché. Ce sont des repères visuels : ils n’affectent ni le déplacement, ni l’inventaire, ni la sauvegarde.
 

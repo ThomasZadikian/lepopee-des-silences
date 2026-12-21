@@ -1,5 +1,6 @@
 import { expect,test } from '@playwright/test';
 import { palaceFixture } from './palaceFixture.mjs';
+import { talkToBasile } from './campQuestFixture.mjs';
 
 test.use({reducedMotion:'reduce'});
 
@@ -14,6 +15,7 @@ test('le camp mène au temple de démo sans écrire dans une partie',async ({pag
   await page.getByRole('button',{name:'Nouvelle traversée'}).click();
   const camp=page.getByRole('region',{name:'Camp des fouilles'});
   await expect(camp.locator('.stage')).toHaveAttribute('data-view','wide');
+  await talkToBasile(camp,true);
   await camp.getByRole('button',{name:'Rejoindre Hizumi Mastore',exact:true}).click();
   await expect(camp.locator('output')).toHaveText('2 / 4',{timeout:45000});
   const notification=camp.getByText('Hizumi a rejoint le groupe',{exact:true});
@@ -24,7 +26,8 @@ test('le camp mène au temple de démo sans écrire dans une partie',async ({pag
   expect(toast.x+toast.width).toBeLessThanOrEqual(toolbar.x+toolbar.width);
   await camp.getByRole('button',{name:'Rejoindre Mina Rastre',exact:true}).click();
   await expect(camp.locator('output')).toHaveText('4 / 4',{timeout:45000});
-  const ruins = camp.locator('footer').getByRole('button',{name:'Rejoindre les ruines'});
+  await talkToBasile(camp);
+  const ruins = camp.locator('footer').getByRole('button',{name:/Rejoignez les ruines/});
   await ruins.click();
   const ruinDialog=camp.getByRole('dialog');
   await expect(ruinDialog).toBeVisible({timeout:45000});
