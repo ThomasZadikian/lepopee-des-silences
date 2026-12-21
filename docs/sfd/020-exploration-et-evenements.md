@@ -183,6 +183,8 @@ Ce contrôle porte sur les commandes HTTP et la persistance. Il ne couvre ni le 
 
 Dans « Découvrir Le Palais », « Nouvelle traversée » ouvre le camp. Une reprise rejoint directement la salle sauvegardée.
 
+Le rendu de référence est la démo autonome Camp-des-fouilles-Recrutement.html. Conserver le cartouche au lavis au survol ou au focus, les ellipses dorées au sol, le portrait détouré et les filets or de la fiche. Le menu Session du titre est masqué dans le camp pour dégager les commandes de caméra et de sortie.
+
 Le Porteur arrive seul par le chemin au sud-ouest. La proposition B active le suivi rapproché. V alterne avec la vue complète sans changer la position. Clic au sol, flèches et ZQSD déplacent le Porteur. Échap interrompt un trajet ou ferme une fiche. Les cinq habitants facultatifs ont chacun une fiche illustrée sans dialogue.
 
 Le joueur choisit un compagnon sur la carte ou dans la galerie de portraits pour approcher et recruter. Au clavier, E à portée effectue la même action. Une seule interaction avec Mina ou son frère Satyr Rastre recrute les deux au sud du feu. Hizumi Mastore attend au nord-est du foyer et peut rejoindre avant ou après eux. Les anciens identifiants techniques thomas et mane restent stables. Les recrues suivent leur prédécesseur dans l’ordre de recrutement, avec un espacement de 72 pixels le long du trajet. Aucun dialogue ni combat ne conditionne le recrutement.

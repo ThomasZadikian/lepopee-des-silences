@@ -1,4 +1,4 @@
-.camp{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;background:#090810;color:var(--nv-paper);font:16px var(--nv-serif);isolation:isolate;z-index:20}
+.camp{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;background:#090810;color:var(--nv-paper);font:16px var(--nv-serif);isolation:isolate;letter-spacing:normal;-webkit-font-smoothing:auto;color-scheme:normal;z-index:20}
 .camp *{box-sizing:border-box}
 .stage{position:relative;width:min(100vw,177.685vh);aspect-ratio:1672/941;overflow:hidden;container-type:inline-size}
 .world,.land,.stage:after{position:absolute;inset:0;width:100%;height:100%}

@@ -155,7 +155,7 @@ async function confirmAbandon() {
     <header class="title-masthead">
       <span><span aria-hidden="true">✦</span> Le Tome des Silences</span>
       <TitleMusic :suspended="!!openingRunId || inCamp" />
-      <SessionMenu />
+      <SessionMenu v-if="!inCamp" />
     </header>
 
     <div class="threshold-content">
