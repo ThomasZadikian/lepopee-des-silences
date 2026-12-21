@@ -1268,10 +1268,10 @@ describe('Traversée spatiale réelle', () => {
   };
   const mountMerchant = () => mount(HallSpatialPreviewPage, { props: { runInstanceId: runId },
     global: { stubs: { SessionMenu: true, RouterLink: true, teleport: true } } });
-  function bootMerchant(view: object, position = merchantPosition) {
+  function bootMerchant(view: object, position = merchantPosition, spatialMerchantEnabled = true) {
     mocks.motion = true;
     mocks.get.mockImplementation(async (path: string) => {
-      if (path === `/api/v2/runs/${runId}`) return { run: actualRun };
+      if (path === `/api/v2/runs/${runId}`) return { run: { ...actualRun, spatialMerchantEnabled } };
       if (path === `${root}/encounters`) return { encounters: [] };
       if (path === `${root}/session`) return position;
       throw new HttpError('', 404, null);
@@ -1291,6 +1291,17 @@ describe('Traversée spatiale réelle', () => {
     await page.get('[data-spatial-merchant-dialog]').findAll('.merchant__tabs button')
       .find(button => button.text() === name)!.trigger('click');
   }
+
+  it('omits the closed counter even at its old position', async () => {
+    const page = bootMerchant(merchantAvailable, merchantPosition, false);
+    try {
+      await flushPromises();
+      expect(mocks.getMerchant).not.toHaveBeenCalled();
+      expect(page.find('[data-map-merchant],[data-spatial-merchant]').exists()).toBe(false);
+      expect(mocks.update.mock.calls.at(-1)?.[0].spatialMerchant).toBeUndefined();
+      expect(page.text()).not.toContain('Comptoir');
+    } finally { page.unmount(); }
+  });
 
   it('only approaches the authoritative cart cell, never spends on select, approach, open, or close', async () => {
     const page = bootMerchant({ ...merchantAvailable, canInteract: false }, actualPosition);
@@ -1335,7 +1346,7 @@ describe('Traversée spatiale réelle', () => {
       expect(submitted).toEqual({ requestId: expect.any(String), expectedRunRevision: 17,
         expectedMovementRevision: 1, expectedGeometryRevision: 1, action: 'buy' });
       mocks.getMerchant.mockResolvedValue(merchantTraded);
-      mocks.post.mockResolvedValueOnce({ status: 'Replayed', view: merchantTraded, run: { ...actualRun, revision: 18 } });
+      mocks.post.mockResolvedValueOnce({ status: 'Replayed', view: merchantTraded, run: { ...actualRun, revision: 18, spatialMerchantEnabled: true } });
       await page.get('[data-spatial-merchant-retry]').trigger('click');
       await flushPromises();
       expect(mocks.post).toHaveBeenCalledTimes(3);
@@ -1365,6 +1376,25 @@ describe('Traversée spatiale réelle', () => {
       expect(mocks.post).toHaveBeenLastCalledWith(`${merchantRoute}/recover`,
         { attemptId: merchantPending.pendingAttemptId }, { Authorization: 'Bearer token-a' });
       expect(page.get('[data-spatial-merchant-receipt]').text()).toContain('Achat confirmé');
+    } finally { page.unmount(); }
+  });
+
+  it('keeps recovery available after a lost response without reviving the cart', async () => {
+    mocks.motion = true;
+    const pendingRun = { ...actualRun, revision: 18, spatialMerchantAttemptId: merchantPending.pendingAttemptId };
+    mocks.get.mockResolvedValue({ run: pendingRun });
+    mocks.getMerchant.mockResolvedValueOnce(merchantPending);
+    const page = mountMerchant();
+    try {
+      await flushPromises();
+      mocks.post.mockRejectedValueOnce(new Error('timeout'));
+      await page.get('[data-spatial-merchant-recover]').trigger('click');
+      await flushPromises();
+      expect(page.get('[data-spatial-merchant-recover]').exists()).toBe(true);
+      expect(page.find('[data-spatial-merchant]').exists()).toBe(false);
+      expect(mocks.getMerchant).toHaveBeenCalledTimes(1);
+      expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${merchantRoute}/recover`,
+        { attemptId: merchantPending.pendingAttemptId }, { Authorization: 'Bearer token-a' });
     } finally { page.unmount(); }
   });
 

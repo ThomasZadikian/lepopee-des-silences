@@ -198,6 +198,7 @@ const trayCue = computed<HallServantCue>(() => {
 });
 const trayDialogOutcome = computed(() => tray.value ? trayOutcome(tray.value) : null);
 const trayEffectReceipts = computed(() => trayReceipts(tray.value));
+const counterOpen = computed(() => !onPalier && actualRun.value?.run.spatialMerchantEnabled === true);
 const merchant = ref<HallSpatialMerchantView>();
 const merchantProjection = ref<DioramaProjection['spatialMerchant']>();
 const merchantButton = ref<HTMLButtonElement>();
@@ -591,7 +592,7 @@ function applyMerchant(view: HallSpatialMerchantView | undefined, roomId: string
 }
 
 async function readMerchant(roomId: string) {
-  if (!realRun || !server || onPalier) return;
+  if (!realRun || !server || !counterOpen.value) return;
   try { applyMerchant(await server.readMerchant(roomId), roomId); }
   catch { /* Optional merchant reads never invent a shop or block movement. */ }
 }
@@ -632,6 +633,11 @@ async function openMerchant() {
 async function closeMerchant() {
   if (pending.value) return;
   merchantOpen.value = false;
+  if (!counterOpen.value) {
+    merchantSelected.value = false;
+    surface.value?.focus({ preventScroll: true });
+    return;
+  }
   await nextTick();
   merchantButton.value?.focus({ preventScroll: true });
 }
@@ -751,7 +757,10 @@ async function recoverMerchant() {
     }
   } catch (error) {
     if (!closed) {
-      if (merchant.value?.state === 'pending') await reconcileMerchant(roomId, error);
+      if (merchant.value?.state === 'pending' && !counterOpen.value) {
+        // Recovery is idempotent. Keep the attempt ID even if the shop now returns 404.
+        merchantError.value = 'Confirmation indisponible. Vérifie à nouveau cet échange.';
+      } else if (merchant.value?.state === 'pending') await reconcileMerchant(roomId, error);
       else {
         mustReload.value = true;
         merchantError.value = 'L’état du Comptoir a été retrouvé, mais le Hall doit être resynchronisé.';
@@ -1246,8 +1255,7 @@ async function restoreRunView() {
     // Generic combat/reward recovery must never handle a Comptoir payment.
     const counter = await server!.readMerchant(info.roomId);
     if (closed) return;
-    if (!counter) throw new Error('L’échange en attente est indisponible. Réessaie de synchroniser.');
-    if (counter.state === 'pending') {
+    if (counter?.state === 'pending') {
       if (counter.pendingAttemptId !== info.run.spatialMerchantAttemptId)
         throw new Error('La référence de l’échange a changé. Réessaie de synchroniser.');
       applyMerchant(counter, info.roomId);
@@ -1528,7 +1536,7 @@ function applyMotion() {
     ...(realRun && actualRun.value ? { ambience: palace.value?.ambience ?? actualRun.value.run.ambience,
       spatialLandmarks: spatialLandmarks.value, spatialEcho: palaceSites.value } : {}),
     ...(realRun && offer && approach ? { spatialEncounter: { id: offer.id, enemyKey: offer.enemyKey, approach } } : {}),
-    ...(merchant.value && merchantPoint.value ? { spatialMerchant: { id: merchant.value.siteId, approach: merchantPoint.value } } : {}),
+    ...(counterOpen.value && merchant.value && merchantPoint.value ? { spatialMerchant: { id: merchant.value.siteId, approach: merchantPoint.value } } : {}),
     ...(caches.value ? { spatialCaches: availableCaches.value.map(site => ({ id: site.anchorId, point: pointForHallSpatialCell(site.cell) })) } : {}),
     ...(tray.value && trayPoint.value ? { spatialTray: { id: tray.value.siteId, approach: trayPoint.value, cue: trayCue.value } } : {}),
     ...(gate.value ? { spatialGate: gatePoints.value } : {}),
@@ -1708,7 +1716,7 @@ const publicPlaces = computed(() => {
   function add(id:string, label:string, near:boolean, show:()=>void, approach?:()=>void, group='Trajets') {
     places.push({id,label,near,show,approach,group:near?'À proximité':group});
   }
-  if (merchant.value) add('shop','Le Comptoir',merchantAtSite.value,selectMerchant,approachMerchant,'Services');
+  if (counterOpen.value && merchant.value) add('shop','Le Comptoir',merchantAtSite.value,selectMerchant,approachMerchant,'Services');
   if (tray.value) add('tray',tray.value.encounter.title,trayInRange.value,selectTray,()=>trayPoint.value && go(trayPoint.value,'Le plateau fêlé'),'Rencontres');
   if (ground.value?.items.length) add('loot','Butin au sol',groundInRange.value,selectGroundLoot,undefined,'Découvertes');
   if (encounter.value) add('watcher',encounter.value.displayName,encounterInRange.value,selectEncounter,approachEncounter,'Dangers');
@@ -1728,6 +1736,7 @@ const hudVisible = computed(()=>!intercepting.value && showingHall.value && !res
 const focusedSite = computed(()=>merchantSelected.value || traySelected.value || groundSelected.value || encounterSelected.value
   || restSelected.value || gateSelected.value || cacheSelected.value);
 const contextual = computed(()=>{
+  if(merchantLocked.value && !counterOpen.value) return {id:'recover-trade',label:'Vérifier l’échange'};
   if(mustReload.value) return { id:'sync', label:'Resynchroniser' };
   if(walking.value) return { id:'stop', label:'Arrêter' };
   if(focusedSite.value) return;
@@ -1745,6 +1754,7 @@ function approachSite(id:string) {
   if (!place.near) place.approach?.();
 }
 function inspectHud(id:string){
+  if (id==='recover-trade' && merchantLocked.value) { merchantOpen.value = true; return; }
   if (id==='sync') { void refreshPilot(); return; }
   if (id==='stop') { stop(); return; }
   publicPlaces.value.find(site=>site.id===id)?.show();
@@ -1850,7 +1860,7 @@ function openHud(key:string){
         :can-approach="canOrder" :can-collect="groundInRange && canOrder" :busy="pending" :error="groundError"
         @approach="groundPoint && go(groundPoint, 'Butin au sol')" @collect="collectGroundLoot"
         @close="groundSelected = false" />
-      <template v-if="ready && merchant">
+      <template v-if="ready && counterOpen && merchant">
         <button v-if="merchantProjection" type="button" class="spatial-interest-marker" data-orbit-controls
           data-map-merchant="comptoir-du-hall" :aria-pressed="merchantSelected"
           :style="{ left: `${merchantProjection.x}%`, top: `${merchantProjection.y}%` }" @click.stop="approachSite('shop')"><span>Le Comptoir</span></button>
@@ -1898,7 +1908,7 @@ function openHud(key:string){
           @click="selectEncounter"><span aria-hidden="true">◇ </span>{{ encounter.displayName }}</button>
       </div>
       <p v-else-if="ready && encounterUnavailable" class="threat-unavailable">L’aperçu des rencontres est indisponible. Le groupe peut encore se déplacer.</p>
-      <div v-if="ready && merchant" class="spatial-actions spatial-interests" aria-label="Commerce du Hall">
+      <div v-if="ready && counterOpen && merchant" class="spatial-actions spatial-interests" aria-label="Commerce du Hall">
         <button ref="merchantButton" type="button" data-spatial-merchant="comptoir-du-hall" :data-state="merchant.state"
           :aria-pressed="merchantSelected" @click="selectMerchant">Le Comptoir</button>
         <p v-if="merchantLocked" class="brooch-objective" role="status">Un échange est en attente. Consulter le Comptoir pour le vérifier.</p>
@@ -1948,7 +1958,7 @@ function openHud(key:string){
       <NodeOverlay v-if="merchantOpen && merchant && merchantPanelOffer" nocturne size="merchant"
         :motion="allowsPalaceCinematic()">
         <MerchantPanel spatial :offer="merchantPanelOffer" :motion="allowsPalaceCinematic()" :busy="pending" :error="merchantError"
-          :balance="null" :read-only="merchant.state !== 'available' || !merchant.canInteract || !!merchantAttempt"
+          :balance="null" :read-only="!counterOpen || merchant.state !== 'available' || !merchant.canInteract || !!merchantAttempt"
           :room-name="actualRun?.roomName ?? undefined" @close="closeMerchant" @select="chooseMerchant">
           <template #receipt>
             <p v-if="merchantReceipt" data-spatial-merchant-receipt role="status">{{ merchantReceipt }}</p>

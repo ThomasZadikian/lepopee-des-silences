@@ -98,7 +98,7 @@ public sealed class EfSpatialRunHallMerchantTests(GameEnginePostgresFixture fixt
         {
             var repository = new EfRunRepository(db);
             return new(new EfSpatialRunCombatTransaction(db, repository), layouts, repository, new EfOutboxWriter(db),
-                catalog, wallet, TimeProvider.System, NullLogger<SpatialRunHallMerchant>.Instance);
+                catalog, wallet, TimeProvider.System, NullLogger<SpatialRunHallMerchant>.Instance, counterOpen: true);
         }
     }
 

@@ -41,8 +41,11 @@ public sealed record SpatialHallMerchantResult(SpatialHallMerchantStatus Status,
 
 public sealed class SpatialRunHallMerchant(ISpatialRunCombatTransaction transactions, ISpatialHallPreviewLayout layout,
     IRunRepository runs, IOutboxWriter outbox, ICatalogContentGateway catalog, ISpatialHallCurrencyDebit debit,
-    TimeProvider time, ILogger<SpatialRunHallMerchant> logger)
+    TimeProvider time, ILogger<SpatialRunHallMerchant> logger, bool counterOpen = SpatialRunHallMerchant.OpenInHall)
 {
+    // The Hall has no trading site. Preserve receipts and pending debit recovery for older runs.
+    public const bool OpenInHall = false;
+
     private sealed record MerchantDecision(SpatialHallMerchantResult Result, SpatialMerchantIntent? Resume = null);
     private sealed record MerchantReading(SpatialHallMerchantView? View);
 
@@ -50,8 +53,8 @@ public sealed class SpatialRunHallMerchant(ISpatialRunCombatTransaction transact
     {
         if (layout.Hall.Merchant is not { } site) return null;
         var reading = await transactions.ExecuteAsync(scope, async (run, snapshot, token) =>
-            new MerchantReading(run.Status != RunStatus.Active ? null : View(run, snapshot, site,
-                run.CanUseSpatialHallMerchant ? await ReadStockAsync(token) : null)), ct);
+            new MerchantReading(run.Status != RunStatus.Active || (!counterOpen && run.GetSpatialMerchantIntent() is null) ? null : View(run, snapshot, site,
+                counterOpen && run.CanUseSpatialHallMerchant ? await ReadStockAsync(token) : null)), ct);
         return reading?.View;
     }
 
@@ -102,6 +105,7 @@ public sealed class SpatialRunHallMerchant(ISpatialRunCombatTransaction transact
             return prior.RequestId != order.RequestId ? Reject(SpatialHallMerchantStatus.Busy)
                 : prior.Fingerprint != fingerprint ? Reject(SpatialHallMerchantStatus.DuplicatePayload)
                 : new(new(SpatialHallMerchantStatus.Pending, View(run, snapshot, site, null)), prior);
+        if (!counterOpen) return Reject(SpatialHallMerchantStatus.NotFound);
         if (run.CurrentRoom.EntranceMerchantTraded)
             return new(new(SpatialHallMerchantStatus.Traded, View(run, snapshot, site, null)));
         if (!run.CanUseSpatialHallMerchant) return Reject(SpatialHallMerchantStatus.Busy);
@@ -216,7 +220,7 @@ public sealed class SpatialRunHallMerchant(ISpatialRunCombatTransaction transact
         return new("comptoir-du-hall", site.Anchor, site.RangeInWorldUnits, canInteract, run.Revision,
             pending is not null ? "pending" : run.CurrentRoom.EntranceMerchantTraded ? "traded" : "available",
             stock is not null && run.CanUseSpatialHallMerchant ? new(stock.Key, stock.DisplayName, ItemPricing.ForRarity(stock.Rarity), stock.Description) : null,
-            run.CanUseSpatialHallMerchant ? run.RunItems.Select(item => new SpatialHallMerchantSellQuote(
+            counterOpen && run.CanUseSpatialHallMerchant ? run.RunItems.Select(item => new SpatialHallMerchantSellQuote(
                 item.Id.Value, item.DisplayName, MerchantTrade.SalePrice(item), item.Description)).Where(quote => quote.Price > 0).ToArray() : [],
             pending?.AttemptId, last is null ? null : new(last.Action, last.Price));
     }

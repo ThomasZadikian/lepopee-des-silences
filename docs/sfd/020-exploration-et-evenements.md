@@ -18,7 +18,7 @@ Les deux salles jouables reprennent le cadrage du Camp des fouilles, référence
 
 Le client projette une illustration WebP 16:9 sur le sol avec une caméra orthographique. Le décor, les personnages et les zones cliquables partagent cette caméra. Les coordonnées sont définies dans `spatial/paintedRoom.ts`. Le Hall place son sol entre 28,5 % et 92,5 % de la hauteur du tableau, le Palier entre 31 % et 92,5 %. Le serveur conserve ses masques, ses distances et ses règles. Le clic sur un repère de porte ou sur le Tome rejoint le point d’approche existant. Le franchissement est une action distincte, validée par le moteur. Dans la direction validée, le bâti reste peint et les vantaux animés en sont séparés ; un changement visuel n’ouvre pas un accès par lui-même. La formation conserve le trajet validé en passage étroit. La vue accessible reste disponible si le contexte WebGL est indisponible.
 
-La marchande accueille le groupe à l’ouest de l’entrée (28, 72). Les conversations du Palier se déclenchent près de (39, 55) et (57, 32). Les identités des rencontres et des caches sont conservées.
+Le Comptoir du Hall est suspendu. Le serveur refuse les nouveaux achats et ventes. Le client masque la carriole, la marchande, le halo et la destination dans Observer. Seule la vérification d’un ancien paiement en attente reste accessible à la reprise. La cellule (28, 72) et les distances de patrouille restent inchangées. Les conversations du Palier se déclenchent près de (39, 55) et (57, 32). Les identités des rencontres et des caches sont conservées.
 
 Publier le moteur et le client ensemble. La révision de grille reste à 1 car les indices, les obstacles et les chemins enregistrés sont compatibles. Une marche encore active à la mise à jour est recalculée avec sa date de départ et les nouvelles distances. Recharger le client après publication.
 
@@ -36,7 +36,7 @@ La session spatiale conserve le quota, le seuil courant, le nombre de rencontres
 | Fête | 35–75 |
 | Mélancolique | 35–80 |
 
-L’entrée est protégée dans un rayon de 1,6 unité de décor. Les abords du marchand, du feu, de la porte, de la servante et du Veilleur sont protégés jusqu’à leur portée augmentée de 0,35 unité. Une zone protégée suspend le décompte. Attendre et tourner la caméra sont gratuits.
+L’entrée est protégée dans un rayon de 1,6 unité de décor. Les abords de l’ancien emplacement du Comptoir, du feu, de la porte, de la servante et du Veilleur sont protégés jusqu’à leur portée augmentée de 0,35 unité. Une zone protégée suspend le décompte. Attendre et tourner la caméra sont gratuits.
 
 Le serveur tronque le chemin sur la première cellule exposée atteignant le seuil. À l’arrivée, `ambush` impose la rencontre, y compris après reconnexion. La transaction d’ouverture consomme une seule patrouille et stabilise la position. La voie de combat ordinaire existante sélectionne le site côté serveur. Les reçus du Veilleur, des patrouilles et du duel restent distincts. Les objets excédentaires sont regroupés près du Veilleur dans le Hall et à l’entrée du Palier.
 
@@ -206,3 +206,9 @@ Le joueur choisit un compagnon sur la carte ou dans la galerie de portraits pour
 Les ruines restent accessibles dès l’arrivée. Tant que le groupe compte moins de quatre membres, le seuil indique les recrues manquantes et refuse le passage. « Rester au camp » conserve la position. « Franchir le seuil » redonne la main à la procédure normale de création, avec confirmation préalable si une ancienne traversée existe. Quitter le camp retourne au choix de traversée. La formation reste en mémoire côté client jusqu’au départ. Quitter ou recharger le camp réinitialise le recrutement. Le serveur crée le groupe complet lors de la création de partie.
 
 Le fond sans personnes est une plaque 2D de 1672 × 941. Les polygones de circulation, obstacles, sites et points d’approche sont regroupés dans `apps/game-client/src/features/camp/camp.ts`. Un pas de grille vaut huit pixels de référence. Le calcul A* commun au prototype du Hall interdit de couper les angles. Les cinq portraits et leurs feuilles WebP indépendantes sont sous `art/`. Chaque feuille contient quatre cellules de 160 × 148, dans l’ordre face, occupation, pas et dos. Seul Silas parcourt une boucle dans cette version. Tester le chemin du titre au seuil avec `npx playwright test camp.spec palace-title` depuis le client. Les réponses des services de ce test sont simulées.
+
+## Direction future du Hall · portes (non implémentée)
+
+Conserver le seuil principal. Retirer l’ouverture du fond à gauche lors de la prochaine reprise du décor. Prévoir une porte sur chacun des murs latéraux. Pour les rendre lisibles depuis la vue peinte, montrer les murs de trois quarts dans deux renfoncements et séparer le chambranle, le battant fermé et le passage découvert. Le battant est fermé au repos. Son apparence et la disponibilité du passage devront refléter la progression confirmée par le serveur.
+
+Piste à tester à l’ouverture uniquement — un bref mouvement vers une vue peinte de la porte concernée, puis retour au suivi du groupe ou transition de salle. Conserver une ouverture sans mouvement de caméra lorsque les animations sont réduites. Le cadrage, les accès et les déclencheurs actuels restent inchangés dans la présente version.

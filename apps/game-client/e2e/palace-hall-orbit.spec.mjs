@@ -29,6 +29,12 @@ for (const room of ['hall','palier']) {
     await page.keyboard.press('v');
     await expect(surface).toHaveAttribute('data-map-view','follow');
     expect(commands()).toHaveLength(2);
+    if (room === 'hall') {
+      await expect(page.locator('[data-map-merchant],[data-spatial-merchant]')).toHaveCount(0);
+      await page.getByRole('button',{name:'Observer',exact:true}).click();
+      await expect(page.getByRole('dialog',{name:'Observer les environs'})).not.toContainText('Comptoir');
+      expect(f.requests.filter(r=>r.path.endsWith('/merchant'))).toEqual([]);
+    }
     expect(f.pageErrors).toEqual([]);
   });
 }
