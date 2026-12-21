@@ -2,6 +2,8 @@
 
 Le [lot Horizons](../../apps/game-client/src/assets/horizons) fournit un ciel commun peint et trois vues WebP de salles : Hall éclairé, Hall aux appliques éteintes et Palier. Les vues représentent l’architecture seule. Les aperçus et les fichiers de production du lot ne sont pas inclus dans le client.
 
+> Référence du diorama historique. La [carte peinte à angle fixe](gothique-des-veilles.md#exploration--les-tableaux-peints-des-veilles) ne dévoile pas la pièce précédente en tournant la caméra. Une éventuelle déclinaison sur fond peint doit être conçue séparément ; l’orbite ne fait pas partie du nouveau standard.
+
 ## Présentation et état
 
 Le ciel fait partie du diorama d’exploration, pas du combat ni des cinématiques. La vue de la dernière salle traversée se dévoile lorsqu’on tourne vers l’entrée de la salle actuelle (+Z pour le Hall et le Palier). L’angle, l’inclinaison et le zoom règlent la position et le fondu de la vue ; la salle courante et les objets restent devant. Le ciel ne dérive pas quand le mouvement est désactivé. Le repli sans WebGL conserve son décor fixe.

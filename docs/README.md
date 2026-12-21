@@ -32,12 +32,12 @@
 | Document | Usage |
 | --- | --- |
 | [Reconstruction du Catalogue](reference/reconstruction-catalogue.md) | État du catalogue vide et contrôles pour rouvrir les traversées. |
-| [Le Gothique des Veilles](reference/gothique-des-veilles.md) | Charte artistique commune : artworks, rendu en jeu et validation des nouveaux visuels. |
+| [Le Gothique des Veilles](reference/gothique-des-veilles.md) | Charte artistique commune et [référence des pièces peintes](reference/gothique-des-veilles.md#exploration--les-tableaux-peints-des-veilles). |
 | [Règles de design](reference/regles-de-design.md) | Principes et critères à vérifier avant de dessiner une pièce, un événement, un menu ou un combat. |
 | [Génération d’unités](reference/generation-unites.md) | Comment raccorder une unité réelle du Catalogue à la simulation et à son rendu procédural. |
 | [Ajouter une pièce ou un événement](reference/ajouter-une-piece.md) | Recette de conception, raccordement et vérification, de la définition au retour au graphe. |
-| [Hall suspendu](reference/hall-suspendu.md) | Diorama d’exploration du Hall, profils visuels et limites. |
-| [Horizons du Palais](reference/horizons-du-palais.md) | Ciel des dioramas, aperçu de la salle précédente et ajout de nouvelles vues. |
+| [Hall suspendu](reference/hall-suspendu.md) | Hall peint en exploration libre, décor de combat et héritage du diorama. |
+| [Horizons du Palais](reference/horizons-du-palais.md) | Référence historique du ciel et des vues de salles en diorama. |
 | [Le Palier V2](reference/palier-v2.md) | Sources approuvées, calques, explorations et décor de combat. |
 | [Combat illustré](reference/combat-illustre.md) | Figurines de combat, proportions, poses et ciblage du Hall et du Palier. |
 | [Animations des techniques](reference/animations-techniques-palais.md) | Inventaire vérifié et brief de production pour les effets de combat. |

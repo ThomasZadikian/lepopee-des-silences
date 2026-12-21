@@ -68,7 +68,7 @@ Voir [le carnet](../../apps/game-client/src/ui/nocturne/SpatialCarnet.vue) et [l
 
 ## Exploration libre et lavis Nocturne
 
-Un clic au sol envoie le groupe vers une destination. Le maintien renouvelle le point sous le curseur. Le glisser reste réservé à la rotation et le pincement au zoom. Double clic ou Maj pour courir, flèches ou ZQSD / WASD pour marcher selon la caméra, E pour l’action contextuelle et Espace, Échap ou clic droit pour arrêter la marche. La caméra suit le groupe avec une marge de mouvement. La caméra démarre près du groupe. Une vue large permet de retrouver la porte.
+Un clic au sol envoie le groupe vers une destination. Le maintien renouvelle le point sous le curseur. Sur les cartes peintes du Hall et du Palier, l’angle est fixe. La rotation du décor reste propre au laboratoire. Double clic ou Maj pour courir, flèches ou ZQSD / WASD pour marcher selon la caméra, E pour l’action contextuelle et Espace, Échap ou clic droit pour arrêter la marche. La caméra commence en suivi rapproché. **V** ou « Vue d’ensemble » bascule sur la carte entière sans tourner la caméra ni demander de déplacement.
 
 Cliquer un élément du décor sélectionne le site et lance son approche. Le joueur confirme séparément tout achat, repos, choix ou duel. Observer regroupe les lieux par proximité et par fonction. Les caches apparaissent dans la liste à quatre unités de décor. Maintenir Tab fait apparaître les repères sans bloquer la navigation au clavier. L’objectif du passage localise la porte pendant 3,2 secondes. Un halo jaune indique les personnages interactifs. Les habitants qui parlent au passage restent sans halo. Les autres objectifs ouvrent l’Atlas.
 

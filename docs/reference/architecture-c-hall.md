@@ -6,6 +6,8 @@ Les anciennes sauvegardes à nœuds restent stockées, consultables par l’API 
 
 Le drapeau VITE_HALL_SPATIAL_PREVIEW concerne le laboratoire isolé. Aucun réglage ne rétablit le déplacement par nœuds. Pour ajouter une pièce, déclarer sa géométrie versionnée, les cellules praticables, les arrivées, les obstacles, les interactions et les passages côté moteur. Relier la scène et Observer à la même session. Tester le retour, la reprise et les accès interdits avant d’ouvrir la pièce.
 
+En production, le Hall et le Palier utilisent la [projection des tableaux peints des Veilles](gothique-des-veilles.md#exploration--les-tableaux-peints-des-veilles). Le suivi et la vue d’ensemble n’affectent ni le profil spatial ni les ordres. Les mentions d’orbite ci-dessous relèvent des essais historiques.
+
 ## Vérification fonctionnelle
 
 Démarrer une partie normale, marcher puis revenir sur ses pas. Recharger et contrôler la position. Ouvrir puis fermer le carnet sans lancer de déplacement. Vérifier le refus d’une révision périmée, le verrouillage pendant un combat et la reprise au Palier après le passage du Hall. Vérifier qu’une ancienne URL de déplacement renvoie 404.

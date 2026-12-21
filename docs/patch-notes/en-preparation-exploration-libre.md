@@ -63,3 +63,8 @@ partie de ce premier passage jouable.
 - Changer de menu n’altère aucune sauvegarde. La confirmation d’abandon et la cinématique d’ouverture sont conservées.
 - **Noctis Memoria** accompagne l’accueil en boucle, à faible volume, avec un bouton pour la couper. Sa partition est rangée dans le dossier `Partition`.
 - Les noms affichés des protagonistes deviennent **Hizumi Mastore**, **Satyr Rastre** et **Mina Rastre**. Le Porteur conserve le prénom choisi et porte le nom **Hisore**.
+
+## Pièces peintes · branche d’amélioration de l’exploration
+
+- Le Hall et le Palier reprennent la présentation du Camp des fouilles : un décor peint à angle fixe, un suivi de l’équipe et une vue d’ensemble accessible avec **V**.
+- Ce format devient la [référence des nouvelles pièces](../reference/gothique-des-veilles.md#exploration--les-tableaux-peints-des-veilles). Le décor fixe reste peint ; les portes animées et autres éléments mobiles en sont séparés. La présentation ne change ni les conditions d’accès ni les fonds de combat.

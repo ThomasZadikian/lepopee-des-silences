@@ -1,6 +1,6 @@
 # Le Gothique des Veilles
 
-**Charte artistique d’Infinite Way · v1.** Référence commune pour les artworks, les décors, les personnages en jeu, les interfaces, les effets et les cinématiques. **Nocturne** reste le nom de l’interface d’exploration : c’est la déclinaison UI de cette direction, pas un nouveau nom pour le jeu.
+**Charte artistique d’Infinite Way · v2.** Référence commune pour les artworks, les décors, les personnages en jeu, les interfaces, les effets et les cinématiques. **Nocturne** reste le nom de l’interface d’exploration : c’est la déclinaison UI de cette direction, pas un nouveau nom pour le jeu.
 
 > Un gothique symboliste en clair-obscur : le Palais paraît immense et impossible, mais les personnes, les matières et les gestes restent crédibles.
 
@@ -10,7 +10,7 @@ Pour l’exploration, suivre [la fiche d’interface](../sfd/050-interface.md). 
 
 Depuis `apps/game-client`, modifier `src/ui/nocturne/tokens.json` pour la palette ou le dictionnaire de tracés de `src/ui/nocturne/generate.mjs` pour les icônes. Exécuter `node src/ui/nocturne/generate.mjs` puis vérifier les différences des SVG, de `paths.ts` et de `tokens.css`. Le pinceau `art/ink.png` est une source indépendante. Réutiliser NvHud, NvIcon et NvMeter. Les règles partagées des menus vivent dans `src/shared/styles/nocturne-iv.css`.
 
-Avant de livrer une nouvelle pièce, contrôler l’entrée, les quatre portraits, le cadrage après rotation, le focus clavier, les libellés longs, l’ouverture et la fermeture du carnet, l’Écho et l’absence de départ involontaire en combat. Essayer aussi le mode sans WebGL et la préférence de réduction des animations.
+Avant de livrer une nouvelle pièce, contrôler l’entrée, les quatre portraits, le passage du suivi à la vue d’ensemble, le focus clavier, les libellés longs, l’ouverture et la fermeture du carnet, l’Écho et l’absence de départ involontaire en combat. Essayer aussi le mode sans WebGL et la préférence de réduction des animations.
 
 ## Les règles qui ne changent pas
 
@@ -24,27 +24,30 @@ Avant de livrer une nouvelle pièce, contrôler l’entrée, les quatre portrait
 | Support | Référence retenue | À conserver |
 | --- | --- | --- |
 | **Artworks, portraits et pleins pieds** | [Figures du Palais](combat-illustre.md), lot Palais-01-Edene | Illustration peinte, matières lisibles, ombres colorées, traits propres et silhouettes distinctes. Les expressions prolongent le visage canonique. Élise garde sa retenue, Him’Lit sa maîtrise et Mané sa réserve ; pas de même visage ou de posture héroïque générique pour tout le monde. |
-| **Exploration** | [Hall suspendu](hall-suspendu.md), [Palier V2](palier-v2.md), [Horizons](horizons-du-palais.md) | Diorama profond, architecture lisible, personnages ancrés au sol, mobilier hors des chemins. Le Hall reste plus chaleureux, avec pierre claire, tapis bordeaux et laiton ; le Palier peut être plus sombre, avec marbre et encre. Les deux appartiennent au même monde sans se ressembler pièce pour pièce. |
+| **Exploration** | [Hall suspendu](hall-suspendu.md), [Palier V2](palier-v2.md), [Horizons](horizons-du-palais.md) | Tableau peint à angle fixe, avec sol praticable clair, sprites ancrés et éléments mobiles séparés. Suivre la référence d’exploration ci-dessous. |
 | **Sprites et figurines** | [Contrat du combat illustré et des atlas](combat-illustre.md) | Le pixel art du Hall et du Palier adapte les identités peintes avec des pixels nets et des proportions lisibles. Portrait, sprite de carte et figurine de combat ont chacun leur usage : ne pas poser un artwork en guise de sprite. Une seule représentation à l’écran ; taille indépendante de la rareté. |
 | **Interface** | [Nocturne et ses règles d’interface](regles-de-design.md#interface-du-carnet) | Surfaces sombres, filet de laiton, titres serif, texte courant sobre, états lisibles et focus visible. En combat, pas de panneau crème ni d’empilement sur la scène. Les couleurs de rareté, de type et de ciblage restent sémantiques ; on ne les recycle pas pour décorer. |
 | **Effets de combat** | [Contrat des animations](animations-techniques-palais.md) | Chaque geste donne à lire son effet et son contact. Lumière locale, encre, particules ou traînée selon la technique. Halos discrets au contour : allié vert, ennemi rouge. Un effet au sol suit la perspective et passe derrière les personnages ; les retours multicibles suivent les impacts. Pas de grand cadre au survol ni d’aura arc-en-ciel envahissante. |
-| **Cinématiques et mini-cinématiques** | [L’Ouverture V3](../sfd/010-compte-et-traversee.md), [La Révérence](../sfd/125-himlit-au-seuil.md) et [l’arrivée au Palier](palier-v2.md#cinématique-darrivée) | Gestes sobres, appuis visibles, déplacements continus, regard puis mouvement. Ne pas déplacer les personnages pour fabriquer un contrechamp. Tenir un plan stable le temps du dialogue. Une cinématique est montée ; une mini-cinématique se joue dans le diorama. Les dialogues sont pilotés par le jeu, pas gravés dans la vidéo. |
+| **Cinématiques et mini-cinématiques** | [L’Ouverture V3](../sfd/010-compte-et-traversee.md), [La Révérence](../sfd/125-himlit-au-seuil.md) et [l’arrivée au Palier](palier-v2.md#cinématique-darrivée) | Gestes sobres, appuis visibles, déplacements continus, regard puis mouvement. Ne pas déplacer les personnages pour fabriquer un contrechamp. Tenir un plan stable le temps du dialogue. Une cinématique est montée ; une mini-cinématique se joue dans le moteur, avec le décor actif. Les dialogues sont pilotés par le jeu, pas gravés dans la vidéo. |
 
 **Mouvement et export.** Les 60 images/s des films actuels servent la caméra, les trajectoires et les effets ; ils n’obligent pas à interpoler artificiellement les poses dessinées. Conserver un master de production séparé du média livré au jeu. Comparer les encodages sur les aplats sombres, la brume et les bords des sprites ; relever le poids en plus de la résolution. Un gros fichier n’est pas un critère d’acceptation, et le débit ne se choisit pas à partir du seul nombre d’images par seconde.
+
+## Exploration : les tableaux peints des Veilles
+
+**Direction validée le 21 décembre 2026.** Le cadrage du Camp des fouilles, repris par le Hall et le Palier, devient la référence des nouvelles pièces d’exploration. C’est la déclinaison du **Gothique des Veilles** pour les cartes : un tableau de décor en **2,5D**, en perspective oblique fixe, avec l’architecture et les matières peintes, et des sprites qui se déplacent dans la scène. Ce n’est ni un diorama librement rotatif ni un écran statique.
+
+- **Composer à angle fixe.** Choisir une perspective et une lumière cohérentes. Peindre le point de fuite, l’architecture, les matières et les ombres du bâti ; garder le sol, les seuils et les silhouettes lisibles. Un suivi rapproché accompagne le groupe ; **V** et « Vue d’ensemble » montrent la pièce entière sans changer son angle.
+- **Conserver l’identité de chaque lieu.** Le Hall respire : pierre claire, bordeaux, laiton vieilli, lumière chaude. Le Palier est plus intime : marbre sombre, rayonnages, encre et lumière retenue autour du Tome. On standardise la présentation, pas l’échelle, la palette ou le plan des salles.
+- **Peindre ce qui ne bouge pas.** Le bâti et l’encadrement fixe d’une porte appartiennent au fond ; ses vantaux sont des éléments séparés, alignés sur le seuil, animés selon leur état. Même principe pour les habitants, les objets, les lumières variables et les débris d’un événement. Ne pas incruster un état qui doit changer dans l’image de fond.
+- **Garder les règles hors du tableau.** Une porte visible ou animée n’implique pas une sortie accessible. Les collisions, portées, interactions et passages sont définis séparément du rendu. Le fond de combat, les portraits, les effets de combat et les cinématiques conservent leurs références propres.
+
+Voir [le guide de création](ajouter-une-piece.md#raccorder-le-décor-et-valider) pour le découpage des assets et la recette, et [la SFD](../sfd/020-exploration-et-evenements.md#cartes-peintes-du-hall-et-du-palier) pour le comportement en jeu.
 
 ## Validation avant intégration
 
 1. **Nommer le support et sa référence** dans le brief. Partir d’un visuel validé du jeu avant d’ajouter une référence extérieure.
-2. **Montrer l’asset isolé et en contexte**, à sa taille finale. Pour un personnage : comparer côte à côte portrait, sprite et voisin de même échelle. Pour une salle : vue de départ et angle le plus encombré. Pour du mouvement : montrer un arrêt, une action et leur transition.
+2. **Montrer l’asset isolé et en contexte**, à sa taille finale. Pour un personnage : comparer côte à côte portrait, sprite et voisin de même échelle. Pour une salle : vue d’ensemble et cadrage rapproché au passage le plus encombré. Pour du mouvement : montrer un arrêt, une action et leur transition.
 3. **Vérifier identité, appuis, lisibilité et cohérence lumineuse.** En interface ou en combat, vérifier aussi clavier, mouvement réduit et états indisponibles lorsque le support les prévoit.
 4. **Ne pas intégrer une divergence non validée.** Joindre les preuves dans la livraison. Une exception doit nommer la pièce ou la scène concernée, la règle dérogée et la raison ; elle reste locale jusqu’à validation explicite de Thomas. Une maquette non retenue ou un ancien asset ne prévaut pas sur la référence intégrée.
 
 Le nom et le vocabulaire constituent la charte ; les fichiers et notes techniques liés restent la source pour les dimensions, pivots, clés, validations et palettes d’exécution. Cette charte ne change ni les mécaniques ni les règles de progression.
-
-### Décors peints de l’exploration libre
-
-- **Hall :** série complète de colonnes, appliques et corniches, escaliers et portes secondaires peints. Les nouvelles colonnes sont assombries pour s’accorder à la façade. La porte principale déjà dessinée et les positions de toutes les sorties restent inchangées.
-- **Palier :** marches, bases et chapiteaux, cadres des portes et luminaires peints. Les battants, le Tome, les rampes et le mobilier déjà illustrés conservent leurs ressources et animations.
-- **Commun :** bordures peintes sur les quatre faces des socles, plaques et angles en relief apparent, pierres flottantes peintes dans le Hall, quatre poses de flamme. Les supports de lampes restent visibles quand les flammes s’éteignent ; les halos ne doublent pas les images et les flammes suivent le réglage de mouvement réduit.
-
-Les trois planches de proposition servent de masters ; les WebP d’exécution sont des découpes ou des surfaces reprojetées. Les faces horizontales et verticales des marches gardent leur profondeur réelle, et la coupe masque les colonnes avec leur occlusion. Les volumes porteurs nécessaires à la perspective et à l’occultation ne fixent pas la navigation : empreintes de marche, accès aux portes, interactions, animations et fonds de combat restent inchangés.
