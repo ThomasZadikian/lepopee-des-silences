@@ -7,7 +7,7 @@ import { pointForHallSpatialCell, targetHallSpatialCell } from './hallSpatialPre
 import { explorationScale, spatialGeometryFor } from './spatialRoomProfile';
 
 describe.each([
-  [HALL_ROOM_KEY, 36, 30, 6359],
+  [HALL_ROOM_KEY, 48, 40, 6359],
   [PALIER_ROOM_KEY, 32, 80 / 3, 5880],
 ] as const)('%s exploration distances', (key, width, depth, cells) => {
   const room = spatialGeometryFor(key)!;

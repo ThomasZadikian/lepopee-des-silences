@@ -1025,9 +1025,13 @@ async function commitGate() {
     if (!fresh || closed) return;
     gate.value = fresh;
     const started = await server.startBattle(movement, crypto.randomUUID(), 'himlit', fresh.runRevision);
+    if (!closed && board && allowsPalaceCinematic() && !motionQuery?.matches) {
+      await board.openThreshold();
+    }
     if (!closed) await enterBattle(started.view, started.events);
   } catch (error) {
     if (closed) return;
+    board?.closeThreshold();
     if (error instanceof HttpError && (error.body as { code?: string } | null)?.code === 'PalierUnavailable') {
       gateError.value = 'Le Palier n’est pas disponible. Aucun duel n’a été engagé.';
       return;

@@ -8,7 +8,7 @@ function assertSafePath(points: readonly HallSpatialPoint[]) {
     const prev = points[i - 1];
     expect(isHallSpatialWalkable(curr)).toBe(true);
     if (!prev) continue;
-    expect(Math.max(Math.abs(prev.x - curr.x), Math.abs(prev.z - curr.z))).toBe(.375);
+    expect(Math.max(Math.abs(prev.x - curr.x), Math.abs(prev.z - curr.z))).toBe(.5);
     if (prev.x !== curr.x && prev.z !== curr.z) {
       expect(isHallSpatialWalkable({ x: prev.x, z: curr.z })).toBe(true);
       expect(isHallSpatialWalkable({ x: curr.x, z: prev.z })).toBe(true);
@@ -18,9 +18,9 @@ function assertSafePath(points: readonly HallSpatialPoint[]) {
 
 describe('Hall spatial navigation', () => {
   it('quantizes the original diorama entry and accepts one-cell clicks without walking', () => {
-    expect(Math.abs(HALL_SPATIAL_ENTRY.z - HALL_DIORAMA_ENTRY * 1.5)).toBeLessThan(.1875);
+    expect(Math.abs(HALL_SPATIAL_ENTRY.z - HALL_DIORAMA_ENTRY * 2)).toBeLessThan(.25);
     expect(isHallSpatialWalkable(HALL_SPATIAL_ENTRY)).toBe(true);
-    expect(findHallSpatialPath(HALL_SPATIAL_ENTRY, { x: 0, z: HALL_DIORAMA_ENTRY * 1.5 })).toEqual([HALL_SPATIAL_ENTRY]);
+    expect(findHallSpatialPath(HALL_SPATIAL_ENTRY, { x: 0, z: HALL_DIORAMA_ENTRY * 2 })).toEqual([HALL_SPATIAL_ENTRY]);
   });
 
   it.each([
@@ -30,7 +30,7 @@ describe('Hall spatial navigation', () => {
     { x: 10.47, z: -7.96 }, { x: -10.47, z: -7.96 },
     { x: 0, z: -9 }, { x: -11.28, z: 0 }, { x: 11.28, z: 0 },
   ])('refuses floor edges, scenery and invalid points at %o without moving the group', local => {
-    const blocked = { x: local.x * 1.5, z: local.z * 1.5 };
+    const blocked = { x: local.x * 2, z: local.z * 2 };
     expect(isHallSpatialWalkable(blocked)).toBe(false);
     expect(findHallSpatialPath(HALL_SPATIAL_ENTRY, blocked)).toBeNull();
     expect(findHallSpatialPath(blocked, HALL_SPATIAL_ENTRY)).toBeNull();
@@ -50,21 +50,21 @@ describe('Hall spatial navigation', () => {
   });
 
   it('walks around the foot of the stairs instead of cutting through the rear walkway', () => {
-    const west = HALL_SPATIAL_DESTINATIONS.find(d => d.id === 'west-gallery')!.point;
-    const east = HALL_SPATIAL_DESTINATIONS.find(d => d.id === 'east-gallery')!.point;
+    const west = {x:-10.25,z:-18.75};
+    const east = {x:12.25,z:-18.75};
     expect(west.z).toBe(east.z);
     const path = findHallSpatialPath(west, east)!;
-    expect(Math.max(...path.map(point => point.z))).toBeGreaterThanOrEqual(-7.875 * 1.5);
+    expect(Math.max(...path.map(point => point.z))).toBeGreaterThanOrEqual(-7.875 * 2);
     const travelCost = path.slice(1).reduce((sum, point, i) => {
       const previous = path[i]!;
       return sum + (previous.x !== point.x && previous.z !== point.z ? 14 : 10);
     }, 0);
-    expect(travelCost).toBeGreaterThan(10 * (east.x - west.x) / .375);
+    expect(travelCost).toBeGreaterThan(10 * (east.x - west.x) / .5);
     assertSafePath(path);
   });
 
   it('chooses shorter diagonal routes on open marble', () => {
-    const path = findHallSpatialPath({ x: .1875, z: 3.1875 }, { x: 1.6875, z: 1.6875 })!;
+    const path = findHallSpatialPath({ x: .25, z: 4.25 }, { x: 2.25, z: 2.25 })!;
     expect(path).toHaveLength(5);
     assertSafePath(path);
   });

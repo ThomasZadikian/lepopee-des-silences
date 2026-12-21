@@ -140,9 +140,9 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       for (const side of [-1,1]) {
         const x=side*11.35*scale;
         prop(furniture,1,x,-6.5*scale,2.7);
-        prop(furniture,palier ? 2 : 0,x,-2*scale,2.95);
-        prop(furniture,theme === 'deuil' ? 4 : 12,x,2.4*scale,2.2);
-        prop(furniture,palier ? 3 : 14,x,6.6*scale,2.9);
+        prop(furniture,palier ? 2 : 0,x,(palier ? -2 : -3.4)*scale,2.95);
+        prop(furniture,theme === 'deuil' ? 4 : 12,x,(palier ? 2.4 : 4.65)*scale,2.2);
+        prop(furniture,palier ? 3 : 14,x,(palier ? 6.6 : 7)*scale,2.9);
         prop(furniture,1,x,9*scale,3.2);
       }
     }

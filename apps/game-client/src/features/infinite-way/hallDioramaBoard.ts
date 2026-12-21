@@ -264,7 +264,7 @@ export function createHallDioramaBoard(
       a.sprite?.card.removeFromParent(); a.illustrated?.dispose(); a.shadow.removeFromParent();
       actors.delete(id); a = undefined;
     }
-    const size = (spriteSide[figure] ?? 1.16) * (painting ? scale * 1.12 : profile.spriteScale);
+    const size = (spriteSide[figure] ?? 1.16) * (painting ? (landing ? scale : 1.5) * 1.12 : profile.spriteScale);
     if (!a) {
       const mapHeight = palierArt ? palierEnemyVisual(figure)?.mapHeight : undefined;
       const pixel = pixels.make(figure, mapHeight ?? size * (palierArt ? 1.08 : 1.35));
@@ -405,6 +405,7 @@ export function createHallDioramaBoard(
     }
     if (painting) {
       if (!presented || !state.motion) Object.assign(focus, {x:player.x,z:player.z});
+      plate?.doors?.update(player,elapsed,state.motion);
       painting.place(width,height,focus,followBlend);
     } else placeHallDioramaCamera(perspective, orbit, focus, followBlend, panoramic, scale);
     life.draw(camera, dt, player, state.motion);
@@ -612,6 +613,13 @@ export function createHallDioramaBoard(
   resize();
 
   return {
+    async openThreshold() {
+      if (!plate?.doors) return;
+      plate.doors.setThreshold(true);
+      redraw();
+      await new Promise(resolve => setTimeout(resolve, 950));
+    },
+    closeThreshold() { plate?.doors?.setThreshold(false); redraw(); },
     zoomBy,
     redraw,
     yaw: () => orbit.yaw,

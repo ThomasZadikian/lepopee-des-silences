@@ -32,14 +32,14 @@ describe.each([HALL_ROOM_KEY,PALIER_ROOM_KEY])('painted map %s',key=>{
   it('uses the camp zoom without revealing the edges during follow',()=>{
     const {camera,place}=paintedCamera(landing);
     place(1600,900,{x:999,z:999},1);
-    expect(camera.right*2*campZoom).toBeCloseTo(width);
-    expect(camera.top*2*campZoom).toBeCloseTo(height);
+    expect(camera.right*2*campZoom*(landing?1:4/3)).toBeCloseTo(width);
+    expect(camera.top*2*campZoom*(landing?1:4/3)).toBeCloseTo(height);
     expect(camera.position.x+camera.right).toBeCloseTo(width/2);
   });
 });
 
 it.each([
-  [false,.24,.2,'west-gallery'],[false,.5,.18,'threshold'],[false,.76,.2,'east-gallery'],
+  [false,.24,.2,undefined],[false,.027,.51,'west-gallery'],[false,.5,.18,'threshold'],[false,.76,.2,undefined],[false,.973,.51,'east-gallery'],
   [true,.19,.2,'west-door'],[true,.5,.31,'tome'],[true,.81,.2,'east-door'],
   [true,.5,.6,undefined],[false,.5,.7,undefined],
 ] as const)('maps painted landmarks without moving ordinary floor targets (%s, %s, %s)',(landing,x,y,id)=>{
