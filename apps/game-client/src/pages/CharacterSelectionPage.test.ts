@@ -4,11 +4,12 @@ import { flushPromises, mount } from '@vue/test-utils';
 
 import CharacterSelectionPage from './CharacterSelectionPage.vue';
 
+const route = { query: {} };
 const router = { push: vi.fn(), replace: vi.fn() };
 const api = vi.hoisted(() => ({ createCharacter: vi.fn(), getAccount: vi.fn() }));
 const auth = vi.hoisted(() => ({ getAccessToken: vi.fn(() => 'access-token') }));
 
-vi.mock('vue-router', () => ({ useRouter: () => router }));
+vi.mock('vue-router', () => ({ useRouter: () => router, useRoute: () => route }));
 vi.mock('../shared/api/playerApi', () => ({ playerApi: api }));
 vi.mock('../features/account/authSession', () => auth);
 

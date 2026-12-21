@@ -11,6 +11,31 @@ async function gather(page) {
   await camp.getByText('Franchir le seuil').click();
 }
 
+test('launches on the title without an incarnation, then opens the camp through discovery', async ({ page }) => {
+  const fixture = await palaceFixture(page, { noWebGL: true, selectCharacter: false });
+  await page.route(/\/api\/v2\/account\/me$/, route => route.fulfill({ json: {
+    accountId: 'fixture', role: 'Player', displayName: 'Fixture',
+    characters: [{ id: 'fixture-character', displayName: 'Aster', characterType: 'Player', archetypeKey: 'archetype.porteur' }],
+  } }));
+  await page.route(/\/api\/v2\/traversal-availability$/, route =>
+    route.fulfill({ json: { enabled: true, message: null } }));
+  await page.route(/\/api\/v2\/runs\/open\?/, route =>
+    route.fulfill({ json: { run: null } }));
+
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/palais$/);
+  await expect(page.getByRole('heading', { name: 'Le tome des silences - Infinite way' })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('leds.selected-character-id'))).toBeNull();
+  await page.getByRole('button', { name: 'Découvrir Le Palais', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Choisir un personnage' })).toBeVisible();
+  await page.getByRole('button', { name: /Aster Hisore/ }).click();
+  const start = page.getByRole('button', { name: 'Nouvelle traversée' });
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect(page.locator('.camp')).toBeVisible();
+  expect(fixture.pageErrors).toEqual([]);
+});
+
 test('title separates modes and preserves a saved traversal', async ({ page }) => {
   const fixture = await palaceFixture(page, { noWebGL: true });
   const writes = [];

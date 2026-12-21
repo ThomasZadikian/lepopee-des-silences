@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 
 import ThresholdPage from './ThresholdPage.vue';
+import { clearSelectedCharacter, selectCharacter } from '../features/account/selectedCharacter';
 
 vi.mock('../features/camp/CampScene.vue', () => ({
   __esModule: true,
@@ -12,7 +13,8 @@ vi.mock('../features/camp/CampScene.vue', () => ({
 const getAvailability = vi.hoisted(() => vi.fn());
 vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvailability: getAvailability }));
 
-const router = { push: vi.fn() };
+const router = { push: vi.fn(), replace: vi.fn() };
+const route = { query: {} as Record<string, string> };
 const runStore: {
   resumableRun: { id: string; seed: string; currentRoomNumber: number; status: string } | null;
   currentRun: { id: string; explorationMode?: 'legacyNode' | 'spatial'; currentRoom?: { catalogRoomKey: string }; party?: { members: { displayName: string }[] } } | null;
@@ -39,6 +41,7 @@ const runStore: {
 
 vi.mock('vue-router', () => ({
   useRouter: () => router,
+  useRoute: () => route,
 }));
 
 vi.mock('../features/runs/stores/runStore', () => ({
@@ -88,6 +91,8 @@ async function finishPalaceOpening(mode: 'movie' | 'error', porteurName = 'Le Po
 describe('ThresholdPage tactical-only flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    selectCharacter('fixture-character');
+    route.query = {};
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     localStorage.clear();
@@ -102,6 +107,7 @@ describe('ThresholdPage tactical-only flow', () => {
   });
 
   afterEach(() => {
+    clearSelectedCharacter();
     vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
@@ -279,6 +285,33 @@ describe('ThresholdPage tactical-only flow', () => {
       expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-palier/palier');
       expect(runStore.startRun).not.toHaveBeenCalled();
     } finally { page.unmount(); }
+  });
+
+  it('shows the title without looking up a run until an incarnation has been chosen', async () => {
+    clearSelectedCharacter();
+    const view = mount(ThresholdPage);
+    await flushPromises();
+
+    expect(view.get('h1').text()).toBe('Le tome des silences - Infinite way');
+    expect(getAvailability).not.toHaveBeenCalled();
+    expect(runStore.loadResumableRun).not.toHaveBeenCalled();
+
+    await view.get('[data-mode-discover]').trigger('click');
+    expect(router.push).toHaveBeenCalledWith({ name: 'character-selection', query: { decouvrir: '1' } });
+    expect(runStore.startRun).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('reopens discovery after selection and clears the continuation on return', async () => {
+    route.query = { decouvrir: '1' };
+    const view = mount(ThresholdPage);
+    await flushPromises();
+    expect(view.find('[data-mode-back]').exists()).toBe(true);
+    expect(runStore.loadResumableRun).toHaveBeenCalledTimes(1);
+    await view.get('[data-mode-back]').trigger('click');
+    expect(router.replace).toHaveBeenCalledWith({ name: 'threshold' });
+    expect(view.find('[data-mode-discover]').exists()).toBe(true);
+    view.unmount();
   });
 
   it('lets the user return to the account character list', async () => {

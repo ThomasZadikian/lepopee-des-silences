@@ -19,7 +19,7 @@ const allies = ['p', 'mina', 'thomas', 'mane'];
 const definition = (code, displayName = code, color = '#dac396') => ({ code, displayName, color, glyph: '◇' });
 const future = () => new Date(Date.now() + 3_600_000).toISOString();
 
-export async function palaceFixture(page, {room='hall', noWebGL=false, ambience, ambienceAfterChoice, camp, tray, archive=false}={}) {
+export async function palaceFixture(page, {room='hall', noWebGL=false, ambience, ambienceAfterChoice, camp, tray, archive=false, selectCharacter=true}={}) {
   const [name,roomKey,,depth]=rooms[room];
   const runId='c0476796-8d48-4aeb-82f5-ba45daab2fef', roomId='103ec730-d39c-4486-a3b6-a12bd198e596';
   let revision=1, movementRevision=1;
@@ -32,8 +32,8 @@ export async function palaceFixture(page, {room='hall', noWebGL=false, ambience,
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
 
-  await page.addInitScript(({ noWebGL }) => {
-    sessionStorage.setItem('leds.selected-character-id', 'fixture-character');
+  await page.addInitScript(({ noWebGL, selectCharacter }) => {
+    if (selectCharacter) sessionStorage.setItem('leds.selected-character-id', 'fixture-character');
     // Match the OS setting and never override the reduced-motion preference.
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
       localStorage.setItem('leds.infinite-way.hall.motion', 'on');
@@ -44,7 +44,7 @@ export async function palaceFixture(page, {room='hall', noWebGL=false, ambience,
       };
     }
 
-  }, {noWebGL});
+  }, {noWebGL, selectCharacter});
   function run() {
     const currentRoom={id:roomId,catalogRoomKey:roomKey,catalogName:name,state:'Active',depth,groundItems:[]};
     return {ambience,revision,id:runId,playerId:'player-fixture',status:'Active',mode:'Normal',

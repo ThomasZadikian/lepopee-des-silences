@@ -131,7 +131,7 @@ describe('AccountAccessPage', () => {
 
     expect(api.confirmMfaEnrollment).toHaveBeenCalledWith('challenge-token', '123456');
     expect(auth.setAuthenticatedSession).toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith({ name: 'character-selection' });
+    expect(router.push).toHaveBeenCalledWith({ name: 'threshold' });
   });
 
   it('rejects an invalid TOTP and completes a six digit challenge', async () => {
@@ -146,7 +146,7 @@ describe('AccountAccessPage', () => {
     await flushPromises();
     expect(api.completeMfaChallenge).toHaveBeenCalledWith('challenge-token', '123456');
     expect(auth.setAuthenticatedSession).toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith({ name: 'character-selection' });
+    expect(router.push).toHaveBeenCalledWith({ name: 'threshold' });
   });
 
   it('keeps password recovery response enumeration-safe while calling the server', async () => {

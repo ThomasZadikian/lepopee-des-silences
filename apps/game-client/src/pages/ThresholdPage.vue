@@ -2,11 +2,11 @@
 import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { GAME_TITLE } from '../shared/config/branding';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import TitleMusic from '../shared/components/TitleMusic.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
-import { clearSelectedCharacter } from '../features/account/selectedCharacter';
+import { clearSelectedCharacter, getSelectedCharacterId } from '../features/account/selectedCharacter';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
 import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
@@ -26,6 +26,7 @@ async function exitCamp(enter: boolean) {
 }
 
 const router   = useRouter();
+const route = useRoute();
 const runStore = useRunStore();
 
 const resumableRun = computed(() => runStore.resumableRun);
@@ -36,6 +37,12 @@ const availability = ref<TraversalAvailability | null>(null);
 const traversalsEnabled = computed(() => availability.value?.enabled === true);
 
 onMounted(async () => {
+  if (!getSelectedCharacterId()) return;
+  if (route.query.decouvrir === '1') {
+    showingTraversal.value = true;
+    await nextTick();
+    title.value?.focus();
+  }
   try {
     availability.value = await getTraversalAvailability();
   } catch {
@@ -49,6 +56,10 @@ const title = ref<HTMLHeadingElement | null>(null);
 const discoverEntry = ref<HTMLButtonElement | null>(null);
 
 async function chooseDiscovery() {
+  if (!getSelectedCharacterId()) {
+    await router.push({ name: 'character-selection', query: { decouvrir: '1' } });
+    return;
+  }
   showingTraversal.value = true;
   await nextTick();
   title.value?.focus();
@@ -56,6 +67,7 @@ async function chooseDiscovery() {
 
 async function returnToTitle() {
   showingTraversal.value = false;
+  if (route.query.decouvrir === '1') await router.replace({ name: 'threshold' });
   await nextTick();
   discoverEntry.value?.focus();
 }

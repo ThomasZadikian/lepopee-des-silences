@@ -73,14 +73,17 @@ describe('Account/Auth route contract', () => {
     expect(auth.restoreAuthenticatedSession).toHaveBeenCalledWith(api.refreshSession);
   });
 
-  it('redirects the Palace threshold to character selection when none was chosen', async () => {
+  it('lets an authenticated player see the title before choosing a character', async () => {
     auth.restoreAuthenticatedSession.mockResolvedValueOnce({ accountId: 'account-id' });
+    const title = router.resolve({ name: 'threshold' });
+    await expect(requireAuthenticatedSession(title)).resolves.toBe(true);
+    expect(title.meta.requiresCharacterSelection).toBeUndefined();
+  });
 
-    await expect(requireAuthenticatedSession({
-      meta: { requiresAuth: true, requiresCharacterSelection: true },
-      name: 'threshold',
-      fullPath: '/palais',
-    })).resolves.toEqual({ name: 'character-selection' });
+  it('continues to require an incarnation for the developer island', async () => {
+    auth.restoreAuthenticatedSession.mockResolvedValueOnce({ accountId: 'account-id' });
+    await expect(requireAuthenticatedSession(router.resolve({ name: 'developer-island' })))
+      .resolves.toEqual({ name: 'character-selection' });
   });
 
   it('redirects an unauthenticated gameplay route back to login with its return path', async () => {
