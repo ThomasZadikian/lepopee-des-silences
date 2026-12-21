@@ -208,12 +208,16 @@ onUnmounted(()=>{
         </button>
         <output>{{group.members.length+1}} / 4</output>
       </aside>
-      <div class="notice" role="status">{{notice}}</div>
       <header><small>Prologue</small><h1>Le Camp des fouilles</h1></header>
-      <nav>
-        <button type="button" :aria-pressed="!follow" @click="follow=!follow" title="Changer de vue (V)"><NvIcon name="observe"/>{{follow?'Vue d’ensemble':'Suivre le Porteur'}}</button>
-        <button aria-label="Quitter le camp" title="Quitter le camp" @click="emit('leave')">×</button>
-      </nav>
+      <div class="camp-camera">
+        <nav aria-label="Caméra et sortie du camp">
+          <button type="button" :aria-pressed="!follow" @click="follow=!follow" title="Changer de vue (V)"><NvIcon name="observe"/>{{follow?'Vue d’ensemble':'Suivre le Porteur'}}</button>
+          <button aria-label="Quitter le camp" title="Quitter le camp" @click="emit('leave')">×</button>
+        </nav>
+        <div class="notice" role="status">
+          <Transition name="camp-notice"><span v-if="notice" class="notice-card">{{notice}}</span></Transition>
+        </div>
+      </div>
       <footer>
         <span class="hint"><NvIcon name="feather"/> Clic au sol ou ZQSD <b>·</b> V pour changer de vue</span>
         <button v-if="near && (near.id==='siblings'||near.id==='hizumi')" class="action" @click="select(near)"><kbd>E</kbd>Recruter {{near.name}}</button>
@@ -221,7 +225,7 @@ onUnmounted(()=>{
         <button v-else class="action" @click="select(missing[0] ?? ruin)"><NvIcon :name="group.ready?'hall':'team'"/> {{objective}}</button>
       </footer>
     </div>
-    <dialog ref="modal" aria-labelledby="name" @cancel.prevent="dismiss" @click.self="dismiss">
+    <dialog ref="modal" :class="{'ruins-dialog':current?.id==='ruin'}" aria-labelledby="name" @cancel.prevent="dismiss" @click.self="dismiss">
       <template v-if="current">
         <img v-if="current.id!=='ruin'" :src="image(current.id)" alt=""/>
         <div class="dialog-body">

@@ -65,13 +65,27 @@ p{margin:1em 0;color:#fff1d7}
 .recruit:before{border:1px solid #ffdc7fbd;box-shadow:0 0 .9cqw #ffe27f96,inset 0 0 .74cqw #ffdb64ad}
 .recruit:is(:hover,:focus-visible) .label{opacity:1;white-space:nowrap;bottom:90%}
 .camp button.recruit:is(:hover,:focus-visible){z-index:950!important}
-.roster,.notice{position:absolute;z-index:980;display:flex;align-items:center;background:url('../../ui/nocturne/art/lavis.svg') center/100% 136% no-repeat;color:#ffdc9e;text-shadow:0 2px 6px #100a1c}
+.roster{position:absolute;z-index:980;display:flex;align-items:center;background:url('../../ui/nocturne/art/lavis.svg') center/100% 136% no-repeat;color:#ffdc9e;text-shadow:0 2px 6px #100a1c}
 .roster{top:0;left:-2%;gap:.35cqw;padding:1cqw 4cqw;font-size:clamp(13px,1.15cqw,20px)}
 .roster img{width:clamp(36px,4.35cqw,86px);aspect-ratio:1;object-fit:cover;border-radius:50%;border:1px solid #ffce8699;background:#291b2e}
 .roster button:enabled img{filter:saturate(.1) brightness(.66);border-style:dashed}
 .roster button:enabled:hover img{filter:none}
 .roster button:disabled{opacity:1;cursor:default}
 .roster output{margin-left:.5em;white-space:nowrap}
-.notice{bottom:14%;left:50%;transform:translateX(-50%);padding:1.2em 3.8em;font-size:clamp(15px,1.38cqw,28px);pointer-events:none;white-space:nowrap}
-.notice:empty{display:none}
+/* The announcement is anchored to the camera controls, independent of map zoom. */
+.camp-camera{position:absolute;z-index:981;top:.4%;right:-1%;display:grid;justify-items:end;pointer-events:none}
+.camp-camera nav{position:static;pointer-events:auto}
+.notice{max-width:min(340px,74cqw);margin:3px 1.8cqw 0 0;justify-self:end}
+.notice-card{display:block;padding:.6em 1.25em;border-radius:10px;border:1px solid #bd996b75;
+  color:#ffe4ad;background:linear-gradient(125deg,#2c2038f7,#131022f7);
+  box-shadow:0 6px 20px #08061194;font-size:clamp(13px,1.04cqw,16px);line-height:1.3}
+.camp-notice-enter-active,.camp-notice-leave-active{transition:opacity 160ms ease,translate 160ms ease}
+.camp-notice-enter-from,.camp-notice-leave-to{opacity:0;translate:0 -4px}
+/* Compact decision at the ruins; illustrated NPC cards retain their layout. */
+dialog.ruins-dialog{width:min(360px,calc(100vw - 32px));font-size:clamp(14px,1.1vw,17px)}
+.ruins-dialog .dialog-body{width:100%;padding:1em 1.25em}
+.ruins-dialog .answers{display:flex;flex-direction:column;align-items:stretch;gap:0}
+.ruins-dialog .answers button{width:100%;justify-content:space-between;text-align:left;padding:.35em .6em;min-height:44px}
+.ruins-dialog .answers button+button{border-top:1px solid var(--nv-rule)}
+.ruins-dialog .answers button:hover{background:#ffdfaa15}
 @media(max-width:900px){header{display:none}}
