@@ -178,3 +178,21 @@ Contrôles à reproduire sur un compte vierge pour chaque état testé
 5. Arrêter les services, redémarrer PostgreSQL et répéter les contrôles de stockage. Comparer les lignes de chaque compte séparément.
 
 Ce contrôle porte sur les commandes HTTP et la persistance. Il ne couvre ni le rendu dans le navigateur, ni les performances GPU, ni l’équilibrage.
+
+## Proposition jouable · Prologue au Camp des fouilles
+
+Activer `VITE_CAMP_PREVIEW=1` au lancement du client ou pendant sa compilation pour évaluer cette première scène. Le lot graphique est proposé à validation. Le parcours normal reste inchangé avec l’option absente. Dans « Découvrir Le Palais », choisir « Nouvelle traversée ». La reprise continue de rejoindre directement la salle sauvegardée.
+
+Le Porteur arrive seul par le chemin au sud-ouest. La touche V alterne le tableau complet et le suivi rapproché. Les deux vues partagent la position et le masque de marche. Clic au sol, flèches et ZQSD déplacent le Porteur. Cliquer sur un habitant demande une approche puis une conversation. À portée, E ouvre aussi l’échange. Échap interrompt un trajet ou ferme le dialogue. Chaque réplique affiche littéralement PLACEHOLDER.
+
+| Identité proposée | Occupation | Position |
+| --- | --- | --- |
+| Anselme | Chef de fouille, carnet | Tentes ouest |
+| Iria | Intendante, mains au feu | Tabouret central |
+| Silas | Manœuvre, panier | Navette entre le camp et le sentier nord-est |
+| Nora | Céramologue, tri des tessons | Tamis au sud-est |
+| Basile | Cartographe, lecture du plan | Auvent est |
+
+Le chemin vers les ruines reste ouvert dès l’arrivée. « Rester au camp » conserve la position. « Franchir le seuil » redonne la main à la procédure normale de création, avec confirmation préalable si une ancienne traversée existe. Quitter le camp retourne au choix de traversée. Cette proposition locale précède la création de la partie. Elle ne modifie aucun souvenir, inventaire ni combat et ne sauvegarde pas les pas du prologue.
+
+Le fond sans personnes est une plaque 2D de 1672 × 941. Les polygones de circulation, obstacles, sites et points d’approche sont regroupés dans `apps/game-client/src/features/camp/camp.ts`. Un pas de grille vaut huit pixels de référence. Le calcul A* commun au prototype du Hall interdit de couper les angles. Les cinq portraits et leurs feuilles WebP indépendantes sont sous `art/`. Chaque feuille contient quatre cellules de 160 × 148, dans l’ordre face, occupation, pas et dos. Seul Silas parcourt une boucle dans cette version. Tester le chemin du titre au seuil avec `VITE_CAMP_PREVIEW=1 npx playwright test camp.spec` depuis le client. Les réponses des services de ce test sont simulées.

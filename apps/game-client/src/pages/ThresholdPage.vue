@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { GAME_TITLE } from '../shared/config/branding';
 import { useRouter } from 'vue-router';
@@ -13,6 +13,18 @@ import RoomPassage from '../features/runs/components/RoomPassage.vue';
 import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import { runLocation } from '../features/runs/runLocation';
 import { useRunStore } from '../features/runs/stores/runStore';
+
+// Opt-in until the prologue art and its place in the story are approved.
+const CampScene = import.meta.env.VITE_CAMP_PREVIEW === '1'
+  ? defineAsyncComponent(() => import('../features/camp/CampScene.vue')) : null;
+const inCamp = ref(false);
+const newTraversal = ref<HTMLButtonElement>();
+async function exitCamp(enter: boolean) {
+  inCamp.value = false;
+  await nextTick();
+  newTraversal.value?.focus();
+  if (enter && active) beginTraversal();
+}
 
 const router   = useRouter();
 const runStore = useRunStore();
@@ -107,6 +119,14 @@ function onClickReprendre() {
 }
 
 function onClickNouvelle() {
+  if (CampScene) {
+    inCamp.value = true;
+    return;
+  }
+  beginTraversal();
+}
+
+function beginTraversal() {
   if (!traversalsEnabled.value || isTransitioning.value) return;
   if (hasResumable.value) {
     showConfirm.value = true;
@@ -136,10 +156,10 @@ async function confirmAbandon() {
 </script>
 
 <template>
-  <main class="threshold-screen nocturne-ui" :inert="!!openingRunId">
+  <main class="threshold-screen nocturne-ui" :inert="!!openingRunId || inCamp">
     <header class="title-masthead">
       <span><span aria-hidden="true">✦</span> Le Tome des Silences</span>
-      <TitleMusic :suspended="!!openingRunId" />
+      <TitleMusic :suspended="!!openingRunId || inCamp" />
       <SessionMenu />
     </header>
 
@@ -195,7 +215,7 @@ async function confirmAbandon() {
             class="title-command threshold-link"
             :class="{ 'title-command--primary threshold-link--primary': !hasResumable }"
             :disabled="!traversalsEnabled || runStore.isLoadingResumableRun || isTransitioning"
-            @click="onClickNouvelle"
+            ref="newTraversal" @click="onClickNouvelle"
           >
             <span aria-hidden="true">◇</span>
             <span class="threshold-link__label">Nouvelle traversée</span>
@@ -243,6 +263,7 @@ async function confirmAbandon() {
       <RoomPassage v-if="openingRunId" class="nocturne-ui" variant="opening" @finish="finishOpening" />
     </Teleport>
   </main>
+  <CampScene v-if="inCamp" @leave="exitCamp(false)" @enter="exitCamp(true)" />
 </template>
 
 <style scoped>
