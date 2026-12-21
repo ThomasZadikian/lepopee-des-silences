@@ -60,3 +60,31 @@
 .hall-preview.nocturne-ui .tray-card {--speaker:url('../servant/servante-portrait.webp')}
 .hall-preview.nocturne-ui .counter-site {--speaker:url('../../../assets/npc-portraits/marchande-du-hall.webp')}
 .hall-preview.nocturne-ui .servant-event::backdrop {background:linear-gradient(transparent,#0b0714b3)}
+
+/* Nocturne IV compact (proposition 02), cartes peintes sur grand écran. */
+@media (min-width: 861px) and (min-height: 621px) {
+  /* Compared with the same Nocturne HUD at the same camera and viewport. */
+  /* HUD on the map: artwork/tabs approx 60%, keep readable labels and hit areas. */
+  .hall-preview.nocturne-ui .nv-team { gap: .22cqw; }
+  .hall-preview.nocturne-ui .nv-team .nv-hero { width:clamp(44px,2.88cqw,54px);min-width:44px;min-height:44px;padding:0 2px; }
+  .hall-preview.nocturne-ui .nv-team .nv-hero img { width:clamp(28px,2.88cqw,54px);margin-inline:auto; }
+  .hall-preview.nocturne-ui .nv-team .nv-meter { width:76%;height:2px;margin:2px auto; }
+  .hall-preview.nocturne-ui .nv-team:before { inset:-14% -12% -24% -16%; }
+  .hall-preview.nocturne-ui .nv-room { scale:.6; transform-origin:top center; }
+  .hall-preview.nocturne-ui .nv-goal { scale:.6;transform-origin:bottom left;min-height:74px; }
+  .hall-preview.nocturne-ui .nv-action { scale:.6;transform-origin:bottom center;min-height:74px;transform:translateX(-83.3333%); }
+  .hall-preview.nocturne-ui .nv-room span { font-size:clamp(24px,2.4cqw,42px); }
+  .hall-preview.nocturne-ui .nv-room em,
+  .hall-preview.nocturne-ui .nv-goal em { font-size:max(.87em,21px); }
+  /* Peripheral commands: 80%, anchored towards the frame with >=44px controls. */
+  .hall-preview.nocturne-ui .nv-wallet { scale:.8;transform-origin:top right; }
+  .hall-preview.nocturne-ui .nv-tools { scale:.8;transform-origin:bottom right; }
+  .hall-preview.nocturne-ui .nv-wallet button,
+  .hall-preview.nocturne-ui .nv-tools button { min-width:55px;min-height:55px; }
+  .hall-preview.nocturne-ui .spatial-surface button.painted-view { scale:.8;transform-origin:top right;min-height:55px; }
+  .hall-preview.nocturne-ui .nv-support .spatial-status { scale:.8;transform-origin:bottom center; }
+  .hall-preview.nocturne-ui .nv-hud:before { background:linear-gradient(#0b0917de,transparent 16%,transparent 84%,#0b0917ab); }
+  .hall-preview.nocturne-ui .nv-room {transform:translateX(-83.3333%)}
+  .hall-preview.nocturne-ui .nv-tools:before {inset:-22% -10%}
+  .hall-preview.nocturne-ui .nv-wallet:before {inset:-34% -22% -37% -12%}
+}

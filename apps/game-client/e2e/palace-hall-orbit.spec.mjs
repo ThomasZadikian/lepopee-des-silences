@@ -11,6 +11,19 @@ for (const room of ['hall','palier']) {
     await expect(surface).toHaveAttribute('data-renderer','diorama');
     await expect(surface).toHaveAttribute('data-map-view','wide');
     await expect(page.locator('.nv-hero')).toHaveCount(4);
+    const portrait = page.locator('.nv-hero img').first();
+    const card = page.locator('.nv-hero').first();
+    const observer = page.getByRole('button',{name:'Observer',exact:true});
+    const cameraToggle = page.getByRole('button',{name:/Suivre le Porteur/});
+    const widthOf = locator => locator.evaluate(el => el.getBoundingClientRect().width);
+    expect(await widthOf(portrait)).toBeLessThan(42);
+    for (const control of [card, observer, cameraToggle]) {
+      const area = await control.boundingBox();
+      expect(area.width).toBeGreaterThanOrEqual(44);
+      expect(area.height).toBeGreaterThanOrEqual(44);
+    }
+    await cameraToggle.focus();
+    await expect(cameraToggle).toBeFocused();
     await page.getByRole('button',{name:/Suivre le Porteur/}).click();
     await expect(surface).toHaveAttribute('data-map-view','follow');
     await page.getByRole('button',{name:/Vue d’ensemble/}).click();
