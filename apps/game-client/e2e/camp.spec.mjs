@@ -36,7 +36,7 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
   await camp.locator('button[data-hero="thomas"]').click();
   await expect(camp.locator('output')).toHaveText('4 / 4');
   await expect(camp.locator('.hero.recruit')).toHaveCount(0);
-  await expect(camp.locator('div.hero')).toHaveCount(4);
+  await expect(camp.locator('div.hero')).toHaveCount(1);
   for(const name of ['Anselme','Iria','Silas','Nora','Basile']){
     await camp.getByLabel('Voir '+name).click();
     const dialog = camp.getByRole('dialog');
@@ -47,7 +47,9 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
     await page.keyboard.press('Escape');
   }
   await camp.locator('.ruins').click();
+  await expect(camp.locator('div.hero')).toHaveCount(4);
   await camp.getByText('Rester au camp').click();
+  await expect(camp.locator('div.hero')).toHaveCount(1);
   await page.keyboard.press('e');
   await camp.getByText('Franchir le seuil').click();
   await expect(page.getByRole('heading',{name:/Abandonner la traversée/})).toBeVisible();

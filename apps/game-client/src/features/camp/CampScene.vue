@@ -26,6 +26,8 @@ const objective=computed(()=>missing.value.length?'Recruter '+missing.value[0]!.
 const faceAssets=import.meta.glob<string>('../../assets/hero-portraits/*-face.webp',{eager:true,import:'default'});
 const face=(id:string)=>faceAssets['../../assets/hero-portraits/'+id+'-face.webp'];
 const current = ref<Site>();
+// Unrecruited companions are on-map NPCs; after joining, only show formation at the ruin event.
+const shownMembers = computed(() => current.value?.id === 'ruin' ? group.value.members : []);
 const pending = ref<Site>();
 const destination = ref<Point>();
 const near = computed(()=>sites.find(site=>!group.value.has(site) && distance(player.value,stand(site))<55));
@@ -190,7 +192,7 @@ onUnmounted(()=>{
           <span :class="{reverse:c.id==='thomas'}" :style="{backgroundPosition:'0 '+(c.id==='mane'?0:20)+'%'}"/>
           <em class="label">{{c.name}}</em>
         </button>
-        <div v-for="m in group.members" :key="'ally-'+m.id" class="hero" aria-hidden="true" :data-hero="m.id"
+        <div v-for="m in shownMembers" :key="'ally-'+m.id" class="hero" aria-hidden="true" :data-hero="m.id"
           :style="{...place(m),zIndex:Math.round(m.y)}">
           <span :class="{reverse:m.flip}" :style="{backgroundPosition:((reduced.matches?0:[0,2,1,3][Math.floor(m.step/15)%4]!)*100/3)+'% '+m.row*20+'%'}"/>
         </div>

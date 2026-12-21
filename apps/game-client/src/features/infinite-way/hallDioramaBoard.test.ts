@@ -172,7 +172,7 @@ describe('the spatial Hall and Palier board', () => {
     const porteur = member('p', 'character.player.self');
     const mina = member('m', 'character.mina');
     const thomas = member('t', 'character.thomas');
-    view.board.update({ ...basic, party: [porteur, mina] });
+    view.board.update({ ...basic, party: [porteur, mina], partyPresentation: 'group' });
     view.scans.forEach(finish => finish());
     view.flush();
     const scene = render.draw.mock.lastCall?.[0] as Scene;
@@ -187,13 +187,31 @@ describe('the spatial Hall and Palier board', () => {
     expect(player.rotation.y).not.toBe(bearing);
     expect(player.position.x).toBe(0);
     expect(player.position.z).toBe(1);
-    view.board.update({ ...basic, party: [porteur, thomas] });
+    view.board.update({ ...basic, party: [porteur, thomas], partyPresentation: 'group' });
     view.flush(320);
     expect(scene.getObjectByName('hall-pixel-mina')).toBeUndefined();
     expect(scene.getObjectByName('hall-pixel-thomas')?.visible).toBe(true);
-    view.board.update({ ...basic, party: [porteur, { ...thomas, isDefeated: true }] });
+    view.board.update({ ...basic, party: [porteur, { ...thomas, isDefeated: true }], partyPresentation: 'group' });
     view.flush(420);
     expect(scene.getObjectByName('hall-pixel-thomas')?.visible).toBe(false);
+  });
+
+  it('shows only the leader in free movement and restores the group for an event', () => {
+    const view = mount();
+    const party = [member('p', 'character.player.self'), member('m', 'character.mina')];
+    view.board.update({ ...basic, party: [...party].reverse() });
+    view.scans.forEach(finish => finish());
+    view.flush();
+    const scene = render.draw.mock.lastCall?.[0] as Scene;
+    expect(scene.getObjectByName('hall-pixel-porteur')?.visible).toBe(true);
+    expect(scene.getObjectByName('hall-pixel-mina')?.visible).not.toBe(true);
+    view.board.update({ ...basic, party, spatialTray: { id: 'tray', approach: { x: 0, z: 0 }, cue: 'dialogue' } });
+    view.flush(220);
+    expect(scene.getObjectByName('hall-pixel-mina')?.visible).toBe(true);
+    view.board.update({ ...basic, party: [party[1]!], partyPresentation: 'leader' });
+    view.flush(320);
+    expect(scene.getObjectByName('hall-pixel-mina')?.visible).toBe(false);
+    expect(scene.getObjectByName('hall-pixel-porteur')?.visible).toBe(true);
   });
 
   it('reuses the Palier scene and its depth occlusion without leaking Hall-only markers', () => {

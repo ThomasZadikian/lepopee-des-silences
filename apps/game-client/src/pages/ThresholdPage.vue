@@ -14,9 +14,22 @@ import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHisto
 import { runLocation } from '../features/runs/runLocation';
 import { useRunStore } from '../features/runs/stores/runStore';
 
-// Opt-in until the prologue art and its place in the story are approved.
+// The temple placeholder is opt-in. The default exit still starts the current traversal.
 const CampScene = defineAsyncComponent(() => import('../features/camp/CampScene.vue'));
 const inCamp = ref(false);
+const TemplePreview = defineAsyncComponent(() => import('../features/temple/TemplePreview.vue'));
+const inTemplePreview = ref(false);
+const prologueActive = computed(() => inCamp.value || inTemplePreview.value);
+function enterRuins() {
+  if (import.meta.env.VITE_TEMPLE_PREVIEW !== '1') return exitCamp(true);
+  inCamp.value = false;
+  inTemplePreview.value = true;
+}
+async function closeTemplePreview() {
+  inTemplePreview.value = false;
+  await nextTick();
+  newTraversal.value?.focus();
+}
 const newTraversal = ref<HTMLButtonElement>();
 async function exitCamp(enter: boolean) {
   inCamp.value = false;
@@ -163,11 +176,11 @@ async function confirmAbandon() {
 </script>
 
 <template>
-  <main class="threshold-screen nocturne-ui" :inert="!!openingRunId || inCamp">
+  <main class="threshold-screen nocturne-ui" :inert="!!openingRunId || prologueActive">
     <header class="title-masthead">
       <span><span aria-hidden="true">✦</span> Le Tome des Silences</span>
-      <TitleMusic :suspended="!!openingRunId || inCamp" />
-      <SessionMenu v-if="!inCamp" />
+      <TitleMusic :suspended="!!openingRunId || prologueActive" />
+      <SessionMenu v-if="!prologueActive" />
     </header>
 
     <div class="threshold-content">
@@ -270,7 +283,8 @@ async function confirmAbandon() {
       <RoomPassage v-if="openingRunId" class="nocturne-ui" variant="opening" @finish="finishOpening" />
     </Teleport>
   </main>
-  <CampScene v-if="inCamp" @leave="exitCamp(false)" @enter="exitCamp(true)" />
+  <CampScene v-if="inCamp" @leave="exitCamp(false)" @enter="enterRuins" />
+  <TemplePreview v-if="inTemplePreview" @leave="closeTemplePreview" />
 </template>
 
 <style scoped>

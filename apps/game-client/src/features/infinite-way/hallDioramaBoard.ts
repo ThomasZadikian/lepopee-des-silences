@@ -59,6 +59,7 @@ export interface DioramaState {
   spatialLandmarks?: readonly HallSpatialPoint[];
   spatialEcho?: readonly { id: string; point: HallSpatialPoint }[];
   party: readonly RunPartyMemberDto[];
+  partyPresentation?: "leader" | "group";
   merchant: boolean;
   motion: boolean;
   lit: boolean;
@@ -422,7 +423,13 @@ export function createHallDioramaBoard(
     } else if (hallArt) {
       hallArt.update(perspective, state.motion ? dt : 0, time, state.lit);
     }
-    for (const [i, p] of state.party.slice(0, offsets.length).entries()) {
+    const showGroup = state.partyPresentation === 'group' || state.spatialTray?.cue === 'dialogue';
+    if (!showGroup && state.party.length) {
+      // The exploration avatar is the Porteur regardless of party order or combat K.O.
+      if (!actorAt('party:0', 'porteur', player, player.heading))
+        objectAt('party-fallback:0', 'selection', player, .55);
+    }
+    for (const [i, p] of (showGroup ? state.party.slice(0, offsets.length) : []).entries()) {
       if (p.isDefeated) continue;
       const [x, z] = offsets[i]!;
       const figure = battleFigureFor(p.definitionKey, 'ally');
