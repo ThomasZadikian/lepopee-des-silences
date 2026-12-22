@@ -54,6 +54,9 @@ jobs:
   game-client:
     uses: ./.github/workflows/_frontend.yml
 
+  game-desktop:
+    uses: ./.github/workflows/_native-windows.yml
+
   migration-consistency:
     uses: ./.github/workflows/_migration-consistency.yml
 
@@ -92,6 +95,7 @@ jobs:
       - game-client
       - migration-consistency
       - local-dev-launcher
+      - game-desktop
       - sonarcloud
     runs-on: ubuntu-24.04
     steps:

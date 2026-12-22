@@ -1,0 +1,42 @@
+# Client natif d’Infinite Way pour Windows
+
+L’exécutable Godot .NET Windows x64 est le seul point d’entrée joueur retenu. Les sources web restent présentes comme référence de parité et de production des ressources. Le nouveau processus de livraison ne fabrique pas de client web et n’éteint pas les environnements historiques. Le prologue s’arrête au Temple : pas de raccordement au Hall, pas de nouveau scénario ni d’activation du mode Infinity Way en construction.
+
+## Contrats à préserver
+
+- **Présentation.** Porteur seul quand c’est la règle de la scène, caméra V, cartes peintes, occlusion selon les appuis, ratios des figures et palette Nocturne. Bulles compactes au-dessus de l’objet ou du PNJ, uniquement pour une interaction présente ; activation équivalente à la souris ou au clavier. Dialogue au premier plan sur fond encre translucide, filet laiton, portrait lié à la réplique quand il existe, écriture progressive. Un premier appui révèle le texte ; l’appui suivant avance. Ne valider un état de quête qu’après le dialogue.
+- **Scénario.** Écran titre, Camp, recrutement dans l’ordre réel, puis Temple. Ne pas inventer de passage vers le Hall. Les laboratoires restent hors parcours normal.
+- **Autorité.** Référencer les bibliothèques domaine existantes ; les scènes Godot affichent leurs décisions sans seconde formule de dégâts. La géométrie Hall/Palier est embarquée directement depuis les JSON contractuels et chargée avec le parseur utilisé par le moteur.
+- **Combat.** Reprendre les vrais combattants, raretés, rangs et légalité du ciblage, ordre de jeu, talents, effets, gardes, scripts et récompenses. Conserver les cinématiques et le moment de leurs dialogues.
+- **Sauvegardes.** Le fichier du Camp n’écrase rien du web. Pour les traversées, versionner le format natif, préserver profil, partie et reçus avec écritures atomiques, puis comparer les états avant/après la reprise. Ne pas supprimer les données d’origine. Un import ne doit jamais recréer une récompense ou une dépense déjà appliquée.
+- **Parcours non joignables.** Ne pas réactiver le Comptoir ni d’autres événements inactifs au motif qu’une définition existe. Les dossiers de combat, Carnet/Atlas, états du Palais et interactions Hall/Palier restent dans le périmètre de parité là où réellement accessibles.
+
+## Périmètre et validation
+
+| Partie | Portage natif et preuve attendue |
+|---|---|
+| Prologue | Parcours Titre → Camp → Temple → menu ; rejet d’un mauvais symbole, vantail qui s’ouvre au bon symbole, retour sans run serveur. Scènes et parcours couverts par des tests automatisés du moteur. |
+| Windows | ZIP autonome. Le contrôle CI prévu lance l’exécutable exporté sans le navigateur ; l’affichage et les contrôles doivent être validés en plus sur un PC cible. |
+| Palais | Hall et Palier conservés en laboratoires de géométrie, sans raccordement au prologue et sans prétendre livrer leurs événements ou leurs combats. |
+| Combat | Les entraînements isolés réutilisent le moteur C#. Les techniques et effets complets, cinématiques scénarisées et récompenses de campagne ne sont pas déclarés portés par ces entraînements. |
+| Écrans | Fenêtres et bulles du prologue ; ne pas assimiler le carnet du prologue à une reprise complète de l’inventaire, des talents, de l’Atlas et de l’historique. |
+| Sauvegardes | Les reprises du prologue et d’un entraînement doivent être vérifiées séparément. Les comptes, reçus et anciennes traversées web ne sont pas importés par le seul changement de lanceur. |
+
+## Projet natif
+
+Le projet sous apps/game-desktop utilise Godot 4.8 .NET, SDK .NET 10 et le moteur de rendu Compatibility. Les domaines GameEngine et Player sont des références projet, pas des copies. Les outils de génération d’assets lisent le client existant ; l’exécutable ne lance ni Node ni un navigateur.
+
+Depuis apps/game-desktop, importer le projet en mode headless, compiler InfiniteWay.csproj puis lancer les tests avec le moteur :
+
+    godot --headless --editor --import --path .
+    dotnet build InfiniteWay.csproj
+    godot --headless --path . -- --title-smoke
+    godot --headless --path . -- --camp-smoke
+    godot --headless --path . res://TempleScene.tscn -- --temple-smoke
+    godot --headless --path . -- --palace-smoke
+    godot --headless --path . -- --training-smoke
+    godot --headless --path . -- --prologue-smoke
+
+Le préréglage Windows Desktop exporte le jeu avec les fichiers EXE, PCK et le dossier du runtime .NET. Les ateliers temporaires --hall-paint et --palier-paint vérifient le rendu de référence et la navigation par masque ; pas de combat ni de progression d’une traversée dans ces deux ateliers. L’atelier isolé --training exerce les commandes du vrai moteur tactique sans déclencher le parcours scénarisé.
+
+La [livraison Windows](verification-et-livraison.md) produit un ZIP de la révision testée et un SHA-256 dans Actions, sans publier un site ou une release publique.

@@ -1,10 +1,10 @@
 # Documentation de référence
 
-**Le tome des silences - Infinite way** est le jeu ; le livre *Le Regard d’Élise* demeure un projet distinct. Ce corpus décrit la branche de travail **`develop`**, pas un environnement déployé.
+**Le tome des silences - Infinite way** est le jeu ; le livre *Le Regard d’Élise* demeure un projet distinct. Ce corpus décrit les sources, pas un environnement déployé. Les SFD documentent aussi les comportements du client historique conservés comme référence : leur présence ne certifie pas qu’ils sont tous raccordés à l’exécutable.
 
 ## Point d’entrée
 
-- Pour jouer ou démarrer les services : [README racine](../README.md).
+- Pour lancer l’exécutable Windows : [README racine](../README.md).
 - Pour intervenir sur le dépôt : [AGENTS.md](../AGENTS.md).
 - Pour voir ce qui change à chaque version : [notes de version d’Infinite Way](patch-notes/README.md).
 - Pour vérifier une règle : ouvre la SFD concernée et suis ses liens vers le code et les tests. Les références transverses expliquent les contraintes de production et de livraison.
@@ -43,6 +43,7 @@
 | [Combat illustré](reference/combat-illustre.md) | Figurines de combat, proportions, poses et ciblage du Hall et du Palier. |
 | [Animations des techniques](reference/animations-techniques-palais.md) | Inventaire vérifié et brief de production pour les effets de combat. |
 | [Atlas peints des effets de combat](reference/atlas-effets-combat.md) | Ancrages, signaux du replay et retour au rendu de secours. |
+| [Client natif Windows](reference/client-natif-windows.md) | Périmètre du portage et contrôles de l’exécutable Godot .NET. |
 | [Architecture](reference/architecture.md) | Responsabilités, frontières et contrats entre client, Game Engine, Catalog et Player. |
 | [Vérification et livraison](reference/verification-et-livraison.md) | Lancement, tests, coverage, CI/CD et gestion des branches. |
 | [Migrations locales](quality/migrations-locales.md) | Fabriques EF, configuration locale et précautions. |

@@ -1,0 +1,158 @@
+using Godot;
+
+public partial class MainMenu : Control
+{
+    readonly string[] discoveryLabels = ["Nouvelle traversée","Reprendre","Retour"];
+    AudioStreamPlayer music = null!;
+    VBoxContainer choices = null!;
+    Button sound = null!;
+    bool busy;
+    public override void _Ready()
+    {
+        var args=OS.GetCmdlineUserArgs();
+        if(args.Contains("--title-smoke"))
+        {
+            Build();
+            try
+            {
+                if(choices.GetChildCount()!=2 || !((Button)choices.GetChild(1)).Disabled ||
+                    !ResourceLoader.Exists("res://assets/title/palace-arrival.webp") ||
+                    !ResourceLoader.Exists("res://assets/title/noctis-memoria-title.ogg"))
+                    throw new InvalidOperationException("Écran titre incomplet");
+                Discovery();
+                if(!choices.GetChildren().OfType<Button>().Select(b=>b.Text).SequenceEqual(discoveryLabels)) throw new InvalidOperationException("Entrées du Scénario");
+                NativePrologueSave.Smoke();
+                GD.Print("TITLE_SMOKE_OK");GetTree().Quit();
+            }
+            catch(Exception e){GD.PushError(e.Message);GetTree().Quit(1);}
+            return;
+        }
+        if (args.Contains("--desktop-flow-smoke"))
+        {
+            Build();
+            ((Button)choices.GetChild(0)).EmitSignal(Button.SignalName.Pressed);
+            ((Button)choices.GetChild(0)).EmitSignal(Button.SignalName.Pressed);
+            var input = choices.GetChildren().OfType<LineEdit>().Single();
+            input.Text = "Alix";
+            input.EmitSignal(LineEdit.SignalName.TextSubmitted, input.Text);
+            return;
+        }
+        if(args.Any(a=>a is "--training" or "--training-smoke"))
+        { CallDeferred(nameof(OpenTraining)); return; }
+        if(args.Any(a=>a is "--hall-paint" or "--palier-paint" or "--palace-smoke"))
+        { CallDeferred(nameof(OpenPalaceLab)); return; }
+        if(args.Contains("--smoke")||args.Contains("--camp-smoke")||args.Contains("--prologue-smoke")||args.Contains("--capture"))
+        { CallDeferred(nameof(OpenCampSmoke)); return; }
+        Build();
+    }
+
+    void OpenCampSmoke() => Open(NativeProfile.CampScene);
+    void OpenTraining() => Open("res://CombatTraining.tscn");
+    void OpenPalaceLab() => Open("res://PalacePaintLab.tscn");
+
+    void Build()
+    {
+        var image=new TextureRect {
+            Texture=GD.Load<Texture2D>("res://assets/title/palace-arrival.webp"),
+            ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode=TextureRect.StretchModeEnum.KeepAspectCovered,
+            MouseFilter=MouseFilterEnum.Ignore,
+        };
+        AddChild(image);image.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var shade=new ColorRect{Color=new Color(.025f,.02f,.045f,.4f), MouseFilter=MouseFilterEnum.Ignore};
+        AddChild(shade);shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var host=new CenterContainer();AddChild(host);host.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var stack=new VBoxContainer{Alignment=BoxContainer.AlignmentMode.Center,CustomMinimumSize=new(580,0)};
+        stack.AddThemeConstantOverride("separation",22);
+        host.AddChild(stack);
+        var heading=new Label{Text="Le tome des silences - Infinite way",HorizontalAlignment=HorizontalAlignment.Center};
+        heading.AddThemeColorOverride("font_color",NativeUi.Text);
+        heading.AddThemeFontSizeOverride("font_size",52);
+        stack.AddChild(heading);
+        var border=new ColorRect{Color=NativeUi.Gold,CustomMinimumSize=new(0,1),MouseFilter=MouseFilterEnum.Ignore};
+        stack.AddChild(border);
+        choices=new VBoxContainer(); choices.AddThemeConstantOverride("separation",12);stack.AddChild(choices);
+        var stream=GD.Load<AudioStreamOggVorbis>("res://assets/title/noctis-memoria-title.ogg");
+        stream.Loop=true;
+        music=new AudioStreamPlayer{Stream=stream,VolumeDb=Mathf.LinearToDb(.22f)};
+        AddChild(music);
+        if(!OS.GetCmdlineUserArgs().Contains("--title-smoke"))music.Play();
+        sound=new Button{Text="Musique : oui",Position=new Vector2(25,25)};
+        NativeUi.StyleButton(sound); AddChild(sound);
+        sound.Pressed+=()=>{music.StreamPaused=!music.StreamPaused;sound.Text=music.StreamPaused?"Musique : non":"Musique : oui";};
+        Main();
+    }
+
+    void ResetChoices()
+    {
+        foreach(Node n in choices.GetChildren()){choices.RemoveChild(n);n.QueueFree();}
+    }
+
+    Button Command(string text, Action action, bool enabled=true)
+    {
+        var button=new Button{Text=text,CustomMinimumSize=new(0,64),Disabled=!enabled};
+        NativeUi.StyleButton(button);choices.AddChild(button);
+        button.Pressed+=()=>{if(!busy)action();};return button;
+    }
+
+    void Main()
+    {
+        ResetChoices();
+        Command("✦  Découvrir Le Palais",Discovery).GrabFocus();
+        Command("◇  Infinity Way   ·   En construction",()=>{},false);
+    }
+
+    void Discovery()
+    {
+        ResetChoices();
+        Command(discoveryLabels[0],PlayerName).GrabFocus();
+        var checkpoint = NativePrologueSave.Read();
+        bool legacyCamp = !File.Exists(NativePrologueSave.Path) && File.Exists(NativeProfile.CampSavePath);
+        Command(discoveryLabels[1], () =>
+        {
+            NativeProfile.Resume = checkpoint;
+            NativeProfile.ResumeCamp = legacyCamp;
+            NativeProfile.Name = checkpoint?.Name ?? "";
+            TransitionTo(checkpoint?.Scene == "temple" ? NativeProfile.TempleScene : NativeProfile.CampScene);
+        }, checkpoint is not null || legacyCamp);
+        Command(discoveryLabels[2],Main);
+    }
+
+    void PlayerName()
+    {
+        ResetChoices();
+        var input=new LineEdit{PlaceholderText="Prénom du Porteur",Text=NativeProfile.Name,MaxLength=30,CustomMinimumSize=new(0,58)};
+        input.AddThemeStyleboxOverride("normal",NativeUi.Surface());
+        input.AddThemeFontSizeOverride("font_size",24);
+        choices.AddChild(input);
+        void Start(){
+            if(busy)return;
+            NativeProfile.ResumeCamp=false;
+            NativeProfile.Resume=null;
+            NativeProfile.NewPrologue=true;
+            NativeProfile.Name=input.Text.Trim();
+            TransitionTo(NativeProfile.CampScene);
+        }
+        Command("Entrer   ›",Start);
+        Command("Retour",Discovery);
+        input.TextSubmitted+=_=>Start();
+        input.GrabFocus();
+    }
+
+    void TransitionTo(string scene)
+    {
+        busy=true;
+        var cover=new ColorRect{Color=Colors.Black,Modulate=new Color(1,1,1,0)};
+        AddChild(cover);cover.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var t=CreateTween();t.SetParallel(true);
+        t.TweenProperty(cover,"modulate:a",1,.45).SetTrans(Tween.TransitionType.Sine);
+        t.TweenProperty(music,"volume_db",-48,.45);
+        t.SetParallel(false).TweenCallback(Callable.From(()=>Open(scene)));
+    }
+
+    void Open(string scene)
+    {
+        var status=GetTree().ChangeSceneToFile(scene);
+        if(status!=Error.Ok){GD.PushError($"Ouverture impossible : {scene} ({status})");GetTree().Quit(1);}
+    }
+}

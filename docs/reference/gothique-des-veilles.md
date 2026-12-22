@@ -16,6 +16,10 @@ La direction hybride validée par Thomas s’applique aussi bien au Camp et au T
 
 Depuis `apps/game-client`, lancer `npm run test:e2e -- hybrid-art camp.spec palace-hud palace-scenes` pour contrôler les poses, la navigation et les deux salles. Inspecter aussi les transitions en mouvement et la cohérence des silhouettes sur les fonds les plus clairs.
 
+## Dialogues et bulles du client natif
+
+Le Camp natif validé fixe le rendu : encart encre translucide et filet de laiton, portrait de l’interlocuteur quand il existe, texte ivoire et écriture progressive. Une bulle compacte et ancrée à l’élément interactif affiche son nom et l’action disponible ; la souris et le clavier permettent la même interaction. Le panneau de dialogue s’affiche au premier plan. Voir [le portage Windows natif](client-natif-windows.md).
+
 ## Interface Nocturne IV
 
 **Hall peint.** Liseré de papier brossé au bord du viewport et lavis indigo sous les commandes. Dans la vue d’ensemble, agrandir visuellement le Porteur sans déplacer ses appuis ni modifier la carte : la mise à l’échelle s’atténue en vue suivie. Garder les compagnons hors de la carte sauf mise en scène prévue. Ce cadre est propre au Hall ; il n’écrase pas la composition du Palier.

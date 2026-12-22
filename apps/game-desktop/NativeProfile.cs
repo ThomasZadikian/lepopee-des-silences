@@ -1,0 +1,14 @@
+internal static class NativeProfile
+{
+    internal const string MenuScene="res://MainMenu.tscn";
+    internal const string CampScene="res://Camp.tscn";
+    internal const string TempleScene="res://TempleScene.tscn";
+    internal static string Name { get; set; } = "";
+    internal static bool ResumeCamp { get; set; }
+    internal static bool NewPrologue { get; set; }
+    internal static NativePrologueSave.Snapshot? Resume { get; set; }
+
+    internal static string DisplayName => Name.Trim().Length == 0 ? "Porteur" : Name.Trim();
+    internal static string Dialogue(string value) => value.Replace("[[PLAYER]]", DisplayName, StringComparison.Ordinal);
+    internal static string CampSavePath => Godot.ProjectSettings.GlobalizePath("user://camp-v1.json");
+}

@@ -1,0 +1,135 @@
+name: Verify Windows executable
+
+on:
+  workflow_call:
+    inputs:
+      source-ref:
+        description: Immutable Git revision to package; defaults to the caller checkout.
+        type: string
+        required: false
+      package:
+        description: Retain the tested executable bundle as an Actions artifact.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify-windows:
+    name: Godot .NET / Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.source-ref || github.sha }}
+      - name: Setup .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+      - name: Install verified Godot .NET and Windows export template
+        id: godot
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $download = 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable'
+          $root = Join-Path $env:RUNNER_TEMP 'godot-4.8'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          function Receive-Verified([string]$Name, [string]$Sha256) {
+            $destination = Join-Path $root $Name
+            Invoke-WebRequest -Uri "$download/$Name" -OutFile $destination
+            if ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne $Sha256) {
+              throw "SHA-256 mismatch: $Name"
+            }
+            $destination
+          }
+          $editor = Receive-Verified 'Godot_v4.8-stable_mono_win64.zip' 'b541d52f0da14d4e568d1bea2a60f3d3d35fd3598d9ccf18c831ba5b276dadf6'
+          $tpz = Receive-Verified 'Godot_v4.8-stable_mono_export_templates.tpz' 'f2c760514f465d963bd50a213e3f13c8eac1dd225cd2ed1985f854e80ff79cfd'
+          Expand-Archive -LiteralPath $editor -DestinationPath $root
+          $godot = Get-ChildItem -LiteralPath $root -Filter '*console.exe' -File -Recurse | Select-Object -First 1
+          if (!$godot) { throw 'Godot .NET console entrypoint is missing' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead($tpz)
+          $templates = Join-Path $env:APPDATA 'Godot/export_templates/4.8.stable.mono'
+          New-Item -ItemType Directory -Path $templates -Force | Out-Null
+          try {
+            foreach ($name in @('windows_release_x86_64.exe', 'windows_release_x86_64_console.exe')) {
+              $entry = $archive.GetEntry("templates/$name")
+              if (!$entry) { throw "Windows export template is missing: $name" }
+              [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $templates $name), $true)
+            }
+          } finally {
+            $archive.Dispose()
+          }
+          "exe=$($godot.FullName)" >> $env:GITHUB_OUTPUT
+      - name: Import, verify Godot scenes and export the executable
+        shell: pwsh
+        env:
+          GODOT_EXE: ${{ steps.godot.outputs.exe }}
+        run: |
+          $env:DOTNET_PROCESSOR_COUNT = '3'
+          & ./apps/game-desktop/scripts/verify-native.ps1 -Godot $env:GODOT_EXE -ExportWindows
+      - name: Run smoke tests in the packaged Windows executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $build = Get-Item -LiteralPath './apps/game-desktop/release'
+          $exe = Join-Path $build.FullName 'InfiniteWay.exe'
+          $runtime = Join-Path $build.FullName 'data_InfiniteWay_windows_x86_64'
+          foreach ($dll in @('InfiniteWay.dll', 'coreclr.dll', 'hostfxr.dll')) {
+            if (!(Test-Path -LiteralPath (Join-Path $runtime $dll) -PathType Leaf)) {
+              throw "Incomplete self-contained bundle: missing $dll"
+            }
+          }
+          $checks = @{
+            'title-smoke' = @('TITLE_SMOKE_OK','PROLOGUE_SAVE_OK')
+            'desktop-flow-smoke' = @('CAMP_SMOKE_OK','TEMPLE_SMOKE_OK','DESKTOP_FLOW_OK')
+            'training-smoke' = @('INFINITE_WAY_TRAINING_SMOKE_OK')
+          }
+          foreach ($mode in $checks.Keys) {
+            $log = Join-Path $env:RUNNER_TEMP "infinite-way-$mode.log"
+            $process = Start-Process -FilePath $exe -WorkingDirectory $build.FullName -ArgumentList @('--headless', '--quit-after', '600', '--log-file', ('"{0}"' -f $log), '--', "--$mode") -NoNewWindow -PassThru -Wait
+            if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log }
+            if ($process.ExitCode -ne 0) { throw "$mode failed: $($process.ExitCode)" }
+            foreach ($marker in $checks[$mode]) {
+              if (!(Test-Path -LiteralPath $log) -or !(Select-String -Quiet -LiteralPath $log -SimpleMatch $marker)) {
+                throw "$mode did not produce $marker"
+              }
+            }
+          }
+      - name: Produce Windows bundle and checksum
+        if: inputs.package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $build = Get-Item -LiteralPath './apps/game-desktop/release'
+          $destination = Join-Path $env:RUNNER_TEMP 'infinite-way-windows-delivery'
+          New-Item -ItemType Directory -Path $destination -Force | Out-Null
+          $source = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'Git revision missing' }
+          @(
+            'Infinite Way - Windows x64'
+            "Revision: $source"
+            ''
+            'Extract the whole ZIP and start InfiniteWay.exe.'
+            'Keep InfiniteWay.pck and the data_InfiniteWay_windows_x86_64 folder beside it.'
+            'No browser, server or .NET SDK is required to play the prologue.'
+          ) | Set-Content -LiteralPath (Join-Path $build.FullName 'LISEZ-MOI.txt') -Encoding UTF8
+          Copy-Item -LiteralPath 'apps/game-desktop/assets/notebook/Cormorant-OFL.txt' -Destination $build.FullName
+          $files = @('InfiniteWay.exe', 'InfiniteWay.pck', 'data_InfiniteWay_windows_x86_64', 'LISEZ-MOI.txt', 'Cormorant-OFL.txt') |
+            ForEach-Object { Join-Path $build.FullName $_ }
+          $name = 'Infinite-Way-Windows-x64.zip'
+          $zip = Join-Path $destination $name
+          Compress-Archive -LiteralPath $files -DestinationPath $zip -CompressionLevel Optimal
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -LiteralPath (Join-Path $destination 'SHA256SUMS.txt') -Encoding ascii
+      - name: Upload the tested bundle
+        if: inputs.package
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: Infinite-Way-Windows-x64
+          path: ${{ runner.temp }}/infinite-way-windows-delivery/
+          if-no-files-found: error
+          retention-days: 30
