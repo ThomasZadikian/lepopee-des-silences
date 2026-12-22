@@ -35,6 +35,8 @@ Le [contrat et la recette de Palais vivant V2](../sfd/020-exploration-et-eveneme
 
 ## Raccorder le décor et valider
 
+Appliquer la [bibliothèque des cartes peintes](bibliotheque-cartes.md) pour le découpage, les ancrages, les collisions et la validation des passages devant et derrière les objets.
+
 Prévoir au maximum un site de Repos généré par pièce. Une halte de sortie automatique, comme celle du Hall, ne consomme pas cet emplacement.
 
 Prendre pour référence les [tableaux peints des Veilles](gothique-des-veilles.md#exploration--les-tableaux-peints-des-veilles), pas les anciens dioramas en orbite.

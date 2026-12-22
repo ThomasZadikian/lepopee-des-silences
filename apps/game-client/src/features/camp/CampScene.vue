@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue';
 import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, triggerRef} from 'vue';
 import {basile, closeViewObjects, companions, southExitBlocks, southExitNearby, southLookout, siblings, hizumi, approach, distance, entrance, height, path, people, ruin, sites, walkable, width, type Point, type Site} from './camp';
 import { createFormation } from './formation';
@@ -7,7 +8,12 @@ import {campSpeakerNames, earlyRastreDialogue, hizumiRecruitDialogue} from './ca
 import { getSelectedCharacterId } from '../account/selectedCharacter';
 import { getAccessToken } from '../account/authSession';
 import { playerApi } from '../../shared/api/playerApi';
-import { campOccluders } from './campScenery';
+import { campPieces } from './campScenery';
+import { actorOrder } from '../painted-map/scenery';
+import { viewVariables } from '../painted-map/projection';
+import PaintedScenery from '../painted-map/PaintedScenery.vue';
+import floor from './art/terrain.webp';
+import forest from './art/foret.webp';
 import groundAtlasUrl from '../../assets/hall-diorama/noeuds.png';
 import groundAtlas from '../../assets/hall-diorama/noeuds.json';
 import { usePrologueCamera, walkFacing } from './prologueMotion';
@@ -18,6 +24,16 @@ import CampDialogueText from './CampDialogueText.vue';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
 import '../../ui/nocturne/tokens.css';
 
+const DepthInspector=import.meta.env.DEV ? defineAsyncComponent(()=>import('../painted-map/DepthInspector.vue')) : undefined;
+const inspectDepth=ref(false);
+const depthOffsets=ref<Record<string,number>>({});
+function previewDepth(id:string,offset?:number){
+  if(offset===undefined) delete depthOffsets.value[id];
+  else depthOffsets.value[id]=offset;
+}
+const scenery=computed(()=>import.meta.env.DEV && inspectDepth.value
+  ?campPieces.map(p=>p.id in depthOffsets.value?{...p,depth:depthOffsets.value[p.id]}:p)
+  :campPieces);
 const emit = defineEmits<{leave:[], enter:[]}>();
 const art = import.meta.glob<string>('./art/*.webp',{eager:true,import:'default'});
 const image = (id:string) => art['./art/'+id+'.webp'];
@@ -92,6 +108,7 @@ const destination = ref<Point>();
 const near = computed(()=>sites.find(site=>!group.value.has(site) && distance(player.value,stand(site))<55));
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 const {follow,style:camera,atmosphere,followBlend,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
+const relief=computed(()=>viewVariables(player.value.x,player.value.y,{width,height},reduced.matches));
 const keys = new Set<string>();
 const porter = ref<Point>({...people[2]});
 const facing = ref(1);
@@ -101,7 +118,7 @@ let clock=0, walked=0, frame=0, last=0;
 let route:Point[]=[];
 const place = (p:Point) => ({left:p.x/width*100+'%', top:p.y/height*100+'%'});
 const actorPlacement = (p:Point) => ({
-  ...place(p), zIndex:Math.round(p.y),
+  ...place(p), zIndex:actorOrder(p.y),
   '--actor-scale':paintedActorScale(p.y,paintedActorRanges.camp,followBlend.value),
 });
 function groundDetailBox(art: keyof typeof groundAtlas.frames) {
@@ -198,6 +215,7 @@ const direction:Record<string,[number,number]>={
 function keyDown(event:KeyboardEvent){
   if(current.value || event.altKey || event.metaKey || event.ctrlKey) return;
   const key=event.key.toLowerCase();
+  if(import.meta.env.DEV && key==='f8' && !event.repeat){inspectDepth.value=!inspectDepth.value;return}
   if(Object.hasOwn(direction,key)){
     event.preventDefault(); cancel(); keys.add(key);
   }else if(!event.repeat){
@@ -288,20 +306,17 @@ onUnmounted(()=>{
 <template>
   <section class="camp nv" aria-label="Camp des fouilles">
     <div class="stage" :data-view="follow ? 'follow' : 'wide'">
-      <div class="world" ref="world" :style="camera" @click="clickGround">
-        <img class="land" src="./art/camp.webp" alt="Campement dans la lumière du matin. Les ruines sont au nord-est." draggable="false">
+      <div class="world" ref="world" :style="[camera,relief]" @click="clickGround">
+        <PaintedScenery :pieces="scenery" :width="width" :height="height" :floor="floor" :forest="forest"
+          description="Campement dans la lumière du matin. Les ruines sont au nord-est."/>
         <PaintedAtmosphere place="camp" :drift="atmosphere"/>
-        <img v-for="prop in campOccluders" :key="prop.id" class="land prop-foreground"
-          :data-scenery="prop.id" :style="{clipPath: prop.clipPath, zIndex: prop.foot}"
-          src="./art/camp.webp" alt="" aria-hidden="true" draggable="false">
+        <DepthInspector v-if="DepthInspector && inspectDepth" :pieces="scenery" :width="width" :height="height" :actor="player" @preview="previewDepth"/>
         <template v-if="follow">
           <svg v-for="object in closeViewObjects" :key="object.id" class="close-detail" role="img" :aria-label="object.label"
-            :viewBox="groundDetailBox(object.art)" :style="{...place(object),zIndex:object.y}">
+            :viewBox="groundDetailBox(object.art)" :style="{...place(object),zIndex:actorOrder(object.y)}">
             <image :href="groundAtlasUrl" :width="groundAtlas.size[0]" :height="groundAtlas.size[1]"/>
           </svg>
         </template>
-        <div class="hearth" aria-hidden="true"><i v-for="i in 8" :key="i" :style="{'--i':i}"/></div>
-        <span v-for="[x,y] in [[445,375],[405,576],[1288,466],[780,300],[978,222]] as const" :key="x" class="light" :style="place({x,y})"/>
         <button class="ruins" aria-label="Rejoindre les ruines" @click.stop="select(ruin)"/>
         <div v-if="destination" class="target" :style="place(destination)"/>
         <button v-for="p in people" :key="p.id" :data-person="p.id" class="person" :aria-label="'Voir '+p.name"

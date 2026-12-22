@@ -1,0 +1,62 @@
+# Cartes peintes · Bibliothèque et correction des profondeurs
+
+Le Camp V2 est la référence de fabrication validée le 22 décembre 2026. La première intégration jouable couvre le Camp. Le Hall, le Palier et le Temple conservent leurs rendus actuels. Pour le Palais, le moteur de jeu conserve l’autorité sur les déplacements, les portes et les interactions.
+
+## Trouver une pièce
+
+Depuis `apps/game-client`, lancer `npm run dev` et ouvrir **/map-library.html** sur le serveur Vite. La [galerie](../../apps/game-client/map-library.html) sert au développement. Elle montre les textures sans animation, les assemblages reconstitués, les identifiants utilisés dans le Camp et un exemple de placement copiable. Changer le suffixe de l’identifiant à chaque copie. La recherche accepte notamment `west/tent`, `shovel` ou `Foyer`.
+
+| Source | Usage |
+| --- | --- |
+| [Découpes](../../apps/game-client/src/features/painted-map/art) et [clés](../../apps/game-client/src/features/painted-map/textures.ts) | 75 images WebP avec transparence. Garder les marges qui servent aux raccords. |
+| [Assemblages](../../apps/game-client/src/features/painted-map/assemblies.ts) | 11 ensembles réutilisables. Les 19 pièces du foyer comprennent les cendres, 14 pierres et quatre bûches. Le feu est animé séparément. |
+| [Placement du Camp](../../apps/game-client/src/features/camp/campScenery.ts) | 187 instances. Chaque adresse est unique sur la carte. |
+| [Modèle](../../apps/game-client/src/features/painted-map/scenery.ts) et [projection](../../apps/game-client/src/features/painted-map/projection.ts) | Ancre, profondeur, mise à l’échelle et empreinte. |
+| [Rendu Vue](../../apps/game-client/src/features/painted-map/PaintedScenery.vue) | Les objets partagent le contexte d’empilement des personnages. Les plans peints laissent passer les clics. |
+
+## Corriger un passage en jeu
+
+1. Lancer le client en développement. Dans le Camp en vue entière, appuyer sur **F8**. Le point cyan indique les pieds du Porteur. Les zones rouges indiquent les obstacles portés par le décor. Elles ne représentent pas les limites des chemins.
+2. Choisir la pièce dans la liste. La ligne jaune est son seuil de superposition. Vérifier le sens de marche dans les deux directions. L’affichage « devant » ou « derrière » compare les profondeurs, même lorsque les deux silhouettes sont éloignées horizontalement.
+3. Si le personnage apparaît devant trop tôt, augmenter **Décalage**. S’il reste caché trop longtemps, diminuer cette valeur. Le champ modifie uniquement le rendu local. **Rétablir** revient à la définition de cette pièce. Fermer F8 suspend les essais, recharger les efface.
+4. Reporter la valeur retenue dans le fichier de placement. Pour la tente basse, les pieds du décor sont à 741 et le décalage vaut −60. Le seuil est donc 681. Essayer −32 déplace le seuil à 709. Les coordonnées restent inchangées. Corriger la partie en cause, par exemple `west/flap` pour le pan droit. Pour avancer toute la structure, préférer `depthShift` afin de conserver les écarts internes.
+5. Si le Porteur **traverse** le pied d’un meuble, modifier son empreinte. Si la toile ou un accessoire glisse au mouvement, vérifier `pivot`, `relief` et les marges de découpe des pièces solidaires. Une erreur de perspective ne se corrige pas avec le seuil.
+
+### Exemple pour une autre salle
+
+Depuis un dossier frère de `painted-map`, déclarer les pièces en unités du tableau. Les valeurs ci-dessous illustrent trois opérations distinctes.
+
+```ts
+import {assemble, piece, type Piece} from '../painted-map/scenery';
+import * as kit from '../painted-map/assemblies';
+
+export const pieces: Piece[] = [
+  ...assemble('archives', 820, 560, kit.fieldDesk, {
+    scale: .85, depthShift: 8, edits: {journal: {x: 40}},
+  }),
+  ...assemble('abri', 345, 741, kit.trailTent, {
+    edits: {tent: {depth: -32}},
+  }),
+  piece('tabouret', 'seat', 'luggage', 570, 580, 70, 64, {
+    depth: -12, shadow: .93, footprint: {ellipse: [0,-15,30,15]},
+  }),
+];
+```
+
+- `x,y` indiquent le milieu du bord inférieur du cadre transparent. L’axe Y augmente vers le joueur. Le tri se fait au dixième d’unité. À égalité, l’acteur est devant. Réserver `front` et `back` aux plans inconditionnels.
+- `pivot` est le décalage vertical de l’ancre de projection. `relief: 0` fixe la pièce au sol. `drift` déplace un plan flottant comme une branche proche. `fabric` atténue localement la surface devant le Porteur.
+- `ellipse` contient le centre local et les deux rayons. `polygon` contient les paires de coordonnées locales. Le miroir horizontal s’applique aussi à l’empreinte. Une pièce sans empreinte est purement visuelle.
+- `edits` modifie une copie avant mise à l’échelle. `depthShift` s’ajoute après la mise à l’échelle. Modifier la définition dans `assemblies.ts` seulement pour une correction voulue sur toutes ses utilisations.
+
+## Créer une carte
+
+1. Choisir la lumière du lieu selon le [Gothique des Veilles](gothique-des-veilles.md). Composer en vue entière, à angle oblique fixe. Préserver le grain du papier dans les demi-teintes, les ombres indigo et les reflets chauds localisés. Garder le pixel art des personnages net.
+2. Peindre le sol dégagé et le fond avec une marge de mouvement. Compléter les surfaces cachées derrière les objets mobiles. Détacher par exemple les jambages avant et arrière, les vantaux, les ferrures mobiles et le halo. Garder la même origine sur les pièces jointives. Enregistrer chaque nouvelle découpe en WebP transparent dans `art/`, puis sa clé dans `textures.ts`.
+3. Reprendre les 16 groupes du Camp comme guide de découpage. Forêt et sol forment les fonds. Ruines, rochers, sous-bois, intérieurs, mâts, toiles, haubans, bagages, fouilles, foyer, lanternes et premier plan contiennent les objets. Ombres et lumières viennent du rendu. Adapter les motifs au lieu. Le nombre de groupes ne fixe pas le nombre de profondeurs.
+4. Pour une carte Vue, suivre [CampScene](../../apps/game-client/src/features/camp/CampScene.vue). Le cadre de référence utilise `container-type:inline-size`. Le monde reçoit `viewVariables`, le décor et les acteurs restent frères. Passer les fonds propres à la salle et utiliser `actorOrder` pour chaque personnage. Le sol, la visée du clic et le masque restent dans le même repère. La projection CSS est une approximation affine du prototype 3D. Pour une scène Three.js, réutiliser les données de placement et adapter le tri aux unités de la scène.
+5. Pour une marche locale, exclure les empreintes avec `blocks` lors de la construction du masque, comme dans [camp.ts](../../apps/game-client/src/features/camp/camp.ts). Recalculer ce masque si le placement change pendant le jeu. Pour une carte serveur, vérifier les obstacles auprès de la définition autoritaire.
+6. Tester la vue entière, le suivi, le mouvement réduit, le retour arrière, les passages devant et derrière, les extrémités du cadrage et les points d’approche des PNJ. Une porte animée doit conserver son seuil. Contrôler le coût en mouvement sur le matériel cible.
+
+## Recette du Camp
+
+Depuis `apps/game-client`, exécuter `npm test -- src/features/camp/ src/features/painted-map/` puis `npm run test:e2e -- camp-scenery camp-close-details camp.spec`. Playwright utilise le client réel avec des réponses HTTP simulées. Vérifier manuellement F8 avec le client de développement. Cet outil et la galerie sont absents du parcours de production.

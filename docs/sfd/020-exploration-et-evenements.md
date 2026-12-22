@@ -193,7 +193,7 @@ Ce contrôle porte sur les commandes HTTP et la persistance. Il ne couvre ni le 
 
 Dans « Découvrir Le Palais », « Nouvelle traversée » ouvre le camp. Une reprise rejoint directement la salle sauvegardée.
 
-Le rendu de référence est la démo autonome Camp-des-fouilles-Recrutement.html. Conserver le cartouche au lavis au survol ou au focus, les ellipses dorées au sol, le portrait détouré et les filets or de la fiche. Le menu Session du titre est masqué dans le camp pour dégager les commandes de caméra et de sortie.
+La référence des interactions reste la démo Camp-des-fouilles-Recrutement.html. La [composition du décor suit le Camp V2](../reference/bibliotheque-cartes.md). Conserver le cartouche au lavis au survol ou au focus, les ellipses dorées au sol, le portrait détouré et les filets or de la fiche. Le menu Session du titre est masqué dans le camp pour dégager les commandes de caméra et de sortie.
 
 Le Porteur arrive seul par le chemin au sud-ouest. La proposition B active le suivi rapproché. V alterne avec la vue complète sans changer la position. Clic au sol, flèches et ZQSD déplacent le Porteur. Échap interrompt un trajet ou ferme une fiche. Les cinq habitants facultatifs ont chacun une fiche illustrée sans dialogue.
 
@@ -209,7 +209,7 @@ Le joueur choisit un compagnon sur la carte ou dans la galerie de portraits pour
 
 Les ruines restent accessibles dès l’arrivée. Tant que le groupe compte moins de quatre membres, le seuil indique les recrues manquantes et refuse le passage. « Rester au camp » conserve la position. « Franchir le seuil » redonne la main à la procédure normale de création, avec confirmation préalable si une ancienne traversée existe. Quitter le camp retourne au choix de traversée. La formation reste en mémoire côté client jusqu’au départ. Quitter ou recharger le camp réinitialise le recrutement. Le serveur crée le groupe complet lors de la création de partie.
 
-Le fond sans personnes est une plaque 2D de 1672 × 941. Les polygones de circulation, obstacles, sites et points d’approche sont regroupés dans `apps/game-client/src/features/camp/camp.ts`. Un pas de grille vaut huit pixels de référence. Le calcul A* commun au prototype du Hall interdit de couper les angles. Les cinq portraits et leurs feuilles WebP indépendantes sont sous `art/`. Chaque feuille contient quatre cellules de 160 × 148, dans l’ordre face, occupation, pas et dos. Seul Silas parcourt une boucle dans cette version. Tester le chemin du titre au seuil avec `npx playwright test camp.spec palace-title` depuis le client. Les réponses des services de ce test sont simulées.
+Le repère de 1 672 × 941 superpose un fond forestier, un terrain et les objets de `campScenery.ts`. Les polygones de circulation, les sites et les points d’approche restent dans `apps/game-client/src/features/camp/camp.ts`. Le masque retire les empreintes des objets placés. Le tri commun aux PNJ, aux héros et au décor compare les pieds à la ligne de chaque pièce indépendamment du zoom. Un pas de grille vaut huit pixels de référence. Le calcul A* commun au prototype du Hall interdit de couper les angles. Les cinq portraits et leurs feuilles WebP indépendantes sont sous `art/`. Chaque feuille contient quatre cellules de 160 × 148, dans l’ordre face, occupation, pas et dos. Seul Silas parcourt une boucle dans cette version. Tester le chemin du titre au seuil avec `npx playwright test camp.spec palace-title` depuis le client. Les réponses des services de ce test sont simulées.
 
 ## Direction future du Hall · portes (non implémentée)
 

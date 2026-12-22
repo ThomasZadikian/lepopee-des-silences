@@ -1,3 +1,5 @@
+import { campPieces } from './campScenery';
+import { blocks, inside } from '../painted-map/scenery';
 import { palaceHeroName } from '../../shared/config/palaceHeroNames';
 import { gridPath } from '../infinite-way/spatial/gridPath';
 
@@ -52,30 +54,14 @@ const ground = [
   [756,446, 838,367, 889,310, 943,274, 982,269, 939,342, 909,398, 938,442],
   [673,628, 810,652, 861,765, 658,737, 483,754, 542,709, 704,705],
 ];
-function inside(p:number[], x:number, y:number) {
-  let hit = false;
-  for (let i=0, j=p.length-2; i<p.length; j=i, i+=2) {
-    const a=p[i+1]!, b=p[j+1]!;
-    if ((a>y)!==(b>y) && x < (p[j]!-p[i]!)*(y-a)/(b-a)+p[i]!) hit=!hit;
-  }
-  return hit;
-}
-// Ground footprints, not the projected height of the painted fabric and luggage.
-const westFootprints = [
-  [173,669, 214,629, 319,611, 435,597, 458,613, 477,648, 484,681, 438,698, 313,725, 243,714],
-  [478,613, 539,605, 568,682, 543,710, 483,703, 469,675],
-  [594,657, 674,647, 701,668, 684,714, 604,718, 583,690],
-  [148,441, 300,420, 334,473, 295,516, 173,508, 146,486],
-];
-const obstacles = [[834,526,98,53],[720,555,47,45],[938,501,46,34],[668,454,34,26],[1110,665,49,42]] as const;
+const obstacles = campPieces.filter(p=>p.footprint);
 const unit=8, columns=width/unit;
 const cell = ({x,y}:Point) => Math.round(y/unit)*columns+Math.round(x/unit);
 const center = (i:number) => ({x:i%columns*unit,y:Math.floor(i/columns)*unit});
 const mask = Uint8Array.from({length:columns*Math.ceil(height/unit)},(_,i)=>{
   const {x,y}=center(i);
   return Number(!southExitBlocks({x,y}) && ground.some(p=>inside(p,x,y)) &&
-    !westFootprints.some(p=>inside(p,x,y)) &&
-    !obstacles.some(([a,b,w,h])=>((x-a)/w)**2+((y-b)/h)**2<=1));
+    !obstacles.some(piece=>blocks(piece,{x,y})));
 });
 export function walkable(p:Point) {
   return p.x>=0 && p.x<width && p.y>=0 && p.y<height && mask[cell(p)]===1;

@@ -15,7 +15,7 @@ export async function talkToBasile(camp, briefing = false) {
   const label=camp.locator('.actor-hint');
   await expect(label).toHaveText('Maître d’œuvre Basile');
   expect(+(await label.evaluate(el=>getComputedStyle(el).zIndex))).toBeGreaterThan(
-    +(await camp.locator('[data-scenery="east-awning"]').evaluate(el=>getComputedStyle(el).zIndex)));
+    +(await camp.locator('[data-scenery="east/awning"]').evaluate(el=>getComputedStyle(el).zIndex)));
   await basile.click();
   const dialog = camp.getByRole('dialog',{name:'Maître d’œuvre Basile'});
   await expect(dialog).toBeVisible({timeout:45000});

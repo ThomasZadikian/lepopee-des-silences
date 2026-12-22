@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cartes peintes · Le Tome des Silences</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(115deg,#171926,#0a0c15);min-height:100vh;color:#f4e3c9;font:16px Georgia,serif}
+main{width:min(94%,1440px);margin:auto;padding:3rem 0}
+small,output{font:12px system-ui;color:#dab87f;letter-spacing:.13em;text-transform:uppercase}
+h1{font-size:clamp(28px,3vw,48px);font-weight:400;margin:8px 0 24px}
+header,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}
+input,button,select{font:inherit;color:inherit;background:#191c2b;border:1px solid #aa92604d;padding:10px}
+button{cursor:pointer}
+button:hover,button[aria-pressed=true],:focus-visible{outline:1px solid #e8c282;background:#322b29}
+section{margin-top:24px;display:grid;grid-template-columns:1fr minmax(295px,30%);gap:24px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;align-content:start}
+#list button{display:flex;flex-direction:column;align-items:center;gap:8px;background:radial-gradient(ellipse at 50% 40%,#373749,#151621 82%)}
+#list small{font-size:10px}
+canvas{display:block;width:100%;aspect-ratio:1.55;object-fit:contain}
+aside{position:sticky;top:15px;align-self:start;background:#10131f;border:1px solid #aa92604d;padding:20px}
+h2{font-weight:400;margin:8px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;color:#f0d7a4;padding:12px;background:#070a12;line-height:1.5}
+p{line-height:1.5;color:#cbc6bf}
+@media(max-width:750px){section{display:flex;flex-direction:column-reverse}aside{position:static;width:100%}}
+</style>
+<main>
+<header><div><small>Le Tome des Silences · Gothique des Veilles</small><h1>Bibliothèque des cartes peintes</h1></div><output></output></header>
+<nav><input type="search" placeholder="Rechercher une pièce…" aria-label="Recherche">
+<select aria-label="Filtrer"><option value="">Tous les composants</option><option value="kit">Assemblages</option><option value="piece">Découpes seules</option></select></nav>
+<section>
+<div id="list"></div>
+<aside><small id="meta"></small><h2></h2><div id="preview"></div><p id="info"></p><pre></pre><button id="copy">Copier le placement</button></aside>
+</section>
+</main>
+<script type="module">
+import * as kit from './src/features/painted-map/assemblies.ts'
+import {foot} from './src/features/painted-map/scenery.ts'
+import {textures} from './src/features/painted-map/textures.ts'
+import {campPieces} from './src/features/camp/campScenery.ts'
+
+const files=import.meta.glob('./src/features/painted-map/art/*.webp',{eager:true,import:'default'})
+const find=s=>document.querySelector(s)
+const images=new Map()
+const names={pavilion:'Pavillon',ridgeShelter:'Tente centrale',scoutTent:'Petite tente',trailTent:'Tente du sentier',canopy:'Auvent',fieldDesk:'Table de fouilles',stack:'Caisses',luggage:'Bagages',digTools:'Outils',readingChest:'Malle et carnet',campfire:'Foyer'}
+const types={plants:'Sous-bois',foreground:'Premier plan',rocks:'Rochers',luggage:'Bagages',canvas:'Toiles',posts:'Mâts',ropes:'Haubans',interiors:'Intérieurs',ruins:'Ruines',hearth:'Foyer',excavation:'Fouilles',lamps:'Lanternes'}
+const entries=Object.entries(kit).map(([key,parts])=>({
+  key,parts,title:names[key]??key,kind:'kit',label:parts.length+' pièces',
+  code:"...assemble('"+key+"-01', 600, 450, kit."+key+"),"
+}))
+for(const key of textures){
+  const sample=campPieces.find(p=>p.art===key) ?? {id:key,art:key,layer:'luggage',x:0,y:0,w:96,h:96}
+  const {id,art,x,y,w,h,layer,...opts}=sample
+  const options=JSON.stringify(opts)
+  entries.push({key,parts:[sample],title:key,kind:'piece',label:types[layer]??layer,
+    code:"piece('"+key+"-01', '"+key+"', '"+layer+"', 600, 450, "+w+", "+h+(options==='{}'?'':', '+options)+"),"})
+}
+for(const [layer,label] of Object.entries(types))find('select').add(new Option(label,layer))
+
+async function paint(canvas,parts){
+  await Promise.all(parts.map(async p=>{
+    if(!images.has(p.art)){
+      const img=new Image()
+      img.src=files['./src/features/painted-map/art/'+p.art+'.webp']
+      images.set(p.art,img)
+    }
+    await images.get(p.art).decode()
+  }))
+  const left=Math.min(...parts.map(p=>p.x-p.w/2)), top=Math.min(...parts.map(p=>p.y-p.h))
+  const width=Math.max(...parts.map(p=>p.x+p.w/2))-left,height=Math.max(...parts.map(p=>p.y))-top
+  canvas.width=620;canvas.height=400
+  const ctx=canvas.getContext('2d')
+  ctx.translate(310,200)
+  const s=Math.min(588/width,370/height)
+  ctx.scale(s,s)
+  ctx.translate(-left-width/2,-top-height/2)
+  for(const p of [...parts].sort((a,b)=>foot(a)-foot(b))){
+    ctx.save()
+    ctx.translate(p.x,p.y)
+    if(p.flip)ctx.scale(-1,1)
+    ctx.drawImage(images.get(p.art),-p.w/2,-p.h,p.w,p.h)
+    ctx.restore()
+  }
+}
+function select(item,button){
+  for(const b of find('#list').children)b.setAttribute('aria-pressed',String(b===button))
+  find('h2').textContent=item.title
+  find('#meta').textContent=item.kind==='kit'?item.key+' · '+item.label:item.label
+  const canvas=document.createElement('canvas')
+  find('#preview').replaceChildren(canvas)
+  paint(canvas,item.parts)
+  find('#info').textContent=item.kind==='kit'?item.parts.map(p=>p.id).join(' · '):'Dans le Camp · '+(campPieces.filter(p=>p.art===item.key).map(p=>p.id).join(', ')||'non placé')
+  find('pre').textContent=item.code
+  find('#copy').textContent='Copier le placement'
+}
+function refresh(){
+  const q=find('input').value.trim().toLowerCase(),filter=find('select').value
+  const visible=entries.filter(e=>(!filter||e.kind===filter||e.kind==='piece'&&e.parts[0].layer===filter)
+    && [e.key,e.title,e.label,...e.parts.map(p=>p.id)].join(' ').toLowerCase().includes(q))
+  find('output').textContent=visible.length+' / '+entries.length+' composants'
+  find('#list').replaceChildren()
+  find('aside').hidden=!visible.length
+  for(const item of visible){
+    const button=document.createElement('button'),canvas=document.createElement('canvas'),meta=document.createElement('small')
+    meta.textContent=item.label
+    button.append(canvas,item.title,meta)
+    button.onclick=()=>select(item,button)
+    find('#list').append(button)
+    paint(canvas,item.parts)
+  }
+  find('#list').firstElementChild?.click()
+}
+find('input').oninput=refresh
+find('select').onchange=refresh
+find('#copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(find('pre').textContent);find('#copy').textContent='Copié'}
+  catch{find('#copy').textContent='Sélectionner le code ci-dessus'}
+}
+refresh()
+</script>
+</html>

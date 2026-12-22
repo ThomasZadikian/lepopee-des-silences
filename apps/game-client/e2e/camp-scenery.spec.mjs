@@ -16,15 +16,17 @@ test('le Porteur contourne la tente ouest et passe derrière puis devant la toil
   const farNpc = camp.locator('[data-person="silas"]');
   const nearNpc = camp.locator('[data-person="anselme"]');
   const npcSize = (target) => target.evaluate(el=>Number(el.style.getPropertyValue('--actor-scale')));
-  const tent = camp.locator('[data-scenery="west-tent"]');
+  const tent = camp.locator('[data-scenery="west/tent"]');
   await expect(hero).toBeVisible();
-  const plate = world.locator('.land:not(.prop-foreground)');
+  const plate = world.locator('.land');
   await expect.poll(() => plate.evaluate(img => img.complete && img.naturalWidth === 1672 && img.naturalHeight === 941)).toBe(true);
   await expect(plate).toHaveCSS('filter', 'none');
   await expect(world.locator('[data-atmosphere="camp"]')).toHaveCSS('pointer-events', 'none');
-  await expect.poll(()=>tent.evaluate(img=>img.complete && img.naturalWidth===1672)).toBe(true);
+  await expect.poll(()=>tent.evaluate(img=>img.complete && img.naturalWidth===553)).toBe(true);
   await expect(tent).toHaveCSS('pointer-events','none');
-  await expect(tent).toHaveCSS('clip-path',/^polygon/);
+  await expect(world.locator('[data-scenery]')).toHaveCount(187);
+  await expect.poll(()=>world.locator('[data-scenery]').evaluateAll(imgs=>imgs.every(img=>img.complete && img.naturalWidth>0))).toBe(true);
+  expect(await world.locator('[data-layer]').evaluateAll(nodes=>new Set(nodes.map(n=>n.dataset.layer)).size)).toBe(16);
   const position = () => hero.evaluate(el=>[parseFloat(el.style.left)*1672/100,parseFloat(el.style.top)*941/100]);
   async function walk(x,y) {
     const bounds = await world.boundingBox();
