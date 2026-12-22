@@ -23,7 +23,7 @@ try {
     }
     & $Godot --headless --editor --import --path $project
     if ($LASTEXITCODE -ne 0) { throw 'Echec de l''import des ressources.' }
-    & dotnet build (Join-Path $project 'InfiniteWay.csproj') --nologo
+    & dotnet build (Join-Path $project 'InfiniteWay.csproj') --nologo -m:1 -nr:false --disable-build-servers
     if ($LASTEXITCODE -ne 0) { throw 'Echec de la compilation C#.' }
 
     if ($Verify) {
