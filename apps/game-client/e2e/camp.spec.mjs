@@ -59,13 +59,20 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
   await notes.getByRole('button').click();
   const briefing=camp.getByRole('dialog',{name:'Maître d’œuvre Basile'});
   await expect(briefing.locator('.spoken')).toContainText('Alix, je suis content',{timeout:45000});
-  await expect(notes).toContainText('Retrouvez les trois compagnons');
+  await expect(notes).toContainText('Découvrez la zone');
   await expect.poll(()=>briefing.locator('.camp-dialogue-text').getAttribute('data-pages').then(Number)).toBeGreaterThan(1);
   const first=await briefing.locator('.spoken').textContent();
   await briefing.locator('.speech-advance').click();
   await expect(briefing.locator('.camp-dialogue-text')).toHaveAttribute('data-page','2');
   await expect(briefing.locator('.spoken')).not.toHaveText(first);
+  await expect(notes).toContainText('Découvrez la zone');
+  await page.keyboard.press('Escape');
+  await expect(briefing).not.toBeVisible();
+  await expect(notes).toContainText('Découvrez la zone');
+  await notes.getByRole('button').click();
+  await expect(briefing.locator('.camp-dialogue-text')).toHaveAttribute('data-page','1');
   await finishCampSpeech(briefing);
+  await expect(notes).toContainText('Retrouvez les trois compagnons');
   await camp.locator('.ruins').click();
   await expect(camp.locator('.notice')).toContainText('Groupe incomplet', {timeout:45000});
   await expect(camp.locator('dialog[open]')).toHaveCount(0);
@@ -84,6 +91,12 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
     await expect.poll(()=>dialog.locator('img').evaluate(i=>i.naturalWidth)).toBeGreaterThan(0);
     await page.keyboard.press('Escape');
   }
+  await expect(notes).toContainText('Retournez voir le Maître d’œuvre Basile');
+  await notes.getByRole('button').click();
+  await expect(briefing).toBeVisible({timeout:45000});
+  await expect(notes).toContainText('Retournez voir le Maître d’œuvre Basile');
+  await page.keyboard.press('Escape');
+  await expect(briefing).not.toBeVisible();
   await expect(notes).toContainText('Retournez voir le Maître d’œuvre Basile');
   await talkToBasile(camp);
   await expect(notes).toContainText('Rejoignez les ruines');

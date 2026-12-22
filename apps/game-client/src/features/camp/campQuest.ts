@@ -1,5 +1,5 @@
 export type CampQuestPhase = 'explore' | 'recruit' | 'report' | 'ruins';
-type CampQuestEvent = 'talk-basile' | 'recruitment-complete';
+type CampQuestEvent = 'basile-finished' | 'recruitment-complete';
 
 export const campObjective: Record<CampQuestPhase,string> = {
   explore: 'Découvrez la zone',
@@ -9,7 +9,7 @@ export const campObjective: Record<CampQuestPhase,string> = {
 };
 
 export function campQuestStep(phase: CampQuestPhase, event: CampQuestEvent): CampQuestPhase {
-  if (event === 'talk-basile') {
+  if (event === 'basile-finished') {
     if (phase === 'explore') return 'recruit';
     if (phase === 'report') return 'ruins';
   }

@@ -27,7 +27,6 @@ let timer:ReturnType<typeof setTimeout>;
 let notesTimer:ReturnType<typeof setTimeout>;
 const playerName=ref('');
 const phase=ref<CampQuestPhase>('explore');
-const briefingShown=ref(false);
 const southLine=ref<0|1>(0);
 const notesHighlighted=ref(false);
 let wasNearSouth=false;
@@ -59,7 +58,7 @@ const questTarget=computed(()=>phase.value==='recruit' ? missing.value[0] : phas
 const faceAssets=import.meta.glob<string>('../../assets/hero-portraits/*-face.webp',{eager:true,import:'default'});
 const face=(id:string)=>faceAssets['../../assets/hero-portraits/'+id+'-face.webp'];
 const current = ref<Site>();
-const spokenText=computed(()=>current.value?.id==='basile' && briefingShown.value
+const spokenText=computed(()=>current.value?.id==='basile' && (phase.value==='explore' || phase.value==='recruit')
   ? basileBriefing(playerName.value)
   : current.value?.id==='anselme' ? southAdvice[southLine.value] : '');
 const hoveredPerson=ref<string>();
@@ -120,10 +119,6 @@ async function inspect(site:Site){
     else announce(phase.value==='explore'?'Parlez au Maître d’œuvre Basile.':campObjective.report);
     return;
   }
-  if(site.id==='basile'){
-    briefingShown.value=phase.value==='explore' || phase.value==='recruit';
-    phase.value=campQuestStep(phase.value,'talk-basile');
-  }
   if(site.id==='anselme'){
     southLine.value=0;
     wasNearSouth=true;
@@ -140,7 +135,11 @@ function dismiss(){
 }
 function finishSpeech(){
   if(current.value?.id==='anselme' && southLine.value===0) advanceSouthDialogue();
-  else dismiss();
+  else {
+    const spokeToBasile=current.value?.id==='basile';
+    dismiss();
+    if(spokeToBasile) phase.value=campQuestStep(phase.value,'basile-finished');
+  }
 }
 function go(to:Point,site?:Site){
   if(current.value || !walkable(to)) return;
@@ -343,7 +342,7 @@ onUnmounted(()=>{
             </template>
           </CampDialogueText>
           <div v-else class="answers">
-            <button @click="dismiss">{{current.id==='ruin'?'Rester au camp':'Fermer'}} <kbd>Échap</kbd></button>
+            <button @click="finishSpeech">{{current.id==='ruin'?'Rester au camp':'Fermer'}} <kbd v-if="current.id!=='basile' || phase!=='report'">Échap</kbd></button>
             <button v-if="current.id==='ruin' && phase==='ruins' && group.ready" @click="dismiss();emit('enter')">Entrer dans le temple ›</button>
           </div>
         </div>

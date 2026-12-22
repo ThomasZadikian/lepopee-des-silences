@@ -6,13 +6,13 @@ describe('le fil de la mission au Camp',()=>{
   it('explore, recrute puis repasse par Basile avant les ruines',()=>{
     expect(campObjective.explore).toBe('Découvrez la zone');
     expect(campQuestStep('explore','recruitment-complete')).toBe('explore');
-    const recruit=campQuestStep('explore','talk-basile');
+    const recruit=campQuestStep('explore','basile-finished');
     expect(campObjective[recruit]).toBe('Retrouvez les trois compagnons');
-    expect(campQuestStep(recruit,'talk-basile')).toBe(recruit);
+    expect(campQuestStep(recruit,'basile-finished')).toBe(recruit);
     const report=campQuestStep(recruit,'recruitment-complete');
     expect(campObjective[report]).toBe('Retournez voir le Maître d’œuvre Basile');
-    expect(campQuestStep(report,'talk-basile')).toBe('ruins');
-    expect(campQuestStep('ruins','talk-basile')).toBe('ruins');
+    expect(campQuestStep(report,'basile-finished')).toBe('ruins');
+    expect(campQuestStep('ruins','basile-finished')).toBe('ruins');
   });
 
   it('adresse la consigne au nom de l’incarnation, jamais à un marqueur',()=>{
