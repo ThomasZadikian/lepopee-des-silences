@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { companionName } from '../../../../shared/config/palaceHeroNames';
 import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue';
 import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity';
 import { itemRarityMeta } from '../../../../shared/theme/typeColors';
@@ -204,7 +205,7 @@ async function equip() {
         </div>
         <div class="run-equipment__hero">
           <PalaceWardrobePortrait :definition-key="member.definitionKey" />
-          <span>{{ member.displayName }}</span>
+          <span>{{ companionName(member.definitionKey, member.displayName) }}</span>
         </div>
         <nav v-if="extraSlots.length" aria-label="Autres emplacements" class="run-equipment__extras">
           <button v-for="slot in extraSlots" :key="slot.pos" type="button" class="nocturne-rarity-surface"

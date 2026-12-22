@@ -1,3 +1,4 @@
+import { companionName } from '../../shared/config/palaceHeroNames';
 import { animationEvent } from './combatAnimationKey';
 import type { PaintedBeat } from './paintedFxTracks';
 import { planTrayRebound, type TrayRebound } from './paintedTrayFlight';
@@ -316,7 +317,7 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
         ? battleEnemyFigureFor(entity.sourceKey, entity.sourceDefinitionKey, entity.skills)
         : battleFigureFor(entity.sourceKey, side, entity.sourceDefinitionKey);
       return {
-        id: entity.id, name: entity.displayName, side, figure, sourceKey: entity.sourceKey,
+        id: entity.id, name: companionName(entity.sourceKey, entity.displayName), side, figure, sourceKey: entity.sourceKey,
         obscuredDossier: side === 'enemy' && entity.sourceDefinitionKey === hallHimlitKey || undefined,
         isBoss: side === 'enemy' && battleFigureIsBoss(figure, entity.archetype),
         inInitiative: order.has(entity.id),

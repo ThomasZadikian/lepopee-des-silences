@@ -4,11 +4,12 @@ import { flushPromises, mount } from '@vue/test-utils';
 
 import CharacterSelectionPage from './CharacterSelectionPage.vue';
 
+const route = { query: {} };
 const router = { push: vi.fn(), replace: vi.fn() };
 const api = vi.hoisted(() => ({ createCharacter: vi.fn(), getAccount: vi.fn() }));
 const auth = vi.hoisted(() => ({ getAccessToken: vi.fn(() => 'access-token') }));
 
-vi.mock('vue-router', () => ({ useRouter: () => router }));
+vi.mock('vue-router', () => ({ useRouter: () => router, useRoute: () => route }));
 vi.mock('../shared/api/playerApi', () => ({ playerApi: api }));
 vi.mock('../features/account/authSession', () => auth);
 
@@ -80,8 +81,8 @@ describe('CharacterSelectionPage', () => {
 
     expect(api.getAccount).toHaveBeenCalledWith('access-token');
     expect(api.createCharacter).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain('Aster');
-    expect(wrapper.text()).toContain('Nox');
+    expect(wrapper.text()).toContain('Aster Hisore');
+    expect(wrapper.text()).toContain('Nox Hisore');
     expect(wrapper.text()).toContain('Créer un nouveau personnage');
     expect(wrapper.find('form').exists()).toBe(false);
 

@@ -11,10 +11,10 @@ public sealed class SpatialHallProfileTests
     {
         var profile = SpatialHallProfile.Load();
         profile.Key.Should().Be("hall.spatial.1");
-        profile.CellSize.Should().Be(.25);
+        profile.CellSize.Should().Be(.5);
         profile.GeometryRevision.Should().Be(1);
-        profile.OriginX.Should().Be(-12);
-        profile.OriginZ.Should().Be(-10);
+        profile.OriginX.Should().Be(-24);
+        profile.OriginZ.Should().Be(-20);
         profile.Grid.Width.Should().Be(96);
         profile.Grid.Height.Should().Be(80);
         profile.Entry.Should().Be(new SpatialCell(48, 75));
@@ -40,11 +40,23 @@ public sealed class SpatialHallProfileTests
     }
 
     [Fact]
-    public void Both_galleries_are_connected_around_but_not_through_the_staircase()
+    public void Palier_uses_world_distances_and_preserves_saved_cells()
+    {
+        var profile = SpatialHallProfile.Load("InfiniteWay.PalierSpatial.v1", "palier.spatial.1");
+        profile.CellSize.Should().Be(1d / 3);
+        profile.OriginX.Should().Be(-16);
+        profile.OriginZ.Should().BeApproximately(-40d / 3, 1e-10);
+        profile.Entry.Should().Be(new SpatialCell(48, 72));
+        foreach (var anchor in profile.Anchors.Values)
+            profile.Grid.FindPath(profile.Entry, anchor).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Rear_walkways_are_connected_around_but_not_through_the_staircase()
     {
         var profile = SpatialHallProfile.Load();
-        var west = profile.Anchors["west-gallery"];
-        var east = profile.Anchors["east-gallery"];
+        var west = new SpatialCell(27, 2);
+        var east = new SpatialCell(72, 2);
         profile.Grid.HasLineOfSight(west, east).Should().BeFalse();
         var path = profile.Grid.FindPath(west, east);
         path.Should().NotBeNull();

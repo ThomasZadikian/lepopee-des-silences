@@ -13,12 +13,12 @@ const emit = defineEmits<{ approach: []; collect: [groundItemId: string]; close:
 </script>
 
 <template>
-  <aside class="ground-card" aria-label="Butin du Veilleur" data-orbit-controls
+  <aside class="ground-card" aria-label="Butin au sol" data-orbit-controls
     data-spatial-ground-panel :data-in-range="canCollect">
     <div class="ground-card__heading">
       <div>
         <p>Au sol</p>
-        <h2>Butin du Veilleur</h2>
+        <h2>Butin au sol</h2>
       </div>
       <button type="button" data-spatial-ground-close :disabled="busy" @click="emit('close')">Fermer</button>
     </div>

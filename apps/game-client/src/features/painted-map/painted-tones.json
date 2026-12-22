@@ -1,0 +1,17 @@
+{
+  "objects": {
+    "brightness": 0.88,
+    "saturation": 1,
+    "textures": ["barrel", "basket", "box", "brush", "bucket", "chart", "coins", "desk", "journal", "kettle", "pick", "pot", "rock", "roll", "rope", "seat", "shovel", "stone", "trunk"]
+  },
+  "foliage": {
+    "brightness": 0.64,
+    "saturation": 0.65,
+    "textures": ["fern", "daisy", "shrub", "grass"]
+  },
+  "interior": {
+    "brightness": 0.63,
+    "saturation": 1,
+    "textures": ["box", "trunk"]
+  }
+}

@@ -1,26 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import type { HallSpatialGateView } from './hallSpatialPreviewApi';
 
-const props = defineProps<{
-  site: 'register' | 'post' | 'threshold';
+defineProps<{
+  site: 'threshold';
   gate: HallSpatialGateView;
   inRange: boolean;
   canAct: boolean;
   error?: string;
 }>();
 const emit = defineEmits<{ close: []; approach: []; commit: [] }>();
-const title = computed(() => ({ register: 'Registre du Hall', post: 'Poste du seuil', threshold: 'Porte du Palier' })[props.site]);
-const action = computed(() => ({ register: 'Signer le registre', post: 'Présenter le laissez-passer', threshold: 'Affronter Him’Lit' })[props.site]);
-const allowed = computed(() => props.site === 'register' ? props.gate.stage === 'Uncommitted'
-  : props.site === 'post' ? props.gate.stage === 'PassSigned' : props.gate.hasClearance);
-const instructions = computed(() => {
-  if (props.site === 'register') return props.gate.stage === 'Uncommitted'
-    ? 'Inscris ton groupe au registre pour recevoir un laissez-passer.' : 'Le registre a déjà été signé.';
-  if (props.site === 'post') return props.gate.stage === 'Uncommitted' ? 'Le poste attend un laissez-passer signé au registre.'
-    : props.gate.stage === 'PassSigned' ? 'Présente ton laissez-passer pour accéder au seuil.' : 'Le laissez-passer a été accepté.';
-  return props.gate.hasClearance ? 'Le passage est autorisé, mais Him’Lit garde la porte.' : 'Présente le laissez-passer au poste avant de défier le gardien.';
-});
 </script>
 
 <template>
@@ -29,14 +17,14 @@ const instructions = computed(() => {
     <div class="gate-heading">
       <div>
         <p>Passage vers le Palier</p>
-        <h2 id="spatial-gate-site-title">{{ title }}</h2>
+        <h2 id="spatial-gate-site-title">Porte du Palier</h2>
       </div>
       <button type="button" class="quiet" @click="emit('close')">Fermer</button>
     </div>
-    <p>{{ instructions }}</p>
+    <p>Him’Lit garde le passage. Le groupe est-il prêt à l’affronter ?</p>
     <div class="gate-actions">
       <button v-if="!inRange" type="button" :disabled="!canAct" @click="emit('approach')">S’approcher</button>
-      <button type="button" data-spatial-gate-commit :disabled="!inRange || !canAct || !allowed" @click="emit('commit')">{{ action }}</button>
+      <button type="button" data-spatial-gate-commit :disabled="!inRange || !canAct" @click="emit('commit')">Affronter Him’Lit</button>
     </div>
     <p v-if="error" class="gate-error" role="alert">{{ error }}</p>
   </aside>

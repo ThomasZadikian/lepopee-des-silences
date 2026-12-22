@@ -10,7 +10,7 @@ function mountWindow(disabled = false, isLoading = false) {
 describe('PartyDevToolsWindow', () => {
   it('shows all 5 recruitable companions', () => {
     const wrapper = mountWindow();
-    for (const name of ['Thomas', 'Mané', 'Mina', 'Elise', 'John']) {
+    for (const name of ['Satyr Rastre', 'Hizumi Mastore', 'Mina Rastre', 'Elise', 'John']) {
       expect(wrapper.text()).toContain(name);
     }
   });

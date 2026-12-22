@@ -67,7 +67,7 @@ function leave() {
       <p v-else-if="run && !isSpatialRun(run)">Cette traversée utilise une ancienne carte. Sa sauvegarde est conservée.
         Vous pouvez l’abandonner depuis le Seuil pour commencer une exploration libre.</p>
       <p v-else>Ouverture du Palais…</p>
-      <button class="es-btn" type="button" @click="leave">{{ training ? 'Quitter l’entraînement' : 'Retour au Seuil' }}</button>
+      <button class="es-btn" type="button" @click="leave">{{ training ? 'Quitter l’entraînement' : 'Retour à l’accueil' }}</button>
     </section>
   </GameShellLayout>
 </template>

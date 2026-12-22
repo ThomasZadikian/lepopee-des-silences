@@ -70,6 +70,8 @@ public sealed record RunDto(
     string ExplorationMode = "legacyNode",
     Guid? SpatialMerchantAttemptId = null)
 {
+    public bool SpatialMerchantEnabled => Spatial.SpatialRunHallMerchant.OpenInHall;
+
     public static RunDto FromDomain(Run run)
     {
         var weather = RoomWeather.ModifierFor(run.CurrentRoomId.Value, run.RunModifiers);

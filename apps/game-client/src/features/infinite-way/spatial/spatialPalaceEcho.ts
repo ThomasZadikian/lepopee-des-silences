@@ -14,7 +14,6 @@ export type SpatialPalaceView = Readonly<{
   ambience: PalaceView;
 }>;
 
-export const palaceLandmarkLabels: Readonly<Record<SpatialPalaceLandmark, string>> = { First: 'Repère I', Second: 'Repère II' };
 
 export function isSpatialPalaceLandmark(value: unknown): value is SpatialPalaceLandmark {
   return value === 'First' || value === 'Second';

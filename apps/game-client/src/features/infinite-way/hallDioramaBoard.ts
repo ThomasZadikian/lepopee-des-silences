@@ -1,3 +1,6 @@
+import { paintedActorScale, paintedActorRanges } from './spatial/paintedActorPerspective';
+import { hallPaintedPartyMagnification, paintedCamera, paintedLayout, paintedScene } from './spatial/paintedRoom';
+import { explorationScale } from './spatial/spatialRoomProfile';
 import type { HallSpatialPose } from './spatial/hallSpatialParty';
 import type { HallSpatialPoint } from './spatial/hallSpatialNavigation';
 import type { HallBroochPlace } from './spatial/hallSpatialBrooch';
@@ -40,8 +43,9 @@ export type DioramaProjection = {
   spatialMerchant?: Projection;
   spatialEncounter?: { id: string; screen: Projection }; spatialRest?: { id: string; screen: Projection }; spatialGate?: Record<string, Projection>; spatialTray?: { id: string; screen: Projection }; spatialCaches?: Record<string, Projection>; spatialEcho?: Record<string, Projection> };
 export type HallSpatialPreview = Readonly<{
+  painted?: boolean;
   frame(dt: number, motion: boolean): readonly HallSpatialPose[];
-  onGround(point: HallSpatialPoint): void;
+  onGround(point: HallSpatialPoint, sprint?: boolean): void;
   destination(): HallSpatialPoint | undefined;
   interests?: Readonly<Record<HallBroochPlace, HallSpatialPoint>>;
 }>;
@@ -56,6 +60,7 @@ export interface DioramaState {
   spatialLandmarks?: readonly HallSpatialPoint[];
   spatialEcho?: readonly { id: string; point: HallSpatialPoint }[];
   party: readonly RunPartyMemberDto[];
+  partyPresentation?: "leader" | "group";
   merchant: boolean;
   motion: boolean;
   lit: boolean;
@@ -90,13 +95,26 @@ export function createHallDioramaBoard(
   const scene = new Scene();
   const widePreset = profile.wideOrbit;
   const orbitKey = `${nocturne ? 'nocturne' : 'classic'}:${roomId}`;
-  const camera = createHallDioramaCamera(1, widePreset);
+  const landing = profile.art === 'palier';
+  const painting = spatialPreview.painted ? paintedCamera(landing) : undefined;
+  const perspective = createHallDioramaCamera(1, widePreset);
+  const camera = painting?.camera ?? perspective;
   const gameplay = new Group();
+
   let artReady = !!palierArt, atlasReady = false, presented = false;
-  const hallArt = palierArt ? undefined
-    : createHallDioramaArt(() => { artReady = true; redraw(); }, EXPLORATION_ROOM_FOOTPRINT, queueArtFailure);
-  const scenery = palierArt ?? hallArt!;
-  scene.add(scenery.group, gameplay);
+  const scale = explorationScale(landing);
+  const plate = painting && paintedScene(landing, () => { artReady = true; redraw(); }, queueArtFailure, redraw);
+  const paintedCameraOriginZ = painting ? paintedLayout(landing).center + 80 * Math.cos(painting.pitch) : 0;
+  const hallArt = plate || palierArt ? undefined
+    : createHallDioramaArt(() => { artReady = true; redraw(); }, EXPLORATION_ROOM_FOOTPRINT, queueArtFailure, scale);
+  const scenery = palierArt ?? hallArt;
+  const fromArt = ({x,z}: HallSpatialPoint) => ({x:x*scale, z:z*scale});
+  if (scenery) {
+    scenery.group.scale.setScalar(scale);
+    scene.add(scenery.group);
+  }
+  if (plate) scene.add(...plate.meshes);
+  scene.add(gameplay);
   const loader = new TextureLoader();
   const settleAtlas = () => { atlasReady = true; redraw(); };
   const texture = loader.load(atlasUrl, settleAtlas, undefined, queueArtFailure);
@@ -126,8 +144,8 @@ export function createHallDioramaBoard(
     gameplay.add(mesh);
     return mesh;
   })();
-  const restAnchor = profile.rest;
-  const merchantAnchor = profile.merchant;
+  const restAnchor = fromArt(profile.rest);
+  const merchantAnchor = fromArt(profile.merchant);
   const doorTarget: [number, number] = [0, 0];
   const occlusionTargets: Array<{ x: number; y: number; z: number }> = [];
   texture.colorSpace = SRGBColorSpace;
@@ -137,11 +155,17 @@ export function createHallDioramaBoard(
   const sprites = createCharacterSpriteArt(redraw);
   const pixels = createHallPixelActors(redraw, queueArtFailure);
 
-  const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(orbitKey) ?? widePreset) };
+  const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(orbitKey) ?? (nocturne
+    ? {...widePreset, mode: 'follow', pitch:.59, zoom: palierArt ? 1.08 : 1.22}
+    : widePreset)) };
+  if (painting) Object.assign(goal, { ...widePreset, mode: 'wide', yaw: 0 });
   const orbit: HallDioramaCameraOrbit = { ...goal };
+  let manualCamera = false;
   let followBlend = orbit.mode === 'follow' ? 1 : 0;
-  const life = createPalaceLayer(scene, !!palierArt, HALL_DIORAMA.floorY, redraw);
-  const start = profile.entry;
+  const figurePerspective = (z:number) => painting ? paintedActorScale(z/scale,paintedActorRanges.palace,followBlend) : 1;
+  const life = createPalaceLayer(scene, landing, HALL_DIORAMA.floorY, redraw, scale, !!painting);
+  const start = fromArt(profile.entry);
+  const focus = { x: start.x, z: start.z };
   const player = { x: start.x, z: start.z, heading: Math.PI };
   let state: DioramaState | undefined;
   let frame = 0, prev = 0, time = 0, active = true;
@@ -154,24 +178,27 @@ export function createHallDioramaBoard(
     if (!halo) {
       halo = new Mesh(haloGeometry, new ShaderMaterial({
         transparent: true, depthWrite: false,
-        uniforms: { fire: { value: warm ? 1 : 0 }, strength: { value: 1 } },
+        uniforms: { npc:{value:id.startsWith('npc:') || (painting && id === 'spatial-destination') ? 1 : 0}, fire: { value: warm ? 1 : 0 }, strength: { value: 1 } },
         vertexShader: `varying vec2 coord; void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-        fragmentShader: `uniform float fire; uniform float strength; varying vec2 coord;
+        fragmentShader: `uniform float npc; uniform float fire; uniform float strength; varying vec2 coord;
           void main(){float a=1.-smoothstep(.0,.50,length(coord-.5));
-          gl_FragColor=vec4(1.,mix(.69,.43,fire),.13,a*a*.44*strength);}`,
+          float r=length(coord-.5);
+          float rim=1.-smoothstep(.0,.034,abs(r-.305));
+          float gold=.55*(1.-smoothstep(.18,.5,r))+.33*rim;
+          gl_FragColor=vec4(1.,mix(mix(.69,.43,fire),.84,npc),.29,mix(a*a*.44,gold,npc)*strength);}`,
       }));
       halo.rotation.x = -Math.PI / 2;
       gameplay.add(halo);
       halos.set(id, halo);
     }
     halo.position.set(point.x, .038, point.z);
-    halo.scale.setScalar(scale);
+    halo.scale.set(scale * (painting && id.startsWith("npc:") ? 1.45 : 1),scale,1);
     halo.visible = true;
   }
   const objects = new Map<string, ReturnType<typeof makeTile>>();
   type IllustratedCard = { card: Mesh<PlaneGeometry, MeshBasicMaterial>; height: number; idle: string; dispose: () => void };
   type Actor = { sprite?: NonNullable<PixelCard> | AnimatedCard; illustrated?: IllustratedCard; shadow: Mesh;
-    figure: string; heading: number; last?: SpriteView };
+    figure: string; heading: number; last?: SpriteView; baseSpriteScale: number; baseShadowScale: number };
   const actors = new Map<string, Actor>();
   const shadowGeometry = new PlaneGeometry(1, .52);
   const shadowMaterial = new ShaderMaterial({
@@ -240,10 +267,10 @@ export function createHallDioramaBoard(
       a.sprite?.card.removeFromParent(); a.illustrated?.dispose(); a.shadow.removeFromParent();
       actors.delete(id); a = undefined;
     }
-    const size = (spriteSide[figure] ?? 1.16) * profile.spriteScale;
+    const size = (spriteSide[figure] ?? 1.16) * (painting ? (landing ? scale : 1.5) * 1.12 : profile.spriteScale);
     if (!a) {
       const mapHeight = palierArt ? palierEnemyVisual(figure)?.mapHeight : undefined;
-      const pixel = pixels.make(figure, mapHeight ?? size * (palierArt ? 1.08 : 1.35));
+      const pixel = pixels.make(figure, mapHeight ?? size * (palierArt ? 1.08 : 1.35), !!painting);
       const illustrated = pixel ? undefined : illustratedActor(figure);
       const sprite = illustrated ? undefined : pixel ?? sprites.make(figure, size * spriteBody / 64, 'S');
       if (!illustrated && !sprite) return false;
@@ -253,7 +280,8 @@ export function createHallDioramaBoard(
       gameplay.add(shadow);
       if (sprite) gameplay.add(sprite.card);
       if (illustrated) gameplay.add(illustrated.card);
-      a = { sprite, illustrated, shadow, figure, heading }; actors.set(id, a);
+      a = { sprite, illustrated, shadow, figure, heading, baseSpriteScale: sprite?.card.scale.x ?? 1, baseShadowScale: size };
+      actors.set(id, a);
     }
     a.heading = heading;
     a.shadow.position.set(point.x, .021, point.z);
@@ -273,27 +301,31 @@ export function createHallDioramaBoard(
     for (const halo of halos.values()) halo.visible = false;
     for (const o of objects.values()) o.mesh.visible = false;
     for (const a of actors.values()) { if (a.sprite) a.sprite.card.visible = false; if (a.illustrated) a.illustrated.card.visible = false; a.shadow.visible = false; }
-    if (!palierArt && next.spatialEncounter) {
+    if (!landing && next.spatialEncounter) {
       const offer = next.spatialEncounter;
+      glowAt('npc:watcher', spatialEncounterArtPoint(offer.approach), false, 1.12);
       actorAt(`spatial-threat:${offer.id}`, battleFigureFor(offer.enemyKey, 'enemy'), spatialEncounterArtPoint(offer.approach), Math.PI / 3);
     }
-    if (!palierArt && next.spatialRest) {
+    if (!landing && next.spatialRest) {
       const camp = next.spatialRest, art = spatialRestArtPoint(camp.approach);
       objectAt(`spatial-rest:${camp.id}`, camp.used ? 'braises' : 'feu-gauche', art);
       if (!camp.used) glowAt(`fire:spatial:${camp.id}`, art, true);
     }
-    if (!palierArt) {
+    if (!landing) {
       for (const cache of next.spatialCaches ?? []) {
         const id = `spatial-cache:${cache.id}`;
         objectAt(id, 'eclats-palais', cache.point, 1.65);
         glowAt(id, cache.point, false, .62);
       }
     }
-    if (!palierArt && next.spatialMerchant) {
+    if (!landing && next.spatialMerchant) {
       const art = spatialMerchantArtPoint(next.spatialMerchant.approach);
       objectAt('spatial-merchant-cart', 'carriole-face', { x: art.x - .52, z: art.z }, 1.22);
+      glowAt('npc:merchant', {x:art.x+.55,z:art.z+.16}, false, 1);
       actorAt('spatial-marchande', 'marchand', { x: art.x + .55, z: art.z + .16 }, .3);
     }
+    if (!landing && next.spatialTray && !['offstage','vanish'].includes(next.spatialTray.cue))
+      glowAt('npc:servant', spatialTrayArtPoint(next.spatialTray.approach), false, 1);
     if (next.merchant) {
       objectAt('cart', 'carriole-face', { x: merchantAnchor.x - .49, z: merchantAnchor.z }, 1.22);
       actorAt('marchand', 'marchand', { x: merchantAnchor.x + .60, z: merchantAnchor.z + .23 }, .3);
@@ -308,30 +340,30 @@ export function createHallDioramaBoard(
         if (p && p.x >= 4 && p.x <= 96 && p.y >= 5 && p.y <= 96) spatialInterests[id] = p;
       }
     }
-    const threat = !palierArt ? state?.spatialEncounter : undefined;
+    const threat = !landing ? state?.spatialEncounter : undefined;
     const screen = threat && projectHallDioramaPoint(camera, spatialEncounterArtPoint(threat.approach), 1.45);
     const spatialEncounter = threat && screen && screen.x >= 4 && screen.x <= 96 && screen.y >= 5 && screen.y <= 96
       ? { id: threat.id, screen } : undefined;
-    const comptoir = !palierArt ? state?.spatialMerchant : undefined;
+    const comptoir = !landing ? state?.spatialMerchant : undefined;
     const comptoirScreen = comptoir && projectHallDioramaPoint(camera, spatialMerchantArtPoint(comptoir.approach), 1.28);
     const spatialMerchant = comptoirScreen && comptoirScreen.x >= 4 && comptoirScreen.x <= 96
       && comptoirScreen.y >= 5 && comptoirScreen.y <= 96 ? comptoirScreen : undefined;
-    const camp = !palierArt ? state?.spatialRest : undefined;
+    const camp = !landing ? state?.spatialRest : undefined;
     const campScreen = camp && projectHallDioramaPoint(camera, spatialRestArtPoint(camp.approach), .58);
     const spatialRest = camp && campScreen && campScreen.x >= 4 && campScreen.x <= 96 && campScreen.y >= 5 && campScreen.y <= 96
       ? { id: camp.id, screen: campScreen } : undefined;
-    const gate = !palierArt ? state?.spatialGate : undefined;
+    const gate = !landing ? state?.spatialGate : undefined;
     const spatialGate: Record<string, Projection> = {};
     for (const site of gate ?? []) {
       const pin = projectHallDioramaPoint(camera, site.approach, site.id === 'threshold' ? 1.18 : .75);
       if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialGate[site.id] = pin;
     }
-    const tray = !palierArt ? state?.spatialTray : undefined;
+    const tray = !landing ? state?.spatialTray : undefined;
     const trayScreen = tray && projectHallDioramaPoint(camera, spatialTrayArtPoint(tray.approach), 1.72);
     const spatialTray = tray && trayScreen && trayScreen.x >= 4 && trayScreen.x <= 96 && trayScreen.y >= 5 && trayScreen.y <= 96
       ? { id: tray.id, screen: trayScreen } : undefined;
     const spatialCaches: Record<string, Projection> = {};
-    if (!palierArt) {
+    if (!landing) {
       for (const cache of state?.spatialCaches ?? []) {
         const pin = projectHallDioramaPoint(camera, cache.point, .28);
         if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialCaches[cache.id] = pin;
@@ -339,7 +371,7 @@ export function createHallDioramaBoard(
     }
     const spatialEcho: Record<string, Projection> = {};
     for (const site of state?.spatialEcho ?? []) {
-      const pin = projectHallDioramaPoint(camera, site.point, .6);
+      const pin = projectHallDioramaPoint(camera, {x:site.point.x,z:site.point.z-.48}, 1.85);
       if (pin && pin.x >= 4 && pin.x <= 96 && pin.y >= 5 && pin.y <= 96) spatialEcho[site.id] = pin;
     }
     onProjection({
@@ -356,10 +388,13 @@ export function createHallDioramaBoard(
     if (!active || !width || !height || !state) return;
     const ratio = resolution(state.motion && presented && prev ? now - prev : 0);
     if (ratio !== undefined) renderer.setPixelRatio(ratio);
-    const dt = prev ? Math.min(.09, (now - prev) / 1000) : .016;
+    // The party follows server time even when software rendering misses frames.
+    // Only decorative animation and camera smoothing use a capped timestep.
+    const elapsed = prev ? Math.max(0, (now - prev) / 1000) : .016;
+    const dt = Math.min(.09, elapsed);
     prev = now;
     if (state.motion) time += dt;
-    const spatialPoses = spatialPreview.frame(dt, state.motion);
+    const spatialPoses = spatialPreview.frame(elapsed, state.motion);
     if (spatialPoses?.[0]) {
       Object.assign(player, spatialPoses[0]);
     }
@@ -367,9 +402,23 @@ export function createHallDioramaBoard(
     orbit.yaw += Math.atan2(Math.sin(goal.yaw - orbit.yaw), Math.cos(goal.yaw - orbit.yaw)) * blend;
     orbit.pitch = MathUtils.lerp(orbit.pitch, goal.pitch, blend);
     orbit.zoom = MathUtils.lerp(orbit.zoom, goal.zoom, blend);
-    followBlend = MathUtils.lerp(followBlend, goal.mode === 'follow' ? 1 : 0, blend);
-    placeHallDioramaCamera(camera, orbit, player, followBlend, panoramic);
-    life.draw(camera, dt, player, state.motion);
+    const followTarget = goal.mode === 'follow' ? 1 : 0;
+    followBlend = MathUtils.lerp(followBlend, followTarget, blend);
+    if (Math.abs(followBlend-followTarget)<.0001) followBlend = followTarget;
+    for (const axis of ['x','z'] as const) {
+      const delta = player[axis]-focus[axis];
+      focus[axis] += (delta - MathUtils.clamp(delta,-.42,.42))*blend;
+    }
+    if (painting) {
+      if (!presented || !state.motion) Object.assign(focus, {x:player.x,z:player.z});
+      plate?.doors?.update(player,elapsed,state.motion);
+      painting.place(width,height,focus,followBlend);
+      plate?.depthLayers?.update({
+        x: camera.position.x,
+        z: camera.position.z - paintedCameraOriginZ,
+      }, followBlend, state.motion);
+    } else placeHallDioramaCamera(perspective, orbit, focus, followBlend, panoramic, scale);
+    life.draw(camera, dt, player, state.motion, figurePerspective);
     const horizon = horizonFrame(orbit.yaw, orbit.pitch, orbit.zoom);
     const alpha = horizon.opacity.toFixed(3);
     const x = horizon.left.toFixed(2) + '%';
@@ -381,23 +430,34 @@ export function createHallDioramaBoard(
     }
     if (palierArt) {
       occlusionTargets[0] = { x: player.x, y: 1.15, z: player.z };
-      palierArt.update(camera, state.motion ? dt : 0, time, state.lit, doorTarget, occlusionTargets);
-    } else {
-      (scenery as ReturnType<typeof createHallDioramaArt>).update(camera, state.motion ? dt : 0, time, state.lit);
+      palierArt.update(perspective, state.motion ? dt : 0, time, state.lit, doorTarget, occlusionTargets);
+    } else if (hallArt) {
+      hallArt.update(perspective, state.motion ? dt : 0, time, state.lit);
     }
-    for (const [i, p] of state.party.slice(0, offsets.length).entries()) {
+    const showGroup = state.partyPresentation === 'group' || state.spatialTray?.cue === 'dialogue';
+    if (!showGroup && state.party.length) {
+      // The exploration avatar is the Porteur regardless of party order or combat K.O.
+      if (!actorAt('party:0', 'porteur', player, player.heading))
+        objectAt('party-fallback:0', 'selection', player, .55);
+    }
+    for (const [i, p] of (showGroup ? state.party.slice(0, offsets.length) : []).entries()) {
       if (p.isDefeated) continue;
       const [x, z] = offsets[i]!;
       const figure = battleFigureFor(p.definitionKey, 'ally');
       const partyX = player.x + x * profile.partySpread * (palierArt ? 1.28 : 1.65);
-      const edge = EXPLORATION_ROOM_FOOTPRINT.width / 2 - .32;
+      const edge = EXPLORATION_ROOM_FOOTPRINT.width * scale / 2 - .32;
       const pose = spatialPoses?.[i];
-      const position = pose ?? { x: MathUtils.clamp(partyX, -edge, edge), z: Math.min(profile.partyMaxZ, player.z + z) };
+      const position = pose ?? { x: MathUtils.clamp(partyX, -edge, edge), z: Math.min(profile.partyMaxZ * scale, player.z + z) };
       if (!actorAt(`party:${i}`, figure, position, pose?.heading ?? player.heading))
         objectAt(`party-fallback:${i}`, 'selection', player, .55);
     }
     for (const [id, a] of actors) {
       if (!a.shadow.visible) continue;
+      const depth = figurePerspective(a.shadow.position.z);
+      const magnification = painting && !landing && id.startsWith('party:')
+        ? hallPaintedPartyMagnification(followBlend) : 1;
+      const visualScale = depth * magnification;
+      if (painting) a.shadow.scale.setScalar(a.baseShadowScale * visualScale);
       if (a.illustrated) {
         const { card, height: h, idle } = a.illustrated;
         const map = card.material.map?.image as HTMLImageElement | undefined;
@@ -405,18 +465,20 @@ export function createHallDioramaBoard(
         card.visible = true;
         const { x, z } = a.shadow.position;
         const breath = idle === 'breath';
-        const scaleY = breath ? 1 + .014 * Math.sin(time * 2.8) : 1;
-        card.scale.set(h * map.width / map.height, scaleY, 1);
+        const scaleY = depth * (breath ? 1 + .014 * Math.sin(time * 2.8) : 1);
+        card.scale.set(depth * h * map.width / map.height, scaleY, 1);
         const bob = breath ? 0 : .065 + .056 * Math.sin(time * (idle === 'flutter' ? 3.8 : 2.1));
         const sway = breath ? .012 : .05;
         card.position.set(x + sway * Math.sin(time * 2), HALL_DIORAMA.floorY + h * scaleY / 2 + bob, z);
-        card.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
+        card.rotation.y = painting ? 0 : Math.atan2(camera.position.x - x, camera.position.z - z);
         continue;
       }
       if (!a.sprite) continue;
       const card = a.sprite.card;
+      if (painting) card.scale.setScalar(a.baseSpriteScale * visualScale);
       card.visible = a.sprite.ready();
-      card.rotation.y = Math.atan2(camera.position.x - card.position.x, camera.position.z - card.position.z);
+      if (painting) card.rotation.x = -painting.pitch;
+      card.rotation.y = painting ? 0 : Math.atan2(camera.position.x - card.position.x, camera.position.z - card.position.z);
       if ('animate' in a.sprite) {
         const party = id.startsWith('party:');
         const phase = party ? Number(id.slice(6)) * .37 : a.shadow.position.x * .21 + 5;
@@ -429,8 +491,8 @@ export function createHallDioramaBoard(
     }
     for (const [id, o] of objects) {
       if (!o.mesh.visible) continue;
-      o.mesh.rotation.y = Math.atan2(camera.position.x - o.mesh.position.x, camera.position.z - o.mesh.position.z);
-      if (id.startsWith('rest:') || id === 'exit-rest') {
+      o.mesh.rotation.y = painting ? 0 : Math.atan2(camera.position.x - o.mesh.position.x, camera.position.z - o.mesh.position.z);
+      if (id.startsWith('spatial-rest:') || id.startsWith('rest:') || id === 'exit-rest') {
         if (o.frame === 'braises') continue;
         const key = atlasInfo.fire.sequence[Math.floor(time * 7) % atlasInfo.fire.sequence.length] as AtlasFrame;
         if (key !== o.frame) o.setFrame(key);
@@ -442,28 +504,29 @@ export function createHallDioramaBoard(
     if (interestSpots && consoleArt) {
       const { x, z } = consoleArt.position;
       consoleArt.visible = !!consoleArt.material.map?.image;
-      consoleArt.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
+      consoleArt.rotation.y = painting ? 0 : Math.atan2(camera.position.x - x, camera.position.z - z);
       glowAt('spatial-interest:servant', interestSpots.servant, false, .62);
       glowAt('spatial-interest:console', interestSpots.console, false, .54);
     }
     {
       const pin = spatialPreview.destination();
-      if (pin) glowAt('spatial-destination', pin, false, .6);
+      if (pin) glowAt('spatial-destination', pin, false, painting ? .9 : .6);
       else {
         const previousPin = halos.get('spatial-destination');
         if (previousPin) previousPin.visible = false;
       }
     }
     for (const [id, halo] of halos) {
+      if (id.startsWith('npc:')) halo.material.uniforms.strength!.value = .93 + .07*Math.sin(time*2.7);
       if (id.startsWith('fire:')) halo.material.uniforms.strength!.value = .93 + .07 * Math.sin(time * 8);
     }
     const cameraMoved = camera.matrixWorld.elements.some((value, i) => Math.abs(value - projectedCamera[i]!) > .0001);
-    if (cameraMoved || resizeDirty || stateDirty) {
+    if (cameraMoved || resizeDirty || stateDirty || (painting && Math.abs(followBlend - (goal.mode === "follow" ? 1 : 0)) > .0001)) {
       projection();
       camera.matrixWorld.toArray(projectedCamera);
       resizeDirty = stateDirty = false;
     }
-    servant?.draw(camera.position, time);
+    servant?.draw(painting ? { x: 0, z: 10000 } : camera.position, time, state.motion, figurePerspective);
     renderer.render(scene, camera);
     if (!presented && artReady && atlasReady && [...actors.values()].every(a =>
       !a.shadow.visible || !a.sprite || !('animate' in a.sprite) || a.sprite.ready())) {
@@ -485,7 +548,7 @@ export function createHallDioramaBoard(
     width = host.clientWidth; height = host.clientHeight;
     if (!width || !height) return;
     panoramic = nocturne && getComputedStyle(surface).getPropertyValue('--full-map').trim() === '1';
-    camera.aspect = width / height; camera.updateProjectionMatrix();
+    perspective.aspect = width / height; perspective.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     resizeDirty = true;
     redraw();
@@ -500,7 +563,8 @@ export function createHallDioramaBoard(
     goal.zoom = MathUtils.clamp(goal.zoom * factor, .7, 2.55);
     remember();
   }
-  const detachInput = orbitGesture(surface, (dx, dy) => {
+  const detachInput = painting ? () => {} : orbitGesture(surface, (dx, dy) => {
+    manualCamera = true;
     goal.yaw -= dx * .009;
     goal.pitch = MathUtils.clamp(goal.pitch + dy * .006, .10, 1.21);
     remember();
@@ -508,7 +572,34 @@ export function createHallDioramaBoard(
   const groundRay = new Raycaster();
   const floorPlane = new Plane(new Vector3(0, 1, 0), -HALL_DIORAMA.floorY);
   const pointer = new Vector2(), groundPoint = new Vector3();
+  let held: ReturnType<typeof setInterval> | undefined;
+  let down: PointerEvent | undefined;
+  let lastHold = -Infinity;
+  function releaseFloor() {
+    clearInterval(held);
+    down = undefined;
+  }
+  function holdFloor(event: PointerEvent) {
+    releaseFloor();
+    lastHold = -Infinity;
+    if (!event.isPrimary || event.button !== 0 || event.target !== renderer.domElement) return;
+    down = event;
+    held = setInterval(()=>{
+      if (!down || document.hidden || !active || document.querySelector('dialog[open]')) return releaseFloor();
+      lastHold = performance.now();
+      groundClick(event);
+    },350);
+  }
+  function cancelDrag(event: PointerEvent) {
+    if (down && Math.hypot(event.clientX-down.clientX,event.clientY-down.clientY)>=6) releaseFloor();
+  }
+  surface.addEventListener('pointerdown',holdFloor);
+  window.addEventListener('pointermove',cancelDrag);
+  window.addEventListener('pointerup',releaseFloor);
+  window.addEventListener('pointercancel',releaseFloor);
+  window.addEventListener('blur',releaseFloor);
   function groundClick(event: MouseEvent) {
+    if (event.type==='click' && performance.now()-lastHold < 400) return;
     // orbitGesture cancels the trailing click after dragging or pinching.
     if (!presented || event.defaultPrevented || event.button !== 0
       || event.target !== renderer.domElement) return;
@@ -517,7 +608,9 @@ export function createHallDioramaBoard(
     pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
     groundRay.setFromCamera(pointer, camera);
     if (groundRay.ray.intersectPlane(floorPlane, groundPoint)) {
-      spatialPreview.onGround({ x: groundPoint.x, z: groundPoint.z });
+      const point = { x: groundPoint.x, z: groundPoint.z };
+      if (event.detail > 1 || event.shiftKey) spatialPreview.onGround(point, true);
+      else spatialPreview.onGround(point);
     }
   }
   surface.addEventListener('click', groundClick);
@@ -536,12 +629,23 @@ export function createHallDioramaBoard(
   resize();
 
   return {
+    async openThreshold() {
+      if (!plate?.doors) return;
+      plate.doors.setThreshold(true);
+      redraw();
+      await new Promise(resolve => setTimeout(resolve, 950));
+    },
+    closeThreshold() { plate?.doors?.setThreshold(false); redraw(); },
     zoomBy,
     redraw,
-    turn(direction: number) { goal.yaw += direction * Math.PI / 8; remember(); },
-    preset(name: CameraPreset) { Object.assign(goal, name === 'wide' ? widePreset : hallOrbitPresets.follow); remember(); },
+    yaw: () => orbit.yaw,
+    follow() { if (!manualCamera) { goal.mode = 'follow'; remember(); } },
+    turn(direction: number) { manualCamera = true; goal.yaw += direction * Math.PI / 8; remember(); },
+    preset(name: CameraPreset) { manualCamera = false; Object.assign(goal, name === 'wide' ? widePreset :
+        {...hallOrbitPresets.follow, pitch:.59,zoom:palierArt ? 1.08 : 1.22}); remember(); },
     update(next: DioramaState) {
-      life.update(next.ambience, [merchantAnchor, restAnchor, ...spatialPalaceReservations(next)]);
+
+      life.update(next.ambience, [merchantAnchor, restAnchor, ...spatialPalaceReservations(next)], next.spatialEcho);
       state = next;
       if (interestArt) {
         servant ??= createHallServantWorld(gameplay, HALL_DIORAMA.floorY, redraw);
@@ -572,15 +676,22 @@ export function createHallDioramaBoard(
       surface.style.removeProperty('--echo-x');
       surface.style.removeProperty('--echo-opacity');
       detachInput();
+      releaseFloor();
+      surface.removeEventListener('pointerdown',holdFloor);
+      window.removeEventListener('pointermove',cancelDrag);
+      window.removeEventListener('pointerup',releaseFloor);
+      window.removeEventListener('pointercancel',releaseFloor);
+      window.removeEventListener('blur',releaseFloor);
       surface.removeEventListener('click', groundClick);
       observer.disconnect();
       document.removeEventListener('visibilitychange', redraw);
       renderer.domElement.removeEventListener('webglcontextlost', lose);
       life.dispose();
+
       servant?.dispose();
       consoleArt?.geometry.dispose();
       consoleArt?.material.dispose();
-      scenery.dispose(); pixels.dispose(); sprites.dispose(); texture.dispose();
+      plate?.dispose(); scenery?.dispose(); pixels.dispose(); sprites.dispose(); texture.dispose();
       for (const a of actors.values()) a.illustrated?.dispose();
       localTextures.forEach(value => value.dispose());
       shadowGeometry.dispose(); shadowMaterial.dispose(); haloGeometry.dispose();

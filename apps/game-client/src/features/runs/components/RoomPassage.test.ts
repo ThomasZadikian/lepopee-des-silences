@@ -36,7 +36,7 @@ describe('RoomPassage', () => {
     const view = mountClip('hall-himlit', mode !== 'still');
     try {
       if (mode === 'playback') {
-        expect(view.get('video').attributes('src')).toBe('/cinematics/hall-himlit-intro.mp4?v=3');
+        expect(view.get('video').attributes('src')).toBe('/cinematics/hall-himlit-intro.mp4?v=4');
         expect(hallHimlitDialogue.map(cue => cue.atSeconds)).toEqual([4.5, 13.5]);
         await seek(view, hallHimlitDialogue[0]!.atSeconds - .1);
         expect(lines(view).exists()).toBe(false);
@@ -81,7 +81,7 @@ describe('RoomPassage', () => {
       await view.vm.$nextTick();
       expect(view.get('dialog').attributes('data-hall-himlit-outro')).toBeDefined();
       expect(hallHimlitOutroDialogue.map(cue => cue.atSeconds)).toEqual([2.8, 9.0]);
-      if (motion) expect(view.get('video').attributes('src')).toBe('/cinematics/hall-himlit-outro.mp4?v=4');
+      if (motion) expect(view.get('video').attributes('src')).toBe('/cinematics/hall-himlit-outro.mp4?v=5');
       if (!motion) expect(view.find('video').exists()).toBe(false);
       for (const [exchange, cue] of hallHimlitOutroDialogue.entries()) {
         if (motion) {

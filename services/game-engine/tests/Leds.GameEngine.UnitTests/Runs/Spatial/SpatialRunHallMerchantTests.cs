@@ -25,6 +25,27 @@ public sealed class SpatialRunHallMerchantTests
     private static readonly DateTimeOffset Now = new(2026, 12, 19, 20, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public async Task Closed_hall_denies_new_orders_but_honours_a_pending_debit()
+    {
+        var f = new Fixture();
+        Assert.Null(await f.Closed.ReadAsync(f.Scope, default));
+        foreach (var order in new[] { f.Order(), f.Order("sell", Guid.NewGuid()) })
+            Assert.Equal(SpatialHallMerchantStatus.NotFound, (await f.Closed.TradeAsync(f.Scope, order, default)).Status);
+        Assert.Empty(f.Debits);
+        Assert.Empty(f.Credits);
+
+        f.LoseNextPlayerResponse = true;
+        var pending = await f.Trade(f.Order());
+        var attempt = pending.View!.PendingAttemptId!.Value;
+        Assert.Equal(attempt, (await f.Closed.ReadAsync(f.Scope, default))!.PendingAttemptId);
+        var recovered = await f.Closed.RecoverAsync(f.Scope, new(attempt), default);
+        Assert.Equal(SpatialHallMerchantStatus.Purchased, recovered.Status);
+        Assert.Single(f.Debits);
+        Assert.Single(f.Run.RunItems);
+        Assert.Null(await f.Closed.ReadAsync(f.Scope, default));
+    }
+
+    [Fact]
     public async Task Purchase_reserves_before_remote_debit_then_reloads_and_delivers_once_after_lost_response()
     {
         var f = new Fixture();
@@ -176,6 +197,7 @@ public sealed class SpatialRunHallMerchantTests
         public SpatialPreviewLayout Profile { get; set; } = new("test", 1, .5, new(0, 0), new(10, 10, []),
             Merchant: new(Anchor, 1.25));
         public SpatialPreviewLayout Hall => Profile;
+        public SpatialRunHallMerchant Closed { get; }
         public SpatialRunHallMerchant Service { get; }
         public Mock<ICatalogContentGateway> Catalog { get; } = new();
         public Dictionary<Guid, bool> Debits { get; } = [];
@@ -208,8 +230,10 @@ public sealed class SpatialRunHallMerchantTests
             events.Setup(writer => writer.WriteAsync(It.IsAny<MerchantSalePalaceShardsIntegrationEvent>(), It.IsAny<CancellationToken>()))
                 .Callback<MerchantSalePalaceShardsIntegrationEvent, CancellationToken>((credit, _) => Credits.Add(credit))
                 .Returns(Task.CompletedTask);
-            Service = new(this, this, runs.Object, events.Object, Catalog.Object, this, new FixedClock(),
+            Closed = new(this, this, runs.Object, events.Object, Catalog.Object, this, new FixedClock(),
                 NullLogger<SpatialRunHallMerchant>.Instance);
+            Service = new(this, this, runs.Object, events.Object, Catalog.Object, this, new FixedClock(),
+                NullLogger<SpatialRunHallMerchant>.Instance, counterOpen: true);
         }
 
         public void Publish() => Catalog.Setup(c => c.GetItemDefinitionByKeyAsync(HallMerchantStock.ItemKey, It.IsAny<CancellationToken>()))

@@ -94,10 +94,10 @@ describe('Hall diorama art', () => {
     const art = createHallDioramaArt(undefined, { width: 24, depth: 20 })
     art.group.updateMatrixWorld(true)
     const door = (lane: number) => art.group.getObjectByName('hall-diorama-side-door-' + lane)!
-    for (const [lane, wall, texture] of [[1, 1, 1], [7, 0, 1], [9, 3, 2]] as const) {
+    for (const [lane, wall] of [[1, 1], [7, 0], [9, 3]] as const) {
       expect(door(lane).parent?.name).toBe('hall-diorama-wall-' + wall)
       expect((door(lane).getObjectByName('hall-door-illustrated-inlay') as Mesh)?.material)
-        .toMatchObject({ map: textures[texture] })
+        .toMatchObject({ map: textures[8] })
       if (lane !== 7) expect(Math.abs(door(lane).position.x)).toBeLessThan(1.25)
     }
     art.update(cameraFrom(5, 28), .016, 1)
@@ -157,6 +157,72 @@ describe('Hall diorama art', () => {
     expect(art.group.getObjectByName('hall-diorama-furniture')!.visible).toBe(false)
     art.update(camera, .016, 1)
     expect(flares.every(flare => flare.visible)).toBe(true)
+    art.dispose()
+  })
+
+  it('uses coordinated painted features throughout exploration and lights each fixture once', () => {
+    const { finishes, textures } = mockTextures()
+    const ready = vi.fn()
+    const art = createHallDioramaArt(ready, { width: 24, depth: 20 })
+    const sconce = art.group.getObjectByName('hall-diorama-painted-sconce') as Mesh
+    const flame = art.group.getObjectByName('hall-diorama-painted-flame') as Mesh
+    const column = art.group.getObjectByName('hall-diorama-column-2')!
+    const paint = column.getObjectByName('hall-diorama-painted-column') as Mesh
+    expect(column.children).toEqual([paint])
+    expect(paint.material).toMatchObject({ map: textures[4], depthWrite: true, alphaTest: .42 })
+    expect(sconce.parent?.name).toBe('hall-diorama-wall-0')
+    expect(sconce.material).toMatchObject({ map: textures[5] })
+    expect(flame.material).toMatchObject({ map: textures[6] })
+    expect(sconce.parent?.children.filter(child => child instanceof Sprite &&
+      child.position.x === sconce.position.x && child.position.y === sconce.position.y)).toHaveLength(1)
+    const named = (label: string) => {
+      const result: Mesh[] = []
+      art.group.traverse(value => { if (value instanceof Mesh && value.name === label) result.push(value) })
+      return result
+    }
+    const columns = named(paint.name)
+    const fixtures = named(sconce.name)
+    const flames = named(flame.name)
+    expect(columns).toHaveLength(8)
+    expect(fixtures).toHaveLength(17)
+    expect(flames).toHaveLength(fixtures.length)
+    for (const fixture of fixtures) {
+      expect(fixture.parent?.children.filter(child => child instanceof Sprite &&
+        child.position.x === fixture.position.x && child.position.y === fixture.position.y)).toHaveLength(1)
+    }
+    expect(named('hall-diorama-painted-cornice')).toHaveLength(3)
+    const treads = named('hall-diorama-painted-step-tread')
+    const risers = named('hall-diorama-painted-step-riser')
+    expect(treads).toHaveLength(5)
+    expect(risers).toHaveLength(treads.length)
+    expect(treads.every(tread => tread.rotation.x === -Math.PI / 2)).toBe(true)
+    expect(risers[4]!.position.y - risers[0]!.position.y).toBeCloseTo(.72)
+    expect(risers[4]!.position.z).toBeLessThan(risers[0]!.position.z)
+    finishes.slice(0, -1).forEach(finish => finish())
+    expect(ready).not.toHaveBeenCalled()
+    finishes.at(-1)!()
+    expect(ready).toHaveBeenCalledOnce()
+
+    art.update(cameraFrom(11, 20), .016, 1, false)
+    expect(column.visible).toBe(true)
+    expect(fixtures.every(fixture => fixture.visible)).toBe(true)
+    expect(flames.every(effect => !effect.visible)).toBe(true)
+    expect(art.group.getObjectByName('hall-diorama-lighting')!.children
+      .filter(child => child instanceof Group).flatMap(child => child.children)).toHaveLength(2)
+    const rotation = paint.rotation.y
+    art.update(cameraFrom(-20, 0), .016, 2)
+    expect(column.visible).toBe(false)
+    expect(paint.rotation.y).not.toBe(rotation)
+    expect(flames.every(effect => effect.visible)).toBe(true)
+    const initialFrame = textures[6]!.offset.x
+    art.update(cameraFrom(-20, 0), 0, 50)
+    expect(textures[6]!.offset.x).toBe(initialFrame)
+    art.update(cameraFrom(-20, 0), .20, 51)
+    expect(textures[6]!.offset.x).not.toBe(initialFrame)
+    const small = createHallDioramaArt()
+    expect(small.group.getObjectByName(paint.name)).toBeUndefined()
+    expect(small.group.getObjectByName(sconce.name)).toBeUndefined()
+    small.dispose()
     art.dispose()
   })
 

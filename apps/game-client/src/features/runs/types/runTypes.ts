@@ -139,6 +139,7 @@ export type RunDto = {
   currentRoom: RoomDto;
   rooms: RoomDto[];
   pendingRewardOfferId?: string | null;
+  spatialMerchantEnabled?: boolean;
   spatialMerchantAttemptId?: string | null;
   activePalaceLaws: ActivePalaceLawDto[];
   inventoryItems: RunItemDto[];

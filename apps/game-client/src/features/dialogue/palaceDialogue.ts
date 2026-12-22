@@ -1,3 +1,4 @@
+import { palaceHeroName, withHisore } from '../../shared/config/palaceHeroNames';
 import { heroPortrait, heroPortraitForDefinition } from '../side-battle/heroPortraits';
 import { enemyPortrait } from '../side-battle/enemyPortraits';
 import merchantPortrait from '../../assets/npc-portraits/marchande-du-hall.webp';
@@ -48,7 +49,8 @@ const identities: ReadonlyMap<string, string> = new Map([
   ['canon.enemy.himlit.weakened', 'himlit'],
 ]);
 const names = new Map([
-  ['porteur', 'Le Porteur'], ['mina', 'Mina'], ['thomas', 'Thomas'], ['mane-canon', 'Mané'],
+  ['porteur', 'Le Porteur'], ['mina', palaceHeroName('character.mina', 'Mina')],
+  ['thomas', palaceHeroName('character.thomas', 'Thomas')], ['mane-canon', palaceHeroName('character.mane', 'Mané')],
   ['elise-canon', 'Élise'], ['himlit', 'Him’Lit'],
   ['majordome', 'Le Majordome'], ['sentinelle-seuil', 'La Sentinelle du Seuil'],
   ['porteur-plateau', 'Le Porteur de Plateau'], ['veilleur-tapis', 'Le Veilleur'],
@@ -95,8 +97,13 @@ function resolveIdentity(speakerId: string) {
   return identities.get(key) ?? key;
 }
 
-export function palaceSpeakerName(line: PalaceDialogueLine) {
-  return line.speakerName?.trim() || names.get(resolveIdentity(line.speakerId)) || 'Une présence';
+export function palaceSpeakerName(line: PalaceDialogueLine, porteurName?: string) {
+  const identity = resolveIdentity(line.speakerId);
+  const explicit = line.speakerName?.trim();
+  if (identity === 'porteur' && porteurName?.trim() && explicit !== 'Toi') return withHisore(porteurName);
+  if (identity === 'mina' || identity === 'thomas' || identity === 'mane-canon')
+    return names.get(identity)!;
+  return explicit || names.get(identity) || 'Une présence';
 }
 
 /** The fallback must belong to this exact actor, never the default combat silhouette. */

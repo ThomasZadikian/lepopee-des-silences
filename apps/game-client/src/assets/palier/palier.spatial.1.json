@@ -3,10 +3,10 @@
   "key": "palier.spatial.1",
   "geometryRevision": 1,
   "origin": [
-    -12,
-    -10
+    -16.0,
+    -13.333333333333332
   ],
-  "cellSize": 0.25,
+  "cellSize": 0.3333333333333333,
   "width": 96,
   "height": 80,
   "entry": [

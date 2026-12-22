@@ -26,10 +26,12 @@ export type HallSpatialPreviewView = Readonly<{
   column: number;
   row: number;
   hasArrived: boolean;
+  ambush?: boolean;
+  patrolsRemaining?: number | null;
   broochStage?: HallBroochStage;
   interactionRevision?: number;
   serverNowUtc: string;
-  walk: Readonly<{ movementId: string; startedAtUtc: string; path: readonly HallSpatialCell[] }> | null;
+  walk: Readonly<{ movementId: string; speed?: number; startedAtUtc: string; path: readonly HallSpatialCell[] }> | null;
 }>;
 
 export type HallSpatialRunInfo = Readonly<{
@@ -72,6 +74,7 @@ export type HallSpatialGateAction = 'Sign' | 'Present';
 export type HallSpatialGateSiteView = Readonly<{ siteId: string; approachCell: HallSpatialCell; range: number }>;
 export type HallSpatialGateView = Readonly<{
   stage: HallSpatialGateStage;
+  evidence?: string | null;
   registry: HallSpatialGateSiteView;
   post: HallSpatialGateSiteView;
   threshold: HallSpatialGateSiteView;
@@ -109,7 +112,7 @@ export type HallSpatialBattleTurn = Readonly<{
 type HallSpatialRewardSelection = Readonly<{ run: RunDto; offer: RewardOfferDto | null; offerId: string; choiceId: string; groundItemId?: string | null }>;
 
 export type HallSpatialIntent =
-  | { target: HallSpatialCell; stopMovementId?: never }
+  | { target: HallSpatialCell; sprint?: boolean; stopMovementId?: never }
   | { target?: never; stopMovementId: string };
 
 const route = '/api/v2/hall-spatial-preview';
@@ -342,7 +345,7 @@ export function createHallSpatialPreviewApi(runId?: string) {
   }
 
   function battleRoute(roomId: string, site: HallSpatialFightSite = 'veilleur-tapis') {
-    return `${hallRunRoute(roomId)}/encounters/${site}`;
+    return `${site === 'himlit' ? hallRunRoute(roomId) : confirmedRunRoute(roomId)}/encounters/${site}`;
   }
 
   function scopedBattle(view: HallSpatialBattleView, roomId: string, site: HallSpatialFightSite, combatId?: string) {
@@ -679,6 +682,7 @@ export function createHallSpatialPreviewApi(runId?: string) {
         expectedRevision: view.revision,
         expectedGeometryRevision: view.geometryRevision,
         target: intent.target ?? null,
+        ...(intent.target && intent.sprint ? { sprint: true } : {}),
         stopMovementId: intent.stopMovementId ?? null,
       }, headers),
       view.roomInstanceId,

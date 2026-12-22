@@ -4,6 +4,8 @@ Le lot ASTRA **Palais-01-Edene** reste la référence des figurines peintes hors
 
 ## Hall et Palier en WebGL
 
+La [charte hybride](gothique-des-veilles.md) préserve strictement le placement et la taille des combattants. Changer les pigments du décor et les motifs des costumes sans modifier la projection, les rangs, les appuis ni l’échelle. Comparer les limites des pixels opaques pose par pose. Le test `e2e/hybrid-art.spec.mjs` vérifie les seize cases d’Hizumi par rapport à `f02ac8c6`. Les contrôles de formation et de placement restent nécessaires pour les autres personnages.
+
 Dans `src/assets/hall-pixel`, les planches de combat ont 4 × 4 cases de 192 × 144 px, ancrées à (96, 132). Les indices 0 à 3 servent à l’attente, 4 à 11 au geste et 12 à 15 à la réaction. Le contact en case 9 suit la chronologie du sort. Seul un impact de dégâts déclenche la réaction. Chaque instance a ses propres coordonnées UV. Les identités sans planche gardent leur illustration.
 
 Les quatre planches map-* ont 4 × 6 cases de 128 × 128 px, ancrées à (64, 114). Les quatre premières lignes associent repos et marche vers le sud, le sud-est, l’est et le nord. Les deux dernières séparent repos et marche vers le nord-est. Le miroir horizontal complète les huit orientations des héros. Les ennemis sur la carte reprennent les poses d’attente de combat. En mouvement réduit, conserver l’orientation et la pose neutre.

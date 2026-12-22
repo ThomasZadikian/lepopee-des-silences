@@ -19,7 +19,7 @@ public sealed record SpatialHallPreparedBattle(Battle Combat, IReadOnlyList<Tact
 
 public interface ISpatialHallWatcherCombatPreparation
 {
-    Task<SpatialHallPreparedBattle> PrepareAsync(Run run, NodeId siteId, CatalogEnemyDefinition resident, CancellationToken ct);
+    Task<SpatialHallPreparedBattle> PrepareAsync(Run run, NodeId siteId, CatalogEnemyDefinition? resident, CancellationToken ct);
 }
 
 /// <summary>Builds and attaches the authored Watcher fight under the caller’s scoped transaction.
@@ -33,15 +33,16 @@ public sealed class SpatialHallWatcherCombatPreparation(
     IClock clock) : ISpatialHallWatcherCombatPreparation
 {
     public async Task<SpatialHallPreparedBattle> PrepareAsync(
-        Run run, NodeId siteId, CatalogEnemyDefinition resident, CancellationToken ct)
+        Run run, NodeId siteId, CatalogEnemyDefinition? resident, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(run);
-        ArgumentNullException.ThrowIfNull(resident);
+
 
         var room = run.CurrentRoom;
+        var patrol = SpatialPatrol.IsPatrol(siteId);
         if (run.ExplorationMode != ExplorationMode.Spatial || run.Mode != RunMode.Normal
-            || run.Status != RunStatus.Active || !room.IsEntranceHall || siteId.Value == Guid.Empty
-            || run.HasActiveCombat || run.HasPendingRewardOffer || resident.Key != Battle.WatcherKey)
+            || run.Status != RunStatus.Active || !(room.IsEntranceHall || patrol && room.IsPalier) || siteId.Value == Guid.Empty
+            || run.HasActiveCombat || run.HasPendingRewardOffer || (!patrol && resident?.Key != Battle.WatcherKey))
             throw new DomainException("Le Veilleur ne peut pas être engagé ici.");
 
         var party = RunBattlePreparation.BuildPartyAllies(run);
@@ -51,13 +52,13 @@ public sealed class SpatialHallWatcherCombatPreparation(
         var draft = await drafts.GenerateAsync(new(
             RunId: run.Id.Value, RoomId: room.Id.Value, NodeId: siteId.Value,
             RoomType: room.RoomType.ToString(), RoomIndex: room.Depth,
-            RiskLevel: (int)RiskTier.Unrated, EncounterType: nameof(NodeEventType.Combat), EnemyCount: 1,
+            RiskLevel: (int)RiskTier.Unrated, EncounterType: nameof(NodeEventType.Combat), EnemyCount: patrol ? 1 + siteId.Value.ToByteArray()[0] % 2 : 1,
             ActivePalaceLaws: run.ActivePalaceLaws,
             RoomClimate: RoomWeather.Resolve(room.Id.Value, run.RunModifiers)?.ToString(), PartyAllies: party,
             RoomKey: room.CatalogBinding?.Key, InfiniteWayEncounterSeed: run.Seed,
-            HeroLevel: heroLevel, CompletedRooms: run.CurrentRoomIndex, AuthoredHallWatcher: resident), ct);
+            HeroLevel: heroLevel, CompletedRooms: run.CurrentRoomIndex, AuthoredHallWatcher: patrol ? null : resident), ct);
 
-        if (draft.Enemies.Count != 1 || draft.Enemies.Single() is not { EnemyKey: Battle.WatcherKey, CampaignBuild: not null })
+        if (!patrol && (draft.Enemies.Count != 1 || draft.Enemies.Single() is not { EnemyKey: Battle.WatcherKey, CampaignBuild: not null }))
             throw new InvalidOperationException("The spatial Hall expects exactly one published Watcher.");
 
         var modifiers = run.GetActiveModifiers(RunModifierType.NextCombatDifficultyMultiplier)

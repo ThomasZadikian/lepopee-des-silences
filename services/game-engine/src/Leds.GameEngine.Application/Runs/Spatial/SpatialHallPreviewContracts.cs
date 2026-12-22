@@ -3,21 +3,21 @@ using Leds.GameEngine.Domain.Runs.Spatial;
 namespace Leds.GameEngine.Application.Runs.Spatial;
 
 // This isolated pilot does not read or write a Run or a Player profile.
-public sealed record SpatialPreviewWalk(Guid MovementId, DateTimeOffset StartedAtUtc, SpatialCell[] Path);
+public sealed record SpatialPreviewWalk(Guid MovementId, DateTimeOffset StartedAtUtc, SpatialCell[] Path, double Speed = 3);
 
 public sealed record SpatialPreviewSession(Guid OwnerId, Guid RoomInstanceId, string LayoutKey,
     int GeometryRevision, long StorageRevision, long MovementRevision, SpatialCell StableCell,
     SpatialPreviewWalk? Walk, SpatialPreviewReceipt[] Receipts,
     string BroochStage = SpatialBroochStages.Unoffered, long InteractionRevision = 0,
-    SpatialPreviewInteractionReceipt[]? InteractionReceipts = null);
+    SpatialPreviewInteractionReceipt[]? InteractionReceipts = null, SpatialPatrol? Patrol = null);
 
 public sealed record SpatialPreviewOrder(Guid RequestId, Guid RoomInstanceId, long ExpectedRevision,
-    int ExpectedGeometryRevision, SpatialCell? Target, Guid? StopMovementId);
+    int ExpectedGeometryRevision, SpatialCell? Target, Guid? StopMovementId, bool Sprint = false);
 
 public sealed record SpatialPreviewView(Guid RoomInstanceId, string LayoutKey, int GeometryRevision,
     long Revision, SpatialCell LastReachedCell, double Column, double Row, bool HasArrived,
     DateTimeOffset ServerNowUtc, SpatialPreviewWalk? Walk,
-    string BroochStage = SpatialBroochStages.Unoffered, long InteractionRevision = 0);
+    string BroochStage = SpatialBroochStages.Unoffered, long InteractionRevision = 0, bool Ambush = false, int? PatrolsRemaining = null);
 
 public sealed record SpatialPreviewReceipt(SpatialPreviewOrder Order, SpatialPreviewView View);
 

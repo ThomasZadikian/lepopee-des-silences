@@ -23,6 +23,7 @@ for (const choice of traySite.encounter.choices) {
     await page.locator('.nv-sheet').getByText(traySite.encounter.title).click();
     await page.locator('[data-spatial-tray-open]').click();
     await expect(page.locator('[data-servant-choice]')).toHaveCount(4);
+    await expect(page.getByText('Il est fêlé…', {exact:false})).toHaveCSS('color', 'rgb(255, 241, 215)');
     const decisions = () => f.requests.filter(r => r.method==='POST' && r.path.endsWith('/plateau-fele'));
     expect(decisions()).toHaveLength(0);
     await page.locator('[data-servant-choice="'+choice.choiceId+'"]').click();

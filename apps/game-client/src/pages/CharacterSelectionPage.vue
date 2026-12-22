@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import AccountAccessShell from '../features/account/components/AccountAccessShell.vue';
 import { getAccessToken } from '../features/account/authSession';
 import { selectCharacter } from '../features/account/selectedCharacter';
+import { palaceHeroName } from '../shared/config/palaceHeroNames';
 import { playerApi, type AccountCharacterResponse } from '../shared/api/playerApi';
 
 const router = useRouter();
+const route = useRoute();
+
+function returnToPalace() {
+  return router.push(route.query.decouvrir === '1'
+    ? { name: 'threshold', query: { decouvrir: '1' } }
+    : { name: 'threshold' });
+}
 const characterName = ref('');
 const error = ref<string | null>(null);
 const accountError = ref<string | null>(null);
@@ -64,7 +72,7 @@ async function continueToPalace() {
       throw new Error('Le personnage a été créé, mais il n’a pas pu être sélectionné. Rechargez la page.');
     }
     selectCharacter(createdCharacter.id);
-    await router.push({ name: 'threshold' });
+    await returnToPalace();
   } catch (cause) {
     error.value = cause instanceof Error
       ? cause.message
@@ -76,7 +84,7 @@ async function continueToPalace() {
 
 async function playWithCharacter(characterId: string) {
   selectCharacter(characterId);
-  await router.push({ name: 'threshold' });
+  await returnToPalace();
 }
 
 function beginCharacterCreation() {
@@ -134,7 +142,7 @@ function archetypeName(character: AccountCharacterResponse): string {
         >
           <span class="character-card__glyph">◇</span>
           <span class="character-card__identity">
-            <strong>{{ character.displayName }}</strong>
+            <strong>{{ palaceHeroName(character.definitionKey || character.archetypeKey || '', character.displayName) }}</strong>
             <span>{{ archetypeName(character) }}</span>
           </span>
           <span class="character-card__action">Jouer</span>
@@ -144,7 +152,7 @@ function archetypeName(character: AccountCharacterResponse): string {
 
     <form v-else class="character-selection" @submit.prevent="continueToPalace">
       <label class="character-name">
-        <span class="character-name__label">Nom du personnage</span>
+        <span class="character-name__label">Prénom du personnage</span>
         <input v-model="characterName" class="character-name__input" maxlength="40" autocomplete="off" placeholder="Nommer votre personnage" />
       </label>
 

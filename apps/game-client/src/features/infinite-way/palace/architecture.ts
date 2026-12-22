@@ -4,8 +4,9 @@ import rites from './rites.webp'
 import reception from './reception.webp'
 import { tones } from './choreography'
 
-export function hangings(scene: Scene, cameraHeight: number, index: number, intensity: number, redraw: () => void) {
+export function hangings(scene: Scene, cameraHeight: number, index: number, intensity: number, redraw: () => void, scale = 1) {
   const root = new Group()
+  root.scale.setScalar(scale)
   const loader = new TextureLoader()
   const materials: MeshBasicMaterial[] = []
   const geometry = new PlaneGeometry(1,1)
@@ -75,7 +76,7 @@ export function hangings(scene: Scene, cameraHeight: number, index: number, inte
       const yaw = Math.atan2(camera.position.x,camera.position.z)
       for (const {side,wall} of walls) {
         wall.visible = cameraHeight === 6 ? Math.cos(yaw+side*Math.PI/2)>-.29
-          : side ? side*camera.position.x < 11.95 : Math.cos(yaw) > .045
+          : side ? side*camera.position.x < 11.95*scale : Math.cos(yaw) > .045
         if (index === 3 && t) wall.position.y = .055*Math.sin(t*.92)
       }
       if (intensity >= 3 && t) {

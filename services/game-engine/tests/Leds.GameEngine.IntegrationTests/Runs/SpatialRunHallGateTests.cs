@@ -40,7 +40,7 @@ public sealed class SpatialRunHallGateTests(GameEngineApiFactory factory)
         var begin = (await opened.Content.ReadFromJsonAsync<SpatialPreviewView>())!;
         var starter = testScope.ServiceProvider.GetRequiredService<SpatialRunHallHimlitStart>();
         var blockedDuel = new SpatialHallStartOrder(Guid.NewGuid(), run.Revision, begin.Revision, begin.GeometryRevision);
-        (await starter.StartAsync(scope, blockedDuel, default)).Status.Should().Be(SpatialHallStartStatus.ClearanceRequired);
+        (await starter.StartAsync(scope, blockedDuel, default)).Status.Should().Be(SpatialHallStartStatus.OutOfRange);
         var index = (await gate.ReadAsync(scope, default))!;
         index.Stage.Should().Be(SpatialHallGateStage.Uncommitted);
         index.Registry.ApproachCell.Should().NotBe(index.Post.ApproachCell);

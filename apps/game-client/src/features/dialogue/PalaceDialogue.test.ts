@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import PalaceDialogue from './PalaceDialogue.vue';
-import { palaceDialoguePortraits, palaceExpressionSources, type PalaceDialogueLine } from './palaceDialogue';
+import { palaceDialoguePortraits, palaceExpressionSources, palaceSpeakerName, type PalaceDialogueLine } from './palaceDialogue';
 import { preloadDialogueExpressions } from './dialoguePortraitPreload';
 import { heroPortraitForDefinition } from '../side-battle/heroPortraits';
 
@@ -43,6 +43,16 @@ describe('L’Écho', () => {
     expect(view.get('[data-dialogue-active]').text()).toContain('Élise');
     expect(view.get('img').attributes('src')).toContain('elise-neutral.webp');
     view.unmount();
+  });
+
+  it('uses the new names with old story IDs, and keeps the selected first name', () => {
+    expect(palaceSpeakerName({ ...first, speakerName: 'Mané' })).toBe('Hizumi Mastore');
+    expect(palaceSpeakerName(second)).toBe('Mina Rastre');
+    expect(palaceSpeakerName({ speakerId: 'thomas', text: 'PLACEHOLDER' })).toBe('Satyr Rastre');
+    const porteur = { speakerId: 'character.player.self', text: 'PLACEHOLDER' };
+    expect(palaceSpeakerName(porteur, 'Elyas')).toBe('Elyas Hisore');
+    expect(palaceSpeakerName(porteur, 'Elyas Hisore')).toBe('Elyas Hisore');
+    expect(palaceSpeakerName({ ...porteur, speakerName: 'Toi' }, 'Elyas')).toBe('Toi');
   });
 
   it('does not lend the Porteur to an unknown NPC or another speaker with the same name', () => {

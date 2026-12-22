@@ -1,8 +1,8 @@
 {
   "porteur": {"scope": "hall", "name": "Le Porteur", "portrait": "hero-portraits/porteur-figure.webp", "reason": "Groupe de départ ; atlas d’origine inchangé"},
-  "mina": {"scope": "hall", "name": "Mina", "portrait": "hero-portraits/mina-figure.webp", "reason": "Groupe de départ"},
-  "mane-canon": {"scope": "hall", "name": "Mané", "portrait": "hero-portraits/mane-figure.webp", "reason": "Groupe de départ"},
-  "thomas": {"scope": "hall", "name": "Thomas", "portrait": "hero-portraits/thomas-figure.webp", "reason": "Groupe de départ"},
+  "mina": {"scope": "hall", "name": "Mina Rastre", "portrait": "hero-portraits/mina-figure.webp", "reason": "Groupe de départ"},
+  "mane-canon": {"scope": "hall", "name": "Hizumi Mastore", "portrait": "hero-portraits/mane-figure.webp", "reason": "Groupe de départ"},
+  "thomas": {"scope": "hall", "name": "Satyr Rastre", "portrait": "hero-portraits/thomas-figure.webp", "reason": "Groupe de départ"},
   "himlit": {"scope": "hall", "name": "Him’Lit", "portrait": "enemy-portraits/himlit-figure.webp", "reason": "Duel scripté à la sortie"},
   "veilleur-tapis": {"scope": "hall", "name": "Le Veilleur", "portrait": "enemy-portraits/veilleur-figure.webp", "reason": "Résident"},
   "veilleur-lanterne": {"scope": "hall", "name": "Le Veilleur à la lanterne", "portrait": "enemy-portraits/veilleur-lanterne-figure.webp", "reason": "Variante visuelle du talent, pas un ennemi supplémentaire"},

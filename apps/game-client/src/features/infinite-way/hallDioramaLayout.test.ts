@@ -1,6 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { EXPLORATION_ROOM_FOOTPRINT, HALL_DIORAMA_ENTRY, HALL_DIORAMA_EXIT, createHallDioramaCamera, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets, nocturneHallWideOrbit, placeHallDioramaCamera, projectHallDioramaPoint } from './hallDioramaLayout';
+import { PALIER_ORBIT, PALIER_TOME } from './palierDioramaLayout';
+
+describe('Suivi sur les sols agrandis', () => {
+  it('keeps the Tome below the room title and the party above the controls', () => {
+    const orbit = {...PALIER_ORBIT, mode:'follow' as const, pitch:.59, zoom:1.08};
+    const camera = createHallDioramaCamera(1.6, orbit);
+    const scale = 4/3;
+    const player = {x: 1/6, z: -47/6};
+    placeHallDioramaCamera(camera, orbit, {...player, z: player.z + .42}, 1, false, scale);
+    const book = projectHallDioramaPoint(camera, {x:0, z: PALIER_TOME.z * scale}, PALIER_TOME.y * scale + PALIER_TOME.width * 1.29)!;
+    expect(book.y).toBeGreaterThan(13);
+    expect(projectHallDioramaPoint(camera, player)!.y).toBeLessThan(80);
+  });
+
+  it('keeps the merchant and the cart in view from the entrance', () => {
+    const orbit = {...nocturneHallWideOrbit, mode:'follow' as const, pitch:.59, zoom:1.22};
+    const camera = createHallDioramaCamera(1.6, orbit);
+    placeHallDioramaCamera(camera, orbit, {x:.1875, z:13.3125}, 1, false, 1.5);
+    const cart = projectHallDioramaPoint(camera, {x:-8.2825, z:11.1875}, 1)!;
+    expect(cart.x).toBeGreaterThan(3);
+    expect(cart.x).toBeLessThan(30);
+  });
+});
+
 describe('Caméra du Hall', () => {
   it('frames the enlarged map more prominently in Nocturne on desktop', () => {
     const aspect = 1.45;

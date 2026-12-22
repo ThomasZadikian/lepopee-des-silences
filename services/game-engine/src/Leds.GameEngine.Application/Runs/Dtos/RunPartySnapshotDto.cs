@@ -28,7 +28,7 @@ public sealed record RunPartySnapshotDto(
                 return new RunPartyMemberDto(
                     Id: character.CharacterId,
                     DefinitionKey: character.DefinitionKey,
-                    DisplayName: character.DisplayName,
+                    DisplayName: PalaceHeroNames.Display(character.DefinitionKey, character.DisplayName),
                     MaxVitality: EffectiveResource(character.StatBlock.MaxVitality),
                     CurrentVitality: EffectiveResource(currentVitality),
                     Guard: isMain ? playerState.Guard : 0,

@@ -18,13 +18,13 @@ public sealed partial class Run
     private const int GroundLootReceiptLimit = 32;
 
     public bool CanRecoverSpatialHallLoot => ExplorationMode == ExplorationMode.Spatial && Mode == RunMode.Normal
-        && Status == RunStatus.Active && CurrentRoom.IsEntranceHall && CurrentRoom.State == RoomState.Active
+        && Status == RunStatus.Active && (CurrentRoom.IsEntranceHall || CurrentRoom.IsPalier) && CurrentRoom.State == RoomState.Active
         && !CurrentRoom.CurrentNodeId.HasValue && !HasActiveCombat && !HasPendingRewardOffer;
 
     public IReadOnlyCollection<RunItem> GetSpatialHallGroundLoot(NodeId site)
     {
         if (ExplorationMode != ExplorationMode.Spatial || Mode != RunMode.Normal
-            || Status != RunStatus.Active || !CurrentRoom.IsEntranceHall || CurrentRoom.State != RoomState.Active
+            || Status != RunStatus.Active || !(CurrentRoom.IsEntranceHall || CurrentRoom.IsPalier) || CurrentRoom.State != RoomState.Active
             || GetSpatialHallEncounterState(CurrentRoomId, site) != SpatialHallEncounterState.Won
             || GetSpatialHallRewardClaim(site) is not { GroundItemId: { } claimed })
             return [];

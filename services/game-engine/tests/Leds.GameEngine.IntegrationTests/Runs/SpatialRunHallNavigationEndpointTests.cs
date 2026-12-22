@@ -219,7 +219,7 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
     }
 
     internal static WebApplicationFactory<Program> HallHost(GameEngineApiFactory factory, bool publishWatcher = false, bool defaultToSpatial = false,
-        bool fourParty = false, TimeProvider? navigationClock = null) =>
+        bool fourParty = false, TimeProvider? navigationClock = null, int patrolLimit = 0) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -230,6 +230,8 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
             }));
             builder.ConfigureTestServices(services =>
             {
+                // These scenarios script exact routes to authored sites. Test interruptions independently.
+                services.AddSingleton<SpatialPatrolFactory>((_, _, _) => new SpatialPatrol("ordinaire", patrolLimit, 0, 0, 4));
                 services.RemoveAll<ICatalogContentGateway>();
                 if (navigationClock is not null)
                 {
@@ -274,6 +276,33 @@ public sealed class SpatialRunHallNavigationEndpointTests(GameEngineApiFactory f
         client.DefaultRequestHeaders.Add("X-Test-Role", "Player");
         client.DefaultRequestHeaders.Add("X-Test-Player-Id", owner.ToString());
         return client;
+    }
+
+    [Fact]
+    public async Task Sprint_stops_at_persisted_patrol_and_reloading_does_not_skip_it()
+    {
+        factory.ResetDatabase();
+        var clock = new NavigationTestClock();
+        using var hall = HallHost(factory, navigationClock: clock, patrolLimit: 2);
+        using var client = AsPlayer(hall, GameEngineApiFactory.TestPlayerId);
+        var run = await Start(hall, GameEngineApiFactory.TestPlayerId);
+        var path = PathFor(run);
+        using var session = await client.PostAsync($"{path}/session", content: null);
+        var order = Move(await View(session)) with { Sprint = true, Target = new(45,15) };
+        using var movement = await client.PostAsJsonAsync($"{path}/commands", order);
+        var walking = await View(movement);
+        walking.Walk!.Speed.Should().BeApproximately(4.95, .001);
+        walking.Walk.Path[^1].Should().NotBe(order.Target!.Value);
+        walking.Ambush.Should().BeFalse();
+        clock.Now += TimeSpan.FromMinutes(1);
+        using var resumedHost = HallHost(factory, navigationClock: clock);
+        using var resumed = AsPlayer(resumedHost, GameEngineApiFactory.TestPlayerId);
+        using var resume = await resumed.PostAsync($"{path}/session", content: null);
+        var state = await View(resume);
+        state.Ambush.Should().BeTrue();
+        state.PatrolsRemaining.Should().Be(2);
+        using var bypass = await resumed.PostAsJsonAsync($"{path}/commands", Move(state));
+        (await View(bypass)).LastReachedCell.Should().Be(walking.Walk.Path[^1]);
     }
 
     private static string PathFor(RunDto run) => $"/api/v2/runs/{run.Id}/rooms/{run.CurrentRoom.Id}/spatial";

@@ -157,3 +157,39 @@ it('keeps the staffed vignette visible when a rotated camera aligns it with a no
   expect(projectedVignette.visible).toBe(true);
   layer.dispose();
 });
+
+it('keeps the fixed armchair visible and opaque as the Porteur crosses the painted Hall',()=>{
+  const {scene,camera}=setup()
+  const layer=createPalaceLayer(scene,false,.045,()=>{},2,true)
+  const view=dto('deuil',3)
+  layer.update(view,[])
+  const chair=scene.children.find(o=>o instanceof Sprite && o.position.x===-22.7 && o.position.z===18) as Sprite
+  expect(chair).toBeDefined()
+  for (const point of [{x:-19,z:18},{x:-21.25,z:18},{x:-22.2,z:16.5},{x:-19,z:18}]) {
+    layer.draw(camera,.016,point,true)
+    expect(chair.visible).toBe(true)
+    expect(chair.material.opacity).toBe(1)
+  }
+  // Protected sites still win at setup time, not by making furniture blink while walking.
+  layer.update(view,[{x:-22.7,z:18}])
+  expect(scene.children.some(o=>o instanceof Sprite && o.position.x===-22.7 && o.position.z===18)).toBe(false)
+  layer.dispose()
+})
+
+it('changes painted residents around their feet but leaves the furniture alone', () => {
+  const {scene,camera}=setup();
+  const layer=createPalaceLayer(scene,false,.045,()=>{},1,true);
+  layer.update(dto('fete'),[]);
+  const residents=scene.children.filter(obj=>obj instanceof Sprite && obj.scale.y===2.45) as Sprite[];
+  const furniture=scene.children.find(obj=>obj instanceof Sprite && obj.scale.y===2.7)!;
+  expect(residents).toHaveLength(2);
+  const feet=residents.map(actor=>actor.position.clone());
+  layer.draw(camera,0,party,false,z=>z<0?.8:1.1);
+  const sizes=residents.map(actor=>actor.scale.x);
+  expect(new Set(sizes).size).toBe(2);
+  expect(furniture.scale.x).toBe(2.7);
+  for (const [i,actor] of residents.entries()) expect(actor.position.equals(feet[i]!)).toBe(true);
+  layer.draw(camera,0,party,false,()=>1);
+  expect(residents.map(actor=>actor.scale.x)).toEqual([2.45,2.45]);
+  layer.dispose();
+});

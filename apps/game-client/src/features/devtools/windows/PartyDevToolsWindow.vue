@@ -12,9 +12,9 @@ const emit = defineEmits<{
 }>();
 
 const companionOptions: { key: string; label: string }[] = [
-  { key: 'npc.thomas', label: 'Thomas' },
-  { key: 'npc.mane', label: 'Mané' },
-  { key: 'npc.mina', label: 'Mina' },
+  { key: 'npc.thomas', label: 'Satyr Rastre' },
+  { key: 'npc.mane', label: 'Hizumi Mastore' },
+  { key: 'npc.mina', label: 'Mina Rastre' },
   { key: 'npc.elise', label: 'Elise' },
   { key: 'npc.john', label: 'John' },
 ];

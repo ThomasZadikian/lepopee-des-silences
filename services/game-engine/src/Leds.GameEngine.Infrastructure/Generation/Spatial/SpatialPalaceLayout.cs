@@ -4,11 +4,11 @@ using Leds.GameEngine.Domain.Runs.Spatial;
 
 namespace Leds.GameEngine.Infrastructure.Generation.Spatial;
 
-/// <summary>Authored points of inspection, not NPC spawns or graph events.</summary>
+/// <summary>Approach cells for ambient conversations in each room.</summary>
 internal sealed class SpatialPalaceLayout(ISpatialHallPreviewLayout hall, ISpatialRunPalierLayout palier) : ISpatialPalaceLayout
 {
     public SpatialPalaceRoomLayout Hall { get; } = From(hall.Hall, "hall.spatial.1", new(38, 58), new(53, 35));
-    public SpatialPalaceRoomLayout Palier { get; } = From(palier.Palier, "palier.spatial.1", new(43, 55), new(55, 32));
+    public SpatialPalaceRoomLayout Palier { get; } = From(palier.Palier, "palier.spatial.1", new(39, 55), new(57, 32));
 
     private static SpatialPalaceRoomLayout From(SpatialPreviewLayout layout, string key, SpatialCell first, SpatialCell second)
     {

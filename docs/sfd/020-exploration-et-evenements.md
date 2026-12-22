@@ -1,12 +1,54 @@
 # Exploration et événements
 
-Une traversée normale commence dans le Hall en exploration libre. Le moteur crée une salle spatiale sans graphe de déplacement. La reprise utilise la salle et la position enregistrées par le serveur. Le retour au Seuil conserve la partie. Le joueur peut abandonner explicitement pour recommencer.
+Une nouvelle traversée commence par le recrutement au Camp des fouilles. Au seuil des ruines, le serveur crée la partie dans le Hall en exploration libre. Le moteur crée une salle spatiale sans graphe de déplacement. La reprise utilise la salle et la position enregistrées par le serveur. Le retour au Seuil conserve la partie. Le joueur peut abandonner explicitement pour recommencer.
 
 Les anciennes sauvegardes à nœuds restent stockées, consultables par l’API et abandonnables. Le client explique pourquoi elles ne sont plus jouables. Aucune conversion automatique. Les routes publiques de déplacement par nœud sont retirées. Les identifiants historiques encore utilisés dans les données de combat et d’entraînement ne sont pas des destinations de marche.
 
 ## Marcher et interagir
 
 Le clic au sol demande un trajet vers une cellule. Le serveur vérifie la géométrie, la session et la révision, puis confirme la progression. Observer permet de sélectionner un repère. La consultation seule ne déclenche aucun combat. Les actions dépendent de la présence, de la portée, des choix déjà effectués et de la disponibilité de la session. Un affrontement ou un choix en cours doit être résolu avant de reprendre la marche.
+
+### Marche libre et patrouilles
+
+Le Hall et le Palier conservent leurs masques de 96 × 80 cellules et leurs coordonnées de sauvegarde. La taille physique de chaque cellule détermine directement les distances de marche, les portées et les pas exposés aux patrouilles. Le Hall mesure 48 × 40 unités (cellule de 0,5), le Palier 32 × 26,67 (cellule de 1/3). Hors obstacles, les surfaces accessibles sont respectivement de 1 589,75 et 653,33 unités carrées. La marche reste à 3 unités par seconde et la course à 4,95. Une unité vaut deux pas, diagonales comprises selon leur longueur.
+
+### Cartes peintes du Hall et du Palier
+
+Les deux salles jouables reprennent le cadrage du Camp des fouilles, référence pour toute nouvelle pièce d’exploration selon [la charte des tableaux peints des Veilles](../reference/gothique-des-veilles.md#exploration--les-tableaux-peints-des-veilles). L’échelle et le plan restent propres à chaque lieu. La touche V ou la commande « Vue d’ensemble » bascule entre le suivi rapproché (×1,97 dans le Hall, ×1,48 sur le Palier) et la carte entière. Le cadrage choisi est conservé pendant les trajets. La rotation reste réservée au laboratoire. Les portraits ronds conservent les jauges de vie et de mana. Un survol ou le focus clavier affiche le nom du site sur un cartouche au lavis. Observer reste disponible pour les cibles hors champ.
+
+Le client projette une illustration WebP 16:9 sur le sol avec une caméra orthographique. Le décor, les personnages et les zones cliquables partagent cette caméra. Les coordonnées sont définies dans `spatial/paintedRoom.ts`. Le Hall place son sol entre 28,5 % et 92,5 % de la hauteur du tableau, le Palier entre 31 % et 92,5 %. Le serveur et le client utilisent le même profil spatial. Le clic sur un repère de porte ou sur le Tome rejoint le point d’approche existant. Le franchissement est une action distincte, validée par le moteur. Dans la direction validée, le bâti reste peint et les vantaux animés en sont séparés. Un changement visuel n’ouvre pas un accès par lui-même. La formation conserve le trajet validé en passage étroit. La vue accessible reste disponible si le contexte WebGL est indisponible.
+
+La profondeur visuelle ne change pas les déplacements. Un mobilier au premier plan peut cacher la silhouette du Porteur s’il passe derrière, sans bloquer un clic ni disparaître à son approche. Le vitrail du Hall et l’arcade du Palier ont des calques de lumière distincts. La lumière se décale légèrement en suivi, sans bouger en vue d’ensemble ou avec le mouvement réduit.
+
+Les portes ouest et est du Hall sont orientées à 80°. Les marches et les battants conduisent aux cellules (6, 43) et (89, 43). Les battants s’ouvrent en 0,8 seconde à 1,25 unité du point d’approche et se referment au-delà de 2,4 unités. Ces galeries restent sans destination jouable. La porte centrale s’ouvre après confirmation du duel par le serveur. Seule la résolution du duel permet le passage au Palier. En mouvement réduit, les galeries changent instantanément d’état et le duel démarre sans délai.
+
+Le Comptoir du Hall est suspendu. Le serveur refuse les nouveaux achats et ventes. Le client masque la carriole, la marchande, le halo et la destination dans Observer. Seule la vérification d’un ancien paiement en attente reste accessible à la reprise. La cellule (28, 72) et les distances de patrouille restent inchangées. Les conversations du Palier se déclenchent près de (39, 55) et (57, 32). Les identités des rencontres et des caches sont conservées.
+
+Publier le moteur et le client ensemble. La révision de grille reste à 1 car les indices, les obstacles et les chemins enregistrés sont compatibles. Une marche encore active à la mise à jour est recalculée avec sa date de départ et les nouvelles distances. Recharger le client après publication.
+
+La session spatiale conserve le quota, le seuil courant, le nombre de rencontres engagées et la distance déjà acquise avant le trajet. Le serveur compte uniquement les cellules atteintes en cas d’arrêt ou de changement de cap. La graine détermine l’humeur. L’identifiant de salle et le numéro de la patrouille déterminent le tirage reproductible. Les plafonds sont de trois à cinq patrouilles dans le Hall et de deux à quatre au Palier.
+
+| Humeur | Intervalle en pas exposés |
+| --- | --- |
+| Ordinaire | 40–90 |
+| Hostile | 20–45 |
+| Assoupi | 60–110 |
+| Curieux | 30–65 |
+| Bienveillant | 60–100 |
+| Oublié | 25–90 |
+| Deuil | 40–80 |
+| Fête | 35–75 |
+| Mélancolique | 35–80 |
+
+L’entrée est protégée dans un rayon de 1,6 unité de décor. Les abords de l’ancien emplacement du Comptoir, du feu, de la porte, de la servante et du Veilleur sont protégés jusqu’à leur portée augmentée de 0,35 unité. Une zone protégée suspend le décompte. Attendre et tourner la caméra sont gratuits.
+
+Le serveur tronque le chemin sur la première cellule exposée atteignant le seuil. À l’arrivée, `ambush` impose la rencontre, y compris après reconnexion. La transaction d’ouverture consomme une seule patrouille et stabilise la position. La voie de combat ordinaire existante sélectionne le site côté serveur. Les reçus du Veilleur, des patrouilles et du duel restent distincts. Les objets excédentaires sont regroupés près du Veilleur dans le Hall et à l’entrée du Palier.
+
+### Autorisation du Hall
+
+Le groupe rejoint directement la porte du Palier. Le serveur vérifie la portée, la ligne de vue, la disponibilité du Palier et les révisions. Le duel contre Him’Lit reste obligatoire. Aucune signature, preuve ni présentation ne conditionne le duel ou la sortie. Les anciens reçus restent lisibles.
+
+Pour ajouter une salle, fournir sa géométrie versionnée, ses ancres, ses zones protégées, son quota, sa composition de combat au Catalogue et son lieu de récupération du butin. Tester la reprise pendant la marche, à l’interception et après le combat. Une nouvelle géométrie incompatible exige une stratégie de reprise.
 
 Les descriptions historiques des événements ci-dessous ne définissent plus le mode de déplacement.
 
@@ -69,13 +111,13 @@ Le champ facultatif RunDto.ambience contient version, theme, name, intensity, no
 
 ### Écho en exploration libre
 
-Le Hall et le Palier partagent les récits, décisions et souvenirs de la traversée. Les conditions « première étape » et « deuxième étape » correspondent ici à une puis deux **inspections distinctes** dans la salle courante. Il faut s’arrêter à portée du repère, avec une ligne de vue : marcher, combattre, ramasser une cache ou recharger ne comptent pas. Les inspections du Hall restent enregistrées mais ne comptent pas au Palier. Les choix narratifs se font dans L’Écho, à l’arrêt, sans obligation de parler à un personnage placé dans le décor. Aucun de ces choix ne bloque l’accès au Palier. Les habitants d’ambiance ne constituent pas une génération de PNJ interactifs.
+Le Hall et le Palier ont chacun deux conversations d’ambiance. En passant à proximité d’un habitant, le joueur entend une courte réplique adaptée à l’humeur. La bulle laisse la marche et la caméra libres. À l’arrivée, le serveur valide la proximité et la ligne de vue sur les cellules du trajet achevé. Il comptabilise chaque conversation une fois dans la salle. Les décisions restent explicites dans l’Écho et conservent leurs effets et souvenirs. Les conversations sont facultatives.
 
-Utiliser `GET /api/v2/runs/{runId}/rooms/{roomId}/spatial/palace` et ses opérations `POST /discoveries` et `POST /choices`. La lecture ne modifie rien. Les deux écritures exigent `requestId`, `expectedRunRevision`, `expectedMovementRevision` et `expectedGeometryRevision` ; l’inspection ajoute `landmark` (`First` ou `Second`) et le choix ajoute `offerId` et `choiceId`. Un rejeu exact restitue la projection courante sans réappliquer l’action. La route ancienne reste réservée au parcours à nœuds.
+Utiliser `GET /api/v2/runs/{runId}/rooms/{roomId}/spatial/palace` et ses opérations `POST /discoveries` et `POST /choices`. La lecture ne modifie rien. Les deux écritures exigent `requestId`, `expectedRunRevision`, `expectedMovementRevision` et `expectedGeometryRevision` ; la conversation ajoute `landmark` (`First` ou `Second`) et le choix ajoute `offerId` et `choiceId`. Un rejeu exact restitue la projection courante sans réappliquer l’action. La route ancienne reste réservée au parcours à nœuds.
 
 ### Intégration visuelle
 
-Le [registre des 43 usages](../reference/palais-vivant-inventaire.csv) distingue les illustrations, les éléments partagés et les effets calculés. Le client dispose de 21 atlas de 16 cases et de quatre bandes de trois poses assises. Les 348 cases ne représentent pas 348 personnages distincts. Pour remplacer un dessin, conserver son cadrage, sa transparence et sa position dans la planche. Contrôler son ancrage au sol aux deux niveaux de zoom et pendant la rotation.
+Le [registre des 43 usages](../reference/palais-vivant-inventaire.csv) distingue les illustrations, les éléments partagés et les effets calculés. Le client dispose de 21 atlas de 16 cases et de quatre bandes de trois poses assises. Les 348 cases ne représentent pas 348 personnages distincts. Pour remplacer un dessin, conserver son cadrage, sa transparence et sa position dans la planche. Contrôler son ancrage au sol dans les deux cadrages et pendant le suivi du groupe.
 
 Le Hall et le Palier partagent neuf états. Ordinaire conserve le décor de base. Deuil, Fête, Mélancolique, Hostile, Assoupi, Curieux, Bienveillant et Oublié associent accessoires de salle, tentures et lumière. Le combat reprend les signes de l’état sur le décor existant. Le Majordome peut porter un brassard.
 
@@ -146,3 +188,31 @@ Contrôles à reproduire sur un compte vierge pour chaque état testé
 5. Arrêter les services, redémarrer PostgreSQL et répéter les contrôles de stockage. Comparer les lignes de chaque compte séparément.
 
 Ce contrôle porte sur les commandes HTTP et la persistance. Il ne couvre ni le rendu dans le navigateur, ni les performances GPU, ni l’équilibrage.
+
+## Prologue · Le Camp des fouilles
+
+Dans « Découvrir Le Palais », « Nouvelle traversée » ouvre le camp. Une reprise rejoint directement la salle sauvegardée.
+
+La référence des interactions reste la démo Camp-des-fouilles-Recrutement.html. La [composition du décor suit le Camp V2](../reference/bibliotheque-cartes.md). Conserver le cartouche au lavis au survol ou au focus, les ellipses dorées au sol, le portrait détouré et les filets or de la fiche. Le menu Session du titre est masqué dans le camp pour dégager les commandes de caméra et de sortie.
+
+Le Porteur arrive seul par le chemin au sud-ouest. La proposition B active le suivi rapproché. V alterne avec la vue complète sans changer la position. Clic au sol, flèches et ZQSD déplacent le Porteur. Échap interrompt un trajet ou ferme une fiche. Les cinq habitants facultatifs ont chacun une fiche illustrée sans dialogue.
+
+Le joueur choisit un compagnon sur la carte ou dans la galerie de portraits pour approcher et recruter. Au clavier, E à portée effectue la même action. Une seule interaction avec Mina ou son frère Satyr Rastre recrute les deux au sud du feu. Hizumi Mastore attend au nord-est du foyer et peut rejoindre avant ou après eux. Les anciens identifiants techniques thomas et mane restent stables. Les recrues suivent leur prédécesseur dans l’ordre de recrutement, avec un espacement de 72 pixels le long du trajet. Aucun dialogue ni combat ne conditionne le recrutement.
+
+| Identité proposée | Occupation | Position |
+| --- | --- | --- |
+| Anselme | Chef de fouille, carnet | Tentes ouest |
+| Iria | Intendante, mains au feu | Tabouret central |
+| Silas | Manœuvre, panier | Navette entre le camp et le sentier nord-est |
+| Nora | Céramologue, tri des tessons | Tamis au sud-est |
+| Basile | Cartographe, lecture du plan | Auvent est |
+
+Les ruines restent accessibles dès l’arrivée. Tant que le groupe compte moins de quatre membres, le seuil indique les recrues manquantes et refuse le passage. « Rester au camp » conserve la position. « Franchir le seuil » redonne la main à la procédure normale de création, avec confirmation préalable si une ancienne traversée existe. Quitter le camp retourne au choix de traversée. La formation reste en mémoire côté client jusqu’au départ. Quitter ou recharger le camp réinitialise le recrutement. Le serveur crée le groupe complet lors de la création de partie.
+
+Le repère de 1 672 × 941 superpose un fond forestier, un terrain et les objets de `campScenery.ts`. Les polygones de circulation, les sites et les points d’approche restent dans `apps/game-client/src/features/camp/camp.ts`. Le masque retire les empreintes des objets placés. Le tri commun aux PNJ, aux héros et au décor compare les pieds à la ligne de chaque pièce indépendamment du zoom. Un pas de grille vaut huit pixels de référence. Le calcul A* commun au prototype du Hall interdit de couper les angles. Les cinq portraits et leurs feuilles WebP indépendantes sont sous `art/`. Chaque feuille contient quatre cellules de 160 × 148, dans l’ordre face, occupation, pas et dos. Seul Silas parcourt une boucle dans cette version. Tester le chemin du titre au seuil avec `npx playwright test camp.spec palace-title` depuis le client. Les réponses des services de ce test sont simulées.
+
+## Direction future du Hall · portes (non implémentée)
+
+Conserver le seuil principal. Retirer l’ouverture du fond à gauche lors de la prochaine reprise du décor. Prévoir une porte sur chacun des murs latéraux. Pour les rendre lisibles depuis la vue peinte, montrer les murs de trois quarts dans deux renfoncements et séparer le chambranle, le battant fermé et le passage découvert. Le battant est fermé au repos. Son apparence et la disponibilité du passage devront refléter la progression confirmée par le serveur.
+
+Piste à tester à l’ouverture uniquement — un bref mouvement vers une vue peinte de la porte concernée, puis retour au suivi du groupe ou transition de salle. Conserver une ouverture sans mouvement de caméra lorsque les animations sont réduites. Le cadrage, les accès et les déclencheurs actuels restent inchangés dans la présente version.

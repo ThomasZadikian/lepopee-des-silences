@@ -49,8 +49,9 @@ public sealed class SpatialRunHallCombatTurns(ISpatialRunCombatTransaction trans
 
     private async Task<SpatialHallBattleView?> ReadSiteAsync(SpatialRunScope scope, NodeId site, Guid? combatId, CancellationToken ct)
     {
-        var reading = await transactions.ExecuteAsync(scope, (run, _, _) =>
+        var reading = await transactions.ExecuteAsync(scope with { OrdinaryBattle = site == WatcherSite }, (run, _, _) =>
         {
+            if (site == WatcherSite) site = SpatialPatrol.Resolve(run, combatId);
             var id = run.GetSpatialHallEngagementReceipt(run.CurrentRoomId, site)?.CombatId.Value;
             return Task.FromResult(new BattleReading(id is { } known && (combatId is null || combatId == known)
                 ? View(run, site, known) : null));
@@ -80,7 +81,7 @@ public sealed class SpatialRunHallCombatTurns(ISpatialRunCombatTransaction trans
                     || order.ConfirmVitalitySacrifice || order.ChosenRegister is not null))
             return new(SpatialHallTurnStatus.BadRequest);
 
-        return await transactions.ExecuteAsync(scope, (run, _, token) => PlayLocked(run, site, order, token), ct)
+        return await transactions.ExecuteAsync(scope with { OrdinaryBattle = site == WatcherSite }, (run, _, token) => PlayLocked(run, site == WatcherSite ? SpatialPatrol.Resolve(run, order.CombatId) : site, order, token), ct)
             ?? new(SpatialHallTurnStatus.NotFound);
     }
 

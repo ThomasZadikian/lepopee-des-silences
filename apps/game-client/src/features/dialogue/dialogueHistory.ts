@@ -48,10 +48,13 @@ function createHistory(runId: Readonly<Ref<string | null>>) {
   return { runId, conversations, conversation };
 }
 
-const historyKey: InjectionKey<ReturnType<typeof createHistory>> = Symbol('palace-dialogue-history');
+type DialogueHistory = ReturnType<typeof createHistory> & {
+  porteurName?: Readonly<Ref<string | undefined>>;
+};
+const historyKey: InjectionKey<DialogueHistory> = Symbol('palace-dialogue-history');
 
-export function providePalaceDialogueHistory(runId: Readonly<Ref<string | null>>) {
-  const history = createHistory(runId);
+export function providePalaceDialogueHistory(runId: Readonly<Ref<string | null>>, porteurName?: DialogueHistory['porteurName']) {
+  const history = { ...createHistory(runId), porteurName };
   provide(historyKey, history);
   return history;
 }

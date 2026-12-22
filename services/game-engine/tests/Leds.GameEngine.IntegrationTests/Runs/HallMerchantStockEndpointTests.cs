@@ -22,7 +22,7 @@ namespace Leds.GameEngine.IntegrationTests.Runs;
 public sealed class HallMerchantStockEndpointTests(GameEngineApiFactory factory)
 {
     [Fact]
-    public async Task HallMerchant_WithLegacyCatalogAndNoTea_SellsNoHistoricalItem()
+    public async Task HallMerchant_WithLegacyCatalogAndNoTea_ExposesNoCounter()
     {
         factory.ResetDatabase();
         using var hall = CreateHallFactory();
@@ -35,9 +35,9 @@ public sealed class HallMerchantStockEndpointTests(GameEngineApiFactory factory)
         var root = $"/api/v2/runs/{started.Run.Id}/rooms/{started.Run.CurrentRoom.Id}/spatial";
         using var session = await client.PostAsync($"{root}/session", null);
         session.EnsureSuccessStatusCode();
-        var counter = await client.GetFromJsonAsync<Leds.GameEngine.Application.Runs.Spatial.SpatialHallMerchantView>($"{root}/merchant");
-        counter.Should().NotBeNull();
-        counter!.Purchase.Should().BeNull();
+        using var counter = await client.GetAsync($"{root}/merchant");
+        counter.StatusCode.Should().Be(HttpStatusCode.NotFound,
+            "the decommissioned Hall counter must not expose the historical stock");
     }
 
     [Fact]

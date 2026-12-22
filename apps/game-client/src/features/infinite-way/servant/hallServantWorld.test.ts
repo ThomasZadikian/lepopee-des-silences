@@ -51,6 +51,23 @@ describe('servant on the Hall diorama', () => {
     scene.dispose();
   });
 
+  it('scales both characters around their feet and keeps the falling plate with the servant', () => {
+    const {scene,actor,butler,plate}=world();
+    scene.set(point,'loop',400);
+    scene.draw(camera,402,false,()=>.8);
+    expect(actor.position.toArray()).toEqual([2,1,3]);
+    expect(actor.scale.x).toBe(.8);
+    expect(plate.scale.x).toBe(.8);
+    scene.set(point,'exchange',403);
+    scene.draw(camera,403,false,()=>.8);
+    expect(butler.position.y).toBe(1);
+    expect(butler.scale.x).toBe(.8);
+    scene.draw(camera,403,false,()=>1);
+    expect(butler.scale.x).toBe(1);
+    expect(actor.scale.x).toBe(1);
+    scene.dispose();
+  });
+
   it.each([2, -2])('brings the Majordome in from the center side at x=%s and unloads both atlases', x => {
     let time = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => time);

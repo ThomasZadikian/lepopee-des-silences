@@ -79,6 +79,13 @@ async function render(info = fixture(), mood?: PalaceView) {
   return { wrapper, store: useRunStore(pinia), info, open: (tab: string, heroId?: string) =>
     (wrapper.vm as { open(tab: string, heroId?: string): void }).open(tab, heroId) };
 }
+// Wait for the lazy chapter and its initial Vue updates, not a polling deadline.
+async function loadChapter() {
+  await nextTick();
+  await vi.dynamicImportSettled();
+  await flushPromises();
+}
+
 function button(wrapper: VueWrapper, name: string) {
   const found = wrapper.findAll('button').find(element => element.text() === name);
   if (!found) throw new Error('Missing button: ' + name);
@@ -113,8 +120,10 @@ describe('Carnet pendant l’exploration libre', () => {
     await nextTick();
     expect((wrapper.get('dialog').element as HTMLDialogElement).open).toBe(true);
     expect(wrapper.get('h2').text()).toBe('Mina');
-    expect(wrapper.text()).toContain('Mana · 3 / 8');
-    expect(wrapper.text()).toContain('Attaque · 7');
+    const mana = wrapper.get('.nv-vitals label:last-child');
+    expect(mana.text()).toContain('Mana');
+    expect(mana.get('progress').attributes()).toMatchObject({value:'3',max:'8'});
+    expect(wrapper.get('.nv-stats').text()).toMatch(/Attaque\s*7/);
 
     await button(wrapper, 'Besace').trigger('click');
     expect(wrapper.text()).toContain('La besace est vide.');
@@ -153,9 +162,11 @@ describe('Carnet pendant l’exploration libre', () => {
     const accepted = { ...info.run, revision: 3, party: { members: [info.party[0]!, equipped] } };
     remote.equipment.mockRejectedValueOnce(new Error('La tenue a changé, réessaie.')).mockResolvedValueOnce({ run: accepted });
     open('equipment');
-    await vi.waitFor(() => expect(wrapper.find('[data-equipment-slot=Hand]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-equipment-slot=Hand]').exists()).toBe(true);
     await button(wrapper, 'Mina').trigger('click');
-    await vi.waitFor(() => expect(wrapper.find('[data-equipment-slot=Hand]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-equipment-slot=Hand]').exists()).toBe(true);
     await wrapper.get('[data-equipment-slot="Hand"]').trigger('click');
     await wrapper.get('select').setValue(glove.id);
     await wrapper.get('.run-equipment__form').trigger('submit');
@@ -187,7 +198,8 @@ describe('Carnet pendant l’exploration libre', () => {
     const accepted = { ...info.run, revision: 2, party: { members: [info.party[0]!, { ...info.party[1]!, talentKeys: [talentKey] }] } };
     remote.talents.mockResolvedValue({ run: accepted });
     open('talents', 'mina');
-    await vi.waitFor(() => expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true);
     await wrapper.get('[data-talent-star="mina.starter"]').trigger('click');
     await wrapper.get('[data-talent-equip]').trigger('click');
     expect(wrapper.get('[data-talent-star="mina.starter"]').attributes('data-state')).toBe('draft');
@@ -243,7 +255,8 @@ describe('Carnet pendant l’exploration libre', () => {
       const tabs = wrapper.get('[aria-label="Constellation"]').findAll('button');
       await tabs.find(tab => tab.text().startsWith(label))!.trigger('click');
     };
-    await vi.waitFor(() => expect(wrapper.find('[data-talent-innate]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-talent-innate]').exists()).toBe(true);
     await wrapper.get('[data-talent-innate]').trigger('click');
     expect(detail().text()).toContain('Talent inné · Toujours actif');
     expect(detail().find('[data-talent-equip]').exists()).toBe(false);
@@ -299,7 +312,8 @@ describe('Carnet pendant l’exploration libre', () => {
     }]);
     const { wrapper, open } = await render(fixture({ party: { members: [mina] } }));
     open('talents', mina.id);
-    await vi.waitFor(() => expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true);
     const first = wrapper.get('[data-talent-star="mina.starter"]');
     const second = wrapper.get('[data-talent-star="mina.second"]');
     (first.element as HTMLButtonElement).focus();
@@ -326,7 +340,8 @@ describe('Carnet pendant l’exploration libre', () => {
       ...info.run, party: { members: [info.party[0]!, { ...info.party[1]!, talentKeys: ['mina.starter'] }] },
     } });
     open('talents', 'mina');
-    await vi.waitFor(() => expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true);
     await wrapper.get('[data-talent-star="mina.starter"]').trigger('click');
     await wrapper.get('[data-talent-equip]').trigger('click');
     await wrapper.get('form').trigger('submit');
@@ -369,4 +384,23 @@ describe('Carnet pendant l’exploration libre', () => {
     expect(wrapper.text()).not.toContain('Atelier de combat');
     expect(remote.account).toHaveBeenCalledTimes(2);
   });
+});
+
+it('turns the nine chapters from the keyboard and presents Hizumi without changing the saved identity', async () => {
+  const info = fixture();
+  const mage = info.party[1]!;
+  mage.displayName = 'Mané';
+  mage.definitionKey = 'character.mane';
+  const { wrapper, open } = await render(info);
+  open('party', mage.id);
+  await nextTick();
+  expect(wrapper.get('h2').text()).toBe('Hizumi Mastore');
+  expect(mage.displayName).toBe('Mané');
+  const nav = wrapper.get('nav[aria-label="Chapitres"]');
+  expect(nav.findAll('button')).toHaveLength(9);
+  await nav.trigger('keydown', { key: 'ArrowLeft' });
+  expect(nav.get('[aria-current]').text()).toBe('Pause');
+  expect(document.activeElement).toBe(nav.get('[aria-current]').element);
+  await nav.trigger('keydown', { key: 'ArrowRight' });
+  expect(wrapper.get('h2').text()).toBe('Hizumi Mastore');
 });

@@ -1,5 +1,6 @@
 using Leds.GameEngine.Application.Combats.Typing;
 using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Application.Runs;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -64,7 +65,9 @@ public sealed record CombatantRuntimeDto(
             SourceKey: combatant.SourceKey,
             SourceDefinitionKey: combatant.SourceDefinitionKey,
             CharacterInstanceId: combatant.CharacterInstanceId,
-            DisplayName: combatant.DisplayName,
+            DisplayName: combatant.Side == CombatantSide.Player
+                ? PalaceHeroNames.Display(combatant.SourceDefinitionKey, combatant.DisplayName)
+                : combatant.DisplayName,
             Side: combatant.Side.ToString(),
             Archetype: combatant.Archetype,
             Rarity: combatant.Rarity,

@@ -51,7 +51,7 @@ public sealed partial class Run
     private void EnsureSpatialHallCombatRoom()
     {
         if (ExplorationMode != ExplorationMode.Spatial || Mode != RunMode.Normal || Status != RunStatus.Active
-            || !CurrentRoom.IsEntranceHall || CurrentRoom.State != RoomState.Active || CurrentRoom.CurrentNodeId.HasValue)
+            || !(CurrentRoom.IsEntranceHall || CurrentRoom.IsPalier) || CurrentRoom.State != RoomState.Active || CurrentRoom.CurrentNodeId.HasValue)
             throw new DomainException("Un combat spatial exige une traversée active du Hall hors du graphe.");
     }
 

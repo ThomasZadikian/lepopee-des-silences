@@ -56,3 +56,36 @@
 Le défi alternatif du poste, les autres interactions avec les habitants, le
 ramassage des autres objets et les activités du Palier ne font pas
 partie de ce premier passage jouable.
+
+## Accueil Nocturne IV
+
+- L’écran titre reprend la façade originale de la cinématique d’arrivée au Palais et les lavis Nocturne IV. Le titre officiel s’affiche sans sous-titre. **Découvrir Le Palais** permet de reprendre ou de lancer une traversée normale, le temps de préparer le prologue. **Infinity Way** est visible mais en construction.
+- Changer de menu n’altère aucune sauvegarde. La confirmation d’abandon et la cinématique d’ouverture sont conservées.
+- **Noctis Memoria** accompagne l’accueil en boucle, à faible volume, avec un bouton pour la couper. Sa partition est rangée dans le dossier `Partition`.
+- Les noms affichés des protagonistes deviennent **Hizumi Mastore**, **Satyr Rastre** et **Mina Rastre**. Le Porteur conserve le prénom choisi et porte le nom **Hisore**.
+
+## Pièces peintes · branche d’amélioration de l’exploration
+
+- Le Hall et le Palier reprennent la présentation du Camp des fouilles : un décor peint à angle fixe, un suivi de l’équipe et une vue d’ensemble accessible avec **V**.
+- Ce format devient la [référence des nouvelles pièces](../reference/gothique-des-veilles.md#exploration--les-tableaux-peints-des-veilles). Le décor fixe reste peint ; les portes animées et autres éléments mobiles en sont séparés. La présentation ne change ni les conditions d’accès ni les fonds de combat.
+- La profondeur des cartes peintes se lit mieux en déplacement : mobilier et pilier du Hall au premier plan, reflets froids sous l’arcade du Palier, feu et brume au Camp, rayon et jambages au Temple. Les calques lumineux ne dérivent pas en vue d’ensemble ou en mouvement réduit. Ni les chemins ni les interactions ne changent.
+- En vue d’ensemble uniquement, les personnages et les habitants s’affinent vers le fond et reprennent une taille stable en suivi. Leurs pieds restent au même endroit et les décors continuent de masquer les silhouettes qui passent derrière.
+- Le départ au Camp des fouilles se fait à l’aube. La lumière froide du ciel laisse place à des lueurs rosées sur la crête et près des ruines ; le feu de camp reste visible, sans changement de parcours.
+
+### Camp des fouilles : un décor plus fluide
+
+- Les tentes, les mâts et le mobilier restent ancrés au sol : ils ne s’étirent plus quand le Porteur se déplace. La forêt et les branches au premier plan conservent leur parallaxe, y compris en vue d’ensemble.
+- Les teintes fixes du décor sont préparées dans les textures, sans filtre à recalculer en jeu. Le feu et les halos restent animés. La toile ne s’éclaircit pour laisser voir le Porteur que lorsqu’il se trouve à proximité et derrière elle.
+- Les 16 couches et les 187 éléments indépendants sont conservés, ainsi que les passages devant ou derrière le décor, les collisions et les interactions.
+
+- Les ombres du mobilier sont regroupées sur une seule image mise en cache. En suivi, le jeu ne dessine pas les objets fixes suffisamment loin du cadre ; ils réapparaissent avant d’entrer à l’écran. Le voile atmosphérique conserve son aspect et ses mouvements, mais son mélange avec le décor ne couvre plus toute la carte.
+
+- Les fenêtres de discussion du Camp et du Temple sont plus larges et moins hautes. Les répliques courtes ne réservent plus trois lignes, et le dialogue d’Anselme se place au centre comme les autres. Le fond laisse davantage voir le décor. Le texte reste lisible et les longues répliques gardent leur découpage en trois lignes par page. Les dialogues de combat ne changent pas.
+
+- Le bouton **Menu** remplace la commande de caméra dans le Camp et le Temple. Il permet de reprendre la scène ou de revenir au menu des traversées. La touche **V** reste disponible et révèle toujours les cristaux du Camp en vue rapprochée.
+
+- L’arrivée au Camp affiche un voile de chargement le temps de préparer les décors et les sprites en mémoire. La carte et ses commandes deviennent accessibles ensuite, sans attente fixe. Une ressource manquante ou trop lente ne bloque pas la traversée. Cette préparation concerne l’entrée dans le Camp, pas les performances de la carte une fois affichée.
+
+- Le **Carnet des explorateurs** est de nouveau accessible à l’accueil, au Camp et dans le Temple. Il ouvre les fiches d’équipe et les statistiques du profil sans quitter ni réinitialiser le prologue. Le bouton **Menu** reste séparé.
+
+- Le Camp accueille quinze accessoires peints supplémentaires : balisage en bois et chanvre de part et d’autre des marches du Temple, matériel de fouille et objets de vie sous les tentes. Le balisage est décoratif : le chemin, les interactions et les conditions d’entrée du Temple ne changent pas. Le tamis est posé près du carré de fouille, avec une ombre au pied du meuble.

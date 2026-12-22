@@ -17,6 +17,13 @@ export type SpatialGeometry = Readonly<{
   anchors: Readonly<Record<string, readonly number[]>>;
 }>;
 
+// Both scenery kits are authored on a 24 × 20 base. Only scenery inherits
+// the transform. Actors, movement, picking and interactions use world units.
+export function explorationScale(isPalier: boolean) {
+  const room = isPalier ? palier : hall;
+  return room.width * room.cellSize / 24;
+}
+
 export const hallSpatialGeometry: SpatialGeometry = hall;
 
 export function spatialGeometryFor(room: SpatialRoomKey): SpatialGeometry | undefined {

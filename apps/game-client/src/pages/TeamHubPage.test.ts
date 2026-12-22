@@ -152,6 +152,21 @@ describe('TeamHubPage', () => {
     expect(wrapper.text()).toContain('Compagne recrutée');
   });
 
+  it('reads the account statistics in a prologue notebook without replacing an active run', async () => {
+    const runStore=useRunStore();
+    runStore.currentRun={
+      id:'retained-run',status:'Active',
+      party:{members:[{id:'elsewhere',displayName:'Héros de la traversée'}]},
+    } as RunDto;
+    const wrapper=mount(TeamHubPage,{props:{embedded:true,profileOnly:true,initialTab:'statistiques'}});
+    await flushPromises();
+
+    expect(wrapper.find('.cst-root').exists()).toBe(true);
+    expect(wrapper.findAll('.team-hub__tab').map(tab=>tab.text())).toEqual(['Équipe','Statistiques']);
+    expect(wrapper.text()).not.toContain('Héros de la traversée');
+    expect(runStore.currentRun.id).toBe('retained-run');
+  });
+
   it('offers the traversal roster in Equipment and preserves the selected ally in Statistiques', async () => {
     const profile = baseProfile();
     profile.characters.push({

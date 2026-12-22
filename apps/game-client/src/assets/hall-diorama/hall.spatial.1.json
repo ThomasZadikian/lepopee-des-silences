@@ -3,10 +3,10 @@
   "key": "hall.spatial.1",
   "geometryRevision": 1,
   "origin": [
-    -12,
-    -10
+    -24.0,
+    -20.0
   ],
-  "cellSize": 0.25,
+  "cellSize": 0.5,
   "width": 96,
   "height": 80,
   "entry": [
@@ -15,16 +15,16 @@
   ],
   "anchors": {
     "merchant": [
-      19,
+      28,
       72
     ],
     "west-gallery": [
-      27,
-      2
+      6,
+      43
     ],
     "east-gallery": [
-      72,
-      2
+      89,
+      43
     ],
     "register": [
       20,

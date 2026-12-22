@@ -79,7 +79,7 @@ export const router = createRouter({
       path: '/palais',
       name: 'threshold',
       component: ThresholdPage,
-      meta: { requiresAuth: true, requiresCharacterSelection: true },
+      meta: { requiresAuth: true },
     },
     {
       path: '/ile-des-developpeurs',

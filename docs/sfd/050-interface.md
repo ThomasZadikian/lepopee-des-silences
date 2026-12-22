@@ -10,7 +10,15 @@ Le décor reste visible en exploration. Les portraits, la pièce, son humeur, l�
 
 ## Avant la traversée
 
+L’accueil **Le tome des silences - Infinite way** reprend les lavis Nocturne IV sur la façade originale de la cinématique d’arrivée, avant composition des personnages. Les écrans d’accueil et de traversée partagent le titre officiel sans sous-titres de présentation. **Découvrir Le Palais** donne accès aux actions de création et de reprise d’une traversée normale tant que le prologue du mode Scénario n’est pas raccordé. **Infinity Way** est désactivé et marqué « En construction ». Ouvrir le sous-menu ou revenir à l’accueil ne crée, ne charge ni n’abandonne une traversée. Le choix du personnage, l’aide et la session restent accessibles. Aucun contrat moteur ni type de sauvegarde ne change.
+
+Après connexion, le lancement affiche directement cet écran titre, même sans incarnation sélectionnée. Pour commencer ou reprendre, **Découvrir Le Palais** demande de choisir ou de créer un Porteur si nécessaire, puis ouvre directement le sous-menu de traversée. Sans incarnation, l’écran titre ne consulte pas les traversées du compte.
+
+**Noctis Memoria** tourne en boucle à faible volume sur l’accueil et son sous-menu. Un bouton Musique permet de lancer la lecture si le navigateur bloque le démarrage automatique, ou de la couper. La préférence est enregistrée localement. Le thème s’arrête avant la cinématique d’ouverture et à la sortie du menu. Voir la [partition](../../Partition/README.md).
+
 Le choix et la création du Porteur, le Seuil, sa confirmation de remplacement de traversée et les pages de préparation du personnage reprennent la palette Nocturne des menus en jeu. Le Seuil distingue clairement l’action disponible : démarrer sans traversée ouverte, ou reprendre quand une sauvegarde est disponible. L’habillage ne remplace ni les règles de compte, ni la confirmation avant abandon, ni la cinématique d’ouverture. Les écrans d’authentification ne font pas partie de cette passe.
+
+Le titre du Porteur reste celui de sa classe. À l’affichage, il porte le prénom choisi par le joueur suivi de **Hisore**. Les trois autres protagonistes sont **Hizumi Mastore**, **Satyr Rastre** et **Mina Rastre**. La sélection, le groupe, les portraits de dialogue et les fiches de combat conservent leurs identifiants historiques ; les sauvegardes et les règles de départage ne sont pas modifiées.
 
 ## Parcours et hiérarchie des menus
 
@@ -57,3 +65,19 @@ Sources : [composant partagé](../../apps/game-client/src/features/dialogue/Pala
 Démarrer une partie normale, marcher puis revenir sur ses pas. Recharger et contrôler la position. Ouvrir puis fermer le carnet sans lancer de déplacement. Vérifier le refus d’une révision périmée, le verrouillage pendant un combat et la reprise au Palier après le passage du Hall. Vérifier qu’une ancienne URL de déplacement renvoie 404.
 
 Voir [le carnet](../../apps/game-client/src/ui/nocturne/SpatialCarnet.vue) et [la scène](../../apps/game-client/src/pages/HallSpatialPreviewPage.vue).
+
+## Exploration libre et lavis Nocturne
+
+Un clic au sol envoie le groupe vers une destination. Le maintien renouvelle le point sous le curseur. Sur les cartes peintes du Hall et du Palier, l’angle est fixe. La rotation du décor reste propre au laboratoire. Double clic ou Maj pour courir, flèches ou ZQSD / WASD pour marcher selon la caméra, E pour l’action contextuelle et Espace, Échap ou clic droit pour arrêter la marche. La caméra commence en suivi rapproché. **V** ou « Vue d’ensemble » bascule sur la carte entière sans tourner la caméra ni demander de déplacement.
+
+Cliquer un élément du décor sélectionne le site et lance son approche. Le joueur confirme séparément tout achat, repos, choix ou duel. Observer regroupe les lieux par proximité et par fonction. Les caches apparaissent dans la liste à quatre unités de décor. Maintenir Tab fait apparaître les repères sans bloquer la navigation au clavier. L’objectif du passage localise la porte pendant 3,2 secondes. Un halo jaune indique les personnages interactifs. Les habitants qui parlent au passage restent sans halo. Les autres objectifs ouvrent l’Atlas.
+
+Les lavis utilisent le fichier vectoriel partagé `lavis.svg`. Le milieu dense protège le contraste et les extrémités irrégulières s’effacent dans le décor. Les filets d’or restent secondaires. Les transitions du panneau Observer agissent sur l’opacité et la translation sans modifier les dimensions du rendu 3D. Respecter la préférence de réduction des animations et préserver les zones de clic au clavier et au pointeur.
+
+## Carnet en double page
+
+L’accueil, le Camp et le Temple ouvrent le [Carnet des explorateurs](../../apps/game-client/src/features/camp/ExplorerNotebook.vue) sur les statistiques du profil. Le feuillet de gauche porte le sélecteur et la silhouette du personnage. Celui de droite donne ses réserves maximales, ses caractéristiques et leurs explications. Équipe rassemble les personnages du profil. Équipement affiche leurs objets équipés en lecture seule. La sélection est locale, sans recrutement, modification de sauvegarde ou consultation d’une traversée précédente. Le bouton Menu reste indépendant.
+
+Dans le Palais, [le Carnet de la traversée](../../apps/game-client/src/ui/nocturne/SpatialCarnet.vue) conserve ses neuf chapitres, les ressources courantes, les changements d’équipement et les brouillons de talents. Les deux carnets partagent [la reliure](../../apps/game-client/src/ui/nocturne/TomeDialog.vue) et [le papier](../../apps/game-client/src/ui/nocturne/folio.css). Les flèches dans la navigation changent de chapitre. Échap ou la croix referme le livre puis rend le focus au bouton d’origine.
+
+La couverture pivote autour du pli central. Le changement de chapitre tourne un feuillet dans le sens de navigation. Un nouveau geste remplace l’animation en cours. Les deux faces peintes sont décoratives et ne dupliquent aucun formulaire. Les effets respectent la réduction des mouvements du navigateur et la désactivation des animations dans le jeu. Aucun calcul de caméra, de déplacement ou de texture de la carte ne dépend du feuilletage.
