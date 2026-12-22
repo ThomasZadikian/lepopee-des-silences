@@ -1,5 +1,7 @@
 param([string]$Godot = $env:GODOT4_MONO, [switch]$Verify)
 $ErrorActionPreference = 'Stop'
+# Report native exit codes using the stage-specific diagnostics below.
+$PSNativeCommandUseErrorActionPreference = $false
 
 if ([string]::IsNullOrWhiteSpace($Godot)) {
     $candidate = Get-Command -Name @('godot-mono', 'godot') -CommandType Application -ErrorAction SilentlyContinue |
@@ -9,7 +11,7 @@ if ([string]::IsNullOrWhiteSpace($Godot)) {
 if ([string]::IsNullOrWhiteSpace($Godot)) {
     throw 'Godot .NET introuvable. Definissez GODOT4_MONO avec le chemin du fichier Godot .NET _console.exe, puis relancez VS Code.'
 }
-if (!(Get-Command -Name 'dotnet' -CommandType Application -ErrorAction SilentlyContinue)) {
+if (-not (Get-Command -Name 'dotnet' -CommandType Application -ErrorAction SilentlyContinue)) {
     throw 'SDK .NET introuvable. Installez la version indiquee dans global.json.'
 }
 
@@ -23,11 +25,11 @@ try {
     }
     & $Godot --headless --editor --import --path $project
     if ($LASTEXITCODE -ne 0) { throw 'Echec de l''import des ressources.' }
-    & dotnet build (Join-Path $project 'InfiniteWay.csproj') --nologo -m:1 -nr:false --disable-build-servers
+    & dotnet build (Join-Path $project 'InfiniteWay.csproj') --nologo '-m:1' '-nr:false' --disable-build-servers
     if ($LASTEXITCODE -ne 0) { throw 'Echec de la compilation C#.' }
 
     if ($Verify) {
-        & $Godot --headless --path $project --quit-after 600 -- --desktop-flow-smoke
+        & $Godot --headless --path $project --quit-after 600 '--' --desktop-flow-smoke
     } else {
         & $Godot --path $project
     }

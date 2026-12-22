@@ -57,6 +57,12 @@ jobs:
           name: quality-shared-building-blocks
           path: sonar-artifacts/shared-building-blocks
 
+      - name: Download launcher script coverage
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: quality-native-powershell
+          path: sonar-artifacts/native-powershell
+
       - name: Begin SonarCloud analysis
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -78,8 +84,9 @@ jobs:
               /d:sonar.qualitygate.timeout="300" \
               /d:sonar.cs.vstest.reportsPaths="sonar-artifacts/**/*.trx" \
               /d:sonar.cs.opencover.reportsPaths="sonar-artifacts/**/coverage.opencover.xml" \
+              /d:sonar.coverageReportPaths="sonar-artifacts/native-powershell/native-launcher-sonar.xml" \
               /d:sonar.exclusions="**/Migrations/**,**/obj/**,**/bin/**,**/dist/**,**/coverage/**,**/artifacts/**,**/sonar-artifacts/**" \
-              /d:sonar.coverage.exclusions="**/Migrations/**,**/*.Designer.cs" \
+              /d:sonar.coverage.exclusions="**/Migrations/**,**/*.Designer.cs,**/tests/*.Tests.ps1" \
               "$@"
           }
 

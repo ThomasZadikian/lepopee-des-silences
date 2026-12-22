@@ -1,0 +1,260 @@
+Describe 'Native launcher and verification scripts' {
+    BeforeAll {
+        $repository = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
+        $project = Join-Path $repository 'apps/game-desktop'
+        $runGodot = Join-Path $repository 'scripts/dev/run-godot.ps1'
+        $startGame = Join-Path $repository 'scripts/dev/start-game.ps1'
+        $verifyNative = Join-Path $project 'scripts/verify-native.ps1'
+        $godotFixture = Join-Path $TestDrive 'godot-fixture.ps1'
+
+        # Capture command boundaries and write actual smoke log/export files without
+        # launching Godot. The Windows build job separately runs the real engine.
+        @'
+    $command = @($args)
+    $state = $global:IwNativeLauncherTest
+    $state.Commands.Add($command)
+    $global:LASTEXITCODE = 0
+    if ($command -contains '--version') {
+        $state.Version
+        return
+    }
+    if ($command -contains '--import') {
+        $global:LASTEXITCODE = $state.ImportExit
+        return
+    }
+    if ($command -contains '--export-release') {
+        if ($state.ExportExit) {
+            $global:LASTEXITCODE = $state.ExportExit
+            return
+        }
+        $target = $command[-1]
+        $directory = Split-Path -Parent $target
+        [IO.File]::WriteAllText($target, 'exe fixture')
+        [IO.File]::WriteAllText((Join-Path $directory 'InfiniteWay.pck'), 'pck fixture')
+        $runtime = Join-Path $directory 'data_InfiniteWay_windows_x86_64'
+        [void][IO.Directory]::CreateDirectory($runtime)
+        [IO.File]::WriteAllText((Join-Path $runtime 'InfiniteWay.dll'), 'assembly fixture')
+        if ($state.CompleteExport) {
+            [IO.File]::WriteAllText((Join-Path $runtime 'coreclr.dll'), 'runtime fixture')
+        }
+        return
+    }
+    if ($command -contains '--log-file') {
+        $log = $command[[array]::IndexOf($command, '--log-file') + 1]
+        [void]$state.LogDirectories.Add((Split-Path -Parent $log))
+        $mode = $command[-1]
+        if ($mode -eq $state.FailedMode) {
+            $global:LASTEXITCODE = 7
+            return
+        }
+        $markers = @{
+            '--title-smoke' = @('TITLE_SMOKE_OK', 'PROLOGUE_SAVE_OK')
+            '--camp-smoke' = @('CAMP_SMOKE_OK', 'RUN_CHECKPOINT_OK')
+            '--prologue-smoke' = @('CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK')
+            '--desktop-flow-smoke' = @('CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK', 'DESKTOP_FLOW_OK')
+            '--palace-smoke' = @('PALACE_GEOMETRY_OK')
+            '--training-smoke' = @('INFINITE_WAY_TRAINING_SMOKE_OK')
+        }
+        $markers[$mode] | Where-Object { $_ -ne $state.MissingMarker } | Set-Content -LiteralPath $log
+        return
+    }
+    $global:LASTEXITCODE = $state.LaunchExit
+'@ | Set-Content -LiteralPath $godotFixture
+
+        # Function scoped to this test file so even machines with the SDK installed
+        # cannot accidentally compile while exercising error conditions.
+        function dotnet {
+            $global:IwNativeLauncherTest.Commands.Add(@('dotnet') + $args)
+            $global:LASTEXITCODE = $global:IwNativeLauncherTest.BuildExit
+        }
+    }
+
+    BeforeEach {
+        $previousLocation = (Get-Location).Path
+        $previousExitCode = $global:LASTEXITCODE
+        $global:IwNativeLauncherTest = @{
+            Commands = [System.Collections.Generic.List[object]]::new()
+            LogDirectories = [System.Collections.Generic.HashSet[string]]::new()
+            Version = '4.8.stable.mono.official.fixture'
+            ImportExit = 0
+            BuildExit = 0
+            LaunchExit = 0
+            ExportExit = 0
+            CompleteExport = $true
+            MissingMarker = ''
+            FailedMode = ''
+        }
+    }
+
+    AfterEach {
+        foreach ($directory in $global:IwNativeLauncherTest.LogDirectories) {
+            Remove-Item -LiteralPath $directory -Recurse -Force
+        }
+        Remove-Variable -Name IwNativeLauncherTest -Scope Global
+        $global:LASTEXITCODE = $previousExitCode
+        Set-Location -LiteralPath $previousLocation
+    }
+
+    Describe 'run-godot.ps1' {
+        BeforeEach {
+            Mock Get-Command { [pscustomobject]@{ Name = 'dotnet' } } -ParameterFilter { $Name -eq 'dotnet' }
+            Mock Get-Command { [pscustomobject]@{ Source = $godotFixture } } -ParameterFilter { $Name -contains 'godot-mono' }
+        }
+
+        It 'detects Godot and imports and builds before launching the graphical project' {
+            & $runGodot -Godot ''
+            $commands = $global:IwNativeLauncherTest.Commands
+            $commands.Count | Should -Be 4
+            ($commands[0] -join '|') | Should -Be '--version'
+            ($commands[1] -join '|') | Should -Be "--headless|--editor|--import|--path|$project"
+            ($commands[2] -join '|') | Should -Be "dotnet|build|$(Join-Path $project 'InfiniteWay.csproj')|--nologo|-m:1|-nr:false|--disable-build-servers"
+            ($commands[3] -join '|') | Should -Be "--path|$project"
+            (Get-Location).Path | Should -Be $previousLocation
+        }
+
+        It 'uses the native desktop smoke scene for -Verify instead of a graphical launch' {
+            & $runGodot -Godot $godotFixture -Verify
+            ($global:IwNativeLauncherTest.Commands[-1] -join '|') | Should -Be "--headless|--path|$project|--quit-after|600|--|--desktop-flow-smoke"
+        }
+
+        It 'stops early when Godot cannot be found' {
+            Mock Get-Command {} -ParameterFilter { $Name -contains 'godot-mono' }
+            { & $runGodot -Godot '' } | Should -Throw '*Godot .NET introuvable*'
+            $global:IwNativeLauncherTest.Commands.Count | Should -Be 0
+        }
+
+        It 'stops early when the .NET SDK cannot be found' {
+            Mock Get-Command {} -ParameterFilter { $Name -eq 'dotnet' }
+            { & $runGodot -Godot $godotFixture } | Should -Throw '*SDK .NET introuvable*'
+            $global:IwNativeLauncherTest.Commands.Count | Should -Be 0
+        }
+
+        It 'refuses a Godot build without Mono' {
+            $global:IwNativeLauncherTest.Version = '4.8.stable.official.fixture'
+            { & $runGodot -Godot $godotFixture } | Should -Throw '*pas la version standard*'
+            $global:IwNativeLauncherTest.Commands.Count | Should -Be 1
+        }
+
+        It 'does not try to build after an import failure' {
+            $global:IwNativeLauncherTest.ImportExit = 5
+            { & $runGodot -Godot $godotFixture } | Should -Throw '*import des ressources*'
+            $global:IwNativeLauncherTest.Commands.Count | Should -Be 2
+            (Get-Location).Path | Should -Be $previousLocation
+        }
+
+        It 'does not launch after a C# build failure' {
+            $global:IwNativeLauncherTest.BuildExit = 6
+            { & $runGodot -Godot $godotFixture } | Should -Throw '*compilation C#*'
+            $global:IwNativeLauncherTest.Commands.Count | Should -Be 3
+            (Get-Location).Path | Should -Be $previousLocation
+        }
+
+        It 'reports the exit code of a failed graphical launch' {
+            $global:IwNativeLauncherTest.LaunchExit = 8
+            { & $runGodot -Godot $godotFixture } | Should -Throw '*code 8*'
+            (Get-Location).Path | Should -Be $previousLocation
+        }
+    }
+
+    Describe 'start-game.ps1' {
+        It 'rejects non-Windows systems without attempting a fallback' -Skip:$IsWindows {
+            { & $startGame -GameDirectory $TestDrive } | Should -Throw '*uniquement le jeu Windows x64*'
+        }
+
+        Context 'on Windows' -Skip:(-not $IsWindows) {
+            BeforeEach {
+                $bundle = Join-Path $TestDrive 'Windows bundle with spaces'
+                $runtime = Join-Path $bundle 'data_InfiniteWay_windows_x86_64'
+                [void][IO.Directory]::CreateDirectory($runtime)
+                foreach ($path in @('InfiniteWay.exe', 'InfiniteWay.pck', 'data_InfiniteWay_windows_x86_64/InfiniteWay.dll', 'data_InfiniteWay_windows_x86_64/coreclr.dll')) {
+                    [IO.File]::WriteAllText((Join-Path $bundle $path), 'Windows bundle fixture')
+                }
+                Mock Start-Process {}
+            }
+
+            It 'launches the extracted executable with its bundle directory as working directory' {
+                & $startGame -GameDirectory $bundle
+                Should -Invoke Start-Process -Exactly -Times 1 -ParameterFilter {
+                    $FilePath -eq (Join-Path $bundle 'InfiniteWay.exe') -and $WorkingDirectory -eq $bundle
+                }
+            }
+
+            It 'does not launch when the extraction directory is absent' {
+                { & $startGame -GameDirectory (Join-Path $TestDrive 'not extracted') } | Should -Throw '*doit etre extrait*'
+                Should -Invoke Start-Process -Exactly -Times 0
+            }
+
+            It 'does not launch when <file> is absent' -ForEach @(
+                @{ file = 'InfiniteWay.exe' }
+                @{ file = 'InfiniteWay.pck' }
+                @{ file = 'data_InfiniteWay_windows_x86_64/InfiniteWay.dll' }
+                @{ file = 'data_InfiniteWay_windows_x86_64/coreclr.dll' }
+            ) {
+                Remove-Item -LiteralPath (Join-Path $bundle $file)
+                $name = [IO.Path]::GetFileName($file)
+                { & $startGame -GameDirectory $bundle } | Should -Throw "*$name manque*"
+                Should -Invoke Start-Process -Exactly -Times 0
+            }
+        }
+    }
+
+    Describe 'verify-native.ps1' {
+        It 'runs all native smoke scenarios, in order, and does not export by default' {
+            & $verifyNative -Godot $godotFixture
+            $commands = $global:IwNativeLauncherTest.Commands
+            $commands.Count | Should -Be 8
+            ($commands[0] -join '|') | Should -Be "--headless|--editor|--import|--path|$project"
+            ($commands[1] -join '|') | Should -Be 'dotnet|build|InfiniteWay.csproj|-m:1'
+            ($commands[2..7].ForEach({ $_[-1] }) -join '|') | Should -Be '--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--palace-smoke|--training-smoke'
+            (Get-Location).Path | Should -Be $previousLocation
+        }
+
+        It 'does not compile after import fails' {
+            $global:IwNativeLauncherTest.ImportExit = 5
+            { & $verifyNative -Godot $godotFixture } | Should -Throw '*Godot import failed*'
+            $global:IwNativeLauncherTest.Commands.Count | Should -Be 1
+        }
+
+        It 'does not run any smoke scenario after compilation fails' {
+            $global:IwNativeLauncherTest.BuildExit = 6
+            { & $verifyNative -Godot $godotFixture } | Should -Throw '*.NET build failed*'
+            $global:IwNativeLauncherTest.Commands.Count | Should -Be 2
+        }
+
+        It 'reports a failed smoke process before checking markers' {
+            $global:IwNativeLauncherTest.FailedMode = '--camp-smoke'
+            { & $verifyNative -Godot $godotFixture } | Should -Throw '*camp-smoke exit 7*'
+            $global:IwNativeLauncherTest.Commands.Count | Should -Be 4
+        }
+
+        It 'rejects logs missing a required marker even when the process succeeds' {
+            $global:IwNativeLauncherTest.MissingMarker = 'PROLOGUE_SAVE_OK'
+            { & $verifyNative -Godot $godotFixture } | Should -Throw "*title-smoke did not produce 'PROLOGUE_SAVE_OK'*"
+            $global:IwNativeLauncherTest.Commands.Count | Should -Be 3
+        }
+
+        It 'accepts a complete Windows export using the Windows Desktop preset' {
+            $export = Join-Path $TestDrive 'complete export'
+            & $verifyNative -Godot $godotFixture -ExportWindows -OutputDirectory $export
+            $exe = Join-Path $export 'InfiniteWay.exe'
+            ($global:IwNativeLauncherTest.Commands[-1] -join '|') | Should -Be "--headless|--path|$project|--export-release|Windows Desktop|$exe"
+            (Join-Path $export 'InfiniteWay.pck') | Should -Exist
+            (Join-Path $export 'data_InfiniteWay_windows_x86_64/coreclr.dll') | Should -Exist
+        }
+
+        It 'fails when the exporter exits unsuccessfully' {
+            $global:IwNativeLauncherTest.ExportExit = 9
+            $export = Join-Path $TestDrive 'failed export'
+            { & $verifyNative -Godot $godotFixture -ExportWindows -OutputDirectory $export } | Should -Throw '*Windows export failed*'
+            (Join-Path $export 'InfiniteWay.exe') | Should -Not -Exist
+        }
+
+        It 'fails when the exporter claims success but omits the .NET runtime' {
+            $global:IwNativeLauncherTest.CompleteExport = $false
+            $export = Join-Path $TestDrive 'incomplete export'
+            { & $verifyNative -Godot $godotFixture -ExportWindows -OutputDirectory $export } | Should -Throw '*Missing *coreclr.dll*'
+            (Join-Path $export 'InfiniteWay.exe') | Should -Exist
+        }
+
+    }
+}
