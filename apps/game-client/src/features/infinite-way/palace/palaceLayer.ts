@@ -40,6 +40,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
   // The same non-disappearing mask applies to roaming actors and complete
   // vignettes: several room plates contain their inhabitants in the artwork.
   const scenePresence = new Set<Sprite>()
+  const fixedHallFurniture = new Set<Sprite>()
   const decor: Lamp[] = []
   const textures = new Map<string,Texture>()
   let handoff: Sprite | undefined
@@ -88,6 +89,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     textures.clear()
     cards.length = residents.length = decor.length = 0
     scenePresence.clear()
+    fixedHallFurniture.clear()
     handoff = guestWalk = undefined
     children.length = 0
     signature = ''
@@ -166,11 +168,15 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     if (painted) {
       for (const side of [-1,1]) {
         const x=side*11.35*scale;
-        prop(furniture,1,x,-6.5*scale,2.7);
-        prop(furniture,palier ? 2 : 0,x,(palier ? -2 : -3.4)*scale,2.95);
-        prop(furniture,theme === 'deuil' ? 4 : 12,x,(palier ? 2.4 : 4.65)*scale,2.2);
-        prop(furniture,palier ? 3 : 14,x,(palier ? 6.6 : 7)*scale,2.9);
-        prop(furniture,1,x,9*scale,3.2);
+        const bay = (tile:number,z:number,size:number) => {
+          const object = prop(furniture,tile,x,z*scale,size);
+          if (!palier && object) fixedHallFurniture.add(object);
+        };
+        bay(1,-6.5,2.7);
+        bay(palier ? 2 : 0,palier ? -2 : -3.4,2.95);
+        bay(theme === 'deuil' ? 4 : 12,palier ? 2.4 : 4.65,2.2);
+        bay(palier ? 3 : 14,palier ? 6.6 : 7,2.9);
+        bay(1,9,3.2);
       }
     }
     const feast = theme === 'fete', funeral = theme === 'deuil'
@@ -314,6 +320,12 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       const {x,z} = obj.position
       if (!obj.material.map?.image || obj.userData.hidden) {
         obj.visible = false
+        continue
+      }
+      if (fixedHallFurniture.has(obj)) {
+        // Reservation checks already ran at placement. Keep these painted props
+        // opaque and let their world depth sort them against the Porteur.
+        obj.visible = true
         continue
       }
       center.set(x, obj.position.y + obj.scale.y / 2, z).project(camera)

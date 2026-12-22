@@ -17,8 +17,8 @@ export function paintedHallLightOffset(cameraTravel: {x:number;z:number}, follow
   // Compensate for part of the world travel to make light feel farther away.
   // Read the already clamped camera, never the character or the cursor.
   return {
-    x: limit(cameraTravel.x * .19, 1.65) * followAmount,
-    z: limit(cameraTravel.z * .11, .75) * followAmount,
+    x: limit(cameraTravel.x * .34, 2.7) * followAmount,
+    z: limit(cameraTravel.z * .18, 1.3) * followAmount,
   };
 }
 
@@ -67,13 +67,13 @@ export function createPaintedHallDepth(layout: {width:number;depth:number;center
         void main(){
           float t=1.-uvLight.y;
           float d=uvLight.x-(.18+.59*t);
-          float core=d/(.045+.15*t);
+          float core=d/(.055+.17*t);
           float halo=(d+.115)/(.035+.08*t);
           float pencil=exp(-core*core);
           float fringe=exp(-halo*halo);
           float fade=smoothstep(.02,.19,t)*(1.-smoothstep(.59,.98,t));
           float paper=.88+.12*sin(uvLight.x*189.0+uvLight.y*203.0);
-          gl_FragColor=vec4(.54,.65,1.,fade*paper*(.20*pencil+.072*fringe));
+          gl_FragColor=vec4(.60,.71,1.,fade*paper*(.34*pencil+.115*fringe));
         }
       `,
     }));

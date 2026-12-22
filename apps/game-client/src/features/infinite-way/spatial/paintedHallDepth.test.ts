@@ -4,8 +4,8 @@ import { hallSpatialGeometry } from './spatialRoomProfile';
 
 describe('Hall painting depth layers',()=>{
   it('uses the bounded camera offset, and stays still in wide and reduced-motion views',()=>{
-    expect(paintedHallLightOffset({x:-10,z:8},1,true)).toEqual({x:-1.65,z:.75});
-    expect(paintedHallLightOffset({x:4,z:2},.5,true)).toEqual({x:.38,z:.11});
+    expect(paintedHallLightOffset({x:-10,z:8},1,true)).toEqual({x:-2.7,z:1.3});
+    expect(paintedHallLightOffset({x:4,z:2},.5,true)).toEqual({x:.68,z:.18});
     expect(paintedHallLightOffset({x:8,z:6},0,true)).toEqual({x:0,z:0});
     expect(paintedHallLightOffset({x:8,z:6},1,false)).toEqual({x:0,z:0});
   });

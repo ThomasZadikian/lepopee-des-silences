@@ -157,3 +157,21 @@ it('keeps the staffed vignette visible when a rotated camera aligns it with a no
   expect(projectedVignette.visible).toBe(true);
   layer.dispose();
 });
+
+it('keeps the fixed armchair visible and opaque as the Porteur crosses the painted Hall',()=>{
+  const {scene,camera}=setup()
+  const layer=createPalaceLayer(scene,false,.045,()=>{},2,true)
+  const view=dto('deuil',3)
+  layer.update(view,[])
+  const chair=scene.children.find(o=>o instanceof Sprite && o.position.x===-22.7 && o.position.z===18) as Sprite
+  expect(chair).toBeDefined()
+  for (const point of [{x:-19,z:18},{x:-21.25,z:18},{x:-22.2,z:16.5},{x:-19,z:18}]) {
+    layer.draw(camera,.016,point,true)
+    expect(chair.visible).toBe(true)
+    expect(chair.material.opacity).toBe(1)
+  }
+  // Protected sites still win at setup time, not by making furniture blink while walking.
+  layer.update(view,[{x:-22.7,z:18}])
+  expect(scene.children.some(o=>o instanceof Sprite && o.position.x===-22.7 && o.position.z===18)).toBe(false)
+  layer.dispose()
+})
