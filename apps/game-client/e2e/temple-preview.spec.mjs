@@ -7,6 +7,7 @@ test.use({reducedMotion:'reduce'});
 test('le camp mène au temple de démo sans écrire dans une partie',async ({page})=>{
   test.setTimeout(240000);
   // The headless browser must walk the real paths; software rendering may slow down animation frames.
+  await page.emulateMedia({reducedMotion:'reduce'});
   const f=await palaceFixture(page, {noWebGL:true});
   await page.route(/\/api\/v2\/traversal-availability$/,route=>route.fulfill({json:{enabled:true}}));
   await page.route(/\/api\/v2\/runs\/open\?/,route=>route.fulfill({json:{run:null}}));
@@ -41,7 +42,9 @@ test('le camp mène au temple de démo sans écrire dans une partie',async ({pag
   const stage=temple.locator('.stage');
   await expect(temple.locator('[data-scenery$=-jamb]')).toHaveCount(2);
   await expect(temple.locator('[data-scenery=west-jamb]')).toHaveCSS('pointer-events','none');
-  await expect(temple.locator('[data-atmosphere=temple] i')).toHaveCSS('transform','none');
+  const atmosphere=temple.locator('[data-atmosphere=temple] i');
+  const still=/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/;
+  await expect(atmosphere).toHaveCSS('transform',still);
   await expect(page).toHaveURL(/\/palais$/);
   await expect(page.locator('video')).toHaveCount(0);
   await expect(temple.locator('.hero')).toHaveCount(1);
@@ -50,6 +53,7 @@ test('le camp mène au temple de démo sans écrire dans une partie',async ({pag
   expect(await temple.locator('.land').evaluate(img=>img.naturalWidth)).toBeGreaterThan(1000);
   await page.keyboard.press('v');
   await expect(stage).toHaveAttribute('data-view','follow');
+  await expect(atmosphere).toHaveCSS('transform',still);
   await page.keyboard.press('v');
   await expect(stage).toHaveAttribute('data-view','wide');
   await expect(stage).toHaveAttribute('data-door-open','false');
