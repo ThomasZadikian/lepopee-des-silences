@@ -1,5 +1,7 @@
 # SFD-060 · Le Porteur et ses talents
 
+> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+
 **Périmètre :** le Porteur uniquement. La classe est liée au personnage, et n'est pas choisie au départ. Les arbres des autres héros et la distribution de leurs rôles ne sont pas définis ici. La suspension publique des traversées depuis la reconstruction du Catalogue reste en place.
 
 **Anneaux classiques du Porteur :** Effroi (placement et Bond), Rupture (ripostes) et Déni (protection) identifient les familles de talents historiques, pas des chemins imposés. Les affinités des frappes ne changent pas. L’inné reste Contre-garde. Un talent actif par anneau, avec les prérequis indiqués lorsque l’effet ne pourrait pas fonctionner seul.
@@ -132,4 +134,4 @@ Aucun de ces neuf rangs n’ajoute d’action. Les quatre techniques de talent r
 - Accumuler **Élan de garde** par expiration ; vérifier qu’un seul impact direct réussi en bénéficie et qu’un raté, un soin ou un dégât périodique ne le dépense pas. Vérifier l’Attaque de base, une riposte et le cas d’une immunité.
 - Vérifier séparément que la classe reste fixe lors de la création du personnage. Sur un Porteur niveau 8, préparer Dernier serment sous Frénésie et vérifier le coup annulé, les impacts du rang réel et la dépense unique de l’Élan, y compris après reprise.
 
-Sources : [règles du Porteur](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/TacticalCombat.CounterGuard.cs), [ordre des impacts](../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.cs), [relecture côté client](../../apps/game-client/src/features/side-battle/liveBattle.ts).
+Sources : [règles du Porteur](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/TacticalCombat.CounterGuard.cs), [ordre des impacts](../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.cs), [relecture côté client](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/side-battle/liveBattle.ts).

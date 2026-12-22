@@ -51,24 +51,11 @@ jobs:
       solution: packages/shared-building-blocks/Leds.SharedBuildingBlocks.slnx
       assembly-filter: Leds.SharedBuildingBlocks
 
-  game-client:
-    uses: ./.github/workflows/_frontend.yml
-
   game-desktop:
     uses: ./.github/workflows/_native-windows.yml
 
   migration-consistency:
     uses: ./.github/workflows/_migration-consistency.yml
-
-  local-dev-launcher:
-    name: Windows local launcher
-    runs-on: windows-2025
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Verify the development launcher
-        shell: powershell
-        run: .\scripts\dev\tests\start-dev.tests.ps1
 
   sonarcloud:
     needs:
@@ -76,7 +63,6 @@ jobs:
       - player
       - catalog
       - shared-building-blocks
-      - game-client
       - migration-consistency
     uses: ./.github/workflows/_sonarcloud.yml
     secrets:
@@ -92,9 +78,7 @@ jobs:
       - player
       - catalog
       - shared-building-blocks
-      - game-client
       - migration-consistency
-      - local-dev-launcher
       - game-desktop
       - sonarcloud
     runs-on: ubuntu-24.04

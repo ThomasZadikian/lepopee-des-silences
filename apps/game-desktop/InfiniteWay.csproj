@@ -12,8 +12,8 @@
     <Compile Include="../../services/catalog/src/Leds.Catalog.Domain/Npcs/CompanionKitSpec.cs" Link="Catalog/CompanionKitSpec.cs"/>
     <Compile Include="../../services/catalog/src/Leds.Catalog.Domain/Npcs/HallStarterRoster.cs" Link="Catalog/HallStarterRoster.cs"/>
     <Compile Include="../../services/game-engine/src/Leds.GameEngine.Infrastructure/Generation/Spatial/SpatialHallProfile.cs" Link="Navigation/SpatialHallProfile.cs"/>
-    <EmbeddedResource Include="../game-client/src/assets/hall-diorama/hall.spatial.1.json" LogicalName="InfiniteWay.HallSpatial.v1"/>
-    <EmbeddedResource Include="../game-client/src/assets/palier/palier.spatial.1.json" LogicalName="InfiniteWay.PalierSpatial.v1"/>
+    <EmbeddedResource Include="../../packages/palace-content/spatial/hall.spatial.1.json" LogicalName="InfiniteWay.HallSpatial.v1"/>
+    <EmbeddedResource Include="../../packages/palace-content/spatial/palier.spatial.1.json" LogicalName="InfiniteWay.PalierSpatial.v1"/>
     <Compile Include="../../services/game-engine/src/Leds.GameEngine.Infrastructure/Persistence/Entities/*.cs" Link="Persistence/Entities/%(Filename)%(Extension)"/>
     <Compile Include="../../services/game-engine/src/Leds.GameEngine.Infrastructure/Persistence/Mappers/*.cs" Link="Persistence/Mappers/%(Filename)%(Extension)"/>
   </ItemGroup>

@@ -33,12 +33,12 @@ Pour compiler, utiliser Godot **4.8 .NET** avec ses modèles d’export et le SD
 | Dossier | Responsabilité |
 | --- | --- |
 | `apps/game-desktop` | Lanceur Godot .NET, écrans, ressources et export Windows |
-| `apps/game-client` | Ancien client conservé comme référence de parité et source de ressources ; non distribué au joueur |
+| `packages/palace-content` | Géométrie commune et sources artistiques conservées hors de l’exécutable |
 | `services/game-engine` | Traversées, règles et simulation de combat |
 | `services/player` | Comptes, sessions, personnages, équipement et progression |
 | `services/catalog` | Définitions et contenu versionné |
 
-Commencer par le [portail documentaire](docs/README.md) et les [règles de travail du dépôt](AGENTS.md). Les déploiements web précédents et les sauvegardes ne sont pas supprimés par ce changement.
+Commencer par le [portail documentaire](docs/README.md) et les [règles de travail du dépôt](AGENTS.md). Le client navigateur est retiré de cette branche. Voir [le retrait du client web](docs/reference/decommission-web.md) pour l’archive, l’inventaire et les données conservées.
 
 ## Licence
 

@@ -17,13 +17,9 @@ Le script de vérification importe les scènes, compile le C# et lance les scén
 
 Le Hall et le Palier ne sont pas raccordés au prologue. Les entraînements et les laboratoires sont distincts du parcours joueur. Les [critères du portage](client-natif-windows.md) distinguent ce qui est livré de la parité restant à atteindre.
 
-### Outils web historiques, hors distribution joueur
+### Données et maintenance des services
 
-Le [lanceur web de développement](../../scripts/dev/start-dev.ps1), les API et leurs tests sont conservés comme références de parité et outils internes. Leur utilisation explicite requiert Docker Desktop, Node.js 24 et le SDK .NET du dépôt. Le navigateur n’est pas un point d’entrée de l’exécutable.
-
-- [Arrêt de la pile locale](../../scripts/dev/stop-dev.ps1) : arrête les processus et les conteneurs sans effacer les volumes.
-- [Réinitialisation de la base de développement](../../scripts/dev/reset-dev-db.ps1) : destructive ; seulement sur demande explicite.
-- Examiner toute divergence de branche avant d’intervenir : pas de reset forcé, de checkout écrasant des changements ni de push forcé.
+Le [client web a été retiré de cette branche](decommission-web.md). Les services, les migrations et les volumes PostgreSQL restent disponibles pour maintenance et récupération. La [réinitialisation de la base de développement](../../scripts/dev/reset-dev-db.ps1) est destructive : ne l’exécuter que pour le périmètre explicitement autorisé.
 
 ## Reproduire les contrôles
 
@@ -35,26 +31,16 @@ dotnet test services/player/Leds.Player.slnx
 dotnet test services/catalog/Leds.Catalog.slnx
 ```
 
-Pour la comparaison avec le client web historique :
-
-```sh
-cd apps/game-client
-npm ci --ignore-scripts
-npm run typecheck
-npm run test:coverage
-npm run build
-```
-
-Leur exécution locale ne remplace pas l’ensemble de la [CI](../../.github/workflows/ci.yml). Le workflow appelle les checks des trois API, des briques partagées, du client historique, de la cohérence EF, du lanceur de développement et du nouveau binaire Windows. Il importe les rapports dans SonarCloud et agrège les résultats sous `build`. [Security](../../.github/workflows/security.yml) est un workflow distinct : tests de dépendances, audit et CodeQL. Ne jamais dire « CI verte » pour une branche ou un SHA dont les checks n’ont pas tourné.
+Leur exécution locale ne remplace pas l’ensemble de la [CI](../../.github/workflows/ci.yml). Le workflow appelle les checks des trois API, des briques partagées, de la cohérence EF et du binaire Windows. Il importe les rapports dans SonarCloud et agrège les résultats sous `build`. [Security](../../.github/workflows/security.yml) est un workflow distinct : tests de dépendances, audit et CodeQL. Ne jamais dire « CI verte » pour une branche ou un SHA dont les checks n’ont pas tourné.
 
 - [.NET](../../scripts/ci/test-dotnet-component.sh) : 80 % minimum **par composant** sur les lignes, branches et méthodes, avec cible interne de 85 % non bloquante. Les rapports sont sous `artifacts/test-results/<composant>` et `artifacts/coverage/<composant>`. Pour reproduire exactement un job, prendre dans [`ci.yml`](../../.github/workflows/ci.yml) ses trois arguments et exécuter `dotnet tool restore` avant le script.
-- [Client](../../apps/game-client/vite.config.ts) : 80 % sur les lignes, branches, fonctions et instructions ; sortie sous `apps/game-client/coverage`. Les métriques Sonar sont distinctes : [le workflow Sonar](../../.github/workflows/_sonarcloud.yml) attend le Quality Gate configuré à distance, dont le seuil n’est pas défini par les seuils locaux. Une analyse non lancée ou un jeton manquant n’est pas un résultat vert.
-- [Hygiène](../../scripts/ci/verify-test-hygiene.sh) : pas de tests concentrés/désactivés (`.only`, `.skip`, `.todo`, `[Fact(Skip=...)]`, etc.) dans les sources des projets, les scénarios Playwright et les tests des scripts de développement. Tester chaque comportement de production ajouté. Si un essai est uniquement temporaire, l’écarter du changement livré ; ne pas élargir une exclusion ou masquer une régression pour faire monter le taux.
+- [Sonar](../../.github/workflows/_sonarcloud.yml) attend le Quality Gate configuré à distance. Une analyse non lancée ou un jeton manquant n’est pas un résultat vert.
+- [Hygiène](../../scripts/ci/verify-test-hygiene.sh) : pas de tests concentrés/désactivés (`.only`, `.skip`, `.todo`, `[Fact(Skip=...)]`, etc.) dans les sources et les tests maintenus. Tester chaque comportement de production ajouté. Si un essai est uniquement temporaire, l’écarter du changement livré ; ne pas élargir une exclusion ou masquer une régression pour faire monter le taux.
 - [Migrations EF](../../.github/workflows/_migration-consistency.yml) : tout changement de modèle doit être accompagné de sa migration et de son snapshot cohérent. Pour le jeu, tester également les cas frontières (chemin bloqué, cible inatteignable, changement de rang, plusieurs ennemis, victoire/défaite). Les changements de rendu se jugent aussi sur une run réelle : test de logique seul ≠ validation visuelle.
 
 ## Comparer deux configurations de talents
 
-Dans le client historique de référence, depuis le Hall, prépare les talents dans le Carnet, puis lance **Île des développeurs** avec la même composition adverse, les mêmes raretés, niveaux et profils. Garde l’équipement identique et n’utilise pas d’action DevTools qui modifie les PV ou les statuts. Joue plusieurs rencontres par configuration, avec un plan d’actions comparable, puis exporte les deux relevés via **Voir les dégâts** au verdict.
+Pour produire de nouveaux relevés dans un checkout de la [révision web historique](decommission-web.md), depuis le Hall, prépare les talents dans le Carnet, puis lance **Île des développeurs** avec la même composition adverse, les mêmes raretés, niveaux et profils. Garde l’équipement identique et n’utilise pas d’action DevTools qui modifie les PV ou les statuts. Joue plusieurs rencontres par configuration, avec un plan d’actions comparable, puis exporte les deux relevés via **Voir les dégâts** au verdict.
 
 ```sh
 node scripts/dev/compare-damage-meters.mjs reference.json variante.json
@@ -72,7 +58,7 @@ Le comparateur indique les totaux d’équipe et par nom de héros, le différen
 
 ## Vérification et distribution
 
-1. [CI](../../.github/workflows/ci.yml) couvre les PR et pushes sur `develop` et `main`. Le binaire Windows autonome rejoint le contrôle agrégé `build`. Les vérifications du client historique, des API, de Sonar et d’EF demeurent en place.
+1. [CI](../../.github/workflows/ci.yml) couvre les PR et pushes sur `develop` et `main`. Le binaire Windows autonome rejoint le contrôle agrégé `build`. Les vérifications des API, de Sonar et d’EF demeurent en place, sans exécuter Vue ni Playwright.
 2. [Windows desktop candidate](../../.github/workflows/release.yml) peut être lancé manuellement ou après un succès de CI sur `develop`. Sur la révision testée, il exécute [la vérification Windows](../../.github/workflows/_native-windows.yml), puis conserve un ZIP et son SHA-256 comme artefact Actions. Cela ne crée ni tag ni release publique.
 3. L’ancien enchaînement automatique Release → Deploy web est retiré de cette configuration. Le workflow natif, qui porte un autre nom, ne publie ni images OCI ni manifeste consommable par Compose, ne lance aucune migration et ne touche aucun déploiement. La configuration et les sauvegardes historiques restent disponibles pour une opération explicitement autorisée.
 

@@ -1,23 +1,23 @@
 # Architecture de référence
 
-**Le tome des silences - Infinite way** est le jeu web. Il est distinct du livre. Les identifiants techniques `Leds.*`, `leds_*`, les chemins de services et l'adresse du dépôt `ThomasZadikian/lepopee-des-silences` ne sont pas un deuxième nom produit : ne pas les renommer par recherche-remplacement.
+**Le tome des silences - Infinite way** est le jeu natif Godot .NET pour Windows. Il est distinct du livre. Les identifiants techniques `Leds.*`, `leds_*`, les chemins de services et l'adresse du dépôt `ThomasZadikian/lepopee-des-silences` ne sont pas un deuxième nom produit : ne pas les renommer par recherche-remplacement.
 
 ## Composants et sources de vérité
 
 | Composant | Autorité | Où commencer |
 | --- | --- | --- |
-| `apps/game-client` | Présentation des menus, cartes peintes d’exploration libre, scène de combat, saisie, animations et restitution des résultats. Vue 3, TypeScript, Pinia/Vue Router et Three.js. Le client ne décide pas qu'une action est valide, ni de ses dégâts. | [Routes Vue](../../apps/game-client/src/app/router/index.ts), [clients HTTP](../../apps/game-client/src/shared/api), [fonctionnalités](../../apps/game-client/src/features), [dépendances](../../apps/game-client/package.json) |
+| `apps/game-desktop` | Présentation native, prologue Camp et Temple, Carnet, sauvegarde locale et ateliers. Aucun serveur n’est nécessaire au prologue. | [Projet Godot](../../apps/game-desktop), [périmètre du portage](client-natif-windows.md), [géométrie et sources graphiques](../../packages/palace-content) |
 | `services/game-engine` | Simulation de la run : navigation spatiale et progression, événements, groupe et inventaire de run, combat et récompenses de run. Stockage EF Core / PostgreSQL : `leds_game_engine`. | [API de run](../../services/game-engine/src/Leds.GameEngine.Api/Controllers/RunsController.cs), [cas d’usage](../../services/game-engine/src/Leds.GameEngine.Application), [DbContext](../../services/game-engine/src/Leds.GameEngine.Infrastructure/Persistence/GameEngineDbContext.cs) |
 | `services/player` | Compte, authentification, sessions, personnages, progression et équipement persistants hors run. Stockage : `leds_player`. | [Compte](../../services/player/src/Leds.Player.Api/Controllers/AccountController.cs), [API joueur](../../services/player/src/Leds.Player.Api/Controllers/PlayersController.cs), [DbContext](../../services/player/src/Leds.Player.Infrastructure/Persistence/PlayerDbContext.cs) |
 | `services/catalog` | Définitions et référentiels publiés : pièces, ennemis, PNJ, compétences, objets et autres règles. Pas de sauvegarde de run ni de fabrication du visuel Three.js. Stockage : `leds_catalog`. | [Contrôleurs](../../services/catalog/src/Leds.Catalog.Api/Controllers), [initialisation et publication](reconstruction-catalogue.md), [validateur](../../services/catalog/src/Leds.Catalog.Infrastructure/Persistence/CatalogIntegrityValidator.cs), [DbContext](../../services/catalog/src/Leds.Catalog.Infrastructure/Persistence/CatalogDbContext.cs) |
 
 Chaque service .NET 10 a une solution `.slnx` et les couches `Api`, `Application`, `Domain`, `Infrastructure`. Placer les règles métier dans le domaine, l'orchestration dans les cas d'usage, la persistance et HTTP sortant dans l’infrastructure, et la traduction HTTP dans les contrôleurs. Les tests unitaires et d’intégration se trouvent sous `services/<service>/tests`. Les échanges entre services utilisent les contrats HTTP, pas des accès SQL interservices. [Briques communes](../../packages/shared-building-blocks) ≠ emplacement des règles métier du jeu.
 
-Dans le Compose de livraison, aucun conteneur RabbitMQ, service indépendant `identity`, `leaderboard`, `audit-gdpr` ou `api-gateway` ne fait partie de la pile. L'entrée web est Caddy dans l'image `game-client`, pas un service `api-gateway`. Les Docker Compose du dépôt décrivent des topologies, pas la preuve d'un environnement déjà déployé.
+Le [Compose de maintenance](../../deploy/compose.yml) conserve les services et leurs volumes, mais ne publie plus d’entrée navigateur. Sa présence ne décrit pas l’état d’un déploiement en service.
 
 ## Frontières HTTP
 
-Les chemins ci-dessous sont **internes aux services**. En local, Vite utilise des URL d'API dédiées. Dans l'image livrée, Caddy retire le préfixe `/game-engine`, `/player` ou `/catalog` avant transmission. Sur le réseau Compose, les API écoutent sur `:8080`; seul le client/proxy publie un port hôte. Voir le [Caddyfile](../../apps/game-client/Caddyfile), le [Dockerfile client](../../apps/game-client/Dockerfile) et le [Compose de livraison](../../deploy/compose.yml).
+Ces contrats HTTP restent dans les services historiques pour l’intégrité du moteur, les vérifications et la récupération des données. Ils ne sont pas appelés par le prologue natif. L’ancien proxy Caddy est archivé dans [la révision web historique](decommission-web.md).
 
 | Besoin | Contrat d’entrée |
 | --- | --- |
@@ -35,8 +35,8 @@ Les chemins ci-dessous sont **internes aux services**. En local, Vite utilise de
 ## Garde-fous de maintenance
 
 - Distinguer une **définition** Catalog, un **état de run** Game Engine et une **progression de compte** Player. Pour chaque changement traversant ces frontières, repérer le producteur, le consommateur, les clés métier et le test qui démontre leur raccordement.
-- À la création d'une action, reproduire la frontière de validation côté serveur et documenter les erreurs ou cas non ciblables ; le masquage d’un bouton ou d’une route Vue n’est pas un contrôle d’accès. L’activation de JWT dans le démarrage des API [Game Engine](../../services/game-engine/src/Leds.GameEngine.Api/Program.cs) et [Player](../../services/player/src/Leds.Player.Api/Program.cs) ne vaut pas contrôle d’autorisation ou de propriété sur tous les contrôleurs. Vérifier ces garanties route par route avant toute exposition.
-- Caddy filtre les routes Player internes et l'en-tête de service entrant ; ne jamais désactiver ce filtre pour un besoin d’UI. Le serveur du jeu et Player configurent séparément la clé de service. Ne jamais copier clés, jetons, secrets de seed ou chaînes d’accès réelles dans les documents ou tests.
+- À la création d'une action, reproduire la frontière de validation côté serveur et documenter les erreurs ou cas non ciblables ; le masquage d’une action d’interface n’est pas un contrôle d’accès. L’activation de JWT dans le démarrage des API [Game Engine](../../services/game-engine/src/Leds.GameEngine.Api/Program.cs) et [Player](../../services/player/src/Leds.Player.Api/Program.cs) ne vaut pas contrôle d’autorisation ou de propriété sur tous les contrôleurs. Vérifier ces garanties route par route avant toute exposition.
+- Les routes Player internes ne doivent pas être exposées publiquement. Le serveur du jeu et Player configurent séparément la clé de service. Ne jamais copier clés, jetons, secrets de seed ou chaînes d’accès réelles dans les documents ou tests.
 - Ne pas maintenir un ancien mode par défaut pour préserver des sauvegardes locales. Cela n’autorise ni une suppression automatique des données, ni une migration mal définie : voir [Vérification et livraison](verification-et-livraison.md).
 
 

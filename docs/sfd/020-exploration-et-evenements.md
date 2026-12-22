@@ -1,5 +1,7 @@
 # Exploration et événements
 
+> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+
 Une nouvelle traversée commence par le recrutement au Camp des fouilles. Au seuil des ruines, le serveur crée la partie dans le Hall en exploration libre. Le moteur crée une salle spatiale sans graphe de déplacement. La reprise utilise la salle et la position enregistrées par le serveur. Le retour au Seuil conserve la partie. Le joueur peut abandonner explicitement pour recommencer.
 
 Les anciennes sauvegardes à nœuds restent stockées, consultables par l’API et abandonnables. Le client explique pourquoi elles ne sont plus jouables. Aucune conversion automatique. Les routes publiques de déplacement par nœud sont retirées. Les identifiants historiques encore utilisés dans les données de combat et d’entraînement ne sont pas des destinations de marche.
@@ -60,7 +62,7 @@ Les essais de combat utilisent une copie de l’équipe, hors progression. Aucun
 
 Démarrer une partie normale, marcher puis revenir sur ses pas. Recharger et contrôler la position. Ouvrir puis fermer le carnet sans lancer de déplacement. Vérifier le refus d’une révision périmée, le verrouillage pendant un combat et la reprise au Palier après le passage du Hall. Vérifier qu’une ancienne URL de déplacement renvoie 404.
 
-Voir [la scène](../../apps/game-client/src/pages/HallSpatialPreviewPage.vue) et [le contrat](../reference/architecture-c-hall.md).
+Voir [la scène](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/pages/HallSpatialPreviewPage.vue) et [le contrat](../reference/architecture-c-hall.md).
 
 ## Lois ambiantes d’une traversée
 

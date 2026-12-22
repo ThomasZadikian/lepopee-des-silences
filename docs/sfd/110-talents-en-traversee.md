@@ -1,5 +1,7 @@
 # 110 · Talents en traversée
 
+> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+
 ## Équipe du Hall et sélection
 
 Une nouvelle traversée normale du Hall démarre avec le Porteur, Mina, Thomas et Mané lorsque les définitions de départ du Hall sont publiées par le lanceur local. Les membres empruntés appartiennent à cette traversée, pas à la collection permanente du compte. Un compagnon permanent du même nom est réutilisé s’il appartient déjà au groupe ; un autre compagnon permanent ne remplace pas un des quatre départs. Les sauvegardes déjà créées ne sont pas recomposées.
@@ -48,4 +50,4 @@ Thomas a trois voies classiques, un talent final au niveau 7 et aucun héroïque
 - [Validation et descriptifs du Carnet](../../services/game-engine/src/Leds.GameEngine.Application/Runs/ChangeRunTalents/HeroTalentTrees.cs)
 - [Autorisation et enregistrement dans la traversée](../../services/game-engine/src/Leds.GameEngine.Application/Runs/ChangeRunTalents/ChangeRunTalentsCommand.cs)
 - [Compétences de Mané](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/ManeTalents.cs) et [compétences de Mina](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/MinaCombatKit.cs)
-- [Contenu de l’Atlas](../../apps/game-client/src/features/runs/components/RunPartyTalents.vue)
+- [Contenu de l’Atlas](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/runs/components/RunPartyTalents.vue)

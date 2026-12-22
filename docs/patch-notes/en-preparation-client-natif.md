@@ -12,3 +12,9 @@
 - Le lanceur de jeu et le pipeline de livraison de cette branche ciblent le ZIP Windows x64. La livraison automatique des images web est retirée de cette branche ; aucune instance existante ni sauvegarde de compte n’est arrêtée ou effacée par ces changements.
 - Le Hall et le Palier, leurs ressources et leurs ateliers restent hors du parcours du prologue. Aucun embranchement ne les raccorde à la sortie du Temple.
 - Les combats d’entraînement sont des ateliers du vrai moteur tactique. La progression du Palais, les techniques et combats scénarisés, les comptes et les sauvegardes historiques web ne sont pas déclarés migrés dans ce jalon.
+
+## Retrait du client web
+
+- Le client Vue, son lanceur, son image de conteneur et ses vérifications navigateur ne font plus partie de cette branche.
+- Géométrie, illustrations, planches et médias réutilisables conservés hors du client web, sans les réintroduire dans le parcours du prologue.
+- Les services, migrations, données de comptes historiques et volumes restent intacts. Un retrait du code n’arrête aucun déploiement.

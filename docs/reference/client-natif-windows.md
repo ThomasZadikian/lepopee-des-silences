@@ -1,6 +1,6 @@
 # Client natif d’Infinite Way pour Windows
 
-L’exécutable Godot .NET Windows x64 est le seul point d’entrée joueur retenu. Les sources web restent présentes comme référence de parité et de production des ressources. Le nouveau processus de livraison ne fabrique pas de client web et n’éteint pas les environnements historiques. Le prologue s’arrête au Temple : pas de raccordement au Hall, pas de nouveau scénario ni d’activation du mode Infinity Way en construction.
+L’exécutable Godot .NET Windows x64 est le seul point d’entrée joueur retenu. Le [client web a été retiré](decommission-web.md) ; l’historique reste la référence de parité et les ressources utiles sont conservées dans le paquet commun. La livraison native n’éteint pas les environnements historiques. Le prologue s’arrête au Temple : pas de raccordement au Hall, pas de nouveau scénario ni d’activation du mode Infinity Way en construction.
 
 ## Contrats à préserver
 
@@ -24,7 +24,7 @@ L’exécutable Godot .NET Windows x64 est le seul point d’entrée joueur rete
 
 ## Projet natif
 
-Le projet sous apps/game-desktop utilise Godot 4.8 .NET, SDK .NET 10 et le moteur de rendu Compatibility. Les domaines GameEngine et Player sont des références projet, pas des copies. Les outils de génération d’assets lisent le client existant ; l’exécutable ne lance ni Node ni un navigateur.
+Le projet sous apps/game-desktop utilise Godot 4.8 .NET, SDK .NET 10 et le moteur de rendu Compatibility. Les domaines GameEngine et Player sont des références projet, pas des copies. Le projet n’a plus de dépendance au client web ; il ne lance ni Node ni navigateur. Les ressources d’origine sont disponibles dans [palace-content](../../packages/palace-content).
 
 Depuis apps/game-desktop, importer le projet en mode headless, compiler InfiniteWay.csproj puis lancer les tests avec le moteur :
 

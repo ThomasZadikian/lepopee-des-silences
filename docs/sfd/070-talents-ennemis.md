@@ -1,5 +1,7 @@
 # SFD-070 · Talents ennemis : traversées et atelier du Mannequin
 
+> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+
 **Périmètre livré :** **Île des développeurs → Configurer un combat d’essai → Mannequin**, lorsque l’atelier de combat de développement est disponible. Cet atelier ne publie pas les arbres du Hall et ne rouvre pas les traversées normales. Les valeurs et noms ci-dessous servent à éprouver le système, pas à équilibrer le Hall.
 
 ## Banc d’équilibrage
@@ -40,4 +42,4 @@ La [référence de génération](../reference/generation-unites.md) décrit le c
 
 Un arbre distinct par définition d’ennemi, avec un moteur commun pour les branches et niveaux. La rareté ne doit pas limiter le talent final. Le [Grand mannequin d’entraînement](080-grand-mannequin.md) est le premier boss d’essai avec un arbre propre : une seule branche, cinq talents, un inné et un final. Les autres boss restent à traiter. Le [Veilleur](090-veilleur-du-hall.md) est le premier profil défini du Hall ; les deux autres restent à définir. Aucun mode de déblocage permanent des talents du Porteur n’est introduit ici.
 
-Sources : [montage Mannequin](../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperEnemyTalentTraining.cs), [tests moteur](../../services/game-engine/tests/Leds.GameEngine.UnitTests/DevTools/DeveloperEnemyTalentTrainingTests.cs), [dossier ennemi](../../apps/game-client/src/features/side-battle/EnemyBattleDossier.vue).
+Sources : [montage Mannequin](../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperEnemyTalentTraining.cs), [tests moteur](../../services/game-engine/tests/Leds.GameEngine.UnitTests/DevTools/DeveloperEnemyTalentTrainingTests.cs), [dossier ennemi](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/side-battle/EnemyBattleDossier.vue).

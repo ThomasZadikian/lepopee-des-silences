@@ -13,10 +13,13 @@ forbidden_patterns=(
 test_source_dirs=(
   services
   packages
-  apps/game-client/src
-  apps/game-client/e2e
-  scripts/dev/tests
+  apps/game-desktop
 )
+
+# Keep auxiliary tooling tests in scope if they are present.
+if [[ -d scripts/dev/tests ]]; then
+  test_source_dirs+=(scripts/dev/tests)
+fi
 
 search_test_sources() {
   local pattern=$1
