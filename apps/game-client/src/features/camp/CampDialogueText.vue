@@ -3,7 +3,7 @@ import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue';
 import {revealDialogueText, useDialogueMotion} from '../dialogue/dialogueReveal';
 import {campDialoguePages} from './campDialoguePages';
 
-const props=defineProps<{text:string}>();
+const props=defineProps<{text:string; line?:number}>();
 const emit=defineEmits<{finish:[]}>();
 const box=ref<HTMLElement>();
 const probe=ref<HTMLElement>();
@@ -51,7 +51,8 @@ function advance(){
   emit('finish');
 }
 
-watch(()=>props.text,()=>{
+watch([()=>props.text,()=>props.line],()=>{
+  pages.value=[];
   index.value=0;
   void nextTick(paginate);
 },{flush:'sync'});

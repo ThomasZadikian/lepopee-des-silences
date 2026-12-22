@@ -3,6 +3,7 @@ import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, triggerRef}
 import {basile, closeViewObjects, companions, southExitBlocks, southExitNearby, southLookout, siblings, hizumi, approach, distance, entrance, height, path, people, ruin, sites, walkable, width, type Point, type Site} from './camp';
 import { createFormation } from './formation';
 import { basileBriefing, cameraReminder, campObjective, campQuestStep, southAdvice, type CampQuestPhase } from './campQuest';
+import {campSpeakerNames, earlyRastreDialogue, hizumiRecruitDialogue} from './campRecruitDialogue';
 import { getSelectedCharacterId } from '../account/selectedCharacter';
 import { getAccessToken } from '../account/authSession';
 import { playerApi } from '../../shared/api/playerApi';
@@ -54,13 +55,21 @@ function announce(text:string, duration=2800){
 }
 const missing=computed(()=>[siblings,hizumi].filter(s=>!group.value.has(s)));
 const waiting=computed(()=>companions.filter(c=>!group.value.has(c.site)));
-const questTarget=computed(()=>phase.value==='recruit' ? missing.value[0] : phase.value==='ruins' ? ruin : basile);
+const questTarget=computed(()=>({explore:basile,hizumi,siblings,report:basile,ruins:ruin})[phase.value]);
 const faceAssets=import.meta.glob<string>('../../assets/hero-portraits/*-face.webp',{eager:true,import:'default'});
 const face=(id:string)=>faceAssets['../../assets/hero-portraits/'+id+'-face.webp'];
 const current = ref<Site>();
-const spokenText=computed(()=>current.value?.id==='basile' && (phase.value==='explore' || phase.value==='recruit')
-  ? basileBriefing(playerName.value)
-  : current.value?.id==='anselme' ? southAdvice[southLine.value] : '');
+const lines=shallowRef<ReturnType<typeof hizumiRecruitDialogue>>([]);
+const lineIndex=ref(0);
+const activeLine=computed(()=>lines.value[lineIndex.value]);
+const hasNextLine=computed(()=>lineIndex.value+1<lines.value.length);
+const campBriefing=ref('');
+const spokenText=computed(()=>activeLine.value?.text ?? (current.value?.id==='basile'
+  ? campBriefing.value
+  : current.value?.id==='anselme' ? southAdvice[southLine.value] : ''));
+const currentSpeaker=computed(()=>activeLine.value && campSpeakerNames[activeLine.value.speaker]);
+const currentPortrait=computed(()=>activeLine.value ? face(activeLine.value.speaker) : current.value && image(current.value.id));
+const dialogueLabel=computed(()=>current.value?.id==='hizumi' ? campSpeakerNames.mane : current.value?.name);
 const hoveredPerson=ref<string>();
 const focusedPerson=ref<string>();
 const contextLabel=computed(()=>{
@@ -103,21 +112,29 @@ async function inspect(site:Site){
   cancel(); keys.clear();
   facing.value=site.id==='ruin'?3:site.id==='nora'?1:4;
   flip.value=false;
-  if(site.id==='siblings' || site.id==='hizumi'){
-    if(phase.value!=='recruit'){
+  if(site.id==='hizumi'){
+    if(phase.value!=='hizumi'){
       if(phase.value==='explore') announce('Parlez au Maître d’œuvre Basile.');
       return;
     }
-    group.value.recruit(site,player.value);
-    triggerRef(group);
-    if(group.value.ready) phase.value=campQuestStep(phase.value,'recruitment-complete');
-    announce(site.id==='siblings'?'Mina et Satyr ont rejoint le groupe':'Hizumi a rejoint le groupe');
-    return;
+    lines.value=hizumiRecruitDialogue(playerName.value);
+  }else if(site.id==='siblings'){
+    if(phase.value==='siblings'){
+      recruit(siblings,'Mina et Satyr ont rejoint le groupe');
+      if(group.value.ready) phase.value=campQuestStep(phase.value,'recruitment-complete');
+      return;
+    }
+    if(phase.value!=='explore' && phase.value!=='hizumi') return;
+    lines.value=earlyRastreDialogue;
   }
   if(site.id==='ruin' && phase.value!=='ruins'){
-    if(phase.value==='recruit') announce('Groupe incomplet · '+missing.value.map(s=>s.name).join(' · '));
+    if(phase.value==='hizumi' || phase.value==='siblings') announce('Groupe incomplet · '+missing.value.map(s=>s.name).join(' · '));
     else announce(phase.value==='explore'?'Parlez au Maître d’œuvre Basile.':campObjective.report);
     return;
+  }
+  if(site.id==='basile'){
+    campBriefing.value=phase.value==='explore' || phase.value==='hizumi' || phase.value==='siblings'
+      ? basileBriefing(playerName.value) : '';
   }
   if(site.id==='anselme'){
     southLine.value=0;
@@ -128,17 +145,26 @@ async function inspect(site:Site){
   await nextTick();
   if(current.value?.id===site.id) modal.value?.showModal();
 }
+function recruit(site:Site, notification:string){
+  group.value.recruit(site,player.value);
+  triggerRef(group);
+  announce(notification);
+}
 function dismiss(){
   const renewCameraHint=current.value?.id==='anselme' && southLine.value===1;
   modal.value?.close(); current.value=undefined;
+  lines.value=[]; lineIndex.value=0;
   if(renewCameraHint) announce(cameraReminder,6500);
 }
 function finishSpeech(){
-  if(current.value?.id==='anselme' && southLine.value===0) advanceSouthDialogue();
-  else {
-    const spokeToBasile=current.value?.id==='basile';
-    dismiss();
-    if(spokeToBasile) phase.value=campQuestStep(phase.value,'basile-finished');
+  if(hasNextLine.value){lineIndex.value++;return;}
+  if(current.value?.id==='anselme' && southLine.value===0){advanceSouthDialogue();return;}
+  const encounter=current.value?.id;
+  dismiss();
+  if(encounter==='basile') phase.value=campQuestStep(phase.value,'basile-finished');
+  if(encounter==='hizumi' && phase.value==='hizumi'){
+    recruit(hizumi,'Hizumi a rejoint le groupe');
+    phase.value=campQuestStep(phase.value,'hizumi-finished');
   }
 }
 function go(to:Point,site?:Site){
@@ -325,18 +351,18 @@ onUnmounted(()=>{
         </div>
       </footer>
     </div>
-    <dialog ref="modal" :class="{'ruins-dialog':current?.id==='ruin','south-dialog':current?.id==='anselme'}" aria-labelledby="name" @cancel.prevent="dismiss" @click.self="dismiss">
+    <dialog ref="modal" :class="{'ruins-dialog':current?.id==='ruin','south-dialog':current?.id==='anselme'}" :aria-label="dialogueLabel" @cancel.prevent="dismiss" @click.self="dismiss">
       <template v-if="current">
-        <img v-if="current.id!=='ruin'" :src="image(current.id)" alt=""/>
+        <img v-if="currentPortrait" :src="currentPortrait" alt=""/>
         <div class="dialog-body">
-          <small>{{current.job}}</small>
-          <h2 id="name">{{current.name}}</h2>
-          <CampDialogueText v-if="spokenText" :text="spokenText" @finish="finishSpeech">
+          <small>{{currentSpeaker ? 'Discussion' : current.job}}</small>
+          <h2 aria-live="polite">{{currentSpeaker ?? current.name}}</h2>
+          <CampDialogueText v-if="spokenText" :line="lineIndex" :text="spokenText" @finish="finishSpeech">
             <template #default="{advance, typing, hasNext, multi, pageNumber, pageCount}">
               <div class="answers answers--speech">
                 <span v-if="multi" class="dialogue-page" aria-label="Page de dialogue">{{pageNumber}} / {{pageCount}}</span>
                 <button type="button" class="speech-advance" @click="advance">
-                  {{typing?'Afficher le texte':hasNext || (current.id==='anselme' && southLine===0)?'Continuer ›':'Fermer'}}
+                  {{typing?'Afficher le texte':hasNext || hasNextLine || (current.id==='anselme' && southLine===0)?'Continuer ›':'Fermer'}}
                 </button>
               </div>
             </template>

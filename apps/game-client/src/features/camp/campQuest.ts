@@ -1,19 +1,21 @@
-export type CampQuestPhase = 'explore' | 'recruit' | 'report' | 'ruins';
-type CampQuestEvent = 'basile-finished' | 'recruitment-complete';
+export type CampQuestPhase = 'explore' | 'hizumi' | 'siblings' | 'report' | 'ruins';
+type CampQuestEvent = 'basile-finished' | 'hizumi-finished' | 'recruitment-complete';
 
 export const campObjective: Record<CampQuestPhase,string> = {
   explore: 'Découvrez la zone',
-  recruit: 'Retrouvez les trois compagnons',
+  hizumi: 'Recrutez Hizumi',
+  siblings: 'Recrutez Satyr et Mina',
   report: 'Retournez voir le Maître d’œuvre Basile',
   ruins: 'Rejoignez les ruines',
 };
 
 export function campQuestStep(phase: CampQuestPhase, event: CampQuestEvent): CampQuestPhase {
   if (event === 'basile-finished') {
-    if (phase === 'explore') return 'recruit';
+    if (phase === 'explore') return 'hizumi';
     if (phase === 'report') return 'ruins';
   }
-  if (phase === 'recruit' && event === 'recruitment-complete') return 'report';
+  if (phase === 'hizumi' && event === 'hizumi-finished') return 'siblings';
+  if (phase === 'siblings' && event === 'recruitment-complete') return 'report';
   return phase;
 }
 

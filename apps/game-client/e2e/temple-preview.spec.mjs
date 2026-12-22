@@ -1,6 +1,6 @@
 import { expect,test } from '@playwright/test';
 import { palaceFixture } from './palaceFixture.mjs';
-import { talkToBasile } from './campQuestFixture.mjs';
+import { recruitHizumi, talkToBasile } from './campQuestFixture.mjs';
 
 test.use({reducedMotion:'reduce'});
 
@@ -16,8 +16,7 @@ test('le camp mène au temple de démo sans écrire dans une partie',async ({pag
   const camp=page.getByRole('region',{name:'Camp des fouilles'});
   await expect(camp.locator('.stage')).toHaveAttribute('data-view','wide');
   await talkToBasile(camp,true);
-  await camp.getByRole('button',{name:'Rejoindre Hizumi Mastore',exact:true}).click();
-  await expect(camp.locator('output')).toHaveText('2 / 4',{timeout:45000});
+  await recruitHizumi(camp);
   const notification=camp.getByText('Hizumi a rejoint le groupe',{exact:true});
   await expect(notification).toBeVisible();
   const toast=await notification.boundingBox();

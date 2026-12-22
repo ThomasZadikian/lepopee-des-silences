@@ -3,13 +3,16 @@ import {campObjective, campQuestStep, basileBriefing} from './campQuest';
 import {approach, entrance, path, people, southExitBlocks, southExitNearby, walkable} from './camp';
 
 describe('le fil de la mission au Camp',()=>{
-  it('explore, recrute puis repasse par Basile avant les ruines',()=>{
+  it('impose Basile, puis Hizumi, puis la fratrie avant le retour à Basile',()=>{
     expect(campObjective.explore).toBe('Découvrez la zone');
-    expect(campQuestStep('explore','recruitment-complete')).toBe('explore');
-    const recruit=campQuestStep('explore','basile-finished');
-    expect(campObjective[recruit]).toBe('Retrouvez les trois compagnons');
-    expect(campQuestStep(recruit,'basile-finished')).toBe(recruit);
-    const report=campQuestStep(recruit,'recruitment-complete');
+    expect(campQuestStep('explore','hizumi-finished')).toBe('explore');
+    const hizumi=campQuestStep('explore','basile-finished');
+    expect(campObjective[hizumi]).toBe('Recrutez Hizumi');
+    expect(campQuestStep(hizumi,'recruitment-complete')).toBe(hizumi);
+    const siblings=campQuestStep(hizumi,'hizumi-finished');
+    expect(campObjective[siblings]).toBe('Recrutez Satyr et Mina');
+    expect(campQuestStep(siblings,'hizumi-finished')).toBe(siblings);
+    const report=campQuestStep(siblings,'recruitment-complete');
     expect(campObjective[report]).toBe('Retournez voir le Maître d’œuvre Basile');
     expect(campQuestStep(report,'basile-finished')).toBe('ruins');
     expect(campQuestStep('ruins','basile-finished')).toBe('ruins');

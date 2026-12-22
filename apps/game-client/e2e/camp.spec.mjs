@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import { palaceFixture } from './palaceFixture.mjs';
 import { finishCampSpeech, talkToBasile } from './campQuestFixture.mjs';
 
-test('recrutement libre, fratrie inséparable et confirmation du seuil', async ({page}) => {
-  test.setTimeout(160000);
+test('Hizumi avant la fratrie, dialogues sans recrutement prématuré et confirmation du seuil', async ({page}) => {
+  test.setTimeout(210000);
   await page.emulateMedia({reducedMotion:'reduce'});
   const f = await palaceFixture(page, { noWebGL:true });
   await page.route(/\/api\/v2\/traversal-availability$/, route => route.fulfill({ json:{ enabled:true } }));
@@ -72,12 +72,56 @@ test('recrutement libre, fratrie inséparable et confirmation du seuil', async (
   await notes.getByRole('button').click();
   await expect(briefing.locator('.camp-dialogue-text')).toHaveAttribute('data-page','1');
   await finishCampSpeech(briefing);
-  await expect(notes).toContainText('Retrouvez les trois compagnons');
+  await expect(notes).toContainText('Recrutez Hizumi');
   await camp.locator('.ruins').click();
   await expect(camp.locator('.notice')).toContainText('Groupe incomplet', {timeout:45000});
   await expect(camp.locator('dialog[open]')).toHaveCount(0);
-  await camp.getByRole('button',{name:'Rejoindre Hizumi Mastore',exact:true}).click();
-  await expect(camp.locator('output')).toHaveText('2 / 4',{timeout:45000});
+  const fratrie=camp.getByRole('button',{name:'Rejoindre Mina Rastre',exact:true});
+  await fratrie.click();
+  const early=camp.getByRole('dialog',{name:'Mina et Satyr'});
+  await expect(early.getByRole('heading')).toHaveText('Mina Rastre',{timeout:45000});
+  await expect(early.locator('.spoken')).toContainText('pourquoi une telle expédition');
+  await early.locator('.speech-advance').click();
+  await expect(early.getByRole('heading')).toHaveText('Satyr Rastre');
+  await expect(early.locator('.spoken')).toContainText('membre du Conseil');
+  await finishCampSpeech(early);
+  await expect(camp.locator('output')).toHaveText('1 / 4');
+  await expect(notes).toContainText('Recrutez Hizumi');
+  await notes.getByRole('button').click();
+  const hizumi=camp.getByRole('dialog',{name:'Hizumi Mastore'});
+  const advance=hizumi.locator('.speech-advance');
+  await expect(hizumi.locator('.spoken')).toContainText('Bonjour… Hizumi',{timeout:45000});
+  await advance.click();
+  await expect(hizumi.getByRole('heading')).toHaveText('Hizumi Mastore');
+  await page.keyboard.press('Escape');
+  await expect(hizumi).not.toBeVisible();
+  await expect(camp.locator('output')).toHaveText('1 / 4');
+  await expect(notes).toContainText('Recrutez Hizumi');
+  await notes.getByRole('button').click();
+  await expect(hizumi.locator('.spoken')).toContainText('Bonjour… Hizumi');
+  let lines=0;
+  let mentionsName=0;
+  for(let i=0;i<32;i++){
+    const line=hizumi.locator('.camp-dialogue-text');
+    const pageNumber=+(await line.getAttribute('data-page'));
+    const pageText=await hizumi.locator('.spoken').textContent();
+    if(pageNumber===1) lines++;
+    if(pageText.includes('Alix')) mentionsName++;
+    await expect(notes).toContainText('Recrutez Hizumi');
+    await expect(camp.locator('output')).toHaveText('1 / 4');
+    if(pageText.includes('hâtons-nous')){
+      await expect(advance).toHaveText('Fermer');
+      await advance.click();
+      break;
+    }
+    await advance.click();
+  }
+  expect(lines).toBe(10);
+  expect(mentionsName).toBe(2);
+  await expect(hizumi).not.toBeVisible();
+  await expect(camp.locator('output')).toHaveText('2 / 4');
+  await expect(notes).toContainText('Recrutez Satyr et Mina');
+  await expect(camp.locator('.notice')).toContainText('Hizumi a rejoint le groupe');
   await camp.getByRole('button',{name:'Rejoindre Satyr Rastre',exact:true}).click();
   await expect(camp.locator('output')).toHaveText('4 / 4',{timeout:45000});
   await expect(camp.locator('.hero.recruit')).toHaveCount(0);

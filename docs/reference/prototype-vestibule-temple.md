@@ -4,9 +4,9 @@
 
 ## Lancer l’exemple
 
-Avec une incarnation sélectionnée : Découvrir Le Palais → Nouvelle traversée → rencontrer le Maître d’œuvre Basile au Camp des fouilles → recruter Mina, Satyr et Hizumi → faire le point avec Basile → rejoindre les ruines → **Entrer dans le temple**. Le prologue suit ce chemin par défaut, sans drapeau. Dans le temple, cliquer au sol ou sur les deux éléments interactifs. La carte s’affiche entière en arrivant au camp et au temple ; **V** ou le bouton de caméra permet de passer en suivi rapproché et de revenir à la vue d’ensemble. **E** interagit à proximité, **Échap** ferme le panneau ou arrête la marche.
+Avec une incarnation sélectionnée : Découvrir Le Palais → Nouvelle traversée → rencontrer le Maître d’œuvre Basile au Camp des fouilles → recruter Hizumi, puis Satyr et Mina → faire le point avec Basile → rejoindre les ruines → **Entrer dans le temple**. Le prologue suit ce chemin par défaut, sans drapeau. Dans le temple, cliquer au sol ou sur les deux éléments interactifs. La carte s’affiche entière en arrivant au camp et au temple ; **V** ou le bouton de caméra permet de passer en suivi rapproché et de revenir à la vue d’ensemble. **E** interagit à proximité, **Échap** ferme le panneau ou arrête la marche.
 
-Le panneau « Quête principale » suit la progression locale. Les échanges avec Basile ne font avancer l’objectif qu’après validation de la dernière page, ou fermeture explicite du panneau de retour. Échap ou un clic à l’extérieur ferme sans valider l’étape. À la sortie sud, Anselme bloque le passage, montre les notes et explique le suivi rapproché.
+Le panneau « Quête principale » suit la progression locale. Hizumi rejoint le groupe seulement après la validation de sa dernière réplique. Si le joueur consulte la fratrie avant son recrutement, Mina et Satyr réagissent sans entrer dans le groupe. Les échanges avec Basile ne font avancer l’objectif qu’après validation de la dernière page, ou fermeture explicite du panneau de retour. Échap ou un clic à l’extérieur ferme sans valider l’étape. À la sortie sud, Anselme bloque le passage, montre les notes et explique le suivi rapproché.
 
 Au camp, deux cristaux dorés au sol ne se révèlent qu’en suivi rapproché. Ce sont des repères visuels : ils n’affectent ni le déplacement, ni l’inventaire, ni la sauvegarde.
 
