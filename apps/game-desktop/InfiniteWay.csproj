@@ -1,0 +1,21 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <NuGetAudit>false</NuGetAudit>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../services/game-engine/src/Leds.GameEngine.Domain/Leds.GameEngine.Domain.csproj"/>
+    <ProjectReference Include="../../services/player/src/Leds.Player.Domain/Leds.Player.Domain.csproj"/>
+    <Compile Include="../../services/catalog/src/Leds.Catalog.Domain/Npcs/CompanionKitSpec.cs" Link="Catalog/CompanionKitSpec.cs"/>
+    <Compile Include="../../services/catalog/src/Leds.Catalog.Domain/Npcs/HallStarterRoster.cs" Link="Catalog/HallStarterRoster.cs"/>
+    <Compile Include="../../services/game-engine/src/Leds.GameEngine.Infrastructure/Generation/Spatial/SpatialHallProfile.cs" Link="Navigation/SpatialHallProfile.cs"/>
+    <EmbeddedResource Include="../../packages/palace-content/spatial/hall.spatial.1.json" LogicalName="InfiniteWay.HallSpatial.v1"/>
+    <EmbeddedResource Include="../../packages/palace-content/spatial/palier.spatial.1.json" LogicalName="InfiniteWay.PalierSpatial.v1"/>
+    <Compile Include="../../services/game-engine/src/Leds.GameEngine.Infrastructure/Persistence/Entities/*.cs" Link="Persistence/Entities/%(Filename)%(Extension)"/>
+    <Compile Include="../../services/game-engine/src/Leds.GameEngine.Infrastructure/Persistence/Mappers/*.cs" Link="Persistence/Mappers/%(Filename)%(Extension)"/>
+  </ItemGroup>
+  <Import Project="CombatTrainingSources.props"/>
+</Project>

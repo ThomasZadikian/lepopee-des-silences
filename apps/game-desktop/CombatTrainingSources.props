@@ -1,0 +1,54 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Dtos/BattleSkillDescriptions.cs" Link="Combat/Canonical/BattleSkillDescriptions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/EnemyTurns/Bossing/BossActionDecision.cs" Link="Combat/Canonical/BossActionDecision.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/EnemyTurns/Bossing/BossDecisionContext.cs" Link="Combat/Canonical/BossDecisionContext.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/EncounterDrafts/CampaignEnemyProfiles.cs" Link="Combat/Canonical/CampaignEnemyProfiles.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Catalog/CatalogSkillDefinition.cs" Link="Combat/Canonical/CatalogSkillDefinition.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Runs/TacticalCombat/CombatDamageRecorder.cs" Link="Combat/Canonical/CombatDamageRecorder.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatHealingMath.cs" Link="Combat/Canonical/CombatHealingMath.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Actions/CombatLogEntryDto.cs" Link="Combat/Canonical/CombatLogEntryDto.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolution.cs" Link="Combat/Canonical/CombatSkillEffectResolution.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.BasicAttack.cs" Link="Combat/Canonical/CombatSkillEffectResolver.BasicAttack.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.Flurry.cs" Link="Combat/Canonical/CombatSkillEffectResolver.Flurry.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.HallButler.cs" Link="Combat/Canonical/CombatSkillEffectResolver.HallButler.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.HallPlateau.cs" Link="Combat/Canonical/CombatSkillEffectResolver.HallPlateau.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.HallSentinel.cs" Link="Combat/Canonical/CombatSkillEffectResolver.HallSentinel.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.HallWatcher.cs" Link="Combat/Canonical/CombatSkillEffectResolver.HallWatcher.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.Mane.cs" Link="Combat/Canonical/CombatSkillEffectResolver.Mane.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.Mina.cs" Link="Combat/Canonical/CombatSkillEffectResolver.Mina.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.Thomas.cs" Link="Combat/Canonical/CombatSkillEffectResolver.Thomas.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.TrainingBoss.cs" Link="Combat/Canonical/CombatSkillEffectResolver.TrainingBoss.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.cs" Link="Combat/Canonical/CombatSkillEffectResolver.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Dtos/CombatStatusPresentation.cs" Link="Combat/Canonical/CombatStatusPresentation.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Dtos/CombatUsableItemDto.cs" Link="Combat/Canonical/CombatUsableItemDto.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Dtos/CombatantRuntimeDto.cs" Link="Combat/Canonical/CombatantRuntimeDto.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Dtos/CombatantSkillRuntimeDto.cs" Link="Combat/Canonical/CombatantSkillRuntimeDto.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Dtos/CombatantStatusEffectDto.cs" Link="Combat/Canonical/CombatantStatusEffectDto.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperBossTraining.cs" Link="Combat/Canonical/DeveloperBossTraining.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperCombatTraining.cs" Link="Combat/Canonical/DeveloperCombatTraining.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperEnemyTalentTraining.cs" Link="Combat/Canonical/DeveloperEnemyTalentTraining.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperPlateauTraining.cs" Link="Combat/Canonical/DeveloperPlateauTraining.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperSentinelTraining.cs" Link="Combat/Canonical/DeveloperSentinelTraining.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperTrainingSetup.cs" Link="Combat/Canonical/DeveloperTrainingSetup.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Typing/EmotionalTypeProfileProvider.cs" Link="Combat/Canonical/EmotionalTypeProfileProvider.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/EnemyTurns/Bossing/IBossBehavior.cs" Link="Combat/Canonical/IBossBehavior.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../packages/shared-building-blocks/src/Leds.SharedBuildingBlocks/Time/IClock.cs" Link="Combat/Canonical/IClock.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/ICombatSkillEffectResolver.cs" Link="Combat/Canonical/ICombatSkillEffectResolver.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Typing/ICombatantTypeProfileProvider.cs" Link="Combat/Canonical/ICombatantTypeProfileProvider.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Runs/PalaceHeroNames.cs" Link="Combat/Canonical/PalaceHeroNames.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Players/Ports/PlayerRunSnapshot.cs" Link="Combat/Canonical/PlayerRunSnapshot.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Runs/TacticalCombat/SideBattleTurn.cs" Link="Combat/Canonical/SideBattleTurn.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Tactical/TacticalActionVisual.cs" Link="Combat/Canonical/TacticalActionVisual.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Runs/TacticalCombat/TacticalChargeRules.cs" Link="Combat/Canonical/TacticalChargeRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Dtos/TacticalCombatEventDto.cs" Link="Combat/Canonical/TacticalCombatEventDto.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Dtos/TacticalCombatRuntimeDto.cs" Link="Combat/Canonical/TacticalCombatRuntimeDto.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Tactical/TacticalEnemyTurnDriver.HallPlateau.cs" Link="Combat/Canonical/TacticalEnemyTurnDriver.HallPlateau.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Tactical/TacticalEnemyTurnDriver.Himlit.cs" Link="Combat/Canonical/TacticalEnemyTurnDriver.Himlit.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Tactical/TacticalEnemyTurnDriver.cs" Link="Combat/Canonical/TacticalEnemyTurnDriver.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Tactical/TacticalEquipmentAbilityCatalog.cs" Link="Combat/Canonical/TacticalEquipmentAbilityCatalog.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Runs/TacticalCombat/TacticalImpactRecorder.cs" Link="Combat/Canonical/TacticalImpactRecorder.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Dtos/TacticalTargetPreviewDto.cs" Link="Combat/Canonical/TacticalTargetPreviewDto.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/EnemyTurns/Ai/ThreatTuning.cs" Link="Combat/Canonical/ThreatTuning.cs" />
+  </ItemGroup>
+</Project>

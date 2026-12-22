@@ -1,5 +1,7 @@
 # SFD-010 · Joueur, session et traversée
 
+> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+
 > **État de la branche :** le lanceur local publie la boucle du Hall et ouvre les traversées normales. Avec le Catalogue vide en configuration brouillon, elles restent suspendues. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
 
 **Périmètre :** parcours Web PC de la connexion à la reprise d’une traversée dans *Le tome des silences - Infinite way*.
@@ -24,7 +26,7 @@ Une traversée normale commence dans le Hall en exploration libre. Le moteur cr�
 
 Les anciennes sauvegardes à nœuds restent stockées, consultables par l’API et abandonnables. Le client explique pourquoi elles ne sont plus jouables. Aucune conversion automatique. Les routes publiques de déplacement par nœud sont retirées. Les identifiants historiques encore utilisés dans les données de combat et d’entraînement ne sont pas des destinations de marche.
 
-Une fois la **nouvelle traversée normale** créée par le moteur, le Seuil joue **L’Ouverture du Palais** (V3, 1080p à 60 images/s, 13,95 s hors dialogue), y compris après confirmation de l’abandon d’une ancienne traversée. Une reprise, un rechargement, l’Île des développeurs ou une création refusée ne déclenchent pas le film. Sa fin naturelle, **Passer l’introduction** ou Échap ouvrent la salle d’entrée ; l’annonce de loi et météo ne se montre qu’ensuite. À 6,45 s, sur l’écran des quatre portraits, la vidéo se met en pause pour un échange de test `PLACEHOLDER` entre les quatre protagonistes, puis reprend à la même image. La première réplique n’affiche aucun rappel ; les suivantes montrent seulement la réplique précédente. Si le média est indisponible, l’échange reste lisible sur fond fixe. Échap permet toujours de passer la scène, dialogue compris. Sans animations ou avec une préférence de mouvements réduits, le Seuil ouvre directement la traversée. Le [passage entre deux salles](020-exploration-et-evenements.md) reste une vidéo distincte.
+Le parcours **Découvrir le Palais** ouvre le Camp des fouilles : [L’Ouverture du Palais V3](https://github.com/ThomasZadikian/lepopee-des-silences/blob/0014fb9566075d6034e4b19cbb01e99317d62489/apps/game-client/src/assets/cinematics/palace-opening.mp4) est une référence de production historique, pas un film lancé par le Seuil. Le [passage entre deux salles](020-exploration-et-evenements.md) reste une vidéo distincte, utilisée notamment après le duel de Him’Lit.
 
 ## Accès de développement
 
@@ -50,9 +52,9 @@ Démarrer une partie normale, marcher puis revenir sur ses pas. Recharger et con
 
 ## Sources de vérité
 
-- [Navigation et garde de session](../../apps/game-client/src/app/router/index.ts), [session](../../apps/game-client/src/features/account/authSession.ts), [choix du personnage](../../apps/game-client/src/pages/CharacterSelectionPage.vue), [Seuil](../../apps/game-client/src/pages/ThresholdPage.vue).
+- [Navigation et garde de session](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/app/router/index.ts), [session](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/account/authSession.ts), [choix du personnage](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/pages/CharacterSelectionPage.vue), [Seuil](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/pages/ThresholdPage.vue).
 - [Commandes de traversée](../../services/game-engine/src/Leds.GameEngine.Api/Controllers/RunsController.cs), [agrégat Run](../../services/game-engine/src/Leds.GameEngine.Domain/Runs/Run.cs), [lecture du profil de départ](../../services/player/src/Leds.Player.Application/Players/GetPlayerRunSnapshotQueryHandler.cs).
-- [Test de garde d’accès](../../apps/game-client/src/app/router/authRoutes.test.ts), [contrôles de traversée](../../apps/game-client/src/pages/RunPage.controls.test.ts), [SFD-050 · Carnet](050-interface.md).
+- [Test de garde d’accès](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/app/router/authRoutes.test.ts), [contrôles de traversée](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/pages/RunPage.controls.test.ts), [SFD-050 · Carnet](050-interface.md).
 
 ## Préparer une nouvelle traversée au Portail
 

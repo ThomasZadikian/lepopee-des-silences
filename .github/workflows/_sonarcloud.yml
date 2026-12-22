@@ -25,13 +25,6 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Setup Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: 24.19.0
-          cache: npm
-          cache-dependency-path: apps/game-client/package-lock.json
-
       - name: Restore pinned .NET tools
         run: dotnet tool restore
 
@@ -39,10 +32,6 @@ jobs:
         run: |
           dotnet restore services/game-engine/Leds.GameEngine.slnx
           dotnet restore services/player/Leds.Player.slnx
-
-      - name: Restore frontend dependencies for semantic analysis
-        working-directory: apps/game-client
-        run: npm ci --ignore-scripts
 
       - name: Download Game Engine reports
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -68,11 +57,11 @@ jobs:
           name: quality-shared-building-blocks
           path: sonar-artifacts/shared-building-blocks
 
-      - name: Download frontend reports
+      - name: Download launcher script coverage
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: quality-game-client
-          path: sonar-artifacts/game-client
+          name: quality-native-powershell
+          path: sonar-artifacts/native-powershell
 
       - name: Begin SonarCloud analysis
         env:
@@ -95,9 +84,9 @@ jobs:
               /d:sonar.qualitygate.timeout="300" \
               /d:sonar.cs.vstest.reportsPaths="sonar-artifacts/**/*.trx" \
               /d:sonar.cs.opencover.reportsPaths="sonar-artifacts/**/coverage.opencover.xml" \
-              /d:sonar.javascript.lcov.reportPaths="sonar-artifacts/game-client/coverage/lcov.info" \
-              /d:sonar.exclusions="**/Migrations/**,**/obj/**,**/bin/**,**/dist/**,**/coverage/**,**/artifacts/**,**/sonar-artifacts/**,apps/game-client/src/**/*.test.ts,apps/game-client/src/**/testFixtures.ts,apps/game-client/src/tests/**" \
-              /d:sonar.coverage.exclusions="**/Migrations/**,**/*.Designer.cs,apps/game-client/src/**/*.d.ts,apps/game-client/src/**/*.test.ts,apps/game-client/src/**/testFixtures.ts,apps/game-client/src/tests/**,apps/game-client/src/main.ts,apps/game-client/src/features/combat/components/TacticalCombatScene.vue,apps/game-client/src/features/palace-map/composables/sorts.ts,apps/game-client/src/pages/RunPage.vue" \
+              /d:sonar.coverageReportPaths="sonar-artifacts/native-powershell/native-launcher-sonar.xml" \
+              /d:sonar.exclusions="**/Migrations/**,**/obj/**,**/bin/**,**/dist/**,**/coverage/**,**/artifacts/**,**/sonar-artifacts/**" \
+              /d:sonar.coverage.exclusions="**/Migrations/**,**/*.Designer.cs,**/tests/*.Tests.ps1" \
               "$@"
           }
 

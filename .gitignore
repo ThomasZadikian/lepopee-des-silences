@@ -57,8 +57,6 @@ artifacts/
 TestResults/
 test-results/
 playwright-report/
-apps/game-client/test-results/
-apps/game-client/playwright-report/
 *.trx
 *.coverage
 *.coveragexml

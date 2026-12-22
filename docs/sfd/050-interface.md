@@ -1,5 +1,7 @@
 # SFD-050 · Menus et Carnet du Pèlerin
 
+> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+
 ## Nocturne IV
 
 Le décor reste visible en exploration. Les portraits, la pièce, son humeur, l’objectif et l’action contextuelle occupent les bords. Réutiliser les icônes, cadres, masques et variables de src/ui/nocturne. Garder les libellés accessibles indépendamment de la couleur et de l’ornement.
@@ -58,13 +60,13 @@ Observer présente les repères de la salle. Le carnet rassemble groupe, équipe
 
 - **Historique** relit les répliques déjà présentées et les réponses effectivement choisies, avec le nom, le portrait et l’expression disponibles, dans l’ordre et par scène. Il est accessible en exploration et dans les cinématiques qui le proposent. Les répliques de combat restent dans le relevé de la traversée, mais aucun bouton Historique n’est affiché dans l’arène. En cinématique, la vidéo reste en pause jusqu’à la fin de l’échange. Les répliques sautées ne sont pas ajoutées. L’historique est propre à la traversée et à la session de cet onglet : il survit au rechargement, sans être synchronisé avec le compte.
 
-Sources : [composant partagé](../../apps/game-client/src/features/dialogue/PalaceDialogue.vue), [sélection des portraits](../../apps/game-client/src/features/dialogue/palaceDialogue.ts), [repères et textes de test](../../apps/game-client/src/features/runs/components/cinematicDialogue.ts).
+Sources : [composant partagé](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/dialogue/PalaceDialogue.vue), [sélection des portraits](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/dialogue/palaceDialogue.ts), [repères et textes de test](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/runs/components/cinematicDialogue.ts).
 
 ## Vérification fonctionnelle
 
 Démarrer une partie normale, marcher puis revenir sur ses pas. Recharger et contrôler la position. Ouvrir puis fermer le carnet sans lancer de déplacement. Vérifier le refus d’une révision périmée, le verrouillage pendant un combat et la reprise au Palier après le passage du Hall. Vérifier qu’une ancienne URL de déplacement renvoie 404.
 
-Voir [le carnet](../../apps/game-client/src/ui/nocturne/SpatialCarnet.vue) et [la scène](../../apps/game-client/src/pages/HallSpatialPreviewPage.vue).
+Voir [le carnet](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/ui/nocturne/SpatialCarnet.vue) et [la scène](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/pages/HallSpatialPreviewPage.vue).
 
 ## Exploration libre et lavis Nocturne
 
@@ -76,8 +78,8 @@ Les lavis utilisent le fichier vectoriel partagé `lavis.svg`. Le milieu dense p
 
 ## Carnet en double page
 
-L’accueil, le Camp et le Temple ouvrent le [Carnet des explorateurs](../../apps/game-client/src/features/camp/ExplorerNotebook.vue) sur les statistiques du profil. Le feuillet de gauche porte le sélecteur et la silhouette du personnage. Celui de droite donne ses réserves maximales, ses caractéristiques et leurs explications. Équipe rassemble les personnages du profil. Équipement affiche leurs objets équipés en lecture seule. La sélection est locale, sans recrutement, modification de sauvegarde ou consultation d’une traversée précédente. Le bouton Menu reste indépendant.
+L’accueil, le Camp et le Temple ouvrent le [Carnet des explorateurs](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/camp/ExplorerNotebook.vue) sur les statistiques du profil. Le feuillet de gauche porte le sélecteur et la silhouette du personnage. Celui de droite donne ses réserves maximales, ses caractéristiques et leurs explications. Équipe rassemble les personnages du profil. Équipement affiche leurs objets équipés en lecture seule. La sélection est locale, sans recrutement, modification de sauvegarde ou consultation d’une traversée précédente. Le bouton Menu reste indépendant.
 
-Dans le Palais, [le Carnet de la traversée](../../apps/game-client/src/ui/nocturne/SpatialCarnet.vue) conserve ses neuf chapitres, les ressources courantes, les changements d’équipement et les brouillons de talents. Les deux carnets partagent [la reliure](../../apps/game-client/src/ui/nocturne/TomeDialog.vue) et [le papier](../../apps/game-client/src/ui/nocturne/folio.css). Les flèches dans la navigation changent de chapitre. Échap ou la croix referme le livre puis rend le focus au bouton d’origine.
+Dans le Palais, [le Carnet de la traversée](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/ui/nocturne/SpatialCarnet.vue) conserve ses neuf chapitres, les ressources courantes, les changements d’équipement et les brouillons de talents. Les deux carnets partagent [la reliure](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/ui/nocturne/TomeDialog.vue) et [le papier](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/ui/nocturne/folio.css). Les flèches dans la navigation changent de chapitre. Échap ou la croix referme le livre puis rend le focus au bouton d’origine.
 
 La couverture pivote autour du pli central. Le changement de chapitre tourne un feuillet dans le sens de navigation. Un nouveau geste remplace l’animation en cours. Les deux faces peintes sont décoratives et ne dupliquent aucun formulaire. Les effets respectent la réduction des mouvements du navigateur et la désactivation des animations dans le jeu. Aucun calcul de caméra, de déplacement ou de texture de la carte ne dépend du feuilletage.

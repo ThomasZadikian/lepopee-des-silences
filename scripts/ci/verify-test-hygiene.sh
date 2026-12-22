@@ -10,19 +10,30 @@ forbidden_patterns=(
   '#if[[:space:]]+DISABLE_TEST'
 )
 
+test_source_dirs=(
+  services
+  packages
+  apps/game-desktop
+)
+
+# Keep auxiliary tooling tests in scope if they are present.
+if [[ -d scripts/dev/tests ]]; then
+  test_source_dirs+=(scripts/dev/tests)
+fi
+
 search_test_sources() {
   local pattern=$1
 
   if command -v rg >/dev/null 2>&1; then
-    rg --line-number --glob '*.{cs,ts,tsx,js,jsx}' "$pattern" \
-      services packages apps/game-client/src
+    rg --line-number --glob '*.{cs,ts,tsx,mts,cts,js,jsx,mjs,cjs}' "$pattern" \
+      "${test_source_dirs[@]}"
     return
   fi
 
   grep --recursive --line-number --extended-regexp \
-    --include='*.cs' --include='*.ts' --include='*.tsx' \
-    --include='*.js' --include='*.jsx' \
-    "$pattern" services packages apps/game-client/src
+    --include='*.cs' --include='*.ts' --include='*.tsx' --include='*.mts' --include='*.cts' \
+    --include='*.js' --include='*.jsx' --include='*.mjs' --include='*.cjs' \
+    "$pattern" "${test_source_dirs[@]}"
 }
 
 status=0

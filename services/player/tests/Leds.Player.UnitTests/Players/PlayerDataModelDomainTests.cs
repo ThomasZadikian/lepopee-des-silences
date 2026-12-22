@@ -43,12 +43,4 @@ public sealed class PlayerDataModelDomainTests
 
         act.Should().Throw<DomainException>().WithMessage("*Unlock key*");
     }
-
-    [Fact]
-    public void PlayerRunStatistic_Create_ShouldRejectEmptyRunId()
-    {
-        var act = () => PlayerRunStatistic.Create(Guid.Empty, "seed", 1, "Completed", "gen");
-
-        act.Should().Throw<DomainException>().WithMessage("*Run id*");
-    }
 }

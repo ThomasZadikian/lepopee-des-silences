@@ -13,20 +13,6 @@ updates:
         patterns:
           - '*'
 
-  - package-ecosystem: npm
-    directory: /apps/game-client
-    target-branch: develop
-    schedule:
-      interval: weekly
-      day: monday
-      time: '05:27'
-      timezone: Europe/Paris
-    groups:
-      frontend-minor-patch:
-        update-types:
-          - minor
-          - patch
-
   - package-ecosystem: nuget
     directory: /services/game-engine
     target-branch: develop
@@ -108,13 +94,4 @@ updates:
       interval: weekly
       day: tuesday
       time: '05:37'
-      timezone: Europe/Paris
-
-  - package-ecosystem: docker
-    directory: /apps/game-client
-    target-branch: develop
-    schedule:
-      interval: weekly
-      day: tuesday
-      time: '05:47'
       timezone: Europe/Paris

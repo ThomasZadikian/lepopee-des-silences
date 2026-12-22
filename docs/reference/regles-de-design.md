@@ -1,5 +1,7 @@
 # Règles de design du jeu
 
+> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+
 Ce guide complète les SFD du jeu **Le tome des silences - Infinite way**. Il distingue le langage à préserver des extensions encore à concevoir. Rien ici ne transforme une proposition en fonctionnalité existante.
 
 La [charte du Gothique des Veilles](gothique-des-veilles.md) encadre les artworks et le rendu en jeu. Les références techniques par support restent applicables.
@@ -17,7 +19,7 @@ Source : [SFD exploration](../sfd/020-exploration-et-evenements.md) et [guide de
 
 La référence d’exploration est le [tableau peint des Veilles](gothique-des-veilles.md#exploration--les-tableaux-peints-des-veilles) : vue oblique fixe, suivi rapproché et vue d’ensemble. Le décor fixe est peint ; les portes, personnages et éléments qui changent sont des couches indépendantes. Le Hall garde pierre claire, tapis bordeaux et lumière chaude ; le Palier garde son marbre sombre et son axe vers le Tome. Un cadre ou un HUD ne doit pas déplacer un seuil ou son point d’approche.
 
-L’exploration et le combat partagent l’identité visuelle du lieu, mais pas leur composition : chaque arène garde son fond et son espace de jeu propres. Les transitions montées, dont [le passage de porte](../../apps/game-client/src/assets/cinematics/room-passage.mp4) et [L’Ouverture du Palais](../../apps/game-client/src/assets/cinematics/palace-opening.mp4), sont distinctes de la carte. Ne pas déduire une règle ou un état persistant d’un plan de cinématique.
+L’exploration et le combat partagent l’identité visuelle du lieu, mais pas leur composition : chaque arène garde son fond et son espace de jeu propres. Les transitions montées, dont [le passage de porte](../../packages/palace-content/art-source/cinematics/room-passage.mp4) et [L’Ouverture du Palais, conservée dans l’historique](https://github.com/ThomasZadikian/lepopee-des-silences/blob/0014fb9566075d6034e4b19cbb01e99317d62489/apps/game-client/src/assets/cinematics/palace-opening.mp4), sont distinctes de la carte. Ne pas déduire une règle ou un état persistant d’un plan de cinématique.
 
 ### Dimensions et itinéraires d’une pièce
 
@@ -33,7 +35,7 @@ L’exploration et le combat partagent l’identité visuelle du lieu, mais pas 
 - Communique la **portée** séparément d’une **loi**, d’un **coût** ou d’une **immunité**. Le serveur fixe cibles et prévisions ; ne les déduis pas de la position des modèles. Une attaque ou un soin donne un retour à son moment d’exécution, pas à la fin de tous les tours ennemis.
 - Le mouvement est un renfort visuel : petites attentes, pas d’approche, impacts et déploiement. Garder le texte, la sélection et les prévisions utilisables quand les animations sont coupées. Le journal reste accessible au verdict.
 
-Source : [SFD combat](../sfd/030-combat.md), [menu et scène de profil](../../apps/game-client/src/features/side-battle/HallSideBattle.vue), [journal de combat](../../apps/game-client/src/features/side-battle/BattleJournal.vue).
+Source : [SFD combat](../sfd/030-combat.md), [menu et scène de profil](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/side-battle/HallSideBattle.vue), [journal de combat](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/side-battle/BattleJournal.vue).
 
 ## Interface du Carnet
 
@@ -45,7 +47,7 @@ La traversée normale utilise **Nocturne** : surfaces sombres, traits de laiton,
 - Garde les boutons nommés, le focus visible et le retour clavier. Ne mise ni sur la couleur seule, ni sur un fond WebGL, ni sur un survol sans équivalent clavier. Les actions irréversibles restent confirmées.
 - Ne fabrique pas un accès fictif pour correspondre à un écran de maquette. L’animation est un réglage existant ; d’autres réglages indépendants ne sont pas déclarés livrés.
 
-Source : [styles du Carnet](../../apps/game-client/src/shared/styles/carnet.css), [écran de menu partagé](../../apps/game-client/src/shared/components/PalaceMenuScreen.vue), [RunPage](../../apps/game-client/src/pages/RunPage.vue), [SFD interface](../sfd/050-interface.md).
+Source : [styles du Carnet](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/shared/styles/carnet.css), [écran de menu partagé](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/shared/components/PalaceMenuScreen.vue), [RunPage](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/pages/RunPage.vue), [SFD interface](../sfd/050-interface.md).
 
 ### L’Atlas des Veilles
 

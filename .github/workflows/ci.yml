@@ -10,12 +10,10 @@ on:
     branches:
       - develop
       - main
-      - T-RPG
   push:
     branches:
       - develop
       - main
-      - T-RPG
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -53,21 +51,79 @@ jobs:
       solution: packages/shared-building-blocks/Leds.SharedBuildingBlocks.slnx
       assembly-filter: Leds.SharedBuildingBlocks
 
-  game-client:
-    uses: ./.github/workflows/_frontend.yml
+  game-desktop:
+    uses: ./.github/workflows/_native-windows.yml
+
+  native-launcher-tests:
+    name: Windows launcher script tests
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Test launchers and measure actual PowerShell coverage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Module -ListAvailable Pester | Where-Object Version -eq ([version]'5.7.1'))) {
+            Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Repository PSGallery -Force
+          }
+          Import-Module Pester -RequiredVersion 5.7.1 -Force
+
+          $root = (Get-Location).Path
+          $targets = @(
+            'scripts/dev/run-godot.ps1'
+            'scripts/dev/start-game.ps1'
+            'apps/game-desktop/scripts/verify-native.ps1'
+          )
+          $config = New-PesterConfiguration
+          $config.Run.Path = './scripts/dev/tests/native-launcher.Tests.ps1'
+          $config.Run.PassThru = $true
+          $config.CodeCoverage.Enabled = $true
+          $config.CodeCoverage.Path = @($targets | ForEach-Object { Join-Path $root $_ })
+          $config.CodeCoverage.OutputPath = Join-Path $env:RUNNER_TEMP 'native-launcher-pester.xml'
+          $result = Invoke-Pester -Configuration $config
+          if ($result.Result -ne 'Passed' -or $result.PassedCount -eq 0 -or $result.SkippedCount -gt 1) {
+            throw 'Launcher script tests failed, did not run, or unexpectedly skipped cases.'
+          }
+
+          $linesByFile = @{}
+          foreach ($kind in @('CommandsMissed', 'CommandsExecuted')) {
+            foreach ($command in $result.CodeCoverage.$kind) {
+              $file = [IO.Path]::GetRelativePath($root, $command.File).Replace('\', '/')
+              if ($file -notin $targets) { throw "Unexpected source in coverage: $file" }
+              if (-not $linesByFile.ContainsKey($file)) { $linesByFile[$file] = @{} }
+              $line = [int]$command.Line
+              if ($line -le 0) { throw "Invalid coverage line for $file" }
+              $covered = $kind -eq 'CommandsExecuted'
+              $linesByFile[$file][$line] = $covered -or $linesByFile[$file][$line]
+            }
+          }
+          $xml = [xml]'<coverage version="1"/>'
+          foreach ($path in $targets) {
+            if (-not $linesByFile.ContainsKey($path)) { throw "Missing coverage for $path" }
+            $file = $xml.CreateElement('file')
+            $file.SetAttribute('path', $path)
+            foreach ($line in ($linesByFile[$path].Keys | Sort-Object)) {
+              $item = $xml.CreateElement('lineToCover')
+              $item.SetAttribute('lineNumber', [string]$line)
+              $item.SetAttribute('covered', ([bool]$linesByFile[$path][$line]).ToString().ToLowerInvariant())
+              [void]$file.AppendChild($item)
+            }
+            [void]$xml.coverage.AppendChild($file)
+          }
+          $xml.Save((Join-Path $env:RUNNER_TEMP 'native-launcher-sonar.xml'))
+
+      - name: Upload PowerShell coverage
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: quality-native-powershell
+          path: ${{ runner.temp }}/native-launcher-sonar.xml
+          if-no-files-found: error
 
   migration-consistency:
     uses: ./.github/workflows/_migration-consistency.yml
-
-  local-dev-launcher:
-    name: Windows local launcher
-    runs-on: windows-2025
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Verify the development launcher
-        shell: powershell
-        run: .\scripts\dev\tests\start-dev.tests.ps1
 
   sonarcloud:
     needs:
@@ -75,8 +131,8 @@ jobs:
       - player
       - catalog
       - shared-building-blocks
-      - game-client
       - migration-consistency
+      - native-launcher-tests
     uses: ./.github/workflows/_sonarcloud.yml
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -91,9 +147,9 @@ jobs:
       - player
       - catalog
       - shared-building-blocks
-      - game-client
       - migration-consistency
-      - local-dev-launcher
+      - game-desktop
+      - native-launcher-tests
       - sonarcloud
     runs-on: ubuntu-24.04
     steps:

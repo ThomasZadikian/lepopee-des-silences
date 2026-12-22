@@ -1,5 +1,7 @@
 # SFD-030 · Combat de côté au tour par tour
 
+> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+
 > **État de la branche :** la boucle du Hall est jouable lorsque son contenu est publié. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
 
 **Périmètre :** combat normal d’Infinite Way. Pas de grille, pas de déplacements par cases, pas d’accès POC. Les classes et routes historiques nommées `TacticalCombat` sont toujours utilisées par le combat de côté ; leur nom n’est pas une preuve de l’existence d’un deuxième moteur de jeu.
@@ -149,7 +151,7 @@ Le Game Engine agrège les impacts résolus par combat, avant l’enregistrement
 - **PV/manche** : PV retirés / nombre de manches entamées. Cette mesure ne dépend pas de la vitesse des animations ; c’est le repère à privilégier pour les tests d’équilibrage.
 - **Export JSON** : relève les valeurs brutes et les conditions du combat pour un essai à l’identique, sans envoyer les résultats à un service externe. Il n’y a pas d’historique de tous les anciens combats dans cette interface.
 
-Source : [agrégation](../../services/game-engine/src/Leds.GameEngine.Application/Runs/TacticalCombat/CombatDamageRecorder.cs), [fenêtre](../../apps/game-client/src/features/side-battle/DamageMeterDialog.vue), [comparaison de deux essais](../reference/verification-et-livraison.md#comparer-deux-configurations-de-talents).
+Source : [agrégation](../../services/game-engine/src/Leds.GameEngine.Application/Runs/TacticalCombat/CombatDamageRecorder.cs), [fenêtre](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/side-battle/DamageMeterDialog.vue), [comparaison de deux essais](../reference/verification-et-livraison.md#comparer-deux-configurations-de-talents).
 
 ## Courbe des dégâts directs
 
@@ -168,8 +170,8 @@ Source : [agrégation](../../services/game-engine/src/Leds.GameEngine.Applicatio
 
 - [Génération d’une rencontre](../../services/game-engine/src/Leds.GameEngine.Infrastructure/Combats/EncounterDrafts/CombatEncounterDraftGenerator.cs), [composition du groupe](../../services/game-engine/src/Leds.GameEngine.Infrastructure/Combats/EncounterComposition/EncounterCompositionPolicy.cs).
 - [Domaine de combat](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/TacticalCombat.cs), [rangs](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/SideBattleRank.cs), [ciblage et zones](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/SideBattleTargeting.cs), [commandes HTTP](../../services/game-engine/src/Leds.GameEngine.Api/Controllers/RunsController.cs).
-- [Orchestration du rendu](../../apps/game-client/src/features/side-battle/liveBattle.ts), [journal](../../apps/game-client/src/features/side-battle/BattleJournal.vue), [verdict](../../apps/game-client/src/features/side-battle/BattleVerdict.vue).
-- [Tests serveur de combat de côté](../../services/game-engine/tests/Leds.GameEngine.UnitTests/Combats/Tactical/SideBattleTests.cs), [tests d’API](../../services/game-engine/tests/Leds.GameEngine.IntegrationTests/Runs/SideBattleEndpointTests.cs), [tests de lecture client](../../apps/game-client/src/features/side-battle/liveBattle.test.ts).
+- [Orchestration du rendu](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/side-battle/liveBattle.ts), [journal](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/side-battle/BattleJournal.vue), [verdict](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/side-battle/BattleVerdict.vue).
+- [Tests serveur de combat de côté](../../services/game-engine/tests/Leds.GameEngine.UnitTests/Combats/Tactical/SideBattleTests.cs), [tests d’API](../../services/game-engine/tests/Leds.GameEngine.IntegrationTests/Runs/SideBattleEndpointTests.cs), [tests de lecture client](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/features/side-battle/liveBattle.test.ts).
 
 ## Mise en scène des frappes
 

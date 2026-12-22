@@ -5,11 +5,9 @@ on:
   pull_request:
     branches:
       - develop
-      - T-RPG
   push:
     branches:
       - develop
-      - T-RPG
   schedule:
     - cron: '41 3 * * 2'
 
@@ -49,75 +47,45 @@ jobs:
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           global-json-file: global.json
-      - name: Setup Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: 24.19.0
-          cache: npm
-          cache-dependency-path: apps/game-client/package-lock.json
       - name: Audit .NET dependencies
         run: |
-          for solution in \
+          for project in \
             services/game-engine/Leds.GameEngine.slnx \
             services/player/Leds.Player.slnx \
             services/catalog/Leds.Catalog.slnx \
-            packages/shared-building-blocks/Leds.SharedBuildingBlocks.slnx; do
-            dotnet restore "$solution" '-warnaserror:NU1903;NU1904'
-            dotnet list "$solution" package --vulnerable --include-transitive
+            packages/shared-building-blocks/Leds.SharedBuildingBlocks.slnx \
+            apps/game-desktop/InfiniteWay.csproj; do
+            dotnet restore "$project" -p:NuGetAudit=true '-warnaserror:NU1903;NU1904'
+            dotnet list "$project" package --vulnerable --include-transitive
           done
-      - name: Audit frontend dependencies
-        working-directory: apps/game-client
-        run: |
-          npm ci --ignore-scripts
-          npm audit --audit-level=high
 
   codeql:
-    name: CodeQL / ${{ matrix.language }}
+    name: CodeQL / csharp
     permissions:
       contents: read
       security-events: write
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        language:
-          - csharp
-          - javascript-typescript
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Initialize CodeQL
         uses: github/codeql-action/init@db488ddef3bf6cb639b32c2e9a7c0a7ea8271d28 # v4.37.8
         with:
-          languages: ${{ matrix.language }}
+          languages: csharp
       - name: Setup .NET
-        if: matrix.language == 'csharp'
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           global-json-file: global.json
       - name: Build .NET for analysis
-        if: matrix.language == 'csharp'
         run: |
-          for solution in \
+          for project in \
             services/game-engine/Leds.GameEngine.slnx \
             services/player/Leds.Player.slnx \
             services/catalog/Leds.Catalog.slnx \
-            packages/shared-building-blocks/Leds.SharedBuildingBlocks.slnx; do
-            dotnet build "$solution" --configuration Release
+            packages/shared-building-blocks/Leds.SharedBuildingBlocks.slnx \
+            apps/game-desktop/InfiniteWay.csproj; do
+            dotnet build "$project" --configuration Release
           done
-      - name: Setup Node.js
-        if: matrix.language == 'javascript-typescript'
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: 24.19.0
-          cache: npm
-          cache-dependency-path: apps/game-client/package-lock.json
-      - name: Build frontend for analysis
-        if: matrix.language == 'javascript-typescript'
-        working-directory: apps/game-client
-        run: |
-          npm ci --ignore-scripts
-          npm run build
       - name: Analyze
         uses: github/codeql-action/analyze@db488ddef3bf6cb639b32c2e9a7c0a7ea8271d28 # v4.37.8

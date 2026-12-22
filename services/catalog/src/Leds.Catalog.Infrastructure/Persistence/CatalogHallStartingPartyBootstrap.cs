@@ -16,15 +16,10 @@ internal static class CatalogHallStartingPartyBootstrap
 
     internal static async Task ApplyAsync(CatalogDbContext context, CancellationToken ct)
     {
-        var starters = new[]
-        {
-            ("mina", "Mina", "Folie", new CompanionKitSpec(85, 13, 7, 0, 13, 13, 5, 85, 0, [], 9, 8)),
-            ("thomas", "Thomas", "Silence", new CompanionKitSpec(110, 15, 12, 3, 8, 8, 2, 65, 0, [], 12, 10)),
-            ("mane", "Mané", "Rupture", new CompanionKitSpec(80, 10, 7, 0, 12, 12, 6, 100, 0, [], 15, 11)),
-        };
+        var starters = HallStarterRoster.Create();
         const string originalVersion = "hall-starter-1";
         const string thomasVersion = "hall-starter-2";
-        var starterKeys = starters.Select(starter => $"npc.hall-starter-{starter.Item1}").ToArray();
+        var starterKeys = starters.Select(starter => $"npc.hall-starter-{starter.Slug}").ToArray();
         var existing = await context.NpcDefinitions.Where(npc => starterKeys.Contains(npc.Key))
             .ToDictionaryAsync(npc => npc.Key, StringComparer.Ordinal, ct);
         var now = DateTime.UtcNow;

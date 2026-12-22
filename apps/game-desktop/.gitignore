@@ -1,0 +1,4 @@
+.godot/
+NuGet.Config
+/release/
+*.import

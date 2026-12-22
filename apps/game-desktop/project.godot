@@ -1,0 +1,17 @@
+config_version=5
+[application]
+config/name="Infinite Way - Camp natif"
+run/main_scene="res://MainMenu.tscn"
+[display]
+window/size/viewport_width=1672
+window/size/viewport_height=941
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+[dotnet]
+project/assembly_name="InfiniteWay"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.055, 0.045, 0.075, 1)

@@ -1,45 +1,44 @@
 # Le tome des silences - Infinite way
 
-Roguelite narratif sur navigateur PC. Le jeu est un projet distinct du livre *Le Regard d’Élise*, même s’il réemploie l’univers du Palais. Le nom public est **Le tome des silences - Infinite way** ; l’adresse GitHub et les identifiants techniques `Leds.*` ne changent pas.
+Roguelite narratif pour **Windows x64**. Le jeu est un projet distinct du livre *Le Regard d’Élise*, même s’il réemploie l’univers du Palais. L’adresse GitHub et les identifiants techniques `Leds.*` ne changent pas.
 
-**État de `develop` : le Hall et le Palier sont jouables en exploration libre dans le lanceur local.**
-Le groupe marche jusqu’aux repères et le joueur choisit quand interagir. La porte principale du Hall mène au duel scénarisé de Him’Lit, puis au Palier. La reprise retrouve la dernière position enregistrée. Les sauvegardes historiques à nœuds sont conservées mais ne sont pas jouables dans cette version. Voir [le compte et la traversée](docs/sfd/010-compte-et-traversee.md) et [la note de version en préparation](docs/patch-notes/0.0.2-le-palier.md).
+## Jouer
 
-**Jalon :** [Infinite Way V0.0.1 - Le hall](docs/patch-notes/0.0.1-le-hall.md), intégré à `develop` via la [PR #219](https://github.com/ThomasZadikian/lepopee-des-silences/pull/219). L’intégration Git ne constitue pas une mise en production.
+1. Extraire entièrement le ZIP Windows du jeu.
+2. Ouvrir `InfiniteWay.exe`. Garder `InfiniteWay.pck` et le dossier `data_InfiniteWay_windows_x86_64` à côté de l’exécutable.
+3. Choisir **Découvrir Le Palais**. Le parcours du premier jalon va du Camp des fouilles au Temple.
 
-## Lancer le projet en local sur Windows
+Le jeu ne lance plus de navigateur et ce parcours n’a pas besoin de Node.js, de Docker, d’un serveur de jeu ni du SDK .NET. Le Hall et le Palier sont conservés sans raccordement au prologue. **Infinity Way** reste en construction. Voir [le périmètre et les limites du portage](docs/reference/client-natif-windows.md).
 
-Installe le SDK .NET indiqué dans [global.json](global.json), Node.js 24 et Docker Desktop. Démarre Docker Desktop, puis exécute à la racine :
+Depuis un clone de développement, lancer le même exécutable avec :
 
 ```powershell
-.\scripts\dev\start-dev.ps1
+.\scripts\dev\start-game.ps1
+# ou, si le ZIP a été extrait ailleurs :
+.\scripts\dev\start-game.ps1 -GameDirectory 'C:\Jeux\Infinite Way'
 ```
 
-Le script installe le client, démarre les trois bases PostgreSQL et les API, applique les migrations et prépare le Catalogue de travail. Le client est accessible sur [localhost:5173](http://localhost:5173). Pour arrêter : `.\scripts\dev\stop-dev.ps1`.
+## Tester une modification depuis VS Code
 
-Les comptes de test locaux couvrent les rôles joueur, développeur et administrateur. Utilise les identifiants configurés par ton environnement de développement et configure le MFA au premier accès. Les identifiants ne sont pas publiés dans cette documentation.
+Installe le SDK indiqué dans `global.json` et Godot **4.8 stable .NET**. Sur Windows, définis la variable d’environnement utilisateur `GODOT4_MONO` avec le chemin de l’exécutable Godot se terminant par `_console.exe`, puis redémarre VS Code. Un exécutable `godot-mono` ou `godot` compatible dans le PATH convient aussi.
 
-Pour jouer : **Jouer → Nouvelle traversée** depuis le Seuil. Avec un compte
-développeur, **Au seuil du Palais** depuis l’Île mène à la même traversée.
-L’Île conserve son configurateur isolé, sans butin ni progression du compte.
-Une nouvelle traversée du Hall réunit le Porteur, Mina, Thomas et Mané.
-Depuis la carte, **Carnet → Équipe → Talents** permet de choisir ou de retirer
-les talents du Porteur, de Mina, de Thomas et de Mané avant le prochain combat.
-La sélection reste propre à la traversée. Voir [talents en traversée](docs/sfd/110-talents-en-traversee.md).
-Le menu **Sorts** du Porteur contient sa **Contre-garde** innée. Les talents sélectionnés dans l’atelier modifient ce sort ; la sélection d’attaques ne change que les adversaires. Les héros ne reçoivent aucun sort de démonstration. Cette session ne donne ni butin ni progression au compte. Le lanceur conserve les volumes et les clés locales. N’efface pas de base ou de données de profil pour mettre le projet à jour sans décision explicite.
+Ouvre le dépôt dans VS Code, puis **Ctrl+Maj+P → Tâches : exécuter une tâche → Infinite Way : lancer le jeu natif**. La tâche importe les ressources, compile les sources de ton dossier de travail et lance le jeu, sans serveur ni export. Utilise `git pull --ff-only` pour récupérer les modifications distantes avant de relancer. Ferme le jeu avant de relancer la tâche.
 
-## Développer et documenter
+Chaque push sur `feature/native-godot` lance séparément la construction Windows dans **Actions → Windows desktop candidate**. Si les tests réussissent, le ZIP est disponible dans les artefacts de l’exécution. Ce ZIP n’est pas requis pour les essais locaux.
 
-Commence par le [portail documentaire](docs/README.md) et les [règles de travail du dépôt](AGENTS.md). Une [SFD Markdown](docs/sfd/) décrit le comportement actuel ; les guides de référence décrivent comment l’étendre sans contredire le jeu.
+## Développer et vérifier
 
-| Dossier | Responsabilité | Port API local |
-| --- | --- | ---: |
-| `apps/game-client` | Client Vue 3, TypeScript, Vite et Three.js | 5173 |
-| `services/game-engine` | Graphe, traversées, événements et simulation de combat | 5187 |
-| `services/player` | Comptes, sessions, personnages, équipement durable, progression | 5189 |
-| `services/catalog` | Définitions et contenu versionné | 5193 |
+Pour compiler, utiliser Godot **4.8 .NET** avec ses modèles d’export et le SDK demandé dans [global.json](global.json). Le parcours, l’export et le lancement du binaire sont décrits dans [Vérification et livraison](docs/reference/verification-et-livraison.md).
 
-Voir [les vérifications et la livraison](docs/reference/verification-et-livraison.md) avant toute promotion. Aucun passage automatique vers une branche ou un environnement n’est une autorisation de livrer. Le sujet est distinct du lancement local.
+| Dossier | Responsabilité |
+| --- | --- |
+| `apps/game-desktop` | Lanceur Godot .NET, écrans, ressources et export Windows |
+| `packages/palace-content` | Géométrie commune et sources artistiques conservées hors de l’exécutable |
+| `services/game-engine` | Traversées, règles et simulation de combat |
+| `services/player` | Comptes, sessions, personnages, équipement et progression |
+| `services/catalog` | Définitions et contenu versionné |
+
+Commencer par le [portail documentaire](docs/README.md) et les [règles de travail du dépôt](AGENTS.md). Le client navigateur est retiré de cette branche. Voir [le retrait du client web](docs/reference/decommission-web.md) pour l’archive, l’inventaire et les données conservées.
 
 ## Licence
 
