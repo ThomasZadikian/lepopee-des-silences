@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { distance, type Point } from '../camp/camp';
 import { usePrologueCamera, walkFacing } from '../camp/prologueMotion';
+import PaintedAtmosphere from '../camp/PaintedAtmosphere.vue';
+import { templeDoorSupports } from './templeScenery';
 import WalkingFigure from '../locomotion/WalkingFigure.vue';
 import { entrance, exit, height, inscription, symbols, templePath, threshold, unlocks, width, type SymbolId } from './temple';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
@@ -35,7 +37,7 @@ const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLElement>();
 const world = ref<HTMLElement>();
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-const {follow,style:camera,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
+const {follow,style:camera,atmosphere,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
 let path:Point[] = [], arrival:(()=>void)|undefined;
 let frame = 0, last = 0;
 const pos = (p:Point) => ({ left: p.x/width*100+'%', top: p.y/height*100+'%' });
@@ -117,6 +119,10 @@ onUnmounted(()=>{window.removeEventListener('keydown',key);cancelAnimationFrame(
     <div ref="stage" class="stage" tabindex="-1" :data-view="follow?'follow':'wide'" :data-door-open="open">
       <div ref="world" class="world" :style="[camera,sceneLight]" @click="clickFloor">
         <img class="land" src="./art/temple.webp" alt="Vestibule souterrain en pierre, avec une stèle à gauche et une arche au fond." draggable="false">
+        <PaintedAtmosphere place="temple" :drift="atmosphere"/>
+        <img v-for="support in templeDoorSupports" :key="support.id" class="door-support"
+          :data-scenery="support.id" :style="{clipPath:support.clipPath,zIndex:support.foot}"
+          src="./art/temple.webp" alt="" aria-hidden="true" draggable="false">
         <div class="stone-door" aria-hidden="true"><i/><i/></div>
         <div class="darkness" aria-hidden="true"/>
         <div v-if="destination" class="target" :style="pos(destination)"/>
@@ -163,7 +169,8 @@ onUnmounted(()=>{window.removeEventListener('keydown',key);cancelAnimationFrame(
 <style scoped>
 .stage{aspect-ratio:16/9;width:min(100vw,177.778vh)}
 .hero{width:7.8%}
-.darkness{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 32% 43% at var(--light-x) var(--light-y),#cb73210d 0%,transparent 23%,#06060970 66%,#030305ae 100%);z-index:10}
+.door-support{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.darkness{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 32% 43% at var(--light-x) var(--light-y),#cb73210d 0%,transparent 23%,#06060970 66%,#030305ae 100%);z-index:940}
 .stone-door{position:absolute;left:43.1%;top:13%;width:13.8%;height:42.5%;z-index:5;overflow:hidden;clip-path:polygon(0 100%,0 35%,3% 29%,10% 21%,21% 13%,35% 6%,50% 0,65% 6%,79% 13%,90% 21%,97% 29%,100% 35%,100% 100%);pointer-events:none;perspective:400px}
 .stone-door i{position:absolute;inset:0 50% 0 0;background:#332e2b url('./art/temple.webp') 36% 36%/1200% 560% no-repeat;box-shadow:inset -4px 0 12px #080708bd;transform-origin:left center;transition:transform 1.15s ease,filter 1.15s}
 .stone-door i+i{inset:0 0 0 50%;transform-origin:right center;box-shadow:inset 4px 0 12px #080708bd;background-position:33% 37%}

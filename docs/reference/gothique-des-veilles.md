@@ -20,7 +20,7 @@ Depuis `apps/game-client`, lancer `npm run test:e2e -- hybrid-art camp.spec pala
 
 **Hall peint.** Liseré de papier brossé au bord du viewport et lavis indigo sous les commandes. Dans la vue d’ensemble, agrandir visuellement le Porteur sans déplacer ses appuis ni modifier la carte : la mise à l’échelle s’atténue en vue suivie. Garder les compagnons hors de la carte sauf mise en scène prévue. Ce cadre est propre au Hall ; il n’écrase pas la composition du Palier.
 
-**Profondeur du Hall.** Le fond, le tapis et la grille restent solidaires. Le pilier de premier plan est un sprite peint avec une ancre au sol et une ombre, monté sur une emprise déjà non praticable. La lumière du vitrail est un calque distinct dont le faible décalage se calcule après le cadrage de la caméra orthographique. Pas de décalage en vue d’ensemble ou en mouvement réduit. Les deux couches sont ignorées par la sélection au sol et ne modifient pas le Palier. Le mobilier fixe des galeries reste visible au passage du Porteur : les réservations sont vérifiées à la pose, puis seule la profondeur détermine ce qui masque quoi.
+**Profondeur du Hall.** Le fond, le tapis et la grille restent solidaires. Le pilier de premier plan est un sprite peint avec une ancre au sol et une ombre, monté sur une emprise déjà non praticable. La lumière du vitrail est un calque distinct dont le faible décalage se calcule après le cadrage de la caméra orthographique. Pas de décalage en vue d’ensemble ou en mouvement réduit. Les deux couches sont ignorées par la sélection au sol et restent propres au Hall. Le mobilier fixe des galeries reste visible au passage du Porteur : les réservations sont vérifiées à la pose, puis seule la profondeur détermine ce qui masque quoi.
 
 Pour l’exploration, suivre [la fiche d’interface](../sfd/050-interface.md). Garder le centre libre et les quatre héros identifiables. Utiliser les bords brossés sur les fonds et les séparateurs, sans rogner textes et zones de clic. L’humeur colore la lecture du lieu sans changer la signification des jauges.
 
@@ -59,6 +59,14 @@ Avant de livrer une nouvelle pièce, contrôler l’entrée, les quatre portrait
 - **Garder les règles hors du tableau.** Une porte visible ou animée n’implique pas une sortie accessible. Les collisions, portées, interactions et passages sont définis séparément du rendu. Le fond de combat, les portraits, les effets de combat et les cinématiques conservent leurs références propres.
 
 Voir [le guide de création](ajouter-une-piece.md#raccorder-le-décor-et-valider) pour le découpage des assets et la recette, et [la SFD](../sfd/020-exploration-et-evenements.md#cartes-peintes-du-hall-et-du-palier) pour le comportement en jeu.
+
+### Calques de profondeur des cartes peintes
+
+Le clair-obscur doit rester lisible à l'arrêt, en vue d'ensemble comme en suivi. Garder le fond et le sol peints au même cadrage. Seuls les meubles, supports ou contours que le personnage peut réellement croiser méritent un calque opaque indépendant : ancre aux pieds et silhouette peinte sans surface de clic. Conserver les portes, la grille de déplacement et les collisions à leur place. Pour un élément déjà peint dans le fond, redessiner son contour au même emplacement ; pour lui donner une parallaxe propre, demander en production un fond complété sans l'objet et un calque transparent séparé, jamais deux exemplaires superposés.
+
+Les lumières et brumes indépendantes sont non interactives. Leur décalage se calcule sur la **position réellement cadrée de la caméra**, est borné et reste nul en vue d’ensemble et en mouvement réduit. Distinguer une source locale ancrée (feu, lanterne, pied de lampe) du voile d’ambiance qui peut glisser. Choisir la couleur et l'amplitude pour chaque pièce, sans filtre global : le vitrail du Hall, la lumière froide de l’arcade du Palier, la brume fraîche derrière le feu du Camp des fouilles et le rayon rasant avec lanterne dans le vestibule du Temple. Le camp conserve ses masques de terrain ; les jambages du Temple sont découpés dans leur peinture et ne modifient pas l'ouverture de l'arche. Sur le Palier, le Tome conserve ses propres plans, sans ajouter de mobilier artificiel.
+
+Pour une nouvelle carte, noter la position de chaque source et le pied de chaque masque, puis vérifier un aller-retour derrière et devant le décor, un clic au sol, un passage de porte, les deux cadrages et le mouvement réduit.
 
 ## Validation avant intégration
 

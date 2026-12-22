@@ -39,6 +39,9 @@ test('le camp mène au temple de démo sans écrire dans une partie',async ({pag
   await camp.getByRole('button',{name:/Entrer dans le temple/}).click();
   const temple=page.getByRole('region',{name:'Temple · prototype'});
   const stage=temple.locator('.stage');
+  await expect(temple.locator('[data-scenery$=-jamb]')).toHaveCount(2);
+  await expect(temple.locator('[data-scenery=west-jamb]')).toHaveCSS('pointer-events','none');
+  await expect(temple.locator('[data-atmosphere=temple] i')).toHaveCSS('transform','none');
   await expect(page).toHaveURL(/\/palais$/);
   await expect(page.locator('video')).toHaveCount(0);
   await expect(temple.locator('.hero')).toHaveCount(1);

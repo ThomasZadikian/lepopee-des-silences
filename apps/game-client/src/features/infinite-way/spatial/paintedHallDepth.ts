@@ -2,6 +2,7 @@ import {
   AdditiveBlending, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial,
   SRGBColorSpace, TextureLoader,
 } from 'three';
+import { boundedPaintedParallax } from './paintedDepthMotion';
 import pillarArt from '../../../assets/hall-diorama/painted/colonne.webp';
 
 // The pedestal fits inside the blocked south-west strip of the existing Hall
@@ -12,14 +13,8 @@ export const paintedHallPillar = {
 } as const;
 
 export function paintedHallLightOffset(cameraTravel: {x:number;z:number}, follow: number, motion: boolean) {
-  const followAmount = motion ? Math.max(0, Math.min(1, follow)) : 0;
-  const limit = (v:number, max:number) => Math.max(-max, Math.min(max, v));
-  // Compensate for part of the world travel to make light feel farther away.
-  // Read the already clamped camera, never the character or the cursor.
-  return {
-    x: limit(cameraTravel.x * .34, 2.7) * followAmount,
-    z: limit(cameraTravel.z * .18, 1.3) * followAmount,
-  };
+  // The camera is already clamped to the limits of the painted board.
+  return boundedPaintedParallax(cameraTravel, {x:.34,z:.18,maxX:2.7,maxZ:1.3}, follow, motion);
 }
 
 export function createPaintedHallDepth(layout: {width:number;depth:number;center:number;slope:number}, redraw:()=>void) {

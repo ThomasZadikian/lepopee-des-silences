@@ -1,4 +1,5 @@
 import { computed, ref, type Ref } from 'vue';
+import { boundedPaintedParallax } from '../infinite-way/spatial/paintedDepthMotion';
 import type { Point } from './camp';
 
 const followScale = 1.48;
@@ -27,14 +28,26 @@ export function usePrologueCamera(player: Readonly<Ref<Point>>, width: number, h
     advance(now);
   }
 
-  const style = computed(() => {
+  const framing = computed(() => {
     const s = scale.value;
     const pan = (n: number) => 100 * Math.min(0, Math.max(1 - s, .5 - s * n));
     const {x,y} = player.value;
-    return { transform: `translate(${pan(x / width)}%,${pan(y / height)}%) scale(${s})` };
+    return {s, x:pan(x / width), y:pan(y / height)};
+  });
+  const style = computed(() => {
+    const {s,x,y} = framing.value;
+    return { transform: `translate(${x}%,${y}%) scale(${s})` };
+  });
+  const atmosphere = computed(() => {
+    const {s,x,y} = framing.value;
+    const midpoint = 50 * (1-s);
+    return boundedPaintedParallax(
+      {x:(midpoint-x)/s, z:(midpoint-y)/s}, {x:.19,z:.12,maxX:2.1,maxZ:1.25},
+      (s-1)/(followScale-1), !reduced.matches,
+    );
   });
 
-  return {follow,style,toggle,advance};
+  return {follow,style,toggle,advance,atmosphere};
 }
 
 export function walkFacing(dx: number, dy: number) {

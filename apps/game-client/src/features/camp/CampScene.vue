@@ -11,6 +11,7 @@ import { campOccluders } from './campScenery';
 import groundAtlasUrl from '../../assets/hall-diorama/noeuds.png';
 import groundAtlas from '../../assets/hall-diorama/noeuds.json';
 import { usePrologueCamera, walkFacing } from './prologueMotion';
+import PaintedAtmosphere from './PaintedAtmosphere.vue';
 import WalkingFigure from '../locomotion/WalkingFigure.vue';
 import CampDialogueText from './CampDialogueText.vue';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
@@ -89,7 +90,7 @@ const pending = ref<Site>();
 const destination = ref<Point>();
 const near = computed(()=>sites.find(site=>!group.value.has(site) && distance(player.value,stand(site))<55));
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-const {follow,style:camera,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
+const {follow,style:camera,atmosphere,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
 const keys = new Set<string>();
 const porter = ref<Point>({...people[2]});
 const facing = ref(1);
@@ -284,6 +285,7 @@ onUnmounted(()=>{
     <div class="stage" :data-view="follow ? 'follow' : 'wide'">
       <div class="world" ref="world" :style="camera" @click="clickGround">
         <img class="land" src="./art/camp.webp" alt="Campement à la tombée du jour. Les ruines sont au nord-est." draggable="false">
+        <PaintedAtmosphere place="camp" :drift="atmosphere"/>
         <img v-for="prop in campOccluders" :key="prop.id" class="land prop-foreground"
           :data-scenery="prop.id" :style="{clipPath: prop.clipPath, zIndex: prop.foot}"
           src="./art/camp.webp" alt="" aria-hidden="true" draggable="false">
