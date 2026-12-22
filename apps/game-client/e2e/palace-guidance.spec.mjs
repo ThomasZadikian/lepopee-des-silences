@@ -107,7 +107,9 @@ test('Fête : accepter le pli, se reposer et retrouver immédiatement le choix d
   // action must not bubble into a floor movement.
   await panel.getByRole('heading', { name: 'Feu de camp' }).click();
   const rest = panel.getByRole('button', { name: 'Se reposer' });
+  await expect(rest).toBeEnabled();
   await rest.focus();
+  await expect(rest).toBeFocused();
   await page.keyboard.press('ArrowUp');
   expect(f.requests.filter(r => r.method === 'POST' && r.path.endsWith('/commands'))).toHaveLength(0);
   await page.keyboard.press('Enter');

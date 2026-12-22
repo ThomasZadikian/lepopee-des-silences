@@ -21,7 +21,9 @@ test('le camp mène au temple de démo sans écrire dans une partie',async ({pag
   const notification=camp.getByText('Hizumi a rejoint le groupe',{exact:true});
   await expect(notification).toBeVisible();
   const toast=await notification.boundingBox();
-  const toolbar=await camp.getByRole('navigation',{name:'Caméra et sortie du camp'}).boundingBox();
+  const tools=camp.getByRole('navigation',{name:'Outils du camp'});
+  await expect(tools.getByRole('button',{name:'Menu',exact:true})).toBeVisible();
+  const toolbar=await tools.boundingBox();
   expect(toast.y).toBeGreaterThanOrEqual(toolbar.y+toolbar.height);
   expect(toast.x+toast.width).toBeLessThanOrEqual(toolbar.x+toolbar.width);
   await camp.getByRole('button',{name:'Rejoindre Mina Rastre',exact:true}).click();

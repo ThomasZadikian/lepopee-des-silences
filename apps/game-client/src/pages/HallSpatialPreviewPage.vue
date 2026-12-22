@@ -1637,6 +1637,9 @@ function key(event: KeyboardEvent) {
   }
   const step = keyboardStep(event.key,board?.yaw?.() ?? 0);
   if (!step) return;
+  // A focused HUD control owns arrow keys; they must not move the party behind it.
+  if (event.target instanceof HTMLElement
+    && event.target.closest('[data-orbit-controls] :is(button,a,[role=button])')) return;
   event.preventDefault();
   if (!canOrder.value || event.repeat && performance.now()-lastStep < 175) return;
   lastStep = performance.now();

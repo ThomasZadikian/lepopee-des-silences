@@ -378,7 +378,7 @@ onUnmounted(()=>{
       </aside>
       <header><small>Prologue</small><h1>Le Camp des fouilles</h1></header>
       <div class="prologue-tools">
-        <div class="prologue-tools__actions">
+        <div class="prologue-tools__actions" role="navigation" aria-label="Outils du camp">
           <ExplorerNotebook v-model:open="notebookOpen"/>
           <PrologueMenu v-model:open="menuOpen" @leave="emit('leave')"/>
         </div>

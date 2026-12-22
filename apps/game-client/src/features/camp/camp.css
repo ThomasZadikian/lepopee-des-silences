@@ -63,7 +63,7 @@ p{margin:.65em 0;color:#fff1d7}
 .roster button:enabled:hover img{filter:none}
 .roster button:disabled{opacity:1;cursor:default}
 .roster output{margin-left:.5em;white-space:nowrap}
-/* The announcement is anchored to the camera controls, independent of map zoom. */
+/* The announcement is anchored beneath the Camp tools, independent of map zoom. */
 .prologue-tools{position:absolute;z-index:981;top:.4%;right:1.2%;display:grid;justify-items:end;pointer-events:none}
 .prologue-tools__actions{display:flex;gap:.25rem;justify-content:flex-end}
 .notice{max-width:min(340px,74cqw);margin:3px 4px 0 0;justify-self:end}

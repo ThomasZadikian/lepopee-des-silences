@@ -16,7 +16,14 @@ for (const room of ['hall','palier']) {
     const observer = page.getByRole('button',{name:'Observer',exact:true});
     const cameraToggle = page.getByRole('button',{name:/Suivre le Porteur/});
     const widthOf = locator => locator.evaluate(el => el.getBoundingClientRect().width);
-    expect(await widthOf(portrait)).toBeLessThan(42);
+    const portraitWidth = await widthOf(portrait);
+    if (room === 'hall') {
+      // The reference painting enlarges only the Hall portraits on desktop.
+      expect(portraitWidth).toBeGreaterThanOrEqual(50);
+      expect(portraitWidth).toBeLessThanOrEqual(86);
+    } else {
+      expect(portraitWidth).toBeLessThan(42);
+    }
     for (const control of [card, observer, cameraToggle]) {
       const area = await control.boundingBox();
       expect(area.width).toBeGreaterThanOrEqual(44);
