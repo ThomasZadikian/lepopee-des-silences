@@ -12,6 +12,7 @@ import PalaceWardrobePortrait from '../features/runs/components/team-management/
 import RunEquipmentTab from '../features/runs/components/team-management/RunEquipmentTab.vue';
 import BesacePanel from '../shared/components/BesacePanel.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
+import { getSelectedCharacterId } from '../features/account/selectedCharacter';
 import { runInspectionHero } from '../features/runs/runInspectionHero';
 import { useRunStore } from '../features/runs/stores/runStore';
 import type { RunItemDto } from '../features/runs/types/runTypes';
@@ -21,6 +22,7 @@ type TabKey = 'equipe' | 'statistiques' | 'equipement' | 'besace';
 const props = defineProps<{
   embedded?: boolean;
   hideNavigation?: boolean;
+  profileOnly?: boolean;
   initialTab?: TabKey;
 }>();
 
@@ -34,13 +36,15 @@ const tabs: { key: TabKey; label: string }[] = [
 const router = useRouter();
 const playerStore = usePlayerStore();
 const runStore = useRunStore();
+const inspectedRun=computed(()=>props.profileOnly ? null : runStore.currentRun);
+const visibleTabs=computed(()=>props.profileOnly ? tabs.filter(tab=>tab.key==='equipe'||tab.key==='statistiques') : tabs);
 
 const activeTab = ref<TabKey>(props.initialTab ?? 'equipe');
 watch(() => props.initialTab, (tab) => { if (tab) activeTab.value = tab; });
 
 const characters = computed(() => {
   const roster = playerStore.profile?.characters ?? [];
-  const party = runStore.currentRun?.party?.members;
+  const party = inspectedRun.value?.party?.members;
   if (!party?.length) return roster;
 
   // Un compte peut posséder plusieurs personnages jouables, mais une run n'en engage
@@ -54,8 +58,8 @@ const characters = computed(() => {
 const needsCharacter = computed(() => activeTab.value === 'statistiques' || activeTab.value === 'equipement');
 
 const sharedHero = inject(runInspectionHero, null);
-const selectedCharacterId = props.embedded && sharedHero ? sharedHero : ref<string | null>(null);
-const runParty = computed(() => runStore.currentRun?.party?.members ?? []);
+const selectedCharacterId = props.embedded && sharedHero ? sharedHero : ref<string | null>(props.profileOnly ? getSelectedCharacterId() : null);
+const runParty = computed(() => inspectedRun.value?.party?.members ?? []);
 const selectedRunMember = computed(() =>
   runParty.value.find((member) => member.id === selectedCharacterId.value) ?? runParty.value[0] ?? null,
 );
@@ -64,8 +68,8 @@ const selectedCharacter = computed(() => selectedRunMember.value
   : characters.value.find((character) => character.id === selectedCharacterId.value) ?? characters.value[0] ?? null,
 );
 
-const runItems = computed<RunItemDto[]>(() => runStore.currentRun?.inventoryItems ?? []);
-const runCapacity = computed(() => runStore.currentRun?.runItemCapacity ?? null);
+const runItems = computed<RunItemDto[]>(() => inspectedRun.value?.inventoryItems ?? []);
+const runCapacity = computed(() => inspectedRun.value?.runItemCapacity ?? null);
 onMounted(async () => {
   // Toujours rafraîchi à l'ouverture : un profil déjà en cache (visite précédente, autre
   // page) peut dater d'avant qu'un compagnon n'ait été recruté en cours de run — s'arrêter
@@ -76,7 +80,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="team-hub" :class="{ 'team-hub--embedded': props.embedded, 'carnet-page nocturne-ui nocturne-entry': !props.embedded }">
+  <component :is="props.embedded ? 'section' : 'main'" class="team-hub" :class="{ 'team-hub--embedded': props.embedded, 'carnet-page nocturne-ui nocturne-entry': !props.embedded }">
     <LivingWalls v-if="!props.embedded" />
 
     <div class="team-hub__content" :class="{ 'carnet-paper carnet-standalone': !props.embedded }">
@@ -86,7 +90,7 @@ onMounted(async () => {
 
       <nav v-if="!hideNavigation" class="team-hub__tabs" aria-label="Sections de l'équipe">
         <button
-          v-for="tab in tabs"
+          v-for="tab in visibleTabs"
           :key="tab.key"
           type="button"
           class="team-hub__tab"
@@ -114,11 +118,12 @@ onMounted(async () => {
         />
       </div>
 
-      <RunEquipmentTab v-if="activeTab === 'equipement' && selectedRunMember && runStore.currentRun"
-        :key="selectedRunMember.id" :member="selectedRunMember" :run-id="runStore.currentRun.id" :items="runItems" />
+      <RunEquipmentTab v-if="activeTab === 'equipement' && selectedRunMember && inspectedRun"
+        :key="selectedRunMember.id" :member="selectedRunMember" :run-id="inspectedRun.id" :items="runItems" />
       <RunAllyLoadout v-else-if="activeTab === 'statistiques' && selectedRunMember"
         :key="selectedRunMember.id" :member="selectedRunMember" />
       <p v-else-if="playerStore.isLoading && !playerStore.profile && activeTab !== 'besace'" class="team-hub__status">Chargement…</p>
+      <p v-else-if="props.profileOnly && playerStore.error && !playerStore.profile" role="alert" class="team-hub__status">Les fiches du profil sont indisponibles pour le moment.</p>
       <p v-else-if="needsCharacter && !selectedCharacter" class="team-hub__status">Aucun personnage disponible.</p>
       <p v-else-if="activeTab === 'equipe' && !characters.length" class="team-hub__status">Aucun personnage disponible.</p>
 
@@ -127,11 +132,11 @@ onMounted(async () => {
       <ItemManagementTab v-else-if="activeTab === 'equipement'" :character="selectedCharacter!" :key="selectedCharacter!.id" />
 
       <template v-else-if="activeTab === 'besace'">
-        <p v-if="!runStore.currentRun" class="team-hub__status">Aucune run active.</p>
-        <BesacePanel v-else :items="runItems" :run-id="runStore.currentRun.id" :capacity="runCapacity" />
+        <p v-if="!inspectedRun" class="team-hub__status">Aucune run active.</p>
+        <BesacePanel v-else :items="runItems" :run-id="inspectedRun.id" :capacity="runCapacity" />
       </template>
     </div>
-  </main>
+  </component>
 </template>
 
 <style scoped>

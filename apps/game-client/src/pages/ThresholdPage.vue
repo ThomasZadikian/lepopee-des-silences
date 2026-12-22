@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router';
 import TitleMusic from '../shared/components/TitleMusic.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import CampLoadingScreen from '../features/camp/CampLoadingScreen.vue';
+import ExplorerNotebook from '../features/camp/ExplorerNotebook.vue';
 import { clearSelectedCharacter, getSelectedCharacterId } from '../features/account/selectedCharacter';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
 import { runLocation } from '../features/runs/runLocation';
@@ -149,6 +150,7 @@ async function changeCharacter() {
         </div>
 
         <nav class="title-utilities" aria-label="Préparation">
+          <ExplorerNotebook/>
           <button type="button" class="threshold-character-switch" @click="changeCharacter">Changer de personnage</button>
           <RouterLink :to="{ name: 'tutoriel' }">Aide &amp; références</RouterLink>
         </nav>

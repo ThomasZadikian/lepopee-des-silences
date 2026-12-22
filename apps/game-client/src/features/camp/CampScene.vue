@@ -23,6 +23,7 @@ import {explorationSheetImages,sourceImage} from '../locomotion/actor';
 import {prepareCampImages} from './prepareCampImages';
 import CampDialogueText from './CampDialogueText.vue';
 import PrologueMenu from './PrologueMenu.vue';
+import ExplorerNotebook from './ExplorerNotebook.vue';
 import CampLoadingScreen from './CampLoadingScreen.vue';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
 import '../../ui/nocturne/tokens.css';
@@ -115,10 +116,11 @@ function onMotionPreference(event:MediaQueryListEvent){reducedMotion.value=event
 const {follow,style:camera,atmosphere,followBlend,framing,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
 const keys = new Set<string>();
 const menuOpen=ref(false);
+const notebookOpen=ref(false);
 const campStage=ref<HTMLElement>();
 const preparing=ref(true);
 const preparation=new AbortController();
-watch(menuOpen,open=>{if(open) keys.clear();});
+watch([menuOpen,notebookOpen],open=>{if(open.some(Boolean)) keys.clear();});
 const porter = ref<Point>({...people[2]});
 const facing = ref(1);
 const flip = ref(false);
@@ -222,7 +224,7 @@ const direction:Record<string,[number,number]>={
   arrowleft:[-1,0],q:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],
 };
 function keyDown(event:KeyboardEvent){
-  if(preparing.value || current.value || menuOpen.value || event.altKey || event.metaKey || event.ctrlKey) return;
+  if(preparing.value || current.value || menuOpen.value || notebookOpen.value || event.altKey || event.metaKey || event.ctrlKey) return;
   const key=event.key.toLowerCase();
   if(import.meta.env.DEV && key==='f8' && !event.repeat){inspectDepth.value=!inspectDepth.value;return}
   if(Object.hasOwn(direction,key)){
@@ -271,7 +273,7 @@ function advance(dt:number){
 }
 function draw(now:number){
   const dt=last?Math.min(.1,(now-last)/1000):0; last=now;
-  if(!preparing.value && !current.value && !menuOpen.value){
+  if(!preparing.value && !current.value && !menuOpen.value && !notebookOpen.value){
     const before=walked, start=player.value;
     let interacted=advance(dt);
     const nearSouth=southExitNearby(player.value);
@@ -376,7 +378,10 @@ onUnmounted(()=>{
       </aside>
       <header><small>Prologue</small><h1>Le Camp des fouilles</h1></header>
       <div class="prologue-tools">
-        <PrologueMenu v-model:open="menuOpen" @leave="emit('leave')"/>
+        <div class="prologue-tools__actions">
+          <ExplorerNotebook v-model:open="notebookOpen"/>
+          <PrologueMenu v-model:open="menuOpen" @leave="emit('leave')"/>
+        </div>
         <div class="notice" role="status">
           <Transition name="camp-notice" mode="out-in"><span v-if="notice" :key="notice" class="notice-card">{{notice}}</span></Transition>
         </div>
