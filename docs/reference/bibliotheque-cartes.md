@@ -8,9 +8,9 @@ Depuis `apps/game-client`, lancer `npm run dev` et ouvrir **/map-library.html** 
 
 | Source | Usage |
 | --- | --- |
-| [Découpes](../../apps/game-client/src/features/painted-map/art) et [clés](../../apps/game-client/src/features/painted-map/textures.ts) | 75 images WebP avec transparence. Garder les marges qui servent aux raccords. |
+| [Découpes](../../apps/game-client/src/features/painted-map/art) et [clés](../../apps/game-client/src/features/painted-map/textures.ts) | 90 images WebP avec transparence. Garder les marges qui servent aux raccords. |
 | [Assemblages](../../apps/game-client/src/features/painted-map/assemblies.ts) | 11 ensembles réutilisables. Les 19 pièces du foyer comprennent les cendres, 14 pierres et quatre bûches. Le feu est animé séparément. |
-| [Placement du Camp](../../apps/game-client/src/features/camp/campScenery.ts) | 187 instances. Chaque adresse est unique sur la carte. |
+| [Placement du Camp](../../apps/game-client/src/features/camp/campScenery.ts) | 205 instances, dont le balisage et les accessoires de fouille dans `campFieldKit.ts`. Chaque adresse est unique sur la carte. |
 | [Modèle](../../apps/game-client/src/features/painted-map/scenery.ts) et [projection](../../apps/game-client/src/features/painted-map/projection.ts) | Ancre, profondeur, mise à l’échelle et empreinte. |
 | [Rendu Vue](../../apps/game-client/src/features/painted-map/PaintedScenery.vue) | Les objets partagent le contexte d’empilement des personnages. Les plans peints laissent passer les clics. |
 

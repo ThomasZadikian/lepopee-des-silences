@@ -20,9 +20,9 @@ it('separates the painted structures from the trail leading to the ridge',()=>{
 
 it('uses all the approved pieces, with unique addresses and resolving images',()=>{
   const files=import.meta.glob('../painted-map/art/*.webp');
-  expect(campPieces).toHaveLength(187);
+  expect(campPieces).toHaveLength(205);
   expect(new Set(campPieces.map(p=>p.id)).size).toBe(campPieces.length);
-  expect(new Set(campPieces.map(p=>p.art)).size).toBe(75);
+  expect(new Set(campPieces.map(p=>p.art)).size).toBe(90);
   for(const key of textures) expect(files).toHaveProperty(['../painted-map/art/'+key+'.webp']);
   for(const p of campPieces) expect(layers).toContain(p.layer);
 });
@@ -55,4 +55,14 @@ it('ships the pre-baked tones for every tinted piece without replacing library o
   const tinted=campPieces.filter(p=>toneFor(p));
   expect(tinted).toHaveLength(92); // Forest tint is a separate surface.
   for(const p of tinted) expect(variants).toHaveProperty([`../painted-map/tones/${toneFor(p)}/${p.art}.webp`]);
+});
+
+it('lays the fifteen new textures around the Camp without closing the approach to the Temple',()=>{
+  const additions=campPieces.filter(p=>p.id.startsWith('camp-kit/'));
+  expect(new Set(additions.map(p=>p.art)).size).toBe(15);
+  expect(additions.filter(p=>p.art==='camp-corde-chanvre')).toHaveLength(2);
+  for(const [x,y] of [[1224,440],[1280,368],[1320,336],[1352,304],[1400,240]] as const){
+    expect(path(entrance,{x,y}).length, `${x},${y}`).toBeGreaterThan(0);
+  }
+  expect(walkable(approach(ruin))).toBe(true);
 });

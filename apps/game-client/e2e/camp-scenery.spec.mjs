@@ -28,7 +28,7 @@ test('le Porteur contourne la tente ouest et passe derrière puis devant la toil
   await expect(tent).toHaveCSS('transform','none');
   await expect(tent).toHaveCSS('mask-image','none');
   expect(await world.locator('[data-layer]').evaluateAll(nodes=>nodes.filter(n=>getComputedStyle(n).filter!=='none').length)).toBe(0);
-  await expect(world.locator('[data-scenery]')).toHaveCount(187);
+  await expect(world.locator('[data-scenery]')).toHaveCount(205);
   const shadows=world.locator('img[data-layer="shadows"]');
   await expect(shadows).toHaveCount(1);
   await expect.poll(()=>shadows.evaluate(img=>img.complete && img.naturalWidth===1672)).toBe(true);

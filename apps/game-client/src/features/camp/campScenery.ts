@@ -1,5 +1,6 @@
 import { assemble, piece, type Piece } from '../painted-map/scenery';
 import * as kit from '../painted-map/assemblies';
+import { campFieldKit } from './campFieldKit';
 
 export const campPieces:Piece[] = [
   piece('gate', 'gate', 'ruins', 1446, 277, 692, 350, {depth: -109, pivot: -48}),
@@ -114,4 +115,5 @@ export const campPieces:Piece[] = [
   ...assemble('tools', 263, 745, kit.digTools),
   ...assemble('chest', 648, 719, kit.readingChest),
   ...assemble('campfire', 842, 567, kit.campfire),
+  ...campFieldKit,
 ];
