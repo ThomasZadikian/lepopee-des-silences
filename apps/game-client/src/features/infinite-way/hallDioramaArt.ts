@@ -382,9 +382,9 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
         box(wall, 0, y, 0, span+.18, h, d, c)
     }
     const glowX = (x:number) => long||!expanded? x*span/14 : Math.sign(x)*(Math.abs(x)<=2.36?Math.abs(x): 2.36+(Math.abs(x)-2.36)*(span/2-2.36)/(7-2.36))
-    for (const x of [-5.7, -3.74, -1.72, 1.72, 3.74, 5.7]) {
+    for (const [pier, x] of [-5.7, -3.74, -1.72, 1.72, 3.74, 5.7].entries()) {
       // The entrance to the Turtle room occupies this pier.
-      if (painted && index === 0 && x === 3.74) continue
+      if (painted && index === 0 && pier === 4) continue
       const wallX = glowX(x)
       if (painted) {
         const sconce = paintedCard(wall, wallX, 2.73, .06, .385, 1.31,

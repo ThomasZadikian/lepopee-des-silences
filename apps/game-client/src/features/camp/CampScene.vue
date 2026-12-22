@@ -329,7 +329,7 @@ onUnmounted(()=>{
 <template>
   <section class="camp nv" aria-label="Camp des fouilles">
     <div ref="campStage" class="stage" :aria-busy="preparing" :inert="preparing" :data-view="follow ? 'follow' : 'wide'">
-      <div class="world" ref="world" :style="camera" @click="clickGround">
+      <div class="world" ref="world" :style="camera" @click="clickGround" tabindex="0" aria-label="Carte du camp · déplacement aux flèches" @keydown.self.stop="keyDown">
         <PaintedScenery :pieces="scenery" :width="width" :height="height" :floor="floor" :forest="forest" :focus="player" :framing="framing" :reduced-motion="reducedMotion"
           description="Campement dans la lumière du matin. Les ruines sont au nord-est."/>
         <PaintedAtmosphere place="camp" :drift="atmosphere"/>
@@ -400,7 +400,7 @@ onUnmounted(()=>{
     <Transition name="camp-load">
       <CampLoadingScreen v-if="preparing"/>
     </Transition>
-    <dialog ref="modal" :class="{'ruins-dialog':current?.id==='ruin','south-dialog':current?.id==='anselme'}" :aria-label="dialogueLabel" @cancel.prevent="dismiss" @click.self="dismiss">
+    <dialog ref="modal" :class="{'ruins-dialog':current?.id==='ruin','south-dialog':current?.id==='anselme'}" :aria-label="dialogueLabel" @cancel.prevent="dismiss" @click.self="dismiss" @keydown.esc.prevent.stop="dismiss">
       <template v-if="current">
         <img v-if="currentPortrait" :src="currentPortrait" alt=""/>
         <div class="dialog-body">

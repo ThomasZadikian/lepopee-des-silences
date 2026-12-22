@@ -72,7 +72,7 @@ async function inspect(target:'inscription'|'door'){
 }
 const goInscription = () => walk(inscription,()=>void inspect('inscription'));
 const goDoor = () => open.value
-  ? walk(exit,()=>{arrived.value=true;nextTick(()=>stage.value?.querySelector<HTMLButtonElement>('.terminal button')?.focus());})
+  ? walk(exit,()=>{arrived.value=true;void nextTick(()=>stage.value?.querySelector<HTMLButtonElement>('.terminal button')?.focus());})
   : walk(threshold,()=>void inspect('door'));
 function select(id:SymbolId){
   if(unlocks(observed.value,id)){
@@ -80,6 +80,16 @@ function select(id:SymbolId){
     if(!reduced.matches){opening.value=true; doorTimer=setTimeout(()=>{opening.value=false;},1150);}
   }
   else detail.value=observed.value?'La porte ne réagit pas.':'Le motif de la stèle manque encore.';
+}
+const floorDirection: Record<string, Point> = {
+  ArrowUp: {x: 0,y: -1}, ArrowDown: {x: 0,y: 1},
+  ArrowLeft: {x: -1,y: 0}, ArrowRight: {x: 1,y: 0},
+};
+function keyFloor(event:KeyboardEvent){
+  const step = floorDirection[event.key];
+  if (!step || event.altKey || event.ctrlKey || event.metaKey || menuOpen.value || notebookOpen.value) return;
+  event.preventDefault();
+  walk({x:player.value.x+step.x*32,y:player.value.y+step.y*32});
 }
 function key(event:KeyboardEvent){
   if(event.defaultPrevented || event.repeat || panel.value || menuOpen.value || notebookOpen.value || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -125,7 +135,7 @@ onUnmounted(()=>{window.removeEventListener('keydown',key);cancelAnimationFrame(
 <template>
   <section class="camp nv temple-preview" aria-label="Temple · prototype">
     <div ref="stage" class="stage" tabindex="-1" :data-view="follow?'follow':'wide'" :data-door-open="open">
-      <div ref="world" class="world" :style="[camera,sceneLight]" @click="clickFloor">
+      <div ref="world" class="world" :style="[camera,sceneLight]" @click="clickFloor" tabindex="0" aria-label="Carte du vestibule · déplacement aux flèches" @keydown.self="keyFloor">
         <img class="land" src="./art/temple.webp" alt="Vestibule souterrain en pierre, avec une stèle à gauche et une arche au fond." draggable="false">
         <PaintedAtmosphere place="temple" :drift="atmosphere"/>
         <img v-for="support in templeDoorSupports" :key="support.id" class="door-support"

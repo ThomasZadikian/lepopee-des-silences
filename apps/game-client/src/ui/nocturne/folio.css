@@ -96,7 +96,7 @@ dialog.nv.nv-carnet.tome>nav button[aria-current]::after{
 .nv-carnet .nv-fiche > div,.nv-carnet .known,.nv-carnet .folio-index {
   color:var(--feuillet);text-shadow:0 0 5px #ffe2bd;overflow:auto;max-height:100%;scrollbar-width:thin;
 }
-.nv-carnet .nv-fiche > div {height:87%;display:flex;flex-direction:column;justify-content:space-evenly;justify-content:safe space-evenly}
+.nv-carnet .nv-fiche > div {height:87%;display:flex;flex-direction:column;justify-content:space-evenly}
 .nv-carnet .nv-fiche .nv-companion,.nv-carnet .known button{
   color:var(--feuillet);font-weight:600;line-height:1.13;text-align:left;
   padding:.55em .28em;gap:.45em;box-shadow:none;border:0;text-shadow:0 0 6px #fff0d6;
