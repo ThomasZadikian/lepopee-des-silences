@@ -52,6 +52,7 @@ test('le voile du camp ne bouge qu’en vue suivie et ne bloque pas la carte', a
   await expect(layer).not.toHaveCSS('transform',rest);
 
   const walker = camp.locator('.hero[data-hero=porteur]');
+  await expect.poll(() => walker.evaluate(el=>Number(el.style.getPropertyValue('--actor-scale')))).toBe(1);
   const start = await walker.getAttribute('style');
   await page.keyboard.down('ArrowUp');
   try {
@@ -59,6 +60,7 @@ test('le voile du camp ne bouge qu’en vue suivie et ne bloque pas la carte', a
   } finally {
     await page.keyboard.up('ArrowUp');
   }
+  expect(await walker.evaluate(el=>Number(el.style.getPropertyValue('--actor-scale')))).toBe(1);
   await camp.getByRole('button',{name:'Vue d’ensemble'}).click();
   await expect(layer).toHaveCSS('transform',rest);
   expect(fixture.pageErrors).toEqual([]);

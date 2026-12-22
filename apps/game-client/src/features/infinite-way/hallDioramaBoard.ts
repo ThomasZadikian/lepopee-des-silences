@@ -1,3 +1,4 @@
+import { paintedActorScale, paintedActorRanges } from './spatial/paintedActorPerspective';
 import { hallPaintedPartyMagnification, paintedCamera, paintedLayout, paintedScene } from './spatial/paintedRoom';
 import { explorationScale } from './spatial/spatialRoomProfile';
 import type { HallSpatialPose } from './spatial/hallSpatialParty';
@@ -161,6 +162,7 @@ export function createHallDioramaBoard(
   const orbit: HallDioramaCameraOrbit = { ...goal };
   let manualCamera = false;
   let followBlend = orbit.mode === 'follow' ? 1 : 0;
+  const figurePerspective = (z:number) => painting ? paintedActorScale(z/scale,paintedActorRanges.palace,followBlend) : 1;
   const life = createPalaceLayer(scene, landing, HALL_DIORAMA.floorY, redraw, scale, !!painting);
   const start = fromArt(profile.entry);
   const focus = { x: start.x, z: start.z };
@@ -400,7 +402,9 @@ export function createHallDioramaBoard(
     orbit.yaw += Math.atan2(Math.sin(goal.yaw - orbit.yaw), Math.cos(goal.yaw - orbit.yaw)) * blend;
     orbit.pitch = MathUtils.lerp(orbit.pitch, goal.pitch, blend);
     orbit.zoom = MathUtils.lerp(orbit.zoom, goal.zoom, blend);
-    followBlend = MathUtils.lerp(followBlend, goal.mode === 'follow' ? 1 : 0, blend);
+    const followTarget = goal.mode === 'follow' ? 1 : 0;
+    followBlend = MathUtils.lerp(followBlend, followTarget, blend);
+    if (Math.abs(followBlend-followTarget)<.0001) followBlend = followTarget;
     for (const axis of ['x','z'] as const) {
       const delta = player[axis]-focus[axis];
       focus[axis] += (delta - MathUtils.clamp(delta,-.42,.42))*blend;
@@ -414,7 +418,7 @@ export function createHallDioramaBoard(
         z: camera.position.z - paintedCameraOriginZ,
       }, followBlend, state.motion);
     } else placeHallDioramaCamera(perspective, orbit, focus, followBlend, panoramic, scale);
-    life.draw(camera, dt, player, state.motion);
+    life.draw(camera, dt, player, state.motion, figurePerspective);
     const horizon = horizonFrame(orbit.yaw, orbit.pitch, orbit.zoom);
     const alpha = horizon.opacity.toFixed(3);
     const x = horizon.left.toFixed(2) + '%';
@@ -449,6 +453,11 @@ export function createHallDioramaBoard(
     }
     for (const [id, a] of actors) {
       if (!a.shadow.visible) continue;
+      const depth = figurePerspective(a.shadow.position.z);
+      const magnification = painting && !landing && id.startsWith('party:')
+        ? hallPaintedPartyMagnification(followBlend) : 1;
+      const visualScale = depth * magnification;
+      if (painting) a.shadow.scale.setScalar(a.baseShadowScale * visualScale);
       if (a.illustrated) {
         const { card, height: h, idle } = a.illustrated;
         const map = card.material.map?.image as HTMLImageElement | undefined;
@@ -456,8 +465,8 @@ export function createHallDioramaBoard(
         card.visible = true;
         const { x, z } = a.shadow.position;
         const breath = idle === 'breath';
-        const scaleY = breath ? 1 + .014 * Math.sin(time * 2.8) : 1;
-        card.scale.set(h * map.width / map.height, scaleY, 1);
+        const scaleY = depth * (breath ? 1 + .014 * Math.sin(time * 2.8) : 1);
+        card.scale.set(depth * h * map.width / map.height, scaleY, 1);
         const bob = breath ? 0 : .065 + .056 * Math.sin(time * (idle === 'flutter' ? 3.8 : 2.1));
         const sway = breath ? .012 : .05;
         card.position.set(x + sway * Math.sin(time * 2), HALL_DIORAMA.floorY + h * scaleY / 2 + bob, z);
@@ -466,13 +475,7 @@ export function createHallDioramaBoard(
       }
       if (!a.sprite) continue;
       const card = a.sprite.card;
-      if (painting && !landing && id.startsWith('party:')) {
-        // Scale the illustration around its existing foot anchor, not the actor's position,
-        // walk cycle or route. Taper the enlargement when switching to follow mode.
-        const magnification = hallPaintedPartyMagnification(followBlend);
-        card.scale.setScalar(a.baseSpriteScale * magnification);
-        a.shadow.scale.setScalar(a.baseShadowScale * magnification);
-      }
+      if (painting) card.scale.setScalar(a.baseSpriteScale * visualScale);
       card.visible = a.sprite.ready();
       if (painting) card.rotation.x = -painting.pitch;
       card.rotation.y = painting ? 0 : Math.atan2(camera.position.x - card.position.x, camera.position.z - card.position.z);
@@ -523,7 +526,7 @@ export function createHallDioramaBoard(
       camera.matrixWorld.toArray(projectedCamera);
       resizeDirty = stateDirty = false;
     }
-    servant?.draw(painting ? { x: 0, z: 10000 } : camera.position, time, state.motion);
+    servant?.draw(painting ? { x: 0, z: 10000 } : camera.position, time, state.motion, figurePerspective);
     renderer.render(scene, camera);
     if (!presented && artReady && atlasReady && [...actors.values()].every(a =>
       !a.shadow.visible || !a.sprite || !('animate' in a.sprite) || a.sprite.ready())) {

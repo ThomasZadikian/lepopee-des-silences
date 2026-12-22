@@ -12,6 +12,10 @@ test('le Porteur contourne la tente ouest et passe derrière puis devant la toil
   const camp = page.locator('.camp');
   const world = camp.locator('.world');
   const hero = camp.locator('[data-hero="porteur"]');
+  const size = () => hero.evaluate(el=>Number(el.style.getPropertyValue('--actor-scale')));
+  const farNpc = camp.locator('[data-person="silas"]');
+  const nearNpc = camp.locator('[data-person="anselme"]');
+  const npcSize = (target) => target.evaluate(el=>Number(el.style.getPropertyValue('--actor-scale')));
   const tent = camp.locator('[data-scenery="west-tent"]');
   await expect(hero).toBeVisible();
   await expect.poll(()=>tent.evaluate(img=>img.complete && img.naturalWidth===1672)).toBe(true);
@@ -28,13 +32,19 @@ test('le Porteur contourne la tente ouest et passe derrière puis devant la toil
     return +(await hero.evaluate(el=>getComputedStyle(el).zIndex));
   }
   const frontPlane = +(await tent.evaluate(el=>getComputedStyle(el).zIndex));
+  const frontSize = await size();
+  expect(await npcSize(farNpc)).toBeLessThan(await npcSize(nearNpc));
   await walk(152,600);
   await walk(368,552);
   expect(await depth()).toBeLessThan(frontPlane);
+  expect(await size()).toBeLessThan(frontSize);
   // Same depth in the camera-follow view, without changing world coordinates.
   await page.keyboard.press('v');
   await expect(camp.locator('.stage')).toHaveAttribute('data-view','follow');
   expect(await depth()).toBeLessThan(frontPlane);
+  expect(await size()).toBe(1);
+  expect(await npcSize(farNpc)).toBe(1);
+  expect(await npcSize(nearNpc)).toBe(1);
   await camp.getByRole('button',{name:'Vue d’ensemble',exact:true}).click();
   await expect(camp.locator('.stage')).toHaveAttribute('data-view','wide');
   await walk(520,536);

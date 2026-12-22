@@ -17,6 +17,9 @@
 .person:before{box-shadow:0 0 .85cqw #ffe27f96,inset 0 0 .64cqw #ffdb64ad;border:1px solid #ffdc7f87;background-color:#f5bf4840}
 .camp button.person:focus-visible{outline:none}.person:focus-visible:before,.person:hover:before,.person.chosen:before{box-shadow:0 0 1.15cqw #ffe37a,inset 0 0 .7cqw #ffde83}
 .hero{pointer-events:none;width:9%;aspect-ratio:1;transform:translate(-50%,-89%)}
+/* The same ground point must stay fixed when the sprite changes size. */
+.person{transform-origin:50% 100%;transform:translate(-50%,-100%) scale(var(--actor-scale,1))}
+.hero{transform-origin:50% 89%;transform:translate(-50%,-89%) scale(var(--actor-scale,1))}
 .hero:before{bottom:8%;left:18%;width:64%}
 .pose{position:absolute;inset:0;background-size:400% 100%;background-repeat:no-repeat;filter:drop-shadow(0 2px 2px #190e18a6)}
 @media (prefers-reduced-motion:no-preference){

@@ -38,16 +38,17 @@ export function usePrologueCamera(player: Readonly<Ref<Point>>, width: number, h
     const {s,x,y} = framing.value;
     return { transform: `translate(${x}%,${y}%) scale(${s})` };
   });
+  const followBlend = computed(() => (scale.value-1)/(followScale-1));
   const atmosphere = computed(() => {
     const {s,x,y} = framing.value;
     const midpoint = 50 * (1-s);
     return boundedPaintedParallax(
       {x:(midpoint-x)/s, z:(midpoint-y)/s}, {x:.19,z:.12,maxX:2.1,maxZ:1.25},
-      (s-1)/(followScale-1), !reduced.matches,
+      followBlend.value, !reduced.matches,
     );
   });
 
-  return {follow,style,toggle,advance,atmosphere};
+  return {follow,style,toggle,advance,atmosphere,followBlend};
 }
 
 export function walkFacing(dx: number, dy: number) {

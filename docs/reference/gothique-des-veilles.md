@@ -66,6 +66,8 @@ Le clair-obscur doit rester lisible à l'arrêt, en vue d'ensemble comme en suiv
 
 Les lumières et brumes indépendantes sont non interactives. Leur décalage se calcule sur la **position réellement cadrée de la caméra**, est borné et reste nul en vue d’ensemble et en mouvement réduit. Distinguer une source locale ancrée (feu, lanterne, pied de lampe) du voile d’ambiance qui peut glisser. Choisir la couleur et l'amplitude pour chaque pièce, sans filtre global : le vitrail du Hall, la lumière froide de l’arcade du Palier, la brume fraîche derrière le feu du Camp des fouilles et le rayon rasant avec lanterne dans le vestibule du Temple. Le camp conserve ses masques de terrain ; les jambages du Temple sont découpés dans leur peinture et ne modifient pas l'ouverture de l'arche. Sur le Palier, le Tome conserve ses propres plans, sans ajouter de mobilier artificiel.
 
+La taille des silhouettes mobiles varie avec la profondeur du pied sur le sol peint, entre 80 % au fond et 110 % près de la caméra par rapport à leur taille en vue d’ensemble précédente. Cet effet s’efface pendant le zoom ; une fois en suivi, le facteur vaut 1 quelle que soit la position. Il ne concerne ni le mobilier fixe ni les silhouettes intégrées à un décor indivisible. Appliquer le facteur à la silhouette autour de son pied, jamais au trajet, à la cadence de marche ou aux règles d’interaction.
+
 Pour une nouvelle carte, noter la position de chaque source et le pied de chaque masque, puis vérifier un aller-retour derrière et devant le décor, un clic au sol, un passage de porte, les deux cadrages et le mouvement réduit.
 
 ## Validation avant intégration

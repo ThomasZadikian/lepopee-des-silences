@@ -40,6 +40,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
   // The same non-disappearing mask applies to roaming actors and complete
   // vignettes: several room plates contain their inhabitants in the artwork.
   const scenePresence = new Set<Sprite>()
+  const actorSizes = new Map<Sprite,number>()
   const fixedHallFurniture = new Set<Sprite>()
   const decor: Lamp[] = []
   const textures = new Map<string,Texture>()
@@ -71,7 +72,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     const distance=Math.hypot(dx,dz)
     const sector=distance>.00001?hallSector(Math.atan2(dx,dz),actor.sector):actor.sector??0
     actor.sector=sector
-    if(!actor.render(dt,distance*128/obj.scale.x,bearingRows[sector]!,sector>4,true))return false
+    if(!actor.render(dt,distance*128/(actorSizes.get(obj) ?? obj.scale.x),bearingRows[sector]!,sector>4,true))return false
     actor.map.needsUpdate=true
     obj.material.map=actor.map
     return true
@@ -90,6 +91,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
     cards.length = residents.length = decor.length = 0
     scenePresence.clear()
     fixedHallFurniture.clear()
+    actorSizes.clear()
     handoff = guestWalk = undefined
     children.length = 0
     signature = ''
@@ -153,6 +155,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       const sheet = mobile(first ? 'domestique' : 'messager') ?? people
       const speaker = card(texture(sheet,first ? 4 : 8),point.x,point.z-.48,painted ? 2.45 : 1.58)
       scenePresence.add(speaker)
+      actorSizes.set(speaker,speaker.scale.x)
     }
     if (index>=0 && !painted) walls = hangings(scene,palier ? 6 : 7.08,index,intensity,redraw,scale)
     const safe = (x:number,z:number) => !reserved.some(r => Math.hypot(x-r.x,z-r.z)<1.76)
@@ -190,6 +193,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
         const obj = card(walk,route!.x,who ? route!.end : route!.start,painted ? 2.45 : 1.58)
         residents.push({card:obj,walk,gestures,role:who,row:patrol ? row : -1})
         scenePresence.add(obj)
+        actorSizes.set(obj,obj.scale.x)
       }
       job(feast ? palier ? 'messager' : 'serveuse' : role >= 0 ? 'rondes' : funeral ? 'domestique' : 'messager',0)
       if (intensity >= 2 && index >= 0) {
@@ -203,6 +207,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
         if (clerk) {
           clerk.name = 'full'
           scenePresence.add(clerk)
+          actorSizes.set(clerk,clerk.scale.x)
         }
       }
       return
@@ -234,7 +239,10 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       const desk = palier || theme === 'oublie'
       const actor = prop(desk ? scribe : instrument ? violin : sheet,
         desk || instrument ? 0 : tile,x,station,1.7)
-      if (actor) scenePresence.add(actor)
+      if (actor) {
+        scenePresence.add(actor)
+        actorSizes.set(actor,actor.scale.x)
+      }
       if (actor && desk && feast) actor.material.color.setHex(0xffc28e)
       if (actor && (desk || instrument || sheet === staff || sheet === people)) actor.name = desk || instrument ? 'full' : 'idle'
     }
@@ -242,6 +250,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       const guest = prop(mobile('invitee-gestes'),8,x,(station+z)/2,1.68)
       if (guest) {
         scenePresence.add(guest)
+        actorSizes.set(guest,guest.scale.x)
         guest.name = 'guest'
         guestOrigin = guest.position.z
         guestWalk = texture(mobile('invitee') ?? people,0,'guest')
@@ -259,7 +268,7 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
 
     }
   }
-  function draw(camera: Camera, dt: number, player: Point, motion: boolean) {
+  function draw(camera: Camera, dt: number, player: Point, motion: boolean, perspective?: (z:number)=>number) {
     if (!signature) return
     if (motion && !frozen) {
       if (halt>0) halt -= dt
@@ -316,6 +325,8 @@ export function createPalaceLayer(scene: Scene, palier: boolean, y: number, redr
       if (handoff) handoff.position.set(route.x,y+action.height,action.objectZ)
       if (handoff) handoff.userData.hidden = !action.transfer || residents.some(r=>!r.card.material.map?.image)
     }
+    if (painted && perspective) for (const [actor,size] of actorSizes)
+      actor.scale.setScalar(size*perspective(actor.position.z))
     for (const obj of cards) {
       const {x,z} = obj.position
       if (!obj.material.map?.image || obj.userData.hidden) {

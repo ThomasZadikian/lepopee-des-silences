@@ -68,7 +68,7 @@ export function createHallServantWorld(group: Group, floor: number, redraw: () =
       point = next;
       cue = nextCue;
     },
-    draw(camera: Point, now: number, motion = true) {
+    draw(camera: Point, now: number, motion = true, perspective = (_z:number) => 1) {
       const sceneMs = performance.now() - sceneStarted;
       const showingButler = cue === 'arrival' || cue === 'exchange' || cue === 'vanish' || cue === 'done';
       actor.visible = !!point && cue !== 'offstage' && cue !== 'done' && !!atlas.image;
@@ -101,9 +101,12 @@ export function createHallServantWorld(group: Group, floor: number, redraw: () =
           animated.needsUpdate = true;
         }
         butler.position.set(x, floor, z);
+        butler.scale.setScalar(perspective(z));
         butler.visible = true;
       }
       if (!actor.visible) return;
+      const depth = perspective(point.z);
+      actor.scale.setScalar(depth);
       const fade = cue === 'vanish' ? Math.min(sceneMs / HALL_SERVANT_REPORT_VANISH_MS, 1) : 0;
       material.opacity = 1 - fade;
       if (cue === 'vanish') {
@@ -112,9 +115,9 @@ export function createHallServantWorld(group: Group, floor: number, redraw: () =
         for (let i = 0; i < ashPositions.count; i++) {
           const angle = i * 2.39996;
           const radius = .11 + fade * (.23 + (i % 7) * .096);
-          ashPositions.setXYZ(i, point.x + Math.cos(angle) * radius,
-            floor + .28 + (i % 13) * .092 + fade * (.43 + (i % 5) * .13),
-            point.z + Math.sin(angle) * radius);
+          ashPositions.setXYZ(i, point.x + depth * Math.cos(angle) * radius,
+            floor + depth * (.28 + (i % 13) * .092 + fade * (.43 + (i % 5) * .13)),
+            point.z + depth * Math.sin(angle) * radius);
         }
         ashPositions.needsUpdate = true;
       }
@@ -136,8 +139,10 @@ export function createHallServantWorld(group: Group, floor: number, redraw: () =
         const f = frame.fall;
         const horizontal = .31 + .28 * f;
         plate.visible = true;
-        plate.position.set(point.x + Math.cos(yaw) * horizontal + .045 * Math.sin(yaw),
-          floor + .035 + .9 * (1 - f * f), point.z - Math.sin(yaw) * horizontal + .045 * Math.cos(yaw));
+        plate.scale.setScalar(depth);
+        plate.position.set(point.x + depth * (Math.cos(yaw) * horizontal + .045 * Math.sin(yaw)),
+          floor + depth * (.035 + .9 * (1 - f * f)),
+          point.z + depth * (-Math.sin(yaw) * horizontal + .045 * Math.cos(yaw)));
         plate.rotation.set(-Math.PI / 2 * f, yaw, Math.PI * 1.2 * (1 - f));
       }
     },

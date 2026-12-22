@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { distance, type Point } from '../camp/camp';
 import { usePrologueCamera, walkFacing } from '../camp/prologueMotion';
+import { paintedActorScale, paintedActorRanges } from '../infinite-way/spatial/paintedActorPerspective';
 import PaintedAtmosphere from '../camp/PaintedAtmosphere.vue';
 import { templeDoorSupports } from './templeScenery';
 import WalkingFigure from '../locomotion/WalkingFigure.vue';
@@ -37,10 +38,14 @@ const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLElement>();
 const world = ref<HTMLElement>();
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-const {follow,style:camera,atmosphere,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
+const {follow,style:camera,atmosphere,followBlend,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
 let path:Point[] = [], arrival:(()=>void)|undefined;
 let frame = 0, last = 0;
 const pos = (p:Point) => ({ left: p.x/width*100+'%', top: p.y/height*100+'%' });
+const actorPlacement = (p:Point) => ({
+  ...pos(p), zIndex:Math.round(p.y),
+  '--actor-scale':paintedActorScale(p.y,paintedActorRanges.temple,followBlend.value),
+});
 const sceneLight = computed(()=>({'--light-x':player.value.x/width*100+'%', '--light-y':(player.value.y-33)/height*100+'%'}));
 function stop(){path=[]; arrival=undefined; destination.value=undefined;}
 function closePanel(){dialog.value?.close(); panel.value=undefined;}
@@ -128,7 +133,7 @@ onUnmounted(()=>{window.removeEventListener('keydown',key);cancelAnimationFrame(
         <div v-if="destination" class="target" :style="pos(destination)"/>
         <button type="button" class="site slate" :style="pos(inscription)" aria-label="Examiner la stèle" @click.stop="goInscription"><span class="label">Stèle gravée</span></button>
         <button type="button" class="site threshold" :style="pos(threshold)" :aria-label="open?'Franchir la porte':'Examiner la porte'" @click.stop="goDoor"><span class="label">{{open?'Franchir la porte':'Porte de pierre'}}</span></button>
-        <div v-for="a in actors" :key="a.id" class="hero" :data-hero="a.id" aria-hidden="true" :style="{...pos(a.point),zIndex:Math.round(a.point.y)}">
+        <div v-for="a in actors" :key="a.id" class="hero" :data-hero="a.id" aria-hidden="true" :style="actorPlacement(a.point)">
           <WalkingFigure :figure="a.id" :point="a.point" :row="heading" :flip="reverse" :size="width*.078"/>
         </div>
         <span class="lantern" :style="pos(player)" aria-hidden="true"/>

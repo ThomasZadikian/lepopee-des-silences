@@ -175,3 +175,21 @@ it('keeps the fixed armchair visible and opaque as the Porteur crosses the paint
   expect(scene.children.some(o=>o instanceof Sprite && o.position.x===-22.7 && o.position.z===18)).toBe(false)
   layer.dispose()
 })
+
+it('changes painted residents around their feet but leaves the furniture alone', () => {
+  const {scene,camera}=setup();
+  const layer=createPalaceLayer(scene,false,.045,()=>{},1,true);
+  layer.update(dto('fete'),[]);
+  const residents=scene.children.filter(obj=>obj instanceof Sprite && obj.scale.y===2.45) as Sprite[];
+  const furniture=scene.children.find(obj=>obj instanceof Sprite && obj.scale.y===2.7)!;
+  expect(residents).toHaveLength(2);
+  const feet=residents.map(actor=>actor.position.clone());
+  layer.draw(camera,0,party,false,z=>z<0?.8:1.1);
+  const sizes=residents.map(actor=>actor.scale.x);
+  expect(new Set(sizes).size).toBe(2);
+  expect(furniture.scale.x).toBe(2.7);
+  for (const [i,actor] of residents.entries()) expect(actor.position.equals(feet[i]!)).toBe(true);
+  layer.draw(camera,0,party,false,()=>1);
+  expect(residents.map(actor=>actor.scale.x)).toEqual([2.45,2.45]);
+  layer.dispose();
+});

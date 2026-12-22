@@ -11,6 +11,7 @@ import { campOccluders } from './campScenery';
 import groundAtlasUrl from '../../assets/hall-diorama/noeuds.png';
 import groundAtlas from '../../assets/hall-diorama/noeuds.json';
 import { usePrologueCamera, walkFacing } from './prologueMotion';
+import { paintedActorScale, paintedActorRanges } from '../infinite-way/spatial/paintedActorPerspective';
 import PaintedAtmosphere from './PaintedAtmosphere.vue';
 import WalkingFigure from '../locomotion/WalkingFigure.vue';
 import CampDialogueText from './CampDialogueText.vue';
@@ -90,7 +91,7 @@ const pending = ref<Site>();
 const destination = ref<Point>();
 const near = computed(()=>sites.find(site=>!group.value.has(site) && distance(player.value,stand(site))<55));
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-const {follow,style:camera,atmosphere,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
+const {follow,style:camera,atmosphere,followBlend,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
 const keys = new Set<string>();
 const porter = ref<Point>({...people[2]});
 const facing = ref(1);
@@ -99,6 +100,10 @@ const flip = ref(false);
 let clock=0, walked=0, frame=0, last=0;
 let route:Point[]=[];
 const place = (p:Point) => ({left:p.x/width*100+'%', top:p.y/height*100+'%'});
+const actorPlacement = (p:Point) => ({
+  ...place(p), zIndex:Math.round(p.y),
+  '--actor-scale':paintedActorScale(p.y,paintedActorRanges.camp,followBlend.value),
+});
 function groundDetailBox(art: keyof typeof groundAtlas.frames) {
   const {rect, pivot, width, height} = groundAtlas.frames[art];
   return [rect[0]! + pivot[0]! - width / 2, rect[1]! + pivot[1]! - height, width, height].join(' ');
@@ -300,7 +305,7 @@ onUnmounted(()=>{
         <button class="ruins" aria-label="Rejoindre les ruines" @click.stop="select(ruin)"/>
         <div v-if="destination" class="target" :style="place(destination)"/>
         <button v-for="p in people" :key="p.id" :data-person="p.id" class="person" :aria-label="'Voir '+p.name"
-          :class="{chosen:pending?.id===p.id || near?.id===p.id}" :style="{...place(p.id==='silas'?porter:p),zIndex:Math.round(p.id==='silas'?porter.y:p.y)}" @click.stop="select(p)"
+          :class="{chosen:pending?.id===p.id || near?.id===p.id}" :style="actorPlacement(p.id==='silas'?porter:p)" @click.stop="select(p)"
           @pointerenter="hoveredPerson=p.id" @pointerleave="clearHovered(p.id)"
           @focusin="focusedPerson=p.id" @focusout="clearFocused(p.id)">
           <WalkingFigure v-if="p.id==='silas'" figure="silas" :resident="image('silas-map')!" :point="porter"
@@ -308,17 +313,17 @@ onUnmounted(()=>{
           <span v-else class="pose" :style="{backgroundImage:'url('+image(p.id+'-map')+')',backgroundPositionX:'33.333%'}"/>
         </button>
         <button v-for="c in waiting" :key="c.id" class="hero recruit" :data-hero="c.id"
-          :aria-label="'Recruter '+c.site.name+' · '+c.name" :style="{...place(c),zIndex:c.y}"
+          :aria-label="'Recruter '+c.site.name+' · '+c.name" :style="actorPlacement(c)"
           @click.stop="select(c.site)"
           @pointerenter="hoveredPerson=c.id" @pointerleave="clearHovered(c.id)"
           @focusin="focusedPerson=c.id" @focusout="clearFocused(c.id)">
           <WalkingFigure :figure="c.id" :point="c" :row="c.id==='mane'?0:1" :flip="c.id==='thomas'" :size="width*.09"/>
         </button>
         <div v-for="m in shownMembers" :key="'ally-'+m.id" class="hero" aria-hidden="true" :data-hero="m.id"
-          :style="{...place(m),zIndex:Math.round(m.y)}">
+          :style="actorPlacement(m)">
           <WalkingFigure :figure="m.id" :point="m" :row="m.row" :flip="m.flip" :size="width*.09"/>
         </div>
-        <div class="hero" data-hero="porteur" aria-hidden="true" :style="{...place(player),zIndex:Math.round(player.y)}">
+        <div class="hero" data-hero="porteur" aria-hidden="true" :style="actorPlacement(player)">
           <WalkingFigure figure="porteur" :point="player" :row="facing" :flip="flip" :size="width*.09"/>
         </div>
         <span v-if="contextLabel" class="actor-hint" :style="place(contextLabel.at)" aria-hidden="true">
