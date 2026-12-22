@@ -6,13 +6,18 @@ import { useRoute, useRouter } from 'vue-router';
 
 import TitleMusic from '../shared/components/TitleMusic.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
+import CampLoadingScreen from '../features/camp/CampLoadingScreen.vue';
 import { clearSelectedCharacter, getSelectedCharacterId } from '../features/account/selectedCharacter';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
 import { runLocation } from '../features/runs/runLocation';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 // The prologue is local. The Hall stays outside the new-game path.
-const CampScene = defineAsyncComponent(() => import('../features/camp/CampScene.vue'));
+const CampScene = defineAsyncComponent({
+  loader: () => import('../features/camp/CampScene.vue'),
+  loadingComponent: CampLoadingScreen,
+  delay: 0,
+});
 const inCamp = ref(false);
 const TemplePreview = defineAsyncComponent(() => import('../features/temple/TemplePreview.vue'));
 const inTemplePreview = ref(false);

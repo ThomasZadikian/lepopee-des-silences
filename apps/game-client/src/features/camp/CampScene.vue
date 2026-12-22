@@ -19,8 +19,11 @@ import { usePrologueCamera, walkFacing } from './prologueMotion';
 import { paintedActorScale, paintedActorRanges } from '../infinite-way/spatial/paintedActorPerspective';
 import PaintedAtmosphere from './PaintedAtmosphere.vue';
 import WalkingFigure from '../locomotion/WalkingFigure.vue';
+import {explorationSheetImages,sourceImage} from '../locomotion/actor';
+import {prepareCampImages} from './prepareCampImages';
 import CampDialogueText from './CampDialogueText.vue';
 import PrologueMenu from './PrologueMenu.vue';
+import CampLoadingScreen from './CampLoadingScreen.vue';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
 import '../../ui/nocturne/tokens.css';
 
@@ -112,6 +115,9 @@ function onMotionPreference(event:MediaQueryListEvent){reducedMotion.value=event
 const {follow,style:camera,atmosphere,followBlend,framing,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
 const keys = new Set<string>();
 const menuOpen=ref(false);
+const campStage=ref<HTMLElement>();
+const preparing=ref(true);
+const preparation=new AbortController();
 watch(menuOpen,open=>{if(open) keys.clear();});
 const porter = ref<Point>({...people[2]});
 const facing = ref(1);
@@ -216,7 +222,7 @@ const direction:Record<string,[number,number]>={
   arrowleft:[-1,0],q:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],
 };
 function keyDown(event:KeyboardEvent){
-  if(current.value || menuOpen.value || event.altKey || event.metaKey || event.ctrlKey) return;
+  if(preparing.value || current.value || menuOpen.value || event.altKey || event.metaKey || event.ctrlKey) return;
   const key=event.key.toLowerCase();
   if(import.meta.env.DEV && key==='f8' && !event.repeat){inspectDepth.value=!inspectDepth.value;return}
   if(Object.hasOwn(direction,key)){
@@ -265,7 +271,7 @@ function advance(dt:number){
 }
 function draw(now:number){
   const dt=last?Math.min(.1,(now-last)/1000):0; last=now;
-  if(!current.value && !menuOpen.value){
+  if(!preparing.value && !current.value && !menuOpen.value){
     const before=walked, start=player.value;
     let interacted=advance(dt);
     const nearSouth=southExitNearby(player.value);
@@ -293,14 +299,24 @@ function draw(now:number){
   frame=requestAnimationFrame(draw);
 }
 const backwards=ref(false);
+async function revealCamp(){
+  const rendered=Array.from(campStage.value?.querySelectorAll('img') ?? []);
+  const residentSheets=people.map(person=>image(person.id+'-map')).filter((url):url is string=>!!url);
+  const reserves=[...residentSheets,groundAtlasUrl].map(sourceImage);
+  await prepareCampImages([...rendered,...reserves,...explorationSheetImages()],preparation.signal);
+  if(!preparation.signal.aborted) preparing.value=false;
+}
+
 onMounted(()=>{
   void loadPlayerName();
+  void revealCamp();
   reduced.addEventListener('change',onMotionPreference);
 
   window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
   window.addEventListener('blur',blur);frame=requestAnimationFrame(draw);
 });
 onUnmounted(()=>{
+  preparation.abort();
   clearTimeout(timer);clearTimeout(notesTimer);
   reduced.removeEventListener('change',onMotionPreference);
   window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);
@@ -310,7 +326,7 @@ onUnmounted(()=>{
 
 <template>
   <section class="camp nv" aria-label="Camp des fouilles">
-    <div class="stage" :data-view="follow ? 'follow' : 'wide'">
+    <div ref="campStage" class="stage" :aria-busy="preparing" :inert="preparing" :data-view="follow ? 'follow' : 'wide'">
       <div class="world" ref="world" :style="camera" @click="clickGround">
         <PaintedScenery :pieces="scenery" :width="width" :height="height" :floor="floor" :forest="forest" :focus="player" :framing="framing" :reduced-motion="reducedMotion"
           description="Campement dans la lumière du matin. Les ruines sont au nord-est."/>
@@ -376,6 +392,9 @@ onUnmounted(()=>{
         </div>
       </footer>
     </div>
+    <Transition name="camp-load">
+      <CampLoadingScreen v-if="preparing"/>
+    </Transition>
     <dialog ref="modal" :class="{'ruins-dialog':current?.id==='ruin','south-dialog':current?.id==='anselme'}" :aria-label="dialogueLabel" @cancel.prevent="dismiss" @click.self="dismiss">
       <template v-if="current">
         <img v-if="currentPortrait" :src="currentPortrait" alt=""/>

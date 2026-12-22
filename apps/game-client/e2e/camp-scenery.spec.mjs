@@ -10,6 +10,7 @@ test('le Porteur contourne la tente ouest et passe derrière puis devant la toil
   await page.locator('[data-mode-discover]').click();
   await page.getByRole('button',{name:'Nouvelle traversée'}).click();
   const camp = page.locator('.camp');
+  await expect(camp.locator('.stage')).toHaveAttribute('aria-busy','false');
   const world = camp.locator('.world');
   const hero = camp.locator('[data-hero="porteur"]');
   const size = () => hero.evaluate(el=>Number(el.style.getPropertyValue('--actor-scale')));
@@ -83,6 +84,7 @@ test('la parallaxe suit le Porteur sans déformer la tente en vue entière',asyn
   await page.locator('[data-mode-discover]').click();
   await page.getByRole('button',{name:'Nouvelle traversée'}).click();
   const camp=page.locator('.camp');
+  await expect(camp.locator('.stage')).toHaveAttribute('aria-busy','false');
   const world=camp.locator('.world');
   const forest=world.locator('.forest');
   const foreground=world.locator('[data-scenery="oak"]');

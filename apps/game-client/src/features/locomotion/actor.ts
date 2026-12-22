@@ -22,6 +22,10 @@ export function sourceImage(url: string) {
   return image;
 }
 
+export function explorationSheetImages() {
+  return sheets.map(sourceImage);
+}
+
 export function createActor(canvas: HTMLCanvasElement, id: string, onReady?: () => void, onError?: () => void) {
   const n = heroIndex(id);
   const image = sourceImage(sheets[n]!);

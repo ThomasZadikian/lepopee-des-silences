@@ -11,6 +11,7 @@ test('le camp révèle deux cristaux dorés en suivi et les masque en vue d’en
   await page.getByRole('button',{name:'Nouvelle traversée'}).click();
 
   const camp = page.getByRole('region',{name:'Camp des fouilles'});
+  await expect(camp.locator('.stage')).toHaveAttribute('aria-busy','false');
   const atmosphere = camp.locator('[data-atmosphere=camp]');
   await expect(atmosphere).toHaveCSS('pointer-events','none');
   await expect(atmosphere.locator('i')).toHaveCSS('transform', 'none');
@@ -45,6 +46,7 @@ test('le voile du camp ne bouge qu’en vue suivie et ne bloque pas la carte', a
   await page.getByRole('button',{name:'Nouvelle traversée'}).click();
 
   const camp = page.getByRole('region',{name:'Camp des fouilles'});
+  await expect(camp.locator('.stage')).toHaveAttribute('aria-busy','false');
   const layer = camp.locator('[data-atmosphere=camp] i');
   const rest = 'matrix(1, 0, 0, 1, 0, 0)';
   await expect(layer).toHaveCSS('transform',rest);

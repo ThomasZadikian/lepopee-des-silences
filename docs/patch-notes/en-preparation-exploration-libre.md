@@ -83,3 +83,5 @@ partie de ce premier passage jouable.
 - Les fenêtres de discussion du Camp et du Temple sont plus larges et moins hautes. Les répliques courtes ne réservent plus trois lignes, et le dialogue d’Anselme se place au centre comme les autres. Le fond laisse davantage voir le décor. Le texte reste lisible et les longues répliques gardent leur découpage en trois lignes par page. Les dialogues de combat ne changent pas.
 
 - Le bouton **Menu** remplace la commande de caméra dans le Camp et le Temple. Il permet de reprendre la scène ou de revenir au menu des traversées. La touche **V** reste disponible et révèle toujours les cristaux du Camp en vue rapprochée.
+
+- L’arrivée au Camp affiche un voile de chargement le temps de préparer les décors et les sprites en mémoire. La carte et ses commandes deviennent accessibles ensuite, sans attente fixe. Une ressource manquante ou trop lente ne bloque pas la traversée. Cette préparation concerne l’entrée dans le Camp, pas les performances de la carte une fois affichée.

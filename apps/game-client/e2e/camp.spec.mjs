@@ -20,6 +20,7 @@ test('Hizumi avant la fratrie, dialogues sans recrutement prématuré et confirm
   await start.click();
   const camp = page.locator('.camp');
   await expect(camp).toBeVisible();
+  await expect(camp.locator('.stage')).toHaveAttribute('aria-busy','false');
   await expect(page.locator('[aria-label="Ouvrir le menu de session"]')).toHaveCount(0);
   await expect(camp).toHaveCSS('letter-spacing','normal');
   const iria = camp.getByLabel('Voir Iria');
@@ -34,6 +35,7 @@ test('Hizumi avant la fratrie, dialogues sans recrutement prématuré et confirm
   await expect(start).toBeFocused();
   await start.click();
   await expect(camp).toBeVisible();
+  await expect(camp.locator('.stage')).toHaveAttribute('aria-busy','false');
   await expect(camp.locator('.stage')).toHaveAttribute('data-view','wide');
   const notes=camp.locator('.quest-notes');
   await expect(notes).toContainText('Découvrez la zone');

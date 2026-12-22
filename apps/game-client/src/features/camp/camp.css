@@ -117,3 +117,6 @@ dialog.south-dialog::backdrop{background:#09081020}
 @media(max-width:780px){
   .quest-notes{max-width:70cqw}
 }
+
+.camp-load-leave-active{transition:opacity .22s ease;pointer-events:none}
+.camp-load-leave-to{opacity:0}
