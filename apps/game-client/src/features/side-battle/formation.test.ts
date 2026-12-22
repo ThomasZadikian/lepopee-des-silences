@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { makeBattleFixture } from './battle.fixture';
-import { battleCamera, battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectActionFrame, projectFormation, projectRankZones, worldRankZones } from './formation';
+import { battleCamera, battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectActionFrame, projectFormation, projectRankLanes } from './formation';
 import { combatRanks } from './ranks';
 
 const aspect = 16 / 9;
@@ -93,20 +93,13 @@ describe('formation du combat de profil', () => {
     expect(projectActionFrame(fighters, aspect, third, 1).points).toEqual(stationary);
   });
 
-  it('puts all living units inside their mirrored tactical zones at each tested aspect', () => {
+  it('keeps all living units on screen at each tested rank and aspect', () => {
     for (const rank of combatRanks) {
       const lineup = fighters.map(fighter => ({ ...fighter, rank }));
       for (const screenAspect of [4 / 3, 16 / 9, 21 / 9]) {
         const points = projectFormation(lineup, screenAspect);
-        const zones = projectRankZones(screenAspect, lineup);
         for (const f of lineup) {
           const point = points[f.id]!;
-          const q = zones.find(zone => zone.side === f.side && zone.rank === rank)!.corners;
-          const signs = q.map(({x,y}, index) => {
-            const next = q[(index + 1) % q.length]!;
-            return (next.x-x) * (point.feet-y) - (next.y-y) * (point.groundX-x);
-          });
-          expect(signs.every(value => value >= 0) || signs.every(value => value <= 0)).toBe(true);
           expect(point.x - point.width! / 2).toBeGreaterThan(0);
           expect(point.x + point.width! / 2).toBeLessThan(100);
         }
@@ -144,13 +137,17 @@ describe('formation du combat de profil', () => {
     expect(closestEnemy - closestAlly).toBeGreaterThan(12);
   });
 
-  it('leaves room for the bottom dock and separates the closest mirrored ranks', () => {
+  it('keeps the visible rank guides mirrored and separated for empty or filled ranks', () => {
     for (const screenAspect of [4 / 3, 16 / 9, 21 / 9]) {
-      const zones = projectRankZones(screenAspect, fighters);
-      const ally = zones.find(z => z.side === 'ally' && z.rank === 'front')!;
-      const enemy = zones.find(z => z.side === 'enemy' && z.rank === 'front')!;
-      expect(Math.min(...enemy.corners.map(p => p.x)) - Math.max(...ally.corners.map(p => p.x))).toBeGreaterThan(7);
-      expect(Math.max(...zones.map(z => z.label.y))).toBeLessThan(75);
+      const lanes = projectRankLanes(screenAspect, fighters);
+      expect(lanes).toHaveLength(6);
+      for (const rank of combatRanks) {
+        const ally = lanes.find(lane => lane.side === 'ally' && lane.rank === rank)!;
+        const enemy = lanes.find(lane => lane.side === 'enemy' && lane.rank === rank)!;
+        expect(ally.near.x + enemy.near.x).toBeCloseTo(100);
+        expect(ally.far.x + enemy.far.x).toBeCloseTo(100);
+        expect(enemy.near.x).toBeGreaterThan(ally.near.x);
+      }
     }
   });
 
@@ -241,7 +238,7 @@ describe('formation du combat de profil', () => {
     expect(after.z).not.toBe(before.z);
   });
 
-  it('aligns the click areas and rank guides to the perspective camera', () => {
+  it('aligns the click areas to the perspective camera', () => {
     const {height, distanceZ, aim} = battleCamera;
     const camera = new PerspectiveCamera(fieldOfView(aspect, fighters), aspect, .1, 64);
     camera.position.set(0, height, distanceZ);
@@ -254,11 +251,6 @@ describe('formation du combat de profil', () => {
       expect(points[f.id]!.y).toBeCloseTo(screen(head * scale), 8);
       expect(points[f.id]!.feet).toBeCloseTo(screen(.05), 8);
     }
-    const corner = worldRankZones().find(zone => zone.side === 'enemy' && zone.rank === watcher.rank)!.corners[0]!;
-    const projected = projectRankZones(aspect, fighters).find(zone => zone.side === 'enemy' && zone.rank === watcher.rank)!.corners[0]!;
-    const world = new Vector3(corner.x, .05, corner.z).project(camera);
-    expect(projected.x).toBeCloseTo(50 + 50 * world.x, 8);
-    expect(projected.y).toBeCloseTo(50 - 50 * world.y, 8);
   });
 
   it('sizes spell impacts by camera depth rather than silhouette height or tactical rank', () => {

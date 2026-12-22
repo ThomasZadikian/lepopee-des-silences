@@ -1,7 +1,7 @@
 # Infinite Way : exploration libre
 
-**Version en préparation.** Disponible en développement sur
-`feature/architecture-c-hall`. Pas de fusion dans `develop`, ni de déploiement.
+**Notes du jalon exploration libre.** Le jalon de base est intégré à
+`develop` ; le chapitre de nettoyage ci-dessous concerne `feature/prologue`.
 
 ## Le Hall et le Palier sans carte à nœuds
 
@@ -59,8 +59,8 @@ partie de ce premier passage jouable.
 
 ## Accueil Nocturne IV
 
-- L’écran titre reprend la façade originale de la cinématique d’arrivée au Palais et les lavis Nocturne IV. Le titre officiel s’affiche sans sous-titre. **Découvrir Le Palais** permet de reprendre ou de lancer une traversée normale, le temps de préparer le prologue. **Infinity Way** est visible mais en construction.
-- Changer de menu n’altère aucune sauvegarde. La confirmation d’abandon et la cinématique d’ouverture sont conservées.
+- L’écran titre reprend la façade originale de la cinématique d’arrivée au Palais et les lavis Nocturne IV. Le titre officiel s’affiche sans sous-titre. **Découvrir Le Palais** permet de reprendre une traversée spatiale existante ou d’ouvrir le prologue au Camp des fouilles. **Infinity Way** est visible mais en construction.
+- Changer de menu n’altère aucune sauvegarde. Le Camp et le Temple n’ouvrent pas l’ancienne cinématique du Palais.
 - **Noctis Memoria** accompagne l’accueil en boucle, à faible volume, avec un bouton pour la couper. Sa partition est rangée dans le dossier `Partition`.
 - Les noms affichés des protagonistes deviennent **Hizumi Mastore**, **Satyr Rastre** et **Mina Rastre**. Le Porteur conserve le prénom choisi et porte le nom **Hisore**.
 
@@ -89,3 +89,10 @@ partie de ce premier passage jouable.
 - Le **Carnet des explorateurs** est de nouveau accessible à l’accueil, au Camp et dans le Temple. Il ouvre les fiches d’équipe et les statistiques du profil sans quitter ni réinitialiser le prologue. Le bouton **Menu** reste séparé.
 
 - Le Camp accueille quinze accessoires peints supplémentaires : balisage en bois et chanvre de part et d’autre des marches du Temple, matériel de fouille et objets de vie sous les tentes. Le balisage est décoratif : le chemin, les interactions et les conditions d’entrée du Temple ne changent pas. Le tamis est posé près du carré de fouille, avec une ombre au pied du meuble.
+
+
+## Nettoyage technique · prologue
+
+- Retrait des anciens médias non raccordés : ouverture du Palais, ancien lecteur d’arrivée au Palier, décor historique du Palier et ressources des Horizons v1. Les originaux restent dans l’historique Git. Le Palier peint, le Tome, les deux cinématiques de Him’Lit, le franchissement, le feu de camp et le ramassage restent branchés.
+- Suppression des panneaux d’événement, de combat et de gestion de traversée remplacés, de leurs anciennes commandes client et des tests propres aux écrans retirés. Les tests de transition, de sauvegarde et de compatibilité actifs sont conservés.
+- Retrait du mini-combat d’origine et des types auxiliaires sans consommateur. Pas de modification des règles tactiques, des migrations ou des sauvegardes. Le laboratoire du Hall, l’île des développeurs et les outils de production restent disponibles.

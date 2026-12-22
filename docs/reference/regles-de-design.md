@@ -17,7 +17,7 @@ Source : [SFD exploration](../sfd/020-exploration-et-evenements.md) et [guide de
 
 La référence d’exploration est le [tableau peint des Veilles](gothique-des-veilles.md#exploration--les-tableaux-peints-des-veilles) : vue oblique fixe, suivi rapproché et vue d’ensemble. Le décor fixe est peint ; les portes, personnages et éléments qui changent sont des couches indépendantes. Le Hall garde pierre claire, tapis bordeaux et lumière chaude ; le Palier garde son marbre sombre et son axe vers le Tome. Un cadre ou un HUD ne doit pas déplacer un seuil ou son point d’approche.
 
-L’exploration et le combat partagent l’identité visuelle du lieu, mais pas leur composition : chaque arène garde son fond et son espace de jeu propres. Les transitions montées, dont [le passage de porte](../../apps/game-client/src/assets/cinematics/room-passage.mp4) et [L’Ouverture du Palais](../../apps/game-client/src/assets/cinematics/palace-opening.mp4), sont distinctes de la carte. Ne pas déduire une règle ou un état persistant d’un plan de cinématique.
+L’exploration et le combat partagent l’identité visuelle du lieu, mais pas leur composition : chaque arène garde son fond et son espace de jeu propres. Les transitions montées, dont [le passage de porte](../../apps/game-client/src/assets/cinematics/room-passage.mp4) et [L’Ouverture du Palais, conservée dans l’historique](https://github.com/ThomasZadikian/lepopee-des-silences/blob/0014fb9566075d6034e4b19cbb01e99317d62489/apps/game-client/src/assets/cinematics/palace-opening.mp4), sont distinctes de la carte. Ne pas déduire une règle ou un état persistant d’un plan de cinématique.
 
 ### Dimensions et itinéraires d’une pièce
 

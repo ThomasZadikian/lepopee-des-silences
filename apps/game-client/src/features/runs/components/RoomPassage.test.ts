@@ -9,7 +9,7 @@ const echo = {
   emits: ['advance'],
   template: `<button class="echo-test" data-dialogue-advance @click="$emit('advance')">{{ line.text }}</button>`,
 };
-const mountClip = (variant: 'passage' | 'opening' | 'rest' | 'hall-himlit' | 'hall-himlit-outro' = 'passage', motion = true) =>
+const mountClip = (variant: 'passage-silent' | 'rest' | 'treasure' | 'hall-himlit' | 'hall-himlit-outro' = 'rest', motion = true) =>
   mount(RoomPassage, { props: { variant, motion }, global: { stubs: { PalaceDialogue: echo } } });
 const lines = (view: VueWrapper) => view.findComponent(echo);
 async function seek(view: VueWrapper, second: number) {
@@ -27,6 +27,7 @@ async function advanceUntilClosed(view: VueWrapper) {
 describe('RoomPassage', () => {
   beforeEach(() => {
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    vi.spyOn(Math, 'random').mockReturnValue(0); // Default to the live group rest scene.
   });
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -110,14 +111,15 @@ describe('RoomPassage', () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play')
       .mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'))
       .mockResolvedValue(undefined);
-    const view = mountClip();
+    const view = mountClip('passage-silent');
     try {
       await flushPromises();
       expect(play).toHaveBeenCalledTimes(2);
       expect(view.get('video').element.muted).toBe(true);
       await view.get('video').trigger('playing');
+      expect(view.get('video').attributes('src')).toContain('room-passage.mp4');
       await seek(view, 3);
-      await advanceUntilClosed(view);
+      expect(lines(view).exists()).toBe(false);
       await view.get('video').trigger('ended');
       expect(view.emitted('finish')).toHaveLength(1);
     } finally { view.unmount(); }
@@ -145,7 +147,7 @@ describe('RoomPassage', () => {
       const view = mountClip();
       try {
         if (starts) await view.get('video').trigger('playing');
-        await vi.advanceTimersByTimeAsync(starts ? 4999 : 2199);
+        await vi.advanceTimersByTimeAsync(starts ? 4999 : 5999);
         expect(lines(view).exists()).toBe(false);
         await vi.advanceTimersByTimeAsync(1);
         expect(lines(view).props('line').text).toBe('PLACEHOLDER');
@@ -153,30 +155,6 @@ describe('RoomPassage', () => {
         expect(view.emitted('finish')).toHaveLength(1);
       } finally { view.unmount(); }
     }
-  });
-
-  it('pauses the Palace V3 on the four portraits, resumes, and releases at natural completion', async () => {
-    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
-    const pause = vi.mocked(HTMLMediaElement.prototype.pause);
-    const view = mountClip('opening');
-    try {
-      const media = view.get('video');
-      expect(media.attributes('src')).toContain('palace-opening.mp4');
-      await media.trigger('playing');
-      await seek(view, 6.44);
-      expect(lines(view).exists()).toBe(false);
-      await seek(view, 6.45);
-      expect(pause).toHaveBeenCalledTimes(1);
-      expect(lines(view).props('line')).toMatchObject({ speakerId: 'mina', text: 'PLACEHOLDER' });
-      await advanceUntilClosed(view);
-      expect(play).toHaveBeenCalledTimes(2);
-      expect(media.element.currentTime).toBe(6.45);
-      await seek(view, 13.94);
-      expect(lines(view).exists()).toBe(false);
-      expect(view.emitted('finish')).toBeUndefined();
-      await media.trigger('ended');
-      expect(view.emitted('finish')).toHaveLength(1);
-    } finally { view.unmount(); }
   });
 
   it('pauses exactly once, remembers the preceding line, waits as long as needed, and resumes the same film', async () => {
@@ -189,12 +167,12 @@ describe('RoomPassage', () => {
       await media.trigger('playing');
       await seek(view, 1);
       expect(lines(view).exists()).toBe(false);
-      await seek(view, 2.5);
+      await seek(view, 3.7);
       const first = lines(view).props('line');
       expect(first.text).toBe('PLACEHOLDER');
       expect(lines(view).props('previous')).toBeUndefined();
       expect(pause).toHaveBeenCalledTimes(1);
-      await seek(view, 2.5);
+      await seek(view, 3.7);
       await media.trigger('playing'); // A queued browser event must not restart the watchdog.
       await vi.advanceTimersByTimeAsync(20000);
       expect(lines(view).props('line')).toEqual(first);
@@ -205,9 +183,9 @@ describe('RoomPassage', () => {
       expect(play).toHaveBeenCalledTimes(1);
       await advanceUntilClosed(view);
       expect(view.get('video').element).toBe(media.element);
-      expect(media.element.currentTime).toBe(2.5);
+      expect(media.element.currentTime).toBe(3.7);
       expect(play).toHaveBeenCalledTimes(2);
-      await seek(view, 3.5);
+      await seek(view, 4.1);
       expect(lines(view).exists()).toBe(false);
       expect(pause).toHaveBeenCalledTimes(1);
       await media.trigger('ended');
@@ -219,7 +197,7 @@ describe('RoomPassage', () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     const view = mountClip();
     try {
-      await seek(view, 2.5);
+      await seek(view, 3.7);
       const first = lines(view).props('line');
       await view.get('video').trigger('error');
       expect(lines(view).props('line')).toEqual(first);
@@ -234,7 +212,7 @@ describe('RoomPassage', () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     const view = mountClip();
     try {
-      await seek(view, 2.5);
+      await seek(view, 3.7);
       expect(lines(view).exists()).toBe(true);
       await view.get(event === 'cancel' ? 'dialog' : '.room-passage__skip').trigger(event);
       await view.get('video').trigger('ended');
@@ -294,31 +272,34 @@ describe('RoomPassage', () => {
 
   it('renders the actual Echo within the overlay, with no history until the next line', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
-    const view = mount(RoomPassage);
+    const view = mount(RoomPassage, { props: { variant: 'hall-himlit' } });
     try {
-      await seek(view, 2.5);
+      await seek(view, 4.51);
       const overlay = view.get('.room-passage__dialogue');
-      expect(overlay.get('[data-dialogue-active]').text()).toContain('Le Porteur');
-      expect(overlay.get('img').attributes('src')).toContain('porteur');
+      expect(overlay.get('[data-dialogue-active]').text()).toContain('Him’Lit');
+      expect(overlay.get('img').attributes('src')).toContain('himlit');
       expect(overlay.find('[data-dialogue-previous]').exists()).toBe(false);
-      await overlay.get('[data-dialogue-advance]').trigger('click');
+      const advance = () => overlay.get('[data-dialogue-advance]').trigger('click');
+      await advance(); // completes the first reveal, still no previous line
       expect(overlay.find('[data-dialogue-previous]').exists()).toBe(false);
       expect(overlay.get('[data-dialogue-text]').text()).toBe('PLACEHOLDER');
-      await overlay.get('[data-dialogue-advance]').trigger('click');
-      expect(overlay.get('[data-dialogue-previous]').text()).toContain('Le Porteur');
-      expect(overlay.get('[data-dialogue-active]').text()).toContain('Mina');
-      await overlay.get('[data-dialogue-advance]').trigger('click');
-      expect(view.find('.room-passage__dialogue').exists()).toBe(true);
-      await overlay.get('[data-dialogue-advance]').trigger('click');
+      await advance();
+      expect(overlay.get('[data-dialogue-previous]').text()).toContain('Him’Lit');
+      expect(overlay.get('[data-dialogue-active]').text()).toContain('Élise');
+      await advance(); // completes her reveal
+      await advance();
+      expect(overlay.get('[data-dialogue-previous]').text()).toContain('Élise');
+      expect(overlay.get('[data-dialogue-active]').text()).toContain('Le Porteur');
+      for (let count = 0; count < 4; count++) await advance();
       expect(view.find('.room-passage__dialogue').exists()).toBe(false);
     } finally { view.unmount(); }
   });
 
   it('lets keyboard focus enter the exchange and return to the skip button when reading ends', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
-    const view = mount(RoomPassage, { attachTo: document.body, global: { stubs: { PalaceDialogue: echo } } });
+    const view = mount(RoomPassage, { props: { variant: 'rest' }, attachTo: document.body, global: { stubs: { PalaceDialogue: echo } } });
     try {
-      await seek(view, 2.5);
+      await seek(view, 3.7);
       expect(document.activeElement).toBe(view.get('.echo-test').element);
       await advanceUntilClosed(view);
       expect(document.activeElement).toBe(view.get('.room-passage__skip').element);
@@ -339,7 +320,7 @@ describe('RoomPassage', () => {
   it('does not count repeated timeupdate events at the same time as playback progress', async () => {
     vi.useFakeTimers();
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
-    const view = mountClip('opening');
+    const view = mountClip('rest');
     try {
       const media = view.get('video');
       await media.trigger('playing');

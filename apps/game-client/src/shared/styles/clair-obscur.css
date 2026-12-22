@@ -95,4 +95,4 @@ body .side-battle .turn-menu .turn-buttons button:not(:disabled):is(:hover,:focu
 }
 body .side-battle :is(.initiative-round,.turn-heading,.fighter-name,.banner-copy strong) {color:var(--gilt);text-shadow:0 1px 4px #090713}
 body .side-battle .initiative-portrait {border-color:#ce9954a8}
-body :is(.room-passage__media,.palier-arrival) video {filter:saturate(.91) contrast(1.05)}
+body .room-passage__media video {filter:saturate(.91) contrast(1.05)}

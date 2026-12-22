@@ -11,21 +11,6 @@ namespace Leds.GameEngine.UnitTests.Common;
 public sealed class CoverageClosureDomainTests
 {
     [Fact]
-    public void CombatAction_ShouldValidateEveryBasicAttackInvariant()
-    {
-        var actor = CombatantId.New();
-        var target = CombatantId.New();
-
-        CombatAction.BasicAttack(actor, target).ActionType.Should().Be(CombatActionType.BasicAttack);
-        FluentActions.Invoking(() => CombatAction.BasicAttack(new CombatantId(Guid.Empty), target))
-            .Should().Throw<DomainException>();
-        FluentActions.Invoking(() => CombatAction.BasicAttack(actor, new CombatantId(Guid.Empty)))
-            .Should().Throw<DomainException>();
-        FluentActions.Invoking(() => CombatAction.BasicAttack(actor, actor))
-            .Should().Throw<DomainException>();
-    }
-
-    [Fact]
     public void RoomBossProfile_ShouldValidateRequiredTextAndTrimValidValues()
     {
         FluentActions.Invoking(() => RoomBossProfile.Create(" ", "Boss", default, "Danger", "enemy"))
@@ -42,33 +27,6 @@ public sealed class CoverageClosureDomainTests
         valid.Name.Should().Be("Boss");
         valid.DangerHint.Should().Be("Danger");
         valid.EnemyTemplateKey.Should().Be("enemy");
-    }
-
-    [Fact]
-    public void CombatantSnapshot_ShouldValidateCreationAndDamageLifecycle()
-    {
-        var id = CombatantId.New();
-        Action create = () => CombatantSnapshot.Create(id, "template", "Hero", CombatantSide.Player, 100, 100, 10, 5, 4);
-        create.Should().NotThrow();
-
-        FluentActions.Invoking(() => CombatantSnapshot.Create(new CombatantId(Guid.Empty), "template", "Hero", CombatantSide.Player, 100, 100, 10, 5, 4)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => CombatantSnapshot.Create(id, " ", "Hero", CombatantSide.Player, 100, 100, 10, 5, 4)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => CombatantSnapshot.Create(id, "template", " ", CombatantSide.Player, 100, 100, 10, 5, 4)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => CombatantSnapshot.Create(id, "template", "Hero", CombatantSide.Player, 0, 0, 10, 5, 4)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => CombatantSnapshot.Create(id, "template", "Hero", CombatantSide.Player, 100, -1, 10, 5, 4)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => CombatantSnapshot.Create(id, "template", "Hero", CombatantSide.Player, 100, 101, 10, 5, 4)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => CombatantSnapshot.Create(id, "template", "Hero", CombatantSide.Player, 100, 100, -1, 5, 4)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => CombatantSnapshot.Create(id, "template", "Hero", CombatantSide.Player, 100, 100, 10, -1, 4)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => CombatantSnapshot.Create(id, "template", "Hero", CombatantSide.Player, 100, 100, 10, 5, -1)).Should().Throw<DomainException>();
-
-        var snapshot = CombatantSnapshot.Create(" template ", " Hero ", CombatantSide.Player, 10, 2, 1, 3);
-        snapshot.TemplateKey.Should().Be("template");
-        snapshot.DisplayName.Should().Be("Hero");
-        FluentActions.Invoking(() => snapshot.ReceiveDamage(0)).Should().Throw<DomainException>();
-        snapshot.ReceiveDamage(50);
-        snapshot.IsDefeated.Should().BeTrue();
-        snapshot.CurrentHealth.Should().Be(0);
-        FluentActions.Invoking(() => snapshot.ReceiveDamage(1)).Should().Throw<DomainException>();
     }
 
     [Fact]

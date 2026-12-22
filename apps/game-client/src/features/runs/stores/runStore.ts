@@ -19,21 +19,10 @@ import { getAccessToken, getAuthenticatedAccountId } from '../../account/authSes
 import { getSelectedCharacterId } from '../../account/selectedCharacter';
 import {
   unwrapRunResponse,
-  type NarrativeFragmentDto,
-  type NpcDialogueViewDto,
   type PermanentItemCandidateDto,
-  type ResolveCurrentEventResponse,
   type ResumableRunDto,
   type RunDto,
 } from '../types/runTypes';
-
-import { eventChoiceApi } from '../../events/api/eventChoiceApi';
-import {
-  unwrapChoiceResultFromEventChoiceResponse,
-  unwrapNpcDialogueFromEventChoiceResponse,
-  unwrapRunFromEventChoiceResponse,
-  type CurrentEventChoiceResultDto,
-} from '../../events/types/eventTypes';
 
 export const demoPlayerId = '00000000-0000-0000-0000-000000000001';
 
@@ -66,13 +55,6 @@ export const useRunStore = defineStore('run', () => {
 
   const currentRun = shallowRef<RunDto | null>(null);
   const pendingRewardOffer = ref<RewardOfferDto | null>(null);
-  const lastOutcome = ref<ResolveCurrentEventResponse['outcome'] | null>(null);
-  const npcDialogue = ref<NpcDialogueViewDto | null>(null);
-  const npcDialogueEchoes = ref<NarrativeFragmentDto[]>([]);
-  const npcDialogueEnded = ref(false);
-  const lastChoiceResult = ref<CurrentEventChoiceResultDto | null>(null);
-
-
   const permanentItemCandidates = ref<PermanentItemCandidateDto[]>([]);
   const isPermanentItemSelectionResolved = ref(false);
   const isLoadingPermanentItemCandidates = ref(false);
@@ -155,23 +137,12 @@ export const useRunStore = defineStore('run', () => {
       return 'Reward';
     }
 
-    if (npcDialogue.value || npcDialogueEnded.value) return 'NpcDialogue';
-    if (lastOutcome.value?.primaryEventType === 'Npc') return 'NpcDialogue';
-    if (lastChoiceResult.value) return 'EventChoiceResult';
-    if (lastOutcome.value) return 'EventOutcome';
-
     return 'Map';
   });
 
   // -------------------------------------------------------------------------
   // Helpers
   // -------------------------------------------------------------------------
-
-  function resetNpcDialogue() {
-    npcDialogue.value = null;
-    npcDialogueEchoes.value = [];
-    npcDialogueEnded.value = false;
-  }
 
   async function execute(action: () => Promise<void>) {
     isLoading.value = true;
@@ -346,13 +317,10 @@ export const useRunStore = defineStore('run', () => {
       ?? (run.activeCombatId && !isSpatialRun(run) ? await combatApi.getCurrentTacticalCombat(run.id) : null);
     terminalOpening.value = terminalTraining && openingEvents.length
       ? { runId: run.id, combatId: terminalTraining.id } : null;
-    lastChoiceResult.value = null;
     currentRun.value = run;
     pendingRewardOffer.value = null;
     pendingGroundPickupIds.value = [];
     groundPickupNotice.value = null;
-    lastOutcome.value = null;
-    resetNpcDialogue();
     const tactical = useTacticalCombatStore();
     if (openedCombat) {
       tactical.setCombat(openedCombat);
@@ -436,88 +404,6 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
-  async function progressRun() {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      await refreshPendingRewardIfNeeded();
-
-      if (pendingRewardOffer.value || currentRun.value?.pendingRewardOfferId) {
-        throw new Error('Une récompense est en attente : choisis une faveur avant de progresser.');
-      }
-
-      const response = await runApi.progressRun(currentRun.value!.id);
-
-      lastChoiceResult.value = null;
-      currentRun.value = unwrapRunResponse(response);
-      lastOutcome.value = null;
-      resetNpcDialogue();
-
-      await refreshPendingRewardIfNeeded();
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // Combat
-  // -------------------------------------------------------------------------
-
-  async function handleCombatCompleted() {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.getRun(currentRun.value!.id);
-      const run = unwrapRunResponse(response);
-
-      lastChoiceResult.value = null;
-      currentRun.value = run;
-      terminalOpening.value = null;
-      useTacticalCombatStore().clearCombat();
-      lastOutcome.value = null;
-
-      await refreshPendingRewardIfNeeded();
-      if (run.status === 'Active') await progressRunInlineIfReady();
-    });
-  }
-
-  async function handleCombatFailed() {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.getRun(currentRun.value!.id);
-      const run = unwrapRunResponse(response);
-
-      lastChoiceResult.value = null;
-      currentRun.value = run;
-      terminalOpening.value = null;
-      useTacticalCombatStore().clearCombat();
-      lastOutcome.value = null;
-      pendingRewardOffer.value = null;
-    });
-  }
-
-  async function handleCombatEscaped() {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.getRun(currentRun.value!.id);
-      currentRun.value = unwrapRunResponse(response);
-      terminalOpening.value = null;
-      useTacticalCombatStore().clearCombat();
-      lastOutcome.value = {
-        nodeId: '',
-        eventTypes: ['Combat'],
-        primaryEventType: 'Combat',
-        title: 'Fuite réussie',
-        description: 'L’équipe évacue la salle. L’événement est résolu sans récompense.',
-        resolutionKind: 'Escaped',
-        riskLevel: 0,
-        rewardProfile: 'none',
-        requiresPlayerChoice: false,
-      };
-      pendingRewardOffer.value = null;
-    });
-  }
-
   // -------------------------------------------------------------------------
   // Rewards
   // -------------------------------------------------------------------------
@@ -541,8 +427,6 @@ export const useRunStore = defineStore('run', () => {
         currentRun.value = unwrapRunResponse(runResponse);
       }
 
-      lastChoiceResult.value = null;
-      lastOutcome.value = null;
 
       await refreshPendingRewardIfNeeded();
 
@@ -723,10 +607,7 @@ export const useRunStore = defineStore('run', () => {
     pendingRewardOffer.value = null;
     pendingGroundPickupIds.value = [];
     groundPickupNotice.value = null;
-    lastOutcome.value = null;
-    resetNpcDialogue();
     useTacticalCombatStore().clearCombat();
-    lastChoiceResult.value = null;
     error.value = null;
     permanentItemCandidates.value = [];
     isPermanentItemSelectionResolved.value = false;
@@ -737,101 +618,6 @@ export const useRunStore = defineStore('run', () => {
     resumableRun.value = null;
     runActionError.value = null;
     clearCurrentRun();
-  }
-
-  // -------------------------------------------------------------------------
-  // Event choices / outcome
-  // -------------------------------------------------------------------------
-
-  async function continueAfterOutcome() {
-    if (!lastOutcome.value) return;
-
-    // Him'Lit (FinalBoss) starts combat in the SAME resolveCurrentEvent response as
-    // his taunt lines — unlike every other node type, where narrative and combat are
-    // two separate steps. When that's the case, "Continue" just needs to dismiss the
-    // narrative outcome to reveal the already-active combat; calling progressRun()
-    // here would hit a command that assumes no combat is running yet and does
-    // nothing, leaving the button appearing broken.
-    if (currentRun.value?.activeCombatId) {
-      lastOutcome.value = null;
-      return;
-    }
-
-    await progressRun();
-  }
-
-  async function continueAfterChoiceResult() {
-    if (!lastChoiceResult.value) return;
-    await progressRun();
-  }
-
-  async function selectCurrentEventChoice(choiceId: string) {
-    if (!currentRun.value || !lastOutcome.value) return;
-
-    await execute(async () => {
-      const response = await eventChoiceApi.chooseCurrentEventOption(
-        currentRun.value!.id,
-        { choiceId, optionId: choiceId, eventChoiceId: choiceId },
-      );
-
-      const run = unwrapRunFromEventChoiceResponse(response);
-      const choiceResult = unwrapChoiceResultFromEventChoiceResponse(response);
-
-      if (run) {
-        currentRun.value = run;
-      } else {
-        const runResponse = await runApi.getRun(currentRun.value!.id);
-        currentRun.value = unwrapRunResponse(runResponse);
-      }
-
-      lastChoiceResult.value = choiceResult;
-      lastOutcome.value = null;
-
-      await refreshPendingRewardIfNeeded();
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // NPC dialogue
-  // -------------------------------------------------------------------------
-
-  async function selectNpcDialogueChoice(choiceId: string) {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await eventChoiceApi.chooseCurrentEventOption(
-        currentRun.value!.id,
-        { choiceId, optionId: choiceId, eventChoiceId: choiceId },
-      );
-
-      const run = unwrapRunFromEventChoiceResponse(response);
-      const choiceResult = unwrapChoiceResultFromEventChoiceResponse(response);
-      const dialogue = unwrapNpcDialogueFromEventChoiceResponse(response);
-
-      if (run) {
-        currentRun.value = run;
-      } else {
-        const runResponse = await runApi.getRun(currentRun.value!.id);
-        currentRun.value = unwrapRunResponse(runResponse);
-      }
-
-      npcDialogueEchoes.value = choiceResult?.narrativeFragments ?? [];
-
-      if (dialogue) {
-        npcDialogue.value = dialogue;
-        npcDialogueEnded.value = false;
-      } else {
-        npcDialogue.value = null;
-        npcDialogueEnded.value = true;
-      }
-
-      await refreshPendingRewardIfNeeded();
-    });
-  }
-
-  async function continueAfterNpcDialogue() {
-    resetNpcDialogue();
-    await progressRun();
   }
 
   // -------------------------------------------------------------------------
@@ -852,11 +638,6 @@ export const useRunStore = defineStore('run', () => {
   return {
     currentRun,
     currentRoom,
-    lastOutcome,
-    lastChoiceResult,
-    npcDialogue,
-    npcDialogueEchoes,
-    npcDialogueEnded,
     pendingRewardOffer,
     shouldShowCombatScene,
     shouldShowRewardPanel,
@@ -875,18 +656,9 @@ export const useRunStore = defineStore('run', () => {
     resetDeveloperSandbox,
     startHallTraining,
     loadRun,
-    progressRun,
     loadPendingReward,
     selectReward,
-    handleCombatCompleted,
-    handleCombatFailed,
-    handleCombatEscaped,
     refreshPendingRewardIfNeeded,
-    continueAfterOutcome,
-    continueAfterChoiceResult,
-    selectCurrentEventChoice,
-    selectNpcDialogueChoice,
-    continueAfterNpcDialogue,
     confirmPermanentItemSelection,
     grantPermanentItem,
     removePalaceLaw,

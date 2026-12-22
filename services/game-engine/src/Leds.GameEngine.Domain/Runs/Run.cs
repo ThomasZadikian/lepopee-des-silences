@@ -2451,20 +2451,6 @@ public sealed partial class Run
         [.. _runItems.Select(i => i.Id.Value)],
         [.. _runModifiers.Select(m => m.Id.Value)]);
 
-    public CombatantSnapshot CreatePlayerSnapshot()
-    {
-        return CombatantSnapshot.Create(
-            CombatantId.New(),
-            "player-runtime-v1",
-            "Player",
-            CombatantSide.Player,
-            maxHealth: MaxHp,
-            currentHealth: CurrentHp,
-            attack: Attack,
-            defense: Defense,
-            speed: Speed);
-    }
-
     private void EnsureActive()
     {
         if (Status == RunStatus.Resolved)

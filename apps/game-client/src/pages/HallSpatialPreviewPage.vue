@@ -1293,7 +1293,7 @@ async function restoreRunView() {
   if (!closed) {
     acceptProjection(view);
     if (!view.hasArrived) message.value = 'Trajet repris depuis le serveur…';
-    if (onPalier && !board) await mountDiorama();
+    if (onPalier && !board) mountDiorama();
     applyMotion();
     void readPalace(view.roomInstanceId);
     if (!onPalier) void readHallInterests(view.roomInstanceId);
@@ -1378,7 +1378,7 @@ async function returnToHall() {
   if (!onPalier) void readHallInterests(info.roomId);
   else {
     void readGroundLoot(info.roomId);
-    if (!board) await mountDiorama();
+    if (!board) mountDiorama();
   }
 }
 
@@ -1656,17 +1656,11 @@ function showUnavailable() {
   message.value = 'La scène 3D est indisponible sur cet appareil.';
 }
 
-async function mountDiorama() {
+function mountDiorama() {
   const profile = roomVisualProfile(roomKey).exploration;
   const canvas = host.value, input = surface.value;
   if (board || !canvas || !input || profile.mode !== 'diorama' || closed) return;
-  let palierArt: Awaited<ReturnType<NonNullable<typeof profile.loadArt>>> | undefined;
   try {
-    if (onPalier && !realRun) {
-      palierArt = await profile.loadArt?.();
-      if (closed) { palierArt?.dispose(); return; }
-      if (!palierArt) throw new Error('Décor du Palier indisponible.');
-    }
     board = createHallDioramaBoard(
       canvas, input, realRun ? `architecture-c-${roomKey}` : 'architecture-c-preview',
       result => {
@@ -1678,13 +1672,12 @@ async function mountDiorama() {
         cacheProjection.value = result.spatialCaches;
         merchantProjection.value = result.spatialMerchant;
         palaceProjection.value = result.spatialEcho;
-      }, showUnavailable, true, palierArt,
+      }, showUnavailable, true,
       () => { ready.value = true; if (!connected) message.value = 'Clique sur le sol ou choisis un repère.'; },
       profile, { painted: realRun, frame, onGround: clickFloor, destination: () => destination, interests: realRun ? undefined : interests },
     );
     applyMotion();
   } catch {
-    palierArt?.dispose();
     if (!closed) showUnavailable();
   }
 }
@@ -1692,7 +1685,7 @@ async function mountDiorama() {
 onMounted(() => {
   window.addEventListener('keydown', key);
   window.addEventListener('keyup', release);
-  if (!onPalier) void mountDiorama();
+  if (!onPalier) mountDiorama();
   motionQuery?.addEventListener('change', applyMotion);
   if (connected) {
     message.value = realRun ? 'Ouverture de la traversée…' : 'Connexion au moteur du Hall…';

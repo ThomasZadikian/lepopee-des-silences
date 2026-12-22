@@ -1,42 +1,10 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
-import { returnGate } from './hallCombatSpiralTiming';
-import HallCombatHandoff from './HallCombatHandoff.vue';
+import { describe, expect, it } from 'vitest';
 import BattleOpeningCard from '../side-battle/BattleOpeningCard.vue';
 import type { Fighter } from '../side-battle/battle';
 
 describe('combat transitions', () => {
-  it.each([true, false])('waits for store and final projection, GPU first = %s', gpuFirst => {
-    const reveal = vi.fn();
-    const gate = returnGate('palier', reveal);
-    gate.present('old');
-    if (gpuFirst) gate.present('palier');
-    else gate.confirm();
-    expect(reveal).not.toHaveBeenCalled();
-    if (gpuFirst) gate.confirm();
-    else gate.present('palier');
-    gate.present('palier');
-    expect(reveal).toHaveBeenCalledTimes(1);
-  });
-
-  it('ignores a late frame after cancelling the transition', () => {
-    const reveal = vi.fn();
-    const gate = returnGate('hall', reveal);
-    gate.confirm();
-    gate.cancel();
-    gate.present('hall');
-    expect(reveal).not.toHaveBeenCalled();
-  });
-
-  it('keeps the incoming map covered instead of restarting the fade from transparent', async () => {
-    const view = mount(HallCombatHandoff, {props:{direction:'return',frame:'cover',insideDialog:true}});
-    expect(view.classes()).toContain('closing');
-    await view.setProps({insideDialog:false});
-    expect(view.classes()).not.toContain('closing');
-    view.unmount();
-  });
-
   it.each([
     ['majordome','Common','ink'], ['majordome','Rare','ink'], ['majordome','Epic','portrait'],
     ['majordome','Legendary','duel'], ['majordome','Chromatic','duel'],

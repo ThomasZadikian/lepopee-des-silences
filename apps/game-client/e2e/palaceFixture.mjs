@@ -2,16 +2,14 @@
 // HTTP service responses are fixtures; no renderer code is injected or mocked
 // (except for the explicit no-WebGL scenario).
 const fighters = {
-  p: ['Le Porteur', 'character.player.self', 'front'],
-  mina: ['Mina', 'character.mina', 'middle'],
-  thomas: ['Thomas', 'character.thomas', 'middle'],
-  mane: ['Mané', 'character.mane', 'back'],
-  plateau: ['Porteur de Plateau', 'canon.enemy.porteur-plateau', 'front'],
-  page: ['Page inachevée', 'canon.enemy.page-inachevee', 'middle'],
+  p: ['Le Porteur', 'character.player.self'],
+  mina: ['Mina', 'character.mina'],
+  thomas: ['Thomas', 'character.thomas'],
+  mane: ['Mané', 'character.mane'],
 };
 const rooms = {
-  hall: ['Hall du Palais', 'room.halldentree', 'plateau', 0],
-  palier: ['Le Palier', 'room.palier', 'page', 1],
+  hall: ['Hall du Palais', 'room.halldentree', 0],
+  palier: ['Le Palier', 'room.palier', 1],
 };
 const allies = ['p', 'mina', 'thomas', 'mane'];
 
@@ -20,7 +18,7 @@ const definition = (code, displayName = code, color = '#dac396') => ({ code, dis
 const future = () => new Date(Date.now() + 3_600_000).toISOString();
 
 export async function palaceFixture(page, {room='hall', noWebGL=false, ambience, ambienceAfterChoice, camp, tray, archive=false, selectCharacter=true}={}) {
-  const [name,roomKey,,depth]=rooms[room];
+  const [name,roomKey,depth]=rooms[room];
   const runId='c0476796-8d48-4aeb-82f5-ba45daab2fef', roomId='103ec730-d39c-4486-a3b6-a12bd198e596';
   let revision=1, movementRevision=1;
   const entry=camp?.site.approachCell ?? tray?.approachCell ?? {column:48,row:room==='hall'?75:72};
@@ -111,5 +109,5 @@ export async function palaceFixture(page, {room='hall', noWebGL=false, ambience,
     if (path.includes('/game-session/')) return reply({status:'Active',sessionId:'fixture',expiresAtUtc:future()});
     return route.fulfill({status:404,json:{}});
   });
-  return {url:'/run/'+runId+'/'+room,runId,requests,pageErrors,runSnapshot:run};
+  return {url:'/run/'+runId+'/'+room,runId,requests,pageErrors};
 }

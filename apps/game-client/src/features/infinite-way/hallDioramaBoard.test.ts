@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Group, Mesh, Scene, Texture, TextureLoader } from 'three';
+import { Mesh, Scene, Texture, TextureLoader } from 'three';
 import { createHallDioramaBoard, hallDioramaSpriteFace, type DioramaState, type HallSpatialPreview } from './hallDioramaBoard';
 import { roomVisualProfile } from './roomVisualProfile';
-import type { PalierDioramaArt } from './palierDioramaArt';
 import type { RunPartyMemberDto } from '../runs/types/runTypes';
 
 const render = vi.hoisted(() => ({ draw: vi.fn(), size: vi.fn(), release: vi.fn(), lose: vi.fn() }));
@@ -26,7 +25,6 @@ const member = (id: string, definitionKey: string, isDefeated = false) =>
   ({ id, definitionKey, isDefeated }) as RunPartyMemberDto;
 
 const basic: DioramaState = { party: [], merchant: false, motion: false, lit: true };
-const palierArt = () => ({ group: new Group(), dispose: vi.fn(), update: vi.fn() }) as unknown as PalierDioramaArt;
 const scenes: Array<ReturnType<typeof createHallDioramaBoard>> = [];
 afterEach(() => {
   scenes.splice(0).forEach(scene => scene.dispose());
@@ -36,7 +34,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function mount({ room = 'room.halldentree', art, sandbox = false }: { room?: string; art?: PalierDioramaArt; sandbox?: boolean } = {}) {
+function mount({ room = 'room.halldentree', painted = false, sandbox = false }: { room?: string; painted?: boolean; sandbox?: boolean } = {}) {
   const host = document.createElement('div'), surface = document.createElement('div');
   surface.append(host);
   document.body.append(surface);
@@ -62,8 +60,8 @@ function mount({ room = 'room.halldentree', art, sandbox = false }: { room?: str
   const onGround = vi.fn(), onProjection = vi.fn(), onPresented = vi.fn(), onContextLoss = vi.fn();
   const frame = vi.fn<HallSpatialPreview["frame"]>(() => poses);
   const destination = vi.fn<HallSpatialPreview['destination']>();
-  const board = createHallDioramaBoard(host, surface, room + sandbox, onProjection, onContextLoss, true, art, onPresented, profile, {
-    onGround, destination, frame,
+  const board = createHallDioramaBoard(host, surface, room + sandbox, onProjection, onContextLoss, true, onPresented, profile, {
+    onGround, destination, frame, painted,
     interests: sandbox ? { servant: { x: 0, z: 0 }, console: { x: 2, z: 0 } } : undefined,
   });
   scenes.push(board);
@@ -214,9 +212,8 @@ describe('the spatial Hall and Palier board', () => {
     expect(scene.getObjectByName('hall-pixel-porteur')?.visible).toBe(true);
   });
 
-  it('reuses the Palier scene and its depth occlusion without leaking Hall-only markers', () => {
-    const art = palierArt();
-    const view = mount({ room: 'room.palier', art });
+  it('loads the painted Palier and its Tome without leaking Hall-only markers', () => {
+    const view = mount({ room: 'room.palier', painted: true });
     const point = { x: 0, z: 0 };
     view.board.update({ ...basic, lit: false, merchant: true, spatialMerchant: { id: 'cart', approach: point },
       spatialTray: { id: 'tray', approach: point, cue: 'arrival' }, spatialRest: { id: 'fire', approach: point, used: false },
@@ -229,9 +226,12 @@ describe('the spatial Hall and Palier board', () => {
     const projected = view.onProjection.mock.lastCall?.[0];
     for (const name of ['spatialMerchant', 'spatialTray', 'spatialRest', 'spatialEncounter', 'spatialGate']) expect(projected).not.toHaveProperty(name);
     expect(projected).toMatchObject({ spatialCaches: {}, spatialEcho: { tome: expect.any(Object) } });
-    expect(art.update).toHaveBeenCalledWith(expect.anything(), 0, 0, false, [0, 0], [
-      expect.objectContaining({ y: 1.15 }), expect.objectContaining({ y: .55 }), expect.objectContaining({ y: .55 }),
-    ]);
+    const requested = vi.mocked(TextureLoader.prototype.load).mock.calls.map(([url]) => url);
+    expect(requested).toEqual(expect.arrayContaining([
+      expect.stringContaining('/palace-maps/palier-painted.webp'),
+      expect.stringContaining('/palier/tome/face.png'),
+      expect.stringContaining('/palier/tome/pupitre.png'),
+    ]));
   });
 
   it('preserves left and right sprite orientations without flickering at an orbital angle boundary', () => {

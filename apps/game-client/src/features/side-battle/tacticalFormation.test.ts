@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Fighter } from './battle';
-import { fighterPosition, projectFormation, projectRankZones } from './formation';
-import { formationMotion, rankMovePreview, sampleFormationMotion } from './tacticalFormation';
+import { fighterPosition, projectFormation } from './formation';
+import { formationMotion, sampleFormationMotion } from './tacticalFormation';
 
 const unit = (id: string, slot: number, rank: Fighter['rank'] = 'middle', side: Fighter['side'] = 'ally'): Fighter =>
   ({ id, name: id, side, rank, slot, figure: side === 'ally' ? 'mina' : 'porteur-plateau', hp: 100, maxHp: 100 });
@@ -9,9 +9,8 @@ const a = unit('a', 0), b = unit('b', 1), c = unit('c', 2, 'back'), d = unit('d'
 const party = [a, b, c, d], aspect = 16 / 9;
 
 describe('rank formations', () => {
-  it('previews only a legal move, reflows its two ranks, and is stable under initiative reorder', () => {
-    expect(rankMovePreview(party, a.id, 'front', ['back'])).toBeNull();
-    const next = rankMovePreview(party, a.id, 'back', ['back'])!;
+  it('reflows both ranks after a move and stays stable under initiative reorder', () => {
+    const next = party.map(fighter => fighter.id === a.id ? { ...fighter, rank: 'back' as const } : fighter);
     expect(party[0]!.rank).toBe('middle');
     const before = projectFormation(party, aspect);
     const after = projectFormation(next, aspect);
@@ -21,7 +20,7 @@ describe('rank formations', () => {
   });
 
   it('uses the same 420 ms eased interpolation for all fighters and continues from an interrupted position', () => {
-    const next = rankMovePreview(party, a.id, 'back', ['back'])!;
+    const next = party.map(fighter => fighter.id === a.id ? { ...fighter, rank: 'back' as const } : fighter);
     const motion = formationMotion(party, next, 200);
     expect(Object.keys(sampleFormationMotion(motion, 200))).toHaveLength(4);
     const mid = sampleFormationMotion(motion, 410);
@@ -35,11 +34,7 @@ describe('rank formations', () => {
         .toBeCloseTo(pos(next, id).x + mid[id]!.x);
   });
 
-  it('keeps mirrored rank tiles, including empty ranks, and reflows after a KO', () => {
-    const zones = projectRankZones(aspect, party);
-    expect(zones).toHaveLength(6);
-    expect(zones.map(z => z.rank)).toEqual(['back','middle','front','front','middle','back']);
-    expect(zones[0]!.label.x + zones[5]!.label.x).toBeCloseTo(100);
+  it('reflows the surviving rank after a KO', () => {
     const reduced = party.map(f => f.id === a.id ? { ...f, hp: 0 } : f);
     expect(projectFormation(reduced, aspect).b!.feet).not.toBe(projectFormation(party, aspect).b!.feet);
   });

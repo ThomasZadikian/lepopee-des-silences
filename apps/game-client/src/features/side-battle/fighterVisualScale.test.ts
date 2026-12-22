@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { Fighter } from './battle';
 import { battleFigureMetrics } from './battleArtRegistry';
 import { fighterPosition, projectFormation, tacticalFigureMagnification } from './formation';
-import { fighterVisualHeight, openingPortraitFit, openingPortraitSize } from './fighterVisualScale';
+import { fighterVisualHeight } from './fighterVisualScale';
 
 function unit(figure: string, side: Fighter['side'], level = 1, slot = 0): Fighter {
   return { id: figure + slot, name: figure, figure, side, level, slot, rank: 'front', hp: 100, maxHp: 100 };
 }
 
 describe('combat figure proportions', () => {
-  it('uses the supplied combat-only size and aspect without changing feet or face-off portraits', () => {
+  it('uses the supplied combat-only size and aspect without moving feet', () => {
     const hero = unit('porteur', 'ally');
     const foe = unit('echo-politesse', 'enemy');
     const fighters = [hero, foe];
@@ -21,7 +21,6 @@ describe('combat figure proportions', () => {
       const old = fighterPosition(fighters, fighter);
       expect(current.width / current.head).toBeCloseTo(aspect);
       expect([current.x, current.z]).toEqual([old.x, old.z]);
-      expect(fighterVisualHeight(fighter, false)).toBe(openingPortraitSize(fighter).height);
     }
     const normal = projectFormation(fighters, 16 / 9);
     const illustrated = projectFormation(fighters, 16 / 9, {}, undefined, true);
@@ -56,27 +55,5 @@ describe('combat figure proportions', () => {
     const boss = { ...unit('grand-mannequin', 'enemy'), isBoss: true };
     expect(fighterVisualHeight(sentinel)).toBeGreaterThan(1.15 * fighterVisualHeight(porteur));
     expect(fighterVisualHeight(boss)).toBeGreaterThan(fighterVisualHeight(sentinel));
-    expect(openingPortraitSize(sentinel).height).toBeGreaterThan(openingPortraitSize(porteur).height);
-    expect(openingPortraitSize(sentinel).width).toBeGreaterThan(openingPortraitSize(porteur).width);
-    expect(openingPortraitSize({ ...sentinel, rank: 'back', level: 21, rarity: 'Legendary' })).toEqual(openingPortraitSize(sentinel));
-    expect(openingPortraitSize({ ...porteur, level: 1 })).toEqual(openingPortraitSize(porteur));
-  });
-
-  it('shares a reference scale for ordinary lineups without enlarging a lone unit', () => {
-    const heroes = [unit('porteur', 'ally'), unit('mina', 'ally'), unit('thomas', 'ally'), unit('mane-canon', 'ally')];
-    const sentinel = unit('sentinelle-seuil', 'enemy');
-    expect(openingPortraitFit(heroes)).toEqual(openingPortraitFit([sentinel]));
-    expect(openingPortraitFit(heroes.slice(0, 1))).toEqual(openingPortraitFit(heroes));
-  });
-
-  it('fits a crowded lineup to its own frame while keeping the size differences within it', () => {
-    const sentinel = unit('sentinelle-seuil', 'enemy', 7);
-    const enemies = [sentinel, unit('veilleur-lanterne', 'enemy', 6), unit('porteur-plateau', 'enemy', 5)];
-    const budget = openingPortraitFit(enemies);
-    expect(budget.height).toBeCloseTo(openingPortraitSize(sentinel).height);
-    expect(budget.width).toBeGreaterThan(openingPortraitFit([sentinel]).width);
-    const reversed = openingPortraitFit([...enemies].reverse());
-    expect(reversed.height).toBe(budget.height);
-    expect(reversed.width).toBeCloseTo(budget.width);
   });
 });

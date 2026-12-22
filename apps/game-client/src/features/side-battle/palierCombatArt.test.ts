@@ -6,14 +6,14 @@ import { palierCombatBackdropUrl, palierEnemyVisual, TOME_FIGURE } from './palie
 
 describe('the Palier combat art contract', () => {
   it.each([
-    ['canon.enemy.copiste-aveugle', 'copiste-aveugle', 'copiste', 'breath'],
-    ['canon.enemy.page-inachevee', 'page-inachevee', 'page', 'flutter'],
-    ['canon.enemy.echo-politesse', 'echo-politesse', 'echo', 'drift'],
-  ])('routes %s and catalogue variants to its exploration card, canonical combat illustration and portraits', (key, figure, stem, idle) => {
+    ['canon.enemy.copiste-aveugle', 'copiste-aveugle', 'copiste', 1.34],
+    ['canon.enemy.page-inachevee', 'page-inachevee', 'page', .94],
+    ['canon.enemy.echo-politesse', 'echo-politesse', 'echo', 1.86],
+  ])('routes %s and catalogue variants to its combat illustration and portraits', (key, figure, stem, height) => {
     expect(battleFigureFor(key, 'enemy')).toBe(figure);
     expect(battleFigureFor('generated-unit', 'enemy', key)).toBe(figure);
     expect(palierEnemyVisual(figure)).toMatchObject({
-      mapUrl: expect.stringContaining(`${stem}-carte.png`), idle,
+      height,
     });
     expect(palierEnemyVisual(figure)).not.toHaveProperty('combatUrl');
     expect(illustratedCombat(figure, 'enemy')?.combatUrl).toContain('/combat-illustre/art/');

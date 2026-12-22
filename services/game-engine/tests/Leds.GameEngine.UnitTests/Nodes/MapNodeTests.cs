@@ -24,6 +24,7 @@ public sealed class MapNodeTests
     [InlineData(NodeEventType.Merchant, false)]
     [InlineData(NodeEventType.Law, false)]
     [InlineData(NodeEventType.Curse, false)]
+    [InlineData(NodeEventType.Exit, false)]
     public void IsCombatFlavored_ShouldReturnExpectedResult(NodeEventType eventType, bool expected)
     {
         MapNode.IsCombatFlavored(eventType).Should().Be(expected);
@@ -81,6 +82,21 @@ public sealed class MapNodeTests
         node.IsInitial.Should().BeTrue();
         node.IsAvailable.Should().BeTrue();
         node.IsPlanned.Should().BeFalse();
+        node.ChosenEventOptionId.Should().BeNull();
+        node.HasChosenEventOption.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Create_ShouldKeepParentAndPlannedStateForChild()
+    {
+        var parent = NodeId.New();
+        var node = MapNode.Create(NodeEventType.Combat, 25, "standard", 1, 0,
+            new[] { parent }, initialState: NodeState.Planned);
+
+        node.Row.Should().Be(1);
+        node.ParentNodeIds.Should().ContainSingle().Which.Should().Be(parent);
+        node.State.Should().Be(NodeState.Planned);
+        node.IsPlanned.Should().BeTrue();
     }
 
     [Fact]
@@ -183,7 +199,7 @@ public sealed class MapNodeTests
     [Fact]
     public void Create_ShouldSucceed_WhenBossHasRoomBossEventType()
     {
-        var act = () => MapNode.Create(
+        var node = MapNode.Create(
             NodeEventType.RoomBoss,
             85,
             "boss",
@@ -192,13 +208,13 @@ public sealed class MapNodeTests
             new[] { NodeId.New() },
             isBoss: true);
 
-        act.Should().NotThrow();
+        node.IsBoss.Should().BeTrue();
     }
 
     [Fact]
     public void Create_ShouldSucceed_WhenBossHasFinalBossEventType()
     {
-        var act = () => MapNode.Create(
+        var node = MapNode.Create(
             NodeEventType.FinalBoss,
             100,
             "final-boss",
@@ -207,7 +223,29 @@ public sealed class MapNodeTests
             new[] { NodeId.New() },
             isBoss: true);
 
-        act.Should().NotThrow();
+        node.IsBoss.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("room.next", null)]
+    [InlineData(null, "La prochaine salle")]
+    public void Create_ShouldRejectExitDestinationOnOtherNodeTypes(string? roomKey, string? displayName)
+    {
+        var act = () => MapNode.Create(NodeEventType.Item, 25, "standard", 0, 0, Array.Empty<NodeId>(),
+            exitDestinationRoomKey: roomKey, exitDestinationDisplayName: displayName);
+
+        act.Should().Throw<DomainException>()
+            .WithMessage("Non-exit node type 'Item' must not carry an exit destination.");
+    }
+
+    [Fact]
+    public void Create_ShouldKeepAnExitDestination()
+    {
+        var node = MapNode.Create(NodeEventType.Exit, 25, "standard", 0, 0, Array.Empty<NodeId>(),
+            exitDestinationRoomKey: "room.next", exitDestinationDisplayName: "La prochaine salle");
+
+        node.ExitDestinationRoomKey.Should().Be("room.next");
+        node.ExitDestinationDisplayName.Should().Be("La prochaine salle");
     }
 
     [Fact]
@@ -391,6 +429,17 @@ public sealed class MapNodeTests
     }
 
     [Fact]
+    public void Lock_ShouldLeaveAnAlreadyLockedNodeLocked()
+    {
+        var node = MapNode.Create(NodeEventType.Combat, 25, "standard", 0, 0, Array.Empty<NodeId>());
+        node.Lock();
+
+        node.Lock();
+
+        node.State.Should().Be(NodeState.Locked);
+    }
+
+    [Fact]
     public void MarkUnreachable_ShouldChangeStateToUnreachable()
     {
         var node = MapNode.Create(
@@ -456,11 +505,15 @@ public sealed class MapNodeTests
         act.Should().Throw<DomainException>().WithMessage("Only a selected MapNode can be resolved.");
     }
 
-    [Fact]
-    public void ChooseEventOption_ShouldSetChosenEventOptionId()
+    [Theory]
+    [InlineData(NodeEventType.Combat, "option-1")]
+    [InlineData(NodeEventType.Combat, "  option-1  ")]
+    [InlineData(NodeEventType.Npc, "option-1")]
+    [InlineData(NodeEventType.Npc, "  option-1  ")]
+    public void ChooseEventOption_ShouldStoreTrimmedChoiceId(NodeEventType type, string choiceId)
     {
         var node = MapNode.Create(
-            NodeEventType.Combat,
+            type,
             25,
             "standard",
             0,
@@ -469,35 +522,19 @@ public sealed class MapNodeTests
         node.Select();
         node.Resolve();
 
-        node.ChooseEventOption("option-1");
+        node.ChooseEventOption(choiceId);
 
         node.ChosenEventOptionId.Should().Be("option-1");
         node.HasChosenEventOption.Should().BeTrue();
     }
 
-    [Fact]
-    public void ChooseEventOption_ShouldTrimChoiceId()
+    [Theory]
+    [InlineData(NodeEventType.Combat)]
+    [InlineData(NodeEventType.Npc)]
+    public void ChooseEventOption_ShouldThrow_WhenNodeIsNotResolved(NodeEventType type)
     {
         var node = MapNode.Create(
-            NodeEventType.Combat,
-            25,
-            "standard",
-            0,
-            0,
-            Array.Empty<NodeId>());
-        node.Select();
-        node.Resolve();
-
-        node.ChooseEventOption("  option-1  ");
-
-        node.ChosenEventOptionId.Should().Be("option-1");
-    }
-
-    [Fact]
-    public void ChooseEventOption_ShouldThrow_WhenNodeIsNotResolved()
-    {
-        var node = MapNode.Create(
-            NodeEventType.Combat,
+            type,
             25,
             "standard",
             0,
@@ -509,11 +546,16 @@ public sealed class MapNodeTests
         act.Should().Throw<DomainException>().WithMessage("Only a resolved MapNode can receive an event choice.");
     }
 
-    [Fact]
-    public void ChooseEventOption_ShouldThrow_WhenChoiceIdIsNullOrWhitespace()
+    [Theory]
+    [InlineData(NodeEventType.Combat, null)]
+    [InlineData(NodeEventType.Combat, "")]
+    [InlineData(NodeEventType.Combat, "   ")]
+    [InlineData(NodeEventType.Npc, "")]
+    [InlineData(NodeEventType.Npc, "   ")]
+    public void ChooseEventOption_ShouldThrow_WhenChoiceIdIsNullOrWhitespace(NodeEventType type, string? choiceId)
     {
         var node = MapNode.Create(
-            NodeEventType.Combat,
+            type,
             25,
             "standard",
             0,
@@ -522,18 +564,18 @@ public sealed class MapNodeTests
         node.Select();
         node.Resolve();
 
-        var act1 = () => node.ChooseEventOption("");
-        var act2 = () => node.ChooseEventOption("   ");
+        var act = () => node.ChooseEventOption(choiceId!);
 
-        act1.Should().Throw<DomainException>().WithMessage("Event choice id is required.");
-        act2.Should().Throw<DomainException>().WithMessage("Event choice id is required.");
+        act.Should().Throw<DomainException>().WithMessage("Event choice id is required.");
     }
 
-    [Fact]
-    public void ChooseEventOption_ShouldThrow_WhenAlreadyHasChosenEventOption()
+    [Theory]
+    [InlineData(NodeEventType.Combat)]
+    [InlineData(NodeEventType.Npc)]
+    public void ChooseEventOption_ShouldThrow_WhenAlreadyHasChosenEventOption(NodeEventType type)
     {
         var node = MapNode.Create(
-            NodeEventType.Combat,
+            type,
             25,
             "standard",
             0,
@@ -546,6 +588,34 @@ public sealed class MapNodeTests
         var act = () => node.ChooseEventOption("option-2");
 
         act.Should().Throw<DomainException>().WithMessage("Current event choice has already been resolved.");
+    }
+
+    [Theory]
+    [InlineData(NodeEventType.Item, null, false, "Only combat-flavored nodes can have their risk tier set; 'Item' is not one.")]
+    [InlineData(NodeEventType.Combat, null, false, "This combat node has no CombatRiskTier to set.")]
+    [InlineData(NodeEventType.Combat, RiskTier.Calme, true, "Only an available MapNode's risk tier can be set.")]
+    public void SetCombatRiskTier_ShouldRejectIneligibleNodes(NodeEventType type, RiskTier? initialTier, bool locked, string message)
+    {
+        var node = MapNode.Create(type, 25, "standard", 0, 0, Array.Empty<NodeId>(), combatRiskTier: initialTier);
+        if (locked)
+        {
+            node.Lock();
+        }
+
+        var act = () => node.SetCombatRiskTier(RiskTier.Fatal);
+
+        act.Should().Throw<DomainException>().WithMessage(message);
+    }
+
+    [Fact]
+    public void SetCombatRiskTier_ShouldUpdateAvailableCombatNode()
+    {
+        var node = MapNode.Create(NodeEventType.Combat, 25, "standard", 0, 0, Array.Empty<NodeId>(),
+            combatRiskTier: RiskTier.Calme);
+
+        node.SetCombatRiskTier(RiskTier.Fatal);
+
+        node.CombatRiskTier.Should().Be(RiskTier.Fatal);
     }
 
     [Fact]

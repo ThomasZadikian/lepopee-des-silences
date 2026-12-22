@@ -1,15 +1,6 @@
 import type { Fighter } from './battle';
 import { fighterPosition, type StageOffsets } from './formation';
 import { rankSlideMs } from './rankBoard';
-import type { CombatRank } from './ranks';
-
-export function rankMovePreview(fighters: readonly Fighter[], id: string, destination: CombatRank,
-  legal: readonly CombatRank[]) {
-  const unit = fighters.find(fighter => fighter.id === id);
-  if (!unit?.hp || unit.rank === destination || !legal.includes(destination)) return null;
-  return fighters.map(fighter => fighter.id === id ? { ...fighter, rank: destination } : fighter);
-}
-
 type FormationMotion = { start: number; offsets: StageOffsets };
 export function sampleFormationMotion(motion: FormationMotion | undefined, now: number): StageOffsets {
   if (!motion) return {};

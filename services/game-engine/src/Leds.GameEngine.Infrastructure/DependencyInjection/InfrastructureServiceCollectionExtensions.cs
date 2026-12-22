@@ -7,7 +7,6 @@ using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Application.Combats.EnemyTurns;
 using Leds.GameEngine.Application.Combats.EnemyTurns.Bossing;
 using Leds.GameEngine.Application.Combats.Ports;
-using Leds.GameEngine.Application.Combats.Targeting;
 using Leds.GameEngine.Application.Combats.Typing;
 using Leds.GameEngine.Application.Effects;
 using Leds.GameEngine.Application.Events.Ports;
@@ -72,7 +71,6 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ISpatialPalaceLayout, SpatialPalaceLayout>();
         services.AddSingleton<ISpatialRunPalierLayout>(sp => sp.GetRequiredService<SpatialPalierLayout>());
         services.AddSingleton<ISpatialRunPalierArrivalPreparation>(sp => sp.GetRequiredService<SpatialPalierLayout>());
-        services.AddScoped<ICombatActionRecordRepository, EfCombatActionRecordRepository>();
         services.AddScoped<IRewardOfferRepository, EfRewardOfferRepository>();
         services.AddScoped<ISelectionDecisionRepository, EfSelectionDecisionRepository>();
 

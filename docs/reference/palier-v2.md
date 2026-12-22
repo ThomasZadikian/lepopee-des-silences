@@ -9,10 +9,8 @@ Le Palier est identifié par `room.palier`. Le jeu charge les textures retenues 
 - **Bestiaire :** le Porteur de Plateau réemploie le matériel du Hall ; les visuels dédiés du Copiste aveugle, de la Page inachevée et de l’Écho de politesse se chargent à partir de leurs clés de Catalogue, jamais d’un nom traduit ou d’un rang.
 
 
-## Cinématique d’arrivée
+## Passage depuis le Hall et ancienne cinématique
 
-Une **mini-cinématique** est une scène jouée dans le moteur du jeu. L’arrivée au Palier est désormais une **cinématique** montée, distincte de la carte d’exploration. Elle utilise le film V2 depuis l’intérieur des archives (13,8 s, 1080p60) : le Tome est déjà ouvert, l’encre s’ajoute à la page sans la tourner, puis la caméra revient vers l’équipe. Il n’y a ni narration superposée ni dialogue gravé dans la vidéo.
+La [conclusion du duel de Him’Lit](../sfd/125-himlit-au-seuil.md) et le passage de porte restent lus par le client. Après confirmation du déplacement côté moteur, le joueur rejoint directement le tableau peint du Palier. La reprise d’une sauvegarde déjà au Palier ouvre ce même tableau, sans film supplémentaire.
 
-Après une transition confirmée par le moteur vers le Palier, le passage de porte précède la cinématique. La vidéo est servie par le client avec une URL d’asset versionnée. En mouvements réduits ou si le média n’est pas lisible, le joueur voit un plan fixe du Tome et le bouton **Continuer** ; la carte d’exploration n’est pas lancée en parallèle. Lorsqu’on reprend une sauvegarde déjà dans le Palier, la scène ne se rejoue pas. La lueur verte représente la vitalité restaurée côté moteur au premier passage depuis le Hall, sans gain de mana ; elle ne déclenche aucun soin supplémentaire.
-
-Une fois la scène terminée ou passée, le dialogue reprend l’interface commune et son historique. L’ordre est Porteur, Mina, Thomas, Mané, Porteur. Les répliques sont volontairement provisoires. Les annonces de lois et de climat restent distinctes et attendent la fin du dialogue.
+Le [film d’arrivée V2](https://github.com/ThomasZadikian/lepopee-des-silences/blob/0014fb9566075d6034e4b19cbb01e99317d62489/apps/game-client/src/assets/cinematics/palier-arrival-v2.mp4) et son plan fixe restent dans l’historique de production. Ils ne sont plus raccordés au jeu. Les [anciennes découpes du diorama](https://github.com/ThomasZadikian/lepopee-des-silences/tree/0014fb9566075d6034e4b19cbb01e99317d62489/apps/game-client/src/assets/palier) sont également historiques : ne pas les confondre avec `archives.webp`, les images du Tome, les portraits ou la géométrie spatiale encore utilisés.

@@ -4,7 +4,6 @@ import { demoPlayerId, useRunStore } from './runStore';
 import { runApi } from '../api/runApi';
 import type { RunDto } from '../types/runTypes';
 import { rewardApi } from '../../rewards/api/rewardApi';
-import { eventChoiceApi } from '../../events/api/eventChoiceApi';
 import { combatApi } from '../../combat/api/combatApi';
 import { useTacticalCombatStore } from '../../combat/stores/useTacticalCombatStore';
 import { clearAuthenticatedSession, setAuthenticatedSession } from '../../account/authSession';
@@ -35,12 +34,6 @@ vi.mock('../../rewards/api/rewardApi', () => ({
   rewardApi: {
     getPendingReward: vi.fn(),
     selectReward: vi.fn(),
-  },
-}));
-
-vi.mock('../../events/api/eventChoiceApi', () => ({
-  eventChoiceApi: {
-    chooseCurrentEventOption: vi.fn(),
   },
 }));
 
@@ -291,26 +284,6 @@ describe('useRunStore computed properties', () => {
     expect(store.gameplayPhase).toBe('Reward');
   });
 
-  it('gameplayPhase returns NpcDialogue when dialogue exists', () => {
-    const store = useRunStore();
-    store.currentRun = { id: 'run-1', status: 'Active' } as any;
-    store.npcDialogue = { nodeKey: 'npc-1' } as any;
-    expect(store.gameplayPhase).toBe('NpcDialogue');
-  });
-
-  it('gameplayPhase returns EventChoiceResult when choice result exists', () => {
-    const store = useRunStore();
-    store.currentRun = { id: 'run-1', status: 'Active' } as any;
-    store.lastChoiceResult = { id: 'result-1' } as any;
-    expect(store.gameplayPhase).toBe('EventChoiceResult');
-  });
-
-  it('gameplayPhase returns EventOutcome when outcome exists', () => {
-    const store = useRunStore();
-    store.currentRun = { id: 'run-1', status: 'Active' } as any;
-    store.lastOutcome = { id: 'outcome-1' } as any;
-    expect(store.gameplayPhase).toBe('EventOutcome');
-  });
 });
 
 describe('useRunStore actions', () => {
@@ -471,18 +444,12 @@ describe('useRunStore actions', () => {
     const store = useRunStore();
     store.currentRun = { id: 'run-1' } as any;
     store.pendingRewardOffer = { id: 'offer-1' } as any;
-    store.lastOutcome = { id: 'outcome-1' } as any;
-    store.npcDialogue = { nodeKey: 'npc-1' } as any;
-    store.lastChoiceResult = { id: 'result-1' } as any;
     store.error = 'error';
 
     store.clearCurrentRun();
 
     expect(store.currentRun).toBeNull();
     expect(store.pendingRewardOffer).toBeNull();
-    expect(store.lastOutcome).toBeNull();
-    expect(store.npcDialogue).toBeNull();
-    expect(store.lastChoiceResult).toBeNull();
     expect(store.error).toBeNull();
   });
 
@@ -563,11 +530,11 @@ describe('useRunStore actions', () => {
     expect(store.currentRun?.currentRoom.groundItems).toEqual([item]);
   });
 
-  it('fetches permanent item candidates once a run action lands on Completed', async () => {
+  it('fetches permanent item candidates when synchronizing returns a completed run', async () => {
     const store = useRunStore();
     store.currentRun = { id: 'run-1', status: 'Active' } as any;
 
-    vi.mocked(runApi.progressRun).mockResolvedValue({
+    vi.mocked(runApi.syncPartyStats).mockResolvedValue({
       id: 'run-1',
       status: 'Completed',
       currentRoom: {},
@@ -579,7 +546,7 @@ describe('useRunStore actions', () => {
       ],
     });
 
-    await store.progressRun();
+    await store.syncPartyStats();
 
     expect(runApi.getPermanentItemCandidates).toHaveBeenCalledWith('run-1');
     expect(store.permanentItemCandidates).toHaveLength(1);
@@ -591,13 +558,13 @@ describe('useRunStore actions', () => {
     store.currentRun = { id: 'run-1', status: 'Active' } as any;
     store.isPermanentItemSelectionResolved = true;
 
-    vi.mocked(runApi.progressRun).mockResolvedValue({
+    vi.mocked(runApi.syncPartyStats).mockResolvedValue({
       id: 'run-1',
       status: 'Completed',
       currentRoom: {},
     } as any);
 
-    await store.progressRun();
+    await store.syncPartyStats();
 
     expect(runApi.getPermanentItemCandidates).not.toHaveBeenCalled();
   });
@@ -639,36 +606,6 @@ describe('useRunStore actions', () => {
       'run-1', ['weapon.lame-seuil'], 'character-selected',
     );
     expect(store.isPermanentItemSelectionResolved).toBe(false);
-  });
-
-  it('continueAfterOutcome dismisses the outcome without calling progressRun when combat is already active', async () => {
-    const store = useRunStore();
-    // Him'Lit (FinalBoss) starts combat in the same response as his taunt lines —
-    // "Continue" here must just reveal the already-active combat.
-    store.currentRun = { id: 'run-1', status: 'Active', activeCombatId: 'combat-1' } as any;
-    store.lastOutcome = { narrativeFragments: [{ speaker: "Him'Lit", text: 'Tiens.' }] } as any;
-
-    await store.continueAfterOutcome();
-
-    expect(runApi.progressRun).not.toHaveBeenCalled();
-    expect(store.lastOutcome).toBeNull();
-    expect(store.gameplayPhase).toBe('Combat');
-  });
-
-  it('continueAfterOutcome calls progressRun when no combat is active', async () => {
-    const store = useRunStore();
-    store.currentRun = { id: 'run-1', status: 'Active' } as any;
-    store.lastOutcome = { narrativeFragments: [{ speaker: 'Narrateur', text: 'Un couloir silencieux.' }] } as any;
-
-    vi.mocked(runApi.progressRun).mockResolvedValue({
-      id: 'run-1',
-      status: 'Active',
-      currentRoom: {},
-    } as any);
-
-    await store.continueAfterOutcome();
-
-    expect(runApi.progressRun).toHaveBeenCalledWith('run-1');
   });
 
   it('removePalaceLaw sends the law key and refreshes the run', async () => {

@@ -30,8 +30,6 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   scene: null as Scene | null,
   motion: false,
-  boardArt: undefined as unknown,
-  loadPalier: vi.fn(),
 }));
 vi.mock('../shared/api/gameEngineApi', () => ({ gameEngineApi: { getWithHeaders: (path: string, headers: HeadersInit) => path.endsWith('/gate') ? mocks.getGate(path, headers)
   : path.endsWith('/encounters/plateau-fele') ? mocks.getTray(path, headers)
@@ -44,12 +42,10 @@ vi.mock('../features/account/authSession', () => ({
   restoreAuthenticatedSession: mocks.restore,
   getAuthenticatedSession: mocks.current,
 }));
-vi.mock('../features/infinite-way/palierDioramaArt', () => ({ loadPalierDioramaArt: mocks.loadPalier }));
 vi.mock('../features/infinite-way/hallDioramaBoard', () => ({
   createHallDioramaBoard: (...args: unknown[]) => {
-    mocks.scene = args[9] as Scene;
-    mocks.boardArt = args[6];
-    (args[7] as () => void)();
+    mocks.scene = args[8] as Scene;
+    (args[6] as () => void)();
     return { openThreshold: mocks.openThreshold, closeThreshold: vi.fn(), update: mocks.update, redraw: vi.fn(), dispose: vi.fn(), turn: vi.fn(), preset: vi.fn() };
   },
 }));
@@ -89,7 +85,6 @@ const status = (view: ReturnType<typeof mount>) => view.get('.spatial-status');
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.scene = null;
-  mocks.boardArt = undefined;
   mocks.motion = false;
   mocks.restore.mockResolvedValue(session);
   mocks.current.mockReturnValue(session);
@@ -733,7 +728,6 @@ describe('Traversée spatiale réelle', () => {
       await flushPromises();
       expect(page.emitted('activeRoom')).toEqual([[palier]]);
       expect(mocks.post).not.toHaveBeenCalled();
-      expect(mocks.loadPalier).not.toHaveBeenCalled();
       mocks.scene?.onGround({ x: .75, z: 17.75 });
       await flushPromises();
       expect(mocks.post).not.toHaveBeenCalled();
@@ -759,7 +753,6 @@ describe('Traversée spatiale réelle', () => {
       global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
       await vi.waitFor(() => expect(mocks.scene).toMatchObject({ painted: true }));
-      expect(mocks.loadPalier).not.toHaveBeenCalled();
       expect(mocks.get).toHaveBeenCalledExactlyOnceWith(`/api/v2/runs/${runId}`, { Authorization: 'Bearer token-a' });
       expect(mocks.post).toHaveBeenCalledExactlyOnceWith(`${palierRoute}/session`, {}, { Authorization: 'Bearer token-a' });
       expect(page.get('[data-spatial-room="room.palier"]').exists()).toBe(true);
@@ -792,7 +785,6 @@ describe('Traversée spatiale réelle', () => {
       global: { stubs: { SessionMenu: true, RouterLink: true } } });
     try {
       await flushPromises();
-      expect(mocks.loadPalier).not.toHaveBeenCalled();
       expect(mocks.scene).toBeNull();
       expect(status(page).attributes('data-server-room')).toBeUndefined();
       expect(page.get<HTMLButtonElement>('[data-spatial-anchor="tome"]').element.disabled).toBe(true);

@@ -8,7 +8,6 @@ on:
       - completed
     branches:
       - develop
-      - T-RPG
 
 concurrency:
   group: release-${{ github.event.workflow_run.head_branch }}

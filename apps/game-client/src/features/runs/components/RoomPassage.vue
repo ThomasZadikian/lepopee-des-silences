@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import passageUrl from '../../../assets/cinematics/room-passage.mp4?url';
-import openingUrl from '../../../assets/cinematics/palace-opening.mp4?url';
 import treasureUrl from '../../../assets/cinematics/palace-treasure-mina-v2.mp4?url';
 import restUrl from '../../../assets/cinematics/hall-rest-common.mp4?url';
 import restStill from '../../../assets/cinematics/hall-rest-common-still.webp';
@@ -10,20 +9,18 @@ import { heroPortrait } from '../../side-battle/heroPortraits';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
 import { preloadDialogueExpressions } from '../../dialogue/dialoguePortraitPreload';
 import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
-import { hallHimlitDialogue, hallHimlitOutroDialogue, hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
+import { hallHimlitDialogue, hallHimlitOutroDialogue, hallRestDialogue, type CinematicDialogueCue } from './cinematicDialogue';
 import { chooseHallRestScene, HALL_REST_TIMING, sampleHallRestFrame } from './hallRestScenes';
 
 const props = withDefaults(defineProps<{
-  variant?: 'passage' | 'passage-silent' | 'opening' | 'rest' | 'treasure' | 'hall-himlit' | 'hall-himlit-outro';
+  variant: 'passage-silent' | 'rest' | 'treasure' | 'hall-himlit' | 'hall-himlit-outro';
   motion?: boolean;
   roomNumber?: number;
-}>(), { variant: 'passage', motion: true });
+}>(), { motion: true });
 
 const videos = {
-  passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: roomPassageDialogue },
   'passage-silent': { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: [] },
   treasure: { url: treasureUrl, label: 'L’Éclat de Mina', skip: 'Passer la scène', cues: [] },
-  opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction', cues: palaceOpeningDialogue },
   'hall-himlit': { url: `${import.meta.env.BASE_URL}cinematics/hall-himlit-intro.mp4?v=4`,
     label: 'Him’Lit au seuil du Hall', skip: 'Passer la scène', cues: hallHimlitDialogue },
   'hall-himlit-outro': { url: `${import.meta.env.BASE_URL}cinematics/hall-himlit-outro.mp4?v=5`,
@@ -39,7 +36,7 @@ const clip = computed(() => {
     skip: 'Passer la scène',
     cues: hallRestDialogue[restShot.value.id],
   };
-  return videos[props.variant === 'rest' ? 'passage' : props.variant];
+  return videos[props.variant === 'rest' ? 'passage-silent' : props.variant];
 });
 watch(clip, ({ cues }) => {
   if (restShot.value) {
@@ -234,7 +231,7 @@ onMounted(() => {
     dialog.value?.setAttribute('open', '');
   }
   if (!props.motion) { fallbackDialogue(); return; }
-  watchProgress(props.variant === 'passage' || props.variant === 'passage-silent' ? 2200 : 6000);
+  watchProgress(props.variant === 'passage-silent' ? 2200 : 6000);
   void playVideo();
 });
 

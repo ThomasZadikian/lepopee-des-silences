@@ -111,34 +111,6 @@ export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = 
   }));
 }
 
-export function referenceRankZones() {
-  return (['ally', 'enemy'] as const).flatMap(side =>
-    (side === 'ally' ? [...combatRanks].reverse() : combatRanks).map(rank => ({
-      side, rank,
-      corners: ([[378, -90], [378, 90], [630, 100], [630, -100]] as const).map(([referenceY, shift]) =>
-        ({ x: openRankAxis(rank, rankDepth(referenceY), side) + shift, y: rankDepth(referenceY) })),
-      label: { x: openRankAxis(rank, rankDepth(660), side), y: rankDepth(660) },
-      diamond: { x: openRankAxis(rank, rankDepth(630), side), y: rankDepth(630) },
-    })));
-}
-
-export function projectRankZones(aspect: number, fighters: readonly Fighter[], _illustrated = false) {
-  const project = projection(aspect, fighters);
-  const screen = (point: ReferencePoint) => {
-    const { x, z } = groundAtReference(point);
-    const { x: sx, y } = project(x, .05, z);
-    return { x: sx, y };
-  };
-  return referenceRankZones().map(zone => ({
-    ...zone, corners: zone.corners.map(screen), label: screen(zone.label), diamond: screen(zone.diamond),
-  }));
-}
-
-export function worldRankZones() {
-  return referenceRankZones().map(zone => ({ side: zone.side, rank: zone.rank, corners: zone.corners.map(groundAtReference) }));
-}
-export type BattleRankZone = ReturnType<typeof projectRankZones>[number];
-
 type Offset = { x: number; z: number; lift?: number };
 export type StageOffsets = Readonly<Record<string, Offset>>;
 

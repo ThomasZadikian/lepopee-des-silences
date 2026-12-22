@@ -21,7 +21,6 @@ export type DioramaRoomVisualProfile = Readonly<{
   partySpread: number;
   partyMaxZ: number;
   spriteScale: number;
-  loadArt?: () => Promise<Awaited<ReturnType<typeof import('./palierDioramaArt')['loadPalierDioramaArt']>>>;
 }>;
 type RoomVisualProfile = Readonly<{
   kind: 'hall' | 'palier' | 'island' | 'generic';
@@ -49,7 +48,6 @@ const palier: RoomVisualProfile = {
     viewportAspect: HALL_DECOR_ASPECT, flatCameraAspect: 16 / 9, wideOrbit: PALIER_ORBIT, entry: PALIER_ENTRY,
     merchant: PALIER_MERCHANT, rest: { x: 3.42, z: -5.14 },
     partySpread: 1.5, partyMaxZ: 9.73, spriteScale: 1.58,
-    loadArt: async () => (await import('./palierDioramaArt')).loadPalierDioramaArt(),
   },
 };
 const island: RoomVisualProfile = {

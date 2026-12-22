@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { placeFighterFrames, type FighterFrameInput } from './fighterFramePlacement';
-import type { Rect } from './menuPlacement';
+
+type Rect = Parameters<typeof placeFighterFrames>[1];
 
 const arena: Rect = { left: 102, top: 100, right: 1184, bottom: 755 };
 const card = (id: string, x: number, y: number, width = 140, height = 88): FighterFrameInput => (

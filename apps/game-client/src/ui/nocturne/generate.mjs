@@ -37,7 +37,6 @@ history:'M4 8a9 9 0 1 1 0 8M4 3v5h5m3 0v5l4 2'
 }
 const tokens=JSON.parse(fs.readFileSync('tokens.json'))
 const write=(k,s)=>fs.writeFileSync(k,s+'\n')
-for(const [id,d] of Object.entries(paths))write('icons/'+id+'.svg','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="'+tokens.gold+'" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>')
 write('tokens.css','.nv{'+Object.entries(tokens).map(([k,v])=>'--nv-'+k+':'+v+';').join('')+'}')
 write('paths.ts','export const paths = '+JSON.stringify(paths,null,2)+' as const')
 const dest=(name,w,h,body)=>write('art/'+name+'.svg','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none">'+body+'</svg>')
@@ -52,5 +51,6 @@ let x= name==='corner'?-5:Math.floor(w*(edge+rand()*.04)),r=Math.floor(w*(1-edge
 let sl=Math.round(h*.06*(rand()-.9))
 body+='<path stroke="white" opacity="'+(q>.89?rand()*.55:.94).toFixed(2)+'" stroke-width="'+(2+rand()*3).toFixed(2)+'" d="M'+x+' '+Math.round(y)+'L'+r+' '+Math.round(y+sl)+'"/>'
 }
-dest(name,w,h,body)
+// Keep the full seeded sequence so the retained masks regenerate identically.
+if(name==='portrait'||name==='meter')dest(name,w,h,body)
 }

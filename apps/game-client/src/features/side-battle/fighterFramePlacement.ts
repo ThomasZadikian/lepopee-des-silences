@@ -1,4 +1,4 @@
-import type { Rect } from './menuPlacement';
+type Rect = { left: number; top: number; right: number; bottom: number };
 
 export type FighterFrameInput = { id: string; x: number; y: number; width: number; height: number };
 type FrameAnchor = { x: number; y: number };

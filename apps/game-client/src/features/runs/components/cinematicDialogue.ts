@@ -23,17 +23,6 @@ function thoughts(speaker: Hero): CinematicDialogueCue {
   };
 }
 
-/** Timecodes refer to the current MP4s, not wall-clock seconds or animation settings. */
-export const roomPassageDialogue: readonly CinematicDialogueCue[] = [{
-  atSeconds: 2,
-  lines: [placeholder('porteur', 'neutral'), placeholder('mina', 'alert')],
-}];
-
-export const palaceOpeningDialogue: readonly CinematicDialogueCue[] = [{
-  atSeconds: 6.45,
-  lines: [placeholder('mina', 'alert'), placeholder('thomas', 'pensive'), placeholder('mane', 'reassuring'), placeholder('porteur', 'neutral')],
-}];
-
 /** First Hall exit: runtime-only dialogue, aligned to the two held shots. */
 export const hallHimlitDialogue: readonly CinematicDialogueCue[] = [{
   atSeconds: 4.5,

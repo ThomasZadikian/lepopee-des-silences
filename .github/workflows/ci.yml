@@ -10,12 +10,10 @@ on:
     branches:
       - develop
       - main
-      - T-RPG
   push:
     branches:
       - develop
       - main
-      - T-RPG
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

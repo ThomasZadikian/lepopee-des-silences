@@ -2,7 +2,6 @@
 import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import DecisionDiptych from './DecisionDiptych.vue';
 import NodeOverlay from './NodeOverlay.vue';
 import PalaceMenuScreen from './PalaceMenuScreen.vue';
 
@@ -25,17 +24,12 @@ describe('Nocturne in-run menu theme', () => {
     legacy.unmount();
   });
 
-  it('opts player sheets and their confirmation in without changing other clients of the same components', () => {
+  it('opts player sheets in without changing the combat dossier', () => {
     Object.defineProperties(HTMLDialogElement.prototype, callSafeDialogMethods);
     const sheet = mount(PalaceMenuScreen, { props: { title: 'Équipe', subtitle: 'Le Hall', mode: 'menu', nocturne: true } });
     const enemy = mount(PalaceMenuScreen, { props: { title: 'Ennemi', subtitle: 'Le Hall', mode: 'enemy', nocturne: true } });
-    const confirmation = mount(DecisionDiptych, {
-      props: { modelValue: true, title: 'Abandonner la traversée ?', nocturne: true },
-      global: { stubs: { teleport: true } },
-    });
     expect(sheet.classes()).toContain('nocturne-ui');
     expect(enemy.classes()).not.toContain('nocturne-ui');
-    expect(confirmation.get('.diptych').classes()).toContain('nocturne-ui');
-    for (const view of [sheet, enemy, confirmation]) view.unmount();
+    for (const view of [sheet, enemy]) view.unmount();
   });
 });

@@ -100,10 +100,6 @@ export async function restoreAuthenticatedSession(refresh: Refresh): Promise<Aut
   }
 }
 
-export function getRecoveryCodes(): readonly string[] {
-  return authenticatedSession?.recoveryCodes ?? [];
-}
-
 export function setChallengeToken(token: string | null): void {
   const storage = browserSessionStorage();
   if (!storage) return;
