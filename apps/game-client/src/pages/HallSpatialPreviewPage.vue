@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { companionName } from '../shared/config/palaceHeroNames';
 import SessionMenu from "../features/account/components/SessionMenu.vue";
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { paintedLandmark } from '../features/infinite-way/spatial/paintedRoom';
@@ -1711,7 +1712,7 @@ const carnet = ref<InstanceType<typeof SpatialCarnet>>();
 const mood = computed(() => palace.value?.ambience ?? actualRun.value?.run.ambience);
 const objective = computed(() => mood.value?.nextStep || (gate.value ? gateObjective : onPalier ? 'Explorer les galeries' : 'Explorer le Hall'));
 const heroes = computed(() => (actualRun.value?.party ?? []).map(member => ({
-  level: member.combatLevel, id: member.id, name: member.displayName, face: heroPortraitForDefinition(member.definitionKey)?.face ?? '',
+  level: member.combatLevel, id: member.id, name: companionName(member.definitionKey, member.displayName), face: heroPortraitForDefinition(member.definitionKey)?.face ?? '',
   hp: member.currentVitality, maxHp: member.maxVitality, mp: member.mana, maxMp: member.maxMana ?? 0,
 })));
 type HudPlace = { group:string; approach?:()=>void; id: string; label: string; near: boolean; show: () => void };

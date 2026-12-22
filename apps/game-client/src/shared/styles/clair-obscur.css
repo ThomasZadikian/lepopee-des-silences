@@ -1,0 +1,96 @@
+/* Le lavis est peint derrière la zone de lecture, jamais sur le texte. */
+:root {
+  --wash: url('../../ui/nocturne/art/indigo.webp');
+  --gilt: #ffda92;
+  --ivory: #fff3df;
+}
+body :is(.threshold-screen,.account-shell,.account-page,.palace-screen,.tutorial-page,.team-hub,.statuts-page,.manif-page,.rop-screen,.merchant,.echo-panel,.battle-verdict,.battle-journal,.confirm-dialog,.npc-wrap,.session-menu__panel,.dialogue-history__panel,.nv-sheet) {
+  --nocturne-accent:var(--gilt);
+  --nocturne-panel:#181525;
+  --nocturne-ink:var(--ivory);
+  --nocturne-panel-2:#21192c;
+  --nocturne-selected:#743c35;
+}
+body :is(.threshold-title,.atlas-masthead h1,.team-hub__title,.account-page h1,.statuts-page__title,.tutorial-page__title,.manif-page__title,.rop-header h2,.merchant h2,.battle-verdict h2,.nv-sheet h2,.npc-wrap h2,.book__title) {
+  color:var(--gilt);
+  font-style:italic;
+  text-shadow:0 2px 6px #0e0b16,0 0 24px #ae622949;
+}
+body .threshold-screen .title-command,
+body .palace-screen .atlas-back,
+body :is(.echo-panel,.session-menu__panel,.battle-journal,.confirm-dialog,.npc-wrap,.battle-verdict,.damage-meter,.dialogue-history__panel,.nv-sheet,.book.carnet-paper) {
+  background-color:#15121f;
+  background-image:linear-gradient(112deg,#30213766,transparent 55%),var(--wash);
+  background-size:100% 100%;
+  border-color:#ce995466;
+}
+body .threshold-screen .title-command {
+  background-color:transparent;border-color:transparent;box-shadow:none;
+  color:var(--ivory);text-shadow:0 1px 5px #090714;
+}
+body .threshold-screen .title-command:not(:disabled):hover {color:var(--gilt);filter:brightness(1.2)}
+body .threshold-screen .title-command:disabled {color:#b6aab9}
+body .threshold-screen .threshold-title-rule {background:var(--iv-edge) center/100% 100% no-repeat}
+body :is(.carnet-index,.carnet-spread__page,.atlas-masthead) {
+  background-image:var(--wash);background-size:100% 100%;background-repeat:no-repeat;
+}
+body .nv :is(.nv-room,.nv-wallet,.nv-tools,.nv-goal,.nv-team,.nv-action)::before {
+  background:var(--wash) center / 100% 100% no-repeat;
+}
+body .nv .nv-hero img,.camp.nv .roster img {
+  border-radius:50%;border:1px solid #ca954d;
+  background-color:#2b1d29;
+}
+body .nv .nv-hero img{mask:none;object-fit:cover;aspect-ratio:1;width:auto;max-width:100%;margin:auto}
+body .nv .nv-meter {height:5px}
+body .nv .nv-meter:not(.mp) span {background:#dd6960}
+body .nv .nv-meter.mp span {background:#94b7dd}
+body .camp.nv :is(.actor-hint,.notice-card,.quest-notes,.camp-camera button),body .resident-speech {
+  color:var(--ivory);border-color:transparent;background:var(--wash) center/100% 100% no-repeat;
+  box-shadow:none;text-shadow:0 1px 4px #0c0811;
+}
+body .camp.nv dialog .dialog-body,body .palace-echo .palace-echo__active {
+  position:relative;isolation:isolate;
+  border-color:transparent;background:none;box-shadow:none;backdrop-filter:none;
+  color:var(--ivory);text-shadow:0 2px 4px #080711;
+}
+body .camp.nv dialog .dialog-body {border-block-color:#cbaa69a6}
+body .camp.nv dialog .dialog-body::before,body .palace-echo .palace-echo__active::before {
+  content:'';position:absolute;inset:-10% -5% -10% -14%;pointer-events:none;z-index:-1;
+  background:var(--wash) center/100% 100% no-repeat,linear-gradient(90deg,transparent 6%,#151324f5 18% 92%,transparent 98%) center/100% 77% no-repeat;
+}
+body .camp.nv dialog .dialog-body h2,body .palace-echo .palace-echo__speaker {
+  color:var(--gilt);font-weight:500;letter-spacing:.01em;font-style:italic;font-family:var(--font-display);
+}
+body .camp.nv dialog .dialog-body p {color:var(--ivory)}
+body .camp.nv dialog img,body .palace-echo .palace-echo__portrait {mask-image:linear-gradient(#000 75%,transparent)}
+body .palace-echo .palace-echo__previous {background:#181422ee;border-color:#deb57654;border-radius:0}
+body dialog.servant-event{
+  background:#161221 var(--wash) center/100% 100%;border:1px solid #dcb16869;border-radius:0;
+}
+body .servant-event .choice {background:transparent;color:var(--ivory);border-radius:0;border-color:transparent;border-bottom-color:#b890555c}
+body .servant-event .choice:hover {color:var(--gilt);background:linear-gradient(95deg,#9b633829,transparent)}
+body .servant-event .choice strong {font-family:var(--font-display);font-style:italic}
+body .servant-event h2{color:var(--gilt);font-style:italic}
+/* Aucune règle sur les boîtes de projection ou les transformations des unités. */
+body dialog.side-battle {
+  --combat-ink:var(--ivory);
+  --combat-edge:#c596635e;
+}
+body .side-battle :is(.hall-battle-backdrop img,.palier-battle-backdrop) {image-rendering:auto}
+body .side-battle .party-band {
+  background:linear-gradient(0deg,#0c0b18 4%,#120f1ee8 55%,transparent 95%),var(--wash) center bottom / 120% 90% no-repeat;
+}
+body .side-battle :is(.turn-menu,.action-banner,.battle-menu-body,.ally-inspection,.battle-inspection,.enemy-live-menu) {
+  background:#141120 var(--wash) center / 100% 100% no-repeat;
+  border-color:#d6a9605c;border-radius:0;box-shadow:0 8px 26px #09071373;
+}
+body .side-battle .turn-menu .turn-buttons button {
+  border-color:#cea06150;background:linear-gradient(90deg,transparent,#784f392d,transparent);
+}
+body .side-battle .turn-menu .turn-buttons button:not(:disabled):is(:hover,:focus-visible){
+  color:var(--gilt);background:radial-gradient(ellipse at center,#a36c376e,transparent 78%);
+}
+body .side-battle :is(.initiative-round,.turn-heading,.fighter-name,.banner-copy strong) {color:var(--gilt);text-shadow:0 1px 4px #090713}
+body .side-battle .initiative-portrait {border-color:#ce9954a8}
+body :is(.room-passage__media,.palier-arrival) video {filter:saturate(.91) contrast(1.05)}

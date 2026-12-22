@@ -1,0 +1,115 @@
+/* Le dos du livre reste au milieu, même en mode fenêtré. */
+dialog.nv.nv-carnet[open] {
+  --feuillet: #422429;
+  --or: #ffda96;
+  width: min(96vw, 165dvh, 1560px);
+  height: min(94dvh, 62vw, 940px);
+  min-height: min(520px,96dvh);
+  max-height: 96dvh;
+  max-width: 100vw;
+  display: grid;
+  grid-template-rows: auto auto minmax(0,1fr);
+  padding: clamp(12px,2.4vh,30px) 4% clamp(25px,5vh,60px);
+  gap: .5vh;
+  background: #171525 url(art/folio.webp) center / 100% 100% no-repeat;
+  color: #fff1dc;
+  border: none;
+  box-shadow: 0 15px 64px #070610c9;
+  font-size: clamp(15px,1.25vw,22px);
+  container-type: inline-size;
+}
+dialog.nv.nv-carnet::backdrop {background:#080718b5;backdrop-filter:blur(4px)}
+dialog.nv.nv-carnet > header {position:relative;justify-content:center;min-height:42px}
+.nv-carnet > header em {color:var(--or);font:italic 600 clamp(23px,2.5cqw,42px) var(--nv-serif);text-shadow:0 2px 6px black}
+.nv-carnet > header button {position:absolute;right:0}
+dialog.nv.nv-carnet > nav {
+  flex-wrap:nowrap; margin:0 0 1.8vh; border:0;
+  background:linear-gradient(90deg, transparent,#130f20c4 6% 94%,transparent);
+}
+dialog.nv.nv-carnet > nav button {
+  flex:0 1 auto;padding:.3em .2em;color:#ffeeda;font-size:clamp(14px,1.63cqw,24px);
+  text-shadow:0 1px 3px #100d18,0 0 8px #100d18;
+}
+dialog.nv.nv-carnet > nav button[aria-current] {color:var(--or)}
+.nv-carnet .nv-fiche,.nv-carnet .folio-spread,.nv-carnet .relationships{
+  display:grid;grid-template-columns:45% 45%;gap:10%;min-height:0;
+  align-items:center;min-width:0;height:100%;
+}
+.nv-carnet .nv-fiche,.nv-carnet .relationships {grid-template-columns:21% 25% 1fr;gap:2%}
+.nv-carnet .nv-fiche > img {width:100%;height:100%;min-height:0;object-fit:contain;filter:drop-shadow(2px 8px 6px #491d193d)}
+.nv-carnet .nv-fiche > div,.nv-carnet .known,.nv-carnet .folio-index {
+  color:var(--feuillet);text-shadow:0 0 5px #ffe2bd;overflow:auto;max-height:100%;scrollbar-width:thin;
+}
+.nv-carnet .nv-fiche > div {height:87%;display:flex;flex-direction:column;justify-content:space-evenly;justify-content:safe space-evenly}
+.nv-carnet .nv-fiche .nv-companion,.nv-carnet .known button{
+  color:var(--feuillet);font-weight:600;line-height:1.13;text-align:left;
+  padding:.55em .28em;gap:.45em;box-shadow:none;border:0;text-shadow:0 0 6px #fff0d6;
+}
+.nv-carnet .nv-fiche button:hover,.nv-carnet .nv-fiche button[aria-current],.nv-carnet .known button[aria-pressed=true] {
+  color:#782e20;background:linear-gradient(90deg,#bd641733,transparent);box-shadow:inset 2px 0 #944427;
+}
+.nv-carnet .nv-fiche button:focus-visible,.nv-carnet .known button:focus-visible{outline:2px solid #783e21;outline-offset:-2px}
+.nv-carnet .nv-companion small,.nv-carnet .known :is(small,.eyebrow){color:#5d352b}
+.nv-carnet .nv-companion img{width:clamp(34px,4.7cqw,82px);border:2px solid #955d2d;background:#312137}
+.nv-carnet .folio-title{letter-spacing:.14em;text-transform:uppercase;font-size:.73em;color:#e0bb8b}
+.nv-carnet .folio-index :is(.folio-title,h2,svg){color:#663621}
+.nv-carnet .folio-index h2{margin:.25em 0 .6em;font-size:2.45em}
+.nv-carnet .folio-index svg{display:block;width:8cqw;height:8cqw;margin:4vh auto;opacity:.8}
+.nv-carnet .folio-index p{font-style:italic;line-height:1.4;margin-top:1em}
+.nv-carnet .folio-location{display:block;width:100%;max-height:28dvh;object-fit:cover;mask:url(art/lavis.svg) center/100% 100%}
+.nv-carnet .nv-fiche article,.nv-carnet .folio-spread article,.nv-carnet .relationships .record {
+  min-height:0;max-height:100%;overflow:auto;scrollbar-width:thin;line-height:1.36;
+  padding:1% 3% 1% 1%;background:radial-gradient(ellipse at 70% 70%,#15101d98,transparent 74%);
+}
+.nv-carnet .nv-fiche article,.nv-carnet .relationships .record{margin-left:8%}
+.nv-carnet .relationships .empty{grid-column:3;margin-left:10%}
+.nv-carnet .folio-spread article h2,.nv-carnet .nv-fiche article h2{color:var(--or);margin:.1em 0 .5em;font-size:clamp(26px,3.3cqw,54px)}
+.nv-carnet .folio-spread article p{margin:1em 0}
+.nv-carnet .nv-fiche .nv-stats{gap:.65em 1.2em}
+.nv-carnet .nv-vitals progress{height:10px;mask:url(art/meter.svg) center/100% 100%}
+dialog.nv.nv-carnet .nv-loadout{
+  min-height:0;height:100%;overflow:auto;scrollbar-width:thin;
+  background:linear-gradient(95deg,#201522df 0%,#1d1525db 45%,transparent 65%);
+  padding:1.25%;border-block:1px solid #ffcc7836;
+}
+.nv-carnet .nv-loadout :is(.run-equipment__header,.run-equipment__layout,.run-talents,.talent-loadout){background-color:transparent}
+.nv-carnet .nv-loadout [role=group] {display:flex;gap:1em;justify-content:center;flex-wrap:wrap}
+.nv-carnet .nv-loadout [role=group] button[aria-pressed=true]{color:var(--or)}
+@media(max-width:900px){
+  dialog.nv.nv-carnet[open]{width:99vw;padding-inline:3%}
+  dialog.nv.nv-carnet > nav {overflow-x:auto;gap:.7em}
+  .nv-carnet .nv-fiche .nv-companion {flex-wrap:wrap}
+  .nv-carnet .nv-fiche .nv-stats {grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:no-preference){
+ .nv-carnet .folio-spread {animation:iv-appear 220ms ease-out}
+}
+.nv-carnet .folio-emblem {
+  display:block;margin:1.2em auto;width:15cqw;aspect-ratio:1;
+  background:url(art/objets.webp) 33.333% 100%/400% 300% no-repeat;
+  filter:drop-shadow(0 .55em .45em #2f1e2338);
+}
+.nv-carnet[data-chapter="relations"] .folio-emblem{background-position:100% 100%}
+.nv-carnet[data-chapter="laws"] .folio-emblem{background-position:66.667% 100%}
+.nv-carnet .folio-spread .relationships {display:block;height:auto;min-height:0;background:none;color:inherit;padding:0}
+.nv-carnet .folio-spread .relationships .empty {margin:0;text-align:left}
+.nv-carnet .nv-loadout .run-equipment,
+.nv-carnet .nv-loadout .run-equipment__details {
+  border:none;border-radius:0;background:transparent;
+}
+.nv-carnet .nv-loadout .run-equipment__stage {
+  border:0;background:radial-gradient(ellipse at center,#a56a4138,transparent 70%);
+}
+.nv-carnet .nv-loadout .run-equipment__hall{display:none}
+.nv-carnet .nv-loadout .run-equipment__details {border-inline-start:1px solid #d6aa6866}
+.nv-carnet .nv-loadout .run-equipment__slot {
+  background:linear-gradient(90deg,#181220cc,#18122042);
+  border:0;border-bottom:1px solid var(--item-rarity-color,#d7ba854d);border-radius:0;
+}
+.nv-carnet .nv-loadout .run-equipment__slot[aria-pressed=true] {
+  background:linear-gradient(90deg,#8647328f,transparent);color:var(--or);
+}
+.nv-carnet .nv-loadout .run-equipment__icon {background:none}
+.nv-carnet .nv-loadout .talent-empty {padding:2em;color:var(--ivory);font-style:italic;text-align:center}
+.nv-carnet .nv-loadout .rings-shell {background-color:#141020bd;border-radius:0}
+.nv-carnet .nv-loadout .rings-toolbar {background-color:transparent}

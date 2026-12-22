@@ -1,8 +1,20 @@
 # Le Gothique des Veilles
 
-**Charte artistique d’Infinite Way · v2.** Référence commune pour les artworks, les décors, les personnages en jeu, les interfaces, les effets et les cinématiques. **Nocturne** reste le nom de l’interface d’exploration : c’est la déclinaison UI de cette direction, pas un nouveau nom pour le jeu.
+**Charte artistique d’Infinite Way · v3.** Référence commune pour les artworks, les décors, les personnages en jeu, les interfaces, les effets et les cinématiques. **Nocturne** reste le nom de l’interface d’exploration : c’est la déclinaison UI de cette direction, pas un nouveau nom pour le jeu.
 
 > Un gothique symboliste en clair-obscur : le Palais paraît immense et impossible, mais les personnes, les matières et les gestes restent crédibles.
+
+## Aquarelle en clair-obscur et pixel art HD-2D
+
+La direction hybride validée par Thomas s’applique aussi bien au Camp et au Temple qu’aux neuf états du Palais. Le lieu fournit la lumière, les sprites portent le mouvement, les illustrations laissent lire les émotions. Composer à la taille de jeu avant d’ajouter les détails.
+
+- **Lieu.** Poser des lavis indigo et terre d’ombre, laisser le grain du papier affleurer dans les demi-teintes. Réserver les accents d’ocre aux sources lumineuses et aux matériaux qui les réfléchissent. Garder les personnages mobiles et les effets d’état sur des calques indépendants. Pour remplacer un décor, superposer les seuils, obstacles et masques d’occlusion au nouveau fond. Vérifier les chemins et les interactions avant de valider la composition.
+- **Personnages.** Garder des contours en pixels nets, des ombres colorées et quelques accents francs sur les silhouettes à l’échelle de la carte. Dessiner les visages et les figures du Tome à l’aquarelle. Retrouver la même coiffure, la même tenue et le même accessoire dans les deux traitements. Pour le combat, respecter le [contrat des atlas](combat-illustre.md).
+- **Hizumi Mastore.** Femme adulte d’Asie de l’Est, cheveux bruns relevés, ruban rose et étoffe cramoisie. Les épaules légèrement rentrées, les mains rapprochées autour du petit sceptre à pierre verte et un regard réservé expriment sa timidité. Préserver des traits adultes dans les quatre expressions. Conserver la clé de sauvegarde `character.mane` et les chemins techniques `mane` et `mane-canon`. Les noms affichés sont centralisés dans `src/shared/config/palaceHeroNames.ts`.
+- **Tome.** Utiliser le fond ouvert `src/ui/nocturne/art/folio.webp` avec sa reliure centrale. Réserver le papier clair aux illustrations, aux repères et à la sélection du compagnon. Afficher les textes longs en ivoire sur encre sombre. Les écrans denses comme l’équipement et les talents peuvent traverser la reliure sur un fond continu. Garder le texte et les commandes en HTML. Les neuf chapitres restent accessibles au clavier, y compris avec les flèches dans la navigation.
+- **Finitions.** Les traitements communs viennent de `src/shared/styles/clair-obscur.css`, ceux du livre de `src/ui/nocturne/folio.css`. Vérifier les dialogues, l’historique, le contraste des états de sélection, les écrans vides et les icônes à 960 et 1 366 px. Les fondus des films doivent respecter les points de pause de `cinematicDialogue.ts`. Renouveler la version des vidéos publiques de Him’Lit lors de leur remplacement.
+
+Depuis `apps/game-client`, lancer `npm run test:e2e -- hybrid-art camp.spec palace-hud palace-scenes` pour contrôler les poses, la navigation et les deux salles. Inspecter aussi les transitions en mouvement et la cohérence des silhouettes sur les fonds les plus clairs.
 
 ## Interface Nocturne IV
 

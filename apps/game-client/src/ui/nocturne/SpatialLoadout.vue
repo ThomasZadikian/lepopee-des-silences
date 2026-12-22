@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { companionName } from '../../shared/config/palaceHeroNames';
 import { computed, defineAsyncComponent, provide } from 'vue';
 import { runInspectionHero } from '../../features/runs/runInspectionHero';
 import { useRunStore } from '../../features/runs/stores/runStore';
@@ -24,7 +25,7 @@ const member = computed(() => members.value.find(m => m.id === selected.value) ?
     <template v-else-if="member && store.currentRun">
       <div role="group" aria-label="Vestiaire">
         <button v-for="m in members" :key="m.id" :aria-pressed="member.id === m.id"
-          @click="selected = m.id">{{ m.displayName }}</button>
+          @click="selected = m.id">{{ companionName(m.definitionKey, m.displayName) }}</button>
       </div>
       <Wardrobe :key="member.id" :run-id="store.currentRun.id" :member="member"
         :items="store.currentRun.inventoryItems ?? []" />

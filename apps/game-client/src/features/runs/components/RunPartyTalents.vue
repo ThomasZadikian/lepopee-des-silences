@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { companionName } from '../../../shared/config/palaceHeroNames';
 import { computed, inject, nextTick, ref, watch } from 'vue';
 import { runInspectionHero } from '../runInspectionHero';
 import TalentAtlasSky from '../../../shared/components/TalentAtlasSky.vue';
@@ -380,7 +381,7 @@ async function save() {
         :disabled="submitting" @click="selectMember(candidate.id)">
         <img v-if="heroPortraitForDefinition(candidate.definitionKey)?.face"
           :src="heroPortraitForDefinition(candidate.definitionKey)?.face" alt="" />
-        {{ candidate.displayName }}<span v-if="drafts[candidate.id]" aria-label="Sélection non appliquée"> ·</span>
+        {{ companionName(candidate.definitionKey, candidate.displayName) }}<span v-if="drafts[candidate.id]" aria-label="Sélection non appliquée"> ·</span>
       </button>
     </div>
     <p v-if="!tree" class="talent-empty">{{ member

@@ -68,7 +68,8 @@ const spokenText=computed(()=>activeLine.value?.text ?? (current.value?.id==='ba
   ? campBriefing.value
   : current.value?.id==='anselme' ? southAdvice[southLine.value] : ''));
 const currentSpeaker=computed(()=>activeLine.value && campSpeakerNames[activeLine.value.speaker]);
-const currentPortrait=computed(()=>activeLine.value ? face(activeLine.value.speaker) : current.value && image(current.value.id));
+const busts=import.meta.glob<string>('../../assets/dialogue-portraits/*-neutral.webp',{eager:true,import:'default'});
+const currentPortrait=computed(()=>activeLine.value ? busts['../../assets/dialogue-portraits/'+activeLine.value.speaker+'-neutral.webp'] : current.value && image(current.value.id));
 const dialogueLabel=computed(()=>current.value?.id==='hizumi' ? campSpeakerNames.mane : current.value?.name);
 const hoveredPerson=ref<string>();
 const focusedPerson=ref<string>();

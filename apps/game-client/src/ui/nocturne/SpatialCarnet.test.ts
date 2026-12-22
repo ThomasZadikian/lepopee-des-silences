@@ -372,3 +372,22 @@ describe('Carnet pendant l’exploration libre', () => {
     expect(remote.account).toHaveBeenCalledTimes(2);
   });
 });
+
+it('turns the nine chapters from the keyboard and presents Hizumi without changing the saved identity', async () => {
+  const info = fixture();
+  const mage = info.party[1]!;
+  mage.displayName = 'Mané';
+  mage.definitionKey = 'character.mane';
+  const { wrapper, open } = await render(info);
+  open('party', mage.id);
+  await nextTick();
+  expect(wrapper.get('h2').text()).toBe('Hizumi Mastore');
+  expect(mage.displayName).toBe('Mané');
+  const nav = wrapper.get('nav[aria-label="Chapitres"]');
+  expect(nav.findAll('button')).toHaveLength(9);
+  await nav.trigger('keydown', { key: 'ArrowLeft' });
+  expect(nav.get('[aria-current]').text()).toBe('Pause');
+  expect(document.activeElement).toBe(nav.get('[aria-current]').element);
+  await nav.trigger('keydown', { key: 'ArrowRight' });
+  expect(wrapper.get('h2').text()).toBe('Hizumi Mastore');
+});

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { walkFacing } from '../camp/prologueMotion';
 import { hallSector } from '../infinite-way/hallPixelActors';
 import { bearingRows, heroIndex } from './actor';
@@ -77,5 +77,16 @@ it('balances canvas transforms and emits finite coordinates for every pose', () 
     }
     expect(draws).toBeGreaterThan(10);
     expect(saves).toBe(0);
+  }
+});
+
+it('uses the painted sceptre and the correct row of Hizumi’s atlas in every direction', () => {
+  const img = {} as HTMLImageElement;
+  for (const row of bearingRows) {
+    const drawImage = vi.fn();
+    const ctx = new Proxy({ drawImage }, { get: (target, key) =>
+      key === 'drawImage' ? target.drawImage : () => {} }) as unknown as CanvasRenderingContext2D;
+    drawHero(ctx, img, 3, row, createGait(3).advance(.1, 8, true));
+    expect(drawImage.mock.calls.slice(-3).map((args) => Math.floor(args[2] / 128))).toEqual([row, row, row]);
   }
 });

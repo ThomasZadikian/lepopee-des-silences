@@ -17,3 +17,10 @@ export function palaceHeroName(key: string, name: string) {
     default: return name;
   }
 }
+
+/** Older runs keep their original keys and names. Do not rewrite the player's chosen name. */
+export function companionName(key: string, name: string) {
+  return ['character.mane', 'character.mina', 'character.thomas'].includes(key.toLowerCase())
+    ? palaceHeroName(key, name)
+    : name;
+}

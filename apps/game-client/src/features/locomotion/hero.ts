@@ -5,7 +5,7 @@ type Joint = [
   number,
   number[]
 ];
-const feet = [[54, 98, 61, 103, 69, 114], [60, 100, 70, 105, 78, 114], [55, 100, 61, 104, 72, 114], [42, 107, 47, 110, 56, 114]] as const;
+const feet = [[54, 98, 61, 103, 69, 114], [60, 100, 70, 105, 78, 114], [55, 100, 61, 104, 72, 114], [74, 106, 79, 110, 88, 114]] as const;
 
 export function drawHero(g: Brush, art: HTMLImageElement, n: number, row: number, m: Gait) {
   const { weight, run, pace, breath } = m;
@@ -28,7 +28,9 @@ export function drawHero(g: Brush, art: HTMLImageElement, n: number, row: number
   g.translate(hipX, hipY + (1 - weight) * .32 * Math.sin(breath * 2.35 + n));
   g.rotate(tilt);
   g.translate(-x, -y);
-  if (row === 2)
+  if (n === 3)
+    hizumi(g, art, row, m);
+  else if (row === 2)
     upper(g, art, n, tilt, m);
   else
     directed(g, art, n, row, m);
@@ -58,11 +60,7 @@ const parts: {
     arm: [65, 67, [60, 65, 68, 62, 71, 65, 71, 72, 82, 73, 86, 74, 83, 81, 74, 81, 67, 77, 62, 73]],
     prop: [78, 74, [70, 63, 75, 60, 85, 55, 95, 59, 86, 73, 79, 75, 71, 74]],
     core: [50, 36, 82, 33, 83, 55, 72, 61, 69, 71, 74, 94, 62, 96, 46, 85, 55, 68, 52, 55] },
-  { cloth: [64, 73, [15, 85, 53, 75, 63, 71, 76, 80, 92, 93, 85, 97, 78, 101, 69, 105, 64, 108, 48, 102, 36, 96, 17, 97]],
-    hair: [64, 42, [32, 21, 65, 19, 70, 26, 63, 42, 61, 56, 35, 59]],
-    arm: [66, 71, [60, 71, 65, 67, 70, 68, 74, 72, 80, 70, 83.5, 71, 83, 75.2, 74, 80, 68, 78, 61, 75]],
-    prop: [81.5, 73, []],
-    core: [52, 32, 76, 19, 83, 48, 82, 56, 74, 59, 74, 68, 71, 75, 75, 85, 57, 86, 48, 78, 51, 61, 59, 56] }
+
 ];
 
 function part(g: Brush, art: HTMLImageElement, points: number[]) {
@@ -78,56 +76,18 @@ function part(g: Brush, art: HTMLImageElement, points: number[]) {
 
 function pivot(g: Brush, x: number, y: number, angle: number) { g.translate(x, y); g.rotate(angle); g.translate(-x, -y); }
 
-// The wrist is the origin. A single solid shaft carries the crown and counterweight.
-
-function royalSceptre(g: Brush, x: number, y: number) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(.345);
-  function poly(pts: number[], color: string, edge?: string, width = .72) {
-    g.beginPath();
-    for (let i = 0; i < pts.length; i += 2)
-      g.lineTo(pts[i]!, pts[i + 1]!);
-    g.closePath();
-    if (edge) {
-      g.lineJoin = 'round';
-      g.lineWidth = width;
-      g.strokeStyle = edge;
-      g.stroke();
-    }
-    g.fillStyle = color;
-    g.fill();
-  }
-  const ink = '#301622', gold = '#de9242', rim = '#ffe696', shade = '#844521';
-  poly([-1.38, 11, -1.06, -17, 1.15, -17, 1.42, 11], shade, ink, 1.35);
-  g.fillStyle = gold;
-  g.fillRect(-.98, -17, 1.25, 28);
-  g.fillStyle = rim;
-  g.fillRect(-.88, -16, .52, 24);
-  for (const z of [-14, -11, 6, 9]) {
-    poly([-1.95, z - 1, 1.95, z - 1, 1.62, z + .6, -1.62, z + .6], gold, ink);
-    g.fillStyle = rim;
-    g.fillRect(-1.32, z - .8, 1.95, .58);
-  }
-  poly([0, 8, -2.1, 10.6, 0, 14, 2.1, 10.6], gold, ink, 1);
-  poly([0, 9, -1.3, 10.5, 0, 11.8], rim);
-  for (const sign of [-1, 1]) {
+// The new atlas includes the crystal, fingers and ribbons. Keep the two
+// hands together and let the hem trail the hips, even in rear views.
+function hizumi(g: Brush, art: HTMLImageElement, row: number, m: Gait) {
+  function layer(start: number, end: number, joint: number, angle: number) {
     g.save();
-    g.scale(sign, 1);
-    poly([0, -13, 1.8, -18, 6.6, -23, 5.6, -17, 2, -14], gold, ink, 1.2);
-    poly([1, -15, 5.9, -21, 4.7, -17.8], rim);
+    pivot(g, 64, joint, angle);
+    g.drawImage(art, 0, row * 128 + start, 128, end - start, 0, start, 128, end - start);
     g.restore();
   }
-  poly([0, -30, -4, -22, -2.9, -18, 0, -15, 2.9, -18, 4, -22], gold, ink, 1.25);
-  poly([0, -28.3, -2.9, -21, 0, -17.1, 2.9, -21], '#14534f', '#6c391c');
-  poly([0, -27, -2.28, -21, 0, -19.8], '#71d5ae');
-  poly([0, -27, 2.2, -21, 0, -19.8], '#338c73');
-  poly([-2.28, -21, 0, -19.8, 0, -17.8], '#3ca490');
-  poly([-.5, -24.4, -1.8, -21.5, -.4, -21], '#fff4bf');
-  poly([-2, -16.2, 2, -16.2, 1.6, -14, -1.6, -14], gold, ink);
-  g.fillStyle = rim;
-  g.fillRect(-1.56, -16, 2.35, .8);
-  g.restore();
+  layer(81, 109, 82, m.cloth.x);
+  layer(55, 83, 65, m.arm.x * .25 + m.item.x * .28);
+  layer(0, 57, 55, m.hair.x * .48);
 }
 
 function upper(g: Brush, art: HTMLImageElement, n: number, tilt: number, m: Gait) {
@@ -159,26 +119,9 @@ function upper(g: Brush, art: HTMLImageElement, n: number, tilt: number, m: Gait
     g.lineTo(84, 75);
     g.stroke();
   }
-  if (n === 3)
-    royalSceptre(g, px, py);
-  else
-    part(g, art, item);
+  part(g, art, item);
   g.restore();
   part(g, art, hand);
-  if (n === 3) {
-    g.fillStyle = '#653126';
-    g.beginPath();
-    g.ellipse(81, 73, 2.6, 2.25, -.3, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#c37b55';
-    g.beginPath();
-    g.ellipse(81, 72.55, 2.05, 1.48, -.3, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#f0ad6b';
-    g.fillRect(80, 71.45, 2, .75);
-    g.fillStyle = "#76402b";
-    g.fillRect(81, 73.6, 1.9, .45);
-  }
   g.restore();
 }
 
@@ -189,7 +132,7 @@ const wrists = [
   [[48, 82], [83, 81], [], [89, 80], [89, 76]],
   [[64, 76], [73, 79], [], [82, 80], [83, 77]],
   [[56, 73], [73, 75], [], [80, 70], [85, 65]],
-  [[75, 81], [77, 76], [], [82, 77], [83, 65]]
+
 ] as const;
 
 function directed(g: Brush, art: HTMLImageElement, n: number, row: number, m: Gait) {
@@ -204,21 +147,8 @@ function directed(g: Brush, art: HTMLImageElement, n: number, row: number, m: Ga
   };
   // Split at the belt and collar, retaining a one-pixel overlap at each seam.
   const belt = rear ? 71 : 78;
-  // Remove the old oval finial across every layer, keeping the wrist and sleeve.
-  const finial = [[77, 66, 6.6, 7.6], [81, 65, 6, 8.5], [], [86, 67, 6.2, 8.2], [89, 50, 7.8, 11]] as const;
   function torso(a: number, b: number) {
-    if (n === 3) {
-      const [cx, cy, rx, ry] = finial[row]!;
-      g.save();
-      g.beginPath();
-      g.rect(0, 0, 128, 128);
-      g.moveTo(cx! + rx!, cy!);
-      g.ellipse(cx!, cy!, rx!, ry!, .35, 0, Math.PI * 2);
-      g.clip('evenodd');
-      clip(0, a, 128, b);
-      g.restore();
-    }
-    else if (n === 0 && b > y + 1) {
+    if (n === 0 && b > y + 1) {
       const cut = x - side * 7;
       if (a < y + 1)
         clip(0, a, 128, y + 1);
@@ -245,16 +175,7 @@ function directed(g: Brush, art: HTMLImageElement, n: number, row: number, m: Ga
     clip(x - 7, y - 1, x + 8, y + 24);
     g.restore();
   }
-  else if (n === 3) {
-    g.save();
-    pivot(g, x, y, m.arm.x * .55 + m.item.x);
-    royalSceptre(g, x, y);
-    g.fillStyle = '#aa613a';
-    g.beginPath();
-    g.ellipse(x, y, 3, 2.4, -.3, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-  }
+
 }
 
 function strokeBoot(g: Brush, color: string) {
@@ -327,7 +248,6 @@ export function drawLegs(g: Brush, art: HTMLImageElement, n: number, m: Gait, x:
       g.closePath();
       g.clip();
     }
-    const ox = n === 3 ? 256 : 0;
     if (n < 3) {
       g.beginPath();
       g.moveTo(-5, by - ay);
@@ -339,7 +259,7 @@ export function drawLegs(g: Brush, art: HTMLImageElement, n: number, m: Gait, x:
       g.closePath();
       g.clip();
     }
-    g.drawImage(art, ox + bx, 256 + by, ex - bx, ey - by, bx - ax, by - ay, ex - bx, ey - by);
+    g.drawImage(art, bx, 256 + by, ex - bx, ey - by, bx - ax, by - ay, ex - bx, ey - by);
     g.restore();
   }
   const first = depth === 0 || Math.cos(phase) * depth > 0;
