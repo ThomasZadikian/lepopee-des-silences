@@ -4,6 +4,10 @@
 .world,.land,.stage:after{position:absolute;inset:0;width:100%;height:100%}
 .world{transform-origin:0 0;cursor:crosshair;user-select:none}
 .land{pointer-events:none}
+/* Match the treatment of the plate and its cut-outs at their seams. */
+.camp-dawn .land{filter:brightness(1.17) saturate(.89)}
+.camp-dawn .stage:after{background:radial-gradient(ellipse at 68% 28%,transparent 55%,#19122450),
+  linear-gradient(#1b112b4d,transparent 16% 86%,#100c1994)}
 .prop-foreground{user-select:none}
 .close-detail{position:absolute;width:1.55%;height:auto;transform:translate(-50%,-100%);overflow:hidden;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #1a100b) drop-shadow(0 0 3px #ecad4855)}
 .stage:after{content:'';pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,#0d08185c),linear-gradient(#0b081d40,transparent 14% 82%,#09061387);z-index:960}
