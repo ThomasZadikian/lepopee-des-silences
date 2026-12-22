@@ -18,6 +18,10 @@ test('le Porteur contourne la tente ouest et passe derrière puis devant la toil
   const npcSize = (target) => target.evaluate(el=>Number(el.style.getPropertyValue('--actor-scale')));
   const tent = camp.locator('[data-scenery="west-tent"]');
   await expect(hero).toBeVisible();
+  const plate = world.locator('.land:not(.prop-foreground)');
+  await expect.poll(() => plate.evaluate(img => img.complete && img.naturalWidth === 1672 && img.naturalHeight === 941)).toBe(true);
+  await expect(plate).toHaveCSS('filter', 'none');
+  await expect(world.locator('[data-atmosphere="camp"]')).toHaveCSS('pointer-events', 'none');
   await expect.poll(()=>tent.evaluate(img=>img.complete && img.naturalWidth===1672)).toBe(true);
   await expect(tent).toHaveCSS('pointer-events','none');
   await expect(tent).toHaveCSS('clip-path',/^polygon/);

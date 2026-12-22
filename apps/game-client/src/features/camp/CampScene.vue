@@ -286,10 +286,10 @@ onUnmounted(()=>{
 </script>
 
 <template>
-  <section class="camp nv camp-dawn" aria-label="Camp des fouilles">
+  <section class="camp nv" aria-label="Camp des fouilles">
     <div class="stage" :data-view="follow ? 'follow' : 'wide'">
       <div class="world" ref="world" :style="camera" @click="clickGround">
-        <img class="land" src="./art/camp.webp" alt="Campement à l’aube. Les ruines sont au nord-est." draggable="false">
+        <img class="land" src="./art/camp.webp" alt="Campement dans la lumière du matin. Les ruines sont au nord-est." draggable="false">
         <PaintedAtmosphere place="camp" :drift="atmosphere"/>
         <img v-for="prop in campOccluders" :key="prop.id" class="land prop-foreground"
           :data-scenery="prop.id" :style="{clipPath: prop.clipPath, zIndex: prop.foot}"
