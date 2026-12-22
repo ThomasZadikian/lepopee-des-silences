@@ -1,4 +1,4 @@
-import { hallPaintedPartyMagnification, paintedCamera, paintedScene } from './spatial/paintedRoom';
+import { hallPaintedPartyMagnification, paintedCamera, paintedLayout, paintedScene } from './spatial/paintedRoom';
 import { explorationScale } from './spatial/spatialRoomProfile';
 import type { HallSpatialPose } from './spatial/hallSpatialParty';
 import type { HallSpatialPoint } from './spatial/hallSpatialNavigation';
@@ -102,7 +102,8 @@ export function createHallDioramaBoard(
 
   let artReady = !!palierArt, atlasReady = false, presented = false;
   const scale = explorationScale(landing);
-  const plate = painting && paintedScene(landing, () => { artReady = true; redraw(); }, queueArtFailure);
+  const plate = painting && paintedScene(landing, () => { artReady = true; redraw(); }, queueArtFailure, redraw);
+  const paintedCameraOriginZ = painting ? paintedLayout(landing).center + 80 * Math.cos(painting.pitch) : 0;
   const hallArt = plate || palierArt ? undefined
     : createHallDioramaArt(() => { artReady = true; redraw(); }, EXPLORATION_ROOM_FOOTPRINT, queueArtFailure, scale);
   const scenery = palierArt ?? hallArt;
@@ -408,6 +409,10 @@ export function createHallDioramaBoard(
       if (!presented || !state.motion) Object.assign(focus, {x:player.x,z:player.z});
       plate?.doors?.update(player,elapsed,state.motion);
       painting.place(width,height,focus,followBlend);
+      plate?.depthLayers?.update({
+        x: camera.position.x,
+        z: camera.position.z - paintedCameraOriginZ,
+      }, followBlend, state.motion);
     } else placeHallDioramaCamera(perspective, orbit, focus, followBlend, panoramic, scale);
     life.draw(camera, dt, player, state.motion);
     const horizon = horizonFrame(orbit.yaw, orbit.pitch, orbit.zoom);

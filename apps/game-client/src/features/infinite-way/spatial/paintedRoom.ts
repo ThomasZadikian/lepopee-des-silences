@@ -5,6 +5,7 @@ import hall from '../../../assets/palace-maps/hall-painted.webp';
 import palier from '../../../assets/palace-maps/palier-painted.webp';
 import {palierTomeArt} from '../../side-battle/palierCombatArt';
 import {explorationScale} from './spatialRoomProfile';
+import {createPaintedHallDepth} from './paintedHallDepth';
 
 const aspect = 16/9;
 export const campZoom = 1.48;
@@ -55,8 +56,10 @@ export function paintedCamera(landing:boolean) {
   return {camera,place,pitch};
 }
 
-export function paintedScene(landing:boolean, ready:()=>void, fail:()=>void) {
-  const {width,depth,center} = paintedLayout(landing);
+export function paintedScene(landing:boolean, ready:()=>void, fail:()=>void, redraw:()=>void) {
+  const layout = paintedLayout(landing);
+  const {width,depth,center} = layout;
+  const depthLayers = landing ? undefined : createPaintedHallDepth(layout, redraw);
   const doors = landing ? undefined : createHallDoors(width,depth,center);
   const loader = new TextureLoader();
   let disposed = false;
@@ -82,8 +85,9 @@ export function paintedScene(landing:boolean, ready:()=>void, fail:()=>void) {
     panel(palierTomeArt.face,2.9,1.9,2.25,z+.15);
   }
   if(doors) meshes.push(...doors.meshes);
-  return {floor,meshes,doors,dispose(){
+  return {floor,meshes:[...meshes,...(depthLayers?.meshes ?? [])],doors,depthLayers,dispose(){
     disposed=true;
+    depthLayers?.dispose();
     for(const mesh of meshes){mesh.material.map?.dispose();mesh.material.dispose();mesh.geometry.dispose();}
   }};
 }
