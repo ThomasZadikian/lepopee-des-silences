@@ -169,6 +169,7 @@ onUnmounted(()=>{window.removeEventListener('keydown',key);cancelAnimationFrame(
 <style scoped>
 .stage{aspect-ratio:16/9;width:min(100vw,177.778vh)}
 .hero{width:7.8%}
+footer .action{pointer-events:auto}
 .door-support{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .darkness{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 32% 43% at var(--light-x) var(--light-y),#cb73210d 0%,transparent 23%,#06060970 66%,#030305ae 100%);z-index:940}
 .stone-door{position:absolute;left:43.1%;top:13%;width:13.8%;height:42.5%;z-index:5;overflow:hidden;clip-path:polygon(0 100%,0 35%,3% 29%,10% 21%,21% 13%,35% 6%,50% 0,65% 6%,79% 13%,90% 21%,97% 29%,100% 35%,100% 100%);pointer-events:none;perspective:400px}

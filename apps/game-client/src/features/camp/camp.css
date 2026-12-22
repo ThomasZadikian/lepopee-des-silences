@@ -69,7 +69,7 @@ p{margin:1em 0;color:#fff1d7}
 /* The announcement is anchored to the camera controls, independent of map zoom. */
 .camp-camera{position:absolute;z-index:981;top:.4%;right:-1%;display:grid;justify-items:end;pointer-events:none}
 .camp-camera nav{position:static;pointer-events:auto}
-.notice{max-width:min(340px,74cqw);margin:3px 1.8cqw 0 0;justify-self:end}
+.notice{max-width:min(340px,74cqw);margin:3px max(2.4cqw,20px) 0 0;justify-self:end}
 .notice-card{display:block;padding:.6em 1.25em;border-radius:10px;border:1px solid #bd996b75;
   color:#ffe4ad;background:linear-gradient(125deg,#2c2038f7,#131022f7);
   box-shadow:0 6px 20px #08061194;font-size:clamp(13px,1.04cqw,16px);line-height:1.3}
