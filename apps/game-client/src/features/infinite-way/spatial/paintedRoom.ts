@@ -9,6 +9,10 @@ import {explorationScale} from './spatialRoomProfile';
 const aspect = 16/9;
 export const campZoom = 1.48;
 
+export function hallPaintedPartyMagnification(followBlend: number) {
+  return 1.50 - .46 * Math.max(0, Math.min(1, followBlend));
+}
+
 // Project the existing server floor onto the lower part of the painting.
 // The same orthographic camera serves billboards, labels and ray picking.
 export function paintedLayout(landing: boolean) {

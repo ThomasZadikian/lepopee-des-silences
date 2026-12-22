@@ -18,6 +18,8 @@ Depuis `apps/game-client`, lancer `npm run test:e2e -- hybrid-art camp.spec pala
 
 ## Interface Nocturne IV
 
+**Hall peint.** Liseré de papier brossé au bord du viewport et lavis indigo sous les commandes. Dans la vue d’ensemble, agrandir visuellement le Porteur sans déplacer ses appuis ni modifier la carte : la mise à l’échelle s’atténue en vue suivie. Garder les compagnons hors de la carte sauf mise en scène prévue. Ce cadre est propre au Hall ; il n’écrase pas la composition du Palier.
+
 Pour l’exploration, suivre [la fiche d’interface](../sfd/050-interface.md). Garder le centre libre et les quatre héros identifiables. Utiliser les bords brossés sur les fonds et les séparateurs, sans rogner textes et zones de clic. L’humeur colore la lecture du lieu sans changer la signification des jauges.
 
 Depuis `apps/game-client`, modifier `src/ui/nocturne/tokens.json` pour la palette ou le dictionnaire de tracés de `src/ui/nocturne/generate.mjs` pour les icônes. Exécuter `node src/ui/nocturne/generate.mjs` puis vérifier les différences des SVG, de `paths.ts` et de `tokens.css`. Le pinceau `art/ink.png` est une source indépendante. Réutiliser NvHud, NvIcon et NvMeter. Les règles partagées des menus vivent dans `src/shared/styles/nocturne-iv.css`.

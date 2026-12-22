@@ -1,4 +1,4 @@
-import { paintedCamera, paintedScene } from './spatial/paintedRoom';
+import { hallPaintedPartyMagnification, paintedCamera, paintedScene } from './spatial/paintedRoom';
 import { explorationScale } from './spatial/spatialRoomProfile';
 import type { HallSpatialPose } from './spatial/hallSpatialParty';
 import type { HallSpatialPoint } from './spatial/hallSpatialNavigation';
@@ -195,7 +195,7 @@ export function createHallDioramaBoard(
   const objects = new Map<string, ReturnType<typeof makeTile>>();
   type IllustratedCard = { card: Mesh<PlaneGeometry, MeshBasicMaterial>; height: number; idle: string; dispose: () => void };
   type Actor = { sprite?: NonNullable<PixelCard> | AnimatedCard; illustrated?: IllustratedCard; shadow: Mesh;
-    figure: string; heading: number; last?: SpriteView };
+    figure: string; heading: number; last?: SpriteView; baseSpriteScale: number; baseShadowScale: number };
   const actors = new Map<string, Actor>();
   const shadowGeometry = new PlaneGeometry(1, .52);
   const shadowMaterial = new ShaderMaterial({
@@ -277,7 +277,8 @@ export function createHallDioramaBoard(
       gameplay.add(shadow);
       if (sprite) gameplay.add(sprite.card);
       if (illustrated) gameplay.add(illustrated.card);
-      a = { sprite, illustrated, shadow, figure, heading }; actors.set(id, a);
+      a = { sprite, illustrated, shadow, figure, heading, baseSpriteScale: sprite?.card.scale.x ?? 1, baseShadowScale: size };
+      actors.set(id, a);
     }
     a.heading = heading;
     a.shadow.position.set(point.x, .021, point.z);
@@ -460,6 +461,13 @@ export function createHallDioramaBoard(
       }
       if (!a.sprite) continue;
       const card = a.sprite.card;
+      if (painting && !landing && id.startsWith('party:')) {
+        // Scale the illustration around its existing foot anchor, not the actor's position,
+        // walk cycle or route. Taper the enlargement when switching to follow mode.
+        const magnification = hallPaintedPartyMagnification(followBlend);
+        card.scale.setScalar(a.baseSpriteScale * magnification);
+        a.shadow.scale.setScalar(a.baseShadowScale * magnification);
+      }
       card.visible = a.sprite.ready();
       if (painting) card.rotation.x = -painting.pitch;
       card.rotation.y = painting ? 0 : Math.atan2(camera.position.x - card.position.x, camera.position.z - card.position.z);

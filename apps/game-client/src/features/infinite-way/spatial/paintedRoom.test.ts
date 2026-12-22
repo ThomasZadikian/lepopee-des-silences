@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {Plane,Raycaster,Vector2,Vector3} from 'three';
-import {paintedLandmark,paintedCamera,paintedLayout,campZoom} from './paintedRoom';
+import {hallPaintedPartyMagnification,paintedLandmark,paintedCamera,paintedLayout,campZoom} from './paintedRoom';
 import {HALL_DIORAMA,projectHallDioramaPoint} from '../hallDioramaLayout';
 import {spatialGeometryFor} from './spatialRoomProfile';
 import {HALL_ROOM_KEY} from '../hallDecor';
@@ -45,4 +45,10 @@ it.each([
 ] as const)('maps painted landmarks without moving ordinary floor targets (%s, %s, %s)',(landing,x,y,id)=>{
   const {width,depth,center}=paintedLayout(landing);
   expect(paintedLandmark(landing,{x:(x-.5)*width,z:center+(y-.5)*depth})).toBe(id);
+});
+
+it('enlarges the Hall party in the overview and tapers back in follow mode',()=>{
+  expect(hallPaintedPartyMagnification(-1)).toBeCloseTo(1.50);
+  expect(hallPaintedPartyMagnification(.5)).toBeCloseTo(1.27);
+  expect(hallPaintedPartyMagnification(2)).toBeCloseTo(1.04);
 });

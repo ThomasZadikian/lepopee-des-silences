@@ -88,3 +88,46 @@
   .hall-preview.nocturne-ui .nv-tools:before {inset:-22% -10%}
   .hall-preview.nocturne-ui .nv-wallet:before {inset:-34% -22% -37% -12%}
 }
+
+/* The Hall reference is a painted page, not another map. Keep the wash in
+   screen space so camera projection, ray picking and the Palier are untouched. */
+.hall-tableau-edge {
+  position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:url('../../../ui/nocturne/art/painted-edge.svg') center / 100% 100% no-repeat;
+}
+.hall-preview.hall-painted-reference .nv-hud::before {
+  background:linear-gradient(#130e1ccc,transparent 15%,transparent 86%,#130e1cb3);
+}
+@media(min-width:1060px) and (min-height:640px) {
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-team { top:1.55%;left:3%;gap:.53cqw }
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-team .nv-hero { width:clamp(54px,5.25cqw,86px) }
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-team .nv-hero img { width:100%;height:auto }
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-team .nv-meter {width:86%;height:4px;margin:2px auto}
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-room {scale:1;transform:translateX(-50%);top:1.45%}
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-room em {font-size:clamp(16px,1.35cqw,23px)}
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-room em::before,
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-room em::after {
+    content:'';display:inline-block;width:clamp(14px,2.4cqw,40px);height:1px;
+    background:linear-gradient(90deg,transparent,#d9af68 60%,transparent);vertical-align:middle;margin:0 .45em;
+  }
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-goal {scale:1;left:2.5%;bottom:3.3%;font-size:clamp(18px,1.5cqw,25px)}
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-goal em {font-size:.92em}
+  .hall-preview.hall-painted-reference.nocturne-ui :is(.nv-wallet,.nv-tools) {scale:1;right:3.1%;gap:.7em}
+  .hall-preview.hall-painted-reference.nocturne-ui :is(.nv-wallet,.nv-tools) svg {width:clamp(24px,2cqw,34px);height:auto}
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-wallet {top:1.7%}
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-tools {bottom:3.6%}
+  .hall-preview.hall-painted-reference.nocturne-ui .spatial-surface .painted-view {
+    scale:1;right:3%;top:clamp(69px,9.3vh,110px);
+    padding:10px 24px;font-size:clamp(17px,1.4vw,24px);
+  }
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-hud :is(.nv-team,.nv-wallet,.nv-tools,.nv-goal,.nv-room)::before {
+    background-color:transparent;
+    background-image:url('../../../ui/nocturne/art/indigo.webp');
+    inset:-18% -13%;
+  }
+}
+@media(min-width:1060px) and (min-height:640px) {
+  .hall-preview.hall-painted-reference.nocturne-ui .nv-room span {
+    font-size:clamp(30px,2.8cqw,46px);
+  }
+}

@@ -1785,7 +1785,7 @@ function openHud(key:string){
 </script>
 
 <template>
-  <main class="hall-preview" :class="{ 'nocturne-ui': realRun }" :data-exploration-mode="realRun ? 'spatial-run' : connected ? 'connected-preview' : 'local-preview'"
+  <main class="hall-preview" :class="{ 'nocturne-ui': realRun, 'hall-painted-reference': realRun && roomKey === HALL_ROOM_KEY }" :data-exploration-mode="realRun ? 'spatial-run' : connected ? 'connected-preview' : 'local-preview'"
     :data-spatial-run-id="actualRun?.id" :data-spatial-room="realRun ? roomKey : undefined">
     <div v-if="intercepting" class="patrol-curtain" role="alert">
       <span>{{ onPalier ? 'Des pages frémissent…' : 'Des pas résonnent…' }}</span>
@@ -1811,6 +1811,7 @@ function openHud(key:string){
     <section v-show="showingHall" :inert="restFilm || trayDialog || !!groundSwap || cacheFilm || merchantOpen" ref="surface" class="spatial-surface" :data-renderer="unavailable ? 'accessible' : ready ? 'diorama' : 'loading'" :class="{ 'nv-focused': realRun && focusedSite }" tabindex="0" :aria-label="`Carte ${onPalier ? 'du Palier' : 'du Hall'}. Utiliser les flèches pour avancer.`"
       :data-map-view="realRun ? (overview ? 'wide' : 'follow') : undefined" :data-observe="observing" @contextmenu.prevent="stop">
       <div ref="host" class="spatial-canvas" aria-hidden="true" />
+      <div v-if="realRun && roomKey === HALL_ROOM_KEY && ready && !unavailable" v-show="hudVisible" class="hall-tableau-edge" aria-hidden="true" />
       <p v-if="!ready" class="spatial-cover">{{ unavailable ? 'Rendu 3D indisponible' : 'La salle se dessine…' }}</p>
       <p v-if="realRun && unavailable" class="spatial-cover">Scène 3D indisponible. Utilisez Observer pour choisir un repère ou les flèches pour marcher.</p>
       <template v-if="ready && broochStage">
