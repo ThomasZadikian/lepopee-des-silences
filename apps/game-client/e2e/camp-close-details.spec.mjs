@@ -26,9 +26,9 @@ test('le camp révèle deux cristaux dorés en suivi et les masque en vue d’en
     await expect(crystal).toHaveCSS('pointer-events','none');
   }
 
-  await camp.getByRole('button',{name:'Vue d’ensemble'}).click();
+  await page.keyboard.press('v');
   await expect(crystals).toHaveCount(0);
-  await camp.getByRole('button',{name:'Suivre le Porteur'}).click();
+  await page.keyboard.press('v');
   await expect(crystals).toHaveCount(2);
   await page.keyboard.press('v');
   await expect(camp.locator('.stage')).toHaveAttribute('data-view','wide');
@@ -48,7 +48,7 @@ test('le voile du camp ne bouge qu’en vue suivie et ne bloque pas la carte', a
   const layer = camp.locator('[data-atmosphere=camp] i');
   const rest = 'matrix(1, 0, 0, 1, 0, 0)';
   await expect(layer).toHaveCSS('transform',rest);
-  await camp.getByRole('button',{name:'Suivre le Porteur'}).click();
+  await page.keyboard.press('v');
   await expect(layer).not.toHaveCSS('transform',rest);
 
   const walker = camp.locator('.hero[data-hero=porteur]');
@@ -61,7 +61,7 @@ test('le voile du camp ne bouge qu’en vue suivie et ne bloque pas la carte', a
     await page.keyboard.up('ArrowUp');
   }
   expect(await walker.evaluate(el=>Number(el.style.getPropertyValue('--actor-scale')))).toBe(1);
-  await camp.getByRole('button',{name:'Vue d’ensemble'}).click();
+  await page.keyboard.press('v');
   await expect(layer).toHaveCSS('transform',rest);
   expect(fixture.pageErrors).toEqual([]);
 });

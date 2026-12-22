@@ -45,7 +45,7 @@ body .nv .nv-hero img{mask:none;object-fit:cover;aspect-ratio:1;width:auto;max-w
 body .nv .nv-meter {height:5px}
 body .nv .nv-meter:not(.mp) span {background:#dd6960}
 body .nv .nv-meter.mp span {background:#94b7dd}
-body .camp.nv :is(.actor-hint,.notice-card,.quest-notes,.camp-camera button),body .resident-speech {
+body .camp.nv :is(.actor-hint,.notice-card,.quest-notes),body .resident-speech {
   color:var(--ivory);border-color:transparent;background:var(--wash) center/100% 100% no-repeat;
   box-shadow:none;text-shadow:0 1px 4px #0c0811;
 }

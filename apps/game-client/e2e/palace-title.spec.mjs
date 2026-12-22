@@ -72,7 +72,8 @@ test('title separates modes and preserves a saved traversal', async ({ page }) =
   await gather(page);
   const temple = page.getByRole('region', { name: 'Temple · prototype' });
   await expect(temple).toBeVisible();
-  await temple.getByRole('button', { name: 'Quitter le prototype' }).click();
+  await temple.getByRole('button', { name: 'Menu', exact: true }).click();
+  await temple.getByRole('button', { name: 'Retour au menu', exact: true }).click();
   await page.getByRole('button', { name: 'Retour à l’accueil' }).click();
   await expect(accueil).toBeVisible();
   await expect(mode).toBeFocused();

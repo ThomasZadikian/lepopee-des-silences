@@ -62,7 +62,7 @@ test('le Porteur contourne la tente ouest et passe derrière puis devant la toil
   expect(await size()).toBe(1);
   expect(await npcSize(farNpc)).toBe(1);
   expect(await npcSize(nearNpc)).toBe(1);
-  await camp.getByRole('button',{name:'Vue d’ensemble',exact:true}).click();
+  await page.keyboard.press('v');
   await expect(camp.locator('.stage')).toHaveAttribute('data-view','wide');
   await expect(pot).toBeVisible();
   await walk(520,536);

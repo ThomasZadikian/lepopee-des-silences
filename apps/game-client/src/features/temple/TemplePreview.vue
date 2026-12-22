@@ -7,10 +7,11 @@ import PaintedAtmosphere from '../camp/PaintedAtmosphere.vue';
 import { templeDoorSupports } from './templeScenery';
 import WalkingFigure from '../locomotion/WalkingFigure.vue';
 import { entrance, exit, height, inscription, symbols, templePath, threshold, unlocks, width, type SymbolId } from './temple';
-import NvIcon from '../../ui/nocturne/NvIcon.vue';
+import PrologueMenu from '../camp/PrologueMenu.vue';
 import '../../ui/nocturne/tokens.css';
 
 const emit = defineEmits<{leave: []}>();
+const menuOpen=ref(false);
 const player = ref<Point>({ ...entrance });
 const trail = ref<Point[]>(Array.from({length: 23}, (_,i)=>{
   const points=[{...entrance},{x:865,y:802},{x:752,y:825},{x:836,y:845}];
@@ -79,7 +80,7 @@ function select(id:SymbolId){
   else detail.value=observed.value?'La porte ne réagit pas.':'Le motif de la stèle manque encore.';
 }
 function key(event:KeyboardEvent){
-  if(event.defaultPrevented || event.repeat || panel.value || event.ctrlKey || event.metaKey || event.altKey) return;
+  if(event.defaultPrevented || event.repeat || panel.value || menuOpen.value || event.ctrlKey || event.metaKey || event.altKey) return;
   switch(event.key.toLowerCase()){
     case 'v':toggleCamera();break;
     case 'e':
@@ -94,7 +95,7 @@ function draw(now:number){
   last=now;
   const start=player.value;
   let moving=false;
-  while(path.length && budget>0){
+  while(!menuOpen.value && path.length && budget>0){
     const from=player.value, point=path[0]!, gap=distance(from,point);
     const step=Math.min(budget,gap);
     if(gap){
@@ -139,10 +140,9 @@ onUnmounted(()=>{window.removeEventListener('keydown',key);cancelAnimationFrame(
         <span class="lantern" :style="pos(player)" aria-hidden="true"/>
       </div>
       <header><small>Prologue · Prototype</small><h1>Le vestibule du temple</h1></header>
-      <nav>
-        <button type="button" :aria-pressed="!follow" @click="toggleCamera()"><NvIcon name="observe"/>{{follow?'Vue d’ensemble':'Suivre le Porteur'}}</button>
-        <button type="button" aria-label="Quitter le prototype" @click="emit('leave')">×</button>
-      </nav>
+      <div class="prologue-tools">
+        <PrologueMenu v-model:open="menuOpen" @leave="emit('leave')"/>
+      </div>
       <footer>
         <span class="hint">Clic au sol <b>·</b> V : vue d’ensemble</span>
         <button type="button" class="action" :disabled="arrived || opening" @click="observed?goDoor():goInscription()">{{open?'Franchir la porte':observed?'Rejoindre la porte':'Examiner la stèle'}}</button>

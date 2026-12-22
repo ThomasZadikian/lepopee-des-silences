@@ -68,7 +68,16 @@ watch([page,motion,index],([text,animated],_,onCleanup)=>{
   onCleanup(stop);
 },{immediate:true});
 onMounted(()=>{
-  observer=new ResizeObserver(paginate);
+  let width=0, lineHeight='';
+  observer=new ResizeObserver(()=>{
+    const measuring=probe.value;
+    if(!measuring) return;
+    const nextWidth=measuring.clientWidth, nextLineHeight=getComputedStyle(measuring).lineHeight;
+    // The box can now shrink between pages; that height change doesn't reflow the text.
+    if(nextWidth===width && nextLineHeight===lineHeight) return;
+    width=nextWidth;lineHeight=nextLineHeight;
+    paginate();
+  });
   if(box.value) observer.observe(box.value);
   void document.fonts?.ready.then(paginate);
   void nextTick(paginate);
@@ -88,7 +97,6 @@ onBeforeUnmount(()=>{disposed=true;observer?.disconnect();cancel?.();});
 <style scoped>
 .camp-dialogue-text{position:relative;margin:.65em 0;min-width:0}
 .copy{display:block;width:100%;margin:0;padding:0;line-height:1.32;overflow-wrap:anywhere;white-space:normal;color:#fff1d7}
-.spoken{min-height:3lh}
 .probe{position:absolute;inset:0 auto auto 0;visibility:hidden;pointer-events:none}
 .unwritten{visibility:hidden}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

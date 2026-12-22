@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue';
-import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, triggerRef} from 'vue';
+import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, triggerRef, watch} from 'vue';
 import {basile, closeViewObjects, companions, southExitBlocks, southExitNearby, southLookout, siblings, hizumi, approach, distance, entrance, height, path, people, ruin, sites, walkable, width, type Point, type Site} from './camp';
 import { createFormation } from './formation';
 import { basileBriefing, cameraReminder, campObjective, campQuestStep, southAdvice, type CampQuestPhase } from './campQuest';
@@ -20,6 +20,7 @@ import { paintedActorScale, paintedActorRanges } from '../infinite-way/spatial/p
 import PaintedAtmosphere from './PaintedAtmosphere.vue';
 import WalkingFigure from '../locomotion/WalkingFigure.vue';
 import CampDialogueText from './CampDialogueText.vue';
+import PrologueMenu from './PrologueMenu.vue';
 import NvIcon from '../../ui/nocturne/NvIcon.vue';
 import '../../ui/nocturne/tokens.css';
 
@@ -110,6 +111,8 @@ const reducedMotion=ref(reduced.matches);
 function onMotionPreference(event:MediaQueryListEvent){reducedMotion.value=event.matches;}
 const {follow,style:camera,atmosphere,followBlend,framing,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
 const keys = new Set<string>();
+const menuOpen=ref(false);
+watch(menuOpen,open=>{if(open) keys.clear();});
 const porter = ref<Point>({...people[2]});
 const facing = ref(1);
 const flip = ref(false);
@@ -213,7 +216,7 @@ const direction:Record<string,[number,number]>={
   arrowleft:[-1,0],q:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],
 };
 function keyDown(event:KeyboardEvent){
-  if(current.value || event.altKey || event.metaKey || event.ctrlKey) return;
+  if(current.value || menuOpen.value || event.altKey || event.metaKey || event.ctrlKey) return;
   const key=event.key.toLowerCase();
   if(import.meta.env.DEV && key==='f8' && !event.repeat){inspectDepth.value=!inspectDepth.value;return}
   if(Object.hasOwn(direction,key)){
@@ -262,7 +265,7 @@ function advance(dt:number){
 }
 function draw(now:number){
   const dt=last?Math.min(.1,(now-last)/1000):0; last=now;
-  if(!current.value){
+  if(!current.value && !menuOpen.value){
     const before=walked, start=player.value;
     let interacted=advance(dt);
     const nearSouth=southExitNearby(player.value);
@@ -356,11 +359,8 @@ onUnmounted(()=>{
         <output>{{group.members.length+1}} / 4</output>
       </aside>
       <header><small>Prologue</small><h1>Le Camp des fouilles</h1></header>
-      <div class="camp-camera">
-        <nav aria-label="Caméra et sortie du camp">
-          <button type="button" :aria-pressed="!follow" @click="toggleCamera()" title="Changer de vue (V)"><NvIcon name="observe"/>{{follow?'Vue d’ensemble':'Suivre le Porteur'}}</button>
-          <button aria-label="Quitter le camp" title="Quitter le camp" @click="emit('leave')">×</button>
-        </nav>
+      <div class="prologue-tools">
+        <PrologueMenu v-model:open="menuOpen" @leave="emit('leave')"/>
         <div class="notice" role="status">
           <Transition name="camp-notice" mode="out-in"><span v-if="notice" :key="notice" class="notice-card">{{notice}}</span></Transition>
         </div>

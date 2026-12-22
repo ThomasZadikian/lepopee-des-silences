@@ -80,4 +80,6 @@ partie de ce premier passage jouable.
 
 - Les ombres du mobilier sont regroupées sur une seule image mise en cache. En suivi, le jeu ne dessine pas les objets fixes suffisamment loin du cadre ; ils réapparaissent avant d’entrer à l’écran. Le voile atmosphérique conserve son aspect et ses mouvements, mais son mélange avec le décor ne couvre plus toute la carte.
 
-- Les fenêtres de discussion du Camp et du Temple prennent moins de place et laissent davantage voir le décor. Le texte reste lisible et les longues répliques gardent leur découpage en trois lignes par page. Les dialogues de combat ne changent pas.
+- Les fenêtres de discussion du Camp et du Temple sont plus larges et moins hautes. Les répliques courtes ne réservent plus trois lignes, et le dialogue d’Anselme se place au centre comme les autres. Le fond laisse davantage voir le décor. Le texte reste lisible et les longues répliques gardent leur découpage en trois lignes par page. Les dialogues de combat ne changent pas.
+
+- Le bouton **Menu** remplace la commande de caméra dans le Camp et le Temple. Il permet de reprendre la scène ou de revenir au menu des traversées. La touche **V** reste disponible et révèle toujours les cristaux du Camp en vue rapprochée.

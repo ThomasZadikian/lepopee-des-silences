@@ -28,12 +28,12 @@ test('Hizumi avant la fratrie, dialogues sans recrutement prématuré et confirm
   await expect(camp.locator('.actor-hint')).toHaveCSS('background-image',/^url/);
   expect(await iria.evaluate(el => getComputedStyle(el,'::before').borderBottomColor))
     .toBe('rgba(255, 220, 127, 0.53)');
-  await camp.getByLabel('Quitter le camp').click();
+  await camp.getByRole('button',{name:'Menu',exact:true}).click();
+  await camp.getByRole('button',{name:'Retour au menu',exact:true}).click();
   await expect(page.locator('[aria-label="Ouvrir le menu de session"]')).toBeVisible();
   await expect(start).toBeFocused();
   await start.click();
   await expect(camp).toBeVisible();
-  await expect(camp.locator('[aria-pressed]')).toHaveAttribute('aria-pressed','true');
   await expect(camp.locator('.stage')).toHaveAttribute('data-view','wide');
   const notes=camp.locator('.quest-notes');
   await expect(notes).toContainText('Découvrez la zone');
@@ -54,7 +54,7 @@ test('Hizumi avant la fratrie, dialogues sans recrutement prématuré et confirm
   await expect(camp.locator('.notice')).toContainText('Appuyez sur « V » pour changer de point de vue');
   await page.keyboard.press('v');
   await expect(camp.getByRole('img',{name:'Cristal doré'})).toHaveCount(2);
-  await camp.getByRole('button',{name:'Vue d’ensemble',exact:true}).click();
+  await page.keyboard.press('v');
   await expect(notes).toContainText('Découvrez la zone');
   await notes.getByRole('button').click();
   const briefing=camp.getByRole('dialog',{name:'Maître d’œuvre Basile'});
