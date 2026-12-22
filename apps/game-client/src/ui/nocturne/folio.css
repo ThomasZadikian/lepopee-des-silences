@@ -1,36 +1,92 @@
-/* Le dos du livre reste au milieu, même en mode fenêtré. */
-dialog.nv.nv-carnet[open] {
+@font-face {
+  font-family: "Tome";
+  src: url(art/cormorant-bold.woff) format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+/* The two halves of the painted spread meet at 50%, irrespective of the viewport. */
+dialog.nv.nv-carnet.tome {
   --feuillet: #422429;
   --or: #ffda96;
-  width: min(96vw, 165dvh, 1560px);
-  height: min(94dvh, 62vw, 940px);
-  min-height: min(520px,96dvh);
-  max-height: 96dvh;
-  max-width: 100vw;
-  display: grid;
-  grid-template-rows: auto auto minmax(0,1fr);
-  padding: clamp(12px,2.4vh,30px) 4% clamp(25px,5vh,60px);
-  gap: .5vh;
-  background: #171525 url(art/folio.webp) center / 100% 100% no-repeat;
-  color: #fff1dc;
-  border: none;
-  box-shadow: 0 15px 64px #070610c9;
-  font-size: clamp(15px,1.25vw,22px);
-  container-type: inline-size;
+  --title: Tome, Georgia, serif;
+  --spread: url(art/folio.webp);
+  position:fixed;inset:0;margin:auto;box-sizing:border-box;
+  width:min(97vw,167dvh,1680px);height:auto;aspect-ratio:16/9;
+  max-width:100vw;max-height:96dvh;
+  padding:min(1vw,1.72dvh,17px) 0 min(3.8vw,6.54dvh,65px);
+  background:#171525 var(--spread) center/100% 100% no-repeat;
+  color:#fff1dc;border:none;box-shadow:0 15px 64px #070610c9;
+  font:clamp(14px,min(1.37vw,2.4dvh),23px)/1.32 Georgia,serif;
+  container-type:inline-size;overflow:hidden;pointer-events:auto;
+  transition:none;translate:none;
 }
-dialog.nv.nv-carnet::backdrop {background:#080718b5;backdrop-filter:blur(4px)}
-dialog.nv.nv-carnet > header {position:relative;justify-content:center;min-height:42px}
-.nv-carnet > header em {color:var(--or);font:italic 600 clamp(23px,2.5cqw,42px) var(--nv-serif);text-shadow:0 2px 6px black}
-.nv-carnet > header button {position:absolute;right:0}
-dialog.nv.nv-carnet > nav {
-  flex-wrap:nowrap; margin:0 0 1.8vh; border:0;
-  background:linear-gradient(90deg, transparent,#130f20c4 6% 94%,transparent);
+dialog.nv.nv-carnet.tome[open]{
+  display:grid;grid-template-rows:auto auto minmax(0,1fr);
+  align-items:stretch;justify-content:stretch;grid-template-columns:100%;
 }
-dialog.nv.nv-carnet > nav button {
-  flex:0 1 auto;padding:.3em .2em;color:#ffeeda;font-size:clamp(14px,1.63cqw,24px);
-  text-shadow:0 1px 3px #100d18,0 0 8px #100d18;
+dialog.nv.nv-carnet.tome::backdrop{background:#080718b5;transition:none}
+dialog.nv.nv-carnet.tome>header {position:relative;justify-content:center;height:4.15cqw;min-height:34px}
+.nv-carnet.tome>header em {color:var(--or);font:italic 700 max(21px,2.5cqw)/1 var(--title);letter-spacing:.03em;text-shadow:0 2px 6px black}
+.nv-carnet.tome>header em::before,.nv-carnet.tome>header em::after{
+  content:"";display:inline-block;width:10cqw;height:1px;margin:0 1.65cqw;
+  vertical-align:middle;background:linear-gradient(90deg,transparent,#c19a55);
 }
-dialog.nv.nv-carnet > nav button[aria-current] {color:var(--or)}
+.nv-carnet.tome>header em::after{transform:rotate(180deg)}
+.nv-carnet.tome>header button {position:absolute;right:2.5%;display:grid;place-items:center}
+dialog.nv.nv-carnet.tome>nav {
+  flex-wrap:nowrap; margin:0 4cqw 3.25cqw;border:0;gap:1cqw;
+  overflow:auto;scrollbar-width:thin;justify-content:space-between;
+}
+dialog.nv.nv-carnet.tome>nav:has(button:nth-child(3):last-child){justify-content:center;gap:7cqw}
+dialog.nv.nv-carnet.tome>nav button {
+  flex:0 0 auto;padding:0 .6cqw;color:#ffeeda;font:700 max(14px,1.65cqw)/1.4 var(--title);
+  min-height:max(34px,3.55cqw);text-shadow:0 1px 3px #100d18,0 0 8px #100d18;
+}
+dialog.nv.nv-carnet.tome>nav button:focus-visible {outline-offset:-2px}
+dialog.nv.nv-carnet.tome>nav button:is([aria-current],:hover){color:var(--or);background:none}
+dialog.nv.nv-carnet.tome>nav button[aria-current]::before{display:none}
+dialog.nv.nv-carnet.tome>nav button[aria-current]::after{
+  inset:auto 0 0;height:max(4px,.45cqw);background:#efb864;mask:url(art/meter.svg) center/100% 100%;
+}
+.tome>section,.tome>.nv-loadout,.tome>.relationships{margin-inline:4.6cqw}
+.nv-carnet.tome .nv-fiche {grid-template-columns:19% 25% 1fr;gap:2.5%;align-items:center}
+.nv-carnet.tome .nv-fiche article {grid-column:3;margin-left:5%;background:none;text-shadow:0 1px 5px #0f0b13}
+.nv-carnet.tome .nv-fiche article h2 {font:700 max(25px,3.6cqw)/1.04 var(--title);margin:.33em 0;overflow-wrap:anywhere}
+.nv-carnet.tome .nv-fiche>div {height:95%;padding-inline:.5cqw}
+.nv-carnet.tome .nv-fiche .nv-companion {
+  min-height:fit-content;background:none;box-shadow:none;padding:.75em .18em;
+  font:700 max(14px,1.58cqw)/1.14 var(--title);overflow-wrap:anywhere;
+}
+.nv-carnet.tome .nv-companion img {flex:none;width:4.7cqw;border:2px solid #d5a666;background:#241628;box-shadow:0 0 0 1px #59341d}
+.nv-carnet.tome .nv-companion[aria-current] img {outline:.17cqw solid #922f18;outline-offset:.22cqw;box-shadow:0 0 0 .24cqw #fff1bc}
+.nv-carnet.tome .nv-companion[aria-current] {color:#89371e}
+.nv-carnet.tome .nv-fiche .nv-vitals {grid-template-columns:1fr;gap:.45em}
+.nv-carnet.tome .nv-fiche .nv-vitals progress {height:max(7px,.82cqw);margin:.24em 0}
+.nv-carnet.tome .nv-fiche .nv-stats {grid-template-columns:1fr 1fr;gap:.36em 1.45em;margin:.92em 0}
+.nv-carnet.tome .nv-stats>span {border-bottom:1px solid #ebcd9e44;padding:0 0 .32em;gap:.25em}
+.nv-carnet.tome .nv-stats>span>span {border:0;padding:0}
+.nv-carnet.tome .nv-fiche :is(summary,h3){font:700 1.2em var(--title);color:var(--or);padding-block:.3em}
+.nv-carnet.tome .nv-fiche .stat-radar{max-height:21cqw}
+.nv-carnet.tome .nv-fiche .folio-title {font-size:max(11px,1cqw);letter-spacing:.17em}
+.nv-carnet.tome .nv-fiche article,.nv-carnet.tome .folio-spread {animation:none}
+
+/* The right face is bound at the gutter. Only the moving sheet needs perspective. */
+.tome .binding {display:none;pointer-events:none;position:absolute;inset:0;overflow:clip;contain:paint;perspective:170cqw;z-index:10}
+.tome[data-motion] .binding {display:block}
+.tome .binding>div {
+  position:absolute;top:0;bottom:0;width:50%;backface-visibility:hidden;
+  box-shadow:0 1cqw 3cqw #07031280;
+}
+.tome .leaf {
+  right:0;transform-origin:left center;
+  background:linear-gradient(90deg,#09031482,transparent 17%),var(--spread) right/200% 100%;
+}
+.tome .verso {
+  left:0;transform-origin:right center;
+  background:linear-gradient(270deg,#1d071689,transparent 19%),var(--spread) left/200% 100%;
+}
+.tome:is([data-motion=open],[data-motion=close]) .leaf {background:#241832 url(art/reliure.webp) center/100% 100%}
+.tome[data-motion=close] > :not(.binding){pointer-events:none}
 .nv-carnet .nv-fiche,.nv-carnet .folio-spread,.nv-carnet .relationships{
   display:grid;grid-template-columns:45% 45%;gap:10%;min-height:0;
   align-items:center;min-width:0;height:100%;
@@ -76,13 +132,9 @@ dialog.nv.nv-carnet .nv-loadout{
 .nv-carnet .nv-loadout [role=group] {display:flex;gap:1em;justify-content:center;flex-wrap:wrap}
 .nv-carnet .nv-loadout [role=group] button[aria-pressed=true]{color:var(--or)}
 @media(max-width:900px){
-  dialog.nv.nv-carnet[open]{width:99vw;padding-inline:3%}
   dialog.nv.nv-carnet > nav {overflow-x:auto;gap:.7em}
   .nv-carnet .nv-fiche .nv-companion {flex-wrap:wrap}
-  .nv-carnet .nv-fiche .nv-stats {grid-template-columns:1fr}
-}
-@media (prefers-reduced-motion:no-preference){
- .nv-carnet .folio-spread {animation:iv-appear 220ms ease-out}
+
 }
 .nv-carnet .folio-emblem {
   display:block;margin:1.2em auto;width:15cqw;aspect-ratio:1;

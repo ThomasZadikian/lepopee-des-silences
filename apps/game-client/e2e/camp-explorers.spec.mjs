@@ -39,3 +39,39 @@ test('le Carnet ouvre les statistiques du profil sans quitter le Camp',async({pa
   expect(fixture.requests.filter(req=>req.path.startsWith('/api/v2/runs') && req.method!=='GET')).toEqual([]);
   expect(fixture.pageErrors).toEqual([]);
 });
+
+test('le Tome pivote sur sa reliure et garde le profil sélectionné entre les feuillets',async({page})=>{
+  const fixture=await palaceFixture(page,{noWebGL:true});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.route(/\/api\/v2\/players\/[^/]+\/profile$/,route=>route.fulfill({json:{
+    id:'fixture',displayName:'Profil de test',permanentItems:[],progression:{palaceShardCount:0},
+    characters:['player.self','mane'].map((key,i)=>({
+      id:i?'mage':'fixture-character',definitionKey:'character.'+key,displayName:i?'Mané':'Alix Hisore',
+      characterType:i?'Companion':'Standard',stats:{maxVitality:97,attackPower:37,defense:10,startingGuard:0,speed:14,focus:5,mana:9,charge:0},
+      skills:[],items:[],maxEquippedSkills:4,maxEquippedItems:3,
+    })),
+  }}));
+  await page.goto('/palais');
+  const open=page.getByRole('button',{name:'Carnet des explorateurs',exact:true});
+  const book=page.locator('dialog.tome');
+  await open.click();
+  await expect(book).toHaveAttribute('data-motion','open');
+  await book.getByRole('button',{name:'Hizumi Mastore'}).click();
+  await expect(book.getByRole('heading',{name:'Hizumi Mastore'})).toBeVisible();
+  await book.getByRole('button',{name:'Équipement',exact:true}).click();
+  await expect(book).toHaveAttribute('data-motion','next');
+  await page.keyboard.press('ArrowLeft');
+  await expect(book).toHaveAttribute('data-motion','previous');
+  await expect(book.getByRole('heading',{name:'Hizumi Mastore'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(book).toHaveAttribute('data-motion','close');
+  await expect(book).not.toBeVisible();
+  await expect(open).toBeFocused();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await open.click();
+  await expect(book).toBeVisible();
+  expect(await book.getAttribute('data-motion')).toBeNull();
+  await book.getByRole('button',{name:'Fermer le carnet'}).click();
+  await expect(book).not.toBeVisible();
+  expect(fixture.pageErrors).toEqual([]);
+});

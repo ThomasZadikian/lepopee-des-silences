@@ -65,7 +65,7 @@ body .camp.nv dialog .dialog-body h2,body .palace-echo .palace-echo__speaker {
   color:var(--gilt);font-weight:500;letter-spacing:.01em;font-style:italic;font-family:var(--font-display);
 }
 body .camp.nv dialog .dialog-body p {color:var(--ivory)}
-body .camp.nv dialog img,body .palace-echo .palace-echo__portrait {mask-image:linear-gradient(#000 75%,transparent)}
+body .camp.nv dialog:not(.tome) img,body .palace-echo .palace-echo__portrait {mask-image:linear-gradient(#000 75%,transparent)}
 body .palace-echo .palace-echo__previous {background:#181422ee;border-color:#deb57654;border-radius:0}
 body dialog.servant-event{
   background:#161221 var(--wash) center/100% 100%;border:1px solid #dcb16869;border-radius:0;

@@ -15,7 +15,7 @@ import SpatialLoadout from './SpatialLoadout.vue';
 import { useRunStore } from '../../features/runs/stores/runStore';
 import { statLabels } from '../../features/party/constants/statDescriptions';
 const labels: Record<string,string> = { ...statLabels, StartingGuard:'Garde initiale' };
-import NvIcon from './NvIcon.vue';
+import TomeDialog from './TomeDialog.vue';
 import hall from '../../assets/palace-maps/hall-painted.webp';
 import palier from '../../assets/palace-maps/palier-painted.webp';
 const props = defineProps<{ info:HallSpatialRunInfo; mood?:PalaceView|null; facts?:PalaceRelationshipFact[]; objective:string }>();
@@ -24,13 +24,8 @@ type Chapter = keyof typeof tabs;
 const page = ref<Chapter>('party');
 const chapters = Object.keys(tabs) as Chapter[];
 const chapterNumber = computed(() => ['I','II','III','IV','V','VI','VII','VIII','IX'][chapters.indexOf(page.value)]);
-function turn(event: KeyboardEvent, step: number) {
-  const index = (chapters.indexOf(page.value) + step + chapters.length) % chapters.length;
-  page.value = chapters[index]!;
-  (event.currentTarget as HTMLElement).querySelectorAll('button')[index]?.focus();
-}
 const selected = ref('');
-const dialog = ref<HTMLDialogElement>();
+const dialog = ref<{show():void;close():void}>();
 const member = computed(()=>props.info.party.find(m=>m.id===selected.value) ?? props.info.party[0]);
 const run = computed(()=>props.info.run);
 const drafts = ref<Record<string,string[]>>({});
@@ -59,14 +54,12 @@ function open(key:string, id?:string){
   });
   if(id) selected.value=id;
   page.value=chapters.find(chapter => chapter === key) ?? 'party';
-  if(!dialog.value?.open)dialog.value?.showModal();
+  dialog.value?.show();
 }
 defineExpose({open});
 </script>
 <template>
-<dialog class="nv nv-carnet" ref="dialog" aria-label="Carnet de la traversée" :data-chapter="page">
-  <header><em>Le Tome des Silences</em><button aria-label="Fermer le carnet" @click="dialog?.close()"><NvIcon name="close"/></button></header>
-  <nav aria-label="Chapitres" @keydown.left.prevent="turn($event,-1)" @keydown.right.prevent="turn($event,1)"><button v-for="(label,key) in tabs" :key="key" :aria-current="page===key?'page':undefined" @click="page=key">{{label}}</button></nav>
+<TomeDialog ref="dialog" label="Carnet de la traversée" v-model="page" :tabs="tabs">
   <section v-if="member && page==='party'" class="nv-fiche">
     <div><button v-for="m in info.party" :key="m.id" class="nv-line nv-companion" :aria-current="member.id===m.id?'page':undefined" @click="selected=m.id">
       <img v-if="heroPortraitForDefinition(m.definitionKey)?.face" :src="heroPortraitForDefinition(m.definitionKey)?.face" alt="">
@@ -124,7 +117,5 @@ defineExpose({open});
       <SessionMenu inline/>
     </article>
   </section>
-</dialog>
+</TomeDialog>
 </template>
-
-<style src="./folio.css"></style>
