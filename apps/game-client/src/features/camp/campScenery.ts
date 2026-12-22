@@ -2,12 +2,12 @@ import { assemble, piece, type Piece } from '../painted-map/scenery';
 import * as kit from '../painted-map/assemblies';
 
 export const campPieces:Piece[] = [
-  piece('gate', 'gate', 'ruins', 1446, 277, 692, 350, {depth: -109, pivot: -48, relief: 1.05}),
-  piece('stairs', 'steps', 'ruins', 1336, 401, 413, 183, {depth: 'back', relief: 0}),
-  piece('oak-trunk', 'trunkTree', 'plants', 251, 487, 503, 487, {depth: -277, pivot: -55, relief: 1.08}),
+  piece('gate', 'gate', 'ruins', 1446, 277, 692, 350, {depth: -109, pivot: -48}),
+  piece('stairs', 'steps', 'ruins', 1336, 401, 413, 183, {depth: 'back'}),
+  piece('oak-trunk', 'trunkTree', 'plants', 251, 487, 503, 487, {depth: -277, pivot: -55}),
   piece('east-basket', 'basket', 'luggage', 1204, 646, 84, 72, {shadow: 0.93, footprint: {ellipse: [0, -23, 40, 25]}}),
   piece('pot', 'pot', 'luggage', 1574, 713, 83, 121, {shadow: 0.93}),
-  piece('coins', 'coins', 'excavation', 1171, 766, 262, 110, {depth: 'back', relief: 0, footprint: {ellipse: [-61,-101,49,42]}}),
+  piece('coins', 'coins', 'excavation', 1171, 766, 262, 110, {depth: 'back', footprint: {ellipse: [-61,-101,49,42]}}),
   piece('trunk', 'trunk', 'luggage', 1454, 748, 166, 100, {shadow: 0.93}),
   piece('box', 'box', 'luggage', 1373, 708, 83, 73, {shadow: 0.93}),
   piece('roll', 'roll', 'luggage', 1363, 771, 126, 69, {shadow: 0.93}),
@@ -54,7 +54,7 @@ export const campPieces:Piece[] = [
   piece('flowers-65', 'flowers', 'plants', 947, 906, 104, 75),
   piece('flowers-66', 'flowers', 'plants', 1147, 862, 71, 56),
   piece('flowers-67', 'flowers', 'plants', 513, 244, 90, 54),
-  piece('bank', 'bank', 'foreground', 478, 991, 1100, 265, {depth: 'front', pivot: -122, relief: 1.9}),
+  piece('bank', 'bank', 'foreground', 478, 991, 1100, 265, {depth: 'front', pivot: -122}),
   piece('oak', 'oak', 'foreground', 290, 407, 975, 493, {depth: 'front', drift: 0.54}),
   piece('ferns', 'ferns', 'foreground', 1400, 1032, 973, 463, {depth: 'front', drift: 0.49}),
   piece('ferns-71', 'ferns', 'foreground', 140, 1053, 620, 344, {depth: 'front', flip: true, drift: 0.69}),

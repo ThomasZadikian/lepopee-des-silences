@@ -86,7 +86,7 @@ onBeforeUnmount(()=>{disposed=true;observer?.disconnect();cancel?.();});
 </template>
 
 <style scoped>
-.camp-dialogue-text{position:relative;margin:1em 0;min-width:0}
+.camp-dialogue-text{position:relative;margin:.65em 0;min-width:0}
 .copy{display:block;width:100%;margin:0;padding:0;line-height:1.32;overflow-wrap:anywhere;white-space:normal;color:#fff1d7}
 .spoken{min-height:3lh}
 .probe{position:absolute;inset:0 auto auto 0;visibility:hidden;pointer-events:none}

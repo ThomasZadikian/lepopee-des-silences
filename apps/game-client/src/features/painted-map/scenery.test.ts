@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import {trailTent,campfire} from './assemblies';
 import {actorOrder,assemble,blocks,foot,piece,pieceOrder} from './scenery';
-import {projected,viewVariables} from './projection';
+import {fabricReveal,projected,viewVariables} from './projection';
 
 it('moves and scales local polygons and ellipses along with their assemblies',()=>{
   const tent=assemble('copy',500,600,trailTent,{scale:.5})[0]!;
@@ -35,7 +35,17 @@ it('keeps foreground, floor, reflected footprints and reduced motion independent
   expect(foot(front)).toBeGreaterThan(size.height);
   expect(foot(floor)).toBeLessThan(0);
   expect(projected(front,size).transform).toContain('scaleX(-1)');
-  expect(projected(floor,size).transform).toContain('matrix');
+  expect(projected(floor,size).transform).toBe('none');
   expect(viewVariables(2000,1100,size,true)['--view-x']).toBe(0);
   expect(viewVariables(2000,1100,size,false)['--view-x']).toBe(1.56);
+});
+
+it('limits canvas reveals to nearby actors behind a rigid cloth piece',()=>{
+  const size={width:1000,height:500};
+  const canvas=piece('tent','small-body','canvas',300,300,140,100,{depth:-20,fabric:true,relief:1.5});
+  expect(projected(canvas,size).transform).toBe('none');
+  expect(fabricReveal(canvas,{x:300,y:250},size)?.maskImage).toContain('circle at 7cqw');
+  expect(fabricReveal(canvas,{x:300,y:280},size)).toBeUndefined();
+  expect(fabricReveal(canvas,{x:700,y:250},size)).toBeUndefined();
+  expect(fabricReveal(canvas,{x:300,y:85},size)).toBeUndefined();
 });

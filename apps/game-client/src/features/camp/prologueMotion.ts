@@ -48,7 +48,7 @@ export function usePrologueCamera(player: Readonly<Ref<Point>>, width: number, h
     );
   });
 
-  return {follow,style,toggle,advance,atmosphere,followBlend};
+  return {follow,style,toggle,advance,atmosphere,followBlend,framing};
 }
 
 export function walkFacing(dx: number, dy: number) {

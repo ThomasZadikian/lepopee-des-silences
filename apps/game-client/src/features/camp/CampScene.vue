@@ -10,10 +10,9 @@ import { getAccessToken } from '../account/authSession';
 import { playerApi } from '../../shared/api/playerApi';
 import { campPieces } from './campScenery';
 import { actorOrder } from '../painted-map/scenery';
-import { viewVariables } from '../painted-map/projection';
 import PaintedScenery from '../painted-map/PaintedScenery.vue';
 import floor from './art/terrain.webp';
-import forest from './art/foret.webp';
+import forest from './art/tones/foret.webp';
 import groundAtlasUrl from '../../assets/hall-diorama/noeuds.png';
 import groundAtlas from '../../assets/hall-diorama/noeuds.json';
 import { usePrologueCamera, walkFacing } from './prologueMotion';
@@ -107,8 +106,9 @@ const pending = ref<Site>();
 const destination = ref<Point>();
 const near = computed(()=>sites.find(site=>!group.value.has(site) && distance(player.value,stand(site))<55));
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-const {follow,style:camera,atmosphere,followBlend,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
-const relief=computed(()=>viewVariables(player.value.x,player.value.y,{width,height},reduced.matches));
+const reducedMotion=ref(reduced.matches);
+function onMotionPreference(event:MediaQueryListEvent){reducedMotion.value=event.matches;}
+const {follow,style:camera,atmosphere,followBlend,framing,toggle:toggleCamera,advance:advanceCamera}=usePrologueCamera(player,width,height,reduced);
 const keys = new Set<string>();
 const porter = ref<Point>({...people[2]});
 const facing = ref(1);
@@ -292,12 +292,14 @@ function draw(now:number){
 const backwards=ref(false);
 onMounted(()=>{
   void loadPlayerName();
+  reduced.addEventListener('change',onMotionPreference);
 
   window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
   window.addEventListener('blur',blur);frame=requestAnimationFrame(draw);
 });
 onUnmounted(()=>{
   clearTimeout(timer);clearTimeout(notesTimer);
+  reduced.removeEventListener('change',onMotionPreference);
   window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);
   window.removeEventListener('blur',blur);cancelAnimationFrame(frame);
 });
@@ -306,8 +308,8 @@ onUnmounted(()=>{
 <template>
   <section class="camp nv" aria-label="Camp des fouilles">
     <div class="stage" :data-view="follow ? 'follow' : 'wide'">
-      <div class="world" ref="world" :style="[camera,relief]" @click="clickGround">
-        <PaintedScenery :pieces="scenery" :width="width" :height="height" :floor="floor" :forest="forest"
+      <div class="world" ref="world" :style="camera" @click="clickGround">
+        <PaintedScenery :pieces="scenery" :width="width" :height="height" :floor="floor" :forest="forest" :focus="player" :framing="framing" :reduced-motion="reducedMotion"
           description="Campement dans la lumière du matin. Les ruines sont au nord-est."/>
         <PaintedAtmosphere place="camp" :drift="atmosphere"/>
         <DepthInspector v-if="DepthInspector && inspectDepth" :pieces="scenery" :width="width" :height="height" :actor="player" @preview="previewDepth"/>

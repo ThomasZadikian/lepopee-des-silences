@@ -1,6 +1,8 @@
 import {expect, it} from 'vitest';
 import {campPieces} from './campScenery';
 import {actorOrder,foot,layers,pieceOrder} from '../painted-map/scenery';
+import {projected} from '../painted-map/projection';
+import {toneFor} from '../painted-map/paintedTones';
 import {textures} from '../painted-map/textures';
 import {approach, entrance, path, ruin, walkable} from './camp';
 
@@ -39,4 +41,18 @@ it('keeps the feet behind the tent until crossing its seam and off tools and bas
   expect(actorOrder(552)).toBeLessThan(tent);
   expect(actorOrder(760)).toBeGreaterThan(tent);
   for(const [x,y] of [[240,736],[280,736],[1040,688],[1200,624]] as const) expect(walkable({x,y})).toBe(false);
+});
+
+it('keeps every grounded Camp piece rigid and only lets floating foreground planes drift',()=>{
+  const size={width:1672,height:941};
+  const moving=campPieces.filter(p=>projected(p,size).transform.includes('--view-'));
+  expect(moving.map(p=>p.id)).toEqual(['oak','ferns','ferns-71']);
+  expect(projected(prop('west/tent'),size).zIndex).toBe(pieceOrder(prop('west/tent')));
+});
+
+it('ships the pre-baked tones for every tinted piece without replacing library originals',()=>{
+  const variants=import.meta.glob('../painted-map/tones/*/*.webp');
+  const tinted=campPieces.filter(p=>toneFor(p));
+  expect(tinted).toHaveLength(92); // Forest tint is a separate surface.
+  for(const p of tinted) expect(variants).toHaveProperty([`../painted-map/tones/${toneFor(p)}/${p.art}.webp`]);
 });

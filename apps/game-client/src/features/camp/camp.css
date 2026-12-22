@@ -43,15 +43,16 @@ nav button:last-child{font-size:1.6em;width:44px}
 footer{bottom:1%;width:100%;pointer-events:none}
 svg,b{color:var(--nv-gold)}
 kbd{font:normal .78em var(--nv-sans);border:1px solid #d3b48788;border-radius:4px;padding:.2em .5em}
-dialog{position:fixed;inset:auto 0 6vh;margin:0 auto;width:min(950px,89vw);border:0;background:none;color:#fff1d7;padding:0;font:clamp(16px,1.4vw,25px) var(--nv-serif);overflow:visible}
-dialog::backdrop{background:linear-gradient(transparent,#0b0714b3)}
+dialog{position:fixed;inset:auto 0 clamp(16px,5vh,52px);margin:0 auto;width:min(720px,calc(100vw - 32px));border:0;background:none;color:#fff1d7;padding:0;font:clamp(16px,1.08vw,19px) var(--nv-serif);overflow:visible}
+dialog::backdrop{background:linear-gradient(transparent,rgba(11,7,20,.5))}
 dialog[open]{display:flex;align-items:end;justify-content:center}
-dialog img{width:33%;position:relative;z-index:1;mask-image:linear-gradient(black 86%,transparent);filter:drop-shadow(0 0 14px #10091b)}
-.dialog-body{width:76%;padding:1.4em 2.8em;background:linear-gradient(120deg,#302137f7,#0f0d20fa 71%);box-shadow:0 0 34px #0e0915c9;border-block:1px solid #cbaa69a6}
-dialog img+.dialog-body{margin-left:-9%;padding-left:12%}
+dialog img{width:29%;position:relative;z-index:1;mask-image:linear-gradient(black 86%,transparent);filter:drop-shadow(0 0 11px #10091b)}
+.dialog-body{width:80%;min-width:0;padding:.85em clamp(1em,2.4vw,1.85em);border-block:1px solid #cbaa69a6}
+.dialog-body:only-child{width:min(100%,36rem)}
+dialog img+.dialog-body{margin-left:-9%;padding-left:11.5%}
 h2{color:#ffda99;font-style:italic}
-p{margin:1em 0;color:#fff1d7}
-.answers{display:flex;gap:1em;justify-content:flex-end;border-top:1px solid var(--nv-rule);font-size:.92em;color:var(--nv-gold)}
+p{margin:.65em 0;color:#fff1d7}
+.answers{display:flex;flex-wrap:wrap;gap:.45em .75em;justify-content:flex-end;border-top:1px solid var(--nv-rule);font-size:.92em;color:var(--nv-gold)}
 @media(prefers-reduced-motion:reduce){.camp *{animation:none;transition:none}}
 .camp button.recruit{pointer-events:auto;width:8.6%}
 .recruit:before{border:1px solid #ffdc7fbd;box-shadow:0 0 .9cqw #ffe27f96,inset 0 0 .74cqw #ffdb64ad}
@@ -112,9 +113,9 @@ dialog.ruins-dialog{width:min(360px,calc(100vw - 32px));font-size:clamp(14px,1.1
 .camp button.quest-action{padding:.75em 1.05em;min-height:44px;color:#ffdc95;text-align:left}
 .quest-action>span{display:grid;gap:.22em}
 .quest-action svg{width:1.15em;height:1.15em;flex:none}
-dialog.south-dialog{inset:auto auto 7vh max(16px,5vw);width:min(590px,58vw)}
-dialog.south-dialog::backdrop{background:#09081025}
+dialog.south-dialog{inset:auto auto 7vh max(16px,5vw);width:min(500px,76vw)}
+dialog.south-dialog::backdrop{background:#09081020}
 @media(max-width:780px){
-  dialog.south-dialog{inset:auto auto 22vh 4vw;width:92vw}
+  dialog.south-dialog{inset:auto 16px 22vh;width:min(500px,calc(100vw - 32px))}
   .quest-notes{max-width:70cqw}
 }

@@ -71,3 +71,13 @@ partie de ce premier passage jouable.
 - La profondeur des cartes peintes se lit mieux en déplacement : mobilier et pilier du Hall au premier plan, reflets froids sous l’arcade du Palier, feu et brume au Camp, rayon et jambages au Temple. Les calques lumineux ne dérivent pas en vue d’ensemble ou en mouvement réduit. Ni les chemins ni les interactions ne changent.
 - En vue d’ensemble uniquement, les personnages et les habitants s’affinent vers le fond et reprennent une taille stable en suivi. Leurs pieds restent au même endroit et les décors continuent de masquer les silhouettes qui passent derrière.
 - Le départ au Camp des fouilles se fait à l’aube. La lumière froide du ciel laisse place à des lueurs rosées sur la crête et près des ruines ; le feu de camp reste visible, sans changement de parcours.
+
+### Camp des fouilles : un décor plus fluide
+
+- Les tentes, les mâts et le mobilier restent ancrés au sol : ils ne s’étirent plus quand le Porteur se déplace. La forêt et les branches au premier plan conservent leur parallaxe, y compris en vue d’ensemble.
+- Les teintes fixes du décor sont préparées dans les textures, sans filtre à recalculer en jeu. Le feu et les halos restent animés. La toile ne s’éclaircit pour laisser voir le Porteur que lorsqu’il se trouve à proximité et derrière elle.
+- Les 16 couches et les 187 éléments indépendants sont conservés, ainsi que les passages devant ou derrière le décor, les collisions et les interactions.
+
+- Les ombres du mobilier sont regroupées sur une seule image mise en cache. En suivi, le jeu ne dessine pas les objets fixes suffisamment loin du cadre ; ils réapparaissent avant d’entrer à l’écran. Le voile atmosphérique conserve son aspect et ses mouvements, mais son mélange avec le décor ne couvre plus toute la carte.
+
+- Les fenêtres de discussion du Camp et du Temple prennent moins de place et laissent davantage voir le décor. Le texte reste lisible et les longues répliques gardent leur découpage en trois lignes par page. Les dialogues de combat ne changent pas.

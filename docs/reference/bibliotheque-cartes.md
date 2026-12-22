@@ -20,7 +20,7 @@ Depuis `apps/game-client`, lancer `npm run dev` et ouvrir **/map-library.html** 
 2. Choisir la pièce dans la liste. La ligne jaune est son seuil de superposition. Vérifier le sens de marche dans les deux directions. L’affichage « devant » ou « derrière » compare les profondeurs, même lorsque les deux silhouettes sont éloignées horizontalement.
 3. Si le personnage apparaît devant trop tôt, augmenter **Décalage**. S’il reste caché trop longtemps, diminuer cette valeur. Le champ modifie uniquement le rendu local. **Rétablir** revient à la définition de cette pièce. Fermer F8 suspend les essais, recharger les efface.
 4. Reporter la valeur retenue dans le fichier de placement. Pour la tente basse, les pieds du décor sont à 741 et le décalage vaut −60. Le seuil est donc 681. Essayer −32 déplace le seuil à 709. Les coordonnées restent inchangées. Corriger la partie en cause, par exemple `west/flap` pour le pan droit. Pour avancer toute la structure, préférer `depthShift` afin de conserver les écarts internes.
-5. Si le Porteur **traverse** le pied d’un meuble, modifier son empreinte. Si la toile ou un accessoire glisse au mouvement, vérifier `pivot`, `relief` et les marges de découpe des pièces solidaires. Une erreur de perspective ne se corrige pas avec le seuil.
+5. Si le Porteur **traverse** le pied d’un meuble, modifier son empreinte. Si la toile ou un accessoire glisse au mouvement, vérifier qu’aucun `drift` n’a été appliqué à une pièce ancrée et vérifier les marges des découpes solidaires. Une erreur de perspective ne se corrige pas avec le seuil.
 
 ### Exemple pour une autre salle
 
@@ -44,7 +44,7 @@ export const pieces: Piece[] = [
 ```
 
 - `x,y` indiquent le milieu du bord inférieur du cadre transparent. L’axe Y augmente vers le joueur. Le tri se fait au dixième d’unité. À égalité, l’acteur est devant. Réserver `front` et `back` aux plans inconditionnels.
-- `pivot` est le décalage vertical de l’ancre de projection. `relief: 0` fixe la pièce au sol. `drift` déplace un plan flottant comme une branche proche. `fabric` atténue localement la surface devant le Porteur.
+- `pivot` décale verticalement l’ancre des ombres et d’une éventuelle projection. Les éléments au sol sont rigides par défaut. Réserver `drift` aux plans flottants (branches, feuillages proches) et ne pas utiliser `relief` sur les structures ancrées du Camp. `fabric` révèle localement le Porteur uniquement derrière une toile proche.
 - `ellipse` contient le centre local et les deux rayons. `polygon` contient les paires de coordonnées locales. Le miroir horizontal s’applique aussi à l’empreinte. Une pièce sans empreinte est purement visuelle.
 - `edits` modifie une copie avant mise à l’échelle. `depthShift` s’ajoute après la mise à l’échelle. Modifier la définition dans `assemblies.ts` seulement pour une correction voulue sur toutes ses utilisations.
 
@@ -53,9 +53,13 @@ export const pieces: Piece[] = [
 1. Choisir la lumière du lieu selon le [Gothique des Veilles](gothique-des-veilles.md). Composer en vue entière, à angle oblique fixe. Préserver le grain du papier dans les demi-teintes, les ombres indigo et les reflets chauds localisés. Garder le pixel art des personnages net.
 2. Peindre le sol dégagé et le fond avec une marge de mouvement. Compléter les surfaces cachées derrière les objets mobiles. Détacher par exemple les jambages avant et arrière, les vantaux, les ferrures mobiles et le halo. Garder la même origine sur les pièces jointives. Enregistrer chaque nouvelle découpe en WebP transparent dans `art/`, puis sa clé dans `textures.ts`.
 3. Reprendre les 16 groupes du Camp comme guide de découpage. Forêt et sol forment les fonds. Ruines, rochers, sous-bois, intérieurs, mâts, toiles, haubans, bagages, fouilles, foyer, lanternes et premier plan contiennent les objets. Ombres et lumières viennent du rendu. Adapter les motifs au lieu. Le nombre de groupes ne fixe pas le nombre de profondeurs.
-4. Pour une carte Vue, suivre [CampScene](../../apps/game-client/src/features/camp/CampScene.vue). Le cadre de référence utilise `container-type:inline-size`. Le monde reçoit `viewVariables`, le décor et les acteurs restent frères. Passer les fonds propres à la salle et utiliser `actorOrder` pour chaque personnage. Le sol, la visée du clic et le masque restent dans le même repère. La projection CSS est une approximation affine du prototype 3D. Pour une scène Three.js, réutiliser les données de placement et adapter le tri aux unités de la scène.
+4. Pour une carte Vue, suivre [CampScene](../../apps/game-client/src/features/camp/CampScene.vue). Le cadre de référence utilise `container-type:inline-size`. Le décor et les acteurs restent frères. `viewVariables` reste local aux plans qui bougent. Passer les fonds propres à la salle et utiliser `actorOrder` pour chaque personnage. Le sol, la visée du clic et le masque restent dans le même repère. La projection CSS est une approximation affine du prototype 3D. Pour une scène Three.js, réutiliser les données de placement et adapter le tri aux unités de la scène.
 5. Pour une marche locale, exclure les empreintes avec `blocks` lors de la construction du masque, comme dans [camp.ts](../../apps/game-client/src/features/camp/camp.ts). Recalculer ce masque si le placement change pendant le jeu. Pour une carte serveur, vérifier les obstacles auprès de la définition autoritaire.
 6. Tester la vue entière, le suivi, le mouvement réduit, le retour arrière, les passages devant et derrière, les extrémités du cadrage et les points d’approche des PNJ. Une porte animée doit conserver son seuil. Contrôler le coût en mouvement sur le matériel cible.
+
+## Teintes fixes
+
+Le jeu utilise des variantes prêtes à afficher pour les couleurs fixes. Les originaux restent dans `art/` pour la galerie et la création de nouvelles cartes. Pour ajouter une variante, renseigner `painted-tones.json` puis exécuter `python scripts/dev/bake-painted-map-tones.py` depuis la racine (Pillow requis). Les variantes conservent les dimensions et le canal alpha. Les sources lumineuses animées restent séparées. Le client regroupe les ombres fixes dans une seule image d’arrière-plan ; leur placement se déduit des objets. En vue suivie, il ne dessine pas les objets fixes qui se trouvent au-delà du cadre et de sa marge. Les plans dérivants et les objets qui émettent de la lumière restent affichés pour ne pas couper leurs effets au bord.
 
 ## Recette du Camp
 
