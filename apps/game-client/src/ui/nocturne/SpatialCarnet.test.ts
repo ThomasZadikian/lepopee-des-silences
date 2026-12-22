@@ -79,6 +79,13 @@ async function render(info = fixture(), mood?: PalaceView) {
   return { wrapper, store: useRunStore(pinia), info, open: (tab: string, heroId?: string) =>
     (wrapper.vm as { open(tab: string, heroId?: string): void }).open(tab, heroId) };
 }
+// Wait for the lazy chapter and its initial Vue updates, not a polling deadline.
+async function loadChapter() {
+  await nextTick();
+  await vi.dynamicImportSettled();
+  await flushPromises();
+}
+
 function button(wrapper: VueWrapper, name: string) {
   const found = wrapper.findAll('button').find(element => element.text() === name);
   if (!found) throw new Error('Missing button: ' + name);
@@ -155,9 +162,11 @@ describe('Carnet pendant l’exploration libre', () => {
     const accepted = { ...info.run, revision: 3, party: { members: [info.party[0]!, equipped] } };
     remote.equipment.mockRejectedValueOnce(new Error('La tenue a changé, réessaie.')).mockResolvedValueOnce({ run: accepted });
     open('equipment');
-    await vi.waitFor(() => expect(wrapper.find('[data-equipment-slot=Hand]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-equipment-slot=Hand]').exists()).toBe(true);
     await button(wrapper, 'Mina').trigger('click');
-    await vi.waitFor(() => expect(wrapper.find('[data-equipment-slot=Hand]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-equipment-slot=Hand]').exists()).toBe(true);
     await wrapper.get('[data-equipment-slot="Hand"]').trigger('click');
     await wrapper.get('select').setValue(glove.id);
     await wrapper.get('.run-equipment__form').trigger('submit');
@@ -189,7 +198,8 @@ describe('Carnet pendant l’exploration libre', () => {
     const accepted = { ...info.run, revision: 2, party: { members: [info.party[0]!, { ...info.party[1]!, talentKeys: [talentKey] }] } };
     remote.talents.mockResolvedValue({ run: accepted });
     open('talents', 'mina');
-    await vi.waitFor(() => expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true);
     await wrapper.get('[data-talent-star="mina.starter"]').trigger('click');
     await wrapper.get('[data-talent-equip]').trigger('click');
     expect(wrapper.get('[data-talent-star="mina.starter"]').attributes('data-state')).toBe('draft');
@@ -245,7 +255,8 @@ describe('Carnet pendant l’exploration libre', () => {
       const tabs = wrapper.get('[aria-label="Constellation"]').findAll('button');
       await tabs.find(tab => tab.text().startsWith(label))!.trigger('click');
     };
-    await vi.waitFor(() => expect(wrapper.find('[data-talent-innate]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-talent-innate]').exists()).toBe(true);
     await wrapper.get('[data-talent-innate]').trigger('click');
     expect(detail().text()).toContain('Talent inné · Toujours actif');
     expect(detail().find('[data-talent-equip]').exists()).toBe(false);
@@ -301,7 +312,8 @@ describe('Carnet pendant l’exploration libre', () => {
     }]);
     const { wrapper, open } = await render(fixture({ party: { members: [mina] } }));
     open('talents', mina.id);
-    await vi.waitFor(() => expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true);
     const first = wrapper.get('[data-talent-star="mina.starter"]');
     const second = wrapper.get('[data-talent-star="mina.second"]');
     (first.element as HTMLButtonElement).focus();
@@ -328,7 +340,8 @@ describe('Carnet pendant l’exploration libre', () => {
       ...info.run, party: { members: [info.party[0]!, { ...info.party[1]!, talentKeys: ['mina.starter'] }] },
     } });
     open('talents', 'mina');
-    await vi.waitFor(() => expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true));
+    await loadChapter();
+    expect(wrapper.find('[data-talent-star="mina.starter"]').exists()).toBe(true);
     await wrapper.get('[data-talent-star="mina.starter"]').trigger('click');
     await wrapper.get('[data-talent-equip]').trigger('click');
     await wrapper.get('form').trigger('submit');

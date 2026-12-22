@@ -46,7 +46,10 @@ public sealed class EfSpatialRunHallStoreTests(GameEnginePostgresFixture fixture
         using var reload = fixture.CreateContext(connectionString);
         (await reload.Runs.AsNoTracking().SingleAsync()).Revision.Should().Be(1);
         var reopened = await new EfSpatialRunHallStore(reload).For(scope).ReadAsync(scope.OwnerId, default);
-        reopened.Should().BeEquivalentTo(updated);
+        reopened.Should().BeEquivalentTo(updated with
+        {
+            Patrol = SpatialPatrol.Begin(run.Seed, scope.RoomId, landing: false),
+        }, "a legacy snapshot without a patrol is hydrated on read");
     }
 
     [Fact]
@@ -96,7 +99,10 @@ public sealed class EfSpatialRunHallStoreTests(GameEnginePostgresFixture fixture
             (await unavailable.TrySaveAsync(WithMovement(unauthorized, new(5, 6)), 0, default))
                 .Should().BeFalse();
         }
-        (await store.ReadAsync(scope.OwnerId, default)).Should().BeEquivalentTo(initial);
+        (await store.ReadAsync(scope.OwnerId, default)).Should().BeEquivalentTo(initial with
+        {
+            Patrol = SpatialPatrol.Begin(spatial.Seed, scope.RoomId, landing: false),
+        });
     }
 
     [Fact]
@@ -112,7 +118,10 @@ public sealed class EfSpatialRunHallStoreTests(GameEnginePostgresFixture fixture
         using var rightContext = fixture.CreateContext(connectionString);
         var left = new EfSpatialRunHallStore(leftContext).For(scope);
         var right = new EfSpatialRunHallStore(rightContext).For(scope);
-        var initial = Session(scope);
+        var initial = Session(scope) with
+        {
+            Patrol = SpatialPatrol.Begin(run.Seed, scope.RoomId, landing: false) with { Distance = 12 },
+        };
         var initialCompetitor = initial with { StableCell = new(7, 7) };
         var created = await Task.WhenAll(left.TryCreateAsync(initial, default),
             right.TryCreateAsync(initialCompetitor, default));

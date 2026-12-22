@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPinia } from 'pinia';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 
 import ThresholdPage from './ThresholdPage.vue';
@@ -53,6 +54,11 @@ vi.mock('../features/runs/stores/runStore', () => ({
   useRunStore: () => runStore,
 }));
 
+// The real explorer notebook reads the profile from Pinia, as it does in the app.
+function mountThreshold(attachTo?: HTMLElement) {
+  return mount(ThresholdPage, { attachTo, global: { plugins: [createPinia()] } });
+}
+
 async function crossCamp(view: VueWrapper) {
   await view.findAll('.threshold-link')[1].trigger('click');
   await vi.waitFor(() => expect(view.find('[data-cross]').exists()).toBe(true));
@@ -86,7 +92,7 @@ describe('ThresholdPage tactical-only flow', () => {
   });
 
   it('opens on the Nocturne title and enters the current run through Découvrir Le Palais', async () => {
-    const view = mount(ThresholdPage, { attachTo: document.body });
+    const view = mountThreshold(document.body);
     expect(view.get('h1').text()).toBe('Le tome des silences - Infinite way');
     expect(view.get<HTMLButtonElement>('[data-mode-infinity]').element.disabled).toBe(true);
     expect(view.text()).toContain('En construction');
@@ -111,7 +117,7 @@ describe('ThresholdPage tactical-only flow', () => {
 
   it('shows suspension without loading, restarting or abandoning a traversal', async () => {
     getAvailability.mockResolvedValue({ enabled: false, message: 'Traversées suspendues.' });
-    const view = mount(ThresholdPage);
+    const view = mountThreshold();
     await flushPromises();
     await view.get('[data-mode-discover]').trigger('click');
     expect(view.get('[role="status"]').text()).toContain('Traversées suspendues.');
@@ -131,7 +137,7 @@ describe('ThresholdPage tactical-only flow', () => {
     runStore.loadRun.mockImplementationOnce(async () => {
       runStore.currentRun = { id: 'run-spatial', explorationMode: 'spatial' };
     });
-    const page = mount(ThresholdPage, { attachTo: document.body });
+    const page = mountThreshold(document.body);
     try {
       await flushPromises();
       await page.get('[data-mode-discover]').trigger('click');
@@ -149,7 +155,7 @@ describe('ThresholdPage tactical-only flow', () => {
     runStore.loadRun.mockImplementationOnce(async () => {
       runStore.currentRun = { id: 'run-palier', explorationMode: 'spatial', currentRoom: { catalogRoomKey: 'room.palier' } };
     });
-    const page = mount(ThresholdPage);
+    const page = mountThreshold();
     try {
       await flushPromises();
       await page.get('[data-mode-discover]').trigger('click');
@@ -162,7 +168,7 @@ describe('ThresholdPage tactical-only flow', () => {
 
   it('shows the title without looking up a run until an incarnation has been chosen', async () => {
     clearSelectedCharacter();
-    const view = mount(ThresholdPage);
+    const view = mountThreshold();
     await flushPromises();
 
     expect(view.get('h1').text()).toBe('Le tome des silences - Infinite way');
@@ -177,7 +183,7 @@ describe('ThresholdPage tactical-only flow', () => {
 
   it('reopens discovery after selection and clears the continuation on return', async () => {
     route.query = { decouvrir: '1' };
-    const view = mount(ThresholdPage);
+    const view = mountThreshold();
     await flushPromises();
     expect(view.find('[data-mode-back]').exists()).toBe(true);
     expect(runStore.loadResumableRun).toHaveBeenCalledTimes(1);
@@ -188,7 +194,7 @@ describe('ThresholdPage tactical-only flow', () => {
   });
 
   it('lets the user return to the account character list', async () => {
-    const wrapper = mount(ThresholdPage, { attachTo: document.body });
+    const wrapper = mountThreshold(document.body);
 
     await wrapper.get('.threshold-character-switch').trigger('click');
 
@@ -205,7 +211,7 @@ describe('ThresholdPage tactical-only flow', () => {
     runStore.loadRun.mockImplementationOnce(async () => {
       runStore.currentRun = { id: 'run-recovered' };
     });
-    const wrapper = mount(ThresholdPage, { attachTo: document.body });
+    const wrapper = mountThreshold(document.body);
 
     await flushPromises();
     await wrapper.get('[data-mode-discover]').trigger('click');
@@ -221,7 +227,7 @@ describe('ThresholdPage tactical-only flow', () => {
 
   it.each([false, true])('opens the temple without starting or abandoning a run (saved run: %s)', async (savedRun) => {
     if (savedRun) runStore.resumableRun = { id: 'existing', seed: 'A', currentRoomNumber: 1, status: 'Active' };
-    const view = mount(ThresholdPage, { attachTo: document.body });
+    const view = mountThreshold(document.body);
     try {
       await flushPromises();
       await view.get('[data-mode-discover]').trigger('click');
