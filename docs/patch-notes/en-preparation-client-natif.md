@@ -86,3 +86,5 @@
 
 ### Prologue · présentation native sans film embarqué
 - Vérification du parcours réel depuis l’écran titre : la clairière, le duel, le retour et l’accueil du Camp sont des scènes Godot, pas des vidéos. Le chemin de l’atlas d’exploration du Porteur est partagé par les scènes. La vérification native échoue sur une vidéo précalculée dans les ressources actives, un lecteur vidéo dans les scènes du prologue, ou un atlas/décor d’introduction différent des ressources communes. Les cinq vidéos historiques du Palais restent des références de production hors de l’exécutable et ne sont pas réintroduites.
+
+- Introduction : une seule herbe médicinale violette apparaît au sol. Retrait de la copie flottante qui la dédoublait et des deux placements inutilisés ; le point d’exclamation, la cueillette, la notification et le soin de 20 PV sont conservés. Les herbes récupérables du Camp restent inchangées.

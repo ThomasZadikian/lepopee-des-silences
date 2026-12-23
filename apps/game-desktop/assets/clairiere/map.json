@@ -529,22 +529,6 @@
       "texture": "res://assets/clairiere/champignons.webp"
     },
     {
-      "id": "medicinale-blanche-32",
-      "art": "medicinale-blanche",
-      "layer": "medicinales",
-      "x": 300,
-      "y": 515,
-      "w": 90,
-      "h": 72.81,
-      "key": 5150,
-      "foot": 515,
-      "drift": 0,
-      "relief": 0,
-      "pivot": 0,
-      "flip": false,
-      "texture": "res://assets/clairiere/medicinale-blanche.webp"
-    },
-    {
       "id": "medicinale-violette-33",
       "art": "medicinale-violette",
       "layer": "medicinales",
@@ -559,22 +543,6 @@
       "pivot": 0,
       "flip": false,
       "texture": "res://assets/clairiere/medicinale-violette.webp"
-    },
-    {
-      "id": "medicinale-jaune-34",
-      "art": "medicinale-jaune",
-      "layer": "medicinales",
-      "x": 1380,
-      "y": 575,
-      "w": 94,
-      "h": 67.64,
-      "key": 5750,
-      "foot": 575,
-      "drift": 0,
-      "relief": 0,
-      "pivot": 0,
-      "flip": false,
-      "texture": "res://assets/clairiere/medicinale-jaune.webp"
     },
     {
       "id": "rocher-bas-35",

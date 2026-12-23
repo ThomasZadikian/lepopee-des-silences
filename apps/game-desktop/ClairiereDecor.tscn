@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=22 format=3]
 [ext_resource type="Texture2D" path="res://assets/clairiere/sous-bois.webp" id="1"]
 [ext_resource type="Texture2D" path="res://assets/clairiere/buisson-ombre.webp" id="2"]
 [ext_resource type="Texture2D" path="res://assets/clairiere/fougere.webp" id="3"]
@@ -17,9 +17,7 @@
 [ext_resource type="Texture2D" path="res://assets/clairiere/fougere-doree.webp" id="16"]
 [ext_resource type="Texture2D" path="res://assets/clairiere/champignons.webp" id="17"]
 [ext_resource type="Texture2D" path="res://assets/clairiere/fleurs-sauvages.webp" id="18"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/medicinale-blanche.webp" id="19"]
 [ext_resource type="Texture2D" path="res://assets/clairiere/medicinale-violette.webp" id="20"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/medicinale-jaune.webp" id="21"]
 
 [ext_resource type="Texture2D" path="res://assets/clairiere/arbre-ouest.webp" id="31"]
 [ext_resource type="Texture2D" path="res://assets/clairiere/arbre-est.webp" id="32"]
@@ -320,14 +318,6 @@ metadata/foot_y = 738
 metadata/parallax = 0
 
 [node name="medicinales" type="Node2D" parent="."]
-[node name="medicinale-blanche-32" type="Sprite2D" parent="medicinales"]
-centered = false
-position = Vector2(255, 442.19)
-scale = Vector2(0.31250000, 0.31248927)
-z_index = 515
-texture = ExtResource("19")
-metadata/foot_y = 515
-metadata/parallax = 0
 [node name="medicinale-violette-33" type="Sprite2D" parent="medicinales"]
 centered = false
 position = Vector2(847, 316.39)
@@ -336,15 +326,6 @@ z_index = 388
 texture = ExtResource("20")
 metadata/foot_y = 388
 metadata/parallax = 0
-[node name="medicinale-jaune-34" type="Sprite2D" parent="medicinales"]
-centered = false
-position = Vector2(1333, 507.36)
-scale = Vector2(0.31756757, 0.31755869)
-z_index = 575
-texture = ExtResource("21")
-metadata/foot_y = 575
-metadata/parallax = 0
-
 [node name="rochers-avant" type="Node2D" parent="."]
 [node name="rocher-bas-35" type="Sprite2D" parent="rochers-avant"]
 centered = false

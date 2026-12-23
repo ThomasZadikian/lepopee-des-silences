@@ -367,6 +367,8 @@ public partial class ClearingIntro : Node2D
         PrologueVisualChecks.VerifyLive(this,"clearing",hero,world);
         ExplorationCharsets.Verify();
         int count=0;CombatRequested+=()=>count++;
+        if(world.GetNode<Node2D>("medicinales").GetChildCount()!=1)
+            throw new Exception("La clairière ne doit contenir qu’une seule herbe médicinale, celle qui sera récoltée.");
         if(herb.Visible||wolf.Visible)throw new Exception("Le loup et l'herbe doivent commencer cachés.");
         var steps=new HashSet<int>();
         bool warningSeen=false, crouchSeen=false;
@@ -380,6 +382,9 @@ public partial class ClearingIntro : Node2D
         for(int i=0;i<2000&&!handoff;i++)
         {
             Tick(.05f);Layout(.05f);
+            if(beat<Beat.RevealHerb&&herb.Visible||beat>=Beat.RevealHerb&&!herb.Visible||
+                collected&&herb.Texture!=cutStalks||!collected&&herb.Texture!=herbIcon)
+                throw new Exception("La plante unique doit apparaître, puis être remplacée par ses tiges coupées lors du ramassage.");
             var edge = world.Position + mapSize * world.Scale;
             if (world.Position.X > .01f || world.Position.Y > .01f ||
                 edge.X < mapSize.X - .01f || edge.Y < mapSize.Y - .01f)
@@ -448,22 +453,15 @@ public partial class ClearingIntro : Node2D
     {
         public override void _Draw()
         {
-            if(scene.beat is Beat.RevealHerb or Beat.Notice or Beat.ApproachHerb)
+            // The revealed plant is the actual world sprite, not a second
+            // floating copy. Only the Porteur's reaction is drawn over it.
+            if(scene.beat==Beat.Notice)
             {
                 var pos=scene.world.ToGlobal(scene.heroFoot);
                 var ink=new Color(.065f,.045f,.11f,.88f);
-                if(scene.beat==Beat.Notice)
-                {
-                    var mark=pos+new Vector2(30,-112)*scene.world.Scale;
-                    DrawStringOutline(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,5,ink);
-                    DrawString(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,NativeUi.Gold);
-                }
-                // Place the floating silhouette against the dark ground, clear of the white flowers.
-                float pulse=scene.reducedMotion?0:2*Mathf.Sin(scene.atmosphereTime*2.2f);
-                var center=scene.world.ToGlobal(new Vector2(817,324))-new Vector2(0,pulse);
-                var icon=new Rect2(center-new Vector2(32,27),new Vector2(64,54));
-                DrawTextureRect(scene.herbIcon,new Rect2(icon.Position+new Vector2(2,3),icon.Size),false,ink);
-                DrawTextureRect(scene.herbIcon,icon,false,new Color(1.6f,1.38f,1.65f));
+                var mark=pos+new Vector2(30,-112)*scene.world.Scale;
+                DrawStringOutline(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,5,ink);
+                DrawString(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,NativeUi.Gold);
             }
             if(scene.collected && scene.beat is Beat.Pick or Beat.InspectPicked or Beat.PickLine)
             {
