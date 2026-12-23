@@ -21,6 +21,8 @@ public partial class MainMenu : Control
                     throw new InvalidOperationException("Écran titre incomplet");
                 Discovery();
                 if(!choices.GetChildren().OfType<Button>().Select(b=>b.Text).SequenceEqual(discoveryLabels)) throw new InvalidOperationException("Entrées du Scénario");
+                PrologueVisualChecks.VerifyRuntimeAssets();
+                PrologueVisualChecks.VerifyLive(this,"title");
                 NativePrologueSave.Smoke();
                 GD.Print("TITLE_SMOKE_OK");GetTree().Quit();
             }
@@ -30,6 +32,8 @@ public partial class MainMenu : Control
         if (args.Contains("--desktop-flow-smoke"))
         {
             Build();
+            PrologueVisualChecks.VerifyRuntimeAssets();
+            PrologueVisualChecks.VerifyLive(this,"title");
             ((Button)choices.GetChild(0)).EmitSignal(Button.SignalName.Pressed);
             ((Button)choices.GetChild(0)).EmitSignal(Button.SignalName.Pressed);
             var input = choices.GetChildren().OfType<LineEdit>().Single();

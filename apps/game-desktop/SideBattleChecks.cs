@@ -24,6 +24,7 @@ public partial class SideBattle
 
     private void Verify()
     {
+        if(IsClearing)PrologueVisualChecks.VerifyLive(this,"duel");
         BattleScreen.Verify();
         CheckLayout(["porteur", "training-fist"], 1, [new(542.307f, 510.981f, 149.181f, 127.947f), new(1055.332f, 487.375f, 92.454f, 104.525f)]);
         CheckLayout(["porteur", "mina", "mane-canon", "thomas", "veilleur-tapis", "porteur-plateau", "sentinelle-seuil"], 4,

@@ -92,7 +92,7 @@ public partial class ClearingIntro : Node2D
             heroPortrait=GD.Load<Texture2D>("res://assets/porteur-neutral.webp");
             wolfPortrait=Tex("loup-portrait");
             hero=new Sprite2D { Centered=false, Texture=new AtlasTexture {
-                Atlas=GD.Load<Texture2D>("res://assets/porteur-walk.png"), Region=new Rect2(0,0,128,128) }};
+                Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")), Region=new Rect2(0,0,128,128) }};
             wolf=new Sprite2D { Centered=false,Texture=wolfRest,Visible=false };
             ExplorationCharsets.Configure(hero);ExplorationCharsets.Configure(wolf);
             characterLight=new(Tex("sous-bois"));
@@ -364,6 +364,7 @@ public partial class ClearingIntro : Node2D
     }
     void Verify()
     {
+        PrologueVisualChecks.VerifyLive(this,"clearing",hero,world);
         ExplorationCharsets.Verify();
         int count=0;CombatRequested+=()=>count++;
         if(herb.Visible||wolf.Visible)throw new Exception("Le loup et l'herbe doivent commencer cachés.");

@@ -6,6 +6,7 @@ using Godot;
 internal static class ExplorationCharsets
 {
     internal static readonly string[] HeroKeys=["porteur","mina","thomas","mane"];
+    internal static string WalkPath(string id)=>"res://assets/"+id+"-walk.png";
     internal const int Cell=128, FootX=64, FootY=114;
     internal const float DistancePerPose=3.75f; // 60 represented units per cycle, 16 sample slots.
     internal static int Frame(float stride,bool moving)=>moving?(int)(Math.Max(0,stride)/DistancePerPose)%16+1:0;
@@ -44,7 +45,7 @@ internal static class ExplorationCharsets
     internal static int SideHeight(string hero)
     {
         if(ProfileHeights.TryGetValue(hero,out int h))return h;
-        using var img=GD.Load<Texture2D>($"res://assets/{hero}-walk.png").GetImage();
+        using var img=GD.Load<Texture2D>(WalkPath(hero)).GetImage();
         if(img.IsCompressed())img.Decompress();img.Convert(Image.Format.Rgba8);
         var b=Coverage(img.GetData(),img.GetWidth(),0,2*Cell,Cell,Cell);
         return ProfileHeights[hero]=Math.Max(1,b.Bottom-b.Top);
@@ -53,7 +54,7 @@ internal static class ExplorationCharsets
     {
         foreach(string id in HeroKeys)
         {
-            var tex=GD.Load<Texture2D>($"res://assets/{id}-walk.png");
+            var tex=GD.Load<Texture2D>(WalkPath(id));
             if(tex.GetSize()!=new Vector2I(2176,640))throw new Exception("Planche exploration invalide : "+id);
             using var image=tex.GetImage();if(image.IsCompressed())image.Decompress();image.Convert(Image.Format.Rgba8);var bytes=image.GetData();
             int min=200,max=0;

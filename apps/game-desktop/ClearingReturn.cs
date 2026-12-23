@@ -180,6 +180,7 @@ public partial class ClearingIntro
 
     void VerifyReturn()
     {
+        PrologueVisualChecks.VerifyLive(this,"return",hero,world);
         if(heroFoot!=finalStop||wolfVisible||!herb.Visible||herb.Texture!=cutStalks)
             throw new Exception("Retour au lieu du duel ou état des objets incorrect.");
         for(int i=0;i<30&&beat==Beat.ReturnFade;i++){Tick(.05f);Layout(.05f);}

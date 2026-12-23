@@ -14,6 +14,14 @@ Depuis `apps/game-desktop`, après import des ressources et compilation avec God
 | `godot -- --camp-arrival-preview` | Charge le Camp à l’entrée ouest avec la présentation et le dialogue réels, sans sauvegarde |
 | `godot --headless -- --clearing-intro-smoke` | Contrôle du scénario, des huit poses et du chargement réel du duel jusqu’à sa résolution |
 
+## Principe : mise en scène dans le moteur, sans vidéo embarquée
+
+Le prologue actif est entièrement joué dans Godot : l’écran titre présente une peinture et une piste musicale, le fondu ouvre la vraie Clairière, `ClearingIntro` chorégraphie les personnages sur `ClairiereDecor.tscn`, puis le même décor accueille le retour après le duel SideBattle. Le plan d’arrivée et le dialogue d’Anselme utilisent le Camp jouable. Le Porteur utilise le même atlas d’exploration dans ces scènes, via `ExplorationCharsets.WalkPath`. Les caméras, déplacements, dialogues et effets s’exécutent à partir des ressources du jeu, et non de séquences vidéo figées.
+
+Les captures destinées à la validation artistique ne sont pas des assets du client. Les anciennes vidéos du Palais conservées sous `packages/palace-content/art-source` sont des références de production hors du projet Godot et de son export ; elles ne sont pas raccordées au prologue. Ne pas les déplacer dans les ressources du client.
+
+Les tests `title-smoke`, `clearing-intro-smoke` et `desktop-flow-smoke` contrôlent l’absence de vidéo dans les assets actifs et de lecteur vidéo dans les scènes instanciées, ainsi que l’utilisation de l’atlas commun du Porteur et du décor partagé de la Clairière. Les nouveaux plans narratifs doivent privilégier la même méthode, sans refaire de film lorsque les éléments du jeu évoluent.
+
 ## Combat de la clairière
 
 La nouvelle traversée du Scénario ouvre cette carte après la saisie du prénom. Le fondu suivant le bond passe par `BattleScreen.OpenClearingTutorial` et charge l’unique scène `SideBattle.tscn` avec l’herbe réellement récoltée. Le raccourci direct passe par la même scène. Le duel tutoriel est une rencontre temporaire scénarisée, sans récompense de campagne. Les reprises Camp/Temple existantes ne repassent pas par ce duel.

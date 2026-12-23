@@ -162,6 +162,7 @@ public partial class Camp : Node2D
         if(NativePrologueSave.IsVerification)
         {
             VerifyArrivalTutorial();
+            PrologueVisualChecks.VerifyLive(this,"camp",player.Art.Sprite);
             GetTree().Root.SetMeta("clearing_arrival_verified",true);
             GD.Print("CAMP_WEST_ARRIVAL_OK : entrée ouest gardée par Anselme, recrutement et chemin vers Basile intacts.");
         }
@@ -238,7 +239,7 @@ public partial class Camp : Node2D
         return ImageTexture.CreateFromImage(im);
     }
     Actor Hero(string id,string site,Vector2 point,int r,bool mirror){
-        var tx=Tex("res://assets/"+id+"-walk.png");
+        var tx=Tex(ExplorationCharsets.WalkPath(id));
         var sprite=ImageSprite(new AtlasTexture{Atlas=tx,Region=new Rect2(0,128*r,128,128)},point,Vector2.One);
         ExplorationCharsets.Configure(sprite);
         return new(id,site,Register(sprite,Order(point.Y)),point,r,mirror,true,extent.X*.09f);
