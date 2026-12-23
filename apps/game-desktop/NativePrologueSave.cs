@@ -3,7 +3,7 @@ using System.Text.Json;
 internal static class NativePrologueSave
 {
     internal sealed record Snapshot(int Version, string Scene, string? Name, float X, float Y,
-        bool Follow, int Phase, bool Observed = false, bool Open = false, bool Completed = false);
+        bool Follow, int Phase, bool Observed = false, bool Open = false, bool Completed = false, int CampArrival = 0);
     internal const int Version = 1;
     const int MaxBytes = 8192;
     internal static string Path => Godot.ProjectSettings.GlobalizePath("user://prologue-v1.json");
@@ -13,8 +13,9 @@ internal static class NativePrologueSave
         && float.IsFinite(snapshot.X) && float.IsFinite(snapshot.Y)
         && (snapshot.Scene switch
         {
-            "camp" => !snapshot.Observed && !snapshot.Open && !snapshot.Completed,
-            "temple" => snapshot.Phase == 4 && (!snapshot.Open || snapshot.Observed)
+            "camp" => !snapshot.Observed && !snapshot.Open && !snapshot.Completed
+                && snapshot.CampArrival is >= 0 and <= 2 && (snapshot.CampArrival != 1 || snapshot.Phase == 0),
+            "temple" => snapshot.CampArrival == 0 && snapshot.Phase == 4 && (!snapshot.Open || snapshot.Observed)
                 && (!snapshot.Completed || snapshot.Open),
             _ => false
         });
@@ -71,6 +72,13 @@ internal static class NativePrologueSave
                 || Write(temple with { Observed = false }, path) || Read(path) != camp
                 || !Write(temple, path) || Read(path) != temple)
                 throw new InvalidOperationException("Cycle de sauvegarde du prologue incorrect.");
+            var pending=camp with { Phase=0, CampArrival=1 };
+            var briefed=pending with { CampArrival=2 };
+            if(!Write(pending,path)||Read(path)!=pending||Write(pending with { Phase=1 },path)||
+                !Write(briefed,path)||Read(path)!=briefed||Write(briefed with { CampArrival=3 },path))
+                throw new InvalidOperationException("État du tutoriel d’arrivée non sauvegardé correctement.");
+            File.WriteAllText(path, "{\"Version\":1,\"Scene\":\"camp\",\"Name\":\"Thomas\",\"X\":12,\"Y\":34,\"Follow\":true,\"Phase\":3}");
+            if(Read(path)!=camp)throw new InvalidOperationException("Les anciennes sauvegardes doivent rester compatibles.");
             File.WriteAllText(path, "{\"Version\":99}");
             if (Read(path) is not null) throw new InvalidOperationException("Version de sauvegarde inconnue acceptée.");
             Godot.GD.Print("PROLOGUE_SAVE_OK");
