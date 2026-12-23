@@ -51,9 +51,9 @@ Describe 'Native launcher and verification scripts' {
             '--title-smoke' = @('TITLE_SMOKE_OK', 'PROLOGUE_SAVE_OK')
             '--camp-smoke' = @('CAMP_SMOKE_OK', 'RUN_CHECKPOINT_OK')
             '--prologue-smoke' = @('CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK')
-            '--desktop-flow-smoke' = @('CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK', 'DESKTOP_FLOW_OK')
+            '--desktop-flow-smoke' = @('CLEARING_MOVEMENT_LESSON_OK', 'CLEARING_FREE_RETURN_OK', 'CAMP_WEST_ARRIVAL_OK', 'CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK', 'DESKTOP_FLOW_OK')
             '--palace-smoke' = @('PALACE_GEOMETRY_OK')
-            '--clearing-intro-smoke' = @('CLEARING_INTRO_SMOKE_OK','SIDE_BATTLE_REPLAY_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','CLEARING_TUTORIAL_OK','CLEARING_GUARD_ITEM_INSPECTION_OK','NATIVE_DOSSIER_ATLAS_OK','CLEARING_DOSSIER_EXPLANATIONS_OK','PERCE_NUIT_DAMAGE_HEAL_OK','CLEARING_RANK_RANGE_VICTORY_OK','CLEARING_DUEL_OK scene=SideBattle','CLEARING_RETURN_OK')
+            '--clearing-intro-smoke' = @('CLEARING_INTRO_SMOKE_OK','SIDE_BATTLE_REPLAY_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','CLEARING_TUTORIAL_OK','CLEARING_GUARD_ITEM_INSPECTION_OK','NATIVE_DOSSIER_ATLAS_OK','CLEARING_DOSSIER_EXPLANATIONS_OK','PERCE_NUIT_DAMAGE_HEAL_OK','CLEARING_RANK_RANGE_VICTORY_OK','CLEARING_DUEL_OK scene=SideBattle','CLEARING_MOVEMENT_LESSON_OK','CLEARING_FREE_RETURN_OK','CAMP_WEST_ARRIVAL_OK','CLEARING_RETURN_OK')
             '--native-campaign-smoke' = @('NATIVE_CAMPAIGN_SMOKE_OK','NATIVE_CAMPAIGN_UI_OK')
             '--training-smoke' = @('SIDE_BATTLE_PROJECTION_OK','SIDE_BATTLE_REPLAY_OK','SIDE_BATTLE_TIMING_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','SIDE_BATTLE_ATLAS_OK','HIMLIT_SCRIPT_REPLAY_OK','HIMLIT_DIALOGUE_GATE_OK','SIDE_BATTLE_RETRY_OK','NATIVE_DOSSIER_BRANCH_ATLAS_OK','INFINITE_WAY_TRAINING_SMOKE_OK')
         }
@@ -252,6 +252,11 @@ Describe 'Native launcher and verification scripts' {
         It 'requires the clearing encounter to finish after the cinematic signal' {
             $global:IwNativeLauncherTest.MissingMarker = 'CLEARING_DUEL_OK scene=SideBattle'
             { & $verifyNative -Godot $godotFixture } | Should -Throw "*clearing-intro-smoke did not produce 'CLEARING_DUEL_OK scene=SideBattle'*"
+        }
+
+        It 'requires the actual western camp arrival in the default story route' {
+            $global:IwNativeLauncherTest.MissingMarker = 'CAMP_WEST_ARRIVAL_OK'
+            { & $verifyNative -Godot $godotFixture } | Should -Throw "*desktop-flow-smoke did not produce 'CAMP_WEST_ARRIVAL_OK'*"
         }
 
         It 'requires the campaign reward to be selected through the native interface' {

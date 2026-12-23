@@ -29,6 +29,14 @@ internal static class BattleScreen
         return battle;
     }
 
+    // The scenario tutorial is an authored one-off encounter (not a fallback for
+    // a persistent Palace battle). It must receive the actually collected herb.
+    internal static void OpenClearingTutorial(SceneTree tree,Leds.GameEngine.Domain.Runs.RunItem herb)
+    {
+        ArgumentNullException.ThrowIfNull(herb);
+        OpenPreview(tree,BattleStage.Clearing,herb);
+    }
+
     internal static void OpenPreview(SceneTree tree,BattleStage stage,Leds.GameEngine.Domain.Runs.RunItem? herb=null)
     {
         var battle=CreatePreview(stage,herb);

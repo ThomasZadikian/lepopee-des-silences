@@ -86,7 +86,8 @@ public partial class SideBattle : Control
             if(!configured)throw new InvalidOperationException("La scène de combat doit être créée par BattleScreen.");
             var args = OS.GetCmdlineUserArgs();
             reduced = args.Contains("--reduced-motion");
-            smoke = args.Contains("--clearing-intro-smoke") || args.Contains("--training-smoke");
+            smoke = args.Contains("--clearing-intro-smoke") || args.Contains("--training-smoke") ||
+                IsClearing&&args.Contains("--desktop-flow-smoke");
             automatic = args.Contains("--clearing-intro-autoplay") || args.Contains("--battle-autoplay");
             serif = GD.Load<Font>("res://assets/notebook/Cormorant-Bold.ttf");
             if (IsClearing)
@@ -339,6 +340,10 @@ public partial class SideBattle : Control
     {
         if(finished||OpenReward())return;
         if (phase == "verdict"){finished=true;EmitSignal(SignalName.Finished, view.Status);}
-        if (bound == null && IsInsideTree() && GetTree().CurrentScene == this) GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
+        if (bound == null && IsInsideTree() && GetTree().CurrentScene == this)
+        {
+            if(IsClearing&&phase=="verdict"&&view.Status=="Completed")ClearingIntro.OpenAfterBattle(GetTree());
+            else {if(IsClearing)NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);}
+        }
     }
 }

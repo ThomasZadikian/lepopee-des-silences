@@ -15,12 +15,13 @@ Depuis `apps/game-desktop`, après import des ressources et compilation avec God
 
 ## Combat de la clairière
 
-Le fondu suivant le bond passe par `BattleScreen.OpenPreview` et charge directement l’unique scène `SideBattle.tscn`, configurée pour la clairière. Le raccourci direct passe par le même point d’entrée. L’ancienne scène intermédiaire `ClearingEncounter.tscn` a été retirée. La scène conserve les rangs, les commandes, les cibles, le journal et les ancrages communs. Les sélecteurs de scénarios de test restent dans l’entraînement.
+La nouvelle traversée du Scénario ouvre cette carte après la saisie du prénom. Le fondu suivant le bond passe par `BattleScreen.OpenClearingTutorial` et charge l’unique scène `SideBattle.tscn` avec l’herbe réellement récoltée. Le raccourci direct passe par la même scène. Le duel tutoriel est une rencontre temporaire scénarisée, sans récompense de campagne. Les reprises Camp/Temple existantes ne repassent pas par ce duel.
 
-- A ouvre le ciblage. Cliquer sur le loup ou appuyer sur 1 pour confirmer. Échap annule le ciblage ou ouvre le menu. G active la garde, P passe le tour. Les boutons de rang suivent les déplacements légaux du moteur.
-- `ClearingEncounter.Start` associe la fiche de départ de Player au loup provisoire (46 PV, affinités neutres). `TacticalCombatFactory.CreateFromRoster` déploie les combattants. Le modèle commun utilise le combat actif de la traversée. Les événements du moteur alimentent la présentation.
-- Le mode de démonstration utilise une traversée temporaire sans récompense ni sauvegarde durable. Le Porteur commence sans objet ajouté. Voir le [guide du combat](../../apps/game-desktop/COMBAT-TRAINING.md).
-- Le contrôle automatique vérifie le passage de la cinématique à la scène commune, la sérialisation en mémoire, le déplacement, le passage de tour, le redémarrage, la garde, le ciblage, la fin et le retour au titre. Marqueurs attendus `CLEARING_INTRO_SMOKE_OK`, `CLEARING_DUEL_OK scene=SideBattle` et `CLEARING_RETURN_OK`.
+- Les six exercices guident l’attaque classique, la garde, Perce-nuit, le soin par objet, l’analyse détaillée et l’Atlas, puis le changement de rang et la portée. L’état réel du loup est 60/100 PV et 20 garde au départ ; Morsure est son talent inné. La victoire réelle intervient au cinquième tour.
+- Au bouton Continuer de la victoire, `ClearingIntro.OpenAfterBattle` réinstancie la même scène peinte à l’emplacement du duel. Le loup n’est plus présent et la plante reste cueillie. Deux dialogues et quatre orientations précèdent une aide aux commandes : ZQSD, flèches, clic sur le sol ou directement sur les éléments interactifs. La reprise du contrôle attend la dernière validation manuelle. Le nouveau parcours ne redéclenche jamais le combat.
+- `ClearingReturn.cs` définit le masque de navigation de la peinture (sol praticable, racines et obstacles), le trajet au clic via `CampGrid`, les mêmes commandes clavier et V que le Camp, et la zone de sortie Est autour de (1632, 288). Le joueur atteint réellement le passage avant le fondu.
+- La destination est l’entrée ouest existante du Camp, (208, 864), près d’Anselme. L’objectif initial et le recrutement restent inchangés. Le premier checkpoint durable est enregistré au Camp ; le duel tutoriel reste hors de la persistance de campagne des futurs combats. Rien n’est raccordé au Hall ni au Palier.
+- Les marqueurs `CLEARING_FREE_RETURN_OK` et `CAMP_WEST_ARRIVAL_OK` exigent le parcours réel après la victoire, et `desktop-flow-smoke` passe maintenant par la clairière depuis le titre avant le Camp et le Temple.
 
 ## Modifier le décor
 

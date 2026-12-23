@@ -1,6 +1,6 @@
 # SFD-010 · Joueur, session et traversée
 
-> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot. Le parcours natif actuel démarre dans la [clairière](../reference/clairiere-ambiance.md), rejoint le Camp par l’Est, puis le Temple ; le Hall et le Palier restent séparés.
 
 > **État de la branche :** le lanceur local publie la boucle du Hall et ouvre les traversées normales. Avec le Catalogue vide en configuration brouillon, elles restent suspendues. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
 

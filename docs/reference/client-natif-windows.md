@@ -5,7 +5,7 @@ L’exécutable Godot .NET Windows x64 est le seul point d’entrée joueur rete
 ## Contrats à préserver
 
 - **Présentation.** Porteur seul quand c’est la règle de la scène, caméra V, cartes peintes, occlusion selon les appuis, ratios des figures et palette Nocturne. Bulles compactes au-dessus de l’objet ou du PNJ, uniquement pour une interaction présente ; activation équivalente à la souris ou au clavier. Dialogue au premier plan sur fond encre translucide, filet laiton, portrait lié à la réplique quand il existe, écriture progressive. Un premier appui révèle le texte ; l’appui suivant avance. Ne valider un état de quête qu’après le dialogue.
-- **Scénario.** Écran titre, Camp, recrutement dans l’ordre réel, puis Temple. Ne pas inventer de passage vers le Hall. Les laboratoires restent hors parcours normal.
+- **Scénario.** Écran titre, clairière (introduction, combat tutoriel et sortie Est), Camp, recrutement dans l’ordre réel, puis Temple. Ne pas inventer de passage vers le Hall. Les laboratoires restent hors parcours normal.
 - **Autorité.** Référencer les bibliothèques domaine existantes ; les scènes Godot affichent leurs décisions sans seconde formule de dégâts. La géométrie Hall/Palier est embarquée directement depuis les JSON contractuels et chargée avec le parseur utilisé par le moteur.
 - **Combat.** Reprendre les vrais combattants, raretés, rangs et légalité du ciblage, ordre de jeu, talents, effets, gardes, scripts et récompenses. Conserver les cinématiques et le moment de leurs dialogues.
 - **Sauvegardes.** Le fichier du Camp n’écrase rien du web. Pour les traversées, versionner le format natif, préserver profil, partie et reçus avec écritures atomiques, puis comparer les états avant/après la reprise. Ne pas supprimer les données d’origine. Un import ne doit jamais recréer une récompense ou une dépense déjà appliquée.
@@ -15,7 +15,7 @@ L’exécutable Godot .NET Windows x64 est le seul point d’entrée joueur rete
 
 | Partie | Portage natif et preuve attendue |
 |---|---|
-| Prologue | Parcours Titre → Camp → Temple → menu ; rejet d’un mauvais symbole, vantail qui s’ouvre au bon symbole, retour sans run serveur. Scènes et parcours couverts par des tests automatisés du moteur. |
+| Prologue | Parcours Titre → Clairière → Camp → Temple → menu ; rejet d’un mauvais symbole, vantail qui s’ouvre au bon symbole, retour sans run serveur. Scènes et parcours couverts par des tests automatisés du moteur. |
 | Windows | ZIP autonome. Le contrôle CI prévu lance l’exécutable exporté sans le navigateur ; l’affichage et les contrôles doivent être validés en plus sur un PC cible. |
 | Palais | Hall et Palier conservés en laboratoires de géométrie, sans raccordement au prologue et sans prétendre livrer leurs événements ou leurs combats. |
 | Combat | La [scène de profil](../../apps/game-desktop/COMBAT-TRAINING.md) utilise les gestionnaires C# et la projection historique. Le loup et les entraînements fonctionnent en mémoire. Les cinématiques spécifiques et la progression du Palais restent à raccorder. |

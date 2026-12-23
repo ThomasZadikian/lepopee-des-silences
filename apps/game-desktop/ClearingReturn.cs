@@ -1,0 +1,228 @@
+using Godot;
+using System.Text.Json;
+
+// The same painted scene becomes playable after the one resolved encounter.
+public partial class ClearingIntro
+{
+    const string ReturnDialogue = "Je ne m’attendais pas à devoir tuer un loup dès l’aube. Je devrais retourner au camp avant que d’autres ne reviennent.";
+    const string CampDialogue = "Le camp est vers l’Est.";
+    const string MovementLessonText = "Vous pouvez vous déplacer en utilisant les touches ZQSD, le pavé directionnel ou simplement cliquer sur le sol avec votre souris. Vous pouvez également cliquer directement sur l’élément avec lequel vous voulez interagir pour vous déplacer et lancer l’interaction.";
+    int movementLessonPage;
+    string[] MovementLessonPages=>NativeUi.Paginate(MovementLessonText).ToArray();
+    void ShowMovementLesson()
+    {
+        said=false;Say("Déplacements",MovementLessonPages[movementLessonPage]);
+    }
+    static readonly Vector2 CampExitPoint = new(1632,288);
+    static readonly Rect2 CampExit = new(1584,238,76,108);
+    readonly Queue<Vector2> freeRoute = new();
+    CampGrid navigation = null!;
+    bool afterCombat, follow;
+
+    internal static void OpenAfterBattle(SceneTree tree)
+    {
+        var scene=GD.Load<PackedScene>(NativeProfile.ClearingScene).Instantiate<ClearingIntro>();
+        scene.afterCombat=true;
+        var error=tree.ChangeSceneToNode(scene);
+        if(error!=Error.Ok){scene.Free();throw new InvalidOperationException($"Retour dans la clairière impossible : {error}");}
+    }
+
+    void ShowCutHerb()
+    {
+        herb.Texture=cutStalks;
+        var size=cutStalks.GetSize();const float width=52;
+        herb.Scale=Vector2.One*(width/size.X);
+        herb.Position=new Vector2(890-width/2,388-size.Y*herb.Scale.Y);
+        herb.Modulate=Colors.White;herb.Show();
+    }
+
+    void PrepareReturn()
+    {
+        heroFoot=finalStop;wolfVisible=false;collected=true;ShowCutHerb();
+        navigation=BuildNavigation();
+        if(!navigation.Can(heroFoot)||!navigation.Can(CampExitPoint))
+            throw new InvalidOperationException("Les points de retour de la clairière ne sont pas praticables.");
+        Face(Vector2.Left);zoom=1;cameraFocus=mapSize/2;veil.Color=Colors.Black;
+        Enter(Beat.ReturnFade);
+    }
+
+    // Walkable contact plane painted by the existing foreground path. The rock beds,
+    // tree bases and dense forest remain outside; wide decorative branches occlude
+    // the actor naturally instead of becoming physical walls in the air.
+    static CampGrid BuildNavigation()
+    {
+        const int unit=16, columns=105, rows=59;
+        Vector2[] outline = [new(192,494),new(246,435),new(341,418),new(494,407),new(626,350),new(755,350),
+            new(885,365),new(979,383),new(1090,374),new(1216,379),new(1288,410),new(1382,416),
+            new(1488,386),new(1558,322),new(1585,258),new(1650,235),new(1656,353),new(1571,430),
+            new(1511,472),new(1451,549),new(1370,606),new(1260,660),new(1218,743),new(1092,792),
+            new(1004,902),new(724,902),new(628,810),new(542,744),new(396,706),new(254,690),new(180,609),new(142,554)];
+        // Solid tree root and stump at ground level, plus the small rock bed on the east.
+        Rect2[] obstacles = [new(1288,329,197,67),new(1195,386,94,58),new(1320,610,93,43),new(1459,497,91,55)];
+        var mask=new int[columns*rows];
+        for(int y=0;y<rows;y++)for(int x=0;x<columns;x++)
+        {
+            var point=new Vector2(x*unit,y*unit);
+            mask[y*columns+x]=Geometry2D.IsPointInPolygon(point,outline)&&!obstacles.Any(o=>o.HasPoint(point))?1:0;
+        }
+        return new CampGrid(JsonSerializer.SerializeToElement(new{col=columns,row=rows,unit,mask}));
+    }
+
+    void TickReturn(float dt)
+    {
+        switch(beat)
+        {
+            case Beat.ReturnFade:
+                veil.Color=new Color(0,0,0,1-Smooth(U(1.25f)));
+                if(U(1.25f)>=1)Enter(Beat.ReturnLine);
+                break;
+            case Beat.ReturnLook:
+                Face(elapsed switch { <.72f=>Vector2.Down,<1.44f=>Vector2.Left,<2.16f=>Vector2.Up,_=>Vector2.Right });
+                if(elapsed>=2.88f)Enter(Beat.CampLine);
+                break;
+            case Beat.FreeWalk:
+                Vector2 dir=new((Input.IsPhysicalKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.Left)?1:0),
+                    (Input.IsPhysicalKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)||Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.Up)?1:0));
+                WalkFree(dt,dir);
+                break;
+            case Beat.ExitFade:
+                veil.Color=new Color(0,0,0,Smooth(U(.75f)));
+                if(U(.75f)>=1&&!handoff)
+                {
+                    handoff=true;
+                    if(!smoke)OpenCamp();
+                }
+                break;
+        }
+    }
+
+    bool HandleFreeInput(InputEvent e)
+    {
+        if(e is InputEventKey{Pressed:true,Echo:false} key && key.Keycode==Key.V){follow=!follow;return true;}
+        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})
+        {
+            GoFree(ExitBubbleVisible&&ExitBubbleRect.HasPoint(GetGlobalMousePosition())?CampExitPoint:world.GetLocalMousePosition());return true;
+        }
+        return false;
+    }
+
+    void GoFree(Vector2 target)
+    {
+        if(beat!=Beat.FreeWalk)return;
+        if(CampExit.HasPoint(target))target=CampExitPoint;
+        var path=navigation.Path(heroFoot,target);
+        if(path.Length==0)return;
+        freeRoute.Clear();foreach(var step in path)freeRoute.Enqueue(step);
+    }
+
+    void WalkFree(float dt,Vector2 dir)
+    {
+        if(beat!=Beat.FreeWalk)return;
+        var previous=heroFoot;
+        float budget=178*dt;
+        if(dir!=Vector2.Zero)
+        {
+            freeRoute.Clear();var shift=dir.Normalized()*budget;
+            if(navigation.Can(heroFoot+new Vector2(shift.X,0)))heroFoot.X+=shift.X;
+            if(navigation.Can(heroFoot+new Vector2(0,shift.Y)))heroFoot.Y+=shift.Y;
+        }
+        else while(budget>0&&freeRoute.TryPeek(out var step))
+        {
+            float gap=heroFoot.DistanceTo(step);
+            if(gap<=budget){freeRoute.Dequeue();heroFoot=step;budget-=gap;}
+            else{heroFoot=heroFoot.MoveToward(step,budget);budget=0;}
+        }
+        var movement=heroFoot-previous;
+        moving=movement.LengthSquared()>.0001f;
+        if(moving){Face(movement);stride+=movement.Length();}
+        if(CampExit.HasPoint(heroFoot)){freeRoute.Clear();Face(Vector2.Right);Enter(Beat.ExitFade);}
+    }
+
+    void FrameReturn(float dt)
+    {
+        float targetZoom=follow?1.48f:1;
+        zoom=Mathf.MoveToward(zoom,targetZoom,dt*1.5f);
+        world.Scale=Vector2.One*zoom;
+        world.Position=(mapSize/2-heroFoot*zoom).Clamp(mapSize*(1-zoom),Vector2.Zero);
+        var targetTrack=(heroFoot-mapSize/2)*new Vector2(.105f,.061f);
+        track=reducedMotion?Vector2.Zero:track.Lerp(targetTrack,1-Mathf.Exp(-dt*3.4f));
+        ApplyDecorTravel();
+    }
+
+    bool ExitBubbleVisible=>heroFoot.DistanceTo(CampExitPoint)<220||CampExit.HasPoint(world.GetLocalMousePosition());
+    Rect2 ExitBubbleRect
+    {
+        get
+        {
+            var at=world.ToGlobal(CampExitPoint)-new Vector2(0,68);
+            return new Rect2(Mathf.Clamp(at.X-98,22,1450),Mathf.Clamp(at.Y,112,795),196,42);
+        }
+    }
+
+    void DrawFreeHud(Control canvas)
+    {
+        NativeUi.DrawPanel(canvas,new Rect2(22,22,540,76));
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,51),"LE TOME DES SILENCES",HorizontalAlignment.Left,-1,23,NativeUi.Gold);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,80),"La Clairière",HorizontalAlignment.Left,-1,21,NativeUi.Text);
+        NativeUi.DrawPanel(canvas,new Rect2(1130,843,516,76));
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,873),"OBJECTIF PRINCIPAL",HorizontalAlignment.Left,-1,17,NativeUi.Gold);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,900),"Retournez au camp",HorizontalAlignment.Left,-1,23,NativeUi.Text);
+        if(ExitBubbleVisible)NativeUi.DrawBubble(canvas,ExitBubbleRect.Position,ExitBubbleRect.Size.X,"Camp des fouilles  ›");
+    }
+
+    void OpenCamp()
+    {
+        NativeProfile.Resume=null;NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=true;
+        var error=GetTree().ChangeSceneToFile(NativeProfile.CampScene);
+        if(error!=Error.Ok)throw new InvalidOperationException($"Entrée du camp impossible : {error}");
+    }
+
+    void VerifyReturn()
+    {
+        if(heroFoot!=finalStop||wolfVisible||!herb.Visible||herb.Texture!=cutStalks)
+            throw new Exception("Retour au lieu du duel ou état des objets incorrect.");
+        for(int i=0;i<30&&beat==Beat.ReturnFade;i++){Tick(.05f);Layout(.05f);}
+        if(beat!=Beat.ReturnLine||string.Join(" ",line.Split('\n'))!=ReturnDialogue)throw new Exception("Première réplique du retour absente.");
+        GoFree(CampExitPoint);WalkFree(1,Vector2.Right);
+        if(heroFoot!=finalStop||freeRoute.Count!=0)throw new Exception("Le joueur se déplace pendant le dialogue.");
+        Advance();if(beat!=Beat.ReturnLine)throw new Exception("La réplique doit d’abord se révéler.");
+        Advance();
+        var directions=new HashSet<(int,bool)>();
+        for(int i=0;i<70&&beat==Beat.ReturnLook;i++){Tick(.05f);Layout(.05f);directions.Add((direction,heroFlip));}
+        if(beat!=Beat.CampLine||line!=CampDialogue||directions.Count!=4||direction!=2||heroFlip)
+            throw new Exception("Le Porteur doit regarder dans les quatre directions avant de retrouver l’Est.");
+        Advance();Advance();
+        if(beat!=Beat.MovementLesson||!InDialogue||heroFoot!=finalStop)
+            throw new Exception("L’aide aux commandes doit précéder la reprise du contrôle.");
+        var instruction=new List<string>();
+        while(beat==Beat.MovementLesson)
+        {
+            instruction.Add(line);GoFree(CampExitPoint);WalkFree(1,Vector2.Right);
+            if(heroFoot!=finalStop||freeRoute.Count!=0)throw new Exception("Déplacement accepté pendant l’aide aux commandes.");
+            Advance();Advance();
+        }
+        if(string.Join(" ",instruction).Replace('\n',' ')!=MovementLessonText||instruction.Count!=MovementLessonPages.Length)
+            throw new Exception("L’aide doit présenter les commandes et les interactions directes.");
+        if(beat!=Beat.FreeWalk||InDialogue||heroFoot!=finalStop)throw new Exception("Contrôle libre non rendu après le dernier dialogue.");
+        GD.Print("CLEARING_MOVEMENT_LESSON_OK : aide ZQSD, flèches, clic au sol et interactions, double validation.");
+        HandleFreeInput(new InputEventKey{Pressed=true,Keycode=Key.V});
+        FrameReturn(.5f);if(!follow||zoom!=1.48f)throw new Exception("Le suivi de caméra n’est pas disponible après le combat.");
+        HandleFreeInput(new InputEventKey{Pressed=true,Keycode=Key.V});
+        FrameReturn(.5f);if(follow||zoom!=1f)throw new Exception("Impossible de retrouver la vue intégrale.");
+        // Movement and routing exercise the same functions as keyboard and mouse controls.
+        WalkFree(.05f,Vector2.Down);if(heroFoot.Y<=finalStop.Y)throw new Exception("Clavier bloqué en exploration.");
+        GoFree(new Vector2(32,32));if(freeRoute.Count!=0)throw new Exception("Le joueur peut traverser les bois impénétrables.");
+        GoFree(CampExitPoint);if(freeRoute.Count<2||handoff)throw new Exception("L’Est doit être rejoignable sans téléportation depuis le centre.");
+        var initial=heroFoot;WalkFree(.05f,Vector2.Zero);
+        if(heroFoot==initial||CampExit.HasPoint(heroFoot))throw new Exception("Le clic doit déplacer progressivement le Porteur.");
+        for(int i=0;i<400&&beat==Beat.FreeWalk;i++)
+        {
+            WalkFree(.05f,Vector2.Zero);Layout(.05f);
+            if(!navigation.Can(heroFoot))throw new Exception("Le trajet coupe un obstacle.");
+        }
+        if(beat!=Beat.ExitFade||!CampExit.HasPoint(heroFoot)||handoff)throw new Exception("Le chemin du Camp doit déclencher son fondu uniquement à l’Est.");
+        for(int i=0;i<30&&!handoff;i++)Tick(.05f);
+        if(!handoff||veil.Color.A<.999f)throw new Exception("Transition de sortie incomplète.");
+        GD.Print("CLEARING_FREE_RETURN_OK : dialogues, 4 orientations, contrôle libre, trajet Est, sortie unique.");
+    }
+}

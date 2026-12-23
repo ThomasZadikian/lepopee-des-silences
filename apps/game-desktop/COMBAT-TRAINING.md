@@ -8,7 +8,7 @@ Depuis ce dossier, avec Godot 4.8 .NET et le SDK .NET 10, importer les ressource
 
 | Commande | Parcours |
 | --- | --- |
-| `godot -- --clearing-intro-preview` | Cinématique manuelle, bond puis combat |
+| `godot -- --clearing-intro-preview` | Cinématique manuelle, bond, combat puis retour à la clairière et Camp |
 | `godot -- --clearing-duel` | Rencontre du loup, sans cinématique |
 | `godot -- --training --battle-preset=grand-mannequin` | Trois alliés et trois ennemis, caméra large |
 | `godot -- --training --battle-preset=talent-rafale` | Techniques du Porteur |
@@ -29,7 +29,7 @@ A sélectionne Attaque. Clic sur les figurines ou touche numérique pour cibler 
 
 Lancer `scripts/verify-native.ps1`. Les valeurs attendues de `SideBattleChecks` ont été relevées en exécutant les fonctions TypeScript de référence en 1 600 × 900. Les 13 sièges couvrent un duel, un groupe de quatre contre trois et une configuration avec boss. Le contrôle porte sur les coordonnées au sol et les dimensions projetées. Il ne prouve pas une identité pixel par pixel des deux moteurs graphiques.
 
-Les contrôles exercent aussi les quatre dispositions historiques, une cible périmée, les dégâts de base, la contre-garde, la présence de Rafale, un consommable injecté pour le test, le rechargement du combat en mémoire, une réponse perdue puis rejouée, le passage du loup au verdict et le retour au titre.
+Les contrôles exercent aussi les quatre dispositions historiques, une cible périmée, les dégâts de base, la contre-garde, la présence de Rafale, un consommable injecté pour le test, le rechargement du combat en mémoire, une réponse perdue puis rejouée, le passage du loup au verdict, le retour jouable à la clairière et l’arrivée à l’entrée ouest du Camp.
 
 Les raccordements ci-dessous étendent ces contrôles au replay scénarisé, à la persistance et aux récompenses dans des parcours isolés. La validation visuelle exhaustive et la connexion à la progression réelle de campagne restent distinctes. L’exécution native ne dépend pas du client web retiré.
 

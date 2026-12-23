@@ -7,7 +7,8 @@ public partial class ClearingIntro : Node2D
     enum Beat { FadeIn, OpeningPause, Walk1, Look1, Walk2, LookWest, FirstLine, Walk3, LookCenter,
         Walk4, LookEast, Walk5, MemoryLine, Walk6, Zoom, RevealHerb, Notice, ApproachHerb,
         InspectHerb, Pick, InspectPicked, PickLine, Listening, WolfEnter, Recoil, StandOff, Growl,
-        Hesitate, ApproachWolf, InspectWolf, WoundedLine, FinalHesitation, FinalStep, Crouch, Lunge, FadeOut, Handoff }
+        Hesitate, ApproachWolf, InspectWolf, WoundedLine, FinalHesitation, FinalStep, Crouch, Lunge, FadeOut, Handoff,
+        ReturnFade, ReturnLine, ReturnLook, CampLine, MovementLesson, FreeWalk, ExitFade }
     readonly List<string> observed = [];
     readonly List<(Sprite2D Sprite, Vector2 Origin, float Drift, bool Trunk)> movingDecor = [];
     readonly Vector2 mapSize = new(1672,941);
@@ -48,7 +49,7 @@ public partial class ClearingIntro : Node2D
         try
         {
             var args=OS.GetCmdlineUserArgs();
-            smoke=args.Contains("--clearing-intro-smoke");
+            smoke=args.Any(a=>a is "--clearing-intro-smoke" or "--desktop-flow-smoke");
             auto=args.Contains("--clearing-intro-autoplay");
             wideShot=args.Contains("--clearing-wide");
             reducedMotion=args.Contains("--reduced-motion");
@@ -107,8 +108,16 @@ public partial class ClearingIntro : Node2D
             hud=new IntroHud(this){MouseFilter=Control.MouseFilterEnum.Ignore};ui.AddChild(hud);
             veil=new ColorRect{Color=Colors.Black,Size=mapSize,MouseFilter=Control.MouseFilterEnum.Ignore};ui.AddChild(veil);
             heroFoot=heroStart;wolfFoot=wolfStart;cameraFocus=mapSize/2;
-            Enter(Beat.FadeIn); Layout();
-            if(smoke){ Verify();OpenEncounter(); }
+            if(afterCombat)
+            {
+                PrepareReturn();Layout();
+                if(smoke){VerifyReturn();OpenCamp();}
+            }
+            else
+            {
+                Enter(Beat.FadeIn); Layout();
+                if(smoke){ Verify();OpenEncounter(); }
+            }
         }
         catch(Exception ex){ GD.PushError(ex.ToString());GetTree().Quit(1); }
     }
@@ -128,6 +137,10 @@ public partial class ClearingIntro : Node2D
             case Beat.Lunge: atmosphere.KickUp(wolfStop-new Vector2(24,0),finalStop-wolfStop);break;
             case Beat.Growl: Say("Loup","Grrr ! grrr !");break;
             case Beat.WoundedLine: Say(NativeProfile.DisplayName,"Ce loup semble blessé…");break;
+            case Beat.ReturnLine: Say(NativeProfile.DisplayName,string.Join("\n", NativeUi.Paginate(ReturnDialogue)));break;
+            case Beat.CampLine: Face(Vector2.Right);Say(NativeProfile.DisplayName,CampDialogue);break;
+            case Beat.MovementLesson: movementLessonPage=0;ShowMovementLesson();break;
+            case Beat.FreeWalk: Face(Vector2.Right);break;
             case Beat.Handoff:
                 if(handoff)throw new InvalidOperationException("Combat déclenché deux fois.");
                 handoff=true;EmitSignal(SignalName.CombatRequested);
@@ -138,7 +151,7 @@ public partial class ClearingIntro : Node2D
     void OpenEncounter()
     {
         if(pickedHerb==null)throw new InvalidOperationException("L’herbe doit avoir été ramassée avant le combat.");
-        BattleScreen.OpenPreview(GetTree(),BattleStage.Clearing,pickedHerb);
+        BattleScreen.OpenClearingTutorial(GetTree(),pickedHerb);
     }
 
     void Say(string who,string text){speaker=who;line=text; dialogueTime=0;}
@@ -148,14 +161,19 @@ public partial class ClearingIntro : Node2D
     {
         if(!InDialogue)return;
         if(!said && VisibleCharacters<line.Length){said=true;return;}
+        if(beat==Beat.MovementLesson&&movementLessonPage+1<MovementLessonPages.Length)
+        {movementLessonPage++;ShowMovementLesson();return;}
         Enter(beat switch{Beat.FirstLine=>Beat.Walk3,Beat.MemoryLine=>Beat.Walk6,Beat.PickLine=>Beat.Listening,
-            Beat.Growl=>Beat.Hesitate,Beat.WoundedLine=>Beat.FinalHesitation,_=>throw new InvalidOperationException()});
+            Beat.Growl=>Beat.Hesitate,Beat.WoundedLine=>Beat.FinalHesitation,
+            Beat.ReturnLine=>Beat.ReturnLook,Beat.CampLine=>Beat.MovementLesson,Beat.MovementLesson=>Beat.FreeWalk,_=>throw new InvalidOperationException()});
     }
     public override void _UnhandledInput(InputEvent e)
     {
+        if(afterCombat&&beat==Beat.ExitFade)return;
+        if(afterCombat&&beat==Beat.FreeWalk&&HandleFreeInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
-            if(k.Keycode==Key.Escape){GetTree().ChangeSceneToFile(NativeProfile.MenuScene);return;}
+            if(k.Keycode==Key.Escape){NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);return;}
             if(k.Keycode is Key.E or Key.Enter or Key.Space)Advance();
         }
         else if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})Advance();
@@ -189,6 +207,7 @@ public partial class ClearingIntro : Node2D
             if(auto && dialogueTime>=line.Length/29f+2.35f){said=true;Advance();}
             return;
         }
+        if(afterCombat){TickReturn(dt);return;}
         switch(beat)
         {
             case Beat.FadeIn:veil.Color=new Color(0,0,0,1-Smooth(U(2.6f)));if(U(2.6f)>=1)Enter(Beat.OpeningPause);break;
@@ -218,11 +237,7 @@ public partial class ClearingIntro : Node2D
                 direction=3;heroFlip=false;heroLift=-13*Mathf.Sin(U(1.75f)*Mathf.Pi);
                 if(elapsed>=.96f && !collected)
                 {
-                    collected=true;pickedHerb=ClearingEncounter.CreateHerb();herb.Texture=cutStalks;
-                    var size=cutStalks.GetSize();var width=52f;
-                    herb.Scale=Vector2.One*(width/size.X);
-                    herb.Position=new Vector2(890-width/2,388-size.Y*herb.Scale.Y);
-                    herb.Modulate=Colors.White;
+                    collected=true;pickedHerb=ClearingEncounter.CreateHerb();ShowCutHerb();
                 }
                 if(U(1.75f)>=1)Enter(Beat.InspectPicked);break;
             case Beat.InspectPicked:direction=0;heroFlip=false;if(elapsed>=.95f)Enter(Beat.PickLine);break;
@@ -253,6 +268,7 @@ public partial class ClearingIntro : Node2D
     }
     void FrameShot(float delta)
     {
+        if(afterCombat){FrameReturn(delta);return;}
         float close = Mathf.Clamp((zoom - 1) / .48f, 0, 1);
         // Keep the search in a wide shot. The extra margin is just enough to pan without
         // ever showing the edge of the painting. Pull the gaze left before the wolf enters.
@@ -273,6 +289,11 @@ public partial class ClearingIntro : Node2D
         world.Position = (mapSize / 2 - (cameraFocus + track * (wideShot ? close : 1)) * scale)
             .Clamp(mapSize * (1 - scale), Vector2.Zero);
 
+        ApplyDecorTravel();
+    }
+
+    void ApplyDecorTravel()
+    {
         // Project optical travel onto the individual planes. Anchored props never move.
         var travel = track * new Vector2(9, 6);
         foreach (var (sprite, origin, drift, trunk) in movingDecor)
@@ -324,7 +345,7 @@ public partial class ClearingIntro : Node2D
         var lamp=new MapAtmosphere.Lamp(hand,new Vector2(hand.X,heroFoot.Y),hero.ZIndex+1,new Color(1,.55f,.15f,.27f));
         MapAtmosphere.Pool? flower=beat is Beat.RevealHerb or Beat.Notice or Beat.ApproachHerb
             ? new(new(890,356),new(96,60),-.27f,new Color(1,.76f,.38f,.19f)) : null;
-        atmosphere.Update(delta,contacts,lamp,flower,beat>=Beat.StandOff?.5f:1);
+        atmosphere.Update(delta,contacts,lamp,flower,!afterCombat&&beat>=Beat.StandOff?.5f:1);
         hud.QueueRedraw();
     }
     public override void _Process(double delta)
@@ -397,7 +418,7 @@ public partial class ClearingIntro : Node2D
             }
         }
         if(steps.Count!=WalkFrames)throw new Exception($"Marche incomplète : {steps.Count} poses.");
-        if(!handoff||count!=1||!collected||pickedHerb is not {Quantity:1,EffectAmount:20}||dialogueCount!=5||!remembered||!wolfVisible||observed.Count!=Enum.GetValues<Beat>().Length)
+        if(!handoff||count!=1||!collected||pickedHerb is not {Quantity:1,EffectAmount:20}||dialogueCount!=5||!remembered||!wolfVisible||observed.Count!=(int)Beat.Handoff+1)
             throw new Exception($"Séquence incomplète : {string.Join(",",observed)}; dialogues {dialogueCount}, combat {count}");
         if(heroFoot!=finalStop||wolfFoot.DistanceTo(finalStop)>30||zoom!=1.48f)
             throw new Exception("Position finale ou caméra incohérente.");
@@ -433,8 +454,9 @@ public partial class ClearingIntro : Node2D
                 DrawString(ThemeDB.FallbackFont,new Vector2(1350,62),"Objet obtenu",HorizontalAlignment.Left,-1,15,NativeUi.Gold);
                 DrawString(ThemeDB.FallbackFont,new Vector2(1350,88),"Herbe médicinale ×1",HorizontalAlignment.Left,-1,20,Colors.White);
             }
+            if(scene.afterCombat&&scene.beat==Beat.FreeWalk)scene.DrawFreeHud(this);
             if(!scene.InDialogue)return;
-            var portrait=scene.speaker=="Loup"?scene.wolfPortrait:scene.heroPortrait;
+            Texture2D? portrait=scene.beat==Beat.MovementLesson?null:scene.speaker=="Loup"?scene.wolfPortrait:scene.heroPortrait;
             NativeUi.DrawConversation(this,new Rect2(365,755,942,145),scene.speaker,
                 scene.line[..scene.VisibleCharacters],"E / clic · continuer",portrait);
         }

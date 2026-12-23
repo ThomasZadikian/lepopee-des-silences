@@ -51,6 +51,8 @@ public partial class MainMenu : Control
             if (args.Contains("--clearing-intro-smoke"))
             {
                 Build();
+                if(!GetTree().Root.HasMeta("clearing_arrival_verified"))
+                {GD.PushError("La victoire doit repasser par la clairière jouable puis l’entrée ouest du Camp.");GetTree().Quit(1);return;}
                 GD.Print("CLEARING_RETURN_OK");
                 GetTree().Quit();
                 return;
@@ -67,7 +69,7 @@ public partial class MainMenu : Control
 
     void OpenCampaignSmoke()=>Open("res://NativeCampaignSmoke.tscn");
     void OpenCampSmoke() => Open(NativeProfile.CampScene);
-    void OpenClearingIntro() => Open("res://ClearingIntro.tscn");
+    void OpenClearingIntro() => Open(NativeProfile.ClearingScene);
     void OpenDuel() => BattleScreen.OpenPreview(GetTree(),BattleStage.Clearing);
     void OpenTraining() => BattleScreen.OpenPreview(GetTree(),BattleStage.Training);
     void OpenPalaceLab() => Open("res://PalacePaintLab.tscn");
@@ -132,6 +134,7 @@ public partial class MainMenu : Control
         bool legacyCamp = !File.Exists(NativePrologueSave.Path) && File.Exists(NativeProfile.CampSavePath);
         Command(discoveryLabels[1], () =>
         {
+            NativeProfile.NewPrologue=false;NativeProfile.ArrivingFromClearing=false;
             NativeProfile.Resume = checkpoint;
             NativeProfile.ResumeCamp = legacyCamp;
             NativeProfile.Name = checkpoint?.Name ?? "";
@@ -149,11 +152,11 @@ public partial class MainMenu : Control
         choices.AddChild(input);
         void Start(){
             if(busy)return;
-            NativeProfile.ResumeCamp=false;
+            NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=false;
             NativeProfile.Resume=null;
             NativeProfile.NewPrologue=true;
             NativeProfile.Name=input.Text.Trim();
-            TransitionTo(NativeProfile.CampScene);
+            TransitionTo(NativeProfile.ClearingScene);
         }
         Command("Entrer   ›",Start);
         Command("Retour",Discovery);

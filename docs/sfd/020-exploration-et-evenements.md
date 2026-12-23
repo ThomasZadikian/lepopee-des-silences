@@ -1,6 +1,6 @@
 # Exploration et événements
 
-> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot. Le parcours natif actuel démarre dans la [clairière](../reference/clairiere-ambiance.md), rejoint le Camp par l’Est, puis le Temple ; le Hall et le Palier restent séparés.
 
 Une nouvelle traversée commence par le recrutement au Camp des fouilles. Au seuil des ruines, le serveur crée la partie dans le Hall en exploration libre. Le moteur crée une salle spatiale sans graphe de déplacement. La reprise utilise la salle et la position enregistrées par le serveur. Le retour au Seuil conserve la partie. Le joueur peut abandonner explicitement pour recommencer.
 

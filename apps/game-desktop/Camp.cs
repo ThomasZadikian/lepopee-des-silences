@@ -32,6 +32,7 @@ public partial class Camp : Node2D
     CampHud hud=null!;
     ExplorerNotebook notebook=null!;
     Button notebookButton=null!;
+    static readonly Vector2 WestEntryFromClearing=new(208,864);
     readonly string[] phases=["explore","hizumi","siblings","report","ruins"];
 
     static string Str(JsonElement e,string k)=>e.GetProperty(k).GetString()!;
@@ -49,6 +50,13 @@ public partial class Camp : Node2D
             extent=new(F(data,"width"),F(data,"height"));
             pos=P(data.GetProperty("entrance"));
             grid=new(data.GetProperty("grid"));
+            bool arrivedFromClearing=NativeProfile.ArrivingFromClearing;
+            NativeProfile.ArrivingFromClearing=false;
+            if(arrivedFromClearing)
+            {
+                pos=WestEntryFromClearing;wasSouth=true;row=3;
+                if(!grid.Can(pos))throw new InvalidOperationException("Entrée ouest du Camp impraticable.");
+            }
             world=new Node2D();AddChild(world);
             forest=Sprite(Str(data,"forest"),new(-.095f*extent.X,-.12f*extent.Y),extent*new Vector2(1.19f,1.26f),-3000);
             Sprite(Str(data,"floor"),Vector2.Zero,extent,-2999).Material=new ShaderMaterial{Shader=GD.Load<Shader>("res://FloorFade.gdshader")};
@@ -106,7 +114,23 @@ public partial class Camp : Node2D
             if(NativeProfile.NewPrologue){NativeProfile.NewPrologue=false;Save(showNotice:false);}
             Layout();
             var args=OS.GetCmdlineUserArgs();
+            if(arrivedFromClearing)
+            {
+                VerifyClearingArrival();
+                if(!NativePrologueSave.IsVerification)
+                {
+                    var arrivalVeil=new ColorRect{Color=Colors.Black,Size=extent,MouseFilter=Control.MouseFilterEnum.Ignore};ui.AddChild(arrivalVeil);
+                    var fadeIn=CreateTween();fadeIn.TweenProperty(arrivalVeil,"modulate:a",0,.65).SetTrans(Tween.TransitionType.Sine);
+                    fadeIn.TweenCallback(Callable.From(arrivalVeil.QueueFree));
+                }
+                if(args.Contains("--clearing-intro-smoke"))
+                {
+                    CallDeferred(nameof(ReturnToTitleAfterClearingSmoke));return;
+                }
+            }
             if(args.Contains("--prologue-smoke") || args.Contains("--desktop-flow-smoke")){
+                if(args.Contains("--desktop-flow-smoke")&&!GetTree().Root.HasMeta("clearing_arrival_verified"))
+                    throw new InvalidOperationException("La nouvelle traversée doit atteindre le camp depuis la clairière.");
                 if(args.Contains("--desktop-flow-smoke") && NativeProfile.DisplayName!="Alix")
                     throw new InvalidOperationException("Le titre ne transmet pas le nom au Camp.");
                 Smoke();
@@ -122,6 +146,19 @@ public partial class Camp : Node2D
             }
         }catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
     }
+
+    void VerifyClearingArrival()
+    {
+        if(pos!=WestEntryFromClearing||phase!=0||!grid.Can(pos)||!wasSouth||
+            pos.DistanceTo(sites["anselme"].At)>100||grid.Path(pos,sites["basile"].Stand).Length==0)
+            throw new InvalidOperationException("Arrivée du Porteur au mauvais endroit ou progression du camp altérée.");
+        if(NativePrologueSave.IsVerification)
+        {
+            GetTree().Root.SetMeta("clearing_arrival_verified",true);
+            GD.Print("CAMP_WEST_ARRIVAL_OK : entrée ouest gardée par Anselme, recrutement et chemin vers Basile intacts.");
+        }
+    }
+    void ReturnToTitleAfterClearingSmoke()=>GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
 
     async void Capture(){
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
