@@ -58,15 +58,18 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     private readonly ICombatSkillEffectResolver _effectResolver;
     private readonly IClock _clock;
     private readonly IReadOnlyCollection<IBossBehavior> _bossBehaviors;
+    private readonly Func<Domain.Combats.Tactical.TacticalCombat, Combatant, SideBattleRank?>? _scriptedMove;
 
     public TacticalEnemyTurnDriver(
         ICombatSkillEffectResolver effectResolver,
         IClock clock,
-        IEnumerable<IBossBehavior> bossBehaviors)
+        IEnumerable<IBossBehavior> bossBehaviors,
+        Func<Domain.Combats.Tactical.TacticalCombat, Combatant, SideBattleRank?>? scriptedMove = null)
     {
         _effectResolver = effectResolver;
         _clock = clock;
         _bossBehaviors = bossBehaviors.ToArray();
+        _scriptedMove = scriptedMove;
     }
 
     public TacticalEnemyTurnsResult PlayWhileEnemyHasInitiative(
@@ -135,6 +138,15 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             combat.MarkActiveCombatantActed();
             log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime, "EnemyTurnResolved",
                 $"{actor.DisplayName} passe son action à la suite du signalement.", actorId, null, []));
+            return log;
+        }
+        if (_scriptedMove?.Invoke(combat, actor) is { } authoredRank)
+        {
+            var previousRank = combat.RankOf(actor);
+            combat.MoveActiveCombatantToRank(authoredRank);
+            events.Add(TacticalCombatEventDto.Move(actorId, actor.DisplayName, authoredRank, previousRank));
+            log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime, "TacticalMove",
+                $"{actor.DisplayName} change de rang.", actorId, null, []));
             return log;
         }
         var prey = TacticalEnemyAi.ChooseTarget(combat, actorId);

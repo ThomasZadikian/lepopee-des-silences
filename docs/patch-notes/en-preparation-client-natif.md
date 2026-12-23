@@ -60,3 +60,5 @@
 
 - Quatrième exercice enrichi : chaque champ de la fiche est expliqué individuellement (valeurs réelles, rareté, niveau, charge, statistiques, affinités et techniques). L'Atlas présente le talent inné, l'effet concret de Morsure et les anneaux/bonus de progression avec des validations séparées et surbrillance. Aucun changement de règles de résolution.
 - Intitulés simplifiés : la fiche ne porte que le nom du combattant, le tutoriel emploie « L’analyse » et l’Atlas affiche « Retour à la fiche ».
+
+- Deux derniers exercices : après L’analyse au quatrième tour, recul obligatoire du Porteur puis du loup vers l’Arrière par deux véritables commandes de mouvement. Au cinquième tour, Attaque indique « Hors de portée » ; Perce-nuit reste ciblable selon les règles de portée magiques existantes et remporte le duel sans attaque factice ni modification des formules. Le loup blessé commence à 60/100 PV et 20 points de garde pour survivre aux premiers exercices puis succomber au dernier sort. Le script de repli ne concerne que cette rencontre de tutoriel.

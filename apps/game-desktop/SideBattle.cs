@@ -62,7 +62,7 @@ public partial class SideBattle : Control
     private (Guid Battle, int Round, Guid Actor) announced;
     private Unit? Active => roster.FirstOrDefault(u => u.Combatant.Id == view.ActiveCombatantId);
     private string? TutorialAction => IsClearing && !Ended ?
-        ClearingEncounter.RequiredAction(view.RoundNumber) ?? (view.RoundNumber==4 && !inspectionLessonComplete ? ClearingEncounter.InspectAction : null) : null;
+        (view.RoundNumber==4 && !inspectionLessonComplete ? ClearingEncounter.InspectAction : ClearingEncounter.RequiredAction(view.RoundNumber)) : null;
     private bool Ended => view.Status != "Active";
     private Vector2 Canvas => new(1672, 941);
     private Texture2D Tex(string file)
@@ -315,6 +315,11 @@ public partial class SideBattle : Control
             }
             else if(TutorialAction==ClearingEncounter.InspectAction)
                 OpenTutorialProfile(view.Enemies.Single().Combatant.Id);
+            else if(TutorialAction=="move")
+            {
+                if(panel!="move"){Browse("move");autoWait=1.6f;}
+                else Submit(new("move",actor.Combatant.Id,Rank:"back"));
+            }
             else if (!IsClearing && view.RoundNumber == 1 && journal.Count < 2) Submit(new("pass", actor.Combatant.Id));
             else if (actor.BasicAttack?.LegalTargetIds.Count > 0) { Attack(); autoWait = 2.4f; } // Capture only: allow a whole halo pulse before confirmation.
             else Submit(new("pass", actor.Combatant.Id));

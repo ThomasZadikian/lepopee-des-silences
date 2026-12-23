@@ -2,6 +2,7 @@ using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Typing;
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
@@ -14,6 +15,7 @@ internal static class ClearingEncounter
     internal const string Wolf = "intro.wolf";
     internal const string HerbKey = "item.intro.medical-herb";
     internal const string InspectAction = "inspect";
+    internal const int StartingWolfVitality = 60;
     internal static RunItem CreateHerb() => RunItem.Create(HerbKey,"Herbe médicinale",
         "Une herbe récoltée dans la clairière. Restaure 20 PV.",RunItemType.Consumable,RunItemRarity.Common,
         1,RunItemEffectType.Heal,20,isUsableInCombat:true,isUsableOutsideCombat:true);
@@ -23,8 +25,17 @@ internal static class ClearingEncounter
         1 => Leds.GameEngine.Domain.Combats.Tactical.TacticalBasicAttack.Key,
         2 => Leds.GameEngine.Domain.Combats.Tactical.PorteurInnate.Key,
         3 => "item",
+        4 => "move",
+        5 => PorteurInnate.Key,
         _ => null
     };
+
+    // The wounded wolf retreats on its regular activation after the hero's lesson.
+    // All consequences (action cost, formation, turn advance, replay) are handled by the engine.
+    internal static SideBattleRank? ScriptedEnemyMove(TacticalCombat combat, Combatant actor) =>
+        combat.RoundNumber == 4 && actor.SourceKey == Wolf &&
+        combat.Allies.Count == 1 && combat.RankOf(combat.Allies.Single()) == SideBattleRank.Back
+            ? SideBattleRank.Back : null;
 
     internal static Run Start(string name, DateTimeOffset now, RunItem? pickedHerb=null)
     {
@@ -66,6 +77,8 @@ internal static class ClearingEncounter
                 Leds.GameEngine.Domain.Combats.Tactical.SideBattleRank.Front,
                 [new EnemyTalentEntry("Morsure","Inflige des dégâts physiques à un ennemi au corps à corps.","Innate")]));
         wolf.ApplyEquipmentCombatModifiers(100, 0, 0);
+        // He is already injured before the encounter, leaving enough PV for both casts.
+        wolf.ApplyVitalityDamage(wolf.MaxVitality - StartingWolfVitality);
         var roster = new CombatRoster([hero], [wolf],
             HitCounterDoubleDamageEnabled: false, FirstHitCriticalEnabled: false,
             LowHpDamageAmplificationEnabled: false, DotDurationExtensionTicks: 0,

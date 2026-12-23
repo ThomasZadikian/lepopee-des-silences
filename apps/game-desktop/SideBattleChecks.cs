@@ -157,7 +157,7 @@ public partial class SideBattle
         catch (ConflictException) { }
         if(TutorialFocusButton()?.Text!="Attaque")throw new Exception("L’attaque doit briller.");
         Press("Attaque");Choose(wolfId);Drain();
-        if(phase!="tutorial-guard"||!guardLessonShown||life[wolfId]!=100||
+        if(phase!="tutorial-guard"||!guardLessonShown||life[wolfId]!=ClearingEncounter.StartingWolfVitality||
             replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=20)
             throw new Exception("La première attaque doit être absorbée et ouvrir l’explication de la garde.");
         if(!TutorialInput(new InputEventKey{Pressed=true,Keycode=Key.Escape})||phase!="tutorial-guard")
@@ -256,7 +256,7 @@ public partial class SideBattle
             throw new Exception("L’explication finale de l’analyse est absente.");
         Press("Terminer");
         inspecting=wolfId;Browse("inspect");
-        if(dossier==null||dossier.TalentsButton==null||dossier.CloseButton.Disabled||!buttons.Any(b=>b.Text=="Attaque"&&!b.Disabled))
+        if(dossier==null||dossier.TalentsButton==null||dossier.CloseButton.Disabled||!buttons.Any(b=>b.Text=="Se déplacer"&&!b.Disabled))
             throw new Exception("Le dossier ordinaire doit rester visible sans bloquer les commandes.");
         dossier.TalentsButton.EmitSignal(Button.SignalName.Pressed);
         if(!AtlasOpen)throw new Exception("Le dossier doit rester réutilisable en dehors du tutoriel.");
@@ -265,14 +265,34 @@ public partial class SideBattle
         dossier!.CloseButton.EmitSignal(Button.SignalName.Pressed);
         GD.Print("NATIVE_DOSSIER_ATLAS_OK");
         GD.Print("CLEARING_DOSSIER_EXPLANATIONS_OK");
-        if(TutorialAction!=null||panel!="")throw new Exception("Les commandes doivent être libérées après le dossier.");
+        if(TutorialAction!="move"||panel!=""||view.RoundNumber!=4||TutorialFocusButton()?.Text!="Se déplacer")
+            throw new Exception("Après l’analyse, le quatrième tour doit présenter le changement de rang.");
+        Press("Se déplacer");
+        if(TutorialFocusButton()?.Text!="Arrière"||buttons.Any(b=>b.Text=="Milieu"&&!b.Disabled))
+            throw new Exception("Seul le rang arrière doit être proposé pendant cet exercice.");
+        try { session.Send(new("move",heroId,Rank:"middle")).GetAwaiter().GetResult(); throw new Exception("Le rang imposé est contournable."); }
+        catch(ConflictException) { }
+        var moves=session.Send(new("move",heroId,Rank:"back")).GetAwaiter().GetResult().Events;
+        if(!moves.Where(e=>e.Kind=="Move").Select(e=>(e.ActorId,e.Rank)).SequenceEqual([(heroId,"back"),(wolfId,"back")]))
+            throw new Exception("Le moteur doit produire les deux changements de rang dans l’ordre.");
+        Enqueue(moves);panel="";selection=null;Next();Drain();
+        if(Ended||view.RoundNumber!=5||Active?.Combatant.Id!=heroId||view.Allies.Single().Rank!="back"||view.Enemies.Single().Rank!="back")
+            throw new Exception("Au cinquième tour, les deux combattants doivent être à l’arrière.");
+        var attack=buttons.Single(b=>b.Text=="Attaque");
+        if(!attack.Disabled||attack.TooltipText!="Hors de portée"||Active.BasicAttack?.LegalTargetIds.Count!=0)
+            throw new Exception("L’attaque classique doit être réellement hors de portée.");
+        try { session.Send(new(TacticalBasicAttack.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Attaque hors de portée acceptée."); }
+        catch(ConflictException) { }
+        if(TutorialFocusButton()?.Text.StartsWith("Techniques")!=true)throw new Exception("La technique à distance doit être suggérée.");
+        Press("Techniques");Press("Perce-nuit");
+        if(selection?.Targets.SequenceEqual([wolfId])!=true)throw new Exception("Perce-nuit doit atteindre le loup à l’arrière.");
+        Choose(wolfId);Drain();
+        if(!Ended||view.Status!="Completed"||life[wolfId]!=0||view.RoundNumber!=5)
+            throw new Exception("Le dernier Perce-nuit doit gagner réellement le combat au cinquième tour.");
+        GD.Print("CLEARING_RANK_RANGE_VICTORY_OK");
         VerifyPerceNuit();
         GD.Print("CLEARING_TUTORIAL_OK");
         GD.Print("CLEARING_GUARD_ITEM_INSPECTION_OK");
-        for (int n = 0; n < 20 && !Ended; n++)
-        {
-            Press("Techniques");Press("Perce-nuit");Choose(wolfId);Drain();
-        }
         if(!sawEnemyChoice)throw new Exception("Menu ennemi non observé.");
         if (!Ended || view.DamageMeter?.Entries.Count == 0 || ((SideBattleSession)session).Run.ActiveCombatId != null) throw new Exception("Issue absente");
         Press("Bilan"); Press("Retour");

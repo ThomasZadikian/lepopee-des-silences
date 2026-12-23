@@ -41,7 +41,7 @@ public partial class SideBattle
         }
         profileLesson=-1;inspectionLessonComplete=true;
         if(session is SideBattleSession preview)preview.CompleteClearingInspection();
-        automatic=false;Browse("");
+        Browse("");autoWait=4f;
     }
 
     private bool TutorialControls()
@@ -79,9 +79,10 @@ public partial class SideBattle
         if(phase!="ready"||TutorialAction==null)return null;
         string? prefix=panel switch
         {
-            ""=>TutorialAction switch{TacticalBasicAttack.Key=>"Attaque",PorteurInnate.Key=>"Techniques","item"=>"Objets",_=>null},
+            ""=>TutorialAction switch{TacticalBasicAttack.Key=>"Attaque",PorteurInnate.Key=>"Techniques","item"=>"Objets","move"=>"Se déplacer",_=>null},
             "skills"=>TutorialAction==PorteurInnate.Key?PorteurInnate.Name:null,
             "items"=>TutorialAction=="item"?"Herbe médicinale":null,
+            "move"=>TutorialAction=="move"?"Arrière":null,
             _=>null
         };
         return prefix==null?null:buttons.FirstOrDefault(b=>!b.Disabled&&b.Text.StartsWith(prefix,StringComparison.Ordinal));
@@ -139,6 +140,14 @@ public partial class SideBattle
         return TutorialAction switch
         {
             TacticalBasicAttack.Key=>panel=="target"?"Clique sur le loup pour confirmer la cible.":"Choisis Attaque, puis désigne le loup.",
+            PorteurInnate.Key when view.RoundNumber==5=>panel switch
+            {
+                "target"=>"Perce-nuit atteint le loup malgré la distance. Clique pour l’achever.",
+                "skills"=>"Perce-nuit est une technique magique : sa portée permet d’atteindre le loup.",
+                _=>"L’attaque est hors de portée. Les techniques magiques peuvent atteindre le loup."
+            },
+            "move"=>panel=="move"?"Choisis Arrière. Un changement de rang consomme ton action.":
+                "Les rangs déterminent la portée des attaques. Choisis Se déplacer.",
             PorteurInnate.Key=>panel=="target"?"Clique sur le loup pour confirmer la cible.":
                 panel=="skills"?"Choisis Perce-nuit : dégâts magiques et récupération de 50 % des dégâts en PV.":
                 "Ouvre Techniques pour utiliser Perce-nuit, ta première compétence.",
@@ -151,10 +160,12 @@ public partial class SideBattle
 
     private string TutorialTitle()=>TutorialAction switch
     {
-        TacticalBasicAttack.Key=>"APPRENTISSAGE · 1/4   L’attaque",
-        PorteurInnate.Key=>"APPRENTISSAGE · 2/4   Perce-nuit",
-        "item"=>"APPRENTISSAGE · 3/4   Les objets",
-        ClearingEncounter.InspectAction=>"APPRENTISSAGE · 4/4   L’analyse",
+        TacticalBasicAttack.Key=>"APPRENTISSAGE · 1/6   L’attaque",
+        PorteurInnate.Key when view.RoundNumber==5=>"APPRENTISSAGE · 6/6   La portée",
+        "move"=>"APPRENTISSAGE · 5/6   Les rangs",
+        PorteurInnate.Key=>"APPRENTISSAGE · 2/6   Perce-nuit",
+        "item"=>"APPRENTISSAGE · 3/6   Les objets",
+        ClearingEncounter.InspectAction=>"APPRENTISSAGE · 4/6   L’analyse",
         _=>""
     };
 

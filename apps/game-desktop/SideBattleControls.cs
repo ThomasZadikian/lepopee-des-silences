@@ -130,7 +130,8 @@ public partial class SideBattle
             case "mobile":
                 heading = panel == "move" ? "Déplacement   ·   une action" : "Garde mobile";
                 foreach (var r in panel == "move" ? a.LegalMoveRanks ?? [] : view.CounterGuard!.MobileRanks!)
-                    Add(Rank(r), () => Submit(new(panel == "move" ? "move" : "counter", id, Rank: r)));
+                    Add(Rank(r), () => Submit(new(panel == "move" ? "move" : "counter", id, Rank: r)),
+                        panel=="move"&&TutorialAction=="move"&&r!="back"?"Choisis le rang arrière pour cet exercice.":null);
                 break;
             case "items":
                 if (spatial != null) { heading = "Objets indisponibles ici"; break; }
@@ -165,7 +166,7 @@ public partial class SideBattle
                 heading = options.Count == 0 ? "Aucune technique apprise" : "Techniques";
                 break;
             default:
-                Add("Attaque", Attack, LessonLock(TacticalBasicAttack.Key) ?? (a.BasicAttack?.LegalTargetIds.Count > 0 ? null : "Hors de portée"));
+                Add("Attaque", Attack, a.BasicAttack?.LegalTargetIds.Count > 0 ? LessonLock(TacticalBasicAttack.Key) : "Hors de portée");
                 Add("Techniques  ›", () => Browse("skills"), LessonLock(PorteurInnate.Key));
                 Add("Objets  ›", () => Browse("items"), LessonLock("item"));
                 Add("Se déplacer", () => Browse("move"), LessonLock("move") ?? (a.LegalMoveRanks?.Count > 0 ? null : "Aucun rang"));

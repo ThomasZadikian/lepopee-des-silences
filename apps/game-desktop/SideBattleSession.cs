@@ -43,7 +43,8 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
         if (!DeveloperCombatTraining.IsTraining(run)) throw new ArgumentException("Session de campagne persistante requise.");
         Run = run;
         var fight = run.RequireActiveTacticalCombat();
-        enemies=BattleCommandRouter.CreateEnemyDriver(resolver,this);
+        enemies=BattleCommandRouter.CreateEnemyDriver(resolver,this,
+            run.Seed==ClearingEncounter.Key?ClearingEncounter.ScriptedEnemyMove:null);
         var opening = DeveloperCombatTraining.Opening(fight);
         var first = enemies.PlayWhileEnemyHasInitiative(fight);
         Opening = opening == null ? first.Events : [opening, .. first.Events];
@@ -71,6 +72,8 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
             var required=ClearingEncounter.RequiredAction(View.RoundNumber);
             if(required!=null&&o.Key!=required||View.RoundNumber==4&&!inspectionComplete)
                 throw new ConflictException("Suis l’étape du tutoriel avant de poursuivre.");
+            if(required=="move" && o.Rank!="back")
+                throw new ConflictException("Place le Porteur à l’Arrière.");
             if(required=="item" && (o.Target!=View.Allies.Single().Combatant.Id ||
                 !View.UsableBattleItems.Any(i=>i.ItemId==o.Item&&i.DefinitionKey==ClearingEncounter.HerbKey)))
                 throw new ConflictException("Utilise l’herbe médicinale sur le Porteur.");

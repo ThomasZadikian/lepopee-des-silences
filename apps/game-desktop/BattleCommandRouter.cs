@@ -6,6 +6,8 @@ using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.SharedBuildingBlocks.Time;
 using Order=SideBattleSession.Order;
 
@@ -14,10 +16,11 @@ using Order=SideBattleSession.Order;
 // cannot award real loot). Neither transport implements its own combat rules.
 internal static class BattleCommandRouter
 {
-    internal static TacticalEnemyTurnDriver CreateEnemyDriver(CombatSkillEffectResolver resolver,IClock clock)=>
+    internal static TacticalEnemyTurnDriver CreateEnemyDriver(CombatSkillEffectResolver resolver,IClock clock,
+        Func<TacticalCombat,Combatant,SideBattleRank?>? scriptedMove=null)=>
         new(resolver,clock,typeof(IBossBehavior).Assembly.GetTypes()
             .Where(t=>!t.IsAbstract&&typeof(IBossBehavior).IsAssignableFrom(t)&&t.GetConstructor(Type.EmptyTypes)!=null)
-            .Select(t=>(IBossBehavior)Activator.CreateInstance(t)!));
+            .Select(t=>(IBossBehavior)Activator.CreateInstance(t)!),scriptedMove);
 
     internal static Task<TacticalCombatResponse> Send(Run run,Order order,IRunRepository runs,
         IRewardOfferRepository rewards,IClock clock,CombatSkillEffectResolver resolver,
