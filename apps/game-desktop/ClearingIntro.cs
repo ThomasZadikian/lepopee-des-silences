@@ -10,7 +10,7 @@ public partial class ClearingIntro : Node2D
         InspectHerb, Pick, InspectPicked, PickLine, Listening, WolfEnter, Recoil, StandOff, Growl,
         Hesitate, ApproachWolf, InspectWolf, WoundedLine, FinalHesitation, FinalStep, Crouch, Lunge, FadeOut, Handoff }
     readonly List<string> observed = [];
-    readonly Dictionary<Sprite2D, Vector2> decorOrigins = [];
+    readonly List<(Sprite2D Sprite, Vector2 Origin, float Drift)> movingDecor = [];
     readonly Vector2 mapSize = new(1672,941);
     readonly Vector2 heroStart=new(795,805), firstStop=new(490,740), secondStop=new(345,570),
         centerStop=new(685,650), eastStop=new(1180,655), memoryStop=new(1070,520),
@@ -19,15 +19,24 @@ public partial class ClearingIntro : Node2D
     Node2D world=null!;
     Sprite2D hero=null!, wolf=null!, herb=null!;
     Texture2D heroPortrait=null!, wolfPortrait=null!, herbIcon=null!, cutStalks=null!;
-    Texture2D[] wolfFrames=[];
+    const int WalkFrames = 8;
+    const float WolfStride = 84f;
+    readonly Texture2D[] wolfSteps = new Texture2D[WalkFrames];
+    Texture2D wolfRest = null!, wolfGrowl = null!, wolfCrouch = null!, wolfLunge = null!;
+    int walkIndex = -1;
+    bool reducedMotion;
+    Sprite2D fern = null!;
+    Vector2 fernOrigin, fernPivot;
+    readonly MapAtmosphere.Body[] contacts = new MapAtmosphere.Body[2];
+    // Lantern centre relative to the feet in each unmirrored 128 px row.
+    static readonly Vector2[] Lantern = [new(-17,-17),new(20,-19),new(22,-31),new(24,-20),new(24,-24)];
     IntroHud hud=null!;
-    ClearingLight light=null!;
-    ClearingDust dust=null!;
+    MapAtmosphere atmosphere=null!;
     ColorRect veil=null!;
     Beat beat;
     float elapsed, stride, zoom=1, dialogueTime, atmosphereTime;
     Vector2 heroFoot, wolfFoot, cameraFocus;
-    int direction, wolfPose;
+    int direction;
     bool heroFlip, moving, said, collected, wolfVisible, handoff, auto, smoke;
     float heroLift, wolfLift;
     string speaker="", line="";
@@ -41,28 +50,58 @@ public partial class ClearingIntro : Node2D
             var args=OS.GetCmdlineUserArgs();
             smoke=args.Contains("--clearing-intro-smoke");
             auto=args.Contains("--clearing-intro-autoplay");
+            reducedMotion=args.Contains("--reduced-motion");
             world=GD.Load<PackedScene>("res://ClairiereDecor.tscn").Instantiate<Node2D>();
             AddChild(world);
             if(world.GetChildCount()!=16)throw new InvalidOperationException("La clairière doit conserver ses 16 groupes.");
             var herbs=world.GetNode<Node2D>("medicinales").GetChildren().OfType<Sprite2D>().ToArray();
             herb=herbs.Single(x=>x.Name.ToString().StartsWith("medicinale-violette-",StringComparison.Ordinal));
             foreach(var item in herbs)item.Hide();
-            foreach(var layer in world.GetChildren().OfType<Node2D>())
-                foreach(var prop in layer.GetChildren().OfType<Sprite2D>().Where(s=>s.HasMeta("parallax")))
-                    decorOrigins.Add(prop,prop.Position);
+            var shadows = new List<MapAtmosphere.Pool>();
+            foreach (var layer in world.GetChildren().OfType<Node2D>())
+            foreach (var prop in layer.GetChildren().OfType<Sprite2D>().Where(s=>s.HasMeta("parallax")))
+            {
+                float drift = prop.GetMeta("parallax").AsSingle();
+                if (drift != 0)
+                {
+                    if (!reducedMotion) movingDecor.Add((prop, prop.Position, drift));
+                    continue;
+                }
+                var extent = prop.Texture.GetSize() * prop.Scale;
+                if (extent.X < 56 || herbs.Contains(prop)) continue;
+                var center = prop.Position + extent * new Vector2(.42f, .93f);
+                shadows.Add(new(center, new(extent.X * .69f, Mathf.Min(47, extent.X * .18f)),
+                    -.08f, new Color(.07f,.05f,.14f,.51f)));
+            }
             herbIcon=herb.Texture!;
             cutStalks=Tex("tiges-coupees");
-            wolfFrames=[Tex("loup-stand"),Tex("loup-walk"),Tex("loup-crouch"),Tex("loup-lunge")];
+            fern=world.GetNode<Sprite2D>("fougeres-herbes/fougere-26");
+            fernOrigin=fern.Position;
+            fernPivot=fern.Texture.GetSize()*fern.Scale*new Vector2(.5f,1);
+            wolfRest=Tex("loup-stand");
+            wolfGrowl=Tex("loup-growl");
+            wolfCrouch=Tex("loup-crouch");
+            wolfLunge=Tex("loup-lunge");
+            var sheet=Tex("loup-walk");
+            if (sheet.GetSize()!=new Vector2(1280,320)) throw new InvalidOperationException("Atlas du loup invalide.");
+            for (int i=0;i<WalkFrames;i++)
+                wolfSteps[i]=new AtlasTexture { Atlas=sheet, Region=new Rect2((i%4)*320,(i/4)*160,320,160), FilterClip=true };
             heroPortrait=GD.Load<Texture2D>("res://assets/porteur-neutral.webp");
             wolfPortrait=Tex("loup-portrait");
             hero=new Sprite2D { Centered=false, Texture=new AtlasTexture {
                 Atlas=GD.Load<Texture2D>("res://assets/porteur-walk.png"), Region=new Rect2(0,0,128,128) }};
-            wolf=new Sprite2D { Centered=false,Texture=wolfFrames[0],Visible=false };
+            wolf=new Sprite2D { Centered=false,Texture=wolfRest,Visible=false };
             world.AddChild(hero);world.AddChild(wolf);
-            var glow=SoftLight();
-            light=new ClearingLight(glow){ZIndex=-1800,Material=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add}};
-            dust=new ClearingDust(glow){ZIndex=1400,Material=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add}};
-            world.AddChild(light);world.AddChild(dust);
+            // All pools use the same direction as the sun breaks painted into the path.
+            atmosphere=new MapAtmosphere(world,
+                [new(new(1440,354),new(420,65),-.42f,new Color(1,.70f,.34f,.09f)),
+                 new(new(919,548),new(520,62),-.26f,new Color(1,.69f,.32f,.08f)),
+                 new(new(1160,741),new(410,62),-.35f,new Color(1,.67f,.28f,.07f))],
+                [new(new(1610,80),new(330,210),0,new Color(1,.63f,.25f,.13f)),
+                 new(new(1515,117),new(517,56),-.53f,new Color(1,.70f,.33f,.105f)),
+                 new(new(1490,74),new(422,15),-.55f,new Color(1,.76f,.41f,.08f))],
+                count:24,groundZ:-1800,backZ:235,frontZ:1400,reducedMotion:reducedMotion,
+                fixedShadows:shadows.ToArray());
             var ui=new CanvasLayer();AddChild(ui);
             hud=new IntroHud(this){MouseFilter=Control.MouseFilterEnum.Ignore};ui.AddChild(hud);
             veil=new ColorRect{Color=Colors.Black,Size=mapSize,MouseFilter=Control.MouseFilterEnum.Ignore};ui.AddChild(veil);
@@ -82,9 +121,10 @@ public partial class ClearingIntro : Node2D
         {
             case Beat.FirstLine: Say(NativeProfile.DisplayName,"J’étais persuadé d’avoir vu des herbes médicinales à cet endroit.");break;
             case Beat.MemoryLine: Say(NativeProfile.DisplayName,"Je crois me souvenir que c’était par ici.");break;
-            case Beat.RevealHerb: herb.Show();break;
+            case Beat.RevealHerb: herb.Modulate=new Color(1.23f,1.08f,1.32f);herb.Show();break;
             case Beat.PickLine: Say(NativeProfile.DisplayName,"Ah, je savais bien que je ne m’étais pas trompé !");break;
-            case Beat.WolfEnter: wolfVisible=true;wolf.Show();break;
+            case Beat.WolfEnter: wolfVisible=true;wolf.Show();walkIndex=0;break;
+            case Beat.Lunge: atmosphere.KickUp(wolfStop-new Vector2(24,0),finalStop-wolfStop);break;
             case Beat.Growl: Say("Loup","Grrr ! grrr !");break;
             case Beat.WoundedLine: Say(NativeProfile.DisplayName,"Ce loup semble blessé…");break;
             case Beat.Handoff:
@@ -180,15 +220,18 @@ public partial class ClearingIntro : Node2D
                     var size=cutStalks.GetSize();var width=52f;
                     herb.Scale=Vector2.One*(width/size.X);
                     herb.Position=new Vector2(890-width/2,388-size.Y*herb.Scale.Y);
-                    decorOrigins[herb]=herb.Position;
+                    herb.Modulate=Colors.White;
                 }
                 if(U(1.75f)>=1)Enter(Beat.InspectPicked);break;
             case Beat.InspectPicked:direction=0;heroFlip=false;if(elapsed>=.95f)Enter(Beat.PickLine);break;
             case Beat.Listening:Face(elapsed<.7f?new Vector2(0,-1):new Vector2(-1,-.25f));if(elapsed>=1.4f)Enter(Beat.WolfEnter);break;
             case Beat.WolfEnter:
-                wolfFoot=wolfStart.Lerp(wolfStop,U(2.05f));
-                wolfPose=(int)(elapsed*5)%2;
-                if(U(2.05f)>=1){wolfPose=0;wolfFoot=wolfStop;Face(wolfFoot-heroFoot);Enter(Beat.Recoil);}break;
+                float u=U(2.05f);
+                // Ease into the stop. Phase is tied to ground distance, independent of frame rate.
+                float progress=u<.8f?u/.9f:1-Mathf.Pow(1-u,2)/.36f;
+                wolfFoot=wolfStart.Lerp(wolfStop,progress);
+                walkIndex=(int)(wolfStart.DistanceTo(wolfFoot)/WolfStride*WalkFrames)%WalkFrames;
+                if(u>=1){walkIndex=-1;wolfFoot=wolfStop;Face(wolfFoot-heroFoot);Enter(Beat.Recoil);}break;
             case Beat.Recoil:Step(herbStand,recoilStop,.66f,Beat.StandOff,false,25);break;
             case Beat.StandOff:Face(wolfFoot-heroFoot);if(elapsed>=1.3f)Enter(Beat.Growl);break;
             case Beat.Hesitate:if(elapsed>=.9f)Enter(Beat.ApproachWolf);break;
@@ -196,9 +239,9 @@ public partial class ClearingIntro : Node2D
             case Beat.InspectWolf:if(elapsed>=1.1f)Enter(Beat.WoundedLine);break;
             case Beat.FinalHesitation:if(elapsed>=1.25f)Enter(Beat.FinalStep);break;
             case Beat.FinalStep:Step(cautiousStop,finalStop,1.05f,Beat.Crouch);break;
-            case Beat.Crouch:wolfPose=2;if(elapsed>=.95f)Enter(Beat.Lunge);break;
+            case Beat.Crouch:if(elapsed>=.95f)Enter(Beat.Lunge);break;
             case Beat.Lunge:
-                wolfPose=3;wolfFoot=wolfStop.Lerp(finalStop-new Vector2(27,0),U(.42f));
+                wolfFoot=wolfStop.Lerp(finalStop-new Vector2(27,0),U(.42f));
                 wolfLift=38*Mathf.Sin(U(.42f)*Mathf.Pi);
                 if(U(.42f)>=1)Enter(Beat.FadeOut);break;
             case Beat.FadeOut:
@@ -206,18 +249,21 @@ public partial class ClearingIntro : Node2D
                 if(U(.7f)>=1)Enter(Beat.Handoff);break;
         }
     }
-    void Layout()
+    void Layout(float delta=0)
     {
         world.Scale=Vector2.One*zoom;
         world.Position=new(Mathf.Clamp(mapSize.X/2-cameraFocus.X*zoom,mapSize.X*(1-zoom),0),
             Mathf.Clamp(mapSize.Y/2-cameraFocus.Y*zoom,mapSize.Y*(1-zoom),0));
         float close=Mathf.Clamp((zoom-1)/.48f,0,1);
-        var pan=(heroFoot-mapSize/2)/mapSize;
-        foreach(var (sprite,origin) in decorOrigins)
-        {
-            float drift=sprite.GetMeta("parallax").AsSingle();
-            sprite.Position=origin-pan*mapSize*drift*(1-close);
-        }
+        var pan=(heroFoot-mapSize/2)*(1-close);
+        foreach (var (sprite,origin,drift) in movingDecor)
+            sprite.Position=origin-pan*drift;
+
+        // Pivot at ground level, once, before the animal steps out.
+        float sway = !reducedMotion && beat==Beat.Listening
+            ? .10f*Mathf.Sin(elapsed*15)*Mathf.Sin(U(1.4f)*Mathf.Pi) : 0;
+        fern.Rotation=sway;
+        fern.Position=fernOrigin+fernPivot-fernPivot.Rotated(sway);
         var a=(AtlasTexture)hero.Texture!;
         a.Region=new Rect2((moving?(int)(stride/3.5f)%16+1:0)*128,direction*128,128,128);
         float size=mapSize.X*.09f;
@@ -225,25 +271,55 @@ public partial class ClearingIntro : Node2D
         hero.Scale=new Vector2(size*perspective/128,size/128);
         hero.Position=heroFoot-new Vector2(size*perspective*.5f,size*114f/128+heroLift);
         hero.FlipH=heroFlip;hero.ZIndex=(int)heroFoot.Y+1;
-        wolf.Texture=wolfFrames[wolfPose];wolf.Visible=wolfVisible;
-        wolf.Scale=Vector2.One*.31f;var ws=wolf.Texture.GetSize()*wolf.Scale;
-        wolf.Position=wolfFoot-new Vector2(ws.X*.5f,ws.Y+wolfLift);wolf.ZIndex=(int)wolfFoot.Y+2;
-        light.Time=atmosphereTime;dust.Time=atmosphereTime;
-        light.QueueRedraw();dust.QueueRedraw();hud.QueueRedraw();
+        wolf.Texture=beat switch
+        {
+            Beat.WolfEnter => wolfSteps[walkIndex],
+            Beat.Growl => wolfGrowl,
+            Beat.Crouch => wolfCrouch,
+            Beat.Lunge or Beat.FadeOut or Beat.Handoff => wolfLunge,
+            _ => wolfRest
+        };
+        wolf.Visible=wolfVisible;
+        wolf.Scale=Vector2.One*.5f;
+        var ws=wolf.Texture.GetSize()*wolf.Scale;
+        // The walk atlas is padded. Its paw baseline is row 140 (at 2x).
+        float baseline=beat==Beat.WolfEnter?70:ws.Y;
+        wolf.Position=wolfFoot-new Vector2(ws.X*.5f,baseline+wolfLift);
+        wolf.ZIndex=(int)wolfFoot.Y+2;
+
+        contacts[0]=new(heroFoot,42,heroLift);
+        contacts[1]=new(wolfFoot-new Vector2(6,0),wolfVisible?77:0,wolfLift);
+        var hand=heroFoot+Lantern[direction]*hero.Scale*new Vector2(heroFlip?-1:1,1)-new Vector2(0,heroLift);
+        var lamp=new MapAtmosphere.Lamp(hand,new Vector2(hand.X,heroFoot.Y),hero.ZIndex+1,new Color(1,.55f,.15f,.27f));
+        MapAtmosphere.Pool? flower=beat is Beat.RevealHerb or Beat.Notice or Beat.ApproachHerb
+            ? new(new(890,356),new(96,60),-.27f,new Color(1,.76f,.38f,.19f)) : null;
+        atmosphere.Update(delta,contacts,lamp,flower,beat>=Beat.StandOff?.5f:1);
+        hud.QueueRedraw();
     }
     public override void _Process(double delta)
     {
         if(hero is null||smoke)return;
-        Tick((float)Math.Min(delta,.05));Layout();
+        float dt=(float)Math.Min(delta,.05);
+        Tick(dt);Layout(dt);
     }
     void Verify()
     {
         int count=0;CombatRequested+=()=>count++;
         if(herb.Visible||wolf.Visible)throw new Exception("Le loup et l'herbe doivent commencer cachés.");
+        var steps=new HashSet<int>();
         int dialogueCount=0;bool remembered=false;
         for(int i=0;i<2000&&!handoff;i++)
         {
-            Tick(.05f);Layout();
+            Tick(.05f);Layout(.05f);
+            if(beat==Beat.WolfEnter)
+            {
+                steps.Add(walkIndex);
+                if(wolf.Texture!=wolfSteps[walkIndex] || !Mathf.IsEqualApprox(wolf.Position.Y+70,wolfFoot.Y))
+                    throw new Exception("Appui du loup décalé.");
+            }
+            if(beat==Beat.StandOff && wolf.Texture!=wolfRest)throw new Exception("Pose blessée manquante.");
+            if(beat==Beat.Crouch && wolf.Texture!=wolfCrouch)throw new Exception("Repli manquant.");
+            if(beat==Beat.Lunge && wolf.Texture!=wolfLunge)throw new Exception("Bond manquant.");
             if(InDialogue)
             {
                 var old=beat;
@@ -252,64 +328,13 @@ public partial class ClearingIntro : Node2D
                 Advance();dialogueCount++;
             }
         }
+        if(steps.Count!=WalkFrames)throw new Exception($"Marche incomplète : {steps.Count} poses.");
         if(!handoff||count!=1||!collected||dialogueCount!=5||!remembered||!wolfVisible||observed.Count!=Enum.GetValues<Beat>().Length)
             throw new Exception($"Séquence incomplète : {string.Join(",",observed)}; dialogues {dialogueCount}, combat {count}");
         if(heroFoot!=finalStop||wolfFoot.DistanceTo(finalStop)>30||zoom!=1.48f)
             throw new Exception("Position finale ou caméra incohérente.");
         Tick(1); if(count!=1)throw new Exception("Combat redemandé.");
-        GD.Print("CLEARING_INTRO_SMOKE_OK : 16 couches, 5 dialogues à double validation, cueillette, loup, signal combat unique");
-    }
-    static Texture2D SoftLight()
-    {
-        const int n=64;
-        var im=Image.CreateEmpty(n,n,false,Image.Format.Rgba8);
-        for(int y=0;y<n;y++)for(int x=0;x<n;x++)
-        {
-            var d=new Vector2((x+0.5f)/n*2-1,(y+0.5f)/n*2-1).Length();
-            float a=Mathf.Pow(Mathf.Max(0,1-d*d),3);
-            im.SetPixel(x,y,new Color(1,1,1,a));
-        }
-        return ImageTexture.CreateFromImage(im);
-    }
-    private sealed partial class ClearingLight(Texture2D glow):Node2D
-    {
-        public float Time {get;set;}
-        public override void _Draw()
-        {
-            // Light is painted into the scene; these discreet pools only breathe on top of it.
-            float a=.052f+.012f*Mathf.Sin(Time*.5f);
-            DrawTextureRect(glow,new Rect2(1030,290,590,300),false,new Color(1,.63f,.24f,a));
-            DrawTextureRect(glow,new Rect2(410,485,720,235),false,new Color(1,.54f,.20f,a*.8f));
-            DrawTextureRect(glow,new Rect2(920,675,560,185),false,new Color(1,.60f,.25f,a*.65f));
-        }
-    }
-    private sealed partial class ClearingDust(Texture2D glow):Node2D
-    {
-        readonly record struct Mote(Vector2 Origin,float Phase,float Size,float Speed);
-        readonly Mote[] motes = MakeMotes();
-        public float Time {get;set;}
-        static Mote[] MakeMotes()
-        {
-            var random=new Random(731);
-            return Enumerable.Range(0,40).Select(i=>{
-                float x=(float)random.NextDouble()*1180+355;
-                float y=(float)random.NextDouble()*590+175;
-                // Dust is more abundant in the diagonal rays, not in every dark recess.
-                return new Mote(new Vector2(x,y),(float)random.NextDouble()*Mathf.Tau,
-                    2.8f+(float)random.NextDouble()*4.6f,.22f+(float)random.NextDouble()*.4f);
-            }).ToArray();
-        }
-        public override void _Draw()
-        {
-            foreach(var m in motes)
-            {
-                var t=Time*m.Speed+m.Phase;
-                var pos=m.Origin+new Vector2(18*Mathf.Sin(t),12*Mathf.Cos(t*.7f));
-                float a=(.12f+.19f*Mathf.Pow(.5f+.5f*Mathf.Sin(t*1.6f),2));
-                DrawTextureRect(glow,new Rect2(pos-Vector2.One*(m.Size/2),Vector2.One*m.Size),false,
-                    new Color(1,.71f,.35f,a));
-            }
-        }
+        GD.Print("CLEARING_INTRO_SMOKE_OK : 16 couches, 8 poses, 5 dialogues à double validation, cueillette, loup, signal combat unique");
     }
     private sealed partial class IntroHud(ClearingIntro scene):Control
     {
@@ -325,11 +350,19 @@ public partial class ClearingIntro : Node2D
             if(scene.beat is Beat.RevealHerb or Beat.Notice or Beat.ApproachHerb)
             {
                 var pos=scene.world.Position+scene.heroFoot*scene.zoom;
-                if(scene.beat==Beat.Notice)DrawString(ThemeDB.FallbackFont,pos-new Vector2(12,150*scene.zoom),"!",HorizontalAlignment.Left,-1,43,NativeUi.Gold);
-                var hp=scene.world.Position+new Vector2(890,388)*scene.zoom;
-                // Floating transparent herb silhouette: no panel, no background and no opaque badge.
-                float pulse=2*Mathf.Sin(scene.atmosphereTime*2.2f);
-                DrawTextureRect(scene.herbIcon,new Rect2(hp-new Vector2(23,115+pulse),46,46),false);
+                var ink=new Color(.065f,.045f,.11f,.88f);
+                if(scene.beat==Beat.Notice)
+                {
+                    var mark=pos+new Vector2(30,-112)*scene.zoom;
+                    DrawStringOutline(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,5,ink);
+                    DrawString(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,NativeUi.Gold);
+                }
+                // Place the floating silhouette against the dark ground, clear of the white flowers.
+                float pulse=scene.reducedMotion?0:2*Mathf.Sin(scene.atmosphereTime*2.2f);
+                var center=scene.world.Position+new Vector2(817,324)*scene.zoom-new Vector2(0,pulse);
+                var icon=new Rect2(center-new Vector2(32,27),new Vector2(64,54));
+                DrawTextureRect(scene.herbIcon,new Rect2(icon.Position+new Vector2(2,3),icon.Size),false,ink);
+                DrawTextureRect(scene.herbIcon,icon,false,new Color(1.6f,1.38f,1.65f));
             }
             if(!scene.InDialogue)return;
             var portrait=scene.speaker=="Loup"?scene.wolfPortrait:scene.heroPortrait;

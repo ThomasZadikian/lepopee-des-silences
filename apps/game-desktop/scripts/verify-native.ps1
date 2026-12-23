@@ -32,6 +32,7 @@ try {
     Assert-GameSmoke 'prologue-smoke' @('CAMP_SMOKE_OK','TEMPLE_SMOKE_OK')
     Assert-GameSmoke 'desktop-flow-smoke' @('CAMP_SMOKE_OK','TEMPLE_SMOKE_OK','DESKTOP_FLOW_OK')
     Assert-GameSmoke 'palace-smoke' @('PALACE_GEOMETRY_OK')
+    Assert-GameSmoke 'clearing-intro-smoke' @('CLEARING_INTRO_SMOKE_OK')
     Assert-GameSmoke 'training-smoke' @('INFINITE_WAY_TRAINING_SMOKE_OK')
 
     if ($ExportWindows) {

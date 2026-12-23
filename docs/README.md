@@ -44,6 +44,7 @@
 | [Combat illustré](reference/combat-illustre.md) | Figurines de combat, proportions, poses et ciblage du Hall et du Palier. |
 | [Animations des techniques](reference/animations-techniques-palais.md) | Inventaire vérifié et brief de production pour les effets de combat. |
 | [Atlas peints des effets de combat](reference/atlas-effets-combat.md) | Ancrages, signaux du replay et retour au rendu de secours. |
+| [Clairière et ambiance des cartes](reference/clairiere-ambiance.md) | Revoir la cinématique, ajuster les occlusions et réemployer les effets dans Godot. |
 | [Client natif Windows](reference/client-natif-windows.md) | Périmètre du portage et contrôles de l’exécutable Godot .NET. |
 | [Architecture](reference/architecture.md) | Responsabilités, frontières et contrats entre client, Game Engine, Catalog et Player. |
 | [Vérification et livraison](reference/verification-et-livraison.md) | Lancement, tests, coverage, CI/CD et gestion des branches. |

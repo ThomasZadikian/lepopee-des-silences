@@ -53,6 +53,7 @@ Describe 'Native launcher and verification scripts' {
             '--prologue-smoke' = @('CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK')
             '--desktop-flow-smoke' = @('CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK', 'DESKTOP_FLOW_OK')
             '--palace-smoke' = @('PALACE_GEOMETRY_OK')
+            '--clearing-intro-smoke' = @('CLEARING_INTRO_SMOKE_OK')
             '--training-smoke' = @('INFINITE_WAY_TRAINING_SMOKE_OK')
         }
         $markers[$mode] | Where-Object { $_ -ne $state.MissingMarker } | Set-Content -LiteralPath $log
@@ -202,10 +203,10 @@ Describe 'Native launcher and verification scripts' {
         It 'runs all native smoke scenarios, in order, and does not export by default' {
             & $verifyNative -Godot $godotFixture
             $commands = $global:IwNativeLauncherTest.Commands
-            $commands.Count | Should -Be 8
+            $commands.Count | Should -Be 9
             ($commands[0] -join '|') | Should -Be "--headless|--editor|--import|--path|$project"
             ($commands[1] -join '|') | Should -Be 'dotnet|build|InfiniteWay.csproj|-m:1'
-            ($commands[2..7].ForEach({ $_[-1] }) -join '|') | Should -Be '--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--palace-smoke|--training-smoke'
+            ($commands[2..8].ForEach({ $_[-1] }) -join '|') | Should -Be '--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--palace-smoke|--clearing-intro-smoke|--training-smoke'
             (Get-Location).Path | Should -Be $previousLocation
         }
 
