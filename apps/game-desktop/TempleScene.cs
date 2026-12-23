@@ -116,6 +116,7 @@ public partial class TempleScene : Node2D
         var grid = save.Open ? _opened : _closed;
         var position = new Vector2(save.X, save.Y);
         if (!grid.Can(position)) return;
+        NativeProfile.Inventory=NativePrologueInventory.Restore(save.Bag);
         if (save.Observed) _state.Observe();
         if (save.Open) _state.TryOpen(_marks.Single(mark => mark.Caption == "Croissant").Id);
         _player = position; _follow = save.Follow; _zoom = _follow ? FollowScale : 1f;
@@ -126,9 +127,9 @@ public partial class TempleScene : Node2D
 
     void SaveCheckpoint()
     {
-        if (NativePrologueSave.IsVerification) return;
+        if (NativePrologueSave.SuppressWrites) return;
         var saved = NativePrologueSave.Write(new(NativePrologueSave.Version,"temple",NativeProfile.Name,
-            _player.X,_player.Y,_follow,4,_state.Observed,_state.Open,_arrived));
+            _player.X,_player.Y,_follow,4,_state.Observed,_state.Open,_arrived,Bag:NativeProfile.Inventory.Export()));
         if (!saved) GD.PushWarning("Impossible d’enregistrer la progression dans le Temple.");
     }
 
@@ -185,7 +186,7 @@ public partial class TempleScene : Node2D
         _dialog.Visible = false;
         _notebookButton = ButtonAt(_gui, "Carnet", new(_viewportSize.X - 324, 22), new(142, 49), () => { });
         _notebookButton.TooltipText = "Ouvrir le Carnet des explorateurs (C)";
-        _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4));
+        _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4),SaveCheckpoint);
         _gui.AddChild(_notebook);
     }
 
@@ -477,20 +478,25 @@ public partial class TempleScene : Node2D
 
     void VerifySavedPassage()
     {
+        Require(GetTree().Root.HasMeta("camp_inventory_verified")&&
+            GetTree().Root.GetMeta("camp_inventory_verified").AsString()==JsonSerializer.Serialize(NativeProfile.Inventory.Export()),
+            "conservation exacte des ressources et des objets du Camp au Temple");
         var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"iw-temple-check-{Guid.NewGuid():N}.json");
         try
         {
             var save = new NativePrologueSave.Snapshot(NativePrologueSave.Version, "temple",
-                NativeProfile.Name, _player.X, _player.Y, _follow, 4, _state.Observed, _state.Open, _arrived);
+                NativeProfile.Name, _player.X, _player.Y, _follow, 4, _state.Observed, _state.Open, _arrived,Bag:NativeProfile.Inventory.Export());
             Require(NativePrologueSave.Write(save, path), "écriture du passage franchi");
             var loaded = NativePrologueSave.Read(path);
-            Require(loaded == save, "relecture du passage franchi");
+            Require(loaded!=null&&(loaded with{Bag=null})==(save with{Bag=null})&&NativePrologueInventory.Equivalent(loaded.Bag,save.Bag), "relecture du passage franchi et de l’inventaire");
             _state = new(_marks.Single(mark => mark.Caption == "Croissant").Id);
             _player = _start; _arrived = false; _panel = Target.None;
             Restore(loaded!);
             Require(_arrived && _state.Open && _state.Observed && _player.DistanceTo(_exit) < .1f
-                && _panel == Target.End && NativeProfile.DisplayName == "Alix",
+                && _panel == Target.End && NativeProfile.DisplayName == "Alix"&&
+                NativePrologueInventory.Equivalent(NativeProfile.Inventory.Export(),save.Bag),
                 "reprise native du Temple sans retour au Camp ni lancement du Hall");
+            GD.Print("PROLOGUE_INVENTORY_CARRY_OK : les identifiants, les usages et les ressources survivent au passage et à la reprise du Temple.");
             GD.Print("DESKTOP_FLOW_OK");
         }
         finally { File.Delete(path); }

@@ -61,3 +61,6 @@ atmosphere.Update(dt, contacts, dust: .65f);
 ## Contrôle visuel
 
 Observer le plan large, la cueillette, la sortie du bois mort et le bond. Vérifier la lisibilité de la plante, l’absence de transparence parasite autour du poil, la projection de la lanterne lors des changements de direction et l’ombre au sol pendant la détente. Refaire le passage en mouvement réduit. Le test automatique ne remplace pas ces vérifications.
+
+## Trouvailles du Camp et inventaire du prologue
+Les cinq positions de `assets/camp.json` sont de vrais sites d’interaction, visibles seulement après zoom rapproché. Les cristaux donnent deux Babioles du camp et les trois plantes donnent trois Herbes médicinales. Les objets communs n’ont pas de prix de vente ; seule l’herbe est utilisable (soin de 20 PV, plafonné par le domaine). Le chapitre Inventaire du Carnet affiche les quantités et autorise le soin du Porteur à partir des ressources réellement obtenues au verdict du loup. Les IDs d’acquisition, les objets consommés, PV et PM sont conservés dans le checkpoint local v1 (compatibilité des sauvegardes antérieures) et transférés au Temple. Les trouvailles ne réapparaissent pas après sauvegarde ni consommation.

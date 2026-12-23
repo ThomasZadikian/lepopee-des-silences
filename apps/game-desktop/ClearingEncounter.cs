@@ -17,7 +17,7 @@ internal static class ClearingEncounter
     internal const string InspectAction = "inspect";
     internal const int StartingWolfVitality = 60;
     internal static RunItem CreateHerb() => RunItem.Create(HerbKey,"Herbe médicinale",
-        "Une herbe récoltée dans la clairière. Restaure 20 PV.",RunItemType.Consumable,RunItemRarity.Common,
+        "Restaure 20 PV.",RunItemType.Consumable,RunItemRarity.Common,
         1,RunItemEffectType.Heal,20,isUsableInCombat:true,isUsableOutsideCombat:true);
 
     internal static string? RequiredAction(int round) => round switch

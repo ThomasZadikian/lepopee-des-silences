@@ -342,7 +342,12 @@ public partial class SideBattle : Control
         if (phase == "verdict"){finished=true;EmitSignal(SignalName.Finished, view.Status);}
         if (bound == null && IsInsideTree() && GetTree().CurrentScene == this)
         {
-            if(IsClearing&&phase=="verdict"&&view.Status=="Completed")ClearingIntro.OpenAfterBattle(GetTree());
+            if(IsClearing&&phase=="verdict"&&view.Status=="Completed")
+            {
+                var hero=view.Allies.Single().Combatant;
+                NativeProfile.Inventory=new(hero.CurrentVitality,hero.Mana);
+                ClearingIntro.OpenAfterBattle(GetTree());
+            }
             else {if(IsClearing)NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);}
         }
     }

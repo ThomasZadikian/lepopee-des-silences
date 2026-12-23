@@ -11,7 +11,6 @@ public partial class Camp : Node2D
     readonly List<Art> all=[];
     readonly List<Piece> pieces=[];
     readonly List<Actor> actors=[];
-    readonly List<Sprite2D> gems=[];
     readonly Dictionary<string,Site> sites=[];
     readonly Queue<Vector2> route=new();
     readonly List<Page> pages=[];
@@ -81,12 +80,7 @@ public partial class Camp : Node2D
             }
             haze=ImageSprite(Radial(new Color(.54f,.56f,.71f,.12f),128),new(245,192),new(1020,350));
             haze.Material=additive;haze.ZIndex=-2997;
-            var frame=Json("res://assets/noeuds.json").GetProperty("frames").GetProperty("eclats-palais").GetProperty("rect");
-            var crystal=new AtlasTexture{Atlas=Tex("res://assets/noeuds.png"),Region=new Rect2(frame[0].GetSingle(),frame[1].GetSingle(),frame[2].GetSingle(),frame[3].GetSingle())};
-            foreach(var g in data.GetProperty("crystals").EnumerateArray()){
-                var pt=P(g);var spr=ImageSprite(crystal,pt-new Vector2(17,25),new(34,34));
-                Register(spr,Order(pt.Y));gems.Add(spr);
-            }
+            CreatePickups();
             foreach(var e in data.GetProperty("sites").EnumerateArray()){
                 var s=new Site(Str(e,"id"),Str(e,"name"),P(e),Pair(e.GetProperty("approach")));sites.Add(s.Id,s);
             }
@@ -105,11 +99,11 @@ public partial class Camp : Node2D
                 TooltipText="Ouvrir le Carnet des explorateurs (C)" };
             NativeUi.StyleButton(notebookButton);
             ui.AddChild(notebookButton);
-            notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase));
+            notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),()=>Save(showNotice:false));
             ui.AddChild(notebook);
             var resume=NativeProfile.Resume;
             NativeProfile.Resume=null;
-            if(resume is {Scene:"camp"}) Restore(resume.X,resume.Y,resume.Phase,resume.Follow,resume.Name,resume.CampArrival);
+            if(resume is {Scene:"camp"}) Restore(resume.X,resume.Y,resume.Phase,resume.Follow,resume.Name,resume.CampArrival,resume.Bag);
             else if(NativeProfile.ResumeCamp){NativeProfile.ResumeCamp=false;LoadSave();}
             if(arrivedFromClearing)BeginArrival();
             if(NativeProfile.NewPrologue){NativeProfile.NewPrologue=false;Save(showNotice:false);}
@@ -198,9 +192,7 @@ public partial class Camp : Node2D
         }
         if(phase!=4)throw new Exception("Progression du Camp");
         notebook.Verify(4);
-        if(gems.Any(g=>g.Visible))throw new Exception("Cristaux en vue large");
-        follow=true;zoom=1.48f;Layout();
-        if(gems.Any(g=>!g.Visible))throw new Exception("Cristaux en suivi");
+        VerifyCampPickups();
         var snapshot=new CampSave(1,pos.X,pos.Y,phase,follow);
         var saved=Encode(snapshot);
         if (!TryDecode(saved,out var roundtrip) || roundtrip!=snapshot || TryDecode(Encode(snapshot with{Version=2}),out _))throw new Exception("Contrat de sauvegarde");
@@ -260,7 +252,7 @@ public partial class Camp : Node2D
             }
             if(p.Glow!=null)p.Glow.Modulate=new Color(1,1,1,.65f+.25f*Mathf.Sin(elapsed*3+p.At.X));
         }
-        foreach(var gem in gems)gem.Visible=follow;
+        foreach(var pickup in pickups.Values)pickup.Sprite.Visible=PickupAvailable(pickup.Site.Id);
         var wave=(elapsed%16);var t=Mathf.Clamp((wave%8-1)/4,0,1);if(wave>=8)t=1-t;
         foreach(var a in actors){
             var joined=a.Site=="hizumi"&&phase>=2||a.Site=="siblings"&&phase>=3;
@@ -318,7 +310,9 @@ public partial class Camp : Node2D
             }
             if(k.Keycode==Key.F5){Save();return;}
             if(k.Keycode==Key.F9){LoadSave();return;}
-            if(k.Keycode==Key.V){zoomFrom=zoom;zoomSince=elapsed;follow=!follow;return;}
+            if(k.Keycode==Key.V){zoomFrom=zoom;zoomSince=elapsed;follow=!follow;
+                if(!follow&&pending!=null&&pickups.ContainsKey(pending.Id)){route.Clear();pending=null;}
+                Layout();return;}
             if(k.Keycode is Key.E or Key.Enter){var n=Nearby();if(n!=null)Interact(n);return;}
         }
         if(e is not InputEventMouseButton {ButtonIndex:MouseButton.Left,Pressed:true})return;
@@ -329,11 +323,11 @@ public partial class Camp : Node2D
         Go(p,null);
     }
     Site? InteractiveAt(Vector2 p)=>
-        sites.Values.Where(Available).Where(s=>s.Id=="ruin"?s.At.DistanceTo(p)<43:
+        sites.Values.Where(Available).Where(s=>pickups.TryGetValue(s.Id,out var pickup)?pickup.Sprite.GetRect().HasPoint(pickup.Sprite.ToLocal(world.ToGlobal(p))):s.Id=="ruin"?s.At.DistanceTo(p)<43:
             actors.Any(a=>a.Site==s.Id&&a.Art.Sprite.Visible&&a.Art.Sprite.GetRect().HasPoint(a.Art.Sprite.ToLocal(p*zoom+world.Position))
                && p.DistanceTo(a.Fixed-new Vector2(0,45))<80))
             .OrderBy(s=>s.At.DistanceTo(p)).FirstOrDefault();
-    bool Available(Site s)=> !(s.Id=="hizumi"&&phase>=2||s.Id=="siblings"&&phase>=3);
+    bool Available(Site s)=>pickups.ContainsKey(s.Id)?PickupAvailable(s.Id): !(s.Id=="hizumi"&&phase>=2||s.Id=="siblings"&&phase>=3);
     Site? Nearby()=>sites.Values.Where(Available).Where(s=>Stand(s).DistanceTo(pos)<55).OrderBy(s=>Stand(s).DistanceTo(pos)).FirstOrDefault();
     void Go(Vector2 at,Site? s){
         var path=grid.Path(pos,at);if(path.Length==0)return;
@@ -350,6 +344,7 @@ public partial class Camp : Node2D
     }
     void Interact(Site s){
         if(ArrivalDialog||!Available(s))return;route.Clear();pending=null;pages.Clear();
+        if(pickups.TryGetValue(s.Id,out var pickup)){CollectPickup(pickup);return;}
         var portrait=data.GetProperty("residents").EnumerateArray().Where(a=>Str(a,"id")==s.Id).Select(a=>Str(a,"portrait")).FirstOrDefault();
         switch(s.Id){
             case "basile" when phase is 0 or 1 or 2:Add(s.Name,Str(data,"briefing"),portrait);break;
@@ -379,20 +374,20 @@ public partial class Camp : Node2D
         }catch(JsonException){return false;}
     }
     void Save(bool showNotice=true){
-        if(NativePrologueSave.IsVerification)return;
-        var saved=NativePrologueSave.Write(new(NativePrologueSave.Version,"camp",NativeProfile.Name,pos.X,pos.Y,follow,phase,CampArrival:arrivalStage));
+        if(NativePrologueSave.SuppressWrites)return;
+        var saved=NativePrologueSave.Write(new(NativePrologueSave.Version,"camp",NativeProfile.Name,pos.X,pos.Y,follow,phase,CampArrival:arrivalStage,Bag:NativeProfile.Inventory.Export()));
         if(showNotice||!saved)Say(saved?"Partie enregistrée sur ce PC.":"Impossible d’enregistrer la partie.");
     }
-    void Restore(float x,float y,int nextPhase,bool cameraFollow,string? givenName,int savedArrival=0){
+    void Restore(float x,float y,int nextPhase,bool cameraFollow,string? givenName,int savedArrival=0,NativePrologueInventory.Snapshot? bag=null){
         if(!grid.Can(new(x,y))){Say("Position de sauvegarde incompatible.");return;}
-        NativeProfile.Name=givenName?.Trim()??"";
+        NativeProfile.Name=givenName?.Trim()??"";NativeProfile.Inventory=NativePrologueInventory.Restore(bag);
         pos=new(x,y);phase=nextPhase;arrivalStage=savedArrival;follow=cameraFollow;zoom=follow?1.48f:1;zoomSince=-1;route.Clear();pending=null;
         if(arrivalStage==ArrivalPending){wasSouth=true;BeginArrival();}
         Layout();
     }
     void LoadSave(){
         if(NativePrologueSave.Read() is {Scene:"camp"} current){
-            Restore(current.X,current.Y,current.Phase,current.Follow,current.Name,current.CampArrival);
+            Restore(current.X,current.Y,current.Phase,current.Follow,current.Name,current.CampArrival,current.Bag);
             return;
         }
         if(File.Exists(NativePrologueSave.Path)){Say("Reprenez la partie depuis l’écran titre.");return;}
@@ -455,7 +450,8 @@ public partial class Camp : Node2D
                 var n=c.InteractiveAt(c.world.GetLocalMousePosition())??nearby;
                 if(n!=null){
                     var actor=c.actors.FirstOrDefault(a=>a.Site==n.Id&&a.Art.Sprite.Visible);
-                    var anchor=actor!=null?actor.Art.Sprite.Position+new Vector2(actor.Size*.5f,-7):n.At-new Vector2(0,77);
+                    var anchor=c.pickups.TryGetValue(n.Id,out var pickup)?pickup.Sprite.Position+new Vector2(pickup.Sprite.Texture.GetWidth()*pickup.Sprite.Scale.X/2,0):
+                        actor!=null?actor.Art.Sprite.Position+new Vector2(actor.Size*.5f,-7):n.At-new Vector2(0,77);
                     var p=c.world.Transform*anchor;
                     var text=(n==nearby?"E  ·  ":"")+n.Name;
                     float width=Mathf.Max(160,c.font.GetStringSize(text,HorizontalAlignment.Left,-1,17).X+22);

@@ -83,10 +83,11 @@ public partial class Camp
         if(dialog!=""||ObjectiveHighlight||NotificationHighlight||arrivalStage!=ArrivalCompleted||ObjectiveText!=BasileObjective||phase!=0||pos!=entry||notebookButton.Disabled)
             throw new Exception("La dernière validation doit libérer le joueur sans recruter les compagnons ni lui parler à la place de Basile.");
         // A pending checkpoint restarts the introduction; a completed checkpoint restores the objective without repetition.
-        Restore(entry.X,entry.Y,0,false,NativeProfile.Name,ArrivalPending);
+        var bag=NativeProfile.Inventory.Export();
+        Restore(entry.X,entry.Y,0,false,NativeProfile.Name,ArrivalPending,bag);
         if(dialog!="arrival-anselme")throw new Exception("La reprise d’une introduction interrompue est absente.");
         FinishPage("arrival-anselme");FinishPage("arrival-objective");FinishPage("arrival-notification");
-        Restore(entry.X,entry.Y,0,false,NativeProfile.Name,ArrivalCompleted);
+        Restore(entry.X,entry.Y,0,false,NativeProfile.Name,ArrivalCompleted,bag);
         if(dialog!=""||ObjectiveText!=BasileObjective)throw new Exception("La reprise d’une introduction terminée doit conserver le suivi.");
         GD.Print("CAMP_ARRIVAL_TUTORIAL_OK : Anselme, objectifs, notification, validations, reprise et objectif Basile.");
     }

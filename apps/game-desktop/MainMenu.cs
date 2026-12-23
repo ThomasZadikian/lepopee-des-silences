@@ -154,7 +154,7 @@ public partial class MainMenu : Control
             if(busy)return;
             NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=false;
             NativeProfile.Resume=null;
-            NativeProfile.NewPrologue=true;
+            NativeProfile.NewPrologue=true;NativeProfile.Inventory=new();
             NativeProfile.Name=input.Text.Trim();
             TransitionTo(NativeProfile.ClearingScene);
         }

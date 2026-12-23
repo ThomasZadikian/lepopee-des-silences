@@ -49,9 +49,9 @@ Describe 'Native launcher and verification scripts' {
         }
         $markers = @{
             '--title-smoke' = @('TITLE_SMOKE_OK', 'PROLOGUE_SAVE_OK')
-            '--camp-smoke' = @('CAMP_SMOKE_OK', 'RUN_CHECKPOINT_OK')
-            '--prologue-smoke' = @('CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK')
-            '--desktop-flow-smoke' = @('CLEARING_MOVEMENT_LESSON_OK', 'CLEARING_FREE_RETURN_OK', 'CAMP_WEST_ARRIVAL_OK', 'CAMP_ARRIVAL_TUTORIAL_OK', 'CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK', 'DESKTOP_FLOW_OK')
+            '--camp-smoke' = @('CAMP_PICKUPS_OK','PROLOGUE_INVENTORY_UI_OK','CAMP_SMOKE_OK', 'RUN_CHECKPOINT_OK')
+            '--prologue-smoke' = @('CAMP_PICKUPS_OK','PROLOGUE_INVENTORY_UI_OK','CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK')
+            '--desktop-flow-smoke' = @('CLEARING_MOVEMENT_LESSON_OK', 'CLEARING_FREE_RETURN_OK', 'CAMP_WEST_ARRIVAL_OK', 'CAMP_ARRIVAL_TUTORIAL_OK', 'CAMP_PICKUPS_OK','PROLOGUE_INVENTORY_UI_OK','CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK', 'PROLOGUE_INVENTORY_CARRY_OK','DESKTOP_FLOW_OK')
             '--palace-smoke' = @('PALACE_GEOMETRY_OK')
             '--clearing-intro-smoke' = @('CLEARING_INTRO_SMOKE_OK','SIDE_BATTLE_REPLAY_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','CLEARING_TUTORIAL_OK','CLEARING_GUARD_ITEM_INSPECTION_OK','NATIVE_DOSSIER_ATLAS_OK','CLEARING_DOSSIER_EXPLANATIONS_OK','PERCE_NUIT_DAMAGE_HEAL_OK','CLEARING_RANK_RANGE_VICTORY_OK','CLEARING_DUEL_OK scene=SideBattle','CLEARING_MOVEMENT_LESSON_OK','CLEARING_FREE_RETURN_OK','CAMP_WEST_ARRIVAL_OK','CAMP_ARRIVAL_TUTORIAL_OK','CLEARING_RETURN_OK')
             '--native-campaign-smoke' = @('NATIVE_CAMPAIGN_SMOKE_OK','NATIVE_CAMPAIGN_UI_OK')
@@ -262,6 +262,11 @@ Describe 'Native launcher and verification scripts' {
         It 'requires the newcomer to finish the objectives and notifications tutorial' {
             $global:IwNativeLauncherTest.MissingMarker = 'CAMP_ARRIVAL_TUTORIAL_OK'
             { & $verifyNative -Godot $godotFixture } | Should -Throw "*desktop-flow-smoke did not produce 'CAMP_ARRIVAL_TUTORIAL_OK'*"
+        }
+
+        It 'requires pickups to be unique and usable through the native inventory' {
+            $global:IwNativeLauncherTest.MissingMarker = 'CAMP_PICKUPS_OK'
+            { & $verifyNative -Godot $godotFixture } | Should -Throw "*camp-smoke did not produce 'CAMP_PICKUPS_OK'*"
         }
 
         It 'requires the campaign reward to be selected through the native interface' {

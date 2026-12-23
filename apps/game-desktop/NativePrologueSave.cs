@@ -3,14 +3,14 @@ using System.Text.Json;
 internal static class NativePrologueSave
 {
     internal sealed record Snapshot(int Version, string Scene, string? Name, float X, float Y,
-        bool Follow, int Phase, bool Observed = false, bool Open = false, bool Completed = false, int CampArrival = 0);
+        bool Follow, int Phase, bool Observed = false, bool Open = false, bool Completed = false, int CampArrival = 0, NativePrologueInventory.Snapshot? Bag = null);
     internal const int Version = 1;
     const int MaxBytes = 8192;
     internal static string Path => Godot.ProjectSettings.GlobalizePath("user://prologue-v1.json");
 
     internal static bool Valid(Snapshot? snapshot) =>
         snapshot is { Version: Version, Name.Length: <= 30, Phase: >= 0 and <= 4 }
-        && float.IsFinite(snapshot.X) && float.IsFinite(snapshot.Y)
+        && float.IsFinite(snapshot.X) && float.IsFinite(snapshot.Y) && NativePrologueInventory.Valid(snapshot.Bag)
         && (snapshot.Scene switch
         {
             "camp" => !snapshot.Observed && !snapshot.Open && !snapshot.Completed
@@ -60,6 +60,9 @@ internal static class NativePrologueSave
 
     internal static bool IsVerification => Godot.OS.GetCmdlineUserArgs().Any(arg =>
         arg.EndsWith("-smoke", StringComparison.Ordinal) || arg is "--smoke" or "--capture" or "--temple-capture");
+
+    internal static bool SuppressWrites => IsVerification || Godot.OS.GetCmdlineUserArgs().Any(arg =>
+        arg is "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay");
 
     internal static void Smoke()
     {

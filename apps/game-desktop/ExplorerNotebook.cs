@@ -5,8 +5,8 @@ using Leds.Player.Domain.Players;
 
 internal sealed partial class ExplorerNotebook : Control
 {
-    internal sealed record Entry(string Key, string Name, PlayerCharacterStatBlock Stats);
-    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement"];
+    internal sealed record Entry(string Key, string Name, PlayerCharacterStatBlock Stats, int Vitality, int Mana);
+    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire"];
     readonly Button launcher, close;
     readonly TextureRect figure;
     readonly VBoxContainer roster, details;
@@ -15,6 +15,8 @@ internal sealed partial class ExplorerNotebook : Control
     readonly TextureRect sheet;
     readonly Label caption;
     readonly Func<Entry[]> entries;
+    readonly Action inventoryChanged;
+    Button? useHerbButton;
     readonly Dictionary<string, Texture2D> portraits = new();
     readonly Texture2D folio = GD.Load<Texture2D>("res://assets/notebook/folio.webp");
     readonly Font headings = GD.Load<Font>("res://assets/notebook/Cormorant-Bold.ttf");
@@ -31,7 +33,8 @@ internal sealed partial class ExplorerNotebook : Control
     internal static Entry[] Party(string givenName, int phase)
     {
         var result = new List<Entry> {
-            new("porteur", PalaceHeroNames.Display("character.player.self", givenName), PlayerCharacterStatBlock.CreateDefaultPorteur()),
+            new("porteur", PalaceHeroNames.Display("character.player.self", givenName), PlayerCharacterStatBlock.CreateDefaultPorteur(),
+                NativeProfile.Inventory.Vitality,NativeProfile.Inventory.Mana),
         };
         // A prologue recruitment only reveals the reference sheet; it does not
         // grant Hall equipment, skills, rewards, or permanent companions.
@@ -44,16 +47,17 @@ internal sealed partial class ExplorerNotebook : Control
                 var s = definition.Stats;
                 result.Add(new(key, PalaceHeroNames.Display($"character.{key}", definition.Name),
                     PlayerCharacterStatBlock.Create(s.MaxVitality, s.AttackPower, s.Defense, s.StartingGuard,
-                        s.Speed, s.Initiative, s.Focus, s.Mana, s.Charge, s.MagicAttack, s.MagicDefense)));
+                        s.Speed, s.Initiative, s.Focus, s.Mana, s.Charge, s.MagicAttack, s.MagicDefense),s.MaxVitality,s.Mana));
             }
         }
         return result.ToArray();
     }
 
-    internal ExplorerNotebook(Button launcher, Func<Entry[]> entries)
+    internal ExplorerNotebook(Button launcher, Func<Entry[]> entries, Action inventoryChanged)
     {
         this.launcher = launcher;
         this.entries = entries;
+        this.inventoryChanged=inventoryChanged;
         Name = "CarnetExplorateurs";
         MouseFilter = MouseFilterEnum.Stop;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -246,7 +250,7 @@ internal sealed partial class ExplorerNotebook : Control
     void Render()
     {
         Clear(roster);
-        Clear(details);
+        Clear(details);useHerbButton=null;
         caption.Text = "Carnet des explorateurs";
         var hero = current[selected];
         figure.Texture = Portrait(hero, "figure");
@@ -277,11 +281,12 @@ internal sealed partial class ExplorerNotebook : Control
             tab.AddThemeColorOverride("font_color", i == page ? Gold : Light);
         }
         Write(details, $"PROLOGUE   ·   {selected + 1} / {current.Length}   ·   HORS COMBAT", Vector2.Zero, Vector2.Zero, 20, Gold);
+        if(page==3){RenderInventory();return;}
         if (page == 0)
         {
             Write(details, "Équipe", Vector2.Zero, Vector2.Zero, 51, Light).AddThemeFontOverride("font", headings);
             foreach (var member in current)
-                Write(details, $"{member.Name}   ·   {member.Stats.MaxVitality} PV   ·   {member.Stats.Mana} PM",
+                Write(details, $"{member.Name}   ·   {member.Vitality}/{member.Stats.MaxVitality} PV   ·   {member.Mana}/{member.Stats.Mana} PM",
                     Vector2.Zero, new(560, 44), 25, Light);
             return;
         }
@@ -294,7 +299,7 @@ internal sealed partial class ExplorerNotebook : Control
         }
         var stats = hero.Stats;
         Write(details, "Caractéristiques de base", Vector2.Zero, Vector2.Zero, 22, Gold);
-        Write(details, $"Vitalité max  {stats.MaxVitality}       Mana  {stats.Mana}", Vector2.Zero, Vector2.Zero, 32, Light);
+        Write(details, $"Vitalité  {hero.Vitality}/{stats.MaxVitality}       Mana  {hero.Mana}/{stats.Mana}", Vector2.Zero, Vector2.Zero, 32, Light);
         var values = new GridContainer { Columns = 2 };
         values.AddThemeConstantOverride("h_separation", 14);
         values.AddThemeConstantOverride("v_separation", 12);
@@ -309,6 +314,64 @@ internal sealed partial class ExplorerNotebook : Control
         Write(values, $"Charge  {stats.Charge} / 5", Vector2.Zero, new(262, 31), 25, Light).TooltipText = "La charge revient à zéro après chaque combat.";
         void Stat(string label, int value, string tip) =>
             Write(values, $"{label}  {value}", Vector2.Zero, new(262, 31), 25, Light).TooltipText = tip;
+    }
+
+    void RenderInventory()
+    {
+        var bag=NativeProfile.Inventory;
+        Write(details,"Inventaire",Vector2.Zero,Vector2.Zero,46,Light).AddThemeFontOverride("font",headings);
+        Write(details,$"Porteur : {bag.Vitality}/{bag.MaxVitality} PV",Vector2.Zero,Vector2.Zero,25,Gold);
+        var groups=bag.Items.GroupBy(i=>i.DefinitionKey).OrderBy(g=>g.First().DisplayName).ToArray();
+        if(groups.Length==0){Write(details,"Votre sac est vide.",Vector2.Zero,Vector2.Zero,24,Light);return;}
+        foreach(var group in groups)
+        {
+            var item=group.First();
+            var row=new HBoxContainer {CustomMinimumSize=new(580,74)};
+            row.AddThemeConstantOverride("separation",14);details.AddChild(row);
+            var icon=new TextureRect {CustomMinimumSize=new(58,58),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore};
+            if(item.DefinitionKey==ClearingEncounter.HerbKey)icon.Texture=GD.Load<Texture2D>("res://assets/clairiere/medicinale-violette.webp");
+            else icon.Texture=CampItemArt.Crystal();
+            row.AddChild(icon);var words=new VBoxContainer();words.SizeFlagsHorizontal=SizeFlags.ExpandFill;row.AddChild(words);
+            Write(words,$"{item.DisplayName} ×{group.Sum(i=>i.Quantity)}",Vector2.Zero,Vector2.Zero,26,Light);
+            Write(words,$"Commune · {(item.EffectType==Leds.GameEngine.Domain.Runs.RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":"Aucun effet")}",Vector2.Zero,Vector2.Zero,21,Light);
+        }
+        if(bag.Count(ClearingEncounter.HerbKey)>0)
+        {
+            useHerbButton=Styled("Utiliser une herbe sur le Porteur",Vector2.Zero,new(560,48),23);
+            useHerbButton.Disabled=!bag.CanUseHerb;
+            useHerbButton.TooltipText=bag.CanUseHerb?"Restaure 20 PV, sans dépasser la vitalité maximale.":"Le Porteur possède déjà tous ses PV.";
+            useHerbButton.Pressed+=()=>
+            {
+                if(!bag.CanUseHerb)return;
+                int restored=bag.UseHerb();if(restored>0)inventoryChanged();
+                current=entries();Render();
+                if(useHerbButton!=null&&!useHerbButton.Disabled)useHerbButton.GrabFocus();
+                else ((Button)chapters.GetChild(3)).GrabFocus();
+            };
+            details.AddChild(useHerbButton);
+        }
+    }
+
+    internal void VerifyInventory(int herbs,int trinkets)
+    {
+        Open();Turn(3);
+        var currentBag=NativeProfile.Inventory;
+        string[] labels=details.FindChildren("*","Label",true,false).OfType<Label>().Select(l=>l.Text).ToArray();
+        if(!IsOpen||page!=3||!labels.Any(t=>t==$"Herbe médicinale ×{herbs}")||!labels.Any(t=>t==$"Babiole du camp ×{trinkets}")||
+            !labels.Contains("Commune · Restaure 20 PV")||!labels.Contains("Commune · Aucun effet")||labels.Any(t=>t.Contains("Prix",StringComparison.OrdinalIgnoreCase))||
+            useHerbButton==null||useHerbButton.Disabled==currentBag.CanUseHerb)
+            throw new InvalidOperationException("Inventaire : les objets, leur rareté, leur effet ou l’absence de prix sont incorrects.");
+        if(currentBag.CanUseHerb)
+        {
+            int expected=Math.Min(20,currentBag.MaxVitality-currentBag.Vitality),before=currentBag.Vitality;
+            useHerbButton.EmitSignal(Button.SignalName.Pressed);
+            if(currentBag.Vitality-before!=expected||currentBag.Count(ClearingEncounter.HerbKey)!=herbs-1||
+                currentBag.Count(NativePrologueInventory.TrinketKey)!=trinkets)
+                throw new InvalidOperationException("L’utilisation depuis le carnet doit soigner et consommer une seule herbe.");
+        }
+        motion?.Kill();FinishClose();
+        GD.Print("PROLOGUE_INVENTORY_UI_OK : chapitre Inventaire, quantités, rareté, effets, utilisation et aucun prix.");
     }
 
     internal void Verify(int expectedRoster, Action? checkModal = null)

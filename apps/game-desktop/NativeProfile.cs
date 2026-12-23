@@ -9,6 +9,7 @@ internal static class NativeProfile
     internal static bool NewPrologue { get; set; }
     internal static bool ArrivingFromClearing { get; set; }
     internal static NativePrologueSave.Snapshot? Resume { get; set; }
+    internal static NativePrologueInventory Inventory { get; set; } = new();
 
     internal static string DisplayName => Name.Trim().Length == 0 ? "Porteur" : Name.Trim();
     internal static string Dialogue(string value) => value.Replace("[[PLAYER]]", DisplayName, StringComparison.Ordinal);
