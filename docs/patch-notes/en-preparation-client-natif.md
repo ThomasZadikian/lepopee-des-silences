@@ -21,7 +21,7 @@
 
 ## Prologue · aperçu isolé de la clairière
 
-- La clairière retrouve sa voûte peinte et la trouée du matin à droite. Les 16 groupes associent un fond continu à 41 placements, dont les plantes médicinales et le feuillage de premier plan.
+- La clairière retrouve sa voûte peinte et la trouée du matin à droite. Deux branches de chêne encadrent la recherche. La caméra suit le Porteur en plan large et accompagne le regard vers le loup après le zoom. Les 16 groupes associent un fond continu à 41 placements, dont les plantes médicinales et le feuillage de premier plan.
 - Cinématique temps réel : fondu lent, parcours de recherche à travers la clairière, silences et regards dans les différentes directions, cinq dialogues à validation manuelle (dont « Je crois me souvenir que c’était par ici. » avant le zoom), découverte avec icône d’herbe transparente, cueillette, confrontation et attaque. Une demande de combat est émise à la fin, une seule fois. La mise en scène laisse le temps de lire la blessure du loup avant le bond.
 - Huit poses de marche du loup, déclenchées selon la distance parcourue. À l’arrêt, il protège sa patte avant de montrer les crocs au grondement. Deux poses distinctes accompagnent le repli et le bond.
 - La lumière de la lanterne suit le Porteur. Les ombres restent au sol pendant les sauts. La poussière dans les rayons se raréfie pendant le face-à-face. Un frémissement de fougère annonce le loup et une projection de terre marque son bond. Ajouter `--reduced-motion` aux arguments de l’aperçu pour figer l’ambiance et désactiver particules et parallaxe. Voir [le guide de réemploi](../reference/clairiere-ambiance.md).

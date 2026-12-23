@@ -1,23 +1,25 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=22 format=3]
 [ext_resource type="Texture2D" path="res://assets/clairiere/sous-bois.webp" id="1"]
 [ext_resource type="Texture2D" path="res://assets/clairiere/buisson-ombre.webp" id="2"]
 [ext_resource type="Texture2D" path="res://assets/clairiere/fougere.webp" id="3"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/herbe.webp" id="4"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/rocher-bas.webp" id="5"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/pierres.webp" id="6"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/tronc-mort.webp" id="7"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/brindilles.webp" id="8"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/racines.webp" id="9"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/ronces.webp" id="10"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/caillou.webp" id="11"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/feuilles-mortes.webp" id="12"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/mousse.webp" id="13"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/fougere-doree.webp" id="14"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/champignons.webp" id="15"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/fleurs-sauvages.webp" id="16"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/medicinale-blanche.webp" id="17"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/medicinale-violette.webp" id="18"]
-[ext_resource type="Texture2D" path="res://assets/clairiere/medicinale-jaune.webp" id="19"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/chene-gauche.webp" id="4"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/chene-droite.webp" id="5"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/herbe.webp" id="6"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/rocher-bas.webp" id="7"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/pierres.webp" id="8"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/tronc-mort.webp" id="9"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/brindilles.webp" id="10"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/racines.webp" id="11"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/ronces.webp" id="12"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/caillou.webp" id="13"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/feuilles-mortes.webp" id="14"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/mousse.webp" id="15"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/fougere-doree.webp" id="16"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/champignons.webp" id="17"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/fleurs-sauvages.webp" id="18"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/medicinale-blanche.webp" id="19"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/medicinale-violette.webp" id="20"]
+[ext_resource type="Texture2D" path="res://assets/clairiere/medicinale-jaune.webp" id="21"]
 
 [node name="ClairiereDecor" type="Node2D"]
 
@@ -35,7 +37,7 @@ scale = Vector2(0.54028436, 0.54027119)
 z_index = 294
 texture = ExtResource("2")
 metadata/foot_y = 294
-metadata/parallax = -0.017
+metadata/parallax = -0.052
 [node name="buisson-ombre-2" type="Sprite2D" parent="lisiere"]
 centered = false
 position = Vector2(394, 177.95)
@@ -43,7 +45,7 @@ scale = Vector2(0.36966825, 0.36966102)
 z_index = 287
 texture = ExtResource("2")
 metadata/foot_y = 287
-metadata/parallax = -0.012
+metadata/parallax = -0.033
 [node name="fougere-3" type="Sprite2D" parent="lisiere"]
 centered = false
 position = Vector2(570, 255.23)
@@ -51,25 +53,25 @@ scale = Vector2(0.27190332, 0.27191860)
 z_index = 302
 texture = ExtResource("3")
 metadata/foot_y = 302
-metadata/parallax = -0.008
+metadata/parallax = -0.021
 
 [node name="voute" type="Node2D" parent="."]
-[node name="buisson-ombre-4" type="Sprite2D" parent="voute"]
+[node name="chene-gauche-4" type="Sprite2D" parent="voute"]
 centered = false
-position = Vector2(240, -163.73)
-scale = Vector2(0.66350711, 0.66349153)
+position = Vector2(-126, -173.83)
+scale = Vector2(0.92619048, 0.92618367)
 z_index = 1560
-texture = ExtResource("2")
-metadata/foot_y = 32
-metadata/parallax = 0.023
-[node name="buisson-ombre-5" type="Sprite2D" parent="voute"]
+texture = ExtResource("4")
+metadata/foot_y = 280
+metadata/parallax = 0.215
+[node name="chene-droite-5" type="Sprite2D" parent="voute"]
 centered = false
-position = Vector2(1125, -135.77)
-scale = Vector2(0.56872038, 0.56871186)
+position = Vector2(1376, -124.05)
+scale = Vector2(0.96682464, 0.96681818)
 z_index = 1560
-texture = ExtResource("2")
-metadata/foot_y = 32
-metadata/parallax = 0.017
+texture = ExtResource("5")
+metadata/foot_y = 195
+metadata/parallax = 0.154
 
 [node name="buissons-arriere" type="Node2D" parent="."]
 [node name="herbe-6" type="Sprite2D" parent="buissons-arriere"]
@@ -77,7 +79,7 @@ centered = false
 position = Vector2(1185.5, 305.53)
 scale = Vector2(0.25816024, 0.25816667)
 z_index = 352
-texture = ExtResource("4")
+texture = ExtResource("6")
 metadata/foot_y = 352
 metadata/parallax = 0
 [node name="fougere-7" type="Sprite2D" parent="buissons-arriere"]
@@ -103,7 +105,7 @@ centered = false
 position = Vector2(0.5, 541.72)
 scale = Vector2(0.25265957, 0.25266332)
 z_index = 592
-texture = ExtResource("5")
+texture = ExtResource("7")
 metadata/foot_y = 592
 metadata/parallax = 0
 [node name="pierres-10" type="Sprite2D" parent="rochers-arriere"]
@@ -111,7 +113,7 @@ centered = false
 position = Vector2(1323, 609.43)
 scale = Vector2(0.18881119, 0.18883562)
 z_index = 637
-texture = ExtResource("6")
+texture = ExtResource("8")
 metadata/foot_y = 637
 metadata/parallax = 0
 
@@ -121,7 +123,7 @@ centered = false
 position = Vector2(260, 266.44)
 scale = Vector2(0.47317073, 0.47316667)
 z_index = 380
-texture = ExtResource("7")
+texture = ExtResource("9")
 metadata/foot_y = 380
 metadata/parallax = 0
 [node name="brindilles-12" type="Sprite2D" parent="bois-mort"]
@@ -129,7 +131,7 @@ centered = false
 position = Vector2(1141.5, 680.44)
 scale = Vector2(0.14705882, 0.14706587)
 z_index = 705
-texture = ExtResource("8")
+texture = ExtResource("10")
 metadata/foot_y = 705
 metadata/parallax = 0
 
@@ -139,7 +141,7 @@ centered = false
 position = Vector2(1336.5, 284.39)
 scale = Vector2(0.36222910, 0.36222973)
 z_index = 338
-texture = ExtResource("9")
+texture = ExtResource("11")
 metadata/foot_y = 338
 metadata/parallax = 0
 [node name="racines-14" type="Sprite2D" parent="racines"]
@@ -147,7 +149,7 @@ centered = false
 position = Vector2(12, 452.35)
 scale = Vector2(0.32198142, 0.32195946)
 z_index = 500
-texture = ExtResource("9")
+texture = ExtResource("11")
 metadata/foot_y = 500
 metadata/parallax = 0
 
@@ -157,7 +159,7 @@ centered = false
 position = Vector2(384, 323.75)
 scale = Vector2(0.28333333, 0.28333333)
 z_index = 379
-texture = ExtResource("10")
+texture = ExtResource("12")
 metadata/foot_y = 379
 metadata/parallax = 0
 [node name="ronces-16" type="Sprite2D" parent="ronces"]
@@ -165,7 +167,7 @@ centered = false
 position = Vector2(1482.5, 483.12)
 scale = Vector2(0.29166667, 0.29169231)
 z_index = 540
-texture = ExtResource("10")
+texture = ExtResource("12")
 metadata/foot_y = 540
 metadata/parallax = 0
 
@@ -175,7 +177,7 @@ centered = false
 position = Vector2(321.5, 526.86)
 scale = Vector2(0.12053571, 0.12055046)
 z_index = 540
-texture = ExtResource("11")
+texture = ExtResource("13")
 metadata/foot_y = 540
 metadata/parallax = 0
 [node name="caillou-18" type="Sprite2D" parent="cailloux"]
@@ -183,7 +185,7 @@ centered = false
 position = Vector2(1440.5, 377.75)
 scale = Vector2(0.08482143, 0.08486239)
 z_index = 387
-texture = ExtResource("11")
+texture = ExtResource("13")
 metadata/foot_y = 387
 metadata/parallax = 0
 [node name="pierres-19" type="Sprite2D" parent="cailloux"]
@@ -191,7 +193,7 @@ centered = false
 position = Vector2(122, 629.37)
 scale = Vector2(0.20979021, 0.20979452)
 z_index = 660
-texture = ExtResource("6")
+texture = ExtResource("8")
 metadata/foot_y = 660
 metadata/parallax = 0
 
@@ -201,7 +203,7 @@ centered = false
 position = Vector2(336.5, 614.96)
 scale = Vector2(0.26644737, 0.26645161)
 z_index = 648
-texture = ExtResource("12")
+texture = ExtResource("14")
 metadata/foot_y = 648
 metadata/parallax = 0
 [node name="mousse-21" type="Sprite2D" parent="litiere"]
@@ -209,7 +211,7 @@ centered = false
 position = Vector2(1259, 594.31)
 scale = Vector2(0.25465839, 0.25466216)
 z_index = 632
-texture = ExtResource("13")
+texture = ExtResource("15")
 metadata/foot_y = 632
 metadata/parallax = 0
 [node name="feuilles-mortes-22" type="Sprite2D" parent="litiere"]
@@ -217,7 +219,7 @@ centered = false
 position = Vector2(1128.5, 664.86)
 scale = Vector2(0.22697368, 0.22693548)
 z_index = 693
-texture = ExtResource("12")
+texture = ExtResource("14")
 metadata/foot_y = 693
 metadata/parallax = 0
 [node name="brindilles-23" type="Sprite2D" parent="litiere"]
@@ -225,7 +227,7 @@ centered = false
 position = Vector2(486, 813.35)
 scale = Vector2(0.18954248, 0.18952096)
 z_index = 845
-texture = ExtResource("8")
+texture = ExtResource("10")
 metadata/foot_y = 845
 metadata/parallax = 0
 [node name="feuilles-mortes-24" type="Sprite2D" parent="litiere"]
@@ -233,7 +235,7 @@ centered = false
 position = Vector2(281.5, 390.2)
 scale = Vector2(0.16776316, 0.16774194)
 z_index = 411
-texture = ExtResource("12")
+texture = ExtResource("14")
 metadata/foot_y = 411
 metadata/parallax = 0
 
@@ -259,7 +261,7 @@ centered = false
 position = Vector2(403, 354.68)
 scale = Vector2(0.20178042, 0.20177778)
 z_index = 391
-texture = ExtResource("4")
+texture = ExtResource("6")
 metadata/foot_y = 391
 metadata/parallax = 0
 [node name="fougere-doree-28" type="Sprite2D" parent="fougeres-herbes"]
@@ -267,7 +269,7 @@ centered = false
 position = Vector2(1564.5, 475.66)
 scale = Vector2(0.31879195, 0.31880952)
 z_index = 556
-texture = ExtResource("14")
+texture = ExtResource("16")
 metadata/foot_y = 556
 metadata/parallax = 0
 
@@ -277,7 +279,7 @@ centered = false
 position = Vector2(374.5, 380.2)
 scale = Vector2(0.14590747, 0.14588235)
 z_index = 405
-texture = ExtResource("15")
+texture = ExtResource("17")
 metadata/foot_y = 405
 metadata/parallax = 0
 [node name="fleurs-sauvages-30" type="Sprite2D" parent="fleurs"]
@@ -285,7 +287,7 @@ centered = false
 position = Vector2(1074.5, 272.96)
 scale = Vector2(0.18518519, 0.18520000)
 z_index = 310
-texture = ExtResource("16")
+texture = ExtResource("18")
 metadata/foot_y = 310
 metadata/parallax = 0
 [node name="champignons-31" type="Sprite2D" parent="fleurs"]
@@ -293,7 +295,7 @@ centered = false
 position = Vector2(1379.5, 707.15)
 scale = Vector2(0.18149466, 0.18147059)
 z_index = 738
-texture = ExtResource("15")
+texture = ExtResource("17")
 metadata/foot_y = 738
 metadata/parallax = 0
 
@@ -303,7 +305,7 @@ centered = false
 position = Vector2(255, 442.19)
 scale = Vector2(0.31250000, 0.31248927)
 z_index = 515
-texture = ExtResource("17")
+texture = ExtResource("19")
 metadata/foot_y = 515
 metadata/parallax = 0
 [node name="medicinale-violette-33" type="Sprite2D" parent="medicinales"]
@@ -311,7 +313,7 @@ centered = false
 position = Vector2(847, 316.39)
 scale = Vector2(0.32699620, 0.32698630)
 z_index = 388
-texture = ExtResource("18")
+texture = ExtResource("20")
 metadata/foot_y = 388
 metadata/parallax = 0
 [node name="medicinale-jaune-34" type="Sprite2D" parent="medicinales"]
@@ -319,7 +321,7 @@ centered = false
 position = Vector2(1333, 507.36)
 scale = Vector2(0.31756757, 0.31755869)
 z_index = 575
-texture = ExtResource("19")
+texture = ExtResource("21")
 metadata/foot_y = 575
 metadata/parallax = 0
 
@@ -329,7 +331,7 @@ centered = false
 position = Vector2(-46.5, 813.91)
 scale = Vector2(0.50797872, 0.50798995)
 z_index = 915
-texture = ExtResource("5")
+texture = ExtResource("7")
 metadata/foot_y = 915
 metadata/parallax = 0
 [node name="pierres-36" type="Sprite2D" parent="rochers-avant"]
@@ -337,50 +339,50 @@ centered = false
 position = Vector2(1181, 815.2)
 scale = Vector2(0.26573427, 0.26575342)
 z_index = 854
-texture = ExtResource("6")
+texture = ExtResource("8")
 metadata/foot_y = 854
 metadata/parallax = 0
 
 [node name="ombre-avant" type="Node2D" parent="."]
 [node name="buisson-ombre-37" type="Sprite2D" parent="ombre-avant"]
 centered = false
-position = Vector2(-212, 732.36)
-scale = Vector2(0.90047393, 0.90047458)
+position = Vector2(-174, 707.8)
+scale = Vector2(0.99052133, 0.99050847)
 z_index = 1616
 texture = ExtResource("2")
-metadata/foot_y = 998
-metadata/parallax = 0.046
+metadata/foot_y = 1000
+metadata/parallax = 0.104
 [node name="buisson-ombre-38" type="Sprite2D" parent="ombre-avant"]
 centered = false
-position = Vector2(1299.5, 812.85)
-scale = Vector2(0.86492891, 0.86491525)
+position = Vector2(1254, 753.99)
+scale = Vector2(0.97630332, 0.97630508)
 z_index = 1617
 texture = ExtResource("2")
-metadata/foot_y = 1068
-metadata/parallax = 0.046
+metadata/foot_y = 1042
+metadata/parallax = 0.096
 
 [node name="premier-plan" type="Node2D" parent="."]
 [node name="fougere-doree-39" type="Sprite2D" parent="premier-plan"]
 centered = false
-position = Vector2(85, 814.71)
-scale = Vector2(0.62416107, 0.62416667)
+position = Vector2(89.5, 740.67)
+scale = Vector2(0.86241611, 0.86242063)
 z_index = 1618
-texture = ExtResource("14")
-metadata/foot_y = 972
-metadata/parallax = 0.057
+texture = ExtResource("16")
+metadata/foot_y = 958
+metadata/parallax = 0.183
 [node name="fougere-40" type="Sprite2D" parent="premier-plan"]
 centered = false
-position = Vector2(1530, 801.27)
-scale = Vector2(0.57401813, 0.57401163)
+position = Vector2(1415.5, 764.22)
+scale = Vector2(0.81268882, 0.81267442)
 z_index = 1619
 texture = ExtResource("3")
-metadata/foot_y = 900
-metadata/parallax = 0.05
+metadata/foot_y = 904
+metadata/parallax = 0.154
 [node name="fougere-41" type="Sprite2D" parent="premier-plan"]
 centered = false
-position = Vector2(313.5, 898.3)
-scale = Vector2(0.49244713, 0.49244186)
+position = Vector2(318, 852.17)
+scale = Vector2(0.74320242, 0.74319767)
 z_index = 1620
 texture = ExtResource("3")
-metadata/foot_y = 983
-metadata/parallax = 0.039
+metadata/foot_y = 980
+metadata/parallax = 0.128

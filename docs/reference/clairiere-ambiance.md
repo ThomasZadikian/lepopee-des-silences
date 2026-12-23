@@ -19,7 +19,8 @@ La scène `ClairiereDecor.tscn` est la source chargée par le jeu. Le fichier `a
 
 - La peinture `sous-bois.webp` porte la voûte, le sol et les trouées fixes. Pour changer la silhouette d’un grand arbre peint, il faut retravailler cette image. Les buissons, le bois mort, les plantes et les éléments proches ajoutés par-dessus ont leurs propres sprites.
 - Pour régler une occlusion, conserver la position visuelle et modifier le `z_index` de la pièce à partir de son appui réel au sol. Dans le relevé, `key` vaut dix fois cet indice. Plus l’indice est élevé, plus la pièce est proche du spectateur. Les appuis du Porteur et du loup commandent leur tri même pendant un saut.
-- Garder `metadata/parallax` à zéro pour les appuis fixes. Réserver les faibles valeurs négatives aux lointains et positives au premier plan. La parallaxe s’annule progressivement quand la caméra se rapproche.
+- Garder `metadata/parallax` à zéro pour les appuis fixes. Réserver les faibles valeurs négatives aux lointains et positives au premier plan. Le cadre large dispose de 7,5 % de marge de zoom pour suivre le Porteur sans découvrir de bord vide. Les deux branches proches de la caméra sont des découpes indépendantes. Les buissons du lointain glissent en sens inverse par rapport au sol. Le rapprochement conserve ce décalage. La caméra anticipe le bruit à gauche, puis se centre entre le Porteur et le loup. Le mode réduit conserve le zoom narratif et neutralise le suivi et la parallaxe.
+- Dans `FrameShot`, `track` amortit la cible du regard. `drift` est appliqué au déplacement optique, plafonné à 110 unités sur X et 46 sur Y. Prévoir une marge hors cadre pour toute découpe dont un bord est franc. Le test compare les positions aux deux extrémités de la recherche et vérifie aussi le plan d’écoute.
 - La fougère qui réagit au bruit et la médicinale violette ont des rôles dans `ClearingIntro.cs`. Conserver ces références et leurs pivots en déplaçant les pièces.
 
 ## Réemployer les effets

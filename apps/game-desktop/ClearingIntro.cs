@@ -35,7 +35,7 @@ public partial class ClearingIntro : Node2D
     ColorRect veil=null!;
     Beat beat;
     float elapsed, stride, zoom=1, dialogueTime, atmosphereTime;
-    Vector2 heroFoot, wolfFoot, cameraFocus;
+    Vector2 heroFoot, wolfFoot, cameraFocus, track;
     int direction;
     bool heroFlip, moving, said, collected, wolfVisible, handoff, auto, smoke;
     float heroLift, wolfLift;
@@ -249,16 +249,42 @@ public partial class ClearingIntro : Node2D
                 if(U(.7f)>=1)Enter(Beat.Handoff);break;
         }
     }
+    void FrameShot(float delta)
+    {
+        float close = Mathf.Clamp((zoom - 1) / .48f, 0, 1);
+        // Keep the search in a wide shot. The extra margin is just enough to pan without
+        // ever showing the edge of the painting. Pull the gaze left before the wolf enters.
+        Vector2 wide = (heroFoot - mapSize / 2) * new Vector2(.105f, .061f);
+        Vector2 detail = beat switch
+        {
+            Beat.Listening => new(-96, -32),
+            Beat.WolfEnter => (wolfFoot + heroFoot) * .5f - cameraFocus,
+            >= Beat.Recoil => (wolfStop + heroFoot) * .5f - cameraFocus,
+            _ => new(18, -9)
+        };
+        var target = wide.Lerp(detail, close);
+        if (reducedMotion) track = Vector2.Zero;
+        else track = track.Lerp(target, 1 - Mathf.Exp(-delta * 3.4f));
+
+        float scale = zoom + (reducedMotion ? 0 : .075f * (1 - close));
+        world.Scale = Vector2.One * scale;
+        world.Position = (mapSize / 2 - (cameraFocus + track) * scale)
+            .Clamp(mapSize * (1 - scale), Vector2.Zero);
+
+        // Project optical travel onto the individual planes. Anchored props never move.
+        var travel = track * new Vector2(9, 6);
+        foreach (var (sprite, origin, drift) in movingDecor)
+        {
+            // Limit foreground travel so the cut ends of the branches always remain outside.
+            var shift = (travel * drift).Clamp(new Vector2(-110,-46), new Vector2(110,46));
+            sprite.Position = origin - shift;
+        }
+    }
+
     void Layout(float delta=0)
     {
-        world.Scale=Vector2.One*zoom;
-        world.Position=new(Mathf.Clamp(mapSize.X/2-cameraFocus.X*zoom,mapSize.X*(1-zoom),0),
-            Mathf.Clamp(mapSize.Y/2-cameraFocus.Y*zoom,mapSize.Y*(1-zoom),0));
+        FrameShot(delta);
         float close=Mathf.Clamp((zoom-1)/.48f,0,1);
-        var pan=(heroFoot-mapSize/2)*(1-close);
-        foreach (var (sprite,origin,drift) in movingDecor)
-            sprite.Position=origin-pan*drift;
-
         // Pivot at ground level, once, before the animal steps out.
         float sway = !reducedMotion && beat==Beat.Listening
             ? .10f*Mathf.Sin(elapsed*15)*Mathf.Sin(U(1.4f)*Mathf.Pi) : 0;
@@ -307,10 +333,38 @@ public partial class ClearingIntro : Node2D
         int count=0;CombatRequested+=()=>count++;
         if(herb.Visible||wolf.Visible)throw new Exception("Le loup et l'herbe doivent commencer cachés.");
         var steps=new HashSet<int>();
+        var branch=world.GetNode<Sprite2D>("voute/chene-gauche-4");
+        var shrub=world.GetNode<Sprite2D>("lisiere/buisson-ombre-2");
+        float westBranch=0, westShrub=0, westCamera=0, atHerb=0;
         int dialogueCount=0;bool remembered=false;
         for(int i=0;i<2000&&!handoff;i++)
         {
             Tick(.05f);Layout(.05f);
+            var edge = world.Position + mapSize * world.Scale;
+            if (world.Position.X > .01f || world.Position.Y > .01f ||
+                edge.X < mapSize.X - .01f || edge.Y < mapSize.Y - .01f)
+                throw new Exception("Le cadre dépasse la peinture.");
+            if (reducedMotion && track != Vector2.Zero) throw new Exception("Suivi actif en mouvement réduit.");
+            if (beat==Beat.FirstLine)
+            {
+                westBranch=branch.Position.X;
+                westShrub=shrub.Position.X;
+                westCamera=world.Position.X;
+            }
+            if (beat==Beat.LookEast && elapsed>2)
+            {
+                float branchTravel=westBranch-branch.Position.X;
+                float shrubTravel=westShrub-shrub.Position.X;
+                float cameraTravel=westCamera-world.Position.X;
+                if (reducedMotion
+                    ? branchTravel!=0 || shrubTravel!=0 || cameraTravel!=0
+                    : branchTravel<130 || shrubTravel>=0 || cameraTravel<70)
+                    throw new Exception("Parallaxe du plan large incohérente.");
+                GD.Print($"CLEARING_DEPTH: camera={cameraTravel:F1}, branch={branchTravel:F1}, background={shrubTravel:F1}");
+            }
+            if (beat==Beat.PickLine) atHerb=branch.Position.X;
+            if (beat==Beat.Listening && elapsed>1.3f && !reducedMotion && branch.Position.X-atHerb<80)
+                throw new Exception("Premier plan figé pendant l’écoute.");
             if(beat==Beat.WolfEnter)
             {
                 steps.Add(walkIndex);
@@ -349,17 +403,17 @@ public partial class ClearingIntro : Node2D
             }
             if(scene.beat is Beat.RevealHerb or Beat.Notice or Beat.ApproachHerb)
             {
-                var pos=scene.world.Position+scene.heroFoot*scene.zoom;
+                var pos=scene.world.ToGlobal(scene.heroFoot);
                 var ink=new Color(.065f,.045f,.11f,.88f);
                 if(scene.beat==Beat.Notice)
                 {
-                    var mark=pos+new Vector2(30,-112)*scene.zoom;
+                    var mark=pos+new Vector2(30,-112)*scene.world.Scale;
                     DrawStringOutline(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,5,ink);
                     DrawString(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,NativeUi.Gold);
                 }
                 // Place the floating silhouette against the dark ground, clear of the white flowers.
                 float pulse=scene.reducedMotion?0:2*Mathf.Sin(scene.atmosphereTime*2.2f);
-                var center=scene.world.Position+new Vector2(817,324)*scene.zoom-new Vector2(0,pulse);
+                var center=scene.world.ToGlobal(new Vector2(817,324))-new Vector2(0,pulse);
                 var icon=new Rect2(center-new Vector2(32,27),new Vector2(64,54));
                 DrawTextureRect(scene.herbIcon,new Rect2(icon.Position+new Vector2(2,3),icon.Size),false,ink);
                 DrawTextureRect(scene.herbIcon,icon,false,new Color(1.6f,1.38f,1.65f));
