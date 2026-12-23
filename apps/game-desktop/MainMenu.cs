@@ -37,6 +37,8 @@ public partial class MainMenu : Control
             input.EmitSignal(LineEdit.SignalName.TextSubmitted, input.Text);
             return;
         }
+        if(args.Any(a=>a is "--clearing-intro-preview" or "--clearing-intro-smoke" or "--clearing-intro-autoplay"))
+        { CallDeferred(nameof(OpenClearingIntro)); return; }
         if(args.Any(a=>a is "--training" or "--training-smoke"))
         { CallDeferred(nameof(OpenTraining)); return; }
         if(args.Any(a=>a is "--hall-paint" or "--palier-paint" or "--palace-smoke"))
@@ -47,6 +49,7 @@ public partial class MainMenu : Control
     }
 
     void OpenCampSmoke() => Open(NativeProfile.CampScene);
+    void OpenClearingIntro() => Open("res://ClearingIntro.tscn");
     void OpenTraining() => Open("res://CombatTraining.tscn");
     void OpenPalaceLab() => Open("res://PalacePaintLab.tscn");
 

@@ -18,3 +18,11 @@
 - Le client Vue, son lanceur, son image de conteneur et ses vérifications navigateur ne font plus partie de cette branche.
 - Géométrie, illustrations, planches et médias réutilisables conservés hors du client web, sans les réintroduire dans le parcours du prologue.
 - Les services, migrations, données de comptes historiques et volumes restent intacts. Un retrait du code n’arrête aucun déploiement.
+
+## Prologue · aperçu isolé de la clairière
+
+- Carte peinte composée de 16 groupes, 41 placements et ressources indépendantes, lumière identique au Camp. Porteur seul, plantes médicinales et loup blessé illustré.
+- Cinématique temps réel : fondu lent, parcours de recherche à travers la clairière, silences et regards dans les différentes directions, cinq dialogues à validation manuelle (dont « Je crois me souvenir que c’était par ici. » avant le zoom), découverte avec icône d’herbe transparente, cueillette, confrontation et attaque. Une demande de combat est émise à la fin, une seule fois. La mise en scène laisse le temps de lire la blessure du loup avant le bond.
+- Atmosphère de matinée : poussières dorées en suspension, trois zones de lumière animées discrètement et intégrées aux calques. Aucun décor supplémentaire incrusté ni déformation des objets.
+- Cet aperçu ne modifie pas encore le parcours Titre → Camp → Temple, les sauvegardes, ni les mécaniques des combats. L’entrée du tutoriel reste à relier à une rencontre dédiée Porteur/loup, après validation du scénario et de ses règles.
+- Lancement dans Godot .NET : `-- --clearing-intro-preview` ; contrôle automatisé `-- --clearing-intro-smoke`. Le mode `-- --clearing-intro-autoplay` sert uniquement à enregistrer une présentation.
