@@ -55,8 +55,8 @@ public partial class MainMenu : Control
                 return;
             }
         }
-        if(args.Any(a=>a is "--training" or "--training-smoke"))
-        { CallDeferred(nameof(OpenTraining)); return; }
+        if(args.Any(a=>a is "--training" or "--training-smoke") && !root.HasMeta("training_started"))
+        { root.SetMeta("training_started",true); CallDeferred(nameof(OpenTraining)); return; }
         if(args.Any(a=>a is "--hall-paint" or "--palier-paint" or "--palace-smoke"))
         { CallDeferred(nameof(OpenPalaceLab)); return; }
         if(args.Contains("--smoke")||args.Contains("--camp-smoke")||args.Contains("--prologue-smoke")||args.Contains("--capture"))
@@ -67,7 +67,7 @@ public partial class MainMenu : Control
     void OpenCampSmoke() => Open(NativeProfile.CampScene);
     void OpenClearingIntro() => Open("res://ClearingIntro.tscn");
     void OpenDuel() => Open("res://ClearingEncounter.tscn");
-    void OpenTraining() => Open("res://CombatTraining.tscn");
+    void OpenTraining() => Open("res://SideBattle.tscn");
     void OpenPalaceLab() => Open("res://PalacePaintLab.tscn");
 
     void Build()

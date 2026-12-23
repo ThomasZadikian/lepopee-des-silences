@@ -1,0 +1,5896 @@
+{
+  "version": 1,
+  "order": "row-major",
+  "modules": {
+    "call": {
+      "phase": "cast",
+      "mode": "cast",
+      "layer": "foreground",
+      "art": null,
+      "color": "#fa70bd",
+      "file": "png/call.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.52,
+      "anchor": "source"
+    },
+    "bud": {
+      "phase": "cast",
+      "mode": "cast",
+      "layer": "foreground",
+      "art": null,
+      "color": "#73f5ab",
+      "file": "png/bud.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.51,
+      "anchor": "source"
+    },
+    "watch": {
+      "phase": "cast",
+      "mode": "cast",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffba51",
+      "file": "png/watch.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.65,
+      "anchor": "source"
+    },
+    "book": {
+      "phase": "cast",
+      "mode": "cast",
+      "layer": "foreground",
+      "art": 4,
+      "color": "#52efeb",
+      "file": "png/book.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "source"
+    },
+    "knot": {
+      "phase": "cast",
+      "mode": "cast",
+      "layer": "foreground",
+      "art": null,
+      "color": "#52efeb",
+      "file": "png/knot.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "source"
+    },
+    "bluecast": {
+      "phase": "cast",
+      "mode": "cast",
+      "layer": "foreground",
+      "art": null,
+      "color": "#55baff",
+      "file": "png/bluecast.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "source"
+    },
+    "stonecast": {
+      "phase": "cast",
+      "mode": "cast",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ba83ff",
+      "file": "png/stonecast.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "source"
+    },
+    "hat": {
+      "phase": "cast",
+      "mode": "cast",
+      "layer": "foreground",
+      "art": 24,
+      "color": "#ffba51",
+      "file": "png/hat.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "source"
+    },
+    "tea": {
+      "phase": "cast",
+      "mode": "cast",
+      "layer": "foreground",
+      "art": 12,
+      "color": "#ffba51",
+      "file": "png/tea.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "source"
+    },
+    "redbook": {
+      "phase": "cast",
+      "mode": "cast",
+      "layer": "foreground",
+      "art": 13,
+      "color": "#ff4a47",
+      "file": "png/redbook.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "source"
+    },
+    "gear": {
+      "phase": "cast",
+      "mode": "cast",
+      "layer": "foreground",
+      "art": 17,
+      "color": "#ff8334",
+      "file": "png/gear.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "source"
+    },
+    "arrow": {
+      "phase": "travel",
+      "mode": "travel",
+      "layer": "foreground",
+      "art": 21,
+      "color": "#ffe39e",
+      "file": "png/arrow.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 8,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.65,
+      "anchor": "path",
+      "loopStart": 0,
+      "loopEnd": 7
+    },
+    "bolt": {
+      "phase": "travel",
+      "mode": "travel",
+      "layer": "foreground",
+      "art": 21,
+      "color": "#ffba51",
+      "file": "png/bolt.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 8,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.41,
+      "anchor": "path",
+      "loopStart": 0,
+      "loopEnd": 7
+    },
+    "fire": {
+      "phase": "travel",
+      "mode": "travel",
+      "layer": "foreground",
+      "art": 9,
+      "color": "#55baff",
+      "file": "png/fire.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 8,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.65,
+      "anchor": "path",
+      "loopStart": 0,
+      "loopEnd": 7
+    },
+    "tray": {
+      "phase": "travel",
+      "mode": "travel",
+      "layer": "foreground",
+      "art": 10,
+      "color": "#ffe39e",
+      "file": "png/tray.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 8,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.65,
+      "anchor": "path",
+      "loopStart": 0,
+      "loopEnd": 7
+    },
+    "quill": {
+      "phase": "travel",
+      "mode": "travel",
+      "layer": "foreground",
+      "art": 14,
+      "color": "#ac83cc",
+      "file": "png/quill.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 8,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.65,
+      "anchor": "path",
+      "loopStart": 0,
+      "loopEnd": 7
+    },
+    "paper": {
+      "phase": "travel",
+      "mode": "travel",
+      "layer": "foreground",
+      "art": 15,
+      "color": "#ffe39e",
+      "file": "png/paper.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 8,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.65,
+      "anchor": "path",
+      "loopStart": 0,
+      "loopEnd": 7
+    },
+    "prism": {
+      "phase": "travel",
+      "mode": "travel",
+      "layer": "foreground",
+      "art": 5,
+      "color": "#52efeb",
+      "file": "png/prism.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 8,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.65,
+      "anchor": "path",
+      "loopStart": 0,
+      "loopEnd": 7
+    },
+    "trail": {
+      "phase": "travel",
+      "mode": "trail",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffe39e",
+      "file": "png/trail.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "segment"
+    },
+    "jump": {
+      "phase": "travel",
+      "mode": "trail",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffba51",
+      "file": "png/jump.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "segment"
+    },
+    "link": {
+      "phase": "travel",
+      "mode": "trail",
+      "layer": "foreground",
+      "art": null,
+      "color": "#52efeb",
+      "file": "png/link.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "segment",
+      "loopStart": 0,
+      "loopEnd": 15
+    },
+    "darklink": {
+      "phase": "travel",
+      "mode": "trail",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ba83ff",
+      "file": "png/darklink.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "segment",
+      "loopStart": 0,
+      "loopEnd": 15
+    },
+    "pull": {
+      "phase": "travel",
+      "mode": "trail",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ac83cc",
+      "file": "png/pull.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "segment"
+    },
+    "bluetrail": {
+      "phase": "travel",
+      "mode": "trail",
+      "layer": "foreground",
+      "art": null,
+      "color": "#55baff",
+      "file": "png/bluetrail.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "segment"
+    },
+    "ricochet": {
+      "phase": "travel",
+      "mode": "trail",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffba51",
+      "file": "png/ricochet.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "segment"
+    },
+    "quiet": {
+      "phase": "travel",
+      "mode": "trail",
+      "layer": "foreground",
+      "art": null,
+      "color": "#e7daff",
+      "file": "png/quiet.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "segment"
+    },
+    "mistline": {
+      "phase": "travel",
+      "mode": "trail",
+      "layer": "foreground",
+      "art": null,
+      "color": "#e7daff",
+      "file": "png/mistline.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "segment"
+    },
+    "letters": {
+      "phase": "travel",
+      "mode": "trail",
+      "layer": "foreground",
+      "art": null,
+      "color": "#52efeb",
+      "file": "png/letters.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "segment"
+    },
+    "shield": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": 0,
+      "color": "#ffba51",
+      "file": "png/shield.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "castle": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "mid",
+      "art": 1,
+      "color": "#ffba51",
+      "file": "png/castle.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.55,
+      "anchor": "target"
+    },
+    "lantern": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": 3,
+      "color": "#ff8334",
+      "file": "png/lantern.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "oath": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": 0,
+      "color": "#ffe39e",
+      "file": "png/oath.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "mint": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": null,
+      "color": "#73f5ab",
+      "file": "png/mint.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "bless": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffba51",
+      "file": "png/bless.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "lily": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "mid",
+      "art": 25,
+      "color": "#73f5ab",
+      "file": "png/lily.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.47,
+      "anchor": "target"
+    },
+    "glass": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "mid",
+      "art": 26,
+      "color": "#73f5ab",
+      "file": "png/glass.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.65,
+      "anchor": "target"
+    },
+    "leaf": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": 7,
+      "color": "#73f5ab",
+      "file": "png/leaf.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "grace": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffe39e",
+      "file": "png/grace.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "blueguard": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": 6,
+      "color": "#52efeb",
+      "file": "png/blueguard.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "stone": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": 22,
+      "color": "#ba83ff",
+      "file": "png/stone.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "teaheal": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": null,
+      "color": "#73f5ab",
+      "file": "png/teaheal.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "portal": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "mid",
+      "art": 1,
+      "color": "#ffba51",
+      "file": "png/portal.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "brace": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": 17,
+      "color": "#ff8334",
+      "file": "png/brace.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "mana": {
+      "phase": "impact",
+      "mode": "rise",
+      "layer": "foreground",
+      "art": null,
+      "color": "#55baff",
+      "file": "png/mana.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "claws": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 20,
+      "color": "#ff4a47",
+      "file": "png/claws.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "blade": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 19,
+      "color": "#e7daff",
+      "file": "png/blade.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "staff": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": null,
+      "color": "#52efeb",
+      "file": "png/staff.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "arc": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 2,
+      "color": "#ffba51",
+      "file": "png/arc.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "back": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 2,
+      "color": "#ff8334",
+      "file": "png/back.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.89,
+      "anchor": "target"
+    },
+    "finish": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 2,
+      "color": "#ffe39e",
+      "file": "png/finish.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.35,
+      "anchor": "target"
+    },
+    "thorn": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 27,
+      "color": "#ff4a47",
+      "file": "png/thorn.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "leafcut": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 15,
+      "color": "#52efeb",
+      "file": "png/leafcut.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "cloth": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 16,
+      "color": "#ac83cc",
+      "file": "png/cloth.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "revers": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 10,
+      "color": "#ffe39e",
+      "file": "png/revers.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "trayarc": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 10,
+      "color": "#ffe39e",
+      "file": "png/trayarc.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "cut": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 14,
+      "color": "#ac83cc",
+      "file": "png/cut.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "woodarc": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 18,
+      "color": "#ff8334",
+      "file": "png/woodarc.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "spin1": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 17,
+      "color": "#ffba51",
+      "file": "png/spin1.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "spin2": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 17,
+      "color": "#ff8334",
+      "file": "png/spin2.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "spin3": {
+      "phase": "impact",
+      "mode": "slash",
+      "layer": "foreground",
+      "art": 17,
+      "color": "#ff4a47",
+      "file": "png/spin3.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": 6,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "lintel": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 11,
+      "color": "#ba83ff",
+      "file": "png/lintel.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "punch": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffe39e",
+      "file": "png/punch.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "hit": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffe39e",
+      "file": "png/hit.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "catch": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffba51",
+      "file": "png/catch.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "cancel": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": null,
+      "color": "#e7daff",
+      "file": "png/cancel.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "oathbreak": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 22,
+      "color": "#ffe39e",
+      "file": "png/oathbreak.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "pink": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 35,
+      "color": "#fa70bd",
+      "file": "png/pink.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "small": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 35,
+      "color": "#fa70bd",
+      "file": "png/small.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.64,
+      "anchor": "target"
+    },
+    "spark": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": null,
+      "color": "#fa70bd",
+      "file": "png/spark.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "ruby": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 28,
+      "color": "#ff4a47",
+      "file": "png/ruby.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "mercy": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ba83ff",
+      "file": "png/mercy.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "confirm": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": null,
+      "color": "#52efeb",
+      "file": "png/confirm.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "returnblue": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 9,
+      "color": "#55baff",
+      "file": "png/returnblue.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "bluehit": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 9,
+      "color": "#55baff",
+      "file": "png/bluehit.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "brass": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffba51",
+      "file": "png/brass.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "rock": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 11,
+      "color": "#ac83cc",
+      "file": "png/rock.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "inkhit": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ac83cc",
+      "file": "png/inkhit.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "paperdust": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffe39e",
+      "file": "png/paperdust.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "ghost": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 16,
+      "color": "#e7daff",
+      "file": "png/ghost.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "wood": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 18,
+      "color": "#ff8334",
+      "file": "png/wood.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "split": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 22,
+      "color": "#ff8334",
+      "file": "png/split.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "heavy": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 18,
+      "color": "#ffba51",
+      "file": "png/heavy.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.21,
+      "anchor": "target"
+    },
+    "big": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 35,
+      "color": "#fa70bd",
+      "file": "png/big.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.62,
+      "anchor": "target"
+    },
+    "medium": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 35,
+      "color": "#ba83ff",
+      "file": "png/medium.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.96,
+      "anchor": "target"
+    },
+    "answer": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": 2,
+      "color": "#ffba51",
+      "file": "png/answer.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "crit": {
+      "phase": "impact",
+      "mode": "hit",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ff4a47",
+      "file": "png/crit.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 2,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.75,
+      "anchor": "target"
+    },
+    "pageglow": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#52efeb",
+      "file": "png/pageglow.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "ward": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffba51",
+      "file": "png/ward.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "scan": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 6,
+      "color": "#52efeb",
+      "file": "png/scan.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "pulse": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#52efeb",
+      "file": "png/pulse.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "ember": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ff8334",
+      "file": "png/ember.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "freeze": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#55baff",
+      "file": "png/freeze.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "resume": {
+      "phase": "release",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#e7daff",
+      "file": "png/resume.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "shift": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 5,
+      "color": "#ba83ff",
+      "file": "png/shift.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "weaken": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#55baff",
+      "file": "png/weaken.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "mirror": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 6,
+      "color": "#55baff",
+      "file": "png/mirror.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "shadow": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 8,
+      "color": "#ba83ff",
+      "file": "png/shadow.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "eye": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 8,
+      "color": "#ba83ff",
+      "file": "png/eye.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "expose": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 8,
+      "color": "#ff4a47",
+      "file": "png/expose.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "slow": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#55baff",
+      "file": "png/slow.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "fear": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ba83ff",
+      "file": "png/fear.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "steam": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ff8334",
+      "file": "png/steam.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "sigil": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ff4a47",
+      "file": "png/sigil.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "vortex": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 23,
+      "color": "#ff4a47",
+      "file": "png/vortex.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "fade": {
+      "phase": "release",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ac83cc",
+      "file": "png/fade.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "ink": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ac83cc",
+      "file": "png/ink.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "strip": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 15,
+      "color": "#ffe39e",
+      "file": "png/strip.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "lines": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffe39e",
+      "file": "png/lines.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "margin": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#e7daff",
+      "file": "png/margin.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "fold": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 15,
+      "color": "#ffe39e",
+      "file": "png/fold.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "mist": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 16,
+      "color": "#e7daff",
+      "file": "png/mist.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "veil": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 16,
+      "color": "#e7daff",
+      "file": "png/veil.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "hush": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#e7daff",
+      "file": "png/hush.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "spring": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 17,
+      "color": "#ff8334",
+      "file": "png/spring.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "loss": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 24,
+      "color": "#ac83cc",
+      "file": "png/loss.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "dodge": {
+      "phase": "release",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#e7daff",
+      "file": "png/dodge.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "poison": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#73f5ab",
+      "file": "png/poison.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "needle": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#52efeb",
+      "file": "png/needle.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "iris": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": 8,
+      "color": "#ba83ff",
+      "file": "png/iris.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "node": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#52efeb",
+      "file": "png/node.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "burn": {
+      "phase": "impact",
+      "mode": "mark",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ff8334",
+      "file": "png/burn.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target"
+    },
+    "land": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#ffba51",
+      "file": "png/land.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "base": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#ffba51",
+      "file": "png/base.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "sweep": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#ffe39e",
+      "file": "png/sweep.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "violet": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#fa70bd",
+      "file": "png/violet.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "bloom": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#73f5ab",
+      "file": "png/bloom.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "slide": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#ffe39e",
+      "file": "png/slide.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "fault": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#ba83ff",
+      "file": "png/fault.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "quake": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#ba83ff",
+      "file": "png/quake.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "rockbase": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#ba83ff",
+      "file": "png/rockbase.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "gatefault": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#ff4a47",
+      "file": "png/gatefault.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 2.1,
+      "anchor": "feet"
+    },
+    "tremor": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#ff8334",
+      "file": "png/tremor.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "readfloor": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#52efeb",
+      "file": "png/readfloor.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "ash": {
+      "phase": "ground",
+      "mode": "ground",
+      "layer": "ground",
+      "art": null,
+      "color": "#ff8334",
+      "file": "png/ash.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet"
+    },
+    "wave": {
+      "phase": "travel",
+      "mode": "wave",
+      "layer": "mid",
+      "art": 7,
+      "color": "#73f5ab",
+      "file": "png/wave.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "path"
+    },
+    "stonewave": {
+      "phase": "travel",
+      "mode": "wave",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ba83ff",
+      "file": "png/stonewave.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "path"
+    },
+    "fearwave": {
+      "phase": "travel",
+      "mode": "wave",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ba83ff",
+      "file": "png/fearwave.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "path"
+    },
+    "doom": {
+      "phase": "travel",
+      "mode": "wave",
+      "layer": "foreground",
+      "art": 23,
+      "color": "#ff4a47",
+      "file": "png/doom.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 2.2,
+      "anchor": "path"
+    },
+    "mistwave": {
+      "phase": "travel",
+      "mode": "wave",
+      "layer": "foreground",
+      "art": 16,
+      "color": "#e7daff",
+      "file": "png/mistwave.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "path"
+    },
+    "time": {
+      "phase": "travel",
+      "mode": "wave",
+      "layer": "mid",
+      "art": null,
+      "color": "#55baff",
+      "file": "png/time.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 3.4,
+      "anchor": "path"
+    },
+    "heat": {
+      "phase": "hold",
+      "mode": "hold",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ff8334",
+      "file": "png/heat.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.68,
+      "anchor": "target",
+      "loopStart": 0,
+      "loopEnd": 15
+    },
+    "tiny": {
+      "phase": "hold",
+      "mode": "hold",
+      "layer": "foreground",
+      "art": 32,
+      "color": "#fa70bd",
+      "file": "png/tiny.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.43,
+      "anchor": "shoulder",
+      "loopStart": 0,
+      "loopEnd": 15
+    },
+    "crack": {
+      "phase": "hold",
+      "mode": "hold",
+      "layer": "ground",
+      "art": null,
+      "color": "#ba83ff",
+      "file": "png/crack.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.75,
+      "anchor": "feet",
+      "loopStart": 0,
+      "loopEnd": 15
+    },
+    "gatehold": {
+      "phase": "hold",
+      "mode": "hold",
+      "layer": "ground",
+      "art": null,
+      "color": "#ff4a47",
+      "file": "png/gatehold.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 2.1,
+      "anchor": "feet",
+      "loopStart": 0,
+      "loopEnd": 15
+    },
+    "still": {
+      "phase": "hold",
+      "mode": "hold",
+      "layer": "foreground",
+      "art": 13,
+      "color": "#ff4a47",
+      "file": "png/still.png",
+      "cell": [
+        160,
+        160
+      ],
+      "columns": 4,
+      "frames": 16,
+      "fps": 20,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.04,
+      "anchor": "target",
+      "loopStart": 0,
+      "loopEnd": 15
+    },
+    "inktick": {
+      "phase": "impact",
+      "mode": "tick",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ac83cc",
+      "file": "png/inktick.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.58,
+      "anchor": "target"
+    },
+    "teatick": {
+      "phase": "impact",
+      "mode": "tick",
+      "layer": "foreground",
+      "art": null,
+      "color": "#73f5ab",
+      "file": "png/teatick.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.58,
+      "anchor": "target"
+    },
+    "greentick": {
+      "phase": "impact",
+      "mode": "tick",
+      "layer": "foreground",
+      "art": null,
+      "color": "#73f5ab",
+      "file": "png/greentick.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.58,
+      "anchor": "target"
+    },
+    "redtick": {
+      "phase": "impact",
+      "mode": "tick",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ff4a47",
+      "file": "png/redtick.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.58,
+      "anchor": "target"
+    },
+    "goldtick": {
+      "phase": "impact",
+      "mode": "tick",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ffe39e",
+      "file": "png/goldtick.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.58,
+      "anchor": "target"
+    },
+    "firetick": {
+      "phase": "impact",
+      "mode": "tick",
+      "layer": "foreground",
+      "art": null,
+      "color": "#ff8334",
+      "file": "png/firetick.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.58,
+      "anchor": "target"
+    },
+    "bluetick": {
+      "phase": "impact",
+      "mode": "tick",
+      "layer": "foreground",
+      "art": null,
+      "color": "#55baff",
+      "file": "png/bluetick.png",
+      "cell": [
+        112,
+        112
+      ],
+      "columns": 4,
+      "frames": 10,
+      "fps": 30,
+      "contactFrame": 3,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 0.58,
+      "anchor": "target"
+    },
+    "bear": {
+      "phase": "impact",
+      "mode": "special",
+      "layer": "mid",
+      "art": 29,
+      "color": "#fa70bd",
+      "file": "png/bear.png",
+      "cell": [
+        240,
+        240
+      ],
+      "columns": 4,
+      "frames": 24,
+      "fps": 30,
+      "contactFrame": 12,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.65,
+      "anchor": "target"
+    },
+    "help": {
+      "phase": "impact",
+      "mode": "special",
+      "layer": "mid",
+      "art": 29,
+      "color": "#fa70bd",
+      "file": "png/help.png",
+      "cell": [
+        240,
+        240
+      ],
+      "columns": 4,
+      "frames": 24,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.65,
+      "anchor": "target"
+    },
+    "clock": {
+      "phase": "impact",
+      "mode": "special",
+      "layer": "mid",
+      "art": 33,
+      "color": "#55baff",
+      "file": "png/clock.png",
+      "cell": [
+        240,
+        240
+      ],
+      "columns": 4,
+      "frames": 24,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 2.55,
+      "anchor": "stage"
+    },
+    "cage": {
+      "phase": "impact",
+      "mode": "special",
+      "layer": "foreground",
+      "art": 34,
+      "color": "#fa70bd",
+      "file": "png/cage.png",
+      "cell": [
+        240,
+        240
+      ],
+      "columns": 4,
+      "frames": 24,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.65,
+      "anchor": "target"
+    },
+    "goldbear": {
+      "phase": "impact",
+      "mode": "special",
+      "layer": "mid",
+      "art": 31,
+      "color": "#ffba51",
+      "file": "png/goldbear.png",
+      "cell": [
+        240,
+        240
+      ],
+      "columns": 4,
+      "frames": 24,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.65,
+      "anchor": "target"
+    },
+    "wings": {
+      "phase": "impact",
+      "mode": "special",
+      "layer": "foreground",
+      "art": 36,
+      "color": "#ffba51",
+      "file": "png/wings.png",
+      "cell": [
+        240,
+        240
+      ],
+      "columns": 4,
+      "frames": 24,
+      "fps": 30,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.65,
+      "anchor": "target"
+    }
+  },
+  "actions": [
+    {
+      "id": 1,
+      "name": "Attaque",
+      "skillKey": "action.basic.attack",
+      "notes": "Coup standard ; lire l’arme du combattant. À fournir : poing (impulsion courte), griffe (3 traits), épée (arc et éclats métalliques), bâton (balayage), sceptre (anneau court), grimoire (glyphe projeté), magie nue (impulsion), arc (flèche), arbalète (carreau). Les projectiles ont un départ, un trajet et un contact détachés. Les armes non spécialisées (par exemple le marteau) conservent le mouvement générique sauf technique explicitement dédiée. Variante enchaînée : Visée, grande trajectoire de saut, frappe descendante sur l’unité ; traînée courbe et poussière brève à la réception. Ne déplacer ni le pied de départ ni le rang effectif dans l’atlas.",
+      "variants": [
+        {
+          "variant": "fist",
+          "layers": [
+            "punch"
+          ]
+        },
+        {
+          "variant": "claw",
+          "layers": [
+            "claws"
+          ]
+        },
+        {
+          "variant": "sword",
+          "layers": [
+            "blade"
+          ]
+        },
+        {
+          "variant": "staff",
+          "layers": [
+            "staff"
+          ]
+        },
+        {
+          "variant": "sceptre",
+          "layers": [
+            "ward"
+          ]
+        },
+        {
+          "variant": "book",
+          "layers": [
+            "scan"
+          ]
+        },
+        {
+          "variant": "magic",
+          "layers": [
+            "pulse"
+          ]
+        },
+        {
+          "variant": "bow",
+          "layers": [
+            "arrow",
+            "trail",
+            "hit"
+          ]
+        },
+        {
+          "variant": "crossbow",
+          "layers": [
+            "bolt",
+            "trail",
+            "hit"
+          ]
+        },
+        {
+          "variant": "generic",
+          "layers": [
+            "hit"
+          ]
+        },
+        {
+          "variant": "leap",
+          "layers": [
+            "jump",
+            "land",
+            "hit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Attaque",
+      "skillKey": "skill.basic.strike",
+      "notes": "Coup standard ; lire l’arme du combattant. À fournir : poing (impulsion courte), griffe (3 traits), épée (arc et éclats métalliques), bâton (balayage), sceptre (anneau court), grimoire (glyphe projeté), magie nue (impulsion), arc (flèche), arbalète (carreau). Les projectiles ont un départ, un trajet et un contact détachés. Les armes non spécialisées (par exemple le marteau) conservent le mouvement générique sauf technique explicitement dédiée. Variante enchaînée : Visée, grande trajectoire de saut, frappe descendante sur l’unité ; traînée courbe et poussière brève à la réception. Ne déplacer ni le pied de départ ni le rang effectif dans l’atlas.",
+      "variants": [
+        {
+          "variant": "fist",
+          "layers": [
+            "punch"
+          ]
+        },
+        {
+          "variant": "claw",
+          "layers": [
+            "claws"
+          ]
+        },
+        {
+          "variant": "sword",
+          "layers": [
+            "blade"
+          ]
+        },
+        {
+          "variant": "staff",
+          "layers": [
+            "staff"
+          ]
+        },
+        {
+          "variant": "sceptre",
+          "layers": [
+            "ward"
+          ]
+        },
+        {
+          "variant": "book",
+          "layers": [
+            "scan"
+          ]
+        },
+        {
+          "variant": "magic",
+          "layers": [
+            "pulse"
+          ]
+        },
+        {
+          "variant": "bow",
+          "layers": [
+            "arrow",
+            "trail",
+            "hit"
+          ]
+        },
+        {
+          "variant": "crossbow",
+          "layers": [
+            "bolt",
+            "trail",
+            "hit"
+          ]
+        },
+        {
+          "variant": "generic",
+          "layers": [
+            "hit"
+          ]
+        },
+        {
+          "variant": "leap",
+          "layers": [
+            "jump",
+            "land",
+            "hit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Garde",
+      "skillKey": "action.basic.guard",
+      "notes": "Lever de bouclier/anneau chaud autour du protégé, puis flash distinct lors de l’absorption réelle (`raise`, `catch`). Pas de flare d’impact dommageable sur un coup annulé.",
+      "variants": [
+        {
+          "variant": "raise",
+          "layers": [
+            "shield"
+          ]
+        },
+        {
+          "variant": "catch",
+          "layers": [
+            "catch"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Garde",
+      "skillKey": "skill.basic.guard",
+      "notes": "Lever de bouclier/anneau chaud autour du protégé, puis flash distinct lors de l’absorption réelle (`raise`, `catch`). Pas de flare d’impact dommageable sur un coup annulé.",
+      "variants": [
+        {
+          "variant": "raise",
+          "layers": [
+            "shield"
+          ]
+        },
+        {
+          "variant": "catch",
+          "layers": [
+            "catch"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Contre-garde",
+      "skillKey": "skill.porteur.counter-guard",
+      "notes": "Annonce l’interception à venir ; l’interposeur prend l’attaque physique ou magique directe monocible destinée à l’allié. Appui compact sur le bouclier, mouvement d’interposition, puis plaque de garde au vrai contact. Sous Frénésie, variante d’annulation physique distincte, sans laisser croire qu’elle annule la magie.",
+      "variants": [
+        {
+          "variant": "brace",
+          "layers": [
+            "shield"
+          ]
+        },
+        {
+          "variant": "interpose",
+          "layers": [
+            "jump"
+          ]
+        },
+        {
+          "variant": "absorb",
+          "layers": [
+            "catch"
+          ]
+        },
+        {
+          "variant": "cancel",
+          "layers": [
+            "cancel"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Riposte immédiate",
+      "skillKey": "skill.porteur.counter-guard.riposte",
+      "notes": "Le Porteur riposte dans les conditions du corps-à-corps physique ; retour brutal du coup, impact unique sur l’agresseur, transition sans retour à la garde si une suite arrive.",
+      "variants": [
+        {
+          "variant": "return",
+          "layers": [
+            "arc",
+            "hit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Seconde riposte",
+      "skillKey": "skill.porteur.counter-guard.second-riposte",
+      "notes": "Deuxième accent du contre, distinct mais plus bref. Ne pas le jouer sur toute riposte.",
+      "variants": [
+        {
+          "variant": "second",
+          "layers": [
+            "back",
+            "hit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Riposte différée",
+      "skillKey": "skill.porteur.counter-guard.delayed-riposte",
+      "notes": "Réaction après un coup éligible ultérieur ; accent retardé, sans faire croire à une seconde interception de l’allié.",
+      "variants": [
+        {
+          "variant": "delayed",
+          "layers": [
+            "ember",
+            "arc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Bond de rang",
+      "skillKey": "skill.porteur.bond",
+      "notes": "Même départ, arcs de réception sur les impacts d’un même rang ; produire le contact simple instanciable, pas un nombre fixe de cibles.",
+      "variants": [
+        {
+          "variant": "leap",
+          "layers": [
+            "jump",
+            "land"
+          ]
+        },
+        {
+          "variant": "contact",
+          "layers": [
+            "arc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "Rafale",
+      "skillKey": "skill.porteur.rafale",
+      "notes": "Jusqu’à trois contacts successifs, préparation unique, phases d’ouverture/milieu/fin ; arc vif en trois variantes. Seule la fin terminate la pose si le serveur confirme la suite ; pas de troisième impact automatique.",
+      "variants": [
+        {
+          "variant": "first",
+          "layers": [
+            "arc"
+          ]
+        },
+        {
+          "variant": "middle",
+          "layers": [
+            "back"
+          ]
+        },
+        {
+          "variant": "end",
+          "layers": [
+            "finish"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "Dernier rempart",
+      "skillKey": "skill.porteur.dernier-rempart",
+      "notes": "Garde massive autour du seul Porteur, bastion chaud déployé vers le haut, sans confondre avec une frappe ni masquer durablement le personnage.",
+      "variants": [
+        {
+          "variant": "wall",
+          "layers": [
+            "castle",
+            "base"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "name": "Frénésie",
+      "skillKey": "skill.porteur.frenesie",
+      "notes": "Armement d’état avec tension ambre/cuivrée et pulsation brève ; boucle facultative en transparence séparée. Ne pas dessiner une lumière de rareté autour de lui.",
+      "variants": [
+        {
+          "variant": "rage",
+          "layers": [
+            "lantern",
+            "ember"
+          ]
+        },
+        {
+          "variant": "idle",
+          "layers": [
+            "heat"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "name": "Dernier serment",
+      "skillKey": "skill.porteur.last-oath",
+      "notes": "Armement héroïque distinct de la Contre-garde : bouclier doré en montée et annulation confirmée. Garder un marqueur réutilisable séparé de l’impact.",
+      "variants": [
+        {
+          "variant": "oath",
+          "layers": [
+            "oath",
+            "base"
+          ]
+        },
+        {
+          "variant": "cancel",
+          "layers": [
+            "oathbreak"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "name": "Riposte du Dernier serment",
+      "skillKey": "skill.porteur.last-oath.riposte",
+      "notes": "Entaille sur le rang de l’attaquant, même si ce rang est éloigné ; grande trace au sol en perspective, puis un contact modulaire par cible confirmée.",
+      "variants": [
+        {
+          "variant": "sweep",
+          "layers": [
+            "sweep"
+          ]
+        },
+        {
+          "variant": "contact",
+          "layers": [
+            "finish"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "name": "Rémanence",
+      "skillKey": "skill.mina.stand-proud",
+      "notes": "L’écho translucide se matérialise et frappe près de la cible, Mina reste à sa place. L’apparition n’est pas une entité recrutée : livrer matérialisation, geste, effacement à part, avec variante d’aide si la branche autorise le soin et contact sans création de dégâts fictifs.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "call",
+            "bear",
+            "pink"
+          ]
+        },
+        {
+          "variant": "heal",
+          "layers": [
+            "call",
+            "help",
+            "mint"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "name": "Écho sentinelle",
+      "skillKey": "skill.mina.miniature",
+      "notes": "Petit écho attaché à l’unité réellement marquée. Marque d’armement discrète ; détonation différée séparée, ne pas la coller au lancer.",
+      "variants": [
+        {
+          "variant": "arm",
+          "layers": [
+            "call",
+            "tiny"
+          ]
+        },
+        {
+          "variant": "detonate",
+          "layers": [
+            "small"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "name": "Temps dérobé",
+      "skillKey": "skill.mina.the-world",
+      "notes": "Arrêt du temps : distorsion de pièce et cercles/stries temporels ; impulsion générale puis accent local d’état. Les unités figées ne font pas une nouvelle action ; sortie nette.",
+      "variants": [
+        {
+          "variant": "stop",
+          "layers": [
+            "clock",
+            "time"
+          ]
+        },
+        {
+          "variant": "frozen",
+          "layers": [
+            "freeze"
+          ]
+        },
+        {
+          "variant": "release",
+          "layers": [
+            "resume"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "name": "Recomposition",
+      "skillKey": "skill.mina.restoration",
+      "notes": "Les fragments se reconstruisent autour de la cible immobilisée. Production : rassemblement de petits éclats, cage en fragments distincte, extinction. Jouer la cage seulement si l’immobilisation est confirmée.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "bear",
+            "spark"
+          ]
+        },
+        {
+          "variant": "immobilized",
+          "layers": [
+            "cage",
+            "violet"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "name": "Sillage d’or",
+      "skillKey": "skill.mina.gold-experience",
+      "notes": "Écho doré décliné en bénédiction alliée, brûlure ennemie ou garde sur Mina si le moteur pose la protection de survie. Livrer impact de lancement, boucle/tic de soin et de brûlure, bouclier et retour de dégâts séparés.",
+      "variants": [
+        {
+          "variant": "gold-heal",
+          "layers": [
+            "goldbear",
+            "bless"
+          ]
+        },
+        {
+          "variant": "gold-damage",
+          "layers": [
+            "goldbear",
+            "burn"
+          ]
+        },
+        {
+          "variant": "gold-guard",
+          "layers": [
+            "goldbear",
+            "wings"
+          ]
+        },
+        {
+          "variant": "reflect",
+          "layers": [
+            "answer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "name": "Compassion",
+      "skillKey": "skill.mane.compassion",
+      "notes": "Version soin (lueur verte douce ascendante), version dégâts (contact coloré distinct), allié ou adversaire selon la sélection ; certains talents font rayonner le soin, répercutent l’impact sur un rang ou créent un effet prolongé. Fournir départ léger, contacts soin/dégâts et tics séparés.",
+      "variants": [
+        {
+          "variant": "heal",
+          "layers": [
+            "bud",
+            "lily",
+            "bloom"
+          ]
+        },
+        {
+          "variant": "damage",
+          "layers": [
+            "bud",
+            "thorn"
+          ]
+        },
+        {
+          "variant": "vitrail-heal",
+          "layers": [
+            "bud",
+            "glass",
+            "bloom"
+          ]
+        },
+        {
+          "variant": "vitrail-damage",
+          "layers": [
+            "bud",
+            "ruby"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "name": "Vengeance",
+      "skillKey": "skill.mane.vengeance",
+      "notes": "Premier temps : signe ambré de veille sur Mané. Deuxième temps, seulement à la réaction confirmée : contre-impact sur l’assaillant d’un allié. Ce n’est ni une attaque immédiate ni une boule persistante au-dessus du groupe.",
+      "variants": [
+        {
+          "variant": "watch",
+          "layers": [
+            "watch"
+          ]
+        },
+        {
+          "variant": "reaction",
+          "layers": [
+            "thorn"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "name": "Pitié",
+      "skillKey": "skill.mane.pity",
+      "notes": "Impact resserré violet clair sur l’ennemi vivant aux PV restants les plus bas. Sur K.-O. confirmé, variante rétablissement ; ne pas montrer le soin gagnant à chaque lancer.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "mercy"
+          ]
+        },
+        {
+          "variant": "recovery",
+          "layers": [
+            "mint"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "name": "Amour fraternel",
+      "skillKey": "skill.mane.brotherly-love",
+      "notes": "Soin et protection d’un allié : forme couvrante vert menthe, couche claire de soutien offensif, dissipation sans fermer le cadre.",
+      "variants": [
+        {
+          "variant": "cover",
+          "layers": [
+            "glass",
+            "leaf"
+          ]
+        },
+        {
+          "variant": "support",
+          "layers": [
+            "grace"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "name": "Jugement",
+      "skillKey": "skill.mane.judgement",
+      "notes": "Onde verdoyante qui part réellement de Mané, parcourt la pièce en perspective et traite alliés et ennemis différemment. Onde basse devant/derrière les silhouettes selon la profondeur ; restitutions et impacts sont collectés par cible et joués séparément ; aucune valeur écrite.",
+      "variants": [
+        {
+          "variant": "wave",
+          "layers": [
+            "wave"
+          ]
+        },
+        {
+          "variant": "heal",
+          "layers": [
+            "lily"
+          ]
+        },
+        {
+          "variant": "damage",
+          "layers": [
+            "ruby"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "name": "Analyste",
+      "skillKey": "skill.thomas.analyst",
+      "notes": "Des caractères partent de la cible vers Thomas. Une fiche connue d’un autre combat n’implique pas l’état déjà analysé ; variante de confirmation/impact plus net en analyse répétée et branche de protection d’allié. Les écritures peuvent être illisibles ; jamais de scanner ou de fiche d’interface incrustés.",
+      "variants": [
+        {
+          "variant": "read",
+          "layers": [
+            "book",
+            "letters",
+            "scan"
+          ]
+        },
+        {
+          "variant": "repeat",
+          "layers": [
+            "confirm"
+          ]
+        },
+        {
+          "variant": "protect",
+          "layers": [
+            "blueguard"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "name": "Érudition",
+      "skillKey": "skill.thomas.erudition",
+      "notes": "Thomas lit un rang ; micro-filets de texte de chaque unité lue vers le même lecteur. Ne pas jouer une décharge de dégâts pour la lecture seule.",
+      "variants": [
+        {
+          "variant": "read",
+          "layers": [
+            "book",
+            "letters",
+            "pageglow"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "name": "Lien mutuel",
+      "skillKey": "skill.thomas.mutual-link",
+      "notes": "Nœud lumineux et deux attaches entre Thomas et le partenaire effectivement choisi ; fournir attaches et filament séparément.",
+      "variants": [
+        {
+          "variant": "link",
+          "layers": [
+            "knot",
+            "link",
+            "node"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "name": "Altération",
+      "skillKey": "skill.thomas.alteration",
+      "notes": "Prisme de transformation entre Thomas et l’ennemi réellement affecté ; transitions de couleur sans texte et sans substituer un déplacement ni une attaque directe.",
+      "variants": [
+        {
+          "variant": "alter",
+          "layers": [
+            "prism",
+            "shift"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "name": "Alerte tactique",
+      "skillKey": "skill.thomas.tactical-alert",
+      "notes": "Garde des alliés d’un côté, marque d’affaiblissement des ennemis déjà analysés de l’autre. Fournir deux contacts (or de garde / teinte froide de réduction) déclenchés par résultat.",
+      "variants": [
+        {
+          "variant": "ally",
+          "layers": [
+            "ward"
+          ]
+        },
+        {
+          "variant": "enemy",
+          "layers": [
+            "weaken"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "name": "Synthèse tactique",
+      "skillKey": "skill.thomas.synthesis",
+      "notes": "Étend la lecture à tous les ennemis vivants. Seuls ceux déjà analysés avant le lancer reçoivent le volet dégâts. Organiser source unique, lectures individualisées, contact fort seulement où le moteur le confirme.",
+      "variants": [
+        {
+          "variant": "read",
+          "layers": [
+            "book",
+            "letters",
+            "scan"
+          ]
+        },
+        {
+          "variant": "damage",
+          "layers": [
+            "confirm"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "name": "Attaque mutuelle",
+      "skillKey": "skill.thomas.mutual-strike",
+      "notes": "Frappe déclenchée par le lien ; signature brève de relais, puis contact feuilleté sur la cible effectivement atteinte. Pas un deuxième bouton d’action.",
+      "variants": [
+        {
+          "variant": "relay",
+          "layers": [
+            "node",
+            "leafcut"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "name": "Frappe du Veilleur",
+      "skillKey": "skill.hall.watcher.attack",
+      "notes": "Frappe physique de Déni : courte fente à bout portant, étoffe spectrale accrochée au geste, impact sobre. Pas de projectile.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "cloth",
+            "hit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "name": "Regard protecteur",
+      "skillKey": "skill.hall.watcher.ward",
+      "notes": "Lien de partage de dégâts sur un allié. Version miroir : signal de protection puis ricochet vers l’assaillant seulement si le renvoi est confirmé. Couches distinctes pour le lien et le bouclier.",
+      "variants": [
+        {
+          "variant": "share",
+          "layers": [
+            "darklink",
+            "mirror"
+          ]
+        },
+        {
+          "variant": "reflect",
+          "layers": [
+            "returnblue"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "name": "Inquisition",
+      "skillKey": "skill.hall.watcher.inquisition",
+      "notes": "Coup marqué, motif sombre puis sceau de Sentence à la confirmation de cette variante renforcée. Les marques ne sont pas un nouveau sort.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "shadow"
+          ]
+        },
+        {
+          "variant": "sentence",
+          "layers": [
+            "eye"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "name": "Veille éternelle",
+      "skillKey": "skill.hall.watcher.vigil",
+      "notes": "Marque d’exposition sur le Veilleur, plus Grâce qui va aux alliés à sa chute lorsque l’état est déclenché. Séparer déclenchement et transfert de protection.",
+      "variants": [
+        {
+          "variant": "expose",
+          "layers": [
+            "expose"
+          ]
+        },
+        {
+          "variant": "grace",
+          "layers": [
+            "grace"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "name": "Regard clairvoyant",
+      "skillKey": "skill.hall.watcher.sight",
+      "notes": "Regard sur l’ennemi affaibli/ralenti, avec variante d’attraction sur mouvement automatique. Marque et trace de traction séparées ; ne modifier ni le rang ni les pas depuis l’asset.",
+      "variants": [
+        {
+          "variant": "mark",
+          "layers": [
+            "eye"
+          ]
+        },
+        {
+          "variant": "pull",
+          "layers": [
+            "pull"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "name": "Lanterne du Veilleur",
+      "skillKey": "skill.hall.watcher.lantern",
+      "notes": "Lanterne/flamme bleue lisible en vol, crépitement à l’arrivée, puis tic de feu bleu selon le moteur. En trois calques : départ, voyage, contact. La version sans lanterne ne reçoit pas ce projectile sans événement.",
+      "variants": [
+        {
+          "variant": "cast",
+          "layers": [
+            "bluecast",
+            "fire",
+            "bluetrail",
+            "bluehit"
+          ]
+        },
+        {
+          "variant": "tick",
+          "layers": [
+            "bluetick"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "name": "Service rapide",
+      "skillKey": "skill.hall.plateau.service",
+      "notes": "Plateau lancé sur un héros de n’importe quel rang. Trajectoire du plateau en perspective, petit impact laiton.",
+      "variants": [
+        {
+          "variant": "throw",
+          "layers": [
+            "tray",
+            "trail",
+            "brass"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "name": "Pas glissé",
+      "skillKey": "skill.hall.plateau.step",
+      "notes": "Glissade de service, déplacement de rang autorisé par le moteur ; traînée, pas de choc sur un adversaire.",
+      "variants": [
+        {
+          "variant": "step",
+          "layers": [
+            "slide"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "name": "Revers de plateau",
+      "skillKey": "skill.hall.plateau.revers",
+      "notes": "Revers au corps-à-corps et retrait de garde, petit éclat métallique à part quand la garde cède.",
+      "variants": [
+        {
+          "variant": "melee",
+          "layers": [
+            "revers"
+          ]
+        },
+        {
+          "variant": "break",
+          "layers": [
+            "brass"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "name": "Plateau renversé",
+      "skillKey": "skill.hall.plateau.renverse",
+      "notes": "Large arc sur un rang qui peut appliquer Retard ; même zone centrale, différents contacts par héros touché.",
+      "variants": [
+        {
+          "variant": "row",
+          "layers": [
+            "trayarc"
+          ]
+        },
+        {
+          "variant": "contact",
+          "layers": [
+            "brass"
+          ]
+        },
+        {
+          "variant": "delay",
+          "layers": [
+            "slow"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "name": "Grand service",
+      "skillKey": "skill.hall.plateau.grand-service",
+      "notes": "Jet plus lisible, ricochet facultatif vers un rang adjacent. Scripts : départ du plateau, impact primaire, départ du ricochet depuis la cible réelle, impact secondaire ; pas de rebond sur une unité qui partage simplement les dégâts.",
+      "variants": [
+        {
+          "variant": "primary",
+          "layers": [
+            "tray",
+            "trail",
+            "brass"
+          ]
+        },
+        {
+          "variant": "bounce",
+          "layers": [
+            "tray",
+            "ricochet",
+            "hit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "name": "Sceau du Seuil",
+      "skillKey": "skill.hall.sentinel.seal",
+      "notes": "Marque préparatoire sur un rang. Préparer un tracé au sol et une boucle faible (fissure en perspective), distincts de la vraie fracture. Garder les silhouettes devant l’effet.",
+      "variants": [
+        {
+          "variant": "mark",
+          "layers": [
+            "fault"
+          ]
+        },
+        {
+          "variant": "wait",
+          "layers": [
+            "crack"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "name": "Déclenchement du Sceau",
+      "skillKey": "skill.hall.sentinel.seal.release",
+      "notes": "Le rang averti se fissure au tour prévu. Éclats de pierre bas, puis contacts par héros ; pas d’attaque complète dès la pose du sceau.",
+      "variants": [
+        {
+          "variant": "break",
+          "layers": [
+            "quake"
+          ]
+        },
+        {
+          "variant": "contact",
+          "layers": [
+            "rock"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "name": "Assise de pierre",
+      "skillKey": "skill.hall.sentinel.assise",
+      "notes": "Forme d’écu minérale, pierre qui se cale à ses pieds et encaisse, sans attaque sur héros.",
+      "variants": [
+        {
+          "variant": "brace",
+          "layers": [
+            "stone",
+            "rockbase"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "name": "Onde d’arrêt",
+      "skillKey": "skill.hall.sentinel.wave",
+      "notes": "Préparation au lanceur suivie d’une onde monocible ; relais de ralentissement au destinataire, conduite différente d’un sceau persistant.",
+      "variants": [
+        {
+          "variant": "send",
+          "layers": [
+            "stonecast",
+            "stonewave"
+          ]
+        },
+        {
+          "variant": "slow",
+          "layers": [
+            "slow"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "name": "Frappe de linteau",
+      "skillKey": "skill.hall.sentinel.lintel",
+      "notes": "Armement minéral puis chute lourde au contact de mêlée, poussière fine et impact sur le seul héros éligible.",
+      "variants": [
+        {
+          "variant": "windup",
+          "layers": [
+            "stonecast"
+          ]
+        },
+        {
+          "variant": "drop",
+          "layers": [
+            "lintel",
+            "rock"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "name": "Dernière Porte",
+      "skillKey": "skill.hall.sentinel.gate",
+      "notes": "Deux rangs annoncés, même grammaire de fissure mais empreinte plus intimidante. Laisser le rang sûr lisible, ne pas afficher de grille intégrée ni colorer toute la salle.",
+      "variants": [
+        {
+          "variant": "mark",
+          "layers": [
+            "gatefault"
+          ]
+        },
+        {
+          "variant": "wait",
+          "layers": [
+            "gatehold"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "name": "Déclenchement de Dernière Porte",
+      "skillKey": "skill.hall.sentinel.gate.release",
+      "notes": "Fracture et onde des deux rangs réellement marqués, réemploi des modules par rang et des contacts par cible.",
+      "variants": [
+        {
+          "variant": "release",
+          "layers": [
+            "quake",
+            "stonewave"
+          ]
+        },
+        {
+          "variant": "contact",
+          "layers": [
+            "rock"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "name": "Révérence",
+      "skillKey": "skill.hall.butler.bow",
+      "notes": "Pose de révérence existante, poussières dorées et galanterie ; rendement de soins et encouragement aux alliés. Livrer le geste supplémentaire ou les motifs, ne pas repeindre la figure déjà validée.",
+      "variants": [
+        {
+          "variant": "bow",
+          "layers": [
+            "hat"
+          ]
+        },
+        {
+          "variant": "heal",
+          "layers": [
+            "teaheal"
+          ]
+        },
+        {
+          "variant": "buff",
+          "layers": [
+            "grace"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "name": "Révérence d’Effroi",
+      "skillKey": "skill.hall.butler.bow-fear",
+      "notes": "Même geste et volet allié, mais une onde violette atteint tous les héros. Ajouter l’onde et ses contacts plutôt qu’une deuxième pose de base.",
+      "variants": [
+        {
+          "variant": "bow",
+          "layers": [
+            "hat"
+          ]
+        },
+        {
+          "variant": "heal",
+          "layers": [
+            "teaheal"
+          ]
+        },
+        {
+          "variant": "buff",
+          "layers": [
+            "grace"
+          ]
+        },
+        {
+          "variant": "wave",
+          "layers": [
+            "fearwave"
+          ]
+        },
+        {
+          "variant": "fear",
+          "layers": [
+            "fear"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "name": "Appel du Hall",
+      "skillKey": "skill.hall.butler.call",
+      "notes": "Appel de service et apparition **uniquement** au point des renforts effectivement créés. Petit portail/trait de remise de service, une instance par arrivée. Sans place libre, n’inventer aucun renfort.",
+      "variants": [
+        {
+          "variant": "call",
+          "layers": [
+            "hat"
+          ]
+        },
+        {
+          "variant": "spawn",
+          "layers": [
+            "portal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "name": "Un peu de thé ?",
+      "skillKey": "skill.hall.butler.tea",
+      "notes": "Porcelaine et vapeur. Sur allié : soin vert tendre et appui ; sur héros adverse : vapeur brûlante orange et exposition. La pose/le geste du Majordome ne se confondent pas avec la consommation d’un objet.",
+      "variants": [
+        {
+          "variant": "pour",
+          "layers": [
+            "tea"
+          ]
+        },
+        {
+          "variant": "heal",
+          "layers": [
+            "teaheal"
+          ]
+        },
+        {
+          "variant": "burn",
+          "layers": [
+            "steam"
+          ]
+        },
+        {
+          "variant": "expose",
+          "layers": [
+            "expose"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "name": "Réécriture infinie",
+      "skillKey": "skill.hall.himlit.rewrite",
+      "notes": "Technique scriptée multilots : montée/livre/invocation, épisodes de distorsion avec changements de rang, pause contrôlée de dialogue, onde finale, extinction. Livrer le livre, les signes et le vortex en modules, photosensibilité maîtrisée. Le moteur gère les étapes et la défaite scénarisée ; ne pas intégrer la réplique, imposer un nombre de distorsions ou inventer un autre sort du duel.",
+      "variants": [
+        {
+          "variant": "rise",
+          "layers": [
+            "redbook"
+          ]
+        },
+        {
+          "variant": "summon",
+          "layers": [
+            "sigil"
+          ]
+        },
+        {
+          "variant": "distort",
+          "layers": [
+            "vortex"
+          ]
+        },
+        {
+          "variant": "dialogue",
+          "layers": [
+            "still"
+          ]
+        },
+        {
+          "variant": "final",
+          "layers": [
+            "doom"
+          ]
+        },
+        {
+          "variant": "release",
+          "layers": [
+            "fade"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 55,
+      "name": "Copiste Aveugle · Dictée",
+      "skillKey": "canon.skill.dictee",
+      "notes": "Diminue la défense magique d’une cible → plume guidée par la cire, fil d’encre écrivant autour de sa cible.",
+      "variants": [
+        {
+          "variant": "dictate",
+          "layers": [
+            "quill",
+            "ink"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 56,
+      "name": "Copiste Aveugle · Sursaut mémoriel",
+      "skillKey": "canon.skill.sursaut-memoriel",
+      "notes": "Dégâts magiques et dégâts périodiques → page gravée qui claque, encre qui remonte brièvement à chaque tic validé.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "paper",
+            "inkhit"
+          ]
+        },
+        {
+          "variant": "tick",
+          "layers": [
+            "inktick"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 57,
+      "name": "Copiste Aveugle · Lecture des silences",
+      "skillKey": "canon.skill.lecture-des-silences",
+      "notes": "Dégâts magiques à une cible → plume qui récupère un silence en ruban gris, pointe brève d’encre sur l’impact. Ne pas ajouter de bâillon ni de statut non infligé.",
+      "variants": [
+        {
+          "variant": "silence",
+          "layers": [
+            "quill",
+            "quiet",
+            "inkhit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "name": "Copiste Aveugle · Plume sèche",
+      "skillKey": "canon.skill.plume-seche",
+      "notes": "Impact physique → entaille de plume sèche et poussière de papier, pas un grand projectile magique.",
+      "variants": [
+        {
+          "variant": "cut",
+          "layers": [
+            "cut",
+            "paperdust"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 59,
+      "name": "Page Inachevée · Silence",
+      "skillKey": "canon.skill.silence",
+      "notes": "Un adversaire réduit au silence → bandelette dont le dernier mot s’éteint, sans texte lisible ni symbole d’interface.",
+      "variants": [
+        {
+          "variant": "silence",
+          "layers": [
+            "strip"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 60,
+      "name": "Page Inachevée · Phrase inachevée",
+      "skillKey": "canon.skill.phrase-inachevee",
+      "notes": "Dégâts magiques ciblés → deux lignes convergent, ponctuation éclatée, coupure visible prématurée.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "lines",
+            "inkhit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "name": "Page Inachevée · Marge blanche",
+      "skillKey": "canon.skill.marge-blanche",
+      "notes": "Réduction de Focus → bordure plume/pâle qui s’évapore autour de la cible, pas de gel ni de silence à rajouter.",
+      "variants": [
+        {
+          "variant": "weaken",
+          "layers": [
+            "margin"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "name": "Page Inachevée · Repli de papier",
+      "skillKey": "canon.skill.repli-de-papier",
+      "notes": "Garde de la Page → deux volets de papier en biais et plaque de contact analogue à la garde, pas de déplacement de rang.",
+      "variants": [
+        {
+          "variant": "guard",
+          "layers": [
+            "fold"
+          ]
+        },
+        {
+          "variant": "catch",
+          "layers": [
+            "catch"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "name": "Écho de Politesse · Brume",
+      "skillKey": "canon.skill.brume",
+      "notes": "Réduction de Focus sur les adversaires → unique souffle bas puis voile de contact par cible. Noyer le moins possible les rangs.",
+      "variants": [
+        {
+          "variant": "mist",
+          "layers": [
+            "mistwave"
+          ]
+        },
+        {
+          "variant": "contact",
+          "layers": [
+            "mist"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 64,
+      "name": "Écho de Politesse · Formule creuse",
+      "skillKey": "canon.skill.formule-creuse",
+      "notes": "Dégâts magiques à une cible → formule mi-vapeur mi-calligraphie qui s’évide au contact.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "mistline",
+            "ghost"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 65,
+      "name": "Écho de Politesse · Courbette inversée",
+      "skillKey": "canon.skill.courbette-inversee",
+      "notes": "Réduction des dégâts magiques reçus par l’Écho → revers de courbette dans la brume et voile en creux, sans traiter l’effet comme un renvoi.",
+      "variants": [
+        {
+          "variant": "guard",
+          "layers": [
+            "veil"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66,
+      "name": "Écho de Politesse · Se taire",
+      "skillKey": "canon.skill.se-taire",
+      "notes": "Applique Silence aux adversaires → souffle discontinu et accents d’extinction par destinataire, sans impact HP inventé.",
+      "variants": [
+        {
+          "variant": "wave",
+          "layers": [
+            "mistwave"
+          ]
+        },
+        {
+          "variant": "silence",
+          "layers": [
+            "hush"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 67,
+      "name": "Frappe de bois",
+      "skillKey": "skill.training.dummy.strike",
+      "notes": "Contact physique sec et éclat de bois minimal ; appui franc, côté touché correct.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "wood"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "name": "Balayage",
+      "skillKey": "skill.training.dummy.sweep",
+      "notes": "Arc large de bois sur le rang, variantes de défense fendue si confirmée. L’interception ne protège que l’allié réellement intercepté, pas tout le rang.",
+      "variants": [
+        {
+          "variant": "sweep",
+          "layers": [
+            "woodarc"
+          ]
+        },
+        {
+          "variant": "contact",
+          "layers": [
+            "wood"
+          ]
+        },
+        {
+          "variant": "break",
+          "layers": [
+            "split"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 69,
+      "name": "Grincement",
+      "skillKey": "skill.training.dummy.creak",
+      "notes": "Bois qui grince, impulsion magique d’Effroi et hésitation selon le talent. Le cône ne doit pas inclure de cibles non touchées.",
+      "variants": [
+        {
+          "variant": "creak",
+          "layers": [
+            "gear",
+            "fear"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 70,
+      "name": "Arc-bouté",
+      "skillKey": "skill.training.dummy.brace",
+      "notes": "Mannequin qui se cale, contrefort de bois et signe de garde/renfort.",
+      "variants": [
+        {
+          "variant": "brace",
+          "layers": [
+            "brace"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 71,
+      "name": "Sursaut mécanique",
+      "skillKey": "skill.training.dummy.spring",
+      "notes": "Trois sorties de la même clé : **Déni** armement de garde et défense ; **Rupture** percussion physique de rang ; **Effroi** ressort magique, rang et voisins avec ralentissement. Décliner l’effet, pas le libellé de la compétence.",
+      "variants": [
+        {
+          "variant": "denial",
+          "layers": [
+            "brace"
+          ]
+        },
+        {
+          "variant": "rupture",
+          "layers": [
+            "wood"
+          ]
+        },
+        {
+          "variant": "effroi",
+          "layers": [
+            "spring"
+          ]
+        },
+        {
+          "variant": "slow",
+          "layers": [
+            "slow"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 72,
+      "name": "Entrée",
+      "skillKey": "skill.training.boss.entrance",
+      "notes": "Choc d’entrée séquencé ; mini-vibration au sol sous la figure sans faire de dégâts à l’ouverture.",
+      "variants": [
+        {
+          "variant": "enter",
+          "layers": [
+            "tremor"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 73,
+      "name": "Frappe de bois massive",
+      "skillKey": "skill.training.boss.strike",
+      "notes": "Charge de la masse du corps de bois, choc bref et lourd, plus appuyé que celui du mannequin ordinaire.",
+      "variants": [
+        {
+          "variant": "smash",
+          "layers": [
+            "heavy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 74,
+      "name": "Balayage de bois",
+      "skillKey": "skill.training.boss.sweep",
+      "notes": "Balayage d’un rang, puis recul vers l’arrière lorsque prévu. Emprise au sol et contacts distincts ; retour mobile plutôt qu’un second choc.",
+      "variants": [
+        {
+          "variant": "sweep",
+          "layers": [
+            "woodarc"
+          ]
+        },
+        {
+          "variant": "contact",
+          "layers": [
+            "wood"
+          ]
+        },
+        {
+          "variant": "retreat",
+          "layers": [
+            "slide"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 75,
+      "name": "Secousse du retour",
+      "skillKey": "skill.training.boss.tremor",
+      "notes": "Onde basse autour du vrai point du retour ; distingue l’onde des contacts sur les unités des deux camps.",
+      "variants": [
+        {
+          "variant": "wave",
+          "layers": [
+            "tremor"
+          ]
+        },
+        {
+          "variant": "contact",
+          "layers": [
+            "heavy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 76,
+      "name": "Rotation mortelle",
+      "skillKey": "skill.training.boss.rotation",
+      "notes": "Trois battements maximum, reprise possible des phases `spin-hit` / `spin-last`. Chaque battement et son contact séparés. Pas de troisième impact fantôme si le moteur arrête la chaîne.",
+      "variants": [
+        {
+          "variant": "start",
+          "layers": [
+            "spin1"
+          ]
+        },
+        {
+          "variant": "continue",
+          "layers": [
+            "spin2"
+          ]
+        },
+        {
+          "variant": "end",
+          "layers": [
+            "spin3"
+          ]
+        },
+        {
+          "variant": "contact",
+          "layers": [
+            "wood"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 77,
+      "name": "Ralentissement de Rotation",
+      "skillKey": "skill.training.boss.rotation.slow",
+      "notes": "Décélération/anneau bas sur les cibles réellement ralenties ; aucun nouveau dégât.",
+      "variants": [
+        {
+          "variant": "slow",
+          "layers": [
+            "slow"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 78,
+      "name": "Renfort du Grand Mannequin",
+      "skillKey": "skill.training.boss.reinforcement",
+      "notes": "Entrée du mannequin dans sa case libérée lorsqu’il existe dans l’événement ; anneau d’arrivée réutilisable.",
+      "variants": [
+        {
+          "variant": "arrival",
+          "layers": [
+            "portal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 79,
+      "name": "Frappe d’essai",
+      "skillKey": "skill.training.instructor",
+      "notes": "Geste d’épée court, impact ciblé.",
+      "variants": [
+        {
+          "variant": "sword",
+          "layers": [
+            "blade"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 80,
+      "name": "Flèche",
+      "skillKey": "skill.training.bow",
+      "notes": "Départ d’arc, flèche suivie, contact local si confirmé.",
+      "variants": [
+        {
+          "variant": "shot",
+          "layers": [
+            "arrow",
+            "trail",
+            "hit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 81,
+      "name": "Onde magique",
+      "skillKey": "skill.training.staff",
+      "notes": "Geste de bâton + impulsion magique, effet partagé.",
+      "variants": [
+        {
+          "variant": "staff",
+          "layers": [
+            "staff",
+            "pulse"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 82,
+      "name": "Frappe d’essai",
+      "skillKey": "skill.training.rank-1",
+      "notes": "Frappe à l’épée.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "blade"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 83,
+      "name": "Frappe d’essai",
+      "skillKey": "skill.training.rank-2",
+      "notes": "Frappe à la griffe.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "claws"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 84,
+      "name": "Frappe d’essai",
+      "skillKey": "skill.training.rank-3",
+      "notes": "Frappe au poing.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "punch"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 85,
+      "name": "Balayage de rangée",
+      "skillKey": "skill.training.sweep",
+      "notes": "Grand geste latéral à l’épée ; contact rejouable, pas une surface fixe.",
+      "variants": [
+        {
+          "variant": "row",
+          "layers": [
+            "sweep"
+          ]
+        },
+        {
+          "variant": "contact",
+          "layers": [
+            "blade"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 86,
+      "name": "Coup d’épée",
+      "skillKey": "skill.training.sword",
+      "notes": "Épée, arc net.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "blade"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 87,
+      "name": "Griffe",
+      "skillKey": "skill.training.claw",
+      "notes": "Traits de griffe, petit contact.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "claws"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 88,
+      "name": "Coup de poing",
+      "skillKey": "skill.training.fist",
+      "notes": "Poing, souffle court au contact.",
+      "variants": [
+        {
+          "variant": "strike",
+          "layers": [
+            "punch"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 89,
+      "name": "Détonations",
+      "skillKey": "minaDetonations",
+      "variants": [
+        {
+          "variant": "primary",
+          "layers": [
+            "big"
+          ]
+        },
+        {
+          "variant": "spread",
+          "layers": [
+            "medium"
+          ]
+        },
+        {
+          "variant": "miniature",
+          "layers": [
+            "small"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 90,
+      "name": "Accents héroïques",
+      "skillKey": "heroicCues",
+      "variants": [
+        {
+          "variant": "HeroicMobile",
+          "layers": [
+            "jump"
+          ]
+        },
+        {
+          "variant": "HeroicLastBreath",
+          "layers": [
+            "split"
+          ]
+        },
+        {
+          "variant": "HeroicReprise",
+          "layers": [
+            "catch"
+          ]
+        },
+        {
+          "variant": "HeroicLanding",
+          "layers": [
+            "land"
+          ]
+        },
+        {
+          "variant": "HeroicFlurry",
+          "layers": [
+            "brass"
+          ]
+        },
+        {
+          "variant": "HeroicAnchor",
+          "layers": [
+            "base"
+          ]
+        },
+        {
+          "variant": "HeroicSecondWind",
+          "layers": [
+            "ember"
+          ]
+        },
+        {
+          "variant": "HeroicWave",
+          "layers": [
+            "sweep"
+          ]
+        },
+        {
+          "variant": "HeroicKeptOath",
+          "layers": [
+            "oath"
+          ]
+        },
+        {
+          "variant": "HeroicUnyielding",
+          "layers": [
+            "ward"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 91,
+      "name": "Perte de l’entourage",
+      "skillKey": "hall.butler.loss",
+      "variants": [
+        {
+          "variant": "loss",
+          "layers": [
+            "loss"
+          ]
+        },
+        {
+          "variant": "strong",
+          "layers": [
+            "loss",
+            "ember"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 92,
+      "name": "Reste de thé",
+      "skillKey": "item.hall.butler-tea",
+      "variants": [
+        {
+          "variant": "cast",
+          "layers": [
+            "tea"
+          ]
+        },
+        {
+          "variant": "heal",
+          "layers": [
+            "teaheal"
+          ]
+        },
+        {
+          "variant": "tick",
+          "layers": [
+            "teatick"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 93,
+      "name": "Tics",
+      "skillKey": null,
+      "variants": [
+        {
+          "variant": "hall.watcher.blue-fire",
+          "layers": [
+            "bluetick"
+          ]
+        },
+        {
+          "variant": "mane.compassion.regeneration",
+          "layers": [
+            "greentick"
+          ]
+        },
+        {
+          "variant": "mane.compassion.regeneration.remainder",
+          "layers": [
+            "greentick"
+          ]
+        },
+        {
+          "variant": "mane.compassion.burn",
+          "layers": [
+            "redtick"
+          ]
+        },
+        {
+          "variant": "mina.gold.heal",
+          "layers": [
+            "goldtick"
+          ]
+        },
+        {
+          "variant": "mina.gold.damage",
+          "layers": [
+            "firetick"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 94,
+      "name": "Renvois",
+      "skillKey": null,
+      "variants": [
+        {
+          "variant": "watcher-shield",
+          "layers": [
+            "mirror"
+          ]
+        },
+        {
+          "variant": "watcher-return",
+          "layers": [
+            "returnblue"
+          ]
+        },
+        {
+          "variant": "mina-shield",
+          "layers": [
+            "wings"
+          ]
+        },
+        {
+          "variant": "mina-return",
+          "layers": [
+            "answer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 95,
+      "name": "Déplacements",
+      "skillKey": null,
+      "variants": [
+        {
+          "variant": "start",
+          "layers": [
+            "slide"
+          ]
+        },
+        {
+          "variant": "landing",
+          "layers": [
+            "land"
+          ]
+        },
+        {
+          "variant": "interpose",
+          "layers": [
+            "jump"
+          ]
+        },
+        {
+          "variant": "forced",
+          "layers": [
+            "slide"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 96,
+      "name": "Résolutions",
+      "skillKey": null,
+      "variants": [
+        {
+          "variant": "raise",
+          "layers": [
+            "shield"
+          ]
+        },
+        {
+          "variant": "brace",
+          "layers": [
+            "base"
+          ]
+        },
+        {
+          "variant": "catch",
+          "layers": [
+            "catch"
+          ]
+        },
+        {
+          "variant": "interpose",
+          "layers": [
+            "jump"
+          ]
+        },
+        {
+          "variant": "cancel",
+          "layers": [
+            "cancel"
+          ]
+        },
+        {
+          "variant": "oath-cancel",
+          "layers": [
+            "oathbreak"
+          ]
+        },
+        {
+          "variant": "oath-raise",
+          "layers": [
+            "oath"
+          ]
+        },
+        {
+          "variant": "dodge",
+          "layers": [
+            "dodge"
+          ]
+        },
+        {
+          "variant": "immune",
+          "layers": [
+            "cancel"
+          ]
+        },
+        {
+          "variant": "critical",
+          "layers": [
+            "crit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 97,
+      "name": "États d’entraînement",
+      "skillKey": null,
+      "variants": [
+        {
+          "variant": "aura",
+          "layers": [
+            "fear"
+          ]
+        },
+        {
+          "variant": "advance",
+          "layers": [
+            "slide"
+          ]
+        },
+        {
+          "variant": "redirect",
+          "layers": [
+            "brace"
+          ]
+        },
+        {
+          "variant": "weaken",
+          "layers": [
+            "weaken"
+          ]
+        },
+        {
+          "variant": "terror",
+          "layers": [
+            "fear"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 98,
+      "name": "Objets et ressources",
+      "skillKey": null,
+      "variants": [
+        {
+          "variant": "mana",
+          "layers": [
+            "mana"
+          ]
+        },
+        {
+          "variant": "poison",
+          "layers": [
+            "poison"
+          ]
+        },
+        {
+          "variant": "heal",
+          "layers": [
+            "mint"
+          ]
+        },
+        {
+          "variant": "damage",
+          "layers": [
+            "hit"
+          ]
+        },
+        {
+          "variant": "equipment:tactical-extend-periodic-duration",
+          "layers": [
+            "needle"
+          ]
+        },
+        {
+          "variant": "equipment:tactical-temporal-slow",
+          "layers": [
+            "slow"
+          ]
+        },
+        {
+          "variant": "equipment:tactical-mind-control",
+          "layers": [
+            "iris"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 99,
+      "name": "Empreintes et glyphes",
+      "skillKey": null,
+      "variants": [
+        {
+          "variant": "ward",
+          "layers": [
+            "base"
+          ]
+        },
+        {
+          "variant": "scan",
+          "layers": [
+            "readfloor"
+          ]
+        },
+        {
+          "variant": "ember",
+          "layers": [
+            "ash"
+          ]
+        },
+        {
+          "variant": "binding",
+          "layers": [
+            "violet"
+          ]
+        },
+        {
+          "variant": "bloom",
+          "layers": [
+            "bloom"
+          ]
+        },
+        {
+          "variant": "sweep",
+          "layers": [
+            "sweep"
+          ]
+        },
+        {
+          "variant": "flare",
+          "layers": [
+            "hit"
+          ]
+        },
+        {
+          "variant": "mend",
+          "layers": [
+            "mint"
+          ]
+        },
+        {
+          "variant": "buff",
+          "layers": [
+            "grace"
+          ]
+        },
+        {
+          "variant": "debuff",
+          "layers": [
+            "weaken"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 100,
+      "name": "Transitions",
+      "skillKey": null,
+      "variants": [
+        {
+          "variant": "enter",
+          "layers": [
+            "portal"
+          ]
+        },
+        {
+          "variant": "reinforce",
+          "layers": [
+            "portal"
+          ]
+        },
+        {
+          "variant": "ko",
+          "layers": [
+            "fade"
+          ]
+        },
+        {
+          "variant": "flee",
+          "layers": [
+            "slide"
+          ]
+        },
+        {
+          "variant": "wait",
+          "layers": []
+        }
+      ]
+    }
+  ]
+}

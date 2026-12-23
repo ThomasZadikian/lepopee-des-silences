@@ -17,5 +17,7 @@
     <Compile Include="../../services/game-engine/src/Leds.GameEngine.Infrastructure/Persistence/Entities/*.cs" Link="Persistence/Entities/%(Filename)%(Extension)"/>
     <Compile Include="../../services/game-engine/src/Leds.GameEngine.Infrastructure/Persistence/Mappers/*.cs" Link="Persistence/Mappers/%(Filename)%(Extension)"/>
   </ItemGroup>
-  <Import Project="CombatTrainingSources.props"/>
+  <ItemGroup>
+    <ProjectReference Include="../../services/game-engine/src/Leds.GameEngine.Application/Leds.GameEngine.Application.csproj"/>
+  </ItemGroup>
 </Project>

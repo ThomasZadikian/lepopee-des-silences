@@ -15,12 +15,12 @@ Depuis `apps/game-desktop`, après import des ressources et compilation avec God
 
 ## Combat de la clairière
 
-Le fondu suivant le bond charge `ClearingEncounter.tscn`, une instance de `CombatTraining.tscn` configurée pour la clairière. Le raccourci direct charge la même ressource. La scène conserve les rangs, les commandes, les cibles, le journal et les ancrages communs. Les sélecteurs de scénarios de test restent dans l’entraînement.
+Le fondu suivant le bond charge `ClearingEncounter.tscn`, une instance de `SideBattle.tscn` configurée pour la clairière. Le raccourci direct charge la même ressource. La scène conserve les rangs, les commandes, les cibles, le journal et les ancrages communs. Les sélecteurs de scénarios de test restent dans l’entraînement.
 
-- A ouvre le ciblage. Cliquer sur le loup ou appuyer sur 1 pour confirmer. Échap annule le ciblage ou retourne au titre. G active la garde, P passe le tour. Les boutons de rang suivent les déplacements légaux du moteur.
+- A ouvre le ciblage. Cliquer sur le loup ou appuyer sur 1 pour confirmer. Échap annule le ciblage ou ouvre le menu. G active la garde, P passe le tour. Les boutons de rang suivent les déplacements légaux du moteur.
 - `ClearingEncounter.Start` associe la fiche de départ de Player au loup provisoire (46 PV, affinités neutres). `TacticalCombatFactory.CreateFromRoster` déploie les combattants. Le modèle commun utilise le combat actif de la traversée. Les événements du moteur alimentent la présentation.
-- Le mode de démonstration utilise une traversée temporaire sans récompense ni sauvegarde durable. Les techniques avancées, les objets et la suite de campagne restent hors de cet aperçu natif.
-- Le contrôle automatique vérifie le passage de la cinématique à la scène commune, la sérialisation en mémoire, le déplacement, le passage de tour, le redémarrage, la garde, le ciblage, la fin et le retour au titre. Marqueurs attendus `CLEARING_INTRO_SMOKE_OK`, `CLEARING_DUEL_OK scene=CombatTraining` et `CLEARING_RETURN_OK`.
+- Le mode de démonstration utilise une traversée temporaire sans récompense ni sauvegarde durable. Le Porteur commence sans objet ajouté. Voir le [guide du combat](../../apps/game-desktop/COMBAT-TRAINING.md).
+- Le contrôle automatique vérifie le passage de la cinématique à la scène commune, la sérialisation en mémoire, le déplacement, le passage de tour, le redémarrage, la garde, le ciblage, la fin et le retour au titre. Marqueurs attendus `CLEARING_INTRO_SMOKE_OK`, `CLEARING_DUEL_OK scene=SideBattle` et `CLEARING_RETURN_OK`.
 
 ## Modifier le décor
 

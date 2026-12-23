@@ -18,7 +18,7 @@ L’exécutable Godot .NET Windows x64 est le seul point d’entrée joueur rete
 | Prologue | Parcours Titre → Camp → Temple → menu ; rejet d’un mauvais symbole, vantail qui s’ouvre au bon symbole, retour sans run serveur. Scènes et parcours couverts par des tests automatisés du moteur. |
 | Windows | ZIP autonome. Le contrôle CI prévu lance l’exécutable exporté sans le navigateur ; l’affichage et les contrôles doivent être validés en plus sur un PC cible. |
 | Palais | Hall et Palier conservés en laboratoires de géométrie, sans raccordement au prologue et sans prétendre livrer leurs événements ou leurs combats. |
-| Combat | Les entraînements isolés réutilisent le moteur C#. Les techniques et effets complets, cinématiques scénarisées et récompenses de campagne ne sont pas déclarés portés par ces entraînements. |
+| Combat | La [scène de profil](../../apps/game-desktop/COMBAT-TRAINING.md) utilise les gestionnaires C# et la projection historique. Le loup et les entraînements fonctionnent en mémoire. Les cinématiques spécifiques et la progression du Palais restent à raccorder. |
 | Écrans | Fenêtres et bulles du prologue ; ne pas assimiler le carnet du prologue à une reprise complète de l’inventaire, des talents, de l’Atlas et de l’historique. |
 | Sauvegardes | Les reprises du prologue et d’un entraînement doivent être vérifiées séparément. Les comptes, reçus et anciennes traversées web ne sont pas importés par le seul changement de lanceur. |
 
