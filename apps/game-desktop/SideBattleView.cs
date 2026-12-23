@@ -176,7 +176,7 @@ public partial class SideBattle
         }
         if(seat.Figure=="wolf")
         {
-            string pose=!action||reduced?"stand":progress<.25f?"growl":progress<.47f?"crouch":progress<.72f?"lunge":"stand";
+            string pose=!action||reduced||cue?.SkillKey=="skill.wolf.bite"?"stand":progress<.25f?"growl":progress<.47f?"crouch":progress<.72f?"lunge":"stand";
             var art=WolfPose(pose);
             var size=art.GetSize()*(bounds.Size.X/224f);
 

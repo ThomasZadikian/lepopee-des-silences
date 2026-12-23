@@ -5,16 +5,16 @@
     "perce-night-flight": {
       "phase": "travel", "mode": "travel", "layer": "foreground", "art": null,
       "color": "#e34a32", "file": "png/perce-night-flight.png",
-      "cell": [192, 192], "columns": 4, "frames": 8, "fps": 20,
+      "cell": [192, 192], "columns": 4, "frames": 8, "fps": 13,
       "contactFrame": null, "pivot": [0.8958333333, 0.5], "widthInHeights": 1.32,
-      "anchor": "path", "alignToPath": true
+      "anchor": "path", "alignToPath": true, "blendSteps": 5
     },
     "perce-night-burn": {
       "phase": "impact", "mode": "mark", "layer": "foreground", "art": null,
       "color": "#5ecbc1", "file": "png/perce-night-burn.png",
       "cell": [192, 192], "columns": 4, "frames": 8, "fps": 14,
       "contactFrame": null, "pivot": [0.5, 0.8854166667], "widthInHeights": 1.52,
-      "anchor": "feet"
+      "anchor": "feet", "blendSteps": 5
     },
     "call": {
       "phase": "cast",

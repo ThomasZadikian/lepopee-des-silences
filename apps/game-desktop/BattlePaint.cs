@@ -5,7 +5,7 @@ using Leds.GameEngine.Application.Combats.Dtos;
 internal sealed class BattlePaint
 {
     private record Layer(string File, string Anchor, string Phase, int[] Cell, int Columns, int Frames,
-        float Fps, float[] Pivot, float WidthInHeights, int? ContactFrame, int? LoopStart, int? LoopEnd, bool AlignToPath = false);
+        float Fps, float[] Pivot, float WidthInHeights, int? ContactFrame, int? LoopStart, int? LoopEnd, bool AlignToPath = false, int BlendSteps = 1);
     private record Variant(string VariantName, string[] Layers);
     private record Track(string Id, Layer Data, Guid? Recipient);
     private readonly Dictionary<string, Layer> modules = [];
@@ -16,7 +16,7 @@ internal sealed class BattlePaint
     private readonly Dictionary<string, Texture2D> images = [];
     private static bool Failed(TacticalImpactDto i) => i.Missed || i.Dodged || i.Effectiveness == "Immune" || i.VitalityCapacityOnly;
     private static bool Hurt(TacticalImpactDto i) => !Failed(i) && i.VitalityDelta > 0;
-    internal void Load()
+    internal void Load(Func<string,Texture2D> texture)
     {
         using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/combat-fx/manifest.json"));
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
@@ -29,6 +29,41 @@ internal sealed class BattlePaint
             rows[a.GetProperty("id").GetInt32()] = variants;
             if (a.GetProperty("skillKey").GetString() is string key) skills[key] = variants;
         }
+        // Prepare the opt-in blended VFX once while the encounter loads, not
+        // during the first cast. Other artwork retains its original cadence.
+        foreach(var (id,m) in modules)
+            if(m.BlendSteps>1)images[id]=BlendAtlas(texture("combat-fx/"+m.File),m);
+    }
+
+    private static Texture2D BlendAtlas(Texture2D texture,Layer m)
+    {
+        using var source=texture.GetImage();
+        if(source.IsCompressed())source.Decompress();
+        source.Convert(Image.Format.Rgba8);
+        var input=source.GetData();int sourceWidth=source.GetWidth();
+        int w=m.Cell[0],h=m.Cell[1],steps=m.BlendSteps;
+        int width=m.Columns*w,frames=m.Frames*steps,height=(frames+m.Columns-1)/m.Columns*h;
+        var pixels=new byte[width*height*4];
+        int Original(int frame,int x,int y)=>((frame/m.Columns*h+y)*sourceWidth+frame%m.Columns*w+x)*4;
+        for(int frame=0;frame<frames;frame++)
+        {
+            int a=frame/steps,b=Math.Min(a+1,m.Frames-1),k=frame%steps;
+            // Keep the projectile tip until contact; the final burning wisp
+            // dissolves continuously instead of disappearing on a hard cut.
+            bool fade=m.Phase=="impact"&&a==m.Frames-1;
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            {
+                int i=Original(a,x,y),j=Original(b,x,y);
+                int o=((frame/m.Columns*h+y)*width+frame%m.Columns*w+x)*4;
+                int wa=input[i+3]*(steps-k),wb=fade?0:input[j+3]*k,alpha=wa+wb;
+                if(alpha==0)continue;
+                for(int c=0;c<3;c++)
+                    pixels[o+c]=(byte)((input[i+c]*wa+input[j+c]*wb+alpha/2)/alpha);
+                pixels[o+3]=(byte)((alpha+steps/2)/steps);
+            }
+        }
+        using var image=Image.CreateFromData(width,height,false,Image.Format.Rgba8,pixels);
+        return ImageTexture.CreateFromImage(image);
     }
 
     private static string Canonical(string? key) => key?.Trim().ToLowerInvariant() switch
@@ -69,7 +104,7 @@ internal sealed class BattlePaint
         switch (k)
         {
             case "action.basic.attack":
-                var visual = e.SkillKey == "skill.wolf.bite" ? "claw" : e.Visual == "grimoire" ? "book" : e.Visual;
+                var visual = e.SkillKey == "skill.wolf.bite" ? "generic" : e.Visual == "grimoire" ? "book" : e.Visual;
                 var weapon = new[] { "fist","claw","sword","staff","sceptre","book","magic","bow","crossbow","leap" }.Contains(visual) ? visual! : "generic";
                 if (cast || hurt) yield return weapon;
                 break;
@@ -249,24 +284,32 @@ internal sealed class BattlePaint
             var m=track.Data; var image=images[track.Id];
             if(omitRankGround&&m.Anchor=="feet"&&m.Phase is "ground" or "hold")continue;
             var start=Start(m,contactTime);
-            if(time<start)continue;
+            if(time<start || m.AlignToPath&&time>=contactTime)continue;
             int raw=(int)MathF.Floor((time-start)*m.Fps);
             int i=still?Math.Min(m.Frames-1,m.ContactFrame??m.Frames/2):raw;
             if(!still && m.Phase=="hold" && m.LoopStart is int first && m.LoopEnd is int last && raw>last)
                 i=first+(raw-first)%(last-first+1);
             if(i<0||i>=m.Frames)continue;
+            float travel=Math.Clamp((time-start)/Math.Max(.01f,contactTime-start),0,1);
+            if(m.AlignToPath&&!still)travel=.8f*travel+.2f*travel*travel*(3-2*travel);
             var at=m.Anchor switch
             {
                 "source"=>from, "shoulder"=>from-new Vector2(0,height*.22f),
                 "stage"=>new Vector2(836,460),
-                "path" or "segment"=>from.Lerp(to,Math.Clamp((time-start)/Math.Max(.01f,contactTime-start),0,1)),
+                "path" or "segment"=>from.Lerp(to,travel),
                 "feet"=>to+new Vector2(0,height*.5f), _=>to
             };
+            // The first burn ignites at the projectile's contact height, then
+            // spreads around the target toward its grounded silhouette.
+            if(track.Id=="perce-night-burn"&&!still)
+                at-=new Vector2(0,height*.5f*(1-Mathf.SmoothStep(0,.19f,time-start)));
             var cell=new Vector2(m.Cell[0],m.Cell[1]);
             var scaleHeight=m.AlignToPath?(sourceHeight??height):height;
             var size=cell*(m.WidthInHeights*scaleHeight/cell.X);
             var pivot=size*new Vector2(m.Pivot[0],m.Pivot[1]);
-            var region=new Rect2(cell*new Vector2(i%m.Columns,i/m.Columns),cell);
+            int sample=m.BlendSteps>1?(still?i*m.BlendSteps:
+                Math.Min(m.Frames*m.BlendSteps-1,(int)MathF.Floor((time-start)*m.Fps*m.BlendSteps))):i;
+            var region=new Rect2(cell*new Vector2(sample%m.Columns,sample/m.Columns),cell);
             if(m.AlignToPath)
             {
                 // A painted projectile points toward the authoritative target.
@@ -290,8 +333,9 @@ internal sealed class BattlePaint
             (m.LoopStart??0)+raw%((m.LoopEnd??m.Frames-1)-(m.LoopStart??0)+1):raw;
         if(frame<0||frame>=m.Frames)return;
         var cell=new Vector2(m.Cell[0],m.Cell[1]);var size=cell*(m.WidthInHeights*height/cell.X);
+        int sample=frame*m.BlendSteps+(still?0:(int)((Math.Max(0,time)*m.Fps%1)*m.BlendSteps));
         canvas.DrawTextureRectRegion(image,new Rect2(anchor-size*new Vector2(m.Pivot[0],m.Pivot[1]),size),
-            new Rect2(cell*new Vector2(frame%m.Columns,frame/m.Columns),cell));
+            new Rect2(cell*new Vector2(sample%m.Columns,sample/m.Columns),cell));
     }
     internal string[] TrackIds(Guid? recipient) => tracks.Where(t=>t.Recipient==recipient).Select(t=>t.Id).ToArray();
 
@@ -314,9 +358,12 @@ internal sealed class BattlePaint
         Has(victim,"bluetick");
         Prepare(new("HimlitRewriteStart",actor,"Him'Lit",null,null,null,[]),texture);
         if(!tracks.Any(t=>t.Id=="redbook")||!tracks.Any(t=>t.Id=="sigil"))throw new InvalidOperationException("Réécriture non raccordée");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Loup","skill.wolf.bite","Morsure",victim,[new(victim,9,false)],visual:"claw"),texture);
+        Has(victim,"hit");
+        if(TrackIds(victim).Contains("claws"))throw new InvalidOperationException("Morsure : le coup générique doit remplacer les griffes.");
         Prepare(TacticalCombatEventDto.Skill(actor,"Loup","skill.wolf.bite","Morsure",victim,[new(victim,0,false,GuardAbsorbed:5)]),texture);
         Has(victim,"catch");
-        if(TrackIds(victim).Contains("claws"))throw new InvalidOperationException("Contact dommageable absorbé");
+        if(TrackIds(victim).Contains("claws")||TrackIds(victim).Contains("hit"))throw new InvalidOperationException("Contact dommageable absorbé");
         Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","skill.porteur.perce-nuit","Perce-nuit",victim,
             [new(victim,12,false),new(actor,-6,false)],visual:"magic"),texture);
         Has(victim,"perce-night-flight","perce-night-burn");Has(actor,"mint");
@@ -334,8 +381,8 @@ internal sealed class BattlePaint
         Has(victim,"perce-night-flight","dodge");
         if(TrackIds(victim).Contains("perce-night-burn"))throw new InvalidOperationException("Perce-nuit : brûlure malgré une esquive.");
         var flight=modules["perce-night-flight"];var burn=modules["perce-night-burn"];
-        const float spellContact=.518f;
-        if(!flight.AlignToPath||flight.Anchor!="path"||flight.Phase!="travel"||
+        const float spellContact=BattleMotionTiming.PerceContact;
+        if(!flight.AlignToPath||flight.Anchor!="path"||flight.Phase!="travel"||flight.BlendSteps!=5||burn.BlendSteps!=5||
            Math.Abs(Start(flight,spellContact)+flight.Frames/flight.Fps-spellContact)>.0001f||
            burn.Anchor!="feet"||burn.Phase!="impact"||Start(burn,spellContact)!=spellContact)
             throw new InvalidOperationException("Perce-nuit : ancrage ou contact incorrect.");
@@ -357,6 +404,9 @@ internal sealed class BattlePaint
                 drawings.Add(ExplorationCharsets.CellHash(bytes,768,x,y,192,192));
             }
             if(drawings.Count!=8)throw new InvalidOperationException("Perce-nuit : succession de poses incomplète.");
+            string id=m==flight?"perce-night-flight":"perce-night-burn";
+            if(images[id].GetSize()!=new Vector2(768,1920))
+                throw new InvalidOperationException("Perce-nuit : les sous-images fondues ne sont pas prêtes.");
         }
         GD.Print("PERCE_NUIT_PAINT_OK");
         Prepare(TacticalCombatEventDto.Item(actor,"Porteur","item.intro.medical-herb","Herbe médicinale",actor,
