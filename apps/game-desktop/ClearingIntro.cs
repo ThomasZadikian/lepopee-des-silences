@@ -10,7 +10,7 @@ public partial class ClearingIntro : Node2D
         InspectHerb, Pick, InspectPicked, PickLine, Listening, WolfEnter, Recoil, StandOff, Growl,
         Hesitate, ApproachWolf, InspectWolf, WoundedLine, FinalHesitation, FinalStep, Crouch, Lunge, FadeOut, Handoff }
     readonly List<string> observed = [];
-    readonly List<(Sprite2D Sprite, Vector2 Origin, float Drift)> movingDecor = [];
+    readonly List<(Sprite2D Sprite, Vector2 Origin, float Drift, bool Trunk)> movingDecor = [];
     readonly Vector2 mapSize = new(1672,941);
     readonly Vector2 heroStart=new(795,805), firstStop=new(490,740), secondStop=new(345,570),
         centerStop=new(685,650), eastStop=new(1180,655), memoryStop=new(1070,520),
@@ -24,7 +24,7 @@ public partial class ClearingIntro : Node2D
     readonly Texture2D[] wolfSteps = new Texture2D[WalkFrames];
     Texture2D wolfRest = null!, wolfGrowl = null!, wolfCrouch = null!, wolfLunge = null!;
     int walkIndex = -1;
-    bool reducedMotion;
+    bool reducedMotion, wideShot;
     Sprite2D fern = null!;
     Vector2 fernOrigin, fernPivot;
     readonly MapAtmosphere.Body[] contacts = new MapAtmosphere.Body[2];
@@ -50,10 +50,11 @@ public partial class ClearingIntro : Node2D
             var args=OS.GetCmdlineUserArgs();
             smoke=args.Contains("--clearing-intro-smoke");
             auto=args.Contains("--clearing-intro-autoplay");
+            wideShot=args.Contains("--clearing-wide");
             reducedMotion=args.Contains("--reduced-motion");
             world=GD.Load<PackedScene>("res://ClairiereDecor.tscn").Instantiate<Node2D>();
             AddChild(world);
-            if(world.GetChildCount()!=16)throw new InvalidOperationException("La clairière doit conserver ses 16 groupes.");
+            if(world.GetChildCount()!=17)throw new InvalidOperationException("La clairière doit conserver ses 17 groupes.");
             var herbs=world.GetNode<Node2D>("medicinales").GetChildren().OfType<Sprite2D>().ToArray();
             herb=herbs.Single(x=>x.Name.ToString().StartsWith("medicinale-violette-",StringComparison.Ordinal));
             foreach(var item in herbs)item.Hide();
@@ -64,7 +65,7 @@ public partial class ClearingIntro : Node2D
                 float drift = prop.GetMeta("parallax").AsSingle();
                 if (drift != 0)
                 {
-                    if (!reducedMotion) movingDecor.Add((prop, prop.Position, drift));
+                    if (!reducedMotion) movingDecor.Add((prop, prop.Position, drift, layer.Name=="grands-arbres"));
                     continue;
                 }
                 var extent = prop.Texture.GetSize() * prop.Scale;
@@ -107,7 +108,7 @@ public partial class ClearingIntro : Node2D
             veil=new ColorRect{Color=Colors.Black,Size=mapSize,MouseFilter=Control.MouseFilterEnum.Ignore};ui.AddChild(veil);
             heroFoot=heroStart;wolfFoot=wolfStart;cameraFocus=mapSize/2;
             Enter(Beat.FadeIn); Layout();
-            if(smoke){ Verify();GetTree().Quit(); }
+            if(smoke){ Verify();OpenEncounter(); }
         }
         catch(Exception ex){ GD.PushError(ex.ToString());GetTree().Quit(1); }
     }
@@ -130,15 +131,16 @@ public partial class ClearingIntro : Node2D
             case Beat.Handoff:
                 if(handoff)throw new InvalidOperationException("Combat déclenché deux fois.");
                 handoff=true;EmitSignal(SignalName.CombatRequested);
-                if(!smoke && EncounterScene is not null)GetTree().ChangeSceneToPacked(EncounterScene);
-                else if(!smoke && !auto)
-                {
-                    veil.Color=new Color(0,0,0,.72f);
-                    veil.Hide();
-                }
+                if(!smoke) OpenEncounter();
                 break;
         }
     }
+    void OpenEncounter()
+    {
+        if (EncounterScene is null || GetTree().ChangeSceneToPacked(EncounterScene) != Error.Ok)
+            throw new InvalidOperationException("Impossible de charger le duel de la clairière.");
+    }
+
     void Say(string who,string text){speaker=who;line=text; dialogueTime=0;}
     bool InDialogue=>line.Length!=0;
     int VisibleCharacters=>said?line.Length:Math.Min(line.Length,(int)(dialogueTime*29));
@@ -266,17 +268,20 @@ public partial class ClearingIntro : Node2D
         if (reducedMotion) track = Vector2.Zero;
         else track = track.Lerp(target, 1 - Mathf.Exp(-delta * 3.4f));
 
-        float scale = zoom + (reducedMotion ? 0 : .075f * (1 - close));
+        float scale = zoom + (reducedMotion || wideShot ? 0 : .075f * (1 - close));
         world.Scale = Vector2.One * scale;
-        world.Position = (mapSize / 2 - (cameraFocus + track) * scale)
+        world.Position = (mapSize / 2 - (cameraFocus + track * (wideShot ? close : 1)) * scale)
             .Clamp(mapSize * (1 - scale), Vector2.Zero);
 
         // Project optical travel onto the individual planes. Anchored props never move.
         var travel = track * new Vector2(9, 6);
-        foreach (var (sprite, origin, drift) in movingDecor)
+        foreach (var (sprite, origin, drift, trunk) in movingDecor)
         {
             // Limit foreground travel so the cut ends of the branches always remain outside.
             var shift = (travel * drift).Clamp(new Vector2(-110,-46), new Vector2(110,46));
+            // Protect the off-screen edge of each trunk. Roots stay at the same height.
+            if (trunk)
+                shift = new Vector2(Mathf.Clamp(shift.X, -56, 38), 0);
             sprite.Position = origin - shift;
         }
     }
@@ -334,7 +339,10 @@ public partial class ClearingIntro : Node2D
         if(herb.Visible||wolf.Visible)throw new Exception("Le loup et l'herbe doivent commencer cachés.");
         var steps=new HashSet<int>();
         var branch=world.GetNode<Sprite2D>("voute/chene-gauche-4");
+        var westTree=world.GetNode<Sprite2D>("grands-arbres/arbre-ouest");
+        var eastTree=world.GetNode<Sprite2D>("grands-arbres/arbre-est");
         var shrub=world.GetNode<Sprite2D>("lisiere/buisson-ombre-2");
+        float treeA=0,treeB=0;
         float westBranch=0, westShrub=0, westCamera=0, atHerb=0;
         int dialogueCount=0;bool remembered=false;
         for(int i=0;i<2000&&!handoff;i++)
@@ -347,20 +355,26 @@ public partial class ClearingIntro : Node2D
             if (reducedMotion && track != Vector2.Zero) throw new Exception("Suivi actif en mouvement réduit.");
             if (beat==Beat.FirstLine)
             {
+                treeA=westTree.Position.X;
+                treeB=eastTree.Position.X;
                 westBranch=branch.Position.X;
                 westShrub=shrub.Position.X;
                 westCamera=world.Position.X;
             }
             if (beat==Beat.LookEast && elapsed>2)
             {
+                var travelA=treeA-westTree.Position.X;
+                var travelB=treeB-eastTree.Position.X;
+                if (reducedMotion ? travelA!=0 || travelB!=0 : travelA<60 || travelB<35 || travelB>=travelA)
+                    throw new Exception("Les deux arbres ne se détachent pas du fond.");
                 float branchTravel=westBranch-branch.Position.X;
                 float shrubTravel=westShrub-shrub.Position.X;
                 float cameraTravel=westCamera-world.Position.X;
                 if (reducedMotion
                     ? branchTravel!=0 || shrubTravel!=0 || cameraTravel!=0
-                    : branchTravel<130 || shrubTravel>=0 || cameraTravel<70)
+                    : branchTravel<130 || shrubTravel>=0 || (wideShot ? cameraTravel!=0 : cameraTravel<70))
                     throw new Exception("Parallaxe du plan large incohérente.");
-                GD.Print($"CLEARING_DEPTH: camera={cameraTravel:F1}, branch={branchTravel:F1}, background={shrubTravel:F1}");
+                GD.Print($"CLEARING_DEPTH: trees={travelA:F1}/{travelB:F1}, camera={cameraTravel:F1}, branch={branchTravel:F1}, background={shrubTravel:F1}");
             }
             if (beat==Beat.PickLine) atHerb=branch.Position.X;
             if (beat==Beat.Listening && elapsed>1.3f && !reducedMotion && branch.Position.X-atHerb<80)
@@ -388,19 +402,12 @@ public partial class ClearingIntro : Node2D
         if(heroFoot!=finalStop||wolfFoot.DistanceTo(finalStop)>30||zoom!=1.48f)
             throw new Exception("Position finale ou caméra incohérente.");
         Tick(1); if(count!=1)throw new Exception("Combat redemandé.");
-        GD.Print("CLEARING_INTRO_SMOKE_OK : 16 couches, 8 poses, 5 dialogues à double validation, cueillette, loup, signal combat unique");
+        GD.Print("CLEARING_INTRO_SMOKE_OK : 17 couches, 8 poses, 5 dialogues à double validation, cueillette, loup, signal combat unique");
     }
     private sealed partial class IntroHud(ClearingIntro scene):Control
     {
         public override void _Draw()
         {
-            if(scene.handoff && !scene.auto && scene.EncounterScene is null)
-            {
-                NativeUi.DrawPanel(this,new Rect2(535,390,602,145));
-                DrawString(ThemeDB.FallbackFont,new Vector2(567,442),"Fin de la cinématique · combat à raccorder",HorizontalAlignment.Left,-1,22,NativeUi.Gold);
-                DrawString(ThemeDB.FallbackFont,new Vector2(567,485),"Échap : retour au menu",HorizontalAlignment.Left,-1,19,NativeUi.Text);
-                return;
-            }
             if(scene.beat is Beat.RevealHerb or Beat.Notice or Beat.ApproachHerb)
             {
                 var pos=scene.world.ToGlobal(scene.heroFoot);

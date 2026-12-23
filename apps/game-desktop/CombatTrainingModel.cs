@@ -8,6 +8,9 @@ using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.SharedBuildingBlocks.Time;
 
 internal sealed class CombatTrainingModel
@@ -25,8 +28,7 @@ internal sealed class CombatTrainingModel
     private readonly Queue<string> messages = new();
 
     public string Scenario { get; }
-    public Run Run { get; }
-    public TacticalCombat Fight => Run.RequireActiveTacticalCombat();
+    public TacticalCombat Fight { get; }
     public IEnumerable<Combatant> Fighters => Fight.Allies.Concat(Fight.Enemies);
     public Combatant? PlayerTurn => Fight.Status == CombatStatus.Active
         ? Fight.Allies.FirstOrDefault(x => x.Id.Value == Fight.ActiveCombatantId && !x.IsDefeated) : null;
@@ -41,8 +43,45 @@ internal sealed class CombatTrainingModel
         enemyTurns = new(resolver, clock, []);
         var player = new PlayerRunSnapshotCharacter(Guid.NewGuid(), "character.player.self", "Porteur",
             new(100, 12, 6, 0, 24, 0, 0, 8, 0), []);
-        Run = DeveloperCombatTraining.Create(Guid.NewGuid(), "Porteur", player, scenario, clock.UtcNow);
+        Fight = DeveloperCombatTraining.Create(Guid.NewGuid(), "Porteur", player, scenario, clock.UtcNow)
+            .RequireActiveTacticalCombat();
         Observe(enemyTurns.PlayWhileEnemyHasInitiative(Fight));
+    }
+
+    private CombatTrainingModel(TacticalCombat encounter)
+    {
+        Scenario = "clearing";
+        enemyTurns = new(resolver, clock, []);
+        Fight = encounter;
+        Observe(enemyTurns.PlayWhileEnemyHasInitiative(Fight));
+    }
+
+    // Isolated preview. No profile writes, persistent run, loot or catalog mutation.
+    public static CombatTrainingModel ClearingDuel(string name)
+    {
+        static CombatantSkill Hit(string key, string label, string visual, int power) =>
+            CombatantSkill.Create(key, label, "Damage", "SingleEnemy", "Damage", 0, 0, power,
+                tags: ["melee", $"visual:{visual}"], category: "Physical",
+                tacticalRange: 1, emotionalRegister: "Neutral");
+
+        var hero = Combatant.Create(CombatantId.New(), "character.player.self", name,
+            CombatantSide.Player, "Protagonist", 100, 100, 0, 0, 8, 0,
+            [Hit("skill.basic.strike", "Coup de poing", "fist", 7),
+             CombatantSkill.Create("skill.basic.guard", "Garde", "Guard", "Self", "Guard",
+                 0, 0, 8, tags: ["visual:guard"], emotionalRegister: "Neutral")],
+            attackPower: 12, defense: 6, speed: 24, maxMana: 8,
+            characterInstanceId: Guid.NewGuid(), sourceDefinitionKey: "character.player.self");
+        var wolf = Combatant.CreateEnemy("intro.wolf", "Loup blessé", "Guard", maxVitality: 46,
+            skills: [Hit("skill.wolf.bite", "Morsure", "claw", 10)],
+            attackPower: 9, defense: 1, speed: 16, mana: 8);
+        var neutral = EmotionalAffinityMatrixSnapshot.Create("preview-clearing-neutral",
+            from attack in Enum.GetValues<EmotionalType>()
+            from defense in Enum.GetValues<EmotionalType>()
+            select new EmotionalAffinityRuleSnapshot(attack, defense, DamageEffectiveness.Neutral, 1));
+        var front = new SideBattlePosition(SideBattleRank.Front, 0);
+        return new(TacticalCombat.Create(CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(),
+            [(hero, front)], [(wolf, front)], DateTime.UnixEpoch, canFlee: false,
+            emotionalAffinityMatrix: neutral, talentTechniquesOnly: true));
     }
 
     public IReadOnlyCollection<Combatant> AttackTargets => PlayerTurn is { } actor

@@ -8,16 +8,24 @@ Depuis `apps/game-desktop`, après import des ressources et compilation avec God
 | --- | --- |
 | `godot -- --clearing-intro-preview` | Dialogues manuels, Échap pour revenir au titre |
 | `godot -- --clearing-intro-preview --reduced-motion` | Même scène, éclairage fixe, sans poussières, parallaxe ni mouvement de fougère |
+| `godot -- --clearing-intro-preview --clearing-wide` | Recherche en vue intégrale 1×, puis zoom scénarisé |
+| `godot -- --clearing-duel` | Lancer directement le duel manuel |
 | `godot -- --clearing-intro-autoplay` | Déroulé automatique pour la capture |
-| `godot --headless -- --clearing-intro-smoke` | Contrôle du scénario, des huit poses et du signal de combat |
+| `godot --headless -- --clearing-intro-smoke` | Contrôle du scénario, des huit poses et du chargement réel du duel jusqu’à sa résolution |
 
-L’aperçu reste accessible séparément. La scène émet `CombatRequested` à la fin. La rencontre jouable et la modification du parcours principal ne font pas partie de cette scène.
+## Duel de démonstration
+
+L’aperçu reste séparé du parcours principal. La cinématique émet `CombatRequested` une fois. La propriété `EncounterScene` de `ClearingIntro.tscn` référence `ClearingDuel.tscn`. Le changement de scène intervient après le fondu. Le test doit produire les trois marqueurs `CLEARING_INTRO_SMOKE_OK`, `CLEARING_DUEL_OK` et `CLEARING_RETURN_OK`.
+
+- Cliquer sur Attaquer ou Garde, ou utiliser A et G. Une seule cible est disponible. R relance le duel et Échap retourne au titre. Les commandes de combat attendent la fin de la relecture.
+- `CombatTrainingModel.ClearingDuel` initialise un `TacticalCombat` éphémère. Le modèle commun résout les actions, le tour adverse et la fin. L’écran rejoue les événements et les impacts. Le mode automatique commence par une garde, puis attaque jusqu’à la fin. Il n’impose aucune issue.
+- Les statistiques sont des valeurs d’essai, avec 100 PV pour le Porteur, 46 pour le loup et des affinités neutres. Les combattants conservent les positions du rang avant et le cadre de 190 × 224 de l’atelier. L’aperçu ne distribue rien et ne modifie aucune sauvegarde. Il ne définit ni tutoriel définitif, ni suite narrative.
 
 ## Modifier le décor
 
 La scène `ClairiereDecor.tscn` est la source chargée par le jeu. Le fichier `assets/clairiere/map.json` décrit les mêmes placements pour les outils. Reporter les changements de la scène dans ce relevé. Les coordonnées logiques du tableau sont 1 672 × 941.
 
-- La peinture `sous-bois.webp` porte la voûte, le sol et les trouées fixes. Pour changer la silhouette d’un grand arbre peint, il faut retravailler cette image. Les buissons, le bois mort, les plantes et les éléments proches ajoutés par-dessus ont leurs propres sprites.
+- La peinture `sous-bois.webp` porte le sol et le lointain derrière les deux arbres. Les sprites `arbre-ouest.webp` et `arbre-est.webp` du groupe `grands-arbres` ont un déplacement horizontal limité à −56 et +38 unités pour ne pas exposer les coupes. Leurs coefficients sont respectivement de 0,089 et 0,054. Garder les branches de premier plan séparées. Les buissons, le bois mort, les plantes et les éléments proches ajoutés par-dessus ont leurs propres sprites.
 - Pour régler une occlusion, conserver la position visuelle et modifier le `z_index` de la pièce à partir de son appui réel au sol. Dans le relevé, `key` vaut dix fois cet indice. Plus l’indice est élevé, plus la pièce est proche du spectateur. Les appuis du Porteur et du loup commandent leur tri même pendant un saut.
 - Garder `metadata/parallax` à zéro pour les appuis fixes. Réserver les faibles valeurs négatives aux lointains et positives au premier plan. Le cadre large dispose de 7,5 % de marge de zoom pour suivre le Porteur sans découvrir de bord vide. Les deux branches proches de la caméra sont des découpes indépendantes. Les buissons du lointain glissent en sens inverse par rapport au sol. Le rapprochement conserve ce décalage. La caméra anticipe le bruit à gauche, puis se centre entre le Porteur et le loup. Le mode réduit conserve le zoom narratif et neutralise le suivi et la parallaxe.
 - Dans `FrameShot`, `track` amortit la cible du regard. `drift` est appliqué au déplacement optique, plafonné à 110 unités sur X et 46 sur Y. Prévoir une marge hors cadre pour toute découpe dont un bord est franc. Le test compare les positions aux deux extrémités de la recherche et vérifie aussi le plan d’écoute.

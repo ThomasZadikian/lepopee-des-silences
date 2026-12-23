@@ -1,6 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ClearingIntro.cs" id="1"]
 
+[ext_resource type="PackedScene" path="res://ClearingDuel.tscn" id="2"]
+
 [node name="ClearingIntro" type="Node2D"]
 script = ExtResource("1")
+EncounterScene = ExtResource("2")

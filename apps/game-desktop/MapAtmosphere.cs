@@ -20,7 +20,7 @@ public sealed class MapAtmosphere
     Lamp? source;
     Pool? accent;
 
-    public MapAtmosphere(Node2D parent, Pool[] pools, Pool[] beams, int count,
+    public MapAtmosphere(CanvasItem parent, Pool[] pools, Pool[] beams, int count,
         int groundZ, int backZ, int frontZ, bool reducedMotion, Pool[]? fixedShadows = null, int seed = 731)
     {
         if (count < 0 || count > 0 && pools.Length == 0) throw new ArgumentOutOfRangeException(nameof(count));

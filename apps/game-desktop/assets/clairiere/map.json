@@ -4,6 +4,7 @@
   "height": 941,
   "layers": [
     "sous-bois",
+    "grands-arbres",
     "lisiere",
     "voute",
     "buissons-arriere",
@@ -686,6 +687,38 @@
       "pivot": 0,
       "flip": false,
       "texture": "res://assets/clairiere/fougere.webp"
+    },
+    {
+      "id": "arbre-ouest",
+      "art": "arbre-ouest",
+      "layer": "grands-arbres",
+      "x": 324.0,
+      "y": 564,
+      "w": 792,
+      "h": 594,
+      "key": 3220,
+      "foot": 322,
+      "drift": 0.089,
+      "relief": 0,
+      "pivot": 0,
+      "flip": false,
+      "texture": "res://assets/clairiere/arbre-ouest.webp"
+    },
+    {
+      "id": "arbre-est",
+      "art": "arbre-est",
+      "layer": "grands-arbres",
+      "x": 1306.0,
+      "y": 359,
+      "w": 816,
+      "h": 381,
+      "key": 3190,
+      "foot": 319,
+      "drift": 0.054,
+      "relief": 0,
+      "pivot": 0,
+      "flip": false,
+      "texture": "res://assets/clairiere/arbre-est.webp"
     }
   ],
   "navigation": {
@@ -766,12 +799,12 @@
     ]
   },
   "perspective": {
-    "overview_only": true,
+    "overview_only": false,
     "sort": "feet_y",
     "fixed_collidable_objects": true,
     "no_shear": true,
-    "parallax": "distant and foreground decoration only",
+    "parallax": "distant vegetation, two independent oaks and foreground",
     "lighting": "matched amber morning, painted into plates and sprites"
   },
-  "scenario": "Aperçu d’introduction isolé, cinq dialogues et cueillette. Rencontre de combat à raccorder."
+  "scenario": "Aperçu d’introduction isolé, cinq dialogues et cueillette. Duel tactique local contre le loup, sans persistance."
 }

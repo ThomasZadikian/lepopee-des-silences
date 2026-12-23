@@ -37,8 +37,24 @@ public partial class MainMenu : Control
             input.EmitSignal(LineEdit.SignalName.TextSubmitted, input.Text);
             return;
         }
-        if(args.Any(a=>a is "--clearing-intro-preview" or "--clearing-intro-smoke" or "--clearing-intro-autoplay"))
-        { CallDeferred(nameof(OpenClearingIntro)); return; }
+        // User arguments survive scene changes. Consume the preview once so Escape returns to the title.
+        var root=GetTree().Root;
+        if(args.Any(a=>a is "--clearing-intro-preview" or "--clearing-intro-smoke" or "--clearing-intro-autoplay" or "--clearing-duel"))
+        {
+            if (!root.HasMeta("clearing_preview_started"))
+            {
+                root.SetMeta("clearing_preview_started",true);
+                CallDeferred(args.Contains("--clearing-duel") ? nameof(OpenDuel) : nameof(OpenClearingIntro));
+                return;
+            }
+            if (args.Contains("--clearing-intro-smoke"))
+            {
+                Build();
+                GD.Print("CLEARING_RETURN_OK");
+                GetTree().Quit();
+                return;
+            }
+        }
         if(args.Any(a=>a is "--training" or "--training-smoke"))
         { CallDeferred(nameof(OpenTraining)); return; }
         if(args.Any(a=>a is "--hall-paint" or "--palier-paint" or "--palace-smoke"))
@@ -50,6 +66,7 @@ public partial class MainMenu : Control
 
     void OpenCampSmoke() => Open(NativeProfile.CampScene);
     void OpenClearingIntro() => Open("res://ClearingIntro.tscn");
+    void OpenDuel() => Open("res://ClearingDuel.tscn");
     void OpenTraining() => Open("res://CombatTraining.tscn");
     void OpenPalaceLab() => Open("res://PalacePaintLab.tscn");
 
@@ -79,7 +96,7 @@ public partial class MainMenu : Control
         stream.Loop=true;
         music=new AudioStreamPlayer{Stream=stream,VolumeDb=Mathf.LinearToDb(.22f)};
         AddChild(music);
-        if(!OS.GetCmdlineUserArgs().Contains("--title-smoke"))music.Play();
+        if(!OS.GetCmdlineUserArgs().Any(a=>a is "--title-smoke" or "--clearing-intro-smoke"))music.Play();
         sound=new Button{Text="Musique : oui",Position=new Vector2(25,25)};
         NativeUi.StyleButton(sound); AddChild(sound);
         sound.Pressed+=()=>{music.StreamPaused=!music.StreamPaused;sound.Text=music.StreamPaused?"Musique : non":"Musique : oui";};

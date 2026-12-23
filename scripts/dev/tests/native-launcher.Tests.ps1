@@ -53,7 +53,7 @@ Describe 'Native launcher and verification scripts' {
             '--prologue-smoke' = @('CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK')
             '--desktop-flow-smoke' = @('CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK', 'DESKTOP_FLOW_OK')
             '--palace-smoke' = @('PALACE_GEOMETRY_OK')
-            '--clearing-intro-smoke' = @('CLEARING_INTRO_SMOKE_OK')
+            '--clearing-intro-smoke' = @('CLEARING_INTRO_SMOKE_OK', 'CLEARING_DUEL_OK', 'CLEARING_RETURN_OK')
             '--training-smoke' = @('INFINITE_WAY_TRAINING_SMOKE_OK')
         }
         $markers[$mode] | Where-Object { $_ -ne $state.MissingMarker } | Set-Content -LiteralPath $log
@@ -232,6 +232,11 @@ Describe 'Native launcher and verification scripts' {
             $global:IwNativeLauncherTest.MissingMarker = 'PROLOGUE_SAVE_OK'
             { & $verifyNative -Godot $godotFixture } | Should -Throw "*title-smoke did not produce 'PROLOGUE_SAVE_OK'*"
             $global:IwNativeLauncherTest.Commands.Count | Should -Be 3
+        }
+
+        It 'requires the clearing encounter to finish after the cinematic signal' {
+            $global:IwNativeLauncherTest.MissingMarker = 'CLEARING_DUEL_OK'
+            { & $verifyNative -Godot $godotFixture } | Should -Throw "*clearing-intro-smoke did not produce 'CLEARING_DUEL_OK'*"
         }
 
         It 'accepts a complete Windows export using the Windows Desktop preset' {
