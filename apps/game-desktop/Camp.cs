@@ -21,6 +21,10 @@ public partial class Camp : Node2D
     Sprite2D forest=null!, haze=null!;
     Actor player=null!;
     MapAtmosphere campAir=null!;
+    PicturalCharacterLight characterLight=null!;
+    // Approved physical scale, while the painted map, all 205 props and
+    // their authored navigation coordinates are left completely unchanged.
+    const float RoomScale=1.5f, FollowZoom=1.812744f, WalkSpeed=125f/RoomScale;
     MapAtmosphere.Body[] feet=[];
     float tour;
     readonly bool demo=OS.GetCmdlineUserArgs().Contains("--clearing-intro-autoplay");
@@ -61,6 +65,7 @@ public partial class Camp : Node2D
                 if(!grid.Can(pos))throw new InvalidOperationException("Entrée ouest du Camp impraticable.");
             }
             world=new Node2D();AddChild(world);
+            characterLight=new(Tex(Str(data,"floor")));
             forest=Sprite(Str(data,"forest"),new(-.095f*extent.X,-.12f*extent.Y),extent*new Vector2(1.19f,1.26f),-3000);
             Sprite(Str(data,"floor"),Vector2.Zero,extent,-2999).Material=new ShaderMaterial{Shader=GD.Load<Shader>("res://FloorFade.gdshader")};
             Sprite("res://assets/shadows.svg",Vector2.Zero,extent,-2998);
@@ -91,17 +96,15 @@ public partial class Camp : Node2D
             foreach(var e in data.GetProperty("residents").EnumerateArray()){
                 var id=Str(e,"id");var p=P(e);var dim=id switch{"basile"=>.08f,"nora"=>.075f,"iria"=>.064f,"silas"=>.061f,_=>.071f};
                 var sheet=Tex(Str(e,"texture"));var tw=sheet.GetWidth()/4;
-                var sprite=ImageSprite(new AtlasTexture{Atlas=sheet,Region=new Rect2(tw,0,tw,id=="basile"?93:sheet.GetHeight())},p,Vector2.One);
+                var sprite=ImageSprite(new AtlasTexture{Atlas=sheet,Region=new Rect2(tw,0,tw,id=="basile"?93:sheet.GetHeight()),FilterClip=true},p,Vector2.One);
+                ExplorationCharsets.Configure(sprite);
                 actors.Add(new(id,id,Register(sprite,Order(p.Y)),p,0,false,false,extent.X*dim,id=="basile"?.63f:1));
             }
             foreach(var e in data.GetProperty("companions").EnumerateArray()) {
                 var id=Str(e,"id");actors.Add(Hero(id,Str(e.GetProperty("site"),"id"),P(e),id=="mane"?0:1,id=="thomas"));
             }
             player=Hero("porteur","",pos,0,false);
-            var rim=Veilles.Rim(.67f);
-            var goldRim=Veilles.Rim(1.45f);
-            player.Art.Sprite.Material=rim;
-            foreach(var resident in actors)resident.Art.Sprite.Material=goldRim;
+            ExplorationCharsets.Configure(player.Art.Sprite);
             feet=new MapAtmosphere.Body[actors.Count+1];
             campAir=new MapAtmosphere(world,
                 [new(new(1130,458),new(590,86),-.4f,new Color(1,.66f,.32f,.15f)),
@@ -152,7 +155,7 @@ public partial class Camp : Node2D
             if(args.Contains("--capture")){
                 int i=Array.IndexOf(args,"--capture");
                 smokeCapture=i+1<args.Length?args[i+1]:"user://camp.png";
-                if(args.Contains("--follow")){follow=true;zoom=1.48f;Layout();}
+                if(args.Contains("--follow")){follow=true;zoom=FollowZoom;Layout();}
                 CallDeferred(nameof(Capture));
             }
         }catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
@@ -179,6 +182,8 @@ public partial class Camp : Node2D
     }
     void Smoke(){
         CampDomainProof.Run();
+        ExplorationCharsets.Verify();
+        VerifyResidents();
         var silas=actors.Single(a=>a.Id=="silas").Art.Sprite;
         var atlas=(AtlasTexture)silas.Texture;
         float startTime=elapsed;
@@ -242,23 +247,57 @@ public partial class Camp : Node2D
     Actor Hero(string id,string site,Vector2 point,int r,bool mirror){
         var tx=Tex("res://assets/"+id+"-walk.png");
         var sprite=ImageSprite(new AtlasTexture{Atlas=tx,Region=new Rect2(0,128*r,128,128)},point,Vector2.One);
+        ExplorationCharsets.Configure(sprite);
         return new(id,site,Register(sprite,Order(point.Y)),point,r,mirror,true,extent.X*.09f);
     }
     void Sort(){
         int z=-1024;
         foreach(var v in all.OrderBy(x=>x.Key).ThenBy(x=>x.Sequence))v.Sprite.ZIndex=z++;
     }
-    void Place(Actor a, Vector2 pt,int r,bool mirror,int frame){
-        var s=a.Art.Sprite; var tx=(AtlasTexture)s.Texture;
-        if(a.Hero&&tx.Region.Position!=new Vector2(frame*128,r*128))tx.Region=new Rect2(frame*128,r*128,128,128);
-        var perspective=(.8f+.3f*Mathf.Clamp((pt.Y-300)/555,0,1)-1)*(1-(zoom-1)/.48f)+1;
-        float clock=reducedTutorialMotion?0:elapsed;
-        float unit=a.Size*Mathf.Lerp(1,perspective,.45f);
-        float height=unit*(frame!=0||reducedTutorialMotion?1:1+Veilles.Breath(clock,a.Fixed.X));
-        s.Modulate=Veilles.Light(pt,clock);
-        s.Position=pt-new Vector2(unit*.5f,height*a.Pivot);
-        s.Scale=new Vector2(unit/tx.GetWidth(),a.Hero?height/128:height*148f/160f*(a.Id=="basile"?.63f:1)/tx.GetHeight());
-        s.FlipH=mirror; a.Art.Key=Order(pt.Y);
+    static float ResidentFoot(string id)=>id switch{"basile"=>93,"silas"=>138,"iria"=>141,"nora"=>139,_=>140};
+    void IntegratedLight(Sprite2D sprite,Vector2 foot)
+    {
+        float local=0;
+        foreach(var p in pieces)if(p.Glow!=null)local=Math.Max(local,.62f*Mathf.Max(0,1-foot.DistanceTo(p.At)/175f));
+        if(player!=null&&sprite!=player.Art.Sprite)local=Math.Max(local,.45f*Mathf.Max(0,1-foot.DistanceTo(pos)/95f));
+        characterLight.Apply(sprite,foot/extent,local);
+    }
+    void Place(Actor a,Vector2 pt,int r,bool mirror,int frame)
+    {
+        var sprite=a.Art.Sprite;
+        float blend=Mathf.Clamp((zoom-1)/(FollowZoom-1),0,1);
+        var perspective=Mathf.Lerp(.8f+.3f*Mathf.Clamp((pt.Y-300)/555,0,1),1,blend);
+        float size=a.Size*Mathf.Lerp(1,perspective,.45f)/RoomScale;
+        if(a.Hero)ExplorationCharsets.Place(sprite,pt,size,r,frame,mirror);
+        else
+        {
+            // Fixed isotropic scale and the actual opaque contact row rather
+            // than the padded cell's bottom. Iria is seated at the stool, and
+            // Basile's sheet deliberately shows only the torso above the desk.
+            float unit=size/160f;
+            sprite.Scale=Vector2.One*unit;
+            sprite.Position=pt-new Vector2(80,ResidentFoot(a.Id))*unit;
+            sprite.FlipH=mirror;
+        }
+        a.Art.Key=Order(pt.Y);
+        IntegratedLight(sprite,pt);
+    }
+    void VerifyResidents()
+    {
+        foreach(var a in actors.Where(a=>!a.Hero))
+        {
+            var tex=((AtlasTexture)a.Art.Sprite.Texture).Atlas;
+            if(tex.GetSize()!=new Vector2(640,148))throw new Exception("Planche PNJ invalide : "+a.Id);
+            using var image=tex.GetImage();if(image.IsCompressed())image.Decompress();image.Convert(Image.Format.Rgba8);var bytes=image.GetData();
+            for(int i=0;i<4;i++)
+            {
+                int height=a.Id=="basile"&&i==1?93:148;
+                var b=ExplorationCharsets.Coverage(bytes,640,i*160,0,160,height);
+                if(b.Opaque<100||b.Top<1||b.Left<1||b.Right>159)throw new Exception("Pose PNJ invalide : "+a.Id+"/"+i);
+                if(i==1&&Math.Abs(b.Bottom-ResidentFoot(a.Id))>2)throw new Exception("Ancre PNJ invalide : "+a.Id+" "+b.Bottom);
+            }
+        }
+        GD.Print("CAMP_RESIDENT_CHARSETS_OK : 5 planches, 20 poses sources, contacts et cadrage contrôlés.");
     }
     float airDelta;
     void Layout(){
@@ -302,14 +341,15 @@ public partial class Camp : Node2D
                 atlas.Region=new Rect2(cell*atlas.Region.Size.X,0,atlas.Region.Size.X,atlas.Region.Size.Y);
             }
             Place(a,at,a.Row,porter?wave>=8:a.Flip,0);
-            if(walking&&!reducedTutorialMotion)a.Art.Sprite.Position+=Vector2.Up*(2*Mathf.Abs(Mathf.Sin(t*12*Mathf.Pi)));
-            feet[body++]=new(at,joined?0:a.Size*.28f,0);
+
+            feet[body++]=new(at,joined?0:a.Size*.28f/RoomScale,0);
         }
-        Place(player,pos,row,flip,appearance.X>0?(int)(stride/3.5f)%16+1:0);
+        int frame=ExplorationCharsets.Frame(stride,appearance.X>.01f);
+        Place(player,pos,row,flip,frame);
         int sortHash=HashCode.Combine(player.Art.Key,actors.First(a=>a.Id=="silas").Art.Key);
         if(sortHash!=lastDepth){lastDepth=sortHash;Sort();}
-        feet[body]=new(pos,41,0);
-        var hand=pos+ClearingIntro.Lantern[row]*player.Art.Sprite.Scale*new Vector2(flip?-1:1,1);
+        feet[body]=new(pos,41/RoomScale,0);
+        var hand=pos+ExplorationCharsets.Lantern(ClearingIntro.Lantern[row],player.Art.Sprite.Scale.X,flip);
         campAir.Update(airDelta,feet,new MapAtmosphere.Lamp(hand,new Vector2(hand.X,pos.Y),player.Art.Sprite.ZIndex+1,new Color(1,.53f,.16f,.31f)));
         airDelta=0;
     }
@@ -317,12 +357,12 @@ public partial class Camp : Node2D
     {
         if(s.Id!="silas")return s.Stand;
         var sprite=actors.First(a=>a.Id=="silas").Art.Sprite;
-        return sprite.Position+sprite.Texture.GetSize()*sprite.Scale*new Vector2(.5f,1);
+        return sprite.Position+new Vector2(80,ResidentFoot("silas"))*sprite.Scale;
     }
     public override void _Process(double delta){
         if(player==null)return;
         float dt=(float)Math.Min(delta,.05);elapsed+=dt;pageTime+=dt;noticeTime-=dt;
-        if(zoomSince>=0){var u=Mathf.Clamp((elapsed-zoomSince)/.32f,0,1);zoom=Mathf.Lerp(zoomFrom,follow?1.48f:1,u*u*(3-2*u));if(u>=1)zoomSince=-1;}
+        if(zoomSince>=0){var u=Mathf.Clamp((elapsed-zoomSince)/.32f,0,1);zoom=Mathf.Lerp(zoomFrom,follow?FollowZoom:1,u*u*(3-2*u));if(u>=1)zoomSince=-1;}
         airDelta=dt;
         if(demo && !arrivalInputLocked)
         {
@@ -340,11 +380,11 @@ public partial class Camp : Node2D
         if(dialog==""&&!notebook.IsOpen){
             var dir=new Vector2((Input.IsPhysicalKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.Left)?1:0),
                 (Input.IsPhysicalKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)||Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.Up)?1:0));
-            if(dir!=Vector2.Zero){route.Clear();pending=null;var shift=dir.Normalized()*dt*178;
+            if(dir!=Vector2.Zero){route.Clear();pending=null;var shift=dir.Normalized()*dt*WalkSpeed;
                 if(grid.Can(pos+new Vector2(shift.X,0)))pos.X+=shift.X;
                 if(grid.Can(pos+new Vector2(0,shift.Y)))pos.Y+=shift.Y;
             }else{
-                float budget=178*dt;
+                float budget=WalkSpeed*dt;
                 while(budget>0&&route.TryPeek(out var step)){
                     var gap=pos.DistanceTo(step);
                     if(gap<=budget){route.Dequeue();pos=step;budget-=gap;}else{pos=pos.MoveToward(step,budget);budget=0;}
@@ -356,7 +396,7 @@ public partial class Camp : Node2D
             wasSouth=isSouth;
         }
         var d=pos-old;appearance.X=d.Length();
-        if(appearance.X>.01){stride+=appearance.X;int[] dirs=[0,1,2,4,3];
+        if(appearance.X>.01){stride+=appearance.X*RoomScale;int[] dirs=[0,1,2,4,3];
             row=dirs[(int)Mathf.Round(Mathf.Atan2(Mathf.Abs(d.X),d.Y)*4/Mathf.Pi)];flip=d.X<0;}
         Layout();hud.QueueRedraw();
         bool domainAtSouth()=>dialog=="";
@@ -447,7 +487,7 @@ public partial class Camp : Node2D
     void Restore(float x,float y,int nextPhase,bool cameraFollow,string? givenName,int savedArrival=0,NativePrologueInventory.Snapshot? bag=null){
         if(!grid.Can(new(x,y))){Say("Position de sauvegarde incompatible.");return;}
         NativeProfile.Name=givenName?.Trim()??"";NativeProfile.Inventory=NativePrologueInventory.Restore(bag);
-        pos=new(x,y);phase=nextPhase;arrivalStage=savedArrival;follow=cameraFollow;zoom=follow?1.48f:1;zoomSince=-1;route.Clear();pending=null;
+        pos=new(x,y);phase=nextPhase;arrivalStage=savedArrival;follow=cameraFollow;zoom=follow?FollowZoom:1;zoomSince=-1;route.Clear();pending=null;
         if(arrivalStage==ArrivalPending){wasSouth=true;BeginArrival();}
         Layout();
     }

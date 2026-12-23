@@ -65,6 +65,7 @@ public partial class SideBattle : Control
         (view.RoundNumber==4 && !inspectionLessonComplete ? ClearingEncounter.InspectAction : ClearingEncounter.RequiredAction(view.RoundNumber)) : null;
     private bool Ended => view.Status != "Active";
     private Vector2 Canvas => new(1672, 941);
+    private const float ArenaScale=1.5f;
     private Texture2D Tex(string file)
     {
         if (!textures.TryGetValue(file, out var texture))
@@ -150,7 +151,7 @@ public partial class SideBattle : Control
     {
         roster=replay.Units.ToArray();
         seats=roster.Select(u=>BattleProjection.From(u,u.Combatant.Side=="Player")).ToArray();
-        frames = BattleProjection.Project(seats, Canvas);
+        frames = BattleProjection.Project(seats, Canvas,ArenaScale);
         LayoutLabels();
         bodies = new MapAtmosphere.Body[seats.Length];
         foreach(var s in seats)
@@ -187,7 +188,7 @@ public partial class SideBattle : Control
             if (cue.Kind == "Turn") { Phase("turn", reduced ? .2f : 2f); return; }
             var changed=seats.Select(s=>BattleReplay.ChangedRank(cue,s.Id) switch {
                 "front"=>s with {Rank=0},"middle"=>s with {Rank=1},"back"=>s with {Rank=2},_=>s}).ToArray();
-            movement=changed.SequenceEqual(seats)?null:BattleProjection.Project(changed,Canvas);
+            movement=changed.SequenceEqual(seats)?null:BattleProjection.Project(changed,Canvas,ArenaScale);
             if(TryBeginScriptedCue())return;
             if(cue.Kind!="Tick"&&!cue.Automatic&&cue.SkillKey is not ("action.basic.guard" or "skill.basic.guard")&&
                 seats.Any(x=>x.Id==cue.ActorId&&!x.Ally))

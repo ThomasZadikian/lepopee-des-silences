@@ -33,7 +33,12 @@ public partial class SideBattle
         CheckLayout(["porteur", "training-fist", "grand-mannequin", "training-archer"], 1,
             [new(551.56f,506.513f,143.769f,118.614f),new(1111.259f,579.039f,95.796f,100.906f),
              new(1045.915f,466.136f,187.431f,155.91f),new(978.556f,346.929f,84.996f,87.233f)]);
-        GD.Print("SIDE_BATTLE_PROJECTION_OK 13 anchors");
+        var auditSeats=new[]{new BattleProjection.Seat(Guid.NewGuid(),true,"porteur",0,0,false,false),new BattleProjection.Seat(Guid.NewGuid(),false,"wolf",0,0,false,false)};
+        var old=BattleProjection.Project(auditSeats,Canvas);var wide=BattleProjection.Project(auditSeats,Canvas,ArenaScale);
+        if(wide[auditSeats[0].Id].Foot.DistanceTo(wide[auditSeats[1].Id].Foot)<=old[auditSeats[0].Id].Foot.DistanceTo(old[auditSeats[1].Id].Foot)||
+            auditSeats.Any(a=>Math.Abs(wide[a.Id].Bounds.Size.Y/old[a.Id].Bounds.Size.Y-1/Mathf.Sqrt(ArenaScale))>.001f))
+            throw new Exception("L'arène élargie doit préserver les échelles relatives et aérer la formation.");
+        GD.Print("SIDE_BATTLE_PROJECTION_OK 13 anchors, arène C contrôlée");
         BattleReplayChecks.Verify();
         BattleMotionTiming.Verify();
         BattleCharsets.Verify(Tex);

@@ -158,12 +158,13 @@ public partial class SideBattle
             if(action && cue?.Kind=="Move" && !reduced && seat.Figure is "porteur" or "mina" or "thomas" or "mane-canon")
             {
                 string sheet=seat.Figure=="mane-canon"?"mane":seat.Figure;
-                var walk=Tex(sheet+"-walk.png");
+                var walkKey=sheet+"-walk";
+                if(!pixelArt.TryGetValue(walkKey,out var walk))pixelArt[walkKey]=walk=new CanvasTexture{DiffuseTexture=Tex(sheet+"-walk.png"),TextureFilter=TextureFilterEnum.Nearest};
                 var step=1+(int)(progress*16)%16;
                 // Face the opponent even when backpedalling. The anchor stays on the projected foot.
                 if(movement!=null && movement.TryGetValue(seat.Id,out var goal) && goal.Foot.X<frames[seat.Id].Foot.X)step=17-step;
-                float scale=bounds.Size.Y/(sheet=="mane"?92f:90f);
-                var origin=new Vector2(bounds.GetCenter().X,bounds.End.Y)-new Vector2(64,sheet=="mane"?116:114)*scale;
+                float scale=bounds.Size.Y/ExplorationCharsets.SideHeight(sheet);
+                var origin=new Vector2(bounds.GetCenter().X,bounds.End.Y)-new Vector2(ExplorationCharsets.FootX,ExplorationCharsets.FootY)*scale;
                 return(walk,new Rect2(origin,Vector2.One*128*scale),new Rect2(step*128,256,128,128));
             }
             int index=Array.IndexOf(seats,seat);
@@ -178,10 +179,21 @@ public partial class SideBattle
             string pose=!action||reduced?"stand":progress<.25f?"growl":progress<.47f?"crouch":progress<.72f?"lunge":"stand";
             var art=WolfPose(pose);
             var size=art.GetSize()*(bounds.Size.X/224f);
-            if(!action&&!reduced)size.Y*=1+Veilles.Breath(visualClock,1);
+
             return(art,new Rect2(new Vector2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y),size),null);
         }
-        return(Tex(Art(seat.Figure)),bounds,null);
+        if(seat.Figure=="tome-ouvert")
+        {
+            string pose=action&&!reduced?(elapsed<contactAt?"feuillet":"tourne"):"face";
+            var art=TomeSprite(pose);
+            // The painted lectern remains the grounded prop; the loose page or
+            // open volume sits above it at its native aspect ratio.
+            float width=bounds.Size.X*(pose=="feuillet"?.46f:.95f);
+            var size=art.GetSize()*(width/art.GetWidth());
+            var anchor=new Vector2(bounds.GetCenter().X,bounds.Position.Y+bounds.Size.Y*.36f);
+            return(art,new Rect2(anchor-new Vector2(size.X/2,size.Y),size),null);
+        }
+        throw new InvalidOperationException("Figurine de combat normalisée manquante : "+seat.Figure);
     }
     private readonly BattleTargetHalo targetHalo=new();
     private Guid UnitAt(Vector2 point)
@@ -207,6 +219,31 @@ public partial class SideBattle
         // Only a soft contact shadow, never a tactical disc or outline.
         var radius=new Vector2(width*.44f,width*.11f);
         DrawTextureRect(contactShadow,new Rect2(foot-radius+new Vector2(0,3),radius*2),false,new Color(.045f,.032f,.072f,.56f));
+    }
+    private Texture2D TomeSprite(string pose)
+    {
+        var key="combat-tome-"+pose;
+        if(!pixelArt.TryGetValue(key,out var tex))pixelArt[key]=tex=new CanvasTexture{DiffuseTexture=Tex("combat-tome/"+pose+".webp"),TextureFilter=TextureFilterEnum.Nearest};
+        return tex;
+    }
+    private PicturalCharacterLight? figureLight;
+    private string? lightSource;
+    private Color SceneTint(Vector2 foot)
+    {
+        string name=IsClearing?"clairiere/sous-bois.webp":backdrop;
+        if(figureLight==null||name!=lightSource){figureLight=new(Tex(name));lightSource=name;}
+        var uv=foot/Canvas;
+        if(name=="battle-stage/hall-vitraux.webp")
+        {
+            var t=Tex(name);var s=t.GetSize()*(Canvas.Y*1.14f/t.GetHeight());uv=(foot-new Vector2((Canvas.X-s.X)/2,Canvas.Y-s.Y))/s;
+        }
+        else if(name=="battle-stage/palier-archives.webp")
+        {
+            var t=Tex(name);var s=t.GetSize()*Math.Min(Canvas.X/t.GetWidth(),Canvas.Y/t.GetHeight());uv=(foot-(Canvas-s)/2)/s;
+        }
+        var c=figureLight.Tint(uv);
+        if(replay.Sconces)c*=new Color(.72f,.72f,.72f,1);
+        return c;
     }
     private void Figures()
     {
@@ -239,8 +276,6 @@ public partial class SideBattle
             if (s.Figure == "tome-ouvert")
             {
                 DrawTextureRect(Tex("palier/tome/pupitre.png"), rect, false);
-                if (cue?.ActorId == s.Id && phase == "action" && !reduced)
-                    art = Tex(elapsed < contactAt ? "palier/tome/feuillet.png" : "palier/tome/tourne.png");
             }
             if(!IsClearing&&air==null)DrawContactShadow(frames[s.Id].Foot+Offset(s.Id),rect.Size.X);
             bool target=selection?.Targets.Contains(s.Id)==true;
@@ -255,7 +290,7 @@ public partial class SideBattle
             targetHalo.Draw(this,art,source,destination,halo);
             var tint = life[s.Id] <= 0 ? new Color(.44f, .42f, .5f, .5f) : Colors.White;
             if (hit && elapsed < contactAt+.18f && cue?.Impacts.Any(h => h.CombatantId == s.Id && h.VitalityDelta > 0) == true) tint = new(1.7f, .73f, .6f);
-            if(!hit && IsClearing)tint*=Veilles.Light(rect.End,reduced?0:visualClock);
+            if(!hit)tint*=SceneTint(new Vector2(rect.GetCenter().X,rect.End.Y));
             DrawPose(Vector2.Zero,tint);
             if(target&&hovered==s.Id&&selection?.Previews?.FirstOrDefault(p=>p.TargetId==s.Id) is {} preview)
             {
@@ -373,7 +408,7 @@ public partial class SideBattle
                         var unit=session.View.Enemies.Concat(session.View.Allies).SingleOrDefault(u=>u.Combatant.Id==id);
                         if(unit!=null)
                         {
-                            var placement=BattleProjection.Project([..seats,BattleProjection.From(unit,unit.Combatant.Side=="Player")],Canvas);
+                            var placement=BattleProjection.Project([..seats,BattleProjection.From(unit,unit.Combatant.Side=="Player")],Canvas,ArenaScale);
                             dest=placement.GetValueOrDefault(id);
                         }
                     }
@@ -497,7 +532,7 @@ public partial class SideBattle
         var reference=seats.FirstOrDefault(s=>s.Ally);
         if(reference==null)return null;
         var layout=seats.Select(s=>s.Id==reference.Id?s with {Rank=number,Dead=false}:s).ToArray();
-        var f=BattleProjection.Project(layout,Canvas)[reference.Id];
+        var f=BattleProjection.Project(layout,Canvas,ArenaScale)[reference.Id];
         return (f.Foot,f.Bounds.Size.Y);
     }
     private void DrawRankGround()

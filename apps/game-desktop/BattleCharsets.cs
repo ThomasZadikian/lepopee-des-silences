@@ -1,9 +1,8 @@
 using Godot;
 using Leds.GameEngine.Application.Combats.Dtos;
 
-// Direct port of hallPixelMotion.ts, palierCombatFigures.ts and scene.ts at
-// 85f0aa289. The original 4×4 images are packed without changing a pixel.
-// Each 192×144 cell shares the original (96,132) foot pivot.
+// Normalized HD-2D sprite registry. Each 192×144 cell shares (96,132)
+// as the grounded foot pivot. The original event timing is unchanged.
 internal static class BattleCharsets
 {
     internal static readonly IReadOnlyDictionary<string,int> Heights = new Dictionary<string,int>
@@ -11,7 +10,12 @@ internal static class BattleCharsets
         ["copiste-aveugle"]=104,["page-inachevee"]=104,["echo-politesse"]=104,
         ["porteur"]=102,["mina"]=106,["thomas"]=112,["mane-canon"]=105,
         ["sentinelle-seuil"]=106,["veilleur-tapis"]=107,["veilleur-lanterne"]=104,
-        ["himlit"]=104,["majordome"]=104,["porteur-plateau"]=104
+        ["himlit"]=104,["majordome"]=104,["porteur-plateau"]=104,
+        ["elise-canon"]=106,["john"]=104,["oeil-du-visionnaire"]=102,["homoncule"]=102,
+        ["enfant-argile"]=102,["echo-colere"]=102,["imperatrice-vipere"]=102,["grand-mannequin"]=102,
+        ["training-dummy"]=102,["training-warden"]=102,["training-instructor"]=102,
+        ["training-archer"]=102,["training-mage"]=102,["training-rank-1"]=102,["training-rank-2"]=102,
+        ["training-rank-3"]=102,["training-sweep"]=102,["training-sword"]=102,["training-claw"]=102,["training-fist"]=102
     };
     private static readonly int[] Breath=[0,0,1,2,2,1,0,0,0,3,0,0], Reading=[0,0,1,1,2,2,2,1,0,0],
         Floating=[0,1,2,3,2,1], Heavy=[0,1,2,1,0,3];
@@ -48,7 +52,18 @@ internal static class BattleCharsets
         foreach(var (figure,height) in Heights)
         {
             var sheet=tex("hall-pixel/"+figure+".webp");
-            if(sheet.GetSize()!=new Vector2(768,576))throw new Exception("Planche historique invalide : "+figure);
+            if(sheet.GetSize()!=new Vector2(768,576))throw new Exception("Planche combat invalide : "+figure);
+            using var image=sheet.GetImage();if(image.IsCompressed())image.Decompress();image.Convert(Image.Format.Rgba8);var bytes=image.GetData();
+            var drawings=new HashSet<string>();
+            for(int i=0;i<16;i++)
+            {
+                var cell=Cell(i);var b=ExplorationCharsets.Coverage(bytes,768,(int)cell.Position.X,(int)cell.Position.Y,192,144);
+                if(b.Opaque<100||b.Top<1||b.Left<1||b.Right>191||Math.Abs(b.Bottom-132)>2)
+                    throw new Exception($"Pose combat tronquée ou ancre incorrecte : {figure}/{i}, {b}.");
+                drawings.Add(ExplorationCharsets.CellHash(bytes,768,(int)cell.Position.X,(int)cell.Position.Y,192,144));
+                if(i==0&&Math.Abs(b.Bottom-b.Top-height)>3)throw new Exception($"Hauteur combat invalide : {figure} ({b.Bottom-b.Top} ≠ {height}).");
+            }
+            if(drawings.Count<5)throw new Exception($"Planche combat sans poses distinctes : {figure}.");
             var dst=Destination(figure,new(200,340),height);
             if(dst.Position+new Vector2(96,132)!=new Vector2(200,340)||Cell(15).End!=sheet.GetSize())
                 throw new Exception("Ancre ou découpage invalide : "+figure);
@@ -58,6 +73,6 @@ internal static class BattleCharsets
            !new float[]{0,42,145,245,350}.Select(ms=>Frame("mina",0,cue,1,ms)).SequenceEqual(new int[]{12,13,14,15,0})||
            Math.Abs(Progress(.397f,.397f,.736f)-.54f)>.0001f)
             throw new Exception("La cadence des poses historiques a changé.");
-        GD.Print("SIDE_BATTLE_CHARSETS_OK 13 planches × 16 poses, pivot 96/132, contact .54");
+        GD.Print($"SIDE_BATTLE_CHARSETS_OK {Heights.Count} planches × 16 cellules, pivot 96/132, contact .54");
     }
 }

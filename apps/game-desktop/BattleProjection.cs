@@ -131,7 +131,7 @@ internal static class BattleProjection
         var p = Math.Min(Math.Abs(a), 6) + Math.Max(0, Math.Abs(a) - 6) * .7;
         return (Math.CopySign(p > 8.5 ? 8.5 - .65 * (Math.Exp(-(p - 8.5) / .65) - 1) : p, a), z);
     }
-    internal static Dictionary<Guid, Frame> Project(Seat[] all, Vector2 size)
+    internal static Dictionary<Guid, Frame> Project(Seat[] all, Vector2 size, float stageScale=1)
     {
         bool wide = all.Count(s => !s.Ally) >= 3 && all.Any(s => s.Boss);
         double y = wide ? 18.3 : 14.8, z = wide ? 27 : 25, d = Math.Sqrt(y * y + z * z), sin = y / d, cos = z / d;
@@ -161,6 +161,24 @@ internal static class BattleProjection
             var top = Screen(g.X, height).Y;
             if (u.Figure == "wolf") { w = 190 * size.Y / 941; top = foot.Y - w / 1.5f; }
             frames[u.Id] = new(foot, new Rect2(mid.X - w / 2, top, w, foot.Y - top));
+        }
+        // Approved wider visual arena. This is projection only: all ranks,
+        // reach rules, gameplay events, background and camera art stay intact.
+        if(stageScale>1)
+        {
+            stageScale=Mathf.Clamp(stageScale,1,1.5f);
+            float figure=1/Mathf.Sqrt(stageScale),spread=1+.64f*(stageScale-1);
+            foreach(var pair in frames)
+            {
+                var f=pair.Value;float dx=f.Foot.X-size.X*.5f;
+                if(Mathf.Abs(dx)>1)spread=Mathf.Min(spread,(size.X*.5f-72-f.Bounds.Size.X*figure*.5f)/Mathf.Abs(dx));
+            }
+            spread=Mathf.Max(1,spread);
+            foreach(var id in frames.Keys.ToArray())
+            {
+                var f=frames[id];var foot=new Vector2(size.X*.5f+(f.Foot.X-size.X*.5f)*spread,size.Y*.553f+(f.Foot.Y-size.Y*.553f)*(1+.3f*(stageScale-1)));
+                frames[id]=new(foot,new Rect2(foot+(f.Bounds.Position-f.Foot)*figure,f.Bounds.Size*figure));
+            }
         }
         return frames;
     }

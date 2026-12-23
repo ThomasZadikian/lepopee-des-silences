@@ -22,6 +22,7 @@ public partial class TempleScene : Node2D
     Rect2 _slateHit, _doorHit;
     Polygon2D _westLeaf = null!, _eastLeaf = null!;
     ShaderMaterial _light = null!, _leftStone = null!, _rightStone = null!;
+    PicturalCharacterLight _characterLight=null!;
     Control _gui = null!;
     Panel _dialog = null!;
     Label _speaker = null!, _line = null!, _detail = null!, _objective = null!;
@@ -61,6 +62,7 @@ public partial class TempleScene : Node2D
             }
 
             var plate = GD.Load<Texture2D>(S(data, "texture"));
+            _characterLight=new(plate);
             _world = new(); AddChild(_world);
             var ground = new Sprite2D { Centered = false, Texture = plate, ZIndex = 0, Scale = _extent / plate.GetSize() };
             _world.AddChild(ground);
@@ -84,6 +86,7 @@ public partial class TempleScene : Node2D
                     Centered = false,
                     Texture = new AtlasTexture { Atlas = GD.Load<Texture2D>($"res://assets/{id}-walk.png"), Region = new(0, 0, 128, 128) },
                 };
+                ExplorationCharsets.Configure(sprite);
                 _world.AddChild(sprite); _heroes.Add(sprite);
             }
             _light = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/temple/light.gdshader") };
@@ -403,12 +406,11 @@ public partial class TempleScene : Node2D
             var p = i == 0 ? _player : _trail[i * 6];
             var depth = Mathf.Clamp((p.Y - 475) / (850 - 475), 0, 1);
             var perspective = 1 + (-.20f + .30f * depth) * (1 - blend);
-            var size = _extent.X * .078f;
-            var cel = moving > .01f ? (int)(_steps / 3.5f) % 16 + 1 : 0;
-            ((AtlasTexture)fighter.Texture).Region = new Rect2(cel * 128, _row * 128, 128, 128);
-            fighter.Position = p - new Vector2(size * perspective * .5f, size * (114f / 128));
-            fighter.Scale = new Vector2(size * perspective, size) / 128;
-            fighter.FlipH = _flip; fighter.ZIndex = Mathf.RoundToInt(p.Y);
+            var size=_extent.X*.078f*Mathf.Lerp(1,perspective,.45f);
+            var cel=ExplorationCharsets.Frame(_steps,moving>.01f);
+            ExplorationCharsets.Place(fighter,p,size,_row,cel,_flip);
+            _characterLight.Apply(fighter,p/_extent,i==0?.45f:.35f*Mathf.Max(0,1-p.DistanceTo(_player)/130));
+            fighter.ZIndex=Mathf.RoundToInt(p.Y);
         }
         _notebookButton.Disabled = _panel != Target.None || _doorAge < DoorSeconds;
         var worldFree = _panel == Target.None && !_arrived && _doorAge >= DoorSeconds && !_notebook.IsOpen;

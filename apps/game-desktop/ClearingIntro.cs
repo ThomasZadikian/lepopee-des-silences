@@ -29,9 +29,10 @@ public partial class ClearingIntro : Node2D
     Vector2 fernOrigin, fernPivot;
     readonly MapAtmosphere.Body[] contacts = new MapAtmosphere.Body[2];
     // Lantern centre relative to the feet in each unmirrored 128 px row.
-    internal static readonly Vector2[] Lantern = [new(-17,-17),new(20,-19),new(22,-31),new(24,-20),new(24,-24)];
+    internal static readonly Vector2[] Lantern = [new(19,-23),new(22,-26),new(21,-26),new(-24,-23),new(22,-24)];
     IntroHud hud=null!;
     MapAtmosphere atmosphere=null!;
+    PicturalCharacterLight characterLight=null!;
     ColorRect veil=null!;
     Beat beat;
     float elapsed, stride, zoom=1, dialogueTime, atmosphereTime;
@@ -93,8 +94,8 @@ public partial class ClearingIntro : Node2D
             hero=new Sprite2D { Centered=false, Texture=new AtlasTexture {
                 Atlas=GD.Load<Texture2D>("res://assets/porteur-walk.png"), Region=new Rect2(0,0,128,128) }};
             wolf=new Sprite2D { Centered=false,Texture=wolfRest,Visible=false };
-            var sunlight=Veilles.Rim(.68f);
-            hero.Material=wolf.Material=sunlight;
+            ExplorationCharsets.Configure(hero);ExplorationCharsets.Configure(wolf);
+            characterLight=new(Tex("sous-bois"));
             world.AddChild(hero);world.AddChild(wolf);
             // All pools use the same direction as the sun breaks painted into the path.
             atmosphere=new MapAtmosphere(world,
@@ -320,18 +321,15 @@ public partial class ClearingIntro : Node2D
         if(!reducedMotion)sway+=Veilles.Breeze(fernOrigin.X,atmosphereTime)*.025f;
         fern.Rotation=sway;
         fern.Position=fernOrigin+fernPivot-fernPivot.Rotated(sway);
-        var a=(AtlasTexture)hero.Texture!;
-        a.Region=new Rect2((moving?(int)(stride/3.5f)%16+1:0)*128,direction*128,128,128);
+        int heroFrame=ExplorationCharsets.Frame(stride,moving);
         float size=mapSize.X*.09f;
         float perspective=Mathf.Lerp(.8f+.3f*Mathf.Clamp((heroFoot.Y-300)/555,0,1),1,close);
         float clock=reducedMotion?0:atmosphereTime;
         size*=Mathf.Lerp(1,perspective,.45f);
-        float height=size*(moving||reducedMotion?1:1+Veilles.Breath(clock,0));
-        hero.Scale=new Vector2(size/128,height/128);
-        hero.Modulate=Veilles.Light(heroFoot,clock);
-        wolf.Modulate=Veilles.Light(wolfFoot,clock);
-        hero.Position=heroFoot-new Vector2(size*.5f,height*114f/128+heroLift);
-        hero.FlipH=heroFlip;hero.ZIndex=(int)heroFoot.Y+1;
+        ExplorationCharsets.Place(hero,heroFoot,size,direction,heroFrame,heroFlip,heroLift);
+        characterLight.Apply(hero,heroFoot/mapSize,.22f);
+        characterLight.Apply(wolf,wolfFoot/mapSize,.3f*Mathf.Max(0,1-wolfFoot.DistanceTo(heroFoot)/130));
+        hero.ZIndex=(int)heroFoot.Y+1;
         wolf.Texture=beat switch
         {
             Beat.WolfEnter => wolfSteps[walkIndex],
@@ -341,8 +339,7 @@ public partial class ClearingIntro : Node2D
             _ => wolfRest
         };
         wolf.Visible=wolfVisible;
-        float respiration=reducedMotion||beat is Beat.WolfEnter or Beat.Lunge or Beat.FadeOut ? 0 : Veilles.Breath(clock*1.28f,2);
-        wolf.Scale=new Vector2(.5f,.5f+respiration);
+        wolf.Scale=Vector2.One*.5f;
         var ws=wolf.Texture.GetSize()*wolf.Scale;
         // The walk atlas is padded. Its paw baseline is row 140 (at 2x).
         float baseline=beat==Beat.WolfEnter?70:ws.Y;
@@ -352,7 +349,7 @@ public partial class ClearingIntro : Node2D
 
         contacts[0]=new(heroFoot,42,heroLift);
         contacts[1]=new(wolfFoot-new Vector2(6,0),wolfVisible?77:0,wolfLift);
-        var hand=heroFoot+Lantern[direction]*hero.Scale*new Vector2(heroFlip?-1:1,1)-new Vector2(0,heroLift);
+        var hand=heroFoot+ExplorationCharsets.Lantern(Lantern[direction],hero.Scale.X,heroFlip)-new Vector2(0,heroLift);
         var lamp=new MapAtmosphere.Lamp(hand,new Vector2(hand.X,heroFoot.Y),hero.ZIndex+1,new Color(1,.55f,.15f,.27f));
         MapAtmosphere.Pool? flower=beat is Beat.RevealHerb or Beat.Notice or Beat.ApproachHerb
             ? new(new(890,356),new(96,60),-.27f,new Color(1,.76f,.38f,.19f)) : null;
@@ -367,6 +364,7 @@ public partial class ClearingIntro : Node2D
     }
     void Verify()
     {
+        ExplorationCharsets.Verify();
         int count=0;CombatRequested+=()=>count++;
         if(herb.Visible||wolf.Visible)throw new Exception("Le loup et l'herbe doivent commencer cachés.");
         var steps=new HashSet<int>();
