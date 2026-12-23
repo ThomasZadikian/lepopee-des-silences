@@ -5,7 +5,7 @@ using Leds.GameEngine.Application.Combats.Dtos;
 internal sealed class BattlePaint
 {
     private record Layer(string File, string Anchor, string Phase, int[] Cell, int Columns, int Frames,
-        float Fps, float[] Pivot, float WidthInHeights, int? ContactFrame, int? LoopStart, int? LoopEnd);
+        float Fps, float[] Pivot, float WidthInHeights, int? ContactFrame, int? LoopStart, int? LoopEnd, bool AlignToPath = false);
     private record Variant(string VariantName, string[] Layers);
     private record Track(string Id, Layer Data, Guid? Recipient);
     private readonly Dictionary<string, Layer> modules = [];
@@ -240,7 +240,7 @@ internal sealed class BattlePaint
     internal float Duration(float contactTime) => tracks.Count == 0 ? 0 :
         tracks.Max(t => Start(t.Data,contactTime)+t.Data.Frames/t.Data.Fps);
     internal void Draw(CanvasItem canvas, float time, Vector2 from, Vector2 to, float height, bool still,
-        Guid? targetId = null, bool drawShared = true, float contactTime = .537f, bool omitRankGround = false)
+        Guid? targetId = null, bool drawShared = true, float contactTime = .537f, bool omitRankGround = false, float? sourceHeight = null)
     {
         foreach (var track in tracks)
         {
@@ -263,9 +263,19 @@ internal sealed class BattlePaint
                 "feet"=>to+new Vector2(0,height*.5f), _=>to
             };
             var cell=new Vector2(m.Cell[0],m.Cell[1]);
-            var size=cell*(m.WidthInHeights*height/cell.X);
-            var dst=new Rect2(at-size*new Vector2(m.Pivot[0],m.Pivot[1]),size);
-            canvas.DrawTextureRectRegion(image,dst,new Rect2(cell*new Vector2(i%m.Columns,i/m.Columns),cell));
+            var scaleHeight=m.AlignToPath?(sourceHeight??height):height;
+            var size=cell*(m.WidthInHeights*scaleHeight/cell.X);
+            var pivot=size*new Vector2(m.Pivot[0],m.Pivot[1]);
+            var region=new Rect2(cell*new Vector2(i%m.Columns,i/m.Columns),cell);
+            if(m.AlignToPath)
+            {
+                // A painted projectile points toward the authoritative target.
+                // Its luminous tip is the trajectory anchor, not its tail.
+                canvas.DrawSetTransform(at,(to-from).Angle());
+                canvas.DrawTextureRectRegion(image,new Rect2(-pivot,size),region);
+                canvas.DrawSetTransform(Vector2.Zero);
+            }
+            else canvas.DrawTextureRectRegion(image,new Rect2(at-pivot,size),region);
         }
     }
     // Existing atlas holds are rendered while the authoritative state is present,
@@ -309,12 +319,46 @@ internal sealed class BattlePaint
         if(TrackIds(victim).Contains("claws"))throw new InvalidOperationException("Contact dommageable absorbé");
         Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","skill.porteur.perce-nuit","Perce-nuit",victim,
             [new(victim,12,false),new(actor,-6,false)],visual:"magic"),texture);
-        Has(victim,"fire","ember");Has(actor,"mint");
-        if(TrackIds(actor).Contains("ember")||TrackIds(victim).Contains("mint"))throw new InvalidOperationException("Perce-nuit : mauvais destinataire.");
+        Has(victim,"perce-night-flight","perce-night-burn");Has(actor,"mint");
+        if(TrackIds(actor).Contains("perce-night-burn")||TrackIds(victim).Contains("mint"))throw new InvalidOperationException("Perce-nuit : mauvais destinataire.");
         Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","skill.porteur.perce-nuit","Perce-nuit",victim,
             [new(victim,0,false,Missed:true)],visual:"magic"),texture);
-        Has(victim,"fire");
-        if(TrackIds(victim).Contains("ember")||TrackIds(actor).Contains("mint"))throw new InvalidOperationException("Perce-nuit : impact inventé.");
+        Has(victim,"perce-night-flight");
+        if(TrackIds(victim).Contains("perce-night-burn")||TrackIds(actor).Contains("mint"))throw new InvalidOperationException("Perce-nuit : impact inventé.");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","skill.porteur.perce-nuit","Perce-nuit",victim,
+            [new(victim,0,false,GuardAbsorbed:8)],visual:"magic"),texture);
+        Has(victim,"perce-night-flight","perce-night-burn","catch");
+        if(TrackIds(actor).Contains("mint"))throw new InvalidOperationException("Perce-nuit : aucun soin si la garde absorbe tout.");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","skill.porteur.perce-nuit","Perce-nuit",victim,
+            [new(victim,0,false,Dodged:true)],visual:"magic"),texture);
+        Has(victim,"perce-night-flight","dodge");
+        if(TrackIds(victim).Contains("perce-night-burn"))throw new InvalidOperationException("Perce-nuit : brûlure malgré une esquive.");
+        var flight=modules["perce-night-flight"];var burn=modules["perce-night-burn"];
+        const float spellContact=.518f;
+        if(!flight.AlignToPath||flight.Anchor!="path"||flight.Phase!="travel"||
+           Math.Abs(Start(flight,spellContact)+flight.Frames/flight.Fps-spellContact)>.0001f||
+           burn.Anchor!="feet"||burn.Phase!="impact"||Start(burn,spellContact)!=spellContact)
+            throw new InvalidOperationException("Perce-nuit : ancrage ou contact incorrect.");
+        foreach(var m in new[]{flight,burn})
+        {
+            using var img=texture("combat-fx/"+m.File).GetImage();
+            if(img.IsCompressed())img.Decompress();
+            img.Convert(Image.Format.Rgba8);
+            var bytes=img.GetData();
+            if(img.GetWidth()!=768||img.GetHeight()!=384||m.Frames!=8)
+                throw new InvalidOperationException("Perce-nuit : dimensions d’atlas incorrectes.");
+            var drawings=new HashSet<string>();
+            for(int i=0;i<m.Frames;i++)
+            {
+                int x=i%4*192,y=i/4*192;
+                var area=ExplorationCharsets.Coverage(bytes,768,x,y,192,192,32);
+                if(area.Opaque<30||area.Left<1||area.Right>191||area.Top<1||area.Bottom>191)
+                    throw new InvalidOperationException($"Perce-nuit : cellule vide ou coupée {m.File} {i}.");
+                drawings.Add(ExplorationCharsets.CellHash(bytes,768,x,y,192,192));
+            }
+            if(drawings.Count!=8)throw new InvalidOperationException("Perce-nuit : succession de poses incomplète.");
+        }
+        GD.Print("PERCE_NUIT_PAINT_OK");
         Prepare(TacticalCombatEventDto.Item(actor,"Porteur","item.intro.medical-herb","Herbe médicinale",actor,
             [new(actor,-20,false)]),texture);
         Has(actor,"mint");

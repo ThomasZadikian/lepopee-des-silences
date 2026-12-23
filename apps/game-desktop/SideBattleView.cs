@@ -399,7 +399,14 @@ public partial class SideBattle
                 bool shared=true;
                 var origin=source.Bounds.GetCenter()+Offset(cue.ActorId);
                 if(cue.SkillKey=="skill.porteur.perce-nuit")
-                    origin+=new Vector2(source.Bounds.Size.X*.20f,source.Bounds.Size.Y*.10f); // lantern hand, not torso
+                {
+                    // The launch occurs during pose 4 of the normalized Porteur atlas.
+                    // Measured point (120,116), at the luminous lantern glass.
+                    // Lock the emission point on that pose rather than dragging the
+                    // projectile's origin along with the later attack frames.
+                    var plate=BattleCharsets.Destination("porteur",new(source.Bounds.GetCenter().X,source.Bounds.End.Y),source.Bounds.Size.Y);
+                    origin=plate.Position+new Vector2(120,reduced?110:116)*(plate.Size.X/192);
+                }
                 foreach(var id in ids)
                 {
                     var dest=frames.GetValueOrDefault(id);
@@ -413,7 +420,7 @@ public partial class SideBattle
                         }
                     }
                     if(dest==null)continue;
-                    paint.Draw(this,elapsed,origin,dest.Bounds.GetCenter()+Offset(id),dest.Bounds.Size.Y,reduced,id,shared,contactAt,RankGroundModule(cue)!=null);
+                    paint.Draw(this,elapsed,origin,dest.Bounds.GetCenter()+Offset(id),dest.Bounds.Size.Y,reduced,id,shared,contactAt,RankGroundModule(cue)!=null,source.Bounds.Size.Y);
                     shared=false;
                 }
 

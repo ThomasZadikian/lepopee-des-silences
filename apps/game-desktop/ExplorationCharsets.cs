@@ -27,10 +27,10 @@ internal static class ExplorationCharsets
     internal static Vector2 Lantern(Vector2 hand,float unit,bool flip)=>new(hand.X*(flip?-1:1)*unit,hand.Y*unit);
     // These validations run against the actual imported art (not a mock or a
     // count declared by the artist), proving every cell has a visible sprite.
-    internal static (int Top,int Bottom,int Left,int Right,int Opaque) Coverage(byte[] rgba,int width,int x0,int y0,int w,int h)
+    internal static (int Top,int Bottom,int Left,int Right,int Opaque) Coverage(byte[] rgba,int width,int x0,int y0,int w,int h,int alphaThreshold=120)
     {
         int top=h,bottom=0,left=w,right=0,n=0;
-        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(rgba[((y+y0)*width+x+x0)*4+3]>120)
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(rgba[((y+y0)*width+x+x0)*4+3]>alphaThreshold)
         {top=Math.Min(top,y);bottom=Math.Max(bottom,y+1);left=Math.Min(left,x);right=Math.Max(right,x+1);n++;}
         return(top,bottom,left,right,n);
     }
