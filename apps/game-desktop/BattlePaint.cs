@@ -274,6 +274,20 @@ internal sealed class BattlePaint
     };
     internal float Duration(float contactTime) => tracks.Count == 0 ? 0 :
         tracks.Max(t => Start(t.Data,contactTime)+t.Data.Frames/t.Data.Fps);
+    // Position and tangent of the luminous tip, in arena coordinates.
+    private static (Vector2 Point, Vector2 Tangent) ProjectilePath(string id, Vector2 from, Vector2 to, float t, float height, bool still)
+    {
+        var delta=to-from;
+        var point=from.Lerp(to,t);
+        if(id!="perce-night-flight"||still)return (point,delta);
+        // Keep both ends attached to the fighters. The height scales with
+        // their separation, capped by the caster's projected height so the
+        // gerbe stays in the arena rather than flying across the fixed HUD.
+        float rise=Math.Min(Math.Abs(delta.X)*.20f,height*1.05f);
+        point.Y-=4*rise*t*(1-t);
+        var tangent=delta-new Vector2(0,4*rise*(1-2*t));
+        return (point,tangent);
+    }
     internal void Draw(CanvasItem canvas, float time, Vector2 from, Vector2 to, float height, bool still,
         Guid? targetId = null, bool drawShared = true, float contactTime = .537f, bool omitRankGround = false, float? sourceHeight = null)
     {
@@ -292,11 +306,12 @@ internal sealed class BattlePaint
             if(i<0||i>=m.Frames)continue;
             float travel=Math.Clamp((time-start)/Math.Max(.01f,contactTime-start),0,1);
             if(m.AlignToPath&&!still)travel=.8f*travel+.2f*travel*travel*(3-2*travel);
+            var path=ProjectilePath(track.Id,from,to,travel,sourceHeight??height,still);
             var at=m.Anchor switch
             {
                 "source"=>from, "shoulder"=>from-new Vector2(0,height*.22f),
                 "stage"=>new Vector2(836,460),
-                "path" or "segment"=>from.Lerp(to,travel),
+                "path" or "segment"=>path.Point,
                 "feet"=>to+new Vector2(0,height*.5f), _=>to
             };
             // The first burn ignites at the projectile's contact height, then
@@ -312,9 +327,9 @@ internal sealed class BattlePaint
             var region=new Rect2(cell*new Vector2(sample%m.Columns,sample/m.Columns),cell);
             if(m.AlignToPath)
             {
-                // A painted projectile points toward the authoritative target.
+                // Follow the local tangent (curved only for Perce-nuit).
                 // Its luminous tip is the trajectory anchor, not its tail.
-                canvas.DrawSetTransform(at,(to-from).Angle());
+                canvas.DrawSetTransform(at,path.Tangent.Angle());
                 canvas.DrawTextureRectRegion(image,new Rect2(-pivot,size),region);
                 canvas.DrawSetTransform(Vector2.Zero);
             }
@@ -380,6 +395,21 @@ internal sealed class BattlePaint
             [new(victim,0,false,Dodged:true)],visual:"magic"),texture);
         Has(victim,"perce-night-flight","dodge");
         if(TrackIds(victim).Contains("perce-night-burn"))throw new InvalidOperationException("Perce-nuit : brûlure malgré une esquive.");
+        // A lob must rise above both equal-height endpoints, follow its
+        // tangent, and meet the target precisely (also when fired leftward).
+        foreach(float dx in new[]{640f,-640f})
+        {
+            var from=new Vector2(700,500);var to=from+new Vector2(dx,0);
+            var first=ProjectilePath("perce-night-flight",from,to,0,180,false);
+            var middle=ProjectilePath("perce-night-flight",from,to,.5f,180,false);
+            var last=ProjectilePath("perce-night-flight",from,to,1,180,false);
+            var stillPath=ProjectilePath("perce-night-flight",from,to,.5f,180,true);
+            var normal=ProjectilePath("arrow",from,to,.5f,180,false);
+            if(first.Point!=from||last.Point!=to||middle.Point.Y>from.Y-70||
+               first.Tangent.Y>=0||last.Tangent.Y<=0||Math.Abs(middle.Tangent.Y)>.001f||
+               stillPath.Point!=from.Lerp(to,.5f)||normal.Point!=from.Lerp(to,.5f))
+                throw new InvalidOperationException("Perce-nuit : la gerbe ne décrit pas son arc ascendant puis descendant.");
+        }
         var flight=modules["perce-night-flight"];var burn=modules["perce-night-burn"];
         const float spellContact=BattleMotionTiming.PerceContact;
         if(!flight.AlignToPath||flight.Anchor!="path"||flight.Phase!="travel"||flight.BlendSteps!=5||burn.BlendSteps!=5||
