@@ -71,7 +71,7 @@ public partial class MainMenu : Control
             if(!root.HasMeta("camp_arrival_preview_started"))
             {root.SetMeta("camp_arrival_preview_started",true);NativeProfile.ArrivingFromClearing=true;CallDeferred(nameof(OpenCampSmoke));return;}
         }
-        if(args.Contains("--smoke")||args.Contains("--camp-smoke")||args.Contains("--prologue-smoke")||args.Contains("--capture"))
+        if(args.Contains("--smoke")||args.Contains("--camp-smoke")||args.Contains("--prologue-smoke")||args.Contains("--capture")||args.Any(a=>a.StartsWith("--camp-conversation-preview=",StringComparison.Ordinal)))
         { CallDeferred(nameof(OpenCampSmoke)); return; }
         Build();
     }

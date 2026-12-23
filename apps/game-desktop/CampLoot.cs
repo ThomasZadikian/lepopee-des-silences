@@ -6,7 +6,7 @@ public partial class Camp
 {
     sealed record MapPickup(Site Site,Sprite2D Sprite);
     readonly Dictionary<string,MapPickup> pickups=new(StringComparer.Ordinal);
-    bool PickupAvailable(string id)=>follow&&zoom>=1.2f&&!NativeProfile.Inventory.Collected(id);
+    bool PickupAvailable(string id)=>!ConversationActive&&follow&&zoom>=1.2f&&!NativeProfile.Inventory.Collected(id);
 
     void CreatePickups()
     {
