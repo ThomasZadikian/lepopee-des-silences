@@ -100,7 +100,9 @@ public sealed record TacticalCombatRuntimeDto(
             : new Dictionary<string, string>(catalog, StringComparer.OrdinalIgnoreCase);
         foreach (var skill in combat.Allies.SelectMany(ally => ally.Skills))
         {
-            if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
+            if (skill.Key == PorteurInnate.Key)
+                descriptions[skill.Key] = PorteurInnate.Description;
+            else if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
                 descriptions[skill.Key] = description;
         }
         return descriptions.Count == 0 ? null : descriptions;
@@ -127,7 +129,7 @@ public sealed record TacticalCombatRuntimeDto(
 
     private static CounterGuardDto? ProjectCounterGuard(TacticalCombat combat)
     {
-        if (combat.CounterGuardPorteur is not { } porteur)
+        if (!combat.HasCounterGuardTechnique || combat.CounterGuardPorteur is not { } porteur)
             return null;
         var id = porteur.Id.Value;
         var reason = combat.CounterGuardUnavailableReason(id);

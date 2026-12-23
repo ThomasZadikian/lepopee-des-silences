@@ -248,8 +248,14 @@ public sealed partial class TacticalCombat
          || string.Equals(protagonist.SourceKey, "player.self", StringComparison.OrdinalIgnoreCase))
         ? protagonist : null;
 
+    // Older builds and explicit legacy talent trials retain their guard reactions until their redesign.
+    public bool HasCounterGuardTechnique => CounterGuardPorteur is { } porteur &&
+        (CounterGuardUpgrades != CounterGuardTalents.None || porteur.PermanentSkills.All(s => s.Key != PorteurInnate.Key));
+
     public string? CounterGuardUnavailableReason(Guid actorId)
     {
+        if (!HasCounterGuardTechnique)
+            return "Contre-garde n’est plus le talent inné du Porteur.";
         if (CounterGuardPorteur is not { IsDefeated: false } porteur || porteur.Id.Value != actorId)
             return "Seul le Porteur en vie peut utiliser Contre-garde.";
         if (Status != CombatStatus.Active || ActiveCombatantId != actorId || TurnStateOf(actorId).HasActed)

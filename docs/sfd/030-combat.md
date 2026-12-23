@@ -1,6 +1,6 @@
 # SFD-030 · Combat de côté au tour par tour
 
-> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+> **Décision validée le 23 décembre 2026 : SideBattle constitue l’unique système de combat d’Infinite Way.** Tous les combats du scénario et du futur mode Infinity Way, y compris les boss et les tutoriels, utilisent la scène Godot `SideBattle.tscn` et le domaine C# `TacticalCombat`. Le moteur web et ses variantes graphiques (WebGL/SVG) ne sont pas des solutions de secours. Les spécifications historiques ci-dessous restent une référence pour la parité, non une confirmation que chaque animation ou fonctionnalité a été portée. Voir [architecture native du combat](../reference/combat-natif.md).
 
 > **État de la branche :** la boucle du Hall est jouable lorsque son contenu est publié. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
 

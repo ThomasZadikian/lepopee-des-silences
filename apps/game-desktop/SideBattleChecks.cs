@@ -1,4 +1,5 @@
 using Godot;
+using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs.Spatial;
 using Leds.GameEngine.Domain.Runs.Spatial;
@@ -23,6 +24,7 @@ public partial class SideBattle
 
     private void Verify()
     {
+        BattleScreen.Verify();
         CheckLayout(["porteur", "training-fist"], 1, [new(542.307f, 510.981f, 149.181f, 127.947f), new(1055.332f, 487.375f, 92.454f, 104.525f)]);
         CheckLayout(["porteur", "mina", "mane-canon", "thomas", "veilleur-tapis", "porteur-plateau", "sentinelle-seuil"], 4,
             [new(519.452f,568.555f,151.788f,127.678f),new(368.752f,553.38f,106.723f,102.343f),
@@ -32,9 +34,25 @@ public partial class SideBattle
             [new(551.56f,506.513f,143.769f,118.614f),new(1111.259f,579.039f,95.796f,100.906f),
              new(1045.915f,466.136f,187.431f,155.91f),new(978.556f,346.929f,84.996f,87.233f)]);
         GD.Print("SIDE_BATTLE_PROJECTION_OK 13 anchors");
+        BattleReplayChecks.Verify();
+        BattleMotionTiming.Verify();
+        BattleCharsets.Verify(Tex);
+        BattleTargetHalo.Verify();
+        VerifyScriptedReplay();
+        paint.Verify(Tex);
+        bool sawEnemyChoice=false;
         void Drain()
         {
-            for (int i = 0; i < 100 && duration > 0; i++) { if (phase == "action") Contact(); Next(); }
+            for(int i=0;i<100&&duration>0;i++)
+            {
+                if(phase=="enemy-choice")
+                {
+                    if(hit||buttons.Count!=0)throw new Exception("Le choix ennemi doit précéder les impacts sans action joueur.");
+                    sawEnemyChoice=true;
+                }
+                if(phase=="action")Contact();
+                Next();
+            }
             if (duration > 0 || busy) throw new Exception("Événements non consommés.");
         }
         void Press(string label)
@@ -44,6 +62,22 @@ public partial class SideBattle
             Drain();
         }
         Drain();
+        if(!IsClearing)
+        {
+            // Validate the actual dialogue phase and its user-facing button, not only the DTO protocol.
+            cue=new TacticalCombatEventDto("HimlitRewriteDialogue",view.Enemies.First().Combatant.Id,
+                "Him’Lit","skill.hall.himlit.rewrite","Réécriture infinie",null,[]);
+            Phase("action",.81f);
+            if(!CompleteScriptedCue()||phase!="script-dialogue"||duration!=0||
+                buttons.Count!=1||buttons[0].Text!="Continuer")
+                throw new Exception("Le dialogue de réécriture doit suspendre le replay.");
+            if(!CompleteScriptedCue()||!ScriptedInput(new InputEventKey{Pressed=true,Keycode=Key.Escape})||phase!="script-dialogue")
+                throw new Exception("Le dialogue de réécriture ne peut pas être passé par Échap.");
+            buttons.Single().EmitSignal(Button.SignalName.Pressed);Drain();
+            if(phase=="script-dialogue")throw new Exception("Le bouton Continuer n'a pas repris la scène.");
+            GD.Print("HIMLIT_DIALOGUE_GATE_OK");
+            Reset(preset);Drain();
+        }
         var resumed = NativeRunCheckpoint.Decode(NativeRunCheckpoint.Encode(((SideBattleSession)session).Run));
         if (resumed.RequireActiveTacticalCombat().Id.Value != view.Id) throw new Exception("Combat perdu");
         if (!IsClearing)
@@ -65,6 +99,37 @@ public partial class SideBattle
             if (view.Enemies.Count != 3 || view.Allies.Count != 3) throw new Exception("Équipes incomplètes");
             foreach (var box in labels.Values)
                 if (frames.Values.Any(f => f.Bounds.Intersects(box))) throw new Exception("Étiquette sur un combattant.");
+            Reset(BattleCharsetReference.Key);Drain();
+            if(view.Allies.Count!=4||view.Enemies.Count!=3||seats.Any(s=>!BattleCharsets.Heights.ContainsKey(s.Figure)))
+                throw new Exception("Le plateau de comparaison doit charger les sept charsets historiques.");
+            Press("Objets");Press("Soin de contrôle");
+            if(selection is null||selection.Targets.Length!=4||selection.Targets.Any(t=>!view.Allies.Any(a=>a.Combatant.Id==t)))
+                throw new Exception("Le soin de comparaison doit proposer uniquement les alliés vivants.");
+            Browse("");if(selection!=null)throw new Exception("L’annulation doit effacer les cibles.");
+            // Simulate a K.O. in this disposable encounter and reproject its real legal targets.
+            var comparison=((SideBattleSession)session).Run;
+            var defeated=comparison.RequireActiveTacticalCombat().Allies.Last();
+            defeated.ApplyVitalityDamage(defeated.CurrentVitality);
+            session=new SideBattleSession(comparison);Sync();Browse("");
+            Press("Objets");Press("Soin de contrôle");
+            if(selection is null||selection.Targets.Contains(defeated.Id.Value)||selection.Targets.Length!=3)
+                throw new Exception("Un allié K.O. ne doit pas recevoir un halo de soin.");
+            Browse("");Press("Attaque");Choose(selection!.Targets.First());Drain();
+            Reset("dummy-deni-4");Drain();
+            inspecting=view.Enemies.First().Combatant.Id;Browse("inspect");
+            if(dossier==null||dossier.TalentsButton==null||!buttons.Any(b=>b.Text=="Attaque"))
+                throw new Exception("Le dossier normal doit rester latéral et non modal.");
+            dossier.TalentsButton.EmitSignal(Button.SignalName.Pressed);
+            var activePoints=AtlasPoints();
+            if(!AtlasOpen||activePoints.Count(p=>p.Rank>0)!=5||activePoints.Count(p=>p.Entry!=null)!=4)
+                throw new Exception("L’atlas doit respecter les cinq anneaux et les seuls talents actifs.");
+            atlasNodes[3].EmitSignal(Button.SignalName.Pressed);
+            if(atlasSelected!=3)throw new Exception("Le détail du talent de branche est inaccessible.");
+            atlasBack!.EmitSignal(Button.SignalName.Pressed);
+            if(panel!="inspect"||dossier==null)throw new Exception("Retour au dossier normal incorrect.");
+            dossier.CloseButton.EmitSignal(Button.SignalName.Pressed);
+            if(panel!=""||dossier!=null)throw new Exception("La fermeture doit rendre la main au combat.");
+            GD.Print("NATIVE_DOSSIER_BRANCH_ATLAS_OK");
             Reset("talent-rafale"); Drain();
             Press("Techniques");
             if (!buttons.Any(b => b.Text.Contains("Rafale"))) throw new Exception("Rafale absente");
@@ -80,20 +145,160 @@ public partial class SideBattle
             GD.Print("INFINITE_WAY_TRAINING_SMOKE_OK"); GetTree().Quit(); return;
         }
         if (seats.Length != 2 || seats[1].Figure != "wolf") throw new Exception("Loup absent");
-        Press("Se déplacer"); Press("Milieu");
-        if (view.Allies.Single().Rank != "middle") throw new Exception("Déplacement absent");
-        Press("Attendre"); Reset(preset); Drain(); Press("Garde");
-        if (!journal.Any(x => x.Contains("Garde"))) throw new Exception("Garde absente");
+        if(view.Enemies.Single().Combatant.Guard!=20||view.Enemies.Single().CanInspect||
+            view.UsableBattleItems.Count(i=>i.DisplayName=="Herbe médicinale"&&i.Quantity==1)!=1)
+            throw new Exception("Le tutoriel exige 20 points de garde, une herbe récoltée et une fiche non analysée.");
+        if(view.RoundNumber!=1||Active?.Combatant.Side!="Player"||
+            buttons.Any(b=>b.Text.StartsWith("Techniques")&&!b.Disabled))
+            throw new Exception("Le premier tour doit enseigner uniquement l’attaque classique.");
+        var heroId=Active.Combatant.Id;
+        var wolfId=view.Enemies.Single().Combatant.Id;
+        try { session.Send(new(PorteurInnate.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Le tutoriel permet de sauter le premier exercice."); }
+        catch (ConflictException) { }
+        if(TutorialFocusButton()?.Text!="Attaque")throw new Exception("L’attaque doit briller.");
+        Press("Attaque");Choose(wolfId);Drain();
+        if(phase!="tutorial-guard"||!guardLessonShown||life[wolfId]!=100||
+            replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=20)
+            throw new Exception("La première attaque doit être absorbée et ouvrir l’explication de la garde.");
+        if(!TutorialInput(new InputEventKey{Pressed=true,Keycode=Key.Escape})||phase!="tutorial-guard")
+            throw new Exception("L’explication de la garde ne peut pas être contournée.");
+        Press("Continuer");
+        if(view.RoundNumber!=2||Active?.Combatant.Id!=heroId||
+            buttons.Any(b=>b.Text=="Attaque"&&!b.Disabled))
+            throw new Exception("Le deuxième tour doit enseigner uniquement Perce-nuit.");
+        if(Active.Combatant.Skills.All(s=>s.Key!="skill.porteur.perce-nuit")||view.CounterGuard!=null)
+            throw new Exception("Le nouveau talent inné doit remplacer Contre-garde.");
+        try { session.Send(new(TacticalBasicAttack.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Le deuxième exercice est contournable."); }
+        catch (ConflictException) { }
+        int missing=Active.Combatant.MaxVitality-Active.Combatant.CurrentVitality;
+        int manaBefore=Active.Combatant.Mana;
+        int wolfBefore=life[wolfId];
+        if(TutorialFocusButton()?.Text.StartsWith("Techniques")!=true)throw new Exception("Techniques doit briller.");
+        Press("Techniques");
+        if(TutorialFocusButton()?.Text.StartsWith("Perce-nuit")!=true)throw new Exception("Perce-nuit doit briller.");
+        Press("Perce-nuit");
+        if(selection?.Targets.SequenceEqual([wolfId])!=true)throw new Exception("Le loup doit être ciblable.");
+        var events= session.Send(selection!.Order with {Target=wolfId}).GetAwaiter().GetResult().Events;
+        var flame=events.Single(e=>e.SkillKey=="skill.porteur.perce-nuit");
+        var damage=flame.Impacts.Single(e=>e.CombatantId==wolfId).VitalityDelta;
+        var healing=-flame.Impacts.Single(e=>e.CombatantId==heroId).VitalityDelta;
+        if(damage<=0||damage>wolfBefore||healing<=0||healing!=Math.Min(missing,damage/2)||
+           session.View.Allies.Single().Combatant.Mana>=manaBefore)
+            throw new Exception("Perce-nuit doit infliger des dégâts réels et soigner le lanceur.");
+        Enqueue(events);panel="";selection=null;Next();Drain();
+        if(Ended||view.RoundNumber!=3||life[wolfId]<=0||view.Enemies.Single().CanInspect)
+            throw new Exception("Le loup doit survivre aux deux attaques et rester non analysé.");
+        if(TutorialFocusButton()?.Text.StartsWith("Objets")!=true)throw new Exception("Objets doit briller.");
+        Press("Objets");
+        if(TutorialFocusButton()?.Text.StartsWith("Herbe médicinale")!=true)throw new Exception("L’herbe doit briller.");
+        Press("Herbe médicinale");
+        if(selection?.Targets.SequenceEqual([heroId])!=true)throw new Exception("Le Porteur doit être ciblable.");
+        var herb= view.UsableBattleItems.Single(i=>i.DefinitionKey==ClearingEncounter.HerbKey);
+        int missingBeforeItem=Active!.Combatant.MaxVitality-Active.Combatant.CurrentVitality;
+        try { session.Send(selection!.Order with {Target=wolfId}).GetAwaiter().GetResult(); throw new Exception("Herbe appliquée au loup."); }
+        catch(ConflictException) { }
+        var itemEvents=session.Send(selection!.Order with {Target=heroId}).GetAwaiter().GetResult().Events;
+        var itemImpact=itemEvents.Single(e=>e.Kind=="Item").Impacts.Single(e=>e.CombatantId==heroId);
+        if(-itemImpact.VitalityDelta!=Math.Min(20,missingBeforeItem)||session.View.UsableBattleItems.Any(i=>i.ItemId==herb.ItemId))
+            throw new Exception("L’herbe doit réellement soigner 20 PV au maximum et être consommée.");
+        Enqueue(itemEvents);panel="";selection=null;Next();Drain();
+        if(view.RoundNumber!=4||!view.Enemies.Single().CanInspect||TutorialAction!=ClearingEncounter.InspectAction)
+            throw new Exception("Le loup doit être analysé au quatrième tour.");
+        try { session.Send(new(TacticalBasicAttack.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Analyse ignorée."); }
+        catch(ConflictException) { }
+        OpenTutorialProfile(wolfId);
+        if(!GetChildren().Any(n=>n.Name=="EnemyBattleDossier"))
+            throw new Exception("Le dossier guidé doit utiliser la fiche latérale historique et non une liste de texte.");
+        var lessons=dossier!.Lessons;
+        if(profileLesson!=0||lessons.Count<10||!lessons.Any(r=>r.Key=="talents")||lessons.Any(r=>string.IsNullOrEmpty(r.Explanation)))
+            throw new Exception("Le dossier guidé doit présenter les statistiques et l’accès à l’atlas.");
+        string[] requiredLessons=["identity","level","vitality","guard","mana","charge","branch","bonus","talents","register","attack","defense","magic-attack","magic-defense","speed","focus","affinities","skill-skill.wolf.bite"];
+        if(!requiredLessons.All(key=>lessons.Any(l=>l.Key==key))||
+            !lessons.Single(l=>l.Key=="vitality").Explanation.Contains("100")||
+            !lessons.Single(l=>l.Key=="bonus").Explanation.Contains("10 %")||
+            !lessons.Single(l=>l.Key=="skill-skill.wolf.bite").Explanation.Contains("Morsure"))
+            throw new Exception("Chaque donnée du vrai dossier doit avoir une explication concrète.");
+        for(int i=0;i<lessons.Count;i++)
+        {
+            if(profileLesson!=i||CurrentLesson!=lessons[i])throw new Exception("Surbrillance du dossier désynchronisée.");
+            if(lessons[i].Trigger is Button trigger)
+            {
+                if(trigger.Disabled||TutorialFocusButton()!=trigger)throw new Exception("Voir les talents doit briller.");
+                trigger.EmitSignal(Button.SignalName.Pressed);
+                if(!AtlasOpen||!AtlasPoints().Any(p=>p.Rank==0&&p.Entry?.Name=="Morsure")||atlasCore==null)
+                    throw new Exception("L’Atlas des Veilles doit afficher le talent inné véritable.");
+                if(!atlasBack!.Disabled)throw new Exception("Le tutoriel doit attendre la lecture du talent.");
+                atlasCore.EmitSignal(Button.SignalName.Pressed);
+                if(atlasSelected!=0||atlasLesson!=1||!atlasBack!.Disabled||
+                    !AtlasExplanation().Contains("niveau 1"))
+                    throw new Exception("Le talent inné doit être expliqué avant le retour.");
+                CloseEnemyAtlas();
+                if(!AtlasOpen)throw new Exception("Le joueur ne peut pas sauter les explications des talents.");
+                for(int step=1;step<AtlasLastLesson;step++)
+                {
+                    if(atlasLesson!=step||atlasNext==null||TutorialFocusButton()!=atlasNext||!atlasBack!.Disabled)
+                        throw new Exception("Chaque explication de talent doit demander sa propre validation.");
+                    if(step==2&&!AtlasExplanation().Contains("Morsure"))throw new Exception("Le fonctionnement de Morsure doit être expliqué.");
+                    atlasNext.EmitSignal(Button.SignalName.Pressed);
+                }
+                if(atlasLesson!=AtlasLastLesson||atlasBack!.Disabled||!AtlasExplanation().Contains("10 %")||
+                   TutorialFocusButton()!=atlasBack)throw new Exception("Les anneaux et le bonus de talents doivent être expliqués avant le retour.");
+                atlasBack.EmitSignal(Button.SignalName.Pressed);
+                if(AtlasOpen||profileLesson!=i+1)throw new Exception("Retour au dossier incorrect.");
+            }
+            else
+            {
+                if(TutorialFocusButton()?.Text.StartsWith("Suivant")!=true)throw new Exception("L’étape suivante doit briller.");
+                Press("Suivant");
+            }
+        }
+        if(profileLesson!=lessons.Count||TutorialFocusButton()?.Text.StartsWith("Terminer")!=true)
+            throw new Exception("L’explication finale de l’analyse est absente.");
+        Press("Terminer");
+        inspecting=wolfId;Browse("inspect");
+        if(dossier==null||dossier.TalentsButton==null||dossier.CloseButton.Disabled||!buttons.Any(b=>b.Text=="Attaque"&&!b.Disabled))
+            throw new Exception("Le dossier ordinaire doit rester visible sans bloquer les commandes.");
+        dossier.TalentsButton.EmitSignal(Button.SignalName.Pressed);
+        if(!AtlasOpen)throw new Exception("Le dossier doit rester réutilisable en dehors du tutoriel.");
+        atlasBack!.EmitSignal(Button.SignalName.Pressed);
+        if(panel!="inspect")throw new Exception("Le retour à la fiche ne doit pas la fermer.");
+        dossier!.CloseButton.EmitSignal(Button.SignalName.Pressed);
+        GD.Print("NATIVE_DOSSIER_ATLAS_OK");
+        GD.Print("CLEARING_DOSSIER_EXPLANATIONS_OK");
+        if(TutorialAction!=null||panel!="")throw new Exception("Les commandes doivent être libérées après le dossier.");
+        VerifyPerceNuit();
+        GD.Print("CLEARING_TUTORIAL_OK");
+        GD.Print("CLEARING_GUARD_ITEM_INSPECTION_OK");
         for (int n = 0; n < 20 && !Ended; n++)
         {
-            Press("Attaque");
-            _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.Key1 });
-            Drain();
+            Press("Techniques");Press("Perce-nuit");Choose(wolfId);Drain();
         }
+        if(!sawEnemyChoice)throw new Exception("Menu ennemi non observé.");
         if (!Ended || view.DamageMeter?.Entries.Count == 0 || ((SideBattleSession)session).Run.ActiveCombatId != null) throw new Exception("Issue absente");
         Press("Bilan"); Press("Retour");
         GD.Print($"CLEARING_DUEL_OK scene={GetType().Name} status={view.Status} round={view.RoundNumber}");
         Press("Continuer");
+    }
+
+    private static void VerifyPerceNuit()
+    {
+        foreach(var (enemyVitality,guard,missing) in new[]{(9,0,80),(46,200,80),(46,0,1),(46,0,0)})
+        {
+            var fight=ClearingEncounter.Start("Test",DateTimeOffset.UtcNow).RequireActiveTacticalCombat();
+            var hero=fight.Allies.Single();var wolf=fight.Enemies.Single();
+            if(missing>0)hero.ApplyVitalityDamage(missing);
+            wolf.DebugSetVitals(enemyVitality,guard);
+            var skill=hero.PermanentSkills.Single(s=>s.Key==PorteurInnate.Key);
+            if(skill.Category!="Magic"||skill.TargetingType!="SingleEnemy"||
+                Leds.GameEngine.Application.Runs.ChangeRunTalents.HeroTalentTrees.For("character.player.self")?.Innate.Key!=skill.Key)
+                throw new Exception("Le talent inné et sa fiche doivent être cohérents.");
+            int before=hero.CurrentVitality;
+            new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver().Resolve(fight,hero,skill,[wolf]);
+            int lost=enemyVitality-wolf.CurrentVitality;
+            if(guard>0&&lost!=0||guard==0&&lost<=0||hero.CurrentVitality-before!=Math.Min(missing,lost/2))
+                throw new Exception($"Perce-nuit incorrect : garde={guard}, PV retirés={lost}, soin={hero.CurrentVitality-before}");
+        }
+        GD.Print("PERCE_NUIT_DAMAGE_HEAL_OK");
     }
 
     private static void VerifyTransport(SideBattleSession local)

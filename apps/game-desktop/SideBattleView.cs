@@ -49,25 +49,73 @@ public partial class SideBattle
             DrawRect(new(356 + i * 8, y + height, 8, 1), new Color(gold, a));
         }
     }
-    private void Portrait(Guid id, Rect2 r)
+    private readonly Dictionary<string,Texture2D> roundFaces = [];
+    private readonly List<(Guid Id,Rect2 Bounds)> portraitTargets = [];
+    private string PortraitPath(BattleProjection.Seat seat, bool full)
     {
-        var s = seats.FirstOrDefault(x => x.Id == id);
-        if (s == null) return;
-        string fig = s.Figure switch { "mane-canon" => "mane", "elise-canon" => "elise", _ => s.Figure };
-        var t = fig == "wolf" ? Tex("clairiere/loup-portrait.webp") : s.Ally && fig != "john" ? Tex("hero-portraits/" + fig + "-face.webp") : Tex(Art(s.Figure));
-        var size = t.GetSize(); var side = Math.Min(size.X, size.Y);
-        DrawRect(r, new("29202f"));
-        DrawTextureRectRegion(t, r, new Rect2((size.X - side) / 2, 0, side, side));
-        DrawRect(r, edge, false, 1, true);
+        if(seat.Figure=="wolf")return full?Art("wolf"):"clairiere/loup-portrait.webp";
+        string suffix=full?"-figure.webp":"-face.webp";
+        string fig=seat.Figure switch {"mane-canon"=>"mane","elise-canon"=>"elise",_=>seat.Figure};
+        string path=seat.Ally?"hero-portraits/"+fig+suffix:fig switch
+        {
+            "sentinelle-seuil"=>"enemy-portraits/sentinelle"+suffix,
+            "veilleur-tapis"=>"enemy-portraits/veilleur"+suffix,
+            "copiste-aveugle"=>"palier/portraits/copiste"+suffix,
+            "page-inachevee"=>"palier/portraits/page"+suffix,
+            "echo-politesse"=>"palier/portraits/echo"+suffix,
+            "tome-ouvert"=>"palier/portraits/tome"+suffix,
+            _=>"enemy-portraits/"+fig+suffix
+        };
+        return ResourceLoader.Exists("res://assets/"+path)?path:Art(seat.Figure);
     }
+    private void Portrait(Guid id, Rect2 r, bool active=false, bool full=false)
+    {
+        var seat=seats.FirstOrDefault(x=>x.Id==id); if(seat==null)return;
+        string path=PortraitPath(seat,full);
+        var t=Tex(path);
+        if(full)
+        {
+            var size=t.GetSize();var scale=Math.Min(r.Size.X/size.X,r.Size.Y/size.Y);
+            DrawTextureRect(t,new Rect2(r.GetCenter()-size*scale/2,size*scale),false);return;
+        }
+        if(!roundFaces.TryGetValue(path,out var circle))
+        {
+            var source=t.GetImage();source.Convert(Image.Format.Rgba8);
+            int side=Math.Min(source.GetWidth(),source.GetHeight());
+            var crop=source.GetRegion(new Rect2I((source.GetWidth()-side)/2,0,side,side));
+            crop.Resize(128,128,Image.Interpolation.Lanczos);
+            for(int y=0;y<128;y++)for(int x=0;x<128;x++)
+            {
+                var c=crop.GetPixel(x,y);float alpha=Math.Clamp(64-new Vector2(x-63.5f,y-63.5f).Length(),0,1);
+                crop.SetPixel(x,y,new Color(c,c.A*alpha));
+            }
+            roundFaces[path]=circle=ImageTexture.CreateFromImage(crop);
+        }
+        float radius=r.Size.X/2;var at=r.GetCenter();
+        DrawCircle(at,radius,new Color("26283d"));
+        DrawTextureRect(circle,r,false);
+        DrawArc(at,radius,0,Mathf.Tau,96,active?gold:seat.Ally?new Color("9ed0e6"):new Color("f2ad98"),active?2:1,true);
+        if(active)DrawArc(at,radius+2,0,Mathf.Tau,96,new Color(gold,.4f),2,true);
+    }
+    private static Color RarityInk(string? value)=>new(value?.ToLowerInvariant() switch
+    {
+        "uncommon"=>"72d595","rare"=>"81bae9","epic"=>"c49ce9","legendary"=>"ffb36b","chromatic"=>"ead1fa",_=>"b8afbb"
+    });
     private Vector2 Offset(Guid id)
     {
+        if(ScriptedOffset(id) is Vector2 scripted)return scripted;
         if (reduced || phase != "action" || cue == null || !frames.TryGetValue(cue.ActorId, out var actor)) return Vector2.Zero;
-        var t = elapsed / duration;
-        if (cue.Kind == "Move" && id == cue.ActorId && cue.Rank != null)
+        var t = elapsed<=contactAt ? .44f*elapsed/Math.Max(.001f,contactAt)
+            : .44f+.56f*(elapsed-contactAt)/Math.Max(.001f,duration-contactAt);
+        // A rank change repositions the whole affected formation, not only the mover.
+        if (movement!=null && movement.TryGetValue(id,out var destination) && frames.TryGetValue(id,out var origin))
         {
-            var moved = seats.Select(s => s.Id == id ? s with { Rank = cue.Rank == "front" ? 0 : cue.Rank == "middle" ? 1 : 2 } : s).ToArray();
-            return (BattleProjection.Project(moved, Canvas)[id].Foot - actor.Foot) * Mathf.SmoothStep(0, 1, t);
+            var shift=destination.Foot-origin.Foot;
+            if(shift.LengthSquared()>.01f && (cue.Kind=="Move"||t>=.44f))
+            {
+                float k=cue.Kind=="Move"?Mathf.SmoothStep(0,1,t):Mathf.SmoothStep(.44f,1,t);
+                return shift*k;
+            }
         }
         var dir = actor.Foot.X < 836 ? 1 : -1;
         if (id == cue.ActorId && cue.TargetId is Guid target && frames.TryGetValue(target, out var goal))
@@ -82,62 +130,140 @@ public partial class SideBattle
             return new(dir * 14 * MathF.Sin((t - .44f) * MathF.PI / .26f), 0);
         return Vector2.Zero;
     }
+    private readonly Dictionary<string,Texture2D> pixelArt=[];
+    private Texture2D PixelSheet(string fig)
+    {
+        if(!pixelArt.TryGetValue(fig,out var texture))
+            pixelArt[fig]=texture=new CanvasTexture{DiffuseTexture=Tex("hall-pixel/"+fig+".webp"),TextureFilter=TextureFilterEnum.Nearest};
+        return texture;
+    }
+    private Texture2D WolfPose(string pose)
+    {
+        string key="wolf-"+pose;
+        if(!pixelArt.TryGetValue(key,out var texture))
+        {
+            var image=Tex("clairiere/loup-"+pose+".webp").GetImage();
+            image.FlipX(); // The supplied cinematic faces right; the enemy faces the party.
+            pixelArt[key]=texture=new CanvasTexture{DiffuseTexture=ImageTexture.CreateFromImage(image),TextureFilter=TextureFilterEnum.Nearest};
+        }
+        return texture;
+    }
+    private (Texture2D Art,Rect2 Destination,Rect2? Source) FigurePose(BattleProjection.Seat seat,Rect2 bounds)
+    {
+        bool action=phase=="action"&&cue?.ActorId==seat.Id;
+        float progress=duration>0?BattleCharsets.Progress(elapsed,contactAt,duration):1;
+        if(BattleCharsets.Heights.ContainsKey(seat.Figure))
+        {
+            int index=Array.IndexOf(seats,seat);
+            float age=hitAt.TryGetValue(seat.Id,out float at)?(visualClock-at)*1000:float.PositiveInfinity;
+            // Phase freezes the initial cell on entry or reduced-motion, as in the web client.
+            int frame=reduced||phase=="opening"?0:BattleCharsets.Frame(seat.Figure,visualClock+index*.43f,action?cue:null,progress,age);
+            var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
+            return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,foot,bounds.Size.Y),BattleCharsets.Cell(frame));
+        }
+        if(seat.Figure=="wolf")
+        {
+            string pose=!action||reduced?"stand":progress<.25f?"growl":progress<.47f?"crouch":progress<.72f?"lunge":"stand";
+            var art=WolfPose(pose);
+            var size=art.GetSize()*(bounds.Size.X/224f);
+            return(art,new Rect2(new Vector2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y),size),null);
+        }
+        return(Tex(Art(seat.Figure)),bounds,null);
+    }
+    private readonly BattleTargetHalo targetHalo=new();
+    private Guid UnitAt(Vector2 point)
+    {
+        var portrait=portraitTargets.LastOrDefault(x=>x.Bounds.HasPoint(point)).Id;
+        if(portrait!=Guid.Empty)return portrait;
+        return seats.OrderBy(x=>frames[x.Id].Foot.Y).OrderBy(x=>cue?.ActorId==x.Id).Reverse()
+            .FirstOrDefault(x=>life.GetValueOrDefault(x.Id)>0&&frames[x.Id].Bounds.HasPoint(point))?.Id??Guid.Empty;
+    }
+    private Texture2D? contactShadow;
+    private void DrawContactShadow(Vector2 foot,float width)
+    {
+        if(contactShadow==null)
+        {
+            using var image=Image.CreateEmpty(64,64,false,Image.Format.Rgba8);
+            for(int y=0;y<64;y++)for(int x=0;x<64;x++)
+            {
+                var point=new Vector2((x+.5f)/32-1,(y+.5f)/32-1);
+                image.SetPixel(x,y,new Color(1,1,1,Mathf.Pow(Mathf.Max(0,1-point.LengthSquared()),3)));
+            }
+            contactShadow=ImageTexture.CreateFromImage(image);
+        }
+        // Only a soft contact shadow, never a tactical disc or outline.
+        var radius=new Vector2(width*.44f,width*.11f);
+        DrawTextureRect(contactShadow,new Rect2(foot-radius+new Vector2(0,3),radius*2),false,new Color(.045f,.032f,.072f,.56f));
+    }
     private void Figures()
     {
+        bool showHalo=phase=="ready"&&!busy&&panel is ("" or "target");
+        Guid hovered=showHalo?UnitAt(GetLocalMousePosition()):Guid.Empty;
+        if(showHalo&&automatic&&panel=="target"&&selection?.Targets.FirstOrDefault() is Guid candidate)
+            hovered=candidate; // Show the exact target the demonstration will confirm.
+        bool threatPreview=phase=="enemy-choice"&&cue!=null&&EnemyChoiceLocked(cue);
         foreach (var s in seats.OrderBy(x => frames[x.Id].Foot.Y).OrderBy(x => cue?.ActorId == x.Id))
         {
             var rect = frames[s.Id].Bounds; rect.Position += Offset(s.Id);
-            var art = Tex(Art(s.Figure == "majordome" && cue?.ActorId == s.Id && cue.Visual == "butler-bow" ?
-                "majordome-reverence" : s.Figure));
-            if (life[s.Id] <= 0 && !s.Ally) continue;
+            if(life[s.Id]<=0)continue;
+            var (art,destination,source)=FigurePose(s,rect);
+            void DrawPose(Vector2 shift,Color tint)
+            {
+                var r=destination;r.Position+=shift;
+                if(source is Rect2 cell)DrawTextureRectRegion(art,r,cell,tint);
+                else DrawTextureRect(art,r,false,tint);
+            }
             if (s.Figure == "tome-ouvert")
             {
                 DrawTextureRect(Tex("palier/tome/pupitre.png"), rect, false);
                 if (cue?.ActorId == s.Id && phase == "action" && !reduced)
-                    art = Tex(elapsed < duration * .44f ? "palier/tome/feuillet.png" : "palier/tome/tourne.png");
+                    art = Tex(elapsed < contactAt ? "palier/tome/feuillet.png" : "palier/tome/tourne.png");
             }
-            if (air == null)
-            {
-                DrawSetTransform(frames[s.Id].Foot + Offset(s.Id), 0, new(1, .24f));
-                DrawCircle(Vector2.Zero, rect.Size.X * .38f, new(0, 0, 0, .4f));
-                DrawSetTransform(Vector2.Zero);
-            }
-            var target = selection?.Targets.Contains(s.Id) == true;
-            var color = s.Ally ? new Color("81ffbb") : new Color("ff7557");
-            var pulse = reduced ? 1 : .76f + .24f * MathF.Sin(elapsed * 6);
-            if (target || view.ActiveCombatantId == s.Id && phase == "ready")
-            {
-                var at = frames[s.Id].Foot;
-                DrawSetTransform(at, 0, new(1, .32f));
-                DrawArc(Vector2.Zero, 49, 0, Mathf.Tau, 60, target ? color : gold, 2, true);
-                DrawSetTransform(Vector2.Zero);
-                if (target) for (int j = 0; j < 12; j++)
-                {
-                    var r = rect; r.Position += Vector2.Right.Rotated(j * Mathf.Tau / 12) * 4;
-                    DrawTextureRect(art, r, false, new Color(color * 2, .24f * pulse));
-                }
-            }
+            if(!IsClearing&&air==null)DrawContactShadow(frames[s.Id].Foot+Offset(s.Id),rect.Size.X);
+            bool target=selection?.Targets.Contains(s.Id)==true;
+            var halo=BattleTargetHalo.Resolve(showHalo,life[s.Id]>0,panel=="target",target,hovered==s.Id,s.Ally,elapsed,reduced);
+            // Enemy intention is red on the threatened silhouette only, before
+            // the action begins; it is not a selectable-ally indication.
+            if(threatPreview&&cue?.ThreatenedTargetIds?.Contains(s.Id)==true)
+                halo=BattleTargetHalo.Threat(elapsed,reduced);
+            if(showHalo&&TutorialAction==ClearingEncounter.InspectAction&&!s.Ally)
+                halo=new BattleTargetHalo.State(true,true,BattleTargetHalo.Focus,BattleTargetHalo.Pulse(visualClock,reduced));
+            var color=halo.Colour;
+            targetHalo.Draw(this,art,source,destination,halo);
             var tint = life[s.Id] <= 0 ? new Color(.44f, .42f, .5f, .5f) : Colors.White;
-            if (hit && elapsed < .7f && cue?.Impacts.Any(h => h.CombatantId == s.Id && h.VitalityDelta > 0) == true) tint = new(1.7f, .73f, .6f);
-            DrawTextureRect(art, rect, false, tint);
+            if (hit && elapsed < contactAt+.18f && cue?.Impacts.Any(h => h.CombatantId == s.Id && h.VitalityDelta > 0) == true) tint = new(1.7f, .73f, .6f);
+            DrawPose(Vector2.Zero,tint);
+            if(target&&hovered==s.Id&&selection?.Previews?.FirstOrDefault(p=>p.TargetId==s.Id) is {} preview)
+            {
+                string text=preview.RedirectedToName is {} redirect?"Vers "+redirect:$"{preview.Amount} PV";
+                var at=new Rect2(rect.GetCenter().X-90,rect.Position.Y-30,180,25);
+                DrawRect(at,new Color("14101fe0"));DrawRect(at,new Color(color,.7f),false,1,true);
+                LabelAt(text,at.Position.X+5,at.End.Y-6,15,color,170,true);
+            }
+
         }
     }
     private void Bars(Unit unit, float x, float y, float width, bool ally)
     {
-        var c = unit.Combatant;
-        void Bar(string label, float top, int value, int max, Color color)
+        var c=unit.Combatant;
+        if(c.SourceDefinitionKey==Leds.GameEngine.Domain.Runs.Run.HallExitGuardEnemyKey){LabelAt("??? PV",x,y+5,16,gold,width,true);return;}
+        float barWidth=Math.Max(30,width-(ally?108:92));
+        void Track(float top,int value,int max,Color color,float height,string label)
         {
-            LabelAt(label, x, top + 5, 14, muted);
-            var w = width - 145;
-            DrawRect(new(x + 36, top - 5, w, 8), new("393141"));
-            DrawRect(new(x + 36, top - 5, w * Math.Clamp((float)value / Math.Max(max, 1), 0, 1), 8), color);
-            LabelAt($"{value} / {max}", x + width - 100, top + 5, 15, ink, 96, true);
+            DrawRect(new(x,top,barWidth,height),new("393141"));
+            DrawRect(new(x,top,barWidth*Math.Clamp((float)value/Math.Max(max,1),0,1),height),color);
+            LabelAt(label,x+barWidth+5,top+height+2,ally?15:13,ink,width-barWidth-5);
         }
-        Bar("PV", y, life[c.Id], c.MaxVitality, new(ally ? "97cfad" : "df817b"));
-        if (ally) Bar("PM", y + 23, c.Mana, c.MaxMana, new("88aade"));
-        var text = string.Join("    ", c.StatusEffects.Select(s => s.DisplayName + (s.TicksRemaining != null ? $" · {s.TicksRemaining}" : "")));
-        if (c.Guard > 0) text = $"Garde {c.Guard}   " + text;
-        if (text != "") LabelAt(text, x, y + (ally ? 49 : 25), 15, gold, width);
+        Track(y,life[c.Id],c.MaxVitality,new(ally?"9fcead":"e7907d"),6,life[c.Id]>0?$"{life[c.Id]} PV":"K.O.");
+        if(c.Guard>0 && life[c.Id]>0)
+        {
+            float guardWidth=barWidth*Math.Clamp((float)c.Guard/Math.Max(c.MaxVitality,1),0,1);
+            DrawRect(new(x,y-2,guardWidth,10),new Color("ffd36d26"));
+            DrawRect(new(x,y-2,guardWidth,10),new Color("ffd66b"),false,1,true);
+        }
+        if(c.MaxMana>0&&life[c.Id]>0)Track(y+20,c.Mana,c.MaxMana,new("88aade"),4,$"{c.Mana}/{c.MaxMana} mana");
+        var statuses=string.Join("  ·  ",c.StatusEffects.Select(s=>s.DisplayName+(s.TicksRemaining!=null?$" {s.TicksRemaining}":"")));
+        if(statuses!="")LabelAt(statuses,x,y+43,13,gold,width);
     }
     private readonly Dictionary<Guid, Rect2> labels = [];
     // fighterFramePlacement.ts: minimize overlap before distance. Never reposition a unit.
@@ -148,26 +274,26 @@ public partial class SideBattle
         blocked.Add(new(495, 0, 682, 125));
         blocked.Add(new(1308, 595, 355, 210));
         blocked.Add(new(414, 674, 844, 125));
-        foreach (var enemy in view.Enemies.OrderBy(u => frames[u.Combatant.Id].Bounds.Position.Y))
+        foreach (var enemy in roster.Where(u=>u.Combatant.Side!="Player").OrderBy(u => frames[u.Combatant.Id].Bounds.Position.Y))
         {
             var c = enemy.Combatant;
             if (c.CurrentVitality == 0) continue;
             var frame = frames[c.Id];
-            float height = c.Guard > 0 || c.StatusEffects.Count > 0 ? 100 : 75;
-            var goal = new Vector2(frame.Foot.X - 137, frame.Bounds.Position.Y - height - 14);
-            var xs = new HashSet<float> { goal.X, 8, 1390 };
+            float height = c.StatusEffects.Count > 0 ? 79 : 57;
+            var goal = new Vector2(frame.Foot.X - 112, frame.Bounds.Position.Y - height - 14);
+            var xs = new HashSet<float> { goal.X, 8, 1440 };
             var ys = new HashSet<float> { goal.Y, 102, 795 - height };
             foreach (var r in blocked)
                 foreach (int pad in new[] { 0, 6 })
                 {
-                    xs.Add(r.Position.X - 274 - pad); xs.Add(r.End.X + pad);
+                    xs.Add(r.Position.X - 224 - pad); xs.Add(r.End.X + pad);
                     ys.Add(r.Position.Y - height - pad); ys.Add(r.End.Y + pad);
                 }
-            var best = new Rect2(goal, new(274, height));
+            var best = new Rect2(goal, new(224, height));
             float overlap = float.MaxValue, score = float.MaxValue;
             foreach (var x in xs) foreach (var y in ys)
             {
-                var rect = new Rect2(Math.Clamp(x, 8, 1390), Math.Clamp(y, 102, 795 - height), 274, height);
+                var rect = new Rect2(Math.Clamp(x, 8, 1440), Math.Clamp(y, 102, 795 - height), 224, height);
                 float area = 0, near = 0;
                 foreach (var r in blocked)
                 {
@@ -184,26 +310,21 @@ public partial class SideBattle
     }
     private void Hud()
     {
-        LabelAt("LE TOME DES SILENCES", 37, 42, 13, gold);
-        LabelAt(IsClearing ? "La Clairière" : roomName, 36, 84, 38, ink, -1, false, true);
-        var order = view.InitiativeOrder.Where(id => life.GetValueOrDefault(id) > 0).ToArray();
-        var start = 836 - order.Length * 34;
-        for (int i = 0; i < order.Length; i++)
+        portraitTargets.Clear();
+        var order=view.InitiativeOrder.ToArray();
+        const float gap=16, size=55;
+        float start=836-(order.Length*(size+gap)-gap+8)/2;
+        for(int i=0;i<order.Length;i++)
         {
-            var id = order[i]; var r = new Rect2(start + i * 68, 26, 58, 58);
-            Portrait(id, r);
-            if (id == (cue?.ActorId ?? view.ActiveCombatantId)) DrawRect(r.Grow(3), gold, false, 2);
+            var id=order[i];bool active=id==(cue?.ActorId??view.ActiveCombatantId);
+            float d=active?size*1.16f:size;var r=new Rect2(start+(size-d)/2,25+(size-d)/2,d,d);
+            Portrait(id,r,active);portraitTargets.Add((id,r));
+            if(active)LabelAt("◆",r.Position.X,r.End.Y+11,15,gold,r.Size.X,true);
+            start+=size+gap;
         }
-        Center($"TOUR  {view.RoundNumber}", 112, 15, gold, false);
-        foreach (var seal in view.SentinelSeals ?? [])
-        {
-            foreach (var u in view.Allies.Where(a => seal.Ranks.Contains(a.Rank)))
-            {
-                var point = frames[u.Combatant.Id].Foot;
-                DrawArc(point, 68, 0, Mathf.Tau, 48, red, 3, true);
-                LabelAt("Sceau", point.X - 52, point.Y + 42, 17, red, 104, true);
-            }
-        }
+        DrawRect(new(785,92,102,25),new Color("14101fdb"));
+        DrawRect(new(785,92,102,25),new Color("d6ad7150"),false,1);
+        Center($"T O U R  {view.RoundNumber}",111,13,gold,false);
         if (phase == "action" && cue != null)
         {
             FadeBand(136, 82);
@@ -211,16 +332,32 @@ public partial class SideBattle
             Center(ActionName(cue), 204, 36);
             if (frames.TryGetValue(cue.ActorId, out var source))
             {
-                var dest = frames.GetValueOrDefault(cue.TargetId ?? cue.ActorId) ?? source;
-                if (cue.Impacts.Count <= 1)
-                    paint.Draw(this, elapsed, source.Bounds.GetCenter() + Offset(cue.ActorId), dest.Bounds.GetCenter(), dest.Bounds.Size.Y, reduced);
-                else foreach (var id in cue.Impacts.Select(h => h.CombatantId).Distinct())
-                    if (frames.TryGetValue(id, out var victim))
-                        paint.Draw(this, elapsed, source.Bounds.GetCenter() + Offset(cue.ActorId), victim.Bounds.GetCenter(), victim.Bounds.Size.Y, reduced);
-                if (cue.Options?.Count > 0 && !hit)
-                    Center(string.Join("   ·   ", cue.Options), 247, 16, muted, false);
-                foreach (var id in cue.ThreatenedTargetIds ?? [])
-                    if (frames.TryGetValue(id, out var threatened)) DrawArc(threatened.Foot, 61, 0, Mathf.Tau, 48, red, 2, true);
+                var ids=cue.Impacts.Select(h=>h.CombatantId).Concat(cue.MinaDetonations?.Select(h=>h.TargetId)??[])
+                    .Concat(cue.HeroicCues?.Select(h=>h.TargetId)??[])
+                    .Concat(cue.TargetId is Guid t?[t]:[]).Distinct().ToList();
+                if(cue.SpawnedId is Guid spawned&&!ids.Contains(spawned))ids.Add(spawned);
+                if(ids.Count==0)ids.Add(cue.ActorId);
+                bool shared=true;
+                var origin=source.Bounds.GetCenter()+Offset(cue.ActorId);
+                if(cue.SkillKey=="skill.porteur.perce-nuit")
+                    origin+=new Vector2(source.Bounds.Size.X*.20f,source.Bounds.Size.Y*.10f); // lantern hand, not torso
+                foreach(var id in ids)
+                {
+                    var dest=frames.GetValueOrDefault(id);
+                    if(dest==null&&cue.SpawnedId==id)
+                    {
+                        var unit=session.View.Enemies.Concat(session.View.Allies).SingleOrDefault(u=>u.Combatant.Id==id);
+                        if(unit!=null)
+                        {
+                            var placement=BattleProjection.Project([..seats,BattleProjection.From(unit,unit.Combatant.Side=="Player")],Canvas);
+                            dest=placement.GetValueOrDefault(id);
+                        }
+                    }
+                    if(dest==null)continue;
+                    paint.Draw(this,elapsed,origin,dest.Bounds.GetCenter()+Offset(id),dest.Bounds.Size.Y,reduced,id,shared,contactAt,RankGroundModule(cue)!=null);
+                    shared=false;
+                }
+
                 foreach (var hero in cue.HeroicCues ?? [])
                     if (frames.TryGetValue(hero.TargetId, out var mark))
                         LabelAt("✦  Talent héroïque", mark.Foot.X - 120, mark.Foot.Y + 39, 19, gold, 240, true);
@@ -230,84 +367,184 @@ public partial class SideBattle
             {
                 if (!frames.TryGetValue(impact.CombatantId, out var f)) continue;
                 LabelAt(Readout(impact), f.Foot.X - 210, f.Bounds.Position.Y - 15 - (reduced ? 0 : elapsed * 32), 29,
-                    impact.VitalityDelta > 0 ? red : gold, 420, true);
+                    impact.VitalityDelta > 0 ? red : impact.VitalityDelta<0 ? new Color("79f2a5") : gold, 420, true);
             }
             return;
         }
-        DrawRect(new(0, 815, 1672, 126), new("120f1efb")); DrawLine(new(0, 815), new(1672, 815), edge);
-        float x = 0, w = 1672f / view.Allies.Count;
-        foreach (var ally in view.Allies)
+        DrawRect(new(0,815,1672,126),new("120f1efb"));DrawLine(new(0,815),new(1672,815),edge);
+        float x=0,w=1672f/view.Allies.Count;
+        foreach(var ally in view.Allies)
         {
-            var c = ally.Combatant;
-            if (c.Id == view.ActiveCombatantId) DrawLine(new(x, 816), new(x + w, 816), gold, 3);
-            Portrait(c.Id, new(x + 18, 830, 94, 94));
-            LabelAt(c.DisplayName, x + 130, 850, 26, gold, w - 234, false, true);
-            LabelAt(Rank(ally.Rank), x + w - 100, 849, 16, muted);
-            Bars(ally, x + 130, 876, w - 155, true);
-            LabelAt($"Charge  {c.Charge:0}", x + w - 145, 925, 15, gold);
-            x += w;
+            var c=ally.Combatant;
+            bool current=phase=="ready"&&c.Id==view.ActiveCombatantId;
+            if(current)
+            {
+                for(int i=0;i<24;i++)DrawRect(new(x,815+i*5,w,5),new Color(.72f,.55f,.26f,.22f*(1-i/24f)));
+                DrawLine(new(x,816),new(x+w,816),gold,2);
+            }
+            DrawLine(new(x+w,815),new(x+w,941),new Color("d6ad7133"));
+            float faceSize=82;var portrait=new Rect2(x+Math.Min(w*.05f,30),836,faceSize,faceSize);
+            Portrait(c.Id,portrait,current);portraitTargets.Add((c.Id,portrait));
+            float left=portrait.End.X+20,available=x+w-left-21;
+            LabelAt(c.DisplayName,left,856,25,ink,available,false,true);
+            Bars(ally,left,872,available,true);
+            x+=w;
         }
-        foreach (var enemy in view.Enemies)
+        foreach(var enemy in view.Enemies)
         {
-            var c = enemy.Combatant;
-            if (!labels.TryGetValue(c.Id, out var box)) continue;
-            var f = frames[c.Id];
-            if (Math.Abs(f.Foot.X - box.GetCenter().X) > 12)
-                DrawLine(new(box.GetCenter().X, box.End.Y), new(f.Foot.X, f.Bounds.Position.Y), edge, 1, true);
-            Box(box.Position.X, box.Position.Y, 274, box.Size.Y);
-            LabelAt(c.DisplayName, box.Position.X + 14, box.Position.Y + 29, 23, ink, 246, true, true);
-            Bars(enemy, box.Position.X + 14, box.Position.Y + 51, 246, false);
+            var c=enemy.Combatant;
+            if(!labels.TryGetValue(c.Id,out var box))continue;
+            // Borderless translucent gradient, as in the validated web layout.
+            if(enemyLabelShade==null)
+            {
+                var shade=Image.CreateEmpty(128,1,false,Image.Format.Rgba8);
+                for(int i=0;i<128;i++)shade.SetPixel(i,0,new Color(.082f,.063f,.133f,.90f*Math.Min(1,Math.Min(i,127-i)/20f)));
+                enemyLabelShade=ImageTexture.CreateFromImage(shade);
+            }
+            DrawTextureRect(enemyLabelShade,box,false);
+            LabelAt(c.DisplayName,box.Position.X+12,box.Position.Y+17,18,RarityInk(c.Rarity),box.Size.X-24,true,true);
+            Bars(enemy,box.Position.X+15,box.Position.Y+25,box.Size.X-30,false);
         }
-        Box(414, 674, 844, 125);
-        LabelAt(panel == "" ? "À TOI DE JOUER" : "COMBAT", 434, 698, 13, gold);
-        LabelAt(heading, 434, 728, 26, ink, 803, false, true);
-        if (panel == "" && hint != "") Center(hint, 657, 19, gold, false);
-        if (journal.Count > 0)
+        if(phase=="enemy-choice"&&cue!=null){DrawEnemyMenu(cue);return;}
+        if(panel is not ("journal" or "meter" or "menu")&&(panel!="inspect"||profileLesson<0))
         {
-            Box(1320, 606, 330, 94);
-            int i = 0;
-            foreach (var line in journal.TakeLast(3)) LabelAt(line, 1332, 632 + 25 * i++, 14, ink, 306);
+            if (phase=="ready" && TutorialAction!=null)
+            {
+                Box(412,634,848,75,new Color("171326dd"));
+                LabelAt(TutorialTitle(),430,659,19,gold,810);
+                LabelAt(TutorialInstruction(),430,688,18,ink,810);
+            }
+            Box(dock.Position.X,dock.Position.Y,dock.Size.X,dock.Size.Y,new Color("171326dd"));
+            if(panel=="target")LabelAt("Sélectionne une cible sur la scène.",dock.Position.X+14,dock.Position.Y+29,16,ink,dock.Size.X-150);
+            else if(panel is not ("" or "inspect"))LabelAt(heading,dock.Position.X+15,dock.Position.Y+21,17,ink,dock.Size.X-30);
+            else if(hint!="")LabelAt(hint,dock.Position.X+14,dock.End.Y-8,14,gold,dock.Size.X-28);
         }
     }
+    private bool EnemyChoiceLocked(TacticalCombatEventDto e)
+    {
+        int count=EnemyChoiceOptions(e).Length;
+        return elapsed>=(count>0?.6f+(reduced?1:count)*.65f:0);
+    }
+    private void DrawEnemyMenu(TacticalCombatEventDto e)
+    {
+        var options=EnemyChoiceOptions(e);
+        bool locked=EnemyChoiceLocked(e),opened=elapsed>=.6f||options.Length==0;
+        int choice=locked||reduced?options.Length-1:Math.Clamp((int)((elapsed-.6f)/.65f),0,Math.Max(0,options.Length-1));
+        string category=e.SkillKey=="action.basic.attack"?"Attaque":e.Kind=="Skill"?"Compétences":e.Kind=="Item"?"Objets":"Déplacement";
+        int h=options.Length>0&&opened?105+options.Length*30:95;
+        float y=804-h;
+        Box(605,y,462,h,new Color("171326ed"));
+        LabelAt("❖   TOUR ENNEMI",622,y+22,13,red);
+        LabelAt(e.ActorName,622,y+44,22,ink,430,false,true);
+        LabelAt("›  "+category,622,y+65,16,gold);
+        if(opened)for(int i=0;i<options.Length;i++)
+        {
+            float top=y+75+i*30;bool selected=i==choice;
+            DrawRect(new Rect2(621,top,430,27),selected?new Color("53364a"):new Color("21192c"));
+            if(selected)DrawRect(new Rect2(621,top,430,27),red,false,1);
+            string cooldown=e.OptionCooldowns?.GetValueOrDefault(options[i]) is {} cd?$"   {cd.Remaining}/{cd.Total} t.":"";
+            LabelAt((selected?(locked?"✓  ":"›  "):"    ")+options[i]+cooldown,628,top+19,16,selected?gold:ink,415);
+        }
+        LabelAt(locked?"Choix confirmé":opened?"Choix du sort…":e.ActorName+" ouvre son menu…",622,794,15,muted,430);
+    }
+    private Texture2D? enemyLabelShade;
     private string[] Report()
     {
         if (panel == "journal") return journal.AsEnumerable().Reverse().ToArray();
         if (panel == "meter") return view.DamageMeter?.Entries.Select(e =>
             $"{e.SourceName}   ·   {e.SkillName}      {e.Normal + e.Critical + e.Periodic} dégâts     {e.Guard} absorbés     {e.CriticalHits} crit.").ToArray() ?? [];
         if (panel != "inspect") return [];
-        var u = roster.Single(u => u.Combatant.Id == inspecting);
-        var c = u.Combatant;
-        var lines = new List<string> { c.DisplayName + "   ·   " + Rank(u.Rank) + "   " + c.Rarity, $"PV {c.CurrentVitality}/{c.MaxVitality}     Garde {c.Guard}     Charge {c.Charge}" };
-        lines.AddRange(c.StatusEffects.Select(e => $"{e.DisplayName}   ×{e.Stacks}   {e.TicksRemaining}"));
-        if (u.CanInspect || view.Allies.Contains(u) || (spatial == null && !IsClearing && c.EnemyTalents != null))
+        return []; // The dossier is its own native sidebar, not a report.
+    }
+    private static string? RankGroundModule(TacticalCombatEventDto? e)=>e?.SkillKey switch
+    {
+        "skill.hall.sentinel.seal"=>"fault","skill.hall.sentinel.gate"=>"gatefault",
+        "skill.hall.sentinel.seal.release" or "skill.hall.sentinel.gate.release"=>"quake",_=>null
+    };
+    private (Vector2 Foot,float Height)? RankAnchor(string rank)
+    {
+        var number=rank switch {"front"=>0,"middle"=>1,"back"=>2,_=>-1};
+        if(number<0)return null;
+        var members=seats.Where(s=>s.Ally&&!s.Dead&&s.Rank==number).ToArray();
+        if(members.Length>0)return (members.Aggregate(Vector2.Zero,(p,s)=>p+frames[s.Id].Foot)/members.Length,
+            members.Average(s=>frames[s.Id].Bounds.Size.Y));
+        // A ground attack still has a destination if a rank is completely empty.
+        // Project a visual-only replacement of a real seat with the same camera, without adding a combatant.
+        var reference=seats.FirstOrDefault(s=>s.Ally);
+        if(reference==null)return null;
+        var layout=seats.Select(s=>s.Id==reference.Id?s with {Rank=number,Dead=false}:s).ToArray();
+        var f=BattleProjection.Project(layout,Canvas)[reference.Id];
+        return (f.Foot,f.Bounds.Size.Y);
+    }
+    private void DrawRankGround()
+    {
+        var active=phase=="action"?RankGroundModule(cue):null;
+        var activeRanks=active!=null?(cue?.GroundRanks??cue?.SentinelSeal?.Ranks??[]):[];
+        foreach(var seal in replay.Seals)
+            foreach(var rank in seal.Ranks)
+                if((!activeRanks.Contains(rank)||!hit)&&RankAnchor(rank) is {} at)
+                    paint.DrawModule(this,seal.SafeRank!=null?"gatehold":"crack",at.Foot,at.Height,visualClock,reduced,true,Tex);
+        if(active!=null&&elapsed>=contactAt-.06f)
+            foreach(var rank in activeRanks)
+                if(RankAnchor(rank) is {} at)
+                    paint.DrawModule(this,active,at.Foot,at.Height,
+                        Math.Max(0,elapsed-contactAt+.06f),reduced,false,Tex);
+    }
+    private void DrawPersistentFigures()
+    {
+        foreach(var unit in roster.Where(u=>u.Combatant.CurrentVitality>0))
         {
-            lines.Add($"Attaque {c.AttackPower}    Défense {c.Defense}    Vitesse {c.Speed}    Magie {c.MagicAttack}    Talents {u.TalentPoints}");
-            lines.AddRange(c.Skills.Select(s => $"{s.DisplayName}    {s.ManaCost} PM     {s.ChargeCost} charge    {s.EmotionalRegister}"));
-            if (c.EnemyTalents is { } tree)
-            {
-                lines.Add($"{tree.BranchName}    {tree.BranchRank}/{tree.BranchSize}");
-                foreach (var t in tree.Talents)
-                {
-                    lines.Add(t.Name);
-                    var line = "";
-                    foreach (var word in t.Detail.Split(' '))
-                    {
-                        if ((line + word).Length > 72) { lines.Add(line); line = ""; }
-                        line += word + " ";
-                    }
-                    if (line != "") lines.Add(line);
-                }
-            }
-            lines.AddRange(c.IncomingAffinities.Select(a => $"{a.IncomingRegister}   ×{a.EffectiveMultiplier:0.##}"));
+            if(!frames.TryGetValue(unit.Combatant.Id,out var f))continue;
+            var at=f.Bounds.GetCenter()+Offset(unit.Combatant.Id);
+            var effects=unit.Combatant.StatusEffects;
+            if(effects.Any(e=>e.Key=="talent.porteur.frenesie"))
+                paint.DrawModule(this,"heat",at,f.Bounds.Size.Y,visualClock,reduced,true,Tex);
+            if(effects.Any(e=>e.Key=="mina.miniature"))
+                paint.DrawModule(this,"tiny",at-new Vector2(0,f.Bounds.Size.Y*.22f),f.Bounds.Size.Y,visualClock,reduced,true,Tex);
+            if(effects.Any(e=>e.Key=="mina.world.stop"&&e.Kind=="Stun"))
+                paint.DrawModule(this,"freeze",at,f.Bounds.Size.Y,visualClock,true,false,Tex);
         }
-        else lines.Add("Une analyse est nécessaire pour en apprendre davantage.");
-        return lines.ToArray();
+    }
+    private Texture2D? stageShade;
+    private void DrawBattleBackdrop()
+    {
+        var texture=Tex(backdrop);
+        if(backdrop=="battle-stage/hall-vitraux.webp")
+        {
+            // Historical HallCombatBackdrop: 114% height, anchored to the floor, no distortion.
+            var size=texture.GetSize()*(Canvas.Y*1.14f/texture.GetHeight());
+            DrawTextureRect(texture,new Rect2((Canvas.X-size.X)/2,Canvas.Y-size.Y,size.X,size.Y),false,
+                replay.Sconces?new Color(.72f,.72f,.72f):Colors.White);
+            if(stageShade==null)
+            {
+                var shade=Image.CreateEmpty(64,64,false,Image.Format.Rgba8);
+                for(int y=0;y<64;y++)for(int x=0;x<64;x++)
+                {
+                    float t=y/63f,v=x/63f;
+                    float a=t<.4f?.8f*(1-t/.4f):t>.75f?.55f*(t-.75f)/.25f:.06f;
+                    float b=.45f*Mathf.Max(0,1-Math.Min(v,1-v)/.22f);
+                    shade.SetPixel(x,y,new Color(.025f,.02f,.06f,1-(1-a)*(1-b)));
+                }
+                stageShade=ImageTexture.CreateFromImage(shade);
+            }
+            DrawTextureRect(stageShade,new Rect2(Vector2.Zero,Canvas),false);
+        }
+        else if(backdrop=="battle-stage/palier-archives.webp")
+        {
+            // Historical V2 archives use object-fit:contain; never stretch the perspective.
+            var scale=Math.Min(Canvas.X/texture.GetWidth(),Canvas.Y/texture.GetHeight());
+            var size=texture.GetSize()*scale;DrawRect(new Rect2(Vector2.Zero,Canvas),new Color(.025f,.025f,.06f));
+            DrawTextureRect(texture,new Rect2((Canvas-size)/2,size),false);
+        }
+        else DrawTextureRect(texture,new Rect2(Vector2.Zero,Canvas),false);
     }
     public override void _Draw()
     {
         if (view == null || smoke) return;
-        if (!IsClearing) DrawTextureRect(Tex(backdrop), new(Vector2.Zero, Canvas), false);
-        Figures();
+        if(AtlasOpen){DrawEnemyAtlas();return;}
+        if (!IsClearing) DrawBattleBackdrop();
+        DrawRankGround();Figures();DrawPersistentFigures();
+        if(DrawScriptedDialogue()||DrawReward()||DrawTutorialGuard())return;
         if (phase is "opening" or "turn" or "verdict")
         {
             DrawRect(new(Vector2.Zero, Canvas), new(0.03f, .02f, .08f, .55f));
@@ -325,25 +562,26 @@ public partial class SideBattle
             else if (phase == "turn")
             {
                 float slide = reduced ? 0 : 80 * (1 - Mathf.SmoothStep(0, .27f, elapsed));
-                FadeBand(380, 180); Portrait(cue!.ActorId, new(560 - slide, 396, 145, 145));
-                LabelAt(cue.ActorName, 744 + slide, 451, 24, gold);
+                FadeBand(380, 180); Portrait(cue!.ActorId, new(440 - slide, 267, 300, 410), full:true);
+                LabelAt(view.Allies.Any(u=>u.Combatant.Id==cue.ActorId)?cue.ActorName:"Adversaire", 744 + slide, 451, 24, gold);
                 LabelAt(view.Allies.Any(u => u.Combatant.Id == cue.ActorId) ? "À toi de jouer" : "Tour de " + cue.ActorName, 744 + slide, 512, 48, ink, -1, false, true);
             }
             else
             {
                 FadeBand(302, 350); Center("◇", 370, 42, gold, false); Center("FIN DU COMBAT", 418, 18, gold, false);
-                Center(view.Status switch { "Completed" => "Victoire", "Escaped" => "Fuite réussie", _ => "Défaite" }, 512, 89);
+                Center(ScriptedVerdict(view.Status), 512, 89);
             }
         }
         else Hud();
-        if (panel is "journal" or "meter" or "inspect" or "menu")
+        if(panel=="inspect"&&profileLesson>=0)DrawProfileLesson();
+        if (panel is "journal" or "meter" or "menu")
         {
             DrawRect(new(Vector2.Zero, Canvas), new(.04f, .02f, .08f, .77f));
             Box(405, 182, 862, 570);
             Center(panel switch { "journal" => "Journal de combat", "meter" => "Bilan des dégâts", "inspect" => "Dossier", _ => "Combat" }, 252, 44, gold);
             var lines = Report();
             int j = 0;
-            foreach (var line in lines.Skip(page * 10).Take(10)) LabelAt(line, 448, 307 + j++ * 35, 18, ink, 775);
+            foreach (var line in lines.Skip(page * 10).Take(10))LabelAt(line,448,307+j++*35,18,ink,775);
             if (lines.Length == 0 && panel != "menu") Center("Aucune donnée pour ce tour", 415, 26);
         }
     }

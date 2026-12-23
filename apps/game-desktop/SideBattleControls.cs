@@ -10,6 +10,8 @@ public partial class SideBattle
     private readonly List<Button> buttons = [];
     private int page;
     private string heading = "";
+    private Rect2 dock;
+    private readonly Dictionary<Key,Button> shortcuts=[];
     private void Pick(Order order, IEnumerable<Guid> targets, IReadOnlyCollection<TacticalTargetPreviewDto>? preview, string title)
     {
         if (!targets.Any()) return;
@@ -62,13 +64,14 @@ public partial class SideBattle
     private void Controls()
     {
         foreach (var b in buttons) { b.Hide(); b.QueueFree(); }
-        buttons.Clear();
+        buttons.Clear();shortcuts.Clear();dock=default;
+        if(DossierControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
         if (phase is "opening" or "turn") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
-        if (phase == "action") return;
-        if (panel is "journal" or "meter" or "inspect" or "menu")
+        if (phase is "action" or "enemy-choice") return;
+        if (panel is "journal" or "meter" or "menu")
         {
             Btn("Retour", () => Browse(""), 1080, 675, 150);
-            if (panel == "menu" && spatial == null)
+            if (panel == "menu" && bound == null)
             {
                 Btn("Recommencer", () => Reset(preset), 675, 416, 322);
                 Btn("Retour au titre", Finish, 675, 480, 322);
@@ -96,13 +99,15 @@ public partial class SideBattle
             Btn("Bilan des dégâts", () => Browse("meter"), 618, 566, 205);
             Btn("Continuer   →", Finish, 840, 566, 205); return;
         }
-        Btn(spatial == null ? "Menu" : "Journal", () => Browse(spatial == null ? "menu" : "journal"), 1518, 37, 120);
-        Btn("Dégâts", () => Browse("meter"), 1340, 708, 130);
-        Btn("Journal", () => Browse("journal"), 1482, 708, 150);
+        Btn("Menu  ▾", () => Browse(bound == null ? "menu" : "journal"), 1518, 37, 120);
+        Btn("Compteur de dégâts", () => Browse("meter"), 1280, 699, 364);
+        Btn($"Journal de combat    {journal.Count} entrées ▴", () => Browse("journal"), 1280, 755, 364);
         if (Active is not { } a) return;
         var id = a.Combatant.Id;
         var options = new List<(string Label, Action Act, string? Reason)>();
         void Add(string text, Action act, string? reason = null) => options.Add((text, act, reason));
+        string? LessonLock(string key) => TutorialAction is { } required && required != key
+            ? "Disponible après cette étape du tutoriel." : null;
         void Cast(CombatantSkillRuntimeDto skill, string? register = null)
         {
             var order = new Order(skill.Key, id, Register: register);
@@ -114,14 +119,6 @@ public partial class SideBattle
         {
             case "target":
                 heading = hint + "   ·   Choisis une cible";
-                foreach (var t in selection!.Targets)
-                {
-                    var p = selection.Previews?.FirstOrDefault(v => v.TargetId == t);
-                    var name = roster.First(u => u.Combatant.Id == t).Combatant.DisplayName;
-                    var preview = p == null ? "" : $"  ·  {p.Amount} PV";
-                    var warning = p?.RedirectedToName is { } redirect ? "Vers " + redirect : preview;
-                    Add(name + warning, () => Choose(t));
-                }
                 break;
             case "confirm": heading = hint; Add("Confirmer", () => Submit(selection!.Order)); break;
             case "register":
@@ -156,7 +153,7 @@ public partial class SideBattle
                     {
                         if (s.RegisterChoices?.Count > 0) { panel = "register"; page = 0; hint = s.Key; Controls(); }
                         else Cast(s);
-                    }, s.UnavailableReason ?? (cd > 0 ? "Recharge" : s.LegalTargetIds?.Count > 0 ? null : "Aucune cible"));
+                    }, LessonLock(s.Key) ?? s.UnavailableReason ?? (cd > 0 ? "Recharge" : s.LegalTargetIds?.Count > 0 ? null : "Aucune cible"));
                 }
                 if (spatial == null && view.CounterGuard is { } c && c.PorteurId == id)
                     Add("Contre-garde", () =>
@@ -164,48 +161,67 @@ public partial class SideBattle
                         if (c.MobileRanks?.Count > 0) Browse("mobile");
                         else if (c.DesignationTargets?.Count > 0) Pick(new("counter", id), c.DesignationTargets, null, "Protection");
                         else Submit(new("counter", id));
-                    }, c.Available ? null : c.UnavailableReason ?? "Indisponible");
+                    }, LessonLock("counter") ?? (c.Available ? null : c.UnavailableReason ?? "Indisponible"));
                 heading = options.Count == 0 ? "Aucune technique apprise" : "Techniques";
                 break;
             default:
-                Add("Attaque", Attack, a.BasicAttack?.LegalTargetIds.Count > 0 ? null : "Hors de portée");
-                Add("Garde", () => Submit(new(TacticalBasicGuard.Key, id, id)), a.BasicGuard?.UnavailableReason);
-                Add("Techniques  ›", () => Browse("skills"));
-                Add("Objets  ›", () => Browse("items"));
-                Add("Se déplacer", () => Browse("move"), a.LegalMoveRanks?.Count > 0 ? null : "Aucun rang");
-                if (view.CanFlee) Add("Fuir", () => Submit(new("flee", id)));
-                Add("Attendre", () => Submit(new("pass", id)));
+                Add("Attaque", Attack, LessonLock(TacticalBasicAttack.Key) ?? (a.BasicAttack?.LegalTargetIds.Count > 0 ? null : "Hors de portée"));
+                Add("Techniques  ›", () => Browse("skills"), LessonLock(PorteurInnate.Key));
+                Add("Objets  ›", () => Browse("items"), LessonLock("item"));
+                Add("Se déplacer", () => Browse("move"), LessonLock("move") ?? (a.LegalMoveRanks?.Count > 0 ? null : "Aucun rang"));
+                if (view.CanFlee) Add("Fuir", () => Submit(new("flee", id)), LessonLock("flee"));
+                Add("Attendre", () => Submit(new("pass", id)), LessonLock("pass"));
                 break;
         }
-        if (panel != "")
+        if(panel=="target")
         {
-            if (options.Count > 3)
-            {
-                var total = options.Count;
-                options = options.Skip(page * 3).Take(3).ToList();
-                Add("Suite", () => { page = (page + 1) % ((total + 2) / 3); Controls(); });
-            }
-            Add("Retour", () => Browse(""));
+            dock=new Rect2(610,750,452,54);
+            Btn("Annuler  Échap",()=>Browse(""),930,754,127);return;
         }
-        var width = Math.Min(245, 810f / options.Count);
-        for (int i = 0; i < options.Count; i++)
+        bool mainPanel=panel is "" or "inspect";
+        if(!mainPanel)
         {
-            var o = options[i];
-            var b = Btn(o.Label, o.Act, 836 - width * options.Count / 2 + i * width + 2, 739, width - 4, o.Reason);
-            if (panel == "skills" && o.Reason == null)
-                foreach (var s in a.Combatant.Skills.Where(s => o.Label.StartsWith(s.DisplayName)))
-                    b.TooltipText = view.SkillDescriptions?.GetValueOrDefault(s.Key) ?? s.DisplayName;
+            if(options.Count>6)
+            {
+                var total=options.Count;options=options.Skip(page*6).Take(6).ToList();
+                Add("Suite",()=>{page=(page+1)%((total+5)/6);Controls();});
+            }
+            Add("‹ Actions",()=>Browse(""));
+        }
+        var width=Math.Clamp(700f/Math.Max(options.Count,1),104,235);
+        float totalWidth=width*options.Count+14;
+        dock=new Rect2(836-totalWidth/2,mainPanel?747:722,totalWidth,mainPanel?57:82);
+        for(int i=0;i<options.Count;i++)
+        {
+            var o=options[i];var b=Btn(o.Label,o.Act,dock.Position.X+7+i*width,dock.End.Y-50,width-5,o.Reason);
+            if(mainPanel)
+            {
+                var key=o.Label switch {"Attaque"=>Key.A,"Techniques  ›"=>Key.T,"Objets  ›"=>Key.O,"Se déplacer"=>Key.D,"Attendre"=>Key.P,_=>Key.None};
+                if(key!=Key.None)shortcuts[key]=b;
+            }
+            if(panel=="skills")
+                foreach(var skill in a.Combatant.Skills.Where(v=>o.Label.StartsWith(v.DisplayName)))
+                {
+                    if(o.Reason==null)b.TooltipText=view.SkillDescriptions?.GetValueOrDefault(skill.Key)??skill.DisplayName;
+                    Color tint=new(skill.EmotionalRegister?.ToLowerInvariant() switch
+                    {"effroi"=>"ff9c9b","deni"=>"f6cf79","melancolie"=>"8ed0ff","rupture"=>"ffad85","memoire"=>"f7d999","folie"=>"ff9cdf",_=>"d4d2e8"});
+                    b.AddThemeColorOverride("font_color",tint);
+                    var style=new StyleBoxFlat{BgColor=new Color("21192c").Lerp(tint,.13f),BorderColor=tint};
+                    style.SetBorderWidthAll(1);style.BorderWidthLeft=2;style.SetCornerRadiusAll(3);
+                    b.AddThemeStyleboxOverride("normal",style);
+                }
         }
     }
     public override void _UnhandledInput(InputEvent e)
     {
-        if (busy || phase == "action") return;
+        if(ScriptedInput(e)||panel=="reward"||EnemyAtlasInput(e)||TutorialInput(e))return;
+        if (busy || phase is "action" or "enemy-choice") return;
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
             if (k.Keycode == Key.Escape)
             {
                 if (duration > 0) Next();
-                else Browse(panel == "" && !Ended ? (spatial == null ? "menu" : "journal") : "");
+                else Browse(panel == "" && !Ended ? (bound == null ? "menu" : "journal") : "");
                 return;
             }
             if (duration > 0 || Ended) return;
@@ -215,17 +231,24 @@ public partial class SideBattle
                 if (i < selection!.Targets.Length) Choose(selection.Targets[i]);
             }
             if (panel != "") return;
-            var index = k.Keycode switch { Key.A => 0, Key.G => 1, Key.T => 2, Key.O => 3, Key.D => 4, Key.P => buttons.Count - 4, _ => -1 };
-            if (index >= 0 && index + 3 < buttons.Count && !buttons[index + 3].Disabled) buttons[index + 3].EmitSignal(Button.SignalName.Pressed);
+            if(shortcuts.TryGetValue(k.Keycode,out var button)&&!button.Disabled)button.EmitSignal(Button.SignalName.Pressed);
         }
         if (e is InputEventMouseButton { Pressed: true } m && phase == "ready")
         {
             if (m.ButtonIndex == MouseButton.Right) { Browse(""); return; }
-            if (m.ButtonIndex != MouseButton.Left || panel is not ("" or "target")) return;
-            var id = frames.LastOrDefault(x => x.Value.Bounds.HasPoint(GetLocalMousePosition())).Key;
+            if (m.ButtonIndex != MouseButton.Left || panel is not ("" or "target" or "inspect")) return;
+            var id=UnitAt(GetLocalMousePosition());
             if (id == Guid.Empty) return;
             if (selection != null) Choose(id);
-            else { inspecting = id; Browse("inspect"); }
+            else if(TutorialAction==ClearingEncounter.InspectAction)OpenTutorialProfile(id);
+            else
+            {
+                var unit=roster.Single(u=>u.Combatant.Id==id);
+                if(unit.Combatant.Side=="Enemy"&&!unit.CanInspect&&!(stage==BattleStage.Training&&unit.Combatant.EnemyTalents!=null))
+                {hint="Une analyse est nécessaire.";Controls();return;}
+                if(panel=="inspect"&&inspecting==id){Browse("");return;}
+                inspecting=id;Browse("inspect");
+            }
         }
     }
 }

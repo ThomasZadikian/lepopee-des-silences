@@ -101,7 +101,11 @@ public static class ThomasTalents
 
     public static bool GrantsSharedWeakness(int magnitude) => HasAnalysisEffect(magnitude, 2);
 
-    public static void MarkAnalyzed(TacticalCombat battle, Combatant actor, Combatant target, CombatantSkill skill)
+    public static void MarkAnalyzed(TacticalCombat battle, Combatant actor, Combatant target, CombatantSkill skill) =>
+        MarkAnalyzed(battle,actor,target,skill.DisplayName);
+
+    // Scripted reveals use the same analysis state, without pretending a technique was cast.
+    public static void MarkAnalyzed(TacticalCombat battle, Combatant actor, Combatant target, string sourceActionName)
     {
         var effects = MixedAnalysisMask;
         for (var rank = 1; rank <= 3; rank++)
@@ -109,7 +113,7 @@ public static class ThomasTalents
                 effects |= 1 << (rank - 1);
         target.ReplaceStatusEffect(CombatStatusEffect.Create(Analyzed, "Analysé", StatusEffectKind.StatModifier,
             battle.StatusClockFor(target.Id.Value), durationTicks: 1, magnitude: effects, isPermanent: true,
-            sourceCombatantId: actor.Id.Value, sourceActionName: skill.DisplayName, sourceCasterName: actor.DisplayName));
+            sourceCombatantId: actor.Id.Value, sourceActionName: sourceActionName, sourceCasterName: actor.DisplayName));
     }
 
     public static void Bind(TacticalCombat battle, Combatant actor, Combatant partner, CombatantSkill skill)

@@ -15,7 +15,7 @@ Depuis `apps/game-desktop`, après import des ressources et compilation avec God
 
 ## Combat de la clairière
 
-Le fondu suivant le bond charge `ClearingEncounter.tscn`, une instance de `SideBattle.tscn` configurée pour la clairière. Le raccourci direct charge la même ressource. La scène conserve les rangs, les commandes, les cibles, le journal et les ancrages communs. Les sélecteurs de scénarios de test restent dans l’entraînement.
+Le fondu suivant le bond passe par `BattleScreen.OpenPreview` et charge directement l’unique scène `SideBattle.tscn`, configurée pour la clairière. Le raccourci direct passe par le même point d’entrée. L’ancienne scène intermédiaire `ClearingEncounter.tscn` a été retirée. La scène conserve les rangs, les commandes, les cibles, le journal et les ancrages communs. Les sélecteurs de scénarios de test restent dans l’entraînement.
 
 - A ouvre le ciblage. Cliquer sur le loup ou appuyer sur 1 pour confirmer. Échap annule le ciblage ou ouvre le menu. G active la garde, P passe le tour. Les boutons de rang suivent les déplacements légaux du moteur.
 - `ClearingEncounter.Start` associe la fiche de départ de Player au loup provisoire (46 PV, affinités neutres). `TacticalCombatFactory.CreateFromRoster` déploie les combattants. Le modèle commun utilise le combat actif de la traversée. Les événements du moteur alimentent la présentation.

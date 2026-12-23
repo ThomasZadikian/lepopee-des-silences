@@ -30,7 +30,7 @@ public sealed class ChangeRunTalentsTests
     }
 
     [Fact]
-    public async Task PorteurTalentProjectionKeepsExistingKeysAndPublishesUpdatedGuardRules()
+    public async Task PorteurTalentProjectionKeepsExistingBranchKeysAndPublishesPerceNuit()
     {
         var (run, hero, _, _) = FreshParty();
         var handler = new ChangeRunTalentsCommandHandler(Repo(run).Object);
@@ -42,8 +42,8 @@ public sealed class ChangeRunTalentsTests
         member.TalentKeys.Should().Equal(selectedKeys);
         member.TalentTree.Should().NotBeNull();
         var tree = member.TalentTree!;
-        tree.Innate.Key.Should().Be(TacticalCombat.CounterGuardSkillKey);
-        tree.Innate.Description.Should().Contain("physique ou magique").And.Contain("Élan de garde");
+        tree.Innate.Key.Should().Be(PorteurInnate.Key);
+        tree.Innate.Description.Should().Contain("dégâts magiques").And.Contain("50 %");
         tree.Branches.Select(branch => branch.Name).Should().Equal("Effroi", "Rupture", "Déni");
         var rupture = tree.Branches.Single(branch => branch.Name == "Rupture").Talents;
         rupture[0].Key.Should().Be(selectedKeys[0]);
@@ -267,14 +267,10 @@ public sealed class ChangeRunTalentsTests
             .Should().ContainSingle(skill => skill.Key == ThomasTalents.Analyst);
         var combatPorteur = dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.player.self");
         combatPorteur.Level.Should().Be(1);
-        // Contre-garde is a dedicated action, not part of the list of combat skills.
-        dto.CounterGuard.Should().NotBeNull();
-        dto.CounterGuard!.PorteurId.Should().Be(combatPorteur.Combatant.Id);
-        for (var turn = 0; turn < dto.Allies.Count + dto.Enemies.Count && battle.ActiveCombatantId != combatPorteur.Combatant.Id; turn++)
-            battle.AdvanceToNextCombatant();
-        TacticalCombatRuntimeDto.FromDomain(battle).CounterGuard!.Available.Should().BeTrue();
-        battle.ArmCounterGuard(combatPorteur.Combatant.Id);
-        TacticalCombatRuntimeDto.FromDomain(battle).CounterGuard!.Active.Should().BeTrue();
+        dto.CounterGuard.Should().BeNull();
+        combatPorteur.Combatant.Skills.Should().ContainSingle(skill => skill.Key == PorteurInnate.Key)
+            .Which.Category.Should().Be("Magic");
+        battle.CounterGuardUnavailableReason(combatPorteur.Combatant.Id).Should().NotBeNull();
         dto.Allies.SelectMany(member => member.Combatant.Skills)
             .Should().NotContain(skill => skill.Key == "skill.retired.test");
         dto.Allies.Concat(dto.Enemies).Should().OnlyContain(member =>

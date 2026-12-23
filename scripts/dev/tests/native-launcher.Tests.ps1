@@ -53,8 +53,9 @@ Describe 'Native launcher and verification scripts' {
             '--prologue-smoke' = @('CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK')
             '--desktop-flow-smoke' = @('CAMP_SMOKE_OK', 'TEMPLE_SMOKE_OK', 'DESKTOP_FLOW_OK')
             '--palace-smoke' = @('PALACE_GEOMETRY_OK')
-            '--clearing-intro-smoke' = @('CLEARING_INTRO_SMOKE_OK', 'CLEARING_DUEL_OK scene=SideBattle', 'CLEARING_RETURN_OK')
-            '--training-smoke' = @('SIDE_BATTLE_PROJECTION_OK','SIDE_BATTLE_RETRY_OK','INFINITE_WAY_TRAINING_SMOKE_OK')
+            '--clearing-intro-smoke' = @('CLEARING_INTRO_SMOKE_OK','SIDE_BATTLE_REPLAY_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','CLEARING_DUEL_OK scene=SideBattle','CLEARING_RETURN_OK')
+            '--native-campaign-smoke' = @('NATIVE_CAMPAIGN_SMOKE_OK','NATIVE_CAMPAIGN_UI_OK')
+            '--training-smoke' = @('SIDE_BATTLE_PROJECTION_OK','SIDE_BATTLE_REPLAY_OK','SIDE_BATTLE_TIMING_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','SIDE_BATTLE_ATLAS_OK','HIMLIT_SCRIPT_REPLAY_OK','HIMLIT_DIALOGUE_GATE_OK','SIDE_BATTLE_RETRY_OK','INFINITE_WAY_TRAINING_SMOKE_OK')
         }
         $markers[$mode] | Where-Object { $_ -ne $state.MissingMarker } | Set-Content -LiteralPath $log
         return
@@ -203,10 +204,10 @@ Describe 'Native launcher and verification scripts' {
         It 'runs all native smoke scenarios, in order, and does not export by default' {
             & $verifyNative -Godot $godotFixture
             $commands = $global:IwNativeLauncherTest.Commands
-            $commands.Count | Should -Be 9
+            $commands.Count | Should -Be 10
             ($commands[0] -join '|') | Should -Be "--headless|--editor|--import|--path|$project"
             ($commands[1] -join '|') | Should -Be 'dotnet|build|InfiniteWay.csproj|-m:1'
-            ($commands[2..8].ForEach({ $_[-1] }) -join '|') | Should -Be '--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--palace-smoke|--clearing-intro-smoke|--training-smoke'
+            ($commands[2..9].ForEach({ $_[-1] }) -join '|') | Should -Be '--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--palace-smoke|--clearing-intro-smoke|--training-smoke|--native-campaign-smoke'
             (Get-Location).Path | Should -Be $previousLocation
         }
 
@@ -234,9 +235,28 @@ Describe 'Native launcher and verification scripts' {
             $global:IwNativeLauncherTest.Commands.Count | Should -Be 3
         }
 
+        It 'rejects a build without the unique-combat confirmation' {
+            $global:IwNativeLauncherTest.MissingMarker = 'SINGLE_BATTLE_SYSTEM_OK'
+            { & $verifyNative -Godot $godotFixture } | Should -Throw "*clearing-intro-smoke did not produce 'SINGLE_BATTLE_SYSTEM_OK'*"
+        }
+
+        It 'ships exactly one SideBattle scene and no redundant clearing combat scene' {
+            $scenes = Get-ChildItem -LiteralPath $project -Filter '*.tscn' -File | Where-Object {
+                Select-String -LiteralPath $_.FullName -Pattern 'res://(SideBattle\.cs|SideBattle\.tscn)' -Quiet
+            }
+            @($scenes).Count | Should -Be 1
+            $scenes.Name | Should -Be 'SideBattle.tscn'
+            (Join-Path $project 'ClearingEncounter.tscn') | Should -Not -Exist
+        }
+
         It 'requires the clearing encounter to finish after the cinematic signal' {
             $global:IwNativeLauncherTest.MissingMarker = 'CLEARING_DUEL_OK scene=SideBattle'
             { & $verifyNative -Godot $godotFixture } | Should -Throw "*clearing-intro-smoke did not produce 'CLEARING_DUEL_OK scene=SideBattle'*"
+        }
+
+        It 'requires the campaign reward to be selected through the native interface' {
+            $global:IwNativeLauncherTest.MissingMarker = 'NATIVE_CAMPAIGN_UI_OK'
+            { & $verifyNative -Godot $godotFixture } | Should -Throw "*native-campaign-smoke did not produce 'NATIVE_CAMPAIGN_UI_OK'*"
         }
 
         It 'accepts a complete Windows export using the Windows Desktop preset' {

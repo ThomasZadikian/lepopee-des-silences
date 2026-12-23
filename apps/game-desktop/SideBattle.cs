@@ -1,6 +1,7 @@
 using Godot;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Domain.Common;
 using Unit = Leds.GameEngine.Application.Combats.Dtos.TacticalCombatantRuntimeDto;
@@ -8,18 +9,36 @@ using Order = SideBattleSession.Order;
 
 public partial class SideBattle : Control
 {
-    [Export] public bool IsClearing { get; set; }
+    private BattleStage stage;
+    private bool configured;
+    internal bool IsClearing=>stage==BattleStage.Clearing;
     [Signal] public delegate void FinishedEventHandler(string result);
     private IBattleSession session = null!;
     private SpatialBattleSession? spatial;
+    private IBattleSession? bound;
+    private BattleReplay replay=null!;
+    private Dictionary<Guid,BattleProjection.Frame>? movement;
+    private bool finished;
     private string backdrop = "training/island-stage.svg";
     private string roomName = "Île · Atelier de combat";
 
-    internal void Bind(SpatialBattleSession battle, string title, bool landing)
+    private Leds.GameEngine.Domain.Runs.RunItem? collectedHerb;
+    internal void Configure(BattleStage context,IBattleSession? battle,string? title,Leds.GameEngine.Domain.Runs.RunItem? herb=null)
     {
-        if (IsInsideTree() || IsClearing) throw new InvalidOperationException("Configurer le combat avant son entrée en scène.");
-        spatial = battle; roomName = title;
-        backdrop = landing ? "palace/palier-painted.webp" : "palace/hall-painted.webp";
+        if(IsInsideTree()||configured)throw new InvalidOperationException("Configurer le combat avant son entrée en scène, une seule fois.");
+        if(battle==null&&context is not (BattleStage.Training or BattleStage.Clearing))
+            throw new InvalidOperationException("Une salle de campagne exige son combat persistant.");
+        if(battle!=null&&context==BattleStage.Training)
+            throw new InvalidOperationException("Un combat de campagne ne peut pas être remplacé par l'atelier.");
+        stage=context;configured=true;bound=battle;spatial=battle as SpatialBattleSession;
+        collectedHerb=herb;
+        roomName=title??(IsClearing?"La Clairière":"Île · Atelier de combat");
+        backdrop=context switch
+        {
+            BattleStage.Hall=>"battle-stage/hall-vitraux.webp",
+            BattleStage.Palier=>"battle-stage/palier-archives.webp",
+            _=>"training/island-stage.svg"
+        };
     }
     private TacticalCombatRuntimeDto view = null!;
     private Unit[] roster = [];
@@ -29,16 +48,21 @@ public partial class SideBattle : Control
     private readonly Queue<TacticalCombatEventDto> queue = new();
     private readonly List<string> journal = [];
     private readonly Dictionary<Guid, int> life = [];
+    private readonly Dictionary<Guid,float> hitAt=[];
     private MapAtmosphere? air;
     private MapAtmosphere.Body[] bodies = [];
     private readonly BattlePaint paint = new();
     private TacticalCombatEventDto? cue;
-    private float elapsed, duration, autoWait;
+    private float elapsed, duration, autoWait, contactAt, visualClock;
+    private int flurryStrike;
+    private (Guid Request,Order Order)? pendingOrder;
     private string preset = "", phase = "", panel = "", hint = "";
     private bool automatic, reduced, busy, smoke, hit;
     private Guid inspecting;
     private (Guid Battle, int Round, Guid Actor) announced;
     private Unit? Active => roster.FirstOrDefault(u => u.Combatant.Id == view.ActiveCombatantId);
+    private string? TutorialAction => IsClearing && !Ended ?
+        ClearingEncounter.RequiredAction(view.RoundNumber) ?? (view.RoundNumber==4 && !inspectionLessonComplete ? ClearingEncounter.InspectAction : null) : null;
     private bool Ended => view.Status != "Active";
     private Vector2 Canvas => new(1672, 941);
     private Texture2D Tex(string file)
@@ -59,6 +83,7 @@ public partial class SideBattle : Control
     {
         try
         {
+            if(!configured)throw new InvalidOperationException("La scène de combat doit être créée par BattleScreen.");
             var args = OS.GetCmdlineUserArgs();
             reduced = args.Contains("--reduced-motion");
             smoke = args.Contains("--clearing-intro-smoke") || args.Contains("--training-smoke");
@@ -73,7 +98,15 @@ public partial class SideBattle : Control
                 air = new MapAtmosphere(this, [new(new(970, 544), new(460, 74), -.31f, new Color(1, .7f, .36f, .09f))],
                     [new(new(1510, 98), new(420, 60), -.54f, new Color(1, .69f, .32f, .11f))], 12, -120, -50, 20, reduced);
             }
-            else Tex(backdrop);
+            else
+            {
+                Tex(backdrop);
+                // Retain original painted background; only ambient illumination is animated.
+                if(bound!=null)air=new MapAtmosphere(this,
+                    [new(new(720,460),new(390,85),-.28f,new Color(1,.70f,.36f,.025f)),
+                    new(new(1240,520),new(320,70),.15f,new Color(.5f,.47f,1,.025f))],
+                    [],15,1,2,20,reduced);
+            }
             paint.Load();
             Reset(IsClearing ? ClearingEncounter.Key : args.FirstOrDefault(v => v.StartsWith("--battle-preset="))?.Split('=')[1] ?? "melee");
             if (smoke) Verify();
@@ -84,13 +117,23 @@ public partial class SideBattle : Control
     private void Reset(string key)
     {
         preset = key;
-        session = (IBattleSession?)spatial ?? SideBattleSession.Start(key);
-        queue.Clear(); journal.Clear(); life.Clear();
+        if(!IsClearing&&bound==null)
+        {
+            backdrop=key==BattleCharsetReference.Key?"battle-stage/hall-vitraux.webp":"training/island-stage.svg";
+            roomName=key==BattleCharsetReference.Key?"Hall · comparaison des charsets":"Île · Atelier de combat";
+            Tex(backdrop);
+        }
+        session = bound ?? SideBattleSession.Start(key,collectedHerb);
+        if(collectedHerb!=null&&!session.View.UsableBattleItems.Any(i=>i.ItemId==collectedHerb.Id.Value&&i.Quantity==1))
+            throw new InvalidOperationException("L’herbe réellement récoltée n’a pas été transférée au combat.");
+        collectedHerb=null;ResetTutorial();
+        finished=false;movement=null;flurryStrike=0;pendingOrder=null;ResetScriptedReplay();
+        queue.Clear(); journal.Clear(); life.Clear();hitAt.Clear();
         cue = null; panel = hint = ""; selection = null; page = 0;
         Sync();
-        // Opening AI activations have already been committed. Rewind only their displayed damage.
-        foreach (var e in session.Opening.Reverse())
-            foreach (var h in e.Impacts) if (life.ContainsKey(h.CombatantId)) life[h.CombatantId] += h.VitalityDelta;
+        // Opening AI activations have already been committed. Reconstruct the visual start
+        // without changing the engine or replaying an action in the session.
+        replay=BattleReplay.Open(view,session.Opening);RebuildPresentation();
         Enqueue(session.Opening);
         var extra = seats.Any(s => s.Figure == "tome-ouvert") ? 1.2f : seats.Any(s => s.Boss) ? 2.7f :
             view.Enemies.Max(e => e.Combatant.Rarity?.ToLowerInvariant() switch
@@ -99,18 +142,27 @@ public partial class SideBattle : Control
     }
     private void Sync()
     {
-        view = session.View;
-        roster = [.. view.Allies, .. view.Enemies];
-        seats = [.. view.Allies.Select(u => BattleProjection.From(u, true)), .. view.Enemies.Select(u => BattleProjection.From(u, false))];
+        view = session.View;SyncReward();
+        replay=BattleReplay.Open(view,[]);RebuildPresentation();
+    }
+    private void RebuildPresentation()
+    {
+        roster=replay.Units.ToArray();
+        seats=roster.Select(u=>BattleProjection.From(u,u.Combatant.Side=="Player")).ToArray();
         frames = BattleProjection.Project(seats, Canvas);
         LayoutLabels();
         bodies = new MapAtmosphere.Body[seats.Length];
-        foreach (var s in seats) Tex(Art(s.Figure));
-        foreach (var u in roster) life[u.Combatant.Id] = u.Combatant.CurrentVitality;
+        foreach(var s in seats)
+        {
+            if(BattleCharsets.Heights.ContainsKey(s.Figure))PixelSheet(s.Figure);
+            else if(s.Figure=="wolf")foreach(var pose in new[]{"stand","growl","crouch","lunge"})WolfPose(pose);
+            else Tex(Art(s.Figure));
+        }
+        life.Clear();foreach (var u in roster) life[u.Combatant.Id] = u.Combatant.CurrentVitality;
     }
     private void Phase(string name, float length)
     {
-        phase = name; elapsed = 0; duration = length; hit = false; autoWait = 1.42f;
+        phase = name; elapsed = 0; duration = length; contactAt=length*.44f; hit = false; autoWait = 1.42f;
         Controls(); QueueRedraw();
     }
     private void Enqueue(IEnumerable<TacticalCombatEventDto> events)
@@ -119,11 +171,29 @@ public partial class SideBattle : Control
     }
     private void Next()
     {
+        if(phase=="enemy-choice"){StartActionCue();return;}
+        if(phase=="action"&&cue!=null)
+        {
+            Contact();
+            replay.Finish(cue,session.View,queue);
+            RebuildPresentation();movement=null;
+            if(ShowGuardLesson(cue))return;
+        }
+        if(CompleteScriptedCue())return;
         if (queue.TryDequeue(out cue))
         {
             if (cue.Kind == "Turn") { Phase("turn", reduced ? .2f : 2f); return; }
-            paint.Prepare(cue, Tex);
-            Phase("action", reduced ? .38f : cue.Kind == "Move" ? .42f : 1.22f);
+            var changed=seats.Select(s=>BattleReplay.ChangedRank(cue,s.Id) switch {
+                "front"=>s with {Rank=0},"middle"=>s with {Rank=1},"back"=>s with {Rank=2},_=>s}).ToArray();
+            movement=changed.SequenceEqual(seats)?null:BattleProjection.Project(changed,Canvas);
+            if(TryBeginScriptedCue())return;
+            if(cue.Kind!="Tick"&&!cue.Automatic&&cue.SkillKey is not ("action.basic.guard" or "skill.basic.guard")&&
+                seats.Any(x=>x.Id==cue.ActorId&&!x.Ally))
+            {
+                var choice=EnemyChoiceOptions(cue);
+                Phase("enemy-choice",choice.Length>0?.6f+(reduced?1:choice.Length)*.65f+.9f:.9f);
+            }
+            else StartActionCue();
             return;
         }
         Sync();
@@ -136,15 +206,42 @@ public partial class SideBattle : Control
         }
         Phase(Ended ? "verdict" : "ready", 0);
     }
+    private static string[] EnemyChoiceOptions(TacticalCombatEventDto e)
+    {
+        if(e.Kind!="Skill")return [];
+        var name=ActionName(e);
+        return (e.Options??[]).Where(x=>!string.IsNullOrWhiteSpace(x)&&x!=name).Distinct().Take(2).Append(name).ToArray();
+    }
+    private void StartActionCue()
+    {
+        if(cue==null)return;
+        string? beat=null;
+        if(cue.SkillKey=="skill.porteur.rafale")
+        {
+            bool another=queue.TryPeek(out var following)&&following.SkillKey==cue.SkillKey&&following.ActorId==cue.ActorId;
+            beat=flurryStrike==0?"first":another?"middle":"end";
+            flurryStrike=another?flurryStrike+1:0;
+        }
+        else flurryStrike=0;
+        paint.Prepare(cue,Tex,beat);
+        var timing=BattleMotionTiming.For(cue,reduced);
+        float natural=timing.Duration,contact=timing.Contact;
+        Phase("action",reduced?natural:Math.Max(natural,paint.Duration(contact)));
+        contactAt=contact;
+    }
     private void Contact()
     {
         if (hit || cue == null) return;
         hit = true;
+        foreach(var impact in cue.Impacts)
+            if(!impact.Missed&&!impact.Dodged&&(impact.VitalityDelta>0||impact.GuardAbsorbed>0))
+                hitAt[impact.CombatantId]=visualClock;
+        replay.Contact(cue);roster=replay.Units.ToArray();
+        foreach(var u in roster)life[u.Combatant.Id]=u.Combatant.CurrentVitality;
         var action = ActionName(cue);
         if (cue.Impacts.Count == 0) journal.Add($"{cue.ActorName} · {action}");
         foreach (var h in cue.Impacts)
         {
-            if (life.ContainsKey(h.CombatantId)) life[h.CombatantId] = Math.Max(0, life[h.CombatantId] - h.VitalityDelta);
             journal.Add($"{cue.ActorName} · {action}   {Readout(h)}");
         }
     }
@@ -158,10 +255,20 @@ public partial class SideBattle : Control
     private async void Submit(Order order)
     {
         if (busy || phase != "ready" || Ended) return;
+        if (TutorialAction is { } lesson && order.Key != lesson) return;
+        if(pendingOrder is {} pending&&pending.Order!=order){hint="Réessaie la dernière commande en attente.";Controls();return;}
         busy = true;
         try
         {
-            var result = await session.Send(order);
+            TacticalCombatResponse result;
+            if(session is NativeCampaignSession campaign)
+            {
+                var request=pendingOrder??(Guid.NewGuid(),order);
+                pendingOrder=request;
+                result=await campaign.SendAsync(request.Item1,request.Item2);
+            }
+            else result=await session.Send(order);
+            pendingOrder=null;
             if (!IsInsideTree()) return;
             Enqueue(result.Events);
             if (result.Events.Count == 0) journal.Add($"{Active?.Combatant.DisplayName} · Fin du tour");
@@ -169,6 +276,7 @@ public partial class SideBattle : Control
         }
         catch (Exception e) when (e is ConflictException or DomainException)
         {
+            pendingOrder=null;
             if (!IsInsideTree()) return;
             Sync();
             hint = e.Message; panel = ""; selection = null; Phase(Ended ? "verdict" : "ready", 0);
@@ -181,14 +289,34 @@ public partial class SideBattle : Control
     {
         if (smoke || view == null) return;
         var dt = (float)delta;
-        elapsed += dt;
-        if (phase == "action" && elapsed >= duration * .44f) Contact();
+        elapsed += dt;visualClock+=dt;
+        if (phase == "action" && elapsed >= contactAt) Contact();
         if (duration > 0 && elapsed >= duration) Next();
-        if (phase == "ready" && automatic && !busy && (autoWait -= dt) <= 0 && Active is { } actor)
+        TickTutorial(dt);
+        if (phase == "ready" && automatic && !TutorialModal && !busy && (autoWait -= dt) <= 0 && Active is { } actor)
         {
             if (selection != null) { Choose(selection.Targets.First()); }
-            else if (view.RoundNumber == 1 && journal.Count < 2) Submit(new(TacticalBasicGuard.Key, actor.Combatant.Id, actor.Combatant.Id));
-            else if (actor.BasicAttack?.LegalTargetIds.Count > 0) { Attack(); autoWait = .9f; }
+            else if (TutorialAction == PorteurInnate.Key)
+            {
+                if(panel!="skills"){Browse("skills");autoWait=1.6f;return;}
+                var spell=actor.Combatant.Skills.Single(s=>s.Key==PorteurInnate.Key);
+                Pick(new(PorteurInnate.Key,actor.Combatant.Id),spell.LegalTargetIds??[],spell.TargetPreviews,spell.DisplayName);
+                autoWait=2.4f;
+            }
+            else if(TutorialAction=="item")
+            {
+                if(panel!="items"){Browse("items");autoWait=1.6f;}
+                else
+                {
+                    var item=view.UsableBattleItems.Single(i=>i.DefinitionKey==ClearingEncounter.HerbKey);
+                    Pick(new("item",actor.Combatant.Id,Item:item.ItemId),item.LegalTargetIds??[],item.TargetPreviews,item.DisplayName);
+                    autoWait=2.4f;
+                }
+            }
+            else if(TutorialAction==ClearingEncounter.InspectAction)
+                OpenTutorialProfile(view.Enemies.Single().Combatant.Id);
+            else if (!IsClearing && view.RoundNumber == 1 && journal.Count < 2) Submit(new("pass", actor.Combatant.Id));
+            else if (actor.BasicAttack?.LegalTargetIds.Count > 0) { Attack(); autoWait = 2.4f; } // Capture only: allow a whole halo pulse before confirmation.
             else Submit(new("pass", actor.Combatant.Id));
         }
         if (air != null)
@@ -204,7 +332,8 @@ public partial class SideBattle : Control
     }
     private void Finish()
     {
-        if (phase == "verdict") EmitSignal(SignalName.Finished, view.Status);
-        if (spatial == null && IsInsideTree() && GetTree().CurrentScene == this) GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
+        if(finished||OpenReward())return;
+        if (phase == "verdict"){finished=true;EmitSignal(SignalName.Finished, view.Status);}
+        if (bound == null && IsInsideTree() && GetTree().CurrentScene == this) GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
     }
 }

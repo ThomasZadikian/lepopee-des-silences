@@ -4,7 +4,6 @@ public partial class ClearingIntro : Node2D
 {
     // The scenario encounter owns combat rules; this scene only choreographs the introduction.
     [Signal] public delegate void CombatRequestedEventHandler();
-    [Export] public PackedScene? EncounterScene { get; set; }
     enum Beat { FadeIn, OpeningPause, Walk1, Look1, Walk2, LookWest, FirstLine, Walk3, LookCenter,
         Walk4, LookEast, Walk5, MemoryLine, Walk6, Zoom, RevealHerb, Notice, ApproachHerb,
         InspectHerb, Pick, InspectPicked, PickLine, Listening, WolfEnter, Recoil, StandOff, Growl,
@@ -38,6 +37,7 @@ public partial class ClearingIntro : Node2D
     Vector2 heroFoot, wolfFoot, cameraFocus, track;
     int direction;
     bool heroFlip, moving, said, collected, wolfVisible, handoff, auto, smoke;
+    Leds.GameEngine.Domain.Runs.RunItem? pickedHerb;
     float heroLift, wolfLift;
     string speaker="", line="";
     static Texture2D Tex(string name)=>GD.Load<Texture2D>("res://assets/clairiere/"+name+".webp")
@@ -137,8 +137,8 @@ public partial class ClearingIntro : Node2D
     }
     void OpenEncounter()
     {
-        if (EncounterScene is null || GetTree().ChangeSceneToPacked(EncounterScene) != Error.Ok)
-            throw new InvalidOperationException("Impossible de charger le duel de la clairière.");
+        if(pickedHerb==null)throw new InvalidOperationException("L’herbe doit avoir été ramassée avant le combat.");
+        BattleScreen.OpenPreview(GetTree(),BattleStage.Clearing,pickedHerb);
     }
 
     void Say(string who,string text){speaker=who;line=text; dialogueTime=0;}
@@ -218,7 +218,7 @@ public partial class ClearingIntro : Node2D
                 direction=3;heroFlip=false;heroLift=-13*Mathf.Sin(U(1.75f)*Mathf.Pi);
                 if(elapsed>=.96f && !collected)
                 {
-                    collected=true;herb.Texture=cutStalks;
+                    collected=true;pickedHerb=ClearingEncounter.CreateHerb();herb.Texture=cutStalks;
                     var size=cutStalks.GetSize();var width=52f;
                     herb.Scale=Vector2.One*(width/size.X);
                     herb.Position=new Vector2(890-width/2,388-size.Y*herb.Scale.Y);
@@ -397,7 +397,7 @@ public partial class ClearingIntro : Node2D
             }
         }
         if(steps.Count!=WalkFrames)throw new Exception($"Marche incomplète : {steps.Count} poses.");
-        if(!handoff||count!=1||!collected||dialogueCount!=5||!remembered||!wolfVisible||observed.Count!=Enum.GetValues<Beat>().Length)
+        if(!handoff||count!=1||!collected||pickedHerb is not {Quantity:1,EffectAmount:20}||dialogueCount!=5||!remembered||!wolfVisible||observed.Count!=Enum.GetValues<Beat>().Length)
             throw new Exception($"Séquence incomplète : {string.Join(",",observed)}; dialogues {dialogueCount}, combat {count}");
         if(heroFoot!=finalStop||wolfFoot.DistanceTo(finalStop)>30||zoom!=1.48f)
             throw new Exception("Position finale ou caméra incohérente.");
@@ -424,6 +424,14 @@ public partial class ClearingIntro : Node2D
                 var icon=new Rect2(center-new Vector2(32,27),new Vector2(64,54));
                 DrawTextureRect(scene.herbIcon,new Rect2(icon.Position+new Vector2(2,3),icon.Size),false,ink);
                 DrawTextureRect(scene.herbIcon,icon,false,new Color(1.6f,1.38f,1.65f));
+            }
+            if(scene.collected && scene.beat is Beat.Pick or Beat.InspectPicked or Beat.PickLine)
+            {
+                var rect=new Rect2(1268,35,362,76);
+                DrawRect(rect,new Color("141122dd"));DrawRect(rect,new Color("a48155"),false,1,true);
+                DrawTextureRect(scene.herbIcon,new Rect2(1280,44,57,57),false);
+                DrawString(ThemeDB.FallbackFont,new Vector2(1350,62),"Objet obtenu",HorizontalAlignment.Left,-1,15,NativeUi.Gold);
+                DrawString(ThemeDB.FallbackFont,new Vector2(1350,88),"Herbe médicinale ×1",HorizontalAlignment.Left,-1,20,Colors.White);
             }
             if(!scene.InDialogue)return;
             var portrait=scene.speaker=="Loup"?scene.wolfPortrait:scene.heroPortrait;

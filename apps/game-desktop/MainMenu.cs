@@ -39,6 +39,7 @@ public partial class MainMenu : Control
         }
         // User arguments survive scene changes. Consume the preview once so Escape returns to the title.
         var root=GetTree().Root;
+        if(args.Contains("--native-campaign-smoke")){CallDeferred(nameof(OpenCampaignSmoke));return;}
         if(args.Any(a=>a is "--clearing-intro-preview" or "--clearing-intro-smoke" or "--clearing-intro-autoplay" or "--clearing-duel"))
         {
             if (!root.HasMeta("clearing_preview_started"))
@@ -64,10 +65,11 @@ public partial class MainMenu : Control
         Build();
     }
 
+    void OpenCampaignSmoke()=>Open("res://NativeCampaignSmoke.tscn");
     void OpenCampSmoke() => Open(NativeProfile.CampScene);
     void OpenClearingIntro() => Open("res://ClearingIntro.tscn");
-    void OpenDuel() => Open("res://ClearingEncounter.tscn");
-    void OpenTraining() => Open("res://SideBattle.tscn");
+    void OpenDuel() => BattleScreen.OpenPreview(GetTree(),BattleStage.Clearing);
+    void OpenTraining() => BattleScreen.OpenPreview(GetTree(),BattleStage.Training);
     void OpenPalaceLab() => Open("res://PalacePaintLab.tscn");
 
     void Build()

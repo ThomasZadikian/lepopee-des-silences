@@ -216,7 +216,7 @@ public static class HeroTalentTrees
         new("mina.final", MinaCombatKit.GoldTrailName, "Soigne un allié de 5 % de ses PV max par tour ou inflige à un ennemi 2 % de ses PV max par tour. Cumulable jusqu’à la fin du combat. Si Mina a moins de 10 % de ses PV max, annule plutôt le prochain impact direct ou de zone sur Mina et renvoie 10 % des dégâts annulés à l’attaquant. Coût : 25 mana. Recharge : 4 tours."));
 
     private static readonly HeroTalentTree Porteur = new(
-        new(Domain.Combats.Tactical.TacticalCombat.CounterGuardSkillKey, "Contre-garde", "Dépense une action sans désigner de cible. Jusqu’au prochain tour du Porteur, détourne le premier coup direct monocible qui touche un autre allié vivant, physique ou magique. Riposte seulement à un coup physique de mêlée si le Porteur peut agir. Sans riposte, la fin de la garde ou de sa fenêtre de réaction donne +5 % d’Élan de garde cumulatif pour le prochain impact direct réussi, Attaque de base et ripostes comprises."),
+        new(PorteurInnate.Key, PorteurInnate.Name, PorteurInnate.Description),
         [
             Branch("Effroi", "porteur.effroi",
                 ("Interposition", "Après le coup intercepté, le Porteur rejoint le rang de l’allié protégé s’il est encore debout."),

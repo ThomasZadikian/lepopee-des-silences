@@ -5,11 +5,17 @@ using Leds.GameEngine.Application.Combats.Dtos;
 internal sealed class BattlePaint
 {
     private record Layer(string File, string Anchor, string Phase, int[] Cell, int Columns, int Frames,
-        float Fps, float[] Pivot, float WidthInHeights, int? ContactFrame);
+        float Fps, float[] Pivot, float WidthInHeights, int? ContactFrame, int? LoopStart, int? LoopEnd);
     private record Variant(string VariantName, string[] Layers);
+    private record Track(string Id, Layer Data, Guid? Recipient);
     private readonly Dictionary<string, Layer> modules = [];
     private readonly Dictionary<string, Variant[]> skills = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<(Layer Data, Texture2D Image)> active = [];
+    private readonly Dictionary<int, Variant[]> rows = [];
+    private readonly List<Track> tracks = [];
+    private string? replayFlurryBeat;
+    private readonly Dictionary<string, Texture2D> images = [];
+    private static bool Failed(TacticalImpactDto i) => i.Missed || i.Dodged || i.Effectiveness == "Immune" || i.VitalityCapacityOnly;
+    private static bool Hurt(TacticalImpactDto i) => !Failed(i) && i.VitalityDelta > 0;
     internal void Load()
     {
         using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/combat-fx/manifest.json"));
@@ -17,43 +23,301 @@ internal sealed class BattlePaint
         foreach (var m in doc.RootElement.GetProperty("modules").EnumerateObject())
             modules[m.Name] = m.Value.Deserialize<Layer>(options)!;
         foreach (var a in doc.RootElement.GetProperty("actions").EnumerateArray())
-            if (a.GetProperty("skillKey").GetString() is string key)
-                skills[key] = a.GetProperty("variants").EnumerateArray().Select(v => new Variant(
-                    v.GetProperty("variant").GetString()!, v.GetProperty("layers").Deserialize<string[]>()!)).ToArray();
-    }
-    internal void Prepare(TacticalCombatEventDto e, Func<string, Texture2D> texture)
-    {
-        active.Clear();
-        if (e.Impacts.Count > 0 && e.Impacts.All(i => i.Missed || i.Dodged || i.Effectiveness == "Immune" || i.VitalityCapacityOnly)) return;
-        var key = e.SkillKey == "skill.wolf.bite" ? "action.basic.attack" : e.SkillKey;
-        if (key == null || !skills.TryGetValue(key, out var styles)) return;
-        var style = e.SkillKey == "skill.wolf.bite" ? "claw" : e.Visual == "grimoire" ? "book" : e.Visual;
-        var v = styles.FirstOrDefault(x => x.VariantName == style) ?? styles.FirstOrDefault();
-        if (v == null) return;
-        var layers = v.Layers.AsEnumerable();
-        if (e.Impacts.Any(i => i.GuardAbsorbed > 0)) layers = layers.Append("catch");
-        foreach (var id in layers)
-            if (modules.TryGetValue(id, out var m)) active.Add((m, texture("combat-fx/" + m.File)));
-    }
-    internal void Draw(CanvasItem canvas, float time, Vector2 from, Vector2 to, float height, bool still)
-    {
-        foreach (var (m, image) in active)
         {
-            var start = m.Phase switch { "cast" => 0f, "travel" => .15f, _ => .537f - (m.ContactFrame ?? 0) / m.Fps };
-            int i = still ? m.ContactFrame ?? m.Frames / 2 : (int)MathF.Floor((time - start) * m.Fps);
-            if (i < 0 || i >= m.Frames) continue;
-            var at = m.Anchor switch
-            {
-                "source" or "shoulder" => from,
-                "stage" => new Vector2(836, 460),
-                "path" or "segment" => from.Lerp(to, Math.Clamp((time - .15f) / .387f, 0, 1)),
-                "feet" => to + new Vector2(0, height * .5f),
-                _ => to
-            };
-            var cell = new Vector2(m.Cell[0], m.Cell[1]);
-            var size = cell * (m.WidthInHeights * height / cell.X);
-            var dst = new Rect2(at - size * new Vector2(m.Pivot[0], m.Pivot[1]), size);
-            canvas.DrawTextureRectRegion(image, dst, new Rect2(cell * new Vector2(i % m.Columns, i / m.Columns), cell));
+            var variants = a.GetProperty("variants").EnumerateArray().Select(v => new Variant(
+                v.GetProperty("variant").GetString()!, v.GetProperty("layers").Deserialize<string[]>()!)).ToArray();
+            rows[a.GetProperty("id").GetInt32()] = variants;
+            if (a.GetProperty("skillKey").GetString() is string key) skills[key] = variants;
         }
+    }
+
+    private static string Canonical(string? key) => key?.Trim().ToLowerInvariant() switch
+    {
+        "skill.wolf.bite" or "skill.basic.strike" => "action.basic.attack",
+        "skill.basic.guard" => "action.basic.guard",
+        var other => other ?? ""
+    };
+    private static HashSet<string> Effects(TacticalImpactDto? i)
+    {
+        var result = new HashSet<string>(StringComparer.Ordinal);
+        if (i is null || Failed(i)) return result;
+        foreach (var applied in i.AppliedEffects ?? []) result.Add(applied.Key);
+        void Changes(IReadOnlyList<CombatantStatusEffectDto>? before, IReadOnlyList<CombatantStatusEffectDto>? after)
+        {
+            if (before is null || after is null) return;
+            foreach (var a in after)
+                if (!before.Any(b => b.Key == a.Key && b.Magnitude == a.Magnitude && b.Stacks == a.Stacks)) result.Add(a.Key);
+        }
+        Changes(i.NonVitalityEffectsBefore, i.NonVitalityEffectsAfter);
+        Changes(i.PeriodicEffectsBefore, i.PeriodicEffectsAfter);
+        return result;
+    }
+
+    // Exact catalog rows only: an ambiguous effect must never select the first variant.
+    // Preparation/arrival is independent of damage; impact variants are confirmed per DTO recipient.
+    private IEnumerable<string> Variants(string k, TacticalCombatEventDto e, TacticalImpactDto? i)
+    {
+        var cast = i is null;
+        var effects = Effects(i);
+        bool has(string key) => effects.Contains(key);
+        bool prefix(string key) => effects.Any(v => v.StartsWith(key, StringComparison.Ordinal));
+        bool hurt = i is not null && Hurt(i);
+        bool heal = i is not null && !Failed(i) && i.VitalityDelta < 0;
+        bool guard = i?.GuardGranted > 0;
+        bool absorb = i?.GuardAbsorbed > 0;
+        if (i is not null && Failed(i)) yield break;
+        switch (k)
+        {
+            case "action.basic.attack":
+                var visual = e.SkillKey == "skill.wolf.bite" ? "claw" : e.Visual == "grimoire" ? "book" : e.Visual;
+                var weapon = new[] { "fist","claw","sword","staff","sceptre","book","magic","bow","crossbow","leap" }.Contains(visual) ? visual! : "generic";
+                if (cast || hurt) yield return weapon;
+                break;
+            case "action.basic.guard": if (guard || cast) yield return "raise"; break;
+            case "skill.porteur.perce-nuit":
+                if(cast) yield return "flight";
+                if(hurt || absorb) yield return "impact";
+                if(heal) yield return "recovery";
+                break;
+            case "skill.porteur.counter-guard":
+                if (cast) yield return "brace";
+                if (absorb) yield return "absorb";
+                if (e.AllyRedirects?.Count > 0 && cast) yield return "interpose";
+                break;
+            case "skill.porteur.bond": if (cast) yield return "leap"; if (hurt) yield return "contact"; break;
+            case "skill.porteur.rafale":
+                if (hurt && replayFlurryBeat is "first" or "middle" or "end") yield return replayFlurryBeat;
+                break;
+            case "skill.porteur.frenesie": if (cast || has("talent.porteur.frenesie")) yield return "rage"; break;
+            case "skill.porteur.last-oath":
+                if (cast || has("porteur.last-oath.armed")) yield return "oath";
+                if (e.Visual == "oath-cancel") yield return "cancel";
+                break;
+            case "skill.porteur.last-oath.riposte": if(cast) yield return "sweep"; if(hurt) yield return "contact"; break;
+            case "skill.mina.stand-proud": if (cast) yield return "strike"; if (heal) yield return "heal"; else if (hurt) yield return "strike"; break;
+            case "skill.mina.miniature": if (cast || has("mina.miniature")) yield return "arm"; break;
+            case "skill.mina.the-world":
+                if (cast) yield return "stop";
+                if (has("mina.world.stop")) yield return "frozen";
+                if (i?.NonVitalityEffectsBefore?.Any(x => x.Key == "mina.world.stop") == true && i.NonVitalityEffectsAfter?.All(x => x.Key != "mina.world.stop") == true) yield return "release";
+                break;
+            case "skill.mina.restoration": if(cast || hurt) yield return "strike"; if(has("mina.diamond.immobile")) yield return "immobilized"; break;
+            case "skill.mina.gold-experience":
+                if(has("mina.gold.guard")) yield return "gold-guard";
+                if(has("mina.gold.heal")) yield return "gold-heal";
+                if(has("mina.gold.damage")) yield return "gold-damage";
+                break;
+            case "skill.mane.compassion":
+                if(cast) yield return "heal"; // common bud only
+                if(heal || has("mane.compassion.regeneration") || has("mane.compassion.guard"))
+                    yield return e.Visual == "vitrail-heal" ? "vitrail-heal" : "heal";
+                if(hurt || has("mane.compassion.burn")) yield return e.Visual == "vitrail-damage" ? "vitrail-damage" : "damage";
+                break;
+            case "skill.mane.vengeance": if(cast) yield return "watch"; if(hurt) yield return "reaction"; break;
+            case "skill.mane.pity": if(hurt) yield return "strike"; if(heal && e.Impacts.Any(x => x.Defeated && !Failed(x))) yield return "recovery"; break;
+            case "skill.mane.brotherly-love": if(heal) yield return "cover"; if(has("mane.brotherly-love.guard")) yield return "support"; break;
+            case "skill.mane.judgement": if(cast) yield return "wave"; if(heal) yield return "heal"; if(hurt) yield return "damage"; break;
+            case "skill.thomas.analyst":
+                if(cast || has("thomas.analyzed")) yield return "read";
+                if(has("thomas.ally-protection")) yield return "protect";
+                if(hurt && i?.NonVitalityEffectsBefore?.Any(x => x.Key == "thomas.analyzed") == true) yield return "repeat";
+                break;
+            case "skill.thomas.tactical-alert": if(guard) yield return "ally"; if(has("thomas.alert.weakened")) yield return "enemy"; break;
+            case "skill.thomas.synthesis": if(cast || has("thomas.analyzed")) yield return "read"; if(hurt) yield return "damage"; break;
+            case "skill.hall.watcher.ward": if(cast || has("hall.watcher.ward") || has("hall.watcher.mirror")) yield return "share"; break;
+            case "skill.hall.watcher.inquisition": if(hurt) yield return "strike"; if(has("hall.watcher.sentence")) yield return "sentence"; break;
+            case "skill.hall.watcher.vigil": if(has("hall.watcher.vigil")) yield return "expose"; if(has("hall.watcher.grace")) yield return "grace"; break;
+            case "skill.hall.watcher.sight": if(has("hall.watcher.sight")) yield return "mark"; if(e.WatcherPullSourceId.HasValue) yield return "pull"; break;
+            case "skill.hall.watcher.lantern": if(cast || hurt) yield return "cast"; break;
+            case "skill.hall.plateau.revers": if(hurt) yield return "melee"; break;
+            case "skill.hall.plateau.renverse": if(cast || e.GroundRanks?.Count > 0) yield return "row"; if(hurt) yield return "contact"; if(has("hall.plateau.delay")) yield return "delay"; break;
+            case "skill.hall.plateau.grand-service":
+                if(cast || i?.CombatantId == e.TargetId) yield return "primary";
+                // Rebounds require both the chosen target and a second intended result, never redirected/reflected impacts.
+                if(i is not null && i.CombatantId != e.TargetId && e.ThreatenedTargetIds?.Contains(i.CombatantId) == true
+                    && e.Impacts.Any(h => h.CombatantId == e.TargetId && !h.VitalityCapacityOnly)
+                    && i.SharedProtectionFor?.Count is not > 0 && i.ReflectionCues?.Any(r => r.Phase == "return") != true) yield return "bounce";
+                break;
+            case "skill.hall.sentinel.seal": case "skill.hall.sentinel.gate":
+                if(cast && e.SentinelSeal is not null) yield return "mark"; break;
+            case "skill.hall.sentinel.seal.release": case "skill.hall.sentinel.gate.release":
+                if(cast && e.GroundRanks?.Count > 0) yield return k.EndsWith("seal.release") ? "break" : "release";
+                if(hurt) yield return "contact"; break;
+            case "skill.hall.sentinel.wave": if(cast) yield return "send"; if(has("hall.sentinel.slow")) yield return "slow"; break;
+            case "skill.hall.sentinel.lintel": if(cast) yield return "windup"; if(hurt) yield return "drop"; break;
+            case "skill.hall.butler.bow": case "skill.hall.butler.bow-fear":
+                if(cast) yield return "bow";
+                if(cast && k.EndsWith("bow-fear")) yield return "wave";
+                if(heal) yield return "heal"; if(has("hall.butler.inspired")) yield return "buff";
+                if(k.EndsWith("bow-fear") && hurt) yield return "fear"; break;
+            case "skill.hall.butler.call": if(cast) yield return "call"; if(e.SpawnedId.HasValue && cast) yield return "spawn"; break;
+            case "skill.hall.butler.tea":
+                if(cast) yield return "pour"; if(heal) yield return "heal"; if(hurt) yield return "burn"; if(has("hall.butler.tea-exposure")) yield return "expose"; break;
+            case "hall.butler.loss": if(has("hall.butler.loss")) yield return has("hall.butler.loss-physical") || has("hall.butler.loss-magic") ? "strong" : "loss"; break;
+            case "skill.hall.himlit.rewrite":
+                if(e.Kind == "HimlitRewriteStart") {yield return "rise"; yield return "summon";}
+                if(e.Kind == "HimlitRewriteDistortion") yield return "distort";
+                if(e.Kind == "HimlitRewriteDialogue") yield return "dialogue";
+                if(e.Kind == "HimlitRewriteWave") yield return "final";
+                if(e.Kind == "HimlitRewriteComplete") yield return "release";
+                break;
+            case "canon.skill.sursaut-memoriel": if(cast || hurt) yield return "strike"; break;
+            case "canon.skill.repli-de-papier": if(guard) yield return "guard"; if(absorb) yield return "catch"; break;
+            case "canon.skill.brume": if(cast) yield return "mist"; if(prefix(k+":")) yield return "contact"; break;
+            case "canon.skill.se-taire": if(cast) yield return "wave"; if(prefix(k+":")) yield return "silence"; break;
+            case "skill.training.dummy.sweep": if(cast) yield return "sweep"; if(hurt) yield return "contact"; break;
+            case "skill.training.dummy.spring": if(guard) yield return "denial"; if(hurt) yield return e.Visual=="staff" ? "effroi" : "rupture"; if(has("skill.training.dummy.hesitation")) yield return "slow"; break;
+            case "skill.training.boss.sweep": if(cast) yield return "sweep"; if(hurt) yield return "contact"; break;
+            case "skill.training.boss.tremor": if(cast) yield return "wave"; if(hurt) yield return "contact"; break;
+            case "skill.training.boss.rotation":
+                if(cast && e.Visual is "spin" or "spin-hit" or "spin-last") yield return e.Visual=="spin"?"start":e.Visual=="spin-hit"?"continue":"end";
+                if(hurt) yield return "contact"; break;
+            case "skill.training.sweep": if(cast) yield return "row"; if(hurt) yield return "contact"; break;
+            case "item.intro.medical-herb": if(heal) yield return "heal"; break;
+            case "item.hall.butler-tea": if(cast) yield return "cast"; if(heal) yield return "heal"; break;
+            default:
+                if(skills.TryGetValue(k,out var v) && v.Length==1 && (cast || hurt || heal || guard || effects.Count>0)) yield return v[0].VariantName;
+                break;
+        }
+    }
+
+    private void Add(Variant[]? choices, string variant, Guid? recipient, Func<Layer,bool>? filter = null)
+    {
+        foreach (var id in choices?.FirstOrDefault(v => v.VariantName == variant)?.Layers ?? [])
+        {
+            if (!modules.TryGetValue(id,out var m) || filter?.Invoke(m)==false) continue;
+            var target = m.Anchor is "source" or "stage" or "shoulder" ? null : recipient;
+            if (!tracks.Any(t => t.Id==id && t.Recipient==target)) tracks.Add(new(id,m,target));
+        }
+    }
+    private void Row(int id,string variant,Guid? recipient) => Add(rows.GetValueOrDefault(id),variant,recipient);
+    internal void Prepare(TacticalCombatEventDto e, Func<string, Texture2D> texture, string? flurryBeat = null)
+    {
+        tracks.Clear(); replayFlurryBeat=flurryBeat;
+        var key = Canonical(e.SkillKey);
+        if(e.Kind.StartsWith("HimlitRewrite",StringComparison.Ordinal)) key="skill.hall.himlit.rewrite";
+        var choices = skills.GetValueOrDefault(key);
+        bool scripted = e.Kind.StartsWith("HimlitRewrite",StringComparison.Ordinal);
+        foreach (var variant in Variants(key,e,null))
+            Add(choices,variant,e.TargetId,m => (scripted && (e.Impacts.Count==0 || m.Anchor is "source" or "stage" or "shoulder")) || (!scripted && (m.Phase is "cast" or "travel" or "ground" or "hold" || e.SpawnedId.HasValue)));
+        foreach (var i in e.Impacts)
+        {
+            if(i.Dodged) { Row(96,"dodge",i.CombatantId); continue; }
+            if(i.Effectiveness=="Immune") { Row(96,"immune",i.CombatantId); continue; }
+            if(Failed(i)) continue;
+            if(e.Kind=="Tick" && i.PeriodicEffect?.EffectKey is string tick && (i.VitalityDelta!=0 || i.GuardAbsorbed>0))
+            {
+                Row(93,tick,i.CombatantId);
+                if(tick=="canon.skill.sursaut-memoriel:DamageOverTime") Add(skills.GetValueOrDefault("canon.skill.sursaut-memoriel"),"tick",i.CombatantId);
+                if(tick.StartsWith("item.hall.butler-tea")) Add(skills.GetValueOrDefault("item.hall.butler-tea"),"tick",i.CombatantId);
+            }
+            else foreach(var variant in Variants(key,e,i))
+                Add(choices,variant,i.CombatantId,m => m.Phase is not "cast" and not "travel");
+            if(i.GuardAbsorbed>0) Row(96,"catch",i.CombatantId);
+            if(i.Critical) Row(96,"critical",i.CombatantId);
+            if(i.Defeated) Row(100,"ko",i.CombatantId);
+            foreach(var r in i.ReflectionCues ?? [])
+            {
+                var family = r.Kind.Contains("mina",StringComparison.OrdinalIgnoreCase) || r.Kind=="gold" ? "mina" : r.Kind.Contains("watcher",StringComparison.OrdinalIgnoreCase) ? "watcher" : null;
+                if(family is not null && r.Phase is "shield" or "return") Row(94,family+"-"+r.Phase,i.CombatantId);
+            }
+        }
+        foreach(var d in e.MinaDetonations ?? []) Row(89,d.Kind,d.TargetId);
+        foreach(var h in e.HeroicCues ?? []) Row(90,h.Key,h.TargetId);
+        if(e.Kind=="Move") { Row(95,"start",e.ActorId); Row(95,"landing",e.ActorId); }
+        foreach(var r in e.RankChanges ?? []) Row(95,"forced",r.CombatantId);
+        if(e.SpawnedId is Guid spawned) Row(100,"reinforce",spawned);
+        foreach(var t in tracks)
+            if(!images.ContainsKey(t.Id)) images[t.Id]=texture("combat-fx/"+t.Data.File);
+    }
+    private static float Start(Layer m,float contact) => m.Phase switch
+    {
+        "cast" => 0,
+        "travel" => Math.Max(0,contact-m.Frames/m.Fps),
+        "hold" => 0,
+        _ => Math.Max(0,contact-(m.ContactFrame ?? 0)/m.Fps)
+    };
+    internal float Duration(float contactTime) => tracks.Count == 0 ? 0 :
+        tracks.Max(t => Start(t.Data,contactTime)+t.Data.Frames/t.Data.Fps);
+    internal void Draw(CanvasItem canvas, float time, Vector2 from, Vector2 to, float height, bool still,
+        Guid? targetId = null, bool drawShared = true, float contactTime = .537f, bool omitRankGround = false)
+    {
+        foreach (var track in tracks)
+        {
+            if(track.Recipient is Guid id && targetId.HasValue && id!=targetId.Value) continue;
+            if(track.Recipient is null && !drawShared) continue;
+            var m=track.Data; var image=images[track.Id];
+            if(omitRankGround&&m.Anchor=="feet"&&m.Phase is "ground" or "hold")continue;
+            var start=Start(m,contactTime);
+            if(time<start)continue;
+            int raw=(int)MathF.Floor((time-start)*m.Fps);
+            int i=still?Math.Min(m.Frames-1,m.ContactFrame??m.Frames/2):raw;
+            if(!still && m.Phase=="hold" && m.LoopStart is int first && m.LoopEnd is int last && raw>last)
+                i=first+(raw-first)%(last-first+1);
+            if(i<0||i>=m.Frames)continue;
+            var at=m.Anchor switch
+            {
+                "source"=>from, "shoulder"=>from-new Vector2(0,height*.22f),
+                "stage"=>new Vector2(836,460),
+                "path" or "segment"=>from.Lerp(to,Math.Clamp((time-start)/Math.Max(.01f,contactTime-start),0,1)),
+                "feet"=>to+new Vector2(0,height*.5f), _=>to
+            };
+            var cell=new Vector2(m.Cell[0],m.Cell[1]);
+            var size=cell*(m.WidthInHeights*height/cell.X);
+            var dst=new Rect2(at-size*new Vector2(m.Pivot[0],m.Pivot[1]),size);
+            canvas.DrawTextureRectRegion(image,dst,new Rect2(cell*new Vector2(i%m.Columns,i/m.Columns),cell));
+        }
+    }
+    // Existing atlas holds are rendered while the authoritative state is present,
+    // not until the next event overwrites a local animation pointer.
+    internal void DrawModule(CanvasItem canvas,string module,Vector2 anchor,float height,float time,bool still,
+        bool loop,Func<string,Texture2D> texture)
+    {
+        var m=modules[module];
+        if(!images.TryGetValue(module,out var image))images[module]=image=texture("combat-fx/"+m.File);
+        int raw=(int)MathF.Floor(Math.Max(0,time)*m.Fps);
+        int frame=still?m.ContactFrame??m.Frames/2:loop?
+            (m.LoopStart??0)+raw%((m.LoopEnd??m.Frames-1)-(m.LoopStart??0)+1):raw;
+        if(frame<0||frame>=m.Frames)return;
+        var cell=new Vector2(m.Cell[0],m.Cell[1]);var size=cell*(m.WidthInHeights*height/cell.X);
+        canvas.DrawTextureRectRegion(image,new Rect2(anchor-size*new Vector2(m.Pivot[0],m.Pivot[1]),size),
+            new Rect2(cell*new Vector2(frame%m.Columns,frame/m.Columns),cell));
+    }
+    internal string[] TrackIds(Guid? recipient) => tracks.Where(t=>t.Recipient==recipient).Select(t=>t.Id).ToArray();
+
+    internal void Verify(Func<string,Texture2D> texture)
+    {
+        Guid actor=Guid.NewGuid(), victim=Guid.NewGuid(), other=Guid.NewGuid();
+        void Has(Guid? id,params string[] expected)
+        {
+            if(!expected.All(TrackIds(id).Contains)) throw new InvalidOperationException("Atlas absent: "+string.Join(",",expected));
+        }
+        Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","action.basic.attack","Attaque",victim,
+            [new(victim,5,false,Critical:true),new(other,0,false,Dodged:true)],visual:"bow"),texture);
+        Has(victim,"arrow","trail","hit","crit"); Has(other,"dodge");
+        if(TrackIds(other).Contains("hit"))throw new InvalidOperationException("Impact inventé sur esquive");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Mina","skill.mina.stand-proud","Mina",victim,
+            [new(victim,-5,false),new(other,5,false)]),texture);
+        Has(null,"call");Has(victim,"help","mint");Has(other,"bear","pink");
+        if(TrackIds(victim).Contains("pink"))throw new InvalidOperationException("Soin joué comme dégât");
+        Prepare(TacticalCombatEventDto.Tick(victim,"Cible",[new(victim,3,false,PeriodicEffect:new("Feu",[actor],"hall.watcher.blue-fire"))]),texture);
+        Has(victim,"bluetick");
+        Prepare(new("HimlitRewriteStart",actor,"Him'Lit",null,null,null,[]),texture);
+        if(!tracks.Any(t=>t.Id=="redbook")||!tracks.Any(t=>t.Id=="sigil"))throw new InvalidOperationException("Réécriture non raccordée");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Loup","skill.wolf.bite","Morsure",victim,[new(victim,0,false,GuardAbsorbed:5)]),texture);
+        Has(victim,"catch");
+        if(TrackIds(victim).Contains("claws"))throw new InvalidOperationException("Contact dommageable absorbé");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","skill.porteur.perce-nuit","Perce-nuit",victim,
+            [new(victim,12,false),new(actor,-6,false)],visual:"magic"),texture);
+        Has(victim,"fire","ember");Has(actor,"mint");
+        if(TrackIds(actor).Contains("ember")||TrackIds(victim).Contains("mint"))throw new InvalidOperationException("Perce-nuit : mauvais destinataire.");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","skill.porteur.perce-nuit","Perce-nuit",victim,
+            [new(victim,0,false,Missed:true)],visual:"magic"),texture);
+        Has(victim,"fire");
+        if(TrackIds(victim).Contains("ember")||TrackIds(actor).Contains("mint"))throw new InvalidOperationException("Perce-nuit : impact inventé.");
+        Prepare(TacticalCombatEventDto.Item(actor,"Porteur","item.intro.medical-herb","Herbe médicinale",actor,
+            [new(actor,-20,false)]),texture);
+        Has(actor,"mint");
+        GD.Print("SIDE_BATTLE_ATLAS_OK");
     }
 }

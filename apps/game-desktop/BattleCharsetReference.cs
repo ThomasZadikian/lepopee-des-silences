@@ -1,0 +1,54 @@
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats.Typing;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Runs;
+
+// Dedicated visual comparison with the archived four-versus-three Hall captures.
+// Temporary developer encounter only; these controlled test numbers are not enemy
+// sheets, progression, or a scenario connection. Commands use the real engine.
+internal static class BattleCharsetReference
+{
+    internal const string Key="charset-reference-hall";
+    internal static Run Start(string name,DateTimeOffset now)
+    {
+        var player=Guid.NewGuid();
+        var heroes=new (string Key,string Name,SideBattleRank Rank)[]
+        {
+            ("character.player.self",name,SideBattleRank.Front),
+            ("character.mina","Mina Rastre",SideBattleRank.Middle),
+            ("character.thomas","Satyr Rastre",SideBattleRank.Middle),
+            ("character.mane","Hizumi Mastore",SideBattleRank.Back)
+        };
+        var snapshots=heroes.Select((h,i)=>RunCharacterSnapshot.Create(Guid.NewGuid(),h.Key,h.Name,
+            RunCharacterStatSnapshot.Create(95,12,6,0,40-i,0,0,30,0),[], emotionalRegisterCode:"Neutral")).ToArray();
+        var matrix=EmotionalAffinityMatrixSnapshot.Create("preview-reference-neutral",
+            from attack in Enum.GetValues<EmotionalType>() from defense in Enum.GetValues<EmotionalType>()
+            select new EmotionalAffinityRuleSnapshot(attack,defense,DamageEffectiveness.Neutral,1));
+        var site=MapNode.Create(NodeEventType.Combat,20,"training.no-loot",0,0,[]);
+        var room=Room.Create(0,RoomType.Threshold,"Neutral",null,[site]);
+        var run=Run.StartNew(player,Key,Room.InfiniteWayLayout,"training-no-markov",room,now,maxHp:95,currentHp:95,
+            attack:12,defense:6,speed:40,mana:30,maxMana:30,emotionalAffinityMatrix:matrix,mode:RunMode.DeveloperCombatTraining);
+        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(player,name,snapshots,now));
+        run.SelectNode(site.Id.Value);
+        var allies=snapshots.Select((s,i)=>(Combatant.Create(CombatantId.New(),s.DefinitionKey,s.DisplayName,
+            CombatantSide.Player,"Protagonist",95,95,0,0,30,0,attackPower:12,defense:6,speed:40-i,maxMana:30,
+            characterInstanceId:s.CharacterId,sourceDefinitionKey:s.DefinitionKey),new SideBattlePosition(heroes[i].Rank,i))).ToArray();
+        var enemyData=new (string Key,string Name,SideBattleRank Rank)[]
+        {
+            ("canon.enemy.porteur-plateau","Porteur de Plateau",SideBattleRank.Front),
+            ("canon.enemy.sentinelle-seuil","Sentinelle",SideBattleRank.Middle),
+            ("canon.enemy.majordome","Majordome",SideBattleRank.Back)
+        };
+        var enemies=enemyData.Select((e,i)=>(Combatant.CreateEnemy(e.Key,e.Name,"Guard",95,
+            attackPower:9,defense:3,speed:15-i,mana:30,rarity:"Common"),new SideBattlePosition(e.Rank,i))).ToArray();
+        run.StartTacticalCombat(TacticalCombat.Create(CombatId.New(),run.Id,room.Id,site.Id,allies,enemies,now.UtcDateTime,
+            canFlee:true,emotionalAffinityMatrix:matrix));
+        // Test-only consumable exposes the actual SingleAlly targeting contract
+        // in this isolated visual comparison (no effect on a campaign inventory).
+        run.AddRunItem(RunItem.Create("test.reference.heal","Soin de contrôle","Objet temporaire de l’atelier",
+            RunItemType.Consumable,RunItemRarity.Common,1,RunItemEffectType.Heal,10,isUsableInCombat:true));
+        return run;
+    }
+}

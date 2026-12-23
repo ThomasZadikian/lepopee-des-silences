@@ -28,3 +28,35 @@
 - Cet aperçu ne modifie pas encore le parcours Titre → Camp → Temple, les sauvegardes, ni les mécaniques des combats. Le bond ouvre la scène de combat commune. Le Porteur utilise sa fiche de départ. Le loup reste provisoire. Le ciblage, les changements de rang, la garde, le passage de tour et le journal sont disponibles. Aucune récompense, sauvegarde ou progression de campagne.
 - Combat de profil Godot. Reprise des rangs et dimensions du client web, portraits, initiative, fiches, menus, atlas peints et bilan des dégâts. Le combat de la clairière et les entraînements utilisent les commandes du Game Engine. Le raccord des traversées persistantes du Palais reste à valider.
 - Lancement dans Godot .NET : `-- --clearing-intro-preview` ; contrôle automatisé `-- --clearing-intro-smoke`. Le mode `-- --clearing-intro-autoplay` joue les dialogues et le duel automatiquement. Ajouter `--clearing-wide` pour voir la recherche à 1×.
+
+## Raccords combat et reprise de campagne
+
+- Relecture des états autoritaires pendant le combat, répartition des rangs jusqu'à leur appui, renforts et disparition des unités K.O. Restauration des fonds de combat historiques, sceaux et extinction des appliques, variantes d'atlas et cadences du système existant.
+- Le replay de Réécriture infinie conserve les dialogues, l'ordre des événements, la position de Him’Lit et le verdict de défaite scénarisée, sans exposer ses statistiques. Aucun passage du prologue au Hall ou au Palier.
+- Session de campagne native transactionnelle : reprise du combat au même tour, sélection réelle du butin via l'interface, sauvegarde des événements de crédit et prévention des doubles attributions. Les tests utilisent des fixtures locales ; aucune récompense n'est attribuée au compte réel, ni au loup tant que ses règles de rencontre ne sont pas validées.
+- Contrôles supplémentaires de la projection, des états, des atlas et du dialogue scripté, ainsi que du résultat et de la sauvegarde de campagne. Le lanceur Windows contrôlera les marqueurs de ces scènes dans le paquet exporté.
+
+### Perfectionnement de la fidélité SideBattle
+- Reprise de la présentation du client historique : portraits circulaires, portrait en pied lors de l’annonce, initiative compacte, bandeau d’équipe, PV et mana, garde en surimpression jaune proportionnelle, noms de rareté, cadres ennemis en dégradé sans bordure.
+- Dock unique centré, choix de cible sur la scène, prévisualisation au survol, non-réintroduction de l'action Garde dans le menu, couleurs des techniques et commandes de clavier conservées. Les actions autorisées sont toujours celles du domaine C#.
+- Les portraits historiques du Hall et du Palier sont réutilisés ; aucune nouvelle illustration ni liaison de campagne. Cette révision rapproche le HUD de la référence web, sans certifier encore la parité visuelle des chorégraphies, du dossier détaillé et des menus ennemis.
+- Les décisions ennemies rejouent désormais la phase de menu, de lecture des alternatives et de confirmation selon les cadences historiques, avant tout impact.
+- Restitution des 13 charsets historiques de combat du Hall et du Palier (208 poses, fichiers WebP originaux) : attente, garde, attaque, recul, révérence et réception d'impact. Chaque cellule garde son ancre aux pieds et son échelle projetée ; filtrage pixel net. Les portraits restent illustrés. Le loup utilise les poses de la clairière déjà livrées par Astra, miroir côté ennemi. Le Tome conserve son animation séparée.
+- Atelier de comparaison visuelle isolé `charset-reference-hall` : quatre héros, trois ennemis du Hall, mêmes charsets et décor que les captures de référence. Les commandes et le ciblage sont exercés par le moteur de combat réel, sans modifier la campagne ni ses fiches.
+- Ciblage : survol doré selon la silhouette, halo pulsant rouge (ennemi) ou vert (allié) sur chaque cible légale, simultané au focus doré. Pas de cadre ni de modification des règles ou zones de ciblage ; effet désactivé pendant replay et dialogues.
+
+### Système de combat unique
+- SideBattle est officiellement la seule présentation de combat ; TacticalCombat reste la simulation C# commune. Une fabrique native unique assure les entrées clairière, entraînement et session persistante. L’ancienne scène intermédiaire de la clairière et le choix d'une scène de combat exportée sont retirés. Les deux transports natifs partagent le même routage de commandes et le même registre d’IA, sans toucher à la résolution de récompenses.
+- Documentation normative et garde-fou de test : aucune salle ne peut substituer un atelier jetable à un combat de campagne. Le Palais reste non raccordé au récit ; aucun nouveau contenu ni rééquilibrage n’est introduit.
+- Suppression des cercles et disques tactiques au sol : l’initiative reste indiquée sur les portraits, la cible annoncée par l’ennemi est signalée par un halo rouge sur sa silhouette avant l’impact. Seules des ombres diffuses d’ancrage subsistent. Le mode de capture automatique met en évidence la cible réelle en or et laisse apparaître une pulsation complète avant confirmation, sans ralentir les commandes du joueur.
+
+### Tutoriel de combat · Perce-nuit
+- Le loup introduit l'attaque classique au premier tour, puis Techniques et Perce-nuit au deuxième. Les choix sont guidés, les cibles gardent leurs halos, les autres actions sont temporairement indisponibles.
+- Perce-nuit remplace Contre-garde comme talent inné du Porteur dans les nouveaux combats de campagne. Coup magique monocible, soin de 50 % des PV effectivement retirés, sans dépasser les PV maximum : puissance 18 / coût 8 PM provisoires. Effet de flamme et soin distincts raccordés aux impacts confirmés. Les anciennes branches de talents sont préservées jusqu'à leur refonte.
+
+- Tutoriel étendu à quatre étapes : commandes mises en lumière, garde initiale de 20 points du loup, fenêtre explicative déclenchée par l'absorption, transfert de l'Herbe médicinale récoltée (20 PV, consommable), puis vrai état Analysé et dossier guidé ligne par ligne au quatrième tour. Son talent inné Morsure est visible dans la fiche. Le combat ne peut plus se terminer pendant les deux premières attaques.
+
+- Restitution de la fiche de combat historique : véritable panneau latéral défilant, portrait et ressources en grille, section talents actifs avec ouverture de l'Atlas des Veilles, profil, affinités et techniques. Le quatrième exercice s'appuie directement sur cette interface et l'Atlas, plutôt que sur un panneau de texte de démonstration ; aucun second système d'analyse n'est introduit.
+
+- Quatrième exercice enrichi : chaque champ de la fiche est expliqué individuellement (valeurs réelles, rareté, niveau, charge, statistiques, affinités et techniques). L'Atlas présente le talent inné, l'effet concret de Morsure et les anneaux/bonus de progression avec des validations séparées et surbrillance. Aucun changement de règles de résolution.
+- Intitulés simplifiés : la fiche ne porte que le nom du combattant, le tutoriel emploie « L’analyse » et l’Atlas affiche « Retour à la fiche ».

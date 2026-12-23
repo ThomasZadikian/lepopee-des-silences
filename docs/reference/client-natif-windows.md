@@ -40,3 +40,7 @@ Depuis apps/game-desktop, importer le projet en mode headless, compiler Infinite
 Le préréglage Windows Desktop exporte le jeu avec les fichiers EXE, PCK et le dossier du runtime .NET. Les ateliers temporaires --hall-paint et --palier-paint vérifient le rendu de référence et la navigation par masque ; pas de combat ni de progression d’une traversée dans ces deux ateliers. L’atelier isolé --training exerce les commandes du vrai moteur tactique sans déclencher le parcours scénarisé.
 
 La [livraison Windows](verification-et-livraison.md) produit un ZIP de la révision testée et un SHA-256 dans Actions, sans publier un site ou une release publique.
+
+## Combat unique
+
+La référence validée est [SideBattle et TacticalCombat](combat-natif.md). Les ateliers, le duel de la clairière et les futurs combats de campagne passent exclusivement par cette scène et le domaine C#. Aucune seconde scène de combat jouable ni renderer de secours. Les transports de campagne conservent leurs responsabilités de persistance ; le Palais reste non raccordé au récit.

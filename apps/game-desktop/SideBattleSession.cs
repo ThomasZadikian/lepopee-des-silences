@@ -1,8 +1,8 @@
 using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
-using Leds.GameEngine.Application.Combats.EnemyTurns.Bossing;
 using Leds.GameEngine.Application.Combats.Resolution;
 using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.DevTools;
@@ -28,10 +28,11 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
     readonly TacticalEnemyTurnDriver enemies;
     readonly TrainingCombatResolution outcome = TrainingCombatResolution.Instance;
 
-    internal static SideBattleSession Start(string preset)
+    internal static SideBattleSession Start(string preset,RunItem? herb=null)
     {
+        if(preset==BattleCharsetReference.Key)return new(BattleCharsetReference.Start(NativeProfile.DisplayName,DateTimeOffset.UtcNow));
         if (preset == ClearingEncounter.Key)
-            return new(ClearingEncounter.Start(NativeProfile.DisplayName, DateTimeOffset.UtcNow));
+            return new(ClearingEncounter.Start(NativeProfile.DisplayName, DateTimeOffset.UtcNow,herb));
         var player = new PlayerRunSnapshotCharacter(Guid.NewGuid(), "character.player.self", NativeProfile.DisplayName,
             new(100, 12, 6, 0, 24, 0, 0, 8, 0), []);
         return new(DeveloperCombatTraining.Create(Guid.NewGuid(), player.DisplayName, player, preset, DateTimeOffset.UtcNow));
@@ -42,9 +43,7 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
         if (!DeveloperCombatTraining.IsTraining(run)) throw new ArgumentException("Session de campagne persistante requise.");
         Run = run;
         var fight = run.RequireActiveTacticalCombat();
-        enemies = new(resolver, this, typeof(IBossBehavior).Assembly.GetTypes()
-            .Where(t => !t.IsAbstract && typeof(IBossBehavior).IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null)
-            .Select(t => (IBossBehavior)Activator.CreateInstance(t)!));
+        enemies=BattleCommandRouter.CreateEnemyDriver(resolver,this);
         var opening = DeveloperCombatTraining.Opening(fight);
         var first = enemies.PlayWhileEnemyHasInitiative(fight);
         Opening = opening == null ? first.Events : [opening, .. first.Events];
@@ -56,25 +55,35 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
     internal record Order(string Key, Guid Actor, Guid? Target = null, string? Rank = null,
         Guid? Item = null, bool Confirm = false, string? Register = null);
 
+    private bool inspectionComplete;
+    internal void CompleteClearingInspection()
+    {
+        if(Run.Seed!=ClearingEncounter.Key||View.RoundNumber!=4||!View.Enemies.Single().CanInspect)
+            throw new InvalidOperationException("La fiche n’est pas encore accessible.");
+        inspectionComplete=true;
+    }
+
     public async Task<TacticalCombatResponse> Send(Order o)
     {
-        var id = Run.Id.Value;
-        var ct = CancellationToken.None;
-        var response = await (o.Key switch
+        bool clearing=Run.Seed==ClearingEncounter.Key;
+        if(clearing)
         {
-            "pass" => new EndTacticalTurnCommandHandler(this, enemies, outcome, this, this)
-                .Handle(new(id, o.Actor), ct),
-            "move" => new MoveSideBattleRankCommandHandler(this, enemies, outcome, this, this)
-                .Handle(new(id, o.Rank!, o.Actor), ct),
-            "flee" => new FleeSideBattleCommandHandler(this, this).Handle(new(id, o.Actor), ct),
-            "counter" => new ArmCounterGuardCommandHandler(this, enemies, outcome, this, this)
-                .Handle(new(id, Run.PlayerId, o.Actor, o.Target, o.Rank), ct),
-            "item" => new UseTacticalItemCommandHandler(this, outcome, this, this, resolver, enemies)
-                .Handle(new(id, o.Item!.Value, o.Target, o.Actor), ct),
-            _ => new UseTacticalSkillCommandHandler(this, resolver, outcome, this, this, enemies)
-                .Handle(new(id, o.Key, o.Target, o.Confirm, o.Actor, o.Register), ct)
-        });
+            var required=ClearingEncounter.RequiredAction(View.RoundNumber);
+            if(required!=null&&o.Key!=required||View.RoundNumber==4&&!inspectionComplete)
+                throw new ConflictException("Suis l’étape du tutoriel avant de poursuivre.");
+            if(required=="item" && (o.Target!=View.Allies.Single().Combatant.Id ||
+                !View.UsableBattleItems.Any(i=>i.ItemId==o.Item&&i.DefinitionKey==ClearingEncounter.HerbKey)))
+                throw new ConflictException("Utilise l’herbe médicinale sur le Porteur.");
+        }
+        var response=await BattleCommandRouter.Send(Run,o,this,this,this,resolver,enemies,outcome,CancellationToken.None);
         View = response.Combat;
+        if(clearing&&View.Status=="Active"&&View.RoundNumber==4&&!View.Enemies.Single().CanInspect)
+        {
+            var fight=Run.RequireActiveTacticalCombat();
+            ThomasTalents.MarkAnalyzed(fight,fight.Allies.Single(),fight.Enemies.Single(),"Tutoriel");
+            View=TacticalCombatRuntimeDto.FromDomain(fight,CombatItemHelper.GetUsableBattleItems(Run,fight),Run);
+            response=response with{Combat=View,Run=Leds.GameEngine.Application.Runs.Dtos.RunDto.FromDomain(Run)};
+        }
         return response;
     }
 

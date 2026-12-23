@@ -149,8 +149,18 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 ResolveManeSkill(maneBattle, actor, skill, targets, logEntries, allyRedirects, watcherEvents);
                 break;
             case "Damage":
+                // Record actual enemy PV loss for the new innate, including overkill cap.
+                var drainBefore = skill.Key == PorteurInnate.Key
+                    ? combat.Enemies.ToDictionary(t => t.Id.Value, t => t.CurrentVitality)
+                    : null;
                 hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
                     allyRedirects, allowCounterGuard: true, out interception, secondOpeningCandidates: secondOpeningCandidates, talentEvents: watcherEvents);
+                if (drainBefore != null && !combat.HealingBlocked && !actor.IsDefeated)
+                {
+                    var lost = combat.Enemies.Where(t => hitTargetIds.Contains(t.Id.Value))
+                        .Sum(t => Math.Max(0, drainBefore.GetValueOrDefault(t.Id.Value, t.CurrentVitality) - t.CurrentVitality));
+                    if (lost >= 2) ResolveHeal(combat, actor, skill, [actor], logEntries, lost / 2);
+                }
                 if (combat is TacticalCombat plateauDamage)
                     FinishPlateauDamage(plateauDamage, actor, skill, hitTargetIds, watcherEvents, logEntries);
                 attackLanded = hitTargetIds.Count > 0;
@@ -490,14 +500,14 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         Combatant actor,
         CombatantSkill skill,
         IReadOnlyCollection<Combatant> targets,
-        List<CombatLogEntryDto> logEntries)
+        List<CombatLogEntryDto> logEntries, int? fixedAmount = null)
     {
         foreach (var target in targets)
         {
             if (target.IsDefeated || target.CurrentVitality >= target.MaxVitality)
                 continue;
 
-            var healAmount = CombatHealingMath.ForSkill(actor, skill, target);
+            var healAmount = fixedAmount ?? CombatHealingMath.ForSkill(actor, skill, target);
 
             // "Loi de la Troisième Tasse": may halve healAmount and apply a light
             // poison to the target. No-op when the law is inactive.
