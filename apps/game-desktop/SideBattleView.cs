@@ -9,8 +9,7 @@ public partial class SideBattle
     private void Box(float x, float y, float w, float h, Color? c = null)
     {
         var rect = new Rect2(x, y, w, h);
-        DrawRect(rect, c ?? surface); DrawRect(rect, new Color(edge, .8f), false, 1, true);
-        DrawRect(rect.Grow(-4), new Color(edge, .23f), false, 1, true);
+        Veilles.Panel(this,rect,c??surface,new Color(gold,.69f));
     }
     private void LabelAt(string text, float x, float y, int size, Color? color = null, float width = -1, bool center = false, bool title = false)
     {
@@ -114,17 +113,19 @@ public partial class SideBattle
             if(shift.LengthSquared()>.01f && (cue.Kind=="Move"||t>=.44f))
             {
                 float k=cue.Kind=="Move"?Mathf.SmoothStep(0,1,t):Mathf.SmoothStep(.44f,1,t);
-                return shift*k;
+                float step=cue.Kind=="Move"?Mathf.Sin(k*Mathf.Pi)*Mathf.Abs(Mathf.Sin(k*3*Mathf.Pi))*6:0;
+                return shift*k+Vector2.Up*step;
             }
         }
         var dir = actor.Foot.X < 836 ? 1 : -1;
         if (id == cue.ActorId && cue.TargetId is Guid target && frames.TryGetValue(target, out var goal))
         {
-            var k = Mathf.SmoothStep(.12f, .44f, t) * (1 - Mathf.SmoothStep(.53f, .91f, t));
+            float windup=Mathf.Sin(Mathf.Pi*Mathf.Clamp(t/.14f,0,1));
+            var k = Mathf.SmoothStep(.14f, .44f, t) * (1 - Mathf.SmoothStep(.55f, .94f, t));
             if (target == id) return new(0, 6 * k);
             var delta = goal.Foot - actor.Foot;
             if (cue.Visual is "bow" or "magic" or "staff" or "crossbow" or "grimoire") return delta.LimitLength(18) * k;
-            return (delta - delta.LimitLength((actor.Bounds.Size.X + goal.Bounds.Size.X) * .39f)) * k - new Vector2(0, MathF.Sin(k * MathF.PI) * 16);
+            return new Vector2(dir*9*windup,3*windup)+(delta - delta.LimitLength((actor.Bounds.Size.X + goal.Bounds.Size.X) * .39f)) * k - new Vector2(0, MathF.Sin(k * MathF.PI) * 16);
         }
         if (t is > .44f and < .7f && cue.Impacts.Any(h => h.CombatantId == id && h.VitalityDelta > 0))
             return new(dir * 14 * MathF.Sin((t - .44f) * MathF.PI / .26f), 0);
@@ -154,6 +155,17 @@ public partial class SideBattle
         float progress=duration>0?BattleCharsets.Progress(elapsed,contactAt,duration):1;
         if(BattleCharsets.Heights.ContainsKey(seat.Figure))
         {
+            if(action && cue?.Kind=="Move" && !reduced && seat.Figure is "porteur" or "mina" or "thomas" or "mane-canon")
+            {
+                string sheet=seat.Figure=="mane-canon"?"mane":seat.Figure;
+                var walk=Tex(sheet+"-walk.png");
+                var step=1+(int)(progress*16)%16;
+                // Face the opponent even when backpedalling. The anchor stays on the projected foot.
+                if(movement!=null && movement.TryGetValue(seat.Id,out var goal) && goal.Foot.X<frames[seat.Id].Foot.X)step=17-step;
+                float scale=bounds.Size.Y/(sheet=="mane"?92f:90f);
+                var origin=new Vector2(bounds.GetCenter().X,bounds.End.Y)-new Vector2(64,sheet=="mane"?116:114)*scale;
+                return(walk,new Rect2(origin,Vector2.One*128*scale),new Rect2(step*128,256,128,128));
+            }
             int index=Array.IndexOf(seats,seat);
             float age=hitAt.TryGetValue(seat.Id,out float at)?(visualClock-at)*1000:float.PositiveInfinity;
             // Phase freezes the initial cell on entry or reduced-motion, as in the web client.
@@ -166,6 +178,7 @@ public partial class SideBattle
             string pose=!action||reduced?"stand":progress<.25f?"growl":progress<.47f?"crouch":progress<.72f?"lunge":"stand";
             var art=WolfPose(pose);
             var size=art.GetSize()*(bounds.Size.X/224f);
+            if(!action&&!reduced)size.Y*=1+Veilles.Breath(visualClock,1);
             return(art,new Rect2(new Vector2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y),size),null);
         }
         return(Tex(Art(seat.Figure)),bounds,null);
@@ -205,7 +218,17 @@ public partial class SideBattle
         foreach (var s in seats.OrderBy(x => frames[x.Id].Foot.Y).OrderBy(x => cue?.ActorId == x.Id))
         {
             var rect = frames[s.Id].Bounds; rect.Position += Offset(s.Id);
-            if(life[s.Id]<=0)continue;
+            if(life[s.Id]<=0)
+            {
+                if(s.Figure=="wolf"&&!reduced&&hitAt.TryGetValue(s.Id,out var impact))
+                {
+                    float fade=Mathf.SmoothStep(0,.52f,visualClock-impact);
+                    var fallen=WolfPose("crouch");
+                    var extent=fallen.GetSize()*(rect.Size.X/224f);
+                    DrawTextureRect(fallen,new Rect2(new Vector2(rect.GetCenter().X-extent.X/2,rect.End.Y-extent.Y),extent),false,new Color(.83f,.77f,.81f,1-fade));
+                }
+                continue;
+            }
             var (art,destination,source)=FigurePose(s,rect);
             void DrawPose(Vector2 shift,Color tint)
             {
@@ -232,6 +255,7 @@ public partial class SideBattle
             targetHalo.Draw(this,art,source,destination,halo);
             var tint = life[s.Id] <= 0 ? new Color(.44f, .42f, .5f, .5f) : Colors.White;
             if (hit && elapsed < contactAt+.18f && cue?.Impacts.Any(h => h.CombatantId == s.Id && h.VitalityDelta > 0) == true) tint = new(1.7f, .73f, .6f);
+            if(!hit && IsClearing)tint*=Veilles.Light(rect.End,reduced?0:visualClock);
             DrawPose(Vector2.Zero,tint);
             if(target&&hovered==s.Id&&selection?.Previews?.FirstOrDefault(p=>p.TargetId==s.Id) is {} preview)
             {

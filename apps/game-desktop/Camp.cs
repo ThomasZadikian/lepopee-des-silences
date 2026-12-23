@@ -20,6 +20,10 @@ public partial class Camp : Node2D
     Node2D world=null!;
     Sprite2D forest=null!, haze=null!;
     Actor player=null!;
+    MapAtmosphere campAir=null!;
+    MapAtmosphere.Body[] feet=[];
+    float tour;
+    readonly bool demo=OS.GetCmdlineUserArgs().Contains("--clearing-intro-autoplay");
     Site? pending;
     Vector2 pos, extent;
     Vector2 appearance;
@@ -94,6 +98,17 @@ public partial class Camp : Node2D
                 var id=Str(e,"id");actors.Add(Hero(id,Str(e.GetProperty("site"),"id"),P(e),id=="mane"?0:1,id=="thomas"));
             }
             player=Hero("porteur","",pos,0,false);
+            var rim=Veilles.Rim(.67f);
+            var goldRim=Veilles.Rim(1.45f);
+            player.Art.Sprite.Material=rim;
+            foreach(var resident in actors)resident.Art.Sprite.Material=goldRim;
+            feet=new MapAtmosphere.Body[actors.Count+1];
+            campAir=new MapAtmosphere(world,
+                [new(new(1130,458),new(590,86),-.4f,new Color(1,.66f,.32f,.15f)),
+                 new(new(730,617),new(380,90),-.28f,new Color(1,.65f,.29f,.10f))],
+                [new(new(1350,235),new(620,72),-.62f,new Color(1,.74f,.38f,.12f)),
+                 new(new(1425,230),new(540,33),-.63f,new Color(1,.78f,.42f,.085f))],
+                32,-2100,-1700,1200,reducedTutorialMotion);
             var ui=new CanvasLayer();AddChild(ui);hud=new CampHud(this);ui.AddChild(hud);
             notebookButton=new Button { Text="Carnet", Position=new(578,22), CustomMinimumSize=new(126,49),
                 TooltipText="Ouvrir le Carnet des explorateurs (C)" };
@@ -164,6 +179,19 @@ public partial class Camp : Node2D
     }
     void Smoke(){
         CampDomainProof.Run();
+        var silas=actors.Single(a=>a.Id=="silas").Art.Sprite;
+        var atlas=(AtlasTexture)silas.Texture;
+        float startTime=elapsed;
+        elapsed=1.1f;Layout();
+        var firstCell=atlas.Region;
+        var firstFoot=Stand(sites["silas"]);
+        elapsed=1.5f;Layout();
+        if(atlas.Region==firstCell||silas.FlipH||firstFoot==Stand(sites["silas"]))
+            throw new Exception("Marche de Silas figée.");
+        elapsed=9.5f;Layout();
+        if(!silas.FlipH)throw new Exception("Silas ne se retourne pas.");
+        elapsed=startTime;Layout();
+        GD.Print("CAMP_MOTION_OK");
         notebook.Verify(1, () => {
             var before=follow;
             _Input(new InputEventKey { Keycode=Key.V, Pressed=true });
@@ -224,10 +252,15 @@ public partial class Camp : Node2D
         var s=a.Art.Sprite; var tx=(AtlasTexture)s.Texture;
         if(a.Hero&&tx.Region.Position!=new Vector2(frame*128,r*128))tx.Region=new Rect2(frame*128,r*128,128,128);
         var perspective=(.8f+.3f*Mathf.Clamp((pt.Y-300)/555,0,1)-1)*(1-(zoom-1)/.48f)+1;
-        s.Position=pt+new Vector2(-a.Size*perspective*.5f,-a.Size*a.Pivot);
-        s.Scale=new Vector2(a.Size*perspective/tx.GetWidth(),a.Hero?a.Size/128:a.Size*148f/160f*(a.Id=="basile"?.63f:1)/tx.GetHeight());
+        float clock=reducedTutorialMotion?0:elapsed;
+        float unit=a.Size*Mathf.Lerp(1,perspective,.45f);
+        float height=unit*(frame!=0||reducedTutorialMotion?1:1+Veilles.Breath(clock,a.Fixed.X));
+        s.Modulate=Veilles.Light(pt,clock);
+        s.Position=pt-new Vector2(unit*.5f,height*a.Pivot);
+        s.Scale=new Vector2(unit/tx.GetWidth(),a.Hero?height/128:height*148f/160f*(a.Id=="basile"?.63f:1)/tx.GetHeight());
         s.FlipH=mirror; a.Art.Key=Order(pt.Y);
     }
+    float airDelta;
     void Layout(){
         world.Scale=Vector2.One*zoom;
         world.Position=new(Mathf.Clamp(extent.X/2-pos.X*zoom,extent.X*(1-zoom),0),Mathf.Clamp(extent.Y/2-pos.Y*zoom,extent.Y*(1-zoom),0));
@@ -238,7 +271,8 @@ public partial class Camp : Node2D
             var s=p.Art.Sprite;var left=p.At-new Vector2(p.Size.X/2,p.Size.Y);
             var drift=-view*extent*new Vector2(.0975f,.0946f)*p.Drift;
             var slope=p.Drift==0&&p.Reveal==null&&p.Relief!=0?(p.Relief+.7f)/3200f:0;
-            var shear=view.X*163*slope;var sy=1+view.Y*89*slope;
+            var shear=view.X*163*slope;
+            if(!reducedTutorialMotion && p.Reveal!=null)shear+=.012f*Veilles.Breeze(p.At.X,elapsed);var sy=1+view.Y*89*slope;
             var origin=new Vector2(p.Size.X/2,p.Size.Y+p.Pivot);
             var u=p.Size/s.Texture.GetSize();
             s.Transform=new Transform2D(new Vector2(u.X,0),new Vector2(shear*u.Y,sy*u.Y),
@@ -250,25 +284,57 @@ public partial class Camp : Node2D
                 if(p.Flip)focus.X=p.Size.X-focus.X;
                 p.Reveal.SetShaderParameter("amount",amount);p.Reveal.SetShaderParameter("focus",focus);
             }
-            if(p.Glow!=null)p.Glow.Modulate=new Color(1,1,1,.65f+.25f*Mathf.Sin(elapsed*3+p.At.X));
+            if(p.Glow!=null)p.Glow.Modulate=new Color(1,1,1,reducedTutorialMotion?.65f:.65f+.19f*Mathf.Sin(elapsed*3+p.At.X)+.06f*Veilles.Breeze(p.At.X,elapsed));
         }
         foreach(var pickup in pickups.Values)pickup.Sprite.Visible=PickupAvailable(pickup.Site.Id);
+        int body=0;
         var wave=(elapsed%16);var t=Mathf.Clamp((wave%8-1)/4,0,1);if(wave>=8)t=1-t;
         foreach(var a in actors){
             var joined=a.Site=="hizumi"&&phase>=2||a.Site=="siblings"&&phase>=3;
             a.Art.Sprite.Visible=!joined;
             var at=a.Id=="silas"?a.Fixed+new Vector2(150,-94)*t:a.Fixed;
-            Place(a,at,a.Row,a.Flip,0);
+            bool porter=a.Id=="silas";
+            bool walking=porter&&t>0&&t<1;
+            if(porter)
+            {
+                var atlas=(AtlasTexture)a.Art.Sprite.Texture;
+                int cell=walking&&(int)(t*12)%2==0?2:1;
+                atlas.Region=new Rect2(cell*atlas.Region.Size.X,0,atlas.Region.Size.X,atlas.Region.Size.Y);
+            }
+            Place(a,at,a.Row,porter?wave>=8:a.Flip,0);
+            if(walking&&!reducedTutorialMotion)a.Art.Sprite.Position+=Vector2.Up*(2*Mathf.Abs(Mathf.Sin(t*12*Mathf.Pi)));
+            feet[body++]=new(at,joined?0:a.Size*.28f,0);
         }
         Place(player,pos,row,flip,appearance.X>0?(int)(stride/3.5f)%16+1:0);
         int sortHash=HashCode.Combine(player.Art.Key,actors.First(a=>a.Id=="silas").Art.Key);
         if(sortHash!=lastDepth){lastDepth=sortHash;Sort();}
+        feet[body]=new(pos,41,0);
+        var hand=pos+ClearingIntro.Lantern[row]*player.Art.Sprite.Scale*new Vector2(flip?-1:1,1);
+        campAir.Update(airDelta,feet,new MapAtmosphere.Lamp(hand,new Vector2(hand.X,pos.Y),player.Art.Sprite.ZIndex+1,new Color(1,.53f,.16f,.31f)));
+        airDelta=0;
     }
-    Vector2 Stand(Site s)=>s.Id=="silas"?actors.First(a=>a.Id=="silas").Art.Sprite.Position+new Vector2(-23,144):s.Stand;
+    Vector2 Stand(Site s)
+    {
+        if(s.Id!="silas")return s.Stand;
+        var sprite=actors.First(a=>a.Id=="silas").Art.Sprite;
+        return sprite.Position+sprite.Texture.GetSize()*sprite.Scale*new Vector2(.5f,1);
+    }
     public override void _Process(double delta){
         if(player==null)return;
         float dt=(float)Math.Min(delta,.05);elapsed+=dt;pageTime+=dt;noticeTime-=dt;
         if(zoomSince>=0){var u=Mathf.Clamp((elapsed-zoomSince)/.32f,0,1);zoom=Mathf.Lerp(zoomFrom,follow?1.48f:1,u*u*(3-2*u));if(u>=1)zoomSince=-1;}
+        airDelta=dt;
+        if(demo && !arrivalInputLocked)
+        {
+            if(ArrivalDialog && pageTime>pages[page].Text.Length/34f+2)Advance();
+            if(dialog=="" && arrivalStage==ArrivalCompleted)
+            {
+                if(tour==0)Go(sites["basile"].Stand,null);
+                tour+=dt;
+                if(tour>=2 && !follow){zoomFrom=zoom;zoomSince=elapsed;follow=true;}
+                if(tour>10){GD.Print("Prologue filmé jusqu’au camp");GetTree().Quit();}
+            }
+        }
         var old=pos;
         notebookButton.Disabled=dialog!="";
         if(dialog==""&&!notebook.IsOpen){
@@ -325,7 +391,7 @@ public partial class Camp : Node2D
     Site? InteractiveAt(Vector2 p)=>
         sites.Values.Where(Available).Where(s=>pickups.TryGetValue(s.Id,out var pickup)?pickup.Sprite.GetRect().HasPoint(pickup.Sprite.ToLocal(world.ToGlobal(p))):s.Id=="ruin"?s.At.DistanceTo(p)<43:
             actors.Any(a=>a.Site==s.Id&&a.Art.Sprite.Visible&&a.Art.Sprite.GetRect().HasPoint(a.Art.Sprite.ToLocal(p*zoom+world.Position))
-               && p.DistanceTo(a.Fixed-new Vector2(0,45))<80))
+               && p.DistanceTo(a.Art.Sprite.Position+a.Art.Sprite.Texture.GetSize()*a.Art.Sprite.Scale*.5f)<80))
             .OrderBy(s=>s.At.DistanceTo(p)).FirstOrDefault();
     bool Available(Site s)=>pickups.ContainsKey(s.Id)?PickupAvailable(s.Id): !(s.Id=="hizumi"&&phase>=2||s.Id=="siblings"&&phase>=3);
     Site? Nearby()=>sites.Values.Where(Available).Where(s=>Stand(s).DistanceTo(pos)<55).OrderBy(s=>Stand(s).DistanceTo(pos)).FirstOrDefault();
@@ -435,11 +501,10 @@ public partial class Camp : Node2D
         void Panel(float x,float y,float w,float h)=>NativeUi.DrawPanel(this,new Rect2(x,y,w,h));
         void PulsePanel(Rect2 rect){
             float pulse=c.TutorialPulse;
-            DrawRect(rect,new Color(Gold,.035f+.095f*pulse));
-            DrawRect(rect,new Color(Gold,.35f+.65f*pulse),false,2.5f,true);
+            Veilles.Panel(this,rect.Grow(3),new Color(Gold,.04f+.12f*pulse),new Color(Gold,.5f+.5f*pulse));
         }
         public override void _Draw(){
-            Panel(22,22,540,76);Label("LE TOME DES SILENCES",42,51,23,Gold);Label("Camp des fouilles",42,80,21,Text);
+            Panel(22,22,540,76);DrawString(Veilles.Title,new Vector2(42,54),"Le Tome des Silences",HorizontalAlignment.Left,-1,32,Gold);Label("Camp des fouilles",42,80,21,Text);
             Panel(1130,843,516,76);
             if(c.ObjectiveHighlight)PulsePanel(new Rect2(1130,843,516,76));
             Label("OBJECTIF PRINCIPAL",1151,873,17,Gold);

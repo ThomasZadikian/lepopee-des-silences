@@ -64,3 +64,19 @@ Observer le plan large, la cueillette, la sortie du bois mort et le bond. Vérif
 
 ## Trouvailles du Camp et inventaire du prologue
 Les cinq positions de `assets/camp.json` sont de vrais sites d’interaction, visibles seulement après zoom rapproché. Les cristaux donnent deux Babioles du camp et les trois plantes donnent trois Herbes médicinales. Les objets communs n’ont pas de prix de vente ; seule l’herbe est utilisable (soin de 20 PV, plafonné par le domaine). Le chapitre Inventaire du Carnet affiche les quantités et autorise le soin du Porteur à partir des ressources réellement obtenues au verdict du loup. Les IDs d’acquisition, les objets consommés, PV et PM sont conservés dans le checkpoint local v1 (compatibilité des sauvegardes antérieures) et transférés au Temple. Les trouvailles ne réapparaissent pas après sauvegarde ni consommation.
+
+## Passe picturale du prologue
+
+La direction retenue le 23 décembre combine les silhouettes en pixels, les lavis du manuscrit et la lumière chaude des trouées. Dans le prologue, le bord doré irrégulier remplace le contour rectangulaire des panneaux de dialogue. Les petits boutons restent distincts des illustrations. Les repères du combat restent ceux de BattleProjection.
+
+- `Veilles.cs` produit deux masques de pigment de 512 × 96 partagés par les panneaux. Le texte et la zone cliquable restent à l’intérieur du rectangle d’origine. La matière déborde de quelques pixels.
+- La perspective des héros s’applique aux deux axes. La respiration au repos conserve les pieds comme origine. Les silhouettes de la carte reçoivent un liseré orienté vers le haut et la droite. La chaleur de la lumière suit des bandes obliques calculées à partir de la position au sol. Il s’agit d’un éclairage stylisé sans test d’occlusion par les arbres.
+- Au Camp, les points de contact et la lampe du Porteur alimentent MapAtmosphere. Le vent module les toiles et la lumière. Pour Silas, les cases 1 et 2 de la planche existante alternent pendant la marche. La position d’interaction accompagne le panier. La clairière conserve les huit poses du loup, avec une menace puis un repli avant le bond.
+- SideBattle conserve le calcul des actions et le moment des impacts. Lors d’un changement volontaire de rang, les quatre héros emploient leur planche latérale. La figure du loup blessé passe en position basse puis disparaît après le dernier impact.
+- `--reduced-motion` coupe entre autres la respiration, les rafales, les poussières et le recul de préparation. Le déplacement indispensable et le changement de pose restent visibles.
+
+### Vérification reproductible
+
+Lancer `godot -- --clearing-intro-autoplay` dans le projet .NET compilé. La démonstration parcourt la cueillette, la rencontre, les leçons, l’Atlas, la victoire, la marche vers la sortie est et les trois pages d’Anselme. Le Porteur se dirige ensuite vers Basile, la caméra se rapproche et la démo se termine. Les écritures de sauvegarde sont désactivées par NativePrologueSave pour cet argument.
+
+Contrôler la ligne des pieds, les bords des panneaux, le passage devant les tentes et la lisibilité des textes en vue générale et rapprochée. Les tests sans rendu vérifient les positions projetées, les poses, la navigation et la reprise. Ils ne mesurent ni la lisibilité ni les performances GPU.

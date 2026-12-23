@@ -81,6 +81,7 @@ public partial class ClearingIntro
                 if(elapsed>=2.88f)Enter(Beat.CampLine);
                 break;
             case Beat.FreeWalk:
+                if(auto && elapsed>1 && freeRoute.Count==0)GoFree(CampExitPoint);
                 Vector2 dir=new((Input.IsPhysicalKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.Left)?1:0),
                     (Input.IsPhysicalKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)||Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.Up)?1:0));
                 WalkFree(dt,dir);

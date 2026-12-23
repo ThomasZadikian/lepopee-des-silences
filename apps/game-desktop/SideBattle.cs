@@ -163,6 +163,7 @@ public partial class SideBattle : Control
     }
     private void Phase(string name, float length)
     {
+        if(automatic)GD.Print($"Film {Engine.GetProcessFrames()} {name}");
         phase = name; elapsed = 0; duration = length; contactAt=length*.44f; hit = false; autoWait = 1.42f;
         Controls(); QueueRedraw();
     }
@@ -234,6 +235,9 @@ public partial class SideBattle : Control
     {
         if (hit || cue == null) return;
         hit = true;
+        if(IsClearing && air!=null && cue.TargetId is Guid victim && frames.TryGetValue(victim,out var targetFrame)
+            && frames.TryGetValue(cue.ActorId,out var sourceFrame) && cue.Impacts.Any(i=>i.VitalityDelta>0&&!i.Missed&&!i.Dodged))
+            air.KickUp(targetFrame.Foot,sourceFrame.Foot-targetFrame.Foot);
         foreach(var impact in cue.Impacts)
             if(!impact.Missed&&!impact.Dodged&&(impact.VitalityDelta>0||impact.GuardAbsorbed>0))
                 hitAt[impact.CombatantId]=visualClock;
@@ -294,6 +298,11 @@ public partial class SideBattle : Control
         if (phase == "action" && elapsed >= contactAt) Contact();
         if (duration > 0 && elapsed >= duration) Next();
         TickTutorial(dt);
+        if(automatic && IsClearing && phase=="verdict" && elapsed>2.6f && view.Status=="Completed" && !finished)
+        {
+            Finish();
+            return;
+        }
         if (phase == "ready" && automatic && !TutorialModal && !busy && (autoWait -= dt) <= 0 && Active is { } actor)
         {
             if (selection != null) { Choose(selection.Targets.First()); }

@@ -13,7 +13,8 @@ internal static class NativeUi
             ContentMarginLeft = 18, ContentMarginRight = 18,
             ContentMarginTop = 10, ContentMarginBottom = 10,
         };
-        box.SetBorderWidthAll(1);
+        box.BorderWidthBottom=2; box.BorderWidthTop=1;
+        box.Skew=new Vector2(.075f,0);
         return box;
     }
 
@@ -39,8 +40,7 @@ internal static class NativeUi
 
     internal static void DrawPanel(CanvasItem canvas, Rect2 box, float opacity = .89f)
     {
-        canvas.DrawRect(box, new(Ink,opacity));
-        canvas.DrawRect(box,new Color(Gold,.55f),false);
+        Veilles.Panel(canvas,box,new Color(new Color("171527"),Mathf.Min(1,opacity+.06f)),new Color(Gold,.84f));
     }
 
     internal static void DrawBubble(CanvasItem canvas, Vector2 topLeft, float width, string text)
@@ -83,12 +83,12 @@ internal static class NativeUi
         DrawPanel(canvas,box);
         var font=ThemeDB.FallbackFont;
         var left=box.Position+new Vector2(22+offset,0);
-        canvas.DrawString(font,left+new Vector2(0,33),speaker,HorizontalAlignment.Left,-1,23,Gold);
+        canvas.DrawString(Veilles.Title,left+new Vector2(0,37),speaker,HorizontalAlignment.Left,-1,31,Gold);
         int row=0;
         foreach(var line in visibleText.Split('\n').Take(3))
             canvas.DrawString(font,left+new Vector2(0,66+row++*24),line,HorizontalAlignment.Left,-1,20,Text);
         var actionWidth=font.GetStringSize(action,HorizontalAlignment.Left,-1,16).X;
-        canvas.DrawString(font,box.Position+new Vector2(box.Size.X-22-actionWidth,box.Size.Y-12),action,
+        canvas.DrawString(font,box.Position+new Vector2(box.Size.X-22-actionWidth,box.Size.Y-19),action,
             HorizontalAlignment.Left,-1,16,Gold);
     }
 }

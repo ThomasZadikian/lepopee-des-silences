@@ -23,6 +23,7 @@ public partial class Camp
 
     void BeginArrival()
     {
+        if(demo)GD.Print($"Film {Engine.GetProcessFrames()} Camp");
         route.Clear();pending=null;row=2;flip=true;notice="";noticeTime=0;
         var portrait=data.GetProperty("residents").EnumerateArray().Where(a=>Str(a,"id")=="anselme")
             .Select(a=>Str(a,"portrait")).Single();

@@ -56,7 +56,7 @@ public partial class SideBattle
         {
             var on = state is "hover" or "focus" or "pressed";
             var style = new StyleBoxFlat { BgColor = on ? new("42314b") : new("1c1729"), BorderColor = on ? gold : new("806344") };
-            style.SetBorderWidthAll(1); style.SetCornerRadiusAll(4); b.AddThemeStyleboxOverride(state, style);
+            style.BorderWidthTop=1; style.BorderWidthBottom=2; style.Skew=new Vector2(.075f,0); b.AddThemeStyleboxOverride(state, style);
         }
         b.Pressed += () => { if (!busy && !b.IsQueuedForDeletion()) action(); };
         buttons.Add(b); AddChild(b); return b;
