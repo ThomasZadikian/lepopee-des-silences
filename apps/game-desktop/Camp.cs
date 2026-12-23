@@ -325,7 +325,7 @@ public partial class Camp : Node2D
         foreach(var a in actors){
             var joined=a.Site=="hizumi"&&phase>=2||a.Site=="siblings"&&phase>=3;
             a.Art.Sprite.Visible=!joined;
-            var at=a.Id=="silas"?a.Fixed+new Vector2(150,-94)*t:a.Fixed;
+            var at=a.Id=="anselme"?AnselmeFoot:a.Id=="silas"?a.Fixed+new Vector2(150,-94)*t:a.Fixed;
             bool porter=a.Id=="silas";
             bool walking=porter&&t>0&&t<1;
             if(porter)
@@ -334,13 +334,19 @@ public partial class Camp : Node2D
                 int cell=walking&&(int)(t*12)%2==0?2:1;
                 atlas.Region=new Rect2(cell*atlas.Region.Size.X,0,atlas.Region.Size.X,atlas.Region.Size.Y);
             }
+            if(a.Id=="anselme")
+            {
+                var atlas=(AtlasTexture)a.Art.Sprite.Texture;
+                int cell=anselmeWalking&&(int)(anselmeStride/9)%2==0?2:1;
+                atlas.Region=new Rect2(cell*160,0,160,148);
+            }
             Place(a,at,a.Row,porter?wave>=8:a.Flip,0);
 
             feet[body++]=new(at,joined?0:a.Size*.28f/RoomScale,0);
         }
         int frame=ExplorationCharsets.Frame(stride,appearance.X>.01f);
         Place(player,pos,row,flip,frame);
-        int sortHash=HashCode.Combine(player.Art.Key,actors.First(a=>a.Id=="silas").Art.Key);
+        int sortHash=HashCode.Combine(player.Art.Key,actors.First(a=>a.Id=="silas").Art.Key,actors.First(a=>a.Id=="anselme").Art.Key);
         if(sortHash!=lastDepth){lastDepth=sortHash;Sort();}
         feet[body]=new(pos,41/RoomScale,0);
         var hand=pos+ExplorationCharsets.Lantern(ClearingIntro.Lantern[row],player.Art.Sprite.Scale.X,flip);
@@ -349,6 +355,11 @@ public partial class Camp : Node2D
     }
     Vector2 Stand(Site s)
     {
+        if(s.Id=="anselme"&&arrivalAnselmeFoot.HasValue)
+        {
+            var approach=AnselmeFoot+new Vector2(24,-8);
+            return grid.Can(approach)?approach:AnselmeFoot;
+        }
         if(s.Id!="silas")return s.Stand;
         var sprite=actors.First(a=>a.Id=="silas").Art.Sprite;
         return sprite.Position+new Vector2(80,ResidentFoot("silas"))*sprite.Scale;
@@ -387,19 +398,26 @@ public partial class Camp : Node2D
             wasSouth=isSouth;
         }
         var d=pos-old;appearance.X=d.Length();
-        if(appearance.X>.01){stride+=appearance.X*RoomScale;int[] dirs=[0,1,2,4,3];
-            row=dirs[(int)Mathf.Round(Mathf.Atan2(Mathf.Abs(d.X),d.Y)*4/Mathf.Pi)];flip=d.X<0;}
+        if(appearance.X>.01){stride+=appearance.X*RoomScale;Face(d);}
         Layout();hud.QueueRedraw();
         bool domainAtSouth()=>dialog=="";
     }
-    void WalkQueued(float dt)
+    void Face(Vector2 direction)
     {
-        float budget=WalkSpeed*dt;
-        while(budget>0&&route.TryPeek(out var step)){
-            var gap=pos.DistanceTo(step);
-            if(gap<=budget){route.Dequeue();pos=step;budget-=gap;}
-            else{pos=pos.MoveToward(step,budget);budget=0;}
+        if(direction.LengthSquared()<.0001f)return;
+        int[] dirs=[0,1,2,4,3];
+        row=dirs[(int)Mathf.Round(Mathf.Atan2(Mathf.Abs(direction.X),direction.Y)*4/Mathf.Pi)];
+        flip=direction.X<0;
+    }
+    void WalkQueued(float dt)=>pos=WalkPath(pos,route,WalkSpeed*dt);
+    static Vector2 WalkPath(Vector2 point,Queue<Vector2> path,float budget)
+    {
+        while(budget>0&&path.TryPeek(out var step)){
+            var gap=point.DistanceTo(step);
+            if(gap<=budget){path.Dequeue();point=step;budget-=gap;}
+            else{point=point.MoveToward(step,budget);budget=0;}
         }
+        return point;
     }
     public override void _Input(InputEvent e){
         if(hud==null || arrivalInputLocked || e is InputEventKey k0&&(!k0.Pressed||k0.Echo))return;
@@ -488,6 +506,7 @@ public partial class Camp : Node2D
         if(!grid.Can(new(x,y))){Say("Position de sauvegarde incompatible.");return;}
         NativeProfile.Name=givenName?.Trim()??"";NativeProfile.Inventory=NativePrologueInventory.Restore(bag);
         pos=new(x,y);phase=nextPhase;arrivalStage=savedArrival;follow=cameraFollow;zoom=follow?FollowZoom:1;zoomSince=-1;route.Clear();pending=null;
+        arrivalAnselmeFoot=arrivalStage==0?null:AnselmeWalkEnd;anselmeWalking=false;anselmeRoute.Clear();
         if(arrivalStage==ArrivalPending){wasSouth=true;BeginArrival();}
         Layout();
     }
@@ -544,7 +563,17 @@ public partial class Camp : Node2D
             Veilles.Panel(this,rect.Grow(3),new Color(Gold,.04f+.12f*pulse),new Color(Gold,.5f+.5f*pulse));
         }
         public override void _Draw(){
-            if(c.arrivalInputLocked)return;
+            if(c.arrivalInputLocked)
+            {
+                if(c.arrivalCalled)
+                {
+                    var mark=c.world.Transform*(c.player.Art.Sprite.Position+new Vector2(c.player.Art.Sprite.Texture.GetWidth()*c.player.Art.Sprite.Scale.X*.5f,-5));
+                    mark-=new Vector2(7,4);
+                    DrawStringOutline(c.font,mark,"!",HorizontalAlignment.Left,-1,30,4,new Color("1b1322"));
+                    DrawString(c.font,mark,"!",HorizontalAlignment.Left,-1,30,Gold);
+                }
+                return;
+            }
             Panel(22,22,540,76);DrawString(Veilles.Title,new Vector2(42,54),"Le Tome des Silences",HorizontalAlignment.Left,-1,32,Gold);Label("Camp des fouilles",42,80,21,Text);
             Panel(1130,843,516,76);
             if(c.ObjectiveHighlight)PulsePanel(new Rect2(1130,843,516,76));

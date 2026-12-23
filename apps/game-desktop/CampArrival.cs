@@ -12,11 +12,15 @@ public partial class Camp
     const string QuestNotification="Mise à jour du suivi de quête principal";
     int arrivalStage;
     bool arrivalInputLocked;
-    float arrivalClock,arrivalSettle;
+    float arrivalClock,arrivalSettle,anselmeStride;
     Vector2 arrivalFocus;
+    Vector2? arrivalAnselmeFoot;
+    readonly Queue<Vector2> anselmeRoute=new();
+    bool anselmeWalking,arrivalCalled;
+    Vector2 AnselmeFoot=>arrivalAnselmeFoot??sites["anselme"].At;
     ColorRect? arrivalVeil;
-    const float ArrivalZoom=1.48f, WalkStart=3.65f;
-    static readonly Vector2 ArrivalWalkEnd=new(240,824);
+    const float ArrivalZoom=1.48f, WalkStart=5.25f;
+    static readonly Vector2 ArrivalWalkEnd=new(296,800), AnselmeWalkEnd=new(240,824);
     readonly bool reducedTutorialMotion=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
     bool ArrivalDialog=>dialog is "arrival-anselme" or "arrival-objective" or "arrival-notification";
     bool ObjectiveHighlight=>dialog=="arrival-objective";
@@ -30,12 +34,16 @@ public partial class Camp
     // cycle and the existing greeting. No separate scene or recorded film.
     void PresentArrival(CanvasLayer ui)
     {
-        arrivalInputLocked=true;arrivalClock=arrivalSettle=0;
+        arrivalInputLocked=true;arrivalClock=arrivalSettle=anselmeStride=0;
+        arrivalCalled=anselmeWalking=false;arrivalAnselmeFoot=null;
         arrivalFocus=pos;follow=false;zoomSince=-1;
         zoom=reducedTutorialMotion?1:ArrivalZoom;
         var path=grid.Path(pos,ArrivalWalkEnd);
         if(path.Length==0)throw new InvalidOperationException("Parcours d’accueil du Camp impraticable.");
         route.Clear();foreach(var pt in path)route.Enqueue(pt);
+        var approach=grid.Path(AnselmeFoot,AnselmeWalkEnd);
+        if(approach.Length==0)throw new InvalidOperationException("Parcours d’Anselme impraticable.");
+        anselmeRoute.Clear();foreach(var pt in approach)anselmeRoute.Enqueue(pt);
         pending=null;notebookButton.Disabled=true;notebookButton.Hide();
         arrivalVeil=new ColorRect{Color=Colors.Black,Size=extent,MouseFilter=Control.MouseFilterEnum.Ignore};
         ui.AddChild(arrivalVeil);
@@ -50,8 +58,8 @@ public partial class Camp
         {
             // From the western gate, pull back to reveal the entire painting;
             // hold the vista, then smoothly return to the Porteur.
-            float outT=Mathf.SmoothStep(0,1,(arrivalClock-.65f)/1.50f);
-            float inT=Mathf.SmoothStep(0,1,(arrivalClock-2.85f)/.80f);
+            float outT=Mathf.SmoothStep(0,1,(arrivalClock-.65f)/2.10f);
+            float inT=Mathf.SmoothStep(0,1,(arrivalClock-3.90f)/1.35f);
             zoom=Mathf.Lerp(Mathf.Lerp(ArrivalZoom,1,outT),ArrivalZoom,inT);
             arrivalFocus=pos.Lerp(extent*.5f,outT*(1-inT));
         }
@@ -59,10 +67,26 @@ public partial class Camp
         {
             WalkQueued(dt);
             arrivalFocus=pos;
-            if(route.Count==0)
+            // Anselme notices the arriving explorer and walks after him using
+            // the same collision-aware grid, with his own existing step poses.
+            if(arrivalClock>=start+.65f&&anselmeRoute.Count>0)
+            {
+                var old=AnselmeFoot;
+                arrivalAnselmeFoot=WalkPath(old,anselmeRoute,WalkSpeed*.87f*dt);
+                float travelled=old.DistanceTo(AnselmeFoot);anselmeStride+=travelled;
+                anselmeWalking=travelled>.01f&&anselmeRoute.Count>0;
+            }
+            if(route.Count==0&&anselmeRoute.Count==0)
             {
                 arrivalSettle+=dt;
-                if(arrivalSettle>=.30f)
+                if(!arrivalCalled&&arrivalSettle>=.20f)
+                {
+                    arrivalCalled=true;
+                    Face(AnselmeFoot-pos);
+                }
+                // A short reaction beat after the head turns, then the
+                // original greeting. Never release movement in between.
+                if(arrivalSettle>=.70f)
                 {
                     arrivalInputLocked=false;
                     notebookButton.Show();
@@ -80,7 +104,7 @@ public partial class Camp
     void BeginArrival()
     {
         if(demo)GD.Print($"Film {Engine.GetProcessFrames()} Camp");
-        route.Clear();pending=null;row=2;flip=true;notice="";noticeTime=0;
+        route.Clear();pending=null;Face(AnselmeFoot-pos);notice="";noticeTime=0;
         var portrait=data.GetProperty("residents").EnumerateArray().Where(a=>Str(a,"id")=="anselme")
             .Select(a=>Str(a,"portrait")).Single();
         StartArrivalPage("arrival-anselme",sites["anselme"].Name,ArrivalGreeting,portrait);
@@ -125,22 +149,41 @@ public partial class Camp
         var spawn=pos;
         if(!arrivalInputLocked||dialog!=""||!notebookButton.Disabled||notebookButton.Visible)
             throw new Exception("Le Camp doit être présenté avant l’interpellation d’Anselme.");
-        bool walked=false,presented=false;
-        for(int i=0;i<180&&arrivalInputLocked;i++)
+        bool walked=false,presented=false,approached=false,turned=false;
+        var guardPost=AnselmeFoot;var npcCells=new HashSet<float>();
+        // Real held movement key (polled by _Process), plus direct click and
+        // interaction attempts, must never override the scripted trajectories.
+        var held=new InputEventKey{Keycode=Key.Right,PhysicalKeycode=Key.Right,Pressed=true};
+        Input.ParseInputEvent(held);Input.FlushBufferedEvents();
+        try
         {
-            _Input(new InputEventKey{Keycode=Key.V,Pressed=true});
-            _Input(new InputEventKey{Keycode=Key.E,Pressed=true});
-            _Input(new InputEventKey{Keycode=Key.Escape,Pressed=true});
-            _Process(.05);
-            if(!grid.Can(pos)||follow||notebook.IsOpen||pickups.Values.Any(p=>p.Sprite.Visible))
-                throw new Exception("Déplacement d’arrivée invalide ou trouvaille dévoilée.");
-            if(zoom<=1.001f&&pos==spawn)presented=true;
-            if(pos!=spawn){if(!presented)throw new Exception("La marche précède la vue d’ensemble.");walked=true;}
-            if(arrivalInputLocked&&dialog!="")throw new Exception("Anselme parle avant la fin de la présentation.");
+            if(!Input.IsKeyPressed(Key.Right))throw new Exception("La touche de déplacement n’est pas maintenue pendant le test.");
+            for(int i=0;i<260&&arrivalInputLocked;i++)
+            {
+                _Input(new InputEventKey{Keycode=Key.V,Pressed=true});
+                _Input(new InputEventKey{Keycode=Key.E,Pressed=true});
+                _Input(new InputEventKey{Keycode=Key.C,Pressed=true});
+                _Input(new InputEventKey{Keycode=Key.Escape,Pressed=true});
+                _Input(new InputEventMouseButton{ButtonIndex=MouseButton.Left,Pressed=true,Position=new(900,480)});
+                _Process(.05);
+                if(!grid.Can(pos)||!grid.Can(AnselmeFoot)||follow||notebook.IsOpen||pickups.Values.Any(p=>p.Sprite.Visible))
+                    throw new Exception("Déplacement d’arrivée invalide ou trouvaille dévoilée.");
+                if(zoom<=1.001f&&pos==spawn)presented=true;
+                if(arrivalClock<(reducedTutorialMotion?.65f:WalkStart)&&pos!=spawn)
+                    throw new Exception("Le joueur a pu bouger pendant le travelling.");
+                if(pos!=spawn){if(!presented)throw new Exception("La marche précède la vue d’ensemble.");walked=true;}
+                if(AnselmeFoot!=guardPost)approached=true;
+                if(anselmeWalking)npcCells.Add(((AtlasTexture)actors.Single(a=>a.Id=="anselme").Art.Sprite.Texture).Region.Position.X);
+                if(arrivalInputLocked&&arrivalCalled&&flip&&pos==ArrivalWalkEnd&&AnselmeFoot==AnselmeWalkEnd)turned=true;
+                if(arrivalInputLocked&&dialog!="")throw new Exception("Anselme parle avant la fin de la présentation.");
+            }
         }
-        if(arrivalInputLocked||!walked||!presented||pos!=ArrivalWalkEnd||!notebookButton.Visible)
+        finally{held.Pressed=false;Input.ParseInputEvent(held);Input.FlushBufferedEvents();}
+        if(arrivalInputLocked||!walked||!presented||!approached||!turned||npcCells.Count<2||
+            pos!=ArrivalWalkEnd||AnselmeFoot!=AnselmeWalkEnd||!notebookButton.Visible||spawn.DistanceTo(pos)<100||
+            (!reducedTutorialMotion&&arrivalClock<7))
             throw new Exception("La vue d’ensemble doit précéder les premiers pas puis le dialogue.");
-        GD.Print("CAMP_ARRIVAL_CAMERA_OK");
+        GD.Print("CAMP_ARRIVAL_CAMERA_OK : vue entière, marche du Porteur et d’Anselme, retournement, contrôle verrouillé.");
         if(dialog!="arrival-anselme"||pages[0].Name!="Anselme"||pages[0].Portrait==null||
             TextOfPages()!=NativeProfile.Dialogue(ArrivalGreeting)||phase!=0||arrivalStage!=ArrivalPending||!notebookButton.Disabled)
             throw new Exception("Anselme doit interrompre le Porteur avec son prénom et son portrait, dès l’arrivée.");
