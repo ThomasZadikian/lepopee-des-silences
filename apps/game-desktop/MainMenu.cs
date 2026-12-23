@@ -66,7 +66,7 @@ public partial class MainMenu : Control
 
     void OpenCampSmoke() => Open(NativeProfile.CampScene);
     void OpenClearingIntro() => Open("res://ClearingIntro.tscn");
-    void OpenDuel() => Open("res://ClearingDuel.tscn");
+    void OpenDuel() => Open("res://ClearingEncounter.tscn");
     void OpenTraining() => Open("res://CombatTraining.tscn");
     void OpenPalaceLab() => Open("res://PalacePaintLab.tscn");
 

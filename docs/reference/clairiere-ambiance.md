@@ -13,13 +13,14 @@ Depuis `apps/game-desktop`, après import des ressources et compilation avec God
 | `godot -- --clearing-intro-autoplay` | Déroulé automatique pour la capture |
 | `godot --headless -- --clearing-intro-smoke` | Contrôle du scénario, des huit poses et du chargement réel du duel jusqu’à sa résolution |
 
-## Duel de démonstration
+## Combat de la clairière
 
-L’aperçu reste séparé du parcours principal. La cinématique émet `CombatRequested` une fois. La propriété `EncounterScene` de `ClearingIntro.tscn` référence `ClearingDuel.tscn`. Le changement de scène intervient après le fondu. Le test doit produire les trois marqueurs `CLEARING_INTRO_SMOKE_OK`, `CLEARING_DUEL_OK` et `CLEARING_RETURN_OK`.
+Le fondu suivant le bond charge `ClearingEncounter.tscn`, une instance de `CombatTraining.tscn` configurée pour la clairière. Le raccourci direct charge la même ressource. La scène conserve les rangs, les commandes, les cibles, le journal et les ancrages communs. Les sélecteurs de scénarios de test restent dans l’entraînement.
 
-- Cliquer sur Attaquer ou Garde, ou utiliser A et G. Une seule cible est disponible. R relance le duel et Échap retourne au titre. Les commandes de combat attendent la fin de la relecture.
-- `CombatTrainingModel.ClearingDuel` initialise un `TacticalCombat` éphémère. Le modèle commun résout les actions, le tour adverse et la fin. L’écran rejoue les événements et les impacts. Le mode automatique commence par une garde, puis attaque jusqu’à la fin. Il n’impose aucune issue.
-- Les statistiques sont des valeurs d’essai, avec 100 PV pour le Porteur, 46 pour le loup et des affinités neutres. Les combattants conservent les positions du rang avant et le cadre de 190 × 224 de l’atelier. L’aperçu ne distribue rien et ne modifie aucune sauvegarde. Il ne définit ni tutoriel définitif, ni suite narrative.
+- A ouvre le ciblage. Cliquer sur le loup ou appuyer sur 1 pour confirmer. Échap annule le ciblage ou retourne au titre. G active la garde, P passe le tour. Les boutons de rang suivent les déplacements légaux du moteur.
+- `ClearingEncounter.Start` associe la fiche de départ de Player au loup provisoire (46 PV, affinités neutres). `TacticalCombatFactory.CreateFromRoster` déploie les combattants. Le modèle commun utilise le combat actif de la traversée. Les événements du moteur alimentent la présentation.
+- Le mode de démonstration utilise une traversée temporaire sans récompense ni sauvegarde durable. Les techniques avancées, les objets et la suite de campagne restent hors de cet aperçu natif.
+- Le contrôle automatique vérifie le passage de la cinématique à la scène commune, la sérialisation en mémoire, le déplacement, le passage de tour, le redémarrage, la garde, le ciblage, la fin et le retour au titre. Marqueurs attendus `CLEARING_INTRO_SMOKE_OK`, `CLEARING_DUEL_OK scene=CombatTraining` et `CLEARING_RETURN_OK`.
 
 ## Modifier le décor
 

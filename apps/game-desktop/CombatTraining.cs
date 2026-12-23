@@ -16,12 +16,38 @@ public partial class CombatTraining : Control
     private readonly Dictionary<SideBattleRank, Button> ranks = new();
     private bool targetMode;
     private double inputDelay;
+    private Tween? replay;
     private bool smoke;
+    [Export] public bool IsClearing { get; set; }
+    private MapAtmosphere? air;
+    private MapAtmosphere.Body[] contacts = [];
+    private bool automatic, reduced;
+    private int step;
+    private double wait = 1.4;
+
 
     public override void _Ready()
     {
         smoke = OS.GetCmdlineUserArgs().Contains("--training-smoke");
-        backdrop = GD.Load<Texture2D>("res://assets/training/island-stage.svg");
+        var args = OS.GetCmdlineUserArgs();
+        automatic = IsClearing && args.Contains("--clearing-intro-autoplay");
+        reduced = args.Contains("--reduced-motion");
+        if (IsClearing)
+        {
+            var grove = GD.Load<PackedScene>("res://ClairiereDecor.tscn").Instantiate<Node2D>();
+            grove.GetNode<Node2D>("medicinales").Hide();
+            grove.ZIndex = -1900;
+            AddChild(grove);
+            air = new MapAtmosphere(this,
+                [new(new(970,544),new(460,74),-.31f,new Color(1,.7f,.36f,.09f))],
+                [new(new(1510,98),new(420,60),-.54f,new Color(1,.69f,.32f,.11f))],
+                12,-120,-50,20,reduced);
+            var veil = new ColorRect { Color=Colors.Black, Size=new(1672,941), ZIndex=200,
+                MouseFilter=MouseFilterEnum.Ignore };
+            AddChild(veil);
+            CreateTween().TweenProperty(veil,"modulate:a",0f,.42);
+        }
+        else backdrop = GD.Load<Texture2D>("res://assets/training/island-stage.svg");
         stage = new Node2D();
         AddChild(stage);
         var overlay = new TrainingOverlay(this) { MouseFilter = MouseFilterEnum.Ignore };
@@ -30,7 +56,7 @@ public partial class CombatTraining : Control
 
         var header = new HBoxContainer { Position = new Vector2(30, 95) };
         AddChild(header);
-        for (var i = 0; i < ScenarioNames.Length; i++)
+        for (var i = 0; !IsClearing && i < ScenarioNames.Length; i++)
         {
             var scenario = CombatTrainingModel.Scenarios[i];
             header.AddChild(BuildButton(ScenarioNames[i], () => Reset(scenario)));
@@ -75,7 +101,12 @@ public partial class CombatTraining : Control
             }
             return;
         }
-        Reset("melee");
+        Reset(IsClearing ? ClearingEncounter.Key : "melee");
+        if (IsClearing && args.Contains("--clearing-intro-smoke"))
+        {
+            try { VerifyEncounter(); Back(); }
+            catch (Exception ex) { GD.PushError(ex.ToString()); GetTree().Quit(1); }
+        }
     }
 
     private static Button BuildButton(string text, Action action)
@@ -89,8 +120,12 @@ public partial class CombatTraining : Control
 
     private void Reset(string scenario)
     {
+        replay?.Kill();
+        replay = null;
         model = new CombatTrainingModel(scenario);
         targetMode = false;
+        step = 0;
+        wait = 1.4;
         inputDelay = 0;
         foreach (var old in sprites.Values) old.QueueFree();
         sprites.Clear();
@@ -111,6 +146,8 @@ public partial class CombatTraining : Control
 
     private Texture2D SpriteArt(Combatant unit)
     {
+        if (unit.SourceDefinitionKey == ClearingEncounter.Wolf)
+            return GD.Load<Texture2D>("res://assets/clairiere/loup-figure.webp");
         var key = unit.SourceDefinitionKey.Split('.').Last();
         key = unit.Side == CombatantSide.Player
             ? key switch { "mina" => "mina", "elise" => "elise-canon", _ => "porteur" }
@@ -131,11 +168,38 @@ public partial class CombatTraining : Control
 
     private void Commit(Func<bool> command)
     {
-        if (inputDelay > 0) return;
+        if (inputDelay > 0 || replay != null) return;
         if (!command()) return;
         targetMode = false;
         inputDelay = .35;
-        Refresh();
+        if (air == null || reduced || OS.GetCmdlineUserArgs().Contains("--clearing-intro-smoke"))
+        {
+            Refresh();
+            return;
+        }
+        // Keep the previous frame until the canonical skill events have played.
+        attack.Disabled = guard.Disabled = pass.Disabled = true;
+        foreach (var button in ranks.Values) button.Disabled = true;
+        foreach (var sprite in sprites.Values) sprite.Modulate = Colors.White;
+        replay = CreateTween();
+        foreach (var cue in model.LastEvents)
+        {
+            if (cue.SkillKey == null || !sprites.TryGetValue(cue.ActorId, out var actor)) continue;
+            var at = actor.Position;
+            var shift = new Vector2(0, 6);
+            if (cue.TargetId is Guid target && target != cue.ActorId && homes.ContainsKey(target))
+                shift = (homes[target] - homes[cue.ActorId]).LimitLength(130);
+            replay.TweenProperty(actor, "position", at + shift, .24).SetTrans(Tween.TransitionType.Sine);
+            foreach (var hit in cue.Impacts.Where(h => h.VitalityDelta > 0))
+            {
+                if (!sprites.TryGetValue(hit.CombatantId, out var victim)) continue;
+                replay.TweenProperty(victim, "modulate", new Color(1.5f,.64f,.52f), .06);
+                replay.TweenProperty(victim, "modulate", Colors.White, .12);
+            }
+            replay.TweenProperty(actor, "position", at, .26).SetTrans(Tween.TransitionType.Sine);
+            replay.TweenInterval(.18);
+        }
+        replay.TweenCallback(Callable.From(() => { replay = null; Refresh(); }));
     }
 
     private void Refresh()
@@ -169,6 +233,8 @@ public partial class CombatTraining : Control
                     ? new Color(.6f, .6f, .7f) : Colors.White;
             }
         }
+        if (air != null)
+            contacts = new MapAtmosphere.Body[living.Length];
         attack.Text = targetMode ? "Annuler le choix" : "Attaque [A]";
         attack.Disabled = active is null || legal.Count == 0;
         guard.Disabled = pass.Disabled = active is null;
@@ -180,8 +246,57 @@ public partial class CombatTraining : Control
 
     public override void _Process(double delta)
     {
-        if (smoke || inputDelay <= 0) return;
-        inputDelay -= delta;
+        if (smoke) return;
+        if (air != null)
+        {
+            var i = 0;
+            foreach (var (id, box) in hitBoxes)
+                contacts[i++] = new(homes[id] + sprites[id].Position - box.Position, box.Size.X * .55f, 0);
+            air.Update((float)delta, contacts);
+        }
+        inputDelay = Math.Max(0, inputDelay - delta);
+        if (replay != null || !automatic || inputDelay > 0 || model.PlayerTurn == null || (wait -= delta) > 0) return;
+        if (step++ == 0) guard.EmitSignal(Button.SignalName.Pressed);
+        else if (!targetMode && !attack.Disabled) attack.EmitSignal(Button.SignalName.Pressed);
+        else if (targetMode) _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.Key1 });
+        else pass.EmitSignal(Button.SignalName.Pressed);
+        wait = targetMode ? .85 : 1.55;
+    }
+
+    private void VerifyEncounter()
+    {
+        if (model.Fight.Enemies.Single().SourceDefinitionKey != ClearingEncounter.Wolf ||
+            sprites.Values.Any(s => s.Texture is null) || hitBoxes.Count != 2)
+            throw new Exception("Distribution incorrecte dans la clairière.");
+        var resumed = NativeRunCheckpoint.Decode(NativeRunCheckpoint.Encode(model.Session));
+        if (resumed.RequireActiveTacticalCombat().Id != model.Fight.Id)
+            throw new Exception("La rencontre du loup ne se recharge pas.");
+        void Press(Button button)
+        {
+            if (button.Disabled) throw new Exception("Commande indisponible : " + button.Text);
+            button.EmitSignal(Button.SignalName.Pressed);
+            inputDelay = 0;
+        }
+        Press(ranks[SideBattleRank.Middle]);
+        if (model.Fight.RankOf(model.Fight.Allies.Single()) != SideBattleRank.Middle)
+            throw new Exception("Le changement de rang n’a pas été appliqué.");
+        Press(pass);
+        Reset(ClearingEncounter.Key);
+        Press(guard);
+        if (!model.LastEvents.Any(e => e.SkillKey == TacticalBasicGuard.Key))
+            throw new Exception("Garde absente.");
+        for (int i = 0; i < 20 && model.PlayerTurn != null; i++)
+        {
+            Press(attack);
+            if (!targetMode) throw new Exception("Le ciblage ne s’ouvre pas.");
+            _UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.Key1 });
+            if (targetMode || !model.LastEvents.Any(e => e.SkillKey == TacticalBasicAttack.Key))
+                throw new Exception("La cible n’a pas reçu l’attaque.");
+            inputDelay = 0;
+        }
+        if (model.Fight.Status == CombatStatus.Active || !attack.Disabled || !pass.Disabled)
+            throw new Exception("La rencontre ne se termine pas.");
+        GD.Print($"CLEARING_DUEL_OK scene={GetType().Name} status={model.Fight.Status} round={model.Fight.RoundNumber}");
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -242,12 +357,12 @@ public partial class CombatTraining : Control
         {
             if (scene.model is not { } m) return;
             NativeUi.DrawPanel(this, new Rect2(30, 30, 460, 55));
-            Text("ATELIER DE COMBAT · JEU NATIF", new Vector2(52, 66), 24, NativeUi.Gold);
+            Text(scene.IsClearing ? "LA CLAIRIÈRE" : "ATELIER DE COMBAT · JEU NATIF", new Vector2(52, 66), 24, NativeUi.Gold);
 
             var actor = m.PlayerTurn;
             var status = m.Fight.Status switch
             {
-                CombatStatus.Completed => "Entraînement réussi",
+                CombatStatus.Completed => scene.IsClearing ? "Victoire" : "Entraînement réussi",
                 CombatStatus.Failed => "Groupe vaincu",
                 _ when scene.targetMode => "Choisissez une cible · clic ou 1 à 3",
                 _ => $"{actor?.DisplayName ?? "Adversaire"}  ·  Tour {m.Fight.RoundNumber}",

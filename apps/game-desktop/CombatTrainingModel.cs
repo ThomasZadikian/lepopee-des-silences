@@ -8,9 +8,6 @@ using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Runs;
-using Leds.GameEngine.Domain.Rooms;
-using Leds.GameEngine.Domain.Nodes;
-using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.SharedBuildingBlocks.Time;
 
 internal sealed class CombatTrainingModel
@@ -28,6 +25,7 @@ internal sealed class CombatTrainingModel
     private readonly Queue<string> messages = new();
 
     public string Scenario { get; }
+    public Run Session { get; }
     public TacticalCombat Fight { get; }
     public IEnumerable<Combatant> Fighters => Fight.Allies.Concat(Fight.Enemies);
     public Combatant? PlayerTurn => Fight.Status == CombatStatus.Active
@@ -37,51 +35,20 @@ internal sealed class CombatTrainingModel
 
     public CombatTrainingModel(string scenario = "melee")
     {
-        if (!Scenarios.Contains(scenario, StringComparer.Ordinal))
-            throw new ArgumentOutOfRangeException(nameof(scenario));
         Scenario = scenario;
         enemyTurns = new(resolver, clock, []);
-        var player = new PlayerRunSnapshotCharacter(Guid.NewGuid(), "character.player.self", "Porteur",
-            new(100, 12, 6, 0, 24, 0, 0, 8, 0), []);
-        Fight = DeveloperCombatTraining.Create(Guid.NewGuid(), "Porteur", player, scenario, clock.UtcNow)
-            .RequireActiveTacticalCombat();
+        if (scenario == ClearingEncounter.Key)
+            Session = ClearingEncounter.Start(NativeProfile.DisplayName, clock.UtcNow);
+        else
+        {
+            if (!Scenarios.Contains(scenario, StringComparer.Ordinal))
+                throw new ArgumentOutOfRangeException(nameof(scenario));
+            var player = new PlayerRunSnapshotCharacter(Guid.NewGuid(), "character.player.self", "Porteur",
+                new(100, 12, 6, 0, 24, 0, 0, 8, 0), []);
+            Session = DeveloperCombatTraining.Create(Guid.NewGuid(), "Porteur", player, scenario, clock.UtcNow);
+        }
+        Fight = Session.RequireActiveTacticalCombat();
         Observe(enemyTurns.PlayWhileEnemyHasInitiative(Fight));
-    }
-
-    private CombatTrainingModel(TacticalCombat encounter)
-    {
-        Scenario = "clearing";
-        enemyTurns = new(resolver, clock, []);
-        Fight = encounter;
-        Observe(enemyTurns.PlayWhileEnemyHasInitiative(Fight));
-    }
-
-    // Isolated preview. No profile writes, persistent run, loot or catalog mutation.
-    public static CombatTrainingModel ClearingDuel(string name)
-    {
-        static CombatantSkill Hit(string key, string label, string visual, int power) =>
-            CombatantSkill.Create(key, label, "Damage", "SingleEnemy", "Damage", 0, 0, power,
-                tags: ["melee", $"visual:{visual}"], category: "Physical",
-                tacticalRange: 1, emotionalRegister: "Neutral");
-
-        var hero = Combatant.Create(CombatantId.New(), "character.player.self", name,
-            CombatantSide.Player, "Protagonist", 100, 100, 0, 0, 8, 0,
-            [Hit("skill.basic.strike", "Coup de poing", "fist", 7),
-             CombatantSkill.Create("skill.basic.guard", "Garde", "Guard", "Self", "Guard",
-                 0, 0, 8, tags: ["visual:guard"], emotionalRegister: "Neutral")],
-            attackPower: 12, defense: 6, speed: 24, maxMana: 8,
-            characterInstanceId: Guid.NewGuid(), sourceDefinitionKey: "character.player.self");
-        var wolf = Combatant.CreateEnemy("intro.wolf", "Loup blessé", "Guard", maxVitality: 46,
-            skills: [Hit("skill.wolf.bite", "Morsure", "claw", 10)],
-            attackPower: 9, defense: 1, speed: 16, mana: 8);
-        var neutral = EmotionalAffinityMatrixSnapshot.Create("preview-clearing-neutral",
-            from attack in Enum.GetValues<EmotionalType>()
-            from defense in Enum.GetValues<EmotionalType>()
-            select new EmotionalAffinityRuleSnapshot(attack, defense, DamageEffectiveness.Neutral, 1));
-        var front = new SideBattlePosition(SideBattleRank.Front, 0);
-        return new(TacticalCombat.Create(CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(),
-            [(hero, front)], [(wolf, front)], DateTime.UnixEpoch, canFlee: false,
-            emotionalAffinityMatrix: neutral, talentTechniquesOnly: true));
     }
 
     public IReadOnlyCollection<Combatant> AttackTargets => PlayerTurn is { } actor
@@ -143,8 +110,11 @@ internal sealed class CombatTrainingModel
         TacticalChargeRules.AwardUsefulAction(actor, targets, charged);
         if (result.FollowUpEvents is { } following) events.AddRange(following);
         Fight.MarkActiveCombatantActed(skill);
-        Add($"{actor.DisplayName} · {skill.DisplayName}");
-        Add(result.LogEntries);
+        if (Scenario != ClearingEncounter.Key)
+        {
+            Add($"{actor.DisplayName} · {skill.DisplayName}");
+            Add(result.LogEntries);
+        }
         Finish(events);
         return true;
     }
@@ -155,13 +125,31 @@ internal sealed class CombatTrainingModel
         var following = SideBattleTurn.Apply(Fight, enemyTurns);
         LastEvents = [.. direct ?? [], .. following.Events];
         CombatDamageRecorder.Record(Fight, LastEvents);
-        Add(following.LogEntries);
+        Journal(following.LogEntries);
     }
 
     private void Observe(TacticalEnemyTurnsResult result)
     {
         LastEvents = result.Events;
-        Add(result.LogEntries);
+        Journal(result.LogEntries);
+    }
+
+    private void Journal(IEnumerable<CombatLogEntryDto> logs)
+    {
+        if (Scenario != ClearingEncounter.Key) { Add(logs); return; }
+        foreach (var cue in LastEvents.Where(e => e.SkillKey != null))
+        {
+            var action = $"{cue.ActorName} · {cue.SkillName}";
+            if (cue.Impacts.Count == 0) Add(action);
+            foreach (var hit in cue.Impacts)
+            {
+                var name = Fighters.FirstOrDefault(u => u.Id.Value == hit.CombatantId)?.DisplayName;
+                var effect = hit.Missed ? "Raté" : hit.GuardGranted > 0 ? $"+{hit.GuardGranted} de garde"
+                    : $"{name} −{hit.VitalityDelta} PV";
+                if (hit.GuardAbsorbed > 0) effect += $" ({hit.GuardAbsorbed} absorbés)";
+                Add($"{action} · {effect}");
+            }
+        }
     }
 
     private void Add(IEnumerable<CombatLogEntryDto> entries)

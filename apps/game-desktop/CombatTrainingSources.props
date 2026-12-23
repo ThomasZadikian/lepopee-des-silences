@@ -50,5 +50,10 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Runs/TacticalCombat/TacticalImpactRecorder.cs" Link="Combat/Canonical/TacticalImpactRecorder.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Dtos/TacticalTargetPreviewDto.cs" Link="Combat/Canonical/TacticalTargetPreviewDto.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/EnemyTurns/Ai/ThreatTuning.cs" Link="Combat/Canonical/ThreatTuning.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/CombatRoster.cs" Link="Combat/Canonical/CombatRoster.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Tactical/ITacticalCombatFactory.cs" Link="Combat/Canonical/ITacticalCombatFactory.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Combats/Tactical/TacticalCombatFactory.cs" Link="Combat/Canonical/TacticalCombatFactory.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Runs/ChangeRunTalents/HeroTalentTrees.cs" Link="Combat/Canonical/HeroTalentTrees.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../services/game-engine/src/Leds.GameEngine.Application/Common/Exceptions/ConflictException.cs" Link="Combat/Canonical/ConflictException.cs" />
   </ItemGroup>
 </Project>
