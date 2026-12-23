@@ -123,20 +123,13 @@ public partial class Camp : Node2D
             NativeProfile.Resume=null;
             if(resume is {Scene:"camp"}) Restore(resume.X,resume.Y,resume.Phase,resume.Follow,resume.Name,resume.CampArrival,resume.Bag);
             else if(NativeProfile.ResumeCamp){NativeProfile.ResumeCamp=false;LoadSave();}
-            if(arrivedFromClearing)BeginArrival();
+            if(arrivedFromClearing)PresentArrival(ui);
             if(NativeProfile.NewPrologue){NativeProfile.NewPrologue=false;Save(showNotice:false);}
             Layout();
             var args=OS.GetCmdlineUserArgs();
             if(arrivedFromClearing)
             {
                 VerifyClearingArrival();
-                if(!NativePrologueSave.IsVerification)
-                {
-                    arrivalInputLocked=true;
-                    var arrivalVeil=new ColorRect{Color=Colors.Black,Size=extent,MouseFilter=Control.MouseFilterEnum.Ignore};ui.AddChild(arrivalVeil);
-                    var fadeIn=CreateTween();fadeIn.TweenProperty(arrivalVeil,"modulate:a",0,.65).SetTrans(Tween.TransitionType.Sine);
-                    fadeIn.TweenCallback(Callable.From(()=>{arrivalInputLocked=false;arrivalVeil.QueueFree();}));
-                }
                 if(args.Contains("--clearing-intro-smoke"))
                 {
                     CallDeferred(nameof(ReturnToTitleAfterClearingSmoke));return;
@@ -302,8 +295,9 @@ public partial class Camp : Node2D
     float airDelta;
     void Layout(){
         world.Scale=Vector2.One*zoom;
-        world.Position=new(Mathf.Clamp(extent.X/2-pos.X*zoom,extent.X*(1-zoom),0),Mathf.Clamp(extent.Y/2-pos.Y*zoom,extent.Y*(1-zoom),0));
-        var view=new Vector2(Mathf.Clamp((pos.X/extent.X-.5f)/.413f,-1,1),Mathf.Clamp((pos.Y/extent.Y-.5f)/.376f,-1,1))*1.56f;
+        var cameraFocus=arrivalInputLocked?arrivalFocus:pos;
+        world.Position=new(Mathf.Clamp(extent.X/2-cameraFocus.X*zoom,extent.X*(1-zoom),0),Mathf.Clamp(extent.Y/2-cameraFocus.Y*zoom,extent.Y*(1-zoom),0));
+        var view=new Vector2(Mathf.Clamp((cameraFocus.X/extent.X-.5f)/.413f,-1,1),Mathf.Clamp((cameraFocus.Y/extent.Y-.5f)/.376f,-1,1))*1.56f;
         forest.Position=extent*new Vector2(-.095f,-.12f)+view*extent*new Vector2(.03332f,.0315f);
         haze.Position=new Vector2(245,192)+view*new Vector2(15,9);
         foreach(var p in pieces){
@@ -376,19 +370,16 @@ public partial class Camp : Node2D
             }
         }
         var old=pos;
-        notebookButton.Disabled=dialog!="";
-        if(dialog==""&&!notebook.IsOpen){
+        notebookButton.Disabled=arrivalInputLocked||dialog!="";
+        if(arrivalInputLocked)TickArrivalPresentation(dt);
+        else if(dialog==""&&!notebook.IsOpen){
             var dir=new Vector2((Input.IsPhysicalKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.Left)?1:0),
                 (Input.IsPhysicalKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)||Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.Up)?1:0));
             if(dir!=Vector2.Zero){route.Clear();pending=null;var shift=dir.Normalized()*dt*WalkSpeed;
                 if(grid.Can(pos+new Vector2(shift.X,0)))pos.X+=shift.X;
                 if(grid.Can(pos+new Vector2(0,shift.Y)))pos.Y+=shift.Y;
             }else{
-                float budget=WalkSpeed*dt;
-                while(budget>0&&route.TryPeek(out var step)){
-                    var gap=pos.DistanceTo(step);
-                    if(gap<=budget){route.Dequeue();pos=step;budget-=gap;}else{pos=pos.MoveToward(step,budget);budget=0;}
-                }
+                WalkQueued(dt);
                 if(route.Count==0&&pending!=null){var s=pending;pending=null;if(Stand(s).DistanceTo(pos)<55)Interact(s);}
             }
             var isSouth=pos.X<=220&&pos.Y>=820;
@@ -400,6 +391,15 @@ public partial class Camp : Node2D
             row=dirs[(int)Mathf.Round(Mathf.Atan2(Mathf.Abs(d.X),d.Y)*4/Mathf.Pi)];flip=d.X<0;}
         Layout();hud.QueueRedraw();
         bool domainAtSouth()=>dialog=="";
+    }
+    void WalkQueued(float dt)
+    {
+        float budget=WalkSpeed*dt;
+        while(budget>0&&route.TryPeek(out var step)){
+            var gap=pos.DistanceTo(step);
+            if(gap<=budget){route.Dequeue();pos=step;budget-=gap;}
+            else{pos=pos.MoveToward(step,budget);budget=0;}
+        }
     }
     public override void _Input(InputEvent e){
         if(hud==null || arrivalInputLocked || e is InputEventKey k0&&(!k0.Pressed||k0.Echo))return;
@@ -544,6 +544,7 @@ public partial class Camp : Node2D
             Veilles.Panel(this,rect.Grow(3),new Color(Gold,.04f+.12f*pulse),new Color(Gold,.5f+.5f*pulse));
         }
         public override void _Draw(){
+            if(c.arrivalInputLocked)return;
             Panel(22,22,540,76);DrawString(Veilles.Title,new Vector2(42,54),"Le Tome des Silences",HorizontalAlignment.Left,-1,32,Gold);Label("Camp des fouilles",42,80,21,Text);
             Panel(1130,843,516,76);
             if(c.ObjectiveHighlight)PulsePanel(new Rect2(1130,843,516,76));

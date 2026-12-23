@@ -11,6 +11,7 @@ Depuis `apps/game-desktop`, après import des ressources et compilation avec God
 | `godot -- --clearing-intro-preview --clearing-wide` | Recherche en vue intégrale 1×, puis zoom scénarisé |
 | `godot -- --clearing-duel` | Lancer directement le duel manuel |
 | `godot -- --clearing-intro-autoplay` | Déroulé automatique pour la capture |
+| `godot -- --camp-arrival-preview` | Charge le Camp à l’entrée ouest avec la présentation et le dialogue réels, sans sauvegarde |
 | `godot --headless -- --clearing-intro-smoke` | Contrôle du scénario, des huit poses et du chargement réel du duel jusqu’à sa résolution |
 
 ## Combat de la clairière
@@ -20,8 +21,8 @@ La nouvelle traversée du Scénario ouvre cette carte après la saisie du préno
 - Les six exercices guident l’attaque classique, la garde, Perce-nuit, le soin par objet, l’analyse détaillée et l’Atlas, puis le changement de rang et la portée. L’état réel du loup est 60/100 PV et 20 garde au départ ; Morsure est son talent inné. La victoire réelle intervient au cinquième tour.
 - Au bouton Continuer de la victoire, `ClearingIntro.OpenAfterBattle` réinstancie la même scène peinte à l’emplacement du duel. Le loup n’est plus présent et la plante reste cueillie. Deux dialogues et quatre orientations précèdent une aide aux commandes : ZQSD, flèches, clic sur le sol ou directement sur les éléments interactifs. La reprise du contrôle attend la dernière validation manuelle. Le nouveau parcours ne redéclenche jamais le combat.
 - `ClearingReturn.cs` définit le masque de navigation de la peinture (sol praticable, racines et obstacles), le trajet au clic via `CampGrid`, les mêmes commandes clavier et V que le Camp, et la zone de sortie Est autour de (1632, 288). Le joueur atteint réellement le passage avant le fondu.
-- La destination est l’entrée ouest existante du Camp, (208, 864), près d’Anselme. Anselme interrompt le Porteur à l’arrivée : dialogue personnalisé, rappel du suivi principal en bas à droite, puis notification et nouvel objectif « Allez voir le maître d’œuvre Basile ». Chaque fenêtre se valide à la main ; le recrutement reste inchangé. Le premier checkpoint durable est enregistré au Camp ; le duel tutoriel reste hors de la persistance de campagne des futurs combats. Rien n’est raccordé au Hall ni au Palier.
-- Les marqueurs `CLEARING_FREE_RETURN_OK` et `CAMP_WEST_ARRIVAL_OK` exigent le parcours réel après la victoire, et `desktop-flow-smoke` passe maintenant par la clairière depuis le titre avant le Camp et le Temple.
+- La destination est l’entrée ouest existante du Camp, (208, 864), près d’Anselme. Le Camp est d’abord présenté dans le moteur : fondu, recul de la caméra en vue d’ensemble, retour au Porteur, marche guidée sur le chemin existant jusqu’à (240, 824), arrêt et regard vers Anselme. L’interface et les commandes restent suspendues pendant ce court plan ; les objets visibles uniquement en suivi ne sont pas dévoilés. En mouvement réduit, seul le fondu, la vue entière et la marche sont conservés. Anselme interpelle ensuite le Porteur : dialogue personnalisé, rappel du suivi principal en bas à droite, puis notification et nouvel objectif « Allez voir le maître d’œuvre Basile ». Chaque fenêtre se valide à la main ; le recrutement reste inchangé. Le premier checkpoint durable est enregistré au Camp ; le duel tutoriel reste hors de la persistance de campagne des futurs combats. Rien n’est raccordé au Hall ni au Palier.
+- Les marqueurs `CLEARING_FREE_RETURN_OK`, `CAMP_WEST_ARRIVAL_OK` et `CAMP_ARRIVAL_CAMERA_OK` exigent le parcours réel après la victoire, et `desktop-flow-smoke` passe maintenant par la clairière depuis le titre avant le Camp et le Temple.
 
 ## Modifier le décor
 

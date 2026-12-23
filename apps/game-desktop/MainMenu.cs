@@ -62,6 +62,11 @@ public partial class MainMenu : Control
         { root.SetMeta("training_started",true); CallDeferred(nameof(OpenTraining)); return; }
         if(args.Any(a=>a is "--hall-paint" or "--palier-paint" or "--palace-smoke"))
         { CallDeferred(nameof(OpenPalaceLab)); return; }
+        if(args.Contains("--camp-arrival-preview"))
+        {
+            if(!root.HasMeta("camp_arrival_preview_started"))
+            {root.SetMeta("camp_arrival_preview_started",true);NativeProfile.ArrivingFromClearing=true;CallDeferred(nameof(OpenCampSmoke));return;}
+        }
         if(args.Contains("--smoke")||args.Contains("--camp-smoke")||args.Contains("--prologue-smoke")||args.Contains("--capture"))
         { CallDeferred(nameof(OpenCampSmoke)); return; }
         Build();

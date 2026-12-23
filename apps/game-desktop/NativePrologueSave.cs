@@ -62,7 +62,7 @@ internal static class NativePrologueSave
         arg.EndsWith("-smoke", StringComparison.Ordinal) || arg is "--smoke" or "--capture" or "--temple-capture");
 
     internal static bool SuppressWrites => IsVerification || Godot.OS.GetCmdlineUserArgs().Any(arg =>
-        arg is "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay");
+        arg is "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay" or "--camp-arrival-preview");
 
     internal static void Smoke()
     {
