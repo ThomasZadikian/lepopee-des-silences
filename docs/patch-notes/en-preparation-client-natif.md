@@ -91,5 +91,7 @@
 
 ### Prologue · conversations des compagnons
 - Les rencontres scénarisées font l’objet d’un bref fondu noir, avec des déplacements de placement effectués seulement à écran opaque. Hizumi et le Porteur se font face ; au recrutement de Mina et Satyr, les quatre compagnons sont réunis en cercle, tournés vers le centre. La caméra cadre légèrement plus près, les acteurs réutilisent leurs véritables atlas, appuis, occlusions, ombres et éclairages du Camp. La scène reste jouée en direct.
-- Dialogue de Mina et Satyr validé : neuf répliques, de « Mina et Satyr Rastre, je présume ? » à « Maintenant que nous sommes tous réunis… ». La raison de l’expédition reste à écrire ; les répliques d’approche anticipée et celles de Hizumi restent inchangées.
+- Dialogue de Mina et Satyr validé : neuf répliques, de « Mina et Satyr Rastre, je présume ? » à « Maintenant que nous sommes tous réunis… ». Les répliques d’approche anticipée et celles de Hizumi restent inchangées.
 - Le passage à l’objectif suivant, la notification et la sauvegarde interviennent après la dernière réplique. Un fondu de sortie rétablit la vue d’exploration et le Porteur seul parmi les compagnons recrutés. Échap annule sans recruter, en restaurant l’appui et l’orientation précédents. Déplacement, caméra, Carnet et interactions sont suspendus durant la scène ; les trouvailles ne se révèlent pas au zoom de mise en scène.
+
+- Suite validée de la conversation à quatre : cinq nouvelles répliques exposent la langue ancienne, la recherche des origines par le mécène et le danger de la chambre. Hizumi intervient et Mina s’interroge sur ce que les explorateurs y ont vu. Quatorze répliques validées au total ; la suite narrative reste à valider.

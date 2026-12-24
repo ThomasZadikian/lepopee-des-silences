@@ -160,9 +160,21 @@ public partial class Camp
             if(a.Art.Key!=Order(foot.Y)||((AtlasTexture)a.Art.Sprite.Texture).Region.Position.Y!=128*r||a.Art.Sprite.FlipH!=mirrored)
                 throw new Exception("Ancrage ou regard incorrect : "+a.Id);
         }
-        if(id=="siblings"&&(pages.Count<9||!pages.Any(p=>p.Name=="Mina Rastre")||
-            !pages.Any(p=>p.Name=="Satyr Rastre")||!pages[^1].Text.EndsWith("réunis…")))
-            throw new Exception("Dialogue de recrutement incomplet.");
+        if(id=="siblings")
+        {
+            var script=data.GetProperty("siblings").EnumerateArray().ToArray();
+            var expectedPages=script.SelectMany(line=>
+            {
+                var speaker=Str(line,"speaker");
+                return NativeUi.Paginate(NativeProfile.Dialogue(Str(line,"text"))).Select(text=>
+                    new Page(Str(data.GetProperty("speakers"),speaker),text,Str(data.GetProperty("portraits"),speaker)));
+            }).ToArray();
+            if(script.Length<14||!pages.SequenceEqual(expectedPages)||
+               !pages.Any(p=>p.Name=="Mina Rastre")||!pages.Any(p=>p.Name=="Satyr Rastre")||
+               !pages.Any(p=>p.Name=="Hizumi Mastore")||!pages.Any(p=>p.Text.Contains("origines mêmes"))&&
+               !string.Join(" ",pages.Select(p=>p.Text.Replace('\n',' '))).Contains("origines mêmes"))
+                throw new Exception("Dialogue de recrutement incomplet.");
+        }
         Dismiss();FinishFade();
         if(ConversationActive||dialog!=""||phase!=initialPhase||pos!=initialPos||follow!=initialFollow)
             throw new Exception("Annulation d'une conversation avec progression ou déplacement.");

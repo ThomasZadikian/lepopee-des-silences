@@ -1,0 +1,13 @@
+# Prologue — motivations de l’expédition
+
+Décisions narratives données par Thomas le 23 décembre 2026. Elles constituent des repères de cohérence pour les dialogues futurs, pas une validation des répliques encore proposées.
+
+- Le mécène espère découvrir les origines du monde. Les premières découvertes ont mis en évidence une langue extrêmement ancienne. Les personnes entrées dans une chambre particulière ont perdu la raison ou refusent d’y retourner. Le risque explique la présence du Conseil, d’une prêtresse et d’un aventurier aguerri.
+- Le Conseil cherche à confirmer sa supériorité et à approfondir sa connaissance de la magie et de l’histoire des anciens siècles, dont les vestiges restent inconnus. Satyr en est le sage le plus puissant et connaît les motivations du Conseil ; ne pas le présenter comme un représentant ignorant les objectifs de son institution.
+- Les archéologues veulent être les premiers à éclairer les temps oubliés. Ils considèrent le temple comme l’un des plus anciens de l’histoire ; les couches de pierres mises au jour remontent à plusieurs centaines d’années.
+- Mina est la sœur de Satyr. Ils sont inséparables ; leurs pouvoirs ne font qu’un pour une raison inconnue. Ne pas inventer l’origine de ce lien.
+- Le Palais est millénaire et inexorable, indépendant de la traversée. Le jeu constitue un préquel du *Pèlerin* ; le protagoniste du livre, Thomas Sartre, est un descendant de Satyr. La traversée reste à écrire ; l’introduction narrative ne s’achève pas au Hall mais probablement plusieurs salles après.
+
+## Dialogue en jeu
+
+La conversation de recrutement dans `apps/game-desktop/assets/camp.json` expose la découverte initiale et le danger de la chambre. Les raisons spécifiques de chacun ne doivent être révélées qu’au rythme décidé par l’auteur. Les propositions de répliques suivantes ne sont pas encore des scènes validées.
