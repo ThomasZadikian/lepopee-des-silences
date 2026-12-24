@@ -2,7 +2,7 @@ using Godot;
 
 // Approved, single native combat screen. Stage is only the presentation context;
 // all encounters, including training and scripted bosses, use TacticalCombat.
-internal enum BattleStage { Training, Clearing, Hall, Palier, ProloguePreview }
+internal enum BattleStage { Training, Clearing, Hall, Palier, ProloguePreview, PrologueEncounter }
 
 internal static class BattleScreen
 {
@@ -53,6 +53,37 @@ internal static class BattleScreen
         var battle=Instantiate();
         battle.Configure(BattleStage.ProloguePreview,PrologueFollyEncounter.Preview(),"Souterrains · Atelier du prologue");
         if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer le combat du prologue.");}
+    }
+
+    // This is the live Folie encounter, not the disposable preview. The current
+    // pending checkpoint is saved before replacing the exploration scene.
+    internal static void OpenFolieEncounter(SceneTree tree,NativePrologueInventory inventory,NativePrologueSave.Snapshot checkpoint)
+    {
+        var transaction=FolieBattleTransaction.Begin(inventory,checkpoint);
+        if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(checkpoint))
+            throw new InvalidOperationException("Impossible de sauvegarder la prochaine rencontre de la Folie.");
+        var battle=Instantiate();
+        battle.Configure(BattleStage.PrologueEncounter,transaction.Session,"Souterrains · La Folie");
+        battle.Finished+=status=>
+        {
+            if(transaction.Finish(status) is {} completed)
+            {
+                NativeProfile.Inventory=transaction.Inventory;
+                NativePrologueTravel.Pass(tree,completed);
+            }
+            else
+            {
+                // A failed attempt never overwrites the pre-combat checkpoint.
+                // Continue from the title will replay the same pending encounter.
+                NativeProfile.Resume=null;
+                NativeProfile.NewPrologue=false;
+                NativeProfile.ResumeCamp=false;
+                NativeProfile.ArrivingFromClearing=false;
+                var error=tree.ChangeSceneToFile(NativeProfile.MenuScene);
+                if(error!=Error.Ok)throw new InvalidOperationException($"Retour au titre impossible : {error}");
+            }
+        };
+        if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la rencontre de la Folie.");}
     }
 
     private static SideBattle Instantiate()=>GD.Load<PackedScene>(ScenePath).Instantiate<SideBattle>();

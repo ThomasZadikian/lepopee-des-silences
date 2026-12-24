@@ -257,7 +257,7 @@ public partial class SideBattle
         }
         var c=figureLight.Tint(uv);
         if(replay.Sconces)c*=new Color(.72f,.72f,.72f,1);
-        if(stage==BattleStage.ProloguePreview)
+        if(stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter)
         {
             foreach(var pos in UndergroundMotes())
             {
@@ -665,7 +665,7 @@ public partial class SideBattle
     private GradientTexture2D? moteGlow;
     private void DrawUndergroundLights()
     {
-        if(stage!=BattleStage.ProloguePreview)return;
+        if(stage is not (BattleStage.ProloguePreview or BattleStage.PrologueEncounter))return;
         moteGlow??=new GradientTexture2D{Width=128,Height=128,Fill=GradientTexture2D.FillEnum.Radial,FillFrom=new(.5f,.5f),FillTo=new(1,.5f),
             Gradient=new Gradient{Colors=[new Color(1,1,1,.9f),new Color(1,1,1,.18f),new Color(1,1,1,0)],Offsets=[0,.28f,1]}};
         int i=0;

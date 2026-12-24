@@ -8,12 +8,14 @@ internal static class NativePrologueSave
     internal const int AtriumLayout=1;
     internal const int GalleryLayout=2;
     internal const int LentillesLayout=3;
+    internal const int FolieLayout=4;
     const int MaxBytes = 65536;
     internal static string Path => Godot.ProjectSettings.GlobalizePath("user://prologue-v1.json");
 
     internal static bool Valid(Snapshot? snapshot) =>
         snapshot is { Version: Version, Name.Length: <= 30, Phase: >= 0 and <= 4 }
         && float.IsFinite(snapshot.X) && float.IsFinite(snapshot.Y) && NativePrologueInventory.Valid(snapshot.Bag)
+        && (snapshot.Scene=="folie"||snapshot.Bag?.FolieEncounter is not { } meter||meter.Distance<meter.ThresholdSteps*FolieEncounterMeter.UnitsPerStep)
         && (snapshot.Scene switch
         {
             "camp" => snapshot.TempleLayout==0 && !snapshot.Observed && !snapshot.Open && !snapshot.Completed
@@ -27,6 +29,8 @@ internal static class NativePrologueSave
                 &&snapshot.Bag!=null&&!snapshot.Observed&&!snapshot.Open&&!snapshot.Completed,
             "lentilles" => snapshot.TempleLayout==LentillesLayout&&snapshot.Phase==4&&(snapshot.CampArrival is 0 or 2)
                 &&snapshot.Bag!=null&&!snapshot.Observed&&!snapshot.Open&&!snapshot.Completed,
+            "folie" => snapshot.TempleLayout==FolieLayout&&snapshot.Phase==4&&(snapshot.CampArrival is 0 or 2)
+                &&snapshot.Bag is {ArtsIntroduced:true,LensRockMoved:true}&&!snapshot.Observed&&!snapshot.Open&&!snapshot.Completed,
             _ => false
         });
 

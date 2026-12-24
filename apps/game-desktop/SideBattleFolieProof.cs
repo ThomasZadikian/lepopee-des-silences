@@ -1,0 +1,85 @@
+using Godot;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Order=SideBattleSession.Order;
+
+public partial class SideBattle
+{
+    // Only the explicit, end-to-end verification flow drives a live game on
+    // behalf of a test player. No stat overrides, item grants, or terminal
+    // state mutations: every turn traverses the actual command handler.
+    private async void VerifyFolieFlowDeferred()
+    {
+        try
+        {
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            void Drain()
+            {
+                for(int animation=0;duration>0&&animation<200;animation++)Next();
+                if(duration>0||phase is not ("ready" or "verdict"))
+                    throw new Exception($"Le replay de la Folie ne se termine pas : {phase}.");
+            }
+            Drain();
+            int commands=0;
+            while(!Ended&&commands++<140)
+            {
+                var actor=view.Allies.Single(a=>a.Combatant.Id==view.ActiveCombatantId);
+                var id=actor.Combatant.Id;
+                var enemies=view.Enemies.Where(e=>e.Combatant.CurrentVitality>0&&
+                    !e.Combatant.StatusEffects.Any(status=>status.Key==PrologueEnemySkills.DisappearStatus))
+                    .OrderBy(e=>e.Combatant.CurrentVitality).ToArray();
+                var allies=view.Allies.Where(a=>a.Combatant.CurrentVitality>0).ToArray();
+                var urgent=allies.Where(a=>a.Combatant.CurrentVitality<=a.Combatant.MaxVitality*.35f)
+                    .OrderBy(a=>a.Combatant.CurrentVitality/(float)a.Combatant.MaxVitality).FirstOrDefault();
+                Order? order=null;
+                if(urgent!=null)
+                {
+                    var healer=actor.Combatant.Skills.FirstOrDefault(skill=>skill.EffectType=="Heal"&&skill.UnavailableReason==null&&
+                        skill.LegalTargetIds?.Contains(urgent.Combatant.Id)==true&&skill.RegisterChoices is not {Count:>0});
+                    if(healer!=null)order=new(healer.Key,id,urgent.Combatant.Id);
+                    else if(view.UsableBattleItems.FirstOrDefault(item=>item.EffectType=="Heal"&&item.UnavailableReason==null&&
+                        item.LegalTargetIds?.Contains(urgent.Combatant.Id)==true) is {} healingItem)
+                        order=new("item",id,urgent.Combatant.Id,Item:healingItem.ItemId);
+                }
+                if(order==null)
+                {
+                    // Prefer a lethal / strongest actual preview, with the
+                    // group-damaging Particule as tie-breaker.
+                    var actions=new List<(Order Order,int Power,int Hp,bool Particle)>();
+                    foreach(var enemy in enemies)
+                    {
+                        var target=enemy.Combatant.Id;
+                        bool particle=enemy.Combatant.SourceDefinitionKey==PrologueEnemySkills.ParticleKey;
+                        if(actor.BasicAttack is {UnavailableReason:null} basic&&basic.LegalTargetIds.Contains(target))
+                        {
+                            int power=basic.TargetPreviews?.FirstOrDefault(p=>p.TargetId==target)?.Amount??basic.Damage;
+                            actions.Add((new(TacticalBasicAttack.Key,id,target),power,enemy.Combatant.CurrentVitality,particle));
+                        }
+                        foreach(var skill in actor.Combatant.Skills.Where(s=>s.EffectType=="Damage"&&s.UnavailableReason==null&&
+                            s.LegalTargetIds?.Contains(target)==true&&s.RegisterChoices is not {Count:>0}))
+                        {
+                            var preview=skill.TargetPreviews?.FirstOrDefault(p=>p.TargetId==target);
+                            if(preview?.VitalitySacrifice is >0)continue;
+                            actions.Add((new(skill.Key,id,target),preview?.Amount??skill.BasePower,enemy.Combatant.CurrentVitality,particle));
+                        }
+                    }
+                    if(actions.Count>0)
+                        order=actions.OrderByDescending(a=>a.Power>=a.Hp)
+                            .ThenByDescending(a=>a.Particle).ThenByDescending(a=>a.Power).First().Order;
+                    else if(actor.LegalMoveRanks?.Contains("front")==true)
+                        order=new("move",id,Rank:"front");
+                    else if(actor.LegalMoveRanks?.Contains("middle")==true&&actor.Rank=="back")
+                        order=new("move",id,Rank:"middle");
+                }
+                order??=new("pass",id);
+                var response=await session.Send(order);
+                Enqueue(response.Events);Next();Drain();
+            }
+            if(view.Status!="Completed"||phase!="verdict")
+                throw new Exception($"Le parcours réel n’a pas remporté la rencontre : {view.Status}, {commands} commandes.");
+            GD.Print($"FOLIE_BATTLE_FLOW_VICTORY_OK : {commands} commandes réelles, transition de victoire.");
+            Finish();
+        }
+        catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
+    }
+}

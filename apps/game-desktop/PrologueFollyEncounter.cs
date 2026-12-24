@@ -11,7 +11,7 @@ using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 using Leds.Player.Domain.Players;
 
-/// <summary>Reusable authored prologue encounter, not yet attached to another map.
+/// <summary>Authored prologue encounter shared by real exploration and preview.
 /// Preview uses an entirely separate inventory instead of the active saved game.</summary>
 internal static class PrologueFollyEncounter
 {
@@ -23,7 +23,7 @@ internal static class PrologueFollyEncounter
         return SideBattleSession.StartScenario(Start(NativeProfile.DisplayName,DateTimeOffset.UtcNow,inventory),inventory);
     }
 
-    internal static Run Start(string name,DateTimeOffset now,NativePrologueInventory inventory)
+    internal static Run Start(string name,DateTimeOffset now,NativePrologueInventory inventory,int formation=0)
     {
         var p=PlayerCharacterStatBlock.CreateDefaultPorteur();
         var heroes=new List<(string Key,string Name,string Register,RunCharacterStatSnapshot Stats)>
@@ -56,7 +56,15 @@ internal static class PrologueFollyEncounter
                 attackPower:v.AttackPower,defense:v.Defense,speed:v.Speed,focus:v.Focus,maxMana:v.Mana,magicAttack:v.MagicAttack,
                 magicDefense:v.MagicDefense,movement:v.Movement,characterInstanceId:s.CharacterId,sourceDefinitionKey:s.DefinitionKey);
         }).ToArray();
-        var roster=new CombatRoster(allies,[PrologueEnemySkills.Watcher(),PrologueEnemySkills.Particle()],
+        Combatant[] enemies=formation switch
+        {
+            0=>[PrologueEnemySkills.Watcher(),PrologueEnemySkills.Particle()],
+            1=>[PrologueEnemySkills.Watcher()],
+            2=>[PrologueEnemySkills.Particle(),PrologueEnemySkills.Particle()],
+            3=>[PrologueEnemySkills.Watcher(),PrologueEnemySkills.Particle(),PrologueEnemySkills.Particle()],
+            _=>throw new ArgumentOutOfRangeException(nameof(formation),"Formation de la Folie inconnue.")
+        };
+        var roster=new CombatRoster(allies,enemies,
             HitCounterDoubleDamageEnabled:false,FirstHitCriticalEnabled:false,LowHpDamageAmplificationEnabled:false,
             DotDurationExtensionTicks:0,DuelDamageAsymmetryEnabled:false,DotMagnitudeBonus:0,HealingBlocked:false,
             FalaiseWindEnabled:false,PostDeathBasicAttackOnlyEnabled:false,TapisPropreEnabled:false,ThirdCupHealCorruptionEnabled:false,

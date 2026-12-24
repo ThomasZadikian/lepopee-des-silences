@@ -37,7 +37,7 @@ public partial class SideBattle : Control
         {
             BattleStage.Hall=>"battle-stage/hall-vitraux.webp",
             BattleStage.Palier=>"battle-stage/palier-archives.webp",
-            BattleStage.ProloguePreview=>"battle-stage/prologue-souterrain.webp",
+            BattleStage.ProloguePreview or BattleStage.PrologueEncounter=>"battle-stage/prologue-souterrain.webp",
             _=>"training/island-stage.svg"
         };
     }
@@ -68,7 +68,7 @@ public partial class SideBattle : Control
     private Vector2 Canvas => new(1672, 941);
     private const float ArenaScale=1.5f;
     private Dictionary<Guid,BattleProjection.Frame> ProjectFormation(BattleProjection.Seat[] formation) =>
-        BattleProjection.Project(formation, Canvas, ArenaScale, stage == BattleStage.ProloguePreview
+        BattleProjection.Project(formation, Canvas, ArenaScale, stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter
             ? BattleProjection.FloorProfile.PrologueUnderground : BattleProjection.FloorProfile.Historical);
 
     private Texture2D Tex(string file)
@@ -109,7 +109,7 @@ public partial class SideBattle : Control
             {
                 Tex(backdrop);
                 // Retain original painted background; only ambient illumination is animated.
-                if(bound!=null&&stage!=BattleStage.ProloguePreview)air=new MapAtmosphere(this,
+                if(bound!=null&&stage is not (BattleStage.ProloguePreview or BattleStage.PrologueEncounter))air=new MapAtmosphere(this,
                     [new(new(720,460),new(390,85),-.28f,new Color(1,.70f,.36f,.025f)),
                     new(new(1240,520),new(320,70),.15f,new Color(.5f,.47f,1,.025f))],
                     [],15,1,2,20,reduced);
@@ -117,7 +117,13 @@ public partial class SideBattle : Control
             paint.Load(Tex);
             artSeal.Load(Tex);
             Reset(IsClearing ? ClearingEncounter.Key : args.FirstOrDefault(v => v.StartsWith("--battle-preset="))?.Split('=')[1] ?? "melee");
-            if (smoke) CallDeferred(nameof(VerifyDeferred));
+            if(stage==BattleStage.PrologueEncounter&&args.Contains("--folie-encounter-flow-smoke")&&
+                NativePrologueTravel.Stage(GetTree())=="folie-proof-combat")
+            {
+                smoke=true;
+                CallDeferred(nameof(VerifyFolieFlowDeferred));
+            }
+            else if (smoke) CallDeferred(nameof(VerifyDeferred));
         }
         catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }
     }
@@ -364,7 +370,7 @@ public partial class SideBattle : Control
     }
     private void Finish()
     {
-        if(finished||OpenReward())return;
+        if(finished||stage==BattleStage.PrologueEncounter&&phase!="verdict"||OpenReward())return;
         if (phase == "verdict"){finished=true;EmitSignal(SignalName.Finished, view.Status);}
         if ((bound == null || stage==BattleStage.ProloguePreview) && IsInsideTree() && GetTree().CurrentScene == this)
         {

@@ -10,6 +10,11 @@ public partial class MainMenu : Control
     public override void _Ready()
     {
         var args=OS.GetCmdlineUserArgs();
+        if((args.Contains("--folie-flow-smoke")||args.Contains("--folie-encounter-flow-smoke"))&&!GetTree().Root.HasMeta("folie_flow_started"))
+        {
+            GetTree().Root.SetMeta("folie_flow_started",true);
+            CallDeferred(nameof(StartFolieFlowProof));return;
+        }
         if(args.Contains("--title-smoke"))
         {
             Build();
@@ -98,6 +103,29 @@ public partial class MainMenu : Control
         Build();
     }
 
+    void StartFolieFlowProof()
+    {
+        try
+        {
+            NativeProfile.Name="Alix";NativeProfile.Inventory=new NativePrologueInventory();
+            NativeProfile.Inventory.IntroduceArtsFromStory();
+            NativeProfile.Inventory.ObserveLensRock();
+            if(!NativeProfile.Inventory.MoveLensRock())throw new InvalidOperationException("Impossible de préparer le passage dégagé.");
+            bool encounter=OS.GetCmdlineUserArgs().Contains("--folie-encounter-flow-smoke");
+            if(encounter)
+            {
+                var meter=NativeProfile.Inventory.FolieEncounters;
+                meter.MarkPresented();
+                meter.ObserveMovement(meter.ThresholdSteps*FolieEncounterMeter.UnitsPerStep-20);
+            }
+            NativePrologueTravel.UpdateProofBag(GetTree());
+            NativePrologueTravel.SetStage(GetTree(),encounter?"folie-proof-encounter-lentilles":"folie-proof-first-lentilles");
+            var checkpoint=NativePrologueTravel.Destination("lentilles",NativePrologueTravel.LentillesEntrance,4,2);
+            NativePrologueTravel.VerifyCheckpoint(checkpoint);
+            NativePrologueTravel.Pass(GetTree(),checkpoint);
+        }
+        catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
+    }
     void OpenFoliePreview()=>Open("res://TempleFolie.tscn");
     void OpenLensRoom()=>Open("res://TempleLentilles.tscn");
     void OpenCampaignSmoke()=>Open("res://NativeCampaignSmoke.tscn");

@@ -169,6 +169,7 @@ public partial class SideBattle
             VerifyGreenStone();
             VerifyCombatArts();
             PrologueFollyEncounter.Verify();
+            FolieBattleTransaction.Verify();
             VerifyTransport((SideBattleSession)session);
             foreach (var k in SideBattleSession.Presets)
             {

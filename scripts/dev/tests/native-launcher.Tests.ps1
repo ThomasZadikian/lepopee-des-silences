@@ -55,9 +55,11 @@ Describe 'Native launcher and verification scripts' {
             '--palace-smoke' = @('PALACE_GEOMETRY_OK')
             '--clearing-intro-smoke' = @('EXPLORATION_HUD_OK','PROLOGUE_LIVE_OK clearing','PROLOGUE_LIVE_OK duel','PROLOGUE_LIVE_OK return','PROLOGUE_LIVE_OK camp','EXPLORATION_CHARSETS_OK','CLEARING_INTRO_SMOKE_OK','SIDE_BATTLE_REPLAY_OK','BATTLE_ART_SEAL_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','CLEARING_TUTORIAL_OK','CLEARING_POINTER_TARGET_OK','SIDE_BATTLE_TARGET_LAYOUT_OK','CLEARING_GUARD_ITEM_INSPECTION_OK','NATIVE_DOSSIER_ATLAS_OK','CLEARING_DOSSIER_EXPLANATIONS_OK','PERCE_NUIT_DAMAGE_HEAL_OK','PERCE_NUIT_PAINT_OK','CLEARING_RANK_RANGE_VICTORY_OK','CLEARING_DUEL_OK scene=SideBattle','CLEARING_MOVEMENT_LESSON_OK','CLEARING_FREE_RETURN_OK','CAMP_WEST_ARRIVAL_OK','CAMP_ARRIVAL_CAMERA_OK','CAMP_ARRIVAL_TUTORIAL_OK','CLEARING_RETURN_OK')
             '--lentilles-smoke' = @('PROLOGUE_LIVE_OK lentilles','TEMPLE_LENTILLES_OK','LENTILLES_DEPTH_LANTERN_OK','LENTILLES_ARRIVAL_SEALS_OK')
-            '--folie-smoke' = @('PROLOGUE_LIVE_OK folie','TEMPLE_FOLIE_OK')
+            '--folie-smoke' = @('PROLOGUE_LIVE_OK folie','TEMPLE_FOLIE_OK','FOLIE_ENCOUNTER_METER_OK')
+            '--folie-flow-smoke' = @('FOLIE_FIRST_ENTRY_OK','FOLIE_LENTILLES_RETURN_OK','TEMPLE_FOLIE_FLOW_OK')
+            '--folie-encounter-flow-smoke' = @('FOLIE_REAL_MOVEMENT_ENCOUNTER_OK','FOLIE_BATTLE_FLOW_VICTORY_OK','TEMPLE_FOLIE_ENCOUNTER_FLOW_OK')
             '--native-campaign-smoke' = @('NATIVE_CAMPAIGN_SMOKE_OK','NATIVE_CAMPAIGN_UI_OK')
-            '--training-smoke' = @('SIDE_BATTLE_PROJECTION_OK','SIDE_BATTLE_UNDERGROUND_FLOOR_OK','SIDE_BATTLE_REPLAY_OK','SIDE_BATTLE_TIMING_OK','BATTLE_ART_SEAL_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','SIDE_BATTLE_ATLAS_OK','PERCE_NUIT_PAINT_OK','HIMLIT_SCRIPT_REPLAY_OK','HIMLIT_DIALOGUE_GATE_OK','SIDE_BATTLE_RETRY_OK','NATIVE_DOSSIER_BRANCH_ATLAS_OK','COMBAT_ARTS_CATEGORY_OK','COMBAT_ARTS_EFFECTS_OK','PROLOGUE_ENEMIES_OK','PRIESTESS_BLESSING_COMBAT_OK','ENGRAVED_STONES_OK','INFINITE_WAY_TRAINING_SMOKE_OK')
+            '--training-smoke' = @('SIDE_BATTLE_PROJECTION_OK','SIDE_BATTLE_UNDERGROUND_FLOOR_OK','SIDE_BATTLE_REPLAY_OK','SIDE_BATTLE_TIMING_OK','BATTLE_ART_SEAL_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','SIDE_BATTLE_ATLAS_OK','PERCE_NUIT_PAINT_OK','HIMLIT_SCRIPT_REPLAY_OK','HIMLIT_DIALOGUE_GATE_OK','SIDE_BATTLE_RETRY_OK','NATIVE_DOSSIER_BRANCH_ATLAS_OK','COMBAT_ARTS_CATEGORY_OK','COMBAT_ARTS_EFFECTS_OK','PROLOGUE_ENEMIES_OK','FOLIE_BATTLE_TRANSACTION_OK','PRIESTESS_BLESSING_COMBAT_OK','ENGRAVED_STONES_OK','INFINITE_WAY_TRAINING_SMOKE_OK')
         }
         $markers[$mode] | Where-Object { $_ -ne $state.MissingMarker } | Set-Content -LiteralPath $log
         return
@@ -206,10 +208,10 @@ Describe 'Native launcher and verification scripts' {
         It 'runs all native smoke scenarios, in order, and does not export by default' {
             & $verifyNative -Godot $godotFixture
             $commands = $global:IwNativeLauncherTest.Commands
-            $commands.Count | Should -Be 12
+            $commands.Count | Should -Be 14
             ($commands[0] -join '|') | Should -Be "--headless|--editor|--import|--path|$project"
             ($commands[1] -join '|') | Should -Be 'dotnet|build|InfiniteWay.csproj|-m:1'
-            ($commands[2..11].ForEach({ $_[-1] }) -join '|') | Should -Be '--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--palace-smoke|--clearing-intro-smoke|--training-smoke|--lentilles-smoke|--folie-smoke|--native-campaign-smoke'
+            ($commands[2..13].ForEach({ $_[-1] }) -join '|') | Should -Be '--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--palace-smoke|--clearing-intro-smoke|--training-smoke|--lentilles-smoke|--folie-smoke|--folie-flow-smoke|--folie-encounter-flow-smoke|--native-campaign-smoke'
             (Get-Location).Path | Should -Be $previousLocation
         }
 

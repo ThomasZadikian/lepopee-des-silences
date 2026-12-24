@@ -65,9 +65,15 @@ public partial class TempleLentilles : Node2D
             quickArts=new ExplorationArtPalette(this,world,hud,()=>PuzzleFree,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),lensVeil,SaveLens,()=>{path.Clear();pendingPuzzle=null;},p=>Grid.Can(p),-1997,1,reduced);
             PlaceBlock(NativeProfile.ArtsIntroduced?blockEnd:blockStart);
             if(connected&&NativeProfile.ArtsIntroduced)
-            {var restored=new Vector2(resume!.X,resume.Y);foot=Grid.Can(restored)?restored:entrance;}
+            {
+                var restored=new Vector2(resume!.X,resume.Y);
+                foot=restored==NativePrologueTravel.LentillesFolieReturn&&NativeProfile.Inventory.LensRockMoved
+                    ?FindFolieReturn():Grid.Can(restored)?restored:entrance;
+            }
             Layout(0,0);
             var args=OS.GetCmdlineUserArgs();
+            if((args.Contains("--folie-flow-smoke")||args.Contains("--folie-encounter-flow-smoke"))&&connected)
+            {CallDeferred(nameof(VerifyFoliePassage));return;}
             if(args.Contains("--lentilles-quick-input-smoke")){BeginPhysicalQuickSmoke();return;}
             if(args.Contains("--lentilles-smoke")){Verify();VerifyArrival();VerifyArtCosts();VerifyStory();VerifyPuzzle();GetTree().Quit();return;}
             int arrivalCapture=Array.IndexOf(args,"--lentilles-arrival-capture");
@@ -170,6 +176,7 @@ public partial class TempleLentilles : Node2D
         {
             if(key.Keycode==Key.Escape)OpenMenu();
             if(key.Keycode==Key.F5)SaveLens();
+            if(key.Keycode==Key.E&&connected&&CanEnterFolie&&foot.DistanceTo(exit)<95){Go(exit);return;}
             if(key.Keycode==Key.E&&!TryPuzzleNear()&&connected&&foot.DistanceTo(entrance)<95)Go(entrance);
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} m)
@@ -231,7 +238,8 @@ public partial class TempleLentilles : Node2D
         if(path.Count==0&&pendingPuzzle is string target&&!PuzzleBusy)
         {pendingPuzzle=null;InteractPuzzle(target);}
         if(PuzzleBusy){Layout(0,0);return;}
-        if(connected&&old.DistanceTo(entrance)>=22&&foot.DistanceTo(entrance)<22)ReturnToGallery();
+        if(connected&&old.DistanceTo(entrance)>=22&&foot.DistanceTo(entrance)<22){ReturnToGallery();return;}
+        if(connected&&old.DistanceTo(exit)>=22&&foot.DistanceTo(exit)<22&&CanEnterFolie){EnterFolie();return;}
         var change=foot-old;float moved=change.Length();
         if(moved>.01f){steps+=moved;row=Rows[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(change.X),change.Y)*4/Mathf.Pi)];flip=change.X<0;}
         Layout(moved,dt);
