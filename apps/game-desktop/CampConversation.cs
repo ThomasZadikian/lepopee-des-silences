@@ -169,10 +169,11 @@ public partial class Camp
                 return NativeUi.Paginate(NativeProfile.Dialogue(Str(line,"text"))).Select(text=>
                     new Page(Str(data.GetProperty("speakers"),speaker),text,Str(data.GetProperty("portraits"),speaker)));
             }).ToArray();
-            if(script.Length<14||!pages.SequenceEqual(expectedPages)||
+            if(script.Length<22||!pages.SequenceEqual(expectedPages)||
                !pages.Any(p=>p.Name=="Mina Rastre")||!pages.Any(p=>p.Name=="Satyr Rastre")||
-               !pages.Any(p=>p.Name=="Hizumi Mastore")||!pages.Any(p=>p.Text.Contains("origines mêmes"))&&
-               !string.Join(" ",pages.Select(p=>p.Text.Replace('\n',' '))).Contains("origines mêmes"))
+               !pages.Any(p=>p.Name=="Hizumi Mastore")||
+               !string.Join(" ",pages.Select(p=>p.Text.Replace('\n',' '))).Contains("origines mêmes")||
+               !Str(script[^1],"text").StartsWith("Retournons voir Basile.",StringComparison.Ordinal))
                 throw new Exception("Dialogue de recrutement incomplet.");
         }
         Dismiss();FinishFade();
@@ -188,6 +189,26 @@ public partial class Camp
         if(phase!=initialPhase+1||ConversationActive||dialog!=""||!notebookButton.Visible||
             actors.Any(a=>a.Hero&&a.Site==id&&a.Art.Sprite.Visible))
             throw new Exception("Validation ou retour au Porteur seul incorrect.");
+        if(id=="siblings")
+        {
+            var roster=ExplorerNotebook.Party(NativeProfile.DisplayName,phase);
+            if(!roster.Select(e=>e.Key).SequenceEqual(new[]{"porteur","mane","thomas","mina"})||
+               roster[2].Name!="Satyr Rastre"||roster[3].Name!="Mina Rastre"||
+               ObjectiveText!="Aller voir Basile"||notice!="Mina et Satyr ont rejoint le groupe"||
+               actors.Any(a=>a.Hero&&a.Art.Sprite.Visible)||follow!=initialFollow||
+               Math.Abs(zoom-(follow?FollowZoom:1))>.001f||!grid.Can(pos))
+                throw new Exception("Équipe, notification, objectif ou caméra après recrutement incohérents.");
+            // Le vrai Carnet est accessible avant la prochaine interaction avec Basile.
+            notebook.Verify(4);
+            var at=pos;
+            var walk=new InputEventKey{Keycode=Key.Right,PhysicalKeycode=Key.Right,Pressed=true};
+            Input.ParseInputEvent(walk);Input.FlushBufferedEvents();
+            try{_Process(.05);}
+            finally{walk.Pressed=false;Input.ParseInputEvent(walk);Input.FlushBufferedEvents();}
+            if(pos.X<=at.X||!grid.Can(pos)||!player.Art.Sprite.Visible||dialog!="")
+                throw new Exception("Le Porteur ne reprend pas le contrôle après le recrutement.");
+            GD.Print("CAMP_PARTY_RECRUITED_OK : équipe complète, objectif Basile, notification et exploration libre.");
+        }
         GD.Print("CAMP_CONVERSATION_STAGE_OK "+id+" : fondu, regards, participants, annulation et recrutement.");
     }
 }

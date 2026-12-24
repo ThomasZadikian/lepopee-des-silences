@@ -10,4 +10,4 @@ Décisions narratives données par Thomas le 23 décembre 2026. Elles constituen
 
 ## Dialogue en jeu
 
-La conversation de recrutement dans `apps/game-desktop/assets/camp.json` expose la découverte initiale et le danger de la chambre. Les raisons spécifiques de chacun ne doivent être révélées qu’au rythme décidé par l’auteur. Les propositions de répliques suivantes ne sont pas encore des scènes validées.
+La conversation de recrutement dans `apps/game-desktop/assets/camp.json` contient les 22 répliques validées : découverte initiale, danger de la chambre, intérêt du Conseil, engagement de Mina aux côtés de Satyr, puis retour vers Basile. Les raisons spécifiques de chacun ne doivent être révélées qu’au rythme décidé par l’auteur. La dernière validation ajoute Satyr et Mina à l’équipe, affiche l’objectif « Aller voir Basile » et rend au joueur le contrôle du Porteur. Les prochains dialogues ne sont pas encore rédigés.
