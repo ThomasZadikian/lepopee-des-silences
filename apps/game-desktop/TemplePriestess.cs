@@ -9,7 +9,6 @@ public partial class TempleScene
     Rect2 _priestessHit;
     Button _priestessBubble=null!;
     Sprite2D _kneel=null!,_blessingAura=null!;
-    ShaderMaterial _auraMaterial=null!;
     bool _prayerAnimating,_kneeling,_priestessPreview;
     float _prayerAge=-1;
     int _priestessPreviewStep;
@@ -37,26 +36,7 @@ public partial class TempleScene
         _kneel=new Sprite2D{Name="PrieurePorteur",Centered=false,Texture=GD.Load<Texture2D>("res://assets/temple/atrium/porteur-priere.png"),
             TextureFilter=CanvasItem.TextureFilterEnum.Nearest,Visible=false};
         _world.AddChild(_kneel);
-        _auraMaterial=new ShaderMaterial{Shader=new Shader{Code="""
-            shader_type canvas_item;
-            uniform float strength=0.8;
-            void fragment(){
-                float inside=texture(TEXTURE,UV).a;
-                float n=0.;
-                float w=0.;
-                for(int i=0;i<8;i++){
-                    float a=float(i)*0.785398163;
-                    vec2 d=vec2(cos(a),sin(a))*TEXTURE_PIXEL_SIZE;
-                    n=max(n,texture(TEXTURE,UV+d*3.).a);
-                    w+=texture(TEXTURE,UV+d*8.).a/8.;
-                }
-                float halo=(1.-inside)*clamp(n*.45+w*.9,0.,1.)*strength;
-                COLOR=vec4(vec3(1.,.72,.28),halo);
-            }
-            """}};
-        _blessingAura=new Sprite2D{Name="AuraBenediction",Centered=false,Material=_auraMaterial,
-            TextureFilter=CanvasItem.TextureFilterEnum.Linear,Visible=false};
-        _world.AddChild(_blessingAura);
+        _blessingAura=NativeBlessingAura.Create(_world);
     }
 
     void AcceptPriestess()
@@ -88,14 +68,7 @@ public partial class TempleScene
             standing.Hide();
         }
         var posed=_kneeling?_kneel:standing;
-        _blessingAura.Visible=NativeProfile.Inventory.PriestessPending&&posed.Visible;
-        if(_blessingAura.Visible)
-        {
-            _blessingAura.Texture=posed.Texture;_blessingAura.Position=posed.Position;
-            _blessingAura.Scale=posed.Scale;_blessingAura.FlipH=posed.FlipH;
-            _blessingAura.ZIndex=posed.ZIndex-1;
-            _auraMaterial.SetShaderParameter("strength",_reduced?.8f:.74f+.22f*Mathf.Sin(_elapsed*3.1f));
-        }
+        NativeBlessingAura.Place(_blessingAura,posed,_elapsed,_reduced);
     }
 
     void VerifyPriestessEvent()

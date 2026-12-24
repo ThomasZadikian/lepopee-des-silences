@@ -5,12 +5,14 @@ using Godot;
 internal static class NativePrologueTravel
 {
     internal static readonly Vector2 CampWest=new(208,864), CampTemple=new(1400,240),
-        ClearingEast=new(1552,336), TempleEntrance=new(1200,1232);
+        ClearingEast=new(1552,336), TempleEntrance=new(1200,1232),
+        TempleGalleryReturn=new(1440,544), GalleryEntrance=new(1360,1264);
 
     internal static string ScenePath(string? scene)=>scene switch
     {
         "clearing"=>NativeProfile.ClearingScene,
         "temple"=>NativeProfile.TempleScene,
+        "gallery"=>NativeProfile.GalleryScene,
         _=>NativeProfile.CampScene
     };
 
@@ -19,7 +21,7 @@ internal static class NativePrologueTravel
         var bag=NativeProfile.Inventory.Export();
         return new(NativePrologueSave.Version,scene,NativeProfile.Name,position.X,position.Y,false,phase,
             Observed:scene=="temple"&&bag.PriestessInscriptionRead,Open:scene=="temple",
-            CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:0);
+            CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:scene=="gallery"?NativePrologueSave.GalleryLayout:0);
     }
 
     internal static void Pass(SceneTree tree,NativePrologueSave.Snapshot destination)

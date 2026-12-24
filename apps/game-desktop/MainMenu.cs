@@ -32,15 +32,16 @@ public partial class MainMenu : Control
         if (args.Contains("--desktop-flow-smoke"))
         {
             Build();
-            if(NativePrologueTravel.Stage(GetTree())=="title-after-clearing")
+            if(NativePrologueTravel.Stage(GetTree()) is "title-after-clearing" or "title-after-gallery")
             {
                 try
                 {
-                    var path=GetTree().Root.GetMeta("prologue_backtrack_save").AsString();
+                    bool gallery=NativePrologueTravel.Stage(GetTree())=="title-after-gallery";
+                    var path=GetTree().Root.GetMeta(gallery?"prologue_gallery_save":"prologue_backtrack_save").AsString();
                     Discovery(path);
                     var resume=(Button)choices.GetChild(1);
-                    if(resume.Disabled)throw new InvalidOperationException("Reprendre doit proposer la clairière déjà traversée.");
-                    NativePrologueTravel.SetStage(GetTree(),"clearing-after-title");
+                    if(resume.Disabled)throw new InvalidOperationException("Reprendre doit proposer la carte déjà traversée.");
+                    NativePrologueTravel.SetStage(GetTree(),gallery?"gallery-after-title":"clearing-after-title");
                     resume.EmitSignal(Button.SignalName.Pressed);
                     System.IO.File.Delete(path);
                 }

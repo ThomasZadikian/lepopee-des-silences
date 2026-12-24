@@ -1,8 +1,8 @@
 using Godot;
 using System.Text.Json;
 
-// Standalone authored-map preview. Not connected to the prologue until the
-// layout is approved and the next lower room has a deliberate story handoff.
+// Native gallery: one continuous map with a reversible south passage.
+// The unbuilt lower floor remains a context-only boundary.
 public partial class TempleGallery : Node2D
 {
     const float Speed=185;
@@ -13,7 +13,15 @@ public partial class TempleGallery : Node2D
     TempleAtriumScenery scenery=null!;
     PicturalCharacterLight light=null!;
     Sprite2D hero=null!;
-    Vector2 extent,viewport,foot,entrance,west,junction,stairs,archWest,archEast,archCenter;
+    Vector2 extent,viewport,foot,entrance,west,junction,stairs,archWest,archEast,archCenter,returnPoint;
+    enum RouteEnd { None, Return, Stair }
+    RouteEnd pending;
+    bool connected,transitioning,paused;
+    int campArrival=2;
+    string speaker="",sentence="";
+    float letterTime;
+    Button returnBubble=null!,stairsBubble=null!;
+    readonly List<Button> dialogChoices=[];
     Rect2 archPassage;
     Vector2[] wallProof=[];
     bool archPreview;
@@ -43,6 +51,7 @@ public partial class TempleGallery : Node2D
             var passage=arch.GetProperty("passage");
             archPassage=new Rect2(Point(passage[0]),Point(passage[1]));
             wallProof=arch.GetProperty("wallProof").EnumerateArray().Select(Point).ToArray();
+            returnPoint=Point(data.GetProperty("return"));
             foot=entrance;viewport=GetViewportRect().Size;
             world=new();AddChild(world);
             scenery=new(world,data,extent,reduced);
@@ -61,8 +70,30 @@ public partial class TempleGallery : Node2D
             light=new(scenery.Plate);
             hero=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);world.AddChild(hero);
-            BuildUi();Layout(0,0);
+            var resume=NativeProfile.Resume;
+            connected=resume is {Scene:"gallery"};
+            if(connected)
+            {
+                NativeProfile.Resume=null;
+                NativeProfile.Inventory=NativePrologueInventory.Restore(resume!.Bag);
+                NativeProfile.Name=resume.Name??"";
+                campArrival=resume.CampArrival==0?2:resume.CampArrival;
+                var restored=new Vector2(resume.X,resume.Y);
+                foot=Grid.Can(restored)&&restored.DistanceTo(returnPoint)>=22?restored:entrance;
+                NativeProfile.Inventory.MarkTemplePresented();
+            }
+            BuildUi();BuildGalleryEffects();Layout(0,0);
+            if(connected)SaveCheckpoint();
             var args=OS.GetCmdlineUserArgs();
+            if(args.Contains("--desktop-flow-smoke")&&NativePrologueTravel.Stage(GetTree()) is "gallery-after-temple" or "gallery-after-title")
+            {
+                CallDeferred(nameof(VerifyGalleryFlow));return;
+            }
+            if(NativePrologueTravel.Stage(GetTree())=="gallery-after-temple-smoke")
+            {
+                if(!connected||foot!=entrance)throw new InvalidOperationException("Arrivée réelle dans la galerie non confirmée.");
+                Verify();GD.Print("TEMPLE_GALLERY_ENTRY_OK : vestibule → galerie par passage réel.");GetTree().Quit();return;
+            }
             if(args.Contains("--gallery-smoke")){Verify();GetTree().Quit();return;}
             archPreview=args.Contains("--gallery-arch-preview");
             preview=archPreview||args.Contains("--gallery-preview");
@@ -84,61 +115,132 @@ public partial class TempleGallery : Node2D
         var canvas=new CanvasLayer{Layer=2};AddChild(canvas);
         hud=new Control{Size=viewport,MouseFilter=Control.MouseFilterEnum.Ignore};canvas.AddChild(hud);
         hud.Draw+=()=>{
-            if(notebook.IsOpen||dialog.Visible)return;
+            if(notebook.IsOpen||dialog.Visible||transitioning)return;
             NativeUi.DrawExplorationTitle(hud,"Galerie du temple");
             NativeUi.DrawExplorationObjective(hud,NativeProfile.TempleDepthObjective);
-            if(foot.DistanceTo(stairs)<72)
-            {
-                var pos=world.Transform*(stairs-new Vector2(0,124));
-                const float width=242;
-                NativeUi.DrawBubble(hud,new(Mathf.Clamp(pos.X-width/2,24,viewport.X-width-24),Mathf.Clamp(pos.Y,115,viewport.Y-145)),width,"E · Escalier descendant");
-            }
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>notebook.OpenArts());
-        menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,()=>Present("Menu","Cette carte est une proposition jouable, sans raccordement au scénario."));
+        menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenPause);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
-        notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),()=>{});
+        notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),SaveCheckpoint,
+            ()=>galleryVeil.Unlocked,()=>galleryVeil.Toggle(),()=>galleryVeil.Active);
         hud.AddChild(notebook);artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
+        returnBubble=NativeUi.ExplorationButton("E · Vestibule du temple",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(returnPoint,RouteEnd.Return),17);
+        stairsBubble=NativeUi.ExplorationButton("E · Escalier descendant",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(stairs,RouteEnd.Stair),17);
+        hud.AddChild(returnBubble);hud.AddChild(stairsBubble);
         dialog=new NativeConversationOverlay(viewport);hud.AddChild(dialog);dialog.Hide();
+        dialog.GuiInput+=e=>
+        {
+            if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}){AdvanceDialog(false);dialog.AcceptEvent();}
+        };
     }
 
-    void Present(string title,string text)
+    void OpenPause()=>Present("Menu du prologue","Quitter le prologue ramène au menu. La progression du Temple est enregistrée.",true);
+    void StairBoundary()=>Present("Escalier descendant","La descente vers le niveau inférieur n’est pas encore accessible.",false);
+    void Present(string title,string text,bool pause)
     {
-        path.Clear();dialog.Show();dialog.Present(title,text,"Entrée / Échap : fermer",null,false);
-        notebookButton.Hide();artsButton.Hide();menuButton.Hide();hud.QueueRedraw();
+        Stop();paused=pause;speaker=title;sentence=text;letterTime=0;
+        foreach(var b in dialogChoices){dialog.Choices.RemoveChild(b);b.QueueFree();}
+        dialogChoices.Clear();dialog.Choices.Hide();
+        if(pause)dialogChoices.Add(dialog.AddChoice("Retour au menu",()=>{if(!RevealText())BackToMenu();}));
+        dialogChoices.Add(dialog.AddChoice(pause?"Reprendre":"Fermer",()=>{if(!RevealText())CloseDialog();}));
+        dialog.Show();GetViewport().GuiGetFocusOwner()?.ReleaseFocus();RefreshDialog();Layout(0,0);
     }
-    void CloseDialog(){dialog.Hide();notebookButton.Show();artsButton.Show();menuButton.Show();hud.QueueRedraw();}
+    bool RevealText()
+    {
+        if(NativeUi.VisibleCharacters(sentence,letterTime)>=sentence.Length)return false;
+        letterTime=999;RefreshDialog();return true;
+    }
+    void AdvanceDialog(bool confirm)
+    {
+        if(!dialog.Visible||RevealText())return;
+        if(!paused){CloseDialog();return;}
+        if(confirm&&GetViewport().GuiGetFocusOwner() is Button b&&dialogChoices.Contains(b))
+            b.EmitSignal(Button.SignalName.Pressed);
+    }
+    void RefreshDialog()
+    {
+        if(!dialog.Visible)return;
+        var count=NativeUi.VisibleCharacters(sentence,letterTime);
+        dialog.Present(speaker,sentence[..count],count<sentence.Length?"Entrée / clic : afficher":"",null,count==sentence.Length);
+    }
+    void CloseDialog(){dialog.Hide();paused=false;Layout(0,0);}
+    void Stop(){path.Clear();pending=RouteEnd.None;}
+
+    NativePrologueSave.Snapshot Checkpoint()=>NativePrologueTravel.Destination("gallery",foot,4,campArrival);
+    void SaveCheckpoint()
+    {
+        if(!connected||transitioning||NativePrologueSave.SuppressWrites)return;
+        if(!NativePrologueSave.Write(Checkpoint()))GD.PushWarning("Impossible d’enregistrer la progression dans la galerie.");
+    }
+    void BackToMenu()
+    {
+        SaveCheckpoint();
+        GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
+    }
+    void ReturnToAtrium()
+    {
+        if(transitioning||!connected||foot.DistanceTo(returnPoint)>22)return;
+        transitioning=true;Stop();CallDeferred(nameof(PassToAtrium));
+    }
+    void PassToAtrium()
+    {
+        if(!transitioning)return;
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("temple",NativePrologueTravel.TempleGalleryReturn,4,campArrival));
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
-        if(preview)return;
+        if(preview||transitioning)return;
         if(dialog.Visible)
         {
-            if(e is InputEventKey{Pressed:true,Keycode:Key.Enter or Key.Escape or Key.E}||
-                e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})CloseDialog();
+            if(e is InputEventKey{Pressed:true,Echo:false} k)
+            {
+                if(k.Keycode==Key.Escape)CloseDialog();
+                else if(k.Keycode is Key.Enter or Key.Space or Key.E)AdvanceDialog(true);
+            }
             return;
         }
         if(notebook.HandleHotkey(e)||notebook.IsOpen)return;
-        if(e is InputEventKey{Pressed:true,Echo:false} k)
+        if(e is InputEventKey{Pressed:true,Echo:false} k2)
         {
-            if(k.Keycode==Key.E&&foot.DistanceTo(stairs)<72)Present("Escalier descendant","La descente se poursuit vers le niveau inférieur.");
-            else if(k.Keycode==Key.Escape)Present("Menu","Cette carte est une proposition jouable, sans raccordement au scénario.");
+            if(k2.Keycode==Key.E&&foot.DistanceTo(returnPoint)<100&&connected)Go(returnPoint,RouteEnd.Return);
+            else if(k2.Keycode==Key.E&&foot.DistanceTo(stairs)<72)Go(stairs,RouteEnd.Stair);
+            else if(k2.Keycode==Key.Escape)OpenPause();
+            else if(k2.Keycode==Key.F5)SaveCheckpoint();
         }
-        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})Go(world.GetLocalMousePosition());
+        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})
+        {
+            var point=world.GetLocalMousePosition();
+            if(connected&&new Rect2(returnPoint-new Vector2(172,48),new(344,96)).HasPoint(point))
+                Go(returnPoint,RouteEnd.Return);
+            else if(new Rect2(stairs-new Vector2(115,120),new(230,135)).HasPoint(point))
+                Go(stairs,RouteEnd.Stair);
+            else Go(point);
+        }
     }
 
-    void Go(Vector2 at)
+    void Go(Vector2 at,RouteEnd onArrival=RouteEnd.None)
     {
-        if(!Grid.Can(at))return;
+        if(transitioning||dialog.Visible||notebook.IsOpen||!Grid.Can(at))return;
         var route=Grid.Path(foot,at);
         if(route.Length==0&&foot.DistanceTo(at)>18)return;
-        path.Clear();foreach(var p in route)path.Enqueue(p);
+        Stop();foreach(var p in route)path.Enqueue(p);
+        pending=onArrival;
+        if(path.Count==0)Arrive();
+    }
+    void Arrive()
+    {
+        var target=pending;pending=RouteEnd.None;
+        if(target==RouteEnd.Return)ReturnToAtrium();
+        if(target==RouteEnd.Stair)StairBoundary();
     }
 
     public override void _Process(double delta)
     {
-        if(scenery==null)return;
+        if(scenery==null||transitioning)return;
         var dt=(float)Math.Min(delta,.08);
         if(preview&&path.Count==0)
         {
@@ -154,6 +256,8 @@ public partial class TempleGallery : Node2D
 
     void Tick(float dt,bool controls)
     {
+        if(transitioning)return;
+        elapsed+=dt;letterTime+=dt;
         var old=foot;
         if(!notebook.IsOpen&&!dialog.Visible)
         {
@@ -162,7 +266,7 @@ public partial class TempleGallery : Node2D
                 (Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)):Vector2.Zero;
             if(keys!=Vector2.Zero)
             {
-                path.Clear();var move=keys.Normalized()*Speed*dt;
+                Stop();var move=keys.Normalized()*Speed*dt;
                 if(Grid.Can(foot+Vector2.Right*move.X))foot.X+=move.X;
                 if(Grid.Can(foot+Vector2.Down*move.Y))foot.Y+=move.Y;
             }
@@ -175,7 +279,10 @@ public partial class TempleGallery : Node2D
                     if(d<=remaining){foot=point;path.Dequeue();remaining-=d;}
                     else{foot=foot.MoveToward(point,remaining);remaining=0;}
                 }
+                if(path.Count==0&&pending!=RouteEnd.None)Arrive();
             }
+            if(!transitioning&&!dialog.Visible&&old.DistanceTo(returnPoint)>=22&&foot.DistanceTo(returnPoint)<22)
+                ReturnToAtrium();
         }
         var change=foot-old;float travelled=change.Length();
         if(travelled>.01f)
@@ -197,14 +304,29 @@ public partial class TempleGallery : Node2D
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
         light.Apply(hero,foot/extent,.42f);
         scenery.Update(foot,dt,0,flip);
-        hud.QueueRedraw();
+        LayoutGalleryEffects();
+        bool free=!dialog.Visible&&!notebook.IsOpen&&!transitioning;
+        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!dialog.Visible&&!transitioning;
+        artsButton.Disabled=!NativeProfile.ArtsIntroduced||transitioning;
+        returnBubble.Visible=free&&connected&&foot.DistanceTo(returnPoint)<100;
+        stairsBubble.Visible=free&&foot.DistanceTo(stairs)<72;
+        PutBubble(returnBubble,returnPoint);PutBubble(stairsBubble,stairs);
+        RefreshDialog();hud.QueueRedraw();
+    }
+
+    void PutBubble(Button button,Vector2 point)
+    {
+        var p=world.Transform*(point-new Vector2(0,110));
+        button.Position=new Vector2(Mathf.Clamp(p.X-button.CustomMinimumSize.X/2,24,viewport.X-button.CustomMinimumSize.X-24),
+            Mathf.Clamp(p.Y,115,viewport.Y-145));
     }
 
     void Verify()
     {
         void Require(bool good,string fact){if(!good)throw new InvalidOperationException(fact);}
+        PrologueVisualChecks.VerifyLive(this,"gallery",hero);
         Require(scenery.LayerCount==16,"seize groupes de rendu réellement présents");
-        Require(Grid.Can(entrance)&&Grid.Can(west)&&Grid.Can(junction)&&Grid.Can(stairs),"points de passage au sol");
+        Require(entrance==NativePrologueTravel.GalleryEntrance&&Grid.Can(returnPoint)&&Grid.Can(entrance)&&Grid.Can(west)&&Grid.Can(junction)&&Grid.Can(stairs),"points de passage au sol");
         Require(Grid.Can(archWest)&&Grid.Can(archEast)&&Grid.Can(archCenter)&&wallProof.All(p=>!Grid.Can(p)),
             "mur infranchissable, seuil traversable");
         var crossing=Grid.Path(archEast,archWest);
@@ -245,6 +367,16 @@ public partial class TempleGallery : Node2D
             Go(destination);
             for(int i=0;i<2000&&path.Count>0;i++){Tick(.05f,false);Require(Grid.Can(foot),"pas hors zone praticable");}
             Require(foot.DistanceTo(destination)<20&&GetTree().CurrentScene==scene,"trajet continu sans changement de scène");
+            if(destination==stairs)
+            {
+                _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
+                for(int i=0;i<60&&!dialog.Visible;i++)Tick(.05f,false);
+                Require(dialog.Visible&&!transitioning&&GetTree().CurrentScene==scene,
+                    "l'escalier non raccordé reste une frontière honnête");
+                _UnhandledInput(new InputEventKey{Keycode=Key.Enter,Pressed=true});
+                _UnhandledInput(new InputEventKey{Keycode=Key.Enter,Pressed=true});
+                Require(!dialog.Visible&&GetTree().CurrentScene==scene,"la frontière ne bloque pas l’exploration");
+            }
         }
         Require(scenery.Pieces.Where(p=>p.Radius.X>0).All(p=>!Grid.Can(p.Foot-new Vector2(0,p.Radius.Y*.38f))),"collisions des accessoires au sol");
         GD.Print($"TEMPLE_GALLERY_OK : 16 couches, {scenery.Pieces.Count} accessoires, {scenery.WalkableCells} cellules, entrée → salle ouest → escalier → entrée sans transition.");

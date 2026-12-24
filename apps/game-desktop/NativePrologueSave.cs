@@ -6,6 +6,7 @@ internal static class NativePrologueSave
         bool Follow, int Phase, bool Observed = false, bool Open = false, bool Completed = false, int CampArrival = 0, NativePrologueInventory.Snapshot? Bag = null, int TempleLayout = 0);
     internal const int Version = 1;
     internal const int AtriumLayout=1;
+    internal const int GalleryLayout=2;
     const int MaxBytes = 8192;
     internal static string Path => Godot.ProjectSettings.GlobalizePath("user://prologue-v1.json");
 
@@ -21,6 +22,8 @@ internal static class NativePrologueSave
             "temple" => (snapshot.CampArrival is 0 or 2) && snapshot.Phase == 4 &&
                 (snapshot.TempleLayout==0 && (!snapshot.Open||snapshot.Observed) && (!snapshot.Completed||snapshot.Open)
                     || snapshot.TempleLayout==AtriumLayout && snapshot.Open),
+            "gallery" => snapshot.TempleLayout==GalleryLayout&&snapshot.Phase==4&&(snapshot.CampArrival is 0 or 2)
+                &&snapshot.Bag!=null&&!snapshot.Observed&&!snapshot.Open&&!snapshot.Completed,
             _ => false
         });
 
@@ -63,7 +66,7 @@ internal static class NativePrologueSave
     }
 
     internal static bool IsVerification => Godot.OS.GetCmdlineUserArgs().Any(arg =>
-        arg.EndsWith("-smoke", StringComparison.Ordinal) || arg is "--smoke" or "--capture" or "--temple-capture" or "--temple-hearth-capture" or "--temple-companions-capture" or "--temple-loot-capture" or "--temple-arrival-preview");
+        arg.EndsWith("-smoke", StringComparison.Ordinal) || arg is "--smoke" or "--capture" or "--temple-capture" or "--temple-hearth-capture" or "--temple-companions-capture" or "--temple-loot-capture" or "--temple-arrival-preview" or "--gallery-capture" or "--gallery-preview" or "--gallery-arch-preview");
 
     internal static bool SuppressWrites => IsVerification || Godot.OS.GetCmdlineUserArgs().Any(arg =>
         arg.StartsWith("--camp-conversation-preview=",StringComparison.Ordinal) || arg is "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay" or "--camp-arrival-preview" or "--temple-layer-preview" or "--temple-priestess-preview");
@@ -84,6 +87,11 @@ internal static class NativePrologueSave
                 Write(atrium with{Open=false},path)||Write(atrium with{TempleLayout=2},path)||
                 Write(camp with{TempleLayout=AtriumLayout},path))
                 throw new InvalidOperationException("Sauvegarde du nouveau vestibule ouvert sans stèle incorrecte.");
+            var gallery=camp with{Scene="gallery",Phase=4,Follow=false,CampArrival=2,TempleLayout=GalleryLayout,Bag=new NativePrologueInventory().Export(),X=480,Y=848};
+            if(!Write(gallery,path)||Read(path) is not {Scene:"gallery",X:480,Y:848} galleryRead||
+                !NativePrologueInventory.Equivalent(galleryRead.Bag,gallery.Bag)||Write(gallery with{Completed=true},path)||
+                Write(gallery with{TempleLayout=0},path)||Write(gallery with{Phase=3},path))
+                throw new InvalidOperationException("Sauvegarde indépendante de la galerie invalide.");
             var pending=camp with { Phase=0, CampArrival=1 };
             var briefed=pending with { CampArrival=2 };
             if(!Write(pending,path)||Read(path)!=pending||Write(pending with { Phase=1 },path)||

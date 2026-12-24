@@ -5,7 +5,7 @@
   "texture": "res://assets/temple/gallery/architecture.webp",
   "entrance": [
     1360,
-    1296
+    1264
   ],
   "west": [
     480,
@@ -934,5 +934,9 @@
         0.814
       ]
     ]
+  ],
+  "return": [
+    1360,
+    1328
   ]
 }
