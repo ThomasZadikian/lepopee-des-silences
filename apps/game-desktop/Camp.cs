@@ -38,7 +38,7 @@ public partial class Camp : Node2D
     sealed record CampSave(int Version,float X,float Y,int Phase,bool Follow,string? GivenName=null);
     CampHud hud=null!;
     ExplorerNotebook notebook=null!;
-    Button notebookButton=null!, artsButton=null!;
+    Button notebookButton=null!, artsButton=null!, menuButton=null!;
     static readonly Vector2 WestEntryFromClearing=NativePrologueTravel.CampWest;
     readonly string[] phases=["explore","hizumi","siblings","report","ruins"];
 
@@ -117,18 +117,20 @@ public partial class Camp : Node2D
                 32,-2100,-1700,1200,reducedTutorialMotion);
             BuildVeilOverlay();
             var ui=new CanvasLayer{Layer=2};AddChild(ui);hud=new CampHud(this);ui.AddChild(hud);
-            notebookButton=new Button { Text="Carnet", Position=new(578,22), CustomMinimumSize=new(126,49),
-                TooltipText="Ouvrir le Carnet des explorateurs (C)" };
-            NativeUi.StyleButton(notebookButton);
+            notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
+            notebookButton.TooltipText="Ouvrir le Carnet des explorateurs (C)";
             ui.AddChild(notebookButton);
             notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),()=>Save(showNotice:false),
                 ()=>veil.Unlocked,ToggleVeil,()=>veil.Active);
             ui.AddChild(notebook);
-            artsButton=new Button {Text="Arts",Position=new(718,22),CustomMinimumSize=new(102,49),
-                TooltipText=NativeProfile.ArtsLockedReason,Disabled=!veil.Unlocked};
-            NativeUi.StyleButton(artsButton);ui.AddChild(artsButton);
-            artsButton.Pressed+=notebook.OpenArts;
-            notebookButton.VisibilityChanged+=()=>artsButton.Visible=notebookButton.Visible;
+            artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,notebook.OpenArts);
+            artsButton.TooltipText=NativeProfile.ArtsLockedReason;artsButton.Disabled=!veil.Unlocked;
+            ui.AddChild(artsButton);
+            menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenPause);
+            menuButton.TooltipText="Ouvrir le menu du prologue (Échap)";
+            ui.AddChild(menuButton);
+            notebookButton.VisibilityChanged+=()=>{artsButton.Visible=notebookButton.Visible;menuButton.Visible=notebookButton.Visible;};
+            NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
             var resume=NativeProfile.Resume;
             NativeProfile.Resume=null;
             if(resume is {Scene:"camp"}) Restore(resume.X,resume.Y,resume.Phase,resume.Follow,resume.Name,resume.CampArrival,resume.Bag);
@@ -217,6 +219,9 @@ public partial class Camp : Node2D
     }
     void Smoke(){
         CampDomainProof.Run();
+        menuButton.EmitSignal(Button.SignalName.Pressed);
+        if(dialog!="pause")throw new InvalidOperationException("Le bouton Menu du Camp doit ouvrir la pause.");
+        Dismiss();if(dialog!="")throw new InvalidOperationException("La pause du Camp doit pouvoir être refermée.");
         ExplorationCharsets.Verify();
         VerifyResidents();
         var silas=actors.Single(a=>a.Id=="silas").Art.Sprite;
@@ -438,6 +443,7 @@ public partial class Camp : Node2D
         var old=pos;
         notebookButton.Disabled=arrivalInputLocked||ConversationActive||dialog!="";
         artsButton.Disabled=notebookButton.Disabled||!veil.Unlocked;
+        menuButton.Disabled=notebookButton.Disabled;
         if(stageTransition){TickConversationFade(dt);old=pos;}
         else if(arrivalInputLocked)TickArrivalPresentation(dt);
         else if(!ConversationActive&&dialog==""&&!notebook.IsOpen){
@@ -484,7 +490,7 @@ public partial class Camp : Node2D
         if(dialog==""&&notebook.HandleHotkey(e))return;
         if(notebook.IsOpen)return;
         if(dialog==""&&e is InputEventMouseButton click&&
-            (notebookButton.GetGlobalRect().HasPoint(click.Position)||artsButton.GetGlobalRect().HasPoint(click.Position)))return;
+            (notebookButton.GetGlobalRect().HasPoint(click.Position)||artsButton.GetGlobalRect().HasPoint(click.Position)||menuButton.GetGlobalRect().HasPoint(click.Position)))return;
         if(e is InputEventKey k){
             if(k.Keycode==Key.Escape&&dialog==""){OpenPause();return;}
             if(dialog!=""){
@@ -622,11 +628,6 @@ public partial class Camp : Node2D
         static readonly Color Gold=NativeUi.Gold,Text=NativeUi.Text;
         readonly Dictionary<string,Texture2D> portraits=[];
         void Label(string t,float x,float y,int size,Color color)=>DrawString(c.font,new Vector2(x,y),t,HorizontalAlignment.Left,-1,size,color);
-        void Panel(float x,float y,float w,float h)=>NativeUi.DrawPanel(this,new Rect2(x,y,w,h));
-        void PulsePanel(Rect2 rect){
-            float pulse=c.TutorialPulse;
-            Veilles.Panel(this,rect.Grow(3),new Color(Gold,.04f+.12f*pulse),new Color(Gold,.5f+.5f*pulse));
-        }
         public override void _Draw(){
             if(c.stageTransition)return;
             if(c.arrivalInputLocked)
@@ -641,13 +642,9 @@ public partial class Camp : Node2D
                 return;
             }
             if(!c.ConversationActive){
-            Panel(22,22,540,76);DrawString(Veilles.Title,new Vector2(42,54),"Le Tome des Silences",HorizontalAlignment.Left,-1,32,Gold);Label("Camp des fouilles",42,80,21,Text);
-            Panel(1130,843,516,76);
-            if(c.ObjectiveHighlight)PulsePanel(new Rect2(1130,843,516,76));
-            Label("OBJECTIF PRINCIPAL",1151,873,17,Gold);
-            Label(c.ObjectiveText,1151,900,23,Text);
+            NativeUi.DrawExplorationTitle(this,"Camp des fouilles");
+            NativeUi.DrawExplorationObjective(this,c.ObjectiveText,c.ObjectiveHighlight?c.TutorialPulse:null);
             if(c.dialog==""){
-                Panel(22,865,785,54);Label("Flèches / ZQSD ou clic  ·  E : interagir  ·  F5 / F9 : sauvegarder / charger",40,900,19,Text);
                 var nearby=c.Nearby();
                 var n=c.InteractiveAt(c.world.GetLocalMousePosition())??nearby;
                 if(n!=null){
@@ -662,8 +659,8 @@ public partial class Camp : Node2D
                 }
             }
             if(c.NotificationVisible){
-                Panel(1060,25,586,53);
-                if(c.NotificationHighlight)PulsePanel(new Rect2(1060,25,586,53));
+                NativeUi.DrawPanel(this,NativeUi.ExplorationNotification);
+                if(c.NotificationHighlight)NativeUi.DrawExplorationPulse(this,NativeUi.ExplorationNotification,c.TutorialPulse);
                 Label(c.notice,1081,59,19,Text);
             }
             }

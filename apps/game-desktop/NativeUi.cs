@@ -46,8 +46,57 @@ internal static class NativeUi
     internal static void DrawBubble(CanvasItem canvas, Vector2 topLeft, float width, string text)
     {
         DrawPanel(canvas,new Rect2(topLeft,new Vector2(width,42)));
-        canvas.DrawString(ThemeDB.FallbackFont,topLeft+new Vector2(11,28),text,
-            HorizontalAlignment.Left,width-22,17,Text);
+        canvas.DrawString(ThemeDB.FallbackFont,topLeft+new Vector2(0,27),text,
+            HorizontalAlignment.Center,width,17,Text);
+    }
+
+    // Every playable exploration map uses the same logical HUD coordinates,
+    // pigment renderer, typography and native interactive controls as the Camp.
+    internal static readonly Rect2 ExplorationTitle=new(22,22,540,76);
+    internal static readonly Rect2 ExplorationObjective=new(1130,843,516,76);
+    internal static readonly Rect2 ExplorationNotification=new(1060,25,586,53);
+    internal static readonly Rect2 NotebookSlot=new(595,22,126,49),
+        ArtsSlot=new(735,22,102,49), MenuSlot=new(851,22,102,49);
+
+    internal static void DrawExplorationTitle(CanvasItem canvas,string location)
+    {
+        DrawPanel(canvas,ExplorationTitle);
+        canvas.DrawString(Veilles.Title,new Vector2(42,54),"Le Tome des Silences",
+            HorizontalAlignment.Left,-1,32,Gold);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,80),location,
+            HorizontalAlignment.Left,-1,21,Text);
+    }
+    internal static void DrawExplorationObjective(CanvasItem canvas,string objective,float? pulse=null)
+    {
+        DrawPanel(canvas,ExplorationObjective);
+        if(pulse.HasValue)DrawExplorationPulse(canvas,ExplorationObjective,pulse.Value);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,873),"OBJECTIF PRINCIPAL",
+            HorizontalAlignment.Left,-1,17,Gold);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,900),objective,
+            HorizontalAlignment.Left,472,23,Text);
+    }
+    internal static void DrawExplorationPulse(CanvasItem canvas,Rect2 rect,float pulse)
+        =>Veilles.Panel(canvas,rect.Grow(3),new Color(Gold,.04f+.12f*pulse),new Color(Gold,.5f+.5f*pulse));
+
+    internal static Button ExplorationButton(string text,Rect2 rect,Action? action=null,int font=22)
+    {
+        var b=new NativeDialogueButton{Text=text,Position=rect.Position,CustomMinimumSize=rect.Size,
+            Size=rect.Size,CaptionFontSize=font};
+        if(action!=null)b.Pressed+=action;
+        return b;
+    }
+    internal static void VerifyExplorationNavigation(Button notebook,Button arts,Button menu)
+    {
+        var buttons=new[]{notebook,arts,menu};
+        var expected=new[]{NotebookSlot,ArtsSlot,MenuSlot};
+        for(int i=0;i<buttons.Length;i++)
+            if(buttons[i] is not NativeDialogueButton||buttons[i].Position!=expected[i].Position||
+                buttons[i].CustomMinimumSize!=expected[i].Size)
+                throw new InvalidOperationException("La navigation peinte commune a régressé.");
+        if(ExplorationTitle.End.X>NotebookSlot.Position.X||NotebookSlot.End.X>ArtsSlot.Position.X||
+            ArtsSlot.End.X>MenuSlot.Position.X||MenuSlot.End.X>ExplorationNotification.Position.X)
+            throw new InvalidOperationException("Les cadres d’exploration se chevauchent.");
+        GD.Print("EXPLORATION_HUD_OK : titre, objectif, Carnet, Arts et Menu communs.");
     }
 
     // The Camp's validated painted conversation is the sole dialogue style.

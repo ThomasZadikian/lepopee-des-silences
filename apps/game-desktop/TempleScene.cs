@@ -31,7 +31,8 @@ public partial class TempleScene : Node2D
     PicturalCharacterLight _characterLight=null!;
     Control _gui = null!;
     NativeConversationOverlay _dialog = null!;
-    Label _objective = null!;
+    ExplorationStatus _status = null!;
+    Button _menuButton=null!;
     string _dialogSpeaker="";
     string[] _dialogPages=[];
     int _dialogPage;
@@ -142,21 +143,16 @@ public partial class TempleScene : Node2D
         _viewportSize = GetViewportRect().Size;
         var canvas = new CanvasLayer(); AddChild(canvas);
         _gui = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Size = _viewportSize }; canvas.AddChild(_gui);
-        var heading = PanelAt(new(22, 22), new(560, 76), .89f);
-        TextAt(heading, "PROLOGUE · VESTIBULE", new(20, 7), 21, NativeUi.Gold);
-        TextAt(heading, "Le vestibule du temple", new(20, 35), 26, NativeUi.Text);
-        var legend = PanelAt(new(22, _viewportSize.Y - 76), new(675, 54), .86f);
-        TextAt(legend, "Flèches / ZQSD ou clic  ·  E : examiner", new(18, 12), 21, NativeUi.Text);
-        var statePanel = PanelAt(new(_viewportSize.X - 530, _viewportSize.Y - 103), new(508, 81), .89f);
-        TextAt(statePanel, "OBJECTIF PRINCIPAL", new(18, 8), 18, NativeUi.Gold);
-        _objective = TextAt(statePanel, "", new(18, 33), 23, NativeUi.Text);
-        var menu = ButtonAt(_gui, "Menu", new(_viewportSize.X - 166, 22), new(142, 49), () => ShowPanel(Target.Pause));
-        menu.TooltipText = "Ouvrir le menu du prologue";
+        _status=new ExplorationStatus{MouseFilter=Control.MouseFilterEnum.Ignore,Size=_viewportSize};
+        _gui.AddChild(_status);
+        _menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,()=>ShowPanel(Target.Pause));
+        _menuButton.TooltipText="Ouvrir le menu du prologue (Échap)";
+        _gui.AddChild(_menuButton);
         _contextAction = ButtonAt(_gui, "", new(_viewportSize.X / 2f - 115, _viewportSize.Y - 78), new(230, 52),
             () => Approach(Target.Door));
-        _slateBubble = ButtonAt(_gui, "E · Stèle gravée", Vector2.Zero, new(176, 40), () => Approach(Target.Inscription));
-        _campBubble=ButtonAt(_gui,"E · Camp des fouilles",Vector2.Zero,new(224,40),()=>Approach(Target.CampReturn));
-        _doorBubble = ButtonAt(_gui, "E · Porte de pierre", Vector2.Zero, new(194, 40), () => Approach(Target.Door));
+        _slateBubble = ButtonAt(_gui, "E · Stèle gravée", Vector2.Zero, new(176, 42), () => Approach(Target.Inscription));
+        _campBubble=ButtonAt(_gui,"E · Camp des fouilles",Vector2.Zero,new(224,42),()=>Approach(Target.CampReturn));
+        _doorBubble = ButtonAt(_gui, "E · Porte de pierre", Vector2.Zero, new(238, 42), () => Approach(Target.Door));
         _dialog=new NativeConversationOverlay(_viewportSize);
         _dialog.GuiInput+=e=>
         {
@@ -166,34 +162,32 @@ public partial class TempleScene : Node2D
             }
         };
         _gui.AddChild(_dialog);_dialog.Hide();
-        _notebookButton = ButtonAt(_gui, "Carnet", new(_viewportSize.X - 324, 22), new(142, 49), () => { });
+        _notebookButton = NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
+        _gui.AddChild(_notebookButton);
         _notebookButton.TooltipText = "Ouvrir le Carnet des explorateurs (C)";
         _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4),SaveCheckpoint);
         _gui.AddChild(_notebook);
-        _artsButton = ButtonAt(_gui,"Arts",new(_viewportSize.X-482,22),new(142,49),_notebook.OpenArts);
+        _artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,_notebook.OpenArts);
+        _gui.AddChild(_artsButton);
         _artsButton.TooltipText=NativeProfile.ArtsLockedReason;
         _artsButton.Disabled=!NativeProfile.ArtsIntroduced;
+        NativeUi.VerifyExplorationNavigation(_notebookButton,_artsButton,_menuButton);
     }
 
-    Panel PanelAt(Vector2 at, Vector2 size, float opacity)
+    sealed partial class ExplorationStatus : Control
     {
-        var panel = new Panel { Position = at, Size = size, MouseFilter = Control.MouseFilterEnum.Ignore };
-        panel.AddThemeStyleboxOverride("panel", NativeUi.Surface(opacity)); _gui.AddChild(panel);
-        return panel;
+        internal string Objective=>NativeProfile.TempleDepthObjective;
+        public override void _Draw()
+        {
+            NativeUi.DrawExplorationTitle(this,"Le vestibule du temple");
+            NativeUi.DrawExplorationObjective(this,Objective);
+        }
     }
 
-    static Label TextAt(Control parent, string text, Vector2 at, int font, Color tint)
+    static Button ButtonAt(Control parent,string name,Vector2 at,Vector2 sz,Action action)
     {
-        var label = new Label { Text = text, Position = at, MouseFilter = Control.MouseFilterEnum.Ignore };
-        label.AddThemeFontSizeOverride("font_size", font); label.AddThemeColorOverride("font_color", tint);
-        parent.AddChild(label); return label;
-    }
-
-    static Button ButtonAt(Control parent, string name, Vector2 at, Vector2 sz, Action action)
-    {
-        var button = new Button { Text = name, Position = at, CustomMinimumSize = sz, FocusMode = Control.FocusModeEnum.All };
-        NativeUi.StyleButton(button); button.Pressed += action; parent.AddChild(button);
-        return button;
+        var b=NativeUi.ExplorationButton(name,new Rect2(at,sz),action,sz.Y<=42?17:22);
+        parent.AddChild(b);return b;
     }
 
     void ShowPanel(Target at)
@@ -490,6 +484,7 @@ public partial class TempleScene : Node2D
         PlacePriestessEffects(_heroes[0]);
         _notebookButton.Disabled = _panel != Target.None||_prayerAnimating||DiscoveryLessonPending;
         _artsButton.Disabled = _notebookButton.Disabled || !NativeProfile.ArtsIntroduced;
+        _menuButton.Disabled=_notebookButton.Disabled;
         var worldFree = _panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending;
         var dSlate = _player.DistanceTo(_inscription);
         var dDoor = _player.DistanceTo(_threshold);
@@ -501,9 +496,10 @@ public partial class TempleScene : Node2D
         PutBubble(_slateBubble, _inscription);
         PutBubble(_doorBubble, _threshold);
         _doorBubble.Text = "E · Franchir le passage";
-        _objective.Text = NativeProfile.TempleDepthObjective;
+        bool showHud=_panel==Target.None;
+        _status.Visible=showHud&&!_notebook.IsOpen;_notebookButton.Visible=showHud;_artsButton.Visible=showHud;_menuButton.Visible=showHud;
         _contextAction.Text = "Franchir le passage";
-        _contextAction.Disabled = !worldFree;
+        _contextAction.Disabled = !worldFree;_contextAction.Visible=showHud&&!_notebook.IsOpen;
         RefreshConversation();
     }
 
@@ -533,13 +529,18 @@ public partial class TempleScene : Node2D
     {
         Require(_dialog.Frame==NativeUi.ConversationFrame,"Le Temple doit employer le cadre peint commun.");
         NativeUi.VerifyConversationContract();
+        _menuButton.EmitSignal(Button.SignalName.Pressed);ApplyLayout(0);
+        Require(_panel==Target.Pause&&_dialog.Visible&&!_status.Visible&&!_menuButton.Visible,
+            "le Menu ouvre le cadre peint et masque le HUD");
+        ClosePanel();ApplyLayout(0);
+        Require(_panel==Target.None&&_status.Visible&&_menuButton.Visible,"le HUD revient après la fermeture");
         _notebook.Verify(4, () =>
         {
             var before = _follow;
             _UnhandledInput(new InputEventKey { Keycode = Key.V, Pressed = true });
             Require(_follow == before, "le Carnet bloque la caméra d’exploration");
         },_artsButton);
-        Require(_objective.Text==NativeProfile.TempleDepthObjective,"objectif du rapport de Basile transmis au Temple");
+        Require(_status.Objective==NativeProfile.TempleDepthObjective,"objectif du rapport de Basile transmis au Temple");
         _scenery.Verify(_start,_exit,_inscription);
         Require(Grid.Can(_start)&&Grid.Can(_exit)&&Grid.Path(_start,_exit).Length>0,
             "passage ouvert sans lecture préalable de la stèle");
@@ -578,7 +579,7 @@ public partial class TempleScene : Node2D
         Require(!_follow&&_zoom==1,"aucun zoom manuel dans le Temple");
         Approach(Target.Door);
         for(int i=0;i<480&&!_arrived;i++)Tick(.05f,false);
-        Require(_arrived&&_panel==Target.End&&_objective.Text==NativeProfile.TempleDepthObjective,
+        Require(_arrived&&_panel==Target.End&&_status.Objective==NativeProfile.TempleDepthObjective,
             "franchissement après exploration et conservation de l’objectif");
         Require(_heroes.Skip(1).All(h=>!h.Visible),"seul le Porteur en exploration libre");
         GD.Print("TEMPLE_SMOKE_OK : atrium 16 couches, passage ouvert, stèle facultative, deux cadrages, chemin libre.");

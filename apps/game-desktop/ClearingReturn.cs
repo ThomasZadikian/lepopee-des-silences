@@ -20,7 +20,8 @@ public partial class ClearingIntro
     bool afterCombat;
     int returnCampPhase,returnCampArrival;
     ExplorerNotebook? freeNotebook;
-    Button? freeNotebookButton;
+    Button? freeNotebookButton,freeArtsButton,freeMenuButton;
+    NativeConversationOverlay? freePause;
 
     internal static void OpenAfterBattle(SceneTree tree)
     {
@@ -74,10 +75,40 @@ public partial class ClearingIntro
 
     void BuildFreeNotebook(CanvasLayer ui)
     {
-        freeNotebookButton=new Button{Text="Carnet",Position=new(1502,22),CustomMinimumSize=new(142,49),TooltipText="Ouvrir le Carnet des explorateurs (C)",Visible=false};
-        NativeUi.StyleButton(freeNotebookButton);ui.AddChild(freeNotebookButton);
+        freeNotebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
+        freeNotebookButton.TooltipText="Ouvrir le Carnet des explorateurs (C)";
+        freeNotebookButton.Hide();ui.AddChild(freeNotebookButton);
         freeNotebook=new ExplorerNotebook(freeNotebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,returnCampPhase),SaveFree);
         ui.AddChild(freeNotebook);
+        freeArtsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,freeNotebook.OpenArts);
+        freeArtsButton.Disabled=!NativeProfile.ArtsIntroduced;freeArtsButton.TooltipText=NativeProfile.ArtsLockedReason;
+        freeArtsButton.Hide();ui.AddChild(freeArtsButton);
+        freeMenuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenFreePause);
+        freeMenuButton.TooltipText="Ouvrir le menu du prologue (Échap)";
+        freeMenuButton.Hide();ui.AddChild(freeMenuButton);
+        freeNotebookButton.VisibilityChanged+=()=>{freeArtsButton.Visible=freeNotebookButton.Visible;freeMenuButton.Visible=freeNotebookButton.Visible;};
+        freePause=new NativeConversationOverlay(mapSize);
+        ui.AddChild(freePause);freePause.Hide();
+        freePause.AddChoice("Retour au menu",ReturnFreeToTitle);
+        freePause.AddChoice("Reprendre",CloseFreePause);
+        NativeUi.VerifyExplorationNavigation(freeNotebookButton,freeArtsButton,freeMenuButton);
+    }
+
+    void OpenFreePause()
+    {
+        if(beat!=Beat.FreeWalk||freeNotebook?.IsOpen==true||freePause==null)return;
+        freeRoute.Clear();moving=false;freePause.Show();
+        freeNotebookButton!.Disabled=true;freeArtsButton!.Disabled=true;freeMenuButton!.Disabled=true;
+        freePause.Present("La Clairière","Souhaitez-vous revenir à l’écran titre ou reprendre l’exploration ?","",null,true);
+    }
+    void CloseFreePause()
+    {
+        freePause?.Hide();freeNotebookButton!.Disabled=false;freeMenuButton!.Disabled=false;
+        freeArtsButton!.Disabled=!NativeProfile.ArtsIntroduced;freeMenuButton.GrabFocus();
+    }
+    void ReturnFreeToTitle()
+    {
+        SaveFree();NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
     }
 
     // Walkable contact plane painted by the existing foreground path. The rock beds,
@@ -115,7 +146,7 @@ public partial class ClearingIntro
                 if(elapsed>=2.88f)Enter(Beat.CampLine);
                 break;
             case Beat.FreeWalk:
-                if(freeNotebook?.IsOpen==true)break;
+                if(freeNotebook?.IsOpen==true||freePause?.Visible==true)break;
                 if(auto && elapsed>1 && freeRoute.Count==0)GoFree(CampExitPoint);
                 Vector2 dir=new((Input.IsPhysicalKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.Left)?1:0),
                     (Input.IsPhysicalKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)||Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.Up)?1:0));
@@ -134,10 +165,18 @@ public partial class ClearingIntro
 
     bool HandleFreeInput(InputEvent e)
     {
-        if(freeNotebook?.HandleHotkey(e)==true||freeNotebook?.IsOpen==true)return true;
-        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.F5}){SaveFree();return true;}
-        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})
+        if(freePause?.Visible==true)
         {
+            if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape})CloseFreePause();
+            return true;
+        }
+        if(freeNotebook?.HandleHotkey(e)==true||freeNotebook?.IsOpen==true)return true;
+        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape}){OpenFreePause();return true;}
+        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.F5}){SaveFree();return true;}
+        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} click)
+        {
+            if(new[]{freeNotebookButton,freeArtsButton,freeMenuButton}.Any(b=>b?.GetGlobalRect().HasPoint(click.Position)==true))
+                return true;
             GoFree(ExitBubbleVisible&&ExitBubbleRect.HasPoint(GetGlobalMousePosition())?CampExitPoint:world.GetLocalMousePosition());return true;
         }
         return false;
@@ -145,7 +184,7 @@ public partial class ClearingIntro
 
     void GoFree(Vector2 target)
     {
-        if(beat!=Beat.FreeWalk)return;
+        if(beat!=Beat.FreeWalk||freePause?.Visible==true)return;
         if(CampExit.HasPoint(target))target=CampExitPoint;
         var path=navigation.Path(heroFoot,target);
         if(path.Length==0)return;
@@ -154,7 +193,7 @@ public partial class ClearingIntro
 
     void WalkFree(float dt,Vector2 dir)
     {
-        if(beat!=Beat.FreeWalk)return;
+        if(beat!=Beat.FreeWalk||freePause?.Visible==true)return;
         var previous=heroFoot;
         float budget=178*dt;
         if(dir!=Vector2.Zero)
@@ -198,12 +237,9 @@ public partial class ClearingIntro
 
     void DrawFreeHud(Control canvas)
     {
-        NativeUi.DrawPanel(canvas,new Rect2(22,22,540,76));
-        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,51),"LE TOME DES SILENCES",HorizontalAlignment.Left,-1,23,NativeUi.Gold);
-        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,80),"La Clairière",HorizontalAlignment.Left,-1,21,NativeUi.Text);
-        NativeUi.DrawPanel(canvas,new Rect2(1130,843,516,76));
-        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,873),"OBJECTIF PRINCIPAL",HorizontalAlignment.Left,-1,17,NativeUi.Gold);
-        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,900),FreeObjective,HorizontalAlignment.Left,-1,23,NativeUi.Text);
+        if(freePause?.Visible==true)return;
+        NativeUi.DrawExplorationTitle(canvas,"La Clairière");
+        NativeUi.DrawExplorationObjective(canvas,FreeObjective);
         if(ExitBubbleVisible)NativeUi.DrawBubble(canvas,ExitBubbleRect.Position,ExitBubbleRect.Size.X,"Camp des fouilles  ›");
     }
 
@@ -281,6 +317,14 @@ public partial class ClearingIntro
         if(string.Join(" ",instruction).Replace('\n',' ')!=MovementLessonText||instruction.Count!=MovementLessonPages.Length)
             throw new Exception("L’aide doit présenter les commandes et les interactions directes.");
         if(beat!=Beat.FreeWalk||InDialogue||heroFoot!=finalStop)throw new Exception("Contrôle libre non rendu après le dernier dialogue.");
+        if(freeNotebookButton?.Visible!=true||freeArtsButton?.Visible!=true||freeMenuButton?.Visible!=true||
+            freeArtsButton.Disabled!=!NativeProfile.ArtsIntroduced)
+            throw new InvalidOperationException("Navigation commune absente ou verrou Arts incorrect.");
+        freeMenuButton.EmitSignal(Button.SignalName.Pressed);
+        var frozen=heroFoot;WalkFree(.1f,Vector2.Right);
+        if(freePause?.Visible!=true||heroFoot!=frozen)throw new InvalidOperationException("La pause de la clairière doit bloquer les déplacements.");
+        HandleFreeInput(new InputEventKey{Pressed=true,Keycode=Key.Escape});
+        if(freePause.Visible||freeNotebookButton.Disabled)throw new InvalidOperationException("La pause de la clairière doit rendre les commandes.");
         GD.Print("CLEARING_MOVEMENT_LESSON_OK : aide ZQSD, flèches, clic au sol et interactions, double validation.");
         HandleFreeInput(new InputEventKey{Pressed=true,Keycode=Key.V});
         FrameReturn(.5f);if(zoom!=1f)throw new Exception("Le zoom manuel de la clairière doit être retiré.");

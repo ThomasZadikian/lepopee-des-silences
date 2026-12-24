@@ -33,7 +33,7 @@ public partial class TempleScene
         _priestessHit=new Rect2(new Vector2(r[0].GetSingle(),r[1].GetSingle())*_extent,
             new Vector2(r[2].GetSingle(),r[3].GetSingle())*_extent);
         if(!Grid.Can(_priestessStand))throw new InvalidDataException("La statue doit pouvoir être examinée depuis un appui libre.");
-        _priestessBubble=ButtonAt(_gui,"E · Statue",Vector2.Zero,new(180,40),()=>Approach(Target.Prayer));
+        _priestessBubble=ButtonAt(_gui,"E · Statue",Vector2.Zero,new(180,42),()=>Approach(Target.Prayer));
         _kneel=new Sprite2D{Name="PrieurePorteur",Centered=false,Texture=GD.Load<Texture2D>("res://assets/temple/atrium/porteur-priere.png"),
             TextureFilter=CanvasItem.TextureFilterEnum.Nearest,Visible=false};
         _world.AddChild(_kneel);

@@ -4,6 +4,7 @@ using Godot;
 // as the dialogue it belongs to. No rectangular StyleBoxFlat fallback.
 internal sealed partial class NativeDialogueButton : Button
 {
+    internal int CaptionFontSize {get;set;}=17;
     internal NativeDialogueButton()
     {
         ClipText=true;FocusMode=FocusModeEnum.All;MouseDefaultCursorShape=CursorShape.PointingHand;
@@ -18,9 +19,10 @@ internal sealed partial class NativeDialogueButton : Button
     public override void _Draw()
     {
         bool focused=!Disabled&&(IsHovered()||HasFocus()||ButtonPressed);
-        Veilles.Panel(this,new Rect2(Vector2.Zero,Size),new Color(focused?"42314b":"171527"),
-            new Color(NativeUi.Gold,Disabled?.38f:focused?1:.76f));
-        DrawString(ThemeDB.FallbackFont,new Vector2(0,Size.Y*.5f+6),Text,HorizontalAlignment.Center,
-            Size.X,17,new Color(NativeUi.Text,Disabled?.48f:1));
+        Veilles.Panel(this,new Rect2(Vector2.Zero,Size),
+            new Color(new Color(focused?"42314b":"171527"),.95f),
+            new Color(NativeUi.Gold,Disabled?.38f:focused?1:.84f));
+        DrawString(ThemeDB.FallbackFont,new Vector2(0,Size.Y*.5f+CaptionFontSize*.34f),Text,HorizontalAlignment.Center,
+            Size.X,CaptionFontSize,new Color(NativeUi.Text,Disabled?.48f:1));
     }
 }

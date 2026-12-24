@@ -51,3 +51,7 @@ Ne pas identifier « Il » ni inventer d'explication religieuse. La stèle de ga
 En exploration libre, la vue intégrale est fixe : aucun zoom manuel. Les cadrages de récit (entrée, conversations, ramassage initial, combat et aperçus de développement) restent pilotés par le moteur. Depuis le vestibule, l’entrée permet de revenir aux ruines du Camp ; la sortie ouest du Camp rejoint l’alcôve est de la Clairière, et inversement. Le rapport de Basile reste nécessaire pour entrer au Temple. Le retour ne relance ni l’introduction, ni le duel du loup, ni le recrutement, ni les tutoriels déjà vus. Le seuil du vestibule n’est pas encore raccordé à une nouvelle pièce, et sa fenêtre peut être fermée pour poursuivre l’exploration. Le Hall et le Palier restent déconnectés.
 
 Le checkpoint v1 peut désormais désigner la Clairière après le duel ; il conserve la progression du Camp, les ressources et IDs collectés, le journal et le futur verrou narratif des Arts. Les sauvegardes possédant un ancien choix de zoom sont compatibles mais restaurent la vue intégrale. Le verrou des Arts reste fermé dans le récit actuel : le test simule son futur déblocage puis vérifie la réutilisation de l’Art sur une carte déjà visitée.
+
+### Vestibule : future scénette entre compagnons
+
+Thomas prévoit un bref échange pour que les aventuriers apprennent à se connaître, dans le vestibule du Temple. Le déclencheur, les répliques et la mise en scène restent à définir avec lui ; ne pas inventer de contenu canonique ni bloquer le parcours à ce stade.

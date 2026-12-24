@@ -88,6 +88,10 @@ La vue d’ensemble est fixe en exploration libre ; le joueur ne peut plus chang
 
 La Clairière, le Camp et le Vestibule forment un parcours réversible par leurs passages physiques. Le joueur conserve ses compagnons recrutés, ses ressources, ses indices, ses récompenses et ses capacités apprises ; les interactions uniques ne se rejouent pas. Le Camp reste verrouillé vers le Temple avant la validation du rapport de Basile. Une ancienne sauvegarde se rouvre en vue intégrale. Le Hall et le Palier restent hors du parcours.
 
+### Interface commune du prologue natif
+
+Toute nouvelle carte jouable utilise les composants peints de `NativeUi` : titre « Le Tome des Silences » et nom du lieu en haut à gauche, objectif principal en bas à droite, boutons Carnet/Arts/Menu aux mêmes emplacements, bulles d’interaction et notifications en lavis d’encre aux filets dorés. Aucun cartouche rectangulaire propre à une carte ; pas de bandeau permanent de commandes après le tutoriel. Les états désactivé, survol et focus suivent la même charte. Les cadres de dialogue communs et le Carnet en double page conservent leurs mises en page dédiées. Les laboratoires de rendu Hall/Palier ne sont pas des cartes jouables du scénario.
+
 ## Exploration libre et lavis Nocturne
 
 Un clic au sol envoie le groupe vers une destination. Le maintien renouvelle le point sous le curseur. Sur les cartes peintes du Hall et du Palier, l’angle est fixe. La rotation du décor reste propre au laboratoire. Double clic ou Maj pour courir, flèches ou ZQSD / WASD pour marcher selon la caméra, E pour l’action contextuelle et Espace, Échap ou clic droit pour arrêter la marche. La caméra commence en suivi rapproché. **V** ou « Vue d’ensemble » bascule sur la carte entière sans tourner la caméra ni demander de déplacement.
