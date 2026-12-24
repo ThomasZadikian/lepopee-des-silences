@@ -423,6 +423,8 @@ public partial class SideBattle
         hero.ApplyDamage(30);
         if(hero.CurrentVitality!=85||hero.Guard!=0||hero.HasPriestessBlessing)
             throw new Exception("Le premier coup de 30 doit coûter 15 et consommer la bénédiction.");
+        if(!NativeDiscoveries.Read(inventory).Single().Resolved||!NativeDiscoveries.Read(NativePrologueInventory.Restore(inventory.Export())).Single().Resolved)
+            throw new Exception("Le journal doit conserver le sceau après consommation et reprise.");
         hero.ApplyDamage(30);
         if(hero.CurrentVitality!=55)throw new Exception("Le second coup ne doit plus être réduit.");
         // Real attack resolver, no tutorial or new encounter connected to Temple.

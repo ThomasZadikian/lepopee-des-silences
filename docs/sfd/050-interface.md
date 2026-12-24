@@ -50,6 +50,12 @@ Le groupe reste visible pendant la marche. Cliquer sur un portrait ouvre la fich
 
 Observer présente les repères de la salle. Le carnet rassemble groupe, équipement, talents, besace, lois, relations, journal et atlas. Les modifications d’équipement et de talents doivent se refléter après rechargement. La pause donne accès au compte et au retour au Seuil.
 
+## Carnet · Découvertes (client natif)
+
+Le journal de terrain ne montre que les suites effectivement remarquées. À gauche, liste consultable des entrées observées, leur lieu et leur état ; à droite, texte des indices réellement relevés. Aucun événement inconnu, compteur par pièce, itinéraire imposé ou révélation de la solution. Le journal est distinct du suivi de quête principal.
+
+Le sceau doré « Résolue » est apposé seulement à la résolution de l'ensemble de la suite, jamais à la simple lecture d'un indice ni lors d'un refus réversible. Le résultat apparaît alors et reste consigné, même si le bénéfice est consommé. La prière du vestibule est la première entrée ; la lecture de la stèle la révèle, la prière acceptée et enregistrée la résout. Le journal est une projection des états sauvegardés du scénario, non une seconde source de progression. Ajouter les futures découvertes au registre commun et leurs états à leur scénario respectif.
+
 ## Conversations natives · cadre de référence du Camp
 
 - Le Camp, la Clairière, le Temple et les répliques scénarisées de combat utilisent le même cadre peint translucide avec filet de laiton, titre Cormorant, texte ivoire et portrait du locuteur lorsqu’il existe. Les interactions narratives sans portrait conservent le même cadre, sans portrait inventé.

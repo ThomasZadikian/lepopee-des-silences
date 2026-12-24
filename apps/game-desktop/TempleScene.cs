@@ -455,6 +455,7 @@ public partial class TempleScene : Node2D
         Require(Grid.Can(_start)&&Grid.Can(_exit)&&Grid.Path(_start,_exit).Length>0,
             "passage ouvert sans lecture préalable de la stèle");
         Require(!_observed,"la stèle n’est pas observée à l’arrivée");
+        _notebook.VerifyDiscoveries(false,false);
         Approach(Target.Door);
         for(int i=0;i<480&&!_arrived;i++)Tick(.05f,false);
         Require(_arrived&&_panel==Target.End&&!_observed&&_player.DistanceTo(_exit)<22,
@@ -469,7 +470,16 @@ public partial class TempleScene : Node2D
         for(int i=0;i<480&&_panel==Target.None;i++)Tick(.05f,false);
         Require(_panel==Target.Inscription&&_observed,"approche physique de la stèle facultative");
         ClosePanel();
+        ApplyLayout(0);
+        _notebook.VerifyDiscoveries(true,false);
         VerifyPriestessEvent();
+        ApplyLayout(0);
+        _notebook.VerifyDiscoveries(true,true);
+        var journalSave=NativeProfile.Inventory.Export();
+        NativeProfile.Inventory=NativePrologueInventory.Restore(journalSave);
+        ApplyLayout(0);
+        _notebook.VerifyDiscoveries(true,true);
+        GD.Print("DISCOVERIES_JOURNAL_OK : non révélée, observée, résolue, reprise sauvegardée.");
         var before=Grid.Path(_player,_exit).Length;
         ToggleFollow();
         for(int i=0;i<10;i++)Tick(.05f,false);

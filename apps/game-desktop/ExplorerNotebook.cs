@@ -7,13 +7,14 @@ using Leds.Player.Domain.Players;
 internal sealed partial class ExplorerNotebook : Control
 {
     internal sealed record Entry(string Key, string Name, PlayerCharacterStatBlock Stats, int Vitality, int Mana);
-    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire", "Talents", "Arts"];
-    const int TalentsPage=4, ArtsPage=5;
+    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire", "Talents", "Arts", "Découvertes"];
+    const int TalentsPage=4, ArtsPage=5, DiscoveriesPage=6;
     readonly Button launcher, close;
     readonly TextureRect figure;
     readonly VBoxContainer roster, details;
     readonly HBoxContainer chapters;
-    readonly Control spread;
+    readonly Control spread, journal;
+    string? selectedDiscovery;
     readonly TextureRect sheet;
     readonly Label caption;
     readonly Func<Entry[]> entries;
@@ -77,13 +78,13 @@ internal sealed partial class ExplorerNotebook : Control
         close = Styled("Fermer  ×", new(1355, 27), new(136, 42), 21);
         close.Pressed += Close;
         spread.AddChild(close);
-        chapters = new HBoxContainer { Position = new(252, 92), Size = new(1040, 58), Alignment = BoxContainer.AlignmentMode.Center };
-        chapters.AddThemeConstantOverride("separation", 18);
+        chapters = new HBoxContainer { Position = new(155, 92), Size = new(1232, 58), Alignment = BoxContainer.AlignmentMode.Center };
+        chapters.AddThemeConstantOverride("separation", 12);
         spread.AddChild(chapters);
         for (int i = 0; i < Chapters.Length; i++)
         {
             int target = i;
-            var tab = Styled(Chapters[i], Vector2.Zero, new(154, 54), 23);
+            var tab = Styled(Chapters[i], Vector2.Zero, new(149, 54), 23);
             tab.AddThemeFontOverride("font", headings);
             if(target==ArtsPage&&!NativeProfile.ArtsIntroduced)
             {tab.Disabled=true;tab.TooltipText=NativeProfile.ArtsLockedReason;}
@@ -97,6 +98,9 @@ internal sealed partial class ExplorerNotebook : Control
         details = new VBoxContainer { Position = new(845, 207), Size = new(595, 576) };
         details.AddThemeConstantOverride("separation", 13);
         spread.AddChild(details);
+
+        journal = new Control {Size=spread.Size,MouseFilter=MouseFilterEnum.Ignore};
+        spread.AddChild(journal);journal.Hide();
 
         sheet = TextureAt(spread, cover, new(spread.Size.X / 2f, 0), new(spread.Size.X / 2f, spread.Size.Y));
         sheet.Hide();
@@ -116,10 +120,10 @@ internal sealed partial class ExplorerNotebook : Control
     {
         var view = new TextureRect
         {
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             Texture = texture,
             Size = size,
             Position = at,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = contain ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.Scale,
             MouseFilter = MouseFilterEnum.Ignore,
         };
@@ -160,6 +164,7 @@ internal sealed partial class ExplorerNotebook : Control
         current = entries();
         if (current.Length == 0) return;
         selected = 0;
+        selectedDiscovery=null;
         page = initialPage;
         closing = false;
         Show();
@@ -201,7 +206,8 @@ internal sealed partial class ExplorerNotebook : Control
         if (key.Keycode == Key.Tab)
         {
             var buttons = new[] { close }.Concat(chapters.GetChildren().OfType<Button>())
-                .Concat(roster.GetChildren().OfType<Button>()).Where(b=>!b.Disabled).ToArray();
+                .Concat(roster.GetChildren().OfType<Button>()).Concat(journal.FindChildren("*","Button",true,false).OfType<Button>())
+                .Where(b=>b.IsVisibleInTree()&&!b.Disabled).ToArray();
             int focus = Array.IndexOf(buttons, GetViewport().GuiGetFocusOwner());
             buttons[(focus + (key.ShiftPressed ? buttons.Length - 1 : 1)) % buttons.Length].GrabFocus();
             GetViewport().SetInputAsHandled();
@@ -260,6 +266,18 @@ internal sealed partial class ExplorerNotebook : Control
         Clear(roster);
         Clear(details);useHerbButton=null;
         caption.Text = "Carnet des explorateurs";
+        for (int i = 0; i < Chapters.Length; i++)
+        {
+            var tab = (Button)chapters.GetChild(i);
+            tab.Text = i == page ? $"✦  {Chapters[i]}" : Chapters[i];
+            tab.AddThemeColorOverride("font_color", i == page ? Gold : Light);
+            tab.Disabled=i==ArtsPage&&!NativeProfile.ArtsIntroduced;
+            if(tab.Disabled)tab.TooltipText=NativeProfile.ArtsLockedReason;
+        }
+        Clear(journal);
+        journal.Visible = page == DiscoveriesPage;
+        roster.Visible = details.Visible = figure.Visible = !journal.Visible;
+        if(journal.Visible){RenderDiscoveries();return;}
         var hero = current[selected];
         figure.Texture = Portrait(hero, "figure");
         for (int i = 0; i < current.Length; i++)
@@ -282,14 +300,6 @@ internal sealed partial class ExplorerNotebook : Control
             roster.AddChild(button);
         }
 
-        for (int i = 0; i < Chapters.Length; i++)
-        {
-            var tab = (Button)chapters.GetChild(i);
-            tab.Text = i == page ? $"✦  {Chapters[i]}" : Chapters[i];
-            tab.AddThemeColorOverride("font_color", i == page ? Gold : Light);
-            tab.Disabled=i==ArtsPage&&!NativeProfile.ArtsIntroduced;
-            if(tab.Disabled)tab.TooltipText=NativeProfile.ArtsLockedReason;
-        }
         Write(details, $"PROLOGUE   ·   {selected + 1} / {current.Length}   ·   HORS COMBAT", Vector2.Zero, Vector2.Zero, 20, Gold);
         if(page==3){RenderInventory();return;}
         if (page == 0)
@@ -358,6 +368,95 @@ internal sealed partial class ExplorerNotebook : Control
             Write(values, $"{label}  {value}", Vector2.Zero, new(262, 31), 25, Light).TooltipText = tip;
     }
 
+    void RenderDiscoveries()
+    {
+        var discoveries=NativeDiscoveries.Read(NativeProfile.Inventory);
+        var selectedEntry=discoveries.FirstOrDefault(e=>e.Key==selectedDiscovery)??discoveries.FirstOrDefault();
+        var softerInk=new Color("#745343");
+        var pageGold=new Color("#d7ad73");
+        var parchment=new Color("#f1dfbf");
+        void Text(string words,Vector2 at,Vector2 bounds,int size,Color color,bool title=false)
+        {
+            var label=Write(journal,words,at,bounds,size,color);
+            if(title)label.AddThemeFontOverride("font",headings);
+            if(at.X<750)label.AddThemeColorOverride("font_shadow_color",Colors.Transparent);
+        }
+        void Rule(Vector2 at,float width,Color color)
+        {
+            journal.AddChild(new ColorRect{Color=color,Position=at,Size=new(width,1),MouseFilter=MouseFilterEnum.Ignore});
+        }
+        void Card(Vector2 at,Vector2 size,Color fill,Color edge)
+        {
+            var card=new Panel{Position=at,Size=size,MouseFilter=MouseFilterEnum.Ignore};
+            var box=new StyleBoxFlat{BgColor=fill,BorderColor=edge};
+            box.SetBorderWidthAll(1);
+            box.SetCornerRadiusAll(5);
+            card.AddThemeStyleboxOverride("panel",box);
+            journal.AddChild(card);
+        }
+        Text("JOURNAL DE TERRAIN",new(116,204),new(555,23),19,softerInk);
+        Text("Découvertes",new(109,230),new(568,66),58,Ink,true);
+        Rule(new(114,309),528,new("#9d704b89"));
+
+        if(selectedEntry is null)
+        {
+            Text("Aucune découverte consignée.",new(116,359),new(540,44),27,Ink);
+            Text("Les inscriptions et découvertes apparaîtront ici après avoir été examinées.",new(116,418),new(500,98),23,softerInk);
+            return;
+        }
+        selectedDiscovery=selectedEntry.Key;
+        var list=new ScrollContainer {Position=new(111,337),Size=new(562,310),
+            HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode=ScrollContainer.ScrollMode.Auto,FollowFocus=true};
+        journal.AddChild(list);
+        var rows=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};
+        rows.AddThemeConstantOverride("separation",10);list.AddChild(rows);
+        foreach(var discovery in discoveries)
+        {
+            var picked=discovery.Key==selectedDiscovery;
+            var row=new PanelContainer{CustomMinimumSize=new(530,113),MouseFilter=MouseFilterEnum.Pass};
+            var box=new StyleBoxFlat{BgColor=new Color(picked?"#4d2e312b":"#4d2e3118"),BorderColor=new Color("#9d704b89")};
+            box.SetBorderWidthAll(1);box.SetCornerRadiusAll(5);row.AddThemeStyleboxOverride("panel",box);rows.AddChild(row);
+            var col=new VBoxContainer();row.AddChild(col);
+            var entry=Styled($"{(picked?"◆":"◇")}  {discovery.Title}",Vector2.Zero,new(522,63),30);
+            entry.AddThemeFontOverride("font",headings);entry.Alignment=HorizontalAlignment.Left;
+            foreach(var style in new[]{"normal","hover","pressed"})
+                entry.AddThemeStyleboxOverride(style,new StyleBoxEmpty{ContentMarginLeft=18});
+            foreach(var color in new[]{"font_color","font_hover_color","font_pressed_color","font_focus_color"})
+                entry.AddThemeColorOverride(color,Ink);
+            col.AddChild(entry);
+            var summary=Write(col,$"    {discovery.Location}  ·  {(discovery.Resolved?"✦  RÉSOLUE":"OBSERVÉE")}",Vector2.Zero,new(498,34),21,softerInk);
+            summary.AddThemeColorOverride("font_shadow_color",Colors.Transparent);
+            entry.Pressed+=()=>
+            {
+                if(selectedDiscovery==discovery.Key)return;
+                selectedDiscovery=discovery.Key;Render();
+                journal.FindChildren("*","Button",true,false).OfType<Button>().FirstOrDefault(b=>b.Text.Contains(discovery.Title,StringComparison.Ordinal))?.GrabFocus();
+            };
+        }
+        if(selectedEntry.Illustration is not null)
+        {
+            var sketch=TextureAt(journal,GD.Load<Texture2D>(selectedEntry.Illustration),new(452,650),new(160,105),true);
+            sketch.Modulate=new Color(1f,1f,1f,.75f);
+            Text("RELEVÉ DE TERRAIN",new(423,758),new(228,24),17,softerInk);
+        }
+        Text(selectedEntry.Location.ToUpperInvariant(),new(841,212),new(570,26),20,pageGold);
+        Text(selectedEntry.Title,new(837,248),new(603,62),53,Light,true);
+        Rule(new(842,324),582,new("#dcab7181"));
+        Card(new(838,352),new(588,240),new("#100d1555"),new("#c19a5e77"));
+        Text(selectedEntry.ClueHeading,new(861,374),new(528,24),18,pageGold);
+        Text($"« {selectedEntry.Clue} »",new(861,418),new(534,131),26,parchment);
+        if(selectedEntry.Resolved)
+        {
+            journal.AddChild(new NativeDiscoverySeal {Position=new(843,599),Size=new(34,34),MouseFilter=MouseFilterEnum.Ignore});
+            Text($"RÉSOLUE · {selectedEntry.ResultHeading}",new(887,603),new(532,29),21,pageGold);
+            Rule(new(842,648),582,new("#dcab715b"));
+            Text(selectedEntry.Result!,new(847,666),new(555,90),25,Light);
+        }
+        else
+            Text($"◇  OBSERVÉE · {selectedEntry.ObservedHeading}",new(843,610),new(570,28),21,pageGold);
+    }
+
     void RenderInventory()
     {
         var bag=NativeProfile.Inventory;
@@ -393,6 +492,23 @@ internal sealed partial class ExplorerNotebook : Control
             };
             details.AddChild(useHerbButton);
         }
+    }
+
+    internal void VerifyDiscoveries(bool observed,bool resolved)
+    {
+        Open();
+        if(!IsOpen)throw new InvalidOperationException("Le Carnet n’est pas accessible pour vérifier les découvertes.");
+        var tab=chapters.GetChildren().OfType<Button>().SingleOrDefault(b=>b.Text.Contains("Découvertes",StringComparison.Ordinal));
+        if(tab is null)throw new InvalidOperationException("Le Carnet doit disposer du chapitre Découvertes.");
+        tab.EmitSignal(Button.SignalName.Pressed);
+        var labels=spread.FindChildren("*","Label",true,false).OfType<Label>().Where(l=>l.IsVisibleInTree()).Select(l=>l.Text).ToArray();
+        if(labels.Any(t=>t.Contains(TempleScene.PriestessInscription,StringComparison.Ordinal))!=observed||
+            labels.Any(t=>t.Contains(TempleScene.PriestessReward,StringComparison.Ordinal))!=resolved||
+            labels.Any(t=>t.Contains("RÉSOLUE",StringComparison.Ordinal))!=resolved||
+            journal.GetChildren().OfType<NativeDiscoverySeal>().Any(s=>s.IsVisibleInTree())!=resolved||
+            labels.Any(t=>t.Contains("Aucune découverte consignée",StringComparison.Ordinal))==observed)
+            throw new InvalidOperationException("Découvertes : indice, résultat et sceau doivent respecter l’état réel.");
+        motion?.Kill();FinishClose();
     }
 
     internal void VerifyInventory(int herbs,int trinkets)
