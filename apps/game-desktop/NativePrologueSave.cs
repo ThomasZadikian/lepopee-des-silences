@@ -63,7 +63,7 @@ internal static class NativePrologueSave
     }
 
     internal static bool IsVerification => Godot.OS.GetCmdlineUserArgs().Any(arg =>
-        arg.EndsWith("-smoke", StringComparison.Ordinal) || arg is "--smoke" or "--capture" or "--temple-capture" or "--temple-hearth-capture" or "--temple-companions-capture");
+        arg.EndsWith("-smoke", StringComparison.Ordinal) || arg is "--smoke" or "--capture" or "--temple-capture" or "--temple-hearth-capture" or "--temple-companions-capture" or "--temple-loot-capture" or "--temple-arrival-preview");
 
     internal static bool SuppressWrites => IsVerification || Godot.OS.GetCmdlineUserArgs().Any(arg =>
         arg.StartsWith("--camp-conversation-preview=",StringComparison.Ordinal) || arg is "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay" or "--camp-arrival-preview" or "--temple-layer-preview" or "--temple-priestess-preview");

@@ -47,6 +47,7 @@ internal static class NativePrologueTravel
         tree.Root.SetMeta(BagKey,System.Text.Json.JsonSerializer.Serialize(NativeProfile.Inventory.Export()));
         SetStage(tree,"camp-after-temple");
     }
+    internal static void UpdateProofBag(SceneTree tree)=>tree.Root.SetMeta(BagKey,System.Text.Json.JsonSerializer.Serialize(NativeProfile.Inventory.Export()));
     internal static void VerifyBag(SceneTree tree)
     {
         var expected=System.Text.Json.JsonSerializer.Deserialize<NativePrologueInventory.Snapshot>(tree.Root.GetMeta(BagKey).AsString());

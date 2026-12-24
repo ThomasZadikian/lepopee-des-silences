@@ -3,7 +3,7 @@ using System.Text.Json;
 
 public partial class TempleScene : Node2D
 {
-    enum Target { None, Inscription, Prayer, Blessing, Door, Pause, End, DiscoveryLesson, DiscoveryResolvedLesson, CampReturn, Hearth, CompanionsLesson }
+    enum Target { None, Inscription, Prayer, Blessing, Door, Pause, End, DiscoveryLesson, DiscoveryResolvedLesson, CampReturn, Hearth, CompanionsLesson, Pencil, BlueStone }
     static readonly int[] Rows = [0, 1, 2, 4, 3];
     static readonly string[] HeroKeys = ["porteur", "mina", "thomas", "mane"];
     internal const float HeroCellSize=125f;
@@ -77,11 +77,12 @@ public partial class TempleScene : Node2D
                 ExplorationCharsets.Configure(sprite);
                 _world.AddChild(sprite); _heroes.Add(sprite);
             }
-            BuildUi();BuildPriestess(data);BuildHearth(data);
+            BuildUi();BuildPriestess(data);BuildHearth(data);BuildHiddenFinds(data);
             var resume = NativeProfile.Resume;
             NativeProfile.Resume = null;
             if (resume is {Scene:"temple"}) Restore(resume);
             else SaveCheckpoint();
+            StartTempleArrival(resume);
             if(!_arrived&&NativeProfile.Inventory.CompanionsTutorialPending)QueueDiscoveryLesson(Target.CompanionsLesson);
             ApplyLayout(0);
             var args = OS.GetCmdlineUserArgs();
@@ -111,6 +112,8 @@ public partial class TempleScene : Node2D
             if (capture >= 0) CallDeferred(MethodName.ExportCapture, args.ElementAtOrDefault(capture + 1) ?? "user://temple.png");
             var hearthCapture=Array.IndexOf(args,"--temple-hearth-capture");
             if(hearthCapture>=0)CallDeferred(nameof(ExportHearthCapture),args.ElementAtOrDefault(hearthCapture+1)??"user://hearth.png");
+            var lootCapture=Array.IndexOf(args,"--temple-loot-capture");
+            if(lootCapture>=0)CallDeferred(nameof(ExportLootCapture),args.ElementAtOrDefault(lootCapture+1)??"user://loot.png");
             var companionsCapture=Array.IndexOf(args,"--temple-companions-capture");
             if(companionsCapture>=0)CallDeferred(nameof(ExportCompanionsCapture),args.ElementAtOrDefault(companionsCapture+1)??"user://companions.png");
         }
@@ -148,7 +151,7 @@ public partial class TempleScene : Node2D
     void BuildUi()
     {
         _viewportSize = GetViewportRect().Size;
-        var canvas = new CanvasLayer(); AddChild(canvas);
+        var canvas = new CanvasLayer{Layer=2}; AddChild(canvas);
         _gui = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Size = _viewportSize }; canvas.AddChild(_gui);
         _status=new ExplorationStatus{MouseFilter=Control.MouseFilterEnum.Ignore,Size=_viewportSize};
         _gui.AddChild(_status);
@@ -170,7 +173,7 @@ public partial class TempleScene : Node2D
         _notebookButton = NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         _gui.AddChild(_notebookButton);
         _notebookButton.TooltipText = "Ouvrir le Carnet des explorateurs (C)";
-        _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4),SaveCheckpoint);
+        _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4),SaveCheckpoint,()=>_templeVeil.Unlocked,ToggleTempleVeil,()=>_templeVeil.Active);
         _gui.AddChild(_notebook);
         _artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,_notebook.OpenArts);
         _gui.AddChild(_artsButton);
@@ -182,10 +185,16 @@ public partial class TempleScene : Node2D
     sealed partial class ExplorationStatus : Control
     {
         internal string Objective=>NativeProfile.TempleDepthObjective;
+        internal string Notice="";
         public override void _Draw()
         {
             NativeUi.DrawExplorationTitle(this,"Le vestibule du temple");
             NativeUi.DrawExplorationObjective(this,Objective);
+            if(Notice.Length>0)
+            {
+                NativeUi.DrawPanel(this,NativeUi.ExplorationNotification);
+                DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),Notice,HorizontalAlignment.Left,548,23,NativeUi.Text);
+            }
         }
     }
 
@@ -197,7 +206,7 @@ public partial class TempleScene : Node2D
 
     void ShowPanel(Target at)
     {
-        if (DiscoveryLessonPending||_hearthTransition||_panel == Target.End || _arrived && at != Target.End || _prayerAnimating&&at!=Target.Blessing) return;
+        if (TempleArrivalActive||DiscoveryLessonPending||_hearthTransition||_panel == Target.End || _arrived && at != Target.End || _prayerAnimating&&at!=Target.Blessing) return;
         if(at==Target.Hearth){PresentHearthLine();return;}
         Stop();
         _panel = at; GetViewport().GuiGetFocusOwner()?.ReleaseFocus();_dialog.Show(); _letterTime = 0;
@@ -352,11 +361,15 @@ public partial class TempleScene : Node2D
 
     void Stop() { _path.Clear(); _pending = Target.None; }
 
-    void Approach(Target target)=>WalkTo(target switch{Target.Inscription=>_inscription,Target.Prayer=>_priestessStand,Target.CampReturn=>_start,Target.Hearth=>_hearthStand,_=>_exit},target);
+    void Approach(Target target)
+    {
+        if(IsFind(target)&&!FindAvailable(Find(target)))return;
+        WalkTo(target switch{Target.Inscription=>_inscription,Target.Prayer=>_priestessStand,Target.CampReturn=>_start,Target.Hearth=>_hearthStand,Target.Pencil or Target.BlueStone=>FindFoot(target),_=>_exit},target);
+    }
 
     void WalkTo(Vector2 goal, Target onArrival = Target.None)
     {
-        if (DiscoveryLessonPending||_hearthTransition||_panel != Target.None || _arrived || _prayerAnimating || !Grid.Can(goal)) return;
+        if (TempleArrivalActive||DiscoveryLessonPending||_hearthTransition||_panel != Target.None || _arrived || _prayerAnimating || !Grid.Can(goal)) return;
         var path = Grid.Path(_player, goal);
         if (path.Length == 0 && _player.DistanceTo(goal) > 10) return;
         Stop();
@@ -373,6 +386,7 @@ public partial class TempleScene : Node2D
         if(target==Target.Door)CrossThreshold();
         if(target==Target.CampReturn)ShowPanel(Target.CampReturn);
         if(target==Target.Hearth)BeginHearth();
+        if(IsFind(target))CollectTempleFind(target);
     }
 
     void CrossThreshold()
@@ -383,7 +397,7 @@ public partial class TempleScene : Node2D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if(_preview!=null||_priestessPreview||_prayerAnimating||DiscoveryLessonPending||_hearthTransition)return;
+        if(TempleArrivalActive||_preview!=null||_priestessPreview||_prayerAnimating||DiscoveryLessonPending||_hearthTransition)return;
         if (_panel == Target.None && _notebook.HandleHotkey(e)) return;
         if (_notebook.IsOpen) return;
         if (e is InputEventKey k && k.Pressed && !k.Echo)
@@ -397,7 +411,8 @@ public partial class TempleScene : Node2D
             switch (k.Keycode)
             {
                 case Key.E:
-                    if (_player.DistanceTo(_inscription) < 64) Approach(Target.Inscription);
+                    if(FindNear() is var find&&find!=Target.None)Approach(find);
+                    else if (_player.DistanceTo(_inscription) < 64) Approach(Target.Inscription);
                     else if(_player.DistanceTo(_priestessStand)<72)Approach(Target.Prayer);
                     else if (_player.DistanceTo(_threshold) < 72) Approach(Target.Door);
                     else if(_player.DistanceTo(_start)<72)Approach(Target.CampReturn);
@@ -411,7 +426,8 @@ public partial class TempleScene : Node2D
         {
             if(_artsButton.GetGlobalRect().HasPoint(((InputEventMouseButton)e).Position))return;
             var p = _world.GetLocalMousePosition();
-            if (_slateHit.HasPoint(p)) Approach(Target.Inscription);
+            if(FindAt(p) is var find&&find!=Target.None)Approach(find);
+            else if (_slateHit.HasPoint(p)) Approach(Target.Inscription);
             else if(_priestessHit.HasPoint(p))Approach(Target.Prayer);
             else if (_doorHit.HasPoint(p)) Approach(Target.Door);
             else if(_campHit.HasPoint(p))Approach(Target.CampReturn);
@@ -434,6 +450,7 @@ public partial class TempleScene : Node2D
         _elapsed += dt;
         _letterTime += dt;
         _airDelta=dt;
+        if(TempleArrivalActive){TickTempleArrival(dt);ApplyLayout(0);return;}
         TickPriestess(dt);TickDiscoveryLesson(dt);
         if(_hearthTransition){TickHearthFade(dt);ApplyLayout(0);return;}
         var old = _player;
@@ -486,11 +503,11 @@ public partial class TempleScene : Node2D
         var margin = (_viewportSize - _extent * fit) * .5f;
         _world.Scale = Vector2.One * (_zoom * fit);
         _world.Position = margin + new Vector2(
-            Mathf.Clamp(_extent.X * .5f - _player.X * _zoom, _extent.X * (1 - _zoom), 0),
-            Mathf.Clamp(_extent.Y * .5f - _player.Y * _zoom, _extent.Y * (1 - _zoom), 0)) * fit;
+            Mathf.Clamp(_extent.X * .5f - TempleCameraFocus.X * _zoom, _extent.X * (1 - _zoom), 0),
+            Mathf.Clamp(_extent.Y * .5f - TempleCameraFocus.Y * _zoom, _extent.Y * (1 - _zoom), 0)) * fit;
         var blend = Mathf.Clamp((_zoom - 1) / (FollowScale - 1), 0, 1);
         _scenery.Update(_player,_airDelta,blend,_flip,ShrineRadiance,
-            _hearthPlaced?_hearthMarks.Select(p=>new MapAtmosphere.Body(p,27,0)).ToArray():null);
+            _hearthPlaced?_hearthMarks.Select(p=>new MapAtmosphere.Body(p,27,0)).ToArray():null,TempleArrivalActive?TempleCameraFocus:null);
         foreach (var (fighter, i) in _heroes.Select((sprite, index) => (sprite, index)))
         {
             fighter.Visible = i == 0 || _hearthPlaced;
@@ -506,10 +523,10 @@ public partial class TempleScene : Node2D
             fighter.ZIndex=TempleAtriumScenery.Depth(p.Y)+1;
         }
         PlacePriestessEffects(_heroes[0]);
-        _notebookButton.Disabled = _panel != Target.None||_prayerAnimating||DiscoveryLessonPending||_hearthTransition;
+        _notebookButton.Disabled = TempleArrivalActive||_panel != Target.None||_prayerAnimating||DiscoveryLessonPending||_hearthTransition;
         _artsButton.Disabled = _notebookButton.Disabled || !NativeProfile.ArtsIntroduced;
         _menuButton.Disabled=_notebookButton.Disabled;
-        var worldFree = _panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition;
+        var worldFree = !TempleArrivalActive&&_panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition;
         var dSlate = _player.DistanceTo(_inscription);
         var dDoor = _player.DistanceTo(_threshold);
         _campBubble.Visible=worldFree&&_player.DistanceTo(_start)<90;PutBubble(_campBubble,_start);
@@ -521,8 +538,9 @@ public partial class TempleScene : Node2D
         PutBubble(_slateBubble, _inscription);
         PutBubble(_doorBubble, _threshold);
         _doorBubble.Text = "E · Franchir le passage";
-        bool showHud=_panel==Target.None&&!_hearthTransition;
+        bool showHud=!TempleArrivalActive&&_panel==Target.None&&!_hearthTransition;
         _status.Visible=showHud&&!_notebook.IsOpen;_notebookButton.Visible=showHud;_artsButton.Visible=showHud;_menuButton.Visible=showHud;
+        LayoutTempleFinds();
         RefreshConversation();
     }
 
@@ -550,6 +568,7 @@ public partial class TempleScene : Node2D
 
     void Smoke()
     {
+        VerifyTempleArrival();
         Require(_dialog.Frame==NativeUi.ConversationFrame,"Le Temple doit employer le cadre peint commun.");
         NativeUi.VerifyConversationContract();
         _menuButton.EmitSignal(Button.SignalName.Pressed);ApplyLayout(0);
@@ -605,6 +624,7 @@ public partial class TempleScene : Node2D
         GD.Print("DISCOVERIES_TUTORIAL_OK : lecture, respiration d’une seconde verrouillée, ouverture guidée, relecture, résolution et sceau.");
         _UnhandledInput(new InputEventKey{Keycode=Key.V,Pressed=true});
         Require(!_follow&&_zoom==1,"aucun zoom manuel dans le Temple");
+        VerifyTempleLoot();
         WalkTo(_threshold);
         for(int i=0;i<480&&_path.Count>0;i++)Tick(.05f,false);
         Require(_doorBubble.Visible&&_player.DistanceTo(_threshold)<72&&!_arrived,
@@ -623,7 +643,7 @@ public partial class TempleScene : Node2D
         var camp=GetTree().Root.HasMeta("camp_inventory_verified")?
             JsonSerializer.Deserialize<NativePrologueInventory.Snapshot>(GetTree().Root.GetMeta("camp_inventory_verified").AsString()):null;
         var temple=NativeProfile.Inventory.Export();
-        Require(camp!=null&&NativePrologueInventory.Equivalent(camp,temple with{PriestessReceived=false,PriestessPending=false,PriestessInscriptionRead=false,CompanionConversations=camp.CompanionConversations,CompanionsTutorialSeen=camp.CompanionsTutorialSeen})&&
+        Require(camp!=null&&NativePrologueInventory.Equivalent(camp,temple with{TemplePresented=camp.TemplePresented,Pickups=temple.Pickups.Where(p=>p.Site!=NativePrologueInventory.PencilSite&&p.Site!=NativePrologueInventory.BlueSite).ToArray(),PriestessReceived=false,PriestessPending=false,PriestessInscriptionRead=false,CompanionConversations=camp.CompanionConversations,CompanionsTutorialSeen=camp.CompanionsTutorialSeen})&&
             temple.PriestessInscriptionRead&&temple.PriestessReceived&&temple.PriestessPending&&temple.CompanionsTutorialSeen&&
             NativeProfile.Inventory.KnowsConversation(NativeCompanionNotes.HearthSource),
             "conservation exacte du Camp et acquisition unique de la bénédiction dans le Temple");

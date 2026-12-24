@@ -57,7 +57,8 @@ public sealed record CombatantStatusEffectDto(
         // Butler bonuses remain in effect through the recipient's last turn. The
         // extra boundary tick prevents premature expiry, not a fourth turn.
         var endOfTurnBoundary = effect.Key is "hall.butler.inspired" or "hall.butler.tea-physical"
-            or "hall.butler.tea-magic" or "hall.butler.tea-exposure" ? 1 : 0;
+            or "hall.butler.tea-magic" or "hall.butler.tea-exposure"
+            || Domain.Runs.EngravedStones.IsStatus(effect.Key) ? 1 : 0;
 
         return new(
             effect.Key, effect.DisplayName, effect.Kind.ToString(), effect.Stat.ToString(),

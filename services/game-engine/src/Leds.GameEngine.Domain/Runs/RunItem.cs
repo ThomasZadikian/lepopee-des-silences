@@ -301,7 +301,9 @@ public sealed class RunItem
       or RunItemEffectType.HealPercentAndCleanseDot
       or RunItemEffectType.HealPercentAndSilence
       or RunItemEffectType.RevivePercent
-      or RunItemEffectType.HealPercentAndEvasion;
+      or RunItemEffectType.HealPercentAndEvasion
+      or RunItemEffectType.AttackPowerBuff
+      or RunItemEffectType.MagicDamageReductionBuff;
 
     public bool CanTargetCompanionOutsideCombat => EffectType is
         RunItemEffectType.Heal or RunItemEffectType.ManaRestore
@@ -355,5 +357,7 @@ public sealed class RunItem
         or RunItemEffectType.HealPercentAndCleanseDot
         or RunItemEffectType.HealPercentAndSilence
         or RunItemEffectType.RevivePercent
-        or RunItemEffectType.HealPercentAndEvasion;
+        or RunItemEffectType.HealPercentAndEvasion
+      or RunItemEffectType.AttackPowerBuff
+      or RunItemEffectType.MagicDamageReductionBuff;
 }

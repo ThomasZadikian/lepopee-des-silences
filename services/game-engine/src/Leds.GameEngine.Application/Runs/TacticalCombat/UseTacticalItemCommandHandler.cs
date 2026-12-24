@@ -297,6 +297,10 @@ public sealed class UseTacticalItemCommandHandler
         {
             switch (item.EffectType)
             {
+                case RunItemEffectType.AttackPowerBuff:
+                case RunItemEffectType.MagicDamageReductionBuff:
+                    EngravedStones.Apply(combat, actor, target, item);
+                    break;
                 case RunItemEffectType.Heal:
                     Heal(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     break;

@@ -35,7 +35,9 @@ public static class RunItemEffectTypeCatalog
         new("forceweatherorage", "Invoque l'Orage", "⚡", "oklch(0.78 0.174 260)", RunItemEffectType.ForceWeatherOrage),
         new("forceweatheraccalmie", "Invoque l'Accalmie", "❋", "oklch(0.87 0.087 200)", RunItemEffectType.ForceWeatherAccalmie),
         new("rerollweather", "Relance la météo", "↻", "oklch(0.85 0.131 190)", RunItemEffectType.RerollWeather),
-        new("granttemporaryskill", "Sort temporaire", "◈", "oklch(0.83 0.145 305)", RunItemEffectType.GrantTemporarySkill)
+        new("granttemporaryskill", "Sort temporaire", "◈", "oklch(0.83 0.145 305)", RunItemEffectType.GrantTemporarySkill),
+        new("attackpowerbuff", "Attaque renforcée (%)", "✦", "oklch(0.82 0.145 25)", RunItemEffectType.AttackPowerBuff),
+        new("magicdamagereductionbuff", "Protection magique (%)", "◇", "oklch(0.83 0.131 230)", RunItemEffectType.MagicDamageReductionBuff)
     ];
 
     public static IReadOnlyList<RunItemEffectTypeDefinition> All => Definitions;

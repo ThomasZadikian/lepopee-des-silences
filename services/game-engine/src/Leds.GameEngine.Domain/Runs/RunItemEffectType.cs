@@ -30,5 +30,7 @@ public enum RunItemEffectType
     ForceWeatherAccalmie = 17,
     RerollWeather = 18,
     GrantTeamSkillPoints = 19,
-    GrantTemporarySkill = 20
+    GrantTemporarySkill = 20,
+    AttackPowerBuff = 21,
+    MagicDamageReductionBuff = 22
 }

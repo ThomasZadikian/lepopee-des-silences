@@ -101,9 +101,11 @@ internal sealed class TempleAtriumScenery
     }
     static Vector2 Pair(JsonElement e)=>new(e[0].GetSingle(),e[1].GetSingle());
     internal static int Depth(float y)=>Mathf.RoundToInt(y)+1;
-    internal void Update(Vector2 player,float dt,float zoomBlend,bool flip,float shrineRadiance=0,MapAtmosphere.Body[]? stagedBodies=null)
+    internal void Update(Vector2 player,float dt,float zoomBlend,bool flip,float shrineRadiance=0,MapAtmosphere.Body[]? stagedBodies=null,Vector2? cameraFocus=null)
     {
-        var relative=(player/_extent-Vector2.One*.5f);
+        // Presentation camera shifts only the non-colliding parallax props;
+        // actual feet, contact shadows and lantern still follow the actor.
+        var relative=((cameraFocus??player)/_extent-Vector2.One*.5f);
         foreach(var p in Pieces.Where(p=>p.Drift!=0))
             p.Sprite.Position=p.Foot-new Vector2(p.Size.X*.5f,p.Size.Y)+
                 (_still?Vector2.Zero:relative*_extent*p.Drift*(1+.35f*zoomBlend));

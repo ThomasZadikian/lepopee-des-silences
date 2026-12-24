@@ -198,6 +198,12 @@ public partial class Camp : Node2D
             notebook.VerifyVeilCommand();Layout();
             if(!veil.Active||pickups.Values.Any(p=>p.Sprite.Visible))throw new Exception("Le Voile doit être réutilisable sans recréer les trouvailles.");
             notebook.VerifyVeilCommand();Layout();
+            if(fromTemple)
+            {
+                if(!NativeProfile.Inventory.HasAlexPencil)throw new Exception("Le crayon caché doit revenir au Camp.");
+                VerifyAlexPencilReturn();
+                NativePrologueTravel.UpdateProofBag(GetTree());
+            }
             var target=sites[fromTemple?"clearing-return":"ruin"];
             Go(target.Stand,target);
             for(int i=0;i<1200&&dialog=="";i++)_Process(.05);
@@ -538,6 +544,7 @@ public partial class Camp : Node2D
         switch(s.Id){
             case "basile" when phase is 0 or 1 or 2:Add(s.Name,Str(data,"briefing"),portrait);break;
             case "basile" when phase==3:AddLines("basileReport");break;
+            case "basile" when NativeProfile.Inventory.HasAlexPencil&&!NativeProfile.Inventory.AlexPencilReturned:PresentAlexPencil(s.Name,portrait);break;
             case "basile":Add(s.Name,"Descendez jusqu’au niveau le plus bas du temple.",portrait);break;
             case "hizumi" when phase==1:AddLines("hizumi");break;
             case "hizumi":Say("Parlez au Maître d’œuvre Basile.");return;
@@ -551,7 +558,7 @@ public partial class Camp : Node2D
             case "ruin":Add(s.Name,ResourceLoader.Exists(NativeProfile.TempleScene)?"Entrée : franchir le passage.  ·  Échap : rester au camp.":"Le passage vers le Temple n’est pas encore raccordé.");break;
         }
         if(pages.Count==0)pages.Add(new(s.Name,"",portrait));
-        page=0;pageTime=0;dialog=s.Id;
+        page=0;pageTime=0;dialog=s.Id=="basile"&&phase==4&&NativeProfile.Inventory.HasAlexPencil&&!NativeProfile.Inventory.AlexPencilReturned?AlexPencilConversation:s.Id;
         if(s.Id=="hizumi"&&phase==1||s.Id=="siblings"&&phase==2||s.Id=="basile"&&phase==3)BeginConversationStage(s.Id);
     }
     static string Encode(CampSave saved)=>JsonSerializer.Serialize(saved);
@@ -615,6 +622,7 @@ public partial class Camp : Node2D
         if(ArrivalDialog){AdvanceArrival();return;}
         if(ConversationActive){EndConversationStage(true);return;}
         Dismiss();
+        if(ended==AlexPencilConversation){ReceiveAlexPencilReward();return;}
         if(ended=="pause"){Save(showNotice:false);GetTree().ChangeSceneToFile(NativeProfile.MenuScene);return;}
         if(ended=="ruin"&&phase==4&&ResourceLoader.Exists(NativeProfile.TempleScene)){
             NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("temple",NativePrologueTravel.TempleEntrance,phase,ArrivalCompleted));return;

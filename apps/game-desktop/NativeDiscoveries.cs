@@ -15,6 +15,11 @@ internal static class NativeDiscoveries
                 "INSCRIPTION DE LA STÈLE",TempleScene.PriestessInscription,"STÈLE LUE","BÉNÉDICTION REÇUE",
                 inventory.PriestessReceived?TempleScene.PriestessReward:null,
                 "res://assets/temple/atrium/relief.webp"));
+        if(inventory.Collected(NativePrologueInventory.PencilSite))
+            entries.Add(new("temple.alex-pencil","Le crayon oublié","Vestibule du temple",
+                "OBJET TROUVÉ","Un crayon de bois usé, près du matériel de fouilles.","CRAYON RETROUVÉ","CRAYON RENDU",
+                inventory.AlexPencilReturned?"Basile a reconnu le crayon de son ami Alex. Il nous a offert deux herbes médicinales et une pierre gravée rouge.":null,
+                "res://assets/temple/atrium/crayon-alex.webp"));
         return entries;
     }
 }

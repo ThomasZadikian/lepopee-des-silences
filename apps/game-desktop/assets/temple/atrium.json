@@ -898,5 +898,23 @@
         "text": "Bien ! Et si nous reprenions la route ?"
       }
     ]
-  }
+  },
+  "hiddenPickups": [
+    {
+      "id": "temple-crayon-alex",
+      "label": "Crayon",
+      "x": 544,
+      "y": 1008,
+      "texture": "res://assets/temple/atrium/crayon-alex.webp",
+      "width": 28
+    },
+    {
+      "id": "temple-pierre-bleue",
+      "label": "Pierre gravée bleue",
+      "x": 1808,
+      "y": 704,
+      "texture": "res://assets/temple/atrium/pierre-bleue.webp",
+      "width": 26
+    }
+  ]
 }

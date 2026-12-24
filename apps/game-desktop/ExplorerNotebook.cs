@@ -1,6 +1,7 @@
 using Godot;
 using Leds.Catalog.Domain.Npcs;
 using Leds.GameEngine.Application.Runs;
+using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.Player.Domain.Players;
 
@@ -528,18 +529,32 @@ internal sealed partial class ExplorerNotebook : Control
         Write(details,$"Porteur : {bag.Vitality}/{bag.MaxVitality} PV",Vector2.Zero,Vector2.Zero,25,Gold);
         var groups=bag.Items.GroupBy(i=>i.DefinitionKey).OrderBy(g=>g.First().DisplayName).ToArray();
         if(groups.Length==0){Write(details,"Votre sac est vide.",Vector2.Zero,Vector2.Zero,24,Light);return;}
+        var scroller=new ScrollContainer{CustomMinimumSize=new(580,352),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode=ScrollContainer.ScrollMode.Auto,FollowFocus=true};
+        details.AddChild(scroller);
+        var list=new VBoxContainer{CustomMinimumSize=new(540,0)};
+        list.AddThemeConstantOverride("separation",10);scroller.AddChild(list);
         foreach(var group in groups)
         {
             var item=group.First();
-            var row=new HBoxContainer {CustomMinimumSize=new(580,74)};
-            row.AddThemeConstantOverride("separation",14);details.AddChild(row);
+            var row=new HBoxContainer {CustomMinimumSize=new(540,74)};
+            row.AddThemeConstantOverride("separation",14);list.AddChild(row);
             var icon=new TextureRect {CustomMinimumSize=new(58,58),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore};
-            if(item.DefinitionKey==ClearingEncounter.HerbKey)icon.Texture=GD.Load<Texture2D>("res://assets/clairiere/medicinale-violette.webp");
-            else icon.Texture=CampItemArt.Crystal();
+            icon.Texture=item.DefinitionKey switch
+            {
+                ClearingEncounter.HerbKey=>GD.Load<Texture2D>("res://assets/clairiere/medicinale-violette.webp"),
+                NativePrologueInventory.PencilKey=>GD.Load<Texture2D>("res://assets/temple/atrium/crayon-alex.webp"),
+                EngravedStones.RedKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-rouge.webp"),
+                EngravedStones.BlueKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-bleue.webp"),
+                _=>CampItemArt.Crystal()
+            };
             row.AddChild(icon);var words=new VBoxContainer();words.SizeFlagsHorizontal=SizeFlags.ExpandFill;row.AddChild(words);
-            Write(words,$"{item.DisplayName} ×{group.Sum(i=>i.Quantity)}",Vector2.Zero,Vector2.Zero,26,Light);
-            Write(words,$"Commune · {(item.EffectType==Leds.GameEngine.Domain.Runs.RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":"Aucun effet")}",Vector2.Zero,Vector2.Zero,21,Light);
+            Write(words,$"{item.DisplayName} ×{group.Sum(i=>i.Quantity)}",Vector2.Zero,new(453,0),26,Light);
+            var effect=EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
+            Write(words,$"Commune · {effect}",Vector2.Zero,new(453,0),21,Light);
+            if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or NativePrologueInventory.PencilKey)
+                Write(words,item.Description,Vector2.Zero,new(453,0),19,Gold);
         }
         if(bag.Count(ClearingEncounter.HerbKey)>0)
         {

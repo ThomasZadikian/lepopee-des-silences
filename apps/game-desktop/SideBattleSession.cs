@@ -48,7 +48,27 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
     {
         if(!DeveloperCombatTraining.IsTraining(run))throw new ArgumentException("Session de scénario native attendue.");
         inventory.TransferPriestessBlessing(run.RequireActiveTacticalCombat());
-        return new(run);
+        var mirrored = new HashSet<Guid>();
+        // The clearing's mandatory tutorial already transfers the exact collected
+        // herb; later authored encounters receive the actual exploration inventory.
+        if (run.Seed != ClearingEncounter.Key)
+        {
+            foreach (var item in inventory.Items.Where(item => item.CanConsumeInCombat))
+            {
+                if (!run.RunItems.Any(existing => existing.Id == item.Id))
+                {
+                    if (run.RunItems.Any(existing => existing.DefinitionKey == item.DefinitionKey && existing.EffectiveMaxStack > 1))
+                        throw new InvalidOperationException("Un consommable de scénario ne doit pas être fusionné avec une pile déjà présente.");
+                    run.AddRunItem(RunItem.Rehydrate(item.Id,item.DefinitionKey,item.DisplayName,item.Description,
+                        item.Type,item.Rarity,item.Quantity,item.EffectType,item.EffectAmount,item.CreatedAtUtc,
+                        maxStack:1,isUsableInCombat:item.IsUsableInCombat,isUsableOutsideCombat:item.IsUsableOutsideCombat,
+                        tacticalRange:item.TacticalRange,tacticalAreaShape:item.TacticalAreaShape,
+                        requiresLineOfSight:item.RequiresLineOfSight,origin:item.Origin));
+                }
+                mirrored.Add(item.Id.Value);
+            }
+        }
+        return new(run){scenarioInventory=inventory,mirroredItems=mirrored};
     }
 
     internal SideBattleSession(Run run)
@@ -69,6 +89,10 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
     internal record Order(string Key, Guid Actor, Guid? Target = null, string? Rank = null,
         Guid? Item = null, bool Confirm = false, string? Register = null);
 
+    // A one-off scenario session mirrors acquired consumables by stable ID, without
+    // changing the exploration bag until a validated item action has succeeded.
+    private NativePrologueInventory? scenarioInventory;
+    private HashSet<Guid> mirroredItems = [];
     private bool inspectionComplete;
     internal void CompleteClearingInspection()
     {
@@ -93,6 +117,12 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
         }
         var response=await BattleCommandRouter.Send(Run,o,this,this,this,resolver,enemies,outcome,CancellationToken.None);
         View = response.Combat;
+        if(scenarioInventory is not null && mirroredItems.Count>0)
+        {
+            var consumed=mirroredItems.Where(id=>!Run.RunItems.Any(item=>item.Id.Value==id&&item.Quantity>0)).ToArray();
+            scenarioInventory.MarkCombatItemsConsumed(consumed);
+            mirroredItems.ExceptWith(consumed);
+        }
         if(clearing&&View.Status=="Active"&&View.RoundNumber==4&&!View.Enemies.Single().CanInspect)
         {
             var fight=Run.RequireActiveTacticalCombat();

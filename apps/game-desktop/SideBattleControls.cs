@@ -2,6 +2,7 @@ using Godot;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Application.Runs;
+using Leds.GameEngine.Domain.Runs;
 using Order = SideBattleSession.Order;
 
 public partial class SideBattle
@@ -206,6 +207,16 @@ public partial class SideBattle
             {
                 var key=o.Label switch {"Attaque"=>Key.A,"Talents  ›"=>Key.T,"Arts  ›"=>Key.R,"Objets  ›"=>Key.O,"Se déplacer"=>Key.D,"Attendre"=>Key.P,_=>Key.None};
                 if(key!=Key.None)shortcuts[key]=b;
+            }
+            if(panel=="items"&&o.Reason==null)
+            {
+                var item=view.UsableBattleItems.FirstOrDefault(item=>o.Label.StartsWith(item.DisplayName,StringComparison.Ordinal));
+                b.TooltipText=item?.EffectType switch
+                {
+                    nameof(RunItemEffectType.AttackPowerBuff)=>EngravedStones.RedEffect,
+                    nameof(RunItemEffectType.MagicDamageReductionBuff)=>EngravedStones.BlueEffect,
+                    _=>b.TooltipText
+                };
             }
             if(panel is "skills" or "arts")
                 foreach(var skill in a.Combatant.Skills.Where(v=>o.Label.StartsWith(v.DisplayName)))

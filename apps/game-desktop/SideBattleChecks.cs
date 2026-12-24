@@ -100,6 +100,7 @@ public partial class SideBattle
         if (!IsClearing)
         {
             VerifyPriestessProtection();
+            VerifyEngravedStones();
             VerifyTransport((SideBattleSession)session);
             foreach (var k in SideBattleSession.Presets)
             {
@@ -391,6 +392,89 @@ public partial class SideBattle
                 throw new Exception($"Perce-nuit incorrect : garde={guard}, PV retirés={lost}, soin={hero.CurrentVitality-before}");
         }
         GD.Print("PERCE_NUIT_DAMAGE_HEAL_OK");
+    }
+
+    private static void VerifyEngravedStones()
+    {
+        var inventory=new NativePrologueInventory();
+        inventory.Collect(NativePrologueInventory.PencilSite);
+        inventory.ReturnAlexPencil();
+        inventory.Collect(NativePrologueInventory.BlueSite);
+        inventory=NativePrologueInventory.Restore(inventory.Export());
+        var item=inventory.Items.Single(i=>i.DefinitionKey==Leds.GameEngine.Domain.Runs.EngravedStones.RedKey);
+        var blue=inventory.Items.Single(i=>i.DefinitionKey==Leds.GameEngine.Domain.Runs.EngravedStones.BlueKey);
+        if(!item.CanConsumeInCombat||!blue.CanConsumeInCombat||item.IsUsableOutsideCombat||blue.IsUsableOutsideCombat)
+            throw new Exception("Les deux pierres sont des objets utilisables uniquement en combat.");
+        var run=BattleCharsetReference.Start("Vérification",DateTimeOffset.UtcNow);
+        var native=SideBattleSession.StartScenario(run,inventory);
+        if(run.RunItems.Count(i=>i.DefinitionKey==ClearingEncounter.HerbKey)!=2||
+           run.RunItems.Count(i=>i.Id==item.Id||i.Id==blue.Id)!=2)
+            throw new Exception("Les trois récompenses et la pierre bleue doivent être transférées sans doublon ni fusion.");
+        var combat=run.RequireActiveTacticalCombat();
+        var actor=combat.Allies.First();
+        var target=combat.Allies.Last();
+        var before=target.EffectiveAttackPower;
+        Guid? acting=native.View.ActiveCombatantId;
+        if(acting!=actor.Id.Value)throw new Exception("Initiative du test incorrecte.");
+        var targets=native.View.UsableBattleItems.Single(i=>i.ItemId==item.Id.Value).LegalTargetIds;
+        if(targets is null||targets.Count!=4||targets.Any(id=>combat.Enemies.Any(e=>e.Id.Value==id)))
+            throw new Exception("La pierre rouge doit proposer exclusivement les alliés.");
+        try
+        {
+            native.Send(new("item",actor.Id.Value,combat.Enemies.First().Id.Value,Item:item.Id.Value)).GetAwaiter().GetResult();
+            throw new Exception("Une pierre ne doit pas viser un ennemi.");
+        }
+        catch(ConflictException){}
+        if(item.Quantity!=1)throw new Exception("Une cible illégale ne doit pas consommer l’objet.");
+        native.Send(new("item",actor.Id.Value,target.Id.Value,Item:item.Id.Value)).GetAwaiter().GetResult();
+        if(item.Quantity!=0||target.EffectiveAttackPower!=before+(int)Math.Round(target.BaseStatSnapshot.AttackPower*.10)||
+            actor.EffectiveAttackPower!=actor.BaseStatSnapshot.AttackPower||
+            native.View.UsableBattleItems.Any(i=>i.ItemId==item.Id.Value))
+            throw new Exception("L’attaque de l’allié ciblé et la consommation de la pierre rouge doivent être effectives.");
+        var next=native.View.ActiveCombatantId!.Value;
+        native.Send(new("item",next,target.Id.Value,Item:blue.Id.Value)).GetAwaiter().GetResult();
+        if(blue.Quantity!=0||target.EffectiveMagicDamageReductionPercent!=5||
+            native.View.UsableBattleItems.Any(i=>i.ItemId==blue.Id.Value))
+            throw new Exception("La réduction magique de la pierre bleue et sa consommation doivent être effectives.");
+        var recovered=NativePrologueInventory.Restore(inventory.Export());
+        if(recovered.Count(item.DefinitionKey)!=0||recovered.Count(blue.DefinitionKey)!=0||
+           recovered.Count(ClearingEncounter.HerbKey)!=2)
+            throw new Exception("Les consommations des deux pierres doivent survivre à la reprise sans retirer les herbes.");
+        // Exercise the real resolver with a deterministic zero-focus attacker.
+        // Physical hits stay identical and magic hits alone get the blue reduction.
+        var foe=combat.Enemies.First();
+        var resolver=new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver();
+        int ResolveHit(Combatant source,Combatant recipient,string category)
+        {
+            source.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
+            recipient.DebugSetVitals(recipient.MaxVitality,0);
+            var skill=CombatantSkill.Create("test.stone."+category,"Impact contrôlé","Damage","SingleEnemy","Damage",
+                0,0,30,category:category,emotionalRegister:"Neutral");
+            resolver.Resolve(combat,source,skill,[recipient]);
+            return recipient.MaxVitality-recipient.CurrentVitality;
+        }
+        int buffedMagic=ResolveHit(foe,target,"Magic");
+        int buffedPhysical=ResolveHit(foe,target,"Physical");
+        int increasedAttack=ResolveHit(target,foe,"Physical");
+        // Preserve the encounter alive throughout the remaining turns.
+        target.DebugSetVitals(target.MaxVitality,0);foe.DebugSetVitals(foe.MaxVitality,0);
+        for(int turn=1;turn<=3;turn++)
+        {
+            for(int step=0;step<12&&combat.ActiveCombatantId!=target.Id.Value;step++)combat.AdvanceToNextCombatant();
+            if(combat.ActiveCombatantId!=target.Id.Value||target.EffectiveAttackPower<=before||target.EffectiveMagicDamageReductionPercent!=5)
+                throw new Exception($"Les deux pierres doivent durer jusqu’au tour {turn} de l’allié.");
+            combat.AdvanceToNextCombatant();
+            if(turn==3?(target.EffectiveAttackPower!=before||target.EffectiveMagicDamageReductionPercent!=0):
+                (target.EffectiveAttackPower<=before||target.EffectiveMagicDamageReductionPercent!=5))
+                throw new Exception($"Expiration des pierres incorrecte après le tour {turn}.");
+        }
+        int normalMagic=ResolveHit(foe,target,"Magic");
+        int normalPhysical=ResolveHit(foe,target,"Physical");
+        int normalAttack=ResolveHit(target,foe,"Physical");
+        if(normalMagic<=0||buffedMagic!=(int)Math.Round(normalMagic*.95,MidpointRounding.AwayFromZero)||
+           buffedPhysical!=normalPhysical||increasedAttack<=normalAttack)
+            throw new Exception($"Impact des pierres incorrect : magie {buffedMagic}/{normalMagic}, physique {buffedPhysical}/{normalPhysical}, attaque {increasedAttack}/{normalAttack}.");
+        GD.Print("ENGRAVED_STONES_OK : inventaire réel, cible alliée, consommation persistante, dégâts réels et trois tours complets.");
     }
 
     private static void VerifyPriestessProtection()
