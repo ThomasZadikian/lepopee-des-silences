@@ -6,6 +6,7 @@ public partial class TempleScene : Node2D
     enum Target { None, Inscription, Door, Pause, End }
     static readonly int[] Rows = [0, 1, 2, 4, 3];
     static readonly string[] HeroKeys = ["porteur", "mina", "thomas", "mane"];
+    internal const float HeroCellSize=125f;
     const float FollowScale = 1.82f, TravelSpeed = 185, TextRate = 47;
 
     readonly Queue<Vector2> _path = new();
@@ -349,7 +350,7 @@ public partial class TempleScene : Node2D
             var p = i == 0 ? _player : _trail[i * 6];
             var depth = Mathf.Clamp((p.Y / _extent.Y - .33f) / .63f, 0, 1);
             var perspective = Mathf.Lerp(.8f+.3f*depth,1,blend);
-            var size=125f*(_reduced?1:Mathf.Lerp(1,perspective,.45f));
+            var size=HeroCellSize*(_reduced?1:Mathf.Lerp(1,perspective,.45f));
             var cel=ExplorationCharsets.Frame(_steps,moving>.01f);
             ExplorationCharsets.Place(fighter,p,size,_row,cel,_flip);
             _characterLight.Apply(fighter,p/_extent,i==0?.45f:.35f*Mathf.Max(0,1-p.DistanceTo(_player)/130));

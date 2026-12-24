@@ -115,3 +115,5 @@
 
 
 - Temple : remplacement du petit vestibule à porte verrouillée par l’atrium des arcades (2 400 × 1 350), ouvert sur un corridor en ruine. 16 groupes de rendu, 38 objets ancrés, 30 empreintes, éclairage, poussière, ombres et occlusions au pied ; stèle facultative et reprise compatible. Le passage s’arrête toujours au seuil du prototype. Aucun autre raccord scénaristique.
+
+- Atrium : proportions des établis, jarres, caisses, instruments, cordes, stèle et autel recalées sur la silhouette réelle du Porteur. Collisions redimensionnées avec les objets ; la taille de la carte et les colonnes ne changent pas.

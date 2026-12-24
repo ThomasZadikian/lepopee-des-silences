@@ -116,6 +116,19 @@ internal sealed class TempleAtriumScenery
     {
         if(LayerCount!=16||WalkableCells*Grid.Unit*Grid.Unit<784384||Grid.Path(start,exit).Length==0||Grid.Path(start,inscription).Length==0)
             throw new InvalidOperationException("Atrium non traversable ou calques manquants.");
+        // Measure the opaque side silhouette, not the transparent atlas cell.
+        // Furniture is human-scale even when the map itself is monumental.
+        var heroHeight=ExplorationCharsets.SideHeight("porteur")*TempleScene.HeroCellSize/ExplorationCharsets.Cell;
+        foreach(var p in Pieces)
+        {
+            float max=p.Group switch
+            {
+                "fouilles"=>1.30f,"ceramiques"=>1.02f,"caisses"=>.80f,"balisage"=>.85f,"luminaires"=>1.55f,
+                "steles"=>2.65f,"autels"=>1.9f,_=>float.PositiveInfinity
+            };
+            if(p.Size.Y>heroHeight*max)
+                throw new InvalidOperationException($"Proportions humaines : {p.Id} mesure {p.Size.Y/heroHeight:F2} fois la silhouette.");
+        }
         int barrierCount=0;
         foreach(var p in Pieces.Where(p=>p.Radius.X>0))
         {
