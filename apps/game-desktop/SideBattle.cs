@@ -112,9 +112,19 @@ public partial class SideBattle : Control
             paint.Load(Tex);
             artSeal.Load(Tex);
             Reset(IsClearing ? ClearingEncounter.Key : args.FirstOrDefault(v => v.StartsWith("--battle-preset="))?.Split('=')[1] ?? "melee");
-            if (smoke) Verify();
+            if (smoke) CallDeferred(nameof(VerifyDeferred));
         }
         catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }
+    }
+
+    private async void VerifyDeferred()
+    {
+        try
+        {
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            Verify();
+        }
+        catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
     }
 
     private void Reset(string key)

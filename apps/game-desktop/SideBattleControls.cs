@@ -256,7 +256,8 @@ public partial class SideBattle
         {
             if (m.ButtonIndex == MouseButton.Right) { Browse(""); return; }
             if (m.ButtonIndex != MouseButton.Left || panel is not ("" or "target" or "inspect")) return;
-            var id=UnitAt(GetLocalMousePosition());
+            // Unhandled mouse events are in viewport coordinates, even with window stretching.
+            var id=UnitAt(GetGlobalTransformWithCanvas().AffineInverse()*m.Position);
             if (id == Guid.Empty) return;
             if (selection != null) Choose(id);
             else if(TutorialAction==ClearingEncounter.InspectAction)OpenTutorialProfile(id);

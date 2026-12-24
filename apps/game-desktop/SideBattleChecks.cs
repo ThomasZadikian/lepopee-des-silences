@@ -24,6 +24,15 @@ public partial class SideBattle
         }
     }
 
+    private void ClickCombatPoint(Vector2 local)
+    {
+        var viewport=GetViewport();
+        var point=GetGlobalTransformWithCanvas()*local;
+        viewport.PushInput(new InputEventMouseMotion{Position=point,GlobalPosition=point},true);
+        viewport.PushInput(new InputEventMouseButton{Position=point,GlobalPosition=point,ButtonIndex=MouseButton.Left,Pressed=true,ButtonMask=MouseButtonMask.Left},true);
+        viewport.PushInput(new InputEventMouseButton{Position=point,GlobalPosition=point,ButtonIndex=MouseButton.Left,Pressed=false},true);
+    }
+
     private void Verify()
     {
         if(IsClearing)PrologueVisualChecks.VerifyLive(this,"duel");
@@ -226,7 +235,14 @@ public partial class SideBattle
         try { session.Send(new(PorteurInnate.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Le tutoriel permet de sauter le premier exercice."); }
         catch (ConflictException) { }
         if(TutorialFocusButton()?.Text!="Attaque")throw new Exception("L’attaque doit briller.");
-        Press("Attaque");Choose(wolfId);Drain();
+        var attackButton=buttons.Single(b=>b.Text=="Attaque"&&!b.Disabled);
+        ClickCombatPoint(attackButton.GetRect().GetCenter());
+        if(panel!="target"||selection?.Targets.SequenceEqual([wolfId])!=true)
+            throw new Exception("Le clic réel sur le bouton Attaque n’a pas ouvert le ciblage.");
+        ClickCombatPoint(frames[wolfId].Bounds.GetCenter());
+        if(phase=="ready"||selection!=null)
+            throw new Exception("Le clic réel sur le loup n’a pas confirmé la cible.");
+        Drain();
         if(phase!="tutorial-guard"||!guardLessonShown||life[wolfId]!=ClearingEncounter.StartingWolfVitality||
             replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=20)
             throw new Exception("La première attaque doit être absorbée et ouvrir l’explication de la garde.");
@@ -248,6 +264,12 @@ public partial class SideBattle
         if(TutorialFocusButton()?.Text.StartsWith("Perce-nuit")!=true)throw new Exception("Perce-nuit doit briller.");
         Press("Perce-nuit");
         if(selection?.Targets.SequenceEqual([wolfId])!=true)throw new Exception("Le loup doit être ciblable.");
+        var previewBounds=TargetPreviewBounds(wolfId);
+        if(LabelObstacles().Concat(labels.Values).Any(r=>r.Intersects(previewBounds)))
+            throw new Exception("La prévision de dégâts chevauche les PV, les personnages ou les commandes.");
+        // The visual tag is a second way to point at the same live target.
+        if(UnitAt(labels[wolfId].GetCenter())!=wolfId)throw new Exception("La plaque du loup doit être ciblable.");
+        GD.Print("SIDE_BATTLE_TARGET_LAYOUT_OK");
         var events= session.Send(selection!.Order with {Target=wolfId}).GetAwaiter().GetResult().Events;
         var flame=events.Single(e=>e.SkillKey=="skill.porteur.perce-nuit");
         var damage=flame.Impacts.Single(e=>e.CombatantId==wolfId).VitalityDelta;
@@ -279,7 +301,10 @@ public partial class SideBattle
             throw new Exception("Le loup doit être analysé au quatrième tour.");
         try { session.Send(new(TacticalBasicAttack.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Analyse ignorée."); }
         catch(ConflictException) { }
-        OpenTutorialProfile(wolfId);
+        ClickCombatPoint(labels[wolfId].GetCenter());
+        if(profileLesson!=0||panel!="inspect")
+            throw new Exception("Le clic réel doit ouvrir la fiche analysée du loup.");
+        GD.Print("CLEARING_POINTER_TARGET_OK");
         if(!GetChildren().Any(n=>n.Name=="EnemyBattleDossier"))
             throw new Exception("Le dossier guidé doit utiliser la fiche latérale historique et non une liste de texte.");
         var lessons=dossier!.Lessons;

@@ -200,6 +200,8 @@ public partial class SideBattle
     {
         var portrait=portraitTargets.LastOrDefault(x=>x.Bounds.HasPoint(point)).Id;
         if(portrait!=Guid.Empty)return portrait;
+        var label=labels.FirstOrDefault(x=>life.GetValueOrDefault(x.Key)>0&&x.Value.HasPoint(point)).Key;
+        if(label!=Guid.Empty)return label;
         return seats.OrderBy(x=>frames[x.Id].Foot.Y).OrderBy(x=>cue?.ActorId==x.Id).Reverse()
             .FirstOrDefault(x=>life.GetValueOrDefault(x.Id)>0&&frames[x.Id].Bounds.HasPoint(point))?.Id??Guid.Empty;
     }
@@ -295,7 +297,7 @@ public partial class SideBattle
             if(target&&hovered==s.Id&&selection?.Previews?.FirstOrDefault(p=>p.TargetId==s.Id) is {} preview)
             {
                 string text=preview.RedirectedToName is {} redirect?"Vers "+redirect:$"{preview.Amount} PV";
-                var at=new Rect2(rect.GetCenter().X-90,rect.Position.Y-30,180,25);
+                var at=TargetPreviewBounds(s.Id);
                 DrawRect(at,new Color("14101fe0"));DrawRect(at,new Color(color,.7f),false,1,true);
                 LabelAt(text,at.Position.X+5,at.End.Y-6,15,color,170,true);
             }
@@ -325,46 +327,73 @@ public partial class SideBattle
         if(statuses!="")LabelAt(statuses,x,y+43,13,gold,width);
     }
     private readonly Dictionary<Guid, Rect2> labels = [];
-    // fighterFramePlacement.ts: minimize overlap before distance. Never reposition a unit.
+    private readonly Dictionary<Guid, Rect2> targetPreviewBounds = [];
+    private List<Rect2> LabelObstacles()
+    {
+        var blocked=frames.Values.Select(f=>f.Bounds).ToList();
+        blocked.Add(new(495,0,682,125));      // initiative
+        blocked.Add(new(1280,595,383,210));   // reports
+        blocked.Add(new(412,634,848,175));    // tutorial and command dock
+        return blocked;
+    }
+    // Reserve room beside the projected unit without moving any combatant.
+    private static Rect2 FindLabelPlacement(Vector2 goal,Vector2 size,IReadOnlyCollection<Rect2> blocked)
+    {
+        const float gap=6;
+        float maxX=1672-8-size.X,maxY=795-size.Y;
+        var xs=new HashSet<float>{goal.X,8,maxX};
+        var ys=new HashSet<float>{goal.Y,102,maxY};
+        foreach(var r in blocked)
+            foreach(float pad in new[]{0f,gap})
+            {
+                xs.Add(r.Position.X-size.X-pad);xs.Add(r.End.X+pad);
+                ys.Add(r.Position.Y-size.Y-pad);ys.Add(r.End.Y+pad);
+            }
+        var best=new Rect2(goal,size);
+        float overlap=float.MaxValue,score=float.MaxValue;
+        foreach(float x in xs)foreach(float y in ys)
+        {
+            var rect=new Rect2(Math.Clamp(x,8,maxX),Math.Clamp(y,102,maxY),size);
+            float area=0,near=0;
+            foreach(var r in blocked)
+            {
+                area+=rect.Intersection(r).Area;
+                near+=rect.Intersection(r.Grow(gap)).Area;
+            }
+            float cost=goal.DistanceTo(rect.Position)+2*near/size.Y;
+            if(area<overlap||area==overlap&&cost<score)
+            {
+                best=rect;overlap=area;score=cost;
+                if(area==0&&cost==0)return best;
+            }
+        }
+        return best;
+    }
+    private Rect2 TargetPreviewBounds(Guid id)
+    {
+        if(targetPreviewBounds.TryGetValue(id,out var cached))return cached;
+        var anchor=labels.GetValueOrDefault(id,frames[id].Bounds);
+        var size=new Vector2(180,25);
+        var blocked=LabelObstacles();
+        blocked.AddRange(labels.Values);
+        // Keep the damage preview above the whole name/HP/mana/status group,
+        // not between the label and the sprite. Allies have no floating label.
+        var goal=new Vector2(anchor.GetCenter().X-size.X/2,anchor.Position.Y-size.Y-6);
+        return targetPreviewBounds[id]=FindLabelPlacement(goal,size,blocked);
+    }
     private void LayoutLabels()
     {
-        labels.Clear();
-        var blocked = frames.Values.Select(f => f.Bounds).ToList();
-        blocked.Add(new(495, 0, 682, 125));
-        blocked.Add(new(1308, 595, 355, 210));
-        blocked.Add(new(414, 674, 844, 125));
-        foreach (var enemy in roster.Where(u=>u.Combatant.Side!="Player").OrderBy(u => frames[u.Combatant.Id].Bounds.Position.Y))
+        labels.Clear();targetPreviewBounds.Clear();
+        var blocked=LabelObstacles();
+        foreach(var enemy in roster.Where(u=>u.Combatant.Side!="Player").OrderBy(u=>frames[u.Combatant.Id].Bounds.Position.Y))
         {
-            var c = enemy.Combatant;
-            if (c.CurrentVitality == 0) continue;
-            var frame = frames[c.Id];
-            float height = c.StatusEffects.Count > 0 ? 79 : 57;
-            var goal = new Vector2(frame.Foot.X - 112, frame.Bounds.Position.Y - height - 14);
-            var xs = new HashSet<float> { goal.X, 8, 1440 };
-            var ys = new HashSet<float> { goal.Y, 102, 795 - height };
-            foreach (var r in blocked)
-                foreach (int pad in new[] { 0, 6 })
-                {
-                    xs.Add(r.Position.X - 224 - pad); xs.Add(r.End.X + pad);
-                    ys.Add(r.Position.Y - height - pad); ys.Add(r.End.Y + pad);
-                }
-            var best = new Rect2(goal, new(224, height));
-            float overlap = float.MaxValue, score = float.MaxValue;
-            foreach (var x in xs) foreach (var y in ys)
-            {
-                var rect = new Rect2(Math.Clamp(x, 8, 1440), Math.Clamp(y, 102, 795 - height), 224, height);
-                float area = 0, near = 0;
-                foreach (var r in blocked)
-                {
-                    area += rect.Intersection(r).Area;
-                    near += rect.Intersection(r.Grow(6)).Area;
-                }
-                var cost = goal.DistanceTo(rect.Position) + 2 * near / height;
-                if (area < overlap || area == overlap && cost < score)
-                { best = rect; overlap = area; score = cost; }
-                if (area == 0 && cost == 0) break;
-            }
-            blocked.Add(best); labels[c.Id] = best;
+            var c=enemy.Combatant;
+            if(c.CurrentVitality==0)continue;
+            var frame=frames[c.Id];
+            float height=c.StatusEffects.Count>0?79:57;
+            var goal=new Vector2(frame.Foot.X-112,frame.Bounds.Position.Y-height-14);
+            var box=FindLabelPlacement(goal,new(224,height),blocked);
+            blocked.Add(box);labels[c.Id]=box;
         }
     }
     private void Hud()

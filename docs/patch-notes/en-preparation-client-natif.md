@@ -164,3 +164,8 @@
 - Observation du tableau : remplacement du voile noir par un fort flou du décor en temps réel, sans atténuer sa palette. Le tableau et le cadre de texte restent nets ; la copie écran et le shader sont actifs seulement pendant l’observation. Le test vérifie leur activation et leur disparition à la fermeture.
 
 - Tous les dialogues natifs : marge latérale du titre et du texte portée de 22 à 46 unités logiques, titre et corps un peu descendus, marge de pied de cadre harmonisée. Cadre, typographies, portraits, textes et pagination conservés. Le contrôle des métriques vérifie que les trois lignes et la zone des choix restent distinctes, y compris avec portrait.
+
+### Correction du ciblage et des informations de combat
+- Le conteneur plein écran ne capture plus les clics destinés aux combattants. Le clic sur un sprite ou sur la plaque d’un ennemi vivant utilise ses coordonnées dans la scène, même quand la fenêtre est redimensionnée ; les boutons et les étapes modales conservent leur priorité.
+- Les prévisions de dégâts se placent dans un espace libre, séparé du nom, des PV, du mana et des états. Le placement ne modifie ni les rangs ni la taille des sprites.
+- Le test de la clairière passe désormais par la distribution réelle des événements souris de Godot pour confirmer la première attaque et ouvrir la fiche analysée, et contrôle la séparation géométrique de la prévision.
