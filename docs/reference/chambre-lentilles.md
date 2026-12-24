@@ -20,3 +20,6 @@ Vérification graphique à 1 280 × 720, mouvement réduit : le déplacement du 
 - `-- --lentilles-preview` : marche réelle à travers le rayon puis retour hors du rayon.
 - `-- --lentilles-smoke` : entrée et seuil accessibles, 16 groupes et 5 lumières, position bloquante, parcours hors du rayon, Arts verrouillés. Contrôle en mouvement réduit également.
 - La publication et le raccordement à la galerie doivent suivre la validation du rendu. Conserver la progression de scénario existante et son retour possible.
+
+## Correction de profondeur du 24 décembre
+La lumière d'un projecteur ne considère le Porteur comme obstacle qu'en fonction de son appui dans le cône au sol, en plus de la silhouette projetée. Chaque source a son bit d'ombre mobile distinct ; les ombres statiques sont conservées. La lanterne mobile est un sixième petit PointLight2D, indépendant des projecteurs et du Voile. Comparaison réelle à l'appui (1904, 528), derrière le quatrième projecteur : la luminance de son îlot éclairé reste à 135,43/255 avant et pendant le passage. Le rayon nacre traversé à l'avant reste interrompu (123,27→30,46).

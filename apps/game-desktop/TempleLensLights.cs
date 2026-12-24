@@ -5,10 +5,12 @@ using System.Text.Json;
 // scenery and existing pixel sprites; each lamp owns its own shadow test.
 internal sealed class TempleLensLights
 {
-    internal sealed record Lens(string Id,Vector2 Source,Vector2 Aim,Color Color,PointLight2D Light);
+    internal sealed record Lens(string Id,Vector2 Base,Vector2 Source,Vector2 Aim,Color Color,PointLight2D Light,int ActorMask);
     readonly List<Lens> lenses=[];
     internal IReadOnlyList<Lens> Lenses=>lenses;
     readonly LightOccluder2D walker;
+    readonly PointLight2D lantern;
+    internal PointLight2D Lantern=>lantern;
     readonly Node2D dust;
     readonly Texture2D glow;
     readonly bool still;
@@ -34,15 +36,16 @@ internal sealed class TempleLensLights
             // Texture begins just behind its optical origin; the end falls
             // to zero. Aim is the centre of the brightest ground pool.
             float scale=source.DistanceTo(aim)/319f;
+            int actorMask=1<<(lenses.Count+1);
             var projector=new PointLight2D
             {
                 Name=id+"-lumiere",Position=source,Rotation=(aim-source).Angle(),
                 Texture=cone,TextureScale=scale,Offset=new Vector2((256-40)*scale,0),
                 Color=color,Energy=2.05f,ShadowEnabled=true,
                 ShadowFilter=Light2D.ShadowFilterEnum.Pcf5,ShadowFilterSmooth=1.6f,
-                RangeZMin=-4096,RangeZMax=4096,RangeItemCullMask=1,ShadowItemCullMask=1
+                RangeZMin=-4096,RangeZMax=4096,RangeItemCullMask=1,ShadowItemCullMask=1|actorMask
             };
-            world.AddChild(projector);lenses.Add(new(id,source,aim,color,projector));
+            world.AddChild(projector);lenses.Add(new(id,prop.Foot,source,aim,color,projector,actorMask));
             // The lens itself is luminous, even when somebody casts a shadow
             // across the beam. A small additive glass glint, not global bloom.
             var glass=new Sprite2D{Name=id+"-verre",Texture=glow,Position=source,
@@ -64,6 +67,14 @@ internal sealed class TempleLensLights
             AddOccluder(world,p.Id+"-ombre",[new(-w,0),new(-w,-h),new(w,-h),new(w,0)],p.Foot);
         }
         walker=AddOccluder(world,"OmbreMobilePorteur",silhouette,Vector2.Zero);
+        walker.OccluderLightMask=0;
+        // A separate low-intensity light travels with the actual lantern. Its
+        // small warm pool is independent of every projector and the Art.
+        lantern=new PointLight2D{Name="LanternePorteur-Lumiere",Texture=glow,TextureScale=3.1f,Offset=new(0,27),
+            Color=new(1,1.08f,.40f),Energy=.90f,ShadowEnabled=true,
+            ShadowFilter=Light2D.ShadowFilterEnum.Pcf5,ShadowFilterSmooth=1.5f,
+            RangeZMin=-4096,RangeZMax=4096,RangeItemCullMask=1,ShadowItemCullMask=1};
+        world.AddChild(lantern);
         dust=new Node2D{Name="PoussiereDesFaisceaux",ZIndex=1901,Material=new CanvasItemMaterial{LightMode=CanvasItemMaterial.LightModeEnum.Unshaded,BlendMode=CanvasItemMaterial.BlendModeEnum.Add}};
         dust.Draw+=DrawDust;world.AddChild(dust);
     }
@@ -72,15 +83,40 @@ internal sealed class TempleLensLights
         var o=new LightOccluder2D{Name=name,Position=pos,OccluderLightMask=1,Occluder=new OccluderPolygon2D{Polygon=p,Closed=true}};
         world.AddChild(o);return o;
     }
-    internal void Update(Vector2 foot,float characterScale,float dt)
+    internal void Update(Vector2 foot,float characterScale,bool flip,float dt)
     {
         walker.Position=foot;walker.Scale=Vector2.One*characterScale;
+        // A screen-space silhouette alone confuses a walker BEHIND the
+        // projector with one crossing the emitted beam. Check the actor's
+        // physical ground support first and enable its shadow only for the
+        // corresponding source. Static occluders keep bit 0 (mask 1).
+        int mask=0;
+        foreach(var lens in lenses)
+            if(GroundEligible(lens,foot,characterScale))mask|=lens.ActorMask;
+        if(walker.OccluderLightMask!=mask)walker.OccluderLightMask=mask;
+        lantern.Position=foot+new Vector2(flip?-25:25,-47)*characterScale;
         time+=dt;
+        lantern.Energy=.90f*(still?1:1+.04f*Mathf.Sin(time*3.1f));
         for(int i=0;i<lenses.Count;i++)lenses[i].Light.Energy=2.05f*(still?1:1+.018f*Mathf.Sin(time*1.7f+i*1.4f));
         if(!still)dust.QueueRedraw();
     }
+    private static bool GroundEligible(Lens lens,Vector2 foot,float characterScale)
+    {
+        var axis=lens.Aim-lens.Base;
+        var direction=axis.Normalized();
+        var relative=foot-lens.Base;
+        float along=relative.Dot(direction);
+        // The narrow end starts at the support, never behind it. The
+        // projected floor cone broadens toward the lit patch.
+        if(along<0||along>axis.Length()+120*lens.Light.TextureScale)return false;
+        float progress=Mathf.Clamp(along/Math.Max(1,axis.Length()),0,1);
+        float halfWidth=(10+99*progress)*lens.Light.TextureScale+20*characterScale;
+        return Mathf.Abs(relative.Dot(direction.Orthogonal()))<=halfWidth;
+    }
+    internal bool CanWalkerOcclude(Lens lens)=>(walker.OccluderLightMask&lens.ActorMask)!=0;
     internal bool WalkerBlocks(Lens lens,Vector2 point)
     {
+        if(!CanWalkerOcclude(lens))return false;
         var points=silhouette.Select(p=>walker.Position+p*walker.Scale).ToArray();
         for(int i=0;i<points.Length;i++)
             if(Geometry2D.SegmentIntersectsSegment(lens.Source,point,points[i],points[(i+1)%points.Length]).VariantType!=Variant.Type.Nil)return true;

@@ -61,7 +61,7 @@ public partial class TempleLentilles : Node2D
             int capture=Array.IndexOf(args,"--lentilles-capture");
             if(capture>=0)
             {
-                foot=args.ElementAtOrDefault(capture+2) switch {"ombre"=>blocked,"ensemble"=>NearestWalkable(new(1296,1056)),_=>unblocked};
+                foot=args.ElementAtOrDefault(capture+2) switch {"ombre"=>blocked,"ensemble"=>NearestWalkable(new(1296,1056)),"derriere"=>NearestWalkable(new(1904,528)),_=>unblocked};
                 Layout(0,0);CallDeferred(nameof(ExportCapture),args.ElementAtOrDefault(capture+1)??"user://lentilles.png");
             }
         }
@@ -183,7 +183,7 @@ public partial class TempleLentilles : Node2D
         // The real light pass colours the original pixels directly. No baked
         // tint sampled from the dark painting and no replacement of the atlas.
         scenery.Update(foot,dt,0,flip);
-        lights.Update(foot,size/128,dt);
+        lights.Update(foot,size/128,flip,dt);
         notebookButton.Visible=artsButton.Visible=menuButton.Visible=!dialog.Visible;
         RefreshDialog();hud.QueueRedraw();
     }
@@ -195,12 +195,33 @@ public partial class TempleLentilles : Node2D
         Require(Grid.Can(entrance)&&Grid.Can(exit)&&Grid.Path(entrance,exit).Length>0,"Le passage entre les deux extrémités est bloqué.");
         Require(lights.Lenses.Count==5&&lights.Lenses.All(p=>p.Light.ShadowEnabled&&p.Light.Texture!=null&&p.Source.DistanceTo(p.Aim)<600),"Chaque projecteur a besoin d'une lumière locale et de sa propre ombre.");
         var front=lights.Lenses[2];foot=blocked;Layout(0,0);
-        Require(lights.WalkerBlocks(front,front.Aim),"Le Porteur doit intercepter le rayon du projecteur.");
+        Require(lights.CanWalkerOcclude(front)&&lights.WalkerBlocks(front,front.Aim),"Le Porteur doit intercepter le rayon du projecteur.");
         Require(!lights.WalkerBlocks(lights.Lenses[1],lights.Lenses[1].Aim),"Une ombre ne doit pas bloquer les autres projecteurs.");
         Go(unblocked);for(int i=0;i<500&&path.Count>0;i++){Tick(.05f,false);Require(Grid.Can(foot),"Sortie du masque de marche.");}
         Require(foot.DistanceTo(unblocked)<20&&!lights.WalkerBlocks(front,front.Aim),"Le rayon doit revenir lorsqu'il n'est plus obstrué.");
+        // The real route passes immediately behind the fourth projector. Its
+        // projected sprite can overlap the lens despite standing behind it.
+        var rearLamp=lights.Lenses[3];
+        var rearBase=scenery.Pieces.Single(p=>p.Id==rearLamp.Id).Foot;
+        var rearPoints=Grid.Path(foot,exit).Where(p=>p.Y<rearBase.Y-12&&p.DistanceTo(rearBase)<110).ToArray();
+        Require(rearPoints.Length>0,"Le trajet de référence doit passer derrière le projecteur.");
+        foreach(var p in rearPoints)
+        {
+            foot=p;Layout(0,0);
+            Require(!lights.WalkerBlocks(rearLamp,rearLamp.Aim),$"Le Porteur derrière le projecteur coupe son rayon : {p} / support {rearBase}.");
+            if(p==new Vector2(1904,528))
+                Require(!lights.CanWalkerOcclude(rearLamp),"Le masque GPU du projecteur arrière doit réellement exclure le Porteur.");
+        }
+        Require(rearPoints.Contains(new Vector2(1904,528)),"Le point exact du défaut doit être couvert.");
+        foot=unblocked;Layout(0,0);
+        var lanternBefore=lights.Lantern.Position;
+        Require(lights.Lantern.ShadowItemCullMask==1&&lights.Lantern.TextureScale*lights.Lantern.Texture!.GetWidth()<220,
+            "La lanterne doit éclairer seulement son entourage, indépendamment des projecteurs.");
         Go(exit);for(int i=0;i<1500&&path.Count>0;i++){Tick(.05f,false);Require(Grid.Can(foot),"Collision non respectée.");}
         Require(foot.DistanceTo(exit)<20&&artsButton.Disabled,"Aucun déblocage prématuré des Arts.");
+        Require(lights.Lantern.Position.DistanceTo(foot)<65&&lights.Lantern.Position.DistanceTo(lanternBefore)>300,
+            "La lumière de la lanterne doit suivre le Porteur pendant tout le trajet.");
+        GD.Print("LENTILLES_DEPTH_LANTERN_OK : passage arrière, masque par projecteur, lanterne mobile indépendante.");
         GD.Print($"TEMPLE_LENTILLES_OK : {scenery.LayerCount} groupes, {scenery.WalkableCells} cellules, {lights.Lenses.Count} projecteurs indépendants, masque joueur mobile.");
         GD.Print($"LENTILLES_PROOF : clair {unblocked} ombre {blocked} cible {front.Aim} source {front.Source}");
     }
