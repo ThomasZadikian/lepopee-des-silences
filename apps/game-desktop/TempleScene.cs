@@ -18,6 +18,10 @@ public partial class TempleScene : Node2D
     CampGrid Grid => _scenery.Grid;
     bool _observed,_introDiscoveryAfterReading;
     bool IsDiscoveryLesson=>_panel is Target.DiscoveryLesson or Target.DiscoveryResolvedLesson;
+    const float DiscoveryLessonDelay=1f;
+    Target _queuedDiscoveryLesson;
+    float _discoveryLessonRemaining;
+    bool DiscoveryLessonPending=>_queuedDiscoveryLesson!=Target.None;
     const string DiscoveryLessonText="Les éléments remarqués durant votre exploration sont consignés dans les Découvertes du Carnet. Vous pouvez y relire les indices sans revenir sur vos pas.";
     const string DiscoveryResolvedText="Un sceau doré indique qu’une suite d’événements est terminée. Le résultat restera dans votre journal, même après utilisation de la récompense.";
     Vector2 _extent, _viewportSize, _player, _start, _inscription, _threshold, _exit;
@@ -177,7 +181,7 @@ public partial class TempleScene : Node2D
 
     void ShowPanel(Target at)
     {
-        if (_panel == Target.End || _arrived && at != Target.End || _prayerAnimating&&at!=Target.Blessing) return;
+        if (DiscoveryLessonPending||_panel == Target.End || _arrived && at != Target.End || _prayerAnimating&&at!=Target.Blessing) return;
         Stop();
         _panel = at; GetViewport().GuiGetFocusOwner()?.ReleaseFocus();_dialog.Show(); _letterTime = 0;
         _dialogSpeaker = at switch { Target.Inscription => "Stèle gravée", Target.Prayer => "Statue de la prêtresse", Target.Blessing => "Bénédiction", Target.DiscoveryLesson or Target.DiscoveryResolvedLesson => "Journal des découvertes", Target.Door => "Porte de pierre", Target.End => "Porte franchie", _ => "Menu du prologue" };
@@ -250,9 +254,24 @@ public partial class TempleScene : Node2D
         if (previous is Target.Inscription or Target.Blessing) SaveCheckpoint();
         if(previous==Target.Inscription&&_introDiscoveryAfterReading)
         {
-            _introDiscoveryAfterReading=false;ShowPanel(Target.DiscoveryLesson);
+            _introDiscoveryAfterReading=false;QueueDiscoveryLesson(Target.DiscoveryLesson);
         }
-        else if(previous==Target.Blessing)ShowPanel(Target.DiscoveryResolvedLesson);
+        else if(previous==Target.Blessing)QueueDiscoveryLesson(Target.DiscoveryResolvedLesson);
+    }
+
+    void QueueDiscoveryLesson(Target lesson)
+    {
+        Stop();_queuedDiscoveryLesson=lesson;_discoveryLessonRemaining=DiscoveryLessonDelay;
+        ApplyLayout(0);
+    }
+
+    void TickDiscoveryLesson(float dt)
+    {
+        if(!DiscoveryLessonPending)return;
+        _discoveryLessonRemaining-=dt;
+        if(_discoveryLessonRemaining>0)return;
+        var lesson=_queuedDiscoveryLesson;_queuedDiscoveryLesson=Target.None;
+        ShowPanel(lesson);
     }
 
     void OpenDiscoveryLesson()
@@ -263,6 +282,15 @@ public partial class TempleScene : Node2D
 
     void VerifyDiscoveryLesson(bool resolved)
     {
+        Require(_panel==Target.None&&!_dialog.Visible,"une respiration doit séparer la fin du dialogue et le tutoriel");
+        Require(DiscoveryLessonPending&&_notebookButton.Disabled&&_contextAction.Disabled,"le délai garde les commandes verrouillées");
+        var lockedPosition=_player;var lockedFollow=_follow;
+        WalkTo(_exit);ShowPanel(Target.Pause);_notebookButton.EmitSignal(Button.SignalName.Pressed);
+        _UnhandledInput(new InputEventKey{Keycode=Key.V,Pressed=true});
+        for(int i=0;i<18;i++)Tick(.05f,false);
+        Require(_player==lockedPosition&&_follow==lockedFollow&&!_notebook.IsOpen&&_panel==Target.None&&!_dialog.Visible,
+            "la respiration est silencieuse et dure au moins neuf dixièmes de seconde");
+        for(int i=0;i<3;i++)Tick(.05f,false);
         Require(_panel==(resolved?Target.DiscoveryResolvedLesson:Target.DiscoveryLesson),"la bonne leçon du journal est affichée");
         var before=_player;var followBefore=_follow;
         _UnhandledInput(new InputEventKey{Keycode=Key.V,Pressed=true});
@@ -290,7 +318,7 @@ public partial class TempleScene : Node2D
 
     void WalkTo(Vector2 goal, Target onArrival = Target.None)
     {
-        if (_panel != Target.None || _arrived || _prayerAnimating || !Grid.Can(goal)) return;
+        if (DiscoveryLessonPending||_panel != Target.None || _arrived || _prayerAnimating || !Grid.Can(goal)) return;
         var path = Grid.Path(_player, goal);
         if (path.Length == 0 && _player.DistanceTo(goal) > 10) return;
         Stop();
@@ -315,7 +343,7 @@ public partial class TempleScene : Node2D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if(_preview!=null||_priestessPreview||_prayerAnimating)return;
+        if(_preview!=null||_priestessPreview||_prayerAnimating||DiscoveryLessonPending)return;
         if (_panel == Target.None && _notebook.HandleHotkey(e)) return;
         if (_notebook.IsOpen) return;
         if (e is InputEventKey k && k.Pressed && !k.Echo)
@@ -363,9 +391,9 @@ public partial class TempleScene : Node2D
         _elapsed += dt;
         _letterTime += dt;
         _airDelta=dt;
-        TickPriestess(dt);
+        TickPriestess(dt);TickDiscoveryLesson(dt);
         var old = _player;
-        if (_panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating)
+        if (_panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending)
         {
             var keys = controls ? new Vector2(
                 (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) || Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left) ? 1 : 0),
@@ -432,9 +460,9 @@ public partial class TempleScene : Node2D
             fighter.ZIndex=TempleAtriumScenery.Depth(p.Y)+1;
         }
         PlacePriestessEffects(_heroes[0]);
-        _notebookButton.Disabled = _panel != Target.None||_prayerAnimating;
+        _notebookButton.Disabled = _panel != Target.None||_prayerAnimating||DiscoveryLessonPending;
         _artsButton.Disabled = _notebookButton.Disabled || !NativeProfile.ArtsIntroduced;
-        var worldFree = _panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating;
+        var worldFree = _panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending;
         var dSlate = _player.DistanceTo(_inscription);
         var dDoor = _player.DistanceTo(_threshold);
         _slateBubble.Visible = worldFree && dSlate < 64;
@@ -516,7 +544,7 @@ public partial class TempleScene : Node2D
         ApplyLayout(0);
         _notebook.VerifyDiscoveries(true,true);
         GD.Print("DISCOVERIES_JOURNAL_OK : non révélée, observée, résolue, reprise sauvegardée.");
-        GD.Print("DISCOVERIES_TUTORIAL_OK : lecture, ouverture guidée, relecture sans répétition, résolution et sceau.");
+        GD.Print("DISCOVERIES_TUTORIAL_OK : lecture, respiration d’une seconde verrouillée, ouverture guidée, relecture, résolution et sceau.");
         var before=Grid.Path(_player,_exit).Length;
         ToggleFollow();
         for(int i=0;i<10;i++)Tick(.05f,false);

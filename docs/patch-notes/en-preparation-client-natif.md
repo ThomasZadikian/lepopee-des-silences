@@ -126,3 +126,5 @@
 - Carnet Découvertes : journal de terrain des indices effectivement examinés, liste défilante et sélection, lieu, inscription et résultat. Sceau doré de résolution uniquement lorsque la suite est achevée ; persiste après usage de la bénédiction et reprise. Aucun compteur de complétion, révélation des événements inconnus ou modification du suivi principal. Première entrée : la prière de la prêtresse.
 
 - La première énigme présente le journal en deux étapes : lecture initiale de la stèle, aide contextualisée et accès direct aux Découvertes ; puis après la bénédiction, explication du sceau et consultation du résultat. Relecture sans répétition, aucun tutoriel si le joueur contourne l’énigme. Tests de navigation et de verrouillage ajoutés.
+
+- Respiration d’une seconde entre la fermeture du dialogue (stèle ou bénédiction) et l’aide Découvertes : le décor reste visible, les commandes restent verrouillées, puis le cadre commun revient. Contrôles de durée, de mouvement, de caméra et de Carnet.
