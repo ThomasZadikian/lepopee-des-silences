@@ -11,9 +11,15 @@ internal sealed class NativePrologueInventory
     internal static readonly string[] CrystalSites=["cristal-tente","cristal-sentier"];
     internal static readonly string[] HerbSites=["herbe-ouest","herbe-sud","herbe-est"];
     internal sealed record PickupRecord(string Site,Guid ItemId,DateTime CreatedAtUtc,bool Consumed=false);
-    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups,bool PriestessReceived=false,bool PriestessPending=false,bool PriestessInscriptionRead=false,bool ArtsIntroduced=false);
+    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups,bool PriestessReceived=false,bool PriestessPending=false,bool PriestessInscriptionRead=false,bool ArtsIntroduced=false,string[]? CompanionConversations=null,bool CompanionsTutorialSeen=false);
     readonly Dictionary<string,RunItem> collected=new(StringComparer.Ordinal);
     readonly PlayerRuntimeState player;
+    readonly HashSet<string> companionConversations=new(StringComparer.Ordinal);
+    internal bool CompanionsTutorialSeen {get;private set;}
+    internal bool KnowsConversation(string key)=>companionConversations.Contains(key);
+    internal bool RecordCompanionConversation(string key)=>NativeCompanionNotes.IsSource(key)&&companionConversations.Add(key);
+    internal bool CompanionsTutorialPending=>KnowsConversation(NativeCompanionNotes.HearthSource)&&!CompanionsTutorialSeen;
+    internal void MarkCompanionsTutorialSeen(){if(KnowsConversation(NativeCompanionNotes.HearthSource))CompanionsTutorialSeen=true;}
     internal bool ArtsIntroduced {get;private set;}
     // For the future approved introduction scene only; no current narrative calls this.
     internal void IntroduceArtsFromStory()=>ArtsIntroduced=true;
@@ -88,13 +94,16 @@ internal sealed class NativePrologueInventory
     }
 
     internal Snapshot Export()=>new(Vitality,Mana,collected.OrderBy(p=>p.Key,StringComparer.Ordinal)
-        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced);
+        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen);
 
     internal static bool Valid(Snapshot? snapshot)
     {
         if(snapshot is null)return true; // legacy save
         var stats=Stats;
-        return (!snapshot.PriestessPending||snapshot.PriestessReceived)&&(!snapshot.PriestessReceived||snapshot.PriestessInscriptionRead)&&snapshot.Vitality>0&&snapshot.Vitality<=stats.MaxVitality&&snapshot.Mana>=0&&snapshot.Mana<=stats.Mana&&
+        var conversations=snapshot.CompanionConversations??[];
+        return conversations.All(NativeCompanionNotes.IsSource)&&conversations.Distinct(StringComparer.Ordinal).Count()==conversations.Length&&
+            (!snapshot.CompanionsTutorialSeen||conversations.Contains(NativeCompanionNotes.HearthSource))&&
+            (!snapshot.PriestessPending||snapshot.PriestessReceived)&&(!snapshot.PriestessReceived||snapshot.PriestessInscriptionRead)&&snapshot.Vitality>0&&snapshot.Vitality<=stats.MaxVitality&&snapshot.Mana>=0&&snapshot.Mana<=stats.Mana&&
             snapshot.Pickups is {Length:<=5}&&snapshot.Pickups.All(p=>p!=null&&IsSite(p.Site)&&p.ItemId!=Guid.Empty&&
                 (!p.Consumed||HerbSites.Contains(p.Site)))&&
             snapshot.Pickups.Select(p=>p.Site).Distinct(StringComparer.Ordinal).Count()==snapshot.Pickups.Length&&
@@ -106,6 +115,8 @@ internal sealed class NativePrologueInventory
         if(!Valid(snapshot))throw new InvalidDataException("Inventaire du prologue incompatible.");
         var inventory=new NativePrologueInventory(snapshot?.Vitality,snapshot?.Mana);
         inventory.ArtsIntroduced=snapshot?.ArtsIntroduced??false;
+        inventory.companionConversations.UnionWith(snapshot?.CompanionConversations??[]);
+        inventory.CompanionsTutorialSeen=snapshot?.CompanionsTutorialSeen??false;
         inventory.PriestessInscriptionRead=snapshot?.PriestessInscriptionRead??false;
         inventory.PriestessReceived=snapshot?.PriestessReceived??false;
         inventory.PriestessPending=snapshot?.PriestessPending??false;
@@ -114,5 +125,6 @@ internal sealed class NativePrologueInventory
     }
 
     internal static bool Equivalent(Snapshot? a,Snapshot? b)=>a is null||b is null?a is null&&b is null:
-        a.Vitality==b.Vitality&&a.Mana==b.Mana&&a.ArtsIntroduced==b.ArtsIntroduced&&a.PriestessInscriptionRead==b.PriestessInscriptionRead&&a.PriestessReceived==b.PriestessReceived&&a.PriestessPending==b.PriestessPending&&a.Pickups.SequenceEqual(b.Pickups);
+        a.Vitality==b.Vitality&&a.Mana==b.Mana&&a.ArtsIntroduced==b.ArtsIntroduced&&a.PriestessInscriptionRead==b.PriestessInscriptionRead&&a.PriestessReceived==b.PriestessReceived&&a.PriestessPending==b.PriestessPending&&a.Pickups.SequenceEqual(b.Pickups)&&a.CompanionsTutorialSeen==b.CompanionsTutorialSeen&&
+        (a.CompanionConversations??[]).Order(StringComparer.Ordinal).SequenceEqual((b.CompanionConversations??[]).Order(StringComparer.Ordinal));
 }

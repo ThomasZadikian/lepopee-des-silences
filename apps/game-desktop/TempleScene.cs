@@ -3,7 +3,7 @@ using System.Text.Json;
 
 public partial class TempleScene : Node2D
 {
-    enum Target { None, Inscription, Prayer, Blessing, Door, Pause, End, DiscoveryLesson, DiscoveryResolvedLesson, CampReturn, Hearth }
+    enum Target { None, Inscription, Prayer, Blessing, Door, Pause, End, DiscoveryLesson, DiscoveryResolvedLesson, CampReturn, Hearth, CompanionsLesson }
     static readonly int[] Rows = [0, 1, 2, 4, 3];
     static readonly string[] HeroKeys = ["porteur", "mina", "thomas", "mane"];
     internal const float HeroCellSize=125f;
@@ -82,6 +82,7 @@ public partial class TempleScene : Node2D
             NativeProfile.Resume = null;
             if (resume is {Scene:"temple"}) Restore(resume);
             else SaveCheckpoint();
+            if(!_arrived&&NativeProfile.Inventory.CompanionsTutorialPending)QueueDiscoveryLesson(Target.CompanionsLesson);
             ApplyLayout(0);
             var args = OS.GetCmdlineUserArgs();
             if(args.Contains("--desktop-flow-smoke")&&NativePrologueTravel.Stage(GetTree())=="temple-after-camp")
@@ -90,6 +91,8 @@ public partial class TempleScene : Node2D
                 Require(_player==_start&&!_arrived&&_panel==Target.None&&_observed&&!CanPray&&!_follow&&_zoom==1,
                     "retour au Temple sans rejouer la découverte ni la bénédiction");
                 _notebook.VerifyDiscoveries(true,true);
+                _notebook.VerifyCompanionNotes(true);
+                Require(NativeProfile.Inventory.CompanionsTutorialSeen,"tutoriel Compagnons non rejoué après retour");
                 GD.Print("PROLOGUE_BACKTRACK_OK : Temple → Camp → Clairière → Camp → Temple, sauvegarde et inventaire inchangés.");
                 GetTree().Quit();return;
             }
@@ -108,6 +111,8 @@ public partial class TempleScene : Node2D
             if (capture >= 0) CallDeferred(MethodName.ExportCapture, args.ElementAtOrDefault(capture + 1) ?? "user://temple.png");
             var hearthCapture=Array.IndexOf(args,"--temple-hearth-capture");
             if(hearthCapture>=0)CallDeferred(nameof(ExportHearthCapture),args.ElementAtOrDefault(hearthCapture+1)??"user://hearth.png");
+            var companionsCapture=Array.IndexOf(args,"--temple-companions-capture");
+            if(companionsCapture>=0)CallDeferred(nameof(ExportCompanionsCapture),args.ElementAtOrDefault(companionsCapture+1)??"user://companions.png");
         }
         catch (Exception e) { GD.PushError($"Temple: {e}"); GetTree().Quit(1); }
     }
@@ -193,9 +198,10 @@ public partial class TempleScene : Node2D
     void ShowPanel(Target at)
     {
         if (DiscoveryLessonPending||_hearthTransition||_panel == Target.End || _arrived && at != Target.End || _prayerAnimating&&at!=Target.Blessing) return;
+        if(at==Target.Hearth){PresentHearthLine();return;}
         Stop();
         _panel = at; GetViewport().GuiGetFocusOwner()?.ReleaseFocus();_dialog.Show(); _letterTime = 0;
-        _dialogSpeaker = at switch { Target.Inscription => "Stèle gravée", Target.Prayer => "Statue de la prêtresse", Target.Blessing => "Bénédiction", Target.DiscoveryLesson or Target.DiscoveryResolvedLesson => "Journal des découvertes", Target.Door => "Porte de pierre", Target.CampReturn => "Camp des fouilles", Target.End => "Porte franchie", Target.Hearth => "Foyer éteint", _ => "Menu du prologue" };
+        _dialogSpeaker = at switch { Target.Inscription => "Stèle gravée", Target.Prayer => "Statue de la prêtresse", Target.Blessing => "Bénédiction", Target.DiscoveryLesson or Target.DiscoveryResolvedLesson => "Journal des découvertes", Target.Door => "Porte de pierre", Target.CampReturn => "Camp des fouilles", Target.End => "Porte franchie", Target.CompanionsLesson => "Carnet des explorateurs", _ => "Menu du prologue" };
         if (at == Target.Inscription){_introDiscoveryAfterReading=!NativeProfile.Inventory.PriestessInscriptionRead;_observed=true;NativeProfile.Inventory.ObservePriestessInscription();}
         _sentence = at switch
         {
@@ -206,7 +212,7 @@ public partial class TempleScene : Node2D
             Target.DiscoveryResolvedLesson => DiscoveryResolvedText,
             Target.Door => "Le passage est ouvert.",
             Target.CampReturn => "Retourner au camp des fouilles ?",
-            Target.Hearth => "Les quatre compagnons font halte autour du foyer.",
+            Target.CompanionsLesson => "Les informations apprises sur vos compagnons au fil des conversations sont consignées dans le chapitre Compagnons du Carnet. Vous pouvez les relire à tout moment pendant l’exploration.",
             Target.End => "Porte franchie. La suite du prologue n’est pas encore accessible.",
             _ => "Quitter le prologue ramène au menu. La progression du Temple est enregistrée.",
         };
@@ -219,8 +225,9 @@ public partial class TempleScene : Node2D
         if (at == Target.Pause || at == Target.End) AddAnswer("Retour au menu", BackToMenu);
         if(at==Target.CampReturn)AddAnswer("Retourner au camp",ReturnToCamp);
         if(at==Target.End)AddAnswer("Repartir",ClosePanel);
-        if (IsDiscoveryLesson) AddAnswer("Ouvrir les découvertes",OpenDiscoveryLesson);
-        else if (at != Target.End) AddAnswer(at switch{Target.Pause=>"Reprendre",Target.Prayer or Target.CampReturn=>"Repartir",Target.Hearth=>"Reprendre l’exploration",_=>"Fermer"}, ClosePanel);
+        if(at==Target.CompanionsLesson)AddAnswer("Ouvrir les compagnons",OpenCompanionsLesson);
+        else if (IsDiscoveryLesson) AddAnswer("Ouvrir les découvertes",OpenDiscoveryLesson);
+        else if (at != Target.End) AddAnswer(at switch{Target.Pause=>"Reprendre",Target.Prayer or Target.CampReturn=>"Repartir",_=>"Fermer"}, ClosePanel);
         RefreshConversation();
     }
 
@@ -257,17 +264,18 @@ public partial class TempleScene : Node2D
         var count=NativeUi.VisibleCharacters(page,_letterTime);
         bool showChoices=count>=page.Length&&_dialogPage==_dialogPages.Length-1;
         string footer=showChoices?"":count<page.Length?"Entrée / clic : afficher":"Entrée / clic : continuer";
-        _dialog.Present(_dialogSpeaker,page[..count],footer,null,showChoices);
+        _dialog.Present(_dialogSpeaker,page[..count],footer,_panel==Target.Hearth?HearthPortrait:null,showChoices);
     }
 
     void ClosePanel()
     {
         if(_hearthTransition)return;
-        if(_panel==Target.Hearth&&_hearthPlaced){StartHearthFade(true);return;}
+        if(_panel==Target.Hearth&&_hearthPlaced){_hearthAccepted=false;StartHearthFade(true);return;}
         if (_panel == Target.End){_arrived=false;_panel=Target.None;_dialog.Hide();SaveCheckpoint();return;}
         var previous = _panel;
         _panel = Target.None; _dialog.Hide();
         if(previous==Target.Blessing){_kneeling=false;_prayerAnimating=false;}
+        if(previous==Target.CompanionsLesson){NativeProfile.Inventory.MarkCompanionsTutorialSeen();SaveCheckpoint();}
         if (previous is Target.Inscription or Target.Blessing) SaveCheckpoint();
         if(previous==Target.Inscription&&_introDiscoveryAfterReading)
         {
@@ -295,6 +303,12 @@ public partial class TempleScene : Node2D
     {
         if(!IsDiscoveryLesson)return;
         ClosePanel();ApplyLayout(0);_notebook.OpenDiscoveries();
+    }
+
+    void OpenCompanionsLesson()
+    {
+        if(_panel!=Target.CompanionsLesson)return;
+        ClosePanel();ApplyLayout(0);_notebook.OpenCompanions();
     }
 
     void VerifyDiscoveryLesson(bool resolved)
@@ -609,8 +623,9 @@ public partial class TempleScene : Node2D
         var camp=GetTree().Root.HasMeta("camp_inventory_verified")?
             JsonSerializer.Deserialize<NativePrologueInventory.Snapshot>(GetTree().Root.GetMeta("camp_inventory_verified").AsString()):null;
         var temple=NativeProfile.Inventory.Export();
-        Require(camp!=null&&NativePrologueInventory.Equivalent(camp,temple with{PriestessReceived=false,PriestessPending=false,PriestessInscriptionRead=false})&&
-            temple.PriestessInscriptionRead&&temple.PriestessReceived&&temple.PriestessPending,
+        Require(camp!=null&&NativePrologueInventory.Equivalent(camp,temple with{PriestessReceived=false,PriestessPending=false,PriestessInscriptionRead=false,CompanionConversations=camp.CompanionConversations,CompanionsTutorialSeen=camp.CompanionsTutorialSeen})&&
+            temple.PriestessInscriptionRead&&temple.PriestessReceived&&temple.PriestessPending&&temple.CompanionsTutorialSeen&&
+            NativeProfile.Inventory.KnowsConversation(NativeCompanionNotes.HearthSource),
             "conservation exacte du Camp et acquisition unique de la bénédiction dans le Temple");
         var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"iw-temple-check-{Guid.NewGuid():N}.json");
         try

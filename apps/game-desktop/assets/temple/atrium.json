@@ -835,6 +835,68 @@
         "x": 840,
         "y": 928
       }
+    ],
+    "dialogue": [
+      {
+        "speaker": "mane",
+        "text": "Vous semblez plutôt à l’aise dans cet endroit. Ce n’est pas votre première expédition, je suppose ?"
+      },
+      {
+        "speaker": "porteur",
+        "text": "Non. Si je compte bien, c’est la quinzième."
+      },
+      {
+        "speaker": "mina",
+        "text": "La quinzième ?"
+      },
+      {
+        "speaker": "porteur",
+        "text": "Lors de ma dernière expédition, nous avons découvert un temple dont la construction remontait à environ trois cent cinquante ans avant l’apparition de l’Arbre-Monde. Les pierres étaient assemblées avec du sable pour renforcer les jointures. Malheureusement, il ne restait presque rien à l’intérieur."
+      },
+      {
+        "speaker": "thomas",
+        "text": "Avez-vous relevé la moindre présence magique ? Des traces de sceaux, peut-être ?"
+      },
+      {
+        "speaker": "porteur",
+        "text": "Rien de tout cela. Pas même un dessin sur les murs. J’ai eu l’étrange impression que quelqu’un avait pris soin de vider les lieux avant notre arrivée."
+      },
+      {
+        "speaker": "thomas",
+        "text": "Voilà qui est regrettable. J’aurais aimé pouvoir examiner ces vestiges."
+      },
+      {
+        "speaker": "porteur",
+        "text": "Et vous, Hizumi ? Vous avez l’habitude de fréquenter ce genre d’endroits ?"
+      },
+      {
+        "speaker": "mane",
+        "text": "Pas vraiment. Je connais surtout le temple dans lequel j’officie en tant que prêtresse. C’est assez différent de ces ruines."
+      },
+      {
+        "speaker": "porteur",
+        "text": "Vous m’en parlerez, à l’occasion ?"
+      },
+      {
+        "speaker": "mane",
+        "text": "Peut-être. Une autre fois."
+      },
+      {
+        "speaker": "mina",
+        "text": "Vous priez l’Arbre-Monde ?"
+      },
+      {
+        "speaker": "mane",
+        "text": "Évidemment. Sans l’Arbre-Monde, nous ne connaîtrions ni la magie ni les avancées techniques dont nous bénéficions aujourd’hui."
+      },
+      {
+        "speaker": "narration",
+        "text": "Mina laisse échapper un petit rire."
+      },
+      {
+        "speaker": "mina",
+        "text": "Bien ! Et si nous reprenions la route ?"
+      }
     ]
   }
 }

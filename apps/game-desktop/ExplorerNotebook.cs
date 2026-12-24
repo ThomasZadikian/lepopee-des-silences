@@ -7,8 +7,8 @@ using Leds.Player.Domain.Players;
 internal sealed partial class ExplorerNotebook : Control
 {
     internal sealed record Entry(string Key, string Name, PlayerCharacterStatBlock Stats, int Vitality, int Mana);
-    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire", "Talents", "Arts", "Découvertes"];
-    const int TalentsPage=4, ArtsPage=5, DiscoveriesPage=6;
+    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire", "Talents", "Arts", "Découvertes", "Compagnons"];
+    const int TalentsPage=4, ArtsPage=5, DiscoveriesPage=6, CompanionsPage=7;
     readonly Button launcher, close;
     readonly TextureRect figure;
     readonly VBoxContainer roster, details;
@@ -84,12 +84,12 @@ internal sealed partial class ExplorerNotebook : Control
         close.Pressed += Close;
         spread.AddChild(close);
         chapters = new HBoxContainer { Position = new(155, 92), Size = new(1232, 58), Alignment = BoxContainer.AlignmentMode.Center };
-        chapters.AddThemeConstantOverride("separation", 12);
+        chapters.AddThemeConstantOverride("separation", 8);
         spread.AddChild(chapters);
         for (int i = 0; i < Chapters.Length; i++)
         {
             int target = i;
-            var tab = Styled(Chapters[i], Vector2.Zero, new(149, 54), 23);
+            var tab = Styled(Chapters[i], Vector2.Zero, new(136, 54), 21);
             tab.AddThemeFontOverride("font", headings);
             if(target==ArtsPage&&!this.artsUnlocked())
             {tab.Disabled=true;tab.TooltipText=NativeProfile.ArtsLockedReason;}
@@ -163,6 +163,8 @@ internal sealed partial class ExplorerNotebook : Control
     internal void OpenArts() => OpenTo(ArtsPage);
     internal void OpenDiscoveries() => OpenTo(DiscoveriesPage);
     internal bool DiscoveriesOpen => IsOpen&&page==DiscoveriesPage;
+    internal void OpenCompanions()=>OpenTo(CompanionsPage);
+    internal bool CompanionsOpen=>IsOpen&&page==CompanionsPage;
 
     private void OpenTo(int initialPage)
     {
@@ -291,7 +293,7 @@ internal sealed partial class ExplorerNotebook : Control
         {
             var entry = current[i];
             int target = i;
-            var button = Styled($"{(i == selected ? "◆" : "◇")}  {entry.Name}", Vector2.Zero, new(284, 68), 22);
+            var button = Styled($"{(i == selected ? "◆" : "◇")}  {entry.Name}", Vector2.Zero, new(284, 68), page==CompanionsPage?20:22);
             button.Icon = Portrait(entry, "face");
             button.ExpandIcon = true;
             button.AddThemeConstantOverride("icon_max_width", 48);
@@ -307,7 +309,7 @@ internal sealed partial class ExplorerNotebook : Control
             roster.AddChild(button);
         }
 
-        Write(details, $"PROLOGUE   ·   {selected + 1} / {current.Length}   ·   HORS COMBAT", Vector2.Zero, Vector2.Zero, 20, Gold);
+        Write(details, page==CompanionsPage?$"CARNET DE VOYAGE   ·   {selected+1} / {current.Length}":$"PROLOGUE   ·   {selected + 1} / {current.Length}   ·   HORS COMBAT", Vector2.Zero, Vector2.Zero, 20, Gold);
         if(page==3){RenderInventory();return;}
         if (page == 0)
         {
@@ -318,6 +320,7 @@ internal sealed partial class ExplorerNotebook : Control
             return;
         }
         Write(details, hero.Name, Vector2.Zero, new(590, 45), 46, Light).AddThemeFontOverride("font", headings);
+        if(page==CompanionsPage){RenderCompanionNotes(hero);return;}
         if(page==ArtsPage)
         {
             Write(details,"Arts",Vector2.Zero,Vector2.Zero,36,Gold).AddThemeFontOverride("font",headings);
@@ -380,6 +383,53 @@ internal sealed partial class ExplorerNotebook : Control
         Write(values, $"Charge  {stats.Charge} / 5", Vector2.Zero, new(262, 31), 25, Light).TooltipText = "La charge revient à zéro après chaque combat.";
         void Stat(string label, int value, string tip) =>
             Write(values, $"{label}  {value}", Vector2.Zero, new(262, 31), 25, Light).TooltipText = tip;
+    }
+
+    void RenderCompanionNotes(Entry hero)
+    {
+        Write(details,"Notes personnelles",Vector2.Zero,Vector2.Zero,32,Gold).AddThemeFontOverride("font",headings);
+        var notes=NativeCompanionNotes.Read(hero.Key,NativeProfile.Inventory);
+        if(notes.Length==0)
+        {
+            Write(details,"Aucune note personnelle consignée pour le moment.",Vector2.Zero,new(560,70),25,Light);
+            Write(details,"Les informations s’ajoutent au fil des conversations.",Vector2.Zero,new(560,62),21,Gold);
+            return;
+        }
+        var scroller=new ScrollContainer{CustomMinimumSize=new(580,448),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical=SizeFlags.ShrinkBegin};
+        details.AddChild(scroller);
+        var track=new StyleBoxFlat{BgColor=new Color("#3d2c2b85"),ContentMarginLeft=3,ContentMarginRight=3};
+        var grab=new StyleBoxFlat{BgColor=new Color("#ad8758cf"),ContentMarginLeft=3,ContentMarginRight=3};grab.SetCornerRadiusAll(2);
+        var scrollbar=scroller.GetVScrollBar();
+        scrollbar.AddThemeStyleboxOverride("scroll",track);
+        foreach(var state in new[]{"grabber","grabber_highlight","grabber_pressed"})scrollbar.AddThemeStyleboxOverride(state,grab);
+        var list=new VBoxContainer{CustomMinimumSize=new(550,0),SizeFlagsHorizontal=SizeFlags.ExpandFill};
+        list.AddThemeConstantOverride("separation",6);scroller.AddChild(list);
+        foreach(var note in notes)
+        {
+            Write(list,note.Heading,Vector2.Zero,new(550,28),24,Gold).AddThemeFontOverride("font",headings);
+            Write(list,note.Text,Vector2.Zero,new(550,0),22,Light);
+            var sep=new HSeparator();list.AddChild(sep);
+        }
+        Write(list,"Source : conversation au foyer du vestibule",Vector2.Zero,new(550,26),18,Gold);
+    }
+
+    internal void VerifyCompanionNotes(bool learned)
+    {
+        if(!IsOpen)OpenCompanions();else Turn(CompanionsPage);
+        if(!CompanionsOpen||chapters.GetCombinedMinimumSize().X>1232)
+            throw new InvalidOperationException("Compagnons : chapitre manquant ou onglets hors du carnet.");
+        for(int i=0;i<current.Length;i++)
+        {
+            if(selected!=i)((Button)roster.GetChild(i)).EmitSignal(Button.SignalName.Pressed);
+            var notes=NativeCompanionNotes.Read(current[i].Key,NativeProfile.Inventory);
+            var labels=details.FindChildren("*","Label",true,false).OfType<Label>().Select(l=>l.Text).ToArray();
+            int expected=learned ? current[i].Key switch {"porteur"=>3,"mane"=>2,_=>0}:0;
+            if(notes.Length!=expected||notes.Any(n=>!labels.Contains(n.Text))||
+                labels.Any(t=>t.Contains("Aucune note personnelle",StringComparison.Ordinal))!=(expected==0))
+                throw new InvalidOperationException("Notes prématurées, incomplètes ou dupliquées : "+current[i].Key);
+        }
+        motion?.Kill();FinishClose();
     }
 
     void RenderDiscoveries()
@@ -562,6 +612,7 @@ internal sealed partial class ExplorerNotebook : Control
             page != 1 || figure.Texture is null || current[0].Stats.MaxVitality != 100 ||
             current[0].Stats.Mana != 85 || current[0].Stats.AttackPower != 12)
             throw new InvalidOperationException("Carnet : portrait, fiche ou équipe de départ incorrects.");
+        if(!chapters.GetChildren().OfType<Button>().Any(b=>b.Text.Contains("Compagnons",StringComparison.Ordinal)))throw new InvalidOperationException("Le chapitre Compagnons est absent.");
         checkModal?.Invoke();
         if (expectedRoster > 1)
         {

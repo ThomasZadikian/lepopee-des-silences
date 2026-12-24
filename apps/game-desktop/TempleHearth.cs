@@ -3,8 +3,7 @@ using System.Text.Json;
 
 public partial class TempleScene
 {
-    // One optional narrative gathering, not a rest node. The speaking lines
-    // are intentionally not invented until the author supplies the scene.
+    // Optional authored narrative gathering, not a rest node.
     const float HearthClose=.24f,HearthBlack=.10f,HearthOpen=.34f;
     Vector2 _hearthCenter,_hearthStand,_hearthReturn;
     Vector2[] _hearthMarks=[];
@@ -15,10 +14,28 @@ public partial class TempleScene
     float _hearthClock,_hearthReturnZoom;
     bool _hearthReturnFollow,_hearthReturnFlip;
     int _hearthReturnRow;
+    sealed record HearthLine(string Speaker,string Text);
+    HearthLine[] _hearthLines=[];
+    readonly Dictionary<string,Texture2D> _hearthPortraits=new(StringComparer.Ordinal);
+    int _hearthLine;
+    bool _hearthAccepted;
+    Texture2D? HearthPortrait=>_hearthPortraits.GetValueOrDefault(_hearthLines[_hearthLine].Speaker);
+    string HearthSpeaker(string key)=>key switch
+    {
+        "porteur"=>Leds.GameEngine.Application.Runs.PalaceHeroNames.Display("character.player.self",NativeProfile.DisplayName),
+        "mane"=>"Hizumi Mastore","thomas"=>"Satyr Omoncul","mina"=>"Mina Omoncul",_=>""
+    };
 
     void BuildHearth(JsonElement data)
     {
         var hearth=data.GetProperty("hearth");
+        _hearthLines=hearth.GetProperty("dialogue").EnumerateArray()
+            .Select(line=>new HearthLine(line.GetProperty("speaker").GetString()!,line.GetProperty("text").GetString()!)).ToArray();
+        if(_hearthLines.Length==0||_hearthLines.Any(line=>string.IsNullOrWhiteSpace(line.Text)||
+            line.Speaker!="narration"&&!HeroKeys.Contains(line.Speaker)))
+            throw new InvalidDataException("Dialogue du foyer invalide.");
+        foreach(var key in HeroKeys)_hearthPortraits[key]=GD.Load<Texture2D>($"res://assets/{key}-neutral.webp")
+            ??throw new InvalidDataException("Portrait du foyer absent : "+key);
         _hearthCenter=Point(hearth.GetProperty("center"));
         _hearthStand=Point(hearth.GetProperty("stand"));
         _hearthMarks=hearth.GetProperty("marks").EnumerateArray().Select(Point).ToArray();
@@ -44,7 +61,7 @@ public partial class TempleScene
         Stop();
         _hearthReturn=_player;_hearthReturnRow=_row;_hearthReturnFlip=_flip;
         _hearthReturnZoom=_zoom;_hearthReturnFollow=_follow;
-        _panel=Target.Hearth;
+        _panel=Target.Hearth;_hearthLine=0;_hearthAccepted=false;
         StartHearthFade(false);
     }
 
@@ -81,8 +98,46 @@ public partial class TempleScene
         _hearthVeil.Modulate=new Color(1,1,1,Mathf.Clamp(opacity,0,1));
         if(_hearthClock<HearthClose+HearthBlack+HearthOpen)return;
         _hearthTransition=false;_hearthVeil.Hide();
-        if(_hearthClosing){_panel=Target.None;_dialog.Hide();}
+        if(_hearthClosing)
+        {
+            _panel=Target.None;_dialog.Hide();
+            if(_hearthAccepted)
+            {
+                NativeProfile.Inventory.RecordCompanionConversation(NativeCompanionNotes.HearthSource);
+                SaveCheckpoint();
+                if(NativeProfile.Inventory.CompanionsTutorialPending)QueueDiscoveryLesson(Target.CompanionsLesson);
+            }
+        }
         else ShowPanel(Target.Hearth);
+    }
+
+    void PresentHearthLine()
+    {
+        var line=_hearthLines[_hearthLine];
+        _panel=Target.Hearth;_dialog.Show();_letterTime=0;
+        GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
+        _dialogSpeaker=HearthSpeaker(line.Speaker);_sentence=line.Text;
+        _dialogPages=NativeUi.Paginate(_sentence).ToArray();_dialogPage=0;
+        foreach(var b in _choices){_dialog.Choices.RemoveChild(b);b.QueueFree();}
+        _choices.Clear();_dialog.Choices.Hide();
+        AddAnswer(_hearthLine==_hearthLines.Length-1?"Reprendre l’exploration":"Continuer",NextHearthLine);
+        RefreshConversation();
+    }
+
+    void NextHearthLine()
+    {
+        if(_panel!=Target.Hearth||_hearthTransition)return;
+        if(_hearthLine+1<_hearthLines.Length){_hearthLine++;PresentHearthLine();return;}
+        _hearthAccepted=true;StartHearthFade(true);
+    }
+
+    void AdvanceAllHearthLines()
+    {
+        for(int i=0;i<200&&_panel==Target.Hearth&&!_hearthTransition;i++)
+        {
+            while(RevealOrPage()){}
+            _choices.Single().EmitSignal(Button.SignalName.Pressed);
+        }
     }
 
     void VerifyHearth()
@@ -91,6 +146,7 @@ public partial class TempleScene
         Require(ashes.Sprite.ZIndex==-1999&&!Grid.Can(_hearthCenter)&&Grid.Can(_hearthStand)&&
             _scenery.Pieces.Count(p=>p.Id.StartsWith("foyer-pierre-"))==8,"foyer froid ancré, bordé de pierres et contournable");
         var before=NativeProfile.Inventory.Export();var objective=_status.Objective;
+        _notebook.VerifyCompanionNotes(false);
         Require(!_hearthBubble.Visible&&Grid.Path(_start,_hearthStand).Length>0,"foyer facultatif, visible dans le décor sans raccourci global");
         WalkTo(_hearthStand);
         for(int i=0;i<480&&_path.Count>0;i++)Tick(.05f,false);
@@ -115,12 +171,49 @@ public partial class TempleScene
         }
         var position=_player;WalkTo(_exit);_UnhandledInput(new InputEventKey{Keycode=Key.C,Pressed=true});Tick(.05f,false);
         Require(_player==position&&!_notebook.IsOpen&&!_status.Visible,"exploration suspendue pendant l’échange");
-        while(RevealOrPage()){}
-        _choices.Single(b=>b.Text=="Reprendre l’exploration").EmitSignal(Button.SignalName.Pressed);
+        Require(_hearthLines.Length==15&&_hearthLines.Any(l=>l.Text.Contains("quinzième"))&&
+            _hearthLines.Any(l=>l.Text.Contains("trois cent cinquante ans avant"))&&
+            _hearthLines.Any(l=>l.Speaker=="narration"&&l.Text.Contains("rire")),"texte validé du foyer");
+        ClosePanel();
+        for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
+        Require(NativePrologueInventory.Equivalent(before,NativeProfile.Inventory.Export())&&!DiscoveryLessonPending,
+            "annuler ne consigne pas de confidences non terminées");
+        _notebook.VerifyCompanionNotes(false);
+        Approach(Target.Hearth);
+        for(int i=0;i<30&&!_hearthTransition;i++)Tick(.05f,false);
+        for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
+        while(_hearthLine<_hearthLines.Length-1)
+        {
+            while(RevealOrPage()){}
+            _choices.Single().EmitSignal(Button.SignalName.Pressed);
+            Require(!NativeProfile.Inventory.KnowsConversation(NativeCompanionNotes.HearthSource),"pas de note avant la dernière réplique");
+        }
+        AdvanceAllHearthLines();
         for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
         Require(!_hearthPlaced&&!_hearthTransition&&_panel==Target.None&&_player==original&&_heroes.Skip(1).All(h=>!h.Visible)&&
-            _zoom==1&&_status.Objective==objective&&NativePrologueInventory.Equivalent(before,NativeProfile.Inventory.Export()),
-            "retour exact au Porteur seul, sans repos, gain, verrou ou progression");
+            _zoom==1&&_status.Objective==objective&&DiscoveryLessonPending&&NativeProfile.Inventory.CompanionsTutorialPending&&
+            NativePrologueInventory.Equivalent(before,NativeProfile.Inventory.Export() with{CompanionConversations=before.CompanionConversations}),
+            "retour exact au Porteur seul, sans repos, gain ou changement de quête");
+        for(int i=0;i<18;i++)Tick(.05f,false);
+        Require(_panel==Target.None&&!_notebook.IsOpen&&_notebookButton.Disabled,"respiration avant le tutoriel");
+        for(int i=0;i<3;i++)Tick(.05f,false);
+        Require(_panel==Target.CompanionsLesson&&!_dialogSpeaker.Contains("Mina"),"tutoriel après retour à la carte");
+        while(RevealOrPage()){}
+        _choices.Single().EmitSignal(Button.SignalName.Pressed);
+        Require(_notebook.CompanionsOpen&&NativeProfile.Inventory.CompanionsTutorialSeen,"ouvrir exactement le chapitre Compagnons");
+        _notebook.VerifyCompanionNotes(true);
+        var saved=NativeProfile.Inventory.Export();
+        NativeProfile.Inventory=NativePrologueInventory.Restore(saved);_notebook.VerifyCompanionNotes(true);
+        Require(!NativeProfile.Inventory.CompanionsTutorialPending&&NativePrologueInventory.Equivalent(saved,NativeProfile.Inventory.Export()),
+            "notes et tutoriel persistent sans duplication");
+        Approach(Target.Hearth);
+        for(int i=0;i<30&&!_hearthTransition;i++)Tick(.05f,false);
+        for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
+        AdvanceAllHearthLines();
+        for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
+        Require(_panel==Target.None&&!DiscoveryLessonPending&&NativePrologueInventory.Equivalent(saved,NativeProfile.Inventory.Export()),
+            "relecture volontaire sans nouveau tutoriel ou doublon");
+        GD.Print("COMPANION_NOTES_OK : conversation complète, tutoriel unique, notes sans divulgation et persistance.");
         WalkTo(_start);
         for(int i=0;i<480&&_path.Count>0;i++)Tick(.05f,false);
         Require(_player==_start&&_panel==Target.None,"quitter librement le foyer");
@@ -134,9 +227,28 @@ public partial class TempleScene
         for(int i=0;i<480&&!_hearthTransition;i++)Tick(.05f,false);
         for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
         while(RevealOrPage()){}
+        _choices.Single().EmitSignal(Button.SignalName.Pressed);
+        while(RevealOrPage()){}
         ApplyLayout(0);
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
         var status=GetViewport().GetTexture().GetImage().SavePng(path);
         GD.Print("hearth capture: "+status);GetTree().Quit(status==Error.Ok?0:1);
+    }
+
+    async void ExportCompanionsCapture(string path)
+    {
+        Approach(Target.Hearth);
+        for(int i=0;i<480&&!_hearthTransition;i++)Tick(.05f,false);
+        for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
+        AdvanceAllHearthLines();
+        for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
+        for(int i=0;i<30&&DiscoveryLessonPending;i++)Tick(.05f,false);
+        while(RevealOrPage()){}
+        _choices.Single().EmitSignal(Button.SignalName.Pressed);
+        Require(_notebook.CompanionsOpen,"capture du chapitre par le tutoriel réel");
+        await ToSignal(GetTree().CreateTimer(.6),SceneTreeTimer.SignalName.Timeout);
+        await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        var status=GetViewport().GetTexture().GetImage().SavePng(path);
+        GD.Print("companions capture: "+status);GetTree().Quit(status==Error.Ok?0:1);
     }
 }
