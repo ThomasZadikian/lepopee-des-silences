@@ -406,10 +406,14 @@ public partial class TempleGallery : Node2D
         Require(dialog.Visible&&speaker=="Tableau"&&sentence.Replace('\n',' ')=="Ce tableau semble représenter un temple assez ancien qui trône en haut d’une falaise.","observation et légende exacte du tableau");
         var picture=hud.GetNodeOrNull<Control>("PaintingBackdrop");
         Require(picture is {Visible:true},"l’illustration agrandie est affichée au-dessus de la carte");
+        Require(picture!.GetNodeOrNull<BackBufferCopy>("SceneCopy") is {CopyMode:BackBufferCopy.CopyModeEnum.Viewport} copy&&copy.IsVisibleInTree()&&
+            picture.GetNodeOrNull<ColorRect>("SceneBlur") is {Material:ShaderMaterial} blur&&blur.IsVisibleInTree(),
+            "flou du décor en temps réel, sans voile noir");
         var before=foot;Go(west);Tick(.1f,false);Require(foot==before&&path.Count==0,"pas de déplacement pendant l’observation");
         _UnhandledInput(new InputEventKey{Keycode=Key.Enter,Pressed=true});
         _UnhandledInput(new InputEventKey{Keycode=Key.Enter,Pressed=true});
-        Require(!dialog.Visible&&!picture!.Visible&&foot==before,"fermeture restitue le contrôle et la position");
+        Require(!dialog.Visible&&!picture!.Visible&&foot==before&&
+            !picture.GetNode<ColorRect>("SceneBlur").IsVisibleInTree(),"fermeture restitue le contrôle, la position et un décor net");
         Require(JsonSerializer.Serialize(NativeProfile.Inventory.Export())==bagBefore,"aucune récompense ni progression imposée");
         Require(paintingBubble.Visible,"bulle d’observation disponible à proximité");
         paintingBubble.EmitSignal(Button.SignalName.Pressed);

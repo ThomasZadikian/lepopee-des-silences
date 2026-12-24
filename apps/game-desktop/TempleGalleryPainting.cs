@@ -52,14 +52,29 @@ public partial class TempleGallery
         hud.AddChild(paintingBubble);
         paintingBackdrop=new Control{Name="PaintingBackdrop",Size=viewport,
             MouseFilter=Control.MouseFilterEnum.Ignore,ZIndex=79,Visible=false};
-        paintingBackdrop.Draw+=()=>{
-            paintingBackdrop.DrawRect(new Rect2(Vector2.Zero,viewport),new Color(.025f,.019f,.037f,.92f));
+        // Copy the live scene only while this observation is open, then
+        // sample the screen mip chain for strong, inexpensive defocus.
+        // Art and caption are later draw layers, so neither is blurred.
+        paintingBackdrop.AddChild(new BackBufferCopy{Name="SceneCopy",CopyMode=BackBufferCopy.CopyModeEnum.Viewport});
+        var blurShader=new Shader{Code="""
+            shader_type canvas_item;
+            render_mode unshaded;
+            uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+            void fragment() {
+                COLOR = vec4(textureLod(screen, SCREEN_UV, 4.1).rgb, 1.0);
+            }
+            """};
+        paintingBackdrop.AddChild(new ColorRect{Name="SceneBlur",Size=viewport,
+            MouseFilter=Control.MouseFilterEnum.Ignore,Material=new ShaderMaterial{Shader=blurShader}});
+        var artwork=new Control{Name="Artwork",Size=viewport,MouseFilter=Control.MouseFilterEnum.Ignore};
+        paintingBackdrop.AddChild(artwork);
+        artwork.Draw+=()=>{
             var area=new Rect2(68,22,viewport.X-136,NativeUi.ConversationFrame.Position.Y-48);
             var size=paintingTexture.GetSize();
             size*=Mathf.Min(area.Size.X/size.X,area.Size.Y/size.Y);
             var frame=new Rect2(area.Position+(area.Size-size)*.5f,size);
-            NativeUi.DrawPanel(paintingBackdrop,frame.Grow(9),1);
-            paintingBackdrop.DrawTextureRect(paintingTexture,frame,false);
+            NativeUi.DrawPanel(artwork,frame.Grow(9),1);
+            artwork.DrawTextureRect(paintingTexture,frame,false);
         };
         hud.AddChild(paintingBackdrop);
     }
