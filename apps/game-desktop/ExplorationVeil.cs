@@ -2,7 +2,7 @@ using Godot;
 
 // Shared narrative gate and scene-local activation. A future authored unlock can
 // change the delegate, but the current prologue remains fail-closed.
-internal sealed class ExplorationVeil(Func<bool> introduced)
+internal sealed class ExplorationVeil(Func<bool> introduced, Func<NativePrologueInventory>? inventory=null)
 {
     // The painted oblique ground projects a circular physical reach to an
     // ellipse in map coordinates. These radii are shared by rendering and rules.
@@ -10,13 +10,14 @@ internal sealed class ExplorationVeil(Func<bool> introduced)
     internal static bool Contains(Vector2 foot,Vector2 target)
         => ((target-foot)/GroundRadius).LengthSquared()<=1f;
     internal bool Unlocked => introduced();
+    NativePrologueInventory Inventory=>inventory?.Invoke()??NativeProfile.Inventory;
     bool enabled;
     double paidTime;
     internal bool Active => Unlocked && enabled;
     internal bool Toggle()
     {
         if(enabled){enabled=false;paidTime=0;return true;}
-        if(!Unlocked||!NativeProfile.Inventory.TrySpendVeilPoint())return false;
+        if(!Unlocked||!Inventory.TrySpendVeilPoint())return false;
         enabled=true;paidTime=.2;return true;
     }
     // Pay a point for each fifth of a second of visible use; even a quick
@@ -27,10 +28,10 @@ internal sealed class ExplorationVeil(Func<bool> introduced)
         paidTime-=seconds;
         while(paidTime< -1e-8)
         {
-            if(!NativeProfile.Inventory.TrySpendVeilPoint()){enabled=false;paidTime=0;return true;}
+            if(!Inventory.TrySpendVeilPoint()){enabled=false;paidTime=0;return true;}
             paidTime+=.2;
         }
-        if(paidTime<=1e-8&&NativeProfile.Inventory.Mana==0){enabled=false;paidTime=0;return true;}
+        if(paidTime<=1e-8&&Inventory.Mana==0){enabled=false;paidTime=0;return true;}
         return false;
     }
 

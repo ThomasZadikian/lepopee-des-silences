@@ -17,6 +17,7 @@ internal sealed class TempleAtriumScenery
     readonly MapAtmosphere _air;
     readonly Vector2 _extent;
     readonly bool _still;
+    readonly HashSet<string> _deferredGroups;
     readonly Dictionary<string,Texture2D> _textures=new(StringComparer.Ordinal);
     readonly Vector2[] _walkable;
     internal Texture2D Plate {get;}
@@ -24,9 +25,11 @@ internal sealed class TempleAtriumScenery
     internal int WalkableCells {get;}
     internal int LayerCount=>_layers.Count(g=>g.Value.Count>0);
 
-    internal TempleAtriumScenery(Node2D world,JsonElement data,Vector2 extent,bool still)
+    internal TempleAtriumScenery(Node2D world,JsonElement data,Vector2 extent,bool still,string[]? dynamicGroups=null)
     {
         _extent=extent;_still=still;
+        _deferredGroups=new(dynamicGroups??[],StringComparer.Ordinal);
+        if(_deferredGroups.Any(group=>!_layers.ContainsKey(group)))throw new InvalidDataException("Groupe dynamique inconnu.");
         Plate=Load(data.GetProperty("texture").GetString()!);
         // Same texture, exact adjoining atlas regions: no baked duplicate floor.
         var split=Mathf.RoundToInt(Plate.GetHeight()*data.GetProperty("floorSplit").GetSingle());
@@ -101,7 +104,18 @@ internal sealed class TempleAtriumScenery
             var node=(CanvasItem)world.GetChild(i);
             _layers[node.Name.ToString().Contains("Shadow",StringComparison.Ordinal)?"ombres":"lumiere"].Add(node);
         }
-        if(LayerCount!=Groups.Length)throw new InvalidDataException("Les 16 groupes du vestibule doivent réellement posséder des éléments.");
+        if(_layers.Any(group=>group.Value.Count==0&&!_deferredGroups.Contains(group.Key)))throw new InvalidDataException("Les 16 groupes du vestibule doivent réellement posséder des éléments.");
+    }
+    internal void RegisterDynamicGroup(string group,IEnumerable<CanvasItem> nodes)
+    {
+        if(!_deferredGroups.Remove(group))throw new InvalidOperationException("Groupe non déclaré ou déjà enregistré : "+group);
+        var actual=nodes.ToArray();
+        if(actual.Length==0||actual.Any(node=>node.GetParent()==null))throw new InvalidOperationException("Un groupe dynamique doit posséder ses vrais éléments rendus.");
+        _layers[group].AddRange(actual);
+    }
+    internal void VerifyCompleteLayers()
+    {
+        if(_deferredGroups.Count!=0||LayerCount!=Groups.Length)throw new InvalidDataException("Les 16 groupes doivent réellement posséder des éléments.");
     }
     static Texture2D Load(string path)=>GD.Load<Texture2D>(path)??throw new InvalidDataException("Texture du vestibule absente : "+path);
     Texture2D LoadProp(string path)

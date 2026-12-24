@@ -1,6 +1,12 @@
 # Figurines HD-2D — référence du Porteur A affiné
 
 La référence est le **pixel art compact sur décors aquarellés en clair-obscur**.
+Les propositions harmonisées de Mina et Hizumi (24 décembre, aplats plus lisibles,
+plis simplifiés, contours de même finesse et palette cohérente avec le Porteur
+et Satyr) sont la référence visuelle pour les futurs PNJ et héros. Une seule
+grammaire graphique pour tous : les silhouettes, accessoires, vêtements et tailles
+propres aux individus demeurent distincts ; pas de mélange entre un sprite
+très détaillé, un dessin haute résolution et un pixel art compact.
 Les sprites ne sont pas des portraits miniatures. Les portraits, illustrations
 en pied des fiches, peintures des pièces et éléments de décor demeurent des
 ressources distinctes. Les nouveaux sprites s'adaptent à l'éclairage des
@@ -28,7 +34,7 @@ tableaux, pas l'inverse.
 
 ## Combat de profil
 
-33 atlas WebP transparents sans perte, 768 × 576, cellules 192 × 144,
+35 atlas WebP transparents sans perte, 768 × 576, cellules 192 × 144,
 pivot (96,132). L'index 0 est la pose de référence ; 0–3 animent l'attente,
 4–11 l'action, 12–15 la réaction. Selon la figurine, cinq à seize dessins
 distincts et leurs maintiens occupent les seize cellules. L'apogée de
@@ -54,3 +60,12 @@ calculées à l'initialisation, sans lecture des textures par image. Les
 halos de ciblage conservent leur code couleur et les impacts gardent
 leurs teintes propres. Les couches, placements, textures et effets des
 décors existants restent inchangés.
+
+## Appuis de combat selon la salle
+
+La formation tactique et les dimensions des charsets ne dépendent pas du décor.
+Pour un nouveau fond, établir une bande de sol praticable, en excluant les murs,
+piliers, marches hors arène et premier plan. La même projection doit s'appliquer
+au placement initial, déplacements, renforts et coordonnées des effets.
+L'arène temporaire de la Folie est sombre, avec des lueurs bleues indépendantes et la
+lanterne du Porteur ; elle n'est pas encore reliée à l'exploration.

@@ -24,6 +24,61 @@ public partial class SideBattle
         }
     }
 
+    private static void CheckUndergroundFloor(Vector2 canvas, float scale)
+    {
+        string[] figures=["porteur","mina","thomas","mane-canon","prologue-veilleur","prologue-particule","prologue-particule"];
+        var original=figures.Select((figure,i)=>new BattleProjection.Seat(Guid.NewGuid(),i<4,figure,0,
+            i<4?i:i-4,false,false)).ToArray();
+        const BattleProjection.FloorProfile ground=BattleProjection.FloorProfile.PrologueUnderground;
+        bool OnFloor(Vector2 p) => p.X>=.110f*canvas.X && p.X<=.890f*canvas.X
+            && p.Y>=.4723f*canvas.Y && p.Y<=.750f*canvas.Y;
+        void Check(BattleProjection.Seat[] formation)
+        {
+            var historical=BattleProjection.Project(formation,canvas,scale);
+            var fixedFloor=BattleProjection.Project(formation,canvas,scale,ground);
+            foreach(var seat in formation)
+            {
+                var old=historical[seat.Id];var now=fixedFloor[seat.Id];
+                var artFoot=new Vector2(now.Bounds.GetCenter().X,now.Bounds.End.Y);
+                if(!OnFloor(now.Foot)||!OnFloor(artFoot)||old.Bounds.Size!=now.Bounds.Size||
+                   ((old.Foot-old.Bounds.Position)-(now.Foot-now.Bounds.Position)).LengthSquared()>.0001f)
+                    throw new Exception($"Appui souterrain invalide : {seat.Figure}, rang {seat.Rank}, {now.Foot}/{artFoot}.");
+            }
+        }
+
+        // Every assignment of seven slots to the three ranks (3^7). Alternate
+        // live, KO, missing escort and boss-camera rosters to cover replay reflows.
+        for(int variant=0;variant<2187;variant++)
+        {
+            int code=variant;
+            var formation=original.Select(s=>{var ranked=s with {Rank=code%3};code/=3;return ranked;}).ToArray();
+            Check(formation);
+            Check([..formation.Take(6)]);
+            int down=(variant/3)%7;
+            Check(formation.Select((s,i)=>i==down?s with {Dead=true}:s).ToArray());
+            if(variant%9==0)Check(formation.Select((s,i)=>i==4?s with {Boss=true}:s).ToArray());
+        }
+
+        var first=BattleProjection.Project(original,canvas,scale,ground);
+        // Use the same geometry after a move: safe through the complete eased
+        // interpolation, including the slight upward gait bob before landing.
+        foreach(var seat in original)
+            for(int rank=1;rank<=2;rank++)
+            {
+                var changed=original.Select(s=>s.Id==seat.Id?s with {Rank=rank}:s).ToArray();
+                var last=BattleProjection.Project(changed,canvas,scale,ground);
+                foreach(var id in first.Keys)
+                    for(int step=0;step<=20;step++)
+                    {
+                        float k=step/20f;
+                        var p=first[id].Foot.Lerp(last[id].Foot,k)
+                            +Vector2.Up*(Mathf.Sin(k*Mathf.Pi)*Mathf.Abs(Mathf.Sin(k*3*Mathf.Pi))*6);
+                        if(!OnFloor(p))throw new Exception($"Transition de rang hors de la dalle : {p}.");
+                    }
+            }
+        GD.Print("SIDE_BATTLE_UNDERGROUND_FLOOR_OK 6804 rosters, tailles inchangées");
+    }
+
     private void ClickCombatPoint(Vector2 local)
     {
         var viewport=GetViewport();
@@ -51,6 +106,7 @@ public partial class SideBattle
             auditSeats.Any(a=>Math.Abs(wide[a.Id].Bounds.Size.Y/old[a.Id].Bounds.Size.Y-1/Mathf.Sqrt(ArenaScale))>.001f))
             throw new Exception("L'arène élargie doit préserver les échelles relatives et aérer la formation.");
         GD.Print("SIDE_BATTLE_PROJECTION_OK 13 anchors, arène C contrôlée");
+        CheckUndergroundFloor(Canvas,ArenaScale);
         BattleReplayChecks.Verify();
         BattleMotionTiming.Verify();
         BattleArtSeal.Verify(Tex);

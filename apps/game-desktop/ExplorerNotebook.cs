@@ -21,6 +21,7 @@ internal sealed partial class ExplorerNotebook : Control
     readonly Func<Entry[]> entries;
     readonly Action inventoryChanged;
     readonly Func<bool> artsUnlocked;
+    readonly Func<NativePrologueInventory> inventory;
     readonly Action? toggleVeil;
     readonly Func<bool>? veilActive;
     Button? useHerbButton;
@@ -37,11 +38,12 @@ internal sealed partial class ExplorerNotebook : Control
     static readonly Color Light = new("#fff1dc");
     internal bool IsOpen => Visible;
 
-    internal static Entry[] Party(string givenName, int phase)
+    internal static Entry[] Party(string givenName, int phase, NativePrologueInventory? sourceInventory=null)
     {
+        var sessionInventory=sourceInventory??NativeProfile.Inventory;
         var result = new List<Entry> {
             new("porteur", PalaceHeroNames.Display("character.player.self", givenName), PlayerCharacterStatBlock.CreateDefaultPorteur(),
-                NativeProfile.Inventory.Vitality,NativeProfile.Inventory.Mana),
+                sessionInventory.Vitality,sessionInventory.Mana),
         };
         // A prologue recruitment only reveals the reference sheet; it does not
         // grant Hall equipment, skills, rewards, or permanent companions.
@@ -54,14 +56,15 @@ internal sealed partial class ExplorerNotebook : Control
                 var s = definition.Stats;
                 result.Add(new(key, PalaceHeroNames.Display($"character.{key}", definition.Name),
                     PlayerCharacterStatBlock.Create(s.MaxVitality, s.AttackPower, s.Defense, s.StartingGuard,
-                        s.Speed, s.Initiative, s.Focus, s.Mana, s.Charge, s.MagicAttack, s.MagicDefense),NativeProfile.Inventory.VitalityFor(key),NativeProfile.Inventory.ManaFor(key)));
+                        s.Speed, s.Initiative, s.Focus, s.Mana, s.Charge, s.MagicAttack, s.MagicDefense),sessionInventory.VitalityFor(key),sessionInventory.ManaFor(key)));
             }
         }
         return result.ToArray();
     }
 
-    internal ExplorerNotebook(Button launcher, Func<Entry[]> entries, Action inventoryChanged, Func<bool>? artsUnlocked=null, Action? toggleVeil=null, Func<bool>? veilActive=null)
+    internal ExplorerNotebook(Button launcher, Func<Entry[]> entries, Action inventoryChanged, Func<bool>? artsUnlocked=null, Action? toggleVeil=null, Func<bool>? veilActive=null, Func<NativePrologueInventory>? inventory=null)
     {
+        this.inventory=inventory??(()=>NativeProfile.Inventory);
         this.launcher = launcher;
         this.entries = entries;
         this.inventoryChanged=inventoryChanged;
@@ -362,10 +365,10 @@ internal sealed partial class ExplorerNotebook : Control
                     var target=ally.Key;
                     var heal=Styled($"{ally.Name.Split(' ')[0]} · {ally.Vitality}/{ally.Stats.MaxVitality} PV",Vector2.Zero,new(275,42),18);
                     heal.Name="Soothe-"+target;heal.TooltipText="Apaiser cet allié : restaure 10 PV pour 7 PM.";
-                    heal.Disabled=!NativeProfile.Inventory.CanSoothe(target);
+                    heal.Disabled=!inventory().CanSoothe(target);
                     heal.Pressed+=()=>{
                         if(closing)return;
-                        int amount=NativeProfile.Inventory.Soothe(target);
+                        int amount=inventory().Soothe(target);
                         if(amount>0){inventoryChanged();current=entries();Render();}
                     };
                     healTargets.AddChild(heal);
@@ -417,7 +420,7 @@ internal sealed partial class ExplorerNotebook : Control
     void RenderCompanionNotes(Entry hero)
     {
         Write(details,"Notes personnelles",Vector2.Zero,Vector2.Zero,32,Gold).AddThemeFontOverride("font",headings);
-        var notes=NativeCompanionNotes.Read(hero.Key,NativeProfile.Inventory);
+        var notes=NativeCompanionNotes.Read(hero.Key,inventory());
         if(notes.Length==0)
         {
             Write(details,"Aucune note personnelle consignée pour le moment.",Vector2.Zero,new(560,70),25,Light);
@@ -451,7 +454,7 @@ internal sealed partial class ExplorerNotebook : Control
         for(int i=0;i<current.Length;i++)
         {
             if(selected!=i)((Button)roster.GetChild(i)).EmitSignal(Button.SignalName.Pressed);
-            var notes=NativeCompanionNotes.Read(current[i].Key,NativeProfile.Inventory);
+            var notes=NativeCompanionNotes.Read(current[i].Key,inventory());
             var labels=details.FindChildren("*","Label",true,false).OfType<Label>().Select(l=>l.Text).ToArray();
             int expected=learned ? current[i].Key switch {"porteur"=>3,"mane"=>2,_=>0}:0;
             if(notes.Length!=expected||notes.Any(n=>!labels.Contains(n.Text))||
@@ -463,7 +466,7 @@ internal sealed partial class ExplorerNotebook : Control
 
     void RenderDiscoveries()
     {
-        var discoveries=NativeDiscoveries.Read(NativeProfile.Inventory);
+        var discoveries=NativeDiscoveries.Read(inventory());
         var selectedEntry=discoveries.FirstOrDefault(e=>e.Key==selectedDiscovery)??discoveries.FirstOrDefault();
         var softerInk=new Color("#745343");
         var pageGold=new Color("#d7ad73");
@@ -552,7 +555,7 @@ internal sealed partial class ExplorerNotebook : Control
 
     void RenderInventory()
     {
-        var bag=NativeProfile.Inventory;
+        var bag=inventory();
         Write(details,"Inventaire",Vector2.Zero,Vector2.Zero,46,Light).AddThemeFontOverride("font",headings);
         Write(details,$"Porteur : {bag.Vitality}/{bag.MaxVitality} PV",Vector2.Zero,Vector2.Zero,25,Gold);
         var groups=bag.Items.GroupBy(i=>i.DefinitionKey).OrderBy(g=>g.First().DisplayName).ToArray();
@@ -644,7 +647,7 @@ internal sealed partial class ExplorerNotebook : Control
         Open();Turn(3);
         var button=details.FindChild("UseGreenStone",true,false) as Button;
         if(!IsOpen||button==null||button.Disabled)throw new InvalidOperationException("Pierre verte indisponible dans le Carnet.");
-        var bag=NativeProfile.Inventory;int count=bag.Count(EngravedStones.GreenKey);
+        var bag=inventory();int count=bag.Count(EngravedStones.GreenKey);
         var before=entries().ToDictionary(e=>e.Key,e=>e.Vitality);
         button.EmitSignal(Button.SignalName.Pressed);
         if(bag.Count(EngravedStones.GreenKey)!=count-1||entries().Any(e=>e.Vitality!=Math.Min(e.Stats.MaxVitality,before[e.Key]+15)))
@@ -659,10 +662,10 @@ internal sealed partial class ExplorerNotebook : Control
         ((Button)roster.GetChild(caster)).EmitSignal(Button.SignalName.Pressed);
         var target=details.FindChild("Soothe-porteur",true,false) as Button;
         var full=details.FindChild("Soothe-mina",true,false) as Button;
-        int before=NativeProfile.Inventory.Vitality, mana=NativeProfile.Inventory.ManaFor("mane");
+        int before=inventory().Vitality, mana=inventory().ManaFor("mane");
         if(target==null||target.Disabled||full==null||!full.Disabled)throw new InvalidOperationException("Cibles d’Apaisement incorrectes.");
         target.EmitSignal(Button.SignalName.Pressed);
-        if(NativeProfile.Inventory.Vitality!=before+10||NativeProfile.Inventory.ManaFor("mane")!=mana-7)
+        if(inventory().Vitality!=before+10||inventory().ManaFor("mane")!=mana-7)
             throw new InvalidOperationException("La vraie commande du carnet doit soigner 10 PV pour 7 PM.");
         motion?.Kill();FinishClose();
     }
@@ -670,7 +673,7 @@ internal sealed partial class ExplorerNotebook : Control
     internal void VerifyInventory(int herbs,int trinkets)
     {
         Open();Turn(3);
-        var currentBag=NativeProfile.Inventory;
+        var currentBag=inventory();
         string[] labels=details.FindChildren("*","Label",true,false).OfType<Label>().Select(l=>l.Text).ToArray();
         if(!IsOpen||page!=3||!labels.Any(t=>t==$"Herbe médicinale ×{herbs}")||!labels.Any(t=>t==$"Babiole du camp ×{trinkets}")||
             !labels.Contains("Commune · Restaure 20 PV")||!labels.Contains("Commune · Aucun effet")||labels.Any(t=>t.Contains("Prix",StringComparison.OrdinalIgnoreCase))||
@@ -714,7 +717,7 @@ internal sealed partial class ExplorerNotebook : Control
         if(page!=TalentsPage||!details.GetChildren().OfType<Label>().Any(l=>l.Text=="Talents"))
             throw new InvalidOperationException("Carnet : page Talents absente.");
         var artsTab=(Button)chapters.GetChild(ArtsPage);
-        if(!artsTab.Disabled||NativeProfile.ArtsIntroduced||
+        if(!artsTab.Disabled||artsUnlocked()||
            current.Any(e=>!CharacterArts.IsEligible(e.Key)||CharacterArts.For(e.Key).Count!=1))
             throw new InvalidOperationException("Carnet : Arts personnels attribués et verrouillés avant leur introduction.");
         artsTab.EmitSignal(Button.SignalName.Pressed);

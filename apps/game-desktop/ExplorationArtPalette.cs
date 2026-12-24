@@ -13,6 +13,7 @@ internal sealed partial class ExplorationArtPalette : Control
     readonly Func<Vector2,bool> canStand;
     readonly Node2D world;
     readonly bool reduced;
+    readonly Func<NativePrologueInventory> inventory;
     readonly Control panel;
     readonly VBoxContainer rows;
     readonly List<Button> options=[];
@@ -38,8 +39,9 @@ internal sealed partial class ExplorationArtPalette : Control
     internal bool Contains(Vector2 centre,Vector2 target)=>ExplorationVeil.Contains(centre,target);
 
     internal ExplorationArtPalette(Node scene,Node2D world,Node host,Func<bool> free,Func<ExplorerNotebook.Entry[]> party,
-        ExplorationVeil veil,Action save,Action stop,Func<Vector2,bool> canStand,int groundZ,int tintLayer,bool reduced)
+        ExplorationVeil veil,Action save,Action stop,Func<Vector2,bool> canStand,int groundZ,int tintLayer,bool reduced,Func<NativePrologueInventory>? inventory=null)
     {
+        this.inventory=inventory??(()=>NativeProfile.Inventory);
         this.world=world;this.free=free;this.party=party;this.veil=veil;this.save=save;this.stop=stop;this.canStand=canStand;this.reduced=reduced;
         Name="PaletteRapideArts";Size=scene.GetViewport().GetVisibleRect().Size;ZIndex=65;MouseFilter=MouseFilterEnum.Ignore;
         host.AddChild(this);
@@ -69,11 +71,11 @@ internal sealed partial class ExplorationArtPalette : Control
         if(!free()||opened||owner==null)return;
         var art=CharacterArts.For(owner).Single();
         var box=new Rect2(22,110,480,52);NativeUi.DrawPanel(this,box);
-        DrawString(ThemeDB.FallbackFont,new Vector2(40,143),$"{art.Name} · {NativeProfile.Inventory.ManaFor(owner)} PM  ·  R / Échap : annuler",HorizontalAlignment.Left,450,20,NativeUi.Gold);
+        DrawString(ThemeDB.FallbackFont,new Vector2(40,143),$"{art.Name} · {inventory().ManaFor(owner)} PM  ·  R / Échap : annuler",HorizontalAlignment.Left,450,20,NativeUi.Gold);
     }
     internal void TogglePalette()
     {
-        if(!free()||!NativeProfile.ArtsIntroduced)return;
+        if(!free()||!veil.Unlocked)return;
         if(opened){ClosePalette();return;}
         if(castTime>0)return;
         owner=null;choosingHeal=false;OpenList();
@@ -94,14 +96,14 @@ internal sealed partial class ExplorationArtPalette : Control
     }
     internal bool SelectOwner(string key)
     {
-        if(!free()||!NativeProfile.ArtsIntroduced||!party().Any(e=>e.Key==key))return false;
+        if(!free()||!veil.Unlocked||!party().Any(e=>e.Key==key))return false;
         var art=CharacterArts.For(key).SingleOrDefault();if(art==null)return false;
         if(key=="porteur")
         {
             if(!veil.Toggle())return false;
             owner=null;choosingHeal=false;opened=false;MouseFilter=MouseFilterEnum.Ignore;panel.Hide();save();QueueRedraw();return true;
         }
-        if(NativeProfile.Inventory.ManaFor(key)<art.ExplorationManaCost)return false;
+        if(inventory().ManaFor(key)<art.ExplorationManaCost)return false;
         if(veil.Active){veil.Toggle();save();}
         owner=key;
         if(key=="mane"){choosingHeal=true;OpenList();}
@@ -120,8 +122,8 @@ internal sealed partial class ExplorationArtPalette : Control
             if(choosingHeal)
             {
                 text=$"{member.Name}   ·   {member.Vitality}/{member.Stats.MaxVitality} PV";
-                disabled=!NativeProfile.Inventory.CanSoothe(key);
-                action=()=>{if(NativeProfile.Inventory.Soothe(key)>0){save();opened=false;choosingHeal=false;MouseFilter=MouseFilterEnum.Ignore;panel.Hide();castTime=1.05f;GetViewport().GuiGetFocusOwner()?.ReleaseFocus();}};
+                disabled=!inventory().CanSoothe(key);
+                action=()=>{if(inventory().Soothe(key)>0){save();opened=false;choosingHeal=false;MouseFilter=MouseFilterEnum.Ignore;panel.Hide();castTime=1.05f;GetViewport().GuiGetFocusOwner()?.ReleaseFocus();}};
             }
             else
             {
@@ -141,7 +143,7 @@ internal sealed partial class ExplorationArtPalette : Control
     public override void _Input(InputEvent e){if(opened||castTime>0)HandleInput(e);}
     internal bool HandleInput(InputEvent e)
     {
-        if(!free()||!NativeProfile.ArtsIntroduced)return false;
+        if(!free()||!veil.Unlocked)return false;
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
             if(k.Keycode==Key.R){TogglePalette();GetViewport().SetInputAsHandled();return true;}

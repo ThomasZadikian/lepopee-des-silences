@@ -1,0 +1,324 @@
+using Godot;
+using System.Text.Json;
+
+/// <summary>Isolated presentation of the next Temple room. It never writes or replaces a campaign save.</summary>
+public partial class TempleFolie : Node2D
+{
+    [Signal] public delegate void ThresholdRequestedEventHandler(string side);
+
+    const float Speed=185;
+    const float ArrivalDuration=4.2f;
+    static readonly int[] Rows=[0,1,2,4,3];
+    readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    readonly NativePrologueInventory inventory=new();
+    readonly Queue<Vector2> path=new();
+    TempleAtriumScenery scenery=null!;
+    Node2D world=null!;
+    Sprite2D hero=null!,veilGround=null!;
+    TempleFolieLights lights=null!;
+    PointLight2D Lantern=>lights.Lantern;
+    ColorRect voile=null!,fade=null!;
+    ShaderMaterial voileMaterial=null!,groundMaterial=null!;
+    ExplorationVeil veil=null!;
+    ExplorationArtPalette arts=null!;
+    ExplorerNotebook notebook=null!;
+    NativeConversationOverlay menu=null!;
+    Control hud=null!;
+    Button notebookButton=null!,artsButton=null!,menuButton=null!;
+    Vector2 extent,foot,entrance,exit,viewport,cameraFocus,arrivalMark;
+    float steps,elapsed,arrivalClock,cameraZoom=1;
+    int row;
+    bool flip,arriving,overviewCapture;
+    string? capture;
+
+    public override void _Ready()
+    {
+        try
+        {
+            using var doc=JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/temple/folie.json"));
+            var data=doc.RootElement;
+            extent=new(data.GetProperty("width").GetSingle(),data.GetProperty("height").GetSingle());
+            viewport=GetViewportRect().Size;
+            entrance=Point(data.GetProperty("entrance"));exit=Point(data.GetProperty("exit"));
+            if(entrance.X>=extent.X*.5f||entrance.Y>=extent.Y*.5f)
+                throw new InvalidDataException("L’escalier d’arrivée doit être au nord-ouest.");
+            arrivalMark=Point(data.GetProperty("arrival").GetProperty("marks")[0]);
+            foot=entrance;cameraFocus=extent*.5f;
+            var args=OS.GetCmdlineUserArgs();
+            inventory.IntroduceArtsFromStory(); // Preview state only: the previous room provides the lesson.
+            veil=new(()=>inventory.ArtsIntroduced,()=>inventory);
+            world=new Node2D{Name="ChambrePeinte"};AddChild(world);
+            scenery=new(world,data,extent,reduced,["luminaires"]);
+            BuildOcclusions(data);
+            lights=new(world,scenery,data,extent,reduced);
+            hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{
+                Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
+            ExplorationCharsets.Configure(hero);world.AddChild(hero);
+            BuildUi();
+            Face(exit-entrance);
+            Layout(0,0);
+            if(args.Contains("--folie-smoke")){Verify();GetTree().Quit();return;}
+            int overview=Array.IndexOf(args,"--folie-capture"), cinema=Array.IndexOf(args,"--folie-arrival-capture");
+            if(overview>=0){overviewCapture=true;CallDeferred(nameof(ExportCapture),args.ElementAtOrDefault(overview+1)??"user://folie.png");return;}
+            if(cinema>=0||args.Contains("--folie-arrival-preview")||args.Contains("--folie"))
+            {
+                capture=cinema<0?null:args.ElementAtOrDefault(cinema+1)??"user://folie-arrival.png";
+                StartArrival();
+            }
+        }
+        catch(Exception ex){GD.PushError("Folie : "+ex);GetTree().Quit(1);}
+    }
+
+    static Vector2 Point(JsonElement data)=>new(data[0].GetSingle(),data[1].GetSingle());
+    bool CanExplore=>!arriving&&!notebook.IsOpen&&!menu.Visible;
+    ExplorerNotebook.Entry[] Party()=>ExplorerNotebook.Party("Porteur",4,inventory);
+
+    void BuildOcclusions(JsonElement data)
+    {
+        if(data.TryGetProperty("occlusions",out var masks))
+        foreach(var mask in masks.EnumerateArray())
+        {
+            var id=mask.GetProperty("role").GetString()!;
+            var shape=mask.GetProperty("polygon").EnumerateArray().Select(p=>Point(p)*extent).ToArray();
+            if(shape.Length<3)throw new InvalidDataException("Masque de profondeur incomplet : "+id);
+            world.AddChild(new Polygon2D{Name=id,Polygon=shape,Texture=scenery.Plate,
+                UV=shape.Select(p=>p/extent*scenery.Plate.GetSize()).ToArray(),
+                ZIndex=TempleAtriumScenery.Depth(mask.GetProperty("depth").GetSingle()*extent.Y)+2,
+                TextureFilter=CanvasItem.TextureFilterEnum.Linear});
+        }
+    }
+
+    void BuildUi()
+    {
+        var lay=new CanvasLayer{Layer=2};AddChild(lay);
+        hud=new Control{Size=viewport,MouseFilter=Control.MouseFilterEnum.Ignore};lay.AddChild(hud);
+        hud.Draw+=()=>{
+            if(!CanExplore)return;
+            NativeUi.DrawExplorationTitle(hud,"Chambre de la Folie");
+            if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
+        };
+        notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
+        artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
+        menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
+        hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
+        notebook=new ExplorerNotebook(notebookButton,Party,()=>{},()=>inventory.ArtsIntroduced,()=>veil.Toggle(),()=>veil.Active,()=>inventory);
+        hud.AddChild(notebook);
+        menu=new NativeConversationOverlay(viewport);hud.AddChild(menu);menu.Hide();
+        menu.AddChoice("Reprendre",()=>menu.Hide());
+        menu.AddChoice("Retour au titre",()=>GetTree().ChangeSceneToFile(NativeProfile.MenuScene));
+        var veilLayer=new CanvasLayer{Layer=1};AddChild(veilLayer);
+        voileMaterial=ExplorationVeilMaterials.Overlay();
+        voile=new ColorRect{Material=voileMaterial,MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false};
+        veilLayer.AddChild(voile);voile.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        voileMaterial.SetShaderParameter("revealed",Enumerable.Repeat(new Vector2(-10,-10),5).ToArray());
+        var white=Image.CreateEmpty(2,2,false,Image.Format.Rgba8);white.Fill(Colors.White);
+        groundMaterial=ExplorationVeilMaterials.Ground();
+        veilGround=new Sprite2D{Name="SolVoile",Texture=ImageTexture.CreateFromImage(white),Centered=false,
+            Scale=ExplorationVeil.GroundRadius*1.12f,Material=groundMaterial,ZIndex=-1998,Visible=false};
+        world.AddChild(veilGround);
+        arts=new ExplorationArtPalette(this,world,hud,()=>CanExplore,Party,veil,()=>{},path.Clear,p=>scenery.Grid.Can(p),-1997,1,reduced,()=>inventory);
+        var fadeLayer=new CanvasLayer{Layer=25};AddChild(fadeLayer);
+        fade=new ColorRect{Color=Colors.Black,MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false};
+        fadeLayer.AddChild(fade);fade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
+    }
+
+    void OpenMenu()
+    {
+        if(!CanExplore)return;
+        path.Clear();arts.CancelContext();
+        menu.Present("Menu","Poursuivre la prévisualisation ou revenir à l’écran titre.", "",null,true);
+        menu.Show();
+    }
+    void StartArrival()
+    {
+        path.Clear();
+        var route=scenery.Grid.Path(entrance,arrivalMark);
+        if(route.Length==0)throw new InvalidDataException("Le trajet d’arrivée dans l’escalier nord-ouest est bloqué.");
+        foreach(var cell in route)path.Enqueue(cell);
+        foot=entrance;arrivalClock=0;arriving=true;fade.Show();Layout(0,0);
+    }
+    void FinishArrival(){path.Clear();arriving=false;fade.Hide();Layout(0,0);}
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if(arriving)
+        {
+            if(e is InputEventKey{Pressed:true,Echo:false} k&&k.Keycode is Key.Escape or Key.Enter or Key.Space)FinishArrival();
+            return;
+        }
+        if(menu.Visible)
+        {
+            if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape})menu.Hide();
+            return;
+        }
+        if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
+        if(e is InputEventKey{Pressed:true,Echo:false} key)
+        {
+            if(key.Keycode==Key.Escape)OpenMenu();
+            if(key.Keycode==Key.E&&!arts.BlocksMovement)
+            {
+                // Integration hook only; no preview scene automatically changes the traversal.
+                if(foot.DistanceTo(entrance)<72)EmitSignal(SignalName.ThresholdRequested,"entrance");
+                else if(foot.DistanceTo(exit)<72)EmitSignal(SignalName.ThresholdRequested,"exit");
+            }
+        }
+        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
+            Go(world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position);
+    }
+
+    void Go(Vector2 at)
+    {
+        if(!CanExplore||arts.BlocksMovement||!scenery.Grid.Can(at))return;
+        var route=scenery.Grid.Path(foot,at);
+        if(route.Length==0)return;
+        path.Clear();foreach(var cell in route)path.Enqueue(cell);
+    }
+    public override void _Process(double delta)
+    {
+        if(scenery==null)return;
+        Tick((float)Math.Min(delta,.06),true);
+    }
+    void Tick(float dt,bool controls)
+    {
+        elapsed+=dt;
+        if(arriving)
+        {
+            arrivalClock+=dt;
+            var old=foot;
+            if(arrivalClock>=(reduced?.35f:2.7f))FollowPath(dt);
+            var arrivalMotion=foot-old;float arrivingDistance=arrivalMotion.Length();
+            if(arrivingDistance>.01f){steps+=arrivingDistance;Face(arrivalMotion);}
+            Layout(arrivingDistance,dt);
+            if(capture!=null&&arrivalClock>=(reduced?.5f:1.04f))
+            {string filename=capture;capture=null;CallDeferred(nameof(ExportCapture),filename);}
+            if(arrivalClock>=(reduced?.65f:ArrivalDuration)&&path.Count==0)FinishArrival();
+            return;
+        }
+        var previous=foot;
+        if(CanExplore&&!arts.BlocksMovement)
+        {
+            if(veil.Active)veil.Advance(dt);
+            var keys=controls?new Vector2(
+                (Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0),
+                (Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)):Vector2.Zero;
+            if(keys!=Vector2.Zero)
+            {
+                path.Clear();var move=keys.Normalized()*Speed*dt;
+                foreach(var axis in new[]{new Vector2(move.X,0),new Vector2(0,move.Y)})
+                    if(scenery.Grid.Can(foot+axis))foot+=axis;
+            }
+            else FollowPath(dt);
+        }
+        var motion=foot-previous;float moved=motion.Length();
+        if(moved>.01f){steps+=moved;Face(motion);}
+        Layout(moved,dt);
+    }
+    void FollowPath(float dt)
+    {
+        float remaining=Speed*dt;
+        while(remaining>0&&path.TryPeek(out var point))
+        {
+            float d=foot.DistanceTo(point);
+            if(d<=remaining){foot=point;path.Dequeue();remaining-=d;}
+            else{foot=foot.MoveToward(point,remaining);remaining=0;}
+        }
+    }
+    void Face(Vector2 motion)
+    {
+        if(motion.LengthSquared()<.01f)return;
+        row=Rows[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(motion.X),motion.Y)*4/Mathf.Pi)];flip=motion.X<0;
+    }
+    void Layout(float moved,float dt)
+    {
+        viewport=GetViewportRect().Size;
+        float fit=Math.Min(viewport.X/extent.X,viewport.Y/extent.Y);
+        var focus=extent*.5f;float zoom=1;
+        if(arriving&&!reduced)
+        {
+            float pan=Mathf.SmoothStep(0,1,(arrivalClock-.60f)/2.55f);
+            focus=(entrance-new Vector2(0,76)).Lerp(extent*.5f,pan);
+            zoom=Mathf.Lerp(1.46f,1,Mathf.SmoothStep(0,1,(arrivalClock-.85f)/2.6f));
+            cameraFocus=focus;cameraZoom=zoom;
+        }
+        else if(!reduced&&!overviewCapture)
+        {
+            float ease=1-Mathf.Exp(-3.8f*dt);
+            cameraFocus=cameraFocus.Lerp((extent*.5f).Lerp(foot,.65f),ease);
+            cameraZoom=Mathf.Lerp(cameraZoom,1.10f,ease);
+            focus=cameraFocus;zoom=cameraZoom;
+        }
+        world.Scale=Vector2.One*(fit*zoom);
+        var min=viewport-extent*world.Scale;var want=viewport*.5f-focus*world.Scale;
+        world.Position=new(min.X>0?min.X*.5f:Mathf.Clamp(want.X,min.X,0),min.Y>0?min.Y*.5f:Mathf.Clamp(want.Y,min.Y,0));
+        ExplorationCharsets.Place(hero,foot,TempleScene.HeroCellSize,row,ExplorationCharsets.Frame(steps,moved>.01f),flip);
+        hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
+        lights.Update(foot,TempleScene.HeroCellSize/128,flip,dt);
+        scenery.Update(foot,dt,zoom-1,flip,cameraFocus:arriving?focus:foot);
+        if(arriving)fade.Modulate=new Color(1,1,1,1-Mathf.SmoothStep(0,reduced?.55f:.58f,arrivalClock));
+        bool ritual=CanExplore&&veil.Active&&!arts.IsOpen;
+        voile.Visible=veilGround.Visible=ritual;
+        if(ritual)
+        {
+            var radius=ExplorationVeil.GroundRadius*1.12f;
+            veilGround.Position=foot-radius;
+            float pulse=reduced?.75f:.75f+.12f*Mathf.Sin(elapsed*3.2f);
+            groundMaterial.SetShaderParameter("pulse",pulse);
+            voileMaterial.SetShaderParameter("pulse",pulse);
+            voileMaterial.SetShaderParameter("foot",(world.Transform*foot)/viewport);
+            voileMaterial.SetShaderParameter("radius",ExplorationVeil.GroundRadius*world.Scale.X/viewport);
+        }
+        arts.Layout(foot,hero,dt,[]);
+        lights.UpdateCompanions(world,arts.Caster.Visible?[(arts.CasterFoot,arts.Caster.Scale.X)]:[]);
+        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!arriving&&!menu.Visible;
+        hud.QueueRedraw();
+    }
+
+    void Verify()
+    {
+        void Require(bool good,string message){if(!good)throw new InvalidOperationException(message);}
+        var native=NativeProfile.Inventory;var saved=native.Export();
+        PrologueVisualChecks.VerifyLive(this,"folie",hero);
+        Require(scenery.LayerCount==16&&scenery.Pieces.Any(p=>p.Drift!=0),"Seize couches rendues et au moins un plan parallaxe requis.");
+        Require(scenery.Grid.Can(entrance)&&scenery.Grid.Can(exit)&&scenery.Grid.Path(entrance,exit).Length>1,"Seuils praticables et reliés requis.");
+        Require(lights.Motes.Count is >=4 and <=7&&lights.Motes.All(p=>p.Light.ShadowEnabled&&p.Light.Texture!=null)
+            &&world.GetChildren().OfType<PointLight2D>().Count()==lights.Motes.Count+1&&
+            !scenery.Pieces.Any(p=>p.Group=="luminaires"),"Les particules et la lanterne doivent être les seules lumières.");
+        var positions=lights.Motes.Select(m=>m.Light.Position).ToArray();
+        var drift=scenery.Pieces.First(p=>p.Drift!=0);
+        var original=drift.Sprite.Position;
+        StartArrival();var initialCamera=world.Position;var start=foot;
+        Go(exit);
+        for(int i=0;i<(reduced?6:52);i++)Tick(.05f,false);
+        Require(lights.Motes.Select(m=>m.Light.Position).Zip(positions).All(pair=>reduced?pair.First==pair.Second:pair.First.DistanceTo(pair.Second)>.1f)
+            &&lights.Motes.All(m=>m.Light.Position==m.Core.Position&&m.Light.Position==m.Halo.Position),
+            "Les particules lumineuses doivent évoluer indépendamment de la caméra (ou rester stables en mouvement réduit).");
+        Require(foot==start,"La caméra d’arrivée ne doit pas déplacer le Porteur.");
+        if(!reduced)
+            Require(initialCamera.DistanceTo(world.Position)>.1f&&original.DistanceTo(drift.Sprite.Position)>.1f,
+                "La vraie caméra et le décor doivent répondre séparément à l’arrivée.");
+        for(int i=0;i<200&&arriving;i++){Tick(.05f,false);Require(scenery.Grid.Can(foot),"Présentation hors escalier praticable.");}
+        Require(!arriving&&foot.DistanceTo(arrivalMark)<24,"Le Porteur doit descendre le vrai escalier.");
+        var before=Lantern.Position;var followStart=world.Position;
+        Go(exit);
+        for(int i=0;i<700&&path.Count>0;i++){Tick(.05f,false);Require(scenery.Grid.Can(foot),"Sortie du masque.");}
+        Require(foot.DistanceTo(exit)<24&&Lantern.Position.DistanceTo(before)>75&&Lantern.ShadowEnabled
+            &&Lantern.Position.DistanceTo(foot)<65,"Le trajet et la lumière mobile doivent suivre le Porteur.");
+        Require(reduced||followStart.DistanceTo(world.Position)>1,"La caméra de marche doit suivre le Porteur.");
+        Go(entrance);
+        for(int i=0;i<700&&path.Count>0;i++)Tick(.05f,false);
+        Require(foot.DistanceTo(entrance)<24,"Le chemin de retour doit être libre.");
+        int mana=inventory.Mana;
+        Require(arts.SelectOwner("porteur")&&veil.Active&&inventory.Mana==mana-1,"La palette doit agir sur la prévisualisation.");
+        Require(ReferenceEquals(native,NativeProfile.Inventory)&&NativePrologueInventory.Equivalent(saved,native.Export()),
+            "La prévisualisation ne doit pas modifier l’inventaire réel.");
+        GD.Print($"TEMPLE_FOLIE_OK : {scenery.LayerCount} couches, {scenery.WalkableCells} cellules, arrivée NO, aller/retour, particules bleues, lanterne, ombre mobile, Arts isolés.");
+    }
+    async void ExportCapture(string destination)
+    {
+        await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        var status=GetViewport().GetTexture().GetImage().SavePng(destination);
+        GD.Print("Folie capture : "+status);GetTree().Quit(status==Error.Ok?0:1);
+    }
+}

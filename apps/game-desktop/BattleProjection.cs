@@ -6,6 +6,8 @@ using Unit = Leds.GameEngine.Application.Combats.Dtos.TacticalCombatantRuntimeDt
 // Preserve ground coordinates independently of the size of the HUD.
 internal static class BattleProjection
 {
+    internal enum FloorProfile { Historical, PrologueUnderground }
+
     internal record Seat(Guid Id, bool Ally, string Figure, int Rank, int Slot, bool Dead, bool Boss);
     internal record Frame(Vector2 Foot, Rect2 Bounds);
     internal static Seat From(Unit u, bool ally)
@@ -135,7 +137,8 @@ internal static class BattleProjection
         var p = Math.Min(Math.Abs(a), 6) + Math.Max(0, Math.Abs(a) - 6) * .7;
         return (Math.CopySign(p > 8.5 ? 8.5 - .65 * (Math.Exp(-(p - 8.5) / .65) - 1) : p, a), z);
     }
-    internal static Dictionary<Guid, Frame> Project(Seat[] all, Vector2 size, float stageScale=1)
+    internal static Dictionary<Guid, Frame> Project(Seat[] all, Vector2 size, float stageScale=1,
+        FloorProfile floor=FloorProfile.Historical)
     {
         bool wide = all.Count(s => !s.Ally) >= 3 && all.Any(s => s.Boss);
         double y = wide ? 18.3 : 14.8, z = wide ? 27 : 25, d = Math.Sqrt(y * y + z * z), sin = y / d, cos = z / d;
@@ -184,6 +187,21 @@ internal static class BattleProjection
                 frames[id]=new(foot,new Rect2(foot+(f.Bounds.Position-f.Foot)*figure,f.Bounds.Size*figure));
             }
         }
+        if (floor == FloorProfile.PrologueUnderground)
+            foreach (var id in frames.Keys.ToArray())
+                frames[id] = OnUndergroundSlab(frames[id], size);
         return frames;
+    }
+
+    private static Frame OnUndergroundSlab(Frame frame, Vector2 size)
+    {
+        // The painting is fitted 1:1 to the logical canvas. Its pilasters, rubble
+        // and rear stair occupy the old high anchors. Remap the depth band into
+        // the foreground slab and leave their visible bases and the HUD alone.
+        // Translate both bounds and foot without resizing any figure.
+        var foot = new Vector2(
+            size.X * Mathf.Clamp(.5f + .90f * (frame.Foot.X / size.X - .5f), .125f, .875f),
+            size.Y * Mathf.Clamp(.502f + .64f * (frame.Foot.Y / size.Y - .385f), .485f, .739f));
+        return new(foot, new Rect2(frame.Bounds.Position + (foot - frame.Foot), frame.Bounds.Size));
     }
 }

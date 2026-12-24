@@ -257,6 +257,16 @@ public partial class SideBattle
         }
         var c=figureLight.Tint(uv);
         if(replay.Sconces)c*=new Color(.72f,.72f,.72f,1);
+        if(stage==BattleStage.ProloguePreview)
+        {
+            foreach(var pos in UndergroundMotes())
+            {
+                float light=1-Mathf.SmoothStep(25,160,foot.DistanceTo(pos));
+                c=c.Lerp(new Color(.65f,.92f,1.22f,1),light*.48f);
+            }
+            if(UndergroundLantern() is Vector2 lamp)
+                c=c.Lerp(new Color(1.34f,.93f,.57f,1),(1-Mathf.SmoothStep(0,170,foot.DistanceTo(lamp)))*.64f);
+        }
         return c;
     }
     private void Figures()
@@ -461,7 +471,7 @@ public partial class SideBattle
                         var unit=session.View.Enemies.Concat(session.View.Allies).SingleOrDefault(u=>u.Combatant.Id==id);
                         if(unit!=null)
                         {
-                            var placement=BattleProjection.Project([..seats,BattleProjection.From(unit,unit.Combatant.Side=="Player")],Canvas,ArenaScale);
+                            var placement=ProjectFormation([..seats,BattleProjection.From(unit,unit.Combatant.Side=="Player")]);
                             dest=placement.GetValueOrDefault(id);
                         }
                     }
@@ -585,7 +595,7 @@ public partial class SideBattle
         var reference=seats.FirstOrDefault(s=>s.Ally);
         if(reference==null)return null;
         var layout=seats.Select(s=>s.Id==reference.Id?s with {Rank=number,Dead=false}:s).ToArray();
-        var f=BattleProjection.Project(layout,Canvas,ArenaScale)[reference.Id];
+        var f=ProjectFormation(layout)[reference.Id];
         return (f.Foot,f.Bounds.Size.Y);
     }
     private void DrawRankGround()
@@ -637,6 +647,37 @@ public partial class SideBattle
         float radius=8+total*p;
         float a=(1-Mathf.Clamp(p/1.35f,0,1))*.45f;
         for(int i=0;i<4;i++)DrawArc(center,radius+i*7,0,Mathf.Tau,128,new Color(.66f,.91f,.89f,a/(i+1)),3+i*2,true);
+    }
+    private static readonly Vector2[] MoteOrigins=[new(.19f,.43f),new(.39f,.53f),new(.54f,.37f),new(.71f,.55f),new(.83f,.40f),new(.48f,.65f)];
+    private IEnumerable<Vector2> UndergroundMotes()
+    {
+        float t=reduced?0:visualClock;
+        for(int i=0;i<MoteOrigins.Length;i++)
+            yield return MoteOrigins[i]*Canvas+new Vector2(64*Mathf.Sin(t*.29f+i*2.39f),27*Mathf.Cos(t*.41f+i*1.83f));
+    }
+    private Vector2? UndergroundLantern()
+    {
+        var carrier=seats.FirstOrDefault(x=>x.Figure=="porteur"&&life.GetValueOrDefault(x.Id)>0);
+        if(carrier==null||!frames.TryGetValue(carrier.Id,out var f))return null;
+        var plate=BattleCharsets.Destination("porteur",new(f.Bounds.GetCenter().X,f.Bounds.End.Y),f.Bounds.Size.Y);
+        return plate.Position+new Vector2(120,116)*(plate.Size.X/192)+Offset(carrier.Id);
+    }
+    private GradientTexture2D? moteGlow;
+    private void DrawUndergroundLights()
+    {
+        if(stage!=BattleStage.ProloguePreview)return;
+        moteGlow??=new GradientTexture2D{Width=128,Height=128,Fill=GradientTexture2D.FillEnum.Radial,FillFrom=new(.5f,.5f),FillTo=new(1,.5f),
+            Gradient=new Gradient{Colors=[new Color(1,1,1,.9f),new Color(1,1,1,.18f),new Color(1,1,1,0)],Offsets=[0,.28f,1]}};
+        int i=0;
+        foreach(var pos in UndergroundMotes())
+        {
+            float pulse=reduced?.7f:.72f+.19f*Mathf.Sin(visualClock*1.35f+i++);
+            DrawTextureRect(moteGlow,new Rect2(pos-new Vector2(95,65),new Vector2(190,130)),false,new Color(.32f,.62f,.98f,pulse*.27f));
+            DrawTextureRect(moteGlow,new Rect2(pos-Vector2.One*13,Vector2.One*26),false,new Color(.46f,.81f,1,pulse*.92f));
+            DrawCircle(pos,2.4f,new Color(.84f,.97f,1,pulse),true);
+        }
+        if(UndergroundLantern() is Vector2 lamp)
+            DrawTextureRect(moteGlow,new Rect2(lamp-new Vector2(114,83),new Vector2(228,166)),false,new Color(1,.65f,.24f,.32f));
     }
     private GradientTexture2D? veilGlow;
     private void DrawCombatVeil()
@@ -701,6 +742,7 @@ public partial class SideBattle
         if (view == null || smoke) return;
         if(AtlasOpen){DrawEnemyAtlas();return;}
         if (!IsClearing) DrawBattleBackdrop();
+        DrawUndergroundLights();
         DrawRankGround();DrawCombatVeil();DrawArtSeal();
         if(phase=="action"&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
             DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));
