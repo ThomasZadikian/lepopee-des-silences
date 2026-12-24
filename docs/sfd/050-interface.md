@@ -90,7 +90,7 @@ La Clairière, le Camp et le Vestibule forment un parcours réversible par leurs
 
 ### Interface commune du prologue natif
 
-Toute nouvelle carte jouable utilise les composants peints de `NativeUi` : titre « Le Tome des Silences » et nom du lieu en haut à gauche, objectif principal en bas à droite, boutons Carnet/Arts/Menu aux mêmes emplacements, bulles d’interaction et notifications en lavis d’encre aux filets dorés. Aucun cartouche rectangulaire propre à une carte ; pas de bandeau permanent de commandes après le tutoriel. Les états désactivé, survol et focus suivent la même charte. Les cadres de dialogue communs et le Carnet en double page conservent leurs mises en page dédiées. Les laboratoires de rendu Hall/Palier ne sont pas des cartes jouables du scénario.
+Toute nouvelle carte jouable utilise les composants peints de `NativeUi` : titre « Le Tome des Silences » et nom du lieu en haut à gauche, objectif principal en bas à droite, boutons Carnet/Arts/Menu aux mêmes emplacements, bulles d’interaction et notifications en lavis d’encre aux filets dorés. Aucun cartouche rectangulaire propre à une carte ; pas de bandeau permanent de commandes après le tutoriel, ni de bouton global pour rejoindre une sortie. Les passages s’utilisent en approchant physiquement du seuil, ou via les interactions contextuelles existantes. Les états désactivé, survol et focus suivent la même charte. Les cadres de dialogue communs et le Carnet en double page conservent leurs mises en page dédiées. Les laboratoires de rendu Hall/Palier ne sont pas des cartes jouables du scénario.
 
 ## Exploration libre et lavis Nocturne
 

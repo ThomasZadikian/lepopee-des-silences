@@ -37,7 +37,7 @@ public partial class TempleScene : Node2D
     string[] _dialogPages=[];
     int _dialogPage;
     string CurrentDialoguePage=>_dialogPages.Length==0?"":_dialogPages[_dialogPage];
-    Button _slateBubble = null!, _doorBubble = null!, _contextAction = null!, _notebookButton = null!, _artsButton = null!;
+    Button _slateBubble = null!, _doorBubble = null!, _notebookButton = null!, _artsButton = null!;
     ExplorerNotebook _notebook = null!;
     Target _pending, _panel;
     string _sentence = "";
@@ -148,8 +148,6 @@ public partial class TempleScene : Node2D
         _menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,()=>ShowPanel(Target.Pause));
         _menuButton.TooltipText="Ouvrir le menu du prologue (Échap)";
         _gui.AddChild(_menuButton);
-        _contextAction = ButtonAt(_gui, "", new(_viewportSize.X / 2f - 115, _viewportSize.Y - 78), new(230, 52),
-            () => Approach(Target.Door));
         _slateBubble = ButtonAt(_gui, "E · Stèle gravée", Vector2.Zero, new(176, 42), () => Approach(Target.Inscription));
         _campBubble=ButtonAt(_gui,"E · Camp des fouilles",Vector2.Zero,new(224,42),()=>Approach(Target.CampReturn));
         _doorBubble = ButtonAt(_gui, "E · Porte de pierre", Vector2.Zero, new(238, 42), () => Approach(Target.Door));
@@ -297,9 +295,10 @@ public partial class TempleScene : Node2D
     void VerifyDiscoveryLesson(bool resolved)
     {
         Require(_panel==Target.None&&!_dialog.Visible,"une respiration doit séparer la fin du dialogue et le tutoriel");
-        Require(DiscoveryLessonPending&&_notebookButton.Disabled&&_contextAction.Disabled,"le délai garde les commandes verrouillées");
+        Require(DiscoveryLessonPending&&_notebookButton.Disabled&&!_doorBubble.Visible,"le délai garde les commandes verrouillées");
         var lockedPosition=_player;var lockedFollow=_follow;
         WalkTo(_exit);ShowPanel(Target.Pause);_notebookButton.EmitSignal(Button.SignalName.Pressed);
+        _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
         _UnhandledInput(new InputEventKey{Keycode=Key.V,Pressed=true});
         for(int i=0;i<18;i++)Tick(.05f,false);
         Require(_player==lockedPosition&&_follow==lockedFollow&&!_notebook.IsOpen&&_panel==Target.None&&!_dialog.Visible,
@@ -498,8 +497,6 @@ public partial class TempleScene : Node2D
         _doorBubble.Text = "E · Franchir le passage";
         bool showHud=_panel==Target.None;
         _status.Visible=showHud&&!_notebook.IsOpen;_notebookButton.Visible=showHud;_artsButton.Visible=showHud;_menuButton.Visible=showHud;
-        _contextAction.Text = "Franchir le passage";
-        _contextAction.Disabled = !worldFree;_contextAction.Visible=showHud&&!_notebook.IsOpen;
         RefreshConversation();
     }
 
@@ -546,7 +543,11 @@ public partial class TempleScene : Node2D
             "passage ouvert sans lecture préalable de la stèle");
         Require(!_observed,"la stèle n’est pas observée à l’arrivée");
         _notebook.VerifyDiscoveries(false,false);
-        Approach(Target.Door);
+        Require(!_doorBubble.Visible&&_gui.FindChildren("*","Button",true,false).OfType<Button>()
+            .Count(b=>b.Text.Contains("Franchir le passage",StringComparison.Ordinal))==1,
+            "aucun raccourci de passage global, seule la bulle contextuelle subsiste");
+        // Traverser directement le seuil en marchant reste possible.
+        WalkTo(_exit);
         for(int i=0;i<480&&!_arrived;i++)Tick(.05f,false);
         Require(_arrived&&_panel==Target.End&&!_observed&&_player.DistanceTo(_exit)<22,
             "franchissement sans énigme ni lancement du Hall");
@@ -577,11 +578,16 @@ public partial class TempleScene : Node2D
         GD.Print("DISCOVERIES_TUTORIAL_OK : lecture, respiration d’une seconde verrouillée, ouverture guidée, relecture, résolution et sceau.");
         _UnhandledInput(new InputEventKey{Keycode=Key.V,Pressed=true});
         Require(!_follow&&_zoom==1,"aucun zoom manuel dans le Temple");
-        Approach(Target.Door);
+        WalkTo(_threshold);
+        for(int i=0;i<480&&_path.Count>0;i++)Tick(.05f,false);
+        Require(_doorBubble.Visible&&_player.DistanceTo(_threshold)<72&&!_arrived,
+            "la bulle de passage n’apparaît qu’à proximité");
+        _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
         for(int i=0;i<480&&!_arrived;i++)Tick(.05f,false);
         Require(_arrived&&_panel==Target.End&&_status.Objective==NativeProfile.TempleDepthObjective,
             "franchissement après exploration et conservation de l’objectif");
         Require(_heroes.Skip(1).All(h=>!h.Visible),"seul le Porteur en exploration libre");
+        GD.Print("TEMPLE_CONTEXTUAL_PASSAGE_OK : marche libre, interaction E, bulle locale et aucun raccourci permanent.");
         GD.Print("TEMPLE_SMOKE_OK : atrium 16 couches, passage ouvert, stèle facultative, deux cadrages, chemin libre.");
     }
 
