@@ -18,6 +18,20 @@ La conversation de recrutement dans `apps/game-desktop/assets/camp.json` contien
 
 Basile dirige les fouilles mais refuse d’y risquer de nouveau ses hommes. Deux de ses amis sont revenus de la chambre en ayant perdu la raison, avec ces propos : « Il n’a jamais existé » et « Sa voix… Je ne veux plus jamais entendre cette voix ». Le chemin principal descend jusqu’au niveau le plus bas du temple. Les pièces adjacentes sont explorables librement, mais leurs passages ne sont pas dégagés. Le dialogue de 14 répliques dans `camp.json` est validé. Après sa dernière réplique, l’objectif principal devient « Rejoindre la pièce au fond du temple » et persiste dans le vestibule ; les salles plus profondes ne sont pas encore raccordées.
 
-- Les Arts sont propres aux êtres issus du monde du *Pèlerin* et n’existent pas chez les habitants du Palais. Les Arts individuels et les Talents du jeu sont deux catégories distinctes ; aucun Art n’est encore attribué.
+- Les Arts sont propres aux êtres issus du monde du *Pèlerin* et n’existent pas chez les habitants du Palais. Les Arts individuels et les Talents du jeu sont deux catégories distinctes.
 - L’exploration doit reposer sur des énigmes et l’usage des Arts propres à chaque personnage (plusieurs Arts individuels possibles, usages en combat et hors combat). Le moment de leur introduction et le raccourci d’accès rapide restent à définir par Thomas. Jusqu’à là, l’interface Arts est grisée et inaccessible.
-- Règles des Arts (24 décembre, correction ultérieure) : limite initiale d’une invocation par personnage et par combat, partagée entre tous ses Arts ; un même Art non répétable durant ce combat. Chaque lancement en combat consomme du mana. En exploration, utilisations illimitées. En mode ciblage d’un Art, seuls les éléments compatibles reçoivent le halo de sélection doré pulsant ; le reste du décor se désature légèrement. Aucun déblocage ou Art individuel encore autorisé.
+- Règles des Arts (24 décembre, correction ultérieure) : limite initiale d’une invocation par personnage et par combat, partagée entre tous ses Arts ; un même Art non répétable durant ce combat. Chaque lancement en combat consomme du mana. En exploration, utilisations illimitées. En mode ciblage d’un Art, seuls les éléments compatibles reçoivent le halo de sélection doré pulsant ; le reste du décor se désature légèrement. Aucun déblocage scénaristique encore autorisé.
+
+
+### Arts personnels · registre initial
+
+Le 24 décembre, les Arts suivants sont associés aux identités stables des protagonistes. Les descriptions sont celles de l'exploration :
+
+| Personnage | Art | Fonction prévue | Clé d'interaction |
+| --- | --- | --- | --- |
+| Porteur | À travers le voile | La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu. Remplacera la découverte par zoom, sans supprimer le zoom de caméra. | `reveal-hidden` |
+| Hizumi Mastore | Apaisement | Calmer une créature agitée ou une présence hostile (proposition d'exploration intégrée à titre provisoire). | `calm-presence` |
+| Mina Omoncul | Télékinésie | Envoyer sa peluche déplacer des objets très lourds. | `move-heavy-object` |
+| Satyr Omoncul | Érudition | Déchiffrer les langues anciennes, les stèles et les éléments cryptés. | `read-ancient-text` |
+
+Les fiches sont alimentées par `CharacterArts`. Ces clés permettent le futur raccordement de cibles de carte compatibles ; elles n'inventent ni objets d'énigme, ni événements, ni résultat d'interaction. La mise en scène de ciblage (désaturation du décor, halo doré pulsant sur les seules cibles compatibles) a été validée sur une démonstration isolée ; elle doit être raccordée avec les cibles réelles. Le Camp conserve provisoirement sa détection par zoom tant que le déblocage narratif et la transition vers la lanterne ne sont pas définis. Les effets individuels en combat ne sont pas validés : aucune clé de talent de combat, aucun coût ou effet nouveau n'est attribué, et Perce-nuit reste un Talent. La catégorie Arts demeure grisée jusqu'au jalon décidé par l'auteur.

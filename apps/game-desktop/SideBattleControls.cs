@@ -168,7 +168,7 @@ public partial class SideBattle
                         else if (c.DesignationTargets?.Count > 0) Pick(new("counter", id), c.DesignationTargets, null, "Protection");
                         else Submit(new("counter", id));
                     }, LessonLock("counter") ?? (c.Available ? null : c.UnavailableReason ?? "Indisponible"));
-                heading = artsPanel ? (options.Count==0?"Aucun Art appris":"Arts") : (options.Count==0?"Aucun talent actif":"Talents");
+                heading = artsPanel ? (options.Count==0?"Aucun Art utilisable en combat":"Arts") : (options.Count==0?"Aucun talent actif":"Talents");
                 break;
             default:
                 Add("Attaque", Attack, a.BasicAttack?.LegalTargetIds.Count > 0 ? LessonLock(TacticalBasicAttack.Key) : "Hors de portée");

@@ -111,10 +111,28 @@ public partial class SideBattle
             var beforeArts=view.ActiveCombatantId;
             var journalBefore=journal.Count;
             var owner=Active!.Combatant.SourceDefinitionKey;
-            if(!CharacterArts.IsEligible(owner)||CharacterArts.For(owner).Count!=0||
-               CharacterArts.IsEligible("canon.enemy.majordome")||CharacterArts.IsEligible("character.elise")||
-               CharacterArts.For("canon.enemy.majordome").Count!=0)
-               throw new Exception("Le registre des Arts doit rester vide et réservé aux origines validées.");
+            var expectedArts=new (string Owner,string Alias,string Key,string Name,string Action)[]
+            {
+                ("character.player.self","porteur","art.porteur.travers-le-voile","À travers le voile","reveal-hidden"),
+                ("character.mane","mane","art.hizumi.apaisement","Apaisement","calm-presence"),
+                ("character.mina","mina","art.mina.telekinesie","Télékinésie","move-heavy-object"),
+                ("character.thomas","thomas","art.satyr.erudition","Érudition","read-ancient-text")
+            };
+            foreach(var expected in expectedArts)
+            {
+                var artsForOwner=CharacterArts.For(expected.Owner);
+                if(artsForOwner.Count!=1||artsForOwner[0].Key!=expected.Key||
+                    artsForOwner[0].Name!=expected.Name||artsForOwner[0].ExplorationActionKey!=expected.Action||
+                    artsForOwner[0].CombatSkillKey!=null||string.IsNullOrWhiteSpace(artsForOwner[0].ExplorationDescription)||CharacterArts.For(expected.Alias).Single()!=artsForOwner[0]||
+                    CharacterArts.CanUseInExploration(artsForOwner[0],expected.Owner,false)||
+                    !CharacterArts.CanUseInExploration(artsForOwner[0],expected.Owner,true)||
+                    CharacterArts.CanUseInCombat(artsForOwner[0],expected.Owner,true,100,1,[])||
+                    expectedArts.Where(e=>e.Owner!=expected.Owner).Any(e=>CharacterArts.CanUseInExploration(artsForOwner[0],e.Owner,true)))
+                    throw new Exception($"Art personnel incorrect : {expected.Name}. Aucun effet de combat ne doit être raccordé.");
+            }
+            if(!CharacterArts.IsEligible(owner)||CharacterArts.IsEligible("canon.enemy.majordome")||
+               CharacterArts.IsEligible("character.elise")||CharacterArts.For("canon.enemy.majordome").Count!=0)
+               throw new Exception("Les Arts restent réservés aux origines validées.");
             var arts=buttons.Single(b=>b.Text.StartsWith("Arts"));
             if(!arts.Disabled||CharacterArts.CanAccess(owner,NativeProfile.ArtsIntroduced)||
                !CharacterArts.CanAccess(owner,true)||CharacterArts.CanAccess("canon.enemy.majordome",true))
@@ -139,7 +157,7 @@ public partial class SideBattle
                !CharacterArts.CanUseInExploration(artA,owner,true)||
                CharacterArts.CanUseInExploration(artA,owner,false))
                 throw new Exception("Le contrat des Arts doit respecter mana, propriétaire, limite commune, non-répétition et exploration illimitée.");
-            GD.Print("COMBAT_ARTS_CATEGORY_OK : registre vide, origine explicite, Talents distincts, verrou et contrat des usages.");
+            GD.Print("COMBAT_ARTS_CATEGORY_OK : quatre Arts personnels, aucun effet de combat, origine explicite, Talents distincts, verrou et contrat des usages.");
             Reset("talent-interposition"); Drain(); Press("Talents"); Press("Contre-garde");
             if (journal.Count == 0) throw new Exception("Réaction manquante");
             Reset("grand-mannequin"); Drain();

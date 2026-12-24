@@ -2,16 +2,33 @@ namespace Leds.GameEngine.Application.Runs;
 
 /// <summary>An Art is a character-owned faculty of the world of the Pèlerin,
 /// independent of the talent tree or a skill's physical/magical damage category.
-/// The two optional bindings identify a future contextual implementation, not
-/// an action granted by this definition.</summary>
+/// Bindings identify contextual capabilities, not commands automatically granted
+/// by the definition. The exploration map supplies compatible targets and actions,
+/// while combat bindings are deliberately absent until their effects are approved.</summary>
 public sealed record CharacterArtDefinition(string Key,string OwnerDefinitionKey,string Name,
-    string? CombatSkillKey=null,string? ExplorationActionKey=null);
+    string? CombatSkillKey=null,string? ExplorationActionKey=null,string ExplorationDescription="");
 
 public static class CharacterArts
 {
-    // Deliberately empty during the introduction. Membership is not an unlock.
+    // Membership is independent of narrative unlock, party recruitment,
+    // map affordances and combat skill grants. Stable technical owner keys
+    // survive display-name changes.
     private static readonly IReadOnlyList<CharacterArtDefinition> Definitions =
-        Array.AsReadOnly(Array.Empty<CharacterArtDefinition>());
+        Array.AsReadOnly(new CharacterArtDefinition[]
+        {
+            new("art.porteur.travers-le-voile","character.player.self","À travers le voile",
+                ExplorationActionKey:"reveal-hidden",
+                ExplorationDescription:"La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu."),
+            new("art.hizumi.apaisement","character.mane","Apaisement",
+                ExplorationActionKey:"calm-presence",
+                ExplorationDescription:"Apaise une créature agitée ou une présence hostile."),
+            new("art.mina.telekinesie","character.mina","Télékinésie",
+                ExplorationActionKey:"move-heavy-object",
+                ExplorationDescription:"Mina envoie sa peluche déplacer des objets très lourds."),
+            new("art.satyr.erudition","character.thomas","Érudition",
+                ExplorationActionKey:"read-ancient-text",
+                ExplorationDescription:"Déchiffre les langues anciennes, les stèles et les éléments cryptés.")
+        });
 
     public static string CanonicalOwner(string key) => key.ToLowerInvariant() switch
     {

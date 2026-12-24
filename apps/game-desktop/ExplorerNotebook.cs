@@ -310,7 +310,12 @@ internal sealed partial class ExplorerNotebook : Control
             if(arts.Count==0)
                 Write(details,"Aucun Art appris.",Vector2.Zero,new(560,70),27,Light);
             else foreach(var art in arts)
-                Write(details,art.Name,Vector2.Zero,new(560,45),26,Light);
+            {
+                Write(details,art.Name,Vector2.Zero,new(560,44),30,Light);
+                Write(details,art.ExplorationDescription,Vector2.Zero,new(560,80),23,Light);
+                if(art.CombatSkillKey==null)
+                    Write(details,"Usage en combat indisponible.",Vector2.Zero,new(560,34),20,Gold);
+            }
             Write(details,"Les Arts sont propres à chaque personnage. Leurs usages en exploration et au combat sont distincts des talents.",
                 Vector2.Zero,new(560,90),22,Light);
             return;
@@ -437,8 +442,8 @@ internal sealed partial class ExplorerNotebook : Control
             throw new InvalidOperationException("Carnet : page Talents absente.");
         var artsTab=(Button)chapters.GetChild(ArtsPage);
         if(!artsTab.Disabled||NativeProfile.ArtsIntroduced||
-           current.Any(e=>!CharacterArts.IsEligible(e.Key)||CharacterArts.For(e.Key).Count!=0))
-            throw new InvalidOperationException("Carnet : Arts personnels vides et verrouillés avant leur introduction.");
+           current.Any(e=>!CharacterArts.IsEligible(e.Key)||CharacterArts.For(e.Key).Count!=1))
+            throw new InvalidOperationException("Carnet : Arts personnels attribués et verrouillés avant leur introduction.");
         artsTab.EmitSignal(Button.SignalName.Pressed);
         if(page!=TalentsPage)throw new InvalidOperationException("L’onglet Arts a contourné le verrou.");
         motion?.Kill();
@@ -451,7 +456,7 @@ internal sealed partial class ExplorerNotebook : Control
         }
         OpenArts();
         if(IsOpen)throw new InvalidOperationException("Le raccourci direct a contourné le verrou des Arts.");
-        GD.Print("EXPLORATION_ARTS_CATEGORY_OK : Arts personnels vides, Talents distincts, onglet et accès direct verrouillés.");
+        GD.Print("EXPLORATION_ARTS_CATEGORY_OK : Arts personnels attribués, Talents distincts, onglet et accès direct verrouillés.");
 
         GD.Print($"EXPLORER_NOTEBOOK_OK roster={expectedRoster}");
     }
