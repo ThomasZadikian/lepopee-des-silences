@@ -38,7 +38,7 @@ public partial class Camp : Node2D
     sealed record CampSave(int Version,float X,float Y,int Phase,bool Follow,string? GivenName=null);
     CampHud hud=null!;
     ExplorerNotebook notebook=null!;
-    Button notebookButton=null!;
+    Button notebookButton=null!, artsButton=null!;
     static readonly Vector2 WestEntryFromClearing=new(208,864);
     readonly string[] phases=["explore","hizumi","siblings","report","ruins"];
 
@@ -119,6 +119,11 @@ public partial class Camp : Node2D
             ui.AddChild(notebookButton);
             notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),()=>Save(showNotice:false));
             ui.AddChild(notebook);
+            artsButton=new Button {Text="Arts",Position=new(718,22),CustomMinimumSize=new(102,49),
+                TooltipText="Consulter les Arts du groupe"};
+            NativeUi.StyleButton(artsButton);ui.AddChild(artsButton);
+            artsButton.Pressed+=notebook.OpenArts;
+            notebookButton.VisibilityChanged+=()=>artsButton.Visible=notebookButton.Visible;
             var resume=NativeProfile.Resume;
             NativeProfile.Resume=null;
             if(resume is {Scene:"camp"}) Restore(resume.X,resume.Y,resume.Phase,resume.Follow,resume.Name,resume.CampArrival,resume.Bag);
@@ -198,7 +203,7 @@ public partial class Camp : Node2D
             var before=follow;
             _Input(new InputEventKey { Keycode=Key.V, Pressed=true });
             if(follow!=before)throw new InvalidOperationException("Le Carnet doit bloquer les commandes de carte.");
-        });
+        },artsButton);
         var text=Str(data,"briefing");
         var pages=NativeUi.Paginate(text).ToArray();
         if(pages.Length<2||pages.Any(p=>p.Split('\n').Length>3)||
@@ -396,6 +401,7 @@ public partial class Camp : Node2D
         }
         var old=pos;
         notebookButton.Disabled=arrivalInputLocked||ConversationActive||dialog!="";
+        artsButton.Disabled=notebookButton.Disabled;
         if(stageTransition){TickConversationFade(dt);old=pos;}
         else if(arrivalInputLocked)TickArrivalPresentation(dt);
         else if(!ConversationActive&&dialog==""&&!notebook.IsOpen){
@@ -442,7 +448,7 @@ public partial class Camp : Node2D
         if(dialog==""&&notebook.HandleHotkey(e))return;
         if(notebook.IsOpen)return;
         if(dialog==""&&e is InputEventMouseButton click&&
-            notebookButton.GetGlobalRect().HasPoint(click.Position))return;
+            (notebookButton.GetGlobalRect().HasPoint(click.Position)||artsButton.GetGlobalRect().HasPoint(click.Position)))return;
         if(e is InputEventKey k){
             if(k.Keycode==Key.Escape&&dialog==""){OpenPause();return;}
             if(dialog!=""){

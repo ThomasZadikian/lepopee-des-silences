@@ -1,6 +1,7 @@
 using Godot;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Application.Runs;
 using Order = SideBattleSession.Order;
 
 public partial class SideBattle
@@ -145,9 +146,12 @@ public partial class SideBattle
                     }, item.UnavailableReason ??
                         (item.LegalTargetIds?.Count > 0 ? null : "Aucune cible"));
                 break;
+            case "arts":
             case "skills":
+                bool artsPanel=panel=="arts";
                 foreach (var s in a.Combatant.Skills.Where(s => !TacticalBasicAttack.IsAnyBasicKey(s.Key)
-                    && s.Key is not ("skill.basic.guard" or "action.basic.guard")))
+                    && s.Key is not ("skill.basic.guard" or "action.basic.guard")
+                    && CharacterArts.IsCombatArt(a.Combatant.SourceDefinitionKey,s.Key)==artsPanel))
                 {
                     var cd = a.SkillCooldowns.GetValueOrDefault(s.Key);
                     Add(s.DisplayName + (cd > 0 ? $" · {cd} t." : $" · {s.EffectiveManaCost ?? s.ManaCost} PM"), () =>
@@ -156,18 +160,20 @@ public partial class SideBattle
                         else Cast(s);
                     }, LessonLock(s.Key) ?? s.UnavailableReason ?? (cd > 0 ? "Recharge" : s.LegalTargetIds?.Count > 0 ? null : "Aucune cible"));
                 }
-                if (spatial == null && view.CounterGuard is { } c && c.PorteurId == id)
+                if (!artsPanel && spatial == null && view.CounterGuard is { } c && c.PorteurId == id)
                     Add("Contre-garde", () =>
                     {
                         if (c.MobileRanks?.Count > 0) Browse("mobile");
                         else if (c.DesignationTargets?.Count > 0) Pick(new("counter", id), c.DesignationTargets, null, "Protection");
                         else Submit(new("counter", id));
                     }, LessonLock("counter") ?? (c.Available ? null : c.UnavailableReason ?? "Indisponible"));
-                heading = options.Count == 0 ? "Aucune technique apprise" : "Techniques";
+                heading = artsPanel ? (options.Count==0?"Aucun Art appris":"Arts") : (options.Count==0?"Aucun talent actif":"Talents");
                 break;
             default:
                 Add("Attaque", Attack, a.BasicAttack?.LegalTargetIds.Count > 0 ? LessonLock(TacticalBasicAttack.Key) : "Hors de portée");
-                Add("Techniques  ›", () => Browse("skills"), LessonLock(PorteurInnate.Key));
+                Add("Talents  ›", () => Browse("skills"), LessonLock(PorteurInnate.Key));
+                if(CharacterArts.IsEligible(a.Combatant.SourceDefinitionKey))
+                    Add("Arts  ›", () => Browse("arts"), LessonLock("arts"));
                 Add("Objets  ›", () => Browse("items"), LessonLock("item"));
                 Add("Se déplacer", () => Browse("move"), LessonLock("move") ?? (a.LegalMoveRanks?.Count > 0 ? null : "Aucun rang"));
                 if (view.CanFlee) Add("Fuir", () => Submit(new("flee", id)), LessonLock("flee"));
@@ -197,10 +203,10 @@ public partial class SideBattle
             var o=options[i];var b=Btn(o.Label,o.Act,dock.Position.X+7+i*width,dock.End.Y-50,width-5,o.Reason);
             if(mainPanel)
             {
-                var key=o.Label switch {"Attaque"=>Key.A,"Techniques  ›"=>Key.T,"Objets  ›"=>Key.O,"Se déplacer"=>Key.D,"Attendre"=>Key.P,_=>Key.None};
+                var key=o.Label switch {"Attaque"=>Key.A,"Talents  ›"=>Key.T,"Arts  ›"=>Key.R,"Objets  ›"=>Key.O,"Se déplacer"=>Key.D,"Attendre"=>Key.P,_=>Key.None};
                 if(key!=Key.None)shortcuts[key]=b;
             }
-            if(panel=="skills")
+            if(panel is "skills" or "arts")
                 foreach(var skill in a.Combatant.Skills.Where(v=>o.Label.StartsWith(v.DisplayName)))
                 {
                     if(o.Reason==null)b.TooltipText=view.SkillDescriptions?.GetValueOrDefault(skill.Key)??skill.DisplayName;

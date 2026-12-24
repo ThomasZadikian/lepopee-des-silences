@@ -17,3 +17,5 @@ La conversation de recrutement dans `apps/game-desktop/assets/camp.json` contien
 ### Dernier rapport de Basile
 
 Basile dirige les fouilles mais refuse d’y risquer de nouveau ses hommes. Deux de ses amis sont revenus de la chambre en ayant perdu la raison, avec ces propos : « Il n’a jamais existé » et « Sa voix… Je ne veux plus jamais entendre cette voix ». Le chemin principal descend jusqu’au niveau le plus bas du temple. Les pièces adjacentes sont explorables librement, mais leurs passages ne sont pas dégagés. Le dialogue de 14 répliques dans `camp.json` est validé. Après sa dernière réplique, l’objectif principal devient « Rejoindre la pièce au fond du temple » et persiste dans le vestibule ; les salles plus profondes ne sont pas encore raccordées.
+
+- Les Arts sont propres aux êtres issus du monde du *Pèlerin* et n’existent pas chez les habitants du Palais. Les Arts individuels et les Talents du jeu sont deux catégories distinctes ; aucun Art n’est encore attribué.

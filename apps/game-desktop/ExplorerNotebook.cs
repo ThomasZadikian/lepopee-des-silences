@@ -1,12 +1,14 @@
 using Godot;
 using Leds.Catalog.Domain.Npcs;
 using Leds.GameEngine.Application.Runs;
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.Player.Domain.Players;
 
 internal sealed partial class ExplorerNotebook : Control
 {
     internal sealed record Entry(string Key, string Name, PlayerCharacterStatBlock Stats, int Vitality, int Mana);
-    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire"];
+    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire", "Talents", "Arts"];
+    const int TalentsPage=4, ArtsPage=5;
     readonly Button launcher, close;
     readonly TextureRect figure;
     readonly VBoxContainer roster, details;
@@ -76,12 +78,12 @@ internal sealed partial class ExplorerNotebook : Control
         close.Pressed += Close;
         spread.AddChild(close);
         chapters = new HBoxContainer { Position = new(252, 92), Size = new(1040, 58), Alignment = BoxContainer.AlignmentMode.Center };
-        chapters.AddThemeConstantOverride("separation", 55);
+        chapters.AddThemeConstantOverride("separation", 18);
         spread.AddChild(chapters);
         for (int i = 0; i < Chapters.Length; i++)
         {
             int target = i;
-            var tab = Styled(Chapters[i], Vector2.Zero, new(208, 54), 27);
+            var tab = Styled(Chapters[i], Vector2.Zero, new(154, 54), 23);
             tab.AddThemeFontOverride("font", headings);
             tab.Pressed += () => Turn(target);
             chapters.AddChild(tab);
@@ -146,13 +148,16 @@ internal sealed partial class ExplorerNotebook : Control
         return text;
     }
 
-    internal void Open()
+    internal void Open() => OpenTo(1);
+    internal void OpenArts() => OpenTo(ArtsPage);
+
+    private void OpenTo(int initialPage)
     {
         if (IsOpen || !launcher.Visible || launcher.Disabled) return;
         current = entries();
         if (current.Length == 0) return;
         selected = 0;
-        page = 1;
+        page = initialPage;
         closing = false;
         Show();
         Render();
@@ -291,6 +296,33 @@ internal sealed partial class ExplorerNotebook : Control
             return;
         }
         Write(details, hero.Name, Vector2.Zero, new(590, 45), 46, Light).AddThemeFontOverride("font", headings);
+        if(page==ArtsPage)
+        {
+            Write(details,"Arts",Vector2.Zero,Vector2.Zero,36,Gold).AddThemeFontOverride("font",headings);
+            var arts=CharacterArts.For(hero.Key);
+            Write(details,CharacterArts.IsEligible(hero.Key)?"Registre personnel":"Les Arts ne sont pas accessibles à ce personnage.",
+                Vector2.Zero,new(560,45),23,Gold);
+            if(arts.Count==0)
+                Write(details,"Aucun Art appris.",Vector2.Zero,new(560,70),27,Light);
+            else foreach(var art in arts)
+                Write(details,art.Name,Vector2.Zero,new(560,45),26,Light);
+            Write(details,"Les Arts sont propres à chaque personnage. Leurs usages en exploration et au combat sont distincts des talents.",
+                Vector2.Zero,new(560,90),22,Light);
+            return;
+        }
+        if(page==TalentsPage)
+        {
+            Write(details,"Talents",Vector2.Zero,Vector2.Zero,36,Gold).AddThemeFontOverride("font",headings);
+            var tree=HeroTalentTrees.For(CharacterArts.CanonicalOwner(hero.Key));
+            if(tree==null)Write(details,"Aucun talent renseigné.",Vector2.Zero,new(560,64),25,Light);
+            else
+            {
+                Write(details,"Talent inné · fiche de référence",Vector2.Zero,new(560,32),22,Gold);
+                Write(details,tree.Innate.Name,Vector2.Zero,new(560,40),30,Light);
+                Write(details,tree.Innate.Description,Vector2.Zero,new(560,100),22,Light);
+            }
+            return;
+        }
         if (page == 2)
         {
             Write(details, "Aucun équipement de traversée dans le prologue.", Vector2.Zero, new(560, 64), 25, Light);
@@ -374,7 +406,7 @@ internal sealed partial class ExplorerNotebook : Control
         GD.Print("PROLOGUE_INVENTORY_UI_OK : chapitre Inventaire, quantités, rareté, effets, utilisation et aucun prix.");
     }
 
-    internal void Verify(int expectedRoster, Action? checkModal = null)
+    internal void Verify(int expectedRoster, Action? checkModal = null, Button? artsLauncher = null)
     {
         launcher.EmitSignal(Button.SignalName.Pressed);
         if (!IsOpen || current.Length != expectedRoster || roster.GetChildCount() != expectedRoster ||
@@ -395,9 +427,26 @@ internal sealed partial class ExplorerNotebook : Control
         ((Button)chapters.GetChild(2)).EmitSignal(Button.SignalName.Pressed);
         if (page != 2 || !details.GetChildren().OfType<Label>().Any(label => label.Text.Contains("Aucun équipement")))
             throw new InvalidOperationException("Carnet : page Équipement.");
+        ((Button)chapters.GetChild(TalentsPage)).EmitSignal(Button.SignalName.Pressed);
+        if(page!=TalentsPage||!details.GetChildren().OfType<Label>().Any(l=>l.Text=="Talents"))
+            throw new InvalidOperationException("Carnet : page Talents absente.");
+        ((Button)chapters.GetChild(ArtsPage)).EmitSignal(Button.SignalName.Pressed);
+        foreach(var i in Enumerable.Range(0,current.Length))
+        {
+            if(selected!=i)((Button)roster.GetChild(i)).EmitSignal(Button.SignalName.Pressed);
+            if(page!=ArtsPage||!CharacterArts.IsEligible(current[i].Key)||CharacterArts.For(current[i].Key).Count!=0||
+               !details.GetChildren().OfType<Label>().Any(l=>l.Text=="Aucun Art appris."))
+                throw new InvalidOperationException("Carnet : Arts individuels, catégorie vide obligatoire.");
+        }
         motion?.Kill();
         FinishClose();
         if (IsOpen) throw new InvalidOperationException("Carnet : fermeture.");
+        if(artsLauncher!=null)artsLauncher.EmitSignal(Button.SignalName.Pressed);
+        else OpenArts();
+        if(!IsOpen||page!=ArtsPage||selected!=0)throw new InvalidOperationException("Accès direct aux Arts incorrect.");
+        motion?.Kill();FinishClose();
+        GD.Print("EXPLORATION_ARTS_CATEGORY_OK : Arts individuels, onglets distincts, aucun pouvoir ajouté.");
+
         GD.Print($"EXPLORER_NOTEBOOK_OK roster={expectedRoster}");
     }
 }

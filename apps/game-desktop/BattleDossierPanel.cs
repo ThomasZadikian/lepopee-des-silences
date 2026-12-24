@@ -153,7 +153,7 @@ internal partial class BattleDossierPanel:Control
             Field(stats,key,title,obscured?"???":value.ToString(),explanation);
         if(obscured)Field(stats,"evasion","Esquive","???","");
         Section("Affinités défensives");
-        if(obscured){Line(contents,"affinities","???","");Section("Techniques");Line(contents,"skills","???","");return;}
+        if(obscured){Line(contents,"affinities","???","");Section("Talents · actions");Line(contents,"skills","???","");return;}
         var affinities=c.IncomingAffinities.Where(a=>a.Outcome!="Neutral").ToArray();
         if(affinities.Length==0)Line(contents,"affinities","Aucune faiblesse ni résistance signalée.","Le loup ne présente aucune faiblesse ni résistance : le multiplicateur émotionnel est ×1. D’autres ennemis peuvent résister à un registre, y être vulnérables ou immunisés.");
         foreach(var a in affinities)
@@ -163,8 +163,8 @@ internal partial class BattleDossierPanel:Control
             Line(contents,"affinity-"+a.IncomingRegister,$"{Register(a.IncomingRegister)} · {outcome}"+(a.Outcome=="Immune"?"":$" · ×{a.EffectiveMultiplier:0.##}"),
                 $"{Register(a.IncomingRegister)} : {outcome}. Le multiplicateur indique l’efficacité de ce registre sur le combattant et peut modifier les dégâts de ses techniques.",color);
         }
-        Section("Techniques");
-        if(c.Skills.Count==0)Line(contents,"skills","Aucune technique renseignée.","Les techniques sont les actions du combattant.");
+        Section("Talents · actions");
+        if(c.Skills.Count==0)Line(contents,"skills","Aucun talent actif renseigné.","Les talents actifs sont les actions acquises du combattant.");
         foreach(var skill in c.Skills)
         {
             string category=skill.Category=="Magic"?"Magie":"Physique";

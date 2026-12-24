@@ -103,3 +103,5 @@
 - Conformité au *Pèlerin* : Satyr et Mina portent désormais le nom **Omoncul** dans les dialogues, le Camp, le Carnet et les combats. Les identifiants historiques, sauvegardes, caractéristiques et talents sont inchangés. Cette décision remplace le nom Rastre précédemment affiché.
 
 - Sceau stellaire validé : apparition progressive des deux arcs, puis extinction à la résolution de l’Art. Projeté sur le sol au pied du lanceur avant tous les sprites. Sa présence dépend de la catégorie Magic du véritable sort en cours, non de l’animation ni des dégâts reçus ; pas de sceau pour les attaques de base, objets, déplacements, effets périodiques ou conséquences automatiques. Mode mouvement réduit conservé. Aucun changement de règles ni de temps de combat.
+
+- Arts et Talents : catégorie et entrée distinctes dans le combat et le Carnet, accès direct aux Arts au Camp et au Temple. Techniques renommées Talents sans changer leurs clés, effets ni règles ; tutoriel adapté. Le registre des Arts est vide et exclusivement réservé aux personnages originaires du monde du *Pèlerin*, sans attribution aux habitants du Palais.

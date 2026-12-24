@@ -79,7 +79,7 @@ public partial class SideBattle
         if(phase!="ready"||TutorialAction==null)return null;
         string? prefix=panel switch
         {
-            ""=>TutorialAction switch{TacticalBasicAttack.Key=>"Attaque",PorteurInnate.Key=>"Techniques","item"=>"Objets","move"=>"Se déplacer",_=>null},
+            ""=>TutorialAction switch{TacticalBasicAttack.Key=>"Attaque",PorteurInnate.Key=>"Talents","item"=>"Objets","move"=>"Se déplacer",_=>null},
             "skills"=>TutorialAction==PorteurInnate.Key?PorteurInnate.Name:null,
             "items"=>TutorialAction=="item"?"Herbe médicinale":null,
             "move"=>TutorialAction=="move"?"Arrière":null,
@@ -143,14 +143,14 @@ public partial class SideBattle
             PorteurInnate.Key when view.RoundNumber==5=>panel switch
             {
                 "target"=>"Perce-nuit atteint le loup malgré la distance. Clique pour l’achever.",
-                "skills"=>"Perce-nuit est une technique magique : sa portée permet d’atteindre le loup.",
-                _=>"L’attaque est hors de portée. Les techniques magiques peuvent atteindre le loup."
+                "skills"=>"Perce-nuit est un talent magique : sa portée permet d’atteindre le loup.",
+                _=>"L’attaque est hors de portée. Les talents magiques peuvent atteindre le loup."
             },
             "move"=>panel=="move"?"Choisis Arrière. Un changement de rang consomme ton action.":
                 "Les rangs déterminent la portée des attaques. Choisis Se déplacer.",
             PorteurInnate.Key=>panel=="target"?"Clique sur le loup pour confirmer la cible.":
                 panel=="skills"?"Choisis Perce-nuit : dégâts magiques et récupération de 50 % des dégâts en PV.":
-                "Ouvre Techniques pour utiliser Perce-nuit, ta première compétence.",
+                "Ouvre Talents pour utiliser Perce-nuit, ton premier talent inné.",
             "item"=>panel=="target"?"Clique sur le Porteur pour lui faire utiliser l’herbe.":
                 panel=="items"?"Choisis l’Herbe médicinale : elle restaure jusqu’à 20 PV.":"Ouvre Objets pour utiliser l’herbe récoltée.",
             ClearingEncounter.InspectAction=>"Le loup est désormais analysé. Clique sur lui pour ouvrir sa fiche.",

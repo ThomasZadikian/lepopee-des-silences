@@ -26,7 +26,7 @@ public partial class TempleScene : Node2D
     Control _gui = null!;
     Panel _dialog = null!;
     Label _speaker = null!, _line = null!, _detail = null!, _objective = null!;
-    Button _slateBubble = null!, _doorBubble = null!, _contextAction = null!, _notebookButton = null!;
+    Button _slateBubble = null!, _doorBubble = null!, _contextAction = null!, _notebookButton = null!, _artsButton = null!;
     ExplorerNotebook _notebook = null!;
     HBoxContainer _answers = null!;
     Target _pending, _panel;
@@ -191,6 +191,8 @@ public partial class TempleScene : Node2D
         _notebookButton.TooltipText = "Ouvrir le Carnet des explorateurs (C)";
         _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4),SaveCheckpoint);
         _gui.AddChild(_notebook);
+        _artsButton = ButtonAt(_gui,"Arts",new(_viewportSize.X-482,22),new(142,49),_notebook.OpenArts);
+        _artsButton.TooltipText="Consulter les Arts du groupe";
     }
 
     Panel PanelAt(Vector2 at, Vector2 size, float opacity)
@@ -413,6 +415,7 @@ public partial class TempleScene : Node2D
             fighter.ZIndex=Mathf.RoundToInt(p.Y);
         }
         _notebookButton.Disabled = _panel != Target.None || _doorAge < DoorSeconds;
+        _artsButton.Disabled = _notebookButton.Disabled;
         var worldFree = _panel == Target.None && !_arrived && _doorAge >= DoorSeconds && !_notebook.IsOpen;
         var dSlate = _player.DistanceTo(_inscription);
         var dDoor = _player.DistanceTo(_threshold);
@@ -450,7 +453,7 @@ public partial class TempleScene : Node2D
             var before = _follow;
             _UnhandledInput(new InputEventKey { Keycode = Key.V, Pressed = true });
             Require(_follow == before, "le Carnet bloque la caméra d’exploration");
-        });
+        },_artsButton);
         Require(_objective.Text==NativeProfile.TempleDepthObjective,"objectif du rapport de Basile transmis au Temple");
         Require(_closed.Can(_start), "point d’entrée");
         Require(_closed.Path(_threshold, _exit).Length == 0, "pas de traversée porte fermée");

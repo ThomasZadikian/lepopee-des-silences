@@ -496,7 +496,7 @@ public partial class SideBattle
         var options=EnemyChoiceOptions(e);
         bool locked=EnemyChoiceLocked(e),opened=elapsed>=.6f||options.Length==0;
         int choice=locked||reduced?options.Length-1:Math.Clamp((int)((elapsed-.6f)/.65f),0,Math.Max(0,options.Length-1));
-        string category=e.SkillKey=="action.basic.attack"?"Attaque":e.Kind=="Skill"?"Compétences":e.Kind=="Item"?"Objets":"Déplacement";
+        string category=e.SkillKey=="action.basic.attack"?"Attaque":e.Kind=="Skill"?"Talents":e.Kind=="Item"?"Objets":"Déplacement";
         int h=options.Length>0&&opened?105+options.Length*30:95;
         float y=804-h;
         Box(605,y,462,h,new Color("171326ed"));

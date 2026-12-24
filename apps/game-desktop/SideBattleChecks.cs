@@ -1,6 +1,7 @@
 using Godot;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Runs.Dtos;
+using Leds.GameEngine.Application.Runs;
 using Leds.GameEngine.Application.Runs.Spatial;
 using Leds.GameEngine.Domain.Runs.Spatial;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -106,7 +107,23 @@ public partial class SideBattle
                 Press("Attaque"); Choose(target); Drain();
                 if (before - life[target] != a.BasicAttack.Damage) throw new Exception("Delta incorrect");
             }
-            Reset("talent-interposition"); Drain(); Press("Techniques"); Press("Contre-garde");
+            Reset("melee");Drain();
+            var beforeArts=view.ActiveCombatantId;
+            var journalBefore=journal.Count;
+            var owner=Active!.Combatant.SourceDefinitionKey;
+            if(!CharacterArts.IsEligible(owner)||CharacterArts.For(owner).Count!=0||
+               CharacterArts.IsEligible("canon.enemy.majordome")||CharacterArts.IsEligible("character.elise")||
+               CharacterArts.For("canon.enemy.majordome").Count!=0)
+               throw new Exception("Le registre des Arts doit rester vide et réservé aux origines validées.");
+            Press("Arts");
+            if(panel!="arts"||heading!="Aucun Art appris"||selection!=null||
+               view.ActiveCombatantId!=beforeArts||journal.Count!=journalBefore)
+                throw new Exception("Le menu Arts vide ne doit déclencher aucune commande.");
+            Press("‹ Actions");
+            if(panel!=""||!buttons.Any(b=>b.Text.StartsWith("Talents")))
+                throw new Exception("Retour au menu Talents impossible.");
+            GD.Print("COMBAT_ARTS_CATEGORY_OK : registre vide, origine explicite, Talents distincts et aucune action consommée.");
+            Reset("talent-interposition"); Drain(); Press("Talents"); Press("Contre-garde");
             if (journal.Count == 0) throw new Exception("Réaction manquante");
             Reset("grand-mannequin"); Drain();
             if (view.Enemies.Count != 3 || view.Allies.Count != 3) throw new Exception("Équipes incomplètes");
@@ -144,7 +161,7 @@ public partial class SideBattle
             if(panel!=""||dossier!=null)throw new Exception("La fermeture doit rendre la main au combat.");
             GD.Print("NATIVE_DOSSIER_BRANCH_ATLAS_OK");
             Reset("talent-rafale"); Drain();
-            Press("Techniques");
+            Press("Talents");
             if (!buttons.Any(b => b.Text.Contains("Rafale"))) throw new Exception("Rafale absente");
             Reset("melee"); Drain();
             var run = ((SideBattleSession)session).Run;
@@ -162,7 +179,7 @@ public partial class SideBattle
             view.UsableBattleItems.Count(i=>i.DisplayName=="Herbe médicinale"&&i.Quantity==1)!=1)
             throw new Exception("Le tutoriel exige 20 points de garde, une herbe récoltée et une fiche non analysée.");
         if(view.RoundNumber!=1||Active?.Combatant.Side!="Player"||
-            buttons.Any(b=>b.Text.StartsWith("Techniques")&&!b.Disabled))
+            buttons.Any(b=>(b.Text.StartsWith("Talents")||b.Text.StartsWith("Arts"))&&!b.Disabled))
             throw new Exception("Le premier tour doit enseigner uniquement l’attaque classique.");
         var heroId=Active.Combatant.Id;
         var wolfId=view.Enemies.Single().Combatant.Id;
@@ -186,8 +203,8 @@ public partial class SideBattle
         int missing=Active.Combatant.MaxVitality-Active.Combatant.CurrentVitality;
         int manaBefore=Active.Combatant.Mana;
         int wolfBefore=life[wolfId];
-        if(TutorialFocusButton()?.Text.StartsWith("Techniques")!=true)throw new Exception("Techniques doit briller.");
-        Press("Techniques");
+        if(TutorialFocusButton()?.Text.StartsWith("Talents")!=true)throw new Exception("Talents doit briller.");
+        Press("Talents");
         if(TutorialFocusButton()?.Text.StartsWith("Perce-nuit")!=true)throw new Exception("Perce-nuit doit briller.");
         Press("Perce-nuit");
         if(selection?.Targets.SequenceEqual([wolfId])!=true)throw new Exception("Le loup doit être ciblable.");
@@ -299,8 +316,8 @@ public partial class SideBattle
             throw new Exception("L’attaque classique doit être réellement hors de portée.");
         try { session.Send(new(TacticalBasicAttack.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Attaque hors de portée acceptée."); }
         catch(ConflictException) { }
-        if(TutorialFocusButton()?.Text.StartsWith("Techniques")!=true)throw new Exception("La technique à distance doit être suggérée.");
-        Press("Techniques");Press("Perce-nuit");
+        if(TutorialFocusButton()?.Text.StartsWith("Talents")!=true)throw new Exception("La technique à distance doit être suggérée.");
+        Press("Talents");Press("Perce-nuit");
         if(selection?.Targets.SequenceEqual([wolfId])!=true)throw new Exception("Perce-nuit doit atteindre le loup à l’arrière.");
         Choose(wolfId);Drain();
         if(!Ended||view.Status!="Completed"||life[wolfId]!=0||view.RoundNumber!=5)
