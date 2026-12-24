@@ -13,7 +13,11 @@ public partial class TempleGallery : Node2D
     TempleAtriumScenery scenery=null!;
     PicturalCharacterLight light=null!;
     Sprite2D hero=null!;
-    Vector2 extent,viewport,foot,entrance,west,junction,stairs;
+    Vector2 extent,viewport,foot,entrance,west,junction,stairs,archWest,archEast,archCenter;
+    Rect2 archPassage;
+    Vector2[] wallProof=[];
+    bool archPreview;
+    readonly List<Polygon2D> archMasks=[];
     float steps;
     int row=3;
     bool flip,preview;
@@ -34,6 +38,11 @@ public partial class TempleGallery : Node2D
             extent=new(data.GetProperty("width").GetSingle(),data.GetProperty("height").GetSingle());
             entrance=Point(data.GetProperty("entrance"));west=Point(data.GetProperty("west"));
             junction=Point(data.GetProperty("junction"));stairs=Point(data.GetProperty("stairs"));
+            var arch=data.GetProperty("arch");
+            archWest=Point(arch.GetProperty("west"));archEast=Point(arch.GetProperty("east"));archCenter=Point(arch.GetProperty("center"));
+            var passage=arch.GetProperty("passage");
+            archPassage=new Rect2(Point(passage[0]),Point(passage[1]));
+            wallProof=arch.GetProperty("wallProof").EnumerateArray().Select(Point).ToArray();
             foot=entrance;viewport=GetViewportRect().Size;
             world=new();AddChild(world);
             scenery=new(world,data,extent,reduced);
@@ -47,6 +56,7 @@ public partial class TempleGallery : Node2D
                     ZIndex=TempleAtriumScenery.Depth(occlusion.GetProperty("depth").GetSingle()*extent.Y)+2,
                     TextureFilter=CanvasItem.TextureFilterEnum.Linear};
                 world.AddChild(mask);
+                if(occlusion.TryGetProperty("arch",out var isArch)&&isArch.GetBoolean())archMasks.Add(mask);
             }
             light=new(scenery.Plate);
             hero=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
@@ -54,10 +64,15 @@ public partial class TempleGallery : Node2D
             BuildUi();Layout(0,0);
             var args=OS.GetCmdlineUserArgs();
             if(args.Contains("--gallery-smoke")){Verify();GetTree().Quit();return;}
-            preview=args.Contains("--gallery-preview");
-            if(preview){previewWait=.8f;hud.QueueRedraw();}
+            archPreview=args.Contains("--gallery-arch-preview");
+            preview=archPreview||args.Contains("--gallery-preview");
+            if(preview)
+            {
+                if(archPreview){foot=archEast;Layout(0,0);}
+                previewWait=.8f;hud.QueueRedraw();
+            }
             var capture=Array.IndexOf(args,"--gallery-capture");
-            if(capture>=0){foot=junction;Layout(0,0);CallDeferred(nameof(ExportCapture),args.ElementAtOrDefault(capture+1)??"user://gallery.png");}
+            if(capture>=0){foot=archEast;Layout(0,0);CallDeferred(nameof(ExportCapture),args.ElementAtOrDefault(capture+1)??"user://gallery.png");}
         }
         catch(Exception ex){GD.PushError("Galerie : "+ex);GetTree().Quit(1);}
     }
@@ -128,9 +143,9 @@ public partial class TempleGallery : Node2D
         if(preview&&path.Count==0)
         {
             previewWait-=dt;
-            if(previewWait<=0&&previewLeg<3)
+            if(previewWait<=0&&previewLeg<(archPreview?2:3))
             {
-                Go(previewLeg switch{0=>west,1=>junction,_=>stairs});
+                Go(archPreview?(previewLeg==0?archWest:archEast):previewLeg switch{0=>west,1=>junction,_=>stairs});
                 previewLeg++;previewWait=.25f;
             }
         }
@@ -190,6 +205,23 @@ public partial class TempleGallery : Node2D
         void Require(bool good,string fact){if(!good)throw new InvalidOperationException(fact);}
         Require(scenery.LayerCount==16,"seize groupes de rendu réellement présents");
         Require(Grid.Can(entrance)&&Grid.Can(west)&&Grid.Can(junction)&&Grid.Can(stairs),"points de passage au sol");
+        Require(Grid.Can(archWest)&&Grid.Can(archEast)&&Grid.Can(archCenter)&&wallProof.All(p=>!Grid.Can(p)),
+            "mur infranchissable, seuil traversable");
+        var crossing=Grid.Path(archEast,archWest);
+        Require(crossing.Length>0&&crossing.Any(p=>archPassage.HasPoint(p)),"le chemin réel passe sous l’arcade");
+        // Close only the door on the actual mask: no alternative shortcut
+        // behind the dividing wall or through its end.
+        var mask=new bool[Grid.Columns*Grid.Rows];
+        for(int y=0;y<Grid.Rows;y++)for(int x=0;x<Grid.Columns;x++)
+            mask[y*Grid.Columns+x]=Grid.Can(x,y)&&!archPassage.HasPoint(new Vector2(x*Grid.Unit,y*Grid.Unit));
+        var shut=new CampGrid(Grid.Columns,Grid.Rows,Grid.Unit,mask);
+        Require(shut.Path(entrance,west).Length==0&&shut.Path(stairs,west).Length==0,
+            "une fois la porte fermée il ne reste aucun passage dans le mur");
+        Require(archMasks.Count==1&&crossing.Any(p=>archMasks.Any(m=>
+            m.ZIndex>TempleAtriumScenery.Depth(p.Y)+1&&Geometry2D.IsPointInPolygon(p-new Vector2(0,52),m.Polygon)))&&
+            crossing.Any(p=>archMasks.All(m=>!Geometry2D.IsPointInPolygon(p-new Vector2(0,52),m.Polygon))),
+            "le sprite traverse réellement le masque de maçonnerie et redevient visible");
+        GD.Print("TEMPLE_GALLERY_ARCH_OK : mur solide, unique arcade franchissable et occultation réelle.");
         Require(!Grid.Can(new Vector2(extent.X*.08f,extent.Y*.94f))&&!Grid.Can(new Vector2(extent.X*.92f,extent.Y*.88f)),"zone hors architecture infranchissable");
         var scene=GetTree().CurrentScene;
         foreach(var destination in new[]{west,junction,stairs,entrance})

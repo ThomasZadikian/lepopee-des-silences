@@ -62,12 +62,18 @@ internal sealed class TempleAtriumScenery
             Pieces.Add(new(id,group,sprite,foot,size,radius,drift));
         }
         _walkable=data.GetProperty("walkable").EnumerateArray().Select(p=>Pair(p)*extent).ToArray();
+        // A wall footprint has a distinct collision polygon, leaving the
+        // actual doorway open. Decoration and depth masks never determine
+        // passability by themselves.
+        var solidWalls=data.TryGetProperty("solidWalls",out var walls)
+            ?walls.EnumerateArray().Select(w=>w.EnumerateArray().Select(p=>Pair(p)*extent).ToArray()).ToArray()
+            :Array.Empty<Vector2[]>();
         const int unit=16;int cols=Mathf.FloorToInt(extent.X/unit)+1,rows=Mathf.FloorToInt(extent.Y/unit)+1;
         var mask=new bool[cols*rows];
         for(int y=0;y<rows;y++)for(int x=0;x<cols;x++)
         {
             var at=new Vector2(x*unit,y*unit);
-            mask[y*cols+x]=Geometry2D.IsPointInPolygon(at,_walkable)&&!Pieces.Any(p=>p.Radius.X>0&&p.Radius.Y>0&&
+            mask[y*cols+x]=Geometry2D.IsPointInPolygon(at,_walkable)&&!solidWalls.Any(w=>Geometry2D.IsPointInPolygon(at,w))&&!Pieces.Any(p=>p.Radius.X>0&&p.Radius.Y>0&&
                 ((at-(p.Foot-new Vector2(0,p.Radius.Y*.38f)))/(p.Radius+new Vector2(10,8))).LengthSquared()<1);
         }
         Grid=new(cols,rows,unit,mask);WalkableCells=mask.Count(x=>x);
