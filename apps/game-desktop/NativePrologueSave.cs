@@ -8,7 +8,7 @@ internal static class NativePrologueSave
     internal const int AtriumLayout=1;
     internal const int GalleryLayout=2;
     internal const int LentillesLayout=3;
-    const int MaxBytes = 8192;
+    const int MaxBytes = 65536;
     internal static string Path => Godot.ProjectSettings.GlobalizePath("user://prologue-v1.json");
 
     internal static bool Valid(Snapshot? snapshot) =>
@@ -72,7 +72,7 @@ internal static class NativePrologueSave
         arg.EndsWith("-smoke", StringComparison.Ordinal) || arg.StartsWith("--lentilles-",StringComparison.Ordinal) || arg is "--smoke" or "--capture" or "--temple-capture" or "--temple-hearth-capture" or "--temple-companions-capture" or "--temple-loot-capture" or "--temple-arrival-preview" or "--gallery-capture" or "--gallery-preview" or "--gallery-arch-preview");
 
     internal static bool SuppressWrites => IsVerification || Godot.OS.GetCmdlineUserArgs().Any(arg =>
-        arg.StartsWith("--camp-conversation-preview=",StringComparison.Ordinal) || arg is "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay" or "--camp-arrival-preview" or "--temple-layer-preview" or "--temple-priestess-preview");
+        arg.StartsWith("--camp-conversation-preview=",StringComparison.Ordinal) || arg is "--prologue-enemies-preview" or "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay" or "--camp-arrival-preview" or "--temple-layer-preview" or "--temple-priestess-preview");
 
     internal static void Smoke()
     {

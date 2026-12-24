@@ -9,6 +9,8 @@ internal static class BattleMotionTiming
     internal static Timing For(TacticalCombatEventDto e,bool reduced)
     {
         if(reduced)return new(.38f,.205f);
+        if(e.SkillKey=="skill.intro.veilleur.disparition")return new(1.4f,.68f);
+        if(e.SkillKey=="skill.intro.particule.chuchotement")return new(2.1f,1.23f);
         if(e.SkillKey=="skill.porteur.perce-nuit")return new(1.34f,PerceContact);
         string? motion=e.SkillKey=="skill.porteur.rafale"?"flurry":e.Visual;
         int ms=motion switch {

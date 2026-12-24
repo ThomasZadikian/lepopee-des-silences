@@ -349,6 +349,7 @@ public sealed partial class TacticalCombat : ICombatContext
             AdvanceFullOwnerTurnCooldowns(completedId);
             ExpirePorteurTurnEffects(completed);
             EngravedStones.ExpireAfterActivation(this, completed);
+            CombatArts.ExpireAfterActivation(this, completed);
             EndMinaActivation(completed);
             if (completed == CounterGuardPorteur)
             {

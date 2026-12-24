@@ -111,6 +111,8 @@ public partial class SideBattle
             VerifyPriestessProtection();
             VerifyEngravedStones();
             VerifyGreenStone();
+            VerifyCombatArts();
+            PrologueFollyEncounter.Verify();
             VerifyTransport((SideBattleSession)session);
             foreach (var k in SideBattleSession.Presets)
             {
@@ -138,12 +140,12 @@ public partial class SideBattle
                 var artsForOwner=CharacterArts.For(expected.Owner);
                 if(artsForOwner.Count!=1||artsForOwner[0].Key!=expected.Key||
                     artsForOwner[0].Name!=expected.Name||artsForOwner[0].ExplorationActionKey!=expected.Action||
-                    artsForOwner[0].CombatSkillKey!=null||string.IsNullOrWhiteSpace(artsForOwner[0].ExplorationDescription)||CharacterArts.For(expected.Alias).Single()!=artsForOwner[0]||
+                    artsForOwner[0].CombatSkillKey==null||string.IsNullOrWhiteSpace(artsForOwner[0].ExplorationDescription)||CharacterArts.For(expected.Alias).Single()!=artsForOwner[0]||
                     CharacterArts.CanUseInExploration(artsForOwner[0],expected.Owner,false)||
                     !CharacterArts.CanUseInExploration(artsForOwner[0],expected.Owner,true)||
-                    CharacterArts.CanUseInCombat(artsForOwner[0],expected.Owner,true,100,1,[])||
+                    !CharacterArts.CanUseInCombat(artsForOwner[0],expected.Owner,true,100,artsForOwner[0].CombatManaCost,[])||
                     expectedArts.Where(e=>e.Owner!=expected.Owner).Any(e=>CharacterArts.CanUseInExploration(artsForOwner[0],e.Owner,true)))
-                    throw new Exception($"Art personnel incorrect : {expected.Name}. Aucun effet de combat ne doit être raccordé.");
+                    throw new Exception($"Art personnel incorrect : {expected.Name}. Les effets et coûts de combat doivent être raccordés.");
             }
             if(!CharacterArts.IsEligible(owner)||CharacterArts.IsEligible("canon.enemy.majordome")||
                CharacterArts.IsEligible("character.elise")||CharacterArts.For("canon.enemy.majordome").Count!=0)
@@ -172,7 +174,7 @@ public partial class SideBattle
                !CharacterArts.CanUseInExploration(artA,owner,true)||
                CharacterArts.CanUseInExploration(artA,owner,false))
                 throw new Exception("Le contrat des Arts doit respecter mana, propriétaire, limite commune, non-répétition et exploration illimitée.");
-            GD.Print("COMBAT_ARTS_CATEGORY_OK : quatre Arts personnels, aucun effet de combat, origine explicite, Talents distincts, verrou et contrat des usages.");
+            GD.Print("COMBAT_ARTS_CATEGORY_OK : quatre Arts personnels, effets de combat, origine explicite, Talents distincts, verrou et contrat des usages.");
             Reset("talent-interposition"); Drain(); Press("Talents"); Press("Contre-garde");
             if (journal.Count == 0) throw new Exception("Réaction manquante");
             Reset("grand-mannequin"); Drain();
@@ -501,6 +503,103 @@ public partial class SideBattle
            buffedPhysical!=normalPhysical||increasedAttack<=normalAttack)
             throw new Exception($"Impact des pierres incorrect : magie {buffedMagic}/{normalMagic}, physique {buffedPhysical}/{normalPhysical}, attaque {increasedAttack}/{normalAttack}.");
         GD.Print("ENGRAVED_STONES_OK : inventaire réel, cible alliée, consommation persistante, dégâts réels et trois tours complets.");
+    }
+
+    private static void VerifyCombatArts()
+    {
+        var now=DateTimeOffset.UtcNow;
+        var run=BattleCharsetReference.Start("Vérification Arts",now);
+        var battle=run.RequireActiveTacticalCombat();
+        var party=battle.Allies.ToArray();
+        var hero=party[0];var mina=party[1];var satyr=party[2];var hizumi=party[3];
+        var foe=battle.Enemies.First();
+        var locked=new SideBattleSession(run);
+        void Refuse(SideBattleSession native,SideBattleSession.Order order,Combatant caster)
+        {
+            int before=caster.Mana;
+            try {native.Send(order).GetAwaiter().GetResult();throw new Exception("Art illégal accepté.");}
+            catch(ConflictException){}
+            if(caster.Mana!=before||native.View.ActiveCombatantId!=caster.Id.Value)
+                throw new Exception("Le refus d’un Art ne doit rien consommer.");
+        }
+        Refuse(locked,new(CombatArts.VeilSkill,hero.Id.Value,hero.Id.Value),hero);
+        var inventory=new NativePrologueInventory();
+        inventory.IntroduceArtsFromStory();
+        var native=SideBattleSession.StartScenario(run,inventory);
+        if(!native.View.ArtsIntroduced||native.View.Allies.Single(a=>a.Combatant.Id==hero.Id.Value).Arts!.Single().ManaCost!=10)
+            throw new Exception("Arts de scénario non déverrouillés.");
+        Refuse(native,new(CombatArts.AnalyseSkill,hero.Id.Value,foe.Id.Value),hero);
+        native.Send(new(CombatArts.VeilSkill,hero.Id.Value,hero.Id.Value)).GetAwaiter().GetResult();
+        if(hero.Mana!=20||!CombatArts.HasUsed(battle,hero)||party.Any(a=>!a.StatusEffects.Any(e=>e.Key==CombatArts.VeilStatus)))
+            throw new Exception("Voile : coût, limite et protection de groupe.");
+        hero.DebugSetVitals(hero.MaxVitality,0);
+        hero.ApplyDamage(20);
+        if(hero.CurrentVitality!=hero.MaxVitality-19)throw new Exception("Voile : réduction réelle au dernier point d’application.");
+        Refuse(native,new(CombatArts.TelekinesisSkill,mina.Id.Value,foe.Id.Value,Register:CombatArts.Advance),mina);
+        var movement=native.Send(new(CombatArts.TelekinesisSkill,mina.Id.Value,foe.Id.Value,Register:CombatArts.Repel)).GetAwaiter().GetResult();
+        if(mina.Mana!=20||movement.Events.First(e=>e.SkillKey==CombatArts.TelekinesisSkill).RankChanges?.Count!=1)
+            throw new Exception("Télékinésie : coût et déplacement de rang autorisé.");
+        native.Send(new(CombatArts.AnalyseSkill,satyr.Id.Value,foe.Id.Value)).GetAwaiter().GetResult();
+        if(satyr.Mana!=20||!run.KnowsAnalyzedEnemy(foe.SourceDefinitionKey)||!inventory.KnownAnalyzedEnemyKeys.Contains(foe.SourceDefinitionKey))
+            throw new Exception("Analyse : connaissance permanente non conservée.");
+        hero.DebugSetVitals(hero.MaxVitality-20,0);
+        hero.ApplyStatusEffect(Leds.GameEngine.Domain.Combats.StatusEffects.CombatStatusEffect.Create(
+            "test.art.silence","Silence",Leds.GameEngine.Domain.Combats.StatusEffects.StatusEffectKind.Silence,
+            battle.StatusClockFor(hero.Id.Value),30,sourceCombatantId:foe.Id.Value));
+
+        var soothe=native.Send(new(CombatArts.SoothingSkill,hizumi.Id.Value,hero.Id.Value)).GetAwaiter().GetResult();
+        if(hizumi.Mana!=23||hero.StatusEffects.Any(e=>e.Key=="test.art.silence")||
+           soothe.Events.First(e=>e.SkillKey==CombatArts.SoothingSkill).Impacts?.Single().VitalityDelta!=-5)
+            throw new Exception("Apaisement : coût, dissipation et 5 % de PV maximum.");
+        var saved=NativePrologueInventory.Restore(inventory.Export());
+        var next=SideBattleSession.StartScenario(BattleCharsetReference.Start("Reprise",now),saved);
+        if(!next.View.Enemies.Single(e=>e.Combatant.SourceDefinitionKey==foe.SourceDefinitionKey).CanInspect)
+            throw new Exception("La connaissance de l’ennemi doit survivre à la rencontre suivante.");
+        for(int i=0;i<20&&battle.ActiveCombatantId!=hero.Id.Value;i++)battle.AdvanceToNextCombatant();
+        Refuse(native,new(CombatArts.VeilSkill,hero.Id.Value,hero.Id.Value),hero);
+        // Independent, deterministic physical/magical/periodic damage and
+        // recipient turn-clock assertions, with no enemy AI in the measurement.
+        var durationFight=BattleCharsetReference.Start("Durée Voile",now).RequireActiveTacticalCombat();
+        var protectedHero=durationFight.Allies.First();
+        var enemy=durationFight.Enemies.First();
+        CombatArts.ApplyVeil(durationFight,protectedHero);
+        var resolver=new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver();
+        int ResolveHit(string category)
+        {
+            enemy.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
+            protectedHero.DebugSetVitals(protectedHero.MaxVitality,0);
+            var skill=CombatantSkill.Create("test.voile."+category,"Impact contrôlé","Damage","SingleEnemy","Damage",
+                0,0,30,category:category,emotionalRegister:"Neutral");
+            resolver.Resolve(durationFight,enemy,skill,[protectedHero]);
+            return protectedHero.MaxVitality-protectedHero.CurrentVitality;
+        }
+        int reducedMagic=ResolveHit("Magic"),reducedPhysical=ResolveHit("Physical");
+        protectedHero.DebugSetVitals(protectedHero.MaxVitality,0);
+        var clock=durationFight.StatusClockFor(protectedHero.Id.Value);
+        protectedHero.ApplyStatusEffect(Leds.GameEngine.Domain.Combats.StatusEffects.CombatStatusEffect.Create(
+            "test.art.poison","Poison",Leds.GameEngine.Domain.Combats.StatusEffects.StatusEffectKind.DamageOverTime,
+            clock,CombatTime.TicksPerTurn,20,tickInterval:CombatTime.TicksPerTurn,sourceCombatantId:enemy.Id.Value));
+        protectedHero.TickStatusEffects(clock+CombatTime.TicksPerTurn);
+        if(protectedHero.CurrentVitality!=protectedHero.MaxVitality-19)throw new Exception("Le Voile doit aussi réduire les dégâts périodiques.");
+        protectedHero.DispelOneStatusStack(e=>e.Key=="test.art.poison");
+        protectedHero.DebugSetVitals(protectedHero.MaxVitality,0);
+        // The caster uses the Art during their current activation; its three
+        // recipient turns are the three following full activations.
+        durationFight.AdvanceToNextCombatant();
+        for(int turn=1;turn<=3;turn++)
+        {
+            for(int step=0;step<12&&durationFight.ActiveCombatantId!=protectedHero.Id.Value;step++)durationFight.AdvanceToNextCombatant();
+            if(!protectedHero.StatusEffects.Any(e=>e.Key==CombatArts.VeilStatus))
+                throw new Exception($"Le Voile doit couvrir le tour {turn}.");
+            durationFight.AdvanceToNextCombatant();
+            if(protectedHero.StatusEffects.Any(e=>e.Key==CombatArts.VeilStatus)!=(turn<3))
+                throw new Exception($"Expiration du Voile incorrecte après le tour {turn}.");
+        }
+        int magic=ResolveHit("Magic"),physical=ResolveHit("Physical");
+        if(reducedMagic!=(int)Math.Round(magic*.95,MidpointRounding.AwayFromZero)||
+           reducedPhysical!=(int)Math.Round(physical*.95,MidpointRounding.AwayFromZero))
+            throw new Exception($"Le Voile doit réduire les deux catégories de dégâts ({reducedMagic}/{magic}, {reducedPhysical}/{physical}).");
+        GD.Print("COMBAT_ARTS_EFFECTS_OK : verrou, coûts 10/10/10/7, ciblage refusé, protection réelle, mouvement, analyse persistante, apaisement, limite.");
     }
 
     private static void VerifyGreenStone()

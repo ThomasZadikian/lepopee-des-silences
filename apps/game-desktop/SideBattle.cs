@@ -37,6 +37,7 @@ public partial class SideBattle : Control
         {
             BattleStage.Hall=>"battle-stage/hall-vitraux.webp",
             BattleStage.Palier=>"battle-stage/palier-archives.webp",
+            BattleStage.ProloguePreview=>"battle-stage/prologue-souterrain.webp",
             _=>"training/island-stage.svg"
         };
     }
@@ -361,7 +362,7 @@ public partial class SideBattle : Control
     {
         if(finished||OpenReward())return;
         if (phase == "verdict"){finished=true;EmitSignal(SignalName.Finished, view.Status);}
-        if (bound == null && IsInsideTree() && GetTree().CurrentScene == this)
+        if ((bound == null || stage==BattleStage.ProloguePreview) && IsInsideTree() && GetTree().CurrentScene == this)
         {
             if(IsClearing&&phase=="verdict"&&view.Status=="Completed")
             {

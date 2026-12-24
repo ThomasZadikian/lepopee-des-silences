@@ -679,6 +679,10 @@ public sealed class Combatant
     /// <summary>Damage after the one-hit protection but before guard. A preview never consumes the charge.</summary>
     public int PreviewPriestessDamage(int amount)=>HasPriestessBlessing&&amount>0?amount/2+amount%2:amount;
 
+    // Final protection boundary; callers may predict it without spending any status.
+    public int PreviewIncomingProtectionDamage(int amount)=>
+        PreviewPriestessDamage(Tactical.CombatArts.ReduceIncomingDamage(this,amount));
+
     public void ApplyDamage(int amount,int? maximumAfterProtection=null)
     {
         if (amount <= 0)
@@ -691,7 +695,7 @@ public sealed class Combatant
             amount = Math.Min(amount, (int)Math.Min(int.MaxValue, (long)Guard + CurrentVitality - 1));
         if (amount == 0) return;
         var blessed=HasPriestessBlessing;
-        amount=PreviewPriestessDamage(amount);
+        amount=PreviewIncomingProtectionDamage(amount);
         if(maximumAfterProtection.HasValue)amount=Math.Min(amount,Math.Max(0,maximumAfterProtection.Value));
         if(amount<=0)return;
         if(blessed)RemoveStatusEffect(PriestessBlessingKey);
@@ -977,7 +981,7 @@ public sealed class Combatant
     public int PeekStatusPerTickAmount(CombatStatusEffect effect)
     {
         var amount = Math.Max(0, effect.PeekPerTickAmount(MaxVitality));
-        return effect.Kind == StatusEffectKind.DamageOverTime ? ApplyPeriodicDamageReduction(amount, effect) : amount;
+        return effect.Kind == StatusEffectKind.DamageOverTime ? Tactical.CombatArts.ReduceIncomingDamage(this,ApplyPeriodicDamageReduction(amount, effect)) : amount;
     }
 
     private int ApplyPeriodicDamageReduction(
@@ -1019,7 +1023,7 @@ public sealed class Combatant
                         if (moveDamage is not null && reduced > 0) reduced = moveDamage(effect, reduced);
                         var before = CurrentVitality;
                         var guardBefore = Guard;
-                        var afterProtection=PreviewPriestessDamage(reduced);
+                        var afterProtection=PreviewIncomingProtectionDamage(reduced);
                         if (reduced > 0)
                             ApplyDamage(reduced);
                         events.Add(new StatusTickEvent(

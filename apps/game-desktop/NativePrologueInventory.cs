@@ -36,7 +36,25 @@ internal sealed class NativePrologueInventory
     internal static readonly string[] HerbSites=["herbe-ouest","herbe-sud","herbe-est"];
     internal sealed record PickupRecord(string Site,Guid ItemId,DateTime CreatedAtUtc,bool Consumed=false);
     internal sealed record CompanionResource(string Key,int Vitality,int Mana);
-    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups,bool PriestessReceived=false,bool PriestessPending=false,bool PriestessInscriptionRead=false,bool ArtsIntroduced=false,string[]? CompanionConversations=null,bool CompanionsTutorialSeen=false,bool TemplePresented=false,CompanionResource[]? Companions=null,bool LensNoteObserved=false,bool LensNoteTranslated=false,bool LensRockObserved=false,bool LensRockMoved=false);
+    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups,bool PriestessReceived=false,bool PriestessPending=false,bool PriestessInscriptionRead=false,bool ArtsIntroduced=false,string[]? CompanionConversations=null,bool CompanionsTutorialSeen=false,bool TemplePresented=false,CompanionResource[]? Companions=null,bool LensNoteObserved=false,bool LensNoteTranslated=false,bool LensRockObserved=false,bool LensRockMoved=false,string[]? AnalyzedEnemyKeys=null);
+    readonly HashSet<string> analyzedEnemies=new(StringComparer.OrdinalIgnoreCase);
+    internal IReadOnlyCollection<string> KnownAnalyzedEnemyKeys=>analyzedEnemies;
+    internal void RememberAnalyzedEnemy(string key)
+    {
+        if(ArtsIntroduced&&!string.IsNullOrWhiteSpace(key)&&key.Length<=180)analyzedEnemies.Add(key);
+    }
+    internal void SyncCombatResources(TacticalCombat battle)
+    {
+        if(!ArtsIntroduced)return;
+        foreach(var ally in battle.Allies)
+        {
+            var key=CharacterArts.CanonicalOwner(ally.SourceDefinitionKey) switch
+            {
+                "character.player.self"=>"porteur","character.mina"=>"mina","character.thomas"=>"thomas","character.mane"=>"mane",_=>""
+            };
+            Resource(key)?.SyncFromCombat(ally.CurrentVitality,0,ally.Mana,0);
+        }
+    }
     readonly Dictionary<string,RunItem> collected=new(StringComparer.Ordinal);
     readonly PlayerRuntimeState player;
     static readonly Dictionary<string,(int Vitality,int Mana)> CompanionLimits=HallStarterRoster.Create()
@@ -49,14 +67,14 @@ internal sealed class NativePrologueInventory
     internal int MaxMana=>player.MaxMana;
     internal bool TrySpendVeilPoint()
     {
-        if(!ArtsIntroduced||Mana<1)return false;
+        if(!ArtsIntroduced||player.IsDefeated||Mana<1)return false;
         player.SpendMana(1);return true;
     }
     bool TrySpendArt(string key)
     {
         var art=CharacterArts.For(key).SingleOrDefault();
         var resource=Resource(key);
-        if(!ArtsIntroduced||art==null||art.ManaPerSecond||art.ExplorationManaCost<=0||resource==null||resource.Mana<art.ExplorationManaCost)return false;
+        if(!ArtsIntroduced||art==null||art.ManaPerSecond||art.ExplorationManaCost<=0||resource==null||resource.IsDefeated||resource.Mana<art.ExplorationManaCost)return false;
         resource.SpendMana(art.ExplorationManaCost);return true;
     }
     // Contextual interactions validate the target before committing the
@@ -66,7 +84,7 @@ internal sealed class NativePrologueInventory
         var art=CharacterArts.For(key).SingleOrDefault();
         var resource=Resource(key);
         if(!ArtsIntroduced||art==null||art.ExplorationActionKey!=action||art.ManaPerSecond||
-           art.ExplorationManaCost<=0||resource==null||resource.Mana<art.ExplorationManaCost)return false;
+           art.ExplorationManaCost<=0||resource==null||resource.IsDefeated||resource.Mana<art.ExplorationManaCost)return false;
         if(!apply())return false;
         return TrySpendArt(key);
     }
@@ -152,6 +170,7 @@ internal sealed class NativePrologueInventory
         var stats=Stats;
         player=PlayerRuntimeState.Create(stats.MaxVitality,[],currentVitality:vitality??stats.MaxVitality,
             mana:mana??stats.Mana,maxMana:stats.Mana);
+        if(vitality==0)player.SyncFromCombat(0,0,mana??stats.Mana,0);
         foreach(var (key,limits) in CompanionLimits)
             companions[key]=PlayerRuntimeState.Create(limits.Vitality,[],mana:limits.Mana,maxMana:limits.Mana);
     }
@@ -183,7 +202,7 @@ internal sealed class NativePrologueInventory
         collected.Add(site,item);return item;
     }
 
-    internal bool CanUseHerb=>Vitality<MaxVitality&&Items.Any(i=>i.DefinitionKey==ClearingEncounter.HerbKey&&i.IsUsableOutsideCombat);
+    internal bool CanUseHerb=>!player.IsDefeated&&Vitality<MaxVitality&&Items.Any(i=>i.DefinitionKey==ClearingEncounter.HerbKey&&i.IsUsableOutsideCombat);
     internal int UseHerb()
     {
         if(!CanUseHerb)return 0;
@@ -210,7 +229,7 @@ internal sealed class NativePrologueInventory
     }
 
     internal Snapshot Export()=>new(Vitality,Mana,collected.OrderBy(p=>p.Key,StringComparer.Ordinal)
-        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen,TemplePresented,companions.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new CompanionResource(c.Key,c.Value.CurrentVitality,c.Value.Mana)).ToArray(),LensNoteObserved,LensNoteTranslated,LensRockObserved,LensRockMoved);
+        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen,TemplePresented,companions.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new CompanionResource(c.Key,c.Value.CurrentVitality,c.Value.Mana)).ToArray(),LensNoteObserved,LensNoteTranslated,LensRockObserved,LensRockMoved,analyzedEnemies.Order(StringComparer.OrdinalIgnoreCase).ToArray());
 
     internal static bool Valid(Snapshot? snapshot)
     {
@@ -218,12 +237,14 @@ internal sealed class NativePrologueInventory
         var stats=Stats;
         var conversations=snapshot.CompanionConversations??[];
         var resources=snapshot.Companions;
-        return (resources==null||resources.Length==CompanionLimits.Count&&resources.Where(r=>r!=null).Select(r=>r.Key).Distinct().Count()==resources.Length&&resources.All(r=>r!=null&&r.Key!=null&&CompanionLimits.TryGetValue(r.Key,out var limits)&&r.Vitality>0&&r.Vitality<=limits.Vitality&&r.Mana>=0&&r.Mana<=limits.Mana))&&
+        var known=snapshot.AnalyzedEnemyKeys??[];
+        return (known.Length==0||snapshot.ArtsIntroduced)&&known.All(k=>!string.IsNullOrWhiteSpace(k)&&k.Length<=180)&&known.Distinct(StringComparer.OrdinalIgnoreCase).Count()==known.Length&&
+            (resources==null||resources.Length==CompanionLimits.Count&&resources.Where(r=>r!=null).Select(r=>r.Key).Distinct().Count()==resources.Length&&resources.All(r=>r!=null&&r.Key!=null&&CompanionLimits.TryGetValue(r.Key,out var limits)&&r.Vitality>=0&&r.Vitality<=limits.Vitality&&r.Mana>=0&&r.Mana<=limits.Mana))&&
             snapshot.Pickups!=null&&(!snapshot.Pickups.Any(p=>p?.Site==LensRedSite||LensHiddenSites.Contains(p?.Site))||snapshot.ArtsIntroduced)&&
             (!snapshot.LensNoteObserved&&!snapshot.LensNoteTranslated&&!snapshot.LensRockObserved&&!snapshot.LensRockMoved||snapshot.ArtsIntroduced)&&
             (!snapshot.LensNoteTranslated||snapshot.LensNoteObserved)&&(!snapshot.LensRockMoved||snapshot.LensRockObserved)&&conversations.All(NativeCompanionNotes.IsSource)&&conversations.Distinct(StringComparer.Ordinal).Count()==conversations.Length&&
             (!snapshot.CompanionsTutorialSeen||conversations.Contains(NativeCompanionNotes.HearthSource))&&
-            (!snapshot.PriestessPending||snapshot.PriestessReceived)&&(!snapshot.PriestessReceived||snapshot.PriestessInscriptionRead)&&snapshot.Vitality>0&&snapshot.Vitality<=stats.MaxVitality&&snapshot.Mana>=0&&snapshot.Mana<=stats.Mana&&
+            (!snapshot.PriestessPending||snapshot.PriestessReceived)&&(!snapshot.PriestessReceived||snapshot.PriestessInscriptionRead)&&snapshot.Vitality>=0&&snapshot.Vitality<=stats.MaxVitality&&snapshot.Mana>=0&&snapshot.Mana<=stats.Mana&&
             snapshot.Pickups is {Length:<=14}&&snapshot.Pickups.All(p=>p!=null&&IsSite(p.Site)&&p.ItemId!=Guid.Empty&&
                 (!p.Consumed||CanConsume(p.Site)))&&
             AlexRewardSites.All(site=>snapshot.Pickups.Any(p=>p.Site==site)==snapshot.Pickups.Any(p=>p.Site==PencilSite&&p.Consumed))&&
@@ -236,10 +257,12 @@ internal sealed class NativePrologueInventory
         if(!Valid(snapshot))throw new InvalidDataException("Inventaire du prologue incompatible.");
         var inventory=new NativePrologueInventory(snapshot?.Vitality,snapshot?.Mana);
         inventory.ArtsIntroduced=snapshot?.ArtsIntroduced??false;
+        inventory.analyzedEnemies.UnionWith(snapshot?.AnalyzedEnemyKeys??[]);
         foreach(var r in snapshot?.Companions??[])
         {
             var limit=CompanionLimits[r.Key];
             inventory.companions[r.Key]=PlayerRuntimeState.Create(limit.Vitality,[],currentVitality:r.Vitality,mana:r.Mana,maxMana:limit.Mana);
+            if(r.Vitality==0)inventory.companions[r.Key].SyncFromCombat(0,0,r.Mana,0);
         }
         inventory.TemplePresented=snapshot?.TemplePresented??false;
         inventory.LensNoteObserved=snapshot?.LensNoteObserved??false;
@@ -257,7 +280,7 @@ internal sealed class NativePrologueInventory
 
     static CompanionResource[] DefaultCompanions()=>CompanionLimits.Select(p=>new CompanionResource(p.Key,p.Value.Vitality,p.Value.Mana)).ToArray();
     internal static bool Equivalent(Snapshot? a,Snapshot? b)=>a is null||b is null?a is null&&b is null:
-        a.LensNoteObserved==b.LensNoteObserved&&a.LensNoteTranslated==b.LensNoteTranslated&&a.LensRockObserved==b.LensRockObserved&&a.LensRockMoved==b.LensRockMoved&&a.TemplePresented==b.TemplePresented&&a.Vitality==b.Vitality&&a.Mana==b.Mana&&a.ArtsIntroduced==b.ArtsIntroduced&&a.PriestessInscriptionRead==b.PriestessInscriptionRead&&a.PriestessReceived==b.PriestessReceived&&a.PriestessPending==b.PriestessPending&&a.Pickups.SequenceEqual(b.Pickups)&&a.CompanionsTutorialSeen==b.CompanionsTutorialSeen&&
+        (a.AnalyzedEnemyKeys??[]).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(b.AnalyzedEnemyKeys??[])&&a.LensNoteObserved==b.LensNoteObserved&&a.LensNoteTranslated==b.LensNoteTranslated&&a.LensRockObserved==b.LensRockObserved&&a.LensRockMoved==b.LensRockMoved&&a.TemplePresented==b.TemplePresented&&a.Vitality==b.Vitality&&a.Mana==b.Mana&&a.ArtsIntroduced==b.ArtsIntroduced&&a.PriestessInscriptionRead==b.PriestessInscriptionRead&&a.PriestessReceived==b.PriestessReceived&&a.PriestessPending==b.PriestessPending&&a.Pickups.SequenceEqual(b.Pickups)&&a.CompanionsTutorialSeen==b.CompanionsTutorialSeen&&
         (a.Companions??DefaultCompanions()).OrderBy(x=>x.Key,StringComparer.Ordinal).SequenceEqual((b.Companions??DefaultCompanions()).OrderBy(x=>x.Key,StringComparer.Ordinal))&&
         (a.CompanionConversations??[]).Order(StringComparer.Ordinal).SequenceEqual((b.CompanionConversations??[]).Order(StringComparer.Ordinal));
 }

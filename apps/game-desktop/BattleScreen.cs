@@ -2,7 +2,7 @@ using Godot;
 
 // Approved, single native combat screen. Stage is only the presentation context;
 // all encounters, including training and scripted bosses, use TacticalCombat.
-internal enum BattleStage { Training, Clearing, Hall, Palier }
+internal enum BattleStage { Training, Clearing, Hall, Palier, ProloguePreview }
 
 internal static class BattleScreen
 {
@@ -46,6 +46,13 @@ internal static class BattleScreen
             battle.Free();
             throw new InvalidOperationException($"Impossible de charger le combat unique : {status}");
         }
+    }
+
+    internal static void OpenProloguePreview(SceneTree tree)
+    {
+        var battle=Instantiate();
+        battle.Configure(BattleStage.ProloguePreview,PrologueFollyEncounter.Preview(),"Souterrains · Atelier du prologue");
+        if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer le combat du prologue.");}
     }
 
     private static SideBattle Instantiate()=>GD.Load<PackedScene>(ScenePath).Instantiate<SideBattle>();

@@ -7,6 +7,7 @@ internal static class BattleCharsets
 {
     internal static readonly IReadOnlyDictionary<string,int> Heights = new Dictionary<string,int>
     {
+        ["prologue-veilleur"]=104,["prologue-particule"]=96,
         ["copiste-aveugle"]=104,["page-inachevee"]=104,["echo-politesse"]=104,
         ["porteur"]=102,["mina"]=106,["thomas"]=112,["mane-canon"]=105,
         ["sentinelle-seuil"]=106,["veilleur-tapis"]=107,["veilleur-lanterne"]=104,
@@ -21,7 +22,7 @@ internal static class BattleCharsets
         Floating=[0,1,2,3,2,1], Heavy=[0,1,2,1,0,3];
     internal static int Idle(string figure,float seconds)
     {
-        bool floating=figure is "echo-politesse" or "page-inachevee" or "porteur-plateau" || figure.StartsWith("veilleur-");
+        bool floating=figure is "echo-politesse" or "page-inachevee" or "porteur-plateau" || figure.StartsWith("veilleur-") || figure.StartsWith("prologue-");
         bool heavy=figure=="sentinelle-seuil",reading=figure=="thomas";
         var frames=floating?Floating:heavy?Heavy:reading?Reading:Breath;
         float period=figure=="page-inachevee"?1.12f:floating?1.8f:heavy?2.8f:reading?3.4f:figure=="mina"?2.1f:2.55f;

@@ -337,6 +337,12 @@ internal sealed partial class ExplorerNotebook : Control
                 Write(details,$"{art.ExplorationManaCost} PM{(art.ManaPerSecond?" / seconde":" / utilisation")} · {hero.Mana}/{hero.Stats.Mana} PM",Vector2.Zero,new(560,34),20,Gold);
                 if(art.CombatSkillKey==null)
                     Write(details,"Usage en combat indisponible.",Vector2.Zero,new(560,34),20,Gold);
+                else
+                {
+                    Write(details,$"Combat · {art.CombatName??art.Name} · {art.CombatManaCost} PM",Vector2.Zero,new(560,34),20,Gold);
+                    Write(details,art.CombatDescription,Vector2.Zero,new(560,76),22,Light);
+                    Write(details,"Une invocation d’Art par personnage et par combat.",Vector2.Zero,new(560,32),19,Gold);
+                }
             }
             if(toggleVeil!=null&&artsUnlocked()&&arts.Any(a=>a.ExplorationActionKey=="reveal-hidden"))
             {

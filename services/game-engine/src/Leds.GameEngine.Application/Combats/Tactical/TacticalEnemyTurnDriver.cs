@@ -1,4 +1,4 @@
-using Leds.GameEngine.Application.Combats.Actions;
+﻿using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.DevTools;
@@ -272,6 +272,17 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         out IReadOnlyList<string> options)
     {
         options = [];
+        if (actor.SourceDefinitionKey == PrologueEnemySkills.WatcherKey)
+        {
+            var skill = actor.Skills.FirstOrDefault(s => s.Key == PrologueEnemySkills.Disappear);
+            if (skill != null && CanUseSkillUnderLaws(combat, actor, skill)
+                && BuildPlan(combat, actor, skill, actor) is { } plan)
+            {
+                options = [skill.DisplayName];
+                return plan;
+            }
+            return FallbackBasic(combat, actor, prey, ref options);
+        }
         if (TacticalCombat.IsHallButler(actor))
             return ChooseButlerAction(combat, actor, prey, out options) ?? FallbackBasic(combat, actor, prey, ref options);
         if (TacticalCombat.IsHallPlateau(actor))

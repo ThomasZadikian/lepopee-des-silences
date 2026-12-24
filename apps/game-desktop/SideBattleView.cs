@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Godot;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Unit = Leds.GameEngine.Application.Combats.Dtos.TacticalCombatantRuntimeDto;
@@ -117,6 +118,17 @@ public partial class SideBattle
                 return shift*k+Vector2.Up*step;
             }
         }
+        if(cue.SkillKey==PrologueEnemySkills.Whisper)
+        {
+            if(id==cue.ActorId)return Vector2.Zero;
+            if(hit&&cue.Impacts.Any(h=>h.CombatantId==id&&(h.VitalityDelta>0||h.GuardAbsorbed>0)))
+            {
+                float age=elapsed-contactAt;
+                if(age<.32f)return new Vector2(Mathf.Sin(age*72)*5*(1-age/.32f),0);
+            }
+            return Vector2.Zero;
+        }
+        if(cue.SkillKey==PrologueEnemySkills.Disappear)return Vector2.Zero;
         var dir = actor.Foot.X < 836 ? 1 : -1;
         if (id == cue.ActorId && cue.TargetId is Guid target && frames.TryGetValue(target, out var goal))
         {
@@ -293,7 +305,12 @@ public partial class SideBattle
             var tint = life[s.Id] <= 0 ? new Color(.44f, .42f, .5f, .5f) : Colors.White;
             if (hit && elapsed < contactAt+.18f && cue?.Impacts.Any(h => h.CombatantId == s.Id && h.VitalityDelta > 0) == true) tint = new(1.7f, .73f, .6f);
             if(!hit)tint*=SceneTint(new Vector2(rect.GetCenter().X,rect.End.Y));
+            bool intangible=s.Figure=="prologue-veilleur"&&roster.Any(u=>u.Combatant.Id==s.Id&&u.Combatant.StatusEffects.Any(e=>e.Key==PrologueEnemySkills.DisappearStatus));
+            float vanish=s.Figure=="prologue-veilleur"&&phase=="action"&&cue?.ActorId==s.Id&&cue.SkillKey==PrologueEnemySkills.Disappear
+                ?Mathf.SmoothStep(0,contactAt,elapsed):intangible?1:0;
+            tint.A*=1-.5f*vanish;
             DrawPose(Vector2.Zero,tint);
+            if(vanish>0)DrawSpectralWisps(rect,vanish);
             if(target&&hovered==s.Id&&selection?.Previews?.FirstOrDefault(p=>p.TargetId==s.Id) is {} preview)
             {
                 string text=preview.RedirectedToName is {} redirect?"Vers "+redirect:$"{preview.Amount} PV";
@@ -525,7 +542,7 @@ public partial class SideBattle
         var options=EnemyChoiceOptions(e);
         bool locked=EnemyChoiceLocked(e),opened=elapsed>=.6f||options.Length==0;
         int choice=locked||reduced?options.Length-1:Math.Clamp((int)((elapsed-.6f)/.65f),0,Math.Max(0,options.Length-1));
-        string category=e.SkillKey=="action.basic.attack"?"Attaque":e.Kind=="Skill"?"Talents":e.Kind=="Item"?"Objets":"Déplacement";
+        string category=CombatArts.IsArt(e.SkillKey)?"Arts":e.SkillKey=="action.basic.attack"?"Attaque":e.Kind=="Skill"?"Talents":e.Kind=="Item"?"Objets":"Déplacement";
         int h=options.Length>0&&opened?105+options.Length*30:95;
         float y=804-h;
         Box(605,y,462,h,new Color("171326ed"));
@@ -600,6 +617,42 @@ public partial class SideBattle
                 paint.DrawModule(this,"freeze",at,f.Bounds.Size.Y,visualClock,true,false,Tex);
         }
     }
+    private void DrawSpectralWisps(Rect2 bounds,float amount)
+    {
+        var center=bounds.GetCenter();
+        for(int i=0;i<14;i++)
+        {
+            float t=reduced?0:visualClock;
+            float theta=i*2.39996f+t*(.24f+(i%3)*.10f);
+            var position=center+new Vector2(Mathf.Cos(theta)*bounds.Size.X*.43f,Mathf.Sin(theta*1.17f)*bounds.Size.Y*.53f);
+            float a=amount*(.22f+.16f*Mathf.Sin(theta*2));
+            DrawCircle(position,6,new Color(.55f,.77f,.94f,a*.22f),true);
+            DrawCircle(position,1.7f,new Color(.87f,.95f,1,a),true);
+        }
+    }
+    private void DrawWhisperWave(Vector2 center)
+    {
+        float total=Math.Max(1f,frames.Where(kv=>seats.Any(s=>s.Id==kv.Key&&s.Ally)).Max(kv=>kv.Value.Bounds.GetCenter().DistanceTo(center)));
+        float p=reduced?.7f:Mathf.Clamp(elapsed/Math.Max(.01f,contactAt),0,1.35f);
+        float radius=8+total*p;
+        float a=(1-Mathf.Clamp(p/1.35f,0,1))*.45f;
+        for(int i=0;i<4;i++)DrawArc(center,radius+i*7,0,Mathf.Tau,128,new Color(.66f,.91f,.89f,a/(i+1)),3+i*2,true);
+    }
+    private GradientTexture2D? veilGlow;
+    private void DrawCombatVeil()
+    {
+        if(!roster.Any(u=>u.Combatant.StatusEffects.Any(e=>e.Key==CombatArts.VeilStatus)))return;
+        veilGlow??=new GradientTexture2D{Width=256,Height=256,Fill=GradientTexture2D.FillEnum.Radial,
+            FillFrom=new(.5f,.5f),FillTo=new(1,.5f),Gradient=new Gradient{
+                Colors=[new Color(1,.80f,.40f,.35f),new Color(.98f,.73f,.32f,.11f),new Color(.8f,.55f,.15f,0)],Offsets=[0,.48f,1]}};
+        foreach(var unit in roster.Where(u=>u.Combatant.CurrentVitality>0&&u.Combatant.StatusEffects.Any(e=>e.Key==CombatArts.VeilStatus)))
+        {
+            if(!frames.TryGetValue(unit.Combatant.Id,out var f))continue;
+            Vector2 size=new(f.Bounds.Size.Y*2.7f,f.Bounds.Size.Y*1.6f);
+            DrawTextureRect(veilGlow,new Rect2(f.Bounds.GetCenter()+Offset(unit.Combatant.Id)-size/2,size),false,
+                new Color(1,1,1,reduced?.85f:.85f+.12f*Mathf.Sin(visualClock*2.2f)));
+        }
+    }
     private Texture2D? stageShade;
     private void DrawBattleBackdrop()
     {
@@ -648,7 +701,10 @@ public partial class SideBattle
         if (view == null || smoke) return;
         if(AtlasOpen){DrawEnemyAtlas();return;}
         if (!IsClearing) DrawBattleBackdrop();
-        DrawRankGround();DrawArtSeal();Figures();DrawPersistentFigures();
+        DrawRankGround();DrawCombatVeil();DrawArtSeal();
+        if(phase=="action"&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
+            DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));
+        Figures();DrawPersistentFigures();
         if(DrawScriptedDialogue()||DrawReward()||DrawTutorialGuard())return;
         if (phase is "opening" or "turn" or "verdict")
         {

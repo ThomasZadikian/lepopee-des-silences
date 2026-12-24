@@ -943,6 +943,14 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 target = shield;
             }
 
+            // Phase only blocks direct damage, never a later periodic status tick.
+            if (actor.Side != target.Side && PrologueEnemySkills.IsDisappeared(target))
+            {
+                hitTargetIds.Add(target.Id.Value);
+                logEntries.Add(CreateLog("ImmuneHit", $"{target.DisplayName} est intangible : aucun dégât direct.", actor, skill, [target]));
+                continue;
+            }
+
             if (!damageCancelled)
                 hitTargetIds.Add(target.Id.Value);
 
@@ -1144,7 +1152,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var targetCanBrace = battle?.IsEligibleForSteadfastGuard(target) == true;
             ApplyPlateauGuardChip(battle, actor, target, skill);
             var amount = outcome.FinalAmount;
-            var protectedAmount=target.PreviewPriestessDamage(amount);
+            var protectedAmount=target.PreviewIncomingProtectionDamage(amount);
             bool blessing=target.HasPriestessBlessing;
             int? maximumAfterProtection=null;
             if (riposte?.Protector == target && battle?.TrySaveHeroicLastBreath(target, protectedAmount) == true)
@@ -1461,6 +1469,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (actor.Side == CombatantSide.Player && combat.TrainingBossShieldFor(target) is { } shield)
             return new(target.Id.Value, "Damage", 0, RedirectedToName: shield.DisplayName);
 
+        if (actor.Side != target.Side && PrologueEnemySkills.IsDisappeared(target))
+            return new(target.Id.Value, "Damage", 0, "Immune");
+
         if (TacticalBasicAttack.Is(skill))
             return PreviewBasicAttack(combat, actor, skill, target);
 
@@ -1513,7 +1524,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         if (combat.WatcherProtector(target) is { } watcher)
             amount -= combat.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality, Math.Max(0, amount - target.Guard)));
-        amount=target.PreviewPriestessDamage(amount);
+        amount=target.PreviewIncomingProtectionDamage(amount);
         var absorbed = Math.Min(target.Guard, amount);
         return new(target.Id.Value, "Damage", Math.Min(target.CurrentVitality, amount - absorbed),
             outcome.Effectiveness == DamageEffectiveness.Neutral ? null : outcome.Effectiveness.ToString(), absorbed,

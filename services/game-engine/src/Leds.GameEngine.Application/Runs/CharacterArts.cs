@@ -1,12 +1,15 @@
+using Leds.GameEngine.Domain.Combats.Tactical;
+
 namespace Leds.GameEngine.Application.Runs;
 
 /// <summary>An Art is a character-owned faculty of the world of the Pèlerin,
 /// independent of the talent tree or a skill's physical/magical damage category.
 /// Bindings identify contextual capabilities, not commands automatically granted
 /// by the definition. The exploration map supplies compatible targets and actions,
-/// while combat bindings are deliberately absent until their effects are approved.</summary>
+/// and combat bindings are independent of their exploration applications.</summary>
 public sealed record CharacterArtDefinition(string Key,string OwnerDefinitionKey,string Name,
-    string? CombatSkillKey=null,string? ExplorationActionKey=null,string ExplorationDescription="",int ExplorationManaCost=0,bool ManaPerSecond=false);
+    string? CombatSkillKey=null,string? ExplorationActionKey=null,string ExplorationDescription="",int ExplorationManaCost=0,bool ManaPerSecond=false,
+    int CombatManaCost=0,string CombatDescription="",string? CombatName=null);
 
 public static class CharacterArts
 {
@@ -17,17 +20,17 @@ public static class CharacterArts
         Array.AsReadOnly(new CharacterArtDefinition[]
         {
             new("art.porteur.travers-le-voile","character.player.self","À travers le voile",
-                ExplorationActionKey:"reveal-hidden",
-                ExplorationDescription:"La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu dans une zone autour du Porteur.",ExplorationManaCost:5,ManaPerSecond:true),
+                CombatSkillKey:CombatArts.VeilSkill,ExplorationActionKey:"reveal-hidden",
+                ExplorationDescription:"La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu dans une zone autour du Porteur.",ExplorationManaCost:5,ManaPerSecond:true, CombatManaCost:10,CombatDescription:"Réduit tous les dégâts subis par les alliés vivants de 5 % pendant 3 de leurs tours."),
             new("art.hizumi.apaisement","character.mane","Apaisement",
-                ExplorationActionKey:"calm-presence",
-                ExplorationDescription:"Apaise une créature ou un personnage. Peut soigner 10 PV à un allié choisi.",ExplorationManaCost:7),
+                CombatSkillKey:CombatArts.SoothingSkill,ExplorationActionKey:"calm-presence",
+                ExplorationDescription:"Apaise une créature ou un personnage. Peut soigner 10 PV à un allié choisi.",ExplorationManaCost:7,CombatManaCost:7,CombatDescription:"Retire une altération négative et restaure 5 % des PV maximum d’un allié vivant."),
             new("art.mina.telekinesie","character.mina","Télékinésie",
-                ExplorationActionKey:"move-heavy-object",
-                ExplorationDescription:"Mina envoie sa peluche déplacer des objets très lourds.",ExplorationManaCost:10),
+                CombatSkillKey:CombatArts.TelekinesisSkill,ExplorationActionKey:"move-heavy-object",
+                ExplorationDescription:"Mina envoie sa peluche déplacer des objets très lourds.",ExplorationManaCost:10,CombatManaCost:10,CombatDescription:"Avance ou repousse un ennemi vivant d’un rang valide."),
             new("art.satyr.erudition","character.thomas","Érudition",
-                ExplorationActionKey:"read-ancient-text",
-                ExplorationDescription:"Déchiffre les langues anciennes, les stèles et les éléments cryptés.",ExplorationManaCost:10)
+                CombatSkillKey:CombatArts.AnalyseSkill,ExplorationActionKey:"read-ancient-text",
+                ExplorationDescription:"Déchiffre les langues anciennes, les stèles et les éléments cryptés.",ExplorationManaCost:10,CombatManaCost:10,CombatDescription:"Analyse définitivement l’espèce de l’ennemi ciblé ; sa fiche reste accessible dans les futures rencontres.",CombatName:"Analyse")
         });
 
     public static string CanonicalOwner(string key) => key.ToLowerInvariant() switch
@@ -70,6 +73,8 @@ public static class CharacterArts
         => CanAccess(ownerDefinitionKey,introduced) && art.OwnerDefinitionKey==CanonicalOwner(ownerDefinitionKey)
             && !string.IsNullOrWhiteSpace(art.ExplorationActionKey);
 
+
+    public static bool IsCombatArtKey(string? skillKey) => CombatArts.IsArt(skillKey);
 
     public static bool IsCombatArt(string ownerDefinitionKey,string skillKey) =>
         For(ownerDefinitionKey).Any(a=>a.CombatSkillKey!=null&&a.CombatSkillKey==skillKey);

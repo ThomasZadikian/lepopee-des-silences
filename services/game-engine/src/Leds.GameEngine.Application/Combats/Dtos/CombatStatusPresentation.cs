@@ -18,6 +18,10 @@ internal sealed record CombatStatusPresentation(
 
         return effect.Key switch
         {
+            CombatArts.VeilStatus => new([Percent("Dégâts subis", -effect.Magnitude)],
+                "Réduit tous les dégâts subis pendant trois tours du bénéficiaire.", buff),
+            "prologue.veilleur.disparition" => new(Detail:
+                "Ne subit aucun dégât d’une attaque directe jusqu’à sa prochaine activation ; les dégâts périodiques restent possibles.", Polarity: buff),
             TacticalCombat.FrenzyKey => new(
                 [Percent("Dégâts infligés par les techniques", effect.Magnitude), Percent("Dégâts subis", 12.5m)],
                 "Contre-garde annule le coup physique intercepté et double sa riposte immédiate. Un sort intercepté est encaissé. L’Attaque de base n’est pas renforcée.",

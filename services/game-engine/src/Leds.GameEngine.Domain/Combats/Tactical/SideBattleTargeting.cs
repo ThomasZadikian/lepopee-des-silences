@@ -37,6 +37,12 @@ public static class SideBattleTargeting
         if (skill.Key == TacticalCombat.PlateauGrandService)
             return TacticalCombat.PlateauTargets(combat, actor, skill, target);
 
+        // The Particule's global wave is hostile only. Other historical Map
+        // abilities deliberately affect both sides and retain that contract.
+        if (skill.Key == PrologueEnemySkills.Whisper)
+            return combat.Allies.Concat(combat.Enemies)
+                .Where(other => !other.IsDefeated && other.Side != actor.Side).ToArray();
+
         var shape = skill.TacticalAreaShape;
         if (shape == TacticalAreaShape.Map)
         {

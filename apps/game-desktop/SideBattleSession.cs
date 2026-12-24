@@ -47,6 +47,11 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
     internal static SideBattleSession StartScenario(Run run,NativePrologueInventory inventory)
     {
         if(!DeveloperCombatTraining.IsTraining(run))throw new ArgumentException("Session de scénario native attendue.");
+        if(inventory.ArtsIntroduced)
+        {
+            run.IntroduceArtsFromStory();
+            foreach(var key in inventory.KnownAnalyzedEnemyKeys)run.LearnAnalyzedEnemy(key);
+        }
         inventory.TransferPriestessBlessing(run.RequireActiveTacticalCombat());
         var mirrored = new HashSet<Guid>();
         // The clearing's mandatory tutorial already transfers the exact collected
@@ -115,8 +120,15 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
                 !View.UsableBattleItems.Any(i=>i.ItemId==o.Item&&i.DefinitionKey==ClearingEncounter.HerbKey)))
                 throw new ConflictException("Utilise l’herbe médicinale sur le Porteur.");
         }
+        var fightBefore=Run.RequireActiveTacticalCombat();
         var response=await BattleCommandRouter.Send(Run,o,this,this,this,resolver,enemies,outcome,CancellationToken.None);
         View = response.Combat;
+        if(scenarioInventory is { ArtsIntroduced:true } inventory)
+        {
+            inventory.SyncCombatResources(fightBefore);
+            foreach(var enemy in fightBefore.Enemies.Where(enemy=>Run.KnowsAnalyzedEnemy(enemy.SourceDefinitionKey)))
+                inventory.RememberAnalyzedEnemy(enemy.SourceDefinitionKey);
+        }
         if(scenarioInventory is not null && mirroredItems.Count>0)
         {
             var consumed=mirroredItems.Where(id=>!Run.RunItems.Any(item=>item.Id.Value==id&&item.Quantity>0)).ToArray();

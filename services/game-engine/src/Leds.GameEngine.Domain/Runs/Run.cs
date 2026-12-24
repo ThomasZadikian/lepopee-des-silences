@@ -526,6 +526,15 @@ public sealed partial class Run
         _npcRelationships[relationship.NpcKey] = relationship;
     }
 
+    public const string ArtsStoryKnowledgeKey = "story.arts.introduced";
+    public bool ArtsIntroduced => GetKnowledgeEntry(ArtsStoryKnowledgeKey)?.IsConfirmed == true;
+    public void IntroduceArtsFromStory()
+    {
+        if(ArtsIntroduced)return;
+        GetOrCreateKnowledgeEntry(ArtsStoryKnowledgeKey, KnowledgeCategory.Fact)
+            .AddVersion(KnowledgeVersion.Create("introduced", MemoryProvenance.Confirmed));
+    }
+
     public const string AnalyzedEnemyKnowledgePrefix = "bestiary.analyst.";
     public bool KnowsAnalyzedEnemy(string definitionKey) =>
         !string.IsNullOrWhiteSpace(definitionKey) && GetKnowledgeEntry(AnalyzedEnemyKnowledgePrefix + definitionKey)?.IsConfirmed == true;

@@ -28,6 +28,10 @@ public partial class SideBattle
     {
         if (selection is not { } s || !s.Targets.Contains(id)) return;
         var order = s.Order with { Target = id };
+        if(order.Key==CombatArts.TelekinesisSkill)
+        {
+            selection=s with {Order=order};panel="art-direction";Controls();return;
+        }
         if (s.Previews?.FirstOrDefault(p => p.TargetId == id)?.VitalitySacrifice is > 0 and var cost)
         {
             selection = s with { Order = order with { Confirm = true } };
@@ -37,7 +41,7 @@ public partial class SideBattle
     }
     private void Browse(string key)
     {
-        if(key=="arts"&&!(Active is { } actor&&CharacterArts.CanAccess(actor.Combatant.SourceDefinitionKey,NativeProfile.ArtsIntroduced)))return;
+        if(key=="arts"&&!(Active is { } actor&&CharacterArts.CanAccess(actor.Combatant.SourceDefinitionKey,view.ArtsIntroduced)))return;
         selection = null; hint = ""; panel = key; page = 0; Controls();
     }
     private Button Btn(string label, Action action, float x, float y, float width, string? reason = null)
@@ -148,12 +152,32 @@ public partial class SideBattle
                     }, item.UnavailableReason ??
                         (item.LegalTargetIds?.Count > 0 ? null : "Aucune cible"));
                 break;
+            case "art-direction":
+                heading="Télékinésie · Choisis une direction";
+                var tele=a.Arts?.FirstOrDefault(art=>art.Key==CombatArts.TelekinesisSkill);
+                if(selection?.Order.Target is { } selected && tele?.Directions?.GetValueOrDefault(selected) is { } choices)
+                {
+                    foreach(var direction in choices)
+                    {
+                        var order=selection.Order with {Register=direction};
+                        Add(direction=="advance"?"Avancer":"Repousser",()=>Submit(order));
+                    }
+                }
+                break;
             case "arts":
+                foreach(var art in a.Arts??[])
+                    Add($"{art.DisplayName} · {art.ManaCost} PM",()=>
+                    {
+                        var order=new Order(art.Key,id);
+                        if(art.TargetingType=="AllAllies")Submit(order with {Target=id});
+                        else Pick(order,art.LegalTargetIds,art.TargetPreviews,art.DisplayName);
+                    },LessonLock("arts")??art.UnavailableReason);
+                heading=options.Count==0?"Aucun Art utilisable en combat":"Arts";
+                break;
             case "skills":
-                bool artsPanel=panel=="arts";
                 foreach (var s in a.Combatant.Skills.Where(s => !TacticalBasicAttack.IsAnyBasicKey(s.Key)
                     && s.Key is not ("skill.basic.guard" or "action.basic.guard")
-                    && CharacterArts.IsCombatArt(a.Combatant.SourceDefinitionKey,s.Key)==artsPanel))
+                    && !CharacterArts.IsCombatArtKey(s.Key)))
                 {
                     var cd = a.SkillCooldowns.GetValueOrDefault(s.Key);
                     Add(s.DisplayName + (cd > 0 ? $" · {cd} t." : $" · {s.EffectiveManaCost ?? s.ManaCost} PM"), () =>
@@ -162,20 +186,20 @@ public partial class SideBattle
                         else Cast(s);
                     }, LessonLock(s.Key) ?? s.UnavailableReason ?? (cd > 0 ? "Recharge" : s.LegalTargetIds?.Count > 0 ? null : "Aucune cible"));
                 }
-                if (!artsPanel && spatial == null && view.CounterGuard is { } c && c.PorteurId == id)
+                if (spatial == null && view.CounterGuard is { } c && c.PorteurId == id)
                     Add("Contre-garde", () =>
                     {
                         if (c.MobileRanks?.Count > 0) Browse("mobile");
                         else if (c.DesignationTargets?.Count > 0) Pick(new("counter", id), c.DesignationTargets, null, "Protection");
                         else Submit(new("counter", id));
                     }, LessonLock("counter") ?? (c.Available ? null : c.UnavailableReason ?? "Indisponible"));
-                heading = artsPanel ? (options.Count==0?"Aucun Art utilisable en combat":"Arts") : (options.Count==0?"Aucun talent actif":"Talents");
+                heading = options.Count==0?"Aucun talent actif":"Talents";
                 break;
             default:
                 Add("Attaque", Attack, a.BasicAttack?.LegalTargetIds.Count > 0 ? LessonLock(TacticalBasicAttack.Key) : "Hors de portée");
                 Add("Talents  ›", () => Browse("skills"), LessonLock(PorteurInnate.Key));
                 if(CharacterArts.IsEligible(a.Combatant.SourceDefinitionKey))
-                    Add("Arts  ›", () => Browse("arts"), !NativeProfile.ArtsIntroduced?NativeProfile.ArtsLockedReason:LessonLock("arts"));
+                    Add("Arts  ›", () => Browse("arts"), !view.ArtsIntroduced?NativeProfile.ArtsLockedReason:LessonLock("arts"));
                 Add("Objets  ›", () => Browse("items"), LessonLock("item"));
                 Add("Se déplacer", () => Browse("move"), LessonLock("move") ?? (a.LegalMoveRanks?.Count > 0 ? null : "Aucun rang"));
                 if (view.CanFlee) Add("Fuir", () => Submit(new("flee", id)), LessonLock("flee"));
@@ -218,7 +242,12 @@ public partial class SideBattle
                     _=>b.TooltipText
                 };
             }
-            if(panel is "skills" or "arts")
+            if(panel=="arts"&&o.Reason==null)
+            {
+                var art=a.Arts?.FirstOrDefault(v=>o.Label.StartsWith(v.DisplayName,StringComparison.Ordinal));
+                if(art!=null)b.TooltipText=art.Description;
+            }
+            if(panel=="skills")
                 foreach(var skill in a.Combatant.Skills.Where(v=>o.Label.StartsWith(v.DisplayName)))
                 {
                     if(o.Reason==null)b.TooltipText=view.SkillDescriptions?.GetValueOrDefault(skill.Key)??skill.DisplayName;

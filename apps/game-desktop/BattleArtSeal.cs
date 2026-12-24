@@ -16,8 +16,8 @@ internal sealed class BattleArtSeal
     internal static bool IsInvocation(TacticalCombatEventDto? cue,IReadOnlyCollection<CombatantSkillRuntimeDto>? skills)
         => cue is { Kind: TacticalCombatEventDto.SkillKind, Automatic:false, SkillKey: { } key } &&
            !TacticalBasicAttack.IsAnyBasicKey(key) && key is not ("action.basic.guard" or "skill.basic.guard") &&
-           skills?.Any(s=>string.Equals(s.Key,key,StringComparison.OrdinalIgnoreCase) &&
-               string.Equals(s.Category,"Magic",StringComparison.OrdinalIgnoreCase))==true;
+           (CombatArts.IsArt(key)||skills?.Any(s=>string.Equals(s.Key,key,StringComparison.OrdinalIgnoreCase) &&
+               string.Equals(s.Category,"Magic",StringComparison.OrdinalIgnoreCase))==true);
 
     internal static Pose Sample(float elapsed,float contact,float duration,bool reduced)
     {
@@ -61,7 +61,7 @@ internal sealed class BattleArtSeal
             8,0,18,[],"neutral",Category:"Magic");
         var physical=magic with { Key="skill.test.physical",Category="Physical" };
         var cue=TacticalCombatEventDto.Skill(id,"Mage",magic.Key,magic.DisplayName,id,[],visual:"grimoire");
-        if(!IsInvocation(cue,[magic,physical]) ||
+        if(!IsInvocation(cue with { SkillKey=CombatArts.VeilSkill },[]) || !IsInvocation(cue,[magic,physical]) ||
            IsInvocation(cue with { SkillKey=physical.Key,Visual="magic" },[magic,physical]) ||
            IsInvocation(cue with { Automatic=true },[magic]) ||
            IsInvocation(cue with { SkillKey=TacticalBasicAttack.Key },[magic with {Key=TacticalBasicAttack.Key}]) ||
