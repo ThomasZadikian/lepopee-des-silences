@@ -21,6 +21,12 @@ public partial class Camp
     static readonly ConversationMark[] SiblingsMarks=[
         new("porteur",new(824,752)),new("mane",new(792,656)),
         new("mina",new(736,704)),new("thomas",new(880,704))];
+    // The full-body reading pose from Basile's existing atlas lets him
+    // address the group on the clear path in front of his workplace.
+    static readonly ConversationMark[] BasileMarks=[
+        new("porteur",new(1104,552)),new("mane",new(1128,488)),
+        new("mina",new(1040,512)),new("thomas",new(1136,608)),
+        new("basile",new(1200,552))];
 
     void BeginConversationStage(string id)
     {
@@ -66,7 +72,7 @@ public partial class Camp
             if(acceptedConversation)
             {
                 Save(showNotice:false);
-                Say(ended=="hizumi"?"Hizumi a rejoint le groupe":"Mina et Satyr ont rejoint le groupe");
+                Say(ended switch { "hizumi"=>"Hizumi a rejoint le groupe", "siblings"=>"Mina et Satyr ont rejoint le groupe", _=>QuestNotification });
             }
         }
         else pageTime=0;
@@ -74,7 +80,7 @@ public partial class Camp
 
     void PlaceConversationStage()
     {
-        var marks=stagedConversation=="hizumi"?HizumiMarks:SiblingsMarks;
+        var marks=stagedConversation switch { "hizumi"=>HizumiMarks, "siblings"=>SiblingsMarks, _=>BasileMarks };
         foreach(var mark in marks)
         {
             if(!grid.Can(mark.Foot))throw new InvalidOperationException("Position de dialogue impraticable : "+mark.Id);
@@ -82,7 +88,7 @@ public partial class Camp
         }
         var center=marks.Select(m=>m.Foot).Aggregate(Vector2.Zero,(a,b)=>a+b)/marks.Length;
         conversationFocus=center+new Vector2(0,72);
-        pos=conversationFeet["porteur"];Face(center-pos);
+        pos=conversationFeet["porteur"];Face((stagedConversation=="basile"?conversationFeet["basile"]:center)-pos);
         zoom=reducedTutorialMotion?1:Math.Max(stageSavedZoom,1.48f);
     }
 
@@ -101,6 +107,7 @@ public partial class Camp
         {
             if(stagedConversation=="hizumi"&&phase==1)phase=2;
             if(stagedConversation=="siblings"&&phase==2)phase=3;
+            if(stagedConversation=="basile"&&phase==3)phase=4;
         }
         else{pos=savedConversationPos;row=savedConversationRow;flip=savedConversationFlip;}
         conversationFeet.Clear();
@@ -112,15 +119,16 @@ public partial class Camp
     {
         direction=a.Row;mirror=a.Flip;
         if(!conversationFeet.TryGetValue(a.Id,out foot))return false;
-        var center=conversationFeet.Values.Aggregate(Vector2.Zero,(x,y)=>x+y)/conversationFeet.Count;
+        var center=stagedConversation=="basile"&&a.Id!="basile"?conversationFeet["basile"]:
+            conversationFeet.Values.Aggregate(Vector2.Zero,(x,y)=>x+y)/conversationFeet.Count;
         (direction,mirror)=Facing(center-foot);
         return true;
     }
 
     void PreviewCompanionConversation(string id)
     {
-        if(id is not ("hizumi" or "siblings"))throw new ArgumentException("Conversation inconnue.");
-        phase=id=="hizumi"?1:2;pos=sites[id].Stand;Layout();
+        if(id is not ("hizumi" or "siblings" or "basile"))throw new ArgumentException("Conversation inconnue.");
+        phase=id switch {"hizumi"=>1,"siblings"=>2,_=>3};pos=sites[id].Stand;Layout();
         // L'aperçu emploie la même interaction et le même dialogue que le jeu.
         _Input(new InputEventKey{Keycode=Key.E,Pressed=true});
         if(!ConversationActive)throw new InvalidOperationException("Aperçu de rencontre indisponible.");
@@ -149,9 +157,9 @@ public partial class Camp
             if(stageTransition)throw new Exception("Fondu bloqué.");
         }
         FinishFade();
-        int expected=id=="hizumi"?2:4;
+        int expected=id=="hizumi"?2:id=="basile"?5:4;
         if(conversationFeet.Count!=expected||phase!=initialPhase||dialog!=id||page!=0||
-           actors.Count(a=>a.Hero&&a.Art.Sprite.Visible&&conversationFeet.ContainsKey(a.Id))!=expected-1||
+           actors.Count(a=>a.Hero&&a.Art.Sprite.Visible&&conversationFeet.ContainsKey(a.Id))!=(id=="hizumi"?1:3)||
            conversationFeet.Values.Any(p=>!grid.Can(p))||conversationFeet.Values.Distinct().Count()!=expected)
             throw new Exception("Participants ou disposition de dialogue incorrects.");
         foreach(var a in actors.Where(a=>a.Hero&&conversationFeet.ContainsKey(a.Id)))
@@ -175,6 +183,18 @@ public partial class Camp
                !string.Join(" ",pages.Select(p=>p.Text.Replace('\n',' '))).Contains("origines mêmes")||
                !Str(script[^1],"text").StartsWith("Retournons voir Basile.",StringComparison.Ordinal))
                 throw new Exception("Dialogue de recrutement incomplet.");
+        }
+        if(id=="basile")
+        {
+            var script=data.GetProperty("basileReport").EnumerateArray().ToArray();
+            var words=string.Join(" ",pages.Select(p=>p.Text.Replace('\n',' ')));
+            if(script.Length!=14||!words.Contains("Il n’a jamais existé.")||!words.Contains("Sa voix… Je ne veux plus jamais entendre cette voix.")||
+               !words.Contains("niveau le plus bas du temple")||!words.Contains("pas dégagé les passages")||
+               pages.Select(p=>p.Name).Distinct().Count()!=5||
+               !actors.Single(a=>a.Id=="basile").Art.Sprite.Visible||
+               ((AtlasTexture)actors.Single(a=>a.Id=="basile").Art.Sprite.Texture).Region.Size.Y!=148||
+               ObjectiveText!="Aller voir Basile")
+                throw new Exception("Le rapport de Basile ou sa mise en scène ne respecte pas le scénario.");
         }
         Dismiss();FinishFade();
         if(ConversationActive||dialog!=""||phase!=initialPhase||pos!=initialPos||follow!=initialFollow)
@@ -208,6 +228,23 @@ public partial class Camp
             if(pos.X<=at.X||!grid.Can(pos)||!player.Art.Sprite.Visible||dialog!="")
                 throw new Exception("Le Porteur ne reprend pas le contrôle après le recrutement.");
             GD.Print("CAMP_PARTY_RECRUITED_OK : équipe complète, objectif Basile, notification et exploration libre.");
+        }
+        if(id=="basile")
+        {
+            if(ObjectiveText!=NativeProfile.TempleDepthObjective||notice!=QuestNotification||
+               actors.Any(a=>a.Hero&&a.Art.Sprite.Visible)||route.Count!=0||pending!=null||
+               !grid.Can(pos)||!Available(sites["ruin"])||grid.Path(pos,sites["ruin"].Stand).Length==0)
+                throw new Exception("Le rapport doit libérer le Camp, l’accès au Temple et le suivi principal.");
+            // Manual walking to a neighbouring tile remains legal. No automatic
+            // walk to the Temple or imposed itinerary is started by Basile.
+            var before=pos;
+            var target=pos-new Vector2(grid.Unit*2,0);
+            if(!grid.Can(target))throw new Exception("Appui libre près de Basile introuvable.");
+            Go(target,null);
+            for(int i=0;i<30&&route.Count>0;i++)_Process(.05);
+            if(pos==before||pos.DistanceTo(target)>.5f||phase!=4||dialog!=""||pending!=null)
+                throw new Exception("Exploration libre après le rapport de Basile indisponible.");
+            GD.Print("CAMP_BASILE_REPORT_OK : rapport complet, nouvel objectif, liberté de déplacement.");
         }
         GD.Print("CAMP_CONVERSATION_STAGE_OK "+id+" : fondu, regards, participants, annulation et recrutement.");
     }

@@ -421,7 +421,7 @@ public partial class TempleScene : Node2D
         PutBubble(_slateBubble, _inscription);
         PutBubble(_doorBubble, _threshold);
         _doorBubble.Text = _state.Open ? "E · Franchir la porte" : "E · Porte de pierre";
-        _objective.Text = !_state.Observed ? "Examinez la stèle" : !_state.Open ? "Rejoignez la porte" : "Franchissez la porte";
+        _objective.Text = NativeProfile.TempleDepthObjective;
         _contextAction.Text = _state.Open ? "Franchir la porte" : _state.Observed ? "Rejoindre la porte" : "Examiner la stèle";
         _contextAction.Disabled = !worldFree;
         var count = Math.Min((int)(_letterTime * TextRate), _sentence.Length);
@@ -451,6 +451,7 @@ public partial class TempleScene : Node2D
             _UnhandledInput(new InputEventKey { Keycode = Key.V, Pressed = true });
             Require(_follow == before, "le Carnet bloque la caméra d’exploration");
         });
+        Require(_objective.Text==NativeProfile.TempleDepthObjective,"objectif du rapport de Basile transmis au Temple");
         Require(_closed.Can(_start), "point d’entrée");
         Require(_closed.Path(_threshold, _exit).Length == 0, "pas de traversée porte fermée");
         Require(!_state.TryOpen(_marks.Single(m => m.Caption == "Croissant").Id), "stèle obligatoire");
@@ -475,6 +476,7 @@ public partial class TempleScene : Node2D
         Approach(Target.Door);
         for (int i = 0; i < 220 && !_arrived; i++) Tick(.05f, false);
         Require(_arrived && _player.DistanceTo(_exit) < .1f && _panel == Target.End, "porte franchie sans sortie Hall");
+        Require(_objective.Text==NativeProfile.TempleDepthObjective,"la stèle et la porte sont des étapes locales, pas la chambre de Basile");
         GD.Print("TEMPLE_SMOKE_OK : stèle, masques fermé/ouvert, deux symboles rejetés, groupe, ouverture puis seuil franchi.");
     }
 

@@ -218,7 +218,7 @@ public partial class Camp : Node2D
         Interact(sites["basile"]);Dismiss();
         if(phase!=0)throw new Exception("Échap ne doit pas valider une conversation.");
         foreach(var id in new[]{"basile","hizumi","siblings","basile"}){
-            if(id is "hizumi" or "siblings"){VerifyConversationStage(id);continue;}
+            if(id is "hizumi" or "siblings" || id=="basile"&&phase==3){VerifyConversationStage(id);continue;}
             Interact(sites[id]); while(dialog!=""){pageTime=999;Advance();}
         }
         if(phase!=4)throw new Exception("Progression du Camp");
@@ -274,7 +274,8 @@ public partial class Camp : Node2D
             // Basile's sheet deliberately shows only the torso above the desk.
             float unit=size/160f;
             sprite.Scale=Vector2.One*unit;
-            sprite.Position=pt-new Vector2(80,ResidentFoot(a.Id))*unit;
+            var anchor=a.Id=="basile"&&ConversationPlaced&&conversationFeet.ContainsKey("basile")?138:ResidentFoot(a.Id);
+            sprite.Position=pt-new Vector2(80,anchor)*unit;
             sprite.FlipH=mirror;
         }
         a.Art.Key=Order(pt.Y);
@@ -345,6 +346,11 @@ public partial class Camp : Node2D
                 var atlas=(AtlasTexture)a.Art.Sprite.Texture;
                 int cell=anselmeWalking&&(int)(anselmeStride/9)%2==0?2:1;
                 atlas.Region=new Rect2(cell*160,0,160,148);
+            }
+            if(a.Id=="basile")
+            {
+                var atlas=(AtlasTexture)a.Art.Sprite.Texture;
+                atlas.Region=new Rect2(160,0,160,staged?148:93);
             }
             if(staged)at=stagedFoot;
             Place(a,at,staged?stagedRow:a.Row,staged?stagedFlip:porter?wave>=8:a.Flip,0);
@@ -475,7 +481,9 @@ public partial class Camp : Node2D
     }
     void AddLines(string key){
         foreach(var l in data.GetProperty(key).EnumerateArray()){
-            var sp=Str(l,"speaker");Add(Str(data.GetProperty("speakers"),sp),Str(l,"text"),Str(data.GetProperty("portraits"),sp));
+            var sp=Str(l,"speaker");
+            if(sp=="basile"){var resident=data.GetProperty("residents").EnumerateArray().Single(a=>Str(a,"id")==sp);Add(Str(resident,"name"),Str(l,"text"),Str(resident,"portrait"));}
+            else Add(Str(data.GetProperty("speakers"),sp),Str(l,"text"),Str(data.GetProperty("portraits"),sp));
         }
     }
     void Interact(Site s){
@@ -484,7 +492,8 @@ public partial class Camp : Node2D
         var portrait=data.GetProperty("residents").EnumerateArray().Where(a=>Str(a,"id")==s.Id).Select(a=>Str(a,"portrait")).FirstOrDefault();
         switch(s.Id){
             case "basile" when phase is 0 or 1 or 2:Add(s.Name,Str(data,"briefing"),portrait);break;
-            case "basile":Add(s.Name,phase==3?"":" ",portrait);break;
+            case "basile" when phase==3:AddLines("basileReport");break;
+            case "basile":Add(s.Name,"Descendez jusqu’au niveau le plus bas du temple.",portrait);break;
             case "hizumi" when phase==1:AddLines("hizumi");break;
             case "hizumi":Say("Parlez au Maître d’œuvre Basile.");return;
             case "siblings" when phase==2:AddLines("siblings");break;
@@ -497,7 +506,7 @@ public partial class Camp : Node2D
         }
         if(pages.Count==0)pages.Add(new(s.Name,"",portrait));
         page=0;pageTime=0;dialog=s.Id;
-        if(s.Id=="hizumi"&&phase==1||s.Id=="siblings"&&phase==2)BeginConversationStage(s.Id);
+        if(s.Id=="hizumi"&&phase==1||s.Id=="siblings"&&phase==2||s.Id=="basile"&&phase==3)BeginConversationStage(s.Id);
     }
     static string Encode(CampSave saved)=>JsonSerializer.Serialize(saved);
     static string SavePath=>NativeProfile.CampSavePath;
@@ -564,7 +573,7 @@ public partial class Camp : Node2D
         if(ended=="ruin"&&ResourceLoader.Exists(NativeProfile.TempleScene)){
             GetTree().ChangeSceneToFile(NativeProfile.TempleScene);return;
         }
-        if(ended=="basile"){int before=phase;if(phase==0)phase=1;else if(phase==3)phase=4;if(before!=phase)Save(showNotice:false);}
+        if(ended=="basile"){int before=phase;if(phase==0)phase=1;if(before!=phase)Save(showNotice:false);}
     }
     sealed partial class CampHud(Camp c):Node2D{
         static readonly Color Gold=NativeUi.Gold,Text=NativeUi.Text;

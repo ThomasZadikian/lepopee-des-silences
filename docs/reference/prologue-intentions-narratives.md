@@ -11,3 +11,7 @@ Décisions narratives données par Thomas le 23 décembre 2026. Elles constituen
 ## Dialogue en jeu
 
 La conversation de recrutement dans `apps/game-desktop/assets/camp.json` contient les 22 répliques validées : découverte initiale, danger de la chambre, intérêt du Conseil, engagement de Mina aux côtés de Satyr, puis retour vers Basile. Les raisons spécifiques de chacun ne doivent être révélées qu’au rythme décidé par l’auteur. La dernière validation ajoute Satyr et Mina à l’équipe, affiche l’objectif « Aller voir Basile » et rend au joueur le contrôle du Porteur. Les prochains dialogues ne sont pas encore rédigés.
+
+### Dernier rapport de Basile
+
+Basile dirige les fouilles mais refuse d’y risquer de nouveau ses hommes. Deux de ses amis sont revenus de la chambre en ayant perdu la raison, avec ces propos : « Il n’a jamais existé » et « Sa voix… Je ne veux plus jamais entendre cette voix ». Le chemin principal descend jusqu’au niveau le plus bas du temple. Les pièces adjacentes sont explorables librement, mais leurs passages ne sont pas dégagés. Le dialogue de 14 répliques dans `camp.json` est validé. Après sa dernière réplique, l’objectif principal devient « Rejoindre la pièce au fond du temple » et persiste dans le vestibule ; les salles plus profondes ne sont pas encore raccordées.

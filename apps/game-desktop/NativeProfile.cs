@@ -3,6 +3,7 @@ internal static class NativeProfile
     internal const string MenuScene="res://MainMenu.tscn";
     internal const string ClearingScene="res://ClearingIntro.tscn";
     internal const string CampScene="res://Camp.tscn";
+    internal const string TempleDepthObjective="Rejoindre la pièce au fond du temple";
     internal const string TempleScene="res://TempleScene.tscn";
     internal static string Name { get; set; } = "";
     internal static bool ResumeCamp { get; set; }
