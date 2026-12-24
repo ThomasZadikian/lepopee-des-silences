@@ -23,3 +23,9 @@ Vérification graphique à 1 280 × 720, mouvement réduit : le déplacement du 
 
 ## Correction de profondeur du 24 décembre
 La lumière d'un projecteur ne considère le Porteur comme obstacle qu'en fonction de son appui dans le cône au sol, en plus de la silhouette projetée. Chaque source a son bit d'ombre mobile distinct ; les ombres statiques sont conservées. La lanterne mobile est un sixième petit PointLight2D, indépendant des projecteurs et du Voile. Comparaison réelle à l'appui (1904, 528), derrière le quatrième projecteur : la luminance de son îlot éclairé reste à 135,43/255 avant et pendant le passage. Le rayon nacre traversé à l'avant reste interrompu (123,27→30,46).
+
+## Mise en scène d'arrivée (préparation, non raccordée)
+- L'arrivée se fait par l'escalier **nord-est**. L'escalier sud-ouest est le futur seuil suivant. Les deux appuis restent praticables, sans liaison au scénario pour le moment.
+- Les cinq socles reçoivent le sceau stellaire peint déjà validé pour le combat, projeté au sol et en retrait des obstacles, respiration et apparition déphasées, sans effet fonctionnel. En mouvement réduit, sceau fixe.
+- L'aperçu `-- --lentilles-arrival-preview` utilise le moteur en direct : fondu, panoramique du nord-est vers l'ouest, retour à la vue entière, déplacements décalés des quatre héros sur le véritable masque, placement en cercle autour du projecteur le plus proche de l'entrée ; caméra resserrée et attente. Commandes bloquées durant la mise en scène. Les compagnons projettent eux aussi des ombres locales selon leur profondeur. Aucun dialogue ou déblocage inventé ; Entrée termine l'aperçu après l'arrivée en restituant le Porteur seul, sans sauvegarde.
+- Contrôle LENTILLES_ARRIVAL_SEALS_OK : quatre appuis distincts, trajets réels, profondeur, présentation et contrôles, sceaux, aucun changement de progression.

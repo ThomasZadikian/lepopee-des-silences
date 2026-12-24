@@ -4,12 +4,12 @@
   "floorSplit": 0.343,
   "texture": "res://assets/temple/lentilles/architecture.webp",
   "entrance": [
-    480,
-    1152
-  ],
-  "exit": [
     2208,
     464
+  ],
+  "exit": [
+    480,
+    1152
   ],
   "walkable": [
     [
@@ -954,5 +954,44 @@
       1536,
       840
     ]
+  },
+  "arrival": {
+    "starts": [
+      [
+        2208,
+        464
+      ],
+      [
+        2144,
+        464
+      ],
+      [
+        2256,
+        432
+      ],
+      [
+        2160,
+        544
+      ]
+    ],
+    "marks": [
+      [
+        2016,
+        608
+      ],
+      [
+        1808,
+        560
+      ],
+      [
+        1856,
+        704
+      ],
+      [
+        2016,
+        704
+      ]
+    ],
+    "projector": "projecteur-4"
   }
 }

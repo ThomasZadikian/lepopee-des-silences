@@ -53,9 +53,14 @@ public partial class TempleLentilles : Node2D
             var middle=demonstration.Source.Lerp(demonstration.Aim,.56f);
             blocked=NearestWalkable(middle+new Vector2(0,40));
             unblocked=NearestWalkable(middle+new Vector2(0,160));
-            BuildUi();Layout(0,0);
+            BuildUi();BuildArrival(data.GetProperty("arrival"));Layout(0,0);
             var args=OS.GetCmdlineUserArgs();
-            if(args.Contains("--lentilles-smoke")){Verify();GetTree().Quit();return;}
+            if(args.Contains("--lentilles-smoke")){Verify();VerifyArrival();GetTree().Quit();return;}
+            int arrivalCapture=Array.IndexOf(args,"--lentilles-arrival-capture");
+            if(args.Contains("--lentilles-arrival-preview")||arrivalCapture>=0)
+            {
+                StartArrival(arrivalCapture<0?null:args.ElementAtOrDefault(arrivalCapture+1)??"user://lentilles-arrival.png");return;
+            }
             preview=args.Contains("--lentilles-preview");
             if(preview){foot=unblocked;Layout(0,0);}
             int capture=Array.IndexOf(args,"--lentilles-capture");
@@ -79,7 +84,7 @@ public partial class TempleLentilles : Node2D
         var layer=new CanvasLayer{Layer=2};AddChild(layer);
         hud=new Control{Size=viewport,MouseFilter=Control.MouseFilterEnum.Ignore};layer.AddChild(hud);
         hud.Draw+=()=>{
-            if(notebook.IsOpen||dialog.Visible)return;
+            if(notebook.IsOpen||dialog.Visible||arrivalActive)return;
             NativeUi.DrawExplorationTitle(hud,"Chambre des lentilles voilées");
             NativeUi.DrawExplorationObjective(hud,NativeProfile.TempleDepthObjective);
         };
@@ -97,6 +102,7 @@ public partial class TempleLentilles : Node2D
     }
     void OpenMenu()
     {
+        if(arrivalActive)return;
         path.Clear();dialogTitle="Menu";dialogText="Revenir à l’écran titre ou poursuivre la visite de la chambre ?";
         letterTime=0;dialog.Choices.Hide();dialog.Show();RefreshDialog();
     }
@@ -110,6 +116,11 @@ public partial class TempleLentilles : Node2D
     void RevealOrClose(){RevealText();}
     public override void _UnhandledInput(InputEvent e)
     {
+        if(arrivalActive)
+        {
+            if(arrivalReady&&e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Enter})FinishArrivalPreview();
+            return;
+        }
         if(preview)return;
         if(dialog.Visible)
         {
@@ -125,7 +136,7 @@ public partial class TempleLentilles : Node2D
     }
     void Go(Vector2 at)
     {
-        if(dialog.Visible||notebook.IsOpen||!Grid.Can(at))return;
+        if(arrivalActive||dialog.Visible||notebook.IsOpen||!Grid.Can(at))return;
         var route=Grid.Path(foot,at);if(route.Length==0)return;
         path.Clear();foreach(var p in route)path.Enqueue(p);
     }
@@ -133,12 +144,13 @@ public partial class TempleLentilles : Node2D
     {
         if(scenery==null)return;
         float dt=(float)Math.Min(delta,.08);
+        if(arrivalActive){TickArrival(dt);return;}
         if(preview&&path.Count==0)
         {
             previewWait-=dt;
             if(previewWait<=0&&leg<3)
             {
-                Go(leg switch{0=>blocked,1=>unblocked,_=>exit});leg++;previewWait=1.15f;
+                Go(leg switch{0=>blocked,1=>unblocked,_=>entrance});leg++;previewWait=1.15f;
             }
         }
         Tick(dt,!preview);
@@ -183,7 +195,7 @@ public partial class TempleLentilles : Node2D
         // The real light pass colours the original pixels directly. No baked
         // tint sampled from the dark painting and no replacement of the atlas.
         scenery.Update(foot,dt,0,flip);
-        lights.Update(foot,size/128,flip,dt);
+        lights.Update(foot,size/128,flip,dt);lights.UpdateCompanions(world,[]);
         notebookButton.Visible=artsButton.Visible=menuButton.Visible=!dialog.Visible;
         RefreshDialog();hud.QueueRedraw();
     }
@@ -203,7 +215,7 @@ public partial class TempleLentilles : Node2D
         // projected sprite can overlap the lens despite standing behind it.
         var rearLamp=lights.Lenses[3];
         var rearBase=scenery.Pieces.Single(p=>p.Id==rearLamp.Id).Foot;
-        var rearPoints=Grid.Path(foot,exit).Where(p=>p.Y<rearBase.Y-12&&p.DistanceTo(rearBase)<110).ToArray();
+        var rearPoints=Grid.Path(foot,entrance).Where(p=>p.Y<rearBase.Y-12&&p.DistanceTo(rearBase)<110).ToArray();
         Require(rearPoints.Length>0,"Le trajet de référence doit passer derrière le projecteur.");
         foreach(var p in rearPoints)
         {

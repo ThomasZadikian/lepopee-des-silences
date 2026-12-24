@@ -11,7 +11,10 @@ internal sealed class TempleLensLights
     readonly LightOccluder2D walker;
     readonly PointLight2D lantern;
     internal PointLight2D Lantern=>lantern;
-    readonly Node2D dust;
+    readonly Node2D dust,seals;
+    readonly BattleArtSeal sealArt=new();
+    readonly List<LightOccluder2D> companionMasks=[];
+    internal CanvasItem SealLayer=>seals;
     readonly Texture2D glow;
     readonly bool still;
     readonly Vector2[] silhouette=[new(-16,0),new(-24,-27),new(-25,-60),new(-18,-79),new(2,-87),new(23,-73),new(25,-33),new(15,0)];
@@ -54,6 +57,12 @@ internal sealed class TempleLensLights
                 ZIndex=prop.Sprite.ZIndex+1};
             world.AddChild(glass);
         }
+        // Reuse the validated painted stellar seal, on the ground behind the
+        // physical bases. Slow staggered breathing rather than a new spell.
+        sealArt.Load(path=>GD.Load<Texture2D>("res://assets/"+path));
+        seals=new Node2D{Name="SceauxDesProjecteurs",ZIndex=-1998,
+            Material=new CanvasItemMaterial{LightMode=CanvasItemMaterial.LightModeEnum.Unshaded,BlendMode=CanvasItemMaterial.BlendModeEnum.Add}};
+        seals.Draw+=DrawSeals;world.AddChild(seals);
         // Occluders have independent shapes; a pillar can block one projector,
         // never switch off the others. Static masks are never rebuilt per frame.
         foreach(var mask in data.GetProperty("occlusions").EnumerateArray().Where(o=>o.GetProperty("role").GetString()!.StartsWith("pilier")))
@@ -98,7 +107,30 @@ internal sealed class TempleLensLights
         time+=dt;
         lantern.Energy=.90f*(still?1:1+.04f*Mathf.Sin(time*3.1f));
         for(int i=0;i<lenses.Count;i++)lenses[i].Light.Energy=2.05f*(still?1:1+.018f*Mathf.Sin(time*1.7f+i*1.4f));
-        if(!still)dust.QueueRedraw();
+        if(!still){dust.QueueRedraw();seals.QueueRedraw();}
+    }
+    internal void UpdateCompanions(Node2D world,IReadOnlyList<(Vector2 Foot,float Scale)> companions)
+    {
+        while(companionMasks.Count<companions.Count)
+            companionMasks.Add(AddOccluder(world,"OmbreCompagnon"+companionMasks.Count,silhouette,Vector2.Zero));
+        for(int i=0;i<companionMasks.Count;i++)
+        {
+            var o=companionMasks[i];
+            if(i>=companions.Count){o.OccluderLightMask=0;o.Hide();continue;}
+            var c=companions[i];o.Show();o.Position=c.Foot;o.Scale=Vector2.One*c.Scale;
+            int bits=0;foreach(var lens in lenses)if(GroundEligible(lens,c.Foot,c.Scale))bits|=lens.ActorMask;
+            o.OccluderLightMask=bits;
+        }
+    }
+    void DrawSeals()
+    {
+        for(int i=0;i<lenses.Count;i++)
+        {
+            var lens=lenses[i];
+            float wave=still?.68f:.5f+.5f*Mathf.Sin(time*1.55f+i*.91f);
+            var pose=new BattleArtSeal.Pose(23+Mathf.RoundToInt(8*wave),.32f+.23f*wave);
+            sealArt.Draw(seals,lens.Base-new Vector2(0,11),79,pose);
+        }
     }
     private static bool GroundEligible(Lens lens,Vector2 foot,float characterScale)
     {
@@ -116,8 +148,12 @@ internal sealed class TempleLensLights
     internal bool CanWalkerOcclude(Lens lens)=>(walker.OccluderLightMask&lens.ActorMask)!=0;
     internal bool WalkerBlocks(Lens lens,Vector2 point)
     {
-        if(!CanWalkerOcclude(lens))return false;
-        var points=silhouette.Select(p=>walker.Position+p*walker.Scale).ToArray();
+        return BodyBlocks(walker,lens,point);
+    }
+    bool BodyBlocks(LightOccluder2D body,Lens lens,Vector2 point)
+    {
+        if((body.OccluderLightMask&lens.ActorMask)==0)return false;
+        var points=silhouette.Select(p=>body.Position+p*body.Scale).ToArray();
         for(int i=0;i<points.Length;i++)
             if(Geometry2D.SegmentIntersectsSegment(lens.Source,point,points[i],points[(i+1)%points.Length]).VariantType!=Variant.Type.Nil)return true;
         return false;
@@ -133,7 +169,7 @@ internal sealed class TempleLensLights
             {
                 float t=.20f+.70f*((j*.37f)%1),phase=j*2.7f+lens.Source.X*.006f;
                 var at=lens.Source+ray*t+normal*(Mathf.Sin(time*.58f+phase)*18*t);
-                if(WalkerBlocks(lens,at))continue;
+                if(WalkerBlocks(lens,at)||companionMasks.Any(o=>BodyBlocks(o,lens,at)))continue;
                 float alpha=.12f+.10f*(.5f+.5f*Mathf.Sin(time*1.4f+phase));
                 dust.DrawTextureRect(glow,new Rect2(at-new Vector2(4,4),new Vector2(8,8)),false,new Color(lens.Color,alpha));
             }

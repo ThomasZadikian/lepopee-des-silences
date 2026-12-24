@@ -59,7 +59,7 @@ public partial class MainMenu : Control
         }
         // User arguments survive scene changes. Consume the preview once so Escape returns to the title.
         var root=GetTree().Root;
-        if(args.Any(a=>a is "--lentilles" or "--lentilles-smoke" or "--lentilles-preview" or "--lentilles-capture")&&!root.HasMeta("lentilles_started"))
+        if(args.Any(a=>a is "--lentilles" or "--lentilles-smoke" or "--lentilles-preview" or "--lentilles-capture" or "--lentilles-arrival-preview" or "--lentilles-arrival-capture")&&!root.HasMeta("lentilles_started"))
         {root.SetMeta("lentilles_started",true);CallDeferred(nameof(OpenLensRoom));return;}
         if(args.Contains("--native-campaign-smoke")){CallDeferred(nameof(OpenCampaignSmoke));return;}
         if(args.Any(a=>a is "--clearing-intro-preview" or "--clearing-intro-smoke" or "--clearing-intro-autoplay" or "--clearing-duel"))

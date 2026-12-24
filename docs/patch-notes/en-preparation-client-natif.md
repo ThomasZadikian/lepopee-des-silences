@@ -176,3 +176,6 @@
 - Aperçu isolé --lentilles ; test --lentilles-smoke, démonstration --lentilles-preview. La liaison à la galerie, la chambre de la folie, les énigmes et le déblocage narratif des Arts attendent la validation. Aucun changement de sauvegarde ni de progression.
 
 - Correction après validation visuelle : chaque projecteur possède un masque d’ombre distinct pour le Porteur, activé par sa position au sol devant l’appareil plutôt que par une seule superposition écran. Une lanterne mobile et discrète éclaire réellement le sol et les éléments proches ; aucun effet sur le Voile ou les Arts. Le passage arrière exact du quatrième projecteur est couvert par le test.
+
+- Les socles des cinq projecteurs portent une variation respirante du sceau stellaire existant, en perspective au sol, sans effet de combat ni déblocage. Le sceau reste immobile en mouvement réduit.
+- Préparation de la présentation de l'arrivée nord-est : fondu, balayage de la chambre, marche des quatre protagonistes sur les chemins réellement praticables et placement face au premier projecteur. Aucun dialogue inventé ; les Arts restent verrouillés. La scène est encore un aperçu isolé, le raccordement et la conversation attendent la suite du scénario.
