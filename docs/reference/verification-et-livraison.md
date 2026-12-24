@@ -65,4 +65,4 @@ Le comparateur indique les totaux d’équipe et par nom de héros, le différen
 
 La lecture des fichiers d’une branche ne prouve ni leur promotion dans la branche par défaut, ni l’arrêt d’un environnement web existant, ni un résultat de CI. Vérifier ces états séparément.
 
-Un push sur `feature/native-godot` déclenche le candidat Windows de ce commit. L’artefact n’est retenu qu’après les vérifications, sans publication web ni fusion automatique. Pour itérer sans attendre ce candidat, utilise la tâche VS Code **Infinite Way : lancer le jeu natif**.
+Un push sur `feature/introduction` ou `feature/native-godot` déclenche le candidat Windows de ce commit. L’artefact n’est retenu qu’après les vérifications, sans publication web ni fusion automatique. Pour itérer sans attendre ce candidat, utilise la tâche VS Code **Infinite Way : lancer le jeu natif**.

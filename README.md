@@ -24,7 +24,7 @@ Installe le SDK indiqué dans `global.json` et Godot **4.8 stable .NET**. Sur Wi
 
 Ouvre le dépôt dans VS Code, puis **Ctrl+Maj+P → Tâches : exécuter une tâche → Infinite Way : lancer le jeu natif**. La tâche importe les ressources, compile les sources de ton dossier de travail et lance le jeu, sans serveur ni export. Utilise `git pull --ff-only` pour récupérer les modifications distantes avant de relancer. Ferme le jeu avant de relancer la tâche.
 
-Chaque push sur `feature/native-godot` lance séparément la construction Windows dans **Actions → Windows desktop candidate**. Si les tests réussissent, le ZIP est disponible dans les artefacts de l’exécution. Ce ZIP n’est pas requis pour les essais locaux.
+Chaque push sur `feature/introduction` ou `feature/native-godot` lance séparément la construction Windows dans **Actions → Windows desktop candidate**. Si les tests réussissent, le ZIP est disponible dans les artefacts de l’exécution. Ce ZIP n’est pas requis pour les essais locaux.
 
 ## Développer et vérifier
 
