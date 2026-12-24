@@ -305,7 +305,7 @@ public sealed class RunItem
       or RunItemEffectType.AttackPowerBuff
       or RunItemEffectType.MagicDamageReductionBuff;
 
-    public bool CanTargetCompanionOutsideCombat => EffectType is
+    public bool CanTargetCompanionOutsideCombat => !IsGroupHeal && EffectType is
         RunItemEffectType.Heal or RunItemEffectType.ManaRestore
         or RunItemEffectType.HealAndManaRestorePercent or RunItemEffectType.HealPercent
         or RunItemEffectType.ConditionalHealOrPoison or RunItemEffectType.HealPercentAndCleanseDot
@@ -313,7 +313,9 @@ public sealed class RunItem
 
     public bool IsButlerTea => DefinitionKey == Combats.Tactical.TacticalCombat.ButlerTeaItem;
 
-    public string BattleTargetingType => IsButlerTea ? "AllAllies" : EffectType == RunItemEffectType.RevivePercent
+    public bool IsGroupHeal => DefinitionKey == EngravedStones.GreenKey && EffectType == RunItemEffectType.Heal;
+
+    public string BattleTargetingType => IsButlerTea || IsGroupHeal ? "AllAllies" : EffectType == RunItemEffectType.RevivePercent
         ? "DefeatedAlly"
         : "SingleAlly";
 

@@ -94,6 +94,9 @@ public partial class TempleScene : Node2D
                     "retour depuis la galerie au vrai seuil, sans rejouer les événements");
                 _notebook.VerifyDiscoveries(true,true);
                 _notebook.VerifyCompanionNotes(true);
+                quickTempleArts.VerifyKeyboardPalette("thomas");ApplyLayout(0);
+                Require(quickTempleArts.Projected&&quickTempleArts.Caster.Visible,"Palette disponible dans le vestibule.");
+                quickTempleArts.CancelContext();ApplyLayout(0);
                 GD.Print("TEMPLE_GALLERY_RETURN_OK : retour au seuil du vestibule avec journal et bénédiction préservés.");
                 CallDeferred(nameof(VerifyReturnToCamp));return;
             }
@@ -193,12 +196,17 @@ public partial class TempleScene : Node2D
         _notebookButton.TooltipText = "Ouvrir le Carnet des explorateurs (C)";
         _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4),SaveCheckpoint,()=>_templeVeil.Unlocked,ToggleTempleVeil,()=>_templeVeil.Active);
         _gui.AddChild(_notebook);
-        _artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,_notebook.OpenArts);
+        _artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickTempleArts.TogglePalette());
         _gui.AddChild(_artsButton);
         _artsButton.TooltipText=NativeProfile.ArtsLockedReason;
         _artsButton.Disabled=!NativeProfile.ArtsIntroduced;
+        quickTempleArts=new ExplorationArtPalette(this,_world,_gui,
+            ()=>!TempleArrivalActive&&_panel==Target.None&&!_arrived&&!_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition,
+            ()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),_templeVeil,SaveCheckpoint,Stop,p=>Grid.Can(p),-1998,1,_reduced);
         NativeUi.VerifyExplorationNavigation(_notebookButton,_artsButton,_menuButton);
     }
+
+    ExplorationArtPalette quickTempleArts=null!;
 
     sealed partial class ExplorationStatus : Control
     {
@@ -423,6 +431,7 @@ public partial class TempleScene : Node2D
     public override void _UnhandledInput(InputEvent e)
     {
         if(_arrived||TempleArrivalActive||_preview!=null||_priestessPreview||_prayerAnimating||DiscoveryLessonPending||_hearthTransition)return;
+        if (_panel == Target.None && quickTempleArts.HandleInput(e)) return;
         if (_panel == Target.None && _notebook.HandleHotkey(e)) return;
         if (_notebook.IsOpen) return;
         if (e is InputEventKey k && k.Pressed && !k.Echo)
@@ -480,7 +489,7 @@ public partial class TempleScene : Node2D
         TickPriestess(dt);TickDiscoveryLesson(dt);
         if(_hearthTransition){TickHearthFade(dt);ApplyLayout(0);return;}
         var old = _player;
-        if (_panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending)
+        if (_panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending&&!quickTempleArts.BlocksMovement)
         {
             var keys = controls ? new Vector2(
                 (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) || Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left) ? 1 : 0),
@@ -548,6 +557,7 @@ public partial class TempleScene : Node2D
             _characterLight.Apply(fighter,p/_extent,i==0?.45f:.35f*Mathf.Max(0,1-p.DistanceTo(_player)/130));
             fighter.ZIndex=TempleAtriumScenery.Depth(p.Y)+1;
         }
+        quickTempleArts?.Layout(_player,_heroes[0],_airDelta,applyLight:(sprite,at)=>_characterLight.Apply(sprite,at/_extent,.35f));
         PlacePriestessEffects(_heroes[0]);
         _notebookButton.Disabled = TempleArrivalActive||_panel != Target.None||_prayerAnimating||DiscoveryLessonPending||_hearthTransition;
         _artsButton.Disabled = _notebookButton.Disabled || !NativeProfile.ArtsIntroduced;

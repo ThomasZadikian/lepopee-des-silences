@@ -1080,6 +1080,80 @@
     [
       "",
       "Érudition et Télékinésie coûtent 10 PM par utilisation. Apaisement coûte 7 PM et soigne 10 PV à un allié choisi. Les Arts restent distincts des Talents."
+    ],
+    [
+      "",
+      "Appuyez sur R pour ouvrir le menu rapide des Arts pendant l’exploration. Choisissez un Art à la souris ou avec les flèches directionnelles, puis validez avec Entrée."
+    ],
+    [
+      "",
+      "Le compagnon concerné apparaît à côté du Porteur. Le cercle doré délimite la portée de son Art : visez un élément en surbrillance, puis cliquez dessus ou appuyez sur E. R ouvre à nouveau la palette ; Échap permet d’annuler."
     ]
-  ]
+  ],
+  "sealedPassage": {
+    "rock": [
+      336,
+      1040
+    ],
+    "rockMoved": [
+      640,
+      944
+    ],
+    "rockStand": [
+      336,
+      960
+    ],
+    "noteStand": [
+      448,
+      736
+    ],
+    "hiddenFinds": [
+      {
+        "site": "lentilles-cache-rouge",
+        "label": "Pierre gravée rouge",
+        "at": [
+          560,
+          608
+        ],
+        "texture": "res://assets/temple/atrium/pierre-rouge.webp"
+      },
+      {
+        "site": "lentilles-cache-bleue",
+        "label": "Pierre gravée bleue",
+        "at": [
+          1504,
+          1024
+        ],
+        "texture": "res://assets/temple/atrium/pierre-bleue.webp"
+      },
+      {
+        "site": "lentilles-cache-verte",
+        "label": "Pierre gravée verte",
+        "at": [
+          2192,
+          784
+        ],
+        "texture": "res://assets/temple/lentilles/pierre-verte.webp"
+      }
+    ],
+    "note": "Nous ne sommes jamais revenus des souterrains. Nous pensions qu’il s’agissait de la plus grande découverte de l’histoire, mais en réalité, c’est bien plus que cela : c’est la plus grande et la plus ancienne découverte de l’humanité entière. Mais nous ne sommes pas assez forts pour l’atteindre. Et les murmures que nous entendons effraient le groupe. Même Basile ne veut plus descendre, alors on reste là et on a scellé l’issue avec un gros rocher.",
+    "discussion": [
+      [
+        "porteur",
+        "Basile ne nous a jamais parlé de ce passage condamné. Il semblerait que ces fouilleurs soient allés plus loin que nous ne le pensions."
+      ],
+      [
+        "thomas",
+        "La plus ancienne découverte de l’humanité… C’est une affirmation considérable. J’aimerais savoir sur quoi ils se fondaient."
+      ],
+      [
+        "mane",
+        "Ces murmures… Je comprends mieux pourquoi Basile ne voulait plus laisser personne descendre. Nous devrions rester prudents."
+      ],
+      [
+        "mina",
+        "Le gros rocher dont ils parlent doit être celui qui bloque l’escalier. On n’a qu’à s’en approcher. Ma peluche saura le déplacer !"
+      ]
+    ]
+  }
 }

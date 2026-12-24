@@ -334,6 +334,7 @@ public partial class ClearingIntro : Node2D
         characterLight.Apply(hero,heroFoot/mapSize,.22f);
         characterLight.Apply(wolf,wolfFoot/mapSize,.3f*Mathf.Max(0,1-wolfFoot.DistanceTo(heroFoot)/130));
         hero.ZIndex=(int)heroFoot.Y+1;
+        quickClearingArts?.Layout(heroFoot,hero,delta,applyLight:(sprite,at)=>characterLight.Apply(sprite,at/mapSize,.22f));
         wolf.Texture=beat switch
         {
             Beat.WolfEnter => wolfSteps[walkIndex],

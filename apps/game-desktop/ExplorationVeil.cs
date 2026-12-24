@@ -64,7 +64,7 @@ public partial class Camp
         veilOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
     }
 
-    bool VeilVisible=>veil.Active&&!ConversationActive&&dialog==""&&!arrivalInputLocked&&!notebook.IsOpen;
+    bool VeilVisible=>veil.Active&&!ConversationActive&&dialog==""&&!arrivalInputLocked&&!notebook.IsOpen&&quickCampArts?.IsOpen!=true;
     void ToggleVeil()
     {
         if(!veil.Toggle()){Say("Mana insuffisante.");return;}

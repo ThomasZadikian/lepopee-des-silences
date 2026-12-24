@@ -99,6 +99,33 @@ public sealed class RunUseItemTests
     }
 
     [Fact]
+    public void GreenStoneHealsEveryLivingMemberAndKeepsManaUnchanged()
+    {
+        var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
+        var living = AddCompanion(run);
+        var capped = AddCompanion(run, vitality: 77);
+        var knockedOut = AddCompanion(run, vitality: 0);
+        run.PlayerState.TakeDamage(30);
+        var before = run.PlayerState.CurrentVitality;
+        var item = EngravedStones.CreateGreen();
+        item.IsGroupHeal.Should().BeTrue();
+        item.CanTargetCompanionOutsideCombat.Should().BeFalse();
+        Leds.GameEngine.Domain.Rewards.MerchantTrade.SalePrice(item).Should().Be(0);
+        run.AddRunItem(item);
+
+        run.UseItem(item.Id);
+
+        run.PlayerState.CurrentVitality.Should().Be(before + 15);
+        living.CurrentVitality.Should().Be(35);
+        capped.CurrentVitality.Should().Be(80);
+        knockedOut.CurrentVitality.Should().Be(0);
+        living.CurrentMana.Should().Be(4);
+        capped.CurrentMana.Should().Be(4);
+        knockedOut.CurrentMana.Should().Be(4);
+        item.Quantity.Should().Be(0);
+    }
+
+    [Fact]
     public void UseItem_ShouldNotConsumeOnUnknownOrDefeatedTargets()
     {
         var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();

@@ -3016,7 +3016,7 @@ public sealed partial class Run
             ? (int)Math.Round(item.EffectAmount * (1.0 + ConsumablesRestrictedBonusPercent / 100.0), MidpointRounding.AwayFromZero)
             : item.EffectAmount;
 
-        if (item.IsButlerTea)
+        if (item.IsButlerTea || item.IsGroupHeal)
         {
             if (HasPendingRewardOffer) throw new DomainException("Choisis d’abord ta récompense de combat.");
             if (item.IsOnGround) throw new DomainException("Ramasse cet objet avant de l’utiliser.");

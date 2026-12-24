@@ -20,11 +20,12 @@ public partial class ClearingIntro
     bool afterCombat;
     int returnCampPhase,returnCampArrival;
     ExplorerNotebook? freeNotebook;
+    ExplorationArtPalette? quickClearingArts;
     readonly ExplorationVeil freeVeil=new(()=>NativeProfile.ArtsIntroduced);
     Sprite2D? freeVeilGround;
     ColorRect? freeVeilTint;
     ShaderMaterial? freeVeilGroundShader,freeVeilTintShader;
-    bool FreeVeilVisible=>beat==Beat.FreeWalk&&freeVeil.Active&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true;
+    bool FreeVeilVisible=>beat==Beat.FreeWalk&&freeVeil.Active&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true&&quickClearingArts?.IsOpen!=true;
     void BuildFreeVeil()
     {
         var image=Image.CreateEmpty(2,2,false,Image.Format.Rgba8);image.Fill(Colors.White);
@@ -111,7 +112,7 @@ public partial class ClearingIntro
             ()=>freeVeil.Unlocked,()=>{freeVeil.Toggle();SaveFree();},()=>freeVeil.Active);
         BuildFreeVeil();
         ui.AddChild(freeNotebook);
-        freeArtsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,freeNotebook.OpenArts);
+        freeArtsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickClearingArts?.TogglePalette());
         freeArtsButton.Disabled=!NativeProfile.ArtsIntroduced;freeArtsButton.TooltipText=NativeProfile.ArtsLockedReason;
         freeArtsButton.Hide();ui.AddChild(freeArtsButton);
         freeMenuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenFreePause);
@@ -122,6 +123,8 @@ public partial class ClearingIntro
         ui.AddChild(freePause);freePause.Hide();
         freePause.AddChoice("Retour au menu",ReturnFreeToTitle);
         freePause.AddChoice("Reprendre",CloseFreePause);
+        quickClearingArts=new ExplorationArtPalette(this,world,ui,()=>beat==Beat.FreeWalk&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true,
+            ()=>ExplorerNotebook.Party(NativeProfile.DisplayName,returnCampPhase),freeVeil,SaveFree,()=>freeRoute.Clear(),p=>navigation.Can(p),-900,0,reducedMotion);
         NativeUi.VerifyExplorationNavigation(freeNotebookButton,freeArtsButton,freeMenuButton);
     }
 
@@ -178,7 +181,7 @@ public partial class ClearingIntro
                 break;
             case Beat.FreeWalk:
                 if(FreeVeilVisible&&freeVeil.Advance(dt))SaveFree();
-                if(freeNotebook?.IsOpen==true||freePause?.Visible==true)break;
+                if(freeNotebook?.IsOpen==true||freePause?.Visible==true||quickClearingArts?.BlocksMovement==true)break;
                 if(auto && elapsed>1 && freeRoute.Count==0)GoFree(CampExitPoint);
                 Vector2 dir=new((Input.IsPhysicalKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.Left)?1:0),
                     (Input.IsPhysicalKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)||Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.Up)?1:0));
@@ -202,7 +205,7 @@ public partial class ClearingIntro
             if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape})CloseFreePause();
             return true;
         }
-        if(freeNotebook?.HandleHotkey(e)==true||freeNotebook?.IsOpen==true)return true;
+        if(quickClearingArts?.HandleInput(e)==true||freeNotebook?.HandleHotkey(e)==true||freeNotebook?.IsOpen==true)return true;
         if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape}){OpenFreePause();return true;}
         if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.F5}){SaveFree();return true;}
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} click)
@@ -312,6 +315,10 @@ public partial class ClearingIntro
             }
             GD.Print("CLEARING_RELAUNCH_OK : Reprendre au titre ouvre la clairière revisitée sans loup, zoom ni tutoriel.");
             if(!NativeProfile.ArtsIntroduced||freeNotebook==null)throw new InvalidOperationException("Arts après le retour à la clairière.");
+            if(quickClearingArts==null)throw new InvalidOperationException("Palette de la clairière absente.");
+            quickClearingArts.VerifyKeyboardPalette("thomas");Layout(0);
+            if(!quickClearingArts.Projected||!quickClearingArts.Caster.Visible)throw new InvalidOperationException("Palette disponible dans la clairière revisitée.");
+            quickClearingArts.CancelContext();Layout(0);
             int manaBefore=NativeProfile.Inventory.Mana;
             freeNotebook.VerifyVeilCommand();LayoutFreeVeil();
             if(!FreeVeilVisible||freeVeilGround?.Visible!=true||freeVeilTint?.Visible!=true||

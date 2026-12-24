@@ -34,6 +34,7 @@ public partial class TempleGallery : Node2D
     Button notebookButton=null!,artsButton=null!,menuButton=null!;
     Control hud=null!;
     ExplorerNotebook notebook=null!;
+    ExplorationArtPalette quickGalleryArts=null!;
     NativeConversationOverlay dialog=null!;
     CampGrid Grid=>scenery.Grid;
 
@@ -131,7 +132,7 @@ public partial class TempleGallery : Node2D
             if(galleryVeil.Active)NativeUi.DrawVeilMana(hud);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
-        artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>notebook.OpenArts());
+        artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickGalleryArts.TogglePalette());
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenPause);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),SaveCheckpoint,
@@ -147,6 +148,8 @@ public partial class TempleGallery : Node2D
         {
             if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}){AdvanceDialog(false);dialog.AcceptEvent();}
         };
+        quickGalleryArts=new ExplorationArtPalette(this,world,hud,()=>!dialog.Visible&&!notebook.IsOpen&&!transitioning,
+            ()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),galleryVeil,SaveCheckpoint,Stop,p=>Grid.Can(p),-1998,1,reduced);
     }
 
     void OpenPause()=>Present("Menu du prologue","Quitter le prologue ramène au menu. La progression du Temple est enregistrée.",true);
@@ -221,7 +224,7 @@ public partial class TempleGallery : Node2D
             }
             return;
         }
-        if(notebook.HandleHotkey(e)||notebook.IsOpen)return;
+        if(quickGalleryArts.HandleInput(e)||notebook.HandleHotkey(e)||notebook.IsOpen)return;
         if(e is InputEventKey{Pressed:true,Echo:false} k2)
         {
             if(k2.Keycode==Key.E&&foot.DistanceTo(returnPoint)<100&&connected)Go(returnPoint,RouteEnd.Return);
@@ -279,9 +282,9 @@ public partial class TempleGallery : Node2D
     {
         if(transitioning)return;
         elapsed+=dt;letterTime+=dt;
-        if(galleryVeil.Active&&!notebook.IsOpen&&!dialog.Visible&&galleryVeil.Advance(dt))SaveCheckpoint();
+        if(galleryVeil.Active&&!notebook.IsOpen&&!dialog.Visible&&!quickGalleryArts.IsOpen&&galleryVeil.Advance(dt))SaveCheckpoint();
         var old=foot;
-        if(!notebook.IsOpen&&!dialog.Visible)
+        if(!notebook.IsOpen&&!dialog.Visible&&!quickGalleryArts.BlocksMovement)
         {
             var keys=controls?new Vector2(
                 (Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0),
@@ -327,6 +330,7 @@ public partial class TempleGallery : Node2D
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
         light.Apply(hero,foot/extent,.42f);
         scenery.Update(foot,dt,0,flip);
+        quickGalleryArts?.Layout(foot,hero,dt,applyLight:(sprite,at)=>light.Apply(sprite,at/extent,.35f));
         LayoutGalleryEffects();
         bool free=!dialog.Visible&&!notebook.IsOpen&&!transitioning;
         notebookButton.Visible=artsButton.Visible=menuButton.Visible=!dialog.Visible&&!transitioning;

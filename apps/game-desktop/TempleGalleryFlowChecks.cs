@@ -35,7 +35,10 @@ public partial class TempleGallery
                     "retour au pied de l’escalier, Arts et pierre conservés");
                 Go(west);for(int i=0;i<1800&&path.Count>0;i++)Tick(.05f,false);
                 Require(foot.DistanceTo(west)<20,"retour à l’annexe ouest");
-                Layout(0,0);notebook.VerifyVeilCommand();Layout(0,0);
+                Layout(0,0);quickGalleryArts.VerifyKeyboardPalette("mina");Layout(0,0);
+                Require(quickGalleryArts.Projected&&quickGalleryArts.Caster.Visible,"Palette et Télékinésie disponibles dans la galerie.");
+                quickGalleryArts.CancelContext();Layout(0,0);
+                notebook.VerifyVeilCommand();Layout(0,0);
                 Require(galleryVeil.Active&&veilGround.Visible&&veilTint.Visible&&blessingAura.Visible,"Voile local et aura visibles après déverrouillage");
                 notebook.VerifyVeilCommand();Layout(0,0);
                 Require(!galleryVeil.Active&&!veilGround.Visible,"désactivation du Voile sans perte de la bénédiction");

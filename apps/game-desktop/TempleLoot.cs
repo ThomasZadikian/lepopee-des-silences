@@ -14,7 +14,7 @@ public partial class TempleScene
     ColorRect _veilTint=null!;
     ShaderMaterial _veilGroundShader=null!,_veilTintShader=null!;
     float _findNoticeUntil;
-    bool TempleVeilVisible=>_templeVeil.Active&&!TempleArrivalActive&&_panel==Target.None&&!_arrived&&!_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition;
+    bool TempleVeilVisible=>_templeVeil.Active&&!TempleArrivalActive&&_panel==Target.None&&!_arrived&&!_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition&&quickTempleArts?.IsOpen!=true;
     bool FindAvailable(HiddenFind find)=>TempleVeilVisible&&!NativeProfile.Inventory.Collected(find.Site)&&ExplorationVeil.Contains(_player,find.Foot);
     bool IsFind(Target t)=>t is Target.Pencil or Target.BlueStone;
     HiddenFind Find(Target t)=>_hiddenFinds.Single(f=>f.Target==t);

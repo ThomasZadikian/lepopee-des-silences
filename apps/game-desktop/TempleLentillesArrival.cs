@@ -119,7 +119,7 @@ public partial class TempleLentilles
         NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
         scenery.Update(foot,dt,zoom-1,stageFlips[0],stagedBodies:bodies,cameraFocus:focus);
         if(arrivalFade!=null)arrivalFade.Modulate=new Color(1,1,1,1-Mathf.SmoothStep(0,reduced?.70f:.55f,arrivalClock));
-        notebookButton.Hide();artsButton.Hide();menuButton.Hide();returnBubble.Hide();hud.QueueRedraw();
+        notebookButton.Hide();artsButton.Hide();menuButton.Hide();returnBubble.Hide();HidePuzzleHints();hud.QueueRedraw();
     }
     void FinishArrivalPreview()
     {

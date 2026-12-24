@@ -18,6 +18,7 @@ public partial class TempleLentilles : Node2D
     bool flip,preview;
     Control hud=null!;
     ExplorerNotebook notebook=null!;
+    ExplorationArtPalette quickArts=null!;
     NativeConversationOverlay dialog=null!;
     Button notebookButton=null!,artsButton=null!,menuButton=null!;
     string dialogTitle="",dialogText="";
@@ -60,14 +61,18 @@ public partial class TempleLentilles : Node2D
             var middle=demonstration.Source.Lerp(demonstration.Aim,.56f);
             blocked=NearestWalkable(middle+new Vector2(0,40));
             unblocked=NearestWalkable(middle+new Vector2(0,160));
-            BuildUi();BuildArrival(data.GetProperty("arrival"));BuildStory(data);
+            BuildUi();BuildArrival(data.GetProperty("arrival"));BuildStory(data);BuildPuzzle(data.GetProperty("sealedPassage"));
+            quickArts=new ExplorationArtPalette(this,world,hud,()=>PuzzleFree,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),lensVeil,SaveLens,()=>{path.Clear();pendingPuzzle=null;},p=>Grid.Can(p),-1997,1,reduced);
             PlaceBlock(NativeProfile.ArtsIntroduced?blockEnd:blockStart);
             if(connected&&NativeProfile.ArtsIntroduced)
             {var restored=new Vector2(resume!.X,resume.Y);foot=Grid.Can(restored)?restored:entrance;}
             Layout(0,0);
             var args=OS.GetCmdlineUserArgs();
-            if(args.Contains("--lentilles-smoke")){Verify();VerifyArrival();VerifyArtCosts();VerifyStory();GetTree().Quit();return;}
+            if(args.Contains("--lentilles-quick-input-smoke")){BeginPhysicalQuickSmoke();return;}
+            if(args.Contains("--lentilles-smoke")){Verify();VerifyArrival();VerifyArtCosts();VerifyStory();VerifyPuzzle();GetTree().Quit();return;}
             int arrivalCapture=Array.IndexOf(args,"--lentilles-arrival-capture");
+            int puzzleCapture=Array.IndexOf(args,"--lentilles-puzzle-capture");
+            if(puzzleCapture>=0){CallDeferred(nameof(ExportPuzzleCapture),args.ElementAtOrDefault(puzzleCapture+1)??"user://lentilles-puzzle.png",args.ElementAtOrDefault(puzzleCapture+2)??"note");return;}
             if(args.Contains("--desktop-flow-smoke")&&NativePrologueTravel.Stage(GetTree())=="lentilles-after-gallery")
             {CallDeferred(nameof(VerifyLensFlow));return;}
             int storyCapture=Array.IndexOf(args,"--lentilles-story-capture");
@@ -109,13 +114,13 @@ public partial class TempleLentilles : Node2D
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
                 hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),storyNotice,HorizontalAlignment.Left,548,21,NativeUi.Text);
             }
-            if(notebook.IsOpen||dialog.Visible||arrivalActive)return;
+            if(notebook.IsOpen||dialog.Visible||arrivalActive||PuzzleBusy)return;
             NativeUi.DrawExplorationTitle(hud,"Chambre des lentilles voilées");
             NativeUi.DrawExplorationObjective(hud,NativeProfile.TempleDepthObjective);
             if(LensVeilVisible)NativeUi.DrawVeilMana(hud);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
-        artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>notebook.OpenArts());artsButton.Disabled=!NativeProfile.ArtsIntroduced;
+        artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickArts.TogglePalette());artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),SaveLens,()=>lensVeil.Unlocked,()=>{
@@ -131,8 +136,8 @@ public partial class TempleLentilles : Node2D
     }
     void OpenMenu()
     {
-        if(arrivalActive)return;
-        path.Clear();dialogTitle="Menu";dialogText="Revenir à l’écran titre ou poursuivre la visite de la chambre ?";
+        if(arrivalActive||PuzzleBusy)return;
+        path.Clear();pendingPuzzle=null;dialogTitle="Menu";dialogText="Revenir à l’écran titre ou poursuivre la visite de la chambre ?";
         letterTime=0;dialog.Choices.Hide();dialog.Show();RefreshDialog();
     }
     void RefreshDialog()
@@ -151,7 +156,7 @@ public partial class TempleLentilles : Node2D
             {if(storyMode)AdvanceLensLine();else FinishArrivalPreview();}
             return;
         }
-        if(preview||transitioning)return;
+        if(preview||transitioning||HandlePuzzleInput(e)||quickArts.HandleInput(e))return;
         if(dialog.Visible)
         {
             if(e is InputEventKey{Pressed:true,Echo:false} k)
@@ -160,21 +165,24 @@ public partial class TempleLentilles : Node2D
             return;
         }
         if(notebook.HandleHotkey(e)||notebook.IsOpen)return;
+        if(TryQuickTargetInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} key)
         {
             if(key.Keycode==Key.Escape)OpenMenu();
             if(key.Keycode==Key.F5)SaveLens();
-            if(key.Keycode==Key.E&&connected&&foot.DistanceTo(entrance)<95)Go(entrance);
+            if(key.Keycode==Key.E&&!TryPuzzleNear()&&connected&&foot.DistanceTo(entrance)<95)Go(entrance);
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} m)
             {
                 var at=world.GetGlobalTransformWithCanvas().AffineInverse()*m.Position;
+                if(TryPuzzleClick(at))return;
                 if(connected&&at.DistanceTo(entrance)<90)Go(entrance);else Go(at);
             }
     }
     void Go(Vector2 at)
     {
-        if(arrivalActive||transitioning||dialog.Visible||notebook.IsOpen||!Grid.Can(at))return;
+        if(arrivalActive||PuzzleBusy||transitioning||dialog.Visible||notebook.IsOpen||!Grid.Can(at))return;
+        pendingPuzzle=null;
         var route=Grid.Path(foot,at);if(route.Length==0)return;
         path.Clear();foreach(var p in route)path.Enqueue(p);
     }
@@ -183,6 +191,7 @@ public partial class TempleLentilles : Node2D
         if(scenery==null||transitioning)return;
         float dt=(float)Math.Min(delta,.08);
         if(arrivalActive){TickArrival(dt);return;}
+        if(PuzzleBusy){TickPhysicalQuickSmoke();TickPuzzle(dt);return;}
         if(preview&&path.Count==0)
         {
             previewWait-=dt;
@@ -191,20 +200,20 @@ public partial class TempleLentilles : Node2D
                 Go(leg switch{0=>blocked,1=>unblocked,_=>entrance});leg++;previewWait=1.15f;
             }
         }
-        Tick(dt,!preview);
+        Tick(dt,!preview);TickPhysicalQuickSmoke();
     }
     void Tick(float dt,bool controls)
     {
         var old=foot;letterTime+=dt;arrivalClock+=dt;
         if(LensVeilVisible&&lensVeil.Advance(dt)){storyNotice="À travers le voile : Mana épuisée.";noticeUntil=arrivalClock+3;SaveLens();}
-        if(!notebook.IsOpen&&!dialog.Visible)
+        if(!notebook.IsOpen&&!dialog.Visible&&!quickArts.BlocksMovement)
         {
             var keys=controls?new Vector2(
                 (Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0),
                 (Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)):Vector2.Zero;
             if(keys!=Vector2.Zero)
             {
-                path.Clear();var move=keys.Normalized()*Speed*dt;
+                path.Clear();pendingPuzzle=null;var move=keys.Normalized()*Speed*dt;
                 if(Grid.Can(foot+Vector2.Right*move.X))foot.X+=move.X;
                 if(Grid.Can(foot+Vector2.Down*move.Y))foot.Y+=move.Y;
             }
@@ -219,6 +228,9 @@ public partial class TempleLentilles : Node2D
                 }
             }
         }
+        if(path.Count==0&&pendingPuzzle is string target&&!PuzzleBusy)
+        {pendingPuzzle=null;InteractPuzzle(target);}
+        if(PuzzleBusy){Layout(0,0);return;}
         if(connected&&old.DistanceTo(entrance)>=22&&foot.DistanceTo(entrance)<22)ReturnToGallery();
         var change=foot-old;float moved=change.Length();
         if(moved>.01f){steps+=moved;row=Rows[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(change.X),change.Y)*4/Mathf.Pi)];flip=change.X<0;}
@@ -235,13 +247,19 @@ public partial class TempleLentilles : Node2D
         // The real light pass colours the original pixels directly. No baked
         // tint sampled from the dark painting and no replacement of the atlas.
         scenery.Update(foot,dt,0,flip);
-        lights.Update(foot,size/128,flip,dt);lights.UpdateCompanions(world,[]);
-        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!dialog.Visible&&!transitioning;
+        lights.Update(foot,size/128,flip,dt);
+        if(quickArts!=null)
+        {
+            quickArts.Layout(foot,hero,dt,QuickTargetPositions());
+            lights.UpdateCompanions(world,quickArts.Caster.Visible?[(quickArts.CasterFoot,quickArts.Caster.Scale.X)]:[]);
+        }
+        else lights.UpdateCompanions(world,[]);
+        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!dialog.Visible&&!transitioning&&!PuzzleBusy;
         artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         if(lessonHalo!=null)
         {
-            RenderLessonEffects();NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
-            returnBubble.Visible=connected&&!dialog.Visible&&!notebook.IsOpen&&!transitioning&&foot.DistanceTo(entrance)<95;
+            LayoutPuzzleHints();RenderLessonEffects();NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
+            returnBubble.Visible=connected&&!dialog.Visible&&!notebook.IsOpen&&!transitioning&&!PuzzleBusy&&foot.DistanceTo(entrance)<95;
             var p=world.Transform*(entrance-new Vector2(0,110));
             returnBubble.Position=new(Mathf.Clamp(p.X-122,24,viewport.X-269),Mathf.Clamp(p.Y,115,viewport.Y-145));
         }
@@ -252,7 +270,8 @@ public partial class TempleLentilles : Node2D
         void Require(bool condition,string error){if(!condition)throw new InvalidOperationException(error);}
         PrologueVisualChecks.VerifyLive(this,"lentilles",hero);
         Require(scenery.LayerCount==16,"Seize groupes de décor requis.");
-        Require(Grid.Can(entrance)&&Grid.Can(exit)&&Grid.Path(entrance,exit).Length>0,"Le passage entre les deux extrémités est bloqué.");
+        Require(!quickArts.HandleInput(new InputEventKey{Pressed=true,Keycode=Key.R})&&!quickArts.IsOpen,"Le raccourci des Arts reste verrouillé avant la leçon.");
+        Require(Grid.Can(entrance)&&Grid.Can(exit)&&Grid.Path(entrance,exit).Length==0,"Le rocher doit bloquer réellement l’accès à l’escalier sud-ouest.");
         Require(lights.Lenses.Count==5&&lights.Lenses.All(p=>p.Light.ShadowEnabled&&p.Light.Texture!=null&&p.Source.DistanceTo(p.Aim)<600),"Chaque projecteur a besoin d'une lumière locale et de sa propre ombre.");
         var front=lights.Lenses[2];foot=blocked;Layout(0,0);
         Require(lights.CanWalkerOcclude(front)&&lights.WalkerBlocks(front,front.Aim),"Le Porteur doit intercepter le rayon du projecteur.");
@@ -277,8 +296,8 @@ public partial class TempleLentilles : Node2D
         var lanternBefore=lights.Lantern.Position;
         Require(lights.Lantern.ShadowItemCullMask==1&&lights.Lantern.TextureScale*lights.Lantern.Texture!.GetWidth()<220,
             "La lanterne doit éclairer seulement son entourage, indépendamment des projecteurs.");
-        Go(exit);for(int i=0;i<1500&&path.Count>0;i++){Tick(.05f,false);Require(Grid.Can(foot),"Collision non respectée.");}
-        Require(foot.DistanceTo(exit)<20&&artsButton.Disabled,"Aucun déblocage prématuré des Arts.");
+        Go(rockStand);for(int i=0;i<1500&&path.Count>0;i++){Tick(.05f,false);Require(Grid.Can(foot),"Collision non respectée.");}
+        Require(foot.DistanceTo(rockStand)<20&&artsButton.Disabled,"Aucun déblocage prématuré des Arts.");
         Require(lights.Lantern.Position.DistanceTo(foot)<65&&lights.Lantern.Position.DistanceTo(lanternBefore)>300,
             "La lumière de la lanterne doit suivre le Porteur pendant tout le trajet.");
         GD.Print("LENTILLES_DEPTH_LANTERN_OK : passage arrière, masque par projecteur, lanterne mobile indépendante.");

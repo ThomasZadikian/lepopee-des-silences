@@ -27,7 +27,7 @@ public partial class TempleGallery
     {
         if(blessingAura==null)return;
         NativeBlessingAura.Place(blessingAura,hero,elapsed,reduced);
-        bool show=galleryVeil.Active&&!notebook.IsOpen&&!dialog.Visible&&!transitioning;
+        bool show=galleryVeil.Active&&!notebook.IsOpen&&!dialog.Visible&&!transitioning&&quickGalleryArts?.IsOpen!=true;
         veilGround.Visible=veilTint.Visible=show;
         if(!show)return;
         veilGround.Position=foot-VeilSize*.5f;

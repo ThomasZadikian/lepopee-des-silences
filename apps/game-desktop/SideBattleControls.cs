@@ -211,7 +211,7 @@ public partial class SideBattle
             if(panel=="items"&&o.Reason==null)
             {
                 var item=view.UsableBattleItems.FirstOrDefault(item=>o.Label.StartsWith(item.DisplayName,StringComparison.Ordinal));
-                b.TooltipText=item?.EffectType switch
+                b.TooltipText=item?.DefinitionKey==EngravedStones.GreenKey?EngravedStones.GreenEffect:item?.EffectType switch
                 {
                     nameof(RunItemEffectType.AttackPowerBuff)=>EngravedStones.RedEffect,
                     nameof(RunItemEffectType.MagicDamageReductionBuff)=>EngravedStones.BlueEffect,

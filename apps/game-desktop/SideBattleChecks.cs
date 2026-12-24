@@ -110,6 +110,7 @@ public partial class SideBattle
         {
             VerifyPriestessProtection();
             VerifyEngravedStones();
+            VerifyGreenStone();
             VerifyTransport((SideBattleSession)session);
             foreach (var k in SideBattleSession.Presets)
             {
@@ -500,6 +501,50 @@ public partial class SideBattle
            buffedPhysical!=normalPhysical||increasedAttack<=normalAttack)
             throw new Exception($"Impact des pierres incorrect : magie {buffedMagic}/{normalMagic}, physique {buffedPhysical}/{normalPhysical}, attaque {increasedAttack}/{normalAttack}.");
         GD.Print("ENGRAVED_STONES_OK : inventaire réel, cible alliée, consommation persistante, dégâts réels et trois tours complets.");
+    }
+
+    private static void VerifyGreenStone()
+    {
+        var run=BattleCharsetReference.Start("Vérification",DateTimeOffset.UtcNow);
+        var item=Leds.GameEngine.Domain.Runs.EngravedStones.CreateGreen();
+        if(!item.CanConsumeInCombat||!item.IsUsableOutsideCombat||
+            Leds.GameEngine.Domain.Rewards.MerchantTrade.SalePrice(item)!=0||
+            Leds.GameEngine.Domain.Runs.EngravedStones.EffectLabel(item)!=Leds.GameEngine.Domain.Runs.EngravedStones.GreenEffect)
+            throw new Exception("La pierre verte doit être un consommable de groupe sans prix.");
+        run.AddRunItem(item);
+        var combat=run.RequireActiveTacticalCombat();
+        var party=combat.Allies.ToArray();var actor=party[0];var living=party[1];var capped=party[2];var defeated=party[3];
+        actor.DebugSetVitals(actor.MaxVitality-25,0);
+        living.DebugSetVitals(living.MaxVitality-30,0);
+        capped.DebugSetVitals(capped.MaxVitality-4,0);
+        defeated.ApplyVitalityDamage(defeated.CurrentVitality);
+        combat.OnCombatantDefeated(defeated.Id.Value);
+        var native=new SideBattleSession(run);
+        if(native.View.ActiveCombatantId!=actor.Id.Value)throw new Exception("Initiative du test de pierre verte incorrecte.");
+        var card=native.View.UsableBattleItems.Single(i=>i.ItemId==item.Id.Value);
+        if(card.TargetingType!="AllAllies"||card.TacticalAreaShape!="Map"||
+            card.LegalTargetIds is null||card.LegalTargetIds.Count!=3||card.LegalTargetIds.Contains(defeated.Id.Value))
+            throw new Exception("La pierre verte doit viser l’ensemble des alliés vivants.");
+        int[] before=combat.Allies.Select(a=>a.CurrentVitality).ToArray();
+        int[] enemiesBefore=combat.Enemies.Select(a=>a.CurrentVitality).ToArray();
+        try
+        {
+            native.Send(new("item",actor.Id.Value,combat.Enemies.First().Id.Value,Item:item.Id.Value)).GetAwaiter().GetResult();
+            throw new Exception("Une pierre verte ne doit pas viser un ennemi.");
+        }
+        catch(ConflictException){}
+        if(item.Quantity!=1||combat.Allies.Select(a=>a.CurrentVitality).SequenceEqual(before)==false)
+            throw new Exception("Une cible illégale ne doit pas consommer la pierre verte.");
+        var response=native.Send(new("item",actor.Id.Value,Item:item.Id.Value)).GetAwaiter().GetResult();
+        var use=response.Events.First(e=>e.Kind=="Item"&&e.SkillKey==item.DefinitionKey);
+        if(item.Quantity!=0||native.View.UsableBattleItems.Any(i=>i.ItemId==item.Id.Value)||
+            actor.CurrentVitality!=before[0]+15||living.CurrentVitality!=before[1]+15||
+            capped.CurrentVitality!=capped.MaxVitality||defeated.CurrentVitality!=0||
+            !combat.Enemies.Select(a=>a.CurrentVitality).SequenceEqual(enemiesBefore))
+            throw new Exception("La pierre verte doit soigner 15 PV par allié vivant et ne doit pas réanimer.");
+        if(use.Impacts?.Count!=3||Leds.GameEngine.Domain.Rewards.MerchantTrade.SalePrice(item)!=0)
+            throw new Exception("La pierre verte requiert trois soins réels et aucun prix de vente.");
+        GD.Print("GREEN_STONE_OK : soin réel de 15 PV pour tous les alliés vivants, plafond, aucun ennemi ni résurrection et consommation unique.");
     }
 
     private static void VerifyPriestessProtection()

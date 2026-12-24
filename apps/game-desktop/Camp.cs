@@ -22,6 +22,8 @@ public partial class Camp : Node2D
     Actor player=null!;
     MapAtmosphere campAir=null!;
     PicturalCharacterLight characterLight=null!;
+    ExplorationArtPalette quickCampArts=null!;
+    Art quickCampCaster=null!;
     // Approved physical scale, while the painted map, all 205 props and
     // their authored navigation coordinates are left completely unchanged.
     const float RoomScale=1.5f, FollowZoom=1.812744f, WalkSpeed=125f/RoomScale;
@@ -123,13 +125,16 @@ public partial class Camp : Node2D
             notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),()=>Save(showNotice:false),
                 ()=>veil.Unlocked,ToggleVeil,()=>veil.Active);
             ui.AddChild(notebook);
-            artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,notebook.OpenArts);
+            artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickCampArts.TogglePalette());
             artsButton.TooltipText=NativeProfile.ArtsLockedReason;artsButton.Disabled=!veil.Unlocked;
             ui.AddChild(artsButton);
             menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenPause);
             menuButton.TooltipText="Ouvrir le menu du prologue (Échap)";
             ui.AddChild(menuButton);
             notebookButton.VisibilityChanged+=()=>{artsButton.Visible=notebookButton.Visible;menuButton.Visible=notebookButton.Visible;};
+            quickCampArts=new ExplorationArtPalette(this,world,ui,()=>!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!notebook.IsOpen,
+                ()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),veil,()=>Save(showNotice:false),()=>{route.Clear();pending=null;},p=>grid.Can(p),-2101,1,reducedTutorialMotion);
+            quickCampCaster=Register(quickCampArts.Caster,Order(pos.Y));
             NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
             var resume=NativeProfile.Resume;
             NativeProfile.Resume=null;
@@ -195,6 +200,11 @@ public partial class Camp : Node2D
                 throw new Exception("Retour au Camp : position, caméra ou progression altérée.");
             if(!veil.Unlocked||veil.Active||!NativeProfile.ArtsIntroduced)
                 throw new Exception("Le retour doit conserver les Arts appris, mais pas leur activation locale.");
+            int satyrBefore=NativeProfile.Inventory.ManaFor("thomas");
+            quickCampArts.VerifyKeyboardPalette("thomas");Layout();
+            if(!quickCampArts.Projected||!quickCampArts.Caster.Visible||NativeProfile.Inventory.ManaFor("thomas")!=satyrBefore)
+                throw new Exception("Le menu rapide doit être réutilisable dans le Camp.");
+            quickCampArts.CancelContext();Layout();
             int manaBefore=NativeProfile.Inventory.Mana;
             notebook.VerifyVeilCommand();Layout();
             if(NativeProfile.Inventory.Mana!=manaBefore-1)throw new Exception("Le Voile doit engager le premier PM au retour dans le Camp.");
@@ -413,7 +423,8 @@ public partial class Camp : Node2D
         }
         int frame=ExplorationCharsets.Frame(stride,appearance.X>.01f);
         Place(player,pos,row,flip,frame);
-        var depthHash=new HashCode();depthHash.Add(player.Art.Key);foreach(var a in actors)depthHash.Add(a.Art.Key);
+        quickCampArts?.Layout(pos,player.Art.Sprite,airDelta,applyLight:(sprite,at)=>{quickCampCaster.Key=Order(at.Y);IntegratedLight(sprite,at);});
+        var depthHash=new HashCode();depthHash.Add(player.Art.Key);if(quickCampCaster!=null)depthHash.Add(quickCampCaster.Key);foreach(var a in actors)depthHash.Add(a.Art.Key);
         int sortHash=depthHash.ToHashCode();
         if(sortHash!=lastDepth){lastDepth=sortHash;Sort();}
         feet[body]=new(pos,41/RoomScale,0);
@@ -451,11 +462,11 @@ public partial class Camp : Node2D
         }
         var old=pos;
         notebookButton.Disabled=arrivalInputLocked||ConversationActive||dialog!="";
-        artsButton.Disabled=notebookButton.Disabled||!veil.Unlocked;
+        artsButton.Disabled=notebookButton.Disabled||!veil.Unlocked;artsButton.TooltipText=veil.Unlocked?"Palette rapide des Arts (R)":NativeProfile.ArtsLockedReason;
         menuButton.Disabled=notebookButton.Disabled;
         if(stageTransition){TickConversationFade(dt);old=pos;}
         else if(arrivalInputLocked)TickArrivalPresentation(dt);
-        else if(!ConversationActive&&dialog==""&&!notebook.IsOpen){
+        else if(!ConversationActive&&dialog==""&&!notebook.IsOpen&&!quickCampArts.BlocksMovement){
             var dir=new Vector2((Input.IsPhysicalKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.Left)?1:0),
                 (Input.IsPhysicalKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)||Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.Up)?1:0));
             if(dir!=Vector2.Zero){route.Clear();pending=null;var shift=dir.Normalized()*dt*WalkSpeed;
@@ -496,6 +507,7 @@ public partial class Camp : Node2D
     }
     public override void _Input(InputEvent e){
         if(hud==null || arrivalInputLocked || stageTransition || e is InputEventKey k0&&(!k0.Pressed||k0.Echo))return;
+        if(dialog==""&&quickCampArts.HandleInput(e))return;
         if(dialog==""&&notebook.HandleHotkey(e))return;
         if(notebook.IsOpen)return;
         if(dialog==""&&e is InputEventMouseButton click&&

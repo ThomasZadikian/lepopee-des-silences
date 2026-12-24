@@ -25,7 +25,7 @@ public partial class TempleLentilles
     int campArrival=2;
     Button returnBubble=null!;
     const float ActionSealDuration=2.2f;
-    bool LensVeilVisible=>lensVeil.Active&&!arrivalActive&&!notebook.IsOpen&&!dialog.Visible&&!transitioning;
+    bool LensVeilVisible=>lensVeil.Active&&!arrivalActive&&!notebook.IsOpen&&!dialog.Visible&&!transitioning&&!PuzzleBusy&&quickArts?.IsOpen!=true;
 
     void BuildStory(JsonElement data)
     {
@@ -70,15 +70,7 @@ public partial class TempleLentilles
     }
     void PlaceBlock(Vector2 at)
     {
-        SetProp(demoBlock,at);
-        var basic=scenery.Grid;
-        var mask=new bool[basic.Rows*basic.Columns];
-        for(int y=0;y<basic.Rows;y++)for(int x=0;x<basic.Columns;x++)
-        {
-            var p=new Vector2(x*basic.Unit,y*basic.Unit);
-            mask[y*basic.Columns+x]=basic.Can(x,y)&&((p-at)/new Vector2(55,23)).LengthSquared()>1;
-        }
-        dynamicGrid=new CampGrid(basic.Columns,basic.Rows,basic.Unit,mask);
+        SetProp(demoBlock,at);RebuildLensGrid();
     }
     void StartStory()
     {
@@ -239,9 +231,10 @@ public partial class TempleLentilles
             lensGroundShader.SetShaderParameter("pulse",reduced?.78f:.79f+.13f*Mathf.Sin(arrivalClock*3.2f));
             lensTintShader.SetShaderParameter("foot",world.GetGlobalTransformWithCanvas()*foot/viewport);
             lensTintShader.SetShaderParameter("radius",ExplorationVeil.GroundRadius*world.Scale/viewport);
-            var positions=Enumerable.Repeat(new Vector2(-10,-10),5).ToArray();
-            if(redStone.Visible)positions[0]=world.GetGlobalTransformWithCanvas()*redFoot/viewport;
-            lensTintShader.SetShaderParameter("revealed",positions);lensTintShader.SetShaderParameter("pulse",.75f);
+            var positions=VisibleLensFinds().ToList();
+            if(redStone.Visible)positions.Insert(0,world.GetGlobalTransformWithCanvas()*redFoot/viewport);
+            var fixedPositions=positions.Concat(Enumerable.Repeat(new Vector2(-10,-10),5)).Take(5).ToArray();
+            lensTintShader.SetShaderParameter("revealed",fixedPositions);lensTintShader.SetShaderParameter("pulse",.75f);
         }
         lessonFx.QueueRedraw();
     }
@@ -300,7 +293,7 @@ public partial class TempleLentilles
     }
     void SaveLens()
     {
-        if(!connected||arrivalActive||transitioning||NativePrologueSave.SuppressWrites)return;
+        if(!connected||arrivalActive||PuzzleBusy||transitioning||NativePrologueSave.SuppressWrites)return;
         NativePrologueSave.Write(NativePrologueTravel.Destination("lentilles",foot,4,campArrival));
     }
     void ReturnToGallery()

@@ -94,7 +94,9 @@ public sealed class UseTacticalItemCommandHandler
         if (!item.CanConsumeInCombat || (item.IsButlerTea && item.IsOnGround))
             throw new ConflictException($"« {item.DisplayName} » cannot be used in combat.");
 
-        var requestedTarget = item.IsButlerTea ? actor.Id.Value : request.TargetCombatantId;
+        var requestedTarget = item.IsButlerTea ? actor.Id.Value
+            : item.IsGroupHeal && request.TargetCombatantId is null ? actor.Id.Value
+            : request.TargetCombatantId;
         var shape = ParseShape(item.TacticalAreaShape);
 
         if (item.EffectType == RunItemEffectType.RevivePercent)
@@ -143,7 +145,7 @@ public sealed class UseTacticalItemCommandHandler
         if (target is null)
             return [];
 
-        return SideBattleTargeting.InRankArea(combat, target, eligible, shape).ToList();
+        return item.IsGroupHeal ? eligible : SideBattleTargeting.InRankArea(combat, target, eligible, shape).ToList();
     }
 
     private async Task<TacticalCombatResponse> UseEquipmentAbilityAsync(

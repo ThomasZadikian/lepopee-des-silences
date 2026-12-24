@@ -20,6 +20,14 @@ internal static class NativeDiscoveries
                 "OBJET TROUVÉ","Un crayon de bois usé, près du matériel de fouilles.","CRAYON RETROUVÉ","CRAYON RENDU",
                 inventory.AlexPencilReturned?"Basile a reconnu le crayon de son ami Alex. Il nous a offert deux herbes médicinales et une pierre gravée rouge.":null,
                 "res://assets/temple/atrium/crayon-alex.webp"));
+        if(inventory.LensNoteObserved||inventory.LensRockObserved)
+            entries.Add(new("temple.lentilles-passage","Le passage scellé","Chambre des lentilles",
+                inventory.LensNoteTranslated?"TRADUCTION DU PARCHEMIN":"INDICE",
+                inventory.LensNoteTranslated?"Les fouilleurs ont entendu des murmures. Même Basile a refusé de descendre. Ils ont condamné l’issue avec un rocher.":
+                    inventory.LensNoteObserved?"Une fiche a été laissée sur l’atelier ; elle est rédigée dans une langue inconnue.":"Un bloc de pierre obstrue l’escalier vers les souterrains.",
+                inventory.LensNoteTranslated?"PARCHEMIN DÉCHIFFRÉ":"PASSAGE OBSERVÉ","PASSAGE DÉGAGÉ",
+                inventory.LensRockMoved?"Mina a déplacé le rocher. L’escalier est de nouveau accessible.":null,
+                "res://assets/temple/lentilles/parchemin-fouilles.webp"));
         return entries;
     }
 }

@@ -4,16 +4,18 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 
 namespace Leds.GameEngine.Domain.Runs;
 
-/// <summary>The prologue's two authored runic consumables, sharing normal combat status rules.</summary>
+/// <summary>The prologue's authored runic consumables, sharing normal combat rules.</summary>
 public static class EngravedStones
 {
     public const string RedKey = "item.intro.engraved-stone-red";
     public const string BlueKey = "item.intro.engraved-stone-blue";
+    public const string GreenKey = "item.intro.engraved-stone-green";
     public const string RedStatus = "item.status.engraved-stone-red";
     public const string BlueStatus = "item.status.engraved-stone-blue";
     public const int DurationTurns = 3;
     public const string RedEffect = "Augmente l’attaque de 10 % pendant 3 tours.";
     public const string BlueEffect = "Réduit les dégâts magiques subis de 5 % pendant 3 tours.";
+    public const string GreenEffect = "Restaure 15 PV à l’ensemble du groupe.";
 
     public static RunItem CreateRed() => RunItem.Create(RedKey, "Pierre gravée rouge",
         "Une pierre runique sur laquelle a été gravé un sceau à la teinte rougeoyante.",
@@ -25,7 +27,12 @@ public static class EngravedStones
         RunItemType.Consumable, RunItemRarity.Common, 1, RunItemEffectType.MagicDamageReductionBuff, 5,
         isUsableInCombat: true, isUsableOutsideCombat: false, maxStack: 1);
 
-    public static string? EffectLabel(RunItem item) => item.EffectType switch
+    public static RunItem CreateGreen() => RunItem.Create(GreenKey, "Pierre gravée verte",
+        "Une pierre runique sur laquelle a été gravé un sceau à la teinte verdoyante.",
+        RunItemType.Consumable, RunItemRarity.Common, 1, RunItemEffectType.Heal, 15,
+        isUsableInCombat: true, isUsableOutsideCombat: true, maxStack: 1, tacticalAreaShape: "Map");
+
+    public static string? EffectLabel(RunItem item) => item.IsGroupHeal ? GreenEffect : item.EffectType switch
     {
         RunItemEffectType.AttackPowerBuff => RedEffect,
         RunItemEffectType.MagicDamageReductionBuff => BlueEffect,

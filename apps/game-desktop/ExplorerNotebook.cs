@@ -551,7 +551,7 @@ internal sealed partial class ExplorerNotebook : Control
         Write(details,$"Porteur : {bag.Vitality}/{bag.MaxVitality} PV",Vector2.Zero,Vector2.Zero,25,Gold);
         var groups=bag.Items.GroupBy(i=>i.DefinitionKey).OrderBy(g=>g.First().DisplayName).ToArray();
         if(groups.Length==0){Write(details,"Votre sac est vide.",Vector2.Zero,Vector2.Zero,24,Light);return;}
-        var scroller=new ScrollContainer{CustomMinimumSize=new(580,352),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+        var scroller=new ScrollContainer{CustomMinimumSize=new(580,bag.Count(EngravedStones.GreenKey)>0?300:352),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode=ScrollContainer.ScrollMode.Auto,FollowFocus=true};
         details.AddChild(scroller);
         var list=new VBoxContainer{CustomMinimumSize=new(540,0)};
@@ -569,13 +569,14 @@ internal sealed partial class ExplorerNotebook : Control
                 NativePrologueInventory.PencilKey=>GD.Load<Texture2D>("res://assets/temple/atrium/crayon-alex.webp"),
                 EngravedStones.RedKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-rouge.webp"),
                 EngravedStones.BlueKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-bleue.webp"),
+                EngravedStones.GreenKey=>GD.Load<Texture2D>("res://assets/temple/lentilles/pierre-verte.webp"),
                 _=>CampItemArt.Crystal()
             };
             row.AddChild(icon);var words=new VBoxContainer();words.SizeFlagsHorizontal=SizeFlags.ExpandFill;row.AddChild(words);
             Write(words,$"{item.DisplayName} ×{group.Sum(i=>i.Quantity)}",Vector2.Zero,new(453,0),26,Light);
             var effect=EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
             Write(words,$"Commune · {effect}",Vector2.Zero,new(453,0),21,Light);
-            if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or NativePrologueInventory.PencilKey)
+            if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or EngravedStones.GreenKey or NativePrologueInventory.PencilKey)
                 Write(words,item.Description,Vector2.Zero,new(453,0),19,Gold);
         }
         if(bag.Count(ClearingEncounter.HerbKey)>0)
@@ -592,6 +593,17 @@ internal sealed partial class ExplorerNotebook : Control
                 else ((Button)chapters.GetChild(3)).GrabFocus();
             };
             details.AddChild(useHerbButton);
+        }
+        if(bag.Count(EngravedStones.GreenKey)>0)
+        {
+            var green=Styled("Utiliser une pierre verte sur le groupe",Vector2.Zero,new(560,48),23);
+            green.Name="UseGreenStone";green.Disabled=!bag.CanUseGreenStone;
+            green.TooltipText="Restaure jusqu’à 15 PV par allié vivant.";
+            green.Pressed+=()=>{
+                if(closing)return;
+                if(bag.UseGreenStone()>0){inventoryChanged();current=entries();Render();}
+            };
+            details.AddChild(green);
         }
     }
 
@@ -618,6 +630,19 @@ internal sealed partial class ExplorerNotebook : Control
         if(!IsOpen||page!=ArtsPage)throw new InvalidOperationException("Art déverrouillé : onglet indisponible.");
         var button=details.GetNodeOrNull<Button>("ToggleVeil")??throw new InvalidOperationException("Commande du Porteur absente.");
         button.EmitSignal(Button.SignalName.Pressed);
+        motion?.Kill();FinishClose();
+    }
+
+    internal void VerifyGreenStoneCommand()
+    {
+        Open();Turn(3);
+        var button=details.FindChild("UseGreenStone",true,false) as Button;
+        if(!IsOpen||button==null||button.Disabled)throw new InvalidOperationException("Pierre verte indisponible dans le Carnet.");
+        var bag=NativeProfile.Inventory;int count=bag.Count(EngravedStones.GreenKey);
+        var before=entries().ToDictionary(e=>e.Key,e=>e.Vitality);
+        button.EmitSignal(Button.SignalName.Pressed);
+        if(bag.Count(EngravedStones.GreenKey)!=count-1||entries().Any(e=>e.Vitality!=Math.Min(e.Stats.MaxVitality,before[e.Key]+15)))
+            throw new InvalidOperationException("La pierre verte doit soigner 15 PV à chaque membre sans dépasser son maximum.");
         motion?.Kill();FinishClose();
     }
 
