@@ -1,0 +1,214 @@
+using Godot;
+using System.Text.Json;
+
+// First playable visual proposal. Not yet connected to the story, and no
+// story/Art unlock or rewards are introduced by this isolated room.
+public partial class TempleLentilles : Node2D
+{
+    const float Speed=185;
+    static readonly int[] Rows=[0,1,2,4,3];
+    readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    readonly Queue<Vector2> path=new();
+    Node2D world=null!;
+    TempleAtriumScenery scenery=null!;
+    TempleLensLights lights=null!;
+    Sprite2D hero=null!;
+    Vector2 extent,viewport,foot,entrance,exit,unblocked,blocked;
+    float steps,previewWait=.8f;
+    int row=3,leg;
+    bool flip,preview;
+    Control hud=null!;
+    ExplorerNotebook notebook=null!;
+    NativeConversationOverlay dialog=null!;
+    Button notebookButton=null!,artsButton=null!,menuButton=null!;
+    string dialogTitle="",dialogText="";
+    float letterTime;
+    CampGrid Grid=>scenery.Grid;
+
+    public override void _Ready()
+    {
+        try
+        {
+            using var doc=JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/temple/lentilles.json"));
+            var data=doc.RootElement;
+            extent=new(data.GetProperty("width").GetSingle(),data.GetProperty("height").GetSingle());
+            entrance=Point(data.GetProperty("entrance"));exit=Point(data.GetProperty("exit"));
+            foot=entrance;viewport=GetViewportRect().Size;
+            world=new Node2D{Name="ChambrePeinte"};AddChild(world);
+            scenery=new(world,data,extent,reduced);
+            foreach(var o in data.GetProperty("occlusions").EnumerateArray())
+            {
+                var polygon=o.GetProperty("polygon").EnumerateArray().Select(p=>Point(p)*extent).ToArray();
+                world.AddChild(new Polygon2D{Name=o.GetProperty("role").GetString()!,Polygon=polygon,Texture=scenery.Plate,
+                    UV=polygon.Select(p=>p/extent*scenery.Plate.GetSize()).ToArray(),
+                    ZIndex=TempleAtriumScenery.Depth(o.GetProperty("depth").GetSingle()*extent.Y)+2,
+                    TextureFilter=CanvasItem.TextureFilterEnum.Linear});
+            }
+            lights=new(world,scenery,data,extent,reduced);
+            hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
+            ExplorationCharsets.Configure(hero);world.AddChild(hero);
+            var demonstration=lights.Lenses[2];
+            // Cross its ray with the real character, leaving the other four
+            // independently lit. Locate suitable feet in the actual grid.
+            var middle=demonstration.Source.Lerp(demonstration.Aim,.56f);
+            blocked=NearestWalkable(middle+new Vector2(0,40));
+            unblocked=NearestWalkable(middle+new Vector2(0,160));
+            BuildUi();Layout(0,0);
+            var args=OS.GetCmdlineUserArgs();
+            if(args.Contains("--lentilles-smoke")){Verify();GetTree().Quit();return;}
+            preview=args.Contains("--lentilles-preview");
+            if(preview){foot=unblocked;Layout(0,0);}
+            int capture=Array.IndexOf(args,"--lentilles-capture");
+            if(capture>=0)
+            {
+                foot=args.ElementAtOrDefault(capture+2) switch {"ombre"=>blocked,"ensemble"=>NearestWalkable(new(1296,1056)),_=>unblocked};
+                Layout(0,0);CallDeferred(nameof(ExportCapture),args.ElementAtOrDefault(capture+1)??"user://lentilles.png");
+            }
+        }
+        catch(Exception e){GD.PushError("Lentilles : "+e);GetTree().Quit(1);}
+    }
+    static Vector2 Point(JsonElement e)=>new(e[0].GetSingle(),e[1].GetSingle());
+    Vector2 NearestWalkable(Vector2 p)
+    {
+        return Enumerable.Range(0,Grid.Rows).SelectMany(y=>Enumerable.Range(0,Grid.Columns)
+            .Where(x=>Grid.Can(x,y)).Select(x=>new Vector2(x*Grid.Unit,y*Grid.Unit)))
+            .OrderBy(x=>x.DistanceSquaredTo(p)).First();
+    }
+    void BuildUi()
+    {
+        var layer=new CanvasLayer{Layer=2};AddChild(layer);
+        hud=new Control{Size=viewport,MouseFilter=Control.MouseFilterEnum.Ignore};layer.AddChild(hud);
+        hud.Draw+=()=>{
+            if(notebook.IsOpen||dialog.Visible)return;
+            NativeUi.DrawExplorationTitle(hud,"Chambre des lentilles voilées");
+            NativeUi.DrawExplorationObjective(hud,NativeProfile.TempleDepthObjective);
+        };
+        notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
+        artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot);artsButton.Disabled=true;
+        menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
+        hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
+        notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),()=>{},()=>false);
+        hud.AddChild(notebook);
+        dialog=new NativeConversationOverlay(viewport);hud.AddChild(dialog);dialog.Hide();
+        dialog.AddChoice("Retour au titre",()=>{if(!RevealText())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
+        dialog.AddChoice("Reprendre",()=>{if(!RevealText())dialog.Hide();});
+        dialog.GuiInput+=e=>{if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}){RevealOrClose();dialog.AcceptEvent();}};
+        NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
+    }
+    void OpenMenu()
+    {
+        path.Clear();dialogTitle="Menu";dialogText="Revenir à l’écran titre ou poursuivre la visite de la chambre ?";
+        letterTime=0;dialog.Choices.Hide();dialog.Show();RefreshDialog();
+    }
+    void RefreshDialog()
+    {
+        if(!dialog.Visible)return;
+        int n=NativeUi.VisibleCharacters(dialogText,letterTime);
+        dialog.Present(dialogTitle,dialogText[..n],n<dialogText.Length?"Entrée / clic : afficher":"",null,n==dialogText.Length);
+    }
+    bool RevealText(){if(NativeUi.VisibleCharacters(dialogText,letterTime)>=dialogText.Length)return false;letterTime=999;RefreshDialog();return true;}
+    void RevealOrClose(){RevealText();}
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if(preview)return;
+        if(dialog.Visible)
+        {
+            if(e is InputEventKey{Pressed:true,Echo:false} k)
+            {if(k.Keycode==Key.Escape)dialog.Hide();else if(k.Keycode is Key.E or Key.Enter or Key.Space)
+            {if(!RevealText()&&GetViewport().GuiGetFocusOwner() is Button b)b.EmitSignal(Button.SignalName.Pressed);}}
+            return;
+        }
+        if(notebook.HandleHotkey(e)||notebook.IsOpen)return;
+        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape})OpenMenu();
+        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} m)
+            Go(world.GetGlobalTransformWithCanvas().AffineInverse()*m.Position);
+    }
+    void Go(Vector2 at)
+    {
+        if(dialog.Visible||notebook.IsOpen||!Grid.Can(at))return;
+        var route=Grid.Path(foot,at);if(route.Length==0)return;
+        path.Clear();foreach(var p in route)path.Enqueue(p);
+    }
+    public override void _Process(double delta)
+    {
+        if(scenery==null)return;
+        float dt=(float)Math.Min(delta,.08);
+        if(preview&&path.Count==0)
+        {
+            previewWait-=dt;
+            if(previewWait<=0&&leg<3)
+            {
+                Go(leg switch{0=>blocked,1=>unblocked,_=>exit});leg++;previewWait=1.15f;
+            }
+        }
+        Tick(dt,!preview);
+    }
+    void Tick(float dt,bool controls)
+    {
+        var old=foot;letterTime+=dt;
+        if(!notebook.IsOpen&&!dialog.Visible)
+        {
+            var keys=controls?new Vector2(
+                (Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0),
+                (Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)):Vector2.Zero;
+            if(keys!=Vector2.Zero)
+            {
+                path.Clear();var move=keys.Normalized()*Speed*dt;
+                if(Grid.Can(foot+Vector2.Right*move.X))foot.X+=move.X;
+                if(Grid.Can(foot+Vector2.Down*move.Y))foot.Y+=move.Y;
+            }
+            else
+            {
+                float remaining=Speed*dt;
+                while(remaining>0&&path.TryPeek(out var point))
+                {
+                    float d=foot.DistanceTo(point);
+                    if(d<=remaining){foot=point;path.Dequeue();remaining-=d;}
+                    else{foot=foot.MoveToward(point,remaining);remaining=0;}
+                }
+            }
+        }
+        var change=foot-old;float moved=change.Length();
+        if(moved>.01f){steps+=moved;row=Rows[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(change.X),change.Y)*4/Mathf.Pi)];flip=change.X<0;}
+        Layout(moved,dt);
+    }
+    void Layout(float moved,float dt)
+    {
+        float fit=Math.Min(viewport.X/extent.X,viewport.Y/extent.Y);
+        world.Scale=Vector2.One*fit;world.Position=(viewport-extent*fit)*.5f;
+        float depth=Mathf.Clamp((foot.Y/extent.Y-.33f)/.63f,0,1);
+        float size=TempleScene.HeroCellSize*(reduced?1:Mathf.Lerp(1,.8f+.3f*depth,.45f));
+        ExplorationCharsets.Place(hero,foot,size,row,ExplorationCharsets.Frame(steps,moved>.01f),flip);
+        hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
+        // The real light pass colours the original pixels directly. No baked
+        // tint sampled from the dark painting and no replacement of the atlas.
+        scenery.Update(foot,dt,0,flip);
+        lights.Update(foot,size/128,dt);
+        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!dialog.Visible;
+        RefreshDialog();hud.QueueRedraw();
+    }
+    void Verify()
+    {
+        void Require(bool condition,string error){if(!condition)throw new InvalidOperationException(error);}
+        PrologueVisualChecks.VerifyLive(this,"lentilles",hero);
+        Require(scenery.LayerCount==16,"Seize groupes de décor requis.");
+        Require(Grid.Can(entrance)&&Grid.Can(exit)&&Grid.Path(entrance,exit).Length>0,"Le passage entre les deux extrémités est bloqué.");
+        Require(lights.Lenses.Count==5&&lights.Lenses.All(p=>p.Light.ShadowEnabled&&p.Light.Texture!=null&&p.Source.DistanceTo(p.Aim)<600),"Chaque projecteur a besoin d'une lumière locale et de sa propre ombre.");
+        var front=lights.Lenses[2];foot=blocked;Layout(0,0);
+        Require(lights.WalkerBlocks(front,front.Aim),"Le Porteur doit intercepter le rayon du projecteur.");
+        Require(!lights.WalkerBlocks(lights.Lenses[1],lights.Lenses[1].Aim),"Une ombre ne doit pas bloquer les autres projecteurs.");
+        Go(unblocked);for(int i=0;i<500&&path.Count>0;i++){Tick(.05f,false);Require(Grid.Can(foot),"Sortie du masque de marche.");}
+        Require(foot.DistanceTo(unblocked)<20&&!lights.WalkerBlocks(front,front.Aim),"Le rayon doit revenir lorsqu'il n'est plus obstrué.");
+        Go(exit);for(int i=0;i<1500&&path.Count>0;i++){Tick(.05f,false);Require(Grid.Can(foot),"Collision non respectée.");}
+        Require(foot.DistanceTo(exit)<20&&artsButton.Disabled,"Aucun déblocage prématuré des Arts.");
+        GD.Print($"TEMPLE_LENTILLES_OK : {scenery.LayerCount} groupes, {scenery.WalkableCells} cellules, {lights.Lenses.Count} projecteurs indépendants, masque joueur mobile.");
+        GD.Print($"LENTILLES_PROOF : clair {unblocked} ombre {blocked} cible {front.Aim} source {front.Source}");
+    }
+    async void ExportCapture(string destination)
+    {
+        await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        var status=GetViewport().GetTexture().GetImage().SavePng(destination);
+        GD.Print("Lentilles capture : "+status);GetTree().Quit(status==Error.Ok?0:1);
+    }
+}

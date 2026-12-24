@@ -169,3 +169,8 @@
 - Le conteneur plein écran ne capture plus les clics destinés aux combattants. Le clic sur un sprite ou sur la plaque d’un ennemi vivant utilise ses coordonnées dans la scène, même quand la fenêtre est redimensionnée ; les boutons et les étapes modales conservent leur priorité.
 - Les prévisions de dégâts se placent dans un espace libre, séparé du nom, des PV, du mana et des états. Le placement ne modifie ni les rangs ni la taille des sprites.
 - Le test de la clairière passe désormais par la distribution réelle des événements souris de Godot pour confirmer la première attaque et ouvrir la fiche analysée, et contrôle la séparation géométrique de la prévision.
+
+### Proposition jouable · Chambre des lentilles voilées
+- Nouvelle carte souterraine à 16 groupes distincts, entièrement éclairée par cinq projecteurs magiques peints et indépendants. Architecture en pénombre sans rayons fixes, accessoires réutilisables, seuils et piliers avec masques de profondeur et empreintes au sol.
+- Éclairage Godot 2D à portée limitée (ambre et nacre), ombres par source sur les éléments de décor et le Porteur, poussière locale, même sprite pixel et même interface Nocturne ; aucune fenêtre ni lumière du jour. Le mouvement réduit conserve les ombres et supprime la pulsation et les particules.
+- Aperçu isolé --lentilles ; test --lentilles-smoke, démonstration --lentilles-preview. La liaison à la galerie, la chambre de la folie, les énigmes et le déblocage narratif des Arts attendent la validation. Aucun changement de sauvegarde ni de progression.
