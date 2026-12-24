@@ -86,4 +86,4 @@ La couverture pivote autour du pli central. Le changement de chapitre tourne un 
 
 ### Rubriques Arts et Talents
 
-La barre d’actions de combat et le Carnet séparent les Talents existants des Arts personnels. Le Camp et le Temple offrent un bouton Arts ouvrant le registre du personnage choisi. Aucun Art n’est encore défini ; les habitants du Palais ne bénéficient pas de cette catégorie. Les données d’origine et d’appartenance sont déterminées par les identifiants canoniques, pas par l’apparence ou les dégâts magiques.
+La barre d’actions de combat et le Carnet séparent les Talents existants des Arts personnels. Le Camp et le Temple offrent un bouton Arts ouvrant le registre du personnage choisi. Aucun Art n’est encore défini ; les habitants du Palais ne bénéficient pas de cette catégorie. Les données d’origine et d’appartenance sont déterminées par les identifiants canoniques, pas par l’apparence ou les dégâts magiques. Le bouton et l’onglet Arts restent grisés et inaccessibles avant leur déblocage introduit par le scénario. Un raccourci rapide en exploration est prévu, sans implémentation anticipée.

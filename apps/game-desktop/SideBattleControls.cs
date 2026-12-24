@@ -36,6 +36,7 @@ public partial class SideBattle
     }
     private void Browse(string key)
     {
+        if(key=="arts"&&!(Active is { } actor&&CharacterArts.CanAccess(actor.Combatant.SourceDefinitionKey,NativeProfile.ArtsIntroduced)))return;
         selection = null; hint = ""; panel = key; page = 0; Controls();
     }
     private Button Btn(string label, Action action, float x, float y, float width, string? reason = null)
@@ -173,7 +174,7 @@ public partial class SideBattle
                 Add("Attaque", Attack, a.BasicAttack?.LegalTargetIds.Count > 0 ? LessonLock(TacticalBasicAttack.Key) : "Hors de portée");
                 Add("Talents  ›", () => Browse("skills"), LessonLock(PorteurInnate.Key));
                 if(CharacterArts.IsEligible(a.Combatant.SourceDefinitionKey))
-                    Add("Arts  ›", () => Browse("arts"), LessonLock("arts"));
+                    Add("Arts  ›", () => Browse("arts"), !NativeProfile.ArtsIntroduced?NativeProfile.ArtsLockedReason:LessonLock("arts"));
                 Add("Objets  ›", () => Browse("items"), LessonLock("item"));
                 Add("Se déplacer", () => Browse("move"), LessonLock("move") ?? (a.LegalMoveRanks?.Count > 0 ? null : "Aucun rang"));
                 if (view.CanFlee) Add("Fuir", () => Submit(new("flee", id)), LessonLock("flee"));

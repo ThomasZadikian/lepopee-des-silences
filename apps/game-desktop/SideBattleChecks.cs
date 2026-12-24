@@ -115,14 +115,16 @@ public partial class SideBattle
                CharacterArts.IsEligible("canon.enemy.majordome")||CharacterArts.IsEligible("character.elise")||
                CharacterArts.For("canon.enemy.majordome").Count!=0)
                throw new Exception("Le registre des Arts doit rester vide et réservé aux origines validées.");
-            Press("Arts");
-            if(panel!="arts"||heading!="Aucun Art appris"||selection!=null||
-               view.ActiveCombatantId!=beforeArts||journal.Count!=journalBefore)
-                throw new Exception("Le menu Arts vide ne doit déclencher aucune commande.");
-            Press("‹ Actions");
-            if(panel!=""||!buttons.Any(b=>b.Text.StartsWith("Talents")))
-                throw new Exception("Retour au menu Talents impossible.");
-            GD.Print("COMBAT_ARTS_CATEGORY_OK : registre vide, origine explicite, Talents distincts et aucune action consommée.");
+            var arts=buttons.Single(b=>b.Text.StartsWith("Arts"));
+            if(!arts.Disabled||CharacterArts.CanAccess(owner,NativeProfile.ArtsIntroduced)||
+               !CharacterArts.CanAccess(owner,true)||CharacterArts.CanAccess("canon.enemy.majordome",true))
+                throw new Exception("Les Arts restent réservés aux origines validées après le déblocage narratif.");
+            arts.EmitSignal(Button.SignalName.Pressed);
+            Browse("arts");
+            if(panel!=""||selection!=null||view.ActiveCombatantId!=beforeArts||journal.Count!=journalBefore||
+               !buttons.Any(b=>b.Text.StartsWith("Talents")&&!b.Disabled))
+                throw new Exception("Le menu Arts verrouillé est inaccessible sans consommer d’action.");
+            GD.Print("COMBAT_ARTS_CATEGORY_OK : registre vide, origine explicite, Talents distincts et verrou narratif.");
             Reset("talent-interposition"); Drain(); Press("Talents"); Press("Contre-garde");
             if (journal.Count == 0) throw new Exception("Réaction manquante");
             Reset("grand-mannequin"); Drain();

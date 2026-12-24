@@ -12,6 +12,11 @@ internal static class NativeProfile
     internal static NativePrologueSave.Snapshot? Resume { get; set; }
     internal static NativePrologueInventory Inventory { get; set; } = new();
 
+    // No story event has introduced the Arts yet. Replace this fail-closed
+    // milestone with the author-approved persisted unlock when that scene exists.
+    internal static bool ArtsIntroduced => false;
+    internal const string ArtsLockedReason="Les Arts ne sont pas encore accessibles.";
+
     internal static string DisplayName => Name.Trim().Length == 0 ? "Porteur" : Name.Trim();
     internal static string Dialogue(string value) => value.Replace("[[PLAYER]]", DisplayName, StringComparison.Ordinal);
     internal static string CampSavePath => Godot.ProjectSettings.GlobalizePath("user://camp-v1.json");

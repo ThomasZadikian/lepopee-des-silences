@@ -85,6 +85,8 @@ internal sealed partial class ExplorerNotebook : Control
             int target = i;
             var tab = Styled(Chapters[i], Vector2.Zero, new(154, 54), 23);
             tab.AddThemeFontOverride("font", headings);
+            if(target==ArtsPage&&!NativeProfile.ArtsIntroduced)
+            {tab.Disabled=true;tab.TooltipText=NativeProfile.ArtsLockedReason;}
             tab.Pressed += () => Turn(target);
             chapters.AddChild(tab);
         }
@@ -153,7 +155,8 @@ internal sealed partial class ExplorerNotebook : Control
 
     private void OpenTo(int initialPage)
     {
-        if (IsOpen || !launcher.Visible || launcher.Disabled) return;
+        if (IsOpen || !launcher.Visible || launcher.Disabled ||
+            initialPage==ArtsPage&&!NativeProfile.ArtsIntroduced) return;
         current = entries();
         if (current.Length == 0) return;
         selected = 0;
@@ -198,7 +201,7 @@ internal sealed partial class ExplorerNotebook : Control
         if (key.Keycode == Key.Tab)
         {
             var buttons = new[] { close }.Concat(chapters.GetChildren().OfType<Button>())
-                .Concat(roster.GetChildren().OfType<Button>()).ToArray();
+                .Concat(roster.GetChildren().OfType<Button>()).Where(b=>!b.Disabled).ToArray();
             int focus = Array.IndexOf(buttons, GetViewport().GuiGetFocusOwner());
             buttons[(focus + (key.ShiftPressed ? buttons.Length - 1 : 1)) % buttons.Length].GrabFocus();
             GetViewport().SetInputAsHandled();
@@ -223,7 +226,7 @@ internal sealed partial class ExplorerNotebook : Control
 
     void Turn(int next)
     {
-        if (page == next || closing) return;
+        if (page == next || closing || next==ArtsPage&&!NativeProfile.ArtsIntroduced) return;
         page = next;
         Render();
         motion?.Kill();
@@ -284,6 +287,8 @@ internal sealed partial class ExplorerNotebook : Control
             var tab = (Button)chapters.GetChild(i);
             tab.Text = i == page ? $"✦  {Chapters[i]}" : Chapters[i];
             tab.AddThemeColorOverride("font_color", i == page ? Gold : Light);
+            tab.Disabled=i==ArtsPage&&!NativeProfile.ArtsIntroduced;
+            if(tab.Disabled)tab.TooltipText=NativeProfile.ArtsLockedReason;
         }
         Write(details, $"PROLOGUE   ·   {selected + 1} / {current.Length}   ·   HORS COMBAT", Vector2.Zero, Vector2.Zero, 20, Gold);
         if(page==3){RenderInventory();return;}
@@ -430,22 +435,23 @@ internal sealed partial class ExplorerNotebook : Control
         ((Button)chapters.GetChild(TalentsPage)).EmitSignal(Button.SignalName.Pressed);
         if(page!=TalentsPage||!details.GetChildren().OfType<Label>().Any(l=>l.Text=="Talents"))
             throw new InvalidOperationException("Carnet : page Talents absente.");
-        ((Button)chapters.GetChild(ArtsPage)).EmitSignal(Button.SignalName.Pressed);
-        foreach(var i in Enumerable.Range(0,current.Length))
-        {
-            if(selected!=i)((Button)roster.GetChild(i)).EmitSignal(Button.SignalName.Pressed);
-            if(page!=ArtsPage||!CharacterArts.IsEligible(current[i].Key)||CharacterArts.For(current[i].Key).Count!=0||
-               !details.GetChildren().OfType<Label>().Any(l=>l.Text=="Aucun Art appris."))
-                throw new InvalidOperationException("Carnet : Arts individuels, catégorie vide obligatoire.");
-        }
+        var artsTab=(Button)chapters.GetChild(ArtsPage);
+        if(!artsTab.Disabled||NativeProfile.ArtsIntroduced||
+           current.Any(e=>!CharacterArts.IsEligible(e.Key)||CharacterArts.For(e.Key).Count!=0))
+            throw new InvalidOperationException("Carnet : Arts personnels vides et verrouillés avant leur introduction.");
+        artsTab.EmitSignal(Button.SignalName.Pressed);
+        if(page!=TalentsPage)throw new InvalidOperationException("L’onglet Arts a contourné le verrou.");
         motion?.Kill();
         FinishClose();
         if (IsOpen) throw new InvalidOperationException("Carnet : fermeture.");
-        if(artsLauncher!=null)artsLauncher.EmitSignal(Button.SignalName.Pressed);
-        else OpenArts();
-        if(!IsOpen||page!=ArtsPage||selected!=0)throw new InvalidOperationException("Accès direct aux Arts incorrect.");
-        motion?.Kill();FinishClose();
-        GD.Print("EXPLORATION_ARTS_CATEGORY_OK : Arts individuels, onglets distincts, aucun pouvoir ajouté.");
+        if(artsLauncher!=null)
+        {
+            if(!artsLauncher.Disabled)throw new InvalidOperationException("Le bouton Arts doit être grisé.");
+            artsLauncher.EmitSignal(Button.SignalName.Pressed);
+        }
+        OpenArts();
+        if(IsOpen)throw new InvalidOperationException("Le raccourci direct a contourné le verrou des Arts.");
+        GD.Print("EXPLORATION_ARTS_CATEGORY_OK : Arts personnels vides, Talents distincts, onglet et accès direct verrouillés.");
 
         GD.Print($"EXPLORER_NOTEBOOK_OK roster={expectedRoster}");
     }

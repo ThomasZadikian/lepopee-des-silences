@@ -26,9 +26,16 @@ public static class CharacterArts
     public static bool IsEligible(string definitionKey) => CanonicalOwner(definitionKey) is
         "character.player.self" or "character.mina" or "character.thomas" or "character.mane";
 
+    public static bool CanAccess(string definitionKey,bool introduced)
+        => introduced && IsEligible(definitionKey);
+
     public static IReadOnlyList<CharacterArtDefinition> For(string definitionKey)
-        => !IsEligible(definitionKey) ? [] :
-            Definitions.Where(a=>a.OwnerDefinitionKey==CanonicalOwner(definitionKey)).ToArray();
+    {
+        if(!IsEligible(definitionKey))return [];
+        // At most one Art per character, regardless of how many contextual uses it has.
+        var art=Definitions.SingleOrDefault(a=>a.OwnerDefinitionKey==CanonicalOwner(definitionKey));
+        return art==null?[]:[art];
+    }
 
     public static bool IsCombatArt(string ownerDefinitionKey,string skillKey) =>
         For(ownerDefinitionKey).Any(a=>a.CombatSkillKey!=null&&a.CombatSkillKey==skillKey);

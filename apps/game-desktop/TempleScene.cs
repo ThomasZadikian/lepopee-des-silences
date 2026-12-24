@@ -192,7 +192,8 @@ public partial class TempleScene : Node2D
         _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4),SaveCheckpoint);
         _gui.AddChild(_notebook);
         _artsButton = ButtonAt(_gui,"Arts",new(_viewportSize.X-482,22),new(142,49),_notebook.OpenArts);
-        _artsButton.TooltipText="Consulter les Arts du groupe";
+        _artsButton.TooltipText=NativeProfile.ArtsLockedReason;
+        _artsButton.Disabled=!NativeProfile.ArtsIntroduced;
     }
 
     Panel PanelAt(Vector2 at, Vector2 size, float opacity)
@@ -323,6 +324,7 @@ public partial class TempleScene : Node2D
         }
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && _panel == Target.None)
         {
+            if(_artsButton.GetGlobalRect().HasPoint(((InputEventMouseButton)e).Position))return;
             var p = _world.GetLocalMousePosition();
             if (_slateHit.HasPoint(p)) Approach(Target.Inscription);
             else if (_doorHit.HasPoint(p)) Approach(Target.Door);
@@ -415,7 +417,7 @@ public partial class TempleScene : Node2D
             fighter.ZIndex=Mathf.RoundToInt(p.Y);
         }
         _notebookButton.Disabled = _panel != Target.None || _doorAge < DoorSeconds;
-        _artsButton.Disabled = _notebookButton.Disabled;
+        _artsButton.Disabled = _notebookButton.Disabled || !NativeProfile.ArtsIntroduced;
         var worldFree = _panel == Target.None && !_arrived && _doorAge >= DoorSeconds && !_notebook.IsOpen;
         var dSlate = _player.DistanceTo(_inscription);
         var dDoor = _player.DistanceTo(_threshold);

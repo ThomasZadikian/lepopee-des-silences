@@ -120,7 +120,7 @@ public partial class Camp : Node2D
             notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),()=>Save(showNotice:false));
             ui.AddChild(notebook);
             artsButton=new Button {Text="Arts",Position=new(718,22),CustomMinimumSize=new(102,49),
-                TooltipText="Consulter les Arts du groupe"};
+                TooltipText=NativeProfile.ArtsLockedReason,Disabled=!NativeProfile.ArtsIntroduced};
             NativeUi.StyleButton(artsButton);ui.AddChild(artsButton);
             artsButton.Pressed+=notebook.OpenArts;
             notebookButton.VisibilityChanged+=()=>artsButton.Visible=notebookButton.Visible;
@@ -401,7 +401,7 @@ public partial class Camp : Node2D
         }
         var old=pos;
         notebookButton.Disabled=arrivalInputLocked||ConversationActive||dialog!="";
-        artsButton.Disabled=notebookButton.Disabled;
+        artsButton.Disabled=notebookButton.Disabled||!NativeProfile.ArtsIntroduced;
         if(stageTransition){TickConversationFade(dt);old=pos;}
         else if(arrivalInputLocked)TickArrivalPresentation(dt);
         else if(!ConversationActive&&dialog==""&&!notebook.IsOpen){
