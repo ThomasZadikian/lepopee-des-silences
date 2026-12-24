@@ -12,7 +12,7 @@ internal sealed class TempleFolieLights
     internal PointLight2D Lantern {get;}
     readonly Node2D fineDust;
     readonly Texture2D glow;
-    readonly bool still;
+    readonly bool still,deepDark;
     readonly Vector2 extent;
     readonly LightOccluder2D walker;
     readonly CanvasItemMaterial additive=new(){BlendMode=CanvasItemMaterial.BlendModeEnum.Add,LightMode=CanvasItemMaterial.LightModeEnum.Unshaded};
@@ -20,9 +20,9 @@ internal sealed class TempleFolieLights
     static readonly Vector2[] Silhouette=[new(-16,0),new(-24,-27),new(-25,-60),new(-18,-79),new(2,-87),new(23,-73),new(25,-33),new(15,0)];
     float time;
 
-    internal TempleFolieLights(Node2D world,TempleAtriumScenery scenery,JsonElement data,Vector2 extent,bool reduced)
+    internal TempleFolieLights(Node2D world,TempleAtriumScenery scenery,JsonElement data,Vector2 extent,bool reduced,bool darkPreview=false)
     {
-        this.extent=extent;still=reduced;
+        this.extent=extent;still=reduced;deepDark=darkPreview;
         if(data.TryGetProperty("projectors",out var obsolete)&&obsolete.GetArrayLength()>0)
             throw new InvalidDataException("Aucun projecteur n’est autorisé dans la Folie.");
         if(scenery.Pieces.Any(piece=>piece.Group=="luminaires"))
@@ -30,7 +30,7 @@ internal sealed class TempleFolieLights
         if(!data.TryGetProperty("atmosphere",out var air)||air.GetProperty("pools").GetArrayLength()>0
             ||air.GetProperty("beams").GetArrayLength()>0||air.GetProperty("dust").GetInt32()!=0)
             throw new InvalidDataException("Pas de sources ou de poussières ambiantes pré-éclairées.");
-        world.AddChild(new CanvasModulate{Name="NocturneFolie",Color=new(.43f,.43f,.51f)});
+        world.AddChild(new CanvasModulate{Name="NocturneFolie",Color=deepDark?new(.105f,.11f,.16f):new(.43f,.43f,.51f)});
         glow=MakeGlow();
         var ids=new HashSet<string>(StringComparer.Ordinal);
         var sources=data.GetProperty("blueParticles").EnumerateArray().ToArray();
@@ -45,8 +45,8 @@ internal sealed class TempleFolieLights
             if(string.IsNullOrWhiteSpace(id)||!ids.Add(id)||radius.X<8||radius.Y<8||!float.IsFinite(phase)||energy is <.2f or >1.2f
                 ||origin.X-radius.X<24||origin.Y-radius.Y<24||origin.X+radius.X>extent.X-24||origin.Y+radius.Y>extent.Y-24)
                 throw new InvalidDataException("Trajectoire de particule bleue invalide : "+id);
-            var light=new PointLight2D{Name=id+"-lumiere",Texture=glow,TextureScale=2.65f,Color=new(.24f,.56f,1),
-                Energy=energy,ShadowEnabled=true,ShadowFilter=Light2D.ShadowFilterEnum.Pcf5,ShadowFilterSmooth=1.5f,
+            var light=new PointLight2D{Name=id+"-lumiere",Texture=glow,TextureScale=deepDark?5.4f:2.65f,Color=deepDark?new(.32f,.68f,1):new(.24f,.56f,1),
+                Energy=energy,ShadowEnabled=true,ShadowFilter=Light2D.ShadowFilterEnum.Pcf5,ShadowFilterSmooth=deepDark?3.3f:1.5f,
                 RangeZMin=-4096,RangeZMax=4096,RangeItemCullMask=1,ShadowItemCullMask=3};
             var halo=new Sprite2D{Name=id+"-halo",Texture=glow,Material=additive,Scale=Vector2.One*.31f,Modulate=new(.32f,.58f,1,.42f)};
             var core=new Sprite2D{Name=id+"-coeur",Texture=glow,Material=additive,Scale=Vector2.One*.095f,Modulate=new(.61f,.84f,1,.91f)};
@@ -74,9 +74,9 @@ internal sealed class TempleFolieLights
         }
         walker=AddOccluder(world,"OmbreMobilePorteur",Silhouette,Vector2.Zero,2);
         // The hero does not cast a shadow on his own lantern, but does on the passing motes.
-        Lantern=new PointLight2D{Name="LanternePorteur",Texture=glow,TextureScale=3.1f,Offset=new(0,27),
-            Color=new(1,1.08f,.40f),Energy=1.12f,ShadowEnabled=true,ShadowFilter=Light2D.ShadowFilterEnum.Pcf5,
-            ShadowFilterSmooth=1.5f,RangeZMin=-4096,RangeZMax=4096,RangeItemCullMask=1,ShadowItemCullMask=1};
+        Lantern=new PointLight2D{Name="LanternePorteur",Texture=glow,TextureScale=deepDark?5.8f:3.1f,Offset=new(0,27),
+            Color=deepDark?new(1,.77f,.43f):new(1,1.08f,.40f),Energy=1.12f,ShadowEnabled=true,ShadowFilter=Light2D.ShadowFilterEnum.Pcf5,
+            ShadowFilterSmooth=deepDark?3.3f:1.5f,RangeZMin=-4096,RangeZMax=4096,RangeItemCullMask=1,ShadowItemCullMask=1};
         world.AddChild(Lantern);
         Update(Vector2.Zero,1,false,0);
     }
@@ -102,14 +102,14 @@ internal sealed class TempleFolieLights
         if(!still)time+=dt;
         walker.Position=foot;walker.Scale=Vector2.One*characterScale;
         Lantern.Position=foot+new Vector2(flip?-25:25,-47)*characterScale;
-        Lantern.Energy=1.12f*(still?1:1+.035f*Mathf.Sin(time*3.1f));
+        Lantern.Energy=(deepDark?1.85f:1.12f)*(still?1:1+.035f*Mathf.Sin(time*3.1f));
         for(int i=0;i<motes.Count;i++)
         {
             var mote=motes[i];float t=time*(.22f+.037f*i)+mote.Phase;
             var at=mote.Origin+mote.Excursion*new Vector2(.78f*Mathf.Sin(t)+.18f*Mathf.Sin(t*1.6f),.76f*Mathf.Cos(t*.83f)+.20f*Mathf.Sin(t*1.4f));
             mote.Light.Position=mote.Core.Position=mote.Halo.Position=at;
             mote.Core.ZIndex=TempleAtriumScenery.Depth(at.Y)+4;mote.Halo.ZIndex=mote.Core.ZIndex-1;
-            mote.Light.Energy=mote.Energy*(still?1:.90f+.10f*Mathf.Sin(t*2.35f));
+            mote.Light.Energy=mote.Energy*(deepDark?2.25f:1)*(still?1:.90f+.10f*Mathf.Sin(t*2.35f));
         }
         if(!still){rear.QueueRedraw();fineDust.QueueRedraw();}
     }

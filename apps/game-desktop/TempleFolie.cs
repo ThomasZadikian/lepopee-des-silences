@@ -50,7 +50,7 @@ public partial class TempleFolie : Node2D
             world=new Node2D{Name="ChambrePeinte"};AddChild(world);
             scenery=new(world,data,extent,reduced,["luminaires"]);
             BuildOcclusions(data);
-            lights=new(world,scenery,data,extent,reduced);
+            lights=new(world,scenery,data,extent,reduced,args.Contains("--folie-dark"));
             hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{
                 Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);world.AddChild(hero);
