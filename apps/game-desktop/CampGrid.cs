@@ -1,11 +1,19 @@
 using Godot;
 using System.Text.Json;
 
-internal sealed class CampGrid(JsonElement json)
+internal sealed class CampGrid
 {
-    internal readonly int Columns=json.GetProperty("col").GetInt32(), Rows=json.GetProperty("row").GetInt32();
-    internal readonly int Unit=json.GetProperty("unit").GetInt32();
-    readonly bool[] mask=json.GetProperty("mask").EnumerateArray().Select(e=>e.GetInt32()!=0).ToArray();
+    internal readonly int Columns, Rows, Unit;
+    readonly bool[] mask;
+    internal CampGrid(JsonElement json) : this(json.GetProperty("col").GetInt32(),
+        json.GetProperty("row").GetInt32(),json.GetProperty("unit").GetInt32(),
+        json.GetProperty("mask").EnumerateArray().Select(e=>e.GetInt32()!=0).ToArray()) { }
+    internal CampGrid(int columns,int rows,int unit,bool[] mask)
+    {
+        if(columns<=0||rows<=0||unit<=0||mask.Length!=columns*rows)
+            throw new ArgumentException("Masque de déplacement invalide.");
+        Columns=columns;Rows=rows;Unit=unit;this.mask=mask;
+    }
     public bool Can(int x,int y)=>x>=0&&y>=0&&x<Columns&&y<Rows&&mask[y*Columns+x];
     int X(float x)=>(int)Math.Floor(x/Unit+.5);
     public bool Can(Vector2 p)=>p.X>=0&&p.Y>=0&&Can(X(p.X),X(p.Y));

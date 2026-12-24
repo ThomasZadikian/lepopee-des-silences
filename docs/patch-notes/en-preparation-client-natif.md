@@ -112,3 +112,6 @@
 
 
 - Arts personnels : attribution initiale au Porteur (À travers le voile), à Hizumi (Apaisement, proposition), à Mina (Télékinésie) et à Satyr (Érudition), descriptions dans le Carnet et clés de capacités d'exploration. Verrou scénaristique intact ; aucun effet de combat ni nouvelle énigme n'est raccordé.
+
+
+- Temple : remplacement du petit vestibule à porte verrouillée par l’atrium des arcades (2 400 × 1 350), ouvert sur un corridor en ruine. 16 groupes de rendu, 38 objets ancrés, 30 empreintes, éclairage, poussière, ombres et occlusions au pied ; stèle facultative et reprise compatible. Le passage s’arrête toujours au seuil du prototype. Aucun autre raccord scénaristique.

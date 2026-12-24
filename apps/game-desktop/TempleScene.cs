@@ -4,24 +4,20 @@ using System.Text.Json;
 public partial class TempleScene : Node2D
 {
     enum Target { None, Inscription, Door, Pause, End }
-    readonly record struct Mark(string Id, string Glyph, string Caption);
     static readonly int[] Rows = [0, 1, 2, 4, 3];
     static readonly string[] HeroKeys = ["porteur", "mina", "thomas", "mane"];
-    const float FollowScale = 1.48f, DoorSeconds = 1.15f, TravelSpeed = 230, TextRate = 47;
+    const float FollowScale = 1.82f, TravelSpeed = 185, TextRate = 47;
 
     readonly Queue<Vector2> _path = new();
     readonly List<Vector2> _trail = [];
     readonly List<Sprite2D> _heroes = [];
-    readonly List<Mark> _marks = [];
     readonly List<Button> _choices = [];
     Node2D _world = null!;
-    CampGrid _closed = null!, _opened = null!;
-    CampGrid Grid => _state.Open ? _opened : _closed;
-    TemplePuzzle _state = null!;
+    TempleAtriumScenery _scenery = null!;
+    CampGrid Grid => _scenery.Grid;
+    bool _observed;
     Vector2 _extent, _viewportSize, _player, _start, _inscription, _threshold, _exit;
     Rect2 _slateHit, _doorHit;
-    Polygon2D _westLeaf = null!, _eastLeaf = null!;
-    ShaderMaterial _light = null!, _leftStone = null!, _rightStone = null!;
     PicturalCharacterLight _characterLight=null!;
     Control _gui = null!;
     Panel _dialog = null!;
@@ -31,54 +27,31 @@ public partial class TempleScene : Node2D
     HBoxContainer _answers = null!;
     Target _pending, _panel;
     string _sentence = "";
-    float _elapsed, _zoom = 1f, _fromZoom = 1f, _changedAt = -1f, _doorAge = DoorSeconds, _letterTime, _steps;
+    float _elapsed, _zoom = 1f, _fromZoom = 1f, _changedAt = -1f, _letterTime, _steps;
     bool _follow, _flip, _arrived;
     int _row = 3;
+    readonly bool _reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    float _airDelta;
 
     public override void _Ready()
     {
         try
         {
-            using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/temple/temple.json"));
+            using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/temple/atrium.json"));
             var data = doc.RootElement;
             _extent = new(F(data, "width"), F(data, "height"));
             _start = Point(data.GetProperty("entrance"));
             _inscription = Point(data.GetProperty("inscription"));
             _threshold = Point(data.GetProperty("threshold"));
             _exit = Point(data.GetProperty("exit"));
-            _closed = new(data.GetProperty("grids").GetProperty("closed"));
-            _opened = new(data.GetProperty("grids").GetProperty("opened"));
-            _state = new(S(data, "carvedSymbol"));
-            foreach (var mark in data.GetProperty("symbols").EnumerateArray())
-                _marks.Add(new(S(mark, "id"), S(mark, "glyph"), S(mark, "name")));
-            _slateHit = Hit(_inscription, .30f, .95f);
-            _doorHit = Hit(_threshold, .37f, .96f);
             _player = _start;
-            var formation = new[] { _start, new Vector2(865, 802), new Vector2(752, 825), new Vector2(836, 845) };
-            for (int i = 0; i < 23; i++)
-            {
-                var j = Math.Min(2, i / 6);
-                _trail.Add(formation[j].Lerp(formation[j + 1], Math.Min(1, (i - j * 6) / 6f)));
-            }
-
-            var plate = GD.Load<Texture2D>(S(data, "texture"));
-            _characterLight=new(plate);
+            for (int i = 0; i < 23; i++) _trail.Add(_start);
             _world = new(); AddChild(_world);
-            var ground = new Sprite2D { Centered = false, Texture = plate, ZIndex = 0, Scale = _extent / plate.GetSize() };
-            _world.AddChild(ground);
-            (_westLeaf, _leftStone) = MakeDoor(plate, 0);
-            (_eastLeaf, _rightStone) = MakeDoor(plate, 1);
-            foreach (var support in data.GetProperty("supports").EnumerateArray())
-            {
-                var polygon = support.GetProperty("shape").EnumerateArray().Select(p => new Vector2(p[0].GetSingle(), p[1].GetSingle())).ToArray();
-                var jamb = new Polygon2D
-                {
-                    Name = S(support, "id"), Polygon = polygon, Texture = plate,
-                    UV = polygon.Select(p => p * plate.GetSize() / _extent).ToArray(),
-                    ZIndex = (int)F(support, "foot"),
-                };
-                _world.AddChild(jamb);
-            }
+            _scenery=new(_world,data,_extent,_reduced);
+            _characterLight=new(_scenery.Plate);
+            var stele=_scenery.Pieces.Single(p=>p.Id=="stele-ouest");
+            _slateHit=new(stele.Foot-new Vector2(stele.Size.X/2,stele.Size.Y),stele.Size);
+            _doorHit=new(_threshold-new Vector2(_extent.X*.055f,_extent.Y*.30f),_extent*new Vector2(.11f,.30f));
             foreach (var id in HeroKeys)
             {
                 var sprite = new Sprite2D
@@ -89,12 +62,6 @@ public partial class TempleScene : Node2D
                 ExplorationCharsets.Configure(sprite);
                 _world.AddChild(sprite); _heroes.Add(sprite);
             }
-            _light = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/temple/light.gdshader") };
-            var atmosphere = new ColorRect
-            {
-                Size = _extent, Color = Colors.White, Material = _light, MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 940,
-            };
-            _world.AddChild(atmosphere);
             BuildUi();
             var resume = NativeProfile.Resume;
             NativeProfile.Resume = null;
@@ -108,6 +75,7 @@ public partial class TempleScene : Node2D
                 if (args.Contains("--desktop-flow-smoke")) VerifySavedPassage();
                 GetTree().Quit(); return;
             }
+            if(args.Contains("--temple-layer-preview"))StartLayerPreview();
             var capture = Array.IndexOf(args, "--temple-capture");
             if (capture >= 0) CallDeferred(MethodName.ExportCapture, args.ElementAtOrDefault(capture + 1) ?? "user://temple.png");
         }
@@ -116,48 +84,30 @@ public partial class TempleScene : Node2D
 
     void Restore(NativePrologueSave.Snapshot save)
     {
-        var grid = save.Open ? _opened : _closed;
-        var position = new Vector2(save.X, save.Y);
-        if (!grid.Can(position)) return;
         NativeProfile.Inventory=NativePrologueInventory.Restore(save.Bag);
-        if (save.Observed) _state.Observe();
-        if (save.Open) _state.TryOpen(_marks.Single(mark => mark.Caption == "Croissant").Id);
-        _player = position; _follow = save.Follow; _zoom = _follow ? FollowScale : 1f;
-        for (int i = 0; i < _trail.Count; i++) _trail[i] = _player;
-        _arrived = save.Completed;
-        if (_arrived) ShowPanel(Target.End);
+        _observed=save.Observed;
+        // A v1 vestibule checkpoint uses the old coordinate space. Resume
+        // safely at the new entrance rather than inside newly placed decor.
+        var position=save.Completed?_exit:save.TempleLayout==NativePrologueSave.AtriumLayout
+            ?new Vector2(save.X,save.Y):_start;
+        _player=Grid.Can(position)?position:_start;
+        _follow=save.Follow;_zoom=_follow?FollowScale:1f;
+        for(int i=0;i<_trail.Count;i++)_trail[i]=_player;
+        _arrived=save.Completed;
+        if(_arrived)ShowPanel(Target.End);
     }
 
     void SaveCheckpoint()
     {
-        if (NativePrologueSave.SuppressWrites) return;
-        var saved = NativePrologueSave.Write(new(NativePrologueSave.Version,"temple",NativeProfile.Name,
-            _player.X,_player.Y,_follow,4,_state.Observed,_state.Open,_arrived,Bag:NativeProfile.Inventory.Export()));
-        if (!saved) GD.PushWarning("Impossible d’enregistrer la progression dans le Temple.");
+        if(NativePrologueSave.SuppressWrites)return;
+        var saved=NativePrologueSave.Write(new(NativePrologueSave.Version,"temple",NativeProfile.Name,
+            _player.X,_player.Y,_follow,4,_observed,true,_arrived,Bag:NativeProfile.Inventory.Export(),
+            TempleLayout:NativePrologueSave.AtriumLayout));
+        if(!saved)GD.PushWarning("Impossible d’enregistrer la progression dans le Temple.");
     }
 
-    static string S(JsonElement e, string key) => e.GetProperty(key).GetString()!;
-    static float F(JsonElement e, string key) => e.GetProperty(key).GetSingle();
-    static Vector2 Point(JsonElement e) => new(F(e, "x"), F(e, "y"));
-    Rect2 Hit(Vector2 p, float h, float y) => new(p - _extent * new Vector2(.05f, h * y), _extent * new Vector2(.10f, h));
-
-    (Polygon2D, ShaderMaterial) MakeDoor(Texture2D plate, int side)
-    {
-        var sz = _extent * new Vector2(.069f, .425f);
-        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/temple/door.gdshader") };
-        mat.SetShaderParameter("stone", plate);
-        mat.SetShaderParameter("side", (float)side);
-        mat.SetShaderParameter("leaf_size", sz);
-        var leaf = new Polygon2D
-        {
-            Name = side == 0 ? "Vantail gauche" : "Vantail droit",
-            Polygon = [Vector2.Zero, new(sz.X, 0), sz, new(0, sz.Y)],
-            UV = [Vector2.Zero, Vector2.Right, Vector2.One, Vector2.Down],
-            Material = mat, Position = _extent * new Vector2(side == 0 ? .431f : .50f, .13f), ZIndex = 5,
-        };
-        _world.AddChild(leaf);
-        return (leaf, mat);
-    }
+    static float F(JsonElement e,string key)=>e.GetProperty(key).GetSingle();
+    static Vector2 Point(JsonElement e)=>new(F(e,"x"),F(e,"y"));
 
     void BuildUi()
     {
@@ -175,7 +125,7 @@ public partial class TempleScene : Node2D
         var menu = ButtonAt(_gui, "Menu", new(_viewportSize.X - 166, 22), new(142, 49), () => ShowPanel(Target.Pause));
         menu.TooltipText = "Ouvrir le menu du prologue";
         _contextAction = ButtonAt(_gui, "", new(_viewportSize.X / 2f - 115, _viewportSize.Y - 78), new(230, 52),
-            () => Approach(_state.Observed ? Target.Door : Target.Inscription));
+            () => Approach(Target.Door));
         _slateBubble = ButtonAt(_gui, "E · Stèle gravée", Vector2.Zero, new(176, 40), () => Approach(Target.Inscription));
         _doorBubble = ButtonAt(_gui, "E · Porte de pierre", Vector2.Zero, new(194, 40), () => Approach(Target.Door));
         _dialog = PanelAt(new(_viewportSize.X / 2f - 481, _viewportSize.Y - 320), new(962, 198), .89f);
@@ -223,11 +173,11 @@ public partial class TempleScene : Node2D
         Stop();
         _panel = at; _dialog.Show(); _letterTime = 0;
         _speaker.Text = at switch { Target.Inscription => "Stèle gravée", Target.Door => "Porte de pierre", Target.End => "Porte franchie", _ => "Menu du prologue" };
-        if (at == Target.Inscription) _state.Observe();
+        if (at == Target.Inscription) _observed=true;
         _sentence = at switch
         {
             Target.Inscription => "Sous l’étoile, un croissant est profondément gravé. ☾",
-            Target.Door => _state.Observed ? "Trois marques sont gravées sur le seuil. Laquelle correspond à la stèle ?" : "Trois marques sont gravées sur le seuil. Il manque un repère.",
+            Target.Door => "Le passage est ouvert.",
             Target.End => "Porte franchie. La suite du prologue n’est pas encore accessible.",
             _ => "Quitter le prologue ramène au menu. La progression du Temple est enregistrée.",
         };
@@ -236,8 +186,6 @@ public partial class TempleScene : Node2D
         _line.VisibleCharacters = 0;
         foreach (var b in _choices) { _answers.RemoveChild(b); b.QueueFree(); }
         _choices.Clear();
-        if (at == Target.Door && _state.Observed)
-            foreach (var mark in _marks) AddAnswer($"{mark.Glyph}  {mark.Caption}", () => Choose(mark.Id));
         if (at == Target.Pause || at == Target.End) AddAnswer("Retour au menu", BackToMenu);
         if (at != Target.End) AddAnswer(at == Target.Pause ? "Reprendre" : "Fermer", ClosePanel);
         _choices.LastOrDefault()?.GrabFocus();
@@ -256,17 +204,6 @@ public partial class TempleScene : Node2D
         if (previous == Target.Inscription) SaveCheckpoint();
     }
 
-    void Choose(string mark)
-    {
-        if (_panel != Target.Door) return;
-        if (!_state.TryOpen(mark))
-        {
-            _detail.Text = _state.Observed ? "La porte ne réagit pas." : "Le motif de la stèle manque encore.";
-            return;
-        }
-        _doorAge = 0; ClosePanel(); SaveCheckpoint();
-    }
-
     void BackToMenu()
     {
         SaveCheckpoint();
@@ -277,11 +214,11 @@ public partial class TempleScene : Node2D
 
     void Stop() { _path.Clear(); _pending = Target.None; }
 
-    void Approach(Target target) => WalkTo(target == Target.Inscription ? _inscription : _state.Open ? _exit : _threshold, target);
+    void Approach(Target target) => WalkTo(target == Target.Inscription ? _inscription : _exit, target);
 
     void WalkTo(Vector2 goal, Target onArrival = Target.None)
     {
-        if (_panel != Target.None || _arrived || _doorAge < DoorSeconds || !Grid.Can(goal)) return;
+        if (_panel != Target.None || _arrived || !Grid.Can(goal)) return;
         var path = Grid.Path(_player, goal);
         if (path.Length == 0 && _player.DistanceTo(goal) > 10) return;
         Stop();
@@ -294,12 +231,18 @@ public partial class TempleScene : Node2D
     {
         var target = _pending; _pending = Target.None;
         if (target == Target.Inscription) ShowPanel(Target.Inscription);
-        if (target == Target.Door && !_state.Open) ShowPanel(Target.Door);
-        else if (target == Target.Door && _state.Open) { _arrived = true; SaveCheckpoint(); ShowPanel(Target.End); }
+        if(target==Target.Door)CrossThreshold();
+    }
+
+    void CrossThreshold()
+    {
+        if(_arrived)return;
+        _arrived=true;SaveCheckpoint();ShowPanel(Target.End);
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if(_preview!=null)return;
         if (_panel == Target.None && _notebook.HandleHotkey(e)) return;
         if (_notebook.IsOpen) return;
         if (e is InputEventKey k && k.Pressed && !k.Echo)
@@ -313,7 +256,7 @@ public partial class TempleScene : Node2D
             }
             switch (k.Keycode)
             {
-                case Key.V: _follow = !_follow; _fromZoom = _zoom; _changedAt = _elapsed; break;
+                case Key.V: ToggleFollow(); break;
                 case Key.E:
                     if (_player.DistanceTo(_inscription) < 64) Approach(Target.Inscription);
                     else if (_player.DistanceTo(_threshold) < 72) Approach(Target.Door);
@@ -335,16 +278,18 @@ public partial class TempleScene : Node2D
     public override void _Process(double delta)
     {
         if (_world == null) return;
-        Tick((float)Math.Min(delta, .08), controls: true);
+        var dt=(float)Math.Min(delta,.08);
+        if(_preview!=null){TickLayerPreview(dt);return;}
+        Tick(dt,controls:true);
     }
 
     void Tick(float dt, bool controls)
     {
         _elapsed += dt;
         _letterTime += dt;
-        _doorAge = Math.Min(DoorSeconds, _doorAge + dt);
+        _airDelta=dt;
         var old = _player;
-        if (_panel == Target.None && !_arrived && _doorAge >= DoorSeconds && !_notebook.IsOpen)
+        if (_panel == Target.None && !_arrived && !_notebook.IsOpen)
         {
             var keys = controls ? new Vector2(
                 (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) || Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left) ? 1 : 0),
@@ -367,6 +312,8 @@ public partial class TempleScene : Node2D
                 if (_path.Count == 0 && _pending != Target.None) Arrive();
             }
         }
+        if(_panel==Target.None&&!_arrived&&_player.DistanceTo(_exit)<22)
+            CrossThreshold();
         var displacement = _player - old;
         var distance = displacement.Length();
         if (distance > .01f)
@@ -394,43 +341,42 @@ public partial class TempleScene : Node2D
             Mathf.Clamp(_extent.X * .5f - _player.X * _zoom, _extent.X * (1 - _zoom), 0),
             Mathf.Clamp(_extent.Y * .5f - _player.Y * _zoom, _extent.Y * (1 - _zoom), 0)) * fit;
         var blend = Mathf.Clamp((_zoom - 1) / (FollowScale - 1), 0, 1);
-        _light.SetShaderParameter("lantern", (_player - new Vector2(0, 33)) / _extent);
-        _light.SetShaderParameter("haze_drift", ((_player / _extent) - Vector2.One * .5f) * new Vector2(.19f, .12f) * blend);
-        var tDoor = _doorAge / DoorSeconds;
-        var pDoor = _state.Open ? tDoor * tDoor * (3 - 2 * tDoor) : 0;
-        var width = Mathf.Cos(pDoor * Mathf.DegToRad(86));
-        _westLeaf.Scale = _eastLeaf.Scale = new(width, 1);
-        _eastLeaf.Position = _extent * new Vector2(.569f - .069f * width, .13f);
-        _leftStone.SetShaderParameter("opening", pDoor);
-        _rightStone.SetShaderParameter("opening", pDoor);
+        _scenery.Update(_player,_airDelta,blend,_flip);
         foreach (var (fighter, i) in _heroes.Select((sprite, index) => (sprite, index)))
         {
-            fighter.Visible = i == 0 || _panel == Target.Door;
+            fighter.Visible = i == 0;
             if (!fighter.Visible) continue;
             var p = i == 0 ? _player : _trail[i * 6];
-            var depth = Mathf.Clamp((p.Y - 475) / (850 - 475), 0, 1);
-            var perspective = 1 + (-.20f + .30f * depth) * (1 - blend);
-            var size=_extent.X*.078f*Mathf.Lerp(1,perspective,.45f);
+            var depth = Mathf.Clamp((p.Y / _extent.Y - .33f) / .63f, 0, 1);
+            var perspective = Mathf.Lerp(.8f+.3f*depth,1,blend);
+            var size=125f*(_reduced?1:Mathf.Lerp(1,perspective,.45f));
             var cel=ExplorationCharsets.Frame(_steps,moving>.01f);
             ExplorationCharsets.Place(fighter,p,size,_row,cel,_flip);
             _characterLight.Apply(fighter,p/_extent,i==0?.45f:.35f*Mathf.Max(0,1-p.DistanceTo(_player)/130));
-            fighter.ZIndex=Mathf.RoundToInt(p.Y);
+            fighter.ZIndex=TempleAtriumScenery.Depth(p.Y)+1;
         }
-        _notebookButton.Disabled = _panel != Target.None || _doorAge < DoorSeconds;
+        _notebookButton.Disabled = _panel != Target.None;
         _artsButton.Disabled = _notebookButton.Disabled || !NativeProfile.ArtsIntroduced;
-        var worldFree = _panel == Target.None && !_arrived && _doorAge >= DoorSeconds && !_notebook.IsOpen;
+        var worldFree = _panel == Target.None && !_arrived && !_notebook.IsOpen;
         var dSlate = _player.DistanceTo(_inscription);
         var dDoor = _player.DistanceTo(_threshold);
         _slateBubble.Visible = worldFree && dSlate < 64;
         _doorBubble.Visible = worldFree && dDoor < 72;
         PutBubble(_slateBubble, _inscription);
         PutBubble(_doorBubble, _threshold);
-        _doorBubble.Text = _state.Open ? "E · Franchir la porte" : "E · Porte de pierre";
+        _doorBubble.Text = "E · Franchir le passage";
         _objective.Text = NativeProfile.TempleDepthObjective;
-        _contextAction.Text = _state.Open ? "Franchir la porte" : _state.Observed ? "Rejoindre la porte" : "Examiner la stèle";
+        _contextAction.Text = "Franchir le passage";
         _contextAction.Disabled = !worldFree;
         var count = Math.Min((int)(_letterTime * TextRate), _sentence.Length);
         if (_line.VisibleCharacters != count) _line.VisibleCharacters = count;
+    }
+
+    void ToggleFollow()
+    {
+        _follow=!_follow;
+        if(_reduced){_zoom=_follow?FollowScale:1;_changedAt=-1;}
+        else{_fromZoom=_zoom;_changedAt=_elapsed;}
     }
 
     void PutBubble(Button button, Vector2 p)
@@ -457,32 +403,31 @@ public partial class TempleScene : Node2D
             Require(_follow == before, "le Carnet bloque la caméra d’exploration");
         },_artsButton);
         Require(_objective.Text==NativeProfile.TempleDepthObjective,"objectif du rapport de Basile transmis au Temple");
-        Require(_closed.Can(_start), "point d’entrée");
-        Require(_closed.Path(_threshold, _exit).Length == 0, "pas de traversée porte fermée");
-        Require(!_state.TryOpen(_marks.Single(m => m.Caption == "Croissant").Id), "stèle obligatoire");
+        _scenery.Verify(_start,_exit,_inscription);
+        Require(Grid.Can(_start)&&Grid.Can(_exit)&&Grid.Path(_start,_exit).Length>0,
+            "passage ouvert sans lecture préalable de la stèle");
+        Require(!_observed,"la stèle n’est pas observée à l’arrivée");
+        Approach(Target.Door);
+        for(int i=0;i<480&&!_arrived;i++)Tick(.05f,false);
+        Require(_arrived&&_panel==Target.End&&!_observed&&_player.DistanceTo(_exit)<22,
+            "franchissement sans énigme ni lancement du Hall");
+        _player=_start;_panel=Target.None;_arrived=false;_dialog.Hide();
         Approach(Target.Inscription);
-        for (int i = 0; i < 220 && _panel == Target.None; i++) Tick(.05f, false);
-        Require(_panel == Target.Inscription && _state.Observed, "approche physique de la stèle");
+        for(int i=0;i<480&&_panel==Target.None;i++)Tick(.05f,false);
+        Require(_panel==Target.Inscription&&_observed,"approche physique de la stèle facultative");
         ClosePanel();
+        var before=Grid.Path(_player,_exit).Length;
+        ToggleFollow();
+        for(int i=0;i<10;i++)Tick(.05f,false);
+        Require(_follow&&Math.Abs(_zoom-FollowScale)<.01f&&Grid.Path(_player,_exit).Length==before,
+            "le zoom ne change pas les collisions");
+        ToggleFollow();
         Approach(Target.Door);
-        for (int i = 0; i < 220 && _panel == Target.None; i++) Tick(.05f, false);
-        Require(_panel == Target.Door, "approche physique de la porte");
-        Require(_heroes.Skip(1).All(h => h.Visible), "groupe visible durant l’événement");
-        Choose(_marks.Single(m => m.Caption == "Soleil").Id);
-        Require(!_state.Open && _panel == Target.Door && _detail.Text != "", "mauvaise réponse");
-        Choose(_marks.Single(m => m.Caption == "Étoile").Id);
-        Require(!_state.Open, "étoile ne déverrouille pas");
-        Choose(_marks.Single(m => m.Caption == "Croissant").Id);
-        Require(_state.Open && _panel == Target.None, "déverrouillage");
-        Approach(Target.Door);
-        Require(_path.Count == 0, "attente pendant l’ouverture");
-        for (int i = 0; i < 25; i++) Tick(.05f, false);
-        Require(_westLeaf.Scale.X < .10f, "rotation des vantaux jusqu’à 86°");
-        Approach(Target.Door);
-        for (int i = 0; i < 220 && !_arrived; i++) Tick(.05f, false);
-        Require(_arrived && _player.DistanceTo(_exit) < .1f && _panel == Target.End, "porte franchie sans sortie Hall");
-        Require(_objective.Text==NativeProfile.TempleDepthObjective,"la stèle et la porte sont des étapes locales, pas la chambre de Basile");
-        GD.Print("TEMPLE_SMOKE_OK : stèle, masques fermé/ouvert, deux symboles rejetés, groupe, ouverture puis seuil franchi.");
+        for(int i=0;i<480&&!_arrived;i++)Tick(.05f,false);
+        Require(_arrived&&_panel==Target.End&&_objective.Text==NativeProfile.TempleDepthObjective,
+            "franchissement après exploration et conservation de l’objectif");
+        Require(_heroes.Skip(1).All(h=>!h.Visible),"seul le Porteur en exploration libre");
+        GD.Print("TEMPLE_SMOKE_OK : atrium 16 couches, passage ouvert, stèle facultative, deux cadrages, chemin libre.");
     }
 
     void VerifySavedPassage()
@@ -494,14 +439,20 @@ public partial class TempleScene : Node2D
         try
         {
             var save = new NativePrologueSave.Snapshot(NativePrologueSave.Version, "temple",
-                NativeProfile.Name, _player.X, _player.Y, _follow, 4, _state.Observed, _state.Open, _arrived,Bag:NativeProfile.Inventory.Export());
+                NativeProfile.Name,_player.X,_player.Y,_follow,4,_observed,true,_arrived,Bag:NativeProfile.Inventory.Export(),TempleLayout:NativePrologueSave.AtriumLayout);
             Require(NativePrologueSave.Write(save, path), "écriture du passage franchi");
             var loaded = NativePrologueSave.Read(path);
             Require(loaded!=null&&(loaded with{Bag=null})==(save with{Bag=null})&&NativePrologueInventory.Equivalent(loaded.Bag,save.Bag), "relecture du passage franchi et de l’inventaire");
-            _state = new(_marks.Single(mark => mark.Caption == "Croissant").Id);
-            _player = _start; _arrived = false; _panel = Target.None;
+            _observed=false;
+            _player=_start;_arrived=false;_panel=Target.None;
+            Restore(loaded! with{Completed=false,Open=false,Observed=false,TempleLayout=0,X=800,Y=792});
+            Require(!_arrived&&!_observed&&_player==_start&&
+                NativePrologueInventory.Equivalent(NativeProfile.Inventory.Export(),save.Bag),
+                "migration d’une ancienne sauvegarde vers l’entrée du nouvel atrium sans perte d’inventaire");
+            Restore(loaded! with{Completed=false,Observed=false,X=_inscription.X,Y=_inscription.Y});
+            Require(!_arrived&&!_observed&&_player==_inscription,"reprise libre au point sauvegardé du nouvel atrium");
             Restore(loaded!);
-            Require(_arrived && _state.Open && _state.Observed && _player.DistanceTo(_exit) < .1f
+            Require(_arrived && _observed && _player.DistanceTo(_exit) < .1f
                 && _panel == Target.End && NativeProfile.DisplayName == "Alix"&&
                 NativePrologueInventory.Equivalent(NativeProfile.Inventory.Export(),save.Bag),
                 "reprise native du Temple sans retour au Camp ni lancement du Hall");
@@ -513,15 +464,4 @@ public partial class TempleScene : Node2D
 
     static void Require(bool good, string fact) { if (!good) throw new InvalidOperationException(fact); }
 
-    sealed class TemplePuzzle(string key)
-    {
-        public bool Observed { get; private set; }
-        public bool Open { get; private set; }
-        public void Observe() => Observed = true;
-        public bool TryOpen(string mark)
-        {
-            if (!Observed || !string.Equals(mark, key, StringComparison.Ordinal)) return false;
-            return Open = true;
-        }
-    }
 }

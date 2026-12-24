@@ -2,7 +2,7 @@
 
 > Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
 
-Le Camp V2 est la référence de fabrication validée le 22 décembre 2026. La première intégration jouable couvre le Camp. Le Hall, le Palier et le Temple conservent leurs rendus actuels. Pour le Palais, le moteur de jeu conserve l’autorité sur les déplacements, les portes et les interactions.
+Le Camp V2 est la référence de fabrication validée le 22 décembre 2026. Le Camp et le nouvel atrium du Temple disposent d’un rendu natif en 16 groupes. Le Hall et le Palier conservent leurs rendus à part. Pour le Palais, le moteur de jeu conserve l’autorité sur les déplacements, les portes et les interactions.
 
 ## Trouver une pièce
 
@@ -66,3 +66,14 @@ Le jeu utilise des variantes prêtes à afficher pour les couleurs fixes. Les or
 ## Recette du Camp
 
 Depuis `apps/game-client`, exécuter `npm test -- src/features/camp/ src/features/painted-map/` puis `npm run test:e2e -- camp-scenery camp-close-details camp.spec`. Playwright utilise le client réel avec des réponses HTTP simulées. Vérifier manuellement F8 avec le client de développement. Cet outil et la galerie sont absents du parcours de production.
+
+
+## Atrium du Temple (Godot, 24 décembre)
+
+La composition 02 (Atrium des arcades) a été retenue avec passage ouvert. Le fond peint est dégagé et sans figure ; la porte en ruine laisse voir un corridor au fond. Le format logique est de 2 400 × 1 350, contre 1 600 × 900 pour le prototype. Le Porteur conserve une taille fixe en unités du monde, indépendamment de la taille du tableau. La stèle est facultative ; franchir le passage sans l’examiner termine seulement le prototype du vestibule. Aucun raccord vers le Hall ou une nouvelle salle n’est inventé.
+
+- `apps/game-desktop/assets/temple/atrium.json` : ancrages normalisés, polygone marchable et empreintes des objets. Les 16 découpes WebP individuelles réutilisables sont dans `temple/atrium/`, en plus du fond. Les ressources d’objets possèdent des mipmaps préchargés et mutualisés par texture, sans conversion image pendant la marche.
+- `TempleAtriumScenery.cs` : architecture, sol, seuil, colonnes, stèles, autels, débris, céramiques, fouilles, caisses, balisage, végétation, luminaires, ombres, lumière et premier plan sont 16 groupes contenant de vrais nœuds de rendu. 38 pièces placées, 30 empreintes ; 5 475 cellules praticables (16 unités), soit 1 401 600 unités carrées de surface mesurée sur le masque. Les props solides et les personnages sont triés ensemble par le pied ; aucun étirement du mobilier. Seuls quelques éléments d’encadrement non bloquants dérivent, désactivés en mouvement réduit. Lumière et poussière partagent le rendu `MapAtmosphere`, teinte locale des figures via `PicturalCharacterLight`.
+- `TempleScene.cs` : clic, clavier, interaction avec la stèle, passage déjà ouvert, vue entière par défaut et suivi V. Le Carnet et le verrou des Arts restent présents ; aucun Art ni énigme n’est déclenché par cette refonte.
+- `NativePrologueSave` : `TempleLayout=1` identifie les nouvelles coordonnées ; une reprise de l’ancien vestibule revient à l’entrée sûre (au seuil si déjà franchi), avec nom, inventaire et observation conservés. Une sauvegarde de l’atrium conserve son point praticable et accepte un passage ouvert sans lecture préalable.
+- `--temple-layer-preview` révèle les groupes réels puis fait parcourir la salle au Porteur via le même pathfinder, sans enregistrer une partie. `--temple-smoke` vérifie les empreintes, le contournement de l’autel, le passage sans stèle, le zoom et la progression. Le contrôle `TEMPLE_LAYERS_OK` est exigé dans le parcours complet.

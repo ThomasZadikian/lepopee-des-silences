@@ -1,0 +1,135 @@
+using Godot;
+using System.Text.Json;
+
+/// <summary>Painted architecture and modular, foot-anchored scenery.
+/// Layer groups are for authoring and inspection, not fixed actor depth bands.
+/// Every traversable prop shares the same Y ordering as the moving hero.</summary>
+internal sealed class TempleAtriumScenery
+{
+    internal static readonly string[] Groups=
+    [
+        "architecture","sol","seuil","colonnes","steles","autels","debris","ceramiques",
+        "fouilles","caisses","balisage","vegetation","luminaires","ombres","lumiere","premier-plan"
+    ];
+    internal sealed record Piece(string Id,string Group,Sprite2D Sprite,Vector2 Foot,Vector2 Size,Vector2 Radius,float Drift);
+    internal readonly List<Piece> Pieces=[];
+    readonly Dictionary<string,List<CanvasItem>> _layers=Groups.ToDictionary(g=>g,_=>new List<CanvasItem>(),StringComparer.Ordinal);
+    readonly MapAtmosphere _air;
+    readonly Vector2 _extent;
+    readonly bool _still;
+    readonly Dictionary<string,Texture2D> _textures=new(StringComparer.Ordinal);
+    readonly Vector2[] _walkable;
+    internal Texture2D Plate {get;}
+    internal CampGrid Grid {get;}
+    internal int WalkableCells {get;}
+    internal int LayerCount=>_layers.Count(g=>g.Value.Count>0);
+
+    internal TempleAtriumScenery(Node2D world,JsonElement data,Vector2 extent,bool still)
+    {
+        _extent=extent;_still=still;
+        Plate=Load(data.GetProperty("texture").GetString()!);
+        // Same texture, exact adjoining atlas regions: no baked duplicate floor.
+        var split=Mathf.RoundToInt(Plate.GetHeight()*data.GetProperty("floorSplit").GetSingle());
+        var scale=extent/Plate.GetSize();
+        void PlatePart(string group,Rect2 region)
+        {
+            var sprite=new Sprite2D { Name=group, Centered=false, Position=region.Position*scale,Scale=scale,
+                Texture=new AtlasTexture{Atlas=Plate,Region=region,FilterClip=true},ZIndex=-2000};
+            world.AddChild(sprite);_layers[group].Add(sprite);
+        }
+        PlatePart("architecture",new(0,0,Plate.GetWidth(),split));
+        PlatePart("sol",new(0,split,Plate.GetWidth(),Plate.GetHeight()-split));
+        var tintField=new PicturalCharacterLight(Plate);
+        foreach(var p in data.GetProperty("pieces").EnumerateArray())
+        {
+            string id=p.GetProperty("id").GetString()!,group=p.GetProperty("group").GetString()!;
+            if(!_layers.ContainsKey(group)||Pieces.Any(x=>x.Id==id))throw new InvalidDataException("Groupe ou identifiant de décor invalide : "+id);
+            var tex=LoadProp(p.GetProperty("texture").GetString()!);
+            var foot=Pair(p.GetProperty("at"))*extent;
+            float w=p.GetProperty("width").GetSingle()*extent.X;
+            var size=new Vector2(w,w*tex.GetHeight()/tex.GetWidth());
+            var radius=p.TryGetProperty("radius",out var r)?Pair(r)*extent:Vector2.Zero;
+            var drift=p.TryGetProperty("drift",out var d)?d.GetSingle():0;
+            if(drift!=0&&radius!=Vector2.Zero)throw new InvalidDataException("Un obstacle ne peut pas dériver : "+id);
+            var sprite=new Sprite2D {Name=id,Centered=false,Texture=tex,TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps,Position=foot-new Vector2(w*.5f,size.Y),
+                Scale=size/tex.GetSize(), ZIndex=Depth(foot.Y)};
+            if(p.TryGetProperty("flip",out var f)&&f.GetBoolean())sprite.FlipH=true;
+            sprite.Modulate=Colors.White.Lerp(tintField.Tint(foot/extent),.48f);
+            world.AddChild(sprite);_layers[group].Add(sprite);
+            Pieces.Add(new(id,group,sprite,foot,size,radius,drift));
+        }
+        _walkable=data.GetProperty("walkable").EnumerateArray().Select(p=>Pair(p)*extent).ToArray();
+        const int unit=16;int cols=Mathf.FloorToInt(extent.X/unit)+1,rows=Mathf.FloorToInt(extent.Y/unit)+1;
+        var mask=new bool[cols*rows];
+        for(int y=0;y<rows;y++)for(int x=0;x<cols;x++)
+        {
+            var at=new Vector2(x*unit,y*unit);
+            mask[y*cols+x]=Geometry2D.IsPointInPolygon(at,_walkable)&&!Pieces.Any(p=>p.Radius.X>0&&p.Radius.Y>0&&
+                ((at-(p.Foot-new Vector2(0,p.Radius.Y*.38f)))/(p.Radius+new Vector2(10,8))).LengthSquared()<1);
+        }
+        Grid=new(cols,rows,unit,mask);WalkableCells=mask.Count(x=>x);
+        var shadows=Pieces.Where(p=>p.Radius.X>0).Select(p=>new MapAtmosphere.Pool(
+            p.Foot-new Vector2(0,p.Radius.Y*.38f),p.Radius*new Vector2(1.35f,.86f),-.12f,new Color(.045f,.035f,.09f,.47f))).ToArray();
+        // Existing shared painted atmosphere: separate ground pools, fixed and
+        // mobile contact shadows, depth-split moving dust and lantern glow.
+        var firstChild=world.GetChildCount();
+        _air=new(world,
+            [new(extent*new Vector2(.31f,.53f),extent*new Vector2(.19f,.048f),.15f,new Color(1,.59f,.24f,.105f)),
+             new(extent*new Vector2(.68f,.57f),extent*new Vector2(.18f,.035f),-.11f,new Color(1,.65f,.34f,.09f))],
+            [new(extent*new Vector2(.28f,.33f),extent*new Vector2(.26f,.025f),.38f,new Color(1,.64f,.35f,.12f)),
+             new(extent*new Vector2(.48f,.46f),extent*new Vector2(.22f,.018f),.39f,new Color(1,.68f,.4f,.07f))],
+            48,-1200,-1000,1900,still,shadows,838);
+        for(int i=firstChild;i<world.GetChildCount();i++)
+        {
+            var node=(CanvasItem)world.GetChild(i);
+            _layers[node.Name.ToString().Contains("Shadow",StringComparison.Ordinal)?"ombres":"lumiere"].Add(node);
+        }
+        if(LayerCount!=Groups.Length)throw new InvalidDataException("Les 16 groupes du vestibule doivent réellement posséder des éléments.");
+    }
+    static Texture2D Load(string path)=>GD.Load<Texture2D>(path)??throw new InvalidDataException("Texture du vestibule absente : "+path);
+    Texture2D LoadProp(string path)
+    {
+        if(_textures.TryGetValue(path,out var cached))return cached;
+        var source=Load(path);
+        using var img=source.GetImage();
+        if(img.IsCompressed())img.Decompress();
+        if(!img.HasMipmaps())img.GenerateMipmaps();
+        return _textures[path]=ImageTexture.CreateFromImage(img);
+    }
+    static Vector2 Pair(JsonElement e)=>new(e[0].GetSingle(),e[1].GetSingle());
+    internal static int Depth(float y)=>Mathf.RoundToInt(y)+1;
+    internal void Update(Vector2 player,float dt,float zoomBlend,bool flip)
+    {
+        var relative=(player/_extent-Vector2.One*.5f);
+        foreach(var p in Pieces.Where(p=>p.Drift!=0))
+            p.Sprite.Position=p.Foot-new Vector2(p.Size.X*.5f,p.Size.Y)+
+                (_still?Vector2.Zero:relative*_extent*p.Drift*(1+.35f*zoomBlend));
+        _air.Update(dt,[new MapAtmosphere.Body(player,27,0)],
+            new(player+new Vector2(flip?-25:25,-47),player,Depth(player.Y)+1,new Color(1,.60f,.20f,.30f)),dust:.8f);
+    }
+    // Inspection only. Actual render nodes are revealed, not illustration cards.
+    internal void ShowGroups(int count)
+    {
+        for(int i=0;i<Groups.Length;i++)foreach(var node in _layers[Groups[i]])node.Visible=i<count;
+    }
+    internal void Verify(Vector2 start,Vector2 exit,Vector2 inscription)
+    {
+        if(LayerCount!=16||WalkableCells*Grid.Unit*Grid.Unit<784384||Grid.Path(start,exit).Length==0||Grid.Path(start,inscription).Length==0)
+            throw new InvalidOperationException("Atrium non traversable ou calques manquants.");
+        int barrierCount=0;
+        foreach(var p in Pieces.Where(p=>p.Radius.X>0))
+        {
+            if(p.Drift!=0)throw new InvalidOperationException("Obstacle flottant : "+p.Id);
+            var at=p.Foot-new Vector2(0,p.Radius.Y*.38f);
+            if(Grid.Can(at))throw new InvalidOperationException("Collision absente : "+p.Id);
+            barrierCount++;
+        }
+        var central=Pieces.Single(p=>p.Id=="autel-central");
+        var left=central.Foot+new Vector2(-central.Radius.X-150,-10);
+        var right=central.Foot+new Vector2(central.Radius.X+220,-10);
+        if(!Grid.Can(left)||!Grid.Can(right)||Grid.Path(left,right).Length<2||
+            Depth(central.Foot.Y-32)>=central.Sprite.ZIndex||Depth(central.Foot.Y+32)<=central.Sprite.ZIndex)
+            throw new InvalidOperationException("L’autel doit être contournable et cacher les acteurs placés derrière.");
+        GD.Print($"TEMPLE_LAYERS_OK : {LayerCount} groupes réels, {Pieces.Count} pièces, {barrierCount} empreintes, {WalkableCells} cellules accessibles (unité {Grid.Unit}).");
+    }
+}

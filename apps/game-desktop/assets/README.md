@@ -1,7 +1,7 @@
 # Ressources natives d’Infinite Way
 
 Le Camp et le vestibule du Temple chargent les données versionnées de ce
-dossier (`camp.json`, `temple/temple.json`, cartes, masques, portraits et
+dossier (`camp.json`, `temple/atrium.json`, cartes, masques, portraits et
 planches de déplacement). Ces données font partie du projet Godot : aucun
 serveur, navigateur, exécutable Node ou autre client n’est utilisé pour les
 lire ou les compiler. Les profils de géométrie des ateliers Hall et Palier

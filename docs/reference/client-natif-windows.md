@@ -15,7 +15,7 @@ L’exécutable Godot .NET Windows x64 est le seul point d’entrée joueur rete
 
 | Partie | Portage natif et preuve attendue |
 |---|---|
-| Prologue | Parcours Titre → Clairière → Camp → Temple → menu ; rejet d’un mauvais symbole, vantail qui s’ouvre au bon symbole, retour sans run serveur. Scènes et parcours couverts par des tests automatisés du moteur. |
+| Prologue | Parcours Titre → Clairière → Camp → Temple → menu ; atrium en 16 groupes, passage déjà ouvert et stèle facultative, retour sans run serveur. Scènes et parcours couverts par des tests automatisés du moteur. |
 | Windows | ZIP autonome. Le contrôle CI prévu lance l’exécutable exporté sans le navigateur ; l’affichage et les contrôles doivent être validés en plus sur un PC cible. |
 | Palais | Hall et Palier conservés en laboratoires de géométrie, sans raccordement au prologue et sans prétendre livrer leurs événements ou leurs combats. |
 | Combat | La [scène de profil](../../apps/game-desktop/COMBAT-TRAINING.md) utilise les gestionnaires C# et la projection historique. Le loup et les entraînements fonctionnent en mémoire. Les cinématiques spécifiques et la progression du Palais restent à raccorder. |

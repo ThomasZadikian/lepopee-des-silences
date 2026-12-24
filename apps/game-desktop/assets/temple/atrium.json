@@ -1,0 +1,621 @@
+{
+  "width": 2400,
+  "height": 1350,
+  "floorSplit": 0.386,
+  "texture": "res://assets/temple/atrium/atrium.webp",
+  "entrance": {
+    "x": 1200,
+    "y": 1232
+  },
+  "inscription": {
+    "x": 304,
+    "y": 688
+  },
+  "threshold": {
+    "x": 1440,
+    "y": 544
+  },
+  "exit": {
+    "x": 1440,
+    "y": 448
+  },
+  "walkable": [
+    [
+      0.05,
+      0.51
+    ],
+    [
+      0.17,
+      0.456
+    ],
+    [
+      0.31,
+      0.397
+    ],
+    [
+      0.52,
+      0.392
+    ],
+    [
+      0.549,
+      0.391
+    ],
+    [
+      0.572,
+      0.33
+    ],
+    [
+      0.587,
+      0.319
+    ],
+    [
+      0.621,
+      0.319
+    ],
+    [
+      0.644,
+      0.33
+    ],
+    [
+      0.658,
+      0.39
+    ],
+    [
+      0.818,
+      0.398
+    ],
+    [
+      0.946,
+      0.474
+    ],
+    [
+      0.969,
+      0.55
+    ],
+    [
+      0.958,
+      0.86
+    ],
+    [
+      0.9,
+      0.954
+    ],
+    [
+      0.71,
+      0.976
+    ],
+    [
+      0.29,
+      0.976
+    ],
+    [
+      0.1,
+      0.944
+    ],
+    [
+      0.043,
+      0.86
+    ]
+  ],
+  "pieces": [
+    {
+      "id": "seuil-ouest",
+      "group": "seuil",
+      "texture": "res://assets/temple/atrium/relief.webp",
+      "at": [
+        0.536,
+        0.409
+      ],
+      "width": 0.06,
+      "radius": [
+        0.024,
+        0.016
+      ]
+    },
+    {
+      "id": "seuil-est",
+      "group": "seuil",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.681,
+        0.405
+      ],
+      "width": 0.067,
+      "radius": [
+        0.028,
+        0.017
+      ],
+      "flip": true
+    },
+    {
+      "id": "colonne-ouest",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column.webp",
+      "at": [
+        0.195,
+        0.584
+      ],
+      "width": 0.068,
+      "radius": [
+        0.026,
+        0.018
+      ]
+    },
+    {
+      "id": "colonne-est",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column.webp",
+      "at": [
+        0.817,
+        0.575
+      ],
+      "width": 0.068,
+      "radius": [
+        0.026,
+        0.018
+      ],
+      "flip": true
+    },
+    {
+      "id": "colonne-basse-ouest",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column-broken.webp",
+      "at": [
+        0.074,
+        0.678
+      ],
+      "width": 0.07,
+      "radius": [
+        0.027,
+        0.02
+      ]
+    },
+    {
+      "id": "colonne-basse-est",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column-broken.webp",
+      "at": [
+        0.932,
+        0.725
+      ],
+      "width": 0.076,
+      "radius": [
+        0.028,
+        0.022
+      ],
+      "flip": true
+    },
+    {
+      "id": "colonne-ecroulee-est",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/column-fallen.webp",
+      "at": [
+        0.912,
+        0.486
+      ],
+      "width": 0.105,
+      "radius": [
+        0.044,
+        0.024
+      ]
+    },
+    {
+      "id": "stele-ouest",
+      "group": "steles",
+      "texture": "res://assets/temple/atrium/stele.webp",
+      "at": [
+        0.116,
+        0.476
+      ],
+      "width": 0.106,
+      "radius": [
+        0.042,
+        0.017
+      ]
+    },
+    {
+      "id": "autel-central",
+      "group": "autels",
+      "texture": "res://assets/temple/atrium/altar.webp",
+      "at": [
+        0.514,
+        0.608
+      ],
+      "width": 0.162,
+      "radius": [
+        0.065,
+        0.028
+      ]
+    },
+    {
+      "id": "debris-autel-est",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.618,
+        0.608
+      ],
+      "width": 0.068,
+      "radius": [
+        0.028,
+        0.019
+      ],
+      "flip": true
+    },
+    {
+      "id": "fragment-autel-ouest",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/relief.webp",
+      "at": [
+        0.407,
+        0.58
+      ],
+      "width": 0.063,
+      "radius": [
+        0.025,
+        0.018
+      ]
+    },
+    {
+      "id": "debris-fond-ouest",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.352,
+        0.428
+      ],
+      "width": 0.071,
+      "radius": [
+        0.028,
+        0.018
+      ]
+    },
+    {
+      "id": "debris-fond-est",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.752,
+        0.425
+      ],
+      "width": 0.078,
+      "radius": [
+        0.031,
+        0.018
+      ]
+    },
+    {
+      "id": "debris-bord-ouest",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.058,
+        0.78
+      ],
+      "width": 0.087,
+      "radius": [
+        0.033,
+        0.024
+      ]
+    },
+    {
+      "id": "relief-fouille-est",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/relief.webp",
+      "at": [
+        0.869,
+        0.847
+      ],
+      "width": 0.105,
+      "radius": [
+        0.04,
+        0.021
+      ],
+      "flip": true
+    },
+    {
+      "id": "jarres-fond-ouest",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/amphorae.webp",
+      "at": [
+        0.275,
+        0.454
+      ],
+      "width": 0.047,
+      "radius": [
+        0.018,
+        0.014
+      ]
+    },
+    {
+      "id": "jarre-fond-est",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/urn.webp",
+      "at": [
+        0.787,
+        0.439
+      ],
+      "width": 0.037,
+      "radius": [
+        0.014,
+        0.012
+      ]
+    },
+    {
+      "id": "jarres-est",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/amphorae.webp",
+      "at": [
+        0.926,
+        0.573
+      ],
+      "width": 0.054,
+      "radius": [
+        0.021,
+        0.014
+      ],
+      "flip": true
+    },
+    {
+      "id": "jarre-ouest",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/urn.webp",
+      "at": [
+        0.152,
+        0.774
+      ],
+      "width": 0.042,
+      "radius": [
+        0.015,
+        0.013
+      ]
+    },
+    {
+      "id": "jarre-fouille-est",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/urn.webp",
+      "at": [
+        0.893,
+        0.846
+      ],
+      "width": 0.039,
+      "radius": [
+        0.014,
+        0.012
+      ]
+    },
+    {
+      "id": "bureau-ouest",
+      "group": "fouilles",
+      "texture": "res://assets/temple/atrium/desk.webp",
+      "at": [
+        0.203,
+        0.722
+      ],
+      "width": 0.137,
+      "radius": [
+        0.055,
+        0.025
+      ]
+    },
+    {
+      "id": "bureau-est",
+      "group": "fouilles",
+      "texture": "res://assets/temple/atrium/desk.webp",
+      "at": [
+        0.804,
+        0.709
+      ],
+      "width": 0.132,
+      "radius": [
+        0.053,
+        0.025
+      ],
+      "flip": true
+    },
+    {
+      "id": "instrument-est",
+      "group": "fouilles",
+      "texture": "res://assets/temple/atrium/tripod.webp",
+      "at": [
+        0.746,
+        0.633
+      ],
+      "width": 0.052,
+      "radius": [
+        0.02,
+        0.014
+      ]
+    },
+    {
+      "id": "instrument-ouest",
+      "group": "fouilles",
+      "texture": "res://assets/temple/atrium/tripod.webp",
+      "at": [
+        0.277,
+        0.548
+      ],
+      "width": 0.048,
+      "radius": [
+        0.018,
+        0.014
+      ],
+      "flip": true
+    },
+    {
+      "id": "caisse-fond-ouest",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.351,
+        0.455
+      ],
+      "width": 0.06,
+      "radius": [
+        0.024,
+        0.018
+      ]
+    },
+    {
+      "id": "caisse-fond-est",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.709,
+        0.457
+      ],
+      "width": 0.053,
+      "radius": [
+        0.022,
+        0.016
+      ]
+    },
+    {
+      "id": "caisse-ouest",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.138,
+        0.719
+      ],
+      "width": 0.047,
+      "radius": [
+        0.019,
+        0.014
+      ]
+    },
+    {
+      "id": "caisse-est",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.874,
+        0.721
+      ],
+      "width": 0.057,
+      "radius": [
+        0.024,
+        0.016
+      ],
+      "flip": true
+    },
+    {
+      "id": "corde-stele",
+      "group": "balisage",
+      "texture": "res://assets/temple/atrium/rope.webp",
+      "at": [
+        0.068,
+        0.546
+      ],
+      "width": 0.087,
+      "radius": [
+        0.039,
+        0.012
+      ]
+    },
+    {
+      "id": "corde-fouille",
+      "group": "balisage",
+      "texture": "res://assets/temple/atrium/rope.webp",
+      "at": [
+        0.867,
+        0.799
+      ],
+      "width": 0.105,
+      "radius": [
+        0.05,
+        0.014
+      ],
+      "flip": true
+    },
+    {
+      "id": "lierre-ouest",
+      "group": "vegetation",
+      "texture": "res://assets/temple/atrium/ivy.webp",
+      "at": [
+        0.015,
+        0.335
+      ],
+      "width": 0.072,
+      "drift": 0.008
+    },
+    {
+      "id": "lierre-est",
+      "group": "vegetation",
+      "texture": "res://assets/temple/atrium/ivy.webp",
+      "at": [
+        0.978,
+        0.34
+      ],
+      "width": 0.074,
+      "flip": true,
+      "drift": 0.008
+    },
+    {
+      "id": "lampe-ouest",
+      "group": "luminaires",
+      "texture": "res://assets/temple/atrium/lantern.webp",
+      "at": [
+        0.094,
+        0.391
+      ],
+      "width": 0.023
+    },
+    {
+      "id": "lampe-est",
+      "group": "luminaires",
+      "texture": "res://assets/temple/atrium/lantern.webp",
+      "at": [
+        0.904,
+        0.371
+      ],
+      "width": 0.025
+    },
+    {
+      "id": "avant-colonne-g",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/column-broken.webp",
+      "at": [
+        0.334,
+        1.012
+      ],
+      "width": 0.077,
+      "drift": 0.026
+    },
+    {
+      "id": "avant-colonne-d",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/column-broken.webp",
+      "at": [
+        0.657,
+        1.016
+      ],
+      "width": 0.083,
+      "flip": true,
+      "drift": 0.027
+    },
+    {
+      "id": "avant-roche-g",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.104,
+        1.035
+      ],
+      "width": 0.205,
+      "drift": 0.037
+    },
+    {
+      "id": "avant-roche-d",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.888,
+        1.033
+      ],
+      "width": 0.216,
+      "flip": true,
+      "drift": 0.037
+    }
+  ]
+}

@@ -3,8 +3,9 @@ using System.Text.Json;
 internal static class NativePrologueSave
 {
     internal sealed record Snapshot(int Version, string Scene, string? Name, float X, float Y,
-        bool Follow, int Phase, bool Observed = false, bool Open = false, bool Completed = false, int CampArrival = 0, NativePrologueInventory.Snapshot? Bag = null);
+        bool Follow, int Phase, bool Observed = false, bool Open = false, bool Completed = false, int CampArrival = 0, NativePrologueInventory.Snapshot? Bag = null, int TempleLayout = 0);
     internal const int Version = 1;
+    internal const int AtriumLayout=1;
     const int MaxBytes = 8192;
     internal static string Path => Godot.ProjectSettings.GlobalizePath("user://prologue-v1.json");
 
@@ -13,10 +14,11 @@ internal static class NativePrologueSave
         && float.IsFinite(snapshot.X) && float.IsFinite(snapshot.Y) && NativePrologueInventory.Valid(snapshot.Bag)
         && (snapshot.Scene switch
         {
-            "camp" => !snapshot.Observed && !snapshot.Open && !snapshot.Completed
+            "camp" => snapshot.TempleLayout==0 && !snapshot.Observed && !snapshot.Open && !snapshot.Completed
                 && snapshot.CampArrival is >= 0 and <= 2 && (snapshot.CampArrival != 1 || snapshot.Phase == 0),
-            "temple" => snapshot.CampArrival == 0 && snapshot.Phase == 4 && (!snapshot.Open || snapshot.Observed)
-                && (!snapshot.Completed || snapshot.Open),
+            "temple" => snapshot.CampArrival == 0 && snapshot.Phase == 4 &&
+                (snapshot.TempleLayout==0 && (!snapshot.Open||snapshot.Observed) && (!snapshot.Completed||snapshot.Open)
+                    || snapshot.TempleLayout==AtriumLayout && snapshot.Open),
             _ => false
         });
 
@@ -62,7 +64,7 @@ internal static class NativePrologueSave
         arg.EndsWith("-smoke", StringComparison.Ordinal) || arg is "--smoke" or "--capture" or "--temple-capture");
 
     internal static bool SuppressWrites => IsVerification || Godot.OS.GetCmdlineUserArgs().Any(arg =>
-        arg.StartsWith("--camp-conversation-preview=",StringComparison.Ordinal) || arg is "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay" or "--camp-arrival-preview");
+        arg.StartsWith("--camp-conversation-preview=",StringComparison.Ordinal) || arg is "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay" or "--camp-arrival-preview" or "--temple-layer-preview");
 
     internal static void Smoke()
     {
@@ -75,6 +77,11 @@ internal static class NativePrologueSave
                 || Write(temple with { Observed = false }, path) || Read(path) != camp
                 || !Write(temple, path) || Read(path) != temple)
                 throw new InvalidOperationException("Cycle de sauvegarde du prologue incorrect.");
+            var atrium=temple with{Observed=false,TempleLayout=AtriumLayout};
+            if(!Write(atrium,path)||Read(path)!=atrium||!Write(atrium with{Completed=true},path)||
+                Write(atrium with{Open=false},path)||Write(atrium with{TempleLayout=2},path)||
+                Write(camp with{TempleLayout=AtriumLayout},path))
+                throw new InvalidOperationException("Sauvegarde du nouveau vestibule ouvert sans stèle incorrecte.");
             var pending=camp with { Phase=0, CampArrival=1 };
             var briefed=pending with { CampArrival=2 };
             if(!Write(pending,path)||Read(path)!=pending||Write(pending with { Phase=1 },path)||
