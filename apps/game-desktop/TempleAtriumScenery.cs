@@ -76,7 +76,15 @@ internal sealed class TempleAtriumScenery
         // Existing shared painted atmosphere: separate ground pools, fixed and
         // mobile contact shadows, depth-split moving dust and lantern glow.
         var firstChild=world.GetChildCount();
-        _air=new(world,
+        MapAtmosphere.Pool[] Pools(JsonElement values)=>values.EnumerateArray().Select(item=>new MapAtmosphere.Pool(
+            Pair(item.GetProperty("at"))*extent,Pair(item.GetProperty("radius"))*extent,
+            item.GetProperty("angle").GetSingle(),new Color(item.GetProperty("color")[0].GetSingle(),item.GetProperty("color")[1].GetSingle(),
+                item.GetProperty("color")[2].GetSingle(),item.GetProperty("color")[3].GetSingle()))).ToArray();
+        if(data.TryGetProperty("atmosphere",out var atmosphere))
+            _air=new(world,Pools(atmosphere.GetProperty("pools")),Pools(atmosphere.GetProperty("beams")),
+                atmosphere.GetProperty("dust").GetInt32(),-1200,-1000,1900,still,shadows,838);
+        else
+            _air=new(world,
             [new(extent*new Vector2(.31f,.53f),extent*new Vector2(.19f,.048f),.15f,new Color(1,.59f,.24f,.105f)),
              new(extent*new Vector2(.68f,.57f),extent*new Vector2(.18f,.035f),-.11f,new Color(1,.65f,.34f,.09f))],
             [new(extent*new Vector2(.28f,.33f),extent*new Vector2(.26f,.025f),.38f,new Color(1,.64f,.35f,.12f)),

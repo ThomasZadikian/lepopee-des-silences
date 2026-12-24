@@ -1,0 +1,625 @@
+{
+  "width": 2400,
+  "height": 1350,
+  "floorSplit": 0.35,
+  "texture": "res://assets/temple/gallery/architecture.webp",
+  "entrance": [
+    1360,
+    1296
+  ],
+  "west": [
+    480,
+    848
+  ],
+  "junction": [
+    1328,
+    752
+  ],
+  "stairs": [
+    2032,
+    528
+  ],
+  "walkable": [
+    [
+      0.485,
+      0.985
+    ],
+    [
+      0.643,
+      0.985
+    ],
+    [
+      0.643,
+      0.52
+    ],
+    [
+      0.652,
+      0.473
+    ],
+    [
+      0.679,
+      0.418
+    ],
+    [
+      0.931,
+      0.418
+    ],
+    [
+      0.914,
+      0.397
+    ],
+    [
+      0.887,
+      0.377
+    ],
+    [
+      0.886,
+      0.345
+    ],
+    [
+      0.831,
+      0.345
+    ],
+    [
+      0.775,
+      0.383
+    ],
+    [
+      0.752,
+      0.387
+    ],
+    [
+      0.727,
+      0.306
+    ],
+    [
+      0.665,
+      0.276
+    ],
+    [
+      0.584,
+      0.32
+    ],
+    [
+      0.538,
+      0.369
+    ],
+    [
+      0.504,
+      0.407
+    ],
+    [
+      0.479,
+      0.449
+    ],
+    [
+      0.435,
+      0.46
+    ],
+    [
+      0.422,
+      0.354
+    ],
+    [
+      0.132,
+      0.356
+    ],
+    [
+      0.108,
+      0.426
+    ],
+    [
+      0.073,
+      0.552
+    ],
+    [
+      0.039,
+      0.669
+    ],
+    [
+      0.039,
+      0.784
+    ],
+    [
+      0.458,
+      0.784
+    ],
+    [
+      0.482,
+      0.818
+    ]
+  ],
+  "pieces": [
+    {
+      "id": "pierre-seuil-gauche",
+      "group": "seuil",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.744,
+        0.39
+      ],
+      "width": 0.048,
+      "radius": [
+        0.017,
+        0.012
+      ]
+    },
+    {
+      "id": "pierre-seuil-droit",
+      "group": "seuil",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.936,
+        0.401
+      ],
+      "width": 0.045,
+      "radius": [
+        0.018,
+        0.012
+      ],
+      "flip": true
+    },
+    {
+      "id": "pilier-fracture-ouest",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column-broken.webp",
+      "at": [
+        0.143,
+        0.464
+      ],
+      "width": 0.059,
+      "radius": [
+        0.021,
+        0.014
+      ]
+    },
+    {
+      "id": "pilier-fracture-jonction",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column-broken.webp",
+      "at": [
+        0.482,
+        0.469
+      ],
+      "width": 0.05,
+      "radius": [
+        0.018,
+        0.012
+      ],
+      "flip": true
+    },
+    {
+      "id": "fragment-relief",
+      "group": "steles",
+      "texture": "res://assets/temple/atrium/relief.webp",
+      "at": [
+        0.333,
+        0.385
+      ],
+      "width": 0.066,
+      "radius": [
+        0.022,
+        0.013
+      ]
+    },
+    {
+      "id": "socle-fendu",
+      "group": "autels",
+      "texture": "res://assets/temple/atrium/altar.webp",
+      "at": [
+        0.23,
+        0.414
+      ],
+      "width": 0.084,
+      "radius": [
+        0.031,
+        0.018
+      ],
+      "tint": [
+        0.86,
+        0.85,
+        0.92
+      ]
+    },
+    {
+      "id": "colonne-couchee",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/column-fallen.webp",
+      "at": [
+        0.09,
+        0.696
+      ],
+      "width": 0.096,
+      "radius": [
+        0.034,
+        0.022
+      ],
+      "tint": [
+        0.92,
+        0.9,
+        0.97
+      ]
+    },
+    {
+      "id": "gravats-ouest",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.398,
+        0.706
+      ],
+      "width": 0.06,
+      "radius": [
+        0.023,
+        0.014
+      ],
+      "flip": true
+    },
+    {
+      "id": "gravats-galerie",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.615,
+        0.338
+      ],
+      "width": 0.043,
+      "radius": [
+        0.016,
+        0.01
+      ]
+    },
+    {
+      "id": "jarres-mur",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/amphorae.webp",
+      "at": [
+        0.397,
+        0.41
+      ],
+      "width": 0.038,
+      "radius": [
+        0.013,
+        0.01
+      ]
+    },
+    {
+      "id": "jarre-cote",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/urn.webp",
+      "at": [
+        0.119,
+        0.754
+      ],
+      "width": 0.033,
+      "radius": [
+        0.012,
+        0.011
+      ],
+      "flip": true
+    },
+    {
+      "id": "table-fouilles",
+      "group": "fouilles",
+      "texture": "res://assets/temple/atrium/desk.webp",
+      "at": [
+        0.148,
+        0.583
+      ],
+      "width": 0.067,
+      "radius": [
+        0.027,
+        0.018
+      ]
+    },
+    {
+      "id": "trepied-ouest",
+      "group": "fouilles",
+      "texture": "res://assets/temple/atrium/tripod.webp",
+      "at": [
+        0.251,
+        0.622
+      ],
+      "width": 0.04,
+      "radius": [
+        0.014,
+        0.01
+      ],
+      "flip": true
+    },
+    {
+      "id": "caisse-fouilles",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.111,
+        0.56
+      ],
+      "width": 0.035,
+      "radius": [
+        0.013,
+        0.011
+      ]
+    },
+    {
+      "id": "caisse-escalier",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.685,
+        0.378
+      ],
+      "width": 0.035,
+      "radius": [
+        0.013,
+        0.01
+      ],
+      "flip": true
+    },
+    {
+      "id": "corde-fouilles",
+      "group": "balisage",
+      "texture": "res://assets/temple/atrium/rope.webp",
+      "at": [
+        0.191,
+        0.615
+      ],
+      "width": 0.038,
+      "tint": [
+        0.93,
+        0.89,
+        0.83
+      ],
+      "ground": true
+    },
+    {
+      "id": "lierre-ouest",
+      "group": "vegetation",
+      "texture": "res://assets/temple/atrium/ivy.webp",
+      "at": [
+        0.054,
+        0.529
+      ],
+      "width": 0.075,
+      "tint": [
+        0.72,
+        0.69,
+        0.76
+      ]
+    },
+    {
+      "id": "lierre-seuil",
+      "group": "vegetation",
+      "texture": "res://assets/temple/atrium/ivy.webp",
+      "at": [
+        0.964,
+        0.397
+      ],
+      "width": 0.05,
+      "flip": true,
+      "tint": [
+        0.69,
+        0.67,
+        0.76
+      ]
+    },
+    {
+      "id": "lanterne-ouest",
+      "group": "luminaires",
+      "texture": "res://assets/temple/atrium/lantern.webp",
+      "at": [
+        0.188,
+        0.31
+      ],
+      "width": 0.019
+    },
+    {
+      "id": "lanterne-escalier",
+      "group": "luminaires",
+      "texture": "res://assets/temple/atrium/lantern.webp",
+      "at": [
+        0.738,
+        0.274
+      ],
+      "width": 0.019,
+      "flip": true
+    },
+    {
+      "id": "ecroulement-premier-plan",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.435,
+        0.834
+      ],
+      "width": 0.075,
+      "flip": true,
+      "drift": 0.004,
+      "tint": [
+        0.66,
+        0.61,
+        0.77
+      ]
+    },
+    {
+      "id": "pierre-premier-plan",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.67,
+        0.97
+      ],
+      "width": 0.046,
+      "drift": 0.005,
+      "tint": [
+        0.64,
+        0.62,
+        0.75
+      ]
+    }
+  ],
+  "occlusions": [
+    {
+      "depth": 0.66,
+      "polygon": [
+        [
+          0.653,
+          0.483
+        ],
+        [
+          0.673,
+          0.419
+        ],
+        [
+          0.938,
+          0.419
+        ],
+        [
+          0.974,
+          0.377
+        ],
+        [
+          0.991,
+          0.345
+        ],
+        [
+          1,
+          0.345
+        ],
+        [
+          1,
+          0.57
+        ],
+        [
+          0.956,
+          0.646
+        ],
+        [
+          0.685,
+          0.646
+        ],
+        [
+          0.65,
+          0.571
+        ]
+      ]
+    },
+    {
+      "depth": 0.85,
+      "polygon": [
+        [
+          0.019,
+          0.794
+        ],
+        [
+          0.46,
+          0.794
+        ],
+        [
+          0.478,
+          0.837
+        ],
+        [
+          0.452,
+          0.845
+        ],
+        [
+          0.025,
+          0.843
+        ]
+      ]
+    }
+  ],
+  "atmosphere": {
+    "dust": 42,
+    "pools": [
+      {
+        "at": [
+          0.22,
+          0.55
+        ],
+        "radius": [
+          0.23,
+          0.075
+        ],
+        "angle": 0.34,
+        "color": [
+          1,
+          0.65,
+          0.3,
+          0.11
+        ]
+      },
+      {
+        "at": [
+          0.55,
+          0.62
+        ],
+        "radius": [
+          0.15,
+          0.048
+        ],
+        "angle": -0.08,
+        "color": [
+          1,
+          0.55,
+          0.24,
+          0.065
+        ]
+      },
+      {
+        "at": [
+          0.81,
+          0.393
+        ],
+        "radius": [
+          0.09,
+          0.025
+        ],
+        "angle": 0,
+        "color": [
+          1,
+          0.56,
+          0.28,
+          0.05
+        ]
+      }
+    ],
+    "beams": [
+      {
+        "at": [
+          0.19,
+          0.47
+        ],
+        "radius": [
+          0.23,
+          0.023
+        ],
+        "angle": 0.38,
+        "color": [
+          1,
+          0.67,
+          0.35,
+          0.1
+        ]
+      },
+      {
+        "at": [
+          0.33,
+          0.62
+        ],
+        "radius": [
+          0.24,
+          0.016
+        ],
+        "angle": 0.3,
+        "color": [
+          1,
+          0.67,
+          0.35,
+          0.08
+        ]
+      }
+    ]
+  }
+}
