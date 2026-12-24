@@ -18,7 +18,7 @@ public static class CharacterArts
         {
             new("art.porteur.travers-le-voile","character.player.self","À travers le voile",
                 ExplorationActionKey:"reveal-hidden",
-                ExplorationDescription:"La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu."),
+                ExplorationDescription:"La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu dans une zone autour du Porteur."),
             new("art.hizumi.apaisement","character.mane","Apaisement",
                 ExplorationActionKey:"calm-presence",
                 ExplorationDescription:"Apaise une créature agitée ou une présence hostile."),

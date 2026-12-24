@@ -84,7 +84,7 @@ Voir [le carnet](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f
 
 ## Exploration native et retours de scène
 
-La vue d’ensemble est fixe en exploration libre ; le joueur ne peut plus changer de zoom par V ni utiliser un rapprochement pour découvrir les objets. Les cadrages scénarisés sont conservés. Les cinq trouvailles du Camp ne deviennent visibles et accessibles que sous l’Art « À travers le voile », une fois introduit dans le scénario. L’activation est locale à la carte ; aucune consommation hors combat.
+La vue d’ensemble est fixe en exploration libre ; le joueur ne peut plus changer de zoom par V ni utiliser un rapprochement pour découvrir les objets. Les cadrages scénarisés sont conservés. Les cinq trouvailles du Camp ne deviennent visibles et accessibles que dans le halo « À travers le voile », une fois introduit dans le scénario. La portée suit les pieds du Porteur : cercle en perspective sur le sol, halo doré diffus sous les décors, couleurs légèrement atténuées à l’extérieur. Entrer dans la portée rend les objets visibles et cliquables ; en sortir les masque et annule leur sélection éventuelle. Rayon logique identique au rendu, indépendant de la caméra. L’activation est locale à la carte ; aucune consommation hors combat.
 
 La Clairière, le Camp et le Vestibule forment un parcours réversible par leurs passages physiques. Le joueur conserve ses compagnons recrutés, ses ressources, ses indices, ses récompenses et ses capacités apprises ; les interactions uniques ne se rejouent pas. Le Camp reste verrouillé vers le Temple avant la validation du rapport de Basile. Une ancienne sauvegarde se rouvre en vue intégrale. Le Hall et le Palier restent hors du parcours.
 
