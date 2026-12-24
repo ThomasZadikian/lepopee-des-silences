@@ -110,6 +110,7 @@ public partial class SideBattle : Control
                     [],15,1,2,20,reduced);
             }
             paint.Load(Tex);
+            artSeal.Load(Tex);
             Reset(IsClearing ? ClearingEncounter.Key : args.FirstOrDefault(v => v.StartsWith("--battle-preset="))?.Split('=')[1] ?? "melee");
             if (smoke) Verify();
         }

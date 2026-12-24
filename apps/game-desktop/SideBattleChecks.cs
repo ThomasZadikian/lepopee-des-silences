@@ -42,6 +42,7 @@ public partial class SideBattle
         GD.Print("SIDE_BATTLE_PROJECTION_OK 13 anchors, arène C contrôlée");
         BattleReplayChecks.Verify();
         BattleMotionTiming.Verify();
+        BattleArtSeal.Verify(Tex);
         BattleCharsets.Verify(Tex);
         BattleTargetHalo.Verify();
         VerifyScriptedReplay();
@@ -56,7 +57,13 @@ public partial class SideBattle
                     if(hit||buttons.Count!=0)throw new Exception("Le choix ennemi doit précéder les impacts sans action joueur.");
                     sawEnemyChoice=true;
                 }
-                if(phase=="action")Contact();
+                if(phase=="action")
+                {
+                    if(cue is { } e &&
+                       (e.Kind!="Skill"||e.Automatic||e.SkillKey is "action.basic.attack" or "skill.basic.strike" or "action.basic.guard" or "skill.basic.guard")&&ArtSealActive)
+                        throw new Exception("Le rejeu a montré un sceau sur une action de base ou un effet non lancé.");
+                    Contact();
+                }
                 Next();
             }
             if (duration > 0 || busy) throw new Exception("Événements non consommés.");
@@ -191,7 +198,10 @@ public partial class SideBattle
         if(damage<=0||damage>wolfBefore||healing<=0||healing!=Math.Min(missing,damage/2)||
            session.View.Allies.Single().Combatant.Mana>=manaBefore)
             throw new Exception("Perce-nuit doit infliger des dégâts réels et soigner le lanceur.");
-        Enqueue(events);panel="";selection=null;Next();Drain();
+        Enqueue(events);panel="";selection=null;Next();
+        if(!ArtSealActive)throw new Exception("Perce-nuit réel ne déclenche pas le sceau.");
+        Drain();
+        if(ArtSealActive)throw new Exception("Sceau persistant en dehors d’une invocation.");
         if(Ended||view.RoundNumber!=3||life[wolfId]<=0||view.Enemies.Single().CanInspect)
             throw new Exception("Le loup doit survivre aux deux attaques et rester non analysé.");
         if(TutorialFocusButton()?.Text.StartsWith("Objets")!=true)throw new Exception("Objets doit briller.");

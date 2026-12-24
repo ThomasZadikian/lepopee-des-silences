@@ -604,12 +604,22 @@ public partial class SideBattle
         }
         else DrawTextureRect(texture,new Rect2(Vector2.Zero,Canvas),false);
     }
+    private readonly BattleArtSeal artSeal=new();
+    private bool ArtSealActive => phase=="action"&&cue!=null&&
+        BattleArtSeal.IsInvocation(cue,roster.FirstOrDefault(u=>u.Combatant.Id==cue.ActorId)?.Combatant.Skills);
+    private void DrawArtSeal()
+    {
+        if(!ArtSealActive||cue==null||life.GetValueOrDefault(cue.ActorId)<=0||
+           !frames.TryGetValue(cue.ActorId,out var actor))return;
+        artSeal.Draw(this,actor.Foot+Offset(cue.ActorId),actor.Bounds.Size.Y,
+            BattleArtSeal.Sample(elapsed,contactAt,duration,reduced));
+    }
     public override void _Draw()
     {
         if (view == null || smoke) return;
         if(AtlasOpen){DrawEnemyAtlas();return;}
         if (!IsClearing) DrawBattleBackdrop();
-        DrawRankGround();Figures();DrawPersistentFigures();
+        DrawRankGround();DrawArtSeal();Figures();DrawPersistentFigures();
         if(DrawScriptedDialogue()||DrawReward()||DrawTutorialGuard())return;
         if (phase is "opening" or "turn" or "verdict")
         {

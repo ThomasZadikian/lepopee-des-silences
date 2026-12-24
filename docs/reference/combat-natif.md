@@ -14,6 +14,12 @@
 
 Les seuls repères tactiques autour des figurines sont les halos de silhouette : or pour le survol, rouge pour une cible ennemie légale, vert pour une cible alliée légale. Une cible annoncée par un ennemi reçoit un halo rouge uniquement pendant la confirmation de son choix, puis les repères disparaissent au lancement de l’action. L’initiative est indiquée par les portraits. Aucun cercle d’initiative, de menace ou disque de sélection au sol n’est autorisé ; seules les ombres d’ancrage douces et les véritables animations de sort sont conservées.
 
+### Manifestation d’un Art magique — sceau stellaire
+
+La manifestation du sceau est un effet de lancement et non un indicateur tactique. La vue s’appuie exclusivement sur la catégorie `Magic` de la technique réelle du lanceur (DTO du moteur). Un geste, une animation, la consommation de mana ou une conséquence automatique ne constituent pas une invocation. Les coups de base, objets, déplacements, garde de base et ticks ne produisent aucun sceau.
+
+Le motif aquarelle stellaire est projeté en ellipse sur le sol, au point d’appui du lanceur, dessiné avant toutes les figurines et dimensionné selon leur hauteur. Deux arcs se tracent, restent lumineux au lancement, puis s’effacent à la résolution. Les quatre pages d’atlas WebP lossless sont chargées une fois par scène et les temps se calent sur le replay existant, sans ajouter de pause, de nouvelle résolution ni de logique métier. Le mouvement réduit conserve un fondu et un motif fixe. Les contrôles natifs et l’exécutable Windows exigent `BATTLE_ART_SEAL_OK`.
+
 ## Périmètre raccordé
 
 La clairière (aperçu et tutoriel), les entraînements et le parcours de test persistant utilisent la scène unique. Hall et Palier restent en dehors du parcours scénarisé tant que leur raccordement n’est pas validé. La normalisation du système n'ajoute pas d'événements ni de routes. Les règles de jeu, les statistiques et les assets validés ne changent pas.
