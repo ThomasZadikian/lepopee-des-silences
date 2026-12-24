@@ -156,6 +156,8 @@ internal sealed partial class ExplorerNotebook : Control
 
     internal void Open() => OpenTo(1);
     internal void OpenArts() => OpenTo(ArtsPage);
+    internal void OpenDiscoveries() => OpenTo(DiscoveriesPage);
+    internal bool DiscoveriesOpen => IsOpen&&page==DiscoveriesPage;
 
     private void OpenTo(int initialPage)
     {
@@ -496,7 +498,7 @@ internal sealed partial class ExplorerNotebook : Control
 
     internal void VerifyDiscoveries(bool observed,bool resolved)
     {
-        Open();
+        if(!IsOpen)Open();
         if(!IsOpen)throw new InvalidOperationException("Le Carnet n’est pas accessible pour vérifier les découvertes.");
         var tab=chapters.GetChildren().OfType<Button>().SingleOrDefault(b=>b.Text.Contains("Découvertes",StringComparison.Ordinal));
         if(tab is null)throw new InvalidOperationException("Le Carnet doit disposer du chapitre Découvertes.");

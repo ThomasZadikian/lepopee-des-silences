@@ -123,6 +123,7 @@ public partial class TempleScene
             NativeProfile.Inventory.PriestessPending&&NativeProfile.Inventory.PriestessReceived&&_blessingAura.Visible&&ShrineRadiance>0,
             "bénédiction, pose, lumière et verrouillage");
         ClosePanel();
+        VerifyDiscoveryLesson(true);
         Require(!_kneeling&&!_prayerAnimating&&_panel==Target.None&&!CanPray,
             "retour libre sans possibilité de dupliquer la bénédiction");
         var save=NativeProfile.Inventory.Export();
@@ -142,7 +143,7 @@ public partial class TempleScene
             _priestessPreviewWait+=dt;
             if(_priestessPreviewWait>3.9f)
             {
-                ClosePanel();Approach(Target.Prayer);_priestessPreviewStep=2;_priestessPreviewWait=0;
+                ClosePanel();_priestessPreviewStep=10;_priestessPreviewWait=0;
             }
         }
         if(_priestessPreviewStep==2&&_panel==Target.Prayer)
@@ -155,9 +156,26 @@ public partial class TempleScene
             _priestessPreviewWait+=dt;
             if(_priestessPreviewWait>2.6f)
             {
-                ClosePanel();_priestessPreviewStep=4;WalkTo(new Vector2(1024,944));
+                ClosePanel();_priestessPreviewStep=20;_priestessPreviewWait=0;
             }
         }
+        if(_priestessPreviewStep is 10 or 20 && IsDiscoveryLesson)
+        {
+            _priestessPreviewWait+=dt;
+            if(_priestessPreviewWait>4)
+            {
+                OpenDiscoveryLesson();_priestessPreviewStep++;_priestessPreviewWait=0;
+            }
+        }
+        if(_priestessPreviewStep is 11 or 21 && _notebook.DiscoveriesOpen)
+        {
+            _priestessPreviewWait+=dt;
+            if(_priestessPreviewWait>3.5f){_notebook.Close();_priestessPreviewStep++;_priestessPreviewWait=0;}
+        }
+        if(_priestessPreviewStep==12&&!_notebook.IsOpen)
+        {Approach(Target.Prayer);_priestessPreviewStep=2;}
+        if(_priestessPreviewStep==22&&!_notebook.IsOpen)
+        {WalkTo(new Vector2(1024,944));_priestessPreviewStep=4;}
         Tick(dt,false);
     }
 }

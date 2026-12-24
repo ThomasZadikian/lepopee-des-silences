@@ -3,7 +3,7 @@ using System.Text.Json;
 
 public partial class TempleScene : Node2D
 {
-    enum Target { None, Inscription, Prayer, Blessing, Door, Pause, End }
+    enum Target { None, Inscription, Prayer, Blessing, Door, Pause, End, DiscoveryLesson, DiscoveryResolvedLesson }
     static readonly int[] Rows = [0, 1, 2, 4, 3];
     static readonly string[] HeroKeys = ["porteur", "mina", "thomas", "mane"];
     internal const float HeroCellSize=125f;
@@ -16,7 +16,10 @@ public partial class TempleScene : Node2D
     Node2D _world = null!;
     TempleAtriumScenery _scenery = null!;
     CampGrid Grid => _scenery.Grid;
-    bool _observed;
+    bool _observed,_introDiscoveryAfterReading;
+    bool IsDiscoveryLesson=>_panel is Target.DiscoveryLesson or Target.DiscoveryResolvedLesson;
+    const string DiscoveryLessonText="Les éléments remarqués durant votre exploration sont consignés dans les Découvertes du Carnet. Vous pouvez y relire les indices sans revenir sur vos pas.";
+    const string DiscoveryResolvedText="Un sceau doré indique qu’une suite d’événements est terminée. Le résultat restera dans votre journal, même après utilisation de la récompense.";
     Vector2 _extent, _viewportSize, _player, _start, _inscription, _threshold, _exit;
     Rect2 _slateHit, _doorHit;
     PicturalCharacterLight _characterLight=null!;
@@ -177,13 +180,15 @@ public partial class TempleScene : Node2D
         if (_panel == Target.End || _arrived && at != Target.End || _prayerAnimating&&at!=Target.Blessing) return;
         Stop();
         _panel = at; GetViewport().GuiGetFocusOwner()?.ReleaseFocus();_dialog.Show(); _letterTime = 0;
-        _dialogSpeaker = at switch { Target.Inscription => "Stèle gravée", Target.Prayer => "Statue de la prêtresse", Target.Blessing => "Bénédiction", Target.Door => "Porte de pierre", Target.End => "Porte franchie", _ => "Menu du prologue" };
-        if (at == Target.Inscription){_observed=true;NativeProfile.Inventory.ObservePriestessInscription();}
+        _dialogSpeaker = at switch { Target.Inscription => "Stèle gravée", Target.Prayer => "Statue de la prêtresse", Target.Blessing => "Bénédiction", Target.DiscoveryLesson or Target.DiscoveryResolvedLesson => "Journal des découvertes", Target.Door => "Porte de pierre", Target.End => "Porte franchie", _ => "Menu du prologue" };
+        if (at == Target.Inscription){_introDiscoveryAfterReading=!NativeProfile.Inventory.PriestessInscriptionRead;_observed=true;NativeProfile.Inventory.ObservePriestessInscription();}
         _sentence = at switch
         {
             Target.Inscription => PriestessInscription,
             Target.Prayer => CanPray?"Souhaitez-vous vous agenouiller devant la prêtresse ?":"La statue demeure silencieuse.",
             Target.Blessing => PriestessReward,
+            Target.DiscoveryLesson => DiscoveryLessonText,
+            Target.DiscoveryResolvedLesson => DiscoveryResolvedText,
             Target.Door => "Le passage est ouvert.",
             Target.End => "Porte franchie. La suite du prologue n’est pas encore accessible.",
             _ => "Quitter le prologue ramène au menu. La progression du Temple est enregistrée.",
@@ -195,7 +200,8 @@ public partial class TempleScene : Node2D
         _dialog.Choices.Hide();
         if(at==Target.Prayer&&CanPray)AddAnswer("S’agenouiller",AcceptPriestess);
         if (at == Target.Pause || at == Target.End) AddAnswer("Retour au menu", BackToMenu);
-        if (at != Target.End) AddAnswer(at switch{Target.Pause=>"Reprendre",Target.Prayer=>"Repartir",_=>"Fermer"}, ClosePanel);
+        if (IsDiscoveryLesson) AddAnswer("Ouvrir les découvertes",OpenDiscoveryLesson);
+        else if (at != Target.End) AddAnswer(at switch{Target.Pause=>"Reprendre",Target.Prayer=>"Repartir",_=>"Fermer"}, ClosePanel);
         RefreshConversation();
     }
 
@@ -242,6 +248,32 @@ public partial class TempleScene : Node2D
         _panel = Target.None; _dialog.Hide();
         if(previous==Target.Blessing){_kneeling=false;_prayerAnimating=false;}
         if (previous is Target.Inscription or Target.Blessing) SaveCheckpoint();
+        if(previous==Target.Inscription&&_introDiscoveryAfterReading)
+        {
+            _introDiscoveryAfterReading=false;ShowPanel(Target.DiscoveryLesson);
+        }
+        else if(previous==Target.Blessing)ShowPanel(Target.DiscoveryResolvedLesson);
+    }
+
+    void OpenDiscoveryLesson()
+    {
+        if(!IsDiscoveryLesson)return;
+        ClosePanel();ApplyLayout(0);_notebook.OpenDiscoveries();
+    }
+
+    void VerifyDiscoveryLesson(bool resolved)
+    {
+        Require(_panel==(resolved?Target.DiscoveryResolvedLesson:Target.DiscoveryLesson),"la bonne leçon du journal est affichée");
+        var before=_player;var followBefore=_follow;
+        _UnhandledInput(new InputEventKey{Keycode=Key.V,Pressed=true});
+        Tick(.05f,false);
+        Require(_player==before&&_follow==followBefore&&_panel!=Target.None,"la leçon verrouille le déplacement et la caméra");
+        var answer=_choices.Single(b=>b.Text=="Ouvrir les découvertes");
+        answer.EmitSignal(Button.SignalName.Pressed);
+        Require(!_notebook.IsOpen&&IsDiscoveryLesson,"la première validation révèle le texte");
+        for(int i=0;i<20&&IsDiscoveryLesson;i++)answer.EmitSignal(Button.SignalName.Pressed);
+        Require(_notebook.DiscoveriesOpen&&_panel==Target.None,"le bouton ouvre directement les Découvertes");
+        _notebook.VerifyDiscoveries(true,resolved);
     }
 
     void BackToMenu()
@@ -470,8 +502,12 @@ public partial class TempleScene : Node2D
         for(int i=0;i<480&&_panel==Target.None;i++)Tick(.05f,false);
         Require(_panel==Target.Inscription&&_observed,"approche physique de la stèle facultative");
         ClosePanel();
-        ApplyLayout(0);
-        _notebook.VerifyDiscoveries(true,false);
+        VerifyDiscoveryLesson(false);
+        Approach(Target.Inscription);
+        for(int i=0;i<480&&_panel==Target.None;i++)Tick(.05f,false);
+        Require(_panel==Target.Inscription,"la stèle reste consultable");
+        ClosePanel();
+        Require(_panel==Target.None,"la présentation ne se répète pas à la relecture");
         VerifyPriestessEvent();
         ApplyLayout(0);
         _notebook.VerifyDiscoveries(true,true);
@@ -480,6 +516,7 @@ public partial class TempleScene : Node2D
         ApplyLayout(0);
         _notebook.VerifyDiscoveries(true,true);
         GD.Print("DISCOVERIES_JOURNAL_OK : non révélée, observée, résolue, reprise sauvegardée.");
+        GD.Print("DISCOVERIES_TUTORIAL_OK : lecture, ouverture guidée, relecture sans répétition, résolution et sceau.");
         var before=Grid.Path(_player,_exit).Length;
         ToggleFollow();
         for(int i=0;i<10;i++)Tick(.05f,false);
