@@ -569,7 +569,7 @@ public partial class Camp : Node2D
     void Dismiss(){if(ArrivalDialog)return;if(ConversationActive){EndConversationStage(false);return;}if(dialog=="anselme"&&page>0)Say(Str(data,"cameraReminder"),6.5f);dialog="";pages.Clear();}
     void Advance(){
         if(dialog==""||stageTransition)return;
-        if(pageTime*47<pages[page].Text.Length){pageTime=999;return;}
+        if(NativeUi.VisibleCharacters(pages[page].Text,pageTime)<pages[page].Text.Length){pageTime=999;return;}
         if(page+1<pages.Count){page++;pageTime=0;if(dialog=="anselme")Say(Str(data,"cameraReminder"),6.5f);return;}
         var ended=dialog;
         if(ArrivalDialog){AdvanceArrival();return;}
@@ -635,8 +635,8 @@ public partial class Camp : Node2D
             Texture2D? portrait=null;
             if(pg.Portrait!=null && !portraits.TryGetValue(pg.Portrait,out portrait))
                 portraits[pg.Portrait]=portrait=Tex(pg.Portrait);
-            var nChars=Math.Min((int)(c.pageTime*47),pg.Text.Length);
-            NativeUi.DrawConversation(this,new Rect2(355,677,962,153),pg.Name,pg.Text[..nChars],
+            var nChars=NativeUi.VisibleCharacters(pg.Text,c.pageTime);
+            NativeUi.DrawConversation(this,pg.Name,pg.Text[..nChars],
                 nChars<pg.Text.Length?"Entrée / clic : afficher":c.ArrivalDialog?"Entrée / clic : continuer":"Entrée / clic : continuer   ·   Échap : fermer",portrait);
         }
     }

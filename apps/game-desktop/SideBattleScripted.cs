@@ -20,10 +20,15 @@ public partial class SideBattle
     private const string AnalysisLine = "Je suis au delà de votre compréhension";
     private Guid rewriteActor;
     private string? rewritePose, scriptDialogue;
-    private bool dialogueConsumed;
+    private bool dialogueConsumed,scriptReveal;
+    private string[] scriptPages=[];
+    private int scriptPage;
+    private string ScriptPage=>scriptPages.Length==0?"":scriptPages[scriptPage];
+    private int ScriptedCount=>scriptReveal?ScriptPage.Length:NativeUi.VisibleCharacters(ScriptPage,elapsed);
     private void ResetScriptedReplay()
     {
         rewriteActor = Guid.Empty; rewritePose = scriptDialogue = null; dialogueConsumed = false;
+        scriptReveal=false;scriptPages=[];scriptPage=0;
     }
 
     private static float ScriptedDuration(string kind, bool still) => kind switch
@@ -73,7 +78,7 @@ public partial class SideBattle
         if (text == null) return false;
 
         // Analysis may carry real damage, and the final wave must wait for this gate.
-        scriptDialogue = text;
+        scriptDialogue = text;scriptPages=NativeUi.Paginate(text).ToArray();scriptPage=0;scriptReveal=false;
         Phase(DialoguePhase, 0);
         return true;
     }
@@ -85,6 +90,8 @@ public partial class SideBattle
     private void AdvanceScriptedDialogue()
     {
         if (phase != DialoguePhase || dialogueConsumed) return;
+        if(ScriptedCount<ScriptPage.Length){scriptReveal=true;UpdateScriptedChoice();return;}
+        if(scriptPage+1<scriptPages.Length){scriptPage++;elapsed=0;scriptReveal=false;UpdateScriptedChoice();return;}
         dialogueConsumed = true;
         Next();
     }
@@ -92,14 +99,27 @@ public partial class SideBattle
     private bool ScriptedControls()
     {
         if (phase != DialoguePhase) return false;
-        Btn("Continuer", AdvanceScriptedDialogue, 1320, 857, 205);
+        var row=NativeUi.ConversationChoices(NativeUi.ConversationFrame);
+        var b=new NativeDialogueButton{Text=ScriptedCount<ScriptPage.Length?"Afficher":"Continuer",
+            Position=new(row.End.X-172,row.Position.Y),Size=new(172,row.Size.Y),ZIndex=50};
+        b.Pressed+=()=>{if(!busy&&!b.IsQueuedForDeletion())AdvanceScriptedDialogue();};
+        buttons.Add(b);AddChild(b);
         return true;
+    }
+
+    private void UpdateScriptedChoice()
+    {
+        if(phase!=DialoguePhase||buttons.Count!=1)return;
+        var label=ScriptedCount<ScriptPage.Length?"Afficher":"Continuer";
+        if(buttons[0].Text!=label){buttons[0].Text=label;buttons[0].QueueRedraw();}
     }
 
     private bool ScriptedInput(InputEvent e)
     {
         if (phase != DialoguePhase) return false;
         if (e is InputEventKey { Pressed: true, Echo: false } key && key.Keycode is Key.Enter or Key.Space)
+            AdvanceScriptedDialogue();
+        else if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse&&NativeUi.ConversationFrame.HasPoint(mouse.Position))
             AdvanceScriptedDialogue();
         // Escape does not skip the wave gate.
         return true;
@@ -126,8 +146,8 @@ public partial class SideBattle
     {
         if (phase != DialoguePhase || scriptDialogue == null) return false;
         DrawRect(new Rect2(Vector2.Zero, Canvas), new Color(.06f,.04f,.08f,.36f));
-        NativeUi.DrawConversation(this, new Rect2(360,680,1190,230), "Him’Lit", scriptDialogue,
-            "Continuer", Tex("dialogue-portraits/himlit-neutral.webp"));
+        NativeUi.DrawConversation(this,"Him’Lit",ScriptPage[..ScriptedCount],
+            "",Tex("dialogue-portraits/himlit-neutral.webp"));
         return true;
     }
 

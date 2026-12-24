@@ -1,0 +1,44 @@
+using Godot;
+
+/// <summary>Interactive adapter to the exact same painted renderer used by
+/// the Camp and cinematic conversations. Owns presentation and button layout,
+/// not story progression or save state.</summary>
+internal sealed partial class NativeConversationOverlay : Control
+{
+    internal readonly HBoxContainer Choices;
+    internal Rect2 Frame=>NativeUi.ConversationFrame;
+    string _speaker="",_text="",_action="";
+    Texture2D? _portrait;
+
+    internal NativeConversationOverlay(Vector2 viewport)
+    {
+        Size=viewport;MouseFilter=MouseFilterEnum.Stop;ZIndex=80;
+        var row=NativeUi.ConversationChoices(Frame);
+        Choices=new HBoxContainer{Position=row.Position,Size=row.Size,Alignment=BoxContainer.AlignmentMode.End,
+            MouseFilter=MouseFilterEnum.Ignore,Visible=false};
+        Choices.AddThemeConstantOverride("separation",16);
+        AddChild(Choices);
+    }
+
+    internal Button AddChoice(string label,Action choose)
+    {
+        var font=ThemeDB.FallbackFont;
+        float width=Mathf.Max(132,font.GetStringSize(label,HorizontalAlignment.Left,-1,17).X+26);
+        var button=new NativeDialogueButton{Text=label,CustomMinimumSize=new(width,32)};
+        button.Pressed+=choose;Choices.AddChild(button);
+        return button;
+    }
+
+    internal void Present(string speaker,string text,string action,Texture2D? portrait,bool showChoices)
+    {
+        if(Choices.Visible!=showChoices)
+        {
+            Choices.Visible=showChoices;
+            if(showChoices&&Choices.GetChildCount()>0)
+                ((Button)Choices.GetChild(Choices.GetChildCount()-1)).GrabFocus();
+        }
+        if(_speaker==speaker&&_text==text&&_action==action&&_portrait==portrait)return;
+        _speaker=speaker;_text=text;_action=action;_portrait=portrait;QueueRedraw();
+    }
+    public override void _Draw()=>NativeUi.DrawConversation(this,_speaker,_text,_action,_portrait);
+}

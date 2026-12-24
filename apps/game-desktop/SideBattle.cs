@@ -296,7 +296,7 @@ public partial class SideBattle : Control
     {
         if (smoke || view == null) return;
         var dt = (float)delta;
-        elapsed += dt;visualClock+=dt;
+        elapsed += dt;visualClock+=dt;UpdateScriptedChoice();
         if (phase == "action" && elapsed >= contactAt) Contact();
         if (duration > 0 && elapsed >= duration) Next();
         TickTutorial(dt);

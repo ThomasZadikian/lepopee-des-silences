@@ -120,3 +120,5 @@
 
 
 - Vestibule : première énigme facultative de la prêtresse. Inscription de Thomas, prière près de la statue, pose dédiée, lumière pulsée, aura chaleureuse et bénédiction unique sauvegardée. Le moteur divise par deux le premier dégât subi du prochain combat scénaristique ; aucune nouvelle rencontre raccordée ni modification de l'objectif principal. Les Arts restent verrouillés. Contrôles de sauvegarde et de résolution du premier impact ajoutés.
+
+- Normalisation des conversations natives sur le cadre peint validé du Camp : Clairière, Vestibule et dialogues scénarisés de SideBattle partagent le rendu, la typographie, les portraits et la pagination de trois lignes. L’écriture progressive et la double validation sont uniformisées ; la cadence plus lente des cinématiques est préservée. Les choix sont intégrés au même cadre et restent inactifs avant la lecture complète. Contrôles de disposition et des validations ajoutés ; aucune modification des décors, récompenses ou règles de combat.

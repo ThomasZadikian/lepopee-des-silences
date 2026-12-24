@@ -7,7 +7,7 @@ public partial class TempleScene : Node2D
     static readonly int[] Rows = [0, 1, 2, 4, 3];
     static readonly string[] HeroKeys = ["porteur", "mina", "thomas", "mane"];
     internal const float HeroCellSize=125f;
-    const float FollowScale = 1.82f, TravelSpeed = 185, TextRate = 47;
+    const float FollowScale = 1.82f, TravelSpeed = 185;
 
     readonly Queue<Vector2> _path = new();
     readonly List<Vector2> _trail = [];
@@ -21,11 +21,14 @@ public partial class TempleScene : Node2D
     Rect2 _slateHit, _doorHit;
     PicturalCharacterLight _characterLight=null!;
     Control _gui = null!;
-    Panel _dialog = null!;
-    Label _speaker = null!, _line = null!, _detail = null!, _objective = null!;
+    NativeConversationOverlay _dialog = null!;
+    Label _objective = null!;
+    string _dialogSpeaker="";
+    string[] _dialogPages=[];
+    int _dialogPage;
+    string CurrentDialoguePage=>_dialogPages.Length==0?"":_dialogPages[_dialogPage];
     Button _slateBubble = null!, _doorBubble = null!, _contextAction = null!, _notebookButton = null!, _artsButton = null!;
     ExplorerNotebook _notebook = null!;
-    HBoxContainer _answers = null!;
     Target _pending, _panel;
     string _sentence = "";
     float _elapsed, _zoom = 1f, _fromZoom = 1f, _changedAt = -1f, _letterTime, _steps;
@@ -130,15 +133,15 @@ public partial class TempleScene : Node2D
             () => Approach(Target.Door));
         _slateBubble = ButtonAt(_gui, "E · Stèle gravée", Vector2.Zero, new(176, 40), () => Approach(Target.Inscription));
         _doorBubble = ButtonAt(_gui, "E · Porte de pierre", Vector2.Zero, new(194, 40), () => Approach(Target.Door));
-        _dialog = PanelAt(new(_viewportSize.X / 2f - 481, _viewportSize.Y - 320), new(962, 198), .89f);
-        _dialog.MouseFilter = Control.MouseFilterEnum.Stop;
-        _speaker = TextAt(_dialog, "", new(24, 13), 27, NativeUi.Gold);
-        _line = TextAt(_dialog, "", new(24, 58), 23, NativeUi.Text);
-        _line.Size = new(910, 84); _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _detail = TextAt(_dialog, "", new(24, 102), 20, NativeUi.Gold);
-        _answers = new HBoxContainer { Position = new(24, 142), Size = new(914, 44), Alignment = BoxContainer.AlignmentMode.End };
-        _answers.AddThemeConstantOverride("separation", 10); _dialog.AddChild(_answers);
-        _dialog.Visible = false;
+        _dialog=new NativeConversationOverlay(_viewportSize);
+        _dialog.GuiInput+=e=>
+        {
+            if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})
+            {
+                AdvanceConversation(false);_dialog.AcceptEvent();
+            }
+        };
+        _gui.AddChild(_dialog);_dialog.Hide();
         _notebookButton = ButtonAt(_gui, "Carnet", new(_viewportSize.X - 324, 22), new(142, 49), () => { });
         _notebookButton.TooltipText = "Ouvrir le Carnet des explorateurs (C)";
         _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4),SaveCheckpoint);
@@ -173,8 +176,8 @@ public partial class TempleScene : Node2D
     {
         if (_panel == Target.End || _arrived && at != Target.End || _prayerAnimating&&at!=Target.Blessing) return;
         Stop();
-        _panel = at; _dialog.Show(); _letterTime = 0;
-        _speaker.Text = at switch { Target.Inscription => "Stèle gravée", Target.Prayer => "Statue de la prêtresse", Target.Blessing => "Bénédiction", Target.Door => "Porte de pierre", Target.End => "Porte franchie", _ => "Menu du prologue" };
+        _panel = at; GetViewport().GuiGetFocusOwner()?.ReleaseFocus();_dialog.Show(); _letterTime = 0;
+        _dialogSpeaker = at switch { Target.Inscription => "Stèle gravée", Target.Prayer => "Statue de la prêtresse", Target.Blessing => "Bénédiction", Target.Door => "Porte de pierre", Target.End => "Porte franchie", _ => "Menu du prologue" };
         if (at == Target.Inscription){_observed=true;NativeProfile.Inventory.ObservePriestessInscription();}
         _sentence = at switch
         {
@@ -185,20 +188,51 @@ public partial class TempleScene : Node2D
             Target.End => "Porte franchie. La suite du prologue n’est pas encore accessible.",
             _ => "Quitter le prologue ramène au menu. La progression du Temple est enregistrée.",
         };
-        _detail.Text = "";
-        _line.Text = _sentence;
-        _line.VisibleCharacters = 0;
-        foreach (var b in _choices) { _answers.RemoveChild(b); b.QueueFree(); }
+        _dialogPages=NativeUi.Paginate(_sentence).ToArray();
+        _dialogPage=0;
+        foreach(var b in _choices){_dialog.Choices.RemoveChild(b);b.QueueFree();}
         _choices.Clear();
+        _dialog.Choices.Hide();
         if(at==Target.Prayer&&CanPray)AddAnswer("S’agenouiller",AcceptPriestess);
         if (at == Target.Pause || at == Target.End) AddAnswer("Retour au menu", BackToMenu);
         if (at != Target.End) AddAnswer(at switch{Target.Pause=>"Reprendre",Target.Prayer=>"Repartir",_=>"Fermer"}, ClosePanel);
-        _choices.LastOrDefault()?.GrabFocus();
+        RefreshConversation();
     }
 
-    void AddAnswer(string text, Action action)
+    void AddAnswer(string text,Action action)
     {
-        var b = ButtonAt(_answers, text, Vector2.Zero, new(132, 44), action); _choices.Add(b);
+        _choices.Add(_dialog.AddChoice(text,()=>{if(!RevealOrPage())action();}));
+    }
+
+    bool RevealOrPage()
+    {
+        if(NativeUi.VisibleCharacters(CurrentDialoguePage,_letterTime)<CurrentDialoguePage.Length)
+        {
+            _letterTime=999;RefreshConversation();return true;
+        }
+        if(_dialogPage+1<_dialogPages.Length)
+        {
+            _dialogPage++;_letterTime=0;RefreshConversation();return true;
+        }
+        return false;
+    }
+
+    void AdvanceConversation(bool confirmFocusedChoice)
+    {
+        if(_panel==Target.None||RevealOrPage())return;
+        if(_choices.Count==1){_choices[0].EmitSignal(Button.SignalName.Pressed);return;}
+        if(confirmFocusedChoice&&GetViewport().GuiGetFocusOwner() is Button b&&_choices.Contains(b))
+            b.EmitSignal(Button.SignalName.Pressed);
+    }
+
+    void RefreshConversation()
+    {
+        if(!_dialog.Visible)return;
+        var page=CurrentDialoguePage;
+        var count=NativeUi.VisibleCharacters(page,_letterTime);
+        bool showChoices=count>=page.Length&&_dialogPage==_dialogPages.Length-1;
+        string footer=showChoices?"":count<page.Length?"Entrée / clic : afficher":"Entrée / clic : continuer";
+        _dialog.Present(_dialogSpeaker,page[..count],footer,null,showChoices);
     }
 
     void ClosePanel()
@@ -257,8 +291,7 @@ public partial class TempleScene : Node2D
             if (_panel != Target.None)
             {
                 if (k.Keycode == Key.Escape) ClosePanel();
-                if (k.Keycode is Key.Enter or Key.Space && _letterTime * TextRate < _sentence.Length)
-                    _letterTime = _sentence.Length / TextRate + 1f;
+                if(k.Keycode is Key.Enter or Key.Space or Key.E)AdvanceConversation(true);
                 return;
             }
             switch (k.Keycode)
@@ -382,8 +415,7 @@ public partial class TempleScene : Node2D
         _objective.Text = NativeProfile.TempleDepthObjective;
         _contextAction.Text = "Franchir le passage";
         _contextAction.Disabled = !worldFree;
-        var count = Math.Min((int)(_letterTime * TextRate), _sentence.Length);
-        if (_line.VisibleCharacters != count) _line.VisibleCharacters = count;
+        RefreshConversation();
     }
 
     void ToggleFollow()
@@ -410,6 +442,8 @@ public partial class TempleScene : Node2D
 
     void Smoke()
     {
+        Require(_dialog.Frame==NativeUi.ConversationFrame,"Le Temple doit employer le cadre peint commun.");
+        NativeUi.VerifyConversationContract();
         _notebook.Verify(4, () =>
         {
             var before = _follow;

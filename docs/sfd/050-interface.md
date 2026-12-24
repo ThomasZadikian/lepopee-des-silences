@@ -50,7 +50,15 @@ Le groupe reste visible pendant la marche. Cliquer sur un portrait ouvre la fich
 
 Observer présente les repères de la salle. Le carnet rassemble groupe, équipement, talents, besace, lois, relations, journal et atlas. Les modifications d’équipement et de talents doivent se refléter après rechargement. La pause donne accès au compte et au retour au Seuil.
 
-## L’Écho · dialogues du Palais
+## Conversations natives · cadre de référence du Camp
+
+- Le Camp, la Clairière, le Temple et les répliques scénarisées de combat utilisent le même cadre peint translucide avec filet de laiton, titre Cormorant, texte ivoire et portrait du locuteur lorsqu’il existe. Les interactions narratives sans portrait conservent le même cadre, sans portrait inventé.
+- Paginer les répliques sur trois lignes au maximum. Le premier clic ou appui pendant l’écriture révèle la page ; le suivant poursuit. Les choix ne deviennent actifs qu’après lecture complète. Le mode mouvement réduit affiche le texte immédiatement. Les décisions et leurs conséquences restent sous contrôle du scénario.
+- Les nouvelles cartes réutilisent `NativeUi.DrawConversation` et, pour les réponses interactives, `NativeConversationOverlay` et `NativeDialogueButton`. Aucun panneau rectangulaire ad hoc ne doit remplacer ce cadre. Les aides pédagogiques, fiches et menus restent distincts.
+
+## L’Écho · dialogues du Palais (référence historique du client Web)
+
+Cette section documente les comportements historiques ; la présentation native normative est celle du Camp ci-dessus.
 
 - Le locuteur actif est nommé et présenté en pied à gauche dans un cartouche gris fumé aux angles doux. Une seule réplique précédente reste au-dessus, en retrait. La première réplique n’a ni encart précédent ni espace réservé.
 - Le texte reste dans l’interface, jamais gravé dans la vidéo. Un identifiant stable de locuteur et une expression par réplique sélectionnent le portrait. Si l’expression n’a pas d’illustration, le portrait neutre du **même** locuteur reste ; si aucun portrait n’existe, on affiche le nom et le texte seuls.

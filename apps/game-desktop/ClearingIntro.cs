@@ -160,7 +160,7 @@ public partial class ClearingIntro : Node2D
 
     void Say(string who,string text){speaker=who;line=text; dialogueTime=0;}
     bool InDialogue=>line.Length!=0;
-    int VisibleCharacters=>said?line.Length:Math.Min(line.Length,(int)(dialogueTime*29));
+    int VisibleCharacters=>said?line.Length:NativeUi.VisibleCharacters(line,dialogueTime,NativeUi.CinematicCharacterRate);
     void Advance()
     {
         if(!InDialogue)return;
@@ -208,7 +208,7 @@ public partial class ClearingIntro : Node2D
         {
             dialogueTime+=dt;
             // Presentation mode only, outside the normal scenario: keep each line readable.
-            if(auto && dialogueTime>=line.Length/29f+2.35f){said=true;Advance();}
+            if(auto && dialogueTime>=line.Length/(float)NativeUi.CinematicCharacterRate+2.35f){said=true;Advance();}
             return;
         }
         if(afterCombat){TickReturn(dt);return;}
@@ -474,8 +474,8 @@ public partial class ClearingIntro : Node2D
             if(scene.afterCombat&&scene.beat==Beat.FreeWalk)scene.DrawFreeHud(this);
             if(!scene.InDialogue)return;
             Texture2D? portrait=scene.beat==Beat.MovementLesson?null:scene.speaker=="Loup"?scene.wolfPortrait:scene.heroPortrait;
-            NativeUi.DrawConversation(this,new Rect2(365,755,942,145),scene.speaker,
-                scene.line[..scene.VisibleCharacters],"E / clic · continuer",portrait);
+            NativeUi.DrawConversation(this,scene.speaker,
+                scene.line[..scene.VisibleCharacters],scene.VisibleCharacters<scene.line.Length?"Entrée / clic : afficher":"Entrée / clic : continuer",portrait);
         }
     }
 }

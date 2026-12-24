@@ -84,10 +84,12 @@ public partial class SideBattle
                 "Him’Lit","skill.hall.himlit.rewrite","Réécriture infinie",null,[]);
             Phase("action",.81f);
             if(!CompleteScriptedCue()||phase!="script-dialogue"||duration!=0||
-                buttons.Count!=1||buttons[0].Text!="Continuer")
+                buttons.Count!=1||buttons[0].Text!="Afficher")
                 throw new Exception("Le dialogue de réécriture doit suspendre le replay.");
             if(!CompleteScriptedCue()||!ScriptedInput(new InputEventKey{Pressed=true,Keycode=Key.Escape})||phase!="script-dialogue")
                 throw new Exception("Le dialogue de réécriture ne peut pas être passé par Échap.");
+            buttons.Single().EmitSignal(Button.SignalName.Pressed);
+            if(phase!="script-dialogue"||buttons.Single().Text!="Continuer")throw new Exception("Le premier clic doit afficher la réplique sans la passer.");
             buttons.Single().EmitSignal(Button.SignalName.Pressed);Drain();
             if(phase=="script-dialogue")throw new Exception("Le bouton Continuer n'a pas repris la scène.");
             GD.Print("HIMLIT_DIALOGUE_GATE_OK");

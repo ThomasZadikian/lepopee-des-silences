@@ -104,11 +104,19 @@ public partial class TempleScene
         Approach(Target.Prayer);
         for(int i=0;i<480&&_panel==Target.None;i++)Tick(.05f,false);
         Require(_panel==Target.Prayer&&_choices.Any(b=>b.Text=="S’agenouiller"),"proposition de prière");
-        _choices.Single(b=>b.Text=="Repartir").EmitSignal(Button.SignalName.Pressed);
+        var refusal=_choices.Single(b=>b.Text=="Repartir");
+        _dialog.EmitSignal(Control.SignalName.GuiInput,new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=new Vector2(700,710)});
+        Require(_panel==Target.Prayer&&!NativeProfile.Inventory.PriestessReceived&&
+            NativeUi.VisibleCharacters(CurrentDialoguePage,_letterTime)==CurrentDialoguePage.Length,
+            "premier clic révèle sans choisir");
+        refusal.EmitSignal(Button.SignalName.Pressed);
         Require(_panel==Target.None&&!NativeProfile.Inventory.PriestessReceived,"refus libre sans récompense");
         Approach(Target.Prayer);
         for(int i=0;i<480&&_panel==Target.None;i++)Tick(.05f,false);
-        _choices.Single(b=>b.Text=="S’agenouiller").EmitSignal(Button.SignalName.Pressed);
+        var prayer=_choices.Single(b=>b.Text=="S’agenouiller");
+        prayer.EmitSignal(Button.SignalName.Pressed);
+        Require(!NativeProfile.Inventory.PriestessReceived&&_panel==Target.Prayer,"aucune récompense tant que la décision n’est pas validée");
+        prayer.EmitSignal(Button.SignalName.Pressed);
         var foot=_player;
         for(int i=0;i<40&&_panel!=Target.Blessing;i++)Tick(.05f,false);
         Require(_panel==Target.Blessing&&_sentence==PriestessReward&&_player==foot&&_kneeling&&
