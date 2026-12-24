@@ -217,11 +217,18 @@ public partial class TempleGallery : Node2D
         var shut=new CampGrid(Grid.Columns,Grid.Rows,Grid.Unit,mask);
         Require(shut.Path(entrance,west).Length==0&&shut.Path(stairs,west).Length==0,
             "une fois la porte fermée il ne reste aucun passage dans le mur");
-        Require(archMasks.Count==1&&crossing.Any(p=>archMasks.Any(m=>
-            m.ZIndex>TempleAtriumScenery.Depth(p.Y)+1&&Geometry2D.IsPointInPolygon(p-new Vector2(0,52),m.Polygon)))&&
-            crossing.Any(p=>archMasks.All(m=>!Geometry2D.IsPointInPolygon(p-new Vector2(0,52),m.Polygon))),
-            "le sprite traverse réellement le masque de maçonnerie et redevient visible");
-        GD.Print("TEMPLE_GALLERY_ARCH_OK : mur solide, unique arcade franchissable et occultation réelle.");
+        Require(archMasks.Count==3,"les deux jambages et la voûte doivent avoir trois plans indépendants");
+        Require(archMasks.Select(m=>m.ZIndex).Distinct().Count()==3,"chaque plan possède sa propre profondeur");
+        bool Overlaps(Polygon2D component,Vector2 p)=>Geometry2D.IsPointInPolygon(p-new Vector2(0,52),component.Polygon);
+        var far=archMasks.OrderBy(m=>m.ZIndex).First();
+        var near=archMasks.OrderBy(m=>m.ZIndex).Last();
+        Require(crossing.Any(p=>Overlaps(far,p)&&far.ZIndex<TempleAtriumScenery.Depth(p.Y)+1),
+            "devant le jambage éloigné : le corps doit apparaître par-dessus la pierre");
+        Require(crossing.Any(p=>Overlaps(near,p)&&near.ZIndex>TempleAtriumScenery.Depth(p.Y)+1),
+            "derrière le jambage proche : la pierre doit passer devant le corps");
+        Require(crossing.Any(p=>archMasks.All(m=>!Overlaps(m,p))),"le corps redevient visible après l’arcade");
+        GD.Print("TEMPLE_GALLERY_ARCH_OK : mur solide et unique arcade franchissable.");
+        GD.Print("TEMPLE_GALLERY_ARCH_DEPTH_OK : trois plans, devant le jambage éloigné et derrière le proche.");
         Require(!Grid.Can(new Vector2(extent.X*.08f,extent.Y*.94f))&&!Grid.Can(new Vector2(extent.X*.92f,extent.Y*.88f)),"zone hors architecture infranchissable");
         var scene=GetTree().CurrentScene;
         foreach(var destination in new[]{west,junction,stairs,entrance})
