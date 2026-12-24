@@ -54,4 +54,4 @@ Le checkpoint v1 peut désormais désigner la Clairière après le duel ; il con
 
 ### Vestibule : future scénette entre compagnons
 
-Thomas prévoit un bref échange pour que les aventuriers apprennent à se connaître, dans le vestibule du Temple. Le déclencheur, les répliques et la mise en scène restent à définir avec lui ; ne pas inventer de contenu canonique ni bloquer le parcours à ce stade.
+Thomas prévoit un bref échange pour que les aventuriers apprennent à se connaître, dans le vestibule du Temple. Un foyer éteint, facultatif, est installé près des fouilles ouest : interaction de proximité, fondu noir, quatre compagnons debout en cercle orientés vers les cendres, cadre peint commun, puis retour au Porteur seul. Il ne s’agit pas d’un point de repos ni d’un nouveau système de récompense. Les répliques et leur éventuel déclenchement scénaristique définitif restent à valider avec Thomas ; ne pas inventer de contenu canonique ni bloquer le parcours à ce stade.

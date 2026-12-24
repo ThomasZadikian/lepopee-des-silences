@@ -616,6 +616,185 @@
       "width": 0.216,
       "flip": true,
       "drift": 0.037
+    },
+    {
+      "id": "foyer-cendres",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/ash.webp",
+      "at": [
+        0.35,
+        0.764444
+      ],
+      "width": 0.056667,
+      "radius": [
+        0.028,
+        0.024
+      ],
+      "ground": true,
+      "tint": [
+        0.75,
+        0.72,
+        0.76
+      ]
+    },
+    {
+      "id": "foyer-pierre-1",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.334583,
+        0.731852
+      ],
+      "width": 0.0125,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": false
+    },
+    {
+      "id": "foyer-pierre-2",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.34875,
+        0.726667
+      ],
+      "width": 0.013333,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": true
+    },
+    {
+      "id": "foyer-pierre-3",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.364583,
+        0.72963
+      ],
+      "width": 0.011667,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": false
+    },
+    {
+      "id": "foyer-pierre-4",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.373333,
+        0.747407
+      ],
+      "width": 0.013333,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": true
+    },
+    {
+      "id": "foyer-pierre-5",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.364583,
+        0.764444
+      ],
+      "width": 0.013333,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": false
+    },
+    {
+      "id": "foyer-pierre-6",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.35,
+        0.768889
+      ],
+      "width": 0.014167,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": true
+    },
+    {
+      "id": "foyer-pierre-7",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.336667,
+        0.763704
+      ],
+      "width": 0.011667,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": false
+    },
+    {
+      "id": "foyer-pierre-8",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.32625,
+        0.746667
+      ],
+      "width": 0.012083,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": true
+    },
+    {
+      "id": "foyer-bois-g",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/log.webp",
+      "at": [
+        0.346667,
+        0.751852
+      ],
+      "width": 0.0275,
+      "tint": [
+        0.49,
+        0.43,
+        0.42
+      ]
+    },
+    {
+      "id": "foyer-bois-d",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/log.webp",
+      "at": [
+        0.353333,
+        0.754815
+      ],
+      "width": 0.027917,
+      "tint": [
+        0.55,
+        0.47,
+        0.44
+      ],
+      "flip": true
     }
   ],
   "priestess": {
@@ -628,6 +807,34 @@
       0.08,
       0.063,
       0.22
+    ]
+  },
+  "hearth": {
+    "center": {
+      "x": 840,
+      "y": 1008
+    },
+    "stand": {
+      "x": 840,
+      "y": 1104
+    },
+    "marks": [
+      {
+        "x": 840,
+        "y": 1104
+      },
+      {
+        "x": 736,
+        "y": 1008
+      },
+      {
+        "x": 944,
+        "y": 1008
+      },
+      {
+        "x": 840,
+        "y": 928
+      }
     ]
   }
 }
