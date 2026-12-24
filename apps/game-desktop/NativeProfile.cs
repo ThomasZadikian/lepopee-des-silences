@@ -12,9 +12,9 @@ internal static class NativeProfile
     internal static NativePrologueSave.Snapshot? Resume { get; set; }
     internal static NativePrologueInventory Inventory { get; set; } = new();
 
-    // No story event has introduced the Arts yet. Replace this fail-closed
-    // milestone with the author-approved persisted unlock when that scene exists.
-    internal static bool ArtsIntroduced => false;
+    // No current story event invokes IntroduceArtsFromStory. Existing and new
+    // saves remain locked until that future, explicit milestone.
+    internal static bool ArtsIntroduced => Inventory.ArtsIntroduced;
     internal const string ArtsLockedReason="Les Arts ne sont pas encore accessibles.";
 
     internal static string DisplayName => Name.Trim().Length == 0 ? "Porteur" : Name.Trim();

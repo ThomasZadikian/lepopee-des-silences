@@ -17,7 +17,10 @@ public partial class ClearingIntro
     static readonly Rect2 CampExit = new(1584,238,76,108);
     readonly Queue<Vector2> freeRoute = new();
     CampGrid navigation = null!;
-    bool afterCombat, follow;
+    bool afterCombat;
+    int returnCampPhase,returnCampArrival;
+    ExplorerNotebook? freeNotebook;
+    Button? freeNotebookButton;
 
     internal static void OpenAfterBattle(SceneTree tree)
     {
@@ -36,14 +39,45 @@ public partial class ClearingIntro
         herb.Modulate=Colors.White;herb.Show();
     }
 
-    void PrepareReturn()
+    void PrepareReturn(NativePrologueSave.Snapshot? resume=null)
     {
         heroFoot=finalStop;wolfVisible=false;collected=true;ShowCutHerb();
         navigation=BuildNavigation();
         if(!navigation.Can(heroFoot)||!navigation.Can(CampExitPoint))
             throw new InvalidOperationException("Les points de retour de la clairière ne sont pas praticables.");
         Face(Vector2.Left);zoom=1;cameraFocus=mapSize/2;veil.Color=Colors.Black;
-        Enter(Beat.ReturnFade);
+        if(resume is {Scene:"clearing"})
+        {
+            NativeProfile.Inventory=NativePrologueInventory.Restore(resume.Bag);
+            returnCampPhase=resume.Phase;returnCampArrival=resume.CampArrival;
+            var saved=new Vector2(resume.X,resume.Y);
+            heroFoot=navigation.Can(saved)?saved:NativePrologueTravel.ClearingEast;
+            if(!navigation.Can(heroFoot)||CampExit.HasPoint(heroFoot))heroFoot=NativePrologueTravel.ClearingEast;
+            if(!navigation.Can(heroFoot)||CampExit.HasPoint(heroFoot))throw new InvalidOperationException("Arrivée de retour dans la clairière impraticable.");
+            veil.Color=Colors.Transparent;Enter(Beat.FreeWalk);
+        }
+        else Enter(Beat.ReturnFade);
+    }
+
+    string FreeObjective=>returnCampArrival==0?"Retournez au camp":returnCampPhase switch
+    {
+        0=>"Allez voir le maître d’œuvre Basile",1=>"Recrutez Hizumi",2=>"Recrutez Satyr et Mina",
+        3=>"Aller voir Basile",_=>NativeProfile.TempleDepthObjective
+    };
+
+    void SaveFree()
+    {
+        if(NativePrologueSave.SuppressWrites||beat!=Beat.FreeWalk)return;
+        if(!NativePrologueSave.Write(NativePrologueTravel.Destination("clearing",heroFoot,returnCampPhase,returnCampArrival)))
+            GD.PushWarning("Impossible d’enregistrer la clairière.");
+    }
+
+    void BuildFreeNotebook(CanvasLayer ui)
+    {
+        freeNotebookButton=new Button{Text="Carnet",Position=new(1502,22),CustomMinimumSize=new(142,49),TooltipText="Ouvrir le Carnet des explorateurs (C)",Visible=false};
+        NativeUi.StyleButton(freeNotebookButton);ui.AddChild(freeNotebookButton);
+        freeNotebook=new ExplorerNotebook(freeNotebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,returnCampPhase),SaveFree);
+        ui.AddChild(freeNotebook);
     }
 
     // Walkable contact plane painted by the existing foreground path. The rock beds,
@@ -81,6 +115,7 @@ public partial class ClearingIntro
                 if(elapsed>=2.88f)Enter(Beat.CampLine);
                 break;
             case Beat.FreeWalk:
+                if(freeNotebook?.IsOpen==true)break;
                 if(auto && elapsed>1 && freeRoute.Count==0)GoFree(CampExitPoint);
                 Vector2 dir=new((Input.IsPhysicalKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.Left)?1:0),
                     (Input.IsPhysicalKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)||Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.Up)?1:0));
@@ -99,7 +134,8 @@ public partial class ClearingIntro
 
     bool HandleFreeInput(InputEvent e)
     {
-        if(e is InputEventKey{Pressed:true,Echo:false} key && key.Keycode==Key.V){follow=!follow;return true;}
+        if(freeNotebook?.HandleHotkey(e)==true||freeNotebook?.IsOpen==true)return true;
+        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.F5}){SaveFree();return true;}
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})
         {
             GoFree(ExitBubbleVisible&&ExitBubbleRect.HasPoint(GetGlobalMousePosition())?CampExitPoint:world.GetLocalMousePosition());return true;
@@ -141,7 +177,7 @@ public partial class ClearingIntro
 
     void FrameReturn(float dt)
     {
-        float targetZoom=follow?1.48f:1;
+        const float targetZoom=1;
         zoom=Mathf.MoveToward(zoom,targetZoom,dt*1.5f);
         world.Scale=Vector2.One*zoom;
         world.Position=(mapSize/2-heroFoot*zoom).Clamp(mapSize*(1-zoom),Vector2.Zero);
@@ -167,15 +203,54 @@ public partial class ClearingIntro
         canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,80),"La Clairière",HorizontalAlignment.Left,-1,21,NativeUi.Text);
         NativeUi.DrawPanel(canvas,new Rect2(1130,843,516,76));
         canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,873),"OBJECTIF PRINCIPAL",HorizontalAlignment.Left,-1,17,NativeUi.Gold);
-        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,900),"Retournez au camp",HorizontalAlignment.Left,-1,23,NativeUi.Text);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,900),FreeObjective,HorizontalAlignment.Left,-1,23,NativeUi.Text);
         if(ExitBubbleVisible)NativeUi.DrawBubble(canvas,ExitBubbleRect.Position,ExitBubbleRect.Size.X,"Camp des fouilles  ›");
     }
 
     void OpenCamp()
     {
-        NativeProfile.Resume=null;NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=true;
+        if(returnCampArrival==2)
+        {
+            NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("camp",NativePrologueTravel.CampWest,returnCampPhase,returnCampArrival));return;
+        }
+        NativeProfile.Resume=null;NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=true;NativeProfile.NewPrologue=true;
         var error=GetTree().ChangeSceneToFile(NativeProfile.CampScene);
         if(error!=Error.Ok)throw new InvalidOperationException($"Entrée du camp impossible : {error}");
+    }
+
+    void VerifyRevisitedClearing()
+    {
+        try
+        {
+            NativePrologueTravel.VerifyBag(GetTree());
+            if(beat!=Beat.FreeWalk||heroFoot!=NativePrologueTravel.ClearingEast||wolfVisible||!collected||
+                returnCampPhase!=4||returnCampArrival!=2||InDialogue||zoom!=1)
+                throw new Exception("La clairière revisitée doit être libre, sans loup ni tutoriel et sans zoom.");
+            var snapshot=NativePrologueTravel.Destination("clearing",heroFoot,returnCampPhase,returnCampArrival);
+            NativePrologueTravel.VerifyCheckpoint(snapshot);
+            if(NativePrologueTravel.Stage(GetTree())=="clearing-after-camp")
+            {
+                var path=System.IO.Path.Combine(System.IO.Path.GetTempPath(),$"iw-revisit-{Guid.NewGuid():N}.json");
+                // An older saved camera-follow flag must not restore player zoom.
+                if(!NativePrologueSave.Write(snapshot with{Follow=true},path))
+                    throw new Exception("Le checkpoint de retour à la clairière est invalide.");
+                GetTree().Root.SetMeta("prologue_backtrack_save",path);
+                NativePrologueTravel.SetStage(GetTree(),"title-after-clearing");
+                NativeProfile.Resume=null;NativeProfile.Name="";NativeProfile.Inventory=new();
+                var error=GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
+                if(error!=Error.Ok)throw new Exception("Retour au titre de test impossible.");
+                return;
+            }
+            GD.Print("CLEARING_RELAUNCH_OK : Reprendre au titre ouvre la clairière revisitée sans loup, zoom ni tutoriel.");
+            GoFree(CampExitPoint);
+            for(int i=0;i<160&&beat==Beat.FreeWalk;i++)WalkFree(.05f,Vector2.Zero);
+            if(beat!=Beat.ExitFade||!CampExit.HasPoint(heroFoot))throw new Exception("Sortie de la clairière revisitée inaccessible.");
+            for(int i=0;i<30&&!handoff;i++)Tick(.05f);
+            if(!handoff)throw new Exception("Fondu de retour incomplet.");
+            NativePrologueTravel.SetStage(GetTree(),"camp-after-clearing");
+            OpenCamp();
+        }
+        catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }
 
     void VerifyReturn()
@@ -208,9 +283,7 @@ public partial class ClearingIntro
         if(beat!=Beat.FreeWalk||InDialogue||heroFoot!=finalStop)throw new Exception("Contrôle libre non rendu après le dernier dialogue.");
         GD.Print("CLEARING_MOVEMENT_LESSON_OK : aide ZQSD, flèches, clic au sol et interactions, double validation.");
         HandleFreeInput(new InputEventKey{Pressed=true,Keycode=Key.V});
-        FrameReturn(.5f);if(!follow||zoom!=1.48f)throw new Exception("Le suivi de caméra n’est pas disponible après le combat.");
-        HandleFreeInput(new InputEventKey{Pressed=true,Keycode=Key.V});
-        FrameReturn(.5f);if(follow||zoom!=1f)throw new Exception("Impossible de retrouver la vue intégrale.");
+        FrameReturn(.5f);if(zoom!=1f)throw new Exception("Le zoom manuel de la clairière doit être retiré.");
         // Movement and routing exercise the same functions as keyboard and mouse controls.
         WalkFree(.05f,Vector2.Down);if(heroFoot.Y<=finalStop.Y)throw new Exception("Clavier bloqué en exploration.");
         GoFree(new Vector2(32,32));if(freeRoute.Count!=0)throw new Exception("Le joueur peut traverser les bois impénétrables.");

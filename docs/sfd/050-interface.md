@@ -82,6 +82,12 @@ Démarrer une partie normale, marcher puis revenir sur ses pas. Recharger et con
 
 Voir [le carnet](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/ui/nocturne/SpatialCarnet.vue) et [la scène](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/pages/HallSpatialPreviewPage.vue).
 
+## Exploration native et retours de scène
+
+La vue d’ensemble est fixe en exploration libre ; le joueur ne peut plus changer de zoom par V ni utiliser un rapprochement pour découvrir les objets. Les cadrages scénarisés sont conservés. Les cinq trouvailles du Camp ne deviennent visibles et accessibles que sous l’Art « À travers le voile », une fois introduit dans le scénario. L’activation est locale à la carte ; aucune consommation hors combat.
+
+La Clairière, le Camp et le Vestibule forment un parcours réversible par leurs passages physiques. Le joueur conserve ses compagnons recrutés, ses ressources, ses indices, ses récompenses et ses capacités apprises ; les interactions uniques ne se rejouent pas. Le Camp reste verrouillé vers le Temple avant la validation du rapport de Basile. Une ancienne sauvegarde se rouvre en vue intégrale. Le Hall et le Palier restent hors du parcours.
+
 ## Exploration libre et lavis Nocturne
 
 Un clic au sol envoie le groupe vers une destination. Le maintien renouvelle le point sous le curseur. Sur les cartes peintes du Hall et du Palier, l’angle est fixe. La rotation du décor reste propre au laboratoire. Double clic ou Maj pour courir, flèches ou ZQSD / WASD pour marcher selon la caméra, E pour l’action contextuelle et Espace, Échap ou clic droit pour arrêter la marche. La caméra commence en suivi rapproché. **V** ou « Vue d’ensemble » bascule sur la carte entière sans tourner la caméra ni demander de déplacement.

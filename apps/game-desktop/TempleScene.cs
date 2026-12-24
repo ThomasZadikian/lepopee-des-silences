@@ -3,7 +3,7 @@ using System.Text.Json;
 
 public partial class TempleScene : Node2D
 {
-    enum Target { None, Inscription, Prayer, Blessing, Door, Pause, End, DiscoveryLesson, DiscoveryResolvedLesson }
+    enum Target { None, Inscription, Prayer, Blessing, Door, Pause, End, DiscoveryLesson, DiscoveryResolvedLesson, CampReturn }
     static readonly int[] Rows = [0, 1, 2, 4, 3];
     static readonly string[] HeroKeys = ["porteur", "mina", "thomas", "mane"];
     internal const float HeroCellSize=125f;
@@ -25,7 +25,9 @@ public partial class TempleScene : Node2D
     const string DiscoveryLessonText="Les éléments remarqués durant votre exploration sont consignés dans les Découvertes du Carnet. Vous pouvez y relire les indices sans revenir sur vos pas.";
     const string DiscoveryResolvedText="Un sceau doré indique qu’une suite d’événements est terminée. Le résultat restera dans votre journal, même après utilisation de la récompense.";
     Vector2 _extent, _viewportSize, _player, _start, _inscription, _threshold, _exit;
-    Rect2 _slateHit, _doorHit;
+    Rect2 _slateHit, _doorHit,_campHit;
+    Button _campBubble=null!;
+    int _campArrival=2;
     PicturalCharacterLight _characterLight=null!;
     Control _gui = null!;
     NativeConversationOverlay _dialog = null!;
@@ -56,6 +58,7 @@ public partial class TempleScene : Node2D
             _threshold = Point(data.GetProperty("threshold"));
             _exit = Point(data.GetProperty("exit"));
             _player = _start;
+            _campHit=new Rect2(_start-new Vector2(100,65),new Vector2(200,130));
             for (int i = 0; i < 23; i++) _trail.Add(_start);
             _world = new(); AddChild(_world);
             _scenery=new(_world,data,_extent,_reduced);
@@ -80,10 +83,22 @@ public partial class TempleScene : Node2D
             else SaveCheckpoint();
             ApplyLayout(0);
             var args = OS.GetCmdlineUserArgs();
+            if(args.Contains("--desktop-flow-smoke")&&NativePrologueTravel.Stage(GetTree())=="temple-after-camp")
+            {
+                NativePrologueTravel.VerifyBag(GetTree());
+                Require(_player==_start&&!_arrived&&_panel==Target.None&&_observed&&!CanPray&&!_follow&&_zoom==1,
+                    "retour au Temple sans rejouer la découverte ni la bénédiction");
+                _notebook.VerifyDiscoveries(true,true);
+                GD.Print("PROLOGUE_BACKTRACK_OK : Temple → Camp → Clairière → Camp → Temple, sauvegarde et inventaire inchangés.");
+                GetTree().Quit();return;
+            }
             if (args.Contains("--temple-smoke") || args.Contains("--prologue-smoke") || args.Contains("--desktop-flow-smoke"))
             {
                 Smoke();
-                if (args.Contains("--desktop-flow-smoke")) VerifySavedPassage();
+                if (args.Contains("--desktop-flow-smoke"))
+                {
+                    VerifySavedPassage();CallDeferred(nameof(VerifyReturnToCamp));return;
+                }
                 GetTree().Quit(); return;
             }
             if(args.Contains("--temple-layer-preview"))StartLayerPreview();
@@ -97,13 +112,14 @@ public partial class TempleScene : Node2D
     void Restore(NativePrologueSave.Snapshot save)
     {
         NativeProfile.Inventory=NativePrologueInventory.Restore(save.Bag);
-        _observed=save.Observed;
+        _observed=save.Observed||NativeProfile.Inventory.PriestessInscriptionRead;
+        _campArrival=save.CampArrival==0?2:save.CampArrival;
         // A v1 vestibule checkpoint uses the old coordinate space. Resume
         // safely at the new entrance rather than inside newly placed decor.
         var position=save.Completed?_exit:save.TempleLayout==NativePrologueSave.AtriumLayout
             ?new Vector2(save.X,save.Y):_start;
         _player=Grid.Can(position)?position:_start;
-        _follow=save.Follow;_zoom=_follow?FollowScale:1f;
+        _follow=false;_zoom=1f;_changedAt=-1f;
         for(int i=0;i<_trail.Count;i++)_trail[i]=_player;
         _arrived=save.Completed;
         if(_arrived)ShowPanel(Target.End);
@@ -113,7 +129,7 @@ public partial class TempleScene : Node2D
     {
         if(NativePrologueSave.SuppressWrites)return;
         var saved=NativePrologueSave.Write(new(NativePrologueSave.Version,"temple",NativeProfile.Name,
-            _player.X,_player.Y,_follow,4,_observed,true,_arrived,Bag:NativeProfile.Inventory.Export(),
+            _player.X,_player.Y,false,4,_observed,true,_arrived,CampArrival:_campArrival,Bag:NativeProfile.Inventory.Export(),
             TempleLayout:NativePrologueSave.AtriumLayout));
         if(!saved)GD.PushWarning("Impossible d’enregistrer la progression dans le Temple.");
     }
@@ -130,7 +146,7 @@ public partial class TempleScene : Node2D
         TextAt(heading, "PROLOGUE · VESTIBULE", new(20, 7), 21, NativeUi.Gold);
         TextAt(heading, "Le vestibule du temple", new(20, 35), 26, NativeUi.Text);
         var legend = PanelAt(new(22, _viewportSize.Y - 76), new(675, 54), .86f);
-        TextAt(legend, "Flèches / ZQSD ou clic  ·  E : examiner  ·  V : caméra", new(18, 12), 21, NativeUi.Text);
+        TextAt(legend, "Flèches / ZQSD ou clic  ·  E : examiner", new(18, 12), 21, NativeUi.Text);
         var statePanel = PanelAt(new(_viewportSize.X - 530, _viewportSize.Y - 103), new(508, 81), .89f);
         TextAt(statePanel, "OBJECTIF PRINCIPAL", new(18, 8), 18, NativeUi.Gold);
         _objective = TextAt(statePanel, "", new(18, 33), 23, NativeUi.Text);
@@ -139,6 +155,7 @@ public partial class TempleScene : Node2D
         _contextAction = ButtonAt(_gui, "", new(_viewportSize.X / 2f - 115, _viewportSize.Y - 78), new(230, 52),
             () => Approach(Target.Door));
         _slateBubble = ButtonAt(_gui, "E · Stèle gravée", Vector2.Zero, new(176, 40), () => Approach(Target.Inscription));
+        _campBubble=ButtonAt(_gui,"E · Camp des fouilles",Vector2.Zero,new(224,40),()=>Approach(Target.CampReturn));
         _doorBubble = ButtonAt(_gui, "E · Porte de pierre", Vector2.Zero, new(194, 40), () => Approach(Target.Door));
         _dialog=new NativeConversationOverlay(_viewportSize);
         _dialog.GuiInput+=e=>
@@ -184,7 +201,7 @@ public partial class TempleScene : Node2D
         if (DiscoveryLessonPending||_panel == Target.End || _arrived && at != Target.End || _prayerAnimating&&at!=Target.Blessing) return;
         Stop();
         _panel = at; GetViewport().GuiGetFocusOwner()?.ReleaseFocus();_dialog.Show(); _letterTime = 0;
-        _dialogSpeaker = at switch { Target.Inscription => "Stèle gravée", Target.Prayer => "Statue de la prêtresse", Target.Blessing => "Bénédiction", Target.DiscoveryLesson or Target.DiscoveryResolvedLesson => "Journal des découvertes", Target.Door => "Porte de pierre", Target.End => "Porte franchie", _ => "Menu du prologue" };
+        _dialogSpeaker = at switch { Target.Inscription => "Stèle gravée", Target.Prayer => "Statue de la prêtresse", Target.Blessing => "Bénédiction", Target.DiscoveryLesson or Target.DiscoveryResolvedLesson => "Journal des découvertes", Target.Door => "Porte de pierre", Target.CampReturn => "Camp des fouilles", Target.End => "Porte franchie", _ => "Menu du prologue" };
         if (at == Target.Inscription){_introDiscoveryAfterReading=!NativeProfile.Inventory.PriestessInscriptionRead;_observed=true;NativeProfile.Inventory.ObservePriestessInscription();}
         _sentence = at switch
         {
@@ -194,6 +211,7 @@ public partial class TempleScene : Node2D
             Target.DiscoveryLesson => DiscoveryLessonText,
             Target.DiscoveryResolvedLesson => DiscoveryResolvedText,
             Target.Door => "Le passage est ouvert.",
+            Target.CampReturn => "Retourner au camp des fouilles ?",
             Target.End => "Porte franchie. La suite du prologue n’est pas encore accessible.",
             _ => "Quitter le prologue ramène au menu. La progression du Temple est enregistrée.",
         };
@@ -204,8 +222,10 @@ public partial class TempleScene : Node2D
         _dialog.Choices.Hide();
         if(at==Target.Prayer&&CanPray)AddAnswer("S’agenouiller",AcceptPriestess);
         if (at == Target.Pause || at == Target.End) AddAnswer("Retour au menu", BackToMenu);
+        if(at==Target.CampReturn)AddAnswer("Retourner au camp",ReturnToCamp);
+        if(at==Target.End)AddAnswer("Repartir",ClosePanel);
         if (IsDiscoveryLesson) AddAnswer("Ouvrir les découvertes",OpenDiscoveryLesson);
-        else if (at != Target.End) AddAnswer(at switch{Target.Pause=>"Reprendre",Target.Prayer=>"Repartir",_=>"Fermer"}, ClosePanel);
+        else if (at != Target.End) AddAnswer(at switch{Target.Pause=>"Reprendre",Target.Prayer or Target.CampReturn=>"Repartir",_=>"Fermer"}, ClosePanel);
         RefreshConversation();
     }
 
@@ -247,7 +267,7 @@ public partial class TempleScene : Node2D
 
     void ClosePanel()
     {
-        if (_panel == Target.End) return;
+        if (_panel == Target.End){_arrived=false;_panel=Target.None;_dialog.Hide();SaveCheckpoint();return;}
         var previous = _panel;
         _panel = Target.None; _dialog.Hide();
         if(previous==Target.Blessing){_kneeling=false;_prayerAnimating=false;}
@@ -312,9 +332,15 @@ public partial class TempleScene : Node2D
         if (error != Error.Ok) GD.PushError($"Retour au menu : {error}");
     }
 
+    void ReturnToCamp()
+    {
+        if(_panel!=Target.CampReturn||_player.DistanceTo(_start)>24)return;
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("camp",NativePrologueTravel.CampTemple,4,_campArrival));
+    }
+
     void Stop() { _path.Clear(); _pending = Target.None; }
 
-    void Approach(Target target)=>WalkTo(target switch{Target.Inscription=>_inscription,Target.Prayer=>_priestessStand,_=>_exit},target);
+    void Approach(Target target)=>WalkTo(target switch{Target.Inscription=>_inscription,Target.Prayer=>_priestessStand,Target.CampReturn=>_start,_=>_exit},target);
 
     void WalkTo(Vector2 goal, Target onArrival = Target.None)
     {
@@ -333,6 +359,7 @@ public partial class TempleScene : Node2D
         if (target == Target.Inscription) ShowPanel(Target.Inscription);
         if(target==Target.Prayer){_row=3;_flip=false;ShowPanel(Target.Prayer);}
         if(target==Target.Door)CrossThreshold();
+        if(target==Target.CampReturn)ShowPanel(Target.CampReturn);
     }
 
     void CrossThreshold()
@@ -356,11 +383,11 @@ public partial class TempleScene : Node2D
             }
             switch (k.Keycode)
             {
-                case Key.V: ToggleFollow(); break;
                 case Key.E:
                     if (_player.DistanceTo(_inscription) < 64) Approach(Target.Inscription);
                     else if(_player.DistanceTo(_priestessStand)<72)Approach(Target.Prayer);
                     else if (_player.DistanceTo(_threshold) < 72) Approach(Target.Door);
+                    else if(_player.DistanceTo(_start)<72)Approach(Target.CampReturn);
                     break;
                 case Key.F5: SaveCheckpoint(); break;
                 case Key.Escape: ShowPanel(Target.Pause); break;
@@ -373,6 +400,7 @@ public partial class TempleScene : Node2D
             if (_slateHit.HasPoint(p)) Approach(Target.Inscription);
             else if(_priestessHit.HasPoint(p))Approach(Target.Prayer);
             else if (_doorHit.HasPoint(p)) Approach(Target.Door);
+            else if(_campHit.HasPoint(p))Approach(Target.CampReturn);
             else WalkTo(p);
         }
     }
@@ -416,7 +444,7 @@ public partial class TempleScene : Node2D
                 if (_path.Count == 0 && _pending != Target.None) Arrive();
             }
         }
-        if(_panel==Target.None&&!_arrived&&_player.DistanceTo(_exit)<22)
+        if(_panel==Target.None&&!_arrived&&old.DistanceTo(_exit)>=22&&_player.DistanceTo(_exit)<22)
             CrossThreshold();
         var displacement = _player - old;
         var distance = displacement.Length();
@@ -465,6 +493,7 @@ public partial class TempleScene : Node2D
         var worldFree = _panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending;
         var dSlate = _player.DistanceTo(_inscription);
         var dDoor = _player.DistanceTo(_threshold);
+        _campBubble.Visible=worldFree&&_player.DistanceTo(_start)<90;PutBubble(_campBubble,_start);
         _slateBubble.Visible = worldFree && dSlate < 64;
         _doorBubble.Visible = worldFree && dDoor < 72;
         _priestessBubble.Visible=worldFree&&_player.DistanceTo(_priestessStand)<72;
@@ -545,12 +574,8 @@ public partial class TempleScene : Node2D
         _notebook.VerifyDiscoveries(true,true);
         GD.Print("DISCOVERIES_JOURNAL_OK : non révélée, observée, résolue, reprise sauvegardée.");
         GD.Print("DISCOVERIES_TUTORIAL_OK : lecture, respiration d’une seconde verrouillée, ouverture guidée, relecture, résolution et sceau.");
-        var before=Grid.Path(_player,_exit).Length;
-        ToggleFollow();
-        for(int i=0;i<10;i++)Tick(.05f,false);
-        Require(_follow&&Math.Abs(_zoom-FollowScale)<.01f&&Grid.Path(_player,_exit).Length==before,
-            "le zoom ne change pas les collisions");
-        ToggleFollow();
+        _UnhandledInput(new InputEventKey{Keycode=Key.V,Pressed=true});
+        Require(!_follow&&_zoom==1,"aucun zoom manuel dans le Temple");
         Approach(Target.Door);
         for(int i=0;i<480&&!_arrived;i++)Tick(.05f,false);
         Require(_arrived&&_panel==Target.End&&_objective.Text==NativeProfile.TempleDepthObjective,
@@ -571,18 +596,18 @@ public partial class TempleScene : Node2D
         try
         {
             var save = new NativePrologueSave.Snapshot(NativePrologueSave.Version, "temple",
-                NativeProfile.Name,_player.X,_player.Y,_follow,4,_observed,true,_arrived,Bag:NativeProfile.Inventory.Export(),TempleLayout:NativePrologueSave.AtriumLayout);
+                NativeProfile.Name,_player.X,_player.Y,false,4,_observed,true,_arrived,CampArrival:_campArrival,Bag:NativeProfile.Inventory.Export(),TempleLayout:NativePrologueSave.AtriumLayout);
             Require(NativePrologueSave.Write(save, path), "écriture du passage franchi");
             var loaded = NativePrologueSave.Read(path);
             Require(loaded!=null&&(loaded with{Bag=null})==(save with{Bag=null})&&NativePrologueInventory.Equivalent(loaded.Bag,save.Bag), "relecture du passage franchi et de l’inventaire");
             _observed=false;
             _player=_start;_arrived=false;_panel=Target.None;
             Restore(loaded! with{Completed=false,Open=false,Observed=false,TempleLayout=0,X=800,Y=792});
-            Require(!_arrived&&!_observed&&_player==_start&&
+            Require(!_arrived&&_observed&&_player==_start&&
                 NativePrologueInventory.Equivalent(NativeProfile.Inventory.Export(),save.Bag),
                 "migration d’une ancienne sauvegarde vers l’entrée du nouvel atrium sans perte d’inventaire");
             Restore(loaded! with{Completed=false,Observed=false,X=_inscription.X,Y=_inscription.Y});
-            Require(!_arrived&&!_observed&&_player==_inscription,"reprise libre au point sauvegardé du nouvel atrium");
+            Require(!_arrived&&_observed&&_player==_inscription,"reprise libre au point sauvegardé du nouvel atrium");
             Restore(loaded!);
             Require(_arrived && _observed && _player.DistanceTo(_exit) < .1f
                 && _panel == Target.End && NativeProfile.DisplayName == "Alix"&&
@@ -592,6 +617,25 @@ public partial class TempleScene : Node2D
             GD.Print("DESKTOP_FLOW_OK");
         }
         finally { File.Delete(path); }
+    }
+
+    void VerifyReturnToCamp()
+    {
+        try
+        {
+            NativePrologueTravel.BeginProof(GetTree());
+            ClosePanel();
+            Require(_panel==Target.None&&!_arrived,"le seuil reste explorable après fermeture du message");
+            Approach(Target.CampReturn);
+            for(int i=0;i<600&&_panel==Target.None;i++)Tick(.05f,false);
+            Require(_player.DistanceTo(_start)<24&&_panel==Target.CampReturn,"retour physique à l’entrée du Temple");
+            var departure=NativePrologueTravel.Destination("camp",NativePrologueTravel.CampTemple,4,_campArrival);
+            NativePrologueTravel.VerifyCheckpoint(departure);
+            var answer=_choices.Single(b=>b.Text=="Retourner au camp");
+            while(RevealOrPage()){}
+            answer.EmitSignal(Button.SignalName.Pressed);
+        }
+        catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }
 
     static void Require(bool good, string fact) { if (!good) throw new InvalidOperationException(fact); }

@@ -50,6 +50,8 @@ public partial class ClearingIntro : Node2D
         try
         {
             var args=OS.GetCmdlineUserArgs();
+            var clearingResume=NativeProfile.Resume is {Scene:"clearing"}?NativeProfile.Resume:null;
+            if(clearingResume!=null){afterCombat=true;NativeProfile.Resume=null;}
             smoke=args.Any(a=>a is "--clearing-intro-smoke" or "--desktop-flow-smoke");
             auto=args.Contains("--clearing-intro-autoplay");
             wideShot=args.Contains("--clearing-wide");
@@ -113,8 +115,9 @@ public partial class ClearingIntro : Node2D
             heroFoot=heroStart;wolfFoot=wolfStart;cameraFocus=mapSize/2;
             if(afterCombat)
             {
-                PrepareReturn();Layout();
-                if(smoke){VerifyReturn();OpenCamp();}
+                BuildFreeNotebook(ui);PrepareReturn(clearingResume);Layout();
+                if(smoke&&clearingResume==null){VerifyReturn();OpenCamp();}
+                else if(smoke&&NativePrologueTravel.Stage(GetTree()) is "clearing-after-camp" or "clearing-after-title"){CallDeferred(nameof(VerifyRevisitedClearing));return;}
             }
             else
             {
@@ -144,7 +147,8 @@ public partial class ClearingIntro : Node2D
             case Beat.ReturnLine: Say(NativeProfile.DisplayName,string.Join("\n", NativeUi.Paginate(ReturnDialogue)));break;
             case Beat.CampLine: Face(Vector2.Right);Say(NativeProfile.DisplayName,CampDialogue);break;
             case Beat.MovementLesson: movementLessonPage=0;ShowMovementLesson();break;
-            case Beat.FreeWalk: Face(Vector2.Right);break;
+            case Beat.FreeWalk: Face(Vector2.Right);if(freeNotebookButton!=null)freeNotebookButton.Show();SaveFree();break;
+            case Beat.ExitFade:freeNotebookButton?.Hide();break;
             case Beat.Handoff:
                 if(handoff)throw new InvalidOperationException("Combat déclenché deux fois.");
                 handoff=true;EmitSignal(SignalName.CombatRequested);
@@ -177,7 +181,7 @@ public partial class ClearingIntro : Node2D
         if(afterCombat&&beat==Beat.FreeWalk&&HandleFreeInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
-            if(k.Keycode==Key.Escape){NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);return;}
+            if(k.Keycode==Key.Escape){if(afterCombat&&beat==Beat.FreeWalk)SaveFree();NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);return;}
             if(k.Keycode is Key.E or Key.Enter or Key.Space)Advance();
         }
         else if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})Advance();

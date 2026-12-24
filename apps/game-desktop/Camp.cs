@@ -39,7 +39,7 @@ public partial class Camp : Node2D
     CampHud hud=null!;
     ExplorerNotebook notebook=null!;
     Button notebookButton=null!, artsButton=null!;
-    static readonly Vector2 WestEntryFromClearing=new(208,864);
+    static readonly Vector2 WestEntryFromClearing=NativePrologueTravel.CampWest;
     readonly string[] phases=["explore","hizumi","siblings","report","ruins"];
 
     static string Str(JsonElement e,string k)=>e.GetProperty(k).GetString()!;
@@ -93,6 +93,9 @@ public partial class Camp : Node2D
             foreach(var e in data.GetProperty("sites").EnumerateArray()){
                 var s=new Site(Str(e,"id"),Str(e,"name"),P(e),Pair(e.GetProperty("approach")));sites.Add(s.Id,s);
             }
+            var westExit=new Site("clearing-return","Clairière",new(194,880),WestEntryFromClearing);
+            if(!grid.Can(westExit.Stand))throw new InvalidOperationException("Sortie ouest impraticable.");
+            sites.Add(westExit.Id,westExit);
             foreach(var e in data.GetProperty("residents").EnumerateArray()){
                 var id=Str(e,"id");var p=P(e);var dim=id switch{"basile"=>.08f,"nora"=>.075f,"iria"=>.064f,"silas"=>.061f,_=>.071f};
                 var sheet=Tex(Str(e,"texture"));var tw=sheet.GetWidth()/4;
@@ -112,15 +115,17 @@ public partial class Camp : Node2D
                 [new(new(1350,235),new(620,72),-.62f,new Color(1,.74f,.38f,.12f)),
                  new(new(1425,230),new(540,33),-.63f,new Color(1,.78f,.42f,.085f))],
                 32,-2100,-1700,1200,reducedTutorialMotion);
-            var ui=new CanvasLayer();AddChild(ui);hud=new CampHud(this);ui.AddChild(hud);
+            BuildVeilOverlay();
+            var ui=new CanvasLayer{Layer=2};AddChild(ui);hud=new CampHud(this);ui.AddChild(hud);
             notebookButton=new Button { Text="Carnet", Position=new(578,22), CustomMinimumSize=new(126,49),
                 TooltipText="Ouvrir le Carnet des explorateurs (C)" };
             NativeUi.StyleButton(notebookButton);
             ui.AddChild(notebookButton);
-            notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),()=>Save(showNotice:false));
+            notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),()=>Save(showNotice:false),
+                ()=>veil.Unlocked,ToggleVeil,()=>veil.Active);
             ui.AddChild(notebook);
             artsButton=new Button {Text="Arts",Position=new(718,22),CustomMinimumSize=new(102,49),
-                TooltipText=NativeProfile.ArtsLockedReason,Disabled=!NativeProfile.ArtsIntroduced};
+                TooltipText=NativeProfile.ArtsLockedReason,Disabled=!veil.Unlocked};
             NativeUi.StyleButton(artsButton);ui.AddChild(artsButton);
             artsButton.Pressed+=notebook.OpenArts;
             notebookButton.VisibilityChanged+=()=>artsButton.Visible=notebookButton.Visible;
@@ -140,6 +145,8 @@ public partial class Camp : Node2D
                     CallDeferred(nameof(ReturnToTitleAfterClearingSmoke));return;
                 }
             }
+            if(args.Contains("--desktop-flow-smoke")&&NativePrologueTravel.Stage(GetTree()) is "camp-after-temple" or "camp-after-clearing")
+            {CallDeferred(nameof(VerifyReturnCamp));return;}
             if(args.Contains("--prologue-smoke") || args.Contains("--desktop-flow-smoke")){
                 if(args.Contains("--desktop-flow-smoke")&&!GetTree().Root.HasMeta("clearing_arrival_verified"))
                     throw new InvalidOperationException("La nouvelle traversée doit atteindre le camp depuis la clairière.");
@@ -175,6 +182,32 @@ public partial class Camp : Node2D
             GD.Print("CAMP_WEST_ARRIVAL_OK : entrée ouest gardée par Anselme, recrutement et chemin vers Basile intacts.");
         }
     }
+    void VerifyReturnCamp()
+    {
+        try
+        {
+            NativePrologueTravel.VerifyBag(GetTree());
+            bool fromTemple=NativePrologueTravel.Stage(GetTree())=="camp-after-temple";
+            if(phase!=4||arrivalStage!=ArrivalCompleted||arrivalInputLocked||dialog!=""||follow||zoom!=1||
+                pos!=(fromTemple?NativePrologueTravel.CampTemple:NativePrologueTravel.CampWest))
+                throw new Exception("Retour au Camp : position, caméra ou progression altérée.");
+            if(!veil.Unlocked||veil.Active||!NativeProfile.ArtsIntroduced)
+                throw new Exception("Le retour doit conserver les Arts appris, mais pas leur activation locale.");
+            notebook.VerifyVeilCommand();Layout();
+            if(!veil.Active||pickups.Values.Any(p=>p.Sprite.Visible))throw new Exception("Le Voile doit être réutilisable sans recréer les trouvailles.");
+            notebook.VerifyVeilCommand();Layout();
+            var target=sites[fromTemple?"clearing-return":"ruin"];
+            Go(target.Stand,target);
+            for(int i=0;i<1200&&dialog=="";i++)_Process(.05);
+            if(dialog!=target.Id||pos.DistanceTo(target.Stand)>=55)
+                throw new Exception("Le passage de retour doit être rejoint sur la carte.");
+            if(fromTemple)
+                NativePrologueTravel.VerifyCheckpoint(NativePrologueTravel.Destination("clearing",NativePrologueTravel.ClearingEast,phase,ArrivalCompleted));
+            NativePrologueTravel.SetStage(GetTree(),fromTemple?"clearing-after-camp":"temple-after-camp");
+            while(dialog!=""){pageTime=999;Advance();}
+        }
+        catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
+    }
     void ReturnToTitleAfterClearingSmoke()=>GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
 
     async void Capture(){
@@ -204,6 +237,8 @@ public partial class Camp : Node2D
             _Input(new InputEventKey { Keycode=Key.V, Pressed=true });
             if(follow!=before)throw new InvalidOperationException("Le Carnet doit bloquer les commandes de carte.");
         },artsButton);
+        _Input(new InputEventKey{Keycode=Key.V,Pressed=true});
+        if(follow||zoom!=1)throw new Exception("Le Camp ne doit plus accepter le zoom manuel.");
         var text=Str(data,"briefing");
         var pages=NativeUi.Paginate(text).ToArray();
         if(pages.Length<2||pages.Any(p=>p.Split('\n').Length>3)||
@@ -232,7 +267,7 @@ public partial class Camp : Node2D
         var snapshot=new CampSave(1,pos.X,pos.Y,phase,follow);
         var saved=Encode(snapshot);
         if (!TryDecode(saved,out var roundtrip) || roundtrip!=snapshot || TryDecode(Encode(snapshot with{Version=2}),out _))throw new Exception("Contrat de sauvegarde");
-        GD.Print("CAMP_SMOKE_OK : décor 205×16, parcours, occlusion, dialogues, zoom, domaine C#.");
+        GD.Print("CAMP_SMOKE_OK : décor 205×16, parcours, occlusion, dialogues, caméra scénarisée, domaine C#.");
     }
     Art Register(Sprite2D sprite,long key){var v=new Art{Sprite=sprite,Key=key,Sequence=all.Count};all.Add(v);return v;}
     Sprite2D ImageSprite(Texture2D tex,Vector2 pt,Vector2 size,int z=0){
@@ -331,6 +366,7 @@ public partial class Camp : Node2D
             if(p.Glow!=null)p.Glow.Modulate=new Color(1,1,1,reducedTutorialMotion?.65f:.65f+.19f*Mathf.Sin(elapsed*3+p.At.X)+.06f*Veilles.Breeze(p.At.X,elapsed));
         }
         foreach(var pickup in pickups.Values)pickup.Sprite.Visible=PickupAvailable(pickup.Site.Id);
+        LayoutVeil();
         int body=0;
         var wave=(elapsed%16);var t=Mathf.Clamp((wave%8-1)/4,0,1);if(wave>=8)t=1-t;
         foreach(var a in actors){
@@ -401,7 +437,7 @@ public partial class Camp : Node2D
         }
         var old=pos;
         notebookButton.Disabled=arrivalInputLocked||ConversationActive||dialog!="";
-        artsButton.Disabled=notebookButton.Disabled||!NativeProfile.ArtsIntroduced;
+        artsButton.Disabled=notebookButton.Disabled||!veil.Unlocked;
         if(stageTransition){TickConversationFade(dt);old=pos;}
         else if(arrivalInputLocked)TickArrivalPresentation(dt);
         else if(!ConversationActive&&dialog==""&&!notebook.IsOpen){
@@ -415,7 +451,7 @@ public partial class Camp : Node2D
                 if(route.Count==0&&pending!=null){var s=pending;pending=null;if(Stand(s).DistanceTo(pos)<55)Interact(s);}
             }
             var isSouth=pos.X<=220&&pos.Y>=820;
-            if(isSouth&&!wasSouth&&domainAtSouth())Interact(sites["anselme"]);
+            if(isSouth&&!wasSouth&&arrivalStage==0&&phase==0&&domainAtSouth())Interact(sites["anselme"]);
             wasSouth=isSouth;
         }
         var d=pos-old;appearance.X=d.Length();
@@ -458,9 +494,6 @@ public partial class Camp : Node2D
             }
             if(k.Keycode==Key.F5){Save();return;}
             if(k.Keycode==Key.F9){LoadSave();return;}
-            if(k.Keycode==Key.V){zoomFrom=zoom;zoomSince=elapsed;follow=!follow;
-                if(!follow&&pending!=null&&pickups.ContainsKey(pending.Id)){route.Clear();pending=null;}
-                Layout();return;}
             if(k.Keycode is Key.E or Key.Enter){var n=Nearby();if(n!=null)Interact(n);return;}
         }
         if(e is not InputEventMouseButton {ButtonIndex:MouseButton.Left,Pressed:true})return;
@@ -471,7 +504,7 @@ public partial class Camp : Node2D
         Go(p,null);
     }
     Site? InteractiveAt(Vector2 p)=>
-        sites.Values.Where(Available).Where(s=>pickups.TryGetValue(s.Id,out var pickup)?pickup.Sprite.GetRect().HasPoint(pickup.Sprite.ToLocal(world.ToGlobal(p))):s.Id=="ruin"?s.At.DistanceTo(p)<43:
+        sites.Values.Where(Available).Where(s=>pickups.TryGetValue(s.Id,out var pickup)?pickup.Sprite.GetRect().HasPoint(pickup.Sprite.ToLocal(world.ToGlobal(p))):s.Id is "ruin" or "clearing-return"?s.At.DistanceTo(p)<43:
             actors.Any(a=>a.Site==s.Id&&a.Art.Sprite.Visible&&a.Art.Sprite.GetRect().HasPoint(a.Art.Sprite.ToLocal(p*zoom+world.Position))
                && p.DistanceTo(a.Art.Sprite.Position+a.Art.Sprite.Texture.GetSize()*a.Art.Sprite.Scale*.5f)<80))
             .OrderBy(s=>s.At.DistanceTo(p)).FirstOrDefault();
@@ -507,6 +540,7 @@ public partial class Camp : Node2D
             case "anselme":
                 foreach(var t in data.GetProperty("southAdvice").EnumerateArray())Add(s.Name,t.GetString()!,portrait);
                 break;
+            case "clearing-return":Add(s.Name,"Entrée : retourner à la clairière. · Échap : rester au camp.");break;
             case "ruin" when phase<4:Say(ObjectiveText);return;
             case "ruin":Add(s.Name,ResourceLoader.Exists(NativeProfile.TempleScene)?"Entrée : franchir le passage.  ·  Échap : rester au camp.":"Le passage vers le Temple n’est pas encore raccordé.");break;
         }
@@ -527,13 +561,13 @@ public partial class Camp : Node2D
     }
     void Save(bool showNotice=true){
         if(NativePrologueSave.SuppressWrites)return;
-        var saved=NativePrologueSave.Write(new(NativePrologueSave.Version,"camp",NativeProfile.Name,pos.X,pos.Y,follow,phase,CampArrival:arrivalStage,Bag:NativeProfile.Inventory.Export()));
+        var saved=NativePrologueSave.Write(new(NativePrologueSave.Version,"camp",NativeProfile.Name,pos.X,pos.Y,false,phase,CampArrival:arrivalStage,Bag:NativeProfile.Inventory.Export()));
         if(showNotice||!saved)Say(saved?"Partie enregistrée sur ce PC.":"Impossible d’enregistrer la partie.");
     }
     void Restore(float x,float y,int nextPhase,bool cameraFollow,string? givenName,int savedArrival=0,NativePrologueInventory.Snapshot? bag=null){
         if(!grid.Can(new(x,y))){Say("Position de sauvegarde incompatible.");return;}
         NativeProfile.Name=givenName?.Trim()??"";NativeProfile.Inventory=NativePrologueInventory.Restore(bag);
-        pos=new(x,y);phase=nextPhase;arrivalStage=savedArrival;follow=cameraFollow;zoom=follow?FollowZoom:1;zoomSince=-1;route.Clear();pending=null;
+        pos=new(x,y);phase=nextPhase;arrivalStage=savedArrival;follow=false;zoom=1;zoomSince=-1;route.Clear();pending=null;
         arrivalAnselmeFoot=arrivalStage==0?null:AnselmeWalkEnd;anselmeWalking=false;anselmeRoute.Clear();
         if(arrivalStage==ArrivalPending){wasSouth=true;BeginArrival();}
         Layout();
@@ -575,9 +609,12 @@ public partial class Camp : Node2D
         if(ArrivalDialog){AdvanceArrival();return;}
         if(ConversationActive){EndConversationStage(true);return;}
         Dismiss();
-        if(ended=="pause"){GetTree().ChangeSceneToFile(NativeProfile.MenuScene);return;}
-        if(ended=="ruin"&&ResourceLoader.Exists(NativeProfile.TempleScene)){
-            GetTree().ChangeSceneToFile(NativeProfile.TempleScene);return;
+        if(ended=="pause"){Save(showNotice:false);GetTree().ChangeSceneToFile(NativeProfile.MenuScene);return;}
+        if(ended=="ruin"&&phase==4&&ResourceLoader.Exists(NativeProfile.TempleScene)){
+            NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("temple",NativePrologueTravel.TempleEntrance,phase,ArrivalCompleted));return;
+        }
+        if(ended=="clearing-return"){
+            NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("clearing",NativePrologueTravel.ClearingEast,phase,ArrivalCompleted));return;
         }
         if(ended=="basile"){int before=phase;if(phase==0)phase=1;if(before!=phase)Save(showNotice:false);}
     }
@@ -610,7 +647,7 @@ public partial class Camp : Node2D
             Label("OBJECTIF PRINCIPAL",1151,873,17,Gold);
             Label(c.ObjectiveText,1151,900,23,Text);
             if(c.dialog==""){
-                Panel(22,865,785,54);Label("Flèches / ZQSD ou clic  ·  E : parler  ·  V : caméra  ·  F5 / F9 : sauvegarder / charger",40,900,19,Text);
+                Panel(22,865,785,54);Label("Flèches / ZQSD ou clic  ·  E : interagir  ·  F5 / F9 : sauvegarder / charger",40,900,19,Text);
                 var nearby=c.Nearby();
                 var n=c.InteractiveAt(c.world.GetLocalMousePosition())??nearby;
                 if(n!=null){

@@ -16,7 +16,9 @@ internal static class NativePrologueSave
         {
             "camp" => snapshot.TempleLayout==0 && !snapshot.Observed && !snapshot.Open && !snapshot.Completed
                 && snapshot.CampArrival is >= 0 and <= 2 && (snapshot.CampArrival != 1 || snapshot.Phase == 0),
-            "temple" => snapshot.CampArrival == 0 && snapshot.Phase == 4 &&
+            "clearing" => snapshot.TempleLayout==0 && !snapshot.Observed && !snapshot.Open && !snapshot.Completed
+                && snapshot.Bag!=null && (snapshot.CampArrival is 0 or 2) && (snapshot.CampArrival==2||snapshot.Phase==0),
+            "temple" => (snapshot.CampArrival is 0 or 2) && snapshot.Phase == 4 &&
                 (snapshot.TempleLayout==0 && (!snapshot.Open||snapshot.Observed) && (!snapshot.Completed||snapshot.Open)
                     || snapshot.TempleLayout==AtriumLayout && snapshot.Open),
             _ => false
@@ -87,6 +89,12 @@ internal static class NativePrologueSave
             if(!Write(pending,path)||Read(path)!=pending||Write(pending with { Phase=1 },path)||
                 !Write(briefed,path)||Read(path)!=briefed||Write(briefed with { CampArrival=3 },path))
                 throw new InvalidOperationException("État du tutoriel d’arrivée non sauvegardé correctement.");
+            var clearing=camp with { Scene="clearing", CampArrival=2, Bag=new NativePrologueInventory().Export(), Follow=false };
+            if(!Write(clearing,path)||Read(path) is not {Scene:"clearing",Phase:3,CampArrival:2} reloaded||
+                !NativePrologueInventory.Equivalent(reloaded.Bag,clearing.Bag)||
+                Write(clearing with{Bag=null},path)||Write(clearing with{CampArrival=1},path)||
+                Write(clearing with{CampArrival=0},path)||!Write(clearing with{CampArrival=0,Phase=0},path))
+                throw new InvalidOperationException("Reprise de la clairière avant ou après le Camp incompatible.");
             File.WriteAllText(path, "{\"Version\":1,\"Scene\":\"camp\",\"Name\":\"Thomas\",\"X\":12,\"Y\":34,\"Follow\":true,\"Phase\":3}");
             if(Read(path)!=camp)throw new InvalidOperationException("Les anciennes sauvegardes doivent rester compatibles.");
             File.WriteAllText(path, "{\"Version\":99}");

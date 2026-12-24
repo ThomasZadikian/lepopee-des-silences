@@ -29,12 +29,12 @@ Le 24 décembre, les Arts suivants sont associés aux identités stables des pro
 
 | Personnage | Art | Fonction prévue | Clé d'interaction |
 | --- | --- | --- | --- |
-| Porteur | À travers le voile | La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu. Remplacera la découverte par zoom, sans supprimer le zoom de caméra. | `reveal-hidden` |
+| Porteur | À travers le voile | La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu. Remplace la découverte par zoom. Les rapprochés de caméra sont réservés au moteur. | `reveal-hidden` |
 | Hizumi Mastore | Apaisement | Calmer une créature agitée ou une présence hostile (proposition d'exploration intégrée à titre provisoire). | `calm-presence` |
 | Mina Omoncul | Télékinésie | Envoyer sa peluche déplacer des objets très lourds. | `move-heavy-object` |
 | Satyr Omoncul | Érudition | Déchiffrer les langues anciennes, les stèles et les éléments cryptés. | `read-ancient-text` |
 
-Les fiches sont alimentées par `CharacterArts`. Ces clés permettent le futur raccordement de cibles de carte compatibles ; elles n'inventent ni objets d'énigme, ni événements, ni résultat d'interaction. La mise en scène de ciblage (désaturation du décor, halo doré pulsant sur les seules cibles compatibles) a été validée sur une démonstration isolée ; elle doit être raccordée avec les cibles réelles. Le Camp conserve provisoirement sa détection par zoom tant que le déblocage narratif et la transition vers la lanterne ne sont pas définis. Les effets individuels en combat ne sont pas validés : aucune clé de talent de combat, aucun coût ou effet nouveau n'est attribué, et Perce-nuit reste un Talent. La catégorie Arts demeure grisée jusqu'au jalon décidé par l'auteur.
+Les fiches sont alimentées par `CharacterArts`. Ces clés permettent le futur raccordement de cibles de carte compatibles ; elles n'inventent ni objets d'énigme, ni événements, ni résultat d'interaction. Le Camp raccorde la désaturation du décor et le halo doré pulsant aux cinq trouvailles existantes, uniquement pendant l’activation de l’Art du Porteur « À travers le voile » depuis le Carnet → Arts. Le joueur peut alors les ramasser au clic ou avec E à proximité ; la désactivation masque les objets restants et annule une approche vers eux. Le zoom ne révèle ni ne permet de sélectionner ou ramasser ces objets. L’activation est locale à la scène, le flag d’introduction est conservé dans la sauvegarde, à false par défaut : aucune scène actuelle ne le déverrouille. Les acquisitions restent définitivement persistantes. Les effets individuels en combat ne sont pas validés : aucune clé de talent de combat, aucun coût ou effet nouveau n'est attribué, et Perce-nuit reste un Talent. La catégorie Arts demeure grisée jusqu'au jalon décidé par l'auteur.
 
 
 ### Première énigme facultative : la prêtresse (24 décembre)
@@ -44,3 +44,10 @@ Texte fourni par Thomas, orthographe seule corrigée :
 > Nul ne demeure inconnu, omniscient ou omnipotent. Tous seront liés aux affres du destin. Posez le genou devant la prêtresse et Il vous remerciera.
 
 Ne pas identifier « Il » ni inventer d'explication religieuse. La stèle de gauche est lisible sans Art. Après lecture, examiner la statue de la prêtresse au fond ouvre la proposition de s'agenouiller. Refuser laisse le joueur libre de revenir. Accepter une fois par scénario déclenche la pose, le renforcement lumineux pulsé, puis le texte « Vous sentez une aura chaude vous entourer et vous protéger ». Le Porteur seul reçoit l'aura chaude. Les mouvements et le Carnet sont bloqués durant la présentation, puis l'exploration reprend. La lumière revient à sa valeur normale ; le contour reste jusqu'à l'entrée de la prochaine rencontre du scénario. Ne pas modifier l'objectif principal ni verrouiller le seuil. Le journal des découvertes reste une proposition d'interface à valider ; la lecture et la récompense sont conservées séparément dans la sauvegarde, même après consommation.
+
+
+### Traversée réversible du prologue
+
+En exploration libre, la vue intégrale est fixe : aucun zoom manuel. Les cadrages de récit (entrée, conversations, ramassage initial, combat et aperçus de développement) restent pilotés par le moteur. Depuis le vestibule, l’entrée permet de revenir aux ruines du Camp ; la sortie ouest du Camp rejoint l’alcôve est de la Clairière, et inversement. Le rapport de Basile reste nécessaire pour entrer au Temple. Le retour ne relance ni l’introduction, ni le duel du loup, ni le recrutement, ni les tutoriels déjà vus. Le seuil du vestibule n’est pas encore raccordé à une nouvelle pièce, et sa fenêtre peut être fermée pour poursuivre l’exploration. Le Hall et le Palier restent déconnectés.
+
+Le checkpoint v1 peut désormais désigner la Clairière après le duel ; il conserve la progression du Camp, les ressources et IDs collectés, le journal et le futur verrou narratif des Arts. Les sauvegardes possédant un ancien choix de zoom sont compatibles mais restaurent la vue intégrale. Le verrou des Arts reste fermé dans le récit actuel : le test simule son futur déblocage puis vérifie la réutilisation de l’Art sur une carte déjà visitée.

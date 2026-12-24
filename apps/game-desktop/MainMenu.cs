@@ -32,6 +32,21 @@ public partial class MainMenu : Control
         if (args.Contains("--desktop-flow-smoke"))
         {
             Build();
+            if(NativePrologueTravel.Stage(GetTree())=="title-after-clearing")
+            {
+                try
+                {
+                    var path=GetTree().Root.GetMeta("prologue_backtrack_save").AsString();
+                    Discovery(path);
+                    var resume=(Button)choices.GetChild(1);
+                    if(resume.Disabled)throw new InvalidOperationException("Reprendre doit proposer la clairière déjà traversée.");
+                    NativePrologueTravel.SetStage(GetTree(),"clearing-after-title");
+                    resume.EmitSignal(Button.SignalName.Pressed);
+                    System.IO.File.Delete(path);
+                }
+                catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
+                return;
+            }
             PrologueVisualChecks.VerifyRuntimeAssets();
             PrologueVisualChecks.VerifyLive(this,"title");
             ((Button)choices.GetChild(0)).EmitSignal(Button.SignalName.Pressed);
@@ -135,19 +150,20 @@ public partial class MainMenu : Control
         Command("◇  Infinity Way   ·   En construction",()=>{},false);
     }
 
-    void Discovery()
+    void Discovery()=>Discovery(NativePrologueSave.Path);
+    void Discovery(string checkpointPath)
     {
         ResetChoices();
         Command(discoveryLabels[0],PlayerName).GrabFocus();
-        var checkpoint = NativePrologueSave.Read();
-        bool legacyCamp = !File.Exists(NativePrologueSave.Path) && File.Exists(NativeProfile.CampSavePath);
+        var checkpoint = NativePrologueSave.Read(checkpointPath);
+        bool legacyCamp = checkpointPath==NativePrologueSave.Path && !File.Exists(NativePrologueSave.Path) && File.Exists(NativeProfile.CampSavePath);
         Command(discoveryLabels[1], () =>
         {
             NativeProfile.NewPrologue=false;NativeProfile.ArrivingFromClearing=false;
             NativeProfile.Resume = checkpoint;
             NativeProfile.ResumeCamp = legacyCamp;
             NativeProfile.Name = checkpoint?.Name ?? "";
-            TransitionTo(checkpoint?.Scene == "temple" ? NativeProfile.TempleScene : NativeProfile.CampScene);
+            TransitionTo(NativePrologueTravel.ScenePath(checkpoint?.Scene));
         }, checkpoint is not null || legacyCamp);
         Command(discoveryLabels[2],Main);
     }

@@ -6,7 +6,7 @@ public partial class Camp
 {
     sealed record MapPickup(Site Site,Sprite2D Sprite);
     readonly Dictionary<string,MapPickup> pickups=new(StringComparer.Ordinal);
-    bool PickupAvailable(string id)=>!ConversationActive&&follow&&zoom>=1.2f&&!NativeProfile.Inventory.Collected(id);
+    bool PickupAvailable(string id)=>VeilVisible&&!NativeProfile.Inventory.Collected(id);
 
     void CreatePickups()
     {
@@ -46,8 +46,23 @@ public partial class Camp
         pos=first.Site.Stand;Interact(first.Site);
         if(NativeProfile.Inventory.Collected(first.Site.Id))throw new Exception("Un objet invisible ne peut pas être ramassé.");
         pos=original;follow=true;zoom=1.48f;Layout();
-        if(pickups.Values.Any(p=>!p.Sprite.Visible||!Available(p.Site)||grid.Path(original,p.Site.Stand).Length==0))
-            throw new Exception("Les cinq trouvailles doivent être visibles et accessibles en suivi.");
+        if(veil.Toggle()||pickups.Values.Any(p=>p.Sprite.Visible||Available(p.Site)))
+            throw new Exception("Le zoom et une activation verrouillée ne révèlent rien.");
+        // This method is called only by the smoke; the real authored unlock
+        // does not exist yet. Use its saved flag, and restore the lock at the end.
+        NativeProfile.Inventory.IntroduceArtsFromStory();
+        if(!NativePrologueInventory.Restore(NativeProfile.Inventory.Export()).ArtsIntroduced)
+            throw new Exception("Le futur déverrouillage doit survivre à la reprise.");
+        follow=false;zoom=1;Layout();
+        if(pickups.Values.Any(p=>p.Sprite.Visible||Available(p.Site)))
+            throw new Exception("Déverrouiller sans activer ne révèle rien.");
+        notebook.VerifyVeilCommand();Layout();
+        if(!veil.Active||!veilOverlay.Visible||pickups.Values.Any(p=>!p.Sprite.Visible||!Available(p.Site)||grid.Path(original,p.Site.Stand).Length==0))
+            throw new Exception("Les cinq trouvailles doivent être visibles et accessibles via l’Art, indépendamment du zoom.");
+        notebook.VerifyVeilCommand();Layout();
+        if(veil.Active||veilOverlay.Visible||pickups.Values.Any(p=>p.Sprite.Visible||Available(p.Site)))
+            throw new Exception("Désactiver le voile doit masquer et désarmer les objets non ramassés.");
+        notebook.VerifyVeilCommand();Layout();
         // A click on a sprite walks along the same route as regular interactions.
         var at=first.Sprite.Position+first.Sprite.Texture.GetSize()*first.Sprite.Scale/2;
         if(InteractiveAt(at)!=first.Site)throw new Exception("Le cristal doit répondre au clic sur son sprite.");
@@ -86,6 +101,8 @@ public partial class Camp
         Layout();
         if(!NativePrologueInventory.Equivalent(saved,NativeProfile.Inventory.Export())||pickups.Values.Any(p=>p.Sprite.Visible))
             throw new Exception("Une reprise ne doit pas faire réapparaître les objets.");
+        NativeProfile.Inventory=NativePrologueInventory.Restore(NativeProfile.Inventory.Export() with{ArtsIntroduced=false});
+        veil=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced);Layout();
         notebook.VerifyInventory(3,2);
         // Exercise the existing player-domain heal with a large deficit, then a smaller deficit and at full life.
         var healing=new NativePrologueInventory(55,85);
@@ -98,7 +115,7 @@ public partial class Camp
         if(full.UseHerb()!=0||full.Count(ClearingEncounter.HerbKey)!=1)throw new Exception("Un soin à vitalité maximale ne doit pas gaspiller l’herbe.");
         pos=original;Layout();
         GetTree().Root.SetMeta("camp_inventory_verified",System.Text.Json.JsonSerializer.Serialize(NativeProfile.Inventory.Export()));
-        GD.Print("CAMP_PICKUPS_OK : 5 trouvailles uniques, portée du zoom, chemin, clic/E, inventaire commun, soin 20 PV et reprise.");
+        GD.Print("CAMP_PICKUPS_OK : 5 trouvailles uniques, verrou narratif, activation de l’Art indépendante du zoom, chemin, clic/E, inventaire commun, soin 20 PV et reprise.");
     }
 }
 

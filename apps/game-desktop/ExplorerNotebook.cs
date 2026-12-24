@@ -19,6 +19,9 @@ internal sealed partial class ExplorerNotebook : Control
     readonly Label caption;
     readonly Func<Entry[]> entries;
     readonly Action inventoryChanged;
+    readonly Func<bool> artsUnlocked;
+    readonly Action? toggleVeil;
+    readonly Func<bool>? veilActive;
     Button? useHerbButton;
     readonly Dictionary<string, Texture2D> portraits = new();
     readonly Texture2D folio = GD.Load<Texture2D>("res://assets/notebook/folio.webp");
@@ -56,11 +59,13 @@ internal sealed partial class ExplorerNotebook : Control
         return result.ToArray();
     }
 
-    internal ExplorerNotebook(Button launcher, Func<Entry[]> entries, Action inventoryChanged)
+    internal ExplorerNotebook(Button launcher, Func<Entry[]> entries, Action inventoryChanged, Func<bool>? artsUnlocked=null, Action? toggleVeil=null, Func<bool>? veilActive=null)
     {
         this.launcher = launcher;
         this.entries = entries;
         this.inventoryChanged=inventoryChanged;
+        this.artsUnlocked=artsUnlocked??(()=>NativeProfile.ArtsIntroduced);
+        this.toggleVeil=toggleVeil;this.veilActive=veilActive;
         Name = "CarnetExplorateurs";
         MouseFilter = MouseFilterEnum.Stop;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -86,7 +91,7 @@ internal sealed partial class ExplorerNotebook : Control
             int target = i;
             var tab = Styled(Chapters[i], Vector2.Zero, new(149, 54), 23);
             tab.AddThemeFontOverride("font", headings);
-            if(target==ArtsPage&&!NativeProfile.ArtsIntroduced)
+            if(target==ArtsPage&&!this.artsUnlocked())
             {tab.Disabled=true;tab.TooltipText=NativeProfile.ArtsLockedReason;}
             tab.Pressed += () => Turn(target);
             chapters.AddChild(tab);
@@ -162,7 +167,7 @@ internal sealed partial class ExplorerNotebook : Control
     private void OpenTo(int initialPage)
     {
         if (IsOpen || !launcher.Visible || launcher.Disabled ||
-            initialPage==ArtsPage&&!NativeProfile.ArtsIntroduced) return;
+            initialPage==ArtsPage&&!this.artsUnlocked()) return;
         current = entries();
         if (current.Length == 0) return;
         selected = 0;
@@ -234,7 +239,7 @@ internal sealed partial class ExplorerNotebook : Control
 
     void Turn(int next)
     {
-        if (page == next || closing || next==ArtsPage&&!NativeProfile.ArtsIntroduced) return;
+        if (page == next || closing || next==ArtsPage&&!this.artsUnlocked()) return;
         page = next;
         Render();
         motion?.Kill();
@@ -273,7 +278,7 @@ internal sealed partial class ExplorerNotebook : Control
             var tab = (Button)chapters.GetChild(i);
             tab.Text = i == page ? $"✦  {Chapters[i]}" : Chapters[i];
             tab.AddThemeColorOverride("font_color", i == page ? Gold : Light);
-            tab.Disabled=i==ArtsPage&&!NativeProfile.ArtsIntroduced;
+            tab.Disabled=i==ArtsPage&&!this.artsUnlocked();
             if(tab.Disabled)tab.TooltipText=NativeProfile.ArtsLockedReason;
         }
         Clear(journal);
@@ -327,6 +332,13 @@ internal sealed partial class ExplorerNotebook : Control
                 Write(details,art.ExplorationDescription,Vector2.Zero,new(560,80),23,Light);
                 if(art.CombatSkillKey==null)
                     Write(details,"Usage en combat indisponible.",Vector2.Zero,new(560,34),20,Gold);
+            }
+            if(toggleVeil!=null&&artsUnlocked()&&arts.Any(a=>a.ExplorationActionKey=="reveal-hidden"))
+            {
+                var activate=Styled(veilActive?.Invoke()==true?"Désactiver le voile":"Activer « À travers le voile »",Vector2.Zero,new(560,48),23);
+                activate.Name="ToggleVeil";
+                activate.Pressed+=()=>{if(!artsUnlocked()||closing)return;toggleVeil();Close();};
+                details.AddChild(activate);
             }
             Write(details,"Les Arts sont propres à chaque personnage. Leurs usages en exploration et au combat sont distincts des talents.",
                 Vector2.Zero,new(560,90),22,Light);
@@ -510,6 +522,15 @@ internal sealed partial class ExplorerNotebook : Control
             journal.GetChildren().OfType<NativeDiscoverySeal>().Any(s=>s.IsVisibleInTree())!=resolved||
             labels.Any(t=>t.Contains("Aucune découverte consignée",StringComparison.Ordinal))==observed)
             throw new InvalidOperationException("Découvertes : indice, résultat et sceau doivent respecter l’état réel.");
+        motion?.Kill();FinishClose();
+    }
+
+    internal void VerifyVeilCommand()
+    {
+        OpenArts();
+        if(!IsOpen||page!=ArtsPage)throw new InvalidOperationException("Art déverrouillé : onglet indisponible.");
+        var button=details.GetNodeOrNull<Button>("ToggleVeil")??throw new InvalidOperationException("Commande du Porteur absente.");
+        button.EmitSignal(Button.SignalName.Pressed);
         motion?.Kill();FinishClose();
     }
 
