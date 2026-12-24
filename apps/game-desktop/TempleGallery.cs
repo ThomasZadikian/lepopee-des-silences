@@ -14,7 +14,7 @@ public partial class TempleGallery : Node2D
     PicturalCharacterLight light=null!;
     Sprite2D hero=null!;
     Vector2 extent,viewport,foot,entrance,west,junction,stairs,archWest,archEast,archCenter,returnPoint;
-    enum RouteEnd { None, Return, Stair }
+    enum RouteEnd { None, Return, Stair, Painting }
     RouteEnd pending;
     bool connected,transitioning,paused;
     int campArrival=2;
@@ -67,6 +67,7 @@ public partial class TempleGallery : Node2D
                 world.AddChild(mask);
                 if(occlusion.TryGetProperty("arch",out var isArch)&&isArch.GetBoolean())archMasks.Add(mask);
             }
+            BuildPainting(data.GetProperty("painting"));
             light=new(scenery.Plate);
             hero=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);world.AddChild(hero);
@@ -102,6 +103,15 @@ public partial class TempleGallery : Node2D
                 if(archPreview){foot=archEast;Layout(0,0);}
                 previewWait=.8f;hud.QueueRedraw();
             }
+            var paintingCapture=Array.IndexOf(args,"--gallery-painting-capture");
+            if(paintingCapture>=0)
+            {
+                foot=paintingStand;Layout(0,0);
+                _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
+                if(!dialog.Visible)throw new InvalidOperationException("Observation du tableau indisponible.");
+                letterTime=999;RefreshDialog();
+                CallDeferred(nameof(ExportCapture),args.ElementAtOrDefault(paintingCapture+1)??"user://painting.png");
+            }
             var capture=Array.IndexOf(args,"--gallery-capture");
             if(capture>=0){foot=archEast;Layout(0,0);CallDeferred(nameof(ExportCapture),args.ElementAtOrDefault(capture+1)??"user://gallery.png");}
         }
@@ -130,6 +140,7 @@ public partial class TempleGallery : Node2D
         returnBubble=NativeUi.ExplorationButton("E · Vestibule du temple",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(returnPoint,RouteEnd.Return),17);
         stairsBubble=NativeUi.ExplorationButton("E · Escalier descendant",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(stairs,RouteEnd.Stair),17);
         hud.AddChild(returnBubble);hud.AddChild(stairsBubble);
+        BuildPaintingUi();
         dialog=new NativeConversationOverlay(viewport);hud.AddChild(dialog);dialog.Hide();
         dialog.GuiInput+=e=>
         {
@@ -166,7 +177,7 @@ public partial class TempleGallery : Node2D
         var count=NativeUi.VisibleCharacters(sentence,letterTime);
         dialog.Present(speaker,sentence[..count],count<sentence.Length?"Entrée / clic : afficher":"",null,count==sentence.Length);
     }
-    void CloseDialog(){dialog.Hide();paused=false;Layout(0,0);}
+    void CloseDialog(){dialog.Hide();paintingBackdrop.Hide();paused=false;Layout(0,0);}
     void Stop(){path.Clear();pending=RouteEnd.None;}
 
     NativePrologueSave.Snapshot Checkpoint()=>NativePrologueTravel.Destination("gallery",foot,4,campArrival);
@@ -208,6 +219,7 @@ public partial class TempleGallery : Node2D
         {
             if(k2.Keycode==Key.E&&foot.DistanceTo(returnPoint)<100&&connected)Go(returnPoint,RouteEnd.Return);
             else if(k2.Keycode==Key.E&&foot.DistanceTo(stairs)<72)Go(stairs,RouteEnd.Stair);
+            else if(k2.Keycode==Key.E&&NearPainting())Go(paintingStand,RouteEnd.Painting);
             else if(k2.Keycode==Key.Escape)OpenPause();
             else if(k2.Keycode==Key.F5)SaveCheckpoint();
         }
@@ -218,6 +230,7 @@ public partial class TempleGallery : Node2D
                 Go(returnPoint,RouteEnd.Return);
             else if(new Rect2(stairs-new Vector2(115,120),new(230,135)).HasPoint(point))
                 Go(stairs,RouteEnd.Stair);
+            else if(Geometry2D.IsPointInPolygon(point,paintingSurface))Go(paintingStand,RouteEnd.Painting);
             else Go(point);
         }
     }
@@ -236,6 +249,7 @@ public partial class TempleGallery : Node2D
         var target=pending;pending=RouteEnd.None;
         if(target==RouteEnd.Return)ReturnToAtrium();
         if(target==RouteEnd.Stair)StairBoundary();
+        if(target==RouteEnd.Painting)InspectPainting();
     }
 
     public override void _Process(double delta)
@@ -310,7 +324,8 @@ public partial class TempleGallery : Node2D
         artsButton.Disabled=!NativeProfile.ArtsIntroduced||transitioning;
         returnBubble.Visible=free&&connected&&foot.DistanceTo(returnPoint)<100;
         stairsBubble.Visible=free&&foot.DistanceTo(stairs)<72;
-        PutBubble(returnBubble,returnPoint);PutBubble(stairsBubble,stairs);
+        paintingBubble.Visible=free&&NearPainting();
+        PutBubble(returnBubble,returnPoint);PutBubble(stairsBubble,stairs);PutBubble(paintingBubble,paintingStand);
         RefreshDialog();hud.QueueRedraw();
     }
 
@@ -378,6 +393,32 @@ public partial class TempleGallery : Node2D
                 Require(!dialog.Visible&&GetTree().CurrentScene==scene,"la frontière ne bloque pas l’exploration");
             }
         }
+        // An optional painting must be reached through the actual walkable room.
+        var observationPoint=new Vector2(880,608);
+        var bagBefore=JsonSerializer.Serialize(NativeProfile.Inventory.Export());
+        Require(Grid.Can(observationPoint)&&Grid.Path(foot,observationPoint).Length>0,"le tableau est accessible dans la salle ouest");
+        _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
+        Require(!dialog.Visible,"aucune observation à distance");
+        Go(observationPoint);for(int i=0;i<2000&&path.Count>0;i++)Tick(.05f,false);
+        Require(foot.DistanceTo(observationPoint)<20,"approche réelle du tableau");
+        _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
+        for(int i=0;i<80&&!dialog.Visible;i++)Tick(.05f,false);
+        Require(dialog.Visible&&speaker=="Tableau"&&sentence.Replace('\n',' ')=="Ce tableau semble représenter un temple assez ancien qui trône en haut d’une falaise.","observation et légende exacte du tableau");
+        var picture=hud.GetNodeOrNull<Control>("PaintingBackdrop");
+        Require(picture is {Visible:true},"l’illustration agrandie est affichée au-dessus de la carte");
+        var before=foot;Go(west);Tick(.1f,false);Require(foot==before&&path.Count==0,"pas de déplacement pendant l’observation");
+        _UnhandledInput(new InputEventKey{Keycode=Key.Enter,Pressed=true});
+        _UnhandledInput(new InputEventKey{Keycode=Key.Enter,Pressed=true});
+        Require(!dialog.Visible&&!picture!.Visible&&foot==before,"fermeture restitue le contrôle et la position");
+        Require(JsonSerializer.Serialize(NativeProfile.Inventory.Export())==bagBefore,"aucune récompense ni progression imposée");
+        Require(paintingBubble.Visible,"bulle d’observation disponible à proximité");
+        paintingBubble.EmitSignal(Button.SignalName.Pressed);
+        Require(dialog.Visible&&picture.Visible,"observation répétable par la bulle");
+        _UnhandledInput(new InputEventKey{Keycode=Key.Escape,Pressed=true});
+        Require(!dialog.Visible&&!picture.Visible&&foot==before,"Échap referme le tableau");
+        Go(entrance);for(int i=0;i<2000&&path.Count>0;i++)Tick(.05f,false);
+        Require(!paintingBubble.Visible,"bulle masquée hors de portée");
+        GD.Print("TEMPLE_GALLERY_PAINTING_OK : observation facultative, déplacement bloqué et retour sans modification de progression.");
         Require(scenery.Pieces.Where(p=>p.Radius.X>0).All(p=>!Grid.Can(p.Foot-new Vector2(0,p.Radius.Y*.38f))),"collisions des accessoires au sol");
         GD.Print($"TEMPLE_GALLERY_OK : 16 couches, {scenery.Pieces.Count} accessoires, {scenery.WalkableCells} cellules, entrée → salle ouest → escalier → entrée sans transition.");
     }

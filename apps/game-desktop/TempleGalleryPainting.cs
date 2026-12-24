@@ -1,0 +1,74 @@
+using Godot;
+using System.Text.Json;
+
+public partial class TempleGallery
+{
+    Vector2 paintingStand;
+    Vector2[] paintingSurface=[];
+    Texture2D paintingTexture=null!;
+    string paintingCaption="";
+    Button paintingBubble=null!;
+    Control paintingBackdrop=null!;
+    const float PaintingReach=90;
+
+    void BuildPainting(JsonElement data)
+    {
+        paintingStand=Point(data.GetProperty("stand"));
+        paintingCaption=NativeUi.Paginate(data.GetProperty("caption").GetString()!).Single();
+        var source=GD.Load<Texture2D>(data.GetProperty("texture").GetString()!)
+            ??throw new InvalidDataException("Le tableau validé est absent.");
+        // One texture for the small mural and the full-screen observation.
+        // Mipmaps prevent noise on the map without smoothing the close-up.
+        using var image=source.GetImage();
+        if(image.IsCompressed())image.Decompress();
+        if(!image.HasMipmaps())image.GenerateMipmaps();
+        paintingTexture=ImageTexture.CreateFromImage(image);
+        paintingSurface=data.GetProperty("surface").EnumerateArray().Select(p=>Point(p)*extent).ToArray();
+        // Keep the actual stone surround intact. The approved painting is
+        // another surface in the wall, not a second map or a movable prop.
+        var min=new Vector2(paintingSurface.Min(p=>p.X),paintingSurface.Min(p=>p.Y));
+        var max=new Vector2(paintingSurface.Max(p=>p.X),paintingSurface.Max(p=>p.Y));
+        var size=max-min;
+        var textureSize=paintingTexture.GetSize();
+        var cropWidth=textureSize.Y*size.X/size.Y;
+        var mural=new Polygon2D{
+            Name="TemplePainting",Polygon=paintingSurface,Texture=paintingTexture,
+            UV=paintingSurface.Select(p=>{
+                var uv=(p-min)/size;
+                return new Vector2((textureSize.X-cropWidth)*.5f+uv.X*cropWidth,uv.Y*textureSize.Y);
+            }).ToArray(),
+            ZIndex=-1999,Color=new Color(.91f,.80f,.84f),
+            TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps
+        };
+        world.AddChild(mural);
+        if(!Grid.Can(paintingStand)||Grid.Path(entrance,paintingStand).Length==0)
+            throw new InvalidDataException("Le point d’observation du tableau n’est pas accessible.");
+    }
+
+    void BuildPaintingUi()
+    {
+        paintingBubble=NativeUi.ExplorationButton("E · Observer le tableau",
+            new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(paintingStand,RouteEnd.Painting),17);
+        hud.AddChild(paintingBubble);
+        paintingBackdrop=new Control{Name="PaintingBackdrop",Size=viewport,
+            MouseFilter=Control.MouseFilterEnum.Ignore,ZIndex=79,Visible=false};
+        paintingBackdrop.Draw+=()=>{
+            paintingBackdrop.DrawRect(new Rect2(Vector2.Zero,viewport),new Color(.025f,.019f,.037f,.92f));
+            var area=new Rect2(68,22,viewport.X-136,NativeUi.ConversationFrame.Position.Y-48);
+            var size=paintingTexture.GetSize();
+            size*=Mathf.Min(area.Size.X/size.X,area.Size.Y/size.Y);
+            var frame=new Rect2(area.Position+(area.Size-size)*.5f,size);
+            NativeUi.DrawPanel(paintingBackdrop,frame.Grow(9),1);
+            paintingBackdrop.DrawTextureRect(paintingTexture,frame,false);
+        };
+        hud.AddChild(paintingBackdrop);
+    }
+
+    bool NearPainting()=>foot.DistanceTo(paintingStand)<PaintingReach;
+    void InspectPainting()
+    {
+        if(!NearPainting()||dialog.Visible||notebook.IsOpen||transitioning)return;
+        paintingBackdrop.Show();
+        Present("Tableau",paintingCaption,false);
+    }
+}
