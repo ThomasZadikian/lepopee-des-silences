@@ -222,6 +222,14 @@ public partial class TempleGallery : Node2D
         bool Overlaps(Polygon2D component,Vector2 p)=>Geometry2D.IsPointInPolygon(p-new Vector2(0,52),component.Polygon);
         var far=archMasks.OrderBy(m=>m.ZIndex).First();
         var near=archMasks.OrderBy(m=>m.ZIndex).Last();
+        // These are actual visible stone details on the painted source: the
+        // stepped capital sticks out past the shaft. Its edge must occlude
+        // the sprite, but the adjacent open passage must stay transparent.
+        Vector2 Art(float x,float y)=>new Vector2(x/1672f,y/941f)*extent;
+        Require(Geometry2D.IsPointInPolygon(Art(692,632),near.Polygon)&&
+            Geometry2D.IsPointInPolygon(Art(687,670),near.Polygon)&&
+            !Geometry2D.IsPointInPolygon(Art(704,632),near.Polygon),
+            "la moulure saillante et le fût doivent occulter précisément, sans mordre dans l’ouverture");
         Require(crossing.Any(p=>Overlaps(far,p)&&far.ZIndex<TempleAtriumScenery.Depth(p.Y)+1),
             "devant le jambage éloigné : le corps doit apparaître par-dessus la pierre");
         Require(crossing.Any(p=>Overlaps(near,p)&&near.ZIndex>TempleAtriumScenery.Depth(p.Y)+1),
