@@ -6,7 +6,7 @@ namespace Leds.GameEngine.Application.Runs;
 /// by the definition. The exploration map supplies compatible targets and actions,
 /// while combat bindings are deliberately absent until their effects are approved.</summary>
 public sealed record CharacterArtDefinition(string Key,string OwnerDefinitionKey,string Name,
-    string? CombatSkillKey=null,string? ExplorationActionKey=null,string ExplorationDescription="");
+    string? CombatSkillKey=null,string? ExplorationActionKey=null,string ExplorationDescription="",int ExplorationManaCost=0,bool ManaPerSecond=false);
 
 public static class CharacterArts
 {
@@ -18,16 +18,16 @@ public static class CharacterArts
         {
             new("art.porteur.travers-le-voile","character.player.self","À travers le voile",
                 ExplorationActionKey:"reveal-hidden",
-                ExplorationDescription:"La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu dans une zone autour du Porteur."),
+                ExplorationDescription:"La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu dans une zone autour du Porteur.",ExplorationManaCost:5,ManaPerSecond:true),
             new("art.hizumi.apaisement","character.mane","Apaisement",
                 ExplorationActionKey:"calm-presence",
-                ExplorationDescription:"Apaise une créature agitée ou une présence hostile."),
+                ExplorationDescription:"Apaise une créature ou un personnage. Peut soigner 10 PV à un allié choisi.",ExplorationManaCost:7),
             new("art.mina.telekinesie","character.mina","Télékinésie",
                 ExplorationActionKey:"move-heavy-object",
-                ExplorationDescription:"Mina envoie sa peluche déplacer des objets très lourds."),
+                ExplorationDescription:"Mina envoie sa peluche déplacer des objets très lourds.",ExplorationManaCost:10),
             new("art.satyr.erudition","character.thomas","Érudition",
                 ExplorationActionKey:"read-ancient-text",
-                ExplorationDescription:"Déchiffre les langues anciennes, les stèles et les éléments cryptés.")
+                ExplorationDescription:"Déchiffre les langues anciennes, les stèles et les éléments cryptés.",ExplorationManaCost:10)
         });
 
     public static string CanonicalOwner(string key) => key.ToLowerInvariant() switch

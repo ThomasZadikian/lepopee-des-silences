@@ -75,6 +75,15 @@ internal static class NativeUi
         canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,900),objective,
             HorizontalAlignment.Left,472,23,Text);
     }
+    internal static void DrawVeilMana(CanvasItem canvas)
+    {
+        var rect=new Rect2(22,110,310,45);
+        DrawPanel(canvas,rect);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,140),
+            $"À travers le voile  ·  {NativeProfile.Inventory.Mana}/{NativeProfile.Inventory.MaxMana} PM",
+            HorizontalAlignment.Left,275,19,Gold);
+    }
+
     internal static void DrawExplorationPulse(CanvasItem canvas,Rect2 rect,float pulse)
         =>Veilles.Panel(canvas,rect.Grow(3),new Color(Gold,.04f+.12f*pulse),new Color(Gold,.5f+.5f*pulse));
 

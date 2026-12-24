@@ -6,6 +6,7 @@ internal static class NativeProfile
     internal const string TempleDepthObjective="Rejoindre la pièce au fond du temple";
     internal const string TempleScene="res://TempleScene.tscn";
     internal const string GalleryScene="res://TempleGallery.tscn";
+    internal const string LentillesScene="res://TempleLentilles.tscn";
     internal static string Name { get; set; } = "";
     internal static bool ResumeCamp { get; set; }
     internal static bool NewPrologue { get; set; }
@@ -13,8 +14,7 @@ internal static class NativeProfile
     internal static NativePrologueSave.Snapshot? Resume { get; set; }
     internal static NativePrologueInventory Inventory { get; set; } = new();
 
-    // No current story event invokes IntroduceArtsFromStory. Existing and new
-    // saves remain locked until that future, explicit milestone.
+    // Unlocked by the authored lesson in the chamber of lenses.
     internal static bool ArtsIntroduced => Inventory.ArtsIntroduced;
     internal const string ArtsLockedReason="Les Arts ne sont pas encore accessibles.";
 

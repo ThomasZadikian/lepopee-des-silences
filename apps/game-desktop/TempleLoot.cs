@@ -50,7 +50,8 @@ public partial class TempleScene
 
     void ToggleTempleVeil()
     {
-        if(!_templeVeil.Toggle())return;
+        if(!_templeVeil.Toggle()){_status.Notice="Mana insuffisante.";_findNoticeUntil=_elapsed+3;return;}
+        SaveCheckpoint();
         if(!_templeVeil.Active&&IsFind(_pending))Stop();
     }
 
@@ -76,7 +77,7 @@ public partial class TempleScene
     void LayoutTempleFinds()
     {
         if(_veilTint==null)return;
-        _veilGround.Visible=_veilTint.Visible=TempleVeilVisible;
+        _veilGround.Visible=_veilTint.Visible=TempleVeilVisible;_status.Veil=TempleVeilVisible;
         if(IsFind(_pending)&&!FindAvailable(Find(_pending)))Stop();
         foreach(var find in _hiddenFinds)
         {
@@ -137,8 +138,14 @@ public partial class TempleScene
         for(int i=0;i<60&&_pending!=Target.None;i++)Tick(.05f,false);
         Require(NativeProfile.Inventory.HasAlexPencil&&!pencil.Sprite.Visible,"E ramasse le crayon une seule fois");
         Require(NativeDiscoveries.Read(NativeProfile.Inventory).Any(e=>e.Key=="temple.alex-pencil"&&!e.Resolved),"crayon remarqué dans le journal, pas encore remis");
+        // The Voile is now a resource, not permanent radar. Travel with it
+        // switched off, then deliberately activate it near the next object.
+        _notebook.VerifyVeilCommand();ApplyLayout(0);
+        int beforeTravel=NativeProfile.Inventory.Mana;
         WalkTo(blue.Foot);
         for(int i=0;i<900&&_path.Count>0;i++)Tick(.05f,false);
+        Require(NativeProfile.Inventory.Mana==beforeTravel&&!blue.Sprite.Visible,"marcher sans Voile ne coûte rien et ne révèle rien");
+        _notebook.VerifyVeilCommand();ApplyLayout(0);
         Require(blue.Sprite.Visible&&FindAt(blue.Sprite.Position+blue.Sprite.Texture.GetSize()*blue.Sprite.Scale*.5f)==Target.BlueStone,"déplacement et clic ciblent la pierre visible");
         Approach(Target.BlueStone);
         for(int i=0;i<60&&_pending!=Target.None;i++)Tick(.05f,false);
@@ -151,7 +158,7 @@ public partial class TempleScene
         // the Camp smoke exercises the real delivery dialogue.
         if(!OS.GetCmdlineUserArgs().Contains("--desktop-flow-smoke"))
             NativeProfile.Inventory=NativePrologueInventory.Restore(original);
-        else NativeProfile.Inventory=NativePrologueInventory.Restore(saved with{ArtsIntroduced=original.ArtsIntroduced});
+        else NativeProfile.Inventory=NativePrologueInventory.Restore(saved with{ArtsIntroduced=original.ArtsIntroduced,Mana=original.Mana});
         _player=originalPos;ApplyLayout(0);
         GD.Print("TEMPLE_HIDDEN_FINDS_OK : verrou narratif, portée locale, crayon, pierre, remise unique et reprise.");
     }

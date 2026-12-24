@@ -204,10 +204,12 @@ public partial class TempleScene : Node2D
     {
         internal string Objective=>NativeProfile.TempleDepthObjective;
         internal string Notice="";
+        internal bool Veil;
         public override void _Draw()
         {
             NativeUi.DrawExplorationTitle(this,"Le vestibule du temple");
             NativeUi.DrawExplorationObjective(this,Objective);
+            if(Veil)NativeUi.DrawVeilMana(this);
             if(Notice.Length>0)
             {
                 NativeUi.DrawPanel(this,NativeUi.ExplorationNotification);
@@ -473,6 +475,7 @@ public partial class TempleScene : Node2D
         _elapsed += dt;
         _letterTime += dt;
         _airDelta=dt;
+        if(TempleVeilVisible&&_templeVeil.Advance(dt)){_status.Notice="À travers le voile : Mana épuisée.";_findNoticeUntil=_elapsed+3;SaveCheckpoint();}
         if(TempleArrivalActive){TickTempleArrival(dt);ApplyLayout(0);return;}
         TickPriestess(dt);TickDiscoveryLesson(dt);
         if(_hearthTransition){TickHearthFade(dt);ApplyLayout(0);return;}

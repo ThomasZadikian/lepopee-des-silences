@@ -54,7 +54,7 @@ internal sealed partial class ExplorerNotebook : Control
                 var s = definition.Stats;
                 result.Add(new(key, PalaceHeroNames.Display($"character.{key}", definition.Name),
                     PlayerCharacterStatBlock.Create(s.MaxVitality, s.AttackPower, s.Defense, s.StartingGuard,
-                        s.Speed, s.Initiative, s.Focus, s.Mana, s.Charge, s.MagicAttack, s.MagicDefense),s.MaxVitality,s.Mana));
+                        s.Speed, s.Initiative, s.Focus, s.Mana, s.Charge, s.MagicAttack, s.MagicDefense),NativeProfile.Inventory.VitalityFor(key),NativeProfile.Inventory.ManaFor(key)));
             }
         }
         return result.ToArray();
@@ -334,6 +334,7 @@ internal sealed partial class ExplorerNotebook : Control
             {
                 Write(details,art.Name,Vector2.Zero,new(560,44),30,Light);
                 Write(details,art.ExplorationDescription,Vector2.Zero,new(560,80),23,Light);
+                Write(details,$"{art.ExplorationManaCost} PM{(art.ManaPerSecond?" / seconde":" / utilisation")} · {hero.Mana}/{hero.Stats.Mana} PM",Vector2.Zero,new(560,34),20,Gold);
                 if(art.CombatSkillKey==null)
                     Write(details,"Usage en combat indisponible.",Vector2.Zero,new(560,34),20,Gold);
             }
@@ -341,10 +342,31 @@ internal sealed partial class ExplorerNotebook : Control
             {
                 var activate=Styled(veilActive?.Invoke()==true?"Désactiver le voile":"Activer « À travers le voile »",Vector2.Zero,new(560,48),23);
                 activate.Name="ToggleVeil";
+                activate.Disabled=veilActive?.Invoke()!=true&&hero.Mana<=0;
                 activate.Pressed+=()=>{if(!artsUnlocked()||closing)return;toggleVeil();Close();};
                 details.AddChild(activate);
             }
-            Write(details,"Les Arts sont propres à chaque personnage. Leurs usages en exploration et au combat sont distincts des talents.",
+            if(hero.Key=="mane"&&artsUnlocked())
+            {
+                var healTargets=new GridContainer{Columns=2};
+                healTargets.AddThemeConstantOverride("h_separation",8);
+                healTargets.AddThemeConstantOverride("v_separation",8);
+                foreach(var ally in current)
+                {
+                    var target=ally.Key;
+                    var heal=Styled($"{ally.Name.Split(' ')[0]} · {ally.Vitality}/{ally.Stats.MaxVitality} PV",Vector2.Zero,new(275,42),18);
+                    heal.Name="Soothe-"+target;heal.TooltipText="Apaiser cet allié : restaure 10 PV pour 7 PM.";
+                    heal.Disabled=!NativeProfile.Inventory.CanSoothe(target);
+                    heal.Pressed+=()=>{
+                        if(closing)return;
+                        int amount=NativeProfile.Inventory.Soothe(target);
+                        if(amount>0){inventoryChanged();current=entries();Render();}
+                    };
+                    healTargets.AddChild(heal);
+                }
+                details.AddChild(healTargets);
+            }
+            else Write(details,"Les Arts sont propres à chaque personnage. Leurs usages en exploration et au combat sont distincts des talents.",
                 Vector2.Zero,new(560,90),22,Light);
             return;
         }
@@ -596,6 +618,21 @@ internal sealed partial class ExplorerNotebook : Control
         if(!IsOpen||page!=ArtsPage)throw new InvalidOperationException("Art déverrouillé : onglet indisponible.");
         var button=details.GetNodeOrNull<Button>("ToggleVeil")??throw new InvalidOperationException("Commande du Porteur absente.");
         button.EmitSignal(Button.SignalName.Pressed);
+        motion?.Kill();FinishClose();
+    }
+
+    internal void VerifySootheCommand()
+    {
+        OpenArts();if(!IsOpen||page!=ArtsPage)throw new InvalidOperationException("Art inaccessible après la leçon.");
+        int caster=Array.FindIndex(current,e=>e.Key=="mane");
+        ((Button)roster.GetChild(caster)).EmitSignal(Button.SignalName.Pressed);
+        var target=details.FindChild("Soothe-porteur",true,false) as Button;
+        var full=details.FindChild("Soothe-mina",true,false) as Button;
+        int before=NativeProfile.Inventory.Vitality, mana=NativeProfile.Inventory.ManaFor("mane");
+        if(target==null||target.Disabled||full==null||!full.Disabled)throw new InvalidOperationException("Cibles d’Apaisement incorrectes.");
+        target.EmitSignal(Button.SignalName.Pressed);
+        if(NativeProfile.Inventory.Vitality!=before+10||NativeProfile.Inventory.ManaFor("mane")!=mana-7)
+            throw new InvalidOperationException("La vraie commande du carnet doit soigner 10 PV pour 7 PM.");
         motion?.Kill();FinishClose();
     }
 

@@ -11,12 +11,29 @@ internal sealed class ExplorationVeil(Func<bool> introduced)
         => ((target-foot)/GroundRadius).LengthSquared()<=1f;
     internal bool Unlocked => introduced();
     bool enabled;
+    double paidTime;
     internal bool Active => Unlocked && enabled;
     internal bool Toggle()
     {
-        if(!Unlocked){enabled=false;return false;}
-        enabled=!enabled;return true;
+        if(enabled){enabled=false;paidTime=0;return true;}
+        if(!Unlocked||!NativeProfile.Inventory.TrySpendVeilPoint())return false;
+        enabled=true;paidTime=.2;return true;
     }
+    // Pay a point for each fifth of a second of visible use; even a quick
+    // toggle cannot reveal hidden items for free. Menus suspend use.
+    internal bool Advance(double seconds)
+    {
+        if(!Active||seconds<=0)return false;
+        paidTime-=seconds;
+        while(paidTime< -1e-8)
+        {
+            if(!NativeProfile.Inventory.TrySpendVeilPoint()){enabled=false;paidTime=0;return true;}
+            paidTime+=.2;
+        }
+        if(paidTime<=1e-8&&NativeProfile.Inventory.Mana==0){enabled=false;paidTime=0;return true;}
+        return false;
+    }
+
 }
 
 public partial class Camp
@@ -50,7 +67,8 @@ public partial class Camp
     bool VeilVisible=>veil.Active&&!ConversationActive&&dialog==""&&!arrivalInputLocked&&!notebook.IsOpen;
     void ToggleVeil()
     {
-        if(!veil.Toggle())return;
+        if(!veil.Toggle()){Say("Mana insuffisante.");return;}
+        Save(showNotice:false);
         if(!veil.Active&&pending!=null&&pickups.ContainsKey(pending.Id)){route.Clear();pending=null;}
     }
     void LayoutVeil()

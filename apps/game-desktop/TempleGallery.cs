@@ -16,7 +16,7 @@ public partial class TempleGallery : Node2D
     Vector2 extent,viewport,foot,entrance,west,junction,stairs,archWest,archEast,archCenter,returnPoint;
     enum RouteEnd { None, Return, Stair, Painting }
     RouteEnd pending;
-    bool connected,transitioning,paused;
+    bool connected,transitioning,paused,checkingGeometry;
     int campArrival=2;
     string speaker="",sentence="";
     float letterTime;
@@ -86,7 +86,7 @@ public partial class TempleGallery : Node2D
             BuildUi();BuildGalleryEffects();Layout(0,0);
             if(connected)SaveCheckpoint();
             var args=OS.GetCmdlineUserArgs();
-            if(args.Contains("--desktop-flow-smoke")&&NativePrologueTravel.Stage(GetTree()) is "gallery-after-temple" or "gallery-after-title")
+            if(args.Contains("--desktop-flow-smoke")&&NativePrologueTravel.Stage(GetTree()) is "gallery-after-temple" or "gallery-after-title" or "gallery-after-lentilles")
             {
                 CallDeferred(nameof(VerifyGalleryFlow));return;
             }
@@ -128,13 +128,14 @@ public partial class TempleGallery : Node2D
             if(notebook.IsOpen||dialog.Visible||transitioning)return;
             NativeUi.DrawExplorationTitle(hud,"Galerie du temple");
             NativeUi.DrawExplorationObjective(hud,NativeProfile.TempleDepthObjective);
+            if(galleryVeil.Active)NativeUi.DrawVeilMana(hud);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>notebook.OpenArts());
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenPause);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),SaveCheckpoint,
-            ()=>galleryVeil.Unlocked,()=>galleryVeil.Toggle(),()=>galleryVeil.Active);
+            ()=>galleryVeil.Unlocked,()=>{galleryVeil.Toggle();SaveCheckpoint();},()=>galleryVeil.Active);
         hud.AddChild(notebook);artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
         returnBubble=NativeUi.ExplorationButton("E · Vestibule du temple",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(returnPoint,RouteEnd.Return),17);
@@ -149,7 +150,13 @@ public partial class TempleGallery : Node2D
     }
 
     void OpenPause()=>Present("Menu du prologue","Quitter le prologue ramène au menu. La progression du Temple est enregistrée.",true);
-    void StairBoundary()=>Present("Escalier descendant","La descente vers le niveau inférieur n’est pas encore accessible.",false);
+    void StairBoundary()
+    {
+        if(!connected||checkingGeometry){Present("Escalier descendant","La descente vers le niveau inférieur n’est pas encore accessible.",false);return;}
+        if(transitioning||foot.DistanceTo(stairs)>22)return;
+        transitioning=true;Stop();CallDeferred(nameof(PassToLentilles));
+    }
+    void PassToLentilles()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("lentilles",NativePrologueTravel.LentillesEntrance,4,campArrival));
     void Present(string title,string text,bool pause)
     {
         Stop();paused=pause;speaker=title;sentence=text;letterTime=0;
@@ -272,6 +279,7 @@ public partial class TempleGallery : Node2D
     {
         if(transitioning)return;
         elapsed+=dt;letterTime+=dt;
+        if(galleryVeil.Active&&!notebook.IsOpen&&!dialog.Visible&&galleryVeil.Advance(dt))SaveCheckpoint();
         var old=foot;
         if(!notebook.IsOpen&&!dialog.Visible)
         {
@@ -297,6 +305,7 @@ public partial class TempleGallery : Node2D
             }
             if(!transitioning&&!dialog.Visible&&old.DistanceTo(returnPoint)>=22&&foot.DistanceTo(returnPoint)<22)
                 ReturnToAtrium();
+            if(connected&&!checkingGeometry&&!transitioning&&!dialog.Visible&&old.DistanceTo(stairs)>=22&&foot.DistanceTo(stairs)<22)StairBoundary();
         }
         var change=foot-old;float travelled=change.Length();
         if(travelled>.01f)
@@ -341,7 +350,7 @@ public partial class TempleGallery : Node2D
         void Require(bool good,string fact){if(!good)throw new InvalidOperationException(fact);}
         PrologueVisualChecks.VerifyLive(this,"gallery",hero);
         Require(scenery.LayerCount==16,"seize groupes de rendu réellement présents");
-        Require(entrance==NativePrologueTravel.GalleryEntrance&&Grid.Can(returnPoint)&&Grid.Can(entrance)&&Grid.Can(west)&&Grid.Can(junction)&&Grid.Can(stairs),"points de passage au sol");
+        Require(entrance==NativePrologueTravel.GalleryEntrance&&Grid.Can(returnPoint)&&Grid.Can(entrance)&&Grid.Can(west)&&Grid.Can(junction)&&Grid.Can(stairs)&&Grid.Can(NativePrologueTravel.GalleryLensReturn)&&Grid.Path(stairs,NativePrologueTravel.GalleryLensReturn).Length>0,"points de passage au sol");
         Require(Grid.Can(archWest)&&Grid.Can(archEast)&&Grid.Can(archCenter)&&wallProof.All(p=>!Grid.Can(p)),
             "mur infranchissable, seuil traversable");
         var crossing=Grid.Path(archEast,archWest);
@@ -375,7 +384,7 @@ public partial class TempleGallery : Node2D
         GD.Print("TEMPLE_GALLERY_ARCH_OK : mur solide et unique arcade franchissable.");
         GD.Print("TEMPLE_GALLERY_ARCH_DEPTH_OK : trois plans, devant le jambage éloigné et derrière le proche.");
         Require(!Grid.Can(new Vector2(extent.X*.08f,extent.Y*.94f))&&!Grid.Can(new Vector2(extent.X*.92f,extent.Y*.88f)),"zone hors architecture infranchissable");
-        var scene=GetTree().CurrentScene;
+        var scene=GetTree().CurrentScene;checkingGeometry=true;
         foreach(var destination in new[]{west,junction,stairs,entrance})
         {
             Require(Grid.Path(foot,destination).Length>0,"liaison réellement praticable "+destination);
@@ -393,6 +402,7 @@ public partial class TempleGallery : Node2D
                 Require(!dialog.Visible&&GetTree().CurrentScene==scene,"la frontière ne bloque pas l’exploration");
             }
         }
+        checkingGeometry=false;
         // An optional painting must be reached through the actual walkable room.
         var observationPoint=new Vector2(880,608);
         var bagBefore=JsonSerializer.Serialize(NativeProfile.Inventory.Export());

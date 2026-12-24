@@ -23,9 +23,18 @@ public partial class TempleGallery
                 Require(foot.DistanceTo(west)<20&&!transitioning,"accès à l’annexe sans changement de carte");
                 // Real book, objective and shared menu all retain their context.
                 notebook.VerifyDiscoveries(true,true);notebook.VerifyCompanionNotes(true);
-                // Simulate the future story unlock only in this test, then
-                // show that the learned ability works even without a target.
-                NativeProfile.Inventory.IntroduceArtsFromStory();
+                NativePrologueTravel.SetStage(GetTree(),"lentilles-after-gallery");
+                Go(stairs,RouteEnd.Stair);
+                for(int i=0;i<1800&&!transitioning;i++)Tick(.05f,false);
+                Require(transitioning,"descente par le véritable escalier");
+                return;
+            }
+            if(stage=="gallery-after-lentilles")
+            {
+                Require(foot==NativePrologueTravel.GalleryLensReturn&&galleryVeil.Unlocked&&NativeProfile.Inventory.Collected(NativePrologueInventory.LensRedSite),
+                    "retour au pied de l’escalier, Arts et pierre conservés");
+                Go(west);for(int i=0;i<1800&&path.Count>0;i++)Tick(.05f,false);
+                Require(foot.DistanceTo(west)<20,"retour à l’annexe ouest");
                 Layout(0,0);notebook.VerifyVeilCommand();Layout(0,0);
                 Require(galleryVeil.Active&&veilGround.Visible&&veilTint.Visible&&blessingAura.Visible,"Voile local et aura visibles après déverrouillage");
                 notebook.VerifyVeilCommand();Layout(0,0);

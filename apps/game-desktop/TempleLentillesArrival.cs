@@ -3,8 +3,7 @@ using System.Text.Json;
 
 public partial class TempleLentilles
 {
-    // One staged visit only. The narrative, persistence and Art introduction
-    // are intentionally deferred; the preview holds on the group at the lens.
+    // The camera and staged arrival are shared with the authored lesson.
     readonly List<Sprite2D> arrivalActors=[];
     Vector2[] arrivalStart=[],arrivalMarks=[],stagedFeet=[];
     int[] stageRows=[];
@@ -69,7 +68,8 @@ public partial class TempleLentilles
             if(stagePaths.All(p=>p.Count==0)){arrivalReady=true;arrivalReadyClock=0;}
         }
         else if(arrivalReady){arrivalReadyClock+=dt;Array.Fill(stageMoved,0);}
-        LayoutArrival(dt);
+        TickStory(dt);if(!arrivalActive)return;
+        LayoutArrival(dt);if(storyMode)RenderLessonEffects();
         if(arrivalReady&&arrivalReadyClock>.9f&&arrivalCapturePath!=null&&!arrivalCaptureSent)
         {arrivalCaptureSent=true;CallDeferred(nameof(ExportCapture),arrivalCapturePath);}
     }
@@ -116,9 +116,10 @@ public partial class TempleLentilles
             else companions.Add((at,size/128));
         }
         lights.UpdateCompanions(world,companions);
+        NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
         scenery.Update(foot,dt,zoom-1,stageFlips[0],stagedBodies:bodies,cameraFocus:focus);
         if(arrivalFade!=null)arrivalFade.Modulate=new Color(1,1,1,1-Mathf.SmoothStep(0,reduced?.70f:.55f,arrivalClock));
-        notebookButton.Hide();artsButton.Hide();menuButton.Hide();hud.QueueRedraw();
+        notebookButton.Hide();artsButton.Hide();menuButton.Hide();returnBubble.Hide();hud.QueueRedraw();
     }
     void FinishArrivalPreview()
     {

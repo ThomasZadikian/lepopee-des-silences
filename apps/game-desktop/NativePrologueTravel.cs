@@ -6,13 +6,15 @@ internal static class NativePrologueTravel
 {
     internal static readonly Vector2 CampWest=new(208,864), CampTemple=new(1400,240),
         ClearingEast=new(1552,336), TempleEntrance=new(1200,1232),
-        TempleGalleryReturn=new(1440,544), GalleryEntrance=new(1360,1264);
+        TempleGalleryReturn=new(1440,544), GalleryEntrance=new(1360,1264),
+        GalleryLensReturn=new(1968,552), LentillesEntrance=new(2208,464);
 
     internal static string ScenePath(string? scene)=>scene switch
     {
         "clearing"=>NativeProfile.ClearingScene,
         "temple"=>NativeProfile.TempleScene,
         "gallery"=>NativeProfile.GalleryScene,
+        "lentilles"=>NativeProfile.LentillesScene,
         _=>NativeProfile.CampScene
     };
 
@@ -21,7 +23,7 @@ internal static class NativePrologueTravel
         var bag=NativeProfile.Inventory.Export();
         return new(NativePrologueSave.Version,scene,NativeProfile.Name,position.X,position.Y,false,phase,
             Observed:scene=="temple"&&bag.PriestessInscriptionRead,Open:scene=="temple",
-            CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:scene=="gallery"?NativePrologueSave.GalleryLayout:0);
+            CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:scene=="gallery"?NativePrologueSave.GalleryLayout:scene=="lentilles"?NativePrologueSave.LentillesLayout:0);
     }
 
     internal static void Pass(SceneTree tree,NativePrologueSave.Snapshot destination)
@@ -43,9 +45,7 @@ internal static class NativePrologueTravel
     internal static void SetStage(SceneTree tree,string stage)=>tree.Root.SetMeta(StageKey,stage);
     internal static void BeginProof(SceneTree tree)
     {
-        // Fixture only: simulate the future authored introduction, then prove
-        // this learned capability survives returning to an earlier scene.
-        NativeProfile.Inventory.IntroduceArtsFromStory();
+        if(!NativeProfile.ArtsIntroduced)throw new InvalidOperationException("La leçon des Arts n’a pas été réellement suivie.");
         tree.Root.SetMeta(BagKey,System.Text.Json.JsonSerializer.Serialize(NativeProfile.Inventory.Export()));
         SetStage(tree,"camp-after-temple");
     }

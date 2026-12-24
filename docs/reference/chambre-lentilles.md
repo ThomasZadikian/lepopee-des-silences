@@ -1,12 +1,12 @@
-# Chambre des lentilles voilées — première proposition jouable
+# Chambre des lentilles voilées — introduction des Arts
 
-**Statut :** concept C approuvé par Thomas ; aperçu Godot isolé à valider avant raccordement au scénario. Cette salle souterraine précède la chambre de la folie et sera le lieu d'introduction des Arts. Le récit, les interactions et le futur accès à la chambre suivante ne sont pas définis par ce prototype.
+**Statut :** concept C approuvé par Thomas ; raccordement et leçon des Arts implémentés. Cette salle souterraine précède la chambre de la folie. Le passage suivant, les autres énigmes et les effets des Arts en combat restent à définir.
 
 ## Décor et profondeur
 
 - Aquarelle Gothique des Veilles, même échelle logique que la galerie : 2 400 × 1 350, vue intégrale en perspective fixe, seize groupes de décor de `TempleAtriumScenery`.
 - Une planche d'architecture en pénombre neutre **sans source lumineuse peinte**, pavés et seuils ; synthèse des piliers et rambardes en masques UV issus de cette même planche. Les accessoires, dont les cinq projecteurs, sont des sprites séparés ancrés à leur pied. Empreintes de mur et d'objets indépendantes du rendu.
-- Les escaliers à gauche et le seuil haut droit sont traversables dans cette carte ; ils ne changent pas encore de scène. Le Porteur emploie son atlas d'exploration commun. Le menu Arts reste inaccessible, même dans le Carnet de l'aperçu.
+- Le seuil haut droit raccorde la galerie dans les deux sens. Le seuil sud-ouest reste en attente de la chambre de la folie. Le Porteur emploie son atlas d'exploration commun. Les Arts sont verrouillés avant la fin de la leçon réelle.
 
 ## Éclairage réutilisable
 
@@ -19,13 +19,19 @@ Vérification graphique à 1 280 × 720, mouvement réduit : le déplacement du 
 - `-- --lentilles` : depuis le titre, carte exploratoire isolée, commandes du jeu et Carnet, retour au titre sans sauvegarde.
 - `-- --lentilles-preview` : marche réelle à travers le rayon puis retour hors du rayon.
 - `-- --lentilles-smoke` : entrée et seuil accessibles, 16 groupes et 5 lumières, position bloquante, parcours hors du rayon, Arts verrouillés. Contrôle en mouvement réduit également.
-- La publication et le raccordement à la galerie doivent suivre la validation du rendu. Conserver la progression de scénario existante et son retour possible.
+- Le raccordement à la galerie est implémenté et couvert par le parcours réel du prologue ; le rendu attend la publication.
 
 ## Correction de profondeur du 24 décembre
 La lumière d'un projecteur ne considère le Porteur comme obstacle qu'en fonction de son appui dans le cône au sol, en plus de la silhouette projetée. Chaque source a son bit d'ombre mobile distinct ; les ombres statiques sont conservées. La lanterne mobile est un sixième petit PointLight2D, indépendant des projecteurs et du Voile. Comparaison réelle à l'appui (1904, 528), derrière le quatrième projecteur : la luminance de son îlot éclairé reste à 135,43/255 avant et pendant le passage. Le rayon nacre traversé à l'avant reste interrompu (123,27→30,46).
 
-## Mise en scène d'arrivée (préparation, non raccordée)
-- L'arrivée se fait par l'escalier **nord-est**. L'escalier sud-ouest est le futur seuil suivant. Les deux appuis restent praticables, sans liaison au scénario pour le moment.
+## Mise en scène d'arrivée et aperçu isolé
+- L'arrivée se fait par l'escalier **nord-est**. L'escalier sud-ouest est le futur seuil suivant. Les deux appuis restent praticables ; seul le nord est raccordé au scénario.
 - Les cinq socles reçoivent le sceau stellaire peint déjà validé pour le combat, projeté au sol et en retrait des obstacles, respiration et apparition déphasées, sans effet fonctionnel. En mouvement réduit, sceau fixe.
 - L'aperçu `-- --lentilles-arrival-preview` utilise le moteur en direct : fondu, panoramique du nord-est vers l'ouest, retour à la vue entière, déplacements décalés des quatre héros sur le véritable masque, placement en cercle autour du projecteur le plus proche de l'entrée ; caméra resserrée et attente. Commandes bloquées durant la mise en scène. Les compagnons projettent eux aussi des ombres locales selon leur profondeur. Aucun dialogue ou déblocage inventé ; Entrée termine l'aperçu après l'arrivée en restituant le Porteur seul, sans sauvegarde.
 - Contrôle LENTILLES_ARRIVAL_SEALS_OK : quatre appuis distincts, trajets réels, profondeur, présentation et contrôles, sceaux, aucun changement de progression.
+
+## Leçon des Arts
+La séquence normale commence une seule fois après la descente depuis la galerie. Le dialogue paginé est lu dans le cadre commun, en utilisant les portraits et les charsets existants ; le joueur garde le contrôle de son rythme de lecture, mais pas de la marche pendant les démonstrations. Les Arts restent verrouillés jusqu’à la fin. Les quatre démonstrations sont scénarisées et gratuites (aucune consommation imposée), la pierre rouge est une vraie instance unique et le déplacement du bloc est restauré après reprise. Le coût des usages volontaires est de 5 PM/s pour le Voile, 10 PM pour Érudition et Télékinésie, 7 PM pour Apaisement (10 PV ciblés). Les ressources individuelles sont sauvegardées dans le même inventaire du prologue. Aucun Art de combat ni récupération de Mana n’est ajouté.
+- `-- --lentilles-story-preview` : aperçu de la leçon en direct, sans écriture de sauvegarde.
+- `-- --lentilles-story-capture <chemin> dialogue|veil|move|heal` : captures de la scène réelle.
+- `LENTILLES_ARTS_LESSON_OK`, `EXPLORATION_ART_MANA_OK` et `LENTILLES_BACKTRACK_OK` vérifient le dialogue, le déblocage, le coût, le soin, l’objet unique et le passage réel.

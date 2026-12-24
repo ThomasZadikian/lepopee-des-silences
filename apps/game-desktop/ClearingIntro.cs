@@ -317,7 +317,7 @@ public partial class ClearingIntro : Node2D
 
     void Layout(float delta=0)
     {
-        FrameShot(delta);
+        FrameShot(delta);LayoutFreeVeil();
         float close=Mathf.Clamp((zoom-1)/.48f,0,1);
         // Pivot at ground level, once, before the animal steps out.
         float sway = !reducedMotion && beat==Beat.Listening

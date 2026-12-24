@@ -20,6 +20,35 @@ public partial class ClearingIntro
     bool afterCombat;
     int returnCampPhase,returnCampArrival;
     ExplorerNotebook? freeNotebook;
+    readonly ExplorationVeil freeVeil=new(()=>NativeProfile.ArtsIntroduced);
+    Sprite2D? freeVeilGround;
+    ColorRect? freeVeilTint;
+    ShaderMaterial? freeVeilGroundShader,freeVeilTintShader;
+    bool FreeVeilVisible=>beat==Beat.FreeWalk&&freeVeil.Active&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true;
+    void BuildFreeVeil()
+    {
+        var image=Image.CreateEmpty(2,2,false,Image.Format.Rgba8);image.Fill(Colors.White);
+        freeVeilGroundShader=ExplorationVeilMaterials.Ground();
+        freeVeilGround=new Sprite2D{Texture=ImageTexture.CreateFromImage(image),Centered=false,Scale=ExplorationVeil.GroundRadius*1.12f,
+            ZIndex=-900,Material=freeVeilGroundShader,Visible=false};
+        world.AddChild(freeVeilGround);
+        var layer=new CanvasLayer{Layer=0};AddChild(layer);
+        freeVeilTintShader=ExplorationVeilMaterials.Overlay();
+        freeVeilTint=new ColorRect{Material=freeVeilTintShader,MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false};
+        layer.AddChild(freeVeilTint);freeVeilTint.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+    }
+    void LayoutFreeVeil()
+    {
+        if(freeVeilGround==null||freeVeilTint==null)return;
+        freeVeilGround.Visible=freeVeilTint.Visible=FreeVeilVisible;
+        if(!FreeVeilVisible)return;
+        freeVeilGround.Position=heroFoot-ExplorationVeil.GroundRadius*1.12f;
+        freeVeilGroundShader!.SetShaderParameter("pulse",.79f);
+        freeVeilTintShader!.SetShaderParameter("foot",world.GetGlobalTransformWithCanvas()*heroFoot/mapSize);
+        freeVeilTintShader.SetShaderParameter("radius",ExplorationVeil.GroundRadius*world.Scale/mapSize);
+        freeVeilTintShader.SetShaderParameter("revealed",Enumerable.Repeat(new Vector2(-10,-10),5).ToArray());
+        freeVeilTintShader.SetShaderParameter("pulse",.65f);
+    }
     Button? freeNotebookButton,freeArtsButton,freeMenuButton;
     NativeConversationOverlay? freePause;
 
@@ -78,7 +107,9 @@ public partial class ClearingIntro
         freeNotebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         freeNotebookButton.TooltipText="Ouvrir le Carnet des explorateurs (C)";
         freeNotebookButton.Hide();ui.AddChild(freeNotebookButton);
-        freeNotebook=new ExplorerNotebook(freeNotebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,returnCampPhase),SaveFree);
+        freeNotebook=new ExplorerNotebook(freeNotebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,returnCampPhase),SaveFree,
+            ()=>freeVeil.Unlocked,()=>{freeVeil.Toggle();SaveFree();},()=>freeVeil.Active);
+        BuildFreeVeil();
         ui.AddChild(freeNotebook);
         freeArtsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,freeNotebook.OpenArts);
         freeArtsButton.Disabled=!NativeProfile.ArtsIntroduced;freeArtsButton.TooltipText=NativeProfile.ArtsLockedReason;
@@ -146,6 +177,7 @@ public partial class ClearingIntro
                 if(elapsed>=2.88f)Enter(Beat.CampLine);
                 break;
             case Beat.FreeWalk:
+                if(FreeVeilVisible&&freeVeil.Advance(dt))SaveFree();
                 if(freeNotebook?.IsOpen==true||freePause?.Visible==true)break;
                 if(auto && elapsed>1 && freeRoute.Count==0)GoFree(CampExitPoint);
                 Vector2 dir=new((Input.IsPhysicalKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.Left)?1:0),
@@ -240,6 +272,7 @@ public partial class ClearingIntro
         if(freePause?.Visible==true)return;
         NativeUi.DrawExplorationTitle(canvas,"La Clairière");
         NativeUi.DrawExplorationObjective(canvas,FreeObjective);
+        if(FreeVeilVisible)NativeUi.DrawVeilMana(canvas);
         if(ExitBubbleVisible)NativeUi.DrawBubble(canvas,ExitBubbleRect.Position,ExitBubbleRect.Size.X,"Camp des fouilles  ›");
     }
 
@@ -278,6 +311,14 @@ public partial class ClearingIntro
                 return;
             }
             GD.Print("CLEARING_RELAUNCH_OK : Reprendre au titre ouvre la clairière revisitée sans loup, zoom ni tutoriel.");
+            if(!NativeProfile.ArtsIntroduced||freeNotebook==null)throw new InvalidOperationException("Arts après le retour à la clairière.");
+            int manaBefore=NativeProfile.Inventory.Mana;
+            freeNotebook.VerifyVeilCommand();LayoutFreeVeil();
+            if(!FreeVeilVisible||freeVeilGround?.Visible!=true||freeVeilTint?.Visible!=true||
+                NativeProfile.Inventory.Mana!=manaBefore-1)throw new InvalidOperationException("Voile local et PM de la clairière revisitée.");
+            freeNotebook.VerifyVeilCommand();LayoutFreeVeil();
+            if(FreeVeilVisible)throw new InvalidOperationException("Le Voile doit pouvoir s'arrêter.");
+            NativePrologueTravel.UpdateProofBag(GetTree());
             GoFree(CampExitPoint);
             for(int i=0;i<160&&beat==Beat.FreeWalk;i++)WalkFree(.05f,Vector2.Zero);
             if(beat!=Beat.ExitFade||!CampExit.HasPoint(heroFoot))throw new Exception("Sortie de la clairière revisitée inaccessible.");

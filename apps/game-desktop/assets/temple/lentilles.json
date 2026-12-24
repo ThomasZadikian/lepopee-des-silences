@@ -993,5 +993,93 @@
       ]
     ],
     "projector": "projecteur-4"
-  }
+  },
+  "artsDialogue": [
+    [
+      "porteur",
+      "Voilà qui est curieux… Ce sont des Arts qui maintiennent ces éclairages ? Je n’avais encore jamais vu un Art fonctionner sans son utilisateur."
+    ],
+    [
+      "thomas",
+      "C’est une découverte récente du Conseil. Chaque utilisation d’un Art entraîne une perte d’énergie. Jusqu’à présent, nous considérions cette énergie comme perdue."
+    ],
+    [
+      "porteur",
+      "Et elle ne l’est pas ?"
+    ],
+    [
+      "thomas",
+      "Elle se dissipe dans l’air. En modifiant légèrement certains sceaux, nous sommes parvenus à capter cette énergie et à entretenir un Art de manière autonome."
+    ],
+    [
+      "thomas",
+      "Cela ne fonctionne toutefois qu’avec des Arts peu gourmands en énergie."
+    ],
+    [
+      "mina",
+      "Bravo, grand frère !"
+    ],
+    [
+      "narration",
+      "Mina applaudit brièvement, puis s’approche du sceau.",
+      "approach"
+    ],
+    [
+      "mina",
+      "Mais regarde… Le treizième trait. Si tu modifiais son orientation, il devrait pouvoir absorber les particules d’Éther présentes dans l’air. Vous pourriez ainsi obtenir bien davantage de puissance."
+    ],
+    [
+      "thomas",
+      "J’ai déjà essayé. Cela ne fonctionne pas, Mina. Mais ce résultat ne suffit pas à réfuter ma théorie sur l’Éther."
+    ],
+    [
+      "mina",
+      "Dommage…"
+    ],
+    [
+      "mane",
+      "Je crains de ne rien comprendre à votre conversation. En revanche, puisque nous allons explorer ces ruines ensemble, il serait peut-être judicieux de connaître les Arts dont chacun dispose."
+    ],
+    [
+      "porteur",
+      "Vous avez raison. Commençons par le mien. Ma lanterne me permet de révéler ce qui échappe à nos yeux. Son nom est À travers le voile.",
+      "veil"
+    ],
+    [
+      "porteur",
+      "Tiens, une pierre gravée rouge !"
+    ],
+    [
+      "thomas",
+      "Le mien se nomme Érudition. Il me permet de comprendre des inscriptions dont nous avons oublié le sens. Regardez cette stèle.",
+      "read"
+    ],
+    [
+      "thomas",
+      "Cette inscription indique comment orienter les lentilles : « Maintenez le sceau dans l’axe de la lentille. »",
+      "read-return"
+    ],
+    [
+      "mina",
+      "Moi, je préfère laisser mon amie s’occuper des choses trop lourdes ! J’appelle mon Art Télékinésie.",
+      "move"
+    ],
+    [
+      "mane",
+      "Je maîtrise Apaisement. Il me permet de calmer une créature ou une personne agitée, mais aussi de soigner de légères blessures.",
+      "heal"
+    ],
+    [
+      "porteur",
+      "Très bien. Nous savons désormais sur qui compter dans ces ruines."
+    ],
+    [
+      "",
+      "Vous pouvez désormais utiliser les Arts de vos compagnons. Ils consomment la Mana de leur utilisateur. À travers le voile coûte 5 PM par seconde ; pensez à le désactiver lorsque vous n’en avez plus besoin."
+    ],
+    [
+      "",
+      "Érudition et Télékinésie coûtent 10 PM par utilisation. Apaisement coûte 7 PM et soigne 10 PV à un allié choisi. Les Arts restent distincts des Talents."
+    ]
+  ]
 }

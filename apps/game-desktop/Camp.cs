@@ -195,15 +195,17 @@ public partial class Camp : Node2D
                 throw new Exception("Retour au Camp : position, caméra ou progression altérée.");
             if(!veil.Unlocked||veil.Active||!NativeProfile.ArtsIntroduced)
                 throw new Exception("Le retour doit conserver les Arts appris, mais pas leur activation locale.");
+            int manaBefore=NativeProfile.Inventory.Mana;
             notebook.VerifyVeilCommand();Layout();
+            if(NativeProfile.Inventory.Mana!=manaBefore-1)throw new Exception("Le Voile doit engager le premier PM au retour dans le Camp.");
             if(!veil.Active||pickups.Values.Any(p=>p.Sprite.Visible))throw new Exception("Le Voile doit être réutilisable sans recréer les trouvailles.");
             notebook.VerifyVeilCommand();Layout();
             if(fromTemple)
             {
                 if(!NativeProfile.Inventory.HasAlexPencil)throw new Exception("Le crayon caché doit revenir au Camp.");
                 VerifyAlexPencilReturn();
-                NativePrologueTravel.UpdateProofBag(GetTree());
             }
+            NativePrologueTravel.UpdateProofBag(GetTree());
             var target=sites[fromTemple?"clearing-return":"ruin"];
             Go(target.Stand,target);
             for(int i=0;i<1200&&dialog=="";i++)_Process(.05);
@@ -435,6 +437,7 @@ public partial class Camp : Node2D
         float dt=(float)Math.Min(delta,.05);elapsed+=dt;pageTime+=dt;noticeTime-=dt;
         if(zoomSince>=0){var u=Mathf.Clamp((elapsed-zoomSince)/.32f,0,1);zoom=Mathf.Lerp(zoomFrom,follow?FollowZoom:1,u*u*(3-2*u));if(u>=1)zoomSince=-1;}
         airDelta=dt;
+        if(VeilVisible&&veil.Advance(dt)){Say("À travers le voile : Mana épuisée.");Save(showNotice:false);}
         if(demo && !arrivalInputLocked)
         {
             if(ArrivalDialog && pageTime>pages[page].Text.Length/34f+2)Advance();
@@ -652,6 +655,7 @@ public partial class Camp : Node2D
             if(!c.ConversationActive){
             NativeUi.DrawExplorationTitle(this,"Camp des fouilles");
             NativeUi.DrawExplorationObjective(this,c.ObjectiveText,c.ObjectiveHighlight?c.TutorialPulse:null);
+            if(c.VeilVisible)NativeUi.DrawVeilMana(this);
             if(c.dialog==""){
                 var nearby=c.Nearby();
                 var n=c.InteractiveAt(c.world.GetLocalMousePosition())??nearby;
