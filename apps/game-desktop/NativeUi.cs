@@ -101,9 +101,13 @@ internal static class NativeUi
 
     // The Camp's validated painted conversation is the sole dialogue style.
     internal static readonly Rect2 ConversationFrame=new(355,677,962,153);
-    internal const float DialogueWidth=720;
+    internal const float DialogueWidth=720, DialogueInset=46, DialoguePortraitInset=105;
     internal const int DialogueLines=3, DialogueFontSize=20, CharacterRate=47, CinematicCharacterRate=29;
-    internal static Rect2 ConversationChoices(Rect2 frame)=>new(frame.Position+new Vector2(24,118),new Vector2(frame.Size.X-48,32));
+    internal const float DialogueTitleBaseline=41,DialogueBodyBaseline=72,DialogueLineHeight=22;
+    internal const int DialogueTitleSize=31;
+    internal static Rect2 ConversationChoices(Rect2 frame)=>new(frame.Position+new Vector2(DialogueInset,122),new Vector2(frame.Size.X-2*DialogueInset,25));
+    internal static Vector2 ConversationTextOrigin(Rect2 frame,bool portrait)
+        =>frame.Position+new Vector2(DialogueInset+(portrait?DialoguePortraitInset:0),0);
     internal static int VisibleCharacters(string text,float seconds,int rate=CharacterRate)
         =>Math.Clamp((int)(seconds*rate),0,text.Length);
     internal static IEnumerable<string> Paginate(string text)
@@ -135,14 +139,25 @@ internal static class NativeUi
             VisibleCharacters("Essai",0)!=0||VisibleCharacters("Essai",100)!=5||
             ConversationFrame!=new Rect2(355,677,962,153)||ConversationChoices(ConversationFrame).End.Y>ConversationFrame.End.Y)
             throw new InvalidOperationException("La convention de dialogue commune a régressé.");
-        GD.Print("NATIVE_DIALOGUE_LAYOUT_OK : cadre Camp, trois lignes, pagination, choix et écriture progressive.");
+        var frame=ConversationFrame;
+        var choices=ConversationChoices(frame);
+        var title=Veilles.Title;
+        var body=ThemeDB.FallbackFont;
+        var left=ConversationTextOrigin(frame,true);
+        // Keep all three lines, even with a portrait and visible choices.
+        if(ConversationTextOrigin(frame,false).X-frame.Position.X<40||left.X+DialogueWidth>frame.End.X-DialogueInset||
+            DialogueTitleBaseline-title.GetAscent(DialogueTitleSize)<12||
+            DialogueBodyBaseline-body.GetAscent(DialogueFontSize)<DialogueTitleBaseline+title.GetDescent(DialogueTitleSize)||
+            DialogueBodyBaseline+(DialogueLines-1)*DialogueLineHeight+body.GetDescent(DialogueFontSize)>choices.Position.Y-frame.Position.Y||
+            frame.End.Y-choices.End.Y<6||choices.Position.X-frame.Position.X<40)
+            throw new InvalidOperationException($"Marges du cadre invalides : titre {title.GetAscent(DialogueTitleSize)}/{title.GetDescent(DialogueTitleSize)}, texte {body.GetAscent(DialogueFontSize)}/{body.GetDescent(DialogueFontSize)}.");
+        GD.Print("NATIVE_DIALOGUE_LAYOUT_OK : cadre Camp, marges intérieures, trois lignes, pagination, choix et écriture progressive.");
     }
 
     internal static void DrawConversation(CanvasItem canvas,string speaker,
         string visibleText,string action,Texture2D? portrait=null)
     {
         var box=ConversationFrame;
-        float offset=portrait==null?0:105;
         if(portrait!=null)
         {
             float scale=Mathf.Min(285f/portrait.GetWidth(),430f/portrait.GetHeight());
@@ -151,13 +166,13 @@ internal static class NativeUi
         }
         DrawPanel(canvas,box);
         var font=ThemeDB.FallbackFont;
-        var left=box.Position+new Vector2(22+offset,0);
-        canvas.DrawString(Veilles.Title,left+new Vector2(0,37),speaker,HorizontalAlignment.Left,-1,31,Gold);
+        var left=ConversationTextOrigin(box,portrait!=null);
+        canvas.DrawString(Veilles.Title,left+new Vector2(0,DialogueTitleBaseline),speaker,HorizontalAlignment.Left,-1,DialogueTitleSize,Gold);
         int row=0;
         foreach(var line in visibleText.Split('\n').Take(DialogueLines))
-            canvas.DrawString(font,left+new Vector2(0,66+row++*24),line,HorizontalAlignment.Left,-1,DialogueFontSize,Text);
+            canvas.DrawString(font,left+new Vector2(0,DialogueBodyBaseline+row++*DialogueLineHeight),line,HorizontalAlignment.Left,-1,DialogueFontSize,Text);
         var actionWidth=font.GetStringSize(action,HorizontalAlignment.Left,-1,16).X;
-        canvas.DrawString(font,box.Position+new Vector2(box.Size.X-22-actionWidth,box.Size.Y-19),action,
+        canvas.DrawString(font,box.Position+new Vector2(box.Size.X-DialogueInset-actionWidth,box.Size.Y-13),action,
             HorizontalAlignment.Left,-1,16,Gold);
     }
 }

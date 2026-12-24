@@ -24,7 +24,7 @@ internal sealed partial class NativeConversationOverlay : Control
     {
         var font=ThemeDB.FallbackFont;
         float width=Mathf.Max(132,font.GetStringSize(label,HorizontalAlignment.Left,-1,17).X+26);
-        var button=new NativeDialogueButton{Text=label,CustomMinimumSize=new(width,32)};
+        var button=new NativeDialogueButton{Text=label,CustomMinimumSize=new(width,NativeUi.ConversationChoices(Frame).Size.Y)};
         button.Pressed+=choose;Choices.AddChild(button);
         return button;
     }
