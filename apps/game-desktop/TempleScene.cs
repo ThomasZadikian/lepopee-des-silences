@@ -3,7 +3,7 @@ using System.Text.Json;
 
 public partial class TempleScene : Node2D
 {
-    enum Target { None, Inscription, Door, Pause, End }
+    enum Target { None, Inscription, Prayer, Blessing, Door, Pause, End }
     static readonly int[] Rows = [0, 1, 2, 4, 3];
     static readonly string[] HeroKeys = ["porteur", "mina", "thomas", "mane"];
     internal const float HeroCellSize=125f;
@@ -63,7 +63,7 @@ public partial class TempleScene : Node2D
                 ExplorationCharsets.Configure(sprite);
                 _world.AddChild(sprite); _heroes.Add(sprite);
             }
-            BuildUi();
+            BuildUi();BuildPriestess(data);
             var resume = NativeProfile.Resume;
             NativeProfile.Resume = null;
             if (resume is {Scene:"temple"}) Restore(resume);
@@ -77,6 +77,7 @@ public partial class TempleScene : Node2D
                 GetTree().Quit(); return;
             }
             if(args.Contains("--temple-layer-preview"))StartLayerPreview();
+            _priestessPreview=args.Contains("--temple-priestess-preview");
             var capture = Array.IndexOf(args, "--temple-capture");
             if (capture >= 0) CallDeferred(MethodName.ExportCapture, args.ElementAtOrDefault(capture + 1) ?? "user://temple.png");
         }
@@ -133,7 +134,7 @@ public partial class TempleScene : Node2D
         _dialog.MouseFilter = Control.MouseFilterEnum.Stop;
         _speaker = TextAt(_dialog, "", new(24, 13), 27, NativeUi.Gold);
         _line = TextAt(_dialog, "", new(24, 58), 23, NativeUi.Text);
-        _line.Size = new(910, 60); _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _line.Size = new(910, 84); _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _detail = TextAt(_dialog, "", new(24, 102), 20, NativeUi.Gold);
         _answers = new HBoxContainer { Position = new(24, 142), Size = new(914, 44), Alignment = BoxContainer.AlignmentMode.End };
         _answers.AddThemeConstantOverride("separation", 10); _dialog.AddChild(_answers);
@@ -170,14 +171,16 @@ public partial class TempleScene : Node2D
 
     void ShowPanel(Target at)
     {
-        if (_panel == Target.End || _arrived && at != Target.End) return;
+        if (_panel == Target.End || _arrived && at != Target.End || _prayerAnimating&&at!=Target.Blessing) return;
         Stop();
         _panel = at; _dialog.Show(); _letterTime = 0;
-        _speaker.Text = at switch { Target.Inscription => "Stèle gravée", Target.Door => "Porte de pierre", Target.End => "Porte franchie", _ => "Menu du prologue" };
-        if (at == Target.Inscription) _observed=true;
+        _speaker.Text = at switch { Target.Inscription => "Stèle gravée", Target.Prayer => "Statue de la prêtresse", Target.Blessing => "Bénédiction", Target.Door => "Porte de pierre", Target.End => "Porte franchie", _ => "Menu du prologue" };
+        if (at == Target.Inscription){_observed=true;NativeProfile.Inventory.ObservePriestessInscription();}
         _sentence = at switch
         {
-            Target.Inscription => "Sous l’étoile, un croissant est profondément gravé. ☾",
+            Target.Inscription => PriestessInscription,
+            Target.Prayer => CanPray?"Souhaitez-vous vous agenouiller devant la prêtresse ?":"La statue demeure silencieuse.",
+            Target.Blessing => PriestessReward,
             Target.Door => "Le passage est ouvert.",
             Target.End => "Porte franchie. La suite du prologue n’est pas encore accessible.",
             _ => "Quitter le prologue ramène au menu. La progression du Temple est enregistrée.",
@@ -187,8 +190,9 @@ public partial class TempleScene : Node2D
         _line.VisibleCharacters = 0;
         foreach (var b in _choices) { _answers.RemoveChild(b); b.QueueFree(); }
         _choices.Clear();
+        if(at==Target.Prayer&&CanPray)AddAnswer("S’agenouiller",AcceptPriestess);
         if (at == Target.Pause || at == Target.End) AddAnswer("Retour au menu", BackToMenu);
-        if (at != Target.End) AddAnswer(at == Target.Pause ? "Reprendre" : "Fermer", ClosePanel);
+        if (at != Target.End) AddAnswer(at switch{Target.Pause=>"Reprendre",Target.Prayer=>"Repartir",_=>"Fermer"}, ClosePanel);
         _choices.LastOrDefault()?.GrabFocus();
     }
 
@@ -202,7 +206,8 @@ public partial class TempleScene : Node2D
         if (_panel == Target.End) return;
         var previous = _panel;
         _panel = Target.None; _dialog.Hide();
-        if (previous == Target.Inscription) SaveCheckpoint();
+        if(previous==Target.Blessing){_kneeling=false;_prayerAnimating=false;}
+        if (previous is Target.Inscription or Target.Blessing) SaveCheckpoint();
     }
 
     void BackToMenu()
@@ -215,11 +220,11 @@ public partial class TempleScene : Node2D
 
     void Stop() { _path.Clear(); _pending = Target.None; }
 
-    void Approach(Target target) => WalkTo(target == Target.Inscription ? _inscription : _exit, target);
+    void Approach(Target target)=>WalkTo(target switch{Target.Inscription=>_inscription,Target.Prayer=>_priestessStand,_=>_exit},target);
 
     void WalkTo(Vector2 goal, Target onArrival = Target.None)
     {
-        if (_panel != Target.None || _arrived || !Grid.Can(goal)) return;
+        if (_panel != Target.None || _arrived || _prayerAnimating || !Grid.Can(goal)) return;
         var path = Grid.Path(_player, goal);
         if (path.Length == 0 && _player.DistanceTo(goal) > 10) return;
         Stop();
@@ -232,6 +237,7 @@ public partial class TempleScene : Node2D
     {
         var target = _pending; _pending = Target.None;
         if (target == Target.Inscription) ShowPanel(Target.Inscription);
+        if(target==Target.Prayer){_row=3;_flip=false;ShowPanel(Target.Prayer);}
         if(target==Target.Door)CrossThreshold();
     }
 
@@ -243,7 +249,7 @@ public partial class TempleScene : Node2D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if(_preview!=null)return;
+        if(_preview!=null||_priestessPreview||_prayerAnimating)return;
         if (_panel == Target.None && _notebook.HandleHotkey(e)) return;
         if (_notebook.IsOpen) return;
         if (e is InputEventKey k && k.Pressed && !k.Echo)
@@ -260,6 +266,7 @@ public partial class TempleScene : Node2D
                 case Key.V: ToggleFollow(); break;
                 case Key.E:
                     if (_player.DistanceTo(_inscription) < 64) Approach(Target.Inscription);
+                    else if(_player.DistanceTo(_priestessStand)<72)Approach(Target.Prayer);
                     else if (_player.DistanceTo(_threshold) < 72) Approach(Target.Door);
                     break;
                 case Key.F5: SaveCheckpoint(); break;
@@ -271,6 +278,7 @@ public partial class TempleScene : Node2D
             if(_artsButton.GetGlobalRect().HasPoint(((InputEventMouseButton)e).Position))return;
             var p = _world.GetLocalMousePosition();
             if (_slateHit.HasPoint(p)) Approach(Target.Inscription);
+            else if(_priestessHit.HasPoint(p))Approach(Target.Prayer);
             else if (_doorHit.HasPoint(p)) Approach(Target.Door);
             else WalkTo(p);
         }
@@ -281,6 +289,7 @@ public partial class TempleScene : Node2D
         if (_world == null) return;
         var dt=(float)Math.Min(delta,.08);
         if(_preview!=null){TickLayerPreview(dt);return;}
+        if(_priestessPreview){TickPriestessPreview(dt);return;}
         Tick(dt,controls:true);
     }
 
@@ -289,8 +298,9 @@ public partial class TempleScene : Node2D
         _elapsed += dt;
         _letterTime += dt;
         _airDelta=dt;
+        TickPriestess(dt);
         var old = _player;
-        if (_panel == Target.None && !_arrived && !_notebook.IsOpen)
+        if (_panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating)
         {
             var keys = controls ? new Vector2(
                 (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) || Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left) ? 1 : 0),
@@ -342,7 +352,7 @@ public partial class TempleScene : Node2D
             Mathf.Clamp(_extent.X * .5f - _player.X * _zoom, _extent.X * (1 - _zoom), 0),
             Mathf.Clamp(_extent.Y * .5f - _player.Y * _zoom, _extent.Y * (1 - _zoom), 0)) * fit;
         var blend = Mathf.Clamp((_zoom - 1) / (FollowScale - 1), 0, 1);
-        _scenery.Update(_player,_airDelta,blend,_flip);
+        _scenery.Update(_player,_airDelta,blend,_flip,ShrineRadiance);
         foreach (var (fighter, i) in _heroes.Select((sprite, index) => (sprite, index)))
         {
             fighter.Visible = i == 0;
@@ -356,13 +366,16 @@ public partial class TempleScene : Node2D
             _characterLight.Apply(fighter,p/_extent,i==0?.45f:.35f*Mathf.Max(0,1-p.DistanceTo(_player)/130));
             fighter.ZIndex=TempleAtriumScenery.Depth(p.Y)+1;
         }
-        _notebookButton.Disabled = _panel != Target.None;
+        PlacePriestessEffects(_heroes[0]);
+        _notebookButton.Disabled = _panel != Target.None||_prayerAnimating;
         _artsButton.Disabled = _notebookButton.Disabled || !NativeProfile.ArtsIntroduced;
-        var worldFree = _panel == Target.None && !_arrived && !_notebook.IsOpen;
+        var worldFree = _panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating;
         var dSlate = _player.DistanceTo(_inscription);
         var dDoor = _player.DistanceTo(_threshold);
         _slateBubble.Visible = worldFree && dSlate < 64;
         _doorBubble.Visible = worldFree && dDoor < 72;
+        _priestessBubble.Visible=worldFree&&_player.DistanceTo(_priestessStand)<72;
+        PutBubble(_priestessBubble,_priestessStand);
         PutBubble(_slateBubble, _inscription);
         PutBubble(_doorBubble, _threshold);
         _doorBubble.Text = "E · Franchir le passage";
@@ -413,10 +426,16 @@ public partial class TempleScene : Node2D
         Require(_arrived&&_panel==Target.End&&!_observed&&_player.DistanceTo(_exit)<22,
             "franchissement sans énigme ni lancement du Hall");
         _player=_start;_panel=Target.None;_arrived=false;_dialog.Hide();
+        Approach(Target.Prayer);
+        for(int i=0;i<480&&_panel==Target.None;i++)Tick(.05f,false);
+        Require(_panel==Target.Prayer&&!_choices.Any(b=>b.Text=="S’agenouiller")&&!NativeProfile.Inventory.PriestessInscriptionRead,
+            "avant la stèle aucune prière proposée");
+        ClosePanel();
         Approach(Target.Inscription);
         for(int i=0;i<480&&_panel==Target.None;i++)Tick(.05f,false);
         Require(_panel==Target.Inscription&&_observed,"approche physique de la stèle facultative");
         ClosePanel();
+        VerifyPriestessEvent();
         var before=Grid.Path(_player,_exit).Length;
         ToggleFollow();
         for(int i=0;i<10;i++)Tick(.05f,false);
@@ -433,9 +452,12 @@ public partial class TempleScene : Node2D
 
     void VerifySavedPassage()
     {
-        Require(GetTree().Root.HasMeta("camp_inventory_verified")&&
-            GetTree().Root.GetMeta("camp_inventory_verified").AsString()==JsonSerializer.Serialize(NativeProfile.Inventory.Export()),
-            "conservation exacte des ressources et des objets du Camp au Temple");
+        var camp=GetTree().Root.HasMeta("camp_inventory_verified")?
+            JsonSerializer.Deserialize<NativePrologueInventory.Snapshot>(GetTree().Root.GetMeta("camp_inventory_verified").AsString()):null;
+        var temple=NativeProfile.Inventory.Export();
+        Require(camp!=null&&NativePrologueInventory.Equivalent(camp,temple with{PriestessReceived=false,PriestessPending=false,PriestessInscriptionRead=false})&&
+            temple.PriestessInscriptionRead&&temple.PriestessReceived&&temple.PriestessPending,
+            "conservation exacte du Camp et acquisition unique de la bénédiction dans le Temple");
         var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"iw-temple-check-{Guid.NewGuid():N}.json");
         try
         {

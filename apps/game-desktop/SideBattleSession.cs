@@ -32,10 +32,23 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
     {
         if(preset==BattleCharsetReference.Key)return new(BattleCharsetReference.Start(NativeProfile.DisplayName,DateTimeOffset.UtcNow));
         if (preset == ClearingEncounter.Key)
-            return new(ClearingEncounter.Start(NativeProfile.DisplayName, DateTimeOffset.UtcNow,herb));
+        {
+            var authored=ClearingEncounter.Start(NativeProfile.DisplayName,DateTimeOffset.UtcNow,herb);
+            return herb is not null ? StartScenario(authored,NativeProfile.Inventory) : new(authored);
+        }
         var player = new PlayerRunSnapshotCharacter(Guid.NewGuid(), "character.player.self", NativeProfile.DisplayName,
             new(100, 12, 6, 0, 24, 0, 0, 8, 0), []);
         return new(DeveloperCombatTraining.Create(Guid.NewGuid(), player.DisplayName, player, preset, DateTimeOffset.UtcNow));
+    }
+
+    // Explicit entry for authored narrative encounters, before enemy opening
+    // turns. The existing clearing precedes the priestess; later scenario
+    // encounters use this same entry, whereas training bypasses it.
+    internal static SideBattleSession StartScenario(Run run,NativePrologueInventory inventory)
+    {
+        if(!DeveloperCombatTraining.IsTraining(run))throw new ArgumentException("Session de scénario native attendue.");
+        inventory.TransferPriestessBlessing(run.RequireActiveTacticalCombat());
+        return new(run);
     }
 
     internal SideBattleSession(Run run)

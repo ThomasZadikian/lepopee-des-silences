@@ -1,4 +1,6 @@
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.Player.Domain.Players;
 
 // The prologue's local checkpoint preserves actual item instances and player resources.
@@ -9,9 +11,31 @@ internal sealed class NativePrologueInventory
     internal static readonly string[] CrystalSites=["cristal-tente","cristal-sentier"];
     internal static readonly string[] HerbSites=["herbe-ouest","herbe-sud","herbe-est"];
     internal sealed record PickupRecord(string Site,Guid ItemId,DateTime CreatedAtUtc,bool Consumed=false);
-    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups);
+    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups,bool PriestessReceived=false,bool PriestessPending=false,bool PriestessInscriptionRead=false);
     readonly Dictionary<string,RunItem> collected=new(StringComparer.Ordinal);
     readonly PlayerRuntimeState player;
+    internal bool PriestessInscriptionRead {get;private set;}
+    internal void ObservePriestessInscription()=>PriestessInscriptionRead=true;
+    internal bool PriestessReceived {get;private set;}
+    internal bool PriestessPending {get;private set;}
+    internal bool ReceivePriestessBlessing()
+    {
+        if(!PriestessInscriptionRead||PriestessReceived)return false;
+        PriestessReceived=PriestessPending=true;
+        return true;
+    }
+
+    // Only the authored scenario combat entry calls this BEFORE initiative,
+    // never an isolated developer workshop. The combat owns the charge once
+    // transferred; it cannot reappear in exploration after that encounter.
+    internal bool TransferPriestessBlessing(TacticalCombat battle)
+    {
+        if(!PriestessPending||battle.Status!=CombatStatus.Active)return false;
+        var hero=battle.Allies.SingleOrDefault(a=>a.SourceDefinitionKey=="character.player.self");
+        if(hero==null||!hero.GrantPriestessBlessing())return false;
+        PriestessPending=false;
+        return true;
+    }
     static PlayerCharacterStatBlock Stats=>PlayerCharacterStatBlock.CreateDefaultPorteur();
     internal int Vitality=>player.CurrentVitality;
     internal int Mana=>player.Mana;
@@ -61,13 +85,13 @@ internal sealed class NativePrologueInventory
     }
 
     internal Snapshot Export()=>new(Vitality,Mana,collected.OrderBy(p=>p.Key,StringComparer.Ordinal)
-        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray());
+        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead);
 
     internal static bool Valid(Snapshot? snapshot)
     {
         if(snapshot is null)return true; // legacy save
         var stats=Stats;
-        return snapshot.Vitality>0&&snapshot.Vitality<=stats.MaxVitality&&snapshot.Mana>=0&&snapshot.Mana<=stats.Mana&&
+        return (!snapshot.PriestessPending||snapshot.PriestessReceived)&&(!snapshot.PriestessReceived||snapshot.PriestessInscriptionRead)&&snapshot.Vitality>0&&snapshot.Vitality<=stats.MaxVitality&&snapshot.Mana>=0&&snapshot.Mana<=stats.Mana&&
             snapshot.Pickups is {Length:<=5}&&snapshot.Pickups.All(p=>p!=null&&IsSite(p.Site)&&p.ItemId!=Guid.Empty&&
                 (!p.Consumed||HerbSites.Contains(p.Site)))&&
             snapshot.Pickups.Select(p=>p.Site).Distinct(StringComparer.Ordinal).Count()==snapshot.Pickups.Length&&
@@ -78,10 +102,13 @@ internal sealed class NativePrologueInventory
     {
         if(!Valid(snapshot))throw new InvalidDataException("Inventaire du prologue incompatible.");
         var inventory=new NativePrologueInventory(snapshot?.Vitality,snapshot?.Mana);
+        inventory.PriestessInscriptionRead=snapshot?.PriestessInscriptionRead??false;
+        inventory.PriestessReceived=snapshot?.PriestessReceived??false;
+        inventory.PriestessPending=snapshot?.PriestessPending??false;
         foreach(var record in snapshot?.Pickups??[])inventory.collected.Add(record.Site,CreatePickup(record));
         return inventory;
     }
 
     internal static bool Equivalent(Snapshot? a,Snapshot? b)=>a is null||b is null?a is null&&b is null:
-        a.Vitality==b.Vitality&&a.Mana==b.Mana&&a.Pickups.SequenceEqual(b.Pickups);
+        a.Vitality==b.Vitality&&a.Mana==b.Mana&&a.PriestessInscriptionRead==b.PriestessInscriptionRead&&a.PriestessReceived==b.PriestessReceived&&a.PriestessPending==b.PriestessPending&&a.Pickups.SequenceEqual(b.Pickups);
 }

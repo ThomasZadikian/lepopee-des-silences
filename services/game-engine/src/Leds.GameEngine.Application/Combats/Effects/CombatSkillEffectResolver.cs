@@ -1144,12 +1144,18 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var targetCanBrace = battle?.IsEligibleForSteadfastGuard(target) == true;
             ApplyPlateauGuardChip(battle, actor, target, skill);
             var amount = outcome.FinalAmount;
-            if (riposte?.Protector == target && battle?.TrySaveHeroicLastBreath(target, amount) == true)
+            var protectedAmount=target.PreviewPriestessDamage(amount);
+            bool blessing=target.HasPriestessBlessing;
+            int? maximumAfterProtection=null;
+            if (riposte?.Protector == target && battle?.TrySaveHeroicLastBreath(target, protectedAmount) == true)
             {
-                amount = target.Guard + target.CurrentVitality - 1;
+                maximumAfterProtection=target.Guard + target.CurrentVitality - 1;
                 logEntries.Add(CreateLog("HeroicLastBreath", $"{target.DisplayName} est sauvé à 1 PV.", target, skill, [target]));
             }
-            if (amount > 0) target.ApplyDamage(amount);
+            if (amount > 0) target.ApplyDamage(amount,maximumAfterProtection);
+            if(blessing&&!target.HasPriestessBlessing)
+                logEntries.Add(CreateLog("PriestessBlessing","La bénédiction de la prêtresse absorbe la moitié du premier coup.",
+                    target,skill,[target]));
             if (heroicFlurryFinisher && !target.IsDefeated && Math.Min(target.Guard, 5) is > 0 and var chipped)
             {
                 target.ApplyDamage(chipped);
@@ -1178,7 +1184,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             }
 
             target.RecordLastAttacker(actor.Id.Value);
-            target.RecordDamageTaken(outcome.FinalAmount);
+            target.RecordDamageTaken(blessing?protectedAmount:outcome.FinalAmount);
 
             if (actor.Side == CombatantSide.Player)
             {
@@ -1507,6 +1513,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         if (combat.WatcherProtector(target) is { } watcher)
             amount -= combat.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality, Math.Max(0, amount - target.Guard)));
+        amount=target.PreviewPriestessDamage(amount);
         var absorbed = Math.Min(target.Guard, amount);
         return new(target.Id.Value, "Damage", Math.Min(target.CurrentVitality, amount - absorbed),
             outcome.Effectiveness == DamageEffectiveness.Neutral ? null : outcome.Effectiveness.ToString(), absorbed,

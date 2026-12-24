@@ -35,3 +35,12 @@ Le 24 décembre, les Arts suivants sont associés aux identités stables des pro
 | Satyr Omoncul | Érudition | Déchiffrer les langues anciennes, les stèles et les éléments cryptés. | `read-ancient-text` |
 
 Les fiches sont alimentées par `CharacterArts`. Ces clés permettent le futur raccordement de cibles de carte compatibles ; elles n'inventent ni objets d'énigme, ni événements, ni résultat d'interaction. La mise en scène de ciblage (désaturation du décor, halo doré pulsant sur les seules cibles compatibles) a été validée sur une démonstration isolée ; elle doit être raccordée avec les cibles réelles. Le Camp conserve provisoirement sa détection par zoom tant que le déblocage narratif et la transition vers la lanterne ne sont pas définis. Les effets individuels en combat ne sont pas validés : aucune clé de talent de combat, aucun coût ou effet nouveau n'est attribué, et Perce-nuit reste un Talent. La catégorie Arts demeure grisée jusqu'au jalon décidé par l'auteur.
+
+
+### Première énigme facultative : la prêtresse (24 décembre)
+
+Texte fourni par Thomas, orthographe seule corrigée :
+
+> Nul ne demeure inconnu, omniscient ou omnipotent. Tous seront liés aux affres du destin. Posez le genou devant la prêtresse et Il vous remerciera.
+
+Ne pas identifier « Il » ni inventer d'explication religieuse. La stèle de gauche est lisible sans Art. Après lecture, examiner la statue de la prêtresse au fond ouvre la proposition de s'agenouiller. Refuser laisse le joueur libre de revenir. Accepter une fois par scénario déclenche la pose, le renforcement lumineux pulsé, puis le texte « Vous sentez une aura chaude vous entourer et vous protéger ». Le Porteur seul reçoit l'aura chaude. Les mouvements et le Carnet sont bloqués durant la présentation, puis l'exploration reprend. La lumière revient à sa valeur normale ; le contour reste jusqu'à l'entrée de la prochaine rencontre du scénario. Ne pas modifier l'objectif principal ni verrouiller le seuil. Le journal des découvertes reste une proposition d'interface à valider ; la lecture et la récompense sont conservées séparément dans la sauvegarde, même après consommation.

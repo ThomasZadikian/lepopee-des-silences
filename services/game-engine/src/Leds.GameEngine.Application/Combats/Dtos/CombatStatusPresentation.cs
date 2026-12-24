@@ -22,6 +22,9 @@ internal sealed record CombatStatusPresentation(
                 [Percent("Dégâts infligés par les techniques", effect.Magnitude), Percent("Dégâts subis", 12.5m)],
                 "Contre-garde annule le coup physique intercepté et double sa riposte immédiate. Un sort intercepté est encaissé. L’Attaque de base n’est pas renforcée.",
                 "Mixed"),
+            Combatant.PriestessBlessingKey => new(
+                [Percent("Dégâts du premier coup subi",-50)],
+                "Consommée lors du premier dégât positif, y compris absorbé par la garde. Un coût en PV n’est pas un coup.", buff),
             Combatant.LastBastionStatusKey => new(
                 [Percent("PV maximum", Combatant.LastBastionDefensePercent),
                  Percent("Défense physique de base", Combatant.LastBastionDefensePercent),

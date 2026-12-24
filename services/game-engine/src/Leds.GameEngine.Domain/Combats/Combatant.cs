@@ -664,7 +664,22 @@ public sealed class Combatant
         Guard = RuntimeState.CurrentGuard;
     }
 
-    public void ApplyDamage(int amount)
+    public const string PriestessBlessingKey="status.priestess.blessing";
+    public bool HasPriestessBlessing => _statusEffects.Any(e=>e.Key==PriestessBlessingKey);
+
+    /// <summary>One non-stacking charge of a scenario reward, independent of the Art and talent trees.</summary>
+    public bool GrantPriestessBlessing()
+    {
+        if(IsDefeated||Side!=CombatantSide.Player||HasPriestessBlessing)return false;
+        ApplyStatusEffect(CombatStatusEffect.Create(PriestessBlessingKey,"Bénédiction de la prêtresse",
+            StatusEffectKind.StatModifier,0,1,magnitude:50,isPermanent:true));
+        return true;
+    }
+
+    /// <summary>Damage after the one-hit protection but before guard. A preview never consumes the charge.</summary>
+    public int PreviewPriestessDamage(int amount)=>HasPriestessBlessing&&amount>0?amount/2+amount%2:amount;
+
+    public void ApplyDamage(int amount,int? maximumAfterProtection=null)
     {
         if (amount <= 0)
             throw new DomainException("Damage amount must be greater than zero.");
@@ -675,6 +690,11 @@ public sealed class Combatant
         if (Tactical.TacticalCombat.IsHallHimlit(this))
             amount = Math.Min(amount, (int)Math.Min(int.MaxValue, (long)Guard + CurrentVitality - 1));
         if (amount == 0) return;
+        var blessed=HasPriestessBlessing;
+        amount=PreviewPriestessDamage(amount);
+        if(maximumAfterProtection.HasValue)amount=Math.Min(amount,Math.Max(0,maximumAfterProtection.Value));
+        if(amount<=0)return;
+        if(blessed)RemoveStatusEffect(PriestessBlessingKey);
         RuntimeState.ApplyDamage(amount);
 
         Guard = RuntimeState.CurrentGuard;
@@ -871,7 +891,7 @@ public sealed class Combatant
     {
         ArgumentNullException.ThrowIfNull(predicate);
 
-        var effect = _statusEffects.FirstOrDefault(effect => effect.Key != EquipmentEvasionKey && predicate(effect));
+        var effect = _statusEffects.FirstOrDefault(effect => effect.Key != EquipmentEvasionKey && effect.Key!=PriestessBlessingKey && predicate(effect));
         if (effect is null)
             return false;
 
@@ -999,10 +1019,11 @@ public sealed class Combatant
                         if (moveDamage is not null && reduced > 0) reduced = moveDamage(effect, reduced);
                         var before = CurrentVitality;
                         var guardBefore = Guard;
+                        var afterProtection=PreviewPriestessDamage(reduced);
                         if (reduced > 0)
                             ApplyDamage(reduced);
                         events.Add(new StatusTickEvent(
-                            effect.Key, effect.DisplayName, effect.Kind, reduced, false,
+                            effect.Key, effect.DisplayName, effect.Kind, afterProtection, false,
                             effect.StackSourceIds, before - CurrentVitality, IsDefeated, guardBefore - Guard));
                     }
                     else if (effect.Kind == StatusEffectKind.HealOverTime && CurrentVitality < MaxVitality)

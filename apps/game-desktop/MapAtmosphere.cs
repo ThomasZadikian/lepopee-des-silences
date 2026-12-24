@@ -14,7 +14,7 @@ public sealed class MapAtmosphere
     readonly Grain[] grains;
     readonly Node2D floor, shade, back, front, lamp;
     readonly bool still;
-    float time, density, burstAge = 1;
+    float time, density, burstAge = 1, radiance=1;
     Vector2 burstPoint, burstDirection;
     Body[] bodies = [];
     Lamp? source;
@@ -56,7 +56,7 @@ public sealed class MapAtmosphere
         shade = Pass("FootShadows", groundZ + 1, false, DrawShadows);
         back = Pass("BackAir", backZ, true, node =>
         {
-            foreach (var beam in beams) Wash(node, beam, 1 + .07f * Mathf.Sin(time * .53f));
+            foreach (var beam in beams) Wash(node, beam, radiance*(1 + .07f * Mathf.Sin(time * .53f)));
             DrawAir(node, 0);
         });
         front = Pass("FrontAir", frontZ, true, node => DrawAir(node, 1));
@@ -72,12 +72,14 @@ public sealed class MapAtmosphere
         burstAge = 0;
     }
 
-    public void Update(float delta, Body[] actors, Lamp? light = null, Pool? highlight = null, float dust = 1)
+    public void Update(float delta, Body[] actors, Lamp? light = null, Pool? highlight = null, float dust = 1,float lightPower=1)
     {
         bodies = actors;
         source = light;
         accent = highlight;
         density = Mathf.Clamp(dust, 0, 2);
+        var nextRadiance=Mathf.Clamp(lightPower,1,2.5f);
+        if(Math.Abs(nextRadiance-radiance)>.001f){radiance=nextRadiance;back.QueueRedraw();front.QueueRedraw();}
         if (light is Lamp l) lamp.ZIndex = l.Z;
         if (!still)
         {
@@ -114,7 +116,7 @@ public sealed class MapAtmosphere
 
     void DrawGround(Node2D node)
     {
-        foreach (var pool in pools) Wash(node, pool, 1 + .12f * Mathf.Sin(time * .5f));
+        foreach (var pool in pools) Wash(node, pool, radiance*(1 + .12f * Mathf.Sin(time * .5f)));
         if (source is Lamp l) Wash(node, new(l.Ground, new(88, 30), 0, l.Tint), .68f);
         if (accent is Pool a) Wash(node, a);
     }

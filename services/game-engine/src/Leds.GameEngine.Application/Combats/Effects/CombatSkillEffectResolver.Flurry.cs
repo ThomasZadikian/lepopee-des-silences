@@ -76,6 +76,7 @@ public sealed partial class CombatSkillEffectResolver
             * FrenzyOutgoingDamageMultiplier(combat, actor);
         var stacks = actor.StatusEffects.FirstOrDefault(effect => effect.Key == TacticalCombat.FlurryEffectKey)?.Stacks ?? 0;
         var elan = combat.CounterGuardResolveMultiplier(actor);
+        bool hasBlessing=target.HasPriestessBlessing;
         for (var hit = 0; hit < TacticalCombat.FlurryHitCount && health > 0; hit++)
         {
             var situational = ApplyLowVitalityAmplification(combat, target, outcome, predictedVitality: health);
@@ -93,6 +94,7 @@ public sealed partial class CombatSkillEffectResolver
                 elan = 1m;
                 stacks = Math.Min(5, stacks + 1);
             }
+            if(hasBlessing&&amount>0){amount=amount/2+amount%2;hasBlessing=false;}
             var absorbed = Math.Min(guard, amount);
             guard -= absorbed;
             if (hit == TacticalCombat.FlurryHitCount - 1 && amount > 0

@@ -98,14 +98,16 @@ internal sealed class TempleAtriumScenery
     }
     static Vector2 Pair(JsonElement e)=>new(e[0].GetSingle(),e[1].GetSingle());
     internal static int Depth(float y)=>Mathf.RoundToInt(y)+1;
-    internal void Update(Vector2 player,float dt,float zoomBlend,bool flip)
+    internal void Update(Vector2 player,float dt,float zoomBlend,bool flip,float shrineRadiance=0)
     {
         var relative=(player/_extent-Vector2.One*.5f);
         foreach(var p in Pieces.Where(p=>p.Drift!=0))
             p.Sprite.Position=p.Foot-new Vector2(p.Size.X*.5f,p.Size.Y)+
                 (_still?Vector2.Zero:relative*_extent*p.Drift*(1+.35f*zoomBlend));
         _air.Update(dt,[new MapAtmosphere.Body(player,27,0)],
-            new(player+new Vector2(flip?-25:25,-47),player,Depth(player.Y)+1,new Color(1,.60f,.20f,.30f)),dust:.8f);
+            new(player+new Vector2(flip?-25:25,-47),player,Depth(player.Y)+1,new Color(1,.60f,.20f,.30f)),
+            shrineRadiance>0?new MapAtmosphere.Pool(_extent*new Vector2(.42f,.52f),_extent*new Vector2(.49f,.31f),.12f,new Color(1,.64f,.28f,.20f*shrineRadiance)):null,
+            dust:.8f+.65f*shrineRadiance,lightPower:1+shrineRadiance);
     }
     // Inspection only. Actual render nodes are revealed, not illustration cards.
     internal void ShowGroups(int count)

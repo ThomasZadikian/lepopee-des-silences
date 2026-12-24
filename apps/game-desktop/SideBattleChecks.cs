@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Combats;
 using Godot;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Runs.Dtos;
@@ -96,6 +97,7 @@ public partial class SideBattle
         if (resumed.RequireActiveTacticalCombat().Id.Value != view.Id) throw new Exception("Combat perdu");
         if (!IsClearing)
         {
+            VerifyPriestessProtection();
             VerifyTransport((SideBattleSession)session);
             foreach (var k in SideBattleSession.Presets)
             {
@@ -387,6 +389,54 @@ public partial class SideBattle
                 throw new Exception($"Perce-nuit incorrect : garde={guard}, PV retirés={lost}, soin={hero.CurrentVitality-before}");
         }
         GD.Print("PERCE_NUIT_DAMAGE_HEAL_OK");
+    }
+
+    private static void VerifyPriestessProtection()
+    {
+        var inventory=new NativePrologueInventory();
+        if(inventory.ReceivePriestessBlessing())throw new Exception("La stèle doit d’abord être lue.");
+        inventory.ObservePriestessInscription();
+        if(!inventory.ReceivePriestessBlessing()||inventory.ReceivePriestessBlessing())
+            throw new Exception("Bénédiction unique par scénario.");
+        var state=inventory.Export();
+        inventory=NativePrologueInventory.Restore(state);
+        if(!NativePrologueInventory.Equivalent(state,inventory.Export())||!inventory.PriestessPending)
+            throw new Exception("La bénédiction doit survivre à la reprise avant combat.");
+        var run=ClearingEncounter.Start("Test",DateTimeOffset.UtcNow);
+        var battle=run.RequireActiveTacticalCombat();
+        // This is the actual one-off scenario session factory, not the atelier.
+        SideBattleSession.StartScenario(run,inventory);
+        var hero=battle.Allies.Single();
+        if(inventory.PriestessPending||!inventory.PriestessReceived||!hero.HasPriestessBlessing||
+            inventory.TransferPriestessBlessing(battle)||!hero.StatusEffects.Any(s=>s.Key==Combatant.PriestessBlessingKey))
+            throw new Exception("Transfert unique de la récompense au combat de scénario.");
+        hero.DebugSetVitals(100,10);
+        var restored=NativeRunCheckpoint.Decode(NativeRunCheckpoint.Encode(run)).RequireActiveTacticalCombat();
+        hero=restored.Allies.Single();
+        if(!hero.HasPriestessBlessing||hero.PreviewPriestessDamage(30)!=15||!hero.HasPriestessBlessing||
+            hero.DispelOneStatusStack(s=>s.Key==Combatant.PriestessBlessingKey))
+            throw new Exception("La garde et le survol ne consomment pas la charge, sauvegarde comprise.");
+        hero.ApplyVitalityDamage(10);
+        if(!hero.HasPriestessBlessing||hero.CurrentVitality!=90)throw new Exception("Un coût en PV n’est pas un coup.");
+        hero.ApplyDamage(30);
+        if(hero.CurrentVitality!=85||hero.Guard!=0||hero.HasPriestessBlessing)
+            throw new Exception("Le premier coup de 30 doit coûter 15 et consommer la bénédiction.");
+        hero.ApplyDamage(30);
+        if(hero.CurrentVitality!=55)throw new Exception("Le second coup ne doit plus être réduit.");
+        // Real attack resolver, no tutorial or new encounter connected to Temple.
+        var actual=ClearingEncounter.Start("Test",DateTimeOffset.UtcNow).RequireActiveTacticalCombat();
+        var target=actual.Allies.Single();var wolf=actual.Enemies.Single();
+        target.DebugSetVitals(100,0);
+        target.GrantPriestessBlessing();
+        var resolver=new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver();
+        int raw=TacticalBasicAttack.Power(wolf);
+        resolver.Resolve(actual,wolf,TacticalBasicAttack.For(wolf),[target]);
+        if(target.CurrentVitality!=100-(raw/2+raw%2)||target.HasPriestessBlessing)
+            throw new Exception("Résolution du premier impact de combat incorrecte.");
+        resolver.Resolve(actual,wolf,TacticalBasicAttack.For(wolf),[target]);
+        if(target.CurrentVitality!=100-(raw/2+raw%2)-raw)
+            throw new Exception("Le second impact du vrai résolveur doit être entier.");
+        GD.Print("PRIESTESS_BLESSING_COMBAT_OK : transfert, reprise, premier coup et garde, second entier, aucun effet sur coût PV.");
     }
 
     private static void VerifyTransport(SideBattleSession local)

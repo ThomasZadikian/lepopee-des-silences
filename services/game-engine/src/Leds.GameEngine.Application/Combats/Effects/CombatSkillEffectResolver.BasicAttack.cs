@@ -56,6 +56,7 @@ public sealed partial class CombatSkillEffectResolver
             amount = 0;
         if (combat.WatcherProtector(target) is { } watcher)
             amount -= combat.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality, Math.Max(0, amount - target.Guard)));
+        amount=target.PreviewPriestessDamage(amount);
         var absorbed = Math.Min(target.Guard, amount);
         return new(target.Id.Value, "Damage", Math.Min(target.CurrentVitality, amount - absorbed),
             GuardAbsorbed: absorbed, IsLeapingStrike: SideBattleTargeting.IsLeapingStrike(combat, actor, skill, target));
