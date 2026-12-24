@@ -281,7 +281,7 @@ public partial class TempleFolie : Node2D
         PrologueVisualChecks.VerifyLive(this,"folie",hero);
         Require(scenery.LayerCount==16&&scenery.Pieces.Any(p=>p.Drift!=0),"Seize couches rendues et au moins un plan parallaxe requis.");
         Require(scenery.Grid.Can(entrance)&&scenery.Grid.Can(exit)&&scenery.Grid.Path(entrance,exit).Length>1,"Seuils praticables et reliés requis.");
-        Require(lights.Motes.Count is >=4 and <=7&&lights.Motes.All(p=>p.Light.ShadowEnabled&&p.Light.Texture!=null)
+        Require(lights.Motes.Count is >=4 and <=7&&lights.Motes.All(p=>p.Light.ShadowEnabled==lights.UsesProjectedShadows&&p.Light.Texture!=null)
             &&world.GetChildren().OfType<PointLight2D>().Count()==lights.Motes.Count+1&&
             !scenery.Pieces.Any(p=>p.Group=="luminaires"),"Les particules et la lanterne doivent être les seules lumières.");
         var positions=lights.Motes.Select(m=>m.Light.Position).ToArray();
@@ -302,7 +302,7 @@ public partial class TempleFolie : Node2D
         var before=Lantern.Position;var followStart=world.Position;
         Go(exit);
         for(int i=0;i<700&&path.Count>0;i++){Tick(.05f,false);Require(scenery.Grid.Can(foot),"Sortie du masque.");}
-        Require(foot.DistanceTo(exit)<24&&Lantern.Position.DistanceTo(before)>75&&Lantern.ShadowEnabled
+        Require(foot.DistanceTo(exit)<24&&Lantern.Position.DistanceTo(before)>75&&Lantern.ShadowEnabled==lights.UsesProjectedShadows
             &&Lantern.Position.DistanceTo(foot)<65,"Le trajet et la lumière mobile doivent suivre le Porteur.");
         Require(reduced||followStart.DistanceTo(world.Position)>1,"La caméra de marche doit suivre le Porteur.");
         Go(entrance);
@@ -312,6 +312,7 @@ public partial class TempleFolie : Node2D
         Require(arts.SelectOwner("porteur")&&veil.Active&&inventory.Mana==mana-1,"La palette doit agir sur la prévisualisation.");
         Require(ReferenceEquals(native,NativeProfile.Inventory)&&NativePrologueInventory.Equivalent(saved,native.Export()),
             "La prévisualisation ne doit pas modifier l’inventaire réel.");
+        Require(lights.UsesProjectedShadows!=OS.GetCmdlineUserArgs().Contains("--folie-dark"),"La variante sombre n’utilise pas d’ombres projetées anguleuses.");
         GD.Print($"TEMPLE_FOLIE_OK : {scenery.LayerCount} couches, {scenery.WalkableCells} cellules, arrivée NO, aller/retour, particules bleues, lanterne, ombre mobile, Arts isolés.");
     }
     async void ExportCapture(string destination)

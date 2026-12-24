@@ -13,6 +13,7 @@ internal sealed class TempleFolieLights
     readonly Node2D fineDust;
     readonly Texture2D glow;
     readonly bool still,deepDark;
+    internal bool UsesProjectedShadows=>!deepDark;
     readonly Vector2 extent;
     readonly LightOccluder2D walker;
     readonly CanvasItemMaterial additive=new(){BlendMode=CanvasItemMaterial.BlendModeEnum.Add,LightMode=CanvasItemMaterial.LightModeEnum.Unshaded};
@@ -46,7 +47,7 @@ internal sealed class TempleFolieLights
                 ||origin.X-radius.X<24||origin.Y-radius.Y<24||origin.X+radius.X>extent.X-24||origin.Y+radius.Y>extent.Y-24)
                 throw new InvalidDataException("Trajectoire de particule bleue invalide : "+id);
             var light=new PointLight2D{Name=id+"-lumiere",Texture=glow,TextureScale=deepDark?5.4f:2.65f,Color=deepDark?new(.32f,.68f,1):new(.24f,.56f,1),
-                Energy=energy,ShadowEnabled=true,ShadowFilter=Light2D.ShadowFilterEnum.Pcf5,ShadowFilterSmooth=deepDark?3.3f:1.5f,
+                Energy=energy,ShadowEnabled=!deepDark,ShadowFilter=Light2D.ShadowFilterEnum.Pcf5,ShadowFilterSmooth=deepDark?3.3f:1.5f,
                 RangeZMin=-4096,RangeZMax=4096,RangeItemCullMask=1,ShadowItemCullMask=3};
             var halo=new Sprite2D{Name=id+"-halo",Texture=glow,Material=additive,Scale=Vector2.One*.31f,Modulate=new(.32f,.58f,1,.42f)};
             var core=new Sprite2D{Name=id+"-coeur",Texture=glow,Material=additive,Scale=Vector2.One*.095f,Modulate=new(.61f,.84f,1,.91f)};
@@ -61,6 +62,8 @@ internal sealed class TempleFolieLights
         scenery.RegisterDynamicGroup("luminaires",motes.SelectMany(m=>new CanvasItem[]{m.Light,m.Halo,m.Core}).Concat([rearDust,fineDust]));
         scenery.VerifyCompleteLayers();
 
+        // The near-black watercolor variant retains the painted and soft contact shadows
+        // but omits hard geometric casts from the point-light occluders.
         foreach(var mask in data.GetProperty("occlusions").EnumerateArray()
             .Where(item=>item.GetProperty("role").GetString()!.StartsWith("pilier",StringComparison.Ordinal)))
         {
@@ -75,7 +78,7 @@ internal sealed class TempleFolieLights
         walker=AddOccluder(world,"OmbreMobilePorteur",Silhouette,Vector2.Zero,2);
         // The hero does not cast a shadow on his own lantern, but does on the passing motes.
         Lantern=new PointLight2D{Name="LanternePorteur",Texture=glow,TextureScale=deepDark?5.8f:3.1f,Offset=new(0,27),
-            Color=deepDark?new(1,.77f,.43f):new(1,1.08f,.40f),Energy=1.12f,ShadowEnabled=true,ShadowFilter=Light2D.ShadowFilterEnum.Pcf5,
+            Color=deepDark?new(1,.77f,.43f):new(1,1.08f,.40f),Energy=1.12f,ShadowEnabled=!deepDark,ShadowFilter=Light2D.ShadowFilterEnum.Pcf5,
             ShadowFilterSmooth=deepDark?3.3f:1.5f,RangeZMin=-4096,RangeZMax=4096,RangeItemCullMask=1,ShadowItemCullMask=1};
         world.AddChild(Lantern);
         Update(Vector2.Zero,1,false,0);
