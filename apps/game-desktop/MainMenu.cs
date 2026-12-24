@@ -10,6 +10,11 @@ public partial class MainMenu : Control
     public override void _Ready()
     {
         var args=OS.GetCmdlineUserArgs();
+        if(args.Contains("--grotte-flow-smoke")&&!GetTree().Root.HasMeta("grotto_flow_started"))
+        {
+            GetTree().Root.SetMeta("grotto_flow_started",true);
+            CallDeferred(nameof(StartGrottoFlowProof));return;
+        }
         if((args.Contains("--folie-flow-smoke")||args.Contains("--folie-encounter-flow-smoke"))&&!GetTree().Root.HasMeta("folie_flow_started"))
         {
             GetTree().Root.SetMeta("folie_flow_started",true);
@@ -64,6 +69,10 @@ public partial class MainMenu : Control
         }
         // User arguments survive scene changes. Consume the preview once so Escape returns to the title.
         var root=GetTree().Root;
+        if(args.Contains("--battle-depth-lab")&&!root.HasMeta("battle_depth_lab_started"))
+        {root.SetMeta("battle_depth_lab_started",true);CallDeferred(nameof(OpenBattleDepthLab));return;}
+        if(args.Any(a=>a is "--grotte-preview" or "--grotte-smoke" or "--grotte-capture" or "--grotte-tour" or "--grotte-story-smoke" or "--grotte-story-preview" or "--grotte-aftermath-smoke" or "--grotte-aftermath-preview" or "--grotte-aftermath-film")&&!root.HasMeta("grotte_preview_started"))
+        {root.SetMeta("grotte_preview_started",true);CallDeferred(nameof(OpenGrottoPreview));return;}
         if(args.Any(a=>a is "--folie" or "--folie-smoke" or "--folie-capture" or "--folie-arrival-preview" or "--folie-arrival-capture")&&!root.HasMeta("folie_preview_started"))
         {root.SetMeta("folie_preview_started",true);CallDeferred(nameof(OpenFoliePreview));return;}
         if(args.Any(a=>a is "--lentilles" or "--lentilles-smoke" or "--lentilles-preview" or "--lentilles-capture" or "--lentilles-arrival-preview" or "--lentilles-arrival-capture" or "--lentilles-story-preview" or "--lentilles-story-capture" or "--lentilles-puzzle-capture" or "--lentilles-quick-input-smoke")&&!root.HasMeta("lentilles_started"))
@@ -103,6 +112,20 @@ public partial class MainMenu : Control
         Build();
     }
 
+    void StartGrottoFlowProof()
+    {
+        try
+        {
+            NativeProfile.Name="Alix";var bag=NativeProfile.Inventory=new NativePrologueInventory();
+            bag.IntroduceArtsFromStory();bag.ObserveLensRock();
+            if(!bag.MoveLensRock())throw new InvalidOperationException("Passage du temple fermé.");
+            bag.FolieEncounters.MarkPresented();
+            NativePrologueTravel.SetStage(GetTree(),"grotto-proof-folie");
+            var checkpoint=NativePrologueTravel.Destination("folie",NativePrologueTravel.FolieGrottoReturn,4,2);
+            NativePrologueTravel.VerifyCheckpoint(checkpoint);NativePrologueTravel.Pass(GetTree(),checkpoint);
+        }
+        catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
+    }
     void StartFolieFlowProof()
     {
         try
@@ -127,6 +150,13 @@ public partial class MainMenu : Control
         catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }
     void OpenFoliePreview()=>Open("res://TempleFolie.tscn");
+    void OpenGrottoPreview()=>Open("res://TempleGrotto.tscn");
+    void OpenBattleDepthLab()
+    {
+        var inventory=new NativePrologueInventory();
+        inventory.IntroduceArtsFromStory();
+        BattleScreen.OpenGrotto(GetTree(),inventory,null);
+    }
     void OpenLensRoom()=>Open("res://TempleLentilles.tscn");
     void OpenCampaignSmoke()=>Open("res://NativeCampaignSmoke.tscn");
     void OpenCampSmoke() => Open(NativeProfile.CampScene);

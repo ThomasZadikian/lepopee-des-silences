@@ -488,7 +488,8 @@ public sealed class Combatant
         CombatTalentProgression talents = default,
         EnemyTalentLoadout? talentLoadout = null,
         int roomStatBonusPercent = 0,
-        int startingEvasion = 0)
+        int startingEvasion = 0,
+        bool authoredFinalStats = false)
     {
         var id = CombatantId.New();
         var snapshot = CombatantBaseStatSnapshot.Create(
@@ -538,6 +539,9 @@ public sealed class Combatant
         // Talent and rarity share one additive block. The room scales that block.
         // Keep the product exact until each stat (including evasion) is rounded.
         var factor = (1m + progressionPercent / 100m) * (1m + roomStatBonusPercent / 100m);
+        // Scripted encounters may specify final displayed stats, including their rarity and talent level.
+        // Catalog-generated enemies continue to use progression and rarity multipliers.
+        if (authoredFinalStats) factor = 1m;
         enemy.ApplyStartingStatFactor(factor);
         if (startingEvasion > 0)
             enemy.ApplyStatusEffect(CombatStatusEffect.Create(EquipmentEvasionKey, "Esquive", StatusEffectKind.StatModifier,
@@ -1003,7 +1007,8 @@ public sealed class Combatant
     /// DoT/HoT and removes expired effects. Returns what happened (for combat logs).
     /// </summary>
     public IReadOnlyCollection<StatusTickEvent> TickStatusEffects(int currentTick, decimal incomingDamageMultiplier = 1m,
-        Func<CombatStatusEffect, int, int>? moveDamage = null, Func<CombatStatusEffect, decimal>? outgoingDamageMultiplier = null)
+        Func<CombatStatusEffect, int, int>? moveDamage = null, Func<CombatStatusEffect, decimal>? outgoingDamageMultiplier = null,
+        Func<CombatStatusEffect,int,int,(int Amount,bool Critical)>? periodicCritical = null)
     {
         if (_statusEffects.Count == 0)
             return Array.Empty<StatusTickEvent>();
@@ -1014,7 +1019,15 @@ public sealed class Combatant
         {
             if (!IsDefeated && effect.IsPeriodic)
             {
-                var amount = effect.ConsumeDueTicks(currentTick, MaxVitality);
+                bool critical=false;
+                var amount = effect.ConsumeDueTicks(currentTick, MaxVitality,
+                    periodicCritical is null||effect.Kind is not (StatusEffectKind.DamageOverTime or StatusEffectKind.HealOverTime)
+                        ? null : (scheduled,baseAmount)=>
+                        {
+                            var rolled=periodicCritical(effect,scheduled,baseAmount);
+                            critical|=rolled.Critical;
+                            return rolled.Amount;
+                        });
                 if (amount > 0)
                 {
                     if (effect.Kind == StatusEffectKind.DamageOverTime)
@@ -1028,7 +1041,7 @@ public sealed class Combatant
                             ApplyDamage(reduced);
                         events.Add(new StatusTickEvent(
                             effect.Key, effect.DisplayName, effect.Kind, afterProtection, false,
-                            effect.StackSourceIds, before - CurrentVitality, IsDefeated, guardBefore - Guard));
+                            effect.StackSourceIds, before - CurrentVitality, IsDefeated, guardBefore - Guard, Critical:critical));
                     }
                     else if (effect.Kind == StatusEffectKind.HealOverTime && CurrentVitality < MaxVitality)
                     {
@@ -1036,7 +1049,7 @@ public sealed class Combatant
                         ApplyHeal(amount);
                         events.Add(new StatusTickEvent(
                             effect.Key, effect.DisplayName, effect.Kind, amount, false,
-                            effect.StackSourceIds, CurrentVitality - before));
+                            effect.StackSourceIds, CurrentVitality - before, Critical:critical));
                     }
                     else if (effect.Kind == StatusEffectKind.GuardOverTime)
                     {

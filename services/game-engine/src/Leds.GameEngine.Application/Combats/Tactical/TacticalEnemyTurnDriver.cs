@@ -132,6 +132,13 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             sentinelEffects.ResolveSentinelPendingSeal(combat, actor, events, log);
         if (actor.IsDefeated || combat.Status != CombatStatus.Active || combat.Allies.All(x => x.IsDefeated))
             return log;
+        // A passive pulse is not a cast: it neither spends the active action nor
+        // consumes blindness or mana. Use the same guard/protection and replay boundary.
+        if (actor.SourceDefinitionKey == PrologueEnemySkills.SalamanderKey)
+        {
+            ApplySalamanderAura(combat, actor, events, log);
+            if (combat.Status != CombatStatus.Active) return log;
+        }
         if (combat.TryPassCrackedTrayEscortAction(actor))
         {
             combat.ConsumeBasicAttackRestriction();
@@ -247,6 +254,34 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         log.AddRange(resolution.LogEntries);
 
         return log;
+    }
+
+    private void ApplySalamanderAura(TacticalCombat combat, Combatant actor,
+        List<TacticalCombatEventDto> events, List<CombatLogEntryDto> log)
+    {
+        var victims = combat.Allies.Where(unit => !unit.IsDefeated).ToArray();
+        if (victims.Length == 0) return;
+        var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(victims, includeStateEffects: true, combat: combat);
+        foreach (var target in victims)
+        {
+            target.ApplyDamage(PrologueEnemySkills.BurningAuraDamage);
+            if (target.IsDefeated)
+            {
+                combat.RegisterCombatantDefeated();
+                combat.OnCombatantDefeated(target.Id.Value);
+            }
+        }
+        var impacts = Runs.TacticalCombat.TacticalImpactRecorder.Diff(before, victims, [], combat)
+            .Select(impact => impact with
+            {
+                PeriodicEffect = new(PrologueEnemySkills.BurningAuraName, [actor.Id.Value], PrologueEnemySkills.BurningAura)
+            }).ToArray();
+        events.Add(TacticalCombatEventDto.Skill(actor.Id.Value, actor.DisplayName, PrologueEnemySkills.BurningAura,
+            PrologueEnemySkills.BurningAuraName, actor.Id.Value, impacts, visual: "heat-wave") with { Automatic = true });
+        log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime, "PassiveDamage",
+            $"{actor.DisplayName} · {PrologueEnemySkills.BurningAuraName}.", actor.Id.Value,
+            PrologueEnemySkills.BurningAura, victims.Select(unit => unit.Id.Value).ToArray()));
+        combat.FailIfAllAlliesDefeated();
     }
 
     private static IReadOnlyDictionary<string, EnemySkillCooldownDto>? ProjectOptionCooldowns(

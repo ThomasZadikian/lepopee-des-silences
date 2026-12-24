@@ -23,6 +23,7 @@ internal static class BattleProjection
     {
         ["intro.veilleur"] = "prologue-veilleur",
         ["intro.particule"] = "prologue-particule",
+        ["intro.salamandre"] = "prologue-salamandre",
         ["character.player.self"] = "porteur",
         ["player.self"] = "porteur",
         ["archetype.porteur"] = "porteur",
@@ -67,6 +68,7 @@ internal static class BattleProjection
     {
         ["prologue-veilleur"] = (1.58,.78,1.3,1),
         ["prologue-particule"] = (1.05,1.1,.95,1),
+        ["prologue-salamandre"] = (2.05,1.76,1.65,1.8),
         ["porteur"] = (1.6, 0.983367983368, 1.2, 1.18584070796),
         ["mina"] = (1.31, 0.859243697479, 1.01, 0.91875),
         ["thomas"] = (1.67, 0.93487394958, 1.23, 0.771535580524),

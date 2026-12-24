@@ -321,6 +321,9 @@ public sealed record TacticalCombatRuntimeDto(
             };
         }
 
+        if (item.TargetingType == "SingleEnemy")
+            return [.. enemies.Select(enemy => enemy.Id.Value)];
+
         if (item.EffectType == "RevivePercent")
             return [.. allies.Where(ally => ally.IsDefeated && !combat.CannotRevive.Contains(ally.Id.Value)).Select(ally => ally.Id.Value)];
 

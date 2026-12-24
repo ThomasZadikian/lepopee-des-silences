@@ -253,7 +253,7 @@ public sealed class CombatStatusEffect
     /// set, each tick's amount is computed as a percentage of <paramref name="maxVitalityForPercent"/>
     /// instead of the flat <see cref="Magnitude"/>.
     /// </summary>
-    public int ConsumeDueTicks(int currentTick, int maxVitalityForPercent = 0)
+    public int ConsumeDueTicks(int currentTick, int maxVitalityForPercent = 0, Func<int,int,int>? transformTick = null)
     {
         if (!IsPeriodic)
             return 0;
@@ -264,7 +264,8 @@ public sealed class CombatStatusEffect
             var perTick = IsMagnitudePercentOfMax
                 ? (int)Math.Round(maxVitalityForPercent * (Magnitude / 100.0))
                 : Magnitude;
-            total += perTick * Stacks;
+            int amount=perTick*Stacks;
+            total += transformTick?.Invoke(NextTickAtTick,amount)??amount;
             NextTickAtTick += TickInterval;
         }
 

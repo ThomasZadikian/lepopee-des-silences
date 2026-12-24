@@ -25,6 +25,22 @@ internal static class PrologueFollyEncounter
 
     internal static Run Start(string name,DateTimeOffset now,NativePrologueInventory inventory,int formation=0)
     {
+        Combatant[] enemies=formation switch
+        {
+            0=>[PrologueEnemySkills.Watcher(),PrologueEnemySkills.Particle()],
+            1=>[PrologueEnemySkills.Watcher()],
+            2=>[PrologueEnemySkills.Particle(),PrologueEnemySkills.Particle()],
+            3=>[PrologueEnemySkills.Watcher(),PrologueEnemySkills.Particle(),PrologueEnemySkills.Particle()],
+            _=>throw new ArgumentOutOfRangeException(nameof(formation),"Formation de la Folie inconnue.")
+        };
+        return StartWithEnemies(name,now,inventory,Key,enemies);
+    }
+
+    internal static Run StartSalamander(string name,DateTimeOffset now,NativePrologueInventory inventory)
+        =>StartWithEnemies(name,now,inventory,"intro-salamandre",[PrologueEnemySkills.Salamander()]);
+
+    static Run StartWithEnemies(string name,DateTimeOffset now,NativePrologueInventory inventory,string seed,Combatant[] enemies)
+    {
         var p=PlayerCharacterStatBlock.CreateDefaultPorteur();
         var heroes=new List<(string Key,string Name,string Register,RunCharacterStatSnapshot Stats)>
         {
@@ -43,7 +59,7 @@ internal static class PrologueFollyEncounter
             select new EmotionalAffinityRuleSnapshot(attack,defense,DamageEffectiveness.Neutral,1));
         var site=MapNode.Create(NodeEventType.Combat,20,"training.no-loot",0,0,[]);
         var room=Room.Create(0,RoomType.Threshold,"Neutral",null,[site]);
-        var run=Run.StartNew(player,Key,Room.InfiniteWayLayout,"intro",room,now,maxHp:p.MaxVitality,
+        var run=Run.StartNew(player,seed,Room.InfiniteWayLayout,"intro",room,now,maxHp:p.MaxVitality,
             currentHp:Math.Max(1,inventory.VitalityFor("porteur")),attack:p.AttackPower,defense:p.Defense,speed:p.Speed,
             mana:inventory.ManaFor("porteur"),maxMana:p.Mana,emotionalAffinityMatrix:matrix,mode:RunMode.DeveloperCombatTraining);
         run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(player,name,snapshots,now));
@@ -56,14 +72,6 @@ internal static class PrologueFollyEncounter
                 attackPower:v.AttackPower,defense:v.Defense,speed:v.Speed,focus:v.Focus,maxMana:v.Mana,magicAttack:v.MagicAttack,
                 magicDefense:v.MagicDefense,movement:v.Movement,characterInstanceId:s.CharacterId,sourceDefinitionKey:s.DefinitionKey);
         }).ToArray();
-        Combatant[] enemies=formation switch
-        {
-            0=>[PrologueEnemySkills.Watcher(),PrologueEnemySkills.Particle()],
-            1=>[PrologueEnemySkills.Watcher()],
-            2=>[PrologueEnemySkills.Particle(),PrologueEnemySkills.Particle()],
-            3=>[PrologueEnemySkills.Watcher(),PrologueEnemySkills.Particle(),PrologueEnemySkills.Particle()],
-            _=>throw new ArgumentOutOfRangeException(nameof(formation),"Formation de la Folie inconnue.")
-        };
         var roster=new CombatRoster(allies,enemies,
             HitCounterDoubleDamageEnabled:false,FirstHitCriticalEnabled:false,LowHpDamageAmplificationEnabled:false,
             DotDurationExtensionTicks:0,DuelDamageAsymmetryEnabled:false,DotMagnitudeBonus:0,HealingBlocked:false,
@@ -107,6 +115,38 @@ internal static class PrologueFollyEncounter
         resolver.Resolve(fight,particle,whisper,targets);
         int delta=before-targets.Sum(t=>t.CurrentVitality+t.Guard);
         if(delta<=0||delta>50)throw new Exception($"Chuchotement : dommages de zone incohérents ({delta}).");
+        var giant=StartSalamander("Test Hisore",DateTimeOffset.UtcNow,inventory).RequireActiveTacticalCombat();
+        var salamander=giant.Enemies.Single();
+        if(salamander.DisplayName!="Salamandre géante"||salamander.MaxVitality!=450||salamander.Rarity!="Uncommon"||
+           salamander.EnemyTalents?.Progression.Level!=2||salamander.EffectiveAttackPower!=12||
+           salamander.EffectiveDefense!=10||salamander.EffectiveMagicAttack!=9||salamander.EffectiveMagicDefense!=8||
+           salamander.EffectiveSpeed!=7||salamander.EffectiveFocus!=2)
+            throw new Exception("Caractéristiques définitives de la Salamandre géante absentes.");
+        if(salamander.Skills.Single().DisplayName!="Gerbe de flamme"||salamander.Skills.Single().EmotionalRegister!="melancolie"||
+           salamander.EnemyTalents.Entries.Count!=2||!salamander.EnemyTalents.Entries.Any(e=>e.Name=="Aura brûlante"))
+            throw new Exception("Talents de la Salamandre géante absents.");
+        var session=SideBattleSession.StartScenario(StartSalamander("Test Hisore",DateTimeOffset.UtcNow,inventory),inventory);
+        var actual=session.Run.RequireActiveTacticalCombat();
+        var boss=actual.Enemies.Single();
+        var flame=boss.Skills.Single();
+        if(SideBattleTargeting.ResolveTargets(actual,boss,flame,boss.Id.Value).Count!=4)
+            throw new Exception("La gerbe de flamme ne couvre pas les quatre rangs adverses.");
+        int pulses=0,casts=0,actions=0;
+        var seen=new List<Leds.GameEngine.Application.Combats.Dtos.TacticalCombatEventDto>(session.Opening);
+        while(session.View.Status=="Active"&&pulses<2&&actions++<20)
+        {
+            var response=session.Send(new("pass",session.View.ActiveCombatantId!.Value)).GetAwaiter().GetResult();
+            seen.AddRange(response.Events);
+            pulses=seen.Count(e=>e.SkillKey==PrologueEnemySkills.BurningAura);
+        }
+        foreach(var pulse in seen.Where(e=>e.SkillKey==PrologueEnemySkills.BurningAura))
+            if(!pulse.Automatic||pulse.ActorId!=boss.Id.Value||pulse.Impacts.Count!=4||
+               pulse.Impacts.Any(i=>i.VitalityDelta+i.GuardAbsorbed!=2||i.PeriodicEffect?.EffectKey!=PrologueEnemySkills.BurningAura))
+                throw new Exception("L’aura doit être un effet léger distinct, automatique et global.");
+        casts=seen.Count(e=>e.SkillKey==PrologueEnemySkills.FlameBreath&&e.Impacts.Count==4);
+        if(pulses!=2||casts<1||seen.Count(e=>e.ActorId==boss.Id.Value&&e.Kind=="Turn")!=pulses)
+            throw new Exception("Aura ou gerbe non exécutée durant deux tours ennemis réels.");
+        Godot.GD.Print("GIANT_SALAMANDER_OK : niveau, rareté, 450 PV, Mélancolie, quatre cibles, aura passive à chaque tour.");
         Godot.GD.Print("PROLOGUE_ENEMIES_OK : deux innés, immunité directe sans immunité périodique, ciblage et dégâts de zone.");
     }
 }

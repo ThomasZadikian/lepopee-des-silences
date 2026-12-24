@@ -168,8 +168,8 @@ public sealed class MinaCombatKitTests
         TacticalImpactRecorder.ActionDetonations(reaction.LogEntries).Should().Equal(
             new MinaDetonationDto(enemy.Id.Value, "miniature"));
         (oldEnemy - enemy.CurrentVitality).Should().Be(mina.EffectiveMagicAttack);
-        (oldMina - mina.CurrentVitality).Should().Be(MinaCombatKit.Percent(enemy.EffectiveAttackPower, 75));
-        (oldAlly - ally.CurrentVitality).Should().Be(enemy.EffectiveAttackPower);
+        (oldMina - mina.CurrentVitality).Should().Be(MinaCombatKit.Percent(TacticalBasicAttack.DamageAgainst(enemy,mina), 75));
+        (oldAlly - ally.CurrentVitality).Should().Be(TacticalBasicAttack.DamageAgainst(enemy,ally));
         MinaCombatKit.Find(enemy, MinaCombatKit.MiniatureMark).Should().BeNull();
         MinaCombatKit.Find(enemy, MinaCombatKit.MiniatureTrace)!.TickInterval.Should().Be(3 * CombatTime.TicksPerTurn);
     }
@@ -278,13 +278,13 @@ public sealed class MinaCombatKitTests
         impacts.Single(impact => impact.CombatantId == ally.Id.Value).ReflectionCues.Should().BeNull();
 
         mina.CurrentVitality.Should().Be(9);
-        ally.CurrentVitality.Should().Be(100 - enemy.EffectiveAttackPower);
-        enemy.CurrentVitality.Should().Be(enemyBefore - MinaCombatKit.Percent(enemy.EffectiveAttackPower, 10));
+        ally.CurrentVitality.Should().Be(100 - TacticalBasicAttack.DamageAgainst(enemy,ally));
+        enemy.CurrentVitality.Should().Be(enemyBefore - MinaCombatKit.Percent(TacticalBasicAttack.DamageAgainst(enemy,mina), 10));
         MinaCombatKit.Find(mina, MinaCombatKit.GoldGuard).Should().BeNull();
     }
 
     [Theory]
-    [InlineData(20, 2)]
+    [InlineData(20, 1)]
     [InlineData(1, 0)]
     public void GoldShieldConfirmsCancellationEvenIfNoReturnLands(int attackPower, int expectedGuardLost)
     {
@@ -324,7 +324,7 @@ public sealed class MinaCombatKitTests
         resolver.Resolve(battle, enemy, TacticalBasicAttack.Descriptor, [mina, ally]);
 
         mina.CurrentVitality.Should().Be(9);
-        ally.CurrentVitality.Should().Be(100 - enemy.EffectiveAttackPower);
+        ally.CurrentVitality.Should().Be(100 - TacticalBasicAttack.DamageAgainst(enemy,ally));
         enemy.IsDefeated.Should().BeTrue();
     }
 

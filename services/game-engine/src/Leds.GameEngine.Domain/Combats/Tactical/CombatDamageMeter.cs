@@ -16,7 +16,8 @@ public sealed record DamageMeterEntry(
     long PeriodicHits = 0,
     long Misses = 0,
     long Dodges = 0,
-    long Immunities = 0);
+    long Immunities = 0,
+    long PeriodicCriticalHits = 0);
 
 public sealed record DamageMeterSnapshot(
     bool Partial, IReadOnlyList<DamageMeterEntry> Entries);
@@ -45,6 +46,7 @@ public sealed class CombatDamageMeter
             Hits = previous.Hits + sample.Hits,
             CriticalHits = previous.CriticalHits + sample.CriticalHits,
             PeriodicHits = previous.PeriodicHits + sample.PeriodicHits,
+            PeriodicCriticalHits = previous.PeriodicCriticalHits + sample.PeriodicCriticalHits,
             Misses = previous.Misses + sample.Misses,
             Dodges = previous.Dodges + sample.Dodges,
             Immunities = previous.Immunities + sample.Immunities,

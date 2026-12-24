@@ -47,7 +47,7 @@ public sealed partial class SideBattleTests
             "test.prototype.attack", "Attack", Leds.GameEngine.Domain.Combats.StatusEffects.StatusEffectKind.StatModifier,
             0, 0, magnitude: 100, stat: Leds.GameEngine.Domain.Combats.StatusEffects.CombatStat.AttackPower, isPermanent: true));
         var attack = TacticalBasicAttack.For(bruiser);
-        var baseDamage = TacticalBasicAttack.Power(bruiser);
+        var baseDamage = TacticalBasicAttack.DamageAgainst(bruiser,mina);
         var heroBefore = hero.CurrentVitality;
         var minaBefore = mina.CurrentVitality;
         var resolver = new CombatSkillEffectResolver();

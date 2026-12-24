@@ -38,6 +38,7 @@ public partial class SideBattle : Control
             BattleStage.Hall=>"battle-stage/hall-vitraux.webp",
             BattleStage.Palier=>"battle-stage/palier-archives.webp",
             BattleStage.ProloguePreview or BattleStage.PrologueEncounter=>"battle-stage/prologue-souterrain.webp",
+            BattleStage.GrottoEncounter or BattleStage.GrottoPreview=>"battle-stage/prologue-grotte-rouge.webp",
             _=>"training/island-stage.svg"
         };
     }
@@ -54,7 +55,7 @@ public partial class SideBattle : Control
     private MapAtmosphere.Body[] bodies = [];
     private readonly BattlePaint paint = new();
     private TacticalCombatEventDto? cue;
-    private float elapsed, duration, autoWait, contactAt, visualClock;
+    private float elapsed, duration, motionDuration, impactHold, impactShownAt, autoWait, contactAt, visualClock;
     private int flurryStrike;
     private (Guid Request,Order Order)? pendingOrder;
     private string preset = "", phase = "", panel = "", hint = "";
@@ -68,7 +69,7 @@ public partial class SideBattle : Control
     private Vector2 Canvas => new(1672, 941);
     private const float ArenaScale=1.5f;
     private Dictionary<Guid,BattleProjection.Frame> ProjectFormation(BattleProjection.Seat[] formation) =>
-        BattleProjection.Project(formation, Canvas, ArenaScale, stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter
+        BattleProjection.Project(formation, Canvas, ArenaScale, stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview
             ? BattleProjection.FloorProfile.PrologueUnderground : BattleProjection.FloorProfile.Historical);
 
     private Texture2D Tex(string file)
@@ -109,11 +110,14 @@ public partial class SideBattle : Control
             {
                 Tex(backdrop);
                 // Retain original painted background; only ambient illumination is animated.
-                if(bound!=null&&stage is not (BattleStage.ProloguePreview or BattleStage.PrologueEncounter))air=new MapAtmosphere(this,
+                if(bound!=null&&stage is not (BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview))air=new MapAtmosphere(this,
                     [new(new(720,460),new(390,85),-.28f,new Color(1,.70f,.36f,.025f)),
                     new(new(1240,520),new(320,70),.15f,new Color(.5f,.47f,1,.025f))],
                     [],15,1,2,20,reduced);
             }
+            if(stage is BattleStage.GrottoEncounter or BattleStage.GrottoPreview)Tex(SalamanderBreathAtlas);
+            CaptureCameraDecor();
+            ConfigureDepth(args);
             paint.Load(Tex);
             artSeal.Load(Tex);
             Reset(IsClearing ? ClearingEncounter.Key : args.FirstOrDefault(v => v.StartsWith("--battle-preset="))?.Split('=')[1] ?? "melee");
@@ -122,6 +126,10 @@ public partial class SideBattle : Control
             {
                 smoke=true;
                 CallDeferred(nameof(VerifyFolieFlowDeferred));
+            }
+            else if(stage==BattleStage.GrottoEncounter&&args.Contains("--grotte-flow-smoke")&&NativePrologueTravel.Stage(GetTree())=="grotto-proof-combat")
+            {
+                smoke=true;CallDeferred(nameof(VerifyFolieFlowDeferred));
             }
             else if (smoke) CallDeferred(nameof(VerifyDeferred));
         }
@@ -187,8 +195,8 @@ public partial class SideBattle : Control
     private void Phase(string name, float length)
     {
         if(automatic)GD.Print($"Film {Engine.GetProcessFrames()} {name}");
-        phase = name; elapsed = 0; duration = length; contactAt=length*.44f; hit = false; autoWait = 1.42f;
-        Controls(); QueueRedraw();
+        phase = name; elapsed = 0; duration = length; motionDuration=length; impactHold=0; impactShownAt=0; contactAt=length*.44f; hit = false; autoWait = 1.42f;
+        UpdateCamera();Controls(); QueueRedraw();
     }
     private void Enqueue(IEnumerable<TacticalCombatEventDto> events)
     {
@@ -250,14 +258,23 @@ public partial class SideBattle : Control
         else flurryStrike=0;
         paint.Prepare(cue,Tex,beat);
         var timing=BattleMotionTiming.For(cue,reduced);
-        float natural=timing.Duration,contact=timing.Contact;
-        Phase("action",reduced?natural:Math.Max(natural,paint.Duration(contact)));
-        contactAt=contact;
+        var presentation=BattleMotionTiming.Present(cue,paint.Duration(timing.Contact),reduced);
+        Phase("action",presentation.Total);
+        motionDuration=presentation.Motion;
+        contactAt=presentation.Contact;
+        impactHold=presentation.ImpactHold;
+        LayoutImpactReadouts(cue);
+        PlanCamera();
     }
     private void Contact()
     {
         if (hit || cue == null) return;
         hit = true;
+        impactShownAt=elapsed;
+        // A slow frame may cross the contact threshold late. Do not lose the
+        // real reading window even if the animation clock has already advanced.
+        if(impactHold>0&&elapsed>=contactAt)
+            duration=Math.Max(duration,elapsed+impactHold+.18f);
         if(IsClearing && air!=null && cue.TargetId is Guid victim && frames.TryGetValue(victim,out var targetFrame)
             && frames.TryGetValue(cue.ActorId,out var sourceFrame) && cue.Impacts.Any(i=>i.VitalityDelta>0&&!i.Missed&&!i.Dodged))
             air.KickUp(targetFrame.Foot,sourceFrame.Foot-targetFrame.Foot);
@@ -279,6 +296,7 @@ public partial class SideBattle : Control
     private static string Readout(TacticalImpactDto h) => h.Dodged ? "Esquive" : h.Missed ? "Raté" : h.Effectiveness == "Immune" ? "Immunisé" :
         h.GuardGranted > 0 ? $"+{h.GuardGranted} garde" : (h.VitalityDelta == 0 ? "" : $"{-h.VitalityDelta:+0;-0} PV")
         + (h.GuardAbsorbed > 0 ? $"  ·  {h.GuardAbsorbed} absorbés" : "")
+        + (h.Critical?(h.VitalityDelta<0?" · Soin critique":" · Coup critique"):"")
         + string.Join(" ", h.AppliedEffects?.Select(x => " " + x.Name) ?? []);
     private async void Submit(Order order)
     {
@@ -366,11 +384,13 @@ public partial class SideBattle : Control
             }
             air.Update(dt, bodies);
         }
+        UpdateCamera(dt);
+        UpdateSalamanderHeat();
         QueueRedraw();
     }
     private void Finish()
     {
-        if(finished||stage==BattleStage.PrologueEncounter&&phase!="verdict"||OpenReward())return;
+        if(finished||(stage is BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview)&&phase!="verdict"||OpenReward())return;
         if (phase == "verdict"){finished=true;EmitSignal(SignalName.Finished, view.Status);}
         if ((bound == null || stage==BattleStage.ProloguePreview) && IsInsideTree() && GetTree().CurrentScene == this)
         {

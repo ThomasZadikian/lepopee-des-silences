@@ -239,6 +239,7 @@ public partial class SideBattle
                 {
                     nameof(RunItemEffectType.AttackPowerBuff)=>EngravedStones.RedEffect,
                     nameof(RunItemEffectType.MagicDamageReductionBuff)=>EngravedStones.BlueEffect,
+                    nameof(RunItemEffectType.Blind)=>FolieFinds.FragmentEffect,
                     _=>b.TooltipText
                 };
             }

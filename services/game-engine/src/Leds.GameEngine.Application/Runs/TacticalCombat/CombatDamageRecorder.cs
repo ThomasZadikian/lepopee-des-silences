@@ -56,6 +56,7 @@ public static class CombatDamageRecorder
                 Hits: landed && !periodic ? 1 : 0,
                 CriticalHits: critical ? 1 : 0,
                 PeriodicHits: landed && periodic ? 1 : 0,
+                PeriodicCriticalHits: landed && periodic && impact.Critical ? 1 : 0,
                 Misses: !landed && impact.Missed && !impact.Dodged && !immune ? 1 : 0,
                 Dodges: !landed && impact.Dodged && !immune ? 1 : 0,
                 Immunities: !landed && immune ? 1 : 0));

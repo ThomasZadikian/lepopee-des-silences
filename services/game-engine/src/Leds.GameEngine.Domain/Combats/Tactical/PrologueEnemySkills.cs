@@ -1,14 +1,19 @@
 using Leds.GameEngine.Domain.Combats.StatusEffects;
+using Leds.GameEngine.Domain.Combats.Typing;
 
 namespace Leds.GameEngine.Domain.Combats.Tactical;
 
 /// <summary>Prologue-only entities. Their identity is unrelated to the Hall Watchers.</summary>
 public static class PrologueEnemySkills
 {
-    public const string WatcherKey = "intro.veilleur", ParticleKey = "intro.particule";
+    public const string WatcherKey = "intro.veilleur", ParticleKey = "intro.particule", SalamanderKey = "intro.salamandre";
     public const string Disappear = "skill.intro.veilleur.disparition",
         DisappearStatus = "prologue.veilleur.disparition",
-        Whisper = "skill.intro.particule.chuchotement";
+        Whisper = "skill.intro.particule.chuchotement",
+        FlameBreath = "skill.intro.salamandre.gerbe-de-flamme",
+        BurningAura = "talent.intro.salamandre.aura-brulante";
+    public const int BurningAuraDamage = 2;
+    public const string BurningAuraName = "Aura brûlante";
 
     public static bool IsDisappeared(Combatant unit) =>
         unit.SourceDefinitionKey == WatcherKey && unit.StatusEffects.Any(effect=>effect.Key==DisappearStatus);
@@ -23,6 +28,18 @@ public static class PrologueEnemySkills
         Whisper,"Chuchotement","Damage","AllEnemies","Damage",0,0,5,
         tags:["visual:prologue-whisper"],category:"Magic",tacticalRange:99,
         tacticalAreaShape:TacticalAreaShape.Map,emotionalRegister:"Neutral");
+
+    public static CombatantSkill FlameBreathing() => CombatantSkill.Create(
+        FlameBreath,"Gerbe de flamme","Damage","AllEnemies","Damage",0,0,6,
+        tags:["fire","visual:magic"],category:"Magic",tacticalRange:99,
+        tacticalAreaShape:TacticalAreaShape.Map,cooldown:2,emotionalRegister:"Melancolie");
+
+    public static Combatant Salamander() => Combatant.CreateEnemy(SalamanderKey,"Salamandre géante","Boss",450,
+        skills:[FlameBreathing()],attackPower:12,defense:10,speed:7,focus:2,magicAttack:9,magicDefense:8,
+        naturalEmotionalType:EmotionalType.Melancolie,rarity:"Uncommon",authoredFinalStats:true,
+        talentLoadout:new(1,1,false,"Salamandre",SideBattleRank.Front,
+            [new("Gerbe de flamme","Souffle une gerbe de flammes infligeant des dégâts de Mélancolie à tous les adversaires.","Innate"),
+             new(BurningAuraName,"Au début de chacun de ses tours, inflige 2 dégâts à tous les adversaires vivants.","Branch")]));
 
     public static Combatant Watcher() => Combatant.CreateEnemy(WatcherKey,"Veilleur","Shadow",52,
         skills:[Disappearance()],attackPower:8,defense:3,speed:9,magicAttack:6,magicDefense:5,

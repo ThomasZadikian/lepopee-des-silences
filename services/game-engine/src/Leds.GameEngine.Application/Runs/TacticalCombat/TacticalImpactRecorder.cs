@@ -166,7 +166,7 @@ public static class TacticalImpactRecorder
                 MaxVitalityAfter: maxChanged ? target.MaxVitality : null,
                 VitalityCapacityOnly: maxChanged && !newlyDefeated,
                 SharedProtectionFor: sharesByProtector?.GetValueOrDefault(snapshot.CombatantId),
-                Critical: !missed && !dodged && effectiveness != "Immune" && (delta > 0 && !maxChanged || guardAbsorbed > 0)
+                Critical: !missed && !dodged && effectiveness != "Immune" && (delta != 0 && !maxChanged || guardAbsorbed > 0)
                     && criticalIds?.Contains(snapshot.CombatantId) == true,
                 Dodged: dodged,
                 DamageCredit: creditedReactions?[snapshot.CombatantId].Distinct().Take(2).ToArray() is [var credit] ? credit : null,
@@ -228,6 +228,7 @@ public static class TacticalImpactRecorder
                         tick.Kind == StatusEffectKind.DamageOverTime ? amount : -amount,
                         Defeated: tick.CausedDefeat,
                         GuardAbsorbed: tick.GuardAbsorbed,
+                        Critical: tick.Critical,
                         PeriodicEffect: new(tick.DisplayName,
                             [.. tick.StackSourceIds.OfType<Guid>().Distinct()], tick.EffectKey));
                 })

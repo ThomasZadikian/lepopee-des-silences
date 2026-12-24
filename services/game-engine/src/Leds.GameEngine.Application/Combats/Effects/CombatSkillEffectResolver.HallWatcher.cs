@@ -29,7 +29,7 @@ public sealed partial class CombatSkillEffectResolver
                 }
                 battle.ApplyWatcherStatus(target, actor, TacticalCombat.WatcherProtected, "Regard protecteur", 25, 3);
                 if (TacticalCombat.WatcherTalent(actor, "Vigie", 1) && !battle.HealingBlocked)
-                    target.ApplyHeal(TacticalCombat.WatcherPercent(target.MaxVitality, 5));
+                    ResolveHeal(battle,actor,skill,[target],log,TacticalCombat.WatcherPercent(target.MaxVitality,5),criticalFixedHeal:true,applyThirdCup:false);
                 if (TacticalCombat.WatcherTalent(actor, "Clairvoyance", 1))
                     battle.ApplyWatcherStatus(target, actor, TacticalCombat.WatcherMirror, "Bouclier réflecteur", 5, 3);
                 log.Add(CreateLog("StatusApplied", $"Le Veilleur protège {target.DisplayName} pendant 3 tours.", actor, skill, [target]));

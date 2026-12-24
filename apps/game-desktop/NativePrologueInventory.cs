@@ -32,12 +32,18 @@ internal sealed class NativePrologueInventory
         var consumed=ids.ToHashSet();
         foreach(var item in Items.Where(i=>i.IsUsableInCombat&&consumed.Contains(i.Id.Value)).ToArray())item.ConsumeOne();
     }
+    internal const string FolieFragmentSite="folie-fragment", FolieKeySite="folie-cle";
+    internal static readonly string[] FolieHerbSites=["folie-herbe-1","folie-herbe-2"];
+    internal static readonly string[] FolieSites=[..FolieHerbSites,FolieFragmentSite,FolieKeySite];
     internal static readonly string[] CrystalSites=["cristal-tente","cristal-sentier"];
     internal static readonly string[] HerbSites=["herbe-ouest","herbe-sud","herbe-est"];
     internal sealed record PickupRecord(string Site,Guid ItemId,DateTime CreatedAtUtc,bool Consumed=false);
     internal sealed record CompanionResource(string Key,int Vitality,int Mana);
-    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups,bool PriestessReceived=false,bool PriestessPending=false,bool PriestessInscriptionRead=false,bool ArtsIntroduced=false,string[]? CompanionConversations=null,bool CompanionsTutorialSeen=false,bool TemplePresented=false,CompanionResource[]? Companions=null,bool LensNoteObserved=false,bool LensNoteTranslated=false,bool LensRockObserved=false,bool LensRockMoved=false,string[]? AnalyzedEnemyKeys=null,FolieEncounterMeter.Snapshot? FolieEncounter=null);
+    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups,bool PriestessReceived=false,bool PriestessPending=false,bool PriestessInscriptionRead=false,bool ArtsIntroduced=false,string[]? CompanionConversations=null,bool CompanionsTutorialSeen=false,bool TemplePresented=false,CompanionResource[]? Companions=null,bool LensNoteObserved=false,bool LensNoteTranslated=false,bool LensRockObserved=false,bool LensRockMoved=false,string[]? AnalyzedEnemyKeys=null,FolieEncounterMeter.Snapshot? FolieEncounter=null,GrottoProgress.Snapshot? Grotto=null);
     internal FolieEncounterMeter FolieEncounters {get;}=new();
+    internal GrottoProgress Grotto {get;}=new();
+    internal bool AnalyzeGrottoRunes()=>Grotto.RunesObserved&&!Grotto.RunesAnalyzed&&
+        TryApplyContextualArt("thomas","read-ancient-text",Grotto.Analyze);
     readonly HashSet<string> analyzedEnemies=new(StringComparer.OrdinalIgnoreCase);
     internal IReadOnlyCollection<string> KnownAnalyzedEnemyKeys=>analyzedEnemies;
     internal void RememberAnalyzedEnemy(string key)
@@ -162,9 +168,9 @@ internal sealed class NativePrologueInventory
     internal IEnumerable<RunItem> Items=>collected.Values.Where(i=>i.Quantity>0);
     internal int Count(string key)=>Items.Where(i=>i.DefinitionKey==key).Sum(i=>i.Quantity);
     internal bool Collected(string site)=>collected.ContainsKey(site);
-    internal static bool IsSite(string? site)=>CrystalSites.Contains(site)||HerbSites.Contains(site)||site is PencilSite or BlueSite or LensRedSite||LensHiddenSites.Contains(site)||AlexRewardSites.Contains(site);
-    static bool IsHerb(string site)=>HerbSites.Contains(site)||site==AlexRewardSites[0]||site==AlexRewardSites[1];
-    static bool CanConsume(string site)=>IsHerb(site)||site is PencilSite or BlueSite or LensRedSite||LensHiddenSites.Contains(site)||site==AlexRewardSites[2];
+    internal static bool IsSite(string? site)=>CrystalSites.Contains(site)||HerbSites.Contains(site)||site is PencilSite or BlueSite or LensRedSite||LensHiddenSites.Contains(site)||AlexRewardSites.Contains(site)||FolieSites.Contains(site);
+    static bool IsHerb(string site)=>FolieHerbSites.Contains(site)||HerbSites.Contains(site)||site==AlexRewardSites[0]||site==AlexRewardSites[1];
+    static bool CanConsume(string site)=>IsHerb(site)||site is PencilSite or BlueSite or LensRedSite||LensHiddenSites.Contains(site)||site==AlexRewardSites[2]||site==FolieFragmentSite;
 
     internal NativePrologueInventory(int? vitality=null,int? mana=null)
     {
@@ -180,6 +186,7 @@ internal sealed class NativePrologueInventory
         site==PencilSite?RunItem.Create(PencilKey,"Crayon","Un crayon de bois usé, oublié au milieu des fouilles.",RunItemType.Consumable,RunItemRarity.Common,1,RunItemEffectType.None,0,isUsableInCombat:false,isUsableOutsideCombat:false):
         site is BlueSite or LensHiddenBlueSite?EngravedStones.CreateBlue():site==AlexRewardSites[2]||site is LensRedSite or LensHiddenRedSite?EngravedStones.CreateRed():
         site==LensHiddenGreenSite?EngravedStones.CreateGreen():
+        site==FolieFragmentSite?FolieFinds.CreateFragment():site==FolieKeySite?FolieFinds.CreateKey():
         RunItem.Create(TrinketKey,"Babiole du camp","Un petit objet trouvé dans le camp.",RunItemType.Passive,
             RunItemRarity.Common,1,RunItemEffectType.None,0,isUsableInCombat:false,isUsableOutsideCombat:false);
 
@@ -191,14 +198,14 @@ internal sealed class NativePrologueInventory
             record.CreatedAtUtc,maxStack:definition.MaxStack,isUsableInCombat:definition.IsUsableInCombat,isUsableOutsideCombat:definition.IsUsableOutsideCombat,
             tacticalRange:definition.TacticalRange,tacticalAreaShape:definition.TacticalAreaShape,requiresLineOfSight:definition.RequiresLineOfSight,origin:AlexRewardSites.Contains(record.Site)
                 ?new RunItemOrigin(RunItemOriginKind.Gift,"Camp des fouilles","Maître d’œuvre Basile")
-                :new RunItemOrigin(RunItemOriginKind.Exploration,record.Site==LensRedSite||LensHiddenSites.Contains(record.Site)?"Chambre des lentilles":record.Site is PencilSite or BlueSite?"Vestibule du temple":"Camp des fouilles"));
+                :new RunItemOrigin(RunItemOriginKind.Exploration,FolieSites.Contains(record.Site)?"Chambre de la Folie":record.Site==LensRedSite||LensHiddenSites.Contains(record.Site)?"Chambre des lentilles":record.Site is PencilSite or BlueSite?"Vestibule du temple":"Camp des fouilles"));
         if(record.Consumed)item.ConsumeOne();
         return item;
     }
 
     internal RunItem? Collect(string site)
     {
-        if(!IsSite(site)||AlexRewardSites.Contains(site)||Collected(site)||LensHiddenSites.Contains(site)&&!ArtsIntroduced)return null;
+        if(!IsSite(site)||AlexRewardSites.Contains(site)||Collected(site)||(LensHiddenSites.Contains(site)||FolieSites.Contains(site))&&!ArtsIntroduced)return null;
         var item=CreatePickup(new PickupRecord(site,Guid.NewGuid(),DateTime.UtcNow));
         collected.Add(site,item);return item;
     }
@@ -230,7 +237,7 @@ internal sealed class NativePrologueInventory
     }
 
     internal Snapshot Export()=>new(Vitality,Mana,collected.OrderBy(p=>p.Key,StringComparer.Ordinal)
-        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen,TemplePresented,companions.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new CompanionResource(c.Key,c.Value.CurrentVitality,c.Value.Mana)).ToArray(),LensNoteObserved,LensNoteTranslated,LensRockObserved,LensRockMoved,analyzedEnemies.Order(StringComparer.OrdinalIgnoreCase).ToArray(),FolieEncounters.Export());
+        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen,TemplePresented,companions.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new CompanionResource(c.Key,c.Value.CurrentVitality,c.Value.Mana)).ToArray(),LensNoteObserved,LensNoteTranslated,LensRockObserved,LensRockMoved,analyzedEnemies.Order(StringComparer.OrdinalIgnoreCase).ToArray(),FolieEncounters.Export(),Grotto.Export());
 
     internal static bool Valid(Snapshot? snapshot)
     {
@@ -239,7 +246,7 @@ internal sealed class NativePrologueInventory
         var conversations=snapshot.CompanionConversations??[];
         var resources=snapshot.Companions;
         var known=snapshot.AnalyzedEnemyKeys??[];
-        return FolieEncounterMeter.Valid(snapshot.FolieEncounter)&&(snapshot.FolieEncounter==null||snapshot.ArtsIntroduced&&snapshot.LensRockMoved)&&
+        return GrottoProgress.Valid(snapshot.Grotto)&&(snapshot.Grotto==null||snapshot.ArtsIntroduced&&snapshot.LensRockMoved)&&FolieEncounterMeter.Valid(snapshot.FolieEncounter)&&(snapshot.FolieEncounter==null||snapshot.ArtsIntroduced&&snapshot.LensRockMoved)&&
             (known.Length==0||snapshot.ArtsIntroduced)&&known.All(k=>!string.IsNullOrWhiteSpace(k)&&k.Length<=180)&&known.Distinct(StringComparer.OrdinalIgnoreCase).Count()==known.Length&&
             (resources==null||resources.Length==CompanionLimits.Count&&resources.Where(r=>r!=null).Select(r=>r.Key).Distinct().Count()==resources.Length&&resources.All(r=>r!=null&&r.Key!=null&&CompanionLimits.TryGetValue(r.Key,out var limits)&&r.Vitality>=0&&r.Vitality<=limits.Vitality&&r.Mana>=0&&r.Mana<=limits.Mana))&&
             snapshot.Pickups!=null&&(!snapshot.Pickups.Any(p=>p?.Site==LensRedSite||LensHiddenSites.Contains(p?.Site))||snapshot.ArtsIntroduced)&&
@@ -247,7 +254,7 @@ internal sealed class NativePrologueInventory
             (!snapshot.LensNoteTranslated||snapshot.LensNoteObserved)&&(!snapshot.LensRockMoved||snapshot.LensRockObserved)&&conversations.All(NativeCompanionNotes.IsSource)&&conversations.Distinct(StringComparer.Ordinal).Count()==conversations.Length&&
             (!snapshot.CompanionsTutorialSeen||conversations.Contains(NativeCompanionNotes.HearthSource))&&
             (!snapshot.PriestessPending||snapshot.PriestessReceived)&&(!snapshot.PriestessReceived||snapshot.PriestessInscriptionRead)&&snapshot.Vitality>=0&&snapshot.Vitality<=stats.MaxVitality&&snapshot.Mana>=0&&snapshot.Mana<=stats.Mana&&
-            snapshot.Pickups is {Length:<=14}&&snapshot.Pickups.All(p=>p!=null&&IsSite(p.Site)&&p.ItemId!=Guid.Empty&&
+            snapshot.Pickups is {Length:<=18}&&snapshot.Pickups.All(p=>p!=null&&IsSite(p.Site)&&p.ItemId!=Guid.Empty&&
                 (!p.Consumed||CanConsume(p.Site)))&&
             AlexRewardSites.All(site=>snapshot.Pickups.Any(p=>p.Site==site)==snapshot.Pickups.Any(p=>p.Site==PencilSite&&p.Consumed))&&
             snapshot.Pickups.Select(p=>p.Site).Distinct(StringComparer.Ordinal).Count()==snapshot.Pickups.Length&&
@@ -261,6 +268,7 @@ internal sealed class NativePrologueInventory
         inventory.ArtsIntroduced=snapshot?.ArtsIntroduced??false;
         inventory.analyzedEnemies.UnionWith(snapshot?.AnalyzedEnemyKeys??[]);
         inventory.FolieEncounters.Restore(snapshot?.FolieEncounter);
+        inventory.Grotto.Restore(snapshot?.Grotto);
         foreach(var r in snapshot?.Companions??[])
         {
             var limit=CompanionLimits[r.Key];
@@ -283,7 +291,7 @@ internal sealed class NativePrologueInventory
 
     static CompanionResource[] DefaultCompanions()=>CompanionLimits.Select(p=>new CompanionResource(p.Key,p.Value.Vitality,p.Value.Mana)).ToArray();
     internal static bool Equivalent(Snapshot? a,Snapshot? b)=>a is null||b is null?a is null&&b is null:
-        a.FolieEncounter==b.FolieEncounter&&(a.AnalyzedEnemyKeys??[]).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(b.AnalyzedEnemyKeys??[])&&a.LensNoteObserved==b.LensNoteObserved&&a.LensNoteTranslated==b.LensNoteTranslated&&a.LensRockObserved==b.LensRockObserved&&a.LensRockMoved==b.LensRockMoved&&a.TemplePresented==b.TemplePresented&&a.Vitality==b.Vitality&&a.Mana==b.Mana&&a.ArtsIntroduced==b.ArtsIntroduced&&a.PriestessInscriptionRead==b.PriestessInscriptionRead&&a.PriestessReceived==b.PriestessReceived&&a.PriestessPending==b.PriestessPending&&a.Pickups.SequenceEqual(b.Pickups)&&a.CompanionsTutorialSeen==b.CompanionsTutorialSeen&&
+        a.Grotto==b.Grotto&&a.FolieEncounter==b.FolieEncounter&&(a.AnalyzedEnemyKeys??[]).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(b.AnalyzedEnemyKeys??[])&&a.LensNoteObserved==b.LensNoteObserved&&a.LensNoteTranslated==b.LensNoteTranslated&&a.LensRockObserved==b.LensRockObserved&&a.LensRockMoved==b.LensRockMoved&&a.TemplePresented==b.TemplePresented&&a.Vitality==b.Vitality&&a.Mana==b.Mana&&a.ArtsIntroduced==b.ArtsIntroduced&&a.PriestessInscriptionRead==b.PriestessInscriptionRead&&a.PriestessReceived==b.PriestessReceived&&a.PriestessPending==b.PriestessPending&&a.Pickups.SequenceEqual(b.Pickups)&&a.CompanionsTutorialSeen==b.CompanionsTutorialSeen&&
         (a.Companions??DefaultCompanions()).OrderBy(x=>x.Key,StringComparer.Ordinal).SequenceEqual((b.Companions??DefaultCompanions()).OrderBy(x=>x.Key,StringComparer.Ordinal))&&
         (a.CompanionConversations??[]).Order(StringComparer.Ordinal).SequenceEqual((b.CompanionConversations??[]).Order(StringComparer.Ordinal));
 }

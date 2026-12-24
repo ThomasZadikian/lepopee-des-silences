@@ -2,7 +2,7 @@ using Godot;
 
 // Approved, single native combat screen. Stage is only the presentation context;
 // all encounters, including training and scripted bosses, use TacticalCombat.
-internal enum BattleStage { Training, Clearing, Hall, Palier, ProloguePreview, PrologueEncounter }
+internal enum BattleStage { Training, Clearing, Hall, Palier, ProloguePreview, PrologueEncounter, GrottoEncounter, GrottoPreview }
 
 internal static class BattleScreen
 {
@@ -84,6 +84,33 @@ internal static class BattleScreen
             }
         };
         if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la rencontre de la Folie.");}
+    }
+
+    internal static void OpenGrotto(SceneTree tree,NativePrologueInventory inventory,NativePrologueSave.Snapshot? checkpoint)
+    {
+        GrottoBattleTransaction? transaction=checkpoint is null?null:GrottoBattleTransaction.Begin(inventory,checkpoint);
+        if(checkpoint!=null&&!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(checkpoint))
+            throw new InvalidOperationException("Impossible de sauvegarder la rencontre de la salamandre.");
+        var session=transaction?.Session??SideBattleSession.StartScenario(
+            PrologueFollyEncounter.StartSalamander("Porteur",DateTimeOffset.UtcNow,inventory),inventory);
+        var battle=Instantiate();
+        battle.Configure(transaction==null?BattleStage.GrottoPreview:BattleStage.GrottoEncounter,session,"Grotte · Salamandre géante");
+        battle.Finished+=status=>
+        {
+            if(transaction?.Finish(status) is {} completed)
+            {
+                NativeProfile.Inventory=transaction.Inventory;
+                NativePrologueTravel.Pass(tree,completed);
+            }
+            else
+            {
+                NativeProfile.Resume=null;NativeProfile.NewPrologue=false;NativeProfile.ResumeCamp=false;
+                NativeProfile.ArrivingFromClearing=false;
+                var error=tree.ChangeSceneToFile(NativeProfile.MenuScene);
+                if(error!=Error.Ok)throw new InvalidOperationException($"Retour au titre impossible : {error}");
+            }
+        };
+        if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la rencontre de la salamandre.");}
     }
 
     private static SideBattle Instantiate()=>GD.Load<PackedScene>(ScenePath).Instantiate<SideBattle>();

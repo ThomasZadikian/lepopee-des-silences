@@ -32,5 +32,6 @@ public enum RunItemEffectType
     GrantTeamSkillPoints = 19,
     GrantTemporarySkill = 20,
     AttackPowerBuff = 21,
-    MagicDamageReductionBuff = 22
+    MagicDamageReductionBuff = 22,
+    Blind = 23
 }

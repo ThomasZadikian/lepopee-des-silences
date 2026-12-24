@@ -1199,5 +1199,39 @@
       "energy": 0.95,
       "phase": 3.0
     }
+  ],
+  "pickups": [
+    {
+      "id": "folie-herbe-1",
+      "at": [
+        688,
+        832
+      ],
+      "width": 40
+    },
+    {
+      "id": "folie-herbe-2",
+      "at": [
+        1728,
+        1088
+      ],
+      "width": 40
+    },
+    {
+      "id": "folie-fragment",
+      "at": [
+        1376,
+        768
+      ],
+      "width": 34
+    },
+    {
+      "id": "folie-cle",
+      "at": [
+        2016,
+        896
+      ],
+      "width": 42
+    }
   ]
 }

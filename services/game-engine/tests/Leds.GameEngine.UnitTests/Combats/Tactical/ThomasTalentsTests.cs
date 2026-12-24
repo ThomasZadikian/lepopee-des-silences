@@ -107,7 +107,7 @@ public sealed class ThomasTalentsTests
         ThomasTalents.OutgoingMultiplier(battle, fresh, ally, strike).Should().Be(1m);
         var before = ally.CurrentVitality + ally.Guard;
         Resolver.Resolve(battle, marked, strike, [ally]);
-        (before - ally.CurrentVitality - ally.Guard).Should().Be((int)Math.Round(TacticalBasicAttack.Power(marked) * .90m,
+        (before - ally.CurrentVitality - ally.Guard).Should().Be((int)Math.Round(TacticalBasicAttack.DamageAgainst(marked,ally) * .90m,
             MidpointRounding.AwayFromZero));
     }
 

@@ -23,19 +23,32 @@ public partial class TempleFolie
     void ReturnToLentilles()
     {
         if(!connected||arriving||transitioning||encounterOpening||inventory.FolieEncounters.Pending||foot.DistanceTo(entrance)>22)return;
-        transitioning=true;path.Clear();arts.CancelContext();if(veil.Active)veil.Toggle();
+        transitioning=true;path.Clear();pendingFind=null;arts.CancelContext();if(veil.Active)veil.Toggle();
         CallDeferred(nameof(PassToLentilles));
     }
 
     void PassToLentilles()=>NativePrologueTravel.Pass(GetTree(),
         NativePrologueTravel.Destination("lentilles",NativePrologueTravel.LentillesFolieReturn,4,campArrival));
 
+    void EnterGrotto()
+    {
+        if(!connected||arriving||transitioning||encounterOpening||inventory.FolieEncounters.Pending||foot.DistanceTo(exit)>22)return;
+        transitioning=true;path.Clear();pendingFind=null;arts.CancelContext();if(veil.Active)veil.Toggle();
+        CallDeferred(nameof(PassToGrotto));
+    }
+    void PassToGrotto()
+    {
+        if(NativePrologueTravel.Stage(GetTree())=="grotto-proof-reentry")NativePrologueTravel.UpdateProofBag(GetTree());
+        NativePrologueTravel.Pass(GetTree(),
+            NativePrologueTravel.Destination("grotte",inventory.Grotto.Presented?NativePrologueTravel.GrottoReentry:NativePrologueTravel.GrottoEntrance,4,campArrival));
+    }
+
     void BeginEncounter()
     {
         if(!connected||FlowProof||!inventory.FolieEncounters.Pending||encounterOpening||transitioning)return;
         // Exact pending intent remains in the inventory if storage is unavailable or
         // the process exits; the same formation is launched when the save is resumed.
-        path.Clear();arts.CancelContext();if(veil.Active)veil.Toggle();
+        path.Clear();pendingFind=null;arts.CancelContext();if(veil.Active)veil.Toggle();
         encounterOpening=true;battleSaveFailed=false;
         CallDeferred(nameof(OpenEncounter));
     }
@@ -65,6 +78,31 @@ public partial class TempleFolie
             GD.PushError("Rencontre Folie : "+ex);
             if(EncounterProof)GetTree().Quit(1);
         }
+    }
+
+    void VerifyGrottoPassage()
+    {
+        try
+        {
+            string stage=NativePrologueTravel.Stage(GetTree());
+            if(stage=="grotto-proof-folie")
+            {
+                Go(exit);for(int i=0;i<100&&!transitioning;i++)Tick(.05f,false);
+                if(!transitioning)throw new Exception("Le seuil oriental de la Folie doit mener à la grotte.");
+                GD.Print("GROTTO_FOLIE_EXIT_OK : traversée réelle du passage oriental.");
+            }
+            else if(stage=="grotto-proof-return-folie")
+            {
+                if(foot!=NativePrologueTravel.FolieGrottoReturn||!inventory.Grotto.Resolved||!inventory.Grotto.AftermathComplete||!inventory.Grotto.RunesAnalyzed||
+                    inventory.FolieEncounters.Pending)throw new Exception("Retour de la grotte invalide.");
+                NativePrologueTravel.VerifyCheckpoint(NativePrologueTravel.Destination("folie",foot,4,campArrival));
+                NativePrologueTravel.SetStage(GetTree(),"grotto-proof-reentry");
+                Go(exit);for(int i=0;i<200&&!transitioning;i++)Tick(.05f,false);
+                if(!transitioning)throw new Exception("Le retour ultérieur dans la grotte doit être possible.");
+            }
+            else throw new Exception("Vérification passage grotte inattendue : "+stage);
+        }
+        catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }
 
     void VerifyEncounterFlow()

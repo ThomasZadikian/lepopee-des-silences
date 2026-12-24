@@ -7,6 +7,7 @@ internal static class NativeProfile
     internal const string TempleScene="res://TempleScene.tscn";
     internal const string GalleryScene="res://TempleGallery.tscn";
     internal const string FolieScene="res://TempleFolie.tscn";
+    internal const string GrottoScene="res://TempleGrotto.tscn";
     internal const string LentillesScene="res://TempleLentilles.tscn";
     internal static string Name { get; set; } = "";
     internal static bool ResumeCamp { get; set; }

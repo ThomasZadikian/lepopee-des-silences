@@ -139,7 +139,8 @@ public sealed class UseTacticalItemCommandHandler
         Domain.Combats.Tactical.TacticalCombat combat, Combatant actor, RunItem item,
         Guid? targetId, TacticalAreaShape shape)
     {
-        var eligible = combat.Allies.Where(ally => !ally.IsDefeated
+        var side = item.BattleTargetingType == "SingleEnemy" ? combat.Enemies : combat.Allies;
+        var eligible = side.Where(ally => !ally.IsDefeated
             && (item.BattleTargetingType != "Self" || ally.Id == actor.Id)).ToList();
         var target = eligible.FirstOrDefault(ally => ally.Id.Value == targetId);
         if (target is null)
@@ -299,6 +300,9 @@ public sealed class UseTacticalItemCommandHandler
         {
             switch (item.EffectType)
             {
+                case RunItemEffectType.Blind:
+                    CombatBlindness.Apply(combat, actor, target, item.DisplayName);
+                    break;
                 case RunItemEffectType.AttackPowerBuff:
                 case RunItemEffectType.MagicDamageReductionBuff:
                     EngravedStones.Apply(combat, actor, target, item);

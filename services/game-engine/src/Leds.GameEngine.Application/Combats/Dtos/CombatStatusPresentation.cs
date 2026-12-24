@@ -102,6 +102,7 @@ internal sealed record CombatStatusPresentation(
             {
                 StatusEffectKind.Stun => new(Detail: "Ne peut pas agir tant que le statut est actif.", Polarity: debuff),
                 StatusEffectKind.Silence => new(Detail: "Les tours sont passés tant que le silence est actif.", Polarity: debuff),
+                StatusEffectKind.Blind => new(Detail: CombatBlindness.Detail, Polarity: debuff),
                 StatusEffectKind.GuardOverTime => new(Detail: $"+{effect.PerTickAmount} garde à chaque déclenchement.", Polarity: buff),
                 StatusEffectKind.SkillGrant => new(Detail: "Donne accès aux techniques empruntées jusqu’à l’expiration.", Polarity: buff),
                 StatusEffectKind.AffinityModifier => DescribeAffinity(effect),

@@ -28,6 +28,14 @@ internal static class NativeDiscoveries
                 inventory.LensNoteTranslated?"PARCHEMIN DÉCHIFFRÉ":"PASSAGE OBSERVÉ","PASSAGE DÉGAGÉ",
                 inventory.LensRockMoved?"Mina a déplacé le rocher. L’escalier est de nouveau accessible.":null,
                 "res://assets/temple/lentilles/parchemin-fouilles.webp"));
+        if(inventory.Grotto.RunesObserved||inventory.Grotto.PlantTriggered)
+            entries.Add(new("temple.grotte-salamandre","Les signes de la grotte","Grotte souterraine",
+                inventory.Grotto.RunesAnalyzed?"INSCRIPTION DÉCHIFFRÉE":"INDICE",
+                inventory.Grotto.RunesAnalyzed?"Le bleu ferme la voie, le rouge ouvre les yeux.":
+                    inventory.Grotto.RunesObserved?"Quatre runes sont tracées sur la paroi.":"Une plante rougeoyante a libéré une salamandre.",
+                inventory.Grotto.RunesAnalyzed?"RUNES COMPRISES":"INDICE REMARQUÉ","RENCONTRE SURMONTÉE",
+                inventory.Grotto.AftermathComplete?"L’œil a transformé la salamandre. Après notre victoire, il s’est approché, puis a disparu. La porte s’est ouverte.":null,
+                "res://assets/temple/grotte/vegetation-rouge.webp"));
         return entries;
     }
 }

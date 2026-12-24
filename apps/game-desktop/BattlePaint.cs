@@ -289,7 +289,7 @@ internal sealed class BattlePaint
         return (point,tangent);
     }
     internal void Draw(CanvasItem canvas, float time, Vector2 from, Vector2 to, float height, bool still,
-        Guid? targetId = null, bool drawShared = true, float contactTime = .537f, bool omitRankGround = false, float? sourceHeight = null)
+        Guid? targetId = null, bool drawShared = true, float contactTime = .537f, bool omitRankGround = false, float? sourceHeight = null, Transform2D? camera = null)
     {
         foreach (var track in tracks)
         {
@@ -329,9 +329,9 @@ internal sealed class BattlePaint
             {
                 // Follow the local tangent (curved only for Perce-nuit).
                 // Its luminous tip is the trajectory anchor, not its tail.
-                canvas.DrawSetTransform(at,path.Tangent.Angle());
+                canvas.DrawSetTransformMatrix((camera??Transform2D.Identity)*new Transform2D(path.Tangent.Angle(),at));
                 canvas.DrawTextureRectRegion(image,new Rect2(-pivot,size),region);
-                canvas.DrawSetTransform(Vector2.Zero);
+                canvas.DrawSetTransformMatrix(camera??Transform2D.Identity);
             }
             else canvas.DrawTextureRectRegion(image,new Rect2(at-pivot,size),region);
         }

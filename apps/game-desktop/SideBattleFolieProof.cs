@@ -77,7 +77,7 @@ public partial class SideBattle
             }
             if(view.Status!="Completed"||phase!="verdict")
                 throw new Exception($"Le parcours réel n’a pas remporté la rencontre : {view.Status}, {commands} commandes.");
-            GD.Print($"FOLIE_BATTLE_FLOW_VICTORY_OK : {commands} commandes réelles, transition de victoire.");
+            GD.Print($"{(stage==BattleStage.GrottoEncounter?"GROTTO_BATTLE_FLOW_VICTORY_OK":"FOLIE_BATTLE_FLOW_VICTORY_OK")} : {commands} commandes réelles, transition de victoire.");
             Finish();
         }
         catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}

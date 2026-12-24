@@ -16,6 +16,7 @@ public partial class TempleFolie : Node2D
     Node2D world=null!;
     Sprite2D hero=null!,veilGround=null!;
     TempleFolieLights lights=null!;
+    ExplorationPassageMarker[] passages=[];
     PointLight2D Lantern=>lights.Lantern;
     ColorRect voile=null!,fade=null!;
     ShaderMaterial voileMaterial=null!,groundMaterial=null!;
@@ -67,6 +68,9 @@ public partial class TempleFolie : Node2D
                 Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);world.AddChild(hero);
             BuildUi();
+            BuildRoomFinds(data);
+            passages=[new(world,"Entree",arrivalMark,entrance,scenery.Grid,reduced),
+                new(world,"Sortie",arrivalMark,exit,scenery.Grid,reduced)];
             if(connected&&inventory.FolieEncounters.Presented)
             {
                 var restored=new Vector2(resume!.X,resume.Y);
@@ -77,6 +81,7 @@ public partial class TempleFolie : Node2D
             Layout(0,0);
             if(connected)
             {
+                if(args.Contains("--grotte-flow-smoke")){CallDeferred(nameof(VerifyGrottoPassage));return;}
                 if(FlowProof){CallDeferred(nameof(VerifyFlow));return;}
                 if(EncounterProof){CallDeferred(nameof(VerifyEncounterFlow));return;}
                 if(inventory.FolieEncounters.Pending){BeginEncounter();return;}
@@ -84,6 +89,13 @@ public partial class TempleFolie : Node2D
                 return;
             }
             if(args.Contains("--folie-smoke")){Verify();GetTree().Quit();return;}
+            int loot=Array.IndexOf(args,"--folie-find-capture");
+            if(loot>=0)
+            {
+                var find=roomFinds.Single(f=>f.Site==NativePrologueInventory.FolieFragmentSite);
+                foot=find.Foot+new Vector2(32,0);cameraFocus=foot;cameraZoom=1.10f;
+                Layout(0,0);CallDeferred(nameof(ExportCapture),args.ElementAtOrDefault(loot+1)??"user://folie-find.png");return;
+            }
             int overview=Array.IndexOf(args,"--folie-capture"), cinema=Array.IndexOf(args,"--folie-arrival-capture");
             if(overview>=0){overviewCapture=true;CallDeferred(nameof(ExportCapture),args.ElementAtOrDefault(overview+1)??"user://folie.png");return;}
             if(cinema>=0||args.Contains("--folie-arrival-preview")||args.Contains("--folie"))
@@ -125,6 +137,11 @@ public partial class TempleFolie : Node2D
                 hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,548,21,NativeUi.Text);
             }
             if(!CanExplore)return;
+            if(elapsed<noticeEnd)
+            {
+                NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
+                hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),findNotice,HorizontalAlignment.Left,548,21,NativeUi.Text);
+            }
             NativeUi.DrawExplorationTitle(hud,"Chambre de la Folie");
             if(connected)NativeUi.DrawExplorationObjective(hud,NativeProfile.TempleDepthObjective);
             if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
@@ -158,7 +175,7 @@ public partial class TempleFolie : Node2D
     void OpenMenu()
     {
         if(!CanExplore)return;
-        path.Clear();arts.CancelContext();
+        path.Clear();pendingFind=null;arts.CancelContext();
         menu.Present("Menu",connected?"Poursuivre la traversée ou revenir à l’écran titre.":"Poursuivre la prévisualisation ou revenir à l’écran titre.", "",null,true);
         menu.Show();
     }
@@ -208,17 +225,22 @@ public partial class TempleFolie : Node2D
             if(key.Keycode==Key.E&&!arts.BlocksMovement)
             {
                 // Integration hook only; no preview scene automatically changes the traversal.
+                if(FindNear() is {} find){ApproachFind(find);return;}
                 if(foot.DistanceTo(entrance)<72){if(connected)Go(entrance);else EmitSignal(SignalName.ThresholdRequested,"entrance");}
-                else if(foot.DistanceTo(exit)<72)EmitSignal(SignalName.ThresholdRequested,"exit");
+                else if(foot.DistanceTo(exit)<72){if(connected)Go(exit);else EmitSignal(SignalName.ThresholdRequested,"exit");}
             }
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
-            Go(world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position);
+        {
+            var at=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;
+            if(FindAt(at) is {} find)ApproachFind(find);else Go(at);
+        }
     }
 
     void Go(Vector2 at)
     {
         if(!CanExplore||arts.BlocksMovement||!scenery.Grid.Can(at))return;
+        pendingFind=null;
         var route=scenery.Grid.Path(foot,at);
         if(route.Length==0)return;
         path.Clear();foreach(var cell in route)path.Enqueue(cell);
@@ -253,7 +275,7 @@ public partial class TempleFolie : Node2D
                 (Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)):Vector2.Zero;
             if(keys!=Vector2.Zero)
             {
-                path.Clear();var move=keys.Normalized()*Speed*dt;
+                path.Clear();pendingFind=null;var move=keys.Normalized()*Speed*dt;
                 foreach(var axis in new[]{new Vector2(move.X,0),new Vector2(0,move.Y)})
                     if(scenery.Grid.Can(foot+axis))foot+=axis;
                 travelled=foot.DistanceTo(previous);
@@ -268,7 +290,9 @@ public partial class TempleFolie : Node2D
             if(inventory.FolieEncounters.ObserveMovement(travelled)){BeginEncounter();return;}
             if(distanceSinceSave>=150){SaveFolie();distanceSinceSave=0;}
         }
+        if(pendingFind is {} find&&foot.DistanceTo(find.Foot)<=22)CollectRoomFind(find);
         if(connected&&previous.DistanceTo(entrance)>=22&&foot.DistanceTo(entrance)<22){ReturnToLentilles();return;}
+        if(connected&&previous.DistanceTo(exit)>=22&&foot.DistanceTo(exit)<22){EnterGrotto();return;}
         Layout(moved,dt);
     }
     float FollowPath(float dt)
@@ -329,6 +353,8 @@ public partial class TempleFolie : Node2D
         arts.Layout(foot,hero,dt,[]);
         lights.UpdateCompanions(world,arts.Caster.Visible?[(arts.CasterFoot,arts.Caster.Scale.X)]:[]);
         notebookButton.Visible=artsButton.Visible=menuButton.Visible=!arriving&&!menu.Visible&&!inventory.FolieEncounters.Pending&&!transitioning;
+        LayoutRoomFinds();
+        foreach(var passage in passages)passage.Update(elapsed,!arriving&&!transitioning&&!encounterOpening);
         hud.QueueRedraw();
     }
 
@@ -340,6 +366,16 @@ public partial class TempleFolie : Node2D
         PrologueVisualChecks.VerifyLive(this,"folie",hero);
         Require(scenery.LayerCount==16&&scenery.Pieces.Any(p=>p.Drift!=0),"Seize couches rendues et au moins un plan parallaxe requis.");
         Require(scenery.Grid.Can(entrance)&&scenery.Grid.Can(exit)&&scenery.Grid.Path(entrance,exit).Length>1,"Seuils praticables et reliés requis.");
+        Require(world.GetChildren().OfType<Node2D>().Count(n=>n.Name.ToString().StartsWith("ReperePassage",StringComparison.Ordinal))==2&&
+            passages.Select(p=>p.Threshold).ToHashSet().SetEquals([entrance,exit])&&
+            passages.All(p=>scenery.Grid.Can(p.Node.Position)&&p.Node.Position.DistanceTo(p.Threshold)<90&&p.Node.ZIndex<hero.ZIndex&&
+                p.Direction.Dot((p.Threshold-p.Node.Position).Normalized())>.99f&&p.Node.GetChildCount()==0),
+            "Les deux repères doivent épouser les seuils existants sans lumière ni obstacle additionnels.");
+        float firstPhase=passages[0].Phase;
+        passages[0].Update(1,true);
+        Require(reduced?firstPhase==passages[0].Phase:Mathf.Abs(firstPhase-passages[0].Phase)>.02f,
+            "La pulsation est discrète et respecte le mouvement réduit.");
+        GD.Print("FOLIE_PASSAGE_MARKERS_OK : entrée et sortie, repères ancrés au sol, pulsation et mouvement réduit.");
         Require(lights.Motes.Count is >=4 and <=7&&lights.Motes.All(p=>p.Light.ShadowEnabled==lights.UsesProjectedShadows&&p.Light.Texture!=null)
             &&world.GetChildren().OfType<PointLight2D>().Count()==lights.Motes.Count+1&&
             !scenery.Pieces.Any(p=>p.Group=="luminaires"),"Les particules et la lanterne doivent être les seules lumières.");
@@ -369,6 +405,7 @@ public partial class TempleFolie : Node2D
         Require(foot.DistanceTo(entrance)<24,"Le chemin de retour doit être libre.");
         int mana=inventory.Mana;
         Require(arts.SelectOwner("porteur")&&veil.Active&&inventory.Mana==mana-1,"La palette doit agir sur la prévisualisation.");
+        VerifyRoomFinds();
         Require(ReferenceEquals(native,NativeProfile.Inventory)&&NativePrologueInventory.Equivalent(saved,native.Export()),
             "La prévisualisation ne doit pas modifier l’inventaire réel.");
         Require(lights.UsesProjectedShadows!=OS.GetCmdlineUserArgs().Contains("--folie-dark"),"La variante sombre n’utilise pas d’ombres projetées anguleuses.");

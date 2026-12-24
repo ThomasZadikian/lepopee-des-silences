@@ -350,6 +350,7 @@ public sealed partial class TacticalCombat : ICombatContext
             ExpirePorteurTurnEffects(completed);
             EngravedStones.ExpireAfterActivation(this, completed);
             CombatArts.ExpireAfterActivation(this, completed);
+            CombatBlindness.ExpireAfterActivation(this, completed);
             EndMinaActivation(completed);
             if (completed == CounterGuardPorteur)
             {
@@ -440,7 +441,8 @@ public sealed partial class TacticalCombat : ICombatContext
             * WatcherIncomingMultiplier(combatant) * ButlerIncomingMultiplier(combatant) * MinaCombatKit.IncomingDamageMultiplier(combatant) * ManeTalents.IncomingDamageMultiplier(combatant),
             WatcherProtector(combatant) is not null || ManeTalents.Effect(combatant, ManeTalents.Soothing) is not null ? SharePeriodicDamage : null,
             status => status.FirstStackSourceId is { } sourceId && AllCombatants.FirstOrDefault(unit => unit.Id.Value == sourceId) is { } source
-                ? ButlerOutgoingMultiplier(source) * HallCrackedTrayDamageMultiplier(source, combatant) : 1m);
+                ? ButlerOutgoingMultiplier(source) * HallCrackedTrayDamageMultiplier(source, combatant) : 1m,
+            (effect,scheduled,amount)=>RollPeriodicCritical(combatant,effect,scheduled,amount));
 
         int SharePeriodicDamage(CombatStatusEffect effect, int incoming)
         {
@@ -550,6 +552,27 @@ public sealed partial class TacticalCombat : ICombatContext
             MarkActiveCombatantActed();
             AdvanceActivation();
         }
+    }
+
+    /// <summary>Each stack and scheduled tick uses its own source Focus.
+    /// Source-less/environmental effects cannot critically hit. Seeds are stable
+    /// across saves; a defeated source is still the origin of its applied effect.</summary>
+    private (int Amount,bool Critical) RollPeriodicCritical(Combatant target,CombatStatusEffect effect,int scheduled,int amount)
+    {
+        if(amount<=0||effect.Stacks<=0)return (amount,false);
+        int perStack=amount/effect.Stacks;
+        int total=0;bool any=false;
+        for(int i=0;i<effect.Stacks;i++)
+        {
+            var id=effect.StackSourceIds[i];
+            var caster=id.HasValue?AllCombatants.FirstOrDefault(unit=>unit.Id.Value==id.Value):null;
+            bool crit=caster is not null&&perStack>0&&DeterministicCombatRoll.UnitInterval(
+                FormattableString.Invariant($"periodic-crit|{Id.Value:N}|{target.Id.Value:N}|{effect.Key}|{scheduled}|{id:N}|{i}"))
+                <CriticalHitCalibration.ChanceFor(caster);
+            any|=crit;
+            total=(int)Math.Min(int.MaxValue,(long)total+(crit?CriticalHitCalibration.TacticalAmount(perStack):perStack));
+        }
+        return (total,any);
     }
 
     private ActivationTicks? ApplyMetronomeIfActive(Guid activeCombatantId)

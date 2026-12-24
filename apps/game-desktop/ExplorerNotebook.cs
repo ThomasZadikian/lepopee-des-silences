@@ -579,13 +579,14 @@ internal sealed partial class ExplorerNotebook : Control
                 EngravedStones.RedKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-rouge.webp"),
                 EngravedStones.BlueKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-bleue.webp"),
                 EngravedStones.GreenKey=>GD.Load<Texture2D>("res://assets/temple/lentilles/pierre-verte.webp"),
+                FolieFinds.FragmentKey or FolieFinds.OldKey=>FolieFindArt.Texture(item.DefinitionKey),
                 _=>CampItemArt.Crystal()
             };
             row.AddChild(icon);var words=new VBoxContainer();words.SizeFlagsHorizontal=SizeFlags.ExpandFill;row.AddChild(words);
             Write(words,$"{item.DisplayName} ×{group.Sum(i=>i.Quantity)}",Vector2.Zero,new(453,0),26,Light);
-            var effect=EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
+            var effect=FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
             Write(words,$"Commune · {effect}",Vector2.Zero,new(453,0),21,Light);
-            if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or EngravedStones.GreenKey or NativePrologueInventory.PencilKey)
+            if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or EngravedStones.GreenKey or NativePrologueInventory.PencilKey or FolieFinds.FragmentKey or FolieFinds.OldKey)
                 Write(words,item.Description,Vector2.Zero,new(453,0),19,Gold);
         }
         if(bag.Count(ClearingEncounter.HerbKey)>0)

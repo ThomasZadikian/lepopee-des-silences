@@ -109,6 +109,8 @@ public partial class SideBattle
         CheckUndergroundFloor(Canvas,ArenaScale);
         BattleReplayChecks.Verify();
         BattleMotionTiming.Verify();
+        BattleCamera.Verify();
+        BattleDepthScenery.Verify();
         BattleArtSeal.Verify(Tex);
         BattleCharsets.Verify(Tex);
         BattleTargetHalo.Verify();
@@ -129,6 +131,9 @@ public partial class SideBattle
                     if(cue is { } e &&
                        (e.Kind!="Skill"||e.Automatic||e.SkillKey is "action.basic.attack" or "skill.basic.strike" or "action.basic.guard" or "skill.basic.guard")&&ArtSealActive)
                         throw new Exception("Le rejeu a montré un sceau sur une action de base ou un effet non lancé.");
+                    if(!reduced&&cue?.Impacts.Any(i=>i.VitalityDelta!=0||i.GuardAbsorbed!=0||i.GuardGranted!=0||
+                        i.Missed||i.Dodged||i.Effectiveness=="Immune"||i.AppliedEffects is {Count:>0})==true&&duration-contactAt<1.15f)
+                        throw new Exception("Le résultat de l’impact doit rester lisible au moins 1,15 seconde avant la suite.");
                     Contact();
                 }
                 Next();
@@ -164,12 +169,19 @@ public partial class SideBattle
         if (resumed.RequireActiveTacticalCombat().Id.Value != view.Id) throw new Exception("Combat perdu");
         if (!IsClearing)
         {
+            CombatCriticalRulesProof.Verify();
             VerifyPriestessProtection();
             VerifyEngravedStones();
             VerifyGreenStone();
+            VerifyFolieFinds();
             VerifyCombatArts();
+            if(Tex(SalamanderBreathAtlas).GetSize()!=new Vector2(1536,1024)||
+                SalamanderBreathCell(7).End!=new Vector2(1536,1024))
+                throw new Exception("Planche aquarelle de la Gerbe de flamme invalide.");
+            GD.Print("SALAMANDER_BREATH_PAINT_OK : huit poses peintes, ancre et format de planche.");
             PrologueFollyEncounter.Verify();
             FolieBattleTransaction.Verify();
+            GrottoBattleTransaction.Verify();
             VerifyTransport((SideBattleSession)session);
             foreach (var k in SideBattleSession.Presets)
             {
@@ -179,7 +191,8 @@ public partial class SideBattle
                 try { session.Send(new("pass", Guid.NewGuid())).GetAwaiter().GetResult(); throw new Exception("Acteur périmé accepté"); }
                 catch (ConflictException) { }
                 Press("Attaque"); Choose(target); Drain();
-                if (before - life[target] != a.BasicAttack.Damage) throw new Exception("Delta incorrect");
+                int predicted=a.BasicAttack.TargetPreviews!.Single(p=>p.TargetId==target).Amount;
+                if (before - life[target] != predicted) throw new Exception("Delta incorrect par rapport à la prévision non critique");
             }
             Reset("melee");Drain();
             var beforeArts=view.ActiveCombatantId;
@@ -329,6 +342,10 @@ public partial class SideBattle
             throw new Exception("La prévision de dégâts chevauche les PV, les personnages ou les commandes.");
         // The visual tag is a second way to point at the same live target.
         if(UnitAt(labels[wolfId].GetCenter())!=wolfId)throw new Exception("La plaque du loup doit être ciblable.");
+        cameraPose=BattleCamera.Waiting(Canvas,3,false);
+        if(UnitAt(cameraPose*labels[wolfId].GetCenter())!=wolfId||UnitAt(cameraPose*frames[wolfId].Bounds.GetCenter())!=wolfId)
+            throw new Exception("Le ciblage doit suivre le travelling.");
+        cameraPose=Transform2D.Identity;
         GD.Print("SIDE_BATTLE_TARGET_LAYOUT_OK");
         var events= session.Send(selection!.Order with {Target=wolfId}).GetAwaiter().GetResult().Events;
         var flame=events.Single(e=>e.SkillKey=="skill.porteur.perce-nuit");
@@ -659,6 +676,82 @@ public partial class SideBattle
         GD.Print("COMBAT_ARTS_EFFECTS_OK : verrou, coûts 10/10/10/7, ciblage refusé, protection réelle, mouvement, analyse persistante, apaisement, limite.");
     }
 
+    private static void VerifyFolieFinds()
+    {
+        var bag=new NativePrologueInventory();
+        bag.IntroduceArtsFromStory();
+        bag.ObserveLensNote();bag.ReadLensNote();bag.ObserveLensRock();bag.MoveLensRock();
+        var herb1=bag.Collect("folie-herbe-1");
+        var herb2=bag.Collect("folie-herbe-2");
+        var fragment=bag.Collect("folie-fragment");
+        var key=bag.Collect("folie-cle");
+        if(herb1?.DefinitionKey!=ClearingEncounter.HerbKey||herb2?.DefinitionKey!=ClearingEncounter.HerbKey||
+           fragment is null||key is null||bag.Count(ClearingEncounter.HerbKey)!=2||
+           !fragment.CanConsumeInCombat||fragment.IsUsableOutsideCombat||key.CanConsumeInCombat||key.IsUsableOutsideCombat||
+           bag.Collect("folie-cle")!=null||!NativePrologueInventory.Valid(bag.Export()))
+            throw new Exception("Les quatre trouvailles de la Folie doivent être uniques et utilisables conformément à leur définition.");
+        var saved=bag.Export();
+        bag=NativePrologueInventory.Restore(saved);
+        if(!NativePrologueInventory.Equivalent(saved,bag.Export()))
+            throw new Exception("Les quatre trouvailles doivent survivre à la reprise.");
+        fragment=bag.Items.Single(i=>i.Id==fragment.Id);
+        var run=BattleCharsetReference.Start("Vérification",DateTimeOffset.UtcNow);
+        var native=SideBattleSession.StartScenario(run,bag);
+        var combat=run.RequireActiveTacticalCombat();
+        var actor=combat.Allies.First();
+        var foe=combat.Enemies.First();
+        var item=native.View.UsableBattleItems.Single(i=>i.ItemId==fragment.Id.Value);
+        if(item.TargetingType!="SingleEnemy"||item.LegalTargetIds is null||
+           !item.LegalTargetIds.ToHashSet().SetEquals(combat.Enemies.Where(e=>!e.IsDefeated).Select(e=>e.Id.Value)))
+            throw new Exception("Le fragment doit cibler uniquement un ennemi vivant.");
+        try
+        {
+            native.Send(new("item",actor.Id.Value,actor.Id.Value,Item:fragment.Id.Value)).GetAwaiter().GetResult();
+            throw new Exception("Le fragment ne doit pas viser un allié.");
+        }
+        catch(ConflictException){}
+        if(fragment.Quantity!=1)throw new Exception("Une cible invalide ne doit pas consommer le fragment.");
+        native.Send(new("item",actor.Id.Value,foe.Id.Value,Item:fragment.Id.Value)).GetAwaiter().GetResult();
+        if(fragment.Quantity!=0||!foe.StatusEffects.Any(e=>e.DisplayName=="Aveuglement"))
+            throw new Exception("L’objet consommé doit appliquer l’aveuglement.");
+        var resolver=new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver();
+        foe.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
+        foreach(var ally in combat.Allies)ally.DebugSetVitals(ally.MaxVitality,12);
+        var hp=combat.Allies.Select(a=>(a.CurrentVitality,a.Guard)).ToArray();
+        var group=CombatantSkill.Create("test.folie.blind","Attaque de zone","Damage","AllEnemies","Damage",
+            0,0,30,category:"Magic",emotionalRegister:"Neutral");
+        var missed=resolver.Resolve(combat,foe,group,combat.Allies);
+        if(!combat.Allies.Select(a=>(a.CurrentVitality,a.Guard)).SequenceEqual(hp)||
+           missed.LogEntries.Count(e=>e.Type=="AttackMissed")!=combat.Allies.Count||
+           foe.StatusEffects.Any(e=>e.DisplayName=="Aveuglement"))
+            throw new Exception("La prochaine attaque de zone doit rater toutes ses cibles sans toucher les PV ni la garde.");
+        resolver.Resolve(combat,foe,group,combat.Allies);
+        if(combat.Allies.Select(a=>(a.CurrentVitality,a.Guard)).SequenceEqual(hp))
+            throw new Exception("La deuxième attaque ne doit plus être aveuglée.");
+        // Even a guaranteed basic hit misses; a non-attacking activation
+        // does not consume the effect early, but the owner’s turn expires it.
+        CombatBlindness.Apply(combat,actor,foe,"Fragment bioluminescent");
+        var victim=combat.Allies.Last();
+        victim.DebugSetVitals(victim.MaxVitality,12);
+        var basicMiss=resolver.Resolve(combat,foe,TacticalBasicAttack.For(foe),[victim]);
+        if(victim.CurrentVitality!=victim.MaxVitality||victim.Guard!=12||
+            !basicMiss.LogEntries.Any(e=>e.Type=="AttackMissed")||foe.StatusEffects.Any(e=>e.Kind==Leds.GameEngine.Domain.Combats.StatusEffects.StatusEffectKind.Blind))
+            throw new Exception("L’attaque de base doit rater même si elle est normalement garantie.");
+        foreach(var ally in combat.Allies)ally.DebugSetVitals(ally.MaxVitality,0);
+        CombatBlindness.Apply(combat,actor,foe,"Fragment bioluminescent");
+        CombatBlindness.Apply(combat,actor,foe,"Fragment bioluminescent");
+        for(int i=0;i<20&&combat.ActiveCombatantId!=foe.Id.Value;i++)combat.AdvanceToNextCombatant();
+        if(combat.ActiveCombatantId!=foe.Id.Value||foe.StatusEffects.Count(e=>e.Key==CombatBlindness.Status)!=1)
+            throw new Exception("L’aveuglement doit survivre jusqu’au prochain tour du porteur sans cumuler.");
+        combat.AdvanceToNextCombatant();
+        if(foe.StatusEffects.Any(e=>e.Key==CombatBlindness.Status))
+            throw new Exception("L’aveuglement doit disparaître à la fin du tour, même sans attaque.");
+        var recovered=NativePrologueInventory.Restore(bag.Export());
+        if(recovered.Count(fragment.DefinitionKey)!=0||!recovered.Collected("folie-fragment")||recovered.Count(key.DefinitionKey)!=1)
+            throw new Exception("La consommation et la clé doivent persister.");
+        GD.Print("FOLIE_FINDS_COMBAT_OK : quatre objets uniques, ciblage hostile, attaque ratée, consommation et reprise.");
+    }
+
     private static void VerifyGreenStone()
     {
         var run=BattleCharsetReference.Start("Vérification",DateTimeOffset.UtcNow);
@@ -743,7 +836,8 @@ public partial class SideBattle
         target.DebugSetVitals(100,0);
         target.GrantPriestessBlessing();
         var resolver=new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver();
-        int raw=TacticalBasicAttack.Power(wolf);
+        wolf.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
+        int raw=TacticalBasicAttack.DamageAgainst(wolf,target);
         resolver.Resolve(actual,wolf,TacticalBasicAttack.For(wolf),[target]);
         if(target.CurrentVitality!=100-(raw/2+raw%2)||target.HasPriestessBlessing)
             throw new Exception("Résolution du premier impact de combat incorrecte.");
