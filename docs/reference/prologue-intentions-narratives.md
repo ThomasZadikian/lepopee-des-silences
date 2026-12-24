@@ -8,6 +8,8 @@ Décisions narratives données par Thomas le 23 décembre 2026. Elles constituen
 - Mina est la sœur de Satyr. Ils sont inséparables ; leurs pouvoirs ne font qu’un pour une raison inconnue. Ne pas inventer l’origine de ce lien.
 - Le Palais est millénaire et inexorable, indépendant de la traversée. Le jeu constitue un préquel du *Pèlerin* ; le protagoniste du livre, Thomas Sartre, est un descendant de Satyr. La traversée reste à écrire ; l’introduction narrative ne s’achève pas au Hall mais probablement plusieurs salles après.
 
+- Conformément au manuscrit du *Pèlerin* et à la validation de Thomas le 24 décembre 2026, le frère et la sœur se nomment **Satyr Omoncul** et **Mina Omoncul**, sans changement de leur identité technique ni de leur lien. La datation précise de l’expédition demeure à valider.
+
 ## Dialogue en jeu
 
 La conversation de recrutement dans `apps/game-desktop/assets/camp.json` contient les 22 répliques validées : découverte initiale, danger de la chambre, intérêt du Conseil, engagement de Mina aux côtés de Satyr, puis retour vers Basile. Les raisons spécifiques de chacun ne doivent être révélées qu’au rythme décidé par l’auteur. La dernière validation ajoute Satyr et Mina à l’équipe, affiche l’objectif « Aller voir Basile » et rend au joueur le contrôle du Porteur. Les prochains dialogues ne sont pas encore rédigés.

@@ -17,8 +17,8 @@ internal static class BattleCharsetReference
         var heroes=new (string Key,string Name,SideBattleRank Rank)[]
         {
             ("character.player.self",name,SideBattleRank.Front),
-            ("character.mina","Mina Rastre",SideBattleRank.Middle),
-            ("character.thomas","Satyr Rastre",SideBattleRank.Middle),
+            ("character.mina","Mina Omoncul",SideBattleRank.Middle),
+            ("character.thomas","Satyr Omoncul",SideBattleRank.Middle),
             ("character.mane","Hizumi Mastore",SideBattleRank.Back)
         };
         var snapshots=heroes.Select((h,i)=>RunCharacterSnapshot.Create(Guid.NewGuid(),h.Key,h.Name,

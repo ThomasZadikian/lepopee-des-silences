@@ -6,8 +6,10 @@ public sealed class PalaceHeroNamesTests
 {
     [Theory]
     [InlineData("character.mane", "Mané", "Hizumi Mastore")]
-    [InlineData("character.thomas", "Thomas", "Satyr Rastre")]
-    [InlineData("character.mina", "Mina", "Mina Rastre")]
+    [InlineData("character.thomas", "Thomas", "Satyr Omoncul")]
+    [InlineData("character.mina", "Mina", "Mina Omoncul")]
+    [InlineData("character.thomas", "Satyr Rastre", "Satyr Omoncul")]
+    [InlineData("character.mina", "Mina Rastre", "Mina Omoncul")]
     [InlineData("character.player.self", "Emma", "Emma Hisore")]
     [InlineData("character.player.self", "Jean Luc hisore ", "Jean Luc Hisore")]
     [InlineData("player.self", "Emma Hisore", "Emma Hisore")]

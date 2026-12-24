@@ -178,7 +178,8 @@ public partial class Camp
                     new Page(Str(data.GetProperty("speakers"),speaker),text,Str(data.GetProperty("portraits"),speaker)));
             }).ToArray();
             if(script.Length<22||!pages.SequenceEqual(expectedPages)||
-               !pages.Any(p=>p.Name=="Mina Rastre")||!pages.Any(p=>p.Name=="Satyr Rastre")||
+               Str(script[0],"text")!="Mina et Satyr Omoncul, je présume ?"||
+               !pages.Any(p=>p.Name=="Mina Omoncul")||!pages.Any(p=>p.Name=="Satyr Omoncul")||
                !pages.Any(p=>p.Name=="Hizumi Mastore")||
                !string.Join(" ",pages.Select(p=>p.Text.Replace('\n',' '))).Contains("origines mêmes")||
                !Str(script[^1],"text").StartsWith("Retournons voir Basile.",StringComparison.Ordinal))
@@ -213,7 +214,7 @@ public partial class Camp
         {
             var roster=ExplorerNotebook.Party(NativeProfile.DisplayName,phase);
             if(!roster.Select(e=>e.Key).SequenceEqual(new[]{"porteur","mane","thomas","mina"})||
-               roster[2].Name!="Satyr Rastre"||roster[3].Name!="Mina Rastre"||
+               roster[2].Name!="Satyr Omoncul"||roster[3].Name!="Mina Omoncul"||
                ObjectiveText!="Aller voir Basile"||notice!="Mina et Satyr ont rejoint le groupe"||
                actors.Any(a=>a.Hero&&a.Art.Sprite.Visible)||follow!=initialFollow||
                Math.Abs(zoom-(follow?FollowZoom:1))>.001f||!grid.Can(pos))

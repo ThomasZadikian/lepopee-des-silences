@@ -18,7 +18,7 @@ tableaux, pas l'inverse.
   respiration par étirement ou de poses obtenues par interpolation.
   Les pas suivent la distance parcourue, pas le nombre d'images affichées.
   Nearest et découpe d'atlas fermée.
-- Le Porteur, Mina Rastre, Satyr Rastre et Hizumi Mastore conservent leurs
+- Le Porteur, Mina Omoncul, Satyr Omoncul et Hizumi Mastore conservent leurs
   silhouettes, coiffures, vêtements et accessoires respectifs.
 - Les cinq résidents du Camp disposent chacun d'une feuille distincte,
   quatre poses sur cellules 160 × 148. Les poses assises et la découpe

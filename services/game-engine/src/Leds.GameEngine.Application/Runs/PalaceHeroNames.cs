@@ -7,8 +7,8 @@ public static class PalaceHeroNames
 
     public static string Display(string key, string name) => key.ToLowerInvariant() switch
     {
-        "character.mina" => "Mina Rastre",
-        "character.thomas" => "Satyr Rastre",
+        "character.mina" => "Mina Omoncul",
+        "character.thomas" => "Satyr Omoncul",
         "character.mane" => "Hizumi Mastore",
         "character.player.self" or "player.self" or "archetype.porteur" => WithSurname(name),
         _ => name,

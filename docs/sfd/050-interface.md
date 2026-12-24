@@ -20,7 +20,7 @@ Après connexion, le lancement affiche directement cet écran titre, même sans 
 
 Le choix et la création du Porteur, le Seuil, sa confirmation de remplacement de traversée et les pages de préparation du personnage reprennent la palette Nocturne des menus en jeu. Le Seuil distingue clairement l’action disponible : démarrer sans traversée ouverte, ou reprendre quand une sauvegarde est disponible. L’habillage ne remplace ni les règles de compte, ni la confirmation avant abandon, ni la cinématique d’ouverture. Les écrans d’authentification ne font pas partie de cette passe.
 
-Le titre du Porteur reste celui de sa classe. À l’affichage, il porte le prénom choisi par le joueur suivi de **Hisore**. Les trois autres protagonistes sont **Hizumi Mastore**, **Satyr Rastre** et **Mina Rastre**. La sélection, le groupe, les portraits de dialogue et les fiches de combat conservent leurs identifiants historiques ; les sauvegardes et les règles de départage ne sont pas modifiées.
+Le titre du Porteur reste celui de sa classe. À l’affichage, il porte le prénom choisi par le joueur suivi de **Hisore**. Les trois autres protagonistes sont **Hizumi Mastore**, **Satyr Omoncul** et **Mina Omoncul**. La sélection, le groupe, les portraits de dialogue et les fiches de combat conservent leurs identifiants historiques ; les sauvegardes et les règles de départage ne sont pas modifiées.
 
 ## Parcours et hiérarchie des menus
 
