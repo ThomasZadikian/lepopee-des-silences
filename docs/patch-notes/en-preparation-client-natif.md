@@ -107,3 +107,5 @@
 - Arts et Talents : catégorie et entrée distinctes dans le combat et le Carnet, accès direct aux Arts au Camp et au Temple. Techniques renommées Talents sans changer leurs clés, effets ni règles ; tutoriel adapté. Le registre des Arts est vide et exclusivement réservé aux personnages originaires du monde du *Pèlerin*, sans attribution aux habitants du Palais.
 
 - Les Arts restent grisés dans le Carnet, au Camp, au Temple et en combat jusqu’à leur introduction scénaristique. Aucun clic, raccourci ni ouverture directe ne permet de contourner ce verrou ; un seul Art par personnage est prévu, dont les usages restent à définir.
+
+- Règles des Arts à venir : plusieurs Arts par personnage sont désormais possibles, utilisation de mana en combat, un usage partagé par personnage et par combat au départ, pas de réutilisation d’un même Art, utilisations hors combat illimitées. Contrat préparé sans attribuer ni débloquer d’Arts.

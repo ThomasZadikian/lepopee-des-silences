@@ -219,3 +219,7 @@ d’interception. Si une riposte suit, son entaille se reflète au sol sur le ra
 de l’attaquant. Chaque gerbe accompagne uniquement l’impact confirmé sur sa
 cible, dans l’ordre du moteur, sans ajouter de pause.
 Voir la [règle précise de Contre-garde](060-porteur-et-talents.md#contre-garde).
+
+### Règles des Arts personnels
+
+Un personnage peut détenir plusieurs Arts propres. Après déblocage de cette catégorie par le scénario, une invocation valide en combat consomme du mana et compte dans la limite initiale d’une utilisation par personnage et par combat, tous Arts confondus ; un Art donné ne peut jamais être invoqué deux fois dans le même combat selon la règle initiale. Un ciblage abandonné n’est pas une utilisation. Hors combat les utilisations sont illimitées. Les définitions et leur raccordement aux commandes sont ultérieurs.

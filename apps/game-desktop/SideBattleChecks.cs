@@ -124,7 +124,22 @@ public partial class SideBattle
             if(panel!=""||selection!=null||view.ActiveCombatantId!=beforeArts||journal.Count!=journalBefore||
                !buttons.Any(b=>b.Text.StartsWith("Talents")&&!b.Disabled))
                 throw new Exception("Le menu Arts verrouillé est inaccessible sans consommer d’action.");
-            GD.Print("COMBAT_ARTS_CATEGORY_OK : registre vide, origine explicite, Talents distincts et verrou narratif.");
+            // Disposable definitions exercise the rules without granting an Art.
+            var artA=new CharacterArtDefinition("test.art.a",CharacterArts.CanonicalOwner(owner),"A","test.skill.a","test.action.a");
+            var artB=artA with {Key="test.art.b",CombatSkillKey="test.skill.b"};
+            if(!CharacterArts.CanUseInCombat(artA,owner,true,10,5,[])||
+               CharacterArts.CanUseInCombat(artA,owner,false,10,5,[])||
+               CharacterArts.CanUseInCombat(artA,owner,true,4,5,[])||
+               CharacterArts.CanUseInCombat(artA,owner,true,10,0,[])||
+               CharacterArts.CanUseInCombat(artB,owner,true,10,5,[artA.Key])||
+               CharacterArts.CanUseInCombat(artA,owner,true,10,5,[artA.Key],2)||
+               !CharacterArts.CanUseInCombat(artB,owner,true,10,5,[artA.Key],2)||
+               CharacterArts.CanUseInCombat(artA,"character.mina",true,10,5,[])||
+               !CharacterArts.CanUseInExploration(artA,owner,true)||
+               !CharacterArts.CanUseInExploration(artA,owner,true)||
+               CharacterArts.CanUseInExploration(artA,owner,false))
+                throw new Exception("Le contrat des Arts doit respecter mana, propriétaire, limite commune, non-répétition et exploration illimitée.");
+            GD.Print("COMBAT_ARTS_CATEGORY_OK : registre vide, origine explicite, Talents distincts, verrou et contrat des usages.");
             Reset("talent-interposition"); Drain(); Press("Talents"); Press("Contre-garde");
             if (journal.Count == 0) throw new Exception("Réaction manquante");
             Reset("grand-mannequin"); Drain();
