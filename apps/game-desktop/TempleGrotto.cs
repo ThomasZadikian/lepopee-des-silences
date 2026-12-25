@@ -68,6 +68,7 @@ public partial class TempleGrotto : Node2D
                 if(!inventory.Grotto.Presented)StartArrival();
                 return;
             }
+            if(args.Contains("--faille-flow-smoke")){CallDeferred(nameof(BeginFernProof));return;}
             if(args.Contains("--grotte-smoke")){Verify();GetTree().Quit();return;}
             if(args.Contains("--grotte-story-smoke")){VerifyStoryOrder();GetTree().Quit();return;}
             if(args.Contains("--grotte-aftermath-smoke")||args.Contains("--grotte-aftermath-preview")||args.Contains("--grotte-aftermath-film"))
@@ -171,6 +172,34 @@ public partial class TempleGrotto : Node2D
         transitioning=true;path.Clear();pendingTarget=null;arts.CancelContext();if(veil.Active)veil.Toggle();
         CallDeferred(nameof(PassToFolie));
     }
+    void EnterFern()
+    {
+        if(!connected||!CanExplore||!inventory.Grotto.DoorUnlocked||arts.BlocksMovement||foot.DistanceTo(scenery.DoorApproach)>=22)return;
+        transitioning=true;path.Clear();pendingTarget=null;arts.CancelContext();if(veil.Active)veil.Toggle();
+        CallDeferred(nameof(PassToFern));
+    }
+    void PassToFern()
+    {
+        // Keep a separate compatible checkpoint at the last reversible room.
+        // Do not overwrite or automatically restore the user's active save.
+        if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(
+            NativePrologueTravel.Destination("grotte",NativePrologueTravel.GrottoFernReturn,4,campArrival),
+            NativePrologueSave.PreFernPath))GD.PushWarning("Sauvegarde de retour avant la Faille non disponible.");
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("faille",NativePrologueTravel.FernArrival,4,campArrival));
+    }
+    void BeginFernProof()
+    {
+        try{
+            connected=true;NativeProfile.Name="Alix";NativeProfile.Inventory=inventory;
+            Go(scenery.DoorApproach);for(int i=0;i<2000&&path.Count>0;i++)Tick(.04f,false);
+            if(transitioning||foot.DistanceTo(scenery.DoorApproach)>=22||NativePrologueSave.Valid(NativePrologueTravel.Destination("faille",NativePrologueTravel.FernArrival,4,campArrival)))
+                throw new InvalidOperationException("La porte ne doit pas mener à la Faille avant la scène finale.");
+            inventory.Grotto.Begin();inventory.Grotto.Complete();inventory.Grotto.FinishAftermath();scenery.MarkPlantEmerged();scenery.SetRed(1);scenery.SetDoorOpen(1);
+            NativePrologueTravel.BeginProof(GetTree());NativePrologueTravel.SetStage(GetTree(),"fern-enter");
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+            if(!transitioning)throw new InvalidOperationException("La porte ouverte doit mener à la Faille.");
+        }catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
+    }
     void PassToFolie()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("folie",NativePrologueTravel.FolieGrottoReturn,4,campArrival));
 
     public override void _UnhandledInput(InputEvent e)
@@ -197,6 +226,7 @@ public partial class TempleGrotto : Node2D
         {
             if(k.Keycode==Key.Escape){OpenMenu();return;}
             if(k.Keycode==Key.F5){SaveGrotto();return;}
+            if(k.Keycode==Key.E&&connected&&inventory.Grotto.DoorUnlocked&&foot.DistanceTo(scenery.DoorApproach)<76){if(foot.DistanceTo(scenery.DoorApproach)<22)EnterFern();else Go(scenery.DoorApproach);return;}
             if(k.Keycode==Key.E&&TryStoryNear())return;
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
@@ -255,6 +285,7 @@ public partial class TempleGrotto : Node2D
         if(arriving&&arrivalTime>=3.0f&&path.Count==0){FinishArrival();return;}
         if(CanExplore&&pendingTarget!=null&&foot.DistanceTo(Stand(pendingTarget))<24)
         {var target=pendingTarget;pendingTarget=null;Interact(target);}
+        if(connected&&CanExplore&&inventory.Grotto.DoorUnlocked&&previous.DistanceTo(scenery.DoorApproach)>=22&&foot.DistanceTo(scenery.DoorApproach)<22){EnterFern();return;}
         if(connected&&CanExplore&&previous.DistanceTo(scenery.Entrance)>=20&&foot.DistanceTo(scenery.Entrance)<20){ReturnToFolie();return;}
         if(connected&&CanExplore&&motion.Length()>0){distanceSinceSave+=motion.Length();if(distanceSinceSave>130)SaveGrotto();}
         Layout(motion.Length(),dt);

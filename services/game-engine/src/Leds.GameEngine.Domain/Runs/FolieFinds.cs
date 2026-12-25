@@ -13,8 +13,8 @@ public static class FolieFinds
         isUsableInCombat: true, isUsableOutsideCombat: false, maxStack: 1);
 
     public static RunItem CreateKey() => RunItem.Create(OldKey, "Vieille clé",
-        "Une vieille clé rouillée en bois.", RunItemType.Passive, RunItemRarity.Common, 1,
-        RunItemEffectType.None, 0, isUsableInCombat: false, isUsableOutsideCombat: false);
+        "Une vieille clé rouillée en bois.", RunItemType.Consumable, RunItemRarity.Common, 1,
+        RunItemEffectType.None, 0, isUsableInCombat: false, isUsableOutsideCombat: false, maxStack: 1);
 
     public static string? EffectLabel(RunItem item) => item.DefinitionKey switch
     {

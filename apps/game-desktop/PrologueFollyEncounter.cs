@@ -44,13 +44,13 @@ internal static class PrologueFollyEncounter
         var p=PlayerCharacterStatBlock.CreateDefaultPorteur();
         var heroes=new List<(string Key,string Name,string Register,RunCharacterStatSnapshot Stats)>
         {
-            ("porteur",name,"Neutral",RunCharacterStatSnapshot.Create(p.MaxVitality,p.AttackPower,p.Defense,p.StartingGuard,p.Speed,p.Initiative,p.Focus,p.Mana,p.Charge,p.MagicAttack,p.MagicDefense,p.Movement))
+            ("porteur",name,"Neutral",RunCharacterStatSnapshot.Create(inventory.MaxVitalityFor("porteur"),p.AttackPower,p.Defense,p.StartingGuard,p.Speed,p.Initiative,p.Focus,p.Mana,p.Charge,p.MagicAttack,p.MagicDefense,p.Movement))
         };
         foreach(var entry in HallStarterRoster.Create().OrderBy(e=>e.Slug=="mane"?2:e.Slug=="thomas"?1:0))
         {
             var c=entry.Stats;
             heroes.Add((entry.Slug,entry.Slug switch {"mina"=>"Mina Omoncul","thomas"=>"Satyr Omoncul",_=>"Hizumi Mastore"},entry.Register,
-                RunCharacterStatSnapshot.Create(c.MaxVitality,c.AttackPower,c.Defense,c.StartingGuard,c.Speed,c.Initiative,c.Focus,c.Mana,c.Charge,c.MagicAttack,c.MagicDefense)));
+                RunCharacterStatSnapshot.Create(inventory.MaxVitalityFor(entry.Slug),c.AttackPower,c.Defense,c.StartingGuard,c.Speed,c.Initiative,c.Focus,c.Mana,c.Charge,c.MagicAttack,c.MagicDefense)));
         }
         var snapshots=heroes.Select(h=>RunCharacterSnapshot.Create(Guid.NewGuid(),h.Key=="porteur"?"character.player.self":"character."+h.Key,h.Name,h.Stats,[],emotionalRegisterCode:h.Register)).ToArray();
         var player=Guid.NewGuid();
@@ -59,7 +59,7 @@ internal static class PrologueFollyEncounter
             select new EmotionalAffinityRuleSnapshot(attack,defense,DamageEffectiveness.Neutral,1));
         var site=MapNode.Create(NodeEventType.Combat,20,"training.no-loot",0,0,[]);
         var room=Room.Create(0,RoomType.Threshold,"Neutral",null,[site]);
-        var run=Run.StartNew(player,seed,Room.InfiniteWayLayout,"intro",room,now,maxHp:p.MaxVitality,
+        var run=Run.StartNew(player,seed,Room.InfiniteWayLayout,"intro",room,now,maxHp:inventory.MaxVitalityFor("porteur"),
             currentHp:Math.Max(1,inventory.VitalityFor("porteur")),attack:p.AttackPower,defense:p.Defense,speed:p.Speed,
             mana:inventory.ManaFor("porteur"),maxMana:p.Mana,emotionalAffinityMatrix:matrix,mode:RunMode.DeveloperCombatTraining);
         run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(player,name,snapshots,now));

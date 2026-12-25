@@ -42,7 +42,7 @@ internal sealed partial class ExplorerNotebook : Control
     {
         var sessionInventory=sourceInventory??NativeProfile.Inventory;
         var result = new List<Entry> {
-            new("porteur", PalaceHeroNames.Display("character.player.self", givenName), PlayerCharacterStatBlock.CreateDefaultPorteur(),
+            new("porteur", PalaceHeroNames.Display("character.player.self", givenName), WithVitality(PlayerCharacterStatBlock.CreateDefaultPorteur(),sessionInventory.MaxVitalityFor("porteur")),
                 sessionInventory.Vitality,sessionInventory.Mana),
         };
         // A prologue recruitment only reveals the reference sheet; it does not
@@ -55,11 +55,13 @@ internal sealed partial class ExplorerNotebook : Control
                 var definition = definitions[key];
                 var s = definition.Stats;
                 result.Add(new(key, PalaceHeroNames.Display($"character.{key}", definition.Name),
-                    PlayerCharacterStatBlock.Create(s.MaxVitality, s.AttackPower, s.Defense, s.StartingGuard,
+                    PlayerCharacterStatBlock.Create(sessionInventory.MaxVitalityFor(key), s.AttackPower, s.Defense, s.StartingGuard,
                         s.Speed, s.Initiative, s.Focus, s.Mana, s.Charge, s.MagicAttack, s.MagicDefense),sessionInventory.VitalityFor(key),sessionInventory.ManaFor(key)));
             }
         }
         return result.ToArray();
+        static PlayerCharacterStatBlock WithVitality(PlayerCharacterStatBlock s,int vitality)
+            =>PlayerCharacterStatBlock.Create(vitality,s.AttackPower,s.Defense,s.StartingGuard,s.Speed,s.Initiative,s.Focus,s.Mana,s.Charge,s.MagicAttack,s.MagicDefense,s.Movement);
     }
 
     internal ExplorerNotebook(Button launcher, Func<Entry[]> entries, Action inventoryChanged, Func<bool>? artsUnlocked=null, Action? toggleVeil=null, Func<bool>? veilActive=null, Func<NativePrologueInventory>? inventory=null)
@@ -394,12 +396,11 @@ internal sealed partial class ExplorerNotebook : Control
         }
         if (page == 2)
         {
-            Write(details, "Aucun équipement de traversée dans le prologue.", Vector2.Zero, new(560, 64), 25, Light);
-            Write(details, "Cette page présente uniquement l’équipement du prologue.", Vector2.Zero, new(560, 64), 22, Gold);
+            RenderEquipment(hero);
             return;
         }
         var stats = hero.Stats;
-        Write(details, "Caractéristiques de base", Vector2.Zero, Vector2.Zero, 22, Gold);
+        Write(details, inventory().FernRingOwner==hero.Key?"Caractéristiques avec équipement":"Caractéristiques de base", Vector2.Zero, Vector2.Zero, 22, Gold);
         Write(details, $"Vitalité  {hero.Vitality}/{stats.MaxVitality}       Mana  {hero.Mana}/{stats.Mana}", Vector2.Zero, Vector2.Zero, 32, Light);
         var values = new GridContainer { Columns = 2 };
         values.AddThemeConstantOverride("h_separation", 14);
@@ -553,6 +554,70 @@ internal sealed partial class ExplorerNotebook : Control
             Text($"◇  OBSERVÉE · {selectedEntry.ObservedHeading}",new(843,610),new(570,28),21,pageGold);
     }
 
+    internal void VerifyOldRingEquipment()
+    {
+        var bag=inventory();OpenTo(2);
+        var baseStats=current.ToDictionary(e=>e.Key,e=>e.Stats.MaxVitality);
+        var currentHealth=current.ToDictionary(e=>e.Key,e=>e.Vitality);
+        foreach(var key in new[]{"porteur","mane","thomas","mina"})
+        {
+            int target=Array.FindIndex(current,e=>e.Key==key);
+            if(selected!=target)((Button)roster.GetChild(target)).EmitSignal(Button.SignalName.Pressed);
+            var equip=details.FindChild("EquipOldRing",true,false) as Button??throw new InvalidOperationException("Bouton bague absent.");
+            equip.EmitSignal(Button.SignalName.Pressed);
+            if(bag.FernRingOwner!=key||current.Any(e=>e.Stats.MaxVitality!=baseStats[e.Key]+(e.Key==key?FernFinds.OldRingVitalityBonus:0)||
+                e.Vitality!=currentHealth[e.Key]))throw new InvalidOperationException("La bague doit augmenter les PV maximum d’un seul héros sans soin. cible="+key+" porteur="+bag.FernRingOwner+" "+string.Join(";",current.Select(e=>e.Key+":"+e.Stats.MaxVitality+"/"+e.Vitality+" base="+baseStats[e.Key]+"/"+currentHealth[e.Key])));
+            var combat=PrologueFollyEncounter.Start("Test",DateTimeOffset.UtcNow,bag).RequireActiveTacticalCombat();
+            foreach(var ally in combat.Allies)
+            {
+                var actor=ally.SourceDefinitionKey=="character.player.self"?"porteur":ally.SourceDefinitionKey["character.".Length..];
+                if(ally.MaxVitality!=baseStats[actor]+(actor==key?FernFinds.OldRingVitalityBonus:0))
+                    throw new InvalidOperationException("La bague n'est pas appliquée au combat.");
+            }
+        }
+        var snapshot=bag.Export();
+        var filled=snapshot with{Companions=snapshot.Companions!.Select(c=>c.Key=="mina"?c with{Vitality=baseStats["mina"]+FernFinds.OldRingVitalityBonus}:c).ToArray()};
+        var proof=NativePrologueInventory.Restore(filled);
+        if(proof.VitalityFor("mina")!=baseStats["mina"]+FernFinds.OldRingVitalityBonus||!proof.UnequipFernRing("mina")||proof.VitalityFor("mina")!=baseStats["mina"])
+            throw new InvalidOperationException("Le retrait doit plafonner la vitalité sans perte au-delà du maximum.");
+        var remove=details.FindChild("EquipOldRing",true,false) as Button??throw new InvalidOperationException("Bouton de retrait absent.");
+        remove.EmitSignal(Button.SignalName.Pressed);
+        if(bag.FernRingOwner!=null||bag.MaxVitalityFor("mina")!=baseStats["mina"])throw new InvalidOperationException("Retrait de la bague impossible.");
+        (details.FindChild("EquipOldRing",true,false) as Button)!.EmitSignal(Button.SignalName.Pressed);
+        if(bag.FernRingOwner!="mina")throw new InvalidOperationException("Rééquipement impossible.");
+        motion?.Kill();FinishClose();
+    }
+
+    void RenderEquipment(Entry hero)
+    {
+        var bag=inventory();
+        Write(details,"Équipement du prologue",Vector2.Zero,new(560,42),32,Gold).AddThemeFontOverride("font",headings);
+        Write(details,"Tenue de départ · sans équipement du Palais",Vector2.Zero,new(560,50),23,Light);
+        Write(details,"Anneau",Vector2.Zero,new(560,34),22,Gold);
+        if(!bag.HasOldRing)
+        {
+            Write(details,"Emplacement libre.",Vector2.Zero,new(560,55),25,Light);return;
+        }
+        var owned=bag.FernRingOwner==hero.Key;
+        var line=new HBoxContainer();details.AddChild(line);
+        line.AddChild(new TextureRect{Texture=GD.Load<Texture2D>("res://assets/temple/faille/vieille-bague.webp"),CustomMinimumSize=new(84,84),
+            ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered});
+        var captions=new VBoxContainer();line.AddChild(captions);
+        Write(captions,"Vieille bague",Vector2.Zero,new(450,38),29,Light);
+        Write(captions,"Commune · "+FernFinds.OldRingEffect,Vector2.Zero,new(450,32),23,Gold);
+        var owner=bag.FernRingOwner is { } key?current.FirstOrDefault(e=>e.Key==key)?.Name:null;
+        Write(details,owned?"Équipée par ce personnage.":owner==null?"Disponible dans le sac.":"Actuellement équipée par "+owner+".",
+            Vector2.Zero,new(560,60),22,Light);
+        var button=Styled(owned?"Retirer la bague":owner==null?"Équiper la bague":"Transférer la bague",Vector2.Zero,new(560,48),23);
+        button.Name="EquipOldRing";
+        button.Pressed+=()=>{
+            if(closing)return;
+            bool changed=owned?bag.UnequipFernRing(hero.Key):bag.EquipFernRing(hero.Key);
+            if(changed){inventoryChanged();current=entries();Render();}
+        };
+        details.AddChild(button);
+    }
+
     void RenderInventory()
     {
         var bag=inventory();
@@ -580,13 +645,14 @@ internal sealed partial class ExplorerNotebook : Control
                 EngravedStones.BlueKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-bleue.webp"),
                 EngravedStones.GreenKey=>GD.Load<Texture2D>("res://assets/temple/lentilles/pierre-verte.webp"),
                 FolieFinds.FragmentKey or FolieFinds.OldKey=>FolieFindArt.Texture(item.DefinitionKey),
+                FernFinds.OldRingKey=>GD.Load<Texture2D>("res://assets/temple/faille/vieille-bague.webp"),
                 _=>CampItemArt.Crystal()
             };
             row.AddChild(icon);var words=new VBoxContainer();words.SizeFlagsHorizontal=SizeFlags.ExpandFill;row.AddChild(words);
             Write(words,$"{item.DisplayName} ×{group.Sum(i=>i.Quantity)}",Vector2.Zero,new(453,0),26,Light);
-            var effect=FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
+            var effect=item.DefinitionKey==FernFinds.OldRingKey?FernFinds.OldRingEffect+(bag.FernRingOwner is { } owner?(" · Équipée par "+current.FirstOrDefault(e=>e.Key==owner)?.Name):" · Équipement libre"):FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
             Write(words,$"Commune · {effect}",Vector2.Zero,new(453,0),21,Light);
-            if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or EngravedStones.GreenKey or NativePrologueInventory.PencilKey or FolieFinds.FragmentKey or FolieFinds.OldKey)
+            if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or EngravedStones.GreenKey or NativePrologueInventory.PencilKey or FolieFinds.FragmentKey or FolieFinds.OldKey or FernFinds.OldRingKey)
                 Write(words,item.Description,Vector2.Zero,new(453,0),19,Gold);
         }
         if(bag.Count(ClearingEncounter.HerbKey)>0)
@@ -712,7 +778,8 @@ internal sealed partial class ExplorerNotebook : Control
         if (page != 0 || details.GetChildCount() != expectedRoster + 2)
             throw new InvalidOperationException("Carnet : page Équipe.");
         ((Button)chapters.GetChild(2)).EmitSignal(Button.SignalName.Pressed);
-        if (page != 2 || !details.GetChildren().OfType<Label>().Any(label => label.Text.Contains("Aucun équipement")))
+        if (page != 2 || !details.GetChildren().OfType<Label>().Any(label => label.Text.Contains("Tenue de départ"))||
+            !details.GetChildren().OfType<Label>().Any(label=>label.Text=="Emplacement libre.")||details.FindChild("EquipOldRing",true,false)!=null)
             throw new InvalidOperationException("Carnet : page Équipement.");
         ((Button)chapters.GetChild(TalentsPage)).EmitSignal(Button.SignalName.Pressed);
         if(page!=TalentsPage||!details.GetChildren().OfType<Label>().Any(l=>l.Text=="Talents"))

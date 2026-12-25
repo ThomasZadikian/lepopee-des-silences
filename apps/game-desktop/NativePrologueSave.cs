@@ -10,7 +10,9 @@ internal static class NativePrologueSave
     internal const int LentillesLayout=3;
     internal const int FolieLayout=4;
     internal const int GrottoLayout=5;
+    internal const int FernLayout=6;
     const int MaxBytes = 65536;
+    internal static string PreFernPath=>Godot.ProjectSettings.GlobalizePath("user://prologue-pre-faille-v1.json");
     internal static string Path => Godot.ProjectSettings.GlobalizePath("user://prologue-v1.json");
 
     internal static bool Valid(Snapshot? snapshot) =>
@@ -35,6 +37,8 @@ internal static class NativePrologueSave
                 &&snapshot.Bag is {ArtsIntroduced:true,LensRockMoved:true}&&!snapshot.Observed&&!snapshot.Open&&!snapshot.Completed,
             "grotte" => snapshot.TempleLayout==GrottoLayout&&snapshot.Phase==4&&(snapshot.CampArrival is 0 or 2)
                 &&snapshot.Bag is {ArtsIntroduced:true,LensRockMoved:true}&&!snapshot.Observed&&!snapshot.Open&&!snapshot.Completed,
+            "faille" => snapshot.TempleLayout==FernLayout&&snapshot.Phase==4&&(snapshot.CampArrival is 0 or 2)
+                &&snapshot.Bag is {ArtsIntroduced:true,LensRockMoved:true,Grotto.AftermathComplete:true}&&!snapshot.Observed&&!snapshot.Open&&!snapshot.Completed,
             _ => false
         });
 
@@ -77,7 +81,7 @@ internal static class NativePrologueSave
     }
 
     internal static bool IsVerification => Godot.OS.GetCmdlineUserArgs().Any(arg =>
-        arg.EndsWith("-smoke", StringComparison.Ordinal) || arg.StartsWith("--lentilles-",StringComparison.Ordinal) || arg.StartsWith("--folie-",StringComparison.Ordinal) || arg.StartsWith("--grotte-",StringComparison.Ordinal) || arg is "--smoke" or "--capture" or "--temple-capture" or "--temple-hearth-capture" or "--temple-companions-capture" or "--temple-loot-capture" or "--temple-arrival-preview" or "--gallery-capture" or "--gallery-preview" or "--gallery-arch-preview");
+        arg.EndsWith("-smoke", StringComparison.Ordinal) || arg.StartsWith("--lentilles-",StringComparison.Ordinal) || arg.StartsWith("--folie-",StringComparison.Ordinal) || arg.StartsWith("--grotte-",StringComparison.Ordinal) || arg.StartsWith("--faille-",StringComparison.Ordinal) || arg is "--smoke" or "--capture" or "--temple-capture" or "--temple-hearth-capture" or "--temple-companions-capture" or "--temple-loot-capture" or "--temple-arrival-preview" or "--gallery-capture" or "--gallery-preview" or "--gallery-arch-preview");
 
     internal static bool SuppressWrites => IsVerification || Godot.OS.GetCmdlineUserArgs().Any(arg =>
         arg.StartsWith("--camp-conversation-preview=",StringComparison.Ordinal) || arg is "--folie" or "--prologue-enemies-preview" or "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay" or "--camp-arrival-preview" or "--temple-layer-preview" or "--temple-priestess-preview");
@@ -116,6 +120,26 @@ internal static class NativePrologueSave
                 throw new InvalidOperationException("Reprise de la clairière avant ou après le Camp incompatible.");
             File.WriteAllText(path, "{\"Version\":1,\"Scene\":\"camp\",\"Name\":\"Thomas\",\"X\":12,\"Y\":34,\"Follow\":true,\"Phase\":3}");
             if(Read(path)!=camp)throw new InvalidOperationException("Les anciennes sauvegardes doivent rester compatibles.");
+            var fernBag=new NativePrologueInventory();
+            fernBag.IntroduceArtsFromStory();fernBag.ObserveLensRock();fernBag.MoveLensRock();
+            fernBag.Grotto.Present();fernBag.Grotto.Begin();fernBag.Grotto.Complete();fernBag.Grotto.FinishAftermath();
+            var beforeFern=camp with{Scene="grotte",Phase=4,Follow=false,CampArrival=2,TempleLayout=GrottoLayout,Bag=fernBag.Export(),X=1320,Y=395};
+            var oldShape=System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(beforeFern))!;
+            oldShape["Bag"]!.AsObject().Remove("FernIntroComplete");
+            File.WriteAllText(path,oldShape.ToJsonString());
+            var oldCheckpoint=Read(path);
+            if(oldCheckpoint is not {Scene:"grotte",Bag.FernIntroComplete:false}||
+                !NativePrologueInventory.Equivalent(oldCheckpoint.Bag,beforeFern.Bag))
+                throw new InvalidOperationException("Ancienne sauvegarde Grotte non reprise.");
+            var pendingFern=beforeFern with{Scene="faille",TempleLayout=FernLayout,X=245,Y=545};
+            if(!Write(pendingFern,path)||Read(path) is not {Scene:"faille",Bag.FernIntroComplete:false})
+                throw new InvalidOperationException("Reprise avant scène Faille invalide.");
+            fernBag.CompleteFernIntro();
+            var completedFern=pendingFern with{Bag=fernBag.Export(),X=272,Y=544};
+            if(!Write(completedFern,path)||Read(path) is not {Scene:"faille",Bag.FernIntroComplete:true}||
+                Write(completedFern with{Bag=completedFern.Bag! with{Grotto=completedFern.Bag.Grotto! with{AftermathComplete=false}}},path))
+                throw new InvalidOperationException("Etat durable de l’éboulement invalide.");
+            Godot.GD.Print("FERN_SAVE_COMPAT_OK : ancienne Grotte, scène en attente, scène achevée.");
             File.WriteAllText(path, "{\"Version\":99}");
             if (Read(path) is not null) throw new InvalidOperationException("Version de sauvegarde inconnue acceptée.");
             Godot.GD.Print("PROLOGUE_SAVE_OK");

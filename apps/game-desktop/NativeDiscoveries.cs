@@ -36,6 +36,14 @@ internal static class NativeDiscoveries
                 inventory.Grotto.RunesAnalyzed?"RUNES COMPRISES":"INDICE REMARQUÉ","RENCONTRE SURMONTÉE",
                 inventory.Grotto.AftermathComplete?"L’œil a transformé la salamandre. Après notre victoire, il s’est approché, puis a disparu. La porte s’est ouverte.":null,
                 "res://assets/temple/grotte/vegetation-rouge.webp"));
+        if(inventory.FernRuneObserved)
+            entries.Add(new("temple.faille-gravure","La gravure sous les racines","Faille des fougères",
+                "OBSERVATION DE SATYR","Certains symboles sont familiers à Satyr, mais leur association lui est inconnue.",
+                "CONSIGNÉE","",null,null));
+        if(inventory.FernPlantObserved)
+            entries.Add(new("temple.faille-plante","Une plante familière","Faille des fougères",
+                "OBSERVATION DE MINA","Mina a l’impression d’avoir déjà vu cette plante en rêve, sans comprendre pourquoi.",
+                "CONSIGNÉE","",null,null));
         return entries;
     }
 }

@@ -10,6 +10,14 @@ public partial class MainMenu : Control
     public override void _Ready()
     {
         var args=OS.GetCmdlineUserArgs();
+        if(args.Contains("--faille-flow-smoke")&&!GetTree().Root.HasMeta("fern_flow_started"))
+        {
+            GetTree().Root.SetMeta("fern_flow_started",true);CallDeferred(nameof(OpenGrottoPreview));return;
+        }
+        if(args.Any(a=>a is "--faille-preview" or "--faille-smoke" or "--faille-capture" or "--faille-tour" or "--faille-story-preview" or "--faille-story-film" or "--faille-story-smoke")&&!GetTree().Root.HasMeta("fern_preview_started"))
+        {
+            GetTree().Root.SetMeta("fern_preview_started",true);CallDeferred(nameof(OpenFernPreview));return;
+        }
         if(args.Contains("--grotte-flow-smoke")&&!GetTree().Root.HasMeta("grotto_flow_started"))
         {
             GetTree().Root.SetMeta("grotto_flow_started",true);
@@ -150,6 +158,7 @@ public partial class MainMenu : Control
         catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }
     void OpenFoliePreview()=>Open("res://TempleFolie.tscn");
+    void OpenFernPreview()=>Open(NativeProfile.FernScene);
     void OpenGrottoPreview()=>Open("res://TempleGrotto.tscn");
     void OpenBattleDepthLab()
     {

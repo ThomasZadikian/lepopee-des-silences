@@ -7,7 +7,7 @@ internal static class NativePrologueTravel
     internal static readonly Vector2 CampWest=new(208,864), CampTemple=new(1400,240),
         ClearingEast=new(1552,336), TempleEntrance=new(1200,1232),
         TempleGalleryReturn=new(1440,544), GalleryEntrance=new(1360,1264),
-        GalleryLensReturn=new(1968,552), LentillesEntrance=new(2208,464), LentillesFolieReturn=new(528,1232), FolieEntrance=new(352,320), FolieReentry=new(544,640), FolieGrottoReturn=new(2208,976), GrottoEntrance=new(98,426), GrottoReentry=new(240,450);
+        GalleryLensReturn=new(1968,552), LentillesEntrance=new(2208,464), LentillesFolieReturn=new(528,1232), FolieEntrance=new(352,320), FolieReentry=new(544,640), FolieGrottoReturn=new(2208,976), GrottoEntrance=new(98,426), GrottoReentry=new(240,450), GrottoFernReturn=new(1320,395), FernArrival=new(245,545);
 
     internal static string ScenePath(string? scene)=>scene switch
     {
@@ -17,6 +17,7 @@ internal static class NativePrologueTravel
         "lentilles"=>NativeProfile.LentillesScene,
         "folie"=>NativeProfile.FolieScene,
         "grotte"=>NativeProfile.GrottoScene,
+        "faille"=>NativeProfile.FernScene,
         _=>NativeProfile.CampScene
     };
 
@@ -25,7 +26,7 @@ internal static class NativePrologueTravel
         var bag=NativeProfile.Inventory.Export();
         return new(NativePrologueSave.Version,scene,NativeProfile.Name,position.X,position.Y,false,phase,
             Observed:scene=="temple"&&bag.PriestessInscriptionRead,Open:scene=="temple",
-            CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:scene=="gallery"?NativePrologueSave.GalleryLayout:scene=="lentilles"?NativePrologueSave.LentillesLayout:scene=="folie"?NativePrologueSave.FolieLayout:scene=="grotte"?NativePrologueSave.GrottoLayout:0);
+            CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:scene=="gallery"?NativePrologueSave.GalleryLayout:scene=="lentilles"?NativePrologueSave.LentillesLayout:scene=="folie"?NativePrologueSave.FolieLayout:scene=="grotte"?NativePrologueSave.GrottoLayout:scene=="faille"?NativePrologueSave.FernLayout:0);
     }
 
     internal static void Pass(SceneTree tree,NativePrologueSave.Snapshot destination)

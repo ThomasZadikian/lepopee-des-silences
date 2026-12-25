@@ -48,7 +48,7 @@ Describe 'Native launcher and verification scripts' {
             return
         }
         $markers = @{
-            '--title-smoke' = @('TITLE_SMOKE_OK','PROLOGUE_SAVE_OK','PROLOGUE_NO_VIDEO_ASSETS_OK','PROLOGUE_LIVE_OK title')
+            '--title-smoke' = @('TITLE_SMOKE_OK','PROLOGUE_SAVE_OK','FERN_SAVE_COMPAT_OK','PROLOGUE_NO_VIDEO_ASSETS_OK','PROLOGUE_LIVE_OK title')
             '--camp-smoke' = @('EXPLORATION_HUD_OK','EXPLORATION_CHARSETS_OK','CAMP_RESIDENT_CHARSETS_OK','CAMP_PICKUPS_OK','PROLOGUE_INVENTORY_UI_OK','CAMP_CONVERSATION_STAGE_OK hizumi','CAMP_CONVERSATION_STAGE_OK siblings','CAMP_PARTY_RECRUITED_OK','CAMP_BASILE_REPORT_OK','CAMP_SMOKE_OK','RUN_CHECKPOINT_OK')
             '--prologue-smoke' = @('EXPLORATION_HUD_OK','EXPLORATION_CHARSETS_OK','CAMP_RESIDENT_CHARSETS_OK','CAMP_PICKUPS_OK','PROLOGUE_INVENTORY_UI_OK','CAMP_CONVERSATION_STAGE_OK hizumi','CAMP_CONVERSATION_STAGE_OK siblings','CAMP_PARTY_RECRUITED_OK','CAMP_BASILE_REPORT_OK','CAMP_SMOKE_OK','EXPLORATION_ARTS_CATEGORY_OK','TEMPLE_LAYERS_OK','NATIVE_DIALOGUE_LAYOUT_OK','PRIESTESS_EVENT_OK','DISCOVERIES_JOURNAL_OK','DISCOVERIES_TUTORIAL_OK','TEMPLE_CONTEXTUAL_PASSAGE_OK','TEMPLE_HEARTH_OK','COMPANION_NOTES_OK','TEMPLE_ARRIVAL_CAMERA_OK','TEMPLE_HIDDEN_FINDS_OK','TEMPLE_SMOKE_OK','TEMPLE_GALLERY_ARCH_OK','TEMPLE_GALLERY_ARCH_DEPTH_OK','TEMPLE_GALLERY_PAINTING_OK','TEMPLE_GALLERY_OK','TEMPLE_GALLERY_ENTRY_OK','PROLOGUE_LIVE_OK gallery')
             '--desktop-flow-smoke' = @('EXPLORATION_HUD_OK','PROLOGUE_NO_VIDEO_ASSETS_OK','PROLOGUE_LIVE_OK title','PROLOGUE_LIVE_OK clearing','PROLOGUE_LIVE_OK duel','PROLOGUE_LIVE_OK return','PROLOGUE_LIVE_OK camp','CLEARING_MOVEMENT_LESSON_OK','CLEARING_FREE_RETURN_OK','CAMP_WEST_ARRIVAL_OK','CAMP_ARRIVAL_CAMERA_OK','CAMP_ARRIVAL_TUTORIAL_OK','CAMP_ALEX_PENCIL_OK','EXPLORATION_CHARSETS_OK','CAMP_RESIDENT_CHARSETS_OK','CAMP_PICKUPS_OK','PROLOGUE_INVENTORY_UI_OK','CAMP_CONVERSATION_STAGE_OK hizumi','CAMP_CONVERSATION_STAGE_OK siblings','CAMP_PARTY_RECRUITED_OK','CAMP_BASILE_REPORT_OK','CAMP_SMOKE_OK','EXPLORATION_ARTS_CATEGORY_OK','TEMPLE_LAYERS_OK','NATIVE_DIALOGUE_LAYOUT_OK','PRIESTESS_EVENT_OK','DISCOVERIES_JOURNAL_OK','DISCOVERIES_TUTORIAL_OK','TEMPLE_CONTEXTUAL_PASSAGE_OK','TEMPLE_HEARTH_OK','COMPANION_NOTES_OK','TEMPLE_ARRIVAL_CAMERA_OK','TEMPLE_HIDDEN_FINDS_OK','TEMPLE_SMOKE_OK','TEMPLE_GALLERY_ARCH_OK','TEMPLE_GALLERY_ARCH_DEPTH_OK','TEMPLE_GALLERY_PAINTING_OK','TEMPLE_GALLERY_OK','TEMPLE_GALLERY_ENTRY_OK','PROLOGUE_LIVE_OK gallery','PROLOGUE_INVENTORY_CARRY_OK','DESKTOP_FLOW_OK','TEMPLE_GALLERY_RESUME_OK','LENTILLES_BACKTRACK_OK','TEMPLE_GALLERY_RETURN_OK','CLEARING_RELAUNCH_OK','PROLOGUE_BACKTRACK_OK')
@@ -63,6 +63,9 @@ Describe 'Native launcher and verification scripts' {
             '--grotte-story-smoke' = @('GROTTO_STORY_OK')
             '--grotte-aftermath-smoke' = @('GROTTO_AFTERMATH_OK')
             '--grotte-flow-smoke' = @('GROTTO_FOLIE_EXIT_OK','GROTTO_PLANT_FIRST_OK','BATTLE_DEPTH_STAGE_OK : Grotte C','GROTTO_BATTLE_FLOW_VICTORY_OK','GROTTO_AFTERMATH_OK','GROTTO_RUNES_AFTER_BATTLE_OK','GROTTO_AFTERMATH_REENTRY_OK','GROTTO_FLOW_OK')
+            '--faille-smoke' = @('FERN_WALK_OK')
+            '--faille-story-smoke' = @('FERN_STORY_OK')
+            '--faille-flow-smoke' = @('FERN_STORY_OK','FERN_OBSERVATIONS_OK','FERN_LOOT_OK','FERN_WALK_OK','FERN_FLOW_OK')
             '--native-campaign-smoke' = @('NATIVE_CAMPAIGN_SMOKE_OK','NATIVE_CAMPAIGN_UI_OK')
         }
         $markers[$mode] | Where-Object { $_ -ne $state.MissingMarker } | Set-Content -LiteralPath $log
@@ -212,10 +215,10 @@ Describe 'Native launcher and verification scripts' {
         It 'runs all native smoke scenarios, in order, and does not export by default' {
             & $verifyNative -Godot $godotFixture
             $commands = $global:IwNativeLauncherTest.Commands
-            $commands.Count | Should -Be 18
+            $commands.Count | Should -Be 21
             ($commands[0] -join '|') | Should -Be "--headless|--editor|--import|--path|$project"
             ($commands[1] -join '|') | Should -Be 'dotnet|build|InfiniteWay.csproj|-m:1'
-            ($commands[2..17].ForEach({ $_[-1] }) -join '|') | Should -Be '--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--palace-smoke|--clearing-intro-smoke|--training-smoke|--lentilles-smoke|--folie-smoke|--folie-flow-smoke|--folie-encounter-flow-smoke|--grotte-smoke|--grotte-story-smoke|--grotte-aftermath-smoke|--grotte-flow-smoke|--native-campaign-smoke'
+            ($commands[2..20].ForEach({ $_[-1] }) -join '|') | Should -Be '--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--palace-smoke|--clearing-intro-smoke|--training-smoke|--lentilles-smoke|--folie-smoke|--folie-flow-smoke|--folie-encounter-flow-smoke|--grotte-smoke|--grotte-story-smoke|--grotte-aftermath-smoke|--grotte-flow-smoke|--faille-smoke|--faille-story-smoke|--faille-flow-smoke|--native-campaign-smoke'
             (Get-Location).Path | Should -Be $previousLocation
         }
 
