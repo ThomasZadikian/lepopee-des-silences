@@ -189,7 +189,7 @@ public partial class TempleGrotto
         {
             phase=StoryPhase.RuneRead;ClearChoices();SetText("","Satyr ne peut pas utiliser son Art pour le moment.");return;
         }
-        StopArts();ClearChoices();dialog.Hide();phaseTime=0;phase=StoryPhase.RuneCast;
+        StopArts();ClearChoices();dialog.Hide();phaseTime=0;phase=StoryPhase.RuneCast;ExplorationSoundscape.Cue(this,"rune",null,-15);
         actorFeet[2]=NearestWalkable(foot+new Vector2(57,9),foot);
         ActorFace(2,new Vector2(512,181)-actorFeet[2]);actors[2].Show();
         lines=inventory.Grotto.PlantTriggered?[RunesText,RunesReaction,RunesAfterPlant]:[RunesText,RunesReaction];
@@ -226,7 +226,15 @@ public partial class TempleGrotto
         creaturePath.Clear();little.Hide();large.Hide();eye.Hide();
         scenery.ShakePlant(0);
     }
-    void PhaseTo(StoryPhase next){phase=next;phaseTime=0;}
+    void PhaseTo(StoryPhase next)
+    {
+        phase=next;phaseTime=0;
+        if(next==StoryPhase.PlantShake)ExplorationSoundscape.Cue(this,"foliage",littleFoot,-13);
+        if(next==StoryPhase.Swim)ExplorationSoundscape.Cue(this,"splash",littleFoot,-12);
+        if(next==StoryPhase.EyeDive)ExplorationSoundscape.Cue(this,"veil",littleFoot,-12);
+        if(next==StoryPhase.Mutation)ExplorationSoundscape.Cue(this,"rumble",littleFoot,-13);
+        if(next==StoryPhase.AftermathDoor)ExplorationSoundscape.Cue(this,"door",scenery.DoorApproach,-10);
+    }
     void PathCreature(Vector2 from,Vector2 to)
     {
         creaturePath.Clear();

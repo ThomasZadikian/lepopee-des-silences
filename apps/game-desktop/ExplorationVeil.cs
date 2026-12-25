@@ -69,6 +69,7 @@ public partial class Camp
     void ToggleVeil()
     {
         if(!veil.Toggle()){Say("Mana insuffisante.");return;}
+        if(veil.Active)ExplorationSoundscape.Cue(this,"veil");
         Save(showNotice:false);
         if(!veil.Active&&pending!=null&&pickups.ContainsKey(pending.Id)){route.Clear();pending=null;}
     }

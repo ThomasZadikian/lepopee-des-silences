@@ -15,7 +15,7 @@ Depuis ce dossier, avec Godot 4.8 .NET et le SDK .NET 10, importer les ressource
 
 Les options `--reduced-motion` et `--battle-autoplay` s’ajoutent après le séparateur. La lecture automatique sert à la capture. Elle ne constitue pas un test d’équilibrage. Le Grand mannequin utilise la configuration renforcée du jeu. La clairière utilise la fiche initiale du Porteur et un profil provisoire de loup.
 
-A sélectionne Attaque. Clic sur les figurines ou touche numérique pour cibler ; la Garde de base reste dans le domaine, mais n’est pas proposée dans le menu fidèle à la référence web. T ouvre les techniques, O les objets, D le déplacement et P l’attente. Hors ciblage, cliquer sur une figurine pour ouvrir sa fiche. Échap passe une annonce, annule un choix ou ouvre le menu. Le journal et le bilan des dégâts sont consultables pendant les décisions.
+A sélectionne Attaque. Clic sur les figurines ou touche numérique pour cibler ; la Garde de base reste dans le domaine, mais n’est pas proposée dans le menu fidèle à la référence web. T ouvre les techniques, O les objets, D le déplacement et P l’attente. Hors ciblage, cliquer sur une figurine pour ouvrir sa fiche. Échap passe une annonce, annule un choix ou ouvre le menu. Le journal est consultable pendant les décisions. Le bilan des dégâts est réservé au lancement explicite avec `--developer` (par exemple `godot -- --training --developer` ou `InfiniteWay.exe -- --developer`) ; il est absent du parcours joueur et des verdicts ordinaires.
 
 ## Architecture
 

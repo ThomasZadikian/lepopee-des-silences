@@ -29,6 +29,7 @@ public partial class TempleCorridor : Node2D
     {
         try
         {
+            ExplorationSoundscape.Attach(this,"corridor",()=>foot);
             using var doc=JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/temple/corridor.json"));
             world=new Node2D{Name="CorridorPeint"};AddChild(world);
             scenery=new(world,doc.RootElement,reduced);foot=scenery.Arrival;focus=foot;
@@ -84,7 +85,7 @@ public partial class TempleCorridor : Node2D
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
-        notebook=new ExplorerNotebook(notebookButton,Party,Save,()=>inventory.ArtsIntroduced,()=>{veil.Toggle();Save();},()=>veil.Active,()=>inventory);hud.AddChild(notebook);
+        notebook=new ExplorerNotebook(notebookButton,Party,Save,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");Save();},()=>veil.Active,()=>inventory);hud.AddChild(notebook);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Reprendre",()=>menu.Hide());
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});

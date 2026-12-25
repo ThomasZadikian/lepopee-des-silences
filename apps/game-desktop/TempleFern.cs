@@ -51,6 +51,7 @@ public partial class TempleFern : Node2D
     {
         try
         {
+            ExplorationSoundscape.Attach(this,"faille",()=>foot);
             using var doc=JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/temple/faille.json"));
             world=new Node2D{Name="FaillePeinte"};AddChild(world);
             scenery=new(world,doc.RootElement,reduced);
@@ -114,7 +115,7 @@ public partial class TempleFern : Node2D
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
-        notebook=new ExplorerNotebook(notebookButton,Party,Save,()=>inventory.ArtsIntroduced,()=>{veil.Toggle();Save();},()=>veil.Active,()=>inventory);hud.AddChild(notebook);
+        notebook=new ExplorerNotebook(notebookButton,Party,Save,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");Save();},()=>veil.Active,()=>inventory);hud.AddChild(notebook);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Reprendre",()=>menu.Hide());
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
@@ -382,6 +383,7 @@ public partial class TempleFern : Node2D
             if(f.Site==NativePrologueInventory.FernChestSite){findNotice="Le coffre est verrouillé. Il faut une clé.";noticeEnd=clock+4.5f;hud.QueueRedraw();}
             return;
         }
+        ExplorationSoundscape.Cue(this,f.Site==NativePrologueInventory.FernChestSite?"door":"pickup");
         f.Sprite.Hide();f.Bubble.Hide();findNotice="Objet obtenu : "+item.DisplayName+" ×1";noticeEnd=clock+4.5f;Save();
     }
     void LayoutFernFinds()

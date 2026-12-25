@@ -114,7 +114,7 @@ public partial class TempleFern
         }
         if(inventory.FernIntroComplete)
         {
-            collapsed=true;scenery.BlockEntrance();foot=scenery.Grid.Recover(foot,scenery.Arrival);
+            collapsed=true;ExplorationSoundscape.Cue(this,"rock",scenery.Entrance,-9);scenery.BlockEntrance();foot=scenery.Grid.Recover(foot,scenery.Arrival);
             foreach(var chunk in rubble)chunk.Sprite.Show();
             if(!scenery.Can(foot))throw new InvalidDataException("Reprise dans l’éboulement.");
         }
@@ -127,7 +127,12 @@ public partial class TempleFern
         placed=false;collapsed=false;bearAttempted=false;storyDialog.Hide();bear.Hide();foot=scenery.Arrival;
         SetStory(FernStoryPhase.Reveal);blackout.Show();
     }
-    void SetStory(FernStoryPhase next){story=next;storyTime=0;}
+    void SetStory(FernStoryPhase next)
+    {
+        story=next;storyTime=0;
+        if(next==FernStoryPhase.Tremor)ExplorationSoundscape.Cue(this,"rumble",null,-8);
+        if(next==FernStoryPhase.Cast||next==FernStoryPhase.AnalyseRubble)ExplorationSoundscape.Cue(this,"rune",null,-15);
+    }
     void Fade(float opacity)
     {
         blackout.Visible=opacity>.001f;blackout.Color=new(0,0,0,Mathf.Clamp(opacity,0,1));
@@ -273,7 +278,7 @@ public partial class TempleFern
                 if(storyTime>=2.75f)
                 {
                     foreach(var chunk in rubble)PlaceProp(chunk.Sprite,chunk.Foot,0);
-                    collapsed=true;scenery.BlockEntrance();RouteParty(RetreatParty);SetStory(FernStoryPhase.ReturnToRubble);
+                    collapsed=true;ExplorationSoundscape.Cue(this,"rock",scenery.Entrance,-9);scenery.BlockEntrance();RouteParty(RetreatParty);SetStory(FernStoryPhase.ReturnToRubble);
                 }
                 break;
             case FernStoryPhase.ReturnToRubble:

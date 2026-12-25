@@ -575,7 +575,7 @@ public partial class SideBattle
     private string[] Report()
     {
         if (panel == "journal") return journal.AsEnumerable().Reverse().ToArray();
-        if (panel == "meter") return view.DamageMeter?.Entries.Select(e =>
+        if (panel == "meter" && developerMode) return view.DamageMeter?.Entries.Select(e =>
             $"{e.SourceName}   ·   {e.SkillName}      {e.Normal + e.Critical + e.Periodic} dégâts     {e.Guard} absorbés     {e.CriticalHits+e.PeriodicCriticalHits} crit.").ToArray() ?? [];
         if (panel != "inspect") return [];
         return []; // The dossier is its own native sidebar, not a report.

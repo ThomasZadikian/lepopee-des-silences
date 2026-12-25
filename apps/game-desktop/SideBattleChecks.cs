@@ -147,6 +147,7 @@ public partial class SideBattle
             Drain();
         }
         Drain();
+        VerifyMeterAccess(false);
         if(!IsClearing)
         {
             // Validate the actual dialogue phase and its user-facing button, not only the DTO protocol.
@@ -470,9 +471,35 @@ public partial class SideBattle
         GD.Print("CLEARING_GUARD_ITEM_INSPECTION_OK");
         if(!sawEnemyChoice)throw new Exception("Menu ennemi non observé.");
         if (!Ended || view.DamageMeter?.Entries.Count == 0 || ((SideBattleSession)session).Run.ActiveCombatId != null) throw new Exception("Issue absente");
-        Press("Bilan"); Press("Retour");
+        VerifyMeterAccess(true);
         GD.Print($"CLEARING_DUEL_OK scene={GetType().Name} status={view.Status} round={view.RoundNumber}");
         Press("Continuer");
+    }
+
+    private void VerifyMeterAccess(bool verdict)
+    {
+        bool developer=OS.GetCmdlineUserArgs().Contains("--developer");
+        string label=verdict?"Bilan des dégâts":"Compteur de dégâts";
+        var meterButton=buttons.SingleOrDefault(b=>b.Text==label);
+        if((meterButton!=null)!=developer)
+            throw new Exception($"Le compteur doit être réservé au mode développeur ({label}).");
+        var prior=panel;
+        if(developer)
+        {
+            meterButton!.EmitSignal(Button.SignalName.Pressed);
+            if(panel!="meter"||(verdict&&Report().Length==0))
+                throw new Exception("Le relevé développeur doit rester consultable.");
+            buttons.Single(b=>b.Text=="Retour").EmitSignal(Button.SignalName.Pressed);
+        }
+        else
+        {
+            Browse("meter");
+            if(panel!=prior)throw new Exception("Le relevé ne doit pas être ouvrable en mode joueur.");
+        }
+        if(!verdict&&!buttons.Any(b=>b.Text.StartsWith("Journal de combat"))||
+            verdict&&!buttons.Any(b=>b.Text.StartsWith("Continuer")))
+            throw new Exception("Le journal joueur et le retour doivent rester disponibles.");
+        GD.Print($"BATTLE_METER_ACCESS_OK {(developer?"developer":"player")} {(verdict?"verdict":"ready")}");
     }
 
     private static void VerifyPerceNuit()

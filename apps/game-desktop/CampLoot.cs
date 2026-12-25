@@ -33,6 +33,7 @@ public partial class Camp
         if(!PickupAvailable(pickup.Site.Id)||pos.DistanceTo(pickup.Site.Stand)>=55)return;
         var item=NativeProfile.Inventory.Collect(pickup.Site.Id);
         if(item==null)return;
+        ExplorationSoundscape.Cue(this,"pickup");
         pickup.Sprite.Hide();Say($"Objet obtenu : {item.DisplayName} ×1");
         Save(showNotice:false);hud.QueueRedraw();
     }

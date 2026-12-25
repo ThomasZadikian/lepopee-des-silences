@@ -29,6 +29,7 @@ public partial class TempleLentilles : Node2D
     {
         try
         {
+            ExplorationSoundscape.Attach(this,"lentilles",()=>foot);
             using var doc=JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/temple/lentilles.json"));
             var data=doc.RootElement;
             extent=new(data.GetProperty("width").GetSingle(),data.GetProperty("height").GetSingle());
@@ -137,6 +138,7 @@ public partial class TempleLentilles : Node2D
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),SaveLens,()=>lensVeil.Unlocked,()=>{
             if(!lensVeil.Toggle()){storyNotice="Mana insuffisante.";noticeUntil=arrivalClock+3;}
+            else if(lensVeil.Active)ExplorationSoundscape.Cue(this,"veil");
             SaveLens();
         },()=>lensVeil.Active);
         hud.AddChild(notebook);

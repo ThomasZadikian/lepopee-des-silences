@@ -39,6 +39,7 @@ public partial class TempleFolie : Node2D
     {
         try
         {
+            ExplorationSoundscape.Attach(this,"folie",()=>foot);
             using var doc=JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/temple/folie.json"));
             var data=doc.RootElement;
             extent=new(data.GetProperty("width").GetSingle(),data.GetProperty("height").GetSingle());
@@ -150,7 +151,7 @@ public partial class TempleFolie : Node2D
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
-        notebook=new ExplorerNotebook(notebookButton,Party,SaveFolie,()=>inventory.ArtsIntroduced,()=>{veil.Toggle();SaveFolie();},()=>veil.Active,()=>inventory);
+        notebook=new ExplorerNotebook(notebookButton,Party,SaveFolie,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");SaveFolie();},()=>veil.Active,()=>inventory);
         hud.AddChild(notebook);
         menu=new NativeConversationOverlay(viewport);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Reprendre",()=>menu.Hide());

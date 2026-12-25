@@ -2,6 +2,10 @@
 
 ## Pour jouer
 
+- Sonorisation du prologue : 24 variations de pas, six matières de sol, six ambiances bouclées et douze effets originaux. Les neuf cartes sont raccordées au profil de sol, à la distance parcourue et aux sources spatialisées ; les événements communs et les combats du prologue utilisent des sons partagés.
+
+- Le compteur et le bilan des dégâts sont réservés au mode développeur (`InfiniteWay.exe -- --developer`). Les mesures du moteur sont conservées ; le journal reste accessible à tous.
+
 - Le prologue se lance depuis `InfiniteWay.exe`, sans navigateur, serveur web, Docker ni SDK .NET à installer.
 - Le titre, sa façade et la musique *Noctis Memoria* sont repris. **Découvrir Le Palais** permet de poursuivre du Camp au vestibule du Temple. Le mode Infinity Way reste en construction.
 - Le Camp et le Temple reprennent les fenêtres de dialogue Nocturne et leurs bulles d’interaction. Le Carnet des explorateurs en double page présente les membres déjà recrutés.

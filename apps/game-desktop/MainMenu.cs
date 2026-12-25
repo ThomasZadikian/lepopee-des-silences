@@ -69,7 +69,8 @@ public partial class MainMenu : Control
                 PrologueVisualChecks.VerifyLive(this,"title");
                 NativePrologueSave.Smoke();
                 ExplorationMovement.Verify();
-                GD.Print("TITLE_SMOKE_OK");GetTree().Quit();
+                ExplorationSoundscape.Verify();
+                CallDeferred(nameof(VerifyAudioAndFinishTitle));
             }
             catch(Exception e){GD.PushError(e.Message);GetTree().Quit(1);}
             return;
@@ -200,6 +201,11 @@ public partial class MainMenu : Control
     void OpenClearingIntro() => Open(NativeProfile.ClearingScene);
     void OpenDuel() => BattleScreen.OpenPreview(GetTree(),BattleStage.Clearing);
     void OpenPrologueEnemies()=>BattleScreen.OpenProloguePreview(GetTree());
+    async void VerifyAudioAndFinishTitle()
+    {
+        try{await ExplorationSoundscape.VerifyRuntime(this);GD.Print("TITLE_SMOKE_OK");GetTree().Quit();}
+        catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
+    }
     void OpenTraining() => BattleScreen.OpenPreview(GetTree(),BattleStage.Training);
     void OpenPalaceLab() => Open("res://PalacePaintLab.tscn");
 

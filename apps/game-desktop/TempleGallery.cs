@@ -42,6 +42,7 @@ public partial class TempleGallery : Node2D
     {
         try
         {
+            ExplorationSoundscape.Attach(this,"galerie",()=>foot);
             using var doc=JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/temple/gallery.json"));
             var data=doc.RootElement;
             extent=new(data.GetProperty("width").GetSingle(),data.GetProperty("height").GetSingle());
@@ -137,7 +138,7 @@ public partial class TempleGallery : Node2D
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenPause);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),SaveCheckpoint,
-            ()=>galleryVeil.Unlocked,()=>{galleryVeil.Toggle();SaveCheckpoint();},()=>galleryVeil.Active);
+            ()=>galleryVeil.Unlocked,()=>{if(galleryVeil.Toggle()&&galleryVeil.Active)ExplorationSoundscape.Cue(this,"veil");SaveCheckpoint();},()=>galleryVeil.Active);
         hud.AddChild(notebook);artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
         returnBubble=NativeUi.ExplorationButton("E · Vestibule du temple",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(returnPoint,RouteEnd.Return),17);

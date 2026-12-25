@@ -101,6 +101,7 @@ internal sealed partial class ExplorationArtPalette : Control
         if(key=="porteur")
         {
             if(!veil.Toggle())return false;
+            if(veil.Active)ExplorationSoundscape.Cue(this,"veil",null,-15);
             owner=null;choosingHeal=false;opened=false;MouseFilter=MouseFilterEnum.Ignore;panel.Hide();save();QueueRedraw();return true;
         }
         if(inventory().ManaFor(key)<art.ExplorationManaCost)return false;
@@ -123,7 +124,7 @@ internal sealed partial class ExplorationArtPalette : Control
             {
                 text=$"{member.Name}   ·   {member.Vitality}/{member.Stats.MaxVitality} PV";
                 disabled=!inventory().CanSoothe(key);
-                action=()=>{if(inventory().Soothe(key)>0){save();opened=false;choosingHeal=false;MouseFilter=MouseFilterEnum.Ignore;panel.Hide();castTime=1.05f;GetViewport().GuiGetFocusOwner()?.ReleaseFocus();}};
+                action=()=>{if(inventory().Soothe(key)>0){ExplorationSoundscape.Cue(this,"rune");save();opened=false;choosingHeal=false;MouseFilter=MouseFilterEnum.Ignore;panel.Hide();castTime=1.05f;GetViewport().GuiGetFocusOwner()?.ReleaseFocus();}};
             }
             else
             {

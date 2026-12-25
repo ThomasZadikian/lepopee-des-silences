@@ -51,6 +51,7 @@ public partial class TempleScene : Node2D
     {
         try
         {
+            ExplorationSoundscape.Attach(this,"vestibule",()=>_player);
             using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/temple/atrium.json"));
             var data = doc.RootElement;
             _extent = new(F(data, "width"), F(data, "height"));

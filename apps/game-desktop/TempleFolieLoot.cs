@@ -61,6 +61,7 @@ public partial class TempleFolie
         if(!FindAvailable(find)||foot.DistanceTo(find.Foot)>22)return;
         var item=inventory.Collect(find.Site);
         if(item==null)return;
+        ExplorationSoundscape.Cue(this,"pickup");
         pendingFind=null;path.Clear();find.Sprite.Hide();find.Bubble.Hide();
         findNotice="Objet obtenu : "+item.DisplayName+" ×1";noticeEnd=elapsed+4.5f;
         SaveFolie();

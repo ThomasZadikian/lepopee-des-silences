@@ -65,14 +65,14 @@ public partial class TempleLentilles
         if(!QuickTargetReady("note"))return;
         NativeProfile.Inventory.ObserveLensNote();
         if(!NativeProfile.Inventory.ReadLensNote())return;
-        quickArts.CancelContext();puzzleRepeat=false;puzzlePhase=PuzzlePhase.ReadCast;BeginPuzzleStage(noteStand);
+        quickArts.CancelContext();puzzleRepeat=false;puzzlePhase=PuzzlePhase.ReadCast;ExplorationSoundscape.Cue(this,"rune",noteStand,-15);BeginPuzzleStage(noteStand);
     }
     void UseQuickRock()
     {
         if(!QuickTargetReady("rock"))return;
         NativeProfile.Inventory.ObserveLensRock();
         if(!NativeProfile.Inventory.MoveLensRock())return;
-        quickArts.CancelContext();puzzlePhase=PuzzlePhase.MovingRock;BeginPuzzleStage(rockStand);
+        quickArts.CancelContext();puzzlePhase=PuzzlePhase.MovingRock;ExplorationSoundscape.Cue(this,"rune",rockStart,-16);BeginPuzzleStage(rockStand);
     }
 
     void BuildPuzzle(JsonElement data)
@@ -244,6 +244,7 @@ public partial class TempleLentilles
         if(!FindVisible(find))return;
         var item=NativeProfile.Inventory.Collect(target);
         if(item==null)return;
+        ExplorationSoundscape.Cue(this,"pickup");
         find.Sprite.Hide();find.Bubble.Hide();Notice("Objet obtenu : "+item.DisplayName+" ×1");SaveLens();
     }
 
@@ -315,7 +316,7 @@ public partial class TempleLentilles
     void BeginRead()
     {
         if(puzzlePhase!=PuzzlePhase.NotePrompt||foot.DistanceTo(noteStand)>=PuzzleReach||!ExplorationVeil.Contains(foot,NoteTarget)||!NativeProfile.Inventory.ReadLensNote())return;
-        puzzleRepeat=false;puzzlePhase=PuzzlePhase.ReadCast;BeginPuzzleStage(noteStand);
+        puzzleRepeat=false;puzzlePhase=PuzzlePhase.ReadCast;ExplorationSoundscape.Cue(this,"rune",noteStand,-15);BeginPuzzleStage(noteStand);
     }
     void ShowParchment()
     {
@@ -367,7 +368,7 @@ public partial class TempleLentilles
     void BeginMoveRock()
     {
         if(puzzlePhase!=PuzzlePhase.RockPrompt||foot.DistanceTo(rockStand)>=PuzzleReach||!ExplorationVeil.Contains(foot,rockStart)||!NativeProfile.Inventory.MoveLensRock())return;
-        puzzlePhase=PuzzlePhase.MovingRock;BeginPuzzleStage(rockStand);
+        puzzlePhase=PuzzlePhase.MovingRock;ExplorationSoundscape.Cue(this,"rune",rockStart,-16);BeginPuzzleStage(rockStand);
         // Keep the old collision mask while movement is scripted and locked;
         // only commit the new obstacle footprint once the animation settles.
     }
@@ -394,7 +395,7 @@ public partial class TempleLentilles
                 SetProp(demoBear,bearFoot,18);
                 PositionRock(rockStart.Lerp(rockMoved,carry),Mathf.Sin(Mathf.Pi*carry)*45);
                 if(puzzleTime>=3.55f)
-                {PositionRock(rockMoved);RebuildLensGrid();Notice("Le passage est dégagé.");EndPuzzle();return;}
+                {ExplorationSoundscape.Cue(this,"rock",rockMoved,-12);PositionRock(rockMoved);RebuildLensGrid();Notice("Le passage est dégagé.");EndPuzzle();return;}
             }
         }
         RefreshPuzzleText();

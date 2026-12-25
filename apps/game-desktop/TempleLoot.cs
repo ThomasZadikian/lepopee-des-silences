@@ -51,6 +51,7 @@ public partial class TempleScene
     void ToggleTempleVeil()
     {
         if(!_templeVeil.Toggle()){_status.Notice="Mana insuffisante.";_findNoticeUntil=_elapsed+3;return;}
+        if(_templeVeil.Active)ExplorationSoundscape.Cue(this,"veil");
         SaveCheckpoint();
         if(!_templeVeil.Active&&IsFind(_pending))Stop();
     }
@@ -68,6 +69,7 @@ public partial class TempleScene
         if(!FindAvailable(find)||_player.DistanceTo(find.Foot)>18)return;
         var item=NativeProfile.Inventory.Collect(find.Site);
         if(item==null)return;
+        ExplorationSoundscape.Cue(this,"pickup");
         find.Sprite.Hide();find.Bubble.Hide();
         _status.Notice="Objet obtenu : "+item.DisplayName+" ×1";
         _findNoticeUntil=_elapsed+4.5f;

@@ -49,6 +49,7 @@ public partial class ClearingIntro : Node2D
     {
         try
         {
+            ExplorationSoundscape.Attach(this,"clairiere",()=>heroFoot);
             var args=OS.GetCmdlineUserArgs();
             var clearingResume=NativeProfile.Resume is {Scene:"clearing"}?NativeProfile.Resume:null;
             if(clearingResume!=null){afterCombat=true;NativeProfile.Resume=null;}
@@ -145,9 +146,9 @@ public partial class ClearingIntro : Node2D
             case Beat.MemoryLine: Say(NativeProfile.DisplayName,"Je crois me souvenir que c’était par ici.");break;
             case Beat.RevealHerb: herb.Modulate=new Color(1.23f,1.08f,1.32f);herb.Show();break;
             case Beat.PickLine: Say(NativeProfile.DisplayName,"Ah, je savais bien que je ne m’étais pas trompé !");break;
-            case Beat.WolfEnter: wolfVisible=true;wolf.Show();walkIndex=0;break;
-            case Beat.Lunge: atmosphere.KickUp(wolfStop-new Vector2(24,0),finalStop-wolfStop);break;
-            case Beat.Growl: Say("Loup","Grrr ! grrr !");break;
+            case Beat.WolfEnter: wolfVisible=true;wolf.Show();walkIndex=0;ExplorationSoundscape.Cue(this,"foliage",wolfStart,-13);break;
+            case Beat.Lunge: ExplorationSoundscape.Cue(this,"impact",wolfStop,-16);atmosphere.KickUp(wolfStop-new Vector2(24,0),finalStop-wolfStop);break;
+            case Beat.Growl: ExplorationSoundscape.Cue(this,"growl",wolfStop,-9);Say("Loup","Grrr ! grrr !");break;
             case Beat.WoundedLine: Say(NativeProfile.DisplayName,"Ce loup semble blessé…");break;
             case Beat.ReturnLine: Say(NativeProfile.DisplayName,string.Join("\n", NativeUi.Paginate(ReturnDialogue)));break;
             case Beat.CampLine: Face(Vector2.Right);Say(NativeProfile.DisplayName,CampDialogue);break;
@@ -250,7 +251,7 @@ public partial class ClearingIntro : Node2D
                 direction=3;heroFlip=false;heroLift=-13*Mathf.Sin(U(1.75f)*Mathf.Pi);
                 if(elapsed>=.96f && !collected)
                 {
-                    collected=true;pickedHerb=ClearingEncounter.CreateHerb();ShowCutHerb();
+                    collected=true;pickedHerb=ClearingEncounter.CreateHerb();ShowCutHerb();ExplorationSoundscape.Cue(this,"foliage",herbStand,-18);ExplorationSoundscape.Cue(this,"pickup");
                 }
                 if(U(1.75f)>=1)Enter(Beat.InspectPicked);break;
             case Beat.InspectPicked:direction=0;heroFlip=false;if(elapsed>=.95f)Enter(Beat.PickLine);break;

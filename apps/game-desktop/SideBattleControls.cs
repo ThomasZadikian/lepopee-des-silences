@@ -9,6 +9,7 @@ public partial class SideBattle
 {
     private sealed record Choice(Order Order, Guid[] Targets, IReadOnlyCollection<TacticalTargetPreviewDto>? Previews);
     private Choice? selection;
+    private bool developerMode;
     private readonly List<Button> buttons = [];
     private int page;
     private string heading = "";
@@ -41,6 +42,7 @@ public partial class SideBattle
     }
     private void Browse(string key)
     {
+        if(key=="meter"&&!developerMode)return;
         if(key=="arts"&&!(Active is { } actor&&CharacterArts.CanAccess(actor.Combatant.SourceDefinitionKey,view.ArtsIntroduced)))return;
         selection = null; hint = ""; panel = key; page = 0; Controls();
     }
@@ -103,11 +105,11 @@ public partial class SideBattle
         }
         if (Ended)
         {
-            Btn("Bilan des dégâts", () => Browse("meter"), 618, 566, 205);
-            Btn("Continuer   →", Finish, 840, 566, 205); return;
+            if(developerMode) Btn("Bilan des dégâts", () => Browse("meter"), 618, 566, 205);
+            Btn("Continuer   →", Finish, developerMode?840:724, 566, developerMode?205:224); return;
         }
         Btn("Menu  ▾", () => Browse(bound == null ? "menu" : "journal"), 1518, 37, 120);
-        Btn("Compteur de dégâts", () => Browse("meter"), 1280, 699, 364);
+        if(developerMode) Btn("Compteur de dégâts", () => Browse("meter"), 1280, 699, 364);
         Btn($"Journal de combat    {journal.Count} entrées ▴", () => Browse("journal"), 1280, 755, 364);
         if (Active is not { } a) return;
         var id = a.Combatant.Id;

@@ -55,6 +55,7 @@ public partial class Camp : Node2D
 
     public override void _Ready(){
         try{
+            ExplorationSoundscape.Attach(this,"camp",()=>pos);
             data=Json("res://assets/camp.json");
             extent=new(F(data,"width"),F(data,"height"));
             pos=P(data.GetProperty("entrance"));

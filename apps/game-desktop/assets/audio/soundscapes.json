@@ -1,0 +1,47 @@
+{
+  "clairiere": {
+    "extent":[1672,941],"default":"earth","stride":48,"inside":false,"bed":"forest","bedDb":-17,
+    "surfaces":[
+      {"material":"grass","polygon":[[0.09,0.45],[0.22,0.39],[0.29,0.43],[0.19,0.58],[0.09,0.60]]},
+      {"material":"grass","polygon":[[0.14,0.66],[0.28,0.73],[0.39,0.79],[0.35,0.93],[0.20,0.88],[0.12,0.78]]},
+      {"material":"grass","polygon":[[0.43,0.79],[0.56,0.73],[0.68,0.67],[0.76,0.66],[0.73,0.73],[0.57,0.82]]},
+      {"material":"grass","polygon":[[0.80,0.43],[0.98,0.37],[0.98,0.7],[0.84,0.64],[0.79,0.54]]},
+      {"material":"gravel","polygon":[[0.41,0.84],[0.48,0.84],[0.52,0.98],[0.40,0.98]]}
+    ],"sources":[]
+  },
+  "camp": {
+    "extent":[1672,941],"default":"earth","stride":35,"inside":false,"bed":"forest","bedDb":-19,
+    "surfaces":[
+      {"material":"grass","polygon":[[0.02,0.52],[0.10,0.51],[0.15,0.59],[0.11,0.69],[0.02,0.70]]},
+      {"material":"grass","polygon":[[0.06,0.80],[0.28,0.79],[0.30,0.88],[0.17,0.92],[0.06,0.93]]},
+      {"material":"grass","polygon":[[0.86,0.78],[0.99,0.72],[0.99,0.92],[0.88,0.96],[0.82,0.91]]},
+      {"material":"gravel","polygon":[[0.63,0.37],[0.69,0.34],[0.78,0.34],[0.80,0.39],[0.72,0.44],[0.64,0.45]]},
+      {"material":"stone","polygon":[[0.755,0.34],[0.78,0.245],[0.87,0.222],[0.865,0.34],[0.83,0.365]]}
+    ],"sources":[]
+  },
+  "vestibule":{"extent":[2400,1350],"default":"stone","stride":70,"inside":true,"bed":"cave","bedDb":-26,"surfaces":[],"sources":[]},
+  "galerie":{"extent":[2400,1350],"default":"stone","stride":70,"inside":true,"bed":"cave","bedDb":-26,"surfaces":[],"sources":[]},
+  "lentilles":{"extent":[2400,1350],"default":"stone","stride":70,"inside":true,"bed":"cave","bedDb":-25,"surfaces":[],"sources":[
+    {"sound":"magic","at":[247,541],"range":450,"db":-24},
+    {"sound":"magic","at":[210,912],"range":450,"db":-26},
+    {"sound":"magic","at":[1359,494],"range":450,"db":-24},
+    {"sound":"magic","at":[1906,594],"range":450,"db":-24},
+    {"sound":"magic","at":[1722,1079],"range":450,"db":-26}
+  ]},
+  "folie":{"extent":[2400,1350],"default":"stone","stride":70,"inside":true,"bed":"cave","bedDb":-21,"surfaces":[],"sources":[]},
+  "grotte":{"extent":[1672,941],"default":"wet-stone","stride":49,"inside":true,"bed":"cave","bedDb":-26,"surfaces":[],"geometry":"grotte","sources":[
+    {"sound":"water","line":[[70,515],[1566,515]],"range":360,"db":-20},
+    {"sound":"water","line":[[842,275],[842,909]],"range":350,"db":-24}
+  ]},
+  "faille":{"extent":[1672,941],"default":"wet-stone","stride":49,"inside":true,"bed":"cave","bedDb":-25,"geometry":"faille","surfaces":[
+    {"material":"grass","polygon":[[0.08,0.54],[0.13,0.53],[0.22,0.6],[0.26,0.66],[0.18,0.69],[0.08,0.65]]},
+    {"material":"grass","polygon":[[0.29,0.75],[0.50,0.80],[0.54,0.88],[0.35,0.91],[0.27,0.85]]},
+    {"material":"grass","polygon":[[0.74,0.56],[0.88,0.49],[0.94,0.56],[0.90,0.66],[0.80,0.69]]}
+  ],"sources":[
+    {"sound":"water","at":[405,224],"range":520,"db":-17},
+    {"sound":"water","line":[[405,224],[480,300],[560,395],[740,480],[920,600],[1100,690],[1380,815]],"range":420,"db":-21}
+  ]},
+  "corridor":{"extent":[3072,1260],"default":"stone","stride":49,"inside":true,"bed":"cave","bedDb":-27,"surfaces":[],"sources":[
+    {"sound":"wind","at":[2928,682],"range":1050,"db":-17}
+  ]}
+}

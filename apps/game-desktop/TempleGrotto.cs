@@ -31,6 +31,7 @@ public partial class TempleGrotto : Node2D
     {
         try
         {
+            ExplorationSoundscape.Attach(this,"grotte",()=>foot);
             using var document=JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/temple/grotte.json"));
             world=new Node2D{Name="GrottePeinte"};AddChild(world);
             scenery=new(world,document.RootElement,reduced);
@@ -123,7 +124,7 @@ public partial class TempleGrotto : Node2D
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
-        notebook=new ExplorerNotebook(notebookButton,Party,SaveGrotto,()=>inventory.ArtsIntroduced,()=>{veil.Toggle();SaveGrotto();},()=>veil.Active,()=>inventory);
+        notebook=new ExplorerNotebook(notebookButton,Party,SaveGrotto,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");SaveGrotto();},()=>veil.Active,()=>inventory);
         hud.AddChild(notebook);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Reprendre",()=>menu.Hide());

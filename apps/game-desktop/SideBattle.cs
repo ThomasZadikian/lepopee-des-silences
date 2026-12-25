@@ -92,7 +92,16 @@ public partial class SideBattle : Control
         {
             if(!configured)throw new InvalidOperationException("La scène de combat doit être créée par BattleScreen.");
             var args = OS.GetCmdlineUserArgs();
+            developerMode = args.Contains("--developer");
             reduced = args.Contains("--reduced-motion");
+            string? audioMap=IsClearing?"clairiere":stage switch
+            {
+                BattleStage.PrologueEncounter or BattleStage.ProloguePreview=>"folie",
+                BattleStage.GrottoEncounter or BattleStage.GrottoPreview=>"grotte",
+                _=>null
+            };
+            if(audioMap!=null)ExplorationSoundscape.Attach(this,audioMap,()=>Canvas*.5f);
+
             smoke = args.Contains("--clearing-intro-smoke") || args.Contains("--training-smoke") ||
                 IsClearing&&args.Contains("--desktop-flow-smoke");
             automatic = args.Contains("--clearing-intro-autoplay") || args.Contains("--battle-autoplay");
@@ -265,11 +274,16 @@ public partial class SideBattle : Control
         impactHold=presentation.ImpactHold;
         LayoutImpactReadouts(cue);
         PlanCamera();
+        if(cue.SkillKey==PorteurInnate.Key||cue.SkillKey==PrologueEnemySkills.FlameBreath)
+            ExplorationSoundscape.Cue(this,"flame",null,-13);
+        else if(ArtSealActive)ExplorationSoundscape.Cue(this,"rune",null,-20);
     }
     private void Contact()
     {
         if (hit || cue == null) return;
         hit = true;
+        if(cue.Impacts.Any(i=>!i.Missed&&!i.Dodged&&(i.VitalityDelta>0||i.GuardAbsorbed>0)))
+            ExplorationSoundscape.Cue(this,"impact",null,-17);
         impactShownAt=elapsed;
         // A slow frame may cross the contact threshold late. Do not lose the
         // real reading window even if the animation clock has already advanced.

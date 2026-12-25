@@ -109,7 +109,7 @@ public partial class ClearingIntro
         freeNotebookButton.TooltipText="Ouvrir le Carnet des explorateurs (C)";
         freeNotebookButton.Hide();ui.AddChild(freeNotebookButton);
         freeNotebook=new ExplorerNotebook(freeNotebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,returnCampPhase),SaveFree,
-            ()=>freeVeil.Unlocked,()=>{freeVeil.Toggle();SaveFree();},()=>freeVeil.Active);
+            ()=>freeVeil.Unlocked,()=>{if(freeVeil.Toggle()&&freeVeil.Active)ExplorationSoundscape.Cue(this,"veil");SaveFree();},()=>freeVeil.Active);
         BuildFreeVeil();
         ui.AddChild(freeNotebook);
         freeArtsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickClearingArts?.TogglePalette());

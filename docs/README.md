@@ -44,6 +44,7 @@
 | [Combat illustré](reference/combat-illustre.md) | Figurines de combat, proportions, poses et ciblage du Hall et du Palier. |
 | [Animations des techniques](reference/animations-techniques-palais.md) | Inventaire vérifié et brief de production pour les effets de combat. |
 | [Atlas peints des effets de combat](reference/atlas-effets-combat.md) | Ancrages, signaux du replay et retour au rendu de secours. |
+| [Ambiance sonore](reference/ambiance-sonore.md) | Banque de bruitages, surfaces du sol et sources spatialisées des cartes. |
 | [Clairière et ambiance des cartes](reference/clairiere-ambiance.md) | Revoir la cinématique, ajuster les occlusions et réemployer les effets dans Godot. |
 | [Motivations du prologue](reference/prologue-intentions-narratives.md) | Repères narratifs validés pour écrire les dialogues de l’expédition. |
 | [Client natif Windows](reference/client-natif-windows.md) | Périmètre du portage et contrôles de l’exécutable Godot .NET. |
