@@ -61,6 +61,7 @@ public partial class TempleScene
         _templeArrivalVeil.GetParent().QueueFree();_templeArrivalVeil=null;
         NativeProfile.Inventory.MarkTemplePresented();
         SaveCheckpoint();
+        NativePrologueTravel.Arrive(this,"temple",false,TempleLeg(_start+new Vector2(0,72),_player));
     }
 
     void VerifyTempleArrival()

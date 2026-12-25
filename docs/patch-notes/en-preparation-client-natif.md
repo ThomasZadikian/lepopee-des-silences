@@ -1,6 +1,14 @@
 # Infinite Way : le prologue passe à l’exécutable Windows
 
+## Entrées de la Folie et du Cercle des canaux
+
+- Après la première présentation de la Folie, Hizumi avertit le groupe du danger ; le tutoriel des rencontres est validé avant d’armer le compteur de pas.
+- Dans le Cercle des canaux, les quatre compagnons commentent l’eau, les végétaux et la porte fermée. Mina s’avance vers l’eau sur le sol praticable. Les cadres et l’écriture progressive sont les mêmes que dans le Camp.
+- Le contrôle est suspendu pendant ces scènes. La première présentation n’est enregistrée qu’après la dernière page ; les visites suivantes et le retour du combat ne rejouent pas ces dialogues. Les sauvegardes déjà présentées conservent leur état.
+
 ## Pour jouer
+
+- Franchissement automatique des sorties dès l’approche du seuil praticable : plus de validation du passage au Camp ou au vestibule. Zone de contact élargie, limite basse de l’escalier conservée et portes verrouillées inchangées. Petite marche du Porteur seul à la sortie et à l’arrivée (les compagnons restent réservés aux scènes narratives), chargement indiqué et textures de destination préparées hors de la boucle d’affichage, reprise après les scènes d’arrivée, sans pas de rencontre ni dépenses d’Art supplémentaires.
 
 - Sonorisation du prologue : 24 variations de pas, six matières de sol, six ambiances bouclées et douze effets originaux. Les neuf cartes sont raccordées au profil de sol, à la distance parcourue et aux sources spatialisées ; les événements communs et les combats du prologue utilisent des sons partagés.
 
@@ -294,3 +302,9 @@
 - Clairière : les troncs ne glissent plus par rapport au masque pendant l'exploration libre ; les effets de parallaxe de présentation et la voûte indépendante sont conservés. Galerie : découpe du parapet ouest resserrée sur la pierre, sans recouvrir le sol près de l'arcade ; les trois plans du jambage validés restent intacts. Dans les salles modulaires, tous les props collisionnés vérifient leur emprise et leur ancre de profondeur, les couches de décor non collisionnées restent indépendantes.
 - Folie : la traversée effective d'un seuil passe avant une rencontre aléatoire sur le même pas. Au retour, le compteur reste conservé ; la scène ne bloque plus dans l'ouverture après une victoire.
 - Outil développeur `-- --map-audit <dossier>` : lancer directement une scène Godot pour produire la vue réelle, le masque praticable, l'inventaire des textures/découpes et les trajets de contrôle au clavier ZQSD/flèches. `--map-audit-open` évalue aussi l'escalier des Lentilles après déplacement du rocher et la grotte rouge après ouverture de la porte. Aucune sauvegarde de joueur n'est modifiée.
+
+## Retour du test joueur · Camp et dialogues
+
+- Camp : 122 découpes de tentes, d'auvent, de mobilier, de matériel et de bagages sont ramenées à l'échelle des sprites (bureau réduit de 37 %), en conservant les raccords des assemblages, les 16 groupes et la grande architecture du Temple. Les empreintes au sol, les profondeurs, les ombres et les appuis des accessoires sont recalculés dans le même repère. Basile se tient à côté de son bureau, avec sa planche entière. Le masque retrouve le sol libre autour du mobilier et du chemin de l'auvent ; les quatre pieds restent solides.
+- Pour chaque habitant et compagnon, un cercle de rayon 64 unités est centré sur son appui réel, y compris Anselme après son déplacement, Silas en marche et chaque membre de la fratrie. La touche E/Entrée utilise la distance au personnage et non le point d'approche historique ; un clic sur le sprite conduit à un point praticable du même cercle. Les seuils et trouvailles conservent leurs propres règles. Le test vérifie les quatre côtés de Basile, le clic/l'approche et les appuis accessibles des huit habitants et compagnons.
+- Après les Arts : Analyse au clavier sur les runes du Cercle des canaux fonctionne désormais sur toute la portée du halo de Satyr, identique à la surbrillance. Les dialogues autorisés conservent exactement leurs textes et leur caractère obligatoire ou facultatif. Les contrôles natifs vérifient chaque page et sa validation par Entrée (atelier des Lentilles, runes avant/après la plante, scène de l'Œil après la victoire, Faille), ainsi que le déclenchement de production au retour du combat.

@@ -122,6 +122,7 @@ public partial class ClearingIntro : Node2D
             if(afterCombat)
             {
                 BuildFreeNotebook(ui);PrepareReturn(clearingResume);Layout();
+                NativePrologueTravel.Arrive(this,"clearing",clearingResume==null,ClearingLeg(CampExitPoint,heroFoot));
                 if(smoke&&clearingResume==null){VerifyReturn();OpenCamp();}
                 else if(smoke&&NativePrologueTravel.Stage(GetTree()) is "clearing-after-camp" or "clearing-after-title"){CallDeferred(nameof(VerifyRevisitedClearing));return;}
             }

@@ -30,19 +30,188 @@ internal static class NativePrologueTravel
             CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:scene=="gallery"?NativePrologueSave.GalleryLayout:scene=="lentilles"?NativePrologueSave.LentillesLayout:scene=="folie"?NativePrologueSave.FolieLayout:scene=="grotte"?NativePrologueSave.GrottoLayout:scene=="faille"?NativePrologueSave.FernLayout:scene=="corridor"?NativePrologueSave.CorridorLayout:0);
     }
 
-    internal static void Pass(SceneTree tree,NativePrologueSave.Snapshot destination)
+    static string? justArrived;
+    static string RoomName(string? scene)=>scene switch
+    {
+        "clearing"=>"La clairière","camp"=>"Camp des fouilles","temple"=>"Vestibule du temple",
+        "gallery"=>"Galerie du temple","lentilles"=>"Chambre des lentilles","folie"=>"Chambre de la Folie",
+        "grotte"=>"Cercle des canaux","faille"=>"Faille des fougères","corridor"=>"Corridor des racines",
+        _=>"Le tome des silences"
+    };
+
+    internal static void Pass(SceneTree tree,NativePrologueSave.Snapshot destination,ExplorationPassageSequence.Walk? walk=null)
     {
         if(!NativePrologueSave.Valid(destination)||!ResourceLoader.Exists(ScenePath(destination.Scene)))
             throw new InvalidOperationException("Destination du prologue incompatible.");
-        NativeProfile.Resume=destination;
-        NativeProfile.ResumeCamp=false;
-        NativeProfile.NewPrologue=false;
-        NativeProfile.ArrivingFromClearing=false;
-        if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(destination))
-            GD.PushWarning("Impossible d’enregistrer le passage du prologue.");
-        var error=tree.ChangeSceneToFile(ScenePath(destination.Scene));
-        if(error!=Error.Ok){NativeProfile.Resume=null;throw new InvalidOperationException($"Passage impossible : {error}");}
+        LoadScene(tree,ScenePath(destination.Scene),RoomName(destination.Scene),()=>
+        {
+            NativeProfile.Resume=destination;
+            NativeProfile.ResumeCamp=false;
+            NativeProfile.NewPrologue=false;
+            NativeProfile.ArrivingFromClearing=false;
+            if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(destination))
+                GD.PushWarning("Impossible d’enregistrer le passage du prologue.");
+            justArrived=destination.Scene;
+        },walk);
     }
+
+    internal static async void LoadScene(SceneTree tree,string scenePath,string title,Action prepare,
+        ExplorationPassageSequence.Walk? walk=null)
+    {
+        var source=tree.CurrentScene;
+        try
+        {
+            // Legacy deterministic proofs exercise the identical threshold
+            // and handoff without waiting for wall-clock choreography.
+            if(NativePrologueSave.SuppressWrites&&!OS.GetCmdlineUserArgs().Contains("--passage-visual-smoke"))
+            {
+                prepare();
+                if(tree.ChangeSceneToFile(scenePath)!=Error.Ok)throw new InvalidOperationException("Passage impossible.");
+                return;
+            }
+            if(source!=null)source.ProcessMode=Node.ProcessModeEnum.Disabled;
+            if(walk!=null)await ExplorationPassageSequence.Play(tree,walk,false);
+            var loading=new PrologueLoadingVeil();
+            tree.Root.AddChild(loading);loading.Build(title);
+            // Give the renderer at least one full visible frame before any
+            // resource request or PackedScene instantiation can block.
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            try
+            {
+                var request=ResourceLoader.LoadThreadedRequest(scenePath,"PackedScene",true);
+                if(request!=Error.Ok)throw new InvalidOperationException("Chargement de la salle indisponible.");
+                ResourceLoader.ThreadLoadStatus status;
+                while((status=ResourceLoader.LoadThreadedGetStatus(scenePath))==ResourceLoader.ThreadLoadStatus.InProgress)
+                    await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+                if(status!=ResourceLoader.ThreadLoadStatus.Loaded||ResourceLoader.LoadThreadedGet(scenePath) is not PackedScene packed)
+                    throw new InvalidOperationException("Ressource de salle indisponible.");
+                List<Resource> warmed=[];
+                try{warmed=await WarmMapTextures(tree,scenePath);}
+                catch(Exception ex){GD.PushWarning("Préchauffage optionnel : "+ex.Message);}
+                prepare();
+                if(tree.ChangeSceneToPacked(packed)!=Error.Ok)throw new InvalidOperationException("Passage impossible.");
+                await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);
+                loading.SetProcessInput(false);loading.QueueFree();
+                // Preserve ownership through _Ready so its ordinary GD.Load
+                // reads the prepared cache instead of decoding again.
+                GC.KeepAlive(warmed);
+                GD.Print("PROLOGUE_PASSAGE_LOAD_OK : "+title);
+            }
+            catch(Exception e)
+            {
+                GD.PushWarning("Passage : "+e.Message);
+                loading.Error("Impossible de charger cette pièce.",()=>LoadScene(tree,scenePath,title,prepare,null));
+            }
+        }
+        catch(Exception ex)
+        {
+            GD.PushError("Passage : "+ex);
+            if(source!=null&&GodotObject.IsInstanceValid(source))source.ProcessMode=Node.ProcessModeEnum.Inherit;
+            if(NativePrologueSave.SuppressWrites)tree.Quit(1);
+        }
+    }
+
+    static IEnumerable<string> MapTexturePaths(string scenePath)
+    {
+        var map=scenePath switch{
+            "res://Camp.tscn"=>"camp.json","res://TempleScene.tscn"=>"temple/atrium.json",
+            "res://TempleGallery.tscn"=>"temple/gallery.json","res://TempleLentilles.tscn"=>"temple/lentilles.json",
+            "res://TempleFolie.tscn"=>"temple/folie.json",_=>null};
+        if(map!=null)
+        {
+            using var document=System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/"+map));
+            foreach(var texture in Inspect(document.RootElement))yield return texture;
+        }
+        foreach(var key in ExplorationCharsets.HeroKeys)yield return ExplorationCharsets.WalkPath(key);
+        if(scenePath==NativeProfile.GrottoScene)
+            foreach(var name in new[]{"architecture","vegetation","vegetation-rouge","porte","salamandre-petite"})
+                yield return "res://assets/temple/grotte/"+name+".webp";
+        if(scenePath==NativeProfile.FernScene)
+        {
+            yield return "res://assets/temple/faille/architecture.webp";
+            yield return "res://assets/temple/grotte/vegetation.webp";
+        }
+        if(scenePath==NativeProfile.CorridorScene)
+        {
+            yield return "res://assets/temple/corridor/architecture.webp";
+            yield return "res://assets/temple/corridor/fougere.webp";
+        }
+        if(scenePath==NativeProfile.ConclusionScene)yield return "res://assets/chapters/acte-ii.webp";
+        static IEnumerable<string> Inspect(System.Text.Json.JsonElement element)
+        {
+            switch(element.ValueKind)
+            {
+                case System.Text.Json.JsonValueKind.String:
+                    var value=element.GetString()!;
+                    if(value.StartsWith("res://assets/")&&(value.EndsWith(".webp")||value.EndsWith(".png")||value.EndsWith(".svg")))yield return value;
+                    break;
+                case System.Text.Json.JsonValueKind.Object:
+                    foreach(var property in element.EnumerateObject())foreach(var path in Inspect(property.Value))yield return path;
+                    break;
+                case System.Text.Json.JsonValueKind.Array:
+                    foreach(var item in element.EnumerateArray())foreach(var path in Inspect(item))yield return path;
+                    break;
+            }
+        }
+    }
+
+    static async Task<List<Resource>> WarmMapTextures(SceneTree tree,string scenePath)
+    {
+        var owned=new List<Resource>();
+        // Limit concurrency while the outgoing map is retained in memory.
+        // This is a cache warm-up, not a second source of map definitions.
+        foreach(var batch in MapTexturePaths(scenePath).Distinct().Where(p=>ResourceLoader.Exists(p,"Texture2D")).Chunk(6))
+        {
+            var requested=batch.Where(p=>ResourceLoader.LoadThreadedRequest(p,"Texture2D")==Error.Ok).ToArray();
+            while(requested.Any(p=>ResourceLoader.LoadThreadedGetStatus(p)==ResourceLoader.ThreadLoadStatus.InProgress))
+                await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            foreach(var path in requested)
+                if(ResourceLoader.LoadThreadedGetStatus(path)==ResourceLoader.ThreadLoadStatus.Loaded&&ResourceLoader.LoadThreadedGet(path) is Resource resource)owned.Add(resource);
+        }
+        GD.Print("PROLOGUE_PASSAGE_CACHE_OK : "+owned.Count+" textures préparées.");
+        return owned;
+    }
+
+    internal static async void Arrive(Node scene,string name,bool staged,ExplorationPassageSequence.Walk walk)
+    {
+        if(justArrived!=name)return;
+        justArrived=null;
+        if(staged||NativePrologueSave.SuppressWrites&&!OS.GetCmdlineUserArgs().Contains("--passage-visual-smoke"))return;
+        // Never run an arrival sequence when resuming from the title, after
+        // battle, or before an authored introductory scene.
+        var tree=scene.GetTree();
+        scene.ProcessMode=Node.ProcessModeEnum.Disabled;
+        try
+        {
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            var start=ExplorationPassageSequence.Approach(walk.Grid,walk.To,walk.From);
+            await ExplorationPassageSequence.Play(tree,walk with{From=start},true);
+            // A key held through a loading screen must be released before
+            // it can drive movement in the newly reached room.
+            if(ExplorationMovement.Direction()!=Vector2.Zero)
+            {
+                var waiting=new CanvasLayer{Layer=91,ProcessMode=Node.ProcessModeEnum.Always};
+                var label=new Label{Text="Relâchez la touche de déplacement pour reprendre",Position=new Vector2(420,820),
+                    Size=new Vector2(832,42),HorizontalAlignment=HorizontalAlignment.Center,MouseFilter=Control.MouseFilterEnum.Ignore};
+                label.AddThemeColorOverride("font_color",NativeUi.Gold);
+                label.AddThemeColorOverride("font_outline_color",new Color("171421"));
+                label.AddThemeConstantOverride("outline_size",7);label.AddThemeFontSizeOverride("font_size",22);
+                tree.Root.AddChild(waiting);waiting.AddChild(label);
+                try
+                {
+                    while(ExplorationMovement.Direction()!=Vector2.Zero)
+                        await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+                }
+                finally{waiting.QueueFree();}
+            }
+        }
+        finally
+        {
+            if(GodotObject.IsInstanceValid(scene))scene.ProcessMode=Node.ProcessModeEnum.Inherit;
+        }
+    }
+
     // Exercised by desktop-flow-smoke across actual SceneTree replacements.
     const string StageKey="prologue_backtrack_stage", BagKey="prologue_backtrack_bag";
     internal static string Stage(SceneTree tree)=>tree.Root.HasMeta(StageKey)?tree.Root.GetMeta(StageKey).AsString():"";

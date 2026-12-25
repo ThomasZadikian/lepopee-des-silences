@@ -66,7 +66,7 @@ public partial class TempleGallery
             // no teleport action or separate preview map.
             Go(returnPoint);
             for(int i=0;i<1800&&!transitioning;i++)Tick(.05f,false);
-            Require(transitioning&&foot.DistanceTo(returnPoint)<22,"retour par le vrai passage sud");
+            Require(transitioning&&ExplorationPassageSequence.InReach(foot,returnPoint,Grid),"retour par le vrai passage sud");
         }
         catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }

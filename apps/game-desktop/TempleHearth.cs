@@ -214,9 +214,11 @@ public partial class TempleScene
         Require(_panel==Target.None&&!DiscoveryLessonPending&&NativePrologueInventory.Equivalent(saved,NativeProfile.Inventory.Export()),
             "relecture volontaire sans nouveau tutoriel ou doublon");
         GD.Print("COMPANION_NOTES_OK : conversation complète, tutoriel unique, notes sans divulgation et persistance.");
-        WalkTo(_start);
+        var interior=_start+new Vector2(0,-96);
+        Require(Grid.Can(interior),"l’intérieur devant le seuil est praticable");
+        WalkTo(interior);
         for(int i=0;i<480&&_path.Count>0;i++)Tick(.05f,false);
-        Require(_player==_start&&_panel==Target.None,"quitter librement le foyer");
+        Require(_player==interior&&!_arrived&&_panel==Target.None,"quitter librement le foyer sans emprunter le seuil");
         GD.Print("TEMPLE_HEARTH_OK : foyer froid, collision, approche, fondu, quatre regards, verrouillage et retour libre.");
     }
 

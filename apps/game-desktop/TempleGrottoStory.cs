@@ -95,10 +95,13 @@ public partial class TempleGrotto
         if(!inventory.Grotto.PlantTriggered&&scenery.PlantBounds.Grow(10).HasPoint(at)){Approach("plant");return true;}
         return false;
     }
+    bool RuneInReach=>foot.DistanceTo(RuneStand)<58||arts.ContextOwner=="thomas"&&arts.Contains(foot,RuneStand);
     bool TryStoryNear()
     {
         if(!CanExplore||arts.BlocksMovement)return false;
-        if(foot.DistanceTo(RuneStand)<58){Approach("runes");return true;}
+        // Use the very same reach as the hint: Érudition, not just the short
+        // ordinary interaction radius, makes the highlighted runes actionable.
+        if(RuneInReach){Approach("runes");return true;}
         if(!inventory.Grotto.PlantTriggered&&foot.DistanceTo(PlantStand)<58){Approach("plant");return true;}
         if(connected&&foot.DistanceTo(scenery.Entrance)<68){Go(scenery.Entrance);return true;}
         return false;
@@ -350,7 +353,7 @@ public partial class TempleGrotto
     }
     void LayoutStory()
     {
-        bool runeNear=CanExplore&&!arts.BlocksMovement&&(foot.DistanceTo(RuneStand)<58||arts.ContextOwner=="thomas"&&arts.Contains(foot,RuneStand));
+        bool runeNear=CanExplore&&!arts.BlocksMovement&&RuneInReach;
         void Bubble(Button b,Vector2 pt,bool show)
         {
             b.Visible=show;var p=world.Transform*pt;
@@ -425,14 +428,24 @@ public partial class TempleGrotto
     void VerifyStoryOrder()
     {
         var unchanged=NativeProfile.Inventory.Export();storyProof=true;
-        foot=RuneStand;Interact("runes");
+        _UnhandledInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=world.GetGlobalTransformWithCanvas()*new Vector2(510,183)});
+        for(int i=0;i<2400&&!StoryBusy;i++)Tick(.05f,false);
         if(phase!=StoryPhase.RunePrompt||inventory.Grotto.RunesAnalyzed)throw new Exception("Le choix Analyse doit rester facultatif.");
-        int mana=inventory.ManaFor("thomas");StartAnalysis();
-        if(!inventory.Grotto.RunesAnalyzed||inventory.ManaFor("thomas")!=mana-10||lines.Length!=2)
-            throw new Exception("Analyse : effet, coût et ordre de dialogue.");
+        _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Escape});
+        var distant=Enumerable.Range(0,scenery.Grid.Rows).SelectMany(y=>Enumerable.Range(0,scenery.Grid.Columns)
+            .Select(x=>new Vector2(x*scenery.Grid.Unit,y*scenery.Grid.Unit)))
+            .Where(p=>scenery.Grid.Can(p)&&!scenery.IsWater(p)&&p.DistanceTo(RuneStand)>80&&arts.Contains(p,RuneStand))
+            .OrderBy(p=>p.DistanceSquaredTo(RuneStand)).First(p=>scenery.Grid.Path(foot,p).Length>0);
+        Go(distant);for(int i=0;i<2400&&path.Count>0;i++)Tick(.05f,false);
+        int mana=inventory.ManaFor("thomas");
+        arts.VerifyKeyboardPalette("thomas");Layout(0,0);
+        if(!runeBubble.Visible||arts.ContextOwner!="thomas"||foot.DistanceTo(RuneStand)<=58||!arts.Contains(foot,RuneStand))
+            throw new Exception("Le halo doit proposer l’Analyse à sa portée réelle.");
+        _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+        if(phase!=StoryPhase.RuneCast||!inventory.Grotto.RunesAnalyzed||inventory.ManaFor("thomas")!=mana-10||lines.Length!=2)
+            throw new Exception("Analyse via E : effet, coût et portée annoncée.");
         TickStory(1.4f);
-        for(int i=0;i<30&&StoryBusy;i++){letterTime=999;AdvanceText();}
-        if(StoryBusy)throw new Exception("Le dialogue de Satyr doit rendre la main.");
+        VerifyRuneDialoguePages([RunesText,RunesReaction]);
         if(inventory.AnalyzeGrottoRunes())throw new Exception("L’inscription ne doit pas consommer deux fois.");
         foot=PlantStand;StartPlantStory();AdvancePlantProof();
         if(!inventory.Grotto.Pending||scenery.RedMix<.99f||!scenery.PlantEmerged||!battleRequested)
@@ -441,6 +454,20 @@ public partial class TempleGrotto
         if(!inventory.Grotto.Pending||!inventory.Grotto.RunesAnalyzed||!NativePrologueInventory.Valid(saved))throw new Exception("Intention de combat durable.");
         if(!NativePrologueInventory.Equivalent(unchanged,NativeProfile.Inventory.Export()))throw new Exception("Aperçu doit rester isolé.");
         GD.Print("GROTTO_STORY_OK : rune et analyse facultative, 10 PM, cinématique, œil, mutation rouge et intention durable.");
+    }
+
+    void VerifyRuneDialoguePages(string[] expectedLines)
+    {
+        var expected=expectedLines.SelectMany(NativeUi.Paginate).ToArray();
+        var shown=new List<string>();
+        for(int i=0;i<100&&StoryBusy;i++)
+        {
+            if(!dialog.Visible||phase!=StoryPhase.RuneDialogue||speaker!="Satyr Omoncul")throw new Exception("Réplique de Satyr attendue.");
+            if(NativeUi.VisibleCharacters(pages[pageIndex],letterTime)==pages[pageIndex].Length)shown.Add(pages[pageIndex]);
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Enter});
+        }
+        if(StoryBusy||!shown.SequenceEqual(expected))throw new Exception("Toutes les pages de Satyr doivent être affichées dans l’ordre avant de rendre la main.");
+        GD.Print($"GROTTO_RUNES_DIALOGUE_PAGES_OK : {expectedLines.Length} répliques, {shown.Count} pages par Entrée.");
     }
 
     void AdvancePlantProof()
@@ -456,8 +483,17 @@ public partial class TempleGrotto
             var stage=NativePrologueTravel.Stage(GetTree());
             if(stage=="grotto-proof-folie")
             {
-                if(inventory.Grotto.Presented||inventory.Grotto.Pending)throw new Exception("Première entrée incohérente.");
-                StartArrival();for(int i=0;i<200&&arriving;i++)Tick(.05f,false);
+                if(inventory.Grotto.Presented||inventory.Grotto.Pending||!arriving)throw new Exception("La première entrée réelle doit commencer par la présentation.");
+                for(int i=0;i<200&&arriving;i++)Tick(.05f,false);
+                if(CanExplore||inventory.Grotto.Presented||!arrivalDialogue.Active)
+                    throw new Exception("La présentation ne doit pas rendre la main avant les échanges.");
+                var arrivalFoot=foot;
+                arrivalDialogue.VerifyPages(dt=>Tick(dt,false),_UnhandledInput,WelcomeLines(),()=>{
+                    Go(PlantStand);
+                    if(CanExplore||inventory.Grotto.Presented||path.Count>0||foot!=arrivalFoot||inventory.Grotto.PlantTriggered)
+                        throw new Exception("La conversation d’arrivée doit suspendre déplacements et événement.");
+                });
+                GD.Print("GROTTO_ARRIVAL_DIALOGUE_OK : cinq répliques, Mina au bord de l’eau, exploration rendue ensuite.");
                 if(arriving||!inventory.Grotto.Presented)throw new Exception("Présentation initiale inachevée.");
                 // The plant intentionally comes first: no Art or rune required.
                 Approach("plant");for(int i=0;i<2400&&!StoryBusy;i++)Tick(.05f,false);
@@ -470,16 +506,15 @@ public partial class TempleGrotto
                 if(!inventory.Grotto.Resolved||inventory.Grotto.RunesAnalyzed||scenery.RedMix<.99f||inventory.Grotto.Pending)
                     throw new Exception("La victoire doit conserver la grotte rouge et l’analyse facultative.");
                 NativePrologueTravel.VerifyCheckpoint(NativePrologueTravel.Destination("grotte",foot,4,campArrival));
-                if(!inventory.Grotto.AftermathPending)throw new Exception("Le retour du combat doit encore déclencher la scène de l’œil.");
-                StartAftermath();VerifyAftermathProof();
+                if(!inventory.Grotto.AftermathPending||phase!=StoryPhase.AftermathObserve)throw new Exception("Le retour réel du combat doit déclencher la scène de l’œil.");
+                VerifyAftermathProof();
                 NativePrologueTravel.VerifyCheckpoint(NativePrologueTravel.Destination("grotte",foot,4,campArrival));
                 Approach("runes");for(int i=0;i<2400&&!StoryBusy;i++)Tick(.05f,false);
                 if(phase!=StoryPhase.RunePrompt)throw new Exception("Les runes restent lisibles après la rencontre.");
                 int before=inventory.ManaFor("thomas");StartAnalysis();
                 if(lines.Length!=3||lines[^1]!=RunesAfterPlant||inventory.ManaFor("thomas")!=before-10)
                     throw new Exception("La réplique conditionnelle de Satyr est absente.");
-                TickStory(1.4f);for(int i=0;i<40&&StoryBusy;i++){letterTime=999;AdvanceText();}
-                if(StoryBusy)throw new Exception("Rendu du contrôle après l’analyse tardive.");
+                TickStory(1.4f);VerifyRuneDialoguePages([RunesText,RunesReaction,RunesAfterPlant]);
                 NativePrologueTravel.VerifyCheckpoint(NativePrologueTravel.Destination("grotte",foot,4,campArrival));
                 NativePrologueTravel.SetStage(GetTree(),"grotto-proof-return-folie");
                 Go(scenery.Entrance);for(int i=0;i<2000&&!transitioning;i++)Tick(.05f,false);

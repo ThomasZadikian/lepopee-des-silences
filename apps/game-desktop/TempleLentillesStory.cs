@@ -60,7 +60,7 @@ public partial class TempleLentilles
         lensTint=new ColorRect{Material=lensTintShader,MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false};
         tintLayer.AddChild(lensTint);lensTint.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         blessingAura=NativeBlessingAura.Create(world);
-        returnBubble=NativeUi.ExplorationButton("E · Galerie du temple",new Rect2(Vector2.Zero,new(245,42)),()=>Go(entrance),17);
+        returnBubble=NativeUi.ExplorationButton("Galerie du temple  ›",new Rect2(Vector2.Zero,new(245,42)),()=>Go(entrance),17);
         hud.AddChild(returnBubble);returnBubble.Hide();
     }
     static void SetProp(Sprite2D sprite,Vector2 pos,float lift=0)
@@ -298,8 +298,8 @@ public partial class TempleLentilles
     }
     void ReturnToGallery()
     {
-        if(!connected||transitioning||arrivalActive||foot.DistanceTo(entrance)>22)return;
-        transitioning=true;path.Clear();CallDeferred(nameof(PassToGallery));
+        if(!connected||transitioning||arrivalActive||!ExplorationPassageSequence.InReach(foot,entrance,Grid))return;
+        transitioning=true;path.Clear();quickArts.CancelContext();if(lensVeil.Active)lensVeil.Toggle();CallDeferred(nameof(PassToGallery));
     }
-    void PassToGallery()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("gallery",NativePrologueTravel.GalleryLensReturn,4,campArrival));
+    void PassToGallery()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("gallery",NativePrologueTravel.GalleryLensReturn,4,campArrival),LensLeg(foot,entrance));
 }

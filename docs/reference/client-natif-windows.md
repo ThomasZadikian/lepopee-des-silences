@@ -11,6 +11,12 @@ L’exécutable Godot .NET Windows x64 est le seul point d’entrée joueur rete
 - **Sauvegardes.** Le fichier du Camp n’écrase rien du web. Pour les traversées, versionner le format natif, préserver profil, partie et reçus avec écritures atomiques, puis comparer les états avant/après la reprise. Ne pas supprimer les données d’origine. Un import ne doit jamais recréer une récompense ou une dépense déjà appliquée.
 - **Parcours non joignables.** Ne pas réactiver le Comptoir ni d’autres événements inactifs au motif qu’une définition existe. Les dossiers de combat, Carnet/Atlas, états du Palais et interactions Hall/Palier restent dans le périmètre de parité là où réellement accessibles.
 
+### Passages du prologue
+
+Les seuils autorisés déclenchent leur traversée par marche souris/clavier, dans un rayon local de 58 unités lorsque la ligne de sol au seuil est réellement franchissable. Le seuil des Lentilles demeure la bande du bas de l'escalier. Les portes scénarisées et l'éboulement ne sont pas contournables. Le joueur peut cliquer le passage pour le rejoindre, mais aucun choix de confirmation n'est requis. La scène sortante est suspendue pendant la courte marche scénarisée du Porteur seul. Les appuis suivent le masque existant ; les scènes narratives d'arrivée ne sont pas rejouées lors d'un retour. Une marche d'arrivée non narrative finit à l'ancre prévue et rend le contrôle après relâchement d'une direction éventuellement maintenue. Ni le compteur de rencontres, ni les Arts, ni le contenu de la sauvegarde ne sont modifiés par ces quelques pas scénarisés.
+
+Le voile de chargement nomme la pièce et est dessiné avant le chargement. Le PackedScene et les textures dynamiques identifiées dans sa définition sont préparés par ResourceLoader en tâche de fond ; le cache est retenu jusqu'à l'instanciation seulement. L'affichage indique également le chargement pendant le travail synchrone restant de la scène, sans garantir une transition instantanée. Un contrôle -- --passage-visual-smoke exerce le chargement réel, la marche du Porteur seul et la reprise clavier, à distinguer des tests de parcours synchrones.
+
 ## Périmètre et validation
 
 | Partie | Portage natif et preuve attendue |

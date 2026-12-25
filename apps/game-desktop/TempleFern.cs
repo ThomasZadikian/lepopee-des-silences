@@ -81,6 +81,7 @@ public partial class TempleFern : Node2D
                 inventory.CompleteFernIntro();Layout(0,0);
                 ExplorationMapAudit.Start(this,world,scenery.Grid,scenery.Extent,scenery.Arrival,"faille",scenery.Exit,scenery.ReturnStand,new(520,424),new(1200,480),new(1472,704));return;
             }
+            if(connected)NativePrologueTravel.Arrive(this,"faille",!inventory.FernIntroComplete,FernLeg(foot.DistanceTo(scenery.Exit)<160?scenery.Exit:scenery.Entrance,foot));
             if(connected&&!inventory.FernIntroComplete)StartFernStory();
             if(args.Contains("--faille-flow-smoke")&&connected){CallDeferred(nameof(VerifyFlow));return;}
             if(args.Any(a=>a is "--faille-story-preview" or "--faille-story-film" or "--faille-story-smoke"))
@@ -146,16 +147,17 @@ public partial class TempleFern : Node2D
         GD.PushWarning("Sauvegarde de la Faille impossible.");return false;
     }
     void Save(){if(connected&&!transitioning&&!StoryActive)TryCheckpoint();}
+    ExplorationPassageSequence.Walk FernLeg(Vector2 from,Vector2 to)=>new(world,hero,scenery.Grid,from,to);
     void ReturnToGrotto()
     {
-        if(!connected||!CanExplore||scenery.EntranceBlocked||arts.BlocksMovement||foot.DistanceTo(scenery.Entrance)>=22)return;
+        if(!connected||!CanExplore||scenery.EntranceBlocked||arts.BlocksMovement||!ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))return;
         transitioning=true;path.Clear();arts.CancelContext();if(veil.Active)veil.Toggle();CallDeferred(nameof(PassToGrotto));
     }
-    void PassToGrotto()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("grotte",NativePrologueTravel.GrottoFernReturn,4,campArrival));
+    void PassToGrotto()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("grotte",NativePrologueTravel.GrottoFernReturn,4,campArrival),FernLeg(foot,scenery.Entrance));
     bool CorridorAvailable=>connected&&inventory.FernIntroComplete&&CanExplore&&!arts.BlocksMovement;
     void EnterCorridor()
     {
-        if(!CorridorAvailable||foot.DistanceTo(scenery.Exit)>=22)return;
+        if(!CorridorAvailable||!ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))return;
         transitioning=true;StopFernMovement();arts.CancelContext();if(veil.Active)veil.Toggle();CallDeferred(nameof(PassToCorridor));
     }
     void PassToCorridor()
@@ -163,7 +165,7 @@ public partial class TempleFern : Node2D
         if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(
             NativePrologueTravel.Destination("faille",NativePrologueTravel.FernCorridorReturn,4,campArrival),
             NativePrologueSave.PreCorridorPath))GD.PushWarning("Sauvegarde de retour avant le corridor non disponible.");
-        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("corridor",NativePrologueTravel.CorridorEntrance,4,campArrival));
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("corridor",NativePrologueTravel.CorridorEntrance,4,campArrival),FernLeg(foot,scenery.Exit));
     }
     public override void _UnhandledInput(InputEvent e)
     {
@@ -176,8 +178,8 @@ public partial class TempleFern : Node2D
             if(k.Keycode==Key.F5){Save();return;}
             if(k.Keycode==Key.E&&FindNear() is { } find){ApproachFind(find);return;}
             if(k.Keycode==Key.E&&NearbyObservation() is { } observation){GoObservation(observation);return;}
-            if(k.Keycode==Key.E&&CorridorAvailable&&foot.DistanceTo(scenery.Exit)<68){if(foot.DistanceTo(scenery.Exit)<22)EnterCorridor();else Go(scenery.Exit);return;}
-            if(k.Keycode==Key.E&&!scenery.EntranceBlocked&&foot.DistanceTo(scenery.Entrance)<68){if(foot.DistanceTo(scenery.Entrance)<22)ReturnToGrotto();else Go(scenery.Entrance);return;}
+            if(k.Keycode==Key.E&&CorridorAvailable&&foot.DistanceTo(scenery.Exit)<68){if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))EnterCorridor();else Go(scenery.Exit);return;}
+            if(k.Keycode==Key.E&&!scenery.EntranceBlocked&&foot.DistanceTo(scenery.Entrance)<68){if(ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))ReturnToGrotto();else Go(scenery.Entrance);return;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
         {
@@ -228,8 +230,8 @@ public partial class TempleFern : Node2D
             pendingObservation=null;
             if(foot.DistanceTo(ObservationSpots[(int)arrived].Stand)<18)OpenObservation(arrived);
         }
-        if(CorridorAvailable&&previous.DistanceTo(scenery.Exit)>=22&&foot.DistanceTo(scenery.Exit)<22){EnterCorridor();return;}
-        if(connected&&CanExplore&&previous.DistanceTo(scenery.Entrance)>=22&&foot.DistanceTo(scenery.Entrance)<22){ReturnToGrotto();return;}
+        if(CorridorAvailable&&ExplorationPassageSequence.Reached(previous,foot,scenery.Exit,scenery.Grid)){EnterCorridor();return;}
+        if(connected&&CanExplore&&ExplorationPassageSequence.Reached(previous,foot,scenery.Entrance,scenery.Grid)){ReturnToGrotto();return;}
         if(connected&&CanExplore&&motion.Length()>0){distanceSinceSave+=motion.Length();if(distanceSinceSave>130)Save();}
         Layout(motion.Length(),dt);
     }
@@ -281,7 +283,7 @@ public partial class TempleFern : Node2D
         Require(scenery.Can(scenery.Entrance)!=scenery.EntranceBlocked&&scenery.Can(scenery.Arrival)&&scenery.Can(scenery.Exit),"Seuils cohérents avec l’éboulement.");
         Require(!scenery.Can(new(780,480))&&!scenery.Can(new(1100,350)),"Ruisseau et racines non praticables.");
         // Each route uses actual clicks and movement. No repositioning through water.
-        foreach(var at in new[]{new Vector2(400,336),new(480,296),new(616,284),new(820,410),new(720,408),new(580,440),new(860,680),new(1056,664),new(1224,640),connected?NativePrologueTravel.FernCorridorReturn:scenery.Exit,scenery.Arrival})
+        foreach(var at in new[]{new Vector2(400,336),new(480,296),new(616,284),new(820,410),new(720,408),new(580,440),new(860,680),new(1056,664),new(1224,640),connected?new Vector2(1370,400):scenery.Exit,scenery.Arrival})
         {
             Require(scenery.Can(at),"Repère inaccessible "+at);
             _UnhandledInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=world.Transform*at});

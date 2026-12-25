@@ -503,9 +503,19 @@ public partial class TempleLentilles
             Require(puzzlePhase==PuzzlePhase.ReadCast&&bag.ManaFor("thomas")==satyr-10&&bag.LensNoteTranslated,"Érudition réelle et coût unique.");
             for(int i=0;i<100&&puzzlePhase==PuzzlePhase.ReadCast;i++)TickPuzzle(.05f);
             Require(puzzlePhase==PuzzlePhase.Parchment&&parchmentOverlay.Visible&&parchmentText.Text.Replace("\n"," ")==puzzleNote&&arrivalActors.All(a=>a.Visible),"Parchemin complet et groupe.");
-            CloseParchment();Require(puzzlePhase==PuzzlePhase.Discussion,"La traduction lance la discussion.");
-            for(int i=0;i<100&&PuzzleBusy;i++){puzzleLetter=999;AdvancePuzzle();}
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Enter});Require(puzzlePhase==PuzzlePhase.Discussion,"La traduction lance la discussion.");
+            var expectedPuzzlePages=puzzleLines.SelectMany(l=>NativeUi.Paginate(l.Text).Select(page=>(LensSpeaker(l.Key),page))).ToArray();
+            var shownPuzzlePages=new List<(string,string)>();
+            for(int i=0;i<100&&PuzzleBusy;i++)
+            {
+                Require(puzzleDialog.Visible&&puzzlePhase==PuzzlePhase.Discussion,"La discussion doit rester visible jusqu’à validation de chaque page.");
+                if(NativeUi.VisibleCharacters(puzzlePages[puzzlePage],puzzleLetter)==puzzlePages[puzzlePage].Length)
+                    shownPuzzlePages.Add((puzzleTitle,puzzlePages[puzzlePage]));
+                _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Enter});
+            }
             Require(!PuzzleBusy&&arrivalActors.Skip(1).All(a=>!a.Visible)&&bag.ManaFor("thomas")==satyr-10,"Scène complète, retour exploration.");
+            Require(shownPuzzlePages.SequenceEqual(expectedPuzzlePages),"Les quatre répliques après traduction doivent s’afficher intégralement, dans l’ordre.");
+            GD.Print($"LENTILLES_NOTE_DIALOGUE_PAGES_OK : {puzzleLines.Length} répliques, {shownPuzzlePages.Count} pages par Entrée.");
             ApproachPuzzle("note");for(int i=0;i<500&&!PuzzleBusy;i++)Tick(.05f,false);
             Require(puzzlePhase==PuzzlePhase.Parchment&&puzzleRepeat,"Relire le texte sans nouvelle traduction.");
             CloseParchment();Require(bag.ManaFor("thomas")==satyr-10&&!PuzzleBusy,"Relire ne relance ni dialogue ni coût.");

@@ -54,6 +54,7 @@ public partial class TempleCorridor : Node2D
             ExplorationCharsets.Configure(hero);world.AddChild(hero);
             veil=new(()=>inventory.ArtsIntroduced,()=>inventory);
             BuildUi();Layout(0,0,true);
+            if(connected)NativePrologueTravel.Arrive(this,"corridor",foot.DistanceTo(scenery.Exit)<22,CorridorLeg(scenery.Entrance,foot));
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Start(this,world,scenery.Grid,scenery.Extent,scenery.Arrival,"corridor",scenery.Entrance,scenery.Exit))return;
             if(args.Contains("--faille-flow-smoke")&&connected){CallDeferred(nameof(VerifyFlow));return;}
@@ -113,15 +114,16 @@ public partial class TempleCorridor : Node2D
         GD.PushWarning("Sauvegarde du corridor impossible.");return false;
     }
     void Save(){if(connected&&!transitioning)TryCheckpoint();}
+    ExplorationPassageSequence.Walk CorridorLeg(Vector2 from,Vector2 to)=>new(world,hero,scenery.Grid,from,to);
     void ReturnToFern()
     {
-        if(!connected||!CanExplore||arts.BlocksMovement||foot.DistanceTo(scenery.Entrance)>=22)return;
+        if(!connected||!CanExplore||arts.BlocksMovement||!ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))return;
         transitioning=true;path.Clear();arts.CancelContext();if(veil.Active)veil.Toggle();CallDeferred(nameof(PassToFern));
     }
-    void PassToFern()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("faille",NativePrologueTravel.FernCorridorReturn,4,campArrival));
+    void PassToFern()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("faille",NativePrologueTravel.FernCorridorReturn,4,campArrival),CorridorLeg(foot,scenery.Entrance));
     void BeginConclusion()
     {
-        if(!connected||verifyingWalk||!CanExplore||arts.BlocksMovement||foot.DistanceTo(scenery.Exit)>=22)return;
+        if(!connected||verifyingWalk||!CanExplore||arts.BlocksMovement||!ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))return;
         var checkpoint=NativePrologueTravel.Destination("corridor",scenery.Exit,4,campArrival);
         if(!NativePrologueSave.Valid(checkpoint))throw new InvalidOperationException("Fin du prologue inaccessible.");
         // Persist the pending threshold so that a quit during the painting resumes it,
@@ -136,8 +138,7 @@ public partial class TempleCorridor : Node2D
     }
     void OpenConclusion()
     {
-        var changed=GetTree().ChangeSceneToFile(NativeProfile.ConclusionScene);
-        if(changed!=Error.Ok){NativeProfile.Resume=null;transitioning=false;GD.PushError("Ouverture de l’Acte II impossible : "+changed);}
+        NativePrologueTravel.LoadScene(GetTree(),NativeProfile.ConclusionScene,"Acte II",()=>{},CorridorLeg(foot,scenery.Exit));
     }
     public override void _UnhandledInput(InputEvent e)
     {
@@ -149,9 +150,9 @@ public partial class TempleCorridor : Node2D
             if(k.Keycode==Key.Escape){OpenMenu();return;}
             if(k.Keycode==Key.F5){Save();return;}
             if(k.Keycode==Key.E&&foot.DistanceTo(scenery.Exit)<68)
-            {if(foot.DistanceTo(scenery.Exit)<22)BeginConclusion();else Go(scenery.Exit);return;}
+            {if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))BeginConclusion();else Go(scenery.Exit);return;}
             if(k.Keycode==Key.E&&foot.DistanceTo(scenery.Entrance)<68)
-            {if(foot.DistanceTo(scenery.Entrance)<22)ReturnToFern();else Go(scenery.Entrance);return;}
+            {if(ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))ReturnToFern();else Go(scenery.Entrance);return;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
         {
@@ -186,8 +187,8 @@ public partial class TempleCorridor : Node2D
             foot=ExplorationMovement.Follow(foot,path,Speed*dt,scenery.Can,out _);
         }
         var motion=foot-previous;distance+=motion.Length();Face(motion);
-        if(connected&&CanExplore&&previous.DistanceTo(scenery.Entrance)>=22&&foot.DistanceTo(scenery.Entrance)<22){ReturnToFern();return;}
-        if(connected&&!verifyingWalk&&CanExplore&&previous.DistanceTo(scenery.Exit)>=22&&foot.DistanceTo(scenery.Exit)<22){BeginConclusion();if(transitioning)return;}
+        if(connected&&CanExplore&&ExplorationPassageSequence.Reached(previous,foot,scenery.Entrance,scenery.Grid)){ReturnToFern();return;}
+        if(connected&&!verifyingWalk&&CanExplore&&ExplorationPassageSequence.Reached(previous,foot,scenery.Exit,scenery.Grid)){BeginConclusion();if(transitioning)return;}
         if(connected&&CanExplore&&motion.Length()>0){distanceSinceSave+=motion.Length();if(distanceSinceSave>130)Save();}
         Layout(motion.Length(),dt);
     }

@@ -5,7 +5,7 @@ public partial class TempleLentilles
     ExplorationPassageMarker? folieMarker;
     // The entire lower landing is a threshold, not a tiny target in the middle
     // of the painted steps. Keep the centre as a click-to-walk destination.
-    bool IsFolieLanding(Vector2 at)=>at.Y>=exit.Y-16&&at.Y<=extent.Y&&Mathf.Abs(at.X-exit.X)<=176;
+    bool IsFolieLanding(Vector2 at)=>at.Y>=exit.Y-16&&at.Y<=extent.Y&&Mathf.Abs(at.X-exit.X)<=192;
     bool AtFolieThreshold(Vector2 at)=>IsFolieLanding(at)&&Grid.Can(at);
     bool CanEnterFolie=>NativeProfile.ArtsIntroduced&&NativeProfile.Inventory.LensRockMoved;
     Vector2 FindFolieReturn()
@@ -27,7 +27,7 @@ public partial class TempleLentilles
         CallDeferred(nameof(PassToFolie));
     }
     void PassToFolie()=>NativePrologueTravel.Pass(GetTree(),
-        NativePrologueTravel.Destination("folie",NativeProfile.Inventory.FolieEncounters.Presented?NativePrologueTravel.FolieReentry:NativePrologueTravel.FolieEntrance,4,campArrival));
+        NativePrologueTravel.Destination("folie",NativeProfile.Inventory.FolieEncounters.Presented?NativePrologueTravel.FolieReentry:NativePrologueTravel.FolieEntrance,4,campArrival),LensLeg(foot,exit));
 
     void VerifyFoliePassage()
     {

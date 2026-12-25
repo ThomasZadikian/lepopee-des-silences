@@ -228,6 +228,9 @@ public partial class TempleGrotto
         var forbidden=state with{Grotto=state.Grotto! with{Encounter=GrottoProgress.EncounterState.Unseen,AftermathComplete=true}};
         if(NativePrologueInventory.Valid(forbidden))throw new Exception("Une porte ne peut pas être ouverte avant victoire.");
         var initial=actorFeet.ToArray();bool sawOrbit=false,sawDialogue=false,sawDoor=false;
+        var expectedPages=AftermathLines.SelectMany(l=>NativeUi.Paginate(l.Text).Select(page=>(NameForActor(l.Actor),page)))
+            .Concat(NativeUi.Paginate("La porte... Elle vient de s’ouvrir. Continuons l’expédition.").Select(page=>(NameForActor(0),page))).ToArray();
+        var shownPages=new List<(string,string)>();
         for(int i=0;i<1600&&StoryBusy;i++)
         {
             if(CanExplore)throw new Exception("Le joueur ne peut pas se déplacer pendant la scène.");
@@ -239,7 +242,12 @@ public partial class TempleGrotto
                 sawDialogue=true;
             }
             if(phase==StoryPhase.AftermathDoor&&scenery.DoorOpening>0)sawDoor=true;
-            if(dialog.Visible){letterTime=999;AdvanceText();}
+            if(dialog.Visible)
+            {
+                if(NativeUi.VisibleCharacters(pages[pageIndex],letterTime)==pages[pageIndex].Length)
+                    shownPages.Add((speaker,pages[pageIndex]));
+                _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Enter});
+            }
             else Tick(.05f,false);
             if(actorFeet.Any(p=>!scenery.Grid.Can(p)||scenery.IsWater(p)))
                 throw new Exception("Le déplacement scénarisé doit rester sur le sol.");
@@ -251,6 +259,8 @@ public partial class TempleGrotto
         var completed=inventory.Export();var final=NativePrologueInventory.Restore(completed);
         if(!final.Grotto.DoorUnlocked||final.Grotto.AftermathPending||!NativePrologueInventory.Equivalent(completed,final.Export()))
             throw new Exception("L’ouverture et la fin de la scène doivent être persistantes.");
+        if(!shownPages.SequenceEqual(expectedPages))throw new Exception("Chaque page des huit répliques doit apparaître, dans l’ordre et avec le bon personnage.");
+        GD.Print($"GROTTO_AFTERMATH_DIALOGUE_PAGES_OK : {AftermathLines.Length+1} répliques, {shownPages.Count} pages par Entrée.");
         GD.Print("GROTTO_AFTERMATH_OK : œil, retrait, orbite, disparition, dialogue, porte ouverte et sauvegarde unique.");
     }
 }

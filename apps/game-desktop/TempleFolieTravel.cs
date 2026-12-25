@@ -16,23 +16,23 @@ public partial class TempleFolie
 
     void SaveFolie()
     {
-        if(!connected||arriving||transitioning||encounterOpening||inventory.FolieEncounters.Pending)return;
+        if(!connected||arriving||arrivalDialogue.Active||transitioning||encounterOpening||inventory.FolieEncounters.Pending)return;
         TryCheckpoint();
     }
 
     void ReturnToLentilles()
     {
-        if(!connected||arriving||transitioning||encounterOpening||inventory.FolieEncounters.Pending||foot.DistanceTo(entrance)>22)return;
+        if(!connected||arriving||arrivalDialogue.Active||transitioning||encounterOpening||inventory.FolieEncounters.Pending||!ExplorationPassageSequence.InReach(foot,entrance,scenery.Grid))return;
         transitioning=true;path.Clear();pendingFind=null;arts.CancelContext();if(veil.Active)veil.Toggle();
         CallDeferred(nameof(PassToLentilles));
     }
 
     void PassToLentilles()=>NativePrologueTravel.Pass(GetTree(),
-        NativePrologueTravel.Destination("lentilles",NativePrologueTravel.LentillesFolieReturn,4,campArrival));
+        NativePrologueTravel.Destination("lentilles",NativePrologueTravel.LentillesFolieReturn,4,campArrival),FolieLeg(foot,entrance));
 
     void EnterGrotto()
     {
-        if(!connected||arriving||transitioning||encounterOpening||inventory.FolieEncounters.Pending||foot.DistanceTo(exit)>22)return;
+        if(!connected||arriving||arrivalDialogue.Active||transitioning||encounterOpening||inventory.FolieEncounters.Pending||!ExplorationPassageSequence.InReach(foot,exit,scenery.Grid))return;
         transitioning=true;path.Clear();pendingFind=null;arts.CancelContext();if(veil.Active)veil.Toggle();
         CallDeferred(nameof(PassToGrotto));
     }
@@ -40,7 +40,7 @@ public partial class TempleFolie
     {
         if(NativePrologueTravel.Stage(GetTree())=="grotto-proof-reentry")NativePrologueTravel.UpdateProofBag(GetTree());
         NativePrologueTravel.Pass(GetTree(),
-            NativePrologueTravel.Destination("grotte",inventory.Grotto.Presented?NativePrologueTravel.GrottoReentry:NativePrologueTravel.GrottoEntrance,4,campArrival));
+            NativePrologueTravel.Destination("grotte",inventory.Grotto.Presented?NativePrologueTravel.GrottoReentry:NativePrologueTravel.GrottoEntrance,4,campArrival),FolieLeg(foot,exit));
     }
 
     void BeginEncounter()
@@ -161,10 +161,18 @@ public partial class TempleFolie
             NativePrologueTravel.VerifyBag(GetTree());
             if(stage=="folie-proof-first")
             {
-                if(inventory.FolieEncounters.Presented||inventory.FolieEncounters.Pending||foot!=entrance)
+                if(!arriving||inventory.FolieEncounters.Presented||inventory.FolieEncounters.Pending||foot!=entrance)
                     throw new InvalidOperationException("La première entrée doit démarrer au nord-ouest.");
-                StartArrival();
                 for(int i=0;i<220&&arriving;i++)Tick(.05f,false);
+                if(CanExplore||inventory.FolieEncounters.Presented||!arrivalDialogue.Active)
+                    throw new InvalidOperationException("La présentation ne doit pas rendre la main avant l’avertissement et le tutoriel.");
+                var arrivalFoot=foot;
+                arrivalDialogue.VerifyPages(dt=>Tick(dt,false),_UnhandledInput,WarningLines(),()=>{
+                    Go(exit);
+                    if(CanExplore||inventory.FolieEncounters.Presented||inventory.FolieEncounters.Pending||path.Count!=0||foot!=arrivalFoot)
+                        throw new InvalidOperationException("L’avertissement doit suspendre déplacements et rencontres.");
+                });
+                GD.Print("FOLIE_ARRIVAL_DIALOGUE_OK : avertissement de Hizumi, tutoriel et activation des rencontres après validation.");
                 if(arriving||!inventory.FolieEncounters.Presented||foot.DistanceTo(arrivalMark)>24)
                     throw new InvalidOperationException("Première présentation et marche dans l’escalier non achevées.");
                 if(inventory.FolieEncounters.ObserveMovement(150)||inventory.FolieEncounters.Pending)

@@ -23,7 +23,7 @@ public partial class TempleGrotto : Node2D
     bool flip,overview,connected,transitioning,arriving,checkFailed;
     float distance,zoom=1,arrivalTime,clock,distanceSinceSave;
     bool tour;int tourIndex,campArrival=2;
-    bool CanExplore=>!arriving&&!transitioning&&!StoryBusy&&!inventory.Grotto.Pending&&!inventory.Grotto.AftermathPending&&!notebook.IsOpen&&!menu.Visible;
+    bool CanExplore=>!arriving&&!arrivalDialogue.Active&&!transitioning&&!StoryBusy&&!inventory.Grotto.Pending&&!inventory.Grotto.AftermathPending&&!notebook.IsOpen&&!menu.Visible;
     ExplorerNotebook.Entry[] Party()=>ExplorerNotebook.Party(connected?NativeProfile.DisplayName:"Porteur",4,inventory);
     bool FlowProof=>OS.GetCmdlineUserArgs().Contains("--grotte-flow-smoke");
 
@@ -56,6 +56,7 @@ public partial class TempleGrotto : Node2D
                 Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);world.AddChild(hero);
             BuildUi();BuildStory();
+            arrivalDialogue=new(this,world,hud,scenery.Grid,Cell,reduced,p=>scenery.Grid.Can(p)&&!scenery.IsWater(p));
             bool auditOpen=ExplorationMapAudit.Requested&&OS.GetCmdlineUserArgs().Contains("--map-audit-open");
             if(auditOpen){inventory.Grotto.Begin();inventory.Grotto.Complete();inventory.Grotto.FinishAftermath();}
             if(inventory.Grotto.PlantTriggered){scenery.MarkPlantEmerged();scenery.SetRed(1);}
@@ -65,10 +66,13 @@ public partial class TempleGrotto : Node2D
             if(ExplorationMapAudit.Start(this,world,scenery.Grid,scenery.Extent,scenery.Arrival,auditOpen?"canaux-ouvert":"canaux",scenery.Entrance,scenery.DoorApproach,new(540,660),new(1130,655),new(1130,440)))return;
             if(connected)
             {
-                if(FlowProof){CallDeferred(nameof(VerifyConnectedFlow));return;}
+                NativePrologueTravel.Arrive(this,"grotte",!inventory.Grotto.Presented||inventory.Grotto.Pending||inventory.Grotto.AftermathPending,GrottoLeg(foot.DistanceTo(scenery.DoorApproach)<160?scenery.DoorApproach:scenery.Entrance,foot));
                 if(inventory.Grotto.Pending){CallDeferred(nameof(OpenSalamanderBattle));return;}
-                if(inventory.Grotto.AftermathPending){StartAftermath();return;}
-                if(!inventory.Grotto.Presented)StartArrival();
+                if(inventory.Grotto.AftermathPending)StartAftermath();
+                else if(!inventory.Grotto.Presented)StartArrival();
+                // The flow check must observe the same arrival / aftermath
+                // trigger as the ordinary game, rather than starting it itself.
+                if(FlowProof)CallDeferred(nameof(VerifyConnectedFlow));
                 return;
             }
             if(args.Contains("--faille-flow-smoke")){CallDeferred(nameof(BeginFernProof));return;}
@@ -81,6 +85,7 @@ public partial class TempleGrotto : Node2D
                 if(args.Contains("--grotte-aftermath-smoke")){VerifyAftermathProof();GetTree().Quit();}
                 return;
             }
+            if(args.Contains("--grotte-arrival-preview")){StartArrival();return;}
             if(args.Contains("--grotte-story-preview"))
             {
                 foot=PlantStand;overview=true;StartPlantStory();Layout(0,0);return;
@@ -105,6 +110,7 @@ public partial class TempleGrotto : Node2D
     }
 
     NativeConversationOverlay menu=null!;
+    ExplorationArrivalDialogue arrivalDialogue=null!;
     void BuildUi()
     {
         var layer=new CanvasLayer{Layer=2};AddChild(layer);
@@ -156,9 +162,19 @@ public partial class TempleGrotto : Node2D
         arriving=true;arrivalTime=0;foot=scenery.Entrance;
         path.Clear();foreach(var cell in scenery.Grid.Path(foot,scenery.Arrival))path.Enqueue(cell);
     }
+    ExplorationArrivalDialogue.Line[] WelcomeLines()=>[
+        new(connected?NativeProfile.DisplayName:"Porteur","De l’eau courante… à cette profondeur ? Je me demande d’où elle provient.","porteur"),
+        new("Satyr Omoncul","Et toute cette végétation qui se développe en l’absence de lumière naturelle… Décidément, cet endroit soulève davantage de questions qu’il n’apporte de réponses.","thomas"),
+        new("Mina Omoncul","Regarde, grand frère ! On dirait qu’il y a des étoiles jusque dans l’eau.","mina"),
+        new("Hizumi Mastore","C’est magnifique… Mais ne nous laissons pas distraire.","mane"),
+        new(connected?NativeProfile.DisplayName:"Porteur","La porte semble fermée. Observons les alentours, il doit bien y avoir un moyen de l’ouvrir.","porteur")
+    ];
     void FinishArrival()
     {
-        arriving=false;path.Clear();foot=scenery.Arrival;inventory.Grotto.Present();SaveGrotto();Layout(0,0);
+        arriving=false;path.Clear();foot=scenery.Arrival;
+        arrivalDialogue.Begin(foot,[foot+new Vector2(-60,-31),foot+new Vector2(59,-46),foot+new Vector2(96,0)],
+            WelcomeLines(),()=>{inventory.Grotto.Present();SaveGrotto();Layout(0,0);},new Vector2(310,480));
+        Layout(0,0);
     }
     bool TryCheckpoint()
     {
@@ -168,16 +184,16 @@ public partial class TempleGrotto : Node2D
         if(NativePrologueSave.Write(checkpoint)){distanceSinceSave=0;return true;}
         GD.PushWarning("Sauvegarde de la grotte impossible.");return false;
     }
-    void SaveGrotto(){if(connected&&!arriving&&!transitioning&&!StoryBusy&&!inventory.Grotto.Pending)TryCheckpoint();}
+    void SaveGrotto(){if(connected&&!arriving&&!arrivalDialogue.Active&&!transitioning&&!StoryBusy&&!inventory.Grotto.Pending)TryCheckpoint();}
     void ReturnToFolie()
     {
-        if(!connected||!CanExplore||foot.DistanceTo(scenery.Entrance)>20)return;
+        if(!connected||!CanExplore||!ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))return;
         transitioning=true;path.Clear();pendingTarget=null;arts.CancelContext();if(veil.Active)veil.Toggle();
         CallDeferred(nameof(PassToFolie));
     }
     void EnterFern()
     {
-        if(!connected||!CanExplore||!inventory.Grotto.DoorUnlocked||arts.BlocksMovement||foot.DistanceTo(scenery.DoorApproach)>=22)return;
+        if(!connected||!CanExplore||!inventory.Grotto.DoorUnlocked||arts.BlocksMovement||!ExplorationPassageSequence.InReach(foot,scenery.DoorApproach,scenery.Grid))return;
         transitioning=true;path.Clear();pendingTarget=null;arts.CancelContext();if(veil.Active)veil.Toggle();
         CallDeferred(nameof(PassToFern));
     }
@@ -188,14 +204,14 @@ public partial class TempleGrotto : Node2D
         if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(
             NativePrologueTravel.Destination("grotte",NativePrologueTravel.GrottoFernReturn,4,campArrival),
             NativePrologueSave.PreFernPath))GD.PushWarning("Sauvegarde de retour avant la Faille non disponible.");
-        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("faille",NativePrologueTravel.FernArrival,4,campArrival));
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("faille",NativePrologueTravel.FernArrival,4,campArrival),GrottoLeg(foot,scenery.DoorApproach));
     }
     void BeginFernProof()
     {
         try{
             connected=true;NativeProfile.Name="Alix";NativeProfile.Inventory=inventory;
             Go(scenery.DoorApproach);for(int i=0;i<2000&&path.Count>0;i++)Tick(.04f,false);
-            if(transitioning||foot.DistanceTo(scenery.DoorApproach)>=22||NativePrologueSave.Valid(NativePrologueTravel.Destination("faille",NativePrologueTravel.FernArrival,4,campArrival)))
+            if(transitioning||!ExplorationPassageSequence.InReach(foot,scenery.DoorApproach,scenery.Grid)||NativePrologueSave.Valid(NativePrologueTravel.Destination("faille",NativePrologueTravel.FernArrival,4,campArrival)))
                 throw new InvalidOperationException("La porte ne doit pas mener à la Faille avant la scène finale.");
             inventory.Grotto.Begin();inventory.Grotto.Complete();inventory.Grotto.FinishAftermath();scenery.MarkPlantEmerged();scenery.SetRed(1);scenery.SetDoorOpen(1);
             NativePrologueTravel.BeginProof(GetTree());NativePrologueTravel.SetStage(GetTree(),"fern-enter");
@@ -203,7 +219,7 @@ public partial class TempleGrotto : Node2D
             if(!transitioning)throw new InvalidOperationException("La porte ouverte doit mener à la Faille.");
         }catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }
-    void PassToFolie()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("folie",NativePrologueTravel.FolieGrottoReturn,4,campArrival));
+    void PassToFolie()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("folie",NativePrologueTravel.FolieGrottoReturn,4,campArrival),GrottoLeg(foot,scenery.Entrance));
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -218,7 +234,7 @@ public partial class TempleGrotto : Node2D
             if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Enter or Key.Space or Key.Escape})FinishArrival();
             return;
         }
-        if(HandleStoryInput(e))return;
+        if(arrivalDialogue.HandleInput(e)||HandleStoryInput(e))return;
         if(menu.Visible)
         {
             if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape})menu.Hide();
@@ -229,7 +245,7 @@ public partial class TempleGrotto : Node2D
         {
             if(k.Keycode==Key.Escape){OpenMenu();return;}
             if(k.Keycode==Key.F5){SaveGrotto();return;}
-            if(k.Keycode==Key.E&&connected&&inventory.Grotto.DoorUnlocked&&foot.DistanceTo(scenery.DoorApproach)<76){if(foot.DistanceTo(scenery.DoorApproach)<22)EnterFern();else Go(scenery.DoorApproach);return;}
+            if(k.Keycode==Key.E&&connected&&inventory.Grotto.DoorUnlocked&&foot.DistanceTo(scenery.DoorApproach)<76){if(ExplorationPassageSequence.InReach(foot,scenery.DoorApproach,scenery.Grid))EnterFern();else Go(scenery.DoorApproach);return;}
             if(k.Keycode==Key.E&&TryStoryNear())return;
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
@@ -241,6 +257,7 @@ public partial class TempleGrotto : Node2D
         }
     }
 
+    ExplorationPassageSequence.Walk GrottoLeg(Vector2 from,Vector2 to)=>new(world,hero,scenery.Grid,from,to);
     void Go(Vector2 at)
     {
         if(!CanExplore||arts.BlocksMovement||!scenery.Grid.Can(at))return;
@@ -256,6 +273,7 @@ public partial class TempleGrotto : Node2D
     void Tick(float dt,bool controls)
     {
         clock+=dt;
+        if(arrivalDialogue.Active){arrivalDialogue.Tick(dt);Layout(0,dt);return;}
         if(StoryBusy){TickStory(dt);Layout(0,dt);return;}
         if(transitioning||inventory.Grotto.Pending){Layout(0,dt);return;}
         if(arriving)arrivalTime+=dt;
@@ -274,8 +292,8 @@ public partial class TempleGrotto : Node2D
         if(arriving&&arrivalTime>=3.0f&&path.Count==0){FinishArrival();return;}
         if(CanExplore&&pendingTarget!=null&&foot.DistanceTo(Stand(pendingTarget))<24)
         {var target=pendingTarget;pendingTarget=null;Interact(target);}
-        if(connected&&CanExplore&&inventory.Grotto.DoorUnlocked&&previous.DistanceTo(scenery.DoorApproach)>=22&&foot.DistanceTo(scenery.DoorApproach)<22){EnterFern();return;}
-        if(connected&&CanExplore&&previous.DistanceTo(scenery.Entrance)>=20&&foot.DistanceTo(scenery.Entrance)<20){ReturnToFolie();return;}
+        if(connected&&CanExplore&&inventory.Grotto.DoorUnlocked&&ExplorationPassageSequence.Reached(previous,foot,scenery.DoorApproach,scenery.Grid)){EnterFern();return;}
+        if(connected&&CanExplore&&ExplorationPassageSequence.Reached(previous,foot,scenery.Entrance,scenery.Grid)){ReturnToFolie();return;}
         if(connected&&CanExplore&&motion.Length()>0){distanceSinceSave+=motion.Length();if(distanceSinceSave>130)SaveGrotto();}
         Layout(motion.Length(),dt);
     }
@@ -318,7 +336,7 @@ public partial class TempleGrotto : Node2D
             veilMaterial.SetShaderParameter("radius",ExplorationVeil.GroundRadius*world.Scale.X/viewport);
         }
         arts.Layout(foot,hero,dt,arts.ContextOwner=="thomas"&&!inventory.Grotto.RunesAnalyzed?[RuneStand]:[]);
-        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!arriving&&!StoryBusy&&!inventory.Grotto.Pending&&!inventory.Grotto.AftermathPending&&!transitioning&&!menu.Visible;
+        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!arriving&&!arrivalDialogue.Active&&!StoryBusy&&!inventory.Grotto.Pending&&!inventory.Grotto.AftermathPending&&!transitioning&&!menu.Visible;
         LayoutStory();hud.QueueRedraw();
     }
     void Verify()

@@ -14,7 +14,7 @@ public partial class ClearingIntro
         said=false;Say("Déplacements",MovementLessonPages[movementLessonPage]);
     }
     static readonly Vector2 CampExitPoint = new(1632,288);
-    static readonly Rect2 CampExit = new(1584,238,76,108);
+    static readonly Rect2 CampExit = new(1570,230,92,124);
     readonly Queue<Vector2> freeRoute = new();
     CampGrid navigation = null!;
     bool afterCombat;
@@ -188,6 +188,7 @@ public partial class ClearingIntro
                 WalkFree(dt,dir);
                 break;
             case Beat.ExitFade:
+                if(!smoke&&!handoff){handoff=true;veil.Color=Colors.Transparent;OpenCamp();break;}
                 veil.Color=new Color(0,0,0,Smooth(U(.75f)));
                 if(U(.75f)>=1&&!handoff)
                 {
@@ -272,15 +273,16 @@ public partial class ClearingIntro
         if(ExitBubbleVisible)NativeUi.DrawBubble(canvas,ExitBubbleRect.Position,ExitBubbleRect.Size.X,"Camp des fouilles  ›");
     }
 
+    ExplorationPassageSequence.Walk ClearingLeg(Vector2 from,Vector2 to)=>new(world,hero,navigation,from,to,
+        Depth:p=>hero.ZIndex,Light:(s,p)=>characterLight.Apply(s,p/mapSize,.45f));
     void OpenCamp()
     {
         if(returnCampArrival==2)
         {
-            NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("camp",NativePrologueTravel.CampWest,returnCampPhase,returnCampArrival));return;
+            NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("camp",NativePrologueTravel.CampWest,returnCampPhase,returnCampArrival),ClearingLeg(heroFoot,CampExitPoint));return;
         }
         NativeProfile.Resume=null;NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=true;NativeProfile.NewPrologue=true;
-        var error=GetTree().ChangeSceneToFile(NativeProfile.CampScene);
-        if(error!=Error.Ok)throw new InvalidOperationException($"Entrée du camp impossible : {error}");
+        NativePrologueTravel.LoadScene(GetTree(),NativeProfile.CampScene,"Camp des fouilles",()=>{},ClearingLeg(heroFoot,CampExitPoint));
     }
 
     void VerifyRevisitedClearing()

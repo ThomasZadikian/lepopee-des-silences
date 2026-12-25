@@ -86,9 +86,10 @@ public partial class TempleGallery : Node2D
                 NativeProfile.Inventory.MarkTemplePresented();
             }
             BuildUi();BuildGalleryEffects();Layout(0,0);
-            if(connected)SaveCheckpoint();
+            if(connected){SaveCheckpoint();NativePrologueTravel.Arrive(this,"gallery",false,GalleryLeg(foot.DistanceTo(stairs)<120?stairs:returnPoint,foot));}
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Start(this,world,Grid,extent,entrance,"galerie",west,junction,stairs,archWest,archEast,paintingStand,returnPoint))return;
+            if(args.Contains("--passage-visual-smoke")){CallDeferred(nameof(VerifyPassageVisual));return;}
             if(args.Contains("--desktop-flow-smoke")&&NativePrologueTravel.Stage(GetTree()) is "gallery-after-temple" or "gallery-after-title" or "gallery-after-lentilles")
             {
                 CallDeferred(nameof(VerifyGalleryFlow));return;
@@ -141,8 +142,8 @@ public partial class TempleGallery : Node2D
             ()=>galleryVeil.Unlocked,()=>{if(galleryVeil.Toggle()&&galleryVeil.Active)ExplorationSoundscape.Cue(this,"veil");SaveCheckpoint();},()=>galleryVeil.Active);
         hud.AddChild(notebook);artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
-        returnBubble=NativeUi.ExplorationButton("E · Vestibule du temple",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(returnPoint,RouteEnd.Return),17);
-        stairsBubble=NativeUi.ExplorationButton("E · Escalier descendant",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(stairs,RouteEnd.Stair),17);
+        returnBubble=NativeUi.ExplorationButton("Vestibule du temple  ›",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(returnPoint,RouteEnd.Return),17);
+        stairsBubble=NativeUi.ExplorationButton("Escalier descendant  ›",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(stairs,RouteEnd.Stair),17);
         hud.AddChild(returnBubble);hud.AddChild(stairsBubble);
         BuildPaintingUi();
         dialog=new NativeConversationOverlay(viewport);hud.AddChild(dialog);dialog.Hide();
@@ -155,13 +156,14 @@ public partial class TempleGallery : Node2D
     }
 
     void OpenPause()=>Present("Menu du prologue","Quitter le prologue ramène au menu. La progression du Temple est enregistrée.",true);
+    ExplorationPassageSequence.Walk GalleryLeg(Vector2 from,Vector2 to)=>new(world,hero,Grid,from,to,Light:(s,p)=>light.Apply(s,p/extent,.42f));
     void StairBoundary()
     {
         if(!connected||checkingGeometry){Present("Escalier descendant","La descente vers le niveau inférieur n’est pas encore accessible.",false);return;}
-        if(transitioning||foot.DistanceTo(stairs)>22)return;
-        transitioning=true;Stop();CallDeferred(nameof(PassToLentilles));
+        if(transitioning||!ExplorationPassageSequence.InReach(foot,stairs,Grid))return;
+        transitioning=true;Stop();quickGalleryArts.CancelContext();if(galleryVeil.Active)galleryVeil.Toggle();CallDeferred(nameof(PassToLentilles));
     }
-    void PassToLentilles()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("lentilles",NativePrologueTravel.LentillesEntrance,4,campArrival));
+    void PassToLentilles()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("lentilles",NativePrologueTravel.LentillesEntrance,4,campArrival),GalleryLeg(foot,stairs));
     void Present(string title,string text,bool pause)
     {
         Stop();paused=pause;speaker=title;sentence=text;letterTime=0;
@@ -205,13 +207,13 @@ public partial class TempleGallery : Node2D
     }
     void ReturnToAtrium()
     {
-        if(transitioning||!connected||foot.DistanceTo(returnPoint)>22)return;
-        transitioning=true;Stop();CallDeferred(nameof(PassToAtrium));
+        if(transitioning||!connected||!ExplorationPassageSequence.InReach(foot,returnPoint,Grid))return;
+        transitioning=true;Stop();quickGalleryArts.CancelContext();if(galleryVeil.Active)galleryVeil.Toggle();CallDeferred(nameof(PassToAtrium));
     }
     void PassToAtrium()
     {
         if(!transitioning)return;
-        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("temple",NativePrologueTravel.TempleGalleryReturn,4,campArrival));
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("temple",NativePrologueTravel.TempleGalleryReturn,4,campArrival),GalleryLeg(foot,returnPoint));
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -298,9 +300,9 @@ public partial class TempleGallery : Node2D
                 foot=ExplorationMovement.Follow(foot,path,Speed*dt,Grid.Can,out _);
                 if(path.Count==0&&pending!=RouteEnd.None)Arrive();
             }
-            if(!transitioning&&!dialog.Visible&&old.DistanceTo(returnPoint)>=22&&foot.DistanceTo(returnPoint)<22)
+            if(!transitioning&&!dialog.Visible&&ExplorationPassageSequence.Reached(old,foot,returnPoint,Grid))
                 ReturnToAtrium();
-            if(connected&&!checkingGeometry&&!transitioning&&!dialog.Visible&&old.DistanceTo(stairs)>=22&&foot.DistanceTo(stairs)<22)StairBoundary();
+            if(connected&&!checkingGeometry&&!transitioning&&!dialog.Visible&&ExplorationPassageSequence.Reached(old,foot,stairs,Grid))StairBoundary();
         }
         var change=foot-old;float travelled=change.Length();
         if(travelled>.01f)
@@ -341,6 +343,40 @@ public partial class TempleGallery : Node2D
             Mathf.Clamp(p.Y,115,viewport.Y-145));
     }
 
+    async void VerifyPassageVisual()
+    {
+        var tree=GetTree();
+        try
+        {
+            // Wait for the real arrival to stage the temporary Porteur; do not
+            // claim success merely because the destination scene was built.
+            bool passage=false;int max=0,visible=0;
+            Input.ParseInputEvent(new InputEventKey{Keycode=Key.Down,PhysicalKeycode=Key.Down,Pressed=true});Input.FlushBufferedEvents();
+            for(int i=0;i<360;i++)
+            {
+                await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+                var troupe=world.GetChildren().OfType<Sprite2D>().Where(s=>s.Name.ToString().StartsWith("Passage_",StringComparison.Ordinal)).ToArray();
+                var count=troupe.Length;
+                if(troupe.Any(s=>s.Name.ToString()!="Passage_porteur"))throw new Exception("Le passage ordinaire doit afficher uniquement le Porteur.");
+                visible=Math.Max(visible,troupe.Count(s=>s.Visible&&s.SelfModulate.A>.2f));
+                max=Math.Max(max,count);passage|=count==1;
+                if(passage&&count==0)break;
+            }
+            if(!passage||max!=1||visible<1||ProcessMode!=ProcessModeEnum.Disabled||foot!=entrance)throw new Exception("Marche d’arrivée réelle ou verrouillage non terminé.");
+            for(int i=0;i<15;i++)await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            if(foot!=entrance||transitioning||ProcessMode!=ProcessModeEnum.Disabled)throw new Exception("Une direction maintenue ne doit pas faire retraverser le seuil.");
+            Input.ParseInputEvent(new InputEventKey{Keycode=Key.Down,PhysicalKeycode=Key.Down,Pressed=false});Input.FlushBufferedEvents();
+            for(int i=0;i<60&&ProcessMode==ProcessModeEnum.Disabled;i++)await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            if(ProcessMode==ProcessModeEnum.Disabled||foot!=entrance)throw new Exception("La touche relâchée rend la main.");
+            NativePrologueTravel.VerifyBag(tree);
+            var before=foot;Input.ParseInputEvent(new InputEventKey{Keycode=Key.Up,PhysicalKeycode=Key.Up,Pressed=true});Input.FlushBufferedEvents();
+            for(int i=0;i<100&&foot.DistanceTo(before)<45;i++)await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            Input.ParseInputEvent(new InputEventKey{Keycode=Key.Up,PhysicalKeycode=Key.Up,Pressed=false});Input.FlushBufferedEvents();
+            if(foot.DistanceTo(before)<45||transitioning)throw new Exception("La marche clavier n’est pas rendue au joueur.");
+            GD.Print("PROLOGUE_PASSAGE_VISUAL_OK : Porteur seul, point de reprise exact, exploration rendue, inventaire intact.");
+            for(int i=0;i<40;i++)await ToSignal(tree,SceneTree.SignalName.ProcessFrame);tree.Quit();
+        }catch(Exception ex){GD.PushError(ex.ToString());tree.Quit(1);}
+    }
     void Verify()
     {
         void Require(bool good,string fact){if(!good)throw new InvalidOperationException(fact);}

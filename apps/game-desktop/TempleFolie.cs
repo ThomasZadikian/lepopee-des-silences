@@ -24,6 +24,7 @@ public partial class TempleFolie : Node2D
     ExplorationArtPalette arts=null!;
     ExplorerNotebook notebook=null!;
     NativeConversationOverlay menu=null!;
+    ExplorationArrivalDialogue arrivalDialogue=null!;
     Control hud=null!;
     Button notebookButton=null!,artsButton=null!,menuButton=null!;
     Vector2 extent,foot,entrance,exit,viewport,cameraFocus,arrivalMark;
@@ -69,6 +70,7 @@ public partial class TempleFolie : Node2D
                 Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);world.AddChild(hero);
             BuildUi();
+            arrivalDialogue=new(this,world,hud,scenery.Grid,TempleScene.HeroCellSize,reduced);
             BuildRoomFinds(data);
             passages=[new(world,"Entree",arrivalMark,entrance,scenery.Grid,reduced),
                 new(world,"Sortie",arrivalMark,exit,scenery.Grid,reduced)];
@@ -82,11 +84,12 @@ public partial class TempleFolie : Node2D
             if(ExplorationMapAudit.Start(this,world,scenery.Grid,extent,entrance,"folie",exit,arrivalMark))return;
             if(connected)
             {
+                NativePrologueTravel.Arrive(this,"folie",!inventory.FolieEncounters.Presented||inventory.FolieEncounters.Pending,FolieLeg(foot.DistanceTo(exit)<160?exit:entrance,foot));
+                if(inventory.FolieEncounters.Pending){BeginEncounter();return;}
+                if(!inventory.FolieEncounters.Presented)StartArrival();
                 if(args.Contains("--grotte-flow-smoke")){CallDeferred(nameof(VerifyGrottoPassage));return;}
                 if(FlowProof){CallDeferred(nameof(VerifyFlow));return;}
                 if(EncounterProof){CallDeferred(nameof(VerifyEncounterFlow));return;}
-                if(inventory.FolieEncounters.Pending){BeginEncounter();return;}
-                if(!inventory.FolieEncounters.Presented)StartArrival();
                 return;
             }
             if(args.Contains("--folie-smoke")){Verify();GetTree().Quit();return;}
@@ -109,7 +112,7 @@ public partial class TempleFolie : Node2D
     }
 
     static Vector2 Point(JsonElement data)=>new(data[0].GetSingle(),data[1].GetSingle());
-    bool CanExplore=>!arriving&&!transitioning&&!encounterOpening&&!inventory.FolieEncounters.Pending&&!notebook.IsOpen&&!menu.Visible;
+    bool CanExplore=>!arriving&&!arrivalDialogue.Active&&!transitioning&&!encounterOpening&&!inventory.FolieEncounters.Pending&&!notebook.IsOpen&&!menu.Visible;
     ExplorerNotebook.Entry[] Party()=>ExplorerNotebook.Party(connected?NativeProfile.DisplayName:"Porteur",4,inventory);
 
     void BuildOcclusions(JsonElement data)
@@ -188,14 +191,20 @@ public partial class TempleFolie : Node2D
         foreach(var cell in route)path.Enqueue(cell);
         foot=entrance;arrivalClock=0;arriving=true;fade.Show();Layout(0,0);
     }
+    ExplorationArrivalDialogue.Line[] WarningLines()=>[
+        new("Hizumi Mastore","Attendez… Je ressens plusieurs présences dans cette pièce. Je ne saurais dire ce dont il s’agit, mais elles ne me semblent pas bienveillantes. Restons sur nos gardes.","mane"),
+        new("Tutoriel","Dans certaines zones, des ennemis peuvent surgir au cours de vos déplacements. Pensez à surveiller l’état de votre groupe avant de poursuivre votre exploration.")
+    ];
     void FinishArrival()
     {
         path.Clear();arriving=false;fade.Hide();
-        if(connected)
+        if(foot.DistanceTo(arrivalMark)>18)foot=arrivalMark;
+        if(!inventory.FolieEncounters.Presented)
         {
-            if(foot.DistanceTo(arrivalMark)>18)foot=arrivalMark;
-            if(!inventory.FolieEncounters.Presented)inventory.FolieEncounters.MarkPresented();
-            SaveFolie();
+            arrivalDialogue.Begin(foot,[new(624,610),new(616,706),new(544,565)],WarningLines(),()=>{
+                if(connected){inventory.FolieEncounters.MarkPresented();SaveFolie();}
+                Layout(0,0);
+            });
         }
         Layout(0,0);
     }
@@ -213,6 +222,7 @@ public partial class TempleFolie : Node2D
             if(e is InputEventKey{Pressed:true,Echo:false} k&&k.Keycode is Key.Escape or Key.Enter or Key.Space)FinishArrival();
             return;
         }
+        if(arrivalDialogue.HandleInput(e))return;
         if(menu.Visible)
         {
             if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape})menu.Hide();
@@ -267,6 +277,7 @@ public partial class TempleFolie : Node2D
             if(arrivalClock>=(reduced?.65f:ArrivalDuration)&&path.Count==0)FinishArrival();
             return;
         }
+        if(arrivalDialogue.Active){arrivalDialogue.Tick(dt);Layout(0,dt);return;}
         var previous=foot;float travelled=0;
         if(CanExplore&&!arts.BlocksMovement)
         {
@@ -284,8 +295,8 @@ public partial class TempleFolie : Node2D
         // A map boundary reached on the exact step of an encounter takes
         // precedence. The pending combat must not trap a player on the
         // threshold after victory; retain the meter for the next visit.
-        if(connected&&previous.DistanceTo(entrance)>=22&&foot.DistanceTo(entrance)<22){ReturnToLentilles();return;}
-        if(connected&&previous.DistanceTo(exit)>=22&&foot.DistanceTo(exit)<22){EnterGrotto();return;}
+        if(connected&&ExplorationPassageSequence.Reached(previous,foot,entrance,scenery.Grid)){ReturnToLentilles();return;}
+        if(connected&&ExplorationPassageSequence.Reached(previous,foot,exit,scenery.Grid)){EnterGrotto();return;}
         if(connected&&travelled>0&&!FlowProof)
         {
             distanceSinceSave+=travelled;
@@ -295,6 +306,7 @@ public partial class TempleFolie : Node2D
         if(pendingFind is {} find&&foot.DistanceTo(find.Foot)<=22)CollectRoomFind(find);
         Layout(moved,dt);
     }
+    ExplorationPassageSequence.Walk FolieLeg(Vector2 from,Vector2 to)=>new(world,hero,scenery.Grid,from,to);
     float FollowPath(float dt)
     {
         foot=ExplorationMovement.Follow(foot,path,Speed*dt,scenery.Grid.Can,out var travelled);
@@ -320,8 +332,8 @@ public partial class TempleFolie : Node2D
         else if(!reduced&&!overviewCapture)
         {
             float ease=1-Mathf.Exp(-3.8f*dt);
-            cameraFocus=cameraFocus.Lerp((extent*.5f).Lerp(foot,.65f),ease);
-            cameraZoom=Mathf.Lerp(cameraZoom,1.10f,ease);
+            cameraFocus=cameraFocus.Lerp(arrivalDialogue.Active?foot:(extent*.5f).Lerp(foot,.65f),ease);
+            cameraZoom=Mathf.Lerp(cameraZoom,arrivalDialogue.Active?1.62f:1.10f,ease);
             focus=cameraFocus;zoom=cameraZoom;
         }
         world.Scale=Vector2.One*(fit*zoom);
@@ -345,10 +357,10 @@ public partial class TempleFolie : Node2D
             voileMaterial.SetShaderParameter("radius",ExplorationVeil.GroundRadius*world.Scale.X/viewport);
         }
         arts.Layout(foot,hero,dt,[]);
-        lights.UpdateCompanions(world,arts.Caster.Visible?[(arts.CasterFoot,arts.Caster.Scale.X)]:[]);
-        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!arriving&&!menu.Visible&&!inventory.FolieEncounters.Pending&&!transitioning;
+        lights.UpdateCompanions(world,arrivalDialogue.Active?arrivalDialogue.VisibleCompanions:arts.Caster.Visible?[(arts.CasterFoot,arts.Caster.Scale.X)]:[]);
+        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!arriving&&!arrivalDialogue.Active&&!menu.Visible&&!inventory.FolieEncounters.Pending&&!transitioning;
         LayoutRoomFinds();
-        foreach(var passage in passages)passage.Update(elapsed,!arriving&&!transitioning&&!encounterOpening);
+        foreach(var passage in passages)passage.Update(elapsed,!arriving&&!arrivalDialogue.Active&&!transitioning&&!encounterOpening);
         hud.QueueRedraw();
     }
 
@@ -388,6 +400,8 @@ public partial class TempleFolie : Node2D
                 "La vraie caméra et le décor doivent répondre séparément à l’arrivée.");
         for(int i=0;i<200&&arriving;i++){Tick(.05f,false);Require(scenery.Grid.Can(foot),"Présentation hors escalier praticable.");}
         Require(!arriving&&foot.DistanceTo(arrivalMark)<24,"Le Porteur doit descendre le vrai escalier.");
+        arrivalDialogue.VerifyPages(dt=>Tick(dt,false),_UnhandledInput,WarningLines(),()=>Require(!CanExplore&&!inventory.FolieEncounters.Presented,"Prévisualisation de l’avertissement verrouillée."));
+        Require(CanExplore&&!inventory.FolieEncounters.Presented,"La prévisualisation rend la main sans modifier le compteur réel.");
         var before=Lantern.Position;var followStart=world.Position;
         Go(exit);
         for(int i=0;i<700&&path.Count>0;i++){Tick(.05f,false);Require(scenery.Grid.Can(foot),"Sortie du masque.");}

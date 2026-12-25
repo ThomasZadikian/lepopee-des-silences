@@ -481,9 +481,23 @@ public partial class TempleFern
         var initial=inventory.Export();int mana=inventory.ManaFor("mina"),satyrMana=inventory.ManaFor("thomas");bool sawGroup=false,sawDiscovery=false,sawCollapse=false,sawBear=false,sawFailure=false;
         bool sawManual=false,sawAnalysis=false,sawRecoil=false,sawHand=false,sawExplanation=false,sawHizumi=false;
         bool sawFear=false,sawReassurance=false,sawExitDecision=false,sawMinaLead=false;
+        (int Actor,string Text)[] expectedLines=[
+            (0,"Comment une telle grotte peut-elle être la continuité du vieux temple que nous venons de traverser ?"),
+            ..DiscoveryLines,..AlarmLines,
+            (3,"Je n’y arrive pas... Ma peluche ne parvient même pas à les toucher. Je ne comprends pas pourquoi."),
+            (0,"Ces rochers semblent peser plusieurs tonnes... Mais même en essayant à la main, je ne parviens pas à les atteindre."),
+            (2,"C’est impossible... Ça ne devrait pas pouvoir exister."),
+            (3,"Satyr ! Qu’est-ce qui se passe ?"),
+            ..ExplanationLines,..ConclusionLines,..ReassuranceLines];
+        var expectedPages=expectedLines.SelectMany(l=>NativeUi.Paginate(l.Text).Select(page=>(StoryName(l.Actor),page))).ToArray();
+        var shownPages=new List<(string,string)>();
         for(int i=0;i<4500&&StoryActive;i++){
             // Real input path: dialogue is revealed then advanced; no phase skipped.
-            if(storyDialog.Visible){_UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Enter});}
+            if(storyDialog.Visible){
+                if(NativeUi.VisibleCharacters(storyPages[storyPage],storyLetter)==storyPages[storyPage].Length)
+                    shownPages.Add((speaker,storyPages[storyPage]));
+                _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Enter});
+            }
             var before=foot;Tick(.04f,false);
             Require(!StoryActive||!CanExplore,"Le joueur ne doit pas marcher ni ouvrir les Arts durant la scène.");
             if(placed&&StoryActive){sawGroup|=actors.All(a=>a.Visible);Require(actorFeet.All(scenery.Can),"Appui cinématique non praticable.");}
@@ -510,6 +524,8 @@ public partial class TempleFern
         var restored=NativePrologueInventory.Restore(inventory.Export());
         Require(restored.FernIntroComplete&&!restored.CompleteFernIntro(),"La scène ne doit pas être rejouée.");
         Require(!scenery.Can(scenery.Entrance)&&scenery.Can(foot)&&scenery.Path(foot,scenery.Exit).Length>0,"Entrée bloquée, suite praticable.");
+        Require(shownPages.SequenceEqual(expectedPages),"Toutes les pages de la scène de la Faille doivent s’afficher dans l’ordre et avec le bon personnage.");
+        GD.Print($"FERN_STORY_DIALOGUE_PAGES_OK : {expectedLines.Length} répliques, {shownPages.Count} pages par Entrée.");
         GD.Print("FERN_STORY_OK : présentation, éboulement, Arts sans effet, Mina rassure Satyr et guide le groupe, objectif, état et exploration.");
     }
 }

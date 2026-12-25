@@ -225,7 +225,7 @@ public partial class Camp
             var walk=new InputEventKey{Keycode=Key.Right,PhysicalKeycode=Key.Right,Pressed=true};
             Input.ParseInputEvent(walk);Input.FlushBufferedEvents();
             try{_Process(.05);}
-            finally{walk.Pressed=false;Input.ParseInputEvent(walk);Input.FlushBufferedEvents();}
+            finally{Input.ParseInputEvent(new InputEventKey{Keycode=Key.Right,PhysicalKeycode=Key.Right,Pressed=false});Input.FlushBufferedEvents();}
             if(pos.X<=at.X||!grid.Can(pos)||!player.Art.Sprite.Visible||dialog!="")
                 throw new Exception("Le Porteur ne reprend pas le contrôle après le recrutement.");
             GD.Print("CAMP_PARTY_RECRUITED_OK : équipe complète, objectif Basile, notification et exploration libre.");

@@ -10,6 +10,7 @@ public partial class MainMenu : Control
     public override void _Ready()
     {
         var args=OS.GetCmdlineUserArgs();
+        if(args.Contains("--passage-visual-smoke")){CallDeferred(nameof(StartPassageVisualProof));return;}
         if(args.Contains("--faille-flow-smoke")&&!GetTree().Root.HasMeta("fern_flow_started"))
         {
             GetTree().Root.SetMeta("fern_flow_started",true);CallDeferred(nameof(OpenGrottoPreview));return;
@@ -148,6 +149,13 @@ public partial class MainMenu : Control
         Build();
     }
 
+    void StartPassageVisualProof()
+    {
+        NativeProfile.Name="Alix";var bag=NativeProfile.Inventory=new NativePrologueInventory();bag.MarkTemplePresented();
+        NativeProfile.Resume=NativePrologueTravel.Destination("temple",NativePrologueTravel.TempleGalleryReturn,4,2);
+        NativePrologueTravel.UpdateProofBag(GetTree());
+        GetTree().ChangeSceneToFile(NativeProfile.TempleScene);
+    }
     void StartGrottoFlowProof()
     {
         try

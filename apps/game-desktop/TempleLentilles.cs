@@ -76,6 +76,7 @@ public partial class TempleLentilles : Node2D
                     ?FindFolieReturn():Grid.Recover(restored,entrance);
             }
             Layout(0,0);
+            if(connected)NativePrologueTravel.Arrive(this,"lentilles",!NativeProfile.ArtsIntroduced,LensLeg(foot.DistanceTo(exit)<200?exit:entrance,foot));
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Start(this,world,Grid,extent,entrance,auditOpen?"lentilles-ouvert":"lentilles",
                 auditOpen?[blocked,unblocked,rockStand,exit]:[blocked,unblocked,rockStand]))return;
@@ -195,6 +196,7 @@ public partial class TempleLentilles : Node2D
                 else Go(at);
             }
     }
+    ExplorationPassageSequence.Walk LensLeg(Vector2 from,Vector2 to)=>new(world,hero,Grid,from,to);
     void Go(Vector2 at)
     {
         if(arrivalActive||PuzzleBusy||transitioning||dialog.Visible||notebook.IsOpen||!Grid.Can(at))return;
@@ -237,7 +239,7 @@ public partial class TempleLentilles : Node2D
         if(path.Count==0&&pendingPuzzle is string target&&!PuzzleBusy)
         {pendingPuzzle=null;InteractPuzzle(target);}
         if(PuzzleBusy){Layout(0,0);return;}
-        if(connected&&old.DistanceTo(entrance)>=22&&foot.DistanceTo(entrance)<22){ReturnToGallery();return;}
+        if(connected&&ExplorationPassageSequence.Reached(old,foot,entrance,Grid)){ReturnToGallery();return;}
         if(connected&&CanEnterFolie&&AtFolieThreshold(foot)){EnterFolie();return;}
         var change=foot-old;float moved=change.Length();
         if(moved>.01f){steps+=moved;row=Rows[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(change.X),change.Y)*4/Mathf.Pi)];flip=change.X<0;}
