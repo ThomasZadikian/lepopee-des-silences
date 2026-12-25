@@ -43,8 +43,7 @@ public partial class TempleGrotto : Node2D
                 NativeProfile.Resume=null;NativeProfile.Name=resume!.Name??"";
                 inventory=NativeProfile.Inventory=NativePrologueInventory.Restore(resume.Bag);
                 campArrival=resume.CampArrival==0?2:resume.CampArrival;
-                foot=new(resume.X,resume.Y);
-                if(!scenery.Grid.Can(foot)||scenery.IsWater(foot))throw new InvalidDataException("Position de reprise impraticable.");
+                foot=scenery.Grid.Recover(new(resume.X,resume.Y),scenery.Arrival);
             }
             else
             {
@@ -56,10 +55,13 @@ public partial class TempleGrotto : Node2D
                 Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);world.AddChild(hero);
             BuildUi();BuildStory();
+            bool auditOpen=ExplorationMapAudit.Requested&&OS.GetCmdlineUserArgs().Contains("--map-audit-open");
+            if(auditOpen){inventory.Grotto.Begin();inventory.Grotto.Complete();inventory.Grotto.FinishAftermath();}
             if(inventory.Grotto.PlantTriggered){scenery.MarkPlantEmerged();scenery.SetRed(1);}
             if(inventory.Grotto.AftermathComplete){scenery.SetGas(.36f);scenery.SetDoorOpen(1);}
             Face(scenery.Arrival-foot);Layout(0,0);
             var args=OS.GetCmdlineUserArgs();
+            if(ExplorationMapAudit.Start(this,world,scenery.Grid,scenery.Extent,scenery.Arrival,auditOpen?"canaux-ouvert":"canaux",scenery.Entrance,scenery.DoorApproach,new(540,660),new(1130,655),new(1130,440)))return;
             if(connected)
             {
                 if(FlowProof){CallDeferred(nameof(VerifyConnectedFlow));return;}
@@ -258,28 +260,14 @@ public partial class TempleGrotto : Node2D
         if(arriving)arrivalTime+=dt;
         var previous=foot;
         if(CanExplore&&!arts.BlocksMovement&&veil.Active&&veil.Advance(dt))SaveGrotto();
-        var keys=controls&&CanExplore&&!arts.BlocksMovement?new Vector2((Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-
-           (Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0),
-           (Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-
-           (Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)):Vector2.Zero;
+        var keys=controls&&CanExplore&&!arts.BlocksMovement?ExplorationMovement.Direction():Vector2.Zero;
         if(keys!=Vector2.Zero)
         {
-            path.Clear();pendingTarget=null;var move=keys.Normalized()*Speed*dt;
-            int subdivisions=Math.Max(1,Mathf.CeilToInt(move.Length()/4));
-            for(int i=0;i<subdivisions;i++)
-            foreach(var axis in new[]{new Vector2(move.X,0)/subdivisions,new Vector2(0,move.Y)/subdivisions})
-                if(scenery.Grid.Can(foot+axis)&&!scenery.IsWater(foot+axis))foot+=axis;
+            path.Clear();pendingTarget=null;foot=ExplorationMovement.Move(foot,keys,Speed*dt,p=>scenery.Grid.Can(p)&&!scenery.IsWater(p));
         }
         else if(CanExplore&&!arts.BlocksMovement||arriving&&arrivalTime>1.3f)
         {
-            float remaining=Speed*dt;
-            while(remaining>0&&path.TryPeek(out var candidate))
-            {
-                var old=foot;float d=old.DistanceTo(candidate);Vector2 next=old.MoveToward(candidate,remaining);
-                if(!scenery.Grid.Can(next)||scenery.IsWater(next)){path.Clear();break;}
-                foot=next;remaining-=Math.Min(d,remaining);
-                if(d<=old.DistanceTo(next)+.001f)path.Dequeue();
-            }
+            foot=ExplorationMovement.Follow(foot,path,Speed*dt,p=>scenery.Grid.Can(p)&&!scenery.IsWater(p),out _);
         }
         var motion=foot-previous;distance+=motion.Length();Face(motion);
         if(arriving&&arrivalTime>=3.0f&&path.Count==0){FinishArrival();return;}

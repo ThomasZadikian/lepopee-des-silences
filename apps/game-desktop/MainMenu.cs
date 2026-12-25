@@ -28,6 +28,32 @@ public partial class MainMenu : Control
             GetTree().Root.SetMeta("folie_flow_started",true);
             CallDeferred(nameof(StartFolieFlowProof));return;
         }
+        if(args.Any(a=>a is "--corridor-preview" or "--corridor-smoke" or "--corridor-tour" or "--corridor-capture")&&!GetTree().Root.HasMeta("corridor_preview_started"))
+        {GetTree().Root.SetMeta("corridor_preview_started",true);CallDeferred(nameof(OpenCorridorPreview));return;}
+        if(args.Contains("--faille-flow-smoke")&&NativePrologueTravel.Stage(GetTree())=="title-after-prologue")
+        {
+            try
+            {
+                Build();
+                var path=GetTree().Root.GetMeta("prologue_completed_save").AsString();
+                try
+                {
+                    var checkpoint=NativePrologueSave.Read(path);
+                    if(checkpoint is not {Scene:"corridor",Completed:true,X:2928,Y:682}||
+                        !NativePrologueInventory.Equivalent(checkpoint.Bag,NativeProfile.Inventory.Export()))
+                        throw new InvalidOperationException("Reprise finale et inventaire non conservés.");
+                    ((Button)choices.GetChild(0)).EmitSignal(Button.SignalName.Pressed);
+                    Discovery(path);
+                    if(!((Button)choices.GetChild(1)).Disabled||!choices.GetChildren().OfType<Label>().Any(l=>l.Text==PrologueConclusion.EndMessage))
+                        throw new InvalidOperationException("La reprise ne doit pas rejouer le carton d’Acte II ni lancer une pièce inexistante.");
+                    GD.Print("PROLOGUE_END_TITLE_OK : sauvegarde finale relue, titre réel, suite verrouillée.");
+                }
+                finally{System.IO.File.Delete(path);}
+                GetTree().Quit();
+            }
+            catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
+            return;
+        }
         if(args.Contains("--title-smoke"))
         {
             Build();
@@ -42,6 +68,7 @@ public partial class MainMenu : Control
                 PrologueVisualChecks.VerifyRuntimeAssets();
                 PrologueVisualChecks.VerifyLive(this,"title");
                 NativePrologueSave.Smoke();
+                ExplorationMovement.Verify();
                 GD.Print("TITLE_SMOKE_OK");GetTree().Quit();
             }
             catch(Exception e){GD.PushError(e.Message);GetTree().Quit(1);}
@@ -159,6 +186,7 @@ public partial class MainMenu : Control
     }
     void OpenFoliePreview()=>Open("res://TempleFolie.tscn");
     void OpenFernPreview()=>Open(NativeProfile.FernScene);
+    void OpenCorridorPreview()=>Open(NativeProfile.CorridorScene);
     void OpenGrottoPreview()=>Open("res://TempleGrotto.tscn");
     void OpenBattleDepthLab()
     {
@@ -201,7 +229,7 @@ public partial class MainMenu : Control
         stream.Loop=true;
         music=new AudioStreamPlayer{Stream=stream,VolumeDb=Mathf.LinearToDb(.22f)};
         AddChild(music);
-        if(!OS.GetCmdlineUserArgs().Any(a=>a is "--title-smoke" or "--clearing-intro-smoke"))music.Play();
+        if(!OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal)))music.Play();
         sound=new Button{Text="Musique : oui",Position=new Vector2(25,25)};
         NativeUi.StyleButton(sound); AddChild(sound);
         sound.Pressed+=()=>{music.StreamPaused=!music.StreamPaused;sound.Text=music.StreamPaused?"Musique : non":"Musique : oui";};
@@ -234,6 +262,7 @@ public partial class MainMenu : Control
         Command(discoveryLabels[0],PlayerName).GrabFocus();
         var checkpoint = NativePrologueSave.Read(checkpointPath);
         bool legacyCamp = checkpointPath==NativePrologueSave.Path && !File.Exists(NativePrologueSave.Path) && File.Exists(NativeProfile.CampSavePath);
+        bool finished=checkpoint is {Scene:"corridor",Completed:true};
         Command(discoveryLabels[1], () =>
         {
             NativeProfile.NewPrologue=false;NativeProfile.ArrivingFromClearing=false;
@@ -241,8 +270,13 @@ public partial class MainMenu : Control
             NativeProfile.ResumeCamp = legacyCamp;
             NativeProfile.Name = checkpoint?.Name ?? "";
             TransitionTo(NativePrologueTravel.ScenePath(checkpoint?.Scene));
-        }, checkpoint is not null || legacyCamp);
+        }, !finished&&(checkpoint is not null || legacyCamp));
         Command(discoveryLabels[2],Main);
+        if(finished)
+        {
+            var notice=new Label{Text=PrologueConclusion.EndMessage,HorizontalAlignment=HorizontalAlignment.Center};
+            notice.AddThemeColorOverride("font_color",NativeUi.Gold);notice.AddThemeFontSizeOverride("font_size",22);choices.AddChild(notice);
+        }
     }
 
     void PlayerName()

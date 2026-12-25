@@ -74,11 +74,11 @@ public partial class TempleFolie : Node2D
             if(connected&&inventory.FolieEncounters.Presented)
             {
                 var restored=new Vector2(resume!.X,resume.Y);
-                if(!scenery.Grid.Can(restored))throw new InvalidOperationException("Position Folie enregistrée impraticable.");
-                foot=restored;
+                foot=scenery.Grid.Recover(restored,arrivalMark);
             }
             Face(exit-entrance);
             Layout(0,0);
+            if(ExplorationMapAudit.Start(this,world,scenery.Grid,extent,entrance,"folie",exit,arrivalMark))return;
             if(connected)
             {
                 if(args.Contains("--grotte-flow-smoke")){CallDeferred(nameof(VerifyGrottoPassage));return;}
@@ -270,20 +270,21 @@ public partial class TempleFolie : Node2D
         if(CanExplore&&!arts.BlocksMovement)
         {
             if(veil.Active&&veil.Advance(dt))SaveFolie();
-            var keys=controls?new Vector2(
-                (Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0),
-                (Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)):Vector2.Zero;
+            var keys=controls?ExplorationMovement.Direction():Vector2.Zero;
             if(keys!=Vector2.Zero)
             {
-                path.Clear();pendingFind=null;var move=keys.Normalized()*Speed*dt;
-                foreach(var axis in new[]{new Vector2(move.X,0),new Vector2(0,move.Y)})
-                    if(scenery.Grid.Can(foot+axis))foot+=axis;
+                path.Clear();pendingFind=null;foot=ExplorationMovement.Move(foot,keys,Speed*dt,scenery.Grid.Can);
                 travelled=foot.DistanceTo(previous);
             }
             else travelled=FollowPath(dt);
         }
         var motion=foot-previous;float moved=motion.Length();
         if(moved>.01f){steps+=moved;Face(motion);}
+        // A map boundary reached on the exact step of an encounter takes
+        // precedence. The pending combat must not trap a player on the
+        // threshold after victory; retain the meter for the next visit.
+        if(connected&&previous.DistanceTo(entrance)>=22&&foot.DistanceTo(entrance)<22){ReturnToLentilles();return;}
+        if(connected&&previous.DistanceTo(exit)>=22&&foot.DistanceTo(exit)<22){EnterGrotto();return;}
         if(connected&&travelled>0&&!FlowProof)
         {
             distanceSinceSave+=travelled;
@@ -291,19 +292,11 @@ public partial class TempleFolie : Node2D
             if(distanceSinceSave>=150){SaveFolie();distanceSinceSave=0;}
         }
         if(pendingFind is {} find&&foot.DistanceTo(find.Foot)<=22)CollectRoomFind(find);
-        if(connected&&previous.DistanceTo(entrance)>=22&&foot.DistanceTo(entrance)<22){ReturnToLentilles();return;}
-        if(connected&&previous.DistanceTo(exit)>=22&&foot.DistanceTo(exit)<22){EnterGrotto();return;}
         Layout(moved,dt);
     }
     float FollowPath(float dt)
     {
-        float remaining=Speed*dt,travelled=0;
-        while(remaining>0&&path.TryPeek(out var point))
-        {
-            float d=foot.DistanceTo(point);
-            if(d<=remaining){foot=point;path.Dequeue();remaining-=d;travelled+=d;}
-            else{foot=foot.MoveToward(point,remaining);travelled+=remaining;remaining=0;}
-        }
+        foot=ExplorationMovement.Follow(foot,path,Speed*dt,scenery.Grid.Can,out var travelled);
         return travelled;
     }
     void Face(Vector2 motion)

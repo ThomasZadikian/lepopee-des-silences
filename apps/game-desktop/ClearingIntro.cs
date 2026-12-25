@@ -113,6 +113,11 @@ public partial class ClearingIntro : Node2D
             hud=new IntroHud(this){MouseFilter=Control.MouseFilterEnum.Ignore};ui.AddChild(hud);
             veil=new ColorRect{Color=Colors.Black,Size=mapSize,MouseFilter=Control.MouseFilterEnum.Ignore};ui.AddChild(veil);
             heroFoot=heroStart;wolfFoot=wolfStart;cameraFocus=mapSize/2;
+            if(ExplorationMapAudit.Requested)
+            {
+                afterCombat=true;BuildFreeNotebook(ui);PrepareReturn();veil.Color=Colors.Transparent;Enter(Beat.FreeWalk);Layout();
+                ExplorationMapAudit.Start(this,world,navigation,mapSize,heroFoot,"clairiere",CampExitPoint,new(540,600),new(900,600));return;
+            }
             if(afterCombat)
             {
                 BuildFreeNotebook(ui);PrepareReturn(clearingResume);Layout();
@@ -308,7 +313,10 @@ public partial class ClearingIntro : Node2D
         {
             // Limit foreground travel so the cut ends of the branches always remain outside.
             var shift = (travel * drift).Clamp(new Vector2(-110,-46), new Vector2(110,46));
-            // Protect the off-screen edge of each trunk. Roots stay at the same height.
+            // Preserve the approved cinematic camera parallax. Once the
+            // walkable ground is live, rigid tree roots must stay registered
+            // against their collision plane; the independent canopy still moves.
+            if(trunk&&afterCombat){sprite.Position=origin;continue;}
             if (trunk)
                 shift = new Vector2(Mathf.Clamp(shift.X, -56, 38), 0);
             sprite.Position = origin - shift;

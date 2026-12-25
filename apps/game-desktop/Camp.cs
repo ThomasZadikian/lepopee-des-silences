@@ -144,6 +144,7 @@ public partial class Camp : Node2D
             if(NativeProfile.NewPrologue){NativeProfile.NewPrologue=false;Save(showNotice:false);}
             Layout();
             var args=OS.GetCmdlineUserArgs();
+            if(ExplorationMapAudit.Start(this,world,grid,extent,pos,"camp",sites.Values.Select(s=>Stand(s)).Concat([new Vector2(1345,507),new(1308,782),new(1460,500),new(1550,550)]).ToArray()))return;
             if(arrivedFromClearing)
             {
                 VerifyClearingArrival();
@@ -272,6 +273,20 @@ public partial class Camp : Node2D
         if(!grid.Can(pos))throw new Exception("Point de départ non praticable.");
         foreach(var id in new[]{"basile","hizumi","siblings","ruin"})
             if(grid.Path(pos,sites[id].Stand).Length==0) throw new Exception("Chemin absent : "+id);
+        // The real painted foot contacts of the east roof posts must be
+        // solid; the dirt immediately behind and in front is now accessible.
+        var authored=data.GetProperty("pieces").EnumerateArray().ToArray();
+        foreach(var (id,foot) in new[]{("east/back-left",new Vector2(1349,593)),("east/back-right",new Vector2(1623,631)),("east/front-left",new Vector2(1257,643)),("east/front-right",new Vector2(1501,685))})
+        {
+            var index=Array.FindIndex(authored,p=>p.GetProperty("id").GetString()==id);
+            if(index<0||grid.Can(foot)||Math.Abs(pieces[index].Foot-foot.Y)>3)throw new InvalidOperationException("Appui/profondeur du poteau "+id);
+        }
+        foreach(var at in new[]{new Vector2(1345,507),new(1308,782),new(1460,500),new(1550,550)})
+            if(!grid.Can(at)||grid.Path(pos,at).Length==0)throw new InvalidOperationException("Sol libre de l’auvent resté bloqué : "+at);
+        var seatIndex=Array.FindIndex(authored,p=>p.GetProperty("id").GetString()=="west-seat");
+        if(pieces[seatIndex].Art.Key>=actors.Single(a=>a.Id=="iria").Art.Key)
+            throw new InvalidOperationException("Iria doit rester devant son propre siège.");
+        GD.Print("CAMP_DEPTH_FOOTPRINTS_OK : auvent accessible, quatre poteaux solides, assise et accessoires ancrés.");
         var west=pieces.First(p=>p.Reveal!=null&&p.At.X>265&&p.At.X<410&&p.At.Y>640);
         var test=Register(new Sprite2D(),Order(west.Foot-1));Sort();
         if(test.Sprite.ZIndex>=west.Art.Sprite.ZIndex)throw new Exception("Occlusion arrière");
@@ -341,7 +356,7 @@ public partial class Camp : Node2D
             sprite.Position=pt-new Vector2(80,anchor)*unit;
             sprite.FlipH=mirror;
         }
-        a.Art.Key=Order(pt.Y);
+        a.Art.Key=Order(a.Id=="iria"?598:pt.Y);
         IntegratedLight(sprite,pt);
     }
     void VerifyResidents()
@@ -419,7 +434,7 @@ public partial class Camp : Node2D
             if(staged)at=stagedFoot;
             Place(a,at,staged?stagedRow:a.Row,staged?stagedFlip:porter?wave>=8:a.Flip,0);
 
-            feet[body++]=new(at,joined&&!staged?0:a.Size*.28f/RoomScale,0);
+            feet[body++]=new(a.Id=="iria"?new Vector2(at.X,598):at,joined&&!staged?0:a.Size*.28f/RoomScale,0);
         }
         int frame=ExplorationCharsets.Frame(stride,appearance.X>.01f);
         Place(player,pos,row,flip,frame);
@@ -467,11 +482,8 @@ public partial class Camp : Node2D
         if(stageTransition){TickConversationFade(dt);old=pos;}
         else if(arrivalInputLocked)TickArrivalPresentation(dt);
         else if(!ConversationActive&&dialog==""&&!notebook.IsOpen&&!quickCampArts.BlocksMovement){
-            var dir=new Vector2((Input.IsPhysicalKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.Left)?1:0),
-                (Input.IsPhysicalKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)||Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.Up)?1:0));
-            if(dir!=Vector2.Zero){route.Clear();pending=null;var shift=dir.Normalized()*dt*WalkSpeed;
-                if(grid.Can(pos+new Vector2(shift.X,0)))pos.X+=shift.X;
-                if(grid.Can(pos+new Vector2(0,shift.Y)))pos.Y+=shift.Y;
+            var dir=ExplorationMovement.Direction();
+            if(dir!=Vector2.Zero){route.Clear();pending=null;pos=ExplorationMovement.Move(pos,dir,dt*WalkSpeed,grid.Can);
             }else{
                 WalkQueued(dt);
                 if(route.Count==0&&pending!=null){var s=pending;pending=null;if(Stand(s).DistanceTo(pos)<55)Interact(s);}
@@ -495,7 +507,7 @@ public partial class Camp : Node2D
         int[] dirs=[0,1,2,4,3];
         return (dirs[(int)Mathf.Round(Mathf.Atan2(Mathf.Abs(direction.X),direction.Y)*4/Mathf.Pi)],direction.X<0);
     }
-    void WalkQueued(float dt)=>pos=WalkPath(pos,route,WalkSpeed*dt);
+    void WalkQueued(float dt)=>pos=ExplorationMovement.Follow(pos,route,WalkSpeed*dt,grid.Can,out _);
     static Vector2 WalkPath(Vector2 point,Queue<Vector2> path,float budget)
     {
         while(budget>0&&path.TryPeek(out var step)){
@@ -593,9 +605,9 @@ public partial class Camp : Node2D
         if(showNotice||!saved)Say(saved?"Partie enregistrée sur ce PC.":"Impossible d’enregistrer la partie.");
     }
     void Restore(float x,float y,int nextPhase,bool cameraFollow,string? givenName,int savedArrival=0,NativePrologueInventory.Snapshot? bag=null){
-        if(!grid.Can(new(x,y))){Say("Position de sauvegarde incompatible.");return;}
+        var recovered=grid.Recover(new(x,y),P(data.GetProperty("entrance")));
         NativeProfile.Name=givenName?.Trim()??"";NativeProfile.Inventory=NativePrologueInventory.Restore(bag);
-        pos=new(x,y);phase=nextPhase;arrivalStage=savedArrival;follow=false;zoom=1;zoomSince=-1;route.Clear();pending=null;
+        pos=recovered;phase=nextPhase;arrivalStage=savedArrival;follow=false;zoom=1;zoomSince=-1;route.Clear();pending=null;
         arrivalAnselmeFoot=arrivalStage==0?null:AnselmeWalkEnd;anselmeWalking=false;anselmeRoute.Clear();
         if(arrivalStage==ArrivalPending){wasSouth=true;BeginArrival();}
         Layout();

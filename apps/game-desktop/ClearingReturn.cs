@@ -82,7 +82,7 @@ public partial class ClearingIntro
             NativeProfile.Inventory=NativePrologueInventory.Restore(resume.Bag);
             returnCampPhase=resume.Phase;returnCampArrival=resume.CampArrival;
             var saved=new Vector2(resume.X,resume.Y);
-            heroFoot=navigation.Can(saved)?saved:NativePrologueTravel.ClearingEast;
+            heroFoot=navigation.Recover(saved,NativePrologueTravel.ClearingEast);
             if(!navigation.Can(heroFoot)||CampExit.HasPoint(heroFoot))heroFoot=NativePrologueTravel.ClearingEast;
             if(!navigation.Can(heroFoot)||CampExit.HasPoint(heroFoot))throw new InvalidOperationException("Arrivée de retour dans la clairière impraticable.");
             veil.Color=Colors.Transparent;Enter(Beat.FreeWalk);
@@ -158,13 +158,14 @@ public partial class ClearingIntro
             new(1004,902),new(724,902),new(628,810),new(542,744),new(396,706),new(254,690),new(180,609),new(142,554)];
         // Solid tree root and stump at ground level, plus the small rock bed on the east.
         Rect2[] obstacles = [new(1288,329,197,67),new(1195,386,94,58),new(1320,610,93,43),new(1459,497,91,55)];
-        var mask=new int[columns*rows];
+        bool Walkable(Vector2 point)=>Geometry2D.IsPointInPolygon(point,outline)&&!obstacles.Any(o=>o.HasPoint(point));
+        var mask=new bool[columns*rows];
         for(int y=0;y<rows;y++)for(int x=0;x<columns;x++)
         {
             var point=new Vector2(x*unit,y*unit);
-            mask[y*columns+x]=Geometry2D.IsPointInPolygon(point,outline)&&!obstacles.Any(o=>o.HasPoint(point))?1:0;
+            mask[y*columns+x]=Walkable(point);
         }
-        return new CampGrid(JsonSerializer.SerializeToElement(new{col=columns,row=rows,unit,mask}));
+        return new CampGrid(columns,rows,unit,mask,Walkable);
     }
 
     void TickReturn(float dt)
@@ -183,8 +184,7 @@ public partial class ClearingIntro
                 if(FreeVeilVisible&&freeVeil.Advance(dt))SaveFree();
                 if(freeNotebook?.IsOpen==true||freePause?.Visible==true||quickClearingArts?.BlocksMovement==true)break;
                 if(auto && elapsed>1 && freeRoute.Count==0)GoFree(CampExitPoint);
-                Vector2 dir=new((Input.IsPhysicalKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)||Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.Left)?1:0),
-                    (Input.IsPhysicalKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)||Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.Up)?1:0));
+                Vector2 dir=ExplorationMovement.Direction();
                 WalkFree(dt,dir);
                 break;
             case Beat.ExitFade:
@@ -233,16 +233,9 @@ public partial class ClearingIntro
         float budget=178*dt;
         if(dir!=Vector2.Zero)
         {
-            freeRoute.Clear();var shift=dir.Normalized()*budget;
-            if(navigation.Can(heroFoot+new Vector2(shift.X,0)))heroFoot.X+=shift.X;
-            if(navigation.Can(heroFoot+new Vector2(0,shift.Y)))heroFoot.Y+=shift.Y;
+            freeRoute.Clear();heroFoot=ExplorationMovement.Move(heroFoot,dir,budget,navigation.Can);
         }
-        else while(budget>0&&freeRoute.TryPeek(out var step))
-        {
-            float gap=heroFoot.DistanceTo(step);
-            if(gap<=budget){freeRoute.Dequeue();heroFoot=step;budget-=gap;}
-            else{heroFoot=heroFoot.MoveToward(step,budget);budget=0;}
-        }
+        else heroFoot=ExplorationMovement.Follow(heroFoot,freeRoute,budget,navigation.Can,out _);
         var movement=heroFoot-previous;
         moving=movement.LengthSquared()>.0001f;
         if(moving){Face(movement);stride+=movement.Length();}

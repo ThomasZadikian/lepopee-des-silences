@@ -61,6 +61,8 @@ public partial class TempleLentilles : Node2D
             var middle=demonstration.Source.Lerp(demonstration.Aim,.56f);
             blocked=NearestWalkable(middle+new Vector2(0,40));
             unblocked=NearestWalkable(middle+new Vector2(0,160));
+            bool auditOpen=ExplorationMapAudit.Requested&&OS.GetCmdlineUserArgs().Contains("--map-audit-open");
+            if(auditOpen){NativeProfile.Inventory.IntroduceArtsFromStory();NativeProfile.Inventory.ObserveLensRock();NativeProfile.Inventory.MoveLensRock();}
             BuildUi();BuildArrival(data.GetProperty("arrival"));BuildStory(data);BuildPuzzle(data.GetProperty("sealedPassage"));
             quickArts=new ExplorationArtPalette(this,world,hud,()=>PuzzleFree,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),lensVeil,SaveLens,()=>{path.Clear();pendingPuzzle=null;},p=>Grid.Can(p),-1997,1,reduced);
             PlaceBlock(NativeProfile.ArtsIntroduced?blockEnd:blockStart);
@@ -70,10 +72,12 @@ public partial class TempleLentilles : Node2D
             {
                 var restored=new Vector2(resume!.X,resume.Y);
                 foot=restored==NativePrologueTravel.LentillesFolieReturn&&NativeProfile.Inventory.LensRockMoved
-                    ?FindFolieReturn():Grid.Can(restored)?restored:entrance;
+                    ?FindFolieReturn():Grid.Recover(restored,entrance);
             }
             Layout(0,0);
             var args=OS.GetCmdlineUserArgs();
+            if(ExplorationMapAudit.Start(this,world,Grid,extent,entrance,auditOpen?"lentilles-ouvert":"lentilles",
+                auditOpen?[blocked,unblocked,rockStand,exit]:[blocked,unblocked,rockStand]))return;
             if((args.Contains("--folie-flow-smoke")||args.Contains("--folie-encounter-flow-smoke"))&&connected)
             {CallDeferred(nameof(VerifyFoliePassage));return;}
             if(args.Contains("--lentilles-quick-input-smoke")){BeginPhysicalQuickSmoke();return;}
@@ -218,24 +222,14 @@ public partial class TempleLentilles : Node2D
         if(LensVeilVisible&&lensVeil.Advance(dt)){storyNotice="À travers le voile : Mana épuisée.";noticeUntil=arrivalClock+3;SaveLens();}
         if(!notebook.IsOpen&&!dialog.Visible&&!quickArts.BlocksMovement)
         {
-            var keys=controls?new Vector2(
-                (Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0),
-                (Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)):Vector2.Zero;
+            var keys=controls?ExplorationMovement.Direction():Vector2.Zero;
             if(keys!=Vector2.Zero)
             {
-                path.Clear();pendingPuzzle=null;var move=keys.Normalized()*Speed*dt;
-                if(Grid.Can(foot+Vector2.Right*move.X))foot.X+=move.X;
-                if(Grid.Can(foot+Vector2.Down*move.Y))foot.Y+=move.Y;
+                path.Clear();pendingPuzzle=null;foot=ExplorationMovement.Move(foot,keys,Speed*dt,Grid.Can);
             }
             else
             {
-                float remaining=Speed*dt;
-                while(remaining>0&&path.TryPeek(out var point))
-                {
-                    float d=foot.DistanceTo(point);
-                    if(d<=remaining){foot=point;path.Dequeue();remaining-=d;}
-                    else{foot=foot.MoveToward(point,remaining);remaining=0;}
-                }
+                foot=ExplorationMovement.Follow(foot,path,Speed*dt,Grid.Can,out _);
             }
         }
         if(path.Count==0&&pendingPuzzle is string target&&!PuzzleBusy)
@@ -303,7 +297,12 @@ public partial class TempleLentilles : Node2D
             if(p==new Vector2(1904,528))
                 Require(!lights.CanWalkerOcclude(rearLamp),"Le masque GPU du projecteur arrière doit réellement exclure le Porteur.");
         }
-        Require(rearPoints.Contains(new Vector2(1904,528)),"Le point exact du défaut doit être couvert.");
+        // The continuous floor can select a slightly different route than the
+        // old rounded-cell A*. Still exercise the original observed defect.
+        var knownRear=new Vector2(1904,528);
+        Require(Grid.Can(knownRear)&&Grid.Path(foot,knownRear).Length>0||foot==knownRear,"Le point exact du défaut reste accessible.");
+        foot=knownRear;Layout(0,0);
+        Require(!lights.WalkerBlocks(rearLamp,rearLamp.Aim)&&!lights.CanWalkerOcclude(rearLamp),"Le point exact du défaut coupe encore la lumière.");
         foot=unblocked;Layout(0,0);
         var lanternBefore=lights.Lantern.Position;
         Require(lights.Lantern.ShadowItemCullMask==1&&lights.Lantern.TextureScale*lights.Lantern.Texture!.GetWidth()<220,

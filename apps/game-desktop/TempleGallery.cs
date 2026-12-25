@@ -81,12 +81,13 @@ public partial class TempleGallery : Node2D
                 NativeProfile.Name=resume.Name??"";
                 campArrival=resume.CampArrival==0?2:resume.CampArrival;
                 var restored=new Vector2(resume.X,resume.Y);
-                foot=Grid.Can(restored)&&restored.DistanceTo(returnPoint)>=22?restored:entrance;
+                foot=restored.DistanceTo(returnPoint)>=22?Grid.Recover(restored,entrance):entrance;
                 NativeProfile.Inventory.MarkTemplePresented();
             }
             BuildUi();BuildGalleryEffects();Layout(0,0);
             if(connected)SaveCheckpoint();
             var args=OS.GetCmdlineUserArgs();
+            if(ExplorationMapAudit.Start(this,world,Grid,extent,entrance,"galerie",west,junction,stairs,archWest,archEast,paintingStand,returnPoint))return;
             if(args.Contains("--desktop-flow-smoke")&&NativePrologueTravel.Stage(GetTree()) is "gallery-after-temple" or "gallery-after-title" or "gallery-after-lentilles")
             {
                 CallDeferred(nameof(VerifyGalleryFlow));return;
@@ -286,24 +287,14 @@ public partial class TempleGallery : Node2D
         var old=foot;
         if(!notebook.IsOpen&&!dialog.Visible&&!quickGalleryArts.BlocksMovement)
         {
-            var keys=controls?new Vector2(
-                (Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0),
-                (Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-(Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)):Vector2.Zero;
+            var keys=controls?ExplorationMovement.Direction():Vector2.Zero;
             if(keys!=Vector2.Zero)
             {
-                Stop();var move=keys.Normalized()*Speed*dt;
-                if(Grid.Can(foot+Vector2.Right*move.X))foot.X+=move.X;
-                if(Grid.Can(foot+Vector2.Down*move.Y))foot.Y+=move.Y;
+                Stop();foot=ExplorationMovement.Move(foot,keys,Speed*dt,Grid.Can);
             }
             else
             {
-                float remaining=Speed*dt;
-                while(remaining>0&&path.TryPeek(out var point))
-                {
-                    float d=foot.DistanceTo(point);
-                    if(d<=remaining){foot=point;path.Dequeue();remaining-=d;}
-                    else{foot=foot.MoveToward(point,remaining);remaining=0;}
-                }
+                foot=ExplorationMovement.Follow(foot,path,Speed*dt,Grid.Can,out _);
                 if(path.Count==0&&pending!=RouteEnd.None)Arrive();
             }
             if(!transitioning&&!dialog.Visible&&old.DistanceTo(returnPoint)>=22&&foot.DistanceTo(returnPoint)<22)

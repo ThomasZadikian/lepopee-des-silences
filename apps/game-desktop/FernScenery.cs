@@ -18,7 +18,8 @@ internal sealed class FernScenery
     readonly Sprite2D shadow;
     readonly PointLight2D lantern;
     readonly Node2D spores,reflections;
-    readonly ExplorationPassageMarker marker;
+    readonly ExplorationPassageMarker marker,exitMarker;
+    internal bool ExitConnected {get;set;}
     readonly Vector2[][] banks,obstacles;
     internal readonly Vector2[][] Crossings;
     internal readonly Vector2 Extent,Entrance,Arrival,Exit,ReturnStand;
@@ -33,7 +34,7 @@ internal sealed class FernScenery
     static Vector2[][] Polys(JsonElement a)=>a.EnumerateArray().Select(Poly).ToArray();
     static bool In(Vector2 p,Vector2[] poly)=>Geometry2D.IsPointInPolygon(p,poly);
     internal bool Walkable(Vector2 p)=>(!EntranceBlocked||!In(p,CollapseFootprint))&&!obstacles.Any(o=>In(p,o))&&(banks.Any(b=>In(p,b))||Crossings.Any(c=>In(p,c)));
-    internal bool Can(Vector2 p)=>Grid.Can(p)&&Walkable(p);
+    internal bool Can(Vector2 p)=>Grid.Can(p);
     internal Vector2[] Path(Vector2 from,Vector2 to)=>Grid.Path(from,to,(a,b)=>
     {
         int n=Math.Max(1,Mathf.CeilToInt(a.DistanceTo(b)/.75f));
@@ -135,6 +136,7 @@ internal sealed class FernScenery
             }
         };
         marker=new(layers["Seuils"],"Retour",Arrival,Entrance,Grid,reduced);
+        exitMarker=new(layers["Seuils"],"Corridor",NativePrologueTravel.FernCorridorReturn,Exit,Grid,reduced);
         lantern=Light(layers["Lumières"],Entrance,new(1,.72f,.42f),3.8f,.85f);
         shadow=new Sprite2D{Texture=brush,Scale=new(.58f,.21f),Modulate=new(.025f,.019f,.04f,.65f),Material=unshaded,ZIndex=-1994};
         layers["Ombres"].AddChild(shadow);
@@ -146,7 +148,7 @@ internal sealed class FernScenery
         const int unit=8;int cols=(int)Extent.X/unit+1,rows=(int)Extent.Y/unit+1;
         var mask=new bool[cols*rows];
         for(int y=0;y<rows;y++)for(int x=0;x<cols;x++)mask[y*cols+x]=Walkable(new(x*unit,y*unit));
-        Grid=new(cols,rows,unit,mask);
+        Grid=new(cols,rows,unit,mask,Walkable);
     }
     internal void BlockEntrance()
     {
@@ -179,6 +181,6 @@ internal sealed class FernScenery
         }
         foreach(var (sprite,at) in fringe)sprite.Position=at+(reduced?Vector2.Zero:(focus-Extent*.5f)*.045f);
         lantern.Position=foot+new Vector2(flip?-20:20,-40);shadow.Position=foot+new Vector2(-5,3);
-        marker.Update(time,!EntranceBlocked);reflections.QueueRedraw();spores.QueueRedraw();
+        marker.Update(time,!EntranceBlocked);exitMarker.Update(time,ExitConnected);reflections.QueueRedraw();spores.QueueRedraw();
     }
 }

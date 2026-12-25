@@ -168,13 +168,18 @@ internal sealed class GrottoScenery
         Vector2[] floor=data.GetProperty("floor").EnumerateArray().Select(P).ToArray();
         const int unit=10;int cols=Mathf.FloorToInt(Extent.X/unit)+1,rows=Mathf.FloorToInt(Extent.Y/unit)+1;
         var mask=new bool[cols*rows];
-        for(int y=0;y<rows;y++)for(int x=0;x<cols;x++)
+        var collisionProps=props.Where(p=>p.Radius.X>0).ToArray();
+        bool Walkable(Vector2 at)=>Geometry2D.IsPointInPolygon(at,floor)&&!IsWater(at)&&!collisionProps.Any(p=>
+            ((at-(p.Foot-new Vector2(0,p.Radius.Y*.38f)))/(p.Radius+new Vector2(7,5))).LengthSquared()<1);
+        for(int y=0;y<rows;y++)for(int x=0;x<cols;x++)mask[y*cols+x]=Walkable(new(x*unit,y*unit));
+        Grid=new(cols,rows,unit,mask,Walkable);WalkableCells=mask.Count(p=>p);
+        foreach(var prop in props)
         {
-            var at=new Vector2(x*unit,y*unit);
-            mask[y*cols+x]=Geometry2D.IsPointInPolygon(at,floor)&&!IsWater(at)&&!props.Any(p=>p.Radius.X>0&&
-               ((at-(p.Foot-new Vector2(0,p.Radius.Y*.38f)))/(p.Radius+new Vector2(7,5))).LengthSquared()<1);
+            if(prop.Drift==0&&prop.Sprite.ZIndex!=TempleAtriumScenery.Depth(prop.Foot.Y))
+                throw new InvalidDataException("Profondeur de végétation incohérente : "+prop.Sprite.Name);
+            if(prop.Radius.X>0&&(prop.Drift!=0||Grid.Can(prop.Foot-new Vector2(0,prop.Radius.Y*.38f))))
+                throw new InvalidDataException("Végétation traversable à son appui : "+prop.Sprite.Name);
         }
-        Grid=new(cols,rows,unit,mask);WalkableCells=mask.Count(p=>p);
         returnMarker=new(Layers["Seuils"],"Retour",Arrival,Entrance,Grid,reduced);
 
         runes=RuneAnchors.Select((at,i)=>{

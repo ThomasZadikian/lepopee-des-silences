@@ -160,14 +160,16 @@ public partial class TempleLentilles
     {
         var basic=scenery.Grid;
         var blockFoot=demoBlock.Position+new Vector2(demoBlock.Texture.GetWidth()*demoBlock.Scale.X*.5f,demoBlock.Texture.GetHeight()*demoBlock.Scale.Y);
+        var rockFoot=RockPosition;
+        bool Walkable(Vector2 p)=>basic.Can(p)&&((p-blockFoot)/new Vector2(55,23)).LengthSquared()>1&&
+            ((p-rockFoot)/RockRadius).LengthSquared()>1;
         var mask=new bool[basic.Rows*basic.Columns];
         for(int y=0;y<basic.Rows;y++)for(int x=0;x<basic.Columns;x++)
         {
             var p=new Vector2(x*basic.Unit,y*basic.Unit);
-            mask[y*basic.Columns+x]=basic.Can(x,y)&&((p-blockFoot)/new Vector2(55,23)).LengthSquared()>1&&
-                ((p-RockPosition)/RockRadius).LengthSquared()>1;
+            mask[y*basic.Columns+x]=Walkable(p);
         }
-        dynamicGrid=new CampGrid(basic.Columns,basic.Rows,basic.Unit,mask);
+        dynamicGrid=new CampGrid(basic.Columns,basic.Rows,basic.Unit,mask,Walkable);
     }
 
     bool FindVisible(LensFind f)=>LensVeilVisible&&ExplorationVeil.Contains(foot,f.Foot)&&!NativeProfile.Inventory.Collected(f.Site);

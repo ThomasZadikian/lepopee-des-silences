@@ -34,9 +34,9 @@ texture = ExtResource("1")
 centered = false
 position = Vector2(-72, -30)
 scale = Vector2(1.1, 1.1)
-z_index = 322
+z_index = 531
 texture = ExtResource("31")
-metadata/foot_y = 322
+metadata/foot_y = 531
 metadata/parallax = 0.089
 [node name="arbre-est" type="Sprite2D" parent="grands-arbres"]
 centered = false

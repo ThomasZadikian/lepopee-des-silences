@@ -11,7 +11,10 @@ internal static class NativePrologueSave
     internal const int FolieLayout=4;
     internal const int GrottoLayout=5;
     internal const int FernLayout=6;
+    internal const int CorridorLayout=7;
+    internal const float PrologueEndX=2928,PrologueEndY=682;
     const int MaxBytes = 65536;
+    internal static string PreCorridorPath=>Godot.ProjectSettings.GlobalizePath("user://prologue-pre-corridor-v1.json");
     internal static string PreFernPath=>Godot.ProjectSettings.GlobalizePath("user://prologue-pre-faille-v1.json");
     internal static string Path => Godot.ProjectSettings.GlobalizePath("user://prologue-v1.json");
 
@@ -39,6 +42,9 @@ internal static class NativePrologueSave
                 &&snapshot.Bag is {ArtsIntroduced:true,LensRockMoved:true}&&!snapshot.Observed&&!snapshot.Open&&!snapshot.Completed,
             "faille" => snapshot.TempleLayout==FernLayout&&snapshot.Phase==4&&(snapshot.CampArrival is 0 or 2)
                 &&snapshot.Bag is {ArtsIntroduced:true,LensRockMoved:true,Grotto.AftermathComplete:true}&&!snapshot.Observed&&!snapshot.Open&&!snapshot.Completed,
+            "corridor" => snapshot.TempleLayout==CorridorLayout&&snapshot.Phase==4&&(snapshot.CampArrival is 0 or 2)
+                &&snapshot.Bag is {ArtsIntroduced:true,LensRockMoved:true,Grotto.AftermathComplete:true,FernIntroComplete:true}&&!snapshot.Observed&&!snapshot.Open
+                &&(!snapshot.Completed||snapshot.X==PrologueEndX&&snapshot.Y==PrologueEndY),
             _ => false
         });
 
@@ -81,7 +87,7 @@ internal static class NativePrologueSave
     }
 
     internal static bool IsVerification => Godot.OS.GetCmdlineUserArgs().Any(arg =>
-        arg.EndsWith("-smoke", StringComparison.Ordinal) || arg.StartsWith("--lentilles-",StringComparison.Ordinal) || arg.StartsWith("--folie-",StringComparison.Ordinal) || arg.StartsWith("--grotte-",StringComparison.Ordinal) || arg.StartsWith("--faille-",StringComparison.Ordinal) || arg is "--smoke" or "--capture" or "--temple-capture" or "--temple-hearth-capture" or "--temple-companions-capture" or "--temple-loot-capture" or "--temple-arrival-preview" or "--gallery-capture" or "--gallery-preview" or "--gallery-arch-preview");
+        arg.EndsWith("-smoke", StringComparison.Ordinal) || arg.StartsWith("--lentilles-",StringComparison.Ordinal) || arg.StartsWith("--folie-",StringComparison.Ordinal) || arg.StartsWith("--grotte-",StringComparison.Ordinal) || arg.StartsWith("--faille-",StringComparison.Ordinal) || arg.StartsWith("--corridor-",StringComparison.Ordinal) || arg.StartsWith("--prologue-end-",StringComparison.Ordinal) || arg is "--map-audit" or "--smoke" or "--capture" or "--temple-capture" or "--temple-hearth-capture" or "--temple-companions-capture" or "--temple-loot-capture" or "--temple-arrival-preview" or "--gallery-capture" or "--gallery-preview" or "--gallery-arch-preview");
 
     internal static bool SuppressWrites => IsVerification || Godot.OS.GetCmdlineUserArgs().Any(arg =>
         arg.StartsWith("--camp-conversation-preview=",StringComparison.Ordinal) || arg is "--folie" or "--prologue-enemies-preview" or "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay" or "--camp-arrival-preview" or "--temple-layer-preview" or "--temple-priestess-preview");
@@ -140,6 +146,18 @@ internal static class NativePrologueSave
                 Write(completedFern with{Bag=completedFern.Bag! with{Grotto=completedFern.Bag.Grotto! with{AftermathComplete=false}}},path))
                 throw new InvalidOperationException("Etat durable de l’éboulement invalide.");
             Godot.GD.Print("FERN_SAVE_COMPAT_OK : ancienne Grotte, scène en attente, scène achevée.");
+            var corridor=completedFern with{Scene="corridor",TempleLayout=CorridorLayout,X=264,Y=956};
+            if(!Write(corridor,path)||Read(path) is not {Scene:"corridor",Bag.FernIntroComplete:true}||
+                Write(corridor with{Bag=pendingFern.Bag},path))
+                throw new InvalidOperationException("Le corridor exige la scène de la Faille achevée et doit être repris.");
+            Godot.GD.Print("CORRIDOR_SAVE_OK");
+            var finale=corridor with{X=2928,Y=682,Completed=true};
+            if(!Write(finale,path)||Read(path) is not {Scene:"corridor",Completed:true,X:2928,Y:682} finished
+                ||!NativePrologueInventory.Equivalent(finale.Bag,finished.Bag)
+                ||Write(finale with{X=264,Y=956},path)||Write(finale with{Bag=pendingFern.Bag},path))
+                throw new InvalidOperationException("La fin du prologue doit être persistée uniquement au véritable seuil final.");
+            Godot.GD.Print("PROLOGUE_END_SAVE_OK");
+
             File.WriteAllText(path, "{\"Version\":99}");
             if (Read(path) is not null) throw new InvalidOperationException("Version de sauvegarde inconnue acceptée.");
             Godot.GD.Print("PROLOGUE_SAVE_OK");

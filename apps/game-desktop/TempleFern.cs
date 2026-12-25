@@ -62,8 +62,7 @@ public partial class TempleFern : Node2D
                 if(!NativePrologueSave.Valid(resume))throw new InvalidDataException("Reprise Faille invalide.");
                 NativeProfile.Resume=null;NativeProfile.Name=resume!.Name??"";
                 inventory=NativeProfile.Inventory=NativePrologueInventory.Restore(resume.Bag);
-                campArrival=resume.CampArrival==0?2:resume.CampArrival;foot=new(resume.X,resume.Y);
-                if(!scenery.Can(foot))throw new InvalidDataException("Position de reprise impraticable.");
+                campArrival=resume.CampArrival==0?2:resume.CampArrival;foot=scenery.Grid.Recover(new(resume.X,resume.Y),scenery.Arrival);
             }
             else
             {
@@ -75,6 +74,12 @@ public partial class TempleFern : Node2D
             ExplorationCharsets.Configure(hero);hero.Modulate=new(.76f,.83f,.91f);world.AddChild(hero);
             BuildUi();BuildFernStory();BuildFernFinds();Layout(0,0);
             var args=OS.GetCmdlineUserArgs();
+            if(ExplorationMapAudit.Requested)
+            {
+                collapsed=true;scenery.BlockEntrance();foreach(var chunk in rubble)chunk.Sprite.Show();
+                inventory.CompleteFernIntro();Layout(0,0);
+                ExplorationMapAudit.Start(this,world,scenery.Grid,scenery.Extent,scenery.Arrival,"faille",scenery.Exit,scenery.ReturnStand,new(520,424),new(1200,480),new(1472,704));return;
+            }
             if(connected&&!inventory.FernIntroComplete)StartFernStory();
             if(args.Contains("--faille-flow-smoke")&&connected){CallDeferred(nameof(VerifyFlow));return;}
             if(args.Any(a=>a is "--faille-story-preview" or "--faille-story-film" or "--faille-story-smoke"))
@@ -146,6 +151,19 @@ public partial class TempleFern : Node2D
         transitioning=true;path.Clear();arts.CancelContext();if(veil.Active)veil.Toggle();CallDeferred(nameof(PassToGrotto));
     }
     void PassToGrotto()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("grotte",NativePrologueTravel.GrottoFernReturn,4,campArrival));
+    bool CorridorAvailable=>connected&&inventory.FernIntroComplete&&CanExplore&&!arts.BlocksMovement;
+    void EnterCorridor()
+    {
+        if(!CorridorAvailable||foot.DistanceTo(scenery.Exit)>=22)return;
+        transitioning=true;StopFernMovement();arts.CancelContext();if(veil.Active)veil.Toggle();CallDeferred(nameof(PassToCorridor));
+    }
+    void PassToCorridor()
+    {
+        if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(
+            NativePrologueTravel.Destination("faille",NativePrologueTravel.FernCorridorReturn,4,campArrival),
+            NativePrologueSave.PreCorridorPath))GD.PushWarning("Sauvegarde de retour avant le corridor non disponible.");
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("corridor",NativePrologueTravel.CorridorEntrance,4,campArrival));
+    }
     public override void _UnhandledInput(InputEvent e)
     {
         if(transitioning||HandleFernStoryInput(e)||HandleObservationInput(e))return;
@@ -157,6 +175,7 @@ public partial class TempleFern : Node2D
             if(k.Keycode==Key.F5){Save();return;}
             if(k.Keycode==Key.E&&FindNear() is { } find){ApproachFind(find);return;}
             if(k.Keycode==Key.E&&NearbyObservation() is { } observation){GoObservation(observation);return;}
+            if(k.Keycode==Key.E&&CorridorAvailable&&foot.DistanceTo(scenery.Exit)<68){if(foot.DistanceTo(scenery.Exit)<22)EnterCorridor();else Go(scenery.Exit);return;}
             if(k.Keycode==Key.E&&!scenery.EntranceBlocked&&foot.DistanceTo(scenery.Entrance)<68){if(foot.DistanceTo(scenery.Entrance)<22)ReturnToGrotto();else Go(scenery.Entrance);return;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
@@ -188,27 +207,14 @@ public partial class TempleFern : Node2D
         if(observationDialog.Visible){observationLetter+=dt;RefreshObservation();Layout(0,dt);return;}
         var previous=foot;
         if(CanExplore&&!arts.BlocksMovement&&veil.Active&&veil.Advance(dt))Save();
-        var keys=controls&&CanExplore&&!arts.BlocksMovement?new Vector2((Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-
-           (Input.IsKeyPressed(Key.Q)||Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0),
-           (Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0)-
-           (Input.IsKeyPressed(Key.Z)||Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)):Vector2.Zero;
+        var keys=controls&&CanExplore&&!arts.BlocksMovement?ExplorationMovement.Direction():Vector2.Zero;
         if(keys!=Vector2.Zero)
         {
-            StopFernMovement();var move=keys.Normalized()*Speed*dt;
-            int n=Math.Max(1,Mathf.CeilToInt(move.Length()/4));
-            for(int i=0;i<n;i++)foreach(var axis in new[]{new Vector2(move.X,0)/n,new Vector2(0,move.Y)/n})
-                if(scenery.Can(foot+axis))foot+=axis;
+            StopFernMovement();foot=ExplorationMovement.Move(foot,keys,Speed*dt,scenery.Can);
         }
         else if(CanExplore&&!arts.BlocksMovement)
         {
-            float remaining=Speed*dt;
-            while(remaining>0&&path.TryPeek(out var candidate))
-            {
-                var old=foot;float d=old.DistanceTo(candidate);var next=old.MoveToward(candidate,remaining);
-                if(!scenery.Can(next)){StopFernMovement();break;}
-                foot=next;remaining-=Math.Min(d,remaining);
-                if(d<=old.DistanceTo(next)+.001f)path.Dequeue();
-            }
+            foot=ExplorationMovement.Follow(foot,path,Speed*dt,scenery.Can,out _);
         }
         var motion=foot-previous;distance+=motion.Length();Face(motion);
         if(pendingFind is { } found&&(!FindVisible(found)||arts.BlocksMovement))StopFernMovement();
@@ -221,6 +227,7 @@ public partial class TempleFern : Node2D
             pendingObservation=null;
             if(foot.DistanceTo(ObservationSpots[(int)arrived].Stand)<18)OpenObservation(arrived);
         }
+        if(CorridorAvailable&&previous.DistanceTo(scenery.Exit)>=22&&foot.DistanceTo(scenery.Exit)<22){EnterCorridor();return;}
         if(connected&&CanExplore&&previous.DistanceTo(scenery.Entrance)>=22&&foot.DistanceTo(scenery.Entrance)<22){ReturnToGrotto();return;}
         if(connected&&CanExplore&&motion.Length()>0){distanceSinceSave+=motion.Length();if(distanceSinceSave>130)Save();}
         Layout(motion.Length(),dt);
@@ -248,7 +255,7 @@ public partial class TempleFern : Node2D
         world.Position=new(min.X>0?min.X*.5f:Mathf.Clamp(want.X,min.X,0),min.Y>0?min.Y*.5f:Mathf.Clamp(want.Y,min.Y,0));
         if(StoryActive)world.Position+=FernShake;
         ExplorationCharsets.Place(hero,foot,Cell,row,ExplorationCharsets.Frame(distance,moved>.01f),flip);
-        hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;LayoutFernStoryActors();scenery.Update(foot,focus,flip,dt);
+        hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;LayoutFernStoryActors();scenery.ExitConnected=inventory.FernIntroComplete&&!StoryActive;scenery.Update(foot,focus,flip,dt);
         LayoutFernFinds();
         bool show=CanExplore&&veil.Active&&!arts.IsOpen;veilTint.Visible=veilGround.Visible=show;
         if(show)
@@ -273,7 +280,7 @@ public partial class TempleFern : Node2D
         Require(scenery.Can(scenery.Entrance)!=scenery.EntranceBlocked&&scenery.Can(scenery.Arrival)&&scenery.Can(scenery.Exit),"Seuils cohérents avec l’éboulement.");
         Require(!scenery.Can(new(780,480))&&!scenery.Can(new(1100,350)),"Ruisseau et racines non praticables.");
         // Each route uses actual clicks and movement. No repositioning through water.
-        foreach(var at in new[]{new Vector2(400,336),new(480,296),new(616,284),new(820,410),new(720,408),new(580,440),new(860,680),new(1056,664),new(1224,640),scenery.Exit,scenery.Arrival})
+        foreach(var at in new[]{new Vector2(400,336),new(480,296),new(616,284),new(820,410),new(720,408),new(580,440),new(860,680),new(1056,664),new(1224,640),connected?NativePrologueTravel.FernCorridorReturn:scenery.Exit,scenery.Arrival})
         {
             Require(scenery.Can(at),"Repère inaccessible "+at);
             _UnhandledInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=world.Transform*at});
@@ -288,6 +295,19 @@ public partial class TempleFern : Node2D
         {
             if(!inventory.Grotto.AftermathComplete||!connected)throw new InvalidOperationException("Entrée avant la fin de la grotte.");
             NativePrologueTravel.VerifyBag(GetTree());
+            if(NativePrologueTravel.Stage(GetTree())=="corridor-return")
+            {
+                if(foot.DistanceTo(NativePrologueTravel.FernCorridorReturn)>1||StoryActive||!inventory.FernIntroComplete||inventory.FernRingOwner!="mina")
+                    throw new InvalidOperationException("Reprise Faille depuis le corridor incohérente.");
+                NativePrologueTravel.VerifyCheckpoint(NativePrologueTravel.Destination("faille",foot,4,campArrival));
+                GD.Print("CORRIDOR_FLOW_OK : passage après scène, lumière, sauvegarde et retour sans nouvelle cinématique.");
+                GD.Print("FERN_FLOW_OK : porte de la Salamandre, scène, reprise sans répétition, exploration bloquée côté entrée.");
+                NativePrologueTravel.SetStage(GetTree(),"corridor-finale");
+                _UnhandledInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=world.Transform*scenery.Exit});
+                for(int i=0;i<2000&&path.Count>0&&!transitioning;i++)Tick(.04f,false);
+                if(!transitioning)throw new InvalidOperationException("Repartir vers l’issue du corridor après le retour.");
+                return;
+            }
             if(NativePrologueTravel.Stage(GetTree())=="fern-resume")
             {
                 if(FernObjective!="Rejoignez le passage au fond de la grotte"||inventory.FernRingOwner!="mina"||!inventory.HasOldRing||hiddenFinds.Any(f=>f.Sprite.Visible)||!inventory.FernRuneObserved||!inventory.FernPlantObserved||!inventory.FernIntroComplete||!scenery.EntranceBlocked||StoryActive||!CanExplore||rubble.Any(c=>!c.Sprite.Visible)||actors.Skip(1).Any(a=>a.Visible))
@@ -301,7 +321,11 @@ public partial class TempleFern : Node2D
                 _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
                 for(int i=0;i<60;i++)Tick(.04f,false);
                 if(transitioning||!scenery.EntranceBlocked||scenery.Grid.Can(scenery.Entrance))throw new InvalidOperationException("Retour interdit après l’éboulement.");
-                Verify();GD.Print("FERN_FLOW_OK : porte de la Salamandre, scène, reprise sans répétition, exploration bloquée côté entrée.");GetTree().Quit();return;
+                Verify();NativePrologueTravel.SetStage(GetTree(),"corridor-enter");
+                _UnhandledInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=world.Transform*scenery.Exit});
+                for(int i=0;i<2000&&path.Count>0&&!transitioning;i++)Tick(.04f,false);
+                if(!transitioning)throw new InvalidOperationException("La sortie de la Faille doit conduire au corridor.");
+                return;
             }
             NativePrologueTravel.VerifyCheckpoint(NativePrologueTravel.Destination("faille",foot,4,campArrival));
             VerifyFernStory();

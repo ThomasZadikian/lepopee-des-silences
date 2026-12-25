@@ -97,8 +97,20 @@ public partial class TempleFolie
                     inventory.FolieEncounters.Pending)throw new Exception("Retour de la grotte invalide.");
                 NativePrologueTravel.VerifyCheckpoint(NativePrologueTravel.Destination("folie",foot,4,campArrival));
                 NativePrologueTravel.SetStage(GetTree(),"grotto-proof-reentry");
-                Go(exit);for(int i=0;i<200&&!transitioning;i++)Tick(.05f,false);
-                if(!transitioning)throw new Exception("Le retour ultérieur dans la grotte doit être possible.");
+                // Real movement from the last safe edge of the doorway, with
+                // the encounter counter one unit short of its next combat.
+                var routeToExit=scenery.Grid.Path(foot,exit);
+                var edge=routeToExit.Last(p=>p.DistanceTo(exit)>26);
+                foot=exit.MoveToward(edge,24);
+                if(!scenery.Grid.Can(foot))throw new Exception("Appui de vérification devant la porte invalide.");
+                var meter=inventory.FolieEncounters;
+                float remaining=meter.ThresholdSteps*FolieEncounterMeter.UnitsPerStep-meter.Distance-1;
+                if(remaining>0)meter.ObserveMovement(remaining);
+                var prior=meter.Export();
+                Go(exit);for(int i=0;i<200&&!transitioning&&!encounterOpening;i++)Tick(.05f,false);
+                if(!transitioning||encounterOpening||meter.Pending||meter.Export()!=prior)
+                    throw new Exception("Le seuil physique ne doit pas déclencher une rencontre concurrente.");
+                GD.Print("FOLIE_THRESHOLD_PRIORITY_OK : passage oriental prioritaire au compteur de rencontre.");
             }
             else throw new Exception("Vérification passage grotte inattendue : "+stage);
         }

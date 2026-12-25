@@ -8,6 +8,8 @@ internal static class NativeProfile
     internal const string GalleryScene="res://TempleGallery.tscn";
     internal const string FolieScene="res://TempleFolie.tscn";
     internal const string FernScene="res://TempleFern.tscn";
+    internal const string CorridorScene="res://TempleCorridor.tscn";
+    internal const string ConclusionScene="res://PrologueConclusion.tscn";
     internal const string GrottoScene="res://TempleGrotto.tscn";
     internal const string LentillesScene="res://TempleLentilles.tscn";
     internal static string Name { get; set; } = "";

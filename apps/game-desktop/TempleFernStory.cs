@@ -114,7 +114,7 @@ public partial class TempleFern
         }
         if(inventory.FernIntroComplete)
         {
-            collapsed=true;scenery.BlockEntrance();
+            collapsed=true;scenery.BlockEntrance();foot=scenery.Grid.Recover(foot,scenery.Arrival);
             foreach(var chunk in rubble)chunk.Sprite.Show();
             if(!scenery.Can(foot))throw new InvalidDataException("Reprise dans l’éboulement.");
         }

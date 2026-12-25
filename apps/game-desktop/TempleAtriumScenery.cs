@@ -73,13 +73,18 @@ internal sealed class TempleAtriumScenery
             :Array.Empty<Vector2[]>();
         const int unit=16;int cols=Mathf.FloorToInt(extent.X/unit)+1,rows=Mathf.FloorToInt(extent.Y/unit)+1;
         var mask=new bool[cols*rows];
-        for(int y=0;y<rows;y++)for(int x=0;x<cols;x++)
+        var collisionPieces=Pieces.Where(p=>p.Radius.X>0&&p.Radius.Y>0).ToArray();
+        bool Walkable(Vector2 at)=>Geometry2D.IsPointInPolygon(at,_walkable)&&!solidWalls.Any(w=>Geometry2D.IsPointInPolygon(at,w))&&
+            !collisionPieces.Any(p=>((at-(p.Foot-new Vector2(0,p.Radius.Y*.38f)))/(p.Radius+new Vector2(10,8))).LengthSquared()<1);
+        for(int y=0;y<rows;y++)for(int x=0;x<cols;x++)mask[y*cols+x]=Walkable(new(x*unit,y*unit));
+        Grid=new(cols,rows,unit,mask,Walkable);WalkableCells=mask.Count(x=>x);
+        foreach(var piece in Pieces)
         {
-            var at=new Vector2(x*unit,y*unit);
-            mask[y*cols+x]=Geometry2D.IsPointInPolygon(at,_walkable)&&!solidWalls.Any(w=>Geometry2D.IsPointInPolygon(at,w))&&!Pieces.Any(p=>p.Radius.X>0&&p.Radius.Y>0&&
-                ((at-(p.Foot-new Vector2(0,p.Radius.Y*.38f)))/(p.Radius+new Vector2(10,8))).LengthSquared()<1);
+            if(piece.Sprite.ZIndex!=-1999&&piece.Sprite.ZIndex!=Depth(piece.Foot.Y))
+                throw new InvalidDataException("Profondeur incohérente : "+piece.Id);
+            if(piece.Radius.X>0&&piece.Radius.Y>0&&(piece.Drift!=0||Grid.Can(piece.Foot-new Vector2(0,piece.Radius.Y*.38f))))
+                throw new InvalidDataException("Appui physique incohérent : "+piece.Id);
         }
-        Grid=new(cols,rows,unit,mask);WalkableCells=mask.Count(x=>x);
         var shadows=Pieces.Where(p=>p.Radius.X>0).Select(p=>new MapAtmosphere.Pool(
             p.Foot-new Vector2(0,p.Radius.Y*.38f),p.Radius*new Vector2(1.35f,.86f),-.12f,new Color(.045f,.035f,.09f,.47f))).ToArray();
         // Existing shared painted atmosphere: separate ground pools, fixed and

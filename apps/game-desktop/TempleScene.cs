@@ -86,6 +86,7 @@ public partial class TempleScene : Node2D
             if(!_arrived&&NativeProfile.Inventory.CompanionsTutorialPending)QueueDiscoveryLesson(Target.CompanionsLesson);
             ApplyLayout(0);
             var args = OS.GetCmdlineUserArgs();
+            if(ExplorationMapAudit.Start(this,_world,Grid,_extent,_start,"vestibule",_exit,_inscription,_threshold))return;
             if(args.Contains("--desktop-flow-smoke")&&NativePrologueTravel.Stage(GetTree())=="temple-after-gallery")
             {
                 NativePrologueTravel.VerifyBag(GetTree());
@@ -149,7 +150,7 @@ public partial class TempleScene : Node2D
         // atrium side of the door; never enter another map automatically.
         if(save.Completed||position.DistanceTo(_exit)<22)
             position=NativePrologueTravel.TempleGalleryReturn;
-        _player=Grid.Can(position)?position:_start;
+        _player=Grid.Recover(position,_start);
         _follow=false;_zoom=1f;_changedAt=-1f;
         for(int i=0;i<_trail.Count;i++)_trail[i]=_player;
         _arrived=false;
@@ -491,24 +492,14 @@ public partial class TempleScene : Node2D
         var old = _player;
         if (_panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending&&!quickTempleArts.BlocksMovement)
         {
-            var keys = controls ? new Vector2(
-                (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) || Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left) ? 1 : 0),
-                (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down) ? 1 : 0) - (Input.IsKeyPressed(Key.Z) || Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up) ? 1 : 0)) : Vector2.Zero;
+            var keys = controls ? ExplorationMovement.Direction() : Vector2.Zero;
             if (keys != Vector2.Zero)
             {
-                Stop(); var move = keys.Normalized() * (dt * TravelSpeed);
-                if (Grid.Can(_player + Vector2.Right * move.X)) _player.X += move.X;
-                if (Grid.Can(_player + Vector2.Down * move.Y)) _player.Y += move.Y;
+                Stop(); _player=ExplorationMovement.Move(_player,keys,dt*TravelSpeed,Grid.Can);
             }
             else
             {
-                float budget = TravelSpeed * dt;
-                while (budget > 0 && _path.TryPeek(out var p))
-                {
-                    float d = _player.DistanceTo(p);
-                    if (d <= budget) { _path.Dequeue(); _player = p; budget -= d; }
-                    else { _player = _player.MoveToward(p, budget); budget = 0; }
-                }
+                _player=ExplorationMovement.Follow(_player,_path,TravelSpeed*dt,Grid.Can,out _);
                 if (_path.Count == 0 && _pending != Target.None) Arrive();
             }
         }
