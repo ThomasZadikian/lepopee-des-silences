@@ -187,8 +187,8 @@ public partial class TempleLentilles
         }
         noteBubble.Text=QuickTargetReady("note")?"E · Érudition (10 PM)":"E · Examiner la fiche";
         Bubble(noteBubble,NoteTarget,PuzzleFree&&(foot.DistanceTo(noteStand)<PuzzleReach||QuickTargetReady("note")));
-        rockBubble.Text=NativeProfile.Inventory.LensRockMoved?"E · Passage dégagé":QuickTargetReady("rock")?"E · Télékinésie (10 PM)":"E · Examiner le rocher";
-        Bubble(rockBubble,rockStand+new Vector2(150,0),PuzzleFree&&(foot.DistanceTo(rockStand)<PuzzleReach||QuickTargetReady("rock")));
+        rockBubble.Text=QuickTargetReady("rock")?"E · Télékinésie (10 PM)":"E · Examiner le rocher";
+        Bubble(rockBubble,rockStand+new Vector2(150,0),PuzzleAvailable("rock")&&(foot.DistanceTo(rockStand)<PuzzleReach||QuickTargetReady("rock")));
         foreach(var f in hiddenStones)
         {
             f.Sprite.Visible=FindVisible(f);Bubble(f.Bubble,f.Foot,PuzzleFree&&f.Sprite.Visible&&foot.DistanceTo(f.Foot)<50);
@@ -198,7 +198,7 @@ public partial class TempleLentilles
     }
 
     Vector2 PuzzleStand(string target)=>target switch{"note"=>noteStand,"rock"=>rockStand,_=>hiddenStones.Single(f=>f.Site==target).Foot};
-    bool PuzzleAvailable(string target)=>PuzzleFree&&(target is "note" or "rock"||hiddenStones.Any(f=>f.Site==target&&FindVisible(f)));
+    bool PuzzleAvailable(string target)=>PuzzleFree&&(target=="note"||target=="rock"&&!NativeProfile.Inventory.LensRockMoved||hiddenStones.Any(f=>f.Site==target&&FindVisible(f)));
     void ApproachPuzzle(string target)
     {
         if(!PuzzleAvailable(target))return;
@@ -211,7 +211,7 @@ public partial class TempleLentilles
     {
         if(!PuzzleFree)return false;
         var target=new[]{"note","rock"}.Concat(hiddenStones.Where(FindVisible).Select(f=>f.Site))
-            .Where(s=>foot.DistanceTo(PuzzleStand(s))<(s is "note" or "rock"?PuzzleReach:50))
+            .Where(s=>PuzzleAvailable(s)&&foot.DistanceTo(PuzzleStand(s))<(s is "note" or "rock"?PuzzleReach:50))
             .OrderBy(s=>foot.DistanceTo(PuzzleStand(s))).FirstOrDefault();
         if(target==null)return false;
         ApproachPuzzle(target);return true;
@@ -276,16 +276,14 @@ public partial class TempleLentilles
     }
     void InspectRock()
     {
-        var bag=NativeProfile.Inventory;bag.ObserveLensRock();SaveLens();
+        var bag=NativeProfile.Inventory;if(bag.LensRockMoved)return;
+        bag.ObserveLensRock();SaveLens();
         puzzlePhase=PuzzlePhase.RockPrompt;ClearPuzzleChoices();
-        if(!bag.LensRockMoved)
-        {
-            moveChoice=puzzleDialog.AddChoice("Télékinésie · 10 PM",BeginMoveRock);
-            moveChoice.Disabled=bag.ManaFor("mina")<10||!ExplorationVeil.Contains(foot,rockStart);
-            moveChoice.TooltipText=bag.ManaFor("mina")<10?"Mana insuffisante.":!ExplorationVeil.Contains(foot,rockStart)?"Approchez-vous du rocher.":"Demander à Mina de déplacer le rocher.";
-        }
+        moveChoice=puzzleDialog.AddChoice("Télékinésie · 10 PM",BeginMoveRock);
+        moveChoice.Disabled=bag.ManaFor("mina")<10||!ExplorationVeil.Contains(foot,rockStart);
+        moveChoice.TooltipText=bag.ManaFor("mina")<10?"Mana insuffisante.":!ExplorationVeil.Contains(foot,rockStart)?"Approchez-vous du rocher.":"Demander à Mina de déplacer le rocher.";
         puzzleDialog.AddChoice("Fermer",EndPuzzle);
-        SetPuzzleText("Escalier descendant",bag.LensRockMoved?"Le passage vers les souterrains est dégagé.":"Un énorme rocher obstrue l’escalier. Il semble avoir été placé ici volontairement.");
+        SetPuzzleText("Escalier descendant","Un énorme rocher obstrue l’escalier. Il semble avoir été placé ici volontairement.");
     }
 
     void BeginPuzzleStage(Vector2 focus)
@@ -421,7 +419,7 @@ public partial class TempleLentilles
         lights.UpdateCompanions(world,companions);NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
         scenery.Update(foot,dt,zoom-1,stageFlips[0],stagedBodies:bodies,cameraFocus:puzzleFocus);
         notebookButton.Hide();artsButton.Hide();menuButton.Hide();returnBubble.Hide();HidePuzzleHints();
-        lessonHalo.Hide();lensTint.Hide();
+        lessonHalo.Hide();lensTint.Hide();folieMarker?.Update(arrivalClock,false);
     }
     void EndPuzzle()
     {
@@ -520,6 +518,9 @@ public partial class TempleLentilles
             Require(puzzlePhase==PuzzlePhase.MovingRock&&bag.ManaFor("mina")==mina-10&&Grid.Path(entrance,exit).Length==0,"Coût de Mina et maintien des collisions pendant le mouvement.");
             for(int i=0;i<120&&PuzzleBusy;i++)TickPuzzle(.05f);
             Require(!PuzzleBusy&&bag.LensRockMoved&&Grid.Path(entrance,exit).Length>0&&!Grid.Can(rockMoved),"Rocher déplacé et masque physique mis à jour.");
+            // Check the former rock interaction directly after the real Art animation.
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+            Require(!PuzzleBusy&&!rockBubble.Visible&&!PuzzleAvailable("rock"),"Le rocher déplacé ne doit plus intercepter le joueur.");
             Go(exit);for(int i=0;i<1000&&path.Count>0;i++)Tick(.05f,false);
             Require(foot.DistanceTo(exit)<20,"L’escalier dégagé est réellement atteignable.");
             var complete=bag.Export();

@@ -7,7 +7,7 @@ internal static class NativePrologueTravel
     internal static readonly Vector2 CampWest=new(208,864), CampTemple=new(1400,240),
         ClearingEast=new(1552,336), TempleEntrance=new(1200,1232),
         TempleGalleryReturn=new(1440,544), GalleryEntrance=new(1360,1264),
-        GalleryLensReturn=new(1968,552), LentillesEntrance=new(2208,464), LentillesFolieReturn=new(480,1088), FolieEntrance=new(352,320), FolieReentry=new(544,640), FolieGrottoReturn=new(2208,976), GrottoEntrance=new(98,426), GrottoReentry=new(240,450);
+        GalleryLensReturn=new(1968,552), LentillesEntrance=new(2208,464), LentillesFolieReturn=new(528,1232), FolieEntrance=new(352,320), FolieReentry=new(544,640), FolieGrottoReturn=new(2208,976), GrottoEntrance=new(98,426), GrottoReentry=new(240,450);
 
     internal static string ScenePath(string? scene)=>scene switch
     {

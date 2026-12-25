@@ -257,3 +257,8 @@
 
 - Parallaxe C activée dans les combats de la Folie et de la Grotte, sur le même moteur de combat. La Clairière reprend ses plans natifs et leurs métadonnées de profondeur, sans refaire sa peinture. Dalle et combattants partagent le repère du sol ; voûtes lointaines, éléments latéraux, avant-plan végétal/rocheux et particules ont leurs propres facteurs de translation. Les textures conservent leurs proportions et le masque de jonction garde la couverture du sol.
 - Aperçu isolé sans sauvegarde : `--battle-depth-lab --battle-depth=A|B|C`. Le drapeau `--battle-depth-tour` est réservé au travelling comparatif volontairement amplifié. Sans ces drapeaux, la profondeur C est active dans le prologue ; les ateliers/tests de combat conservent leurs décors historiques. La caméra continue est volontairement plus douce en jeu.
+
+## Correction du passage Lentilles → Folie
+
+- Après Télékinésie, l'interaction du rocher disparaît définitivement et l'escalier reste libre. Le changement de salle se produit automatiquement sur toute la largeur du palier inférieur (et non au milieu de l'escalier) ; les chevrons dorés indiquent la sortie. Un clic au pied des marches emprunte le chemin réel et la marche au clavier utilise le même seuil. Le retour depuis la Folie place le Porteur sur les marches, hors du déclencheur, avec son inventaire et ses ressources conservés.
+- Le scénario `folie-flow-smoke` arrive au haut de l'escalier, vérifie que E n'ouvre plus le rocher, franchit le milieu sans transition puis atteint le palier par ses deux côtés à la souris puis au clavier ; `folie-encounter-flow-smoke` vérifie également le clic au bord inférieur.

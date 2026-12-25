@@ -64,6 +64,8 @@ public partial class TempleLentilles : Node2D
             BuildUi();BuildArrival(data.GetProperty("arrival"));BuildStory(data);BuildPuzzle(data.GetProperty("sealedPassage"));
             quickArts=new ExplorationArtPalette(this,world,hud,()=>PuzzleFree,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),lensVeil,SaveLens,()=>{path.Clear();pendingPuzzle=null;},p=>Grid.Can(p),-1997,1,reduced);
             PlaceBlock(NativeProfile.ArtsIntroduced?blockEnd:blockStart);
+            folieMarker=new ExplorationPassageMarker(world,"Folie",rockStand,exit,scenery.Grid,reduced);
+            folieMarker.Update(0,false);
             if(connected&&NativeProfile.ArtsIntroduced)
             {
                 var restored=new Vector2(resume!.X,resume.Y);
@@ -176,14 +178,15 @@ public partial class TempleLentilles : Node2D
         {
             if(key.Keycode==Key.Escape)OpenMenu();
             if(key.Keycode==Key.F5)SaveLens();
-            if(key.Keycode==Key.E&&connected&&CanEnterFolie&&foot.DistanceTo(exit)<95){Go(exit);return;}
             if(key.Keycode==Key.E&&!TryPuzzleNear()&&connected&&foot.DistanceTo(entrance)<95)Go(entrance);
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} m)
             {
                 var at=world.GetGlobalTransformWithCanvas().AffineInverse()*m.Position;
                 if(TryPuzzleClick(at))return;
-                if(connected&&at.DistanceTo(entrance)<90)Go(entrance);else Go(at);
+                if(connected&&at.DistanceTo(entrance)<90)Go(entrance);
+                else if(connected&&CanEnterFolie&&IsFolieLanding(at))Go(Grid.Can(at)?at:exit);
+                else Go(at);
             }
     }
     void Go(Vector2 at)
@@ -239,7 +242,7 @@ public partial class TempleLentilles : Node2D
         {pendingPuzzle=null;InteractPuzzle(target);}
         if(PuzzleBusy){Layout(0,0);return;}
         if(connected&&old.DistanceTo(entrance)>=22&&foot.DistanceTo(entrance)<22){ReturnToGallery();return;}
-        if(connected&&old.DistanceTo(exit)>=22&&foot.DistanceTo(exit)<22&&CanEnterFolie){EnterFolie();return;}
+        if(connected&&CanEnterFolie&&AtFolieThreshold(foot)){EnterFolie();return;}
         var change=foot-old;float moved=change.Length();
         if(moved>.01f){steps+=moved;row=Rows[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(change.X),change.Y)*4/Mathf.Pi)];flip=change.X<0;}
         Layout(moved,dt);
@@ -266,6 +269,7 @@ public partial class TempleLentilles : Node2D
         artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         if(lessonHalo!=null)
         {
+            folieMarker?.Update(arrivalClock,connected&&CanEnterFolie&&PuzzleFree);
             LayoutPuzzleHints();RenderLessonEffects();NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
             returnBubble.Visible=connected&&!dialog.Visible&&!notebook.IsOpen&&!transitioning&&!PuzzleBusy&&foot.DistanceTo(entrance)<95;
             var p=world.Transform*(entrance-new Vector2(0,110));
