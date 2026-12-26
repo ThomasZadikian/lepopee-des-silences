@@ -22,6 +22,8 @@ public partial class NoOoluth : Node2D
     ColorRect veilTint=null!;
     ShaderMaterial veilMaterial=null!,veilGroundMaterial=null!;
     TextureRect? panorama;
+    NoOoluthHorizon? horizon;
+    float horizonTime;
     Control? cinematicUi;
     NativePrologueInventory inventory=new();
     NoOoluthTerrain.Pose pose;
@@ -298,6 +300,8 @@ public partial class NoOoluth : Node2D
     {
         if(contemplation)
         {
+            horizon?.QueueFree();horizon=null;
+            panorama!.Position=Vector2.Zero;panorama.StretchMode=TextureRect.StretchModeEnum.KeepAspectCovered;
             contemplation=false;cinematicUi!.Hide();panorama!.Hide();panorama.Texture=null;
             cartography.HideForCinematic(false);StopMovement();return;
         }
@@ -309,6 +313,12 @@ public partial class NoOoluth : Node2D
         {
             panorama!.Texture=GD.Load<Texture2D>(tex);
             panorama.Visible=panorama.Texture!=null;
+            if(tex==NoOoluthHorizon.Vista)
+            {
+                horizonTime=0;
+                horizon=new();horizon.Mount(panorama);
+                horizon.Project(panorama,GetViewportRect().Size,0,1,reduced);
+            }
         }
         cinematicUi!.Show();cartography.HideForCinematic(true);
     }
@@ -473,7 +483,17 @@ public partial class NoOoluth : Node2D
         if(!cartography.IsOpen)cartography.HideForCinematic((OpeningActive&&!OpeningTutorial)||contemplation||menu.Visible||notebook.IsOpen||arts.IsOpen||RestModal);
         if(OpeningActive)LayoutOpening();
         hud.QueueRedraw();
-        if(cinematicUi?.Visible==true){cinematicUi.Size=viewport;panorama!.Size=viewport;cinematicUi.QueueRedraw();}
+        if(cinematicUi?.Visible==true)
+        {
+            cinematicUi.Size=viewport;
+            if(horizon!=null)
+            {
+                horizonTime+=dt;
+                horizon.Project(panorama!,viewport,horizonTime,1,reduced);
+            }
+            else panorama!.Size=viewport;
+            cinematicUi.QueueRedraw();
+        }
     }
     internal void RefreshLayout()=>Layout(0,0);
     // Proof-only coordinates move along real legal segments; no production

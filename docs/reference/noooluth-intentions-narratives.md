@@ -9,6 +9,16 @@
 6. Le Porteur accepte sans oublier Hizumi. Objectif principal : **« Trouver un abri »**.
 7. Le tutoriel présente la mini-carte, la carte entière dans les menus et le raccourci associé. Il précise seulement que la carte se dessine automatiquement selon les zones découvertes et consigne lieux et événements importants. **Ne pas présenter/notifier encore les changements de climat.** Le joueur reprend le contrôle après le tutoriel.
 
+## Plan d’ensemble et illustrations
+
+Le carton de l’Acte II conserve ses quatre voyageurs et l’Œil de l’enlèvement. La carapace dans le ciel et celle du bord supérieur de l’atlas désignent le colosse. La silhouette de l’atlas est une illustration fixe. Elle ne sert ni de position en temps réel ni de repère déverrouillé.
+
+Après la secousse, pendant les 7,6 secondes de `Panorama`, `NoOoluthHorizon` superpose à la peinture du belvédère la carapace du bassin, huit appendices articulés, la paupière, l’ombre portée et un vol d’oiseaux. Le belvédère des Crêtes reprend cette projection. La vue intérieure de la capitale reste distincte. La séquence n’émet aucun signal de rencontre du bassin et ne consomme pas son déclencheur.
+
+L’envergure de référence est de 1 000 m. La peinture de 1 672 × 941 px ne définit pas de distance métrique. Les réglages de mise en scène retenus sont un champ horizontal de 60°, une distance de 2 600 m et une vitesse transversale de 39 m/s. La largeur projetée vaut environ 557 px avant recul de caméra. Ces paramètres ne redéfinissent ni les distances jouables ni le scénario. En mouvement réduit, le tableau reste fixe hormis le fondu.
+
+Pour la recette, lancer `--noooluth-opening-film` pour voir la scène dans le moteur, ou `--noooluth-opening-smoke` avec et sans `--reduced-motion`. Le marqueur `NOOOLUTH_HORIZON_OK` contrôle la taille projetée, le déplacement en pleine lumière et la séparation des deux rencontres.
+
 ## Liberté d’exploration
 Le scénario conduit à la ville de No’Ooluth. La progression ne doit pas ouvrir/fermer arbitrairement des chemins : envisager les obstacles naturels débloqués avec le temps/les actions (racines, rochers), ou des ennemis trop dangereux. Thomas décidera de ces verrous, des chemins et des événements après réception du plan intégral des zones jouables. Aucun verrou ni ennemi n’est imposé dans la construction initiale du territoire.
 

@@ -28,6 +28,7 @@ public partial class NoOoluth
     Node2D openingSealFx=null!,openingAirFx=null!;
     NativeConversationOverlay openingDialog=null!;
     TextureRect openingVista=null!;
+    NoOoluthHorizon openingHorizon=null!;
     ColorRect openingBlack=null!;
     Texture2D openingBrush=null!;
     readonly BattleArtSeal openingSeal=new();
@@ -134,9 +135,10 @@ public partial class NoOoluth
             openingBrush=ImageTexture.CreateFromImage(img);
         }
         var layer=new CanvasLayer{Name="PresentationNoOoluth",Layer=22};AddChild(layer);
-        openingVista=new TextureRect{Name="HorizonTroisSoleils",Texture=GD.Load<Texture2D>("res://assets/noooluth/panoramas/crags.webp"),
+        openingVista=new TextureRect{Name="HorizonTroisSoleils",Texture=GD.Load<Texture2D>(NoOoluthHorizon.Vista),
             MouseFilter=Control.MouseFilterEnum.Ignore,ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode=TextureRect.StretchModeEnum.KeepAspectCovered,Visible=false};layer.AddChild(openingVista);
+        openingHorizon=new();openingHorizon.Mount(openingVista);
         openingBlack=new ColorRect{Color=Colors.Black,MouseFilter=Control.MouseFilterEnum.Ignore};layer.AddChild(openingBlack);
         openingBlack.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         openingDialog=new NativeConversationOverlay(GetViewportRect().Size);layer.AddChild(openingDialog);openingDialog.Hide();
@@ -268,10 +270,8 @@ public partial class NoOoluth
                 openingZoom=Mathf.Lerp(CameraScale,.55f,Mathf.SmoothStep(0,1,openingTime/2));
                 if(openingTime>=2.1f){openingVista.Modulate=Colors.Transparent;openingVista.Show();SetOpening(OpeningPhase.Panorama);}break;
             case OpeningPhase.Panorama:
-                // The distant, already painted sky and entity are revealed
-                // in the engine, with a slow pullback instead of stored film.
                 float p=Mathf.Clamp(openingTime/7.6f,0,1),scale=reduced?1:Mathf.Lerp(1.13f,1,p);
-                openingVista.Size=GetViewportRect().Size*scale;openingVista.Position=(GetViewportRect().Size-openingVista.Size)*.5f;
+                openingHorizon.Project(openingVista,GetViewportRect().Size,openingTime,scale,reduced);
                 openingVista.Modulate=new Color(1,1,1,Mathf.SmoothStep(0,1,openingTime/1.35f)*(1-Mathf.SmoothStep(6.2f,7.6f,openingTime)));
                 if(openingTime>=7.6f){openingVista.Hide();OpeningRouteAll(CircleFormation());SetOpening(OpeningPhase.Gather);}break;
             case OpeningPhase.Gather:
@@ -330,7 +330,7 @@ public partial class NoOoluth
     {
         if(!eyeAbducted||!NativeProfile.NoOoluth.FinishOpening())throw new InvalidOperationException("L’enlèvement doit se produire une seule fois.");
         pose=openingFeet[0];stride=openingStride[0];row=openingRows[0];flip=openingFlip[0];
-        openingDialog.Hide();openingBlack.Hide();openingVista.Hide();
+        openingDialog.Hide();openingBlack.Hide();openingVista.Hide();openingVista.QueueFree();
         foreach(var actor in openingActors.Skip(1))actor.QueueFree();
         openingEye.QueueFree();openingBear.QueueFree();openingSealFx.QueueFree();openingAirFx.QueueFree();
         opening=OpeningPhase.None;cartography.LockInteraction(false);cartography.HideForCinematic(false);
@@ -450,11 +450,19 @@ public partial class NoOoluth
     {
         if(!OpeningActive||CanExplore||Party().Length!=4)throw new InvalidOperationException("Ouverture non déclenchée / groupe incomplet.");
         bool sawVeil=false,sawVista=false,sawEye=false,sawBarrier=false,sawTutor=false,sawStop=false;
+        Vector2? first=null,last=null;
         var initial=inventory.Export();int ticks=0;
         while(OpeningActive&&ticks++<15000)
         {
             if(opening==OpeningPhase.VeilPushAgain)sawVeil=true;
-            if(opening==OpeningPhase.Panorama&&openingVista.Visible)sawVista=true;
+            if(opening==OpeningPhase.Panorama&&openingVista.Visible&&openingVista.Modulate.A>.95f)
+            {
+                if(!openingHorizon.IsVisibleInTree()||colossus!=null||witnessed)
+                    throw new InvalidOperationException("Survol absent ou rencontre du bassin consommée.");
+                first??=openingHorizon.Center;
+                last=openingHorizon.Center;
+                sawVista=true;
+            }
             if(opening==OpeningPhase.EyeCarry&&openingEye.Visible)sawEye=true;
             if(opening==OpeningPhase.EyeDepart&&eyeAbducted)sawBarrier=true;
             if(opening==OpeningPhase.Stop)sawStop=true;
@@ -464,6 +472,10 @@ public partial class NoOoluth
             else TickOpening(.10f);
             if(OpeningActive)Layout(0,.1f);
         }
+        if(first==null||last==null||NoOoluthHorizon.Span is <550 or >565||
+            (reduced?first!=last:last.Value.X-first.Value.X<90))
+            throw new InvalidOperationException("Projection du colosse pendant l’arrivée.");
+        GD.Print($"NOOOLUTH_HORIZON_OK envergure projetée {NoOoluthHorizon.Span:F1} px, dérive {last.Value.X-first.Value.X:F1} px.");
         if(OpeningActive||!sawVeil||!sawVista||!sawEye||!sawBarrier||!sawStop||!sawTutor||!CanExplore||
             !NativeProfile.NoOoluth.OpeningComplete||!NativeProfile.NoOoluth.HizumiMissing||Party().Length!=3||Party().Any(p=>p.Key=="mane")||
             cartography.EventAccess("story-hizumi-missing")!=NoOoluthCartography.Access.Open||
