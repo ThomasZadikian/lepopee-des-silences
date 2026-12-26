@@ -2,7 +2,6 @@ extends Node2D
 # Éléments indépendants du fond aquarellé, dans les plans 3, 5, 12 et 14.
 const C=preload("res://assets/noooluth-bassin/paths.gd")
 const LOTUS=preload("res://assets/noooluth-bassin/lotus.webp")
-const FAUNA=preload("res://assets/noooluth-bassin/faune.webp")
 const FERNS=preload("res://assets/noooluth-bassin/frondes.webp")
 const GREEN=Color("78f8d7")
 const AMBER=Color("ffb446")
@@ -10,8 +9,6 @@ const BLUE=Color("67dafe")
 const LEAF=[Rect2(18,158,593,369),Rect2(637,168,600,347)]
 const ROCK=Rect2(14,778,604,353)
 const BLOOM=Rect2(647,734,584,395)
-const MOTH=[Rect2(36,101,636,484),Rect2(790,51,305,543)]
-const NEWT=[Rect2(25,815,582,278),Rect2(673,725,502,397)]
 const BLADE=[Rect2(22,201,597,230),Rect2(637,198,614,239)]
 const BUD=Rect2(166,634,316,528)
 const TUFT=Rect2(621,719,613,410)
@@ -30,11 +27,17 @@ func update_state(foot:Vector2,time:float,phase:float,reduced_motion:bool,openin
 	pos=foot
 	t=time
 	phase_alpha=phase
+	modulate.a=phase
 	reduced=reduced_motion
 	progress=opening
 	reverse=backwards
 	notes=observations
 	temporary_floor=temporary
+	if phase>0:
+		if role==3:
+			for i in swimming.size():pose_newt(swimming[i],i)
+		elif role==12:
+			for i in 7:pose_moth(i)
 	queue_redraw()
 var haze:GradientTexture2D
 var t=0.0
@@ -72,10 +75,9 @@ func _draw():
 		if not ripples.is_empty():ripples.clear()
 		last=Vector2.INF
 		return
-	modulate.a=phase_alpha
 	match role:
 		3:
-			for spec in swimming:swim(spec)
+			for j in swimming.size():swim(swimming[j],j)
 			paths()
 		5:
 			if gate_index>=0:gate(gate_index)
@@ -173,7 +175,7 @@ func gate(j:int):
 		halo(pts[-1],Vector2(44,40),GREEN,.46)
 		draw_circle(pts[-1],2.65,Color("adffdf"))
 		if u>.32:sprite(FERNS,BUD,anchor+Vector2(0,-13),Vector2(26,41),.14*s,Color(1,1,1,smoothstep(.32,.97,u)))
-func swim(spec):
+func pose_newt(spec,i:int):
 	var origin:Vector2=spec[0]
 	var extent:Vector2=spec[1]
 	var size:float=spec[2]*1.25
@@ -186,21 +188,27 @@ func swim(spec):
 	p+=flee
 	var heading=(Vector2(-sin(phase),cos(phase))*extent*signf(spec[4])+flee).angle()
 	var beat=sin(t*6.8+spec[3]*7)
-	var turn=1-absf(sin(phase))
-	var frame=1 if turn>.83 else 0
+	var rig=get_child(i)
 	var depth=.73+.10*sin(phase*3)
-	var forward=Vector2.from_angle(heading)
+	var tint=Color(1.13,1.15,1.11,depth+.2)
+	rig.position=p
+	rig.rotation=heading+(.0 if reduced else .044*beat)
+	rig.modulate=tint
+	rig.call("Animate",size,t*6.8+spec[3]*7,reduced)
+func swim(spec,i:int):
+	var rig=get_child(i)
+	var p:Vector2=rig.position
+	var size:float=spec[2]*1.25
+	var startle=1-smoothstep(25,112,pos.distance_to(p))
+	var forward=Vector2.from_angle(rig.rotation)
 	halo(p,Vector2(1.7,.98)*size,BLUE,.22)
 	if not reduced:
 		for j in 3:
 			var age=fposmod(t*1.4+j*.333+spec[3],1.)
 			var trail=p-forward*(.4+age*.9)*size
 			arc(trail,size*(.09+.3*age),(.35+.15*startle)*(1-age),BLUE)
-	var tint=Color(1.13,1.15,1.11,depth+.2)
-	var z=Vector2(size,size*.47) if frame==0 else Vector2(size*.83,size*.66)
-	sprite(FAUNA,NEWT[frame],p,z,heading+.085*beat,tint)
 	halo(p+forward*(size*.31),Vector2(size*.62,size*.5),AMBER,.27)
-func moth(i:int):
+func pose_moth(i:int):
 	var ratio=progress[1]
 	var centre:Vector2
 	if i<4:
@@ -210,14 +218,20 @@ func moth(i:int):
 	var p=centre+Vector2(44*cos(t*(.88+.06*i)+i*4.3),22*sin(t*1.7+i*2.75)-28+sin(5.2*t+i)*3)
 	var near=1-smoothstep(30,115,pos.distance_to(p))
 	p+=(p-pos).normalized()*near*32
-	var wings=sin(t*(13+i*.55)+i*1.9)
-	var index=0 if wings>-.15 else 1
-	var r=(1.0 if i%2==0 else .7)*(1.36 if i==1 else 1.0)
-	var scale_m=Vector2(32.+wings*7.,26.) if index==0 else Vector2(20.+wings*5.,28.)
-	var angle=.4*cos(t*2.6+i)+.22*sin(t*1.4)
+	var rig=get_child(i)
+	var r=moth_scale(i)
+	rig.position=p
+	var vx=-44*(.88+.06*i)*sin(t*(.88+.06*i)+i*4.3)
+	rig.rotation=.014*vx+.12*sin(t*1.4+i)
+	rig.call("Animate",36.*r,t*(13+i*.55)+i*1.9,reduced)
+func moth_scale(i:int)->float:
+	return (1.0 if i%2==0 else .7)*(1.36 if i==1 else 1.0)
+func moth(i:int):
+	var p:Vector2=get_child(i).position
+	var wings=0.0 if reduced else sin(t*(13+i*.55)+i*1.9)
+	var r=moth_scale(i)
 	halo(p,Vector2(68,64)*r,AMBER,.27+.1*wings)
 	if not reduced:
 		for j in 4:
 			var q=fposmod(.7*t+i*.7+j*.25,1)
 			draw_circle(p+Vector2(9*cos(j*2.7),19+15*q),1.4*(1-q),Color(1,.81,.39,1.-q))
-	sprite(FAUNA,MOTH[index],p,scale_m*r,angle)

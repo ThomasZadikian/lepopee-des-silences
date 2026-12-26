@@ -8,7 +8,9 @@ internal sealed class NoOoluthHerd
     sealed class Animal
     {
         internal Vector2 Foot,Velocity;
-        internal float Facing,Distance,Rest,Turn;
+        internal float Distance,Rest,Turn;
+        internal int Heading;
+        internal NoOoluthStride? Stride;
         internal bool Valid,Moving;
     }
     readonly Animal[] members;
@@ -103,7 +105,8 @@ internal sealed class NoOoluthHerd
                 }
                 a.Valid=support(a.Foot);
                 a.Velocity=Vector2.Zero;
-                a.Facing=OnTrail(phase+.008f).X<OnTrail(phase-.008f).X?-1:1;
+                a.Heading=Compass(OnTrail(phase+.008f)-OnTrail(phase-.008f));
+                if(!swift)(a.Stride??=new()).Reset(a.Foot,i);
                 a.Rest=0;a.Turn=0;a.Moving=false;
             }
             if(!a.Valid||dt<=0)continue;
@@ -161,21 +164,28 @@ internal sealed class NoOoluthHerd
             a.Foot+=step;
             if(step.Length()<dt*2)a.Rest+=dt;
             else {a.Distance+=step.Length();a.Rest=0;}
-            // Hysteresis keeps a near-vertical heading from mirroring every frame.
-            a.Turn=a.Velocity.X*a.Facing<-3?a.Turn+dt:0;
-            if(a.Turn>.13f){a.Facing=-a.Facing;a.Turn=0;}
+            // Keep the last bearing at a halt. A dead band protects the
+            // boundaries between neighbouring authored angles on curving paths.
+            var heading=a.Velocity*new Vector2(1,1.14f);
+            int candidate=Compass(heading);
+            bool turning=heading.Length()>3&&Mathf.Abs(Mathf.AngleDifference(a.Heading*PiOver4,heading.Angle()))>PiOver4*.63f;
+            a.Turn=turning?a.Turn+dt:0;
+            if(a.Turn>=(swift?.055f:.095f)){a.Heading=candidate;a.Turn=0;}
+            a.Stride?.Advance(a.Foot,a.Velocity,Width(i),a.Rest,dt);
         }
     }
+    const float PiOver4=Mathf.Pi*.25f;
+    static int Compass(Vector2 dir)=>Mathf.PosMod(Mathf.RoundToInt(dir.Angle()/PiOver4),8);
+    float Width(int i)=>h.BodyWidth*(swift?(i%3==0?.76f:1f):(i%3==1?.76f:1.43f))*(1+.04f*Mathf.Sin(7.31f*i));
     internal Sample Pose(int i,float alpha,bool reduced)
     {
         var a=members[i];
-        float width=h.BodyWidth*(swift?(i%3==0?.76f:1f):(i%3==1?.76f:1.43f));
-        width*=1+.04f*Mathf.Sin(7.31f*i);
+        float width=Width(i);
         bool moving=a.Velocity.Length()>2&&a.Rest==0;
         bool flight=swift&&alarm>0&&a.Velocity.Length()>80;
         bool sentinel=swift&&i%4==0;
         string action=reduced?"idle":moving?(flight?"flight":"travel"):a.Rest>.52f&&!sentinel?"special":"idle";
         float animation=action=="special"?a.Rest-.52f+i*.29f:a.Distance/(width*(swift?.89f:.19f))+i*.231f;
-        return new(a.Foot,new Vector2(a.Facing,0),width,a.Valid?alpha:0,0,i,action,animation);
+        return new(a.Foot,Vector2.FromAngle(a.Heading*PiOver4),width,a.Valid?alpha:0,a.Heading,i,action,animation,a.Stride);
     }
 }

@@ -79,13 +79,14 @@ internal static class NoOoluthEcology
         }
     }
 
-    internal readonly record struct Sample(Vector2 Position,Vector2 Direction,float Width,float Alpha,int Frame,float Phase,string Action,float AnimationTime);
+    internal readonly record struct Sample(Vector2 Position,Vector2 Direction,float Width,float Alpha,int Frame,float Phase,string Action,float AnimationTime,NoOoluthStride? Stride=null);
     // Logical group clock outlives streamed chunks and weather rebuilds.
     // Neighbouring groups need no per-member physics outside the camera.
     internal sealed class Simulation(Catalog catalog)
     {
         internal Catalog Catalog=>catalog;
         double time;
+        internal float Seconds=>(float)(time%100000);
         readonly Dictionary<string,NoOoluthHerd> herds=[];
         NoOoluthWeather.Climate? announced;
         float anticipation;
@@ -120,8 +121,14 @@ internal static class NoOoluthEcology
             }
             float index=u*h.Waypoints.Length;int i=Mathf.FloorToInt(index)%h.Waypoints.Length;
             Vector2 a0=h.Waypoints[i],b=h.Waypoints[(i+1)%h.Waypoints.Length];
+            float blend=index-i;
             direction=b-a0;
-            return a0.Lerp(b,index-Mathf.Floor(index));
+            if(h.Species.Motion=="terrestrial"||h.Waypoints.Length<4)return a0.Lerp(b,blend);
+            var prior=h.Waypoints[(i+h.Waypoints.Length-1)%h.Waypoints.Length];
+            var next=h.Waypoints[(i+2)%h.Waypoints.Length];
+            var p=a0.CubicInterpolate(b,prior,next,blend);
+            direction=a0.CubicInterpolate(b,prior,next,blend+.012f)-p;
+            return p;
         }
         internal Sample Sample(Habitat h,int member,Vector2 relativeViewer,bool near,bool reduced=false,Func<Vector2,bool>? support=null)
         {
@@ -132,7 +139,7 @@ internal static class NoOoluthEcology
                 herd.Update(time,relativeViewer,near,reduced,announced.HasValue?anticipation:0,support??(_=>true));
                 return herd.Pose(member,presence[h.Id],reduced);
             }
-            float t=reduced?0:(float)(time%100000);
+            float t=reduced?0:Seconds;
             bool land=h.Species.Motion=="terrestrial";
             float leader=t/h.Period+Seed(h.Id);
             float u=leader+member/(float)h.Count;
@@ -140,6 +147,11 @@ internal static class NoOoluthEcology
             float walk=h.Species.Id switch{"cuirasses-tuf"=>.48f,"longues-aigrettes"=>.65f,_=>.84f};
             if(land)u=Mathf.Floor(u)+Mathf.Min(1,rhythm/walk);
             var p=Track(h,u,out var v);var basePoint=p;
+            if(!reduced&&h.Species.Render=="moth")
+            {
+                float beat=t*(1.71f+.07f*member)+member*2.7f;
+                p+=new Vector2(17*Mathf.Sin(beat)+6*Mathf.Cos(beat*2.2f),11*Mathf.Cos(beat*.83f));
+            }
             float startled=0;
             if(near&&!reduced)
             {
@@ -149,7 +161,7 @@ internal static class NoOoluthEcology
                 Vector2 local=p-h.Center+push;
                 float norm=(local/h.Radius).Length();
                 if(norm>.98f)local*=.98f/norm;
-                p=h.Center+local;v+=push;
+                p=h.Center+local;if(land)v+=push;
                 if(h.Refuge is {} refuge&&announced is NoOoluthWeather.Climate.Storm or NoOoluthWeather.Climate.Frost or NoOoluthWeather.Climate.Drought)
                     p=p.Lerp(refuge,anticipation*.65f);
             }
@@ -161,7 +173,7 @@ internal static class NoOoluthEcology
             float width=h.BodyWidth*(member%3==0?.74f:1f);
 
             float a=u*Mathf.Tau;
-            int frame=reduced?0:Mathf.FloorToInt(t*(h.Species.Render=="moth"?5:2)+member*.6f);
+            int frame=0;
             return new(p,v.Normalized(),width,presence[h.Id],frame,a,action,t+member*.37f);
         }
     }
@@ -173,8 +185,8 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
 {
     internal const string AtlasPath="res://assets/noooluth-bassin/faune.webp";
     const int Budget=48;
-    static readonly Rect2[] Moth=[new(36,101,636,484),new(790,51,305,543)];
-    static readonly Rect2[] Newt=[new(25,815,582,278),new(673,725,502,397)];
+    readonly Dictionary<(string,int),NoOoluthOreane> giants=[];
+    readonly Dictionary<(string,int),NoOoluthFlutter> small=[];
     readonly Dictionary<(string,int),(Sprite2D Sprite,AtlasTexture Cell,Sprite2D Glow)> nodes=[];
     readonly Dictionary<string,Texture2D> sheets=[];
     readonly CanvasItemMaterial glowMaterial=new(){LightMode=CanvasItemMaterial.LightModeEnum.Unshaded,BlendMode=CanvasItemMaterial.BlendModeEnum.Add};
@@ -226,13 +238,17 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
                 if(!visible.Grow(Mathf.Max(100,a.Width*.55f)).HasPoint(at))continue;
                 var key=(h.Id,i);keep.Add(key);
                 var atlas=simulation.Catalog.Atlases.GetValueOrDefault(h.Species.Id);
-                var texturePath=atlas?.Texture??AtlasPath;usedTextures.Add(texturePath);
+                var texturePath=atlas?.Texture??AtlasPath;
+                Texture2D Sheet(string path)
+                {
+                    usedTextures.Add(path);
+                    if(!sheets.TryGetValue(path,out var value))
+                        sheets[path]=value=GD.Load<Texture2D>(path)??throw new InvalidDataException("Atlas de faune absent "+path);
+                    return value;
+                }
+                var sheet=Sheet(texturePath);
                 if(!nodes.TryGetValue(key,out var node))
                 {
-                    if(!sheets.TryGetValue(texturePath,out var sheet))
-                    {
-                        sheet=GD.Load<Texture2D>(texturePath)??throw new InvalidDataException("Atlas de faune absent : "+texturePath);sheets.Add(texturePath,sheet);
-                    }
                     var cell=new AtlasTexture{Atlas=sheet,FilterClip=true};
                     var sprite=new Sprite2D{Name=$"Habitat_{h.Id}_{i}",Texture=cell,Centered=false,
                         ZAsRelative=false,TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
@@ -241,31 +257,53 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
                         Material=h.Species.Render is "moth" or "newt"||h.Species.Id=="meduses-aeriennes"?glowMaterial:shadowMaterial};
                     parent.AddChild(glow);node=(sprite,cell,glow);nodes.Add(key,node);
                 }
-                int frame=0;float flyLift=0;
-                if(atlas!=null)
+                float t=reduced?0:simulation.Seconds;
+                if(a.Stride!=null)
                 {
-                    string action=near||land?a.Action:"idle";var sequence=atlas.Clips.GetValueOrDefault(action)??atlas.Clips["travel"];
-                    bool herd=h.Species.Id is "oreanes" or "veloceres";
+                    var views=Sheet(NoOoluthOreane.Views);
+                    if(!giants.TryGetValue(key,out var rig))
+                    {
+                        node.Sprite.Texture=null;
+                        giants[key]=rig=new(node.Sprite,sheet,views);
+                    }
+                    node.Sprite.Position=at;
+                    rig.Pose(a);
+                }
+                else if(h.Species.Id=="veloceres"&&a.Frame is not (0 or 4))
+                {
+                    NoOoluthVelocere.Pose(a,node.Cell,node.Sprite,Sheet(NoOoluthVelocere.Views),t,reduced);
+                    node.Sprite.Position=at;
+                }
+                else if(atlas!=null)
+                {
+                    if(node.Cell.Atlas!=sheet)node.Cell.Atlas=sheet;
+                    float flyLift=0;
+                    string action=a.Action;var sequence=atlas.Clips.GetValueOrDefault(action)??atlas.Clips["travel"];
+                    bool herd=h.Species.Id=="veloceres";
                     float cadence=herd&&action is "travel" or "flight"?sequence.Frames.Length:sequence.Fps;
                     int index=reduced?0:Mathf.PosMod(Mathf.FloorToInt(a.AnimationTime*cadence),sequence.Frames.Length);
                     var draw=sequence.Frames[index];node.Cell.Region=draw.Rect;
-                    bool flip=atlas.FacesLeft?a.Direction.X>0:a.Direction.X<0;
+                    bool flip=Mathf.Abs(a.Direction.X)<.075f?node.Sprite.FlipH:atlas.FacesLeft?a.Direction.X>0:a.Direction.X<0;
                     node.Sprite.FlipH=flip;node.Sprite.Offset=new Vector2(-(flip?draw.Rect.Size.X-draw.Pivot.X:draw.Pivot.X),-draw.Pivot.Y);
                     node.Sprite.Scale=Vector2.One*(a.Width/atlas.ReferenceWidth);
                     if(!land&&!swim)flyLift=(h.Species.Id=="ecorchebrumes"?220:65)+(reduced?0:16*Mathf.Sin(a.Phase*2));
                     node.Sprite.Position=at-new Vector2(0,flyLift);
-                    node.Sprite.Rotation=0;
+                    node.Sprite.Rotation=land||reduced?0:Mathf.Clamp(a.Direction.Y,-1,1)*(flip?-.24f:.24f);
+                    if(!land&&!reduced)node.Sprite.Position+=Vector2.Up*(a.Width*.032f*Mathf.Sin(t*2.8f+i*2.35f));
                 }
                 else
                 {
-                    frame=near?Mathf.PosMod(a.Frame,2):0;
-                    node.Cell.Region=(swim?Newt:Moth)[frame];
-                    var dimensions=swim?new Vector2(a.Width,a.Width*(frame==0?.48f:.72f)):
-                        new Vector2(a.Width*(frame==0?1:.57f),a.Width*.8f);
-                    node.Sprite.Scale=dimensions/node.Cell.Region.Size;
-                    node.Sprite.Offset=-node.Cell.Region.Size*.5f;
-                    node.Sprite.Position=at-new Vector2(0,swim?0:34+(reduced?0:7*Mathf.Sin(a.Phase*3)));
-                    node.Sprite.Rotation=swim?a.Direction.Angle():.14f*a.Direction.X;
+                    if(!small.TryGetValue(key,out var rig))
+                    {
+                        node.Sprite.Texture=null;
+                        small[key]=rig=new();
+                        node.Sprite.AddChild(rig);rig.Setup(sheet,swim);
+                    }
+                    float beat=t*(swim?6.7f+i*.21f:15.3f+i*.77f)+i*2.17f;
+                    rig.Animate(a.Width,beat,reduced);
+                    float hover=reduced?0:8*Mathf.Sin(t*2.39f+i*1.7f)+1.4f*Mathf.Sin(beat);
+                    node.Sprite.Position=at-Vector2.Down*(swim?0:34+hover);
+                    node.Sprite.Rotation=swim?a.Direction.Angle():.44f*a.Direction.X+(reduced?0:.18f*Mathf.Sin(t*2+i));
                 }
                 node.Sprite.ZIndex=swim?-3500:NoOoluthScenery.ActorDepth(new(at,h.Height))+1;
                 Color tint=lighting?.Invoke(at)??Colors.White;
@@ -288,7 +326,7 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
         }
         foreach(var key in nodes.Keys.Where(k=>!keep.Contains(k)).ToArray())
         {
-            var entry=nodes[key];parent.RemoveChild(entry.Sprite);entry.Sprite.QueueFree();parent.RemoveChild(entry.Glow);entry.Glow.QueueFree();nodes.Remove(key);
+            var entry=nodes[key];parent.RemoveChild(entry.Sprite);entry.Sprite.QueueFree();parent.RemoveChild(entry.Glow);entry.Glow.QueueFree();nodes.Remove(key);giants.Remove(key);small.Remove(key);
         }
         foreach(var path in sheets.Keys.Where(k=>!usedTextures.Contains(k)).ToArray())sheets.Remove(path);
     }

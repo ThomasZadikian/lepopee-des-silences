@@ -5,6 +5,7 @@ internal static class NoOoluthEcologyProof
     static void Require(bool good,string message){if(!good)throw new InvalidOperationException(message);}
     internal static void VerifyAll(NoOoluthRegionalClimate registry)
     {
+        NoOoluthMotionProof.Verify();
         var catalog=NoOoluthEcology.Catalog.Load();
         Require(catalog.Atlases.Count==13&&catalog.Habitats.Select(h=>h.Species.Id).Distinct().Count()==15,"Chaque espèce doit disposer d'un habitat et d'un atlas.");
         foreach(var atlas in catalog.Atlases.Values)

@@ -467,7 +467,7 @@ internal sealed class NoOoluthScenery
         internal readonly List<(Sprite2D Sprite,Rect2 Bounds)> Screens=[];
         internal readonly List<(Polygon2D Face,Vector2[] Poly,Rect2 Bounds)> Covers=[];
         internal Sprite2D? Animal;
-        internal AtlasTexture? AnimalCell;
+        internal NoOoluthFlutter? Wings;
         internal Vector2 AnimalAnchor;
         internal float Seed;
         internal Chunk(NoOoluthTerrain.Sector sector,Texture2D plate){Sector=sector;Illumination=sector.Decorative?null:new PicturalCharacterLight(plate);}
@@ -717,11 +717,11 @@ internal sealed class NoOoluthScenery
                 weather.State is (NoOoluthWeather.Climate.Calm or NoOoluthWeather.Climate.Transition) && !Ecology.Catalog.Habitats.Any(h=>h.Sector==s.Id))
             {
                 int row=s.RegionId=="marsh"?0:s.RegionId=="red"?3:0;
-                var cell=new AtlasTexture{Atlas=sheet,Region=new Rect2(0,row*128,128,128),FilterClip=true};
+                var wings=new NoOoluthFlutter();
                 var anchor=Anchor();
-                var animal=new Sprite2D{Name="Papillon",Texture=cell,Scale=Vector2.One*.28f,Position=anchor,Visible=false,
+                var animal=new Sprite2D{Name="Papillon",Position=anchor,Visible=false,
                     ZIndex=Depth(anchor.Y+s.Origin.Y,NoOoluthTerrain.Ground)+3,TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
-                Node(chunk,15).AddChild(animal);chunk.Animal=animal;chunk.AnimalCell=cell;chunk.AnimalAnchor=anchor;
+                Node(chunk,15).AddChild(animal);chunk.Animal=animal;animal.AddChild(wings);wings.Setup(sheet,false,row);chunk.Wings=wings;chunk.AnimalAnchor=anchor;
             }
         }
         if(s.Id=="basin"&&weather.State==NoOoluthWeather.Climate.Darkness)
@@ -732,6 +732,15 @@ internal sealed class NoOoluthScenery
                 var node=new Node2D{Name=$"BassinHabitat_{role}_{gate}",Scale=s.Size/new Vector2(1672,941)};
                 node.SetScript(script);node.Set("role",role);node.Set("gate_index",gate);
                 node.ZIndex=gate>=0?Depth(s.Origin.Y+new[]{456f,674f,289f,380f}[gate]*s.Size.Y/941,NoOoluthTerrain.Ground):role==3?-3500:role==12?2998:2999;
+                if(role is 3 or 12)
+                {
+                    var fauna=LoadTexture(NoOoluthEcologyView.AtlasPath);
+                    for(int i=0;i<7;i++)
+                    {
+                        var rig=new NoOoluthFlutter();
+                        node.AddChild(rig);rig.Setup(fauna,role==3);
+                    }
+                }
                 Node(chunk,calque).AddChild(node);chunk.BasinHabitat.Add(node);
             }
         }
@@ -834,14 +843,17 @@ internal sealed class NoOoluthScenery
                 mote.Position=anchor+new Vector2(8*Mathf.Sin(clock*.38f+phase),6*Mathf.Cos(clock*.31f+phase)-16);
                 mote.Modulate=WeatherFor(c.Sector).MoteTint(new Color(.94f,.84f,.52f,.18f+.13f*Mathf.Sin(clock*.9f+phase)),c.Sector.RegionId);
             }
-            if(c.Animal is not {} a||c.AnimalCell is not {} atlas)continue;
+            if(c.Animal is not {} a||c.Wings is not {} wings)continue;
             float t=Mathf.PosMod(clock+c.Seed,22f)/22f;
             Vector2 ground=c.AnimalAnchor+new Vector2(Mathf.Sin(t*Mathf.Tau)*58,Mathf.Cos(t*Mathf.Tau)*25);
             a.Visible=ambient&&animalBudget>0&&t<.42f&&visible.HasPoint(c.Sector.Origin+ground);
             if(!a.Visible)continue;
             animalBudget--;a.Position=ground+new Vector2(0,-29-Mathf.Sin(clock*2.8f)*7);
             a.ZIndex=Depth(c.Sector.Origin.Y+ground.Y,NoOoluthTerrain.Ground)+3;
-            atlas.Region=new Rect2(Mathf.PosMod(Mathf.FloorToInt(clock*7),4)*128,atlas.Region.Position.Y,128,128);
+            float beat=clock*(15+.31f*c.Seed)+c.Seed;
+            wings.Animate(36,beat,reduced);
+            a.Position+=new Vector2(12*Mathf.Sin(clock*1.8f+c.Seed),2*Mathf.Sin(beat));
+            a.Rotation=.39f*Mathf.Cos(t*Mathf.Tau)+.14f*Mathf.Sin(clock*2+c.Seed);
             a.Modulate=WeatherFor(c.Sector).Tint(new Color(1,1,1,Mathf.SmoothStep(0,.055f,t)*(1-Mathf.SmoothStep(.35f,.42f,t))),c.Sector.RegionId);
         }
     }
