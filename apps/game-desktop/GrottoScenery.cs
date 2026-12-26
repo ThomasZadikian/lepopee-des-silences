@@ -23,6 +23,7 @@ internal sealed class GrottoScenery
     readonly Texture2D plate,vegetation,brush;
     readonly bool still;
     readonly Node2D waterPass,sporePass,redSmoke;
+    internal readonly AmbientLife Life;
     readonly Prop anomalousPlant;
     readonly Sprite2D heroShadow;
     readonly PointLight2D lantern;
@@ -231,6 +232,7 @@ internal sealed class GrottoScenery
         heroShadow=new Sprite2D{Name="OmbreContact",Texture=brush,Scale=new(.58f,.21f),
             Modulate=new(.025f,.019f,.04f,.6f),Material=unshaded,ZIndex=-1996};
         Layers["Ombres"].AddChild(heroShadow);
+        Life=new(Layers["Lucioles"],AmbientLife.Room.Grotto,Extent,still);
         if(LayerCount!=Names.Length)throw new InvalidDataException("Les seize calques doivent avoir des éléments réels.");
         Update(Entrance,Entrance,false,0);
     }
@@ -433,6 +435,7 @@ internal sealed class GrottoScenery
     internal void Verify()
     {
         void Require(bool good,string message){if(!good)throw new InvalidOperationException(message);}
+        Life.Verify(AmbientLife.Room.Grotto);
         Require(LayerCount==16&&Names.All(n=>Layers[n].GetChildCount()>0)&&props.Any(p=>p.Drift!=0),"Seize calques effectifs et parallaxe.");
         Require(Water.Length==2&&RuneAnchors.Length==4&&runes.Select(r=>r.Position).Distinct().Count()==4&&DoorClosed&&Door.GetParent()==Layers["Porte"],"Canaux, quatre runes et porte indépendante fermée.");
         Require(RuneAnchors.Max(p=>p.X)-RuneAnchors.Min(p=>p.X)<100&&RuneAnchors.Max(p=>p.Y)-RuneAnchors.Min(p=>p.Y)<6&&

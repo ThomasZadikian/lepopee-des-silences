@@ -18,6 +18,7 @@ internal sealed class FernScenery
     readonly Sprite2D shadow;
     readonly PointLight2D lantern;
     readonly Node2D spores,reflections;
+    internal readonly AmbientLife Life;
     readonly ExplorationPassageMarker marker,exitMarker;
     internal bool ExitConnected {get;set;}
     readonly Vector2[][] banks,obstacles;
@@ -135,6 +136,7 @@ internal sealed class FernScenery
                 spores.DrawCircle(p,1.3f+i%4*.45f,new Color(.43f,.90f,1,a),true,-1,true);
             }
         };
+        Life=new(layers["Particules"],AmbientLife.Room.Fern,Extent,reduced);
         marker=new(layers["Seuils"],"Retour",Arrival,Entrance,Grid,reduced);
         exitMarker=new(layers["Seuils"],"Corridor",NativePrologueTravel.FernCorridorReturn,Exit,Grid,reduced);
         lantern=Light(layers["Lumières"],Entrance,new(1,.72f,.42f),3.8f,.85f);

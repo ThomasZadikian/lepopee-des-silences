@@ -15,6 +15,7 @@ internal sealed class CorridorScenery
     readonly Vector2[] motes;
     readonly Texture2D brush;
     readonly Node2D goldWash,particles;
+    internal readonly AmbientLife Life;
     readonly CanvasModulate ambient;
     readonly PointLight2D lantern;
     readonly Sprite2D shadow;
@@ -92,6 +93,7 @@ internal sealed class CorridorScenery
                 Modulate=new Color(.79f,.91f,1f).Lerp(new Color(1f,.96f,.80f),Illumination(at.X/Extent.X))};
             var pos=at-new Vector2(size.X/2,size.Y);sprite.Position=pos;propLayer.AddChild(sprite);fringe.Add((sprite,pos));
         }
+        AmbientFoliage.Attach(fringe.Select(p=>p.Sprite),reduced,strength:.008f,maximum:4);
         using(var image=Image.CreateEmpty(96,96,false,Image.Format.Rgba8))
         {
             for(int y=0;y<96;y++)for(int x=0;x<96;x++){
@@ -124,6 +126,7 @@ internal sealed class CorridorScenery
                 particles.DrawCircle(pos,1.4f+i%3*.45f,color,true,-1,true);
             }
         };
+        Life=new(particles,AmbientLife.Room.Corridor,Extent,reduced);
         var floorEffects=Layer("SeuilOmbre");
         shadow=new Sprite2D{Texture=brush,Scale=new(.51f,.20f),Modulate=new(.015f,.013f,.029f,.6f),Material=unshaded,ZIndex=-1996};
         floorEffects.AddChild(shadow);

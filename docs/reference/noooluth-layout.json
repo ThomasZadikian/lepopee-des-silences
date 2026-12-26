@@ -1,0 +1,695 @@
+{
+  "tileSize": [
+    2800,
+    1575
+  ],
+  "stride": [
+    2600,
+    1480
+  ],
+  "extent": [
+    18400,
+    10455
+  ],
+  "zones": [
+    {
+      "id": "canopy",
+      "regionId": "canopy",
+      "gx": 1,
+      "gy": 6,
+      "name": "G1 · Belvédère d’arrivée",
+      "atlasUv": [
+        0.154291,
+        0.806465
+      ],
+      "ports": [
+        "W",
+        "N"
+      ]
+    },
+    {
+      "id": "canopy-2",
+      "regionId": "canopy",
+      "gx": 0,
+      "gy": 6,
+      "name": "G2 · Sous-bois",
+      "atlasUv": [
+        0.128291,
+        0.76566
+      ],
+      "ports": [
+        "E",
+        "N"
+      ]
+    },
+    {
+      "id": "canopy-3",
+      "regionId": "canopy",
+      "gx": 0,
+      "gy": 5,
+      "name": "G3 · Clairière",
+      "atlasUv": [
+        0.194004,
+        0.633032
+      ],
+      "ports": [
+        "N",
+        "E",
+        "S"
+      ]
+    },
+    {
+      "id": "canopy-4",
+      "regionId": "canopy",
+      "gx": 1,
+      "gy": 5,
+      "name": "G4 · Lisière",
+      "atlasUv": [
+        0.314034,
+        0.754546
+      ],
+      "ports": [
+        "W",
+        "E",
+        "S"
+      ]
+    },
+    {
+      "id": "marsh",
+      "regionId": "marsh",
+      "gx": 0,
+      "gy": 3,
+      "name": "D1 · Berges",
+      "atlasUv": [
+        0.171,
+        0.538
+      ],
+      "ports": [
+        "N",
+        "S",
+        "E"
+      ]
+    },
+    {
+      "id": "marsh-2",
+      "regionId": "marsh",
+      "gx": 0,
+      "gy": 2,
+      "name": "D2 · Marécage",
+      "atlasUv": [
+        0.171,
+        0.398
+      ],
+      "ports": [
+        "N",
+        "S"
+      ]
+    },
+    {
+      "id": "marsh-3",
+      "regionId": "marsh",
+      "gx": 0,
+      "gy": 1,
+      "name": "D3 · Cascades",
+      "atlasUv": [
+        0.147,
+        0.234
+      ],
+      "ports": [
+        "S",
+        "E"
+      ]
+    },
+    {
+      "id": "crags",
+      "regionId": "crags",
+      "gx": 2,
+      "gy": 1,
+      "name": "A1 · Fossiles",
+      "atlasUv": [
+        0.262,
+        0.232
+      ],
+      "ports": [
+        "W",
+        "N"
+      ]
+    },
+    {
+      "id": "crags-2",
+      "regionId": "crags",
+      "gx": 2,
+      "gy": 0,
+      "name": "A2 · Belvédère",
+      "atlasUv": [
+        0.339,
+        0.112
+      ],
+      "ports": [
+        "S",
+        "E"
+      ]
+    },
+    {
+      "id": "crags-3",
+      "regionId": "crags",
+      "gx": 3,
+      "gy": 0,
+      "name": "A3 · Haut plateau",
+      "atlasUv": [
+        0.472,
+        0.142
+      ],
+      "ports": [
+        "W",
+        "E"
+      ]
+    },
+    {
+      "id": "red",
+      "regionId": "red",
+      "gx": 5,
+      "gy": 0,
+      "name": "F1 · Lisière écarlate",
+      "atlasUv": [
+        0.71,
+        0.205
+      ],
+      "ports": [
+        "W",
+        "S"
+      ]
+    },
+    {
+      "id": "red-2",
+      "regionId": "red",
+      "gx": 5,
+      "gy": 1,
+      "name": "F2 · Membranes",
+      "atlasUv": [
+        0.825,
+        0.32
+      ],
+      "ports": [
+        "N",
+        "S"
+      ]
+    },
+    {
+      "id": "red-3",
+      "regionId": "red",
+      "gx": 5,
+      "gy": 2,
+      "name": "F3 · Sous-bois écarlate",
+      "atlasUv": [
+        0.797558,
+        0.44895
+      ],
+      "ports": [
+        "N",
+        "E",
+        "S"
+      ]
+    },
+    {
+      "id": "red-4",
+      "regionId": "red",
+      "gx": 6,
+      "gy": 2,
+      "name": "F4 · Clairière écarlate",
+      "atlasUv": [
+        0.823558,
+        0.551833
+      ],
+      "ports": [
+        "W",
+        "S"
+      ]
+    },
+    {
+      "id": "roots",
+      "regionId": "roots",
+      "gx": 6,
+      "gy": 4,
+      "name": "I1 · Ravin",
+      "atlasUv": [
+        0.820868,
+        0.681538
+      ],
+      "ports": [
+        "N",
+        "S"
+      ]
+    },
+    {
+      "id": "roots-2",
+      "regionId": "roots",
+      "gx": 6,
+      "gy": 5,
+      "name": "I2 · Arches des racines",
+      "atlasUv": [
+        0.873,
+        0.823
+      ],
+      "ports": [
+        "N",
+        "W"
+      ]
+    },
+    {
+      "id": "roots-3",
+      "regionId": "roots",
+      "gx": 5,
+      "gy": 5,
+      "name": "I3 · Terrasses des racines",
+      "atlasUv": [
+        0.689777,
+        0.804629
+      ],
+      "ports": [
+        "W",
+        "E"
+      ]
+    },
+    {
+      "id": "massif",
+      "regionId": "massif",
+      "gx": 2,
+      "gy": 3,
+      "name": "E1 · Contrefort ouest",
+      "atlasUv": [
+        0.323526,
+        0.545001
+      ],
+      "ports": [
+        "W",
+        "E"
+      ]
+    },
+    {
+      "id": "massif-2",
+      "regionId": "massif",
+      "gx": 3,
+      "gy": 3,
+      "name": "E2 · Pied du massif",
+      "atlasUv": [
+        0.458521,
+        0.615403
+      ],
+      "ports": [
+        "W",
+        "E",
+        "S"
+      ]
+    },
+    {
+      "id": "massif-3",
+      "regionId": "massif",
+      "gx": 4,
+      "gy": 3,
+      "name": "E3 · Contrefort est",
+      "atlasUv": [
+        0.679192,
+        0.547367
+      ],
+      "ports": [
+        "W",
+        "E"
+      ]
+    },
+    {
+      "id": "city",
+      "regionId": "city",
+      "gx": 3,
+      "gy": 5,
+      "name": "H · Capitale",
+      "atlasUv": [
+        0.520757,
+        0.704517
+      ],
+      "ports": [
+        "W",
+        "E",
+        "N",
+        "S"
+      ]
+    },
+    {
+      "id": "t1",
+      "regionId": "canopy",
+      "gx": 0,
+      "gy": 4,
+      "name": "T1 · Canopée vers marais",
+      "atlasUv": [
+        0.203,
+        0.598
+      ],
+      "ports": [
+        "N",
+        "S"
+      ]
+    },
+    {
+      "id": "t2",
+      "regionId": "canopy",
+      "gx": 2,
+      "gy": 5,
+      "name": "T2 · Canopée vers capitale",
+      "atlasUv": [
+        0.428922,
+        0.735989
+      ],
+      "ports": [
+        "W",
+        "E"
+      ]
+    },
+    {
+      "id": "t3",
+      "regionId": "marsh",
+      "gx": 1,
+      "gy": 1,
+      "name": "T3 · Marais vers crêtes",
+      "atlasUv": [
+        0.206,
+        0.236
+      ],
+      "ports": [
+        "W",
+        "E"
+      ]
+    },
+    {
+      "id": "t4",
+      "regionId": "marsh",
+      "gx": 1,
+      "gy": 3,
+      "name": "T4 · Marais vers massif",
+      "atlasUv": [
+        0.251,
+        0.526
+      ],
+      "ports": [
+        "W",
+        "E"
+      ]
+    },
+    {
+      "id": "t5",
+      "regionId": "crags",
+      "gx": 4,
+      "gy": 0,
+      "name": "T5 · Crêtes vers bosquet",
+      "atlasUv": [
+        0.602,
+        0.153
+      ],
+      "ports": [
+        "W",
+        "E"
+      ]
+    },
+    {
+      "id": "t6",
+      "regionId": "red",
+      "gx": 6,
+      "gy": 3,
+      "name": "T6 · Bosquet vers racines",
+      "atlasUv": [
+        0.808561,
+        0.607892
+      ],
+      "ports": [
+        "N",
+        "S"
+      ]
+    },
+    {
+      "id": "t7",
+      "regionId": "massif",
+      "gx": 5,
+      "gy": 3,
+      "name": "T7 · Bosquet vers massif",
+      "atlasUv": [
+        0.751846,
+        0.512307
+      ],
+      "ports": [
+        "N",
+        "W"
+      ]
+    },
+    {
+      "id": "t8",
+      "regionId": "roots",
+      "gx": 4,
+      "gy": 5,
+      "name": "T8 · Racines vers capitale",
+      "atlasUv": [
+        0.612872,
+        0.758825
+      ],
+      "ports": [
+        "W",
+        "E"
+      ]
+    },
+    {
+      "id": "t9",
+      "regionId": "massif",
+      "gx": 3,
+      "gy": 4,
+      "name": "T9 · Massif vers capitale",
+      "atlasUv": [
+        0.493465,
+        0.655853
+      ],
+      "ports": [
+        "N",
+        "S"
+      ]
+    },
+    {
+      "id": "city-annex",
+      "regionId": "city",
+      "gx": 3,
+      "gy": 6,
+      "name": "H2 · Place basse de la capitale",
+      "atlasUv": [
+        0.52884,
+        0.747791
+      ],
+      "ports": [
+        "N"
+      ],
+      "technical": true
+    }
+  ],
+  "links": [
+    [
+      "canopy-2",
+      "E",
+      "canopy",
+      "W"
+    ],
+    [
+      "canopy-3",
+      "E",
+      "canopy-4",
+      "W"
+    ],
+    [
+      "canopy-3",
+      "S",
+      "canopy-2",
+      "N"
+    ],
+    [
+      "canopy-4",
+      "E",
+      "t2",
+      "W"
+    ],
+    [
+      "canopy-4",
+      "S",
+      "canopy",
+      "N"
+    ],
+    [
+      "marsh",
+      "S",
+      "t1",
+      "N"
+    ],
+    [
+      "marsh",
+      "E",
+      "t4",
+      "W"
+    ],
+    [
+      "marsh-2",
+      "S",
+      "marsh",
+      "N"
+    ],
+    [
+      "marsh-3",
+      "S",
+      "marsh-2",
+      "N"
+    ],
+    [
+      "marsh-3",
+      "E",
+      "t3",
+      "W"
+    ],
+    [
+      "crags-2",
+      "S",
+      "crags",
+      "N"
+    ],
+    [
+      "crags-2",
+      "E",
+      "crags-3",
+      "W"
+    ],
+    [
+      "crags-3",
+      "E",
+      "t5",
+      "W"
+    ],
+    [
+      "red",
+      "S",
+      "red-2",
+      "N"
+    ],
+    [
+      "red-2",
+      "S",
+      "red-3",
+      "N"
+    ],
+    [
+      "red-3",
+      "E",
+      "red-4",
+      "W"
+    ],
+    [
+      "red-3",
+      "S",
+      "t7",
+      "N"
+    ],
+    [
+      "red-4",
+      "S",
+      "t6",
+      "N"
+    ],
+    [
+      "roots",
+      "S",
+      "roots-2",
+      "N"
+    ],
+    [
+      "roots-3",
+      "E",
+      "roots-2",
+      "W"
+    ],
+    [
+      "massif",
+      "E",
+      "massif-2",
+      "W"
+    ],
+    [
+      "massif-2",
+      "E",
+      "massif-3",
+      "W"
+    ],
+    [
+      "massif-2",
+      "S",
+      "t9",
+      "N"
+    ],
+    [
+      "massif-3",
+      "E",
+      "t7",
+      "W"
+    ],
+    [
+      "city",
+      "E",
+      "t8",
+      "W"
+    ],
+    [
+      "t1",
+      "S",
+      "canopy-3",
+      "N"
+    ],
+    [
+      "t2",
+      "E",
+      "city",
+      "W"
+    ],
+    [
+      "t3",
+      "E",
+      "crags",
+      "W"
+    ],
+    [
+      "t4",
+      "E",
+      "massif",
+      "W"
+    ],
+    [
+      "t5",
+      "E",
+      "red",
+      "W"
+    ],
+    [
+      "t6",
+      "S",
+      "roots",
+      "N"
+    ],
+    [
+      "t8",
+      "E",
+      "roots-3",
+      "W"
+    ],
+    [
+      "t9",
+      "S",
+      "city",
+      "N"
+    ],
+    [
+      "city",
+      "S",
+      "city-annex",
+      "N"
+    ]
+  ],
+  "namedSectors": 30
+}

@@ -19,6 +19,7 @@ internal static class NativePrologueTravel
         "grotte"=>NativeProfile.GrottoScene,
         "faille"=>NativeProfile.FernScene,
         "corridor"=>NativeProfile.CorridorScene,
+        "noooluth"=>NativeProfile.NoOoluthScene,
         _=>NativeProfile.CampScene
     };
 
@@ -30,12 +31,52 @@ internal static class NativePrologueTravel
             CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:scene=="gallery"?NativePrologueSave.GalleryLayout:scene=="lentilles"?NativePrologueSave.LentillesLayout:scene=="folie"?NativePrologueSave.FolieLayout:scene=="grotte"?NativePrologueSave.GrottoLayout:scene=="faille"?NativePrologueSave.FernLayout:scene=="corridor"?NativePrologueSave.CorridorLayout:0);
     }
 
+    internal static NativePrologueSave.Snapshot DestinationNoOoluth(Vector2 foot,int campArrival)=>new(
+        NativePrologueSave.NoOoluthVersion,"noooluth",NativeProfile.Name,foot.X,foot.Y,false,4,
+        CampArrival:campArrival,Bag:NativeProfile.Inventory.Export(),NoOoluth:NativeProfile.NoOoluth.Export());
+
+    internal static bool CompletedCorridor(NativePrologueSave.Snapshot? checkpoint)=>
+        checkpoint is {Scene:"corridor",Completed:true};
+
+    // The title never guesses an arrival on a map that is not shipped. The
+    // continuous terrain manifest provides the same safe foot as exploration.
+    internal static bool TryNoOoluthArrival(out Vector2 arrival)
+    {
+        arrival=default;
+        if(!ResourceLoader.Exists(NativeProfile.NoOoluthScene,"PackedScene")||!Godot.FileAccess.FileExists("res://assets/noooluth/world.json"))return false;
+        try
+        {
+            var terrain=new NoOoluthRegionalClimate().Load("calm");
+            arrival=terrain.Arrival;
+            return float.IsFinite(arrival.X)&&float.IsFinite(arrival.Y)&&terrain.Can(arrival);
+        }
+        catch(Exception e){GD.PushWarning("Arrivée de No’Ooluth indisponible : "+e.Message);return false;}
+    }
+    internal static bool NoOoluthReady=>TryNoOoluthArrival(out _);
+    internal static bool CanResume(NativePrologueSave.Snapshot? checkpoint)=>NativePrologueSave.Valid(checkpoint)&&
+        (CompletedCorridor(checkpoint)||checkpoint!.Scene=="noooluth"?NoOoluthReady:ResourceLoader.Exists(ScenePath(checkpoint!.Scene),"PackedScene"));
+
+    // Selection only; no file changes. The old completed corridor is still a
+    // valid save. Its Bag is reused exactly, including identity and resources.
+    internal static NativePrologueSave.Snapshot? ContinueCompletedCorridor(NativePrologueSave.Snapshot? checkpoint,Vector2 arrival)
+    {
+        if(!CompletedCorridor(checkpoint)||!NativePrologueSave.Valid(checkpoint)||!float.IsFinite(arrival.X)||!float.IsFinite(arrival.Y))return null;
+        var destination=checkpoint! with{Version=NativePrologueSave.NoOoluthVersion,Scene="noooluth",X=arrival.X,Y=arrival.Y,Follow=false,Completed=false,TempleLayout=0,NoOoluth=new NoOoluthProgress().Export()};
+        return NativePrologueSave.Valid(destination)?destination:null;
+    }
+    internal static NativePrologueSave.Snapshot? PrepareResume(NativePrologueSave.Snapshot? checkpoint)
+    {
+        if(!NativePrologueSave.Valid(checkpoint))return null;
+        if(CompletedCorridor(checkpoint))return TryNoOoluthArrival(out var arrival)?ContinueCompletedCorridor(checkpoint,arrival):null;
+        return CanResume(checkpoint)?checkpoint:null;
+    }
+
     static string? justArrived;
-    static string RoomName(string? scene)=>scene switch
+    internal static string RoomName(string? scene)=>scene switch
     {
         "clearing"=>"La clairière","camp"=>"Camp des fouilles","temple"=>"Vestibule du temple",
         "gallery"=>"Galerie du temple","lentilles"=>"Chambre des lentilles","folie"=>"Chambre de la Folie",
-        "grotte"=>"Cercle des canaux","faille"=>"Faille des fougères","corridor"=>"Corridor des racines",
+        "grotte"=>"Cercle des canaux","faille"=>"Faille des fougères","corridor"=>"Corridor des racines","noooluth"=>"No’Ooluth",
         _=>"Le tome des silences"
     };
 
@@ -124,6 +165,9 @@ internal static class NativePrologueTravel
             foreach(var texture in Inspect(document.RootElement))yield return texture;
         }
         foreach(var key in ExplorationCharsets.HeroKeys)yield return ExplorationCharsets.WalkPath(key);
+        if(!OS.GetCmdlineUserArgs().Contains("--reduced-motion")&&scenePath is NativeProfile.CampScene or NativeProfile.ClearingScene or
+            NativeProfile.GrottoScene or NativeProfile.FernScene or NativeProfile.CorridorScene)
+            yield return "res://assets/ambiance/faune-aquarelle.webp";
         if(scenePath==NativeProfile.GrottoScene)
             foreach(var name in new[]{"architecture","vegetation","vegetation-rouge","porte","salamandre-petite"})
                 yield return "res://assets/temple/grotte/"+name+".webp";
@@ -171,6 +215,25 @@ internal static class NativePrologueTravel
         }
         GD.Print("PROLOGUE_PASSAGE_CACHE_OK : "+owned.Count+" textures préparées.");
         return owned;
+    }
+
+    // A cold resource proof uses the actual threaded passage cache, not a
+    // separate loading mechanism or a profiling claim about the user’s PC.
+    internal static async Task VerifyAmbientPrewarm(SceneTree tree)
+    {
+        const string atlas="res://assets/ambiance/faune-aquarelle.webp";
+        bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+        string[] rooms=[NativeProfile.CampScene,NativeProfile.ClearingScene,NativeProfile.GrottoScene,NativeProfile.FernScene,NativeProfile.CorridorScene];
+        if(rooms.Any(room=>MapTexturePaths(room).Contains(atlas)==reduced)||
+            MapTexturePaths(NativeProfile.FolieScene).Contains(atlas))
+            throw new InvalidOperationException("La préparation de l’atlas doit suivre les cinq cartes vivantes et le mode réduit.");
+        if(!reduced)
+        {
+            var cache=await WarmMapTextures(tree,NativeProfile.FernScene);
+            if(!cache.OfType<Texture2D>().Any(t=>t.ResourcePath==atlas&&t.GetSize()==new Vector2(512,512)))
+                throw new InvalidOperationException("L’atlas de faune n’a pas été préparé par le véritable cache de transition.");
+        }
+        GD.Print("AMBIENT_FAUNA_PREWARM_OK : cinq destinations, cache asynchrone réel, mode réduit.");
     }
 
     internal static async void Arrive(Node scene,string name,bool staged,ExplorationPassageSequence.Walk walk)
@@ -236,8 +299,8 @@ internal static class NativePrologueTravel
         {
             if(!NativePrologueSave.Write(checkpoint,path))throw new InvalidOperationException("Sauvegarde aller-retour refusée.");
             var saved=NativePrologueSave.Read(path);
-            if(saved is null||(saved with{Bag=null})!=(checkpoint with{Bag=null})||
-                !NativePrologueInventory.Equivalent(saved.Bag,checkpoint.Bag))
+            if(saved is null||(saved with{Bag=null,NoOoluth=null})!=(checkpoint with{Bag=null,NoOoluth=null})||
+                !NativePrologueInventory.Equivalent(saved.Bag,checkpoint.Bag)||!NoOoluthProgress.Equivalent(saved.NoOoluth,checkpoint.NoOoluth))
                 throw new InvalidOperationException("Reprise d’une scène précédemment traversée invalide.");
         }
         finally{System.IO.File.Delete(path);}

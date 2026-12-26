@@ -96,11 +96,21 @@ public partial class ClearingIntro
         3=>"Aller voir Basile",_=>NativeProfile.TempleDepthObjective
     };
 
-    void SaveFree()
+    NativePrologueSave.Snapshot FreeCheckpoint()=>NativePrologueTravel.Destination("clearing",heroFoot,returnCampPhase,returnCampArrival);
+    bool TrySaveFree()
     {
-        if(NativePrologueSave.SuppressWrites||beat!=Beat.FreeWalk)return;
-        if(!NativePrologueSave.Write(NativePrologueTravel.Destination("clearing",heroFoot,returnCampPhase,returnCampArrival)))
-            GD.PushWarning("Impossible d’enregistrer la clairière.");
+        if(NativePrologueSave.SuppressWrites)return true;
+        if(beat!=Beat.FreeWalk)return false;
+        bool saved=NativePrologueSave.Write(FreeCheckpoint());
+        if(!saved)GD.PushWarning("Impossible d’enregistrer la clairière.");
+        return saved;
+    }
+    void SaveFree()=>TrySaveFree();
+    void OpenManualSave()
+    {
+        if(beat!=Beat.FreeWalk||freeNotebook?.IsOpen==true||quickClearingArts?.BlocksMovement==true)return;
+        if(freePause?.Visible==true)CloseFreePause();
+        freeRoute.Clear();moving=false;NativeManualSaveOverlay.Open(this,FreeCheckpoint());
     }
 
     void BuildFreeNotebook(CanvasLayer ui)
@@ -121,6 +131,7 @@ public partial class ClearingIntro
         freeNotebookButton.VisibilityChanged+=()=>{freeArtsButton.Visible=freeNotebookButton.Visible;freeMenuButton.Visible=freeNotebookButton.Visible;};
         freePause=new NativeConversationOverlay(mapSize);
         ui.AddChild(freePause);freePause.Hide();
+        freePause.AddChoice("Sauvegarder",OpenManualSave);
         freePause.AddChoice("Retour au menu",ReturnFreeToTitle);
         freePause.AddChoice("Reprendre",CloseFreePause);
         quickClearingArts=new ExplorationArtPalette(this,world,ui,()=>beat==Beat.FreeWalk&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true,
@@ -142,7 +153,8 @@ public partial class ClearingIntro
     }
     void ReturnFreeToTitle()
     {
-        SaveFree();NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
+        if(TrySaveFree()){NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);}
+        else freePause?.Present("Sauvegarde impossible","Réessayez avant de quitter.","",null,true);
     }
 
     // Walkable contact plane painted by the existing foreground path. The rock beds,
@@ -208,7 +220,7 @@ public partial class ClearingIntro
         }
         if(quickClearingArts?.HandleInput(e)==true||freeNotebook?.HandleHotkey(e)==true||freeNotebook?.IsOpen==true)return true;
         if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape}){OpenFreePause();return true;}
-        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.F5}){SaveFree();return true;}
+        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.F5}){OpenManualSave();return true;}
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} click)
         {
             if(new[]{freeNotebookButton,freeArtsButton,freeMenuButton}.Any(b=>b?.GetGlobalRect().HasPoint(click.Position)==true))

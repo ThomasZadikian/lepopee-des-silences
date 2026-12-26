@@ -1,5 +1,30 @@
 # Infinite Way : le prologue passe à l’exécutable Windows
 
+## Acte II · territoire étendu de No’Ooluth
+
+- La forêt est une seule région native : six biomes regroupant 20 lieux, neuf transitions peintes et une capitale creusée dans le pied du massif (deux grandes plaques techniques reliées), soit 30 lieux nommés, 31 plaques jouables, 34 raccords bidirectionnels et 18 reliefs infranchissables. Un unique territoire de 18 400 × 10 455 unités, 16 groupes de rendu et chargement par proximité. Le Palais au sommet reste inaccessible. Les noms des régions sont provisoires.
+- Les 31 peintures distinctes, 202 silhouettes de profondeur, 232 placements autonomes et 28 masques d’eau constituent un rendu aquarelle clair-obscur sans HUD incorporé. Les vues élevées, les chemins bidirectionnels, les rampes, les voies superposées et les trois belvédères sont raccordés dans le même référentiel. Les appuis des chemins sont centrés et peints des deux côtés avant assemblage ; le déplacement automatique respecte une marge aux bordures pour ne pas accrocher les sorties de terrasse.
+- L’atlas peint et la mini-carte partagent l’exploration révélée et les positions, avec étalonnage des repères sans inversion des directions des raccords. Les deux parties de la capitale conservent une seule région de sauvegarde. Les états du futur climat et les événements régionaux sont découplés des images. L’ancienne fin du corridor reste récupérable et l’entrée dans No’Ooluth conserve le sac et les sauvegardes.
+- Forêt climatique définitive : 20 sous-zones naturelles remplacent le terrain de la première bêta, avec 30 variantes structurelles supplémentaires (50 peintures). Six régimes modifient réellement les appuis, les routes et l'accès aux découvertes ; la mini-carte, l’atlas et les sauvegardes partagent cet état. Le corridor et les anciennes sauvegardes conduisent à la nouvelle forêt ; aucune ancienne version jouable. F8 en développement permet de tester les changements sans bloquer le joueur ; la campagne démarre en accalmie, en attendant la définition du cycle astronomique.
+- Ce jalon est consacré au territoire. Pas de population définitive, de combat, de scénario nouveau ou de règles astronomiques. Voir [No’Ooluth](../reference/noooluth.md).
+
+## Tableaux vivants · faune et flore
+
+- Papillons, petits oiseaux en vol, lézard et papillons nocturnes aquarelle : des apparitions indépendantes, espacées, intégrées aux couches et aux lumières des lieux. La clairière, le Camp, les Canaux, la Faille et le corridor utilisent le même petit atlas peint de 16 poses, sans collision ni interaction. Lorsque la salle des Canaux vire au rouge, ses papillons s’effacent.
+- Des fleurs, frondes et lierres indépendants frémissent avec leurs appuis ancrés, sans toucher au sol ou aux décors rigides. Les lierres des salles construites sont plus discrets ; pas de faune dans la chambre de la Folie.
+- Effets désactivés en mouvement réduit ; hors cadre masqués, pool ≤ 3 animaux par carte, atlas préparé pendant les passages déjà chargés progressivement. Aucun changement de progression, de règle de rencontre ou de masque.
+
+## Écran titre et sauvegardes libres
+
+- Nouveau tableau « La porte des silences » validé : portail sur la droite, titre Cormorant, lavis indigo derrière les choix, navigation au clavier et à la souris. Légers effets de flamme, reflet et brume rendus en direct ; pas de vidéo ni de commandes peintes. Noctis Memoria conserve sa boucle discrète.
+- Le scénario conserve « Découvrir le Palais » ; le chargement présente les archives avec nom, lieu, date et durée lorsque connue. L’ouverture du scénario s’accompagne d’un rapprochement vers la porte, avec fondu simple en mouvement réduit.
+- Les sauvegardes manuelles sont libres en exploration sûre, indépendantes du checkpoint automatique. Création d’une nouvelle entrée ou remplacement explicitement confirmé ; l’auto n’écrase jamais les manuelles. Les formats antérieurs natifs sont copiés sans destruction ; validation versionnée, écriture atomique et sauvegarde précédente valide. Pas de sauvegarde pendant les dialogues, cinématiques, combats ou passages.
+
+## Respiration des combats
+
+- Gestes et effets de combat étirés de 28 % sans changer les règles de résolution. Après l’impact, les chiffres et résultats restent lisibles au moins 1,75 s pour une action directe, puis s’effacent pendant 0,30 s ; environ 0,65 s de calme sépare le résultat du prochain tour. Les actions à effets plus longs ne sont jamais tronquées.
+- Le tempo des menus et du ciblage reste inchangé. Le tutoriel de L’analyse explique les règles déjà effectives de défense physique/magique et de Focus : les attaques neutres tiennent compte de la défense applicable et peuvent être critiques. Vérification du contact, du repos et de la reprise du vrai combat tutoriel.
+
 ## Entrées de la Folie et du Cercle des canaux
 
 - Après la première présentation de la Folie, Hizumi avertit le groupe du danger ; le tutoriel des rencontres est validé avant d’armer le compteur de pas.
@@ -15,9 +40,9 @@
 - Le compteur et le bilan des dégâts sont réservés au mode développeur (`InfiniteWay.exe -- --developer`). Les mesures du moteur sont conservées ; le journal reste accessible à tous.
 
 - Le prologue se lance depuis `InfiniteWay.exe`, sans navigateur, serveur web, Docker ni SDK .NET à installer.
-- Le titre, sa façade et la musique *Noctis Memoria* sont repris. **Découvrir Le Palais** permet de poursuivre du Camp au vestibule du Temple. Le mode Infinity Way reste en construction.
+- La nouvelle façade du titre et la musique *Noctis Memoria* accompagnent le menu natif. **Découvrir Le Palais** permet de poursuivre du Camp au vestibule du Temple. Le mode Infinity Way reste en construction.
 - Le Camp et le Temple reprennent les fenêtres de dialogue Nocturne et leurs bulles d’interaction. Le Carnet des explorateurs en double page présente les membres déjà recrutés.
-- La sauvegarde locale reprend le prologue dans la bonne carte, avec le nom du Porteur et l’état du Temple. L’ancienne sauvegarde native du Camp est reprise en lecture sans être écrasée ; les données web restent intactes.
+- L’archive locale reprend le prologue dans la bonne carte avec le nom du Porteur et l’état du Temple. Les sauvegardes natives antérieures sont importées par copie ; les données web restent intactes.
 
 ## Livraison
 

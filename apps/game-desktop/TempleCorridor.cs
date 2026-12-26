@@ -88,6 +88,7 @@ public partial class TempleCorridor : Node2D
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,Party,Save,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");Save();},()=>veil.Active,()=>inventory);hud.AddChild(notebook);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
+        menu.AddChoice("Sauvegarder",OpenManualSave);
         menu.AddChoice("Reprendre",()=>menu.Hide());
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
         var tintLayer=new CanvasLayer{Layer=1};AddChild(tintLayer);
@@ -99,6 +100,11 @@ public partial class TempleCorridor : Node2D
         veilGround=new Sprite2D{Texture=ImageTexture.CreateFromImage(white),Centered=false,Scale=ExplorationVeil.GroundRadius*1.12f,ZIndex=-1993,Visible=false,Material=veilGroundMaterial};world.AddChild(veilGround);
         arts=new ExplorationArtPalette(this,world,hud,()=>CanExplore,Party,veil,Save,path.Clear,scenery.Can,-1992,1,reduced,()=>inventory);
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
+    }
+    void OpenManualSave()
+    {
+        if(!connected||transitioning||notebook.IsOpen||arts.BlocksMovement)return;
+        menu.Hide();path.Clear();NativeManualSaveOverlay.Open(this,NativePrologueTravel.Destination("corridor",foot,4,campArrival));
     }
     void OpenMenu()
     {
@@ -148,7 +154,7 @@ public partial class TempleCorridor : Node2D
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
             if(k.Keycode==Key.Escape){OpenMenu();return;}
-            if(k.Keycode==Key.F5){Save();return;}
+            if(k.Keycode==Key.F5){OpenManualSave();return;}
             if(k.Keycode==Key.E&&foot.DistanceTo(scenery.Exit)<68)
             {if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))BeginConclusion();else Go(scenery.Exit);return;}
             if(k.Keycode==Key.E&&foot.DistanceTo(scenery.Entrance)<68)
@@ -210,6 +216,7 @@ public partial class TempleCorridor : Node2D
         ExplorationCharsets.Place(hero,foot,Cell,row,ExplorationCharsets.Frame(distance,moved>.01f),flip);
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
         scenery.Update(foot,focus,flip,dt);
+        scenery.Life.Update(dt,foot,CanExplore);
         hero.Modulate=new Color(.95f,.98f,1f).Lerp(new Color(.83f,.83f,.80f),scenery.LightLevel);
         bool show=CanExplore&&veil.Active&&!arts.IsOpen;veilTint.Visible=veilGround.Visible=show;
         if(show)
@@ -226,6 +233,7 @@ public partial class TempleCorridor : Node2D
     void Verify()
     {
         void Require(bool good,string message){if(!good)throw new InvalidOperationException(message);}
+        scenery.Life.Verify(AmbientLife.Room.Corridor);
         Require(scenery.LayerCount==16&&scenery.Can(scenery.Arrival)&&scenery.Can(scenery.Exit)&&!scenery.Can(new Vector2(1300,300)),"Calques, seuils et parois du corridor.");
         verifyingWalk=true;float first=scenery.LightLevel,firstX=world.Position.X,last=first;
         var bag=inventory.Export();int steps=0;

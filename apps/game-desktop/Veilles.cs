@@ -41,6 +41,21 @@ internal static class Veilles
         node.DrawColoredPolygon([mid+Vector2.Up*5,mid+Vector2.Right*8,mid+Vector2.Down*5,mid+Vector2.Left*8],gold);
     }
 
+    // Tall menus keep the original ink wash but render the two bristle
+    // borders at their native height. Stretching the gold stamp to panel
+    // height would bleed thickly into the header and footer text.
+    internal static void ArchivePanel(CanvasItem node,Rect2 r,Color ink,Color gold)
+    {
+        float bleed=Math.Min(32,r.Size.X*.052f);
+        var paper=r.GrowIndividual(bleed,4,bleed,4);
+        node.DrawTextureRect(Wash,paper,false,ink);
+        const float band=24;
+        node.DrawTextureRectRegion(Leaf,new Rect2(paper.Position,new Vector2(paper.Size.X,band)),new Rect2(0,0,512,band),gold);
+        node.DrawTextureRectRegion(Leaf,new Rect2(new Vector2(paper.Position.X,paper.End.Y-band),new Vector2(paper.Size.X,band)),new Rect2(0,96-band,512,band),gold);
+        var mid=new Vector2(r.GetCenter().X,paper.Position.Y+7);
+        node.DrawColoredPolygon([mid+Vector2.Up*3,mid+Vector2.Right*5,mid+Vector2.Down*3,mid+Vector2.Left*5],gold);
+    }
+
     // Shade the visible silhouette only. Sample one source texel toward the sun.
     static readonly Shader Sun=new Shader { Code="""
         shader_type canvas_item;

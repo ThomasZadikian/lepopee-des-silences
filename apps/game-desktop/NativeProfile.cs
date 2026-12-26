@@ -12,12 +12,14 @@ internal static class NativeProfile
     internal const string ConclusionScene="res://PrologueConclusion.tscn";
     internal const string GrottoScene="res://TempleGrotto.tscn";
     internal const string LentillesScene="res://TempleLentilles.tscn";
+    internal const string NoOoluthScene="res://NoOoluth.tscn";
     internal static string Name { get; set; } = "";
     internal static bool ResumeCamp { get; set; }
     internal static bool NewPrologue { get; set; }
     internal static bool ArrivingFromClearing { get; set; }
     internal static NativePrologueSave.Snapshot? Resume { get; set; }
     internal static NativePrologueInventory Inventory { get; set; } = new();
+    internal static NoOoluthProgress NoOoluth { get; set; } = new();
 
     // Unlocked by the authored lesson in the chamber of lenses.
     internal static bool ArtsIntroduced => Inventory.ArtsIntroduced;

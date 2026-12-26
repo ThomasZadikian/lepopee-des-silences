@@ -48,7 +48,7 @@ public partial class SideBattle
         else
         {
             var desired=phase=="action"?
-                BattleCamera.Action(cameraShot,Canvas,cameraBounds,cameraSource,cameraTarget,elapsed,contactAt,motionDuration,duration,visualClock,false):
+                BattleCamera.Action(cameraShot,Canvas,cameraBounds,cameraSource,cameraTarget,elapsed,contactAt,motionDuration,feedbackUntil,visualClock,false):
                 BattleCamera.Waiting(Canvas,visualClock,false);
             if(depthTour&&phase=="ready")
             {

@@ -133,6 +133,7 @@ public partial class TempleGrotto : Node2D
         notebook=new ExplorerNotebook(notebookButton,Party,SaveGrotto,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");SaveGrotto();},()=>veil.Active,()=>inventory);
         hud.AddChild(notebook);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
+        menu.AddChoice("Sauvegarder",OpenManualSave);
         menu.AddChoice("Reprendre",()=>menu.Hide());
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
         doorNotice=NativeUi.ExplorationButton("Porte fermée",new Rect2(Vector2.Zero,new Vector2(188,41)),font:18);
@@ -151,6 +152,11 @@ public partial class TempleGrotto : Node2D
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
     }
 
+    void OpenManualSave()
+    {
+        if(!connected||arriving||arrivalDialogue.Active||transitioning||StoryBusy||inventory.Grotto.Pending||inventory.Grotto.AftermathPending||notebook.IsOpen||arts.BlocksMovement)return;
+        menu.Hide();path.Clear();pendingTarget=null;NativeManualSaveOverlay.Open(this,NativePrologueTravel.Destination("grotte",foot,4,campArrival));
+    }
     void OpenMenu()
     {
         if(!CanExplore)return;
@@ -244,7 +250,7 @@ public partial class TempleGrotto : Node2D
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
             if(k.Keycode==Key.Escape){OpenMenu();return;}
-            if(k.Keycode==Key.F5){SaveGrotto();return;}
+            if(k.Keycode==Key.F5){OpenManualSave();return;}
             if(k.Keycode==Key.E&&connected&&inventory.Grotto.DoorUnlocked&&foot.DistanceTo(scenery.DoorApproach)<76){if(ExplorationPassageSequence.InReach(foot,scenery.DoorApproach,scenery.Grid))EnterFern();else Go(scenery.DoorApproach);return;}
             if(k.Keycode==Key.E&&TryStoryNear())return;
         }
@@ -322,6 +328,7 @@ public partial class TempleGrotto : Node2D
         ExplorationCharsets.Place(hero,foot,Cell,row,ExplorationCharsets.Frame(distance,moved>.01f),flip);
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
         scenery.Update(foot,focus,flip,dt);
+        scenery.Life.Update(dt,foot,CanExplore&&scenery.RedMix<.01f&&!scenery.PlantEmerged);
         doorNotice.Visible=CanExplore&&foot.DistanceTo(scenery.DoorApproach)<76;
         doorNotice.Text=inventory.Grotto.DoorUnlocked?"Passage ouvert":"Porte fermée";
         if(doorNotice.Visible)doorNotice.Position=world.Transform*scenery.DoorApproach-new Vector2(94,142);

@@ -64,6 +64,10 @@ internal sealed class TempleAtriumScenery
             world.AddChild(sprite);_layers[group].Add(sprite);
             Pieces.Add(new(id,group,sprite,foot,size,radius,drift));
         }
+        // The small ivy cutouts are separate wall-hung leaves; don't sway
+        // roots, architecture, ceramics, or any collision footprint.
+        AmbientFoliage.Attach(Pieces.Where(p=>p.Group=="vegetation"&&p.Radius==Vector2.Zero&&p.Id.StartsWith("lierre",StringComparison.Ordinal)).Select(p=>p.Sprite),
+            still,rootTop:true,strength:.005f,maximum:4);
         _walkable=data.GetProperty("walkable").EnumerateArray().Select(p=>Pair(p)*extent).ToArray();
         // A wall footprint has a distinct collision polygon, leaving the
         // actual doorway open. Decoration and depth masks never determine

@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "sectors": {
+    "canopy": {
+      "calm": "res://assets/noooluth-regional/canopy-calm.json",
+      "frost": "res://assets/noooluth-regional/canopy-frost.json"
+    },
+    "canopy-2": {
+      "calm": "res://assets/noooluth-regional/canopy-2-calm.json",
+      "dark": "res://assets/noooluth-regional/canopy-2-dark.json",
+      "transition": "res://assets/noooluth-regional/canopy-2-transition.json"
+    },
+    "canopy-3": {
+      "calm": "res://assets/noooluth-regional/canopy-3-calm.json",
+      "dry": "res://assets/noooluth-regional/canopy-3-dry.json"
+    },
+    "canopy-4": {
+      "calm": "res://assets/noooluth-regional/canopy-4-calm.json",
+      "storm": "res://assets/noooluth-regional/canopy-4-storm.json"
+    },
+    "marsh": {
+      "calm": "res://assets/noooluth-regional/marsh-calm.json",
+      "dry": "res://assets/noooluth-regional/marsh-dry.json"
+    },
+    "marsh-2": {
+      "calm": "res://assets/noooluth-regional/marsh-2-calm.json",
+      "frost": "res://assets/noooluth-regional/marsh-2-frost.json",
+      "storm": "res://assets/noooluth-regional/marsh-2-storm.json"
+    },
+    "marsh-3": {
+      "calm": "res://assets/noooluth-regional/marsh-3-calm.json",
+      "dark": "res://assets/noooluth-regional/marsh-3-dark.json",
+      "transition": "res://assets/noooluth-regional/marsh-3-transition.json"
+    },
+    "crags": {
+      "calm": "res://assets/noooluth-regional/crags-calm.json",
+      "frost": "res://assets/noooluth-regional/crags-frost.json",
+      "dry": "res://assets/noooluth-regional/crags-dry.json"
+    },
+    "crags-2": {
+      "calm": "res://assets/noooluth-regional/crags-2-calm.json",
+      "storm": "res://assets/noooluth-regional/crags-2-storm.json"
+    },
+    "crags-3": {
+      "calm": "res://assets/noooluth-regional/crags-3-calm.json",
+      "dark": "res://assets/noooluth-regional/crags-3-dark.json",
+      "transition": "res://assets/noooluth-regional/crags-3-transition.json"
+    },
+    "red": {
+      "calm": "res://assets/noooluth-regional/red-calm.json",
+      "frost": "res://assets/noooluth-regional/red-frost.json"
+    },
+    "red-2": {
+      "calm": "res://assets/noooluth-regional/red-2-calm.json",
+      "dry": "res://assets/noooluth-regional/red-2-dry.json",
+      "storm": "res://assets/noooluth-regional/red-2-storm.json"
+    },
+    "red-3": {
+      "calm": "res://assets/noooluth-regional/red-3-calm.json",
+      "dark": "res://assets/noooluth-regional/red-3-dark.json"
+    },
+    "red-4": {
+      "calm": "res://assets/noooluth-regional/red-4-calm.json",
+      "transition": "res://assets/noooluth-regional/red-4-transition.json"
+    },
+    "roots": {
+      "calm": "res://assets/noooluth-regional/roots-calm.json",
+      "frost": "res://assets/noooluth-regional/roots-frost.json",
+      "dry": "res://assets/noooluth-regional/roots-dry.json"
+    },
+    "roots-2": {
+      "calm": "res://assets/noooluth-regional/roots-2-calm.json",
+      "storm": "res://assets/noooluth-regional/roots-2-storm.json",
+      "dark": "res://assets/noooluth-regional/roots-2-dark.json"
+    },
+    "roots-3": {
+      "calm": "res://assets/noooluth-regional/roots-3-calm.json",
+      "transition": "res://assets/noooluth-regional/roots-3-transition.json"
+    },
+    "massif": {
+      "calm": "res://assets/noooluth-regional/massif-calm.json",
+      "frost": "res://assets/noooluth-regional/massif-frost.json",
+      "dry": "res://assets/noooluth-regional/massif-dry.json"
+    },
+    "massif-2": {
+      "calm": "res://assets/noooluth-regional/massif-2-calm.json",
+      "storm": "res://assets/noooluth-regional/massif-2-storm.json",
+      "transition": "res://assets/noooluth-regional/massif-2-transition.json"
+    },
+    "massif-3": {
+      "calm": "res://assets/noooluth-regional/massif-3-calm.json",
+      "dark": "res://assets/noooluth-regional/massif-3-dark.json"
+    }
+  }
+}

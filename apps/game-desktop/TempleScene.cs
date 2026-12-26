@@ -161,13 +161,22 @@ public partial class TempleScene : Node2D
         if(save.Completed)SaveCheckpoint();
     }
 
-    void SaveCheckpoint()
+    NativePrologueSave.Snapshot TempleCheckpoint()=>new(NativePrologueSave.Version,"temple",NativeProfile.Name,
+        _player.X,_player.Y,false,4,_observed,true,false,CampArrival:_campArrival,Bag:NativeProfile.Inventory.Export(),TempleLayout:NativePrologueSave.AtriumLayout);
+    bool TrySaveCheckpoint()
     {
-        if(NativePrologueSave.SuppressWrites||_arrived||_hearthPlaced||_hearthTransition)return;
-        var saved=NativePrologueSave.Write(new(NativePrologueSave.Version,"temple",NativeProfile.Name,
-            _player.X,_player.Y,false,4,_observed,true,false,CampArrival:_campArrival,Bag:NativeProfile.Inventory.Export(),
-            TempleLayout:NativePrologueSave.AtriumLayout));
+        if(NativePrologueSave.SuppressWrites)return true;
+        if(_arrived||_hearthPlaced||_hearthTransition)return false;
+        var saved=NativePrologueSave.Write(TempleCheckpoint());
         if(!saved)GD.PushWarning("Impossible d’enregistrer la progression dans le Temple.");
+        return saved;
+    }
+    void SaveCheckpoint()=>TrySaveCheckpoint();
+    void OpenManualSave()
+    {
+        if(_arrived||TempleArrivalActive||_preview!=null||_priestessPreview||_prayerAnimating||DiscoveryLessonPending||_hearthTransition||_hearthPlaced||_notebook.IsOpen||quickTempleArts.BlocksMovement||_panel!=Target.None&&_panel!=Target.Pause)return;
+        if(_panel==Target.Pause)ClosePanel();
+        Stop();NativeManualSaveOverlay.Open(this,TempleCheckpoint());
     }
 
     static float F(JsonElement e,string key)=>e.GetProperty(key).GetSingle();
@@ -262,7 +271,7 @@ public partial class TempleScene : Node2D
         _choices.Clear();
         _dialog.Choices.Hide();
         if(at==Target.Prayer&&CanPray)AddAnswer("S’agenouiller",AcceptPriestess);
-        if (at == Target.Pause) AddAnswer("Retour au menu", BackToMenu);
+        if (at == Target.Pause){AddAnswer("Sauvegarder",OpenManualSave);AddAnswer("Retour au menu",BackToMenu);}
         if(at==Target.CampReturn)AddAnswer("Retourner au camp",ReturnToCamp);
         if(at==Target.CompanionsLesson)AddAnswer("Ouvrir les compagnons",OpenCompanionsLesson);
         else if (IsDiscoveryLesson) AddAnswer("Ouvrir les découvertes",OpenDiscoveryLesson);
@@ -376,7 +385,7 @@ public partial class TempleScene : Node2D
 
     void BackToMenu()
     {
-        SaveCheckpoint();
+        if(!TrySaveCheckpoint()){_sentence="Impossible d’enregistrer la partie. Réessayez avant de quitter.";_dialogPages=NativeUi.Paginate(_sentence).ToArray();_dialogPage=0;_letterTime=999;RefreshConversation();return;}
         var returnScene = ResourceLoader.Exists("res://MainMenu.tscn") ? "res://MainMenu.tscn" : "res://Camp.tscn";
         var error = GetTree().ChangeSceneToFile(returnScene);
         if (error != Error.Ok) GD.PushError($"Retour au menu : {error}");
@@ -459,7 +468,7 @@ public partial class TempleScene : Node2D
                     else if(_player.DistanceTo(_start)<72)Approach(Target.CampReturn);
                     else if(_player.DistanceTo(_hearthStand)<72)Approach(Target.Hearth);
                     break;
-                case Key.F5: SaveCheckpoint(); break;
+                case Key.F5: OpenManualSave(); break;
                 case Key.Escape: ShowPanel(Target.Pause); break;
             }
         }

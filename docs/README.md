@@ -34,6 +34,8 @@
 | --- | --- |
 | [Reconstruction du Catalogue](reference/reconstruction-catalogue.md) | État du catalogue vide et contrôles pour rouvrir les traversées. |
 | [Le Gothique des Veilles](reference/gothique-des-veilles.md) | Charte artistique commune et [référence des pièces peintes](reference/gothique-des-veilles.md#exploration--les-tableaux-peints-des-veilles). |
+| [No’Ooluth](reference/noooluth.md) | Territoire continu de l’Acte II, peintures, reliefs, cartographie et méthodes de production. |
+| [Ouverture de No’Ooluth](reference/noooluth-intentions-narratives.md) | Trame de Thomas pour la cinématique d’arrivée, non raccordée. |
 | [Bibliothèque des cartes peintes](reference/bibliotheque-cartes.md) | Camp V2, catalogue, découpage et réglage des passages devant ou derrière le décor. |
 | [Règles de design](reference/regles-de-design.md) | Principes et critères à vérifier avant de dessiner une pièce, un événement, un menu ou un combat. |
 | [Génération d’unités](reference/generation-unites.md) | Comment raccorder une unité réelle du Catalogue à la simulation et à son rendu procédural. |
@@ -48,6 +50,7 @@
 | [Clairière et ambiance des cartes](reference/clairiere-ambiance.md) | Revoir la cinématique, ajuster les occlusions et réemployer les effets dans Godot. |
 | [Motivations du prologue](reference/prologue-intentions-narratives.md) | Repères narratifs validés pour écrire les dialogues de l’expédition. |
 | [Client natif Windows](reference/client-natif-windows.md) | Périmètre du portage et contrôles de l’exécutable Godot .NET. |
+| [Sauvegardes natives](reference/sauvegardes-natives.md) | Sauvegardes manuelles libres, auto distincte, migration, reprise et protections d’écriture. |
 | [Architecture](reference/architecture.md) | Responsabilités, frontières et contrats entre client, Game Engine, Catalog et Player. |
 | [Vérification et livraison](reference/verification-et-livraison.md) | Lancement, tests, coverage, CI/CD et gestion des branches. |
 | [Migrations locales](quality/migrations-locales.md) | Fabriques EF, configuration locale et précautions. |

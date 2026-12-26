@@ -46,7 +46,7 @@ public partial class SideBattle
         float age=Math.Max(0,elapsed-impactShownAt);
         // Just a small lift at contact, followed by a steady readable moment.
         float lift=reduced?0:14*Mathf.SmoothStep(0,.27f,age);
-        float a=1-Mathf.SmoothStep(Math.Max(impactShownAt,duration-.18f),duration,elapsed);
+        float a=ActionFeedbackAlpha;
         if(a<=.001f)return;
         foreach(var group in readouts)
             for(int i=0;i<group.Lines.Length;i++)

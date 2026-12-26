@@ -21,6 +21,9 @@ public partial class Camp : Node2D
     Sprite2D forest=null!, haze=null!;
     Actor player=null!;
     MapAtmosphere campAir=null!;
+    AmbientLife campLife=null!;
+    readonly List<Art> faunaDepth=[];
+    int livingPlants;
     PicturalCharacterLight characterLight=null!;
     ExplorationArtPalette quickCampArts=null!;
     Art quickCampCaster=null!;
@@ -41,6 +44,7 @@ public partial class Camp : Node2D
     CampHud hud=null!;
     ExplorerNotebook notebook=null!;
     Button notebookButton=null!, artsButton=null!, menuButton=null!;
+    NativeConversationOverlay campPause=null!;
     static readonly Vector2 WestEntryFromClearing=NativePrologueTravel.CampWest;
     readonly string[] phases=["explore","hizumi","siblings","report","ruins"];
 
@@ -111,6 +115,13 @@ public partial class Camp : Node2D
             }
             player=Hero("porteur","",pos,0,false);
             ExplorationCharsets.Configure(player.Art.Sprite);
+            // Only independent flowers and fronds are flexible; never tents,
+            // rocks, pickup sprites, the floor, or a registered solid root.
+            livingPlants=AmbientFoliage.Attach(pieces.Where(p=>p.Reveal==null&&
+                (p.Art.Sprite.Texture.ResourcePath.Contains("/fern.webp")||p.Art.Sprite.Texture.ResourcePath.Contains("/flowers.webp")))
+                .Where((_,i)=>i%2==0).Select(p=>p.Art.Sprite),reducedTutorialMotion,maximum:16);
+            campLife=new(world,AmbientLife.Room.Camp,extent,reducedTutorialMotion,p=>grid.Can(p),characterLight);
+            foreach(var animal in campLife.Animals)faunaDepth.Add(Register(animal.Sprite,Order(animal.Ground.Y)));
             feet=new MapAtmosphere.Body[actors.Count+1];
             campAir=new MapAtmosphere(world,
                 [new(new(1130,458),new(590,86),-.4f,new Color(1,.66f,.32f,.15f)),
@@ -132,6 +143,10 @@ public partial class Camp : Node2D
             menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenPause);
             menuButton.TooltipText="Ouvrir le menu du prologue (Échap)";
             ui.AddChild(menuButton);
+            campPause=new NativeConversationOverlay(GetViewportRect().Size);ui.AddChild(campPause);campPause.Hide();
+            campPause.AddChoice("Sauvegarder",OpenManualSave);
+            campPause.AddChoice("Retour au titre",()=>ReturnCampToTitle());
+            campPause.AddChoice("Reprendre",Dismiss);
             notebookButton.VisibilityChanged+=()=>{artsButton.Visible=notebookButton.Visible;menuButton.Visible=notebookButton.Visible;};
             quickCampArts=new ExplorationArtPalette(this,world,ui,()=>!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!notebook.IsOpen,
                 ()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),veil,()=>Save(showNotice:false),()=>{route.Clear();pending=null;},p=>grid.Can(p),-2101,1,reducedTutorialMotion);
@@ -140,7 +155,6 @@ public partial class Camp : Node2D
             var resume=NativeProfile.Resume;
             NativeProfile.Resume=null;
             if(resume is {Scene:"camp"}) Restore(resume.X,resume.Y,resume.Phase,resume.Follow,resume.Name,resume.CampArrival,resume.Bag);
-            else if(NativeProfile.ResumeCamp){NativeProfile.ResumeCamp=false;LoadSave();}
             if(arrivedFromClearing)PresentArrival(ui);
             if(NativeProfile.NewPrologue){NativeProfile.NewPrologue=false;Save(showNotice:false);}
             Layout();
@@ -238,6 +252,10 @@ public partial class Camp : Node2D
     }
     void Smoke(){
         CampDomainProof.Run();
+        campLife.Verify(AmbientLife.Room.Camp);
+        if(reducedTutorialMotion?livingPlants!=0:livingPlants==0||livingPlants>16)
+            throw new InvalidOperationException("Végétation indépendante du Camp : budget ou mouvement réduit.");
+        GD.Print("AMBIENT_FOLIAGE_OK Camp : "+livingPlants+" cutouts souples, aucun décor solide.");
         menuButton.EmitSignal(Button.SignalName.Pressed);
         if(dialog!="pause")throw new InvalidOperationException("Le bouton Menu du Camp doit ouvrir la pause.");
         Dismiss();if(dialog!="")throw new InvalidOperationException("La pause du Camp doit pouvoir être refermée.");
@@ -506,7 +524,19 @@ public partial class Camp : Node2D
         int frame=ExplorationCharsets.Frame(stride,appearance.X>.01f);
         Place(player,pos,row,flip,frame);
         quickCampArts?.Layout(pos,player.Art.Sprite,airDelta,applyLight:(sprite,at)=>{quickCampCaster.Key=Order(at.Y);IntegratedLight(sprite,at);});
+        campLife.Update(airDelta,pos,!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!notebook.IsOpen&&!traveling,assignDepth:false);
+        for(int i=0;i<faunaDepth.Count;i++)faunaDepth[i].Key=Order(campLife.Animals[i].Ground.Y);
         var depthHash=new HashCode();depthHash.Add(player.Art.Key);if(quickCampCaster!=null)depthHash.Add(quickCampCaster.Key);foreach(var a in actors)depthHash.Add(a.Art.Key);
+        // An ambience placement may move every frame but the renderer only
+        // needs a new full sort when its relative position among the existing
+        // registered planes changes. Keep raw feet for actual occlusion order.
+        foreach(var a in faunaDepth)
+        {
+            int rank=0;
+            foreach(var other in all)
+                if(other.Key<a.Key||other.Key==a.Key&&other.Sequence<a.Sequence)rank++;
+            depthHash.Add(rank);
+        }
         int sortHash=depthHash.ToHashCode();
         if(sortHash!=lastDepth){lastDepth=sortHash;Sort();}
         feet[body]=new(pos,41/RoomScale,0);
@@ -612,16 +642,23 @@ public partial class Camp : Node2D
             (notebookButton.GetGlobalRect().HasPoint(click.Position)||artsButton.GetGlobalRect().HasPoint(click.Position)||menuButton.GetGlobalRect().HasPoint(click.Position)))return;
         if(e is InputEventKey k){
             if(k.Keycode==Key.Escape&&dialog==""){OpenPause();return;}
+            if(dialog=="pause"){
+                if(k.Keycode==Key.Escape)Dismiss();
+                else if(k.Keycode==Key.F5)OpenManualSave();
+                else if(k.Keycode==Key.E&&GetViewport().GuiGetFocusOwner() is Button b)b.EmitSignal(Button.SignalName.Pressed);
+                return;
+            }
             if(dialog!=""){
                 if(k.Keycode==Key.Escape&&!ArrivalDialog)Dismiss();
                 if(k.Keycode is Key.Enter or Key.Space or Key.E)Advance();
                 return;
             }
-            if(k.Keycode==Key.F5){Save();return;}
-            if(k.Keycode==Key.F9){LoadSave();return;}
+            if(k.Keycode==Key.F5){OpenManualSave();return;}
+            if(k.Keycode==Key.F9){Say("Choisissez la sauvegarde à charger depuis l’écran titre.");return;}
             if(k.Keycode is Key.E or Key.Enter){var n=Nearby();if(n!=null)Interact(n);return;}
         }
         if(e is not InputEventMouseButton {ButtonIndex:MouseButton.Left,Pressed:true})return;
+        if(dialog=="pause")return; // the native menu owns the click
         if(dialog!=""){Advance();return;}
         var p=world.GetLocalMousePosition();
         var target=InteractiveAt(p);
@@ -737,7 +774,6 @@ public partial class Camp : Node2D
         if(s.Id=="hizumi"&&phase==1||s.Id=="siblings"&&phase==2||s.Id=="basile"&&phase==3)BeginConversationStage(s.Id);
     }
     static string Encode(CampSave saved)=>JsonSerializer.Serialize(saved);
-    static string SavePath=>NativeProfile.CampSavePath;
     bool TryDecode(string raw,out CampSave? result){
         result=null;
         try{
@@ -747,10 +783,25 @@ public partial class Camp : Node2D
             result=saved;return true;
         }catch(JsonException){return false;}
     }
-    void Save(bool showNotice=true){
-        if(NativePrologueSave.SuppressWrites)return;
-        var saved=NativePrologueSave.Write(new(NativePrologueSave.Version,"camp",NativeProfile.Name,pos.X,pos.Y,false,phase,CampArrival:arrivalStage,Bag:NativeProfile.Inventory.Export()));
+    NativePrologueSave.Snapshot CampCheckpoint()=>new(NativePrologueSave.Version,"camp",NativeProfile.Name,pos.X,pos.Y,false,phase,CampArrival:arrivalStage,Bag:NativeProfile.Inventory.Export());
+    bool TryCampSave(bool showNotice)
+    {
+        if(NativePrologueSave.SuppressWrites)return true;
+        bool saved=NativePrologueSave.Write(CampCheckpoint());
         if(showNotice||!saved)Say(saved?"Partie enregistrée sur ce PC.":"Impossible d’enregistrer la partie.");
+        return saved;
+    }
+    void Save(bool showNotice=true)=>TryCampSave(showNotice);
+    void OpenManualSave()
+    {
+        if(traveling||arrivalInputLocked||stageTransition||ConversationActive||notebook.IsOpen||quickCampArts.BlocksMovement||dialog!=""&&dialog!="pause")return;
+        if(dialog=="pause")Dismiss();
+        route.Clear();pending=null;NativeManualSaveOverlay.Open(this,CampCheckpoint());
+    }
+    void ReturnCampToTitle()
+    {
+        if(TryCampSave(false)){Dismiss();GetTree().ChangeSceneToFile(NativeProfile.MenuScene);}
+        else{Dismiss();Say("Impossible d’enregistrer la partie. Réessayez avant de quitter.");}
     }
     void Restore(float x,float y,int nextPhase,bool cameraFollow,string? givenName,int savedArrival=0,NativePrologueInventory.Snapshot? bag=null){
         var recovered=grid.Recover(new(x,y),P(data.GetProperty("entrance")));
@@ -760,24 +811,11 @@ public partial class Camp : Node2D
         if(arrivalStage==ArrivalPending){wasSouth=true;BeginArrival();}
         Layout();
     }
-    void LoadSave(){
-        if(NativePrologueSave.Read() is {Scene:"camp"} current){
-            Restore(current.X,current.Y,current.Phase,current.Follow,current.Name,current.CampArrival,current.Bag);
-            return;
-        }
-        if(File.Exists(NativePrologueSave.Path)){Say("Reprenez la partie depuis l’écran titre.");return;}
-        try{
-            if(!File.Exists(SavePath)){Say("Pas encore de sauvegarde locale.");return;}
-            if(!TryDecode(File.ReadAllText(SavePath),out var saved)||saved==null){Say("Sauvegarde illisible ou incompatible.");return;}
-            Restore(saved.X,saved.Y,saved.Phase,saved.Follow,saved.GivenName);
-            Save(showNotice:false);
-        }catch(IOException){Say("Impossible de lire la sauvegarde.");}
-        catch(UnauthorizedAccessException){Say("Impossible de lire la sauvegarde.");}
-    }
     void OpenPause(){
         route.Clear();pending=null;pages.Clear();
-        pages.Add(new("Camp des fouilles","Entrée : revenir à l’écran titre.  ·  Échap : reprendre.",null));
+        pages.Add(new("Menu du prologue","Enregistrer la partie, revenir à l’écran titre ou reprendre l’exploration.",null));
         dialog="pause";page=0;pageTime=999;
+        campPause.Show();campPause.Present("Menu du prologue",pages[0].Text,"",null,true);
     }
     void EnterTempleFromFinalDialogue()
     {
@@ -790,7 +828,7 @@ public partial class Camp : Node2D
         GD.Print("CAMP_AUTOMATIC_PASSAGE_OK : marche au seuil sans confirmer un dialogue.");
     }
 
-    void Dismiss(){if(ArrivalDialog)return;if(ConversationActive){EndConversationStage(false);return;}if(dialog=="anselme"&&page>0)Say(Str(data,"cameraReminder"),6.5f);dialog="";pages.Clear();}
+    void Dismiss(){if(ArrivalDialog)return;if(dialog=="pause")campPause.Hide();if(ConversationActive){EndConversationStage(false);return;}if(dialog=="anselme"&&page>0)Say(Str(data,"cameraReminder"),6.5f);dialog="";pages.Clear();}
     void Advance(){
         if(dialog==""||stageTransition)return;
         if(NativeUi.VisibleCharacters(pages[page].Text,pageTime)<pages[page].Text.Length){pageTime=999;return;}
@@ -800,7 +838,7 @@ public partial class Camp : Node2D
         if(ConversationActive){EndConversationStage(true);return;}
         Dismiss();
         if(ended==AlexPencilConversation){ReceiveAlexPencilReward();return;}
-        if(ended=="pause"){Save(showNotice:false);GetTree().ChangeSceneToFile(NativeProfile.MenuScene);return;}
+        if(ended=="pause"){ReturnCampToTitle();return;}
 
         if(ended=="basile"){int before=phase;if(phase==0)phase=1;if(before!=phase)Save(showNotice:false);}
     }
@@ -846,7 +884,7 @@ public partial class Camp : Node2D
                 Label(c.notice,1081,59,19,Text);
             }
             }
-            if(c.dialog=="")return;
+            if(c.dialog==""||c.dialog=="pause")return;
             var pg=c.pages[c.page];
             Texture2D? portrait=null;
             if(pg.Portrait!=null && !portraits.TryGetValue(pg.Portrait,out portrait))

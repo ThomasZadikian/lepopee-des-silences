@@ -1,0 +1,85 @@
+using Godot;
+
+// An opt-in native proof. All positions are fixtures; no campaign save is
+// touched. The actual regional scene calls the same cartography component.
+internal sealed partial class NoOoluthCartographyProof : Control
+{
+    static readonly Vector2 Extent=new(8000,4535);
+    static readonly NoOoluthCartography.Region[] Regions=[
+        new("canopy","Canopée des origines",new(1400,3745),new(.20f,.76f)),
+        new("marsh","Marais de verre",new(1400,2260),new(.23f,.41f)),
+        new("crags","Crêtes fossiles",new(1400,790),new(.33f,.16f)),
+        new("northpass","",new(4000,790),new(.60f,.14f),false),
+        new("red","Bosquet écarlate",new(6600,2260),new(.81f,.36f)),
+        new("massif","Cercle du massif",new(4000,2260),new(.48f,.48f)),
+        new("city","La Cité",new(4000,3745),new(.53f,.68f)),
+        new("roots","Mer de racines",new(6600,3745),new(.78f,.78f))
+    ];
+    static readonly NoOoluthCartography.Route[] Routes=[
+        new("south",[new(400,4300),new(1400,3745),new(2400,3650),new(4000,3745),new(6600,3745)]),
+        new("west",[new(1400,3745),new(1400,2260),new(1400,790)],NoOoluthCartography.Access.Temporary),
+        new("north",[new(1400,790),new(4000,790),new(6600,2260)],NoOoluthCartography.Access.Unknown),
+        new("east",[new(6600,3745),new(6600,2260)],NoOoluthCartography.Access.Closed)
+    ];
+    static readonly NoOoluthCartography.EventMarker Known=new("proof-a","Événement remarqué",new(1700,3750),true,"canopy"),
+        Unknown=new("proof-b","Inconnu",new(1500,3750),false,"canopy"),
+        TooFar=new("proof-c","Lieu non observé",new(6600,2260),true,"red");
+    public override async void _Ready()
+    {
+        try
+        {
+            var backdrop=new ColorRect{Color=new("1b2932"),MouseFilter=MouseFilterEnum.Ignore};
+            AddChild(backdrop);backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            var map=new NoOoluthCartography();AddChild(map);
+            map.Configure(Extent,Regions,Routes);
+            foreach(var region in Regions)
+                Assert(map.Project(region.World).IsEqualApprox(region.AtlasUv!.Value),"Ancre de projection "+region.Id);
+            var start=new Vector2(400,4300);
+            map.UpdateLocation(start,"canopy");
+            Assert(map.ExploredCells.Length is >=8 and <100,"Révélation locale initiale.");
+            Assert(!map.IsObserved(TooFar.World),"Le bosquet ne doit pas être connu.");
+            int prior=map.RevealRevision;
+            map.UpdateLocation(start,"canopy");
+            Assert(prior==map.RevealRevision,"Une position immobile ne doit pas recréer le masque.");
+            for(int i=1;i<=35;i++)map.UpdateLocation(start.Lerp(new Vector2(1700,3750),i/35f),"canopy");
+            map.SetEvents([Known,Unknown,TooFar]);
+            Assert(map.EventVisible(Known)&&!map.EventVisible(Unknown)&&!map.EventVisible(TooFar),"Les événements inconnus doivent rester cachés.");
+            KeyPress(Key.M);Assert(map.IsOpen,"La touche M ouvre réellement l'atlas.");
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            map.HideForCinematic(true);Assert(!map.IsOpen,"Le belvédère ferme la carte.");
+            map.OpenMap();Assert(!map.IsOpen,"La carte ne doit pas s'ouvrir pendant le belvédère.");
+            map.HideForCinematic(false);
+            map.OpenMap();Assert(map.IsOpen,"Retour de la contemplation.");
+            KeyPress(Key.Escape);Assert(!map.IsOpen,"Échap ferme réellement la carte.");
+            var savedCells=map.ExploredCells;var savedRegions=map.DiscoveredRegions;
+            Assert(savedCells.Length>20&&savedRegions.SequenceEqual(new[]{"canopy"}),"État persistant de la découverte.");
+            map.QueueFree();
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+
+            map=new NoOoluthCartography();AddChild(map);
+            map.Configure(Extent,Regions,Routes,savedCells,savedRegions);
+            Assert(map.ExploredCells.SequenceEqual(savedCells)&&map.DiscoveredRegions.SequenceEqual(savedRegions),"Reprise du masque et des repères.");
+            map.UpdateLocation(new Vector2(1700,3750),"canopy");map.SetEvents([Known,Unknown,TooFar]);
+            // Reproduce a normal route from the arrival to the city.
+            for(int i=0;i<=55;i++)map.UpdateLocation(new Vector2(1700,3750).Lerp(new Vector2(4000,3745),i/55f),i<40?"canopy":"city");
+            map.OpenMap();
+            Assert(map.DiscoveredRegions.SequenceEqual(new[]{"canopy","city"}),"La cité doit être découverte, pas le nord.");
+            Assert(map.ExploredCells.All(i=>i>=0&&i<NoOoluthCartography.CellCount),"Cellules bornées.");
+            Assert(!map.EventVisible(TooFar),"La carte n'est pas omnisciente.");
+            Assert(map.IsOpen,"Carte complète ouverte.");
+            GD.Print($"NOOOLUTH_CARTOGRAPHY_OK : ancrages, découverte progressive, masque partagé, événements observés, reprise et contemplation ({map.ExploredCells.Length} cellules).");
+            var arguments=OS.GetCmdlineUserArgs();
+            if(arguments.Contains("--noooluth-cartography-smoke"))GetTree().Quit();
+            else if(arguments.Contains("--noooluth-cartography-mini"))map.CloseMap();
+        }
+        catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
+    }
+    static void KeyPress(Key key)
+    {
+        Input.ParseInputEvent(new InputEventKey{Keycode=key,PhysicalKeycode=key,Pressed=true});
+        Input.FlushBufferedEvents();
+        Input.ParseInputEvent(new InputEventKey{Keycode=key,PhysicalKeycode=key,Pressed=false});
+        Input.FlushBufferedEvents();
+    }
+    static void Assert(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
+}

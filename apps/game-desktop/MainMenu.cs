@@ -7,6 +7,24 @@ public partial class MainMenu : Control
     VBoxContainer choices = null!;
     Button sound = null!;
     bool busy;
+    Control titleIdentity=null!, commandHost=null!;
+    Label subheading=null!;
+    ShaderMaterial titleMaterial=null!;
+    float titleTime;
+    readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    NativeSaveArchive.ImportResult migration;
+    NativeSaveArchive menuArchive=null!;
+    string? drawPreviewDirectory;
+    readonly List<Button> loadRows=[];
+    const string TitleArt="res://assets/title/palace-veilles.webp";
+    public override void _Process(double delta)
+    {
+        if(titleMaterial==null)return;
+        titleTime+=(float)delta;
+        titleMaterial.SetShaderParameter("elapsed",titleTime);
+    }
+    void OpenNoOoluthPreview()=>GetTree().ChangeSceneToFile(NativeProfile.NoOoluthScene);
+    void OpenNoOoluthCartographyProof()=>GetTree().ChangeSceneToFile("res://NoOoluthCartographyProof.tscn");
     public override void _Ready()
     {
         var args=OS.GetCmdlineUserArgs();
@@ -55,13 +73,35 @@ public partial class MainMenu : Control
             catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
             return;
         }
+        if(args.Contains("--noooluth-resume-smoke")&&!GetTree().Root.HasMeta("noooluth_resume_started"))
+        {
+            GetTree().Root.SetMeta("noooluth_resume_started",true);Build();CallDeferred(nameof(VerifyNoOoluthResume));return;
+        }
+        if(args.Contains("--noooluth-cartography-smoke"))
+        {
+            CallDeferred(nameof(OpenNoOoluthCartographyProof));return;
+        }
+        // All direct developer previews are write-denied by NativePrologueSave.
+        if(args.Any(a=>a is "--noooluth-smoke" or "--noooluth-regional-smoke" or "--noooluth-regional-route-smoke" or "--noooluth-tour" or "--noooluth-capture" or "--noooluth-preview"
+                     ||a.StartsWith("--noooluth-at=",StringComparison.Ordinal)
+                     ||a.StartsWith("--noooluth-world-capture=",StringComparison.Ordinal)
+                     ||a.StartsWith("--noooluth-preview-route=",StringComparison.Ordinal))
+            &&!GetTree().Root.HasMeta("noooluth_preview_started"))
+        {
+            GetTree().Root.SetMeta("noooluth_preview_started",true);NativeProfile.Resume=null;
+            CallDeferred(nameof(OpenNoOoluthPreview));return;
+        }
+        if(args.Contains("--title-load-preview-smoke"))
+        {
+            Build();OpenPreviewArchive();return;
+        }
         if(args.Contains("--title-smoke"))
         {
             Build();
             try
             {
-                if(choices.GetChildCount()!=2 || !((Button)choices.GetChild(1)).Disabled ||
-                    !ResourceLoader.Exists("res://assets/title/palace-arrival.webp") ||
+                if(choices.GetChildCount()!=4 || !((Button)choices.GetChild(2)).Disabled ||
+                    !ResourceLoader.Exists(TitleArt) ||
                     !ResourceLoader.Exists("res://assets/title/noctis-memoria-title.ogg"))
                     throw new InvalidOperationException("Écran titre incomplet");
                 Discovery();
@@ -69,6 +109,10 @@ public partial class MainMenu : Control
                 PrologueVisualChecks.VerifyRuntimeAssets();
                 PrologueVisualChecks.VerifyLive(this,"title");
                 NativePrologueSave.Smoke();
+                NativeSaveArchiveProof.Verify();
+                NoOoluthSaveProof.Verify();
+                NativeManualSaveOverlay.Verify(this);
+                VerifyArchiveMenu();
                 ExplorationMovement.Verify();
                 ExplorationSoundscape.Verify();
                 CallDeferred(nameof(VerifyAudioAndFinishTitle));
@@ -85,11 +129,18 @@ public partial class MainMenu : Control
                 {
                     bool gallery=NativePrologueTravel.Stage(GetTree())=="title-after-gallery";
                     var path=GetTree().Root.GetMeta(gallery?"prologue_gallery_save":"prologue_backtrack_save").AsString();
-                    Discovery(path);
-                    var resume=(Button)choices.GetChild(1);
-                    if(resume.Disabled)throw new InvalidOperationException("Reprendre doit proposer la carte déjà traversée.");
+                    var checkpoint=NativePrologueSave.Read(path)??throw new InvalidOperationException("Point de reprise du parcours de test absent.");
+                    drawPreviewDirectory=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"iw-title-flow-"+Guid.NewGuid().ToString("N"));
+                    var testArchive=new NativeSaveArchive(drawPreviewDirectory);
+                    if(testArchive.CreateManual(checkpoint,180)==null)throw new InvalidOperationException("Création manuelle du parcours de test refusée.");
+                    OpenLoadMenu(testArchive);
+                    var resume=loadRows.Single();
+                    if(resume.Disabled)throw new InvalidOperationException("Charger doit proposer la carte déjà traversée.");
                     NativePrologueTravel.SetStage(GetTree(),gallery?"gallery-after-title":"clearing-after-title");
                     resume.EmitSignal(Button.SignalName.Pressed);
+                    if(NativeProfile.Resume is null||NativeProfile.Resume.Scene!=checkpoint.Scene||!NativePrologueInventory.Equivalent(NativeProfile.Resume.Bag,checkpoint.Bag))
+                        throw new InvalidOperationException("La sélection de l’archive doit préparer la vraie reprise.");
+                    GD.Print("TITLE_MANUAL_LOAD_FLOW_OK : sélection native, reprise de "+checkpoint.Scene+" et sac conservé.");
                     System.IO.File.Delete(path);
                 }
                 catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
@@ -211,7 +262,7 @@ public partial class MainMenu : Control
     void OpenPrologueEnemies()=>BattleScreen.OpenProloguePreview(GetTree());
     async void VerifyAudioAndFinishTitle()
     {
-        try{await ExplorationSoundscape.VerifyRuntime(this);GD.Print("TITLE_SMOKE_OK");GetTree().Quit();}
+        try{await NativePrologueTravel.VerifyAmbientPrewarm(GetTree());await ExplorationSoundscape.VerifyRuntime(this);GD.Print("TITLE_SMOKE_OK");GetTree().Quit();}
         catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }
     void OpenTraining() => BattleScreen.OpenPreview(GetTree(),BattleStage.Training);
@@ -219,94 +270,229 @@ public partial class MainMenu : Control
 
     void Build()
     {
+        NativePrologueSave.StopClock();
+        migration=NativePrologueSave.InitializeArchive();
+        menuArchive=NativePrologueSave.Archive;
+        titleMaterial=new ShaderMaterial{Shader=GD.Load<Shader>("res://assets/title/palace-veilles.gdshader")};
+        titleMaterial.SetShaderParameter("motion_scale",reduced?0f:1f);
         var image=new TextureRect {
-            Texture=GD.Load<Texture2D>("res://assets/title/palace-arrival.webp"),
+            Texture=GD.Load<Texture2D>(TitleArt),Material=titleMaterial,
             ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode=TextureRect.StretchModeEnum.KeepAspectCovered,
             MouseFilter=MouseFilterEnum.Ignore,
         };
         AddChild(image);image.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var shade=new ColorRect{Color=new Color(.025f,.02f,.045f,.4f), MouseFilter=MouseFilterEnum.Ignore};
-        AddChild(shade);shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var host=new CenterContainer();AddChild(host);host.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var stack=new VBoxContainer{Alignment=BoxContainer.AlignmentMode.Center,CustomMinimumSize=new(580,0)};
-        stack.AddThemeConstantOverride("separation",22);
-        host.AddChild(stack);
-        var heading=new Label{Text="Le tome des silences - Infinite way",HorizontalAlignment=HorizontalAlignment.Center};
-        heading.AddThemeColorOverride("font_color",NativeUi.Text);
-        heading.AddThemeFontSizeOverride("font_size",52);
-        stack.AddChild(heading);
-        var border=new ColorRect{Color=NativeUi.Gold,CustomMinimumSize=new(0,1),MouseFilter=MouseFilterEnum.Ignore};
-        stack.AddChild(border);
-        choices=new VBoxContainer(); choices.AddThemeConstantOverride("separation",12);stack.AddChild(choices);
+        titleIdentity=new Control{MouseFilter=MouseFilterEnum.Ignore};
+        AddChild(titleIdentity);titleIdentity.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        titleIdentity.Draw+=()=>TitleMenuStyle.Ornament(titleIdentity);
+        titleIdentity.AddChild(TitleMenuStyle.Label("Le Tome",new Rect2(99,191,565,125),108,TitleMenuStyle.Ivory));
+        titleIdentity.AddChild(TitleMenuStyle.Label("des Silences",new Rect2(99,291,660,125),108,TitleMenuStyle.Ivory));
+        titleIdentity.AddChild(TitleMenuStyle.Label("I N F I N I T E   W A Y",new Rect2(105,422,650,40),27,TitleMenuStyle.Gold,ThemeDB.FallbackFont));
+        commandHost=new Control{MouseFilter=MouseFilterEnum.Ignore};
+        AddChild(commandHost);commandHost.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        subheading=TitleMenuStyle.Label("",new Rect2(94,71,850,122),76,TitleMenuStyle.Ivory);
+        commandHost.AddChild(subheading);
+        choices=new VBoxContainer{Position=new(94,514),Size=new(460,248)};
+        choices.AddThemeConstantOverride("separation",6);commandHost.AddChild(choices);
         var stream=GD.Load<AudioStreamOggVorbis>("res://assets/title/noctis-memoria-title.ogg");
         stream.Loop=true;
         music=new AudioStreamPlayer{Stream=stream,VolumeDb=Mathf.LinearToDb(.22f)};
         AddChild(music);
         if(!OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal)))music.Play();
-        sound=new Button{Text="Musique : oui",Position=new Vector2(25,25)};
-        NativeUi.StyleButton(sound); AddChild(sound);
-        sound.Pressed+=()=>{music.StreamPaused=!music.StreamPaused;sound.Text=music.StreamPaused?"Musique : non":"Musique : oui";};
+        sound=new Button{Text="♫   Noctis Memoria",Position=new Vector2(50,865),Size=new Vector2(290,54),Flat=true,Alignment=HorizontalAlignment.Left,FocusMode=FocusModeEnum.None};
+        sound.AddThemeFontSizeOverride("font_size",18);sound.AddThemeColorOverride("font_color",TitleMenuStyle.Ivory);
+        commandHost.AddChild(sound);
+        sound.Pressed+=()=>{music.StreamPaused=!music.StreamPaused;sound.Text=music.StreamPaused?"♫   Musique coupée":"♫   Noctis Memoria";};
+        var hints=TitleMenuStyle.Label("↑ ↓   Naviguer   ·   Entrée   Valider",new Rect2(1192,871,423,42),18,TitleMenuStyle.Ivory,ThemeDB.FallbackFont);
+        hints.HorizontalAlignment=HorizontalAlignment.Right;commandHost.AddChild(hints);
         Main();
     }
 
-    void ResetChoices()
+    void ResetChoices(bool wide=false,string heading="")
     {
         foreach(Node n in choices.GetChildren()){choices.RemoveChild(n);n.QueueFree();}
+        loadRows.Clear();
+        titleIdentity.Visible=!wide;
+        subheading.Visible=wide;
+        subheading.Text=heading;
+        subheading.AddThemeFontSizeOverride("font_size",heading.Length>26?52:76);
+        choices.Position=wide?new Vector2(94,202):new Vector2(94,514);
+        choices.Size=wide?new Vector2(830,610):new Vector2(460,248);
+        choices.CustomMinimumSize=wide?new Vector2(830,0):new Vector2(460,0);
     }
 
     Button Command(string text, Action action, bool enabled=true)
     {
-        var button=new Button{Text=text,CustomMinimumSize=new(0,64),Disabled=!enabled};
-        NativeUi.StyleButton(button);choices.AddChild(button);
-        button.Pressed+=()=>{if(!busy)action();};return button;
+        var button=TitleMenuStyle.Command(text,()=>{if(!busy)action();},enabled);
+        choices.AddChild(button);
+        return button;
     }
 
     void Main()
     {
+        if(busy)return;
         ResetChoices();
-        Command("✦  Découvrir Le Palais",Discovery).GrabFocus();
-        Command("◇  Infinity Way   ·   En construction",()=>{},false);
+        Command("Découvrir le Palais",Discovery).GrabFocus();
+        Command("Charger une partie",()=>OpenLoadMenu(menuArchive));
+        var locked=Command("Infinity Way",()=>{},false);
+        var construction=TitleMenuStyle.Label("EN CONSTRUCTION",new Rect2(304,19,144,24),13,TitleMenuStyle.Muted,ThemeDB.FallbackFont);
+        construction.HorizontalAlignment=HorizontalAlignment.Right;locked.AddChild(construction);
+        Command("Quitter",()=>GetTree().Quit());
     }
 
-    void Discovery()=>Discovery(NativePrologueSave.Path);
+    void Discovery()
+    {
+        ResetChoices();
+        Command(discoveryLabels[0],PlayerName).GrabFocus();
+        NativeSaveArchive.Entry? latest=null;
+        bool archiveUnreadable=false;
+        try{latest=menuArchive.Latest();}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){archiveUnreadable=true;}
+        bool available=NativePrologueTravel.CanResume(latest?.Snapshot);
+        Command(discoveryLabels[1],()=>{if(latest!=null)ResumeEntry(latest,menuArchive,Discovery);},available);
+        Command(discoveryLabels[2],Main);
+        if(NativePrologueTravel.CompletedCorridor(latest?.Snapshot))Notice(available?"Poursuivre vers No’Ooluth · Acte II":PrologueConclusion.EndMessage);
+        else if(latest?.Snapshot.Scene=="noooluth"&&!available)Notice("La région de No’Ooluth est indisponible. Votre sauvegarde a été conservée.");
+        if(archiveUnreadable)Notice("Impossible de lire les sauvegardes. Aucun fichier n’a été modifié.");
+    }
+    // Existing genuine return-through-title proofs use an explicit path rather
+    // than reading or writing a player’s real archive.
     void Discovery(string checkpointPath)
     {
         ResetChoices();
         Command(discoveryLabels[0],PlayerName).GrabFocus();
-        var checkpoint = NativePrologueSave.Read(checkpointPath);
-        bool legacyCamp = checkpointPath==NativePrologueSave.Path && !File.Exists(NativePrologueSave.Path) && File.Exists(NativeProfile.CampSavePath);
-        bool finished=checkpoint is {Scene:"corridor",Completed:true};
-        Command(discoveryLabels[1], () =>
-        {
-            NativeProfile.NewPrologue=false;NativeProfile.ArrivingFromClearing=false;
-            NativeProfile.Resume = checkpoint;
-            NativeProfile.ResumeCamp = legacyCamp;
-            NativeProfile.Name = checkpoint?.Name ?? "";
-            TransitionTo(NativePrologueTravel.ScenePath(checkpoint?.Scene));
-        }, !finished&&(checkpoint is not null || legacyCamp));
+        var checkpoint=NativePrologueSave.Read(checkpointPath);
+        bool available=NativePrologueTravel.CanResume(checkpoint);
+        Command(discoveryLabels[1],()=>{if(NativePrologueTravel.PrepareResume(checkpoint) is {} prepared)ResumeSnapshot(prepared);},available);
         Command(discoveryLabels[2],Main);
-        if(finished)
+        if(NativePrologueTravel.CompletedCorridor(checkpoint))Notice(available?"Poursuivre vers No’Ooluth · Acte II":PrologueConclusion.EndMessage);
+    }
+    void Notice(string text)
+    {
+        var notice=new Label{Text=text,AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new(460,48)};
+        notice.AddThemeColorOverride("font_color",NativeUi.Gold);notice.AddThemeFontSizeOverride("font_size",22);choices.AddChild(notice);
+    }
+
+    void OpenLoadMenu(NativeSaveArchive archive)
+    {
+        ResetChoices(true,"Charger une partie");
+        var caption=new Label{Text="Vos sauvegardes · sélectionnez une traversée"};
+        caption.AddThemeColorOverride("font_color",TitleMenuStyle.Gold);
+        caption.AddThemeFontSizeOverride("font_size",22);choices.AddChild(caption);
+        if(migration is NativeSaveArchive.ImportResult.Unreadable or NativeSaveArchive.ImportResult.Failed)
+            Notice("L’ancienne sauvegarde n’a pas pu être importée. Son fichier a été conservé.");
+        var scroll=new ScrollContainer{CustomMinimumSize=new(830,492),FollowFocus=true,HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical=SizeFlags.ExpandFill};
+        choices.AddChild(scroll);
+        var rows=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};rows.AddThemeConstantOverride("separation",8);scroll.AddChild(rows);
+        bool failed=false;
+        try
         {
-            var notice=new Label{Text=PrologueConclusion.EndMessage,HorizontalAlignment=HorizontalAlignment.Center};
-            notice.AddThemeColorOverride("font_color",NativeUi.Gold);notice.AddThemeFontSizeOverride("font_size",22);choices.AddChild(notice);
+            var automatic=archive.Automatic();
+            if(automatic.Occupied)AddLoadRow(rows,"Sauvegarde automatique",automatic,archive);
+            foreach(var manual in archive.Manuals())AddLoadRow(rows,$"Sauvegarde {manual.Id:00}",manual.Save,archive);
         }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
+        {
+            failed=true;
+            rows.AddChild(TitleMenuStyle.Label("Impossible de lire le dossier de sauvegardes.",new Rect2(12,12,800,55),30,TitleMenuStyle.Ivory));
+        }
+        if(!failed&&loadRows.Count==0)
+            rows.AddChild(TitleMenuStyle.Label("Aucune sauvegarde disponible.",new Rect2(12,12,800,55),32,TitleMenuStyle.Ivory));
+        var back=Command("Retour",Main);
+        var focus=loadRows.Where(row=>!row.Disabled).Append(back).ToArray();
+        for(int i=0;i<focus.Length;i++)
+        {
+            if(i>0)focus[i].FocusNeighborTop=focus[i].GetPathTo(focus[i-1]);
+            if(i+1<focus.Length)focus[i].FocusNeighborBottom=focus[i].GetPathTo(focus[i+1]);
+        }
+        focus[0].GrabFocus();
+    }
+    void AddLoadRow(VBoxContainer rows,string name,NativeSaveArchive.ReadResult result,NativeSaveArchive archive)
+    {
+        var entry=result.Entry;
+        bool available=NativePrologueTravel.CanResume(entry?.Snapshot);
+        bool finished=NativePrologueTravel.CompletedCorridor(entry?.Snapshot);
+        string details=entry==null?"Sauvegarde illisible · fichier préservé":
+            $"{NativeSavePresentation.Name(entry)}   ·   {NativeSavePresentation.Location(entry)}";
+        string time=entry==null?"":$"{NativeSavePresentation.Date(entry)}    ·    {NativeSavePresentation.Duration(entry)}";
+        if(finished)time+=available?"    ·    Acte II disponible":"    ·    Suite à venir";
+        else if(entry?.Snapshot.Scene=="noooluth"&&!available)time+="    ·    Région indisponible";
+        if(result.Status==NativeSaveArchive.Status.Recovered)time+="    ·    Copie de secours";
+        var row=new HBoxContainer{CustomMinimumSize=new(800,122)};row.AddThemeConstantOverride("separation",12);rows.AddChild(row);
+        if(entry!=null&&TitleMenuStyle.Thumbnail(entry.Snapshot.Scene) is {} source&&ResourceLoader.Exists(source))
+        {
+            var thumbnail=new TextureRect{Texture=GD.Load<Texture2D>(source),CustomMinimumSize=new(158,116),
+                ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCovered,MouseFilter=MouseFilterEnum.Ignore};
+            row.AddChild(thumbnail);
+        }
+        var button=TitleMenuStyle.Command($"{name}\n{details}\n{time}",()=>{if(!busy&&entry!=null)ResumeEntry(entry,archive,()=>OpenLoadMenu(archive));},available,25);
+        button.CustomMinimumSize=new(620,116);button.SizeFlagsHorizontal=SizeFlags.ExpandFill;button.ClipText=true;
+        row.AddChild(button);loadRows.Add(button);
+    }
+
+    void ResumeEntry(NativeSaveArchive.Entry entry,NativeSaveArchive archive,Action back)
+    {
+        if(!NativePrologueTravel.CanResume(entry.Snapshot))return;
+        void Resume()
+        {
+            // Prepare only after the actual choice. Do not write to the source
+            // save or the auto; the forest writes after a valid arrival.
+            if(NativePrologueTravel.PrepareResume(entry.Snapshot) is not {} checkpoint)
+            {Notice("La région est indisponible. Votre sauvegarde a été conservée.");return;}
+            NativePrologueSave.ResumeClock(entry);
+            ResumeSnapshot(checkpoint);
+        }
+        if(archive.Automatic().Status==NativeSaveArchive.Status.Unreadable)
+            ConfirmShelter(archive,Resume,back);
+        else Resume();
+    }
+    void ConfirmShelter(NativeSaveArchive archive,Action continuation,Action back)
+    {
+        ResetChoices(true,"Sauvegarde automatique illisible");
+        Notice("L’enregistrement automatique est illisible ou appartient à une version incompatible. Pour poursuivre, le jeu peut le mettre à l’abri dans un dossier de récupération. Les fichiers d’origine seront conservés et les sauvegardes manuelles ne seront pas modifiées.");
+        Command("Mettre à l’abri et continuer",()=>
+        {
+            if(archive.ShelterUnreadableAutomatic())continuation();
+            else Notice("La mise à l’abri a échoué. Les fichiers n’ont pas été effacés.");
+        });
+        Command("Annuler",back).GrabFocus();
+    }
+    void ResumeSnapshot(NativePrologueSave.Snapshot checkpoint)
+    {
+        NativeProfile.NewPrologue=false;NativeProfile.ArrivingFromClearing=false;
+        NativeProfile.Resume=checkpoint;NativeProfile.ResumeCamp=false;
+        NativeProfile.Name=checkpoint.Name??"";
+        NativeProfile.NoOoluth=NoOoluthProgress.Restore(checkpoint.NoOoluth);
+        TransitionTo(NativePrologueTravel.ScenePath(checkpoint.Scene));
     }
 
     void PlayerName()
     {
         ResetChoices();
-        var input=new LineEdit{PlaceholderText="Prénom du Porteur",Text=NativeProfile.Name,MaxLength=30,CustomMinimumSize=new(0,58)};
+        var input=new LineEdit{PlaceholderText="Prénom du Porteur",MaxLength=30,CustomMinimumSize=new(460,58)};
+        var automatic=menuArchive.Automatic();
+        if(automatic.Status==NativeSaveArchive.Status.Unreadable)
+            Notice("La sauvegarde automatique est illisible. Vous pourrez choisir de la mettre à l’abri avant de commencer.");
+        else if(automatic.Occupied)Notice("La nouvelle traversée remplacera la sauvegarde automatique. Les sauvegardes manuelles restent intactes.");
         input.AddThemeStyleboxOverride("normal",NativeUi.Surface());
-        input.AddThemeFontSizeOverride("font_size",24);
+        input.AddThemeFontSizeOverride("font_size",25);
         choices.AddChild(input);
         void Start(){
             if(busy)return;
-            NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=false;
-            NativeProfile.Resume=null;
-            NativeProfile.NewPrologue=true;NativeProfile.Inventory=new();
-            NativeProfile.Name=input.Text.Trim();
-            TransitionTo(NativeProfile.ClearingScene);
+            string name=input.Text.Trim();
+            void Launch()
+            {
+                NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=false;
+                NativeProfile.Resume=null;
+                NativeProfile.NewPrologue=true;NativeProfile.Inventory=new();NativeProfile.NoOoluth=new();
+                NativeProfile.Name=name;
+                NativePrologueSave.StartNewClock();
+                TransitionTo(NativeProfile.ClearingScene,true);
+            }
+            if(menuArchive.Automatic().Status==NativeSaveArchive.Status.Unreadable)
+                ConfirmShelter(menuArchive,Launch,PlayerName);
+            else Launch();
         }
         Command("Entrer   ›",Start);
         Command("Retour",Discovery);
@@ -314,15 +500,108 @@ public partial class MainMenu : Control
         input.GrabFocus();
     }
 
-    void TransitionTo(string scene)
+    void TransitionTo(string scene,bool enterGate=false)
     {
         busy=true;
         var cover=new ColorRect{Color=Colors.Black,Modulate=new Color(1,1,1,0)};
         AddChild(cover);cover.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        float duration=enterGate&&!reduced?1.75f:.55f;
         var t=CreateTween();t.SetParallel(true);
-        t.TweenProperty(cover,"modulate:a",1,.45).SetTrans(Tween.TransitionType.Sine);
-        t.TweenProperty(music,"volume_db",-48,.45);
+        t.TweenProperty(titleIdentity,"modulate:a",0,.45).SetTrans(Tween.TransitionType.Sine);
+        t.TweenProperty(commandHost,"modulate:a",0,.45).SetTrans(Tween.TransitionType.Sine);
+        if(enterGate&&!reduced)t.TweenMethod(Callable.From<float>(value=>titleMaterial.SetShaderParameter("entrance_zoom",value)),0f,1f,1.35f).SetDelay(.40f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        var fade=t.TweenProperty(cover,"modulate:a",1,enterGate&&!reduced?.70f:.55f).SetTrans(Tween.TransitionType.Sine);
+        if(enterGate&&!reduced)fade.SetDelay(1.05f);
+        t.TweenProperty(music,"volume_db",-48,duration);
         t.SetParallel(false).TweenCallback(Callable.From(()=>Open(scene)));
+    }
+
+    void OpenPreviewArchive()
+    {
+        drawPreviewDirectory=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"iw-title-preview-"+Guid.NewGuid().ToString("N"));
+        var store=new NativeSaveArchive(drawPreviewDirectory);
+        var bag=new NativePrologueInventory();
+        var camp=new NativePrologueSave.Snapshot(NativePrologueSave.Version,"camp","Alix",208,864,false,3,CampArrival:2,Bag:bag.Export());
+        store.CreateManual(camp,620);
+        bag.IntroduceArtsFromStory();bag.ObserveLensRock();bag.MoveLensRock();
+        var grotto=camp with{Scene="grotte",Phase=4,TempleLayout=NativePrologueSave.GrottoLayout,X=320,Y=450,Bag=bag.Export()};
+        store.CreateManual(grotto,1190);
+        store.WriteAutomatic(grotto,1320);
+        OpenLoadMenu(store);
+    }
+    public override void _ExitTree()
+    {
+        if(drawPreviewDirectory==null)return;
+        try{if(Directory.Exists(drawPreviewDirectory))Directory.Delete(drawPreviewDirectory,true);}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){GD.PushWarning("Nettoyage de la prévisualisation impossible.");}
+    }
+
+    void VerifyNoOoluthResume()
+    {
+        try
+        {
+            if(!NativePrologueTravel.NoOoluthReady)throw new InvalidOperationException("Le territoire de No’Ooluth doit être réellement disponible pour la preuve de reprise.");
+            var checkpoint=NoOoluthSaveProof.CompletedFixture();
+            drawPreviewDirectory=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"iw-title-noooluth-"+Guid.NewGuid().ToString("N"));
+            var store=new NativeSaveArchive(drawPreviewDirectory);
+            if(store.CreateManual(checkpoint,7200)==null||!store.WriteAutomatic(checkpoint,7200))throw new InvalidOperationException("Préparation de l’ancienne archive complétée refusée.");
+            var manual=store.FilePath(1,NativeSaveArchive.Kind.Manual);var automatic=store.FilePath(0,NativeSaveArchive.Kind.Automatic);
+            byte[] originalManual=System.IO.File.ReadAllBytes(manual),originalAuto=System.IO.File.ReadAllBytes(automatic);
+            OpenLoadMenu(store);
+            if(loadRows.Count!=2||loadRows.Any(row=>row.Disabled)||loadRows.Any(row=>!row.Text.Contains("Acte II disponible"))||
+                !originalManual.SequenceEqual(System.IO.File.ReadAllBytes(manual))||!originalAuto.SequenceEqual(System.IO.File.ReadAllBytes(automatic)))
+                throw new InvalidOperationException("Ouvrir la liste ne doit ni bloquer ni réécrire l’ancienne archive complétée.");
+            NativeProfile.Inventory=NativePrologueInventory.Restore(checkpoint.Bag);
+            NativePrologueTravel.UpdateProofBag(GetTree());NativePrologueTravel.SetStage(GetTree(),"noooluth-resume-title");
+            loadRows[1].EmitSignal(Button.SignalName.Pressed);
+            if(NativeProfile.Resume is not {Scene:"noooluth",NoOoluth.RegionId:"canopy",NoOoluth.Layer:"ground",Completed:false} resumed||
+                !NativePrologueInventory.Equivalent(checkpoint.Bag,resumed.Bag)||!originalManual.SequenceEqual(System.IO.File.ReadAllBytes(manual))||
+                !originalAuto.SequenceEqual(System.IO.File.ReadAllBytes(automatic))||NativePrologueSave.PlaySeconds is not >=7200)
+                throw new InvalidOperationException("La migration à la sélection doit préserver la progression, la durée et les fichiers source.");
+            GD.Print("NOOOLUTH_LEGACY_ARCHIVE_OK : sélection native, même sac, même durée et archives complétées d’origine intactes.");
+        }
+        catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
+    }
+
+    void VerifyArchiveMenu()
+    {
+        string directory=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"iw-title-archive-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store=new NativeSaveArchive(directory);
+            OpenLoadMenu(store);
+            if(loadRows.Count!=0)throw new InvalidOperationException("Archive vide non reconnue.");
+            var camp=new NativePrologueSave.Snapshot(NativePrologueSave.Version,"camp","Alix",208,864,false,3,
+                CampArrival:2,Bag:new NativePrologueInventory().Export());
+            if(store.CreateManual(camp,3720)==null||!store.WriteAutomatic(camp with{Name="Bérénice"},1234))
+                throw new InvalidOperationException("Impossible de préparer deux sauvegardes indépendantes pour le titre.");
+            OpenLoadMenu(store);
+            if(loadRows.Count!=2||loadRows.Any(row=>row.Disabled)||!loadRows[0].Text.Contains("automatique")||
+                !loadRows[0].Text.Contains("Bérénice")||!loadRows[1].Text.Contains("Alix")||
+                !loadRows[1].Text.Contains("1 h 02"))throw new InvalidOperationException("Liste de chargement incomplète.");
+            var bag=new NativePrologueInventory();bag.IntroduceArtsFromStory();bag.ObserveLensRock();bag.MoveLensRock();
+            bag.Grotto.Present();bag.Grotto.Begin();bag.Grotto.Complete();bag.Grotto.FinishAftermath();bag.CompleteFernIntro();
+            var finale=camp with{Scene="corridor",Phase=4,Completed=true,TempleLayout=NativePrologueSave.CorridorLayout,
+                X=NativePrologueSave.PrologueEndX,Y=NativePrologueSave.PrologueEndY,Bag=bag.Export()};
+            if(store.CreateManual(finale,7200)==null)throw new InvalidOperationException("Préparation du point final refusée.");
+            OpenLoadMenu(store);
+            bool forestReady=NativePrologueTravel.NoOoluthReady;
+            if(loadRows.Count!=3||loadRows.Count(row=>row.Disabled)!=(forestReady?0:1)||
+                !loadRows.Single(row=>row.Text.Contains("Prologue terminé")).Text.Contains(forestReady?"Acte II disponible":"Suite à venir"))
+                throw new InvalidOperationException("La conclusion sauvegardée reste lisible et ne continue que vers une forêt réellement disponible.");
+            string autoFile=store.FilePath(0,NativeSaveArchive.Kind.Automatic);
+            System.IO.File.WriteAllText(autoFile,"fichier illisible de vérification");
+            OpenLoadMenu(store);
+            loadRows.Single(row=>!row.Disabled&&row.Text.Contains("Camp des fouilles")).EmitSignal(Button.SignalName.Pressed);
+            if(!subheading.Text.Contains("illisible")||!System.IO.File.Exists(autoFile)||busy)
+                throw new InvalidOperationException("La reprise manuelle avec auto illisible doit demander une confirmation avant chargement.");
+            choices.GetChildren().OfType<Button>().Single(b=>b.Text=="Annuler").EmitSignal(Button.SignalName.Pressed);
+            if(System.IO.File.ReadAllText(autoFile)!="fichier illisible de vérification"||loadRows.Count!=3||busy)
+                throw new InvalidOperationException("Annuler la mise à l’abri doit préserver les fichiers et rendre le choix.");
+            GD.Print("TITLE_SAVE_ARCHIVE_UI_OK : archive vide, automatique, manuelle, fin durable, refus et métadonnées réelles.");
+            Main();
+        }
+        finally{if(Directory.Exists(directory))Directory.Delete(directory,true);}
     }
 
     void Open(string scene)

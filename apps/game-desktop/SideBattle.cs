@@ -56,6 +56,11 @@ public partial class SideBattle : Control
     private readonly BattlePaint paint = new();
     private TacticalCombatEventDto? cue;
     private float elapsed, duration, motionDuration, impactHold, impactShownAt, autoWait, contactAt, visualClock;
+    private float actionScale=1, feedbackUntil, feedbackFade=.18f, recoveryTime;
+    private float ActionClock=>elapsed/actionScale;
+    private float ActionContact=>contactAt/actionScale;
+    private float ActionMotion=>motionDuration/actionScale;
+    private float ActionFeedbackAlpha=>BattleMotionTiming.FeedbackOpacity(elapsed,feedbackUntil,feedbackFade);
     private int flurryStrike;
     private (Guid Request,Order Order)? pendingOrder;
     private string preset = "", phase = "", panel = "", hint = "";
@@ -205,6 +210,7 @@ public partial class SideBattle : Control
     {
         if(automatic)GD.Print($"Film {Engine.GetProcessFrames()} {name}");
         phase = name; elapsed = 0; duration = length; motionDuration=length; impactHold=0; impactShownAt=0; contactAt=length*.44f; hit = false; autoWait = 1.42f;
+        actionScale=1;feedbackUntil=length;feedbackFade=.18f;recoveryTime=0;
         UpdateCamera();Controls(); QueueRedraw();
     }
     private void Enqueue(IEnumerable<TacticalCombatEventDto> events)
@@ -267,11 +273,15 @@ public partial class SideBattle : Control
         else flurryStrike=0;
         paint.Prepare(cue,Tex,beat);
         var timing=BattleMotionTiming.For(cue,reduced);
-        var presentation=BattleMotionTiming.Present(cue,paint.Duration(timing.Contact),reduced);
+        var presentation=BattleMotionTiming.Present(cue,paint.Duration(timing.Contact),reduced,beat is "first" or "middle" && flurryStrike>0);
         Phase("action",presentation.Total);
         motionDuration=presentation.Motion;
         contactAt=presentation.Contact;
         impactHold=presentation.ImpactHold;
+        actionScale=presentation.Scale;
+        feedbackUntil=presentation.FeedbackUntil;
+        feedbackFade=BattleMotionTiming.FeedbackFade;
+        recoveryTime=presentation.Rest;
         LayoutImpactReadouts(cue);
         PlanCamera();
         if(cue.SkillKey==PorteurInnate.Key||cue.SkillKey==PrologueEnemySkills.FlameBreath)
@@ -288,7 +298,10 @@ public partial class SideBattle : Control
         // A slow frame may cross the contact threshold late. Do not lose the
         // real reading window even if the animation clock has already advanced.
         if(impactHold>0&&elapsed>=contactAt)
-            duration=Math.Max(duration,elapsed+impactHold+.18f);
+        {
+            feedbackUntil=Math.Max(feedbackUntil,Math.Max(motionDuration,elapsed+impactHold)+feedbackFade);
+            duration=feedbackUntil+recoveryTime;
+        }
         if(IsClearing && air!=null && cue.TargetId is Guid victim && frames.TryGetValue(victim,out var targetFrame)
             && frames.TryGetValue(cue.ActorId,out var sourceFrame) && cue.Impacts.Any(i=>i.VitalityDelta>0&&!i.Missed&&!i.Dodged))
             air.KickUp(targetFrame.Foot,sourceFrame.Foot-targetFrame.Foot);
@@ -345,13 +358,18 @@ public partial class SideBattle : Control
         catch (Exception e) { GD.PushError(e.ToString()); automatic = false; if (IsInsideTree()) { hint = "Commande interrompue"; Controls(); } }
         finally { busy = false; }
     }
+    // One presentation clock for timed replay in the actual frame loop and its native proof.
+    private void AdvanceReplayTime(float dt)
+    {
+        elapsed += dt;visualClock+=dt;UpdateScriptedChoice();
+        if (phase == "action" && elapsed >= contactAt) Contact();
+        if (duration > 0 && elapsed >= duration) Next();
+    }
     public override void _Process(double delta)
     {
         if (smoke || view == null) return;
         var dt = (float)delta;
-        elapsed += dt;visualClock+=dt;UpdateScriptedChoice();
-        if (phase == "action" && elapsed >= contactAt) Contact();
-        if (duration > 0 && elapsed >= duration) Next();
+        AdvanceReplayTime(dt);
         TickTutorial(dt);
         if(automatic && IsClearing && phase=="verdict" && elapsed>2.6f && view.Status=="Completed" && !finished)
         {

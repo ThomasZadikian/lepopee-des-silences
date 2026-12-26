@@ -1,0 +1,622 @@
+using Godot;
+using System.Text.Json;
+
+/// <summary>Stable world coordinates, authored silhouettes and independent altitude lanes.
+/// The painting never determines the collision mask; both share the same source coordinates.
+/// Only the sectors intersecting a padded camera viewport are instantiated.</summary>
+internal sealed class NoOoluthTerrain
+{
+    internal const string Manifest="res://assets/noooluth/world.json";
+    internal const string Ground="ground", Upper="upper";
+    internal static readonly string[] LayerNames=["Lointains","CanopéeLointaine","SolPeint","Liaisons","Eau","DétailsSol","SousBois","RochesRacines","Ombres","FloreBasse","OcclusionTroncs","Porteur","FloreHaute","PremierPlan","Lumières","Particules"];
+    internal sealed record Cut(int Layer,Vector2[] Poly,Vector2 Anchor,string Height);
+    internal sealed record Prop(int Layer,string Texture,Vector2 Foot,Vector2 Size,float BlockingRadius,string Height,bool Breeze);
+    internal sealed record Route(string Id,Vector2[] Points,NoOoluthCartography.Access State=NoOoluthCartography.Access.Open);
+    internal sealed record Discovery(string Id,string Name,Vector2 At,string Height,string Climate,string Kind,float Radius);
+    internal sealed record Connection(string From,string To,Vector2 Start,Vector2 End);
+    internal sealed class Sector
+    {
+        internal readonly string Id,RegionId,Name,Plate;
+        internal readonly Vector2 Origin,Size;
+        internal readonly Vector2[][] Walkable,Obstacles,Water,UpperWalkable,UpperObstacles,Ramps;
+        internal readonly Cut[] Cuts;
+        internal readonly Prop[] Props;
+        internal readonly Vector2? Belvedere,AtlasUv;
+        internal readonly string? Panorama;
+        internal readonly string BelvedereHeight;
+        internal readonly int Order;
+        internal readonly bool Decorative,BakedClimate;
+        internal readonly Discovery[] Discoveries;
+        internal Rect2 Bounds=>new(Origin,Size);
+        internal Vector2 Center=>Origin+Size*.5f;
+        internal Sector(JsonElement e,int n)
+        {
+            Order=n;Decorative=e.TryGetProperty("decorative",out var deco)&&deco.GetBoolean();BakedClimate=e.TryGetProperty("bakedClimate",out var baked)&&baked.GetBoolean();Id=RequiredString(e,"id");RegionId=String(e,"regionId")??String(e,"region")??(Id switch{"northpass"=>"crags","rednorth"=>"red",_=>Id});Name=String(e,"name")??Id;
+            Plate=RequiredString(e,"plate");Origin=Point(e.GetProperty("origin"));Size=Point(e.GetProperty("size"));
+            if(Size.X<=0||Size.Y<=0||!float.IsFinite(Size.X)||!float.IsFinite(Size.Y))throw new InvalidDataException("Dimensions de secteur invalides : "+Id);
+            Walkable=Polygons(e,"walkable");Obstacles=Polygons(e,"obstacles");Water=Polygons(e,"water");Ramps=Polygons(e,"ramps");
+            UpperWalkable=Polygons(e,"upper");UpperObstacles=Polygons(e,"upperObstacles");
+            if(e.TryGetProperty("levels",out var levels))
+                foreach(var level in levels.EnumerateArray())
+                {
+                    if(!level.TryGetProperty("id",out var lid))continue;
+                    bool upper=lid.ValueKind==JsonValueKind.String?lid.GetString()==Upper:lid.ValueKind==JsonValueKind.Number&&lid.GetInt32()==1;
+                    if(upper){UpperWalkable=Polygons(level,"walkable");UpperObstacles=Polygons(level,"obstacles");}
+                }
+            Cuts=e.TryGetProperty("cuts",out var cuts)?cuts.EnumerateArray().Select(c=>new Cut(c.GetProperty("layer").GetInt32(),Polygon(c.GetProperty("poly")),Point(c.GetProperty("anchor")),Height(c))).ToArray():[];
+            Props=e.TryGetProperty("props",out var props)?props.EnumerateArray().Select(p=>new Prop(p.GetProperty("layer").GetInt32(),RequiredString(p,"texture"),Point(p.GetProperty("foot")),Point(p.GetProperty("size")),p.TryGetProperty("blockingRadius",out var radius)?Mathf.Max(0,radius.GetSingle()):0,Height(p),p.TryGetProperty("breeze",out var wind)?wind.GetBoolean():p.GetProperty("layer").GetInt32() is 6 or 9 or 12)).ToArray():[];
+            if(Cuts.Any(c=>c.Layer<0||c.Layer>15)||Props.Any(p=>p.Layer<0||p.Layer>15||p.Size.X<=0||p.Size.Y<=0))throw new InvalidDataException("Calque ou taille invalide : "+Id);
+            Belvedere=e.TryGetProperty("belvedere",out var b)&&b.ValueKind==JsonValueKind.Array?Point(b):null;
+            string? forced=String(e,"belvedereHeight");
+            BelvedereHeight=forced==Upper||forced==Ground?forced:
+                Belvedere is {} look&&UpperWalkable.Any(p=>In(look,p))&&!Walkable.Any(p=>In(look,p))?Upper:Ground;
+            AtlasUv=e.TryGetProperty("atlasUv",out var uv)&&uv.ValueKind==JsonValueKind.Array?Point(uv):null;
+            Panorama=String(e,"panorama");
+            Discoveries=e.TryGetProperty("discoveries",out var discoveries)?discoveries.EnumerateArray().Select(c=>new Discovery(
+                RequiredString(c,"id"),RequiredString(c,"name"),Origin+Point(c.GetProperty("at")),Height(c),
+                RequiredString(c,"climate"),String(c,"kind")??"terrain",c.TryGetProperty("radius",out var radius)?Mathf.Clamp(radius.GetSingle(),20,200):90)).ToArray():[];
+
+        }
+        internal bool Can(Vector2 p,string level)
+        {
+            if(Decorative)return false;
+            Vector2 q=p-Origin;
+            var floor=level==Upper?UpperWalkable:Walkable;
+            var walls=level==Upper?UpperObstacles:Obstacles;
+            return floor.Any(o=>In(q,o))&&!walls.Any(o=>In(q,o))
+                &&!Props.Any(prop=>prop.Height==level&&prop.BlockingRadius>0&&q.DistanceSquaredTo(prop.Foot)<prop.BlockingRadius*prop.BlockingRadius);
+        }
+        internal bool OnRamp(Vector2 world)=>Ramps.Any(p=>In(world-Origin,p));
+        internal bool Obstructs(Vector2 world,string level)
+        {
+            Vector2 q=world-Origin;
+            var walls=level==Upper?UpperObstacles:Obstacles;
+            return walls.Any(o=>In(q,o))||Props.Any(prop=>prop.Height==level&&prop.BlockingRadius>0&&q.DistanceSquaredTo(prop.Foot)<prop.BlockingRadius*prop.BlockingRadius);
+        }
+    }
+
+    internal readonly Vector2 Extent,Arrival;
+    internal readonly Sector[] Sectors,PlayableSectors;
+    internal readonly Vector2[][] Links;
+    internal readonly Route[] Routes;
+    internal readonly Connection[] Connections;
+    internal readonly string? ConnectorTexture;
+    internal readonly string? AtlasTexture;
+    readonly Rect2[] linkBounds;
+    readonly Dictionary<string,Sector> business;
+    internal Rect2 Bounds=>new(Vector2.Zero,Extent);
+    static string? String(JsonElement e,string k)=>e.TryGetProperty(k,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString():null;
+    static string RequiredString(JsonElement e,string k)=>String(e,k)??throw new InvalidDataException("Champ manquant : "+k);
+    static string Height(JsonElement e)=>String(e,"height")==Upper?Upper:Ground;
+    static Vector2 Point(JsonElement e)
+    {
+        if(e.ValueKind!=JsonValueKind.Array||e.GetArrayLength()!=2)throw new InvalidDataException("Coordonnée à 2 composantes requise.");
+        Vector2 p=new(e[0].GetSingle(),e[1].GetSingle());
+        if(!float.IsFinite(p.X)||!float.IsFinite(p.Y))throw new InvalidDataException("Coordonnée non finie.");
+        return p;
+    }
+    static Vector2[] Polygon(JsonElement e)=>e.EnumerateArray().Select(Point).ToArray();
+    static Vector2[][] Polygons(JsonElement e,string name)=>e.TryGetProperty(name,out var p)&&p.ValueKind==JsonValueKind.Array?
+        p.EnumerateArray().Select(x=>x.ValueKind==JsonValueKind.Object?Polygon(x.GetProperty("poly")):Polygon(x)).Where(x=>x.Length>=3).ToArray():[];
+    static bool In(Vector2 p,Vector2[] polygon)=>Geometry2D.IsPointInPolygon(p,polygon);
+    static Rect2 PolyBounds(Vector2[] p)
+    {
+        Vector2 min=p[0],max=p[0];foreach(var q in p){min=min.Min(q);max=max.Max(q);}
+        return new Rect2(min,max-min).Grow(1f);
+    }
+
+    internal NoOoluthTerrain(JsonElement d)
+    {
+        Extent=new(d.GetProperty("width").GetSingle(),d.GetProperty("height").GetSingle());
+        Arrival=Point(d.GetProperty("arrival"));
+        if(Extent.X<=0||Extent.Y<=0||!float.IsFinite(Extent.X)||!float.IsFinite(Extent.Y))throw new InvalidDataException("Étendue régionale invalide.");
+        Sectors=d.GetProperty("sectors").EnumerateArray().Select((x,i)=>new Sector(x,i)).ToArray();
+        if(Sectors.Length<1||Sectors.Select(s=>s.Id).Distinct().Count()!=Sectors.Length)throw new InvalidDataException("Secteurs vides ou en doublon.");
+        Links=Polygons(d,"links");linkBounds=Links.Select(PolyBounds).ToArray();
+        ConnectorTexture=String(d,"connectorTexture");AtlasTexture=String(d,"atlasTexture")??String(d,"atlas");
+        PlayableSectors=Sectors.Where(s=>!s.Decorative).ToArray();
+        if(PlayableSectors.Length==0)throw new InvalidDataException("Aucun secteur d’exploration.");
+        business=PlayableSectors.GroupBy(s=>s.RegionId).ToDictionary(g=>g.Key,g=>g.FirstOrDefault(s=>s.Id==s.RegionId)??g.First());
+        Routes=d.TryGetProperty("routes",out var routes)?routes.EnumerateArray().Select((r,i)=>new Route(String(r,"id")??"route-"+i,Polygon(r.GetProperty("points")),Enum.TryParse<NoOoluthCartography.Access>(String(r,"state"),true,out var access)?access:NoOoluthCartography.Access.Open)).Where(r=>r.Points.Length>=2).ToArray():[];
+        Connections=d.TryGetProperty("connections",out var connections)?connections.EnumerateArray().Select(c=>new Connection(RequiredString(c,"from"),RequiredString(c,"to"),Point(c.GetProperty("start")),Point(c.GetProperty("end")))).ToArray():[];
+        if(Connections.Any(c=>!PlayableSectors.Any(s=>s.Id==c.From)||!PlayableSectors.Any(s=>s.Id==c.To)))throw new InvalidDataException("Raccord vers un secteur inconnu.");
+        if(!Can(Arrival))throw new InvalidDataException("L'arrivée à No’Ooluth n'est pas praticable : "+Arrival);
+    }
+    internal IReadOnlyList<Sector> Regions=>business.Values.ToArray();
+    internal Sector Region(Vector2 p)
+    {
+        // Nearest centre within authored rectangles makes overlap ownership
+        // stable; support plates are mapped onto their actual biome.
+        var s=PlayableSectors.Where(s=>s.Bounds.HasPoint(p)).MinBy(s=>s.Center.DistanceSquaredTo(p))
+            ??PlayableSectors.MinBy(s=>s.Center.DistanceSquaredTo(p))!;
+        return s;
+    }
+    internal Sector BusinessRegion(Vector2 p)=>business[Region(p).RegionId];
+    internal bool Can(Vector2 p)=>Can(p,Ground);
+    internal bool Can(Vector2 p,string level)
+    {
+        if(!float.IsFinite(p.X)||!float.IsFinite(p.Y)||!Bounds.HasPoint(p))return false;
+        foreach(var s in PlayableSectors)
+            if(s.Bounds.Grow(1).HasPoint(p)&&s.Can(p,level))return true;
+        if(level!=Ground)return false;
+        for(int i=0;i<Links.Length;i++)
+            if(linkBounds[i].HasPoint(p)&&In(p,Links[i]))
+                return !PlayableSectors.Any(s=>s.Bounds.Grow(1).HasPoint(p)&&s.Obstructs(p,Ground));
+        return false;
+    }
+    internal bool Ramp(Vector2 p)=>PlayableSectors.Any(s=>s.Bounds.Grow(1).HasPoint(p)&&s.OnRamp(p));
+    internal readonly record struct Pose(Vector2 Foot,string Height);
+    internal bool Step(Pose from,Vector2 to,out Pose result)
+    {
+        var other=from.Height==Upper?Ground:Upper;
+        // May change level ONLY inside an authored ramp. A bridge does not
+        // become traversable just because its pixels overlap a lower path.
+        bool valid=Can(to,from.Height);
+        bool ramp=Ramp(from.Foot)||Ramp(to);
+        string dest=valid?from.Height:(ramp&&Can(to,other)?other:"");
+        if(valid&&ramp&&Can(to,other)&&from.Foot.DistanceSquaredTo(to)>.00001f)
+        {
+            // At a painted ramp both masks may overlap before the bridge and
+            // ground separate. Follow the projected heading to the first
+            // exclusive continuation, rather than waiting until far outside
+            // the ramp before noticing that the old lane has ended.
+            var heading=(to-from.Foot).Normalized();
+            for(float ahead=8;ahead<=200;ahead+=8)
+            {
+                var q=to+heading*ahead;
+                bool prior=Can(q,from.Height),alternate=Can(q,other);
+                if(!alternate)break;
+                if(!prior){dest=other;break;}
+            }
+        }
+        result=new Pose(to,dest);
+        return dest.Length>0;
+    }
+    internal bool Segment(Pose from,Vector2 to,out Pose result,float step=7)
+    {
+        result=from;int n=Math.Max(1,Mathf.CeilToInt(from.Foot.DistanceTo(to)/step));
+        for(int i=1;i<=n;i++)
+        {
+            if(!Step(result,from.Foot.Lerp(to,i/(float)n),out var next))return false;
+            result=next;
+        }
+        return true;
+    }
+    internal Pose Move(Pose start,Vector2 direction,float distance)
+    {
+        if(direction.LengthSquared()<.0001f||distance<=0)return start;
+        Vector2 forward=direction.Normalized();var pos=start;
+        int n=Math.Max(1,Mathf.CeilToInt(distance/2));float step=distance/n;
+        for(int i=0;i<n;i++)
+        {
+            if(Segment(pos,pos.Foot+forward*step,out var next,1)){pos=next;continue;}
+            bool advanced=false;
+            foreach(float a in new[]{.30f,.58f,.85f,1.10f,1.35f})
+            {
+                if(Segment(pos,pos.Foot+forward.Rotated(a)*step,out next,1)||Segment(pos,pos.Foot+forward.Rotated(-a)*step,out next,1))
+                {pos=next;advanced=true;break;}
+            }
+            if(!advanced&&Segment(pos,pos.Foot+forward*step*.5f,out next,1)){pos=next;advanced=true;}
+            if(!advanced)break;
+        }
+        return pos;
+    }
+    internal Pose RecoverPose(Pose p,Vector2 fallback)
+    {
+        if(Can(p.Foot,p.Height))return p;
+        for(int ring=1;ring<=10;ring++)
+            for(int i=0;i<16;i++)
+            {
+                var q=p.Foot+Vector2.FromAngle(i*Mathf.Tau/16)*(ring*8);
+                if(Can(q,p.Height))return new Pose(q,p.Height);
+            }
+        return new Pose(Can(fallback)?fallback:Arrival,Ground);
+    }
+    internal Vector2 Recover(Vector2 p,Vector2 fallback)=>RecoverPose(new Pose(p,Ground),fallback).Foot;
+
+    // A mathematically legal point can be tangent to a painted polygon.
+    // Avoid such grazing waypoints on automatic travel: the actual fixed
+    // movement ticks subdivide a line at different positions than A*.
+    // A small clearance on both sides keeps both samplings on the same
+    // visible ground. Very short endpoint connectors may legitimately hug
+    // a border; keyboard movement retains ordinary point collision.
+    bool PathSegment(Pose from,Vector2 to,out Pose result,bool endpoint=false)
+    {
+        result=from;float distance=from.Foot.DistanceTo(to);
+        int n=Math.Max(1,Mathf.CeilToInt(distance/1.2f));
+        Vector2 side=(to-from.Foot).Normalized().Orthogonal()*4f;
+        for(int i=1;i<=n;i++)
+        {
+            var p=from.Foot.Lerp(to,i/(float)n);
+            if(!Step(result,p,out var next))return false;
+            result=next;
+            if((endpoint&&(i<=5||n-i<=5))||Ramp(p))continue;
+            // Keep the planned path well within the painted support.
+            if(!Can(p+side,next.Height)||!Can(p-side,next.Height))return false;
+        }
+        return true;
+    }
+
+    // Lazy A* around the player's clicked destination. A swept segment is
+    // authoritative even on narrow passages, and a node carries its height.
+    readonly record struct Key(int X,int Y,string Height);
+    internal Pose[] Path(Pose from,Vector2 target)
+    {
+        if(!Can(from.Foot,from.Height)||(!Can(target,Ground)&&!Can(target,Upper)))return [];
+        if(PathSegment(from,target,out var direct,true))return [direct];
+        const float unit=18;
+        Key At(Vector2 p,string h)=>new(Mathf.RoundToInt(p.X/unit),Mathf.RoundToInt(p.Y/unit),h);
+        Vector2 Pos(Key k)=>new(k.X*unit,k.Y*unit);
+        var start=At(from.Foot,from.Height);
+        // Connect to the nearest grid samples without jumping through a wall.
+        var candidates=Enumerable.Range(-2,5).SelectMany(dx=>Enumerable.Range(-2,5).Select(dy=>new Key(start.X+dx,start.Y+dy,from.Height)))
+            .OrderBy(k=>Pos(k).DistanceSquaredTo(from.Foot));
+        // The nearest valid grid sample may be on the wrong side of a
+        // thin clearance or on an isolated sliver beside a natural obstacle.
+        // Seed all reachable samples with their actual connector cost. This
+        // keeps a reversible route reversible even at irregular shorelines.
+        var d=new Dictionary<Key,float>();var prev=new Dictionary<Key,Key>();var open=new PriorityQueue<Key,float>();
+        foreach(var k in candidates)
+            if(PathSegment(from,Pos(k),out var hit,true)&&hit.Height==from.Height)
+            {
+                float cost=from.Foot.DistanceTo(Pos(k));
+                d[k]=cost;open.Enqueue(k,cost+Pos(k).DistanceTo(target));
+            }
+        if(d.Count==0)return [];
+        var closed=new HashSet<Key>();int budget=24000;
+        while(open.TryDequeue(out var here,out _)&&budget-->0)
+        {
+            if(!closed.Add(here))continue;
+            Vector2 at=Pos(here);Pose current=new(at,here.Height);
+            if(at.DistanceTo(target)<unit*2.7f&&PathSegment(current,target,out var end,true))
+            {
+                var list=new List<Pose>{end};
+                for(var back=here;;){list.Add(new Pose(Pos(back),back.Height));if(!prev.TryGetValue(back,out var prior))break;back=prior;}
+                list.Reverse();
+                // Greedily combine nodes when there is a direct legal segment.
+                var compact=new List<Pose>();var cursor=from;
+                for(int i=0;i<list.Count;)
+                {
+                    int next=i;
+                    for(int j=Math.Min(list.Count-1,i+15);j>i;j--)
+                        if(PathSegment(cursor,list[j].Foot,out var reached,j==list.Count-1||i==0)&&reached.Height==list[j].Height){next=j;break;}
+                    compact.Add(list[next]);cursor=list[next];i=next+1;
+                }
+                return compact.ToArray();
+            }
+            for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)
+            {
+                if(dx==0&&dy==0)continue;
+                Vector2 next=at+new Vector2(dx,dy)*unit;
+                if(!PathSegment(current,next,out var step))continue;
+                var key=At(next,step.Height);if(closed.Contains(key))continue;
+                float cost=d[here]+at.DistanceTo(next);
+                if(d.TryGetValue(key,out var old)&&cost>=old)continue;
+                d[key]=cost;prev[key]=here;open.Enqueue(key,cost+next.DistanceTo(target));
+            }
+        }
+        return [];
+    }
+}
+
+/// <summary>Camera-local painted chunks. All visible geometry comes from the
+/// authored plates and alpha props; cuts use registered plate UVs and sort at
+/// their true foot. The renderer does not own collision or progression.</summary>
+internal sealed class NoOoluthScenery
+{
+    readonly NoOoluthTerrain terrain;
+    readonly Node2D world;
+    readonly bool reduced;
+    readonly Node2D[] groups;
+    readonly Dictionary<string,Chunk> chunks=[];
+    readonly Dictionary<string,Texture2D> textureCache=[];
+    readonly HashSet<string> pending=[];
+    readonly HashSet<string> failed=[];
+    readonly NoOoluthWeather weather;
+    readonly CanvasItemMaterial flat=new(){LightMode=CanvasItemMaterial.LightModeEnum.Unshaded};
+    readonly CanvasItemMaterial glow=new(){LightMode=CanvasItemMaterial.LightModeEnum.Unshaded,BlendMode=CanvasItemMaterial.BlendModeEnum.Add};
+    readonly Texture2D brush;
+    readonly Sprite2D shadow,lantern;
+    readonly Node2D actorGroup;
+    Texture2D? faunaAtlas;
+    float clock;
+    internal int ActiveCount=>chunks.Count;
+    internal int CacheCount=>textureCache.Count;
+    internal int PeakActive {get;private set;}
+    internal int LayerCount=>groups.Count(g=>g.GetChildren().Any(IsPopulated));
+    internal IReadOnlyList<Node2D> Groups=>groups;
+    static bool IsPopulated(Node n)=>n is CanvasItem c&&c.Visible&&(n is not Node2D||n.GetChildCount()>0||n is Sprite2D or Polygon2D);
+    sealed class Chunk
+    {
+        internal readonly NoOoluthTerrain.Sector Sector;
+        internal readonly Node2D?[] Nodes=new Node2D?[16];
+        internal readonly PicturalCharacterLight? Illumination;
+        internal readonly List<(Sprite2D Sprite,Vector2 Anchor,float Phase)> Motes=[];
+        internal Sprite2D? Animal;
+        internal AtlasTexture? AnimalCell;
+        internal Vector2 AnimalAnchor;
+        internal float Seed;
+        internal Chunk(NoOoluthTerrain.Sector sector,Texture2D plate){Sector=sector;Illumination=sector.Decorative?null:new PicturalCharacterLight(plate);}
+    }
+    static Texture2D Brush()
+    {
+        using var img=Image.CreateEmpty(64,64,false,Image.Format.Rgba8);
+        for(int y=0;y<64;y++)for(int x=0;x<64;x++)
+        {
+            var v=new Vector2((x-31.5f)/32,(y-31.5f)/32);
+            img.SetPixel(x,y,new Color(1,1,1,Mathf.Pow(Mathf.Max(0,1-v.LengthSquared()),2.8f)));
+        }
+        return ImageTexture.CreateFromImage(img);
+    }
+    static int Depth(float y,string height)=>Mathf.Clamp(Mathf.RoundToInt(y/6)-1800,-1800,0)+(height==NoOoluthTerrain.Upper?2100:0);
+    static int Z(int layer,Vector2 at,string height,int order=0)=>layer switch
+    {
+        0=>-4090,1=>-3540,2=>-3800+order,3=>-3680,4=>-3530,5=>-3420,6=>-3310,
+        7=>Depth(at.Y,height),8=>Depth(at.Y,height)-2,9=>Depth(at.Y,height),10=>Depth(at.Y,height)+1,
+        11=>Depth(at.Y,height)+2,12=>Depth(at.Y,height)+1,13=>3000,14=>Depth(at.Y,height)-1,15=>3100,_=>0
+    };
+    internal static int ActorDepth(NoOoluthTerrain.Pose p)=>Z(11,p.Foot,p.Height);
+
+    internal NoOoluthScenery(Node2D world,NoOoluthTerrain terrain,bool reduced,NoOoluthWeather.Climate? climate=null,IReadOnlyDictionary<string,Texture2D>? prewarmed=null)
+    {
+        this.terrain=terrain;this.world=world;this.reduced=reduced;weather=new NoOoluthWeather(reduced,climate);
+        if(prewarmed!=null)foreach(var (key,texture) in prewarmed)textureCache[key]=texture;
+        groups=NoOoluthTerrain.LayerNames.Select((s,i)=>new Node2D{Name=$"Calque{i+1:D2}_{s}"}).ToArray();
+        foreach(var g in groups)world.AddChild(g);actorGroup=groups[11];brush=Brush();weather.AttachParticles(groups[15]);
+        // Continuous dark pigment beneath the plates/links, not a per-room
+        // black vignette. Edge overlap another actual painted plate before
+        // the region boundary; camera clamps at the extent.
+        groups[0].AddChild(new Polygon2D{Polygon=[Vector2.Zero,new(terrain.Extent.X,0),terrain.Extent,new(0,terrain.Extent.Y)],Color=new(.08f,.12f,.135f),ZIndex=Z(0,Vector2.Zero,NoOoluthTerrain.Ground),Material=flat});
+        if(terrain.ConnectorTexture is {} connector)
+        {
+            var texture=LoadTexture(connector);
+            foreach(var p in terrain.Links)
+            {
+                var blend=weather.LinkMaterial(p);
+                groups[3].AddChild(new Polygon2D{Polygon=p,UV=p.Select(v=>v*.60f).ToArray(),Texture=texture,
+                    TextureRepeat=CanvasItem.TextureRepeatEnum.Enabled,TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps,
+                    ZIndex=Z(3,p[0],NoOoluthTerrain.Ground),Material=blend});
+            }
+        }
+        else
+        {
+            // Links are under the paintings. Any connector polygon exposed
+            // outside a plate retains a restrained ground pigment.
+            foreach(var p in terrain.Links)
+                groups[3].AddChild(new Polygon2D{Polygon=p,Color=new(.165f,.19f,.15f),ZIndex=-3980,Material=flat});
+        }
+        shadow=new Sprite2D{Name="OmbrePorteur",Texture=brush,Scale=new(.87f,.30f),Modulate=new(.015f,.024f,.035f,.68f),Material=flat};
+        groups[8].AddChild(shadow);
+        lantern=new Sprite2D{Name="LanternePeinte",Texture=brush,Scale=new(3.2f,1.9f),Modulate=new(1,.62f,.22f,.13f),Material=glow};
+        groups[14].AddChild(lantern);
+        if(!reduced&&ResourceLoader.Exists("res://assets/ambiance/faune-aquarelle.webp"))faunaAtlas=GD.Load<Texture2D>("res://assets/ambiance/faune-aquarelle.webp");
+    }
+    internal void AddActor(Sprite2D actor)=>actorGroup.AddChild(actor);
+    Texture2D LoadTexture(string key)
+    {
+        if(textureCache.TryGetValue(key,out var found))return found;
+        Resource? r=null;
+        if(pending.Remove(key))
+        {
+            var status=ResourceLoader.LoadThreadedGetStatus(key);
+            if(status==ResourceLoader.ThreadLoadStatus.InProgress||status==ResourceLoader.ThreadLoadStatus.Loaded)
+                r=ResourceLoader.LoadThreadedGet(key);
+        }
+        r??=GD.Load<Texture2D>(key);
+        if(r is not Texture2D t)throw new InvalidDataException("Texture de No’Ooluth absente : "+key);
+        textureCache[key]=t;return t;
+    }
+    static IEnumerable<string> Paths(NoOoluthTerrain.Sector s)=>s.Props.Select(p=>p.Texture).Append(s.Plate).Distinct();
+    Node2D Node(Chunk chunk,int layer)
+    {
+        if(chunk.Nodes[layer] is {} node)return node;
+        node=new Node2D{Name=chunk.Sector.Id+"_"+(layer+1),Position=chunk.Sector.Origin};
+        groups[layer].AddChild(node);chunk.Nodes[layer]=node;return node;
+    }
+    Vector4 Seam(NoOoluthTerrain.Sector s)
+    {
+        // Fade only the newer right/bottom plate over the older fully opaque
+        // neighbour. Both plates must cover the entire seam, so no black gap
+        // or double-fade to transparency appears at four-way corners.
+        float left=0,top=0,right=0,bottom=0;var b=s.Bounds;
+        foreach(var a in terrain.Sectors)
+        {
+            if(a.Order>=s.Order||!a.Bounds.Intersects(b))continue;
+            var ab=a.Bounds;var meet=ab.Intersection(b);
+            bool horizontal=ab.Position.X<b.Position.X-1&&meet.Size.Y>Mathf.Min(s.Size.Y,a.Size.Y)*.5f;
+            bool vertical=ab.Position.Y<b.Position.Y-1&&meet.Size.X>Mathf.Min(s.Size.X,a.Size.X)*.5f;
+            if(horizontal)left=Mathf.Max(left,meet.Size.X/s.Size.X);
+            if(vertical)top=Mathf.Max(top,meet.Size.Y/s.Size.Y);
+            if(!s.Decorative&&a.Decorative&&ab.Position.X>b.Position.X+1&&meet.Size.Y>s.Size.Y*.5f)right=Mathf.Max(right,meet.Size.X/s.Size.X);
+            if(!s.Decorative&&a.Decorative&&ab.Position.Y>b.Position.Y+1&&meet.Size.X>s.Size.X*.5f)bottom=Mathf.Max(bottom,meet.Size.Y/s.Size.Y);
+        }
+        return new Vector4(Mathf.Min(left,.25f),Mathf.Min(top,.25f),Mathf.Min(right,.25f),Mathf.Min(bottom,.25f));
+    }
+    // Occluders draw above the hero and therefore above adjacent plates.
+    // They must feather at BOTH sides of every overlap, including an
+    // older plate's right/bottom edge. Otherwise a foliage silhouette
+    // can visibly re-introduce a sharp cropped edge after the floor blends.
+    Vector4 CutFeather(NoOoluthTerrain.Sector s)
+    {
+        float left=0,top=0,right=0,bottom=0;var b=s.Bounds;
+        foreach(var a in terrain.Sectors)
+        {
+            if(a==s||!a.Bounds.Intersects(b))continue;
+            var ab=a.Bounds;var meet=ab.Intersection(b);
+            if(meet.Size.Y>Mathf.Min(s.Size.Y,a.Size.Y)*.5f)
+            {
+                if(ab.Position.X<b.Position.X-1)left=Mathf.Max(left,meet.Size.X/s.Size.X);
+                if(ab.Position.X>b.Position.X+1)right=Mathf.Max(right,meet.Size.X/s.Size.X);
+            }
+            if(meet.Size.X>Mathf.Min(s.Size.X,a.Size.X)*.5f)
+            {
+                if(ab.Position.Y<b.Position.Y-1)top=Mathf.Max(top,meet.Size.Y/s.Size.Y);
+                if(ab.Position.Y>b.Position.Y+1)bottom=Mathf.Max(bottom,meet.Size.Y/s.Size.Y);
+            }
+        }
+        return new(Mathf.Min(left,.25f),Mathf.Min(top,.25f),Mathf.Min(right,.25f),Mathf.Min(bottom,.25f));
+    }
+    Chunk Build(NoOoluthTerrain.Sector s)
+    {
+        var tex=LoadTexture(s.Plate);var chunk=new Chunk(s,tex);
+        var seam=weather.PlateMaterial(s.Origin,s.Size,Seam(s),s.RegionId,s.BakedClimate);
+        var cutFeather=CutFeather(s);var foreground=weather.PlateMaterial(s.Origin,s.Size,cutFeather,s.RegionId,s.BakedClimate);
+        Node(chunk,2).AddChild(new Sprite2D{Name="Peinture",Texture=tex,Centered=false,Scale=s.Size/tex.GetSize(),
+            ZIndex=Z(2,s.Origin,NoOoluthTerrain.Ground,s.Order),Material=seam,TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps});
+        Polygon2D Cut(int layer,Vector2[] p,Vector2 anchor,string height,Material material)
+        {
+            int z=Z(layer,s.Origin+anchor,height,s.Order);
+            var poly=new Polygon2D{Polygon=p,UV=p.Select(v=>v/s.Size*tex.GetSize()).ToArray(),Texture=tex,ZIndex=z,Material=material,TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
+            Node(chunk,layer).AddChild(poly);return poly;
+        }
+        foreach(var p in s.Water)
+        {
+            Cut(4,p,p[0],NoOoluthTerrain.Ground,weather.WaterMaterial(s.Origin,s.Size,p,s.RegionId,cutFeather,s.BakedClimate));
+        }
+        foreach(var c in s.Cuts)
+        {
+            if(c.Poly.Length<3)continue;
+            Cut(c.Layer,c.Poly,c.Anchor,c.Height,foreground);
+        }
+        int floraCount=0;
+        foreach(var p in s.Props)
+        {
+            var texture=LoadTexture(p.Texture);
+            var sprite=new Sprite2D{Texture=texture,Centered=false,Position=p.Foot-new Vector2(p.Size.X*.5f,p.Size.Y),
+                Scale=p.Size/texture.GetSize(),ZIndex=Z(p.Layer,s.Origin+p.Foot,p.Height),TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
+            Node(chunk,p.Layer).AddChild(sprite);
+            bool canBreeze=p.Breeze&&floraCount<12;
+            if(canBreeze)floraCount++;
+            sprite.Material=weather.PropMaterial(s.Origin+sprite.Position,p.Size,s.RegionId,canBreeze,floraCount*2.399f,
+                foliage:p.Breeze||p.Layer is 6 or 9 or 12 or 13,emissive:p.Texture.Contains("lamp",StringComparison.Ordinal));
+            // Even soft, nonblocking foliage must have a contact with the
+            // painted soil; keep the small shadow independent of collision.
+            float contact=p.BlockingRadius>0?p.BlockingRadius:
+                p.Layer is 6 or 7 or 9 or 10 or 12?Mathf.Clamp(p.Size.X*.105f,10,42):0;
+            if(contact>0&&p.Layer>=6&&p.Layer<=12)
+            {
+                var shade=new Sprite2D{Texture=brush,Position=p.Foot,Scale=new(Mathf.Clamp(contact/25,.3f,3.8f),Mathf.Clamp(contact/79,.20f,1.1f)),Modulate=new(.02f,.03f,.025f,p.BlockingRadius>0?.30f:.18f),Material=flat,ZIndex=Z(8,s.Origin+p.Foot,p.Height)};
+                Node(chunk,8).AddChild(shade);
+            }
+        }
+        // Noninteractive local light flecks and one small atlas animal per
+        // active visible chunk. Seeded from stable order, no gameplay RNG.
+        if(!reduced&&!s.Decorative)
+        {
+            var rng=new Random(1381+s.Order*977);
+            chunk.Seed=rng.NextSingle()*13f;
+            Vector2 Anchor()
+            {
+                for(int i=0;i<80;i++)
+                {
+                    var q=new Vector2(rng.NextSingle()*.84f+.08f,rng.NextSingle()*.70f+.15f)*s.Size;
+                    if(s.Can(q+s.Origin,NoOoluthTerrain.Ground))return q;
+                }
+                return s.Walkable.FirstOrDefault()?.FirstOrDefault()??s.Size*.5f;
+            }
+            for(int i=0;i<5;i++)
+            {
+                var anchor=Anchor();var mote=new Sprite2D{Texture=brush,Position=anchor,Scale=Vector2.One*(.10f+rng.NextSingle()*.12f),Modulate=new(.93f,.81f,.46f,.28f),Material=glow,ZIndex=Z(15,s.Origin+anchor,NoOoluthTerrain.Ground)};
+                Node(chunk,15).AddChild(mote);chunk.Motes.Add((mote,anchor,rng.NextSingle()*Mathf.Tau));
+            }
+            if(faunaAtlas is {} sheet)
+            {
+                int row=s.RegionId=="marsh"?0:s.RegionId=="red"?3:0;
+                var cell=new AtlasTexture{Atlas=sheet,Region=new Rect2(0,row*128,128,128),FilterClip=true};
+                var anchor=Anchor();
+                var animal=new Sprite2D{Name="Papillon",Texture=cell,Scale=Vector2.One*.28f,Position=anchor,Visible=false,
+                    ZIndex=Depth(anchor.Y+s.Origin.Y,NoOoluthTerrain.Ground)+3,TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
+                Node(chunk,15).AddChild(animal);chunk.Animal=animal;chunk.AnimalCell=cell;chunk.AnimalAnchor=anchor;
+            }
+        }
+        chunks[s.Id]=chunk;return chunk;
+    }
+    // Developer overview: the identical chunk Build path renders every
+    // registered pixel and depth group at the full world coordinates. It is
+    // never called in normal exploration or gameplay streaming.
+    internal void BuildOverview()
+    {
+        foreach(var s in terrain.Sectors)
+            if(!chunks.ContainsKey(s.Id))Build(s);
+        shadow.Hide();lantern.Hide();
+        foreach(var chunk in chunks.Values)
+        {
+            foreach(var (mote,_,_) in chunk.Motes)mote.Hide();
+            chunk.Animal?.Hide();
+        }
+        weather.Update(0,terrain.Bounds,false,at=>terrain.Region(at).RegionId);
+    }
+    internal void Update(Vector2 focus,Vector2 viewport,float zoom,NoOoluthTerrain.Pose player,Sprite2D hero,float dt,bool ambient)
+    {
+        clock+=dt;
+        Vector2 span=viewport/zoom;
+        Rect2 visible=new(focus-span*.5f,span);
+        Rect2 near=visible.Grow(160),warm=visible.Grow(850);
+        // Warm both neighbouring plates and their independent props before
+        // the moving viewport arrives. Discard out-of-neighbourhood strong
+        // references, including finished requests that are no longer relevant.
+        var needed=terrain.Sectors.Where(s=>s.Bounds.Intersects(near)).ToArray();
+        var warmed=terrain.Sectors.Where(s=>s.Bounds.Intersects(warm)).ToArray();
+        var wanted= warmed.SelectMany(Paths).Concat(needed.SelectMany(Paths)).ToHashSet();
+        if(terrain.ConnectorTexture is {} connector)wanted.Add(connector);
+        foreach(var key in wanted)
+        {
+            if(textureCache.ContainsKey(key)||pending.Contains(key)||failed.Contains(key))continue;
+            if(ResourceLoader.LoadThreadedRequest(key,"Texture2D")==Error.Ok)pending.Add(key);
+            else failed.Add(key); // visible path uses ordinary loader and diagnostics
+        }
+        foreach(string key in pending.ToArray())
+        {
+            var status=ResourceLoader.LoadThreadedGetStatus(key);
+            if(status==ResourceLoader.ThreadLoadStatus.Loaded)
+            {
+                var r=ResourceLoader.LoadThreadedGet(key);
+                if(wanted.Contains(key)&&r is Texture2D t)textureCache[key]=t;
+                pending.Remove(key);
+            }
+            else if(status!=ResourceLoader.ThreadLoadStatus.InProgress){pending.Remove(key);failed.Add(key);}
+        }
+        foreach(var s in needed)
+            if(!chunks.ContainsKey(s.Id))Build(s);
+        var keep=needed.Select(s=>s.Id).ToHashSet();
+        foreach(var id in chunks.Keys.Where(k=>!keep.Contains(k)).ToArray())
+        {
+            var chunk=chunks[id];
+            foreach(var n in chunk.Nodes)
+                if(n is {} node){node.GetParent().RemoveChild(node);node.QueueFree();}
+            chunks.Remove(id);
+        }
+        foreach(var path in textureCache.Keys.Where(k=>!wanted.Contains(k)).ToArray())textureCache.Remove(path);
+        PeakActive=Math.Max(PeakActive,ActiveCount);
+        if(chunks.TryGetValue(terrain.Region(player.Foot).Id,out var owner))
+        {
+            owner.Illumination?.Apply(hero,(player.Foot-owner.Sector.Origin)/owner.Sector.Size,.14f);
+            weather.ApplyCharacter(hero,owner.Sector.RegionId);
+        }
+        shadow.Position=player.Foot;shadow.ZIndex=Z(8,player.Foot,player.Height);
+        lantern.Position=player.Foot+new Vector2(22,-12);lantern.ZIndex=Z(14,player.Foot,player.Height);
+        lantern.Modulate=weather.LanternTint(new Color(1,.62f,.22f,reduced?.11f:.115f+.018f*Mathf.Sin(clock*2.7f)),terrain.Region(player.Foot).RegionId);
+        weather.Update(dt,visible,ambient,at=>terrain.Region(at).RegionId);
+        int animalBudget=3;
+        foreach(var c in chunks.Values)
+        {
+            foreach(var (mote,anchor,phase) in c.Motes)
+            {
+                mote.Visible=ambient&&visible.HasPoint(c.Sector.Origin+anchor);
+                if(!mote.Visible)continue;
+                mote.Position=anchor+new Vector2(8*Mathf.Sin(clock*.38f+phase),6*Mathf.Cos(clock*.31f+phase)-16);
+                mote.Modulate=weather.MoteTint(new Color(.94f,.84f,.52f,.18f+.13f*Mathf.Sin(clock*.9f+phase)),c.Sector.RegionId);
+            }
+            if(c.Animal is not {} a||c.AnimalCell is not {} atlas)continue;
+            float t=Mathf.PosMod(clock+c.Seed,22f)/22f;
+            Vector2 ground=c.AnimalAnchor+new Vector2(Mathf.Sin(t*Mathf.Tau)*58,Mathf.Cos(t*Mathf.Tau)*25);
+            a.Visible=ambient&&animalBudget>0&&t<.42f&&visible.HasPoint(c.Sector.Origin+ground);
+            if(!a.Visible)continue;
+            animalBudget--;a.Position=ground+new Vector2(0,-29-Mathf.Sin(clock*2.8f)*7);
+            a.ZIndex=Depth(c.Sector.Origin.Y+ground.Y,NoOoluthTerrain.Ground)+3;
+            atlas.Region=new Rect2(Mathf.PosMod(Mathf.FloorToInt(clock*7),4)*128,atlas.Region.Position.Y,128,128);
+            a.Modulate=weather.Tint(new Color(1,1,1,Mathf.SmoothStep(0,.055f,t)*(1-Mathf.SmoothStep(.35f,.42f,t))),c.Sector.RegionId);
+        }
+    }
+    internal Color Tint(Vector2 at)=>chunks.TryGetValue(terrain.Region(at).Id,out var c)&&c.Illumination is {} illumination?weather.Tint(illumination.Tint((at-c.Sector.Origin)/c.Sector.Size,.14f),c.Sector.RegionId):new Color(.83f,.89f,.91f);
+}

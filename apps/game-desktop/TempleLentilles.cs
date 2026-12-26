@@ -144,7 +144,11 @@ public partial class TempleLentilles : Node2D
         },()=>lensVeil.Active);
         hud.AddChild(notebook);
         dialog=new NativeConversationOverlay(viewport);hud.AddChild(dialog);dialog.Hide();
-        dialog.AddChoice("Retour au titre",()=>{if(!RevealText()){SaveLens();GetTree().ChangeSceneToFile(NativeProfile.MenuScene);}});
+        dialog.AddChoice("Sauvegarder",()=>{if(!RevealText())OpenManualSave();});
+        dialog.AddChoice("Retour au titre",()=>{if(!RevealText()){
+            if(!connected||TrySaveLens())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
+            else{dialogTitle="Sauvegarde impossible";dialogText="Réessayez avant de quitter.";letterTime=999;RefreshDialog();}
+        }});
         dialog.AddChoice("Reprendre",()=>{if(!RevealText())dialog.Hide();});
         dialog.GuiInput+=e=>{if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}){if(arrivalActive&&storyMode)AdvanceLensLine();else RevealOrClose();dialog.AcceptEvent();}};
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
@@ -184,7 +188,7 @@ public partial class TempleLentilles : Node2D
         if(e is InputEventKey{Pressed:true,Echo:false} key)
         {
             if(key.Keycode==Key.Escape)OpenMenu();
-            if(key.Keycode==Key.F5)SaveLens();
+            if(key.Keycode==Key.F5)OpenManualSave();
             if(key.Keycode==Key.E&&!TryPuzzleNear()&&connected&&foot.DistanceTo(entrance)<95)Go(entrance);
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} m)

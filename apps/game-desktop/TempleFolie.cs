@@ -157,6 +157,7 @@ public partial class TempleFolie : Node2D
         notebook=new ExplorerNotebook(notebookButton,Party,SaveFolie,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");SaveFolie();},()=>veil.Active,()=>inventory);
         hud.AddChild(notebook);
         menu=new NativeConversationOverlay(viewport);hud.AddChild(menu);menu.Hide();
+        menu.AddChoice("Sauvegarder",OpenManualSave);
         menu.AddChoice("Reprendre",()=>menu.Hide());
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
         var veilLayer=new CanvasLayer{Layer=1};AddChild(veilLayer);
@@ -176,6 +177,11 @@ public partial class TempleFolie : Node2D
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
     }
 
+    void OpenManualSave()
+    {
+        if(!connected||arriving||arrivalDialogue.Active||transitioning||encounterOpening||inventory.FolieEncounters.Pending||notebook.IsOpen||arts.BlocksMovement)return;
+        menu.Hide();path.Clear();pendingFind=null;NativeManualSaveOverlay.Open(this,NativePrologueTravel.Destination("folie",foot,4,campArrival));
+    }
     void OpenMenu()
     {
         if(!CanExplore)return;
@@ -232,7 +238,7 @@ public partial class TempleFolie : Node2D
         if(e is InputEventKey{Pressed:true,Echo:false} key)
         {
             if(key.Keycode==Key.Escape)OpenMenu();
-            if(key.Keycode==Key.F5)SaveFolie();
+            if(key.Keycode==Key.F5)OpenManualSave();
             if(key.Keycode==Key.E&&!arts.BlocksMovement)
             {
                 // Integration hook only; no preview scene automatically changes the traversal.

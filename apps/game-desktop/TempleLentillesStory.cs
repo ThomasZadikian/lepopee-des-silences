@@ -291,10 +291,18 @@ public partial class TempleLentilles
         }
         catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
     }
-    void SaveLens()
+    NativePrologueSave.Snapshot LensCheckpoint()=>NativePrologueTravel.Destination("lentilles",foot,4,campArrival);
+    bool TrySaveLens()
     {
-        if(!connected||arrivalActive||PuzzleBusy||transitioning||NativePrologueSave.SuppressWrites)return;
-        NativePrologueSave.Write(NativePrologueTravel.Destination("lentilles",foot,4,campArrival));
+        if(NativePrologueSave.SuppressWrites)return true;
+        if(!connected||arrivalActive||PuzzleBusy||transitioning)return false;
+        return NativePrologueSave.Write(LensCheckpoint());
+    }
+    void SaveLens()=>TrySaveLens();
+    void OpenManualSave()
+    {
+        if(!connected||preview||arrivalActive||PuzzleBusy||transitioning||notebook.IsOpen||quickArts.BlocksMovement)return;
+        dialog.Hide();path.Clear();pendingPuzzle=null;NativeManualSaveOverlay.Open(this,LensCheckpoint());
     }
     void ReturnToGallery()
     {

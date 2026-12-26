@@ -144,12 +144,12 @@ internal partial class BattleDossierPanel:Control
         }
         var stats=new GridContainer{Columns=2};stats.AddThemeConstantOverride("h_separation",8);contents.AddChild(stats);
         foreach(var (key,title,value,explanation) in new (string,string,int,string)[]{
-            ("attack","Attaque",c.AttackPower,$"Attaque : {c.AttackPower}. Elle détermine la puissance de l’attaque classique physique et renforce les techniques physiques."),
-            ("defense","Défense",c.Defense,$"Défense : {c.Defense}. Elle réduit les dégâts des techniques physiques reçues. L’attaque classique, elle, ne dépend pas directement de la défense adverse."),
-            ("magic-attack","Att. magique",c.MagicAttack,$"Attaque magique : {c.MagicAttack}. Elle amplifie les dégâts des techniques magiques, comme Perce-nuit, indépendamment de l’attaque physique."),
-            ("magic-defense","Déf. magique",c.MagicDefense,$"Défense magique : {c.MagicDefense}. Elle atténue les dégâts des techniques magiques reçues, notamment ceux de Perce-nuit."),
+            ("attack","Attaque",c.AttackPower,$"Attaque : {c.AttackPower}. Elle détermine la puissance des attaques physiques, y compris les attaques de base physiques."),
+            ("defense","Défense",c.Defense,$"Défense : {c.Defense}. Elle réduit les dégâts physiques reçus, y compris ceux d’une attaque de base physique."),
+            ("magic-attack","Att. magique",c.MagicAttack,$"Attaque magique : {c.MagicAttack}. Elle amplifie les dégâts magiques, notamment ceux de Perce-nuit et des attaques de base magiques."),
+            ("magic-defense","Déf. magique",c.MagicDefense,$"Défense magique : {c.MagicDefense}. Elle réduit les dégâts magiques reçus, y compris ceux d’une attaque de base magique."),
             ("speed","Vitesse",c.Speed,$"Vitesse : {c.Speed}. Au début de chaque tour complet, l’ordre d’initiative est recalculé : en règle générale, les plus rapides jouent en premier."),
-            ("focus","Focus",c.Focus,$"Focus : {c.Focus}. Chaque point donne {Leds.GameEngine.Domain.Combats.Typing.CriticalHitCalibration.CritChancePerFocus*100:0} % de chance de critique aux techniques offensives, jusqu’à {Leds.GameEngine.Domain.Combats.Typing.CriticalHitCalibration.MaxCritChance*100:0} %. L’attaque classique ne peut pas critiquer.")})
+            ("focus","Focus",c.Focus,$"Focus : {c.Focus}. Chaque point donne {Leds.GameEngine.Domain.Combats.Typing.CriticalHitCalibration.CritChancePerFocus*100:0} % de chance de critique, jusqu’à {Leds.GameEngine.Domain.Combats.Typing.CriticalHitCalibration.MaxCritChance*100:0} %. Une attaque de base peut aussi être critique. Les soins et les effets périodiques peuvent également être critiques.")})
             Field(stats,key,title,obscured?"???":value.ToString(),explanation);
         if(obscured)Field(stats,"evasion","Esquive","???","");
         Section("Affinités défensives");

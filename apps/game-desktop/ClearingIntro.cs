@@ -32,6 +32,8 @@ public partial class ClearingIntro : Node2D
     internal static readonly Vector2[] Lantern = [new(19,-23),new(22,-26),new(21,-26),new(-24,-23),new(22,-24)];
     IntroHud hud=null!;
     MapAtmosphere atmosphere=null!;
+    AmbientLife clearingLife=null!;
+    int livingPlants;
     PicturalCharacterLight characterLight=null!;
     ColorRect veil=null!;
     Beat beat;
@@ -99,6 +101,12 @@ public partial class ClearingIntro : Node2D
             wolf=new Sprite2D { Centered=false,Texture=wolfRest,Visible=false };
             ExplorationCharsets.Configure(hero);ExplorationCharsets.Configure(wolf);
             characterLight=new(Tex("sous-bois"));
+            livingPlants=AmbientFoliage.Attach(world.GetChildren().OfType<Node2D>()
+                .SelectMany(layer=>layer.GetChildren().OfType<Sprite2D>())
+                .Where(prop=>prop!=fern&&(prop.Name.ToString().StartsWith("fougere-")||
+                    prop.Name.ToString().StartsWith("herbe-")||prop.Name.ToString().StartsWith("fleurs-sauvages-"))),
+                reducedMotion,maximum:12);
+            clearingLife=new(world,AmbientLife.Room.Clearing,mapSize,reducedMotion,paintedLight:characterLight);
             world.AddChild(hero);world.AddChild(wolf);
             // All pools use the same direction as the sun breaks painted into the path.
             atmosphere=new MapAtmosphere(world,
@@ -369,6 +377,11 @@ public partial class ClearingIntro : Node2D
         MapAtmosphere.Pool? flower=beat is Beat.RevealHerb or Beat.Notice or Beat.ApproachHerb
             ? new(new(890,356),new(96,60),-.27f,new Color(1,.76f,.38f,.19f)) : null;
         atmosphere.Update(delta,contacts,lamp,flower,!afterCombat&&beat>=Beat.StandOff?.5f:1);
+        // Keep the wolf confrontation clear. On revisits the harmless wildlife
+        // is visible; the opening gets a little life only before the search closes in.
+        bool tranquil=(afterCombat&&beat==Beat.FreeWalk&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true)||
+            (!afterCombat&&beat>=Beat.OpeningPause&&beat<Beat.Zoom&&speaker==""&&!wolfVisible);
+        clearingLife.Update(delta,heroFoot,tranquil);
         hud.QueueRedraw();
     }
     public override void _Process(double delta)
@@ -379,6 +392,10 @@ public partial class ClearingIntro : Node2D
     }
     void Verify()
     {
+        clearingLife.Verify(AmbientLife.Room.Clearing);
+        if(reducedMotion?livingPlants!=0:livingPlants==0||livingPlants>12)
+            throw new InvalidOperationException("Couche de végétation de la clairière invalide.");
+        GD.Print("AMBIENT_FOLIAGE_OK Clearing : "+livingPlants+" frondes et herbes peintes.");
         PrologueVisualChecks.VerifyLive(this,"clearing",hero,world);
         ExplorationCharsets.Verify();
         int count=0;CombatRequested+=()=>count++;

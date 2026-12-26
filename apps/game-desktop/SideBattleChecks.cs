@@ -316,6 +316,26 @@ public partial class SideBattle
         ClickCombatPoint(frames[wolfId].Bounds.GetCenter());
         if(phase=="ready"||selection!=null)
             throw new Exception("Le clic réel sur le loup n’a pas confirmé la cible.");
+        // Exercise the real frame clock: contact cannot resolve early, readout is
+        // fully legible, a quiet recovery follows, then the existing guard lesson.
+        var attackCue=cue;
+        if(phase!="action"||attackCue?.SkillKey!=TacticalBasicAttack.Key||contactAt<=.08f)
+            throw new Exception("Le premier impact doit suivre le geste du Porteur.");
+        int beforeGuard=replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard;
+        AdvanceReplayTime(contactAt-.02f);
+        if(hit||replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard!=beforeGuard||buttons.Count!=0)
+            throw new Exception("L’impact ou les commandes sont apparus trop tôt.");
+        AdvanceReplayTime(.05f); // Cross contact on a late frame.
+        if(!hit||replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=beforeGuard)
+            throw new Exception("Le résultat réel doit être appliqué au contact.");
+        AdvanceReplayTime(impactHold-.04f);
+        if(ActionFeedbackAlpha<.99f||readouts.Count==0||cue!=attackCue||buttons.Count!=0)
+            throw new Exception("Le résultat a disparu avant la fin du temps de lecture.");
+        AdvanceReplayTime(feedbackUntil+recoveryTime*.5f-elapsed);
+        if(phase!="action"||cue!=attackCue||ActionFeedbackAlpha!=0||elapsed<motionDuration||buttons.Count!=0)
+            throw new Exception("Le repos doit laisser le décor respirer avant le prochain événement.");
+        AdvanceReplayTime(duration-elapsed+.01f);
+        GD.Print("CLEARING_PACED_ACTION_OK : attente réelle du contact, lecture, fondu, repos sans commandes.");
         Drain();
         if(phase!="tutorial-guard"||!guardLessonShown||life[wolfId]!=ClearingEncounter.StartingWolfVitality||
             replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=20)
@@ -392,7 +412,10 @@ public partial class SideBattle
         if(!requiredLessons.All(key=>lessons.Any(l=>l.Key==key))||
             !lessons.Single(l=>l.Key=="vitality").Explanation.Contains("100")||
             !lessons.Single(l=>l.Key=="bonus").Explanation.Contains("10 %")||
-            !lessons.Single(l=>l.Key=="skill-skill.wolf.bite").Explanation.Contains("Morsure"))
+            !lessons.Single(l=>l.Key=="skill-skill.wolf.bite").Explanation.Contains("Morsure")||
+            !lessons.Single(l=>l.Key=="defense").Explanation.Contains("attaque de base physique")||
+            !lessons.Single(l=>l.Key=="magic-defense").Explanation.Contains("attaque de base magique")||
+            !lessons.Single(l=>l.Key=="focus").Explanation.Contains("Une attaque de base peut aussi être critique"))
             throw new Exception("Chaque donnée du vrai dossier doit avoir une explication concrète.");
         for(int i=0;i<lessons.Count;i++)
         {

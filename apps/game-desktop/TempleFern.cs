@@ -118,6 +118,7 @@ public partial class TempleFern : Node2D
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,Party,Save,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");Save();},()=>veil.Active,()=>inventory);hud.AddChild(notebook);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
+        menu.AddChoice("Sauvegarder",OpenManualSave);
         menu.AddChoice("Reprendre",()=>menu.Hide());
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
         BuildObservationUi();
@@ -132,6 +133,11 @@ public partial class TempleFern : Node2D
         world.AddChild(veilGround);
         arts=new ExplorationArtPalette(this,world,hud,()=>CanExplore,Party,veil,Save,StopFernMovement,scenery.Can,-1992,1,reduced,()=>inventory);
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
+    }
+    void OpenManualSave()
+    {
+        if(!connected||transitioning||StoryActive||notebook.IsOpen||arts.BlocksMovement||observationDialog?.Visible==true)return;
+        menu.Hide();StopFernMovement();NativeManualSaveOverlay.Open(this,NativePrologueTravel.Destination("faille",foot,4,campArrival));
     }
     void OpenMenu()
     {
@@ -175,7 +181,7 @@ public partial class TempleFern : Node2D
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
             if(k.Keycode==Key.Escape){OpenMenu();return;}
-            if(k.Keycode==Key.F5){Save();return;}
+            if(k.Keycode==Key.F5){OpenManualSave();return;}
             if(k.Keycode==Key.E&&FindNear() is { } find){ApproachFind(find);return;}
             if(k.Keycode==Key.E&&NearbyObservation() is { } observation){GoObservation(observation);return;}
             if(k.Keycode==Key.E&&CorridorAvailable&&foot.DistanceTo(scenery.Exit)<68){if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))EnterCorridor();else Go(scenery.Exit);return;}
@@ -259,6 +265,7 @@ public partial class TempleFern : Node2D
         if(StoryActive)world.Position+=FernShake;
         ExplorationCharsets.Place(hero,foot,Cell,row,ExplorationCharsets.Frame(distance,moved>.01f),flip);
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;LayoutFernStoryActors();scenery.ExitConnected=inventory.FernIntroComplete&&!StoryActive;scenery.Update(foot,focus,flip,dt);
+        scenery.Life.Update(dt,foot,CanExplore);
         LayoutFernFinds();
         bool show=CanExplore&&veil.Active&&!arts.IsOpen;veilTint.Visible=veilGround.Visible=show;
         if(show)
@@ -279,6 +286,7 @@ public partial class TempleFern : Node2D
     void Verify()
     {
         void Require(bool good,string message){if(!good)throw new InvalidOperationException(message);}
+        scenery.Life.Verify(AmbientLife.Room.Fern);
         Require(scenery.LayerCount==16,"Seize calques effectifs requis.");
         Require(scenery.Can(scenery.Entrance)!=scenery.EntranceBlocked&&scenery.Can(scenery.Arrival)&&scenery.Can(scenery.Exit),"Seuils cohérents avec l’éboulement.");
         Require(!scenery.Can(new(780,480))&&!scenery.Can(new(1100,350)),"Ruisseau et racines non praticables.");

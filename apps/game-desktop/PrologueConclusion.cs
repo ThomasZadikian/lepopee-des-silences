@@ -1,14 +1,14 @@
 using Godot;
 
 /// <summary>Living chapter painting, then a durable checkpoint at the final threshold.
-/// No video, no forest scene or fabricated encounter. Input remains locked.</summary>
+/// Continue into the actual forest only when its walkable arrival exists. Input remains locked.</summary>
 public partial class PrologueConclusion : Control
 {
     internal const string EndMessage="Le prologue est terminé. La suite arrive bientôt";
-    const float PaintingSeconds=12f, MessageAt=13f, SaveAt=17.5f;
+    const float PaintingSeconds=12f, MessageAt=13f, ContinueAt=13.5f, SaveAt=17.5f;
     readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
     readonly bool film=OS.GetCmdlineUserArgs().Contains("--prologue-end-film");
-    NativePrologueSave.Snapshot? pending;
+    NativePrologueSave.Snapshot? pending, forestArrival;
     ShaderMaterial paintMaterial=null!;
     ColorRect shade=null!;
     Label message=null!,error=null!;
@@ -21,6 +21,7 @@ public partial class PrologueConclusion : Control
         pending=NativeProfile.Resume;
         if(!film&&(pending is not {Scene:"corridor",Completed:false,X:2928,Y:682}||!NativePrologueSave.Valid(pending)))
         {GD.PushError("Seuil de fin de prologue invalide.");GetTree().Quit(1);return;}
+        if(!film&&pending!=null)forestArrival=NativePrologueTravel.PrepareResume(pending with{Completed=true});
         var painting=new TextureRect{Texture=GD.Load<Texture2D>("res://assets/chapters/acte-ii.webp"),
             ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCovered,
             MouseFilter=MouseFilterEnum.Ignore};
@@ -51,9 +52,9 @@ public partial class PrologueConclusion : Control
         paintMaterial.SetShaderParameter("motion_scale",reduced?0f:1f);
         dust.QueueRedraw();
         shade.Modulate=new Color(1,1,1,Mathf.SmoothStep(0,1,Mathf.Clamp((clock-PaintingSeconds)/(MessageAt-PaintingSeconds),0,1)));
-        message.Visible=clock>=MessageAt;
+        message.Visible=forestArrival==null&&clock>=MessageAt;
         message.Modulate=new Color(1,1,1,Mathf.SmoothStep(0,1,Mathf.Clamp((clock-MessageAt)/.7f,0,1)));
-        if(clock>=SaveAt)Finish();
+        if(clock>=(forestArrival==null?SaveAt:ContinueAt))Finish();
     }
     void DrawDust()
     {
@@ -75,18 +76,31 @@ public partial class PrologueConclusion : Control
         if(pending==null)return;
         var completed=pending with{Completed=true};
         bool verification=OS.GetCmdlineUserArgs().Contains("--faille-flow-smoke");
-        string path=verification?System.IO.Path.Combine(System.IO.Path.GetTempPath(),$"iw-prologue-completed-{Guid.NewGuid():N}.json"):NativePrologueSave.Path;
+        string? path=verification?System.IO.Path.Combine(System.IO.Path.GetTempPath(),$"iw-prologue-completed-{Guid.NewGuid():N}.json"):null;
         if(!NativePrologueSave.Write(completed,path))
         {failed=true;error.Show();retry.Show();retry.GrabFocus();return;}
         if(verification)
         {
             NativePrologueTravel.VerifyCheckpoint(completed);
-            GetTree().Root.SetMeta("prologue_completed_save",path);
-            NativePrologueTravel.SetStage(GetTree(),"title-after-prologue");
+            GetTree().Root.SetMeta("prologue_completed_save",path!);
+            NativePrologueTravel.SetStage(GetTree(),forestArrival==null?"title-after-prologue":"noooluth-after-prologue");
         }
         saving=true;failed=false;error.Hide();retry.Hide();
         NativeProfile.Resume=null;NativeProfile.ResumeCamp=false;
-        CallDeferred(nameof(ReturnToTitle));
+        CallDeferred(forestArrival==null?nameof(ReturnToTitle):nameof(ContinueToForest));
+    }
+    void ContinueToForest()
+    {
+        if(forestArrival is not {} destination)return;
+        // The completed corridor checkpoint is already durable. Preparing
+        // the scene does not overwrite it; No’Ooluth persists its recovered
+        // walkable foot and discoveries only after arrival.
+        NativePrologueTravel.LoadScene(GetTree(),NativeProfile.NoOoluthScene,"No’Ooluth",()=>
+        {
+            NativeProfile.Resume=destination;NativeProfile.ResumeCamp=false;
+            NativeProfile.NewPrologue=false;NativeProfile.ArrivingFromClearing=false;
+            NativeProfile.NoOoluth=NoOoluthProgress.Restore(destination.NoOoluth);
+        });
     }
     void ReturnToTitle()
     {
@@ -104,10 +118,19 @@ public partial class PrologueConclusion : Control
             Advance(11.9f);
             if(message.Visible||saving)throw new InvalidOperationException("La peinture doit précéder le message.");
             Advance(1.9f);
-            if(!message.Visible||message.Text!=EndMessage||saving)throw new InvalidOperationException("Le message doit rester lisible avant la sauvegarde.");
-            Advance(4f);
-            if(!saving||!GetTree().Root.HasMeta("prologue_completed_save"))throw new InvalidOperationException("Fin du prologue non enregistrée.");
-            GD.Print("PROLOGUE_END_LIVE_OK : peinture animée, annonce, sauvegarde puis retour.");
+            if(forestArrival==null)
+            {
+                if(!message.Visible||message.Text!=EndMessage||saving)throw new InvalidOperationException("Le message doit rester lisible avant la sauvegarde.");
+                Advance(4f);
+                if(!saving||!GetTree().Root.HasMeta("prologue_completed_save"))throw new InvalidOperationException("Fin du prologue non enregistrée.");
+                GD.Print("PROLOGUE_END_LIVE_OK : peinture animée, annonce, sauvegarde puis retour (suite non raccordée).");
+            }
+            else
+            {
+                if(message.Visible||!saving||NativePrologueTravel.Stage(GetTree())!="noooluth-after-prologue"||!GetTree().Root.HasMeta("prologue_completed_save"))
+                    throw new InvalidOperationException("La peinture doit enchaîner sur l’Acte II sans message de suite indisponible, après sauvegarde du seuil.");
+                GD.Print("PROLOGUE_END_LIVE_OK : peinture animée, sauvegarde durable puis transition vers No’Ooluth.");
+            }
         }
         catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }

@@ -17,7 +17,7 @@ public partial class SideBattle
         if(targets.Length==0)return;
         var mouth=new Vector2(source.Bounds.Position.X+source.Bounds.Size.X*.12f,
             source.Bounds.Position.Y+source.Bounds.Size.Y*.52f)+Offset(cue.ActorId);
-        float time=reduced?.83f:elapsed;
+        float time=reduced?.83f:ActionClock;
         float reach=Mathf.SmoothStep(0,.92f,time);
         float taper=1-Mathf.SmoothStep(1.03f,1.8f,time);
         if(taper<=0||reach<=.001f)return;

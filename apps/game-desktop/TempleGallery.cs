@@ -169,7 +169,8 @@ public partial class TempleGallery : Node2D
         Stop();paused=pause;speaker=title;sentence=text;letterTime=0;
         foreach(var b in dialogChoices){dialog.Choices.RemoveChild(b);b.QueueFree();}
         dialogChoices.Clear();dialog.Choices.Hide();
-        if(pause)dialogChoices.Add(dialog.AddChoice("Retour au menu",()=>{if(!RevealText())BackToMenu();}));
+        if(pause){dialogChoices.Add(dialog.AddChoice("Sauvegarder",()=>{if(!RevealText())OpenManualSave();}));
+            dialogChoices.Add(dialog.AddChoice("Retour au menu",()=>{if(!RevealText())BackToMenu();}));}
         dialogChoices.Add(dialog.AddChoice(pause?"Reprendre":"Fermer",()=>{if(!RevealText())CloseDialog();}));
         dialog.Show();GetViewport().GuiGetFocusOwner()?.ReleaseFocus();RefreshDialog();Layout(0,0);
     }
@@ -195,15 +196,25 @@ public partial class TempleGallery : Node2D
     void Stop(){path.Clear();pending=RouteEnd.None;}
 
     NativePrologueSave.Snapshot Checkpoint()=>NativePrologueTravel.Destination("gallery",foot,4,campArrival);
-    void SaveCheckpoint()
+    bool TrySaveCheckpoint()
     {
-        if(!connected||transitioning||NativePrologueSave.SuppressWrites)return;
-        if(!NativePrologueSave.Write(Checkpoint()))GD.PushWarning("Impossible d’enregistrer la progression dans la galerie.");
+        if(NativePrologueSave.SuppressWrites)return true;
+        if(!connected||transitioning)return false;
+        bool saved=NativePrologueSave.Write(Checkpoint());
+        if(!saved)GD.PushWarning("Impossible d’enregistrer la progression dans la galerie.");
+        return saved;
+    }
+    void SaveCheckpoint()=>TrySaveCheckpoint();
+    void OpenManualSave()
+    {
+        if(!connected||preview||transitioning||notebook.IsOpen||quickGalleryArts.BlocksMovement||dialog.Visible&&!paused)return;
+        if(dialog.Visible)CloseDialog();
+        Stop();NativeManualSaveOverlay.Open(this,Checkpoint());
     }
     void BackToMenu()
     {
-        SaveCheckpoint();
-        GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
+        if(!connected||TrySaveCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
+        else Present("Sauvegarde impossible","Impossible d’enregistrer la partie. Réessayez avant de quitter.",true);
     }
     void ReturnToAtrium()
     {
@@ -235,7 +246,7 @@ public partial class TempleGallery : Node2D
             else if(k2.Keycode==Key.E&&foot.DistanceTo(stairs)<72)Go(stairs,RouteEnd.Stair);
             else if(k2.Keycode==Key.E&&NearPainting())Go(paintingStand,RouteEnd.Painting);
             else if(k2.Keycode==Key.Escape)OpenPause();
-            else if(k2.Keycode==Key.F5)SaveCheckpoint();
+            else if(k2.Keycode==Key.F5)OpenManualSave();
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})
         {

@@ -39,11 +39,11 @@ public partial class SideBattle
         DrawString(f, new(x, y), text, align, width, size, color ?? ink);
     }
     private void Center(string s, float y, int size, Color? c = null, bool title = true) => LabelAt(s, 0, y, size, c, 1672, true, title);
-    private void FadeBand(float y, float height)
+    private void FadeBand(float y, float height,float opacity=1)
     {
         for (int i = 0; i < 120; i++)
         {
-            float a = Math.Min(1, Math.Min(i, 119 - i) / 30f);
+            float a = opacity*Math.Min(1, Math.Min(i, 119 - i) / 30f);
             DrawRect(new(356 + i * 8, y, 8, height), new(.06f, .04f, .1f, .93f * a));
             DrawRect(new(356 + i * 8, y, 8, 1), new Color(gold, a));
             DrawRect(new(356 + i * 8, y + height, 8, 1), new Color(gold, a));
@@ -124,7 +124,7 @@ public partial class SideBattle
             if(id==cue.ActorId)return Vector2.Zero;
             if(hit&&cue.Impacts.Any(h=>h.CombatantId==id&&(h.VitalityDelta>0||h.GuardAbsorbed>0)))
             {
-                float age=elapsed-contactAt;
+                float age=ActionClock-ActionContact;
                 if(age<.32f)return new Vector2(Mathf.Sin(age*72)*5*(1-age/.32f),0);
             }
             return Vector2.Zero;
@@ -181,7 +181,7 @@ public partial class SideBattle
                 return(walk,new Rect2(origin,Vector2.One*128*scale),new Rect2(step*128,256,128,128));
             }
             int index=Array.IndexOf(seats,seat);
-            float age=hitAt.TryGetValue(seat.Id,out float at)?(visualClock-at)*1000:float.PositiveInfinity;
+            float age=hitAt.TryGetValue(seat.Id,out float at)?(visualClock-at)*1000/actionScale:float.PositiveInfinity;
             // Phase freezes the initial cell on entry or reduced-motion, as in the web client.
             int frame=reduced||phase=="opening"?0:BattleCharsets.Frame(seat.Figure,visualClock+index*.43f,action?cue:null,progress,age);
             var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
@@ -315,7 +315,7 @@ public partial class SideBattle
             var color=halo.Colour;
             targetHalo.Draw(this,art,source,destination,halo);
             var tint = life[s.Id] <= 0 ? new Color(.44f, .42f, .5f, .5f) : Colors.White;
-            if (hit && elapsed < impactShownAt+.18f && cue?.Impacts.Any(h => h.CombatantId == s.Id && h.VitalityDelta > 0) == true) tint = new(1.7f, .73f, .6f);
+            if (hit && elapsed < impactShownAt+.18f*actionScale && cue?.Impacts.Any(h => h.CombatantId == s.Id && h.VitalityDelta > 0) == true) tint = new(1.7f, .73f, .6f);
             else tint*=SceneTint(new Vector2(rect.GetCenter().X,rect.End.Y));
             bool intangible=s.Figure=="prologue-veilleur"&&roster.Any(u=>u.Combatant.Id==s.Id&&u.Combatant.StatusEffects.Any(e=>e.Key==PrologueEnemySkills.DisappearStatus));
             float vanish=s.Figure=="prologue-veilleur"&&phase=="action"&&cue?.ActorId==s.Id&&cue.SkillKey==PrologueEnemySkills.Disappear
@@ -444,9 +444,13 @@ public partial class SideBattle
         Center($"T O U R  {view.RoundNumber}",111,13,gold,false);
         if (phase == "action" && cue != null)
         {
-            FadeBand(136, 82);
-            Center(cue.ActorName.ToUpperInvariant(), 164, 15, gold, false);
-            Center(ActionName(cue), 204, 36);
+            // The arena is allowed a genuine quiet beat: no action banner, readouts
+            // or command controls remain after this fade, before the next cue.
+            float feedback=ActionFeedbackAlpha;
+            if(feedback<=.001f)return;
+            FadeBand(136,82,feedback);
+            Center(cue.ActorName.ToUpperInvariant(),164,15,new Color(gold,feedback),false);
+            Center(ActionName(cue),204,36,new Color(ink,feedback));
             WorldTransform();
             if (frames.TryGetValue(cue.ActorId, out var source))
             {
@@ -480,13 +484,13 @@ public partial class SideBattle
                     }
                     if(dest==null)continue;
                     if(elapsed<motionDuration)
-                        paint.Draw(this,elapsed,origin,dest.Bounds.GetCenter()+Offset(id),dest.Bounds.Size.Y,reduced,id,shared,contactAt,RankGroundModule(cue)!=null,source.Bounds.Size.Y,cameraPose);
+                        paint.Draw(this,ActionClock,origin,dest.Bounds.GetCenter()+Offset(id),dest.Bounds.Size.Y,reduced,id,shared,ActionContact,RankGroundModule(cue)!=null,source.Bounds.Size.Y,cameraPose);
                     shared=false;
                 }
 
                 foreach (var hero in cue.HeroicCues ?? [])
                     if (frames.TryGetValue(hero.TargetId, out var mark))
-                        LabelAt("✦  Talent héroïque", mark.Foot.X - 120, mark.Foot.Y + 39, 19, gold, 240, true);
+                        LabelAt("✦  Talent héroïque", mark.Foot.X - 120, mark.Foot.Y + 39, 19, new Color(gold,feedback), 240, true);
 
             }
             if(hit)DrawImpactReadouts();
@@ -608,11 +612,11 @@ public partial class SideBattle
             foreach(var rank in seal.Ranks)
                 if((!activeRanks.Contains(rank)||!hit)&&RankAnchor(rank) is {} at)
                     paint.DrawModule(this,seal.SafeRank!=null?"gatehold":"crack",at.Foot,at.Height,visualClock,reduced,true,Tex);
-        if(active!=null&&elapsed>=contactAt-.06f)
+        if(active!=null&&ActionClock>=ActionContact-.06f)
             foreach(var rank in activeRanks)
                 if(RankAnchor(rank) is {} at)
                     paint.DrawModule(this,active,at.Foot,at.Height,
-                        Math.Max(0,elapsed-contactAt+.06f),reduced,false,Tex);
+                        Math.Max(0,ActionClock-ActionContact+.06f),reduced,false,Tex);
     }
     private void DrawPersistentFigures()
     {
@@ -740,7 +744,7 @@ public partial class SideBattle
         if(!ArtSealActive||cue==null||life.GetValueOrDefault(cue.ActorId)<=0||
            !frames.TryGetValue(cue.ActorId,out var actor))return;
         artSeal.Draw(this,actor.Foot+Offset(cue.ActorId),actor.Bounds.Size.Y,
-            BattleArtSeal.Sample(elapsed,contactAt,motionDuration,reduced));
+            BattleArtSeal.Sample(ActionClock,ActionContact,ActionMotion,reduced));
     }
     public override void _Draw()
     {
@@ -751,10 +755,10 @@ public partial class SideBattle
         battleDepth?.DrawMiddle(this);
         DrawUndergroundLights();
         DrawRankGround();DrawCombatVeil();DrawArtSeal();
-        if(phase=="action"&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
+        if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
             DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));
         Figures();DrawPersistentFigures();
-        if(phase=="action"&&cue?.SkillKey==PrologueEnemySkills.FlameBreath)DrawSalamanderBreath();
+        if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.FlameBreath)DrawSalamanderBreath();
         battleDepth?.DrawForeground(this,visualClock,reduced);
         ScreenTransform();
         if(DrawScriptedDialogue()||DrawReward()||DrawTutorialGuard())return;
