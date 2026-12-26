@@ -82,7 +82,8 @@ public partial class MainMenu : Control
             CallDeferred(nameof(OpenNoOoluthCartographyProof));return;
         }
         // All direct developer previews are write-denied by NativePrologueSave.
-        if(args.Any(a=>a is "--noooluth-smoke" or "--noooluth-regional-smoke" or "--noooluth-regional-route-smoke" or "--noooluth-tour" or "--noooluth-capture" or "--noooluth-preview"
+        if(args.Any(a=>a is "--noooluth-opening-smoke" or "--noooluth-opening-film" or "--noooluth-smoke" or "--noooluth-regional-smoke" or "--noooluth-regional-route-smoke" or "--noooluth-tour" or "--noooluth-capture" or "--noooluth-preview"
+                     ||a.StartsWith("--noooluth-opening-samples=",StringComparison.Ordinal)
                      ||a.StartsWith("--noooluth-at=",StringComparison.Ordinal)
                      ||a.StartsWith("--noooluth-world-capture=",StringComparison.Ordinal)
                      ||a.StartsWith("--noooluth-preview-route=",StringComparison.Ordinal))

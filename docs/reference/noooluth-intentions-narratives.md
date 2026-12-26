@@ -1,5 +1,5 @@
 # No’Ooluth · ouverture de l’Acte II
-**Trame de Thomas, 26 décembre 2026 à 10 h 01. À écrire et raccorder après réception de la carte complète.** Ce document ne décrit pas une cinématique déjà implémentée.
+**Trame de Thomas, 26 décembre 2026 à 10 h 01. Raccordée dans le moteur le 26 décembre.** La scène se déroule sur les vrais appuis de la Canopée d’arrivée, en accalmie, avec un panorama peint sans personnages ni titre incorporés. Elle n’est pas une vidéo.
 
 1. Les quatre compagnons débouchent dans No’Ooluth pendant l’accalmie. Ils sont subjugués par sa taille et sa beauté, mais ne comprennent pas comment une forêt, un ciel et des soleils peuvent exister dans une grotte.
 2. Satyr s’approche du bord et utilise Analyse. Hizumi essaie de retourner vers l’entrée de la grotte, mais un voile la repousse continuellement, à l’image des rochers de la Faille. Mina et le Porteur se rapprochent du bord. Une secousse les interrompt. Recul de caméra : révélation de la gigantesque entité au loin et présentation de l’ensemble de la forêt.
@@ -12,4 +12,9 @@
 ## Liberté d’exploration
 Le scénario conduit à la ville de No’Ooluth. La progression ne doit pas ouvrir/fermer arbitrairement des chemins : envisager les obstacles naturels débloqués avec le temps/les actions (racines, rochers), ou des ennemis trop dangereux. Thomas décidera de ces verrous, des chemins et des événements après réception du plan intégral des zones jouables. Aucun verrou ni ennemi n’est imposé dans la construction initiale du territoire.
 
-La disparition de Hizumi est un fait de cette **future** ouverture, pas un changement d’équipe déjà appliqué. Les moyens de retrouver Hizumi, l’identité et les motivations de l’Œil, les dialogues définitifs, les habitants de la cité, la météo effective et les campements restent à définir par Thomas.
+La disparition de Hizumi intervient durant l’ouverture ; à la fin de la scène, le Carnet et les Arts n’exposent plus Hizumi ni Apaisement, mais ses ressources et notes acquises sont conservées. Les sauvegardes versionnées retiennent l’ouverture terminée et l’absence de Hizumi ; aucune seconde exécution au chargement. Une sauvegarde antérieure au récit déjà au cœur de la forêt conserve son emplacement et ses quatre héros jusqu’au retour à l’arrivée. La quête principale indique « Trouver un abri » et la carte consigne sa disparition. Le contrôle et les menus sont verrouillés pendant la scène, puis rendus après le tutoriel. Les moyens de retrouver Hizumi, l’identité et les motivations de l’Œil, les dialogues définitifs, les habitants de la cité, la météo effective et les campements restent à définir par Thomas.
+
+## Contrôles
+- Scénario natif `--noooluth-opening-smoke` : déplacements sur appuis réels, présentation, Analyse, voile, colosse, trois soleils, enlèvement et opposition de Mina, carte et trois compagnons.
+- `--noooluth-resume-smoke` et `--faille-flow-smoke` parcourent le raccord de campagne depuis les anciennes sauvegardes et la véritable fin du corridor.
+- Le cycle astronomique, la prévision, les abris et les restrictions de progression restent à définir. Aucun déclenchement de changement climatique ni tutoriel météo à l’arrivée.

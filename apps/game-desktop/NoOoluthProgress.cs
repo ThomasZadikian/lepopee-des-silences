@@ -2,7 +2,7 @@
 // rendering and future climate/scenario. Coordinates remain in Snapshot.X/Y.
 internal sealed class NoOoluthProgress
 {
-    internal const int Version=3; // v1 and v2 migrate to canonical terrain and climate knowledge
+    internal const int Version=4; // v1–v3 migrate to the canonical arrival scene
     internal const string ArrivalRegion="canopy", ArrivalLayer="ground";
     internal const int FogColumns=64,FogRows=48,FogCellCount=FogColumns*FogRows;
     static readonly HashSet<string> Regions=new(["canopy","marsh","crags","red","roots","massif","city"],StringComparer.Ordinal);
@@ -14,12 +14,20 @@ internal sealed class NoOoluthProgress
     internal sealed record EventState(string Id,EventScope Scope,int Step,bool Resolved);
     internal sealed record Snapshot(int Version,string RegionId,string Layer,string[] DiscoveredRegions,
         int[]? ExploredCells=null,EventState[]? Events=null,string? Climate=null,
-        string[]? ClimateDiscoveries=null,string[]? KnownClimateRoutes=null);
+        string[]? ClimateDiscoveries=null,string[]? KnownClimateRoutes=null,
+        bool OpeningComplete=false,bool HizumiMissing=false);
     readonly HashSet<string> discoveredRegions=new(StringComparer.Ordinal){ArrivalRegion};
     readonly HashSet<int> exploredCells=[];
     readonly List<EventState> events=[];
     readonly HashSet<string> climateDiscoveries=new(StringComparer.Ordinal),knownClimateRoutes=new(StringComparer.Ordinal);
     internal string Climate {get;private set;}="calm";
+    internal bool OpeningComplete {get;private set;}
+    internal bool HizumiMissing {get;private set;}
+    internal bool FinishOpening()
+    {
+        if(OpeningComplete)return false;
+        OpeningComplete=true;HizumiMissing=true;return true;
+    }
     internal IReadOnlyCollection<string> ClimateDiscoveries=>climateDiscoveries;
     internal IReadOnlyCollection<string> KnownClimateRoutes=>knownClimateRoutes;
     static readonly HashSet<string> Climates=new(["calm","frost","dry","storm","dark","transition"],StringComparer.Ordinal);
@@ -54,14 +62,14 @@ internal sealed class NoOoluthProgress
     }
     internal Snapshot Export()=>new(Version,RegionId,Layer,discoveredRegions.Order(StringComparer.Ordinal).ToArray(),
         exploredCells.Order().ToArray(),events.OrderBy(e=>e.Scope).ThenBy(e=>e.Id,StringComparer.Ordinal).ToArray(),
-        Climate,climateDiscoveries.Order(StringComparer.Ordinal).ToArray(),knownClimateRoutes.Order(StringComparer.Ordinal).ToArray());
+        Climate,climateDiscoveries.Order(StringComparer.Ordinal).ToArray(),knownClimateRoutes.Order(StringComparer.Ordinal).ToArray(),OpeningComplete,HizumiMissing);
 
     internal static bool Valid(Snapshot? snapshot)
     {
-        if(snapshot is not {Version:1 or 2 or Version,DiscoveredRegions:not null}||!Regions.Contains(snapshot.RegionId)||!Layers.Contains(snapshot.Layer))return false;
+        if(snapshot is not {Version:1 or 2 or 3 or Version,DiscoveredRegions:not null}||!Regions.Contains(snapshot.RegionId)||!Layers.Contains(snapshot.Layer))return false;
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
-        return Climates.Contains(snapshot.Climate??"calm")&&facts.Length<=256&&routes.Length<=2048&&
+        return (!snapshot.HizumiMissing||snapshot.OpeningComplete)&&Climates.Contains(snapshot.Climate??"calm")&&facts.Length<=256&&routes.Length<=2048&&
             facts.All(ValidEventId)&&facts.Distinct(StringComparer.Ordinal).Count()==facts.Length&&
             routes.All(ValidEventId)&&routes.Distinct(StringComparer.Ordinal).Count()==routes.Length&&
             discovered.Length is >0 and <=7&&discovered.Contains(ArrivalRegion)&&discovered.Contains(snapshot.RegionId)&&
@@ -81,6 +89,7 @@ internal sealed class NoOoluthProgress
         result.exploredCells.UnionWith(snapshot.ExploredCells??[]);
         result.events.AddRange(snapshot.Events??[]);
         result.SetClimate(snapshot.Climate??"calm");
+        result.OpeningComplete=snapshot.OpeningComplete;result.HizumiMissing=snapshot.HizumiMissing;
         result.RememberClimateFacts(snapshot.ClimateDiscoveries??[],snapshot.KnownClimateRoutes??[]);
         return result;
     }
@@ -91,7 +100,8 @@ internal sealed class NoOoluthProgress
         (a.Events??[]).ToHashSet().SetEquals(b.Events??[])&&
         (a.Climate??"calm")== (b.Climate??"calm")&&
         (a.ClimateDiscoveries??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.ClimateDiscoveries??[])&&
-        (a.KnownClimateRoutes??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.KnownClimateRoutes??[]);
+        (a.KnownClimateRoutes??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.KnownClimateRoutes??[])&&
+        a.OpeningComplete==b.OpeningComplete&&a.HizumiMissing==b.HizumiMissing;
     // Provisional names can be changed without changing any saved ID.
     internal static string RegionName(string id)=>id switch
     {

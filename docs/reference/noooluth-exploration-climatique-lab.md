@@ -1,4 +1,4 @@
-# No’Ooluth · exploration climatique · laboratoire séparé
+# No’Ooluth · exploration climatique · historique et règles
 **Statut : candidat régional validé par Thomas comme forêt définitive, intégré à la campagne.** Thomas veut garder les trente lieux nommés, le territoire de 18 400 × 10 455 unités, la capitale comme une seule grande zone et les raccords acquis. Il veut remplacer la sensation de suivre des couloirs par des terrains à explorer. Chaque régime climatique doit ouvrir une voie ou laisser découvrir quelque chose qui justifie un retour. La première forêt est conservée uniquement dans l’historique Git ; elle n’est plus un mode jouable.
 
 ## Règles d’expérience validées
@@ -7,9 +7,9 @@
 - Carte fixe du monde révélée progressivement, mini-carte et carte complète reflétant le même état des routes. Connaissance d’un lieu et accessibilité actuelle sont indépendantes : le signalement d’un lieu connu ne disparaît pas quand son accès se ferme. Les événements importants sont consignés ; pas de solutions téléphonées ni d'inventaire de secrets inconnus.
 - Les régions conserveront leurs clés de sauvegarde malgré les évolutions de noms, peinture ou découpage technique. Les couches picturales ne sont pas un système de collision.
 - L’inaccessibilité du Palais au sommet du massif est canonique : aucun état climatique n’en ouvre un chemin.
-- Le scénario d'arrivée est en accalmie et le premier tutoriel cartographique ne dévoile pas le climat. L'enlèvement d’Hizumi, la recherche d’un refuge, les habitants de la capitale et les événements narratifs viendront séparément. Aucun équipement ou récompense fictive ajouté par ce laboratoire.
+- Le scénario d'arrivée est en accalmie et le premier tutoriel cartographique ne dévoile pas le climat. L’enlèvement d’Hizumi et l’objectif de recherche d’un refuge sont raccordés dans l’ouverture ; les habitants de la capitale et les événements ultérieurs viendront séparément. Aucun équipement ou récompense fictive ajouté par ce laboratoire.
 
-## Prototype : un même marais, six transformations
+## Prototype historique (retiré du jeu) : un même marais, six transformations
 Les variantes de peinture ont la même caméra, les mêmes repères, la même étendue et les mêmes structures fixes. Chaque état définit ses surfaces au sol, obstacles, voies hautes, rampes, eau, occlusions et accès de carte. Il ne faut jamais donner une apparence de sol solide à une surface inaccessible sans raison lisible.
 
 | État | Déplacement réellement modifié | Découverte / lieu caractéristique |
@@ -60,5 +60,7 @@ Ce que la science autorise : le problème à trois corps admet des solutions pé
 - 20 sous-zones naturelles sont remaniées dans les six biomes. 20 peintures d'accalmie et 30 variantes structurelles sont fournies, soit 50 plaques ; les autres combinaisons conservent les appuis de l'accalmie avec l'ambiance météo. La moyenne de surface praticable brute des 20 plaques passe de 16,8 % à 39,1 % (mesure raster des masques, pas une mesure de superficie explorable de toute la forêt). 31 plaques jouables / 30 lieux nommés, 18 plaques décoratives, 34 raccords bidirectionnels et 16 couches, emprise 18400 × 10455 inchangée. Les transitions et la capitale restent celles de la bêta.
 - 42 points d'observation/découverte réservés à leur état : ce sont des repères de conception, pas des quêtes, des récompenses ni des noms de canon validés. Plusieurs surfaces physiques ne sont praticables que pendant une phase ; certains autres points restent praticables mais montrent une flore/faune/formation différente. Le Palais reste inatteignable.
 - Le registre par secteur résout visuel, appuis, rampes, collisions, eau, objets, occlusions, routes et découvertes ensemble. Les routes précédemment observées qui deviennent fermées sont conservées sur la cartographie ; les inconnues ne sont pas révélées à l'avance. Le contrôle diffère un passage de phase si l'appui occupé devient invalide. Les textures proches de la caméra seules sont préchauffées au changement de régime, et les plaques lointaines continuent d'être chargées à la demande.
-- Aucun calendrier/horloge de campagne, prévision à sept jours, scénario, machine météorologique, population, repos, rencontre ou récompense définitive n'est introduit par ce candidat. L'introduction de la science de No'Ooluth et le raccordement à la campagne attendent validation. Le mode d'atelier ne doit pas être présenté comme un système météorologique complet.
+- Aucun calendrier/horloge de campagne, prévision à sept jours, machine météorologique, population, repos, rencontre ou récompense définitive n’est introduit. L’ouverture narrative est raccordée séparément ; l’introduction de la science de No’Ooluth reste à définir. Le mode de développement ne doit pas être présenté comme un système météorologique autonome.
 - Contrôles natifs reproductibles : `--noooluth-regional=calm --noooluth-regional-smoke` vérifie les ports, les appuis et les chemins avec le pathfinder de Godot, la présence exclusive des repères et les invariants de volume ; `--noooluth-regional=calm --noooluth-smoke` exerce le parcours continu et les hauteurs avec l'acteur réel. Le contrôle raster a aussi vérifié séparément les 50 plaques.
+
+Voir également la [fiche de reprise Astra](noooluth-reprise-astra.md), récapitulatif du périmètre actuel.

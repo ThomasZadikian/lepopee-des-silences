@@ -111,8 +111,14 @@ public partial class NoOoluth
         }
         cartography.SetRoutes(terrain.Routes.Where(r=>r.State!=NoOoluthCartography.Access.Closed||knownClimateRoutes.Contains(r.Id))
             .Select(r=>new NoOoluthCartography.Route(r.Id,r.Points,r.State)).ToArray());
-        cartography.SetEvents(climateDiscoveries.Select(k=>regionalRegistry!.Discoveries[k]).Select(d=>
-            new NoOoluthCartography.EventMarker(d.Id,d.Name,d.World,true,d.RegionId,d.Climate==ClimateKey(currentClimate)?NoOoluthCartography.Access.Temporary:NoOoluthCartography.Access.Closed)).ToArray());
+        var markers=climateDiscoveries.Select(k=>regionalRegistry.Discoveries[k]).Select(d=>
+            new NoOoluthCartography.EventMarker(d.Id,d.Name,d.World,true,d.RegionId,d.Climate==ClimateKey(currentClimate)?NoOoluthCartography.Access.Temporary:NoOoluthCartography.Access.Closed)).ToList();
+        if(NativeProfile.NoOoluth.HizumiMissing)
+        {
+            var anchor=terrain.PlayableSectors.Single(s=>s.Id=="canopy").Origin+new Vector2(2245,790);
+            markers.Add(new("story-hizumi-missing","Disparition d’Hizumi",anchor,true,"canopy"));
+        }
+        cartography.SetEvents(markers);
         NativeProfile.NoOoluth.RememberClimateFacts(climateDiscoveries,knownClimateRoutes);
     }
     void DiscoverClimateFeature()

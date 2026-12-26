@@ -8,6 +8,11 @@
 - Forêt climatique définitive : 20 sous-zones naturelles remplacent le terrain de la première bêta, avec 30 variantes structurelles supplémentaires (50 peintures). Six régimes modifient réellement les appuis, les routes et l'accès aux découvertes ; la mini-carte, l’atlas et les sauvegardes partagent cet état. Le corridor et les anciennes sauvegardes conduisent à la nouvelle forêt ; aucune ancienne version jouable. F8 en développement permet de tester les changements sans bloquer le joueur ; la campagne démarre en accalmie, en attendant la définition du cycle astronomique.
 - Ce jalon est consacré au territoire. Pas de population définitive, de combat, de scénario nouveau ou de règles astronomiques. Voir [No’Ooluth](../reference/noooluth.md).
 
+## Acte II · l’arrivée et la disparition d’Hizumi
+
+- Cinématique rendue en moteur sur la vraie Canopée ; déplacements des quatre héros, retour impossible par le voile, Analyse de Satyr, tremblement et panorama des trois soleils et du colosse. L’Œil enlève Hizumi ; Mina échoue à le retenir puis interrompt la poursuite du Porteur.
+- Objectif « Trouver un abri », tutoriel mini-carte et carte complète (M), disparition consignée ; trois compagnons disponibles en exploration et Apaisement indisponible. L’archive préserve les ressources et l’état durable du récit, sans rejouer la scène au chargement. Pas de météo annoncée ni de verrous de progression inventés.
+
 ## Tableaux vivants · faune et flore
 
 - Papillons, petits oiseaux en vol, lézard et papillons nocturnes aquarelle : des apparitions indépendantes, espacées, intégrées aux couches et aux lumières des lieux. La clairière, le Camp, les Canaux, la Faille et le corridor utilisent le même petit atlas peint de 16 poses, sans collision ni interaction. Lorsque la salle des Canaux vire au rouge, ses papillons s’effacent.

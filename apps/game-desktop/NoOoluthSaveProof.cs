@@ -34,9 +34,14 @@ internal static class NoOoluthSaveProof
         knowledge.EnterRegion("marsh","upper");knowledge.RevealCells([0,41,3071,41]);knowledge.EnterRegion("roots","ground");knowledge.RevealCells([1220]);
         Require(knowledge.DiscoveredRegions.ToHashSet().SetEquals(["canopy","marsh","roots"])&&knowledge.ExploredCells.ToHashSet().SetEquals([0,41,1220,3071]),"discovery stable malgré le passage entre régions et hauteurs");
         knowledge.SetClimate("frost");knowledge.RememberClimateFacts(["marsh-2-frost-ice-flowers"],["marsh-2-ice"]);
+        Require(!knowledge.OpeningComplete&&!knowledge.HizumiMissing,"l’enlèvement ne doit pas précéder la scène");
+        Require(knowledge.FinishOpening()&&!knowledge.FinishOpening(),"événement unique");
         var exported=knowledge.Export();
+        Require(exported.OpeningComplete&&exported.HizumiMissing&&NoOoluthProgress.Restore(exported).HizumiMissing,
+            "absence d’Hizumi persistante");
+        Require(!NoOoluthProgress.Valid(exported with{OpeningComplete=false}),"absence non introduite refusée");
         Require(exported.Climate=="frost"&&NoOoluthProgress.Equivalent(exported,NoOoluthProgress.Restore(exported).Export()),"climat et découvertes restaurés");
-        var v2=exported with{Version=2,Climate=null,ClimateDiscoveries=null,KnownClimateRoutes=null};
+        var v2=exported with{Version=2,Climate=null,ClimateDiscoveries=null,KnownClimateRoutes=null,OpeningComplete=false,HizumiMissing=false};
         Require(NoOoluthProgress.Restore(v2).Climate=="calm"&&NoOoluthProgress.Valid(v2),"ancienne sauvegarde migrée en accalmie");
         var withEvents=exported with{Events=[new("test-event",NoOoluthProgress.EventScope.Local,2,false),new("test-event",NoOoluthProgress.EventScope.Regional,3,true)]};
         Require(NoOoluthProgress.Valid(exported)&&NoOoluthProgress.Valid(withEvents)&&NoOoluthProgress.Equivalent(withEvents,NoOoluthProgress.Restore(withEvents).Export()),"contrat d’événements distinct sans contenu instancié");

@@ -37,9 +37,10 @@ public partial class NoOoluth : Node2D
     float stride,zoom=CameraScale,clock,checkpointDistance;
     string regionId="";
     NoOoluthTerrain.Sector? BelvedereNear=>terrain.PlayableSectors.FirstOrDefault(s=>s.Belvedere is {} point&&s.BelvedereHeight==pose.Height&&pose.Foot.DistanceTo(s.Origin+point)<105);
-    bool BaseFree=>!contemplation&&!notebook.IsOpen&&!menu.Visible&&!cartography.IsOpen;
+    bool BaseFree=>!OpeningActive&&!contemplation&&!notebook.IsOpen&&!menu.Visible&&!cartography.IsOpen;
     bool CanExplore=>BaseFree&&!arts.BlocksMovement;
-    ExplorerNotebook.Entry[] Party()=>ExplorerNotebook.Party(connected?NativeProfile.DisplayName:"Porteur",4,inventory);
+    ExplorerNotebook.Entry[] Party()=>ExplorerNotebook.Party(connected?NativeProfile.DisplayName:"Porteur",4,inventory)
+        .Where(e=>!NativeProfile.NoOoluth.HizumiMissing||e.Key!="mane").ToArray();
     internal Vector2 Foot=>pose.Foot;
     internal string Height=>pose.Height;
     internal int Elevation=>pose.Height==NoOoluthTerrain.Upper?1:0;
@@ -116,14 +117,29 @@ public partial class NoOoluth : Node2D
             veil=new(()=>inventory.ArtsIntroduced,()=>inventory);
             hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);scenery.AddActor(hero);
-            BuildUi();UpdateProgress(false);RefreshClimateMap();Layout(0,0);
-            if(connected)TryCheckpoint();
+            BuildUi();UpdateProgress(false);RefreshClimateMap();
+            var openingSamples=args.FirstOrDefault(a=>a.StartsWith("--noooluth-opening-samples=",StringComparison.Ordinal));
+            bool openingPreview=args.Contains("--noooluth-opening-smoke")||OpeningFilm||openingSamples!=null;
+            if(openingPreview&&!NativeProfile.NoOoluth.OpeningComplete)BeginOpening();
+            else if(connected)TryBeginOpeningAtArrival();
+            Layout(0,0);
+            if(connected&&!OpeningActive)TryCheckpoint();
+            if(openingSamples!=null){openingSampleMode=true;CallDeferred(nameof(CaptureOpeningSamples),openingSamples.Split('=',2)[1]);return;}
+            if(args.Contains("--noooluth-opening-smoke")){CallDeferred(nameof(VerifyOpeningPreview));return;}
             if(args.Contains("--noooluth-regional-route-smoke")){CallDeferred(nameof(VerifyRegionalRoute));return;}
             if(args.Contains("--noooluth-regional-smoke")){CallDeferred(nameof(VerifyRegionalLab));return;}
             string stage=NativePrologueTravel.Stage(GetTree());
             if(stage is "noooluth-after-prologue" or "noooluth-resume-title")
             {
                 CallDeferred(nameof(VerifyContinuation),stage);return;
+            }
+            if(stage=="noooluth-post-opening-reload")
+            {
+                CallDeferred(nameof(VerifyPostOpeningReload));return;
+            }
+            if(stage=="noooluth-legacy-deep-reload")
+            {
+                CallDeferred(nameof(VerifyDeepLegacyReload));return;
             }
             if(args.Contains("--noooluth-smoke"))
             {
@@ -164,9 +180,17 @@ public partial class NoOoluth : Node2D
         var layer=new CanvasLayer{Layer=2};AddChild(layer);
         hud=new Control{Size=GetViewportRect().Size,MouseFilter=Control.MouseFilterEnum.Ignore};layer.AddChild(hud);
         hud.Draw+=()=>{
+            if(OpeningTutorial)
+            {
+                NativeUi.DrawExplorationObjective(hud,OpeningObjective,reduced?null:.5f+.5f*Mathf.Sin(clock*3));
+                NativeUi.DrawExplorationPulse(hud,new Rect2(1463,16,192,192),reduced?1:.5f+.5f*Mathf.Sin(clock*3));
+                return;
+            }
             if(!BaseFree)return;
             NativeUi.DrawExplorationTitle(hud,"Forêt de No’Ooluth");
             if(climateDebug)DrawClimateDebugHud();
+            if(NativeProfile.NoOoluth.OpeningComplete)NativeUi.DrawExplorationObjective(hud,OpeningObjective);
+            else if(connected)NativeUi.DrawExplorationObjective(hud,"Rejoindre le belvédère d’arrivée");
             if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
             if(BelvedereNear!=null&&!arts.IsOpen)
             {
@@ -184,6 +208,7 @@ public partial class NoOoluth : Node2D
             ()=>{veil.Toggle();Checkpoint();},()=>veil.Active,()=>inventory);hud.AddChild(notebook);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",ManualSave);
+        menu.AddChoice("Carte",()=>{menu.Hide();cartography.HideForCinematic(false);cartography.OpenMap();});
         menu.AddChoice("Reprendre",()=>menu.Hide());
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
         var tintLayer=new CanvasLayer{Layer=1};AddChild(tintLayer);
@@ -228,7 +253,7 @@ public partial class NoOoluth : Node2D
     }
     bool TryCheckpoint()
     {
-        if(!connected)return true;
+        if(!connected||OpeningActive)return true;
         UpdateProgress(false);
         var snapshot=NativePrologueTravel.DestinationNoOoluth(pose.Foot,campArrival);
         if(NativePrologueSave.SuppressWrites)return NativePrologueSave.Valid(snapshot);
@@ -267,6 +292,7 @@ public partial class NoOoluth : Node2D
     }
     public override void _UnhandledInput(InputEvent e)
     {
+        if(OpeningActive){OpeningInput(e);return;}
         if(contemplation)
         {
             if(e is InputEventKey{Pressed:true,Echo:false} k&&(k.Keycode is Key.E or Key.Escape or Key.Enter))
@@ -350,12 +376,14 @@ public partial class NoOoluth : Node2D
         {
             checkpointDistance+=moved;UpdateProgress(true);DiscoverClimateFeature();ApplyPendingClimate();
             if(connected&&checkpointDistance>180)Checkpoint();
+            if(connected&&!NativeProfile.NoOoluth.OpeningComplete&&TryBeginOpeningAtArrival())return;
         }
         if(layout)Layout(moved,dt);
     }
     public override void _Process(double delta)
     {
-        if(scenery==null)return;
+        if(scenery==null||openingSampleMode)return;
+        if(OpeningActive){TickOpening((float)Math.Min(delta,.06));if(OpeningActive)Layout(0,(float)Math.Min(delta,.06));return;}
         PollRegionalPrewarm();
         if(previewRoute&&path.Count==0)
         {
@@ -376,10 +404,10 @@ public partial class NoOoluth : Node2D
     void Layout(float moved,float dt)
     {
         viewport=GetViewportRect().Size;
-        float desired=contemplation&&panorama?.Visible!=true&&!reduced?.58f:CameraScale;
+        float desired=OpeningActive?openingZoom:contemplation&&panorama?.Visible!=true&&!reduced?.58f:CameraScale;
         float ease=reduced||dt<=0?1:1-Mathf.Exp(-4.4f*dt);
         zoom=Mathf.Lerp(zoom,desired,ease);
-        focus=focus.Lerp(pose.Foot,ease);
+        focus=focus.Lerp(OpeningActive?openingFocus:pose.Foot,ease);
         Vector2 span=viewport/zoom,half=span*.5f;
         Vector2 center=new(span.X>=terrain.Extent.X?terrain.Extent.X*.5f:Mathf.Clamp(focus.X,half.X,terrain.Extent.X-half.X),
             span.Y>=terrain.Extent.Y?terrain.Extent.Y*.5f:Mathf.Clamp(focus.Y,half.Y,terrain.Extent.Y-half.Y));
@@ -399,8 +427,10 @@ public partial class NoOoluth : Node2D
         arts.Layout(pose.Foot,hero,dt,applyLight:(sprite,at)=>sprite.Modulate=scenery.Tint(at));
         if(arts.Caster.Visible)
             arts.Caster.ZIndex=NoOoluthScenery.ActorDepth(new(arts.CasterFoot,pose.Height));
-        notebookButton.Visible=artsButton.Visible=menuButton.Visible=mapButton.Visible=!contemplation&&!menu.Visible&&!cartography.IsOpen;
-        if(!cartography.IsOpen)cartography.HideForCinematic(contemplation||menu.Visible||notebook.IsOpen||arts.IsOpen);
+        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!OpeningActive&&!contemplation&&!menu.Visible&&!cartography.IsOpen;
+        mapButton.Visible=OpeningTutorial||notebookButton.Visible;mapButton.Disabled=OpeningActive;
+        if(!cartography.IsOpen)cartography.HideForCinematic((OpeningActive&&!OpeningTutorial)||contemplation||menu.Visible||notebook.IsOpen||arts.IsOpen);
+        if(OpeningActive)LayoutOpening();
         hud.QueueRedraw();
         if(cinematicUi?.Visible==true){cinematicUi.Size=viewport;panorama!.Size=viewport;cinematicUi.QueueRedraw();}
     }
@@ -538,11 +568,13 @@ public partial class NoOoluth : Node2D
     {
         try
         {
-            if(!connected||NativeProfile.DisplayName!="Alix"||Foot.DistanceTo(terrain.Arrival)>1||RegionId!="canopy"||Height!=NoOoluthTerrain.Ground||!CanExplore)
+            if(!connected||NativeProfile.DisplayName!="Alix"||Foot.DistanceTo(terrain.Arrival)>1||RegionId!="canopy"||Height!=NoOoluthTerrain.Ground||!OpeningActive||CanExplore)
                 throw new InvalidOperationException("Raccord de l’Acte II invalide.");
             NativePrologueTravel.VerifyBag(GetTree());
             if(!terrain.PlayableSectors.Single(s=>s.Id=="marsh-2").Plate.Contains("noooluth-regional"))
                 throw new InvalidOperationException("Ancienne forêt chargée dans la campagne.");
+            VerifyOpening();
+            TestWalk(terrain.Arrival);
             var position=Foot;var before=NativeProfile.NoOoluth.Export();
             CheckClimate(ApplyClimate(NoOoluthWeather.Climate.Frost),"Le climat de campagne doit changer sur un appui sûr.");
             var snapshot=NativePrologueTravel.DestinationNoOoluth(Foot,campArrival);
@@ -564,9 +596,62 @@ public partial class NoOoluth : Node2D
                 GD.Print("PROLOGUE_END_CONTINUATION_OK");
             }
             else GD.Print("NOOOLUTH_TITLE_RESUME_OK");
-            GetTree().Quit();
+            // Really load an archive written after the scene: the next scene
+            // initialization must not replay it or restore the missing ally.
+            var completed=NativePrologueTravel.DestinationNoOoluth(Foot,campArrival);
+            var openingSaveFile=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"iw-opening-resume-"+Guid.NewGuid().ToString("N")+".json");
+            try
+            {
+                if(!NativePrologueSave.Write(completed,openingSaveFile))throw new IOException("Sauvegarde de la scène impossible.");
+                NativeProfile.Resume=NativePrologueSave.Read(openingSaveFile)??throw new InvalidDataException("Reprise de la scène impossible.");
+            }
+            finally{System.IO.File.Delete(openingSaveFile);}
+            NativePrologueTravel.SetStage(GetTree(),"noooluth-post-opening-reload");
+            CallDeferred(nameof(ReloadOpeningProof));
         }
         catch(Exception ex){GD.PushError("Preuve raccord No’Ooluth : "+ex);GetTree().Quit(1);}
+    }
+    void ReloadOpeningProof()
+    {
+        if(GetTree().ChangeSceneToFile(NativeProfile.NoOoluthScene)!=Error.Ok){GD.PushError("Rechargement de No’Ooluth impossible.");GetTree().Quit(1);}
+    }
+    void VerifyPostOpeningReload()
+    {
+        try
+        {
+            if(!connected||OpeningActive||!CanExplore||!NativeProfile.NoOoluth.OpeningComplete||!NativeProfile.NoOoluth.HizumiMissing||
+                Party().Length!=3||Party().Any(p=>p.Key=="mane")||arts.SelectOwner("mane")||
+                cartography.EventAccess("story-hizumi-missing")!=NoOoluthCartography.Access.Open)
+                throw new InvalidOperationException("La reprise doit conserver l’absence et ne pas rejouer le récit.");
+            NativePrologueTravel.VerifyBag(GetTree());
+            GD.Print("NOOOLUTH_OPENING_RELOAD_OK : scène non rejouée, trois alliés, absence durable et carte conservée.");
+            // A save made in the published forest before the new opening
+            // must retain its location and party until it reaches the entry.
+            var old=new NoOoluthProgress();old.EnterRegion("marsh",NoOoluthTerrain.Ground);
+            var oldFoot=new Vector2(1992,3600);
+            if(!terrain.Can(oldFoot))throw new InvalidOperationException("Ancien point de reprise impraticable.");
+            NativeProfile.Resume=NativePrologueTravel.DestinationNoOoluth(oldFoot,campArrival) with {NoOoluth=old.Export() with{Version=3}};
+            NativePrologueTravel.SetStage(GetTree(),"noooluth-legacy-deep-reload");
+            CallDeferred(nameof(ReloadOpeningProof));
+        }
+        catch(Exception ex){GD.PushError("Reprise post-ouverture : "+ex);GetTree().Quit(1);}
+    }
+    void VerifyDeepLegacyReload()
+    {
+        try
+        {
+            if(!connected||OpeningActive||!CanExplore||NativeProfile.NoOoluth.OpeningComplete||NativeProfile.NoOoluth.HizumiMissing||
+                Party().Length!=4||Foot.DistanceTo(new Vector2(1992,3600))>1||RegionId!="marsh")
+                throw new InvalidOperationException("Une sauvegarde antérieure au récit ne doit pas être téléportée ou perdre Hizumi.");
+            GD.Print("NOOOLUTH_LEGACY_DEEP_RESUME_OK : position et groupe conservés jusqu’au retour à l’entrée.");
+            GetTree().Quit();
+        }
+        catch(Exception ex){GD.PushError("Reprise ancienne en forêt : "+ex);GetTree().Quit(1);}
+    }
+    void VerifyOpeningPreview()
+    {
+        try{VerifyOpening();GetTree().Quit();}
+        catch(Exception ex){GD.PushError("Preuve ouverture : "+ex);GetTree().Quit(1);}
     }
     void VerifyRuntime()
     {

@@ -34,7 +34,7 @@ internal sealed partial class NoOoluthCartography : Node
     Control? surfaceRoot,full;
     MapSurface? mini,atlas;
     Button? miniButton,close;
-    bool configured,cinematic,hasLocation;
+    bool configured,cinematic,hasLocation,interactionLocked;
     int maskRevision;
     internal int[] ExploredCells=>Enumerable.Range(0,CellCount).Where(i=>revealed[i]).ToArray();
     internal string[] DiscoveredRegions=>discovered.Order(StringComparer.Ordinal).ToArray();
@@ -241,7 +241,7 @@ internal sealed partial class NoOoluthCartography : Node
 
     internal void OpenMap()
     {
-        if(!configured||cinematic||IsOpen)return;
+        if(!configured||cinematic||interactionLocked||IsOpen)return;
         full!.Show();mini!.Hide();miniButton!.Hide();
         close!.GrabFocus();atlas!.Refresh();
     }
@@ -260,9 +260,10 @@ internal sealed partial class NoOoluthCartography : Node
         if(mini is not null)mini.Visible=!hidden&&!IsOpen;
         if(miniButton is not null)miniButton.Visible=!hidden&&!IsOpen;
     }
+    internal void LockInteraction(bool locked){interactionLocked=locked;if(locked)CloseMap();}
     public override void _Input(InputEvent e)
     {
-        if(!configured||cinematic||e is not InputEventKey{Pressed:true,Echo:false} k)return;
+        if(!configured||cinematic||interactionLocked||e is not InputEventKey{Pressed:true,Echo:false} k)return;
         if(k.Keycode==Key.M||k.PhysicalKeycode==Key.M){ToggleMap();GetViewport().SetInputAsHandled();}
         else if(IsOpen&&k.Keycode==Key.Escape){CloseMap();GetViewport().SetInputAsHandled();}
     }
