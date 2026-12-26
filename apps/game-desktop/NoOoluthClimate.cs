@@ -78,7 +78,10 @@ public partial class NoOoluth
         hero.GetParent().RemoveChild(hero);
         foreach(var group in scenery.Groups){group.GetParent().RemoveChild(group);group.QueueFree();}
         terrain=target;currentClimate=next;pendingClimate=null;pendingClimateTerrain=null;
-        scenery=new NoOoluthScenery(world,terrain,reduced,currentClimate,regionalWarmTextures);scenery.AddActor(hero);
+        var previous=scenery;
+        scenery=new NoOoluthScenery(world,terrain,reduced,currentClimate,regionalWarmTextures);
+        previous.TransferRequests(scenery);
+        scenery.AddActor(hero);
         regionalWarmTextures.Clear();
         NativeProfile.NoOoluth.SetClimate(ClimateKey(next));
         RefreshClimateMap();

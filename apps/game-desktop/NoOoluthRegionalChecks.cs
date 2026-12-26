@@ -17,7 +17,51 @@ public partial class NoOoluth
         }
         catch(Exception ex){GD.PushError("Trajet régional : "+ex);GetTree().Quit(1);}
     }
-    void VerifyRegionalLab()
+    static void VerifyFloodAndDeck(Dictionary<string,NoOoluthTerrain> all)
+    {
+        var calm=all["calm"];var storm=all["storm"];
+        var bank=storm.PlayableSectors.Single(s=>s.Id=="crags-2");
+        var wet=bank.Origin+new Vector2(980,1000);
+        CheckClimate(calm.Can(wet)&&!storm.Can(wet),"La crue doit fermer la terrasse basse.");
+        var safe=storm.RecoverPose(GroundAt(wet),storm.Arrival);
+        CheckClimate(bank.Can(safe.Foot,safe.Height)&&storm.Region(safe.Foot)==bank,"Ancienne sauvegarde de crue déplacée hors des crêtes.");
+        foreach(var (state,t) in all)
+        {
+            foreach(var trace in t.Routes.Where(r=>r.State is NoOoluthCartography.Access.Open or NoOoluthCartography.Access.Temporary))
+                for(int i=1;i<trace.Points.Length;i++)
+                {
+                    Vector2 a=trace.Points[i-1],b=trace.Points[i];
+                    int count=Math.Max(1,Mathf.CeilToInt(a.DistanceTo(b)/3));
+                    for(int j=0;j<=count;j++)
+                    {
+                        Vector2 q=a.Lerp(b,j/(float)count);
+                        if(!t.Can(q)&&!t.Can(q,NoOoluthTerrain.Upper))
+                            throw new InvalidOperationException($"Carte sans appui {state}/{trace.Id} {q}");
+                    }
+                }
+            var arch=t.PlayableSectors.Single(s=>s.Id=="roots-2");
+            var deck=arch.Cuts.Single(c=>c.Deck);
+            int z=NoOoluthScenery.CutDepth(deck,arch.Origin);
+            var p=arch.Origin+new Vector2(1438.5f,378);
+            CheckClimate(t.Can(p,NoOoluthTerrain.Upper)&&NoOoluthScenery.ActorDepth(GroundAt(p))<z&&
+                z<NoOoluthScenery.ActorDepth(new(p,NoOoluthTerrain.Upper)),"Ordre du tablier "+state);
+            foreach(var (id,climate) in new[]{("red-3-corolla-loop","dark"),("massif-2-e2-reflux","transition"),("marsh-2-d2-frozen-island","frost")})
+            {
+                var route=t.Routes.Single(r=>r.Id==id);
+                CheckClimate((route.State==NoOoluthCartography.Access.Temporary)==(state==climate)&&
+                    (state==climate||route.State==NoOoluthCartography.Access.Closed),"Accès carte "+id);
+                if(state!=climate)continue;
+                CheckClimate(route.Points.Any(q=>!calm.Can(q)),"Sol temporaire absent "+id);
+                for(int i=1;i<route.Points.Length;i++)
+                {
+                    var a=route.Points[i-1];var b=route.Points[i];
+                    CheckClimate(t.Segment(GroundAt(a),b,out _,1)&&t.Segment(GroundAt(b),a,out _,1),"Appui interrompu "+id);
+                }
+            }
+        }
+        GD.Print("NOOOLUTH_FLOOD_DECK_OK : reprise, tablier, trois tracés aller-retour et états de carte.");
+    }
+    async void VerifyRegionalLab()
     {
         try
         {
@@ -30,6 +74,7 @@ public partial class NoOoluth
                     CheckClimate(regionalRegistry.Discoveries.Values.Any(d=>d.RegionId==biome&&d.Climate==state),
                         $"Aucune découverte climatique {biome}/{state}.");
             var all=NoOoluthRegionalClimate.States.ToDictionary(state=>state,state=>regionalRegistry.Load(state));
+            VerifyFloodAndDeck(all);
             foreach(var (state,t) in all)
             {
                 CheckClimate(t.PlayableSectors.Length==31&&t.Sectors.Length==49&&t.Connections.Length==34&&t.Extent==new Vector2(18400,10455),
@@ -50,6 +95,12 @@ public partial class NoOoluth
                 {
                     if(state!="calm"&&!regionalRegistry.HasPhysicalVariant(zone,state))continue;
                     var s=byId[zone];
+                    for(int y=7;y<s.Size.Y;y+=19)for(int x=5;x<s.Size.X;x+=19)
+                    {
+                        var q=s.Origin+new Vector2(x,y);
+                        if(s.Can(q,NoOoluthTerrain.Ground)!=s.Exact(q,NoOoluthTerrain.Ground))
+                            throw new InvalidOperationException($"Index de collision incorrect {state} {zone} {q}");
+                    }
                     var ports=t.Connections.Where(c=>c.From==zone||c.To==zone)
                         .Select(c=>c.From==zone?c.Start:c.End).ToArray();
                     CheckClimate(ports.Length>0,"Aucun raccord pour "+zone);
@@ -94,6 +145,24 @@ public partial class NoOoluth
             // area, in rather than outside the continuous forest. Weather
             // can only be committed on a compatible standing surface.
             sceneProof();
+            // The eastern landing on this terrace survives all six states.
+            // Test every ordered change via the actual asynchronous loader.
+            var anchor=Foot;
+            int swaps=0;
+            async Task Switch(NoOoluthWeather.Climate next)
+            {
+                if(currentClimate==next)return;
+                QueueRegionalClimate(next);
+                for(int frame=0;frame<900&&regionalPreparing!=null;frame++)
+                    await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                CheckClimate(currentClimate==next&&pendingClimate==null&&regionalRequests.Count==0&&
+                    Foot==anchor&&terrain.Can(Foot,Height)&&NativeProfile.NoOoluth.Climate==ClimateKey(next),
+                    $"Préchargement ou reprise incorrecte {next}.");
+            }
+            foreach(var origin in Enum.GetValues<NoOoluthWeather.Climate>())
+                foreach(var target in Enum.GetValues<NoOoluthWeather.Climate>())
+                    if(origin!=target){await Switch(origin);await Switch(target);swaps++;}
+            GD.Print($"NOOOLUTH_PREWARM_OK : {swaps} changements orientés sur l’appui haut des crêtes.");
             GD.Print($"NOOOLUTH_REGIONAL_CLIMATE_OK six états, {regions.Count} zones adaptées, {regionalRegistry.Discoveries.Count} découvertes, 34 raccords dans chaque état.");
             GetTree().Quit();
         }
@@ -110,6 +179,15 @@ public partial class NoOoluth
             CheckClimate(ApplyClimate(NoOoluthWeather.Climate.Frost),"Le gel doit pouvoir arriver sur le refuge d’entrée.");
             CheckClimate(Foot==position&&cartography.ExploredCells.ToHashSet().IsSupersetOf(before),"Climat régional : perte de position ou de connaissance.");
             CheckClimate(ApplyClimate(NoOoluthWeather.Climate.Calm),"Retour en accalmie impossible.");
+            var river=terrain.PlayableSectors.Single(s=>s.Id=="crags-2");
+            pose=GroundAt(river.Origin+new Vector2(980,1000)); // isolated setup on old low terrace
+            Vector2 dryFoot=Foot;
+            CheckClimate(!ApplyClimate(NoOoluthWeather.Climate.Storm)&&Foot==dryFoot&&currentClimate==NoOoluthWeather.Climate.Calm,
+                "La crue doit attendre le retour à pied.");
+            TestWalk(river.Origin+new Vector2(1785,948.5f));
+            CheckClimate(currentClimate==NoOoluthWeather.Climate.Storm&&pendingClimate==null&&terrain.Can(Foot),
+                "La crue doit reprendre après évacuation.");
+            GD.Print("NOOOLUTH_EVACUATION_OK : crue différée, évacuation à pied.");
         }
     }
 }

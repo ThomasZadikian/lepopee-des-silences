@@ -266,8 +266,9 @@ public partial class NoOoluth : Node2D
         string previous=regionId;
         regionId=terrain.Region(pose.Foot).RegionId;
         bool entered=NativeProfile.NoOoluth.EnterRegion(regionId,pose.Height);
+        int revision=cartography.RevealRevision;
         cartography.UpdateLocation(pose.Foot,regionId);
-        bool reveal=NativeProfile.NoOoluth.RevealCells(cartography.ExploredCells);
+        bool reveal=revision!=cartography.RevealRevision&&NativeProfile.NoOoluth.RevealCells(cartography.ExploredCells);
         if(entered||reveal)RefreshClimateMap();
         if(checkpoint&&(entered||previous!=regionId)&&connected)TryCheckpoint();
         return entered||reveal;

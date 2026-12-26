@@ -1205,7 +1205,8 @@
         1652.0,
         665.0
       ],
-      "height": "upper"
+      "height": "upper",
+      "deck": true
     },
     {
       "layer": 10,

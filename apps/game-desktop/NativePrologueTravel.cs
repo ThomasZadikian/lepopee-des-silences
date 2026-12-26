@@ -53,8 +53,8 @@ internal static class NativePrologueTravel
         catch(Exception e){GD.PushWarning("Arrivée de No’Ooluth indisponible : "+e.Message);return false;}
     }
     internal static bool NoOoluthReady=>TryNoOoluthArrival(out _);
-    internal static bool CanResume(NativePrologueSave.Snapshot? checkpoint)=>NativePrologueSave.Valid(checkpoint)&&
-        (CompletedCorridor(checkpoint)||checkpoint!.Scene=="noooluth"?NoOoluthReady:ResourceLoader.Exists(ScenePath(checkpoint!.Scene),"PackedScene"));
+    internal static bool CanResume(NativePrologueSave.Snapshot? checkpoint,Lazy<bool>? forest=null)=>NativePrologueSave.Valid(checkpoint)&&
+        (CompletedCorridor(checkpoint)||checkpoint!.Scene=="noooluth"?(forest?.Value??NoOoluthReady):ResourceLoader.Exists(ScenePath(checkpoint!.Scene),"PackedScene"));
 
     // Selection only; no file changes. The old completed corridor is still a
     // valid save. Its Bag is reused exactly, including identity and resources.

@@ -22,6 +22,11 @@ internal static class NoOoluthSaveProof
     {
         var completed=CompletedFixture();
         Require(NativePrologueSave.Valid(completed)&&completed.NoOoluth==null,"les anciens checkpoints terminés restent valides");
+        int checks=0;
+        var available=new Lazy<bool>(()=>{checks++;return true;});
+        Require(!NativePrologueTravel.CanResume(null,available)&&checks==0&&
+            NativePrologueTravel.CanResume(completed,available)&&NativePrologueTravel.CanResume(completed,available)&&checks==1&&
+            !NativePrologueTravel.CanResume(completed with{Version=999},available),"une lecture par liste, validation individuelle");
         var arrival=new Vector2(600,3500); // isolated data fixture; title migration uses the actual terrain
         var start=NativePrologueTravel.ContinueCompletedCorridor(completed,arrival);
         Require(start is {Version:NativePrologueSave.NoOoluthVersion,Scene:"noooluth",Completed:false,NoOoluth.RegionId:"canopy",NoOoluth.Layer:"ground",Name:"Alix",Phase:4,CampArrival:2}&&

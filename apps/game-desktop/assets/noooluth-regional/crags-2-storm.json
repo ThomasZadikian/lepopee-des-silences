@@ -882,5 +882,6 @@
   ],
   "panorama": "res://assets/noooluth/panoramas/crags.webp",
   "belvedereHeight": "ground",
-  "plate": "res://assets/noooluth-regional/crags-2-storm.webp"
+  "plate": "res://assets/noooluth-regional/crags-2-storm.webp",
+  "waterBlocksGround": true
 }

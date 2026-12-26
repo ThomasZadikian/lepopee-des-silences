@@ -389,9 +389,11 @@ public partial class MainMenu : Control
         bool failed=false;
         try
         {
+            // One manifest probe per listing. Selecting a slot revalidates it.
+            var forest=new Lazy<bool>(()=>NativePrologueTravel.NoOoluthReady);
             var automatic=archive.Automatic();
-            if(automatic.Occupied)AddLoadRow(rows,"Sauvegarde automatique",automatic,archive);
-            foreach(var manual in archive.Manuals())AddLoadRow(rows,$"Sauvegarde {manual.Id:00}",manual.Save,archive);
+            if(automatic.Occupied)AddLoadRow(rows,"Sauvegarde automatique",automatic,archive,forest);
+            foreach(var manual in archive.Manuals())AddLoadRow(rows,$"Sauvegarde {manual.Id:00}",manual.Save,archive,forest);
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
         {
@@ -409,10 +411,10 @@ public partial class MainMenu : Control
         }
         focus[0].GrabFocus();
     }
-    void AddLoadRow(VBoxContainer rows,string name,NativeSaveArchive.ReadResult result,NativeSaveArchive archive)
+    void AddLoadRow(VBoxContainer rows,string name,NativeSaveArchive.ReadResult result,NativeSaveArchive archive,Lazy<bool> forest)
     {
         var entry=result.Entry;
-        bool available=NativePrologueTravel.CanResume(entry?.Snapshot);
+        bool available=NativePrologueTravel.CanResume(entry?.Snapshot,forest);
         bool finished=NativePrologueTravel.CompletedCorridor(entry?.Snapshot);
         string details=entry==null?"Sauvegarde illisible · fichier préservé":
             $"{NativeSavePresentation.Name(entry)}   ·   {NativeSavePresentation.Location(entry)}";

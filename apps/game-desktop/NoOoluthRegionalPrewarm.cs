@@ -9,6 +9,15 @@ public partial class NoOoluth
     readonly HashSet<string> regionalRequests=new(StringComparer.Ordinal);
     NoOoluthWeather.Climate? regionalPreparing;
     NoOoluthTerrain? regionalPreparedTerrain;
+    public override void _ExitTree()
+    {
+        scenery?.FinishRequests();
+        foreach(var key in regionalRequests)
+            if(ResourceLoader.LoadThreadedGetStatus(key) is ResourceLoader.ThreadLoadStatus.Loaded or ResourceLoader.ThreadLoadStatus.InProgress)
+                ResourceLoader.LoadThreadedGet(key);
+        regionalRequests.Clear();
+        regionalWarmTextures.Clear();
+    }
     void QueueRegionalClimate(NoOoluthWeather.Climate next)
     {
         if(regionalPreparing!=null||pendingClimate!=null)
@@ -24,9 +33,7 @@ public partial class NoOoluth
             .SelectMany(s=>s.Props.Select(p=>p.Texture).Append(s.Plate)).Distinct().ToArray();
         foreach(string key in needed)
         {
-            var status=ResourceLoader.LoadThreadedGetStatus(key);
-            if(status==ResourceLoader.ThreadLoadStatus.InProgress||status==ResourceLoader.ThreadLoadStatus.Loaded)
-            {regionalRequests.Add(key);continue;}
+            // Own a reference even when the scenery is loading the same path.
             if(ResourceLoader.LoadThreadedRequest(key,"Texture2D")==Error.Ok)
                 regionalRequests.Add(key);
         }

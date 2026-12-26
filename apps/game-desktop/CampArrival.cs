@@ -178,7 +178,7 @@ public partial class Camp
                 if(arrivalInputLocked&&dialog!="")throw new Exception("Anselme parle avant la fin de la présentation.");
             }
         }
-        finally{held.Pressed=false;Input.ParseInputEvent(held);Input.FlushBufferedEvents();}
+        finally{Input.ParseInputEvent(new InputEventKey{Keycode=Key.Right,PhysicalKeycode=Key.Right,Pressed=false});Input.FlushBufferedEvents();}
         if(arrivalInputLocked||!walked||!presented||!approached||!turned||npcCells.Count<2||
             pos!=ArrivalWalkEnd||AnselmeFoot!=AnselmeWalkEnd||!notebookButton.Visible||spawn.DistanceTo(pos)<100||
             (!reducedTutorialMotion&&arrivalClock<7))

@@ -9,7 +9,7 @@ internal sealed class NoOoluthTerrain
     internal const string Manifest="res://assets/noooluth/world.json";
     internal const string Ground="ground", Upper="upper";
     internal static readonly string[] LayerNames=["Lointains","CanopéeLointaine","SolPeint","Liaisons","Eau","DétailsSol","SousBois","RochesRacines","Ombres","FloreBasse","OcclusionTroncs","Porteur","FloreHaute","PremierPlan","Lumières","Particules"];
-    internal sealed record Cut(int Layer,Vector2[] Poly,Vector2 Anchor,string Height);
+    internal sealed record Cut(int Layer,Vector2[] Poly,Vector2 Anchor,string Height,bool Deck);
     internal sealed record Prop(int Layer,string Texture,Vector2 Foot,Vector2 Size,float BlockingRadius,string Height,bool Breeze);
     internal sealed record Route(string Id,Vector2[] Points,NoOoluthCartography.Access State=NoOoluthCartography.Access.Open);
     internal sealed record Discovery(string Id,string Name,Vector2 At,string Height,string Climate,string Kind,float Radius);
@@ -19,6 +19,17 @@ internal sealed class NoOoluthTerrain
         internal readonly string Id,RegionId,Name,Plate;
         internal readonly Vector2 Origin,Size;
         internal readonly Vector2[][] Walkable,Obstacles,Water,UpperWalkable,UpperObstacles,Ramps;
+        // Avoid allocating closures and marshalling every distant polygon on
+        // every A* sample. Geometry2D remains authoritative at the boundary.
+        readonly record struct Area(Rect2 Bounds,Vector2[] Poly);
+        readonly Area[] floors,walls,upperFloors,upperWalls,ramps;
+        readonly Prop[] solids;
+        static Area[] Index(Vector2[][] polygons)=>polygons.Select(p=>new Area(PolyBounds(p),p)).ToArray();
+        static bool Contains(Area[] areas,Vector2 q)
+        {
+            foreach(var a in areas)if(a.Bounds.HasPoint(q)&&In(q,a.Poly))return true;
+            return false;
+        }
         internal readonly Cut[] Cuts;
         internal readonly Prop[] Props;
         internal readonly Vector2? Belvedere,AtlasUv;
@@ -43,8 +54,25 @@ internal sealed class NoOoluthTerrain
                     bool upper=lid.ValueKind==JsonValueKind.String?lid.GetString()==Upper:lid.ValueKind==JsonValueKind.Number&&lid.GetInt32()==1;
                     if(upper){UpperWalkable=Polygons(level,"walkable");UpperObstacles=Polygons(level,"obstacles");}
                 }
-            Cuts=e.TryGetProperty("cuts",out var cuts)?cuts.EnumerateArray().Select(c=>new Cut(c.GetProperty("layer").GetInt32(),Polygon(c.GetProperty("poly")),Point(c.GetProperty("anchor")),Height(c))).ToArray():[];
+            Cuts=e.TryGetProperty("cuts",out var cuts)?cuts.EnumerateArray().Select(c=>new Cut(c.GetProperty("layer").GetInt32(),Polygon(c.GetProperty("poly")),Point(c.GetProperty("anchor")),Height(c),c.TryGetProperty("deck",out var deck)&&deck.GetBoolean())).ToArray():[];
             Props=e.TryGetProperty("props",out var props)?props.EnumerateArray().Select(p=>new Prop(p.GetProperty("layer").GetInt32(),RequiredString(p,"texture"),Point(p.GetProperty("foot")),Point(p.GetProperty("size")),p.TryGetProperty("blockingRadius",out var radius)?Mathf.Max(0,radius.GetSingle()):0,Height(p),p.TryGetProperty("breeze",out var wind)?wind.GetBoolean():p.GetProperty("layer").GetInt32() is 6 or 9 or 12)).ToArray():[];
+            // Painted water can also be a shallow ford. Only explicit flood
+            // masks close the ground floor. The raised deck stays independent.
+            if(e.TryGetProperty("waterBlocksGround",out var flood)&&flood.GetBoolean())
+                Obstacles=[..Obstacles,..Water];
+            floors=Index(Walkable);walls=Index(Obstacles);ramps=Index(Ramps);
+            upperFloors=Index(UpperWalkable);upperWalls=Index(UpperObstacles);
+            solids=Props.Where(p=>p.BlockingRadius>0).ToArray();
+            stride=Mathf.CeilToInt(Size.X/Pitch);
+            ground=Decorative?[]:new Support[checked(stride*Mathf.CeilToInt(Size.Y/Pitch))];
+            if(!Decorative)
+            {
+                foreach(var polygon in Walkable.Concat(Obstacles))
+                    for(int i=0;i<polygon.Length;i++)ExcludeBoundary(polygon[i],polygon[(i+1)%polygon.Length]);
+                foreach(var prop in solids)
+                    ExcludeBoundary(prop.Foot-Vector2.One*prop.BlockingRadius,prop.Foot+Vector2.One*prop.BlockingRadius);
+            }
+            if(Cuts.Any(c=>c.Deck&&c.Height!=Upper))throw new InvalidDataException("Tablier sans hauteur : "+Id);
             if(Cuts.Any(c=>c.Layer<0||c.Layer>15)||Props.Any(p=>p.Layer<0||p.Layer>15||p.Size.X<=0||p.Size.Y<=0))throw new InvalidDataException("Calque ou taille invalide : "+Id);
             Belvedere=e.TryGetProperty("belvedere",out var b)&&b.ValueKind==JsonValueKind.Array?Point(b):null;
             string? forced=String(e,"belvedereHeight");
@@ -57,21 +85,40 @@ internal sealed class NoOoluthTerrain
                 RequiredString(c,"climate"),String(c,"kind")??"terrain",c.TryGetProperty("radius",out var radius)?Mathf.Clamp(radius.GetSingle(),20,200):90)).ToArray():[];
 
         }
+        // A cell containing no polygon edge has constant support. Only memoize
+        // such interiors, never infer walkability from the centre of a shore.
+        const int Pitch=32;
+        enum Support:byte { Unknown,Boundary,Land,Void }
+        readonly Support[] ground;
+        readonly int stride;
+        void ExcludeBoundary(Vector2 a,Vector2 b)
+        {
+            var min=(a.Min(b)-Vector2.One)/Pitch;
+            var max=(a.Max(b)+Vector2.One)/Pitch;
+            for(int y=Math.Max(0,(int)min.Y);y<=Math.Min(ground.Length/stride-1,(int)max.Y);y++)
+                for(int x=Math.Max(0,(int)min.X);x<=Math.Min(stride-1,(int)max.X);x++)
+                    ground[y*stride+x]=Support.Boundary;
+        }
         internal bool Can(Vector2 p,string level)
         {
             if(Decorative)return false;
             Vector2 q=p-Origin;
-            var floor=level==Upper?UpperWalkable:Walkable;
-            var walls=level==Upper?UpperObstacles:Obstacles;
-            return floor.Any(o=>In(q,o))&&!walls.Any(o=>In(q,o))
-                &&!Props.Any(prop=>prop.Height==level&&prop.BlockingRadius>0&&q.DistanceSquaredTo(prop.Foot)<prop.BlockingRadius*prop.BlockingRadius);
+            if(level!=Ground||q.X<0||q.Y<0||q.X>=Size.X||q.Y>=Size.Y)return Exact(p,level);
+            ref var cell=ref ground[(int)q.Y/Pitch*stride+(int)q.X/Pitch];
+            if(cell==Support.Boundary)return Exact(p,level);
+            if(cell==Support.Unknown)cell=Exact(p,level)?Support.Land:Support.Void;
+            return cell==Support.Land;
         }
-        internal bool OnRamp(Vector2 world)=>Ramps.Any(p=>In(world-Origin,p));
+        internal bool Exact(Vector2 p,string level)=>!Decorative&&
+            Contains(level==Upper?upperFloors:floors,p-Origin)&&!Obstructs(p,level);
+        internal bool OnRamp(Vector2 world)=>Contains(ramps,world-Origin);
         internal bool Obstructs(Vector2 world,string level)
         {
             Vector2 q=world-Origin;
-            var walls=level==Upper?UpperObstacles:Obstacles;
-            return walls.Any(o=>In(q,o))||Props.Any(prop=>prop.Height==level&&prop.BlockingRadius>0&&q.DistanceSquaredTo(prop.Foot)<prop.BlockingRadius*prop.BlockingRadius);
+            if(Contains(level==Upper?upperWalls:walls,q))return true;
+            foreach(var prop in solids)
+                if(prop.Height==level&&q.DistanceSquaredTo(prop.Foot)<prop.BlockingRadius*prop.BlockingRadius)return true;
+            return false;
         }
     }
 
@@ -83,6 +130,11 @@ internal sealed class NoOoluthTerrain
     internal readonly string? ConnectorTexture;
     internal readonly string? AtlasTexture;
     readonly Rect2[] linkBounds;
+    readonly Sector[] rampSectors;
+    readonly Sector[][] nearby;
+    readonly int columns;
+    const int Bucket=512;
+    Sector[] Candidates(Vector2 p)=>nearby[(int)p.Y/Bucket*columns+(int)p.X/Bucket];
     readonly Dictionary<string,Sector> business;
     internal Rect2 Bounds=>new(Vector2.Zero,Extent);
     static string? String(JsonElement e,string k)=>e.TryGetProperty(k,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString():null;
@@ -99,7 +151,7 @@ internal sealed class NoOoluthTerrain
     static Vector2[][] Polygons(JsonElement e,string name)=>e.TryGetProperty(name,out var p)&&p.ValueKind==JsonValueKind.Array?
         p.EnumerateArray().Select(x=>x.ValueKind==JsonValueKind.Object?Polygon(x.GetProperty("poly")):Polygon(x)).Where(x=>x.Length>=3).ToArray():[];
     static bool In(Vector2 p,Vector2[] polygon)=>Geometry2D.IsPointInPolygon(p,polygon);
-    static Rect2 PolyBounds(Vector2[] p)
+    internal static Rect2 PolyBounds(Vector2[] p)
     {
         Vector2 min=p[0],max=p[0];foreach(var q in p){min=min.Min(q);max=max.Max(q);}
         return new Rect2(min,max-min).Grow(1f);
@@ -116,6 +168,14 @@ internal sealed class NoOoluthTerrain
         ConnectorTexture=String(d,"connectorTexture");AtlasTexture=String(d,"atlasTexture")??String(d,"atlas");
         PlayableSectors=Sectors.Where(s=>!s.Decorative).ToArray();
         if(PlayableSectors.Length==0)throw new InvalidDataException("Aucun secteur d’exploration.");
+        columns=Mathf.CeilToInt(Extent.X/Bucket);
+        nearby=new Sector[checked(columns*Mathf.CeilToInt(Extent.Y/Bucket))][];
+        for(int i=0;i<nearby.Length;i++)
+        {
+            var cell=new Rect2((i%columns)*Bucket,(i/columns)*Bucket,Bucket,Bucket);
+            nearby[i]=PlayableSectors.Where(s=>s.Bounds.Grow(1).Intersects(cell)).ToArray();
+        }
+        rampSectors=PlayableSectors.Where(s=>s.Ramps.Length!=0).ToArray();
         business=PlayableSectors.GroupBy(s=>s.RegionId).ToDictionary(g=>g.Key,g=>g.FirstOrDefault(s=>s.Id==s.RegionId)??g.First());
         Routes=d.TryGetProperty("routes",out var routes)?routes.EnumerateArray().Select((r,i)=>new Route(String(r,"id")??"route-"+i,Polygon(r.GetProperty("points")),Enum.TryParse<NoOoluthCartography.Access>(String(r,"state"),true,out var access)?access:NoOoluthCartography.Access.Open)).Where(r=>r.Points.Length>=2).ToArray():[];
         Connections=d.TryGetProperty("connections",out var connections)?connections.EnumerateArray().Select(c=>new Connection(RequiredString(c,"from"),RequiredString(c,"to"),Point(c.GetProperty("start")),Point(c.GetProperty("end")))).ToArray():[];
@@ -136,15 +196,22 @@ internal sealed class NoOoluthTerrain
     internal bool Can(Vector2 p,string level)
     {
         if(!float.IsFinite(p.X)||!float.IsFinite(p.Y)||!Bounds.HasPoint(p))return false;
-        foreach(var s in PlayableSectors)
+        foreach(var s in Candidates(p))
             if(s.Bounds.Grow(1).HasPoint(p)&&s.Can(p,level))return true;
         if(level!=Ground)return false;
         for(int i=0;i<Links.Length;i++)
             if(linkBounds[i].HasPoint(p)&&In(p,Links[i]))
-                return !PlayableSectors.Any(s=>s.Bounds.Grow(1).HasPoint(p)&&s.Obstructs(p,Ground));
+            {
+                foreach(var s in Candidates(p))if(s.Bounds.Grow(1).HasPoint(p)&&s.Obstructs(p,Ground))return false;
+                return true;
+            }
         return false;
     }
-    internal bool Ramp(Vector2 p)=>PlayableSectors.Any(s=>s.Bounds.Grow(1).HasPoint(p)&&s.OnRamp(p));
+    internal bool Ramp(Vector2 p)
+    {
+        foreach(var s in rampSectors)if(s.Bounds.Grow(1).HasPoint(p)&&s.OnRamp(p))return true;
+        return false;
+    }
     internal readonly record struct Pose(Vector2 Foot,string Height);
     internal bool Step(Pose from,Vector2 to,out Pose result)
     {
@@ -182,6 +249,7 @@ internal sealed class NoOoluthTerrain
         }
         return true;
     }
+    static readonly float[] SlideAngles=[.30f,.58f,.85f,1.10f,1.35f];
     internal Pose Move(Pose start,Vector2 direction,float distance)
     {
         if(direction.LengthSquared()<.0001f||distance<=0)return start;
@@ -191,7 +259,7 @@ internal sealed class NoOoluthTerrain
         {
             if(Segment(pos,pos.Foot+forward*step,out var next,1)){pos=next;continue;}
             bool advanced=false;
-            foreach(float a in new[]{.30f,.58f,.85f,1.10f,1.35f})
+            foreach(float a in SlideAngles)
             {
                 if(Segment(pos,pos.Foot+forward.Rotated(a)*step,out next,1)||Segment(pos,pos.Foot+forward.Rotated(-a)*step,out next,1))
                 {pos=next;advanced=true;break;}
@@ -210,6 +278,18 @@ internal sealed class NoOoluthTerrain
                 var q=p.Foot+Vector2.FromAngle(i*Mathf.Tau/16)*(ring*8);
                 if(Can(q,p.Height))return new Pose(q,p.Height);
             }
+        // Old saves may be in the middle of a newly corrected flood.
+        // Recover on the same plate before falling back to the world entrance.
+        if(Bounds.HasPoint(p.Foot))
+        {
+            var local=Region(p.Foot);
+            for(int ring=11;ring<=80;ring++)
+                for(int i=0;i<48;i++)
+                {
+                    var q=p.Foot+Vector2.FromAngle(i*Mathf.Tau/48)*(ring*8);
+                    if(local.Bounds.HasPoint(q)&&local.Can(q,p.Height)&&Can(q,p.Height))return new(q,p.Height);
+                }
+        }
         return new Pose(Can(fallback)?fallback:Arrival,Ground);
     }
     internal Vector2 Recover(Vector2 p,Vector2 fallback)=>RecoverPose(new Pose(p,Ground),fallback).Foot;
@@ -332,6 +412,7 @@ internal sealed class NoOoluthScenery
         internal readonly Node2D?[] Nodes=new Node2D?[16];
         internal readonly PicturalCharacterLight? Illumination;
         internal readonly List<(Sprite2D Sprite,Vector2 Anchor,float Phase)> Motes=[];
+        internal readonly List<(Polygon2D Face,Vector2[] Poly,Rect2 Bounds)> Covers=[];
         internal Sprite2D? Animal;
         internal AtlasTexture? AnimalCell;
         internal Vector2 AnimalAnchor;
@@ -355,6 +436,10 @@ internal sealed class NoOoluthScenery
         7=>Depth(at.Y,height),8=>Depth(at.Y,height)-2,9=>Depth(at.Y,height),10=>Depth(at.Y,height)+1,
         11=>Depth(at.Y,height)+2,12=>Depth(at.Y,height)+1,13=>3000,14=>Depth(at.Y,height)-1,15=>3100,_=>0
     };
+    // A bridge surface is above undergrowth and below the boots on the
+    // raised lane. Its painted lip is not a trunk rooted on that lane.
+    internal static int CutDepth(NoOoluthTerrain.Cut cut,Vector2 origin)=>
+        cut.Deck?150:Z(cut.Layer,origin+cut.Anchor,cut.Height);
     internal static int ActorDepth(NoOoluthTerrain.Pose p)=>Z(11,p.Foot,p.Height);
 
     internal NoOoluthScenery(Node2D world,NoOoluthTerrain terrain,bool reduced,NoOoluthWeather.Climate? climate=null,IReadOnlyDictionary<string,Texture2D>? prewarmed=null)
@@ -390,6 +475,20 @@ internal sealed class NoOoluthScenery
         lantern=new Sprite2D{Name="LanternePeinte",Texture=brush,Scale=new(3.2f,1.9f),Modulate=new(1,.62f,.22f,.13f),Material=glow};
         groups[14].AddChild(lantern);
         if(!reduced&&ResourceLoader.Exists("res://assets/ambiance/faune-aquarelle.webp"))faunaAtlas=GD.Load<Texture2D>("res://assets/ambiance/faune-aquarelle.webp");
+    }
+    // A climate swap must not orphan outstanding texture requests. They
+    // finish under the new viewport's budget, even if no longer wanted.
+    internal void TransferRequests(NoOoluthScenery next)
+    {
+        next.pending.UnionWith(pending);
+        pending.Clear();
+    }
+    internal void FinishRequests()
+    {
+        foreach(var key in pending)
+            if(ResourceLoader.LoadThreadedGetStatus(key) is ResourceLoader.ThreadLoadStatus.InProgress or ResourceLoader.ThreadLoadStatus.Loaded)
+                ResourceLoader.LoadThreadedGet(key);
+        pending.Clear();
     }
     internal void AddActor(Sprite2D actor)=>actorGroup.AddChild(actor);
     Texture2D LoadTexture(string key)
@@ -476,7 +575,10 @@ internal sealed class NoOoluthScenery
         foreach(var c in s.Cuts)
         {
             if(c.Poly.Length<3)continue;
-            Cut(c.Layer,c.Poly,c.Anchor,c.Height,foreground);
+            var face=Cut(c.Layer,c.Poly,c.Anchor,c.Height,foreground);
+            face.ZIndex=CutDepth(c,s.Origin);
+            if(c.Layer is 7 or 9 or 10 or 12 or 13)
+                chunk.Covers.Add((face,c.Poly,NoOoluthTerrain.PolyBounds(c.Poly)));
         }
         int floraCount=0;
         foreach(var p in s.Props)
@@ -557,7 +659,7 @@ internal sealed class NoOoluthScenery
         // references, including finished requests that are no longer relevant.
         var needed=terrain.Sectors.Where(s=>s.Bounds.Intersects(near)).ToArray();
         var warmed=terrain.Sectors.Where(s=>s.Bounds.Intersects(warm)).ToArray();
-        var wanted= warmed.SelectMany(Paths).Concat(needed.SelectMany(Paths)).ToHashSet();
+        var wanted=warmed.SelectMany(Paths).ToHashSet();
         if(terrain.ConnectorTexture is {} connector)wanted.Add(connector);
         foreach(var key in wanted)
         {
@@ -600,6 +702,16 @@ internal sealed class NoOoluthScenery
         int animalBudget=3;
         foreach(var c in chunks.Values)
         {
+            // Only lift the overprint hiding the torso. The original ground
+            // painting and footing remain opaque, even underneath a bridge.
+            var chest=player.Foot-c.Sector.Origin+new Vector2(0,-38);
+            foreach(var (face,poly,bounds) in c.Covers)
+            {
+                bool hidden=face.ZIndex>hero.ZIndex&&bounds.HasPoint(chest)&&Geometry2D.IsPointInPolygon(chest,poly);
+                float desired=hidden?.48f:1;
+                float alpha=face.SelfModulate.A;
+                if(alpha!=desired)face.SelfModulate=new Color(1,1,1,reduced||dt<=0?desired:Mathf.MoveToward(alpha,desired,dt*4));
+            }
             foreach(var (mote,anchor,phase) in c.Motes)
             {
                 mote.Visible=ambient&&visible.HasPoint(c.Sector.Origin+anchor);

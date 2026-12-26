@@ -27,3 +27,5 @@ Compiler `apps/game-desktop/InfiniteWay.csproj`, importer les ressources Godot, 
 Le mode développeur `--noooluth-world-capture=<chemin>` rend toutes les plaques ensemble, sans HUD ni personnages, jusqu’à 6 000 pixels de large pour 18 400 × 10 455 unités. Il journalise les 155 ancrages projetés (centre et quatre coins) dans l’atlas fixe. Ne pas utiliser ce mode de chargement intégral pendant une session joueur. Les tracés du plan de repérage sont des aides de conception et ne deviennent jamais une grille en jeu.
 
 Fiche de reprise et état consolidé : [No’Ooluth pour Astra](noooluth-reprise-astra.md).
+
+Voir [la passe sur les appuis et les propositions de traversée](noooluth-audit-passages.md).
