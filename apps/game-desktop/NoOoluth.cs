@@ -115,6 +115,7 @@ public partial class NoOoluth : Node2D
                 pose=new(marks[0],NoOoluthTerrain.Ground);previewRoute=true;
                 foreach(var mark in marks.Skip(1))previewWaypoints.Enqueue(mark);
             }
+            if(!connected&&args.Contains("--noooluth-passage"))pose=new(BasinAt(646,720),NoOoluthTerrain.Ground);
             focus=pose.Foot;
             veil=new(()=>inventory.ArtsIntroduced,()=>inventory);
             hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
@@ -437,14 +438,23 @@ public partial class NoOoluth : Node2D
         float desired=OpeningActive?openingZoom:contemplation&&panorama?.Visible!=true&&!reduced?.58f:CameraScale;
         float ease=reduced||dt<=0?1:1-Mathf.Exp(-4.4f*dt);
         zoom=Mathf.Lerp(zoom,desired,ease);
-        focus=focus.Lerp(OpeningActive?openingFocus:pose.Foot,ease);
         Vector2 span=viewport/zoom,half=span*.5f;
+        // Keep the walker in the lower third as the canopy crosses the upper frame.
+        float lift=0;
+        if(colossus is {} visitor&&!reduced)
+        {
+            float rise=Mathf.SmoothStep(9,18,visitor.Seconds)*(1-Mathf.SmoothStep(42,53,visitor.Seconds));
+            float separation=(Foot.Y-BasinAt(0,347).Y)/span.Y;
+            lift=rise*Mathf.Clamp(separation-.32f,.11f,.30f);
+        }
+        focus=focus.Lerp(OpeningActive?openingFocus:pose.Foot-Vector2.Down*(span.Y*lift),ease);
         Vector2 center=new(span.X>=terrain.Extent.X?terrain.Extent.X*.5f:Mathf.Clamp(focus.X,half.X,terrain.Extent.X-half.X),
             span.Y>=terrain.Extent.Y?terrain.Extent.Y*.5f:Mathf.Clamp(focus.Y,half.Y,terrain.Extent.Y-half.Y));
         world.Scale=Vector2.One*zoom;world.Position=viewport*.5f-center*zoom;
         ExplorationCharsets.Place(hero,pose.Foot,Cell,row,ExplorationCharsets.Frame(stride,moved>.01f),flip);
         hero.ZIndex=NoOoluthScenery.ActorDepth(pose);
         scenery.Update(center,viewport,zoom,pose,hero,dt,CanExplore);
+        AdvancePassage(dt);
         LayoutBasin();
         bool show=CanExplore&&veil.Active&&!arts.IsOpen;veilTint.Visible=veilGround.Visible=show;
         if(show)
@@ -691,7 +701,7 @@ public partial class NoOoluth : Node2D
     }
     void VerifyEcology()
     {
-        try{NoOoluthEcologyProof.VerifyAll(regionalRegistry);NoOoluthEcologyProof.VerifyScene(this);GetTree().Quit();}
+        try{NoOoluthEcologyProof.VerifyAll(regionalRegistry);NoOoluthEcologyProof.VerifyScene(this);VerifyPassage();GetTree().Quit();}
         catch(Exception ex){GD.PushError("Preuve écologie : "+ex);GetTree().Quit(1);}
     }
     internal int EcologySprites=>scenery.EcologySprites;

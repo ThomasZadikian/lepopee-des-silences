@@ -463,6 +463,8 @@ internal sealed class NoOoluthScenery
         internal readonly PicturalCharacterLight? Illumination;
         internal readonly List<(Sprite2D Sprite,Vector2 Anchor,float Phase)> Motes=[];
         internal readonly List<Node2D> BasinHabitat=[];
+        internal readonly List<ShaderMaterial> Lake=[],Fronds=[];
+        internal readonly List<(Sprite2D Sprite,Rect2 Bounds)> Screens=[];
         internal readonly List<(Polygon2D Face,Vector2[] Poly,Rect2 Bounds)> Covers=[];
         internal Sprite2D? Animal;
         internal AtlasTexture? AnimalCell;
@@ -639,6 +641,7 @@ internal sealed class NoOoluthScenery
         foreach(var p in s.Water)
         {
             var water=weather.WaterMaterial(s.Origin,s.Size,p,s.RegionId,cutFeather,s.BakedClimate);Mask(water);
+            if(s.Id=="basin")chunk.Lake.Add(water);
             Cut(4,p,p[0],NoOoluthTerrain.Ground,water);
         }
         foreach(var c in s.Cuts)
@@ -656,11 +659,15 @@ internal sealed class NoOoluthScenery
             var sprite=new Sprite2D{Texture=texture,Centered=false,Position=p.Foot-new Vector2(p.Size.X*.5f,p.Size.Y),
                 Scale=p.Size/texture.GetSize(),ZIndex=Z(p.Layer,s.Origin+p.Foot,p.Height),TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
             Node(chunk,p.Layer).AddChild(sprite);
-            bool canBreeze=p.Breeze&&floraCount<12;
+            bool canBreeze=p.Breeze&&floraCount<12&&!p.Texture.EndsWith("fungi.webp",StringComparison.Ordinal);
             if(canBreeze)floraCount++;
             sprite.Material=weather.PropMaterial(s.Origin+sprite.Position,p.Size,s.RegionId,canBreeze,floraCount*2.399f,
+                rootTop:p.Texture.EndsWith("hanging.webp",StringComparison.Ordinal),
                 foliage:p.Breeze||p.Layer is 6 or 9 or 12 or 13,emissive:p.Texture.Contains("lamp",StringComparison.Ordinal));
             Mask((ShaderMaterial)sprite.Material);
+            if(s.Id=="basin"&&canBreeze)chunk.Fronds.Add((ShaderMaterial)sprite.Material);
+            if(p.Layer is 7 or 9 or 10 or 12 or 13)
+                chunk.Screens.Add((sprite,new Rect2(sprite.Position,p.Size)));
             // Even soft, nonblocking foliage must have a contact with the
             // painted soil; keep the small shadow independent of collision.
             float contact=p.BlockingRadius>0?p.BlockingRadius:
@@ -706,7 +713,8 @@ internal sealed class NoOoluthScenery
                 var anchor=Anchor();var mote=new Sprite2D{Texture=brush,Position=anchor,Scale=Vector2.One*(.10f+rng.NextSingle()*.12f),Modulate=new(.93f,.81f,.46f,.28f),Material=glow,ZIndex=Z(15,s.Origin+anchor,NoOoluthTerrain.Ground)};
                 Node(chunk,15).AddChild(mote);chunk.Motes.Add((mote,anchor,rng.NextSingle()*Mathf.Tau));
             }
-            if(faunaAtlas is {} sheet && !(weather.State==NoOoluthWeather.Climate.Darkness && (s.Id=="basin"||Ecology.Catalog.Habitats.Any(h=>h.Sector==s.Id))))
+            if(faunaAtlas is {} sheet && s.Id!="basin" && s.RegionId!="city" &&
+                weather.State is (NoOoluthWeather.Climate.Calm or NoOoluthWeather.Climate.Transition) && !Ecology.Catalog.Habitats.Any(h=>h.Sector==s.Id))
             {
                 int row=s.RegionId=="marsh"?0:s.RegionId=="red"?3:0;
                 var cell=new AtlasTexture{Atlas=sheet,Region=new Rect2(0,row*128,128,128),FilterClip=true};
@@ -811,6 +819,14 @@ internal sealed class NoOoluthScenery
                 float alpha=face.SelfModulate.A;
                 if(alpha!=desired)face.SelfModulate=new Color(1,1,1,reduced||dt<=0?desired:Mathf.MoveToward(alpha,desired,dt*4));
             }
+            foreach(var (sprite,bounds) in c.Screens)
+            {
+                // Use the central footprint of the painted frond, excluding the clear margin.
+                var offset=(chest-bounds.GetCenter())/bounds.Size;
+                bool covers=sprite.ZIndex>hero.ZIndex&&offset.LengthSquared()<.185f;
+                float alpha=sprite.SelfModulate.A,target=covers?.44f:1;
+                if(alpha!=target)sprite.SelfModulate=new Color(1,1,1,reduced||dt<=0?target:Mathf.MoveToward(alpha,target,dt*4));
+            }
             foreach(var (mote,anchor,phase) in c.Motes)
             {
                 mote.Visible=ambient&&visible.HasPoint(c.Sector.Origin+anchor);
@@ -829,8 +845,21 @@ internal sealed class NoOoluthScenery
             a.Modulate=WeatherFor(c.Sector).Tint(new Color(1,1,1,Mathf.SmoothStep(0,.055f,t)*(1-Mathf.SmoothStep(.35f,.42f,t))),c.Sector.RegionId);
         }
     }
-    // Night lanes change the navigable manifest and atlas, not the painting or
-    // resident texture set. Keep the same streamed scenery and actor.
+    internal void PassageEffects(float time,Vector2 eye,Texture2D? shell)
+    {
+        if(!chunks.TryGetValue("basin",out var basin))return;
+        foreach(var material in basin.Fronds)material.SetShaderParameter("passage_time",time);
+        foreach(var material in basin.Lake)
+        {
+            material.SetShaderParameter("passage",new Vector3(eye.X,eye.Y,time));
+            material.SetShaderParameter("shell",shell is null?default(Variant):Variant.From(shell));
+        }
+    }
+    internal bool PassageBound(bool active)=>chunks.TryGetValue("basin",out var basin)&&
+        basin.Lake.Count>0&&basin.Fronds.Count>0&&
+        basin.Fronds.All(m=>(m.GetShaderParameter("passage_time").AsSingle()>0)==active)&&
+        basin.Lake.All(m=>(m.GetShaderParameter("passage").AsVector3().Z>0)==active&&
+            (m.GetShaderParameter("shell").AsGodotObject() is Texture2D)==active);
     internal void UpdateBasinTerrain(NoOoluthTerrain next)=>terrain=next;
     internal void UpdateBasinHabitat(Vector2 foot,float nightTime,float phase,bool reducedMotion,float[] progress,bool[] reverse,int notes,bool temporary)
     {

@@ -21,12 +21,45 @@ internal static class NoOoluthEcologyProof
             {
                 var s=t.PlayableSectors.Single(s=>s.Id==h.Sector);
                 Require(s.RegionId!="city"&&h.Species.Biomes.Contains(s.RegionId),"Habitat incompatible : "+h.Id);
+                if(h.Species.Id is "oreanes" or "veloceres")VerifyHerd(catalog,h,t,climate,s.Origin);
                 foreach(var local in h.Waypoints)
                     Require(h.Species.Motion=="aerial"||h.Species.Motion=="aquatic"&&s.ContainsWater(s.Origin+local)||
                         h.Species.Motion=="terrestrial"&&t.Can(s.Origin+local,h.Height),$"Faune hors appui {h.Id}/{key} {local}");
             }
         }
+        GD.Print("NOOOLUTH_HERDS_OK : cycles complets, haltes, appuis et fuite.");
         GD.Print("NOOOLUTH_SPECIES_HABITATS_OK : 15 espèces, 13 atlas supplémentaires, 24 habitats, supports et climats.");
+    }
+    static void VerifyHerd(NoOoluthEcology.Catalog catalog,NoOoluthEcology.Habitat h,NoOoluthTerrain terrain,
+        NoOoluthWeather.Climate climate,Vector2 origin)
+    {
+        var sim=new NoOoluthEcology.Simulation(catalog);
+        bool Land(Vector2 at)=>terrain.Can(origin+at,h.Height);
+        Vector2[] feet=new Vector2[h.Count];
+        float[] walked=new float[h.Count];
+        bool flight=false,rest=false;
+        int n=Mathf.CeilToInt(h.Period*10);
+        var viewer=h.Center+Vector2.One*5000;
+        for(int step=0;step<n+80;step++)
+        {
+            if(step==n)viewer=feet[0]+Vector2.Left*10;
+            sim.Advance(.1f,climate);
+            for(int i=0;i<h.Count;i++)
+            {
+                var a=sim.Sample(h,i,viewer,true,false,Land);
+                Require(a.Alpha>0&&Land(a.Position),"Appui perdu "+h.Id);
+                float distance=step==0?0:feet[i].DistanceTo(a.Position);
+                Require(distance<=16.15f,"Saut de position "+h.Id);
+                feet[i]=a.Position;
+                walked[i]+=distance;
+                if(step>=n&&a.Action=="flight")flight=true;
+                if(step>=n+50)Require(a.Action!="flight","Panique répétée devant un joueur immobile "+h.Id);
+                if(a.Action=="special"&&distance<.01f)rest=true;
+            }
+        }
+        GD.Print($"HERD {h.Id} {climate} {walked.Min():0}..{walked.Max():0} repos={rest} fuite={flight}");
+        Require(walked.Min()>(h.Species.Id=="oreanes"?h.Period*21:120)&&rest,"Troupeau figé ou sans halte "+h.Id);
+        Require(h.Species.Id!="veloceres"||flight,"Fuite absente "+h.Id);
     }
     internal static void VerifyScene(NoOoluth scene)
     {

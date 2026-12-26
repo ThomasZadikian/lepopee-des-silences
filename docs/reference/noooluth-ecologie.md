@@ -1,6 +1,6 @@
 # No’Ooluth · Faune et écosystèmes
 
-Référence de conception du 26 décembre 2026 issue de [la proposition d'Astra](https://chatgpt.com/c/6b2fafa7-8b14-83eb-87ea-d70acd90e0d4?messageId=7af523eb-7a09-544c-b9ca-7c6e22b02f39), acceptée par Thomas avec une correction : les prédateurs nocturnes se nomment **Noctaires**, non Veilleurs. Le Veilleur du Temple demeure inchangé. Le colosse est un élément de gameplay confirmé ; Thomas élaborera lui-même ses mécaniques. Ne pas décider sa nature, ses actions précises, ni modifier la trame d'arrivée.
+Référence de conception du 26 décembre 2026 issue de [la proposition d'Astra](https://chatgpt.com/c/6b2fafa7-8b14-83eb-87ea-d70acd90e0d4?messageId=7af523eb-7a09-544c-b9ca-7c6e22b02f39), acceptée par Thomas avec une correction : les prédateurs nocturnes se nomment **Noctaires**, non Veilleurs. Le Veilleur du Temple demeure inchangé. Thomas a validé le survol du bassin. Sa nature, son rôle dans le récit et ses éventuelles mécaniques restent à définir. La trame d’arrivée est inchangée.
 
 ## Catalogue d'espèces
 
@@ -41,18 +41,44 @@ Autres intentions : vagues de vent dans les **calques végétaux indépendants**
 
 Les événements rares proposés (non activés) sont la grande migration, l'éclosion collective, la floraison en vague, la chasse aérienne, la pluie de spores, l'effondrement naturel et le silence précédant une vibration du colosse. Tout événement qui modifie un chemin doit rejoindre le contrat de terrain/passage et préserver une issue sûre ; aucune règle de colosse avant le scénario de Thomas.
 
-## Premier lot natif
+## Faune dans le client Godot
 
-- Catalogue de 15 espèces et 7 événements naturels (les événements et les espèces sans habitat sont des définitions seules).
-- Quatre habitats nocturnes peints : deux colonies de salamandres et deux de papillons lunaires dans les marais 2 et 3. Réemploi de la planche validée du bassin, sans modification de son laboratoire ni remplacement des fonds. L'appui aquatique est vérifié sur le masque d'eau ; les sprites n'ont ni collisions, ni combat, ni récompenses. Des variations de taille suggèrent adultes et jeunes.
-- Simulation découplée du streaming : horloge logique commune aux habitats, budget borné ; proche = poses, réactions et trajectoire individuelle ; moyen = pose fixe et tracé simple ; éloigné = aucun sprite. Recherche et occupation de la zone à partir de la caméra et du pied. La recréation de la scène picturale lors d'un changement climatique ne réinitialise pas l'horloge. Les colonies nocturnes se fondent progressivement à l'apparition et cessent d'être rendues hors de leur climat ou sous une UI masquant l'exploration. Mouvement réduit = poses fixes.
-- Pas de nouveaux états narratifs ni de sauvegarde de particules. Aucun changement de la topologie, du cycle astronomique, des rencontres ou de l'enlèvement. La future version des migrations qui influencent la géographie devra préserver ses états utiles et les partager avec les passages et la cartographie.
-- Les Oréanes, Vélocères, Cuirassés et autres espèces exigent encore leurs planches d'animation, habitats, trajectoires, migration entre secteurs, signaux climatiques et vérifications visuelles ; ne pas annoncer les troupeaux comme jouables avant ces étapes. Approche recommandée : une première migration d'Oréanes, sans passage bloquant tant que le contrat de transition locale n'est pas prêt, puis une deuxième population pour éprouver l'anticipation d'orage et les refuges.
+Le catalogue comporte 15 espèces dans 24 habitats, répartis entre les six biomes sauvages. Treize atlas sont rangés dans `apps/game-desktop/assets/noooluth-ecology/species/`. Les papillons lunaires et les salamandres utilisent la planche du bassin. Les sept intentions d’événement du catalogue restent indépendantes du survol.
 
-Vérification : `--noooluth-ecology-smoke` depuis le lanceur natif (catalogue, habitats, conditions, trois distances, mouvement réduit, scène réelle, suppression des sprites après changement climatique).
+### Troupeaux
 
-## Assemblage des 15 espèces
+- Les Oréanes suivent le contour de leur circuit en fonction de la distance parcourue. Les adultes et les jeunes alternent marche et pâture. Le cycle inclut trois haltes. Le gué utilise un espacement plus large pour les virages serrés.
+- Les Vélocères broutent en petits groupes autour de leur itinéraire. Les sentinelles restent tête haute. La proximité déclenche une fuite échelonnée, puis un regroupement. Une nouvelle alerte demande un déplacement du joueur et la fin du délai de récupération.
+- `NoOoluthHerd` conserve le pied, la vitesse, le sens et l’avancement de chaque membre. La simulation vérifie le sol tous les quatre pixels au maximum. La longueur des foulées dépend du gabarit. Les poses et leurs points d’appui sont dans `sprite-atlases.json`.
+- Le budget de la vue écologique est de 48 individus. Les groupes hors champ cessent d’être dessinés. Après une longue absence ils retrouvent leur place sur le circuit courant. Les flancs et les décors de premier plan s’atténuent devant le Porteur. Les animaux ne bloquent ni le chemin ni les interactions.
 
-Les treize planches alpha complémentaires (plus les deux espèces du bassin déjà validées) sont raccordées au catalogue, aux 24 habitats des six biomes sauvages et aux 50 combinaisons climat/habitat. Les atlas à pivots stables sont regroupés sous `assets/noooluth-ecologie/species/` et leurs séquences sous `sprite-atlases.json`. Les Oréanes ont de longues migrations réparties au sol : les adultes et jeunes gardent leurs proportions, les groupes peuvent dépasser le cadre. Les autres espèces suivent leur habitat réel, réagissent à l'approche du joueur, à une annonce de météo, ou gagnent des refuges propres à leur état. Les habitats terrestres et aquatiques sont vérifiés sur les surfaces actives, les animaux ne bloquent pas le joueur. Pas de combat ni de récompense ajoutée arbitrairement.
+### Eau, vent et précipitations
 
-Les phénomènes rares décrits dans la référence restent des propositions d'événements indépendants à mettre en scène ultérieurement (les sept entrées ne constituent pas des scripts actifs). Le colosse est volontairement hors périmètre, en attente de Thomas et Astra. La faune déjà mobile, les mouvements des végétaux et les particules des six climats fournissent la vie actuelle du monde.
+Les vaguelettes et les impacts sont calculés dans le repère du monde, à l’intérieur des polygones d’eau. Le pigment et la distance à la berge modulent la réfraction. Le gel coupe le déplacement optique. La sécheresse préserve les fonds déjà peints. L’orage anime des rides elliptiques, l’obscurité apporte des reflets froids et le reflux des éclats chauds.
+
+La pluie et la neige utilisent trois plans de vitesses différentes, avec au plus 480 particules par effet météo. Les champs suivent le vent indépendamment du déplacement de la caméra. Le climat local de chaque secteur est respecté pendant un repli. La ville est exclue des précipitations. Les lianes restent fixées en haut et les fougères au sol. Les champignons ne ploient plus comme les feuilles.
+
+### Survol du bassin suspendu
+
+Dans le client Godot .NET, lancer `godot -- --noooluth-passage` depuis `apps/game-desktop` pour commencer sur la rive sud en accalmie, sans écriture de sauvegarde. Avec `--developer`, F8 permet de tester les changements de climat. Pour le jeu normal, le départ demande un sol praticable, les commandes disponibles et une accalmie sans transition en attente. La zone correspond à x de 410 à 1230 et y à partir de 605 dans le repère du tableau de 1672 × 941.
+
+Le survol est ambiant. Il se joue une fois par chargement de la scène, sans modifier la progression, le calendrier, les routes, les découvertes ou le rôle de l’Œil du Visionnaire. Le joueur peut marcher. Une carte ou un menu qui bloque la marche suspend la séquence. Quitter les limites du bassin ou perdre l’accalmie locale libère l’ombre, le reflet, le souffle et la créature. Une interruption consomme cette apparition pour la scène courante. Une reprise depuis une sauvegarde peut la rejouer.
+
+| Temps | Signal `PassagePhase` | Repère |
+| --- | --- | --- |
+| 0 s | `approche` | Quatre Vélocères sur la rive et début de l’ambiance |
+| 4,9 s | `envol` | Envols successifs, puis fuite le long de la berge |
+| 12,6 s | `ombre` | Front d’ombre sur le bassin, frondes et reflets du passage |
+| 22,8 s | `regard` | Ouverture de l’œil aux bords jaunes et à la pupille violette |
+| 30,2 s | `retrait` | Fermeture de la paupière et remontée |
+| 47,5 s | `lumiere` | Retour progressif de l’éclairage |
+| 56 s | `fin` | Retrait des éléments temporaires |
+| En cas de sortie | `interrompu` | Arrêt avant la fin |
+
+Le mode mouvement réduit coupe les particules, les envols, le déplacement de caméra lié à la créature et les oscillations secondaires. La silhouette traverse encore le bassin. Les quatre Vélocères de la rive font partie de la mise en scène, en complément des populations du catalogue.
+
+### Vérifications
+
+Le test `--noooluth-ecology-smoke` parcourt un cycle complet de chaque troupeau dans chacun de ses climats. Il contrôle les haltes, les appuis, la distance entre deux images, la fuite et le retour au calme. Il teste ensuite la scène avec des départs de contrôle dans le marais et sur la rive, les signaux, les matériaux du lac et des frondes, la marche, la pause, la fin et le passage au gel.
+
+Pour la recette graphique, observer en jeu une berge avec F8, les Oréanes dans le marais, les Vélocères sur le plateau et le survol avec et sans mouvement réduit. Vérifier l’alignement des pattes au retournement, le contact des ombres, le défilement des flocons, la lisibilité du Porteur sous la carapace et le retour du son à la normale. Le contrôle automatique sans écran ne mesure ni les images par seconde sur GPU ni le mixage audible.

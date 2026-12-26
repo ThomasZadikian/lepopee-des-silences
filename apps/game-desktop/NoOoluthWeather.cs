@@ -204,6 +204,7 @@ internal sealed class NoOoluthWeather
         """};
     static readonly Shader Prop=new(){Code=Header+Pigment+OverlayMasks+"""
         uniform float wind_phase=0.;
+        uniform float passage_time=-1.;
         uniform float wind_strength=0.;
         uniform bool root_top=false;
         varying vec4 modulate_ink;
@@ -216,6 +217,12 @@ internal sealed class NoOoluthWeather
             float weather_wind=weather_kind==3?1.65:weather_kind==5?1.28:weather_kind==2?.48:1.0;
             float t=TIME*motion;
             float wind=(.62*sin(t*.90+wind_phase+UV.y*5.0)+.38*sin(t*.47+wind_phase*1.7+UV.y*3.0));
+            // The pressure front travels west to east. Anchor vines at the top.
+            if(passage_time>0.){
+                float lag=passage_time-7.5-(world_origin.x-2600.)*.0017;
+                float gust=smoothstep(0.,2.8,lag)*(1.-smoothstep(3.,10.,lag));
+                wind+=gust*(-2.15+.79*sin(3.2*lag+wind_phase+UV.y*2.));
+            }
             vec2 uv=UV+vec2(wind*wind_strength*weather_wind*tip*motion,0.0);
             if(uv.x<0.0||uv.x>1.0)COLOR=vec4(0.0);
             else{
@@ -225,6 +232,8 @@ internal sealed class NoOoluthWeather
         }
         """};
     static readonly Shader Water=new(){Code=Header+Pigment+OverlayMasks+Border+"""
+        uniform vec3 passage=vec3(0.,0.,-1.);
+        uniform sampler2D shell:source_color,filter_linear,repeat_disable;
         uniform vec4 blend_width=vec4(0.0);
         void fragment(){
             vec4 source=texture(TEXTURE,UV);
@@ -234,13 +243,31 @@ internal sealed class NoOoluthWeather
             float edge=border_distance();
             float feather=smoothstep(0.0,18.0,edge)*liquid;
             float near_bank=1.0-smoothstep(24.0,130.0,edge);
-            float ripple_motion=weather_kind==2?.04:weather_kind==1?.40:weather_kind==3?1.80:1.0;
-            vec2 flow=vec2(sin(UV.y*42.0+t*1.6),cos(UV.x*31.0-t*1.2))*TEXTURE_PIXEL_SIZE*1.1*ripple_motion*motion;
-            vec3 flow_ink=texture(TEXTURE,UV+flow*liquid).rgb;
-            vec3 c=mix(source.rgb,flow_ink,liquid*.40);
-            c=pigment(c,world);
+            // World-space short wavelets. Never refract a bank or a frozen surface.
+            float moving=weather_kind==2?0.:motion*feather;
+            float wave_speed=weather_kind==3?1.55:(weather_kind==1?.38:.85);
+            float w=t*wave_speed;
+            float swell=sin(world.y*.136+w*1.6+sin(world.x*.025+w*.63)*1.8);
+            float cross_wave=cos(world.y*.27-world.x*.041-w*2.15);
+            float crest=smoothstep(.71,.99,swell*.65+cross_wave*.35);
+            vec2 flow=vec2(cross_wave,swell*.82+cross_wave*.37)*moving*wave_speed*1.65;
+            vec3 c=pigment(texture(TEXTURE,clamp(UV+flow/world_extent,vec2(0.),vec2(1.))).rgb,world);
+            float scatter=pigment_noise(world/vec2(96.,43.)+vec2(-w*.14,0.));
             if(weather_kind==0){
-                c.g*=1.0+.025*liquid*sin(t*1.2+UV.y*35.0)*motion;
+                c+=vec3(.17,.21,.17)*crest*scatter*moving;
+                if(passage.z>0.0){
+                    vec2 local=UV*vec2(1672.,941.);
+                    float swell_age=passage.z;
+                    float dist=length((local-vec2(867.,447.))*vec2(1.,2.));
+                    float rings=sin((dist-99.*swell_age)*.119+swell*.5+sin(local.x*.017));
+                    float wake=smoothstep(6.,9.,swell_age)*(1.-smoothstep(44.,49.,swell_age));
+                    c+=vec3(.012,.036,.041)*rings*wake*moving;
+                    vec2 mirror=vec2(local.x-passage.x+14.*swell,(572.-local.y)*.88+(347.-passage.y)*.54+17.*cross_wave);
+                    vec2 uv_ref=(mirror/1.96+vec2(1678.,458.))/vec2(2172.,724.);
+                    vec4 reflection=texture(shell,uv_ref);
+                    c=mix(c,reflection.rgb,reflection.a*feather*wake*(.34+.09*cross_wave));
+                }
+                c+=vec3(.025,.055,.049)*near_bank*feather*(.53+.47*swell);
             }else if(weather_kind==1&&!baked_palette){
                 // Apparent drawdown only inside the current water polygons.
                 // The visible bed is a coloured dry pigment, not new geometry.
@@ -262,14 +289,20 @@ internal sealed class NoOoluthWeather
             }else if(weather_kind==3){
                 // Rain reflection is masked to water. A moving, broken wet
                 // sheen, not a full-screen flash or a changed traversable area.
-                float line=pow(.5+.5*sin(world.y*.062-world.x*.013+t*2.8),18.0);
+                vec2 rain=world/vec2(78.,38.);
+                vec2 seed=floor(rain);
+                float age=fract(t*1.61+hash21(seed));
+                vec2 center=.3+.4*vec2(hash21(seed+3.),hash21(seed+17.));
+                float ring=abs(length(fract(rain)-center)-.255*age);
+                float impact=(1.-smoothstep(.005,.046,ring))*(1.-age)*motion;
+                float line=crest*.94+impact*1.7;
                 float patches=smoothstep(.38,.81,pigment_noise(world/27.));
                 c+=vec3(.10,.16,.20)*line*patches*feather*(.38+.62*exposure);
             }else if(weather_kind==4){
-                float glint=pow(.5+.5*sin(world.y*.055+t*.65*motion+world.x*.009),12.0);
-                c+=vec3(.015,.06,.082)*liquid*glint*.56;
+                float glint=crest*scatter*2.4;
+                c+=vec3(.015,.06,.082)*feather*glint*.86;
             }else if(weather_kind==5){
-                c+=vec3(.048,.030,.009)*feather*pow(.5+.5*sin(world.y*.035+t*.61),10.0);
+                c+=vec3(.24,.145,.05)*feather*scatter*crest;
             }
             float a=1.;
             if(blend_width.x>0.0)a*=smoothstep(0.0,blend_width.x,UV.x);
@@ -370,7 +403,7 @@ internal sealed class NoOoluthWeather
     internal void Update(float dt,Rect2 visibleWorld,bool localAmbient,Func<Vector2,string> getRegion,Func<Vector2,Climate>? getClimate=null)
     {
         visible=visibleWorld;ambient=localAmbient;regionAt=getRegion;climateAt=getClimate;
-        if(!reduced){elapsed+=Math.Max(0,dt);if(elapsed>3600)elapsed-=3600;}
+        if(!reduced){elapsed+=Math.Max(0,dt);}
         if(particles==null)return;
         particles.Visible=ambient&&!reduced&&!IsCalm&&visible.Size.X>0&&visible.Size.Y>0;
         if(particles.Visible)particles.QueueRedraw();
@@ -387,47 +420,62 @@ internal sealed class NoOoluthWeather
     void DrawParticles()
     {
         if(particles is not {} p||regionAt is null||reduced||!ambient||IsCalm)return;
-        float cell=State switch{Climate.Storm=>86f,Climate.Darkness=>145f,Climate.Transition=>140f,_=>124f};
-        Rect2 clip=visible.Grow(65);
-        // Stable cell seeds in world coordinates: moving camera reveals new
-        // grains without dragging the entire effect along with the viewport.
-        int x0=Mathf.FloorToInt(clip.Position.X/cell),x1=Mathf.CeilToInt(clip.End.X/cell);
-        int y0=Mathf.FloorToInt(clip.Position.Y/cell),y1=Mathf.CeilToInt(clip.End.Y/cell);
-        int budget=480;
-        for(int y=y0;y<=y1&&budget>0;y++)
-        for(int x=x0;x<=x1&&budget>0;x++)
+        // Advect whole seed fields. Start the scan at the inverse-translated
+        // viewport, so a flake never jumps back by a cell at the end of a period.
+        bool precipitation=State is Climate.Storm or Climate.Frost;
+        int layers=precipitation?3:1;
+        Rect2 clip=visible.Grow(62);
+        for(int layer=0;layer<layers;layer++)
         {
-            float a=Hash(x,y,1),b=Hash(x,y,2),c=Hash(x,y,3),phase=c*Mathf.Tau;
-            Vector2 q=new((x+a)*cell,(y+b)*cell);
-            float exp=Exposure(regionAt(q));
-            if(State==Climate.Storm)
+            float depth=layer*.5f;
+            float nominal=State switch{Climate.Storm=>105,Climate.Frost=>120,Climate.Darkness=>145,Climate.Transition=>140,_=>124};
+            // Do not rescale the seed field when the camera zooms.
+            float cell=nominal*(1+.46f*depth);
+            Vector2 speed=State switch
             {
-                // The canopy breaks up and weakens rain. Wet crags receive
-                // denser, longer rain streaks without obscuring the character.
-                if(c>.24f+.76f*exp)continue;
-                q+=new Vector2(-Mathf.PosMod(elapsed*165,cell),Mathf.PosMod(elapsed*(410+80*b),cell));
+                Climate.Storm=>new(-169-118*depth,440+271*depth),
+                Climate.Frost=>new(-12-22*depth,34+61*depth),
+                Climate.Transition=>new(24,7),
+                _=>Vector2.Zero
+            };
+            Vector2 shift=speed*elapsed;
+            Vector2 lo=(clip.Position-shift-Vector2.One*55)/cell,hi=(clip.End-shift+Vector2.One*55)/cell;
+            int budget=480/layers;
+            float density=Mathf.Min(1,budget*.83f*cell*cell/(clip.Size.X*clip.Size.Y));
+            for(int y=Mathf.FloorToInt(lo.Y);y<=Mathf.CeilToInt(hi.Y)&&budget>0;y++)
+            for(int x=Mathf.FloorToInt(lo.X);x<=Mathf.CeilToInt(hi.X)&&budget>0;x++)
+            {
+                int salt=layer*7;
+                if(Hash(x,y,salt+4)>density)continue;
+                float a=Hash(x,y,salt+1),b=Hash(x,y,salt+2),c=Hash(x,y,salt+3),phase=c*Mathf.Tau;
+                Vector2 q=new Vector2(x+a,y+b)*cell+shift;
+                if(State==Climate.Storm)q.X+=12*Mathf.Sin(elapsed*1.6f+phase);
+                else q+=new Vector2(Mathf.Sin(elapsed*(.44f+b*.49f)+phase)*(State==Climate.Frost?19+26*depth:14),
+                    Mathf.Cos(elapsed*.71f+phase)*(State==Climate.Transition?21:10));
                 if(!clip.HasPoint(q)||climateAt!=null&&climateAt(q)!=State)continue;
-                var tail=q+new Vector2(-9-12*exp,21+17*exp);
-                var ink=new Color(.64f,.79f,.91f,(.13f+.21f*a)*(.35f+.65f*exp));
-                p.DrawLine(q,tail,ink,.70f+.45f*b,true);budget--;continue;
-            }
-            if(c>.33f+.62f*exp&&State!=Climate.Darkness)continue;
-            q+=new Vector2(Mathf.Sin(elapsed*.44f+phase)*(State==Climate.Drought?19:12),
-                Mathf.Cos(elapsed*.32f+phase)*(State==Climate.Frost?24:9));
-            if(State==Climate.Frost)q.Y+=Mathf.PosMod(elapsed*(12+10*b),cell);
-            if(!clip.HasPoint(q)||climateAt!=null&&climateAt(q)!=State)continue;
-            switch(State)
-            {
+                string region=regionAt(q);
+                if(region=="city")continue;
+                float exp=Exposure(region);
+                if(c>.34f+.64f*exp&&State!=Climate.Darkness)continue;
+                switch(State)
+                {
+                case Climate.Storm:
+                    var tail=q+speed*(.032f+.029f*b);
+                    p.DrawLine(q,tail,new Color(.68f,.84f,.97f,(.13f+.17f*a)*(.42f+.58f*exp)),.65f+.81f*depth,true);
+                    break;
                 case Climate.Drought:
                     p.DrawCircle(q,.9f+1.6f*b,new Color(.92f,.65f,.30f,(.11f+.18f*a)*exp),true);break;
                 case Climate.Frost:
-                    p.DrawCircle(q,.7f+1.3f*b,new Color(.76f,.88f,.98f,(.13f+.19f*a)*exp),true);break;
+                    float radius=.86f+depth*1.83f+b*.66f;
+                    float opacity=(.29f+.31f*a)*(.42f+exp*.58f)*(.81f+.19f*Mathf.Sin(phase+elapsed*1.23f));
+                    p.DrawCircle(q,radius*1.85f,new Color(.62f,.81f,1,opacity*.19f),true,-1,true);
+                    p.DrawCircle(q,radius,new Color(.88f,.95f,1,opacity),true,-1,true);
+                    break;
                 case Climate.Darkness:
                     float glow=(.56f+.44f*Mathf.Sin(elapsed*.73f+phase))*(.23f+.29f*a);
                     p.DrawCircle(q,5f+2*b,new Color(.13f,.61f,.68f,glow*.13f),true);
                     p.DrawCircle(q,1f+1.1f*b,new Color(.52f,.96f,.95f,glow),true);break;
                 case Climate.Transition:
-                    q.X+=Mathf.PosMod(elapsed*23,cell);q.Y+=Mathf.Sin(elapsed*1.05f+phase)*18;
                     // A tiny tapered warm leaf, rotating as it drifts. No
                     // giant decorative confetti or collisions attached to it.
                     Vector2 axis=Vector2.FromAngle(phase+Mathf.Sin(elapsed*.8f+phase)*.7f)*(2.2f+1.8f*a);
@@ -439,7 +487,8 @@ internal sealed class NoOoluthWeather
                     p.DrawSetTransform(Vector2.Zero);
                     break;
             }
-            budget--;
+                budget--;
+            }
         }
     }
 
@@ -468,6 +517,6 @@ internal sealed class NoOoluthWeather
                 throw new Exception("Météo visuelle : masque d’eau, plume de bord ou mouvement réduit.");
             if(climate==Climate.Calm&&w.Tint(c,"canopy")!=c)throw new Exception("Le calme doit préserver l’éclairage existant.");
         }
-        GD.Print("NOOOLUTH_WEATHER_VISUAL_OK : six états visuels, trois masques/alpha, exposition, lumière, mouvement réduit ; aucun état météo jouable.");
+        GD.Print("NOOOLUTH_WEATHER_VISUAL_OK : six états visuels, masques, exposition, lumière, mouvement réduit.");
     }
 }

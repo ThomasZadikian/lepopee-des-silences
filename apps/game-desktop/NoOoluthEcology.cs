@@ -86,6 +86,7 @@ internal static class NoOoluthEcology
     {
         internal Catalog Catalog=>catalog;
         double time;
+        readonly Dictionary<string,NoOoluthHerd> herds=[];
         NoOoluthWeather.Climate? announced;
         float anticipation;
         readonly Dictionary<string,float> presence=catalog.Habitats.ToDictionary(h=>h.Id,_=>0f);
@@ -124,17 +125,20 @@ internal static class NoOoluthEcology
         }
         internal Sample Sample(Habitat h,int member,Vector2 relativeViewer,bool near,bool reduced=false,Func<Vector2,bool>? support=null)
         {
+            if(h.Species.Id is "oreanes" or "veloceres" && h.Waypoints.Length>1)
+            {
+                if(!herds.TryGetValue(h.Id,out var herd))
+                    herds[h.Id]=herd=new(h,Seed(h.Id=="oreanes-refuge"?"oreanes-banks":h.Id));
+                herd.Update(time,relativeViewer,near,reduced,announced.HasValue?anticipation:0,support??(_=>true));
+                return herd.Pose(member,presence[h.Id],reduced);
+            }
             float t=reduced?0:(float)(time%100000);
             bool land=h.Species.Motion=="terrestrial";
             float leader=t/h.Period+Seed(h.Id);
-            float fraction=Mathf.PosMod(leader,1);
-            bool collectiveRest=h.Species.Id=="oreanes"&&fraction>.86f;
-            if(h.Species.Id=="oreanes")leader=Mathf.Floor(leader)+Mathf.Min(1,fraction/.86f);
             float u=leader+member/(float)h.Count;
-            float rhythm=Mathf.PosMod(t/(h.Period*.8f)+member*.071f+Seed(h.Id),1);
-            // Slow coherent herd rhythm with short pauses, independently
-            // staggered cycles for the smaller individuals.
-            if(land&&!reduced&&!collectiveRest)u+=(h.Species.Id=="oreanes"?.004f:.025f)*Mathf.Sin(rhythm*Mathf.Tau*2);
+            float rhythm=Mathf.PosMod(u,1);
+            float walk=h.Species.Id switch{"cuirasses-tuf"=>.48f,"longues-aigrettes"=>.65f,_=>.84f};
+            if(land)u=Mathf.Floor(u)+Mathf.Min(1,rhythm/walk);
             var p=Track(h,u,out var v);var basePoint=p;
             float startled=0;
             if(near&&!reduced)
@@ -150,13 +154,12 @@ internal static class NoOoluthEcology
                     p=p.Lerp(refuge,anticipation*.65f);
             }
             if(support!=null&&!support(p))p=basePoint;
-            bool rest=land&&(h.Species.Id=="oreanes"?collectiveRest:rhythm>.84f||h.Species.Id=="cuirasses-tuf"&&rhythm>.48f);
+            bool rest=land&&rhythm>=walk;
             string action=reduced?"idle":rest?"special":"travel";
-            if(h.Species.Id=="veloceres"&&(startled>.5f||announced==NoOoluthWeather.Climate.Storm))action="special";
             if(h.Species.Id=="longues-aigrettes"&&rhythm>.65f)action=rhythm>.92f?"special":"idle";
             if(h.Species.Id=="noctaires"&&startled>.4f)action="special";
             float width=h.BodyWidth*(member%3==0?.74f:1f);
-            if(h.Species.Id=="oreanes")width=h.BodyWidth*(member%3==0?.72f:1.42f);
+
             float a=u*Mathf.Tau;
             int frame=reduced?0:Mathf.FloorToInt(t*(h.Species.Render=="moth"?5:2)+member*.6f);
             return new(p,v.Normalized(),width,presence[h.Id],frame,a,action,t+member*.37f);
@@ -176,12 +179,30 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
     readonly Dictionary<string,Texture2D> sheets=[];
     readonly CanvasItemMaterial glowMaterial=new(){LightMode=CanvasItemMaterial.LightModeEnum.Unshaded,BlendMode=CanvasItemMaterial.BlendModeEnum.Add};
     readonly CanvasItemMaterial shadowMaterial=new(){LightMode=CanvasItemMaterial.LightModeEnum.Unshaded};
+    // A broad flank may cross the player for seconds. Reveal only the small
+    // area over the walker, keeping the rest of the animal solid.
+    readonly ShaderMaterial foreground=new(){Shader=new(){Code="""
+        shader_type canvas_item;
+        render_mode unshaded;
+        uniform vec3 walker;
+        varying vec2 offset_from_chest;
+        void vertex(){
+            vec2 at=(MODEL_MATRIX*vec4(VERTEX,0.,1.)).xy;
+            offset_from_chest=(at-walker.xy)/max(walker.z,.01)+vec2(0.,38.);
+        }
+        void fragment(){
+            float d=length(offset_from_chest/vec2(38.,55.));
+            COLOR.a*=mix(.18,1.,smoothstep(.53,1.48,d));
+        }
+        """}};
     internal int Count=>nodes.Count;
     internal int CountFor(string habitat)=>nodes.Keys.Count(k=>k.Item1==habitat);
     internal int VisibleCount=>nodes.Values.Count(v=>v.Sprite.Visible);
     internal void Update(NoOoluthTerrain terrain,NoOoluthWeather.Climate climate,Rect2 visible,Vector2 viewer,float dt,bool ambient,Func<Vector2,Color>? lighting=null)
     {
         var owners=terrain.PlayableById;
+        var foot=parent.ToGlobal(viewer);
+        foreground.SetShaderParameter("walker",new Vector3(foot.X,foot.Y,parent.GlobalScale.Y));
         simulation.Advance(ambient?dt:0,h=>NoOoluthWeather.FromKey(owners.GetValueOrDefault(h.Sector)?.ClimateKey??"calm"));
         HashSet<(string,int)> keep=[];HashSet<string> usedTextures=[];
         var ordered=simulation.Catalog.Habitats.Where(h=>owners.ContainsKey(h.Sector))
@@ -223,8 +244,10 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
                 int frame=0;float flyLift=0;
                 if(atlas!=null)
                 {
-                    string action=near?a.Action:"idle";var sequence=atlas.Clips.GetValueOrDefault(action)??atlas.Clips["travel"];
-                    int index=reduced?0:Mathf.PosMod(Mathf.FloorToInt(a.AnimationTime*sequence.Fps),sequence.Frames.Length);
+                    string action=near||land?a.Action:"idle";var sequence=atlas.Clips.GetValueOrDefault(action)??atlas.Clips["travel"];
+                    bool herd=h.Species.Id is "oreanes" or "veloceres";
+                    float cadence=herd&&action is "travel" or "flight"?sequence.Frames.Length:sequence.Fps;
+                    int index=reduced?0:Mathf.PosMod(Mathf.FloorToInt(a.AnimationTime*cadence),sequence.Frames.Length);
                     var draw=sequence.Frames[index];node.Cell.Region=draw.Rect;
                     bool flip=atlas.FacesLeft?a.Direction.X>0:a.Direction.X<0;
                     node.Sprite.FlipH=flip;node.Sprite.Offset=new Vector2(-(flip?draw.Rect.Size.X-draw.Pivot.X:draw.Pivot.X),-draw.Pivot.Y);
@@ -248,7 +271,10 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
                 Color tint=lighting?.Invoke(at)??Colors.White;
                 if(h.Species.Render is "moth" or "newt"||h.Species.Id=="meduses-aeriennes")
                     tint=swim?new Color(.80f,1,1):new Color(1,.91f,.74f);
-                tint.A=a.Alpha*(swim?.84f:.95f);node.Sprite.Modulate=tint;
+                var cover=land&&at.Y>=viewer.Y-6&&at.Y-viewer.Y<a.Width+100&&Mathf.Abs(viewer.X-at.X)<a.Width+64;
+                node.Sprite.Material=cover?foreground:null;
+                tint.A=a.Alpha*(swim?.84f:1);
+                node.Sprite.Modulate=tint;
                 node.Sprite.Visible=true;
                 var luminous=h.Species.Render is "moth" or "newt"||h.Species.Id=="meduses-aeriennes";
                 node.Glow.Position=luminous?node.Sprite.Position-(swim?a.Direction*a.Width*.17f:Vector2.Zero):at;
