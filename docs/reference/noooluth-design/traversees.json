@@ -1,0 +1,995 @@
+{
+  "schema": "noooluth.design.traversees.v1",
+  "status": "reference-design-not-runtime",
+  "source": {
+    "title": "No’Ooluth · Les douze traversées (Astra)",
+    "conversationUrl": "https://chatgpt.com/c/6b2fafa7-8b14-83eb-87ea-d70acd90e0d4?messageId=9815d981-da0a-5ee9-99f1-d127bf3d8d36",
+    "atlasSha256": "44beacd88b66e37a979717757485d1e503d682ce3b6114b05d539d2b29a1d17a",
+    "approvedDate": "2026-12-26",
+    "approvedScope": "topologie et intentions ; noms, récompenses et mécanismes de scénario à valider séparément"
+  },
+  "counts": {
+    "sectors": 34,
+    "permanentConnections": 38,
+    "exclusiveConnections": 12,
+    "runtimeSectorsAtReference": 32,
+    "runtimeConnectionsAtReference": 36
+  },
+  "sectors": [
+    {
+      "code": "A2",
+      "runtimeId": "crags-2",
+      "designName": "Les Vigies",
+      "formerName": "Belvédère",
+      "design": "Trois ombres se croisent sur une table de visée. D’ici, on repère les tours de la ville dans la brume et on découvre que la ligne d’arbres à l’ouest se déplace.",
+      "schematicPosition": {
+        "x": 400,
+        "y": 45
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "A3",
+      "runtimeId": "crags-3",
+      "designName": "Le Dos blanc",
+      "formerName": "Haut plateau",
+      "design": "Marcher sur la tranche d’une ancienne mer. Sous le gel, le souffle des failles dessine les zones chaudes. Une niche de bivouac reste sèche sous la corniche.",
+      "schematicPosition": {
+        "x": 560,
+        "y": 45
+      },
+      "proposedShelter": true,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "T5",
+      "runtimeId": "t5",
+      "designName": "Le Vent rouge",
+      "formerName": "Crêtes vers bosquet",
+      "design": "Le blanc de la craie se tache peu à peu de spores rouges. Les premières membranes vibrent au bord du vide et annoncent le bosquet avant qu’on le voie.",
+      "schematicPosition": {
+        "x": 720,
+        "y": 45
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "F1",
+      "runtimeId": "red",
+      "designName": "Lisière écarlate",
+      "formerName": "Lisière écarlate",
+      "design": "Une percée entre deux arbres montre les trois soleils filtrés par des feuilles translucides. Observer la direction du pollen pour repérer les courants ascendants.",
+      "schematicPosition": {
+        "x": 880,
+        "y": 45
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "D3",
+      "runtimeId": "marsh-3",
+      "designName": "Les Chutes",
+      "formerName": "Cascades",
+      "design": "La voie haute reste praticable derrière le rideau d’eau. Quand le bruit s’amenuise, un balcon de tuf laisse voir la vallée entière jusqu’au bassin.",
+      "schematicPosition": {
+        "x": 80,
+        "y": 157
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "T3",
+      "runtimeId": "t3",
+      "designName": "La Gorge",
+      "formerName": "Marais vers crêtes",
+      "design": "Deux arrivées très différentes. Par le haut, on aperçoit le fond sans pouvoir y descendre. Par le lit sec, on émerge sous les coquilles enchâssées dans la voûte.",
+      "schematicPosition": {
+        "x": 240,
+        "y": 157
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "A1",
+      "runtimeId": "crags",
+      "designName": "Les Fossiles",
+      "formerName": "Fossiles",
+      "design": "Une empreinte assez large pour accueillir le groupe retient de l’eau. La sécheresse révèle le sens de la marche et la fissure qui redescend vers le massif.",
+      "schematicPosition": {
+        "x": 400,
+        "y": 157
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "F2",
+      "runtimeId": "red-2",
+      "designName": "Les Membranes",
+      "formerName": "Membranes",
+      "design": "Au niveau du sol, la végétation forme un labyrinthe. Dans le noir, les feuilles se replient et laissent voir une nurserie suspendue au-dessus du sentier.",
+      "schematicPosition": {
+        "x": 880,
+        "y": 157
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "D2",
+      "runtimeId": "marsh-2",
+      "designName": "Les Roseaux",
+      "formerName": "Marécage",
+      "design": "Des oiseaux posés sur une mince pellicule de glace donnent un indice de portance. Au sud, l’eau claire du bassin se mélange aux boues de l’affluent.",
+      "schematicPosition": {
+        "x": 80,
+        "y": 269
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "L",
+      "runtimeId": "ammonites",
+      "designName": "Lit des ammonites",
+      "formerName": "Extension ouest",
+      "design": "Descendre sous la ligne des eaux. Au reflux, la première terrasse livre une coquille encore humide. En sécheresse, ses grandes sœurs forment un escalier naturel vers la gorge.",
+      "schematicPosition": {
+        "x": 240,
+        "y": 269
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "F3",
+      "runtimeId": "red-3",
+      "designName": "Le Cœur rouge",
+      "formerName": "Sous-bois écarlate",
+      "design": "À la bifurcation, les cris de la colonie viennent de l’est. Au sud, les racines plongent vers le massif. De nuit, l’ombre des animaux traverse les feuilles avant leur passage.",
+      "schematicPosition": {
+        "x": 880,
+        "y": 269
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "F4",
+      "runtimeId": "red-4",
+      "designName": "La Parade",
+      "formerName": "Clairière écarlate",
+      "design": "Un troupeau traverse la clairière en accalmie. Suivre sa trace jusqu’à la selle dévoile son aire de repos. En crue, les animaux se rassemblent sur les hauteurs.",
+      "schematicPosition": {
+        "x": 1040,
+        "y": 269
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "D1",
+      "runtimeId": "marsh",
+      "designName": "Les Berges",
+      "formerName": "Berges",
+      "design": "Des anneaux d’écorce blanchie indiquent les anciennes crues. Un poste sur pilotis offre un abri et une vue sur les racines qui montent vers le bassin.",
+      "schematicPosition": {
+        "x": 80,
+        "y": 381
+      },
+      "proposedShelter": true,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "T4",
+      "runtimeId": "t4",
+      "designName": "Les Vannes",
+      "formerName": "Marais vers massif",
+      "design": "À la confluence, une petite pompe d’entretien abaisse une flaque pour examiner des graduations. Les machines agissent ici à l’échelle de quelques mètres.",
+      "schematicPosition": {
+        "x": 240,
+        "y": 381
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "E1",
+      "runtimeId": "massif",
+      "designName": "Le Flanc ouest",
+      "formerName": "Contrefort ouest",
+      "design": "On entend l’eau circuler dans la falaise. Par temps sec, suivre la fraîcheur de la faille jusqu’aux fossiles. Au gel, la vasque suspendue devient visible en contrebas.",
+      "schematicPosition": {
+        "x": 400,
+        "y": 381
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "E2",
+      "runtimeId": "massif-2",
+      "designName": "Le Grand Pied",
+      "formerName": "Pied du massif",
+      "design": "Le Palais disparaît derrière la falaise quand on s’en approche. Ici les galeries sont horizontales. La paroi pleine, sans porte ni icône, exprime la limite.",
+      "schematicPosition": {
+        "x": 560,
+        "y": 381
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "E3",
+      "runtimeId": "massif-3",
+      "designName": "Le Flanc est",
+      "formerName": "Contrefort est",
+      "design": "Un observatoire creusé dans la paroi domine deux niveaux de racines. Voir la haute passerelle lors des crues et les dépôts laissés au pied des arbres au reflux.",
+      "schematicPosition": {
+        "x": 720,
+        "y": 381
+      },
+      "proposedShelter": true,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "T7",
+      "runtimeId": "t7",
+      "designName": "La Selle",
+      "formerName": "Bosquet vers massif",
+      "design": "La brume se colore de rouge. En accalmie, des empreintes fraîches désignent une trouée étroite dans la végétation. Vue sur la couronne des arbres.",
+      "schematicPosition": {
+        "x": 880,
+        "y": 381
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "T6",
+      "runtimeId": "t6",
+      "designName": "Les Contrefeuilles",
+      "formerName": "Bosquet vers racines",
+      "design": "La descente se fait autour d’un tronc fendu. Le son perd ses aigus à mesure que le groupe passe sous les grandes feuilles.",
+      "schematicPosition": {
+        "x": 1040,
+        "y": 381
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "T1",
+      "runtimeId": "t1",
+      "designName": "La Source",
+      "formerName": "Canopée vers marais",
+      "design": "Le chemin se sépare devant une petite chute. Le filet d’eau monte visuellement vers le lac à l’est. L’autre sentier suit l’écoulement jusqu’aux berges.",
+      "schematicPosition": {
+        "x": 80,
+        "y": 493
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "B",
+      "runtimeId": "basin",
+      "designName": "Bassin suspendu",
+      "formerName": "Extension sud-ouest",
+      "design": "Le lac tient dans une coupe de tuf. Sa rive nord et sa sortie ouest donnent deux repères fixes. Une même île devient tour à tour destination, point de vue et refuge pour la faune.",
+      "schematicPosition": {
+        "x": 240,
+        "y": 493
+      },
+      "proposedShelter": false,
+      "status": "native-local",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "T9",
+      "runtimeId": "t9",
+      "designName": "Les Cent Marches",
+      "formerName": "Massif vers capitale",
+      "design": "Longeant la paroi, les marches descendent vers les lumières de la capitale. La nuit, des papillons sortent d’une ouverture à hauteur de visage.",
+      "schematicPosition": {
+        "x": 560,
+        "y": 493
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "V",
+      "runtimeId": "living-vault",
+      "designName": "Voûte vivante",
+      "formerName": "Extension sud-est",
+      "design": "À l’envers sous les branches, les fougères réagissent par vagues. Une poche d’air reste ouverte vers les pilotis. La nuit, on peut longer la paroi ou suivre les bêtes vers les terrasses.",
+      "schematicPosition": {
+        "x": 720,
+        "y": 493
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "I1",
+      "runtimeId": "roots",
+      "designName": "Le Ravin",
+      "formerName": "Ravin",
+      "design": "Les racines se croisent sur trois hauteurs. Une trouée et le bruit des pas permettent de distinguer la rive d’en face de la galerie qui passe dessous.",
+      "schematicPosition": {
+        "x": 1040,
+        "y": 493
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "G3",
+      "runtimeId": "canopy-3",
+      "designName": "La Clairière",
+      "formerName": "Clairière",
+      "design": "Les couloirs d’animaux convergent autour d’un point d’eau. L’ombre d’une forme gigantesque passe sur les frondes sans interrompre la marche.",
+      "schematicPosition": {
+        "x": 80,
+        "y": 605
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "G4",
+      "runtimeId": "canopy-4",
+      "designName": "Le Premier toit",
+      "formerName": "Lisière",
+      "design": "Une souche creuse et sèche, visible à travers les feuilles, fournit l’abri proposé. Depuis son entrée, deux appels visuels se répondent, un reflet d’eau et la fumée de la ville.",
+      "schematicPosition": {
+        "x": 240,
+        "y": 605
+      },
+      "proposedShelter": true,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "T2",
+      "runtimeId": "t2",
+      "designName": "Les Lanternes",
+      "formerName": "Canopée vers capitale",
+      "design": "La première lanterne est accrochée de travers à une racine. Puis les lumières s’alignent et le bruit régulier des machines remplace les insectes.",
+      "schematicPosition": {
+        "x": 400,
+        "y": 605
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "H",
+      "runtimeId": "city",
+      "designName": "La Capitale",
+      "formerName": "Capitale",
+      "design": "Des escaliers taillés au pied du massif relient les ateliers et le parvis. Des habitants y comparent les relevés des observatoires. On peut repartir vers trois horizons.",
+      "schematicPosition": {
+        "x": 560,
+        "y": 605
+      },
+      "proposedShelter": true,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "T8",
+      "runtimeId": "t8",
+      "designName": "Les Pilotis",
+      "formerName": "Racines vers capitale",
+      "design": "Le chemin municipal en bois laisse place aux racines. Les cordes humides indiquent où passe le courant. Un abri de maintenance domine la galerie basse.",
+      "schematicPosition": {
+        "x": 720,
+        "y": 605
+      },
+      "proposedShelter": true,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "I3",
+      "runtimeId": "roots-3",
+      "designName": "Les Terrasses",
+      "formerName": "Terrasses des racines",
+      "design": "Des empreintes de salamandres relient les vasques. De nuit elles mènent sous la voûte. Au reflux, de petites cascades successives découvrent le chemin vers l’observatoire.",
+      "schematicPosition": {
+        "x": 880,
+        "y": 605
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "I2",
+      "runtimeId": "roots-2",
+      "designName": "Les Arches",
+      "formerName": "Arches des racines",
+      "design": "On passe sous l’arche aperçue depuis le ravin avant de remonter sur son dos. Au croisement, changer l’occlusion selon la hauteur des pieds.",
+      "schematicPosition": {
+        "x": 1040,
+        "y": 605
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "G2",
+      "runtimeId": "canopy-2",
+      "designName": "Le Sous-bois",
+      "formerName": "Sous-bois",
+      "design": "Le détour humide donne très tôt un premier aperçu des berges. Les frondes coupent la vue mais la lumière de la clairière traverse le sous-bois.",
+      "schematicPosition": {
+        "x": 80,
+        "y": 717
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "G1",
+      "runtimeId": "canopy",
+      "designName": "L’Arrivée",
+      "formerName": "Belvédère d’arrivée",
+      "design": "Accalmie. Après l’enlèvement de Hizumi par l’Œil, trois compagnons et un seul objectif, « Trouver un abri ». La carte s’apprend ici. La météo attendra.",
+      "schematicPosition": {
+        "x": 240,
+        "y": 717
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    },
+    {
+      "code": "H2",
+      "runtimeId": "city-annex",
+      "designName": "La Place basse",
+      "formerName": "Place basse de la capitale",
+      "design": "Depuis la halle, regarder la forêt comme une mer. Sur une table de projection, comparer les prévisions à sept jours aux relevés des expéditions, quand le calendrier sera défini.",
+      "schematicPosition": {
+        "x": 560,
+        "y": 717
+      },
+      "proposedShelter": false,
+      "status": "native-base",
+      "coordinatesAreSchematic": true
+    }
+  ],
+  "permanentConnections": [
+    {
+      "from": "G2",
+      "to": "G1",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "G3",
+      "to": "G4",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "G3",
+      "to": "G2",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "G4",
+      "to": "T2",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "G4",
+      "to": "G1",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "D1",
+      "to": "T1",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "D1",
+      "to": "T4",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "D2",
+      "to": "D1",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "D3",
+      "to": "D2",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "D3",
+      "to": "T3",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "A2",
+      "to": "A1",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "A2",
+      "to": "A3",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "A3",
+      "to": "T5",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "F1",
+      "to": "F2",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "F2",
+      "to": "F3",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "F3",
+      "to": "F4",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "F3",
+      "to": "T7",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "F4",
+      "to": "T6",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "I1",
+      "to": "I2",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "I3",
+      "to": "I2",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "E1",
+      "to": "E2",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "E2",
+      "to": "E3",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "E2",
+      "to": "T9",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "E3",
+      "to": "T7",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "H",
+      "to": "T8",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "T1",
+      "to": "G3",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "T2",
+      "to": "H",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "T3",
+      "to": "A1",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "T4",
+      "to": "E1",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "T5",
+      "to": "F1",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "T6",
+      "to": "I1",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "T8",
+      "to": "I3",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "T9",
+      "to": "H",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "H",
+      "to": "H2",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "B",
+      "to": "T1",
+      "bidirectional": true,
+      "status": "native-local"
+    },
+    {
+      "from": "B",
+      "to": "T4",
+      "bidirectional": true,
+      "status": "native-local"
+    },
+    {
+      "from": "L",
+      "to": "D2",
+      "bidirectional": true,
+      "status": "native-base"
+    },
+    {
+      "from": "V",
+      "to": "T8",
+      "bidirectional": true,
+      "status": "native-base"
+    }
+  ],
+  "climates": [
+    {
+      "climate": "calm",
+      "label": "Accalmie",
+      "title": "Marcher dans les pas des bêtes",
+      "intent": "Quand le courant est régulier, les troupeaux empruntent deux gués. En période sèche, les vasières restent profondes et collantes. Ailleurs, la rive du lac reste le meilleur poste d’observation.",
+      "exclusivePassages": [
+        {
+          "id": "calm-1",
+          "from": "G4",
+          "to": "B",
+          "name": "Le gué des herbivores",
+          "design": "Entre la souche et le lac, suivre les pierres rincées par le courant. Un détour derrière la cascade permet de voir les animaux boire sans les faire fuir."
+        },
+        {
+          "id": "calm-2",
+          "from": "T7",
+          "to": "F4",
+          "name": "La coulée des grands cous",
+          "design": "Au pied des membranes, une bande de feuilles couchées relie la selle à la clairière. Elle ne tient que pendant le passage régulier du troupeau en accalmie."
+        }
+      ]
+    },
+    {
+      "climate": "frost",
+      "label": "Gel",
+      "title": "Traverser ce qui séparait",
+      "intent": "Le chemin le plus ouvert devient le plus exposé au vent. Des bulles prises sous la glace signalent les sources, dont les abords restent liquides.",
+      "exclusivePassages": [
+        {
+          "id": "frost-1",
+          "from": "B",
+          "to": "E1",
+          "name": "Le miroir incliné",
+          "design": "Couper le lac puis longer un déversoir figé jusqu’au flanc ouest. Depuis le milieu, les trois soleils se reflètent autour de l’étoile de givre."
+        },
+        {
+          "id": "frost-2",
+          "from": "D2",
+          "to": "T3",
+          "name": "La chaussée blanche",
+          "design": "Franchir les eaux lentes de la roselière. Contourner les résurgences, s’arrêter à un nid de roseaux puis remonter vers la gorge sous les chutes."
+        }
+      ]
+    },
+    {
+      "climate": "dry",
+      "label": "Sécheresse",
+      "title": "Descendre dans la mer disparue",
+      "intent": "L’eau se retire sur deux étages. On pénètre par le dessous dans des lieux que l’on n’avait vus que depuis leur balcon.",
+      "exclusivePassages": [
+        {
+          "id": "dry-1",
+          "from": "L",
+          "to": "T3",
+          "name": "L’escalier des coquilles",
+          "design": "Remonter l’affluent jusqu’à la gorge. Au premier coude, une paroi gravée par le courant mène dans une poche de coquilles intactes."
+        },
+        {
+          "id": "dry-2",
+          "from": "E1",
+          "to": "A1",
+          "name": "La faille respirante",
+          "design": "Remonter un conduit asséché sous la crête occidentale, par une coupe continue à construire dans le relief intercalaire. Un puits de lumière au milieu éclaire une empreinte en négatif."
+        }
+      ]
+    },
+    {
+      "climate": "storm",
+      "label": "Orage · crue",
+      "title": "Quand la forêt devient un archipel",
+      "intent": "Les berges disparaissent. Le courant plaque de grandes branches flottantes contre les fourches des racines et les transforme en rampes. Les sentiers ordinaires se replient en hauteur.",
+      "exclusivePassages": [
+        {
+          "id": "storm-1",
+          "from": "V",
+          "to": "E3",
+          "name": "Les bois pris au piège",
+          "design": "Depuis les pilotis, grimper sur les bois retenus. À mi-hauteur, l’ouverture du feuillage révèle la ville. L’eau sous les pieds suit le même tracé que la galerie nocturne."
+        },
+        {
+          "id": "storm-2",
+          "from": "B",
+          "to": "D1",
+          "name": "Le balcon des nids",
+          "design": "Suivre les racines hautes depuis le lac jusqu’au poste des berges. Sur une branche latérale, les petites bêtes ont transporté leurs œufs au-dessus de la ligne des eaux."
+        }
+      ]
+    },
+    {
+      "climate": "dark",
+      "label": "Obscurité",
+      "title": "Se fier à ce qui bouge",
+      "intent": "Les frondes se replient à l’approche du groupe. Les animaux indiquent le sens des passages, y compris si on arrive par l’autre extrémité. Leur présence ne conditionne jamais l’ouverture.",
+      "exclusivePassages": [
+        {
+          "id": "dark-1",
+          "from": "I3",
+          "to": "V",
+          "name": "La piste humide",
+          "design": "Suivre le reflet des salamandres sous les terrasses. Une feuille se soulève, puis une seconde. Sous la voûte, une colonie vient pondre dans les vasques."
+        },
+        {
+          "id": "dark-2",
+          "from": "V",
+          "to": "T9",
+          "name": "La galerie des ailes",
+          "design": "Des papillons pâles passent entre les frondes verticales. En les longeant, sortir à mi-hauteur du grand escalier, face à la ville illuminée."
+        }
+      ]
+    },
+    {
+      "climate": "transition",
+      "label": "Transition",
+      "title": "Lire ce que laissent les eaux",
+      "intent": "Le reflux révèle les dépôts frais avant le retour de la végétation. L’exploration reste possible sans se presser. Les trouvailles reviennent au prochain reflux.",
+      "exclusivePassages": [
+        {
+          "id": "transition-1",
+          "from": "L",
+          "to": "T4",
+          "name": "La première marche",
+          "design": "Longer le bourrelet de sable vers les vannes. Seule la terrasse basse est découverte. Un tourbillon a tracé sur le sable la direction du chenal encore noyé."
+        },
+        {
+          "id": "transition-2",
+          "from": "I3",
+          "to": "E3",
+          "name": "Le fil des vasques",
+          "design": "Remonter des cuvettes qui se vident en cascade. Le limon retient la silhouette des feuilles. Au sommet, on découvre l’envers de la passerelle de crue."
+        }
+      ]
+    }
+  ],
+  "regionalExpeditions": [
+    {
+      "title": "La mer au-dessus des arbres",
+      "climate": "dry",
+      "from": "E1",
+      "to": "B",
+      "design": "Partir à sec par le flanc ouest, remonter la faille entre les fossiles, puis descendre la gorge et son ancien affluent. À la fin de la boucle, retourner au bassin. La coque visible depuis la rive a la même spirale que les marches de la gorge.",
+      "proposedReward": "un dessin du relief ancien, superposable à l’atlas.",
+      "itinerary": [
+        "E1",
+        "A1",
+        "T3",
+        "L",
+        "D2",
+        "D1",
+        "T4",
+        "B"
+      ]
+    },
+    {
+      "title": "La ville vue d’en haut",
+      "climate": "storm",
+      "from": "T8",
+      "to": "E3",
+      "design": "Depuis les pilotis, monter sur le bois flotté coincé dans la voûte, rejoindre le poste oriental. Pour redescendre, choisir le grand escalier ou le long détour du bosquet, où la faune a fui les eaux.",
+      "proposedReward": "une vue plongeante qui révèle le tracé des galeries basses."
+    },
+    {
+      "title": "Le convoi des salamandres",
+      "climate": "dark",
+      "from": "I3",
+      "to": "T9",
+      "design": "Depuis les terrasses, suivre les petites traces humides jusqu’à la voûte. Les salamandres entrent par le sol, les papillons sortent près des marches. Traverser la galerie entre les deux colonies pour rentrer en ville.",
+      "proposedReward": "reconnaître les mêmes espèces au bassin, sans marqueur."
+    }
+  ],
+  "biomeClimateMatrix": [
+    {
+      "territory": "Canopée",
+      "climates": {
+        "calm": "Suivre les bêtes",
+        "frost": "Lire les traces",
+        "dry": "Descendre au puits",
+        "storm": "Longer les souches",
+        "dark": "Observer les pollinisateurs",
+        "transition": "Fouiller les laisses"
+      }
+    },
+    {
+      "territory": "Bassin",
+      "climates": {
+        "calm": "Contour des rives",
+        "frost": "Étoile de givre",
+        "dry": "Cage fossile",
+        "storm": "Racines hautes",
+        "dark": "Deux chenaux",
+        "transition": "Ammonite"
+      }
+    },
+    {
+      "territory": "Marais",
+      "climates": {
+        "calm": "Guetter les oiseaux",
+        "frost": "Couper la roselière",
+        "dry": "Remonter le lit",
+        "storm": "Passer par les nids",
+        "dark": "Suivre les lucioles",
+        "transition": "Longer le sable"
+      }
+    },
+    {
+      "territory": "Crêtes",
+      "climates": {
+        "calm": "Viser les ombres",
+        "frost": "Éviter les évents",
+        "dry": "Rejoindre la faille",
+        "storm": "S’abriter sous la roche",
+        "dark": "Lire les lichens",
+        "transition": "Voir les empreintes remplies"
+      }
+    },
+    {
+      "territory": "Bosquet",
+      "climates": {
+        "calm": "Pister le troupeau",
+        "frost": "Traverser les feuilles rigides",
+        "dry": "Explorer les coques",
+        "storm": "Observer la migration",
+        "dark": "Voir la nurserie",
+        "transition": "Suivre le pollen échoué"
+      }
+    },
+    {
+      "territory": "Racines",
+      "climates": {
+        "calm": "Passer sous les arches",
+        "frost": "Contourner les sources",
+        "dry": "Explorer les cavités",
+        "storm": "Monter sur le bois",
+        "dark": "Suivre les salamandres",
+        "transition": "Remonter les vasques"
+      }
+    },
+    {
+      "territory": "Massif et ville",
+      "climates": {
+        "calm": "Prendre ses repères",
+        "frost": "Observer les reflets",
+        "dry": "Inspecter les conduits",
+        "storm": "Surveiller les crues",
+        "dark": "Revenir par les ailes",
+        "transition": "Relever les sédiments"
+      }
+    }
+  ],
+  "productionOrder": {
+    "west": [
+      "G1",
+      "G4",
+      "B",
+      "D1",
+      "L",
+      "A1",
+      "E1",
+      "H"
+    ],
+    "east": "voûte vivante et traversées verticales, après validation de la boucle occidentale",
+    "colossus": "conception gameplay dès le contrat, mise en scène finale après géographie éprouvée"
+  },
+  "constraints": [
+    "Tous les secteurs doivent rester joignables par le réseau permanent dans les six états au niveau du graphe ; le scénario peut poser des limitations naturelles justifiées.",
+    "Une liaison du schéma ne constitue ni une collision, ni une téléportation, ni une carte déjà livrée.",
+    "Le Palais central est inatteignable ; le colosse, l’Œil et le Palais sont distincts.",
+    "Prévisions des sept jours glissants, science locale sans Arts, calendrier à définir."
+  ]
+}

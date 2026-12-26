@@ -1,0 +1,56 @@
+[
+  {
+    "id": "abri-canopy-4",
+    "sector": "canopy-4",
+    "local": [
+      736,
+      976
+    ],
+    "name": "Premier toit"
+  },
+  {
+    "id": "abri-marsh",
+    "sector": "marsh",
+    "local": [
+      1120,
+      1024
+    ],
+    "name": "Les Berges"
+  },
+  {
+    "id": "abri-crags-3",
+    "sector": "crags-3",
+    "local": [
+      1456,
+      880
+    ],
+    "name": "Dos blanc"
+  },
+  {
+    "id": "abri-t8",
+    "sector": "t8",
+    "local": [
+      1744,
+      784
+    ],
+    "name": "Les Pilotis"
+  },
+  {
+    "id": "abri-city",
+    "sector": "city",
+    "local": [
+      1456,
+      976
+    ],
+    "name": "La Capitale"
+  },
+  {
+    "id": "abri-massif-3",
+    "sector": "massif-3",
+    "local": [
+      1840,
+      880
+    ],
+    "name": "Flanc est"
+  }
+]

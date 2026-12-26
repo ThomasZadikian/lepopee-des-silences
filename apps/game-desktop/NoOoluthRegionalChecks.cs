@@ -67,7 +67,7 @@ public partial class NoOoluth
         {
             if(connected)throw new InvalidOperationException("Vérification régionale non isolée.");
             var regions=regionalRegistry.ChangedSectorIds.ToHashSet();
-            CheckClimate(regions.Count==20,"Les vingt sous-zones des six biomes doivent être adaptées.");
+            CheckClimate(regions.Count==28,"Les vingt-huit registres de variantes doivent être adaptés.");
             var biomes=new[]{"canopy","marsh","crags","red","roots","massif"};
             foreach(string biome in biomes)
                 foreach(string state in NoOoluthRegionalClimate.States)
@@ -77,7 +77,7 @@ public partial class NoOoluth
             VerifyFloodAndDeck(all);
             foreach(var (state,t) in all)
             {
-                CheckClimate(t.PlayableSectors.Length==31&&t.Sectors.Length==49&&t.Connections.Length==34&&t.Extent==new Vector2(18400,10455),
+                CheckClimate(t.PlayableSectors.Length==34&&t.Sectors.Count(s=>!s.TechnicalOverlay)==49&&t.Connections.Length==38&&t.Extent==new Vector2(18400,10455),
                     "Volume de la forêt modifié : "+state);
                 CheckClimate(t.Can(t.Arrival),"Arrivée non protégée dans "+state);
                 var byId=t.PlayableSectors.ToDictionary(s=>s.Id);
@@ -93,6 +93,7 @@ public partial class NoOoluth
                 // duplicate palette-only geometry in the remaining states.
                 foreach(var zone in regions)
                 {
+                    if(!byId.ContainsKey(zone))continue; // technical relay is tested in the traversal proof.
                     if(state!="calm"&&!regionalRegistry.HasPhysicalVariant(zone,state))continue;
                     var s=byId[zone];
                     for(int y=7;y<s.Size.Y;y+=19)for(int x=5;x<s.Size.X;x+=19)
@@ -139,7 +140,7 @@ public partial class NoOoluth
                         CheckClimate(s.Can(s.Origin+look,s.BelvedereHeight),"Belvédère inaccessible "+zone+"/"+state);
                     GD.Print($"NOOOLUTH_REGIONAL_SURFACE_OK {state} {zone}");
                 }
-                GD.Print($"NOOOLUTH_REGIONAL_STATE_PROOF_OK {state} 34 raccords");
+                GD.Print($"NOOOLUTH_REGIONAL_STATE_PROOF_OK {state} 38 raccords");
             }
             // Exercise the real world actor and map along one local changed
             // area, in rather than outside the continuous forest. Weather
@@ -163,7 +164,7 @@ public partial class NoOoluth
                 foreach(var target in Enum.GetValues<NoOoluthWeather.Climate>())
                     if(origin!=target){await Switch(origin);await Switch(target);swaps++;}
             GD.Print($"NOOOLUTH_PREWARM_OK : {swaps} changements orientés sur l’appui haut des crêtes.");
-            GD.Print($"NOOOLUTH_REGIONAL_CLIMATE_OK six états, {regions.Count} zones adaptées, {regionalRegistry.Discoveries.Count} découvertes, 34 raccords dans chaque état.");
+            GD.Print($"NOOOLUTH_REGIONAL_CLIMATE_OK six états, {regions.Count} zones adaptées, {regionalRegistry.Discoveries.Count} découvertes, 38 raccords dans chaque état.");
             GetTree().Quit();
         }
         catch(Exception ex){GD.PushError("Laboratoire régional : "+ex);GetTree().Quit(1);}

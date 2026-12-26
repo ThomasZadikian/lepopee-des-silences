@@ -1,0 +1,16 @@
+{
+  "id": "vault-link",
+  "plate": "res://assets/noooluth/plates/scenic-jungle-1.webp",
+  "decorative": true,
+  "walkable": [],
+  "obstacles": [],
+  "upper": [],
+  "upperObstacles": [],
+  "ramps": [],
+  "water": [],
+  "cuts": [],
+  "props": [],
+  "routes": [],
+  "discoveries": [],
+  "technical": true
+}

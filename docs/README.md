@@ -35,6 +35,8 @@
 | [Reconstruction du Catalogue](reference/reconstruction-catalogue.md) | État du catalogue vide et contrôles pour rouvrir les traversées. |
 | [Le Gothique des Veilles](reference/gothique-des-veilles.md) | Charte artistique commune et [référence des pièces peintes](reference/gothique-des-veilles.md#exploration--les-tableaux-peints-des-veilles). |
 | [No’Ooluth](reference/noooluth.md) | Territoire continu de l’Acte II, peintures, reliefs, cartographie et méthodes de production. |
+| [No’Ooluth — Les douze traversées](reference/noooluth-douze-traversees.md) | Référentiel validé de la géographie, des 34 secteurs, des 12 passages, de l’écologie et des contrats à construire. |
+| [No’Ooluth — Faune et écosystèmes](reference/noooluth-ecologie.md) | Catalogue, habitats, comportements, effets et simulation écologique. |
 | [Ouverture de No’Ooluth](reference/noooluth-intentions-narratives.md) | Trame de Thomas pour la cinématique d’arrivée, non raccordée. |
 | [Bibliothèque des cartes peintes](reference/bibliotheque-cartes.md) | Camp V2, catalogue, découpage et réglage des passages devant ou derrière le décor. |
 | [Règles de design](reference/regles-de-design.md) | Principes et critères à vérifier avant de dessiner une pièce, un événement, un menu ou un combat. |

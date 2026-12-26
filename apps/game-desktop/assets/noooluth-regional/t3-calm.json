@@ -1,0 +1,547 @@
+{
+  "id": "t3",
+  "walkable": [
+    [
+      [
+        0,
+        680
+      ],
+      [
+        296,
+        688
+      ],
+      [
+        496,
+        736
+      ],
+      [
+        708,
+        776
+      ],
+      [
+        880,
+        764
+      ],
+      [
+        1104,
+        716
+      ],
+      [
+        1292,
+        656
+      ],
+      [
+        1512,
+        600
+      ],
+      [
+        1712,
+        604
+      ],
+      [
+        1884,
+        640
+      ],
+      [
+        2052,
+        700
+      ],
+      [
+        2280,
+        720
+      ],
+      [
+        2496,
+        692
+      ],
+      [
+        2800,
+        680
+      ],
+      [
+        2800,
+        883
+      ],
+      [
+        2496,
+        883
+      ],
+      [
+        2280,
+        907
+      ],
+      [
+        2052,
+        879
+      ],
+      [
+        1872,
+        803
+      ],
+      [
+        1692,
+        780
+      ],
+      [
+        1520,
+        791
+      ],
+      [
+        1332,
+        863
+      ],
+      [
+        1128,
+        923
+      ],
+      [
+        908,
+        947
+      ],
+      [
+        732,
+        955
+      ],
+      [
+        540,
+        927
+      ],
+      [
+        304,
+        883
+      ],
+      [
+        0,
+        887
+      ]
+    ]
+  ],
+  "obstacles": [],
+  "water": [
+    [
+      [
+        316,
+        400
+      ],
+      [
+        396,
+        360
+      ],
+      [
+        460,
+        396
+      ],
+      [
+        536,
+        396
+      ],
+      [
+        584,
+        448
+      ],
+      [
+        680,
+        508
+      ],
+      [
+        732,
+        560
+      ],
+      [
+        752,
+        632
+      ],
+      [
+        688,
+        700
+      ],
+      [
+        612,
+        720
+      ],
+      [
+        512,
+        688
+      ],
+      [
+        428,
+        652
+      ],
+      [
+        352,
+        656
+      ],
+      [
+        296,
+        580
+      ]
+    ],
+    [
+      [
+        528,
+        1019
+      ],
+      [
+        604,
+        1019
+      ],
+      [
+        700,
+        1035
+      ],
+      [
+        796,
+        1067
+      ],
+      [
+        844,
+        1087
+      ],
+      [
+        896,
+        1155
+      ],
+      [
+        952,
+        1207
+      ],
+      [
+        1028,
+        1291
+      ],
+      [
+        972,
+        1371
+      ],
+      [
+        884,
+        1407
+      ],
+      [
+        776,
+        1399
+      ],
+      [
+        704,
+        1335
+      ],
+      [
+        628,
+        1279
+      ],
+      [
+        564,
+        1235
+      ],
+      [
+        516,
+        1143
+      ]
+    ]
+  ],
+  "cuts": [
+    {
+      "layer": 7,
+      "poly": [
+        [
+          2032,
+          939
+        ],
+        [
+          2184,
+          903
+        ],
+        [
+          2264,
+          911
+        ],
+        [
+          2376,
+          931
+        ],
+        [
+          2408,
+          987
+        ],
+        [
+          2328,
+          1035
+        ],
+        [
+          2208,
+          1079
+        ],
+        [
+          2060,
+          1139
+        ],
+        [
+          1952,
+          1171
+        ],
+        [
+          1932,
+          1095
+        ]
+      ],
+      "anchor": [
+        2120,
+        1179
+      ],
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "poly": [
+        [
+          772,
+          927
+        ],
+        [
+          880,
+          891
+        ],
+        [
+          984,
+          915
+        ],
+        [
+          1012,
+          951
+        ],
+        [
+          964,
+          1007
+        ],
+        [
+          864,
+          1031
+        ],
+        [
+          816,
+          991
+        ]
+      ],
+      "anchor": [
+        880,
+        1039
+      ],
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "poly": [
+        [
+          2376,
+          879
+        ],
+        [
+          2460,
+          843
+        ],
+        [
+          2556,
+          855
+        ],
+        [
+          2616,
+          927
+        ],
+        [
+          2572,
+          971
+        ],
+        [
+          2484,
+          959
+        ]
+      ],
+      "anchor": [
+        2504,
+        983
+      ],
+      "height": "ground"
+    }
+  ],
+  "props": [
+    {
+      "layer": 5,
+      "texture": "res://assets/noooluth/props/forest-pebbles.webp",
+      "foot": [
+        320,
+        859
+      ],
+      "size": [
+        83,
+        52
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "texture": "res://assets/noooluth/props/forest-flowers.webp",
+      "foot": [
+        548,
+        740
+      ],
+      "size": [
+        88,
+        78
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "texture": "res://assets/noooluth/props/forest-fern.webp",
+      "foot": [
+        948,
+        923
+      ],
+      "size": [
+        125,
+        155
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 7,
+      "texture": "res://assets/noooluth/props/forest-fossil.webp",
+      "foot": [
+        1860,
+        764
+      ],
+      "size": [
+        120,
+        75
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 5,
+      "texture": "res://assets/noooluth/props/forest-pebbles.webp",
+      "foot": [
+        2032,
+        815
+      ],
+      "size": [
+        82,
+        52
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "texture": "res://assets/noooluth/props/forest-fungi.webp",
+      "foot": [
+        2260,
+        907
+      ],
+      "size": [
+        89,
+        82
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "texture": "res://assets/noooluth/props/forest-fern-dark.webp",
+      "foot": [
+        1200,
+        911
+      ],
+      "size": [
+        116,
+        132
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "texture": "res://assets/noooluth/props/forest-flowers.webp",
+      "foot": [
+        2600,
+        871
+      ],
+      "size": [
+        87,
+        92
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    }
+  ],
+  "regionId": "marsh",
+  "name": "T3 · Marais vers crêtes",
+  "origin": [
+    2600,
+    1480
+  ],
+  "size": [
+    2800,
+    1575
+  ],
+  "plate": "res://assets/noooluth/plates/expanded-t3.webp",
+  "atlasUv": [
+    0.206,
+    0.236
+  ],
+  "routes": [
+    {
+      "id": "t3-marsh-fossil-road",
+      "points": [
+        [
+          0,
+          788
+        ],
+        [
+          332,
+          784
+        ],
+        [
+          696,
+          863
+        ],
+        [
+          1036,
+          843
+        ],
+        [
+          1376,
+          732
+        ],
+        [
+          1692,
+          700
+        ],
+        [
+          2048,
+          791
+        ],
+        [
+          2296,
+          815
+        ],
+        [
+          2800,
+          788
+        ]
+      ]
+    }
+  ],
+  "discoveries": []
+}

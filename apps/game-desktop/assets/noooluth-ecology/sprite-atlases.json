@@ -1,0 +1,1109 @@
+{
+  "version": 1,
+  "species": [
+    {
+      "id": "cuirasses-tuf",
+      "texture": "res://assets/noooluth-ecology/species/cuirasses-tuf.webp",
+      "facing": "left",
+      "referenceWidth": 691,
+      "frames": [
+        {
+          "id": "idle",
+          "rect": [
+            0,
+            0,
+            752,
+            384
+          ],
+          "pivot": [
+            312,
+            359
+          ]
+        },
+        {
+          "id": "walk-a",
+          "rect": [
+            752,
+            0,
+            752,
+            384
+          ],
+          "pivot": [
+            312,
+            359
+          ]
+        },
+        {
+          "id": "walk-b",
+          "rect": [
+            0,
+            384,
+            752,
+            384
+          ],
+          "pivot": [
+            312,
+            359
+          ]
+        },
+        {
+          "id": "rest",
+          "rect": [
+            752,
+            384,
+            752,
+            384
+          ],
+          "pivot": [
+            312,
+            359
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "idle"
+          ],
+          "fps": 1
+        },
+        "travel": {
+          "frames": [
+            "walk-a",
+            "idle",
+            "walk-b",
+            "idle"
+          ],
+          "fps": 3.6
+        },
+        "special": {
+          "frames": [
+            "idle"
+          ],
+          "fps": 1.3
+        }
+      }
+    },
+    {
+      "id": "noctaires",
+      "texture": "res://assets/noooluth-ecology/species/noctaires.webp",
+      "facing": "left",
+      "referenceWidth": 733,
+      "frames": [
+        {
+          "id": "idle",
+          "rect": [
+            0,
+            0,
+            800,
+            384
+          ],
+          "pivot": [
+            368,
+            351
+          ]
+        },
+        {
+          "id": "walk-a",
+          "rect": [
+            800,
+            0,
+            800,
+            384
+          ],
+          "pivot": [
+            368,
+            351
+          ]
+        },
+        {
+          "id": "walk-b",
+          "rect": [
+            0,
+            384,
+            800,
+            384
+          ],
+          "pivot": [
+            368,
+            351
+          ]
+        },
+        {
+          "id": "hesitant",
+          "rect": [
+            800,
+            384,
+            800,
+            384
+          ],
+          "pivot": [
+            368,
+            351
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "idle"
+          ],
+          "fps": 1
+        },
+        "travel": {
+          "frames": [
+            "walk-a",
+            "idle",
+            "walk-b",
+            "idle"
+          ],
+          "fps": 3.6
+        },
+        "special": {
+          "frames": [
+            "idle"
+          ],
+          "fps": 1.3
+        }
+      }
+    },
+    {
+      "id": "ramures-rouges",
+      "texture": "res://assets/noooluth-ecology/species/ramures-rouges.webp",
+      "facing": "left",
+      "referenceWidth": 629,
+      "frames": [
+        {
+          "id": "idle",
+          "rect": [
+            0,
+            0,
+            752,
+            496
+          ],
+          "pivot": [
+            338,
+            475
+          ]
+        },
+        {
+          "id": "walk-a",
+          "rect": [
+            752,
+            0,
+            752,
+            496
+          ],
+          "pivot": [
+            338,
+            475
+          ]
+        },
+        {
+          "id": "walk-b",
+          "rect": [
+            0,
+            496,
+            752,
+            496
+          ],
+          "pivot": [
+            338,
+            475
+          ]
+        },
+        {
+          "id": "graze",
+          "rect": [
+            752,
+            496,
+            752,
+            496
+          ],
+          "pivot": [
+            338,
+            475
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "idle"
+          ],
+          "fps": 1
+        },
+        "travel": {
+          "frames": [
+            "walk-a",
+            "idle",
+            "walk-b",
+            "idle"
+          ],
+          "fps": 3.6
+        },
+        "special": {
+          "frames": [
+            "idle"
+          ],
+          "fps": 1.3
+        }
+      }
+    },
+    {
+      "id": "veloceres",
+      "texture": "res://assets/noooluth-ecology/species/veloceres.webp",
+      "facing": "left",
+      "referenceWidth": 692,
+      "frames": [
+        {
+          "id": "idle",
+          "rect": [
+            0,
+            0,
+            752,
+            512
+          ],
+          "pivot": [
+            290,
+            478
+          ]
+        },
+        {
+          "id": "walk-a",
+          "rect": [
+            752,
+            0,
+            752,
+            512
+          ],
+          "pivot": [
+            290,
+            478
+          ]
+        },
+        {
+          "id": "walk-b",
+          "rect": [
+            0,
+            512,
+            752,
+            512
+          ],
+          "pivot": [
+            290,
+            478
+          ]
+        },
+        {
+          "id": "alert",
+          "rect": [
+            752,
+            512,
+            752,
+            512
+          ],
+          "pivot": [
+            290,
+            478
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "idle"
+          ],
+          "fps": 1
+        },
+        "travel": {
+          "frames": [
+            "walk-a",
+            "idle",
+            "walk-b",
+            "idle"
+          ],
+          "fps": 3.6
+        },
+        "special": {
+          "frames": [
+            "alert"
+          ],
+          "fps": 1.3
+        }
+      }
+    },
+    {
+      "id": "arborins",
+      "texture": "res://assets/noooluth-ecology/species/arborins.webp",
+      "facing": "right",
+      "referenceWidth": 369,
+      "frames": [
+        {
+          "id": "glide",
+          "rect": [
+            0,
+            0,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            256
+          ]
+        },
+        {
+          "id": "upstroke",
+          "rect": [
+            512,
+            0,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            256
+          ]
+        },
+        {
+          "id": "downstroke",
+          "rect": [
+            0,
+            512,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            256
+          ]
+        },
+        {
+          "id": "perch",
+          "rect": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            256
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "perch"
+          ],
+          "fps": 1.0
+        },
+        "travel": {
+          "frames": [
+            "upstroke",
+            "glide",
+            "downstroke",
+            "glide"
+          ],
+          "fps": 6.0
+        },
+        "special": {
+          "frames": [
+            "glide",
+            "perch"
+          ],
+          "fps": 3.0
+        }
+      }
+    },
+    {
+      "id": "ecorchebrumes",
+      "texture": "res://assets/noooluth-ecology/species/ecorchebrumes.webp",
+      "facing": "right",
+      "referenceWidth": 410,
+      "frames": [
+        {
+          "id": "glide",
+          "rect": [
+            0,
+            0,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            256
+          ]
+        },
+        {
+          "id": "upstroke",
+          "rect": [
+            512,
+            0,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            256
+          ]
+        },
+        {
+          "id": "downstroke",
+          "rect": [
+            0,
+            512,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            256
+          ]
+        },
+        {
+          "id": "bank",
+          "rect": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            256
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "glide",
+            "bank",
+            "glide"
+          ],
+          "fps": 1.4
+        },
+        "travel": {
+          "frames": [
+            "upstroke",
+            "glide",
+            "downstroke",
+            "glide"
+          ],
+          "fps": 3.5
+        },
+        "special": {
+          "frames": [
+            "glide",
+            "bank",
+            "glide"
+          ],
+          "fps": 1.4
+        }
+      }
+    },
+    {
+      "id": "longues-aigrettes",
+      "texture": "res://assets/noooluth-ecology/species/longues-aigrettes.webp",
+      "facing": "right",
+      "referenceWidth": 323,
+      "frames": [
+        {
+          "id": "watch",
+          "rect": [
+            0,
+            0,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            443
+          ]
+        },
+        {
+          "id": "walk-a",
+          "rect": [
+            512,
+            0,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            443
+          ]
+        },
+        {
+          "id": "walk-b",
+          "rect": [
+            0,
+            512,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            443
+          ]
+        },
+        {
+          "id": "beak-dive",
+          "rect": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            443
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "watch"
+          ],
+          "fps": 1.0
+        },
+        "travel": {
+          "frames": [
+            "walk-a",
+            "watch",
+            "walk-b",
+            "watch"
+          ],
+          "fps": 3.5
+        },
+        "special": {
+          "frames": [
+            "watch",
+            "beak-dive",
+            "beak-dive",
+            "watch"
+          ],
+          "fps": 3.0
+        }
+      }
+    },
+    {
+      "id": "meduses-aeriennes",
+      "texture": "res://assets/noooluth-ecology/species/meduses-aeriennes.webp",
+      "facing": "right",
+      "referenceWidth": 203,
+      "frames": [
+        {
+          "id": "relaxed",
+          "rect": [
+            0,
+            0,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            168
+          ]
+        },
+        {
+          "id": "contracted",
+          "rect": [
+            512,
+            0,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            168
+          ]
+        },
+        {
+          "id": "inflated",
+          "rect": [
+            0,
+            512,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            168
+          ]
+        },
+        {
+          "id": "curl",
+          "rect": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "pivot": [
+            256,
+            168
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "relaxed",
+            "contracted",
+            "relaxed",
+            "inflated",
+            "curl",
+            "relaxed"
+          ],
+          "fps": 1.7
+        },
+        "travel": {
+          "frames": [
+            "relaxed",
+            "contracted",
+            "relaxed",
+            "inflated",
+            "curl",
+            "relaxed"
+          ],
+          "fps": 1.7
+        },
+        "special": {
+          "frames": [
+            "relaxed",
+            "contracted",
+            "relaxed",
+            "inflated",
+            "curl",
+            "relaxed"
+          ],
+          "fps": 1.7
+        }
+      }
+    },
+    {
+      "id": "leviathins",
+      "texture": "res://assets/noooluth-ecology/species/leviathins.webp",
+      "facing": "right",
+      "referenceWidth": 397,
+      "frames": [
+        {
+          "id": "surface-1",
+          "rect": [
+            0,
+            0,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            192
+          ]
+        },
+        {
+          "id": "surface-2",
+          "rect": [
+            512,
+            0,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            192
+          ]
+        },
+        {
+          "id": "swim-1",
+          "rect": [
+            0,
+            384,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            192
+          ]
+        },
+        {
+          "id": "swim-2",
+          "rect": [
+            512,
+            384,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            192
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "surface-1",
+            "surface-2"
+          ],
+          "fps": 1
+        },
+        "travel": {
+          "frames": [
+            "surface-1",
+            "surface-2"
+          ],
+          "fps": 3
+        },
+        "special": {
+          "frames": [
+            "surface-1",
+            "surface-2"
+          ],
+          "fps": 1.5
+        }
+      }
+    },
+    {
+      "id": "nacrelles",
+      "texture": "res://assets/noooluth-ecology/species/nacrelles.webp",
+      "facing": "right",
+      "referenceWidth": 440,
+      "frames": [
+        {
+          "id": "swim-neutral",
+          "rect": [
+            0,
+            0,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            192
+          ]
+        },
+        {
+          "id": "swim-tail-up",
+          "rect": [
+            512,
+            0,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            192
+          ]
+        },
+        {
+          "id": "swim-center",
+          "rect": [
+            0,
+            384,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            192
+          ]
+        },
+        {
+          "id": "swim-tail-down",
+          "rect": [
+            512,
+            384,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            192
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "swim-neutral",
+            "swim-tail-up",
+            "swim-center",
+            "swim-tail-down"
+          ],
+          "fps": 1
+        },
+        "travel": {
+          "frames": [
+            "swim-neutral",
+            "swim-tail-up",
+            "swim-center",
+            "swim-tail-down"
+          ],
+          "fps": 3
+        },
+        "special": {
+          "frames": [
+            "swim-neutral",
+            "swim-tail-up",
+            "swim-center",
+            "swim-tail-down"
+          ],
+          "fps": 1.5
+        }
+      }
+    },
+    {
+      "id": "fouisseurs-craie",
+      "texture": "res://assets/noooluth-ecology/species/fouisseurs-craie.webp",
+      "facing": "right",
+      "referenceWidth": 422,
+      "frames": [
+        {
+          "id": "idle",
+          "rect": [
+            0,
+            0,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            318
+          ]
+        },
+        {
+          "id": "walk",
+          "rect": [
+            512,
+            0,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            318
+          ]
+        },
+        {
+          "id": "emerge-low",
+          "rect": [
+            0,
+            384,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            318
+          ]
+        },
+        {
+          "id": "emerge-high",
+          "rect": [
+            512,
+            384,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            318
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "idle"
+          ],
+          "fps": 1
+        },
+        "travel": {
+          "frames": [
+            "idle",
+            "walk"
+          ],
+          "fps": 3
+        },
+        "special": {
+          "frames": [
+            "emerge-low",
+            "emerge-high",
+            "idle"
+          ],
+          "fps": 1.5
+        }
+      }
+    },
+    {
+      "id": "tisseurs-racines",
+      "texture": "res://assets/noooluth-ecology/species/tisseurs-racines.webp",
+      "facing": "right",
+      "referenceWidth": 328,
+      "frames": [
+        {
+          "id": "idle",
+          "rect": [
+            0,
+            0,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            318
+          ]
+        },
+        {
+          "id": "walk-a",
+          "rect": [
+            512,
+            0,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            318
+          ]
+        },
+        {
+          "id": "walk-b",
+          "rect": [
+            0,
+            384,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            318
+          ]
+        },
+        {
+          "id": "weave",
+          "rect": [
+            512,
+            384,
+            512,
+            384
+          ],
+          "pivot": [
+            256,
+            318
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "idle"
+          ],
+          "fps": 1
+        },
+        "travel": {
+          "frames": [
+            "walk-a",
+            "walk-b"
+          ],
+          "fps": 3
+        },
+        "special": {
+          "frames": [
+            "idle",
+            "weave"
+          ],
+          "fps": 1.5
+        }
+      }
+    },
+    {
+      "id": "oreanes",
+      "texture": "res://assets/noooluth-ecology/species/oreanes.webp",
+      "facing": "left",
+      "referenceWidth": 740,
+      "frames": [
+        {
+          "id": "idle",
+          "rect": [
+            0,
+            0,
+            832,
+            592
+          ],
+          "pivot": [
+            352,
+            500
+          ]
+        },
+        {
+          "id": "walk-a",
+          "rect": [
+            832,
+            0,
+            832,
+            592
+          ],
+          "pivot": [
+            352,
+            500
+          ]
+        },
+        {
+          "id": "walk-b",
+          "rect": [
+            0,
+            592,
+            832,
+            592
+          ],
+          "pivot": [
+            352,
+            500
+          ]
+        },
+        {
+          "id": "graze",
+          "rect": [
+            832,
+            592,
+            832,
+            592
+          ],
+          "pivot": [
+            352,
+            500
+          ]
+        }
+      ],
+      "clips": {
+        "idle": {
+          "frames": [
+            "idle"
+          ],
+          "fps": 1
+        },
+        "travel": {
+          "frames": [
+            "walk-a",
+            "idle",
+            "walk-b",
+            "idle"
+          ],
+          "fps": 2.3
+        },
+        "special": {
+          "frames": [
+            "graze"
+          ],
+          "fps": 0.6
+        }
+      }
+    }
+  ]
+}

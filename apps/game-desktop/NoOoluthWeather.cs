@@ -9,6 +9,7 @@ internal sealed class NoOoluthWeather
 {
     internal enum Climate { Calm, Drought, Frost, Storm, Darkness, Transition }
     internal readonly Climate State;
+    internal static Climate FromKey(string key)=>key switch{"frost"=>Climate.Frost,"dry"=>Climate.Drought,"storm"=>Climate.Storm,"dark"=>Climate.Darkness,"transition"=>Climate.Transition,_=>Climate.Calm};
     internal bool IsCalm=>State==Climate.Calm;
     internal string PreviewName=>State switch
     {
@@ -19,6 +20,7 @@ internal sealed class NoOoluthWeather
     Node2D? particles;
     Rect2 visible;
     Func<Vector2,string>? regionAt;
+    Func<Vector2,Climate>? climateAt;
     bool ambient;
     float elapsed;
 
@@ -133,6 +135,34 @@ internal sealed class NoOoluthWeather
             return clamp(c,vec3(0.),vec3(1.));
         }
         """;
+    const string OverlayMasks="""
+        uniform int overlay_count=0;
+        uniform sampler2D overlay_mask0; uniform vec4 overlay_rect0=vec4(0.);
+        uniform sampler2D overlay_mask1; uniform vec4 overlay_rect1=vec4(0.);
+        uniform sampler2D overlay_mask2; uniform vec4 overlay_rect2=vec4(0.);
+        uniform sampler2D overlay_mask3; uniform vec4 overlay_rect3=vec4(0.);
+        float mask_ink(sampler2D image, vec4 rect, vec2 world){
+            if(rect.z<=0.||rect.w<=0.)return 1.;
+            vec2 q=(world-rect.xy)/rect.zw;
+            if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.))))return 1.;
+            return 1.-texture(image,q).a;
+        }
+        float old_ink(vec2 world){
+            if(overlay_count==0)return 1.;
+            float a=mask_ink(overlay_mask0,overlay_rect0,world);
+            if(overlay_count>1)a*=mask_ink(overlay_mask1,overlay_rect1,world);
+            if(overlay_count>2)a*=mask_ink(overlay_mask2,overlay_rect2,world);
+            if(overlay_count>3)a*=mask_ink(overlay_mask3,overlay_rect3,world);
+            return a;
+        }
+        """;
+    internal static void MaskOverlay(ShaderMaterial material,int slot,Texture2D texture,Rect2 bounds)
+    {
+        if(slot is <0 or >3)throw new ArgumentOutOfRangeException(nameof(slot));
+        material.SetShaderParameter("overlay_count",slot+1);
+        material.SetShaderParameter("overlay_mask"+slot,texture);
+        material.SetShaderParameter("overlay_rect"+slot,new Vector4(bounds.Position.X,bounds.Position.Y,bounds.Size.X,bounds.Size.Y));
+    }
     const string Header="shader_type canvas_item;\nrender_mode unshaded;\n";
     const string Border="""
         uniform vec2 border[64];
@@ -151,7 +181,7 @@ internal sealed class NoOoluthWeather
             return d;
         }
         """;
-    static readonly Shader Plate=new(){Code=Header+Pigment+"""
+    static readonly Shader Plate=new(){Code=Header+Pigment+OverlayMasks+"""
         uniform vec4 blend_width=vec4(0.0);
         varying vec4 modulate_ink;
         void vertex(){modulate_ink=COLOR;}
@@ -163,7 +193,7 @@ internal sealed class NoOoluthWeather
             if(blend_width.y>0.0)a*=smoothstep(0.0,blend_width.y,UV.y);
             if(blend_width.z>0.0)a*=smoothstep(0.0,blend_width.z,1.0-UV.x);
             if(blend_width.w>0.0)a*=smoothstep(0.0,blend_width.w,1.0-UV.y);
-            COLOR=vec4(pigment(source.rgb,world_origin+UV*world_extent),source.a*a)*modulate_ink;
+            COLOR=vec4(pigment(source.rgb,world_origin+UV*world_extent),source.a*a*old_ink(world_origin+UV*world_extent))*modulate_ink;
         }
         """};
     static readonly Shader Link=new(){Code=Header+Pigment+Border+"""
@@ -172,7 +202,7 @@ internal sealed class NoOoluthWeather
             COLOR=vec4(pigment(source.rgb,local_point),source.a*smoothstep(0.0,40.0,border_distance()));
         }
         """};
-    static readonly Shader Prop=new(){Code=Header+Pigment+"""
+    static readonly Shader Prop=new(){Code=Header+Pigment+OverlayMasks+"""
         uniform float wind_phase=0.;
         uniform float wind_strength=0.;
         uniform bool root_top=false;
@@ -190,11 +220,11 @@ internal sealed class NoOoluthWeather
             if(uv.x<0.0||uv.x>1.0)COLOR=vec4(0.0);
             else{
                 vec4 source=texture(TEXTURE,uv);
-                COLOR=vec4(pigment(source.rgb,world_origin+UV*world_extent),source.a)*modulate_ink;
+                COLOR=vec4(pigment(source.rgb,world_origin+UV*world_extent),source.a*old_ink(world_origin+UV*world_extent))*modulate_ink;
             }
         }
         """};
-    static readonly Shader Water=new(){Code=Header+Pigment+Border+"""
+    static readonly Shader Water=new(){Code=Header+Pigment+OverlayMasks+Border+"""
         uniform vec4 blend_width=vec4(0.0);
         void fragment(){
             vec4 source=texture(TEXTURE,UV);
@@ -246,7 +276,7 @@ internal sealed class NoOoluthWeather
             if(blend_width.y>0.0)a*=smoothstep(0.0,blend_width.y,UV.y);
             if(blend_width.z>0.0)a*=smoothstep(0.0,blend_width.z,1.0-UV.x);
             if(blend_width.w>0.0)a*=smoothstep(0.0,blend_width.w,1.0-UV.y);
-            COLOR=vec4(clamp(c,vec3(0.),vec3(1.)),source.a*a);
+            COLOR=vec4(clamp(c,vec3(0.),vec3(1.)),source.a*a*old_ink(world));
         }
         """};
 
@@ -337,9 +367,9 @@ internal sealed class NoOoluthWeather
         particles=new Node2D{Name="MétéoNoOoluth",ZIndex=3150,Visible=false};
         particles.Draw+=DrawParticles;parent.AddChild(particles);
     }
-    internal void Update(float dt,Rect2 visibleWorld,bool localAmbient,Func<Vector2,string> getRegion)
+    internal void Update(float dt,Rect2 visibleWorld,bool localAmbient,Func<Vector2,string> getRegion,Func<Vector2,Climate>? getClimate=null)
     {
-        visible=visibleWorld;ambient=localAmbient;regionAt=getRegion;
+        visible=visibleWorld;ambient=localAmbient;regionAt=getRegion;climateAt=getClimate;
         if(!reduced){elapsed+=Math.Max(0,dt);if(elapsed>3600)elapsed-=3600;}
         if(particles==null)return;
         particles.Visible=ambient&&!reduced&&!IsCalm&&visible.Size.X>0&&visible.Size.Y>0;
@@ -376,7 +406,7 @@ internal sealed class NoOoluthWeather
                 // denser, longer rain streaks without obscuring the character.
                 if(c>.24f+.76f*exp)continue;
                 q+=new Vector2(-Mathf.PosMod(elapsed*165,cell),Mathf.PosMod(elapsed*(410+80*b),cell));
-                if(!clip.HasPoint(q))continue;
+                if(!clip.HasPoint(q)||climateAt!=null&&climateAt(q)!=State)continue;
                 var tail=q+new Vector2(-9-12*exp,21+17*exp);
                 var ink=new Color(.64f,.79f,.91f,(.13f+.21f*a)*(.35f+.65f*exp));
                 p.DrawLine(q,tail,ink,.70f+.45f*b,true);budget--;continue;
@@ -385,7 +415,7 @@ internal sealed class NoOoluthWeather
             q+=new Vector2(Mathf.Sin(elapsed*.44f+phase)*(State==Climate.Drought?19:12),
                 Mathf.Cos(elapsed*.32f+phase)*(State==Climate.Frost?24:9));
             if(State==Climate.Frost)q.Y+=Mathf.PosMod(elapsed*(12+10*b),cell);
-            if(!clip.HasPoint(q))continue;
+            if(!clip.HasPoint(q)||climateAt!=null&&climateAt(q)!=State)continue;
             switch(State)
             {
                 case Climate.Drought:
@@ -402,7 +432,11 @@ internal sealed class NoOoluthWeather
                     // giant decorative confetti or collisions attached to it.
                     Vector2 axis=Vector2.FromAngle(phase+Mathf.Sin(elapsed*.8f+phase)*.7f)*(2.2f+1.8f*a);
                     Vector2 n=axis.Orthogonal()*.33f;
-                    p.DrawColoredPolygon([q-axis,q+n,q+axis,q-n],new Color(.83f,.52f,.19f,.32f+.27f*b));
+                    // Triangulate in leaf-local coordinates; large world offsets
+                    // destroy precision for a two-pixel polygon in Compatibility.
+                    p.DrawSetTransform(q);
+                    p.DrawColoredPolygon([-axis,n,axis,-n],new Color(.83f,.52f,.19f,.32f+.27f*b));
+                    p.DrawSetTransform(Vector2.Zero);
                     break;
             }
             budget--;

@@ -9,7 +9,7 @@ APP=ROOT/'apps/game-desktop'
 D=json.loads((APP/'assets/noooluth/world.json').read_text())
 sectors={s['id']:s for s in D['sectors']}
 playable={k:s for k,s in sectors.items() if not s.get('decorative')}
-assert len(sectors)==49 and len(playable)==31 and len(D['connections'])==34
+assert len(sectors)==49 and len(playable)==34 and len(D['connections'])==38
 assert len({s['regionId'] for s in playable.values()})==7
 assert len(sectors)==len(D['sectors'])
 def exists(path):
@@ -56,4 +56,4 @@ while todo:
     if k in seen:continue
     seen.add(k);todo.extend(graph[k]-seen)
 assert seen==set(playable)
-print('NOOOLUTH_MANIFEST_OK : 30 lieux, 31 plaques jouables, 18 reliefs décoratifs, 34 raccords au sol et ressources présentes.')
+print('NOOOLUTH_MANIFEST_OK : 33 lieux, 34 plaques jouables, 15 reliefs décoratifs, 38 raccords au sol et ressources présentes.')

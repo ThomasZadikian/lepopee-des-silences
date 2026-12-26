@@ -338,3 +338,21 @@
 - Camp : 122 découpes de tentes, d'auvent, de mobilier, de matériel et de bagages sont ramenées à l'échelle des sprites (bureau réduit de 37 %), en conservant les raccords des assemblages, les 16 groupes et la grande architecture du Temple. Les empreintes au sol, les profondeurs, les ombres et les appuis des accessoires sont recalculés dans le même repère. Basile se tient à côté de son bureau, avec sa planche entière. Le masque retrouve le sol libre autour du mobilier et du chemin de l'auvent ; les quatre pieds restent solides.
 - Pour chaque habitant et compagnon, un cercle de rayon 64 unités est centré sur son appui réel, y compris Anselme après son déplacement, Silas en marche et chaque membre de la fratrie. La touche E/Entrée utilise la distance au personnage et non le point d'approche historique ; un clic sur le sprite conduit à un point praticable du même cercle. Les seuils et trouvailles conservent leurs propres règles. Le test vérifie les quatre côtés de Basile, le clic/l'approche et les appuis accessibles des huit habitants et compagnons.
 - Après les Arts : Analyse au clavier sur les runes du Cercle des canaux fonctionne désormais sur toute la portée du halo de Satyr, identique à la surbrillance. Les dialogues autorisés conservent exactement leurs textes et leur caractère obligatoire ou facultatif. Les contrôles natifs vérifient chaque page et sa validation par Entrée (atelier des Lentilles, runes avant/après la plante, scène de l'Œil après la victoire, Faille), ainsi que le déclenchement de production au retour du combat.
+
+### No’Ooluth — Bassin suspendu et nuit des frondes
+
+- Reprise des six peintures du laboratoire d’Astra dans l’exploration continue, reliée aux transitions T1 et T4 par deux voies peintes. 32 plaques jouables, 36 raccords bidirectionnels.
+- Six reliefs réellement différents, huit observations ; frondes articulées et feuilles réactives, salamandres et noctuelles, lumières et reflets du bassin. Les seize groupes de rendu et les charsets existants sont conservés.
+- Les appuis nocturnes, la carte et les archives natives partagent le même état. Repli sûr avant une crue, sans téléportation ni perte de connaissance ; sauvegarde/reprise des chemins ouverts durant la nuit.
+- Combat, calendrier climatique et scénario non modifiés.
+
+## No’Ooluth · premiers habitats écologiques
+
+- Catalogue des quinze espèces et des sept phénomènes naturels proposés par Astra ; les Noctaires sont distincts des Veilleurs du Temple.
+- Colonies nocturnes de salamandres et de papillons lunaires généralisées aux deux marais, avec animation, réactions de proximité, rendu limité au cadrage et mouvement réduit. Le bassin conserve sa propre mise en scène validée. Les grands troupeaux et les événements naturels restent à mettre en scène ; aucune mécanique du colosse n’est ajoutée.
+
+## No’Ooluth · douze traversées et monde vivant (lot local)
+
+- Lit des ammonites et Voûte vivante : six variantes chacun, 38 connexions permanentes, douze traversées physiques exclusives réellement liées à la carte et aux surfaces.
+- 15 espèces et 24 habitats ; faune groupée, rendu/animations selon distance et météo, ombres de contact peintes, aucun blocage de progression par un animal.
+- Changement local sécurisé et persistant au milieu d'une traversée ; horloge des trois astres, 7 jours de prévision et six abris de repos. Pas de changement narratif ni de mécanique du colosse.

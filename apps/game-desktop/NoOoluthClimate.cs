@@ -6,6 +6,7 @@ using Godot;
 public partial class NoOoluth
 {
     NoOoluthRegionalClimate regionalRegistry=null!;
+    NoOoluthAstronomy astronomy=null!;
     NoOoluthWeather.Climate currentClimate;
     bool climateDebug;
     string climateHint="F8 · Tester un nouvel état du terrain";
@@ -13,6 +14,7 @@ public partial class NoOoluth
     readonly HashSet<string> knownClimateRoutes=[];
     NoOoluthWeather.Climate? pendingClimate;
     NoOoluthTerrain? pendingClimateTerrain;
+    string[] heldClimateSectors=[];
     static string RegionalStateName(NoOoluthWeather.Climate c)=>c switch
     {
         NoOoluthWeather.Climate.Frost=>"GEL — nouveaux appuis de glace",NoOoluthWeather.Climate.Drought=>"SÉCHERESSE — sols et cavités révélés",
@@ -39,15 +41,29 @@ public partial class NoOoluth
         var flag=args.FirstOrDefault(a=>a.StartsWith("--noooluth-regional=",StringComparison.Ordinal));
         var saved=NativeProfile.Resume is {Scene:"noooluth"} resume?resume.NoOoluth?.Climate:null;
         currentClimate=ParseClimate(saved??flag?.Split('=',2)[1]??ClimateKey(NoOoluthWeather.Preview(args)));
+        RestoreBasinNight(currentClimate==NoOoluthWeather.Climate.Darkness?NativeProfile.Resume?.NoOoluth?.BasinNightMask??0:0);
+        if(NativeProfile.Resume?.NoOoluth is {PendingClimate:{} desired,HeldSectors:{} held})
+        {pendingClimate=ParseClimate(desired);heldClimateSectors=held;pendingClimateTerrain=regionalRegistry.Load(desired);}
     }
-    NoOoluthTerrain LoadClimateTerrain(NoOoluthWeather.Climate c)=>regionalRegistry.Load(ClimateKey(c));
+    NoOoluthTerrain LoadClimateTerrain(NoOoluthWeather.Climate c)=>regionalRegistry.Load(ClimateKey(c),c==NoOoluthWeather.Climate.Darkness&&currentClimate==c?basinMask:0);
+    NoOoluthTerrain LoadInitialClimateTerrain()=>pendingClimate is {} desired?
+        regionalRegistry.Load(ClimateKey(desired),basinMask,heldClimateSectors.ToDictionary(id=>id,_=>ClimateKey(currentClimate))):LoadClimateTerrain(currentClimate);
     static void CheckClimate(bool condition,string message){if(!condition)throw new InvalidOperationException(message);}
     void DrawClimateDebugHud()
     {
         var rect=new Rect2((hud.Size.X-620)/2,hud.Size.Y-82,620,66);
         NativeUi.DrawPanel(hud,rect);
-        hud.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(18,25),RegionalStateName(currentClimate),HorizontalAlignment.Center,584,19,NativeUi.Gold);
+        hud.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(18,25),pendingClimate is {} requested?RegionalStateName(requested)+" · repli local":RegionalStateName(currentClimate),HorizontalAlignment.Center,584,19,NativeUi.Gold);
         hud.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(18,49),climateHint,HorizontalAlignment.Center,584,15,new Color(.89f,.86f,.77f));
+    }
+    void AdvanceAstronomy(float dt)
+    {
+        if(!connected||climateDebug||NativePrologueSave.SuppressWrites||!NativeProfile.NoOoluth.OpeningComplete||!CanExplore||pendingClimate!=null||regionalPreparing!=null)return;
+        bool crossed=astronomy.Advance(dt);
+        NativeProfile.NoOoluth.RememberAstronomy(astronomy.Hour,astronomy.Seconds);
+        if(astronomy.Seconds>NoOoluthAstronomy.SecondsPerHour-10&&astronomy.Next!=astronomy.Current)scenery.Ecology.Announce(astronomy.Next);
+        if(astronomy.Current!=currentClimate)QueueRegionalClimate(astronomy.Current);
+        if(crossed)Checkpoint();
     }
     void CycleClimateDebug()
     {
@@ -62,36 +78,63 @@ public partial class NoOoluth
         };
         QueueRegionalClimate(next);
     }
+    // The global request changes the geography and render state immediately
+    // except the sector(s) supporting the occupied foot. Never strand or move
+    // the actor; hold exactly the local old appuis while the player retreats.
     bool ApplyClimate(NoOoluthWeather.Climate next)
     {
-        if(next==currentClimate)return true;
+        if(next==currentClimate)return pendingClimate==null;
         var target=pendingClimate==next&&pendingClimateTerrain is {} prepared?prepared:LoadClimateTerrain(next);
-        if(!target.Can(Foot,Height))
+        if(!CanCommitBasinClimate(target))
         {
+            if(pendingClimate==next&&heldClimateSectors.Length>0)return false;
+            heldClimateSectors=regionalRegistry.Traversals.OccupiedHold(terrain,Foot,Height,terrain.NavigableSectors.Where(s=>s.Bounds.Grow(2).HasPoint(Foot)&&s.Can(Foot,Height))
+                .Select(s=>s.Id).Append(terrain.Region(Foot).Id));
+            var held=heldClimateSectors.ToDictionary(id=>id,_=>ClimateKey(currentClimate));
+            var mixed=regionalRegistry.Load(ClimateKey(next),basinMask,held);
+            if(!mixed.Can(Foot,Height))throw new InvalidOperationException("Transition sans appui local.");
             pendingClimate=next;pendingClimateTerrain=target;
-            climateHint="Changement imminent : rejoignez un sol stable";
-            hud.QueueRedraw();return false;
+            NativeProfile.NoOoluth.DeferClimate(ClimateKey(next),heldClimateSectors);
+            RebuildClimateScenery(mixed,currentClimate);
+            PrepareBasinRetreat(target);climateHint="Climat changé autour de vous · rejoignez un sol stable";
+            hud.QueueRedraw();Checkpoint();
+            GD.Print($"NOOOLUTH_LOCAL_CLIMATE_HOLD_OK {ClimateKey(currentClimate)} → {ClimateKey(next)} held={string.Join(",",heldClimateSectors)} foot={Foot}");
+            return false;
         }
-        // Keep exactly the same world foot, camera, UI, actor and fog. Only
-        // the painted terrain, legal surfaces, and route access change.
-        StopMovement();
-        hero.GetParent().RemoveChild(hero);
-        foreach(var group in scenery.Groups){group.GetParent().RemoveChild(group);group.QueueFree();}
-        terrain=target;currentClimate=next;pendingClimate=null;pendingClimateTerrain=null;
-        var previous=scenery;
-        scenery=new NoOoluthScenery(world,terrain,reduced,currentClimate,regionalWarmTextures);
-        previous.TransferRequests(scenery);
-        scenery.AddActor(hero);
-        regionalWarmTextures.Clear();
-        NativeProfile.NoOoluth.SetClimate(ClimateKey(next));
-        RefreshClimateMap();
-        Layout(0,0);hud.QueueRedraw();Checkpoint();
+        // The global target is already applied outside the held sectors.
+        // On safe footing release the local hold and preserve position/fog.
+        RestoreBasinNight(0);
+        currentClimate=next;pendingClimate=null;pendingClimateTerrain=null;heldClimateSectors=[];
+        NativeProfile.NoOoluth.SetClimate(ClimateKey(next));scenery.Ecology.FinishAnnouncement();
+        RebuildClimateScenery(target,next);
+        Checkpoint();
         GD.Print($"NOOOLUTH_CLIMATE_STATE_OK {ClimateKey(next)} foot={Foot} {Height}");
         return true;
     }
+    void RebuildClimateScenery(NoOoluthTerrain target,NoOoluthWeather.Climate local)
+    {
+        StopMovement();CancelBasinClick();
+        hero.GetParent().RemoveChild(hero);
+        foreach(var group in scenery.Groups){group.GetParent().RemoveChild(group);group.QueueFree();}
+        terrain=target;
+        var previous=scenery;
+        scenery=new NoOoluthScenery(world,terrain,reduced,local,regionalWarmTextures,previous.Ecology);
+        previous.TransferRequests(scenery);scenery.AddActor(hero);regionalWarmTextures.Clear();
+        RefreshClimateMap();Layout(0,0);hud.QueueRedraw();
+    }
+    void CancelClimateHold()
+    {
+        if(pendingClimate==null)return;
+        var original=LoadClimateTerrain(currentClimate);
+        if(!original.Can(Foot,Height)){climateHint="Rejoignez un appui compatible avant annulation";return;}
+        pendingClimate=null;pendingClimateTerrain=null;heldClimateSectors=[];basinRetreat=[];
+        NativeProfile.NoOoluth.SetClimate(ClimateKey(currentClimate));
+        if(currentClimate==NoOoluthWeather.Climate.Darkness)NativeProfile.NoOoluth.RememberBasinNight(basinMask);
+        scenery.Ecology.FinishAnnouncement();RebuildClimateScenery(original,currentClimate);climateHint="Changement annulé";Checkpoint();
+    }
     void ApplyPendingClimate()
     {
-        if(CanExplore&&path.Count==0&&pendingClimate is {} next&&pendingClimateTerrain is {} target&&target.Can(Foot,Height))
+        if(CanExplore&&path.Count==0&&pendingClimate is {} next&&pendingClimateTerrain is {} target&&CanCommitBasinClimate(target))
         {
             ApplyClimate(next);
             climateHint="Climat modifié après retour sur sol stable";hud.QueueRedraw();
@@ -115,12 +158,14 @@ public partial class NoOoluth
         cartography.SetRoutes(terrain.Routes.Where(r=>r.State!=NoOoluthCartography.Access.Closed||knownClimateRoutes.Contains(r.Id))
             .Select(r=>new NoOoluthCartography.Route(r.Id,r.Points,r.State)).ToArray());
         var markers=climateDiscoveries.Select(k=>regionalRegistry.Discoveries[k]).Select(d=>
-            new NoOoluthCartography.EventMarker(d.Id,d.Name,d.World,true,d.RegionId,d.Climate==ClimateKey(currentClimate)?NoOoluthCartography.Access.Temporary:NoOoluthCartography.Access.Closed)).ToList();
+            new NoOoluthCartography.EventMarker(d.Id,d.Name,d.World,true,d.RegionId,terrain.PlayableSectors.Any(s=>s.Id==d.SectorId&&s.ClimateKey==d.Climate&&s.Discoveries.Any(ob=>ob.Id==d.Id))?NoOoluthCartography.Access.Temporary:NoOoluthCartography.Access.Closed)).ToList();
         if(NativeProfile.NoOoluth.HizumiMissing)
         {
             var anchor=terrain.PlayableSectors.Single(s=>s.Id=="canopy").Origin+new Vector2(2245,790);
             markers.Add(new("story-hizumi-missing","Disparition d’Hizumi",anchor,true,"canopy"));
         }
+        foreach(var shelter in NoOoluthShelters.All)
+        {var at=NoOoluthShelters.At(shelter,terrain);if(cartography.IsObserved(at))markers.Add(new(shelter.Id,"Abri · "+shelter.Name,at,true,terrain.Region(at).RegionId));}
         cartography.SetEvents(markers);
         NativeProfile.NoOoluth.RememberClimateFacts(climateDiscoveries,knownClimateRoutes);
     }
@@ -128,7 +173,8 @@ public partial class NoOoluth
     {
             foreach(var sector in terrain.PlayableSectors.Where(s=>s.Bounds.Grow(140).HasPoint(Foot)))
                 foreach(var d in sector.Discoveries)
-                    if(d.Climate==ClimateKey(currentClimate)&&d.Height==Height&&Foot.DistanceTo(d.At)<d.Radius&&climateDiscoveries.Add(d.Id))
+                    if(sector.Id!=BasinId)
+                    if(d.Climate==sector.ClimateKey&&d.Height==Height&&Foot.DistanceTo(d.At)<d.Radius&&climateDiscoveries.Add(d.Id))
                     {
                         climateHint="Découverte · "+d.Name;RefreshClimateMap();hud.QueueRedraw();Checkpoint();
                         GD.Print("NOOOLUTH_REGIONAL_DISCOVERY_OK "+d.Id+" "+Foot);

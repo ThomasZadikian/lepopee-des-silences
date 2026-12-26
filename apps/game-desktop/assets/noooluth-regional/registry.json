@@ -75,7 +75,8 @@
     },
     "roots-3": {
       "calm": "res://assets/noooluth-regional/roots-3-calm.json",
-      "transition": "res://assets/noooluth-regional/roots-3-transition.json"
+      "transition": "res://assets/noooluth-regional/roots-3-transition.json",
+      "dark": "res://assets/noooluth-regional/roots-3-dark.json"
     },
     "massif": {
       "calm": "res://assets/noooluth-regional/massif-calm.json",
@@ -89,7 +90,56 @@
     },
     "massif-3": {
       "calm": "res://assets/noooluth-regional/massif-3-calm.json",
-      "dark": "res://assets/noooluth-regional/massif-3-dark.json"
+      "dark": "res://assets/noooluth-regional/massif-3-dark.json",
+      "storm": "res://assets/noooluth-regional/massif-3-storm.json"
+    },
+    "basin": {
+      "calm": "res://assets/noooluth-regional/basin-calm.json",
+      "frost": "res://assets/noooluth-regional/basin-frost.json",
+      "dry": "res://assets/noooluth-regional/basin-dry.json",
+      "storm": "res://assets/noooluth-regional/basin-storm.json",
+      "dark": "res://assets/noooluth-regional/basin-dark.json",
+      "transition": "res://assets/noooluth-regional/basin-transition.json"
+    },
+    "ammonites": {
+      "calm": "res://assets/noooluth-regional/ammonites-calm.json",
+      "frost": "res://assets/noooluth-regional/ammonites-frost.json",
+      "dry": "res://assets/noooluth-regional/ammonites-dry.json",
+      "storm": "res://assets/noooluth-regional/ammonites-storm.json",
+      "dark": "res://assets/noooluth-regional/ammonites-dark.json",
+      "transition": "res://assets/noooluth-regional/ammonites-transition.json"
+    },
+    "living-vault": {
+      "calm": "res://assets/noooluth-regional/living-vault-calm.json",
+      "frost": "res://assets/noooluth-regional/living-vault-frost.json",
+      "dry": "res://assets/noooluth-regional/living-vault-dry.json",
+      "storm": "res://assets/noooluth-regional/living-vault-storm.json",
+      "dark": "res://assets/noooluth-regional/living-vault-dark.json",
+      "transition": "res://assets/noooluth-regional/living-vault-transition.json"
+    },
+    "t3": {
+      "calm": "res://assets/noooluth-regional/t3-calm.json",
+      "dry": "res://assets/noooluth-regional/t3-dry.json"
+    },
+    "t4": {
+      "calm": "res://assets/noooluth-regional/t4-calm.json",
+      "transition": "res://assets/noooluth-regional/t4-transition.json"
+    },
+    "t8": {
+      "calm": "res://assets/noooluth-regional/t8-calm.json"
+    },
+    "t9": {
+      "calm": "res://assets/noooluth-regional/t9-calm.json",
+      "dark": "res://assets/noooluth-regional/t9-dark.json"
+    },
+    "vault-link": {
+      "calm": "res://assets/noooluth-regional/vault-link-calm.json",
+      "dark": "res://assets/noooluth-regional/vault-link-dark.json"
     }
+  },
+  "basinNightVariants": {
+    "1": "res://assets/noooluth-regional/basin-dark-1.json",
+    "2": "res://assets/noooluth-regional/basin-dark-2.json",
+    "3": "res://assets/noooluth-regional/basin-dark-3.json"
   }
 }

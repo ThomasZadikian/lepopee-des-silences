@@ -50,3 +50,9 @@ L'objectif devient **Trouver un abri**. Le tutoriel présente uniquement carte e
 - [Référentiel du territoire](noooluth.md), [règles climatiques et canon astronomique](noooluth-exploration-climatique-lab.md), [trame narrative](noooluth-intentions-narratives.md).
 - `apps/game-desktop/assets/noooluth/world.json`, `assets/noooluth-regional/registry.json` et ses manifestes ; `NoOoluthRegionalClimate.cs`, `NoOoluthClimate.cs`, `NoOoluthRegionalPrewarm.cs`, `NoOoluthTerrain.cs`, `NoOoluthCartography.cs`, `NoOoluthProgress.cs`, `NoOoluthOpening.cs`.
 - Preuves natives validées : `--noooluth-regional-smoke` (6 états, 42 découvertes, 34 raccords), `--noooluth-smoke` (traversée des 31 plaques et retour), `--noooluth-opening-smoke`, `--noooluth-resume-smoke`, `--faille-flow-smoke`, `--title-smoke`. Vérifier également l'exécutable Windows issu de la CI avant de le considérer validé.
+
+## Reprise après l’audit d’Astra
+
+Le bassin suspendu (« Nuit des frondes ») a désormais une intégration native dédiée, documentée dans [la référence No’Ooluth](noooluth.md#bassin-suspendu--extension-de-la-forêt). Cette extension n’adopte pas le prototype autonome comme nouveau moteur : les peintures et animations sont réemployées ; les six variantes, les quatre masques nocturnes, la sélection d’appuis, la carte, le Carnet et les archives restent sous le contrôle de l’exploration existante. Les chiffres ci-dessus décrivent l'état remis à Astra avant son audit.
+
+Le plan directeur [Les douze traversées](noooluth-douze-traversees.md) est validé par Thomas comme référence de conception. Les 34 fiches, trois expéditions, 38 liaisons permanentes et douze liaisons exclusives sont conservées dans `noooluth-design/` en complément de cette fiche de reprise historique.

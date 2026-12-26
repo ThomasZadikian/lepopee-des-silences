@@ -155,6 +155,10 @@ internal sealed partial class NoOoluthCartography : Node
         if(changed||newCell)QueueMaps();
     }
 
+    // Used only by the isolated developer gallery, never campaign progression.
+    internal void RevealAllForPreview()
+    {Array.Fill(revealed,true);discovered.UnionWith(regions.Select(r=>r.Id));mask!.Update(MakeMaskImage());maskRevision++;QueueMaps();}
+
     static int Cell(Vector2 uv)
         =>Math.Clamp((int)(uv.Y*Rows),0,Rows-1)*Columns+
           Math.Clamp((int)(uv.X*Columns),0,Columns-1);
@@ -423,7 +427,7 @@ internal sealed partial class NoOoluthCartography : Node
             if(!compact)
             {
                 var used=new HashSet<string>(StringComparer.Ordinal);
-                foreach(var region in owner.regions.Where(r=>r.ShowLabel&&owner.discovered.Contains(r.Id)))
+                foreach(var region in owner.regions.Where(r=>r.ShowLabel&&(owner.discovered.Contains(r.Id)||r.Id=="basin"&&owner.IsObserved(r.World))))
                 {
                     if(!used.Add(region.Id))continue;
                     var uv=owner.Project(region.World);

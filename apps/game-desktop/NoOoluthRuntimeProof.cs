@@ -39,8 +39,8 @@ internal static class NoOoluthRuntimeProof
         Require(scene.RenderLayers.Count==16,"Seize groupes picturaux requis.");
         var ids=terrain.Regions.Select(s=>s.RegionId).Order().ToArray();
         Require(ids.SequenceEqual(new[]{"canopy","city","crags","marsh","massif","red","roots"}),"Régions métier manquantes : "+string.Join(",",ids));
-        Require(terrain.PlayableSectors.Length==31&&terrain.Sectors.Count(s=>s.Decorative)==18,"Le territoire étendu doit contenir 30 lieux, une extension technique de la capitale et 18 reliefs non jouables.");
-        Require(terrain.Connections.Length==34,"Les 34 raccords naturels sont requis.");
+        Require(terrain.PlayableSectors.Length==34&&terrain.Sectors.Count(s=>s.Decorative)==15,"Le territoire étendu doit contenir 33 lieux, une extension technique de la capitale et 15 reliefs non jouables.");
+        Require(terrain.Connections.Length==38,"Les 38 raccords naturels sont requis.");
         foreach(var sector in terrain.Sectors)
         {
             Require(ResourceLoader.Exists(sector.Plate),"Peinture absente : "+sector.Id);
@@ -93,13 +93,13 @@ internal static class NoOoluthRuntimeProof
             }
         }
         Walk(terrain.Region(terrain.Arrival).Id);
-        Require(visited.Count==31,"Tous les lieux n’ont pas été traversés : "+string.Join(",",byId.Keys.Except(visited)));
+        Require(visited.Count==34,"Tous les lieux n’ont pas été traversés : "+string.Join(",",byId.Keys.Except(visited)));
         Require(ids.All(seen.Contains),"Les sept biomes n’ont pas tous été traversés : "+string.Join(",",seen));
         Require(scene.Discovered.Count>=7,"La traversée n’a pas révélé tous les biomes.");
         scene.TestWalk(terrain.Arrival);Observe();
         Require(scene.Foot.DistanceTo(terrain.Arrival)<6,"Retour à l’arrivée impossible.");
         bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
         Require(observed.Count>= (reduced?14:16),"Les groupes picturaux réellement peuplés : "+string.Join(",",observed));
-        GD.Print($"NOOOLUTH_CONTINUOUS_WORLD_OK : 30 lieux / {terrain.PlayableSectors.Length} plaques jouables, {terrain.Connections.Length} raccords, {seen.Count} biomes, {observed.Count} groupes actifs, retour à l’arrivée.");
+        GD.Print($"NOOOLUTH_CONTINUOUS_WORLD_OK : 33 lieux / {terrain.PlayableSectors.Length} plaques jouables, {terrain.Connections.Length} raccords, {seen.Count} biomes, {observed.Count} groupes actifs, retour à l’arrivée.");
     }
 }

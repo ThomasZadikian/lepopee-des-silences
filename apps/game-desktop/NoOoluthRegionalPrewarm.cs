@@ -26,11 +26,11 @@ public partial class NoOoluth
             hud.QueueRedraw();return;
         }
         regionalWarmTextures.Clear();regionalRequests.Clear();
-        regionalPreparing=next;regionalPreparedTerrain=LoadClimateTerrain(next);
+        regionalPreparing=next;regionalPreparedTerrain=LoadClimateTerrain(next);scenery.Ecology.Announce(next);
         Vector2 span=GetViewportRect().Size/Mathf.Max(.55f,zoom);
         Rect2 nearby=new Rect2(Foot-span*.5f,span).Grow(650);
         var needed=regionalPreparedTerrain.Sectors.Where(s=>s.Bounds.Intersects(nearby))
-            .SelectMany(s=>s.Props.Select(p=>p.Texture).Append(s.Plate)).Distinct().ToArray();
+            .SelectMany(NoOoluthScenery.Paths).Distinct().ToArray();
         foreach(string key in needed)
         {
             // Own a reference even when the scenery is loading the same path.

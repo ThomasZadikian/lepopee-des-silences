@@ -1,0 +1,948 @@
+{
+  "id": "basin",
+  "name": "Bassin suspendu",
+  "plate": "res://assets/noooluth-bassin/storm.webp",
+  "walkable": [
+    [
+      [
+        23.22,
+        1253.03
+      ],
+      [
+        63.64,
+        1251.97
+      ],
+      [
+        184.21,
+        1225.19
+      ],
+      [
+        184.21,
+        1221.53
+      ],
+      [
+        336.6,
+        1191.71
+      ],
+      [
+        522.49,
+        1118.07
+      ],
+      [
+        673.21,
+        1114.72
+      ],
+      [
+        527.51,
+        987.51
+      ],
+      [
+        381.82,
+        897.13
+      ],
+      [
+        303.11,
+        806.75
+      ],
+      [
+        247.85,
+        674.52
+      ],
+      [
+        277.99,
+        577.44
+      ],
+      [
+        398.56,
+        460.28
+      ],
+      [
+        594.5,
+        319.69
+      ],
+      [
+        855.74,
+        247.72
+      ],
+      [
+        1200.72,
+        217.59
+      ],
+      [
+        1585.89,
+        164.03
+      ],
+      [
+        1748.33,
+        167.38
+      ],
+      [
+        1867.22,
+        199.18
+      ],
+      [
+        2046.41,
+        179.09
+      ],
+      [
+        2002.87,
+        147.29
+      ],
+      [
+        1875.6,
+        132.23
+      ],
+      [
+        1763.4,
+        95.38
+      ],
+      [
+        1763.4,
+        0.0
+      ],
+      [
+        1676.32,
+        0.0
+      ],
+      [
+        1676.32,
+        83.54
+      ],
+      [
+        1669.62,
+        85.36
+      ],
+      [
+        1572.49,
+        102.1
+      ],
+      [
+        1207.42,
+        137.25
+      ],
+      [
+        854.07,
+        172.4
+      ],
+      [
+        495.69,
+        264.45
+      ],
+      [
+        395.22,
+        343.12
+      ],
+      [
+        257.89,
+        463.63
+      ],
+      [
+        164.11,
+        577.44
+      ],
+      [
+        133.97,
+        694.61
+      ],
+      [
+        184.21,
+        820.14
+      ],
+      [
+        284.69,
+        928.93
+      ],
+      [
+        398.56,
+        990.86
+      ],
+      [
+        475.6,
+        1057.81
+      ],
+      [
+        284.69,
+        1133.13
+      ],
+      [
+        184.21,
+        1147.11
+      ],
+      [
+        184.21,
+        1144.85
+      ],
+      [
+        63.64,
+        1163.26
+      ],
+      [
+        0.0,
+        1169.95
+      ],
+      [
+        0.0,
+        1253.64
+      ],
+      [
+        20.1,
+        1253.11
+      ],
+      [
+        20.1,
+        1253.64
+      ]
+    ]
+  ],
+  "obstacles": [],
+  "water": [
+    [
+      [
+        643.06,
+        721.39
+      ],
+      [
+        673.21,
+        753.19
+      ],
+      [
+        643.06,
+        798.38
+      ],
+      [
+        651.44,
+        848.59
+      ],
+      [
+        783.73,
+        928.93
+      ],
+      [
+        808.85,
+        959.06
+      ],
+      [
+        909.33,
+        1042.75
+      ],
+      [
+        1147.13,
+        1123.09
+      ],
+      [
+        1363.16,
+        1198.41
+      ],
+      [
+        1562.44,
+        1223.51
+      ],
+      [
+        1929.19,
+        1114.72
+      ],
+      [
+        2212.2,
+        1091.29
+      ],
+      [
+        2252.39,
+        1029.36
+      ],
+      [
+        2478.47,
+        933.95
+      ],
+      [
+        2592.34,
+        801.73
+      ],
+      [
+        2491.87,
+        694.61
+      ],
+      [
+        2523.68,
+        649.42
+      ],
+      [
+        2505.26,
+        602.55
+      ],
+      [
+        2401.44,
+        532.25
+      ],
+      [
+        2210.53,
+        478.69
+      ],
+      [
+        2190.43,
+        433.5
+      ],
+      [
+        2061.48,
+        411.74
+      ],
+      [
+        1945.93,
+        428.48
+      ],
+      [
+        1641.15,
+        411.74
+      ],
+      [
+        1433.49,
+        425.13
+      ],
+      [
+        1264.35,
+        461.96
+      ],
+      [
+        967.94,
+        478.69
+      ],
+      [
+        907.66,
+        503.8
+      ],
+      [
+        924.4,
+        532.25
+      ],
+      [
+        860.77,
+        577.44
+      ],
+      [
+        706.7,
+        641.05
+      ]
+    ]
+  ],
+  "props": [
+    {
+      "layer": 1,
+      "texture": "res://assets/noooluth/props/forest-hanging.webp",
+      "foot": [
+        686.6,
+        162.63
+      ],
+      "size": [
+        242.82,
+        227.84
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 1,
+      "texture": "res://assets/noooluth/props/forest-fern-dark.webp",
+      "foot": [
+        1539.0,
+        93.16
+      ],
+      "size": [
+        246.17,
+        213.64
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 1,
+      "texture": "res://assets/noooluth/props/forest-fern.webp",
+      "foot": [
+        2110.05,
+        136.08
+      ],
+      "size": [
+        224.4,
+        203.68
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 5,
+      "texture": "res://assets/noooluth/props/forest-flowers.webp",
+      "foot": [
+        705.02,
+        550.93
+      ],
+      "size": [
+        113.88,
+        60.18
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 5,
+      "texture": "res://assets/noooluth/props/forest-pebbles.webp",
+      "foot": [
+        1194.02,
+        384.78
+      ],
+      "size": [
+        107.18,
+        52.76
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 5,
+      "texture": "res://assets/noooluth/props/forest-flowers.webp",
+      "foot": [
+        1157.18,
+        1199.44
+      ],
+      "size": [
+        85.41,
+        45.14
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 5,
+      "texture": "res://assets/noooluth/props/forest-flowers.webp",
+      "foot": [
+        2242.34,
+        373.14
+      ],
+      "size": [
+        102.15,
+        53.99
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 6,
+      "texture": "res://assets/noooluth/props/forest-horsetail.webp",
+      "foot": [
+        2429.9,
+        542.27
+      ],
+      "size": [
+        142.34,
+        166.9
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 6,
+      "texture": "res://assets/noooluth/props/forest-cycad.webp",
+      "foot": [
+        1155.5,
+        403.92
+      ],
+      "size": [
+        179.19,
+        148.53
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 6,
+      "texture": "res://assets/noooluth/props/forest-fern.webp",
+      "foot": [
+        448.8,
+        676.76
+      ],
+      "size": [
+        164.11,
+        148.96
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 7,
+      "texture": "res://assets/noooluth/props/forest-root-rock.webp",
+      "foot": [
+        805.5,
+        462.96
+      ],
+      "size": [
+        165.79,
+        128.25
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 7,
+      "texture": "res://assets/noooluth/props/forest-pebbles.webp",
+      "foot": [
+        1905.74,
+        1246.48
+      ],
+      "size": [
+        211.0,
+        103.87
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 7,
+      "texture": "res://assets/noooluth/props/forest-pebbles.webp",
+      "foot": [
+        1036.6,
+        1158.89
+      ],
+      "size": [
+        135.65,
+        66.78
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 7,
+      "texture": "res://assets/noooluth/props/forest-root-rock.webp",
+      "foot": [
+        2078.23,
+        297.64
+      ],
+      "size": [
+        174.16,
+        134.73
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 7,
+      "texture": "res://assets/noooluth/props/forest-root-rock.webp",
+      "foot": [
+        522.49,
+        949.4
+      ],
+      "size": [
+        152.39,
+        117.88
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 7,
+      "texture": "res://assets/noooluth/props/forest-root-rock.webp",
+      "foot": [
+        2619.14,
+        497.51
+      ],
+      "size": [
+        261.24,
+        202.09
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "texture": "res://assets/noooluth/props/forest-fern.webp",
+      "foot": [
+        361.72,
+        737.51
+      ],
+      "size": [
+        142.34,
+        129.2
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "texture": "res://assets/noooluth/props/forest-flowers.webp",
+      "foot": [
+        1250.96,
+        427.84
+      ],
+      "size": [
+        85.41,
+        45.14
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "texture": "res://assets/noooluth/props/forest-fern-dark.webp",
+      "foot": [
+        2053.11,
+        1264.84
+      ],
+      "size": [
+        150.72,
+        130.8
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 10,
+      "texture": "res://assets/noooluth/props/forest-fern-tree.webp",
+      "foot": [
+        880.86,
+        418.09
+      ],
+      "size": [
+        298.09,
+        301.12
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 10,
+      "texture": "res://assets/noooluth/props/forest-tree.webp",
+      "foot": [
+        97.13,
+        1015.86
+      ],
+      "size": [
+        385.17,
+        388.84
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 10,
+      "texture": "res://assets/noooluth/props/forest-fern-tree.webp",
+      "foot": [
+        2612.44,
+        1117.27
+      ],
+      "size": [
+        373.44,
+        377.25
+      ],
+      "blockingRadius": 0,
+      "breeze": false,
+      "height": "ground"
+    },
+    {
+      "layer": 12,
+      "texture": "res://assets/noooluth/props/forest-cycad.webp",
+      "foot": [
+        2654.31,
+        1244.43
+      ],
+      "size": [
+        353.35,
+        292.9
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 12,
+      "texture": "res://assets/noooluth/props/forest-fern-dark.webp",
+      "foot": [
+        262.92,
+        1460.34
+      ],
+      "size": [
+        433.73,
+        376.42
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 12,
+      "texture": "res://assets/noooluth/props/forest-fern-tree.webp",
+      "foot": [
+        1465.31,
+        1617.62
+      ],
+      "size": [
+        371.77,
+        375.55
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 13,
+      "texture": "res://assets/noooluth/props/forest-hanging.webp",
+      "foot": [
+        82.06,
+        363.93
+      ],
+      "size": [
+        458.85,
+        430.53
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 13,
+      "texture": "res://assets/noooluth/props/forest-hanging.webp",
+      "foot": [
+        2773.21,
+        339.01
+      ],
+      "size": [
+        462.2,
+        433.67
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 13,
+      "texture": "res://assets/noooluth/props/forest-fern-dark.webp",
+      "foot": [
+        721.77,
+        1703.84
+      ],
+      "size": [
+        577.75,
+        501.41
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 13,
+      "texture": "res://assets/noooluth/props/forest-fern-dark.webp",
+      "foot": [
+        2269.14,
+        1694.3
+      ],
+      "size": [
+        619.62,
+        537.74
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 13,
+      "texture": "res://assets/noooluth/props/forest-fern.webp",
+      "foot": [
+        2803.35,
+        1646.76
+      ],
+      "size": [
+        549.28,
+        498.55
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 13,
+      "texture": "res://assets/noooluth/props/forest-fern.webp",
+      "foot": [
+        28.47,
+        1656.98
+      ],
+      "size": [
+        552.63,
+        501.59
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "texture": "res://assets/noooluth/props/forest-fungi.webp",
+      "foot": [
+        1781.82,
+        339.74
+      ],
+      "size": [
+        120.57,
+        83.21
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "texture": "res://assets/noooluth/props/forest-fungi.webp",
+      "foot": [
+        2530.38,
+        680.22
+      ],
+      "size": [
+        97.13,
+        67.03
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    },
+    {
+      "layer": 9,
+      "texture": "res://assets/noooluth/props/forest-fungi.webp",
+      "foot": [
+        755.26,
+        609.99
+      ],
+      "size": [
+        98.8,
+        68.19
+      ],
+      "blockingRadius": 0,
+      "breeze": true,
+      "height": "ground"
+    }
+  ],
+  "cuts": [],
+  "routes": [
+    {
+      "id": "rim",
+      "state": "Open",
+      "points": [
+        [
+          60.29,
+          1205.1
+        ],
+        [
+          368.42,
+          1111.37
+        ],
+        [
+          482.3,
+          1064.51
+        ],
+        [
+          442.11,
+          970.78
+        ],
+        [
+          254.55,
+          763.23
+        ],
+        [
+          241.15,
+          662.81
+        ],
+        [
+          274.64,
+          569.08
+        ],
+        [
+          442.11,
+          415.09
+        ],
+        [
+          602.87,
+          307.97
+        ],
+        [
+          890.91,
+          234.33
+        ],
+        [
+          1560.77,
+          160.68
+        ],
+        [
+          1721.53,
+          92.06
+        ]
+      ]
+    },
+    {
+      "id": "storm-observation",
+      "state": "Temporary",
+      "points": [
+        [
+          60.29,
+          1205.1
+        ],
+        [
+          368.42,
+          1111.37
+        ],
+        [
+          482.3,
+          1064.51
+        ],
+        [
+          442.11,
+          970.78
+        ],
+        [
+          254.55,
+          763.23
+        ],
+        [
+          241.15,
+          662.81
+        ],
+        [
+          274.64,
+          569.08
+        ],
+        [
+          507.42,
+          318.01
+        ]
+      ]
+    }
+  ],
+  "discoveries": [
+    {
+      "id": "basin-storm-observation",
+      "name": "Les racines hautes",
+      "note": "La crue emporte la rive. Les racines entrelacées retiennent la corniche.",
+      "at": [
+        507.42,
+        318.01
+      ],
+      "height": "ground",
+      "climate": "storm",
+      "kind": "observation",
+      "radius": 65
+    }
+  ]
+}
