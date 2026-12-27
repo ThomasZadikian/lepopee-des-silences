@@ -26,7 +26,7 @@ public partial class NoOoluth
     string[] townPages=[];
     int townLine,townPage;
     bool TownTalking=>townDialog?.Visible==true;
-    bool TownActive=>NativeProfile.NoOoluth.MinaDreamWakeFinished&&!CityActive&&!HotelActive&&!WakeActive&&!DreamActive&&regionId=="city";
+    bool TownActive=>NativeProfile.NoOoluth.MinaDreamWakeFinished&&!CityActive&&!HotelActive&&!LabActive&&!WakeActive&&!DreamActive&&regionId=="city";
     const float TownReach=94;
     void ClearTownActors()
     {
@@ -62,7 +62,7 @@ public partial class NoOoluth
         if(townShopSprites.Count==0)MountTownShops();
         if(!TownActive){if(townActors.Count>0)ClearTownActors();return;}
         if(townActors.Count!=0)return;
-        foreach(var spec in NoOoluthTownConversations.All)
+        foreach(var spec in NoOoluthTownConversations.All.Where(s=>s.Key!="moteno"))
         {
             var gate=NoOoluthCityGates.All.FirstOrDefault(g=>g.Resident==spec.Key);
             var p=TownStand(spec,gate);
@@ -103,7 +103,7 @@ public partial class NoOoluth
         var target=townActors.Where(a=>new Rect2(a.Pose.Foot-new Vector2(Cell*.48f,Cell*.86f),new(Cell*.96f,Cell*.98f)).HasPoint(at))
             .OrderBy(a=>a.Pose.Foot.DistanceSquaredTo(at)).FirstOrDefault();
         if(target==null&&NoOoluthTownShops.All.FirstOrDefault(s=>s.Hit.HasPoint(at)) is {} stall)target=townActors.FirstOrDefault(a=>a.Spec.Key==stall.Key);
-        if(target==null&&NoOoluthLabLocation.Hit(at)){Go(NoOoluthLabLocation.DoorFoot);return true;}
+        if(target==null&&NoOoluthLabLocation.Hit(at)){ApproachLab();return true;}
         if(target==null&&terrain.CityExitGuardsEnabled&&(!NoOoluthCityGates.InCity(at)||NoOoluthCityGates.Blocks(at)))
         {
             var g=NoOoluthCityGates.All.OrderBy(g=>g.Foot.DistanceSquaredTo(at)).First();
@@ -206,7 +206,7 @@ public partial class NoOoluth
             NativeProfile.NoOoluth.FinishOpening();NativeProfile.NoOoluth.RememberCityArrival(2);
             NativeProfile.NoOoluth.RememberHotelNight(true);NativeProfile.NoOoluth.RememberMinaDreamDuel();NativeProfile.NoOoluth.RememberMinaDreamWake();SyncStoryBarriers(terrain);
             pose=CityStand(NoOoluthHotelLayout.CityDoor+new Vector2(0,42),terrain.Arrival);focus=Foot;UpdateProgress(false);Layout(0,0);
-            if(townActors.Count!=14||townActors.Select(a=>a.Spec.Key).Distinct().Count()!=14||townActors.Count(a=>a.Spec.Merchant)!=4)
+            if(townActors.Count!=13||townActors.Select(a=>a.Spec.Key).Distinct().Count()!=13||townActors.Count(a=>a.Spec.Merchant)!=4)
                 throw new Exception("Population de la cité incomplète.");
             foreach(var stall in NoOoluthTownShops.All)
             {
@@ -325,7 +325,7 @@ public partial class NoOoluth
             foreach(var state in Enum.GetValues<NoOoluthWeather.Climate>())
             {
                 if(state!=currentClimate&&!ApplyClimate(state))throw new Exception("Changement de climat bloqué en ville.");
-                if(!terrain.CityExitGuardsEnabled||townActors.Count!=14||townActors.Any(a=>a.Pose.Foot.DistanceTo(expected[a.Spec.Key])>1))throw new Exception("Habitants ou gardes perdus "+state);
+                if(!terrain.CityExitGuardsEnabled||townActors.Count!=13||townActors.Any(a=>a.Pose.Foot.DistanceTo(expected[a.Spec.Key])>1))throw new Exception("Habitants ou gardes perdus "+state);
                 RefreshClimateMap();VerifyMarketLoop();if(cartography.EventAccess(NoOoluthLabLocation.MarkerId)!=NoOoluthCartography.Access.Open)throw new Exception("Repère laboratoire perdu avec la météo.");foreach(var gate in NoOoluthCityGates.All)if(cartography.RouteAccess(gate.Route)!=NoOoluthCartography.Access.Closed)throw new Exception("Sortie ouverte sur carte "+gate.Route);
             }
             GD.Print("NOOOLUTH_MARKET_RING_OK : quatre échoppes autour de la fontaine, deux escaliers dans les deux sens, passages et repères dans les six climats.");
@@ -333,12 +333,12 @@ public partial class NoOoluth
             EnterHotel(0,NoOoluthHotelLayout.Entry);if(hotel!.ResidentCount!=1)throw new Exception("Rez-de-chaussée non vidé.");
             hotel.Mount(1,NoOoluthHotelLayout.UpperStairs+new Vector2(0,42));if(hotel.ResidentCount!=1)throw new Exception("Étage non vidé.");
             var saved=NoOoluthProgress.Restore(NativeProfile.NoOoluth.Export());if(!saved.MinaDreamWakeFinished||saved.CityLabBriefed)throw new Exception("Garde à la reprise invalide.");
-            LeaveHotel();if(townActors.Count!=14)throw new Exception("Retour cité sans habitants.");
+            LeaveHotel();if(townActors.Count!=13)throw new Exception("Retour cité sans habitants.");
             NativeProfile.NoOoluth.RememberCityLabBriefing();SyncStoryBarriers(terrain);
             GrantNarrativeExplorerEquipment();
             if(inventory.ForestGearItems.Count!=30||terrain.CityExitGuardsEnabled)throw new Exception("Grant scénario ou gardes incorrects.");
             Layout(0,0);await notebook.VerifyForestEquipmentUi(async key=>{Layout(0,0);await Capture(key);});
-            GD.Print("NOOOLUTH_TOWN_OK : 14 citoyens extérieurs, deux à l’hôtel, conversations, trois gardes, six climats, carte et reprise.");
+            GD.Print("NOOOLUTH_TOWN_OK : 13 citoyens extérieurs et Moteno au laboratoire, deux à l’hôtel, conversations, trois gardes, six climats, carte et reprise.");
             GetTree().Quit();
         }
         catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}

@@ -8,9 +8,27 @@ public partial class NoOoluth
     bool HotelTalking=>hotelDialog?.Visible==true;
     bool HotelSleeping=>hotel?.Sleeping==true;
     bool hotelSleepChoice;
-    void OfferHotelSleep(){hotelSleepChoice=true;hotelDialog!.Present("Althéa","Souhaitez-vous vous reposer pour la nuit ?","",NoOoluthResidentArt.Portrait(0),true);}
+    void OfferHotelSleep(){hotelSleepChoice=true;hotelDialog!.Present("Althéa",NativeProfile.NoOoluth.MinaDreamWakeFinished?"Souhaitez-vous dormir ? Vous serez en pleine forme à la prochaine saison.":"Souhaitez-vous vous reposer pour la nuit ?","",NoOoluthResidentArt.Portrait(0),true);}
     void DeclineHotelSleep(){hotelSleepChoice=false;CloseHotelSpeech();Checkpoint();}
-    void AcceptHotelSleep(){hotelSleepChoice=false;CloseHotelSpeech();NativeProfile.NoOoluth.RememberHotelNight(false);Checkpoint();if(veil.Active)veil.Toggle();hotel!.BeginSleep(EnterMinaDreamFromSleep);}
+    void AcceptHotelSleep()
+    {
+        if(!hotelSleepChoice||hotel==null)return;
+        hotelSleepChoice=false;CloseHotelSpeech();if(veil.Active)veil.Toggle();
+        if(NativeProfile.NoOoluth.MinaDreamWakeFinished)
+        {
+            if(pendingClimate!=null||regionalPreparing!=null)return;
+            hotel.BeginSleep(CompleteRepeatHotelSleep);return;
+        }
+        NativeProfile.NoOoluth.RememberHotelNight(false);Checkpoint();hotel.BeginSleep(EnterMinaDreamFromSleep);
+    }
+    string[] RestingParty=>NativeProfile.NoOoluth.HizumiMissing?["porteur","thomas","mina"]:["porteur","thomas","mina","mane"];
+    void CompleteRepeatHotelSleep()
+    {
+        if(!HotelSleeping||!NativeProfile.NoOoluth.MinaDreamWakeFinished)return;
+        inventory.RestoreAtInn(RestingParty);AdvanceOneSeason(true);
+        hotel!.FinishRepeatSleep();Checkpoint();
+        GD.Print("NOOOLUTH_HOTEL_SEASON_REST_OK : saison suivante, PV/PM restaurés, rêve non rejoué.");
+    }
     int hotelResident=-1,hotelLine,hotelPage;bool hotelCurrencyLine;
     NoOoluthHotelConversations.Line[] hotelLines=[];
     string[] hotelPages=[];
@@ -47,7 +65,7 @@ public partial class NoOoluth
         if(!HotelTalking||hotelSleepChoice)return;
         if(++hotelPage<hotelPages.Length){PresentHotelPage();return;}
         if(++hotelLine<hotelLines.Length){BeginHotelLine();return;}
-        if(hotelCurrencyLine){NativeProfile.NoOoluth.RememberHotelCurrencyLesson();hotel!.ReturnCurrencyResident();}else {NativeProfile.NoOoluth.RememberHotelDialogue(hotelResident);if(hotelResident==7&&NativeProfile.NoOoluth.CityArrivalStep==1)NativeProfile.NoOoluth.RememberCityArrival(2);if(hotelResident==0&&!NativeProfile.NoOoluth.HotelNightAccepted){OfferHotelSleep();return;}}CloseHotelSpeech();Checkpoint();
+        if(hotelCurrencyLine){NativeProfile.NoOoluth.RememberHotelCurrencyLesson();hotel!.ReturnCurrencyResident();}else {NativeProfile.NoOoluth.RememberHotelDialogue(hotelResident);if(hotelResident==7&&NativeProfile.NoOoluth.CityArrivalStep==1)NativeProfile.NoOoluth.RememberCityArrival(2);if(hotelResident==0&&(!NativeProfile.NoOoluth.HotelNightAccepted||NativeProfile.NoOoluth.MinaDreamWakeFinished)){OfferHotelSleep();return;}}CloseHotelSpeech();Checkpoint();
     }
     void CloseHotelSpeech(){hotelSleepChoice=false;hotelDialog?.Hide();hotel?.EndConversation();hotelResident=-1;hotelCurrencyLine=false;hotelLines=[];hotelPages=[];}
     bool hotelApproach;
@@ -68,7 +86,7 @@ public partial class NoOoluth
         world.Hide();cartography.HideForCinematic(true);artsButton.Hide();
         hotelCanvas=new CanvasLayer{Name="HotelInterior",Layer=1};AddChild(hotelCanvas);
         hotel=new NoOoluthHotel((f,p)=>{int old=NativeProfile.NoOoluth.HotelFloor;NativeProfile.NoOoluth.RememberHotel(f,p);if(old>=0&&old!=f)Checkpoint();},LeaveHotel,HotelSpeak,reduced,()=>inventory,Checkpoint,HotelCurrencySpeech);hotelCanvas.AddChild(hotel);
-        hotel.Mount(floor,interior);hotel.Tick(0,currentClimate,false);hud.QueueRedraw();Checkpoint();
+        hotel.Mount(floor,interior);hotel.Tick(0,currentClimate,false,NightAmount,DawnAmount,DuskAmount);UpdateNightFilter();hud.QueueRedraw();Checkpoint();
         if(floor==0&&inventory.HotelCrystalCollected&&!NativeProfile.NoOoluth.HotelCurrencyExplained)hotel.BeginCurrencyApproach();
         else if(NativeProfile.NoOoluth.HotelDreamPending)BeginMinaDream();
         else if(NativeProfile.NoOoluth.HotelNightAccepted&&!NativeProfile.NoOoluth.MinaDreamWakeFinished)hotel.BeginSleep(EnterMinaDreamFromSleep);

@@ -16,7 +16,7 @@ internal sealed class NoOoluthProgress
         int[]? ExploredCells=null,EventState[]? Events=null,string? Climate=null,
         string[]? ClimateDiscoveries=null,string[]? KnownClimateRoutes=null,
         bool OpeningComplete=false,bool HizumiMissing=false,int BasinNightMask=0,
-        string? PendingClimate=null,string[]? HeldSectors=null,int AstralHour=0,float AstralSeconds=0,int HotelFloor=-1,float HotelX=0,float HotelY=0);
+        string? PendingClimate=null,string[]? HeldSectors=null,int AstralHour=0,float AstralSeconds=0,int HotelFloor=-1,float HotelX=0,float HotelY=0,int LabFloor=-1,float LabX=0,float LabY=0,int SeasonDay=1,float SeasonElapsed=0);
     readonly HashSet<string> discoveredRegions=new(StringComparer.Ordinal){ArrivalRegion};
     readonly HashSet<int> exploredCells=[];
     readonly List<EventState> events=[];
@@ -25,6 +25,10 @@ internal sealed class NoOoluthProgress
     internal int BasinNightMask {get;private set;}
     internal string? PendingClimate {get;private set;}
     internal string[] HeldSectors {get;private set;}=[];
+    internal int SeasonDay {get;private set;}=1;
+    internal float SeasonElapsed {get;private set;}
+    internal void RememberSeason(int day,float elapsed)
+    {if(!NoOoluthSeasonClock.Valid(day,elapsed))throw new InvalidDataException("Journée de No’Ooluth invalide.");SeasonDay=day;SeasonElapsed=elapsed;}
     internal int AstralHour {get;private set;}
     internal float AstralSeconds {get;private set;}
     internal void RememberAstronomy(int hour,float seconds)
@@ -43,6 +47,9 @@ internal sealed class NoOoluthProgress
     internal int HotelFloor {get;private set;}=-1;
     internal Godot.Vector2 HotelFoot {get;private set;}
     internal void RememberHotel(int floor,Godot.Vector2 foot){if(floor!=-1&&!NoOoluthHotelLayout.Can(floor,foot))throw new InvalidDataException("Position hôtel invalide.");HotelFloor=floor;HotelFoot=floor<0?Godot.Vector2.Zero:foot;}
+    internal int LabFloor {get;private set;}=-1;
+    internal Godot.Vector2 LabFoot {get;private set;}
+    internal void RememberLab(int floor,Godot.Vector2 foot){if(floor!=-1&&!NoOoluthLabLayout.Can(floor,foot))throw new InvalidDataException("Position laboratoire invalide.");LabFloor=floor;LabFoot=floor<0?Godot.Vector2.Zero:foot;}
     internal bool OpeningComplete {get;private set;}
     internal bool HizumiMissing {get;private set;}
     internal bool FinishOpening()
@@ -113,7 +120,7 @@ internal sealed class NoOoluthProgress
     }
     internal Snapshot Export()=>new(Version,RegionId,Layer,discoveredRegions.Order(StringComparer.Ordinal).ToArray(),
         exploredCells.Order().ToArray(),events.OrderBy(e=>e.Scope).ThenBy(e=>e.Id,StringComparer.Ordinal).ToArray(),
-        Climate,climateDiscoveries.Order(StringComparer.Ordinal).ToArray(),knownClimateRoutes.Order(StringComparer.Ordinal).ToArray(),OpeningComplete,HizumiMissing,BasinNightMask,PendingClimate,HeldSectors,AstralHour,AstralSeconds,HotelFloor,HotelFoot.X,HotelFoot.Y);
+        Climate,climateDiscoveries.Order(StringComparer.Ordinal).ToArray(),knownClimateRoutes.Order(StringComparer.Ordinal).ToArray(),OpeningComplete,HizumiMissing,BasinNightMask,PendingClimate,HeldSectors,AstralHour,AstralSeconds,HotelFloor,HotelFoot.X,HotelFoot.Y,LabFloor,LabFoot.X,LabFoot.Y,SeasonDay,SeasonElapsed);
 
     internal static bool Valid(Snapshot? snapshot)
     {
@@ -121,8 +128,9 @@ internal sealed class NoOoluthProgress
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
-        if(!NoOoluthAstronomy.Valid(snapshot.AstralHour,snapshot.AstralSeconds))return false;
+        if(!NoOoluthAstronomy.Valid(snapshot.AstralHour,snapshot.AstralSeconds)||!NoOoluthSeasonClock.Valid(snapshot.SeasonDay,snapshot.SeasonElapsed))return false;
         if(snapshot.HotelFloor!=-1&&(snapshot.Version<6||snapshot.RegionId!="city"||!NoOoluthHotelLayout.Can(snapshot.HotelFloor,new(snapshot.HotelX,snapshot.HotelY))))return false;
+        if(snapshot.LabFloor!=-1&&(snapshot.Version<6||snapshot.RegionId!="city"||snapshot.HotelFloor!=-1||!events.Any(e=>e.Id=="hotel-night"&&e.Step>=4&&e.Resolved)||!NoOoluthLabLayout.Can(snapshot.LabFloor,new(snapshot.LabX,snapshot.LabY))))return false;
         if(snapshot.PendingClimate is {} pending ? snapshot.Version<5||!Climates.Contains(pending)||pending==(snapshot.Climate??"calm")||held.Length is <1 or >8||!held.All(ValidEventId)||held.Distinct(StringComparer.Ordinal).Count()!=held.Length : held.Length!=0)return false;
         return snapshot.BasinNightMask is >=0 and <=3&&(snapshot.BasinNightMask==0||snapshot.Climate=="dark")&&(!snapshot.HizumiMissing||snapshot.OpeningComplete)&&Climates.Contains(snapshot.Climate??"calm")&&facts.Length<=256&&routes.Length<=2048&&
             facts.All(ValidEventId)&&facts.Distinct(StringComparer.Ordinal).Count()==facts.Length&&
@@ -145,9 +153,9 @@ internal sealed class NoOoluthProgress
         result.events.AddRange(snapshot.Events??[]);
         result.SetClimate(snapshot.Climate??"calm");
         result.BasinNightMask=snapshot.BasinNightMask;
-        result.RememberAstronomy(snapshot.AstralHour,snapshot.AstralSeconds);
+        result.RememberAstronomy(snapshot.AstralHour,snapshot.AstralSeconds);result.RememberSeason(snapshot.SeasonDay,snapshot.SeasonElapsed);
         if(snapshot.PendingClimate is {} pending)result.DeferClimate(pending,snapshot.HeldSectors??[]);
-        result.RememberHotel(snapshot.HotelFloor,new(snapshot.HotelX,snapshot.HotelY));
+        result.RememberHotel(snapshot.HotelFloor,new(snapshot.HotelX,snapshot.HotelY));result.RememberLab(snapshot.LabFloor,new(snapshot.LabX,snapshot.LabY));
         result.OpeningComplete=snapshot.OpeningComplete;result.HizumiMissing=snapshot.HizumiMissing;
         result.RememberClimateFacts(snapshot.ClimateDiscoveries??[],snapshot.KnownClimateRoutes??[]);
         return result;
@@ -160,7 +168,7 @@ internal sealed class NoOoluthProgress
         (a.Climate??"calm")== (b.Climate??"calm")&&
         (a.ClimateDiscoveries??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.ClimateDiscoveries??[])&&
         (a.KnownClimateRoutes??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.KnownClimateRoutes??[])&&
-        a.OpeningComplete==b.OpeningComplete&&a.HizumiMissing==b.HizumiMissing&&a.BasinNightMask==b.BasinNightMask&&a.PendingClimate==b.PendingClimate&&a.AstralHour==b.AstralHour&&a.AstralSeconds==b.AstralSeconds&&a.HotelFloor==b.HotelFloor&&a.HotelX==b.HotelX&&a.HotelY==b.HotelY&&
+        a.OpeningComplete==b.OpeningComplete&&a.HizumiMissing==b.HizumiMissing&&a.BasinNightMask==b.BasinNightMask&&a.PendingClimate==b.PendingClimate&&a.AstralHour==b.AstralHour&&a.AstralSeconds==b.AstralSeconds&&a.HotelFloor==b.HotelFloor&&a.HotelX==b.HotelX&&a.HotelY==b.HotelY&&a.LabFloor==b.LabFloor&&a.LabX==b.LabX&&a.LabY==b.LabY&&a.SeasonDay==b.SeasonDay&&a.SeasonElapsed==b.SeasonElapsed&&
         (a.HeldSectors??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.HeldSectors??[]);
     // Provisional names can be changed without changing any saved ID.
     internal static string RegionName(string id)=>id switch

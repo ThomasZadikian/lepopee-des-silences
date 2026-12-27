@@ -1,7 +1,7 @@
 using Godot;
 
 // Moteno's agreed building: the broad arch west of the circular fountain
-// in city-annex. The interior and briefing will be authored separately.
+// in city-annex. The interior is a three-floor native stage. The briefing remains a separate story event.
 internal static class NoOoluthLabLocation
 {
     internal static readonly Vector2 DoorFoot=new(8570,9608);

@@ -10,7 +10,7 @@ internal static class NoOoluthTownConversations
     static Line S(string text)=>new(Speaker.Satyr,text);
     internal static Line[] HotelMorning(int id)=>id switch
     {
-        0=>[R("Bonjour ! J’espère que vous avez bien dormi. Les autres sont déjà sortis. Vous trouverez Moteno dans la cité."),R(NoOoluthLabLocation.Direction)],
+        0=>[R("Bonjour ! J’espère que vous avez bien dormi. Les autres sont déjà sortis. Vous trouverez Moteno au laboratoire."),R(NoOoluthLabLocation.Direction)],
         6=>[R("Je vais remettre les chambres en ordre. Prenez soin de vous lorsque vous quitterez l’hôtel.")],
         _=>throw new ArgumentOutOfRangeException(nameof(id))
     };

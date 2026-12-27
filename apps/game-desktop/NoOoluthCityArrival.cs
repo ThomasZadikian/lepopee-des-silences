@@ -82,7 +82,7 @@ public partial class NoOoluth
         if(currentClimate==NoOoluthWeather.Climate.Storm)
         {
             var next=astronomy.Forecast().First(p=>p.Climate==NoOoluthWeather.Climate.Calm);
-            astronomy=new NoOoluthAstronomy(next.StartHour,0);NativeProfile.NoOoluth.RememberAstronomy(astronomy.Hour,astronomy.Seconds);
+            astronomy=new NoOoluthAstronomy(next.StartHour,0);NativeProfile.NoOoluth.RememberAstronomy(astronomy.Hour,astronomy.Seconds);BeginScriptedSeasonDay();
             if(!ApplyClimate(NoOoluthWeather.Climate.Calm))throw new InvalidOperationException("Appui de la cité incompatible avec l’accalmie.");
         }
         var origin=Foot;var toward=(ChiefStand-origin).Normalized();if(toward==Vector2.Zero)toward=Vector2.Right;
@@ -165,7 +165,7 @@ public partial class NoOoluth
         if(cityPhase==CityPhase.Storm)
         {
             var storm=astronomy.Forecast().First(p=>p.Climate==NoOoluthWeather.Climate.Storm);
-            astronomy=new NoOoluthAstronomy(storm.StartHour,0);NativeProfile.NoOoluth.RememberAstronomy(astronomy.Hour,astronomy.Seconds);
+            astronomy=new NoOoluthAstronomy(storm.StartHour,0);NativeProfile.NoOoluth.RememberAstronomy(astronomy.Hour,astronomy.Seconds);BeginScriptedSeasonDay();
             if(regionalPreparing==null&&currentClimate!=NoOoluthWeather.Climate.Storm)QueueRegionalClimate(NoOoluthWeather.Climate.Storm);
         }
         if(cityPhase==CityPhase.Rush)
@@ -320,6 +320,7 @@ public partial class NoOoluth
                 throw new Exception("Le retour du duel n’est pas persistant.");
             await VerifyWakeFlow();
             if(CurrentCityObjective!="Rejoindre le laboratoire de Moteno"||Party().Length!=3||currentClimate!=NoOoluthWeather.Climate.Calm||astronomy.Current!=NoOoluthWeather.Climate.Calm)throw new Exception("La quête principale ne reprend pas.");
+            VerifyRepeatHotelRest();
             GD.Print("NOOOLUTH_CITY_DREAM_CONTINUOUS_OK : arrivée, nuit, défaite, réveil et quête dans le même parcours.");GetTree().Quit();
         }
         catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}

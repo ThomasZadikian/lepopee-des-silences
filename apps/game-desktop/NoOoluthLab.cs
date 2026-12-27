@@ -1,0 +1,234 @@
+using Godot;
+
+// Independent indoor stage; the outside world remains mounted and supplies
+// astronomy, weather and checkpoint state. The map uses separated depth
+// planes clipped from the approved paint, like the inn.
+internal sealed partial class NoOoluthLab : Node2D
+{
+    readonly Action<int,Vector2> save;
+    readonly Action leave;
+    readonly Action<string> interact;
+    readonly Func<NoOoluthAstronomy.ForecastPeriod[]> forecasts;
+    readonly bool reduced;
+    Node2D[] layers=[];
+    readonly Queue<Vector2> path=new();
+    sealed class Actor
+    {
+        internal required NoOoluthLabLayout.Resident Spec;
+        internal required Sprite2D Sprite;
+        internal Vector2 Foot,Facing=Vector2.Down;
+        internal bool Returning;
+        internal float Wait=2,Travel;
+    }
+    readonly List<Actor> residents=[];
+    readonly List<Sprite2D> lights=[],glows=[];
+    readonly List<ShaderMaterial> weather=[];
+    Texture2D plate=null!;
+    CampGrid grid=null!;
+    Sprite2D hero=null!,shadow=null!;
+    Node2D particles=null!,dialLayer=null!;
+    ColorRect? terraceNight;
+    ShaderMaterial? terraceNightMaterial;
+    float elapsed,stride,transitionLock;
+    NoOoluthWeather.Climate weatherKind;
+    string? pending;
+    int row;bool flip;
+    internal int Floor {get;private set;}
+    internal Vector2 Foot {get;private set;}
+    internal int LayerCount=>layers.Length;
+    internal int ResidentCount=>residents.Count;
+    internal string Title=>Floor switch{0=>"Laboratoire · Salle des prévisions",1=>"Laboratoire · Observatoire",_=>"Laboratoire · Réserves"};
+    internal string? NearbyHint=>Closest()?.Hint;
+    record Target(string Key,string Hint,Vector2 At,Rect2 Hit,bool Npc);
+    public NoOoluthLab(Action<int,Vector2> save,Action leave,Action<string> interact,Func<NoOoluthAstronomy.ForecastPeriod[]> forecasts,bool reduced)
+    {this.save=save;this.leave=leave;this.interact=interact;this.forecasts=forecasts;this.reduced=reduced;}
+    static Vector2[] P(params float[] xy)=>Enumerable.Range(0,xy.Length/2).Select(i=>new Vector2(xy[i*2],xy[i*2+1])).ToArray();
+    Polygon2D Cut(Vector2[] p,int z,int layer)
+    {
+        var node=new Polygon2D{Polygon=p,Texture=plate,UV=p.Select(v=>v*plate.GetSize()/NoOoluthLabLayout.Extent).ToArray(),ZIndex=z};
+        layers[layer].AddChild(node);return node;
+    }
+    bool Pass(Vector2 p)=>NoOoluthLabLayout.Can(Floor,p)&&residents.All(a=>a.Foot.DistanceTo(p)>21);
+    internal void Mount(int floor,Vector2 at)
+    {
+        foreach(var layer in layers){RemoveChild(layer);layer.QueueFree();}
+        Floor=floor;terraceNight=null;path.Clear();pending=null;residents.Clear();lights.Clear();glows.Clear();weather.Clear();transitionLock=.45f;stride=0;row=0;flip=false;
+        layers=Enumerable.Range(0,16).Select(i=>new Node2D{Name=$"LabLayer{i:00}"}).ToArray();foreach(var l in layers)AddChild(l);
+        plate=GD.Load<Texture2D>($"res://assets/noooluth-lab/{(floor==0?"ground":floor==1?"upper":"basement")}.webp");
+        var backdrop=new Sprite2D{Texture=plate,Centered=false,Scale=NoOoluthLabLayout.Extent/plate.GetSize(),ZIndex=-2000};
+        layers[2].AddChild(backdrop);
+        foreach(var plane in NoOoluthLabLayout.Covers[floor])Cut(plane.Poly,(int)plane.Foot+120,plane.Layer);
+        var panes=floor==0?new[]{P(64,325,64,220,80,193,103,184,121,208,124,286),P(715,181,715,119,728,91,755,70,789,61,825,65,850,90,858,119,858,181),P(993,182,993,123,1006,90,1035,69,1062,63,1093,70,1120,93,1135,124,1135,182)}:
+            floor==1?new[]{P(63,350,64,221,92,181,111,200,119,284),P(880,0,1672,0,1672,258,1560,235,1450,218,1320,208,1180,210,1040,218,910,237)}:Array.Empty<Vector2[]>();
+        if(floor==1)
+        {
+            // Exterior terrace only; warm indoor lamps/rooms are not dimmed.
+            terraceNightMaterial=new ShaderMaterial{Shader=GD.Load<Shader>("res://NoOoluthTerraceNight.gdshader")};
+            terraceNight=new ColorRect{Size=NoOoluthLabLayout.Extent,MouseFilter=Control.MouseFilterEnum.Ignore,Material=terraceNightMaterial,ZIndex=1650};layers[15].AddChild(terraceNight);
+        }
+        foreach(var p in panes){var cut=Cut(p,-1900,4);var mat=new ShaderMaterial{Shader=GD.Load<Shader>("res://HotelWindow.gdshader")};cut.Material=mat;weather.Add(mat);}
+        var points=floor==0?new[]{new Vector2(796,360),new(1060,362),new(207,319)}:floor==1?new[]{new Vector2(1100,365),new(1350,370),new(200,350)}:[];
+        foreach(var p in points)lights.Add(Glow(p,new(2.4f,1.25f),-1020,4));
+        var lampPoints=floor==0?new[]{new Vector2(293,155),new(665,142),new(930,149),new(1193,151),new(1417,79),new(614,410),new(1079,409),new(190,557)}:
+            floor==1?new[]{new Vector2(245,233),new(457,152),new(867,281),new(971,202),new(1203,195),new(1577,248)}:
+            new[]{new Vector2(342,151),new(687,192),new(945,117),new(1194,167),new(1230,510),new(1560,181),new(70,581)};
+        foreach(var lamp in lampPoints)glows.Add(Glow(lamp,new(.85f,.85f),1700,14));
+        foreach(var r in NoOoluthLabLayout.Residents.Where(r=>r.Floor==floor))
+        {
+            var sprite=NoOoluthResidentArt.Sprite(r.Key);layers[8].AddChild(sprite);
+            residents.Add(new(){Spec=r,Sprite=sprite,Foot=r.Home,Wait=2+residents.Count});
+            NoOoluthResidentArt.Place(sprite,r.Home,Vector2.Down);
+        }
+        grid=NoOoluthLabLayout.Grid(floor,Pass);Foot=grid.Recover(at,at);
+        if(!Pass(Foot))Foot=grid.Recover(NoOoluthLabLayout.Passages.First(p=>p.To==floor).Arrival,NoOoluthLabLayout.Entry);
+        hero=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};ExplorationCharsets.Configure(hero);layers[8].AddChild(hero);
+        shadow=Glow(Foot,new(.19f,.065f),0,7,false);shadow.Modulate=new Color(0,0,0,.60f);
+        particles=new Node2D{ZIndex=1600};layers[15].AddChild(particles);
+        particles.Draw+=()=>{
+            if(reduced)return;
+            for(int i=0;i<18;i++){float phase=(elapsed*.055f+i*.17f)%1;Vector2 p=new(350+(i*137)%1000,380+(i*71)%240);particles.DrawCircle(p+new Vector2(Mathf.Sin(elapsed*.4f+i)*13,-phase*28),.75f,new Color(1,.82f,.47f,.18f*Mathf.Sin(phase*Mathf.Pi)));}
+            if(Floor==1&&weatherKind is NoOoluthWeather.Climate.Storm or NoOoluthWeather.Climate.Frost)
+                for(int i=0;i<35;i++)
+                {
+                    bool storm=weatherKind==NoOoluthWeather.Climate.Storm;
+                    float x=915+(i*101)%650+Mathf.Sin(elapsed*.75f+i)*10;
+                    float y=250+(elapsed*(storm?230:22)+i*31.7f)%175;
+                    if(storm)particles.DrawLine(new(x,y),new(x-5,y+18),new Color(.65f,.78f,.96f,.45f),1,true);
+                    else particles.DrawCircle(new(x,y),1.6f,new Color(.9f,.94f,1,.65f));
+                }
+        };
+        if(floor==0){dialLayer=new Node2D{ZIndex=750};layers[10].AddChild(dialLayer);dialLayer.Draw+=DrawDials;}
+        save(Floor,Foot);RenderHero(false);
+    }
+    static Texture2D? radial;
+    static Texture2D Radial()
+    {
+        if(radial!=null)return radial;
+        using var img=Image.CreateEmpty(160,160,false,Image.Format.Rgba8);
+        for(int y=0;y<160;y++)for(int x=0;x<160;x++){float a=Mathf.Max(0,1-new Vector2((x-79.5f)/79.5f,(y-79.5f)/79.5f).Length());img.SetPixel(x,y,new Color(1,1,1,a*a));}
+        return radial=ImageTexture.CreateFromImage(img);
+    }
+    Sprite2D Glow(Vector2 p,Vector2 scale,int z,int layer,bool add=true)
+    {
+        var s=new Sprite2D{Texture=Radial(),Position=p,Scale=scale,ZIndex=z,Modulate=Colors.Transparent};
+        if(add)s.Material=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add};layers[layer].AddChild(s);return s;
+    }
+    static Color DialColor(NoOoluthWeather.Climate c)=>c switch{NoOoluthWeather.Climate.Frost=>new("#8cb3c8"),NoOoluthWeather.Climate.Drought=>new("#d8a552"),NoOoluthWeather.Climate.Storm=>new("#7389af"),NoOoluthWeather.Climate.Darkness=>new("#504a76"),NoOoluthWeather.Climate.Transition=>new("#b094b9"),_=>new("#abd092")};
+    void DrawDials()
+    {
+        var f=forecasts();if(f.Length==0)return;
+        Vector2[] centers=[new(641,498),new(701,515),new(771,526),new(843,532),new(914,526),new(985,515),new(1049,498)];
+        for(int i=0;i<Math.Min(7,f.Length);i++)
+        {
+            var center=centers[i];dialLayer.DrawCircle(center,23,new Color("#263447"));
+            dialLayer.DrawArc(center,16,-Mathf.Pi/2,Mathf.Pi*1.5f-.025f,64,DialColor(f[i].Climate),5,true);
+            dialLayer.DrawCircle(center,2.4f,new Color("#be934f"));float needle=-Mathf.Pi/2+((elapsed*.06f+i*.1f)%1)*Mathf.Tau;
+            dialLayer.DrawLine(center,center+Vector2.FromAngle(needle)*11,new Color("#ecbd6c"),1.7f,true);
+        }
+    }
+    Target[] Targets()=>NoOoluthLabLayout.Stations.Where(x=>x.Floor==Floor).Select(x=>new Target(x.Key,x.Hint,x.At,x.Hit,false))
+        .Concat(residents.Select(a=>new Target(a.Spec.Key,a.Spec.Name,a.Foot,new Rect2(a.Foot-new Vector2(36,80),new(72,90)),true))).ToArray();
+    Target? Closest()=>Targets().Where(t=>t.At.DistanceTo(Foot)<(t.Npc?74:55)).OrderBy(t=>t.At.DistanceSquaredTo(Foot)).FirstOrDefault();
+    internal void StopPath(){path.Clear();pending=null;}
+    void Queue(Vector2 at,string? key=null)
+    {
+        path.Clear();pending=null;if(!Pass(at))return;
+        if(Foot.DistanceTo(at)<4){if(key!=null)interact(key);return;}
+        var p=grid.Path(Foot,at);if(p.Length==0)return;foreach(var n in p)path.Enqueue(n);pending=key;
+    }
+    internal bool InputEvent(InputEvent e)
+    {
+        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.E}&&Closest() is {} n){StopPath();interact(n.Key);return true;}
+        if(e is not InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)return false;
+        Vector2 p=GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;
+        if(Targets().Where(t=>t.Hit.HasPoint(p)).OrderBy(t=>t.At.DistanceSquaredTo(p)).FirstOrDefault() is {} target)
+        {
+            if(Foot.DistanceTo(target.At)<(target.Npc?74:55)){StopPath();interact(target.Key);return true;}
+            Vector2 at=target.At;
+            if(target.Npc)at=Enumerable.Range(0,16).Select(i=>target.At+Vector2.FromAngle(i*Mathf.Tau/16)*54).Where(Pass).OrderBy(a=>a.DistanceSquaredTo(Foot)).FirstOrDefault();
+            Queue(at,target.Key);return true;
+        }
+        Queue(p);return true;
+    }
+    void RenderHero(bool moving)
+    {
+        ExplorationCharsets.Place(hero,Foot,NoOoluthHotelProps.ActorCell,row,ExplorationCharsets.Frame(stride,moving),flip);
+        hero.ZIndex=(int)Foot.Y+120;shadow.Position=Foot;shadow.ZIndex=hero.ZIndex-1;
+        hero.Modulate=Tint(Foot);
+    }
+    Color Tint(Vector2 at)
+    {
+        var result=new Color(.91f,.83f,.73f);
+        foreach(var l in lights)result=result.Lerp(new Color(l.Modulate.R,l.Modulate.G,l.Modulate.B),Mathf.Clamp(1-at.DistanceTo(l.Position)/180,0,1)*l.Modulate.A);
+        return result;
+    }
+    void WalkResidents(float dt,bool free)
+    {
+        foreach(var a in residents)
+        {
+            bool moved=false;
+            if(free&&a.Foot.DistanceTo(Foot)>82)
+            {
+                a.Wait-=dt;
+                if(a.Wait<=0)
+                {
+                    Vector2 to=a.Returning?a.Spec.Home:a.Spec.Task;
+                    Vector2 old=a.Foot;
+                    a.Foot=ExplorationMovement.Move(a.Foot,(to-a.Foot).Normalized(),Math.Min(31*dt,a.Foot.DistanceTo(to)),p=>NoOoluthLabLayout.Can(Floor,p)&&p.DistanceTo(Foot)>45&&residents.All(o=>o==a||o.Foot.DistanceTo(p)>40));
+                    moved=a.Foot.DistanceTo(old)>.01f;if(moved){a.Travel+=old.DistanceTo(a.Foot);a.Facing=(a.Foot-old).Normalized();}
+                    if(a.Foot.DistanceTo(to)<4||!moved){a.Returning=!a.Returning;a.Wait=3.5f;}
+                }
+            }
+            NoOoluthResidentArt.Place(a.Sprite,a.Foot,a.Facing,a.Travel,moved);
+            a.Sprite.Modulate=Tint(a.Foot);
+        }
+    }
+    internal void Tick(float dt,NoOoluthWeather.Climate climate,bool input,float night=0,float dawn=0,float dusk=0)
+    {
+        elapsed+=dt;weatherKind=climate;transitionLock=Math.Max(0,transitionLock-dt);
+        foreach(var mat in weather){mat.SetShaderParameter("weather_kind",(int)climate);mat.SetShaderParameter("motion",reduced?0f:1f);mat.SetShaderParameter("clock",elapsed);mat.SetShaderParameter("night_amount",night);mat.SetShaderParameter("dawn",dawn);mat.SetShaderParameter("dusk",dusk);}
+        float flash=reduced?0:Mathf.Max(0,1-Mathf.Abs(elapsed%8-3)*9);
+        Color color=climate switch{NoOoluthWeather.Climate.Drought=>new(1,.59f,.14f,.38f),NoOoluthWeather.Climate.Frost=>new(.44f,.68f,1,.26f),NoOoluthWeather.Climate.Storm=>new(.29f,.53f,.94f,.09f+flash*.3f),NoOoluthWeather.Climate.Darkness=>new(.12f,.29f,.58f,.035f),NoOoluthWeather.Climate.Transition=>new(.58f,.42f,.75f,.15f),_=>new(.76f,.86f,.55f,.19f)};
+        foreach(var l in lights)l.Modulate=color.Lerp(new Color(.20f,.34f,.65f,.06f),night);
+        if(terraceNight!=null)terraceNightMaterial!.SetShaderParameter("night_amount",night);
+        for(int i=0;i<glows.Count;i++)glows[i].Modulate=new Color(1,.48f,.13f,reduced?.13f:.13f+.035f*Mathf.Sin(elapsed*3+i*1.6f));
+        particles.QueueRedraw();if(Floor==0)dialLayer.QueueRedraw();
+        Vector2 before=Foot;
+        if(input)
+        {
+            var d=ExplorationMovement.Direction();
+            if(d!=Vector2.Zero){StopPath();Foot=ExplorationMovement.Move(Foot,d,145*dt,Pass);}
+            else Foot=ExplorationMovement.Follow(Foot,path,145*dt,Pass,out _);
+        }
+        var delta=Foot-before;bool moved=delta.LengthSquared()>.001f;
+        if(moved){stride+=delta.Length();row=NoOoluthResidentArt.Facing(delta.Normalized());flip=delta.X<0;save(Floor,Foot);}
+        RenderHero(moved);WalkResidents(dt,input&&pending is null);
+        if(input&&pending is {} key&&Targets().FirstOrDefault(t=>t.Key==key) is {} target&&Foot.DistanceTo(target.At)<(target.Npc?74:55)){StopPath();interact(key);return;}
+        if(input&&path.Count==0&&pending!=null)pending=null;
+        if(input&&moved&&transitionLock<=0&&NoOoluthLabLayout.Passages.FirstOrDefault(p=>p.From==Floor&&p.At.DistanceTo(Foot)<22) is {} passage)
+        {if(passage.To<0)leave();else Mount(passage.To,passage.Arrival);}
+    }
+    internal void VerifyDepth()
+    {
+        if(layers.Length!=16||layers.SelectMany(l=>l.GetChildren()).OfType<Polygon2D>().Count()<NoOoluthLabLayout.Covers[Floor].Length)throw new Exception("Plans de profondeur laboratoire manquants.");
+        foreach(var a in residents)if(a.Sprite.Texture is not AtlasTexture tex||tex.Atlas.GetWidth()!=2176||tex.Atlas.GetHeight()!=640||!NoOoluthLabLayout.Can(Floor,a.Foot))throw new Exception("Charset/appui "+a.Spec.Key);
+        foreach(var t in Targets())
+        {
+            var p=t.Npc?Enumerable.Range(0,16).Select(i=>t.At+Vector2.FromAngle(i*Mathf.Tau/16)*54).FirstOrDefault(Pass):t.At;
+            if(grid.Path(Foot,p).Length==0&&Foot.DistanceTo(p)>10)throw new Exception("Interaction inaccessible "+t.Key);
+        }
+    }
+    internal void VerifyInteract(string key,NoOoluthWeather.Climate climate,Func<bool> opened)
+    {
+        var t=Targets().Single(x=>x.Key==key);
+        var click=GetGlobalTransformWithCanvas()*t.Hit.GetCenter();
+        if(!InputEvent(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=click}))throw new Exception("Clic non reconnu "+key);
+        for(int i=0;i<1500&&!opened();i++)Tick(.06f,climate,true);
+        if(!opened())throw new Exception($"Interaction {key} non atteinte depuis {Foot}.");
+    }
+    internal void VerifyTravel(Vector2 to,int next,NoOoluthWeather.Climate climate)
+    {
+        transitionLock=0;Queue(to);for(int i=0;i<1800&&Floor!=next;i++)Tick(.06f,climate,true);
+        if(Floor!=next)throw new Exception($"Passage laboratoire {Floor} vers {next} impossible à {Foot}.");
+    }
+}

@@ -56,15 +56,48 @@ public partial class NoOoluth
         hud.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(18,25),pendingClimate is {} requested?RegionalStateName(requested)+" · repli local":RegionalStateName(currentClimate),HorizontalAlignment.Center,584,19,NativeUi.Gold);
         hud.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(18,49),climateHint,HorizontalAlignment.Center,584,15,new Color(.89f,.86f,.77f));
     }
+    float NightAmount=>NoOoluthSeasonClock.Night(NativeProfile.NoOoluth.SeasonElapsed);
+    float DawnAmount=>NoOoluthSeasonClock.Dawn(NativeProfile.NoOoluth.SeasonElapsed);
+    float DuskAmount=>NoOoluthSeasonClock.Dusk(NativeProfile.NoOoluth.SeasonElapsed);
+    NoOoluthAstronomy.ForecastPeriod[] UpcomingSeasons()
+    {
+        if(astronomy.Current!=currentClimate&&(pendingClimate!=null||regionalPreparing!=null))
+            return astronomy.Forecast().Take(7).ToArray();
+        return astronomy.ForecastSeasons();
+    }
+    // Weather stays fixed through the player's full 24-hour day. The next
+    // phase is read from the same model the laboratory projects, never a loop.
     void AdvanceAstronomy(float dt)
     {
-        if(!connected||climateDebug||NativePrologueSave.SuppressWrites||!NativeProfile.NoOoluth.OpeningComplete||(!CanExplore&&!(HotelActive&&BaseFree))||pendingClimate!=null||regionalPreparing!=null)return;
-        bool crossed=astronomy.Advance(dt);
-        NativeProfile.NoOoluth.RememberAstronomy(astronomy.Hour,astronomy.Seconds);
-        if(astronomy.Seconds>NoOoluthAstronomy.SecondsPerHour-10&&astronomy.Next!=astronomy.Current)scenery.Ecology.Announce(astronomy.Next);
-        if(astronomy.Current!=currentClimate)QueueRegionalClimate(astronomy.Current);
-        if(crossed)Checkpoint();
+        if(!connected||climateDebug||NativePrologueSave.SuppressWrites||!NativeProfile.NoOoluth.OpeningComplete||(!CanExplore&&!((HotelActive||LabActive)&&BaseFree))||pendingClimate!=null||regionalPreparing!=null)return;
+        // Recover an interrupted prewarm without consuming another day.
+        if(astronomy.Current!=currentClimate){QueueRegionalClimate(astronomy.Current);return;}
+        var before=NativeProfile.NoOoluth.SeasonElapsed;
+        AdvanceSeasonTime(dt,false);
+        if((int)(before/NoOoluthSeasonClock.HourSeconds)!=(int)(NativeProfile.NoOoluth.SeasonElapsed/NoOoluthSeasonClock.HourSeconds))Checkpoint();
     }
+    void AdvanceSeasonTime(float seconds,bool immediate)
+    {
+        if(!float.IsFinite(seconds)||seconds<0||seconds>NoOoluthSeasonClock.DaySeconds)throw new ArgumentOutOfRangeException(nameof(seconds));
+        var progress=NativeProfile.NoOoluth;
+        float total=progress.SeasonElapsed+seconds;
+        if(total<NoOoluthSeasonClock.DaySeconds){progress.RememberSeason(progress.SeasonDay,total);return;}
+        AdvanceOneSeason(immediate,total-NoOoluthSeasonClock.DaySeconds);
+    }
+    void AdvanceOneSeason(bool immediate,float elapsed=0)
+    {
+        var progress=NativeProfile.NoOoluth;
+        var next=astronomy.ForecastSeasons().FirstOrDefault(p=>p.Climate!=currentClimate);
+        if(next.EndHour<=next.StartHour)throw new InvalidOperationException("Prévision suivante absente.");
+        astronomy=new NoOoluthAstronomy(next.StartHour,0);
+        progress.RememberAstronomy(astronomy.Hour,astronomy.Seconds);progress.RememberSeason(progress.SeasonDay+1,elapsed);
+        if(immediate){if(!ApplyClimate(next.Climate)&&pendingClimate==null)throw new InvalidOperationException("Transition de saison impossible.");}
+        else QueueRegionalClimate(next.Climate);
+        Checkpoint();hud.QueueRedraw();
+        GD.Print($"NOOOLUTH_SEASON_ADVANCE_OK day={progress.SeasonDay} climate={ClimateKey(next.Climate)}");
+    }
+    // Authored story events may deliberately bypass ordinary exploration time.
+    void BeginScriptedSeasonDay(){var p=NativeProfile.NoOoluth;p.RememberSeason(p.SeasonDay+1,0);}
     void CycleClimateDebug()
     {
         var next=currentClimate switch
@@ -136,7 +169,7 @@ public partial class NoOoluth
     }
     void ApplyPendingClimate()
     {
-        if((CanExplore||(HotelActive&&BaseFree))&&path.Count==0&&pendingClimate is {} next&&pendingClimateTerrain is {} target&&CanCommitBasinClimate(target))
+        if((CanExplore||((HotelActive||LabActive)&&BaseFree))&&path.Count==0&&pendingClimate is {} next&&pendingClimateTerrain is {} target&&CanCommitBasinClimate(target))
         {
             ApplyClimate(next);
             climateHint="Climat modifié après retour sur sol stable";hud.QueueRedraw();

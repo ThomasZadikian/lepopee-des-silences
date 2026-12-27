@@ -129,6 +129,12 @@ internal sealed partial class NativePrologueInventory
     PlayerRuntimeState? Resource(string key)=>key=="porteur"?player:companions.GetValueOrDefault(key);
     internal int VitalityFor(string key)=>Resource(key)?.CurrentVitality??0;
     internal int ManaFor(string key)=>Resource(key)?.Mana??0;
+    internal int MaxManaFor(string key)=>Resource(key)?.MaxMana??0;
+    internal void RestoreAtInn(IEnumerable<string> activeParty)
+    {
+        foreach(var key in activeParty.Distinct(StringComparer.Ordinal))
+            if(Resource(key) is {} member)member.SyncFromCombat(member.MaxVitality,member.Guard,member.MaxMana,member.Charge);
+    }
     internal int MaxMana=>player.MaxMana;
     internal bool TrySpendVeilPoint()
     {

@@ -64,9 +64,10 @@ public partial class NoOoluth
         if(currentClimate!=NoOoluthWeather.Climate.Calm||astronomy.Current!=NoOoluthWeather.Climate.Calm)
         {
             var next=astronomy.Forecast().First(p=>p.Climate==NoOoluthWeather.Climate.Calm);
-            astronomy=new NoOoluthAstronomy(next.StartHour,0);NativeProfile.NoOoluth.RememberAstronomy(astronomy.Hour,astronomy.Seconds);
+            astronomy=new NoOoluthAstronomy(next.StartHour,0);NativeProfile.NoOoluth.RememberAstronomy(astronomy.Hour,astronomy.Seconds);BeginScriptedSeasonDay();
             if(currentClimate!=NoOoluthWeather.Climate.Calm&&!ApplyClimate(NoOoluthWeather.Climate.Calm))throw new InvalidOperationException("La cité ne peut pas retrouver son accalmie.");
         }
+        inventory.RestoreAtInn(RestingParty);Checkpoint();
         dreamCanvas!.QueueFree();dreamCanvas=null;dreamMap=null;dreamClosingDialog=null;dreamClosingFade=null;dreamClosingPhase=0;
         hotelCanvas!.Show();hud.Show();notebookButton.Hide();menuButton.Hide();artsButton.Hide();mapButton.Hide();hotel!.BeginWake();
         wakePhase=1;wakeTime=0;wakeLine=0;wakePage=0;
@@ -75,7 +76,7 @@ public partial class NoOoluth
     }
     void TickWake(float dt)
     {
-        wakeTime+=dt;hotel!.Tick(dt,currentClimate,false);
+        wakeTime+=dt;hotel!.Tick(dt,currentClimate,false,NightAmount,DawnAmount,DuskAmount);
         if((wakePhase==1&&hotel.WakeMinaReady)||(wakePhase==4&&hotel.WakeSatyrReady)){wakePhase=2;wakeTime=0;PresentWakeLine();}
         else if(wakePhase==3&&hotel.WakePorteurReady){wakePhase=2;wakeTime=0;PresentWakeLine();}
         hud.QueueRedraw();
@@ -136,5 +137,24 @@ public partial class NoOoluth
         var foot=hotel.Foot;LeaveHotel();EnterHotel(1,foot);
         if(DreamActive||WakeActive||HotelSleeping)throw new Exception("Le rêve achevé se rejoue.");
         GD.Print("MINA_DREAM_WAKE_OK : secret hors champ, trois héros, reprise et objectif Moteno.");
+    }
+    void VerifyRepeatHotelRest()
+    {
+        // A subsequent ordinary inn night always reaches the next 06:00,
+        // even if the group starts early in the morning or late at night.
+        foreach(float bedtime in new[]{1f,16f})
+        {
+            var bag=inventory.Export();inventory=NativeProfile.Inventory=NativePrologueInventory.Restore(bag with{Vitality=1,Mana=0,Companions=bag.Companions!.Select(c=>c with{Vitality=c.Key=="mina"?0:1,Mana=0}).ToArray()});
+            var previousDay=NativeProfile.NoOoluth.SeasonDay;NativeProfile.NoOoluth.RememberSeason(previousDay,bedtime*NoOoluthSeasonClock.HourSeconds);
+            var expected=astronomy.ForecastSeasons()[0];
+            hotel!.Mount(0,new Vector2(438,339));hotel.VerifyTalkAt(0,currentClimate,()=>HotelTalking);
+            while(HotelTalking&&!hotelSleepChoice)AdvanceHotelSpeech();if(!hotelSleepChoice)throw new Exception("Aubergiste sans repos rejouable.");
+            AcceptHotelSleep();for(int i=0;i<1400&&HotelSleeping;i++)hotel.Tick(.06f,currentClimate,false,NightAmount,DawnAmount,DuskAmount);
+            if(HotelSleeping||DreamActive||WakeActive||NativeProfile.NoOoluth.SeasonDay!=previousDay+1||NativeProfile.NoOoluth.SeasonElapsed!=0||NoOoluthSeasonClock.Clock(NativeProfile.NoOoluth.SeasonElapsed)!="06:00"||currentClimate!=expected.Climate||astronomy.Hour!=expected.StartHour)throw new Exception("Une nuit doit passer exactement une saison et finir à 6 h.");
+            if(RestingParty.Any(key=>inventory.VitalityFor(key)!=inventory.MaxVitalityFor(key)||inventory.ManaFor(key)!=inventory.MaxManaFor(key)))throw new Exception("Repos incomplet du groupe.");
+            if(NativeProfile.NoOoluth.HizumiMissing&&(inventory.VitalityFor("mane")!=1||inventory.ManaFor("mane")!=0))throw new Exception("Le repos ne doit pas soigner Hizumi absente.");
+            var checkpoint=NativeProfile.NoOoluth.Export();if(!NoOoluthProgress.Equivalent(checkpoint,NoOoluthProgress.Restore(checkpoint).Export()))throw new Exception("Jour et heure perdus après repos.");
+        }
+        GD.Print("NOOOLUTH_HOTEL_REPEAT_REST_OK : coucher 07 h / 22 h, 06 h le lendemain, une saison, PV/PM et K.O. restaurés, absente inchangée.");
     }
 }

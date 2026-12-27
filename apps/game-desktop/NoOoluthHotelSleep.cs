@@ -106,6 +106,13 @@ internal sealed partial class NoOoluthHotel
         sleepingFade?.QueueFree();sleepingFade=null;sleepBlackout=null;sleepPhase=0;sleepTime=0;
         row=2;flip=false;hold=true;hero.Show();heroShadow.Show();RenderHero(false);save(Floor,Foot);
     }
+    internal void FinishRepeatSleep()
+    {
+        if(sleepPhase!=5)throw new InvalidOperationException("Repos hors fondu.");
+        Foot=BedFeet[0];
+        foreach(var a in sleepers)a.Sprite.QueueFree();foreach(var h in sleepingHeads)h.QueueFree();sleepers.Clear();sleepingHeads.Clear();
+        sleepBlackout=null;sleepPhase=12;sleepTime=0;row=2;flip=false;hold=true;hero.Show();heroShadow.Show();RenderHero(false);save(Floor,Foot);
+    }
     void AdvanceSleep(float dt)
     {
         if(!Sleeping)return;sleepTime+=dt;
@@ -151,6 +158,10 @@ internal sealed partial class NoOoluthHotel
                 if(WalkWakingActor(1,dt)){if(sleepers[1].Foot.DistanceTo(new Vector2(1350,620))>2)throw new InvalidOperationException("Satyr ne rejoint pas Mina.");PlaceSleeper(sleepers[2],sleepers[1].Foot-sleepers[2].Foot);sleepPhase=11;sleepTime=0;}
                 break;
             case 11:
+                break;
+            case 12:
+                Fade(1-sleepTime/.9f);
+                if(sleepTime>=.9f){sleepingFade?.QueueFree();sleepingFade=null;sleepPhase=0;sleepTime=0;}
                 break;
         }
     }

@@ -118,13 +118,13 @@ internal sealed partial class NoOoluthHotel : Node2D
         for(int y=0;y<160;y++)for(int x=0;x<160;x++){float a=Mathf.Max(0,1-new Vector2((x-79.5f)/79.5f,(y-79.5f)/79.5f).Length());img.SetPixel(x,y,new Color(1,1,1,a*a));}
         return radial=ImageTexture.CreateFromImage(img);
     }
-    internal void Tick(float dt,NoOoluthWeather.Climate climate,bool input)
+    internal void Tick(float dt,NoOoluthWeather.Climate climate,bool input,float night=0,float dawn=0,float dusk=0)
     {
-        elapsed+=dt;gestureTime+=dt;RenderCast();atmosphere.QueueRedraw();glass.SetShaderParameter("weather_kind",(int)climate);glass.SetShaderParameter("motion",reduced?0f:1f);glass.SetShaderParameter("clock",elapsed);
+        elapsed+=dt;gestureTime+=dt;RenderCast();atmosphere.QueueRedraw();glass.SetShaderParameter("weather_kind",(int)climate);glass.SetShaderParameter("motion",reduced?0f:1f);glass.SetShaderParameter("clock",elapsed);glass.SetShaderParameter("night_amount",night);glass.SetShaderParameter("dawn",dawn);glass.SetShaderParameter("dusk",dusk);
         for(int i=0;i<glow.Count;i++){float k=reduced?.17f:.17f+.04f*Mathf.Sin(elapsed*2.7f+i*1.9f)+.025f*Mathf.Sin(elapsed*6.6f+i);glow[i].Modulate=new Color(1,.46f,.1f,k);}
         float lightning=reduced?0:Mathf.Max(0,1-Mathf.Abs(elapsed%8-3)*9);
         var spill=climate switch{NoOoluthWeather.Climate.Drought=>new Color(1,.59f,.14f,.38f),NoOoluthWeather.Climate.Frost=>new Color(.44f,.68f,1,.26f),NoOoluthWeather.Climate.Storm=>new Color(.29f,.53f,.94f,.09f+lightning*.3f),NoOoluthWeather.Climate.Darkness=>new Color(.12f,.29f,.58f,.035f),NoOoluthWeather.Climate.Transition=>new Color(.58f,.42f,.75f,.15f),_=>new Color(.76f,.86f,.55f,.19f)};
-        foreach(var light in windowLight)light.Modulate=spill;
+        foreach(var light in windowLight)light.Modulate=spill.Lerp(new Color(.20f,.34f,.65f,.06f),night);
         if(Sleeping){AdvanceSleep(dt);return;}
         AdvanceCurrency(dt);if(CurrencyBusy)input=false;
         var before=Foot;var d=input?ExplorationMovement.Direction():Vector2.Zero;

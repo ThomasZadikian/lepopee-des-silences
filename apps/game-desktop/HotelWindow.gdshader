@@ -3,6 +3,9 @@ render_mode unshaded;
 uniform int weather_kind=0;
 uniform float motion=1.0;
 uniform float clock=0.0;
+uniform float night_amount : hint_range(0.0,1.0)=0.0;
+uniform float dawn=0.0;
+uniform float dusk=0.0;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void fragment(){
  vec4 src=texture(TEXTURE,UV); vec3 c=src.rgb; float l=dot(c,vec3(.2126,.7152,.0722)); vec2 p=UV*vec2(1672.,941.);
@@ -12,5 +15,8 @@ void fragment(){
  else if(weather_kind==3){c=c*vec3(.30,.57,1.12);vec2 q=vec2(p.x+p.y*.35,p.y-clock*300.*motion);float rain=step(.82,hash(floor(q/vec2(7.,46.))))*step(mod(q.x,7.),1.2)*step(mod(q.y,46.),14.);c+=rain*vec3(.24,.38,.53);float flash=motion*max(0.,1.-abs(mod(clock,8.)-3.0)*9.);c+=flash*vec3(.48,.62,.85);}
  else if(weather_kind==4){c=c*vec3(.16,.29,.45);c+=vec3(.012,.036,.07)+pow(max(l,0.),4.)*vec3(.025,.15,.37);}
  else if(weather_kind==5){float k=.5+.5*sin(p.x*.007+clock*.6*motion);c=mix(c*vec3(.65,.82,1.17),c*vec3(1.35,.93,.58),k);}
+ c=mix(c,c*vec3(1.13,.91,.74)+vec3(.04,.012,0.),dawn*.45);
+ c=mix(c,c*vec3(1.0,.62,.56)+vec3(.07,.01,.015),dusk*.82);
+ c=mix(c,c*vec3(.26,.39,.69)+vec3(.008,.015,.037),night_amount);
  COLOR=vec4(clamp(c,0.,1.),src.a);
 }

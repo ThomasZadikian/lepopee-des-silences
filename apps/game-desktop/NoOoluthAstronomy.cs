@@ -7,6 +7,8 @@
 /// </summary>
 internal sealed class NoOoluthAstronomy
 {
+    // Legacy advancement units for the astronomical integrator; the real
+    // 24-hour exploration day is defined in NoOoluthSeasonClock.
     internal const float SecondsPerHour=90;
     internal const int ForecastHours=7*24,MaxHour=100000;
     readonly record struct D(double X,double Y)
@@ -96,6 +98,14 @@ internal sealed class NoOoluthAstronomy
             if(h==end||modeled[h]!=modeled[start]){result.Add(new(start,h,modeled[start]));start=h;}
         return result.ToArray();
     }
+    // Each entry is one distinct upcoming climatic phase, not an hourly cell.
+    int calendarAt=-1;
+    ForecastPeriod[] calendar=[];
+    internal ForecastPeriod[] ForecastSeasons()
+    {
+        if(calendarAt!=Hour){calendar=Forecast().Skip(1).Take(7).ToArray();calendarAt=Hour;}
+        return calendar;
+    }
     internal static void Verify()
     {
         var clock=new NoOoluthAstronomy();
@@ -108,11 +118,14 @@ internal sealed class NoOoluthAstronomy
         for(int week=0;week<10;week++)
         {
             var forecast=clock.Forecast();
+            var seasons=clock.ForecastSeasons();
+            if(seasons.Length!=7||seasons[0].Climate==clock.Current||!seasons.SequenceEqual(forecast.Skip(1).Take(7))||seasons.Zip(seasons.Skip(1)).Any(pair=>pair.First.Climate==pair.Second.Climate))
+                throw new InvalidOperationException("Calendrier : sept prochaines phases, distinctes et calculées par les astres.");
             if(forecast.Select(p=>p.Climate).Distinct().Count()!=6)throw new InvalidOperationException("Climat absent : semaine "+week);
             clock.Advance(SecondsPerHour*ForecastHours);
         }
         var resumed=new NoOoluthAstronomy(clock.Hour,clock.Seconds);
-        if(resumed.Current!=clock.Current||!resumed.Forecast().SequenceEqual(clock.Forecast()))throw new InvalidOperationException("Prévision astronomique incohérente après reprise.");
+        if(resumed.Current!=clock.Current||!resumed.Forecast().SequenceEqual(clock.Forecast())||!resumed.ForecastSeasons().SequenceEqual(clock.ForecastSeasons()))throw new InvalidOperationException("Prévision astronomique incohérente après reprise.");
         Godot.GD.Print("NOOOLUTH_THREE_SUNS_OK : intégration trois corps, six états chaque semaine (10 semaines), prévision sept jours et reprise déterministe.");
     }
 }

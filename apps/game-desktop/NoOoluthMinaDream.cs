@@ -85,6 +85,7 @@ public partial class NoOoluth
                 throw new Exception("Retour au rêve ou conservation de l’inventaire et des PV invalide.");
             await VerifyWakeFlow(Capture);
             if(before!=System.Text.Json.JsonSerializer.Serialize(inventory.Export()))throw new Exception("Le réveil a altéré l’inventaire réel.");
+            VerifyRepeatHotelRest();
             GD.Print("MINA_DREAM_FLOW_OK : coucher, carte, interaction, vrai SideBattle, retour, réveil, quête et sauvegarde.");GetTree().Quit();
         }
         catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
