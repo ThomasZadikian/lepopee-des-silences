@@ -55,7 +55,7 @@ Describe 'Native launcher and verification scripts' {
             '--passage-visual-smoke' = @('PROLOGUE_PASSAGE_CACHE_OK','PROLOGUE_PASSAGE_LOAD_OK','PROLOGUE_PASSAGE_VISUAL_OK')
             '--palace-smoke' = @('PALACE_GEOMETRY_OK')
             '--clearing-intro-smoke' = @('AMBIENT_FAUNA_OK Clearing','AMBIENT_FOLIAGE_OK Clearing','CLEARING_PACED_ACTION_OK','EXPLORATION_HUD_OK','PROLOGUE_LIVE_OK clearing','PROLOGUE_LIVE_OK duel','PROLOGUE_LIVE_OK return','PROLOGUE_LIVE_OK camp','EXPLORATION_CHARSETS_OK','CLEARING_INTRO_SMOKE_OK','BATTLE_METER_ACCESS_OK player ready','BATTLE_METER_ACCESS_OK player verdict','BATTLE_DEPTH_CLEARING_OK','SIDE_BATTLE_REPLAY_OK','BATTLE_ART_SEAL_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','CLEARING_TUTORIAL_OK','CLEARING_POINTER_TARGET_OK','SIDE_BATTLE_TARGET_LAYOUT_OK','CLEARING_GUARD_ITEM_INSPECTION_OK','NATIVE_DOSSIER_ATLAS_OK','CLEARING_DOSSIER_EXPLANATIONS_OK','PERCE_NUIT_DAMAGE_HEAL_OK','PERCE_NUIT_PAINT_OK','CLEARING_RANK_RANGE_VICTORY_OK','CLEARING_DUEL_OK scene=SideBattle','CLEARING_MOVEMENT_LESSON_OK','CLEARING_FREE_RETURN_OK','CAMP_WEST_ARRIVAL_OK','CAMP_ARRIVAL_CAMERA_OK','CAMP_ARRIVAL_TUTORIAL_OK','CLEARING_RETURN_OK')
-            '--training-smoke' = @('SIDE_BATTLE_PROJECTION_OK','SIDE_BATTLE_UNDERGROUND_FLOOR_OK','SIDE_BATTLE_REPLAY_OK','SIDE_BATTLE_TIMING_OK','COMBAT_PRESENTATION_PACING_OK','SIDE_BATTLE_CAMERA_OK','BATTLE_DEPTH_PROTOTYPE_OK','BASIC_DEFENSE_CRITICAL_OK','HEAL_PERIODIC_CRITICAL_OK','BATTLE_ART_SEAL_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','SIDE_BATTLE_ATLAS_OK','PERCE_NUIT_PAINT_OK','HIMLIT_SCRIPT_REPLAY_OK','HIMLIT_DIALOGUE_GATE_OK','SIDE_BATTLE_RETRY_OK','NATIVE_DOSSIER_BRANCH_ATLAS_OK','COMBAT_ARTS_CATEGORY_OK','COMBAT_ARTS_EFFECTS_OK','PROLOGUE_ENEMIES_OK','GIANT_SALAMANDER_OK','SALAMANDER_BREATH_PAINT_OK','FOLIE_BATTLE_TRANSACTION_OK','FOLIE_FINDS_COMBAT_OK','GROTTO_BATTLE_TRANSACTION_OK','PRIESTESS_BLESSING_COMBAT_OK','ENGRAVED_STONES_OK','GREEN_STONE_OK','INFINITE_WAY_TRAINING_SMOKE_OK')
+            '--training-smoke' = @('SIDE_BATTLE_PROJECTION_OK','SIDE_BATTLE_UNDERGROUND_FLOOR_OK','SIDE_BATTLE_REPLAY_OK','SIDE_BATTLE_TIMING_OK','COMBAT_PRESENTATION_PACING_OK','SIDE_BATTLE_CAMERA_OK','BATTLE_DEPTH_PROTOTYPE_OK','BASIC_DEFENSE_CRITICAL_OK','HEAL_PERIODIC_CRITICAL_OK','BATTLE_ART_SEAL_OK','SINGLE_BATTLE_SYSTEM_OK','SIDE_BATTLE_CHARSETS_OK','SIDE_BATTLE_TARGET_HALO_OK','SIDE_BATTLE_ATLAS_OK','MINA_BEAR_PAINT_OK','PERCE_NUIT_PAINT_OK','HIMLIT_SCRIPT_REPLAY_OK','HIMLIT_DIALOGUE_GATE_OK','SIDE_BATTLE_RETRY_OK','NATIVE_DOSSIER_BRANCH_ATLAS_OK','COMBAT_ARTS_CATEGORY_OK','COMBAT_ARTS_EFFECTS_OK','PROLOGUE_ENEMIES_OK','GIANT_SALAMANDER_OK','SALAMANDER_BREATH_PAINT_OK','FOLIE_BATTLE_TRANSACTION_OK','FOLIE_FINDS_COMBAT_OK','GROTTO_BATTLE_TRANSACTION_OK','PRIESTESS_BLESSING_COMBAT_OK','ENGRAVED_STONES_OK','GREEN_STONE_OK','INFINITE_WAY_TRAINING_SMOKE_OK')
             '--lentilles-smoke' = @('PROLOGUE_LIVE_OK lentilles','TEMPLE_LENTILLES_OK','LENTILLES_NOTE_DIALOGUE_PAGES_OK','LENTILLES_DEPTH_LANTERN_OK','LENTILLES_ARRIVAL_SEALS_OK','EXPLORATION_ART_MANA_OK','LENTILLES_ARTS_LESSON_OK','LENTILLES_PUZZLE_OK','EXPLORATION_QUICK_ARTS_OK')
             '--folie-smoke' = @('PROLOGUE_LIVE_OK folie','TEMPLE_FOLIE_OK','FOLIE_ENCOUNTER_METER_OK','FOLIE_ROOM_FINDS_OK','FOLIE_PASSAGE_MARKERS_OK')
             '--folie-flow-smoke' = @('LENTILLES_STAIR_BOTTOM_OK','FOLIE_FIRST_ENTRY_OK','FOLIE_ARRIVAL_DIALOGUE_OK','FOLIE_LENTILLES_RETURN_OK','TEMPLE_FOLIE_FLOW_OK')
@@ -66,13 +66,27 @@ Describe 'Native launcher and verification scripts' {
             '--grotte-flow-smoke' = @('GROTTO_FOLIE_EXIT_OK','GROTTO_PLANT_FIRST_OK','GROTTO_ARRIVAL_DIALOGUE_OK','BATTLE_DEPTH_STAGE_OK : Grotte C','GROTTO_BATTLE_FLOW_VICTORY_OK','GROTTO_AFTERMATH_OK','GROTTO_RUNES_AFTER_BATTLE_OK','GROTTO_AFTERMATH_REENTRY_OK','GROTTO_FLOW_OK','GROTTO_RUNES_DIALOGUE_PAGES_OK','GROTTO_AFTERMATH_DIALOGUE_PAGES_OK')
             '--faille-smoke' = @('FERN_WALK_OK')
             '--faille-story-smoke' = @('FERN_STORY_OK','FERN_STORY_DIALOGUE_PAGES_OK')
-            '--faille-flow-smoke' = @('FERN_STORY_OK','FERN_STORY_DIALOGUE_PAGES_OK','FERN_OBSERVATIONS_OK','FERN_LOOT_OK','FERN_WALK_OK','CORRIDOR_WALK_OK','CORRIDOR_FLOW_OK','FERN_FLOW_OK','PROLOGUE_END_LIVE_OK','PROLOGUE_END_CONTINUATION_OK','NOOOLUTH_CANONICAL_CAMPAIGN_OK','NOOOLUTH_OPENING_OK','NOOOLUTH_OPENING_RELOAD_OK','NOOOLUTH_LEGACY_DEEP_RESUME_OK')
-            '--noooluth-smoke' = @('NOOOLUTH_HEIGHT_OK','NOOOLUTH_WEATHER_VISUAL_OK','NOOOLUTH_INPUT_OK','NOOOLUTH_ROOT_HEIGHT_OK','NOOOLUTH_BELVEDERE_OK crags','NOOOLUTH_BELVEDERE_OK city','NOOOLUTH_CONTINUOUS_WORLD_OK')
+            '--faille-flow-smoke' = @('FERN_STORY_OK','FERN_STORY_DIALOGUE_PAGES_OK','FERN_OBSERVATIONS_OK','FERN_LOOT_OK','FERN_WALK_OK','CORRIDOR_WALK_OK','CORRIDOR_FLOW_OK','FERN_FLOW_OK','PROLOGUE_END_LIVE_OK','PROLOGUE_END_CONTINUATION_OK','NOOOLUTH_CANONICAL_CAMPAIGN_OK','NOOOLUTH_HORIZON_OK','NOOOLUTH_OPENING_OK','NOOOLUTH_OPENING_RELOAD_OK','NOOOLUTH_LEGACY_DEEP_RESUME_OK')
+            '--noooluth-smoke' = @('NOOOLUTH_HEIGHT_OK','NOOOLUTH_WEATHER_VISUAL_OK','NOOOLUTH_INPUT_OK','NOOOLUTH_ROOT_HEIGHT_OK','NOOOLUTH_BELVEDERE_OK crags-2','NOOOLUTH_BELVEDERE_OK city','NOOOLUTH_CONTINUOUS_WORLD_OK : 33 lieux / 34 plaques jouables, 38 raccords')
             '--noooluth-regional-smoke' = @('NOOOLUTH_REGIONAL_CLIMATE_OK six états','NOOOLUTH_REGIONAL_STATE_PROOF_OK frost','NOOOLUTH_REGIONAL_STATE_PROOF_OK dry')
-            '--noooluth-resume-smoke' = @('NOOOLUTH_LEGACY_ARCHIVE_OK','NOOOLUTH_TITLE_RESUME_OK','NOOOLUTH_CANONICAL_CAMPAIGN_OK','NOOOLUTH_OPENING_OK','NOOOLUTH_OPENING_RELOAD_OK','NOOOLUTH_LEGACY_DEEP_RESUME_OK')
+            '--noooluth-basin-smoke' = @('NOOOLUTH_BASIN_FOUR_NIGHT_MASKS_OK','NOOOLUTH_BASIN_SIX_STATES_OK','NOOOLUTH_BASIN_EVACUATION_RELOAD_OK','NOOOLUTH_BASIN_NIGHT_RELOAD_OK','NOOOLUTH_LOCAL_CLIMATE_HOLD_OK')
+            '--noooluth-ecology-smoke' = @('NOOOLUTH_ECOLOGY_OK','NOOOLUTH_ECOLOGY_SCENE_OK','NOOOLUTH_SPECIES_HABITATS_OK','NOOOLUTH_HERDS_OK','NOOOLUTH_MOTION_OK','NOOOLUTH_PASSAGE_OK')
+            '--noooluth-traversals-smoke' = @('NOOOLUTH_TWELVE_TRAVERSALS_OK','NOOOLUTH_THREE_SUNS_OK')
+            '--noooluth-rest-smoke' = @('NOOOLUTH_SHELTERS_OK','NOOOLUTH_REST_UI_OK')
+            '--noooluth-story-gates-smoke' = @('NOOOLUTH_STORY_BARRIERS_OK','NOOOLUTH_STORY_BARRIERS_SCENE_OK')
+            '--noooluth-hotel-smoke' = @('NOOOLUTH_HOTEL_LAYOUT_OK','NOOOLUTH_HOTEL_DIALOGUES_OK','NOOOLUTH_HOTEL_DIALOGUE_REPLAY_OK','NOOOLUTH_HOTEL_APPLE_OK','NOOOLUTH_HOTEL_LOOT_OK','NOOOLUTH_HOTEL_LOOT_MENU_OK','NOOOLUTH_HOTEL_SLEEP_OK','NOOOLUTH_HOTEL_OK')
+            '--noooluth-city-arrival-smoke' = @('NOOOLUTH_CITY_ARRIVAL_OK','NOOOLUTH_CITY_DREAM_CONTINUOUS_OK')
+            '--noooluth-town-smoke' = @('NOOOLUTH_CITY_GATES_OK','NOOOLUTH_TOWN_LIFE_OK','NOOOLUTH_EQUIPMENT_OK','NOOOLUTH_EQUIPMENT_UI_OK','NOOOLUTH_COMMERCE_OK','NOOOLUTH_TOWN_SHOPS_UI_OK','NOOOLUTH_MARKET_RING_OK','NOOOLUTH_TOWN_OK')
+            '--noooluth-market-archive-smoke' = @('NOOOLUTH_MARKET_ARCHIVE_OK counter-after-wake','NOOOLUTH_MARKET_ARCHIVE_OK upper-landing','NOOOLUTH_MARKET_ARCHIVE_OK counter-before-wake')
+            '--noooluth-lab-smoke' = @('NOOOLUTH_LAB_LAYOUT_OK','NOOOLUTH_LAB_ARCHIVE_OK','NOOOLUTH_LAB_OK')
+            '--mina-dream-smoke' = @('MINA_DREAM_COMBAT_OK','MINA_DREAM_FLOW_OK')
+            '--noooluth-resume-smoke' = @('NOOOLUTH_LEGACY_ARCHIVE_OK','NOOOLUTH_TITLE_RESUME_OK','NOOOLUTH_CANONICAL_CAMPAIGN_OK','NOOOLUTH_HORIZON_OK','NOOOLUTH_OPENING_OK','NOOOLUTH_OPENING_RELOAD_OK','NOOOLUTH_LEGACY_DEEP_RESUME_OK')
             '--noooluth-cartography-smoke' = @('NOOOLUTH_CARTOGRAPHY_OK')
             '--native-campaign-smoke' = @('NATIVE_CAMPAIGN_SMOKE_OK','NATIVE_CAMPAIGN_UI_OK')
             '--developer' = @('BATTLE_METER_ACCESS_OK developer ready','BATTLE_METER_ACCESS_OK developer verdict','CLEARING_RETURN_OK')
+        }
+        if (-not $markers.ContainsKey($mode)) {
+            throw "Unknown Godot smoke fixture mode: $mode"
         }
         $markers[$mode] | Where-Object { $_ -ne $state.MissingMarker } | Set-Content -LiteralPath $log
         return
@@ -221,11 +235,48 @@ Describe 'Native launcher and verification scripts' {
         It 'runs all native smoke scenarios, in order, and does not export by default' {
             & $verifyNative -Godot $godotFixture
             $commands = $global:IwNativeLauncherTest.Commands
-            $commands.Count | Should -Be 27
+            $commands.Count | Should -Be 38
             ($commands[0] -join '|') | Should -Be "--headless|--editor|--import|--path|$project"
             ($commands[1] -join '|') | Should -Be 'dotnet|build|InfiniteWay.csproj|-m:1'
-            ($commands[2..26].ForEach({ $_[-1] }) -join '|') | Should -Be '--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--passage-visual-smoke|--palace-smoke|--clearing-intro-smoke|--developer|--training-smoke|--lentilles-smoke|--folie-smoke|--folie-flow-smoke|--folie-encounter-flow-smoke|--grotte-smoke|--grotte-story-smoke|--grotte-aftermath-smoke|--grotte-flow-smoke|--faille-smoke|--faille-story-smoke|--faille-flow-smoke|--noooluth-smoke|--noooluth-regional-smoke|--noooluth-resume-smoke|--noooluth-cartography-smoke|--native-campaign-smoke'
+            ($commands[2..37].ForEach({ $_[-1] }) -join '|') | Should -Be '--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--passage-visual-smoke|--palace-smoke|--clearing-intro-smoke|--developer|--training-smoke|--lentilles-smoke|--folie-smoke|--folie-flow-smoke|--folie-encounter-flow-smoke|--grotte-smoke|--grotte-story-smoke|--grotte-aftermath-smoke|--grotte-flow-smoke|--faille-smoke|--faille-story-smoke|--faille-flow-smoke|--noooluth-smoke|--noooluth-regional-smoke|--noooluth-basin-smoke|--noooluth-ecology-smoke|--noooluth-traversals-smoke|--noooluth-rest-smoke|--noooluth-story-gates-smoke|--noooluth-hotel-smoke|--noooluth-city-arrival-smoke|--noooluth-town-smoke|--noooluth-market-archive-smoke|--noooluth-lab-smoke|--mina-dream-smoke|--noooluth-resume-smoke|--noooluth-cartography-smoke|--native-campaign-smoke'
             (Get-Location).Path | Should -Be $previousLocation
+        }
+
+        It 'passes special smoke arguments and the market archive scene at the correct command boundary' {
+            & $verifyNative -Godot $godotFixture
+            $commands = $global:IwNativeLauncherTest.Commands
+            foreach ($mode in @('--noooluth-city-arrival-smoke','--noooluth-town-smoke','--mina-dream-smoke')) {
+                $command = $commands | Where-Object { $_[-1] -eq $mode } | ForEach-Object { ,$_ }
+                $separator = [array]::IndexOf($command, '--')
+                ($command[($separator + 1)..($command.Count - 1)] -join '|') | Should -Be "--noooluth-preview|$mode"
+            }
+            $command = $commands | Where-Object { $_[-1] -eq '--developer' } | ForEach-Object { ,$_ }
+            $separator = [array]::IndexOf($command, '--')
+            ($command[($separator + 1)..($command.Count - 1)] -join '|') | Should -Be '--clearing-intro-smoke|--developer'
+            $command = $commands | Where-Object { $_[-1] -eq '--noooluth-market-archive-smoke' } | ForEach-Object { ,$_ }
+            $separator = [array]::IndexOf($command, '--')
+            $command[$separator - 1] | Should -Be 'res://NoOoluthMarketArchiveRegression.tscn'
+            ($command[($separator + 1)..($command.Count - 1)] -join '|') | Should -Be '--noooluth-market-archive-smoke'
+        }
+
+        It 'requires <marker> in the corresponding <mode> smoke log' -ForEach @(
+            @{ marker = 'MINA_BEAR_PAINT_OK'; mode = 'training-smoke' }
+            @{ marker = 'NOOOLUTH_HORIZON_OK'; mode = 'faille-flow-smoke' }
+            @{ marker = 'NOOOLUTH_BELVEDERE_OK crags-2'; mode = 'noooluth-smoke' }
+            @{ marker = 'NOOOLUTH_BASIN_SIX_STATES_OK'; mode = 'noooluth-basin-smoke' }
+            @{ marker = 'NOOOLUTH_ECOLOGY_SCENE_OK'; mode = 'noooluth-ecology-smoke' }
+            @{ marker = 'NOOOLUTH_TWELVE_TRAVERSALS_OK'; mode = 'noooluth-traversals-smoke' }
+            @{ marker = 'NOOOLUTH_REST_UI_OK'; mode = 'noooluth-rest-smoke' }
+            @{ marker = 'NOOOLUTH_STORY_BARRIERS_SCENE_OK'; mode = 'noooluth-story-gates-smoke' }
+            @{ marker = 'NOOOLUTH_HOTEL_SLEEP_OK'; mode = 'noooluth-hotel-smoke' }
+            @{ marker = 'NOOOLUTH_CITY_DREAM_CONTINUOUS_OK'; mode = 'noooluth-city-arrival-smoke' }
+            @{ marker = 'NOOOLUTH_EQUIPMENT_UI_OK'; mode = 'noooluth-town-smoke' }
+            @{ marker = 'NOOOLUTH_MARKET_ARCHIVE_OK upper-landing'; mode = 'noooluth-market-archive-smoke' }
+            @{ marker = 'NOOOLUTH_LAB_ARCHIVE_OK'; mode = 'noooluth-lab-smoke' }
+            @{ marker = 'MINA_DREAM_COMBAT_OK'; mode = 'mina-dream-smoke' }
+        ) {
+            $global:IwNativeLauncherTest.MissingMarker = $marker
+            { & $verifyNative -Godot $godotFixture } | Should -Throw "*$mode did not produce '$marker'*"
         }
 
         It 'does not compile after import fails' {
@@ -258,8 +309,8 @@ Describe 'Native launcher and verification scripts' {
         }
 
         It 'rejects a forest build without a complete continuous traversal' {
-            $global:IwNativeLauncherTest.MissingMarker = 'NOOOLUTH_CONTINUOUS_WORLD_OK'
-            { & $verifyNative -Godot $godotFixture } | Should -Throw "*noooluth-smoke did not produce 'NOOOLUTH_CONTINUOUS_WORLD_OK'*"
+            $global:IwNativeLauncherTest.MissingMarker = 'NOOOLUTH_CONTINUOUS_WORLD_OK : 33 lieux / 34 plaques jouables, 38 raccords'
+            { & $verifyNative -Godot $godotFixture } | Should -Throw "*noooluth-smoke did not produce 'NOOOLUTH_CONTINUOUS_WORLD_OK : 33 lieux / 34 plaques jouables, 38 raccords'*"
         }
 
         It 'rejects a prologue build without continuity into Act II' {

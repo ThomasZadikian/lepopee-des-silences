@@ -53,6 +53,10 @@ jobs:
 
   game-desktop:
     uses: ./.github/workflows/_native-windows.yml
+    with:
+      # Keep the tested bundle on canonical develop pushes, even when the
+      # candidate workflow is absent from the default branch. PR jobs only test.
+      package: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
 
   native-launcher-tests:
     name: Windows launcher script tests
