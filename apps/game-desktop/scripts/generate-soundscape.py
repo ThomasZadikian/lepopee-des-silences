@@ -2,12 +2,16 @@
 """Original procedural Foley. No samples, music, or external audio sources.
 Requires numpy and scipy; deterministic seed for reproducibility.
 """
+from argparse import ArgumentParser
 from pathlib import Path
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
 
-ROOT=Path(__file__).resolve().parents[1]/"assets/audio"
+parser = ArgumentParser(description=__doc__)
+parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parents[1]/"assets/audio",
+                    help="Write the generated WAV files here instead of changing game assets.")
+ROOT = parser.parse_args().output_dir.resolve()
 SR=32000
 rng=np.random.default_rng(20261225)
 def tt(s): return np.arange(round(SR*s))/SR
