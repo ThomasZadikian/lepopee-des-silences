@@ -1358,9 +1358,13 @@
         132,
         109.47
       ],
-      "blockingRadius": 0,
+      "blockingRadius": 9.9,
       "breeze": true,
-      "height": "ground"
+      "height": "ground",
+      "depthAnchor": [
+        1741.6,
+        1352.3
+      ]
     },
     {
       "layer": 13,

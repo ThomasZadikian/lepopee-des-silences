@@ -103,6 +103,7 @@ public partial class SideBattle
     });
     private Vector2 Offset(Guid id)
     {
+        if(DreamEyeOffset(id) is Vector2 dreamOffset)return dreamOffset;
         if(ScriptedOffset(id) is Vector2 scripted)return scripted;
         if (reduced || phase != "action" || cue == null || !frames.TryGetValue(cue.ActorId, out var actor)) return Vector2.Zero;
         var t = elapsed<=contactAt ? .44f*elapsed/Math.Max(.001f,contactAt)
@@ -183,9 +184,16 @@ public partial class SideBattle
             int index=Array.IndexOf(seats,seat);
             float age=hitAt.TryGetValue(seat.Id,out float at)?(visualClock-at)*1000/actionScale:float.PositiveInfinity;
             // Phase freezes the initial cell on entry or reduced-motion, as in the web client.
-            int frame=reduced||phase=="opening"?0:BattleCharsets.Frame(seat.Figure,visualClock+index*.43f,action?cue:null,progress,age);
+            int frame=reduced||phase=="opening"||DreamFrozen(seat.Id)?0:BattleCharsets.Frame(seat.Figure,visualClock+index*.43f,action?cue:null,progress,age);
             var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
             return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,foot,bounds.Size.Y),BattleCharsets.Cell(frame));
+        }
+        if(seat.Figure=="dream-eye")
+        {
+            var art=Tex("mina-dream/eye.png");
+            float pulse=DreamEyePulse();
+            var size=art.GetSize()*(bounds.Size.Y/art.GetHeight())*pulse;
+            return(art,new Rect2(new Vector2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y-36),size),null);
         }
         if(seat.Figure=="wolf")
         {
@@ -278,7 +286,7 @@ public partial class SideBattle
         if(showHalo&&automatic&&panel=="target"&&selection?.Targets.FirstOrDefault() is Guid candidate)
             hovered=candidate; // Show the exact target the demonstration will confirm.
         bool threatPreview=phase=="enemy-choice"&&cue!=null&&EnemyChoiceLocked(cue);
-        foreach (var s in seats.OrderBy(x => frames[x.Id].Foot.Y).OrderBy(x => cue?.ActorId == x.Id))
+        foreach (var s in seats.OrderBy(x => frames[x.Id].Foot.Y).OrderBy(x => stage==BattleStage.MinaDream&&dreamGaze ? x.Ally : cue?.ActorId == x.Id))
         {
             var rect = frames[s.Id].Bounds; rect.Position += Offset(s.Id);
             if(life[s.Id]<=0)
@@ -313,10 +321,11 @@ public partial class SideBattle
             if(showHalo&&TutorialAction==ClearingEncounter.InspectAction&&!s.Ally)
                 halo=new BattleTargetHalo.State(true,true,BattleTargetHalo.Focus,BattleTargetHalo.Pulse(visualClock,reduced));
             var color=halo.Colour;
+            if(DreamFrozen(s.Id))halo=new BattleTargetHalo.State(true,false,new Color("b76ff9"),BattleTargetHalo.Pulse(visualClock,reduced));
             targetHalo.Draw(this,art,source,destination,halo);
             var tint = life[s.Id] <= 0 ? new Color(.44f, .42f, .5f, .5f) : Colors.White;
             if (hit && elapsed < impactShownAt+.18f*actionScale && cue?.Impacts.Any(h => h.CombatantId == s.Id && h.VitalityDelta > 0) == true) tint = new(1.7f, .73f, .6f);
-            else tint*=SceneTint(new Vector2(rect.GetCenter().X,rect.End.Y));
+            else if(s.Figure!="dream-eye")tint*=SceneTint(new Vector2(rect.GetCenter().X,rect.End.Y));
             bool intangible=s.Figure=="prologue-veilleur"&&roster.Any(u=>u.Combatant.Id==s.Id&&u.Combatant.StatusEffects.Any(e=>e.Key==PrologueEnemySkills.DisappearStatus));
             float vanish=s.Figure=="prologue-veilleur"&&phase=="action"&&cue?.ActorId==s.Id&&cue.SkillKey==PrologueEnemySkills.Disappear
                 ?Mathf.SmoothStep(0,contactAt,elapsed):intangible?1:0;
@@ -752,16 +761,17 @@ public partial class SideBattle
         if(AtlasOpen){DrawEnemyAtlas();return;}
         WorldTransform();
         if (!IsClearing && battleDepth==null) DrawBattleBackdrop();
+        if(dreamSky!=null)DrawTextureRect(dreamSky.Texture,new Rect2(Vector2.Zero,Canvas),false);
         battleDepth?.DrawMiddle(this);
         DrawUndergroundLights();
-        DrawRankGround();DrawCombatVeil();DrawArtSeal();
+        DrawRankGround();DrawCombatVeil();DrawArtSeal();DrawDreamEyeLight();
         if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
             DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));
         Figures();DrawPersistentFigures();
         if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.FlameBreath)DrawSalamanderBreath();
         battleDepth?.DrawForeground(this,visualClock,reduced);
         ScreenTransform();
-        if(DrawScriptedDialogue()||DrawReward()||DrawTutorialGuard())return;
+        if(DrawDreamDialogue()||DrawScriptedDialogue()||DrawReward()||DrawTutorialGuard())return;
         if (phase is "opening" or "turn" or "verdict")
         {
             DrawRect(new(Vector2.Zero, Canvas), new(0.03f, .02f, .08f, .55f));
@@ -786,7 +796,7 @@ public partial class SideBattle
             else
             {
                 FadeBand(302, 350); Center("◇", 370, 42, gold, false); Center("FIN DU COMBAT", 418, 18, gold, false);
-                Center(ScriptedVerdict(view.Status), 512, 89);
+                Center(stage==BattleStage.MinaDream?"Défaite":ScriptedVerdict(view.Status), 512, 89);
             }
         }
         else Hud();

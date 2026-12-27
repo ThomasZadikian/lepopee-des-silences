@@ -356,3 +356,18 @@
 - Lit des ammonites et Voûte vivante : six variantes chacun, 38 connexions permanentes, douze traversées physiques exclusives réellement liées à la carte et aux surfaces.
 - 15 espèces et 24 habitats ; faune groupée, rendu/animations selon distance et météo, ombres de contact peintes, aucun blocage de progression par un animal.
 - Changement local sécurisé et persistant au milieu d'une traversée ; horloge des trois astres, 7 jours de prévision et six abris de repos. Pas de changement narratif ni de mécanique du colosse.
+
+### Acte II · orientation vers la capitale
+- Le grand cuirassé endormi bloque le passage nord de G3 avant la suite du récit et répond à l'observation par un message simple.
+- Le passage G4 → Bassin suspendu reste fermé par un lierre rougeoyant non interactif, quel que soit le climat. Les raccords de la canopée vers la capitale restent praticables.
+
+### No’Ooluth — hôtel
+- Deux niveaux accessibles depuis la capitale dans les six états climatiques : réception et salon, quatre chambres individuelles et chambre à trois lits, escaliers et sortie raccordés au déplacement.
+- Fenêtres à météo dynamique (accalmie, sécheresse, gel, orage, obscurité, transition), lumières projetées, cheminée et poussières lumineuses ; les intempéries ne pénètrent pas dans l'hôtel. Découpe de profondeur des éléments traversables, collisions et chemins indépendants du climat.
+- Sept habitants et chef, dialogues de proximité ; la réception offre une chambre pour la nuit. Reprise intérieure enregistrée sans modifier la position géographique de la ville. La cinématique d'arrivée et le scénario climatique restent à raccorder ensuite.
+- Dialogues complets des sept habitants de l'hôtel : Iridia, Arthur, Illia, Moteno, Althéa, Sélane et Liora. Reprises Arthur (refus seul) et Moteno (question sur les Arts) mémorisées dans la progression, autres dialogues rejouables intégralement. Les compagnons apparaissent seulement durant les conversations concernées ; gestes d'Ourson et acquiescement, portrait des héros, pagination commune et prénom du joueur.
+- Hôtel : cristal sombre révélé exclusivement dans la portée du Voile, crédit unique de 15 Éclats du Palais au portefeuille local (règles `PlayerProgression`), intervention du PNJ le plus proche puis rappel de la monnaie. Un fruit sur la table donne une Pomme commune, consommable en menu ou en combat sur un allié vivant : 20 PV + 5 PM, plafonnés au max. Effets, reprise et non-duplication testés.
+- Première nuit : Althéa propose de dormir ou de poursuivre l'exploration. En cas d'acceptation, fondu de transition vers l'étage, trois charsets rejoignent des lits séparés, poses endormies, fondu noir et point de reprise pour le futur rêve de Mina. Pendant cette séquence, contrôle bloqué. Raccord du rêve à effectuer après validation de son contenu ; le prototype revient au contrôle de la chambre après le fondu pour éviter un blocage de la partie.
+
+- Acte II : l’endormissement de l’hôtel ouvre le rêve de Mina (plateforme aquarelle, No’Ooluth animé, Mina jouable seule). Interaction avec l’Œil et duel scénarisé sur SideBattle : caractéristiques finales de niveau 17, Regard infini, aura violette et défaite non létale. Progression et reprise préservées, retour sur la plateforme en attente de la suite narrative.
+- Acte II : scène d’arrivée dans la Cité en creux, escorte du groupe jusqu’au chef, véritable transition vers l’orage et refuge à l’hôtel. Les dialogues météorologiques et sur Hizumi sont raccordés à une progression sauvegardée.

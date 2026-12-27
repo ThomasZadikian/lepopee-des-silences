@@ -2,7 +2,7 @@ using Godot;
 
 // Approved, single native combat screen. Stage is only the presentation context;
 // all encounters, including training and scripted bosses, use TacticalCombat.
-internal enum BattleStage { Training, Clearing, Hall, Palier, ProloguePreview, PrologueEncounter, GrottoEncounter, GrottoPreview }
+internal enum BattleStage { Training, Clearing, Hall, Palier, ProloguePreview, PrologueEncounter, GrottoEncounter, GrottoPreview, MinaDream }
 
 internal static class BattleScreen
 {
@@ -111,6 +111,13 @@ internal static class BattleScreen
             }
         };
         if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la rencontre de la salamandre.");}
+    }
+
+    internal static SideBattle CreateMinaDream(NativePrologueInventory inventory)
+    {
+        var battle=Instantiate();
+        battle.Configure(BattleStage.MinaDream,new MinaDreamBattleSession(inventory),"Rêve de Mina");
+        return battle;
     }
 
     private static SideBattle Instantiate()=>GD.Load<PackedScene>(ScenePath).Instantiate<SideBattle>();

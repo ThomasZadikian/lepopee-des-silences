@@ -165,18 +165,23 @@ internal static class NativeUi
     }
 
     internal static void DrawConversation(CanvasItem canvas,string speaker,
-        string visibleText,string action,Texture2D? portrait=null)
+        string visibleText,string action,Texture2D? portrait=null,int sideDock=0)
     {
         var box=ConversationFrame;
         if(portrait!=null)
         {
             float scale=Mathf.Min(285f/portrait.GetWidth(),430f/portrait.GetHeight());
             var size=portrait.GetSize()*scale;
-            canvas.DrawTextureRect(portrait,new Rect2(box.Position+new Vector2(-55,13-size.Y),size),false);
+            if(sideDock==0)canvas.DrawTextureRect(portrait,new Rect2(box.Position+new Vector2(-55,13-size.Y),size),false);
+            else{
+                scale=Mathf.Min(245f/portrait.GetWidth(),310f/portrait.GetHeight());size=portrait.GetSize()*scale;
+                var origin=new Vector2(sideDock<0?300-size.X:1372,box.End.Y-size.Y);
+                canvas.DrawTextureRect(portrait,new Rect2(origin,size),false);
+            }
         }
         DrawPanel(canvas,box);
         var font=ThemeDB.FallbackFont;
-        var left=ConversationTextOrigin(box,portrait!=null);
+        var left=ConversationTextOrigin(box,portrait!=null&&sideDock==0);
         canvas.DrawString(Veilles.Title,left+new Vector2(0,DialogueTitleBaseline),speaker,HorizontalAlignment.Left,-1,DialogueTitleSize,Gold);
         int row=0;
         foreach(var line in visibleText.Split('\n').Take(DialogueLines))

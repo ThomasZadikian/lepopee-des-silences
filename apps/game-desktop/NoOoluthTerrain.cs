@@ -10,7 +10,10 @@ internal sealed class NoOoluthTerrain
     internal const string Ground="ground", Upper="upper";
     internal static readonly string[] LayerNames=["Lointains","CanopéeLointaine","SolPeint","Liaisons","Eau","DétailsSol","SousBois","RochesRacines","Ombres","FloreBasse","OcclusionTroncs","Porteur","FloreHaute","PremierPlan","Lumières","Particules"];
     internal sealed record Cut(int Layer,Vector2[] Poly,Vector2 Anchor,string Height,bool Deck);
-    internal sealed record Prop(int Layer,string Texture,Vector2 Foot,Vector2 Size,float BlockingRadius,string Height,bool Breeze);
+    internal sealed record Prop(int Layer,string Texture,Vector2 Foot,Vector2 Size,float BlockingRadius,string Height,bool Breeze,Vector2? DepthAnchor=null)
+    {
+        internal Vector2 Contact=>DepthAnchor??Foot;
+    }
     internal sealed record Route(string Id,Vector2[] Points,NoOoluthCartography.Access State=NoOoluthCartography.Access.Open);
     internal sealed record Discovery(string Id,string Name,Vector2 At,string Height,string Climate,string Kind,float Radius,string? Note=null);
     internal sealed record Connection(string From,string To,Vector2 Start,Vector2 End);
@@ -55,7 +58,7 @@ internal sealed class NoOoluthTerrain
                     if(upper){UpperWalkable=Polygons(level,"walkable");UpperObstacles=Polygons(level,"obstacles");}
                 }
             Cuts=e.TryGetProperty("cuts",out var cuts)?cuts.EnumerateArray().Select(c=>new Cut(c.GetProperty("layer").GetInt32(),Polygon(c.GetProperty("poly")),Point(c.GetProperty("anchor")),Height(c),c.TryGetProperty("deck",out var deck)&&deck.GetBoolean())).ToArray():[];
-            Props=e.TryGetProperty("props",out var props)?props.EnumerateArray().Select(p=>new Prop(p.GetProperty("layer").GetInt32(),RequiredString(p,"texture"),Point(p.GetProperty("foot")),Point(p.GetProperty("size")),p.TryGetProperty("blockingRadius",out var radius)?Mathf.Max(0,radius.GetSingle()):0,Height(p),p.TryGetProperty("breeze",out var wind)?wind.GetBoolean():p.GetProperty("layer").GetInt32() is 6 or 9 or 12)).ToArray():[];
+            Props=e.TryGetProperty("props",out var props)?props.EnumerateArray().Select(p=>new Prop(p.GetProperty("layer").GetInt32(),RequiredString(p,"texture"),Point(p.GetProperty("foot")),Point(p.GetProperty("size")),p.TryGetProperty("blockingRadius",out var radius)?Mathf.Max(0,radius.GetSingle()):0,Height(p),p.TryGetProperty("breeze",out var wind)?wind.GetBoolean():p.GetProperty("layer").GetInt32() is 6 or 9 or 12,p.TryGetProperty("depthAnchor",out var anchor)?Point(anchor):null)).ToArray():[];
             // Painted water can also be a shallow ford. Only explicit flood
             // masks close the ground floor. The raised deck stays independent.
             if(e.TryGetProperty("waterBlocksGround",out var flood)&&flood.GetBoolean())
@@ -70,7 +73,7 @@ internal sealed class NoOoluthTerrain
                 foreach(var polygon in Walkable.Concat(Obstacles))
                     for(int i=0;i<polygon.Length;i++)ExcludeBoundary(polygon[i],polygon[(i+1)%polygon.Length]);
                 foreach(var prop in solids)
-                    ExcludeBoundary(prop.Foot-Vector2.One*prop.BlockingRadius,prop.Foot+Vector2.One*prop.BlockingRadius);
+                    ExcludeBoundary(prop.Contact-Vector2.One*prop.BlockingRadius,prop.Contact+Vector2.One*prop.BlockingRadius);
             }
             if(Cuts.Any(c=>c.Deck&&c.Height!=Upper))throw new InvalidDataException("Tablier sans hauteur : "+Id);
             if(Cuts.Any(c=>c.Layer<0||c.Layer>15)||Props.Any(p=>p.Layer<0||p.Layer>15||p.Size.X<=0||p.Size.Y<=0))throw new InvalidDataException("Calque ou taille invalide : "+Id);
@@ -118,7 +121,7 @@ internal sealed class NoOoluthTerrain
             Vector2 q=world-Origin;
             if(Contains(level==Upper?upperWalls:walls,q))return true;
             foreach(var prop in solids)
-                if(prop.Height==level&&q.DistanceSquaredTo(prop.Foot)<prop.BlockingRadius*prop.BlockingRadius)return true;
+                if(prop.Height==level&&q.DistanceSquaredTo(prop.Contact)<prop.BlockingRadius*prop.BlockingRadius)return true;
             return false;
         }
     }
@@ -230,10 +233,16 @@ internal sealed class NoOoluthTerrain
         return best!;
     }
     internal Sector BusinessRegion(Vector2 p)=>business[Region(p).RegionId];
+    internal bool StoryBarriersEnabled {get;set;}
+    internal bool CityExitGuardsEnabled {get;set;}
+    internal Vector2[] CityResidentFootprints {get;set;}=[];
     internal bool Can(Vector2 p)=>Can(p,Ground);
     internal bool Can(Vector2 p,string level)
     {
         if(!float.IsFinite(p.X)||!float.IsFinite(p.Y)||!Bounds.HasPoint(p))return false;
+        if(StoryBarriersEnabled&&NoOoluthStoryBarriers.Blocks(p))return false;
+        if(CityExitGuardsEnabled&&NoOoluthCityGates.Blocks(p))return false;
+        if(level==Ground&&CityResidentFootprints.Any(f=>f.DistanceSquaredTo(p)<18*18))return false;
         foreach(var s in Candidates(p))
             if(s.Bounds.Grow(1).HasPoint(p)&&s.Can(p,level))return true;
         if(level!=Ground)return false;
@@ -494,6 +503,7 @@ internal sealed class NoOoluthScenery
     internal static int CutDepth(NoOoluthTerrain.Cut cut,Vector2 origin)=>
         cut.Deck?150:Z(cut.Layer,origin+cut.Anchor,cut.Height);
     internal static int ActorDepth(NoOoluthTerrain.Pose p)=>Z(11,p.Foot,p.Height);
+    internal static int PropDepth(NoOoluthTerrain.Prop p,Vector2 origin)=>Z(p.Layer,origin+p.Contact,p.Height);
 
     internal NoOoluthScenery(Node2D world,NoOoluthTerrain terrain,bool reduced,NoOoluthWeather.Climate? climate=null,IReadOnlyDictionary<string,Texture2D>? prewarmed=null,NoOoluthEcology.Simulation? ecology=null)
     {
@@ -657,7 +667,7 @@ internal sealed class NoOoluthScenery
         {
             var texture=LoadTexture(p.Texture);
             var sprite=new Sprite2D{Texture=texture,Centered=false,Position=p.Foot-new Vector2(p.Size.X*.5f,p.Size.Y),
-                Scale=p.Size/texture.GetSize(),ZIndex=Z(p.Layer,s.Origin+p.Foot,p.Height),TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
+                Scale=p.Size/texture.GetSize(),ZIndex=PropDepth(p,s.Origin),TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
             Node(chunk,p.Layer).AddChild(sprite);
             bool canBreeze=p.Breeze&&floraCount<12&&!p.Texture.EndsWith("fungi.webp",StringComparison.Ordinal);
             if(canBreeze)floraCount++;
@@ -672,11 +682,40 @@ internal sealed class NoOoluthScenery
             // painted soil; keep the small shadow independent of collision.
             float contact=p.BlockingRadius>0?p.BlockingRadius:
                 p.Layer is 6 or 7 or 9 or 10 or 12?Mathf.Clamp(p.Size.X*.105f,10,42):0;
-            if(contact>0&&p.Layer>=6&&p.Layer<=12&&!masks.Any(m=>m.Can(s.Origin+p.Foot,p.Height)))
+            if(contact>0&&p.Layer>=6&&p.Layer<=12&&!masks.Any(m=>m.Can(s.Origin+p.Contact,p.Height)))
             {
-                var shade=new Sprite2D{Texture=brush,Position=p.Foot,Scale=new(Mathf.Clamp(contact/25,.3f,3.8f),Mathf.Clamp(contact/79,.20f,1.1f)),Modulate=new(.02f,.03f,.025f,p.BlockingRadius>0?.30f:.18f),Material=flat,ZIndex=Z(8,s.Origin+p.Foot,p.Height)};
+                var shade=new Sprite2D{Texture=brush,Position=p.Contact,Scale=new(Mathf.Clamp(contact/25,.3f,3.8f),Mathf.Clamp(contact/79,.20f,1.1f)),Modulate=new(.02f,.03f,.025f,p.BlockingRadius>0?.30f:.18f),Material=flat,ZIndex=Z(8,s.Origin+p.Contact,p.Height)};
                 Node(chunk,8).AddChild(shade);
             }
+        }
+        if(terrain.StoryBarriersEnabled&&s.Id=="canopy-3")
+        {
+            var at=NoOoluthStoryBarriers.SleeperFoot-s.Origin;
+            var sprite=new Sprite2D{Name="CuirasseEndormi",Texture=new AtlasTexture{Atlas=LoadTexture(NoOoluthStoryBarriers.SleeperAtlas),Region=new Rect2(752,384,752,384),FilterClip=true},
+                Centered=false,Position=at-new Vector2(414,395),Scale=Vector2.One*1.1f,
+                ZIndex=Z(11,NoOoluthStoryBarriers.SleeperFoot,NoOoluthTerrain.Ground),TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
+            sprite.Material=weather.PropMaterial(s.Origin+sprite.Position,new Vector2(827.2f,422.4f),s.RegionId,false);
+            Node(chunk,11).AddChild(sprite);
+            var shade=new Sprite2D{Texture=brush,Position=at-new Vector2(0,18),Scale=new(10.2f,1.8f),Modulate=new(.02f,.025f,.02f,.34f),Material=flat,
+                ZIndex=Z(8,NoOoluthStoryBarriers.SleeperFoot,NoOoluthTerrain.Ground)};
+            Node(chunk,8).AddChild(shade);
+        }
+        if(terrain.StoryBarriersEnabled&&s.Id=="canopy-4")
+        {
+            var at=NoOoluthStoryBarriers.IvyFoot-s.Origin;
+            void Tangle(string asset,Vector2 foot,Vector2 size,bool flip=false)
+            {
+                var texture=LoadTexture(asset);
+                var spr=new Sprite2D{Name="LierreRougeoyant",Texture=texture,Centered=false,Position=foot-new Vector2(size.X*.5f,size.Y),
+                    Scale=size/texture.GetSize(),FlipH=flip,ZIndex=Z(9,s.Origin+foot,NoOoluthTerrain.Ground),
+                    TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
+                spr.Material=weather.PropMaterial(s.Origin+spr.Position,size,s.RegionId,false,foliage:true);
+                Node(chunk,9).AddChild(spr);
+            }
+            Tangle(NoOoluthStoryBarriers.IvyRoots,at+new Vector2(-4,-30),new(390,245));
+            Tangle(NoOoluthStoryBarriers.IvyPlant,at+new Vector2(-106,-10),new(245,220));
+            Tangle(NoOoluthStoryBarriers.IvyPlant,at+new Vector2(118,2),new(260,230),true);
+            Tangle(NoOoluthStoryBarriers.IvyPlant,at+new Vector2(8,16),new(260,200));
         }
         foreach(var site in NoOoluthShelters.All.Where(h=>h.Sector==s.Id))
         {

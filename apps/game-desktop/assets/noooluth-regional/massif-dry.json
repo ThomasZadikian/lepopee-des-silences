@@ -1329,9 +1329,13 @@
         97,
         69.8
       ],
-      "blockingRadius": 0,
+      "blockingRadius": 18.43,
       "breeze": false,
-      "height": "ground"
+      "height": "ground",
+      "depthAnchor": [
+        1024.91,
+        1173.94
+      ]
     },
     {
       "layer": 9,
@@ -1344,9 +1348,13 @@
         134,
         111.13
       ],
-      "blockingRadius": 0,
+      "blockingRadius": 10.05,
       "breeze": true,
-      "height": "ground"
+      "height": "ground",
+      "depthAnchor": [
+        2415.0,
+        949.5
+      ]
     },
     {
       "layer": 13,

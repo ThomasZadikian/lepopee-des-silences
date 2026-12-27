@@ -295,6 +295,7 @@ public sealed class RunItem
       RunItemEffectType.Heal
       or RunItemEffectType.ManaRestore
       or RunItemEffectType.ChargeRestore
+      or RunItemEffectType.HealAndManaRestoreFlat
       or RunItemEffectType.HealAndManaRestorePercent
       or RunItemEffectType.HealPercent
       or RunItemEffectType.ConditionalHealOrPoison
@@ -308,7 +309,8 @@ public sealed class RunItem
 
     public bool CanTargetCompanionOutsideCombat => !IsGroupHeal && EffectType is
         RunItemEffectType.Heal or RunItemEffectType.ManaRestore
-        or RunItemEffectType.HealAndManaRestorePercent or RunItemEffectType.HealPercent
+        or RunItemEffectType.HealAndManaRestoreFlat
+      or RunItemEffectType.HealAndManaRestorePercent or RunItemEffectType.HealPercent
         or RunItemEffectType.ConditionalHealOrPoison or RunItemEffectType.HealPercentAndCleanseDot
         or RunItemEffectType.HealPercentAndSilence or RunItemEffectType.HealPercentAndEvasion;
 
@@ -354,7 +356,8 @@ public sealed class RunItem
         or RunItemEffectType.Guard
         or RunItemEffectType.ManaRestore
         or RunItemEffectType.ChargeRestore
-        or RunItemEffectType.HealAndManaRestorePercent
+        or RunItemEffectType.HealAndManaRestoreFlat
+      or RunItemEffectType.HealAndManaRestorePercent
         or RunItemEffectType.HealPercent
         or RunItemEffectType.ConditionalHealOrPoison
         or RunItemEffectType.HealPercentAndCleanseDot

@@ -1604,7 +1604,11 @@
       ],
       "blockingRadius": 0,
       "breeze": true,
-      "height": "ground"
+      "height": "ground",
+      "depthAnchor": [
+        2299.31,
+        264.19
+      ]
     },
     {
       "layer": 13,
@@ -1634,7 +1638,11 @@
       ],
       "blockingRadius": 0,
       "breeze": false,
-      "height": "ground"
+      "height": "ground",
+      "depthAnchor": [
+        42.0,
+        716.09
+      ]
     },
     {
       "layer": 10,
@@ -1649,7 +1657,11 @@
       ],
       "blockingRadius": 0,
       "breeze": false,
-      "height": "ground"
+      "height": "ground",
+      "depthAnchor": [
+        2751.0,
+        715.95
+      ]
     }
   ],
   "routes": [

@@ -61,6 +61,52 @@ public partial class NoOoluth
         }
         GD.Print("NOOOLUTH_FLOOD_DECK_OK : reprise, tablier, trois tracés aller-retour et états de carte.");
     }
+    // The alpha fern-tree silhouette includes broad soft fronds. Only the
+    // rooted trunk is solid, and its contact drives the Y sort independently
+    // from the bottom of the texture.
+    static void VerifyTrunkContacts(Dictionary<string,NoOoluthTerrain> all)
+    {
+        foreach(var (state,t) in all)
+            foreach(string id in new[]{"roots-2","roots-3","living-vault"})
+            {
+                var s=t.PlayableSectors.Single(z=>z.Id==id);
+                var tree=s.Props.Single(p=>p.Texture.EndsWith("forest-fern-tree.webp",StringComparison.Ordinal));
+                var anchor=s.Origin+tree.Contact;
+                var fronds=s.Origin+tree.Foot;
+                CheckClimate(tree.DepthAnchor.HasValue&&tree.Height==NoOoluthTerrain.Upper&&tree.BlockingRadius==0&&
+                    tree.Contact.Y<tree.Foot.Y&&s.Obstructs(anchor,tree.Height)&&!s.Can(anchor,tree.Height),
+                    $"Tronc non solide ou ancre incorrecte {id}/{state}");
+                CheckClimate(!s.Obstructs(fronds,tree.Height)&&s.Can(fronds,tree.Height),
+                    $"Les feuilles au sol ne doivent pas bloquer {id}/{state}");
+                // The new upper footprint cannot obstruct the lower route.
+                CheckClimate(s.Obstructs(anchor,NoOoluthTerrain.Upper)&&
+                    !s.Obstructs(anchor,NoOoluthTerrain.Ground),
+                    $"Empreinte de tronc sur le mauvais étage {id}/{state}");
+                GD.Print($"NOOOLUTH_TRUNK_CONTACT_OK {state} {id} solid={anchor} fronds={fronds}");
+            }
+    }
+    static void VerifyRigidPropContacts(Dictionary<string,NoOoluthTerrain> all)
+    {
+        foreach(var (state,t) in all)
+        {
+            int solids=0;
+            foreach(var sector in t.PlayableSectors)
+                foreach(var prop in sector.Props.Where(p=>p.DepthAnchor.HasValue&&p.BlockingRadius>0))
+                {
+                    var q=sector.Origin+prop.Contact;
+                    CheckClimate(sector.Obstructs(q,prop.Height)&&!sector.Can(q,prop.Height)&&!t.Can(q,prop.Height),$"Pied solide traversable {state}/{sector.Id}/{prop.Texture}");
+                    var z=NoOoluthScenery.PropDepth(prop,sector.Origin);
+                    CheckClimate(NoOoluthScenery.ActorDepth(new(q-new Vector2(0,24),prop.Height))<z&&
+                        z<NoOoluthScenery.ActorDepth(new(q+new Vector2(0,24),prop.Height)),$"Profondeur d'objet rigide {state}/{sector.Id}/{prop.Texture}");
+                    solids++;
+                }
+            var basin=t.PlayableById["basin"];
+            var group=basin.Props.Single(p=>p.Texture.EndsWith("forest-pebbles.webp")&&p.Size.X>200);
+            foreach(var q in new[]{group.Foot+new Vector2(-.11f*group.Size.X,-.15f*group.Size.Y),group.Contact})
+                CheckClimate(basin.Obstructs(basin.Origin+q,group.Height),$"Rocher du bassin sans empreinte {state}");
+            GD.Print($"NOOOLUTH_RIGID_PROPS_OK {state}: {solids} contacts individuels et deux pierres du bassin.");
+        }
+    }
     async void VerifyRegionalLab()
     {
         try
@@ -75,6 +121,10 @@ public partial class NoOoluth
                         $"Aucune découverte climatique {biome}/{state}.");
             var all=NoOoluthRegionalClimate.States.ToDictionary(state=>state,state=>regionalRegistry.Load(state));
             VerifyFloodAndDeck(all);
+            VerifyTrunkContacts(all);
+            VerifyRedOcclusion(all);
+            VerifyPaintedDepth(all);
+            VerifyRigidPropContacts(all);
             foreach(var (state,t) in all)
             {
                 CheckClimate(t.PlayableSectors.Length==34&&t.Sectors.Count(s=>!s.TechnicalOverlay)==49&&t.Connections.Length==38&&t.Extent==new Vector2(18400,10455),

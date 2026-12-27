@@ -35,6 +35,7 @@ public partial class SideBattle : Control
         roomName=title??(IsClearing?"La Clairière":"Île · Atelier de combat");
         backdrop=context switch
         {
+            BattleStage.MinaDream=>"mina-dream/arena.png",
             BattleStage.Hall=>"battle-stage/hall-vitraux.webp",
             BattleStage.Palier=>"battle-stage/palier-archives.webp",
             BattleStage.ProloguePreview or BattleStage.PrologueEncounter=>"battle-stage/prologue-souterrain.webp",
@@ -74,7 +75,7 @@ public partial class SideBattle : Control
     private Vector2 Canvas => new(1672, 941);
     private const float ArenaScale=1.5f;
     private Dictionary<Guid,BattleProjection.Frame> ProjectFormation(BattleProjection.Seat[] formation) =>
-        BattleProjection.Project(formation, Canvas, ArenaScale, stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview
+        stage==BattleStage.MinaDream?ProjectDreamFormation(formation):BattleProjection.Project(formation, Canvas, ArenaScale, stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview
             ? BattleProjection.FloorProfile.PrologueUnderground : BattleProjection.FloorProfile.Historical);
 
     private Texture2D Tex(string file)
@@ -87,6 +88,7 @@ public partial class SideBattle : Control
     private static string Art(string figure) => figure switch
     {
         "wolf" => "clairiere/loup-figure.webp",
+        "dream-eye" => "mina-dream/eye.png",
         "tome-ouvert" => "palier/tome/face.png",
         _ when ResourceLoader.Exists("res://assets/training/" + figure + ".webp") => "training/" + figure + ".webp",
         _ => "combat-illustre/art/" + figure + ".webp"
@@ -124,7 +126,8 @@ public partial class SideBattle : Control
             {
                 Tex(backdrop);
                 // Retain original painted background; only ambient illumination is animated.
-                if(bound!=null&&stage is not (BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview))air=new MapAtmosphere(this,
+                if(stage==BattleStage.MinaDream)dreamSky=new MinaDreamSky(this);
+                if(bound!=null&&stage is not (BattleStage.MinaDream or BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview))air=new MapAtmosphere(this,
                     [new(new(720,460),new(390,85),-.28f,new Color(1,.70f,.36f,.025f)),
                     new(new(1240,520),new(320,70),.15f,new Color(.5f,.47f,1,.025f))],
                     [],15,1,2,20,reduced);
@@ -184,7 +187,8 @@ public partial class SideBattle : Control
         var extra = seats.Any(s => s.Figure == "tome-ouvert") ? 1.2f : seats.Any(s => s.Boss) ? 2.7f :
             view.Enemies.Max(e => e.Combatant.Rarity?.ToLowerInvariant() switch
             { "chromatic" => 1.9f, "legendary" => 1.7f, "epic" => 1f, "rare" => .4f, "uncommon" => .16f, _ => 0 });
-        Phase("opening", reduced ? .58f : 1.2f + extra);
+        if(stage==BattleStage.MinaDream){dreamBeat=0;dreamGaze=false;DreamNext();}
+        else Phase("opening", reduced ? .58f : 1.2f + extra);
     }
     private void Sync()
     {
@@ -245,6 +249,7 @@ public partial class SideBattle : Control
             return;
         }
         Sync();
+        if(stage==BattleStage.MinaDream&&DreamNext())return;
         if (!Ended && Active is { } actor && announced != (view.Id, view.RoundNumber, actor.Combatant.Id))
         {
             announced = (view.Id, view.RoundNumber, actor.Combatant.Id);
@@ -417,12 +422,13 @@ public partial class SideBattle : Control
             air.Update(dt, bodies);
         }
         UpdateCamera(dt);
+        dreamSky?.Tick(visualClock,reduced);
         UpdateSalamanderHeat();
         QueueRedraw();
     }
     private void Finish()
     {
-        if(finished||(stage is BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview)&&phase!="verdict"||OpenReward())return;
+        if(finished||(stage is BattleStage.MinaDream or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview)&&phase!="verdict"||OpenReward())return;
         if (phase == "verdict"){finished=true;EmitSignal(SignalName.Finished, view.Status);}
         if ((bound == null || stage==BattleStage.ProloguePreview) && IsInsideTree() && GetTree().CurrentScene == this)
         {

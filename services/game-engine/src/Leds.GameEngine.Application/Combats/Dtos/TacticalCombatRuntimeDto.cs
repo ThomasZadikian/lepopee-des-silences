@@ -268,14 +268,14 @@ public sealed record TacticalCombatRuntimeDto(
 
         if (actor is null || item.EffectType is not ("Heal" or "HealPercent"
             or "ConditionalHealOrPoison" or "HealPercentAndCleanseDot" or "HealPercentAndSilence"
-            or "HealPercentAndEvasion" or "HealAndManaRestorePercent" or "RevivePercent"))
+            or "HealPercentAndEvasion" or "HealAndManaRestorePercent" or "HealAndManaRestoreFlat" or "RevivePercent"))
             return item;
 
         return item with
         {
             TargetPreviews = [.. combat.Allies.Where(target => targetIds.Contains(target.Id.Value)).Select(target =>
             {
-                var healing = item.EffectType == "RevivePercent"
+                var healing = item.EffectType == "HealAndManaRestoreFlat" ? CombatHealingMath.ForItem(target,item.EffectAmount,0,false) : item.EffectType == "RevivePercent"
                     ? CombatHealingMath.ForRevive(target, item.EffectAmount)
                     : CombatHealingMath.ForItem(target, item.EffectAmount, actor.EffectiveHealingBonusPercent,
                         percentage: item.EffectType != "Heal");

@@ -53,7 +53,7 @@ public partial class NoOoluth
             }
             else if(status!=ResourceLoader.ThreadLoadStatus.InProgress)regionalRequests.Remove(key);
         }
-        if(regionalRequests.Count!=0||!CanExplore||path.Count!=0)return;
+        if(regionalRequests.Count!=0||(!CanExplore&&!(HotelActive&&BaseFree)&&!(CityActive&&cityPhase==CityPhase.Storm))||path.Count!=0)return;
         GD.Print($"NOOOLUTH_REGIONAL_PREWARM_READY {ClimateKey(next)} {regionalWarmTextures.Count} textures");
         regionalPreparing=null;regionalPreparedTerrain=null;
         pendingClimateTerrain=target;pendingClimate=next;

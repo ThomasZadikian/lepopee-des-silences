@@ -33,5 +33,6 @@ public enum RunItemEffectType
     GrantTemporarySkill = 20,
     AttackPowerBuff = 21,
     MagicDamageReductionBuff = 22,
-    Blind = 23
+    Blind = 23,
+    HealAndManaRestoreFlat = 24
 }

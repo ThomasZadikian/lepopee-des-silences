@@ -3058,7 +3058,7 @@ public sealed partial class Run
         item.ConsumeOne();
 
         if (companion is not null)
-            ApplyItemEffectToCompanion(companion, item.EffectType, effectAmount);
+            ApplyItemEffectToCompanion(companion, item.EffectType, effectAmount,HotelFinds.FlatMana(item));
         else
             ApplyItemEffectToPlayerState(item, effectAmount);
 
@@ -3067,7 +3067,7 @@ public sealed partial class Run
     }
 
     private static void ApplyItemEffectToCompanion(
-        RunCharacterSnapshot companion, RunItemEffectType effect, int amount)
+        RunCharacterSnapshot companion, RunItemEffectType effect, int amount,int flatMana=0)
     {
         // Persistent companion resources are vitality and mana. Charge/guard and
         // condition/cleanse effects remain combat-side, not invented on the snapshot.
@@ -3075,6 +3075,7 @@ public sealed partial class Run
         {
             RunItemEffectType.Heal => (amount, 0),
             RunItemEffectType.ManaRestore => (0, amount),
+            RunItemEffectType.HealAndManaRestoreFlat => (amount,flatMana),
             RunItemEffectType.HealAndManaRestorePercent => (PercentOf(companion.StatBlock.MaxVitality, amount),
                 PercentOf(companion.StatBlock.Mana, amount)),
             _ => (PercentOf(companion.StatBlock.MaxVitality, amount), 0)
@@ -3104,6 +3105,9 @@ public sealed partial class Run
             case RunItemEffectType.ChargeRestore:
                 PlayerState.GainCharge(effectAmount);
                 break;
+
+            case RunItemEffectType.HealAndManaRestoreFlat:
+                PlayerState.Heal(effectAmount);CurrentHp=PlayerState.CurrentVitality;PlayerState.GainMana(HotelFinds.FlatMana(item));break;
 
             case RunItemEffectType.HealAndManaRestorePercent:
                 var healAmount = ApplyHealingBonus(PercentOf(PlayerState.MaxVitality, effectAmount), HealingBonusPercent);

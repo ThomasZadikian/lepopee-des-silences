@@ -2,7 +2,7 @@
 // rendering and future climate/scenario. Coordinates remain in Snapshot.X/Y.
 internal sealed class NoOoluthProgress
 {
-    internal const int Version=5; // v1–v3 migrate to the canonical arrival scene
+    internal const int Version=6; // v1–v3 migrate to the canonical arrival scene
     internal const string ArrivalRegion="canopy", ArrivalLayer="ground";
     internal const int FogColumns=64,FogRows=48,FogCellCount=FogColumns*FogRows;
     static readonly HashSet<string> Regions=new(["canopy","marsh","crags","red","roots","massif","city"],StringComparer.Ordinal);
@@ -16,7 +16,7 @@ internal sealed class NoOoluthProgress
         int[]? ExploredCells=null,EventState[]? Events=null,string? Climate=null,
         string[]? ClimateDiscoveries=null,string[]? KnownClimateRoutes=null,
         bool OpeningComplete=false,bool HizumiMissing=false,int BasinNightMask=0,
-        string? PendingClimate=null,string[]? HeldSectors=null,int AstralHour=0,float AstralSeconds=0);
+        string? PendingClimate=null,string[]? HeldSectors=null,int AstralHour=0,float AstralSeconds=0,int HotelFloor=-1,float HotelX=0,float HotelY=0);
     readonly HashSet<string> discoveredRegions=new(StringComparer.Ordinal){ArrivalRegion};
     readonly HashSet<int> exploredCells=[];
     readonly List<EventState> events=[];
@@ -40,6 +40,9 @@ internal sealed class NoOoluthProgress
         if(Climate!="dark"||mask is <0 or >3)throw new ArgumentOutOfRangeException(nameof(mask));
         BasinNightMask=mask;
     }
+    internal int HotelFloor {get;private set;}=-1;
+    internal Godot.Vector2 HotelFoot {get;private set;}
+    internal void RememberHotel(int floor,Godot.Vector2 foot){if(floor!=-1&&!NoOoluthHotelLayout.Can(floor,foot))throw new InvalidDataException("Position hôtel invalide.");HotelFloor=floor;HotelFoot=floor<0?Godot.Vector2.Zero:foot;}
     internal bool OpeningComplete {get;private set;}
     internal bool HizumiMissing {get;private set;}
     internal bool FinishOpening()
@@ -65,6 +68,34 @@ internal sealed class NoOoluthProgress
     internal IReadOnlyCollection<string> DiscoveredRegions=>discoveredRegions;
     internal IReadOnlyCollection<int> ExploredCells=>exploredCells;
     internal IReadOnlyCollection<EventState> Events=>events;
+    internal int CityArrivalStep=>events.FirstOrDefault(e=>e.Id=="city-arrival"&&e.Scope==EventScope.Local)?.Step??0;
+    internal void RememberCityArrival(int step)
+    {
+        if(step is <1 or >2||step<CityArrivalStep)throw new InvalidDataException("Progression de la cité invalide.");
+        events.RemoveAll(e=>e.Id=="city-arrival"&&e.Scope==EventScope.Local);
+        events.Add(new("city-arrival",EventScope.Local,step,step==2));
+    }
+    internal bool HotelNightAccepted=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=1);
+    internal bool HotelDreamPending=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=2&&!e.Resolved);
+    internal bool MinaDreamDuelFinished=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=3);
+    internal bool CityLabBriefed=>events.Any(e=>e.Id=="city-lab-briefing"&&e.Scope==EventScope.Local&&e.Resolved);
+    // Future laboratory scene is the single authority for releasing guards.
+    internal void RememberCityLabBriefing(){if(!MinaDreamWakeFinished)throw new InvalidOperationException("Laboratoire avant le réveil.");if(!CityLabBriefed)events.Add(new("city-lab-briefing",EventScope.Local,1,true));}
+    internal bool MinaDreamWakeFinished=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=4&&e.Resolved);
+    internal void RememberMinaDreamWake(){if(!MinaDreamDuelFinished)throw new InvalidOperationException("Réveil avant le duel.");events.RemoveAll(e=>e.Id=="hotel-night"&&e.Scope==EventScope.Local);events.Add(new("hotel-night",EventScope.Local,4,true));}
+    internal void RememberMinaDreamDuel(){events.RemoveAll(e=>e.Id=="hotel-night"&&e.Scope==EventScope.Local);events.Add(new("hotel-night",EventScope.Local,3,false));}
+    internal void RememberHotelNight(bool blackout)
+    {events.RemoveAll(e=>e.Id=="hotel-night"&&e.Scope==EventScope.Local);events.Add(new("hotel-night",EventScope.Local,blackout?2:1,false));}
+    internal bool HotelCurrencyExplained=>events.Any(e=>e.Id=="hotel-currency-intro"&&e.Resolved);
+    internal void RememberHotelCurrencyLesson(){if(!HotelCurrencyExplained)events.Add(new("hotel-currency-intro",EventScope.Local,1,true));}
+    internal bool HotelDialogueSeen(int id)=>events.Any(e=>e.Id==NoOoluthHotelConversations.EventKey(id)&&e.Resolved);
+    internal void RememberHotelDialogue(int id)
+    {
+        string key=NoOoluthHotelConversations.EventKey(id);
+        if(HotelDialogueSeen(id))return;
+        events.RemoveAll(e=>e.Id==key&&e.Scope==EventScope.Local);
+        events.Add(new(key,EventScope.Local,1,true));
+    }
     internal bool EnterRegion(string regionId,string layer)
     {
         if(!Regions.Contains(regionId)||!Layers.Contains(layer))throw new ArgumentOutOfRangeException(nameof(regionId),"Région ou appui de No’Ooluth inconnu.");
@@ -82,16 +113,17 @@ internal sealed class NoOoluthProgress
     }
     internal Snapshot Export()=>new(Version,RegionId,Layer,discoveredRegions.Order(StringComparer.Ordinal).ToArray(),
         exploredCells.Order().ToArray(),events.OrderBy(e=>e.Scope).ThenBy(e=>e.Id,StringComparer.Ordinal).ToArray(),
-        Climate,climateDiscoveries.Order(StringComparer.Ordinal).ToArray(),knownClimateRoutes.Order(StringComparer.Ordinal).ToArray(),OpeningComplete,HizumiMissing,BasinNightMask,PendingClimate,HeldSectors,AstralHour,AstralSeconds);
+        Climate,climateDiscoveries.Order(StringComparer.Ordinal).ToArray(),knownClimateRoutes.Order(StringComparer.Ordinal).ToArray(),OpeningComplete,HizumiMissing,BasinNightMask,PendingClimate,HeldSectors,AstralHour,AstralSeconds,HotelFloor,HotelFoot.X,HotelFoot.Y);
 
     internal static bool Valid(Snapshot? snapshot)
     {
-        if(snapshot is not {Version:1 or 2 or 3 or 4 or Version,DiscoveredRegions:not null}||!Regions.Contains(snapshot.RegionId)||!Layers.Contains(snapshot.Layer))return false;
+        if(snapshot is not {Version:1 or 2 or 3 or 4 or 5 or Version,DiscoveredRegions:not null}||!Regions.Contains(snapshot.RegionId)||!Layers.Contains(snapshot.Layer))return false;
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
         if(!NoOoluthAstronomy.Valid(snapshot.AstralHour,snapshot.AstralSeconds))return false;
-        if(snapshot.PendingClimate is {} pending ? snapshot.Version!=Version||!Climates.Contains(pending)||pending==(snapshot.Climate??"calm")||held.Length is <1 or >8||!held.All(ValidEventId)||held.Distinct(StringComparer.Ordinal).Count()!=held.Length : held.Length!=0)return false;
+        if(snapshot.HotelFloor!=-1&&(snapshot.Version<6||snapshot.RegionId!="city"||!NoOoluthHotelLayout.Can(snapshot.HotelFloor,new(snapshot.HotelX,snapshot.HotelY))))return false;
+        if(snapshot.PendingClimate is {} pending ? snapshot.Version<5||!Climates.Contains(pending)||pending==(snapshot.Climate??"calm")||held.Length is <1 or >8||!held.All(ValidEventId)||held.Distinct(StringComparer.Ordinal).Count()!=held.Length : held.Length!=0)return false;
         return snapshot.BasinNightMask is >=0 and <=3&&(snapshot.BasinNightMask==0||snapshot.Climate=="dark")&&(!snapshot.HizumiMissing||snapshot.OpeningComplete)&&Climates.Contains(snapshot.Climate??"calm")&&facts.Length<=256&&routes.Length<=2048&&
             facts.All(ValidEventId)&&facts.Distinct(StringComparer.Ordinal).Count()==facts.Length&&
             routes.All(ValidEventId)&&routes.Distinct(StringComparer.Ordinal).Count()==routes.Length&&
@@ -115,6 +147,7 @@ internal sealed class NoOoluthProgress
         result.BasinNightMask=snapshot.BasinNightMask;
         result.RememberAstronomy(snapshot.AstralHour,snapshot.AstralSeconds);
         if(snapshot.PendingClimate is {} pending)result.DeferClimate(pending,snapshot.HeldSectors??[]);
+        result.RememberHotel(snapshot.HotelFloor,new(snapshot.HotelX,snapshot.HotelY));
         result.OpeningComplete=snapshot.OpeningComplete;result.HizumiMissing=snapshot.HizumiMissing;
         result.RememberClimateFacts(snapshot.ClimateDiscoveries??[],snapshot.KnownClimateRoutes??[]);
         return result;
@@ -127,7 +160,7 @@ internal sealed class NoOoluthProgress
         (a.Climate??"calm")== (b.Climate??"calm")&&
         (a.ClimateDiscoveries??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.ClimateDiscoveries??[])&&
         (a.KnownClimateRoutes??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.KnownClimateRoutes??[])&&
-        a.OpeningComplete==b.OpeningComplete&&a.HizumiMissing==b.HizumiMissing&&a.BasinNightMask==b.BasinNightMask&&a.PendingClimate==b.PendingClimate&&a.AstralHour==b.AstralHour&&a.AstralSeconds==b.AstralSeconds&&
+        a.OpeningComplete==b.OpeningComplete&&a.HizumiMissing==b.HizumiMissing&&a.BasinNightMask==b.BasinNightMask&&a.PendingClimate==b.PendingClimate&&a.AstralHour==b.AstralHour&&a.AstralSeconds==b.AstralSeconds&&a.HotelFloor==b.HotelFloor&&a.HotelX==b.HotelX&&a.HotelY==b.HotelY&&
         (a.HeldSectors??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.HeldSectors??[]);
     // Provisional names can be changed without changing any saved ID.
     internal static string RegionName(string id)=>id switch

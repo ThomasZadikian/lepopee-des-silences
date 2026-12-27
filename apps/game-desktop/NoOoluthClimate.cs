@@ -58,7 +58,7 @@ public partial class NoOoluth
     }
     void AdvanceAstronomy(float dt)
     {
-        if(!connected||climateDebug||NativePrologueSave.SuppressWrites||!NativeProfile.NoOoluth.OpeningComplete||!CanExplore||pendingClimate!=null||regionalPreparing!=null)return;
+        if(!connected||climateDebug||NativePrologueSave.SuppressWrites||!NativeProfile.NoOoluth.OpeningComplete||(!CanExplore&&!(HotelActive&&BaseFree))||pendingClimate!=null||regionalPreparing!=null)return;
         bool crossed=astronomy.Advance(dt);
         NativeProfile.NoOoluth.RememberAstronomy(astronomy.Hour,astronomy.Seconds);
         if(astronomy.Seconds>NoOoluthAstronomy.SecondsPerHour-10&&astronomy.Next!=astronomy.Current)scenery.Ecology.Announce(astronomy.Next);
@@ -85,6 +85,7 @@ public partial class NoOoluth
     {
         if(next==currentClimate)return pendingClimate==null;
         var target=pendingClimate==next&&pendingClimateTerrain is {} prepared?prepared:LoadClimateTerrain(next);
+        SyncStoryBarriers(target);
         if(!CanCommitBasinClimate(target))
         {
             if(pendingClimate==next&&heldClimateSectors.Length>0)return false;
@@ -114,12 +115,13 @@ public partial class NoOoluth
     void RebuildClimateScenery(NoOoluthTerrain target,NoOoluthWeather.Climate local)
     {
         StopMovement();CancelBasinClick();
-        hero.GetParent().RemoveChild(hero);
+        townWeatherPositions=townActors.Count==0?null:townActors.ToDictionary(a=>a.Spec.Key,a=>(a.Pose.Foot,a.Home,a.Facing,a.Stride));
+        DetachCityActorsForWeather();ClearTownActors();hero.GetParent().RemoveChild(hero);
         foreach(var group in scenery.Groups){group.GetParent().RemoveChild(group);group.QueueFree();}
-        terrain=target;
+        terrain=target;SyncStoryBarriers(terrain);
         var previous=scenery;
         scenery=new NoOoluthScenery(world,terrain,reduced,local,regionalWarmTextures,previous.Ecology);
-        previous.TransferRequests(scenery);scenery.AddActor(hero);regionalWarmTextures.Clear();
+        previous.TransferRequests(scenery);scenery.AddActor(hero);ReattachCityActorsForWeather();regionalWarmTextures.Clear();
         RefreshClimateMap();Layout(0,0);hud.QueueRedraw();
     }
     void CancelClimateHold()
@@ -134,7 +136,7 @@ public partial class NoOoluth
     }
     void ApplyPendingClimate()
     {
-        if(CanExplore&&path.Count==0&&pendingClimate is {} next&&pendingClimateTerrain is {} target&&CanCommitBasinClimate(target))
+        if((CanExplore||(HotelActive&&BaseFree))&&path.Count==0&&pendingClimate is {} next&&pendingClimateTerrain is {} target&&CanCommitBasinClimate(target))
         {
             ApplyClimate(next);
             climateHint="Climat modifié après retour sur sol stable";hud.QueueRedraw();
@@ -156,7 +158,7 @@ public partial class NoOoluth
             if(observed)knownClimateRoutes.Add(route.Id);
         }
         cartography.SetRoutes(terrain.Routes.Where(r=>r.State!=NoOoluthCartography.Access.Closed||knownClimateRoutes.Contains(r.Id))
-            .Select(r=>new NoOoluthCartography.Route(r.Id,r.Points,r.State)).ToArray());
+            .Select(r=>new NoOoluthCartography.Route(r.Id,r.Points,(terrain.StoryBarriersEnabled&&NoOoluthStoryBarriers.IsClosedRoute(r.Id))||(terrain.CityExitGuardsEnabled&&NoOoluthCityGates.ClosedRoute(r.Id))?NoOoluthCartography.Access.Closed:r.State)).ToArray());
         var markers=climateDiscoveries.Select(k=>regionalRegistry.Discoveries[k]).Select(d=>
             new NoOoluthCartography.EventMarker(d.Id,d.Name,d.World,true,d.RegionId,terrain.PlayableSectors.Any(s=>s.Id==d.SectorId&&s.ClimateKey==d.Climate&&s.Discoveries.Any(ob=>ob.Id==d.Id))?NoOoluthCartography.Access.Temporary:NoOoluthCartography.Access.Closed)).ToList();
         if(NativeProfile.NoOoluth.HizumiMissing)
@@ -166,6 +168,7 @@ public partial class NoOoluth
         }
         foreach(var shelter in NoOoluthShelters.All)
         {var at=NoOoluthShelters.At(shelter,terrain);if(cartography.IsObserved(at))markers.Add(new(shelter.Id,"Abri · "+shelter.Name,at,true,terrain.Region(at).RegionId));}
+        if(NativeProfile.NoOoluth.MinaDreamWakeFinished)markers.Add(NoOoluthLabLocation.Marker());
         cartography.SetEvents(markers);
         NativeProfile.NoOoluth.RememberClimateFacts(climateDiscoveries,knownClimateRoutes);
     }

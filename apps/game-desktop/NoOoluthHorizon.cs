@@ -133,4 +133,13 @@ internal partial class NoOoluthHorizon : Node2D
             bird.Apply();
         }
     }
+    internal void ProjectDream(TextureRect panel,float time,bool reduced)
+    {
+        float t=reduced?3.8f:time;
+        Project(panel,Plate,t,1,reduced);
+        animal.Position=new(820+240*Sin(t*.065f-.55f),120+12*Sin(t*.28f));
+        animal.Scale=Vector2.One*.33f;
+        animal.Modulate=new Color(.91f,.82f,1,.78f);
+        shadow.Hide();foreach(var bird in birds)bird.Mesh.Hide();
+    }
 }

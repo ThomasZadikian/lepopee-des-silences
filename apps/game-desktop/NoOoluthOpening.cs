@@ -333,7 +333,7 @@ public partial class NoOoluth
         openingDialog.Hide();openingBlack.Hide();openingVista.Hide();openingVista.QueueFree();
         foreach(var actor in openingActors.Skip(1))actor.QueueFree();
         openingEye.QueueFree();openingBear.QueueFree();openingSealFx.QueueFree();openingAirFx.QueueFree();
-        opening=OpeningPhase.None;cartography.LockInteraction(false);cartography.HideForCinematic(false);
+        opening=OpeningPhase.None;SyncStoryBarriers(terrain);cartography.LockInteraction(false);cartography.HideForCinematic(false);
         StopMovement();UpdateProgress(false);RefreshClimateMap();Checkpoint();Layout(0,0);
         GD.Print("NOOOLUTH_OPENING_COMPLETE : Hizumi absente, objectif Trouver un abri, carte active.");
         if(OpeningFilm)GetTree().Quit();

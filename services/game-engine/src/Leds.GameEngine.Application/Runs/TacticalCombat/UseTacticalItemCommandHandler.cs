@@ -347,6 +347,11 @@ public sealed class UseTacticalItemCommandHandler
                 case RunItemEffectType.Guard:
                     target.GainGuard(item.EffectAmount);
                     break;
+                case RunItemEffectType.HealAndManaRestoreFlat:
+                    // A fresh fruit restores exact authored points (capped by the recipient), not a percent of max stats.
+                    Heal(combat,target,item.EffectAmount,0);
+                    target.GainMana(HotelFinds.FlatMana(item));
+                    break;
                 case RunItemEffectType.HealAndManaRestorePercent:
                     HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     target.GainMana(Math.Max(1,

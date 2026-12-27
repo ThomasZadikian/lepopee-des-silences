@@ -480,15 +480,19 @@
       "texture": "res://assets/noooluth/props/forest-fossil.webp",
       "foot": [
         1860,
-        764
+        704
       ],
       "size": [
         120,
         75
       ],
-      "blockingRadius": 0,
+      "blockingRadius": 22.8,
       "breeze": false,
-      "height": "ground"
+      "height": "ground",
+      "depthAnchor": [
+        1863.6,
+        690.5
+      ]
     },
     {
       "layer": 5,

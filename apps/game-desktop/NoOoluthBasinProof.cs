@@ -2,6 +2,30 @@ using Godot;
 
 public partial class NoOoluth
 {
+    // Fossil masks sample the untouched painted plate, with one silhouette
+    // per bone; projected dorsal mass is not its walking collision footprint.
+    static Vector2 FossilAt(float x,float y)=>BasinAt(610+x/2,400+y/2);
+    void VerifyDryFossilDepth()
+    {
+        var sector=terrain.PlayableSectors.Single(s=>s.Id==BasinId);
+        CheckClimate(sector.Cuts.Length==30&&sector.Cuts.All(c=>c.Layer==10&&c.Height==NoOoluthTerrain.Ground),"Squelette : masques osseux indépendants");
+        // Real test locations where the hero's chest intersects the same
+        // central rib on either side of the projected ground contact.
+        var contact=FossilAt(875,406);
+        var rib=sector.Cuts.Single(c=>(sector.Origin+c.Anchor).DistanceTo(contact)<1);
+        var behind=FossilAt(720,185);var front=FossilAt(880,435);
+        int depth=NoOoluthScenery.CutDepth(rib,sector.Origin);
+        foreach(var at in new[]{behind,front})
+        {
+            CheckClimate(terrain.Can(at)&&Geometry2D.IsPointInPolygon(at-sector.Origin+new Vector2(0,-38),rib.Poly),"Squelette : point de pose ou intersection de silhouette manquant");
+            TestWalk(at);
+        }
+        CheckClimate(NoOoluthScenery.ActorDepth(GroundAt(behind))<depth&&depth<NoOoluthScenery.ActorDepth(GroundAt(front)),"Squelette : ordre derrière/devant la même côte");
+        CheckClimate(sector.Obstructs(contact,NoOoluthTerrain.Ground),"Squelette : appui physique de la côte absent");
+        foreach(var gap in new[]{FossilAt(790,275),FossilAt(915,265),FossilAt(220,401),FossilAt(336,327)})
+            CheckClimate(sector.Cuts.All(c=>!Geometry2D.IsPointInPolygon(gap-sector.Origin,c.Poly)),"Squelette : un trou de la silhouette a reçu du fond");
+        GD.Print("NOOOLUTH_BASIN_FOSSIL_DEPTH_OK : silhouettes ajourées, contact solide, parcours arrière et avant, ordre de profondeur de la même côte.");
+    }
     // Actual viewport samples, developer-only and write-denied by the native archive.
     async void CaptureBasinSamples(string directory)
     {
@@ -22,7 +46,13 @@ public partial class NoOoluth
             {
                 CheckClimate(ApplyClimate(next),"Capture climat indisponible "+next);
                 var d=terrain.PlayableSectors.Single(s=>s.Id==BasinId).Discoveries.First();
-                TestWalk(d.At);focus=Foot;Layout(0,0);await Capture(ClimateKey(next));TestWalk(west);
+                TestWalk(d.At);focus=Foot;Layout(0,0);await Capture(ClimateKey(next));
+                if(next==NoOoluthWeather.Climate.Drought)
+                {
+                    foreach(var (label,at) in new[]{("ossements-derriere",FossilAt(720,185)),("ossements-devant",FossilAt(880,435))})
+                    {TestWalk(at);focus=Foot;Layout(0,0);await Capture(label);}
+                }
+                TestWalk(west);
             }
             CheckClimate(ApplyClimate(NoOoluthWeather.Climate.Darkness),"Capture de nuit indisponible");
             TestWalk(BasinEnds[0][0]);
@@ -128,7 +158,10 @@ public partial class NoOoluth
                 CheckClimate(ApplyClimate(next),"Bassin : climat indisponible sur la rive "+next);
                 TestWalk(north);TestWalk(west);
                 var anchor=terrain.PlayableSectors.Single(s=>s.Id==BasinId).Discoveries.First();
-                TestWalk(anchor.At);CheckClimate(ObserveBasin(),"Observation indisponible "+anchor.Id);TestWalk(west);
+                TestWalk(anchor.At);CheckClimate(ObserveBasin(),"Observation indisponible "+anchor.Id);
+                if(next==NoOoluthWeather.Climate.Drought)VerifyDryFossilDepth();
+                else CheckClimate(terrain.PlayableSectors.Single(s=>s.Id==BasinId).Cuts.Length==0,"Squelette visible hors de la sécheresse "+next);
+                TestWalk(west);
             }
             GD.Print("NOOOLUTH_BASIN_SIX_STATES_OK");
             CheckClimate(ApplyClimate(NoOoluthWeather.Climate.Drought),"Sécheresse");TestWalk(BasinAt(842,652));

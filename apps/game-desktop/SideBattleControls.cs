@@ -74,7 +74,7 @@ public partial class SideBattle
     {
         foreach (var b in buttons) { b.Hide(); b.QueueFree(); }
         buttons.Clear();shortcuts.Clear();dock=default;
-        if(DossierControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
+        if(DreamControls()||DossierControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
         if (phase is "opening" or "turn") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
         if (phase is "action" or "enemy-choice") return;
         if (panel is "journal" or "meter" or "menu")
@@ -242,6 +242,7 @@ public partial class SideBattle
                     nameof(RunItemEffectType.AttackPowerBuff)=>EngravedStones.RedEffect,
                     nameof(RunItemEffectType.MagicDamageReductionBuff)=>EngravedStones.BlueEffect,
                     nameof(RunItemEffectType.Blind)=>FolieFinds.FragmentEffect,
+                    nameof(RunItemEffectType.HealAndManaRestoreFlat)=>HotelFinds.AppleEffect,
                     _=>b.TooltipText
                 };
             }
@@ -265,7 +266,7 @@ public partial class SideBattle
     }
     public override void _UnhandledInput(InputEvent e)
     {
-        if(ScriptedInput(e)||panel=="reward"||EnemyAtlasInput(e)||TutorialInput(e))return;
+        if(DreamInput(e)||ScriptedInput(e)||panel=="reward"||EnemyAtlasInput(e)||TutorialInput(e))return;
         if (busy || phase is "action" or "enemy-choice") return;
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {

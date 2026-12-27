@@ -438,13 +438,33 @@ internal sealed partial class ExplorerNotebook : Control
         foreach(var state in new[]{"grabber","grabber_highlight","grabber_pressed"})scrollbar.AddThemeStyleboxOverride(state,grab);
         var list=new VBoxContainer{CustomMinimumSize=new(550,0),SizeFlagsHorizontal=SizeFlags.ExpandFill};
         list.AddThemeConstantOverride("separation",6);scroller.AddChild(list);
-        foreach(var note in notes)
+        foreach(var group in notes.GroupBy(n=>n.Source))
         {
-            Write(list,note.Heading,Vector2.Zero,new(550,28),24,Gold).AddThemeFontOverride("font",headings);
-            Write(list,note.Text,Vector2.Zero,new(550,0),22,Light);
-            var sep=new HSeparator();list.AddChild(sep);
+            foreach(var note in group)
+            {
+                Write(list,note.Heading,Vector2.Zero,new(550,28),24,Gold).AddThemeFontOverride("font",headings);
+                Write(list,note.Text,Vector2.Zero,new(550,0),22,Light);
+                var sep=new HSeparator();list.AddChild(sep);
+            }
+            Write(list,"Source : "+NativeCompanionNotes.SourceLabel(group.Key),Vector2.Zero,new(550,26),18,Gold);
         }
-        Write(list,"Source : conversation au foyer du vestibule",Vector2.Zero,new(550,26),18,Gold);
+    }
+
+    internal async Task VerifyTownNotes(Func<string,Task>? capture)
+    {
+        OpenCompanions();motion?.Kill();sheet.Hide();
+        if(!CompanionsOpen)throw new InvalidOperationException("Carnet des connaissances non accessible dans la cité.");
+        foreach(var (key,source) in new[]{("porteur",NativeCompanionNotes.SerpentsSource),("thomas",NativeCompanionNotes.EtherSource),("mina",NativeCompanionNotes.DreamLibrarySource)})
+        {
+            int i=Array.FindIndex(current,e=>e.Key==key);
+            if(i<0)throw new InvalidOperationException("Compagnon absent "+key);
+            if(selected!=i)((Button)roster.GetChild(i)).EmitSignal(Button.SignalName.Pressed);
+            var note=NativeCompanionNotes.Read(key,inventory()).Single(n=>n.Source==source);
+            var labels=details.FindChildren("*","Label",true,false).OfType<Label>().Select(l=>l.Text).ToArray();
+            if(!labels.Contains(note.Text)||!labels.Contains("Source : "+NativeCompanionNotes.SourceLabel(source)))throw new InvalidOperationException("Note ou source manquante "+key);
+            if(capture!=null&&key=="thomas")await capture("carnet-satyr");
+        }
+        motion?.Kill();FinishClose();
     }
 
     internal void VerifyCompanionNotes(bool learned)
@@ -622,10 +642,11 @@ internal sealed partial class ExplorerNotebook : Control
     {
         var bag=inventory();
         Write(details,"Inventaire",Vector2.Zero,Vector2.Zero,46,Light).AddThemeFontOverride("font",headings);
+        if(bag.HotelCrystalCollected||bag.PalaceShards>0)Write(details,$"Éclats du Palais : {bag.PalaceShards}",Vector2.Zero,Vector2.Zero,23,Gold);
         Write(details,$"Porteur : {bag.Vitality}/{bag.MaxVitality} PV",Vector2.Zero,Vector2.Zero,25,Gold);
         var groups=bag.Items.GroupBy(i=>i.DefinitionKey).OrderBy(g=>g.First().DisplayName).ToArray();
         if(groups.Length==0){Write(details,"Votre sac est vide.",Vector2.Zero,Vector2.Zero,24,Light);return;}
-        var scroller=new ScrollContainer{CustomMinimumSize=new(580,bag.Count(EngravedStones.GreenKey)>0?300:352),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+        var scroller=new ScrollContainer{CustomMinimumSize=new(580,bag.Count(HotelFinds.AppleKey)>0?244:bag.Count(EngravedStones.GreenKey)>0?300:352),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode=ScrollContainer.ScrollMode.Auto,FollowFocus=true};
         details.AddChild(scroller);
         var list=new VBoxContainer{CustomMinimumSize=new(540,0)};
@@ -639,6 +660,7 @@ internal sealed partial class ExplorerNotebook : Control
                 StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore};
             icon.Texture=item.DefinitionKey switch
             {
+                HotelFinds.AppleKey=>GD.Load<Texture2D>("res://assets/noooluth-hotel/apple.png"),
                 ClearingEncounter.HerbKey=>GD.Load<Texture2D>("res://assets/clairiere/medicinale-violette.webp"),
                 NativePrologueInventory.PencilKey=>GD.Load<Texture2D>("res://assets/temple/atrium/crayon-alex.webp"),
                 EngravedStones.RedKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-rouge.webp"),
@@ -650,7 +672,7 @@ internal sealed partial class ExplorerNotebook : Control
             };
             row.AddChild(icon);var words=new VBoxContainer();words.SizeFlagsHorizontal=SizeFlags.ExpandFill;row.AddChild(words);
             Write(words,$"{item.DisplayName} ×{group.Sum(i=>i.Quantity)}",Vector2.Zero,new(453,0),26,Light);
-            var effect=item.DefinitionKey==FernFinds.OldRingKey?FernFinds.OldRingEffect+(bag.FernRingOwner is { } owner?(" · Équipée par "+current.FirstOrDefault(e=>e.Key==owner)?.Name):" · Équipement libre"):FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
+            var effect=item.DefinitionKey==HotelFinds.AppleKey?HotelFinds.AppleEffect:item.DefinitionKey==FernFinds.OldRingKey?FernFinds.OldRingEffect+(bag.FernRingOwner is { } owner?(" · Équipée par "+current.FirstOrDefault(e=>e.Key==owner)?.Name):" · Équipement libre"):FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
             Write(words,$"Commune · {effect}",Vector2.Zero,new(453,0),21,Light);
             if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or EngravedStones.GreenKey or NativePrologueInventory.PencilKey or FolieFinds.FragmentKey or FolieFinds.OldKey or FernFinds.OldRingKey)
                 Write(words,item.Description,Vector2.Zero,new(453,0),19,Gold);
@@ -669,6 +691,18 @@ internal sealed partial class ExplorerNotebook : Control
                 else ((Button)chapters.GetChild(3)).GrabFocus();
             };
             details.AddChild(useHerbButton);
+        }
+        if(bag.Count(HotelFinds.AppleKey)>0)
+        {
+            Write(details,"Pomme · choisir un allié",Vector2.Zero,Vector2.Zero,22,Gold);
+            var appleTargets=new HBoxContainer();appleTargets.AddThemeConstantOverride("separation",6);details.AddChild(appleTargets);
+            foreach(var ally in current)
+            {
+                var key=ally.Key;var button=Styled(ally.Name.Split(' ')[0],Vector2.Zero,new(138,42),18);
+                button.Name="UseApple-"+key;button.Disabled=!bag.CanUseApple(key);button.TooltipText=HotelFinds.AppleEffect;
+                button.Pressed+=()=>{if(closing)return;var restored=bag.UseApple(key);if(restored.Vitality+restored.Mana>0){inventoryChanged();current=entries();Render();}};
+                appleTargets.AddChild(button);
+            }
         }
         if(bag.Count(EngravedStones.GreenKey)>0)
         {
@@ -737,6 +771,16 @@ internal sealed partial class ExplorerNotebook : Control
         motion?.Kill();FinishClose();
     }
 
+    internal void OpenHotelLootProof(){Open();if(!IsOpen)throw new InvalidOperationException("Carnet hôtel fermé.");Turn(3);motion?.Kill();sheet.Hide();}
+    internal void VerifyHotelLootMenu()
+    {
+        var bag=inventory();var labels=details.FindChildren("*","Label",true,false).OfType<Label>().Select(l=>l.Text).ToArray();
+        var button=details.FindChild("UseApple-porteur",true,false) as Button;
+        if(!IsOpen||page!=3||!labels.Contains("Éclats du Palais : 15")||!labels.Contains("Pomme ×1")||!labels.Contains("Commune · "+HotelFinds.AppleEffect)||button==null||button.Disabled)throw new InvalidOperationException("Pomme ou monnaie absente du carnet.");
+        int before=bag.Mana;int expected=Math.Min(5,bag.MaxMana-before);button.EmitSignal(Button.SignalName.Pressed);
+        if(bag.Mana-before!=expected||bag.Count(HotelFinds.AppleKey)!=0||bag.PalaceShards!=15)throw new InvalidOperationException("La vraie commande pomme ne restaure pas les PM.");
+        motion?.Kill();FinishClose();Godot.GD.Print("NOOOLUTH_HOTEL_LOOT_MENU_OK : monnaie, description, ciblage et consommation réels.");
+    }
     internal void VerifyInventory(int herbs,int trinkets)
     {
         Open();Turn(3);
