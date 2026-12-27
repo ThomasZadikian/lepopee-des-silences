@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Godot;
 using System.Text.Json;
 using Leds.GameEngine.Application.Combats.Dtos;
@@ -13,6 +14,9 @@ internal sealed class BattlePaint
     private readonly Dictionary<int, Variant[]> rows = [];
     private readonly List<Track> tracks = [];
     private string? replayFlurryBeat;
+    private bool softenEdges;
+    private string action = "";
+    internal static float StrokeAlpha(float phase)=>Mathf.SmoothStep(0,.09f,phase)*(1-Mathf.SmoothStep(.76f,1,phase));
     private readonly Dictionary<string, Texture2D> images = [];
     private static bool Failed(TacticalImpactDto i) => i.Missed || i.Dodged || i.Effectiveness == "Immune" || i.VitalityCapacityOnly;
     private static bool Hurt(TacticalImpactDto i) => !Failed(i) && i.VitalityDelta > 0;
@@ -29,10 +33,20 @@ internal sealed class BattlePaint
             rows[a.GetProperty("id").GetInt32()] = variants;
             if (a.GetProperty("skillKey").GetString() is string key) skills[key] = variants;
         }
+        foreach (var id in rows.Values.SelectMany(row=>row).SelectMany(v=>v.Layers))
+            if (!modules.ContainsKey(id)) throw new InvalidDataException("Calque de combat inconnu : " + id);
         // Prepare the opt-in blended VFX once while the encounter loads, not
         // during the first cast. Other artwork retains its original cadence.
         foreach(var (id,m) in modules)
-            if(m.BlendSteps>1)images[id]=BlendAtlas(texture("combat-fx/"+m.File),m);
+            if(m.BlendSteps>1) EnsurePainted(id,m,texture);
+    }
+
+    private Texture2D EnsurePainted(string id, Layer m, Func<string,Texture2D> texture)
+    {
+        if (images.TryGetValue(id,out var cached)) return cached;
+        var painted = BattleLavis.Paint(texture("combat-fx/"+m.File),m.Cell[0],m.Cell[1],m.Columns,m.Frames);
+        if(m.BlendSteps==1) return images[id]=painted;
+        using (painted) return images[id]=BlendAtlas(painted,m);
     }
 
     private static Texture2D BlendAtlas(Texture2D texture,Layer m)
@@ -103,6 +117,17 @@ internal sealed class BattlePaint
         if (i is not null && Failed(i)) yield break;
         switch (k)
         {
+            case CombatArts.VeilSkill:
+                if(cast||has(CombatArts.VeilStatus))yield return "veil";
+                break;
+            case CombatArts.AnalyseSkill:
+                if(cast) yield return "read";
+                break;
+            case CombatArts.TelekinesisSkill: if(cast)yield return "guide";break;
+            case CombatArts.SoothingSkill:
+                if(cast||i?.CombatantId==e.TargetId)yield return "soothe";
+                if(heal)yield return "heal";
+                break;
             case "action.basic.attack":
                 var visual = e.SkillKey == "skill.wolf.bite" ? "generic" : e.Visual == "grimoire" ? "book" : e.Visual;
                 var weapon = new[] { "fist","claw","sword","staff","sceptre","book","magic","bow","crossbow","leap" }.Contains(visual) ? visual! : "generic";
@@ -230,7 +255,10 @@ internal sealed class BattlePaint
     {
         tracks.Clear(); replayFlurryBeat=flurryBeat;
         var key = Canonical(e.SkillKey);
+        softenEdges=e.Kind==TacticalCombatEventDto.SkillKind&&!e.Automatic&&
+            !TacticalBasicAttack.IsAnyBasicKey(key)&&key!="action.basic.guard";
         if(e.Kind.StartsWith("HimlitRewrite",StringComparison.Ordinal)) key="skill.hall.himlit.rewrite";
+        action=key;
         var choices = skills.GetValueOrDefault(key);
         bool scripted = e.Kind.StartsWith("HimlitRewrite",StringComparison.Ordinal);
         foreach (var variant in Variants(key,e,null))
@@ -257,13 +285,21 @@ internal sealed class BattlePaint
                 if(family is not null && r.Phase is "shield" or "return") Row(94,family+"-"+r.Phase,i.CombatantId);
             }
         }
+        // Some successful Arts have no vitality diff. Their evidence is the accepted
+        // command (Analyse) or a real rank change (Télékinésie).
+        if (e.TargetId is Guid recipient && !e.Impacts.Any(i=>i.CombatantId==recipient && Failed(i)))
+        {
+            if (key==CombatArts.AnalyseSkill) Add(choices,"record",recipient);
+            if (key==CombatArts.TelekinesisSkill && e.RankChanges?.Any(r=>r.CombatantId==recipient)==true)
+                Add(choices,"carry",recipient);
+        }
         foreach(var d in e.MinaDetonations ?? []) Row(89,d.Kind,d.TargetId);
         foreach(var h in e.HeroicCues ?? []) Row(90,h.Key,h.TargetId);
         if(e.Kind=="Move") { Row(95,"start",e.ActorId); Row(95,"landing",e.ActorId); }
         foreach(var r in e.RankChanges ?? []) Row(95,"forced",r.CombatantId);
         if(e.SpawnedId is Guid spawned) Row(100,"reinforce",spawned);
         foreach(var t in tracks)
-            if(!images.ContainsKey(t.Id)) images[t.Id]=texture("combat-fx/"+t.Data.File);
+            EnsurePainted(t.Id,t.Data,texture);
     }
     private static float Start(Layer m,float contact) => m.Phase switch
     {
@@ -272,8 +308,16 @@ internal sealed class BattlePaint
         "hold" => 0,
         _ => Math.Max(0,contact-(m.ContactFrame ?? 0)/m.Fps)
     };
+    private float Begin(Track t,float contact) => (action,t.Id) switch
+    {
+        (CombatArts.SoothingSkill,"lily") => contact+.22f,
+        (CombatArts.TelekinesisSkill,"bear") => Math.Max(0,contact-.24f),
+        ("skill.porteur.perce-nuit","mint") => contact+.27f,
+        _ => Start(t.Data,contact)
+    };
     internal float Duration(float contactTime) => tracks.Count == 0 ? 0 :
-        tracks.Max(t => Start(t.Data,contactTime)+t.Data.Frames/t.Data.Fps);
+        Math.Max(action==CombatArts.AnalyseSkill?contactTime+.8f:0,
+            tracks.Max(t => Begin(t,contactTime)+t.Data.Frames/t.Data.Fps));
     // Position and tangent of the luminous tip, in arena coordinates.
     private static (Vector2 Point, Vector2 Tangent) ProjectilePath(string id, Vector2 from, Vector2 to, float t, float height, bool still)
     {
@@ -297,14 +341,16 @@ internal sealed class BattlePaint
             if(track.Recipient is null && !drawShared) continue;
             var m=track.Data; var image=images[track.Id];
             if(omitRankGround&&m.Anchor=="feet"&&m.Phase is "ground" or "hold")continue;
-            var start=Start(m,contactTime);
+            var start=still?Start(m,contactTime):Begin(track,contactTime);
+            bool returning=action==CombatArts.AnalyseSkill && track.Id=="letters" && time>=contactTime+.22f;
+            if(returning && !still)start=contactTime+.22f;
             if(time<start || m.AlignToPath&&time>=contactTime)continue;
             int raw=(int)MathF.Floor((time-start)*m.Fps);
             int i=still?Math.Min(m.Frames-1,m.ContactFrame??m.Frames/2):raw;
             if(!still && m.Phase=="hold" && m.LoopStart is int first && m.LoopEnd is int last && raw>last)
                 i=first+(raw-first)%(last-first+1);
-            if(i<0||i>=m.Frames)continue;
-            float travel=Math.Clamp((time-start)/Math.Max(.01f,contactTime-start),0,1);
+            if(i<0||i>=m.Frames||still && m.Phase!="hold" && raw>=m.Frames)continue;
+            float travel=still?.5f:Math.Clamp((time-start)/Math.Max(.01f,contactTime-start),0,1);
             if(m.AlignToPath&&!still)travel=.8f*travel+.2f*travel*travel*(3-2*travel);
             var path=ProjectilePath(track.Id,from,to,travel,sourceHeight??height,still);
             var at=m.Anchor switch
@@ -314,6 +360,20 @@ internal sealed class BattlePaint
                 "path" or "segment"=>path.Point,
                 "feet"=>to+new Vector2(0,height*.5f), _=>to
             };
+            if(returning&&!still)
+            {
+                float u=Mathf.SmoothStep(0,1,(time-start)*m.Fps/m.Frames);
+                at=to.Lerp(from,u)+Vector2.Up*(height*.65f*Mathf.Sin(Mathf.Pi*u));
+            }
+            if(action==CombatArts.TelekinesisSkill && track.Id=="bear")
+            {
+                // The toy travels to the shoulder and stays attached as the target moves.
+                float u=still?1:Mathf.SmoothStep(start,contactTime,time);
+                at=from.Lerp(to+new Vector2(-height*.41f,-height*.3f),u)
+                    +Vector2.Up*(height*.6f*Mathf.Sin(Mathf.Pi*u));
+                i=Math.Clamp(4+Mathf.RoundToInt((time-start)*12),4,14);
+                if(still)i=8;
+            }
             // The first burn ignites at the projectile's contact height, then
             // spreads around the target toward its grounded silhouette.
             if(track.Id=="perce-night-burn"&&!still)
@@ -333,7 +393,14 @@ internal sealed class BattlePaint
                 canvas.DrawTextureRectRegion(image,new Rect2(-pivot,size),region);
                 canvas.DrawSetTransformMatrix(camera??Transform2D.Identity);
             }
-            else canvas.DrawTextureRectRegion(image,new Rect2(at-pivot,size),region);
+            else
+            {
+                // Ease short painted strokes in and out without interpolating
+                // sprites or attenuating the authoritative impact frame.
+                bool soft=softenEdges&&!still&&(m.Phase is "cast" or "travel" || action==CombatArts.TelekinesisSkill && track.Id=="bear");
+                float alpha=soft?StrokeAlpha((time-start)*m.Fps/m.Frames):1;
+                canvas.DrawTextureRectRegion(image,new Rect2(at-pivot,size),region,new Color(1,1,1,alpha));
+            }
         }
     }
     // Existing atlas holds are rendered while the authoritative state is present,
@@ -342,7 +409,7 @@ internal sealed class BattlePaint
         bool loop,Func<string,Texture2D> texture)
     {
         var m=modules[module];
-        if(!images.TryGetValue(module,out var image))images[module]=image=texture("combat-fx/"+m.File);
+        var image=EnsurePainted(module,m,texture);
         int raw=(int)MathF.Floor(Math.Max(0,time)*m.Fps);
         int frame=still?m.ContactFrame??m.Frames/2:loop?
             (m.LoopStart??0)+raw%((m.LoopEnd??m.Frames-1)-(m.LoopStart??0)+1):raw;
@@ -356,11 +423,30 @@ internal sealed class BattlePaint
 
     internal void Verify(Func<string,Texture2D> texture)
     {
+        foreach(var (id,m) in modules)
+        {
+            var atlas=texture("combat-fx/"+m.File);
+            if(atlas.GetWidth()<m.Columns*m.Cell[0] || atlas.GetHeight()<(m.Frames+m.Columns-1)/m.Columns*m.Cell[1])
+                throw new InvalidDataException("Dimensions de la planche "+id);
+        }
+        GD.Print($"LAVIS_ATLAS_OK : {modules.Count} planches, {rows.Count} entrées, {rows.Values.Sum(v=>v.Length)} variantes.");
         Guid actor=Guid.NewGuid(), victim=Guid.NewGuid(), other=Guid.NewGuid();
         void Has(Guid? id,params string[] expected)
         {
             if(!expected.All(TrackIds(id).Contains)) throw new InvalidOperationException("Atlas absent: "+string.Join(",",expected));
         }
+        foreach(var (key,cast,trail) in new[]{(CombatArts.VeilSkill,"watch",""),(CombatArts.AnalyseSkill,"book","letters"),
+            (CombatArts.TelekinesisSkill,"call","pull"),(CombatArts.SoothingSkill,"knot","grace")})
+        {
+            Prepare(TacticalCombatEventDto.Skill(actor,"Art",key,"Art",victim,[new(victim,0,false)]),texture);
+            Has(null,cast);
+            if(trail!="")Has(victim,trail);
+            if(TrackIds(victim).Any(id=>id is "hit" or "lily" or "bless"))throw new Exception("Art sans effet confirmé.");
+        }
+        Prepare(TacticalCombatEventDto.Skill(actor,"Hizumi",CombatArts.SoothingSkill,"Apaisement",victim,[new(victim,-5,false)]),texture);
+        Has(victim,"lily");
+        if(StrokeAlpha(0)!=0||StrokeAlpha(.5f)!=1||StrokeAlpha(1)!=0)throw new Exception("Fondu de talent.");
+        GD.Print("ART_PAINT_OK : quatre signatures, soin conditionnel et fondu.");
         Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","action.basic.attack","Attaque",victim,
             [new(victim,5,false,Critical:true),new(other,0,false,Dodged:true)],visual:"bow"),texture);
         Has(victim,"arrow","trail","hit","crit"); Has(other,"dodge");

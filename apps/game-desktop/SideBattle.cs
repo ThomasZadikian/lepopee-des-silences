@@ -165,8 +165,9 @@ public partial class SideBattle : Control
         preset = key;
         if(!IsClearing&&bound==null)
         {
-            backdrop=key==BattleCharsetReference.Key?"battle-stage/hall-vitraux.webp":"training/island-stage.svg";
-            roomName=key==BattleCharsetReference.Key?"Hall · comparaison des charsets":"Île · Atelier de combat";
+            bool lavis=key is BattleCharsetReference.Arts or BattleCharsetReference.Talents;
+            backdrop=lavis||key==BattleCharsetReference.Key?"battle-stage/hall-vitraux.webp":"training/island-stage.svg";
+            roomName=lavis?"Hall · Atelier du lavis":key==BattleCharsetReference.Key?"Hall · comparaison des charsets":"Île · Atelier de combat";
             Tex(backdrop);
         }
         session = bound ?? SideBattleSession.Start(key,collectedHerb);
@@ -204,7 +205,13 @@ public partial class SideBattle : Control
             else if(s.Figure=="wolf")foreach(var pose in new[]{"stand","growl","crouch","lunge"})WolfPose(pose);
             else Tex(Art(s.Figure));
         }
-        life.Clear();foreach (var u in roster) life[u.Combatant.Id] = u.Combatant.CurrentVitality;
+        RefreshParty();
+    }
+    private void RefreshParty()
+    {
+        party=roster.Where(u=>u.Combatant.Side=="Player").ToArray();
+        life.Clear();
+        foreach(var u in roster)life[u.Combatant.Id]=u.Combatant.CurrentVitality;
     }
     private void Phase(string name, float length)
     {
@@ -230,7 +237,7 @@ public partial class SideBattle : Control
         if(CompleteScriptedCue())return;
         if (queue.TryDequeue(out cue))
         {
-            if (cue.Kind == "Turn") { Phase("turn", reduced ? .2f : 2f); return; }
+            if (cue.Kind == "Turn") { BeginTurn(); return; }
             var changed=seats.Select(s=>BattleReplay.ChangedRank(cue,s.Id) switch {
                 "front"=>s with {Rank=0},"middle"=>s with {Rank=1},"back"=>s with {Rank=2},_=>s}).ToArray();
             movement=changed.SequenceEqual(seats)?null:ProjectFormation(changed);
@@ -238,8 +245,7 @@ public partial class SideBattle : Control
             if(cue.Kind!="Tick"&&!cue.Automatic&&cue.SkillKey is not ("action.basic.guard" or "skill.basic.guard")&&
                 seats.Any(x=>x.Id==cue.ActorId&&!x.Ally))
             {
-                var choice=EnemyChoiceOptions(cue);
-                Phase("enemy-choice",choice.Length>0?.6f+(reduced?1:choice.Length)*.65f+.9f:.9f);
+                Phase("enemy-choice",1.12f);
             }
             else StartActionCue();
             return;
@@ -249,17 +255,13 @@ public partial class SideBattle : Control
         {
             announced = (view.Id, view.RoundNumber, actor.Combatant.Id);
             cue = TacticalCombatEventDto.Turn(actor.Combatant.Id, actor.Combatant.DisplayName);
-            Phase("turn", reduced ? .2f : 2f);
+            BeginTurn();
             return;
         }
         Phase(Ended ? "verdict" : "ready", 0);
     }
-    private static string[] EnemyChoiceOptions(TacticalCombatEventDto e)
-    {
-        if(e.Kind!="Skill")return [];
-        var name=ActionName(e);
-        return (e.Options??[]).Where(x=>!string.IsNullOrWhiteSpace(x)&&x!=name).Distinct().Take(2).Append(name).ToArray();
-    }
+    private void BeginTurn() => Phase("turn",reduced?.2f:.48f);
+
     private void StartActionCue()
     {
         if(cue==null)return;
@@ -309,7 +311,7 @@ public partial class SideBattle : Control
             if(!impact.Missed&&!impact.Dodged&&(impact.VitalityDelta>0||impact.GuardAbsorbed>0))
                 hitAt[impact.CombatantId]=visualClock;
         replay.Contact(cue);roster=replay.Units.ToArray();
-        foreach(var u in roster)life[u.Combatant.Id]=u.Combatant.CurrentVitality;
+        RefreshParty();
         var action = ActionName(cue);
         if (cue.Impacts.Count == 0) journal.Add($"{cue.ActorName} · {action}");
         foreach (var h in cue.Impacts)

@@ -68,3 +68,22 @@ Voir aussi [spécification de combat](../sfd/030-combat.md) et [guide des atelie
 Récompense d'une énigme facultative du vestibule, distincte des Arts et des Talents. La sauvegarde native mémorise la lecture de la stèle, l'obtention unique et la charge en attente. L'entrée d'un combat scénaristique `SideBattleSession.StartScenario` transfère la charge au Porteur avant les initiatives ; les ateliers et campagnes indépendants ne la consomment pas. Il n'existe pas encore de combat raccordé après le vestibule. Le statut durable `status.priestess.blessing` est porté par le combattant et sauvegardable par le checkpoint natif. Le premier dégât positif passant par `Combatant.ApplyDamage` est divisé par deux (arrondi à l'entier supérieur), puis résolu sur la garde et les PV ; la charge disparaît. Ni dégât nul, ni esquive, ni coût de PV direct ni aperçu de cible ne la consomment. Un impact déjà annulé ne la consomme pas. La fiche de statut décrit explicitement cette réduction unique. Une seconde frappe ou un futur combat n'est pas protégé par cette même récompense.
 
 Contrôles `PRIESTESS_EVENT_OK` et `PRIESTESS_BLESSING_COMBAT_OK` : lecture, refus, pose et lumière, charge persistante, transfert unique, sauvegarde/reprise de la rencontre, attaque réelle réduite puis normale, garde et coût PV. Le combat de vérification est un scénario de test moteur, pas une nouvelle rencontre accessible.
+
+## Présentation des Arts et du registre d’actions
+
+Les quatre Arts personnels réutilisent les effets peints de l’atlas. Le Voile associe le geste à la protection confirmée, Analyse envoie les lettres du grimoire et Télékinésie relie le lanceur à la cible du déplacement. Apaisement distingue le signal d’invocation du lys, réservé au soin réel. Les préparations et les trajectoires ordinaires des talents apparaissent et s’effacent progressivement. Perce-nuit conserve sa trajectoire dédiée. Le mode mouvements réduits garde ses poses fixes.
+
+Le registre affiche trois entrées par page pour les talents, les Arts et les objets lorsqu’une pagination est nécessaire. Le bandeau d’équipe utilise les lavis existants. La taille et la position des figures restent définies par la projection du combat. Les tests de logique utilisent `--training-smoke`, `--clearing-intro-smoke`, `--folie-encounter-flow-smoke` et `--grotte-flow-smoke`. Vérifier en affichage natif les intitulés longs, le focus clavier, les portraits des quatre alliés et la lisibilité des impacts sur fond sombre.
+
+### Rejouer la démonstration du Hall
+
+Depuis `apps/game-desktop`, après compilation du projet avec Godot .NET, lancer séparément les deux entraînements.
+
+```sh
+godot --path . -- --training --battle-preset=lavis-arts
+godot --path . -- --training --battle-preset=lavis-talents
+```
+
+La formation de comparaison du Hall conserve ses quatre héros et ses trois adversaires. Les deux entraînements utilisent leurs propres données, avec les Arts déjà débloqués et le Porteur à 60 PV sur 95. Dans le premier, lancer le Voile, repousser le Porteur de Plateau avec Télékinésie, utiliser Analyse puis dissiper la Cécité du Porteur avec Apaisement. Dans le second, utiliser les talents innés Perce-nuit, Rémanence, Analyste et Compassion. Choisir le Porteur blessé pour les soins. Le combat reste jouable après cette séquence. La sauvegarde du scénario n’intervient pas.
+
+La frise suit les impacts résolus par le moteur. La confirmation collective du Voile apparaît une seule fois et sa durée s’affiche en tours pour chaque allié. Le traitement au lavis respecte les cellules des planches originales et met en cache les textures traitées à leur première utilisation. Pour vérifier le mode à mouvements réduits, ajouter `--reduced-motion` après les arguments de l’entraînement.

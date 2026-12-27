@@ -277,7 +277,7 @@ public partial class SideBattle
         Guid hovered=showHalo?UnitAt(GetLocalMousePosition()):Guid.Empty;
         if(showHalo&&automatic&&panel=="target"&&selection?.Targets.FirstOrDefault() is Guid candidate)
             hovered=candidate; // Show the exact target the demonstration will confirm.
-        bool threatPreview=phase=="enemy-choice"&&cue!=null&&EnemyChoiceLocked(cue);
+        bool threatPreview=phase=="enemy-choice"&&cue!=null;
         foreach (var s in seats.OrderBy(x => frames[x.Id].Foot.Y).OrderBy(x => cue?.ActorId == x.Id))
         {
             var rect = frames[s.Id].Bounds; rect.Position += Offset(s.Id);
@@ -323,9 +323,20 @@ public partial class SideBattle
             tint.A*=1-.5f*vanish;
             DrawPose(Vector2.Zero,tint);
             if(vanish>0)DrawSpectralWisps(rect,vanish);
+            if(target&&panel=="target"&&selection!=null)
+            {
+                int index=Array.IndexOf(selection.Targets,s.Id);
+                if(index is >=0 and <9)
+                {
+                    var badge=new Vector2(rect.End.X+10,rect.GetCenter().Y);
+                    DrawCircle(badge,12,surface);
+                    DrawArc(badge,12,0,Mathf.Tau,32,halo.Focused?gold:edge,1,true);
+                    LabelAt((index+1).ToString(),badge.X-12,badge.Y+5,14,ink,24,true);
+                }
+            }
             if(target&&hovered==s.Id&&selection?.Previews?.FirstOrDefault(p=>p.TargetId==s.Id) is {} preview)
             {
-                string text=preview.RedirectedToName is {} redirect?"Vers "+redirect:$"{preview.Amount} PV";
+                string text=PreviewText(preview);
                 var at=TargetPreviewBounds(s.Id);
                 DrawRect(at,new Color("14101fe0"));DrawRect(at,new Color(color,.7f),false,1,true);
                 LabelAt(text,at.Position.X+5,at.End.Y-6,15,color,170,true);
@@ -351,8 +362,17 @@ public partial class SideBattle
             DrawRect(new(x,y-2,guardWidth,10),new Color("ffd36d26"));
             DrawRect(new(x,y-2,guardWidth,10),new Color("ffd66b"),false,1,true);
         }
-        if(c.MaxMana>0&&life[c.Id]>0)Track(y+20,c.Mana,c.MaxMana,new("88aade"),4,$"{c.Mana}/{c.MaxMana} mana");
-        var statuses=string.Join("  ·  ",c.StatusEffects.Select(s=>s.DisplayName+(s.TicksRemaining!=null?$" {s.TicksRemaining}":"")));
+        if(c.MaxMana>0&&life[c.Id]>0)
+        {
+            // Only reveal the acting hero's committed spend. The rest of the
+            // queued turn, including enemy impacts, still belongs to replay.
+            int mana=c.Mana;
+            if(ally && phase=="action" && hit && cue?.ActorId==c.Id && !cue.Automatic &&
+                cue.Kind==TacticalCombatEventDto.SkillKind && !queue.Any(e=>e.ActorId==c.Id && e.Kind=="Skill"))
+                mana=session.View.Allies.FirstOrDefault(u=>u.Combatant.Id==c.Id)?.Combatant.Mana??mana;
+            Track(y+20,mana,c.MaxMana,new("88aade"),4,$"{mana}/{c.MaxMana} PM");
+        }
+        var statuses=string.Join("  ·  ",c.StatusEffects.Select(StatusCaption));
         if(statuses!="")LabelAt(statuses,x,y+43,13,gold,width);
     }
     private readonly Dictionary<Guid, Rect2> labels = [];
@@ -439,18 +459,26 @@ public partial class SideBattle
             if(active)LabelAt("◆",r.Position.X,r.End.Y+11,15,gold,r.Size.X,true);
             start+=size+gap;
         }
-        DrawRect(new(785,92,102,25),new Color("14101fdb"));
-        DrawRect(new(785,92,102,25),new Color("d6ad7150"),false,1);
+        Veilles.Panel(this,new Rect2(754,92,164,26),new Color("14101fdb"),new Color("d6ad7180"));
         Center($"T O U R  {view.RoundNumber}",111,13,gold,false);
+        DrawParty();
+        if (phase=="turn" && cue!=null)
+        {
+            Veilles.Panel(this,new Rect2(577,132,518,60),surface,edge);
+            Center("Tour de "+cue.ActorName,173,29);
+            return;
+        }
         if (phase == "action" && cue != null)
         {
             // The arena is allowed a genuine quiet beat: no action banner, readouts
             // or command controls remain after this fade, before the next cue.
             float feedback=ActionFeedbackAlpha;
             if(feedback<=.001f)return;
-            FadeBand(136,82,feedback);
+            Veilles.Panel(this,new Rect2(516,134,640,87),new Color(surface,feedback*.94f),new Color(edge,feedback));
             Center(cue.ActorName.ToUpperInvariant(),164,15,new Color(gold,feedback),false);
-            Center(ActionName(cue),204,36,new Color(ink,feedback));
+            LabelAt(ActionName(cue),538,204,36,new Color(ink,feedback),596,true,true);
+            if(hit&&ArtResult(cue) is { } result)
+                LabelAt(result,540,248,19,new Color(gold,feedback),592,true);
             WorldTransform();
             if (frames.TryGetValue(cue.ActorId, out var source))
             {
@@ -497,25 +525,6 @@ public partial class SideBattle
             ScreenTransform();
             return;
         }
-        DrawRect(new(0,815,1672,126),new("120f1efb"));DrawLine(new(0,815),new(1672,815),edge);
-        float x=0,w=1672f/view.Allies.Count;
-        foreach(var ally in view.Allies)
-        {
-            var c=ally.Combatant;
-            bool current=phase=="ready"&&c.Id==view.ActiveCombatantId;
-            if(current)
-            {
-                for(int i=0;i<24;i++)DrawRect(new(x,815+i*5,w,5),new Color(.72f,.55f,.26f,.22f*(1-i/24f)));
-                DrawLine(new(x,816),new(x+w,816),gold,2);
-            }
-            DrawLine(new(x+w,815),new(x+w,941),new Color("d6ad7133"));
-            float faceSize=82;var portrait=new Rect2(x+Math.Min(w*.05f,30),836,faceSize,faceSize);
-            Portrait(c.Id,portrait,current);portraitTargets.Add((c.Id,portrait));
-            float left=portrait.End.X+20,available=x+w-left-21;
-            LabelAt(c.DisplayName,left,856,25,ink,available,false,true);
-            Bars(ally,left,872,available,true);
-            x+=w;
-        }
         WorldTransform();
         foreach(var enemy in view.Enemies)
         {
@@ -542,38 +551,27 @@ public partial class SideBattle
                 LabelAt(TutorialTitle(),430,659,19,gold,810);
                 LabelAt(TutorialInstruction(),430,688,18,ink,810);
             }
-            Box(dock.Position.X,dock.Position.Y,dock.Size.X,dock.Size.Y,new Color("171326dd"));
-            if(panel=="target")LabelAt("Sélectionne une cible sur la scène.",dock.Position.X+14,dock.Position.Y+29,16,ink,dock.Size.X-150);
+            Veilles.Panel(this,dock,new Color("141224f2"),new Color("d2a864be"));
+            if(panel is "arts" or "skills" or "items" && TutorialAction==null)
+            {
+                var entries=buttons.Where(b=>dock.HasPoint(b.Position)&&!string.IsNullOrEmpty(b.TooltipText)).ToArray();
+                var focus=entries.FirstOrDefault(b=>b.IsHovered()||b.HasFocus())??(entries.Length==1?entries[0]:null);
+                if(focus!=null && focus.TooltipText!=heading && focus.TooltipText!=focus.Text)
+                {
+                    Veilles.Panel(this,new Rect2(421,659,830,54),surface,new Color(edge,.52f));
+                    LabelAt(focus.TooltipText.Replace('\n',' '),443,692,17,ink,786,true);
+                }
+            }
+            if(panel=="target")LabelAt(hint+"    ·    Clic ou touche numérotée",dock.Position.X+22,dock.Position.Y+37,23,gold,dock.Size.X-218,false,true);
             else if(panel is not ("" or "inspect"))LabelAt(heading,dock.Position.X+15,dock.Position.Y+21,17,ink,dock.Size.X-30);
             else if(hint!="")LabelAt(hint,dock.Position.X+14,dock.End.Y-8,14,gold,dock.Size.X-28);
         }
     }
-    private bool EnemyChoiceLocked(TacticalCombatEventDto e)
-    {
-        int count=EnemyChoiceOptions(e).Length;
-        return elapsed>=(count>0?.6f+(reduced?1:count)*.65f:0);
-    }
     private void DrawEnemyMenu(TacticalCombatEventDto e)
     {
-        var options=EnemyChoiceOptions(e);
-        bool locked=EnemyChoiceLocked(e),opened=elapsed>=.6f||options.Length==0;
-        int choice=locked||reduced?options.Length-1:Math.Clamp((int)((elapsed-.6f)/.65f),0,Math.Max(0,options.Length-1));
-        string category=CombatArts.IsArt(e.SkillKey)?"Arts":e.SkillKey=="action.basic.attack"?"Attaque":e.Kind=="Skill"?"Talents":e.Kind=="Item"?"Objets":"Déplacement";
-        int h=options.Length>0&&opened?105+options.Length*30:95;
-        float y=804-h;
-        Box(605,y,462,h,new Color("171326ed"));
-        LabelAt("❖   TOUR ENNEMI",622,y+22,13,red);
-        LabelAt(e.ActorName,622,y+44,22,ink,430,false,true);
-        LabelAt("›  "+category,622,y+65,16,gold);
-        if(opened)for(int i=0;i<options.Length;i++)
-        {
-            float top=y+75+i*30;bool selected=i==choice;
-            DrawRect(new Rect2(621,top,430,27),selected?new Color("53364a"):new Color("21192c"));
-            if(selected)DrawRect(new Rect2(621,top,430,27),red,false,1);
-            string cooldown=e.OptionCooldowns?.GetValueOrDefault(options[i]) is {} cd?$"   {cd.Remaining}/{cd.Total} t.":"";
-            LabelAt((selected?(locked?"✓  ":"›  "):"    ")+options[i]+cooldown,628,top+19,16,selected?gold:ink,415);
-        }
-        LabelAt(locked?"Choix confirmé":opened?"Choix du sort…":e.ActorName+" ouvre son menu…",622,794,15,muted,430);
+        Veilles.Panel(this,new Rect2(520,706,632,94),surface,new Color(red,.7f));
+        LabelAt("INTENTION    ·    "+e.ActorName,542,737,16,red,588,true);
+        LabelAt(ActionName(e),542,778,32,ink,588,true,true);
     }
     private Texture2D? enemyLabelShade;
     private string[] Report()
@@ -754,7 +752,7 @@ public partial class SideBattle
         if (!IsClearing && battleDepth==null) DrawBattleBackdrop();
         battleDepth?.DrawMiddle(this);
         DrawUndergroundLights();
-        DrawRankGround();DrawCombatVeil();DrawArtSeal();
+        DrawRankGround();DrawCombatVeil();DrawInvocationLight();DrawArtSeal();
         if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
             DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));
         Figures();DrawPersistentFigures();
@@ -762,7 +760,7 @@ public partial class SideBattle
         battleDepth?.DrawForeground(this,visualClock,reduced);
         ScreenTransform();
         if(DrawScriptedDialogue()||DrawReward()||DrawTutorialGuard())return;
-        if (phase is "opening" or "turn" or "verdict")
+        if (phase is "opening" or "verdict")
         {
             DrawRect(new(Vector2.Zero, Canvas), new(0.03f, .02f, .08f, .55f));
             if (phase == "opening")
@@ -775,13 +773,6 @@ public partial class SideBattle
                 var rarity = enemy.Rarity?.ToLowerInvariant() switch
                 { "uncommon" => "Inhabituel", "rare" => "Rare", "epic" => "Épique", "legendary" => "Légendaire", "chromatic" => "Chromatique", _ => "" };
                 if (rarity != "") Center(rarity, 543, 18, gold, false);
-            }
-            else if (phase == "turn")
-            {
-                float slide = reduced ? 0 : 80 * (1 - Mathf.SmoothStep(0, .27f, elapsed));
-                FadeBand(380, 180); Portrait(cue!.ActorId, new(440 - slide, 267, 300, 410), full:true);
-                LabelAt(view.Allies.Any(u=>u.Combatant.Id==cue.ActorId)?cue.ActorName:"Adversaire", 744 + slide, 451, 24, gold);
-                LabelAt(view.Allies.Any(u => u.Combatant.Id == cue.ActorId) ? "À toi de jouer" : "Tour de " + cue.ActorName, 744 + slide, 512, 48, ink, -1, false, true);
             }
             else
             {
