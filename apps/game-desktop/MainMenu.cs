@@ -9,6 +9,26 @@ public partial class MainMenu : Control
     bool busy;
     Control titleIdentity=null!, commandHost=null!;
     Label subheading=null!;
+    Control sectionMark=null!;
+    Action? returnTo;
+    string draftName="";
+    const string PublicTitle="Le tome des silences — Infinity way";
+
+    public override void _Input(InputEvent e)
+    {
+        if(busy||titleMaterial==null||e is not InputEventKey{Pressed:true,Echo:false} k)return;
+        if(k.Keycode==Key.Escape)
+        {
+            GetViewport().SetInputAsHandled();
+            (returnTo??ConfirmQuit)();
+        }
+        else if(k.Keycode==Key.M && GetViewport().GuiGetFocusOwner() is not LineEdit)
+        {
+            GetViewport().SetInputAsHandled();
+            sound.EmitSignal(Button.SignalName.Pressed);
+        }
+    }
+
     ShaderMaterial titleMaterial=null!;
     float titleTime;
     readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
@@ -16,7 +36,7 @@ public partial class MainMenu : Control
     NativeSaveArchive menuArchive=null!;
     string? drawPreviewDirectory;
     readonly List<Button> loadRows=[];
-    const string TitleArt="res://assets/title/palace-veilles.webp";
+    const string TitleArt="res://assets/title/entre-les-pages.webp";
     public override void _Process(double delta)
     {
         if(titleMaterial==null)return;
@@ -108,8 +128,25 @@ public partial class MainMenu : Control
                     !ResourceLoader.Exists(TitleArt) ||
                     !ResourceLoader.Exists("res://assets/title/noctis-memoria-title.ogg"))
                     throw new InvalidOperationException("Écran titre incomplet");
+                if(choices.Position.X+choices.Size.X/2!=836 || !ResourceLoader.Exists("res://assets/title/logotype.png"))
+                    throw new InvalidOperationException("Accueil du Tome non centré.");
                 Discovery();
                 if(!choices.GetChildren().OfType<Button>().Select(b=>b.Text).SequenceEqual(discoveryLabels)) throw new InvalidOperationException("Entrées du Scénario");
+                ((Button)choices.GetChild(0)).EmitSignal(Button.SignalName.Pressed);
+                if(subheading.Text!="Le Porteur"||titleIdentity.Visible)throw new Exception("Saisie du prénom inaccessible.");
+                void Escape()=>_Input(new InputEventKey{Pressed=true,Keycode=Key.Escape});
+                draftName="Alix";
+                ConfirmNewJourney(()=>throw new Exception("Écrasement déclenché sans validation."));
+                Escape();
+                if(choices.GetChildren().OfType<LineEdit>().Single().Text!="Alix")throw new Exception("Prénom perdu en annulant.");
+                draftName="";
+                Escape();Escape();
+                if(!titleIdentity.Visible)throw new Exception("Retour au titre impossible.");
+                ((Button)choices.GetChild(3)).EmitSignal(Button.SignalName.Pressed);
+                if(subheading.Text!="Quitter le jeu ?"||busy)throw new Exception("Confirmation de sortie absente.");
+                Escape();
+                sound.EmitSignal(Button.SignalName.Pressed);sound.EmitSignal(Button.SignalName.Pressed);
+                GD.Print("TITLE_INFINITY_NAVIGATION_OK");
                 PrologueVisualChecks.VerifyRuntimeAssets();
                 PrologueVisualChecks.VerifyLive(this,"title");
                 NativePrologueSave.Smoke();
@@ -288,46 +325,70 @@ public partial class MainMenu : Control
         AddChild(image);image.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         titleIdentity=new Control{MouseFilter=MouseFilterEnum.Ignore};
         AddChild(titleIdentity);titleIdentity.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        titleIdentity.Draw+=()=>TitleMenuStyle.Ornament(titleIdentity);
-        titleIdentity.AddChild(TitleMenuStyle.Label("Le Tome",new Rect2(99,191,565,125),108,TitleMenuStyle.Ivory));
-        titleIdentity.AddChild(TitleMenuStyle.Label("des Silences",new Rect2(99,291,660,125),108,TitleMenuStyle.Ivory));
-        titleIdentity.AddChild(TitleMenuStyle.Label("I N F I N I T E   W A Y",new Rect2(105,422,650,40),27,TitleMenuStyle.Gold,ThemeDB.FallbackFont));
+        GetWindow().Title=PublicTitle;
+        var logo=GD.Load<Texture2D>("res://assets/title/logotype.png");
+        titleIdentity.AddChild(new TextureRect{Texture=logo,Position=new(500,0),Name="Logotype",
+            MouseFilter=MouseFilterEnum.Ignore,AccessibilityName=PublicTitle});
         commandHost=new Control{MouseFilter=MouseFilterEnum.Ignore};
         AddChild(commandHost);commandHost.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        subheading=TitleMenuStyle.Label("",new Rect2(94,71,850,122),76,TitleMenuStyle.Ivory);
+        sectionMark=new Control{MouseFilter=MouseFilterEnum.Ignore};
+        commandHost.AddChild(sectionMark);
+        sectionMark.AddChild(new TextureRect{Texture=new AtlasTexture{Atlas=logo,Region=new Rect2(0,0,672,147)},
+            Position=new(500,0),MouseFilter=MouseFilterEnum.Ignore});
+        sectionMark.AddChild(TitleMenuStyle.Label("L E   T O M E   D E S   S I L E N C E S",new Rect2(536,159,600,48),23,TitleMenuStyle.Gold));
+        subheading=TitleMenuStyle.Label("",new Rect2(493,224,686,95),61,TitleMenuStyle.Ivory);
         commandHost.AddChild(subheading);
-        choices=new VBoxContainer{Position=new(94,514),Size=new(460,248)};
-        choices.AddThemeConstantOverride("separation",6);commandHost.AddChild(choices);
+        commandHost.Draw+=()=>{
+            float y=titleIdentity.Visible?783:335;
+            float w=titleIdentity.Visible?105:208;
+            foreach(int side in new[]{-1,1})
+                commandHost.DrawLine(new(836+side*14,y),new(836+side*w,y),new Color("dcb56f99"),1,true);
+            commandHost.DrawColoredPolygon([new(836,y-8),new(840,y),new(836,y+8),new(832,y)],TitleMenuStyle.Gold);
+        };
+        choices=new VBoxContainer();commandHost.AddChild(choices);
         var stream=GD.Load<AudioStreamOggVorbis>("res://assets/title/noctis-memoria-title.ogg");
         stream.Loop=true;
         music=new AudioStreamPlayer{Stream=stream,VolumeDb=Mathf.LinearToDb(.22f)};
         AddChild(music);
         if(!OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal)))music.Play();
-        sound=new Button{Text="♫   Noctis Memoria",Position=new Vector2(50,865),Size=new Vector2(290,54),Flat=true,Alignment=HorizontalAlignment.Left,FocusMode=FocusModeEnum.None};
+        sound=new Button{Text="♫   Noctis Memoria   ·   M",Position=new Vector2(34,872),Size=new Vector2(290,54),Flat=true,Alignment=HorizontalAlignment.Left,FocusMode=FocusModeEnum.None};
         sound.AddThemeFontSizeOverride("font_size",18);sound.AddThemeColorOverride("font_color",TitleMenuStyle.Ivory);
         commandHost.AddChild(sound);
-        sound.Pressed+=()=>{music.StreamPaused=!music.StreamPaused;sound.Text=music.StreamPaused?"♫   Musique coupée":"♫   Noctis Memoria";};
-        var hints=TitleMenuStyle.Label("↑ ↓   Naviguer   ·   Entrée   Valider",new Rect2(1192,871,423,42),18,TitleMenuStyle.Ivory,ThemeDB.FallbackFont);
+        sound.Pressed+=()=>{music.StreamPaused=!music.StreamPaused;sound.Text=music.StreamPaused?"♫   Musique coupée   ·   M":"♫   Noctis Memoria   ·   M";};
+        var hints=TitleMenuStyle.Label("↑ ↓   Naviguer    ·    Entrée   Valider    ·    Échap   Retour",new Rect2(1110,876,525,42),17,TitleMenuStyle.Ivory,ThemeDB.FallbackFont);
         hints.HorizontalAlignment=HorizontalAlignment.Right;commandHost.AddChild(hints);
         Main();
     }
 
-    void ResetChoices(bool wide=false,string heading="")
+    void ResetChoices(string heading="",Action? back=null,bool archive=false)
     {
         foreach(Node n in choices.GetChildren()){choices.RemoveChild(n);n.QueueFree();}
         loadRows.Clear();
-        titleIdentity.Visible=!wide;
-        subheading.Visible=wide;
+        returnTo=back;
+        bool home=heading=="";
+        titleIdentity.Visible=home;
+        sectionMark.Visible=subheading.Visible=!home;
         subheading.Text=heading;
-        subheading.AddThemeFontSizeOverride("font_size",heading.Length>26?52:76);
-        choices.Position=wide?new Vector2(94,202):new Vector2(94,514);
-        choices.Size=wide?new Vector2(830,610):new Vector2(460,248);
-        choices.CustomMinimumSize=wide?new Vector2(830,0):new Vector2(460,0);
+        subheading.AddThemeFontSizeOverride("font_size",heading.Length>26?40:61);
+        titleMaterial.SetShaderParameter("submenu",home?0f:1f);
+        float width=archive?668:510;
+        choices.AddThemeConstantOverride("separation",archive?7:10);
+        choices.CustomMinimumSize=new(width,0);
+        choices.Size=new(width,0);
+        choices.Position=new(836-width/2,home?496:archive?356:heading=="Découvrir le Palais"?456:395);
+        commandHost.QueueRedraw();
+    }
+
+    void ConfirmQuit()
+    {
+        ResetChoices("Quitter le jeu ?",Main);
+        Command("Quitter",()=>GetTree().Quit());
+        Command("Retour",Main).GrabFocus();
     }
 
     Button Command(string text, Action action, bool enabled=true)
     {
-        var button=TitleMenuStyle.Command(text,()=>{if(!busy)action();},enabled);
+        var button=TitleMenuStyle.Command(text,()=>{if(!busy)action();},enabled,text.Length>22?24:34);
         choices.AddChild(button);
         return button;
     }
@@ -338,15 +399,19 @@ public partial class MainMenu : Control
         ResetChoices();
         Command("Découvrir le Palais",Discovery).GrabFocus();
         Command("Charger une partie",()=>OpenLoadMenu(menuArchive));
-        var locked=Command("Infinity Way",()=>{},false);
-        var construction=TitleMenuStyle.Label("EN CONSTRUCTION",new Rect2(304,19,144,24),13,TitleMenuStyle.Muted,ThemeDB.FallbackFont);
-        construction.HorizontalAlignment=HorizontalAlignment.Right;locked.AddChild(construction);
-        Command("Quitter",()=>GetTree().Quit());
+        var locked=Command("Infinity way",()=>{},false);
+        locked.TooltipText="En construction";
+        locked.Draw+=()=>{
+            var at=new Vector2(locked.Size.X/2-109,locked.Size.Y/2);
+            locked.DrawArc(at,5,Mathf.Pi,Mathf.Tau,18,TitleMenuStyle.Muted,2,true);
+            locked.DrawRect(new Rect2(at.X-8,at.Y,16,12),TitleMenuStyle.Muted,false,2);
+        };
+        Command("Quitter",ConfirmQuit);
     }
 
     void Discovery()
     {
-        ResetChoices();
+        ResetChoices("Découvrir le Palais",Main);
         Command(discoveryLabels[0],PlayerName).GrabFocus();
         NativeSaveArchive.Entry? latest=null;
         bool archiveUnreadable=false;
@@ -363,7 +428,7 @@ public partial class MainMenu : Control
     // than reading or writing a player’s real archive.
     void Discovery(string checkpointPath)
     {
-        ResetChoices();
+        ResetChoices("Découvrir le Palais",Main);
         Command(discoveryLabels[0],PlayerName).GrabFocus();
         var checkpoint=NativePrologueSave.Read(checkpointPath);
         bool available=NativePrologueTravel.CanResume(checkpoint);
@@ -373,19 +438,19 @@ public partial class MainMenu : Control
     }
     void Notice(string text)
     {
-        var notice=new Label{Text=text,AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new(460,48)};
-        notice.AddThemeColorOverride("font_color",NativeUi.Gold);notice.AddThemeFontSizeOverride("font_size",22);choices.AddChild(notice);
+        var notice=new Label{Text=text,AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new(choices.Size.X,44),HorizontalAlignment=HorizontalAlignment.Center};
+        notice.AddThemeColorOverride("font_color",TitleMenuStyle.Gold);notice.AddThemeFontSizeOverride("font_size",19);choices.AddChild(notice);
     }
 
     void OpenLoadMenu(NativeSaveArchive archive)
     {
-        ResetChoices(true,"Charger une partie");
-        var caption=new Label{Text="Vos sauvegardes · sélectionnez une traversée"};
+        ResetChoices("Charger une partie",Main,true);
+        var caption=new Label{Text="Sélectionnez une traversée",HorizontalAlignment=HorizontalAlignment.Center};
         caption.AddThemeColorOverride("font_color",TitleMenuStyle.Gold);
         caption.AddThemeFontSizeOverride("font_size",22);choices.AddChild(caption);
         if(migration is NativeSaveArchive.ImportResult.Unreadable or NativeSaveArchive.ImportResult.Failed)
             Notice("L’ancienne sauvegarde n’a pas pu être importée. Son fichier a été conservé.");
-        var scroll=new ScrollContainer{CustomMinimumSize=new(830,492),FollowFocus=true,HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+        var scroll=new ScrollContainer{CustomMinimumSize=new(668,303),FollowFocus=true,HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
             SizeFlagsVertical=SizeFlags.ExpandFill};
         choices.AddChild(scroll);
         var rows=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};rows.AddThemeConstantOverride("separation",8);scroll.AddChild(rows);
@@ -401,10 +466,14 @@ public partial class MainMenu : Control
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
         {
             failed=true;
-            rows.AddChild(TitleMenuStyle.Label("Impossible de lire le dossier de sauvegardes.",new Rect2(12,12,800,55),30,TitleMenuStyle.Ivory));
+            caption.Text="Lecture impossible";
+            rows.AddChild(TitleMenuStyle.Label("Impossible de lire le dossier de sauvegardes.",new Rect2(12,12,630,55),30,TitleMenuStyle.Ivory));
         }
         if(!failed&&loadRows.Count==0)
-            rows.AddChild(TitleMenuStyle.Label("Aucune sauvegarde disponible.",new Rect2(12,12,800,55),32,TitleMenuStyle.Ivory));
+        {
+            caption.Text="Aucune sauvegarde disponible.";
+            rows.AddChild(TitleMenuStyle.Label("Commencez une traversée pour retrouver ici votre progression.",new Rect2(0,0,630,70),22,TitleMenuStyle.Ivory));
+        }
         var back=Command("Retour",Main);
         var focus=loadRows.Where(row=>!row.Disabled).Append(back).ToArray();
         for(int i=0;i<focus.Length;i++)
@@ -425,15 +494,15 @@ public partial class MainMenu : Control
         if(finished)time+=available?"    ·    Acte II disponible":"    ·    Suite à venir";
         else if(entry?.Snapshot.Scene=="noooluth"&&!available)time+="    ·    Région indisponible";
         if(result.Status==NativeSaveArchive.Status.Recovered)time+="    ·    Copie de secours";
-        var row=new HBoxContainer{CustomMinimumSize=new(800,122)};row.AddThemeConstantOverride("separation",12);rows.AddChild(row);
+        var row=new HBoxContainer{CustomMinimumSize=new(630,94)};row.AddThemeConstantOverride("separation",12);rows.AddChild(row);
         if(entry!=null&&TitleMenuStyle.Thumbnail(entry.Snapshot.Scene) is {} source&&ResourceLoader.Exists(source))
         {
-            var thumbnail=new TextureRect{Texture=GD.Load<Texture2D>(source),CustomMinimumSize=new(158,116),
+            var thumbnail=new TextureRect{Texture=GD.Load<Texture2D>(source),CustomMinimumSize=new(112,91),
                 ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCovered,MouseFilter=MouseFilterEnum.Ignore};
             row.AddChild(thumbnail);
         }
-        var button=TitleMenuStyle.Command($"{name}\n{details}\n{time}",()=>{if(!busy&&entry!=null)ResumeEntry(entry,archive,()=>OpenLoadMenu(archive));},available,25);
-        button.CustomMinimumSize=new(620,116);button.SizeFlagsHorizontal=SizeFlags.ExpandFill;button.ClipText=true;
+        var button=TitleMenuStyle.Command($"{name}\n{details}\n{time}",()=>{if(!busy&&entry!=null)ResumeEntry(entry,archive,()=>OpenLoadMenu(archive));},available,20,true);
+        button.CustomMinimumSize=new(492,91);button.SizeFlagsHorizontal=SizeFlags.ExpandFill;button.ClipText=true;button.TooltipText=button.Text;
         row.AddChild(button);loadRows.Add(button);
     }
 
@@ -455,7 +524,7 @@ public partial class MainMenu : Control
     }
     void ConfirmShelter(NativeSaveArchive archive,Action continuation,Action back)
     {
-        ResetChoices(true,"Sauvegarde automatique illisible");
+        ResetChoices("Sauvegarde automatique illisible",back);
         Notice("L’enregistrement automatique est illisible ou appartient à une version incompatible. Pour poursuivre, le jeu peut le mettre à l’abri dans un dossier de récupération. Les fichiers d’origine seront conservés et les sauvegardes manuelles ne seront pas modifiées.");
         Command("Mettre à l’abri et continuer",()=>
         {
@@ -473,16 +542,31 @@ public partial class MainMenu : Control
         TransitionTo(NativePrologueTravel.ScenePath(checkpoint.Scene));
     }
 
+    void ConfirmNewJourney(Action launch)
+    {
+        ResetChoices("Nouvelle traversée",PlayerName);
+        Notice("La prochaine sauvegarde automatique remplacera la précédente. Les sauvegardes manuelles resteront disponibles.");
+        Command("Commencer",launch);
+        Command("Annuler",PlayerName).GrabFocus();
+    }
+
     void PlayerName()
     {
-        ResetChoices();
-        var input=new LineEdit{PlaceholderText="Prénom du Porteur",MaxLength=30,CustomMinimumSize=new(460,58)};
+        ResetChoices("Le Porteur",Discovery);
+        choices.AddChild(TitleMenuStyle.Label("Prénom du Porteur",new Rect2(0,0,510,45),30,TitleMenuStyle.Gold));
+        var input=new LineEdit{Text=draftName,PlaceholderText="Votre prénom",MaxLength=30,
+            Alignment=HorizontalAlignment.Center,CustomMinimumSize=new(510,62)};
+        input.TextChanged+=value=>draftName=value;
         var automatic=menuArchive.Automatic();
         if(automatic.Status==NativeSaveArchive.Status.Unreadable)
             Notice("La sauvegarde automatique est illisible. Vous pourrez choisir de la mettre à l’abri avant de commencer.");
-        else if(automatic.Occupied)Notice("La nouvelle traversée remplacera la sauvegarde automatique. Les sauvegardes manuelles restent intactes.");
-        input.AddThemeStyleboxOverride("normal",NativeUi.Surface());
-        input.AddThemeFontSizeOverride("font_size",25);
+
+        var field=new StyleBoxFlat{BgColor=new Color("10192b90"),BorderWidthBottom=2,BorderColor=TitleMenuStyle.Gold};
+        input.AddThemeStyleboxOverride("normal",field);
+        input.AddThemeStyleboxOverride("focus",new StyleBoxEmpty());
+        input.AddThemeColorOverride("font_color",TitleMenuStyle.Ivory);
+        input.AddThemeFontOverride("font",Veilles.Title);
+        input.AddThemeFontSizeOverride("font_size",32);
         choices.AddChild(input);
         void Start(){
             if(busy)return;
@@ -496,11 +580,14 @@ public partial class MainMenu : Control
                 NativePrologueSave.StartNewClock();
                 TransitionTo(NativeProfile.ClearingScene,true);
             }
-            if(menuArchive.Automatic().Status==NativeSaveArchive.Status.Unreadable)
+            draftName=input.Text;
+            var current=menuArchive.Automatic();
+            if(current.Status==NativeSaveArchive.Status.Unreadable)
                 ConfirmShelter(menuArchive,Launch,PlayerName);
+            else if(current.Occupied)ConfirmNewJourney(Launch);
             else Launch();
         }
-        Command("Entrer   ›",Start);
+        Command("Commencer",Start);
         Command("Retour",Discovery);
         input.TextSubmitted+=_=>Start();
         input.GrabFocus();

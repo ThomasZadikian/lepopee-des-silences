@@ -1,6 +1,7 @@
 config_version=5
 [application]
 config/name="Infinite Way - Camp natif"
+config/icon="res://assets/title/tome.png"
 run/main_scene="res://MainMenu.tscn"
 [display]
 window/size/viewport_width=1672

@@ -1,72 +1,66 @@
 using Godot;
 
-// Approved title design 01: the open gateway stays in the painting on the right,
-// while all typography and navigation remain native, selectable controls.
+// Palette and focus shared by the title, archive and confirmation screens.
 internal static class TitleMenuStyle
 {
-    internal static readonly Color Ivory=new("f3e5cd"), Gold=new("d9b77f"), Muted=new("a99c91");
-    static Texture2D Svg(string svg)
-    {
-        using var img=new Image();
-        if(img.LoadSvgFromString(svg)!=Error.Ok)throw new InvalidOperationException("Impossible de créer un ornement du titre.");
-        return ImageTexture.CreateFromImage(img);
-    }
-    static Texture2D? diamond,highlight;
-    static Texture2D Diamond=>diamond??=Svg("""<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><path fill="#d9b77f" d="M7 1L13 7 7 13 1 7Z"/></svg>""");
-    static Texture2D Highlight=>highlight??=Svg("""<svg xmlns="http://www.w3.org/2000/svg" width="460" height="56"><defs><linearGradient id="wash"><stop stop-color="#b98f54" stop-opacity=".38"/><stop offset="1" stop-color="#b98f54" stop-opacity=".03"/></linearGradient></defs><rect width="460" height="56" fill="url(#wash)"/><path d="M0 .5H460M0 55.5H460" stroke="#d4af76" stroke-opacity=".92"/></svg>""");
-
+    internal static readonly Color Ivory=new("fff0da"), Gold=new("ffdc99"), Muted=new("aaaec1");
     internal static Label Label(string caption,Rect2 box,int size,Color color,Font? font=null)
     {
-        var label=new Label{Text=caption,Position=box.Position,Size=box.Size,MouseFilter=Control.MouseFilterEnum.Ignore};
+        var label=new Label{Text=caption,Position=box.Position,Size=box.Size,MouseFilter=Control.MouseFilterEnum.Ignore,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         label.AddThemeFontOverride("font",font??Veilles.Title);
         label.AddThemeFontSizeOverride("font_size",size);
         label.AddThemeColorOverride("font_color",color);
+        label.AddThemeColorOverride("font_outline_color",new Color("080b2090"));
+        label.AddThemeConstantOverride("outline_size",3);
         return label;
     }
 
-    static StyleBoxFlat Plain(bool disabled=false)
+    static StyleBoxTexture? active;
+    static StyleBoxTexture Highlight()
     {
-        return new StyleBoxFlat{BgColor=Colors.Transparent,BorderColor=new Color(Gold,disabled?.14f:.29f),BorderWidthBottom=1,
-            ContentMarginLeft=13,ContentMarginRight=12,ContentMarginTop=4,ContentMarginBottom=4};
+        if(active!=null)return active;
+        using var img=new Image();
+        const string svg="""
+        <svg xmlns="http://www.w3.org/2000/svg" width="510" height="56">
+        <defs><linearGradient id="wash"><stop stop-color="#f6b861" stop-opacity="0"/><stop offset=".5" stop-color="#f6b861" stop-opacity=".26"/><stop offset="1" stop-color="#f6b861" stop-opacity="0"/></linearGradient>
+        <linearGradient id="line"><stop stop-color="#ffdc99" stop-opacity="0"/><stop offset=".5" stop-color="#ffdc99"/><stop offset="1" stop-color="#ffdc99" stop-opacity="0"/></linearGradient></defs>
+        <rect width="510" height="56" fill="url(#wash)"/><path d="M0 .6H510 M0 55.4H510" stroke="url(#line)"/>
+        <path fill="#ffe2a6" d="M66 15Q67 27 75 28Q67 29 66 41Q65 29 57 28Q65 27 66 15 M444 15Q445 27 453 28Q445 29 444 41Q443 29 435 28Q443 27 444 15"/>
+        </svg>
+        """;
+        if(img.LoadSvgFromString(svg)!=Error.Ok)throw new InvalidOperationException("Ornement du menu illisible.");
+        active=new StyleBoxTexture{Texture=ImageTexture.CreateFromImage(img)};
+        return active;
     }
-    static StyleBoxTexture Active()
+    internal static Button Command(string caption,Action action,bool enabled=true,int fontSize=34,bool archive=false)
     {
-        var box=new StyleBoxTexture{Texture=Highlight,
-            ContentMarginLeft=13,ContentMarginRight=12,ContentMarginTop=4,ContentMarginBottom=4};
-        return box;
-    }
-    internal static Button Command(string caption,Action action,bool enabled=true,int fontSize=32)
-    {
-        var b=new Button{Text=caption,Alignment=HorizontalAlignment.Left,Icon=Diamond,
-            CustomMinimumSize=new(460,56),Disabled=!enabled};
-        b.AddThemeFontOverride("font",Veilles.Title);b.AddThemeFontSizeOverride("font_size",fontSize);
-        b.AddThemeConstantOverride("h_separation",15);
-        b.AddThemeColorOverride("font_color",Ivory);b.AddThemeColorOverride("font_hover_color",new Color("fff0ce"));
-        b.AddThemeColorOverride("font_pressed_color",new Color("fff0ce"));b.AddThemeColorOverride("font_focus_color",new Color("fff0ce"));
-        b.AddThemeColorOverride("font_disabled_color",Muted);b.AddThemeColorOverride("icon_disabled_color",new Color("a99c91"));
-        b.AddThemeStyleboxOverride("normal",Plain());b.AddThemeStyleboxOverride("disabled",Plain(true));
-        b.AddThemeStyleboxOverride("hover",Active());b.AddThemeStyleboxOverride("pressed",Active());b.AddThemeStyleboxOverride("focus",Active());
-        b.Pressed+=action;
-        return b;
-    }
-    internal static void Ornament(CanvasItem c)
-    {
-        var center=new Vector2(140,167);var color=Gold;
-        Vector2[] tips=[new(0,-34),new(6,-10),new(30,0),new(6,10),new(0,34),new(-6,10),new(-30,0),new(-6,-10),new(0,-34)];
-        c.DrawPolyline(tips.Select(v=>v+center).ToArray(),color,1.3f,true);
-        c.DrawArc(center,20,0,Mathf.Tau,48,color,1.2f,true);
-        c.DrawLine(center+new Vector2(0,-21),center+new Vector2(0,21),color,1,true);
-        c.DrawLine(center+new Vector2(-42,0),center+new Vector2(42,0),color,1,true);
-        c.DrawLine(center+new Vector2(-14,-14),center+new Vector2(14,14),color,1,true);
-        c.DrawLine(center+new Vector2(-14,14),center+new Vector2(14,-14),color,1,true);
-        c.DrawLine(new Vector2(102,481),new Vector2(299,481),new Color(Gold,.6f),1,true);
-        c.DrawLine(new Vector2(337,481),new Vector2(533,481),new Color(Gold,.6f),1,true);
-        var p=new Vector2(318,481);
-        c.DrawColoredPolygon([p+new Vector2(0,-5),p+new Vector2(5,0),p+new Vector2(0,5),p+new Vector2(-5,0)],Gold);
+        var button=new Button{Text=caption,Alignment=HorizontalAlignment.Center,Disabled=!enabled,
+            CustomMinimumSize=new(0,56),MouseDefaultCursorShape=enabled?Control.CursorShape.PointingHand:Control.CursorShape.Arrow};
+        button.AddThemeFontOverride("font",Veilles.Title);
+        button.AddThemeFontSizeOverride("font_size",fontSize);
+        button.AddThemeColorOverride("font_color",Ivory);
+        button.AddThemeColorOverride("font_disabled_color",Muted);
+        button.AddThemeColorOverride("font_focus_color",Gold);
+        button.AddThemeColorOverride("font_hover_color",Gold);
+        button.AddThemeColorOverride("font_pressed_color",Gold);
+        button.AddThemeColorOverride("font_outline_color",new Color("050919aa"));
+        button.AddThemeConstantOverride("outline_size",3);
+        var empty=new StyleBoxEmpty();
+        StyleBox wash=archive?new StyleBoxFlat{BgColor=new Color("a776453a"),BorderWidthLeft=2,BorderColor=Gold}:Highlight();
+        button.AddThemeStyleboxOverride("normal",empty);
+        button.AddThemeStyleboxOverride("disabled",empty);
+        button.AddThemeStyleboxOverride("hover",empty);
+        button.AddThemeStyleboxOverride("focus",wash);
+        button.AddThemeStyleboxOverride("pressed",wash);
+        button.MouseEntered+=()=>{if(!button.Disabled)button.GrabFocus();};
+        button.Pressed+=action;
+        return button;
     }
 
     internal static string? Thumbnail(string scene)=>scene switch
     {
+        "noooluth"=>"res://assets/noooluth/atlas.webp",
         "camp"=>"res://assets/title/camp-location.webp",
         "clearing"=>"res://assets/title/clairiere-location.webp",
         "temple"=>"res://assets/temple/atrium/atrium.webp",
