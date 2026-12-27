@@ -191,7 +191,7 @@ public partial class NoOoluth
             if(observed)knownClimateRoutes.Add(route.Id);
         }
         cartography.SetRoutes(terrain.Routes.Where(r=>r.State!=NoOoluthCartography.Access.Closed||knownClimateRoutes.Contains(r.Id))
-            .Select(r=>new NoOoluthCartography.Route(r.Id,r.Points,(terrain.StoryBarriersEnabled&&NoOoluthStoryBarriers.IsClosedRoute(r.Id))||(terrain.CityExitGuardsEnabled&&NoOoluthCityGates.ClosedRoute(r.Id))?NoOoluthCartography.Access.Closed:r.State)).ToArray());
+            .Select(r=>new NoOoluthCartography.Route(r.Id,r.Points,NoOoluthStoryBarriers.IsClosedRoute(r.Id,terrain)||(terrain.CityExitGuardsEnabled&&NoOoluthCityGates.ClosedRoute(r.Id))?NoOoluthCartography.Access.Closed:r.State)).ToArray());
         var markers=climateDiscoveries.Select(k=>regionalRegistry.Discoveries[k]).Select(d=>
             new NoOoluthCartography.EventMarker(d.Id,d.Name,d.World,true,d.RegionId,terrain.PlayableSectors.Any(s=>s.Id==d.SectorId&&s.ClimateKey==d.Climate&&s.Discoveries.Any(ob=>ob.Id==d.Id))?NoOoluthCartography.Access.Temporary:NoOoluthCartography.Access.Closed)).ToList();
         if(NativeProfile.NoOoluth.HizumiMissing)

@@ -247,13 +247,14 @@ internal sealed class NoOoluthTerrain
     }
     internal Sector BusinessRegion(Vector2 p)=>business[Region(p).RegionId];
     internal bool StoryBarriersEnabled {get;set;}
+    internal bool SleepingAnimalEnabled {get;set;}
     internal bool CityExitGuardsEnabled {get;set;}
     internal Vector2[] CityResidentFootprints {get;set;}=[];
     internal bool Can(Vector2 p)=>Can(p,Ground);
     internal bool Can(Vector2 p,string level)
     {
         if(!float.IsFinite(p.X)||!float.IsFinite(p.Y)||!Bounds.HasPoint(p))return false;
-        if(StoryBarriersEnabled&&NoOoluthStoryBarriers.Blocks(p))return false;
+        if(NoOoluthStoryBarriers.Blocks(p,this))return false;
         if(CityExitGuardsEnabled&&NoOoluthCityGates.Blocks(p))return false;
         // The booths stand here before the merchants open, and their solid
         // footprint must also be present before recovering a saved position.
@@ -492,6 +493,7 @@ internal sealed class NoOoluthScenery
         internal readonly List<(Sprite2D Sprite,Rect2 Bounds)> Screens=[];
         internal readonly List<(Polygon2D Face,Vector2[] Poly,Rect2 Bounds)> Covers=[];
         internal Sprite2D? Animal;
+        internal Sprite2D? SleepingAnimal,SleepingAnimalShadow;
         internal NoOoluthFlutter? Wings;
         internal Vector2 AnimalAnchor;
         internal float Seed;
@@ -704,7 +706,7 @@ internal sealed class NoOoluthScenery
                 Node(chunk,8).AddChild(shade);
             }
         }
-        if(terrain.StoryBarriersEnabled&&s.Id=="canopy-3")
+        if(s.Id=="canopy-3")
         {
             var at=NoOoluthStoryBarriers.SleeperFoot-s.Origin;
             var sprite=new Sprite2D{Name="CuirasseEndormi",Texture=new AtlasTexture{Atlas=LoadTexture(NoOoluthStoryBarriers.SleeperAtlas),Region=new Rect2(752,384,752,384),FilterClip=true},
@@ -712,9 +714,11 @@ internal sealed class NoOoluthScenery
                 ZIndex=Z(11,NoOoluthStoryBarriers.SleeperFoot,NoOoluthTerrain.Ground),TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
             sprite.Material=weather.PropMaterial(s.Origin+sprite.Position,new Vector2(827.2f,422.4f),s.RegionId,false);
             Node(chunk,11).AddChild(sprite);
-            var shade=new Sprite2D{Texture=brush,Position=at-new Vector2(0,18),Scale=new(10.2f,1.8f),Modulate=new(.02f,.025f,.02f,.34f),Material=flat,
+            chunk.SleepingAnimal=sprite; sprite.Visible=terrain.SleepingAnimalEnabled;
+            var shade=new Sprite2D{Name="OmbreCuirasseEndormi",Texture=brush,Position=at-new Vector2(0,18),Scale=new(10.2f,1.8f),Modulate=new(.02f,.025f,.02f,.34f),Material=flat,
                 ZIndex=Z(8,NoOoluthStoryBarriers.SleeperFoot,NoOoluthTerrain.Ground)};
             Node(chunk,8).AddChild(shade);
+            chunk.SleepingAnimalShadow=shade; shade.Visible=terrain.SleepingAnimalEnabled;
         }
         if(terrain.StoryBarriersEnabled&&s.Id=="canopy-4")
         {
@@ -873,6 +877,9 @@ internal sealed class NoOoluthScenery
         int animalBudget=3;
         foreach(var c in chunks.Values)
         {
+            // The sleeper and its independent contact shadow follow narrative progress.
+            if(c.SleepingAnimal is {} sleeper)sleeper.Visible=terrain.SleepingAnimalEnabled;
+            if(c.SleepingAnimalShadow is {} shade)shade.Visible=terrain.SleepingAnimalEnabled;
             // Only lift the overprint hiding the torso. The original ground
             // painting and footing remain opaque, even underneath a bridge.
             var chest=player.Foot-c.Sector.Origin+new Vector2(0,-38);

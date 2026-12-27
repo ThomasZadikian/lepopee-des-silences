@@ -15,7 +15,7 @@ internal static class NoOoluthLabLayout
         new(Basement,new(230,185),Ground,new(377,655),"Remonter au rez-de-chaussée")];
     internal sealed record Resident(string Key,string Name,int Floor,Vector2 Home,Vector2 Task,string[] Lines);
     internal static readonly Resident[] Residents=[
-        new("moteno","Moteno",Ground,new(490,398),new(555,368),["Vous voilà ! Prenez le temps de regarder nos instruments. Nous parlerons des prévisions ensemble."]),
+        new("moteno","Moteno",Ground,new(490,398),new(555,368),["N’oubliez pas de consulter le Calendrier des saisons avant de repartir. Un chemin impraticable aujourd’hui peut s’ouvrir demain."]),
         new("yselle","Yselle",Ground,new(1170,584),new(1205,680),["Je consigne les écarts entre nos calculs et les observations. Les petites erreurs s’accumulent très vite : passé une semaine, nos estimations perdent leur fiabilité."]),
         new("neran","Néran",Upper,new(805,590),new(815,694),["Je reporte la position des trois astres sur nos cartes. Aucun relevé ne suffit à lui seul : il faut comparer les mesures de plusieurs jours."]),
         new("soria","Soria",Upper,new(1145,365),new(1090,404),["Je fabrique les lentilles et les filtres de nos instruments. On ne regarde jamais les astres sans une protection adaptée."])

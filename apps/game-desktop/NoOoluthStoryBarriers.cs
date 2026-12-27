@@ -12,18 +12,24 @@ internal static class NoOoluthStoryBarriers
     internal const string IvyPlant="res://assets/noooluth/props/forest-red-organism.webp";
     internal const string IvyRoots="res://assets/noooluth/props/forest-roots.webp";
     internal const string Message="Il ne semble pas vouloir se réveiller, ni bouger.";
-    internal static bool Blocks(Vector2 at)=>SleepingBody.HasPoint(at)||IvyBody.HasPoint(at);
-    internal static bool IsClosedRoute(string id)=>id is "joint-t1-canopy-3" or "traversee-calm-1";
+    internal static bool Blocks(Vector2 at,NoOoluthTerrain terrain)=>
+        (terrain.SleepingAnimalEnabled&&SleepingBody.HasPoint(at))||(terrain.StoryBarriersEnabled&&IvyBody.HasPoint(at));
+    internal static bool IsClosedRoute(string id,NoOoluthTerrain terrain)=>id switch
+    {"joint-t1-canopy-3"=>terrain.SleepingAnimalEnabled,"traversee-calm-1"=>terrain.StoryBarriersEnabled,_=>false};
     internal static bool SleeperHit(Vector2 at)=>new Rect2(SleeperFoot-new Vector2(414,400),new Vector2(828,410)).HasPoint(at);
     internal static bool IvyHit(Vector2 at)=>new Rect2(IvyFoot-new Vector2(250,280),new Vector2(500,290)).HasPoint(at);
-    internal static void Apply(NoOoluthTerrain terrain,bool enabled)=>terrain.StoryBarriersEnabled=enabled;
+    internal static void Apply(NoOoluthTerrain terrain,bool enabled,bool labBriefed=false)
+    {
+        terrain.StoryBarriersEnabled=enabled;
+        terrain.SleepingAnimalEnabled=enabled&&!labBriefed;
+    }
 
     internal static void Verify(NoOoluthRegionalClimate registry)
     {
         foreach(var state in NoOoluthRegionalClimate.States)
         {
             var t=registry.Load(state);
-            bool original=t.StoryBarriersEnabled;
+            bool original=t.StoryBarriersEnabled,originalSleeper=t.SleepingAnimalEnabled;
             try
             {
                 Apply(t,false);
@@ -45,6 +51,15 @@ internal static class NoOoluthStoryBarriers
                 for(int x=2800;x<5200;x++)
                     if(t.Can(new Vector2(x,7510),NoOoluthTerrain.Ground)||t.Can(new Vector2(x,7510),NoOoluthTerrain.Upper))
                         throw new InvalidOperationException("Contournement nord G4 : "+state+" / "+x);
+                Apply(t,true,true);
+                if(!t.Segment(new(southern,NoOoluthTerrain.Ground),northern,out _,1)||
+                    !t.Segment(new(northern,NoOoluthTerrain.Ground),southern,out _,1)||
+                    IsClosedRoute("joint-t1-canopy-3",t)||!IsClosedRoute("traversee-calm-1",t))
+                    throw new InvalidOperationException("G3 doit être ouvert dans les deux sens après le laboratoire : "+state);
+                for(int x=2800;x<5200;x++)
+                    if(t.Can(new Vector2(x,7510),NoOoluthTerrain.Ground)||t.Can(new Vector2(x,7510),NoOoluthTerrain.Upper))
+                        throw new InvalidOperationException("Contournement des ronces après le laboratoire : "+state+" / "+x);
+                Apply(t,true);
                 foreach(var c in t.Connections.Where(c=>c.From is "canopy" or "canopy-2" or "canopy-3" or "canopy-4" or "t2"||
                     c.To is "canopy" or "canopy-2" or "canopy-3" or "canopy-4" or "t2"))
                 {
@@ -53,9 +68,9 @@ internal static class NoOoluthStoryBarriers
                         throw new InvalidOperationException("Le trajet vers la capitale doit rester ouvert : "+state+" / "+c.From+" → "+c.To);
                 }
             }
-            finally{Apply(t,original);}
+            finally{t.StoryBarriersEnabled=original;t.SleepingAnimalEnabled=originalSleeper;}
         }
-        GD.Print("NOOOLUTH_STORY_BARRIERS_OK : G3 et G4 fermés dans les six climats, accès capitale conservé.");
+        GD.Print("NOOOLUTH_STORY_BARRIERS_OK : G3 et G4 fermés avant Moteno, G3 libre et G4 fermé après, dans les six climats.");
     }
 }
 
@@ -64,9 +79,15 @@ public partial class NoOoluth
     NativeConversationOverlay? storyBarrierMessage;
     bool sleeperApproachPending;
     bool StoryBarrierMessageVisible=>storyBarrierMessage?.Visible==true;
-    bool SleeperNear=>terrain.StoryBarriersEnabled&&Height==NoOoluthTerrain.Ground&&
+    bool SleeperNear=>terrain.SleepingAnimalEnabled&&Height==NoOoluthTerrain.Ground&&
         Foot.DistanceTo(NoOoluthStoryBarriers.SleeperFoot)<210&&Foot.Y>=NoOoluthStoryBarriers.SleepingBody.End.Y-8;
-    void SyncStoryBarriers(NoOoluthTerrain target){NoOoluthStoryBarriers.Apply(target,NativeProfile.NoOoluth.OpeningComplete);target.CityExitGuardsEnabled=NativeProfile.NoOoluth.MinaDreamWakeFinished&&!NativeProfile.NoOoluth.CityLabBriefed;}
+    void SyncStoryBarriers(NoOoluthTerrain target)
+    {
+        var progress=NativeProfile.NoOoluth;
+        NoOoluthStoryBarriers.Apply(target,progress.OpeningComplete,progress.CityLabBriefed);
+        target.CityExitGuardsEnabled=progress.MinaDreamWakeFinished&&!progress.CityLabBriefed;
+        if(!target.SleepingAnimalEnabled)sleeperApproachPending=false;
+    }
     void BuildStoryBarrierUi()
     {
         storyBarrierMessage=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(storyBarrierMessage);storyBarrierMessage.Hide();
@@ -82,9 +103,8 @@ public partial class NoOoluth
     bool StoryBarrierClick(Vector2 at)
     {
         sleeperApproachPending=false;
-        if(!terrain.StoryBarriersEnabled)return false;
-        if(NoOoluthStoryBarriers.IvyHit(at))return true; // deliberately no interaction
-        if(!NoOoluthStoryBarriers.SleeperHit(at))return false;
+        if(terrain.StoryBarriersEnabled&&NoOoluthStoryBarriers.IvyHit(at))return true; // deliberately no interaction
+        if(!terrain.SleepingAnimalEnabled||!NoOoluthStoryBarriers.SleeperHit(at))return false;
         if(SleeperNear)ShowSleepingAnimal();
         else if(Go(NoOoluthStoryBarriers.SleeperApproach))sleeperApproachPending=true;
         return true;
@@ -130,7 +150,32 @@ public partial class NoOoluth
             CheckClimate(!terrain.Can(new Vector2(3472.85f,7508.4f))&&cartography.RouteAccess("traversee-calm-1")==NoOoluthCartography.Access.Closed,
                 "Le gué reste fermé sur la carte et sur le terrain.");
             await Screenshot("lierre-rougeoyant");
-            GD.Print("NOOOLUTH_STORY_BARRIERS_SCENE_OK : clavier, souris, message, lierre silencieux et carte.");
+            // Revisit a loaded chunk across the briefing. Both the sprite and
+            // its independent shadow must vanish, not just the collider.
+            pose=GroundAt(NoOoluthStoryBarriers.SleeperApproach);focus=Foot;StopMovement();UpdateProgress(false);Layout(0,0);
+            bool VisibleProp(string name)=>scenery.Groups.SelectMany(g=>g.FindChildren(name,"Sprite2D",true,false)).OfType<Sprite2D>().Any(s=>s.Visible);
+            CheckClimate(VisibleProp("CuirasseEndormi")&&VisibleProp("OmbreCuirasseEndormi"),"Animal et ombre avant le briefing.");
+            var progress=NativeProfile.NoOoluth;progress.RememberCityArrival(2);progress.RememberHotelNight(true);progress.RememberMinaDreamDuel();progress.RememberMinaDreamWake();progress.RememberCityLabBriefing();
+            SyncStoryBarriers(terrain);RefreshClimateMap();Layout(0,0);
+            CheckClimate(!VisibleProp("CuirasseEndormi")&&!VisibleProp("OmbreCuirasseEndormi")&&!SleeperNear&&
+                !StoryBarrierClick(NoOoluthStoryBarriers.SleeperFoot)&&!StoryBarrierMessageVisible&&
+                cartography.RouteAccess("joint-t1-canopy-3")!=NoOoluthCartography.Access.Closed,"Animal retiré, carte et clic libérés après Moteno.");
+            CheckClimate(Go(new Vector2(1400,7315)),"Le chemin de l’animal doit être praticable par clic.");
+            for(int i=0;i<800&&path.Count>0;i++)Tick(.06f,false,false);
+            CheckClimate(Foot.DistanceTo(new Vector2(1400,7315))<2,"Traversée réelle de l’ancienne collision.");
+            focus=Foot;Layout(0,0);await Screenshot("passage-libere");
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+            CheckClimate(!StoryBarrierMessageVisible,"Pas de message sur le passage libéré.");
+            Input.ParseInputEvent(new InputEventKey{Pressed=true,Keycode=Key.Down,PhysicalKeycode=Key.Down});Input.FlushBufferedEvents();
+            try{for(int i=0;i<800&&Foot.Y<NoOoluthStoryBarriers.SleeperApproach.Y;i++)Tick(.02f,true,false);}
+            finally{Input.ParseInputEvent(new InputEventKey{Pressed=false,Keycode=Key.Down,PhysicalKeycode=Key.Down});Input.FlushBufferedEvents();}
+            CheckClimate(Foot.Y>=NoOoluthStoryBarriers.SleeperApproach.Y,"Retour au clavier de T1 vers G3.");
+            CheckClimate(ApplyClimate(NoOoluthWeather.Climate.Frost),"Le changement climatique doit conserver le passage ouvert.");
+            CheckClimate(!terrain.SleepingAnimalEnabled&&!VisibleProp("CuirasseEndormi")&&!VisibleProp("OmbreCuirasseEndormi")&&terrain.StoryBarriersEnabled,"Animal réapparu après changement climatique.");
+            CheckClimate(ApplyClimate(NoOoluthWeather.Climate.Calm),"Retour en accalmie impossible.");
+            pose=terrain.RecoverPose(new(new Vector2(3483.995f,7708),NoOoluthTerrain.Ground),terrain.Arrival);focus=Foot;UpdateProgress(false);Layout(0,0);
+            CheckClimate(VisibleProp("LierreRougeoyant")&&!terrain.Can(new Vector2(3472.85f,7508.4f))&&cartography.RouteAccess("traversee-calm-1")==NoOoluthCartography.Access.Closed,"Les ronces sont maintenues visuellement et physiquement.");
+            GD.Print("NOOOLUTH_STORY_BARRIERS_SCENE_OK : retour libre au clavier et à la souris, ronces maintenues, climat et carte.");
             GetTree().Quit();
         }
         catch(Exception ex){GD.PushError("Vérification des verrous narratifs : "+ex);GetTree().Quit(1);}

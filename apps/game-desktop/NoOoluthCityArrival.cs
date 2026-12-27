@@ -42,7 +42,7 @@ public partial class NoOoluth
         (1,"Un passage que nous ne sommes plus en mesure d’emprunter. Nous ignorons même dans quel monde nous nous trouvons."),
         (2,"Et une chose ressemblant à un œil a emporté notre amie.")
     ];
-    string CurrentCityObjective=>NativeProfile.NoOoluth.MinaDreamWakeFinished?"Rejoindre le laboratoire de Moteno":NativeProfile.NoOoluth.CityArrivalStep switch
+    string CurrentCityObjective=>NativeProfile.NoOoluth.CityLabBriefed?"Chercher Hizumi en découvrant la Jungle":NativeProfile.NoOoluth.MinaDreamWakeFinished?"Rejoindre le laboratoire de Moteno":NativeProfile.NoOoluth.CityArrivalStep switch
     {0=>CityActive?"Rencontrer le chef de la ville":"Trouver un abri",1=>"Parler au chef de la ville",_=>"Se reposer à l’hôtel"};
 
     bool TryBeginCityArrival()

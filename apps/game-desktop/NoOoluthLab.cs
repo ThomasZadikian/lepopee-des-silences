@@ -21,6 +21,83 @@ internal sealed partial class NoOoluthLab : Node2D
         internal float Wait=2,Travel;
     }
     readonly List<Actor> residents=[];
+    sealed class BriefingActor
+    {
+        internal required string Key;
+        internal required Sprite2D Sprite;
+        internal Vector2 Foot,Facing=Vector2.Down;
+        internal float Stride;
+        internal Queue<Vector2> Route=new();
+    }
+    readonly List<BriefingActor> briefing=[];
+    internal bool BriefingMoving=>briefing.Any(a=>a.Route.Count>0);
+    internal bool BriefingAtCalendar=>briefing.Count==4&&briefing.All(a=>a.Foot.X>=1170&&a.Foot.Y<=560&&BriefingPass(a.Foot));
+    internal int BriefingActorCount=>briefing.Count;
+    bool BriefingPass(Vector2 p)=>NoOoluthLabLayout.Can(Floor,p)&&residents.Where(a=>a.Spec.Key!="moteno").All(a=>a.Foot.DistanceTo(p)>24);
+    internal void BeginBriefing()
+    {
+        StopPath();
+        var moteno=residents.Single(a=>a.Spec.Key=="moteno");
+        briefing.Clear();briefing.Add(new(){Key="porteur",Sprite=hero,Foot=Foot});
+        briefing.Add(new(){Key="moteno",Sprite=moteno.Sprite,Foot=moteno.Foot});
+        var candidates=Enumerable.Range(0,32).SelectMany(i=>new[]{65f,95f,130f}.Select(r=>Foot+Vector2.FromAngle(i*Mathf.Tau/32)*r)).Where(BriefingPass).ToArray();
+        foreach(string key in new[]{"thomas","mina"})
+        {
+            var at=candidates.Where(p=>briefing.All(a=>a.Foot.DistanceTo(p)>45)).OrderBy(p=>p.DistanceSquaredTo(Foot)).First();
+            var sprite=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath(key)),Region=new(0,0,128,128)}};
+            ExplorationCharsets.Configure(sprite);layers[8].AddChild(sprite);briefing.Add(new(){Key=key,Sprite=sprite,Foot=at});
+        }
+        FaceBriefing("moteno");
+    }
+    internal void FaceBriefing(string speaker)
+    {
+        if(briefing.Count==0)return;
+        var target=briefing.Single(a=>a.Key==speaker);
+        foreach(var a in briefing)
+        {
+            var face=a==target?briefing.Where(b=>b!=a).Select(b=>b.Foot).Aggregate(Vector2.Zero,(x,y)=>x+y)/(briefing.Count-1):target.Foot;
+            if(face.DistanceSquaredTo(a.Foot)>1)a.Facing=(face-a.Foot).Normalized();
+            RenderBriefingActor(a,false);
+        }
+    }
+    internal void WalkBriefingToCalendar()
+    {
+        var routeGrid=NoOoluthLabLayout.Grid(Floor,BriefingPass);
+        // Keep all four feet on the right aisle, away from the dialogue frame.
+        Vector2[] positions=[new(1255,475),new(1185,415),new(1300,430),new(1240,545)];
+        for(int i=0;i<briefing.Count;i++)
+        {
+            var a=briefing[i];var target=positions[i];
+            var route=routeGrid.Path(a.Foot,target);
+            if(a.Foot.DistanceTo(target)>4&&route.Length==0)throw new InvalidOperationException("Trajet de briefing inaccessible : "+a.Key);
+            a.Route=new Queue<Vector2>(route);
+        }
+    }
+    void RenderBriefingActor(BriefingActor a,bool moving)
+    {
+        if(a.Key=="porteur"){Foot=a.Foot;row=NoOoluthResidentArt.Facing(a.Facing);flip=a.Facing.X<0;stride=a.Stride;RenderHero(moving);}
+        else
+        {
+            NoOoluthResidentArt.Place(a.Sprite,a.Foot,a.Facing,a.Stride,moving);a.Sprite.Modulate=Tint(a.Foot);
+            if(a.Key=="moteno"){var resident=residents.Single(r=>r.Spec.Key=="moteno");resident.Foot=a.Foot;resident.Facing=a.Facing;resident.Travel=a.Stride;}
+        }
+    }
+    void TickBriefing(float dt)
+    {
+        foreach(var a in briefing)
+        {
+            var old=a.Foot;
+            a.Foot=ExplorationMovement.Follow(a.Foot,a.Route,145*dt,BriefingPass,out float travelled);
+            bool moving=travelled>.01f;if(moving){a.Stride+=travelled;a.Facing=(a.Foot-old).Normalized();}
+            RenderBriefingActor(a,moving);
+        }
+        save(Floor,Foot);
+    }
+    internal void EndBriefing()
+    {
+        foreach(var a in briefing.Where(a=>a.Key is "mina" or "thomas"))a.Sprite.QueueFree();
+        briefing.Clear();StopPath();save(Floor,Foot);
+    }
     readonly List<Sprite2D> lights=[],glows=[];
     readonly List<ShaderMaterial> weather=[];
     Texture2D plate=null!;
@@ -52,7 +129,7 @@ internal sealed partial class NoOoluthLab : Node2D
     internal void Mount(int floor,Vector2 at)
     {
         foreach(var layer in layers){RemoveChild(layer);layer.QueueFree();}
-        Floor=floor;terraceNight=null;path.Clear();pending=null;residents.Clear();lights.Clear();glows.Clear();weather.Clear();transitionLock=.45f;stride=0;row=0;flip=false;
+        Floor=floor;terraceNight=null;briefing.Clear();path.Clear();pending=null;residents.Clear();lights.Clear();glows.Clear();weather.Clear();transitionLock=.45f;stride=0;row=0;flip=false;
         layers=Enumerable.Range(0,16).Select(i=>new Node2D{Name=$"LabLayer{i:00}"}).ToArray();foreach(var l in layers)AddChild(l);
         plate=GD.Load<Texture2D>($"res://assets/noooluth-lab/{(floor==0?"ground":floor==1?"upper":"basement")}.webp");
         var backdrop=new Sprite2D{Texture=plate,Centered=false,Scale=NoOoluthLabLayout.Extent/plate.GetSize(),ZIndex=-2000};
@@ -193,6 +270,7 @@ internal sealed partial class NoOoluthLab : Node2D
         if(terraceNight!=null)terraceNightMaterial!.SetShaderParameter("night_amount",night);
         for(int i=0;i<glows.Count;i++)glows[i].Modulate=new Color(1,.48f,.13f,reduced?.13f:.13f+.035f*Mathf.Sin(elapsed*3+i*1.6f));
         particles.QueueRedraw();if(Floor==0)dialLayer.QueueRedraw();
+        if(briefing.Count>0){TickBriefing(dt);return;}
         Vector2 before=Foot;
         if(input)
         {

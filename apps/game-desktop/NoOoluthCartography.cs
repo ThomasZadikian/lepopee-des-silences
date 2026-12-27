@@ -36,6 +36,17 @@ internal sealed partial class NoOoluthCartography : Node
     Button? miniButton,close;
     bool configured,cinematic,hasLocation,interactionLocked;
     int maskRevision;
+    NativeConversationOverlay? tutorial;
+    Action? tutorialDone;
+    int tutorialPage;
+    string[] tutorialPages=[];
+    internal bool TutorialActive=>tutorialDone!=null;
+    static readonly string[] TutorialText=[
+        "Votre carte se dessine automatiquement à mesure que vous explorez. Les parties encore inconnues restent masquées. Vos découvertes précédentes sont conservées.",
+        "Votre position est indiquée par le point doré. Les lieux et événements importants apparaissent sur la carte lorsque vous les découvrez. La légende distingue les passages ouverts, temporaires, fermés ou inconnus.",
+        "Les saisons modifient certains chemins. La carte et la mini-carte actualisent les passages connus sans effacer vos découvertes. Revenez dans les lieux déjà visités pour découvrir de nouvelles voies.",
+        "La mini-carte se trouve en haut à droite pendant l’exploration. Cliquez dessus, utilisez la touche M ou choisissez Carte dans le menu pour consulter cet atlas à tout moment."
+    ];
     internal int[] ExploredCells=>Enumerable.Range(0,CellCount).Where(i=>revealed[i]).ToArray();
     internal string[] DiscoveredRegions=>discovered.Order(StringComparer.Ordinal).ToArray();
     internal bool IsOpen=>full?.Visible==true;
@@ -225,7 +236,7 @@ internal sealed partial class NoOoluthCartography : Node
             Size=new(175,46),CustomMinimumSize=new(175,46),FocusMode=Control.FocusModeEnum.All};
         NativeUi.StyleButton(close);close.AddThemeFontSizeOverride("font_size",21);
         close.Pressed+=CloseMap;full.AddChild(close);
-        full.AddChild(new Legend{Position=new(0,857),Size=new(Canvas.X,80),MouseFilter=Control.MouseFilterEnum.Ignore});
+        full.AddChild(new Legend(this){Position=new(0,857),Size=new(Canvas.X,80),MouseFilter=Control.MouseFilterEnum.Ignore});
         full.Hide();
         QueueMaps();
     }
@@ -249,9 +260,30 @@ internal sealed partial class NoOoluthCartography : Node
         full!.Show();mini!.Hide();miniButton!.Hide();
         close!.GrabFocus();atlas!.Refresh();
     }
+    internal void OpenTutorial(Action done)
+    {
+        if(TutorialActive)return;
+        HideForCinematic(false);OpenMap();
+        if(!IsOpen)throw new InvalidOperationException("Carte indisponible pour le tutoriel.");
+        tutorialDone=done;tutorialPage=0;tutorialPages=TutorialText.SelectMany(NativeUi.Paginate).ToArray();close!.Hide();
+        if(tutorial==null)
+        {
+            tutorial=new NativeConversationOverlay(Canvas);
+            full!.AddChild(tutorial);
+            tutorial.GuiInput+=e=>{if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})AdvanceTutorial();};
+        }
+        PresentTutorial();tutorial.Show();
+    }
+    void PresentTutorial(){foreach(var n in full!.GetChildren().OfType<Legend>())n.QueueRedraw();tutorial!.Present("Carte et mini-carte · "+(tutorialPage+1)+"/"+tutorialPages.Length,tutorialPages[tutorialPage],"Entrée / clic · Continuer",null,false);}
+    internal void AdvanceTutorial()
+    {
+        if(!TutorialActive)return;
+        if(++tutorialPage<tutorialPages.Length){PresentTutorial();return;}
+        var done=tutorialDone;tutorialDone=null;tutorial!.Hide();close!.Show();foreach(var n in full!.GetChildren().OfType<Legend>())n.QueueRedraw();CloseMap();done!();
+    }
     internal void CloseMap()
     {
-        if(!IsOpen)return;
+        if(!IsOpen||TutorialActive)return;
         close!.ReleaseFocus();full!.Hide();
         mini!.Visible=!cinematic;miniButton!.Visible=!cinematic;
     }
@@ -268,6 +300,11 @@ internal sealed partial class NoOoluthCartography : Node
     public override void _Input(InputEvent e)
     {
         if(!configured||cinematic||interactionLocked||e is not InputEventKey{Pressed:true,Echo:false} k)return;
+        if(TutorialActive)
+        {
+            if(k.Keycode is Key.E or Key.Enter or Key.Space)AdvanceTutorial();
+            GetViewport().SetInputAsHandled();return;
+        }
         if(k.Keycode==Key.M||k.PhysicalKeycode==Key.M){ToggleMap();GetViewport().SetInputAsHandled();}
         else if(IsOpen&&k.Keycode==Key.Escape){CloseMap();GetViewport().SetInputAsHandled();}
     }
@@ -510,7 +547,7 @@ internal sealed partial class NoOoluthCartography : Node
         }
     }
 
-    sealed partial class Legend : Control
+    sealed partial class Legend(NoOoluthCartography owner) : Control
     {
         public override void _Draw()
         {
@@ -536,7 +573,7 @@ internal sealed partial class NoOoluthCartography : Node
                 else for(int j=0;j<3;j++)DrawLine(new(x+j*11,21),new(x+j*11+6,21),color,3,true);
                 DrawString(ThemeDB.FallbackFont,new(x+39,27),label,HorizontalAlignment.Left,-1,17,Text);
             }
-            DrawString(ThemeDB.FallbackFont,new(center-340,56),"Les lieux se révèlent au fil de votre exploration  ·  M ou Échap pour fermer",
+            DrawString(ThemeDB.FallbackFont,new(center-340,56),owner.TutorialActive?"Les lieux se révèlent au fil de votre exploration":"Les lieux se révèlent au fil de votre exploration  ·  M ou Échap pour fermer",
                 HorizontalAlignment.Center,680,16,Muted);
         }
     }

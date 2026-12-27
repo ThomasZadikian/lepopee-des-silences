@@ -228,7 +228,7 @@ public partial class NoOoluth : Node2D
             else if(connected)NativeUi.DrawExplorationObjective(hud,"Rejoindre le belvédère d’arrivée");
             if(wakeQuestNotice>0){NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(17,34),"Mise à jour du suivi de quête principal",HorizontalAlignment.Left,-1,20,NativeUi.Gold);}
             if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
-            if(NativeProfile.NoOoluth.OpeningComplete)DrawSeasonClock();
+            if(SeasonGuidanceUnlocked)DrawSeasonClock();
             if(LabActive){if(lab!.NearbyHint is {} hint)NativeUi.DrawBubble(hud,new Vector2((hud.Size.X-390)/2,hud.Size.Y-82),390,"E · "+hint);return;}
             if(HotelActive){if(hotel!.LootNotice!="")NativeUi.DrawBubble(hud,new Vector2((hud.Size.X-350)/2,hud.Size.Y-82),350,hotel.LootNotice);else if(hotel.NearbyLoot!=null)NativeUi.DrawBubble(hud,new Vector2((hud.Size.X-350)/2,hud.Size.Y-82),350,"E · Ramasser");return;}
             if(ShopOpen)return;
@@ -252,7 +252,7 @@ public partial class NoOoluth : Node2D
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
-        mapButton=NativeUi.ExplorationButton("Carte",new Rect2(965,22,104,49),()=>{if(BaseFree){StopMovement();cartography.OpenMap();}});
+        mapButton=NativeUi.ExplorationButton("Carte",new Rect2(965,22,104,49),()=>{if(BaseFree){StopMovement();cartography.HideForCinematic(false);cartography.OpenMap();}});
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);hud.AddChild(mapButton);
         notebook=new ExplorerNotebook(notebookButton,Party,Checkpoint,()=>inventory.ArtsIntroduced,
             ()=>{veil.Toggle();Checkpoint();},()=>veil.Active,()=>inventory);hud.AddChild(notebook);
@@ -298,7 +298,7 @@ public partial class NoOoluth : Node2D
     void OpenMenu()
     {
         if(!BaseFree)return;StopMovement();arts.CancelContext();
-        forecastChoice!.Visible=NativeProfile.NoOoluth.DiscoveredRegions.Contains("city");
+        forecastChoice!.Visible=SeasonGuidanceUnlocked;
         menu.Present("Menu","Poursuivre la traversée ou revenir à l’écran titre.","",null,true);menu.Show();
     }
     void ManualSave()
@@ -385,7 +385,8 @@ public partial class NoOoluth : Node2D
         if(HotelActive&&hotel!.CurrencyBusy){GetViewport().SetInputAsHandled();return;}
         if(notebook.HandleHotkey(e)||notebook.IsOpen||(!LabActive&&arts.HandleInput(e)))return;
         if(LabActive&&e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.F8}&&climateDebug){CycleClimateDebug();GetViewport().SetInputAsHandled();return;}
-        if(LabActive&&lab!.InputEvent(e)){GetViewport().SetInputAsHandled();return;}
+        if(LabActive&&e is InputEventKey{Pressed:true,Echo:false} mapKey&&mapKey.Keycode==Key.M&&BaseFree){StopMovement();cartography.HideForCinematic(false);cartography.OpenMap();GetViewport().SetInputAsHandled();return;}
+        if(LabActive&&BaseFree&&lab!.InputEvent(e)){GetViewport().SetInputAsHandled();return;}
         if(HotelActive&&e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.F8}&&climateDebug){CycleClimateDebug();GetViewport().SetInputAsHandled();return;}
         if(HotelActive&&hotel!.InputEvent(e)){GetViewport().SetInputAsHandled();return;}
         if(e is InputEventKey{Pressed:true,Echo:false} key)
@@ -495,7 +496,7 @@ public partial class NoOoluth : Node2D
         if(TryBeginCityArrival())return;
         AdvanceAstronomy((float)Math.Min(delta,.06));
         UpdateNightFilter();
-        if(LabActive){ApplyPendingClimate();lab!.Tick((float)Math.Min(delta,.06),currentClimate,BaseFree&&!arts.BlocksMovement,NightAmount,DawnAmount,DuskAmount);notebookButton.Visible=menuButton.Visible=mapButton.Visible=BaseFree;artsButton.Hide();hud.QueueRedraw();return;}
+        if(LabActive){if(!cartography.IsOpen)cartography.HideForCinematic(true);ApplyPendingClimate();lab!.Tick((float)Math.Min(delta,.06),currentClimate,BaseFree&&!arts.BlocksMovement,NightAmount,DawnAmount,DuskAmount);PollLabBriefing();notebookButton.Visible=menuButton.Visible=mapButton.Visible=BaseFree;artsButton.Hide();hud.QueueRedraw();return;}
         if(HotelActive){ApplyPendingClimate();float dt=(float)Math.Min(delta,.06);bool free=BaseFree&&!arts.BlocksMovement;
             if(free&&veil.Active&&veil.Advance(dt))Checkpoint();hotel!.SetVeil(free&&veil.Active);hotel.Tick(dt,currentClimate,free,NightAmount,DawnAmount,DuskAmount);
             notebookButton.Visible=menuButton.Visible=BaseFree&&!arts.IsOpen;artsButton.Visible=BaseFree&&inventory.ArtsIntroduced;mapButton.Visible=BaseFree&&!arts.IsOpen;hud.QueueRedraw();return;}

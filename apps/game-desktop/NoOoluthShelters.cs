@@ -70,9 +70,10 @@ public partial class NoOoluth
         Checkpoint();
         GD.Print($"NOOOLUTH_REST_OK {h.Id} {hours}h day={NativeProfile.NoOoluth.SeasonDay}");
     }
+    bool SeasonGuidanceUnlocked=>NativeProfile.NoOoluth.CityLabBriefed;
     void OpenForecast()
     {
-        if(!NativeProfile.NoOoluth.DiscoveredRegions.Contains("city"))return;
+        if(!SeasonGuidanceUnlocked)return;
         menu.Hide();forecastUi!.Show();forecastUi.Size=GetViewportRect().Size;
         var (start,scale)=CalendarLayout(forecastUi.Size);
         forecastClose!.Position=start+new Vector2(1210,576)*scale;forecastClose.Scale=Vector2.One*scale;forecastClose.GrabFocus();forecastUi.QueueRedraw();
@@ -148,7 +149,8 @@ public partial class NoOoluth
         // A small 24-hour dial; the next season uses the same live medallion
         // as the calendar. No forecast spoilers before discovery of the city.
         float elapsed=NativeProfile.NoOoluth.SeasonElapsed;
-        bool forecastKnown=NativeProfile.NoOoluth.DiscoveredRegions.Contains("city");
+        if(!SeasonGuidanceUnlocked)return;
+        bool forecastKnown=SeasonGuidanceUnlocked;
         var anchor=new Vector2(22,veil.Active?164:112);
         var panel=new Rect2(anchor,new Vector2(forecastKnown?368:185,102));
         NativeUi.DrawPanel(hud,panel,.86f);
@@ -196,7 +198,9 @@ public partial class NoOoluth
             var legacySnapshot=System.Text.Json.JsonSerializer.Deserialize<NoOoluthProgress.Snapshot>(legacy.ToJsonString());
             CheckClimate(NoOoluthProgress.Valid(legacySnapshot)&&NoOoluthProgress.Restore(legacySnapshot).SeasonDay==1,"Migration des anciennes sauvegardes sans horloge visible.");
             OpenMenu();CheckClimate(!forecastChoice!.Visible,"Prévisions cachées avant la cité.");menu.Hide();
-            NativeProfile.NoOoluth.EnterRegion("city",NoOoluthTerrain.Ground);OpenMenu();CheckClimate(forecastChoice.Visible,"Prévisions accessibles après découverte de la cité.");
+            NativeProfile.NoOoluth.EnterRegion("city",NoOoluthTerrain.Ground);OpenMenu();CheckClimate(!forecastChoice.Visible&&!SeasonGuidanceUnlocked,"La cité ne débloque pas les prévisions.");menu.Hide();
+            OpenForecast();CheckClimate(!forecastUi!.Visible,"Prévisions inaccessibles avant Moteno.");
+            NativeProfile.NoOoluth.FinishOpening();NativeProfile.NoOoluth.RememberCityArrival(2);NativeProfile.NoOoluth.RememberHotelNight(true);NativeProfile.NoOoluth.RememberMinaDreamDuel();NativeProfile.NoOoluth.RememberMinaDreamWake();NativeProfile.NoOoluth.RememberCityLabBriefing();OpenMenu();CheckClimate(forecastChoice.Visible&&SeasonGuidanceUnlocked,"Prévisions accessibles après Moteno.");
             forecastChoice.EmitSignal(Button.SignalName.Pressed);
             CheckClimate(forecastUi!.Visible&&!BaseFree,"Consultation de l'estimation des astres.");
             _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Escape,PhysicalKeycode=Key.Escape});
@@ -226,7 +230,7 @@ public partial class NoOoluth
                     veil.Toggle();
                 }
             }
-            GD.Print("NOOOLUTH_REST_UI_OK : abri, attente, reprise d'horloge, prévision après cité, clavier.");
+            GD.Print("NOOOLUTH_REST_UI_OK : abri, attente, reprise d'horloge, prévision après Moteno, clavier.");
             GetTree().Quit();
         }
         catch(Exception ex){GD.PushError("Repos et prévisions : "+ex);GetTree().Quit(1);}
