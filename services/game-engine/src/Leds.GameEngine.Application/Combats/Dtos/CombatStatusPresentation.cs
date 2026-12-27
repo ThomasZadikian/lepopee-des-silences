@@ -18,10 +18,17 @@ internal sealed record CombatStatusPresentation(
 
         return effect.Key switch
         {
+            CombatArts.VeilStatus => new([Percent("Dégâts subis", -effect.Magnitude)],
+                "Réduit tous les dégâts subis pendant trois tours du bénéficiaire.", buff),
+            "prologue.veilleur.disparition" => new(Detail:
+                "Ne subit aucun dégât d’une attaque directe jusqu’à sa prochaine activation ; les dégâts périodiques restent possibles.", Polarity: buff),
             TacticalCombat.FrenzyKey => new(
                 [Percent("Dégâts infligés par les techniques", effect.Magnitude), Percent("Dégâts subis", 12.5m)],
                 "Contre-garde annule le coup physique intercepté et double sa riposte immédiate. Un sort intercepté est encaissé. L’Attaque de base n’est pas renforcée.",
                 "Mixed"),
+            Combatant.PriestessBlessingKey => new(
+                [Percent("Dégâts du premier coup subi",-50)],
+                "Consommée lors du premier dégât positif, y compris absorbé par la garde. Un coût en PV n’est pas un coup.", buff),
             Combatant.LastBastionStatusKey => new(
                 [Percent("PV maximum", Combatant.LastBastionDefensePercent),
                  Percent("Défense physique de base", Combatant.LastBastionDefensePercent),
@@ -95,6 +102,7 @@ internal sealed record CombatStatusPresentation(
             {
                 StatusEffectKind.Stun => new(Detail: "Ne peut pas agir tant que le statut est actif.", Polarity: debuff),
                 StatusEffectKind.Silence => new(Detail: "Les tours sont passés tant que le silence est actif.", Polarity: debuff),
+                StatusEffectKind.Blind => new(Detail: CombatBlindness.Detail, Polarity: debuff),
                 StatusEffectKind.GuardOverTime => new(Detail: $"+{effect.PerTickAmount} garde à chaque déclenchement.", Polarity: buff),
                 StatusEffectKind.SkillGrant => new(Detail: "Donne accès aux techniques empruntées jusqu’à l’expiration.", Polarity: buff),
                 StatusEffectKind.AffinityModifier => DescribeAffinity(effect),

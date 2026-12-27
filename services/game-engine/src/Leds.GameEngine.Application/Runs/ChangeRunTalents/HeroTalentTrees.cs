@@ -192,7 +192,7 @@ public static class HeroTalentTrees
         new("mane.final", "Jugement", "Rend 25 % des PV et du mana max à tous les alliés vivants. Inflige des dégâts magiques de Rupture (puissance 30) à tous les ennemis vivants. Coût : 25 mana. Recharge : 4 tours."));
 
     private static readonly HeroTalentTree Mina = new(
-        new("skill.mina.stand-proud", MinaCombatKit.EchoName, "Invoque un compagnon qui frappe un ennemi, quel que soit son rang. Inflige des dégâts magiques de Folie (puissance 18). Coût : 12 mana."),
+        new("skill.mina.stand-proud", MinaCombatKit.EchoName, $"L’ourson frappe un ennemi, quel que soit son rang. Inflige des dégâts physiques de Folie (puissance {MinaCombatKit.EchoPower}). Coût : 12 mana."),
         [
             Branch(MinaCombatKit.BuriedEchoesFamily, "mina.killer-queen",
                 ("Bombe", "Place une bombe sur l’ennemi touché. Après 3 tours, elle inflige 50 % des dégâts de l’attaque d’origine."),
@@ -207,16 +207,16 @@ public static class HeroTalentTrees
                 (MinaCombatKit.LostBeatName, "Chaque ennemi perd son prochain tour. Rémanence retrouve sa portée maximale jusqu’à la fin du prochain tour de Mina. Coût : 25 mana. Recharge : 5 tours."),
                 ("Vulnérabilité temporelle", "Chaque impact sur un ennemi affecté par Temps dérobé augmente de 5 % les dégâts qu’il subit pendant 2 tours. Cumulable ; ne prolonge pas l’étourdissement.")),
             Branch(MinaCombatKit.BindingFamily, "mina.crazy-diamond",
-                ("Attaque et vitesse", "Mina gagne 25 % d’attaque magique et 15 % de vitesse."),
+                ("Attaque et vitesse", "Mina gagne 25 % d’attaque physique et 15 % de vitesse."),
                 ("Soin de Rémanence", "Rémanence peut soigner un allié de 10 % de ses PV max. Sous 35 % des PV max de Mina, il applique un malus aléatoire : −10 % d’attaque pendant 2 tours, perte de 1 % des PV max par tour pendant 5 tours, ou déplacement d’un rang au début du tour."),
                 ("Soin sans malus", "Un allié soigné par Rémanence sans effet secondaire gagne 5 % d’attaque pendant 2 tours."),
-                (MinaCombatKit.RecompositionName, "Inflige des dégâts magiques de Folie (puissance 24). Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit +15 % de dégâts. Coût : 15 mana. Recharge : 3 tours."),
+                (MinaCombatKit.RecompositionName, $"L’ourson inflige des dégâts physiques de Folie (puissance {MinaCombatKit.RecompositionPower}). Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit +15 % de dégâts. Coût : 15 mana. Recharge : 3 tours."),
                 ("Retour à l’avant", "Une cible immobilisée par Recomposition est ramenée à l’Avant."))
         ],
         new("mina.final", MinaCombatKit.GoldTrailName, "Soigne un allié de 5 % de ses PV max par tour ou inflige à un ennemi 2 % de ses PV max par tour. Cumulable jusqu’à la fin du combat. Si Mina a moins de 10 % de ses PV max, annule plutôt le prochain impact direct ou de zone sur Mina et renvoie 10 % des dégâts annulés à l’attaquant. Coût : 25 mana. Recharge : 4 tours."));
 
     private static readonly HeroTalentTree Porteur = new(
-        new(Domain.Combats.Tactical.TacticalCombat.CounterGuardSkillKey, "Contre-garde", "Dépense une action sans désigner de cible. Jusqu’au prochain tour du Porteur, détourne le premier coup direct monocible qui touche un autre allié vivant, physique ou magique. Riposte seulement à un coup physique de mêlée si le Porteur peut agir. Sans riposte, la fin de la garde ou de sa fenêtre de réaction donne +5 % d’Élan de garde cumulatif pour le prochain impact direct réussi, Attaque de base et ripostes comprises."),
+        new(PorteurInnate.Key, PorteurInnate.Name, PorteurInnate.Description),
         [
             Branch("Effroi", "porteur.effroi",
                 ("Interposition", "Après le coup intercepté, le Porteur rejoint le rang de l’allié protégé s’il est encore debout."),

@@ -1,0 +1,455 @@
+using Godot;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
+using Leds.GameEngine.Application.Common.Exceptions;
+using Leds.GameEngine.Domain.Common;
+using Unit = Leds.GameEngine.Application.Combats.Dtos.TacticalCombatantRuntimeDto;
+using Order = SideBattleSession.Order;
+
+public partial class SideBattle : Control
+{
+    private BattleStage stage;
+    private bool configured;
+    internal bool IsClearing=>stage==BattleStage.Clearing;
+    [Signal] public delegate void FinishedEventHandler(string result);
+    private IBattleSession session = null!;
+    private SpatialBattleSession? spatial;
+    private IBattleSession? bound;
+    private BattleReplay replay=null!;
+    private Dictionary<Guid,BattleProjection.Frame>? movement;
+    private bool finished;
+    private string backdrop = "training/island-stage.svg";
+    private string roomName = "Île · Atelier de combat";
+
+    private Leds.GameEngine.Domain.Runs.RunItem? collectedHerb;
+    internal void Configure(BattleStage context,IBattleSession? battle,string? title,Leds.GameEngine.Domain.Runs.RunItem? herb=null)
+    {
+        if(IsInsideTree()||configured)throw new InvalidOperationException("Configurer le combat avant son entrée en scène, une seule fois.");
+        if(battle==null&&context is not (BattleStage.Training or BattleStage.Clearing))
+            throw new InvalidOperationException("Une salle de campagne exige son combat persistant.");
+        if(battle!=null&&context==BattleStage.Training)
+            throw new InvalidOperationException("Un combat de campagne ne peut pas être remplacé par l'atelier.");
+        stage=context;configured=true;bound=battle;spatial=battle as SpatialBattleSession;
+        collectedHerb=herb;
+        roomName=title??(IsClearing?"La Clairière":"Île · Atelier de combat");
+        backdrop=context switch
+        {
+            BattleStage.MinaDream=>"mina-dream/arena.png",
+            BattleStage.Hall=>"battle-stage/hall-vitraux.webp",
+            BattleStage.Palier=>"battle-stage/palier-archives.webp",
+            BattleStage.ProloguePreview or BattleStage.PrologueEncounter=>"battle-stage/prologue-souterrain.webp",
+            BattleStage.GrottoEncounter or BattleStage.GrottoPreview=>"battle-stage/prologue-grotte-rouge.webp",
+            _=>"training/island-stage.svg"
+        };
+    }
+    private TacticalCombatRuntimeDto view = null!;
+    private Unit[] roster = [];
+    private BattleProjection.Seat[] seats = [];
+    private Dictionary<Guid, BattleProjection.Frame> frames = [];
+    private readonly Dictionary<string, Texture2D> textures = [];
+    private readonly Queue<TacticalCombatEventDto> queue = new();
+    private readonly List<string> journal = [];
+    private readonly Dictionary<Guid, int> life = [];
+    private readonly Dictionary<Guid,float> hitAt=[];
+    private MapAtmosphere? air;
+    private MapAtmosphere.Body[] bodies = [];
+    private readonly BattlePaint paint = new();
+    private TacticalCombatEventDto? cue;
+    private float elapsed, duration, motionDuration, impactHold, impactShownAt, autoWait, contactAt, visualClock;
+    private float actionScale=1, feedbackUntil, feedbackFade=.18f, recoveryTime;
+    private float ActionClock=>elapsed/actionScale;
+    private float ActionContact=>contactAt/actionScale;
+    private float ActionMotion=>motionDuration/actionScale;
+    private float ActionFeedbackAlpha=>BattleMotionTiming.FeedbackOpacity(elapsed,feedbackUntil,feedbackFade);
+    private int flurryStrike;
+    private (Guid Request,Order Order)? pendingOrder;
+    private string preset = "", phase = "", panel = "", hint = "";
+    private bool automatic, reduced, busy, smoke, hit;
+    private Guid inspecting;
+    private (Guid Battle, int Round, Guid Actor) announced;
+    private Unit? Active => roster.FirstOrDefault(u => u.Combatant.Id == view.ActiveCombatantId);
+    private string? TutorialAction => IsClearing && !Ended ?
+        (view.RoundNumber==4 && !inspectionLessonComplete ? ClearingEncounter.InspectAction : ClearingEncounter.RequiredAction(view.RoundNumber)) : null;
+    private bool Ended => view.Status != "Active";
+    private Vector2 Canvas => new(1672, 941);
+    private const float ArenaScale=1.5f;
+    private Dictionary<Guid,BattleProjection.Frame> ProjectFormation(BattleProjection.Seat[] formation) =>
+        stage==BattleStage.MinaDream?ProjectDreamFormation(formation):BattleProjection.Project(formation, Canvas, ArenaScale, stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview
+            ? BattleProjection.FloorProfile.PrologueUnderground : BattleProjection.FloorProfile.Historical);
+
+    private Texture2D Tex(string file)
+    {
+        if (!textures.TryGetValue(file, out var texture))
+            textures[file] = texture = GD.Load<Texture2D>("res://assets/" + file)
+                ?? throw new InvalidDataException(file);
+        return texture;
+    }
+    private static string Art(string figure) => figure switch
+    {
+        "wolf" => "clairiere/loup-figure.webp",
+        "dream-eye" => "mina-dream/eye.png",
+        "tome-ouvert" => "palier/tome/face.png",
+        _ when ResourceLoader.Exists("res://assets/training/" + figure + ".webp") => "training/" + figure + ".webp",
+        _ => "combat-illustre/art/" + figure + ".webp"
+    };
+    public override void _Ready()
+    {
+        try
+        {
+            if(!configured)throw new InvalidOperationException("La scène de combat doit être créée par BattleScreen.");
+            var args = OS.GetCmdlineUserArgs();
+            developerMode = args.Contains("--developer");
+            reduced = args.Contains("--reduced-motion");
+            string? audioMap=IsClearing?"clairiere":stage switch
+            {
+                BattleStage.PrologueEncounter or BattleStage.ProloguePreview=>"folie",
+                BattleStage.GrottoEncounter or BattleStage.GrottoPreview=>"grotte",
+                _=>null
+            };
+            if(audioMap!=null)ExplorationSoundscape.Attach(this,audioMap,()=>Canvas*.5f);
+
+            smoke = args.Contains("--clearing-intro-smoke") || args.Contains("--training-smoke") ||
+                IsClearing&&args.Contains("--desktop-flow-smoke");
+            automatic = args.Contains("--clearing-intro-autoplay") || args.Contains("--battle-autoplay");
+            serif = GD.Load<Font>("res://assets/notebook/Cormorant-Bold.ttf");
+            if (IsClearing)
+            {
+                var grove = GD.Load<PackedScene>("res://ClairiereDecor.tscn").Instantiate<Node2D>();
+                grove.GetNode<Node2D>("medicinales").Hide();
+                grove.ZIndex = -1900;
+                AddChild(grove);
+                air = new MapAtmosphere(this, [new(new(970, 544), new(460, 74), -.31f, new Color(1, .7f, .36f, .09f))],
+                    [new(new(1510, 98), new(420, 60), -.54f, new Color(1, .69f, .32f, .11f))], 12, -120, -50, 20, reduced);
+            }
+            else
+            {
+                Tex(backdrop);
+                // Retain original painted background; only ambient illumination is animated.
+                if(stage==BattleStage.MinaDream)dreamSky=new MinaDreamSky(this);
+                if(bound!=null&&stage is not (BattleStage.MinaDream or BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview))air=new MapAtmosphere(this,
+                    [new(new(720,460),new(390,85),-.28f,new Color(1,.70f,.36f,.025f)),
+                    new(new(1240,520),new(320,70),.15f,new Color(.5f,.47f,1,.025f))],
+                    [],15,1,2,20,reduced);
+            }
+            if(stage is BattleStage.GrottoEncounter or BattleStage.GrottoPreview)Tex(SalamanderBreathAtlas);
+            CaptureCameraDecor();
+            ConfigureDepth(args);
+            paint.Load(Tex);
+            artSeal.Load(Tex);
+            Reset(IsClearing ? ClearingEncounter.Key : args.FirstOrDefault(v => v.StartsWith("--battle-preset="))?.Split('=')[1] ?? "melee");
+            if(stage==BattleStage.PrologueEncounter&&args.Contains("--folie-encounter-flow-smoke")&&
+                NativePrologueTravel.Stage(GetTree())=="folie-proof-combat")
+            {
+                smoke=true;
+                CallDeferred(nameof(VerifyFolieFlowDeferred));
+            }
+            else if(stage==BattleStage.GrottoEncounter&&args.Contains("--grotte-flow-smoke")&&NativePrologueTravel.Stage(GetTree())=="grotto-proof-combat")
+            {
+                smoke=true;CallDeferred(nameof(VerifyFolieFlowDeferred));
+            }
+            else if (smoke) CallDeferred(nameof(VerifyDeferred));
+        }
+        catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }
+    }
+
+    private async void VerifyDeferred()
+    {
+        try
+        {
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            Verify();
+        }
+        catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
+    }
+
+    private void Reset(string key)
+    {
+        preset = key;
+        if(!IsClearing&&bound==null)
+        {
+            bool lavis=key is BattleCharsetReference.Arts or BattleCharsetReference.Talents;
+            backdrop=lavis||key==BattleCharsetReference.Key?"battle-stage/hall-vitraux.webp":"training/island-stage.svg";
+            roomName=lavis?"Hall · Atelier du lavis":key==BattleCharsetReference.Key?"Hall · comparaison des charsets":"Île · Atelier de combat";
+            Tex(backdrop);
+        }
+        session = bound ?? SideBattleSession.Start(key,collectedHerb);
+        if(collectedHerb!=null&&!session.View.UsableBattleItems.Any(i=>i.ItemId==collectedHerb.Id.Value&&i.Quantity==1))
+            throw new InvalidOperationException("L’herbe réellement récoltée n’a pas été transférée au combat.");
+        collectedHerb=null;ResetTutorial();
+        finished=false;movement=null;flurryStrike=0;pendingOrder=null;ResetScriptedReplay();
+        queue.Clear(); journal.Clear(); life.Clear();hitAt.Clear();previousHp.Clear();manaChanges.Clear();portraitTargets.Clear();
+        cue = null; panel = hint = ""; selection = null; page = 0;
+        Sync();
+        // Opening AI activations have already been committed. Reconstruct the visual start
+        // without changing the engine or replaying an action in the session.
+        replay=BattleReplay.Open(view,session.Opening);RebuildPresentation();
+        Enqueue(session.Opening);
+        var extra = seats.Any(s => s.Figure == "tome-ouvert") ? 1.2f : seats.Any(s => s.Boss) ? 2.7f :
+            view.Enemies.Max(e => e.Combatant.Rarity?.ToLowerInvariant() switch
+            { "chromatic" => 1.9f, "legendary" => 1.7f, "epic" => 1f, "rare" => .4f, "uncommon" => .16f, _ => 0 });
+        if(stage==BattleStage.MinaDream){dreamBeat=0;dreamGaze=false;DreamNext();}
+        else Phase("opening", reduced ? .58f : 1.2f + extra);
+    }
+    private void Sync()
+    {
+        view = session.View;SyncReward();
+        // Keep the 1.4 s visual tail across a fast action boundary, but never override a newer snapshot.
+        foreach (var (id,change) in manaChanges)
+            if (visualClock-change.At>=GaugeSeconds ||
+                view.Enemies.FirstOrDefault(u=>u.Combatant.Id==id)?.Combatant.Mana!=change.After)
+                manaChanges.Remove(id);
+        replay=BattleReplay.Open(view,[]);RebuildPresentation();
+    }
+    private void RebuildPresentation()
+    {
+        roster=replay.Units.ToArray();
+        seats=roster.Select(u=>BattleProjection.From(u,u.Combatant.Side=="Player")).ToArray();
+        frames = ProjectFormation(seats);
+        LayoutLabels();
+        bodies = new MapAtmosphere.Body[seats.Length];
+        foreach(var s in seats)
+        {
+            if(BattleCharsets.Heights.ContainsKey(s.Figure))PixelSheet(s.Figure);
+            else if(s.Figure=="wolf")foreach(var pose in new[]{"stand","growl","crouch","lunge"})WolfPose(pose);
+            else Tex(Art(s.Figure));
+        }
+        RefreshParty();
+    }
+    private void RefreshParty()
+    {
+        party=roster.Where(u=>u.Combatant.Side=="Player").ToArray();
+        life.Clear();
+        foreach(var u in roster)life[u.Combatant.Id]=u.Combatant.CurrentVitality;
+    }
+    private void Phase(string name, float length)
+    {
+        if(automatic)GD.Print($"Film {Engine.GetProcessFrames()} {name}");
+        phase = name; elapsed = 0; duration = length; motionDuration=length; impactHold=0; impactShownAt=0; contactAt=length*.44f; hit = false; autoWait = 1.42f;
+        actionScale=1;feedbackUntil=length;feedbackFade=.18f;recoveryTime=0;
+        UpdateCamera();Controls(); QueueRedraw();
+    }
+    private void Enqueue(IEnumerable<TacticalCombatEventDto> events)
+    {
+        foreach (var e in events) queue.Enqueue(e);
+    }
+    private void Next()
+    {
+        if(phase=="enemy-choice"){StartActionCue();return;}
+        if(phase=="action"&&cue!=null)
+        {
+            Contact();
+            replay.Finish(cue,session.View,queue);
+            RebuildPresentation();movement=null;
+            if(ShowGuardLesson(cue))return;
+        }
+        if(CompleteScriptedCue())return;
+        if (queue.TryDequeue(out cue))
+        {
+            if (cue.Kind == "Turn") { BeginTurn(); return; }
+            var changed=seats.Select(s=>BattleReplay.ChangedRank(cue,s.Id) switch {
+                "front"=>s with {Rank=0},"middle"=>s with {Rank=1},"back"=>s with {Rank=2},_=>s}).ToArray();
+            movement=changed.SequenceEqual(seats)?null:ProjectFormation(changed);
+            if(TryBeginScriptedCue())return;
+            if(cue.Kind!="Tick"&&!cue.Automatic&&cue.SkillKey is not ("action.basic.guard" or "skill.basic.guard")&&
+                seats.Any(x=>x.Id==cue.ActorId&&!x.Ally))
+            {
+                Phase("enemy-choice",1.12f);
+            }
+            else StartActionCue();
+            return;
+        }
+        Sync();
+        if(stage==BattleStage.MinaDream&&DreamNext())return;
+        if (!Ended && Active is { } actor && announced != (view.Id, view.RoundNumber, actor.Combatant.Id))
+        {
+            announced = (view.Id, view.RoundNumber, actor.Combatant.Id);
+            cue = TacticalCombatEventDto.Turn(actor.Combatant.Id, actor.Combatant.DisplayName);
+            BeginTurn();
+            return;
+        }
+        Phase(Ended ? "verdict" : "ready", 0);
+    }
+    private void BeginTurn() => Phase("turn",reduced?.2f:.48f);
+
+    private void StartActionCue()
+    {
+        if(cue==null)return;
+        string? beat=null;
+        if(cue.SkillKey=="skill.porteur.rafale")
+        {
+            bool another=queue.TryPeek(out var following)&&following.SkillKey==cue.SkillKey&&following.ActorId==cue.ActorId;
+            beat=flurryStrike==0?"first":another?"middle":"end";
+            flurryStrike=another?flurryStrike+1:0;
+        }
+        else flurryStrike=0;
+        paint.Prepare(cue,Tex,beat);
+        var timing=BattleMotionTiming.For(cue,reduced);
+        var presentation=BattleMotionTiming.Present(cue,paint.Duration(timing.Contact),reduced,beat is "first" or "middle" && flurryStrike>0);
+        Phase("action",presentation.Total);
+        motionDuration=presentation.Motion;
+        contactAt=presentation.Contact;
+        impactHold=presentation.ImpactHold;
+        actionScale=presentation.Scale;
+        feedbackUntil=presentation.FeedbackUntil;
+        feedbackFade=BattleMotionTiming.FeedbackFade;
+        recoveryTime=presentation.Rest;
+        LayoutImpactReadouts(cue);
+        PlanCamera();
+        if(cue.SkillKey==PorteurInnate.Key||cue.SkillKey==PrologueEnemySkills.FlameBreath)
+            ExplorationSoundscape.Cue(this,"flame",null,-13);
+        else if(ArtSealActive)ExplorationSoundscape.Cue(this,"rune",null,-20);
+    }
+    private void Contact()
+    {
+        if (hit || cue == null) return;
+        hit = true;
+        if(cue.Impacts.Any(i=>!i.Missed&&!i.Dodged&&(i.VitalityDelta>0||i.GuardAbsorbed>0)))
+            ExplorationSoundscape.Cue(this,"impact",null,-17);
+        impactShownAt=elapsed;
+        // A slow frame may cross the contact threshold late. Do not lose the
+        // real reading window even if the animation clock has already advanced.
+        if(impactHold>0&&elapsed>=contactAt)
+        {
+            feedbackUntil=Math.Max(feedbackUntil,Math.Max(motionDuration,elapsed+impactHold)+feedbackFade);
+            duration=feedbackUntil+recoveryTime;
+        }
+        if(IsClearing && air!=null && cue.TargetId is Guid victim && frames.TryGetValue(victim,out var targetFrame)
+            && frames.TryGetValue(cue.ActorId,out var sourceFrame) && cue.Impacts.Any(i=>i.VitalityDelta>0&&!i.Missed&&!i.Dodged))
+            air.KickUp(targetFrame.Foot,sourceFrame.Foot-targetFrame.Foot);
+        foreach(var impact in cue.Impacts)
+            if(!impact.Missed&&!impact.Dodged&&(impact.VitalityDelta>0||impact.GuardAbsorbed>0))
+            {
+                previousHp[impact.CombatantId]=life.GetValueOrDefault(impact.CombatantId);
+                hitAt[impact.CombatantId]=visualClock;
+            }
+        CaptureEnemyMana(cue);
+        replay.Contact(cue);roster=replay.Units.ToArray();
+        RefreshParty();
+        var action = ActionName(cue);
+        if (cue.Impacts.Count == 0) journal.Add($"{cue.ActorName} · {action}");
+        foreach (var h in cue.Impacts)
+        {
+            journal.Add($"{cue.ActorName} · {action}   {Readout(h)}");
+        }
+    }
+    private static string ActionName(TacticalCombatEventDto e) => e.SkillName ?? (e.Kind switch
+    { "Move" => "Déplacement · " + Rank(e.Rank), "Tick" => "Effet périodique", "Item" => "Objet", _ => "Fin du tour" });
+    private static string Rank(string? key) => key switch { "front" => "Avant", "middle" => "Milieu", "back" => "Arrière", _ => "" };
+    private static string Readout(TacticalImpactDto h) => h.Dodged ? "Esquive" : h.Missed ? "Raté" : h.Effectiveness == "Immune" ? "Immunisé" :
+        h.GuardGranted > 0 ? $"+{h.GuardGranted} garde" : (h.VitalityDelta == 0 ? "" : $"{-h.VitalityDelta:+0;-0} PV")
+        + (h.GuardAbsorbed > 0 ? $"  ·  {h.GuardAbsorbed} absorbés" : "")
+        + (h.Critical?(h.VitalityDelta<0?" · Soin critique":" · Coup critique"):"")
+        + string.Join(" ", h.AppliedEffects?.Select(x => " " + x.Name) ?? []);
+    private async void Submit(Order order)
+    {
+        if (busy || phase != "ready" || Ended) return;
+        if (TutorialAction is { } lesson && order.Key != lesson) return;
+        if(pendingOrder is {} pending&&pending.Order!=order){hint="Réessaie la dernière commande en attente.";Controls();return;}
+        busy = true;
+        try
+        {
+            TacticalCombatResponse result;
+            if(session is NativeCampaignSession campaign)
+            {
+                var request=pendingOrder??(Guid.NewGuid(),order);
+                pendingOrder=request;
+                result=await campaign.SendAsync(request.Item1,request.Item2);
+            }
+            else result=await session.Send(order);
+            pendingOrder=null;
+            if (!IsInsideTree()) return;
+            Enqueue(result.Events);
+            if (result.Events.Count == 0) journal.Add($"{Active?.Combatant.DisplayName} · Fin du tour");
+            panel = hint = ""; selection = null; page = 0; Next();
+        }
+        catch (Exception e) when (e is ConflictException or DomainException)
+        {
+            pendingOrder=null;
+            if (!IsInsideTree()) return;
+            Sync();
+            hint = e.Message; panel = ""; selection = null; Phase(Ended ? "verdict" : "ready", 0);
+        }
+        catch (OperationCanceledException) { if (IsInsideTree()) QueueFree(); }
+        catch (Exception e) { GD.PushError(e.ToString()); automatic = false; if (IsInsideTree()) { hint = "Commande interrompue"; Controls(); } }
+        finally { busy = false; }
+    }
+    // One presentation clock for timed replay in the actual frame loop and its native proof.
+    private void AdvanceReplayTime(float dt)
+    {
+        elapsed += dt;visualClock+=dt;UpdateScriptedChoice();
+        if (phase == "action" && elapsed >= contactAt) Contact();
+        if (duration > 0 && elapsed >= duration) Next();
+    }
+    public override void _Process(double delta)
+    {
+        if (smoke || view == null) return;
+        var dt = (float)delta;
+        AdvanceReplayTime(dt);
+        TickTutorial(dt);
+        if(automatic && IsClearing && phase=="verdict" && elapsed>2.6f && view.Status=="Completed" && !finished)
+        {
+            Finish();
+            return;
+        }
+        if (phase == "ready" && automatic && !TutorialModal && !busy && (autoWait -= dt) <= 0 && Active is { } actor)
+        {
+            if (selection != null) { Choose(selection.Targets.First()); }
+            else if (TutorialAction == PorteurInnate.Key)
+            {
+                if(panel!="skills"){Browse("skills");autoWait=1.6f;return;}
+                var spell=actor.Combatant.Skills.Single(s=>s.Key==PorteurInnate.Key);
+                Pick(new(PorteurInnate.Key,actor.Combatant.Id),spell.LegalTargetIds??[],spell.TargetPreviews,spell.DisplayName);
+                autoWait=2.4f;
+            }
+            else if(TutorialAction=="item")
+            {
+                if(panel!="items"){Browse("items");autoWait=1.6f;}
+                else
+                {
+                    var item=view.UsableBattleItems.Single(i=>i.DefinitionKey==ClearingEncounter.HerbKey);
+                    Pick(new("item",actor.Combatant.Id,Item:item.ItemId),item.LegalTargetIds??[],item.TargetPreviews,item.DisplayName);
+                    autoWait=2.4f;
+                }
+            }
+            else if(TutorialAction==ClearingEncounter.InspectAction)
+                OpenTutorialProfile(view.Enemies.Single().Combatant.Id);
+            else if(TutorialAction=="move")
+            {
+                if(panel!="move"){Browse("move");autoWait=1.6f;}
+                else Submit(new("move",actor.Combatant.Id,Rank:"back"));
+            }
+            else if (!IsClearing && view.RoundNumber == 1 && journal.Count < 2) Submit(new("pass", actor.Combatant.Id));
+            else if (actor.BasicAttack?.LegalTargetIds.Count > 0) { Attack(); autoWait = 2.4f; } // Capture only: allow a whole halo pulse before confirmation.
+            else Submit(new("pass", actor.Combatant.Id));
+        }
+        if (air != null)
+        {
+            for (int i = 0; i < seats.Length; i++)
+            {
+                var id = seats[i].Id;
+                bodies[i] = new(frames[id].Foot + Offset(id), life[id] > 0 ? frames[id].Bounds.Size.X * .54f : 0, 0);
+            }
+            air.Update(dt, bodies);
+        }
+        UpdateCamera(dt);
+        dreamSky?.Tick(visualClock,reduced);
+        UpdateSalamanderHeat();
+        QueueRedraw();
+    }
+    private void Finish()
+    {
+        if(finished||(stage is BattleStage.MinaDream or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview)&&phase!="verdict"||OpenReward())return;
+        if (phase == "verdict"){finished=true;EmitSignal(SignalName.Finished, view.Status);}
+        if ((bound == null || stage==BattleStage.ProloguePreview) && IsInsideTree() && GetTree().CurrentScene == this)
+        {
+            if(IsClearing&&phase=="verdict"&&view.Status=="Completed")
+            {
+                var hero=view.Allies.Single().Combatant;
+                NativeProfile.Inventory=new(hero.CurrentVitality,hero.Mana);
+                ClearingIntro.OpenAfterBattle(GetTree());
+            }
+            else {if(IsClearing)NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);}
+        }
+    }
+}

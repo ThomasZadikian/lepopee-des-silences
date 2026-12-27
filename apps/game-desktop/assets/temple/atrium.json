@@ -1,0 +1,920 @@
+{
+  "width": 2400,
+  "height": 1350,
+  "floorSplit": 0.386,
+  "texture": "res://assets/temple/atrium/atrium.webp",
+  "entrance": {
+    "x": 1200,
+    "y": 1232
+  },
+  "inscription": {
+    "x": 304,
+    "y": 688
+  },
+  "threshold": {
+    "x": 1440,
+    "y": 544
+  },
+  "exit": {
+    "x": 1440,
+    "y": 448
+  },
+  "walkable": [
+    [
+      0.05,
+      0.51
+    ],
+    [
+      0.17,
+      0.456
+    ],
+    [
+      0.31,
+      0.397
+    ],
+    [
+      0.52,
+      0.392
+    ],
+    [
+      0.549,
+      0.391
+    ],
+    [
+      0.572,
+      0.33
+    ],
+    [
+      0.587,
+      0.319
+    ],
+    [
+      0.621,
+      0.319
+    ],
+    [
+      0.644,
+      0.33
+    ],
+    [
+      0.658,
+      0.39
+    ],
+    [
+      0.818,
+      0.398
+    ],
+    [
+      0.946,
+      0.474
+    ],
+    [
+      0.969,
+      0.55
+    ],
+    [
+      0.958,
+      0.86
+    ],
+    [
+      0.9,
+      0.954
+    ],
+    [
+      0.71,
+      0.976
+    ],
+    [
+      0.29,
+      0.976
+    ],
+    [
+      0.1,
+      0.944
+    ],
+    [
+      0.043,
+      0.86
+    ]
+  ],
+  "pieces": [
+    {
+      "id": "seuil-ouest",
+      "group": "seuil",
+      "texture": "res://assets/temple/atrium/relief.webp",
+      "at": [
+        0.536,
+        0.409
+      ],
+      "width": 0.06,
+      "radius": [
+        0.024,
+        0.016
+      ]
+    },
+    {
+      "id": "seuil-est",
+      "group": "seuil",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.681,
+        0.405
+      ],
+      "width": 0.067,
+      "radius": [
+        0.028,
+        0.017
+      ],
+      "flip": true
+    },
+    {
+      "id": "colonne-ouest",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column.webp",
+      "at": [
+        0.195,
+        0.584
+      ],
+      "width": 0.068,
+      "radius": [
+        0.026,
+        0.018
+      ]
+    },
+    {
+      "id": "colonne-est",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column.webp",
+      "at": [
+        0.817,
+        0.575
+      ],
+      "width": 0.068,
+      "radius": [
+        0.026,
+        0.018
+      ],
+      "flip": true
+    },
+    {
+      "id": "colonne-basse-ouest",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column-broken.webp",
+      "at": [
+        0.074,
+        0.678
+      ],
+      "width": 0.07,
+      "radius": [
+        0.027,
+        0.02
+      ]
+    },
+    {
+      "id": "colonne-basse-est",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column-broken.webp",
+      "at": [
+        0.932,
+        0.725
+      ],
+      "width": 0.076,
+      "radius": [
+        0.028,
+        0.022
+      ],
+      "flip": true
+    },
+    {
+      "id": "colonne-ecroulee-est",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/column-fallen.webp",
+      "at": [
+        0.912,
+        0.486
+      ],
+      "width": 0.105,
+      "radius": [
+        0.044,
+        0.024
+      ]
+    },
+    {
+      "id": "stele-ouest",
+      "group": "steles",
+      "texture": "res://assets/temple/atrium/stele.webp",
+      "at": [
+        0.116,
+        0.476
+      ],
+      "width": 0.067,
+      "radius": [
+        0.02655,
+        0.01075
+      ]
+    },
+    {
+      "id": "autel-central",
+      "group": "autels",
+      "texture": "res://assets/temple/atrium/altar.webp",
+      "at": [
+        0.514,
+        0.608
+      ],
+      "width": 0.105,
+      "radius": [
+        0.04213,
+        0.01815
+      ]
+    },
+    {
+      "id": "debris-autel-est",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.591,
+        0.605
+      ],
+      "width": 0.049,
+      "radius": [
+        0.02018,
+        0.01369
+      ],
+      "flip": true
+    },
+    {
+      "id": "fragment-autel-ouest",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/relief.webp",
+      "at": [
+        0.436,
+        0.589
+      ],
+      "width": 0.045,
+      "radius": [
+        0.01786,
+        0.01286
+      ]
+    },
+    {
+      "id": "debris-fond-ouest",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.352,
+        0.428
+      ],
+      "width": 0.058,
+      "radius": [
+        0.02287,
+        0.0147
+      ]
+    },
+    {
+      "id": "debris-fond-est",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.752,
+        0.425
+      ],
+      "width": 0.066,
+      "radius": [
+        0.02623,
+        0.01523
+      ]
+    },
+    {
+      "id": "debris-bord-ouest",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.058,
+        0.78
+      ],
+      "width": 0.087,
+      "radius": [
+        0.033,
+        0.024
+      ]
+    },
+    {
+      "id": "relief-fouille-est",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/relief.webp",
+      "at": [
+        0.869,
+        0.847
+      ],
+      "width": 0.084,
+      "radius": [
+        0.032,
+        0.0168
+      ],
+      "flip": true
+    },
+    {
+      "id": "jarres-fond-ouest",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/amphorae.webp",
+      "at": [
+        0.275,
+        0.454
+      ],
+      "width": 0.028,
+      "radius": [
+        0.01072,
+        0.00834
+      ]
+    },
+    {
+      "id": "jarre-fond-est",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/urn.webp",
+      "at": [
+        0.787,
+        0.439
+      ],
+      "width": 0.018,
+      "radius": [
+        0.00681,
+        0.00584
+      ]
+    },
+    {
+      "id": "jarres-est",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/amphorae.webp",
+      "at": [
+        0.926,
+        0.573
+      ],
+      "width": 0.03,
+      "radius": [
+        0.01167,
+        0.00778
+      ],
+      "flip": true
+    },
+    {
+      "id": "jarre-ouest",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/urn.webp",
+      "at": [
+        0.176,
+        0.766
+      ],
+      "width": 0.02,
+      "radius": [
+        0.00714,
+        0.00619
+      ]
+    },
+    {
+      "id": "jarre-fouille-est",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/urn.webp",
+      "at": [
+        0.895,
+        0.842
+      ],
+      "width": 0.019,
+      "radius": [
+        0.00682,
+        0.00585
+      ]
+    },
+    {
+      "id": "bureau-ouest",
+      "group": "fouilles",
+      "texture": "res://assets/temple/atrium/desk.webp",
+      "at": [
+        0.203,
+        0.722
+      ],
+      "width": 0.05,
+      "radius": [
+        0.02007,
+        0.00912
+      ]
+    },
+    {
+      "id": "bureau-est",
+      "group": "fouilles",
+      "texture": "res://assets/temple/atrium/desk.webp",
+      "at": [
+        0.804,
+        0.709
+      ],
+      "width": 0.051,
+      "radius": [
+        0.02048,
+        0.00966
+      ],
+      "flip": true
+    },
+    {
+      "id": "instrument-est",
+      "group": "fouilles",
+      "texture": "res://assets/temple/atrium/tripod.webp",
+      "at": [
+        0.775,
+        0.658
+      ],
+      "width": 0.024,
+      "radius": [
+        0.00923,
+        0.00646
+      ]
+    },
+    {
+      "id": "instrument-ouest",
+      "group": "fouilles",
+      "texture": "res://assets/temple/atrium/tripod.webp",
+      "at": [
+        0.267,
+        0.553
+      ],
+      "width": 0.025,
+      "radius": [
+        0.00937,
+        0.00729
+      ],
+      "flip": true
+    },
+    {
+      "id": "caisse-fond-ouest",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.351,
+        0.455
+      ],
+      "width": 0.03,
+      "radius": [
+        0.012,
+        0.009
+      ]
+    },
+    {
+      "id": "caisse-fond-est",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.709,
+        0.457
+      ],
+      "width": 0.029,
+      "radius": [
+        0.01204,
+        0.00875
+      ]
+    },
+    {
+      "id": "caisse-ouest",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.168,
+        0.726
+      ],
+      "width": 0.026,
+      "radius": [
+        0.01051,
+        0.00774
+      ]
+    },
+    {
+      "id": "caisse-est",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.843,
+        0.726
+      ],
+      "width": 0.031,
+      "radius": [
+        0.01305,
+        0.0087
+      ],
+      "flip": true
+    },
+    {
+      "id": "corde-stele",
+      "group": "balisage",
+      "texture": "res://assets/temple/atrium/rope.webp",
+      "at": [
+        0.068,
+        0.546
+      ],
+      "width": 0.043,
+      "radius": [
+        0.01928,
+        0.00593
+      ]
+    },
+    {
+      "id": "corde-fouille",
+      "group": "balisage",
+      "texture": "res://assets/temple/atrium/rope.webp",
+      "at": [
+        0.867,
+        0.807
+      ],
+      "width": 0.048,
+      "radius": [
+        0.02286,
+        0.0064
+      ],
+      "flip": true
+    },
+    {
+      "id": "lierre-ouest",
+      "group": "vegetation",
+      "texture": "res://assets/temple/atrium/ivy.webp",
+      "at": [
+        0.015,
+        0.335
+      ],
+      "width": 0.072,
+      "drift": 0.008
+    },
+    {
+      "id": "lierre-est",
+      "group": "vegetation",
+      "texture": "res://assets/temple/atrium/ivy.webp",
+      "at": [
+        0.978,
+        0.34
+      ],
+      "width": 0.074,
+      "flip": true,
+      "drift": 0.008
+    },
+    {
+      "id": "lampe-ouest",
+      "group": "luminaires",
+      "texture": "res://assets/temple/atrium/lantern.webp",
+      "at": [
+        0.094,
+        0.391
+      ],
+      "width": 0.016
+    },
+    {
+      "id": "lampe-est",
+      "group": "luminaires",
+      "texture": "res://assets/temple/atrium/lantern.webp",
+      "at": [
+        0.904,
+        0.371
+      ],
+      "width": 0.017
+    },
+    {
+      "id": "avant-colonne-g",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/column-broken.webp",
+      "at": [
+        0.334,
+        1.012
+      ],
+      "width": 0.077,
+      "drift": 0.026
+    },
+    {
+      "id": "avant-colonne-d",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/column-broken.webp",
+      "at": [
+        0.657,
+        1.016
+      ],
+      "width": 0.083,
+      "flip": true,
+      "drift": 0.027
+    },
+    {
+      "id": "avant-roche-g",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.104,
+        1.035
+      ],
+      "width": 0.205,
+      "drift": 0.037
+    },
+    {
+      "id": "avant-roche-d",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.888,
+        1.033
+      ],
+      "width": 0.216,
+      "flip": true,
+      "drift": 0.037
+    },
+    {
+      "id": "foyer-cendres",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/ash.webp",
+      "at": [
+        0.35,
+        0.764444
+      ],
+      "width": 0.056667,
+      "radius": [
+        0.028,
+        0.024
+      ],
+      "ground": true,
+      "tint": [
+        0.75,
+        0.72,
+        0.76
+      ]
+    },
+    {
+      "id": "foyer-pierre-1",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.334583,
+        0.731852
+      ],
+      "width": 0.0125,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": false
+    },
+    {
+      "id": "foyer-pierre-2",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.34875,
+        0.726667
+      ],
+      "width": 0.013333,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": true
+    },
+    {
+      "id": "foyer-pierre-3",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.364583,
+        0.72963
+      ],
+      "width": 0.011667,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": false
+    },
+    {
+      "id": "foyer-pierre-4",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.373333,
+        0.747407
+      ],
+      "width": 0.013333,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": true
+    },
+    {
+      "id": "foyer-pierre-5",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.364583,
+        0.764444
+      ],
+      "width": 0.013333,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": false
+    },
+    {
+      "id": "foyer-pierre-6",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.35,
+        0.768889
+      ],
+      "width": 0.014167,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": true
+    },
+    {
+      "id": "foyer-pierre-7",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.336667,
+        0.763704
+      ],
+      "width": 0.011667,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": false
+    },
+    {
+      "id": "foyer-pierre-8",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/pebble.webp",
+      "at": [
+        0.32625,
+        0.746667
+      ],
+      "width": 0.012083,
+      "tint": [
+        0.71,
+        0.69,
+        0.76
+      ],
+      "flip": true
+    },
+    {
+      "id": "foyer-bois-g",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/log.webp",
+      "at": [
+        0.346667,
+        0.751852
+      ],
+      "width": 0.0275,
+      "tint": [
+        0.49,
+        0.43,
+        0.42
+      ]
+    },
+    {
+      "id": "foyer-bois-d",
+      "group": "fouilles",
+      "texture": "res://assets/scene/art/log.webp",
+      "at": [
+        0.353333,
+        0.754815
+      ],
+      "width": 0.027917,
+      "tint": [
+        0.55,
+        0.47,
+        0.44
+      ],
+      "flip": true
+    }
+  ],
+  "priestess": {
+    "stand": {
+      "x": 768,
+      "y": 560
+    },
+    "hit": [
+      0.31,
+      0.08,
+      0.063,
+      0.22
+    ]
+  },
+  "hearth": {
+    "center": {
+      "x": 840,
+      "y": 1008
+    },
+    "stand": {
+      "x": 840,
+      "y": 1104
+    },
+    "marks": [
+      {
+        "x": 840,
+        "y": 1104
+      },
+      {
+        "x": 736,
+        "y": 1008
+      },
+      {
+        "x": 944,
+        "y": 1008
+      },
+      {
+        "x": 840,
+        "y": 928
+      }
+    ],
+    "dialogue": [
+      {
+        "speaker": "mane",
+        "text": "Vous semblez plutôt à l’aise dans cet endroit. Ce n’est pas votre première expédition, je suppose ?"
+      },
+      {
+        "speaker": "porteur",
+        "text": "Non. Si je compte bien, c’est la quinzième."
+      },
+      {
+        "speaker": "mina",
+        "text": "La quinzième ?"
+      },
+      {
+        "speaker": "porteur",
+        "text": "Lors de ma dernière expédition, nous avons découvert un temple dont la construction remontait à environ trois cent cinquante ans avant l’apparition de l’Arbre-Monde. Les pierres étaient assemblées avec du sable pour renforcer les jointures. Malheureusement, il ne restait presque rien à l’intérieur."
+      },
+      {
+        "speaker": "thomas",
+        "text": "Avez-vous relevé la moindre présence magique ? Des traces de sceaux, peut-être ?"
+      },
+      {
+        "speaker": "porteur",
+        "text": "Rien de tout cela. Pas même un dessin sur les murs. J’ai eu l’étrange impression que quelqu’un avait pris soin de vider les lieux avant notre arrivée."
+      },
+      {
+        "speaker": "thomas",
+        "text": "Voilà qui est regrettable. J’aurais aimé pouvoir examiner ces vestiges."
+      },
+      {
+        "speaker": "porteur",
+        "text": "Et vous, Hizumi ? Vous avez l’habitude de fréquenter ce genre d’endroits ?"
+      },
+      {
+        "speaker": "mane",
+        "text": "Pas vraiment. Je connais surtout le temple dans lequel j’officie en tant que prêtresse. C’est assez différent de ces ruines."
+      },
+      {
+        "speaker": "porteur",
+        "text": "Vous m’en parlerez, à l’occasion ?"
+      },
+      {
+        "speaker": "mane",
+        "text": "Peut-être. Une autre fois."
+      },
+      {
+        "speaker": "mina",
+        "text": "Vous priez l’Arbre-Monde ?"
+      },
+      {
+        "speaker": "mane",
+        "text": "Évidemment. Sans l’Arbre-Monde, nous ne connaîtrions ni la magie ni les avancées techniques dont nous bénéficions aujourd’hui."
+      },
+      {
+        "speaker": "narration",
+        "text": "Mina laisse échapper un petit rire."
+      },
+      {
+        "speaker": "mina",
+        "text": "Bien ! Et si nous reprenions la route ?"
+      }
+    ]
+  },
+  "hiddenPickups": [
+    {
+      "id": "temple-crayon-alex",
+      "label": "Crayon",
+      "x": 544,
+      "y": 1008,
+      "texture": "res://assets/temple/atrium/crayon-alex.webp",
+      "width": 28
+    },
+    {
+      "id": "temple-pierre-bleue",
+      "label": "Pierre gravée bleue",
+      "x": 1808,
+      "y": 704,
+      "texture": "res://assets/temple/atrium/pierre-bleue.webp",
+      "width": 26
+    }
+  ]
+}

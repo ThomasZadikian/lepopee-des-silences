@@ -24,7 +24,7 @@ public sealed partial class SideBattleTests
         var shown = TacticalCombatRuntimeDto.FromDomain(fight).Allies.Single(unit => unit.Combatant.Id == porteur.Id.Value);
         var status = shown.Combatant.StatusEffects!.Single(effect => effect.Key == TacticalCombat.CounterGuardResolveEffectKey);
         status.Modifiers.Should().ContainSingle().Which.Value.Should().Be(10);
-        var unboosted = TacticalBasicAttack.Power(porteur);
+        var unboosted = TacticalBasicAttack.DamageAgainst(porteur,target);
         var boosted = ScaleModifierForTest(unboosted, 1.10m);
         var resolver = new CombatSkillEffectResolver();
         var attack = TacticalBasicAttack.For(porteur);

@@ -83,6 +83,23 @@ public sealed class UseTacticalSkillCommandHandler
         if (combat.TurnStateOf(actorId).HasActed)
             throw new ConflictException("This combatant has already acted this turn.");
 
+        if (CharacterArts.IsCombatArtKey(request.SkillKey))
+        {
+            // Arts have their own targeting, cost and per-character allowance.
+            // They are not skills in the fighter's learned talent tree.
+            var art=CombatArtActions.Resolve(run,combat,actor,request.SkillKey,request.TargetCombatantId,request.ChosenRegister);
+            TacticalChargeRules.AwardUsefulAction(actor,art.Targets,art.Event.Impacts);
+            combat.MarkActiveCombatantActed();
+            var followingArt=SideBattleTurn.Apply(combat,_enemyTurns);
+            TacticalCombatEventDto[] artEvents=[art.Event,..followingArt.Events];
+            CombatDamageRecorder.Record(combat,artEvents);
+            var artReward=await SettleAsync(run,combat,cancellationToken);
+            var artLog=new CombatLogEntryDto(_clock.UtcNow.UtcDateTime,"ArtUsed",
+                $"{actor.DisplayName} utilise l’Art « {art.Event.SkillName} ».",
+                actorId,request.SkillKey,art.Targets.Select(t=>t.Id.Value).ToArray());
+            return (artReward,[artLog,..followingArt.LogEntries],artEvents);
+        }
+
         var isBasicAttack = request.SkillKey == TacticalBasicAttack.Key;
         var isBasicGuard = request.SkillKey is TacticalBasicGuard.Key or TacticalBasicGuard.LegacyKey;
         var isNativeAction = isBasicAttack || isBasicGuard;
@@ -159,6 +176,10 @@ public sealed class UseTacticalSkillCommandHandler
         if (combat.NextActionRestrictedToBasicAttack)
             combat.ConsumeBasicAttackRestriction();
         var leapingStrike = targets.Any(candidate => SideBattleTargeting.IsLeapingStrike(combat, actor, skill, candidate));
+        var presentationSkill = skill.Key == MinaCombatKit.StandProud
+            && targets.First().Side == actor.Side
+            ? MinaCombatKit.StandProudHealing(skill)
+            : skill;
         var resolution = _effectResolver.Resolve(combat, actor, skill, targets);
         var logEntries = new List<CombatLogEntryDto>(resolution.LogEntries);
         var events = new List<TacticalCombatEventDto>();
@@ -195,7 +216,7 @@ public sealed class UseTacticalSkillCommandHandler
                 target.Value,
                 impacts, allyRedirects: resolution.AllyRedirects,
                 visual: leapingStrike ? TacticalActionVisual.Leap
-                    : TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor)))
+                    : TacticalActionVisual.ForSkill(presentationSkill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor), actor))
                 with
                 {
                     HeroicCues = TacticalImpactRecorder.HeroicCues(resolution.LogEntries, "HeroicLanding"),

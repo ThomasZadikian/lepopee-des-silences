@@ -14,7 +14,7 @@ public sealed partial class CombatSkillEffectResolver
         var allies = battle.Enemies.Where(unit => !unit.IsDefeated).ToArray();
         foreach (var ally in allies)
         {
-            if (!battle.HealingBlocked) ally.ApplyHeal(TacticalCombat.WatcherPercent(ally.MaxVitality, 5));
+            if (!battle.HealingBlocked) ResolveHeal(battle,actor,skill,[ally],log,TacticalCombat.WatcherPercent(ally.MaxVitality,5),criticalFixedHeal:true,applyThirdCup:false);
             battle.InspireButlerCamp(ally, actor);
         }
         log.Add(CreateLog("StatusApplied", "Révérence : +15 % de dégâts infligés pendant 3 tours.", actor, skill, allies));
@@ -23,7 +23,7 @@ public sealed partial class CombatSkillEffectResolver
     private static void ResolveButlerTea(TacticalCombat battle, Combatant actor, CombatantSkill skill, Combatant target,
         List<CombatLogEntryDto> log)
     {
-        if (!battle.HealingBlocked) target.ApplyHeal(TacticalCombat.WatcherPercent(target.MaxVitality, 25));
+        if (!battle.HealingBlocked) ResolveHeal(battle,actor,skill,[target],log,TacticalCombat.WatcherPercent(target.MaxVitality,25),criticalFixedHeal:true,applyThirdCup:false);
         battle.ApplyButlerTeaBuff(target, actor);
         log.Add(CreateLog("StatusApplied", "Thé fortifiant : +10 % d’attaque pendant 3 tours.", actor, skill, [target]));
     }

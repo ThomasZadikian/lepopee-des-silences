@@ -1,0 +1,345 @@
+using Godot;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Application.Runs;
+using Leds.GameEngine.Domain.Runs;
+using Order = SideBattleSession.Order;
+
+public partial class SideBattle
+{
+    private sealed record Choice(Order Order, Guid[] Targets, IReadOnlyCollection<TacticalTargetPreviewDto>? Previews);
+    private Choice? selection;
+    private Guid keyboardTarget;
+    private bool developerMode;
+    private readonly List<Button> buttons = [];
+    private int page;
+    private string heading = "";
+    private Rect2 dock;
+    private readonly Dictionary<Key,Button> shortcuts=[];
+    private void Pick(Order order, IEnumerable<Guid> targets, IReadOnlyCollection<TacticalTargetPreviewDto>? preview, string title)
+    {
+        if (!targets.Any()) return;
+        keyboardTarget=Guid.Empty;
+        selection = new(order, targets.ToArray(), preview); hint = title; panel = "target"; Controls();
+    }
+    private void Attack()
+    {
+        if (Active?.BasicAttack is not { } attack || attack.UnavailableReason != null) return;
+        Pick(new(TacticalBasicAttack.Key, Active.Combatant.Id), attack.LegalTargetIds, attack.TargetPreviews, "Attaque");
+    }
+    private void Choose(Guid id)
+    {
+        if (selection is not { } s || !s.Targets.Contains(id)) return;
+        var order = s.Order with { Target = id };
+        if(order.Key==CombatArts.TelekinesisSkill)
+        {
+            selection=s with {Order=order};panel="art-direction";Controls();return;
+        }
+        if (s.Previews?.FirstOrDefault(p => p.TargetId == id)?.VitalitySacrifice is > 0 and var cost)
+        {
+            selection = s with { Order = order with { Confirm = true } };
+            hint = $"Sacrifier {cost} PV ?"; panel = "confirm"; Controls(); return;
+        }
+        Submit(order);
+    }
+    private void Browse(string key)
+    {
+        if(key=="meter"&&!developerMode)return;
+        if(key=="arts"&&!(Active is { } actor&&CharacterArts.CanAccess(actor.Combatant.SourceDefinitionKey,view.ArtsIntroduced)))return;
+        selection = null; hint = ""; panel = key; page = 0; Controls();
+    }
+    private Button Btn(string label, Action action, float x, float y, float width, string? reason = null,bool command=false)
+    {
+        var b = new Button
+        {
+            Text = label,
+            Position = new(x, y),
+            Size = new(width, 46),
+            Disabled = reason != null,
+            TooltipText = reason ?? (label.Length * 10 > width ? label : ""),
+            ClipText = true,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+            ZIndex = 50
+        };
+        if(command)b.AddThemeFontOverride("font",serif);
+        int size=command?23:17;
+        var font=b.GetThemeFont("font");
+        while(size>13&&font.GetStringSize(label,fontSize:size).X>width-12)size--;
+        b.AddThemeFontSizeOverride("font_size",size);
+        if(reason==null&&font.GetStringSize(label,fontSize:size).X>width-12)b.TooltipText=label;
+        b.AddThemeColorOverride("font_disabled_color",new("b2a9a5"));
+        b.AddThemeColorOverride("font_hover_color",gold);
+        b.AddThemeColorOverride("font_focus_color",gold);
+        b.AddThemeColorOverride("font_color", ink);
+        foreach (var state in new[] { "normal", "hover", "focus", "pressed", "disabled" })
+        {
+            var on = state is "hover" or "focus" or "pressed";
+            var style=new StyleBoxFlat{BgColor=on?new("744b328a"):command?Colors.Transparent:state=="disabled"?new("141522e6"):new("1c1e30ed"),
+                BorderColor=on?gold:new("ac915e85"),BorderWidthTop=command?0:1,BorderWidthBottom=on?2:command?0:1};
+            if(state=="focus"){style.BorderWidthLeft=2;style.BorderWidthRight=2;}
+            style.SetCornerRadiusAll(3);
+            b.AddThemeStyleboxOverride(state,style);
+        }
+        b.Pressed += () => { if (!busy && !b.IsQueuedForDeletion()) action(); };
+        buttons.Add(b); AddChild(b); return b;
+    }
+    private void Controls()
+    {
+        foreach (var b in buttons) { b.Hide(); b.QueueFree(); }
+        buttons.Clear();shortcuts.Clear();dock=default;
+        if(DreamControls()||DossierControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
+        if (phase=="turn") return;
+        if (phase=="opening") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
+        if (phase is "action" or "enemy-choice") return;
+        if (panel is "journal" or "meter" or "menu")
+        {
+            Btn("Retour", () => Browse(""), 1080, 675, 150);
+            if (panel == "menu" && bound == null)
+            {
+                Btn("Recommencer", () => Reset(preset), 675, 416, 322);
+                Btn("Retour au titre", Finish, 675, 480, 322);
+                if (!IsClearing)
+                {
+                    int i = 0;
+                    foreach (var (key, name) in new[]{("melee","Mêlée"),("ranged","À distance"),("magic","Magie"),
+                        ("area","Zone"),("grand-mannequin","Grand mannequin"),("talent-rafale","Rafale"),
+                        ("talent-bond","Bond"),("talent-interposition","Interposition")})
+                    {
+                        Btn(name, () => Reset(key), 456 + 190 * (i % 4), 562 + 54 * (i / 4), 181);
+                        i++;
+                    }
+                }
+            }
+            else
+            {
+                if (page > 0) Btn("Précédent", () => { page--; Controls(); }, 440, 675, 158);
+                if (Report().Length > (page + 1) * 10) Btn("Suivant", () => { page++; Controls(); }, 610, 675, 136);
+            }
+            return;
+        }
+        if (Ended)
+        {
+            if(developerMode) Btn("Bilan des dégâts", () => Browse("meter"), 618, 566, 205);
+            Btn("Continuer   →", Finish, developerMode?840:724, 566, developerMode?205:224); return;
+        }
+        Btn("Menu  ▾", () => Browse(bound == null ? "menu" : "journal"), 1518, 37, 120);
+        if(developerMode) Btn("Compteur de dégâts", () => Browse("meter"), 1280, 699, 364);
+        Btn($"Journal de combat    {journal.Count} entrées ▴", () => Browse("journal"), 1280, 755, 364);
+        if (Active is not { } a) return;
+        var id = a.Combatant.Id;
+        var options = new List<(string Label, Action Act, string? Reason)>();
+        void Add(string text, Action act, string? reason = null) => options.Add((text, act, reason));
+        string? LessonLock(string key) => TutorialAction is { } required && required != key
+            ? "Disponible après cette étape du tutoriel." : null;
+        void Cast(CombatantSkillRuntimeDto skill, string? register = null)
+        {
+            var order = new Order(skill.Key, id, Register: register);
+            if (skill.TargetingType == "Self") Submit(order with { Target = id });
+            else Pick(order, skill.LegalTargetIds ?? [], skill.TargetPreviews, skill.DisplayName);
+        }
+        heading = a.Combatant.DisplayName;
+        switch (panel)
+        {
+            case "target":
+                heading = hint + "   ·   Choisis une cible";
+                break;
+            case "confirm": heading = hint; Add("Confirmer", () => Submit(selection!.Order)); break;
+            case "register":
+                heading = "Choisis un registre";
+                var spell = a.Combatant.Skills.Single(s => s.Key == hint);
+                foreach (var r in spell.RegisterChoices!) Add(r, () => Cast(spell, r));
+                break;
+            case "move":
+            case "mobile":
+                heading = panel == "move" ? "Déplacement   ·   une action" : "Garde mobile";
+                foreach (var r in panel == "move" ? a.LegalMoveRanks ?? [] : view.CounterGuard!.MobileRanks!)
+                    Add(Rank(r), () => Submit(new(panel == "move" ? "move" : "counter", id, Rank: r)),
+                        panel=="move"&&TutorialAction=="move"&&r!="back"?"Choisis le rang arrière pour cet exercice.":null);
+                break;
+            case "items":
+                if (spatial != null) { heading = "Objets indisponibles ici"; break; }
+                heading = view.UsableBattleItems.Count == 0 ? "Aucun objet utilisable" : "Objets";
+                foreach (var item in view.UsableBattleItems)
+                    Add($"{item.DisplayName} ×{item.Quantity}", () =>
+                    {
+                        var order = new Order("item", id, Item: item.ItemId);
+                        if (item.TargetingType is "Self" or "AllAllies") Submit(order with { Target = item.LegalTargetIds!.First() });
+                        else Pick(order, item.LegalTargetIds ?? [], item.TargetPreviews, item.DisplayName);
+                    }, item.UnavailableReason ??
+                        (item.LegalTargetIds?.Count > 0 ? null : "Aucune cible"));
+                break;
+            case "art-direction":
+                heading="Télékinésie · Choisis une direction";
+                var tele=a.Arts?.FirstOrDefault(art=>art.Key==CombatArts.TelekinesisSkill);
+                if(selection?.Order.Target is { } selected && tele?.Directions?.GetValueOrDefault(selected) is { } choices)
+                {
+                    foreach(var direction in choices)
+                    {
+                        var order=selection.Order with {Register=direction};
+                        Add(direction=="advance"?"Avancer":"Repousser",()=>Submit(order));
+                    }
+                }
+                break;
+            case "arts":
+                foreach(var art in a.Arts??[])
+                    Add($"{art.DisplayName} · {art.ManaCost} PM",()=>
+                    {
+                        var order=new Order(art.Key,id);
+                        if(art.TargetingType=="AllAllies")Submit(order with {Target=id});
+                        else Pick(order,art.LegalTargetIds,art.TargetPreviews,art.DisplayName);
+                    },LessonLock("arts")??art.UnavailableReason);
+                heading=options.Count==0?"Aucun Art utilisable en combat":
+                    a.Arts?.FirstOrDefault()?.UnavailableReason ?? "Arts    ·    Une utilisation par personnage et par combat";
+                break;
+            case "skills":
+                foreach (var s in a.Combatant.Skills.Where(s => !TacticalBasicAttack.IsAnyBasicKey(s.Key)
+                    && s.Key is not ("skill.basic.guard" or "action.basic.guard")
+                    && !CharacterArts.IsCombatArtKey(s.Key)))
+                {
+                    var cd = a.SkillCooldowns.GetValueOrDefault(s.Key);
+                    Add(s.DisplayName + (cd > 0 ? $" · {cd} t." : $" · {s.EffectiveManaCost ?? s.ManaCost} PM"), () =>
+                    {
+                        if (s.RegisterChoices?.Count > 0) { panel = "register"; page = 0; hint = s.Key; Controls(); }
+                        else Cast(s);
+                    }, LessonLock(s.Key) ?? s.UnavailableReason ?? (cd > 0 ? "Recharge" : s.LegalTargetIds?.Count > 0 ? null : "Aucune cible"));
+                }
+                if (spatial == null && view.CounterGuard is { } c && c.PorteurId == id)
+                    Add("Contre-garde", () =>
+                    {
+                        if (c.MobileRanks?.Count > 0) Browse("mobile");
+                        else if (c.DesignationTargets?.Count > 0) Pick(new("counter", id), c.DesignationTargets, null, "Protection");
+                        else Submit(new("counter", id));
+                    }, LessonLock("counter") ?? (c.Available ? null : c.UnavailableReason ?? "Indisponible"));
+                heading = options.Count==0?"Aucun talent actif":"Talents";
+                break;
+            default:
+                Add("Attaque", Attack, a.BasicAttack?.LegalTargetIds.Count > 0 ? LessonLock(TacticalBasicAttack.Key) : "Hors de portée");
+                Add("Talents  ›", () => Browse("skills"), LessonLock(PorteurInnate.Key));
+                if(CharacterArts.IsEligible(a.Combatant.SourceDefinitionKey))
+                    Add("Arts  ›", () => Browse("arts"), !view.ArtsIntroduced?NativeProfile.ArtsLockedReason:LessonLock("arts"));
+                Add("Objets  ›", () => Browse("items"), LessonLock("item"));
+                Add("Se déplacer", () => Browse("move"), LessonLock("move") ?? (a.LegalMoveRanks?.Count > 0 ? null : "Aucun rang"));
+                if (view.CanFlee) Add("Fuir", () => Submit(new("flee", id)), LessonLock("flee"));
+                Add("Attendre", () => Submit(new("pass", id)), LessonLock("pass"));
+                break;
+        }
+        if(panel=="target")
+        {
+            dock=new Rect2(436,745,800,59);
+            Btn("Annuler  Échap",()=>Browse(""),1060,751,162,command:true);return;
+        }
+        bool mainPanel=panel is "" or "inspect";
+        if(!mainPanel)
+        {
+            // Leave room for names and costs on both painted registers.
+            int perPage=panel is "skills" or "arts" or "items"?3:6;
+            if(options.Count>perPage)
+            {
+                int pages=(options.Count+perPage-1)/perPage;
+                page%=pages;
+                options=options.Skip(page*perPage).Take(perPage).ToList();
+                Add($"Suite  {page+1}/{pages}",()=>{page=(page+1)%pages;Controls();});
+            }
+            Add("‹ Actions",()=>Browse(""));
+        }
+        var width=Math.Clamp(820f/Math.Max(options.Count,1),104,260);
+        float totalWidth=width*options.Count+14;
+        dock=new Rect2(836-totalWidth/2,mainPanel?747:722,totalWidth,mainPanel?57:82);
+        for(int i=0;i<options.Count;i++)
+        {
+            var o=options[i];var b=Btn(o.Label,o.Act,dock.Position.X+7+i*width,dock.End.Y-50,width-5,o.Reason,command:true);
+            if(mainPanel)
+            {
+                var key=o.Label switch {"Attaque"=>Key.A,"Talents  ›"=>Key.T,"Arts  ›"=>Key.R,"Objets  ›"=>Key.O,"Se déplacer"=>Key.D,"Attendre"=>Key.P,_=>Key.None};
+                if(key!=Key.None)shortcuts[key]=b;
+            }
+            if(panel=="items"&&o.Reason==null)
+            {
+                var item=view.UsableBattleItems.FirstOrDefault(item=>o.Label.StartsWith(item.DisplayName,StringComparison.Ordinal));
+                b.TooltipText=item?.DefinitionKey==EngravedStones.GreenKey?EngravedStones.GreenEffect:item?.EffectType switch
+                {
+                    nameof(RunItemEffectType.AttackPowerBuff)=>EngravedStones.RedEffect,
+                    nameof(RunItemEffectType.MagicDamageReductionBuff)=>EngravedStones.BlueEffect,
+                    nameof(RunItemEffectType.Blind)=>FolieFinds.FragmentEffect,
+                    nameof(RunItemEffectType.HealAndManaRestoreFlat)=>HotelFinds.AppleEffect,
+                    _=>b.TooltipText
+                };
+            }
+            if(panel=="arts"&&o.Reason==null)
+            {
+                var art=a.Arts?.FirstOrDefault(v=>o.Label.StartsWith(v.DisplayName,StringComparison.Ordinal));
+                if(art!=null)b.TooltipText=art.Description;
+            }
+            if(panel=="skills")
+                foreach(var skill in a.Combatant.Skills.Where(v=>o.Label.StartsWith(v.DisplayName)))
+                {
+                    if(o.Reason==null)b.TooltipText=view.SkillDescriptions?.GetValueOrDefault(skill.Key)??skill.DisplayName;
+                    Color tint=new(skill.EmotionalRegister?.ToLowerInvariant() switch
+                    {"effroi"=>"ff9c9b","deni"=>"f6cf79","melancolie"=>"8ed0ff","rupture"=>"ffad85","memoire"=>"f7d999","folie"=>"ff9cdf",_=>"d4d2e8"});
+                    b.AddThemeColorOverride("font_color",tint);
+                    var style=new StyleBoxFlat{BgColor=new Color(tint,.08f),BorderColor=tint};
+                    style.BorderWidthBottom=2;
+                    b.AddThemeStyleboxOverride("normal",style);
+                }
+        }
+    }
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if(DreamInput(e)||ScriptedInput(e)||panel=="reward"||EnemyAtlasInput(e)||TutorialInput(e))return;
+        if (busy || phase is "action" or "enemy-choice") return;
+        if(e is InputEventMouseMotion)keyboardTarget=Guid.Empty;
+        if (e is InputEventKey { Pressed: true, Echo: false } k)
+        {
+            if (k.Keycode == Key.Escape)
+            {
+                if (duration > 0) Next();
+                else Browse(panel == "" && !Ended ? (bound == null ? "menu" : "journal") : "");
+                return;
+            }
+            if (duration > 0 || Ended) return;
+            if (panel=="target" && selection is { Targets.Length: > 0 } choice)
+            {
+                if (k.Keycode is Key.Left or Key.Right)
+                {
+                    int n=choice.Targets.Length, index=Array.IndexOf(choice.Targets,keyboardTarget);
+                    int step=k.Keycode==Key.Right?1:-1;
+                    keyboardTarget=choice.Targets[index<0 ? (step>0?0:n-1) : (index+n+step)%n];
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+                if (keyboardTarget!=Guid.Empty && k.Keycode is Key.Enter or Key.KpEnter)
+                {
+                    GetViewport().SetInputAsHandled();
+                    Choose(keyboardTarget);
+                    return;
+                }
+            }
+            if (panel == "target" && k.Keycode is >= Key.Key1 and <= Key.Key9)
+            {
+                var i = (int)k.Keycode - (int)Key.Key1;
+                if (i < selection!.Targets.Length) Choose(selection.Targets[i]);
+                return;
+            }
+            if (panel != "") return;
+            if(shortcuts.TryGetValue(k.Keycode,out var button)&&!button.Disabled)button.EmitSignal(Button.SignalName.Pressed);
+        }
+        if (e is InputEventMouseButton { Pressed: true } m && phase == "ready")
+        {
+            if (m.ButtonIndex == MouseButton.Right) { Browse(""); return; }
+            if (m.ButtonIndex != MouseButton.Left || panel is not ("" or "target" or "inspect")) return;
+            // Unhandled mouse events are in viewport coordinates, even with window stretching.
+            var id=UnitAt(GetGlobalTransformWithCanvas().AffineInverse()*m.Position);
+            if (id == Guid.Empty) return;
+            if (selection != null) Choose(id);
+            else if(TutorialAction==ClearingEncounter.InspectAction)OpenTutorialProfile(id);
+            else
+            {
+                var unit=roster.Single(u=>u.Combatant.Id==id);
+                if(unit.Combatant.Side=="Enemy"&&!unit.CanInspect&&!(stage==BattleStage.Training&&unit.Combatant.EnemyTalents!=null))
+                {hint="Une analyse est nécessaire.";Controls();return;}
+                if(panel=="inspect"&&inspecting==id){Browse("");return;}
+                inspecting=id;Browse("inspect");
+            }
+        }
+    }
+}

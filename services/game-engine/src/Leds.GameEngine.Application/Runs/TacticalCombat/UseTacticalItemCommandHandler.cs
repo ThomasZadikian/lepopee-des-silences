@@ -94,7 +94,9 @@ public sealed class UseTacticalItemCommandHandler
         if (!item.CanConsumeInCombat || (item.IsButlerTea && item.IsOnGround))
             throw new ConflictException($"« {item.DisplayName} » cannot be used in combat.");
 
-        var requestedTarget = item.IsButlerTea ? actor.Id.Value : request.TargetCombatantId;
+        var requestedTarget = item.IsButlerTea ? actor.Id.Value
+            : item.IsGroupHeal && request.TargetCombatantId is null ? actor.Id.Value
+            : request.TargetCombatantId;
         var shape = ParseShape(item.TacticalAreaShape);
 
         if (item.EffectType == RunItemEffectType.RevivePercent)
@@ -137,13 +139,14 @@ public sealed class UseTacticalItemCommandHandler
         Domain.Combats.Tactical.TacticalCombat combat, Combatant actor, RunItem item,
         Guid? targetId, TacticalAreaShape shape)
     {
-        var eligible = combat.Allies.Where(ally => !ally.IsDefeated
+        var side = item.BattleTargetingType == "SingleEnemy" ? combat.Enemies : combat.Allies;
+        var eligible = side.Where(ally => !ally.IsDefeated
             && (item.BattleTargetingType != "Self" || ally.Id == actor.Id)).ToList();
         var target = eligible.FirstOrDefault(ally => ally.Id.Value == targetId);
         if (target is null)
             return [];
 
-        return SideBattleTargeting.InRankArea(combat, target, eligible, shape).ToList();
+        return item.IsGroupHeal ? eligible : SideBattleTargeting.InRankArea(combat, target, eligible, shape).ToList();
     }
 
     private async Task<TacticalCombatResponse> UseEquipmentAbilityAsync(
@@ -297,6 +300,13 @@ public sealed class UseTacticalItemCommandHandler
         {
             switch (item.EffectType)
             {
+                case RunItemEffectType.Blind:
+                    CombatBlindness.Apply(combat, actor, target, item.DisplayName);
+                    break;
+                case RunItemEffectType.AttackPowerBuff:
+                case RunItemEffectType.MagicDamageReductionBuff:
+                    EngravedStones.Apply(combat, actor, target, item);
+                    break;
                 case RunItemEffectType.Heal:
                     Heal(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     break;
@@ -336,6 +346,11 @@ public sealed class UseTacticalItemCommandHandler
                     break;
                 case RunItemEffectType.Guard:
                     target.GainGuard(item.EffectAmount);
+                    break;
+                case RunItemEffectType.HealAndManaRestoreFlat:
+                    // A fresh fruit restores exact authored points (capped by the recipient), not a percent of max stats.
+                    Heal(combat,target,item.EffectAmount,0);
+                    target.GainMana(HotelFinds.FlatMana(item));
                     break;
                 case RunItemEffectType.HealAndManaRestorePercent:
                     HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);

@@ -1,4 +1,4 @@
-using Leds.GameEngine.Application.Combats.Actions;
+﻿using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.DevTools;
@@ -58,15 +58,18 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     private readonly ICombatSkillEffectResolver _effectResolver;
     private readonly IClock _clock;
     private readonly IReadOnlyCollection<IBossBehavior> _bossBehaviors;
+    private readonly Func<Domain.Combats.Tactical.TacticalCombat, Combatant, SideBattleRank?>? _scriptedMove;
 
     public TacticalEnemyTurnDriver(
         ICombatSkillEffectResolver effectResolver,
         IClock clock,
-        IEnumerable<IBossBehavior> bossBehaviors)
+        IEnumerable<IBossBehavior> bossBehaviors,
+        Func<Domain.Combats.Tactical.TacticalCombat, Combatant, SideBattleRank?>? scriptedMove = null)
     {
         _effectResolver = effectResolver;
         _clock = clock;
         _bossBehaviors = bossBehaviors.ToArray();
+        _scriptedMove = scriptedMove;
     }
 
     public TacticalEnemyTurnsResult PlayWhileEnemyHasInitiative(
@@ -129,12 +132,28 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             sentinelEffects.ResolveSentinelPendingSeal(combat, actor, events, log);
         if (actor.IsDefeated || combat.Status != CombatStatus.Active || combat.Allies.All(x => x.IsDefeated))
             return log;
+        // A passive pulse is not a cast: it neither spends the active action nor
+        // consumes blindness or mana. Use the same guard/protection and replay boundary.
+        if (actor.SourceDefinitionKey == PrologueEnemySkills.SalamanderKey)
+        {
+            ApplySalamanderAura(combat, actor, events, log);
+            if (combat.Status != CombatStatus.Active) return log;
+        }
         if (combat.TryPassCrackedTrayEscortAction(actor))
         {
             combat.ConsumeBasicAttackRestriction();
             combat.MarkActiveCombatantActed();
             log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime, "EnemyTurnResolved",
                 $"{actor.DisplayName} passe son action à la suite du signalement.", actorId, null, []));
+            return log;
+        }
+        if (_scriptedMove?.Invoke(combat, actor) is { } authoredRank)
+        {
+            var previousRank = combat.RankOf(actor);
+            combat.MoveActiveCombatantToRank(authoredRank);
+            events.Add(TacticalCombatEventDto.Move(actorId, actor.DisplayName, authoredRank, previousRank));
+            log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime, "TacticalMove",
+                $"{actor.DisplayName} change de rang.", actorId, null, []));
             return log;
         }
         var prey = TacticalEnemyAi.ChooseTarget(combat, actorId);
@@ -237,6 +256,34 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         return log;
     }
 
+    private void ApplySalamanderAura(TacticalCombat combat, Combatant actor,
+        List<TacticalCombatEventDto> events, List<CombatLogEntryDto> log)
+    {
+        var victims = combat.Allies.Where(unit => !unit.IsDefeated).ToArray();
+        if (victims.Length == 0) return;
+        var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(victims, includeStateEffects: true, combat: combat);
+        foreach (var target in victims)
+        {
+            target.ApplyDamage(PrologueEnemySkills.BurningAuraDamage);
+            if (target.IsDefeated)
+            {
+                combat.RegisterCombatantDefeated();
+                combat.OnCombatantDefeated(target.Id.Value);
+            }
+        }
+        var impacts = Runs.TacticalCombat.TacticalImpactRecorder.Diff(before, victims, [], combat)
+            .Select(impact => impact with
+            {
+                PeriodicEffect = new(PrologueEnemySkills.BurningAuraName, [actor.Id.Value], PrologueEnemySkills.BurningAura)
+            }).ToArray();
+        events.Add(TacticalCombatEventDto.Skill(actor.Id.Value, actor.DisplayName, PrologueEnemySkills.BurningAura,
+            PrologueEnemySkills.BurningAuraName, actor.Id.Value, impacts, visual: "heat-wave") with { Automatic = true });
+        log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime, "PassiveDamage",
+            $"{actor.DisplayName} · {PrologueEnemySkills.BurningAuraName}.", actor.Id.Value,
+            PrologueEnemySkills.BurningAura, victims.Select(unit => unit.Id.Value).ToArray()));
+        combat.FailIfAllAlliesDefeated();
+    }
+
     private static IReadOnlyDictionary<string, EnemySkillCooldownDto>? ProjectOptionCooldowns(
         TacticalCombat combat, Combatant actor)
     {
@@ -260,6 +307,17 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         out IReadOnlyList<string> options)
     {
         options = [];
+        if (actor.SourceDefinitionKey == PrologueEnemySkills.WatcherKey)
+        {
+            var skill = actor.Skills.FirstOrDefault(s => s.Key == PrologueEnemySkills.Disappear);
+            if (skill != null && CanUseSkillUnderLaws(combat, actor, skill)
+                && BuildPlan(combat, actor, skill, actor) is { } plan)
+            {
+                options = [skill.DisplayName];
+                return plan;
+            }
+            return FallbackBasic(combat, actor, prey, ref options);
+        }
         if (TacticalCombat.IsHallButler(actor))
             return ChooseButlerAction(combat, actor, prey, out options) ?? FallbackBasic(combat, actor, prey, ref options);
         if (TacticalCombat.IsHallPlateau(actor))

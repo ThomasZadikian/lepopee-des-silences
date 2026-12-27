@@ -1,0 +1,43 @@
+// Approved narrative; scene index drives the staging at the central instrument.
+public partial class NoOoluth
+{
+    static readonly (int Scene,string Speaker,string Text)[] LabBriefingLines=[
+        (0,"moteno","Ah, vous voilà ! J’espérais pouvoir vous montrer notre laboratoire dans de meilleures circonstances. Avez-vous bien dormi ?"),
+        (0,"porteur","Assez. Mais nous n’avons aucune nouvelle de notre amie. Il faut que nous retournions dans la forêt."),
+        (0,"moteno","Je comprends. Malheureusement, même après des générations d’observations, nous connaissons très mal certains endroits de cette région."),
+        (0,"thomas","Vous vivez ici depuis des siècles et vous n’en connaissez pas les limites ?"),
+        (0,"moteno","Les limites, peut-être. Mais certainement pas tout ce qui se trouve entre elles. Une rivière que vous traversez aujourd’hui peut devenir infranchissable demain. Des endroits que nous recherchons depuis des années ne sont accessibles que lors de certaines saisons."),
+        (0,"mina","Et si notre amie était justement dans l’un de ces endroits ?"),
+        (0,"moteno","C’est malheureusement une possibilité. Il existe des abris disséminés dans la forêt. Commencez par ceux-là, observez les traces et parlez aux personnes que vous rencontrerez."),
+        (0,"moteno","Prenez cette carte. Elle est vierge. Il vous faudra y consigner vos propres découvertes."),
+        (0,"porteur","Cela ne me changera pas beaucoup de mes précédentes expéditions."),
+        (0,"moteno","Peut-être. Mais je doute que vous ayez déjà exploré un endroit où le chemin du retour peut disparaître sous vos pieds."),
+        (0,"thomas","Vous avez néanmoins trouvé un moyen d’anticiper ces changements. J’aimerais comprendre comment."),
+        (1,"moteno","Regardez ces trois sphères. Chacune représente l’un de nos soleils. Leur influence mutuelle rend leurs trajectoires extrêmement difficiles à prévoir."),
+        (1,"thomas","Une variation infime dans la position de l’un d’entre eux peut modifier considérablement la course des deux autres."),
+        (1,"moteno","Exactement. Nous ne savons pas où ils se trouveront dans un siècle. Ni même dans un mois. Mais nous connaissons suffisamment bien leurs comportements pour estimer les conséquences de leurs mouvements au cours de la prochaine semaine."),
+        (1,"mina","C’est pour ça que vous n’avez que sept cadrans ?"),
+        (1,"moteno","Oui. Il fut un temps où nous n’en avions que deux. Et peut-être qu’un jour nous en aurons huit."),
+        (1,"thomas","Vous avez choisi de renoncer à la précision absolue pour vous concentrer sur ce qui pouvait être observé."),
+        (1,"moteno","Nous avons surtout choisi de ne pas mourir en attendant de comprendre l’univers."),
+        (1,"moteno","Nous distinguons six saisons. L’Accalmie, durant laquelle vous êtes arrivés. Le Gel, la Sécheresse, l’Orage, l’Obscurité et la Transition."),
+        (1,"porteur","L’Obscurité ? Vous voulez parler de la nuit ?"),
+        (1,"moteno","Non. La nuit ordinaire est une chose. L’Obscurité en est une autre. Elle peut durer une journée entière et certaines formes de vie, invisibles le reste du temps, se manifestent alors."),
+        (1,"mina","Comme si la forêt se transformait…"),
+        (1,"moteno","Elle ne fait que s’adapter. Voyez les rivières : le gel peut vous offrir un pont de glace, la sécheresse révéler des galeries enfouies, et l’orage rendre ces mêmes endroits dangereux."),
+        (1,"thomas","Il serait donc facile de croire un lieu entièrement exploré alors qu’on n’en aurait découvert qu’une infime partie."),
+        (1,"moteno","C’est précisément cela."),
+        (2,"thomas","Votre machine permet-elle également de modifier le climat ?"),
+        (2,"moteno","Localement, dans des proportions assez modestes. Nous pouvons atténuer certaines intempéries et protéger nos installations. Mais face aux trois soleils, nous sommes bien peu de chose."),
+        (2,"porteur","Alors comment savoir quand il faut quitter la forêt ?"),
+        (2,"moteno","Gardez ceci avec vous. Chaque saison correspond à une journée de vingt-quatre heures. Vous pourrez suivre le passage du temps et consulter nos prévisions pour la semaine à venir."),
+        (2,"mina","Et si nous devons attendre une autre saison pour continuer ?"),
+        (2,"moteno","Revenez en ville et reposez-vous à l’hôtel. Vous pourrez repartir à l’aube, lorsque la saison suivante aura commencé. Ne restez pas inutilement exposés dans la forêt."),
+        (2,"porteur","J’aimerais ne pas avoir à attendre. Chaque journée qui passe nous éloigne peut-être d’Hizumi."),
+        (2,"thomas","Ou nous en rapproche. Nous ne la retrouverons pas en nous précipitant vers des endroits dont nous ignorons tout."),
+        (2,"moteno","Votre ami a raison. La forêt n'est pas votre adversaire. Mais elle n'a aucune raison de vous épargner."),
+        (2,"moteno","Prenez cet équipement. Il est conçu pour les conditions de No’Ooluth."),
+        (2,"mina","Merci, monsieur Moteno. Promis, nous prendrons soin de vos affaires."),
+        (2,"moteno","Prenez surtout soin les uns des autres.")
+    ];
+}

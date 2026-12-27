@@ -1,0 +1,205 @@
+sector,climate,source,cuts,props,obstacles,water,upper,ramps,authored_layers,solid_props
+crags-2,calm,authored,5,5,3,0,0,0,"6,9,10,13",0
+crags-2,frost,calm fallback,5,5,3,0,0,0,"6,9,10,13",0
+crags-2,dry,calm fallback,5,5,3,0,0,0,"6,9,10,13",0
+crags-2,storm,authored,5,4,3,1,0,0,"6,9,10,13",0
+crags-2,dark,calm fallback,5,5,3,0,0,0,"6,9,10,13",0
+crags-2,transition,calm fallback,5,5,3,0,0,0,"6,9,10,13",0
+crags-3,calm,authored,6,5,8,0,0,0,"6,9,10,13",0
+crags-3,frost,calm fallback,6,5,8,0,0,0,"6,9,10,13",0
+crags-3,dry,calm fallback,6,5,8,0,0,0,"6,9,10,13",0
+crags-3,storm,calm fallback,6,5,8,0,0,0,"6,9,10,13",0
+crags-3,dark,authored,6,5,8,0,0,0,"6,9,10,13",0
+crags-3,transition,authored,6,5,8,0,0,0,"6,9,10,13",0
+t5,calm,base,7,8,0,0,0,0,"5,6,7,9,10,13",1
+t5,frost,base,7,8,0,0,0,0,"5,6,7,9,10,13",1
+t5,dry,base,7,8,0,0,0,0,"5,6,7,9,10,13",1
+t5,storm,base,7,8,0,0,0,0,"5,6,7,9,10,13",1
+t5,dark,base,7,8,0,0,0,0,"5,6,7,9,10,13",1
+t5,transition,base,7,8,0,0,0,0,"5,6,7,9,10,13",1
+red,calm,authored,9,6,4,0,0,0,"1,5,6,7,9,10,13",0
+red,frost,authored,9,6,4,0,0,0,"1,5,6,7,9,10,13",0
+red,dry,calm fallback,9,6,4,0,0,0,"1,5,6,7,9,10,13",0
+red,storm,calm fallback,9,6,4,0,0,0,"1,5,6,7,9,10,13",0
+red,dark,calm fallback,9,6,4,0,0,0,"1,5,6,7,9,10,13",0
+red,transition,calm fallback,9,6,4,0,0,0,"1,5,6,7,9,10,13",0
+marsh-3,calm,authored,4,7,4,1,0,0,"5,9,10",0
+marsh-3,frost,calm fallback,4,7,4,1,0,0,"5,9,10",0
+marsh-3,dry,calm fallback,4,7,4,1,0,0,"5,9,10",0
+marsh-3,storm,calm fallback,4,7,4,1,0,0,"5,9,10",0
+marsh-3,dark,authored,4,5,3,1,0,0,"5,9,10",0
+marsh-3,transition,authored,4,7,4,1,0,0,"5,9,10",0
+t3,calm,authored,3,8,0,2,0,0,"5,7,9",0
+t3,frost,calm fallback,3,8,0,2,0,0,"5,7,9",0
+t3,dry,authored,3,8,0,2,0,0,"5,7,9",0
+t3,storm,calm fallback,3,8,0,2,0,0,"5,7,9",0
+t3,dark,calm fallback,3,8,0,2,0,0,"5,7,9",0
+t3,transition,calm fallback,3,8,0,2,0,0,"5,7,9",0
+crags,calm,authored,7,5,4,1,0,0,"6,9,10,13",0
+crags,frost,authored,7,4,4,0,0,0,"6,9,10,13",0
+crags,dry,authored,7,5,5,0,0,0,"6,9,10,13",0
+crags,storm,calm fallback,7,5,4,1,0,0,"6,9,10,13",0
+crags,dark,calm fallback,7,5,4,1,0,0,"6,9,10,13",0
+crags,transition,calm fallback,7,5,4,1,0,0,"6,9,10,13",0
+red-2,calm,authored,7,6,6,1,0,0,"5,6,7,9,10,13",0
+red-2,frost,calm fallback,7,6,6,1,0,0,"5,6,7,9,10,13",0
+red-2,dry,authored,7,6,6,1,0,0,"5,6,7,9,10,13",0
+red-2,storm,authored,8,6,8,1,0,0,"5,6,7,9,10,13",0
+red-2,dark,calm fallback,7,6,6,1,0,0,"5,6,7,9,10,13",0
+red-2,transition,calm fallback,7,6,6,1,0,0,"5,6,7,9,10,13",0
+marsh-2,calm,authored,4,7,6,3,0,0,"5,9,10",0
+marsh-2,frost,authored,4,2,7,2,0,0,"5,9,10",0
+marsh-2,dry,calm fallback,4,7,6,3,0,0,"5,9,10",0
+marsh-2,storm,authored,4,3,6,2,0,0,"5,9,10",0
+marsh-2,dark,calm fallback,4,7,6,3,0,0,"5,9,10",0
+marsh-2,transition,calm fallback,4,7,6,3,0,0,"5,9,10",0
+red-3,calm,authored,8,6,5,0,0,0,"5,6,9,10,13",0
+red-3,frost,calm fallback,8,6,5,0,0,0,"5,6,9,10,13",0
+red-3,dry,calm fallback,8,6,5,0,0,0,"5,6,9,10,13",0
+red-3,storm,calm fallback,8,6,5,0,0,0,"5,6,9,10,13",0
+red-3,dark,authored,8,6,5,0,0,0,"5,6,9,10,13",0
+red-3,transition,calm fallback,8,6,5,0,0,0,"5,6,9,10,13",0
+red-4,calm,authored,7,6,4,1,0,0,"1,5,6,7,9,10,13",0
+red-4,frost,calm fallback,7,6,4,1,0,0,"1,5,6,7,9,10,13",0
+red-4,dry,calm fallback,7,6,4,1,0,0,"1,5,6,7,9,10,13",0
+red-4,storm,calm fallback,7,6,4,1,0,0,"1,5,6,7,9,10,13",0
+red-4,dark,calm fallback,7,6,4,1,0,0,"1,5,6,7,9,10,13",0
+red-4,transition,authored,7,6,4,1,0,0,"1,5,6,7,9,10,13",0
+marsh,calm,authored,3,7,3,1,0,0,"5,9,10",0
+marsh,frost,calm fallback,3,7,3,1,0,0,"5,9,10",0
+marsh,dry,authored,3,5,5,0,0,0,"5,9,10",0
+marsh,storm,calm fallback,3,7,3,1,0,0,"5,9,10",0
+marsh,dark,calm fallback,3,7,3,1,0,0,"5,9,10",0
+marsh,transition,calm fallback,3,7,3,1,0,0,"5,9,10",0
+t4,calm,authored,2,7,0,2,0,0,"5,9",0
+t4,frost,calm fallback,2,7,0,2,0,0,"5,9",0
+t4,dry,calm fallback,2,7,0,2,0,0,"5,9",0
+t4,storm,calm fallback,2,7,0,2,0,0,"5,9",0
+t4,dark,calm fallback,2,7,0,2,0,0,"5,9",0
+t4,transition,authored,2,7,0,2,0,0,"5,9",0
+massif,calm,authored,8,7,9,1,0,0,"1,5,6,7,9,10,13",0
+massif,frost,authored,8,7,10,0,0,0,"1,5,6,7,9,10,13",0
+massif,dry,authored,8,7,9,1,0,0,"1,5,6,7,9,10,13",0
+massif,storm,calm fallback,8,7,9,1,0,0,"1,5,6,7,9,10,13",0
+massif,dark,calm fallback,8,7,9,1,0,0,"1,5,6,7,9,10,13",0
+massif,transition,calm fallback,8,7,9,1,0,0,"1,5,6,7,9,10,13",0
+massif-2,calm,authored,7,7,12,2,0,0,"1,5,6,7,9,10,13",0
+massif-2,frost,calm fallback,7,7,12,2,0,0,"1,5,6,7,9,10,13",0
+massif-2,dry,calm fallback,7,7,12,2,0,0,"1,5,6,7,9,10,13",0
+massif-2,storm,authored,7,7,12,1,0,0,"1,5,6,7,9,10,13",0
+massif-2,dark,calm fallback,7,7,12,2,0,0,"1,5,6,7,9,10,13",0
+massif-2,transition,authored,7,7,12,2,0,0,"1,5,6,7,9,10,13",0
+massif-3,calm,authored,9,7,13,0,0,0,"1,5,6,7,9,10,13",0
+massif-3,frost,calm fallback,9,7,13,0,0,0,"1,5,6,7,9,10,13",0
+massif-3,dry,calm fallback,9,7,13,0,0,0,"1,5,6,7,9,10,13",0
+massif-3,storm,authored,9,6,13,0,0,0,"1,5,6,7,9,10,13",0
+massif-3,dark,authored,9,7,13,0,0,0,"1,5,6,7,9,10,13",0
+massif-3,transition,calm fallback,9,7,13,0,0,0,"1,5,6,7,9,10,13",0
+t7,calm,base,5,7,0,1,0,0,"1,5,6,7,9,10,12,13",0
+t7,frost,base,5,7,0,1,0,0,"1,5,6,7,9,10,12,13",0
+t7,dry,base,5,7,0,1,0,0,"1,5,6,7,9,10,12,13",0
+t7,storm,base,5,7,0,1,0,0,"1,5,6,7,9,10,12,13",0
+t7,dark,base,5,7,0,1,0,0,"1,5,6,7,9,10,12,13",0
+t7,transition,base,5,7,0,1,0,0,"1,5,6,7,9,10,12,13",0
+t6,calm,base,5,7,0,0,0,0,"1,5,6,7,9,10,12,13",0
+t6,frost,base,5,7,0,0,0,0,"1,5,6,7,9,10,12,13",0
+t6,dry,base,5,7,0,0,0,0,"1,5,6,7,9,10,12,13",0
+t6,storm,base,5,7,0,0,0,0,"1,5,6,7,9,10,12,13",0
+t6,dark,base,5,7,0,0,0,0,"1,5,6,7,9,10,12,13",0
+t6,transition,base,5,7,0,0,0,0,"1,5,6,7,9,10,12,13",0
+t1,calm,base,8,8,0,5,0,0,"1,5,6,7,9,10,12,13",0
+t1,frost,base,8,8,0,5,0,0,"1,5,6,7,9,10,12,13",0
+t1,dry,base,8,8,0,5,0,0,"1,5,6,7,9,10,12,13",0
+t1,storm,base,8,8,0,5,0,0,"1,5,6,7,9,10,12,13",0
+t1,dark,base,8,8,0,5,0,0,"1,5,6,7,9,10,12,13",0
+t1,transition,base,8,8,0,5,0,0,"1,5,6,7,9,10,12,13",0
+basin,calm,authored,0,34,3,1,0,0,"1,5,6,7,9,10,12,13",0
+basin,frost,authored,0,34,3,0,0,0,"1,5,6,7,9,10,12,13",0
+basin,dry,authored,0,34,6,0,0,0,"1,5,6,7,9,10,12,13",0
+basin,storm,authored,0,34,0,1,0,0,"1,5,6,7,9,10,12,13",0
+basin,dark,authored,0,34,3,1,0,0,"1,5,6,7,9,10,12,13",0
+basin,transition,authored,0,34,4,1,0,0,"1,5,6,7,9,10,12,13",0
+t9,calm,authored,8,7,0,0,0,0,"1,5,6,7,9,10,13",0
+t9,frost,calm fallback,8,7,0,0,0,0,"1,5,6,7,9,10,13",0
+t9,dry,calm fallback,8,7,0,0,0,0,"1,5,6,7,9,10,13",0
+t9,storm,calm fallback,8,7,0,0,0,0,"1,5,6,7,9,10,13",0
+t9,dark,authored,9,6,0,0,0,0,"1,5,7,9,10,13",0
+t9,transition,calm fallback,8,7,0,0,0,0,"1,5,6,7,9,10,13",0
+roots,calm,authored,8,9,5,2,0,0,"1,5,6,7,9,10,12,13",0
+roots,frost,authored,8,5,5,0,0,0,"1,5,6,7,9,10,13",0
+roots,dry,authored,8,5,6,1,0,0,"1,5,6,7,9,10,13",0
+roots,storm,calm fallback,8,9,5,2,0,0,"1,5,6,7,9,10,12,13",0
+roots,dark,calm fallback,8,9,5,2,0,0,"1,5,6,7,9,10,12,13",0
+roots,transition,calm fallback,8,9,5,2,0,0,"1,5,6,7,9,10,12,13",0
+canopy-3,calm,authored,10,7,6,1,0,0,"1,5,6,7,9,10,12,13",0
+canopy-3,frost,calm fallback,10,7,6,1,0,0,"1,5,6,7,9,10,12,13",0
+canopy-3,dry,authored,10,1,7,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy-3,storm,calm fallback,10,7,6,1,0,0,"1,5,6,7,9,10,12,13",0
+canopy-3,dark,calm fallback,10,7,6,1,0,0,"1,5,6,7,9,10,12,13",0
+canopy-3,transition,calm fallback,10,7,6,1,0,0,"1,5,6,7,9,10,12,13",0
+canopy-4,calm,authored,10,7,12,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy-4,frost,calm fallback,10,7,12,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy-4,dry,calm fallback,10,7,12,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy-4,storm,authored,10,6,8,1,0,0,"1,5,6,7,9,10,12,13",0
+canopy-4,dark,calm fallback,10,7,12,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy-4,transition,calm fallback,10,7,12,0,0,0,"1,5,6,7,9,10,12,13",0
+t2,calm,base,7,7,0,0,0,0,"5,6,9,10",0
+t2,frost,base,7,7,0,0,0,0,"5,6,9,10",0
+t2,dry,base,7,7,0,0,0,0,"5,6,9,10",0
+t2,storm,base,7,7,0,0,0,0,"5,6,9,10",0
+t2,dark,base,7,7,0,0,0,0,"5,6,9,10",0
+t2,transition,base,7,7,0,0,0,0,"5,6,9,10",0
+city,calm,base,8,8,0,0,1,1,"1,5,9,10,13",0
+city,frost,base,8,8,0,0,1,1,"1,5,9,10,13",0
+city,dry,base,8,8,0,0,1,1,"1,5,9,10,13",0
+city,storm,base,8,8,0,0,1,1,"1,5,9,10,13",0
+city,dark,base,8,8,0,0,1,1,"1,5,9,10,13",0
+city,transition,base,8,8,0,0,1,1,"1,5,9,10,13",0
+t8,calm,authored,8,5,0,0,0,0,"1,5,7,9,10,12,13",0
+t8,frost,calm fallback,8,5,0,0,0,0,"1,5,7,9,10,12,13",0
+t8,dry,calm fallback,8,5,0,0,0,0,"1,5,7,9,10,12,13",0
+t8,storm,calm fallback,8,5,0,0,0,0,"1,5,7,9,10,12,13",0
+t8,dark,calm fallback,8,5,0,0,0,0,"1,5,7,9,10,12,13",0
+t8,transition,calm fallback,8,5,0,0,0,0,"1,5,7,9,10,12,13",0
+roots-3,calm,authored,7,7,4,1,1,1,"1,5,6,7,9,10,12,13",0
+roots-3,frost,calm fallback,7,7,4,1,1,1,"1,5,6,7,9,10,12,13",0
+roots-3,dry,calm fallback,7,7,4,1,1,1,"1,5,6,7,9,10,12,13",0
+roots-3,storm,calm fallback,7,7,4,1,1,1,"1,5,6,7,9,10,12,13",0
+roots-3,dark,authored,7,6,4,1,1,1,"1,5,6,7,9,10,12,13",0
+roots-3,transition,authored,7,7,5,1,1,1,"1,5,6,7,9,10,12,13",0
+roots-2,calm,authored,8,8,5,1,1,2,"1,5,6,9,10,12,13",0
+roots-2,frost,calm fallback,8,8,5,1,1,2,"1,5,6,9,10,12,13",0
+roots-2,dry,calm fallback,8,8,5,1,1,2,"1,5,6,9,10,12,13",0
+roots-2,storm,authored,6,4,3,1,1,2,"1,9,10,12,13",0
+roots-2,dark,authored,8,7,6,1,1,2,"1,5,9,10,12,13",0
+roots-2,transition,calm fallback,8,8,5,1,1,2,"1,5,6,9,10,12,13",0
+canopy-2,calm,authored,11,7,10,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy-2,frost,calm fallback,11,7,10,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy-2,dry,calm fallback,11,7,10,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy-2,storm,calm fallback,11,7,10,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy-2,dark,authored,11,6,10,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy-2,transition,authored,11,6,9,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy,calm,authored,10,7,4,1,0,0,"1,5,6,7,9,10,12,13",0
+canopy,frost,authored,10,1,8,0,0,0,"1,5,6,7,9,10,12,13",0
+canopy,dry,calm fallback,10,7,4,1,0,0,"1,5,6,7,9,10,12,13",0
+canopy,storm,calm fallback,10,7,4,1,0,0,"1,5,6,7,9,10,12,13",0
+canopy,dark,calm fallback,10,7,4,1,0,0,"1,5,6,7,9,10,12,13",0
+canopy,transition,calm fallback,10,7,4,1,0,0,"1,5,6,7,9,10,12,13",0
+city-annex,calm,base,9,8,3,1,1,1,"1,6,7,9,10,13",0
+city-annex,frost,base,9,8,3,1,1,1,"1,6,7,9,10,13",0
+city-annex,dry,base,9,8,3,1,1,1,"1,6,7,9,10,13",0
+city-annex,storm,base,9,8,3,1,1,1,"1,6,7,9,10,13",0
+city-annex,dark,base,9,8,3,1,1,1,"1,6,7,9,10,13",0
+city-annex,transition,base,9,8,3,1,1,1,"1,6,7,9,10,13",0
+ammonites,calm,authored,8,6,0,1,1,1,"6,7,9,10,13",0
+ammonites,frost,authored,8,6,0,0,1,1,"6,7,9,10,13",0
+ammonites,dry,authored,8,6,5,0,1,1,"6,7,9,10,13",0
+ammonites,storm,authored,8,3,0,2,1,1,"6,7,9,10,13",0
+ammonites,dark,authored,8,6,0,1,1,1,"6,7,9,10,13",0
+ammonites,transition,authored,8,6,5,1,1,1,"6,7,9,10,13",0
+living-vault,calm,authored,10,8,5,1,1,2,"1,5,6,7,9,10,12,13",0
+living-vault,frost,authored,10,8,6,0,1,2,"1,5,6,7,9,10,12,13",0
+living-vault,dry,authored,10,8,6,0,1,2,"1,5,6,7,9,10,12,13",0
+living-vault,storm,authored,9,3,5,1,1,2,"1,7,9,10,12,13",0
+living-vault,dark,authored,10,8,5,1,1,2,"1,5,6,7,9,10,12,13",0
+living-vault,transition,authored,10,8,6,1,1,2,"1,5,6,7,9,10,12,13",0

@@ -488,7 +488,8 @@ public sealed class Combatant
         CombatTalentProgression talents = default,
         EnemyTalentLoadout? talentLoadout = null,
         int roomStatBonusPercent = 0,
-        int startingEvasion = 0)
+        int startingEvasion = 0,
+        bool authoredFinalStats = false)
     {
         var id = CombatantId.New();
         var snapshot = CombatantBaseStatSnapshot.Create(
@@ -538,6 +539,9 @@ public sealed class Combatant
         // Talent and rarity share one additive block. The room scales that block.
         // Keep the product exact until each stat (including evasion) is rounded.
         var factor = (1m + progressionPercent / 100m) * (1m + roomStatBonusPercent / 100m);
+        // Scripted encounters may specify final displayed stats, including their rarity and talent level.
+        // Catalog-generated enemies continue to use progression and rarity multipliers.
+        if (authoredFinalStats) factor = 1m;
         enemy.ApplyStartingStatFactor(factor);
         if (startingEvasion > 0)
             enemy.ApplyStatusEffect(CombatStatusEffect.Create(EquipmentEvasionKey, "Esquive", StatusEffectKind.StatModifier,
@@ -664,7 +668,26 @@ public sealed class Combatant
         Guard = RuntimeState.CurrentGuard;
     }
 
-    public void ApplyDamage(int amount)
+    public const string PriestessBlessingKey="status.priestess.blessing";
+    public bool HasPriestessBlessing => _statusEffects.Any(e=>e.Key==PriestessBlessingKey);
+
+    /// <summary>One non-stacking charge of a scenario reward, independent of the Art and talent trees.</summary>
+    public bool GrantPriestessBlessing()
+    {
+        if(IsDefeated||Side!=CombatantSide.Player||HasPriestessBlessing)return false;
+        ApplyStatusEffect(CombatStatusEffect.Create(PriestessBlessingKey,"Bénédiction de la prêtresse",
+            StatusEffectKind.StatModifier,0,1,magnitude:50,isPermanent:true));
+        return true;
+    }
+
+    /// <summary>Damage after the one-hit protection but before guard. A preview never consumes the charge.</summary>
+    public int PreviewPriestessDamage(int amount)=>HasPriestessBlessing&&amount>0?amount/2+amount%2:amount;
+
+    // Final protection boundary; callers may predict it without spending any status.
+    public int PreviewIncomingProtectionDamage(int amount)=>
+        PreviewPriestessDamage(Tactical.CombatArts.ReduceIncomingDamage(this,amount));
+
+    public void ApplyDamage(int amount,int? maximumAfterProtection=null)
     {
         if (amount <= 0)
             throw new DomainException("Damage amount must be greater than zero.");
@@ -675,6 +698,11 @@ public sealed class Combatant
         if (Tactical.TacticalCombat.IsHallHimlit(this))
             amount = Math.Min(amount, (int)Math.Min(int.MaxValue, (long)Guard + CurrentVitality - 1));
         if (amount == 0) return;
+        var blessed=HasPriestessBlessing;
+        amount=PreviewIncomingProtectionDamage(amount);
+        if(maximumAfterProtection.HasValue)amount=Math.Min(amount,Math.Max(0,maximumAfterProtection.Value));
+        if(amount<=0)return;
+        if(blessed)RemoveStatusEffect(PriestessBlessingKey);
         RuntimeState.ApplyDamage(amount);
 
         Guard = RuntimeState.CurrentGuard;
@@ -871,7 +899,7 @@ public sealed class Combatant
     {
         ArgumentNullException.ThrowIfNull(predicate);
 
-        var effect = _statusEffects.FirstOrDefault(effect => effect.Key != EquipmentEvasionKey && predicate(effect));
+        var effect = _statusEffects.FirstOrDefault(effect => effect.Key != EquipmentEvasionKey && effect.Key!=PriestessBlessingKey && predicate(effect));
         if (effect is null)
             return false;
 
@@ -957,7 +985,7 @@ public sealed class Combatant
     public int PeekStatusPerTickAmount(CombatStatusEffect effect)
     {
         var amount = Math.Max(0, effect.PeekPerTickAmount(MaxVitality));
-        return effect.Kind == StatusEffectKind.DamageOverTime ? ApplyPeriodicDamageReduction(amount, effect) : amount;
+        return effect.Kind == StatusEffectKind.DamageOverTime ? Tactical.CombatArts.ReduceIncomingDamage(this,ApplyPeriodicDamageReduction(amount, effect)) : amount;
     }
 
     private int ApplyPeriodicDamageReduction(
@@ -979,7 +1007,8 @@ public sealed class Combatant
     /// DoT/HoT and removes expired effects. Returns what happened (for combat logs).
     /// </summary>
     public IReadOnlyCollection<StatusTickEvent> TickStatusEffects(int currentTick, decimal incomingDamageMultiplier = 1m,
-        Func<CombatStatusEffect, int, int>? moveDamage = null, Func<CombatStatusEffect, decimal>? outgoingDamageMultiplier = null)
+        Func<CombatStatusEffect, int, int>? moveDamage = null, Func<CombatStatusEffect, decimal>? outgoingDamageMultiplier = null,
+        Func<CombatStatusEffect,int,int,(int Amount,bool Critical)>? periodicCritical = null)
     {
         if (_statusEffects.Count == 0)
             return Array.Empty<StatusTickEvent>();
@@ -990,7 +1019,15 @@ public sealed class Combatant
         {
             if (!IsDefeated && effect.IsPeriodic)
             {
-                var amount = effect.ConsumeDueTicks(currentTick, MaxVitality);
+                bool critical=false;
+                var amount = effect.ConsumeDueTicks(currentTick, MaxVitality,
+                    periodicCritical is null||effect.Kind is not (StatusEffectKind.DamageOverTime or StatusEffectKind.HealOverTime)
+                        ? null : (scheduled,baseAmount)=>
+                        {
+                            var rolled=periodicCritical(effect,scheduled,baseAmount);
+                            critical|=rolled.Critical;
+                            return rolled.Amount;
+                        });
                 if (amount > 0)
                 {
                     if (effect.Kind == StatusEffectKind.DamageOverTime)
@@ -999,11 +1036,12 @@ public sealed class Combatant
                         if (moveDamage is not null && reduced > 0) reduced = moveDamage(effect, reduced);
                         var before = CurrentVitality;
                         var guardBefore = Guard;
+                        var afterProtection=PreviewIncomingProtectionDamage(reduced);
                         if (reduced > 0)
                             ApplyDamage(reduced);
                         events.Add(new StatusTickEvent(
-                            effect.Key, effect.DisplayName, effect.Kind, reduced, false,
-                            effect.StackSourceIds, before - CurrentVitality, IsDefeated, guardBefore - Guard));
+                            effect.Key, effect.DisplayName, effect.Kind, afterProtection, false,
+                            effect.StackSourceIds, before - CurrentVitality, IsDefeated, guardBefore - Guard, Critical:critical));
                     }
                     else if (effect.Kind == StatusEffectKind.HealOverTime && CurrentVitality < MaxVitality)
                     {
@@ -1011,7 +1049,7 @@ public sealed class Combatant
                         ApplyHeal(amount);
                         events.Add(new StatusTickEvent(
                             effect.Key, effect.DisplayName, effect.Kind, amount, false,
-                            effect.StackSourceIds, CurrentVitality - before));
+                            effect.StackSourceIds, CurrentVitality - before, Critical:critical));
                     }
                     else if (effect.Kind == StatusEffectKind.GuardOverTime)
                     {

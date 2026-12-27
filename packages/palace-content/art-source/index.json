@@ -1871,6 +1871,10 @@
     "path": "apps/game-desktop/assets/title/palace-arrival.webp",
     "storage": "existing"
   },
+  "palace-title/palace-veilles.webp": {
+    "path": "apps/game-desktop/assets/title/palace-veilles.webp",
+    "storage": "existing"
+  },
   "palier/archives.webp": {
     "path": "packages/palace-content/art-source/palier/archives.webp",
     "storage": "source"

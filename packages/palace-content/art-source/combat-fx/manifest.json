@@ -5891,6 +5891,8 @@
           "layers": []
         }
       ]
-    }
+    },
+    {"id": 101, "name": "Perce-nuit", "skillKey": "skill.porteur.perce-nuit", "notes": "Gerbe de flamme depuis le lanceur ; impact confirmé et récupération uniquement sur soin réel.", "variants": [{"variant": "flight", "layers": ["fire"]}, {"variant": "impact", "layers": ["ember"]}, {"variant": "recovery", "layers": ["mint"]}]},
+    {"id": 102, "name": "Herbe médicinale", "skillKey": "item.intro.medical-herb", "notes": "Soin réel du destinataire après consommation.", "variants": [{"variant": "heal", "layers": ["mint"]}]}
   ]
 }

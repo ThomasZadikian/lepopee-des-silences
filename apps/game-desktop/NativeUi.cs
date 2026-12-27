@@ -13,7 +13,8 @@ internal static class NativeUi
             ContentMarginLeft = 18, ContentMarginRight = 18,
             ContentMarginTop = 10, ContentMarginBottom = 10,
         };
-        box.SetBorderWidthAll(1);
+        box.BorderWidthBottom=2; box.BorderWidthTop=1;
+        box.Skew=new Vector2(.075f,0);
         return box;
     }
 
@@ -39,18 +40,86 @@ internal static class NativeUi
 
     internal static void DrawPanel(CanvasItem canvas, Rect2 box, float opacity = .89f)
     {
-        canvas.DrawRect(box, new(Ink,opacity));
-        canvas.DrawRect(box,new Color(Gold,.55f),false);
+        Veilles.Panel(canvas,box,new Color(new Color("171527"),Mathf.Min(1,opacity+.06f)),new Color(Gold,.84f));
     }
 
     internal static void DrawBubble(CanvasItem canvas, Vector2 topLeft, float width, string text)
     {
         DrawPanel(canvas,new Rect2(topLeft,new Vector2(width,42)));
-        canvas.DrawString(ThemeDB.FallbackFont,topLeft+new Vector2(11,28),text,
-            HorizontalAlignment.Left,width-22,17,Text);
+        canvas.DrawString(ThemeDB.FallbackFont,topLeft+new Vector2(0,27),text,
+            HorizontalAlignment.Center,width,17,Text);
     }
 
-    internal const float DialogueWidth = 720;
+    // Every playable exploration map uses the same logical HUD coordinates,
+    // pigment renderer, typography and native interactive controls as the Camp.
+    internal static readonly Rect2 ExplorationTitle=new(22,22,540,76);
+    internal static readonly Rect2 ExplorationObjective=new(1130,843,516,76);
+    internal static readonly Rect2 ExplorationNotification=new(1060,25,586,53);
+    internal static readonly Rect2 NotebookSlot=new(595,22,126,49),
+        ArtsSlot=new(735,22,102,49), MenuSlot=new(851,22,102,49);
+
+    internal static void DrawExplorationTitle(CanvasItem canvas,string location)
+    {
+        DrawPanel(canvas,ExplorationTitle);
+        canvas.DrawString(Veilles.Title,new Vector2(42,54),"Le Tome des Silences",
+            HorizontalAlignment.Left,-1,32,Gold);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,80),location,
+            HorizontalAlignment.Left,-1,21,Text);
+    }
+    internal static void DrawExplorationObjective(CanvasItem canvas,string objective,float? pulse=null)
+    {
+        DrawPanel(canvas,ExplorationObjective);
+        if(pulse.HasValue)DrawExplorationPulse(canvas,ExplorationObjective,pulse.Value);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,873),"OBJECTIF PRINCIPAL",
+            HorizontalAlignment.Left,-1,17,Gold);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,900),objective,
+            HorizontalAlignment.Left,472,23,Text);
+    }
+    internal static void DrawVeilMana(CanvasItem canvas, NativePrologueInventory? inventory=null)
+    {
+        inventory??=NativeProfile.Inventory;
+        var rect=new Rect2(22,110,310,45);
+        DrawPanel(canvas,rect);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,140),
+            $"À travers le voile  ·  {inventory.Mana}/{inventory.MaxMana} PM",
+            HorizontalAlignment.Left,275,19,Gold);
+    }
+
+    internal static void DrawExplorationPulse(CanvasItem canvas,Rect2 rect,float pulse)
+        =>Veilles.Panel(canvas,rect.Grow(3),new Color(Gold,.04f+.12f*pulse),new Color(Gold,.5f+.5f*pulse));
+
+    internal static Button ExplorationButton(string text,Rect2 rect,Action? action=null,int font=22)
+    {
+        var b=new NativeDialogueButton{Text=text,Position=rect.Position,CustomMinimumSize=rect.Size,
+            Size=rect.Size,CaptionFontSize=font};
+        if(action!=null)b.Pressed+=action;
+        return b;
+    }
+    internal static void VerifyExplorationNavigation(Button notebook,Button arts,Button menu)
+    {
+        var buttons=new[]{notebook,arts,menu};
+        var expected=new[]{NotebookSlot,ArtsSlot,MenuSlot};
+        for(int i=0;i<buttons.Length;i++)
+            if(buttons[i] is not NativeDialogueButton||buttons[i].Position!=expected[i].Position||
+                buttons[i].CustomMinimumSize!=expected[i].Size)
+                throw new InvalidOperationException("La navigation peinte commune a régressé.");
+        if(ExplorationTitle.End.X>NotebookSlot.Position.X||NotebookSlot.End.X>ArtsSlot.Position.X||
+            ArtsSlot.End.X>MenuSlot.Position.X||MenuSlot.End.X>ExplorationNotification.Position.X)
+            throw new InvalidOperationException("Les cadres d’exploration se chevauchent.");
+        GD.Print("EXPLORATION_HUD_OK : titre, objectif, Carnet, Arts et Menu communs.");
+    }
+
+    // The Camp's validated painted conversation is the sole dialogue style.
+    internal static readonly Rect2 ConversationFrame=new(355,677,962,153);
+    internal const float DialogueWidth=720, DialogueInset=46, DialoguePortraitInset=105;
+    internal const int DialogueLines=3, DialogueFontSize=20, CharacterRate=47, CinematicCharacterRate=29;
+    internal const float DialogueTitleBaseline=41,DialogueBodyBaseline=72,DialogueLineHeight=22;
+    internal const int DialogueTitleSize=31;
+    internal static Rect2 ConversationChoices(Rect2 frame)=>new(frame.Position+new Vector2(DialogueInset,122),new Vector2(frame.Size.X-2*DialogueInset,25));
+    internal static Vector2 ConversationTextOrigin(Rect2 frame,bool portrait)
+        =>frame.Position+new Vector2(DialogueInset+(portrait?DialoguePortraitInset:0),0);
+    internal static int VisibleCharacters(string text,float seconds,int rate=CharacterRate)
+        =>Math.Clamp((int)(seconds*rate),0,text.Length);
     internal static IEnumerable<string> Paginate(string text)
     {
         var font=ThemeDB.FallbackFont;
@@ -59,7 +128,7 @@ internal static class NativeUi
         foreach(var word in System.Text.RegularExpressions.Regex.Split(text.Trim(),@"\s+").Where(w=>w.Length>0))
         {
             string candidate=line.Length==0?word:line+" "+word;
-            if (line.Length>0 && font.GetStringSize(candidate,HorizontalAlignment.Left,-1,20).X>DialogueWidth)
+            if (line.Length>0 && font.GetStringSize(candidate,HorizontalAlignment.Left,-1,DialogueFontSize).X>DialogueWidth)
             {
                 lines.Add(line);
                 line=word;
@@ -67,28 +136,58 @@ internal static class NativeUi
             else line=candidate;
         }
         if(line.Length!=0)lines.Add(line);
-        return lines.Chunk(3).Select(page=>string.Join("\n",page));
+        return lines.Chunk(DialogueLines).Select(page=>string.Join("\n",page));
     }
 
-    internal static void DrawConversation(CanvasItem canvas, Rect2 box, string speaker,
-        string visibleText, string action, Texture2D? portrait = null)
+    internal static void VerifyConversationContract()
     {
-        float offset=portrait==null?0:105;
+        var text=string.Join(" ",Enumerable.Repeat("Un texte ancien, un indice et un témoignage à conserver.",30));
+        var pages=Paginate(text).ToArray();
+        if(pages.Length<2||string.Join(" ",pages).Replace('\n',' ')!=text||
+            pages.Any(p=>p.Split('\n').Length>DialogueLines)||pages.SelectMany(p=>p.Split('\n')).Any(l=>
+                ThemeDB.FallbackFont.GetStringSize(l,HorizontalAlignment.Left,-1,DialogueFontSize).X>DialogueWidth)||
+            VisibleCharacters("Essai",0)!=0||VisibleCharacters("Essai",100)!=5||
+            ConversationFrame!=new Rect2(355,677,962,153)||ConversationChoices(ConversationFrame).End.Y>ConversationFrame.End.Y)
+            throw new InvalidOperationException("La convention de dialogue commune a régressé.");
+        var frame=ConversationFrame;
+        var choices=ConversationChoices(frame);
+        var title=Veilles.Title;
+        var body=ThemeDB.FallbackFont;
+        var left=ConversationTextOrigin(frame,true);
+        // Keep all three lines, even with a portrait and visible choices.
+        if(ConversationTextOrigin(frame,false).X-frame.Position.X<40||left.X+DialogueWidth>frame.End.X-DialogueInset||
+            DialogueTitleBaseline-title.GetAscent(DialogueTitleSize)<12||
+            DialogueBodyBaseline-body.GetAscent(DialogueFontSize)<DialogueTitleBaseline+title.GetDescent(DialogueTitleSize)||
+            DialogueBodyBaseline+(DialogueLines-1)*DialogueLineHeight+body.GetDescent(DialogueFontSize)>choices.Position.Y-frame.Position.Y||
+            frame.End.Y-choices.End.Y<6||choices.Position.X-frame.Position.X<40)
+            throw new InvalidOperationException($"Marges du cadre invalides : titre {title.GetAscent(DialogueTitleSize)}/{title.GetDescent(DialogueTitleSize)}, texte {body.GetAscent(DialogueFontSize)}/{body.GetDescent(DialogueFontSize)}.");
+        GD.Print("NATIVE_DIALOGUE_LAYOUT_OK : cadre Camp, marges intérieures, trois lignes, pagination, choix et écriture progressive.");
+    }
+
+    internal static void DrawConversation(CanvasItem canvas,string speaker,
+        string visibleText,string action,Texture2D? portrait=null,int sideDock=0)
+    {
+        var box=ConversationFrame;
         if(portrait!=null)
         {
             float scale=Mathf.Min(285f/portrait.GetWidth(),430f/portrait.GetHeight());
             var size=portrait.GetSize()*scale;
-            canvas.DrawTextureRect(portrait,new Rect2(box.Position+new Vector2(-55,13-size.Y),size),false);
+            if(sideDock==0)canvas.DrawTextureRect(portrait,new Rect2(box.Position+new Vector2(-55,13-size.Y),size),false);
+            else{
+                scale=Mathf.Min(245f/portrait.GetWidth(),310f/portrait.GetHeight());size=portrait.GetSize()*scale;
+                var origin=new Vector2(sideDock<0?300-size.X:1372,box.End.Y-size.Y);
+                canvas.DrawTextureRect(portrait,new Rect2(origin,size),false);
+            }
         }
         DrawPanel(canvas,box);
         var font=ThemeDB.FallbackFont;
-        var left=box.Position+new Vector2(22+offset,0);
-        canvas.DrawString(font,left+new Vector2(0,33),speaker,HorizontalAlignment.Left,-1,23,Gold);
+        var left=ConversationTextOrigin(box,portrait!=null&&sideDock==0);
+        canvas.DrawString(Veilles.Title,left+new Vector2(0,DialogueTitleBaseline),speaker,HorizontalAlignment.Left,-1,DialogueTitleSize,Gold);
         int row=0;
-        foreach(var line in visibleText.Split('\n').Take(3))
-            canvas.DrawString(font,left+new Vector2(0,66+row++*24),line,HorizontalAlignment.Left,-1,20,Text);
+        foreach(var line in visibleText.Split('\n').Take(DialogueLines))
+            canvas.DrawString(font,left+new Vector2(0,DialogueBodyBaseline+row++*DialogueLineHeight),line,HorizontalAlignment.Left,-1,DialogueFontSize,Text);
         var actionWidth=font.GetStringSize(action,HorizontalAlignment.Left,-1,16).X;
-        canvas.DrawString(font,box.Position+new Vector2(box.Size.X-22-actionWidth,box.Size.Y-12),action,
+        canvas.DrawString(font,box.Position+new Vector2(box.Size.X-DialogueInset-actionWidth,box.Size.Y-13),action,
             HorizontalAlignment.Left,-1,16,Gold);
     }
 }

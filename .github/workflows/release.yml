@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/native-godot
+      - feature/introduction
   workflow_dispatch:
   workflow_run:
     workflows:
@@ -23,7 +24,8 @@ permissions:
 jobs:
   windows:
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/feature/native-godot') ||
+      (github.event_name == 'push' &&
+       (github.ref == 'refs/heads/feature/native-godot' || github.ref == 'refs/heads/feature/introduction')) ||
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.conclusion == 'success' &&

@@ -10,7 +10,8 @@ public sealed record StatusTickEvent(
     IReadOnlyList<Guid?> StackSourceIds,
     int? AppliedAmount = null,
     bool CausedDefeat = false,
-    int GuardAbsorbed = 0)
+    int GuardAbsorbed = 0,
+    bool Critical = false)
 {
     public int StackCount => StackSourceIds.Count;
     public Guid? FirstStackSourceId => StackSourceIds.FirstOrDefault();

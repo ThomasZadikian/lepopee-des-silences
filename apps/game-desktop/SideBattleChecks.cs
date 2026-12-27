@@ -1,0 +1,995 @@
+using Leds.GameEngine.Domain.Combats;
+using Godot;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Runs.Dtos;
+using Leds.GameEngine.Application.Runs;
+using Leds.GameEngine.Application.Runs.Spatial;
+using Leds.GameEngine.Domain.Runs.Spatial;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Application.Common.Exceptions;
+
+public partial class SideBattle
+{
+    private void VerifyEnemyGauges()
+    {
+        if(labels.Count!=3||labels.Values.Any(b=>b.Size.X>190||b.Size.Y>48))
+            throw new Exception("Le Hall conserve les panneaux ennemis permanents.");
+        var enemy=view.Enemies.First().Combatant with
+            { MaxVitality=100,CurrentVitality=66,Guard=0,Mana=18,MaxMana=30 };
+        var detail=GaugeFor(enemy,true);
+        if(GaugeFor(enemy,false).Visible || !detail.Visible || !detail.ManaVisible ||
+           !Mathf.IsEqualApprox(detail.Life,.66f) || !Mathf.IsEqualApprox(detail.Mana,.6f))
+            throw new Exception("Les deux arcs doivent rester lisibles sans ouvrir la plaque au repos.");
+        if(!GaugeFor(enemy with {CurrentVitality=25},false).Critical ||
+           GaugeFor(enemy with {CurrentVitality=26},false).Visible ||
+           !GaugeFor(enemy with {Guard=1},false).Visible ||
+           GaugeFor(enemy with {MaxMana=0,Mana=0},true).ManaVisible ||
+           GaugeFor(enemy with {Mana=0},true) is not {ManaVisible:true,Mana:0})
+            throw new Exception("Seuil critique, garde, réserve vide ou absence de mana incorrects.");
+        if(GaugeFor(enemy with {SourceDefinitionKey=Leds.GameEngine.Domain.Runs.Run.HallExitGuardEnemyKey},true)!=default ||
+           GaugeFor(enemy with {CurrentVitality=0},true)!=default || GaugeFor(view.Allies.First().Combatant,true)!=default)
+            throw new Exception("Les jauges ennemies ne doivent révéler ni le duel secret ni les K.O. ou les alliés.");
+        var id=enemy.Id;
+        float clock=visualClock;
+        hitAt[id]=clock;previousHp[id]=95;
+        var hitGauge=GaugeFor(enemy,false);
+        if(!hitGauge.Visible || hitGauge.ManaVisible || (!reduced && hitGauge.LifeTrail<=hitGauge.Life))
+            throw new Exception("Retour de dégâts absent ou affichage inutile des PM.");
+        visualClock=clock+1.5f;
+        if(GaugeFor(enemy,false).Visible)throw new Exception("La jauge de dégâts ne s’efface plus.");
+        manaChanges[id]=(visualClock,18,12);
+        var spent=GaugeFor(enemy,false);
+        if(!spent.Visible || !spent.ManaVisible || !Mathf.IsEqualApprox(spent.Mana,.4f) ||
+           (!reduced && spent.ManaTrail<=spent.Mana))
+            throw new Exception("La consommation de mana doit se lire au contact.");
+        visualClock+=1.5f;
+        if(GaugeFor(enemy,false).Visible)throw new Exception("La jauge de mana ne s’efface plus.");
+        visualClock=clock;hitAt.Remove(id);previousHp.Remove(id);manaChanges.Remove(id);
+        Attack();
+        var legal=selection!.Targets;
+        _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Right});
+        if(keyboardTarget!=legal[0])throw new Exception("Première cible au clavier invalide.");
+        _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Left});
+        if(keyboardTarget!=legal[^1])throw new Exception("Retour à la dernière cible invalide.");
+        _UnhandledInput(new InputEventMouseMotion());
+        if(keyboardTarget!=Guid.Empty)throw new Exception("Le survol ne reprend pas la main.");
+        Browse("");
+        GD.Print("ENEMY_GAUGES_OK : portraits, survol, PV, PM, garde, seuil, temporisation et secret.");
+    }
+
+    // Ground, projected width and height independently evaluated in formation.ts @85f0aa28.
+    private static void CheckLayout(string[] figures, int allies, Vector4[] expected)
+    {
+        var seats = figures.Select((key, i) => new BattleProjection.Seat(Guid.NewGuid(), i < allies, key,
+            figures.Length == 7 ? i % 3 : 0, i < allies ? i : i - allies, false, key == "grand-mannequin")).ToArray();
+        var frames = BattleProjection.Project(seats, new(1600, 900));
+        for (int i = 0; i < seats.Length; i++)
+        {
+            var f = frames[seats[i].Id];
+            var got = new Vector4(f.Foot.X, f.Foot.Y, f.Bounds.Size.X, f.Bounds.Size.Y);
+            if (got.DistanceTo(expected[i]) > .01f) throw new Exception($"Projection {figures[i]} {got} ≠ {expected[i]}");
+        }
+    }
+
+    private static void CheckUndergroundFloor(Vector2 canvas, float scale)
+    {
+        string[] figures=["porteur","mina","thomas","mane-canon","prologue-veilleur","prologue-particule","prologue-particule"];
+        var original=figures.Select((figure,i)=>new BattleProjection.Seat(Guid.NewGuid(),i<4,figure,0,
+            i<4?i:i-4,false,false)).ToArray();
+        const BattleProjection.FloorProfile ground=BattleProjection.FloorProfile.PrologueUnderground;
+        bool OnFloor(Vector2 p) => p.X>=.110f*canvas.X && p.X<=.890f*canvas.X
+            && p.Y>=.4723f*canvas.Y && p.Y<=.750f*canvas.Y;
+        void Check(BattleProjection.Seat[] formation)
+        {
+            var historical=BattleProjection.Project(formation,canvas,scale);
+            var fixedFloor=BattleProjection.Project(formation,canvas,scale,ground);
+            foreach(var seat in formation)
+            {
+                var old=historical[seat.Id];var now=fixedFloor[seat.Id];
+                var artFoot=new Vector2(now.Bounds.GetCenter().X,now.Bounds.End.Y);
+                if(!OnFloor(now.Foot)||!OnFloor(artFoot)||old.Bounds.Size!=now.Bounds.Size||
+                   ((old.Foot-old.Bounds.Position)-(now.Foot-now.Bounds.Position)).LengthSquared()>.0001f)
+                    throw new Exception($"Appui souterrain invalide : {seat.Figure}, rang {seat.Rank}, {now.Foot}/{artFoot}.");
+            }
+        }
+
+        // Every assignment of seven slots to the three ranks (3^7). Alternate
+        // live, KO, missing escort and boss-camera rosters to cover replay reflows.
+        for(int variant=0;variant<2187;variant++)
+        {
+            int code=variant;
+            var formation=original.Select(s=>{var ranked=s with {Rank=code%3};code/=3;return ranked;}).ToArray();
+            Check(formation);
+            Check([..formation.Take(6)]);
+            int down=(variant/3)%7;
+            Check(formation.Select((s,i)=>i==down?s with {Dead=true}:s).ToArray());
+            if(variant%9==0)Check(formation.Select((s,i)=>i==4?s with {Boss=true}:s).ToArray());
+        }
+
+        var first=BattleProjection.Project(original,canvas,scale,ground);
+        // Use the same geometry after a move: safe through the complete eased
+        // interpolation, including the slight upward gait bob before landing.
+        foreach(var seat in original)
+            for(int rank=1;rank<=2;rank++)
+            {
+                var changed=original.Select(s=>s.Id==seat.Id?s with {Rank=rank}:s).ToArray();
+                var last=BattleProjection.Project(changed,canvas,scale,ground);
+                foreach(var id in first.Keys)
+                    for(int step=0;step<=20;step++)
+                    {
+                        float k=step/20f;
+                        var p=first[id].Foot.Lerp(last[id].Foot,k)
+                            +Vector2.Up*(Mathf.Sin(k*Mathf.Pi)*Mathf.Abs(Mathf.Sin(k*3*Mathf.Pi))*6);
+                        if(!OnFloor(p))throw new Exception($"Transition de rang hors de la dalle : {p}.");
+                    }
+            }
+        GD.Print("SIDE_BATTLE_UNDERGROUND_FLOOR_OK 6804 rosters, tailles inchangées");
+    }
+
+    private void ClickCombatPoint(Vector2 local)
+    {
+        var viewport=GetViewport();
+        var point=GetGlobalTransformWithCanvas()*local;
+        viewport.PushInput(new InputEventMouseMotion{Position=point,GlobalPosition=point},true);
+        viewport.PushInput(new InputEventMouseButton{Position=point,GlobalPosition=point,ButtonIndex=MouseButton.Left,Pressed=true,ButtonMask=MouseButtonMask.Left},true);
+        viewport.PushInput(new InputEventMouseButton{Position=point,GlobalPosition=point,ButtonIndex=MouseButton.Left,Pressed=false},true);
+    }
+
+    private void Verify()
+    {
+        if(IsClearing)PrologueVisualChecks.VerifyLive(this,"duel");
+        BattleScreen.Verify();
+        CheckLayout(["porteur", "training-fist"], 1, [new(542.307f, 510.981f, 149.181f, 127.947f), new(1055.332f, 487.375f, 92.454f, 104.525f)]);
+        CheckLayout(["porteur", "mina", "mane-canon", "thomas", "veilleur-tapis", "porteur-plateau", "sentinelle-seuil"], 4,
+            [new(519.452f,568.555f,151.788f,127.678f),new(368.752f,553.38f,106.723f,102.343f),
+             new(279.276f,476.556f,111.961f,117.743f),new(588.688f,397.836f,128.275f,120.056f),
+             new(1178.766f,441.464f,126.801f,112.751f),new(1329.573f,491.731f,98.029f,97.147f),new(1049.439f,518.288f,175.743f,158.308f)]);
+        CheckLayout(["porteur", "training-fist", "grand-mannequin", "training-archer"], 1,
+            [new(551.56f,506.513f,143.769f,118.614f),new(1111.259f,579.039f,95.796f,100.906f),
+             new(1045.915f,466.136f,187.431f,155.91f),new(978.556f,346.929f,84.996f,87.233f)]);
+        var auditSeats=new[]{new BattleProjection.Seat(Guid.NewGuid(),true,"porteur",0,0,false,false),new BattleProjection.Seat(Guid.NewGuid(),false,"wolf",0,0,false,false)};
+        var old=BattleProjection.Project(auditSeats,Canvas);var wide=BattleProjection.Project(auditSeats,Canvas,ArenaScale);
+        if(wide[auditSeats[0].Id].Foot.DistanceTo(wide[auditSeats[1].Id].Foot)<=old[auditSeats[0].Id].Foot.DistanceTo(old[auditSeats[1].Id].Foot)||
+            auditSeats.Any(a=>Math.Abs(wide[a.Id].Bounds.Size.Y/old[a.Id].Bounds.Size.Y-1/Mathf.Sqrt(ArenaScale))>.001f))
+            throw new Exception("L'arène élargie doit préserver les échelles relatives et aérer la formation.");
+        GD.Print("SIDE_BATTLE_PROJECTION_OK 13 anchors, arène C contrôlée");
+        CheckUndergroundFloor(Canvas,ArenaScale);
+        BattleReplayChecks.Verify();
+        BattleMotionTiming.Verify();
+        BattleCamera.Verify();
+        BattleDepthScenery.Verify();
+        BattleArtSeal.Verify(Tex);
+        BattleCharsets.Verify(Tex);
+        BattleTargetHalo.Verify();
+        VerifyScriptedReplay();
+        paint.Verify(Tex);
+        bool sawEnemyChoice=false;
+        void Drain()
+        {
+            for(int i=0;i<100&&duration>0;i++)
+            {
+                if(phase=="enemy-choice")
+                {
+                    if(hit||buttons.Count!=0)throw new Exception("Le choix ennemi doit précéder les impacts sans action joueur.");
+                    sawEnemyChoice=true;
+                }
+                if(phase=="action")
+                {
+                    if(cue is { } e &&
+                       (e.Kind!="Skill"||e.Automatic||e.SkillKey is "action.basic.attack" or "skill.basic.strike" or "action.basic.guard" or "skill.basic.guard")&&ArtSealActive)
+                        throw new Exception("Le rejeu a montré un sceau sur une action de base ou un effet non lancé.");
+                    if(!reduced&&cue?.Impacts.Any(i=>i.VitalityDelta!=0||i.GuardAbsorbed!=0||i.GuardGranted!=0||
+                        i.Missed||i.Dodged||i.Effectiveness=="Immune"||i.AppliedEffects is {Count:>0})==true&&duration-contactAt<1.15f)
+                        throw new Exception("Le résultat de l’impact doit rester lisible au moins 1,15 seconde avant la suite.");
+                    Contact();
+                }
+                Next();
+            }
+            if (duration > 0 || busy) throw new Exception("Événements non consommés.");
+        }
+        void Press(string label)
+        {
+            var b = buttons.Single(x => x.Text.StartsWith(label) && !x.Disabled);
+            b.EmitSignal(Button.SignalName.Pressed);
+            Drain();
+        }
+        Drain();
+        VerifyMeterAccess(false);
+        if(!IsClearing)
+        {
+            // Validate the actual dialogue phase and its user-facing button, not only the DTO protocol.
+            cue=new TacticalCombatEventDto("HimlitRewriteDialogue",view.Enemies.First().Combatant.Id,
+                "Him’Lit","skill.hall.himlit.rewrite","Réécriture infinie",null,[]);
+            Phase("action",.81f);
+            if(!CompleteScriptedCue()||phase!="script-dialogue"||duration!=0||
+                buttons.Count!=1||buttons[0].Text!="Afficher")
+                throw new Exception("Le dialogue de réécriture doit suspendre le replay.");
+            if(!CompleteScriptedCue()||!ScriptedInput(new InputEventKey{Pressed=true,Keycode=Key.Escape})||phase!="script-dialogue")
+                throw new Exception("Le dialogue de réécriture ne peut pas être passé par Échap.");
+            buttons.Single().EmitSignal(Button.SignalName.Pressed);
+            if(phase!="script-dialogue"||buttons.Single().Text!="Continuer")throw new Exception("Le premier clic doit afficher la réplique sans la passer.");
+            buttons.Single().EmitSignal(Button.SignalName.Pressed);Drain();
+            if(phase=="script-dialogue")throw new Exception("Le bouton Continuer n'a pas repris la scène.");
+            GD.Print("HIMLIT_DIALOGUE_GATE_OK");
+            Reset(preset);Drain();
+        }
+        var resumed = NativeRunCheckpoint.Decode(NativeRunCheckpoint.Encode(((SideBattleSession)session).Run));
+        if (resumed.RequireActiveTacticalCombat().Id.Value != view.Id) throw new Exception("Combat perdu");
+        if (!IsClearing)
+        {
+            CombatCriticalRulesProof.Verify();
+            VerifyPriestessProtection();
+            VerifyEngravedStones();
+            VerifyGreenStone();
+            VerifyFolieFinds();
+            VerifyCombatArts();
+            if(Tex(SalamanderBreathAtlas).GetSize()!=new Vector2(1536,1024)||
+                SalamanderBreathCell(7).End!=new Vector2(1536,1024))
+                throw new Exception("Planche aquarelle de la Gerbe de flamme invalide.");
+            GD.Print("SALAMANDER_BREATH_PAINT_OK : huit poses peintes, ancre et format de planche.");
+            PrologueFollyEncounter.Verify();
+            FolieBattleTransaction.Verify();
+            GrottoBattleTransaction.Verify();
+            VerifyTransport((SideBattleSession)session);
+            foreach (var k in SideBattleSession.Presets)
+            {
+                Reset(k); Drain();
+                var a = Active!; var target = a.BasicAttack!.LegalTargetIds.First();
+                var before = life[target];
+                try { session.Send(new("pass", Guid.NewGuid())).GetAwaiter().GetResult(); throw new Exception("Acteur périmé accepté"); }
+                catch (ConflictException) { }
+                Press("Attaque"); Choose(target); Drain();
+                int predicted=a.BasicAttack.TargetPreviews!.Single(p=>p.TargetId==target).Amount;
+                if (before - life[target] != predicted) throw new Exception("Delta incorrect par rapport à la prévision non critique");
+            }
+            Reset("melee");Drain();
+            var beforeArts=view.ActiveCombatantId;
+            var journalBefore=journal.Count;
+            var owner=Active!.Combatant.SourceDefinitionKey;
+            var expectedArts=new (string Owner,string Alias,string Key,string Name,string Action)[]
+            {
+                ("character.player.self","porteur","art.porteur.travers-le-voile","À travers le voile","reveal-hidden"),
+                ("character.mane","mane","art.hizumi.apaisement","Apaisement","calm-presence"),
+                ("character.mina","mina","art.mina.telekinesie","Télékinésie","move-heavy-object"),
+                ("character.thomas","thomas","art.satyr.erudition","Érudition","read-ancient-text")
+            };
+            foreach(var expected in expectedArts)
+            {
+                var artsForOwner=CharacterArts.For(expected.Owner);
+                if(artsForOwner.Count!=1||artsForOwner[0].Key!=expected.Key||
+                    artsForOwner[0].Name!=expected.Name||artsForOwner[0].ExplorationActionKey!=expected.Action||
+                    artsForOwner[0].CombatSkillKey==null||string.IsNullOrWhiteSpace(artsForOwner[0].ExplorationDescription)||CharacterArts.For(expected.Alias).Single()!=artsForOwner[0]||
+                    CharacterArts.CanUseInExploration(artsForOwner[0],expected.Owner,false)||
+                    !CharacterArts.CanUseInExploration(artsForOwner[0],expected.Owner,true)||
+                    !CharacterArts.CanUseInCombat(artsForOwner[0],expected.Owner,true,100,artsForOwner[0].CombatManaCost,[])||
+                    expectedArts.Where(e=>e.Owner!=expected.Owner).Any(e=>CharacterArts.CanUseInExploration(artsForOwner[0],e.Owner,true)))
+                    throw new Exception($"Art personnel incorrect : {expected.Name}. Les effets et coûts de combat doivent être raccordés.");
+            }
+            if(!CharacterArts.IsEligible(owner)||CharacterArts.IsEligible("canon.enemy.majordome")||
+               CharacterArts.IsEligible("character.elise")||CharacterArts.For("canon.enemy.majordome").Count!=0)
+               throw new Exception("Les Arts restent réservés aux origines validées.");
+            var arts=buttons.Single(b=>b.Text.StartsWith("Arts"));
+            if(!arts.Disabled||CharacterArts.CanAccess(owner,NativeProfile.ArtsIntroduced)||
+               !CharacterArts.CanAccess(owner,true)||CharacterArts.CanAccess("canon.enemy.majordome",true))
+                throw new Exception("Les Arts restent réservés aux origines validées après le déblocage narratif.");
+            arts.EmitSignal(Button.SignalName.Pressed);
+            Browse("arts");
+            if(panel!=""||selection!=null||view.ActiveCombatantId!=beforeArts||journal.Count!=journalBefore||
+               !buttons.Any(b=>b.Text.StartsWith("Talents")&&!b.Disabled))
+                throw new Exception("Le menu Arts verrouillé est inaccessible sans consommer d’action.");
+            // Disposable definitions exercise the rules without granting an Art.
+            var artA=new CharacterArtDefinition("test.art.a",CharacterArts.CanonicalOwner(owner),"A","test.skill.a","test.action.a");
+            var artB=artA with {Key="test.art.b",CombatSkillKey="test.skill.b"};
+            if(!CharacterArts.CanUseInCombat(artA,owner,true,10,5,[])||
+               CharacterArts.CanUseInCombat(artA,owner,false,10,5,[])||
+               CharacterArts.CanUseInCombat(artA,owner,true,4,5,[])||
+               CharacterArts.CanUseInCombat(artA,owner,true,10,0,[])||
+               CharacterArts.CanUseInCombat(artB,owner,true,10,5,[artA.Key])||
+               CharacterArts.CanUseInCombat(artA,owner,true,10,5,[artA.Key],2)||
+               !CharacterArts.CanUseInCombat(artB,owner,true,10,5,[artA.Key],2)||
+               CharacterArts.CanUseInCombat(artA,"character.mina",true,10,5,[])||
+               !CharacterArts.CanUseInExploration(artA,owner,true)||
+               !CharacterArts.CanUseInExploration(artA,owner,true)||
+               CharacterArts.CanUseInExploration(artA,owner,false))
+                throw new Exception("Le contrat des Arts doit respecter mana, propriétaire, limite commune, non-répétition et exploration illimitée.");
+            GD.Print("COMBAT_ARTS_CATEGORY_OK : quatre Arts personnels, effets de combat, origine explicite, Talents distincts, verrou et contrat des usages.");
+            Reset("talent-interposition"); Drain(); Press("Talents"); Press("Contre-garde");
+            if (journal.Count == 0) throw new Exception("Réaction manquante");
+            Reset("grand-mannequin"); Drain();
+            if (view.Enemies.Count != 3 || view.Allies.Count != 3) throw new Exception("Équipes incomplètes");
+            foreach (var box in labels.Values)
+                if (frames.Values.Any(f => f.Bounds.Intersects(box))) throw new Exception("Étiquette sur un combattant.");
+            foreach(var presetKey in new[]{BattleCharsetReference.Arts,BattleCharsetReference.Talents})
+            {
+                Reset(presetKey);Drain();
+                if(!view.ArtsIntroduced||view.Allies.Count!=4||view.Enemies.Count!=3||
+                    view.Allies.Any(a=>a.Arts?.Count!=1||!a.Combatant.Skills.Any(s=>s.Key.StartsWith("skill.")&&!s.Key.StartsWith("skill.basic.")))||
+                    Active!.Combatant.CurrentVitality!=60||
+                    Active.Combatant.StatusEffects.Any(s=>s.Key=="test.art.blind")!=(presetKey==BattleCharsetReference.Arts))
+                    throw new Exception("Le Hall du lavis doit exposer les quatre Arts et les quatre talents innés.");
+            }
+            GD.Print("LAVIS_HALL_OK");
+            VerifyEnemyGauges();
+            Reset(BattleCharsetReference.Key);Drain();
+            if(view.Allies.Count!=4||view.Enemies.Count!=3||seats.Any(s=>!BattleCharsets.Heights.ContainsKey(s.Figure)))
+                throw new Exception("Le plateau de comparaison doit charger les sept charsets historiques.");
+            Press("Objets");Press("Soin de contrôle");
+            if(selection is null||selection.Targets.Length!=4||selection.Targets.Any(t=>!view.Allies.Any(a=>a.Combatant.Id==t)))
+                throw new Exception("Le soin de comparaison doit proposer uniquement les alliés vivants.");
+            Browse("");if(selection!=null)throw new Exception("L’annulation doit effacer les cibles.");
+            // Simulate a K.O. in this disposable encounter and reproject its real legal targets.
+            var comparison=((SideBattleSession)session).Run;
+            var defeated=comparison.RequireActiveTacticalCombat().Allies.Last();
+            defeated.ApplyVitalityDamage(defeated.CurrentVitality);
+            session=new SideBattleSession(comparison);Sync();Browse("");
+            Press("Objets");Press("Soin de contrôle");
+            if(selection is null||selection.Targets.Contains(defeated.Id.Value)||selection.Targets.Length!=3)
+                throw new Exception("Un allié K.O. ne doit pas recevoir un halo de soin.");
+            Browse("");Press("Attaque");Choose(selection!.Targets.First());Drain();
+            Reset("dummy-deni-4");Drain();
+            inspecting=view.Enemies.First().Combatant.Id;Browse("inspect");
+            if(dossier==null||dossier.TalentsButton==null||!buttons.Any(b=>b.Text=="Attaque"))
+                throw new Exception("Le dossier normal doit rester latéral et non modal.");
+            dossier.TalentsButton.EmitSignal(Button.SignalName.Pressed);
+            var activePoints=AtlasPoints();
+            if(!AtlasOpen||activePoints.Count(p=>p.Rank>0)!=5||activePoints.Count(p=>p.Entry!=null)!=4)
+                throw new Exception("L’atlas doit respecter les cinq anneaux et les seuls talents actifs.");
+            atlasNodes[3].EmitSignal(Button.SignalName.Pressed);
+            if(atlasSelected!=3)throw new Exception("Le détail du talent de branche est inaccessible.");
+            atlasBack!.EmitSignal(Button.SignalName.Pressed);
+            if(panel!="inspect"||dossier==null)throw new Exception("Retour au dossier normal incorrect.");
+            dossier.CloseButton.EmitSignal(Button.SignalName.Pressed);
+            if(panel!=""||dossier!=null)throw new Exception("La fermeture doit rendre la main au combat.");
+            GD.Print("NATIVE_DOSSIER_BRANCH_ATLAS_OK");
+            Reset("talent-rafale"); Drain();
+            Press("Talents");
+            if (!buttons.Any(b => b.Text.Contains("Rafale"))) throw new Exception("Rafale absente");
+            Reset("melee"); Drain();
+            var run = ((SideBattleSession)session).Run;
+            run.AddRunItem(Leds.GameEngine.Domain.Runs.RunItem.Create("test.soins", "Soin", "Soin de test",
+                Leds.GameEngine.Domain.Runs.RunItemType.Consumable, Leds.GameEngine.Domain.Runs.RunItemRarity.Common,
+                1, Leds.GameEngine.Domain.Runs.RunItemEffectType.Heal, 10, isUsableInCombat: true));
+            session = new SideBattleSession(run); Sync(); Browse("items");
+            Press("Soin");
+            if (selection != null) { Choose(selection.Targets.Last()); Drain(); }
+            if (session.View.UsableBattleItems.Any(i => i.DefinitionKey == "test.soins")) throw new Exception("Objet non consommé");
+            GD.Print("INFINITE_WAY_TRAINING_SMOKE_OK"); GetTree().Quit(); return;
+        }
+        if (seats.Length != 2 || seats[1].Figure != "wolf") throw new Exception("Loup absent");
+        if(view.Enemies.Single().Combatant.Guard!=20||view.Enemies.Single().CanInspect||
+            view.UsableBattleItems.Count(i=>i.DisplayName=="Herbe médicinale"&&i.Quantity==1)!=1)
+            throw new Exception("Le tutoriel exige 20 points de garde, une herbe récoltée et une fiche non analysée.");
+        if(view.RoundNumber!=1||Active?.Combatant.Side!="Player"||
+            buttons.Any(b=>(b.Text.StartsWith("Talents")||b.Text.StartsWith("Arts"))&&!b.Disabled))
+            throw new Exception("Le premier tour doit enseigner uniquement l’attaque classique.");
+        var heroId=Active.Combatant.Id;
+        var wolfId=view.Enemies.Single().Combatant.Id;
+        try { session.Send(new(PorteurInnate.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Le tutoriel permet de sauter le premier exercice."); }
+        catch (ConflictException) { }
+        if(TutorialFocusButton()?.Text!="Attaque")throw new Exception("L’attaque doit briller.");
+        var attackButton=buttons.Single(b=>b.Text=="Attaque"&&!b.Disabled);
+        ClickCombatPoint(attackButton.GetRect().GetCenter());
+        if(panel!="target"||selection?.Targets.SequenceEqual([wolfId])!=true)
+            throw new Exception("Le clic réel sur le bouton Attaque n’a pas ouvert le ciblage.");
+        ClickCombatPoint(frames[wolfId].Bounds.GetCenter());
+        if(phase=="ready"||selection!=null)
+            throw new Exception("Le clic réel sur le loup n’a pas confirmé la cible.");
+        // Exercise the real frame clock: contact cannot resolve early, readout is
+        // fully legible, a quiet recovery follows, then the existing guard lesson.
+        var attackCue=cue;
+        if(phase!="action"||attackCue?.SkillKey!=TacticalBasicAttack.Key||contactAt<=.08f)
+            throw new Exception("Le premier impact doit suivre le geste du Porteur.");
+        int beforeGuard=replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard;
+        AdvanceReplayTime(contactAt-.02f);
+        if(hit||replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard!=beforeGuard||buttons.Count!=0)
+            throw new Exception("L’impact ou les commandes sont apparus trop tôt.");
+        AdvanceReplayTime(.05f); // Cross contact on a late frame.
+        if(!hit||replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=beforeGuard)
+            throw new Exception("Le résultat réel doit être appliqué au contact.");
+        AdvanceReplayTime(impactHold-.04f);
+        if(ActionFeedbackAlpha<.99f||readouts.Count==0||cue!=attackCue||buttons.Count!=0)
+            throw new Exception("Le résultat a disparu avant la fin du temps de lecture.");
+        AdvanceReplayTime(feedbackUntil+recoveryTime*.5f-elapsed);
+        if(phase!="action"||cue!=attackCue||ActionFeedbackAlpha!=0||elapsed<motionDuration||buttons.Count!=0)
+            throw new Exception("Le repos doit laisser le décor respirer avant le prochain événement.");
+        AdvanceReplayTime(duration-elapsed+.01f);
+        GD.Print("CLEARING_PACED_ACTION_OK : attente réelle du contact, lecture, fondu, repos sans commandes.");
+        Drain();
+        if(phase!="tutorial-guard"||!guardLessonShown||life[wolfId]!=ClearingEncounter.StartingWolfVitality||
+            replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=20)
+            throw new Exception("La première attaque doit être absorbée et ouvrir l’explication de la garde.");
+        if(!TutorialInput(new InputEventKey{Pressed=true,Keycode=Key.Escape})||phase!="tutorial-guard")
+            throw new Exception("L’explication de la garde ne peut pas être contournée.");
+        Press("Continuer");
+        if(view.RoundNumber!=2||Active?.Combatant.Id!=heroId||
+            buttons.Any(b=>b.Text=="Attaque"&&!b.Disabled))
+            throw new Exception("Le deuxième tour doit enseigner uniquement Perce-nuit.");
+        if(Active.Combatant.Skills.All(s=>s.Key!="skill.porteur.perce-nuit")||view.CounterGuard!=null)
+            throw new Exception("Le nouveau talent inné doit remplacer Contre-garde.");
+        try { session.Send(new(TacticalBasicAttack.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Le deuxième exercice est contournable."); }
+        catch (ConflictException) { }
+        int missing=Active.Combatant.MaxVitality-Active.Combatant.CurrentVitality;
+        int manaBefore=Active.Combatant.Mana;
+        int wolfBefore=life[wolfId];
+        if(TutorialFocusButton()?.Text.StartsWith("Talents")!=true)throw new Exception("Talents doit briller.");
+        Press("Talents");
+        if(TutorialFocusButton()?.Text.StartsWith("Perce-nuit")!=true)throw new Exception("Perce-nuit doit briller.");
+        Press("Perce-nuit");
+        if(selection?.Targets.SequenceEqual([wolfId])!=true)throw new Exception("Le loup doit être ciblable.");
+        var previewBounds=TargetPreviewBounds(wolfId);
+        if(LabelObstacles().Concat(labels.Values).Any(r=>r.Intersects(previewBounds)))
+            throw new Exception("La prévision de dégâts chevauche les PV, les personnages ou les commandes.");
+        // The visual tag is a second way to point at the same live target.
+        if(UnitAt(labels[wolfId].GetCenter())!=wolfId)throw new Exception("La plaque du loup doit être ciblable.");
+        cameraPose=BattleCamera.Waiting(Canvas,3,false);
+        if(UnitAt(cameraPose*labels[wolfId].GetCenter())!=wolfId||UnitAt(cameraPose*frames[wolfId].Bounds.GetCenter())!=wolfId)
+            throw new Exception("Le ciblage doit suivre le travelling.");
+        cameraPose=Transform2D.Identity;
+        GD.Print("SIDE_BATTLE_TARGET_LAYOUT_OK");
+        var events= session.Send(selection!.Order with {Target=wolfId}).GetAwaiter().GetResult().Events;
+        var flame=events.Single(e=>e.SkillKey=="skill.porteur.perce-nuit");
+        var damage=flame.Impacts.Single(e=>e.CombatantId==wolfId).VitalityDelta;
+        var healing=-flame.Impacts.Single(e=>e.CombatantId==heroId).VitalityDelta;
+        if(damage<=0||damage>wolfBefore||healing<=0||healing!=Math.Min(missing,damage/2)||
+           session.View.Allies.Single().Combatant.Mana>=manaBefore)
+            throw new Exception("Perce-nuit doit infliger des dégâts réels et soigner le lanceur.");
+        Enqueue(events);panel="";selection=null;Next();
+        if(!ArtSealActive)throw new Exception("Perce-nuit réel ne déclenche pas le sceau.");
+        Drain();
+        if(ArtSealActive)throw new Exception("Sceau persistant en dehors d’une invocation.");
+        if(Ended||view.RoundNumber!=3||life[wolfId]<=0||view.Enemies.Single().CanInspect)
+            throw new Exception("Le loup doit survivre aux deux attaques et rester non analysé.");
+        if(TutorialFocusButton()?.Text.StartsWith("Objets")!=true)throw new Exception("Objets doit briller.");
+        Press("Objets");
+        if(TutorialFocusButton()?.Text.StartsWith("Herbe médicinale")!=true)throw new Exception("L’herbe doit briller.");
+        Press("Herbe médicinale");
+        if(selection?.Targets.SequenceEqual([heroId])!=true)throw new Exception("Le Porteur doit être ciblable.");
+        var herb= view.UsableBattleItems.Single(i=>i.DefinitionKey==ClearingEncounter.HerbKey);
+        int missingBeforeItem=Active!.Combatant.MaxVitality-Active.Combatant.CurrentVitality;
+        try { session.Send(selection!.Order with {Target=wolfId}).GetAwaiter().GetResult(); throw new Exception("Herbe appliquée au loup."); }
+        catch(ConflictException) { }
+        var itemEvents=session.Send(selection!.Order with {Target=heroId}).GetAwaiter().GetResult().Events;
+        var itemImpact=itemEvents.Single(e=>e.Kind=="Item").Impacts.Single(e=>e.CombatantId==heroId);
+        if(-itemImpact.VitalityDelta!=Math.Min(20,missingBeforeItem)||session.View.UsableBattleItems.Any(i=>i.ItemId==herb.ItemId))
+            throw new Exception("L’herbe doit réellement soigner 20 PV au maximum et être consommée.");
+        Enqueue(itemEvents);panel="";selection=null;Next();Drain();
+        if(view.RoundNumber!=4||!view.Enemies.Single().CanInspect||TutorialAction!=ClearingEncounter.InspectAction)
+            throw new Exception("Le loup doit être analysé au quatrième tour.");
+        try { session.Send(new(TacticalBasicAttack.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Analyse ignorée."); }
+        catch(ConflictException) { }
+        ClickCombatPoint(labels[wolfId].GetCenter());
+        if(profileLesson!=0||panel!="inspect")
+            throw new Exception("Le clic réel doit ouvrir la fiche analysée du loup.");
+        GD.Print("CLEARING_POINTER_TARGET_OK");
+        if(!GetChildren().Any(n=>n.Name=="EnemyBattleDossier"))
+            throw new Exception("Le dossier guidé doit utiliser la fiche latérale historique et non une liste de texte.");
+        var lessons=dossier!.Lessons;
+        if(profileLesson!=0||lessons.Count<10||!lessons.Any(r=>r.Key=="talents")||lessons.Any(r=>string.IsNullOrEmpty(r.Explanation)))
+            throw new Exception("Le dossier guidé doit présenter les statistiques et l’accès à l’atlas.");
+        string[] requiredLessons=["identity","level","vitality","guard","mana","charge","branch","bonus","talents","register","attack","defense","magic-attack","magic-defense","speed","focus","affinities","skill-skill.wolf.bite"];
+        if(!requiredLessons.All(key=>lessons.Any(l=>l.Key==key))||
+            !lessons.Single(l=>l.Key=="vitality").Explanation.Contains("100")||
+            !lessons.Single(l=>l.Key=="bonus").Explanation.Contains("10 %")||
+            !lessons.Single(l=>l.Key=="skill-skill.wolf.bite").Explanation.Contains("Morsure")||
+            !lessons.Single(l=>l.Key=="defense").Explanation.Contains("attaque de base physique")||
+            !lessons.Single(l=>l.Key=="magic-defense").Explanation.Contains("attaque de base magique")||
+            !lessons.Single(l=>l.Key=="focus").Explanation.Contains("Une attaque de base peut aussi être critique"))
+            throw new Exception("Chaque donnée du vrai dossier doit avoir une explication concrète.");
+        for(int i=0;i<lessons.Count;i++)
+        {
+            if(profileLesson!=i||CurrentLesson!=lessons[i])throw new Exception("Surbrillance du dossier désynchronisée.");
+            if(lessons[i].Trigger is Button trigger)
+            {
+                if(trigger.Disabled||TutorialFocusButton()!=trigger)throw new Exception("Voir les talents doit briller.");
+                trigger.EmitSignal(Button.SignalName.Pressed);
+                if(!AtlasOpen||!AtlasPoints().Any(p=>p.Rank==0&&p.Entry?.Name=="Morsure")||atlasCore==null)
+                    throw new Exception("L’Atlas des Veilles doit afficher le talent inné véritable.");
+                if(!atlasBack!.Disabled)throw new Exception("Le tutoriel doit attendre la lecture du talent.");
+                atlasCore.EmitSignal(Button.SignalName.Pressed);
+                if(atlasSelected!=0||atlasLesson!=1||!atlasBack!.Disabled||
+                    !AtlasExplanation().Contains("niveau 1"))
+                    throw new Exception("Le talent inné doit être expliqué avant le retour.");
+                CloseEnemyAtlas();
+                if(!AtlasOpen)throw new Exception("Le joueur ne peut pas sauter les explications des talents.");
+                for(int step=1;step<AtlasLastLesson;step++)
+                {
+                    if(atlasLesson!=step||atlasNext==null||TutorialFocusButton()!=atlasNext||!atlasBack!.Disabled)
+                        throw new Exception("Chaque explication de talent doit demander sa propre validation.");
+                    if(step==2&&!AtlasExplanation().Contains("Morsure"))throw new Exception("Le fonctionnement de Morsure doit être expliqué.");
+                    atlasNext.EmitSignal(Button.SignalName.Pressed);
+                }
+                if(atlasLesson!=AtlasLastLesson||atlasBack!.Disabled||!AtlasExplanation().Contains("10 %")||
+                   TutorialFocusButton()!=atlasBack)throw new Exception("Les anneaux et le bonus de talents doivent être expliqués avant le retour.");
+                atlasBack.EmitSignal(Button.SignalName.Pressed);
+                if(AtlasOpen||profileLesson!=i+1)throw new Exception("Retour au dossier incorrect.");
+            }
+            else
+            {
+                if(TutorialFocusButton()?.Text.StartsWith("Suivant")!=true)throw new Exception("L’étape suivante doit briller.");
+                Press("Suivant");
+            }
+        }
+        if(profileLesson!=lessons.Count||TutorialFocusButton()?.Text.StartsWith("Terminer")!=true)
+            throw new Exception("L’explication finale de l’analyse est absente.");
+        Press("Terminer");
+        inspecting=wolfId;Browse("inspect");
+        if(dossier==null||dossier.TalentsButton==null||dossier.CloseButton.Disabled||!buttons.Any(b=>b.Text=="Se déplacer"&&!b.Disabled))
+            throw new Exception("Le dossier ordinaire doit rester visible sans bloquer les commandes.");
+        dossier.TalentsButton.EmitSignal(Button.SignalName.Pressed);
+        if(!AtlasOpen)throw new Exception("Le dossier doit rester réutilisable en dehors du tutoriel.");
+        atlasBack!.EmitSignal(Button.SignalName.Pressed);
+        if(panel!="inspect")throw new Exception("Le retour à la fiche ne doit pas la fermer.");
+        dossier!.CloseButton.EmitSignal(Button.SignalName.Pressed);
+        GD.Print("NATIVE_DOSSIER_ATLAS_OK");
+        GD.Print("CLEARING_DOSSIER_EXPLANATIONS_OK");
+        if(TutorialAction!="move"||panel!=""||view.RoundNumber!=4||TutorialFocusButton()?.Text!="Se déplacer")
+            throw new Exception("Après l’analyse, le quatrième tour doit présenter le changement de rang.");
+        Press("Se déplacer");
+        if(TutorialFocusButton()?.Text!="Arrière"||buttons.Any(b=>b.Text=="Milieu"&&!b.Disabled))
+            throw new Exception("Seul le rang arrière doit être proposé pendant cet exercice.");
+        try { session.Send(new("move",heroId,Rank:"middle")).GetAwaiter().GetResult(); throw new Exception("Le rang imposé est contournable."); }
+        catch(ConflictException) { }
+        var moves=session.Send(new("move",heroId,Rank:"back")).GetAwaiter().GetResult().Events;
+        if(!moves.Where(e=>e.Kind=="Move").Select(e=>(e.ActorId,e.Rank)).SequenceEqual([(heroId,"back"),(wolfId,"back")]))
+            throw new Exception("Le moteur doit produire les deux changements de rang dans l’ordre.");
+        Enqueue(moves);panel="";selection=null;Next();Drain();
+        if(Ended||view.RoundNumber!=5||Active?.Combatant.Id!=heroId||view.Allies.Single().Rank!="back"||view.Enemies.Single().Rank!="back")
+            throw new Exception("Au cinquième tour, les deux combattants doivent être à l’arrière.");
+        var attack=buttons.Single(b=>b.Text=="Attaque");
+        if(!attack.Disabled||attack.TooltipText!="Hors de portée"||Active.BasicAttack?.LegalTargetIds.Count!=0)
+            throw new Exception("L’attaque classique doit être réellement hors de portée.");
+        try { session.Send(new(TacticalBasicAttack.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Attaque hors de portée acceptée."); }
+        catch(ConflictException) { }
+        if(TutorialFocusButton()?.Text.StartsWith("Talents")!=true)throw new Exception("La technique à distance doit être suggérée.");
+        Press("Talents");Press("Perce-nuit");
+        if(selection?.Targets.SequenceEqual([wolfId])!=true)throw new Exception("Perce-nuit doit atteindre le loup à l’arrière.");
+        Choose(wolfId);Drain();
+        if(!Ended||view.Status!="Completed"||life[wolfId]!=0||view.RoundNumber!=5)
+            throw new Exception("Le dernier Perce-nuit doit gagner réellement le combat au cinquième tour.");
+        GD.Print("CLEARING_RANK_RANGE_VICTORY_OK");
+        VerifyPerceNuit();
+        GD.Print("CLEARING_TUTORIAL_OK");
+        GD.Print("CLEARING_GUARD_ITEM_INSPECTION_OK");
+        if(!sawEnemyChoice)throw new Exception("Menu ennemi non observé.");
+        if (!Ended || view.DamageMeter?.Entries.Count == 0 || ((SideBattleSession)session).Run.ActiveCombatId != null) throw new Exception("Issue absente");
+        VerifyMeterAccess(true);
+        GD.Print($"CLEARING_DUEL_OK scene={GetType().Name} status={view.Status} round={view.RoundNumber}");
+        Press("Continuer");
+    }
+
+    private void VerifyMeterAccess(bool verdict)
+    {
+        bool developer=OS.GetCmdlineUserArgs().Contains("--developer");
+        string label=verdict?"Bilan des dégâts":"Compteur de dégâts";
+        var meterButton=buttons.SingleOrDefault(b=>b.Text==label);
+        if((meterButton!=null)!=developer)
+            throw new Exception($"Le compteur doit être réservé au mode développeur ({label}).");
+        var prior=panel;
+        if(developer)
+        {
+            meterButton!.EmitSignal(Button.SignalName.Pressed);
+            if(panel!="meter"||(verdict&&Report().Length==0))
+                throw new Exception("Le relevé développeur doit rester consultable.");
+            buttons.Single(b=>b.Text=="Retour").EmitSignal(Button.SignalName.Pressed);
+        }
+        else
+        {
+            Browse("meter");
+            if(panel!=prior)throw new Exception("Le relevé ne doit pas être ouvrable en mode joueur.");
+        }
+        if(!verdict&&!buttons.Any(b=>b.Text.StartsWith("Journal de combat"))||
+            verdict&&!buttons.Any(b=>b.Text.StartsWith("Continuer")))
+            throw new Exception("Le journal joueur et le retour doivent rester disponibles.");
+        GD.Print($"BATTLE_METER_ACCESS_OK {(developer?"developer":"player")} {(verdict?"verdict":"ready")}");
+    }
+
+    private static void VerifyPerceNuit()
+    {
+        foreach(var (enemyVitality,guard,missing) in new[]{(9,0,80),(46,200,80),(46,0,1),(46,0,0)})
+        {
+            var fight=ClearingEncounter.Start("Test",DateTimeOffset.UtcNow).RequireActiveTacticalCombat();
+            var hero=fight.Allies.Single();var wolf=fight.Enemies.Single();
+            if(missing>0)hero.ApplyVitalityDamage(missing);
+            wolf.DebugSetVitals(enemyVitality,guard);
+            var skill=hero.PermanentSkills.Single(s=>s.Key==PorteurInnate.Key);
+            if(skill.Category!="Magic"||skill.TargetingType!="SingleEnemy"||
+                Leds.GameEngine.Application.Runs.ChangeRunTalents.HeroTalentTrees.For("character.player.self")?.Innate.Key!=skill.Key)
+                throw new Exception("Le talent inné et sa fiche doivent être cohérents.");
+            int before=hero.CurrentVitality;
+            new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver().Resolve(fight,hero,skill,[wolf]);
+            int lost=enemyVitality-wolf.CurrentVitality;
+            if(guard>0&&lost!=0||guard==0&&lost<=0||hero.CurrentVitality-before!=Math.Min(missing,lost/2))
+                throw new Exception($"Perce-nuit incorrect : garde={guard}, PV retirés={lost}, soin={hero.CurrentVitality-before}");
+        }
+        GD.Print("PERCE_NUIT_DAMAGE_HEAL_OK");
+    }
+
+    private static void VerifyEngravedStones()
+    {
+        var inventory=new NativePrologueInventory();
+        inventory.Collect(NativePrologueInventory.PencilSite);
+        inventory.ReturnAlexPencil();
+        inventory.Collect(NativePrologueInventory.BlueSite);
+        inventory=NativePrologueInventory.Restore(inventory.Export());
+        var item=inventory.Items.Single(i=>i.DefinitionKey==Leds.GameEngine.Domain.Runs.EngravedStones.RedKey);
+        var blue=inventory.Items.Single(i=>i.DefinitionKey==Leds.GameEngine.Domain.Runs.EngravedStones.BlueKey);
+        if(!item.CanConsumeInCombat||!blue.CanConsumeInCombat||item.IsUsableOutsideCombat||blue.IsUsableOutsideCombat)
+            throw new Exception("Les deux pierres sont des objets utilisables uniquement en combat.");
+        var run=BattleCharsetReference.Start("Vérification",DateTimeOffset.UtcNow);
+        var native=SideBattleSession.StartScenario(run,inventory);
+        if(run.RunItems.Count(i=>i.DefinitionKey==ClearingEncounter.HerbKey)!=2||
+           run.RunItems.Count(i=>i.Id==item.Id||i.Id==blue.Id)!=2)
+            throw new Exception("Les trois récompenses et la pierre bleue doivent être transférées sans doublon ni fusion.");
+        var combat=run.RequireActiveTacticalCombat();
+        var actor=combat.Allies.First();
+        var target=combat.Allies.Last();
+        var before=target.EffectiveAttackPower;
+        Guid? acting=native.View.ActiveCombatantId;
+        if(acting!=actor.Id.Value)throw new Exception("Initiative du test incorrecte.");
+        var targets=native.View.UsableBattleItems.Single(i=>i.ItemId==item.Id.Value).LegalTargetIds;
+        if(targets is null||targets.Count!=4||targets.Any(id=>combat.Enemies.Any(e=>e.Id.Value==id)))
+            throw new Exception("La pierre rouge doit proposer exclusivement les alliés.");
+        try
+        {
+            native.Send(new("item",actor.Id.Value,combat.Enemies.First().Id.Value,Item:item.Id.Value)).GetAwaiter().GetResult();
+            throw new Exception("Une pierre ne doit pas viser un ennemi.");
+        }
+        catch(ConflictException){}
+        if(item.Quantity!=1)throw new Exception("Une cible illégale ne doit pas consommer l’objet.");
+        native.Send(new("item",actor.Id.Value,target.Id.Value,Item:item.Id.Value)).GetAwaiter().GetResult();
+        if(item.Quantity!=0||target.EffectiveAttackPower!=before+(int)Math.Round(target.BaseStatSnapshot.AttackPower*.10)||
+            actor.EffectiveAttackPower!=actor.BaseStatSnapshot.AttackPower||
+            native.View.UsableBattleItems.Any(i=>i.ItemId==item.Id.Value))
+            throw new Exception("L’attaque de l’allié ciblé et la consommation de la pierre rouge doivent être effectives.");
+        var next=native.View.ActiveCombatantId!.Value;
+        native.Send(new("item",next,target.Id.Value,Item:blue.Id.Value)).GetAwaiter().GetResult();
+        if(blue.Quantity!=0||target.EffectiveMagicDamageReductionPercent!=5||
+            native.View.UsableBattleItems.Any(i=>i.ItemId==blue.Id.Value))
+            throw new Exception("La réduction magique de la pierre bleue et sa consommation doivent être effectives.");
+        var recovered=NativePrologueInventory.Restore(inventory.Export());
+        if(recovered.Count(item.DefinitionKey)!=0||recovered.Count(blue.DefinitionKey)!=0||
+           recovered.Count(ClearingEncounter.HerbKey)!=2)
+            throw new Exception("Les consommations des deux pierres doivent survivre à la reprise sans retirer les herbes.");
+        // Exercise the real resolver with a deterministic zero-focus attacker.
+        // Physical hits stay identical and magic hits alone get the blue reduction.
+        var foe=combat.Enemies.First();
+        var resolver=new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver();
+        int ResolveHit(Combatant source,Combatant recipient,string category)
+        {
+            source.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
+            recipient.DebugSetVitals(recipient.MaxVitality,0);
+            var skill=CombatantSkill.Create("test.stone."+category,"Impact contrôlé","Damage","SingleEnemy","Damage",
+                0,0,30,category:category,emotionalRegister:"Neutral");
+            resolver.Resolve(combat,source,skill,[recipient]);
+            return recipient.MaxVitality-recipient.CurrentVitality;
+        }
+        int buffedMagic=ResolveHit(foe,target,"Magic");
+        int buffedPhysical=ResolveHit(foe,target,"Physical");
+        int increasedAttack=ResolveHit(target,foe,"Physical");
+        // Preserve the encounter alive throughout the remaining turns.
+        target.DebugSetVitals(target.MaxVitality,0);foe.DebugSetVitals(foe.MaxVitality,0);
+        for(int turn=1;turn<=3;turn++)
+        {
+            for(int step=0;step<12&&combat.ActiveCombatantId!=target.Id.Value;step++)combat.AdvanceToNextCombatant();
+            if(combat.ActiveCombatantId!=target.Id.Value||target.EffectiveAttackPower<=before||target.EffectiveMagicDamageReductionPercent!=5)
+                throw new Exception($"Les deux pierres doivent durer jusqu’au tour {turn} de l’allié.");
+            combat.AdvanceToNextCombatant();
+            if(turn==3?(target.EffectiveAttackPower!=before||target.EffectiveMagicDamageReductionPercent!=0):
+                (target.EffectiveAttackPower<=before||target.EffectiveMagicDamageReductionPercent!=5))
+                throw new Exception($"Expiration des pierres incorrecte après le tour {turn}.");
+        }
+        int normalMagic=ResolveHit(foe,target,"Magic");
+        int normalPhysical=ResolveHit(foe,target,"Physical");
+        int normalAttack=ResolveHit(target,foe,"Physical");
+        if(normalMagic<=0||buffedMagic!=(int)Math.Round(normalMagic*.95,MidpointRounding.AwayFromZero)||
+           buffedPhysical!=normalPhysical||increasedAttack<=normalAttack)
+            throw new Exception($"Impact des pierres incorrect : magie {buffedMagic}/{normalMagic}, physique {buffedPhysical}/{normalPhysical}, attaque {increasedAttack}/{normalAttack}.");
+        GD.Print("ENGRAVED_STONES_OK : inventaire réel, cible alliée, consommation persistante, dégâts réels et trois tours complets.");
+    }
+
+    private void VerifyCombatArts()
+    {
+        var now=DateTimeOffset.UtcNow;
+        var run=BattleCharsetReference.Start("Vérification Arts",now);
+        var battle=run.RequireActiveTacticalCombat();
+        var party=battle.Allies.ToArray();
+        var hero=party[0];var mina=party[1];var satyr=party[2];var hizumi=party[3];
+        var foe=battle.Enemies.First();
+        var locked=new SideBattleSession(run);
+        void Refuse(SideBattleSession native,SideBattleSession.Order order,Combatant caster)
+        {
+            int before=caster.Mana;
+            try {native.Send(order).GetAwaiter().GetResult();throw new Exception("Art illégal accepté.");}
+            catch(ConflictException){}
+            if(caster.Mana!=before||native.View.ActiveCombatantId!=caster.Id.Value)
+                throw new Exception("Le refus d’un Art ne doit rien consommer.");
+        }
+        Refuse(locked,new(CombatArts.VeilSkill,hero.Id.Value,hero.Id.Value),hero);
+        var inventory=new NativePrologueInventory();
+        inventory.IntroduceArtsFromStory();
+        var native=SideBattleSession.StartScenario(run,inventory);
+        if(!native.View.ArtsIntroduced||native.View.Allies.Single(a=>a.Combatant.Id==hero.Id.Value).Arts!.Single().ManaCost!=10)
+            throw new Exception("Arts de scénario non déverrouillés.");
+        Refuse(native,new(CombatArts.AnalyseSkill,hero.Id.Value,foe.Id.Value),hero);
+        var veil=native.Send(new(CombatArts.VeilSkill,hero.Id.Value,hero.Id.Value)).GetAwaiter().GetResult();
+        var veilCue=veil.Events.First(e=>e.SkillKey==CombatArts.VeilSkill);
+        paint.Prepare(veilCue,Tex);
+        var protection=native.View.Allies.First().Combatant.StatusEffects.Single(s=>s.Key==CombatArts.VeilStatus);
+        if(ArtResult(veilCue)!="Groupe protégé" || StatusCaption(protection)!="Voile · 3 tours" ||
+           StatusCaption(protection with {TicksRemaining=CombatTime.TicksPerTurn+1})!="Voile · 1 tour" ||
+           veilCue.Impacts.Any(i=>ImpactLines(i,true).Any()))
+            throw new Exception("Le Voile doit annoncer une protection de groupe et une durée en tours.");
+        if(party.Any(a=>!paint.TrackIds(a.Id.Value).Contains("bless")))throw new Exception("Protection visible sur chaque allié.");
+        if(hero.Mana!=20||!CombatArts.HasUsed(battle,hero)||party.Any(a=>!a.StatusEffects.Any(e=>e.Key==CombatArts.VeilStatus)))
+            throw new Exception("Voile : coût, limite et protection de groupe.");
+        hero.DebugSetVitals(hero.MaxVitality,0);
+        hero.ApplyDamage(20);
+        if(hero.CurrentVitality!=hero.MaxVitality-19)throw new Exception("Voile : réduction réelle au dernier point d’application.");
+        Refuse(native,new(CombatArts.TelekinesisSkill,mina.Id.Value,foe.Id.Value,Register:CombatArts.Advance),mina);
+        var movement=native.Send(new(CombatArts.TelekinesisSkill,mina.Id.Value,foe.Id.Value,Register:CombatArts.Repel)).GetAwaiter().GetResult();
+        if(mina.Mana!=20||movement.Events.First(e=>e.SkillKey==CombatArts.TelekinesisSkill).RankChanges?.Count!=1)
+            throw new Exception("Télékinésie : coût et déplacement de rang autorisé.");
+        paint.Prepare(movement.Events.First(e=>e.SkillKey==CombatArts.TelekinesisSkill),Tex);
+        if(!paint.TrackIds(foe.Id.Value).Contains("bear"))throw new Exception("Peluche absente du déplacement.");
+        var scan=native.Send(new(CombatArts.AnalyseSkill,satyr.Id.Value,foe.Id.Value)).GetAwaiter().GetResult();
+        paint.Prepare(scan.Events.First(e=>e.SkillKey==CombatArts.AnalyseSkill),Tex);
+        if(!paint.TrackIds(foe.Id.Value).Contains("scan"))throw new Exception("Lecture sans inscription.");
+        if(satyr.Mana!=20||!run.KnowsAnalyzedEnemy(foe.SourceDefinitionKey)||!inventory.KnownAnalyzedEnemyKeys.Contains(foe.SourceDefinitionKey))
+            throw new Exception("Analyse : connaissance permanente non conservée.");
+        hero.DebugSetVitals(hero.MaxVitality-20,0);
+        hero.ApplyStatusEffect(Leds.GameEngine.Domain.Combats.StatusEffects.CombatStatusEffect.Create(
+            "test.art.silence","Silence",Leds.GameEngine.Domain.Combats.StatusEffects.StatusEffectKind.Silence,
+            battle.StatusClockFor(hero.Id.Value),30,sourceCombatantId:foe.Id.Value));
+
+        var soothe=native.Send(new(CombatArts.SoothingSkill,hizumi.Id.Value,hero.Id.Value)).GetAwaiter().GetResult();
+        var soothingCue=soothe.Events.First(e=>e.SkillKey==CombatArts.SoothingSkill);
+        paint.Prepare(soothingCue,Tex);
+        if(ArtResult(soothingCue)!="Altération dissipée")throw new Exception("Dissipation non signalée.");
+        if(!paint.TrackIds(hero.Id.Value).Contains("lily"))throw new Exception("Soin sans lys.");
+        GD.Print("LAVIS_ARTS_EVENTS_OK");
+        if(hizumi.Mana!=23||hero.StatusEffects.Any(e=>e.Key=="test.art.silence")||
+           soothe.Events.First(e=>e.SkillKey==CombatArts.SoothingSkill).Impacts?.Single().VitalityDelta!=-5)
+            throw new Exception("Apaisement : coût, dissipation et 5 % de PV maximum.");
+        var saved=NativePrologueInventory.Restore(inventory.Export());
+        var next=SideBattleSession.StartScenario(BattleCharsetReference.Start("Reprise",now),saved);
+        if(!next.View.Enemies.Single(e=>e.Combatant.SourceDefinitionKey==foe.SourceDefinitionKey).CanInspect)
+            throw new Exception("La connaissance de l’ennemi doit survivre à la rencontre suivante.");
+        for(int i=0;i<20&&battle.ActiveCombatantId!=hero.Id.Value;i++)battle.AdvanceToNextCombatant();
+        Refuse(native,new(CombatArts.VeilSkill,hero.Id.Value,hero.Id.Value),hero);
+        // Independent, deterministic physical/magical/periodic damage and
+        // recipient turn-clock assertions, with no enemy AI in the measurement.
+        var durationFight=BattleCharsetReference.Start("Durée Voile",now).RequireActiveTacticalCombat();
+        var protectedHero=durationFight.Allies.First();
+        var enemy=durationFight.Enemies.First();
+        CombatArts.ApplyVeil(durationFight,protectedHero);
+        var resolver=new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver();
+        int ResolveHit(string category)
+        {
+            enemy.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
+            protectedHero.DebugSetVitals(protectedHero.MaxVitality,0);
+            var skill=CombatantSkill.Create("test.voile."+category,"Impact contrôlé","Damage","SingleEnemy","Damage",
+                0,0,30,category:category,emotionalRegister:"Neutral");
+            resolver.Resolve(durationFight,enemy,skill,[protectedHero]);
+            return protectedHero.MaxVitality-protectedHero.CurrentVitality;
+        }
+        int reducedMagic=ResolveHit("Magic"),reducedPhysical=ResolveHit("Physical");
+        protectedHero.DebugSetVitals(protectedHero.MaxVitality,0);
+        var clock=durationFight.StatusClockFor(protectedHero.Id.Value);
+        protectedHero.ApplyStatusEffect(Leds.GameEngine.Domain.Combats.StatusEffects.CombatStatusEffect.Create(
+            "test.art.poison","Poison",Leds.GameEngine.Domain.Combats.StatusEffects.StatusEffectKind.DamageOverTime,
+            clock,CombatTime.TicksPerTurn,20,tickInterval:CombatTime.TicksPerTurn,sourceCombatantId:enemy.Id.Value));
+        protectedHero.TickStatusEffects(clock+CombatTime.TicksPerTurn);
+        if(protectedHero.CurrentVitality!=protectedHero.MaxVitality-19)throw new Exception("Le Voile doit aussi réduire les dégâts périodiques.");
+        protectedHero.DispelOneStatusStack(e=>e.Key=="test.art.poison");
+        protectedHero.DebugSetVitals(protectedHero.MaxVitality,0);
+        // The caster uses the Art during their current activation; its three
+        // recipient turns are the three following full activations.
+        durationFight.AdvanceToNextCombatant();
+        for(int turn=1;turn<=3;turn++)
+        {
+            for(int step=0;step<12&&durationFight.ActiveCombatantId!=protectedHero.Id.Value;step++)durationFight.AdvanceToNextCombatant();
+            if(!protectedHero.StatusEffects.Any(e=>e.Key==CombatArts.VeilStatus))
+                throw new Exception($"Le Voile doit couvrir le tour {turn}.");
+            durationFight.AdvanceToNextCombatant();
+            if(protectedHero.StatusEffects.Any(e=>e.Key==CombatArts.VeilStatus)!=(turn<3))
+                throw new Exception($"Expiration du Voile incorrecte après le tour {turn}.");
+        }
+        int magic=ResolveHit("Magic"),physical=ResolveHit("Physical");
+        if(reducedMagic!=(int)Math.Round(magic*.95,MidpointRounding.AwayFromZero)||
+           reducedPhysical!=(int)Math.Round(physical*.95,MidpointRounding.AwayFromZero))
+            throw new Exception($"Le Voile doit réduire les deux catégories de dégâts ({reducedMagic}/{magic}, {reducedPhysical}/{physical}).");
+        GD.Print("COMBAT_ARTS_EFFECTS_OK : verrou, coûts 10/10/10/7, ciblage refusé, protection réelle, mouvement, analyse persistante, apaisement, limite.");
+    }
+
+    private static void VerifyFolieFinds()
+    {
+        var bag=new NativePrologueInventory();
+        bag.IntroduceArtsFromStory();
+        bag.ObserveLensNote();bag.ReadLensNote();bag.ObserveLensRock();bag.MoveLensRock();
+        var herb1=bag.Collect("folie-herbe-1");
+        var herb2=bag.Collect("folie-herbe-2");
+        var fragment=bag.Collect("folie-fragment");
+        var key=bag.Collect("folie-cle");
+        if(herb1?.DefinitionKey!=ClearingEncounter.HerbKey||herb2?.DefinitionKey!=ClearingEncounter.HerbKey||
+           fragment is null||key is null||bag.Count(ClearingEncounter.HerbKey)!=2||
+           !fragment.CanConsumeInCombat||fragment.IsUsableOutsideCombat||key.CanConsumeInCombat||key.IsUsableOutsideCombat||
+           bag.Collect("folie-cle")!=null||!NativePrologueInventory.Valid(bag.Export()))
+            throw new Exception("Les quatre trouvailles de la Folie doivent être uniques et utilisables conformément à leur définition.");
+        var saved=bag.Export();
+        bag=NativePrologueInventory.Restore(saved);
+        if(!NativePrologueInventory.Equivalent(saved,bag.Export()))
+            throw new Exception("Les quatre trouvailles doivent survivre à la reprise.");
+        fragment=bag.Items.Single(i=>i.Id==fragment.Id);
+        var run=BattleCharsetReference.Start("Vérification",DateTimeOffset.UtcNow);
+        var native=SideBattleSession.StartScenario(run,bag);
+        var combat=run.RequireActiveTacticalCombat();
+        var actor=combat.Allies.First();
+        var foe=combat.Enemies.First();
+        var item=native.View.UsableBattleItems.Single(i=>i.ItemId==fragment.Id.Value);
+        if(item.TargetingType!="SingleEnemy"||item.LegalTargetIds is null||
+           !item.LegalTargetIds.ToHashSet().SetEquals(combat.Enemies.Where(e=>!e.IsDefeated).Select(e=>e.Id.Value)))
+            throw new Exception("Le fragment doit cibler uniquement un ennemi vivant.");
+        try
+        {
+            native.Send(new("item",actor.Id.Value,actor.Id.Value,Item:fragment.Id.Value)).GetAwaiter().GetResult();
+            throw new Exception("Le fragment ne doit pas viser un allié.");
+        }
+        catch(ConflictException){}
+        if(fragment.Quantity!=1)throw new Exception("Une cible invalide ne doit pas consommer le fragment.");
+        native.Send(new("item",actor.Id.Value,foe.Id.Value,Item:fragment.Id.Value)).GetAwaiter().GetResult();
+        if(fragment.Quantity!=0||!foe.StatusEffects.Any(e=>e.DisplayName=="Aveuglement"))
+            throw new Exception("L’objet consommé doit appliquer l’aveuglement.");
+        var resolver=new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver();
+        foe.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
+        foreach(var ally in combat.Allies)ally.DebugSetVitals(ally.MaxVitality,12);
+        var hp=combat.Allies.Select(a=>(a.CurrentVitality,a.Guard)).ToArray();
+        var group=CombatantSkill.Create("test.folie.blind","Attaque de zone","Damage","AllEnemies","Damage",
+            0,0,30,category:"Magic",emotionalRegister:"Neutral");
+        var missed=resolver.Resolve(combat,foe,group,combat.Allies);
+        if(!combat.Allies.Select(a=>(a.CurrentVitality,a.Guard)).SequenceEqual(hp)||
+           missed.LogEntries.Count(e=>e.Type=="AttackMissed")!=combat.Allies.Count||
+           foe.StatusEffects.Any(e=>e.DisplayName=="Aveuglement"))
+            throw new Exception("La prochaine attaque de zone doit rater toutes ses cibles sans toucher les PV ni la garde.");
+        resolver.Resolve(combat,foe,group,combat.Allies);
+        if(combat.Allies.Select(a=>(a.CurrentVitality,a.Guard)).SequenceEqual(hp))
+            throw new Exception("La deuxième attaque ne doit plus être aveuglée.");
+        // Even a guaranteed basic hit misses; a non-attacking activation
+        // does not consume the effect early, but the owner’s turn expires it.
+        CombatBlindness.Apply(combat,actor,foe,"Fragment bioluminescent");
+        var victim=combat.Allies.Last();
+        victim.DebugSetVitals(victim.MaxVitality,12);
+        var basicMiss=resolver.Resolve(combat,foe,TacticalBasicAttack.For(foe),[victim]);
+        if(victim.CurrentVitality!=victim.MaxVitality||victim.Guard!=12||
+            !basicMiss.LogEntries.Any(e=>e.Type=="AttackMissed")||foe.StatusEffects.Any(e=>e.Kind==Leds.GameEngine.Domain.Combats.StatusEffects.StatusEffectKind.Blind))
+            throw new Exception("L’attaque de base doit rater même si elle est normalement garantie.");
+        foreach(var ally in combat.Allies)ally.DebugSetVitals(ally.MaxVitality,0);
+        CombatBlindness.Apply(combat,actor,foe,"Fragment bioluminescent");
+        CombatBlindness.Apply(combat,actor,foe,"Fragment bioluminescent");
+        for(int i=0;i<20&&combat.ActiveCombatantId!=foe.Id.Value;i++)combat.AdvanceToNextCombatant();
+        if(combat.ActiveCombatantId!=foe.Id.Value||foe.StatusEffects.Count(e=>e.Key==CombatBlindness.Status)!=1)
+            throw new Exception("L’aveuglement doit survivre jusqu’au prochain tour du porteur sans cumuler.");
+        combat.AdvanceToNextCombatant();
+        if(foe.StatusEffects.Any(e=>e.Key==CombatBlindness.Status))
+            throw new Exception("L’aveuglement doit disparaître à la fin du tour, même sans attaque.");
+        var recovered=NativePrologueInventory.Restore(bag.Export());
+        if(recovered.Count(fragment.DefinitionKey)!=0||!recovered.Collected("folie-fragment")||recovered.Count(key.DefinitionKey)!=1)
+            throw new Exception("La consommation et la clé doivent persister.");
+        GD.Print("FOLIE_FINDS_COMBAT_OK : quatre objets uniques, ciblage hostile, attaque ratée, consommation et reprise.");
+    }
+
+    private static void VerifyGreenStone()
+    {
+        var run=BattleCharsetReference.Start("Vérification",DateTimeOffset.UtcNow);
+        var item=Leds.GameEngine.Domain.Runs.EngravedStones.CreateGreen();
+        if(!item.CanConsumeInCombat||!item.IsUsableOutsideCombat||
+            Leds.GameEngine.Domain.Rewards.MerchantTrade.SalePrice(item)!=0||
+            Leds.GameEngine.Domain.Runs.EngravedStones.EffectLabel(item)!=Leds.GameEngine.Domain.Runs.EngravedStones.GreenEffect)
+            throw new Exception("La pierre verte doit être un consommable de groupe sans prix.");
+        run.AddRunItem(item);
+        var combat=run.RequireActiveTacticalCombat();
+        var party=combat.Allies.ToArray();var actor=party[0];var living=party[1];var capped=party[2];var defeated=party[3];
+        actor.DebugSetVitals(actor.MaxVitality-25,0);
+        living.DebugSetVitals(living.MaxVitality-30,0);
+        capped.DebugSetVitals(capped.MaxVitality-4,0);
+        defeated.ApplyVitalityDamage(defeated.CurrentVitality);
+        combat.OnCombatantDefeated(defeated.Id.Value);
+        var native=new SideBattleSession(run);
+        if(native.View.ActiveCombatantId!=actor.Id.Value)throw new Exception("Initiative du test de pierre verte incorrecte.");
+        var card=native.View.UsableBattleItems.Single(i=>i.ItemId==item.Id.Value);
+        if(card.TargetingType!="AllAllies"||card.TacticalAreaShape!="Map"||
+            card.LegalTargetIds is null||card.LegalTargetIds.Count!=3||card.LegalTargetIds.Contains(defeated.Id.Value))
+            throw new Exception("La pierre verte doit viser l’ensemble des alliés vivants.");
+        int[] before=combat.Allies.Select(a=>a.CurrentVitality).ToArray();
+        int[] enemiesBefore=combat.Enemies.Select(a=>a.CurrentVitality).ToArray();
+        try
+        {
+            native.Send(new("item",actor.Id.Value,combat.Enemies.First().Id.Value,Item:item.Id.Value)).GetAwaiter().GetResult();
+            throw new Exception("Une pierre verte ne doit pas viser un ennemi.");
+        }
+        catch(ConflictException){}
+        if(item.Quantity!=1||combat.Allies.Select(a=>a.CurrentVitality).SequenceEqual(before)==false)
+            throw new Exception("Une cible illégale ne doit pas consommer la pierre verte.");
+        var response=native.Send(new("item",actor.Id.Value,Item:item.Id.Value)).GetAwaiter().GetResult();
+        var use=response.Events.First(e=>e.Kind=="Item"&&e.SkillKey==item.DefinitionKey);
+        if(item.Quantity!=0||native.View.UsableBattleItems.Any(i=>i.ItemId==item.Id.Value)||
+            actor.CurrentVitality!=before[0]+15||living.CurrentVitality!=before[1]+15||
+            capped.CurrentVitality!=capped.MaxVitality||defeated.CurrentVitality!=0||
+            !combat.Enemies.Select(a=>a.CurrentVitality).SequenceEqual(enemiesBefore))
+            throw new Exception("La pierre verte doit soigner 15 PV par allié vivant et ne doit pas réanimer.");
+        if(use.Impacts?.Count!=3||Leds.GameEngine.Domain.Rewards.MerchantTrade.SalePrice(item)!=0)
+            throw new Exception("La pierre verte requiert trois soins réels et aucun prix de vente.");
+        GD.Print("GREEN_STONE_OK : soin réel de 15 PV pour tous les alliés vivants, plafond, aucun ennemi ni résurrection et consommation unique.");
+    }
+
+    private static void VerifyPriestessProtection()
+    {
+        var inventory=new NativePrologueInventory();
+        if(inventory.ReceivePriestessBlessing())throw new Exception("La stèle doit d’abord être lue.");
+        inventory.ObservePriestessInscription();
+        if(!inventory.ReceivePriestessBlessing()||inventory.ReceivePriestessBlessing())
+            throw new Exception("Bénédiction unique par scénario.");
+        var state=inventory.Export();
+        inventory=NativePrologueInventory.Restore(state);
+        if(!NativePrologueInventory.Equivalent(state,inventory.Export())||!inventory.PriestessPending)
+            throw new Exception("La bénédiction doit survivre à la reprise avant combat.");
+        var run=ClearingEncounter.Start("Test",DateTimeOffset.UtcNow);
+        var battle=run.RequireActiveTacticalCombat();
+        // This is the actual one-off scenario session factory, not the atelier.
+        SideBattleSession.StartScenario(run,inventory);
+        var hero=battle.Allies.Single();
+        if(inventory.PriestessPending||!inventory.PriestessReceived||!hero.HasPriestessBlessing||
+            inventory.TransferPriestessBlessing(battle)||!hero.StatusEffects.Any(s=>s.Key==Combatant.PriestessBlessingKey))
+            throw new Exception("Transfert unique de la récompense au combat de scénario.");
+        hero.DebugSetVitals(100,10);
+        var restored=NativeRunCheckpoint.Decode(NativeRunCheckpoint.Encode(run)).RequireActiveTacticalCombat();
+        hero=restored.Allies.Single();
+        if(!hero.HasPriestessBlessing||hero.PreviewPriestessDamage(30)!=15||!hero.HasPriestessBlessing||
+            hero.DispelOneStatusStack(s=>s.Key==Combatant.PriestessBlessingKey))
+            throw new Exception("La garde et le survol ne consomment pas la charge, sauvegarde comprise.");
+        hero.ApplyVitalityDamage(10);
+        if(!hero.HasPriestessBlessing||hero.CurrentVitality!=90)throw new Exception("Un coût en PV n’est pas un coup.");
+        hero.ApplyDamage(30);
+        if(hero.CurrentVitality!=85||hero.Guard!=0||hero.HasPriestessBlessing)
+            throw new Exception("Le premier coup de 30 doit coûter 15 et consommer la bénédiction.");
+        if(!NativeDiscoveries.Read(inventory).Single().Resolved||!NativeDiscoveries.Read(NativePrologueInventory.Restore(inventory.Export())).Single().Resolved)
+            throw new Exception("Le journal doit conserver le sceau après consommation et reprise.");
+        hero.ApplyDamage(30);
+        if(hero.CurrentVitality!=55)throw new Exception("Le second coup ne doit plus être réduit.");
+        // Real attack resolver, no tutorial or new encounter connected to Temple.
+        var actual=ClearingEncounter.Start("Test",DateTimeOffset.UtcNow).RequireActiveTacticalCombat();
+        var target=actual.Allies.Single();var wolf=actual.Enemies.Single();
+        target.DebugSetVitals(100,0);
+        target.GrantPriestessBlessing();
+        var resolver=new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver();
+        wolf.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
+        int raw=TacticalBasicAttack.DamageAgainst(wolf,target);
+        resolver.Resolve(actual,wolf,TacticalBasicAttack.For(wolf),[target]);
+        if(target.CurrentVitality!=100-(raw/2+raw%2)||target.HasPriestessBlessing)
+            throw new Exception("Résolution du premier impact de combat incorrecte.");
+        resolver.Resolve(actual,wolf,TacticalBasicAttack.For(wolf),[target]);
+        if(target.CurrentVitality!=100-(raw/2+raw%2)-raw)
+            throw new Exception("Le second impact du vrai résolveur doit être entier.");
+        GD.Print("PRIESTESS_BLESSING_COMBAT_OK : transfert, reprise, premier coup et garde, second entier, aucun effet sur coût PV.");
+    }
+
+    private static void VerifyTransport(SideBattleSession local)
+    {
+        var dto = RunDto.FromDomain(local.Run);
+        var opening = new SpatialHallBattleView(local.View.Id, 4, SpatialHallEncounterState.Active, null, dto, local.View);
+        Guid request = Guid.Empty;
+        var adapter = new SpatialBattleSession(opening, [], (o, _) =>
+        {
+            if (o.ExpectedRunRevision != 4 || o.CombatId != opening.CombatId || o.Action != SpatialHallTurnAction.EndTurn)
+                throw new Exception("Mauvais ordre spatial");
+            if (request == Guid.Empty) { request = o.RequestId; throw new IOException("Réponse perdue (test)"); }
+            if (request != o.RequestId) throw new Exception("Identifiant de relance modifié");
+            return Task.FromResult(new SpatialHallTurnResult(SpatialHallTurnStatus.Replayed, opening with { RunRevision = 5 }));
+        }, CancellationToken.None);
+        var pass = new SideBattleSession.Order("pass", local.View.ActiveCombatantId!.Value);
+        try { adapter.Send(pass).GetAwaiter().GetResult(); throw new Exception("Réponse inattendue"); }
+        catch (IOException) { }
+        adapter.Send(pass).GetAwaiter().GetResult();
+        if (adapter.Current.RunRevision != 5) throw new Exception("Révision incorrecte");
+        GD.Print("SIDE_BATTLE_RETRY_OK");
+    }
+}

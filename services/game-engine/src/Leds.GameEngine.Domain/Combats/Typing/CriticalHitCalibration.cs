@@ -19,6 +19,13 @@ public static class CriticalHitCalibration
     /// <summary>Canonical critical multiplier for tactical combat.</summary>
     public const double TacticalCritMultiplier = 1.6;
 
+    public static double ChanceFor(Combatant actor) => Math.Clamp(
+        CritChanceFromFocus(actor.EffectiveFocus)+actor.EffectiveCriticalChanceBonusPercent/100.0,
+        0,MaxCritChance);
+
+    public static int TacticalAmount(int amount) => (int)Math.Min(int.MaxValue,
+        Math.Round(Math.Max(0,amount)*TacticalCritMultiplier,MidpointRounding.AwayFromZero));
+
     /// <summary>
     /// Maps an attacker's Focus to a critical chance in [0, <see cref="MaxCritChance"/>].
     /// </summary>

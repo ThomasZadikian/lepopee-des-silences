@@ -16,6 +16,8 @@ public static class MinaCombatKit
     public const string LostBeatName = "Temps dérobé";
     public const string RecompositionName = "Recomposition";
     public const string GoldTrailName = "Sillage d’or";
+    public const int EchoPower = 15;
+    public const int RecompositionPower = 20;
     public const string BuriedEchoesFamily = "Échos enfouis";
     public const string OffbeatFamily = "Contretemps";
     public const string BindingFamily = "Raccommodage";
@@ -40,8 +42,8 @@ public static class MinaCombatKit
         if (skill.Key == StandProud)
         {
             List<string> rules = [skill.Tags.Contains("mina.the-world.1")
-                ? "Inflige des dégâts magiques à un ennemi à portée normale. Dégâts +15 %."
-                : "Inflige des dégâts magiques à un ennemi, quel que soit son rang."];
+                ? "L’ourson inflige des dégâts physiques à un ennemi à portée normale. Dégâts +15 %."
+                : "L’ourson inflige des dégâts physiques à un ennemi, quel que soit son rang."];
             if (skill.Tags.Contains("mina.killer-queen.1")) rules.Add("Pose une bombe qui explose après 3 tours et inflige 50 % des dégâts du coup initial.");
             if (skill.Tags.Contains("mina.killer-queen.2")) rules.Add("L’explosion pose une bombe sur les autres ennemis du même rang et des rangs adjacents. Après 2 tours, elle inflige 25 % des dégâts de l’explosion d’origine et ne se propage pas.");
             if (skill.Tags.Contains("mina.killer-queen.3")) rules.Add("Sur une cible déjà porteuse d’une bombe, en ajoute une qui explose en même temps et inflige les mêmes dégâts.");
@@ -53,11 +55,11 @@ public static class MinaCombatKit
         }
         return skill.Key switch
         {
-            Miniature => "Marque un ennemi jusqu’à la fin du combat. La prochaine fois qu’il attaque Mina, la miniature explose avant l’attaque et lui inflige la valeur de l’Attaque de Mina. Mina subit 25 % de dégâts en moins sur cette attaque."
+            Miniature => "Marque un ennemi jusqu’à la fin du combat. La prochaine fois qu’il attaque Mina, la miniature explose avant l’attaque et lui inflige les dégâts d’une attaque physique normale de Mina, mitigés par sa défense physique. Mina subit 25 % de dégâts en moins sur cette attaque."
                 + (skill.Tags.Contains("mina.killer-queen.5") ? " Après l’explosion, la cible subit tous les 3 tours 25 % des dégâts de l’explosion, jusqu’à la fin du combat." : ""),
             TheWorld => "Fait passer le prochain tour de chaque ennemi. Rémanence ignore les rangs jusqu’à la fin du prochain tour de Mina."
                 + (skill.Tags.Contains("mina.the-world.5") ? " Chaque coup infligé à un ennemi dont le temps est figé ajoute 5 % de dégâts subis pendant 2 tours." : ""),
-            Restoration => "Inflige des dégâts magiques à un ennemi. Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit 15 % de dégâts en plus."
+            Restoration => "L’ourson inflige des dégâts physiques à un ennemi. Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit 15 % de dégâts en plus."
                 + (skill.Tags.Contains("mina.crazy-diamond.5") ? " Déplace la cible au rang avant à l’impact." : ""),
             GoldExperience => "Jusqu’à la fin du combat, un allié récupère 5 % de ses PV maximum par tour, ou un ennemi subit 2 % de ses PV maximum en dégâts par tour. Cumulable. Si Mina a moins de 10 % de ses PV maximum, protège Mina à la place : annule les dégâts de la prochaine attaque qui la touche, même en zone, et renvoie 10 % de ces dégâts à l’attaquant.",
             _ => null
@@ -83,8 +85,8 @@ public static class MinaCombatKit
         List<CombatantSkill> result =
         [
             CombatantSkill.Create(StandProud, EchoName, "Damage", diamondHeal ? "AllyOrEnemy" : "SingleEnemy",
-                "Damage", 12, 0, 18, tags: [world ? "melee" : "ranged", .. talentKeys],
-                category: "Magic", tacticalRange: world ? 1 : 3, emotionalRegister: "Folie"),
+                "Damage", 12, 0, EchoPower, tags: [world ? "melee" : "ranged", .. talentKeys],
+                category: "Physical", tacticalRange: world ? 1 : 3, emotionalRegister: "Folie"),
         ];
         if (selected.Length >= ClassicalTalentLoadout.TechniqueRequiredPoints)
         {
@@ -96,7 +98,7 @@ public static class MinaCombatKit
                     "MinaTheWorld", 25, 0, 0, tags: talentKeys, category: "Magic", cooldown: 5, emotionalRegister: "Folie"));
             else if (talentKeys.Contains("mina.crazy-diamond.4"))
                 result.Add(CombatantSkill.Create(Restoration, RecompositionName, "Damage", "SingleEnemy",
-                    "Damage", 15, 0, 24, tags: ["ranged", .. talentKeys], category: "Magic", tacticalRange: 3, cooldown: 3, emotionalRegister: "Folie"));
+                    "Damage", 15, 0, RecompositionPower, tags: ["ranged", .. talentKeys], category: "Physical", tacticalRange: 3, cooldown: 3, emotionalRegister: "Folie"));
         }
         if (talentKeys.Contains("mina.final"))
             result.Add(CombatantSkill.Create(GoldExperience, GoldTrailName, "Buff", "AllyOrEnemy",
@@ -149,7 +151,7 @@ public static class MinaCombatKit
         if (talentKeys.Contains("mina.crazy-diamond.1"))
             return
             [
-                new("mina.diamond.attack", $"{BindingFamily} : Attaque magique", CombatStat.MagicAttack, 25),
+                new("mina.diamond.attack", $"{BindingFamily} : Attaque physique", CombatStat.AttackPower, 25),
                 new("mina.diamond.speed", $"{BindingFamily} : Vitesse", CombatStat.Speed, 15),
             ];
         return [];

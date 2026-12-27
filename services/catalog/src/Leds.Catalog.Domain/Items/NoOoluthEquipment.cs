@@ -1,0 +1,74 @@
+namespace Leds.Catalog.Domain.Items;
+
+/// <summary>Fixed, authored equipment for No'Ooluth. Rarity and fit are
+/// intrinsic to the item; neither rolls nor complete-set multipliers exist.</summary>
+public enum ForestSlot { MainWeapon,Head,Neck,Cape,Wrist,Hand,Legs,Feet,Ring,Relic }
+public enum ForestShop { Weapons,Armor,Accessories,Consumables }
+public readonly record struct ForestBonuses(int Pv=0,int Pm=0,int Attack=0,int Defense=0,int MagicAttack=0,
+    int MagicDefense=0,int Speed=0,int Focus=0,int Guard=0,int Evasion=0)
+{
+    public static ForestBonuses operator +(ForestBonuses a,ForestBonuses b)=>new(
+        a.Pv+b.Pv,a.Pm+b.Pm,a.Attack+b.Attack,a.Defense+b.Defense,a.MagicAttack+b.MagicAttack,
+        a.MagicDefense+b.MagicDefense,a.Speed+b.Speed,a.Focus+b.Focus,a.Guard+b.Guard,a.Evasion+b.Evasion);
+    public string Label=>string.Join(" · ",new (int Value,string Name)[]{
+        (Pv,"PV"),(Pm,"PM"),(Attack,"att. phys."),(Defense,"déf. phys."),(MagicAttack,"att. mag."),
+        (MagicDefense,"déf. mag."),(Speed,"vitesse"),(Focus,"focus"),(Guard,"garde"),(Evasion,"esquive")
+    }.Where(x=>x.Value!=0).Select(x=>$"{x.Value:+#;-#} {x.Name}"));
+}
+public sealed record ForestEquipmentDefinition(string Key,string Name,ForestSlot Slot,ForestBonuses Bonuses,
+    bool Starter,string? Owner=null,string Rarity="Common")
+{
+    public bool Fits(string hero)=>Owner==null||Owner==hero;
+    public ForestShop Merchant=>Slot==ForestSlot.MainWeapon?ForestShop.Weapons:
+        Slot is ForestSlot.Neck or ForestSlot.Ring or ForestSlot.Relic?ForestShop.Accessories:ForestShop.Armor;
+}
+public static class NoOoluthEquipment
+{
+    static ForestEquipmentDefinition S(string key,string name,ForestSlot slot,ForestBonuses bonus,string? owner=null)
+        =>new("starter-"+key,name,slot,bonus,true,owner);
+    static ForestEquipmentDefinition P(string key,string name,ForestSlot slot,ForestBonuses bonus,string? owner=null)
+        =>new("shop-"+key,name,slot,bonus,false,owner);
+    static ForestEquipmentDefinition Alt(string key,string name,ForestSlot slot,ForestBonuses bonus)
+        =>new("alt-"+key,name,slot,bonus,false);
+    public static IReadOnlyList<ForestEquipmentDefinition> All {get;}=Array.AsReadOnly(new[]
+    {
+        S("porteur","Lanterne de l’explorateur",ForestSlot.MainWeapon,new(Attack:2),"porteur"),
+        S("mina","Anneau de toile pour Ourson",ForestSlot.MainWeapon,new(Attack:2),"mina"),
+        S("thomas","Livre de l’explorateur",ForestSlot.MainWeapon,new(Attack:2),"thomas"),
+        S("mane","Sceptre de l’exploratrice",ForestSlot.MainWeapon,new(MagicAttack:2),"mane"),
+        S("head","Capuche de toile",ForestSlot.Head,new(Defense:1)),
+        S("neck","Pendentif de piste",ForestSlot.Neck,new(Focus:1)),
+        S("cape","Cape de voyage",ForestSlot.Cape,new(MagicDefense:1)),
+        S("wrist","Liens de cuir",ForestSlot.Wrist,new(Attack:1)),
+        S("hand","Gants de marche",ForestSlot.Hand,new(MagicAttack:1)),
+        S("legs","Jambières souples",ForestSlot.Legs,new(Evasion:1)),
+        S("feet","Bottes de traverse",ForestSlot.Feet,new(Speed:1)),
+        S("ring","Anneau de voyage",ForestSlot.Ring,new(Pv:5)),
+        S("relic","Médaille de piste",ForestSlot.Relic,new(Pm:5)),
+        P("porteur","Lanterne des crêtes",ForestSlot.MainWeapon,new(Attack:3),"porteur"),
+        P("mina","Anneau de bronze pour Ourson",ForestSlot.MainWeapon,new(Attack:3),"mina"),
+        P("thomas","Livre de terrain relié",ForestSlot.MainWeapon,new(Attack:3),"thomas"),
+        P("mane","Sceptre de bois poli",ForestSlot.MainWeapon,new(MagicAttack:3),"mane"),
+        P("head","Capuchon renforcé",ForestSlot.Head,new(Defense:2)),
+        P("neck","Collier de veille",ForestSlot.Neck,new(Focus:2)),
+        P("cape","Cape des crêtes",ForestSlot.Cape,new(MagicDefense:2)),
+        P("wrist","Brassards cerclés",ForestSlot.Wrist,new(Attack:2)),
+        P("hand","Gants de l’artisan",ForestSlot.Hand,new(MagicAttack:2)),
+        P("legs","Jambières de pisteur",ForestSlot.Legs,new(Evasion:2)),
+        P("feet","Bottes des racines",ForestSlot.Feet,new(Speed:2)),
+        P("ring","Anneau d’endurance",ForestSlot.Ring,new(Pv:7)),
+        P("relic","Médaillon des réserves",ForestSlot.Relic,new(Pm:8)),
+        Alt("foulee","Collier de foulée",ForestSlot.Neck,new(Speed:1,Evasion:1)),
+        Alt("veilleur","Collier du veilleur",ForestSlot.Neck,new(Focus:1,Guard:1)),
+        Alt("force","Bague de force",ForestSlot.Ring,new(Attack:1,Focus:1)),
+        Alt("concentration","Bague de concentration",ForestSlot.Ring,new(MagicAttack:1,Focus:1)),
+        Alt("protectrice","Bague protectrice",ForestSlot.Ring,new(Defense:1,Pv:3)),
+        Alt("isolante","Broche isolante",ForestSlot.Relic,new(MagicDefense:1,Pm:4)),
+        Alt("survie","Médaillon de survie",ForestSlot.Relic,new(Defense:1,Pv:4)),
+        Alt("prisme","Prisme de lecture",ForestSlot.Relic,new(MagicAttack:1,Speed:1))
+    });
+    static readonly IReadOnlyDictionary<string,ForestEquipmentDefinition> ByKey=All.ToDictionary(d=>d.Key,StringComparer.Ordinal);
+    public static ForestEquipmentDefinition? Find(string? key)=>key==null?null:ByKey.GetValueOrDefault(key);
+    public static IEnumerable<ForestEquipmentDefinition> ExplorerKit(string hero)=>All.Where(d=>d.Starter&&d.Fits(hero));
+    public static IEnumerable<ForestEquipmentDefinition> Stock(ForestShop shop)=>All.Where(d=>!d.Starter&&d.Merchant==shop);
+}

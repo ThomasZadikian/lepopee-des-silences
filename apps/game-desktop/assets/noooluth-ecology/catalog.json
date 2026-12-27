@@ -1,0 +1,3834 @@
+{
+  "version": 1,
+  "species": [
+    {
+      "id": "oreanes",
+      "name": "Oréanes",
+      "biomes": [
+        "canopy",
+        "marsh",
+        "roots"
+      ],
+      "climates": [
+        "calm",
+        "frost",
+        "dry",
+        "storm",
+        "transition"
+      ],
+      "groupMin": 5,
+      "groupMax": 12,
+      "motion": "terrestrial",
+      "traits": [
+        "Adultes 6 à 12 fois le héros, jeunes protégés par le groupe",
+        "Accalmie : migration vers l’eau et fougères couchées, gués révélés",
+        "Avant crue : refuge d’altitude, vibrations, envols, rides sur l’eau"
+      ],
+      "reactRadius": 220,
+      "render": "atlas"
+    },
+    {
+      "id": "veloceres",
+      "name": "Vélocères",
+      "biomes": [
+        "canopy",
+        "crags",
+        "red"
+      ],
+      "climates": [
+        "calm",
+        "dry",
+        "storm",
+        "transition"
+      ],
+      "groupMin": 15,
+      "groupMax": 30,
+      "motion": "terrestrial",
+      "traits": [
+        "Bipèdes aux membranes ambrées",
+        "Sentinelles, fuite collective",
+        "Membranes changent de couleur avant l’orage"
+      ],
+      "reactRadius": 180,
+      "render": "atlas"
+    },
+    {
+      "id": "cuirasses-tuf",
+      "name": "Cuirassés de tuf",
+      "biomes": [
+        "crags",
+        "massif"
+      ],
+      "climates": [
+        "calm",
+        "dry",
+        "transition"
+      ],
+      "groupMin": 1,
+      "groupMax": 5,
+      "motion": "terrestrial",
+      "traits": [
+        "Quadrupèdes aux plaques volcaniques",
+        "En sécheresse : enfouissement partiel, déguisement rocheux"
+      ],
+      "reactRadius": 90,
+      "render": "atlas"
+    },
+    {
+      "id": "arborins",
+      "name": "Arborins",
+      "biomes": [
+        "canopy",
+        "roots"
+      ],
+      "climates": [
+        "calm",
+        "storm",
+        "transition"
+      ],
+      "groupMin": 3,
+      "groupMax": 9,
+      "motion": "aerial",
+      "traits": [
+        "Reptiles à quatre ailes, bonds et planés entre branches"
+      ],
+      "reactRadius": 90,
+      "render": "atlas"
+    },
+    {
+      "id": "longues-aigrettes",
+      "name": "Longues-Aigrettes",
+      "biomes": [
+        "marsh"
+      ],
+      "climates": [
+        "calm",
+        "storm",
+        "transition"
+      ],
+      "groupMin": 2,
+      "groupMax": 6,
+      "motion": "terrestrial",
+      "traits": [
+        "Échassiers bleu pâle, chasse immobile puis plongeon du bec"
+      ],
+      "reactRadius": 150,
+      "render": "atlas"
+    },
+    {
+      "id": "leviathins",
+      "name": "Léviathins des vasques",
+      "biomes": [
+        "marsh"
+      ],
+      "climates": [
+        "calm",
+        "storm",
+        "transition"
+      ],
+      "groupMin": 1,
+      "groupMax": 4,
+      "motion": "aquatic",
+      "traits": [
+        "Amphibiens imposants, dos et yeux émergents, sillages"
+      ],
+      "reactRadius": 150,
+      "render": "atlas"
+    },
+    {
+      "id": "ecorchebrumes",
+      "name": "Écorchebrumes",
+      "biomes": [
+        "massif",
+        "crags"
+      ],
+      "climates": [
+        "calm",
+        "storm",
+        "transition"
+      ],
+      "groupMin": 1,
+      "groupMax": 3,
+      "motion": "aerial",
+      "traits": [
+        "Vols planés dans les ascendances, ombres longues au sol"
+      ],
+      "reactRadius": 150,
+      "render": "atlas"
+    },
+    {
+      "id": "ramures-rouges",
+      "name": "Ramures rouges",
+      "biomes": [
+        "red"
+      ],
+      "climates": [
+        "calm",
+        "dry",
+        "transition"
+      ],
+      "groupMin": 3,
+      "groupMax": 7,
+      "motion": "terrestrial",
+      "traits": [
+        "Bois mimétiques, immobilité dans les branches rouges"
+      ],
+      "reactRadius": 150,
+      "render": "atlas"
+    },
+    {
+      "id": "tisseurs-racines",
+      "name": "Tisseurs des racines",
+      "biomes": [
+        "roots"
+      ],
+      "climates": [
+        "calm",
+        "dark",
+        "transition"
+      ],
+      "groupMin": 3,
+      "groupMax": 8,
+      "motion": "terrestrial",
+      "traits": [
+        "Arthropodes, filaments argentés visibles à la rosée"
+      ],
+      "reactRadius": 60,
+      "render": "atlas"
+    },
+    {
+      "id": "fouisseurs-craie",
+      "name": "Fouisseurs de craie",
+      "biomes": [
+        "crags",
+        "massif"
+      ],
+      "climates": [
+        "calm",
+        "dry",
+        "transition"
+      ],
+      "groupMin": 2,
+      "groupMax": 5,
+      "motion": "terrestrial",
+      "traits": [
+        "Reptiles trapus, poussières avant leur émergence"
+      ],
+      "reactRadius": 80,
+      "render": "atlas"
+    },
+    {
+      "id": "nacrelles",
+      "name": "Nacrelles",
+      "biomes": [
+        "marsh"
+      ],
+      "climates": [
+        "calm",
+        "frost",
+        "transition"
+      ],
+      "groupMin": 6,
+      "groupMax": 15,
+      "motion": "aquatic",
+      "traits": [
+        "Poissons translucides, irisations sous l’eau et sous la glace"
+      ],
+      "reactRadius": 60,
+      "render": "atlas"
+    },
+    {
+      "id": "papillons-lunaires",
+      "name": "Papillons lunaires",
+      "biomes": [
+        "marsh",
+        "canopy",
+        "roots",
+        "red"
+      ],
+      "climates": [
+        "dark"
+      ],
+      "groupMin": 4,
+      "groupMax": 9,
+      "motion": "aerial",
+      "traits": [
+        "Floraison nocturne, regroupement près des fleurs, suivent les frondes rétractiles"
+      ],
+      "reactRadius": 120,
+      "render": "moth"
+    },
+    {
+      "id": "salamandres-luminescentes",
+      "name": "Salamandres luminescentes",
+      "biomes": [
+        "marsh",
+        "roots"
+      ],
+      "climates": [
+        "dark"
+      ],
+      "groupMin": 4,
+      "groupMax": 8,
+      "motion": "aquatic",
+      "traits": [
+        "Colonies familiales, ligne phosphorescente et sillages",
+        "Indices de cavités et de sources"
+      ],
+      "reactRadius": 110,
+      "render": "newt"
+    },
+    {
+      "id": "meduses-aeriennes",
+      "name": "Méduses aériennes",
+      "biomes": [
+        "marsh",
+        "roots"
+      ],
+      "climates": [
+        "dark"
+      ],
+      "groupMin": 1,
+      "groupMax": 5,
+      "motion": "aerial",
+      "traits": [
+        "Poches translucides, filaments, courants d’air chaud, rares"
+      ],
+      "reactRadius": 90,
+      "render": "atlas"
+    },
+    {
+      "id": "noctaires",
+      "name": "Noctaires",
+      "biomes": [
+        "canopy",
+        "roots",
+        "red"
+      ],
+      "climates": [
+        "dark"
+      ],
+      "groupMin": 1,
+      "groupMax": 3,
+      "motion": "terrestrial",
+      "traits": [
+        "Prédateurs nocturnes à quatre yeux, reculent dans le sous-bois",
+        "Ambiance uniquement initialement, distincts des Veilleurs du temple"
+      ],
+      "reactRadius": 210,
+      "render": "atlas"
+    }
+  ],
+  "habitats": [
+    {
+      "id": "oreanes-banks",
+      "species": "oreanes",
+      "sector": "marsh",
+      "center": [
+        1872,
+        788
+      ],
+      "radius": [
+        1123,
+        935
+      ],
+      "count": 6,
+      "period": 212,
+      "bodyWidth": 420,
+      "climates": [
+        "calm",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          1284,
+          123
+        ],
+        [
+          1376,
+          120
+        ],
+        [
+          1469,
+          120
+        ],
+        [
+          1540,
+          144
+        ],
+        [
+          1573,
+          230
+        ],
+        [
+          1653,
+          271
+        ],
+        [
+          1746,
+          266
+        ],
+        [
+          1838,
+          256
+        ],
+        [
+          1828,
+          307
+        ],
+        [
+          1786,
+          389
+        ],
+        [
+          1804,
+          478
+        ],
+        [
+          1875,
+          537
+        ],
+        [
+          1952,
+          588
+        ],
+        [
+          2042,
+          604
+        ],
+        [
+          2135,
+          604
+        ],
+        [
+          2227,
+          594
+        ],
+        [
+          2309,
+          552
+        ],
+        [
+          2383,
+          496
+        ],
+        [
+          2402,
+          408
+        ],
+        [
+          2358,
+          328
+        ],
+        [
+          2366,
+          304
+        ],
+        [
+          2450,
+          342
+        ],
+        [
+          2537,
+          375
+        ],
+        [
+          2628,
+          394
+        ],
+        [
+          2680,
+          445
+        ],
+        [
+          2680,
+          538
+        ],
+        [
+          2680,
+          631
+        ],
+        [
+          2680,
+          724
+        ],
+        [
+          2680,
+          817
+        ],
+        [
+          2639,
+          884
+        ],
+        [
+          2569,
+          945
+        ],
+        [
+          2496,
+          1000
+        ],
+        [
+          2413,
+          1041
+        ],
+        [
+          2331,
+          1084
+        ],
+        [
+          2250,
+          1130
+        ],
+        [
+          2165,
+          1167
+        ],
+        [
+          2077,
+          1197
+        ],
+        [
+          1990,
+          1228
+        ],
+        [
+          1909,
+          1271
+        ],
+        [
+          1834,
+          1327
+        ],
+        [
+          1762,
+          1385
+        ],
+        [
+          1696,
+          1450
+        ],
+        [
+          1605,
+          1456
+        ],
+        [
+          1512,
+          1456
+        ],
+        [
+          1419,
+          1456
+        ],
+        [
+          1326,
+          1456
+        ],
+        [
+          1240,
+          1444
+        ],
+        [
+          1204,
+          1359
+        ],
+        [
+          1162,
+          1276
+        ],
+        [
+          1105,
+          1203
+        ],
+        [
+          1063,
+          1140
+        ],
+        [
+          1137,
+          1085
+        ],
+        [
+          1208,
+          1025
+        ],
+        [
+          1276,
+          962
+        ],
+        [
+          1347,
+          902
+        ],
+        [
+          1411,
+          836
+        ],
+        [
+          1464,
+          760
+        ],
+        [
+          1483,
+          671
+        ],
+        [
+          1454,
+          582
+        ],
+        [
+          1412,
+          500
+        ],
+        [
+          1358,
+          425
+        ],
+        [
+          1285,
+          367
+        ],
+        [
+          1243,
+          304
+        ],
+        [
+          1261,
+          213
+        ]
+      ],
+      "refuge": null
+    },
+    {
+      "id": "oreanes-refuge",
+      "species": "oreanes",
+      "sector": "marsh",
+      "center": [
+        1872,
+        788
+      ],
+      "radius": [
+        1123,
+        935
+      ],
+      "count": 6,
+      "period": 212,
+      "bodyWidth": 420,
+      "climates": [
+        "frost",
+        "dry",
+        "storm"
+      ],
+      "waypoints": [
+        [
+          1284,
+          123
+        ],
+        [
+          1376,
+          120
+        ],
+        [
+          1469,
+          120
+        ],
+        [
+          1540,
+          144
+        ],
+        [
+          1573,
+          230
+        ],
+        [
+          1653,
+          271
+        ],
+        [
+          1746,
+          266
+        ],
+        [
+          1838,
+          256
+        ],
+        [
+          1828,
+          307
+        ],
+        [
+          1786,
+          389
+        ],
+        [
+          1804,
+          478
+        ],
+        [
+          1875,
+          537
+        ],
+        [
+          1952,
+          588
+        ],
+        [
+          2042,
+          604
+        ],
+        [
+          2135,
+          604
+        ],
+        [
+          2227,
+          594
+        ],
+        [
+          2309,
+          552
+        ],
+        [
+          2383,
+          496
+        ],
+        [
+          2402,
+          408
+        ],
+        [
+          2358,
+          328
+        ],
+        [
+          2366,
+          304
+        ],
+        [
+          2450,
+          342
+        ],
+        [
+          2537,
+          375
+        ],
+        [
+          2628,
+          394
+        ],
+        [
+          2680,
+          445
+        ],
+        [
+          2680,
+          538
+        ],
+        [
+          2680,
+          631
+        ],
+        [
+          2680,
+          724
+        ],
+        [
+          2680,
+          817
+        ],
+        [
+          2639,
+          884
+        ],
+        [
+          2569,
+          945
+        ],
+        [
+          2496,
+          1000
+        ],
+        [
+          2413,
+          1041
+        ],
+        [
+          2331,
+          1084
+        ],
+        [
+          2250,
+          1130
+        ],
+        [
+          2165,
+          1167
+        ],
+        [
+          2077,
+          1197
+        ],
+        [
+          1990,
+          1228
+        ],
+        [
+          1909,
+          1271
+        ],
+        [
+          1834,
+          1327
+        ],
+        [
+          1762,
+          1385
+        ],
+        [
+          1696,
+          1450
+        ],
+        [
+          1605,
+          1456
+        ],
+        [
+          1512,
+          1456
+        ],
+        [
+          1419,
+          1456
+        ],
+        [
+          1326,
+          1456
+        ],
+        [
+          1240,
+          1444
+        ],
+        [
+          1204,
+          1359
+        ],
+        [
+          1162,
+          1276
+        ],
+        [
+          1105,
+          1203
+        ],
+        [
+          1063,
+          1140
+        ],
+        [
+          1137,
+          1085
+        ],
+        [
+          1208,
+          1025
+        ],
+        [
+          1276,
+          962
+        ],
+        [
+          1347,
+          902
+        ],
+        [
+          1411,
+          836
+        ],
+        [
+          1464,
+          760
+        ],
+        [
+          1483,
+          671
+        ],
+        [
+          1454,
+          582
+        ],
+        [
+          1412,
+          500
+        ],
+        [
+          1358,
+          425
+        ],
+        [
+          1285,
+          367
+        ],
+        [
+          1243,
+          304
+        ],
+        [
+          1261,
+          213
+        ]
+      ],
+      "refuge": null
+    },
+    {
+      "id": "oreanes-gue",
+      "species": "oreanes",
+      "sector": "canopy-4",
+      "center": [
+        1400,
+        882
+      ],
+      "radius": [
+        1598,
+        760
+      ],
+      "count": 5,
+      "period": 330,
+      "bodyWidth": 370,
+      "climates": [
+        "calm"
+      ],
+      "waypoints": [
+        [
+          780,
+          272
+        ],
+        [
+          873,
+          293
+        ],
+        [
+          963,
+          325
+        ],
+        [
+          1033,
+          366
+        ],
+        [
+          972,
+          438
+        ],
+        [
+          980,
+          532
+        ],
+        [
+          1041,
+          607
+        ],
+        [
+          1132,
+          619
+        ],
+        [
+          1225,
+          596
+        ],
+        [
+          1318,
+          613
+        ],
+        [
+          1407,
+          651
+        ],
+        [
+          1495,
+          688
+        ],
+        [
+          1590,
+          692
+        ],
+        [
+          1679,
+          659
+        ],
+        [
+          1753,
+          601
+        ],
+        [
+          1804,
+          530
+        ],
+        [
+          1878,
+          469
+        ],
+        [
+          1968,
+          460
+        ],
+        [
+          2061,
+          437
+        ],
+        [
+          2155,
+          424
+        ],
+        [
+          2247,
+          448
+        ],
+        [
+          2330,
+          494
+        ],
+        [
+          2414,
+          541
+        ],
+        [
+          2505,
+          570
+        ],
+        [
+          2598,
+          591
+        ],
+        [
+          2693,
+          604
+        ],
+        [
+          2716,
+          683
+        ],
+        [
+          2716,
+          780
+        ],
+        [
+          2685,
+          858
+        ],
+        [
+          2614,
+          920
+        ],
+        [
+          2539,
+          979
+        ],
+        [
+          2448,
+          980
+        ],
+        [
+          2374,
+          926
+        ],
+        [
+          2285,
+          891
+        ],
+        [
+          2191,
+          876
+        ],
+        [
+          2100,
+          890
+        ],
+        [
+          2071,
+          977
+        ],
+        [
+          2122,
+          1057
+        ],
+        [
+          2206,
+          1101
+        ],
+        [
+          2299,
+          1118
+        ],
+        [
+          2301,
+          1210
+        ],
+        [
+          2280,
+          1263
+        ],
+        [
+          2186,
+          1285
+        ],
+        [
+          2138,
+          1208
+        ],
+        [
+          2060,
+          1156
+        ],
+        [
+          1965,
+          1145
+        ],
+        [
+          1872,
+          1170
+        ],
+        [
+          1806,
+          1233
+        ],
+        [
+          1831,
+          1322
+        ],
+        [
+          1872,
+          1385
+        ],
+        [
+          1777,
+          1397
+        ],
+        [
+          1693,
+          1443
+        ],
+        [
+          1612,
+          1492
+        ],
+        [
+          1516,
+          1492
+        ],
+        [
+          1420,
+          1492
+        ],
+        [
+          1324,
+          1492
+        ],
+        [
+          1228,
+          1492
+        ],
+        [
+          1154,
+          1440
+        ],
+        [
+          1066,
+          1404
+        ],
+        [
+          982,
+          1364
+        ],
+        [
+          914,
+          1297
+        ],
+        [
+          839,
+          1237
+        ],
+        [
+          754,
+          1196
+        ],
+        [
+          662,
+          1168
+        ],
+        [
+          632,
+          1119
+        ],
+        [
+          706,
+          1061
+        ],
+        [
+          748,
+          978
+        ],
+        [
+          709,
+          891
+        ],
+        [
+          634,
+          833
+        ],
+        [
+          549,
+          790
+        ],
+        [
+          454,
+          796
+        ],
+        [
+          363,
+          819
+        ],
+        [
+          303,
+          894
+        ],
+        [
+          241,
+          853
+        ],
+        [
+          147,
+          852
+        ],
+        [
+          84,
+          800
+        ],
+        [
+          84,
+          703
+        ],
+        [
+          84,
+          607
+        ],
+        [
+          173,
+          583
+        ],
+        [
+          231,
+          649
+        ],
+        [
+          316,
+          691
+        ],
+        [
+          409,
+          714
+        ],
+        [
+          504,
+          728
+        ],
+        [
+          600,
+          728
+        ],
+        [
+          693,
+          727
+        ],
+        [
+          788,
+          736
+        ],
+        [
+          881,
+          713
+        ],
+        [
+          956,
+          659
+        ],
+        [
+          988,
+          570
+        ],
+        [
+          936,
+          493
+        ],
+        [
+          853,
+          448
+        ],
+        [
+          758,
+          437
+        ],
+        [
+          667,
+          450
+        ],
+        [
+          585,
+          402
+        ],
+        [
+          627,
+          378
+        ],
+        [
+          702,
+          320
+        ]
+      ],
+      "refuge": null
+    },
+    {
+      "id": "veloceres-plateau",
+      "species": "veloceres",
+      "sector": "crags-3",
+      "center": [
+        1368,
+        716
+      ],
+      "radius": [
+        352,
+        236
+      ],
+      "count": 20,
+      "period": 37,
+      "bodyWidth": 105,
+      "climates": [
+        "calm",
+        "dry",
+        "storm",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          1643,
+          716
+        ],
+        [
+          1633,
+          764
+        ],
+        [
+          1606,
+          808
+        ],
+        [
+          1562,
+          846
+        ],
+        [
+          1505,
+          875
+        ],
+        [
+          1439,
+          894
+        ],
+        [
+          1368,
+          900
+        ],
+        [
+          1297,
+          894
+        ],
+        [
+          1231,
+          875
+        ],
+        [
+          1174,
+          846
+        ],
+        [
+          1130,
+          808
+        ],
+        [
+          1103,
+          764
+        ],
+        [
+          1093,
+          716
+        ],
+        [
+          1103,
+          668
+        ],
+        [
+          1130,
+          624
+        ],
+        [
+          1174,
+          586
+        ],
+        [
+          1231,
+          557
+        ],
+        [
+          1297,
+          538
+        ],
+        [
+          1368,
+          532
+        ],
+        [
+          1439,
+          538
+        ],
+        [
+          1505,
+          557
+        ],
+        [
+          1562,
+          586
+        ],
+        [
+          1606,
+          624
+        ],
+        [
+          1633,
+          668
+        ]
+      ],
+      "refuge": [
+        1495,
+        607
+      ]
+    },
+    {
+      "id": "veloceres-bosquet",
+      "species": "veloceres",
+      "sector": "red-3",
+      "center": [
+        1512,
+        960
+      ],
+      "radius": [
+        236,
+        192
+      ],
+      "count": 16,
+      "period": 31,
+      "bodyWidth": 96,
+      "climates": [
+        "calm",
+        "dry",
+        "storm",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          1696,
+          960
+        ],
+        [
+          1690,
+          999
+        ],
+        [
+          1671,
+          1035
+        ],
+        [
+          1642,
+          1066
+        ],
+        [
+          1604,
+          1090
+        ],
+        [
+          1560,
+          1105
+        ],
+        [
+          1512,
+          1110
+        ],
+        [
+          1464,
+          1105
+        ],
+        [
+          1420,
+          1090
+        ],
+        [
+          1382,
+          1066
+        ],
+        [
+          1353,
+          1035
+        ],
+        [
+          1334,
+          999
+        ],
+        [
+          1328,
+          960
+        ],
+        [
+          1334,
+          921
+        ],
+        [
+          1353,
+          885
+        ],
+        [
+          1382,
+          854
+        ],
+        [
+          1420,
+          830
+        ],
+        [
+          1464,
+          815
+        ],
+        [
+          1512,
+          810
+        ],
+        [
+          1560,
+          815
+        ],
+        [
+          1604,
+          830
+        ],
+        [
+          1642,
+          854
+        ],
+        [
+          1671,
+          885
+        ],
+        [
+          1690,
+          921
+        ]
+      ],
+      "refuge": [
+        1597,
+        872
+      ]
+    },
+    {
+      "id": "cuirasses-tuf-pied",
+      "species": "cuirasses-tuf",
+      "sector": "massif-3",
+      "center": [
+        1796,
+        696
+      ],
+      "radius": [
+        220,
+        128
+      ],
+      "count": 3,
+      "period": 49,
+      "bodyWidth": 220,
+      "climates": [
+        "calm",
+        "dry",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          1968,
+          696
+        ],
+        [
+          1962,
+          722
+        ],
+        [
+          1945,
+          746
+        ],
+        [
+          1917,
+          767
+        ],
+        [
+          1882,
+          782
+        ],
+        [
+          1840,
+          792
+        ],
+        [
+          1796,
+          796
+        ],
+        [
+          1752,
+          792
+        ],
+        [
+          1710,
+          782
+        ],
+        [
+          1675,
+          767
+        ],
+        [
+          1647,
+          746
+        ],
+        [
+          1630,
+          722
+        ],
+        [
+          1624,
+          696
+        ],
+        [
+          1630,
+          670
+        ],
+        [
+          1647,
+          646
+        ],
+        [
+          1675,
+          625
+        ],
+        [
+          1710,
+          610
+        ],
+        [
+          1752,
+          600
+        ],
+        [
+          1796,
+          596
+        ],
+        [
+          1840,
+          600
+        ],
+        [
+          1882,
+          610
+        ],
+        [
+          1917,
+          625
+        ],
+        [
+          1945,
+          646
+        ],
+        [
+          1962,
+          670
+        ]
+      ],
+      "refuge": [
+        1875,
+        637
+      ]
+    },
+    {
+      "id": "arborins-canopy",
+      "species": "arborins",
+      "sector": "canopy-2",
+      "center": [
+        1880,
+        404
+      ],
+      "radius": [
+        352,
+        152
+      ],
+      "count": 5,
+      "period": 18,
+      "bodyWidth": 92,
+      "climates": [
+        "calm",
+        "storm",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          2155,
+          404
+        ],
+        [
+          2145,
+          435
+        ],
+        [
+          2118,
+          463
+        ],
+        [
+          2074,
+          488
+        ],
+        [
+          2017,
+          507
+        ],
+        [
+          1951,
+          519
+        ],
+        [
+          1880,
+          523
+        ],
+        [
+          1809,
+          519
+        ],
+        [
+          1743,
+          507
+        ],
+        [
+          1686,
+          488
+        ],
+        [
+          1642,
+          463
+        ],
+        [
+          1615,
+          435
+        ],
+        [
+          1605,
+          404
+        ],
+        [
+          1615,
+          373
+        ],
+        [
+          1642,
+          345
+        ],
+        [
+          1686,
+          320
+        ],
+        [
+          1743,
+          301
+        ],
+        [
+          1809,
+          289
+        ],
+        [
+          1880,
+          285
+        ],
+        [
+          1951,
+          289
+        ],
+        [
+          2017,
+          301
+        ],
+        [
+          2074,
+          320
+        ],
+        [
+          2118,
+          345
+        ],
+        [
+          2145,
+          373
+        ]
+      ]
+    },
+    {
+      "id": "aigrettes-banks",
+      "species": "longues-aigrettes",
+      "sector": "marsh-3",
+      "center": [
+        1520,
+        968
+      ],
+      "radius": [
+        136,
+        96
+      ],
+      "count": 3,
+      "period": 29,
+      "bodyWidth": 115,
+      "climates": [
+        "calm",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          1626,
+          968
+        ],
+        [
+          1622,
+          987
+        ],
+        [
+          1612,
+          1005
+        ],
+        [
+          1595,
+          1021
+        ],
+        [
+          1573,
+          1033
+        ],
+        [
+          1547,
+          1040
+        ],
+        [
+          1520,
+          1043
+        ],
+        [
+          1493,
+          1040
+        ],
+        [
+          1467,
+          1033
+        ],
+        [
+          1445,
+          1021
+        ],
+        [
+          1428,
+          1005
+        ],
+        [
+          1418,
+          987
+        ],
+        [
+          1414,
+          968
+        ],
+        [
+          1418,
+          949
+        ],
+        [
+          1428,
+          931
+        ],
+        [
+          1445,
+          915
+        ],
+        [
+          1467,
+          903
+        ],
+        [
+          1493,
+          896
+        ],
+        [
+          1520,
+          893
+        ],
+        [
+          1547,
+          896
+        ],
+        [
+          1573,
+          903
+        ],
+        [
+          1595,
+          915
+        ],
+        [
+          1612,
+          931
+        ],
+        [
+          1622,
+          949
+        ]
+      ],
+      "refuge": [
+        1569,
+        924
+      ]
+    },
+    {
+      "id": "aigrettes-refuge",
+      "species": "longues-aigrettes",
+      "sector": "marsh",
+      "center": [
+        1492,
+        608
+      ],
+      "radius": [
+        128,
+        80
+      ],
+      "count": 3,
+      "period": 34,
+      "bodyWidth": 115,
+      "climates": [
+        "storm"
+      ],
+      "waypoints": [
+        [
+          1592,
+          608
+        ],
+        [
+          1588,
+          624
+        ],
+        [
+          1578,
+          639
+        ],
+        [
+          1563,
+          652
+        ],
+        [
+          1542,
+          662
+        ],
+        [
+          1518,
+          668
+        ],
+        [
+          1492,
+          670
+        ],
+        [
+          1466,
+          668
+        ],
+        [
+          1442,
+          662
+        ],
+        [
+          1421,
+          652
+        ],
+        [
+          1406,
+          639
+        ],
+        [
+          1396,
+          624
+        ],
+        [
+          1392,
+          608
+        ],
+        [
+          1396,
+          592
+        ],
+        [
+          1406,
+          577
+        ],
+        [
+          1421,
+          564
+        ],
+        [
+          1442,
+          554
+        ],
+        [
+          1466,
+          548
+        ],
+        [
+          1492,
+          546
+        ],
+        [
+          1518,
+          548
+        ],
+        [
+          1542,
+          554
+        ],
+        [
+          1563,
+          564
+        ],
+        [
+          1578,
+          577
+        ],
+        [
+          1588,
+          592
+        ]
+      ],
+      "refuge": [
+        1538,
+        571
+      ]
+    },
+    {
+      "id": "leviathins-cascades",
+      "species": "leviathins",
+      "sector": "marsh-3",
+      "center": [
+        712,
+        660
+      ],
+      "radius": [
+        268,
+        160
+      ],
+      "count": 2,
+      "period": 44,
+      "bodyWidth": 260,
+      "climates": [
+        "calm",
+        "transition",
+        "storm"
+      ],
+      "waypoints": [
+        [
+          921,
+          660
+        ],
+        [
+          914,
+          692
+        ],
+        [
+          893,
+          722
+        ],
+        [
+          860,
+          748
+        ],
+        [
+          817,
+          768
+        ],
+        [
+          766,
+          781
+        ],
+        [
+          712,
+          785
+        ],
+        [
+          658,
+          781
+        ],
+        [
+          607,
+          768
+        ],
+        [
+          564,
+          748
+        ],
+        [
+          531,
+          722
+        ],
+        [
+          510,
+          692
+        ],
+        [
+          503,
+          660
+        ],
+        [
+          510,
+          628
+        ],
+        [
+          531,
+          598
+        ],
+        [
+          564,
+          572
+        ],
+        [
+          607,
+          552
+        ],
+        [
+          658,
+          539
+        ],
+        [
+          712,
+          535
+        ],
+        [
+          766,
+          539
+        ],
+        [
+          817,
+          552
+        ],
+        [
+          860,
+          572
+        ],
+        [
+          893,
+          598
+        ],
+        [
+          914,
+          628
+        ]
+      ]
+    },
+    {
+      "id": "leviathins-basin",
+      "species": "leviathins",
+      "sector": "basin",
+      "center": [
+        1300,
+        780
+      ],
+      "radius": [
+        272,
+        160
+      ],
+      "count": 2,
+      "period": 46,
+      "bodyWidth": 270,
+      "climates": [
+        "calm",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          1512,
+          780
+        ],
+        [
+          1505,
+          812
+        ],
+        [
+          1484,
+          842
+        ],
+        [
+          1450,
+          868
+        ],
+        [
+          1406,
+          888
+        ],
+        [
+          1355,
+          901
+        ],
+        [
+          1300,
+          905
+        ],
+        [
+          1245,
+          901
+        ],
+        [
+          1194,
+          888
+        ],
+        [
+          1150,
+          868
+        ],
+        [
+          1116,
+          842
+        ],
+        [
+          1095,
+          812
+        ],
+        [
+          1088,
+          780
+        ],
+        [
+          1095,
+          748
+        ],
+        [
+          1116,
+          718
+        ],
+        [
+          1150,
+          692
+        ],
+        [
+          1194,
+          672
+        ],
+        [
+          1245,
+          659
+        ],
+        [
+          1300,
+          655
+        ],
+        [
+          1355,
+          659
+        ],
+        [
+          1406,
+          672
+        ],
+        [
+          1450,
+          692
+        ],
+        [
+          1484,
+          718
+        ],
+        [
+          1505,
+          748
+        ]
+      ]
+    },
+    {
+      "id": "ecorchebrumes-massif",
+      "species": "ecorchebrumes",
+      "sector": "massif-2",
+      "center": [
+        1468,
+        284
+      ],
+      "radius": [
+        440,
+        148
+      ],
+      "count": 2,
+      "period": 26,
+      "bodyWidth": 280,
+      "climates": [
+        "calm",
+        "storm",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          1811,
+          284
+        ],
+        [
+          1800,
+          314
+        ],
+        [
+          1765,
+          342
+        ],
+        [
+          1711,
+          366
+        ],
+        [
+          1640,
+          384
+        ],
+        [
+          1557,
+          396
+        ],
+        [
+          1468,
+          399
+        ],
+        [
+          1379,
+          396
+        ],
+        [
+          1296,
+          384
+        ],
+        [
+          1225,
+          366
+        ],
+        [
+          1171,
+          342
+        ],
+        [
+          1136,
+          314
+        ],
+        [
+          1125,
+          284
+        ],
+        [
+          1136,
+          254
+        ],
+        [
+          1171,
+          226
+        ],
+        [
+          1225,
+          202
+        ],
+        [
+          1296,
+          184
+        ],
+        [
+          1379,
+          172
+        ],
+        [
+          1468,
+          169
+        ],
+        [
+          1557,
+          172
+        ],
+        [
+          1640,
+          184
+        ],
+        [
+          1711,
+          202
+        ],
+        [
+          1765,
+          226
+        ],
+        [
+          1800,
+          254
+        ]
+      ]
+    },
+    {
+      "id": "ramures-rouges-bosquet",
+      "species": "ramures-rouges",
+      "sector": "red-4",
+      "center": [
+        1744,
+        824
+      ],
+      "radius": [
+        296,
+        192
+      ],
+      "count": 5,
+      "period": 57,
+      "bodyWidth": 160,
+      "climates": [
+        "calm",
+        "dry",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          1975,
+          824
+        ],
+        [
+          1967,
+          863
+        ],
+        [
+          1944,
+          899
+        ],
+        [
+          1907,
+          930
+        ],
+        [
+          1859,
+          954
+        ],
+        [
+          1804,
+          969
+        ],
+        [
+          1744,
+          974
+        ],
+        [
+          1684,
+          969
+        ],
+        [
+          1629,
+          954
+        ],
+        [
+          1581,
+          930
+        ],
+        [
+          1544,
+          899
+        ],
+        [
+          1521,
+          863
+        ],
+        [
+          1513,
+          824
+        ],
+        [
+          1521,
+          785
+        ],
+        [
+          1544,
+          749
+        ],
+        [
+          1581,
+          718
+        ],
+        [
+          1629,
+          694
+        ],
+        [
+          1684,
+          679
+        ],
+        [
+          1744,
+          674
+        ],
+        [
+          1804,
+          679
+        ],
+        [
+          1859,
+          694
+        ],
+        [
+          1907,
+          718
+        ],
+        [
+          1944,
+          749
+        ],
+        [
+          1967,
+          785
+        ]
+      ]
+    },
+    {
+      "id": "tisseurs-racines-pont",
+      "species": "tisseurs-racines",
+      "sector": "roots-2",
+      "center": [
+        1200,
+        1028
+      ],
+      "radius": [
+        180,
+        100
+      ],
+      "count": 6,
+      "period": 22,
+      "bodyWidth": 55,
+      "climates": [
+        "calm",
+        "dark",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          1340,
+          1028
+        ],
+        [
+          1336,
+          1048
+        ],
+        [
+          1322,
+          1067
+        ],
+        [
+          1299,
+          1083
+        ],
+        [
+          1270,
+          1096
+        ],
+        [
+          1236,
+          1103
+        ],
+        [
+          1200,
+          1106
+        ],
+        [
+          1164,
+          1103
+        ],
+        [
+          1130,
+          1096
+        ],
+        [
+          1101,
+          1083
+        ],
+        [
+          1078,
+          1067
+        ],
+        [
+          1064,
+          1048
+        ],
+        [
+          1060,
+          1028
+        ],
+        [
+          1064,
+          1008
+        ],
+        [
+          1078,
+          989
+        ],
+        [
+          1101,
+          973
+        ],
+        [
+          1130,
+          960
+        ],
+        [
+          1164,
+          953
+        ],
+        [
+          1200,
+          950
+        ],
+        [
+          1236,
+          953
+        ],
+        [
+          1270,
+          960
+        ],
+        [
+          1299,
+          973
+        ],
+        [
+          1322,
+          989
+        ],
+        [
+          1336,
+          1008
+        ]
+      ]
+    },
+    {
+      "id": "fouisseurs-craie-fossiles",
+      "species": "fouisseurs-craie",
+      "sector": "crags",
+      "center": [
+        1004,
+        948
+      ],
+      "radius": [
+        204,
+        112
+      ],
+      "count": 4,
+      "period": 33,
+      "bodyWidth": 96,
+      "climates": [
+        "calm",
+        "dry",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          1163,
+          948
+        ],
+        [
+          1158,
+          971
+        ],
+        [
+          1142,
+          992
+        ],
+        [
+          1117,
+          1010
+        ],
+        [
+          1084,
+          1024
+        ],
+        [
+          1045,
+          1032
+        ],
+        [
+          1004,
+          1035
+        ],
+        [
+          963,
+          1032
+        ],
+        [
+          924,
+          1024
+        ],
+        [
+          891,
+          1010
+        ],
+        [
+          866,
+          992
+        ],
+        [
+          850,
+          971
+        ],
+        [
+          845,
+          948
+        ],
+        [
+          850,
+          925
+        ],
+        [
+          866,
+          904
+        ],
+        [
+          891,
+          886
+        ],
+        [
+          924,
+          872
+        ],
+        [
+          963,
+          864
+        ],
+        [
+          1004,
+          861
+        ],
+        [
+          1045,
+          864
+        ],
+        [
+          1084,
+          872
+        ],
+        [
+          1117,
+          886
+        ],
+        [
+          1142,
+          904
+        ],
+        [
+          1158,
+          925
+        ]
+      ]
+    },
+    {
+      "id": "nacrelles-vasque",
+      "species": "nacrelles",
+      "sector": "basin",
+      "center": [
+        1720,
+        852
+      ],
+      "radius": [
+        340,
+        168
+      ],
+      "count": 12,
+      "period": 16,
+      "bodyWidth": 56,
+      "climates": [
+        "calm",
+        "transition"
+      ],
+      "waypoints": [
+        [
+          1985,
+          852
+        ],
+        [
+          1976,
+          886
+        ],
+        [
+          1950,
+          918
+        ],
+        [
+          1908,
+          945
+        ],
+        [
+          1853,
+          965
+        ],
+        [
+          1789,
+          979
+        ],
+        [
+          1720,
+          983
+        ],
+        [
+          1651,
+          979
+        ],
+        [
+          1587,
+          965
+        ],
+        [
+          1532,
+          945
+        ],
+        [
+          1490,
+          918
+        ],
+        [
+          1464,
+          886
+        ],
+        [
+          1455,
+          852
+        ],
+        [
+          1464,
+          818
+        ],
+        [
+          1490,
+          786
+        ],
+        [
+          1532,
+          759
+        ],
+        [
+          1587,
+          739
+        ],
+        [
+          1651,
+          725
+        ],
+        [
+          1720,
+          721
+        ],
+        [
+          1789,
+          725
+        ],
+        [
+          1853,
+          739
+        ],
+        [
+          1908,
+          759
+        ],
+        [
+          1950,
+          786
+        ],
+        [
+          1976,
+          818
+        ]
+      ]
+    },
+    {
+      "id": "nacrelles-gel",
+      "species": "nacrelles",
+      "sector": "marsh-3",
+      "center": [
+        676,
+        648
+      ],
+      "radius": [
+        200,
+        120
+      ],
+      "count": 8,
+      "period": 21,
+      "bodyWidth": 56,
+      "climates": [
+        "frost"
+      ],
+      "waypoints": [
+        [
+          832,
+          648
+        ],
+        [
+          827,
+          672
+        ],
+        [
+          811,
+          695
+        ],
+        [
+          786,
+          714
+        ],
+        [
+          754,
+          729
+        ],
+        [
+          716,
+          738
+        ],
+        [
+          676,
+          742
+        ],
+        [
+          636,
+          738
+        ],
+        [
+          598,
+          729
+        ],
+        [
+          566,
+          714
+        ],
+        [
+          541,
+          695
+        ],
+        [
+          525,
+          672
+        ],
+        [
+          520,
+          648
+        ],
+        [
+          525,
+          624
+        ],
+        [
+          541,
+          601
+        ],
+        [
+          566,
+          582
+        ],
+        [
+          598,
+          567
+        ],
+        [
+          636,
+          558
+        ],
+        [
+          676,
+          554
+        ],
+        [
+          716,
+          558
+        ],
+        [
+          754,
+          567
+        ],
+        [
+          786,
+          582
+        ],
+        [
+          811,
+          601
+        ],
+        [
+          827,
+          624
+        ]
+      ]
+    },
+    {
+      "id": "meduses-bassin",
+      "species": "meduses-aeriennes",
+      "sector": "basin",
+      "center": [
+        1600,
+        576
+      ],
+      "radius": [
+        272,
+        164
+      ],
+      "count": 3,
+      "period": 32,
+      "bodyWidth": 115,
+      "climates": [
+        "dark"
+      ],
+      "waypoints": [
+        [
+          1812,
+          576
+        ],
+        [
+          1805,
+          609
+        ],
+        [
+          1784,
+          640
+        ],
+        [
+          1750,
+          666
+        ],
+        [
+          1706,
+          687
+        ],
+        [
+          1655,
+          700
+        ],
+        [
+          1600,
+          704
+        ],
+        [
+          1545,
+          700
+        ],
+        [
+          1494,
+          687
+        ],
+        [
+          1450,
+          666
+        ],
+        [
+          1416,
+          640
+        ],
+        [
+          1395,
+          609
+        ],
+        [
+          1388,
+          576
+        ],
+        [
+          1395,
+          543
+        ],
+        [
+          1416,
+          512
+        ],
+        [
+          1450,
+          486
+        ],
+        [
+          1494,
+          465
+        ],
+        [
+          1545,
+          452
+        ],
+        [
+          1600,
+          448
+        ],
+        [
+          1655,
+          452
+        ],
+        [
+          1706,
+          465
+        ],
+        [
+          1750,
+          486
+        ],
+        [
+          1784,
+          512
+        ],
+        [
+          1805,
+          543
+        ]
+      ]
+    },
+    {
+      "id": "noctaires-sousbois",
+      "species": "noctaires",
+      "sector": "canopy-2",
+      "center": [
+        1640,
+        708
+      ],
+      "radius": [
+        160,
+        88
+      ],
+      "count": 2,
+      "period": 38,
+      "bodyWidth": 150,
+      "climates": [
+        "dark"
+      ],
+      "waypoints": [
+        [
+          1765,
+          708
+        ],
+        [
+          1761,
+          726
+        ],
+        [
+          1748,
+          742
+        ],
+        [
+          1728,
+          757
+        ],
+        [
+          1702,
+          767
+        ],
+        [
+          1672,
+          774
+        ],
+        [
+          1640,
+          777
+        ],
+        [
+          1608,
+          774
+        ],
+        [
+          1578,
+          767
+        ],
+        [
+          1552,
+          757
+        ],
+        [
+          1532,
+          742
+        ],
+        [
+          1519,
+          726
+        ],
+        [
+          1515,
+          708
+        ],
+        [
+          1519,
+          690
+        ],
+        [
+          1532,
+          674
+        ],
+        [
+          1552,
+          659
+        ],
+        [
+          1578,
+          649
+        ],
+        [
+          1608,
+          642
+        ],
+        [
+          1640,
+          639
+        ],
+        [
+          1672,
+          642
+        ],
+        [
+          1702,
+          649
+        ],
+        [
+          1728,
+          659
+        ],
+        [
+          1748,
+          674
+        ],
+        [
+          1761,
+          690
+        ]
+      ],
+      "refuge": [
+        1698,
+        668
+      ]
+    },
+    {
+      "id": "noctaires-rouges",
+      "species": "noctaires",
+      "sector": "red-3",
+      "center": [
+        1088,
+        668
+      ],
+      "radius": [
+        140,
+        88
+      ],
+      "count": 2,
+      "period": 41,
+      "bodyWidth": 145,
+      "climates": [
+        "dark"
+      ],
+      "waypoints": [
+        [
+          1197,
+          668
+        ],
+        [
+          1193,
+          686
+        ],
+        [
+          1183,
+          702
+        ],
+        [
+          1165,
+          717
+        ],
+        [
+          1143,
+          727
+        ],
+        [
+          1116,
+          734
+        ],
+        [
+          1088,
+          737
+        ],
+        [
+          1060,
+          734
+        ],
+        [
+          1033,
+          727
+        ],
+        [
+          1011,
+          717
+        ],
+        [
+          993,
+          702
+        ],
+        [
+          983,
+          686
+        ],
+        [
+          979,
+          668
+        ],
+        [
+          983,
+          650
+        ],
+        [
+          993,
+          634
+        ],
+        [
+          1011,
+          619
+        ],
+        [
+          1033,
+          609
+        ],
+        [
+          1060,
+          602
+        ],
+        [
+          1088,
+          599
+        ],
+        [
+          1116,
+          602
+        ],
+        [
+          1143,
+          609
+        ],
+        [
+          1165,
+          619
+        ],
+        [
+          1183,
+          634
+        ],
+        [
+          1193,
+          650
+        ]
+      ],
+      "refuge": [
+        1138,
+        628
+      ]
+    },
+    {
+      "id": "marsh3-salamanders",
+      "species": "salamandres-luminescentes",
+      "sector": "marsh-3",
+      "center": [
+        970,
+        660
+      ],
+      "radius": [
+        155,
+        110
+      ],
+      "count": 6,
+      "period": 23,
+      "bodyWidth": 68,
+      "climates": [
+        "dark"
+      ],
+      "waypoints": [
+        [
+          1091,
+          660
+        ],
+        [
+          1087,
+          682
+        ],
+        [
+          1075,
+          703
+        ],
+        [
+          1055,
+          721
+        ],
+        [
+          1030,
+          734
+        ],
+        [
+          1001,
+          743
+        ],
+        [
+          970,
+          746
+        ],
+        [
+          939,
+          743
+        ],
+        [
+          910,
+          734
+        ],
+        [
+          885,
+          721
+        ],
+        [
+          865,
+          703
+        ],
+        [
+          853,
+          682
+        ],
+        [
+          849,
+          660
+        ],
+        [
+          853,
+          638
+        ],
+        [
+          865,
+          617
+        ],
+        [
+          885,
+          599
+        ],
+        [
+          910,
+          586
+        ],
+        [
+          939,
+          577
+        ],
+        [
+          970,
+          574
+        ],
+        [
+          1001,
+          577
+        ],
+        [
+          1030,
+          586
+        ],
+        [
+          1055,
+          599
+        ],
+        [
+          1075,
+          617
+        ],
+        [
+          1087,
+          638
+        ]
+      ]
+    },
+    {
+      "id": "marsh3-moths",
+      "species": "papillons-lunaires",
+      "sector": "marsh-3",
+      "center": [
+        2350,
+        370
+      ],
+      "radius": [
+        110,
+        80
+      ],
+      "count": 5,
+      "period": 12,
+      "bodyWidth": 37,
+      "climates": [
+        "dark"
+      ],
+      "waypoints": [
+        [
+          2436,
+          370
+        ],
+        [
+          2433,
+          386
+        ],
+        [
+          2424,
+          401
+        ],
+        [
+          2411,
+          414
+        ],
+        [
+          2393,
+          424
+        ],
+        [
+          2372,
+          430
+        ],
+        [
+          2350,
+          432
+        ],
+        [
+          2328,
+          430
+        ],
+        [
+          2307,
+          424
+        ],
+        [
+          2289,
+          414
+        ],
+        [
+          2276,
+          401
+        ],
+        [
+          2267,
+          386
+        ],
+        [
+          2264,
+          370
+        ],
+        [
+          2267,
+          354
+        ],
+        [
+          2276,
+          339
+        ],
+        [
+          2289,
+          326
+        ],
+        [
+          2307,
+          316
+        ],
+        [
+          2328,
+          310
+        ],
+        [
+          2350,
+          308
+        ],
+        [
+          2372,
+          310
+        ],
+        [
+          2393,
+          316
+        ],
+        [
+          2411,
+          326
+        ],
+        [
+          2424,
+          339
+        ],
+        [
+          2433,
+          354
+        ]
+      ]
+    },
+    {
+      "id": "marsh2-salamanders",
+      "species": "salamandres-luminescentes",
+      "sector": "marsh-2",
+      "center": [
+        1690,
+        720
+      ],
+      "radius": [
+        95,
+        95
+      ],
+      "count": 5,
+      "period": 27,
+      "bodyWidth": 63,
+      "climates": [
+        "dark"
+      ],
+      "waypoints": [
+        [
+          1764,
+          720
+        ],
+        [
+          1762,
+          739
+        ],
+        [
+          1754,
+          757
+        ],
+        [
+          1742,
+          772
+        ],
+        [
+          1727,
+          784
+        ],
+        [
+          1709,
+          792
+        ],
+        [
+          1690,
+          794
+        ],
+        [
+          1671,
+          792
+        ],
+        [
+          1653,
+          784
+        ],
+        [
+          1638,
+          772
+        ],
+        [
+          1626,
+          757
+        ],
+        [
+          1618,
+          739
+        ],
+        [
+          1616,
+          720
+        ],
+        [
+          1618,
+          701
+        ],
+        [
+          1626,
+          683
+        ],
+        [
+          1638,
+          668
+        ],
+        [
+          1653,
+          656
+        ],
+        [
+          1671,
+          648
+        ],
+        [
+          1690,
+          646
+        ],
+        [
+          1709,
+          648
+        ],
+        [
+          1727,
+          656
+        ],
+        [
+          1742,
+          668
+        ],
+        [
+          1754,
+          683
+        ],
+        [
+          1762,
+          701
+        ]
+      ]
+    },
+    {
+      "id": "marsh2-moths",
+      "species": "papillons-lunaires",
+      "sector": "marsh-2",
+      "center": [
+        1100,
+        920
+      ],
+      "radius": [
+        85,
+        65
+      ],
+      "count": 4,
+      "period": 14,
+      "bodyWidth": 35,
+      "climates": [
+        "dark"
+      ],
+      "waypoints": [
+        [
+          1166,
+          920
+        ],
+        [
+          1164,
+          933
+        ],
+        [
+          1157,
+          945
+        ],
+        [
+          1147,
+          956
+        ],
+        [
+          1133,
+          964
+        ],
+        [
+          1117,
+          969
+        ],
+        [
+          1100,
+          971
+        ],
+        [
+          1083,
+          969
+        ],
+        [
+          1067,
+          964
+        ],
+        [
+          1053,
+          956
+        ],
+        [
+          1043,
+          945
+        ],
+        [
+          1036,
+          933
+        ],
+        [
+          1034,
+          920
+        ],
+        [
+          1036,
+          907
+        ],
+        [
+          1043,
+          895
+        ],
+        [
+          1053,
+          884
+        ],
+        [
+          1067,
+          876
+        ],
+        [
+          1083,
+          871
+        ],
+        [
+          1100,
+          869
+        ],
+        [
+          1117,
+          871
+        ],
+        [
+          1133,
+          876
+        ],
+        [
+          1147,
+          884
+        ],
+        [
+          1157,
+          895
+        ],
+        [
+          1164,
+          907
+        ]
+      ]
+    }
+  ],
+  "naturalEvents": [
+    {
+      "id": "grande-migration",
+      "name": "La grande migration",
+      "intent": "Plusieurs dizaines d’herbivores traversent une vallée."
+    },
+    {
+      "id": "eclosion",
+      "name": "L’éclosion",
+      "intent": "Éclosion collective sur une berge."
+    },
+    {
+      "id": "floraison",
+      "name": "La floraison collective",
+      "intent": "Vague de fleurs lumineuses."
+    },
+    {
+      "id": "chasse-aerienne",
+      "name": "La chasse aérienne",
+      "intent": "Un grand reptile plonge parmi de petites créatures."
+    },
+    {
+      "id": "spores",
+      "name": "La pluie de spores",
+      "intent": "Nuages colorés libérés par les arbres."
+    },
+    {
+      "id": "effondrement",
+      "name": "L’effondrement naturel",
+      "intent": "Branche géante, passage temporairement modifié."
+    },
+    {
+      "id": "silence",
+      "name": "Le silence",
+      "intent": "Faune silencieuse, vibration lointaine ; règles du colosse réservées à Thomas."
+    }
+  ]
+}

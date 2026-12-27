@@ -4,6 +4,7 @@ using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -58,7 +59,7 @@ public sealed class MinaCombatKitTests
     {
         var (battle, mina, ally, enemy, _) = Fight();
         var skill = Skill(mina, MinaCombatKit.StandProud);
-        skill.Category.Should().Be("Magic");
+        skill.Category.Should().Be("Physical");
         SideBattleTargeting.LegalCenters(battle, mina, skill).Should().Contain(enemy).And.NotContain(ally);
         var position = battle.PositionOf(mina.Id.Value);
         Land(battle, mina, skill, enemy);
@@ -72,14 +73,24 @@ public sealed class MinaCombatKitTests
     }
 
     [Fact]
-    public void MagicalTechniquesUseEffectiveMagicAttackAndDefense()
+    public void DamagingInvocationsUseEffectivePhysicalAttackAndDefenseWithStationaryBearPresentation()
     {
         var (battle, mina, _, enemy, _) = Fight("crazy-diamond", 4);
         var standProud = Skill(mina, MinaCombatKit.StandProud);
         var restoration = Skill(mina, MinaCombatKit.Restoration);
-        restoration.Category.Should().Be("Magic");
+        standProud.Category.Should().Be("Physical");
+        standProud.BasePower.Should().Be(15);
+        restoration.Category.Should().Be("Physical");
+        restoration.BasePower.Should().Be(20);
+        TacticalActionVisual.ForSkill(standProud).Should().Be(TacticalActionVisual.MinaBear);
+        TacticalActionVisual.ForSkill(restoration).Should().Be(TacticalActionVisual.MinaBear);
+        var heal = MinaCombatKit.StandProudHealing(standProud);
+        heal.Category.Should().Be("Magic");
+        heal.BasePower.Should().Be(10);
+        TacticalActionVisual.ForSkill(heal).Should().Be("magic");
         MinaCombatKit.ApplyPassives(battle, mina);
-        mina.EffectiveMagicAttack.Should().BeGreaterThan(mina.BaseStatSnapshot.MagicAttack);
+        mina.EffectiveAttackPower.Should().BeGreaterThan(mina.BaseStatSnapshot.AttackPower);
+        mina.EffectiveMagicAttack.Should().Be(mina.BaseStatSnapshot.MagicAttack);
 
         int Preview(CombatantSkill skill) => TacticalCombatRuntimeDto.FromDomain(battle).Allies
             .Single(unit => unit.Combatant.Id == mina.Id.Value).Combatant.Skills
@@ -89,13 +100,21 @@ public sealed class MinaCombatKitTests
         var restorationBefore = Preview(restoration);
         enemy.ApplyStatusEffect(CombatStatusEffect.Create("test.magic-defense", "Défense magique",
             StatusEffectKind.StatModifier, 0, 0, magnitude: 30, stat: CombatStat.MagicDefense, isPermanent: true));
-        Preview(standProud).Should().BeLessThan(standBefore);
-        Preview(restoration).Should().BeLessThan(restorationBefore);
-
-        var standWithDefense = Preview(standProud);
         mina.ApplyStatusEffect(CombatStatusEffect.Create("test.magic-attack", "Attaque magique",
             StatusEffectKind.StatModifier, 0, 0, magnitude: 20, stat: CombatStat.MagicAttack, isPermanent: true));
+        Preview(standProud).Should().Be(standBefore);
+        Preview(restoration).Should().Be(restorationBefore);
+
+        enemy.ApplyStatusEffect(CombatStatusEffect.Create("test.phy-defense", "Défense physique",
+            StatusEffectKind.StatModifier, 0, 0, magnitude: 30, stat: CombatStat.Defense, isPermanent: true));
+        var standWithDefense = Preview(standProud);
+        var restorationWithDefense = Preview(restoration);
+        standWithDefense.Should().BeLessThan(standBefore);
+        restorationWithDefense.Should().BeLessThan(restorationBefore);
+        mina.ApplyStatusEffect(CombatStatusEffect.Create("test.phy-attack", "Attaque physique",
+            StatusEffectKind.StatModifier, 0, 0, magnitude: 20, stat: CombatStat.AttackPower, isPermanent: true));
         Preview(standProud).Should().BeGreaterThan(standWithDefense);
+        Preview(restoration).Should().BeGreaterThan(restorationWithDefense);
     }
 
     [Fact]
@@ -161,15 +180,17 @@ public sealed class MinaCombatKitTests
         var resolver = new CombatSkillEffectResolver();
         var placement = resolver.Resolve(battle, mina, Skill(mina, MinaCombatKit.Miniature), [enemy]);
         TacticalImpactRecorder.ActionDetonations(placement.LogEntries).Should().BeNull();
+        enemy.ApplyStatusEffect(CombatStatusEffect.Create("test.phy-defense", "Défense physique",
+            StatusEffectKind.StatModifier, 0, 0, magnitude: 20, stat: CombatStat.Defense, isPermanent: true));
         var oldEnemy = enemy.CurrentVitality;
         var oldMina = mina.CurrentVitality;
         var oldAlly = ally.CurrentVitality;
         var reaction = resolver.Resolve(battle, enemy, TacticalBasicAttack.Descriptor, [ally, mina]);
         TacticalImpactRecorder.ActionDetonations(reaction.LogEntries).Should().Equal(
             new MinaDetonationDto(enemy.Id.Value, "miniature"));
-        (oldEnemy - enemy.CurrentVitality).Should().Be(mina.EffectiveMagicAttack);
-        (oldMina - mina.CurrentVitality).Should().Be(MinaCombatKit.Percent(enemy.EffectiveAttackPower, 75));
-        (oldAlly - ally.CurrentVitality).Should().Be(enemy.EffectiveAttackPower);
+        (oldEnemy - enemy.CurrentVitality).Should().Be(10);
+        (oldMina - mina.CurrentVitality).Should().Be(MinaCombatKit.Percent(TacticalBasicAttack.DamageAgainst(enemy,mina), 75));
+        (oldAlly - ally.CurrentVitality).Should().Be(TacticalBasicAttack.DamageAgainst(enemy,ally));
         MinaCombatKit.Find(enemy, MinaCombatKit.MiniatureMark).Should().BeNull();
         MinaCombatKit.Find(enemy, MinaCombatKit.MiniatureTrace)!.TickInterval.Should().Be(3 * CombatTime.TicksPerTurn);
     }
@@ -278,13 +299,13 @@ public sealed class MinaCombatKitTests
         impacts.Single(impact => impact.CombatantId == ally.Id.Value).ReflectionCues.Should().BeNull();
 
         mina.CurrentVitality.Should().Be(9);
-        ally.CurrentVitality.Should().Be(100 - enemy.EffectiveAttackPower);
-        enemy.CurrentVitality.Should().Be(enemyBefore - MinaCombatKit.Percent(enemy.EffectiveAttackPower, 10));
+        ally.CurrentVitality.Should().Be(100 - TacticalBasicAttack.DamageAgainst(enemy,ally));
+        enemy.CurrentVitality.Should().Be(enemyBefore - MinaCombatKit.Percent(TacticalBasicAttack.DamageAgainst(enemy,mina), 10));
         MinaCombatKit.Find(mina, MinaCombatKit.GoldGuard).Should().BeNull();
     }
 
     [Theory]
-    [InlineData(20, 2)]
+    [InlineData(20, 1)]
     [InlineData(1, 0)]
     public void GoldShieldConfirmsCancellationEvenIfNoReturnLands(int attackPower, int expectedGuardLost)
     {
@@ -324,7 +345,7 @@ public sealed class MinaCombatKitTests
         resolver.Resolve(battle, enemy, TacticalBasicAttack.Descriptor, [mina, ally]);
 
         mina.CurrentVitality.Should().Be(9);
-        ally.CurrentVitality.Should().Be(100 - enemy.EffectiveAttackPower);
+        ally.CurrentVitality.Should().Be(100 - TacticalBasicAttack.DamageAgainst(enemy,ally));
         enemy.IsDefeated.Should().BeTrue();
     }
 

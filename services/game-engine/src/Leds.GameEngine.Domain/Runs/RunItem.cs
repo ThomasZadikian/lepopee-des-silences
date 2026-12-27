@@ -295,25 +295,32 @@ public sealed class RunItem
       RunItemEffectType.Heal
       or RunItemEffectType.ManaRestore
       or RunItemEffectType.ChargeRestore
+      or RunItemEffectType.HealAndManaRestoreFlat
       or RunItemEffectType.HealAndManaRestorePercent
       or RunItemEffectType.HealPercent
       or RunItemEffectType.ConditionalHealOrPoison
       or RunItemEffectType.HealPercentAndCleanseDot
       or RunItemEffectType.HealPercentAndSilence
       or RunItemEffectType.RevivePercent
-      or RunItemEffectType.HealPercentAndEvasion;
+      or RunItemEffectType.HealPercentAndEvasion
+      or RunItemEffectType.AttackPowerBuff
+      or RunItemEffectType.MagicDamageReductionBuff
+      or RunItemEffectType.Blind;
 
-    public bool CanTargetCompanionOutsideCombat => EffectType is
+    public bool CanTargetCompanionOutsideCombat => !IsGroupHeal && EffectType is
         RunItemEffectType.Heal or RunItemEffectType.ManaRestore
-        or RunItemEffectType.HealAndManaRestorePercent or RunItemEffectType.HealPercent
+        or RunItemEffectType.HealAndManaRestoreFlat
+      or RunItemEffectType.HealAndManaRestorePercent or RunItemEffectType.HealPercent
         or RunItemEffectType.ConditionalHealOrPoison or RunItemEffectType.HealPercentAndCleanseDot
         or RunItemEffectType.HealPercentAndSilence or RunItemEffectType.HealPercentAndEvasion;
 
     public bool IsButlerTea => DefinitionKey == Combats.Tactical.TacticalCombat.ButlerTeaItem;
 
-    public string BattleTargetingType => IsButlerTea ? "AllAllies" : EffectType == RunItemEffectType.RevivePercent
+    public bool IsGroupHeal => DefinitionKey == EngravedStones.GreenKey && EffectType == RunItemEffectType.Heal;
+
+    public string BattleTargetingType => IsButlerTea || IsGroupHeal ? "AllAllies" : EffectType == RunItemEffectType.RevivePercent
         ? "DefeatedAlly"
-        : "SingleAlly";
+        : EffectType == RunItemEffectType.Blind ? "SingleEnemy" : "SingleAlly";
 
     public bool IsUsable =>
         IsConsumableType(Type)
@@ -349,11 +356,15 @@ public sealed class RunItem
         or RunItemEffectType.Guard
         or RunItemEffectType.ManaRestore
         or RunItemEffectType.ChargeRestore
-        or RunItemEffectType.HealAndManaRestorePercent
+        or RunItemEffectType.HealAndManaRestoreFlat
+      or RunItemEffectType.HealAndManaRestorePercent
         or RunItemEffectType.HealPercent
         or RunItemEffectType.ConditionalHealOrPoison
         or RunItemEffectType.HealPercentAndCleanseDot
         or RunItemEffectType.HealPercentAndSilence
         or RunItemEffectType.RevivePercent
-        or RunItemEffectType.HealPercentAndEvasion;
+        or RunItemEffectType.HealPercentAndEvasion
+      or RunItemEffectType.AttackPowerBuff
+      or RunItemEffectType.MagicDamageReductionBuff
+      or RunItemEffectType.Blind;
 }

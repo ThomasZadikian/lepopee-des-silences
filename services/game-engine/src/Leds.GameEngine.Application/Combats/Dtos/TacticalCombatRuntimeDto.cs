@@ -1,4 +1,5 @@
 using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -21,7 +22,8 @@ public sealed record TacticalCombatantRuntimeDto(
     TacticalBasicAttackDto? BasicAttack = null,
     bool CanInspect = false,
     CombatantSkillRuntimeDto? BasicGuard = null,
-    IReadOnlyList<string>? LegalMoveRanks = null);
+    IReadOnlyList<string>? LegalMoveRanks = null,
+    IReadOnlyList<CombatArtRuntimeDto>? Arts = null);
 
 /// <summary>System action provided to all units, outside the learned skill inventory.</summary>
 public sealed record TacticalBasicAttackDto(int Damage, IReadOnlyCollection<Guid> LegalTargetIds,
@@ -60,7 +62,8 @@ public sealed record TacticalCombatRuntimeDto(
     CounterGuardDto? CounterGuard = null,
     bool? HallSconcesExtinguished = null,
     IReadOnlyList<SentinelSealDto>? SentinelSeals = null,
-    DamageMeterDto? DamageMeter = null)
+    DamageMeterDto? DamageMeter = null,
+    bool ArtsIntroduced = false)
 {
     public static TacticalCombatRuntimeDto FromDomain(
         TacticalCombat combat,
@@ -78,7 +81,7 @@ public sealed record TacticalCombatRuntimeDto(
             RoundNumber: combat.RoundNumber,
             ActiveCombatantId: combat.ActiveCombatantId,
             InitiativeOrder: combat.InitiativeOrder,
-            Allies: [.. combat.Allies.Select(c => Project(combat, c))],
+            Allies: [.. combat.Allies.Select(c => Project(combat, c, run))],
             Enemies: [.. combat.Enemies.Select(c => Project(combat, c, run))],
             UsableBattleItems: [.. items.Select(item => ProjectItem(combat, activeAlly, item))],
             UsedOnceSkillKeys: [.. combat.UsedOnceSkillKeys],
@@ -89,7 +92,8 @@ public sealed record TacticalCombatRuntimeDto(
             SentinelSeals: combat.ActiveSentinelSeals.Select(seal => new SentinelSealDto(seal.CasterId,
                 seal.Ranks.Select(SideBattleRanks.WireName).ToArray(),
                 seal.SafeRank is { } safe ? SideBattleRanks.WireName(safe) : null)).ToArray(),
-            DamageMeter: new(combat.RoundNumber, damage.Partial, damage.Entries));
+            DamageMeter: new(combat.RoundNumber, damage.Partial, damage.Entries),
+            ArtsIntroduced: run?.ArtsIntroduced==true);
     }
 
     public static IReadOnlyDictionary<string, string>? MergeSkillDescriptions(
@@ -100,7 +104,9 @@ public sealed record TacticalCombatRuntimeDto(
             : new Dictionary<string, string>(catalog, StringComparer.OrdinalIgnoreCase);
         foreach (var skill in combat.Allies.SelectMany(ally => ally.Skills))
         {
-            if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
+            if (skill.Key == PorteurInnate.Key)
+                descriptions[skill.Key] = PorteurInnate.Description;
+            else if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
                 descriptions[skill.Key] = description;
         }
         return descriptions.Count == 0 ? null : descriptions;
@@ -127,7 +133,7 @@ public sealed record TacticalCombatRuntimeDto(
 
     private static CounterGuardDto? ProjectCounterGuard(TacticalCombat combat)
     {
-        if (combat.CounterGuardPorteur is not { } porteur)
+        if (!combat.HasCounterGuardTechnique || combat.CounterGuardPorteur is not { } porteur)
             return null;
         var id = porteur.Id.Value;
         var reason = combat.CounterGuardUnavailableReason(id);
@@ -191,7 +197,8 @@ public sealed record TacticalCombatRuntimeDto(
                     || run?.KnowsAnalyzedEnemy(combatant.SourceDefinitionKey) == true),
             BasicGuard: ProjectSkill(combat, combatant, guard,
                 CombatantSkillRuntimeDto.FromDomain(guard) with { EffectiveManaCost = 0 }),
-            LegalMoveRanks: combat.LegalVoluntaryMoveRanks(combatant).Select(SideBattleRanks.WireName).ToArray());
+            LegalMoveRanks: combat.LegalVoluntaryMoveRanks(combatant).Select(SideBattleRanks.WireName).ToArray(),
+            Arts: combatant.Side==CombatantSide.Player?CombatArtActions.Project(run,combat,combatant):null);
     }
 
     private static TacticalBasicAttackDto ProjectBasicAttack(TacticalCombat combat, Combatant actor)
@@ -261,14 +268,14 @@ public sealed record TacticalCombatRuntimeDto(
 
         if (actor is null || item.EffectType is not ("Heal" or "HealPercent"
             or "ConditionalHealOrPoison" or "HealPercentAndCleanseDot" or "HealPercentAndSilence"
-            or "HealPercentAndEvasion" or "HealAndManaRestorePercent" or "RevivePercent"))
+            or "HealPercentAndEvasion" or "HealAndManaRestorePercent" or "HealAndManaRestoreFlat" or "RevivePercent"))
             return item;
 
         return item with
         {
             TargetPreviews = [.. combat.Allies.Where(target => targetIds.Contains(target.Id.Value)).Select(target =>
             {
-                var healing = item.EffectType == "RevivePercent"
+                var healing = item.EffectType == "HealAndManaRestoreFlat" ? CombatHealingMath.ForItem(target,item.EffectAmount,0,false) : item.EffectType == "RevivePercent"
                     ? CombatHealingMath.ForRevive(target, item.EffectAmount)
                     : CombatHealingMath.ForItem(target, item.EffectAmount, actor.EffectiveHealingBonusPercent,
                         percentage: item.EffectType != "Heal");
@@ -313,6 +320,9 @@ public sealed record TacticalCombatRuntimeDto(
                 _ => []
             };
         }
+
+        if (item.TargetingType == "SingleEnemy")
+            return [.. enemies.Select(enemy => enemy.Id.Value)];
 
         if (item.EffectType == "RevivePercent")
             return [.. allies.Where(ally => ally.IsDefeated && !combat.CannotRevive.Contains(ally.Id.Value)).Select(ally => ally.Id.Value)];

@@ -20,7 +20,7 @@ Après connexion, le lancement affiche directement cet écran titre, même sans 
 
 Le choix et la création du Porteur, le Seuil, sa confirmation de remplacement de traversée et les pages de préparation du personnage reprennent la palette Nocturne des menus en jeu. Le Seuil distingue clairement l’action disponible : démarrer sans traversée ouverte, ou reprendre quand une sauvegarde est disponible. L’habillage ne remplace ni les règles de compte, ni la confirmation avant abandon, ni la cinématique d’ouverture. Les écrans d’authentification ne font pas partie de cette passe.
 
-Le titre du Porteur reste celui de sa classe. À l’affichage, il porte le prénom choisi par le joueur suivi de **Hisore**. Les trois autres protagonistes sont **Hizumi Mastore**, **Satyr Rastre** et **Mina Rastre**. La sélection, le groupe, les portraits de dialogue et les fiches de combat conservent leurs identifiants historiques ; les sauvegardes et les règles de départage ne sont pas modifiées.
+Le titre du Porteur reste celui de sa classe. À l’affichage, il porte le prénom choisi par le joueur suivi de **Hisore**. Les trois autres protagonistes sont **Hizumi Mastore**, **Satyr Omoncul** et **Mina Omoncul**. La sélection, le groupe, les portraits de dialogue et les fiches de combat conservent leurs identifiants historiques ; les sauvegardes et les règles de départage ne sont pas modifiées.
 
 ## Parcours et hiérarchie des menus
 
@@ -50,7 +50,21 @@ Le groupe reste visible pendant la marche. Cliquer sur un portrait ouvre la fich
 
 Observer présente les repères de la salle. Le carnet rassemble groupe, équipement, talents, besace, lois, relations, journal et atlas. Les modifications d’équipement et de talents doivent se refléter après rechargement. La pause donne accès au compte et au retour au Seuil.
 
-## L’Écho · dialogues du Palais
+## Carnet · Découvertes (client natif)
+
+Le journal de terrain ne montre que les suites effectivement remarquées. À gauche, liste consultable des entrées observées, leur lieu et leur état ; à droite, texte des indices réellement relevés. Aucun événement inconnu, compteur par pièce, itinéraire imposé ou révélation de la solution. Le journal est distinct du suivi de quête principal.
+
+Le sceau doré « Résolue » est apposé seulement à la résolution de l'ensemble de la suite, jamais à la simple lecture d'un indice ni lors d'un refus réversible. Le résultat apparaît alors et reste consigné, même si le bénéfice est consommé. La prière du vestibule est la première entrée ; la lecture de la stèle la révèle, la prière acceptée et enregistrée la résout. Le journal est une projection des états sauvegardés du scénario, non une seconde source de progression. Ajouter les futures découvertes au registre commun et leurs états à leur scénario respectif. Après une respiration d’une seconde sans contrôle joueur, la première lecture de la stèle déclenche une courte aide dans le cadre commun, avec ouverture directe du chapitre Découvertes. Les relectures ne répètent pas cette présentation. À la fin de la prière facultative, après le message de bénédiction, une respiration identique précède la seconde aide qui explique le sceau et ouvre le résultat dans le Carnet. La progression principale demeure libre ; ignorer la stèle ne déclenche aucun tutoriel.
+
+## Conversations natives · cadre de référence du Camp
+
+- Le Camp, la Clairière, le Temple et les répliques scénarisées de combat utilisent le même cadre peint translucide avec filet de laiton, titre Cormorant, texte ivoire et portrait du locuteur lorsqu’il existe. Les interactions narratives sans portrait conservent le même cadre, sans portrait inventé.
+- Paginer les répliques sur trois lignes au maximum. Le premier clic ou appui pendant l’écriture révèle la page ; le suivant poursuit. Les choix ne deviennent actifs qu’après lecture complète. Le mode mouvement réduit affiche le texte immédiatement. Les décisions et leurs conséquences restent sous contrôle du scénario.
+- Les nouvelles cartes réutilisent `NativeUi.DrawConversation` et, pour les réponses interactives, `NativeConversationOverlay` et `NativeDialogueButton`. Aucun panneau rectangulaire ad hoc ne doit remplacer ce cadre. Les aides pédagogiques, fiches et menus restent distincts.
+
+## L’Écho · dialogues du Palais (référence historique du client Web)
+
+Cette section documente les comportements historiques ; la présentation native normative est celle du Camp ci-dessus.
 
 - Le locuteur actif est nommé et présenté en pied à gauche dans un cartouche gris fumé aux angles doux. Une seule réplique précédente reste au-dessus, en retrait. La première réplique n’a ni encart précédent ni espace réservé.
 - Le texte reste dans l’interface, jamais gravé dans la vidéo. Un identifiant stable de locuteur et une expression par réplique sélectionnent le portrait. Si l’expression n’a pas d’illustration, le portrait neutre du **même** locuteur reste ; si aucun portrait n’existe, on affiche le nom et le texte seuls.
@@ -68,6 +82,16 @@ Démarrer une partie normale, marcher puis revenir sur ses pas. Recharger et con
 
 Voir [le carnet](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/ui/nocturne/SpatialCarnet.vue) et [la scène](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/pages/HallSpatialPreviewPage.vue).
 
+## Exploration native et retours de scène
+
+La vue d’ensemble est fixe en exploration libre ; le joueur ne peut plus changer de zoom par V ni utiliser un rapprochement pour découvrir les objets. Les cadrages scénarisés sont conservés. Les cinq trouvailles du Camp ne deviennent visibles et accessibles que dans le halo « À travers le voile », une fois introduit dans le scénario. La portée suit les pieds du Porteur : cercle en perspective sur le sol, halo doré diffus sous les décors, couleurs légèrement atténuées à l’extérieur. Entrer dans la portée rend les objets visibles et cliquables ; en sortir les masque et annule leur sélection éventuelle. Rayon logique identique au rendu, indépendant de la caméra. L’activation est locale à la carte ; aucune consommation hors combat.
+
+La Clairière, le Camp et le Vestibule forment un parcours réversible par leurs passages physiques. Le joueur conserve ses compagnons recrutés, ses ressources, ses indices, ses récompenses et ses capacités apprises ; les interactions uniques ne se rejouent pas. Le Camp reste verrouillé vers le Temple avant la validation du rapport de Basile. Une ancienne sauvegarde se rouvre en vue intégrale. Le Hall et le Palier restent hors du parcours.
+
+### Interface commune du prologue natif
+
+Toute nouvelle carte jouable utilise les composants peints de `NativeUi` : titre « Le Tome des Silences » et nom du lieu en haut à gauche, objectif principal en bas à droite, boutons Carnet/Arts/Menu aux mêmes emplacements, bulles d’interaction et notifications en lavis d’encre aux filets dorés. Aucun cartouche rectangulaire propre à une carte ; pas de bandeau permanent de commandes après le tutoriel, ni de bouton global pour rejoindre une sortie. Les passages s’utilisent en approchant physiquement du seuil, ou via les interactions contextuelles existantes. Les états désactivé, survol et focus suivent la même charte. Les cadres de dialogue communs et le Carnet en double page conservent leurs mises en page dédiées. Les laboratoires de rendu Hall/Palier ne sont pas des cartes jouables du scénario.
+
 ## Exploration libre et lavis Nocturne
 
 Un clic au sol envoie le groupe vers une destination. Le maintien renouvelle le point sous le curseur. Sur les cartes peintes du Hall et du Palier, l’angle est fixe. La rotation du décor reste propre au laboratoire. Double clic ou Maj pour courir, flèches ou ZQSD / WASD pour marcher selon la caméra, E pour l’action contextuelle et Espace, Échap ou clic droit pour arrêter la marche. La caméra commence en suivi rapproché. **V** ou « Vue d’ensemble » bascule sur la carte entière sans tourner la caméra ni demander de déplacement.
@@ -83,3 +107,7 @@ L’accueil, le Camp et le Temple ouvrent le [Carnet des explorateurs](https://g
 Dans le Palais, [le Carnet de la traversée](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/ui/nocturne/SpatialCarnet.vue) conserve ses neuf chapitres, les ressources courantes, les changements d’équipement et les brouillons de talents. Les deux carnets partagent [la reliure](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/ui/nocturne/TomeDialog.vue) et [le papier](https://github.com/ThomasZadikian/lepopee-des-silences/blob/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/ui/nocturne/folio.css). Les flèches dans la navigation changent de chapitre. Échap ou la croix referme le livre puis rend le focus au bouton d’origine.
 
 La couverture pivote autour du pli central. Le changement de chapitre tourne un feuillet dans le sens de navigation. Un nouveau geste remplace l’animation en cours. Les deux faces peintes sont décoratives et ne dupliquent aucun formulaire. Les effets respectent la réduction des mouvements du navigateur et la désactivation des animations dans le jeu. Aucun calcul de caméra, de déplacement ou de texture de la carte ne dépend du feuilletage.
+
+### Rubriques Arts et Talents
+
+La barre d’actions de combat et le Carnet séparent les Talents existants des Arts personnels. Le Camp et le Temple offrent un bouton Arts ouvrant le registre du personnage choisi. Le registre présente les quatre Arts individuels avec leur description d’exploration ; leurs effets de combat et leurs interactions de carte ne sont pas encore raccordés. Les habitants du Palais ne bénéficient pas de cette catégorie. Les données d’origine et d’appartenance sont déterminées par les identifiants canoniques, pas par l’apparence ou les dégâts magiques. Le bouton et l’onglet Arts restent grisés et inaccessibles avant leur déblocage introduit par le scénario. Un raccourci rapide en exploration est prévu, sans implémentation anticipée.

@@ -9,7 +9,7 @@ public sealed partial class TacticalCombat
     public const string FrenzyKey = "talent.porteur.frenesie";
 
     public static bool IsPorteurTalentSkill(string key) =>
-        key is RankWideLeapSkillKey or FlurrySkillKey or LastBastionSkillKey or FrenzySkillKey or LastOathSkillKey or LastOathRiposteKey;
+        key is PorteurInnate.Key or RankWideLeapSkillKey or FlurrySkillKey or LastBastionSkillKey or FrenzySkillKey or LastOathSkillKey or LastOathRiposteKey;
 
     private void GrantPorteurCombatTalentSkills()
     {

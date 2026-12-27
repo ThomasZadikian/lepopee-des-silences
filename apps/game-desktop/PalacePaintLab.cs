@@ -33,7 +33,7 @@ public partial class PalacePaintLab : Node2D
             }
             at=room.Profile.Entry;feet=room.CellToPixels(at);
             var atlas=new AtlasTexture{Atlas=GD.Load<Texture2D>("res://assets/porteur-walk.png"),Region=new Rect2(0,0,128,128)};
-            porter=new Sprite2D{Texture=atlas,Centered=false,ZIndex=2};world.AddChild(porter);
+            porter=new Sprite2D{Texture=atlas,Centered=false,ZIndex=2};ExplorationCharsets.Configure(porter);world.AddChild(porter);
             var layer=new CanvasLayer();AddChild(layer);
             var label=new Label{Position=new(28,27),Text=room.IsPalier?"Palier · atelier de rendu":"Hall · atelier de rendu"};
             label.AddThemeStyleboxOverride("normal",NativeUi.Surface());label.AddThemeColorOverride("font_color",NativeUi.Text);
@@ -90,11 +90,7 @@ public partial class PalacePaintLab : Node2D
         var f=PalaceGeometry.Frame;
         world.Scale=Vector2.One*zoom;
         world.Position=new(Mathf.Clamp(f.X/2-feet.X*zoom,f.X*(1-zoom),0),Mathf.Clamp(f.Y/2-feet.Y*zoom,f.Y*(1-zoom),0));
-        var atlas=(AtlasTexture)porter.Texture;
-        atlas.Region=new Rect2((moving?(int)(stride/3.5f)%16+1:0)*128,row*128,128,128);
-        var size=119f;
-        porter.Position=feet-new Vector2(size/2,size*114/128);
-        porter.Scale=Vector2.One*(size/128);porter.FlipH=mirrored;
+        ExplorationCharsets.Place(porter,feet,119,row,ExplorationCharsets.Frame(stride,moving),mirrored);
         if(column!=null)porter.ZIndex=feet.Y<room.WorldToPixels(-21.9,17.3).Y?1:3;
         else porter.ZIndex=feet.Y<room.WorldToPixels(0,-10).Y?1:4;
     }

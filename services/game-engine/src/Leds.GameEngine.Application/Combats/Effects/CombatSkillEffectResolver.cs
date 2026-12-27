@@ -59,6 +59,19 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (skill.Key == MinaCombatKit.StandProud && targets.First().Side == actor.Side)
             skill = MinaCombatKit.StandProudHealing(skill);
 
+        // A blinded creature misses the entire damaging action, not one
+        // random target or a single strike. Ordinary hit rolls are bypassed,
+        // including the normally guaranteed basic attack.
+        if (ResolveEffectType(skill) == "Damage" && CombatBlindness.Consume(actor))
+        {
+            var missedPayment = ConsumeResources(combat, actor, skill, targets.First());
+            var misses = targets.Where(target => !target.IsDefeated).Select(target =>
+                CreateLog("AttackMissed", $"{actor.DisplayName} rate {skill.DisplayName} contre {target.DisplayName} (Aveuglement).",
+                    actor, skill, [target])).ToList();
+            if (missedPayment.IsLethal && !actor.IsDefeated) actor.ApplyVitalityDamage(actor.CurrentVitality);
+            return new CombatSkillEffectResolution(misses);
+        }
+
         if (combat is TacticalCombat flurry && flurry.IsPorteurFlurry(actor, skill) && targets.Count == 1)
             return ResolvePorteurFlurry(flurry, actor, skill, targets.First());
 
@@ -149,8 +162,18 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 ResolveManeSkill(maneBattle, actor, skill, targets, logEntries, allyRedirects, watcherEvents);
                 break;
             case "Damage":
+                // Record actual enemy PV loss for the new innate, including overkill cap.
+                var drainBefore = skill.Key == PorteurInnate.Key
+                    ? combat.Enemies.ToDictionary(t => t.Id.Value, t => t.CurrentVitality)
+                    : null;
                 hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
                     allyRedirects, allowCounterGuard: true, out interception, secondOpeningCandidates: secondOpeningCandidates, talentEvents: watcherEvents);
+                if (drainBefore != null && !combat.HealingBlocked && !actor.IsDefeated)
+                {
+                    var lost = combat.Enemies.Where(t => hitTargetIds.Contains(t.Id.Value))
+                        .Sum(t => Math.Max(0, drainBefore.GetValueOrDefault(t.Id.Value, t.CurrentVitality) - t.CurrentVitality));
+                    if (lost >= 2) ResolveHeal(combat, actor, skill, [actor], logEntries, lost / 2);
+                }
                 if (combat is TacticalCombat plateauDamage)
                     FinishPlateauDamage(plateauDamage, actor, skill, hitTargetIds, watcherEvents, logEntries);
                 attackLanded = hitTargetIds.Count > 0;
@@ -490,18 +513,26 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         Combatant actor,
         CombatantSkill skill,
         IReadOnlyCollection<Combatant> targets,
-        List<CombatLogEntryDto> logEntries)
+        List<CombatLogEntryDto> logEntries, int? fixedAmount = null, bool criticalFixedHeal = false, bool applyThirdCup = true)
     {
         foreach (var target in targets)
         {
             if (target.IsDefeated || target.CurrentVitality >= target.MaxVitality)
                 continue;
 
-            var healAmount = CombatHealingMath.ForSkill(actor, skill, target);
+            var healAmount = fixedAmount ?? CombatHealingMath.ForSkill(actor, skill, target);
+            // Proportional life steal remains proportional to actual PV lost;
+            // it must not receive a second critical roll. Authored healing spells
+            // (including percent-of-max skills) are independently eligible.
+            bool critical=(fixedAmount is null||criticalFixedHeal)&&combat is TacticalCombat&&healAmount>0
+                && DeterministicCombatRoll.UnitInterval("heal|"+BuildCritSeed(combat,actor,target,skill))
+                    < CriticalHitCalibration.ChanceFor(actor);
+            if(critical)healAmount=CriticalHitCalibration.TacticalAmount(healAmount);
 
             // "Loi de la Troisième Tasse": may halve healAmount and apply a light
             // poison to the target. No-op when the law is inactive.
-            var (correctedHealAmount, thirdCupTriggered) = combat.ApplyThirdCupRollIfActive(target, healAmount);
+            var (correctedHealAmount, thirdCupTriggered) = applyThirdCup
+                ? combat.ApplyThirdCupRollIfActive(target, healAmount) : (healAmount,false);
             healAmount = correctedHealAmount;
 
             var before = target.CurrentVitality;
@@ -519,6 +550,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     actor,
                     skill,
                     [target]));
+
+                if(critical)logEntries.Add(CreateLog("CriticalHit",
+                    $"Soin critique sur {target.DisplayName} !", actor, skill, [target]));
 
                 if (thirdCupTriggered)
                 {
@@ -846,15 +880,21 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         List<TacticalCombatEventDto>? talentEvents = null, bool heroicFlurryFinisher = false)
     {
         riposte = null;
+        // Attacks invoked by special techniques and reactions also use the
+        // same guaranteed miss rule at the common direct-damage boundary.
+        if (CombatBlindness.Consume(actor))
+        {
+            foreach (var target in targets.Where(target => !target.IsDefeated))
+                logEntries.Add(CreateLog("AttackMissed", $"{actor.DisplayName} rate {skill.DisplayName} contre {target.DisplayName} (Aveuglement).", actor, skill, [target]));
+            return [];
+        }
         int? counterGuardRedirectIndex = null;
         var steadfastTriggered = false;
         var basicAttack = combat is TacticalCombat && TacticalBasicAttack.Is(skill);
         var attackType = basicAttack ? EmotionalType.Neutral : ResolveSkillAttackType(_typeProfileProvider, combat, actor, skill);
         // Effective Focus = base + active Focus buffs/debuffs; equipment (e.g. Iris's
         // Doudou de Ethan: +5%) adds a flat bonus on top, still capped by MaxCritChance.
-        var critChance = Math.Min(
-            CriticalHitCalibration.MaxCritChance,
-            CriticalHitCalibration.CritChanceFromFocus(actor.EffectiveFocus) + actor.EffectiveCriticalChanceBonusPercent / 100.0);
+        var critChance = CriticalHitCalibration.ChanceFor(actor);
         var staggers = IsStaggerSkill(skill);
         var hitTargetIds = new HashSet<Guid>();
         var actorStartedAlive = !actor.IsDefeated;
@@ -933,6 +973,14 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 target = shield;
             }
 
+            // Phase only blocks direct damage, never a later periodic status tick.
+            if (actor.Side != target.Side && PrologueEnemySkills.IsDisappeared(target))
+            {
+                hitTargetIds.Add(target.Id.Value);
+                logEntries.Add(CreateLog("ImmuneHit", $"{target.DisplayName} est intangible : aucun dégât direct.", actor, skill, [target]));
+                continue;
+            }
+
             if (!damageCancelled)
                 hitTargetIds.Add(target.Id.Value);
 
@@ -943,17 +991,17 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             // "Loi de la Première Impression": the combat's very first landed hit (any
             // side, whoever lands it) is forced to critical. Combat-scoped, not
             // combatant-scoped — consumed the moment ANY hit lands, at most once.
-            var isFirstHitCritical = !basicAttack && combat.TryConsumeFirstHitCritical();
+            var isFirstHitCritical = combat.TryConsumeFirstHitCritical();
             if (damageCancelled)
                 continue;
 
             var defenderProfile = _typeProfileProvider.Resolve(target, combat.EmotionalAffinityMatrix);
             var critRoll = DeterministicCombatRoll.UnitInterval(StrikeSeed(BuildCritSeed(combat, actor, target, skill), strikeIndex));
-            var basePower = basicAttack ? TacticalBasicAttack.Power(actor) : ResolveDamagePower(combat, actor, target, skill);
+            var basePower = basicAttack ? TacticalBasicAttack.DamageAgainst(actor,target) : ResolveDamagePower(combat, actor, target, skill);
 
             var effectiveCritChance = isFirstHitCritical ? 1.0 : critChance;
 
-            var outcome = basicAttack ? BasicAttackOutcome(actor) : DamageCalculator.Calculate(
+            var outcome = basicAttack ? BasicAttackOutcome(actor,target,effectiveCritChance,critRoll) : DamageCalculator.Calculate(
                 basePower,
                 attackType,
                 defenderProfile,
@@ -1134,12 +1182,18 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var targetCanBrace = battle?.IsEligibleForSteadfastGuard(target) == true;
             ApplyPlateauGuardChip(battle, actor, target, skill);
             var amount = outcome.FinalAmount;
-            if (riposte?.Protector == target && battle?.TrySaveHeroicLastBreath(target, amount) == true)
+            var protectedAmount=target.PreviewIncomingProtectionDamage(amount);
+            bool blessing=target.HasPriestessBlessing;
+            int? maximumAfterProtection=null;
+            if (riposte?.Protector == target && battle?.TrySaveHeroicLastBreath(target, protectedAmount) == true)
             {
-                amount = target.Guard + target.CurrentVitality - 1;
+                maximumAfterProtection=target.Guard + target.CurrentVitality - 1;
                 logEntries.Add(CreateLog("HeroicLastBreath", $"{target.DisplayName} est sauvé à 1 PV.", target, skill, [target]));
             }
-            if (amount > 0) target.ApplyDamage(amount);
+            if (amount > 0) target.ApplyDamage(amount,maximumAfterProtection);
+            if(blessing&&!target.HasPriestessBlessing)
+                logEntries.Add(CreateLog("PriestessBlessing","La bénédiction de la prêtresse absorbe la moitié du premier coup.",
+                    target,skill,[target]));
             if (heroicFlurryFinisher && !target.IsDefeated && Math.Min(target.Guard, 5) is > 0 and var chipped)
             {
                 target.ApplyDamage(chipped);
@@ -1168,7 +1222,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             }
 
             target.RecordLastAttacker(actor.Id.Value);
-            target.RecordDamageTaken(outcome.FinalAmount);
+            target.RecordDamageTaken(blessing?protectedAmount:outcome.FinalAmount);
 
             if (actor.Side == CombatantSide.Player)
             {
@@ -1445,6 +1499,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (actor.Side == CombatantSide.Player && combat.TrainingBossShieldFor(target) is { } shield)
             return new(target.Id.Value, "Damage", 0, RedirectedToName: shield.DisplayName);
 
+        if (actor.Side != target.Side && PrologueEnemySkills.IsDisappeared(target))
+            return new(target.Id.Value, "Damage", 0, "Immune");
+
         if (TacticalBasicAttack.Is(skill))
             return PreviewBasicAttack(combat, actor, skill, target);
 
@@ -1497,6 +1554,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         if (combat.WatcherProtector(target) is { } watcher)
             amount -= combat.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality, Math.Max(0, amount - target.Guard)));
+        amount=target.PreviewIncomingProtectionDamage(amount);
         var absorbed = Math.Min(target.Guard, amount);
         return new(target.Id.Value, "Damage", Math.Min(target.CurrentVitality, amount - absorbed),
             outcome.Effectiveness == DamageEffectiveness.Neutral ? null : outcome.Effectiveness.ToString(), absorbed,

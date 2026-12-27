@@ -48,25 +48,15 @@ public sealed class CombatResolutionService : ICombatResolutionService
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
+        if (DeveloperCombatTraining.IsTraining(run))
+            return await TrainingCombatResolution.Instance.ApplyOutcomeAsync(run, combat, now, cancellationToken);
+
         if (combat.Status == CombatStatus.Completed && run.ActiveCombatId != combat.Id)
             return null; // Already settled, or not this run's active fight.
 
         if (combat.Status is CombatStatus.Completed or CombatStatus.Failed or CombatStatus.ScriptedDefeat)
         {
             run.CapturePartyResources(combat.Allies);
-        }
-
-        if (DeveloperCombatTraining.IsTraining(run))
-        {
-            // Training has a real combat lifecycle but never touches campaign loot, currencies or Player events.
-            if (combat.Status == CombatStatus.Completed)
-            {
-                run.CompleteActiveCombat();
-                run.CompleteRun(now);
-            }
-            else if (combat.Status == CombatStatus.Failed)
-                run.FailActiveCombat(now);
-            return null;
         }
 
         switch (combat.Status)
@@ -224,5 +214,31 @@ public sealed class CombatResolutionService : ICombatResolutionService
         {
             _logger.LogWarning(ex, "Failed to drop ground loot for player {PlayerId}", run.PlayerId);
         }
+    }
+}
+
+
+/// <summary>Same terminal bookkeeping for isolated web and native encounters. No campaign writes.</summary>
+public sealed class TrainingCombatResolution : ICombatResolutionService
+{
+    public static readonly TrainingCombatResolution Instance = new();
+    public Task<RewardOffer?> ApplyOutcomeAsync(Run run, ICombatContext combat, DateTimeOffset now,
+        CancellationToken cancellationToken = default)
+    {
+        if (!DeveloperCombatTraining.IsTraining(run))
+            throw new InvalidOperationException("A campaign requires its reward and progression services.");
+        if (combat.Status == CombatStatus.Completed && run.ActiveCombatId != combat.Id)
+            return Task.FromResult<RewardOffer?>(null);
+        if (combat.Status is CombatStatus.Completed or CombatStatus.Failed or CombatStatus.ScriptedDefeat)
+            run.CapturePartyResources(combat.Allies);
+        // Training has a real combat lifecycle but never touches campaign loot, currencies or Player events.
+        if (combat.Status == CombatStatus.Completed)
+        {
+            run.CompleteActiveCombat();
+            run.CompleteRun(now);
+        }
+        else if (combat.Status == CombatStatus.Failed)
+            run.FailActiveCombat(now);
+        return Task.FromResult<RewardOffer?>(null);
     }
 }

@@ -1,0 +1,99 @@
+using Leds.GameEngine.Application.Combats.Dtos;
+
+/// <summary>Historical poses.ts durations and contact point, now expressed in seconds.
+/// The atlas may extend the hold after contact. Dedicated choreography shares the same contact clock as replay.</summary>
+internal static class BattleMotionTiming
+{
+    internal record Timing(float Duration,float Contact);
+    internal const float PerceContact=.74f;
+    internal static Timing For(TacticalCombatEventDto e,bool reduced)
+    {
+        if(reduced)return new(.38f,.205f);
+        if(e.SkillKey=="skill.story.eye.regard-infini")return new(3.2f,1.55f);
+        if(e.SkillKey=="skill.intro.veilleur.disparition")return new(1.4f,.68f);
+        if(e.SkillKey=="skill.intro.particule.chuchotement")return new(2.1f,1.23f);
+        if(e.SkillKey=="skill.intro.salamandre.gerbe-de-flamme")return new(1.85f,.93f);
+        if(e.SkillKey=="talent.intro.salamandre.aura-brulante")return new(1.18f,.68f);
+        if(e.SkillKey=="skill.porteur.perce-nuit")return new(1.34f,PerceContact);
+        string? motion=e.SkillKey=="skill.porteur.rafale"?"flurry":e.Visual;
+        int ms=motion switch {
+            "butler-bow"=>820,"butler-tea"=>740,"leap"=>1440,"spin"=>1050,
+            "quake"=>920,"back-jump"=>820,"flurry"=>350,"spin-hit" or "spin-last"=>420,_=>640};
+        if(e.Kind=="Move"&&motion is null)ms=640;
+        bool basic=e.SkillKey is "action.basic.attack" or "action.basic.guard" or "skill.basic.strike" or "skill.basic.guard";
+        double factor=e.Kind=="Skill"?(basic?1.15:1.5):1;
+        ms=(int)Math.Round(ms*factor,MidpointRounding.AwayFromZero);
+        int hit=(int)Math.Round(ms*.54,MidpointRounding.AwayFromZero);
+        return new(ms/1000f,hit/1000f);
+    }
+    // Do not slow the simulation, menu, or ambient movement. Stretch only the authored
+    // action clock, then display results and let the scene breathe without action text.
+    internal const float MotionScale=1.28f, FeedbackFade=.30f;
+    internal readonly record struct Presentation(float Motion,float Contact,float ImpactHold,
+        float FeedbackUntil,float Rest,float Scale)
+    {
+        internal float Total=>FeedbackUntil+Rest;
+    }
+
+    internal static int ReadoutRows(TacticalImpactDto impact)
+    {
+        if(impact.Dodged||impact.Missed||impact.Effectiveness=="Immune")return 1;
+        return (impact.Critical?1:0)+(impact.VitalityDelta!=0?1:0)+(impact.GuardAbsorbed!=0?1:0)
+            +(impact.GuardGranted!=0?1:0)+(impact.AppliedEffects?.Count??0)+(impact.Defeated?1:0);
+    }
+
+    /// <summary>All finite atlas tracks share the same slowed contact clock as the poses.
+    /// Rest follows the completed effect and feedback fade; commands remain locked until then.</summary>
+    internal static Presentation Present(TacticalCombatEventDto e,float atlasEnd,bool reduced,bool continuingCombo=false)
+    {
+        var t=For(e,reduced);
+        float scale=reduced?1:MotionScale;
+        float motion=(reduced?t.Duration:Math.Max(t.Duration,atlasEnd))*scale;
+        float contact=t.Contact*scale;
+        var groups=e.Impacts.GroupBy(i=>i.CombatantId).Select(g=>g.Sum(ReadoutRows)).Where(n=>n>0).ToArray();
+        // Multiple impacts and stacked messages need more reading time. Accessibility
+        // reduces movement, not the time available to read; combo beats remain related.
+        bool automatic=e.Automatic||e.Kind=="Tick";
+        float read=groups.Length==0?0:(continuingCombo?1.35f:automatic?1.60f:1.75f)
+            +(groups.Length>1?.32f:0)+Math.Min(.8f,(groups.Max()-1)*.24f);
+        float feedbackUntil=Math.Max(motion,contact+read)+FeedbackFade;
+        float rest=continuingCombo?.20f:automatic?.52f:.65f;
+        return new(motion,contact,read,feedbackUntil,rest,scale);
+    }
+
+    internal static float FeedbackOpacity(float elapsed,float until,float fade)
+        =>1-Godot.Mathf.SmoothStep(Math.Max(0,until-fade),until,elapsed);
+
+    internal static void Verify()
+    {
+        var id=Guid.NewGuid();
+        var strike=TacticalCombatEventDto.Skill(id,"Porteur","action.basic.attack","Attaque",id,[]);
+        var leap=strike with {SkillKey="skill.porteur.bond",Visual="leap"};
+        var flurry=leap with {SkillKey="skill.porteur.rafale"};
+        var perce=strike with {SkillKey="skill.porteur.perce-nuit",Visual="magic"};
+        if(For(strike,false)!=new Timing(.736f,.397f)||For(leap,false)!=new Timing(2.16f,1.166f)
+            ||For(flurry,false)!=new Timing(.525f,.284f)||For(leap,true)!=new Timing(.38f,.205f)||For(perce,false)!=new Timing(1.34f,.74f)||For(perce,true)!=new Timing(.38f,.205f))
+            throw new Exception("Le timing de contact historique a changé.");
+        var impact=strike with{Impacts=[new(id,12,false)]};
+        var group=impact with{Impacts=[new(id,12,false),new(Guid.NewGuid(),0,false,GuardAbsorbed:2),
+            new(Guid.NewGuid(),0,false,Missed:true),new(Guid.NewGuid(),-8,false)]};
+        var shortCast=Present(impact,.3f,false);
+        var longCast=Present(group,3.8f,false);
+        var reducedCast=Present(group,3.8f,true);
+        if(shortCast.Motion<For(strike,false).Duration*1.20f || shortCast.Total-shortCast.Contact<2.35f || shortCast.ImpactHold<1.6f ||
+            longCast.Total-longCast.Motion<.75f || reducedCast.Total-reducedCast.Contact<2.25f)
+            throw new Exception("Le combat doit ralentir ses gestes et garder un vrai temps de respiration après les impacts.");
+        bool Close(float a,float b)=>Math.Abs(a-b)<.0001f;
+        var combo=Present(impact,.3f,false,true);
+        if(!Close(shortCast.Motion,For(strike,false).Duration*MotionScale)||!Close(shortCast.Contact,For(strike,false).Contact*MotionScale)||
+            !Close(longCast.Motion,3.8f*MotionScale)||longCast.ImpactHold<=shortCast.ImpactHold||
+            reducedCast.Motion!=.38f||reducedCast.Contact!=.205f||reducedCast.ImpactHold!=longCast.ImpactHold||
+            shortCast.Rest<.6f||reducedCast.Rest!=shortCast.Rest||combo.Rest>=shortCast.Rest||combo.ImpactHold<1.35f||
+            FeedbackOpacity(shortCast.Contact+shortCast.ImpactHold-.01f,shortCast.FeedbackUntil,FeedbackFade)<.99f||
+            FeedbackOpacity(shortCast.FeedbackUntil+.2f,shortCast.FeedbackUntil,FeedbackFade)!=0||
+            longCast.FeedbackUntil<longCast.Motion+FeedbackFade-.001f)
+            throw new Exception("Les poses et atlas doivent rester synchronisés, la lecture entière et le repos sans bandeau.");
+        Godot.GD.Print("COMBAT_PRESENTATION_PACING_OK : gestes et effets ralentis de 28 %, lecture, fondu et repos distincts, mode réduit.");
+        Godot.GD.Print("SIDE_BATTLE_TIMING_OK");
+    }
+}

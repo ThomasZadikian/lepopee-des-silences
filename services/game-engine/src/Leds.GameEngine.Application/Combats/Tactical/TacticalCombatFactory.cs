@@ -82,13 +82,14 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
                 continue;
             var kit = member.DefinitionKey.ToLowerInvariant() switch
             {
+                "character.player.self" or "player.self" or "archetype.porteur" => new[] { PorteurInnate.Skill() },
                 "character.thomas" => ThomasTalents.Skills(member.TalentKeys),
                 "character.mina" => MinaCombatKit.Skills(member.TalentKeys),
                 "character.mane" => ManeTalents.Skills(member.TalentKeys),
                 _ => null
             };
             if (kit is not null)
-                heroKits.Add(ally.Id.Value, (kit, member.TalentKeys.Count));
+                heroKits.Add(ally.Id.Value, (kit, kit.Any(skill => skill.Key == PorteurInnate.Key) ? 0 : member.TalentKeys.Count));
         }
         var porteurTalents = HeroTalentTrees.CounterGuardFor(
             run.PlayerSnapshot?.Characters.FirstOrDefault()?.TalentKeys ?? []);

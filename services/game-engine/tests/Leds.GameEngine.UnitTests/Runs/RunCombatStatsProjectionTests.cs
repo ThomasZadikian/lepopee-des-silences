@@ -16,7 +16,7 @@ public sealed class RunCombatStatsProjectionTests
 {
     [Theory]
     [InlineData("the-world", 45, 37, 22, 28, 20)]
-    [InlineData("crazy-diamond", 45, 34, 23, 35, 18)]
+    [InlineData("crazy-diamond", 56, 34, 23, 28, 18)]
     public void RunProjectsBaseEquipmentAndTalentStatsThatMatchCombatOpening(
         string branch, int attack, int defense, int speed, int magicAttack, int magicDefense)
     {
