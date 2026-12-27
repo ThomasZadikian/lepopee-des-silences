@@ -1,5 +1,6 @@
 using Godot;
 using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats.Typing;
 
@@ -11,6 +12,10 @@ internal static class MinaDreamProof
         var before=bag.Export();
         var session=new MinaDreamBattleSession(bag);
         var initial=session.View;
+        var mina=initial.Allies.Single().Combatant;
+        if(mina.AttackPower!=12||mina.MagicAttack!=8||mina.MaxVitality!=85||mina.MaxMana!=85||
+            mina.Defense!=7||mina.MagicDefense!=8||mina.Speed!=13||mina.Focus!=5||mina.Guard!=0)
+            throw new Exception("Le profil de départ de Mina doit changer uniquement ses deux attaques.");
         var enemy=initial.Enemies.Single();
         var e=enemy.Combatant;
         if(initial.Allies.Single().Combatant.SourceDefinitionKey!="character.mina"||enemy.Level!=17||enemy.Rank!="middle"||
@@ -24,7 +29,9 @@ internal static class MinaDreamProof
         session.MoveMinaBack();session.MoveEyeForward();
         if(session.View.Allies.Single().Rank!="back"||session.View.Enemies.Single().Rank!="front")
             throw new Exception("Rangs du prélude incorrects.");
-        session.Attack();
+        var attack=session.Attack();
+        if(attack.Visual!=TacticalActionVisual.MinaBear||initial.Allies.Single().BasicAttack?.Category!="Physical"||session.View.Allies.Single().Rank!="back"||session.View.Enemies.Single().Rank!="front")
+            throw new Exception("L’attaque de base de Mina doit être physique, même dans le rêve.");
         int hp=session.View.Allies.Single().Combatant.CurrentVitality;
         var gaze=session.Gaze();
         var end=session.View;

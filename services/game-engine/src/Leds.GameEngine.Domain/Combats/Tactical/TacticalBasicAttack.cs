@@ -16,8 +16,7 @@ public static class TacticalBasicAttack
         tags: ["visual:magic"], category: "Magic", emotionalRegister: "Neutral");
 
     public static bool UsesMagic(Combatant actor) => actor.Side == CombatantSide.Player
-        && (string.Equals(actor.SourceDefinitionKey, "character.mina", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(actor.SourceDefinitionKey, "character.mane", StringComparison.OrdinalIgnoreCase));
+        && string.Equals(actor.SourceDefinitionKey, "character.mane", StringComparison.OrdinalIgnoreCase);
 
     public static CombatantSkill For(Combatant actor) => UsesMagic(actor) ? MagicDescriptor : Descriptor;
 

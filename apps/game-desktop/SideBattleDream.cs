@@ -1,5 +1,6 @@
 using Godot;
 using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats.Tactical;
 
 public partial class SideBattle
@@ -116,6 +117,15 @@ public partial class SideBattle
     internal bool DreamBattleClosingLine=>stage==BattleStage.MinaDream&&phase==DreamDialoguePhase&&dreamBeat==11;
     internal bool DreamBattleDialoguing=>stage==BattleStage.MinaDream&&phase==DreamDialoguePhase;
     internal bool DreamBattleGazeVisible=>stage==BattleStage.MinaDream&&dreamGaze&&roster.Any(u=>DreamFrozen(u.Combatant.Id));
+    internal bool DreamBattleBearContact
+    {
+        get
+        {
+            if(stage!=BattleStage.MinaDream||phase!="action"||cue?.Visual!=TacticalActionVisual.MinaBear||cue.TargetId is not Guid target)return false;
+            if(Offset(cue.ActorId)!=Vector2.Zero||!paint.TrackIds(target).Contains("bear"))throw new InvalidOperationException("Mina doit rester en rang arrière et Ourson seul frapper la cible.");
+            return ActionClock>=ActionContact;
+        }
+    }
     internal void RevealDreamProof(){dreamReveal=true;QueueRedraw();}
     internal void AdvanceDreamProof(float dt)
     {

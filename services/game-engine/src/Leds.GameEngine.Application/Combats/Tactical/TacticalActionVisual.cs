@@ -10,6 +10,7 @@ public static class TacticalActionVisual
     public const string Guard = "guard";
     public const string Leap = "leap";
     public const string Riposte = "riposte";
+    public const string MinaBear = "mina-bear";
     private const string Fist = "fist";
     private const string Magic = "magic";
     private const string Generic = "generic";
@@ -32,8 +33,16 @@ public static class TacticalActionVisual
             [Guard] = Guard, [Magic] = Magic, [Generic] = Generic
         };
 
-    public static string ForSkill(CombatantSkill skill, string? mainWeaponKey = null)
+    public static string ForSkill(CombatantSkill skill, string? mainWeaponKey = null, Combatant? actor = null)
     {
+        // The basic strike descriptor is shared by all heroes. Mina’s actor identity,
+        // not an old staff or weapon-family tag, selects Ourson’s contact strike.
+        if (TacticalBasicAttack.IsAnyBasicKey(skill.Key) && actor?.Side == CombatantSide.Player &&
+            string.Equals(actor.SourceDefinitionKey, "character.mina", StringComparison.OrdinalIgnoreCase))
+            return MinaBear;
+        // The attacking figure is the bear, not Mina. Preserve the dedicated heal cast.
+        if (skill.Key == MinaCombatKit.Restoration || (skill.Key == MinaCombatKit.StandProud && skill.SkillType != "Heal"))
+            return MinaBear;
         if (skill.Key is TacticalCombat.ButlerBow or TacticalCombat.ButlerFearBow) return "butler-bow";
         if (skill.Key == TacticalCombat.ButlerTea) return "butler-tea";
         if (skill.Key == TacticalCombat.CounterGuardRiposteKey)

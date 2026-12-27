@@ -51,8 +51,10 @@ internal static class NoOoluthTownConversations
             R("Perdus au milieu de toutes ces connaissances, ils ne savaient probablement pas vers quoi s’orienter. Sans direction, on n’approfondit jamais vraiment rien."),
             M("C’est exactement ce que m’a dit un clerc ! Lui avait choisi de ne s’intéresser qu’aux religions. Et à une seule en particulier : le lituisme."),
             R("Il avait peut-être trouvé la meilleure manière de lire une bibliothèque sans fin : choisir un sujet et le comprendre.")]),
-        new("vera","Véra",new(8360,8290),[R("Bonjour, je suis Véra. Je prépare mes fruits et mes herbes pour les voyageurs.")],true),
-        new("jorvan","Jorvan",new(8405,9820),[R("Je suis Jorvan. Je dispose mes marchandises à l’étal. Revenez me voir.")],true)
+        new("vera","Véra",NoOoluthTownShops.For("vera")!.Foot,[R("Bonjour, je suis Véra. J’ai des fruits et des herbes pour la route. Prenez de quoi tenir entre deux abris.")],true),
+        new("jorvan","Jorvan",NoOoluthTownShops.For("jorvan")!.Foot,[R("Je suis Jorvan. Lanternes, livres de terrain, sceptres et petits anneaux : choisissez ce qui conviendra à votre groupe.")],true),
+        new("amani","Amani",NoOoluthTownShops.For("amani")!.Foot,[R("Bienvenue à mon atelier. Ici, une cape solide et de bonnes bottes valent parfois davantage que le courage.")],true),
+        new("odran","Odran",NoOoluthTownShops.For("odran")!.Foot,[R("Je suis Odran. Regardez mes bagues et mes bijoux : ils ne vous offriront pas tous les mêmes avantages.")],true)
     ];
     internal static Line[] Guard(Citizen local,NoOoluthCityGates.Gate gate)=>local.Key switch
     {

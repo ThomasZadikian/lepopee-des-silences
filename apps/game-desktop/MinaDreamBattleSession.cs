@@ -1,6 +1,7 @@
 using Leds.Catalog.Domain.Npcs;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -62,7 +63,7 @@ internal sealed class MinaDreamBattleSession : IBattleSession
         var resolution=new CombatSkillEffectResolver().Resolve(fight,mina,skill,[eye]);
         var impact=TacticalImpactRecorder.Diff(before,[eye],resolution.LogEntries,fight);
         beat++;View=Project();
-        return TacticalCombatEventDto.Skill(mina.Id.Value,mina.DisplayName,skill.Key,skill.DisplayName,eye.Id.Value,impact,visual:"magic");
+        return TacticalCombatEventDto.Skill(mina.Id.Value,mina.DisplayName,skill.Key,skill.DisplayName,eye.Id.Value,impact,visual:TacticalActionVisual.ForSkill(skill,actor:mina));
     }
     internal TacticalCombatEventDto Gaze()
     {

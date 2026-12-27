@@ -116,7 +116,7 @@ public partial class NoOoluth
     {
         StopMovement();CancelBasinClick();
         townWeatherPositions=townActors.Count==0?null:townActors.ToDictionary(a=>a.Spec.Key,a=>(a.Pose.Foot,a.Home,a.Facing,a.Stride));
-        DetachCityActorsForWeather();ClearTownActors();hero.GetParent().RemoveChild(hero);
+        DetachCityActorsForWeather();ClearTownActors();RemoveTownShops();hero.GetParent().RemoveChild(hero);
         foreach(var group in scenery.Groups){group.GetParent().RemoveChild(group);group.QueueFree();}
         terrain=target;SyncStoryBarriers(terrain);
         var previous=scenery;
@@ -168,7 +168,8 @@ public partial class NoOoluth
         }
         foreach(var shelter in NoOoluthShelters.All)
         {var at=NoOoluthShelters.At(shelter,terrain);if(cartography.IsObserved(at))markers.Add(new(shelter.Id,"Abri · "+shelter.Name,at,true,terrain.Region(at).RegionId));}
-        if(NativeProfile.NoOoluth.MinaDreamWakeFinished)markers.Add(NoOoluthLabLocation.Marker());
+        if(NativeProfile.NoOoluth.MinaDreamWakeFinished)
+        {markers.Add(NoOoluthLabLocation.Marker());markers.AddRange(NoOoluthTownShops.All.Select(s=>s.Marker()));}
         cartography.SetEvents(markers);
         NativeProfile.NoOoluth.RememberClimateFacts(climateDiscoveries,knownClimateRoutes);
     }

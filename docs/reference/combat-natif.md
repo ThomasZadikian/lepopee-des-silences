@@ -97,3 +97,18 @@ Le survol de la figurine, de son étiquette ou du portrait révèle son nom et d
 Après un impact, le trait de vie apparaît pendant 1,4 s. Une garde active ajoute un filet doré et maintient la jauge. À 25 % des PV ou moins, un losange distingue le seuil critique même sans couleur. Le mana apparaît aussi après la dépense confirmée. Faute de delta de PM par impact, la vue attend le contact de la dernière compétence du lanceur dans la séquence avant d’afficher son solde confirmé. Les jauges suivent le rejeu sans modifier la simulation. Le mouvement réduit supprime les traînées et le fondu.
 
 Le contrôle natif de l’entraînement vérifie ces règles et le clavier par le marqueur `ENEMY_GAUGES_OK`. Le Hall au lavis permet le contrôle visuel des portraits, du survol et de la garde.
+
+
+### Mina : les frappes de l’ourson sont physiques
+
+L’attaque de base de Mina, Rémanence (puissance 15) et Recomposition (puissance 20)
+opposent son attaque physique à la défense physique de la cible. La réplique de
+l’Écho sentinelle est calculée comme son attaque de base ; les bombes dérivent du
+dégât initial sans appliquer une deuxième fois la défense. Les frappes de l’ourson
+gardent leur animation d’invocation sur place et leur registre de Folie. La portée,
+le mana, les recharges et les effets de contrôle ne changent pas.
+
+Mina commence avec 12 d’attaque physique et 8 d’attaque magique. Le premier talent
+de Raccommodage augmente l’attaque physique ; le bonus de vitesse est inchangé.
+Le soin de Rémanence conserve ses 10 % des PV max de l’allié. Les Arts et les
+effets proportionnels fixes de Sillage d’or restent distincts des frappes.

@@ -66,14 +66,15 @@ public partial class NoOoluth
             if(dreamBattle==null)throw new Exception("Interaction avec l’Œil inaccessible.");
             GD.Print($"MINA_DREAM_VIEWPORT {dreamBattle.Position} {dreamBattle.Size} {dreamBattle.GetGlobalTransformWithCanvas()}");
             dreamBattle.RevealDreamProof();await Capture("dialogue");
-            bool captured=false,closingCaptured=false;
+            bool captured=false,closingCaptured=false,bearCaptured=false;
             for(int i=0;i<800&&!dreamBattle.DreamBattleEnded;i++)
             {
                 dreamBattle.AdvanceDreamProof(.08f);
+                if(!bearCaptured&&dreamBattle.DreamBattleBearContact){bearCaptured=true;await Capture("ourson-contact");}
                 if(!captured&&dreamBattle.DreamBattleGazeVisible){captured=true;await Capture("regard-infini");}
                 if(!closingCaptured&&dreamBattle.DreamBattleClosingLine){closingCaptured=true;dreamBattle.RevealDreamProof();await Capture("monologue");}
             }
-            if(!dreamBattle.DreamBattleEnded||!captured||!closingCaptured)throw new Exception("Le combat narratif est bloqué.");
+            if(!dreamBattle.DreamBattleEnded||!bearCaptured||!captured||!closingCaptured)throw new Exception("Le combat narratif est bloqué.");
             await Capture("defaite");dreamBattle._UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Enter});
             for(int i=0;i<4&&dreamBattle!=null;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             if(dreamBattle!=null)throw new Exception("Le bouton Continuer n’a pas rendu la plateforme.");

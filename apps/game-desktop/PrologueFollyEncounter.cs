@@ -41,14 +41,14 @@ internal static class PrologueFollyEncounter
 
     static Run StartWithEnemies(string name,DateTimeOffset now,NativePrologueInventory inventory,string seed,Combatant[] enemies)
     {
-        var p=PlayerCharacterStatBlock.CreateDefaultPorteur();
+        var p=inventory.EffectiveStatsFor("porteur");
         var heroes=new List<(string Key,string Name,string Register,RunCharacterStatSnapshot Stats)>
         {
             ("porteur",name,"Neutral",RunCharacterStatSnapshot.Create(inventory.MaxVitalityFor("porteur"),p.AttackPower,p.Defense,p.StartingGuard,p.Speed,p.Initiative,p.Focus,p.Mana,p.Charge,p.MagicAttack,p.MagicDefense,p.Movement))
         };
         foreach(var entry in HallStarterRoster.Create().OrderBy(e=>e.Slug=="mane"?2:e.Slug=="thomas"?1:0))
         {
-            var c=entry.Stats;
+            var c=inventory.EffectiveStatsFor(entry.Slug);
             heroes.Add((entry.Slug,entry.Slug switch {"mina"=>"Mina Omoncul","thomas"=>"Satyr Omoncul",_=>"Hizumi Mastore"},entry.Register,
                 RunCharacterStatSnapshot.Create(inventory.MaxVitalityFor(entry.Slug),c.AttackPower,c.Defense,c.StartingGuard,c.Speed,c.Initiative,c.Focus,c.Mana,c.Charge,c.MagicAttack,c.MagicDefense)));
         }
@@ -67,10 +67,13 @@ internal static class PrologueFollyEncounter
         var allies=snapshots.Select((s,i)=>
         {
             var v=heroes[i].Stats;
-            return Combatant.Create(CombatantId.New(),s.DefinitionKey,s.DisplayName,CombatantSide.Player,"Protagonist",
+            var ally=Combatant.Create(CombatantId.New(),s.DefinitionKey,s.DisplayName,CombatantSide.Player,"Protagonist",
                 v.MaxVitality,inventory.VitalityFor(heroes[i].Key),v.StartingGuard,v.StartingGuard,inventory.ManaFor(heroes[i].Key),v.Charge,
                 attackPower:v.AttackPower,defense:v.Defense,speed:v.Speed,focus:v.Focus,maxMana:v.Mana,magicAttack:v.MagicAttack,
                 magicDefense:v.MagicDefense,movement:v.Movement,characterInstanceId:s.CharacterId,sourceDefinitionKey:s.DefinitionKey);
+            int evasion=inventory.GearBonuses(heroes[i].Key).Evasion;
+            if(evasion>0)ally.ApplyStatusEffect(CombatStatusEffect.Create(Combatant.EquipmentEvasionKey,"Esquive de l’équipement",StatusEffectKind.StatModifier,0,1,evasion,stat:CombatStat.Evasion,isPermanent:true));
+            return ally;
         }).ToArray();
         var roster=new CombatRoster(allies,enemies,
             HitCounterDoubleDamageEnabled:false,FirstHitCriticalEnabled:false,LowHpDamageAmplificationEnabled:false,

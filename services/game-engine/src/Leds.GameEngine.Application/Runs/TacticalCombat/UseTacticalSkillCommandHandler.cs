@@ -176,6 +176,10 @@ public sealed class UseTacticalSkillCommandHandler
         if (combat.NextActionRestrictedToBasicAttack)
             combat.ConsumeBasicAttackRestriction();
         var leapingStrike = targets.Any(candidate => SideBattleTargeting.IsLeapingStrike(combat, actor, skill, candidate));
+        var presentationSkill = skill.Key == MinaCombatKit.StandProud
+            && targets.First().Side == actor.Side
+            ? MinaCombatKit.StandProudHealing(skill)
+            : skill;
         var resolution = _effectResolver.Resolve(combat, actor, skill, targets);
         var logEntries = new List<CombatLogEntryDto>(resolution.LogEntries);
         var events = new List<TacticalCombatEventDto>();
@@ -212,7 +216,7 @@ public sealed class UseTacticalSkillCommandHandler
                 target.Value,
                 impacts, allyRedirects: resolution.AllyRedirects,
                 visual: leapingStrike ? TacticalActionVisual.Leap
-                    : TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor)))
+                    : TacticalActionVisual.ForSkill(presentationSkill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor), actor))
                 with
                 {
                     HeroicCues = TacticalImpactRecorder.HeroicCues(resolution.LogEntries, "HeroicLanding"),

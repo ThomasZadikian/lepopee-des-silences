@@ -3535,6 +3535,12 @@
           ]
         },
         {
+          "variant": "mina-bear",
+          "layers": [
+            "bear"
+          ]
+        },
+        {
           "variant": "claw",
           "layers": [
             "claws"
@@ -3612,6 +3618,12 @@
           "variant": "fist",
           "layers": [
             "punch"
+          ]
+        },
+        {
+          "variant": "mina-bear",
+          "layers": [
+            "bear"
           ]
         },
         {

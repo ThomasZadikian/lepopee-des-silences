@@ -59,6 +59,19 @@ internal sealed class NoOoluthTerrain
                 }
             Cuts=e.TryGetProperty("cuts",out var cuts)?cuts.EnumerateArray().Select(c=>new Cut(c.GetProperty("layer").GetInt32(),Polygon(c.GetProperty("poly")),Point(c.GetProperty("anchor")),Height(c),c.TryGetProperty("deck",out var deck)&&deck.GetBoolean())).ToArray():[];
             Props=e.TryGetProperty("props",out var props)?props.EnumerateArray().Select(p=>new Prop(p.GetProperty("layer").GetInt32(),RequiredString(p,"texture"),Point(p.GetProperty("foot")),Point(p.GetProperty("size")),p.TryGetProperty("blockingRadius",out var radius)?Mathf.Max(0,radius.GetSingle()):0,Height(p),p.TryGetProperty("breeze",out var wind)?wind.GetBoolean():p.GetProperty("layer").GetInt32() is 6 or 9 or 12,p.TryGetProperty("depthAnchor",out var anchor)?Point(anchor):null)).ToArray():[];
+            // The old generic market props were unstaffed decorations. The four
+            // authored two-plane shops replace them in every climate. Remove
+            // their matching authored rectangle too, but never other obstacles.
+            if(RegionId=="city")
+            {
+                var legacy=Props.Where(p=>p.Texture.EndsWith("/city-stall.webp",StringComparison.Ordinal)).ToArray();
+                Props=Props.Where(p=>!legacy.Contains(p)).ToArray();
+                Obstacles=Obstacles.Where(poly=>!legacy.Any(p=>
+                {
+                    var bounds=PolyBounds(poly).Grow(-1f); // Remove the spatial index padding.
+                    return Mathf.Abs(bounds.Size.X-98)<.15f&&Mathf.Abs(bounds.Size.Y-34)<.15f&&bounds.GetCenter().DistanceTo(p.Foot-new Vector2(0,15))<.2f;
+                })).ToArray();
+            }
             // Painted water can also be a shallow ford. Only explicit flood
             // masks close the ground floor. The raised deck stays independent.
             if(e.TryGetProperty("waterBlocksGround",out var flood)&&flood.GetBoolean())
@@ -242,6 +255,9 @@ internal sealed class NoOoluthTerrain
         if(!float.IsFinite(p.X)||!float.IsFinite(p.Y)||!Bounds.HasPoint(p))return false;
         if(StoryBarriersEnabled&&NoOoluthStoryBarriers.Blocks(p))return false;
         if(CityExitGuardsEnabled&&NoOoluthCityGates.Blocks(p))return false;
+        // The booths stand here before the merchants open, and their solid
+        // footprint must also be present before recovering a saved position.
+        if(level==Ground&&NoOoluthCityGates.InCity(p)&&NoOoluthTownShops.Blocks(p))return false;
         if(level==Ground&&CityResidentFootprints.Any(f=>f.DistanceSquaredTo(p)<18*18))return false;
         foreach(var s in Candidates(p))
             if(s.Bounds.Grow(1).HasPoint(p)&&s.Can(p,level))return true;

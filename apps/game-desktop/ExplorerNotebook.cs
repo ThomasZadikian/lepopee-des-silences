@@ -1,5 +1,6 @@
 using Godot;
 using Leds.Catalog.Domain.Npcs;
+using Leds.Catalog.Domain.Items;
 using Leds.GameEngine.Application.Runs;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Application.Runs.ChangeRunTalents;
@@ -42,7 +43,7 @@ internal sealed partial class ExplorerNotebook : Control
     {
         var sessionInventory=sourceInventory??NativeProfile.Inventory;
         var result = new List<Entry> {
-            new("porteur", PalaceHeroNames.Display("character.player.self", givenName), WithVitality(PlayerCharacterStatBlock.CreateDefaultPorteur(),sessionInventory.MaxVitalityFor("porteur")),
+            new("porteur", PalaceHeroNames.Display("character.player.self", givenName), sessionInventory.EffectiveStatsFor("porteur"),
                 sessionInventory.Vitality,sessionInventory.Mana),
         };
         // A prologue recruitment only reveals the reference sheet; it does not
@@ -55,13 +56,11 @@ internal sealed partial class ExplorerNotebook : Control
                 var definition = definitions[key];
                 var s = definition.Stats;
                 result.Add(new(key, PalaceHeroNames.Display($"character.{key}", definition.Name),
-                    PlayerCharacterStatBlock.Create(sessionInventory.MaxVitalityFor(key), s.AttackPower, s.Defense, s.StartingGuard,
-                        s.Speed, s.Initiative, s.Focus, s.Mana, s.Charge, s.MagicAttack, s.MagicDefense),sessionInventory.VitalityFor(key),sessionInventory.ManaFor(key)));
+                    sessionInventory.EffectiveStatsFor(key),sessionInventory.VitalityFor(key),sessionInventory.ManaFor(key)));
             }
         }
         return result.ToArray();
-        static PlayerCharacterStatBlock WithVitality(PlayerCharacterStatBlock s,int vitality)
-            =>PlayerCharacterStatBlock.Create(vitality,s.AttackPower,s.Defense,s.StartingGuard,s.Speed,s.Initiative,s.Focus,s.Mana,s.Charge,s.MagicAttack,s.MagicDefense,s.Movement);
+
     }
 
     internal ExplorerNotebook(Button launcher, Func<Entry[]> entries, Action inventoryChanged, Func<bool>? artsUnlocked=null, Action? toggleVeil=null, Func<bool>? veilActive=null, Func<NativePrologueInventory>? inventory=null)
@@ -178,7 +177,7 @@ internal sealed partial class ExplorerNotebook : Control
             initialPage==ArtsPage&&!this.artsUnlocked()) return;
         current = entries();
         if (current.Length == 0) return;
-        selected = 0;
+        selected = 0;equipmentSlot=null;
         selectedDiscovery=null;
         page = initialPage;
         closing = false;
@@ -221,7 +220,7 @@ internal sealed partial class ExplorerNotebook : Control
         if (key.Keycode == Key.Tab)
         {
             var buttons = new[] { close }.Concat(chapters.GetChildren().OfType<Button>())
-                .Concat(roster.GetChildren().OfType<Button>()).Concat(journal.FindChildren("*","Button",true,false).OfType<Button>())
+                .Concat(roster.GetChildren().OfType<Button>()).Concat(details.FindChildren("*","Button",true,false).OfType<Button>()).Concat(journal.FindChildren("*","Button",true,false).OfType<Button>())
                 .Where(b=>b.IsVisibleInTree()&&!b.Disabled).ToArray();
             int focus = Array.IndexOf(buttons, GetViewport().GuiGetFocusOwner());
             buttons[(focus + (key.ShiftPressed ? buttons.Length - 1 : 1)) % buttons.Length].GrabFocus();
@@ -248,7 +247,7 @@ internal sealed partial class ExplorerNotebook : Control
     void Turn(int next)
     {
         if (page == next || closing || next==ArtsPage&&!this.artsUnlocked()) return;
-        page = next;
+        page = next;equipmentSlot=null;
         Render();
         motion?.Kill();
         sheet.Texture = new AtlasTexture { Atlas = folio, Region = new Rect2(folio.GetWidth() / 2f, 0, folio.GetWidth() / 2f, folio.GetHeight()) };
@@ -308,7 +307,7 @@ internal sealed partial class ExplorerNotebook : Control
             button.Pressed += () =>
             {
                 if (closing || selected == target) return;
-                selected = target;
+                selected = target;equipmentSlot=null;
                 Render();
                 ((Button)roster.GetChild(selected)).GrabFocus();
             };
@@ -400,7 +399,7 @@ internal sealed partial class ExplorerNotebook : Control
             return;
         }
         var stats = hero.Stats;
-        Write(details, inventory().FernRingOwner==hero.Key?"Caractéristiques avec équipement":"Caractéristiques de base", Vector2.Zero, Vector2.Zero, 22, Gold);
+        Write(details, inventory().HasForestEquipment(hero.Key)?"Caractéristiques avec équipement":"Caractéristiques de base", Vector2.Zero, Vector2.Zero, 22, Gold);
         Write(details, $"Vitalité  {hero.Vitality}/{stats.MaxVitality}       Mana  {hero.Mana}/{stats.Mana}", Vector2.Zero, Vector2.Zero, 32, Light);
         var values = new GridContainer { Columns = 2 };
         values.AddThemeConstantOverride("h_separation", 14);
@@ -413,6 +412,7 @@ internal sealed partial class ExplorerNotebook : Control
         Stat("Garde initiale", stats.StartingGuard, "Absorbe les dégâts avant la vitalité.");
         Stat("Vitesse", stats.Speed, "Intervient dans l’ordre d’initiative.");
         Stat("Focus", stats.Focus, "Augmente les chances de coup critique.");
+        if(inventory().ExplorerEquipmentIntroduced)Stat("Esquive", inventory().GearBonuses(hero.Key).Evasion, "Chance d’esquiver une attaque.");
         Write(values, $"Charge  {stats.Charge} / 5", Vector2.Zero, new(262, 31), 25, Light).TooltipText = "La charge revient à zéro après chaque combat.";
         void Stat(string label, int value, string tip) =>
             Write(values, $"{label}  {value}", Vector2.Zero, new(262, 31), 25, Light).TooltipText = tip;
@@ -611,6 +611,7 @@ internal sealed partial class ExplorerNotebook : Control
     void RenderEquipment(Entry hero)
     {
         var bag=inventory();
+        if(bag.ExplorerEquipmentIntroduced){RenderForestEquipment(hero);return;}
         Write(details,"Équipement du prologue",Vector2.Zero,new(560,42),32,Gold).AddThemeFontOverride("font",headings);
         Write(details,"Tenue de départ · sans équipement du Palais",Vector2.Zero,new(560,50),23,Light);
         Write(details,"Anneau",Vector2.Zero,new(560,34),22,Gold);
@@ -620,8 +621,7 @@ internal sealed partial class ExplorerNotebook : Control
         }
         var owned=bag.FernRingOwner==hero.Key;
         var line=new HBoxContainer();details.AddChild(line);
-        line.AddChild(new TextureRect{Texture=GD.Load<Texture2D>("res://assets/temple/faille/vieille-bague.webp"),CustomMinimumSize=new(84,84),
-            ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered});
+        line.AddChild(EquipmentIcon(null,84,true));
         var captions=new VBoxContainer();line.AddChild(captions);
         Write(captions,"Vieille bague",Vector2.Zero,new(450,38),29,Light);
         Write(captions,"Commune · "+FernFinds.OldRingEffect,Vector2.Zero,new(450,32),23,Gold);
@@ -645,7 +645,7 @@ internal sealed partial class ExplorerNotebook : Control
         if(bag.HotelCrystalCollected||bag.PalaceShards>0)Write(details,$"Éclats du Palais : {bag.PalaceShards}",Vector2.Zero,Vector2.Zero,23,Gold);
         Write(details,$"Porteur : {bag.Vitality}/{bag.MaxVitality} PV",Vector2.Zero,Vector2.Zero,25,Gold);
         var groups=bag.Items.GroupBy(i=>i.DefinitionKey).OrderBy(g=>g.First().DisplayName).ToArray();
-        if(groups.Length==0){Write(details,"Votre sac est vide.",Vector2.Zero,Vector2.Zero,24,Light);return;}
+        if(groups.Length==0&&bag.ForestGearItems.Count==0){Write(details,"Votre sac est vide.",Vector2.Zero,Vector2.Zero,24,Light);return;}
         var scroller=new ScrollContainer{CustomMinimumSize=new(580,bag.Count(HotelFinds.AppleKey)>0?244:bag.Count(EngravedStones.GreenKey)>0?300:352),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode=ScrollContainer.ScrollMode.Auto,FollowFocus=true};
         details.AddChild(scroller);
@@ -670,12 +670,24 @@ internal sealed partial class ExplorerNotebook : Control
                 FernFinds.OldRingKey=>GD.Load<Texture2D>("res://assets/temple/faille/vieille-bague.webp"),
                 _=>CampItemArt.Crystal()
             };
-            row.AddChild(icon);var words=new VBoxContainer();words.SizeFlagsHorizontal=SizeFlags.ExpandFill;row.AddChild(words);
+            var iconFrame=new PanelContainer{CustomMinimumSize=new(58,58),MouseFilter=Control.MouseFilterEnum.Ignore};
+            var quality=new StyleBoxFlat{BgColor=new Color("17141e"),BorderColor=EquipmentRarity("Common")};
+            quality.SetBorderWidthAll(2);quality.SetCornerRadiusAll(3);iconFrame.AddThemeStyleboxOverride("panel",quality);
+            icon.CustomMinimumSize=new(50,50);iconFrame.AddChild(icon);
+            row.AddChild(iconFrame);var words=new VBoxContainer();words.SizeFlagsHorizontal=SizeFlags.ExpandFill;row.AddChild(words);
             Write(words,$"{item.DisplayName} ×{group.Sum(i=>i.Quantity)}",Vector2.Zero,new(453,0),26,Light);
             var effect=item.DefinitionKey==HotelFinds.AppleKey?HotelFinds.AppleEffect:item.DefinitionKey==FernFinds.OldRingKey?FernFinds.OldRingEffect+(bag.FernRingOwner is { } owner?(" · Équipée par "+current.FirstOrDefault(e=>e.Key==owner)?.Name):" · Équipement libre"):FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
             Write(words,$"Commune · {effect}",Vector2.Zero,new(453,0),21,Light);
             if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or EngravedStones.GreenKey or NativePrologueInventory.PencilKey or FolieFinds.FragmentKey or FolieFinds.OldKey or FernFinds.OldRingKey)
                 Write(words,item.Description,Vector2.Zero,new(453,0),19,Gold);
+        }
+        foreach(var gearGroup in bag.ForestGearItems.GroupBy(g=>g.DefinitionKey).OrderBy(g=>NoOoluthEquipment.Find(g.Key)!.Name))
+        {
+            var def=NoOoluthEquipment.Find(gearGroup.Key)!;
+            var row=new HBoxContainer {CustomMinimumSize=new(540,74)};row.AddThemeConstantOverride("separation",14);list.AddChild(row);
+            row.AddChild(EquipmentIcon(def,58));var words=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};row.AddChild(words);
+            Write(words,$"{def.Name} ×{gearGroup.Count()}",Vector2.Zero,new(453,0),24,Light);
+            Write(words,$"Commune · {def.Bonuses.Label} · {gearGroup.Count(g=>g.EquippedBy!=null)} équipée(s)",Vector2.Zero,new(453,0),19,Light);
         }
         if(bag.Count(ClearingEncounter.HerbKey)>0)
         {

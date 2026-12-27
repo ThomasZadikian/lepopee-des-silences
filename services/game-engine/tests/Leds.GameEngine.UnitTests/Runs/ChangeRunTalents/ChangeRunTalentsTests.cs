@@ -260,9 +260,9 @@ public sealed class ChangeRunTalentsTests
         combatMane.Combatant.Skills.Select(skill => skill.DisplayName).Should().BeEquivalentTo("Compassion", "Vengeance", "Jugement");
         combatMane.BasicAttack!.Category.Should().Be("Magic");
         var combatMina = dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.mina");
-        combatMina.BasicAttack!.Category.Should().Be("Magic");
+        combatMina.BasicAttack!.Category.Should().Be("Physical");
         combatMina.Combatant.Skills.Should().ContainSingle(skill => skill.Key == MinaCombatKit.StandProud)
-            .Which.Category.Should().Be("Magic");
+            .Which.Category.Should().Be("Physical");
         dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.thomas").Combatant.Skills
             .Should().ContainSingle(skill => skill.Key == ThomasTalents.Analyst);
         var combatPorteur = dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.player.self");

@@ -16,7 +16,7 @@ internal sealed class BattleArtSeal
     internal static bool IsInvocation(TacticalCombatEventDto? cue,IReadOnlyCollection<CombatantSkillRuntimeDto>? skills)
         => cue is { Kind: TacticalCombatEventDto.SkillKind, Automatic:false, SkillKey: { } key } &&
            !TacticalBasicAttack.IsAnyBasicKey(key) && key is not ("action.basic.guard" or "skill.basic.guard") &&
-           (CombatArts.IsArt(key)||skills?.Any(s=>string.Equals(s.Key,key,StringComparison.OrdinalIgnoreCase) &&
+           (CombatArts.IsArt(key)||(key == MinaCombatKit.StandProud && cue.Visual == "magic")||skills?.Any(s=>string.Equals(s.Key,key,StringComparison.OrdinalIgnoreCase) &&
                string.Equals(s.Category,"Magic",StringComparison.OrdinalIgnoreCase))==true);
 
     internal static Pose Sample(float elapsed,float contact,float duration,bool reduced)
@@ -63,6 +63,8 @@ internal sealed class BattleArtSeal
         var cue=TacticalCombatEventDto.Skill(id,"Mage",magic.Key,magic.DisplayName,id,[],visual:"grimoire");
         if(!IsInvocation(cue with { SkillKey=CombatArts.VeilSkill },[]) || !IsInvocation(cue,[magic,physical]) ||
            IsInvocation(cue with { SkillKey=physical.Key,Visual="magic" },[magic,physical]) ||
+           !IsInvocation(cue with { SkillKey=MinaCombatKit.StandProud,Visual="magic" },[physical with { Key=MinaCombatKit.StandProud }]) ||
+           IsInvocation(cue with { SkillKey=MinaCombatKit.StandProud,Visual="mina-bear" },[physical with { Key=MinaCombatKit.StandProud }]) ||
            IsInvocation(cue with { Automatic=true },[magic]) ||
            IsInvocation(cue with { SkillKey=TacticalBasicAttack.Key },[magic with {Key=TacticalBasicAttack.Key}]) ||
            IsInvocation(cue with { SkillKey="skill.basic.guard" },[magic with {Key="skill.basic.guard"}]) ||

@@ -2,6 +2,7 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 using Godot;
 using System.Text.Json;
 using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Combats.Tactical;
 
 internal sealed class BattlePaint
 {
@@ -129,6 +130,13 @@ internal sealed class BattlePaint
                 if(heal)yield return "heal";
                 break;
             case "action.basic.attack":
+                if(e.Visual==TacticalActionVisual.MinaBear)
+                {
+                    // Ourson strikes at the target, including a fully absorbed contact.
+                    // No magical cast, and no fabricated damage flash on a miss.
+                    if(cast||hurt||absorb)yield return TacticalActionVisual.MinaBear;
+                    break;
+                }
                 var visual = e.SkillKey == "skill.wolf.bite" ? "generic" : e.Visual == "grimoire" ? "book" : e.Visual;
                 var weapon = new[] { "fist","claw","sword","staff","sceptre","book","magic","bow","crossbow","leap" }.Contains(visual) ? visual! : "generic";
                 if (cast || hurt) yield return weapon;
@@ -451,6 +459,17 @@ internal sealed class BattlePaint
             [new(victim,5,false,Critical:true),new(other,0,false,Dodged:true)],visual:"bow"),texture);
         Has(victim,"arrow","trail","hit","crit"); Has(other,"dodge");
         if(TrackIds(other).Contains("hit"))throw new InvalidOperationException("Impact inventé sur esquive");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Mina","action.basic.attack","Attaque",victim,
+            [new(victim,5,false)],visual:TacticalActionVisual.MinaBear),texture);
+        Has(victim,"bear");
+        if(TrackIds(victim).Any(id=>id is "pulse" or "punch")||TrackIds(actor).Contains("call"))throw new InvalidOperationException("Ourson : attaque de base visuelle incorrecte.");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Mina","action.basic.attack","Attaque",victim,
+            [new(victim,0,false,GuardAbsorbed:5)],visual:TacticalActionVisual.MinaBear),texture);
+        Has(victim,"bear","catch");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Mina","action.basic.attack","Attaque",victim,
+            [new(victim,0,false,Missed:true)],visual:TacticalActionVisual.MinaBear),texture);
+        if(TrackIds(victim).Contains("bear"))throw new InvalidOperationException("Ourson : contact fictif en cas d’échec.");
+        GD.Print("MINA_BEAR_PAINT_OK : frappe physique sur cible, garde absorbée, aucun contact fictif.");
         Prepare(TacticalCombatEventDto.Skill(actor,"Mina","skill.mina.stand-proud","Mina",victim,
             [new(victim,-5,false),new(other,5,false)]),texture);
         Has(null,"call");Has(victim,"help","mint");Has(other,"bear","pink");

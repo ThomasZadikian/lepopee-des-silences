@@ -54,14 +54,40 @@ public sealed partial class SideBattleTests
         response.LogEntries.Should().NotContain(entry => entry.Type == "CriticalHit" || entry.Type == "AttackMissed" || entry.Type == "ImmuneHit");
     }
 
-    [Theory]
-    [InlineData("character.mina")]
-    [InlineData("character.mane")]
-    public async Task MagicalHeroesUseEffectiveMagicAttackWithoutChangingNativeReach(string definition)
+    [Fact]
+    public async Task MinaUsesPhysicalStatsAndPhysicalReachForHerBasicAttack()
+    {
+        var mina = Combatant.Create(CombatantId.New(), "custom.mina", "Mina", CombatantSide.Player,
+            "Support", 100, 100, 0, 0, 0, 0, [], attackPower: 12, speed: 20,
+            magicAttack: 99, sourceDefinitionKey: "character.mina");
+        var enemy = Combatant.CreateEnemy("near", "Cible avant", "Guard", 100,
+            startingGuard: 4, defense: 8, magicDefense: 99, speed: 1);
+        var far = Combatant.CreateEnemy("far", "Cible arrière", "Guard", 100, speed: 1);
+        var run = TestGameEngineFactory.CreateRun();
+        var combat = Make([(mina, SideBattleRank.Back)], [(enemy, SideBattleRank.Front), (far, SideBattleRank.Back)], run: run);
+        var projected = TacticalCombatRuntimeDto.FromDomain(combat).Allies.Single().BasicAttack!;
+        projected.Damage.Should().Be(12);
+        projected.Category.Should().Be("Physical");
+        projected.LegalTargetIds.Should().Equal(enemy.Id.Value);
+        projected.TargetPreviews.Should().ContainSingle()
+            .Which.Should().Be(new TacticalTargetPreviewDto(enemy.Id.Value, "Damage", 5, GuardAbsorbed: 4));
+
+        var handler = new UseTacticalSkillCommandHandler(RepositoryWith(run), new CombatSkillEffectResolver(),
+            Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>(), EmptyDriver());
+        var response = await handler.Handle(new(run.Id.Value, TacticalBasicAttack.Key, enemy.Id.Value,
+            ConfirmVitalitySacrifice: false, ActorId: mina.Id.Value), default);
+        var attack = response.Events.Should().ContainSingle().Which;
+        attack.Visual.Should().Be(TacticalActionVisual.MinaBear);
+        var hit = attack.Impacts.Should().ContainSingle(impact => impact.CombatantId == enemy.Id.Value).Which;
+        (hit.VitalityDelta, hit.GuardAbsorbed).Should().Be((5, 4));
+    }
+
+    [Fact]
+    public async Task ManeStillUsesEffectiveMagicAttackWithoutChangingNativeReach()
     {
         var hero = Combatant.Create(CombatantId.New(), "custom.hero", "Héros", CombatantSide.Player,
             "Support", 100, 100, 0, 0, 0, 0, attackPower: 5, speed: 20,
-            magicAttack: 24, sourceDefinitionKey: definition);
+            magicAttack: 24, sourceDefinitionKey: "character.mane");
         var target = Combatant.CreateEnemy("enemy", "Cible", "Guard", 100,
             startingGuard: 4, defense: 500, magicDefense: 20, speed: 1);
         var far = Combatant.CreateEnemy("far", "Cible arrière", "Guard", 100, speed: 1);

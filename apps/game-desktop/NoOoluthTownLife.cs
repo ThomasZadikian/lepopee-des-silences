@@ -249,7 +249,7 @@ public partial class NoOoluth
         pose=new(interaction,NoOoluthTerrain.Ground);focus=Foot;Layout(0,0);
         if(!TownClick(target.Pose.Foot-new Vector2(0,33))||!TownTalking||townSpeaker!=target||townExchange!=null||
             townLines!=target.Spec.Lines)throw new Exception("Le clic ne remplace pas l'échange par le dialogue habituel.");
-        await capture("conversation-interrompue");while(TownTalking)AdvanceTownTalk();
+        await capture("conversation-interrompue");while(TownTalking)AdvanceTownTalk();if(ShopOpen)CloseTownShop();
         // Observe another real exchange, and subsequent animated movement.
         bool different=false;
         for(int i=0;i<2400;i++)

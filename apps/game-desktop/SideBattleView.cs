@@ -1,6 +1,7 @@
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Godot;
 using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Unit = Leds.GameEngine.Application.Combats.Dtos.TacticalCombatantRuntimeDto;
 
 public partial class SideBattle
@@ -136,6 +137,7 @@ public partial class SideBattle
         {
             float windup=Mathf.Sin(Mathf.Pi*Mathf.Clamp(t/.14f,0,1));
             var k = Mathf.SmoothStep(.14f, .44f, t) * (1 - Mathf.SmoothStep(.55f, .94f, t));
+            if (cue.Visual == TacticalActionVisual.MinaBear) return Vector2.Zero;
             if (target == id) return new(0, 6 * k);
             var delta = goal.Foot - actor.Foot;
             if (cue.Visual is "bow" or "magic" or "staff" or "crossbow" or "grimoire") return delta.LimitLength(18) * k;

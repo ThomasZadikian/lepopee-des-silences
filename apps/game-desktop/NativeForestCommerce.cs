@@ -1,0 +1,87 @@
+using Leds.Catalog.Domain.Items;
+using Leds.GameEngine.Domain.Runs;
+
+internal sealed partial class NativePrologueInventory
+{
+    // Merchants do not create or mark one-time PickupRecord sites. Purchased
+    // supplies use individually addressable instances for the existing item
+    // actions in exploration and combat. Consumed purchases need no history.
+    internal sealed record MerchantSupply(string DefinitionKey,Guid ItemId,DateTime CreatedAtUtc);
+    readonly List<RunItem> purchasedSupplies=[];
+    const int PurchaseCapacity=200; // retains room for the kit and the save envelope
+    internal int OwnedCount(string productKey)=>Count(productKey)+forestGear.Count(g=>g.DefinitionKey==productKey);
+
+    static RunItem CreateMerchantSupply(MerchantSupply record)
+    {
+        var d=NoOoluthShopCatalog.SupplyDefinition(record.DefinitionKey);
+        return RunItem.Rehydrate(new(record.ItemId),d.DefinitionKey,d.DisplayName,d.Description,d.Type,d.Rarity,
+            1,d.EffectType,d.EffectAmount,record.CreatedAtUtc,category:d.Category,usageMode:d.UsageMode,lifecycle:d.Lifecycle,
+            maxStack:d.MaxStack,isUsableInCombat:d.IsUsableInCombat,isUsableOutsideCombat:d.IsUsableOutsideCombat,
+            tacticalRange:d.TacticalRange,tacticalAreaShape:d.TacticalAreaShape,requiresLineOfSight:d.RequiresLineOfSight,
+            origin:new RunItemOrigin(RunItemOriginKind.Merchant,"No’Ooluth","Marchand de consommables"));
+    }
+
+    internal bool TryPurchase(ForestShop shop,string productKey,int quantity,out string reason,Func<bool>? persist=null)
+    {
+        reason="";
+        if(!ArtsIntroduced){reason="Le commerce n’est pas encore accessible.";return false;}
+        if(NoOoluthShopCatalog.Find(shop,productKey) is not {} p){reason="Cet article n’est pas en vente ici.";return false;}
+        if(quantity<=0||quantity>PurchaseCapacity){reason="Quantité invalide.";return false;}
+        if((long)p.Price*quantity>PalaceShards){reason="Éclats du Palais insuffisants.";return false;}
+        if(forestGear.Count(g=>NoOoluthEquipment.Find(g.DefinitionKey)?.Starter==false)+purchasedSupplies.Count(i=>i.Quantity>0)+quantity>PurchaseCapacity)
+        {reason="Inventaire plein.";return false;}
+
+        // Stage every instance and any allocation before touching the wallet.
+        // On the Godot game thread, the only remaining operation after the
+        // debit is appending the already validated instances (no async gap).
+        if(p.Equipment!=null)
+        {
+            var gear=Enumerable.Range(0,quantity).Select(_=>new ForestGear(Guid.NewGuid(),p.Key)).ToArray();
+            forestGear.EnsureCapacity(forestGear.Count+gear.Length);
+            return CommitPurchase(forestGear,gear,p.Price*quantity,persist,out reason);
+        }
+        else
+        {
+            var now=DateTime.UtcNow;
+            var supplies=Enumerable.Range(0,quantity).Select(_=>CreateMerchantSupply(new(p.Key,Guid.NewGuid(),now))).ToArray();
+            purchasedSupplies.RemoveAll(i=>i.Quantity==0);
+            purchasedSupplies.EnsureCapacity(purchasedSupplies.Count+supplies.Length);
+            return CommitPurchase(purchasedSupplies,supplies,p.Price*quantity,persist,out reason);
+        }
+    }
+
+    // The optional native checkpoint sees both changes at once. If it refuses
+    // to commit, retain neither the new items nor the debit.
+    bool CommitPurchase<T>(List<T> inventory,T[] additions,int price,Func<bool>? persist,out string reason)
+    {
+        reason="";
+        if(!wallet.TrySpendCurrency(price)){reason="Éclats du Palais insuffisants.";return false;}
+        int start=inventory.Count;
+        inventory.AddRange(additions);
+        bool committed=false;
+        try
+        {
+            committed=persist?.Invoke()??true;
+            if(!committed)reason="Achat annulé : sauvegarde impossible.";
+            return committed;
+        }
+        finally
+        {
+            if(!committed){inventory.RemoveRange(start,additions.Length);wallet.AwardCurrency(price);}
+        }
+    }
+
+    MerchantSupply[] ExportMerchantSupplies()=>purchasedSupplies.Where(i=>i.Quantity>0)
+        .Select(i=>new MerchantSupply(i.DefinitionKey,i.Id.Value,i.CreatedAtUtc)).OrderBy(i=>i.ItemId).ToArray();
+
+    static bool ValidMerchantSupplies(Snapshot s)
+    {
+        var supplies=s.MerchantSupplies??[];
+        if(supplies.Length==0)return true;
+        if(!s.ArtsIntroduced||supplies.Length>PurchaseCapacity||supplies.Any(p=>p==null||p.ItemId==Guid.Empty||
+            NoOoluthShopCatalog.Find(ForestShop.Consumables,p.DefinitionKey)==null))return false;
+        var ids=supplies.Select(p=>p.ItemId).ToHashSet();
+        return ids.Count==supplies.Length&&!(s.Pickups??[]).Any(p=>p!=null&&ids.Contains(p.ItemId))&&
+            !(s.ForestEquipment??[]).Any(g=>g!=null&&ids.Contains(g.Id));
+    }
+}
