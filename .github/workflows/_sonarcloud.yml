@@ -67,7 +67,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/iw-python"
           source "$RUNNER_TEMP/iw-python/bin/activate"
-          python -m pip install coverage==7.6.12 numpy==2.3.5 scipy==1.17.0
+          python -m pip install --only-binary :all: coverage==7.6.12 numpy==2.3.5 scipy==1.17.0
           ./scripts/ci/test-python-tools.sh sonar-artifacts/python/coverage.xml
 
       - name: Begin SonarCloud analysis
