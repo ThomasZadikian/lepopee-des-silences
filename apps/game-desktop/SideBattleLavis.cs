@@ -65,7 +65,7 @@ public partial class SideBattle
             Portrait(c.Id,portrait,current);portraitTargets.Add((c.Id,portrait));
             float left=portrait.End.X+20,available=x+w-left-21;
             LabelAt(c.DisplayName,left,856,26,current?gold:ink,available,false,true);
-            Bars(ally,left,872,available,true);
+            PartyBars(ally,left,872,available);
         }
     }
 

@@ -87,3 +87,13 @@ godot --path . -- --training --battle-preset=lavis-talents
 La formation de comparaison du Hall conserve ses quatre héros et ses trois adversaires. Les deux entraînements utilisent leurs propres données, avec les Arts déjà débloqués et le Porteur à 60 PV sur 95. Dans le premier, lancer le Voile, repousser le Porteur de Plateau avec Télékinésie, utiliser Analyse puis dissiper la Cécité du Porteur avec Apaisement. Dans le second, utiliser les talents innés Perce-nuit, Rémanence, Analyste et Compassion. Choisir le Porteur blessé pour les soins. Le combat reste jouable après cette séquence. La sauvegarde du scénario n’intervient pas.
 
 La frise suit les impacts résolus par le moteur. La confirmation collective du Voile apparaît une seule fois et sa durée s’affiche en tours pour chaque allié. Le traitement au lavis respecte les cellules des planches originales et met en cache les textures traitées à leur première utilisation. Pour vérifier le mode à mouvements réduits, ajouter `--reduced-motion` après les arguments de l’entraînement.
+
+### Vie et mana des ennemis (27 décembre 2026)
+
+La frise de SideBattle affiche un arc corail de 4,5 px sous le portrait de chaque ennemi vivant et un arc bleu de 2,5 px si sa capacité de mana est positive. Une réserve épuisée conserve une piste vide. Le duel aux PV masqués conserve le secret, y compris en vue tactique. Le losange du tour ennemi passe au-dessus du portrait.
+
+Le survol de la figurine, de son étiquette ou du portrait révèle son nom et deux traits de même longueur (114 px, épaisseurs 7 et 3 px). Les valeurs et effets se lisent sous la frise. Pendant la sélection, les flèches gauche et droite parcourent les cibles légales et Entrée valide. Le clic et les chiffres restent disponibles. Maintenir Maj dans le menu principal du tour ou pendant le ciblage compare les réserves et les effets.
+
+Après un impact, le trait de vie apparaît pendant 1,4 s. Une garde active ajoute un filet doré et maintient la jauge. À 25 % des PV ou moins, un losange distingue le seuil critique même sans couleur. Le mana apparaît aussi après la dépense confirmée. Faute de delta de PM par impact, la vue attend le contact de la dernière compétence du lanceur dans la séquence avant d’afficher son solde confirmé. Les jauges suivent le rejeu sans modifier la simulation. Le mouvement réduit supprime les traînées et le fondu.
+
+Le contrôle natif de l’entraînement vérifie ces règles et le clavier par le marqueur `ENEMY_GAUGES_OK`. Le Hall au lavis permet le contrôle visuel des portraits, du survol et de la garde.

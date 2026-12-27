@@ -283,8 +283,11 @@ public partial class SideBattle
     {
         bool showHalo=phase=="ready"&&!busy&&panel is ("" or "target");
         Guid hovered=showHalo?UnitAt(GetLocalMousePosition()):Guid.Empty;
+        if(showHalo&&panel=="target"&&keyboardTarget!=Guid.Empty)
+            hovered=keyboardTarget;
         if(showHalo&&automatic&&panel=="target"&&selection?.Targets.FirstOrDefault() is Guid candidate)
             hovered=candidate; // Show the exact target the demonstration will confirm.
+        gaugeFocus=hovered;
         bool threatPreview=phase=="enemy-choice"&&cue!=null;
         foreach (var s in seats.OrderBy(x => frames[x.Id].Foot.Y).OrderBy(x => stage==BattleStage.MinaDream&&dreamGaze ? x.Ally : cue?.ActorId == x.Id))
         {
@@ -353,18 +356,17 @@ public partial class SideBattle
 
         }
     }
-    private void Bars(Unit unit, float x, float y, float width, bool ally)
+    private void PartyBars(Unit unit, float x, float y, float width)
     {
         var c=unit.Combatant;
-        if(c.SourceDefinitionKey==Leds.GameEngine.Domain.Runs.Run.HallExitGuardEnemyKey){LabelAt("??? PV",x,y+5,16,gold,width,true);return;}
-        float barWidth=Math.Max(30,width-(ally?108:92));
+        float barWidth=Math.Max(30,width-108);
         void Track(float top,int value,int max,Color color,float height,string label)
         {
             DrawRect(new(x,top,barWidth,height),new("393141"));
             DrawRect(new(x,top,barWidth*Math.Clamp((float)value/Math.Max(max,1),0,1),height),color);
-            LabelAt(label,x+barWidth+5,top+height+2,ally?15:13,ink,width-barWidth-5);
+            LabelAt(label,x+barWidth+5,top+height+2,15,ink,width-barWidth-5);
         }
-        Track(y,life[c.Id],c.MaxVitality,new(ally?"9fcead":"e7907d"),6,life[c.Id]>0?$"{life[c.Id]} PV":"K.O.");
+        Track(y,life[c.Id],c.MaxVitality,new("9fcead"),6,life[c.Id]>0?$"{life[c.Id]} PV":"K.O.");
         if(c.Guard>0 && life[c.Id]>0)
         {
             float guardWidth=barWidth*Math.Clamp((float)c.Guard/Math.Max(c.MaxVitality,1),0,1);
@@ -376,7 +378,7 @@ public partial class SideBattle
             // Only reveal the acting hero's committed spend. The rest of the
             // queued turn, including enemy impacts, still belongs to replay.
             int mana=c.Mana;
-            if(ally && phase=="action" && hit && cue?.ActorId==c.Id && !cue.Automatic &&
+            if(phase=="action" && hit && cue?.ActorId==c.Id && !cue.Automatic &&
                 cue.Kind==TacticalCombatEventDto.SkillKind && !queue.Any(e=>e.ActorId==c.Id && e.Kind=="Skill"))
                 mana=session.View.Allies.FirstOrDefault(u=>u.Combatant.Id==c.Id)?.Combatant.Mana??mana;
             Track(y+20,mana,c.MaxMana,new("88aade"),4,$"{mana}/{c.MaxMana} PM");
@@ -389,7 +391,7 @@ public partial class SideBattle
     private List<Rect2> LabelObstacles()
     {
         var blocked=frames.Values.Select(f=>f.Bounds).ToList();
-        blocked.Add(new(495,0,682,125));      // initiative
+        blocked.Add(new(495,0,682,187));      // initiative
         blocked.Add(new(1280,595,383,210));   // reports
         blocked.Add(new(412,634,848,175));    // tutorial and command dock
         return blocked;
@@ -448,9 +450,9 @@ public partial class SideBattle
             var c=enemy.Combatant;
             if(c.CurrentVitality==0)continue;
             var frame=frames[c.Id];
-            float height=c.StatusEffects.Count>0?79:57;
-            var goal=new Vector2(frame.Foot.X-112,frame.Bounds.Position.Y-height-14);
-            var box=FindLabelPlacement(goal,new(224,height),blocked);
+            float height=c.StatusEffects.Count>0?65:48;
+            var goal=new Vector2(frame.Bounds.GetCenter().X-92,frame.Bounds.Position.Y-height-12);
+            var box=FindLabelPlacement(goal,new(184,height),blocked);
             blocked.Add(box);labels[c.Id]=box;
         }
     }
@@ -464,12 +466,19 @@ public partial class SideBattle
         {
             var id=order[i];bool active=id==(cue?.ActorId??view.ActiveCombatantId);
             float d=active?size*1.16f:size;var r=new Rect2(start+(size-d)/2,25+(size-d)/2,d,d);
-            Portrait(id,r,active);portraitTargets.Add((id,r));
-            if(active)LabelAt("◆",r.Position.X,r.End.Y+11,15,gold,r.Size.X,true);
+            Portrait(id,r,active);
+            var enemy=roster.FirstOrDefault(u=>u.Combatant.Id==id&&u.Combatant.Side=="Enemy");
+            portraitTargets.Add((id,enemy==null?r:r.GrowIndividual(0,0,0,12)));
+            if(enemy!=null)
+            {
+                DrawEnemyArcs(enemy.Combatant,r);
+                if(id==gaugeFocus)DrawArc(r.GetCenter(),d/2+2,0,Mathf.Tau,72,gold,2,true);
+            }
+            if(active)LabelAt("◆",r.Position.X,enemy==null?r.End.Y+11:r.Position.Y-4,15,gold,r.Size.X,true);
             start+=size+gap;
         }
-        Veilles.Panel(this,new Rect2(754,92,164,26),new Color("14101fdb"),new Color("d6ad7180"));
-        Center($"T O U R  {view.RoundNumber}",111,13,gold,false);
+        Veilles.Panel(this,new Rect2(754,98,164,26),new Color("14101fdb"),new Color("d6ad7180"));
+        Center($"T O U R  {view.RoundNumber}",117,13,gold,false);
         DrawParty();
         if (phase=="turn" && cue!=null)
         {
@@ -530,27 +539,15 @@ public partial class SideBattle
                         LabelAt("✦  Talent héroïque", mark.Foot.X - 120, mark.Foot.Y + 39, 19, new Color(gold,feedback), 240, true);
 
             }
-            if(hit)DrawImpactReadouts();
+            if(hit){DrawEnemyGauges(false);DrawImpactReadouts();}
             ScreenTransform();
             return;
         }
+        bool compare=phase=="ready" && panel is ("" or "target") && Input.IsKeyPressed(Key.Shift);
         WorldTransform();
-        foreach(var enemy in view.Enemies)
-        {
-            var c=enemy.Combatant;
-            if(!labels.TryGetValue(c.Id,out var box))continue;
-            // Borderless translucent gradient, as in the validated web layout.
-            if(enemyLabelShade==null)
-            {
-                var shade=Image.CreateEmpty(128,1,false,Image.Format.Rgba8);
-                for(int i=0;i<128;i++)shade.SetPixel(i,0,new Color(.082f,.063f,.133f,.90f*Math.Min(1,Math.Min(i,127-i)/20f)));
-                enemyLabelShade=ImageTexture.CreateFromImage(shade);
-            }
-            DrawTextureRect(enemyLabelShade,box,false);
-            LabelAt(c.DisplayName,box.Position.X+12,box.Position.Y+17,18,RarityInk(c.Rarity),box.Size.X-24,true,true);
-            Bars(enemy,box.Position.X+15,box.Position.Y+25,box.Size.X-30,false);
-        }
+        DrawEnemyGauges(compare);
         ScreenTransform();
+        if(!compare)DrawEnemyDetail();
         if(phase=="enemy-choice"&&cue!=null){DrawEnemyMenu(cue);return;}
         if(panel is not ("journal" or "meter" or "menu")&&(panel!="inspect"||profileLesson<0))
         {
@@ -571,7 +568,7 @@ public partial class SideBattle
                     LabelAt(focus.TooltipText.Replace('\n',' '),443,692,17,ink,786,true);
                 }
             }
-            if(panel=="target")LabelAt(hint+"    ·    Clic ou touche numérotée",dock.Position.X+22,dock.Position.Y+37,23,gold,dock.Size.X-218,false,true);
+            if(panel=="target")LabelAt(hint+"    ·    Clic, chiffre ou ← → puis Entrée   ·   Maj pour les jauges",dock.Position.X+22,dock.Position.Y+37,23,gold,dock.Size.X-218,false,true);
             else if(panel is not ("" or "inspect"))LabelAt(heading,dock.Position.X+15,dock.Position.Y+21,17,ink,dock.Size.X-30);
             else if(hint!="")LabelAt(hint,dock.Position.X+14,dock.End.Y-8,14,gold,dock.Size.X-28);
         }
@@ -582,7 +579,6 @@ public partial class SideBattle
         LabelAt("INTENTION    ·    "+e.ActorName,542,737,16,red,588,true);
         LabelAt(ActionName(e),542,778,32,ink,588,true,true);
     }
-    private Texture2D? enemyLabelShade;
     private string[] Report()
     {
         if (panel == "journal") return journal.AsEnumerable().Reverse().ToArray();

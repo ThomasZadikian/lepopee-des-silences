@@ -178,7 +178,7 @@ public partial class SideBattle : Control
             throw new InvalidOperationException("L’herbe réellement récoltée n’a pas été transférée au combat.");
         collectedHerb=null;ResetTutorial();
         finished=false;movement=null;flurryStrike=0;pendingOrder=null;ResetScriptedReplay();
-        queue.Clear(); journal.Clear(); life.Clear();hitAt.Clear();
+        queue.Clear(); journal.Clear(); life.Clear();hitAt.Clear();previousHp.Clear();manaChanges.Clear();portraitTargets.Clear();
         cue = null; panel = hint = ""; selection = null; page = 0;
         Sync();
         // Opening AI activations have already been committed. Reconstruct the visual start
@@ -194,6 +194,11 @@ public partial class SideBattle : Control
     private void Sync()
     {
         view = session.View;SyncReward();
+        // Keep the 1.4 s visual tail across a fast action boundary, but never override a newer snapshot.
+        foreach (var (id,change) in manaChanges)
+            if (visualClock-change.At>=GaugeSeconds ||
+                view.Enemies.FirstOrDefault(u=>u.Combatant.Id==id)?.Combatant.Mana!=change.After)
+                manaChanges.Remove(id);
         replay=BattleReplay.Open(view,[]);RebuildPresentation();
     }
     private void RebuildPresentation()
@@ -314,7 +319,11 @@ public partial class SideBattle : Control
             air.KickUp(targetFrame.Foot,sourceFrame.Foot-targetFrame.Foot);
         foreach(var impact in cue.Impacts)
             if(!impact.Missed&&!impact.Dodged&&(impact.VitalityDelta>0||impact.GuardAbsorbed>0))
+            {
+                previousHp[impact.CombatantId]=life.GetValueOrDefault(impact.CombatantId);
                 hitAt[impact.CombatantId]=visualClock;
+            }
+        CaptureEnemyMana(cue);
         replay.Contact(cue);roster=replay.Units.ToArray();
         RefreshParty();
         var action = ActionName(cue);

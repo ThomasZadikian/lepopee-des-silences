@@ -9,6 +9,7 @@ public partial class SideBattle
 {
     private sealed record Choice(Order Order, Guid[] Targets, IReadOnlyCollection<TacticalTargetPreviewDto>? Previews);
     private Choice? selection;
+    private Guid keyboardTarget;
     private bool developerMode;
     private readonly List<Button> buttons = [];
     private int page;
@@ -18,6 +19,7 @@ public partial class SideBattle
     private void Pick(Order order, IEnumerable<Guid> targets, IReadOnlyCollection<TacticalTargetPreviewDto>? preview, string title)
     {
         if (!targets.Any()) return;
+        keyboardTarget=Guid.Empty;
         selection = new(order, targets.ToArray(), preview); hint = title; panel = "target"; Controls();
     }
     private void Attack()
@@ -285,6 +287,7 @@ public partial class SideBattle
     {
         if(DreamInput(e)||ScriptedInput(e)||panel=="reward"||EnemyAtlasInput(e)||TutorialInput(e))return;
         if (busy || phase is "action" or "enemy-choice") return;
+        if(e is InputEventMouseMotion)keyboardTarget=Guid.Empty;
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
             if (k.Keycode == Key.Escape)
@@ -294,6 +297,23 @@ public partial class SideBattle
                 return;
             }
             if (duration > 0 || Ended) return;
+            if (panel=="target" && selection is { Targets.Length: > 0 } choice)
+            {
+                if (k.Keycode is Key.Left or Key.Right)
+                {
+                    int n=choice.Targets.Length, index=Array.IndexOf(choice.Targets,keyboardTarget);
+                    int step=k.Keycode==Key.Right?1:-1;
+                    keyboardTarget=choice.Targets[index<0 ? (step>0?0:n-1) : (index+n+step)%n];
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+                if (keyboardTarget!=Guid.Empty && k.Keycode is Key.Enter or Key.KpEnter)
+                {
+                    GetViewport().SetInputAsHandled();
+                    Choose(keyboardTarget);
+                    return;
+                }
+            }
             if (panel == "target" && k.Keycode is >= Key.Key1 and <= Key.Key9)
             {
                 var i = (int)k.Keycode - (int)Key.Key1;

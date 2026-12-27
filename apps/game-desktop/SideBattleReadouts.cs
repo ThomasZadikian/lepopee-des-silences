@@ -29,6 +29,7 @@ public partial class SideBattle
         readouts.Clear();
         var blocked=frames.Values.Select(f=>f.Bounds).ToList();
         blocked.Add(new Rect2(0,0,Canvas.X,225));
+        blocked.AddRange(labels.Values);
         foreach(var target in e.Impacts.GroupBy(i=>i.CombatantId)
             .Where(g=>frames.ContainsKey(g.Key)).OrderBy(g=>frames[g.Key].Foot.Y))
         {

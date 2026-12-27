@@ -10,6 +10,53 @@ using Leds.GameEngine.Application.Common.Exceptions;
 
 public partial class SideBattle
 {
+    private void VerifyEnemyGauges()
+    {
+        if(labels.Count!=3||labels.Values.Any(b=>b.Size.X>190||b.Size.Y>48))
+            throw new Exception("Le Hall conserve les panneaux ennemis permanents.");
+        var enemy=view.Enemies.First().Combatant with
+            { MaxVitality=100,CurrentVitality=66,Guard=0,Mana=18,MaxMana=30 };
+        var detail=GaugeFor(enemy,true);
+        if(GaugeFor(enemy,false).Visible || !detail.Visible || !detail.ManaVisible ||
+           !Mathf.IsEqualApprox(detail.Life,.66f) || !Mathf.IsEqualApprox(detail.Mana,.6f))
+            throw new Exception("Les deux arcs doivent rester lisibles sans ouvrir la plaque au repos.");
+        if(!GaugeFor(enemy with {CurrentVitality=25},false).Critical ||
+           GaugeFor(enemy with {CurrentVitality=26},false).Visible ||
+           !GaugeFor(enemy with {Guard=1},false).Visible ||
+           GaugeFor(enemy with {MaxMana=0,Mana=0},true).ManaVisible ||
+           GaugeFor(enemy with {Mana=0},true) is not {ManaVisible:true,Mana:0})
+            throw new Exception("Seuil critique, garde, réserve vide ou absence de mana incorrects.");
+        if(GaugeFor(enemy with {SourceDefinitionKey=Leds.GameEngine.Domain.Runs.Run.HallExitGuardEnemyKey},true)!=default ||
+           GaugeFor(enemy with {CurrentVitality=0},true)!=default || GaugeFor(view.Allies.First().Combatant,true)!=default)
+            throw new Exception("Les jauges ennemies ne doivent révéler ni le duel secret ni les K.O. ou les alliés.");
+        var id=enemy.Id;
+        float clock=visualClock;
+        hitAt[id]=clock;previousHp[id]=95;
+        var hitGauge=GaugeFor(enemy,false);
+        if(!hitGauge.Visible || hitGauge.ManaVisible || (!reduced && hitGauge.LifeTrail<=hitGauge.Life))
+            throw new Exception("Retour de dégâts absent ou affichage inutile des PM.");
+        visualClock=clock+1.5f;
+        if(GaugeFor(enemy,false).Visible)throw new Exception("La jauge de dégâts ne s’efface plus.");
+        manaChanges[id]=(visualClock,18,12);
+        var spent=GaugeFor(enemy,false);
+        if(!spent.Visible || !spent.ManaVisible || !Mathf.IsEqualApprox(spent.Mana,.4f) ||
+           (!reduced && spent.ManaTrail<=spent.Mana))
+            throw new Exception("La consommation de mana doit se lire au contact.");
+        visualClock+=1.5f;
+        if(GaugeFor(enemy,false).Visible)throw new Exception("La jauge de mana ne s’efface plus.");
+        visualClock=clock;hitAt.Remove(id);previousHp.Remove(id);manaChanges.Remove(id);
+        Attack();
+        var legal=selection!.Targets;
+        _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Right});
+        if(keyboardTarget!=legal[0])throw new Exception("Première cible au clavier invalide.");
+        _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Left});
+        if(keyboardTarget!=legal[^1])throw new Exception("Retour à la dernière cible invalide.");
+        _UnhandledInput(new InputEventMouseMotion());
+        if(keyboardTarget!=Guid.Empty)throw new Exception("Le survol ne reprend pas la main.");
+        Browse("");
+        GD.Print("ENEMY_GAUGES_OK : portraits, survol, PV, PM, garde, seuil, temporisation et secret.");
+    }
+
     // Ground, projected width and height independently evaluated in formation.ts @85f0aa28.
     private static void CheckLayout(string[] figures, int allies, Vector4[] expected)
     {
@@ -262,6 +309,7 @@ public partial class SideBattle
                     throw new Exception("Le Hall du lavis doit exposer les quatre Arts et les quatre talents innés.");
             }
             GD.Print("LAVIS_HALL_OK");
+            VerifyEnemyGauges();
             Reset(BattleCharsetReference.Key);Drain();
             if(view.Allies.Count!=4||view.Enemies.Count!=3||seats.Any(s=>!BattleCharsets.Heights.ContainsKey(s.Figure)))
                 throw new Exception("Le plateau de comparaison doit charger les sept charsets historiques.");
