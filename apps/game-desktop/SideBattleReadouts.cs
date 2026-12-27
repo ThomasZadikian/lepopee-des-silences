@@ -1,4 +1,5 @@
 using Godot;
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Application.Combats.Dtos;
 
 public partial class SideBattle
@@ -6,7 +7,7 @@ public partial class SideBattle
     private sealed record ImpactLine(string Text,Color Ink);
     private sealed record ImpactGroup(Rect2 Box,ImpactLine[] Lines);
     private readonly List<ImpactGroup> readouts=[];
-    private static IEnumerable<ImpactLine> ImpactLines(TacticalImpactDto h)
+    private static IEnumerable<ImpactLine> ImpactLines(TacticalImpactDto h,bool groupVeil)
     {
         if(h.Dodged){yield return new("Esquive",gold);yield break;}
         if(h.Missed){yield return new("Raté",gold);yield break;}
@@ -16,7 +17,8 @@ public partial class SideBattle
             yield return new($"{-h.VitalityDelta:+0;-0} PV",h.VitalityDelta>0?red:new Color("79f2a5"));
         if(h.GuardAbsorbed>0)yield return new($"{h.GuardAbsorbed} absorbé{(h.GuardAbsorbed==1?"":"s")}",gold);
         if(h.GuardGranted>0)yield return new($"+{h.GuardGranted} garde",gold);
-        foreach(var effect in h.AppliedEffects??[])yield return new(effect.Name,gold);
+        foreach(var effect in h.AppliedEffects??[])
+            if(!groupVeil||effect.Key!=CombatArts.VeilStatus)yield return new(effect.Name,gold);
         if(h.Defeated)yield return new("K.O.",red);
     }
 
@@ -30,7 +32,7 @@ public partial class SideBattle
         foreach(var target in e.Impacts.GroupBy(i=>i.CombatantId)
             .Where(g=>frames.ContainsKey(g.Key)).OrderBy(g=>frames[g.Key].Foot.Y))
         {
-            var lines=target.SelectMany(ImpactLines).ToArray();
+            var lines=target.SelectMany(i=>ImpactLines(i,e.SkillKey==CombatArts.VeilSkill)).ToArray();
             if(lines.Length==0)continue;
             var frame=movement?.GetValueOrDefault(target.Key)??frames[target.Key];
             var width=Math.Clamp(lines.Max(l=>ThemeDB.FallbackFont.GetStringSize(l.Text,fontSize:26).X)+18,86,390);

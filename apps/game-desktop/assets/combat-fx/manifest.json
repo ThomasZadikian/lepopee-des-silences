@@ -5907,6 +5907,10 @@
       ]
     },
     {"id": 101, "name": "Perce-nuit", "skillKey": "skill.porteur.perce-nuit", "notes": "Flamme rouge peinte depuis la lanterne ; brûlure visuelle aux reflets bleu et vert au contact confirmé ; récupération uniquement sur soin réel.", "variants": [{"variant": "flight", "layers": ["perce-night-flight"]}, {"variant": "impact", "layers": ["perce-night-burn"]}, {"variant": "recovery", "layers": ["mint"]}]},
-    {"id": 102, "name": "Herbe médicinale", "skillKey": "item.intro.medical-herb", "notes": "Soin réel du destinataire après consommation.", "variants": [{"variant": "heal", "layers": ["mint"]}]}
+    {"id": 102, "name": "Herbe médicinale", "skillKey": "item.intro.medical-herb", "notes": "Soin réel du destinataire après consommation.", "variants": [{"variant": "heal", "layers": ["mint"]}]},
+    {"id":103,"name":"À travers le voile","skillKey":"art.combat.voile","variants":[{"variant":"veil","layers":["watch","bless"]}]},
+    {"id":104,"name":"Télékinésie","skillKey":"art.combat.telekinesie","variants":[{"variant":"guide","layers":["call","pull"]},{"variant":"carry","layers":["bear"]}]},
+    {"id":105,"name":"Analyse","skillKey":"art.combat.analyse","variants":[{"variant":"read","layers":["book","letters"]},{"variant":"record","layers":["scan"]}]},
+    {"id":106,"name":"Apaisement","skillKey":"art.combat.apaisement","variants":[{"variant":"soothe","layers":["knot","grace"]},{"variant":"heal","layers":["lily"]}]}
   ]
 }

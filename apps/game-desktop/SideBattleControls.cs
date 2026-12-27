@@ -46,7 +46,7 @@ public partial class SideBattle
         if(key=="arts"&&!(Active is { } actor&&CharacterArts.CanAccess(actor.Combatant.SourceDefinitionKey,view.ArtsIntroduced)))return;
         selection = null; hint = ""; panel = key; page = 0; Controls();
     }
-    private Button Btn(string label, Action action, float x, float y, float width, string? reason = null)
+    private Button Btn(string label, Action action, float x, float y, float width, string? reason = null,bool command=false)
     {
         var b = new Button
         {
@@ -59,13 +59,24 @@ public partial class SideBattle
             MouseDefaultCursorShape = CursorShape.PointingHand,
             ZIndex = 50
         };
-        b.AddThemeFontSizeOverride("font_size", 17);
+        if(command)b.AddThemeFontOverride("font",serif);
+        int size=command?23:17;
+        var font=b.GetThemeFont("font");
+        while(size>13&&font.GetStringSize(label,fontSize:size).X>width-12)size--;
+        b.AddThemeFontSizeOverride("font_size",size);
+        if(reason==null&&font.GetStringSize(label,fontSize:size).X>width-12)b.TooltipText=label;
+        b.AddThemeColorOverride("font_disabled_color",new("b2a9a5"));
+        b.AddThemeColorOverride("font_hover_color",gold);
+        b.AddThemeColorOverride("font_focus_color",gold);
         b.AddThemeColorOverride("font_color", ink);
         foreach (var state in new[] { "normal", "hover", "focus", "pressed", "disabled" })
         {
             var on = state is "hover" or "focus" or "pressed";
-            var style = new StyleBoxFlat { BgColor = on ? new("42314b") : new("1c1729"), BorderColor = on ? gold : new("806344") };
-            style.BorderWidthTop=1; style.BorderWidthBottom=2; style.Skew=new Vector2(.075f,0); b.AddThemeStyleboxOverride(state, style);
+            var style=new StyleBoxFlat{BgColor=on?new("744b328a"):command?Colors.Transparent:state=="disabled"?new("141522e6"):new("1c1e30ed"),
+                BorderColor=on?gold:new("ac915e85"),BorderWidthTop=command?0:1,BorderWidthBottom=on?2:command?0:1};
+            if(state=="focus"){style.BorderWidthLeft=2;style.BorderWidthRight=2;}
+            style.SetCornerRadiusAll(3);
+            b.AddThemeStyleboxOverride(state,style);
         }
         b.Pressed += () => { if (!busy && !b.IsQueuedForDeletion()) action(); };
         buttons.Add(b); AddChild(b); return b;
@@ -75,7 +86,8 @@ public partial class SideBattle
         foreach (var b in buttons) { b.Hide(); b.QueueFree(); }
         buttons.Clear();shortcuts.Clear();dock=default;
         if(DreamControls()||DossierControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
-        if (phase is "opening" or "turn") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
+        if (phase=="turn") return;
+        if (phase=="opening") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
         if (phase is "action" or "enemy-choice") return;
         if (panel is "journal" or "meter" or "menu")
         {
@@ -174,7 +186,8 @@ public partial class SideBattle
                         if(art.TargetingType=="AllAllies")Submit(order with {Target=id});
                         else Pick(order,art.LegalTargetIds,art.TargetPreviews,art.DisplayName);
                     },LessonLock("arts")??art.UnavailableReason);
-                heading=options.Count==0?"Aucun Art utilisable en combat":"Arts";
+                heading=options.Count==0?"Aucun Art utilisable en combat":
+                    a.Arts?.FirstOrDefault()?.UnavailableReason ?? "Arts    ·    Une utilisation par personnage et par combat";
                 break;
             case "skills":
                 foreach (var s in a.Combatant.Skills.Where(s => !TacticalBasicAttack.IsAnyBasicKey(s.Key)
@@ -210,25 +223,29 @@ public partial class SideBattle
         }
         if(panel=="target")
         {
-            dock=new Rect2(610,750,452,54);
-            Btn("Annuler  Échap",()=>Browse(""),930,754,127);return;
+            dock=new Rect2(436,745,800,59);
+            Btn("Annuler  Échap",()=>Browse(""),1060,751,162,command:true);return;
         }
         bool mainPanel=panel is "" or "inspect";
         if(!mainPanel)
         {
-            if(options.Count>6)
+            // Leave room for names and costs on both painted registers.
+            int perPage=panel is "skills" or "arts" or "items"?3:6;
+            if(options.Count>perPage)
             {
-                var total=options.Count;options=options.Skip(page*6).Take(6).ToList();
-                Add("Suite",()=>{page=(page+1)%((total+5)/6);Controls();});
+                int pages=(options.Count+perPage-1)/perPage;
+                page%=pages;
+                options=options.Skip(page*perPage).Take(perPage).ToList();
+                Add($"Suite  {page+1}/{pages}",()=>{page=(page+1)%pages;Controls();});
             }
             Add("‹ Actions",()=>Browse(""));
         }
-        var width=Math.Clamp(700f/Math.Max(options.Count,1),104,235);
+        var width=Math.Clamp(820f/Math.Max(options.Count,1),104,260);
         float totalWidth=width*options.Count+14;
         dock=new Rect2(836-totalWidth/2,mainPanel?747:722,totalWidth,mainPanel?57:82);
         for(int i=0;i<options.Count;i++)
         {
-            var o=options[i];var b=Btn(o.Label,o.Act,dock.Position.X+7+i*width,dock.End.Y-50,width-5,o.Reason);
+            var o=options[i];var b=Btn(o.Label,o.Act,dock.Position.X+7+i*width,dock.End.Y-50,width-5,o.Reason,command:true);
             if(mainPanel)
             {
                 var key=o.Label switch {"Attaque"=>Key.A,"Talents  ›"=>Key.T,"Arts  ›"=>Key.R,"Objets  ›"=>Key.O,"Se déplacer"=>Key.D,"Attendre"=>Key.P,_=>Key.None};
@@ -258,8 +275,8 @@ public partial class SideBattle
                     Color tint=new(skill.EmotionalRegister?.ToLowerInvariant() switch
                     {"effroi"=>"ff9c9b","deni"=>"f6cf79","melancolie"=>"8ed0ff","rupture"=>"ffad85","memoire"=>"f7d999","folie"=>"ff9cdf",_=>"d4d2e8"});
                     b.AddThemeColorOverride("font_color",tint);
-                    var style=new StyleBoxFlat{BgColor=new Color("21192c").Lerp(tint,.13f),BorderColor=tint};
-                    style.SetBorderWidthAll(1);style.BorderWidthLeft=2;style.SetCornerRadiusAll(3);
+                    var style=new StyleBoxFlat{BgColor=new Color(tint,.08f),BorderColor=tint};
+                    style.BorderWidthBottom=2;
                     b.AddThemeStyleboxOverride("normal",style);
                 }
         }
@@ -281,6 +298,7 @@ public partial class SideBattle
             {
                 var i = (int)k.Keycode - (int)Key.Key1;
                 if (i < selection!.Targets.Length) Choose(selection.Targets[i]);
+                return;
             }
             if (panel != "") return;
             if(shortcuts.TryGetValue(k.Keycode,out var button)&&!button.Disabled)button.EmitSignal(Button.SignalName.Pressed);

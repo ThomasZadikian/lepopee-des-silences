@@ -252,6 +252,16 @@ public partial class SideBattle
             if (view.Enemies.Count != 3 || view.Allies.Count != 3) throw new Exception("Équipes incomplètes");
             foreach (var box in labels.Values)
                 if (frames.Values.Any(f => f.Bounds.Intersects(box))) throw new Exception("Étiquette sur un combattant.");
+            foreach(var presetKey in new[]{BattleCharsetReference.Arts,BattleCharsetReference.Talents})
+            {
+                Reset(presetKey);Drain();
+                if(!view.ArtsIntroduced||view.Allies.Count!=4||view.Enemies.Count!=3||
+                    view.Allies.Any(a=>a.Arts?.Count!=1||!a.Combatant.Skills.Any(s=>s.Key.StartsWith("skill.")&&!s.Key.StartsWith("skill.basic.")))||
+                    Active!.Combatant.CurrentVitality!=60||
+                    Active.Combatant.StatusEffects.Any(s=>s.Key=="test.art.blind")!=(presetKey==BattleCharsetReference.Arts))
+                    throw new Exception("Le Hall du lavis doit exposer les quatre Arts et les quatre talents innés.");
+            }
+            GD.Print("LAVIS_HALL_OK");
             Reset(BattleCharsetReference.Key);Drain();
             if(view.Allies.Count!=4||view.Enemies.Count!=3||seats.Any(s=>!BattleCharsets.Heights.ContainsKey(s.Figure)))
                 throw new Exception("Le plateau de comparaison doit charger les sept charsets historiques.");
@@ -629,7 +639,7 @@ public partial class SideBattle
         GD.Print("ENGRAVED_STONES_OK : inventaire réel, cible alliée, consommation persistante, dégâts réels et trois tours complets.");
     }
 
-    private static void VerifyCombatArts()
+    private void VerifyCombatArts()
     {
         var now=DateTimeOffset.UtcNow;
         var run=BattleCharsetReference.Start("Vérification Arts",now);
@@ -653,7 +663,15 @@ public partial class SideBattle
         if(!native.View.ArtsIntroduced||native.View.Allies.Single(a=>a.Combatant.Id==hero.Id.Value).Arts!.Single().ManaCost!=10)
             throw new Exception("Arts de scénario non déverrouillés.");
         Refuse(native,new(CombatArts.AnalyseSkill,hero.Id.Value,foe.Id.Value),hero);
-        native.Send(new(CombatArts.VeilSkill,hero.Id.Value,hero.Id.Value)).GetAwaiter().GetResult();
+        var veil=native.Send(new(CombatArts.VeilSkill,hero.Id.Value,hero.Id.Value)).GetAwaiter().GetResult();
+        var veilCue=veil.Events.First(e=>e.SkillKey==CombatArts.VeilSkill);
+        paint.Prepare(veilCue,Tex);
+        var protection=native.View.Allies.First().Combatant.StatusEffects.Single(s=>s.Key==CombatArts.VeilStatus);
+        if(ArtResult(veilCue)!="Groupe protégé" || StatusCaption(protection)!="Voile · 3 tours" ||
+           StatusCaption(protection with {TicksRemaining=CombatTime.TicksPerTurn+1})!="Voile · 1 tour" ||
+           veilCue.Impacts.Any(i=>ImpactLines(i,true).Any()))
+            throw new Exception("Le Voile doit annoncer une protection de groupe et une durée en tours.");
+        if(party.Any(a=>!paint.TrackIds(a.Id.Value).Contains("bless")))throw new Exception("Protection visible sur chaque allié.");
         if(hero.Mana!=20||!CombatArts.HasUsed(battle,hero)||party.Any(a=>!a.StatusEffects.Any(e=>e.Key==CombatArts.VeilStatus)))
             throw new Exception("Voile : coût, limite et protection de groupe.");
         hero.DebugSetVitals(hero.MaxVitality,0);
@@ -663,7 +681,11 @@ public partial class SideBattle
         var movement=native.Send(new(CombatArts.TelekinesisSkill,mina.Id.Value,foe.Id.Value,Register:CombatArts.Repel)).GetAwaiter().GetResult();
         if(mina.Mana!=20||movement.Events.First(e=>e.SkillKey==CombatArts.TelekinesisSkill).RankChanges?.Count!=1)
             throw new Exception("Télékinésie : coût et déplacement de rang autorisé.");
-        native.Send(new(CombatArts.AnalyseSkill,satyr.Id.Value,foe.Id.Value)).GetAwaiter().GetResult();
+        paint.Prepare(movement.Events.First(e=>e.SkillKey==CombatArts.TelekinesisSkill),Tex);
+        if(!paint.TrackIds(foe.Id.Value).Contains("bear"))throw new Exception("Peluche absente du déplacement.");
+        var scan=native.Send(new(CombatArts.AnalyseSkill,satyr.Id.Value,foe.Id.Value)).GetAwaiter().GetResult();
+        paint.Prepare(scan.Events.First(e=>e.SkillKey==CombatArts.AnalyseSkill),Tex);
+        if(!paint.TrackIds(foe.Id.Value).Contains("scan"))throw new Exception("Lecture sans inscription.");
         if(satyr.Mana!=20||!run.KnowsAnalyzedEnemy(foe.SourceDefinitionKey)||!inventory.KnownAnalyzedEnemyKeys.Contains(foe.SourceDefinitionKey))
             throw new Exception("Analyse : connaissance permanente non conservée.");
         hero.DebugSetVitals(hero.MaxVitality-20,0);
@@ -672,6 +694,11 @@ public partial class SideBattle
             battle.StatusClockFor(hero.Id.Value),30,sourceCombatantId:foe.Id.Value));
 
         var soothe=native.Send(new(CombatArts.SoothingSkill,hizumi.Id.Value,hero.Id.Value)).GetAwaiter().GetResult();
+        var soothingCue=soothe.Events.First(e=>e.SkillKey==CombatArts.SoothingSkill);
+        paint.Prepare(soothingCue,Tex);
+        if(ArtResult(soothingCue)!="Altération dissipée")throw new Exception("Dissipation non signalée.");
+        if(!paint.TrackIds(hero.Id.Value).Contains("lily"))throw new Exception("Soin sans lys.");
+        GD.Print("LAVIS_ARTS_EVENTS_OK");
         if(hizumi.Mana!=23||hero.StatusEffects.Any(e=>e.Key=="test.art.silence")||
            soothe.Events.First(e=>e.SkillKey==CombatArts.SoothingSkill).Impacts?.Single().VitalityDelta!=-5)
             throw new Exception("Apaisement : coût, dissipation et 5 % de PV maximum.");
