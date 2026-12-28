@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 internal sealed class NoOoluthTraversalCatalog
 {
     internal const string Path="res://assets/noooluth-traversals/passages.json";
-    internal sealed record Passage(string Id,string Climate,string From,string To,string[] Required,
+    internal sealed record Passage(string Id,string Name,string Climate,string From,string To,string[] Required,
         Vector2[] Points,JsonObject[] Overlays,JsonArray Links)
     {
         internal string[] OverlayIds=>Overlays.Select(o=>IdOf(o)).ToArray();
@@ -39,7 +39,7 @@ internal sealed class NoOoluthTraversalCatalog
                 asset["technical"]=true;asset["overlay"]=true;asset["decorative"]=false;asset["climateKey"]=climate;asset["bakedClimate"]=true;
                 return asset;
             }).ToArray();
-            passages.Add(new(id,climate,from,to,required,points,overlays,o["links"]?.AsArray()??new()));
+            passages.Add(new(id,Str(o,"name"),climate,from,to,required,points,overlays,o["links"]?.AsArray()??new()));
         }
         Passages=passages.ToArray();
     }

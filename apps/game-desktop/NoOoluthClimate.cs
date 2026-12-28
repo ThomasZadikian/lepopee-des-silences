@@ -179,19 +179,14 @@ public partial class NoOoluth
     {
         // Nearby observed sections of currently accessible routes become
         // known. An unseen, closed route never spoils a future discovery.
-        foreach(var route in terrain.Routes.Where(r=>r.State!=NoOoluthCartography.Access.Closed))
+        bool Blocked(string id)=>NoOoluthStoryBarriers.IsClosedRoute(id,terrain)||
+            (terrain.CityExitGuardsEnabled&&NoOoluthCityGates.ClosedRoute(id));
+        foreach(var route in terrain.Routes.Where(r=>r.State!=NoOoluthCartography.Access.Closed&&!Blocked(r.Id)))
         {
-            bool observed=false;
-            for(int i=1;i<route.Points.Length&&!observed;i++)
-            {
-                var a=route.Points[i-1];var b=route.Points[i];
-                int n=Math.Max(1,Mathf.CeilToInt(a.DistanceTo(b)/95));
-                for(int j=0;j<=n;j++)if(cartography.IsObserved(a.Lerp(b,j/(float)n))){observed=true;break;}
-            }
-            if(observed)knownClimateRoutes.Add(route.Id);
+            if(ObservedPoint(route.Points)!=null)knownClimateRoutes.Add(route.Id);
         }
         cartography.SetRoutes(terrain.Routes.Where(r=>r.State!=NoOoluthCartography.Access.Closed||knownClimateRoutes.Contains(r.Id))
-            .Select(r=>new NoOoluthCartography.Route(r.Id,r.Points,NoOoluthStoryBarriers.IsClosedRoute(r.Id,terrain)||(terrain.CityExitGuardsEnabled&&NoOoluthCityGates.ClosedRoute(r.Id))?NoOoluthCartography.Access.Closed:r.State)).ToArray());
+            .Select(r=>new NoOoluthCartography.Route(r.Id,r.Points,Blocked(r.Id)?NoOoluthCartography.Access.Closed:r.State)).ToArray());
         var markers=climateDiscoveries.Select(k=>regionalRegistry.Discoveries[k]).Select(d=>
             new NoOoluthCartography.EventMarker(d.Id,d.Name,d.World,true,d.RegionId,terrain.PlayableSectors.Any(s=>s.Id==d.SectorId&&s.ClimateKey==d.Climate&&s.Discoveries.Any(ob=>ob.Id==d.Id))?NoOoluthCartography.Access.Temporary:NoOoluthCartography.Access.Closed)).ToList();
         if(NativeProfile.NoOoluth.HizumiMissing)
@@ -203,7 +198,7 @@ public partial class NoOoluth
         {var at=NoOoluthShelters.At(shelter,terrain);if(cartography.IsObserved(at))markers.Add(new(shelter.Id,"Abri · "+shelter.Name,at,true,terrain.Region(at).RegionId));}
         if(NativeProfile.NoOoluth.MinaDreamWakeFinished)
         {markers.Add(NoOoluthLabLocation.Marker());markers.AddRange(NoOoluthTownShops.All.Select(s=>s.Marker()));}
-        cartography.SetEvents(markers);
+        RefreshTrails(markers);
         NativeProfile.NoOoluth.RememberClimateFacts(climateDiscoveries,knownClimateRoutes);
     }
     void DiscoverClimateFeature()
@@ -213,6 +208,7 @@ public partial class NoOoluth
                     if(sector.Id!=BasinId)
                     if(d.Climate==sector.ClimateKey&&d.Height==Height&&Foot.DistanceTo(d.At)<d.Radius&&climateDiscoveries.Add(d.Id))
                     {
+                        NativeProfile.NoOoluth.RememberObservation(d.Id);
                         climateHint="Découverte · "+d.Name;RefreshClimateMap();hud.QueueRedraw();Checkpoint();
                         GD.Print("NOOOLUTH_REGIONAL_DISCOVERY_OK "+d.Id+" "+Foot);
                     }

@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 internal sealed class NoOoluthRegionalClimate
 {
     internal const string RegistryPath="res://assets/noooluth-regional/registry.json";
-    internal sealed record KnownDiscovery(string Id,string Name,string RegionId,string SectorId,Vector2 World,string Height,string Climate,string Kind);
+    internal sealed record KnownDiscovery(string Id,string Name,string RegionId,string SectorId,Vector2 World,string Height,string Climate,string Kind,string? Note);
     readonly JsonObject geography;
     internal readonly NoOoluthTraversalCatalog Traversals;
     readonly Dictionary<string,Dictionary<string,JsonObject>> replacements=new(StringComparer.Ordinal);
@@ -60,7 +60,7 @@ internal sealed class NoOoluthRegionalClimate
             var item=d!.AsObject();string key=Str(item,"id"),climate=Str(item,"climate");
             if(!States.Contains(climate))throw new InvalidDataException("Climat de découverte inconnu "+key);
             var fact=new KnownDiscovery(key,Str(item,"name"),Str(prior,"regionId"),id,Pos(prior["origin"])+Pos(item["at"]),
-                item["height"]?.GetValue<string>()??NoOoluthTerrain.Ground,climate,item["kind"]?.GetValue<string>()??"terrain");
+                item["height"]?.GetValue<string>()??NoOoluthTerrain.Ground,climate,item["kind"]?.GetValue<string>()??"terrain",item["note"]?.GetValue<string>());
             if(Discoveries.TryGetValue(key,out var existing)&&existing!=fact)throw new InvalidDataException("Découverte incohérente selon les états : "+key);
             Discoveries[key]=fact;
         }

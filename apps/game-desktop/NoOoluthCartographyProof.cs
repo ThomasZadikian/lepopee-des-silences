@@ -42,7 +42,11 @@ internal sealed partial class NoOoluthCartographyProof : Control
             map.UpdateLocation(start,"canopy");
             Assert(prior==map.RevealRevision,"Une position immobile ne doit pas recréer le masque.");
             for(int i=1;i<=35;i++)map.UpdateLocation(start.Lerp(new Vector2(1700,3750),i/35f),"canopy");
-            map.SetEvents([Known,Unknown,TooFar]);
+            int beforePin=map.RevealRevision;
+            map.SetEvents([Known,Unknown,TooFar],TooFar.Id);
+            Assert(map.PinnedMarker==null,"Une épingle ne doit pas révéler le brouillard.");
+            map.SetEvents([Known,Unknown,TooFar],Known.Id);
+            Assert(map.PinnedMarker==Known.Id&&map.RevealRevision==beforePin,"La piste doit reprendre le repère connu.");
             Assert(map.EventVisible(Known)&&!map.EventVisible(Unknown)&&!map.EventVisible(TooFar),"Les événements inconnus doivent rester cachés.");
             KeyPress(Key.M);Assert(map.IsOpen,"La touche M ouvre réellement l'atlas.");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);

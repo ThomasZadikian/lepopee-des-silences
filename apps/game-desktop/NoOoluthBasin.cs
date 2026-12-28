@@ -90,7 +90,7 @@ public partial class NoOoluth
     {
         if(!CanExplore||BasinObservation is not {} d)return false;
         StopMovement();CancelBasinClick();
-        if(climateDiscoveries.Add(d.Id)){RefreshClimateMap();Checkpoint();}
+        if(climateDiscoveries.Add(d.Id)){NativeProfile.NoOoluth.RememberObservation(d.Id);RefreshClimateMap();Checkpoint();}
         basinNotice=d.Name+" · "+d.Note;basinNoticeTimer=5;
         GD.Print("NOOOLUTH_BASIN_OBSERVATION_OK "+d.Id);return true;
     }

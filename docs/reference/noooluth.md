@@ -104,3 +104,23 @@ Lancer les scénarios Godot avec des données de test isolées. Contrôler aussi
 - `--title-smoke` et `--desktop-flow-smoke` pour les touches, les onglets, les retours entre cartes et la conservation de l’inventaire.
 - `--noooluth-preview` avec l’un des scénarios `--noooluth-lab-smoke`, `--noooluth-hotel-smoke`, `--noooluth-cartography-smoke`, `--noooluth-traversals-smoke` ou `--noooluth-regional-smoke`. Vérifier les interactions, le filtre des repères, les parcours aller-retour et les 30 changements de climat.
 - Sur Windows, mesurer séparément les temps d’image à froid et à chaud sur plusieurs franchissements. Les tests hors écran ne valident ni la fluidité ni la perception des seuils.
+
+## Pistes après Moteno · lot 4
+
+Le chapitre **Pistes** du carnet apparaît à la fin du tutoriel de carte. L’objectif garde la recherche d’Hizumi en tête et affiche la piste choisie ou la dernière observation. La consigne de Moteno reste accessible. Une observation de terrain ne donne aucune indication nouvelle sur la position d’Hizumi.
+
+| Rubrique | Condition et contenu |
+|---|---|
+| Dernier indice | Le carnet présente en premier la dernière découverte enregistrée. Les notes précédentes et le conseil de Moteno restent consultables. Au Bassin, l’action Observer reste nécessaire. |
+| Passages à revisiter | Le carnet reprend les traversées saisonnières déjà repérées et leur état réel sur la carte. Seul un point de la portion observée peut porter l’épingle. |
+| Abris découverts | Un abri apparaît quand le joueur connaît sa région et la case de carte correspondante. Le carnet rappelle les durées de repos. |
+
+Dans **C → Pistes**, choisir une rubrique puis utiliser Précédent ou Suivant si plusieurs fiches sont disponibles. Tab et Maj + Tab parcourent les commandes, Entrée valide. Épingler, déplacer ou retirer le repère ne modifie ni le trajet ni le brouillard. Une seule épingle apparaît sur l’atlas et la mini-carte, avec une entrée dans la légende de l’atlas. Le survol ou Tab donne le détail.
+
+Les champs facultatifs `LatestObservation` et `Pin` de la progression conservent l’identifiant de la dernière observation, celui de la piste choisie et la saison lors du choix. La reprise recalcule la visibilité et l’accès depuis le terrain. Si la saison diffère, la fiche indique les deux saisons. Une découverte ultérieure conserve le choix du joueur. Les anciennes archives gardent leurs observations sans qu’un ordre chronologique soit déduit de leurs identifiants.
+
+Le scénario `--noooluth-preview --noooluth-lab-smoke` vérifie le verrou du chapitre, les boutons, la sortie à pied, la carte, le déplacement de l’épingle et la reprise d’une archive manuelle. Des positions de test servent à comparer un abri caché, une observation et une traversée avant et après fermeture. Les marqueurs attendus sont `NOOOLUTH_TRAILS_OK` et `NOOOLUTH_TRAIL_ARCHIVE_OK`.
+
+### Rencontres en exploration
+
+Les scénarios d’écologie et du Passage couvrent les réactions de la faune, l’observation et la reprise du déplacement. Le combat du rêve de Mina a son propre déclencheur scénaristique. Aucun parcours complet de combat libre contre la faune avec récompense et retour sur la carte n’est raccordé à ces observations. Le lot 4 conserve ces comportements.

@@ -9,8 +9,8 @@ using Leds.Player.Domain.Players;
 internal sealed partial class ExplorerNotebook : Control
 {
     internal sealed record Entry(string Key, string Name, PlayerCharacterStatBlock Stats, int Vitality, int Mana);
-    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire", "Talents", "Arts", "Découvertes", "Compagnons", "Commandes"];
-    const int TalentsPage=4, ArtsPage=5, DiscoveriesPage=6, CompanionsPage=7, ControlsPage=8;
+    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire", "Talents", "Arts", "Découvertes", "Compagnons", "Commandes", "Pistes"];
+    const int TalentsPage=4, ArtsPage=5, DiscoveriesPage=6, CompanionsPage=7, ControlsPage=8, TrailsPage=9;
     readonly Button launcher, close;
     readonly TextureRect figure;
     readonly VBoxContainer roster, details;
@@ -98,6 +98,7 @@ internal sealed partial class ExplorerNotebook : Control
             tab.AddThemeFontOverride("font", headings);
             if(target==ArtsPage&&!this.artsUnlocked())
             {tab.Disabled=true;tab.TooltipText=NativeProfile.ArtsLockedReason;}
+            if(target==TrailsPage)tab.Hide();
             tab.Pressed += () => Turn(target);
             chapters.AddChild(tab);
         }
@@ -179,6 +180,7 @@ internal sealed partial class ExplorerNotebook : Control
         if (current.Length == 0) return;
         selected = 0;equipmentSlot=null;
         selectedDiscovery=null;
+        selectedTrail=NativeProfile.NoOoluth?.Pin?.Id;
         page = initialPage;
         closing = false;
         Show();
@@ -284,13 +286,15 @@ internal sealed partial class ExplorerNotebook : Control
         {
             var tab = (Button)chapters.GetChild(i);
             tab.Text = Chapters[i];
+            if(i==TrailsPage)tab.Visible=readTrails?.Invoke()!=null;
             tab.AddThemeColorOverride("font_color", i == page ? Gold : Light);
             tab.Disabled=i==ArtsPage&&!this.artsUnlocked();
             if(tab.Disabled)tab.TooltipText=NativeProfile.ArtsLockedReason;
         }
         Clear(journal);
-        journal.Visible = page is DiscoveriesPage or ControlsPage;
+        journal.Visible = page is DiscoveriesPage or ControlsPage or TrailsPage;
         roster.Visible = details.Visible = figure.Visible = !journal.Visible;
+        if(page==TrailsPage){RenderTrails();return;}
         if(page==ControlsPage){RenderControls();return;}
         if(journal.Visible){RenderDiscoveries();return;}
         var hero = current[selected];

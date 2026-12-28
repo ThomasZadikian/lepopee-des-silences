@@ -16,7 +16,21 @@ internal sealed class NoOoluthProgress
         int[]? ExploredCells=null,EventState[]? Events=null,string? Climate=null,
         string[]? ClimateDiscoveries=null,string[]? KnownClimateRoutes=null,
         bool OpeningComplete=false,bool HizumiMissing=false,int BasinNightMask=0,
-        string? PendingClimate=null,string[]? HeldSectors=null,int AstralHour=0,float AstralSeconds=0,int HotelFloor=-1,float HotelX=0,float HotelY=0,int LabFloor=-1,float LabX=0,float LabY=0,int SeasonDay=1,float SeasonElapsed=0);
+        string? PendingClimate=null,string[]? HeldSectors=null,int AstralHour=0,float AstralSeconds=0,int HotelFloor=-1,float HotelX=0,float HotelY=0,int LabFloor=-1,float LabX=0,float LabY=0,int SeasonDay=1,float SeasonElapsed=0,
+        string? LatestObservation=null,TrailPin? Pin=null);
+    internal sealed record TrailPin(string Id,string Climate);
+    internal TrailPin? Pin {get;private set;}
+    internal string? LatestObservation {get;private set;}
+    internal void RememberObservation(string id)
+    {
+        if(!ValidEventId(id))throw new ArgumentException(nameof(id));
+        climateDiscoveries.Add(id);LatestObservation=id;
+    }
+    internal void PinTrail(string? id)
+    {
+        if(id!=null&&(!CityLabBriefed||!ValidEventId(id)))throw new InvalidOperationException("Piste indisponible.");
+        Pin=id==null?null:new(id,Climate);
+    }
     readonly HashSet<string> discoveredRegions=new(StringComparer.Ordinal){ArrivalRegion};
     readonly HashSet<int> exploredCells=[];
     readonly List<EventState> events=[];
@@ -120,7 +134,7 @@ internal sealed class NoOoluthProgress
     }
     internal Snapshot Export()=>new(Version,RegionId,Layer,discoveredRegions.Order(StringComparer.Ordinal).ToArray(),
         exploredCells.Order().ToArray(),events.OrderBy(e=>e.Scope).ThenBy(e=>e.Id,StringComparer.Ordinal).ToArray(),
-        Climate,climateDiscoveries.Order(StringComparer.Ordinal).ToArray(),knownClimateRoutes.Order(StringComparer.Ordinal).ToArray(),OpeningComplete,HizumiMissing,BasinNightMask,PendingClimate,HeldSectors,AstralHour,AstralSeconds,HotelFloor,HotelFoot.X,HotelFoot.Y,LabFloor,LabFoot.X,LabFoot.Y,SeasonDay,SeasonElapsed);
+        Climate,climateDiscoveries.Order(StringComparer.Ordinal).ToArray(),knownClimateRoutes.Order(StringComparer.Ordinal).ToArray(),OpeningComplete,HizumiMissing,BasinNightMask,PendingClimate,HeldSectors,AstralHour,AstralSeconds,HotelFloor,HotelFoot.X,HotelFoot.Y,LabFloor,LabFoot.X,LabFoot.Y,SeasonDay,SeasonElapsed,LatestObservation,Pin);
 
     internal static bool Valid(Snapshot? snapshot)
     {
@@ -128,6 +142,9 @@ internal sealed class NoOoluthProgress
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
+        if(snapshot.LatestObservation is {} last&&!facts.Contains(last))return false;
+        if(snapshot.Pin is {} pin&&(!ValidEventId(pin.Id)||!Climates.Contains(pin.Climate)||
+           !events.Any(e=>e is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true})))return false;
         if(!NoOoluthAstronomy.Valid(snapshot.AstralHour,snapshot.AstralSeconds)||!NoOoluthSeasonClock.Valid(snapshot.SeasonDay,snapshot.SeasonElapsed))return false;
         if(snapshot.HotelFloor!=-1&&(snapshot.Version<6||snapshot.RegionId!="city"||!NoOoluthHotelLayout.Can(snapshot.HotelFloor,new(snapshot.HotelX,snapshot.HotelY))))return false;
         if(snapshot.LabFloor!=-1&&(snapshot.Version<6||snapshot.RegionId!="city"||snapshot.HotelFloor!=-1||!events.Any(e=>e.Id=="hotel-night"&&e.Step>=4&&e.Resolved)||!NoOoluthLabLayout.Can(snapshot.LabFloor,new(snapshot.LabX,snapshot.LabY))))return false;
@@ -157,11 +174,12 @@ internal sealed class NoOoluthProgress
         if(snapshot.PendingClimate is {} pending)result.DeferClimate(pending,snapshot.HeldSectors??[]);
         result.RememberHotel(snapshot.HotelFloor,new(snapshot.HotelX,snapshot.HotelY));result.RememberLab(snapshot.LabFloor,new(snapshot.LabX,snapshot.LabY));
         result.OpeningComplete=snapshot.OpeningComplete;result.HizumiMissing=snapshot.HizumiMissing;
+        result.LatestObservation=snapshot.LatestObservation;result.Pin=snapshot.Pin;
         result.RememberClimateFacts(snapshot.ClimateDiscoveries??[],snapshot.KnownClimateRoutes??[]);
         return result;
     }
     internal static bool Equivalent(Snapshot? a,Snapshot? b)=>a is null||b is null?a is null&&b is null:
-        a.Version==b.Version&&a.RegionId==b.RegionId&&a.Layer==b.Layer&&
+        a.Pin==b.Pin&&a.LatestObservation==b.LatestObservation&&a.Version==b.Version&&a.RegionId==b.RegionId&&a.Layer==b.Layer&&
         a.DiscoveredRegions.ToHashSet(StringComparer.Ordinal).SetEquals(b.DiscoveredRegions)&&
         (a.ExploredCells??[]).ToHashSet().SetEquals(b.ExploredCells??[])&&
         (a.Events??[]).ToHashSet().SetEquals(b.Events??[])&&

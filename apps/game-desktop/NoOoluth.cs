@@ -246,7 +246,8 @@ public partial class NoOoluth : Node2D
             if(climateDebug)DrawClimateDebugHud();
             DrawBasinHint();
             DrawTownSpeech();
-            if(NativeProfile.NoOoluth.OpeningComplete)NativeUi.DrawExplorationObjective(hud,LabActive&&!NativeProfile.NoOoluth.CityLabBriefed?"Parler à Moteno":CurrentCityObjective);
+            if(SeasonGuidanceUnlocked)DrawTrailObjective();
+            else if(NativeProfile.NoOoluth.OpeningComplete)NativeUi.DrawExplorationObjective(hud,LabActive&&!NativeProfile.NoOoluth.CityLabBriefed?"Parler à Moteno":CurrentCityObjective);
             else if(connected)NativeUi.DrawExplorationObjective(hud,"Rejoindre le belvédère d’arrivée");
             if(wakeQuestNotice>0){NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(17,34),"Mise à jour du suivi de quête principal",HorizontalAlignment.Left,-1,20,NativeUi.Gold);}
             if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
@@ -288,7 +289,8 @@ public partial class NoOoluth : Node2D
         mapButton=NativeUi.ExplorationButton("Carte",new Rect2(965,22,104,49),()=>{if(BaseFree){StopMovement();cartography.HideForCinematic(false);cartography.OpenMap();}});
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);hud.AddChild(mapButton);
         notebook=new ExplorerNotebook(notebookButton,Party,Checkpoint,()=>inventory.ArtsIntroduced,
-            ()=>{veil.Toggle();Checkpoint();},()=>veil.Active,()=>inventory);hud.AddChild(notebook);
+            ()=>{veil.Toggle();Checkpoint();},()=>veil.Active,()=>inventory);
+        notebook.BindTrails(()=>SeasonGuidanceUnlocked?trails:null,ChooseTrail);hud.AddChild(notebook);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",ManualSave);
         menu.AddChoice("Carte",()=>{menu.Hide();cartography.HideForCinematic(false);cartography.OpenMap();});

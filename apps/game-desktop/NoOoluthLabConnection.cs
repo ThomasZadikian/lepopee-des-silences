@@ -139,6 +139,7 @@ public partial class NoOoluth
             }
             OpenMenu();if(forecastChoice!.Visible||SeasonGuidanceUnlocked)throw new Exception("Calendrier accessible avant les explications de Moteno.");menu.Hide();
             OpenForecast();if(forecastUi!.Visible)throw new Exception("Le calendrier s’ouvre avant le briefing.");
+            notebookButton.Show();notebook.VerifyTrailPage(false);
             var oldCells=cartography.ExploredCells.ToHashSet();
             int oldGear=inventory.ForestGearItems.Count;
             lab.VerifyInteract("forecast",currentClimate,()=>LabTalking);
@@ -180,6 +181,9 @@ public partial class NoOoluth
                 cartography.RouteAccess("traversee-calm-1")!=NoOoluthCartography.Access.Closed)throw new Exception("Après Moteno, l’animal doit avoir libéré la jonction G3 et les ronces doivent rester fermées.");
             if(!oldCells.SetEquals(cartography.ExploredCells)||inventory.ForestGearItems.Count!=oldGear+30||inventory.GrantExplorerKit(Party().Select(e=>e.Key))||inventory.EquippedForest("mina",ForestSlot.MainWeapon)?.Id!=owned.Id)throw new Exception("Carte ou équipement du briefing incorrect.");
             await Capture("previsions");forecastUi.Hide();
+            notebookButton.Show();notebook.VerifyTrailPage(true);
+            CheckClimate(cartography.PinnedMarker==NoOoluthLabLocation.MarkerId&&oldCells.SetEquals(cartography.ExploredCells),
+                "L’épingle du laboratoire révèle la carte.");
             OpenMenu();if(!forecastChoice.Visible)throw new Exception("Calendrier absent du menu.");menu.Hide();
             lab.VerifyInteract("moteno",currentClimate,()=>LabTalking);if(labBriefing)throw new Exception("Briefing rejoué.");while(LabTalking)AdvanceLabDialog();
             lab.VerifyInteract("forecast",currentClimate,()=>forecastUi.Visible);if(BaseFree)throw new Exception("Plateforme météo muette.");forecastUi.Hide();
@@ -232,6 +236,7 @@ public partial class NoOoluth
             for(int i=0;i<2000&&path.Count>0;i++)Tick(.06f,false,false);
             if(Foot.DistanceTo(to)>2||!oldCells.IsSubsetOf(cartography.ExploredCells)||!cartography.IsObserved(to))throw new Exception("La carte ne suit pas la sortie après le briefing.");
             GD.Print("NOOOLUTH_LAB_MAP_OK : carte guidée, marche réelle après déverrouillage, découvertes conservées.");
+            VerifyFieldTrails();
             // Reload a genuine manual archive at the saved basement foot through
             // the normal NoOoluth entry point, not just a progress round-trip.
             string tmp=Path.Combine(Path.GetTempPath(),"iw-lab-archive-"+Guid.NewGuid().ToString("N"));
@@ -244,6 +249,9 @@ public partial class NoOoluth
                 var restored=GD.Load<PackedScene>(NativeProfile.NoOoluthScene).Instantiate<NoOoluth>();
                 AddChild(restored);restored.SetProcess(false);
                 if(restored.terrain.SleepingAnimalEnabled||!restored.terrain.StoryBarriersEnabled||!restored.ConnectedToCampaign||!restored.LabActive||restored.lab!.Floor!=2||restored.lab.Foot.DistanceTo(new Vector2(snapshot.LabX,snapshot.LabY))>.01f||NativeProfile.NoOoluth.SeasonDay!=7||NativeProfile.NoOoluth.SeasonElapsed!=3210||!NativeProfile.NoOoluth.CityLabBriefed||!restored.SeasonGuidanceUnlocked||!oldCells.IsSubsetOf(restored.cartography.ExploredCells)||!NativePrologueInventory.Equivalent(NativeProfile.Inventory.Export(),fixture.Bag))throw new Exception("Reprise réelle du sous-sol incorrecte.");
+                CheckClimate(restored.cartography.PinnedMarker==NoOoluthLabLocation.MarkerId&&restored.pinnedTrail?.SeasonChange!=null,
+                    "Piste ou changement de saison perdu à la reprise du laboratoire.");
+                GD.Print("NOOOLUTH_TRAIL_ARCHIVE_OK");
                 RemoveChild(restored);restored.QueueFree();await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 if(store.Manual(entry.Id).Entry?.Snapshot.NoOoluth?.LabFloor!=2)throw new Exception("Archive source modifiée.");
             }

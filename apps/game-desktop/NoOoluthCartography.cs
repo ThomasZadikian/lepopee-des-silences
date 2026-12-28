@@ -134,9 +134,12 @@ internal sealed partial class NoOoluthCartography : Node
         routes=CleanRoutes(current);
         QueueMaps();
     }
-    internal void SetEvents(IReadOnlyList<EventMarker> current)
+    internal string? PinnedMarker {get;private set;}
+    internal void SetEvents(IReadOnlyList<EventMarker> current,string? pin=null)
     {
         events=current.Where(e=>e.Known&&!string.IsNullOrWhiteSpace(e.Id)&&Finite(e.World)).ToArray();
+        PinnedMarker=pin!=null&&events.Any(m=>m.Id==pin&&EventVisible(m))?pin:null;
+        if(full!=null)foreach(var legend in full.GetChildren().OfType<Legend>())legend.QueueRedraw();
         QueueMaps();
     }
 
@@ -515,23 +518,27 @@ internal sealed partial class NoOoluthCartography : Node
                 if(!owner.EventVisible(marker))continue;
                 var point=ToScreen(owner.Project(marker.World));float size=compact?5:9;
                 if(!InViewport(point,size+2))continue;
-                Vector2[] diamond=[point+new Vector2(0,-size),point+new Vector2(size,0),
-                    point+new Vector2(0,size),point+new Vector2(-size,0)];
-                c.DrawColoredPolygon(diamond,Dark);
-                Color markerInk=marker.State==Access.Open?Gold:RouteInk(marker.State);
-                c.DrawPolyline([..diamond,diamond[0]],markerInk,1.4f,true);
-                if(marker.State==Access.Closed)
+                if(owner.PinnedMarker==marker.Id)
+                    DrawPin(c,point,size,marker.State==Access.Closed?RouteInk(marker.State):new Color("ffdb88"));
+                else
                 {
-                    float r=compact?2.2f:3.3f;
-                    c.DrawLine(point+new Vector2(-r,-r),point+new Vector2(r,r),markerInk,1.4f,true);
-                    c.DrawLine(point+new Vector2(-r,r),point+new Vector2(r,-r),markerInk,1.4f,true);
+                    Vector2[] diamond=[point+new Vector2(0,-size),point+new Vector2(size,0),
+                        point+new Vector2(0,size),point+new Vector2(-size,0)];
+                    c.DrawColoredPolygon(diamond,Dark);
+                    Color markerInk=marker.State==Access.Open?Gold:RouteInk(marker.State);
+                    c.DrawPolyline([..diamond,diamond[0]],markerInk,1.4f,true);
+                    if(marker.State==Access.Closed)
+                    {
+                        float r=compact?2.2f:3.3f;
+                        c.DrawLine(point+new Vector2(-r,-r),point+new Vector2(r,r),markerInk,1.4f,true);
+                        c.DrawLine(point+new Vector2(-r,r),point+new Vector2(r,-r),markerInk,1.4f,true);
+                    }
+                    else c.DrawCircle(point,compact?1.5f:2.2f,Text);
                 }
-                else c.DrawCircle(point,compact?1.5f:2.2f,Text);
                 if(!compact && owner.SelectedMarker==marker.Id && marker.Name.Length>0)
                 {
                     string caption=marker.Name+(marker.State==Access.Closed?" · fermé":"");
-                    if(caption.Length>50)caption=caption[..47]+"…";
-                    float n=Mathf.Min(270,ThemeDB.FallbackFont.GetStringSize(caption,HorizontalAlignment.Left,-1,16).X+13);
+                    float n=Mathf.Min(Size.X-8,ThemeDB.FallbackFont.GetStringSize(caption,HorizontalAlignment.Left,-1,16).X+18);
                     float x=Mathf.Clamp(point.X-n*.5f,4,Size.X-n-4);
                     float y=point.Y-38;if(y<3)y=point.Y+15;
                     c.DrawRect(new Rect2(x,y,n,25),new Color(.035f,.055f,.08f,.85f));
@@ -574,6 +581,16 @@ internal sealed partial class NoOoluthCartography : Node
         }
     }
 
+    // A brass pin replaces the ordinary diamond at the same coordinate.
+    internal static void DrawPin(CanvasItem c,Vector2 point,float radius,Color ink)
+    {
+        var head=point-Vector2.Down*(radius*.65f);
+        c.DrawLine(head,point+Vector2.Down*radius,Dark,radius*.55f,true);
+        c.DrawLine(head,point+Vector2.Down*radius,ink,2,true);
+        c.DrawCircle(head,radius*.86f,Dark);
+        c.DrawArc(head,radius*.67f,0,Mathf.Tau,28,ink,2,true);
+        c.DrawCircle(head,radius*.28f,ink);
+    }
     sealed partial class Legend(NoOoluthCartography owner) : Control
     {
         public override void _Draw()
@@ -583,11 +600,12 @@ internal sealed partial class NoOoluthCartography : Node
             var entries=new (string,Color,bool)[]{
                 ("Position",new("ffe6a3"),false),("Passage connu",new("e1ca8c"),false),
                 ("Temporaire",new("9ed2dc"),true),("Fermé",new("d18a7a"),true),
-                ("État inconnu",new("a4a7ae"),true),("Événement connu",Gold,false)
+                ("État inconnu",new("a4a7ae"),true),("Événement",Gold,false),("Piste suivie",new("ffdb88"),false)
             };
             for(int i=0;i<entries.Length;i++)
             {
-                var x=center-625+i*213;
+                if(i==6&&owner.PinnedMarker==null)continue;
+                var x=center-625+i*(owner.PinnedMarker==null?213:183);
                 var (label,color,dashed)=entries[i];
                 if(i==0){DrawCircle(new(x+14,21),5,color);DrawArc(new(x+14,21),8,0,Mathf.Tau,32,Gold,1,true);}
                 else if(i==5)
@@ -596,11 +614,12 @@ internal sealed partial class NoOoluthCartography : Node
                     Vector2[] diamond=[at+new Vector2(0,-8),at+new Vector2(8,0),at+new Vector2(0,8),at+new Vector2(-8,0)];
                     DrawColoredPolygon(diamond,Dark);DrawPolyline([..diamond,diamond[0]],color,1.3f,true);
                 }
+                else if(i==6)DrawPin(this,new(x+14,23),9,color);
                 else if(!dashed)DrawLine(new(x,21),new(x+30,21),color,3,true);
                 else for(int j=0;j<3;j++)DrawLine(new(x+j*11,21),new(x+j*11+6,21),color,3,true);
                 DrawString(ThemeDB.FallbackFont,new(x+39,27),label,HorizontalAlignment.Left,-1,17,Text);
             }
-            DrawString(ThemeDB.FallbackFont,new(center-340,56),owner.TutorialActive?"Les lieux se révèlent au fil de votre exploration":"Survol ou Tab · Examiner un losange     /     M ou Échap · Fermer",
+            DrawString(ThemeDB.FallbackFont,new(center-340,56),owner.TutorialActive?"Les lieux se révèlent au fil de votre exploration":"Survol ou Tab · Examiner un repère     /     M ou Échap · Fermer",
                 HorizontalAlignment.Center,680,16,Muted);
         }
     }
