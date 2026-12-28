@@ -134,6 +134,11 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             return log;
         // A passive pulse is not a cast: it neither spends the active action nor
         // consumes blindness or mana. Use the same guard/protection and replay boundary.
+        if (actor.SourceDefinitionKey == MarshHunter.Key)
+        {
+            ResolveHunter(combat,actor,events,log);
+            return log;
+        }
         if (actor.SourceDefinitionKey == PrologueEnemySkills.SalamanderKey)
         {
             ApplySalamanderAura(combat, actor, events, log);
@@ -254,6 +259,38 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         log.AddRange(resolution.LogEntries);
 
         return log;
+    }
+
+    private void ResolveHunter(TacticalCombat combat,Combatant actor,List<TacticalCombatEventDto> events,List<CombatLogEntryDto> log)
+    {
+        var aim=MarshHunter.Aim(actor);
+        var living=combat.Allies.Where(a=>!a.IsDefeated).ToArray();
+        var victims=living.Where(a=>combat.RankOf(a)==aim).ToArray();
+        var units=victims.Append(actor).ToArray();
+        var before=Runs.TacticalCombat.TacticalImpactRecorder.Capture(units,includeStateEffects:true,combat:combat);
+        if(aim==null)
+        {
+            var rank=living.GroupBy(a=>combat.RankOf(a)).OrderByDescending(g=>g.Count()).ThenBy(g=>g.Key).First().Key;
+            MarshHunter.Signal(actor,rank);
+        }
+        else
+        {
+            foreach(var target in victims)
+            {
+                target.ApplyDamage(Math.Max(1,actor.EffectiveAttackPower-target.EffectiveDefense));
+                if(target.IsDefeated){combat.RegisterCombatantDefeated();combat.OnCombatantDefeated(target.Id.Value);}
+            }
+            MarshHunter.Signal(actor,null);
+        }
+        string name=aim==null?"Remous":victims.Length==0?"Surgissement évité":"Surgissement";
+        string key=aim==null?"skill.guette-vase.affut":"skill.guette-vase.surgissement";
+        var impacts=Runs.TacticalCombat.TacticalImpactRecorder.Diff(before,units,[],combat).ToArray();
+        events.Add(TacticalCombatEventDto.Skill(actor.Id.Value,actor.DisplayName,key,name,
+            victims.FirstOrDefault()?.Id.Value??actor.Id.Value,impacts,visual:"physical"));
+        log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime,"EnemyTurnResolved",name,actor.Id.Value,key,victims.Select(a=>a.Id.Value).ToArray()));
+        combat.ConsumeBasicAttackRestriction();
+        combat.MarkActiveCombatantActed();
+        combat.FailIfAllAlliesDefeated();
     }
 
     private void ApplySalamanderAura(TacticalCombat combat, Combatant actor,

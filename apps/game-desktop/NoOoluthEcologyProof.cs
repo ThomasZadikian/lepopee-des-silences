@@ -46,7 +46,7 @@ internal static class NoOoluthEcologyProof
             Require(layer.Call("verify_water_tracks").AsBool(),"Salamandres hors eau (masque "+mask+")");layer.Free();
         }
         GD.Print("NOOOLUTH_HERDS_OK : cycles complets, haltes, appuis et fuite.");
-        GD.Print("NOOOLUTH_SPECIES_HABITATS_OK : 15 espèces, 13 atlas supplémentaires, 24 habitats, supports et climats.");
+        GD.Print("NOOOLUTH_SPECIES_HABITATS_OK : 15 espèces, 13 atlas supplémentaires, 25 habitats, supports et climats.");
     }
     static void VerifyHerd(NoOoluthEcology.Catalog catalog,NoOoluthEcology.Habitat h,NoOoluthTerrain terrain,
         NoOoluthWeather.Climate climate,Vector2 origin)

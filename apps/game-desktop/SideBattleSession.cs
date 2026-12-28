@@ -107,7 +107,7 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
         if(stage==BattleStage.Clearing)
             return Experience.Preview(new JourneyExperience(),"clearing.wolf",View);
         if(scenarioInventory==null)return [];
-        var receipt=stage==BattleStage.GrottoEncounter?"grotto.salamander":"folie."+(scenarioInventory.FolieEncounters.Completed+1);
+        var receipt=stage==BattleStage.Marsh?MarshHunter.Key:stage==BattleStage.GrottoEncounter?"grotto.salamander":"folie."+(scenarioInventory.FolieEncounters.Completed+1);
         return Experience.Preview(scenarioInventory.Experience,receipt,View);
     }
     private HashSet<Guid> mirroredItems = [];

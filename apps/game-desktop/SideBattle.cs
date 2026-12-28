@@ -35,6 +35,7 @@ public partial class SideBattle : Control
         roomName=title??(IsClearing?"La Clairière":"Île · Atelier de combat");
         backdrop=context switch
         {
+            BattleStage.Marsh=>"noooluth-regional/marsh-2-calm.webp",
             BattleStage.MinaDream=>"mina-dream/arena.png",
             BattleStage.Hall=>"battle-stage/hall-vitraux.webp",
             BattleStage.Palier=>"battle-stage/palier-archives.webp",
@@ -133,7 +134,7 @@ public partial class SideBattle : Control
                     [],15,1,2,20,reduced);
             }
             if(stage is BattleStage.GrottoEncounter or BattleStage.GrottoPreview)Tex(SalamanderBreathAtlas);
-            if(stage is BattleStage.Clearing or BattleStage.GrottoEncounter or BattleStage.PrologueEncounter)
+            if(stage is BattleStage.Clearing or BattleStage.Marsh or BattleStage.GrottoEncounter or BattleStage.PrologueEncounter)
                 victoryWash??=Watercolor(Tex("combat-tome/indigo.webp"));
             CaptureCameraDecor();
             ConfigureDepth(args);
@@ -456,7 +457,7 @@ public partial class SideBattle : Control
     }
     private void Finish()
     {
-        if(finished||(stage is BattleStage.MinaDream or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview)&&phase!="verdict"||OpenReward())return;
+        if(finished||(stage is BattleStage.Marsh or BattleStage.MinaDream or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview)&&phase!="verdict"||OpenReward())return;
         if (phase == "verdict"){finished=true;EmitSignal(SignalName.Finished, view.Status);}
         if ((bound == null || stage==BattleStage.ProloguePreview) && IsInsideTree() && GetTree().CurrentScene == this)
         {

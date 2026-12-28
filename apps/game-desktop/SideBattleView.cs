@@ -190,6 +190,12 @@ public partial class SideBattle
             var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
             return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,foot,bounds.Size.Y),BattleCharsets.Cell(frame));
         }
+        if(seat.Figure=="guette-vase")
+        {
+            var art=Tex(Art(seat.Figure));
+            var size=art.GetSize()*(bounds.Size.X/art.GetWidth());
+            return (art,new Rect2(new Vector2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y),size),null);
+        }
         if(seat.Figure=="dream-eye")
         {
             var art=Tex("mina-dream/eye.png");
@@ -573,6 +579,16 @@ public partial class SideBattle
         bool compare=phase=="ready" && panel is ("" or "target") && Input.IsKeyPressed(Key.Shift);
         WorldTransform();
         DrawEnemyGauges(compare);
+        if(stage==BattleStage.Marsh&&!compare&&phase=="ready")
+        {
+            var cueStatus=view.Enemies.Single().Combatant.StatusEffects.FirstOrDefault(e=>
+                e.Key.StartsWith(MarshHunter.Warning,StringComparison.Ordinal)||e.Key==MarshHunter.Open);
+            if(cueStatus!=null)
+            {
+                Box(635,142,402,41);
+                LabelAt(cueStatus.DisplayName,641,170,21,cueStatus.Key==MarshHunter.Open?gold:red,390,true);
+            }
+        }
         ScreenTransform();
         if(!compare)DrawEnemyDetail();
         if(phase=="enemy-choice"&&cue!=null){DrawEnemyMenu(cue);return;}

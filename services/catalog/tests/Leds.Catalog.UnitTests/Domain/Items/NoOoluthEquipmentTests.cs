@@ -59,7 +59,7 @@ public sealed class NoOoluthEquipmentTests
             item.Slot == ForestSlot.Ring || item.Slot == ForestSlot.Relic);
 
         weapons.Concat(armor).Concat(accessories).Should()
-            .BeEquivalentTo(NoOoluthEquipment.All.Where(item => !item.Starter));
+            .BeEquivalentTo(NoOoluthEquipment.All.Where(item => !item.Starter && !item.EncounterOnly));
         NoOoluthEquipment.Stock(ForestShop.Consumables).Should().BeEmpty();
     }
 

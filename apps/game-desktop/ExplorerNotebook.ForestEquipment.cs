@@ -27,7 +27,7 @@ internal sealed partial class ExplorerNotebook
         style.SetBorderWidthAll(2);style.SetCornerRadiusAll(3);
         style.ContentMarginLeft=style.ContentMarginRight=style.ContentMarginTop=style.ContentMarginBottom=3;
         panel.AddThemeStyleboxOverride("panel",style);
-        var path=oldRing?"res://assets/temple/faille/vieille-bague.webp":item==null?null:$"res://assets/noooluth-equipment/{item.Key}.png";
+        var path=oldRing?"res://assets/temple/faille/vieille-bague.webp":item==null?null:$"res://assets/noooluth-equipment/{item.IconKey}.png";
         if(path!=null&&ResourceLoader.Exists(path))
             panel.AddChild(new TextureRect{Texture=GD.Load<Texture2D>(path),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=Control.MouseFilterEnum.Ignore});

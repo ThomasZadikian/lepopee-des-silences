@@ -12,7 +12,7 @@ public sealed class ExperienceRules
     public static ExperienceRules Introduction { get; } = new([1000,2000,3500,5500,8000,11000,15000,20000],
         new Dictionary<string,int>
         {
-            ["intro.wolf"]=30, ["intro.veilleur"]=35, ["intro.particule"]=25, ["intro.salamandre"]=200
+            ["intro.wolf"]=30, ["intro.veilleur"]=35, ["intro.particule"]=25, ["intro.salamandre"]=200, ["noooluth.guette-vase"]=65
         });
     public const int AlexQuest = 100;
     public static DiscoveryKind BasinKind(string id)=>id switch

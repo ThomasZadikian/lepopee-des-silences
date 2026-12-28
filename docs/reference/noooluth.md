@@ -189,3 +189,19 @@ Utiliser E ou cliquer à portée. Le chapitre Pistes du carnet conserve les empr
 La sauvegarde utilise l’événement régional `old-shore`. Son champ `Step` conserve les bits 1 (échelle), 2 (Berges), 4 (spirale) et 8 (Marécage). Le passage à l’état résolu accorde l’objet une seule fois. La visibilité choisie pour le calque reste locale à la scène. La connaissance du tracé persiste. Les Nacrelles apparaissent sous la glace de la vasque sans ouvrir de chemin. Le sillage des Léviathins respecte la réduction des animations.
 
 Le scénario `noooluth-lab-smoke` utilise des positions de test après la sortie réelle du laboratoire. Il vérifie les lectures dans les deux sens, le coût de l’Art, le retour au carnet, le calque, la restauration des données et la récompense unique. `noooluth-basin-smoke` contrôle les appuis saisonniers et parcourt les côtes fossiles avec le moteur de déplacement. `noooluth-ecology-smoke` contrôle le circuit sous la glace par rapport à la vasque en eau. En recette graphique, vérifier le contraste des gravures, les sillages, le texte du carnet et le calque aux limites du brouillard.
+
+## Lot 7.2 · Le Guette-vase
+
+Après le briefing de Moteno, en accalmie et en transition, suivre la rive nord du Marécage (D2) depuis le pont de racines vers les pierres de l’ouest. Deux Longues-Aigrettes suspendent leurs plongeons à proximité du chasseur. Les narines et le remous signalent sa position. E ou un clic à portée ouvre le choix de Mina. S’écarter est le choix initial. La marche seule ne déclenche aucun combat.
+
+Le nid parmi les roseaux à l’ouest se rejoint librement. Satyr y interprète la fente d’une mue. Ce savoir est accessible avant de combattre et reste consultable après la victoire. Aucun marqueur permanent ni gain d’XP supplémentaire ne s’ajoute à la visite. La disparition du chasseur et la lecture du nid sont deux événements locaux indépendants, `marsh-hunter` et `marsh-nest`.
+
+### Rencontre facultative
+
+Le combat scénarisé utilise le groupe du laboratoire, son équipement et ses ressources. Le Guette-vase commun a 164 PV et une base de 65 XP pour cette première calibration. Au premier temps, il annonce le rang qui contient le plus de héros vivants. À égalité, la priorité va au rang le plus proche de l’avant. Au tour suivant, il frappe les occupants actuels du rang annoncé, sans changer de cible si celui-ci est vide. Sa défense physique passe de 6 à 1 jusqu’au prochain affût. Analyse révèle ce rythme. Les dégâts utilisent la protection et la garde existantes.
+
+La sauvegarde d’avant-combat fournit une copie de travail. Une défaite ramène le joueur au point de départ avec ses anciennes ressources. Une victoire conserve les dépenses, l’Analyse effectuée et l’XP individuelle du lot 6. Elle accorde une seule Plaque souple, équipement de poignet hors boutique (+1 en défense et +2 en garde) qui utilise le pictogramme des brassards. Aucun changement de la Salamandre ni des autres rencontres.
+
+### Recette
+
+Le scénario `noooluth-lab-smoke` place le groupe sur la rive après le briefing, puis utilise le déplacement réel jusqu’au nid et au retour. Il vérifie la renonciation, l’Analyse, le changement de rang, la défaite et le combat natif jusqu’à la victoire. Il contrôle la restauration du résultat et le refus d’une deuxième rencontre. La suite écologique vérifie les appuis des deux oiseaux. En recette Windows, vérifier la lisibilité des remous, les poses de l’oiseau, l’ancrage de la figurine et l’annonce du rang sur le décor du Marécage.

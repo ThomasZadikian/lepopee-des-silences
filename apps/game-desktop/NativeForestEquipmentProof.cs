@@ -47,7 +47,7 @@ internal static class NativeForestEquipmentProof
         var migration=NativePrologueInventory.Restore(legacy.Export());
         Require(migration.EquipFernRing("mina")&&migration.MaxVitalityFor("mina")==93&&migration.EquippedForest("mina",ForestSlot.Ring)==null,
             "Migration ou retour bague incorrect.");
-        Require(NoOoluthEquipment.All.Count==34&&NoOoluthEquipment.All.All(d=>GD.Load<Texture2D>($"res://assets/noooluth-equipment/{d.Key}.png")!=null),"Icônes manquantes.");
+        Require(NoOoluthEquipment.All.Count==35&&NoOoluthEquipment.All.All(d=>GD.Load<Texture2D>($"res://assets/noooluth-equipment/{d.IconKey}.png")!=null),"Icônes manquantes.");
         Require(NoOoluthEquipment.Stock(ForestShop.Weapons).Count()==4&&NoOoluthEquipment.Stock(ForestShop.Armor).Count()==6&&NoOoluthEquipment.Stock(ForestShop.Accessories).Count()==11,"Stocks incomplets.");
         GD.Print("NOOOLUTH_EQUIPMENT_OK : 34 définitions et icônes, équipement, statistiques, restrictions, reprise et projection combat.");
     }

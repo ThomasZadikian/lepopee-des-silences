@@ -40,7 +40,7 @@ internal sealed partial class NativePrologueInventory
         LastGains=session.Experience.Commit(Experience,receipt,session.View);
         if(Godot.OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal)))
         {
-            if(LastGains.Count!=(receipt=="clearing.wolf"?1:4)||LastGains.Any(g=>g.Amount<=0))
+            if(LastGains.Count!=session.View.Allies.Count||LastGains.Any(g=>g.Amount<=0))
                 throw new InvalidOperationException("Gains de victoire incomplets.");
             Godot.GD.Print($"JOURNEY_WIN {receipt} "+string.Join(" ",LastGains.Select(g=>$"{g.Owner}+{g.Amount}")));
         }

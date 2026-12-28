@@ -18,6 +18,8 @@ public readonly record struct ForestBonuses(int Pv=0,int Pm=0,int Attack=0,int D
 public sealed record ForestEquipmentDefinition(string Key,string Name,ForestSlot Slot,ForestBonuses Bonuses,
     bool Starter,string? Owner=null,string Rarity="Common")
 {
+    public bool EncounterOnly=>Key=="marsh-plate";
+    public string IconKey=>EncounterOnly?"shop-wrist":Key;
     public bool Fits(string hero)=>Owner==null||Owner==hero;
     public ForestShop Merchant=>Slot==ForestSlot.MainWeapon?ForestShop.Weapons:
         Slot is ForestSlot.Neck or ForestSlot.Ring or ForestSlot.Relic?ForestShop.Accessories:ForestShop.Armor;
@@ -65,10 +67,11 @@ public static class NoOoluthEquipment
         Alt("protectrice","Bague protectrice",ForestSlot.Ring,new(Defense:1,Pv:3)),
         Alt("isolante","Broche isolante",ForestSlot.Relic,new(MagicDefense:1,Pm:4)),
         Alt("survie","Médaillon de survie",ForestSlot.Relic,new(Defense:1,Pv:4)),
+        new ForestEquipmentDefinition("marsh-plate","Plaque souple",ForestSlot.Wrist,new(Defense:1,Guard:2),false),
         Alt("prisme","Prisme de lecture",ForestSlot.Relic,new(MagicAttack:1,Speed:1))
     });
     static readonly IReadOnlyDictionary<string,ForestEquipmentDefinition> ByKey=All.ToDictionary(d=>d.Key,StringComparer.Ordinal);
     public static ForestEquipmentDefinition? Find(string? key)=>key==null?null:ByKey.GetValueOrDefault(key);
     public static IEnumerable<ForestEquipmentDefinition> ExplorerKit(string hero)=>All.Where(d=>d.Starter&&d.Fits(hero));
-    public static IEnumerable<ForestEquipmentDefinition> Stock(ForestShop shop)=>All.Where(d=>!d.Starter&&d.Merchant==shop);
+    public static IEnumerable<ForestEquipmentDefinition> Stock(ForestShop shop)=>All.Where(d=>!d.Starter&&!d.EncounterOnly&&d.Merchant==shop);
 }

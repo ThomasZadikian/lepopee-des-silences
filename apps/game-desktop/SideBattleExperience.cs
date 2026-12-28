@@ -15,7 +15,7 @@ public partial class SideBattle
     {
         victory=[];gainDetails=false;
         if(view.Status!="Completed"||session is not SideBattleSession story||
-            stage is not (BattleStage.Clearing or BattleStage.GrottoEncounter or BattleStage.PrologueEncounter))return;
+            stage is not (BattleStage.Clearing or BattleStage.Marsh or BattleStage.GrottoEncounter or BattleStage.PrologueEncounter))return;
         victory=story.PreviewVictory(stage).OrderBy(g=>Array.IndexOf(NotebookOrder,g.Owner)).Select(g=>
         {
             var ally=view.Allies.First(a=>CharacterArts.CanonicalOwner(a.Combatant.SourceDefinitionKey)==g.Owner).Combatant;
@@ -138,12 +138,13 @@ public partial class SideBattle
         var a=Reveal(.50f,.85f);
         var leaf=new Color(gold,a);
         var white=new Color(ink,a);
-        var region=stage switch{BattleStage.Clearing=>"C L A I R I È R E",BattleStage.GrottoEncounter=>"G R O T T E",_=>"F O L I E"};
+        var region=stage switch{BattleStage.Marsh=>"M A R É C A G E",BattleStage.Clearing=>"C L A I R I È R E",BattleStage.GrottoEncounter=>"G R O T T E",_=>"F O L I E"};
         var foe=seats.FirstOrDefault(s=>s.Boss)??seats.First(s=>!s.Ally);
         string name=view.Enemies.Count>1?"Chambre de la Folie":view.Enemies.First(e=>e.Combatant.Id==foe.Id).Combatant.DisplayName;
         LabelAt(region,52,159,18,white,540,true);
         ExperienceInk.Ornament(this,new(322,213),181,leaf);
         LabelAt("Victoire",52,321,113,leaf,540,true,true);
+        if(stage==BattleStage.Marsh)LabelAt("Plaque souple  ·  Poignet",52,432,24,leaf,540,true);
         LabelAt(name,52,373,38,white,540,true,true);
         DrawRect(new(634,39,972,861),new Color(.063f,.055f,.13f,.77f*a));
         DrawRect(new(650,55,940,829),new Color(.08f,.066f,.14f,.38f*a));

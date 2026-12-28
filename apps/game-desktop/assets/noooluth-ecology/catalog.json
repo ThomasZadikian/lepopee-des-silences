@@ -1776,6 +1776,18 @@
       ]
     },
     {
+      "id": "aigrettes-guet",
+      "species": "longues-aigrettes",
+      "sector": "marsh-2",
+      "center": [1290, 438],
+      "radius": [132, 65],
+      "count": 2,
+      "period": 24,
+      "bodyWidth": 109,
+      "climates": ["calm", "transition"],
+      "waypoints": [[1175, 446], [1260, 468], [1395, 460], [1300, 407]]
+    },
+    {
       "id": "aigrettes-banks",
       "species": "longues-aigrettes",
       "sector": "marsh-3",

@@ -36,6 +36,9 @@ internal static class PrologueFollyEncounter
         return StartWithEnemies(name,now,inventory,Key,enemies);
     }
 
+    internal static Run StartHunter(string name,DateTimeOffset now,NativePrologueInventory inventory)
+        =>StartWithEnemies(name,now,inventory,MarshHunter.Key,[MarshHunter.Create()]);
+
     internal static Run StartSalamander(string name,DateTimeOffset now,NativePrologueInventory inventory)
         =>StartWithEnemies(name,now,inventory,"intro-salamandre",[PrologueEnemySkills.Salamander()]);
 
@@ -48,6 +51,7 @@ internal static class PrologueFollyEncounter
         };
         foreach(var entry in HallStarterRoster.Create().OrderBy(e=>e.Slug=="mane"?2:e.Slug=="thomas"?1:0))
         {
+            if(seed==MarshHunter.Key&&entry.Slug=="mane")continue;
             var c=inventory.EffectiveStatsFor(entry.Slug);
             heroes.Add((entry.Slug,entry.Slug switch {"mina"=>"Mina Omoncul","thomas"=>"Satyr Omoncul",_=>"Hizumi Mastore"},entry.Register,
                 RunCharacterStatSnapshot.Create(inventory.MaxVitalityFor(entry.Slug),c.AttackPower,c.Defense,c.StartingGuard,c.Speed,c.Initiative,c.Focus,c.Mana,c.Charge,c.MagicAttack,c.MagicDefense)));

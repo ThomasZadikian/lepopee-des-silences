@@ -100,6 +100,14 @@ internal sealed class NoOoluthProgress
     internal bool HotelDreamPending=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=2&&!e.Resolved);
     internal bool MinaDreamDuelFinished=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=3);
     [Flags] internal enum Trace { Scale=1, Bark=2, Spiral=4, Reed=8 }
+    internal bool HunterGone=>events.Any(e=>e.Id=="marsh-hunter"&&e.Resolved);
+    internal bool MoltRead=>events.Any(e=>e.Id=="marsh-nest"&&e.Resolved);
+    internal void RememberMarsh(bool victory)
+    {
+        if(!CityLabBriefed)throw new InvalidOperationException("Marécage avant le briefing.");
+        if(victory?HunterGone:MoltRead)return;
+        events.Add(new(victory?"marsh-hunter":"marsh-nest",EventScope.Local,1,true));
+    }
     const string ShoreEvent="old-shore";
     internal Trace Shore=>(Trace)(events.FirstOrDefault(e=>e.Id==ShoreEvent)?.Step??0);
     static bool Aligned(Trace marks)=>(marks&(Trace.Scale|Trace.Spiral))==(Trace.Scale|Trace.Spiral)
@@ -158,6 +166,9 @@ internal sealed class NoOoluthProgress
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
+        if(events.Any(e=>e is {Id:"marsh-hunter" or "marsh-nest"}&&
+            (e is not {Scope:EventScope.Local,Step:1,Resolved:true}||
+            !events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(events.Any(e=>e is {Id:ShoreEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >15||
            e.Resolved!=Aligned((Trace)e.Step)||!events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(snapshot.LatestObservation is {} last&&!facts.Contains(last))return false;

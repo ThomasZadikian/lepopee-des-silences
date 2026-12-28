@@ -282,7 +282,10 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
                 {
                     if(node.Cell.Atlas!=sheet)node.Cell.Atlas=sheet;
                     float flyLift=0;
-                    string action=a.Action;var sequence=atlas.Clips.GetValueOrDefault(action)??atlas.Clips["travel"];
+                    bool watch=h.Id=="aigrettes-guet"&&NativeProfile.NoOoluth.CityLabBriefed&&
+                        !NativeProfile.NoOoluth.HunterGone&&viewer.DistanceTo(s.Origin+h.Center)<600;
+                    string action=watch&&a.Action=="special"?"idle":a.Action;
+                    var sequence=atlas.Clips.GetValueOrDefault(action)??atlas.Clips["travel"];
                     bool herd=h.Species.Id=="veloceres";
                     float cadence=herd&&action is "travel" or "flight"?sequence.Frames.Length:sequence.Fps;
                     int index=reduced?0:Mathf.PosMod(Mathf.FloorToInt(a.AnimationTime*cadence),sequence.Frames.Length);

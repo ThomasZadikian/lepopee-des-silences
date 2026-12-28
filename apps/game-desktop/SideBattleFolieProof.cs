@@ -8,6 +8,12 @@ public partial class SideBattle
     // Only the explicit, end-to-end verification flow drives a live game on
     // behalf of a test player. No stat overrides, item grants, or terminal
     // state mutations: every turn traverses the actual command handler.
+    internal void VerifyHunterFlow()
+    {
+        if(stage!=BattleStage.Marsh)throw new InvalidOperationException();
+        smoke=true;
+        VerifyFolieFlowDeferred();
+    }
     private async void VerifyFolieFlowDeferred()
     {
         try
@@ -77,8 +83,8 @@ public partial class SideBattle
             }
             if(view.Status!="Completed"||phase!="verdict")
                 throw new Exception($"Le parcours réel n’a pas remporté la rencontre : {view.Status}, {commands} commandes.");
-            GD.Print($"{(stage==BattleStage.GrottoEncounter?"GROTTO_BATTLE_FLOW_VICTORY_OK":"FOLIE_BATTLE_FLOW_VICTORY_OK")} : {commands} commandes réelles, transition de victoire.");
-            if(!ShowingVictory||victory.Length!=4||victory.Any(v=>v.Gain.Amount<=0))
+            GD.Print($"{(stage==BattleStage.Marsh?"MARSH_BATTLE_FLOW_VICTORY_OK":stage==BattleStage.GrottoEncounter?"GROTTO_BATTLE_FLOW_VICTORY_OK":"FOLIE_BATTLE_FLOW_VICTORY_OK")} : {commands} commandes réelles, transition de victoire.");
+            if(!ShowingVictory||victory.Length!=(stage==BattleStage.Marsh?3:4)||victory.Any(v=>v.Gain.Amount<=0))
                 throw new Exception("Écran de victoire incomplet.");
             foreach(float time in new[]{.38f,1.15f,2.5f})
             {
