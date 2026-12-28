@@ -457,7 +457,7 @@ internal sealed class NoOoluthTerrain
 /// <summary>Camera-local painted chunks. All visible geometry comes from the
 /// authored plates and alpha props; cuts use registered plate UVs and sort at
 /// their true foot. The renderer does not own collision or progression.</summary>
-internal sealed class NoOoluthScenery
+internal sealed partial class NoOoluthScenery
 {
     NoOoluthTerrain terrain;
     readonly Node2D world;
@@ -500,9 +500,10 @@ internal sealed class NoOoluthScenery
         internal readonly PicturalCharacterLight? Illumination;
         internal readonly List<(Sprite2D Sprite,Vector2 Anchor,float Phase)> Motes=[];
         internal readonly List<Node2D> BasinHabitat=[];
-        internal readonly List<ShaderMaterial> Lake=[],Fronds=[];
-        internal readonly List<(Sprite2D Sprite,Rect2 Bounds)> Screens=[];
-        internal readonly List<(Polygon2D Face,Vector2[] Poly,Rect2 Bounds)> Covers=[];
+        internal readonly List<ShaderMaterial> Lake=[],Fronds=[],Canopies=[];
+        internal readonly List<Leaf> Leaves=[];
+        internal Node2D? Mist,Sun;
+        internal readonly List<(CanvasItem Item,Rect2 Bounds)> Screens=[];
         internal Sprite2D? Animal;
         internal Sprite2D? SleepingAnimal,SleepingAnimalShadow;
         internal NoOoluthFlutter? Wings;
@@ -536,9 +537,12 @@ internal sealed class NoOoluthScenery
 
     internal NoOoluthScenery(Node2D world,NoOoluthTerrain terrain,bool reduced,NoOoluthWeather.Climate? climate=null,IReadOnlyDictionary<string,Texture2D>? prewarmed=null,NoOoluthEcology.Simulation? ecology=null)
     {
-        this.terrain=terrain;this.world=world;this.reduced=reduced;weather=new NoOoluthWeather(reduced,climate);
+        this.terrain=terrain;this.world=world;this.reduced=reduced;
+        parallax=!reduced&&!OS.GetCmdlineUserArgs().Contains("--no-parallax");
+        weather=new NoOoluthWeather(reduced,climate);
         if(prewarmed!=null)foreach(var (key,texture) in prewarmed)textureCache[key]=texture;
         groups=NoOoluthTerrain.LayerNames.Select((s,i)=>new Node2D{Name=$"Calque{i+1:D2}_{s}"}).ToArray();
+        ConfigureDepthPreview();
         foreach(var g in groups)world.AddChild(g);actorGroup=groups[11];brush=Brush();weather.AttachParticles(groups[15]);
         Ecology=ecology??new(NoOoluthEcology.Catalog.Load());
         ecologyView=new(actorGroup,Ecology,reduced,brush);
@@ -701,11 +705,18 @@ internal sealed class NoOoluthScenery
         foreach(var c in s.Cuts)
         {
             if(c.Poly.Length<3)continue;
-            var face=Cut(c.Layer,c.Poly,c.Anchor,c.Height,foreground);
+            var paint=foreground;
+            if(parallax&&c.Layer==1&&!s.Technical&&!s.Decorative&&s.RegionId!="city")
+            {
+                paint=weather.CanopyMaterial(s,c.Poly,cutFeather);
+                Mask(paint);chunk.Canopies.Add(paint);
+            }
+            var face=Cut(c.Layer,c.Poly,c.Anchor,c.Height,paint);
             face.ZIndex=CutDepth(c,s.Origin);
             if(c.Layer is 7 or 9 or 10 or 12 or 13)
-                chunk.Covers.Add((face,c.Poly,NoOoluthTerrain.PolyBounds(c.Poly)));
+                chunk.Screens.Add((face,NoOoluthTerrain.PolyBounds(c.Poly)));
         }
+        AddAtmosphere(chunk);
         int floraCount=0;
         foreach(var p in s.Props)
         {
@@ -719,6 +730,9 @@ internal sealed class NoOoluthScenery
                 rootTop:p.Texture.EndsWith("hanging.webp",StringComparison.Ordinal),
                 foliage:p.Breeze||p.Layer is 6 or 9 or 12 or 13,emissive:p.Texture.Contains("lamp",StringComparison.Ordinal));
             Mask((ShaderMaterial)sprite.Material);
+            if(parallax&&canBreeze&&p.BlockingRadius==0&&p.DepthAnchor==null&&p.Layer is 9 or 12 or 13&&
+                p.Texture.Contains("/forest-",StringComparison.Ordinal)&&!p.Texture.EndsWith("-tree.webp",StringComparison.Ordinal))
+                chunk.Leaves.Add(new(sprite,p));
             if(s.Id=="basin"&&canBreeze)chunk.Fronds.Add((ShaderMaterial)sprite.Material);
             if(p.Layer is 7 or 9 or 10 or 12 or 13)
                 chunk.Screens.Add((sprite,new Rect2(sprite.Position,p.Size)));
@@ -846,7 +860,7 @@ internal sealed class NoOoluthScenery
         }
         weather.Update(0,terrain.Bounds,false,at=>terrain.Region(at).RegionId);
     }
-    internal void Update(Vector2 focus,Vector2 viewport,float zoom,NoOoluthTerrain.Pose player,Sprite2D hero,float dt,bool ambient)
+    internal void Update(Vector2 focus,Vector2 viewport,float zoom,NoOoluthTerrain.Pose player,Sprite2D hero,float dt,bool ambient,float night,float dawn,float dusk)
     {
         clock+=dt;
         Vector2 span=viewport/zoom;
@@ -908,24 +922,7 @@ internal sealed class NoOoluthScenery
             // The sleeper and its independent contact shadow follow narrative progress.
             if(c.SleepingAnimal is {} sleeper)sleeper.Visible=terrain.SleepingAnimalEnabled;
             if(c.SleepingAnimalShadow is {} shade)shade.Visible=terrain.SleepingAnimalEnabled;
-            // Only lift the overprint hiding the torso. The original ground
-            // painting and footing remain opaque, even underneath a bridge.
-            var chest=player.Foot-c.Sector.Origin+new Vector2(0,-38);
-            foreach(var (face,poly,bounds) in c.Covers)
-            {
-                bool hidden=face.ZIndex>hero.ZIndex&&bounds.HasPoint(chest)&&Geometry2D.IsPointInPolygon(chest,poly);
-                float desired=hidden?.48f:1;
-                float alpha=face.SelfModulate.A;
-                if(alpha!=desired)face.SelfModulate=new Color(1,1,1,reduced||dt<=0?desired:Mathf.MoveToward(alpha,desired,dt*4));
-            }
-            foreach(var (sprite,bounds) in c.Screens)
-            {
-                // Use the central footprint of the painted frond, excluding the clear margin.
-                var offset=(chest-bounds.GetCenter())/bounds.Size;
-                bool covers=sprite.ZIndex>hero.ZIndex&&offset.LengthSquared()<.185f;
-                float alpha=sprite.SelfModulate.A,target=covers?.44f:1;
-                if(alpha!=target)sprite.SelfModulate=new Color(1,1,1,reduced||dt<=0?target:Mathf.MoveToward(alpha,target,dt*4));
-            }
+            UpdateDepth(c,focus,player.Foot,hero.ZIndex,dt,night,dawn,dusk);
             foreach(var (mote,anchor,phase) in c.Motes)
             {
                 mote.Visible=ambient&&visible.HasPoint(c.Sector.Origin+anchor);

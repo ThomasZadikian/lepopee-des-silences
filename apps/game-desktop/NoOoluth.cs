@@ -573,7 +573,7 @@ public partial class NoOoluth : Node2D
         UpdateNightFilter();
         ExplorationCharsets.Place(hero,pose.Foot,Cell,row,ExplorationCharsets.Frame(stride,moved>.01f),flip);
         hero.ZIndex=NoOoluthScenery.ActorDepth(pose);
-        scenery.Update(center,viewport,zoom,pose,hero,dt,CanExplore);
+        scenery.Update(center,viewport,zoom,pose,hero,dt,CanExplore,NightAmount,DawnAmount,DuskAmount);
         RefreshTownActors();RenderTownActors(dt);
         AdvancePassage(dt);
         LayoutBasin();

@@ -181,28 +181,56 @@ internal sealed class NoOoluthWeather
             return d;
         }
         """;
-    static readonly Shader Plate=new(){Code=Header+Pigment+OverlayMasks+"""
+    // Per-instance alpha controls the centre only. The shared material of
+    // painted cuts receives the same world-space focus for the entire sector.
+    const string Silhouette="""
+        uniform vec2 torso=vec2(-100000.0);
+        vec4 reveal(vec4 ink,vec2 point){
+            if(ink.a<1.0 && torso.x>-99999.0){
+                vec2 d=(point-torso)/vec2(48.0,46.0);
+                ink.a=mix(ink.a,1.0,smoothstep(.35,1.0,length(d)));
+            }
+            return ink;
+        }
+        """;
+    const string PlateFragment="""
         uniform vec4 blend_width=vec4(0.0);
-        varying vec4 modulate_ink;
-        void vertex(){modulate_ink=COLOR;}
         void fragment(){
-            vec4 source=texture(TEXTURE,UV);
+            vec4 source=texture(TEXTURE,plate_uv(UV));
             float a=1.0;
             // Exact alpha contract of the overlapping sector feather.
             if(blend_width.x>0.0)a*=smoothstep(0.0,blend_width.x,UV.x);
             if(blend_width.y>0.0)a*=smoothstep(0.0,blend_width.y,UV.y);
             if(blend_width.z>0.0)a*=smoothstep(0.0,blend_width.z,1.0-UV.x);
             if(blend_width.w>0.0)a*=smoothstep(0.0,blend_width.w,1.0-UV.y);
-            COLOR=vec4(pigment(source.rgb,world_origin+UV*world_extent),source.a*a*old_ink(world_origin+UV*world_extent))*modulate_ink;
+            vec2 point=world_origin+UV*world_extent;
+            COLOR=vec4(pigment(source.rgb,point),source.a*a*old_ink(point))*plate_ink(point);
         }
-        """};
+        """;
+    static readonly Shader Plate=new(){Code=Header+Pigment+OverlayMasks+Silhouette+"""
+        varying vec4 modulate_ink;
+        void vertex(){modulate_ink=COLOR;}
+        vec2 plate_uv(vec2 uv){return uv;}
+        vec4 plate_ink(vec2 point){return reveal(modulate_ink,point);}
+        """+PlateFragment};
+    // Only the authored distant canopy pays for the edge calculation.
+    // Fade to the exact original texels at the cut and at the sheet seams.
+    static readonly Shader Canopy=new(){Code=Header+Pigment+OverlayMasks+Border+"""
+        uniform vec2 canopy_shift=vec2(0.);
+        vec4 plate_ink(vec2 point){return vec4(1.);}
+        vec2 plate_uv(vec2 uv){
+            float weight=smoothstep(0.,64.,border_distance());
+            return uv-weight*canopy_shift/world_extent;
+        }
+        """+PlateFragment};
     static readonly Shader Link=new(){Code=Header+Pigment+Border+"""
         void fragment(){
             vec4 source=texture(TEXTURE,UV);
             COLOR=vec4(pigment(source.rgb,local_point),source.a*smoothstep(0.0,40.0,border_distance()));
         }
         """};
-    static readonly Shader Prop=new(){Code=Header+Pigment+OverlayMasks+"""
+    static readonly Shader Prop=new(){Code=Header+Pigment+OverlayMasks+Silhouette+"""
+        uniform float tip_offset=0.;
         uniform float wind_phase=0.;
         uniform float passage_time=-1.;
         uniform float wind_strength=0.;
@@ -227,7 +255,8 @@ internal sealed class NoOoluthWeather
             if(uv.x<0.0||uv.x>1.0)COLOR=vec4(0.0);
             else{
                 vec4 source=texture(TEXTURE,uv);
-                COLOR=vec4(pigment(source.rgb,world_origin+UV*world_extent),source.a*old_ink(world_origin+UV*world_extent))*modulate_ink;
+                vec2 point=world_origin+UV*world_extent+vec2(tip_offset*span,0.);
+                COLOR=vec4(pigment(source.rgb,point),source.a*old_ink(point))*reveal(modulate_ink,point);
             }
         }
         """};
@@ -335,6 +364,12 @@ internal sealed class NoOoluthWeather
     internal ShaderMaterial PlateMaterial(Vector2 origin,Vector2 size,Vector4 feather,string region,bool bakedPalette=false)
     {
         var m=Material(Plate,origin,size,region);m.SetShaderParameter("blend_width",feather);m.SetShaderParameter("baked_palette",bakedPalette);return m;
+    }
+    internal ShaderMaterial CanopyMaterial(NoOoluthTerrain.Sector s,Vector2[] poly,Vector4 feather)
+    {
+        var m=Material(Canopy,s.Origin,s.Size,s.RegionId);
+        m.SetShaderParameter("blend_width",feather);m.SetShaderParameter("baked_palette",s.BakedClimate);
+        SetBorder(m,poly);return m;
     }
     internal ShaderMaterial LinkMaterial(Vector2[] p)
     {

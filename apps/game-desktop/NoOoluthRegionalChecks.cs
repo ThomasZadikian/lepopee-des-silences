@@ -224,6 +224,7 @@ public partial class NoOoluth
             VerifyControls();
             var point=terrain.PlayableSectors.First(s=>s.Id=="canopy");
             TestWalk(Stand(point));
+            Layout(0,0);scenery.VerifyDepth(point);Layout(0,0);
             if(point.Belvedere!=null)VerifyBelvedere(point);
             TestWalk(terrain.Arrival);
             var position=Foot;var before=cartography.ExploredCells.ToHashSet();
@@ -240,5 +241,53 @@ public partial class NoOoluth
                 "La crue doit reprendre après évacuation.");
             GD.Print("NOOOLUTH_EVACUATION_OK : crue différée, évacuation à pied.");
         }
+    }
+}
+
+internal sealed partial class NoOoluthScenery
+{
+    internal void VerifyDepth(NoOoluthTerrain.Sector s)
+    {
+        static void Require(bool ok,string detail)
+        {
+            if(!ok)throw new InvalidOperationException("Profondeur de la canopée · "+detail);
+        }
+        var c=chunks[s.Id];
+        var mist=c.Mist!;
+        var sun=c.Sun!;
+        var trunk=c.Nodes[10]!.GetChildren().OfType<Polygon2D>().First();
+        var fixedTrunk=trunk.GlobalTransform;
+        var fixedSoil=c.Nodes[2]!.GlobalTransform;
+        var fern=c.Screens.First(x=>x.Item is Sprite2D&&x.Item.GetParent()==c.Nodes[9]);
+        var foot=s.Origin+fern.Bounds.End-new Vector2(fern.Bounds.Size.X*.5f,30);
+        var at=s.Origin+s.Size*new Vector2(.25f,.18f);
+        void Sample(Vector2 camera,Vector2 pos,float night=0)=>
+            UpdateDepth(c,camera,pos,ActorDepth(new(pos,NoOoluthTerrain.Ground)),0,night,0,0);
+        Sample(at,foot);
+        Require(fern.Item.SelfModulate.A<.5f&&((ShaderMaterial)fern.Item.Material).GetShaderParameter(Torso).AsVector2()
+            .IsEqualApprox(foot-Vector2.Down*46),"masque devant le buste");
+        Require(sun.Visible&&mist.Visible&&mist.ZIndex<sun.ZIndex&&sun.ZIndex<-1800,"ordre du lavis");
+        var origin=mist.Position;
+        var beam=sun.Position;
+        var before=c.Leaves.Select(l=>l.Sprite.Transform).ToArray();
+        Sample(at+Vector2.Right*350,foot+Vector2.Down*42,1);
+        Require(!sun.Visible&&fern.Item.SelfModulate.A==1,"nuit et sortie du masque");
+        Require(c.Nodes[2]!.GlobalTransform==fixedSoil&&trunk.GlobalTransform==fixedTrunk,"glissement du sol ou du tronc");
+        if(parallax)
+        {
+            Require(mist.Position.X-origin.X>sun.Position.X-beam.X&&sun.Position.X>beam.X,"plans de brume et de lumière");
+            Require(c.Canopies.Any(m=>m.GetShaderParameter(CanopyShift).AsVector2().X>0),"lointain immobile");
+            Require(c.Leaves.Any(l=>l.Hanging)&&c.Leaves.Any(l=>!l.Hanging),"pivots manquants");
+            Require(c.Leaves.Where((l,i)=>l.Sprite.Transform!=before[i]).Any(),"frondes immobiles");
+            foreach(var l in c.Leaves)
+            {
+                var root=l.Hanging?Vector2.Zero:Vector2.Down*l.Sprite.Texture.GetHeight();
+                Require((l.Sprite.Transform*root).IsEqualApprox(l.Rest*root),"racine déplacée");
+            }
+        }
+        else Require(c.Canopies.Count==0&&c.Leaves.Count==0&&mist.Position==Vector2.Zero&&sun.Position==Vector2.Zero,"mouvement résiduel");
+        Sample(at,foot);
+        Require(mist.Position==origin&&sun.Position==beam&&c.Leaves.Select(l=>l.Sprite.Transform).SequenceEqual(before),"dérive au retour");
+        GD.Print($"NOOOLUTH_DEPTH_OK parallax={parallax} reduced={reduced} leaves={before.Length}");
     }
 }
