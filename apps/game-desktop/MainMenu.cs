@@ -48,6 +48,7 @@ public partial class MainMenu : Control
     void OpenNoOoluthCartographyProof()=>GetTree().ChangeSceneToFile("res://NoOoluthCartographyProof.tscn");
     public override void _Ready()
     {
+        CampaignMusic.From(this)?.ResetCampaign();
         GameControls.Initialize();
         var args=OS.GetCmdlineUserArgs();
         if(args.Contains("--experience-smoke"))
@@ -312,7 +313,7 @@ public partial class MainMenu : Control
     void OpenPrologueEnemies()=>BattleScreen.OpenProloguePreview(GetTree());
     async void VerifyAudioAndFinishTitle()
     {
-        try{await NativePrologueTravel.VerifyAmbientPrewarm(GetTree());await ExplorationSoundscape.VerifyRuntime(this);GD.Print("TITLE_SMOKE_OK");GetTree().Quit();}
+        try{await NativePrologueTravel.VerifyAmbientPrewarm(GetTree());await ExplorationSoundscape.VerifyRuntime(this);await CampaignMusic.VerifyRuntime(this);GD.Print("TITLE_SMOKE_OK");GetTree().Quit();}
         catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }
     void OpenTraining() => BattleScreen.OpenPreview(GetTree(),BattleStage.Training);

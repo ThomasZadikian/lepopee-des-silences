@@ -18,3 +18,18 @@ La banque audio est originale et générée localement par synthèse procédural
 4. Tester les variantes et la matière à chaque seuil pertinent, l’arrêt, le changement de carte, et les transitions entre matières via le parcours réel. Le contrôle `EXPLORATION_SOUND_BANK_OK` vérifie les ressources importées dans le moteur, les profils et les appuis de traversée, ainsi que l’absence de pas au repos ou lors d’un saut de position.
 
 Les réglages d’ambiances ne modifient ni les collisions, ni les sauvegardes, ni la fréquence des combats. Ils ne constituent pas une validation finale de qualité acoustique sur un casque ou des enceintes physiques.
+
+## Musiques validées du prologue et des combats
+
+Décision de Thomas du 28 décembre 2026 : trois thèmes communs aux combats, un thème d'exploration propre à la première partie du prologue. Sources originales approuvées, converties en Ogg Vorbis stéréo :
+
+| Morceau | Usage | Durée / boucle |
+| --- | --- | --- |
+| Dans la lumière des ombres — définitive | Clairière, camp, temple (vestibule, galerie, lentilles, Folie, grotte de la Salamandre y compris son épilogue) | 137,8 s, boucle ; retrait du silence final et fondu d'entrée de 45 ms |
+| Au-delà de la peur | Tous les combats du lecteur SideBattle | 70,4 s, vraie boucle originale |
+| Le triomphe des veilleurs — longue | Victoire confirmée | 60,8 s, lecture unique |
+| Quand le monde se tait | Échec confirmé | 39,2 s, lecture unique |
+
+`CampaignMusic` est un autoload Godot comportant un lecteur unique sur le bus Master. Le volume global existant s'applique sans modifier les bruitages ni les ambiances. Le lecteur conserve l'avancement sonore entre les cartes du prologue, mémorise la position avant combat et la reprend au retour. La sortie de la grotte vers la Faille des fougères arrête le thème régional. Une reprise depuis le titre sélectionne le bon contexte de carte sans restaurer une position musicale issue d'une autre partie. Le thème du titre reste indépendant et inchangé.
+
+`SideBattle` informe le lecteur au début de la rencontre puis à l'arrivée du verdict moteur après le replay. `Completed` et `Failed` déclenchent une seule fois les thèmes respectifs dans les rencontres réelles ; la sélection du butin ne les relance pas. Échappée, prévisualisations et défaites scénarisées (Mina, Him'Lit) ne produisent pas de fanfare de victoire ou défaite. Le morceau courant s'arrête à la sortie du combat et la scène suivante décide de la reprise musicale. `CAMPAIGN_MUSIC_OK` contrôle les quatre ressources importées, les boucles, l'unicité de lecture, la reprise, la frontière de la grotte et les verdicts.

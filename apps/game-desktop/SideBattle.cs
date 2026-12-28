@@ -186,6 +186,7 @@ public partial class SideBattle : Control
         queue.Clear(); journal.Clear(); life.Clear();hitAt.Clear();previousHp.Clear();manaChanges.Clear();portraitTargets.Clear();
         cue = null; panel = hint = ""; selection = null; page = 0;
         Sync();
+        CampaignMusic.From(this)?.BeginBattle(this,view.Status);
         // Opening AI activations have already been committed. Reconstruct the visual start
         // without changing the engine or replaying an action in the session.
         replay=BattleReplay.Open(view,session.Opening);RebuildPresentation();
@@ -232,7 +233,11 @@ public partial class SideBattle : Control
         if(automatic)GD.Print($"Film {Engine.GetProcessFrames()} {name}");
         phase = name; elapsed = 0; duration = length; motionDuration=length; impactHold=0; impactShownAt=0; contactAt=length*.44f; hit = false; autoWait = 1.42f;
         actionScale=1;feedbackUntil=length;feedbackFade=.18f;recoveryTime=0;
-        if(name=="verdict")PrepareVictory();
+        if(name=="verdict")
+        {
+            PrepareVictory();
+            CampaignMusic.From(this)?.ResolveBattle(this,stage,view.Status);
+        }
         UpdateCamera();Controls(); QueueRedraw();
     }
     private void Enqueue(IEnumerable<TacticalCombatEventDto> events)
@@ -455,10 +460,12 @@ public partial class SideBattle : Control
         UpdateSalamanderHeat();
         QueueRedraw();
     }
+    public override void _ExitTree()=>CampaignMusic.From(this)?.EndBattle(this);
+
     private void Finish()
     {
         if(finished||(stage is BattleStage.Marsh or BattleStage.MinaDream or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview)&&phase!="verdict"||OpenReward())return;
-        if (phase == "verdict"){finished=true;EmitSignal(SignalName.Finished, view.Status);}
+        if (phase == "verdict"){finished=true;CampaignMusic.From(this)?.EndBattle(this);EmitSignal(SignalName.Finished, view.Status);}
         if ((bound == null || stage==BattleStage.ProloguePreview) && IsInsideTree() && GetTree().CurrentScene == this)
         {
             if(IsClearing&&phase=="verdict"&&view.Status=="Completed")
