@@ -1,50 +1,40 @@
 using Godot;
-using static Godot.Mathf;
 
-// Same joints for the marsh colonies, the hanging basin and solitary butterflies.
-// The two wings close independently around a fixed thorax. The newt's wave
-// travels towards the tip of its tail, with the head leading the turn.
+// The two authored whole silhouettes are discrete animation cels. No
+// deforming mesh, artificial perspective turn or wing/neck sliced in two.
 internal partial class NoOoluthFlutter : Node2D
 {
-    NoOoluthSkin skin=null!;
+    Sprite2D sprite=null!;
+    AtlasTexture cell=null!;
     bool aquatic;
-    Rect2 crop;
+    int smallRow;
+    static readonly Rect2[] Moth=[new(36,101,636,484),new(794,48,294,553)];
+    static readonly Vector2[] MothPivot=[new(316,168),new(146,219)];
+    static readonly Rect2[] Newt=[new(25,815,582,278),new(675,724,501,398)];
+    static readonly Vector2[] NewtPivot=[new(330,145),new(261,248)];
     internal void Setup(Texture2D atlas,bool swims,int row=-1)
     {
-        aquatic=swims;
-        crop=row>=0?new(0,row*128,128,128):swims?new(25,815,582,278):new(36,101,636,484);
-        skin=new(this,swims?"Nage":"Ailes");
-        float[] joints=swims?[0,.08f,.16f,.24f,.32f,.4f,.48f,.56f,.64f,.74f,.85f,1]:
-            [0,.16f,.32f,.46f,.5f,.54f,.68f,.84f,1];
-        var uv=new Vector2[joints.Length*2];
-        for(int i=0;i<joints.Length;i++)
-        {
-            uv[2*i]=crop.Position+new Vector2(joints[i]*crop.Size.X,0);
-            uv[2*i+1]=uv[2*i]+new Vector2(0,crop.Size.Y);
-        }
-        skin.Bind(atlas,uv);
+        aquatic=swims;smallRow=row;
+        cell=new AtlasTexture{Atlas=atlas,FilterClip=true};
+        sprite=new Sprite2D{Name="Silhouette",Texture=cell,Centered=false,TextureFilter=TextureFilterEnum.LinearWithMipmaps};
+        AddChild(sprite);
+        Animate(40,0,true);
     }
     public void Animate(float width,float phase,bool still)
     {
-        float glide=.5f+.5f*Sin(phase*.176f);
-        for(int i=0;i<skin.Points.Length;i++)
+        int i=still?0:Mathf.PosMod(Mathf.FloorToInt(phase* (aquatic?.43f:.37f)),4);
+        if(smallRow>=0)
         {
-            var p=(skin.Rest[i]-crop.GetCenter())/crop.Size.X;
-            if(aquatic)
-            {
-                float along=Clamp(.64f-p.X,0,1);
-                if(!still)p.Y+=.135f*along*along*Sin(phase-5.3f*along);
-            }
-            else
-            {
-                float arm=Max(0,Abs(p.X)-.04f);
-                float beat=still?0:(.5f+.5f*Sin(phase-arm*.85f-p.Y*.42f+Sign(p.X)*.08f))*(.64f+.36f*glide);
-                float angle=1.27f*beat;
-                p.X-=Sign(p.X)*arm*(1-Cos(angle));
-                p.Y-=arm*Sin(angle)*.49f;
-            }
-            skin.Points[i]=p*width;
+            // Validated 128 px cells of the existing ambient atlas.
+            cell.Region=new Rect2(i*128,smallRow*128,128,128);
+            sprite.Offset=new Vector2(-64,-64);sprite.Scale=Vector2.One*(width/128);
+            return;
         }
-        skin.Apply();
+        int frame=i is 1 or 3?1:0;
+        cell.Region=(aquatic?Newt:Moth)[frame];
+        sprite.Offset=-(aquatic?NewtPivot:MothPivot)[frame];
+        sprite.Scale=Vector2.One*(width/(aquatic?582:636));
+        sprite.FlipV=aquatic&&i==3;
+        if(sprite.FlipV)sprite.Offset=new(sprite.Offset.X,-(cell.Region.Size.Y-NewtPivot[frame].Y));
     }
 }

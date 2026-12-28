@@ -107,6 +107,80 @@ public partial class NoOoluth
             GD.Print($"NOOOLUTH_RIGID_PROPS_OK {state}: {solids} contacts individuels et deux pierres du bassin.");
         }
     }
+    // The paint audit also flagged distant anchors. The five marsh tree crowns
+    // are intentionally separate from their trunks, paired by the exact root
+    // anchor; the living vault's second cut is an upper deck, not a trunk.
+    static void VerifyAuthoredOcclusionAnchors(Dictionary<string,NoOoluthTerrain> all)
+    {
+        foreach(var (state,t) in all)
+        {
+            foreach(var (id,anchor) in new (string,Vector2)[]{("marsh",new(2116,412)),("marsh",new(1720,1083)),
+                ("marsh-2",new(488,1347)),("marsh-3",new(1900,484)),("marsh-3",new(2520,1375))})
+            {
+                var s=t.PlayableById[id];
+                var pair=s.Cuts.Where(c=>c.Layer==10&&c.Anchor==anchor).ToArray();
+                var contact=s.Origin+anchor;
+                CheckClimate(pair.Length==2&&pair.All(c=>c.Height==NoOoluthTerrain.Ground)&&
+                    NoOoluthScenery.CutDepth(pair[0],s.Origin)==NoOoluthScenery.CutDepth(pair[1],s.Origin)&&
+                    s.Obstructs(contact,NoOoluthTerrain.Ground),$"Couronne et pied désolidarisés {state}/{id}/{anchor}.");
+            }
+            var vault=t.PlayableById["living-vault"];
+            var deck=vault.Cuts.Single(c=>c.Deck);
+            var fixedRoot=vault.Cuts.Single(c=>c.Layer==10&&c.Anchor==new Vector2(563.5f,392f));
+            var root=vault.Origin+fixedRoot.Anchor;
+            CheckClimate(deck.Height==NoOoluthTerrain.Upper&&NoOoluthScenery.CutDepth(deck,vault.Origin)==150&&
+                !vault.Can(root,NoOoluthTerrain.Ground)&&!vault.Can(root,NoOoluthTerrain.Upper),
+                $"Tablier et racine sur le mauvais étage {state}.");
+            foreach(var id in new[]{"canopy-2","canopy-3"})
+            {
+                var s=t.PlayableById[id];
+                foreach(var cut in s.Cuts.Where(c=>c.Layer==13))
+                {
+                    var q=s.Origin+cut.Anchor;
+                    var z=NoOoluthScenery.CutDepth(cut,s.Origin);
+                    CheckClimate(z>NoOoluthScenery.ActorDepth(GroundAt(q))&&z>NoOoluthScenery.ActorDepth(new(q,NoOoluthTerrain.Upper)),
+                        $"Premier plan incohérent {state}/{id}.");
+                }
+            }
+        }
+        GD.Print("NOOOLUTH_AUTHORED_OCCLUSION_OK : couronnes, tabliers et premier plan sur six climats.");
+    }
+    // G3 in drought contains a fallen trunk, resting on the ground. The
+    // seven interior witnesses used in the audit were all traversable.
+    // Neighbouring open trails must stay walkable after adding its footprint.
+    static void VerifyFallenTrunk(Dictionary<string,NoOoluthTerrain> all)
+    {
+        var dry=all["dry"];
+        var s=dry.PlayableById["canopy-3"];
+        var witnesses=new Vector2[]{new(610,1150),new(660,1175),new(700,1190),new(590,1060),new(620,1020),new(660,1020),new(720,990)};
+        var cut=s.Cuts.Single(c=>c.Layer==12&&c.Anchor.IsEqualApprox(new(610.4f,1251.6f)));
+        foreach(var point in witnesses)
+        {
+            var q=s.Origin+point;
+            CheckClimate(Geometry2D.IsPointInPolygon(point,cut.Poly)&&s.Obstructs(q,NoOoluthTerrain.Ground)&&
+                !s.Exact(q,NoOoluthTerrain.Ground)&&!dry.Can(q),
+                $"Tronc tombé de G3 traversable en sécheresse : {point}");
+        }
+        foreach(var point in new Vector2[]{new(756,946.4f),new(850,1250),new(870,1120),new(500,900)})
+            CheckClimate(s.Can(s.Origin+point,NoOoluthTerrain.Ground)&&dry.Can(s.Origin+point),
+                $"Passage adjacent au tronc de G3 fermé : {point}");
+        GD.Print("NOOOLUTH_FALLEN_TRUNK_OK dry: 7 contacts solides, 4 appuis voisins libres.");
+    }
+    void VerifyMixedNightGlaze()
+    {
+        // The global climate remains old during a deferred seasonal switch.
+        // Night shading must follow the actual terrain under the player.
+        foreach(var (target,held,expected,other) in new[]{("calm","dark",1f,0f),("dark","calm",0f,1f)})
+        {
+            var mixed=regionalRegistry.Load(target,0,new Dictionary<string,string>{{"canopy",held}});
+            CheckClimate(mixed.Region(mixed.Arrival).Id=="canopy","Repère du test mixte hors canopée.");
+            var otherSector=mixed.PlayableById["red-2"];
+            CheckClimate(mixed.Region(otherSector.Center).Id==otherSector.Id,"Repère du test mixte hors Membranes.");
+            CheckClimate(LocalNightDarkness(mixed,mixed.Arrival)==expected&&LocalNightDarkness(mixed,otherSector.Center)==other,
+                $"Filtre de nuit du climat local incorrect {held} → {target}.");
+        }
+        GD.Print("NOOOLUTH_MIXED_NIGHT_GLAZE_OK : obscurité retenue et nouveau climat.");
+    }
     async void VerifyRegionalLab()
     {
         try
@@ -121,10 +195,14 @@ public partial class NoOoluth
                         $"Aucune découverte climatique {biome}/{state}.");
             var all=NoOoluthRegionalClimate.States.ToDictionary(state=>state,state=>regionalRegistry.Load(state));
             VerifyFloodAndDeck(all);
+            VerifyVisualWeatherMasks(all);
             VerifyTrunkContacts(all);
             VerifyRedOcclusion(all);
             VerifyPaintedDepth(all);
             VerifyRigidPropContacts(all);
+            VerifyAuthoredOcclusionAnchors(all);
+            VerifyFallenTrunk(all);
+            VerifyMixedNightGlaze();
             foreach(var (state,t) in all)
             {
                 CheckClimate(t.PlayableSectors.Length==34&&t.Sectors.Count(s=>!s.TechnicalOverlay)==49&&t.Connections.Length==38&&t.Extent==new Vector2(18400,10455),

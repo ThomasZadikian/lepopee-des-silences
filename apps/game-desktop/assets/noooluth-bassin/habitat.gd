@@ -43,7 +43,33 @@ var haze:GradientTexture2D
 var t=0.0
 var ripples=[]
 var last=Vector2.INF
+const SWIMMERS=[[Vector2(674,362),Vector2(145,37),62,0.0,.38],[Vector2(680,363),Vector2(151,38),39,.31,.38],[Vector2(684,350),Vector2(135,30),30,.55,.38],[Vector2(886,512),Vector2(114,58),57,1.3,-.48],[Vector2(884,509),Vector2(91,62),34,1.0,-.48],[Vector2(879,470),Vector2(57,26),26,2.1,.78],[Vector2(877,470),Vector2(63,24),23,2.6,.78]]
 var swimming=[]
+var water_masks:Array[PackedVector2Array]=[]
+func add_water_mask(poly:PackedVector2Array):
+	water_masks.append(poly)
+func wet(point:Vector2)->bool:
+	for poly in water_masks:
+		if Geometry2D.is_point_in_polygon(point,poly):return true
+	return false
+func supported_swim(point:Vector2,offset:Vector2)->Vector2:
+	# Clamp avoidance along its true segment so a frightened creature cannot
+	# jump across a bank. Nominal curves are verified against all four masks.
+	var safe=point
+	for i in range(1,9):
+		var candidate=point+offset*(i/8.0)
+		if not wet(candidate):break
+		safe=candidate
+	return safe
+func verify_water_tracks()->bool:
+	for spec in SWIMMERS:
+		for i in 720:
+			var a=i*TAU/720.0
+			var p=spec[0]+Vector2(cos(a),sin(a))*spec[1]
+			if not wet(p):return false
+			for j in 8:
+				if not wet(supported_swim(p,Vector2.from_angle(j*TAU/8.0)*27)):return false
+	return true
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	haze=GradientTexture2D.new()
@@ -58,7 +84,7 @@ func _ready():
 	haze.gradient=grad
 	if role==3:
 		# Nage organique sur deux courbes fermées. Les plus jeunes restent dans la pouponnière.
-		for spec in [[Vector2(674,362),Vector2(193,50),62,0.0,.38],[Vector2(680,363),Vector2(151,38),39,.31,.38],[Vector2(684,350),Vector2(180,40),30,.55,.38],[Vector2(886,512),Vector2(114,58),57,1.3,-.48],[Vector2(884,509),Vector2(91,62),34,1.0,-.48],[Vector2(879,470),Vector2(57,26),26,2.1,.78],[Vector2(877,470),Vector2(63,24),23,2.6,.78]]:
+		for spec in SWIMMERS:
 			swimming.append(spec)
 func sprite(sheet:Texture2D,r:Rect2,p:Vector2,size:Vector2,angle:=0.0,tint:=Color.WHITE,pivot:=Vector2(.5,.5)):
 	draw_set_transform(p,angle)
@@ -185,7 +211,7 @@ func pose_newt(spec,i:int):
 	var dist=pos.distance_to(p)
 	var startle=1-smoothstep(25,112,dist)
 	var flee=(p-pos).normalized()*startle*27
-	p+=flee
+	p=supported_swim(p,flee)
 	var heading=(Vector2(-sin(phase),cos(phase))*extent*signf(spec[4])+flee).angle()
 	var beat=sin(t*6.8+spec[3]*7)
 	var rig=get_child(i)

@@ -105,10 +105,11 @@ internal sealed partial class NoOoluthLab : Node2D
     CampGrid grid=null!;
     Sprite2D hero=null!,shadow=null!;
     Node2D particles=null!,dialLayer=null!;
-    ColorRect? terraceNight;
-    ShaderMaterial? terraceNightMaterial;
+    static Image? terraceExposure;
+    ShaderMaterial? terraceWeather;
+    Color terraceActorTint=new(.91f,.83f,.73f);
+    readonly List<Polygon2D> windowPanes=[];
     float elapsed,stride,transitionLock;
-    NoOoluthWeather.Climate weatherKind;
     string? pending;
     int row;bool flip;
     internal int Floor {get;private set;}
@@ -137,22 +138,43 @@ internal sealed partial class NoOoluthLab : Node2D
     internal void Mount(int floor,Vector2 at)
     {
         foreach(var layer in layers){RemoveChild(layer);layer.QueueFree();}
-        Floor=floor;terraceNight=null;briefing.Clear();path.Clear();pending=null;residents.Clear();lights.Clear();glows.Clear();weather.Clear();transitionLock=.45f;stride=0;row=0;flip=false;
+        Floor=floor;terraceWeather=null;windowPanes.Clear();briefing.Clear();path.Clear();pending=null;residents.Clear();lights.Clear();glows.Clear();weather.Clear();transitionLock=.45f;stride=0;row=0;flip=false;
         layers=Enumerable.Range(0,16).Select(i=>new Node2D{Name=$"LabLayer{i:00}"}).ToArray();foreach(var l in layers)AddChild(l);
         plate=GD.Load<Texture2D>($"res://assets/noooluth-lab/{(floor==0?"ground":floor==1?"upper":"basement")}.webp");
         var backdrop=new Sprite2D{Texture=plate,Centered=false,Scale=NoOoluthLabLayout.Extent/plate.GetSize(),ZIndex=-2000};
         layers[2].AddChild(backdrop);
-        foreach(var plane in NoOoluthLabLayout.Covers[floor])Cut(plane.Poly,(int)plane.Foot+120,plane.Layer);
-        var panes=floor==0?new[]{P(64,325,64,220,80,193,103,184,121,208,124,286),P(715,181,715,119,728,91,755,70,789,61,825,65,850,90,858,119,858,181),P(993,182,993,123,1006,90,1035,69,1062,63,1093,70,1120,93,1135,124,1135,182)}:
-            floor==1?new[]{P(63,350,64,221,92,181,111,200,119,284),P(880,0,1672,0,1672,258,1560,235,1450,218,1320,208,1180,210,1040,218,910,237)}:Array.Empty<Vector2[]>();
         if(floor==1)
         {
-            // Exterior terrace only; warm indoor lamps/rooms are not dimmed.
-            terraceNightMaterial=new ShaderMaterial{Shader=GD.Load<Shader>("res://NoOoluthTerraceNight.gdshader")};
-            terraceNight=new ColorRect{Size=NoOoluthLabLayout.Extent,MouseFilter=Control.MouseFilterEnum.Ignore,Material=terraceNightMaterial,ZIndex=1650};layers[15].AddChild(terraceNight);
+            // Every copy of the painting uses the same exposure matte. In
+            // particular, a depth cut redraws the telescope with the exact
+            // lighting of its base, not an untreated strip over the sky.
+            var exposure=GD.Load<Texture2D>("res://assets/noooluth-lab/terrace-exposure.png");
+            terraceExposure??=exposure.GetImage();
+            if(terraceExposure.IsCompressed())terraceExposure.Decompress();
+            terraceWeather=new ShaderMaterial{Shader=GD.Load<Shader>("res://NoOoluthTerraceNight.gdshader")};
+            terraceWeather.SetShaderParameter("exposure_mask",exposure);
+            backdrop.Material=terraceWeather;weather.Add(terraceWeather);
         }
-        foreach(var p in panes){var cut=Cut(p,-1900,4);var mat=new ShaderMaterial{Shader=GD.Load<Shader>("res://HotelWindow.gdshader")};cut.Material=mat;weather.Add(mat);}
-        var points=floor==0?new[]{new Vector2(796,360),new(1060,362),new(207,319)}:floor==1?new[]{new Vector2(1100,365),new(1350,370),new(200,350)}:[];
+        foreach(var plane in NoOoluthLabLayout.Covers[floor])
+        {
+            var cover=Cut(plane.Poly,(int)plane.Foot+120,plane.Layer);
+            if(terraceWeather!=null)cover.Material=terraceWeather;
+        }
+        // Trace the actual four glazed openings on each inhabited level.
+        // Keep the surrounding stone and timber outside the glass shader;
+        // the basement has no outside light.
+        var panes=floor==0?new[]{P(64,325,64,220,80,193,103,184,121,208,124,286),
+            P(715,181,715,119,728,91,755,70,789,61,825,65,850,90,858,119,858,181),
+            P(993,182,993,123,1006,90,1035,69,1062,63,1093,70,1120,93,1135,124,1135,182),
+            P(1587,528,1587,430,1593,408,1603,400,1615,405,1626,427,1630,463,1630,575,1618,563,1604,548)}:
+            floor==1?new[]{
+            P(56,386,56,292,64,265,80,244,95,241,99,269,99,353),
+            P(120,331,120,240,133,204,147,178,163,165,176,168,190,192,190,295),
+            P(44,628,44,542,52,509,65,491,75,488,90,503,92,592),
+            P(1586,553,1586,466,1593,446,1606,436,1616,438,1624,457,1628,489,1628,595,1612,578,1598,568)}:Array.Empty<Vector2[]>();
+        foreach(var p in panes){var cut=Cut(p,-1900,4);var mat=new ShaderMaterial{Shader=GD.Load<Shader>("res://HotelWindow.gdshader")};cut.Material=mat;weather.Add(mat);windowPanes.Add(cut);}
+        var points=floor==0?new[]{new Vector2(796,360),new(1060,362),new(207,319),new(1515,608)}:
+            floor==1?new[]{new Vector2(1100,365),new(1350,370),new(147,390),new(205,357),new(158,627),new(1515,620)}:[];
         foreach(var p in points)lights.Add(Glow(p,new(2.4f,1.25f),-1020,4));
         var lampPoints=floor==0?new[]{new Vector2(293,155),new(665,142),new(930,149),new(1193,151),new(1417,79),new(614,410),new(1079,409),new(190,557)}:
             floor==1?new[]{new Vector2(245,233),new(457,152),new(867,281),new(971,202),new(1203,195),new(1577,248)}:
@@ -172,15 +194,6 @@ internal sealed partial class NoOoluthLab : Node2D
         particles.Draw+=()=>{
             if(reduced)return;
             for(int i=0;i<18;i++){float phase=(elapsed*.055f+i*.17f)%1;Vector2 p=new(350+(i*137)%1000,380+(i*71)%240);particles.DrawCircle(p+new Vector2(Mathf.Sin(elapsed*.4f+i)*13,-phase*28),.75f,new Color(1,.82f,.47f,.18f*Mathf.Sin(phase*Mathf.Pi)));}
-            if(Floor==1&&weatherKind is NoOoluthWeather.Climate.Storm or NoOoluthWeather.Climate.Frost)
-                for(int i=0;i<35;i++)
-                {
-                    bool storm=weatherKind==NoOoluthWeather.Climate.Storm;
-                    float x=915+(i*101)%650+Mathf.Sin(elapsed*.75f+i)*10;
-                    float y=250+(elapsed*(storm?230:22)+i*31.7f)%175;
-                    if(storm)particles.DrawLine(new(x,y),new(x-5,y+18),new Color(.65f,.78f,.96f,.45f),1,true);
-                    else particles.DrawCircle(new(x,y),1.6f,new Color(.9f,.94f,1,.65f));
-                }
         };
         if(floor==0){dialLayer=new Node2D{ZIndex=750};layers[10].AddChild(dialLayer);dialLayer.Draw+=DrawDials;}
         save(Floor,Foot);RenderHero(false);
@@ -254,8 +267,14 @@ internal sealed partial class NoOoluthLab : Node2D
     Color Tint(Vector2 at)
     {
         var result=new Color(.91f,.83f,.73f);
+        if(Floor==1&&TerraceExposed(at))result=terraceActorTint;
         foreach(var l in lights)result=result.Lerp(new Color(l.Modulate.R,l.Modulate.G,l.Modulate.B),Mathf.Clamp(1-at.DistanceTo(l.Position)/180,0,1)*l.Modulate.A);
         return result;
+    }
+    static bool TerraceExposed(Vector2 foot)
+    {
+        if(terraceExposure==null||foot.X<0||foot.Y<0||foot.X>=1672||foot.Y>=941)return false;
+        return terraceExposure.GetPixel((int)foot.X,(int)foot.Y).R>.5f;
     }
     void WalkResidents(float dt,bool free)
     {
@@ -280,12 +299,14 @@ internal sealed partial class NoOoluthLab : Node2D
     }
     internal void Tick(float dt,NoOoluthWeather.Climate climate,bool input,float night=0,float dawn=0,float dusk=0)
     {
-        elapsed+=dt;weatherKind=climate;transitionLock=Math.Max(0,transitionLock-dt);
+        elapsed+=dt;transitionLock=Math.Max(0,transitionLock-dt);
         foreach(var mat in weather){mat.SetShaderParameter("weather_kind",(int)climate);mat.SetShaderParameter("motion",reduced?0f:1f);mat.SetShaderParameter("clock",elapsed);mat.SetShaderParameter("night_amount",night);mat.SetShaderParameter("dawn",dawn);mat.SetShaderParameter("dusk",dusk);}
         float flash=reduced?0:Mathf.Max(0,1-Mathf.Abs(elapsed%8-3)*9);
         Color color=climate switch{NoOoluthWeather.Climate.Drought=>new(1,.59f,.14f,.38f),NoOoluthWeather.Climate.Frost=>new(.44f,.68f,1,.26f),NoOoluthWeather.Climate.Storm=>new(.29f,.53f,.94f,.09f+flash*.3f),NoOoluthWeather.Climate.Darkness=>new(.12f,.29f,.58f,.035f),NoOoluthWeather.Climate.Transition=>new(.58f,.42f,.75f,.15f),_=>new(.76f,.86f,.55f,.19f)};
         foreach(var l in lights)l.Modulate=color.Lerp(new Color(.20f,.34f,.65f,.06f),night);
-        if(terraceNight!=null)terraceNightMaterial!.SetShaderParameter("night_amount",night);
+        terraceActorTint=new Color(.91f,.83f,.73f).Lerp(new Color(color.R,color.G,color.B),.30f+Mathf.Min(.18f,color.A*.4f))
+            .Lerp(new Color(1f,.77f,.55f),dawn*.14f+dusk*.28f)
+            .Lerp(new Color(.45f,.52f,.75f),night*.52f);
         for(int i=0;i<glows.Count;i++)glows[i].Modulate=new Color(1,.48f,.13f,reduced?.13f:.13f+.035f*Mathf.Sin(elapsed*3+i*1.6f));
         particles.QueueRedraw();if(Floor==0)dialLayer.QueueRedraw();
         if(briefing.Count>0){TickBriefing(dt);return;}
@@ -308,6 +329,32 @@ internal sealed partial class NoOoluthLab : Node2D
     internal void VerifyDepth()
     {
         if(layers.Length!=16||layers.SelectMany(l=>l.GetChildren()).OfType<Polygon2D>().Count()<NoOoluthLabLayout.Covers[Floor].Length)throw new Exception("Plans de profondeur laboratoire manquants.");
+        if(windowPanes.Count!=(Floor==NoOoluthLabLayout.Basement?0:4))throw new Exception("Vitrage laboratoire incomplet.");
+        if(Floor==NoOoluthLabLayout.Upper)
+        {
+            if(terraceWeather==null||weather.Count!=5||terraceExposure==null||
+                !TerraceExposed(new(1300,360))||TerraceExposed(new(820,460))||TerraceExposed(new(1600,540)))
+                throw new Exception("Eclairage terrasse mal séparé de l’intérieur.");
+            // Every redrawn architectural/foreground cut must sample the
+            // same exposure matte rather than undoing the background shader.
+            foreach(var cover in layers.SelectMany(l=>l.GetChildren()).OfType<Polygon2D>().Except(windowPanes))
+                if(cover.Material!=terraceWeather)throw new Exception("Météo disjointe sur un meuble extérieur.");
+            foreach(var p in new[]{new Vector2(1390,84),new(1280,287),new(1028,303),new(1460,350)})
+            {
+                var m=terraceExposure.GetPixel((int)p.X,(int)p.Y);
+                if(m.R<.9f||m.G>.1f||m.B>.1f)throw new Exception($"Instrument de terrasse non protégé : {p}.");
+            }
+        }
+        if(Floor==NoOoluthLabLayout.Ground)
+        {
+            // A19: the planetarium's higher projection may overlap a legal
+            // rear foot, but its physical base is solid and sorts by y=630.
+            var calendar=NoOoluthLabLayout.Covers[0][0];
+            if(calendar.Foot!=630||!Geometry2D.IsPointInPolygon(new(835,400),calendar.Poly)||
+                !NoOoluthLabLayout.Can(0,new(835,400))||NoOoluthLabLayout.Can(0,new(835,550))||
+                400+120>=calendar.Foot+120||665+120<=calendar.Foot+120)
+                throw new Exception("Appui/profondeur du planétaire incohérent.");
+        }
         foreach(var a in residents)if(a.Sprite.Texture is not AtlasTexture tex||tex.Atlas.GetWidth()!=2176||tex.Atlas.GetHeight()!=640||!NoOoluthLabLayout.Can(Floor,a.Foot))throw new Exception("Charset/appui "+a.Spec.Key);
         foreach(var t in Targets())
         {

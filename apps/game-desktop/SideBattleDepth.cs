@@ -5,6 +5,7 @@ public partial class SideBattle
     BattleDepthScenery? battleDepth;
     bool depthTour;
     readonly List<(Sprite2D Sprite,Vector2 Original,float Depth)> clearingDepth=[];
+    readonly List<Sprite2D> clearingForeground=[];
 
     void ConfigureDepth(string[] args)
     {
@@ -21,8 +22,22 @@ public partial class SideBattle
                     float depth=Math.Clamp(1+author*5.4f,.35f,2.18f);
                     clearingDepth.Add((sprite,sprite.Position,depth));
                 }
+            // Keep the authored near foreground in the battle drawing pass, not
+            // above HUD controls. Its node transforms still track the same camera.
+            foreach(var group in new[]{"rochers-avant","ombre-avant","premier-plan"})
+            {
+                var foreground=grove.GetNode<Node2D>(group).GetChildren().OfType<Sprite2D>()
+                    .Where(sprite=>sprite.Texture!=null&&sprite.Visible).ToArray();
+                if(foreground.Length==0)throw new InvalidDataException("Premier plan de la clairière incomplet : "+group);
+                foreach(var sprite in foreground)
+                {
+                    clearingForeground.Add(sprite);
+                    sprite.Hide();
+                }
+            }
+            clearingForeground.Sort((a,b)=>a.ZIndex.CompareTo(b.ZIndex));
             if(clearingDepth.Count<6)throw new InvalidDataException("La clairière doit disposer de plans de profondeur.");
-            GD.Print($"BATTLE_DEPTH_CLEARING_OK : {clearingDepth.Count} décors indépendants ; sol et accessoires ancrés.");
+            GD.Print($"BATTLE_DEPTH_CLEARING_OK : {clearingDepth.Count} décors indépendants ; sol et accessoires ancrés, {clearingForeground.Count} décors avant-plan.");
             return;
         }
         bool grotto=stage is BattleStage.GrottoEncounter or BattleStage.GrottoPreview;
@@ -36,6 +51,20 @@ public partial class SideBattle
         battleDepth=new BattleDepthScenery(this,Canvas,variant,grotto,Tex);
         battleDepth.Update(Transform2D.Identity);
         GD.Print($"BATTLE_DEPTH_STAGE_OK : {(grotto?"Grotte":"Folie")} {variant}, cinq plans.");
+    }
+
+    void DrawClearingForeground()
+    {
+        if(!IsClearing)return;
+        foreach(var sprite in clearingForeground)
+        {
+            // Global transforms include the animated grove transform and
+            // local parallax; converting to this canvas avoids double zoom.
+            DrawSetTransformMatrix(GetGlobalTransform().AffineInverse()*sprite.GetGlobalTransform());
+            var extent=sprite.Texture.GetSize();
+            DrawTextureRect(sprite.Texture,new Rect2(sprite.Centered?-extent*.5f:Vector2.Zero,extent),false,sprite.Modulate*sprite.SelfModulate);
+        }
+        WorldTransform();
     }
 
     void UpdateClearingDepth()

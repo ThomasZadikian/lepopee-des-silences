@@ -29,6 +29,9 @@ internal sealed partial class NoOoluthHotel : Node2D
     Texture2D plate=null!;
     ShaderMaterial glass=null!;
     readonly List<Sprite2D> glow=[],windowLight=[];
+    readonly List<(Sprite2D Sprite,Vector2 Foot)> furnishings=[];
+    Color currentWindowSpill=new(.76f,.86f,.55f,.19f);
+    static readonly Color PersonBaseTint=new(.91f,.83f,.73f),FurnitureBaseTint=new(.92f,.85f,.77f);
     Node2D atmosphere=null!;
     readonly List<Polygon2D> covers=[];
     float elapsed,stride;
@@ -63,6 +66,13 @@ internal sealed partial class NoOoluthHotel : Node2D
         }
         foreach(var resident in residents)
             if(resident.Texture is not AtlasTexture a||a.Atlas.GetWidth()!=2176||a.Atlas.GetHeight()!=640)throw new InvalidOperationException("Atlas de marche PNJ incomplet");
+        if(windowLight.Count!=(Floor==0?4:8))throw new InvalidOperationException("Eclairage incident hôtel incomplet");
+        foreach(var n in Residents.Where(n=>n.Floor==Floor))
+            if(residentSprites.TryGetValue(n.Id,out var sprite)&&sprite.Modulate!=WindowTint(currencyResident?.Id==n.Id?currencyAt:n.Foot,PersonBaseTint))
+                throw new InvalidOperationException("PNJ non éclairé par les fenêtres : "+n.Name);
+        foreach(var (sprite,at) in furnishings)
+            if(sprite.Modulate!=WindowTint(at,FurnitureBaseTint,.60f))throw new InvalidOperationException("Meuble non éclairé par les fenêtres.");
+
     }
     internal NoOoluthHotel(Action<int,Vector2> save,Action leave,Action<int> dialogue,bool reduced,Func<NativePrologueInventory> bag,Action checkpoint,Action<int> currencySpeech){this.save=save;this.leave=leave;this.dialogue=dialogue;this.reduced=reduced;this.bag=bag;this.checkpoint=checkpoint;this.currencySpeech=currencySpeech;}
     static Vector2[] P(params float[] xy)=>Enumerable.Range(0,xy.Length/2).Select(i=>new Vector2(xy[i*2],xy[i*2+1])).ToArray();
@@ -73,7 +83,7 @@ internal sealed partial class NoOoluthHotel : Node2D
         bool pass(Vector2 p)=>NoOoluthHotelLayout.Can(floor,p)&&!Residents.Any(n=>n.Floor==floor&&p.DistanceTo(n.Foot)<18);
         const int unit=10,cols=168,rows=95;grid=new CampGrid(cols,rows,unit,Enumerable.Range(0,cols*rows).Select(i=>pass(new(i%cols*unit,i/cols*unit))).ToArray(),pass);Foot=grid.Recover(foot,floor==0?NoOoluthHotelLayout.Entry:NoOoluthHotelLayout.UpperStairs);
         foreach(var layer in layers){RemoveChild(layer);layer.QueueFree();}
-        glow.Clear();windowLight.Clear();covers.Clear();residents.Clear();residentSprites.Clear();pendingResident=null;path.Clear();row=0;flip=false;hold=true;
+        glow.Clear();windowLight.Clear();furnishings.Clear();covers.Clear();residents.Clear();residentSprites.Clear();pendingResident=null;path.Clear();row=0;flip=false;hold=true;
         // 16 ordered semantic passes retain the No'Ooluth scene convention.
         layers=Enumerable.Range(0,16).Select(i=>new Node2D{Name=$"HotelLayer{i:00}"}).ToArray();foreach(var l in layers)AddChild(l);
         plate=GD.Load<Texture2D>($"res://assets/noooluth-hotel/rework/{(floor==0?"ground":"upper")}-shell.png");
@@ -84,14 +94,15 @@ internal sealed partial class NoOoluthHotel : Node2D
         {
             var shadow=new Sprite2D{Texture=Radial(),Position=prop.Foot-new Vector2(0,prop.Depth*.35f),Scale=new Vector2((prop.Width+14)/160,(prop.Depth+14)/160),Modulate=new Color(.09f,.045f,.025f,.48f),ZIndex=(int)prop.Foot.Y+118};
             layers[7].AddChild(shadow);
-            layers[prop.Layer].AddChild(NoOoluthHotelProps.Build(prop));
+            var propSprite=NoOoluthHotelProps.Build(prop);
+            layers[prop.Layer].AddChild(propSprite);furnishings.Add((propSprite,prop.Foot));
         }
         glass=new ShaderMaterial{Shader=GD.Load<Shader>("res://HotelWindow.gdshader")};
         var panes=floor==0?new[]{P(66,326,65,228,72,200,94,183,112,192,124,218,124,284),P(715,181,715,119,728,91,755,70,789,61,825,65,850,90,858,119,858,181),P(993,182,993,123,1006,90,1035,69,1062,63,1093,70,1120,93,1135,124,1135,182),P(1586,526,1586,442,1595,420,1608,406,1621,415,1633,444,1633,572)}:
         new[]{P(65,326,65,227,75,201,97,181,115,192,124,227,124,283),P(445,163,445,117,458,90,478,72,505,64,537,67,558,87,570,117,570,163),P(863,158,863,113,878,84,906,65,933,60,961,68,985,88,996,115,996,158),P(188,806,197,782,232,760,265,762,291,784,299,806),P(613,801,624,781,651,761,686,760,714,781,723,801),P(1003,803,1013,781,1039,765,1070,763,1095,781,1104,803),P(1189,803,1199,780,1227,762,1259,764,1284,782,1293,803),P(1380,802,1390,778,1417,762,1446,764,1472,783,1480,802)};
         foreach(var pane in panes){var poly=Cut(pane,-1900,2);poly.Material=glass;}
-        var incident=floor==0?new[]{new Vector2(796,360),new(1060,362),new(207,319),new(1515,608)}:new[]{new Vector2(483,277),new(933,266),new(190,251),new(245,717),new(672,722),new(1240,722)};
-        foreach(var point in incident){var light=new Sprite2D{Texture=Radial(),Position=point,Scale=new Vector2(2.15f,1.08f),ZIndex=-1100,Material=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add}};layers[4].AddChild(light);windowLight.Add(light);}
+        var incident=floor==0?new[]{new Vector2(796,360),new(1060,362),new(207,319),new(1515,608)}:new[]{new Vector2(483,277),new(933,266),new(190,251),new(245,717),new(672,722),new(1060,722),new(1240,722),new(1430,722)};
+        foreach(var point in incident){var light=new Sprite2D{Texture=Radial(),Position=point,Scale=new Vector2(2.15f,1.08f),ZIndex=-1100,Modulate=currentWindowSpill,Material=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add}};layers[4].AddChild(light);windowLight.Add(light);}
         atmosphere=new Node2D{ZIndex=1550};layers[15].AddChild(atmosphere);atmosphere.Draw+=()=>{
             if(reduced)return;
             if(Floor==0)for(int i=0;i<17;i++){float phase=(elapsed*.28f+i*.173f)%1;Vector2 p=new(175+Mathf.Sin(i*2.7f+phase*2)*22,535-phase*87);atmosphere.DrawCircle(p,1.2f+.7f*Mathf.Sin(i*3),new Color(1,.58f,.18f,.55f*(1-phase)));}
@@ -113,7 +124,7 @@ internal sealed partial class NoOoluthHotel : Node2D
         foreach(var light in lights){var s=new Sprite2D{Texture=Radial(),Position=light,Scale=new Vector2(1.7f,.9f),ZIndex=1700,Material=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add},Modulate=new Color(1,.46f,.10f,.20f)};layers[14].AddChild(s);glow.Add(s);}
         heroShadow=new Sprite2D{Texture=Radial(),Scale=new Vector2(.23f,.08f),Modulate=new Color(0,0,0,.60f),ZIndex=0};layers[7].AddChild(heroShadow);
         hero=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};ExplorationCharsets.Configure(hero);layers[8].AddChild(hero);
-        MountLoot();save(Floor,Foot);RenderHero(false);
+        MountLoot();save(Floor,Foot);RenderHero(false);RefreshWindowLighting();
     }
     Polygon2D Cut(Vector2[] p,int z,int layer)
     {
@@ -129,13 +140,16 @@ internal sealed partial class NoOoluthHotel : Node2D
     }
     internal void Tick(float dt,NoOoluthWeather.Climate climate,bool input,float night=0,float dawn=0,float dusk=0)
     {
-        elapsed+=dt;gestureTime+=dt;RenderCast();atmosphere.QueueRedraw();glass.SetShaderParameter("weather_kind",(int)climate);glass.SetShaderParameter("motion",reduced?0f:1f);glass.SetShaderParameter("clock",elapsed);glass.SetShaderParameter("night_amount",night);glass.SetShaderParameter("dawn",dawn);glass.SetShaderParameter("dusk",dusk);
+        elapsed+=dt;gestureTime+=dt;atmosphere.QueueRedraw();glass.SetShaderParameter("weather_kind",(int)climate);glass.SetShaderParameter("motion",reduced?0f:1f);glass.SetShaderParameter("clock",elapsed);glass.SetShaderParameter("night_amount",night);glass.SetShaderParameter("dawn",dawn);glass.SetShaderParameter("dusk",dusk);
         for(int i=0;i<glow.Count;i++){float k=reduced?.17f:.17f+.04f*Mathf.Sin(elapsed*2.7f+i*1.9f)+.025f*Mathf.Sin(elapsed*6.6f+i);glow[i].Modulate=new Color(1,.46f,.1f,k);}
         float lightning=reduced?0:Mathf.Max(0,1-Mathf.Abs(elapsed%8-3)*9);
         var spill=climate switch{NoOoluthWeather.Climate.Drought=>new Color(1,.59f,.14f,.38f),NoOoluthWeather.Climate.Frost=>new Color(.44f,.68f,1,.26f),NoOoluthWeather.Climate.Storm=>new Color(.29f,.53f,.94f,.09f+lightning*.3f),NoOoluthWeather.Climate.Darkness=>new Color(.12f,.29f,.58f,.035f),NoOoluthWeather.Climate.Transition=>new Color(.58f,.42f,.75f,.15f),_=>new Color(.76f,.86f,.55f,.19f)};
-        foreach(var light in windowLight)light.Modulate=spill.Lerp(new Color(.20f,.34f,.65f,.06f),night);
-        if(Sleeping){AdvanceSleep(dt);return;}
-        AdvanceCurrency(dt);if(CurrencyBusy)input=false;
+        currentWindowSpill=spill.Lerp(new Color(1f,.68f,.36f,.20f),dawn*.45f)
+            .Lerp(new Color(.93f,.42f,.31f,.20f),dusk*.55f)
+            .Lerp(new Color(.20f,.34f,.65f,.06f),night);
+        foreach(var light in windowLight)light.Modulate=currentWindowSpill;
+        if(Sleeping){AdvanceSleep(dt);RefreshWindowLighting();return;}
+        AdvanceCurrency(dt);RefreshWindowLighting();RenderCast();if(CurrencyBusy)input=false;
         var before=Foot;var d=input?ExplorationMovement.Direction():Vector2.Zero;
         if(d==Vector2.Zero)hold=false;
         if(input&&!hold){if(d!=Vector2.Zero){path.Clear();pendingResident=null;pendingLoot=null;Foot=ExplorationMovement.Move(Foot,d,145*dt,grid.Can);}else Foot=ExplorationMovement.Follow(Foot,path,145*dt,grid.Can,out _);}
@@ -145,12 +159,36 @@ internal sealed partial class NoOoluthHotel : Node2D
         if(input&&pendingResident is {} target&&Foot.DistanceTo(target.Foot)<Reach(target)){path.Clear();pendingResident=null;dialogue(target.Id);return;}
         if(input&&!hold&&moved.LengthSquared()>.001f){if(NearExit){leave();return;}if(NearStair)ChangeFloor();}
     }
-    void RenderHero(bool moving){heroShadow.Position=Foot;heroShadow.ZIndex=(int)Foot.Y+119;ExplorationCharsets.Place(hero,Foot,NoOoluthHotelProps.ActorCell,row,ExplorationCharsets.Frame(stride,moving),flip);hero.ZIndex=(int)Foot.Y+120;hero.Modulate=new Color(.91f,.83f,.73f);foreach(var light in windowLight){float strength=Mathf.Clamp(1-Foot.DistanceTo(light.Position)/135,0,1)*light.Modulate.A;hero.Modulate=hero.Modulate.Lerp(new Color(light.Modulate.R,light.Modulate.G,light.Modulate.B),strength*.8f);}}
+    Color WindowTint(Vector2 at,Color baseTint,float influence=.8f)
+    {
+        var result=baseTint;
+        foreach(var light in windowLight)
+        {
+            float strength=Mathf.Clamp(1-at.DistanceTo(light.Position)/135,0,1)*light.Modulate.A;
+            result=result.Lerp(new Color(light.Modulate.R,light.Modulate.G,light.Modulate.B),strength*influence);
+        }
+        return result;
+    }
+    void RefreshWindowLighting()
+    {
+        foreach(var n in Residents.Where(n=>n.Floor==Floor))
+            if(residentSprites.TryGetValue(n.Id,out var sprite))
+                sprite.Modulate=WindowTint(currencyResident?.Id==n.Id?currencyAt:n.Foot,PersonBaseTint);
+        foreach(var (sprite,at) in furnishings)sprite.Modulate=WindowTint(at,FurnitureBaseTint,.60f);
+        foreach(var a in sleepers)if(GodotObject.IsInstanceValid(a.Sprite))a.Sprite.Modulate=WindowTint(a.Foot,PersonBaseTint);
+        foreach(var h in sleepingHeads)if(GodotObject.IsInstanceValid(h))h.Modulate=WindowTint(h.Position,PersonBaseTint);
+    }
+    void RenderHero(bool moving)
+    {
+        heroShadow.Position=Foot;heroShadow.ZIndex=(int)Foot.Y+119;
+        ExplorationCharsets.Place(hero,Foot,NoOoluthHotelProps.ActorCell,row,ExplorationCharsets.Frame(stride,moving),flip);
+        hero.ZIndex=(int)Foot.Y+120;hero.Modulate=WindowTint(Foot,PersonBaseTint);
+    }
     internal void StageConversation(int id,NoOoluthHotelConversations.Line[] lines)
     {
         EndConversation();path.Clear();pendingResident=null;
         castTarget=currencyResident is {} curr&&curr.Id==id?currencyAt:Residents.Single(n=>n.Id==id).Foot;
-        if(residentSprites.TryGetValue(id,out var residentActor))NoOoluthResidentArt.Place(residentActor,castTarget,(Foot-castTarget).Normalized());
+        if(residentSprites.TryGetValue(id,out var residentActor)){NoOoluthResidentArt.Place(residentActor,castTarget,(Foot-castTarget).Normalized());residentActor.Modulate=WindowTint(castTarget,PersonBaseTint);}
         var direction=(castTarget-Foot).Normalized();if(direction==Vector2.Zero)direction=Vector2.Up;
         foreach(var (speaker,key,sign) in new[]{(NoOoluthHotelConversations.Speaker.Mina,"mina",-1),(NoOoluthHotelConversations.Speaker.Satyr,"thomas",1)})
         {
@@ -181,7 +219,7 @@ internal sealed partial class NoOoluthHotel : Node2D
             int facing=new[]{0,1,2,4,3}[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(d.X),d.Y)*4/Mathf.Pi)];
             ExplorationCharsets.Place(sprite,foot,NoOoluthHotelProps.ActorCell,facing,0,d.X<0);sprite.Rotation=angle;
             if(angle!=0)sprite.Position=foot-(new Vector2(ExplorationCharsets.FootX,ExplorationCharsets.FootY)*sprite.Scale).Rotated(angle);
-            sprite.ZIndex=(int)foot.Y+120;sprite.Modulate=hero.Modulate;
+            sprite.ZIndex=(int)foot.Y+120;sprite.Modulate=WindowTint(foot,PersonBaseTint);
         }
     }
     internal void VerifyTalkAt(int id,NoOoluthWeather.Climate climate,Func<bool> talking)

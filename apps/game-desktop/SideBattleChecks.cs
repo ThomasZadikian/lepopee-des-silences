@@ -239,6 +239,7 @@ public partial class SideBattle
         BattleArtSeal.Verify(Tex);
         BattleCharsets.Verify(Tex);
         BattleTargetHalo.Verify();
+        BattleFigureHitMask.Verify();
         VerifyScriptedReplay();
         paint.Verify(Tex);
         bool sawEnemyChoice=false;

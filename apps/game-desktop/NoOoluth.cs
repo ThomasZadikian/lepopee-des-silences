@@ -637,6 +637,8 @@ public partial class NoOoluth : Node2D
             cinematicUi.QueueRedraw();
         }
     }
+    static float LocalNightDarkness(NoOoluthTerrain map,Vector2 foot)=>
+        map.Region(foot).ClimateKey=="dark"?1f:0f;
     void UpdateNightFilter()
     {
         if(nightTint==null)return;
@@ -646,7 +648,9 @@ public partial class NoOoluth : Node2D
         if(!nightTint.Visible){if(nightVeilCopy!=null)nightVeilCopy.Hide();return;}
         var size=GetViewportRect().Size;
         nightMaterial.SetShaderParameter("night_amount",amount);nightMaterial.SetShaderParameter("dawn",dawn);nightMaterial.SetShaderParameter("dusk",dusk);
-        nightMaterial.SetShaderParameter("darkness",currentClimate==NoOoluthWeather.Climate.Darkness?1f:0f);
+        // The global clock is shared, but a sector can keep its previous
+        // weather until the player evacuates an incompatible foot support.
+        nightMaterial.SetShaderParameter("darkness",LocalNightDarkness(terrain,Foot));
         nightMaterial.SetShaderParameter("lantern",(world.Transform*(Foot-new Vector2(0,20)))/size);
         nightMaterial.SetShaderParameter("light_radius",new Vector2(230,150)*zoom/size);
     }

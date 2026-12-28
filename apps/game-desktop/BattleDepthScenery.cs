@@ -16,7 +16,8 @@ internal sealed class BattleDepthScenery
 
     readonly Vector2 canvas;
     readonly Profile profile;
-    readonly Sprite2D floor,wall;
+    readonly Sprite2D floor;
+    internal string BaseAsset { get; }
     readonly Texture2D middle,foreground;
     readonly bool grotto;
     private Transform2D pose=Transform2D.Identity;
@@ -30,26 +31,16 @@ internal sealed class BattleDepthScenery
     {
         canvas=extent;profile=For(variant);grotto=grottoStage;
         string asset="battle-stage/depth/"+(grotto?"grotte":"folie");
-        var plate=texture(asset+"-base.webp");
+        BaseAsset=asset+"-base.webp";
+        var plate=texture(BaseAsset);
         middle=texture(asset+"-middle.webp");
         foreground=texture(asset+"-foreground.webp");
-        // Source painting has continuous stone floor starting at y~.405.
-        // Base pass is always fully opaque; the registered upper pass uses a
-        // narrow feather in the dark seam, so no gap between the two planes.
-        floor=new Sprite2D{Name="DalleDeCombat",Texture=plate,Centered=false,ZIndex=-1800};
+        // The source is one authored painting: vault pillars and reflected
+        // floor share the same geometry. Keep it rigid instead of blending
+        // or shearing a second displaced copy. True independent alpha planes
+        // (middle, foreground and far/near particles) still provide parallax.
+        floor=new Sprite2D{Name="DalleEtVoutesDeCombat",Texture=plate,Centered=false,ZIndex=-1800};
         owner.AddChild(floor);
-        var shader=new Shader{Code="""
-            shader_type canvas_item;
-            render_mode unshaded;
-            void fragment(){
-                vec4 ink=texture(TEXTURE,UV);
-                float blend=1.0-smoothstep(0.375,0.475,UV.y);
-                COLOR=vec4(ink.rgb,ink.a*blend);
-            }
-            """};
-        wall=new Sprite2D{Name="VoutesLointaines",Texture=plate,Centered=false,ZIndex=-1799,
-            Material=new ShaderMaterial{Shader=shader}};
-        owner.AddChild(wall);
     }
 
     // Panning around the optical center gives real relative displacement
@@ -72,7 +63,6 @@ internal sealed class BattleDepthScenery
         var factor=canvas/floor.Texture.GetSize();
         var registration=new Transform2D(new(factor.X,0),new(0,factor.Y),Vector2.Zero);
         floor.Transform=camera*registration;
-        wall.Transform=Plane(camera,canvas,profile.Far)*registration;
     }
 
     internal void DrawMiddle(CanvasItem canvasItem)
@@ -101,6 +91,8 @@ internal sealed class BattleDepthScenery
     }
 
     internal Transform2D MoteTransform(int index)=>Plane(pose,canvas,index%2==0?profile.Far:profile.Middle);
+    internal Vector2 MoteGroundPosition(int index,Vector2 position)
+        =>pose.AffineInverse()*(MoteTransform(index)*position);
 
     internal void DrawForeground(CanvasItem canvasItem,float clock,bool reduced)
     {
@@ -137,6 +129,10 @@ internal sealed class BattleDepthScenery
                 var origin=(extent*.5f-center*z).Clamp(extent*(1-z),Vector2.Zero);
                 var camera=new Transform2D(new(z,0),new(0,z),origin);
                 var far=Plane(camera,extent,profile.Far);
+                var worldPoint=new Vector2(510,410);
+                var projected=Plane(camera,extent,profile.Middle)*worldPoint;
+                var ground=camera.AffineInverse()*projected;
+                if((camera*ground).DistanceTo(projected)>.01f)throw new Exception("Éclairage : repère de particule incorrect.");
                 var mid=Plane(camera,extent,profile.Middle,.018f);
                 var near=Plane(camera,extent,profile.Near,.11f);
                 foreach(var plane in new[]{far,mid,near})
@@ -152,6 +148,6 @@ internal sealed class BattleDepthScenery
         var c=BattleCamera.Waiting(extent,4,false);
         var a=Plane(c,extent,For("A").Far); var b=Plane(c,extent,For("C").Far);
         if(a.Origin.DistanceTo(b.Origin)<4)throw new Exception("La profondeur doit différencier le travelling.");
-        GD.Print("BATTLE_DEPTH_PROTOTYPE_OK : plans séparés, translation relative, aucune bordure ou déformation.");
+        GD.Print("BATTLE_DEPTH_PROTOTYPE_OK : peinture rigide, plans alpha indépendants, repères lumineux, aucune bordure ou déformation.");
     }
 }

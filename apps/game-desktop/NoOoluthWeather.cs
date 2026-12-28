@@ -102,10 +102,11 @@ internal sealed class NoOoluthWeather
             }else if(weather_kind==2){
                 // Rime collects on leaves, moss and brighter stone surfaces,
                 // with feathered granular edges, never an opaque snow sheet.
-                vec3 cold=c*vec3(.70,.88,1.10)+vec3(.011,.026,.046)*l;
+                vec3 cold=c*vec3(.64,.84,1.15)+vec3(.021,.036,.061)*l;
                 float grain_cover=smoothstep(.16,.54,l*.68+broad*.25+grain*.14);
                 float surface=clamp(.20+growth*.82+warm*.24,0.0,1.0);
-                float rime=grain_cover*surface*(.25+.75*exposure)*(1.0-teal*.94);
+                // Sheltered land still experiences global frost; local exposure only modulates accumulation.
+                float rime=grain_cover*surface*(.62+.38*exposure)*(1.0-teal*.94);
                 vec3 frost_ink=vec3(.65,.77,.84)*(.60+.40*l)+vec3(.05,.06,.07)*grain;
                 c=mix(cold,frost_ink,rime*.84);
             }else if(weather_kind==3){
@@ -267,7 +268,8 @@ internal sealed class NoOoluthWeather
         void fragment(){
             vec4 source=texture(TEXTURE,UV);
             vec2 world=world_origin+UV*world_extent;
-            float liquid=water_pigment(source.rgb);
+            // A physical water surface includes green reflections and darker pools, not just cyan highlights.
+            float liquid=max(water_pigment(source.rgb),smoothstep(.007,.085,max(source.g,source.b)-source.r)*.88);
             float t=TIME*motion;
             float edge=border_distance();
             float feather=smoothstep(0.0,18.0,edge)*liquid;
@@ -300,21 +302,24 @@ internal sealed class NoOoluthWeather
             }else if(weather_kind==1&&!baked_palette){
                 // Apparent drawdown only inside the current water polygons.
                 // The visible bed is a coloured dry pigment, not new geometry.
-                float dry=smoothstep(.22,.78,near_bank*.72+pigment_noise(world/62.)*.48)*exposure;
+                float dry=smoothstep(.16,.76,.32+near_bank*.46+pigment_noise(world/62.)*.48)*(.65+.35*exposure);
                 float value=lum(source.rgb);
                 vec3 bed=vec3(.39,.285,.18)*(.42+.70*value)+vec3(.10,.074,.035)*pigment_noise(world/9.);
                 c=mix(c,bed,feather*dry*.91);
                 c*=mix(vec3(1.),vec3(.92,.93,.91),feather*(1.0-dry)*.32);
+            }else if(weather_kind==1&&baked_palette){
+                // The authored residual pools are real water even in a dry landscape.
+                c+=vec3(.035,.055,.046)*crest*scatter*moving;
             }else if(weather_kind==2&&!baked_palette){
                 // Frozen surface, textured pale-blue sheen and faint fractured
                 // highlights. Rock/leaf pixels enclosed by a polygon stay rock.
-                float frosted=clamp((.55+.45*near_bank)*(.46+.54*exposure),0.0,1.0);
+                float frosted=clamp((.91+.09*near_bank)*(.90+.10*exposure),0.0,1.0);
                 float n=pigment_noise(world/19.);
-                vec3 ice=vec3(.39,.61,.75)*(.74+.50*lum(source.rgb)) + vec3(.08,.095,.105)*n;
+                vec3 ice=vec3(.52,.72,.86)*(.80+.30*lum(source.rgb)) + vec3(.085,.095,.105)*n;
                 float fissure=pow(1.0-abs(sin(world.x*.019+world.y*.043+pigment_noise(world/65.)*2.7)),27.0);
                 fissure*=smoothstep(.46,.79,pigment_noise(world/34.));
                 ice+=vec3(.12,.15,.17)*fissure*.76;
-                c=mix(c,ice,feather*frosted*.87);
+                c=mix(c,ice,feather*frosted*.98);
             }else if(weather_kind==3){
                 // Rain reflection is masked to water. A moving, broken wet
                 // sheen, not a full-screen flash or a changed traversable area.

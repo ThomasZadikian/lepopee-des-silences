@@ -14,6 +14,7 @@ public partial class Camp
     bool arrivalInputLocked;
     float arrivalClock,arrivalSettle,anselmeStride;
     Vector2 arrivalFocus;
+    Vector2 anselmeFacing=Vector2.Down;
     Vector2? arrivalAnselmeFoot;
     readonly Queue<Vector2> anselmeRoute=new();
     bool anselmeWalking,arrivalCalled;
@@ -35,7 +36,7 @@ public partial class Camp
     void PresentArrival(CanvasLayer ui)
     {
         arrivalInputLocked=true;arrivalClock=arrivalSettle=anselmeStride=0;
-        arrivalCalled=anselmeWalking=false;arrivalAnselmeFoot=null;
+        arrivalCalled=anselmeWalking=false;arrivalAnselmeFoot=null;anselmeFacing=Vector2.Down;
         arrivalFocus=pos;follow=false;zoomSince=-1;
         zoom=reducedTutorialMotion?1:ArrivalZoom;
         var path=grid.Path(pos,ArrivalWalkEnd);
@@ -74,6 +75,7 @@ public partial class Camp
                 var old=AnselmeFoot;
                 arrivalAnselmeFoot=WalkPath(old,anselmeRoute,WalkSpeed*.87f*dt);
                 float travelled=old.DistanceTo(AnselmeFoot);anselmeStride+=travelled;
+                if(travelled>.01f)anselmeFacing=(AnselmeFoot-old).Normalized();
                 anselmeWalking=travelled>.01f&&anselmeRoute.Count>0;
             }
             if(route.Count==0&&anselmeRoute.Count==0)
@@ -83,6 +85,7 @@ public partial class Camp
                 {
                     arrivalCalled=true;
                     Face(AnselmeFoot-pos);
+                    anselmeFacing=(pos-AnselmeFoot).Normalized();
                 }
                 // A short reaction beat after the head turns, then the
                 // original greeting. Never release movement in between.
@@ -104,7 +107,7 @@ public partial class Camp
     void BeginArrival()
     {
         if(demo)GD.Print($"Film {Engine.GetProcessFrames()} Camp");
-        route.Clear();pending=null;Face(AnselmeFoot-pos);notice="";noticeTime=0;
+        route.Clear();pending=null;Face(AnselmeFoot-pos);anselmeFacing=(pos-AnselmeFoot).Normalized();notice="";noticeTime=0;
         var portrait=data.GetProperty("residents").EnumerateArray().Where(a=>Str(a,"id")=="anselme")
             .Select(a=>Str(a,"portrait")).Single();
         StartArrivalPage("arrival-anselme",sites["anselme"].Name,ArrivalGreeting,portrait);

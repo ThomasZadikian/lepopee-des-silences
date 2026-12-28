@@ -31,6 +31,7 @@ internal static class NoOoluthTraversalProof
             var terrain=registry.Load(state);
             Require(terrain.PlayableSectors.Length==34&&terrain.Connections.Length==38,"Le réseau permanent ne change pas.");
             Require(passages.Count(p=>p.Climate==state)==2,"Deux traversées par climat.");
+            VerifyOverlayPriority(terrain,state);
             foreach(var p in passages)
             {
                 var route=terrain.Routes.Single(r=>r.Id==p.RouteId);
@@ -56,6 +57,26 @@ internal static class NoOoluthTraversalProof
         }
         VerifyOccupied(registry);
         GD.Print("NOOOLUTH_TWELVE_TRAVERSALS_OK : 34 plaques, 38 permanentes, 12 exclusivités, passage réel dans les deux sens.");
+    }
+    // The alpha-painted shortcuts intentionally replace older terrain under
+    // their walkable footprint. Rejecting all overlapping base obstacles
+    // would break these fourteen audited support points.
+    static void VerifyOverlayPriority(NoOoluthTerrain terrain,string state)
+    {
+        (string id,Vector2[] points) check=state switch
+        {
+            "frost"=>("passage-frost-2",[new(2672,2850),new(2640,2882),new(2448,3160),new(2416,3192)]),
+            "transition"=>("passage-transition-2",[new(12582,5634),new(12614,5634),new(12646,5634),
+                new(12582,5666),new(12614,5666),new(12646,5666),new(12614,5698),new(12646,5698),
+                new(14480,8016),new(14512,8016)]),
+            _=>("",[])
+        };
+        if(check.points.Length==0)return;
+        var overlay=terrain.NavigableSectors.Single(s=>s.Id==check.id);
+        foreach(var q in check.points)
+            Require(overlay.Exact(q,NoOoluthTerrain.Ground)&&terrain.Can(q)&&terrain.Region(q).Id==overlay.Id,
+                $"Appui recouvert par une traversée peinte invalidé : {state}/{q}.");
+        GD.Print($"NOOOLUTH_OVERLAY_PRIORITY_OK {state}: {check.points.Length} appuis.");
     }
     static void VerifyOccupied(NoOoluthRegionalClimate registry)
     {

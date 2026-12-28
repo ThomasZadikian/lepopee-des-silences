@@ -19,9 +19,8 @@ internal static class NoOoluthVelocere
         if(cell.Atlas!=texture)cell.Atlas=texture;
         cell.Region=new Rect2(left,top,right-left,311);
         sprite.FlipH=a.Frame is 3 or 5;
-        float rate=a.Action=="special"?2.9f:1.55f;
-        float bob=reduced?0:moving?3*Mathf.Cos(a.AnimationTime*Mathf.Tau*2):4*Mathf.Sin(time*rate+a.Phase);
-        sprite.Offset=new Vector2(sprite.FlipH?HipX[n]-right:left-HipX[n],top-FootY[n]+bob);
+        // Feet are registered in every complete cel. No synthetic body bob.
+        sprite.Offset=new Vector2(sprite.FlipH?HipX[n]-right:left-HipX[n],top-FootY[n]);
         sprite.Scale=Vector2.One*(a.Width/(row is 0 or 3?384:352));
     }
 }

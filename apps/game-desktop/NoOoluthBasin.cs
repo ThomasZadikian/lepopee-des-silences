@@ -51,10 +51,10 @@ public partial class NoOoluth
     void AdvanceBasin(float dt)
     {
         basinNoticeTimer=Mathf.Max(0,basinNoticeTimer-dt);
-        if(currentClimate!=NoOoluthWeather.Climate.Darkness)return;
+        if(terrain.PlayableById[BasinId].ClimateKey!="dark")return;
         basinPhase=Mathf.Min(1,basinPhase+dt*1.7f);
         if(!reduced)basinClock+=dt;
-        if(!CanExplore||pendingClimate!=null||terrain.Region(Foot).Id!=BasinId)return;
+        if(currentClimate!=NoOoluthWeather.Climate.Darkness||!CanExplore||pendingClimate!=null||terrain.Region(Foot).Id!=BasinId)return;
         int before=basinMask;
         for(int i=0;i<2;i++)
         {

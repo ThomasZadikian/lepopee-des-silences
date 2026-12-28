@@ -42,7 +42,7 @@ internal sealed partial class NoOoluthHotel
         var heads=GD.Load<Texture2D>("res://assets/noooluth-hotel/sleep-heads.png");
         for(int i=0;i<3;i++)
         {
-            var head=new Sprite2D{Texture=new AtlasTexture{Atlas=heads,Region=new Rect2(i*96,0,96,96),FilterClip=true},Centered=true,Position=BedPillows[i],Scale=Vector2.One*.34f,Rotation=Mathf.Pi,TextureFilter=CanvasItem.TextureFilterEnum.Nearest,ZIndex=950,Visible=false,Modulate=new Color(.91f,.83f,.73f)};
+            var head=new Sprite2D{Texture=new AtlasTexture{Atlas=heads,Region=new Rect2(i*96,0,96,96),FilterClip=true},Centered=true,Position=BedPillows[i],Scale=Vector2.One*.34f,Rotation=Mathf.Pi,TextureFilter=CanvasItem.TextureFilterEnum.Nearest,ZIndex=950,Visible=false,Modulate=WindowTint(BedPillows[i],PersonBaseTint)};
             layers[8].AddChild(head);sleepingHeads.Add(head);
         }
     }
@@ -51,7 +51,7 @@ internal sealed partial class NoOoluthHotel
         var d=motion.LengthSquared()>.0001f?motion:Vector2.Down;
         int facing=new[]{0,1,2,4,3}[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(d.X),d.Y)*4/Mathf.Pi)];
         ExplorationCharsets.Place(sleeper.Sprite,sleeper.Foot,NoOoluthHotelProps.ActorCell,facing,ExplorationCharsets.Frame(sleeper.Distance,motion.LengthSquared()>.0001f),d.X<0);
-        sleeper.Sprite.ZIndex=(int)sleeper.Foot.Y+120;sleeper.Sprite.Modulate=new Color(.91f,.83f,.73f);
+        sleeper.Sprite.ZIndex=(int)sleeper.Foot.Y+120;sleeper.Sprite.Modulate=WindowTint(sleeper.Foot,PersonBaseTint);
     }
     // Reconstruct the same bed arrangement on a fresh load of the dream
     // checkpoint. No sleep state or disposable nodes survive the remount.
@@ -69,7 +69,7 @@ internal sealed partial class NoOoluthHotel
             var sprite=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath(keys[i])),Region=new(0,0,128,128)},Visible=false};
             ExplorationCharsets.Configure(sprite);layers[8].AddChild(sprite);
             var sleeper=new Sleeper{Sprite=sprite,Foot=BedFeet[i],Route=new(),Id=i};sleepers.Add(sleeper);PlaceSleeper(sleeper,Vector2.Zero);
-            var head=new Sprite2D{Texture=new AtlasTexture{Atlas=heads,Region=new Rect2(i*96,0,96,96),FilterClip=true},Centered=true,Position=BedPillows[i],Scale=Vector2.One*.34f,Rotation=Mathf.Pi,TextureFilter=CanvasItem.TextureFilterEnum.Nearest,ZIndex=950,Modulate=new Color(.91f,.83f,.73f)};
+            var head=new Sprite2D{Texture=new AtlasTexture{Atlas=heads,Region=new Rect2(i*96,0,96,96),FilterClip=true},Centered=true,Position=BedPillows[i],Scale=Vector2.One*.34f,Rotation=Mathf.Pi,TextureFilter=CanvasItem.TextureFilterEnum.Nearest,ZIndex=950,Modulate=WindowTint(BedPillows[i],PersonBaseTint)};
             layers[8].AddChild(head);sleepingHeads.Add(head);
         }
         sleepingFade=new ColorRect{Color=Colors.Black,Size=NoOoluthHotelLayout.Extent,ZIndex=3000,MouseFilter=Control.MouseFilterEnum.Ignore};AddChild(sleepingFade);

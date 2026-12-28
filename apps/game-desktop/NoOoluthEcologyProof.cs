@@ -28,6 +28,16 @@ internal static class NoOoluthEcologyProof
                         h.Species.Motion=="terrestrial"&&t.Can(s.Origin+local,h.Height),$"Faune hors appui {h.Id}/{key} {local}");
             }
         }
+        // Exercise the GDScript render-only swimmers against the actual
+        // four nightly water masks, including every avoidance direction.
+        var script=GD.Load<GDScript>("res://assets/noooluth-bassin/habitat.gd");
+        foreach(int mask in Enumerable.Range(0,4))
+        {
+            var basin=registry.Load("dark",mask).PlayableSectors.Single(s=>s.Id=="basin");
+            var layer=new Node2D();layer.SetScript(script);
+            foreach(var polygon in basin.Water)layer.Call("add_water_mask",polygon.Select(p=>p/basin.Size*new Vector2(1672,941)).ToArray());
+            Require(layer.Call("verify_water_tracks").AsBool(),"Salamandres hors eau (masque "+mask+")");layer.Free();
+        }
         GD.Print("NOOOLUTH_HERDS_OK : cycles complets, haltes, appuis et fuite.");
         GD.Print("NOOOLUTH_SPECIES_HABITATS_OK : 15 espèces, 13 atlas supplémentaires, 24 habitats, supports et climats.");
     }
@@ -69,6 +79,9 @@ internal static class NoOoluthEcologyProof
         VerifyWater(scene.Terrain,NoOoluthEcology.Catalog.Load());
         for(int i=0;i<32;i++)scene.EcologyTestTick(.1f);
         Require(scene.EcologySpritesFor("marsh3-salamanders")>0&&scene.EcologySprites<=48,"Faune visible dans la vraie scène et budget borné : "+scene.EcologySprites);
+        var beforePause=scene.EcologySpritesFor("marsh3-salamanders");
+        scene.EcologyTestPause();
+        Require(scene.EcologySpritesFor("marsh3-salamanders")==beforePause,"Une pause ne doit pas détruire les habitants visibles.");
         var start=scene.Foot;
         var link=scene.Terrain.Connections.Single(c=>c.From=="marsh-3"&&c.To=="t3");
         scene.TestWalk(link.Start);scene.TestWalk(link.End);
@@ -79,7 +92,8 @@ internal static class NoOoluthEcologyProof
         for(int i=0;i<32;i++)scene.EcologyTestTick(.1f);
         Require(scene.EcologySpritesFor("marsh3-salamanders")>0,"Les populations reviennent après le streaming.");
         Require(scene.EcologyTestClimate(NoOoluthWeather.Climate.Calm),"Retour à l’accalmie.");
-        scene.EcologyTestTick(.1f);Require(scene.EcologySpritesFor("marsh3-salamanders")==0&&scene.EcologySprites<=48,"Population adaptée après changement de climat.");
+        for(int i=0;i<32;i++)scene.EcologyTestTick(.1f);
+        Require(scene.EcologySpritesFor("marsh3-salamanders")==0&&scene.EcologySprites<=48,"Population adaptée après fondu climatique.");
         GD.Print("NOOOLUTH_ECOLOGY_SCENE_OK : vraie scène, faune visible, météo et culling.");
     }
     internal static void Verify(NoOoluthTerrain terrain)
@@ -101,7 +115,9 @@ internal static class NoOoluthEcologyProof
         Require(sim.Sample(habitat,0,habitat.Center,true,true).Position==reduced.Position,"Mouvement réduit stable.");
         Require(sim.Level(habitat,s.Origin,viewer)==NoOoluthEcology.Detail.Near &&
             sim.Level(habitat,s.Origin,viewer+Vector2.One*5000)==NoOoluthEcology.Detail.Offscreen,"Niveaux de simulation.");
-        sim.Advance(3,NoOoluthWeather.Climate.Frost);
+        sim.Advance(1,NoOoluthWeather.Climate.Frost);
+        Require(sim.Sample(habitat,0,habitat.Center,true).Alpha is >0 and <1,"Fondu de la colonie, pas de disparition immédiate.");
+        sim.Advance(2,NoOoluthWeather.Climate.Frost);
         Require(sim.Sample(habitat,0,habitat.Center,true).Alpha==0,"Colonie cachée au gel.");
         VerifyWater(terrain,catalog);
         GD.Print("NOOOLUTH_ECOLOGY_OK : 15 espèces, noms, habitat, trois niveaux, activité par climat et mouvement réduit.");
@@ -115,4 +131,9 @@ internal static class NoOoluthEcologyProof
             if(h.Species.Render=="newt")for(int i=0;i<64;i++){float angle=i*Mathf.Tau/64;var p=owner.Origin+h.Center+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*h.Radius;Require(owner.ContainsWater(p),"Trajet aquatique hors eau : "+h.Id+" "+p);}
         }
     }
+}
+
+public partial class NoOoluth
+{
+    internal void EcologyTestPause()=>scenery.EcologyTestPause();
 }

@@ -21,7 +21,7 @@ internal sealed class NoOoluthTerrain
     {
         internal readonly string Id,RegionId,Name,Plate,ClimateKey;
         internal readonly Vector2 Origin,Size;
-        internal readonly Vector2[][] Walkable,Obstacles,Water,UpperWalkable,UpperObstacles,Ramps;
+        internal readonly Vector2[][] Walkable,Obstacles,Water,VisualWater,UpperWalkable,UpperObstacles,Ramps;
         // Avoid allocating closures and marshalling every distant polygon on
         // every A* sample. Exact polygon testing remains authoritative at the boundary.
         readonly record struct Area(Rect2 Bounds,Vector2[] Poly);
@@ -48,7 +48,7 @@ internal sealed class NoOoluthTerrain
             Order=n;Technical=e.TryGetProperty("technical",out var tech)&&tech.ValueKind==JsonValueKind.True;TechnicalOverlay=e.TryGetProperty("overlay",out var over)&&over.ValueKind==JsonValueKind.True;Decorative=e.TryGetProperty("decorative",out var deco)&&deco.GetBoolean();BakedClimate=e.TryGetProperty("bakedClimate",out var baked)&&baked.GetBoolean();Id=RequiredString(e,"id");RegionId=String(e,"regionId")??String(e,"region")??(Id switch{"northpass"=>"crags","rednorth"=>"red",_=>Id});Name=String(e,"name")??Id;
             ClimateKey=String(e,"climateKey")??"calm";Plate=RequiredString(e,"plate");Origin=Point(e.GetProperty("origin"));Size=Point(e.GetProperty("size"));
             if(Size.X<=0||Size.Y<=0||!float.IsFinite(Size.X)||!float.IsFinite(Size.Y))throw new InvalidDataException("Dimensions de secteur invalides : "+Id);
-            Walkable=Polygons(e,"walkable");Obstacles=Polygons(e,"obstacles");Water=Polygons(e,"water");Ramps=Polygons(e,"ramps");
+            Walkable=Polygons(e,"walkable");Obstacles=Polygons(e,"obstacles");Water=Polygons(e,"water");VisualWater=[..Water,..Polygons(e,"visualWater")];Ramps=Polygons(e,"ramps");
             UpperWalkable=Polygons(e,"upper");UpperObstacles=Polygons(e,"upperObstacles");
             if(e.TryGetProperty("levels",out var levels))
                 foreach(var level in levels.EnumerateArray())
@@ -480,6 +480,7 @@ internal sealed partial class NoOoluthScenery
     internal NoOoluthEcology.Simulation Ecology {get;}
     internal int EcologySprites=>ecologyView.Count;
     internal int EcologySpritesFor(string habitat)=>ecologyView.CountFor(habitat);
+    internal void EcologyTestPause()=>ecologyView.Update(terrain,weather.State,new Rect2(),Vector2.Zero,.8f,false,Tint);
     readonly CanvasItemMaterial flat=new(){LightMode=CanvasItemMaterial.LightModeEnum.Unshaded};
     readonly CanvasItemMaterial glow=new(){LightMode=CanvasItemMaterial.LightModeEnum.Unshaded,BlendMode=CanvasItemMaterial.BlendModeEnum.Add};
     readonly Texture2D brush;
@@ -696,7 +697,7 @@ internal sealed partial class NoOoluthScenery
             var poly=new Polygon2D{Polygon=p,UV=p.Select(v=>v/s.Size*tex.GetSize()).ToArray(),Texture=tex,ZIndex=z,Material=material,TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
             Node(chunk,layer).AddChild(poly);return poly;
         }
-        foreach(var p in s.Water)
+        foreach(var p in s.VisualWater)
         {
             var water=weather.WaterMaterial(s.Origin,s.Size,p,s.RegionId,cutFeather,s.BakedClimate);Mask(water);
             if(s.Id=="basin")chunk.Lake.Add(water);
@@ -813,7 +814,7 @@ internal sealed partial class NoOoluthScenery
                 Node(chunk,15).AddChild(mote);chunk.Motes.Add((mote,anchor,rng.NextSingle()*Mathf.Tau));
             }
             if(faunaAtlas is {} sheet && s.Id!="basin" && s.RegionId!="city" &&
-                weather.State is (NoOoluthWeather.Climate.Calm or NoOoluthWeather.Climate.Transition) && !Ecology.Catalog.Habitats.Any(h=>h.Sector==s.Id))
+                NoOoluthWeather.FromKey(s.ClimateKey) is (NoOoluthWeather.Climate.Calm or NoOoluthWeather.Climate.Transition) && !Ecology.Catalog.Habitats.Any(h=>h.Sector==s.Id))
             {
                 int row=s.RegionId=="marsh"?0:s.RegionId=="red"?3:0;
                 var wings=new NoOoluthFlutter();
@@ -823,13 +824,15 @@ internal sealed partial class NoOoluthScenery
                 Node(chunk,15).AddChild(animal);chunk.Animal=animal;animal.AddChild(wings);wings.Setup(sheet,false,row);chunk.Wings=wings;chunk.AnimalAnchor=anchor;
             }
         }
-        if(s.Id=="basin"&&weather.State==NoOoluthWeather.Climate.Darkness)
+        if(s.Id=="basin"&&NoOoluthWeather.FromKey(s.ClimateKey)==NoOoluthWeather.Climate.Darkness)
         {
             var script=GD.Load<GDScript>("res://assets/noooluth-bassin/habitat.gd");
             foreach(var (role,calque,gate) in new[]{(3,4,-1),(5,9,0),(5,9,1),(5,9,2),(5,9,3),(12,12,-1),(14,14,-1)})
             {
                 var node=new Node2D{Name=$"BassinHabitat_{role}_{gate}",Scale=s.Size/new Vector2(1672,941)};
                 node.SetScript(script);node.Set("role",role);node.Set("gate_index",gate);
+                if(role==3)foreach(var polygon in s.Water)
+                    node.Call("add_water_mask",polygon.Select(p=>p/s.Size*new Vector2(1672,941)).ToArray());
                 node.ZIndex=gate>=0?Depth(s.Origin.Y+new[]{456f,674f,289f,380f}[gate]*s.Size.Y/941,NoOoluthTerrain.Ground):role==3?-3500:role==12?2998:2999;
                 if(role is 3 or 12)
                 {
@@ -937,10 +940,10 @@ internal sealed partial class NoOoluthScenery
             if(!a.Visible)continue;
             animalBudget--;a.Position=ground+new Vector2(0,-29-Mathf.Sin(clock*2.8f)*7);
             a.ZIndex=Depth(c.Sector.Origin.Y+ground.Y,NoOoluthTerrain.Ground)+3;
-            float beat=clock*(15+.31f*c.Seed)+c.Seed;
+            float beat=clock*(10+.21f*c.Seed)+c.Seed;
             wings.Animate(36,beat,reduced);
             a.Position+=new Vector2(12*Mathf.Sin(clock*1.8f+c.Seed),2*Mathf.Sin(beat));
-            a.Rotation=.39f*Mathf.Cos(t*Mathf.Tau)+.14f*Mathf.Sin(clock*2+c.Seed);
+            a.Rotation=.16f*Mathf.Cos(t*Mathf.Tau);
             a.Modulate=WeatherFor(c.Sector).Tint(new Color(1,1,1,Mathf.SmoothStep(0,.055f,t)*(1-Mathf.SmoothStep(.35f,.42f,t))),c.Sector.RegionId);
         }
     }
