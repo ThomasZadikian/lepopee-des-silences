@@ -133,6 +133,8 @@ public partial class SideBattle : Control
                     [],15,1,2,20,reduced);
             }
             if(stage is BattleStage.GrottoEncounter or BattleStage.GrottoPreview)Tex(SalamanderBreathAtlas);
+            if(stage is BattleStage.Clearing or BattleStage.GrottoEncounter or BattleStage.PrologueEncounter)
+                victoryWash??=Watercolor(Tex("combat-tome/indigo.webp"));
             CaptureCameraDecor();
             ConfigureDepth(args);
             paint.Load(Tex);
@@ -229,6 +231,7 @@ public partial class SideBattle : Control
         if(automatic)GD.Print($"Film {Engine.GetProcessFrames()} {name}");
         phase = name; elapsed = 0; duration = length; motionDuration=length; impactHold=0; impactShownAt=0; contactAt=length*.44f; hit = false; autoWait = 1.42f;
         actionScale=1;feedbackUntil=length;feedbackFade=.18f;recoveryTime=0;
+        if(name=="verdict")PrepareVictory();
         UpdateCamera();Controls(); QueueRedraw();
     }
     private void Enqueue(IEnumerable<TacticalCombatEventDto> events)
@@ -400,6 +403,7 @@ public partial class SideBattle : Control
         var dt = (float)delta;
         AdvanceReplayTime(dt);
         TickTutorial(dt);
+        if(ShowingVictory)FadeButtons();
         if(automatic && IsClearing && phase=="verdict" && elapsed>2.6f && view.Status=="Completed" && !finished)
         {
             Finish();

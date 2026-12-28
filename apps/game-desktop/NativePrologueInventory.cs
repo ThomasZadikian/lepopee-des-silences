@@ -13,8 +13,27 @@ internal sealed partial class NativePrologueInventory
     internal JourneyExperience Experience {get;private set;}=new();
     static readonly string[] Expedition=["porteur","mane","thomas","mina"];
     internal IReadOnlyList<ExperienceGain> LastGains {get;private set;}=[];
-    void Discover(string id,DiscoveryKind kind,IEnumerable<string>? present=null,int quest=0)
-        =>LastGains=Experience.Discover(id,kind,present??Expedition,quest);
+    internal sealed record DiscoveryNotice(string Title,int? Percent,IReadOnlyList<ExperienceGain> Gains);
+    internal DiscoveryNotice? LatestDiscovery {get;private set;}
+    void Discover(string id,DiscoveryKind kind,IEnumerable<string>? present=null,int quest=0,string? title=null)
+    {
+        LastGains=Experience.Discover(id,kind,present??Expedition,quest);
+        if(LastGains.Count==0)return;
+        title??=id switch
+        {
+            "basile.alex"=>"Le crayon d’Alex",
+            "hotel.crystal"=>"Le cristal de l’hôtel",
+            FernChestSite=>"Le coffre de la Faille",
+            "fern.rune"=>"La gravure sous les racines",
+            "grotto.runes"=>"Les runes de la grotte",
+            "lens.note"=>"La note de l’architecte",
+            "lens.rock"=>"Le passage dégagé",
+            "temple.inscription"=>"L’inscription du temple",
+            "temple.prayer"=>"La bénédiction",
+            _=>"Découverte sous le Voile"
+        };
+        LatestDiscovery=new(title,Experience.DiscoveryPercent(kind),LastGains);
+    }
 
     internal IReadOnlyList<ExperienceGain> CommitExperience(SideBattleSession session,string receipt)
     {
@@ -71,8 +90,8 @@ internal sealed partial class NativePrologueInventory
         return true;
     }
 
-    internal void RecordBasinObservation(string id,IEnumerable<string> present)
-        =>Discover(id,ExperienceRules.BasinKind(id),present);
+    internal void RecordBasinObservation(string id,IEnumerable<string> present,string title)
+        =>Discover(id,ExperienceRules.BasinKind(id),present,title:title);
     internal bool TrySpendPalaceShards(int amount)=>wallet.TrySpendCurrency(amount);
     static int PickupSiteLimit=>1+CrystalSites.Length+HerbSites.Length+3+LensHiddenSites.Length+AlexRewardSites.Length+FolieSites.Length+FernSites.Length;
     internal static readonly string[] CrystalSites=["cristal-tente","cristal-sentier"];
@@ -315,7 +334,7 @@ internal sealed partial class NativePrologueInventory
         collected.Add(site,item);
         if(site is PencilSite or BlueSite||LensHiddenSites.Contains(site)||FernRedSites.Contains(site)||
            CrystalSites.Contains(site)||HerbSites.Contains(site))
-            Discover(site,DiscoveryKind.Veil,present);
+            Discover(site,DiscoveryKind.Veil,present,title:item.DisplayName);
         return item;
     }
 

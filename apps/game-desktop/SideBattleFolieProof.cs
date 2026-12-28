@@ -78,7 +78,23 @@ public partial class SideBattle
             if(view.Status!="Completed"||phase!="verdict")
                 throw new Exception($"Le parcours réel n’a pas remporté la rencontre : {view.Status}, {commands} commandes.");
             GD.Print($"{(stage==BattleStage.GrottoEncounter?"GROTTO_BATTLE_FLOW_VICTORY_OK":"FOLIE_BATTLE_FLOW_VICTORY_OK")} : {commands} commandes réelles, transition de victoire.");
-            Finish();
+            if(!ShowingVictory||victory.Length!=4||victory.Any(v=>v.Gain.Amount<=0))
+                throw new Exception("Écran de victoire incomplet.");
+            foreach(float time in new[]{.38f,1.15f,2.5f})
+            {
+                elapsed=time;checkingDraw=true;QueueRedraw();
+                for(int i=0;i<4&&checkingDraw;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                if(checkingDraw)throw new Exception("Tracé de victoire incomplet.");
+            }
+            _Input(new InputEventKey{Pressed=true,Keycode=Key.Tab});
+            if(!gainDetails)throw new Exception("Détail des gains inaccessible.");
+            checkingDraw=true;QueueRedraw();
+            for(int i=0;i<4&&checkingDraw;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            if(checkingDraw)throw new Exception("Tracé du détail des gains incomplet.");
+            buttons.Single(b=>b.Text.StartsWith("Tab")).EmitSignal(Button.SignalName.Pressed);
+            if(gainDetails)throw new Exception("Retour au bilan inaccessible.");
+            GD.Print("VICTORY_THREAD_OK");
+            _Input(new InputEventKey{Pressed=true,Keycode=Key.Enter});
         }
         catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
     }

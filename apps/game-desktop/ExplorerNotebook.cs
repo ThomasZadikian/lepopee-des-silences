@@ -3,7 +3,6 @@ using Leds.Catalog.Domain.Npcs;
 using Leds.Catalog.Domain.Items;
 using Leds.GameEngine.Application.Runs;
 using Leds.GameEngine.Domain.Runs;
-using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.Player.Domain.Players;
 
 internal sealed partial class ExplorerNotebook : Control
@@ -165,7 +164,7 @@ internal sealed partial class ExplorerNotebook : Control
         return text;
     }
 
-    internal void Open() => OpenTo(1);
+    internal void Open() => OpenTo(discovery.Visible&&pointOwner!=null?TalentsPage:1);
     internal void OpenArts() => OpenTo(ArtsPage);
     internal void OpenDiscoveries() => OpenTo(DiscoveriesPage);
     internal bool DiscoveriesOpen => IsOpen&&page==DiscoveriesPage;
@@ -178,7 +177,9 @@ internal sealed partial class ExplorerNotebook : Control
             initialPage==ArtsPage&&!this.artsUnlocked()) return;
         current = entries();
         if (current.Length == 0) return;
-        selected = 0;equipmentSlot=null;
+        selected = initialPage==TalentsPage?Math.Max(0,Array.FindIndex(current,e=>CharacterArts.CanonicalOwner(e.Key)==pointOwner)):0;
+        equipmentSlot=null;draft=null;
+        if(discovery.Visible){discovery.Hide();remaining=0;}
         selectedDiscovery=null;
         selectedTrail=NativeProfile.NoOoluth?.Pin?.Id;
         page = initialPage;
@@ -237,7 +238,8 @@ internal sealed partial class ExplorerNotebook : Control
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return false;
         if (key.IsActionPressed(GameControls.Book) || (IsOpen && key.IsActionPressed(GameControls.Cancel)))
         {
-            if (IsOpen) Close();
+            if(IsOpen&&draft!=null&&key.IsActionPressed(GameControls.Cancel))EditTalents(null);
+            else if (IsOpen) Close();
             else if (launcher.IsVisibleInTree() && !launcher.Disabled) Open();
             else return false;
             GetViewport().SetInputAsHandled();
@@ -249,7 +251,7 @@ internal sealed partial class ExplorerNotebook : Control
     void Turn(int next)
     {
         if (page == next || closing || next==ArtsPage&&!this.artsUnlocked()) return;
-        page = next;equipmentSlot=null;
+        page = next;equipmentSlot=null;draft=null;
         Render();
         motion?.Kill();
         sheet.Texture = new AtlasTexture { Atlas = folio, Region = new Rect2(folio.GetWidth() / 2f, 0, folio.GetWidth() / 2f, folio.GetHeight()) };
@@ -304,6 +306,11 @@ internal sealed partial class ExplorerNotebook : Control
             var entry = current[i];
             int target = i;
             var button = Styled($"{(i == selected ? "◆" : "◇")}  {entry.Name}", Vector2.Zero, new(284, 68), page==CompanionsPage?20:22);
+            if(page==TalentsPage&&inventory().Experience.Read(entry.Key).Available>0)
+            {
+                button.Text="✦  "+entry.Name;
+                button.AddThemeColorOverride("font_color",Gold);
+            }
             button.Icon = Portrait(entry, "face");
             button.ExpandIcon = true;
             button.AddThemeConstantOverride("icon_max_width", 48);
@@ -312,13 +319,14 @@ internal sealed partial class ExplorerNotebook : Control
             button.Pressed += () =>
             {
                 if (closing || selected == target) return;
-                selected = target;equipmentSlot=null;
+                selected = target;equipmentSlot=null;draft=null;
                 Render();
                 ((Button)roster.GetChild(selected)).GrabFocus();
             };
             roster.AddChild(button);
         }
 
+        if(page==TalentsPage){RenderTalents(hero);return;}
         Write(details, page==CompanionsPage?$"CARNET DE VOYAGE   ·   {selected+1} / {current.Length}":$"PROLOGUE   ·   {selected + 1} / {current.Length}   ·   HORS COMBAT", Vector2.Zero, Vector2.Zero, 20, Gold);
         if(page==3){RenderInventory();return;}
         if (page == 0)
@@ -385,24 +393,14 @@ internal sealed partial class ExplorerNotebook : Control
                 Vector2.Zero,new(560,90),22,Light);
             return;
         }
-        if(page==TalentsPage)
-        {
-            Write(details,"Talents",Vector2.Zero,Vector2.Zero,36,Gold).AddThemeFontOverride("font",headings);
-            var tree=HeroTalentTrees.For(CharacterArts.CanonicalOwner(hero.Key));
-            if(tree==null)Write(details,"Aucun talent renseigné.",Vector2.Zero,new(560,64),25,Light);
-            else
-            {
-                Write(details,"Talent inné · fiche de référence",Vector2.Zero,new(560,32),22,Gold);
-                Write(details,tree.Innate.Name,Vector2.Zero,new(560,40),30,Light);
-                Write(details,tree.Innate.Description,Vector2.Zero,new(560,100),22,Light);
-            }
-            return;
-        }
         if (page == 2)
         {
             RenderEquipment(hero);
             return;
         }
+        var progression=inventory().Experience;
+        var state=progression.PlanTalents(hero.Key);
+        Write(details,$"Niveau {state.Level}    ·    {ExperienceInk.Balance(state.Hero.Remainder,progression.NextCost(hero.Key))} XP",Vector2.Zero,new(565,28),20,Gold);
         var stats = hero.Stats;
         Write(details, inventory().HasForestEquipment(hero.Key)?"Caractéristiques avec équipement":"Caractéristiques de base", Vector2.Zero, Vector2.Zero, 22, Gold);
         Write(details, $"Vitalité  {hero.Vitality}/{stats.MaxVitality}       Mana  {hero.Mana}/{stats.Mana}", Vector2.Zero, Vector2.Zero, 32, Light);

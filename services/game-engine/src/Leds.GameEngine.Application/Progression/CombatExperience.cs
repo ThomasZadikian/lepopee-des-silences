@@ -130,6 +130,12 @@ public sealed class CombatExperience
     }
 
     public IReadOnlyList<ExperienceGain> Commit(JourneyExperience journey,string receipt,TacticalCombatRuntimeDto end)
+        =>Resolve(journey,receipt,end,false);
+
+    public IReadOnlyList<ExperienceGain> Preview(JourneyExperience journey,string receipt,TacticalCombatRuntimeDto end)
+        =>Resolve(journey,receipt,end,true);
+
+    IReadOnlyList<ExperienceGain> Resolve(JourneyExperience journey,string receipt,TacticalCombatRuntimeDto end,bool preview)
     {
         if(end.Id!=combatId||end.Status!="Completed")return [];
         var defeated=end.Enemies.Where(e=>e.Combatant.CurrentVitality<=0).Select(e=>e.Combatant.Id).ToHashSet();
@@ -139,6 +145,6 @@ public sealed class CombatExperience
         return journey.Victory(receipt,amount,credit.Where(p=>p.Value.Eligible).Select(p=>
             (allies[p.Key].Combatant.SourceDefinitionKey,
             Math.Min(rules.BonusLimit,(int)Math.Round(rules.BonusLimit*Math.Min(1m,p.Value.Work),
-                MidpointRounding.AwayFromZero)+p.Value.Actions.Values.Sum()))));
+                MidpointRounding.AwayFromZero)+p.Value.Actions.Values.Sum()))),preview);
     }
 }

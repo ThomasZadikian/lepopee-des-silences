@@ -774,6 +774,12 @@ public partial class SideBattle
         if(dreamSky!=null)DrawTextureRect(dreamSky.Texture,new Rect2(Vector2.Zero,Canvas),false);
         battleDepth?.DrawMiddle(this);
         DrawUndergroundLights();
+        if(ShowingVictory)
+        {
+            VictoryParty();
+            battleDepth?.DrawForeground(this,visualClock,reduced);
+            ScreenTransform();DrawVictory();checkingDraw=false;return;
+        }
         DrawRankGround();MarkFormation();DrawCombatVeil();DrawInvocationLight();DrawArtSeal();DrawDreamEyeLight();
         if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
             DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));

@@ -102,6 +102,14 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
     // A one-off scenario session mirrors acquired consumables by stable ID, without
     // changing the exploration bag until a validated item action has succeeded.
     private NativePrologueInventory? scenarioInventory;
+    internal IReadOnlyList<ExperienceGain> PreviewVictory(BattleStage stage)
+    {
+        if(stage==BattleStage.Clearing)
+            return Experience.Preview(new JourneyExperience(),"clearing.wolf",View);
+        if(scenarioInventory==null)return [];
+        var receipt=stage==BattleStage.GrottoEncounter?"grotto.salamander":"folie."+(scenarioInventory.FolieEncounters.Completed+1);
+        return Experience.Preview(scenarioInventory.Experience,receipt,View);
+    }
     private HashSet<Guid> mirroredItems = [];
     private bool inspectionComplete;
     internal void CompleteClearingInspection()

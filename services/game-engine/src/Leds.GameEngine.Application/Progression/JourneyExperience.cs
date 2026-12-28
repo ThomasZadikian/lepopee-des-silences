@@ -53,6 +53,7 @@ public sealed class ExperienceRules
         return Round(value*(1+LevelStep*(level-1))*factor);
     }
     public int Victory(int amount,int bonus)=>Round(amount*(100m+Math.Clamp(bonus,0,BonusLimit))/100m);
+    public int? Percentage(DiscoveryKind kind)=>kind==DiscoveryKind.Quest?null:percentages[(int)kind];
     public int Discovery(int completed,DiscoveryKind kind,int quest)
     {
         if(kind==DiscoveryKind.Quest)return quest>0?quest:throw new ArgumentOutOfRangeException(nameof(quest));
@@ -63,7 +64,9 @@ public sealed class ExperienceRules
 
 public sealed record JourneyHero(string Owner,long Total,int Completed,long Remainder,int Available,string[] Talents);
 public sealed record JourneySnapshot(int Version,JourneyHero[] Heroes,string[] Receipts);
-public sealed record ExperienceGain(string Owner,int Amount,int BonusPercent,JourneyHero Before,JourneyHero After);
+public sealed record ExperienceGain(string Owner,int Amount,int BonusPercent,JourneyHero Before,JourneyHero After,
+    int? PreviousCost,int? NextCost,int BaseAmount);
+public sealed record TalentPlan(JourneyHero Hero,int Level,HeroTalentNode[] Learned,HeroTalentSlot[] Choices);
 
 /// <summary>One ledger per story save. An award and its receipt are committed as one operation.</summary>
 public sealed class JourneyExperience
@@ -74,7 +77,11 @@ public sealed class JourneyExperience
     public JourneyExperience(ExperienceRules? balance=null)=>rules=balance??ExperienceRules.Introduction;
     public int? NextCost(string key)
     {
-        int n=Read(key).Completed;
+        return Cost(Read(key));
+    }
+    int? Cost(JourneyHero hero)
+    {
+        int n=hero.Completed;
         return n<rules.Costs.Count?rules.Costs[n]:null;
     }
     static string Owner(string key)=>CharacterArts.IsEligible(key)?CharacterArts.CanonicalOwner(key):
@@ -98,6 +105,32 @@ public sealed class JourneyExperience
         return new(key,total,n,remainder,n-spent,selected);
     }
 
+    public int? DiscoveryPercent(DiscoveryKind kind)=>rules.Percentage(kind);
+    public TalentPlan PlanTalents(string key,IReadOnlyCollection<string>? draft=null)
+    {
+        var current=Read(key);
+        var hero=draft==null?current:Build(current.Owner,current.Total,draft);
+        var tree=HeroTalentTrees.For(hero.Owner)!;
+        var rings=tree.Rings;
+        var slots=rings.SelectMany(r=>r).ToArray();
+        var learned=slots.Where(s=>hero.Talents.Contains(s.Talent.Key)).Select(s=>s.Talent).ToList();
+        var rank=learned.Count;
+        bool final=tree.Capstone!=null&&hero.Talents.Contains(tree.Capstone.Key);
+        if(final)learned.Add(tree.Capstone!);
+        HeroTalentSlot[] choices=[];
+        if(rank<rings.Count)choices=rings[rank].Where(s=>s.Requires.All(hero.Talents.Contains)).ToArray();
+        else if(final&&tree.Heroic!=null)
+        {
+            foreach(var node in new[]{tree.Heroic}.Concat(tree.HeroicContinuation??[]))
+            {
+                if(!hero.Talents.Contains(node.Key)){choices=[new(node,"Héroïque",[])];break;}
+                learned.Add(node);
+            }
+        }
+        var progression=new Domain.Combats.CombatTalentProgression(rings.Count,rank,final,learned.Count-rank-(final?1:0));
+        return new(hero,progression.Level,learned.ToArray(),choices);
+    }
+
     public void SelectTalents(string key,IReadOnlyCollection<string> requested,bool inCombat)
     {
         if(inCombat)throw new ConflictException("Les talents se changent hors combat.");
@@ -109,10 +142,10 @@ public sealed class JourneyExperience
         =>Award("find/",id,present.Select(Owner).Distinct().Select(k=>
             (k,rules.Discovery(Read(k).Completed,kind,quest),0)));
 
-    internal IReadOnlyList<ExperienceGain> Victory(string id,int amount,IEnumerable<(string Owner,int Bonus)> participants)
-        =>Award("win/",id,participants.Select(p=>(Owner(p.Owner),rules.Victory(amount,p.Bonus),p.Bonus)));
+    internal IReadOnlyList<ExperienceGain> Victory(string id,int amount,IEnumerable<(string Owner,int Bonus)> participants,bool preview)
+        =>Award("win/",id,participants.Select(p=>(Owner(p.Owner),rules.Victory(amount,p.Bonus),p.Bonus)),preview,amount);
 
-    IReadOnlyList<ExperienceGain> Award(string prefix,string id,IEnumerable<(string Owner,int Amount,int Bonus)> awards)
+    IReadOnlyList<ExperienceGain> Award(string prefix,string id,IEnumerable<(string Owner,int Amount,int Bonus)> awards,bool preview=false,int baseAmount=0)
     {
         if(string.IsNullOrWhiteSpace(id)||id.Length>180)throw new ArgumentException("Identifiant de récompense invalide.");
         if(receipts.Contains(prefix+id))return [];
@@ -122,9 +155,9 @@ public sealed class JourneyExperience
             if(amount<=0||gains.Any(g=>g.Owner==key))throw new ArgumentException("Récompense invalide.");
             var before=Read(key);
             var after=Build(before.Owner,checked(before.Total+amount),before.Talents);
-            gains.Add(new(key,amount,bonus,before,after));
+            gains.Add(new(key,amount,bonus,before,after,Cost(before),Cost(after),baseAmount));
         }
-        if(gains.Count==0)return [];
+        if(gains.Count==0||preview)return gains;
         foreach(var gain in gains)party[gain.Owner]=Copy(gain.After);
         receipts.Add(prefix+id);
         return gains;

@@ -52,7 +52,7 @@ public partial class MainMenu : Control
         var args=OS.GetCmdlineUserArgs();
         if(args.Contains("--experience-smoke"))
         {
-            try{ExperienceProof.Verify();GetTree().Quit();}
+            try{ExperienceProof.Verify();ExplorerNotebook.VerifyExperience(this);}
             catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
             return;
         }

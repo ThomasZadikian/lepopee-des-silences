@@ -118,6 +118,7 @@ public partial class SideBattle
             }
             return;
         }
+        if(ShowingVictory){VictoryButtons();return;}
         if (Ended)
         {
             if(developerMode) Btn("Bilan des dégâts", () => Browse("meter"), 618, 566, 205);

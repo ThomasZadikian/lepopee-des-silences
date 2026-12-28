@@ -60,6 +60,23 @@ internal static class ExperienceProof
         var lone=new NativePrologueInventory();
         lone.Collect(NativePrologueInventory.CrystalSites[0],["porteur"]);
         Check(lone.Experience.Read("porteur").Total==10&&lone.Experience.Read("mina").Total==0,"Recrutement anticipé.");
+        foreach(string key in new[]{"porteur","mane","thomas","mina"})
+        {
+            var full=new JourneyExperience();
+            full.Discover("end",DiscoveryKind.Quest,[key],100000);
+            var plan=full.PlanTalents(key);
+            Check(plan.Level==1&&plan.Hero.Available==8,"Niveau attribué sans investissement.");
+            while(plan.Hero.Available>0&&plan.Choices.Length>0)
+            {
+                var choice=plan.Choices.First();
+                var next=full.PlanTalents(key,[..plan.Hero.Talents,choice.Talent.Key]);
+                Check(next.Hero.Available==plan.Hero.Available-1&&next.Level==1+next.Hero.Talents.Length,
+                    "Coût du final ou niveau de combat incorrect.");
+                plan=next;
+            }
+            Check(plan.Hero.Talents.Contains(HeroTalentTrees.For(plan.Hero.Owner)!.Capstone!.Key)
+                &&full.Read(key).Talents.Length==0,"Parcours incomplet ou modifié avant validation.");
+        }
         GD.Print("JOURNEY_XP_OK");
         VerifyContributions();
     }
@@ -83,7 +100,12 @@ internal static class ExperienceProof
             new("Skill",priest,"Hizumi",null,null,hero,[new(hero,-23,false)])],end);
         foreach(var status in new[]{"Failed","Fled","Active"})
             Check(meter.Commit(rewards,"trial",end with{Status=status}).Count==0,"Récompense sans victoire.");
+        var preview=meter.Preview(rewards,"trial",end);
+        Check(rewards.Export()==null&&preview.Count==4&&preview.All(p=>p.BaseAmount==60&&p.NextCost==1000),
+            "Aperçu de victoire invalide ou appliqué prématurément.");
         var gains=meter.Commit(rewards,"trial",end);
+        Check(gains.Select(g=>g.Amount).SequenceEqual(preview.Select(g=>g.Amount))&&
+            meter.Preview(rewards,"trial",end).Count==0,"Aperçu différent du gain enregistré.");
         Check(gains.Count==4&&rewards.Read("porteur").Total==78&&rewards.Read("mane").Total==78&&
             rewards.Read("thomas").Total==66&&rewards.Read("mina").Total==60&&
             meter.Commit(rewards,"trial",end).Count==0,"Attribution ou plafond incorrect.");
@@ -102,5 +124,47 @@ internal static class ExperienceProof
         Check(ticks.Commit(new JourneyExperience(),"test.periodic",end)
             .Single(g=>g.Owner=="character.mina").Amount==78,"Crédit de dégâts périodiques.");
         GD.Print("CONTRIBUTION_XP_OK");
+    }
+}
+
+internal sealed partial class ExplorerNotebook
+{
+    internal static async void VerifyExperience(Control parent)
+    {
+        try
+        {
+            var bag=new NativePrologueInventory();
+            bag.Experience.Discover("before",DiscoveryKind.Quest,["mane"],990);
+            var open=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
+            parent.AddChild(open);
+            NativePrologueInventory? saved=null;
+            var book=new ExplorerNotebook(open,()=>Party("Porteur",4,bag),
+                ()=>saved=NativePrologueInventory.Restore(bag.Export()),inventory:()=>bag);
+            parent.AddChild(book);
+            async Task Frame()=>await parent.ToSignal(parent.GetTree(),SceneTree.SignalName.ProcessFrame);
+            void Press(string prefix)=>book.details.FindChildren("*","Button",true,false).OfType<Button>()
+                .First(b=>b.Name.ToString().StartsWith(prefix)&&!b.Disabled).EmitSignal(Button.SignalName.Pressed);
+            bag.ObservePriestessInscription();
+            await Frame();await Frame();
+            if(!book.discovery.IsVisibleInTree()||book.pointOwner!="character.mane")throw new Exception("Notification absente.");
+            open.EmitSignal(Button.SignalName.Pressed);
+            await Frame();await Frame();
+            if(book.page!=TalentsPage||book.selected!=1||book.discovery.Visible||book.details.Size.Y>580)
+                throw new Exception($"Ouverture de la fiche du palier incorrecte ({book.page}, {book.selected}, {book.details.Size}).");
+            Press("OpenTalents");Press("Choose-");
+            if(bag.Experience.Read("mane").Available!=1||saved!=null)throw new Exception("Dépense sans confirmation.");
+            Press("CommitTalents");
+            if(saved?.Experience.Read("mane") is not {Available:0,Remainder:10,Talents.Length:1})
+                throw new Exception("Choix de talent perdu à la reprise.");
+            Press("OpenTalents");Press("ResetTalents");Press("CancelTalents");
+            if(bag.Experience.Read("mane").Available!=0)throw new Exception("Annulation incorrecte.");
+            Press("OpenTalents");Press("ResetTalents");Press("CommitTalents");
+            if(saved.Experience.Read("mane").Available!=1)throw new Exception("Redistribution incorrecte.");
+            saved.ObservePriestessInscription();
+            if(saved.LatestDiscovery!=null||saved.Experience.Read("mane").Total!=1010)
+                throw new Exception("Découverte répétée après rechargement.");
+            GD.Print("NOTEBOOK_XP_OK");parent.GetTree().Quit();
+        }
+        catch(Exception ex){GD.PushError(ex.ToString());parent.GetTree().Quit(1);}
     }
 }

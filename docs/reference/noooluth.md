@@ -146,7 +146,15 @@ Les tests natifs ignorent le fichier utilisateur. Le scénario `--title-smoke` v
 
 ## Expérience de l’expédition · lot 6
 
-Le moteur de progression de la campagne narrative se trouve dans `services/game-engine/src/Leds.GameEngine.Application/Progression`. L’interface de dépense et la présentation des gains sont en attente de validation artistique. Les points gagnés restent en réserve. Le mode d’entraînement, les prévisualisations, le rêve de Mina et les traversées historiques du Palais ne versent rien dans cette réserve.
+Le moteur de progression de la campagne narrative se trouve dans `services/game-engine/src/Leds.GameEngine.Application/Progression`. Les points gagnés restent en réserve jusqu’à la validation du joueur dans le carnet. Le mode d’entraînement, les prévisualisations, le rêve de Mina et les traversées historiques du Palais ne versent rien dans cette réserve.
+
+### Présentation des gains
+
+À la victoire dans la Clairière, la Folie ou la Grotte, un lavis indigo découvre les portraits et le fil doré de chaque participant éligible. Le réglage de réduction des mouvements affiche directement le résultat. Le moteur calcule un aperçu sans inscrire de reçu. **Tab** ou le bouton de détail affiche la base commune, le bonus individuel, le total et le nombre de points disponibles. **Entrée** ou **Continuer** termine le combat et laisse la transaction de victoire enregistrer les gains une seule fois.
+
+Une découverte affiche son nom et la part de la jauge ou le montant fixe accordé. La notification attend le retour des commandes d’exploration et se place sous la mini-carte à No’Ooluth. Tant qu’un nouveau point est annoncé, le raccourci configuré du carnet et le bouton Carnet ouvrent la fiche du premier bénéficiaire ayant franchi un palier. Une étoile signale les autres personnages disposant de points. La notification est temporaire et ne fait pas partie de la sauvegarde.
+
+La page Statistiques résume le niveau de combat et la jauge. Dans Talents, le joueur consulte le talent inné, les points et les choix accessibles. Il peut préparer plusieurs choix ou redistribuer ses points. **Valider** applique la sélection au personnage et déclenche la sauvegarde de la scène. **Retour**, **Échap**, le changement de fiche ou la fermeture du carnet abandonnent le brouillon.
 
 ### Seuils et talents
 
@@ -166,4 +174,4 @@ Les objets sous le Voile valent 1 % du coût du palier en cours. Les inscription
 
 Le bloc facultatif `Bag.Experience` du point de reprise conserve les soldes, les talents et les reçus de victoire et de découverte. Le total et les seuils déterminent les points acquis. La sélection détermine les points dépensés. Le chargement contrôle leur cohérence. Les anciennes archives démarrent sans XP rétroactive et gardent leurs découvertes et objets déjà consommés. Une évolution de la courbe affectant les soldes sauvegardés exigera une migration versionnée.
 
-Le scénario `--experience-smoke` couvre les coefficients, les soldes, les investissements et des événements de contribution simulés. Les scénarios `--desktop-flow-smoke`, `--folie-encounter-flow-smoke` et `--grotte-flow-smoke` vérifient les gains dans les combats joués par le moteur. Les scénarios de l’hôtel et du Bassin vérifient les bénéficiaires et la reprise nocturne.
+Le scénario `--experience-smoke` couvre les coefficients, les soldes, les investissements et des événements de contribution simulés. Il exerce aussi la notification et les boutons du carnet sur une partie de test qui place Hizumi à 990 XP. Les parcours de la Folie et de la Grotte demandent le tracé du bilan à trois instants, ouvrent le détail avec Tab, le referment au clic et poursuivent avec Entrée. Les scénarios `--desktop-flow-smoke`, `--folie-encounter-flow-smoke` et `--grotte-flow-smoke` vérifient les gains dans les combats joués par le moteur. Les scénarios de l’hôtel et du Bassin vérifient les bénéficiaires et la reprise nocturne.

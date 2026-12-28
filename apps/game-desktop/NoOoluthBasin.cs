@@ -92,7 +92,7 @@ public partial class NoOoluth
         StopMovement();CancelBasinClick();
         if(climateDiscoveries.Add(d.Id))
         {
-            inventory.RecordBasinObservation(d.Id,Party().Select(e=>e.Key));
+            inventory.RecordBasinObservation(d.Id,Party().Select(e=>e.Key),d.Name);
             NativeProfile.NoOoluth.RememberObservation(d.Id);
             RefreshClimateMap();Checkpoint();
         }
