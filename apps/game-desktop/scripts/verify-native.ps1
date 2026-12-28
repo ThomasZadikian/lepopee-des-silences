@@ -67,7 +67,7 @@ try {
     Assert-GameSmoke 'noooluth-city-arrival-smoke' @('NOOOLUTH_CITY_ARRIVAL_OK','NOOOLUTH_CITY_DREAM_CONTINUOUS_OK') @('--noooluth-preview','--noooluth-city-arrival-smoke')
     Assert-GameSmoke 'noooluth-town-smoke' @('NOOOLUTH_CITY_GATES_OK','NOOOLUTH_TOWN_LIFE_OK','NOOOLUTH_EQUIPMENT_OK','NOOOLUTH_EQUIPMENT_UI_OK','NOOOLUTH_COMMERCE_OK','NOOOLUTH_TOWN_SHOPS_UI_OK','NOOOLUTH_MARKET_RING_OK','NOOOLUTH_TOWN_OK') @('--noooluth-preview','--noooluth-town-smoke')
     Assert-GameSmoke 'noooluth-market-archive-smoke' @('NOOOLUTH_MARKET_ARCHIVE_OK counter-after-wake','NOOOLUTH_MARKET_ARCHIVE_OK upper-landing','NOOOLUTH_MARKET_ARCHIVE_OK counter-before-wake') -Scene 'res://NoOoluthMarketArchiveRegression.tscn'
-    Assert-GameSmoke 'noooluth-lab-smoke' @('PREFERENCES_FOREST_OK','NOOOLUTH_LAB_LAYOUT_OK','NOOOLUTH_TRAILS_OK','NOOOLUTH_TRAIL_ARCHIVE_OK','NOOOLUTH_LAB_ARCHIVE_OK','NOOOLUTH_LAB_OK')
+    Assert-GameSmoke 'noooluth-lab-smoke' @('PREFERENCES_FOREST_OK','NOOOLUTH_LAB_LAYOUT_OK','NOOOLUTH_TRAILS_OK','NOOOLUTH_SHORE_OK','NOOOLUTH_TRAIL_ARCHIVE_OK','NOOOLUTH_LAB_ARCHIVE_OK','NOOOLUTH_LAB_OK')
     Assert-GameSmoke 'mina-dream-smoke' @('MINA_DREAM_COMBAT_OK','MINA_DREAM_FLOW_OK') @('--noooluth-preview','--mina-dream-smoke')
     Assert-GameSmoke 'noooluth-resume-smoke' @('NOOOLUTH_LEGACY_ARCHIVE_OK','NOOOLUTH_TITLE_RESUME_OK','NOOOLUTH_CANONICAL_CAMPAIGN_OK','NOOOLUTH_HORIZON_OK','NOOOLUTH_OPENING_OK','NOOOLUTH_OPENING_RELOAD_OK','NOOOLUTH_LEGACY_DEEP_RESUME_OK')
     Assert-GameSmoke 'noooluth-cartography-smoke' @('NOOOLUTH_CARTOGRAPHY_OK')

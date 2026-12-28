@@ -1,0 +1,103 @@
+using Godot;
+using Trace = NoOoluthProgress.Trace;
+
+public partial class NoOoluth
+{
+    readonly record struct ShoreSite(Trace Mark,Vector2 At,string Label,string Speaker,string Line,bool Loose=false);
+    static readonly ShoreSite[] ShoreSites=[
+        new(Trace.Scale,BasinAt(1028,88),"Lire le pilier","Satyr","Trois écritures. La dernière est celle d’un enfant. Ils lui ont laissé faire le dernier trait."),
+        new(Trace.Scale,BasinAt(1050,617.5f),"Examiner la règle","Mina","Regarde le revers ! Pour tracer le trait le plus haut, il fallait monter sur la côte.",true),
+        new(Trace.Bark,new(1340,4680),"Relever la ligne blanche","Satyr","L’écorce est blanche jusqu’au grand trait. Chaque petite entaille marque un retrait de l’eau."),
+        new(Trace.Reed,new(2280,3310),"Comparer les entailles","Mina","La ligne file vers l’est. Tu vois la spirale, là où le bois touche la pierre ?"),
+        new(Trace.Spiral,new(2850,3250),"Décalquer la spirale","Satyr","Le burin s’arrête ici. La suite de la courbe, c’est la coquille elle-même.")
+    ];
+    internal static IEnumerable<(Vector2,Vector2)> SurveyedShore(NoOoluthCartography map)
+    {
+        Vector2[] rim=[BasinAt(1400,320),ShoreSites[0].At,new(3200,5690),new(2460,5550),
+            new(1600,5130),ShoreSites[2].At,new(1190,4050),new(1720,3520),ShoreSites[3].At,
+            ShoreSites[4].At,new(3350,3450),new(3710,3800)];
+        for(int i=1;i<rim.Length;i++)
+        {
+            var a=rim[i-1];var b=rim[i];
+            int count=Mathf.CeilToInt(a.DistanceTo(b)/90);
+            for(int j=0;j<count;j++)
+            {
+                var start=a.Lerp(b,(float)j/count);var end=a.Lerp(b,(j+.75f)/count);
+                if(map.SameObservedCell(start,end))yield return (start,end);
+            }
+        }
+    }
+    bool ShoreVisible(ShoreSite site)=>NativeProfile.NoOoluth.CityLabBriefed&&!HotelActive&&!LabActive&&
+        (!site.Loose||currentClimate==NoOoluthWeather.Climate.Drought)&&Foot.DistanceSquaredTo(site.At)<1400*1400;
+    bool InReach(ShoreSite site)=>ShoreVisible(site)&&Height==NoOoluthTerrain.Ground&&
+        Foot.DistanceTo(site.At)<96&&terrain.Segment(pose,site.At,out _,2);
+    IEnumerable<Vector2>? ShoreArtTargets()=>arts.ContextOwner=="mina"&&!NativeProfile.NoOoluth.Shore.HasFlag(Trace.Scale)
+        ?ShoreSites.Where(s=>s.Loose&&ShoreVisible(s)).Select(s=>s.At):null;
+    bool Lift(ShoreSite site)=>site.Loose&&arts.ContextOwner=="mina"&&arts.Contains(Foot,site.At);
+    const string ShoreReward=" Dans la niche, une broche isolante ! Calque ajouté à l’atlas.";
+    const string ShoreCopy="  ·  Relevé copié dans le carnet, sous Pistes.";
+    const string ShoreBlocked="Elle est coincée. Je peux la soulever par Télékinésie. Sinon, les mêmes traits sont gravés sur le pilier de la rive nord.";
+    bool ObserveShore(Vector2? click=null)
+    {
+        if(!NativeProfile.NoOoluth.CityLabBriefed||!CanExplore||pendingClimate!=null||BasinObservation!=null)return false;
+        foreach(var site in ShoreSites)
+        {
+            if(click is {} point&&point.DistanceTo(site.At)>48||!InReach(site))continue;
+            var progress=NativeProfile.NoOoluth;
+            bool known=progress.Shore.HasFlag(site.Mark);
+            bool read=!site.Loose||known||Lift(site)&&inventory.TryApplyContextualArt("mina","move-heavy-object",()=>true);
+            StopMovement();CancelBasinClick();arts.CancelContext();basinNoticeTimer=0;
+            string line=read?site.Line:ShoreBlocked;
+            if(read&&!known)
+            {
+                bool found=progress.CopyShore(site.Mark,inventory);
+                line+=found?ShoreReward:ShoreCopy;
+                Checkpoint();
+            }
+            storyBarrierMessage!.Present(site.Speaker,NativeUi.Paginate(line).First(),"",null,true);
+            storyBarrierMessage.Show();
+            return true;
+        }
+        return false;
+    }
+
+    void DrawShore()
+    {
+        if(!CanExplore||!NativeProfile.NoOoluth.CityLabBriefed)return;
+        foreach(var s in ShoreSites)
+        {
+            if(!ShoreVisible(s))continue;
+            var at=world.Transform*s.At;
+            bool known=NativeProfile.NoOoluth.Shore.HasFlag(s.Mark);
+            var ink=new Color("302723");
+            var ivory=new Color(known?"c5b794":"fce6b2");
+            void Stroke(Vector2 a,Vector2 b,float width)
+            {
+                hud.DrawLine(at+a,at+b,ink,width+2,true);
+                hud.DrawLine(at+a,at+b,ivory,width,true);
+            }
+            if(s.Mark==Trace.Spiral)
+            {
+                Vector2 last=Vector2.Zero;
+                for(int i=1;i<=38;i++)
+                {
+                    var p=Vector2.Right.Rotated(i*.29f)*(.45f*i);
+                    Stroke(last,p,1.8f);last=p;
+                }
+            }
+            else
+            {
+                var axis=s.Loose?new Vector2(.94f,-.34f):new Vector2(.12f,-.99f);
+                Stroke(-axis*11,axis*23,s.Mark==Trace.Scale?6:3);
+                for(int i=0;i<4;i++)
+                {
+                    var p=axis*(i*7-5);
+                    Stroke(p-axis.Orthogonal()*3,p+axis.Orthogonal()*(i==3?15:7),1.6f);
+                }
+            }
+            if(pendingClimate!=null||basinNoticeTimer>0||BasinObservation!=null||!InReach(s))continue;
+            var label=known?"Relire le relevé":Lift(s)?"Soulever la règle · 10 PM":s.Label;
+            NativeUi.DrawBubble(hud,new((hud.Size.X-420)/2,hud.Size.Y-128),420,"E · "+label);
+        }
+    }
+}

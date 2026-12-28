@@ -186,6 +186,10 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
 {
     internal const string AtlasPath="res://assets/noooluth-bassin/faune.webp";
     const int Budget=48;
+    readonly Dictionary<(string,int),Line2D> wakes=[];
+    // The frozen plate has no open water. Only this authored circuit lies under ice.
+    internal static bool UnderIce(NoOoluthEcology.Habitat h,string climate)
+        =>h.Id=="nacrelles-vasque"&&climate=="frost";
     readonly Dictionary<(string,int),NoOoluthFlutter> small=[];
     readonly Dictionary<(string,int),(Sprite2D Sprite,AtlasTexture Cell,Sprite2D Glow)> nodes=[];
     readonly Dictionary<string,Texture2D> sheets=[];
@@ -230,7 +234,8 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
             if(detail==NoOoluthEcology.Detail.Offscreen||!visible.Grow(400).Intersects(new Rect2(s.Origin+h.Center-h.Radius,h.Radius*2)))continue;
             bool near=detail==NoOoluthEcology.Detail.Near;
             bool swim=h.Species.Motion=="aquatic",land=h.Species.Motion=="terrestrial";
-            bool Support(Vector2 local)=>swim?s.ContainsWater(s.Origin+local):!land||terrain.Can(s.Origin+local,h.Height);
+            bool ice=UnderIce(h,s.ClimateKey);
+            bool Support(Vector2 local)=>ice?((local-h.Center)/h.Radius).LengthSquared()<=1:swim?s.ContainsWater(s.Origin+local):!land||terrain.Can(s.Origin+local,h.Height);
             var members=Enumerable.Range(0,h.Count).Select(i=>(i,a:simulation.Sample(h,i,viewer-s.Origin,near,reduced,Support)))
                 .OrderBy(p=>viewer.DistanceSquaredTo(s.Origin+p.a.Position));
             foreach(var (i,a) in members)
@@ -310,9 +315,23 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
                     tint=swim?new Color(.80f,1,1):new Color(1,.91f,.74f);
                 var cover=land&&at.Y>=viewer.Y-6&&at.Y-viewer.Y<a.Width+100&&Mathf.Abs(viewer.X-at.X)<a.Width+64;
                 node.Sprite.Material=cover?foreground:null;
-                tint.A=a.Alpha*(swim?.84f:1);
+                if(ice)tint=tint.Lerp(new Color("91c6db"),.5f);
+                tint.A=a.Alpha*(ice?.34f:swim?.84f:1);
                 node.Sprite.Modulate=tint;
                 node.Sprite.Visible=true;
+                if(h.Id=="leviathins-basin"&&!reduced)
+                {
+                    if(!wakes.TryGetValue(key,out var wake))
+                    {
+                        wakes[key]=wake=new Line2D{Width=2,Antialiased=true,ZIndex=-3499,
+                            Points=[new(-.78f,-.21f),new(-.38f,-.14f),new(0,0),new(-.38f,.14f),new(-.78f,.21f)]};
+                        parent.AddChild(wake);
+                    }
+                    wake.Position=at;wake.Rotation=a.Direction.Angle();
+                    wake.Scale=Vector2.One*a.Width;wake.Width=2.2f/a.Width;
+                    wake.DefaultColor=new Color(.83f,.96f,.91f,a.Alpha*(.29f+.07f*Mathf.Sin(t*2+i)));
+                    wake.Visible=wake.Points.All(p=>s.ContainsWater(wake.Transform*p));
+                }
                 var luminous=h.Species.Render is "moth" or "newt"||h.Species.Id=="meduses-aeriennes";
                 node.Glow.Position=luminous?node.Sprite.Position-(swim?a.Direction*a.Width*.17f:Vector2.Zero):at;
                 float shadowWidth=h.Species.Id=="oreanes" ? (a.Frame is 2 or 6 ? .28f : a.Frame is 1 or 3 or 5 or 7 ? .48f : .62f) : land ? .62f : .78f;
@@ -326,6 +345,7 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
         }
         foreach(var key in nodes.Keys.Where(k=>!keep.Contains(k)).ToArray())
         {
+            if(wakes.Remove(key,out var wake))wake.QueueFree();
             var entry=nodes[key];parent.RemoveChild(entry.Sprite);entry.Sprite.QueueFree();parent.RemoveChild(entry.Glow);entry.Glow.QueueFree();nodes.Remove(key);small.Remove(key);
         }
         foreach(var path in sheets.Keys.Where(k=>!usedTextures.Contains(k)).ToArray())sheets.Remove(path);

@@ -5,6 +5,7 @@ internal sealed partial class ExplorerNotebook
     Func<IReadOnlyList<Trail>?>? readTrails;
     Action<string?>? chooseTrail;
     string? selectedTrail;
+    bool readingShore;
     internal void BindTrails(Func<IReadOnlyList<Trail>?> read,Action<string?> choose)
     {
         readTrails=read;chooseTrail=choose;
@@ -37,6 +38,42 @@ internal sealed partial class ExplorerNotebook
             button.Name=name;button.Pressed+=press;journal.AddChild(button);
         }
 
+        var progress=NativeProfile.NoOoluth;
+        var marks=progress.Shore;
+        if(marks!=0)
+        {
+            ActionButton("ShoreNotes",readingShore?"Retour aux pistes":"Le rivage absent",115,751,520,()=>
+            {
+                readingShore=!readingShore;Render();journal.GetNode<Button>("ShoreNotes").GrabFocus();
+            });
+            if(readingShore)
+            {
+                Text("MARAIS DE VERRE    /    RELEVÉS",114,200,550,30,18,ochre);
+                Text("Le rivage absent",110,231,565,66,47,Ink,true);
+                Rule(114,305,ochre);
+                bool scale=marks.HasFlag(NoOoluthProgress.Trace.Scale);
+                bool bark=(marks&(NoOoluthProgress.Trace.Bark|NoOoluthProgress.Trace.Reed))!=0;
+                bool spiral=marks.HasFlag(NoOoluthProgress.Trace.Spiral);
+                void Note(int y,string title,bool seen,string copy,string hint)
+                {
+                    Text((seen?"◆  ":"◇  ")+title,115,y,520,44,30,Ink,true);
+                    Text(seen?copy:hint,118,y+46,530,80,21,ochre);
+                }
+                Note(328,"Le Bassin suspendu",scale,"Sur l’os, trois écritures. Les derniers traits sont à hauteur d’enfant.","Chercher la ligne de crue sur le pilier de la rive nord.");
+                Note(464,"Les berges",bark,"Les petites stries comptent les retraits de l’eau. La longue donne la hauteur de référence.","Comparer les écorces au nord des Berges ou à l’est du Marécage.");
+                Note(600,"Le Lit des ammonites",spiral,"La dernière boucle de la spirale gravée se fond dans une coquille fossile.","Suivre la rive vers l’est du Marécage. Examiner les pierres à l’entrée du Lit.");
+                Text(progress.ShoreKnown?"À hauteur d’eau":"Une ligne blanche",837,252,558,72,43,Gold,true);
+                Text(progress.ShoreKnown?
+                    "En superposant nos empreintes, les grands traits se rejoignent. Les gardiens des eaux ont pris les os pour bornes. Une famille a continué les relevés, génération après génération, toujours plus bas.":
+                    "Pourquoi les repères de crue continuent-ils au-dessus du vide ? Gardons les empreintes à la même échelle pour comparer leurs hauteurs.",840,350,536,245,24,ivory);
+                if(progress.ShoreKnown)
+                {
+                    Text("Une mer, ici ? Le tracé seul ne suffit pas à le prouver.",840,603,530,90,23,ivory);
+                    Text("Broche isolante obtenue  ·  Calque dans l’atlas",840,721,540,70,21,Gold);
+                }
+                return;
+            }
+        }
         Text("NO’OOLUTH    /    JOURNAL DE TERRAIN",114,200,550,30,18,ochre);
         Text("Sur les traces d’Hizumi",110,231,565,66,47,Ink,true);
         Rule(114,305,ochre);
@@ -57,7 +94,7 @@ internal sealed partial class ExplorerNotebook
             }
             Text((kind==TrailKind.Observation?options.FirstOrDefault():choice)?.Title??empty[index],118,y+60,530,61,21,ochre);
         }
-        Text("Tab · Parcourir les choix     Entrée · Valider",116,765,555,32,18,ochre);
+        if(marks==0)Text("Tab · Parcourir les choix     Entrée · Valider",116,765,555,32,18,ochre);
         if(active==null)
         {
             Text("Le conseil de Moteno",837,252,558,72,43,Gold,true);

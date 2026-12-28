@@ -99,6 +99,22 @@ internal sealed class NoOoluthProgress
     internal bool HotelNightAccepted=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=1);
     internal bool HotelDreamPending=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=2&&!e.Resolved);
     internal bool MinaDreamDuelFinished=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=3);
+    [Flags] internal enum Trace { Scale=1, Bark=2, Spiral=4, Reed=8 }
+    const string ShoreEvent="old-shore";
+    internal Trace Shore=>(Trace)(events.FirstOrDefault(e=>e.Id==ShoreEvent)?.Step??0);
+    static bool Aligned(Trace marks)=>(marks&(Trace.Scale|Trace.Spiral))==(Trace.Scale|Trace.Spiral)
+        &&(marks&(Trace.Bark|Trace.Reed))!=0;
+    internal bool ShoreKnown=>Aligned(Shore);
+    internal bool CopyShore(Trace mark,NativePrologueInventory bag)
+    {
+        if(!CityLabBriefed||!Enum.IsDefined(mark)||Shore.HasFlag(mark))return false;
+        var next=Shore|mark;
+        bool reward=!ShoreKnown&&Aligned(next);
+        if(reward)bag.GrantForestReward("alt-isolante");
+        events.RemoveAll(e=>e.Id==ShoreEvent);
+        events.Add(new(ShoreEvent,EventScope.Regional,(int)next,Aligned(next)));
+        return reward;
+    }
     internal bool CityLabBriefed=>events.Any(e=>e.Id=="city-lab-briefing"&&e.Scope==EventScope.Local&&e.Resolved);
     // Future laboratory scene is the single authority for releasing guards.
     internal void RememberCityLabBriefing(){if(!MinaDreamWakeFinished)throw new InvalidOperationException("Laboratoire avant le réveil.");if(!CityLabBriefed)events.Add(new("city-lab-briefing",EventScope.Local,1,true));}
@@ -142,6 +158,8 @@ internal sealed class NoOoluthProgress
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
+        if(events.Any(e=>e is {Id:ShoreEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >15||
+           e.Resolved!=Aligned((Trace)e.Step)||!events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(snapshot.LatestObservation is {} last&&!facts.Contains(last))return false;
         if(snapshot.Pin is {} pin&&(!ValidEventId(pin.Id)||!Climates.Contains(pin.Climate)||
            !events.Any(e=>e is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true})))return false;

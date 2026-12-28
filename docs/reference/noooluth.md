@@ -175,3 +175,17 @@ Les objets sous le Voile valent 1 % du coût du palier en cours. Les inscription
 Le bloc facultatif `Bag.Experience` du point de reprise conserve les soldes, les talents et les reçus de victoire et de découverte. Le total et les seuils déterminent les points acquis. La sélection détermine les points dépensés. Le chargement contrôle leur cohérence. Les anciennes archives démarrent sans XP rétroactive et gardent leurs découvertes et objets déjà consommés. Une évolution de la courbe affectant les soldes sauvegardés exigera une migration versionnée.
 
 Le scénario `--experience-smoke` couvre les coefficients, les soldes, les investissements et des événements de contribution simulés. Il exerce aussi la notification et les boutons du carnet sur une partie de test qui place Hizumi à 990 XP. Les parcours de la Folie et de la Grotte demandent le tracé du bilan à trois instants, ouvrent le détail avec Tab, le referment au clic et poursuivent avec Entrée. Les scénarios `--desktop-flow-smoke`, `--folie-encounter-flow-smoke` et `--grotte-flow-smoke` vérifient les gains dans les combats joués par le moteur. Les scénarios de l’hôtel et du Bassin vérifient les bénéficiaires et la reprise nocturne.
+
+## Lot 7.1 · Le rivage absent
+
+Après le briefing de Moteno, la piste facultative commence au premier relevé. Elle laisse intactes la piste d’Hizumi et son épingle. Les trois empreintes se superposent automatiquement, quel que soit leur ordre.
+
+- Au Bassin suspendu, suivre la ligne de mousse jusqu’au pilier nord. En sécheresse, depuis la cage fossile, rejoindre la côte suivante vers l’est. La Télékinésie de Mina soulève la règle pour son coût normal de 10 PM. Le pilier fournit gratuitement le même relevé sous les six climats.
+- Comparer les écorces au nord des Berges ou à l’est du Marécage. Une seule des deux marques suffit. La seconde reste consultable.
+- À l’entrée ouest du Lit des ammonites, relever le raccord entre la gravure et la coquille. Les traits racontent les gestes des gardiens des eaux. L’existence d’une mer reste une hypothèse.
+
+Utiliser E ou cliquer à portée. Le chapitre Pistes du carnet conserve les empreintes. Le dernier relevé donne une Broche isolante du catalogue et débloque le bouton du rivage dans le grand atlas (E ou clic). Les pointillés se limitent aux cellules déjà observées. La mini-carte, les passages et les gains d’expérience des observations climatiques restent inchangés.
+
+La sauvegarde utilise l’événement régional `old-shore`. Son champ `Step` conserve les bits 1 (échelle), 2 (Berges), 4 (spirale) et 8 (Marécage). Le passage à l’état résolu accorde l’objet une seule fois. La visibilité choisie pour le calque reste locale à la scène. La connaissance du tracé persiste. Les Nacrelles apparaissent sous la glace de la vasque sans ouvrir de chemin. Le sillage des Léviathins respecte la réduction des animations.
+
+Le scénario `noooluth-lab-smoke` utilise des positions de test après la sortie réelle du laboratoire. Il vérifie les lectures dans les deux sens, le coût de l’Art, le retour au carnet, le calque, la restauration des données et la récompense unique. `noooluth-basin-smoke` contrôle les appuis saisonniers et parcourt les côtes fossiles avec le moteur de déplacement. `noooluth-ecology-smoke` contrôle le circuit sous la glace par rapport à la vasque en eau. En recette graphique, vérifier le contraste des gravures, les sillages, le texte du carnet et le calque aux limites du brouillard.

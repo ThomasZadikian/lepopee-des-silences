@@ -2,6 +2,16 @@ using Godot;
 
 internal sealed partial class ExplorerNotebook
 {
+    internal void VerifyShorePage()
+    {
+        Open();((Button)chapters.GetChild(TrailsPage)).EmitSignal(Button.SignalName.Pressed);
+        foreach(bool expected in new[]{true,false})
+        {
+            journal.GetNode<Button>("ShoreNotes").EmitSignal(Button.SignalName.Pressed);
+            if(readingShore!=expected)throw new Exception("Navigation du rivage.");
+        }
+        motion?.Kill();FinishClose();
+    }
     internal void VerifyTrailPage(bool unlocked)
     {
         Open();
@@ -65,6 +75,51 @@ public partial class NoOoluth
             saved.LatestObservation==discovery.Id&&saved.Pin?.Id==crossing.RouteId,"Piste perdue en sauvegarde.");
         ChooseTrail(null);
         CheckClimate(cartography.PinnedMarker==null&&cartography.EventAccess(crossing.RouteId)==null,"Épingle résiduelle.");
+        VerifyShore();
         GD.Print("NOOOLUTH_TRAILS_OK observation, abri, traversée, brouillard et changement de saison");
+    }
+
+    void VerifyShore()
+    {
+        var progress=NativeProfile.NoOoluth;
+        var before=progress.Export();var bag=inventory.Export();var start=pose;
+        int mana=inventory.ManaFor("mina"),items=inventory.ForestGearItems.Count;
+        foreach(var line in ShoreSites.SelectMany(s=>new[]{s.Line+ShoreCopy,s.Line+ShoreReward}).Append(ShoreBlocked))
+            CheckClimate(NativeUi.Paginate(line).Count()==1,"Dialogue du rivage tronqué : "+line);
+        void Read(int i)
+        {
+            pose=GroundAt(ShoreSites[i].At);
+            if(i==4)_UnhandledInput(new InputEventMouseButton{ButtonIndex=MouseButton.Left,Pressed=true,Position=world.GetGlobalTransformWithCanvas()*Foot});
+            else _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
+            CheckClimate(terrain.Can(Foot)&&StoryBarrierMessageVisible,"Lecture du rivage "+i);
+            storyBarrierMessage!.Hide();
+        }
+        Read(1);
+        CheckClimate(progress.Shore==0&&arts.SelectOwner("mina"),"Règle coincée ou Mina absente");
+        Read(1);Read(1);
+        CheckClimate(inventory.ManaFor("mina")==mana-10&&progress.Shore==NoOoluthProgress.Trace.Scale,"Coût de la règle");
+        var copy=NoOoluthProgress.Restore(progress.Export());
+        CheckClimate(copy.Shore==progress.Shore,"Copie de la règle perdue");
+        pose=start;
+        CheckClimate(ApplyClimate(NoOoluthWeather.Climate.Calm)&&progress.Shore==copy.Shore,"Relevé perdu à la remontée des eaux");
+        Read(3);Read(4);Read(2);
+        CheckClimate(progress.ShoreKnown&&inventory.ForestGearItems.Count==items+1&&inventory.ForestGearItems.Last().DefinitionKey=="alt-isolante","Niche du rivage");
+        var restored=NoOoluthProgress.Restore(progress.Export());
+        var pack=NativePrologueInventory.Restore(inventory.Export());
+        CheckClimate(restored.ShoreKnown&&!restored.CopyShore(NoOoluthProgress.Trace.Scale,pack)&&pack.ForestGearItems.Count==items+1,"Doublon après reprise");
+        notebook.VerifyShorePage();
+        cartography.UpdateLocation(ShoreSites[0].At,"marsh");
+        int cells=cartography.ExploredCells.Length;
+        cartography.HideForCinematic(false);cartography.OpenMap();
+        cartography._Input(new InputEventKey{Keycode=Key.E,Pressed=true});
+        CheckClimate(cartography.ShoreLayer&&SurveyedShore(cartography).Any()&&cartography.ExploredCells.Length==cells,"Calque du rivage");
+        cartography.CloseMap();
+        NativeProfile.NoOoluth=NoOoluthProgress.Restore(before);
+        Read(4);Read(2);Read(0);
+        CheckClimate(NativeProfile.NoOoluth.ShoreKnown&&inventory.ManaFor("mina")==mana-10,"Lecture gratuite en sens inverse");
+        NativeProfile.NoOoluth=NoOoluthProgress.Restore(before);
+        inventory=NativeProfile.Inventory=NativePrologueInventory.Restore(bag);pose=start;
+        CheckClimate(ApplyClimate(NoOoluthWeather.Climate.Drought),"Retour à la saison du test");
+        GD.Print("NOOOLUTH_SHORE_OK");
     }
 }

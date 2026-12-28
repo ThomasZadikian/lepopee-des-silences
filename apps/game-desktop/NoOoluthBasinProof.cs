@@ -163,6 +163,8 @@ public partial class NoOoluth
             foreach(var next in Enum.GetValues<NoOoluthWeather.Climate>())
             {
                 CheckClimate(ApplyClimate(next),"Bassin : climat indisponible sur la rive "+next);
+                foreach(var site in ShoreSites.Where(s=>!s.Loose||next==NoOoluthWeather.Climate.Drought))
+                    CheckClimate(terrain.Can(site.At),$"Relevé inaccessible {site.Label} {next}");
                 TestWalk(north);TestWalk(west);
                 var anchor=terrain.PlayableSectors.Single(s=>s.Id==BasinId).Discoveries.First();
                 TestWalk(anchor.At);CheckClimate(ObserveBasin(),"Observation indisponible "+anchor.Id);

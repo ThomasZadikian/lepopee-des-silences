@@ -96,7 +96,13 @@ public partial class NoOoluth
             NativeProfile.NoOoluth.RememberObservation(d.Id);
             RefreshClimateMap();Checkpoint();
         }
-        basinNotice=d.Name+" · "+d.Note;basinNoticeTimer=5;
+        basinNotice=d.Name+" · "+d.Note;
+        if(d.Id=="basin-dry-observation"&&NativeProfile.NoOoluth.CityLabBriefed)
+            basinNotice+=" Sous la deuxième côte, à l’est, dépasse une règle en os.";
+        if(d.Id=="basin-frost-observation")basinNotice+=" Les Nacrelles passent sous la glace. Leur présence ne dit rien de son épaisseur.";
+        if(d.Id=="basin-calm-observation"&&NativeProfile.NoOoluth.CityLabBriefed)
+            basinNotice+=" La ligne rejoint le pilier au nord, bien au-dessus du sentier.";
+        basinNoticeTimer=5;
         GD.Print("NOOOLUTH_BASIN_OBSERVATION_OK "+d.Id);return true;
     }
     void DrawBasinHint()

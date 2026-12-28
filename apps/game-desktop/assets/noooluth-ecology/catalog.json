@@ -2748,6 +2748,7 @@
       "bodyWidth": 56,
       "climates": [
         "calm",
+        "frost",
         "transition"
       ],
       "waypoints": [

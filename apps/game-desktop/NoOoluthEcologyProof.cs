@@ -15,6 +15,7 @@ internal static class NoOoluthEcologyProof
             foreach(var frame in atlas.Clips.Values.SelectMany(c=>c.Frames))
                 Require(new Rect2(Vector2.Zero,texture!.GetSize()).Encloses(frame.Rect)&&new Rect2(Vector2.Zero,frame.Rect.Size).HasPoint(frame.Pivot),"Cadre d'atlas hors limites : "+atlas.Id);
         }
+        var unfrozen=registry.Load("calm").PlayableById["basin"];
         foreach(var key in NoOoluthRegionalClimate.States)
         {
             var climate=NoOoluthWeather.FromKey(key);var t=registry.Load(key);
@@ -23,6 +24,12 @@ internal static class NoOoluthEcologyProof
                 var s=t.PlayableSectors.Single(s=>s.Id==h.Sector);
                 Require(s.RegionId!="city"&&h.Species.Biomes.Contains(s.RegionId),"Habitat incompatible : "+h.Id);
                 if(h.Species.Id is "oreanes" or "veloceres")VerifyHerd(catalog,h,t,climate,s.Origin);
+                if(NoOoluthEcologyView.UnderIce(h,key))
+                {
+                    Require(h.Waypoints.Length>0&&h.Waypoints.All(p=>unfrozen.ContainsWater(unfrozen.Origin+p)&&
+                        ((p-h.Center)/h.Radius).LengthSquared()<=1),"Circuit sous la glace hors de la vasque");
+                    continue;
+                }
                 foreach(var local in h.Waypoints)
                     Require(h.Species.Motion=="aerial"||h.Species.Motion=="aquatic"&&s.ContainsWater(s.Origin+local)||
                         h.Species.Motion=="terrestrial"&&t.Can(s.Origin+local,h.Height),$"Faune hors appui {h.Id}/{key} {local}");

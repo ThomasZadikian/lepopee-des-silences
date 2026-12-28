@@ -40,7 +40,16 @@ internal sealed partial class NoOoluthCartography : Node
     CanvasLayer? layer;
     Control? surfaceRoot,full;
     MapSurface? mini,atlas;
-    Button? miniButton,close;
+    Button? miniButton,close,shoreButton;
+    bool showShore;
+    internal bool ShoreLayer=>showShore&&!TutorialActive&&NativeProfile.NoOoluth.ShoreKnown;
+    void ToggleShore()
+    {
+        if(!IsOpen||TutorialActive||!NativeProfile.NoOoluth.ShoreKnown)return;
+        showShore=!showShore;
+        shoreButton!.Text=showShore?"E · Masquer le rivage":"E · Rivage ancien";
+        atlas!.Refresh();
+    }
     bool configured,cinematic,hasLocation,interactionLocked;
     int maskRevision;
     NativeConversationOverlay? tutorial;
@@ -184,6 +193,11 @@ internal sealed partial class NoOoluthCartography : Node
         =>Math.Clamp((int)(uv.Y*Rows),0,Rows-1)*Columns+
           Math.Clamp((int)(uv.X*Columns),0,Columns-1);
     bool VisibleUv(Vector2 uv)=>uv.X>=0&&uv.Y>=0&&uv.X<=1&&uv.Y<=1&&revealed[Cell(uv)];
+    internal bool SameObservedCell(Vector2 a,Vector2 b)
+    {
+        var u=Project(a);var v=Project(b);
+        return VisibleUv(u)&&VisibleUv(v)&&Cell(u)==Cell(v);
+    }
     internal bool IsObserved(Vector2 world)=>Finite(world)&&VisibleUv(Project(world));
     internal bool EventVisible(EventMarker marker)
         =>marker.Known&&(marker.RegionId is null||discovered.Contains(marker.RegionId))&&IsObserved(marker.World);
@@ -248,6 +262,9 @@ internal sealed partial class NoOoluthCartography : Node
         full.AddChild(heading);
         var subtitle=Label("Carnet des explorateurs",new(474,62),new(724,24),17,Muted,ThemeDB.FallbackFont);
         full.AddChild(subtitle);
+        shoreButton=new Button{Name="RivageAncien",Text="E · Rivage ancien",Position=new(42,22),Size=new(295,46)};
+        NativeUi.StyleButton(shoreButton);shoreButton.AddThemeFontSizeOverride("font_size",21);
+        shoreButton.Pressed+=ToggleShore;full.AddChild(shoreButton);
         close=new Button{Name="FermerCarte",Text="Fermer  ×",Position=new(1465,22),
             Size=new(175,46),CustomMinimumSize=new(175,46),FocusMode=Control.FocusModeEnum.All};
         NativeUi.StyleButton(close);close.AddThemeFontSizeOverride("font_size",21);
@@ -273,6 +290,7 @@ internal sealed partial class NoOoluthCartography : Node
     internal void OpenMap()
     {
         if(!configured||cinematic||interactionLocked||IsOpen)return;
+        shoreButton!.Visible=NativeProfile.NoOoluth.ShoreKnown;
         SelectMarker(null);full!.Show();mini!.Hide();miniButton!.Hide();
         close!.GrabFocus();atlas!.Refresh();
     }
@@ -281,7 +299,7 @@ internal sealed partial class NoOoluthCartography : Node
         if(TutorialActive)return;
         HideForCinematic(false);OpenMap();
         if(!IsOpen)throw new InvalidOperationException("Carte indisponible pour le tutoriel.");
-        tutorialDone=done;tutorialPage=0;tutorialPages=TutorialText.SelectMany(NativeUi.Paginate).ToArray();close!.Hide();
+        shoreButton!.Hide();tutorialDone=done;tutorialPage=0;tutorialPages=TutorialText.SelectMany(NativeUi.Paginate).ToArray();close!.Hide();
         if(tutorial==null)
         {
             tutorial=new NativeConversationOverlay(Canvas);
@@ -323,6 +341,7 @@ internal sealed partial class NoOoluthCartography : Node
             if(GameControls.Advance(k))AdvanceTutorial();
             GetViewport().SetInputAsHandled();return;
         }
+        if(IsOpen&&GameControls.Interact(k)&&shoreButton!.Visible){ToggleShore();GetViewport().SetInputAsHandled();return;}
         if(IsOpen&&k.IsActionPressed(GameControls.Cycle))
         {
             var ids=atlas!.VisibleEvents().Select(m=>m.Id).ToArray();
@@ -505,6 +524,17 @@ internal sealed partial class NoOoluthCartography : Node
         void PaintSymbols(CanvasItem c)
         {
             PaintRoutes(c);
+            if(!compact&&owner.ShoreLayer)
+            {
+                // Short dashes stay within surveyed cells, even across a gap in the fog.
+                foreach(var (a,b) in NoOoluth.SurveyedShore(owner))
+                {
+                    var p=ToScreen(owner.Project(a));var q=ToScreen(owner.Project(b));
+                    if(!InViewport(p,3)||!InViewport(q,3))continue;
+                    c.DrawLine(p,q,new Color("442e25"),4,true);
+                    c.DrawLine(p,q,new Color("f6d697"),2,true);
+                }
+            }
             if(!compact)
             {
                 var used=new HashSet<string>(StringComparer.Ordinal);
