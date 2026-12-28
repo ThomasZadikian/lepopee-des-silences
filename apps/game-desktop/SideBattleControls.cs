@@ -46,6 +46,7 @@ public partial class SideBattle
     {
         if(key=="meter"&&!developerMode)return;
         if(key=="arts"&&!(Active is { } actor&&CharacterArts.CanAccess(actor.Combatant.SourceDefinitionKey,view.ArtsIntroduced)))return;
+        if (key == "move") OpenRanks();
         selection = null; hint = ""; panel = key; page = 0; Controls();
     }
     private Button Btn(string label, Action action, float x, float y, float width, string? reason = null,bool command=false)
@@ -86,7 +87,7 @@ public partial class SideBattle
     private void Controls()
     {
         foreach (var b in buttons) { b.Hide(); b.QueueFree(); }
-        buttons.Clear();shortcuts.Clear();dock=default;
+        buttons.Clear();rankConfirm=null;shortcuts.Clear();dock=default;
         if(DreamControls()||DossierControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
         if (phase=="turn") return;
         if (phase=="opening") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
@@ -150,11 +151,12 @@ public partial class SideBattle
                 foreach (var r in spell.RegisterChoices!) Add(r, () => Cast(spell, r));
                 break;
             case "move":
+                RankControls();
+                return;
             case "mobile":
-                heading = panel == "move" ? "Déplacement   ·   une action" : "Garde mobile";
-                foreach (var r in panel == "move" ? a.LegalMoveRanks ?? [] : view.CounterGuard!.MobileRanks!)
-                    Add(Rank(r), () => Submit(new(panel == "move" ? "move" : "counter", id, Rank: r)),
-                        panel=="move"&&TutorialAction=="move"&&r!="back"?"Choisis le rang arrière pour cet exercice.":null);
+                heading = "Garde mobile";
+                foreach (var r in view.CounterGuard!.MobileRanks!)
+                    Add(Rank(r), () => Submit(new("counter", id, Rank: r)));
                 break;
             case "items":
                 if (spatial != null) { heading = "Objets indisponibles ici"; break; }
@@ -287,6 +289,7 @@ public partial class SideBattle
     {
         if(DreamInput(e)||ScriptedInput(e)||panel=="reward"||EnemyAtlasInput(e)||TutorialInput(e))return;
         if (busy || phase is "action" or "enemy-choice") return;
+        if (RankInput(e)) { GetViewport().SetInputAsHandled(); return; }
         if(e is InputEventMouseMotion)keyboardTarget=Guid.Empty;
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {

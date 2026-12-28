@@ -310,6 +310,29 @@ public partial class SideBattle
             }
             GD.Print("LAVIS_HALL_OK");
             VerifyEnemyGauges();
+            Press("Se déplacer");
+            var origin = Active!.Rank;
+            void RankKey(Key key) => _UnhandledInput(new InputEventKey { Pressed = true, Keycode = key });
+            if (rankCursor != origin || rankFeet.Count != 3 || !rankFeet[origin].IsEqualApprox(frames[Active.Combatant.Id].Foot))
+                throw new Exception("Le sélecteur doit partir du rang actuel.");
+            RankKey(Key.Left);
+            if (rankCursor != "middle") throw new Exception("Milieu inaccessible.");
+            RankKey(Key.Left);
+            if (rankCursor != "back" || Active.Rank != origin) throw new Exception("Déplacement avant confirmation.");
+            RankKey(Key.Right);
+            if (rankCursor != "middle") throw new Exception("Retour au milieu impossible.");
+            RankKey(Key.Escape);
+            if (panel != "" || Active.Rank != origin) throw new Exception("Annulation incorrecte.");
+            Press("Se déplacer");
+            var movingHero = Active.Combatant.Id;
+            if (rankCursor != origin || rankConfirm?.Disabled != true) throw new Exception("Le sélecteur conserve la destination annulée.");
+            ClickCombatPoint(RankTab(1).GetCenter());
+            if (rankCursor != "middle" || rankConfirm?.Disabled != false) throw new Exception("Sélection souris du milieu impossible.");
+            RankKey(Key.Enter);
+            Drain();
+            if (view.Allies.Single(u => u.Combatant.Id == movingHero).Rank != "middle" || panel == "move")
+                throw new Exception("La destination confirmée ne correspond pas au déplacement.");
+            GD.Print("RANK_SELECTOR_OK");
             Reset(BattleCharsetReference.Key);Drain();
             if(view.Allies.Count!=4||view.Enemies.Count!=3||seats.Any(s=>!BattleCharsets.Heights.ContainsKey(s.Figure)))
                 throw new Exception("Le plateau de comparaison doit charger les sept charsets historiques.");
@@ -525,7 +548,10 @@ public partial class SideBattle
         if(TutorialAction!="move"||panel!=""||view.RoundNumber!=4||TutorialFocusButton()?.Text!="Se déplacer")
             throw new Exception("Après l’analyse, le quatrième tour doit présenter le changement de rang.");
         Press("Se déplacer");
-        if(TutorialFocusButton()?.Text!="Arrière"||buttons.Any(b=>b.Text=="Milieu"&&!b.Disabled))
+        if(TutorialFocusButton()?.Text!="Arrière")throw new Exception("Rang arrière non indiqué.");
+        RankInput(new InputEventKey {Pressed=true,Keycode=Key.Left});
+        if(rankCursor!="back")throw new Exception("Le tutoriel doit sauter le rang interdit.");
+        if(TutorialFocusButton()!=rankConfirm||buttons.Any(b=>b.Text=="Milieu"&&!b.Disabled))
             throw new Exception("Seul le rang arrière doit être proposé pendant cet exercice.");
         try { session.Send(new("move",heroId,Rank:"middle")).GetAwaiter().GetResult(); throw new Exception("Le rang imposé est contournable."); }
         catch(ConflictException) { }

@@ -559,6 +559,7 @@ public partial class SideBattle
                 LabelAt(TutorialTitle(),430,659,19,gold,810);
                 LabelAt(TutorialInstruction(),430,688,18,ink,810);
             }
+            DrawRanks();
             Veilles.Panel(this,dock,new Color("141224f2"),new Color("d2a864be"));
             if(panel is "arts" or "skills" or "items" && TutorialAction==null)
             {

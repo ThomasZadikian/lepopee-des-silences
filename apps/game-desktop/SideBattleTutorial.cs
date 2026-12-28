@@ -82,7 +82,7 @@ public partial class SideBattle
             ""=>TutorialAction switch{TacticalBasicAttack.Key=>"Attaque",PorteurInnate.Key=>"Talents","item"=>"Objets","move"=>"Se déplacer",_=>null},
             "skills"=>TutorialAction==PorteurInnate.Key?PorteurInnate.Name:null,
             "items"=>TutorialAction=="item"?"Herbe médicinale":null,
-            "move"=>TutorialAction=="move"?"Arrière":null,
+            "move"=>TutorialAction=="move"?(rankCursor=="back"?"Confirmer":"Arrière"):null,
             _=>null
         };
         return prefix==null?null:buttons.FirstOrDefault(b=>!b.Disabled&&b.Text.StartsWith(prefix,StringComparison.Ordinal));
@@ -146,7 +146,7 @@ public partial class SideBattle
                 "skills"=>"Perce-nuit est un talent magique : sa portée permet d’atteindre le loup.",
                 _=>"L’attaque est hors de portée. Les talents magiques peuvent atteindre le loup."
             },
-            "move"=>panel=="move"?"Choisis Arrière. Un changement de rang consomme ton action.":
+            "move"=>panel=="move"?"Choisis Arrière puis confirme. Le déplacement consomme ton action.":
                 "Les rangs déterminent la portée des attaques. Choisis Se déplacer.",
             PorteurInnate.Key=>panel=="target"?"Clique sur le loup pour confirmer la cible.":
                 panel=="skills"?"Choisis Perce-nuit : dégâts magiques et récupération de 50 % des dégâts en PV.":
