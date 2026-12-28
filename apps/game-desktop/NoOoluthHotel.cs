@@ -34,7 +34,15 @@ internal sealed partial class NoOoluthHotel : Node2D
     int row;bool flip,hold;
     internal int Floor {get;private set;}
     internal Vector2 Foot {get;private set;}
-    internal bool NearStair=>Foot.DistanceTo(Floor==0?NoOoluthHotelLayout.GroundStairs:NoOoluthHotelLayout.UpperStairs)<28;
+    internal bool NearStair=>Floor==0 ? Foot.DistanceTo(NoOoluthHotelLayout.GroundStairs)<28 :
+        Foot.Y<=344&&Mathf.Abs(Foot.X-NoOoluthHotelLayout.UpperStairs.X)<57;
+    bool StairInReach=>Floor==0 ? Foot.DistanceTo(NoOoluthHotelLayout.GroundStairs)<50 :
+        Foot.Y<383&&Mathf.Abs(Foot.X-NoOoluthHotelLayout.UpperStairs.X)<60;
+    Resident? NearestResident=>Residents.Where(n=>n.Floor==Floor&&Foot.DistanceTo(n.Foot)<Reach(n))
+        .OrderBy(n=>Foot.DistanceSquaredTo(n.Foot)).FirstOrDefault();
+    internal string? NearbyHint=>NearbyLoot!=null?"Ramasser":NearestResident is {} n?"Parler à "+n.Name:
+        NearExit?"Sortir vers la cité":StairInReach?(Floor==0?"Monter à l’étage":"Descendre à l’accueil"):null;
+    void ChangeFloor()=>Mount(1-Floor,Floor==0?NoOoluthHotelLayout.UpperStairs+new Vector2(0,84):NoOoluthHotelLayout.GroundStairs+new Vector2(0,65));
     internal bool NearExit=>Floor==0&&Foot.DistanceTo(NoOoluthHotelLayout.Exit)<30;
     internal int LayerCount=>layers.Length;
     internal void VerifyDepth()
@@ -134,7 +142,7 @@ internal sealed partial class NoOoluthHotel : Node2D
         RenderHero(moved.LengthSquared()>.001f);SetVeil(showingVeil);
         if(input&&pendingLoot is {} loot&&LootNear(loot)){CollectLoot(loot);return;}
         if(input&&pendingResident is {} target&&Foot.DistanceTo(target.Foot)<Reach(target)){path.Clear();pendingResident=null;dialogue(target.Id);return;}
-        if(input&&!hold&&moved.LengthSquared()>.001f){if(NearExit){leave();return;}if(NearStair)Mount(1-Floor,Floor==0?NoOoluthHotelLayout.UpperStairs+new Vector2(0,42):NoOoluthHotelLayout.GroundStairs+new Vector2(0,42));}
+        if(input&&!hold&&moved.LengthSquared()>.001f){if(NearExit){leave();return;}if(NearStair)ChangeFloor();}
     }
     void RenderHero(bool moving){heroShadow.Position=Foot;heroShadow.ZIndex=(int)Foot.Y+119;ExplorationCharsets.Place(hero,Foot,NoOoluthHotelProps.ActorCell,row,ExplorationCharsets.Frame(stride,moving),flip);hero.ZIndex=(int)Foot.Y+120;hero.Modulate=new Color(.91f,.83f,.73f);foreach(var light in windowLight){float strength=Mathf.Clamp(1-Foot.DistanceTo(light.Position)/135,0,1)*light.Modulate.A;hero.Modulate=hero.Modulate.Lerp(new Color(light.Modulate.R,light.Modulate.G,light.Modulate.B),strength*.8f);}}
     internal void StageConversation(int id,NoOoluthHotelConversations.Line[] lines)
@@ -205,8 +213,15 @@ internal sealed partial class NoOoluthHotel : Node2D
     internal bool InputEvent(InputEvent e)
     {
         if(CurrencyBusy||Sleeping)return true;
-        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.E}){if(NearbyLoot is {} loot&&CollectLoot(loot))return true;var n=Residents.Where(n=>n.Floor==Floor&&Foot.DistanceTo(n.Foot)<Reach(n)).OrderBy(n=>Foot.DistanceSquaredTo(n.Foot)).FirstOrDefault();if(n!=null){path.Clear();pendingResident=null;dialogue(n.Id);return true;}if(NearExit){leave();return true;}if(NearStair){Mount(1-Floor,Floor==0?NoOoluthHotelLayout.UpperStairs+new Vector2(0,42):NoOoluthHotelLayout.GroundStairs+new Vector2(0,42));return true;}}
-        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse){var at=GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;if(LootClick(at))return true;pendingLoot=null;var target=Residents.Where(n=>n.Floor==Floor&&new Rect2(VisualFoot(n)-new Vector2(36,80),new(72,83)).HasPoint(at)).OrderBy(n=>at.DistanceSquaredTo(n.Foot)).FirstOrDefault();
+        if(GameControls.Interact(e))
+        {
+            if(NearbyLoot is {} loot&&CollectLoot(loot))return true;
+            if(NearestResident is {} n){StopPath();dialogue(n.Id);return true;}
+            if(NearExit){leave();return true;}
+            if(StairInReach){ChangeFloor();return true;}
+        }
+        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse){var at=GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;if(Floor==1&&new Rect2(1358,145,174,199).HasPoint(at))at=NoOoluthHotelLayout.UpperStairs;
+            if(LootClick(at))return true;pendingLoot=null;var target=Residents.Where(n=>n.Floor==Floor&&new Rect2(VisualFoot(n)-new Vector2(36,80),new(72,83)).HasPoint(at)).OrderBy(n=>at.DistanceSquaredTo(n.Foot)).FirstOrDefault();
             if(target!=null){if(Foot.DistanceTo(target.Foot)<Reach(target)){path.Clear();pendingResident=null;dialogue(target.Id);return true;}foreach(var cand in Enumerable.Range(0,16).Select(i=>target.Foot+Vector2.Right.Rotated(i*Mathf.Tau/16)*(Reach(target)-12)).Where(grid.Can).OrderBy(p=>Foot.DistanceSquaredTo(p))){var steps=grid.Path(Foot,cand);if(steps.Length==0)continue;path.Clear();foreach(var step in steps)path.Enqueue(step);pendingResident=target;break;}return true;}
             pendingResident=null;var route=grid.Path(Foot,at);if(route.Length>0){path.Clear();foreach(var p in route)path.Enqueue(p);}return true;}return false;
     }

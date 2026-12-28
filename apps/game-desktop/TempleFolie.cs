@@ -237,9 +237,9 @@ public partial class TempleFolie : Node2D
         if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} key)
         {
-            if(key.Keycode==Key.Escape)OpenMenu();
-            if(key.Keycode==Key.F5)OpenManualSave();
-            if(key.Keycode==Key.E&&!arts.BlocksMovement)
+            if(key.IsActionPressed(GameControls.Cancel))OpenMenu();
+            if(key.IsActionPressed(GameControls.Save))OpenManualSave();
+            if(GameControls.Interact(key)&&!arts.BlocksMovement)
             {
                 // Integration hook only; no preview scene automatically changes the traversal.
                 if(FindNear() is {} find){ApproachFind(find);return;}

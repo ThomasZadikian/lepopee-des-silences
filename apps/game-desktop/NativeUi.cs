@@ -90,6 +90,11 @@ internal static class NativeUi
 
     internal static Button ExplorationButton(string text,Rect2 rect,Action? action=null,int font=22)
     {
+        if(rect==NotebookSlot&&text=="Carnet")
+        {
+            text+=" · "+GameControls.Label(GameControls.Book);
+            font=18;
+        }
         var b=new NativeDialogueButton{Text=text,Position=rect.Position,CustomMinimumSize=rect.Size,
             Size=rect.Size,CaptionFontSize=font};
         if(action!=null)b.Pressed+=action;
@@ -97,6 +102,7 @@ internal static class NativeUi
     }
     internal static void VerifyExplorationNavigation(Button notebook,Button arts,Button menu)
     {
+        if(notebook.Text!="Carnet · C")throw new InvalidOperationException("Raccourci du carnet absent.");
         var buttons=new[]{notebook,arts,menu};
         var expected=new[]{NotebookSlot,ArtsSlot,MenuSlot};
         for(int i=0;i<buttons.Length;i++)

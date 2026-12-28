@@ -454,13 +454,13 @@ public partial class TempleScene : Node2D
         {
             if (_panel != Target.None)
             {
-                if (k.Keycode == Key.Escape) ClosePanel();
-                if(k.Keycode is Key.Enter or Key.Space or Key.E)AdvanceConversation(true);
+                if (k.IsActionPressed(GameControls.Cancel)) ClosePanel();
+                if(GameControls.Advance(k))AdvanceConversation(true);
                 return;
             }
             switch (k.Keycode)
             {
-                case Key.E:
+                case var _ when GameControls.Interact(k):
                     if(FindNear() is var find&&find!=Target.None)Approach(find);
                     else if (_player.DistanceTo(_inscription) < 64) Approach(Target.Inscription);
                     else if(_player.DistanceTo(_priestessStand)<72)Approach(Target.Prayer);
@@ -468,8 +468,8 @@ public partial class TempleScene : Node2D
                     else if(_player.DistanceTo(_start)<72)Approach(Target.CampReturn);
                     else if(_player.DistanceTo(_hearthStand)<72)Approach(Target.Hearth);
                     break;
-                case Key.F5: OpenManualSave(); break;
-                case Key.Escape: ShowPanel(Target.Pause); break;
+                case var _ when k.IsActionPressed(GameControls.Save): OpenManualSave(); break;
+                case var _ when k.IsActionPressed(GameControls.Cancel): ShowPanel(Target.Pause); break;
             }
         }
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && _panel == Target.None)

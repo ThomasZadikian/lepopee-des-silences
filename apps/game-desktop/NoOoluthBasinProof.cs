@@ -99,8 +99,8 @@ public partial class NoOoluth
                 var before=Foot;
                 CheckClimate(pendingClimate==NoOoluthWeather.Climate.Storm&&Foot==before&&basinRetreat.Length>0,"Crue conservée après reprise, repli réel");
                 CheckClimate(terrain.PlayableSectors.Single(s=>s.Id=="basin").ClimateKey=="dry"&&terrain.PlayableSectors.Single(s=>s.Id=="crags-2").ClimateKey=="storm","La crue se produit hors du bassin occupé.");
-                _UnhandledInput(new InputEventKey{Keycode=Key.T,PhysicalKeycode=Key.T,Pressed=true});
-                CheckClimate(path.Count>0,"Repli T indisponible via le clavier natif");
+                _UnhandledInput(new InputEventKey{Keycode=Key.E,PhysicalKeycode=Key.E,Pressed=true});
+                CheckClimate(path.Count>0,"Repli E indisponible via le clavier natif");
                 for(int i=0;i<2000&&pendingClimate!=null;i++)Tick(.06f,false,i%12==0);
                 CheckClimate(currentClimate==NoOoluthWeather.Climate.Storm&&pendingClimate==null&&Foot.DistanceTo(before)>30&&terrain.Can(Foot,Height),"La crue doit arriver après la marche");
                 GD.Print("NOOOLUTH_BASIN_EVACUATION_RELOAD_OK");

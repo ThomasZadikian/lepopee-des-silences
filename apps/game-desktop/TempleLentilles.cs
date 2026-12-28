@@ -171,7 +171,7 @@ public partial class TempleLentilles : Node2D
     {
         if(arrivalActive)
         {
-            if(arrivalReady&&e is InputEventKey{Pressed:true,Echo:false} k&&k.Keycode is Key.Enter or Key.Space or Key.E)
+            if(arrivalReady&&e is InputEventKey{Pressed:true,Echo:false} k&&GameControls.Advance(k))
             {if(storyMode)AdvanceLensLine();else FinishArrivalPreview();}
             return;
         }
@@ -179,7 +179,7 @@ public partial class TempleLentilles : Node2D
         if(dialog.Visible)
         {
             if(e is InputEventKey{Pressed:true,Echo:false} k)
-            {if(k.Keycode==Key.Escape)dialog.Hide();else if(k.Keycode is Key.E or Key.Enter or Key.Space)
+            {if(k.IsActionPressed(GameControls.Cancel))dialog.Hide();else if(GameControls.Advance(k))
             {if(!RevealText()&&GetViewport().GuiGetFocusOwner() is Button b)b.EmitSignal(Button.SignalName.Pressed);}}
             return;
         }
@@ -187,9 +187,9 @@ public partial class TempleLentilles : Node2D
         if(TryQuickTargetInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} key)
         {
-            if(key.Keycode==Key.Escape)OpenMenu();
-            if(key.Keycode==Key.F5)OpenManualSave();
-            if(key.Keycode==Key.E&&!TryPuzzleNear()&&connected&&foot.DistanceTo(entrance)<95)Go(entrance);
+            if(key.IsActionPressed(GameControls.Cancel))OpenMenu();
+            if(key.IsActionPressed(GameControls.Save))OpenManualSave();
+            if(GameControls.Interact(key)&&!TryPuzzleNear()&&connected&&foot.DistanceTo(entrance)<95)Go(entrance);
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} m)
             {

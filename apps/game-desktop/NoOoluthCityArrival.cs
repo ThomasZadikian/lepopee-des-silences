@@ -178,7 +178,7 @@ public partial class NoOoluth
     }
     void CityInput(InputEvent e)
     {
-        if(e is InputEventKey{Pressed:true,Echo:false} k&&k.Keycode is Key.E or Key.Enter or Key.Space)AdvanceCitySpeech();
+        if(e is InputEventKey{Pressed:true,Echo:false} k&&GameControls.Advance(k))AdvanceCitySpeech();
         else if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}&&cityDialog?.Visible==true)AdvanceCitySpeech();
         GetViewport().SetInputAsHandled();
     }

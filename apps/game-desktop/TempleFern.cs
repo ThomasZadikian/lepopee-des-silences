@@ -180,12 +180,12 @@ public partial class TempleFern : Node2D
         if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
-            if(k.Keycode==Key.Escape){OpenMenu();return;}
-            if(k.Keycode==Key.F5){OpenManualSave();return;}
-            if(k.Keycode==Key.E&&FindNear() is { } find){ApproachFind(find);return;}
-            if(k.Keycode==Key.E&&NearbyObservation() is { } observation){GoObservation(observation);return;}
-            if(k.Keycode==Key.E&&CorridorAvailable&&foot.DistanceTo(scenery.Exit)<68){if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))EnterCorridor();else Go(scenery.Exit);return;}
-            if(k.Keycode==Key.E&&!scenery.EntranceBlocked&&foot.DistanceTo(scenery.Entrance)<68){if(ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))ReturnToGrotto();else Go(scenery.Entrance);return;}
+            if(k.IsActionPressed(GameControls.Cancel)){OpenMenu();return;}
+            if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
+            if(GameControls.Interact(k)&&FindNear() is { } find){ApproachFind(find);return;}
+            if(GameControls.Interact(k)&&NearbyObservation() is { } observation){GoObservation(observation);return;}
+            if(GameControls.Interact(k)&&CorridorAvailable&&foot.DistanceTo(scenery.Exit)<68){if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))EnterCorridor();else Go(scenery.Exit);return;}
+            if(GameControls.Interact(k)&&!scenery.EntranceBlocked&&foot.DistanceTo(scenery.Entrance)<68){if(ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))ReturnToGrotto();else Go(scenery.Entrance);return;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
         {
@@ -534,8 +534,8 @@ public partial class TempleFern : Node2D
         if(!observationDialog.Visible)return false;
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
-            if(k.Keycode==Key.Escape)CloseObservation(false);
-            else if(k.Keycode is Key.Enter or Key.Space or Key.E)AdvanceObservation();
+            if(k.IsActionPressed(GameControls.Cancel))CloseObservation(false);
+            else if(GameControls.Advance(k))AdvanceObservation();
         }
         return true;
     }

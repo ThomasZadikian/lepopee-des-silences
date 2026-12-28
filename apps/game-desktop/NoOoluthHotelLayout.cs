@@ -5,12 +5,12 @@ using Godot;
 internal static class NoOoluthHotelLayout
 {
     internal static readonly Vector2 Extent=new(1672,941);
-    internal static readonly Vector2 Entry=new(829,709),GroundStairs=new(1442,530),UpperStairs=new(1442,399),Exit=new(829,837);
+    internal static readonly Vector2 Entry=new(829,709),GroundStairs=new(1442,530),UpperStairs=new(1442,330),Exit=new(829,837);
     internal static readonly Vector2 CityDoor=new(8700,8150);
     static Rect2 R(float x,float y,float w,float h)=>new(x,y,w,h);
     static readonly Rect2[] Ground=[R(244,280,1090,442),R(174,340,1350,382),R(748,660,165,221),R(310,282,975,443),R(1280,501,244,208)];
     static readonly Rect2[] GroundSolid=[R(0,320,236,287),R(1340,280,188,230),R(493,768,208,112),R(955,768,216,115),R(1515,523,123,176)];
-    static readonly Rect2[] Upper=[R(98,346,1464,134),R(420,232,92,124),R(245,233,435,99),R(1030,245,88,108),R(800,248,405,85),R(235,464,80,148),R(115,538,283,232),R(621,464,80,148),R(530,538,282,232),R(1169,464,86,148),R(945,540,601,226)];
+    static readonly Rect2[] Upper=[R(1380,318,130,38),R(98,346,1464,134),R(420,232,92,124),R(245,233,435,99),R(1030,245,88,108),R(800,248,405,85),R(235,464,80,148),R(115,538,283,232),R(621,464,80,148),R(530,538,282,232),R(1169,464,86,148),R(945,540,601,226)];
     static readonly Rect2[] UpperSolid=[R(449,479,59,335),R(857,479,70,335)];
     internal static bool Can(int floor,Vector2 p)
     {

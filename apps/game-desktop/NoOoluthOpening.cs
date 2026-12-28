@@ -220,7 +220,7 @@ public partial class NoOoluth
     }
     void OpeningInput(InputEvent e)
     {
-        if(e is InputEventKey{Pressed:true,Echo:false} k&&(k.Keycode is Key.Enter or Key.KpEnter or Key.Space))
+        if(e is InputEventKey{Pressed:true,Echo:false} k&&GameControls.Advance(k))
             AdvanceOpeningText();
         GetViewport().SetInputAsHandled();
     }

@@ -172,8 +172,9 @@ public partial class NoOoluth
                 EnterHotel(0,NoOoluthHotelLayout.Entry);
                 if(!HotelActive||hotel!.LayerCount!=16)throw new Exception("Hôtel non monté.");
                 hotel.VerifyTravel(NoOoluthHotelLayout.GroundStairs,1,state);
+                if(hotel.NearStair||hotel.NearbyHint!=null)throw new Exception("Descente déclenchée sur le tapis.");
                 hotel.VerifyTravel(NoOoluthHotelLayout.UpperStairs,0,state);
-                hotel.Mount(0,new Vector2(438,339));hotel.InputEvent(new InputEventKey{Pressed=true,Keycode=Key.E});
+                hotel.Mount(0,new Vector2(438,339));if(hotel.NearbyHint?.StartsWith("Parler à ")!=true)throw new Exception("Invite absente à l’hôtel.");hotel.InputEvent(new InputEventKey{Pressed=true,Keycode=Key.E});
                 if(!HotelTalking||hotelPages.Length==0||hotelPages.SelectMany(p=>p.Split('\n')).Any(l=>ThemeDB.FallbackFont.GetStringSize(l,HorizontalAlignment.Left,-1,NativeUi.DialogueFontSize).X>NativeUi.DialogueWidth))throw new Exception("Dialogue aubergiste invalide.");
                 if(output!=null&&state==NoOoluthWeather.Climate.Storm&&DisplayServer.GetName()!="headless")
                 {await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);using var image=GetViewport().GetTexture().GetImage();image.SavePng(System.IO.Path.Combine(output,"aubergiste.png"));}

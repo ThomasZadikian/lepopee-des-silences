@@ -641,19 +641,19 @@ public partial class Camp : Node2D
         if(dialog==""&&e is InputEventMouseButton click&&
             (notebookButton.GetGlobalRect().HasPoint(click.Position)||artsButton.GetGlobalRect().HasPoint(click.Position)||menuButton.GetGlobalRect().HasPoint(click.Position)))return;
         if(e is InputEventKey k){
-            if(k.Keycode==Key.Escape&&dialog==""){OpenPause();return;}
+            if(k.IsActionPressed(GameControls.Cancel)&&dialog==""){OpenPause();return;}
             if(dialog=="pause"){
-                if(k.Keycode==Key.Escape)Dismiss();
-                else if(k.Keycode==Key.F5)OpenManualSave();
-                else if(k.Keycode==Key.E&&GetViewport().GuiGetFocusOwner() is Button b)b.EmitSignal(Button.SignalName.Pressed);
+                if(k.IsActionPressed(GameControls.Cancel))Dismiss();
+                else if(k.IsActionPressed(GameControls.Save))OpenManualSave();
+                else if(GameControls.Interact(k)&&GetViewport().GuiGetFocusOwner() is Button b)b.EmitSignal(Button.SignalName.Pressed);
                 return;
             }
             if(dialog!=""){
-                if(k.Keycode==Key.Escape&&!ArrivalDialog)Dismiss();
-                if(k.Keycode is Key.Enter or Key.Space or Key.E)Advance();
+                if(k.IsActionPressed(GameControls.Cancel)&&!ArrivalDialog)Dismiss();
+                if(GameControls.Advance(k))Advance();
                 return;
             }
-            if(k.Keycode==Key.F5){OpenManualSave();return;}
+            if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
             if(k.Keycode==Key.F9){Say("Choisissez la sauvegarde à charger depuis l’écran titre.");return;}
             if(k.Keycode is Key.E or Key.Enter){var n=Nearby();if(n!=null)Interact(n);return;}
         }

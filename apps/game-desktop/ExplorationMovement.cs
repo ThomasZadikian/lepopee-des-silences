@@ -7,12 +7,7 @@ using Godot;
 internal static class ExplorationMovement
 {
     static readonly float[] Deflections=[.30f,.58f,.85f,1.10f,1.35f];
-    internal static Vector2 Direction()
-    {
-        bool Down(Key code,Key physical,Key alternate)=>Input.IsKeyPressed(code)||Input.IsPhysicalKeyPressed(physical)||Input.IsKeyPressed(alternate);
-        return new((Down(Key.Right,Key.D,Key.D)?1:0)-(Down(Key.Left,Key.A,Key.Q)||Input.IsKeyPressed(Key.A)?1:0),
-            (Down(Key.Down,Key.S,Key.S)?1:0)-(Down(Key.Up,Key.W,Key.Z)||Input.IsKeyPressed(Key.W)?1:0));
-    }
+    internal static Vector2 Direction()=>GameControls.Direction();
     internal static Vector2 Move(Vector2 foot,Vector2 direction,float distance,Func<Vector2,bool> can)
     {
         if(direction.LengthSquared()<.0001f||distance<=0)return foot;
@@ -74,7 +69,7 @@ internal static class ExplorationMovement
         bool Slope(Vector2 p)=>ClearFloor(p)&&p.Y<=p.X*.6f+24;
         var sloped=Move(new(38,43),Vector2.Down,30,Slope);
         if(sloped.Y<50||!Slope(sloped))throw new InvalidOperationException("Glissement bloqué sur une limite oblique.");
-        foreach(var (key,expected) in new[]{(Key.Z,Vector2.Up),(Key.Q,Vector2.Left),(Key.S,Vector2.Down),(Key.D,Vector2.Right),(Key.Up,Vector2.Up),(Key.Left,Vector2.Left),(Key.Down,Vector2.Down),(Key.Right,Vector2.Right)})
+        foreach(var (key,expected) in new[]{(Key.W,Vector2.Up),(Key.A,Vector2.Left),(Key.Z,Vector2.Up),(Key.Q,Vector2.Left),(Key.S,Vector2.Down),(Key.D,Vector2.Right),(Key.Up,Vector2.Up),(Key.Left,Vector2.Left),(Key.Down,Vector2.Down),(Key.Right,Vector2.Right)})
         {
             Input.ParseInputEvent(new InputEventKey{Keycode=key,PhysicalKeycode=key,Pressed=true});Input.FlushBufferedEvents();
             var direction=Direction();

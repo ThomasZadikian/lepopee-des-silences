@@ -47,7 +47,7 @@ Le bassin d’Astra est intégré au territoire continu plutôt qu'en scène aut
 
 Les six peintures de la démonstration et trois planches alpha sont conservées dans `assets/noooluth-bassin/`. Les variantes de terrain dérivent de `relief.gd` et `chenaux.gd` de l'archive « NoOoluth-Nuit-Godot.zip », transposées aux coordonnées de la campagne. Les deux bits nocturnes (0 à 3) déterminent simultanément le registre de collision, les routes temporaires et les observations. Les frondes s'ouvrent à l'approche des deux extrémités, en 2,3 secondes, immédiatement en mouvement réduit. Le clic sur un chemin fermé fait d'abord marcher vers son seuil ; le clavier reprend la main. Le script GDScript `habitat.gd` ne possède aucune règle de déplacement ni sauvegarde : il anime seulement les planches d'Astra dans les groupes eau, flore, premier plan et lumière. Les autres cartes gardent leurs effets natifs.
 
-Un changement de climat sur un appui incompatible attend un appui commun avec l'accalmie. La carte ne promet pas d'appui avant son ouverture. Le repli à pied est indiqué, et T permet d'emprunter ce chemin (R reste réservé aux Arts) (la demande F8 de développement peut être annulée avec Échap). Une reprise restaure le climat courant, le pied, les appuis nocturnes ouverts et les observations, sans restaurer une demande de bascule non appliquée. Une nouvelle nuit réinitialise les frondes, pas les découvertes. Les observations sont consultées avec E ; aucun butin ou événement narratif additionnel n'est créé. On n'a pas ajouté de cycle des astres ni d'ennemis.
+Un changement de climat sur un appui incompatible attend un appui commun avec l'accalmie. La carte ne promet pas d'appui avant son ouverture. Le repli à pied est indiqué, et E permet d'emprunter ce chemin (R reste réservé aux Arts) (la demande F8 de développement peut être annulée avec Échap). Une reprise restaure le climat courant, le pied, les appuis nocturnes ouverts et les observations, sans restaurer une demande de bascule non appliquée. Une nouvelle nuit réinitialise les frondes, pas les découvertes. Les observations sont consultées avec E ; aucun butin ou événement narratif additionnel n'est créé. On n'a pas ajouté de cycle des astres ni d'ennemis.
 
 Contrôles : `--noooluth-basin-smoke` vérifie les quatre variantes nocturnes, six climats, passages aller-retour, observation, crue différée, archive manuelle et reprise réelle du chapitre, repli sans téléportation et reprise sur une feuille temporaire. `--noooluth-regional-smoke` étend les vérifications régionales à 21 zones adaptées, 50 observations et 36 raccords. Le test d'export Windows est dans la CI ; le rendu doit aussi être contrôlé sur machine graphique.
 
@@ -62,3 +62,33 @@ Le catalogue `assets/noooluth-traversals/passages.json` contrôle les tracés, l
 La transition climatique se produit désormais sur les secteurs non occupés, en conservant localement un appui incompatible le temps de son évacuation. Les secteurs porteurs et les extrémités d'une traversée technique occupée restent protégés. L'état demandé, les secteurs retenus, les frondes ouvertes, le pied et la connaissance sont persistés dans la version 5 de la progression (versions 1–4 reconnues). Ce contrat remplace la deferral globale décrite dans le lot initial du bassin.
 
 Les trois astres disposent d'une horloge et d'un modèle de prévision jouable : intégration numérique d'une configuration particulière à trois masses égales proche d'une figure en huit, perturbée légèrement, puis irradiation et inertie thermique classées dans les six états. Ce n'est pas une solution générale du problème à trois corps ; les seuils météorologiques sont un calibrage de fiction. Une heure vaut initialement 90 secondes de véritable exploration, avec trois heures initiales d'accalmie et des états d'au moins deux heures. Le temps ne progresse pas pendant un dialogue ou un repli obligatoire. Les estimations sont limitées à sept jours, disponibles après découverte de la cité ; aucune présentation de prévision avant cette étape. Six abris sur des sols communs à tous les climats autorisent l'attente de 2, 6 ou 12 heures, sans téléportation ni règle de régénération inventée. L'économie de survie et le scénario des habitants restent à écrire. Aucun changement de mécanique du colosse.
+
+## Exploration libre après Moteno — lots 0 et 1
+
+La sortie du laboratoire est sous l’arche sud du rez-de-chaussée. Marcher vers le sud, cliquer sur l’arche ou appuyer sur E à proximité ramène dans la cité. Le briefing déverrouille les sorties de la cité, pas les contraintes naturelles liées au climat. À l’hôtel, la zone de descente à l’étage se limite aux premières marches, au nord du tapis. Le tapis reste traversable.
+
+Le décor et les prévisions partagent les mêmes demandes de textures. Le décor active les secteurs à 160 unités de la vue, les conserve jusqu’à 320 et anticipe les textures jusqu’à 850. La légende de région se stabilise sur un quart de seconde. La collision, la position sauvegardée et les découvertes utilisent immédiatement l’appui réel. La marche teste les deux sens de glissement. Si le jeu ne peut départager deux déviations, il laisse le joueur choisir plutôt que de le pousser de côté.
+
+### Commandes du client natif
+
+GameControls enregistre les raccourcis communs dans InputMap avant la première saisie. Les lettres utilisent la disposition logique du clavier. Les raccourcis contextuels du combat restent gérés par SideBattle.
+
+| Contexte | Touches | Usage |
+|---|---|---|
+| Exploration | ZQSD, WASD, flèches | Marcher. Le clic reste disponible. |
+| Interaction | E | Parler, examiner, franchir un seuil ou suivre le repli signalé au bassin |
+| Conversation | E, Entrée, Espace ou clic | Lire la suite. Échap ne valide pas une réplique. |
+| Cité | Tab | Changer d’interlocuteur si plusieurs sont à portée |
+| Exploration | C, R, M, F5 | Carnet, Arts, carte de No’Ooluth et sauvegarde selon disponibilité |
+| Atlas | Survol, Tab, Maj + Tab | Examiner un seul repère connu à la fois |
+| Menus | Échap | Revenir ou fermer. En exploration libre, ouvrir le menu. |
+
+Le chapitre Commandes rassemble aussi les raccourcis de combat. Les pistes narratives futures doivent suivre la progression connue. Pour la carte, préférer un pictogramme dans la légende et ne révéler les précisions qu’à la demande. Aucune localisation d’Hizumi n’est ajoutée.
+
+### Contrôles de régression
+
+Lancer les scénarios Godot avec des données de test isolées. Contrôler aussi les journaux, car le code de sortie seul peut masquer une exception native.
+
+- `--title-smoke` et `--desktop-flow-smoke` pour les touches, les onglets, les retours entre cartes et la conservation de l’inventaire.
+- `--noooluth-preview` avec l’un des scénarios `--noooluth-lab-smoke`, `--noooluth-hotel-smoke`, `--noooluth-cartography-smoke`, `--noooluth-traversals-smoke` ou `--noooluth-regional-smoke`. Vérifier les interactions, le filtre des repères, les parcours aller-retour et les 30 changements de climat.
+- Sur Windows, mesurer séparément les temps d’image à froid et à chaud sur plusieurs franchissements. Les tests hors écran ne valident ni la fluidité ni la perception des seuils.

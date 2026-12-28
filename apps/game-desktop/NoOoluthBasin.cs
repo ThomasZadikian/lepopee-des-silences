@@ -97,7 +97,7 @@ public partial class NoOoluth
     void DrawBasinHint()
     {
         if(basinNoticeTimer<=0&&BasinObservation==null&&pendingClimate==null)return;
-        string message=pendingClimate!=null?basinRetreat.Length>0?"Changement imminent : rejoignez un appui stable · T pour le repli":"Changement imminent : rejoignez un sol stable":
+        string message=pendingClimate!=null?basinRetreat.Length>0?"Changement imminent : rejoignez un appui stable · E pour le repli":"Changement imminent : rejoignez un sol stable":
             basinNoticeTimer>0?basinNotice:"E · Observer "+BasinObservation!.Name;
         var font=ThemeDB.FallbackFont;
         var lines=new List<string>();string line="";

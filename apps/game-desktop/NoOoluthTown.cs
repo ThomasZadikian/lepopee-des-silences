@@ -95,7 +95,24 @@ public partial class NoOoluth
             a.Sprite.ZIndex=NoOoluthScenery.ActorDepth(a.Pose);a.Sprite.Modulate=scenery.Tint(a.Pose.Foot);
         }
     }
-    TownActor? TownNear()=>TownActive&&Height==NoOoluthTerrain.Ground?townActors.Where(a=>Foot.DistanceTo(a.Pose.Foot)<TownReach).OrderBy(a=>Foot.DistanceSquaredTo(a.Pose.Foot)).FirstOrDefault():null;
+    TownActor? chosenContact;
+    IEnumerable<TownActor> Contacts()=>TownActive&&Height==NoOoluthTerrain.Ground
+        ?townActors.Where(a=>Foot.DistanceSquaredTo(a.Pose.Foot)<TownReach*TownReach)
+            .OrderBy(a=>Foot.DistanceSquaredTo(a.Pose.Foot)):Enumerable.Empty<TownActor>();
+    TownActor? TownNear()
+    {
+        if(chosenContact!=null&&!Contacts().Contains(chosenContact))chosenContact=null;
+        return chosenContact??Contacts().FirstOrDefault();
+    }
+    bool CycleTownContact()
+    {
+        if(LabDoorNear||HotelDoorNear)return false;
+        var contacts=Contacts().ToList();
+        if(contacts.Count<2)return false;
+        chosenContact=contacts[(contacts.IndexOf(TownNear()!)+1)%contacts.Count];
+        hud.QueueRedraw();
+        return true;
+    }
     bool TownClick(Vector2 at)
     {
         if(!TownActive)return false;
@@ -192,7 +209,7 @@ public partial class NoOoluth
     }
     void TownInput(InputEvent e)
     {
-        if(e is InputEventKey{Pressed:true,Echo:false} k&&k.Keycode is Key.E or Key.Enter or Key.Space or Key.Escape)AdvanceTownTalk();
+        if(e is InputEventKey{Pressed:true,Echo:false} k&&GameControls.Advance(k))AdvanceTownTalk();
         GetViewport().SetInputAsHandled();
     }
 

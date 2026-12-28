@@ -313,7 +313,7 @@ internal sealed class NoOoluthTerrain
         }
         return true;
     }
-    static readonly float[] SlideAngles=[.30f,.58f,.85f,1.10f,1.35f];
+    static readonly float[] SlideAngles=[.30f,.58f,.85f,1.10f];
     internal Pose Move(Pose start,Vector2 direction,float distance)
     {
         if(direction.LengthSquared()<.0001f||distance<=0)return start;
@@ -325,8 +325,19 @@ internal sealed class NoOoluthTerrain
             bool advanced=false;
             foreach(float a in SlideAngles)
             {
-                if(Segment(pos,pos.Foot+forward.Rotated(a)*step,out next,1)||Segment(pos,pos.Foot+forward.Rotated(-a)*step,out next,1))
-                {pos=next;advanced=true;break;}
+                bool right=Segment(pos,pos.Foot+forward.Rotated(a)*step,out var r,1);
+                bool left=Segment(pos,pos.Foot+forward.Rotated(-a)*step,out var l,1);
+                if(!right&&!left)continue;
+                // Do not choose an arbitrary side at the nose of a symmetric obstruction.
+                if(right&&left)
+                {
+                    bool rFree=Segment(r,r.Foot+forward*step,out _,1);
+                    bool lFree=Segment(l,l.Foot+forward*step,out _,1);
+                    if(rFree==lFree)break;
+                    right=rFree;
+                }
+                pos=right?r:l;
+                advanced=true;break;
             }
             if(!advanced&&Segment(pos,pos.Foot+forward*step*.5f,out next,1)){pos=next;advanced=true;}
             if(!advanced)break;
@@ -562,9 +573,24 @@ internal sealed class NoOoluthScenery
     }
     // A climate swap must not orphan outstanding texture requests. They
     // finish under the new viewport's budget, even if no longer wanted.
+    readonly HashSet<string> forecastPaths=new(StringComparer.Ordinal);
+    internal void Preload(string key)
+    {
+        forecastPaths.Add(key);
+        if(textureCache.ContainsKey(key)||pending.Contains(key))return;
+        if(ResourceLoader.LoadThreadedRequest(key,"Texture2D")==Error.Ok)pending.Add(key);
+    }
+    internal bool TryForecastTexture(string key,out Texture2D texture)
+    {
+        texture=null!;
+        if(pending.Contains(key)&&ResourceLoader.LoadThreadedGetStatus(key)==ResourceLoader.ThreadLoadStatus.InProgress)return false;
+        texture=LoadTexture(key);
+        forecastPaths.Remove(key);
+        return true;
+    }
     internal void TransferRequests(NoOoluthScenery next)
     {
-        next.pending.UnionWith(pending);
+        next.pending.UnionWith(pending);next.forecastPaths.UnionWith(forecastPaths);
         pending.Clear();
     }
     internal void FinishRequests()
@@ -832,6 +858,7 @@ internal sealed class NoOoluthScenery
         var needed=terrain.Sectors.Where(s=>s.Bounds.Intersects(near)).ToArray();
         var warmed=terrain.Sectors.Where(s=>s.Bounds.Intersects(warm)).ToArray();
         var wanted=warmed.SelectMany(Paths).ToHashSet();
+        wanted.UnionWith(forecastPaths);
         if(terrain.ConnectorTexture is {} connector)wanted.Add(connector);
         foreach(var key in wanted)
         {
@@ -852,8 +879,9 @@ internal sealed class NoOoluthScenery
         }
         foreach(var s in needed)
             if(!chunks.ContainsKey(s.Id))Build(s);
-        var keep=needed.Select(s=>s.Id).ToHashSet();
-        foreach(var id in chunks.Keys.Where(k=>!keep.Contains(k)).ToArray())
+        // Retain already built neighbours beyond the activation edge to prevent repeated rebuilds.
+        var retain=visible.Grow(320);
+        foreach(var id in chunks.Keys.Where(k=>!chunks[k].Sector.Bounds.Intersects(retain)).ToArray())
         {
             var chunk=chunks[id];
             foreach(var n in chunk.Nodes)

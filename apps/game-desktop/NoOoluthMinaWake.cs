@@ -53,7 +53,7 @@ public partial class NoOoluth
     }
     void DreamClosingInput(InputEvent e)
     {
-        if(e is InputEventKey{Pressed:true,Echo:false} k&&k.Keycode is Key.E or Key.Enter or Key.Space)AdvanceDreamClosingDialogue();
+        if(e is InputEventKey{Pressed:true,Echo:false} k&&GameControls.Advance(k))AdvanceDreamClosingDialogue();
     }
     void BeginHotelWake()
     {
@@ -101,7 +101,7 @@ public partial class NoOoluth
     }
     void WakeInput(InputEvent e)
     {
-        if(e is InputEventKey{Pressed:true,Echo:false} k&&k.Keycode is Key.E or Key.Enter or Key.Space)AdvanceWakeDialogue();
+        if(e is InputEventKey{Pressed:true,Echo:false} k&&GameControls.Advance(k))AdvanceWakeDialogue();
         GetViewport().SetInputAsHandled();
     }
     void FinishHotelWake()

@@ -215,12 +215,12 @@ public partial class ClearingIntro
     {
         if(freePause?.Visible==true)
         {
-            if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape})CloseFreePause();
+            if(e.IsActionPressed(GameControls.Cancel))CloseFreePause();
             return true;
         }
         if(quickClearingArts?.HandleInput(e)==true||freeNotebook?.HandleHotkey(e)==true||freeNotebook?.IsOpen==true)return true;
-        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape}){OpenFreePause();return true;}
-        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.F5}){OpenManualSave();return true;}
+        if(e.IsActionPressed(GameControls.Cancel)){OpenFreePause();return true;}
+        if(e.IsActionPressed(GameControls.Save)){OpenManualSave();return true;}
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} click)
         {
             if(new[]{freeNotebookButton,freeArtsButton,freeMenuButton}.Any(b=>b?.GetGlobalRect().HasPoint(click.Position)==true))

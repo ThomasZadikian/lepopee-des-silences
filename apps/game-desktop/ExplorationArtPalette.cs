@@ -147,8 +147,8 @@ internal sealed partial class ExplorationArtPalette : Control
         if(!free()||!veil.Unlocked)return false;
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
-            if(k.Keycode==Key.R){TogglePalette();GetViewport().SetInputAsHandled();return true;}
-            if(k.Keycode==Key.Escape&&(opened||owner!=null||veil.Active))
+            if(k.IsActionPressed(GameControls.Arts)){TogglePalette();GetViewport().SetInputAsHandled();return true;}
+            if(k.IsActionPressed(GameControls.Cancel)&&(opened||owner!=null||veil.Active))
             {
                 if(opened)ClosePalette();
                 else if(owner!=null)CancelContext();
@@ -166,7 +166,7 @@ internal sealed partial class ExplorationArtPalette : Control
                         for(int i=0;i<options.Count;i++){actual=(actual+step+options.Count)%options.Count;if(!options[actual].Disabled){selected=actual;options[selected].GrabFocus();break;}}
                     }
                 }
-                else if(k.Keycode is Key.Enter or Key.Space or Key.E)
+                else if(GameControls.Advance(k))
                 {
                     var b=GetViewport().GuiGetFocusOwner() as Button;
                     if(b!=null&&options.Contains(b)&&!b.Disabled)b.EmitSignal(Button.SignalName.Pressed);

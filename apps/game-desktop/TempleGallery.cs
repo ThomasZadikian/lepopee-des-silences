@@ -234,19 +234,19 @@ public partial class TempleGallery : Node2D
         {
             if(e is InputEventKey{Pressed:true,Echo:false} k)
             {
-                if(k.Keycode==Key.Escape)CloseDialog();
-                else if(k.Keycode is Key.Enter or Key.Space or Key.E)AdvanceDialog(true);
+                if(k.IsActionPressed(GameControls.Cancel))CloseDialog();
+                else if(GameControls.Advance(k))AdvanceDialog(true);
             }
             return;
         }
         if(quickGalleryArts.HandleInput(e)||notebook.HandleHotkey(e)||notebook.IsOpen)return;
         if(e is InputEventKey{Pressed:true,Echo:false} k2)
         {
-            if(k2.Keycode==Key.E&&foot.DistanceTo(returnPoint)<100&&connected)Go(returnPoint,RouteEnd.Return);
-            else if(k2.Keycode==Key.E&&foot.DistanceTo(stairs)<72)Go(stairs,RouteEnd.Stair);
-            else if(k2.Keycode==Key.E&&NearPainting())Go(paintingStand,RouteEnd.Painting);
-            else if(k2.Keycode==Key.Escape)OpenPause();
-            else if(k2.Keycode==Key.F5)OpenManualSave();
+            if(GameControls.Interact(k2)&&foot.DistanceTo(returnPoint)<100&&connected)Go(returnPoint,RouteEnd.Return);
+            else if(GameControls.Interact(k2)&&foot.DistanceTo(stairs)<72)Go(stairs,RouteEnd.Stair);
+            else if(GameControls.Interact(k2)&&NearPainting())Go(paintingStand,RouteEnd.Painting);
+            else if(k2.IsActionPressed(GameControls.Cancel))OpenPause();
+            else if(k2.IsActionPressed(GameControls.Save))OpenManualSave();
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})
         {

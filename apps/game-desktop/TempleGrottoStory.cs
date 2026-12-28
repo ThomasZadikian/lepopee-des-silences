@@ -175,8 +175,8 @@ public partial class TempleGrotto
         if(!StoryBusy)return false;
         if(dialog.Visible&&e is InputEventKey{Pressed:true,Echo:false} k)
         {
-            if(phase==StoryPhase.RunePrompt&&k.Keycode==Key.Escape){FinishDialogue();return true;}
-            if(k.Keycode is Key.Enter or Key.Space or Key.E)
+            if(phase==StoryPhase.RunePrompt&&k.IsActionPressed(GameControls.Cancel)){FinishDialogue();return true;}
+            if(GameControls.Advance(k))
             {
                 if(phase==StoryPhase.RunePrompt&&dialog.Choices.Visible&&GetViewport().GuiGetFocusOwner() is Button b&&!b.Disabled)
                     b.EmitSignal(Button.SignalName.Pressed);

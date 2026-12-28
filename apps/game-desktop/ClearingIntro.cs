@@ -196,8 +196,8 @@ public partial class ClearingIntro : Node2D
         if(afterCombat&&beat==Beat.FreeWalk&&HandleFreeInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
-            if(k.Keycode==Key.Escape){if(afterCombat&&beat==Beat.FreeWalk)SaveFree();NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);return;}
-            if(k.Keycode is Key.E or Key.Enter or Key.Space)Advance();
+            if(k.IsActionPressed(GameControls.Cancel)){if(afterCombat&&beat==Beat.FreeWalk)SaveFree();NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);return;}
+            if(GameControls.Advance(k))Advance();
         }
         else if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})Advance();
     }

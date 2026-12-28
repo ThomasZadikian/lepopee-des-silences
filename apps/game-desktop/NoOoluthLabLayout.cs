@@ -8,7 +8,7 @@ internal static class NoOoluthLabLayout
     internal static readonly Vector2 Extent=new(1672,941),Entry=new(836,690);
     internal sealed record Passage(int From,Vector2 At,int To,Vector2 Arrival,string Hint);
     internal static readonly Passage[] Passages=[
-        new(Ground,new(835,885),-1,Vector2.Zero,"Sortie vers la cité"),
+        new(Ground,new(835,785),-1,Vector2.Zero,"Sortie vers la cité"),
         new(Ground,new(1431,461),Upper,new(1485,412),"Monter à l’étage"),
         new(Upper,new(1482,471),Ground,new(1432,558),"Descendre au rez-de-chaussée"),
         new(Ground,new(292,650),Basement,new(215,255),"Descendre aux réserves"),

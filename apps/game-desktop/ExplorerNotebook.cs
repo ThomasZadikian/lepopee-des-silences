@@ -9,8 +9,8 @@ using Leds.Player.Domain.Players;
 internal sealed partial class ExplorerNotebook : Control
 {
     internal sealed record Entry(string Key, string Name, PlayerCharacterStatBlock Stats, int Vitality, int Mana);
-    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire", "Talents", "Arts", "Découvertes", "Compagnons"];
-    const int TalentsPage=4, ArtsPage=5, DiscoveriesPage=6, CompanionsPage=7;
+    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire", "Talents", "Arts", "Découvertes", "Compagnons", "Commandes"];
+    const int TalentsPage=4, ArtsPage=5, DiscoveriesPage=6, CompanionsPage=7, ControlsPage=8;
     readonly Button launcher, close;
     readonly TextureRect figure;
     readonly VBoxContainer roster, details;
@@ -94,7 +94,7 @@ internal sealed partial class ExplorerNotebook : Control
         for (int i = 0; i < Chapters.Length; i++)
         {
             int target = i;
-            var tab = Styled(Chapters[i], Vector2.Zero, new(136, 54), 21);
+            var tab = Styled(Chapters[i], Vector2.Zero, new(Chapters[i].Length>=10?132:86, 54), 18);
             tab.AddThemeFontOverride("font", headings);
             if(target==ArtsPage&&!this.artsUnlocked())
             {tab.Disabled=true;tab.TooltipText=NativeProfile.ArtsLockedReason;}
@@ -233,7 +233,7 @@ internal sealed partial class ExplorerNotebook : Control
     internal bool HandleHotkey(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return false;
-        if (key.Keycode == Key.C || (IsOpen && key.Keycode == Key.Escape))
+        if (key.IsActionPressed(GameControls.Book) || (IsOpen && key.IsActionPressed(GameControls.Cancel)))
         {
             if (IsOpen) Close();
             else if (launcher.IsVisibleInTree() && !launcher.Disabled) Open();
@@ -283,14 +283,15 @@ internal sealed partial class ExplorerNotebook : Control
         for (int i = 0; i < Chapters.Length; i++)
         {
             var tab = (Button)chapters.GetChild(i);
-            tab.Text = i == page ? $"✦  {Chapters[i]}" : Chapters[i];
+            tab.Text = Chapters[i];
             tab.AddThemeColorOverride("font_color", i == page ? Gold : Light);
             tab.Disabled=i==ArtsPage&&!this.artsUnlocked();
             if(tab.Disabled)tab.TooltipText=NativeProfile.ArtsLockedReason;
         }
         Clear(journal);
-        journal.Visible = page == DiscoveriesPage;
+        journal.Visible = page is DiscoveriesPage or ControlsPage;
         roster.Visible = details.Visible = figure.Visible = !journal.Visible;
+        if(page==ControlsPage){RenderControls();return;}
         if(journal.Visible){RenderDiscoveries();return;}
         var hero = current[selected];
         figure.Texture = Portrait(hero, "figure");
@@ -483,6 +484,39 @@ internal sealed partial class ExplorerNotebook : Control
                 throw new InvalidOperationException("Notes prématurées, incomplètes ou dupliquées : "+current[i].Key);
         }
         motion?.Kill();FinishClose();
+    }
+
+    void RenderControls()
+    {
+        void Section(int x,int y,string title,params (string Keys,string Action)[] rows)
+        {
+            bool left=x<750;
+            var accent=left?new Color("#704126"):Gold;
+            var body=left?Ink:new Color("#f1dfbf");
+            var header=Write(journal,title,new(x,y),new(555,46),34,accent);
+            header.AddThemeFontOverride("font",headings);
+            if(left)header.AddThemeColorOverride("font_shadow_color",Colors.Transparent);
+            journal.AddChild(new ColorRect{Position=new(x,y+47),Size=new(540,1),Color=new Color(accent,.48f),MouseFilter=MouseFilterEnum.Ignore});
+            y+=60;
+            foreach(var (keys,action) in rows)
+            {
+                var key=Write(journal,keys,new(x,y),new(208,34),20,accent);
+                if(left)key.AddThemeColorOverride("font_shadow_color",Colors.Transparent);
+                Write(journal,action,new(x+212,y),new(350,34),20,body);
+                y+=37;
+            }
+        }
+        Section(113,200,"Exploration",("ZQSD · WASD","Marcher"),("Flèches · clic","Se déplacer"),
+            (GameControls.Label(GameControls.Use),"Interagir ou parler"),("Tab","Interlocuteur ou repère de carte"),
+            (GameControls.Label(GameControls.Book),"Ouvrir ou fermer le carnet"),
+            (GameControls.Label(GameControls.Arts),"Arts disponibles"),(GameControls.Label(GameControls.Map),"Carte de No’Ooluth"),
+            (GameControls.Label(GameControls.Save),"Sauvegarder si autorisé"),("Échap","Menu ou retour"));
+        Section(113,622,"Dialogues",("E · Entrée · Espace","Lire la suite"),("Clic gauche","Avancer ou choisir"));
+        Section(840,200,"Combat",("A · T","Attaque · Talents"),("R · O","Arts · Objets"),("D · P","Se déplacer · Attendre"),
+            ("← → puis Entrée","Choisir une cible et valider"),("Clic · 1 à 9","Désigner une cible"),
+            ("Maintenir Maj","Comparer les jauges"),("Échap","Revenir au choix précédent"));
+        Section(840,555,"Menus et carnet",("Flèches","Parcourir les choix"),("Entrée","Valider"),
+            ("Tab · Maj + Tab","Focus suivant ou précédent"),("Échap","Revenir ou fermer"));
     }
 
     void RenderDiscoveries()
@@ -822,6 +856,12 @@ internal sealed partial class ExplorerNotebook : Control
             current[0].Stats.Mana != 85 || current[0].Stats.AttackPower != 12)
             throw new InvalidOperationException("Carnet : portrait, fiche ou équipe de départ incorrects.");
         if(!chapters.GetChildren().OfType<Button>().Any(b=>b.Text.Contains("Compagnons",StringComparison.Ordinal)))throw new InvalidOperationException("Le chapitre Compagnons est absent.");
+        ((Button)chapters.GetChild(ControlsPage)).EmitSignal(Button.SignalName.Pressed);
+        if(page!=ControlsPage||!journal.Visible||chapters.GetCombinedMinimumSize().X>1232||
+            !journal.GetChildren().OfType<Label>().Any(l=>l.Text=="Combat"))
+            throw new InvalidOperationException($"Commandes du carnet : page {page}, largeur {chapters.GetCombinedMinimumSize().X}, journal {journal.Visible}.");
+        Turn(1);
+        GD.Print("NOTEBOOK_COMMANDS_OK");
         checkModal?.Invoke();
         if (expectedRoster > 1)
         {

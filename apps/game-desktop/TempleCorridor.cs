@@ -153,11 +153,11 @@ public partial class TempleCorridor : Node2D
         if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
-            if(k.Keycode==Key.Escape){OpenMenu();return;}
-            if(k.Keycode==Key.F5){OpenManualSave();return;}
-            if(k.Keycode==Key.E&&foot.DistanceTo(scenery.Exit)<68)
+            if(k.IsActionPressed(GameControls.Cancel)){OpenMenu();return;}
+            if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
+            if(GameControls.Interact(k)&&foot.DistanceTo(scenery.Exit)<68)
             {if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))BeginConclusion();else Go(scenery.Exit);return;}
-            if(k.Keycode==Key.E&&foot.DistanceTo(scenery.Entrance)<68)
+            if(GameControls.Interact(k)&&foot.DistanceTo(scenery.Entrance)<68)
             {if(ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))ReturnToFern();else Go(scenery.Entrance);return;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)

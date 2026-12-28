@@ -26,6 +26,13 @@ internal sealed partial class NoOoluthCartography : Node
     Region[] regions=[];
     Route[] routes=[];
     EventMarker[] events=[];
+    internal string? SelectedMarker {get;private set;}
+    void SelectMarker(string? id)
+    {
+        if(id==SelectedMarker)return;
+        SelectedMarker=id;
+        atlas?.Refresh();
+    }
     Vector2 extent=Vector2.One, playerUv;
     string regionId="";
     ImageTexture? mask;
@@ -257,7 +264,7 @@ internal sealed partial class NoOoluthCartography : Node
     internal void OpenMap()
     {
         if(!configured||cinematic||interactionLocked||IsOpen)return;
-        full!.Show();mini!.Hide();miniButton!.Hide();
+        SelectMarker(null);full!.Show();mini!.Hide();miniButton!.Hide();
         close!.GrabFocus();atlas!.Refresh();
     }
     internal void OpenTutorial(Action done)
@@ -299,14 +306,26 @@ internal sealed partial class NoOoluthCartography : Node
     internal void LockInteraction(bool locked){interactionLocked=locked;if(locked)CloseMap();}
     public override void _Input(InputEvent e)
     {
+        if(IsOpen&&!TutorialActive&&e is InputEventMouseMotion motion&&motion.Relative.LengthSquared()>0)
+            SelectMarker(atlas!.MarkerAtPointer());
         if(!configured||cinematic||interactionLocked||e is not InputEventKey{Pressed:true,Echo:false} k)return;
         if(TutorialActive)
         {
-            if(k.Keycode is Key.E or Key.Enter or Key.Space)AdvanceTutorial();
+            if(GameControls.Advance(k))AdvanceTutorial();
             GetViewport().SetInputAsHandled();return;
         }
-        if(k.Keycode==Key.M||k.PhysicalKeycode==Key.M){ToggleMap();GetViewport().SetInputAsHandled();}
-        else if(IsOpen&&k.Keycode==Key.Escape){CloseMap();GetViewport().SetInputAsHandled();}
+        if(IsOpen&&k.IsActionPressed(GameControls.Cycle))
+        {
+            var ids=atlas!.VisibleEvents().Select(m=>m.Id).ToArray();
+            if(ids.Length>0)
+            {
+                int i=Array.IndexOf(ids,SelectedMarker);
+                SelectMarker(ids[i<0?(k.ShiftPressed?ids.Length-1:0):(i+(k.ShiftPressed?-1:1)+ids.Length)%ids.Length]);
+            }
+            GetViewport().SetInputAsHandled();return;
+        }
+        if(k.IsActionPressed(GameControls.Map)){ToggleMap();GetViewport().SetInputAsHandled();}
+        else if(IsOpen&&k.IsActionPressed(GameControls.Cancel)){CloseMap();GetViewport().SetInputAsHandled();}
     }
 
     // One control renders both maps from the same material and projection.
@@ -372,6 +391,14 @@ internal sealed partial class NoOoluthCartography : Node
             material.SetShaderParameter("source_start",start);
             material.SetShaderParameter("source_span",span);
             symbols.QueueRedraw();
+        }
+        internal IEnumerable<EventMarker> VisibleEvents()=>owner.events.Where(m=>owner.EventVisible(m)
+            &&InViewport(ToScreen(owner.Project(m.World)),compact?7:11));
+        internal string? MarkerAtPointer()
+        {
+            var at=GetLocalMousePosition();
+            return VisibleEvents().Select(m=>(m.Id,Dist:at.DistanceSquaredTo(ToScreen(owner.Project(m.World)))))
+                .Where(m=>m.Dist<=18*18).OrderBy(m=>m.Dist).FirstOrDefault().Id;
         }
         Vector2 ToScreen(Vector2 uv)=>(uv-start)/span*Size;
         bool InViewport(Vector2 point,float inset=0)
@@ -500,7 +527,7 @@ internal sealed partial class NoOoluthCartography : Node
                     c.DrawLine(point+new Vector2(-r,r),point+new Vector2(r,-r),markerInk,1.4f,true);
                 }
                 else c.DrawCircle(point,compact?1.5f:2.2f,Text);
-                if(!compact && marker.Name.Length>0)
+                if(!compact && owner.SelectedMarker==marker.Id && marker.Name.Length>0)
                 {
                     string caption=marker.Name+(marker.State==Access.Closed?" · fermé":"");
                     if(caption.Length>50)caption=caption[..47]+"…";
@@ -573,7 +600,7 @@ internal sealed partial class NoOoluthCartography : Node
                 else for(int j=0;j<3;j++)DrawLine(new(x+j*11,21),new(x+j*11+6,21),color,3,true);
                 DrawString(ThemeDB.FallbackFont,new(x+39,27),label,HorizontalAlignment.Left,-1,17,Text);
             }
-            DrawString(ThemeDB.FallbackFont,new(center-340,56),owner.TutorialActive?"Les lieux se révèlent au fil de votre exploration":"Les lieux se révèlent au fil de votre exploration  ·  M ou Échap pour fermer",
+            DrawString(ThemeDB.FallbackFont,new(center-340,56),owner.TutorialActive?"Les lieux se révèlent au fil de votre exploration":"Survol ou Tab · Examiner un losange     /     M ou Échap · Fermer",
                 HorizontalAlignment.Center,680,16,Muted);
         }
     }

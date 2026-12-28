@@ -47,6 +47,7 @@ public partial class MainMenu : Control
     void OpenNoOoluthCartographyProof()=>GetTree().ChangeSceneToFile("res://NoOoluthCartographyProof.tscn");
     public override void _Ready()
     {
+        GameControls.Initialize();
         var args=OS.GetCmdlineUserArgs();
         if(args.Contains("--passage-visual-smoke")){CallDeferred(nameof(StartPassageVisualProof));return;}
         if(args.Contains("--faille-flow-smoke")&&!GetTree().Root.HasMeta("fern_flow_started"))

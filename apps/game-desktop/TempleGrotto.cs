@@ -249,10 +249,10 @@ public partial class TempleGrotto : Node2D
         if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
-            if(k.Keycode==Key.Escape){OpenMenu();return;}
-            if(k.Keycode==Key.F5){OpenManualSave();return;}
-            if(k.Keycode==Key.E&&connected&&inventory.Grotto.DoorUnlocked&&foot.DistanceTo(scenery.DoorApproach)<76){if(ExplorationPassageSequence.InReach(foot,scenery.DoorApproach,scenery.Grid))EnterFern();else Go(scenery.DoorApproach);return;}
-            if(k.Keycode==Key.E&&TryStoryNear())return;
+            if(k.IsActionPressed(GameControls.Cancel)){OpenMenu();return;}
+            if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
+            if(GameControls.Interact(k)&&connected&&inventory.Grotto.DoorUnlocked&&foot.DistanceTo(scenery.DoorApproach)<76){if(ExplorationPassageSequence.InReach(foot,scenery.DoorApproach,scenery.Grid))EnterFern();else Go(scenery.DoorApproach);return;}
+            if(GameControls.Interact(k)&&TryStoryNear())return;
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
         {

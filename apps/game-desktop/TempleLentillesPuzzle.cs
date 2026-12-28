@@ -355,8 +355,8 @@ public partial class TempleLentilles
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
             if(puzzlePhase==PuzzlePhase.Parchment&&k.Keycode is Key.E or Key.Enter or Key.Space or Key.Escape)CloseParchment();
-            else if(puzzlePhase is PuzzlePhase.NotePrompt or PuzzlePhase.RockPrompt&&k.Keycode==Key.Escape)EndPuzzle();
-            else if(puzzleDialog.Visible&&k.Keycode is Key.E or Key.Enter or Key.Space)
+            else if(puzzlePhase is PuzzlePhase.NotePrompt or PuzzlePhase.RockPrompt&&k.IsActionPressed(GameControls.Cancel))EndPuzzle();
+            else if(puzzleDialog.Visible&&GameControls.Advance(k))
             {
                 if(puzzlePhase is PuzzlePhase.NotePrompt or PuzzlePhase.RockPrompt&&puzzleDialog.Choices.Visible&&GetViewport().GuiGetFocusOwner() is Button b&&!b.Disabled)b.EmitSignal(Button.SignalName.Pressed);
                 else AdvancePuzzle();

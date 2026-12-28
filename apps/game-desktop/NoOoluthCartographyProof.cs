@@ -46,6 +46,9 @@ internal sealed partial class NoOoluthCartographyProof : Control
             Assert(map.EventVisible(Known)&&!map.EventVisible(Unknown)&&!map.EventVisible(TooFar),"Les événements inconnus doivent rester cachés.");
             KeyPress(Key.M);Assert(map.IsOpen,"La touche M ouvre réellement l'atlas.");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            Assert(map.SelectedMarker==null,"Atlas chargé sans texte d’événement permanent.");
+            KeyPress(Key.Tab);Assert(map.SelectedMarker==Known.Id,"Tab doit révéler le repère connu.");
+            KeyPress(Key.Tab);Assert(map.SelectedMarker==Known.Id,"Les repères secrets doivent rester invisibles.");
             map.HideForCinematic(true);Assert(!map.IsOpen,"Le belvédère ferme la carte.");
             map.OpenMap();Assert(!map.IsOpen,"La carte ne doit pas s'ouvrir pendant le belvédère.");
             map.HideForCinematic(false);

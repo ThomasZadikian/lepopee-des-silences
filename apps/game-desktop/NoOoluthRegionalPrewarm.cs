@@ -12,9 +12,6 @@ public partial class NoOoluth
     public override void _ExitTree()
     {
         scenery?.FinishRequests();
-        foreach(var key in regionalRequests)
-            if(ResourceLoader.LoadThreadedGetStatus(key) is ResourceLoader.ThreadLoadStatus.Loaded or ResourceLoader.ThreadLoadStatus.InProgress)
-                ResourceLoader.LoadThreadedGet(key);
         regionalRequests.Clear();
         regionalWarmTextures.Clear();
     }
@@ -33,9 +30,8 @@ public partial class NoOoluth
             .SelectMany(NoOoluthScenery.Paths).Distinct().ToArray();
         foreach(string key in needed)
         {
-            // Own a reference even when the scenery is loading the same path.
-            if(ResourceLoader.LoadThreadedRequest(key,"Texture2D")==Error.Ok)
-                regionalRequests.Add(key);
+            scenery.Preload(key);
+            regionalRequests.Add(key);
         }
         climateHint="Préparation des surfaces voisines…";hud.QueueRedraw();
         GD.Print($"NOOOLUTH_REGIONAL_PREWARM_REQUEST {ClimateKey(next)} {needed.Length} ressources locales");
@@ -45,13 +41,9 @@ public partial class NoOoluth
         if(regionalPreparing is not {} next||regionalPreparedTerrain is not {} target)return;
         foreach(string key in regionalRequests.ToArray())
         {
-            var status=ResourceLoader.LoadThreadedGetStatus(key);
-            if(status==ResourceLoader.ThreadLoadStatus.Loaded)
-            {
-                if(ResourceLoader.LoadThreadedGet(key) is Texture2D texture)regionalWarmTextures[key]=texture;
-                regionalRequests.Remove(key);
-            }
-            else if(status!=ResourceLoader.ThreadLoadStatus.InProgress)regionalRequests.Remove(key);
+            if(!scenery.TryForecastTexture(key,out var texture))continue;
+            regionalWarmTextures[key]=texture;
+            regionalRequests.Remove(key);
         }
         if(regionalRequests.Count!=0||(!CanExplore&&!((HotelActive||LabActive)&&BaseFree)&&!(CityActive&&cityPhase==CityPhase.Storm))||path.Count!=0)return;
         GD.Print($"NOOOLUTH_REGIONAL_PREWARM_READY {ClimateKey(next)} {regionalWarmTextures.Count} textures");

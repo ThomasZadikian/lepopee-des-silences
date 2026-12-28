@@ -111,7 +111,7 @@ public partial class NoOoluth
         NativeProfile.NoOoluth.RememberCityLabBriefing();SyncStoryBarriers(terrain);RefreshClimateMap();
         wakeQuestNotice=4.5f;Checkpoint();hud.QueueRedraw();OpenForecast();
     }
-    void LabDialogInput(InputEvent e){if(e is InputEventKey{Pressed:true,Echo:false} k&&k.Keycode is Key.E or Key.Enter or Key.Space or Key.Escape)AdvanceLabDialog();GetViewport().SetInputAsHandled();}
+    void LabDialogInput(InputEvent e){if(e is InputEventKey{Pressed:true,Echo:false} k&&GameControls.Advance(k))AdvanceLabDialog();GetViewport().SetInputAsHandled();}
     async void VerifyLab()
     {
         SetProcess(false);
@@ -153,6 +153,9 @@ public partial class NoOoluth
             lab.Mount(0,NoOoluthLabLayout.Entry);lab.VerifyDepth();await Capture("rez-de-chaussee");
             lab.VerifyInteract("moteno",currentClimate,()=>LabTalking);
             if(!labBriefing||lab.BriefingActorCount!=4||labPortrait==null||BaseFree)throw new Exception("Briefing de Moteno non lancé.");
+            int briefingStart=labPage;
+            _UnhandledInput(new InputEventKey{Keycode=Key.Escape,Pressed=true});
+            if(!LabTalking||labPage!=briefingStart)throw new Exception("Échap a avancé le briefing.");
             await Capture("moteno");
             var speakers=new HashSet<string>();bool walked=false;
             for(int i=0;i<2000&&LabTalking;i++)
@@ -195,7 +198,30 @@ public partial class NoOoluth
             NativeProfile.NoOoluth.RememberSeason(7,3210);
             var snapshot=NativeProfile.NoOoluth.Export();if(!NoOoluthProgress.Valid(snapshot)||NoOoluthProgress.Restore(snapshot).LabFoot!=lab.Foot||snapshot.LabFloor!=2)throw new Exception("Reprise laboratoire perdue.");
             lab.VerifyTravel(NoOoluthLabLayout.Passages.First(p=>p.From==2).At,0,currentClimate);
-            LeaveLab();if(LabActive||!terrain.Can(Foot)||terrain.CityExitGuardsEnabled||!NativeProfile.NoOoluth.CityLabBriefed)throw new Exception("Retour cité / quota scénario incorrect.");
+            lab.Mount(0,NoOoluthLabLayout.Entry);
+            Input.ParseInputEvent(new InputEventKey{Pressed=true,Keycode=Key.S,PhysicalKeycode=Key.S});
+            Input.FlushBufferedEvents();
+            try
+            {
+                for(int frame=0;frame<40&&LabActive;frame++)lab!.Tick(.05f,currentClimate,true);
+                if(LabActive)throw new Exception("Impossible de sortir en marchant vers le sud.");
+            }
+            finally
+            {
+                Input.ParseInputEvent(new InputEventKey{Pressed=false,Keycode=Key.S,PhysicalKeycode=Key.S});
+                Input.FlushBufferedEvents();
+            }
+            EnterLab(0,NoOoluthLabLayout.Entry);
+            var exiting=lab!;
+            var clickExit=exiting.GetGlobalTransformWithCanvas()*new Vector2(835,864);
+            _UnhandledInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=clickExit});
+            for(int i=0;i<500&&LabActive;i++)exiting.Tick(.05f,currentClimate,true);
+            if(LabActive)throw new Exception("Sortie par clic impossible "+exiting.Foot);
+            EnterLab(0,new Vector2(835,742));
+            if(lab!.NearbyHint!="Sortie vers la cité")throw new Exception("Indication de sortie manquante.");
+            _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
+            if(LabActive||!terrain.Can(Foot)||terrain.CityExitGuardsEnabled||!NativeProfile.NoOoluth.CityLabBriefed)throw new Exception("Retour cité / quota scénario incorrect.");
+            GD.Print("LAB_EXIT_OK : marche, clic et interaction clavier après le briefing.");
             // Climate and natural obstacles still apply. Use an actually open exit
             // in the current season rather than demanding every seam be open.
             var exit=terrain.Connections.FirstOrDefault(c=>(c.From=="city"&&c.To!="city-annex"||c.To=="city"&&c.From!="city-annex")&&terrain.Segment(GroundAt(c.Start),c.End,out _,1.3f));
