@@ -24,6 +24,18 @@ internal static class NoOoluthEcologyProof
                 var s=t.PlayableSectors.Single(s=>s.Id==h.Sector);
                 Require(s.RegionId!="city"&&h.Species.Biomes.Contains(s.RegionId),"Habitat incompatible : "+h.Id);
                 if(h.Species.Id is "oreanes" or "veloceres")VerifyHerd(catalog,h,t,climate,s.Origin);
+                if(h.Id=="fouisseurs-craie-fossiles")
+                {
+                    var burrow=new NoOoluthEcology.Simulation(catalog);
+                    bool cloud=false;
+                    for(int i=0;i<100;i++)
+                    {
+                        burrow.Advance(h.Period/100f,climate);
+                        var a=burrow.Sample(h,0,Vector2.Zero,false);
+                        if(a.Dust>0){Require(a.Action=="special","Poussière pendant la marche.");cloud=true;}
+                    }
+                    Require(cloud&&burrow.Sample(h,0,Vector2.Zero,false,true).Dust==0,"Poussière des Fouisseurs.");
+                }
                 if(NoOoluthEcologyView.UnderIce(h,key))
                 {
                     Require(h.Waypoints.Length>0&&h.Waypoints.All(p=>unfrozen.ContainsWater(unfrozen.Origin+p)&&
@@ -76,6 +88,17 @@ internal static class NoOoluthEcologyProof
             }
         }
         GD.Print($"HERD {h.Id} {climate} {walked.Min():0}..{walked.Max():0} repos={rest} fuite={flight}");
+        if(h.Id=="veloceres-plateau")
+        {
+            var herd=new NoOoluthHerd(h,.33f);
+            for(int i=0;i<45;i++)herd.Update(i*.1,h.Center+Vector2.One*5000,true,false,0,Land);
+            Require(herd.Lookout(0,false)&&!herd.Lookout(1,false),"La sentinelle ne précède pas le groupe.");
+            for(int i=45;i<=50;i++)herd.Update(i*.1,h.Center+Vector2.One*5000,true,false,0,Land);
+            var line=Enumerable.Range(0,h.Count).Select(i=>herd.Pose(i,1,false)).ToArray();
+            herd.Update(5.1,h.Center+Vector2.One*5000,true,false,0,Land);
+            Require(line.All(a=>a.Action=="idle"&&a.Frame==4)&&line.Select((a,i)=>herd.Pose(i,1,false).Position==a.Position).All(x=>x)
+                &&!herd.Lookout(0,true),"Arrêt du troupeau ou réduction des animations.");
+        }
         if(h.Id=="oreanes-gue")
         {
             var herd=new NoOoluthHerd(h,.33f);

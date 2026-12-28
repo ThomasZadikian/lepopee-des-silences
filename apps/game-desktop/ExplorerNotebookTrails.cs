@@ -1,4 +1,5 @@
 using Godot;
+using Survey=NoOoluthProgress.Survey;
 using Track=NoOoluthProgress.Track;
 
 internal sealed partial class ExplorerNotebook
@@ -6,7 +7,10 @@ internal sealed partial class ExplorerNotebook
     Func<IReadOnlyList<Trail>?>? readTrails;
     Action<string?>? chooseTrail;
     string? selectedTrail;
-    bool readingShore,readingCalf;
+    enum FieldNote { None, Shore, Calf, Survey }
+    FieldNote fieldNote;
+    bool readingShore=>fieldNote==FieldNote.Shore;
+    bool readingCalf=>fieldNote==FieldNote.Calf;
     internal void BindTrails(Func<IReadOnlyList<Trail>?> read,Action<string?> choose)
     {
         readTrails=read;chooseTrail=choose;
@@ -42,19 +46,61 @@ internal sealed partial class ExplorerNotebook
         var progress=NativeProfile.NoOoluth;
         var marks=progress.Shore;
         var tracks=progress.Tracks;
-        if(tracks!=0)
+        var survey=progress.SurveyMarks;
+        List<(FieldNote Note,string Name,string Full,string Short)> notes=[];
+        if(tracks!=0)notes.Add((FieldNote.Calf,"CalfNotes","Le sentier des petits","Les petits"));
+        if(marks!=0)notes.Add((FieldNote.Shore,"ShoreNotes","Le rivage absent","Le rivage"));
+        if(survey!=0)notes.Add((FieldNote.Survey,"SurveyNotes","La ligne qui marchait","La lisière"));
+        for(int i=0;i<notes.Count;i++)
         {
-            ActionButton("CalfNotes",readingCalf?"Retour aux pistes":"Le sentier des petits",115,751,marks==0?520:260,()=>
+            var (note,name,full,shortTitle)=notes[i];
+            int pitch=528/notes.Count;
+            string label=fieldNote==note?(notes.Count==3?"Retour":"Retour aux pistes"):notes.Count==3?shortTitle:full;
+            ActionButton(name,label,115+i*pitch,751,pitch-8,()=>
             {
-                readingCalf=!readingCalf;readingShore=false;Render();journal.GetNode<Button>("CalfNotes").GrabFocus();
+                fieldNote=fieldNote==note?FieldNote.None:note;
+                Render();journal.GetNode<Button>(name).GrabFocus();
             });
+        }
+        if(fieldNote==FieldNote.Survey&&survey!=0)
+        {
+            bool sight=survey.HasFlag(Survey.Alignment),plateau=survey.HasFlag(Survey.Plateau);
+            bool grove=survey.HasFlag(Survey.Grove),carving=survey.HasFlag(Survey.Antlers);
+            Text("CRÊTES DE CRAIE    /    ARPENTEURS",114,200,550,30,18,ochre);
+            Text("La ligne qui marchait",110,231,565,66,46,Ink,true);
+            Rule(114,305,ochre);
+            void Entry(int y,string title,string hint)
+            {
+                Text(title,115,y,525,39,28,Ink,true);
+                Text(hint,118,y+41,525,60,20,ochre);
+            }
+            Entry(317,"Les Vigies",sight?"Les tours et le relief coïncident. Seule la lisière a changé de place.":"Au belvédère, comparer les visées de la table des arpenteurs.");
+            Entry(419,"Le Dos blanc",plateau?"Quand les Vélocères s’arrêtent, ils forment une ligne. Beaucoup trop basse.":"Près de l’abri du haut plateau, chercher un piquet entaillé.");
+            Entry(521,"La marge du relevé",grove?"À la clairière écarlate, les bois d’une Ramure se confondent avec les branches.":
+                carving?"Sous la table, un petit animal gravé porte un arbre sur la tête.":"Un détail sous la table pourrait expliquer les ratures.");
+            if(survey.HasFlag(Survey.Fossil))
+                Entry(623,"Une autre piste","Même veine dans l’empreinte et la coquille. Comparer les stries au Bassin suspendu.");
+            Text(progress.ForestExplained?"Une forêt de bois rouges":"Deux relevés, une dispute",837,222,560,64,39,Gold,true);
+            if(progress.ForestExplained)
+            {
+                journal.AddChild(new TextureRect{Name="SurveySketch",Texture=GD.Load<Texture2D>(NoOoluth.SurveyPlate),
+                    Position=new(838,309),Size=new(536,268),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore});
+                Text("« "+NoOoluth.SurveyQuote+" »",842,604,533,122,23,ivory);
+                Text("— "+NativeProfile.DisplayName,842,702,533,44,23,Gold,true);
+                Text(grove?"Depuis la clairière écarlate, les Vigies sont à l’ouest-nord-ouest.":"Depuis le Dos blanc, les Vigies sont à l’ouest.",
+                    842,750,530,61,18,ivory);
+            }
+            else
+            {
+                Text("« J’ai repris la mesure au matin. La forêt était à gauche des tours. »",842,340,520,148,27,ivory,true);
+                Text("« Et moi à midi. À droite. Cesse de corriger mon relevé. »",842,515,520,148,27,ivory,true);
+                Text("Deux écritures, six heures d’écart.",842,707,535,75,20,Gold);
+            }
+            return;
         }
         if(marks!=0)
         {
-            ActionButton("ShoreNotes",readingShore?"Retour aux pistes":"Le rivage absent",tracks==0?115:383,751,tracks==0?520:252,()=>
-            {
-                readingShore=!readingShore;readingCalf=false;Render();journal.GetNode<Button>("ShoreNotes").GrabFocus();
-            });
             if(readingShore)
             {
                 Text("MARAIS DE VERRE    /    RELEVÉS",114,200,550,30,18,ochre);
@@ -150,7 +196,7 @@ internal sealed partial class ExplorerNotebook
             }
             Text((kind==TrailKind.Observation?options.FirstOrDefault():choice)?.Title??empty[index],118,y+60,530,61,21,ochre);
         }
-        if(marks==0&&tracks==0)Text("Tab · Parcourir les choix     Entrée · Valider",116,765,555,32,18,ochre);
+        if(notes.Count==0)Text("Tab · Parcourir les choix     Entrée · Valider",116,765,555,32,18,ochre);
         if(active==null)
         {
             Text("Le conseil de Moteno",837,252,558,72,43,Gold,true);

@@ -239,6 +239,7 @@ public partial class NoOoluth
             GD.Print("NOOOLUTH_LAB_MAP_OK : carte guidée, marche réelle après déverrouillage, découvertes conservées.");
             VerifyFieldTrails();
             VerifyCalf();
+            await VerifySurvey();
             await VerifyHunter();
             // Reload a genuine manual archive at the saved basement foot through
             // the normal NoOoluth entry point, not just a progress round-trip.

@@ -170,6 +170,13 @@ internal sealed class NoOoluthHerd
             }
             float speed=swift?(startled?161:62):lengths[^1]/(h.Period*.82f)*1.12f;
             if(family&&protection>0)speed+=36*protection;
+            // The first sentinel watches the ridge before the line stops.
+            // A real threat still takes precedence over this quiet signal.
+            if(Lookout(i,reduced))
+            {
+                a.Heading=4;a.Turn=0;a.Moving=false;a.Velocity=Vector2.Zero;
+                a.Rest+=dt;continue;
+            }
             var desired=(diff*(swift?2.4f:3.4f)).LimitLength(speed);
             if(desired.Length()<2.6f)desired=Vector2.Zero;
             a.Velocity=a.Velocity.MoveToward(desired,dt*(startled?335:swift?216:98));
@@ -195,6 +202,12 @@ internal sealed class NoOoluthHerd
             a.Stride?.Advance(a.Foot,a.Velocity,Width(i),a.Rest,dt);
         }
     }
+    internal bool Lookout(int i,bool reduced)
+    {
+        if(h.Id!="veloceres-plateau"||reduced||alarm>0||avoid>0)return false;
+        float phase=Mathf.PosMod(clock,12);
+        return phase>=(i==0?4:4.7f+.035f*(i%5))&&phase<6.3f;
+    }
     const float PiOver4=Mathf.Pi*.25f;
     static int Compass(Vector2 dir)=>Mathf.PosMod(Mathf.RoundToInt(dir.Angle()/PiOver4),8);
     float Width(int i)=>h.BodyWidth*(swift?(i%3==0?.76f:1f):(i%3==1?.76f:1.43f))*(1+.04f*Mathf.Sin(7.31f*i));
@@ -205,7 +218,7 @@ internal sealed class NoOoluthHerd
         bool moving=a.Velocity.Length()>2&&a.Rest==0;
         bool flight=swift&&alarm>0&&a.Velocity.Length()>80;
         bool sentinel=swift&&i%4==0;
-        string action=reduced?"idle":moving?(flight?"flight":"travel"):a.Rest>.52f&&!sentinel?"special":"idle";
+        string action=reduced||Lookout(i,reduced)?"idle":moving?(flight?"flight":"travel"):a.Rest>.52f&&!sentinel?"special":"idle";
         float animation=action=="special"?a.Rest-.52f+i*.29f:a.Distance/(width*(swift?.89f:.19f))+i*.231f;
         return new(a.Foot,Vector2.FromAngle(a.Heading*PiOver4),width,a.Valid?alpha:0,a.Heading,i,action,animation,a.Stride);
     }

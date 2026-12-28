@@ -79,7 +79,7 @@ internal static class NoOoluthEcology
         }
     }
 
-    internal readonly record struct Sample(Vector2 Position,Vector2 Direction,float Width,float Alpha,int Frame,float Phase,string Action,float AnimationTime,NoOoluthStride? Stride=null);
+    internal readonly record struct Sample(Vector2 Position,Vector2 Direction,float Width,float Alpha,int Frame,float Phase,string Action,float AnimationTime,NoOoluthStride? Stride=null,float Dust=0);
     // Logical group clock outlives streamed chunks and weather rebuilds.
     // Neighbouring groups need no per-member physics outside the camera.
     internal sealed class Simulation(Catalog catalog)
@@ -175,7 +175,8 @@ internal static class NoOoluthEcology
 
             float a=u*Mathf.Tau;
             int frame=0;
-            return new(p,v.Normalized(),width,presence[h.Id],frame,a,action,t+member*.37f);
+            float dust=h.Id=="fouisseurs-craie-fossiles"&&!reduced?Mathf.Clamp((rhythm-.93f)/.07f,0,1):0;
+            return new(p,v.Normalized(),width,presence[h.Id],frame,a,action,t+member*.37f,Dust:dust);
         }
     }
 }
@@ -187,6 +188,7 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
     internal const string AtlasPath="res://assets/noooluth-bassin/faune.webp";
     const int Budget=48;
     readonly Dictionary<(string,int),Line2D> wakes=[];
+    readonly Dictionary<(string,int),Sprite2D> dust=[];
     // The frozen plate has no open water. Only this authored circuit lies under ice.
     internal static bool UnderIce(NoOoluthEcology.Habitat h,string climate)
         =>h.Id=="nacrelles-vasque"&&climate=="frost";
@@ -335,6 +337,21 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
                     wake.DefaultColor=new Color(.83f,.96f,.91f,a.Alpha*(.29f+.07f*Mathf.Sin(t*2+i)));
                     wake.Visible=wake.Points.All(p=>s.ContainsWater(wake.Transform*p));
                 }
+                if(h.Id=="fouisseurs-craie-fossiles")
+                {
+                    if(!dust.TryGetValue(key,out var puff))
+                    {
+                        dust[key]=puff=new Sprite2D{Texture=brush,ZAsRelative=false,Material=shadowMaterial};
+                        parent.AddChild(puff);
+                    }
+                    // The last moment of the dig raises a short puff as the animal emerges.
+                    float u=a.Dust;
+                    puff.Visible=!reduced&&u>0;
+                    puff.Position=at+new Vector2(16*u,3-22*u);
+                    puff.Scale=new Vector2(96,59)*(.44f+.83f*u)/brush.GetSize();
+                    puff.ZIndex=node.Sprite.ZIndex+1;
+                    puff.Modulate=new Color(.97f,.88f,.72f,a.Alpha*.56f*Mathf.Sin(Mathf.Pi*u));
+                }
                 var luminous=h.Species.Render is "moth" or "newt"||h.Species.Id=="meduses-aeriennes";
                 node.Glow.Position=luminous?node.Sprite.Position-(swim?a.Direction*a.Width*.17f:Vector2.Zero):at;
                 float shadowWidth=h.Species.Id=="oreanes" ? (a.Frame is 2 or 6 ? .28f : a.Frame is 1 or 3 or 5 or 7 ? .48f : .62f) : land ? .62f : .78f;
@@ -349,6 +366,7 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
         foreach(var key in nodes.Keys.Where(k=>!keep.Contains(k)).ToArray())
         {
             if(wakes.Remove(key,out var wake))wake.QueueFree();
+            if(dust.Remove(key,out var puff))puff.QueueFree();
             var entry=nodes[key];parent.RemoveChild(entry.Sprite);entry.Sprite.QueueFree();parent.RemoveChild(entry.Glow);entry.Glow.QueueFree();nodes.Remove(key);small.Remove(key);
         }
         foreach(var path in sheets.Keys.Where(k=>!usedTextures.Contains(k)).ToArray())sheets.Remove(path);

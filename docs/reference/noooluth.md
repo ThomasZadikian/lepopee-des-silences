@@ -222,3 +222,25 @@ L’événement régional `oreane-tracks` encode dans `Step` la lanterne (1), la
 ### Recette
 
 Le test `noooluth-lab-smoke` place le groupe à la lanterne après le briefing. Il marche jusqu’aux ronces puis à la flaque, change de saison et rejoint les Berges par la fourche avant de revenir au Premier toit. Le trajet inverse au Voile utilise des positions de test. Vérifier le pli du dessin, le brouillard, la note de T7, la sauvegarde et l’unicité de la réserve. Les scénarios `noooluth-story-gates-smoke` et `noooluth-ecology-smoke` vérifient les appuis par climat et la réaction à l’approche puis à l’arrêt. En recette graphique Windows, contrôler le contraste de la mousse sous la pluie, le raccord du dessin plié, la lisibilité des deux boutons du carnet et le mouvement des adultes dans les virages.
+
+## Lot 7.4 · La ligne qui marchait
+
+L’enquête des Crêtes de craie commence après le briefing de Moteno. Les relevés peuvent être faits dans n’importe quel ordre. Le panorama animé des Vigies montre les tours et le relief. Le Bosquet ne s’y distingue pas assez pour constituer un repère fiable. La comparaison passe donc par une planche dessinée par les arpenteurs. Le carnet donne aussi la direction des Vigies depuis le plateau ou le Bosquet après leur examen.
+
+### Depuis les Vigies
+
+Au belvédère A2, E ou un clic à portée ouvre la contemplation. Tab ou le bouton de la table affiche les repères sur la vue peinte. Les flèches changent la cible. Viser successivement l’éperon et les tours avec E ou Entrée, ou cliquer sur un repère fixe pour tracer directement la visée entre les deux. La cime isolée donne un indice et laisse réessayer. Les deux positions de la lisière apparaissent sur la même vue. Échap permet de quitter la table puis la contemplation sans changer de position.
+
+### Enquête de terrain
+
+- Au Dos blanc (A3), examiner le piquet à l’ouest de l’abri. Les Vélocères forment une ligne trop basse pour expliquer le relevé. Une sentinelle se tourne avant le groupe. Une menace réelle garde la priorité sur cette halte.
+- Dans la clairière écarlate (F4), un bois tombé permet de reconnaître les Ramures rouges. On peut aussi examiner la gravure sous la table après la visée. Aucun animal ni climat précis n’est requis.
+- Aux Fossiles (A1), les Fouisseurs soulèvent un peu de poussière en fin de fouille. La veine de craie entre la coquille et l’empreinte rappelle le rivage du Bassin. Cette observation est indépendante et ne permet pas d’identifier l’auteur de l’empreinte.
+
+Le chapitre Pistes conserve le dessin comparatif et les indices. Quand les trois enquêtes coexistent, leurs boutons portent les libellés courts « Les petits », « Le rivage » et « La lisière ». À la table, la planche donne les directions depuis les Vigies des seuls lieux déjà examinés. L’enquête ne débloque ni route ni cellule de carte et ne crée aucun combat ou gain d’XP supplémentaire.
+
+L’événement régional `crags-survey` mémorise les bits de visée (1), du plateau (2), de la gravure (4), du Bosquet (8) et de l’empreinte (16). La résolution demande la visée, le plateau et au moins un des deux indices sur les bois. Chaque relevé validé déclenche un point de reprise en campagne.
+
+### Recette
+
+Le test `noooluth-lab-smoke` place le groupe aux Vigies, vérifie la fausse piste et la visée clavier, rouvre une archive manuelle, change de climat et marche jusqu’au piquet. Un second parcours utilise des positions de test aux Fossiles, au Bosquet et sur le plateau puis la souris au belvédère. Il contrôle la planche, le retour au point initial, le carnet et le brouillard. Les scénarios `noooluth-story-gates-smoke` et `noooluth-ecology-smoke` couvrent les appuis des six climats, la halte décalée, la fuite et la poussière. En recette Windows, contrôler l’alignement des réticules sur la vue peinte, les ombres de la table, le contraste de la gravure et la lecture du carnet en 1280 × 720.
