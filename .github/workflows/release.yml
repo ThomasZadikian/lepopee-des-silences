@@ -5,6 +5,8 @@ on:
     branches:
       - feature/native-godot
       - feature/introduction
+      - feature/noooluth-exploration
+      - build/noooluth-lot4
   workflow_dispatch:
   workflow_run:
     workflows:
@@ -25,7 +27,8 @@ jobs:
   windows:
     if: >-
       (github.event_name == 'push' &&
-       (github.ref == 'refs/heads/feature/native-godot' || github.ref == 'refs/heads/feature/introduction')) ||
+       (github.ref == 'refs/heads/feature/native-godot' || github.ref == 'refs/heads/feature/introduction' ||
+        github.ref == 'refs/heads/feature/noooluth-exploration' || github.ref == 'refs/heads/build/noooluth-lot4')) ||
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.conclusion == 'success' &&
