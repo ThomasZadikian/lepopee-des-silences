@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Progression;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -9,6 +10,24 @@ using Leds.GameEngine.Application.Runs;
 // Palace campaign rewards remain outside this small scripted path.
 internal sealed partial class NativePrologueInventory
 {
+    internal JourneyExperience Experience {get;private set;}=new();
+    static readonly string[] Expedition=["porteur","mane","thomas","mina"];
+    internal IReadOnlyList<ExperienceGain> LastGains {get;private set;}=[];
+    void Discover(string id,DiscoveryKind kind,IEnumerable<string>? present=null,int quest=0)
+        =>LastGains=Experience.Discover(id,kind,present??Expedition,quest);
+
+    internal IReadOnlyList<ExperienceGain> CommitExperience(SideBattleSession session,string receipt)
+    {
+        LastGains=session.Experience.Commit(Experience,receipt,session.View);
+        if(Godot.OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal)))
+        {
+            if(LastGains.Count!=(receipt=="clearing.wolf"?1:4)||LastGains.Any(g=>g.Amount<=0))
+                throw new InvalidOperationException("Gains de victoire incomplets.");
+            Godot.GD.Print($"JOURNEY_WIN {receipt} "+string.Join(" ",LastGains.Select(g=>$"{g.Owner}+{g.Amount}")));
+        }
+        return LastGains;
+    }
+
     internal const string TrinketKey="item.intro.camp-trinket";
     internal const string PencilKey="item.intro.alex-pencil", PencilSite="temple-crayon-alex", BlueSite="temple-pierre-bleue", LensRedSite="lentilles-pierre-rouge";
     internal const string LensHiddenRedSite="lentilles-cache-rouge", LensHiddenBlueSite="lentilles-cache-bleue", LensHiddenGreenSite="lentilles-cache-verte";
@@ -18,13 +37,14 @@ internal sealed partial class NativePrologueInventory
     internal void MarkTemplePresented()=>TemplePresented=true;
     internal bool HasAlexPencil=>collected.TryGetValue(PencilSite,out var pencil)&&pencil.Quantity>0;
     internal bool AlexPencilReturned=>Collected(PencilSite)&&!HasAlexPencil;
-    internal bool ReturnAlexPencil()
+    internal bool ReturnAlexPencil(IEnumerable<string>? present=null)
     {
         if(!HasAlexPencil||AlexRewardSites.Any(Collected))return false;
         // Construct the complete gift before committing its unique transaction.
         var rewards=AlexRewardSites.Select(site=>(site,item:CreatePickup(new(site,Guid.NewGuid(),DateTime.UtcNow)))).ToArray();
         collected[PencilSite].ConsumeOne();
         foreach(var gift in rewards)collected.Add(gift.site,gift.item);
+        Discover("basile.alex",DiscoveryKind.Quest,present,ExperienceRules.AlexQuest);
         return true;
     }
     internal void MarkCombatItemsConsumed(IEnumerable<Guid> ids)
@@ -42,14 +62,24 @@ internal sealed partial class NativePrologueInventory
     readonly PlayerProgression wallet=PlayerProgression.CreateDefault();
     internal int PalaceShards=>wallet.PalaceShardCount;
     internal bool HotelCrystalCollected {get;private set;}
-    internal bool CollectHotelCrystal(){if(!ArtsIntroduced||HotelCrystalCollected)return false;wallet.AwardCurrency(HotelFinds.CrystalShards);HotelCrystalCollected=true;return true;}
+    internal bool CollectHotelCrystal()
+    {
+        if(!ArtsIntroduced||HotelCrystalCollected)return false;
+        wallet.AwardCurrency(HotelFinds.CrystalShards);
+        HotelCrystalCollected=true;
+        Discover("hotel.crystal",DiscoveryKind.Veil,["porteur"]);
+        return true;
+    }
+
+    internal void RecordBasinObservation(string id,IEnumerable<string> present)
+        =>Discover(id,ExperienceRules.BasinKind(id),present);
     internal bool TrySpendPalaceShards(int amount)=>wallet.TrySpendCurrency(amount);
     static int PickupSiteLimit=>1+CrystalSites.Length+HerbSites.Length+3+LensHiddenSites.Length+AlexRewardSites.Length+FolieSites.Length+FernSites.Length;
     internal static readonly string[] CrystalSites=["cristal-tente","cristal-sentier"];
     internal static readonly string[] HerbSites=["herbe-ouest","herbe-sud","herbe-est"];
     internal sealed record PickupRecord(string Site,Guid ItemId,DateTime CreatedAtUtc,bool Consumed=false);
     internal sealed record CompanionResource(string Key,int Vitality,int Mana);
-    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups,bool PriestessReceived=false,bool PriestessPending=false,bool PriestessInscriptionRead=false,bool ArtsIntroduced=false,string[]? CompanionConversations=null,bool CompanionsTutorialSeen=false,bool TemplePresented=false,CompanionResource[]? Companions=null,bool LensNoteObserved=false,bool LensNoteTranslated=false,bool LensRockObserved=false,bool LensRockMoved=false,string[]? AnalyzedEnemyKeys=null,FolieEncounterMeter.Snapshot? FolieEncounter=null,GrottoProgress.Snapshot? Grotto=null,bool FernIntroComplete=false,bool FernRuneObserved=false,bool FernPlantObserved=false,string? FernRingOwner=null,bool HotelCrystalCollected=false,int PalaceShards=0,ForestGear[]? ForestEquipment=null,string[]? ExplorerKitOwners=null,MerchantSupply[]? MerchantSupplies=null);
+    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups,bool PriestessReceived=false,bool PriestessPending=false,bool PriestessInscriptionRead=false,bool ArtsIntroduced=false,string[]? CompanionConversations=null,bool CompanionsTutorialSeen=false,bool TemplePresented=false,CompanionResource[]? Companions=null,bool LensNoteObserved=false,bool LensNoteTranslated=false,bool LensRockObserved=false,bool LensRockMoved=false,string[]? AnalyzedEnemyKeys=null,FolieEncounterMeter.Snapshot? FolieEncounter=null,GrottoProgress.Snapshot? Grotto=null,bool FernIntroComplete=false,bool FernRuneObserved=false,bool FernPlantObserved=false,string? FernRingOwner=null,bool HotelCrystalCollected=false,int PalaceShards=0,ForestGear[]? ForestEquipment=null,string[]? ExplorerKitOwners=null,MerchantSupply[]? MerchantSupplies=null,JourneySnapshot? Experience=null);
     internal FolieEncounterMeter FolieEncounters {get;}=new();
     internal GrottoProgress Grotto {get;}=new();
     internal bool FernIntroComplete {get;private set;}
@@ -62,6 +92,7 @@ internal sealed partial class NativePrologueInventory
         var ring=CreatePickup(new PickupRecord(FernChestSite,Guid.NewGuid(),DateTime.UtcNow));
         collected[FolieKeySite].ConsumeOne();
         collected.Add(FernChestSite,ring);
+        Discover(FernChestSite,DiscoveryKind.Puzzle);
         return ring;
     }
     static bool IsPartyKey(string? key)=>key=="porteur"||key!=null&&CompanionLimits.ContainsKey(key);
@@ -88,7 +119,7 @@ internal sealed partial class NativePrologueInventory
     internal bool ObserveFernRune()
     {
         if(!FernIntroComplete||FernRuneObserved)return false;
-        FernRuneObserved=true;return true;
+        FernRuneObserved=true;Discover("fern.rune",DiscoveryKind.Lore);return true;
     }
     internal bool ObserveFernPlant()
     {
@@ -101,7 +132,11 @@ internal sealed partial class NativePrologueInventory
         FernIntroComplete=true;return true;
     }
     internal bool AnalyzeGrottoRunes()=>Grotto.RunesObserved&&!Grotto.RunesAnalyzed&&
-        TryApplyContextualArt("thomas","read-ancient-text",Grotto.Analyze);
+        TryApplyContextualArt("thomas","read-ancient-text",()=>
+        {
+            if(!Grotto.Analyze())return false;
+            Discover("grotto.runes",DiscoveryKind.Lore);return true;
+        });
     readonly HashSet<string> analyzedEnemies=new(StringComparer.OrdinalIgnoreCase);
     internal IReadOnlyCollection<string> KnownAnalyzedEnemyKeys=>analyzedEnemies;
     internal void RememberAnalyzedEnemy(string key)
@@ -165,8 +200,8 @@ internal sealed partial class NativePrologueInventory
     internal bool LensRockMoved {get;private set;}
     internal void ObserveLensNote(){if(ArtsIntroduced)LensNoteObserved=true;}
     internal void ObserveLensRock(){if(ArtsIntroduced)LensRockObserved=true;}
-    internal bool ReadLensNote()=>LensNoteObserved&&!LensNoteTranslated&&TryApplyContextualArt("thomas","read-ancient-text",()=>{LensNoteTranslated=true;return true;});
-    internal bool MoveLensRock()=>LensRockObserved&&!LensRockMoved&&TryApplyContextualArt("mina","move-heavy-object",()=>{LensRockMoved=true;return true;});
+    internal bool ReadLensNote()=>LensNoteObserved&&!LensNoteTranslated&&TryApplyContextualArt("thomas","read-ancient-text",()=>{LensNoteTranslated=true;Discover("lens.note",DiscoveryKind.Lore);return true;});
+    internal bool MoveLensRock()=>LensRockObserved&&!LensRockMoved&&TryApplyContextualArt("mina","move-heavy-object",()=>{LensRockMoved=true;Discover("lens.rock",DiscoveryKind.Puzzle);return true;});
 
     internal bool CanSoothe(string key)
     {
@@ -204,13 +239,19 @@ internal sealed partial class NativePrologueInventory
     // Called at the completion of the authored introduction scene.
     internal void IntroduceArtsFromStory()=>ArtsIntroduced=true;
     internal bool PriestessInscriptionRead {get;private set;}
-    internal void ObservePriestessInscription()=>PriestessInscriptionRead=true;
+    internal void ObservePriestessInscription()
+    {
+        if(PriestessInscriptionRead)return;
+        PriestessInscriptionRead=true;
+        Discover("temple.inscription",DiscoveryKind.Lore);
+    }
     internal bool PriestessReceived {get;private set;}
     internal bool PriestessPending {get;private set;}
     internal bool ReceivePriestessBlessing()
     {
         if(!PriestessInscriptionRead||PriestessReceived)return false;
         PriestessReceived=PriestessPending=true;
+        Discover("temple.prayer",DiscoveryKind.Puzzle);
         return true;
     }
 
@@ -267,11 +308,15 @@ internal sealed partial class NativePrologueInventory
         return item;
     }
 
-    internal RunItem? Collect(string site)
+    internal RunItem? Collect(string site,IEnumerable<string>? present=null)
     {
         if(!IsSite(site)||site==FernChestSite||FernRedSites.Contains(site)&&!FernIntroComplete||AlexRewardSites.Contains(site)||Collected(site)||(LensHiddenSites.Contains(site)||FolieSites.Contains(site))&&!ArtsIntroduced)return null;
         var item=CreatePickup(new PickupRecord(site,Guid.NewGuid(),DateTime.UtcNow));
-        collected.Add(site,item);return item;
+        collected.Add(site,item);
+        if(site is PencilSite or BlueSite||LensHiddenSites.Contains(site)||FernRedSites.Contains(site)||
+           CrystalSites.Contains(site)||HerbSites.Contains(site))
+            Discover(site,DiscoveryKind.Veil,present);
+        return item;
     }
 
     internal bool CanUseApple(string key)=>Resource(key) is {} target&&!target.IsDefeated&&(target.CurrentVitality<target.MaxVitality||target.Mana<target.MaxMana)&&Count(HotelFinds.AppleKey)>0;
@@ -308,12 +353,12 @@ internal sealed partial class NativePrologueInventory
     }
 
     internal Snapshot Export()=>new(Vitality,Mana,collected.OrderBy(p=>p.Key,StringComparer.Ordinal)
-        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen,TemplePresented,companions.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new CompanionResource(c.Key,c.Value.CurrentVitality,c.Value.Mana)).ToArray(),LensNoteObserved,LensNoteTranslated,LensRockObserved,LensRockMoved,analyzedEnemies.Order(StringComparer.OrdinalIgnoreCase).ToArray(),FolieEncounters.Export(),Grotto.Export(),FernIntroComplete,FernRuneObserved,FernPlantObserved,FernRingOwner,HotelCrystalCollected,PalaceShards,forestGear.OrderBy(g=>g.Id).ToArray(),explorerKitOwners.Order(StringComparer.Ordinal).ToArray(),ExportMerchantSupplies());
+        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen,TemplePresented,companions.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new CompanionResource(c.Key,c.Value.CurrentVitality,c.Value.Mana)).ToArray(),LensNoteObserved,LensNoteTranslated,LensRockObserved,LensRockMoved,analyzedEnemies.Order(StringComparer.OrdinalIgnoreCase).ToArray(),FolieEncounters.Export(),Grotto.Export(),FernIntroComplete,FernRuneObserved,FernPlantObserved,FernRingOwner,HotelCrystalCollected,PalaceShards,forestGear.OrderBy(g=>g.Id).ToArray(),explorerKitOwners.Order(StringComparer.Ordinal).ToArray(),ExportMerchantSupplies(),Experience.Export());
 
     internal static bool Valid(Snapshot? snapshot)
     {
         if(snapshot is null)return true; // legacy save
-        if(snapshot.PalaceShards<0||snapshot.HotelCrystalCollected&&!snapshot.ArtsIntroduced||!ValidForestGear(snapshot)||!ValidMerchantSupplies(snapshot)||!ValidResourceCaps(snapshot))return false;
+        if(!JourneyExperience.Valid(snapshot.Experience)||snapshot.PalaceShards<0||snapshot.HotelCrystalCollected&&!snapshot.ArtsIntroduced||!ValidForestGear(snapshot)||!ValidMerchantSupplies(snapshot)||!ValidResourceCaps(snapshot))return false;
         var stats=Stats;
         var conversations=snapshot.CompanionConversations??[];
         var resources=snapshot.Companions;
@@ -342,6 +387,7 @@ internal sealed partial class NativePrologueInventory
     {
         if(!Valid(snapshot))throw new InvalidDataException("Inventaire du prologue incompatible.");
         var inventory=new NativePrologueInventory();
+        inventory.Experience=JourneyExperience.Restore(snapshot?.Experience);
         inventory.ArtsIntroduced=snapshot?.ArtsIntroduced??false;
         inventory.HotelCrystalCollected=snapshot?.HotelCrystalCollected??false;
         if(snapshot is {PalaceShards:>0})inventory.wallet.AwardCurrency(snapshot.PalaceShards);
@@ -379,6 +425,7 @@ internal sealed partial class NativePrologueInventory
 
     static CompanionResource[] DefaultCompanions()=>CompanionLimits.Select(p=>new CompanionResource(p.Key,p.Value.Vitality,p.Value.Mana)).ToArray();
     internal static bool Equivalent(Snapshot? a,Snapshot? b)=>a is null||b is null?a is null&&b is null:
+        JourneyExperience.Equivalent(a.Experience,b.Experience)&&
         (a.MerchantSupplies??[]).OrderBy(g=>g.ItemId).SequenceEqual((b.MerchantSupplies??[]).OrderBy(g=>g.ItemId))&&
         (a.ForestEquipment??[]).OrderBy(g=>g.Id).SequenceEqual((b.ForestEquipment??[]).OrderBy(g=>g.Id))&&(a.ExplorerKitOwners??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.ExplorerKitOwners??[])&&a.HotelCrystalCollected==b.HotelCrystalCollected&&a.PalaceShards==b.PalaceShards&&a.FernRingOwner==b.FernRingOwner&&a.FernRuneObserved==b.FernRuneObserved&&a.FernPlantObserved==b.FernPlantObserved&&a.FernIntroComplete==b.FernIntroComplete&&a.Grotto==b.Grotto&&a.FolieEncounter==b.FolieEncounter&&(a.AnalyzedEnemyKeys??[]).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(b.AnalyzedEnemyKeys??[])&&a.LensNoteObserved==b.LensNoteObserved&&a.LensNoteTranslated==b.LensNoteTranslated&&a.LensRockObserved==b.LensRockObserved&&a.LensRockMoved==b.LensRockMoved&&a.TemplePresented==b.TemplePresented&&a.Vitality==b.Vitality&&a.Mana==b.Mana&&a.ArtsIntroduced==b.ArtsIntroduced&&a.PriestessInscriptionRead==b.PriestessInscriptionRead&&a.PriestessReceived==b.PriestessReceived&&a.PriestessPending==b.PriestessPending&&a.Pickups.SequenceEqual(b.Pickups)&&a.CompanionsTutorialSeen==b.CompanionsTutorialSeen&&
         (a.Companions??DefaultCompanions()).OrderBy(x=>x.Key,StringComparer.Ordinal).SequenceEqual((b.Companions??DefaultCompanions()).OrderBy(x=>x.Key,StringComparer.Ordinal))&&

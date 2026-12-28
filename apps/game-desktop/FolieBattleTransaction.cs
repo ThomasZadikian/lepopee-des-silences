@@ -36,6 +36,7 @@ internal sealed class FolieBattleTransaction
         ended=true;
         if(status!="Completed")return null;
         Inventory.FolieEncounters.Complete();
+        Inventory.CommitExperience(Session,"folie."+Inventory.FolieEncounters.Completed);
         var result=checkpoint with {Bag=Inventory.Export()};
         if(!NativePrologueSave.Valid(result))
             throw new InvalidOperationException("Le résultat de la rencontre ne peut pas être sauvegardé.");

@@ -154,7 +154,7 @@ public partial class NoOoluth
             if(output!=null&&DisplayServer.GetName()!="headless")
             {await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);using var image=GetViewport().GetTexture().GetImage();image.SavePng(System.IO.Path.Combine(output,"cristal-voile.png"));}
             hotel.VerifyLootApproach(true,currentClimate);
-            if(inventory.PalaceShards!=15||!inventory.HotelCrystalCollected||!HotelTalking||inventory.CollectHotelCrystal())throw new Exception("Crédit cristal ou dialogue invalide.");
+            if(inventory.LastGains is not [{Owner:"character.player.self",Amount:10}]||inventory.PalaceShards!=15||!inventory.HotelCrystalCollected||!HotelTalking||inventory.CollectHotelCrystal())throw new Exception("Crédit cristal ou dialogue invalide.");
             if(output!=null&&DisplayServer.GetName()!="headless")
             {await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);using var image=GetViewport().GetTexture().GetImage();image.SavePng(System.IO.Path.Combine(output,"monnaie-palais.png"));}
             while(HotelTalking){if(hotelSleepChoice)DeclineHotelSleep();else AdvanceHotelSpeech();}

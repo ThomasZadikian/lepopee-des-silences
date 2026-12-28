@@ -24,6 +24,7 @@ internal sealed class GrottoBattleTransaction
         if(ended||Session.View.Status!=status||status=="Active")throw new InvalidOperationException("Verdict de la salamandre invalide.");
         ended=true;if(status!="Completed")return null;
         if(!Inventory.Grotto.Complete())throw new InvalidOperationException("La victoire ne peut être validée qu’une fois.");
+        Inventory.CommitExperience(Session,"grotto.salamander");
         var saved=checkpoint with{Bag=Inventory.Export()};
         if(!NativePrologueSave.Valid(saved))throw new InvalidOperationException("Reprise après la salamandre invalide.");
         return saved;

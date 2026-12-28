@@ -31,7 +31,7 @@ public partial class Camp
     void CollectPickup(MapPickup pickup)
     {
         if(!PickupAvailable(pickup.Site.Id)||pos.DistanceTo(pickup.Site.Stand)>=55)return;
-        var item=NativeProfile.Inventory.Collect(pickup.Site.Id);
+        var item=NativeProfile.Inventory.Collect(pickup.Site.Id,ExplorerNotebook.Party(NativeProfile.DisplayName,phase).Select(e=>e.Key));
         if(item==null)return;
         ExplorationSoundscape.Cue(this,"pickup");
         pickup.Sprite.Hide();Say($"Objet obtenu : {item.DisplayName} ×1");

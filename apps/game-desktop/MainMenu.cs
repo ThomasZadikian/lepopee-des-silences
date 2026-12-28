@@ -50,6 +50,12 @@ public partial class MainMenu : Control
     {
         GameControls.Initialize();
         var args=OS.GetCmdlineUserArgs();
+        if(args.Contains("--experience-smoke"))
+        {
+            try{ExperienceProof.Verify();GetTree().Quit();}
+            catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
+            return;
+        }
         if(args.Contains("--passage-visual-smoke")){CallDeferred(nameof(StartPassageVisualProof));return;}
         if(args.Contains("--faille-flow-smoke")&&!GetTree().Root.HasMeta("fern_flow_started"))
         {

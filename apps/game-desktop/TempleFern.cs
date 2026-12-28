@@ -570,7 +570,9 @@ public partial class TempleFern : Node2D
         Require(!CanExplore&&activeObservation==FernObservation.Plant,"La plante doit ouvrir la réplique de Mina après le déplacement réel.");
         Read();Require(inventory.FernPlantObserved,"La note de Mina est consignée.");
         Click(ObservationSpots[(int)FernObservation.Plant].Anchor);Walk();Read();
-        Require(NativePrologueInventory.Equivalent(before with{FernRuneObserved=true,FernPlantObserved=true},inventory.Export()),"Aucun PM, objet ou changement de quête en observant, même plusieurs fois.");
+        var withRune=NativePrologueInventory.Restore(before);
+        withRune.ObserveFernRune();
+        Require(NativePrologueInventory.Equivalent(withRune.Export() with{FernPlantObserved=true},inventory.Export()),"Aucun PM, objet ou changement de quête en observant, même plusieurs fois.");
         var restored=NativePrologueInventory.Restore(inventory.Export());
         var notes=NativeDiscoveries.Read(restored).Where(e=>e.Key.StartsWith("temple.faille-")).ToArray();
         Require(notes.Length==2&&notes.All(n=>!n.Resolved)&&FernObjective=="Rejoignez le passage au fond de la grotte","Seules les deux observations figurent au carnet et le passage reste l'objectif.");

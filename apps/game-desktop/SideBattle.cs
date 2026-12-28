@@ -460,6 +460,7 @@ public partial class SideBattle : Control
             {
                 var hero=view.Allies.Single().Combatant;
                 NativeProfile.Inventory=new(hero.CurrentVitality,hero.Mana);
+                if(session is SideBattleSession tutorial)NativeProfile.Inventory.CommitExperience(tutorial,"clearing.wolf");
                 ClearingIntro.OpenAfterBattle(GetTree());
             }
             else {if(IsClearing)NativeProfile.NewPrologue=false;GetTree().ChangeSceneToFile(NativeProfile.MenuScene);}

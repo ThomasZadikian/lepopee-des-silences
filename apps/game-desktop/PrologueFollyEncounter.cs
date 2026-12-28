@@ -53,6 +53,8 @@ internal static class PrologueFollyEncounter
                 RunCharacterStatSnapshot.Create(inventory.MaxVitalityFor(entry.Slug),c.AttackPower,c.Defense,c.StartingGuard,c.Speed,c.Initiative,c.Focus,c.Mana,c.Charge,c.MagicAttack,c.MagicDefense)));
         }
         var snapshots=heroes.Select(h=>RunCharacterSnapshot.Create(Guid.NewGuid(),h.Key=="porteur"?"character.player.self":"character."+h.Key,h.Name,h.Stats,[],emotionalRegisterCode:h.Register)).ToArray();
+        foreach(var member in snapshots)
+            member.ReplaceTalentKeys(inventory.Experience.Read(member.DefinitionKey).Talents);
         var player=Guid.NewGuid();
         var matrix=EmotionalAffinityMatrixSnapshot.Create("preview-prologue-neutral",
             from attack in Enum.GetValues<EmotionalType>() from defense in Enum.GetValues<EmotionalType>()

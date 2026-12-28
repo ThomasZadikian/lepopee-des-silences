@@ -14,7 +14,7 @@ public partial class Camp
 
     void ReceiveAlexPencilReward()
     {
-        if(!NativeProfile.Inventory.ReturnAlexPencil())return;
+        if(!NativeProfile.Inventory.ReturnAlexPencil(ExplorerNotebook.Party(NativeProfile.DisplayName,phase).Select(e=>e.Key)))return;
         Say("2 herbes médicinales · 1 pierre gravée rouge",5);
         Save(showNotice:false);
     }

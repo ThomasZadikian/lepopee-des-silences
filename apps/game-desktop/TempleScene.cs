@@ -700,7 +700,12 @@ public partial class TempleScene : Node2D
         var camp=GetTree().Root.HasMeta("camp_inventory_verified")?
             JsonSerializer.Deserialize<NativePrologueInventory.Snapshot>(GetTree().Root.GetMeta("camp_inventory_verified").AsString()):null;
         var temple=NativeProfile.Inventory.Export();
-        Require(camp!=null&&NativePrologueInventory.Equivalent(camp,temple with{TemplePresented=camp.TemplePresented,Pickups=temple.Pickups.Where(p=>p.Site!=NativePrologueInventory.PencilSite&&p.Site!=NativePrologueInventory.BlueSite).ToArray(),PriestessReceived=false,PriestessPending=false,PriestessInscriptionRead=false,CompanionConversations=camp.CompanionConversations,CompanionsTutorialSeen=camp.CompanionsTutorialSeen})&&
+        var expected=NativePrologueInventory.Restore(camp);
+        expected.ObservePriestessInscription();
+        expected.ReceivePriestessBlessing();
+        expected.Collect(NativePrologueInventory.PencilSite);
+        expected.Collect(NativePrologueInventory.BlueSite);
+        Require(camp!=null&&NativePrologueInventory.Equivalent(camp with{Experience=expected.Experience.Export()},temple with{TemplePresented=camp.TemplePresented,Pickups=temple.Pickups.Where(p=>p.Site!=NativePrologueInventory.PencilSite&&p.Site!=NativePrologueInventory.BlueSite).ToArray(),PriestessReceived=false,PriestessPending=false,PriestessInscriptionRead=false,CompanionConversations=camp.CompanionConversations,CompanionsTutorialSeen=camp.CompanionsTutorialSeen})&&
             temple.PriestessInscriptionRead&&temple.PriestessReceived&&temple.PriestessPending&&temple.CompanionsTutorialSeen&&
             NativeProfile.Inventory.KnowsConversation(NativeCompanionNotes.HearthSource),
             "conservation exacte du Camp et acquisition unique de la bénédiction dans le Temple");

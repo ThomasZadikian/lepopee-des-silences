@@ -143,3 +143,27 @@ Les quatre états de passage utilisent des traits distincts sur la carte et dans
 Les préférences sont locales à l’installation Godot et communes aux parties. Le jeu remplace `user://preferences.json` après écriture d’un fichier temporaire. Si le fichier est absent ou invalide, les réglages initiaux s’appliquent. Les options de lancement `--reduced-motion` et `--no-parallax` ont priorité pour la session sans écraser les choix mémorisés.
 
 Les tests natifs ignorent le fichier utilisateur. Le scénario `--title-smoke` vérifie les conflits de touches, la validation, l’annulation, la persistance dans un fichier isolé et le retour aux valeurs initiales (`PREFERENCES_OK`). Le scénario `--noooluth-lab-smoke` vérifie que changer les paramètres en pause conserve la position, les découvertes de la carte, l’écologie et la progression (`PREFERENCES_FOREST_OK`). Le scénario `--noooluth-cartography-smoke` compare les quatre motifs de la légende.
+
+## Expérience de l’expédition · lot 6
+
+Le moteur de progression de la campagne narrative se trouve dans `services/game-engine/src/Leds.GameEngine.Application/Progression`. L’interface de dépense et la présentation des gains sont en attente de validation artistique. Les points gagnés restent en réserve. Le mode d’entraînement, les prévisualisations, le rêve de Mina et les traversées historiques du Palais ne versent rien dans cette réserve.
+
+### Seuils et talents
+
+Chaque héros conserve son propre solde. Les seuils de la première courbe sont 1 000, 2 000, 3 500, 5 500, 8 000, 11 000, 15 000 et 20 000 XP. Une attribution peut franchir plusieurs seuils. Chaque seuil donne un point. Au dernier seuil configuré, le surplus reste en réserve et les pourcentages utilisent le dernier coût connu.
+
+Le nombre de seuils franchis ne participe ni au calcul des caractéristiques ni au niveau des ennemis. La sélection passe par `HeroTalentTrees.ValidateSelection`. Les anneaux investis et les talents héroïques coûtent un point chacun. Le talent final automatique ne coûte aucun point supplémentaire. Les effets et le niveau de combat restent ceux de l’arbre existant. La sélection peut être révisée gratuitement hors combat. Les combats de groupe du prologue transmettent les choix à la fabrique de combat existante.
+
+### Attribution
+
+Le loup du tutoriel vaut 30 XP de base, le Veilleur 35, la Particule 25 et la Salamandre géante 200. Le niveau applique un facteur de 1 + 0,15 × (niveau − 1). Les coefficients de rareté, du commun au chromatique, valent 1, 1,25, 1,75, 2,25, 2,75 et 3,25. Le moteur arrondit chaque ennemi puis la somme bonifiée de chaque héros, les demis vers le haut. Les créatures invoquées après le début du combat sont exclues.
+
+Le groupe ne partage pas un pot commun. Un héros vivant au départ ou réanimé garde son gain même s’il tombe ensuite. Le moteur utilise les impacts effectifs et les sources des effets périodiques. Une part égale des PV et de la garde adverses initiaux ou un quart de la vitalité maximale moyenne des alliés permet d’atteindre le plafond de 30 %. Les actions de soutien complètent ce score selon les événements observables. Une analyse est créditée une fois par espèce et les protections attendent une absorption ou un impact. Les objets suivent leurs effets. L’ouverture de l’inventaire et les soins sans effet ne rapportent rien. Seules les victoires confirmées par le parcours narratif inscrivent un reçu.
+
+Les objets sous le Voile valent 1 % du coût du palier en cours. Les inscriptions majeures et les observations volontaires ordinaires du Bassin valent 2 %. La bénédiction, le déplacement du rocher et l’ouverture du coffre de la Faille valent 3 %. La fleur de l’îlot, la pouponnière et la halte des noctuelles valent 4 %. Le retour du crayon à Basile vaut 100 XP fixes. Les observations régionales automatiques ne donnent rien. Le camp suit le recrutement, le Bassin exclut les absents et le cristal de l’hôtel concerne le Porteur seul.
+
+### Sauvegardes et vérification
+
+Le bloc facultatif `Bag.Experience` du point de reprise conserve les soldes, les talents et les reçus de victoire et de découverte. Le total et les seuils déterminent les points acquis. La sélection détermine les points dépensés. Le chargement contrôle leur cohérence. Les anciennes archives démarrent sans XP rétroactive et gardent leurs découvertes et objets déjà consommés. Une évolution de la courbe affectant les soldes sauvegardés exigera une migration versionnée.
+
+Le scénario `--experience-smoke` couvre les coefficients, les soldes, les investissements et des événements de contribution simulés. Les scénarios `--desktop-flow-smoke`, `--folie-encounter-flow-smoke` et `--grotte-flow-smoke` vérifient les gains dans les combats joués par le moteur. Les scénarios de l’hôtel et du Bassin vérifient les bénéficiaires et la reprise nocturne.

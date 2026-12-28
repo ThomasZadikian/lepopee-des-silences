@@ -110,6 +110,8 @@ public partial class NoOoluth
                 for(int i=0;i<2500&&(Foot.DistanceTo(picked)>3||path.Count>0||basinQueued>=0);i++)Tick(.06f,false,i%12==0);
                 CheckClimate((basinMask&1)!=0&&Foot.DistanceTo(picked)<4&&terrain.Can(BasinAt(648,462))&&cartography.RouteAccess("basin-night-channel-0")==NoOoluthCartography.Access.Temporary,"Ouverture nocturne et carte synchronisées");
                 TestWalk(BasinAt(864,408));CheckClimate(ObserveBasin()&&climateDiscoveries.Contains("basin-night-nursery"),"Observation de la pouponnière");
+                CheckClimate(inventory.LastGains.Count==3&&inventory.LastGains.All(g=>g.Owner!="character.mane"&&g.Amount==40),
+                    "Les présents seuls reçoivent le secret nocturne.");
                 BasinProofSave("noooluth-basin-resume-night");return;
             }
             if(stage=="noooluth-basin-resume-night")
@@ -117,6 +119,11 @@ public partial class NoOoluth
                 CheckClimate(connected&&NativeProfile.NoOoluth.HizumiMissing&&currentClimate==NoOoluthWeather.Climate.Darkness&&
                     (basinMask&1)!=0&&Foot.DistanceTo(BasinAt(864,408))<2&&terrain.Can(Foot)&&climateDiscoveries.Contains("basin-night-nursery"),"Nuit restaurée sur un appui temporaire avec son observation");
                 CheckClimate(cartography.RouteAccess("basin-night-channel-0")==NoOoluthCartography.Access.Temporary,"Carte nocturne restaurée");
+                var xpBeforeReturn=inventory.Experience.Export();
+                CheckClimate(xpBeforeReturn!=null&&xpBeforeReturn.Receipts.Contains("find/basin-night-nursery")&&
+                    ObserveBasin()&&Leds.GameEngine.Application.Progression.JourneyExperience.Equivalent(
+                        xpBeforeReturn,inventory.Experience.Export()),"Secret dupliqué après rechargement.");
+                GD.Print("BASIN_XP_RESUME_OK");
                 TestWalk(west);TestWalk(north);TestWalk(BasinEnds[1][0]);
                 for(int i=0;i<50&&(basinMask&2)==0;i++)Tick(.06f,false,i%5==0);
                 CheckClimate((basinMask&2)!=0&&cartography.RouteAccess("basin-night-channel-1")==NoOoluthCartography.Access.Temporary,"Passage des noctuelles et carte");

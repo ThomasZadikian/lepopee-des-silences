@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Progression;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Combats;
@@ -22,6 +23,7 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
     internal static readonly string[] Presets = ["melee", "ranged", "magic", "area"];
     public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
     internal Run Run { get; }
+    internal CombatExperience Experience {get;}
     public TacticalCombatRuntimeDto View { get; private set; }
     public IReadOnlyList<TacticalCombatEventDto> Opening { get; }
     readonly CombatSkillEffectResolver resolver = new();
@@ -84,12 +86,14 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
         var fight = run.RequireActiveTacticalCombat();
         enemies=BattleCommandRouter.CreateEnemyDriver(resolver,this,
             run.Seed==ClearingEncounter.Key?ClearingEncounter.ScriptedEnemyMove:null);
+        Experience=new(TacticalCombatRuntimeDto.FromDomain(fight, CombatItemHelper.GetUsableBattleItems(run, fight), run));
         var opening = DeveloperCombatTraining.Opening(fight);
         var first = enemies.PlayWhileEnemyHasInitiative(fight);
         Opening = opening == null ? first.Events : [opening, .. first.Events];
         CombatDamageRecorder.Record(fight, Opening);
         if (fight.Status != CombatStatus.Active) outcome.ApplyOutcomeAsync(run, fight, UtcNow).GetAwaiter().GetResult();
         View = TacticalCombatRuntimeDto.FromDomain(fight, CombatItemHelper.GetUsableBattleItems(run, fight), run);
+        Experience.Observe(Opening,View);
     }
 
     internal record Order(string Key, Guid Actor, Guid? Target = null, string? Rank = null,
@@ -124,6 +128,7 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
         var fightBefore=Run.RequireActiveTacticalCombat();
         var response=await BattleCommandRouter.Send(Run,o,this,this,this,resolver,enemies,outcome,CancellationToken.None);
         View = response.Combat;
+        Experience.Observe(response.Events,View);
         if(scenarioInventory is { ArtsIntroduced:true } inventory)
         {
             inventory.SyncCombatResources(fightBefore);
