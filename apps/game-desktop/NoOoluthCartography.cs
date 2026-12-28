@@ -48,11 +48,11 @@ internal sealed partial class NoOoluthCartography : Node
     int tutorialPage;
     string[] tutorialPages=[];
     internal bool TutorialActive=>tutorialDone!=null;
-    static readonly string[] TutorialText=[
+    static string[] TutorialText=>[
         "Votre carte se dessine automatiquement à mesure que vous explorez. Les parties encore inconnues restent masquées. Vos découvertes précédentes sont conservées.",
         "Votre position est indiquée par le point doré. Les lieux et événements importants apparaissent sur la carte lorsque vous les découvrez. La légende distingue les passages ouverts, temporaires, fermés ou inconnus.",
         "Les saisons modifient certains chemins. La carte et la mini-carte actualisent les passages connus sans effacer vos découvertes. Revenez dans les lieux déjà visités pour découvrir de nouvelles voies.",
-        "La mini-carte se trouve en haut à droite pendant l’exploration. Cliquez dessus, utilisez la touche M ou choisissez Carte dans le menu pour consulter cet atlas à tout moment."
+        $"La mini-carte se trouve en haut à droite pendant l’exploration. Cliquez dessus, utilisez la touche {GameControls.Label(GameControls.Map)} ou choisissez Carte dans le menu pour consulter cet atlas à tout moment."
     ];
     internal int[] ExploredCells=>Enumerable.Range(0,CellCount).Where(i=>revealed[i]).ToArray();
     internal string[] DiscoveredRegions=>discovered.Order(StringComparer.Ordinal).ToArray();
@@ -199,6 +199,12 @@ internal sealed partial class NoOoluthCartography : Node
         return Image.CreateFromData(Columns,Rows,false,Image.Format.Rgba8,pixels);
     }
 
+    internal void RefreshPreferences()
+    {
+        if(miniButton!=null)miniButton.TooltipText=$"Carte de No’Ooluth ({GameControls.Label(GameControls.Map)})";
+        if(full!=null)foreach(var legend in full.GetChildren().OfType<Legend>())legend.QueueRedraw();
+        QueueMaps();
+    }
     void QueueMaps()
     {
         mini?.Refresh();atlas?.Refresh();
@@ -217,7 +223,7 @@ internal sealed partial class NoOoluthCartography : Node
         // aesthetic. It cannot steal arrow-key input during ordinary movement.
         miniButton=new Button{Name="OuvrirCarte",Position=mini.Position,Size=mini.Size,
             Flat=true,FocusMode=Control.FocusModeEnum.None, MouseDefaultCursorShape=Control.CursorShape.PointingHand,
-            TooltipText="Carte de No’Ooluth (M)"};
+            TooltipText=$"Carte de No’Ooluth ({GameControls.Label(GameControls.Map)})"};
         var blank=new StyleBoxEmpty();
         foreach(string name in new[]{"normal","hover","pressed","focus","disabled"})
             miniButton.AddThemeStyleboxOverride(name,blank);
@@ -333,6 +339,13 @@ internal sealed partial class NoOoluthCartography : Node
 
     // One control renders both maps from the same material and projection.
     // Only its source window and circle clipping differ.
+    internal static bool DashVisible(Access state,int phase)=>state switch
+    {
+        Access.Temporary=>phase%6<4,
+        Access.Closed=>phase%4<2,
+        Access.Unknown=>phase%5==0,
+        _=>true
+    };
     sealed partial class MapSurface : Control
     {
         readonly NoOoluthCartography owner;
@@ -452,6 +465,7 @@ internal sealed partial class NoOoluthCartography : Node
             {
                 Color ink=RouteInk(route.State);
                 float width=compact?1.5f:2.6f;
+                if(PlayerPreferences.Current.Contrast){width+=1;ink.A=1;}
                 bool dotted=route.State!=Access.Open;
                 int phase=0;
                 for(int i=1;i<route.Points.Length;i++)
@@ -467,7 +481,7 @@ internal sealed partial class NoOoluthCartography : Node
                         var buv=owner.Project(p0.Lerp(p1,(j+1)/(float)steps));
                         if(!owner.VisibleUv(auv)||!owner.VisibleUv(buv))continue;
                         // Dashes coded by state as well as color.
-                        if(dotted&&(route.State==Access.Unknown?phase%5!=0:phase%5>=3))continue;
+                        if(dotted&&!DashVisible(route.State,phase))continue;
                         var a=ToScreen(auv);var b=ToScreen(buv);
                         if(!SegmentClip(ref a,ref b))continue;
                         c.DrawLine(a,b,new Color(.055f,.062f,.08f,.68f),width+1.5f,true);
@@ -616,10 +630,12 @@ internal sealed partial class NoOoluthCartography : Node
                 }
                 else if(i==6)DrawPin(this,new(x+14,23),9,color);
                 else if(!dashed)DrawLine(new(x,21),new(x+30,21),color,3,true);
-                else for(int j=0;j<3;j++)DrawLine(new(x+j*11,21),new(x+j*11+6,21),color,3,true);
+                else for(int j=0;j<12;j++)
+                    if(DashVisible(i==2?Access.Temporary:i==3?Access.Closed:Access.Unknown,j))
+                        DrawLine(new(x+j*2.5f,21),new(x+(j+1)*2.5f,21),color,3,true);
                 DrawString(ThemeDB.FallbackFont,new(x+39,27),label,HorizontalAlignment.Left,-1,17,Text);
             }
-            DrawString(ThemeDB.FallbackFont,new(center-340,56),owner.TutorialActive?"Les lieux se révèlent au fil de votre exploration":"Survol ou Tab · Examiner un repère     /     M ou Échap · Fermer",
+            DrawString(ThemeDB.FallbackFont,new(center-340,56),owner.TutorialActive?"Les lieux se révèlent au fil de votre exploration":$"Survol ou Tab · Examiner un repère     /     {GameControls.Label(GameControls.Map)} ou Échap · Fermer",
                 HorizontalAlignment.Center,680,16,Muted);
         }
     }

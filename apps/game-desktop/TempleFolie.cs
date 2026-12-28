@@ -9,7 +9,7 @@ public partial class TempleFolie : Node2D
     const float Speed=185;
     const float ArrivalDuration=4.2f;
     static readonly int[] Rows=[0,1,2,4,3];
-    readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    readonly bool reduced=PlayerPreferences.Current.Reduced;
     NativePrologueInventory inventory=new();
     readonly Queue<Vector2> path=new();
     TempleAtriumScenery scenery=null!;

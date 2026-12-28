@@ -12,7 +12,8 @@ internal sealed partial class ExplorationArtPalette : Control
     readonly Action save,stop;
     readonly Func<Vector2,bool> canStand;
     readonly Node2D world;
-    readonly bool reduced;
+    bool reduced;
+    internal void SetReducedMotion(bool value)=>reduced=value;
     readonly Func<NativePrologueInventory> inventory;
     readonly Control panel;
     readonly VBoxContainer rows;
@@ -115,7 +116,7 @@ internal sealed partial class ExplorationArtPalette : Control
     {
         foreach(var c in rows.GetChildren()){rows.RemoveChild(c);c.QueueFree();}
         options.Clear();selected=0;
-        var heading=new Label{Text=choosingHeal?"Apaisement · Choisir un allié":"Arts · R",LabelSettings=new LabelSettings{Font=Veilles.Title,FontSize=27,FontColor=NativeUi.Gold}};
+        var heading=new Label{Text=choosingHeal?"Apaisement · Choisir un allié":"Arts · "+GameControls.Label(GameControls.Arts),LabelSettings=new LabelSettings{Font=Veilles.Title,FontSize=27,FontColor=NativeUi.Gold}};
         rows.AddChild(heading);
         foreach(var member in party())
         {

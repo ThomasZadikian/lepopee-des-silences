@@ -8,13 +8,22 @@ internal static class GameControls
     internal static readonly StringName Use="explore_interact",Next="dialogue_next",Book="explore_notebook",
         Map="explore_map",Arts="explore_arts",Save="explore_save",Cancel="game_back",Cycle="explore_cycle";
     // Run before the first physical or injected key event reaches Godot.
-    internal static void Initialize() { }
+    internal static void Initialize()=>PlayerPreferences.Current.ApplyVolume();
+    internal static void ApplyShortcuts(PlayerPreferences settings)
+    {
+        void Replace(StringName action,Key key)
+        {
+            InputMap.ActionEraseEvents(action);
+            InputMap.ActionAddEvent(action,new InputEventKey{Keycode=key});
+        }
+        Replace(Book,settings.Book);Replace(Map,settings.Map);Replace(Arts,settings.Arts);
+    }
     static GameControls()
     {
         Bind(Up,Key.Up,Key.Z,Key.W);Bind(Down,Key.Down,Key.S);
         Bind(Left,Key.Left,Key.Q,Key.A);Bind(Right,Key.Right,Key.D);
         Bind(Use,Key.E);Bind(Next,Key.E,Key.Enter,Key.KpEnter,Key.Space);
-        Bind(Book,Key.C);Bind(Map,Key.M);Bind(Arts,Key.R);Bind(Save,Key.F5);
+        Bind(Book,PlayerPreferences.Current.Book);Bind(Map,PlayerPreferences.Current.Map);Bind(Arts,PlayerPreferences.Current.Arts);Bind(Save,Key.F5);
         Bind(Cancel,Key.Escape);Bind(Cycle,Key.Tab);
     }
     static void Bind(StringName action,params Key[] keys)

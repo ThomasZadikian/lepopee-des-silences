@@ -98,7 +98,7 @@ internal static class NoOoluthRuntimeProof
         Require(scene.Discovered.Count>=7,"La traversée n’a pas révélé tous les biomes.");
         scene.TestWalk(terrain.Arrival);Observe();
         Require(scene.Foot.DistanceTo(terrain.Arrival)<6,"Retour à l’arrivée impossible.");
-        bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+        bool reduced=PlayerPreferences.Current.Reduced;
         Require(observed.Count>= (reduced?14:16),"Les groupes picturaux réellement peuplés : "+string.Join(",",observed));
         GD.Print($"NOOOLUTH_CONTINUOUS_WORLD_OK : 33 lieux / {terrain.PlayableSectors.Length} plaques jouables, {terrain.Connections.Length} raccords, {seen.Count} biomes, {observed.Count} groupes actifs, retour à l’arrivée.");
     }

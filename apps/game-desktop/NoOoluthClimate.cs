@@ -145,7 +145,7 @@ public partial class NoOoluth
         GD.Print($"NOOOLUTH_CLIMATE_STATE_OK {ClimateKey(next)} foot={Foot} {Height}");
         return true;
     }
-    void RebuildClimateScenery(NoOoluthTerrain target,NoOoluthWeather.Climate local)
+    void RebuildClimateScenery(NoOoluthTerrain target,NoOoluthWeather.Climate local,bool keepForecast=false)
     {
         StopMovement();CancelBasinClick();
         townWeatherPositions=townActors.Count==0?null:townActors.ToDictionary(a=>a.Spec.Key,a=>(a.Pose.Foot,a.Home,a.Facing,a.Stride));
@@ -154,7 +154,8 @@ public partial class NoOoluth
         terrain=target;SyncStoryBarriers(terrain);
         var previous=scenery;
         scenery=new NoOoluthScenery(world,terrain,reduced,local,regionalWarmTextures,previous.Ecology);
-        previous.TransferRequests(scenery);scenery.AddActor(hero);ReattachCityActorsForWeather();regionalWarmTextures.Clear();
+        previous.TransferRequests(scenery);scenery.AddActor(hero);ReattachCityActorsForWeather();
+        if(!keepForecast)regionalWarmTextures.Clear();
         RefreshClimateMap();Layout(0,0);hud.QueueRedraw();
     }
     void CancelClimateHold()

@@ -538,7 +538,7 @@ internal sealed partial class NoOoluthScenery
     internal NoOoluthScenery(Node2D world,NoOoluthTerrain terrain,bool reduced,NoOoluthWeather.Climate? climate=null,IReadOnlyDictionary<string,Texture2D>? prewarmed=null,NoOoluthEcology.Simulation? ecology=null)
     {
         this.terrain=terrain;this.world=world;this.reduced=reduced;
-        parallax=!reduced&&!OS.GetCmdlineUserArgs().Contains("--no-parallax");
+        parallax=!reduced&&PlayerPreferences.Current.Depth;
         weather=new NoOoluthWeather(reduced,climate);
         if(prewarmed!=null)foreach(var (key,texture) in prewarmed)textureCache[key]=texture;
         groups=NoOoluthTerrain.LayerNames.Select((s,i)=>new Node2D{Name=$"Calque{i+1:D2}_{s}"}).ToArray();

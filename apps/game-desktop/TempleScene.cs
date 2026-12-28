@@ -44,7 +44,7 @@ public partial class TempleScene : Node2D
     float _elapsed, _zoom = 1f, _fromZoom = 1f, _changedAt = -1f, _letterTime, _steps;
     bool _follow, _flip, _arrived;
     int _row = 3;
-    readonly bool _reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    readonly bool _reduced=PlayerPreferences.Current.Reduced;
     float _airDelta;
 
     public override void _Ready()
@@ -206,7 +206,7 @@ public partial class TempleScene : Node2D
         _gui.AddChild(_dialog);_dialog.Hide();
         _notebookButton = NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         _gui.AddChild(_notebookButton);
-        _notebookButton.TooltipText = "Ouvrir le Carnet des explorateurs (C)";
+        _notebookButton.TooltipText = $"Ouvrir le Carnet des explorateurs ({GameControls.Label(GameControls.Book)})";
         _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4),SaveCheckpoint,()=>_templeVeil.Unlocked,ToggleTempleVeil,()=>_templeVeil.Active);
         _gui.AddChild(_notebook);
         _artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickTempleArts.TogglePalette());

@@ -13,7 +13,7 @@ internal static class ExplorationPassageSequence
     internal sealed record Walk(Node2D World,Sprite2D Hero,CampGrid Grid,Vector2 From,Vector2 To,
         Func<Vector2,int>? Depth=null,Action<Sprite2D,Vector2>? Light=null);
 
-    static bool Reduced=>OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    static bool Reduced=>PlayerPreferences.Current.Reduced;
     static bool AnimationsEnabled=>!Reduced&&(!NativePrologueSave.SuppressWrites||OS.GetCmdlineUserArgs().Contains("--passage-visual-smoke"));
     static readonly int[] Rows=[0,1,2,4,3];
 

@@ -8,7 +8,7 @@ public partial class TempleGallery : Node2D
     const float Speed=185;
     static readonly int[] Rows=[0,1,2,4,3];
     readonly Queue<Vector2> path=new();
-    readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    readonly bool reduced=PlayerPreferences.Current.Reduced;
     Node2D world=null!;
     TempleAtriumScenery scenery=null!;
     PicturalCharacterLight light=null!;
@@ -385,7 +385,10 @@ public partial class TempleGallery : Node2D
             Input.ParseInputEvent(new InputEventKey{Keycode=Key.Up,PhysicalKeycode=Key.Up,Pressed=false});Input.FlushBufferedEvents();
             if(foot.DistanceTo(before)<45||transitioning)throw new Exception("La marche clavier n’est pas rendue au joueur.");
             GD.Print("PROLOGUE_PASSAGE_VISUAL_OK : Porteur seul, point de reprise exact, exploration rendue, inventaire intact.");
-            for(int i=0;i<40;i++)await ToSignal(tree,SceneTree.SignalName.ProcessFrame);tree.Quit();
+            for(int i=0;i<40;i++)await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            tree.UnloadCurrentScene();
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            tree.Quit();
         }catch(Exception ex){GD.PushError(ex.ToString());tree.Quit(1);}
     }
     void Verify()

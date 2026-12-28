@@ -6,7 +6,7 @@ public partial class TempleLentilles : Node2D
 {
     const float Speed=185;
     static readonly int[] Rows=[0,1,2,4,3];
-    readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    readonly bool reduced=PlayerPreferences.Current.Reduced;
     readonly Queue<Vector2> path=new();
     Node2D world=null!;
     TempleAtriumScenery scenery=null!;

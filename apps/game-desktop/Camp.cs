@@ -132,13 +132,14 @@ public partial class Camp : Node2D
             BuildVeilOverlay();
             var ui=new CanvasLayer{Layer=2};AddChild(ui);hud=new CampHud(this);ui.AddChild(hud);
             notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
-            notebookButton.TooltipText="Ouvrir le Carnet des explorateurs (C)";
+            notebookButton.TooltipText=$"Ouvrir le Carnet des explorateurs ({GameControls.Label(GameControls.Book)})";
             ui.AddChild(notebookButton);
             notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),()=>Save(showNotice:false),
                 ()=>veil.Unlocked,ToggleVeil,()=>veil.Active);
             ui.AddChild(notebook);
             artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickCampArts.TogglePalette());
-            artsButton.TooltipText=NativeProfile.ArtsLockedReason;artsButton.Disabled=!veil.Unlocked;
+            artsButton.Disabled=!veil.Unlocked;
+            artsButton.TooltipText=veil.Unlocked?$"Palette rapide des Arts ({GameControls.Label(GameControls.Arts)})":NativeProfile.ArtsLockedReason;
             ui.AddChild(artsButton);
             menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenPause);
             menuButton.TooltipText="Ouvrir le menu du prologue (Échap)";
@@ -574,7 +575,9 @@ public partial class Camp : Node2D
         }
         var old=pos;
         notebookButton.Disabled=arrivalInputLocked||ConversationActive||dialog!="";
-        artsButton.Disabled=notebookButton.Disabled||!veil.Unlocked;artsButton.TooltipText=veil.Unlocked?"Palette rapide des Arts (R)":NativeProfile.ArtsLockedReason;
+        artsButton.Disabled=notebookButton.Disabled||!veil.Unlocked;
+        if(!artsButton.Disabled&&artsButton.TooltipText==NativeProfile.ArtsLockedReason)
+            artsButton.TooltipText=$"Palette rapide des Arts ({GameControls.Label(GameControls.Arts)})";
         menuButton.Disabled=notebookButton.Disabled;
         if(stageTransition){TickConversationFade(dt);old=pos;}
         else if(arrivalInputLocked)TickArrivalPresentation(dt);

@@ -70,7 +70,11 @@ public partial class TempleLentilles
                 {
                     for(int i=0;i<20&&!transitioning;i++)Tick(.05f,true);
                 }
-                finally{down.Pressed=false;Input.ParseInputEvent(down);Input.FlushBufferedEvents();}
+                finally
+                {
+                    Input.ParseInputEvent(new InputEventKey{Keycode=Key.Down,PhysicalKeycode=Key.Down,Pressed=false});
+                    Input.FlushBufferedEvents();
+                }
             }
             else WalkClick(stage=="folie-proof-encounter-lentilles"?new Vector2(528,1344):new Vector2(592,1312));
             if(!transitioning||foot.Y<1296)throw new InvalidOperationException("La transition doit se déclencher en bas de l’escalier, même en longeant son côté.");

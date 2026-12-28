@@ -58,7 +58,7 @@ public partial class ClearingIntro : Node2D
             smoke=args.Any(a=>a is "--clearing-intro-smoke" or "--desktop-flow-smoke");
             auto=args.Contains("--clearing-intro-autoplay");
             wideShot=args.Contains("--clearing-wide");
-            reducedMotion=args.Contains("--reduced-motion");
+            reducedMotion=PlayerPreferences.Current.Reduced;
             world=GD.Load<PackedScene>("res://ClairiereDecor.tscn").Instantiate<Node2D>();
             AddChild(world);
             if(world.GetChildCount()!=17)throw new InvalidOperationException("La clairière doit conserver ses 17 groupes.");

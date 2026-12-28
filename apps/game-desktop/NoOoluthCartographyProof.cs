@@ -32,6 +32,11 @@ internal sealed partial class NoOoluthCartographyProof : Control
             AddChild(backdrop);backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             var map=new NoOoluthCartography();AddChild(map);
             map.Configure(Extent,Regions,Routes);
+            var states=Enum.GetValues<NoOoluthCartography.Access>();
+            var samples=states.Select(state=>string.Concat(Enumerable.Range(0,12)
+                .Select(i=>NoOoluthCartography.DashVisible(state,i)?"1":"0"))).ToArray();
+            Assert(samples.Distinct().Count()==states.Length&&samples.All(pattern=>pattern.Contains('1')),
+                "La légende doit distinguer les accès sans dépendre de la couleur.");
             foreach(var region in Regions)
                 Assert(map.Project(region.World).IsEqualApprox(region.AtlasUv!.Value),"Ancre de projection "+region.Id);
             var start=new Vector2(400,4300);

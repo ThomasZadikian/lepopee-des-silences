@@ -5,7 +5,7 @@ public partial class TempleGrotto : Node2D
 {
     const float Speed=132,Cell=104;
     static readonly int[] Rows=[0,1,2,4,3];
-    readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    readonly bool reduced=PlayerPreferences.Current.Reduced;
     GrottoScenery scenery=null!;
     Node2D world=null!;
     Sprite2D hero=null!,veilGround=null!;

@@ -124,3 +124,22 @@ Le scénario `--noooluth-preview --noooluth-lab-smoke` vérifie le verrou du cha
 ### Rencontres en exploration
 
 Les scénarios d’écologie et du Passage couvrent les réactions de la faune, l’observation et la reprise du déplacement. Le combat du rêve de Mina a son propre déclencheur scénaristique. Aucun parcours complet de combat libre contre la faune avec récompense et retour sur la carte n’est raccordé à ces observations. Le lot 4 conserve ces comportements.
+
+## Paramètres et accessibilité · lot 5
+
+Ouvrir **Paramètres** depuis l’écran titre ou le menu de pause de No’Ooluth. Le panneau se parcourt au clavier avec les flèches ou Tab et Maj + Tab, et à la souris. Entrée ou Espace active la commande choisie. **Appliquer** valide les modifications. **Par défaut** prépare une réinitialisation qui reste annulable. Échap interrompt d’abord une affectation en cours, puis ferme le panneau sans enregistrer.
+
+| Réglage | Valeur initiale | Effet |
+|---|---|---|
+| Volume général | 100 % | Variation par pas de 10 points. À zéro, le jeu devient muet. |
+| Mouvements réduits | Non | Atténuation des animations et des mouvements de caméra. La parallaxe reste suspendue tant que ce mode est actif. |
+| Parallaxe de la jungle | Oui | Décalage des plans pendant la marche, indépendant des appuis et collisions. |
+| Contraste renforcé | Non | Textes et cadres communs plus clairs, tracés de carte plus épais et opaques. |
+| Dialogues instantanés | Non | La page s’affiche en entier. Le joueur garde la main sur le passage à la suite. |
+| Carnet, Carte, Arts | C, M, R | Choisir trois lettres distinctes. Les lettres de déplacement et E restent réservées. |
+
+Les quatre états de passage utilisent des traits distincts sur la carte et dans la légende, quel que soit le contraste. Le carnet et les aides d’exploration reprennent les touches choisies.
+
+Les préférences sont locales à l’installation Godot et communes aux parties. Le jeu remplace `user://preferences.json` après écriture d’un fichier temporaire. Si le fichier est absent ou invalide, les réglages initiaux s’appliquent. Les options de lancement `--reduced-motion` et `--no-parallax` ont priorité pour la session sans écraser les choix mémorisés.
+
+Les tests natifs ignorent le fichier utilisateur. Le scénario `--title-smoke` vérifie les conflits de touches, la validation, l’annulation, la persistance dans un fichier isolé et le retour aux valeurs initiales (`PREFERENCES_OK`). Le scénario `--noooluth-lab-smoke` vérifie que changer les paramètres en pause conserve la position, les découvertes de la carte, l’écologie et la progression (`PREFERENCES_FOREST_OK`). Le scénario `--noooluth-cartography-smoke` compare les quatre motifs de la légende.

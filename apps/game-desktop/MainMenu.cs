@@ -7,6 +7,7 @@ public partial class MainMenu : Control
     VBoxContainer choices = null!;
     Button sound = null!;
     bool busy;
+    PreferencesPanel preferences=null!;
     Control titleIdentity=null!, commandHost=null!;
     Label subheading=null!;
     Control sectionMark=null!;
@@ -16,7 +17,7 @@ public partial class MainMenu : Control
 
     public override void _Input(InputEvent e)
     {
-        if(busy||titleMaterial==null||e is not InputEventKey{Pressed:true,Echo:false} k)return;
+        if(busy||titleMaterial==null||preferences?.Visible==true||e is not InputEventKey{Pressed:true,Echo:false} k)return;
         if(k.Keycode==Key.Escape)
         {
             GetViewport().SetInputAsHandled();
@@ -31,7 +32,7 @@ public partial class MainMenu : Control
 
     ShaderMaterial titleMaterial=null!;
     float titleTime;
-    readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    bool reduced=>PlayerPreferences.Current.Reduced;
     NativeSaveArchive.ImportResult migration;
     NativeSaveArchive menuArchive=null!;
     string? drawPreviewDirectory;
@@ -125,7 +126,7 @@ public partial class MainMenu : Control
             Build();
             try
             {
-                if(choices.GetChildCount()!=4 || !((Button)choices.GetChild(2)).Disabled ||
+                if(choices.GetChildCount()!=5 || !((Button)choices.GetChild(2)).Disabled ||
                     !ResourceLoader.Exists(TitleArt) ||
                     !ResourceLoader.Exists("res://assets/title/noctis-memoria-title.ogg"))
                     throw new InvalidOperationException("Écran titre incomplet");
@@ -143,7 +144,8 @@ public partial class MainMenu : Control
                 draftName="";
                 Escape();Escape();
                 if(!titleIdentity.Visible)throw new Exception("Retour au titre impossible.");
-                ((Button)choices.GetChild(3)).EmitSignal(Button.SignalName.Pressed);
+                VerifyPreferences();
+                ((Button)choices.GetChild(4)).EmitSignal(Button.SignalName.Pressed);
                 if(subheading.Text!="Quitter le jeu ?"||busy)throw new Exception("Confirmation de sortie absente.");
                 Escape();
                 sound.EmitSignal(Button.SignalName.Pressed);sound.EmitSignal(Button.SignalName.Pressed);
@@ -347,6 +349,7 @@ public partial class MainMenu : Control
             commandHost.DrawColoredPolygon([new(836,y-8),new(840,y),new(836,y+8),new(832,y)],TitleMenuStyle.Gold);
         };
         choices=new VBoxContainer();commandHost.AddChild(choices);
+        preferences=new PreferencesPanel(this,(_,next)=>titleMaterial.SetShaderParameter("motion_scale",next.Reduced?0f:1f));
         var stream=GD.Load<AudioStreamOggVorbis>("res://assets/title/noctis-memoria-title.ogg");
         stream.Loop=true;
         music=new AudioStreamPlayer{Stream=stream,VolumeDb=Mathf.LinearToDb(.22f)};
@@ -373,7 +376,7 @@ public partial class MainMenu : Control
         subheading.AddThemeFontSizeOverride("font_size",heading.Length>26?40:61);
         titleMaterial.SetShaderParameter("submenu",home?0f:1f);
         float width=archive?668:510;
-        choices.AddThemeConstantOverride("separation",archive?7:10);
+        choices.AddThemeConstantOverride("separation",home?3:archive?7:10);
         choices.CustomMinimumSize=new(width,0);
         choices.Size=new(width,0);
         choices.Position=new(836-width/2,home?496:archive?356:heading=="Découvrir le Palais"?456:395);
@@ -383,8 +386,18 @@ public partial class MainMenu : Control
     void ConfirmQuit()
     {
         ResetChoices("Quitter le jeu ?",Main);
-        Command("Quitter",()=>GetTree().Quit());
+        Command("Quitter",QuitFromTitle);
         Command("Retour",Main).GrabFocus();
+    }
+
+    async void QuitFromTitle()
+    {
+        busy=true;
+        music.Stop();
+        music.Stream=null;
+        // Allow the audio server to release the title stream before shutdown.
+        await ToSignal(GetTree().CreateTimer(.15),SceneTreeTimer.SignalName.Timeout);
+        if(IsInsideTree())GetTree().Quit();
     }
 
     Button Command(string text, Action action, bool enabled=true)
@@ -401,13 +414,16 @@ public partial class MainMenu : Control
         Command("Découvrir le Palais",Discovery).GrabFocus();
         Command("Charger une partie",()=>OpenLoadMenu(menuArchive));
         var locked=Command("Infinity way",()=>{},false);
+        locked.FocusMode=FocusModeEnum.None;
         locked.TooltipText="En construction";
         locked.Draw+=()=>{
             var at=new Vector2(locked.Size.X/2-109,locked.Size.Y/2);
             locked.DrawArc(at,5,Mathf.Pi,Mathf.Tau,18,TitleMenuStyle.Muted,2,true);
             locked.DrawRect(new Rect2(at.X-8,at.Y,16,12),TitleMenuStyle.Muted,false,2);
         };
+        Command("Paramètres",preferences.Open);
         Command("Quitter",ConfirmQuit);
+        foreach(var b in choices.GetChildren().OfType<Button>())b.CustomMinimumSize=new(0,51);
     }
 
     void Discovery()

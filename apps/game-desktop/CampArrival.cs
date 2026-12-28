@@ -21,7 +21,7 @@ public partial class Camp
     ColorRect? arrivalVeil;
     const float ArrivalZoom=1.48f, WalkStart=5.25f;
     static readonly Vector2 ArrivalWalkEnd=new(296,800), AnselmeWalkEnd=new(240,824);
-    readonly bool reducedTutorialMotion=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    readonly bool reducedTutorialMotion=PlayerPreferences.Current.Reduced;
     bool ArrivalDialog=>dialog is "arrival-anselme" or "arrival-objective" or "arrival-notification";
     bool ObjectiveHighlight=>dialog=="arrival-objective";
     bool NotificationHighlight=>dialog=="arrival-notification";

@@ -181,6 +181,7 @@ public partial class NoOoluth
                 cartography.RouteAccess("traversee-calm-1")!=NoOoluthCartography.Access.Closed)throw new Exception("Après Moteno, l’animal doit avoir libéré la jonction G3 et les ronces doivent rester fermées.");
             if(!oldCells.SetEquals(cartography.ExploredCells)||inventory.ForestGearItems.Count!=oldGear+30||inventory.GrantExplorerKit(Party().Select(e=>e.Key))||inventory.EquippedForest("mina",ForestSlot.MainWeapon)?.Id!=owned.Id)throw new Exception("Carte ou équipement du briefing incorrect.");
             await Capture("previsions");forecastUi.Hide();
+            VerifyForestPreferences();
             notebookButton.Show();notebook.VerifyTrailPage(true);
             CheckClimate(cartography.PinnedMarker==NoOoluthLabLocation.MarkerId&&oldCells.SetEquals(cartography.ExploredCells),
                 "L’épingle du laboratoire révèle la carte.");

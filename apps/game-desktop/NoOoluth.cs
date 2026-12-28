@@ -7,12 +7,13 @@ public partial class NoOoluth : Node2D
 {
     const float Speed=132,Cell=104,CameraScale=.78f;
     static readonly int[] Rows=[0,1,2,4,3];
-    readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    bool reduced=>PlayerPreferences.Current.Reduced;
     Node2D world=null!;
     NoOoluthTerrain terrain=null!;
     NoOoluthScenery scenery=null!;
     Sprite2D hero=null!,veilGround=null!;
     Control hud=null!;
+    PreferencesPanel preferences=null!;
     Button notebookButton=null!,artsButton=null!,menuButton=null!,mapButton=null!;
     ExplorerNotebook notebook=null!;
     ExplorationArtPalette arts=null!;
@@ -294,9 +295,18 @@ public partial class NoOoluth : Node2D
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",ManualSave);
         menu.AddChoice("Carte",()=>{menu.Hide();cartography.HideForCinematic(false);cartography.OpenMap();});
-        menu.AddChoice("Reprendre",()=>menu.Hide());
+        preferences=new PreferencesPanel(this,ApplyPreferences);
+        menu.AddChoice("Paramètres",preferences.Open);
+        var resumeButton=menu.AddChoice("Reprendre",()=>menu.Hide());
+        resumeButton.Name="Reprendre";
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
         BuildRestUi();BuildStoryBarrierUi();
+        menu.Choices.AddThemeConstantOverride("separation",9);
+        foreach(var b in menu.Choices.GetChildren().OfType<Button>())
+        {
+            float width=ThemeDB.FallbackFont.GetStringSize(b.Text,HorizontalAlignment.Left,-1,17).X+22;
+            b.CustomMinimumSize=new(width,b.CustomMinimumSize.Y);
+        }
         var tintLayer=new CanvasLayer{Layer=1};AddChild(tintLayer);
         nightMaterial=new ShaderMaterial{Shader=GD.Load<Shader>("res://NoOoluthNight.gdshader")};
         nightTint=new ColorRect{Material=nightMaterial,MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false};tintLayer.AddChild(nightTint);
@@ -330,11 +340,27 @@ public partial class NoOoluth : Node2D
         cinematicUi.AddChild(panorama);
     }
     void StopMovement(){lab?.StopPath();labApproach=false;townPending=null;hotelApproach=false;sleeperApproachPending=false;CancelBasinClick();path.Clear();routeDestination=null;reroutes=0;}
+    void ApplyPreferences(PlayerPreferences old,PlayerPreferences next)
+    {
+        notebookButton.Text="Carnet · "+GameControls.Label(GameControls.Book);
+        cartography.RefreshPreferences();
+        if(SeasonGuidanceUnlocked)UpdateTrailObjective();
+        if(old.Reduced!=next.Reduced||old.Depth!=next.Depth)
+        {
+            arts.SetReducedMotion(reduced);
+            if(HotelActive)hotel!.SetReducedMotion(reduced);
+            if(LabActive)lab!.SetReducedMotion(reduced);
+            RebuildClimateScenery(terrain,currentClimate,keepForecast:true);
+        }
+        menu.QueueRedraw();hud.QueueRedraw();
+    }
     void OpenMenu()
     {
         if(!BaseFree)return;StopMovement();arts.CancelContext();
+        cartography.HideForCinematic(true);
         forecastChoice!.Visible=SeasonGuidanceUnlocked;
         menu.Present("Menu","Poursuivre la traversée ou revenir à l’écran titre.","",null,true);menu.Show();
+        menu.Choices.GetNode<Button>("Reprendre").GrabFocus();
     }
     void ManualSave()
     {
@@ -397,6 +423,7 @@ public partial class NoOoluth : Node2D
     }
     public override void _UnhandledInput(InputEvent e)
     {
+        if(preferences?.Visible==true)return;
         if(CityActive){CityInput(e);return;}
         if(LabTalking){LabDialogInput(e);return;}
         if(ShopOpen){if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape})CloseTownShop();GetViewport().SetInputAsHandled();return;}
@@ -522,7 +549,7 @@ public partial class NoOoluth : Node2D
     }
     public override void _Process(double delta)
     {
-        if(scenery==null||openingSampleMode)return;
+        if(scenery==null||openingSampleMode||preferences.Visible)return;
         wakeQuestNotice=Mathf.Max(0,wakeQuestNotice-(float)delta);
         AdvanceCityFilm((float)Math.Min(delta,.06));
         if(CityActive){TickCityArrival((float)Math.Min(delta,.06));return;}

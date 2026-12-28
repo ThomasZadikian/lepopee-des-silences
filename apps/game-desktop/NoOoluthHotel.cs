@@ -20,7 +20,8 @@ internal sealed partial class NoOoluthHotel : Node2D
     NoOoluthHotelConversations.Gesture gesture;
     float gestureTime;
     internal int CastCount=>cast.Count;
-    readonly bool reduced;
+    bool reduced;
+    internal void SetReducedMotion(bool value)=>reduced=value;
     readonly Queue<Vector2> path=new();
     Node2D[] layers=[];
     CampGrid grid=null!;

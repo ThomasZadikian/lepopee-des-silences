@@ -165,7 +165,7 @@ internal static class NativePrologueTravel
             foreach(var texture in Inspect(document.RootElement))yield return texture;
         }
         foreach(var key in ExplorationCharsets.HeroKeys)yield return ExplorationCharsets.WalkPath(key);
-        if(!OS.GetCmdlineUserArgs().Contains("--reduced-motion")&&scenePath is NativeProfile.CampScene or NativeProfile.ClearingScene or
+        if(!PlayerPreferences.Current.Reduced&&scenePath is NativeProfile.CampScene or NativeProfile.ClearingScene or
             NativeProfile.GrottoScene or NativeProfile.FernScene or NativeProfile.CorridorScene)
             yield return "res://assets/ambiance/faune-aquarelle.webp";
         if(scenePath==NativeProfile.GrottoScene)
@@ -222,7 +222,7 @@ internal static class NativePrologueTravel
     internal static async Task VerifyAmbientPrewarm(SceneTree tree)
     {
         const string atlas="res://assets/ambiance/faune-aquarelle.webp";
-        bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+        bool reduced=PlayerPreferences.Current.Reduced;
         string[] rooms=[NativeProfile.CampScene,NativeProfile.ClearingScene,NativeProfile.GrottoScene,NativeProfile.FernScene,NativeProfile.CorridorScene];
         if(rooms.Any(room=>MapTexturePaths(room).Contains(atlas)==reduced)||
             MapTexturePaths(NativeProfile.FolieScene).Contains(atlas))

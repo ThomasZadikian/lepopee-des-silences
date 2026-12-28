@@ -6,7 +6,7 @@ public partial class PrologueConclusion : Control
 {
     internal const string EndMessage="Le prologue est terminé. La suite arrive bientôt";
     const float PaintingSeconds=12f, MessageAt=13f, ContinueAt=13.5f, SaveAt=17.5f;
-    readonly bool reduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
+    readonly bool reduced=PlayerPreferences.Current.Reduced;
     readonly bool film=OS.GetCmdlineUserArgs().Contains("--prologue-end-film");
     NativePrologueSave.Snapshot? pending, forestArrival;
     ShaderMaterial paintMaterial=null!;

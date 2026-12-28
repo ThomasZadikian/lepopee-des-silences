@@ -3,8 +3,8 @@ using Godot;
 internal static class NativeUi
 {
     internal static readonly Color Ink = new(.06f, .045f, .084f);
-    internal static readonly Color Gold = new(.83f, .66f, .43f);
-    internal static readonly Color Text = new(.97f, .92f, .84f);
+    internal static Color Gold=>PlayerPreferences.Current.Contrast?new("ffe1a0"):new(.83f,.66f,.43f);
+    internal static Color Text=>PlayerPreferences.Current.Contrast?Colors.White:new(.97f,.92f,.84f);
 
     internal static StyleBoxFlat Surface(float opacity = .89f)
     {
@@ -40,7 +40,7 @@ internal static class NativeUi
 
     internal static void DrawPanel(CanvasItem canvas, Rect2 box, float opacity = .89f)
     {
-        Veilles.Panel(canvas,box,new Color(new Color("171527"),Mathf.Min(1,opacity+.06f)),new Color(Gold,.84f));
+        Veilles.Panel(canvas,box,new Color(new Color("171527"),PlayerPreferences.Current.Contrast?1:Mathf.Min(1,opacity+.06f)),new Color(Gold,.84f));
     }
 
     internal static void DrawBubble(CanvasItem canvas, Vector2 topLeft, float width, string text)
@@ -102,7 +102,7 @@ internal static class NativeUi
     }
     internal static void VerifyExplorationNavigation(Button notebook,Button arts,Button menu)
     {
-        if(notebook.Text!="Carnet · C")throw new InvalidOperationException("Raccourci du carnet absent.");
+        if(notebook.Text!="Carnet · "+GameControls.Label(GameControls.Book))throw new InvalidOperationException("Raccourci du carnet absent.");
         var buttons=new[]{notebook,arts,menu};
         var expected=new[]{NotebookSlot,ArtsSlot,MenuSlot};
         for(int i=0;i<buttons.Length;i++)
@@ -125,7 +125,7 @@ internal static class NativeUi
     internal static Vector2 ConversationTextOrigin(Rect2 frame,bool portrait)
         =>frame.Position+new Vector2(DialogueInset+(portrait?DialoguePortraitInset:0),0);
     internal static int VisibleCharacters(string text,float seconds,int rate=CharacterRate)
-        =>Math.Clamp((int)(seconds*rate),0,text.Length);
+        =>PlayerPreferences.Current.InstantText?text.Length:Math.Clamp((int)(seconds*rate),0,text.Length);
     internal static IEnumerable<string> Paginate(string text)
     {
         var font=ThemeDB.FallbackFont;
@@ -152,7 +152,7 @@ internal static class NativeUi
         if(pages.Length<2||string.Join(" ",pages).Replace('\n',' ')!=text||
             pages.Any(p=>p.Split('\n').Length>DialogueLines)||pages.SelectMany(p=>p.Split('\n')).Any(l=>
                 ThemeDB.FallbackFont.GetStringSize(l,HorizontalAlignment.Left,-1,DialogueFontSize).X>DialogueWidth)||
-            VisibleCharacters("Essai",0)!=0||VisibleCharacters("Essai",100)!=5||
+            VisibleCharacters("Essai",0)!=(PlayerPreferences.Current.InstantText?5:0)||VisibleCharacters("Essai",100)!=5||
             ConversationFrame!=new Rect2(355,677,962,153)||ConversationChoices(ConversationFrame).End.Y>ConversationFrame.End.Y)
             throw new InvalidOperationException("La convention de dialogue commune a régressé.");
         var frame=ConversationFrame;

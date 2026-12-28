@@ -116,7 +116,7 @@ public partial class ClearingIntro
     void BuildFreeNotebook(CanvasLayer ui)
     {
         freeNotebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
-        freeNotebookButton.TooltipText="Ouvrir le Carnet des explorateurs (C)";
+        freeNotebookButton.TooltipText=$"Ouvrir le Carnet des explorateurs ({GameControls.Label(GameControls.Book)})";
         freeNotebookButton.Hide();ui.AddChild(freeNotebookButton);
         freeNotebook=new ExplorerNotebook(freeNotebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,returnCampPhase),SaveFree,
             ()=>freeVeil.Unlocked,()=>{if(freeVeil.Toggle()&&freeVeil.Active)ExplorationSoundscape.Cue(this,"veil");SaveFree();},()=>freeVeil.Active);

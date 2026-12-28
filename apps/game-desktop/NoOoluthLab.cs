@@ -9,7 +9,8 @@ internal sealed partial class NoOoluthLab : Node2D
     readonly Action leave;
     readonly Action<string> interact;
     readonly Func<NoOoluthAstronomy.ForecastPeriod[]> forecasts;
-    readonly bool reduced;
+    bool reduced;
+    internal void SetReducedMotion(bool value)=>reduced=value;
     Node2D[] layers=[];
     readonly Queue<Vector2> path=new();
     sealed class Actor

@@ -100,7 +100,7 @@ public partial class SideBattle : Control
             if(!configured)throw new InvalidOperationException("La scène de combat doit être créée par BattleScreen.");
             var args = OS.GetCmdlineUserArgs();
             developerMode = args.Contains("--developer");
-            reduced = args.Contains("--reduced-motion");
+            reduced = PlayerPreferences.Current.Reduced;
             string? audioMap=IsClearing?"clairiere":stage switch
             {
                 BattleStage.PrologueEncounter or BattleStage.ProloguePreview=>"folie",
