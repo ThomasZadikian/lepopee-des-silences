@@ -100,6 +100,18 @@ internal sealed class NoOoluthProgress
     internal bool HotelDreamPending=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=2&&!e.Resolved);
     internal bool MinaDreamDuelFinished=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=3);
     [Flags] internal enum Trace { Scale=1, Bark=2, Spiral=4, Reed=8 }
+    [Flags] internal enum Grove { Pollen=1, Wave=2, Thicket=4, Clearing=8 }
+    const string GroveEvent="red-membranes";
+    internal const Grove Harvest=Grove.Pollen|Grove.Wave|Grove.Thicket|Grove.Clearing;
+    internal Grove Folds=>(Grove)(events.FirstOrDefault(e=>e.Id==GroveEvent)?.Step??0);
+    internal bool ObserveGrove(Grove mark)
+    {
+        if(!CityLabBriefed||!Enum.IsDefined(mark)||Folds.HasFlag(mark))return false;
+        var next=Folds|mark;
+        events.RemoveAll(e=>e.Id==GroveEvent);
+        events.Add(new(GroveEvent,EventScope.Regional,(int)next,next==Harvest));
+        return true;
+    }
     [Flags] internal enum Survey { Alignment=1, Plateau=2, Antlers=4, Grove=8, Fossil=16 }
     const string SurveyEvent="crags-survey";
     internal Survey SurveyMarks=>(Survey)(events.FirstOrDefault(e=>e.Id==SurveyEvent)?.Step??0);
@@ -199,6 +211,8 @@ internal sealed class NoOoluthProgress
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
+        if(events.Any(e=>e is {Id:GroveEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >15||
+            e.Resolved!=((Grove)e.Step==Harvest)||!events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(events.Any(e=>e is {Id:SurveyEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >31||
             ((Survey)e.Step).HasFlag(Survey.Antlers)&&!((Survey)e.Step).HasFlag(Survey.Alignment)||
             e.Resolved!=Explained((Survey)e.Step)||

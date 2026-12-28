@@ -244,3 +244,24 @@ L’événement régional `crags-survey` mémorise les bits de visée (1), du pl
 ### Recette
 
 Le test `noooluth-lab-smoke` place le groupe aux Vigies, vérifie la fausse piste et la visée clavier, rouvre une archive manuelle, change de climat et marche jusqu’au piquet. Un second parcours utilise des positions de test aux Fossiles, au Bosquet et sur le plateau puis la souris au belvédère. Il contrôle la planche, le retour au point initial, le carnet et le brouillard. Les scénarios `noooluth-story-gates-smoke` et `noooluth-ecology-smoke` couvrent les appuis des six climats, la halte décalée, la fuite et la poussière. En recette Windows, contrôler l’alignement des réticules sur la vue peinte, les ombres de la table, le contraste de la gravure et la lecture du carnet en 1280 × 720.
+
+## Lot 7.5 · Les arbres qui respirent
+
+Après le briefing de Moteno, quatre observations permettent de comprendre comment récolter une membrane du Bosquet écarlate. E ou un clic à portée ouvre l’interaction. Le chapitre Pistes conserve les observations dans n’importe quel ordre. Il montre la planche des voiliers quand les quatre relevés sont connus. Quand quatre enquêtes coexistent, les boutons deviennent « Petits », « Rivage », « Crêtes » et « Bosquet ».
+
+### Écouter et imiter
+
+- Lisière (F1). Le pollen tombe vers le sud. Une nervure garde un pli à côté de l’empreinte.
+- Membranes (F2). Suivre la vague puis imiter les gestes à son rythme. Le cœur porte une entaille, la pointe deux et l’éventail trois. Les choix sont disposés dans l’ordre spatial des plantes. La forme, le nombre de marques et le nom de chaque feuille donnent la même information que les bruissements. Une erreur rejoue la vague et laisse recommencer gratuitement. La Télékinésie de Mina à portée de la branche donne une seconde solution au coût normal de 10 PM. Une fois le relevé connu, il reste possible de rejouer la séquence gratuitement.
+- Sous-bois (F3). Rester en retrait ou approcher. La fuite des Vélocères peut également provoquer une vague. Les yeux d’un Noctaire reculent dans l’obscurité.
+- Clairière (F4). En retrait, les Ramures rouges se détachent des feuillages quand elles sont présentes. Une approche brusque accélère leur passage. Le support et l’empreinte restent lisibles si la troupe a fui ou si la saison l’a éloignée. L’observation des bois du lot 7.4 est indépendante.
+
+La crue ralentit la propagation. Le gel marque les plis, l’obscurité souligne les nervures et la transition inverse la réouverture. Aucun délai de saisie ni dépense de PM ne conditionne la récolte. L’événement régional `red-membranes` enregistre dans `Step` les observations F1 (1), F2 (2), F3 (4) et F4 (8). Les choix d’une imitation inachevée restent temporaires.
+
+### L’enveloppe et l’atelier
+
+Une fois les quatre observations acquises, examiner de nouveau le support de la clairière pour ramasser l’enveloppe. Elle reste dans le sac jusqu’à la remise volontaire à Arthur, à l’ouest de la capitale. Le choix initial conserve le matériau. Le joueur peut revenir plus tard. Le site de collecte `red-4-husk` demeure enregistré après la confection, même si le joueur rejoue la parade. Aucun combat, gain d’expérience supplémentaire ou marqueur de carte n’est ajouté.
+
+### Recette
+
+Le test `noooluth-lab-smoke` vérifie la Télékinésie depuis une position de test puis commence une seconde partie de test à la lisière. Il utilise le déplacement réel entre les quatre relevés, vérifie l’erreur, la reprise après changement de saison et la collecte unique. Le retour en ville utilise une position de test près d’Arthur. Le scénario vérifie le refus, la remise, la réouverture d’archives manuelles et l’équipement des bottes. `noooluth-story-gates-smoke` contrôle les quatre appuis dans les six climats. En recette Windows, vérifier la distinction des trois formes sans son, le volume des bruissements, les déplacements des animaux, le contraste des nervures et la lisibilité des quatre boutons.

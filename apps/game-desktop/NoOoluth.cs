@@ -64,7 +64,7 @@ public partial class NoOoluth : Node2D
         hud.QueueRedraw();
     }
     NoOoluthTerrain.Sector? BelvedereNear=>terrain.PlayableSectors.FirstOrDefault(s=>s.Belvedere is {} point&&s.BelvedereHeight==pose.Height&&pose.Foot.DistanceTo(s.Origin+point)<105);
-    bool BaseFree=>!HunterPrompt&&!LabTalking&&!ShopOpen&&!TownTalking&&!WakeActive&&!DreamActive&&!CityActive&&!OpeningActive&&!contemplation&&!notebook.IsOpen&&!menu.Visible&&!cartography.IsOpen&&!RestModal&&!StoryBarrierMessageVisible&&!HotelTalking&&!HotelSleeping&&hotel?.CurrencyBusy!=true;
+    bool BaseFree=>!GroveBusy&&!HunterPrompt&&!LabTalking&&!ShopOpen&&!TownTalking&&!WakeActive&&!DreamActive&&!CityActive&&!OpeningActive&&!contemplation&&!notebook.IsOpen&&!menu.Visible&&!cartography.IsOpen&&!RestModal&&!StoryBarrierMessageVisible&&!HotelTalking&&!HotelSleeping&&hotel?.CurrencyBusy!=true;
     bool CanExplore=>BaseFree&&!arts.BlocksMovement&&!HotelActive&&!LabActive;
     ExplorerNotebook.Entry[] Party()=>ExplorerNotebook.Party(connected?NativeProfile.DisplayName:"Porteur",4,inventory)
         .Where(e=>!NativeProfile.NoOoluth.HizumiMissing||e.Key!="mane").ToArray();
@@ -242,10 +242,11 @@ public partial class NoOoluth : Node2D
                 NativeUi.DrawExplorationPulse(hud,new Rect2(1463,16,192,192),reduced?1:.5f+.5f*Mathf.Sin(clock*3));
                 return;
             }
+            if(Performing){DrawWaveSequence();return;}
             if(!BaseFree)return;
             NativeUi.DrawExplorationTitle(hud,LabActive?lab!.Title:HotelActive?"Hôtel · "+(hotel!.Floor==0?"Accueil":"Chambres"):RegionCaption());
             if(climateDebug)DrawClimateDebugHud();
-            DrawCalfHint();DrawSurveyHint();
+            DrawCalfHint();DrawSurveyHint();DrawGroveHint();
             DrawHunter();
             DrawShore();
             DrawBasinHint();
@@ -303,7 +304,7 @@ public partial class NoOoluth : Node2D
         var resumeButton=menu.AddChoice("Reprendre",()=>menu.Hide());
         resumeButton.Name="Reprendre";
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
-        BuildRestUi();BuildStoryBarrierUi();BuildCalfTrail();BuildSurveySites();
+        BuildRestUi();BuildStoryBarrierUi();BuildCalfTrail();BuildSurveySites();BuildGrove();
         menu.Choices.AddThemeConstantOverride("separation",9);
         foreach(var b in menu.Choices.GetChildren().OfType<Button>())
         {
@@ -445,6 +446,7 @@ public partial class NoOoluth : Node2D
             {ToggleContemplation();GetViewport().SetInputAsHandled();}
             return;
         }
+        if(GroveBusy){GroveInput(e);GetViewport().SetInputAsHandled();return;}
         if(HunterPrompt){HunterInput(e);return;}
         if(StoryBarrierMessageVisible)
         {if(e is InputEventKey{Pressed:true,Echo:false} k&&(k.Keycode is Key.E or Key.Enter or Key.Escape)){storyBarrierMessage!.Hide();GetViewport().SetInputAsHandled();}return;}
@@ -471,13 +473,13 @@ public partial class NoOoluth : Node2D
             if(GameControls.Interact(key)&&HotelDoorNear){EnterHotel(0,NoOoluthHotelLayout.Entry);GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&TownNear() is {} local){StartTownTalk(local);GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&SleeperNear){ShowSleepingAnimal();GetViewport().SetInputAsHandled();return;}
-            if(GameControls.Interact(key)&&(ObserveBasin()||ObserveShore()||ObserveHunter()||ReadCalfTrail()||ReadSurvey())){GetViewport().SetInputAsHandled();return;}
+            if(GameControls.Interact(key)&&(ObserveBasin()||ObserveShore()||ObserveHunter()||ReadCalfTrail()||ReadSurvey()||ReadGrove())){GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&ShelterNear() is {} shelter){OpenRest(shelter);GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&BelvedereNear!=null){ToggleContemplation();return;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse&&CanExplore)
         {
-            var at=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;if(ObserveShore(at)||ObserveHunter(at)||ReadCalfTrail(at)||ReadSurvey(at)||HotelDoorClick(at)){GetViewport().SetInputAsHandled();return;}if(TownClick(at)){GetViewport().SetInputAsHandled();return;}if(!StoryBarrierClick(at)&&!Go(at))RouteBlocked();GetViewport().SetInputAsHandled();
+            var at=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;if(ObserveShore(at)||ObserveHunter(at)||ReadCalfTrail(at)||ReadSurvey(at)||ReadGrove(at)||HotelDoorClick(at)){GetViewport().SetInputAsHandled();return;}if(TownClick(at)){GetViewport().SetInputAsHandled();return;}if(!StoryBarrierClick(at)&&!Go(at))RouteBlocked();GetViewport().SetInputAsHandled();
         }
     }
     internal bool Go(Vector2 at)
@@ -507,7 +509,7 @@ public partial class NoOoluth : Node2D
     }
     internal void Tick(float dt,bool controls=true,bool layout=true)
     {
-        clock+=dt;StabilizeRegion(dt);var last=pose;
+        clock+=dt;StabilizeRegion(dt);AdvanceWave(dt);var last=pose;
         if(CanExplore&&veil.Active&&veil.Advance(dt))Checkpoint();
         var direction=controls&&CanExplore?ExplorationMovement.Direction():Vector2.Zero;
         if(direction!=Vector2.Zero)
@@ -609,8 +611,8 @@ public partial class NoOoluth : Node2D
         UpdateNightFilter();
         ExplorationCharsets.Place(hero,pose.Foot,Cell,row,ExplorationCharsets.Frame(stride,moved>.01f),flip);
         hero.ZIndex=NoOoluthScenery.ActorDepth(pose);
-        RefreshCalfTrail();RefreshSurveySites();
-        scenery.Update(center,viewport,zoom,pose,hero,dt,CanExplore,NightAmount,DawnAmount,DuskAmount);
+        RefreshCalfTrail();RefreshSurveySites();RefreshGrove();
+        scenery.Update(center,viewport,zoom,pose,hero,dt,CanExplore||Performing,NightAmount,DawnAmount,DuskAmount);
         RefreshTownActors();RenderTownActors(dt);
         AdvancePassage(dt);
         LayoutBasin();
@@ -623,14 +625,14 @@ public partial class NoOoluth : Node2D
             veilMaterial.SetShaderParameter("foot",world.Transform*pose.Foot/viewport);
             veilMaterial.SetShaderParameter("radius",ExplorationVeil.GroundRadius*zoom/viewport);
         }
-        arts.Layout(pose.Foot,hero,dt,targets:ShoreArtTargets(),applyLight:(sprite,at)=>sprite.Modulate=scenery.Tint(at));
+        arts.Layout(pose.Foot,hero,dt,targets:ForestArtTargets(),applyLight:(sprite,at)=>sprite.Modulate=scenery.Tint(at));
         if(arts.Caster.Visible)
             arts.Caster.ZIndex=NoOoluthScenery.ActorDepth(new(arts.CasterFoot,pose.Height));
-        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!ShopOpen&&!TownTalking&&!CityActive&&!OpeningActive&&!contemplation&&!menu.Visible&&!cartography.IsOpen&&!RestModal&&!HunterPrompt&&!StoryBarrierMessageVisible;
+        notebookButton.Visible=artsButton.Visible=menuButton.Visible=!ShopOpen&&!TownTalking&&!CityActive&&!OpeningActive&&!contemplation&&!menu.Visible&&!cartography.IsOpen&&!RestModal&&!HunterPrompt&&!StoryBarrierMessageVisible&&!GroveBusy;
         if(HotelActive)artsButton.Visible=BaseFree&&inventory.ArtsIntroduced;
         if(LabActive)artsButton.Hide();
         mapButton.Visible=OpeningTutorial||notebookButton.Visible;mapButton.Disabled=OpeningActive;
-        if(!cartography.IsOpen)cartography.HideForCinematic(ShopOpen||TownTalking||CityActive||(OpeningActive&&!OpeningTutorial)||contemplation||menu.Visible||notebook.IsOpen||arts.IsOpen||RestModal||HunterPrompt||StoryBarrierMessageVisible||HotelActive||LabActive);
+        if(!cartography.IsOpen)cartography.HideForCinematic(ShopOpen||TownTalking||CityActive||(OpeningActive&&!OpeningTutorial)||contemplation||menu.Visible||notebook.IsOpen||arts.IsOpen||RestModal||GroveBusy||HunterPrompt||StoryBarrierMessageVisible||HotelActive||LabActive);
         if(OpeningActive)LayoutOpening();
         hud.QueueRedraw();
         if(cinematicUi?.Visible==true)

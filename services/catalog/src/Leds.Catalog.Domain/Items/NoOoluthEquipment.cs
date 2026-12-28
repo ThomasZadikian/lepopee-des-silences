@@ -18,14 +18,18 @@ public readonly record struct ForestBonuses(int Pv=0,int Pm=0,int Attack=0,int D
 public sealed record ForestEquipmentDefinition(string Key,string Name,ForestSlot Slot,ForestBonuses Bonuses,
     bool Starter,string? Owner=null,string Rarity="Common")
 {
-    public bool EncounterOnly=>Key=="marsh-plate";
-    public string IconKey=>EncounterOnly?"shop-wrist":Key;
+    public bool EncounterOnly=>Key is "marsh-plate" or NoOoluthEquipment.LinedBoots;
+    public string IconKey=>Key switch{"marsh-plate"=>"shop-wrist",NoOoluthEquipment.LinedBoots=>"shop-feet",_=>Key};
     public bool Fits(string hero)=>Owner==null||Owner==hero;
     public ForestShop Merchant=>Slot==ForestSlot.MainWeapon?ForestShop.Weapons:
         Slot is ForestSlot.Neck or ForestSlot.Ring or ForestSlot.Relic?ForestShop.Accessories:ForestShop.Armor;
 }
 public static class NoOoluthEquipment
 {
+    public const string LinedBoots="grove-lined-boots";
+    public const string HuskKey="grove-husk";
+    public const string HuskName="Enveloppe intacte";
+    public const string HuskDescription="Membrane rare du Bosquet écarlate. Arthur saurait la coudre sans déchirer ses nervures.";
     static ForestEquipmentDefinition S(string key,string name,ForestSlot slot,ForestBonuses bonus,string? owner=null)
         =>new("starter-"+key,name,slot,bonus,true,owner);
     static ForestEquipmentDefinition P(string key,string name,ForestSlot slot,ForestBonuses bonus,string? owner=null)
@@ -67,6 +71,7 @@ public static class NoOoluthEquipment
         Alt("protectrice","Bague protectrice",ForestSlot.Ring,new(Defense:1,Pv:3)),
         Alt("isolante","Broche isolante",ForestSlot.Relic,new(MagicDefense:1,Pm:4)),
         Alt("survie","Médaillon de survie",ForestSlot.Relic,new(Defense:1,Pv:4)),
+        new ForestEquipmentDefinition(LinedBoots,"Bottes doublées du Bosquet",ForestSlot.Feet,new(Speed:1,Evasion:1),false),
         new ForestEquipmentDefinition("marsh-plate","Plaque souple",ForestSlot.Wrist,new(Defense:1,Guard:2),false),
         Alt("prisme","Prisme de lecture",ForestSlot.Relic,new(MagicAttack:1,Speed:1))
     });

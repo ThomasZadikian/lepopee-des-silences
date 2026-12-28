@@ -157,6 +157,11 @@ public partial class NoOoluth
         StopMovement();townPending=null;arts.CancelContext();if(veil.Active)veil.Toggle();
         townSpeaker=actor;townLine=townPage=0;
         var guarded=terrain.CityExitGuardsEnabled&&actor.Gate!=null;
+        if(!guarded&&SeasonGuidanceUnlocked&&actor.Spec.Key=="arthur"&&inventory.HasHusk)
+        {
+            townSpeaker=null;actor.Facing=(Foot-actor.Pose.Foot).Normalized();Face(-actor.Facing);
+            OfferHusk();return;
+        }
         if(guarded)townGuardLatch=actor.Gate;
         townLines=guarded?NoOoluthTownConversations.Guard(actor.Spec,actor.Gate!):actor.Spec.Lines;
         if(townDialog==null)

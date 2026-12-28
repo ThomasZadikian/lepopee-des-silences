@@ -6,6 +6,16 @@ namespace Leds.Catalog.UnitTests.Domain.Items;
 public sealed class NoOoluthEquipmentTests
 {
     [Fact]
+    public void LinedBoots_AreAnArtisanRewardOnly()
+    {
+        var boots = NoOoluthEquipment.Find(NoOoluthEquipment.LinedBoots)!;
+        boots.Slot.Should().Be(ForestSlot.Feet);
+        boots.Bonuses.Should().Be(new ForestBonuses(Speed: 1, Evasion: 1));
+        boots.Starter.Should().BeFalse();
+        Enum.GetValues<ForestShop>().SelectMany(NoOoluthEquipment.Stock).Should().NotContain(boots);
+    }
+
+    [Fact]
     public void Find_ResolvesEveryAuthoredItemByItsExactKey()
     {
         var all = NoOoluthEquipment.All;

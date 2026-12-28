@@ -54,6 +54,7 @@ internal static class NoOoluthStoryBarriers
                 Apply(t,true,true);
                 NoOoluth.CheckCalfGround(t,state);
                 NoOoluth.VerifySurveyGround(t,state);
+                NoOoluth.VerifyGroveGround(t,state);
                 if(!t.Segment(new(southern,NoOoluthTerrain.Ground),northern,out _,1)||
                     !t.Segment(new(northern,NoOoluthTerrain.Ground),southern,out _,1)||
                     IsClosedRoute("joint-t1-canopy-3",t)||!IsClosedRoute("traversee-calm-1",t))

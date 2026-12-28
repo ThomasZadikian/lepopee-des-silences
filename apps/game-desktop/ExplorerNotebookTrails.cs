@@ -1,4 +1,5 @@
 using Godot;
+using Grove=NoOoluthProgress.Grove;
 using Survey=NoOoluthProgress.Survey;
 using Track=NoOoluthProgress.Track;
 
@@ -7,7 +8,7 @@ internal sealed partial class ExplorerNotebook
     Func<IReadOnlyList<Trail>?>? readTrails;
     Action<string?>? chooseTrail;
     string? selectedTrail;
-    enum FieldNote { None, Shore, Calf, Survey }
+    enum FieldNote { None, Shore, Calf, Survey, Grove }
     FieldNote fieldNote;
     bool readingShore=>fieldNote==FieldNote.Shore;
     bool readingCalf=>fieldNote==FieldNote.Calf;
@@ -39,8 +40,8 @@ internal sealed partial class ExplorerNotebook
         }
         void ActionButton(string name,string label,int x,int y,int width,Action press)
         {
-            var button=Styled(label,new(x,y),new(width,52),21);
-            button.Name=name;button.Pressed+=press;journal.AddChild(button);
+            var button=Styled(label,new(x,y),new(width,52),width<150?18:21);
+            button.Name=name;button.Pressed+=press;journal.AddChild(button);button.ResetSize();
         }
 
         var progress=NativeProfile.NoOoluth;
@@ -51,16 +52,54 @@ internal sealed partial class ExplorerNotebook
         if(tracks!=0)notes.Add((FieldNote.Calf,"CalfNotes","Le sentier des petits","Les petits"));
         if(marks!=0)notes.Add((FieldNote.Shore,"ShoreNotes","Le rivage absent","Le rivage"));
         if(survey!=0)notes.Add((FieldNote.Survey,"SurveyNotes","La ligne qui marchait","La lisière"));
+        var folds=progress.Folds;
+        if(folds!=0)notes.Add((FieldNote.Grove,"GroveNotes","Les arbres qui respirent","Bosquet"));
         for(int i=0;i<notes.Count;i++)
         {
             var (note,name,full,shortTitle)=notes[i];
             int pitch=528/notes.Count;
-            string label=fieldNote==note?(notes.Count==3?"Retour":"Retour aux pistes"):notes.Count==3?shortTitle:full;
+            string label=fieldNote==note?(notes.Count>=3?"Retour":"Retour aux pistes"):notes.Count>=3?shortTitle:full;
+            if(notes.Count==4&&fieldNote!=note)
+                label=note switch{FieldNote.Calf=>"Petits",FieldNote.Shore=>"Rivage",FieldNote.Survey=>"Crêtes",_=>"Bosquet"};
             ActionButton(name,label,115+i*pitch,751,pitch-8,()=>
             {
                 fieldNote=fieldNote==note?FieldNote.None:note;
                 Render();journal.GetNode<Button>(name).GrabFocus();
             });
+        }
+        if(fieldNote==FieldNote.Grove&&folds!=0)
+        {
+            var bag=inventory();
+            bool picked=bag.Collected(NativePrologueInventory.HuskSite);
+            Text("BOSQUET ÉCARLATE    /    VOILIERS",114,200,550,30,18,ochre);
+            Text("Les arbres qui respirent",110,231,565,66,44,Ink,true);
+            Rule(114,305,ochre);
+            void Plant(int y,Grove mark,string title,string clue,string seen)
+            {
+                bool read=folds.HasFlag(mark);
+                Text((read?"◆  ":"◇  ")+title,115,y,525,39,28,Ink,true);
+                Text(read?seen:clue,118,y+41,525,60,20,ochre);
+            }
+            Plant(317,Grove.Pollen,"La lisière","Suivre le pollen jusqu’à l’empreinte.","Le vent passe. Le pli près de la piste demeure.");
+            Plant(419,Grove.Wave,"Les membranes","Sur chaque tige, compter les entailles. Mina peut incliner la branche.","Un trait au cœur, deux à la pointe, trois à l’éventail. La poche s’ouvre.");
+            Plant(521,Grove.Thicket,"Le sous-bois","À la sortie sud, guetter la réaction des corolles.","Les fleurs se ferment avant que la troupe ne passe.");
+            Plant(623,Grove.Clearing,"Les branches","À l’est, observer le support au pied des Ramures.","Leurs bois détachent la membrane sans entamer les nervures.");
+            Text(picked?"L’ouvrière des voiles":"Avant le vent",837,222,560,64,39,Gold,true);
+            if(folds==NoOoluthProgress.Harvest)
+            {
+                journal.AddChild(new TextureRect{Name="GroveSketch",Texture=GD.Load<Texture2D>(NoOoluth.GrovePlate),
+                    Position=new(838,309),Size=new(536,268),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore});
+                Text("« J’ai laissé mon couteau dans sa gaine. La forêt m’a donné ma première voile entière. »",842,604,533,110,23,ivory,true);
+            }
+            else
+            {
+                Text("« Ne bouge plus. Je veux savoir combien d’arbres nous regardent. »",842,338,515,155,27,ivory,true);
+                Text("— Mina",842,494,505,49,23,Gold,true);
+            }
+            Text(picked?(bag.HasHusk?"Enveloppe intacte · Montrer à Arthur, à l’ouest de la capitale.":"Arthur a doublé les bottes. Elles sont dans le sac."):
+                NoOoluth.NextGroveClue(folds),842,715,529,80,20,Gold);
+            return;
         }
         if(fieldNote==FieldNote.Survey&&survey!=0)
         {

@@ -85,6 +85,9 @@ internal static class NoOoluthEcology
     internal sealed class Simulation(Catalog catalog)
     {
         internal Catalog Catalog=>catalog;
+        internal float GroveReveal;
+        internal float GroveFlight;
+        internal double LastGroveRush=double.NegativeInfinity;
         double time;
         internal float Seconds=>(float)(time%100000);
         readonly Dictionary<string,NoOoluthHerd> herds=[];
@@ -138,11 +141,17 @@ internal static class NoOoluthEcology
                 if(!herds.TryGetValue(h.Id,out var herd))
                     herds[h.Id]=herd=new(h,Seed(h.Id=="oreanes-refuge"?"oreanes-banks":h.Id));
                 herd.Update(time,relativeViewer,near,reduced,announced.HasValue?anticipation:0,support??(_=>true));
-                return herd.Pose(member,presence[h.Id],reduced);
+                var pose=herd.Pose(member,presence[h.Id],reduced);
+                if(h.Id=="veloceres-bosquet"&&pose.Action=="flight"&&time-LastGroveRush>5)LastGroveRush=time;
+                return pose;
             }
             float t=reduced?0:Seconds;
             bool land=h.Species.Motion=="terrestrial";
-            float leader=t/h.Period+Seed(h.Id);
+            bool ramure=h.Id=="ramures-rouges-bosquet";
+            // Camouflaged animals keep their feet on the authored circuit.
+            // A close approach pushes the troupe along it instead of across obstacles.
+            float movement=ramure?GroveFlight*.14f:0;
+            float leader=t/h.Period+Seed(h.Id)+movement;
             float u=leader+member/(float)h.Count;
             float rhythm=Mathf.PosMod(u,1);
             float walk=h.Species.Id switch{"cuirasses-tuf"=>.48f,"longues-aigrettes"=>.65f,_=>.84f};
@@ -166,6 +175,8 @@ internal static class NoOoluthEcology
                 if(h.Refuge is {} refuge&&announced is NoOoluthWeather.Climate.Storm or NoOoluthWeather.Climate.Frost or NoOoluthWeather.Climate.Drought)
                     p=p.Lerp(refuge,anticipation*.65f);
             }
+            if(h.Id=="noctaires-rouges"&&!reduced)
+                p+=new Vector2(-60,-32)*GroveReveal;
             if(support!=null&&!support(p))p=basePoint;
             bool rest=land&&rhythm>=walk;
             string action=reduced?"idle":rest?"special":"travel";
@@ -320,6 +331,11 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
                     tint=swim?new Color(.80f,1,1):new Color(1,.91f,.74f);
                 var cover=land&&at.Y>=viewer.Y-6&&at.Y-viewer.Y<a.Width+100&&Mathf.Abs(viewer.X-at.X)<a.Width+64;
                 node.Sprite.Material=cover?foreground:null;
+                if(h.Id=="ramures-rouges-bosquet")
+                {
+                    float mask=(1-simulation.GroveReveal)*.68f;
+                    tint=tint.Lerp(new Color(.35f,.23f,.23f),mask);
+                }
                 if(ice)tint=tint.Lerp(new Color("91c6db"),.5f);
                 tint.A=a.Alpha*(ice?.34f:swim?.84f:1);
                 node.Sprite.Modulate=tint;
