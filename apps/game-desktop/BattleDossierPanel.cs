@@ -64,7 +64,7 @@ internal partial class BattleDossierPanel:Control
         contents.AddChild(separator);contents.AddChild(Text(title.ToUpperInvariant(),14,Dust));
     }
     private static string Number(decimal value)=>value.ToString("0.##",System.Globalization.CultureInfo.GetCultureInfo("fr-FR"));
-    private static string Register(string r)=>r.ToLowerInvariant() switch
+    internal static string Register(string r)=>r.ToLowerInvariant() switch
     {"neutral"=>"Neutre","effroi"=>"Effroi","deni"=>"Déni","melancolie"=>"Mélancolie","rupture"=>"Rupture","memoire"=>"Mémoire","folie"=>"Folie",_=>r};
     private static Color RegisterColor(string r)=>new(r.ToLowerInvariant() switch
     {"effroi"=>"ff9c9b","deni"=>"f6cf79","melancolie"=>"8ed0ff","rupture"=>"ffad85","memoire"=>"f7d999","folie"=>"ff9cdf",_=>"d4d2e8"});

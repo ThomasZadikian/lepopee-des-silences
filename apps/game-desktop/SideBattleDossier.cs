@@ -5,7 +5,6 @@ public partial class SideBattle
 {
     private BattleDossierPanel? dossier;
     private int atlasSelected=-1;
-    private bool atlasIndex;
     private Button? atlasCore,atlasBack,atlasNext;
     private int atlasLesson;
     private const int AtlasLastLesson=3;
@@ -20,8 +19,10 @@ public partial class SideBattle
         if(!DossierOpen)
         {
             if(dossier!=null){dossier.Hide();dossier.QueueFree();dossier=null;}
+            if(ProfileOpen){ProfileControls();return true;}
             return false;
         }
+        if(AtlasOpen && fromProfile){AtlasControls();return true;}
         var u=roster.Single(a=>a.Combatant.Id==inspecting);
         if(dossier==null||dossier.FighterId!=inspecting)
         {
@@ -51,9 +52,12 @@ public partial class SideBattle
     private EnemyTalentTreeDto? InspectedTree=>roster.FirstOrDefault(u=>u.Combatant.Id==inspecting)?.Combatant.EnemyTalents;
     private void OpenEnemyAtlas()
     {
-        if(InspectedTree?.Talents.Count is not >0||dossier==null)return;
+        if(!HasAtlas || (!ProfileOpen && dossier==null))return;
         if(profileLesson>=0&&CurrentLesson?.Key!="talents")return;
-        atlasSelected=-1;atlasLesson=0;atlasIndex=false;panel="enemy-atlas";autoWait=3.0f;Controls();
+        if(AtlasPoints().FirstOrDefault(p=>p.Entry!=null) is not {} first)return;
+        fromProfile=ProfileOpen;
+        atlasSelected=profileLesson>=0?-1:first.Rank;
+        atlasLesson=0;panel="enemy-atlas";autoWait=3.0f;Controls();
     }
 
     private void CloseEnemyAtlas()
@@ -63,12 +67,11 @@ public partial class SideBattle
             if(atlasSelected<0||atlasLesson<AtlasLastLesson)return;
             profileLesson++;autoWait=LessonReadTime(CurrentLesson?.Explanation);
         }
-        atlasSelected=-1;atlasLesson=0;atlasIndex=false;panel="inspect";Controls();
+        atlasSelected=-1;atlasLesson=0;panel=fromProfile?"analysis":"inspect";fromProfile=false;Controls();
     }
 
     private sealed record AtlasPoint(int Rank,float Radius,Vector2 Pos,EnemyTalentDto? Entry);
-    private static readonly Vector2 AtlasCenter=new(836,459);
-    private static readonly float AtlasScale=1.77f;
+    private static readonly Vector2 AtlasCenter=new(390,482);
     private AtlasPoint[] AtlasPoints()
     {
         var tree=InspectedTree;
@@ -77,11 +80,11 @@ public partial class SideBattle
         var branch=tree.Talents.Where(t=>t.Kind.Equals("branch",StringComparison.OrdinalIgnoreCase)||t.Kind.Equals("talent",StringComparison.OrdinalIgnoreCase)).ToArray();
         var final=tree.Talents.FirstOrDefault(t=>t.Kind.Equals("final",StringComparison.OrdinalIgnoreCase));
         var points=new List<AtlasPoint>();
-        if(innate!=null)points.Add(new(0,0,AtlasCenter,innate));
+        if(innate!=null)points.Add(new(0,0,profileLesson>=0?AtlasCenter:AtlasCenter+new Vector2(120,-188),innate));
         int classic=Math.Max(tree.BranchSize,branch.Length),count=classic+(final==null?0:1);
         for(int i=0;i<count;i++)
         {
-            float radius=(30+(i+1)*127f/Math.Max(5,count))*AtlasScale,angle=Mathf.DegToRad(-115+i*75);
+            float radius=287,angle=-.68f+i*1.98f/Math.Max(1,count-1);
             points.Add(new(i+1,radius,AtlasCenter+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*radius,
                 i==classic?final:branch.ElementAtOrDefault(i)));
         }
@@ -112,36 +115,38 @@ public partial class SideBattle
         CloseEnemyAtlas();
     }
 
+    private static float RowY(int index,int count)=>215+index*Math.Min(87,555f/Math.Max(1,count));
     private void AtlasControls()
     {
         atlasCore=null;atlasBack=null;atlasNext=null;atlasNodes.Clear();
-        atlasBack=Btn("←  Retour à la fiche",CloseEnemyAtlas,1380,25,263,
-            profileLesson>=0&&atlasLesson<AtlasLastLesson?"Lis les explications du talent avant de revenir à la fiche":null);
-        if(profileLesson>=0&&atlasSelected>=0&&atlasLesson<AtlasLastLesson)
+        atlasBack=Btn("←  Retour à la fiche",CloseEnemyAtlas,1264,862,350,
+            profileLesson>=0&&atlasLesson<AtlasLastLesson?"Lis les explications du talent avant de revenir à la fiche":null,command:true);
+        if(profileLesson>=0 && atlasSelected>=0 && atlasLesson<AtlasLastLesson)
             atlasNext=Btn("Suivant   →",AdvanceAtlasLesson,1104,755,181);
-        Btn("Talents actifs",()=>{atlasIndex=!atlasIndex;Controls();},30,112,175,profileLesson>=0?"Suis l’étape guidée":null);
-        foreach(var p in AtlasPoints().Where(p=>p.Entry!=null))
+        var points=AtlasPoints();
+        for(int i=0;i<points.Length;i++)
         {
+            var p=points[i];
+            if(p.Entry==null)continue;
             int rank=p.Rank;
             float size=rank==0?92:48;
-            var node=Btn("",()=>SelectAtlas(rank),p.Pos.X-size/2,p.Pos.Y-size/2,size,profileLesson>=0&&(rank!=0||atlasSelected>=0)?"Suis l’explication du talent inné":null);
-            node.Size=new(size,size);node.TooltipText=p.Entry!.Name;
+            string? why=profileLesson>=0 && (rank!=0||atlasSelected>=0)?"Suis l’explication du talent inné":null;
+            var node=Btn("",()=>SelectAtlas(rank),p.Pos.X-size/2,p.Pos.Y-size/2,size,why);
+            node.Size=new(size,size);node.TooltipText=p.Entry.Name;
             foreach(var state in new[]{"normal","hover","focus","pressed","disabled"})
             {
                 var style=new StyleBoxFlat{BgColor=Colors.Transparent,BorderColor=state=="normal"?Colors.Transparent:new Color("efd39a")};
                 style.SetCornerRadiusAll((int)size/2);style.SetBorderWidthAll(2);node.AddThemeStyleboxOverride(state,style);
             }
             atlasNodes[rank]=node;if(rank==0)atlasCore=node;
-        }
-        if(atlasIndex)
-        {
-            int i=0;foreach(var p in AtlasPoints().Where(p=>p.Entry!=null))
+            if(profileLesson<0)
             {
-                int rank=p.Rank;Btn(p.Entry!.Name,()=>{atlasIndex=false;SelectAtlas(rank);},49,238+55*i++,275);
+                var b=Btn(p.Entry.Name,()=>SelectAtlas(rank),795,RowY(i,points.Length),313,command:true);
+                if(rank==atlasSelected)b.AddThemeColorOverride("font_color",gold);
             }
         }
-        if(atlasSelected>=0&&profileLesson<0)Btn("×",()=>{atlasSelected=-1;Controls();},1590,242,43);
     }
+
     private bool EnemyAtlasInput(InputEvent e)
     {
         if(!AtlasOpen)return false;
@@ -149,126 +154,78 @@ public partial class SideBattle
         {
             if(profileLesson>=0)
             {
-                if(k.Keycode is Key.Enter or Key.Space)AdvanceAtlasLesson();
+                if(k.Keycode is Key.Enter or Key.Space or Key.KpEnter)AdvanceAtlasLesson();
                 else if(k.Keycode==Key.Escape&&atlasLesson>=AtlasLastLesson)CloseEnemyAtlas();
-                GetViewport().SetInputAsHandled();
             }
-            else if(k.Keycode==Key.Escape)
+            else if(k.Keycode==Key.Escape)CloseEnemyAtlas();
+            else if(k.Keycode is Key.Up or Key.Down or Key.Left or Key.Right)
             {
-                if(atlasSelected>=0){atlasSelected=-1;Controls();}
-                else CloseEnemyAtlas();
-                GetViewport().SetInputAsHandled();
+                var ranks=AtlasPoints().Where(p=>p.Entry!=null).Select(p=>p.Rank).ToArray();
+                int step=k.Keycode is Key.Up or Key.Left?-1:1;
+                if(ranks.Length>0)SelectAtlas(ranks[(Array.IndexOf(ranks,atlasSelected)+step+ranks.Length)%ranks.Length]);
             }
+            GetViewport().SetInputAsHandled();
         }
+        if(profileLesson<0 && e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Right})CloseEnemyAtlas();
         return true;
     }
-    private Texture2D? atlasGradient,atlasMapGradient;
-    private static Texture2D AtlasGradient(bool map)
-    {
-        using var img=Image.CreateEmpty(256,128,false,Image.Format.Rgba8);
-        var baseColor=new Color("0c151c");var forest=new Color("253833");var violet=new Color("2f2538");
-        for(int y=0;y<128;y++)for(int x=0;x<256;x++)
-        {
-            var v=new Vector2(x/255f,y/127f);Color color;
-            if(map)
-            {
-                float radius=Math.Clamp((v-new Vector2(.42f,.42f)).Length()*1.7f,0,1);
-                color=radius<.6f?new Color("35483a").Lerp(new Color("23382e"),radius/.6f):
-                    new Color("23382e").Lerp(new Color("142820"),(radius-.6f)/.4f);
-                color=color.Lerp(new Color("7a9c65"),.15f*Mathf.Max(0,1-(v-new Vector2(.23f,.60f)).Length()*3));
-                color=color.Lerp(new Color("aa965b"),.10f*Mathf.Max(0,1-(v-new Vector2(.78f,.47f)).Length()*3));
-            }
-            else
-            {
-                color=baseColor.Lerp(forest,.86f*Mathf.Max(0,1-(v.X*.83f+v.Y*.32f)/.65f));
-                color=color.Lerp(violet,.9f*Mathf.Max(0,1-(v-new Vector2(.91f,1.10f)).Length()/.65f));
-            }
-            img.SetPixel(x,y,color);
-        }
-        return ImageTexture.CreateFromImage(img);
-    }
+
     private void DrawEnemyAtlas()
     {
         var tree=InspectedTree!;
-        var u=roster.Single(x=>x.Combatant.Id==inspecting);var c=u.Combatant;
-        // The reference palette is rendered as smooth, cached gradients (not paint bands).
-        atlasGradient??=AtlasGradient(false);
-        DrawTextureRect(atlasGradient,new Rect2(Vector2.Zero,Canvas),false);
-        LabelAt("ATLAS DES VEILLES",30,34,15,gold);
-        LabelAt(c.DisplayName,30,82,46,new Color("fff0cf"),1000,false,true);
-        DrawLine(new(30,99),new(1642,99),new Color("d5bd7f50"));
-        LabelAt($"Niveau {u.Level??1}  ·  +{u.TalentStatBonusPercent} % aux caractéristiques de base",232,141,17,new Color("bcd3c7"));
-        LabelAt(tree.BranchName is {} branch?$"{branch} · {tree.BranchRank}/{tree.BranchSize}":"Aucune branche active",1040,141,17,new Color("bcd3c7"));
-        var map=new Rect2(30,177,1612,650);atlasMapGradient??=AtlasGradient(true);DrawTextureRect(atlasMapGradient,map,false);DrawRect(map,new Color("8e7b594d"),false,1,true);
-        for(int i=0;i<60;i++)
+        var u=roster.Single(x=>x.Combatant.Id==inspecting);
+        Wash(0);
+        LabelAt("ATLAS DES VEILLES    /    TALENTS ENNEMIS",60,58,18,gold);
+        LabelAt(u.Combatant.DisplayName,58,127,53,ink,942,false,true);
+        LabelAt(tree.BranchName??"Talent inné",1110,81,39,gold,493,true,true);
+        var branch=tree.BranchSize>0?$"Branche {tree.BranchRank}/{tree.BranchSize}    ·    Bonus +{u.TalentStatBonusPercent} %":"Aucune branche active";
+        LabelAt($"Niveau {u.Level??1}    ·    {branch}",1010,126,19,muted,610,true);
+        Rule(53,163,1566);
+        for(int i=0;i<110;i++)
         {
-            var p=map.Position+new Vector2((133*i+17*i*i+32)%895/895f*map.Size.X,(37*i+9*i*i+21)%410/410f*map.Size.Y);
-            DrawCircle(p,i%7==0?2.3f:1f,new Color(new Color(i%7==0?"ffe4ae":"cbd1b2"),.20f+i%5*.105f));
+            var p=new Vector2(70+i*347%1540,180+i*227%641);
+            DrawCircle(p,i%6==0?1.8f:1,new Color(gold,i%7==0?.48f:.19f));
         }
-        Vector2 Sky(float x,float y)=>map.Position+new Vector2(x/900*map.Size.X,y/414*map.Size.Y);
-        foreach(var trace in new Vector2[][]{
-            [Sky(75,132),Sky(160,152),Sky(217,106),Sky(271,143),Sky(305,78)],
-            [Sky(577,308),Sky(630,266),Sky(701,311),Sky(794,291),Sky(835,350)],
-            [Sky(647,72),Sky(685,43),Sky(773,114),Sky(843,96)]})
-            DrawPolyline(trace,new Color("c7cbb02e"),1,true);
-        foreach(var star in new[]{Sky(114,89),Sky(680,95),Sky(383,313),Sky(329,54),Sky(840,261),Sky(207,361)})
-        {
-            var color=new Color("ffe4ae80");DrawLine(star-new Vector2(6,0),star+new Vector2(6,0),color,1,true);
-            DrawLine(star-new Vector2(0,6),star+new Vector2(0,6),color,1,true);
-        }
-        float extent=280;
-        foreach(float angle in new[]{0f,Mathf.Pi/2,Mathf.Pi/4,-Mathf.Pi/4})
-        {
-            var vec=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*extent;
-            DrawLine(AtlasCenter-vec,AtlasCenter+vec,new Color("9d81b72c"),1,true);
-        }
+        foreach(float radius in new[]{153,170,231,283,294})
+            DrawArc(AtlasCenter,radius,0,Mathf.Tau,128,new Color(gold,.28f),1,true);
         var points=AtlasPoints();
-        foreach(var p in points.Where(p=>p.Rank>0))
-        {
-            var color=new Color(p.Rank==atlasSelected?"efd39a":"b0a1c875");
-            // Dashed reference ring tracks; circles exist only inside this atlas UI.
-            for(int i=0;i<72;i++)DrawArc(AtlasCenter,p.Radius,i*Mathf.Tau/72,(i+.32f)*Mathf.Tau/72,4,color,1.3f,true);
-            if(p.Entry==null)DrawCircle(p.Pos,5,new Color("9d89b680"));
-        }
+        if(profileLesson<0)Portrait(inspecting,new Rect2(237,334,308,298),full:true);
         AtlasPoint? previous=null;
-        foreach(var p in points.Where(p=>p.Entry!=null))
+        for(int i=0;i<points.Length;i++)
         {
-            if(previous!=null)DrawLine(previous.Pos,p.Pos,new Color("f9db9978"),1.4f,true);
+            var p=points[i];
+            bool chosen=p.Rank==atlasSelected;
+            var tint=p.Entry==null?new Color("9690a1"):chosen?ink:gold;
+            if(previous!=null)DrawLine(previous.Pos,p.Pos,new Color(tint,.6f),1.5f,true);
             previous=p;
-            if(p.Rank==0)Portrait(inspecting,new Rect2(p.Pos-new Vector2(46,46),new(92,92)),atlasSelected==0||profileLesson>=0);
+            if(p.Rank==0 && profileLesson>=0)Portrait(inspecting,new Rect2(p.Pos-new Vector2(46,46),new(92,92)),true);
             else
             {
-                DrawCircle(p.Pos,24,new Color("171224"));DrawArc(p.Pos,24,0,Mathf.Tau,48,new Color(p.Rank==atlasSelected?"f6d395":"bda7df"),1.5f,true);
-                LabelAt(p.Entry!.Kind.Equals("final",StringComparison.OrdinalIgnoreCase)?"◆":p.Rank.ToString(),p.Pos.X-20,p.Pos.Y+6,19,gold,40,true);
+                DrawCircle(p.Pos,25,surface);
+                DrawArc(p.Pos,25,0,Mathf.Tau,48,tint,1.4f,true);
+                LabelAt(p.Rank==0?"✦":p.Rank.ToString(),p.Pos.X-23,p.Pos.Y+7,21,tint,46,true);
             }
+            if(chosen || profileLesson>=0 && p.Rank==0)
+                DrawArc(p.Pos,profileLesson>=0?52:32,0,Mathf.Tau,56,new Color(gold,BattleTargetHalo.Pulse(visualClock,reduced)),2,true);
+            var y=RowY(i,points.Length);
+            if(chosen)DrawRect(new(711,y-5,400,56),new Color("82522d68"));
+            LabelAt(p.Rank==0?"INNÉ":p.Rank.ToString(),718,y+30,17,tint,77,true);
+            if(p.Entry==null || profileLesson>=0)
+                LabelAt(p.Entry?.Name??"Non acquis",795,y+31,23,tint,313,true,true);
+            DrawLine(new(720,y+55),new(1111,y+55),new Color(gold,.27f));
         }
-        if(atlasIndex)
+        DrawLine(new(1135,212),new(1135,792),new Color(gold,.4f));
+        var selected=points.FirstOrDefault(p=>p.Rank==atlasSelected);
+        if(selected?.Entry is {} talent)
         {
-            Box(30,185,313,Math.Min(620,80+55*points.Count(p=>p.Entry!=null)),new Color("20302f"));
-            LabelAt("ANNEAUX CLASSIQUES",49,216,15,gold);
+            LabelAt(selected.Rank==0?"TALENT INNÉ":talent.Kind.Equals("final",StringComparison.OrdinalIgnoreCase)?"TALENT FINAL":$"TALENT DE BRANCHE    /    {selected.Rank}",1172,253,17,gold);
+            LabelAt(talent.Name,1170,326,39,ink,445,false,true);
+            DrawWrapped(talent.Detail,1172,397,428,21,30,ink);
         }
-        var active=points.FirstOrDefault(p=>p.Rank==atlasSelected&&p.Entry!=null);
-        if(active!=null)
-        {
-            Box(1200,226,442,270,new Color("20302f"));
-            LabelAt(active.Rank==0?"TALENT INNÉ":active.Entry!.Kind.Equals("final",StringComparison.OrdinalIgnoreCase)?"TALENT FINAL":$"ANNEAU {active.Rank:00}",1220,262,16,gold);
-            LabelAt(active.Entry!.Name,1220,307,31,new Color("fff0cf"),400,false,true);
-            DrawWrapped(active.Entry.Detail,1220,345,400,19,25,ink);
-            if(active.Rank>0)LabelAt("+10 % aux caractéristiques de base.",1220,468,17,new Color("9fcead"),400);
-        }
-        LabelAt("Consultation · seuls les talents actifs sont détaillés.",30,863,16,new Color("c9d8cd"));
-        LabelAt(profileLesson>=0&&atlasLesson<AtlasLastLesson?"Lecture guidée en cours":"Échap · Retour à la fiche",1320,863,16,new Color("c9d8cd"));
+        Rule(55,840,1562);
+        LabelAt(profileLesson>=0?"Lecture guidée":"↑  ↓     Parcourir les talents acquis",64,898,20,muted);
         if(profileLesson>=0)
         {
-            float pulse=BattleTargetHalo.Pulse(visualClock,reduced);
-            // Reinforce the exact region the current explanation refers to.
-            if(atlasLesson==1)DrawArc(AtlasCenter,51,0,Mathf.Tau,72,new Color(gold,pulse),2,true);
-            if(atlasLesson==2)DrawRect(new Rect2(1200,226,442,270),new Color(gold,pulse),false,2,true);
-            if(atlasLesson==3)
-            {
-                DrawRect(new Rect2(221,112,550,43),new Color(gold,pulse),false,2,true);
-                DrawRect(new Rect2(1027,112,420,43),new Color(gold,pulse),false,2,true);
-            }
             Box(365,696,942,130,new Color("171326f4"));
             LabelAt($"APPRENTISSAGE · LES TALENTS  {atlasLesson+1}/4",385,727,18,gold);
             DrawWrapped(AtlasExplanation(),385,755,atlasNext!=null?670:900,19,23,ink);

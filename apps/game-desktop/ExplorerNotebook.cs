@@ -513,7 +513,7 @@ internal sealed partial class ExplorerNotebook : Control
             (GameControls.Label(GameControls.Save),"Sauvegarder si autorisé"),("Échap","Menu ou retour"));
         Section(113,622,"Dialogues",("E · Entrée · Espace","Lire la suite"),("Clic gauche","Avancer ou choisir"));
         Section(840,200,"Combat",("A · T","Attaque · Talents"),("R · O","Arts · Objets"),("D · P","Se déplacer · Attendre"),
-            ("← → puis Entrée","Choisir une cible et valider"),("Clic · 1 à 9","Désigner une cible"),
+            ("← → puis Entrée","Choisir une cible ou un rang"),("I","Fiches ennemies · ↑ ↓ talents"),("Clic · 1 à 9","Désigner une cible"),
             ("Maintenir Maj","Comparer les jauges"),("Échap","Revenir au choix précédent"));
         Section(840,555,"Menus et carnet",("Flèches","Parcourir les choix"),("Entrée","Valider"),
             ("Tab · Maj + Tab","Focus suivant ou précédent"),("Échap","Revenir ou fermer"));

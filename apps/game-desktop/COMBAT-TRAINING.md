@@ -10,10 +10,13 @@ Depuis ce dossier, avec Godot 4.8 .NET et le SDK .NET 10, importer les ressource
 | --- | --- |
 | `godot -- --clearing-intro-preview` | Cinématique manuelle, bond, combat puis retour à la clairière et Camp |
 | `godot -- --clearing-duel` | Rencontre du loup, sans cinématique |
+| `godot -- --training --battle-preset=lavis-analyse` | Hall, quatre héros et Sentinelle du Seuil de niveau 5, branche Bastion |
 | `godot -- --training --battle-preset=grand-mannequin` | Trois alliés et trois ennemis, caméra large |
 | `godot -- --training --battle-preset=talent-rafale` | Techniques du Porteur |
 
 Les options `--reduced-motion` et `--battle-autoplay` s’ajoutent après le séparateur. La lecture automatique sert à la capture. Elle ne constitue pas un test d’équilibrage. Le Grand mannequin utilise la configuration renforcée du jeu. La clairière utilise la fiche initiale du Porteur et un profil provisoire de loup.
+
+Pour reproduire la séquence de référence dans le Hall, sélectionner Perce-nuit avec T puis Entrée. Comparer les cibles avec les flèches et confirmer le Porteur de Plateau. Faire attendre Mina avec P. Au tour de Satyr, ouvrir les Arts avec R, choisir Analyse et viser la Sentinelle. Entrée ouvre ses talents, Échap revient à la fiche puis au combat. Faire attendre Hizumi pour observer la préparation du Sceau. D ouvre les rangs à la décision suivante. Cet entraînement est indépendant de la sauvegarde de campagne.
 
 A sélectionne Attaque. Clic sur les figurines ou touche numérique pour cibler ; la Garde de base reste dans le domaine, mais n’est pas proposée dans le menu fidèle à la référence web. T ouvre les techniques, O les objets, D le déplacement et P l’attente. Hors ciblage, cliquer sur une figurine pour ouvrir sa fiche. Échap passe une annonce, annule un choix ou ouvre le menu. Le journal est consultable pendant les décisions. Le bilan des dégâts est réservé au lancement explicite avec `--developer` (par exemple `godot -- --training --developer` ou `InfiniteWay.exe -- --developer`) ; il est absent du parcours joueur et des verdicts ordinaires.
 

@@ -10,6 +10,82 @@ using Leds.GameEngine.Application.Common.Exceptions;
 
 public partial class SideBattle
 {
+    // Exercise the real Control, including drawing and button routing, on a disposable Hall run.
+    private bool checkingDraw;
+    private async Task VerifyCombatPages()
+    {
+        var original=preset;
+        async Task DrawPage(string expected)
+        {
+            if(panel!=expected)throw new Exception($"Écran attendu {expected}, obtenu {panel} ({phase}, {hint}).");
+            checkingDraw=true;
+            QueueRedraw();
+            for(int i=0;i<4 && checkingDraw;i++) await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            if(checkingDraw)throw new Exception($"Tracé Godot incomplet pour {expected}.");
+        }
+        void FinishReplay()
+        {
+            for(int i=0;i<100 && duration>0;i++)Next();
+            if(phase!="ready" || busy)throw new Exception("Retour au choix de combat incomplet.");
+        }
+        void CommandKey(Key key)=>_UnhandledInput(new InputEventKey{Pressed=true,Keycode=key});
+        Reset(BattleCharsetReference.Analysis);
+        FinishReplay();
+        await DrawPage("");
+        CommandKey(Key.I);
+        await DrawPage("analysis");
+        var firstProfile=inspecting;
+        CommandKey(Key.Right);
+        if(firstProfile==inspecting)throw new Exception("Le changement de fiche doit suivre l’ordre des ennemis.");
+        CommandKey(Key.Escape);
+        CommandKey(Key.O);
+        await DrawPage("items");
+        CommandKey(Key.Enter);
+        await DrawPage("target");
+        if(!portraitTargets.Any(p=>p.Id==keyboardTarget && p.Bounds.Position.Y>700))
+            throw new Exception("Les alliés doivent rester ciblables par le portrait.");
+        CommandKey(Key.Escape);
+        CommandKey(Key.D);
+        await DrawPage("move");
+        CommandKey(Key.Escape);
+        CommandKey(Key.T);
+        await DrawPage("skills");
+        if(reading==null || actionCards[reading].Body!=PorteurInnate.Description)
+            throw new Exception("Description de Perce-nuit incorrecte.");
+        CommandKey(Key.Enter);
+        await DrawPage("target");
+        var sentinel=view.Enemies.ElementAt(1).Combatant.Id;
+        if(selection?.Previews?.FirstOrDefault(p=>p.TargetId==keyboardTarget) is not {Amount:18,CasterHeal:9} ||
+           selection.Previews.FirstOrDefault(p=>p.TargetId==sentinel) is not {GuardAbsorbed:6,Amount:0,CasterHeal:0})
+            throw new Exception("Prévision de soin ou de garde invalide.");
+        CommandKey(Key.Enter);
+        FinishReplay();
+        CommandKey(Key.P);
+        FinishReplay();
+        CommandKey(Key.R);
+        await DrawPage("arts");
+        CommandKey(Key.Enter);
+        if(selection?.Order.Key!=CombatArts.AnalyseSkill)throw new Exception("Art de Satyr indisponible.");
+        Choose(sentinel);
+        FinishReplay();
+        await DrawPage("analysis");
+        if(inspecting!=sentinel || !HasAtlas || !view.Enemies.Single(e=>e.Combatant.Id==sentinel).CanInspect)
+            throw new Exception("Analyse n’ouvre pas la fiche révélée.");
+        CommandKey(Key.Enter);
+        await DrawPage("enemy-atlas");
+        CommandKey(Key.Down);
+        if(atlasSelected!=1)throw new Exception("Navigation entre les talents impossible.");
+        CommandKey(Key.Escape);
+        await DrawPage("analysis");
+        CommandKey(Key.Escape);
+        CommandKey(Key.P);
+        FinishReplay();
+        if(!replay.Seals.Any(s=>s.Ranks.Contains("middle")))throw new Exception("Le Sceau du milieu n’est pas présent.");
+        await DrawPage("");
+        Reset(original);
+        GD.Print("BATTLE_NOCTURNE_OK : rang, Perce-nuit, garde, soin, Analyse, profil, branche et Sceau.");
+    }
+
     private void VerifyEnemyGauges()
     {
         if(labels.Count!=3||labels.Values.Any(b=>b.Size.X>190||b.Size.Y>48))
@@ -47,12 +123,14 @@ public partial class SideBattle
         visualClock=clock;hitAt.Remove(id);previousHp.Remove(id);manaChanges.Remove(id);
         Attack();
         var legal=selection!.Targets;
-        _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Right});
         if(keyboardTarget!=legal[0])throw new Exception("Première cible au clavier invalide.");
         _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Left});
         if(keyboardTarget!=legal[^1])throw new Exception("Retour à la dernière cible invalide.");
-        _UnhandledInput(new InputEventMouseMotion());
-        if(keyboardTarget!=Guid.Empty)throw new Exception("Le survol ne reprend pas la main.");
+        var point=GetGlobalTransformWithCanvas()*cameraPose*frames[legal[0]].Bounds.GetCenter();
+        _UnhandledInput(new InputEventMouseMotion{Position=point});
+        if(keyboardTarget!=legal[0])throw new Exception("Le survol ne reprend pas la main.");
+        _UnhandledInput(new InputEventMouseMotion{Position=Vector2.Zero});
+        if(keyboardTarget!=legal[0])throw new Exception("La cible doit rester stable en rejoignant Confirmer.");
         Browse("");
         GD.Print("ENEMY_GAUGES_OK : portraits, survol, PV, PM, garde, seuil, temporisation et secret.");
     }

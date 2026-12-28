@@ -50,8 +50,7 @@ public partial class SideBattle
         // Use the replay, never the final state of the pending event queue.
         var allies=party;
         if(allies.Length==0)return;
-        DrawRect(new Rect2(0,815,1672,126),new("100f1be8"));
-        Veilles.ArchivePanel(this,new Rect2(0,813,1672,134),new("171927dd"),new("b9955ba0"));
+        Wash(813);
         float w=1672f/allies.Length;
         for(int i=0;i<allies.Length;i++)
         {
@@ -59,7 +58,7 @@ public partial class SideBattle
             float x=i*w;
             bool current=c.Id==(cue?.ActorId??view.ActiveCombatantId);
             if(current)
-                Veilles.Panel(this,new Rect2(x+12,818,w-24,118),new("b07a383b"),new("dfba7ac0"));
+                DrawRect(new Rect2(x+12,818,w-24,118),new Color("b07a383b"));
             if(i!=0)DrawLine(new(x,831),new(x,922),new Color("d6ad7150"));
             var portrait=new Rect2(x+Math.Min(w*.05f,30),836,82,82);
             Portrait(c.Id,portrait,current);portraitTargets.Add((c.Id,portrait));

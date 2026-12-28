@@ -19,7 +19,7 @@ public partial class SideBattle
     private void Pick(Order order, IEnumerable<Guid> targets, IReadOnlyCollection<TacticalTargetPreviewDto>? preview, string title)
     {
         if (!targets.Any()) return;
-        keyboardTarget=Guid.Empty;
+        keyboardTarget=targets.First();
         selection = new(order, targets.ToArray(), preview); hint = title; panel = "target"; Controls();
     }
     private void Attack()
@@ -87,7 +87,7 @@ public partial class SideBattle
     private void Controls()
     {
         foreach (var b in buttons) { b.Hide(); b.QueueFree(); }
-        buttons.Clear();rankConfirm=null;shortcuts.Clear();dock=default;
+        buttons.Clear();actionCards.Clear();reading=null;rankConfirm=null;shortcuts.Clear();dock=default;
         if(DreamControls()||DossierControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
         if (phase=="turn") return;
         if (phase=="opening") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
@@ -123,6 +123,8 @@ public partial class SideBattle
             if(developerMode) Btn("Bilan des dégâts", () => Browse("meter"), 618, 566, 205);
             Btn("Continuer   →", Finish, developerMode?840:724, 566, developerMode?205:224); return;
         }
+        if(panel is "" or "inspect" && TutorialAction==null)
+            Btn("I    Fiches ennemies",()=>Profile(panel=="inspect"?inspecting:null),1254,37,248,command:true);
         Btn("Menu  ▾", () => Browse(bound == null ? "menu" : "journal"), 1518, 37, 120);
         if(developerMode) Btn("Compteur de dégâts", () => Browse("meter"), 1280, 699, 364);
         Btn($"Journal de combat    {journal.Count} entrées ▴", () => Browse("journal"), 1280, 755, 364);
@@ -227,8 +229,10 @@ public partial class SideBattle
         }
         if(panel=="target")
         {
-            dock=new Rect2(436,745,800,59);
-            Btn("Annuler  Échap",()=>Browse(""),1060,751,162,command:true);return;
+            dock=new Rect2(0,813,1672,128);
+            Btn("Confirmer  ↵",()=>Choose(keyboardTarget),1274,832,346,command:true);
+            Btn("Retour  Échap",()=>Browse(""),1274,882,346,command:true);
+            return;
         }
         bool mainPanel=panel is "" or "inspect";
         if(!mainPanel)
@@ -283,14 +287,19 @@ public partial class SideBattle
                     style.BorderWidthBottom=2;
                     b.AddThemeStyleboxOverride("normal",style);
                 }
+            RegisterCard(b);
         }
     }
     public override void _UnhandledInput(InputEvent e)
     {
         if(DreamInput(e)||ScriptedInput(e)||panel=="reward"||EnemyAtlasInput(e)||TutorialInput(e))return;
         if (busy || phase is "action" or "enemy-choice") return;
-        if (RankInput(e)) { GetViewport().SetInputAsHandled(); return; }
-        if(e is InputEventMouseMotion)keyboardTarget=Guid.Empty;
+        if (ProfileInput(e) || RankInput(e) || CardInput(e)) { GetViewport().SetInputAsHandled(); return; }
+        if(e is InputEventMouseMotion motion && panel=="target" && selection!=null)
+        {
+            var hovered=UnitAt(GetGlobalTransformWithCanvas().AffineInverse()*motion.Position);
+            if(selection.Targets.Contains(hovered))keyboardTarget=hovered;
+        }
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
             if (k.Keycode == Key.Escape)

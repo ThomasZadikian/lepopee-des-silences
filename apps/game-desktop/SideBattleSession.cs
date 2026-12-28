@@ -30,7 +30,7 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
 
     internal static SideBattleSession Start(string preset,RunItem? herb=null)
     {
-        if(preset is BattleCharsetReference.Key or BattleCharsetReference.Arts or BattleCharsetReference.Talents)
+        if(preset is BattleCharsetReference.Key or BattleCharsetReference.Arts or BattleCharsetReference.Talents or BattleCharsetReference.Analysis)
             return new(BattleCharsetReference.Start(NativeProfile.DisplayName,DateTimeOffset.UtcNow,preset));
         if (preset == ClearingEncounter.Key)
         {

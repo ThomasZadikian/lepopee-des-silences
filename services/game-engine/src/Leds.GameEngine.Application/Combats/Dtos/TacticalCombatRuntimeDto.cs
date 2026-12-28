@@ -236,7 +236,11 @@ public sealed record TacticalCombatRuntimeDto(
         TacticalTargetPreviewDto? Forecast(Combatant target)
         {
             var forecast = CombatSkillEffectResolver.PreviewTarget(combat, actor, skill, target);
-            if (forecast is null || skill.Key != ManeTalents.Compassion) return forecast;
+            if (forecast is null) return null;
+            if (skill.Key == PorteurInnate.Key && forecast.RedirectedToName is null)
+                return forecast with { CasterHeal = combat.HealingBlocked ? 0 :
+                    Math.Min(actor.MaxVitality - actor.CurrentVitality, forecast.Amount / 2) };
+            if (skill.Key != ManeTalents.Compassion) return forecast;
             var cost = CombatSkillEffectResolver.EffectiveManaCost(combat, actor, skill, target);
             return forecast with { EffectiveManaCost = cost, VitalitySacrifice = Math.Max(0, cost - actor.Mana) * 2 };
         }

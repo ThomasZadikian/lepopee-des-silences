@@ -12,7 +12,13 @@
 
 ## Ciblage et indications visuelles
 
-Les seuls repères tactiques autour des figurines sont les halos de silhouette : or pour le survol, rouge pour une cible ennemie légale, vert pour une cible alliée légale. Une cible annoncée par un ennemi reçoit un halo rouge uniquement pendant la confirmation de son choix, puis les repères disparaissent au lancement de l’action. L’initiative est indiquée par les portraits. Aucun cercle d’initiative, de menace ou disque de sélection au sol n’est autorisé ; seules les ombres d’ancrage douces et les véritables animations de sort sont conservées.
+La frise et le nom du combattant identifient le tour. Pendant la décision, un filet d’or au sol marque le héros actif. Les halos de silhouette conservent leurs couleurs de survol, de cible hostile ou de cible alliée. Quand le joueur cible un allié, il peut utiliser son portrait même si la figurine est au sol ou absente. Les indications de choix disparaissent au lancement du geste. Les animations, leurs points de contact et les deux arcs des portraits ennemis restent gérés par le rendu de combat.
+
+- **Talents, Arts, objets.** La sélection au clavier ou à la souris affiche le détail dans un bandeau de lavis. Les coûts et les prévisions proviennent du moteur. La prévision de Perce-nuit inclut les PV absorbés par le lanceur, limités à ses PV manquants, hors aléas. La fiche de la cible reste sur le terrain pendant la validation.
+- **Déplacement.** D ouvre les trois rangs et sélectionne le rang actuel. Gauche et droite parcourent les rangs accessibles. Le filet doré suit la place calculée par la projection de la formation. Entrée valide un autre rang. Échap annule. Le Sceau indique le rang menacé, ses occupants et le moment de l’impact. Sa marque persiste pendant les décisions suivantes tant que le moteur la maintient.
+- **Analyse.** Après la résolution de l’Art de Satyr, la fiche s’ouvre à la prochaine décision si l’ennemi est toujours présent, vivant et connu. I permet d’y revenir, gauche et droite changent de créature. Les attributs inconnus et le profil secret restent protégés. Le clic direct conserve le dossier latéral pour consulter une technique sans quitter la scène.
+
+Le test natif d’entraînement attend les marqueurs `BATTLE_NOCTURNE_OK` et `RANK_SELECTOR_OK`. Le premier parcourt les commandes et demande le dessin des pages dans Godot sur un combat isolé. Le second contrôle le choix, l’annulation et le déplacement réel. Ils ne mesurent pas la qualité du rendu graphique Windows.
 
 ### Manifestation d’un Art magique — sceau stellaire
 
@@ -52,9 +58,9 @@ Voir aussi [spécification de combat](../sfd/030-combat.md) et [guide des atelie
 5. Rangs : au quatrième tour, le Porteur se déplace à l’Arrière, le loup recule à son tour ; les événements du moteur animent ces deux déplacements.
 6. Portée : au cinquième tour l’attaque classique est hors de portée, Perce-nuit reste sélectionnable et abat réellement le loup.
 
-### Fiche de combat — référence web restaurée
+### Fiche de combat et Atlas des Veilles
 - Port natif des composants historiques `EnemyBattleDossier.vue`, `EnemyTalentRings.vue` et de leur positionnement dans `HallSideBattle.vue` au commit `85f0aa289`. La fiche latérale reste à côté du combattant sans masquer la scène : portrait, nom coloré selon rareté, niveau, ressources organisées en grille, talents actifs, profil, affinités et techniques. Le corps défile indépendamment de l'en-tête. La fiche du héros reste compacte.
-- « Voir les talents » ouvre l'Atlas des Veilles : portrait central, anneaux numérotés et pointillés, constellation et détails du talent actif, liste consultable et retour au dossier. Le loup n'a qu'un talent inné : seul son portrait central est actif. Les anneaux du dossier sont des éléments d'interface de l'Atlas, jamais des marqueurs du sol de combat.
+- « Voir les talents » ouvre la constellation de la branche avec la figure peinte, les rangs et les détails du talent sélectionné. Les rangs non acquis restent grisés. Les flèches parcourent les talents acquis et Échap retrouve la fiche d’origine. Le tutoriel garde le portrait central du loup pour le talent inné.
 - Le tutoriel utilise exactement les contrôles du dossier et de l'Atlas ordinaires, surligne chaque ligne réelle et défile vers elle ; la leçon des talents demande d'ouvrir l'Atlas, de sélectionner Morsure puis de revenir. Les ennemis non analysés ne donnent pas accès à la fiche détaillée ; Him'Lit conserve ses « ??? » et les connaissances acquises gardent leur fonctionnement.
 
 ### Leçons détaillées du dossier

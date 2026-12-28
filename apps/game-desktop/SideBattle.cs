@@ -158,6 +158,7 @@ public partial class SideBattle : Control
         try
         {
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            if(stage==BattleStage.Training)await VerifyCombatPages();
             Verify();
         }
         catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
@@ -165,10 +166,11 @@ public partial class SideBattle : Control
 
     private void Reset(string key)
     {
+        pendingProfile=null;fromProfile=false;
         preset = key;
         if(!IsClearing&&bound==null)
         {
-            bool lavis=key is BattleCharsetReference.Arts or BattleCharsetReference.Talents;
+            bool lavis=key is BattleCharsetReference.Arts or BattleCharsetReference.Talents or BattleCharsetReference.Analysis;
             backdrop=lavis||key==BattleCharsetReference.Key?"battle-stage/hall-vitraux.webp":"training/island-stage.svg";
             roomName=lavis?"Hall · Atelier du lavis":key==BattleCharsetReference.Key?"Hall · comparaison des charsets":"Île · Atelier de combat";
             Tex(backdrop);
@@ -268,6 +270,16 @@ public partial class SideBattle : Control
             BeginTurn();
             return;
         }
+        if(pendingProfile is {} scanned)
+        {
+            pendingProfile=null;
+            if(!Ended && !automatic && TutorialAction==null &&
+                view.Enemies.Any(u=>u.Combatant.Id==scanned && u.CanInspect && u.Combatant.CurrentVitality>0))
+            {
+                inspecting=scanned;
+                panel="analysis";
+            }
+        }
         Phase(Ended ? "verdict" : "ready", 0);
     }
     private void BeginTurn() => Phase("turn",reduced?.2f:.48f);
@@ -359,6 +371,7 @@ public partial class SideBattle : Control
             else result=await session.Send(order);
             pendingOrder=null;
             if (!IsInsideTree()) return;
+            pendingProfile=result.Events.FirstOrDefault(e=>e.SkillKey==CombatArts.AnalyseSkill && e.ActorId==order.Actor)?.TargetId;
             Enqueue(result.Events);
             if (result.Events.Count == 0) journal.Add($"{Active?.Combatant.DisplayName} · Fin du tour");
             panel = hint = ""; selection = null; page = 0; Next();

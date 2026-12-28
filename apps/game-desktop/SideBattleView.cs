@@ -464,7 +464,7 @@ public partial class SideBattle
         var order=view.InitiativeOrder.ToArray();
         const float gap=16, size=55;
         float start=836-(order.Length*(size+gap)-gap+8)/2;
-        for(int i=0;i<order.Length;i++)
+        for(int i=0;phase!="action" && i<order.Length;i++)
         {
             var id=order[i];bool active=id==(cue?.ActorId??view.ActiveCombatantId);
             float d=active?size*1.16f:size;var r=new Rect2(start+(size-d)/2,25+(size-d)/2,d,d);
@@ -479,9 +479,20 @@ public partial class SideBattle
             if(active)LabelAt("◆",r.Position.X,enemy==null?r.End.Y+11:r.Position.Y-4,15,gold,r.Size.X,true);
             start+=size+gap;
         }
-        Veilles.Panel(this,new Rect2(754,98,164,26),new Color("14101fdb"),new Color("d6ad7180"));
-        Center($"T O U R  {view.RoundNumber}",117,13,gold,false);
-        DrawParty();
+        if(phase!="action")
+        {
+            Veilles.Panel(this,new Rect2(754,98,164,26),new Color("14101fdb"),new Color("d6ad7180"));
+            Center($"T O U R  {view.RoundNumber}",117,13,gold,false);
+            TurnIdentity();
+        }
+        bool targeting=phase=="ready" && panel=="target";
+        bool readingCard=phase=="ready" && reading!=null && TutorialAction==null;
+        if(phase!="action" && !targeting && !(phase=="enemy-choice" && cue?.SentinelSeal!=null))
+        {
+            if(readingCard){Wash(613);ReadAction();}
+            else if(phase=="ready" && panel=="")Wash(740);
+            DrawParty();
+        }
         if (phase=="turn" && cue!=null)
         {
             Veilles.Panel(this,new Rect2(577,132,518,60),surface,edge);
@@ -560,24 +571,25 @@ public partial class SideBattle
                 LabelAt(TutorialInstruction(),430,688,18,ink,810);
             }
             DrawRanks();
-            Veilles.Panel(this,dock,new Color("141224f2"),new Color("d2a864be"));
-            if(panel is "arts" or "skills" or "items" && TutorialAction==null)
-            {
-                var entries=buttons.Where(b=>dock.HasPoint(b.Position)&&!string.IsNullOrEmpty(b.TooltipText)).ToArray();
-                var focus=entries.FirstOrDefault(b=>b.IsHovered()||b.HasFocus())??(entries.Length==1?entries[0]:null);
-                if(focus!=null && focus.TooltipText!=heading && focus.TooltipText!=focus.Text)
-                {
-                    Veilles.Panel(this,new Rect2(421,659,830,54),surface,new Color(edge,.52f));
-                    LabelAt(focus.TooltipText.Replace('\n',' '),443,692,17,ink,786,true);
-                }
-            }
-            if(panel=="target")LabelAt(hint+"    ·    Clic, chiffre ou ← → puis Entrée   ·   Maj pour les jauges",dock.Position.X+22,dock.Position.Y+37,23,gold,dock.Size.X-218,false,true);
-            else if(panel is not ("" or "inspect"))LabelAt(heading,dock.Position.X+15,dock.Position.Y+21,17,ink,dock.Size.X-30);
+            if(targeting){TargetStrip();return;}
+            if(!readingCard && panel!="")Veilles.Panel(this,dock,new Color("141224f2"),new Color("d2a864be"));
+            if(panel is not ("" or "inspect"))LabelAt(heading,dock.Position.X+15,dock.Position.Y+21,17,ink,dock.Size.X-30);
             else if(hint!="")LabelAt(hint,dock.Position.X+14,dock.End.Y-8,14,gold,dock.Size.X-28);
         }
     }
     private void DrawEnemyMenu(TacticalCombatEventDto e)
     {
+        if(e.SentinelSeal is {} seal)
+        {
+            Wash(680);
+            DrawParty();
+            string ranks=string.Join(" · ",seal.Ranks.Select(Rank));
+            LabelAt(ActionName(e),49,742,38,ink,468,false,true);
+            LabelAt("SCEAU    /    "+ranks.ToUpperInvariant(),51,784,18,red,471);
+            LabelAt($"Impact au prochain tour de {e.ActorName}.",563,738,24,ink,1020);
+            LabelAt("Quittez le rang marqué ou mettez le lanceur K.O.",564,779,21,gold,1020);
+            return;
+        }
         Veilles.Panel(this,new Rect2(520,706,632,94),surface,new Color(red,.7f));
         LabelAt("INTENTION    ·    "+e.ActorName,542,737,16,red,588,true);
         LabelAt(ActionName(e),542,778,32,ink,588,true,true);
@@ -754,14 +766,15 @@ public partial class SideBattle
     }
     public override void _Draw()
     {
-        if (view == null || smoke) return;
-        if(AtlasOpen){DrawEnemyAtlas();return;}
+        if (view == null || smoke && !checkingDraw) return;
+        if(ProfileOpen){DrawProfile();checkingDraw=false;return;}
+        if(AtlasOpen){DrawEnemyAtlas();checkingDraw=false;return;}
         WorldTransform();
         if (!IsClearing && battleDepth==null) DrawBattleBackdrop();
         if(dreamSky!=null)DrawTextureRect(dreamSky.Texture,new Rect2(Vector2.Zero,Canvas),false);
         battleDepth?.DrawMiddle(this);
         DrawUndergroundLights();
-        DrawRankGround();DrawCombatVeil();DrawInvocationLight();DrawArtSeal();DrawDreamEyeLight();
+        DrawRankGround();MarkFormation();DrawCombatVeil();DrawInvocationLight();DrawArtSeal();DrawDreamEyeLight();
         if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
             DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));
         Figures();DrawPersistentFigures();
@@ -790,6 +803,7 @@ public partial class SideBattle
             }
         }
         else Hud();
+        checkingDraw=false;
         if(panel=="inspect"&&profileLesson>=0)DrawProfileLesson();
         if (panel is "journal" or "meter" or "menu")
         {

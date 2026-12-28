@@ -12,10 +12,10 @@ using Leds.GameEngine.Domain.Runs;
 internal static class BattleCharsetReference
 {
     internal const string Key="charset-reference-hall";
-    internal const string Arts="lavis-arts", Talents="lavis-talents";
+    internal const string Arts="lavis-arts", Talents="lavis-talents", Analysis="lavis-analyse";
     internal static Run Start(string name,DateTimeOffset now,string preset=Key)
     {
-        bool lavis=preset is Arts or Talents;
+        bool lavis=preset is Arts or Talents or Analysis;
         var player=Guid.NewGuid();
         var heroes=new (string Key,string Name,SideBattleRank Rank)[]
         {
@@ -52,7 +52,9 @@ internal static class BattleCharsetReference
             ("canon.enemy.sentinelle-seuil","Sentinelle",SideBattleRank.Middle),
             ("canon.enemy.majordome","Majordome",SideBattleRank.Back)
         };
-        var enemies=enemyData.Select((e,i)=>(Combatant.CreateEnemy(e.Key,e.Name,"Guard",95,
+        var enemies=enemyData.Select((e,i)=>(preset==Analysis && i==1
+            ? Leds.GameEngine.Application.DevTools.DeveloperSentinelTraining.Create(5,"bastion","Rare")
+            : Combatant.CreateEnemy(e.Key,e.Name,"Guard",95,
             attackPower:9,defense:3,speed:15-i,mana:30,rarity:"Common"),new SideBattlePosition(e.Rank,i))).ToArray();
         run.StartTacticalCombat(TacticalCombat.Create(CombatId.New(),run.Id,room.Id,site.Id,allies,enemies,now.UtcDateTime,
             canFlee:true,emotionalAffinityMatrix:matrix));
