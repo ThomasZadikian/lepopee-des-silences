@@ -72,8 +72,11 @@ public partial class NoOoluth
                ObservedPoint(passage.Points) is not {} point)continue;
             string season=SeasonLabel(NoOoluthWeather.FromKey(passage.Climate));
             var m=new Marker(passage.RouteId,passage.Name,point,true,null,state.Value);
-            string note=NoOoluthStoryBarriers.IsClosedRoute(passage.RouteId,terrain)?"La végétation bloque encore le passage.":
+            string note=NoOoluthStoryBarriers.IsClosedRoute(passage.RouteId,terrain)?"Les grands pas font demi-tour. Les ronces ferment le gué en toute saison.":
                 state==Access.Closed?"Consulter le calendrier des saisons avant de revenir.":"Le passage peut se refermer. Prévoir le retour avant de traverser.";
+            if(passage.Id=="calm-2"&&progress.DrawingRead)
+                note=state==Access.Closed?"Les traces continuent sur l’autre rive. Le passage exige l’accalmie.":
+                    "Les pas gardent le même sens. Comme au Premier toit, la piste traverse. Prévoir le retour.";
             Add(new(TrailKind.Crossing,m,(state==Access.Closed?"Fermé":"Ouvert temporairement")+" · "+season,note));
         }
         foreach(var shelter in NoOoluthShelters.All)

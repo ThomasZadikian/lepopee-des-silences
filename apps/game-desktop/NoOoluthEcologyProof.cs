@@ -76,6 +76,16 @@ internal static class NoOoluthEcologyProof
             }
         }
         GD.Print($"HERD {h.Id} {climate} {walked.Min():0}..{walked.Max():0} repos={rest} fuite={flight}");
+        if(h.Id=="oreanes-gue")
+        {
+            var herd=new NoOoluthHerd(h,.33f);
+            herd.Update(0,Vector2.Zero,true,false,0,Land);
+            var young=herd.Pose(1,1,false).Position;
+            for(int i=1;i<=35;i++)herd.Update(i*.05,young+Vector2.Right*(260-6*i),true,false,0,Land);
+            Require(herd.Protecting,"Les Oréanes ne protègent pas le petit à l’approche du marcheur.");
+            for(int i=36;i<=260;i++)herd.Update(i*.05,young+Vector2.Right*50,true,false,0,Land);
+            Require(!herd.Protecting,"Alerte entretenue par un observateur immobile.");
+        }
         Require(walked.Min()>(h.Species.Id=="oreanes"?h.Period*21:120)&&rest,"Troupeau figé ou sans halte "+h.Id);
         Require(h.Species.Id!="veloceres"||flight,"Fuite absente "+h.Id);
     }

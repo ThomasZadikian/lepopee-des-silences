@@ -1,11 +1,12 @@
 using Godot;
+using Track=NoOoluthProgress.Track;
 
 internal sealed partial class ExplorerNotebook
 {
     Func<IReadOnlyList<Trail>?>? readTrails;
     Action<string?>? chooseTrail;
     string? selectedTrail;
-    bool readingShore;
+    bool readingShore,readingCalf;
     internal void BindTrails(Func<IReadOnlyList<Trail>?> read,Action<string?> choose)
     {
         readTrails=read;chooseTrail=choose;
@@ -40,11 +41,19 @@ internal sealed partial class ExplorerNotebook
 
         var progress=NativeProfile.NoOoluth;
         var marks=progress.Shore;
+        var tracks=progress.Tracks;
+        if(tracks!=0)
+        {
+            ActionButton("CalfNotes",readingCalf?"Retour aux pistes":"Le sentier des petits",115,751,marks==0?520:260,()=>
+            {
+                readingCalf=!readingCalf;readingShore=false;Render();journal.GetNode<Button>("CalfNotes").GrabFocus();
+            });
+        }
         if(marks!=0)
         {
-            ActionButton("ShoreNotes",readingShore?"Retour aux pistes":"Le rivage absent",115,751,520,()=>
+            ActionButton("ShoreNotes",readingShore?"Retour aux pistes":"Le rivage absent",tracks==0?115:383,751,tracks==0?520:252,()=>
             {
-                readingShore=!readingShore;Render();journal.GetNode<Button>("ShoreNotes").GrabFocus();
+                readingShore=!readingShore;readingCalf=false;Render();journal.GetNode<Button>("ShoreNotes").GrabFocus();
             });
             if(readingShore)
             {
@@ -74,6 +83,53 @@ internal sealed partial class ExplorerNotebook
                 return;
             }
         }
+        if(readingCalf&&tracks!=0)
+        {
+            Text("CANOPÉE    /    CARNET D’ÉCLAIREUR",114,200,550,30,18,ochre);
+            Text("Le sentier des petits",110,231,565,66,46,Ink,true);
+            Rule(114,305,ochre);
+            void Step(int y,Track mark,string place,string seen,string hint)
+            {
+                bool read=tracks.HasFlag(mark);
+                Text((read?"◆  ":"◇  ")+place,115,y,525,39,28,Ink,true);
+                Text(read?seen:hint,118,y+41,525,60,20,ochre);
+            }
+            Step(317,Track.Roof,"Le Premier toit","Sous la lanterne, une herbe médicinale et un dessin de voyage.","À la Lisière, chercher la lanterne de travers près de l’abri.");
+            Step(419,Track.Pool,"La clairière","Les petites empreintes recouvrent celles du meneur.","À la place du dormeur, longer la flaque ou soulever le Voile.");
+            Step(521,Track.Fork,"La fourche","Les adultes contournent l’eau par l’est. Les petits vont au nord.","Comparer les deux pistes à la jonction du Bassin et des marais.");
+            Step(623,Track.Banks,"Les berges","Les marques ressortent de l’eau. La piste traverse.","Sur la rive sud des Berges, chercher la sortie des petits pas.");
+            bool done=progress.DrawingRead;
+            Text(done?"À hauteur du petit":"Qui marchait avec eux ?",837,222,560,64,39,Gold,true);
+            if(tracks.HasFlag(Track.Roof))
+            {
+                var art=GD.Load<Texture2D>("res://assets/notebook/sentier-oreanes.webp");
+                // A pleat leaves the traveller visible but hides where the hand rests.
+                void Panel(string name,Texture2D texture,float x,float width)
+                {
+                    journal.AddChild(new TextureRect{Name=name,Texture=texture,Position=new(x,296),Size=new(width,280),
+                        ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,
+                        MouseFilter=MouseFilterEnum.Ignore});
+                }
+                if(done)Panel("CalfSketch",art,838,536);
+                else
+                {
+                    AtlasTexture Fold(float x,float width)=>new(){Atlas=art,
+                        Region=new Rect2(x*art.GetWidth(),0,width*art.GetWidth(),art.GetHeight())};
+                    Panel("CalfSketch",Fold(0,.59f),885,314);
+                    Panel("CalfEdge",Fold(.76f,.24f),1199,128);
+                    journal.AddChild(new ColorRect{Position=new(1194,296),Size=new(6,280),
+                        Color=new Color("47280866"),MouseFilter=MouseFilterEnum.Ignore});
+                }
+            }
+            else Text("Deux tailles de pas, mais une seule piste. Qui a suspendu les lanternes si bas ?",842,360,516,180,25,ivory);
+            string clue=done?"Les éclaireurs de la capitale auraient suivi les familles d’Oréanes. Leurs lanternes restaient visibles à hauteur du dos des petits.":
+                tracks.HasFlag(NoOoluthProgress.Crossing)?"De retour au Premier toit, déplier le dessin sous la lanterne.":
+                tracks.HasFlag(Track.Thorns)?"Aller-retour · Les adultes rebroussent chemin devant les ronces. Le gué reste fermé en toute saison.":
+                "Les grands pas vont-ils vraiment jusqu’à l’autre rive ? Regardons le sens des empreintes.";
+            Text(clue,842,586,538,126,22,ivory);
+            Text(done?"Une piste traverse si les pas ressortent dans le même sens.":"Un aller-retour laisse deux pistes de sens opposés.",842,718,535,75,20,Gold);
+            return;
+        }
         Text("NO’OOLUTH    /    JOURNAL DE TERRAIN",114,200,550,30,18,ochre);
         Text("Sur les traces d’Hizumi",110,231,565,66,47,Ink,true);
         Rule(114,305,ochre);
@@ -94,7 +150,7 @@ internal sealed partial class ExplorerNotebook
             }
             Text((kind==TrailKind.Observation?options.FirstOrDefault():choice)?.Title??empty[index],118,y+60,530,61,21,ochre);
         }
-        if(marks==0)Text("Tab · Parcourir les choix     Entrée · Valider",116,765,555,32,18,ochre);
+        if(marks==0&&tracks==0)Text("Tab · Parcourir les choix     Entrée · Valider",116,765,555,32,18,ochre);
         if(active==null)
         {
             Text("Le conseil de Moteno",837,252,558,72,43,Gold,true);

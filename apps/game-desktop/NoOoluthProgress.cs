@@ -100,6 +100,23 @@ internal sealed class NoOoluthProgress
     internal bool HotelDreamPending=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=2&&!e.Resolved);
     internal bool MinaDreamDuelFinished=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=3);
     [Flags] internal enum Trace { Scale=1, Bark=2, Spiral=4, Reed=8 }
+    [Flags] internal enum Track { Roof=1, Pool=2, Fork=4, Banks=8, Thorns=16 }
+    const string CalfEvent="oreane-tracks";
+    internal const Track Crossing=Track.Roof|Track.Pool|Track.Fork|Track.Banks;
+    EventState? CalfTrail=>events.FirstOrDefault(e=>e.Id==CalfEvent);
+    internal Track Tracks=>(Track)(CalfTrail?.Step??0);
+    internal bool DrawingRead=>CalfTrail?.Resolved==true;
+    internal bool TraceCalf(Track mark)
+    {
+        if(!CityLabBriefed||!Enum.IsDefined(mark))return false;
+        var next=Tracks|mark;
+        // Only a second look at the drawing, or reaching it last from D1, resolves the scene.
+        bool understood=DrawingRead||mark==Track.Roof&&next.HasFlag(Crossing);
+        if(next==Tracks&&understood==DrawingRead)return false;
+        events.RemoveAll(e=>e.Id==CalfEvent);
+        events.Add(new(CalfEvent,EventScope.Regional,(int)next,understood));
+        return true;
+    }
     internal bool HunterGone=>events.Any(e=>e.Id=="marsh-hunter"&&e.Resolved);
     internal bool MoltRead=>events.Any(e=>e.Id=="marsh-nest"&&e.Resolved);
     internal void RememberMarsh(bool victory)
@@ -166,6 +183,9 @@ internal sealed class NoOoluthProgress
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
+        if(events.Any(e=>e is {Id:CalfEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >31||
+            e.Resolved&&!((Track)e.Step).HasFlag(Crossing)||
+            !events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(events.Any(e=>e is {Id:"marsh-hunter" or "marsh-nest"}&&
             (e is not {Scope:EventScope.Local,Step:1,Resolved:true}||
             !events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;

@@ -18,7 +18,9 @@ internal sealed class NoOoluthHerd
     readonly Habitat h;
     readonly bool swift;
     readonly float seed;
-    float clock,alarm,avoid;
+    float clock,alarm,avoid,protection;
+    Vector2 previousViewer;
+    internal bool Protecting=>protection>.5f;
     bool alerted;
     Vector2 escape,lastThreat;
     double lastTime=double.NegativeInfinity;
@@ -63,7 +65,7 @@ internal sealed class NoOoluthHerd
         if(spawn)
         {
             clock=reduced?0:(float)(now%h.Period);
-            alarm=avoid=0;escape=Vector2.Zero;
+            alarm=avoid=protection=0;escape=Vector2.Zero;
         }
         float cycle=Mathf.PosMod(clock/h.Period+seed,1);
         // Three quiet intervals per circuit. The travel parameter is constant during each stop.
@@ -78,6 +80,16 @@ internal sealed class NoOoluthHerd
             if(d<closest){closest=d;source=m.Foot;}
         }
         if(viewer.DistanceTo(lastThreat)>h.Species.ReactRadius*1.35f)alerted=false;
+        // At the ford two calves walk in the adults' footsteps. Tighten only
+        // on a fast approach, never for a stationary observer or a camera cut.
+        bool family=h.Id=="oreanes-gue";
+        if(family&&near&&!reduced&&!spawn&&!alerted&&dt>0&&closest<h.Species.ReactRadius&&
+           previousViewer.DistanceTo(source)-closest>dt*65&&viewer.DistanceTo(previousViewer)<dt*600)
+        {
+            alerted=true;lastThreat=viewer;alarm=6;
+        }
+        previousViewer=viewer;
+        if(family)protection=Mathf.MoveToward(protection,alarm>0?1:0,dt*.35f);
         if(swift&&near&&!reduced&&!alerted&&closest<h.Species.ReactRadius&&avoid<=0)
         {
             alerted=true;lastThreat=viewer;alarm=2.3f;avoid=5;
@@ -90,6 +102,14 @@ internal sealed class NoOoluthHerd
         {
             var a=members[i];
             float phase=u-i*(swift?.002f:h.Count==5?.141f:.109f);
+            if(family)
+            {
+                // Both adults flanking a young one close toward it along the
+                // same safe arc. Never pull a foot across the inside of a bend.
+                float spacing=430;
+                float inward=i switch{0=>115,2=>-115,3=>95,_=>0};
+                phase=u-(i*spacing+inward*protection)/lengths[^1];
+            }
             var target=swift?Meadow(i,phase):OnTrail(phase);
             if(spawn||!a.Valid||!support(a.Foot))
             {
@@ -149,6 +169,7 @@ internal sealed class NoOoluthHerd
                 if(!a.Moving)diff=Vector2.Zero;
             }
             float speed=swift?(startled?161:62):lengths[^1]/(h.Period*.82f)*1.12f;
+            if(family&&protection>0)speed+=36*protection;
             var desired=(diff*(swift?2.4f:3.4f)).LimitLength(speed);
             if(desired.Length()<2.6f)desired=Vector2.Zero;
             a.Velocity=a.Velocity.MoveToward(desired,dt*(startled?335:swift?216:98));

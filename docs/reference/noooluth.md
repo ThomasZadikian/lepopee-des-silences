@@ -205,3 +205,20 @@ La sauvegarde d’avant-combat fournit une copie de travail. Une défaite ramèn
 ### Recette
 
 Le scénario `noooluth-lab-smoke` place le groupe sur la rive après le briefing, puis utilise le déplacement réel jusqu’au nid et au retour. Il vérifie la renonciation, l’Analyse, le changement de rang, la défaite et le combat natif jusqu’à la victoire. Il contrôle la restauration du résultat et le refus d’une deuxième rencontre. La suite écologique vérifie les appuis des deux oiseaux. En recette Windows, vérifier la lisibilité des remous, les poses de l’oiseau, l’ancrage de la figurine et l’annonce du rang sur le décor du Marécage.
+
+## Lot 7.3 · Le sentier des petits
+
+Après le briefing de Moteno, la lanterne penchée à proximité du Premier toit (G4) signale la réserve des éclaireurs. Le premier examen donne une herbe médicinale et un dessin plié. Utiliser E ou cliquer à portée. Le chapitre Pistes du carnet conserve les indices et permet de consulter séparément le rivage du Bassin et le sentier de la Canopée.
+
+- À la Lisière, les grands pas reviennent vers le sud devant les ronces. Cette lecture facultative permet de se réorienter. Le gué reste fermé dans les six climats.
+- Dans la clairière (G3), à l'ancien emplacement du dormeur, regarder les tiges depuis un bord latéral de la flaque ou utiliser le Voile à portée. Le premier itinéraire est gratuit. Le second conserve le coût normal de l’Art.
+- À la fourche (T1), les petites empreintes vont au nord vers les Berges (D1). Les grandes contournent l’eau par l’est. La piste peut se lire dans les deux sens.
+- Revoir le dessin sous la lanterne après avoir relevé la flaque, la fourche et les Berges. Si la lanterne est le dernier indice, Mina déplie le dessin dès le premier examen. Le carnet applique ensuite la lecture des empreintes à la coulée des grands cous (T7) quand ce passage est déjà connu. Cette déduction ne révèle aucune case.
+
+Pendant l’accalmie, les jeunes Oréanes du gué empruntent le trajet des adultes. Une approche rapide resserre la famille le long de ce trajet. Si l’observateur s’arrête, les adultes reprennent leur espacement. Les traces restent accessibles sans attendre le troupeau. La rencontre est pacifique et n’ajoute ni marqueur permanent ni XP spécifique.
+
+L’événement régional `oreane-tracks` encode dans `Step` la lanterne (1), la flaque (2), la fourche (4), les Berges (8) et les ronces (16). Seule la lecture du dessin au Premier toit avec les quatre premiers indices valide `Resolved`. La réserve `noooluth-first-roof` suit les règles d’inventaire des consommables à ramassage unique.
+
+### Recette
+
+Le test `noooluth-lab-smoke` place le groupe à la lanterne après le briefing. Il marche jusqu’aux ronces puis à la flaque, change de saison et rejoint les Berges par la fourche avant de revenir au Premier toit. Le trajet inverse au Voile utilise des positions de test. Vérifier le pli du dessin, le brouillard, la note de T7, la sauvegarde et l’unicité de la réserve. Les scénarios `noooluth-story-gates-smoke` et `noooluth-ecology-smoke` vérifient les appuis par climat et la réaction à l’approche puis à l’arrêt. En recette graphique Windows, contrôler le contraste de la mousse sous la pluie, le raccord du dessin plié, la lisibilité des deux boutons du carnet et le mouvement des adultes dans les virages.

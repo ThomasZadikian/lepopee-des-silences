@@ -238,6 +238,7 @@ public partial class NoOoluth
             if(Foot.DistanceTo(to)>2||!oldCells.IsSubsetOf(cartography.ExploredCells)||!cartography.IsObserved(to))throw new Exception("La carte ne suit pas la sortie après le briefing.");
             GD.Print("NOOOLUTH_LAB_MAP_OK : carte guidée, marche réelle après déverrouillage, découvertes conservées.");
             VerifyFieldTrails();
+            VerifyCalf();
             await VerifyHunter();
             // Reload a genuine manual archive at the saved basement foot through
             // the normal NoOoluth entry point, not just a progress round-trip.
