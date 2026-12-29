@@ -79,6 +79,7 @@ public partial class TempleScene : Node2D
                 _world.AddChild(sprite); _heroes.Add(sprite);
             }
             BuildUi();BuildPriestess(data);BuildHearth(data);BuildHiddenFinds(data);
+            TempleAnnexLinks.Mount(_world,"temple",Grid,_start,_reduced);
             var resume = NativeProfile.Resume;
             NativeProfile.Resume = null;
             if (resume is {Scene:"temple"}) Restore(resume);
@@ -86,7 +87,7 @@ public partial class TempleScene : Node2D
             StartTempleArrival(resume);
             if(!_arrived&&NativeProfile.Inventory.CompanionsTutorialPending)QueueDiscoveryLesson(Target.CompanionsLesson);
             ApplyLayout(0);
-            if(!TempleArrivalActive)NativePrologueTravel.Arrive(this,"temple",DiscoveryLessonPending,TempleLeg(_player==_start?_start+new Vector2(0,72):_exit,_player));
+            if(!TempleArrivalActive)NativePrologueTravel.Arrive(this,"temple",DiscoveryLessonPending,TempleLeg(TempleAnnexLinks.ArrivalDoor("temple",_player,_player==_start?_start+new Vector2(0,72):_exit),_player));
             var args = OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Start(this,_world,Grid,_extent,_start,"vestibule",_exit,_inscription,_threshold))return;
             if(args.Contains("--passage-visual-smoke")){CallDeferred(nameof(VisualWalkToGallery));return;}
@@ -438,6 +439,12 @@ public partial class TempleScene : Node2D
         _arrived=true;Stop();quickTempleArts.CancelContext();if(_templeVeil.Active)_templeVeil.Toggle();CallDeferred(nameof(EnterGallery));
     }
 
+    void EnterAnnex(TempleAnnexLinks.Link annex)
+    {
+        _arrived=true;Stop();quickTempleArts.CancelContext();if(_templeVeil.Active)_templeVeil.Toggle();
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(annex.Key,TempleAnnexLinks.Entrance,4,_campArrival),TempleLeg(_player,annex.Threshold));
+    }
+
     void EnterGallery()
     {
         if(!_arrived)return;
@@ -462,6 +469,7 @@ public partial class TempleScene : Node2D
             {
                 case var _ when GameControls.Interact(k):
                     if(FindNear() is var find&&find!=Target.None)Approach(find);
+                    else if(TempleAnnexLinks.Near("temple",_player,Grid) is {} annex)WalkTo(annex.Threshold);
                     else if (_player.DistanceTo(_inscription) < 64) Approach(Target.Inscription);
                     else if(_player.DistanceTo(_priestessStand)<72)Approach(Target.Prayer);
                     else if (_player.DistanceTo(_threshold) < 72) Approach(Target.Door);
@@ -477,6 +485,7 @@ public partial class TempleScene : Node2D
             if(_artsButton.GetGlobalRect().HasPoint(((InputEventMouseButton)e).Position))return;
             var p = _world.GetLocalMousePosition();
             if(FindAt(p) is var find&&find!=Target.None)Approach(find);
+            else if(TempleAnnexLinks.At("temple",p) is {} annex)WalkTo(annex.Threshold);
             else if (_slateHit.HasPoint(p)) Approach(Target.Inscription);
             else if(_priestessHit.HasPoint(p))Approach(Target.Prayer);
             else if (_doorHit.HasPoint(p)) Approach(Target.Door);
@@ -520,6 +529,7 @@ public partial class TempleScene : Node2D
         }
         if(_panel==Target.None&&!_arrived&&!_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending&&!quickTempleArts.BlocksMovement)
         {
+            if(TempleAnnexLinks.Reached("temple",old,_player,Grid) is {} annex){EnterAnnex(annex);return;}
             if(ExplorationPassageSequence.Reached(old,_player,_exit,Grid))CrossThreshold();
             else if(ExplorationPassageSequence.Reached(old,_player,_start,Grid))ReturnToCamp();
         }

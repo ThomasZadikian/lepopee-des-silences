@@ -34,7 +34,7 @@ public partial class CampaignMusic : Node
 
     internal static bool IsPrologueScore(string? path)=>path is NativeProfile.ClearingScene or NativeProfile.CampScene or
         NativeProfile.TempleScene or NativeProfile.GalleryScene or NativeProfile.LentillesScene or
-        NativeProfile.FolieScene or NativeProfile.GrottoScene;
+        NativeProfile.FolieScene or NativeProfile.GrottoScene||TempleAnnexLinks.FromPath(path)!=null;
     internal static Track VerdictTrack(BattleStage stage,string status)=>
         stage is BattleStage.MinaDream or BattleStage.Training or BattleStage.ProloguePreview or BattleStage.GrottoPreview
             ?Track.Silence:status switch{"Completed"=>Track.Victory,"Failed"=>Track.Defeat,_=>Track.Silence};
@@ -107,7 +107,7 @@ public partial class CampaignMusic : Node
             }
             AudioStream? firstExploration=null;
             foreach(string path in new[]{NativeProfile.ClearingScene,NativeProfile.CampScene,NativeProfile.TempleScene,
-                NativeProfile.GalleryScene,NativeProfile.LentillesScene,NativeProfile.FolieScene,NativeProfile.GrottoScene})
+                NativeProfile.GalleryScene,NativeProfile.LentillesScene,NativeProfile.FolieScene,NativeProfile.GrottoScene}.Concat(TempleAnnexLinks.All.Select(l=>l.ScenePath)))
             {
                 music.EnterScene(path);Check(Track.Exploration,true,137,139);
                 firstExploration??=music.player.Stream;

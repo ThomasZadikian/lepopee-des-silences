@@ -72,7 +72,7 @@ internal static class NativePrologueSave
             "noooluth" => snapshot.TempleLayout==0&&snapshot.Phase==4&&(snapshot.CampArrival is 0 or 2)&&
                 snapshot.Bag is {ArtsIntroduced:true,LensRockMoved:true,Grotto.AftermathComplete:true,FernIntroComplete:true}&&
                 !snapshot.Observed&&!snapshot.Open&&!snapshot.Completed&&!snapshot.Follow&&NoOoluthProgress.Valid(snapshot.NoOoluth),
-            _ => false
+            _ => TempleAnnexLinks.Find(snapshot.Scene) is {} annex&&TempleAnnexLinks.ValidSnapshot(snapshot,annex)
         });
 
     internal static Snapshot? Read(string? path = null)

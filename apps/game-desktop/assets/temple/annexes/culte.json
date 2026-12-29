@@ -1,0 +1,357 @@
+{
+  "width": 2400,
+  "height": 1350,
+  "floorSplit": 0.42,
+  "texture": "res://assets/temple/annexes/culte/architecture.webp",
+  "walkable": [
+    [
+      0.05,
+      0.562963
+    ],
+    [
+      0.110417,
+      0.481481
+    ],
+    [
+      0.258333,
+      0.418519
+    ],
+    [
+      0.783333,
+      0.418519
+    ],
+    [
+      0.891667,
+      0.481481
+    ],
+    [
+      0.95,
+      0.562963
+    ],
+    [
+      0.95,
+      0.995556
+    ],
+    [
+      0.05,
+      0.995556
+    ]
+  ],
+  "pieces": [
+    {
+      "id": "autels-1",
+      "group": "autels",
+      "texture": "res://assets/temple/atrium/altar.webp",
+      "at": [
+        0.5,
+        0.459259
+      ],
+      "width": 0.076667,
+      "radius": [
+        0.033333,
+        0.022222
+      ]
+    },
+    {
+      "id": "steles-2",
+      "group": "steles",
+      "texture": "res://assets/temple/atrium/stele.webp",
+      "at": [
+        0.3,
+        0.459259
+      ],
+      "width": 0.033333,
+      "radius": [
+        0.01375,
+        0.012593
+      ]
+    },
+    {
+      "id": "steles-3",
+      "group": "steles",
+      "texture": "res://assets/temple/atrium/stele.webp",
+      "at": [
+        0.7,
+        0.459259
+      ],
+      "width": 0.033333,
+      "radius": [
+        0.01375,
+        0.012593
+      ],
+      "flip": true
+    },
+    {
+      "id": "colonnes-4",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column.webp",
+      "at": [
+        0.270833,
+        0.607407
+      ],
+      "width": 0.02625,
+      "radius": [
+        0.010833,
+        0.017037
+      ]
+    },
+    {
+      "id": "colonnes-5",
+      "group": "colonnes",
+      "texture": "res://assets/temple/atrium/column.webp",
+      "at": [
+        0.729167,
+        0.607407
+      ],
+      "width": 0.02625,
+      "radius": [
+        0.010833,
+        0.017037
+      ]
+    },
+    {
+      "id": "ceramiques-6",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/urn.webp",
+      "at": [
+        0.354167,
+        0.481481
+      ],
+      "width": 0.01625,
+      "radius": [
+        0.0075,
+        0.008889
+      ]
+    },
+    {
+      "id": "ceramiques-7",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/urn.webp",
+      "at": [
+        0.641667,
+        0.481481
+      ],
+      "width": 0.01625,
+      "radius": [
+        0.0075,
+        0.008889
+      ],
+      "flip": true
+    },
+    {
+      "id": "caisses-8",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.1625,
+        0.740741
+      ],
+      "width": 0.025,
+      "radius": [
+        0.011667,
+        0.013333
+      ]
+    },
+    {
+      "id": "debris-9",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.833333,
+        0.725926
+      ],
+      "width": 0.038333,
+      "radius": [
+        0.0175,
+        0.014074
+      ]
+    },
+    {
+      "id": "fouilles-10",
+      "group": "fouilles",
+      "texture": "res://assets/temple/atrium/desk.webp",
+      "at": [
+        0.854167,
+        0.503704
+      ],
+      "width": 0.044167,
+      "radius": [
+        0.020417,
+        0.015556
+      ]
+    },
+    {
+      "id": "balisage-11",
+      "group": "balisage",
+      "texture": "res://assets/temple/atrium/rope.webp",
+      "at": [
+        0.179167,
+        0.492593
+      ],
+      "width": 0.040833,
+      "radius": [
+        0.018333,
+        0.007407
+      ],
+      "flip": true
+    },
+    {
+      "id": "lierre-12",
+      "group": "vegetation",
+      "texture": "res://assets/temple/atrium/ivy.webp",
+      "at": [
+        0.85625,
+        0.396296
+      ],
+      "width": 0.038333
+    },
+    {
+      "id": "luminaires-13",
+      "group": "luminaires",
+      "texture": "res://assets/temple/atrium/lantern.webp",
+      "at": [
+        0.333333,
+        0.377778
+      ],
+      "width": 0.012083
+    },
+    {
+      "id": "luminaires-14",
+      "group": "luminaires",
+      "texture": "res://assets/temple/atrium/lantern.webp",
+      "at": [
+        0.666667,
+        0.377778
+      ],
+      "width": 0.012083
+    },
+    {
+      "id": "seuil-15",
+      "group": "seuil",
+      "texture": "res://assets/temple/atrium/relief.webp",
+      "at": [
+        0.4375,
+        0.962963
+      ],
+      "width": 0.03125,
+      "radius": [
+        0.013333,
+        0.00963
+      ],
+      "flip": true
+    },
+    {
+      "id": "seuil-16",
+      "group": "seuil",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.566667,
+        0.962963
+      ],
+      "width": 0.03125,
+      "radius": [
+        0.013333,
+        0.00963
+      ]
+    },
+    {
+      "id": "premier-plan-17",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.020833,
+        1.0
+      ],
+      "width": 0.06875,
+      "drift": 0.003
+    },
+    {
+      "id": "premier-plan-18",
+      "group": "premier-plan",
+      "texture": "res://assets/temple/atrium/ivy.webp",
+      "at": [
+        0.979167,
+        1.0
+      ],
+      "width": 0.045833,
+      "drift": 0.003
+    }
+  ],
+  "solidWalls": [],
+  "occlusions": [],
+  "atmosphere": {
+    "dust": 32,
+    "pools": [
+      {
+        "at": [
+          0.229167,
+          0.555556
+        ],
+        "radius": [
+          0.104167,
+          0.088889
+        ],
+        "angle": -0.1,
+        "color": [
+          1,
+          0.64,
+          0.34,
+          0.12
+        ]
+      },
+      {
+        "at": [
+          0.729167,
+          0.533333
+        ],
+        "radius": [
+          0.1,
+          0.074074
+        ],
+        "angle": 0.1,
+        "color": [
+          1,
+          0.62,
+          0.27,
+          0.11
+        ]
+      }
+    ],
+    "beams": [
+      {
+        "at": [
+          0.270833,
+          0.511111
+        ],
+        "radius": [
+          0.208333,
+          0.028148
+        ],
+        "angle": 0.44,
+        "color": [
+          1,
+          0.69,
+          0.32,
+          0.11
+        ]
+      },
+      {
+        "at": [
+          0.416667,
+          0.666667
+        ],
+        "radius": [
+          0.166667,
+          0.017778
+        ],
+        "angle": 0.44,
+        "color": [
+          1,
+          0.68,
+          0.38,
+          0.07
+        ]
+      }
+    ]
+  }
+}

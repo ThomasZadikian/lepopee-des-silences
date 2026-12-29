@@ -85,8 +85,8 @@ public partial class TempleGallery : Node2D
                 foot=restored.DistanceTo(returnPoint)>=22?Grid.Recover(restored,entrance):entrance;
                 NativeProfile.Inventory.MarkTemplePresented();
             }
-            BuildUi();BuildGalleryEffects();Layout(0,0);
-            if(connected){SaveCheckpoint();NativePrologueTravel.Arrive(this,"gallery",false,GalleryLeg(foot.DistanceTo(stairs)<120?stairs:returnPoint,foot));}
+            BuildUi();BuildGalleryEffects();TempleAnnexLinks.Mount(world,"gallery",Grid,entrance,reduced);Layout(0,0);
+            if(connected){SaveCheckpoint();NativePrologueTravel.Arrive(this,"gallery",false,GalleryLeg(TempleAnnexLinks.ArrivalDoor("gallery",foot,foot.DistanceTo(stairs)<120?stairs:returnPoint),foot));}
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Start(this,world,Grid,extent,entrance,"galerie",west,junction,stairs,archWest,archEast,paintingStand,returnPoint))return;
             if(args.Contains("--passage-visual-smoke")){CallDeferred(nameof(VerifyPassageVisual));return;}
@@ -221,6 +221,11 @@ public partial class TempleGallery : Node2D
         if(transitioning||!connected||!ExplorationPassageSequence.InReach(foot,returnPoint,Grid))return;
         transitioning=true;Stop();quickGalleryArts.CancelContext();if(galleryVeil.Active)galleryVeil.Toggle();CallDeferred(nameof(PassToAtrium));
     }
+    void EnterAnnex(TempleAnnexLinks.Link annex)
+    {
+        transitioning=true;Stop();quickGalleryArts.CancelContext();if(galleryVeil.Active)galleryVeil.Toggle();
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(annex.Key,TempleAnnexLinks.Entrance,4,campArrival),GalleryLeg(foot,annex.Threshold));
+    }
     void PassToAtrium()
     {
         if(!transitioning)return;
@@ -242,7 +247,8 @@ public partial class TempleGallery : Node2D
         if(quickGalleryArts.HandleInput(e)||notebook.HandleHotkey(e)||notebook.IsOpen)return;
         if(e is InputEventKey{Pressed:true,Echo:false} k2)
         {
-            if(GameControls.Interact(k2)&&foot.DistanceTo(returnPoint)<100&&connected)Go(returnPoint,RouteEnd.Return);
+            if(GameControls.Interact(k2)&&connected&&TempleAnnexLinks.Near("gallery",foot,Grid) is {} annex)Go(annex.Threshold);
+            else if(GameControls.Interact(k2)&&foot.DistanceTo(returnPoint)<100&&connected)Go(returnPoint,RouteEnd.Return);
             else if(GameControls.Interact(k2)&&foot.DistanceTo(stairs)<72)Go(stairs,RouteEnd.Stair);
             else if(GameControls.Interact(k2)&&NearPainting())Go(paintingStand,RouteEnd.Painting);
             else if(k2.IsActionPressed(GameControls.Cancel))OpenPause();
@@ -251,7 +257,8 @@ public partial class TempleGallery : Node2D
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})
         {
             var point=world.GetLocalMousePosition();
-            if(connected&&new Rect2(returnPoint-new Vector2(172,48),new(344,96)).HasPoint(point))
+            if(connected&&TempleAnnexLinks.At("gallery",point) is {} annex)Go(annex.Threshold);
+            else if(connected&&new Rect2(returnPoint-new Vector2(172,48),new(344,96)).HasPoint(point))
                 Go(returnPoint,RouteEnd.Return);
             else if(new Rect2(stairs-new Vector2(115,120),new(230,135)).HasPoint(point))
                 Go(stairs,RouteEnd.Stair);
@@ -311,6 +318,7 @@ public partial class TempleGallery : Node2D
                 foot=ExplorationMovement.Follow(foot,path,Speed*dt,Grid.Can,out _);
                 if(path.Count==0&&pending!=RouteEnd.None)Arrive();
             }
+            if(connected&&!checkingGeometry&&!transitioning&&!dialog.Visible&&TempleAnnexLinks.Reached("gallery",old,foot,Grid) is {} annex){EnterAnnex(annex);return;}
             if(!transitioning&&!dialog.Visible&&ExplorationPassageSequence.Reached(old,foot,returnPoint,Grid))
                 ReturnToAtrium();
             if(connected&&!checkingGeometry&&!transitioning&&!dialog.Visible&&ExplorationPassageSequence.Reached(old,foot,stairs,Grid))StairBoundary();

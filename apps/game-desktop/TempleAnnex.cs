@@ -1,0 +1,222 @@
+using Godot;
+using System.Text.Json;
+
+// Same traversal, notebook, Art palette, character scale and checkpoint
+// contract as existing temple rooms. Contents are deliberately inert.
+public partial class TempleAnnex : Node2D
+{
+    [Export] public string RoomId {get;set;}="";
+    TempleAnnexLinks.Link link=null!;
+    Node2D world=null!;
+    TempleAtriumScenery scenery=null!;
+    PicturalCharacterLight light=null!;
+    TempleFolieLights? darkLights;
+    Sprite2D hero=null!;
+    Control hud=null!;
+    ExplorerNotebook notebook=null!;
+    ExplorationArtPalette arts=null!;
+    NativeConversationOverlay menu=null!;
+    Button artButton=null!,notebookButton=null!,menuButton=null!;
+    ExplorationVeil veil=null!;
+    ExplorationPassageMarker exitMarker=null!;
+    readonly Queue<Vector2> path=new();
+    readonly bool reduced=PlayerPreferences.Current.Reduced;
+    Vector2 extent,foot;
+    float steps,elapsed;
+    int row=3,campArrival=2;
+    bool flip,transitioning,connected;
+    static readonly int[] Rows=[0,1,2,4,3];
+    CampGrid Grid=>scenery.Grid;
+    bool CanExplore=>!transitioning&&!menu.Visible&&!notebook.IsOpen&&!arts.BlocksMovement;
+
+    public override void _Ready()
+    {
+        try
+        {
+            link=TempleAnnexLinks.Find("annexe-"+RoomId)??throw new InvalidDataException("Annexe inconnue.");
+            using var doc=JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/"+link.MapPath));
+            var data=doc.RootElement;
+            extent=new(data.GetProperty("width").GetSingle(),data.GetProperty("height").GetSingle());
+            world=new Node2D{Name="ChambrePeinte"};AddChild(world);
+            scenery=new(world,data,extent,reduced,RoomId=="chambre-cachee"?["luminaires"]:null);
+            if(RoomId=="chambre-cachee")darkLights=new(world,scenery,data,extent,reduced,true);
+            // Any tall painted architecture within the room is cut back into
+            // actual depth-sorted silhouettes, if present in its map contract.
+            if(data.TryGetProperty("occlusions",out var masks))
+                foreach(var o in masks.EnumerateArray())
+                {
+                    var polygon=o.GetProperty("polygon").EnumerateArray().Select(p=>new Vector2(p[0].GetSingle(),p[1].GetSingle())*extent).ToArray();
+                    world.AddChild(new Polygon2D{Polygon=polygon,Texture=scenery.Plate,
+                        UV=polygon.Select(p=>p/extent*scenery.Plate.GetSize()).ToArray(),
+                        ZIndex=TempleAtriumScenery.Depth(o.GetProperty("depth").GetSingle()*extent.Y)+2,
+                        TextureFilter=CanvasItem.TextureFilterEnum.Linear});
+                }
+            light=new(scenery.Plate);
+            hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{
+                Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
+            ExplorationCharsets.Configure(hero);world.AddChild(hero);
+            foot=TempleAnnexLinks.Entrance;
+            var resume=NativeProfile.Resume;
+            connected=resume?.Scene==link.Key;
+            if(connected)
+            {
+                if(!NativePrologueSave.Valid(resume))throw new InvalidDataException("Sauvegarde d’annexe invalide.");
+                NativeProfile.Resume=null;NativeProfile.Name=resume!.Name??"";
+                NativeProfile.Inventory=NativePrologueInventory.Restore(resume.Bag);
+                campArrival=resume.CampArrival==0?2:resume.CampArrival;
+                foot=Grid.Recover(new(resume.X,resume.Y),TempleAnnexLinks.Entrance);
+            }
+            veil=new(()=>NativeProfile.ArtsIntroduced);
+            BuildUi();
+            // New rooms have stone floors; use the neutral interior soundscape, not the parent’s spatial projector emitters.
+            ExplorationSoundscape.Attach(this,link.Parent=="folie"?"folie":"galerie",()=>foot);
+            exitMarker=new(world,"Retour",TempleAnnexLinks.Entrance,TempleAnnexLinks.Door,Grid,reduced);
+            scenery.VerifyCompleteLayers();Layout(0,0);
+            if(connected){Save();NativePrologueTravel.Arrive(this,link.Key,false,Leg(TempleAnnexLinks.Door,foot));}
+            if(ExplorationMapAudit.Start(this,world,Grid,extent,TempleAnnexLinks.Entrance,link.Key,TempleAnnexLinks.Door))return;
+        }
+        catch(Exception ex){GD.PushError("Annexe : "+ex);GetTree().Quit(1);}
+    }
+    void BuildUi()
+    {
+        var size=GetViewportRect().Size;
+        var layer=new CanvasLayer{Layer=2};AddChild(layer);
+        hud=new Control{Size=size,MouseFilter=Control.MouseFilterEnum.Ignore};layer.AddChild(hud);
+        hud.Draw+=()=>{
+            if(menu.Visible||notebook.IsOpen||transitioning)return;
+            NativeUi.DrawExplorationTitle(hud,link.Title);
+            NativeUi.DrawExplorationObjective(hud,NativeProfile.TempleDepthObjective);
+            if(veil.Active)NativeUi.DrawVeilMana(hud);
+        };
+        notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
+        artButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
+        menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
+        foreach(var b in new[]{notebookButton,artButton,menuButton})hud.AddChild(b);
+        notebook=new ExplorerNotebook(notebookButton,Party,Save,()=>veil.Unlocked,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");Save();},()=>veil.Active);
+        hud.AddChild(notebook);
+        menu=new NativeConversationOverlay(size);hud.AddChild(menu);menu.Hide();
+        menu.AddChoice("Sauvegarder",ManualSave);
+        menu.AddChoice("Reprendre",()=>menu.Hide());
+        menu.AddChoice("Retour au titre",()=>{if(!connected||TrySave())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
+        arts=new ExplorationArtPalette(this,world,hud,()=>!transitioning&&!menu.Visible&&!notebook.IsOpen,Party,
+            veil,Save,path.Clear,Grid.Can,-1998,1,reduced);
+        artButton.Disabled=!NativeProfile.ArtsIntroduced;
+        NativeUi.VerifyExplorationNavigation(notebookButton,artButton,menuButton);
+    }
+    ExplorerNotebook.Entry[] Party()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4);
+    NativePrologueSave.Snapshot Checkpoint()=>NativePrologueTravel.Destination(link.Key,foot,4,campArrival);
+    bool TrySave()=>!transitioning&&NativePrologueSave.Write(Checkpoint());
+    void Save(){if(connected&&!transitioning&&!TrySave())GD.PushWarning("Sauvegarde de l’annexe impossible.");}
+    void ManualSave(){if(connected&&!transitioning&&!notebook.IsOpen&&!arts.BlocksMovement){menu.Hide();path.Clear();NativeManualSaveOverlay.Open(this,Checkpoint());}}
+    void OpenMenu(){if(!CanExplore)return;path.Clear();arts.CancelContext();menu.Present("Menu","Poursuivre la traversée ou revenir à l’écran titre.","",null,true);menu.Show();}
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if(transitioning)return;
+        if(menu.Visible){if(e is InputEventKey{Pressed:true,Echo:false} k&&k.IsActionPressed(GameControls.Cancel))menu.Hide();return;}
+        if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
+        if(e is InputEventKey{Pressed:true,Echo:false} key)
+        {
+            if(key.IsActionPressed(GameControls.Cancel))OpenMenu();
+            else if(key.IsActionPressed(GameControls.Save))ManualSave();
+            else if(GameControls.Interact(key)&&foot.DistanceTo(TempleAnnexLinks.Door)<100)Go(TempleAnnexLinks.Door);
+        }
+        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
+        {
+            var at=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;
+            if(at.Y>=TempleAnnexLinks.Door.Y-40&&Mathf.Abs(at.X-TempleAnnexLinks.Door.X)<125)Go(TempleAnnexLinks.Door);
+            else Go(at);
+        }
+    }
+    void Go(Vector2 at)
+    {
+        if(!CanExplore||!Grid.Can(at))return;
+        var route=Grid.Path(foot,at);
+        if(route.Length==0)return;
+        path.Clear();foreach(var cell in route)path.Enqueue(cell);
+    }
+    public override void _Process(double delta){if(scenery!=null&&!transitioning)Tick((float)Math.Min(delta,.08),true);}
+    void Tick(float dt,bool controls)
+    {
+        elapsed+=dt;var previous=foot;
+        if(CanExplore)
+        {
+            if(veil.Active&&veil.Advance(dt))Save();
+            var direction=controls?ExplorationMovement.Direction():Vector2.Zero;
+            if(direction!=Vector2.Zero){path.Clear();foot=ExplorationMovement.Move(foot,direction,185*dt,Grid.Can);}
+            else foot=ExplorationMovement.Follow(foot,path,185*dt,Grid.Can,out _);
+            if(connected&&ExplorationPassageSequence.Reached(previous,foot,TempleAnnexLinks.Door,Grid,46)){Return();return;}
+        }
+        var motion=foot-previous;float distance=motion.Length();
+        if(distance>.01f){steps+=distance;row=Rows[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(motion.X),motion.Y)*4/Mathf.Pi)];flip=motion.X<0;}
+        Layout(distance,dt);
+    }
+    ExplorationPassageSequence.Walk Leg(Vector2 from,Vector2 to)=>new(world,hero,Grid,from,to,Light:(s,p)=>light.Apply(s,p/extent,.42f));
+    void Return()
+    {
+        transitioning=true;path.Clear();arts.CancelContext();if(veil.Active)veil.Toggle();
+        CallDeferred(nameof(PassBack));
+    }
+    void PassBack()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(link.Parent,link.Return,4,campArrival),Leg(foot,TempleAnnexLinks.Door));
+    void Layout(float moved,float dt)
+    {
+        var size=GetViewportRect().Size;
+        float fit=Math.Min(size.X/extent.X,size.Y/extent.Y);
+        world.Scale=Vector2.One*fit;world.Position=(size-extent*fit)*.5f;
+        float depth=Mathf.Clamp((foot.Y/extent.Y-.33f)/.63f,0,1);
+        ExplorationCharsets.Place(hero,foot,TempleScene.HeroCellSize*(reduced?1:Mathf.Lerp(1,.8f+.3f*depth,.45f)),row,ExplorationCharsets.Frame(steps,moved>.01f),flip);
+        hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
+        light.Apply(hero,foot/extent,.42f);
+        scenery.Update(foot,dt,0,flip);
+        darkLights?.Update(foot,hero.Scale.X*128/TempleScene.HeroCellSize,flip,dt);
+        arts.Layout(foot,hero,dt,applyLight:(sprite,at)=>light.Apply(sprite,at/extent,.35f));
+        exitMarker?.Update(elapsed,!transitioning);
+        notebookButton.Visible=artButton.Visible=menuButton.Visible=!menu.Visible&&!transitioning;
+        artButton.Disabled=!NativeProfile.ArtsIntroduced||transitioning;hud.QueueRedraw();
+    }
+    // Same native grid and path movement used by the real input handler.
+    internal NativePrologueSave.Snapshot VerifyRoom()
+    {
+        if(!connected||!Grid.Can(TempleAnnexLinks.Door)||!Grid.Can(TempleAnnexLinks.Entrance)||scenery.LayerCount!=16)
+            throw new Exception("Contrat de salle invalide : "+link.Id);
+        if(foot!=TempleAnnexLinks.Entrance)throw new Exception("Point d'arrivée incorrect : "+link.Id);
+        foreach(var piece in scenery.Pieces.Where(p=>p.Radius.X>0))
+        {
+            if(Grid.Can(piece.Foot-new Vector2(0,piece.Radius.Y*.38f))||piece.Sprite.ZIndex!=TempleAtriumScenery.Depth(piece.Foot.Y))
+                throw new Exception("Objet traversable ou profondeur invalide : "+piece.Id);
+        }
+        foreach(var p in new Vector2[]{new(700,900),new(1200,750),new(1700,900)})
+            if(!Grid.Can(p)||Grid.Path(foot,p).Length==0)
+                throw new Exception("Zone de jeu inaccessible : "+link.Id+" "+p);
+        Go(new(1200,750));for(int i=0;i<2000&&path.Count>0;i++)Tick(.05f,false);
+        if(foot.DistanceTo(new Vector2(1200,750))>5)throw new Exception("Déplacement interne invalide.");
+        // Check real keyboard walking in the open centre, including the
+        // physical sweep, and save the exact new position (not the entrance).
+        foreach(var key in new[]{Key.Right,Key.Left,Key.Down,Key.Up})
+        {
+            var prior=foot;
+            Input.ParseInputEvent(new InputEventKey{Keycode=key,PhysicalKeycode=key,Pressed=true});Input.FlushBufferedEvents();
+            try{for(int i=0;i<5;i++)Tick(.05f,true);}
+            finally{Input.ParseInputEvent(new InputEventKey{Keycode=key,PhysicalKeycode=key,Pressed=false});Input.FlushBufferedEvents();}
+            if(prior.DistanceTo(foot)<35||!Grid.Can(foot))throw new Exception("Clavier bloqué dans l'annexe : "+link.Id);
+        }
+        var save=Checkpoint();
+        if(!NativePrologueSave.Valid(save)||!NativePrologueTravel.CanResume(save))throw new Exception("Reprise d'annexe invalide.");
+        string tmp=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid()+".json");
+        try
+        {
+            if(!NativePrologueSave.Write(save,tmp)||NativePrologueSave.Read(tmp) is not {} loaded||loaded.Scene!=link.Key)
+                throw new Exception("Sauvegarde d'annexe illisible.");
+            GD.Print($"TEMPLE_ANNEX_ROOM_OK : {link.Id}, {scenery.LayerCount} groupes, {scenery.WalkableCells} cases, sauvegarde et déplacement.");
+            return loaded;
+        }
+        finally{System.IO.File.Delete(tmp);}
+    }
+    internal void VerifyResumedAndReturn(NativePrologueSave.Snapshot save)
+    {
+        if(!connected||foot!=new Vector2(save.X,save.Y)||!NativePrologueInventory.Equivalent(save.Bag!,NativeProfile.Inventory.Export()))
+            throw new Exception("Reprise exacte de l'annexe impossible : "+link.Id);
+        GD.Print("TEMPLE_ANNEX_RELOAD_OK : "+link.Id);
+        Go(TempleAnnexLinks.Door);for(int i=0;i<2000&&!transitioning;i++)Tick(.05f,false);
+        if(!transitioning)throw new Exception("Retour non déclenché : "+link.Id);
+    }
+}

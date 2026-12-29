@@ -20,7 +20,7 @@ internal static class NativePrologueTravel
         "faille"=>NativeProfile.FernScene,
         "corridor"=>NativeProfile.CorridorScene,
         "noooluth"=>NativeProfile.NoOoluthScene,
-        _=>NativeProfile.CampScene
+        _=>TempleAnnexLinks.Find(scene)?.ScenePath??NativeProfile.CampScene
     };
 
     internal static NativePrologueSave.Snapshot Destination(string scene,Vector2 position,int phase,int arrival)
@@ -28,7 +28,7 @@ internal static class NativePrologueTravel
         var bag=NativeProfile.Inventory.Export();
         return new(NativePrologueSave.Version,scene,NativeProfile.Name,position.X,position.Y,false,phase,
             Observed:scene=="temple"&&bag.PriestessInscriptionRead,Open:scene=="temple",
-            CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:scene=="gallery"?NativePrologueSave.GalleryLayout:scene=="lentilles"?NativePrologueSave.LentillesLayout:scene=="folie"?NativePrologueSave.FolieLayout:scene=="grotte"?NativePrologueSave.GrottoLayout:scene=="faille"?NativePrologueSave.FernLayout:scene=="corridor"?NativePrologueSave.CorridorLayout:0);
+            CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:scene=="gallery"?NativePrologueSave.GalleryLayout:scene=="lentilles"?NativePrologueSave.LentillesLayout:scene=="folie"?NativePrologueSave.FolieLayout:scene=="grotte"?NativePrologueSave.GrottoLayout:scene=="faille"?NativePrologueSave.FernLayout:scene=="corridor"?NativePrologueSave.CorridorLayout:TempleAnnexLinks.Find(scene)?.Layout??0);
     }
 
     internal static NativePrologueSave.Snapshot DestinationNoOoluth(Vector2 foot,int campArrival)=>new(
@@ -77,7 +77,7 @@ internal static class NativePrologueTravel
         "clearing"=>"La clairière","camp"=>"Camp des fouilles","temple"=>"Vestibule du temple",
         "gallery"=>"Galerie du temple","lentilles"=>"Chambre des lentilles","folie"=>"Chambre de la Folie",
         "grotte"=>"Cercle des canaux","faille"=>"Faille des fougères","corridor"=>"Corridor des racines","noooluth"=>"No’Ooluth",
-        _=>"Le tome des silences"
+        _=>TempleAnnexLinks.Find(scene)?.Title??"Le tome des silences"
     };
 
     internal static void Pass(SceneTree tree,NativePrologueSave.Snapshot destination,ExplorationPassageSequence.Walk? walk=null)
@@ -158,7 +158,7 @@ internal static class NativePrologueTravel
         var map=scenePath switch{
             "res://Camp.tscn"=>"camp.json","res://TempleScene.tscn"=>"temple/atrium.json",
             "res://TempleGallery.tscn"=>"temple/gallery.json","res://TempleLentilles.tscn"=>"temple/lentilles.json",
-            "res://TempleFolie.tscn"=>"temple/folie.json",_=>null};
+            "res://TempleFolie.tscn"=>"temple/folie.json",_=>TempleAnnexLinks.FromPath(scenePath)?.MapPath};
         if(map!=null)
         {
             using var document=System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://assets/"+map));

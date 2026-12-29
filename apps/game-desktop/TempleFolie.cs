@@ -72,6 +72,7 @@ public partial class TempleFolie : Node2D
             BuildUi();
             arrivalDialogue=new(this,world,hud,scenery.Grid,TempleScene.HeroCellSize,reduced);
             BuildRoomFinds(data);
+            TempleAnnexLinks.Mount(world,"folie",scenery.Grid,arrivalMark,reduced);
             passages=[new(world,"Entree",arrivalMark,entrance,scenery.Grid,reduced),
                 new(world,"Sortie",arrivalMark,exit,scenery.Grid,reduced)];
             if(connected&&inventory.FolieEncounters.Presented)
@@ -84,7 +85,7 @@ public partial class TempleFolie : Node2D
             if(ExplorationMapAudit.Start(this,world,scenery.Grid,extent,entrance,"folie",exit,arrivalMark))return;
             if(connected)
             {
-                NativePrologueTravel.Arrive(this,"folie",!inventory.FolieEncounters.Presented||inventory.FolieEncounters.Pending,FolieLeg(foot.DistanceTo(exit)<160?exit:entrance,foot));
+                NativePrologueTravel.Arrive(this,"folie",!inventory.FolieEncounters.Presented||inventory.FolieEncounters.Pending,FolieLeg(TempleAnnexLinks.ArrivalDoor("folie",foot,foot.DistanceTo(exit)<160?exit:entrance),foot));
                 if(inventory.FolieEncounters.Pending){BeginEncounter();return;}
                 if(!inventory.FolieEncounters.Presented)StartArrival();
                 if(args.Contains("--grotte-flow-smoke")){CallDeferred(nameof(VerifyGrottoPassage));return;}
@@ -243,6 +244,7 @@ public partial class TempleFolie : Node2D
             {
                 // Integration hook only; no preview scene automatically changes the traversal.
                 if(FindNear() is {} find){ApproachFind(find);return;}
+                if(connected&&TempleAnnexLinks.Near("folie",foot,scenery.Grid) is {} annex){Go(annex.Threshold);return;}
                 if(foot.DistanceTo(entrance)<72){if(connected)Go(entrance);else EmitSignal(SignalName.ThresholdRequested,"entrance");}
                 else if(foot.DistanceTo(exit)<72){if(connected)Go(exit);else EmitSignal(SignalName.ThresholdRequested,"exit");}
             }
@@ -250,10 +252,15 @@ public partial class TempleFolie : Node2D
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
         {
             var at=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;
-            if(FindAt(at) is {} find)ApproachFind(find);else Go(at);
+            if(FindAt(at) is {} find)ApproachFind(find);else if(connected&&TempleAnnexLinks.At("folie",at) is {} annex)Go(annex.Threshold);else Go(at);
         }
     }
 
+    void EnterAnnex(TempleAnnexLinks.Link annex)
+    {
+        transitioning=true;path.Clear();pendingFind=null;arts.CancelContext();if(veil.Active)veil.Toggle();
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(annex.Key,TempleAnnexLinks.Entrance,4,campArrival),FolieLeg(foot,annex.Threshold));
+    }
     void Go(Vector2 at)
     {
         if(!CanExplore||arts.BlocksMovement||!scenery.Grid.Can(at))return;
@@ -301,6 +308,7 @@ public partial class TempleFolie : Node2D
         // A map boundary reached on the exact step of an encounter takes
         // precedence. The pending combat must not trap a player on the
         // threshold after victory; retain the meter for the next visit.
+        if(connected&&CanExplore&&TempleAnnexLinks.Reached("folie",previous,foot,scenery.Grid) is {} annex){EnterAnnex(annex);return;}
         if(connected&&ExplorationPassageSequence.Reached(previous,foot,entrance,scenery.Grid)){ReturnToLentilles();return;}
         if(connected&&ExplorationPassageSequence.Reached(previous,foot,exit,scenery.Grid)){EnterGrotto();return;}
         if(connected&&travelled>0&&!FlowProof)
