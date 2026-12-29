@@ -44,7 +44,7 @@ public partial class NoOoluth
                     "Dans le limon, toutes les foulées s’arrêtent sur une ligne. Mais les Vélocères sont trop bas pour former cette lisière.",
                 Survey.Plateau=>"Sur le piquet, le dos des Vélocères tient sous la première encoche. La lisière des arpenteurs monte à la cinquième.",
                 Survey.Grove=>"Une branche tombée ? Regarde à sa base. C’est un bois de Ramure rouge. À plusieurs, leurs têtes dessinent une lisière.",
-                _=>"Une veine de craie traverse cette empreinte et la coquille à côté. Il faudrait chercher ces mêmes stries au Bassin suspendu."
+                _=>"La même veine traverse l’empreinte et la coquille. Elle plonge dans la faille. Carnet · Pistes · Expéditions."
             };
             if(p.SurveySite(mark))Checkpoint();
             StopMovement();arts.CancelContext();basinNoticeTimer=0;

@@ -9,13 +9,23 @@ public partial class NoOoluth
         new(Trace.Scale,BasinAt(1050,617.5f),"Examiner la règle","Mina","Regarde le revers ! Pour tracer le trait le plus haut, il fallait monter sur la côte.",true),
         new(Trace.Bark,new(1340,4680),"Relever la ligne blanche","Satyr","L’écorce est blanche jusqu’au grand trait. Chaque petite entaille marque un retrait de l’eau."),
         new(Trace.Reed,new(2280,3310),"Comparer les entailles","Mina","La ligne file vers l’est. Tu vois la spirale, là où le bois touche la pierre ?"),
-        new(Trace.Spiral,new(2850,3250),"Décalquer la spirale","Satyr","Le burin s’arrête ici. La suite de la courbe, c’est la coquille elle-même.")
+        new(Trace.Spiral,new(2850,3250),"Décalquer la spirale","Satyr","Le burin s’arrête ici. La coquille poursuit la courbe. Et là, sur les marches ?")
     ];
     internal static IEnumerable<(Vector2,Vector2)> SurveyedShore(NoOoluthCartography map)
     {
+        var p=NativeProfile.NoOoluth;
+        if(p.SeaMatched)
+            foreach(var segment in ShoreDashes(map,[ShoreSites[0].At,new(6580,4844),RiftAt,FossilMark,
+                new(5600,2390),new(4890,2260),new(3970,2240),StairAt,new(3560,3710),ShoreSites[4].At]))
+                yield return segment;
+        if(!p.ShoreKnown)yield break;
         Vector2[] rim=[BasinAt(1400,320),ShoreSites[0].At,new(3200,5690),new(2460,5550),
             new(1600,5130),ShoreSites[2].At,new(1190,4050),new(1720,3520),ShoreSites[3].At,
             ShoreSites[4].At,new(3350,3450),new(3710,3800)];
+        foreach(var segment in ShoreDashes(map,rim))yield return segment;
+    }
+    static IEnumerable<(Vector2,Vector2)> ShoreDashes(NoOoluthCartography map,Vector2[] rim)
+    {
         for(int i=1;i<rim.Length;i++)
         {
             var a=rim[i-1];var b=rim[i];
@@ -51,7 +61,8 @@ public partial class NoOoluth
             if(read&&!known)
             {
                 bool found=progress.CopyShore(site.Mark,inventory);
-                line+=found?ShoreReward:ShoreCopy;
+                line+=found?ShoreReward:progress.CanCompareSea&&!progress.SeaMatched?
+                    " Raccorder les feuillets dans Pistes · Expéditions.":ShoreCopy;
                 Checkpoint();
             }
             storyBarrierMessage!.Present(site.Speaker,NativeUi.Paginate(line).First(),"",null,true);

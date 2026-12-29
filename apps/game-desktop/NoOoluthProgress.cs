@@ -193,6 +193,24 @@ internal sealed class NoOoluthProgress
         if(victory?HunterGone:MoltRead)return;
         events.Add(new(victory?"marsh-hunter":"marsh-nest",EventScope.Local,1,true));
     }
+    // Expedition rubbings complement the two local investigations, in either order.
+    [Flags] internal enum Sea { Rift=1, Stair=2, Matched=4 }
+    const string SeaEvent="sea-rubbing";
+    internal Sea Rubbings=>(Sea)(events.FirstOrDefault(e=>e.Id==SeaEvent)?.Step??0);
+    internal bool SeaMatched=>Rubbings.HasFlag(Sea.Matched);
+    internal bool HasShoreLayer=>ShoreKnown||SeaMatched;
+    static bool HasSeaSamples(IEnumerable<EventState> history)=>
+        history.Any(e=>e is {Id:SurveyEvent}&&((Survey)e.Step).HasFlag(Survey.Fossil))&&
+        history.Any(e=>e is {Id:ShoreEvent}&&((Trace)e.Step).HasFlag(Trace.Scale|Trace.Spiral));
+    internal bool CanCompareSea=>Rubbings.HasFlag(Sea.Rift|Sea.Stair)&&HasSeaSamples(events);
+    internal bool ReadSea(Sea mark)
+    {
+        if(!CityLabBriefed||!Enum.IsDefined(mark)||Rubbings.HasFlag(mark)||mark==Sea.Matched&&!CanCompareSea)return false;
+        var next=Rubbings|mark;
+        events.RemoveAll(e=>e.Id==SeaEvent);
+        events.Add(new(SeaEvent,EventScope.Regional,(int)next,next.HasFlag(Sea.Matched)));
+        return true;
+    }
     const string ShoreEvent="old-shore";
     internal Trace Shore=>(Trace)(events.FirstOrDefault(e=>e.Id==ShoreEvent)?.Step??0);
     static bool Aligned(Trace marks)=>(marks&(Trace.Scale|Trace.Spiral))==(Trace.Scale|Trace.Spiral)
@@ -251,6 +269,9 @@ internal sealed class NoOoluthProgress
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
+        if(events.Any(e=>e is {Id:SeaEvent}&&(e.Scope!=EventScope.Regional||e.Step is not (1 or 2 or 3 or 7)||
+            e.Resolved!=(e.Step==7)||e.Resolved&&!HasSeaSamples(events)||
+            !events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(events.Any(e=>e is {Id:StationEvent}&&(e.Scope!=EventScope.Regional||!ValidStation((Station)e.Step)||
             e.Resolved!=((Station)e.Step).HasFlag(Station.Reported)||!events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(events.Any(e=>e is {Id:BellEvent}&&(e.Scope!=EventScope.Regional||!ValidBell((Bell)e.Step)||

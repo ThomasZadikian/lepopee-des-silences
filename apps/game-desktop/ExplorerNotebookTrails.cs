@@ -10,7 +10,7 @@ internal sealed partial class ExplorerNotebook
     Func<IReadOnlyList<Trail>?>? readTrails;
     Action<string?>? chooseTrail;
     string? selectedTrail;
-    enum FieldNote { None, Shore, Calf, Survey, Grove, Bell, Station }
+    enum FieldNote { None, Shore, Calf, Survey, Grove, Bell, Station, Sea }
     FieldNote fieldNote;
     bool readingShore=>fieldNote==FieldNote.Shore;
     bool readingCalf=>fieldNote==FieldNote.Calf;
@@ -82,6 +82,17 @@ internal sealed partial class ExplorerNotebook
                 fieldNote=fieldNote==note?FieldNote.None:note;
                 Render();journal.GetNode<Button>(name).GrabFocus();
             });
+        }
+        bool expedition=progress.Rubbings!=0||survey.HasFlag(Survey.Fossil)||wind.HasFlag(Station.Fissure)||
+            (marks&(NoOoluthProgress.Trace.Spiral|NoOoluthProgress.Trace.Scale))!=0;
+        if(fieldNote==FieldNote.Sea&&expedition)
+        {
+            ActionButton("BackToTrails","Retour aux pistes",406,178,230,()=>
+            {
+                fieldNote=FieldNote.None;Render();journal.GetNode<Button>("Expeditions").GrabFocus();
+            });
+            RenderSea(progress);
+            return;
         }
         if(fieldNote==FieldNote.Station&&stationKnown)
         {
@@ -297,7 +308,16 @@ internal sealed partial class ExplorerNotebook
             Text(done?"Une piste traverse si les pas ressortent dans le même sens.":"Un aller-retour laisse deux pistes de sens opposés.",842,718,535,75,20,Gold);
             return;
         }
-        Text("NO’OOLUTH    /    JOURNAL DE TERRAIN",114,200,550,30,18,ochre);
+        if(expedition)
+        {
+            Text("NO’OOLUTH    /    PISTES",114,194,284,30,18,ochre);
+            ActionButton("Expeditions",progress.CanCompareSea&&!progress.SeaMatched?"◆ Expéditions":"Expéditions",420,178,216,()=>
+            {
+                fieldNote=FieldNote.Sea;seaOffset=1;seaMismatch=false;
+                Render();FocusSea(progress.CanCompareSea&&!progress.SeaMatched?"RaiseSheet":"BackToTrails");
+            });
+        }
+        else Text("NO’OOLUTH    /    JOURNAL DE TERRAIN",114,200,550,30,18,ochre);
         Text("Sur les traces d’Hizumi",110,231,565,66,47,Ink,true);
         Rule(114,305,ochre);
         string[] titles=["Dernier indice","Passages à revisiter","Abris découverts"];

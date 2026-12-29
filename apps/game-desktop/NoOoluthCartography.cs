@@ -42,10 +42,10 @@ internal sealed partial class NoOoluthCartography : Node
     MapSurface? mini,atlas;
     Button? miniButton,close,shoreButton;
     bool showShore;
-    internal bool ShoreLayer=>showShore&&!TutorialActive&&NativeProfile.NoOoluth.ShoreKnown;
+    internal bool ShoreLayer=>showShore&&!TutorialActive&&NativeProfile.NoOoluth.HasShoreLayer;
     void ToggleShore()
     {
-        if(!IsOpen||TutorialActive||!NativeProfile.NoOoluth.ShoreKnown)return;
+        if(!IsOpen||TutorialActive||!NativeProfile.NoOoluth.HasShoreLayer)return;
         showShore=!showShore;
         shoreButton!.Text=showShore?"E · Masquer le rivage":"E · Rivage ancien";
         atlas!.Refresh();
@@ -290,7 +290,7 @@ internal sealed partial class NoOoluthCartography : Node
     internal void OpenMap()
     {
         if(!configured||cinematic||interactionLocked||IsOpen)return;
-        shoreButton!.Visible=NativeProfile.NoOoluth.ShoreKnown;
+        shoreButton!.Visible=NativeProfile.NoOoluth.HasShoreLayer;
         SelectMarker(null);full!.Show();mini!.Hide();miniButton!.Hide();
         close!.GrabFocus();atlas!.Refresh();
     }

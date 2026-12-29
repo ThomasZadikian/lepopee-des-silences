@@ -105,6 +105,7 @@ public partial class NoOoluth
                 string detail=mark==Station.Fissure?
                     "Au ras du sol, la fissure aspire la poudre blanche. Le froid me mord les doigts.":
                     "Les griffes s’arrêtent au bord. L’air entre au pied de la roche et ressort en haut, assez fort pour porter un planeur.";
+                if(mark==Station.Fissure&&currentClimate==Sky.Drought)detail+=" Une veine de craie remonte la faille vers les fossiles.";
                 if(reveal)detail+=" Le Voile révèle une conduite sous l’écorce de pierre.";
                 GroveTalk(NativeProfile.DisplayName,detail+" "+StationClue(WindNotes));
             }

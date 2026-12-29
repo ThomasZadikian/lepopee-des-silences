@@ -309,3 +309,25 @@ Moteno reconnaît une réparation faite avec Soria. Sa première réponse dépen
 ### Vérifications
 
 Le contrôle `noooluth-story-gates-smoke` vérifie les cinq appuis et le trajet poste–abri dans les deux sens sous les six climats. Le scénario `noooluth-lab-smoke` couvre les deux ordres de visite, l’essai infructueux, les sauvegardes sur disque, la lecture locale, le repos, le dialogue au laboratoire, la galerie et les six onglets du carnet. Son marqueur est `NOOOLUTH_STATION_OK`.
+
+## Lot 7.8 · La mer au-dessus des arbres
+
+Après le briefing, le groupe peut rapprocher cinq relevés dans **Carnet → Pistes → Expéditions**. La fissure ouest du poste peut mettre sur la voie. La réparation du poste reste facultative. Chaque relevé peut être le premier.
+
+- En sécheresse, remonter la faille respirante depuis le Flanc ouest (E1) et décalquer la veine blanche au coude du passage.
+- Aux Crêtes (A1), examiner la craie qui traverse l’empreinte et la coquille.
+- En sécheresse, descendre la gorge (T3) et relever la marche fendue sur l’escalier des coquilles.
+- Au Lit des ammonites, décalquer la spirale de la rive ouest.
+- Au Bassin suspendu, relever l’échelle sur le pilier nord ou la règle. Le pilier permet de se passer de Télékinésie.
+
+Les deux nouveaux frottages demandent un passage ouvert et une approche au sol. E ou un clic à proximité suffit. Les trois autres observations réutilisent les lectures des lots 7.1 et 7.4, y compris celles d’une ancienne partie. Les eaux peuvent remonter entre deux relevés.
+
+### Raccorder le dessin
+
+Sur la page de droite, déplacer le feuillet jusqu’à faire coïncider les deux traits, puis choisir **Comparer**. Un essai manqué laisse les deux feuilles disponibles. Le dessin achevé pose l’hypothèse d’une ancienne mer. Dans l’atlas, **E · Rivage ancien** montre uniquement les portions déjà explorées. Le tracé se complète dans les deux ordres, sans nouvelle épingle. La broche reste dans la niche du Bassin, sans autre gain d’équipement ou d’XP.
+
+Le seul nouvel événement régional, `sea-rubbing`, mémorise la faille, l’escalier et le raccord. Le chargement refuse un raccord sans les cinq observations. La position d’essai du papier reste temporaire.
+
+### Vérifications
+
+`noooluth-story-gates-smoke` contrôle les deux passages sous les six climats. `noooluth-lab-smoke` vérifie le parcours, le carnet, le changement de saison, la sauvegarde, les deux ordres de résolution, l’unicité de la broche et le respect du brouillard. Marqueur attendu `NOOOLUTH_SEA_OK`.
