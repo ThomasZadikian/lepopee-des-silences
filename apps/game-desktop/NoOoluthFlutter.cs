@@ -20,6 +20,19 @@ internal partial class NoOoluthFlutter : Node2D
         AddChild(sprite);
         Animate(40,0,true);
     }
+    // The nursery and the two groups in transit share a light pattern, not a path.
+    internal static float Pulse(float seconds)
+    {
+        float t=Mathf.PosMod(seconds,3.8f);
+        if(t<.42f)return Mathf.Sin(Mathf.Pi*t/.42f);
+        if(t>=.7f&&t<1.12f)return Mathf.Sin(Mathf.Pi*(t-.7f)/.42f);
+        return t>=1.45f&&t<2.85f?Mathf.Sin(Mathf.Pi*(t-1.45f)/1.4f):0;
+    }
+    public void LightSpots(float seconds,bool still)
+    {
+        float glow=still?.45f:Pulse(seconds);
+        sprite.SelfModulate=new Color(1,1+glow*.85f,1+glow*.9f);
+    }
     public void Animate(float width,float phase,bool still)
     {
         int i=still?0:Mathf.PosMod(Mathf.FloorToInt(phase* (aquatic?.43f:.37f)),4);

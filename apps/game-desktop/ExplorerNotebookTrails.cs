@@ -10,7 +10,7 @@ internal sealed partial class ExplorerNotebook
     Func<IReadOnlyList<Trail>?>? readTrails;
     Action<string?>? chooseTrail;
     string? selectedTrail;
-    enum FieldNote { None, Shore, Calf, Survey, Grove, Bell, Station, Sea, Galleries }
+    enum FieldNote { None, Shore, Calf, Survey, Grove, Bell, Station, Sea, Galleries, Convoy }
     FieldNote fieldNote;
     bool readingShore=>fieldNote==FieldNote.Shore;
     bool readingCalf=>fieldNote==FieldNote.Calf;
@@ -88,25 +88,32 @@ internal sealed partial class ExplorerNotebook
         bool townKnown=progress.GalleryNotes!=0;
         bool townReady=progress.CanTraceGalleries&&!progress.GalleryNotes.HasFlag(NoOoluthProgress.Gallery.Compared);
         bool seaReady=progress.CanCompareSea&&!progress.SeaMatched;
+        bool convoyKnown=progress.ConvoyNotes!=0||progress.NurserySeen;
+        var expeditions=new List<(FieldNote Page,string Title)>();
+        if(seaKnown)expeditions.Add((FieldNote.Sea,seaReady?"◆ La mer":"La mer"));
+        if(townKnown)expeditions.Add((FieldNote.Galleries,townReady?"◆ La ville":"La ville"));
+        if(convoyKnown)expeditions.Add((FieldNote.Convoy,"Le convoi"));
+        int currentExpedition=expeditions.FindIndex(e=>e.Page==fieldNote);
         void Expedition(FieldNote next)
         {
             fieldNote=next;seaOffset=1;seaMismatch=false;
             Render();FocusSea(next==FieldNote.Sea&&seaReady?"RaiseSheet":"BackToTrails");
         }
-        if(fieldNote==FieldNote.Sea&&seaKnown||fieldNote==FieldNote.Galleries&&townKnown)
+        if(currentExpedition>=0)
         {
             ActionButton("BackToTrails","Retour aux pistes",406,178,230,()=>
             {
                 fieldNote=FieldNote.None;Render();journal.GetNode<Button>("Expeditions").GrabFocus();
             });
-            if(seaKnown&&townKnown)
+            bool single=expeditions.Count==1;
+            if(!single)
             {
-                bool city=fieldNote==FieldNote.Galleries;
-                string other=city?(seaReady?"◆ La mer":"La mer"):(townReady?"◆ La ville":"La ville");
-                ActionButton("OtherExpedition","↔ "+other,114,178,256,()=>Expedition(city?FieldNote.Sea:FieldNote.Galleries));
+                var other=expeditions[(currentExpedition+1)%expeditions.Count];
+                ActionButton("OtherExpedition","↔ "+other.Title,114,178,256,()=>Expedition(other.Page));
             }
-            if(fieldNote==FieldNote.Sea)RenderSea(progress,!townKnown);
-            else RenderGalleries(progress,!seaKnown);
+            if(fieldNote==FieldNote.Sea)RenderSea(progress,single);
+            else if(fieldNote==FieldNote.Galleries)RenderGalleries(progress,single);
+            else RenderConvoy(progress,single);
             return;
         }
         if(fieldNote==FieldNote.Station&&stationKnown)
@@ -323,12 +330,13 @@ internal sealed partial class ExplorerNotebook
             Text(done?"Une piste traverse si les pas ressortent dans le même sens.":"Un aller-retour laisse deux pistes de sens opposés.",842,718,535,75,20,Gold);
             return;
         }
-        if(seaKnown||townKnown)
+        if(expeditions.Count>0)
         {
             Text("NO’OOLUTH    /    PISTES",114,194,284,30,18,ochre);
-            ActionButton("Expeditions",seaReady||townReady?"◆ Expéditions":"Expéditions",420,178,216,
-                ()=>Expedition(townKnown&&(townReady||!seaKnown||!seaReady&&!progress.GalleryNotes.HasFlag(NoOoluthProgress.Gallery.Compared))
-                    ?FieldNote.Galleries:FieldNote.Sea));
+            FieldNote first=townReady?FieldNote.Galleries:seaReady?FieldNote.Sea:
+                progress.ConvoyNotes!=0?FieldNote.Convoy:
+                townKnown&&!progress.GalleryNotes.HasFlag(NoOoluthProgress.Gallery.Compared)?FieldNote.Galleries:expeditions[0].Page;
+            ActionButton("Expeditions",seaReady||townReady?"◆ Expéditions":"Expéditions",420,178,216,()=>Expedition(first));
         }
         else Text("NO’OOLUTH    /    JOURNAL DE TERRAIN",114,200,550,30,18,ochre);
         Text("Sur les traces d’Hizumi",110,231,565,66,47,Ink,true);

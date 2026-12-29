@@ -357,3 +357,25 @@ L’événement régional `low-galleries` conserve l’amarre, les bois, la vue,
 ### Vérifications
 
 `noooluth-story-gates-smoke` contrôle les appuis, la traversée saisonnière et les chemins de retour sous les six climats. `noooluth-lab-smoke` couvre le trajet, les choix, le reflux, le bureau, la sauvegarde, les deux états du poste et la navigation entre expéditions. Marqueur attendu `NOOOLUTH_GALLERIES_OK`.
+
+## Lot 7.10 · Le convoi des salamandres
+
+Après le briefing, trois observations sont disponibles pendant l’Obscurité. Chacune peut être la première. Elles restent dans **Carnet → Pistes → Expéditions** au changement de saison. Le bouton en haut à gauche fait défiler les expéditions découvertes.
+
+| Lieu | Indice |
+| --- | --- |
+| Terrasses (I3) | Au nord de la flaque, les sillages remontent la piste humide. Deux éclats brefs, puis une lueur plus longue. |
+| Voûte vivante (V) | À l’arrivée de la piste, les petites salamandres disparaissent au ras du sol. Rester en retrait ou attendre après les avoir éclairées. |
+| Cent Marches (T9) | À la sortie ouest de la galerie des ailes, les papillons indiquent le passage haut. |
+
+E ou un clic à proximité permet d’observer chaque site. Aux Terrasses et sous la Voûte, deux groupes utilisent les silhouettes du Bassin avec des trajectoires locales, des sillages et une pulsation commune aux petits de la pouponnière. Aux Cent Marches, l’observation reprend la volée du lot 7.7. En mouvements réduits les animaux du convoi restent en place. Le carnet transcrit le rythme en signes et en mots.
+
+### Un air de famille
+
+Les trois observations dévoilent une aquarelle. La pouponnière du Bassin suspendu reste une visite indépendante, possible lors d’une autre Obscurité. Si le groupe l’a déjà observée, Mina rapproche aussitôt les deux rythmes. Cette ressemblance laisse la parenté ouverte. Aucun passage souterrain vers le Bassin n’est établi.
+
+L’événement régional `newt-convoy` mémorise les trois observations. La comparaison relit `basin-night-nursery`, y compris dans les sauvegardes antérieures. Le secret du Bassin garde son attribution unique d’XP. La piste ne crée ni marqueur, ni collision, ni combat.
+
+### Vérifications
+
+`noooluth-story-gates-smoke` vérifie les appuis, les trajectoires et les traversées sous les six climats. `noooluth-lab-smoke` vérifie le parcours, la fuite et la nouvelle tentative, la reprise, les deux ordres de découverte, la navigation entre les trois expéditions et l’XP de revisite. Marqueur attendu `NOOOLUTH_CONVOY_OK`. Le scénario du Bassin contrôle également la réouverture nocturne et la sauvegarde sur les feuilles.

@@ -193,6 +193,22 @@ internal sealed class NoOoluthProgress
         if(victory?HunterGone:MoltRead)return;
         events.Add(new(victory?"marsh-hunter":"marsh-nest",EventScope.Local,1,true));
     }
+    [Flags] internal enum Convoy { Wake=1, Cleft=2, Wings=4 }
+    const Convoy Migration=Convoy.Wake|Convoy.Cleft|Convoy.Wings;
+    const string ConvoyEvent="newt-convoy";
+    internal Convoy ConvoyNotes=>(Convoy)(events.FirstOrDefault(e=>e.Id==ConvoyEvent)?.Step??0);
+    internal bool ConvoyKnown=>ConvoyNotes==Migration;
+    internal bool NurserySeen=>climateDiscoveries.Contains("basin-night-nursery");
+    internal bool RecognizedYoung=>ConvoyKnown&&NurserySeen;
+    internal bool ObserveConvoy(Convoy mark)
+    {
+        if(!CityLabBriefed||!Enum.IsDefined(mark)||ConvoyNotes.HasFlag(mark))return false;
+        var next=ConvoyNotes|mark;
+        events.RemoveAll(e=>e.Id==ConvoyEvent);
+        events.Add(new(ConvoyEvent,EventScope.Regional,(int)next,next==Migration));
+        return true;
+    }
+
     [Flags] internal enum Gallery { Mooring=1, Drift=2, Outlook=4, Steps=8, Compared=16 }
     const string GalleryEvent="low-galleries";
     internal Gallery GalleryNotes=>(Gallery)(events.FirstOrDefault(e=>e.Id==GalleryEvent)?.Step??0);
@@ -285,6 +301,9 @@ internal sealed class NoOoluthProgress
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
+        if(events.Any(e=>e is {Id:ConvoyEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >(int)Migration||
+            e.Resolved!=((Convoy)e.Step==Migration)||
+            !events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(events.Any(e=>e is {Id:GalleryEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >31||
             e.Resolved!=((Gallery)e.Step).HasFlag(Gallery.Compared)||
             e.Resolved&&!GalleryReady((Gallery)e.Step,events.Any(s=>s is {Id:StationEvent}&&((Station)s.Step).HasFlag(Station.Plate)))||

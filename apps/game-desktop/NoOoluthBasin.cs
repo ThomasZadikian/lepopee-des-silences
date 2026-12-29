@@ -102,6 +102,10 @@ public partial class NoOoluth
         if(d.Id=="basin-frost-observation")basinNotice+=" Les Nacrelles passent sous la glace. Leur présence ne dit rien de son épaisseur.";
         if(d.Id=="basin-calm-observation"&&NativeProfile.NoOoluth.CityLabBriefed)
             basinNotice+=" La ligne rejoint le pilier au nord, bien au-dessus du sentier.";
+        if(d.Id=="basin-night-nursery"&&NativeProfile.NoOoluth.CityLabBriefed)
+            basinNotice=NativeProfile.NoOoluth.RecognizedYoung?
+                "Mina · Deux éclats brefs, un long… Comme sous la Voûte ! Regarde les petits.":
+                "La pouponnière · Deux éclats brefs, un long. Mina note le rythme des petits dans le carnet.";
         basinNoticeTimer=5;
         GD.Print("NOOOLUTH_BASIN_OBSERVATION_OK "+d.Id);return true;
     }

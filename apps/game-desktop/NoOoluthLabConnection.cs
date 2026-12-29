@@ -263,6 +263,7 @@ public partial class NoOoluth
             await VerifyStation();
             await VerifySea();
             await VerifyGalleries();
+            await VerifyConvoy();
             await VerifyHunter();
             // Reload a genuine manual archive at the saved basement foot through
             // the normal NoOoluth entry point, not just a progress round-trip.

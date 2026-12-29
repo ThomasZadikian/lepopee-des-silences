@@ -221,6 +221,7 @@ func pose_newt(spec,i:int):
 	rig.rotation=heading+(.0 if reduced else .044*beat)
 	rig.modulate=tint
 	rig.call("Animate",size,t*6.8+spec[3]*7,reduced)
+	if i>=5:rig.call("LightSpots",t,reduced)
 func swim(spec,i:int):
 	var rig=get_child(i)
 	var p:Vector2=rig.position

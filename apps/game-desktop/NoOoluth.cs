@@ -247,7 +247,7 @@ public partial class NoOoluth : Node2D
             if(!BaseFree)return;
             NativeUi.DrawExplorationTitle(hud,LabActive?lab!.Title:HotelActive?"Hôtel · "+(hotel!.Floor==0?"Accueil":"Chambres"):RegionCaption());
             if(climateDebug)DrawClimateDebugHud();
-            DrawCalfHint();DrawSurveyHint();DrawGroveHint();DrawBellHint();DrawStationHint();DrawSeaHint();DrawGalleryHint();
+            DrawCalfHint();DrawSurveyHint();DrawGroveHint();DrawBellHint();DrawStationHint();DrawSeaHint();DrawGalleryHint();DrawConvoyHint();
             DrawHunter();
             DrawShore();
             DrawBasinHint();
@@ -476,13 +476,13 @@ public partial class NoOoluth : Node2D
             if(GameControls.Interact(key)&&HotelDoorNear){EnterHotel(0,NoOoluthHotelLayout.Entry);GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&TownNear() is {} local){StartTownTalk(local);GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&SleeperNear){ShowSleepingAnimal();GetViewport().SetInputAsHandled();return;}
-            if(GameControls.Interact(key)&&(ObserveBasin()||ObserveShore()||ObserveHunter()||ReadCalfTrail()||ReadSurvey()||ReadGrove()||ReadBell()||InspectStation()||InspectSea()||InspectGallery())){GetViewport().SetInputAsHandled();return;}
+            if(GameControls.Interact(key)&&(ObserveBasin()||ObserveShore()||ObserveHunter()||ReadCalfTrail()||ReadSurvey()||ReadGrove()||ReadBell()||InspectStation()||InspectSea()||InspectGallery()||InspectConvoy())){GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&ShelterNear() is {} shelter){OpenRest(shelter);GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&BelvedereNear!=null){ToggleContemplation();return;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse&&CanExplore)
         {
-            var at=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;if(ObserveShore(at)||ObserveHunter(at)||ReadCalfTrail(at)||ReadSurvey(at)||ReadGrove(at)||ReadBell(at)||InspectStation(at)||InspectSea(at)||InspectGallery(at)||HotelDoorClick(at)){GetViewport().SetInputAsHandled();return;}if(TownClick(at)){GetViewport().SetInputAsHandled();return;}if(!StoryBarrierClick(at)&&!Go(at))RouteBlocked();GetViewport().SetInputAsHandled();
+            var at=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;if(ObserveShore(at)||ObserveHunter(at)||ReadCalfTrail(at)||ReadSurvey(at)||ReadGrove(at)||ReadBell(at)||InspectStation(at)||InspectSea(at)||InspectGallery(at)||InspectConvoy(at)||HotelDoorClick(at)){GetViewport().SetInputAsHandled();return;}if(TownClick(at)){GetViewport().SetInputAsHandled();return;}if(!StoryBarrierClick(at)&&!Go(at))RouteBlocked();GetViewport().SetInputAsHandled();
         }
     }
     internal bool Go(Vector2 at)
@@ -614,7 +614,7 @@ public partial class NoOoluth : Node2D
         UpdateNightFilter();
         ExplorationCharsets.Place(hero,pose.Foot,Cell,row,ExplorationCharsets.Frame(stride,moved>.01f),flip);
         hero.ZIndex=NoOoluthScenery.ActorDepth(pose);
-        RefreshCalfTrail();RefreshSurveySites();RefreshGrove();RefreshBell();RefreshStation();RefreshSea();RefreshGalleries();
+        RefreshCalfTrail();RefreshSurveySites();RefreshGrove();RefreshBell();RefreshStation();RefreshSea();RefreshGalleries();RefreshConvoy();
         scenery.Update(center,viewport,zoom,pose,hero,dt,CanExplore||Performing,NightAmount,DawnAmount,DuskAmount);
         RefreshTownActors();RenderTownActors(dt);
         AdvancePassage(dt);
