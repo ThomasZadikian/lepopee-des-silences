@@ -8,6 +8,7 @@ internal static class BattleCharsets
     internal static readonly IReadOnlyDictionary<string,int> Heights = new Dictionary<string,int>
     {
         ["prologue-veilleur"]=104,["prologue-particule"]=96,["prologue-salamandre"]=96,
+        ["guette-vase"]=80,["dream-eye"]=102,
         ["copiste-aveugle"]=104,["page-inachevee"]=104,["echo-politesse"]=104,
         ["porteur"]=110,["mina"]=80,["thomas"]=115,["mane-canon"]=96,["wolf"]=69,
         ["sentinelle-seuil"]=106,["veilleur-tapis"]=107,["veilleur-lanterne"]=104,
@@ -22,7 +23,7 @@ internal static class BattleCharsets
         Floating=[0,1,2,3,2,1], Heavy=[0,1,2,1,0,3];
     internal static int Idle(string figure,float seconds)
     {
-        bool floating=figure is "echo-politesse" or "page-inachevee" or "porteur-plateau" || figure.StartsWith("veilleur-") || figure.StartsWith("prologue-")&&figure!="prologue-salamandre";
+        bool floating=figure is "echo-politesse" or "page-inachevee" or "porteur-plateau" or "dream-eye" || figure.StartsWith("veilleur-") || figure.StartsWith("prologue-")&&figure!="prologue-salamandre";
         bool heavy=figure=="sentinelle-seuil",reading=figure=="thomas";
         var frames=floating?Floating:heavy?Heavy:reading?Reading:Breath;
         float period=figure=="page-inachevee"?1.12f:floating?1.8f:heavy?2.8f:reading?3.4f:figure=="mina"?2.1f:2.55f;
@@ -42,6 +43,8 @@ internal static class BattleCharsets
         if(progress<.54f)return progress<.38f?6:progress<.47f?7:8;
         return progress<.68f?9:progress<.8f?10:progress<.94f?11:0;
     }
+    // Visual telegraph reads only the existing encounter status. No gameplay mutation.
+    internal static int HunterIdle(int normal,bool warned,bool exposed) => exposed?6:warned?4:normal;
     internal static Rect2 Cell(int frame)=>new((frame%4)*192,(frame/4)*144,192,144);
     internal static Rect2 Destination(string figure,Vector2 foot,float height)
     {
@@ -50,6 +53,9 @@ internal static class BattleCharsets
     }
     internal static void Verify(Func<string,Texture2D> tex)
     {
+        string[] expressiveMonsters=["prologue-veilleur","prologue-particule","prologue-salamandre","guette-vase","dream-eye"];
+        if(expressiveMonsters.Any(key=>!Heights.ContainsKey(key)))
+            throw new Exception("Le référentiel Pixel expressif doit couvrir tous les monstres actifs.");
         foreach(var (figure,height) in Heights)
         {
             var sheet=tex("hall-pixel/"+figure+".webp");
@@ -64,7 +70,7 @@ internal static class BattleCharsets
                 drawings.Add(ExplorationCharsets.CellHash(bytes,768,(int)cell.Position.X,(int)cell.Position.Y,192,144));
                 if(i==0&&Math.Abs(b.Bottom-b.Top-height)>3)throw new Exception($"Hauteur combat invalide : {figure} ({b.Bottom-b.Top} ≠ {height}).");
             }
-            if(drawings.Count<5)throw new Exception($"Planche combat sans poses distinctes : {figure}.");
+            if(drawings.Count<(expressiveMonsters.Contains(figure)?8:5))throw new Exception($"Planche combat sans poses distinctes : {figure}.");
             var dst=Destination(figure,new(200,340),height);
             if(dst.Position+new Vector2(96,132)!=new Vector2(200,340)||Cell(15).End!=sheet.GetSize())
                 throw new Exception("Ancre ou découpage invalide : "+figure);
@@ -74,6 +80,9 @@ internal static class BattleCharsets
            !new float[]{0,42,145,245,350}.Select(ms=>Frame("mina",0,cue,1,ms)).SequenceEqual(new int[]{12,13,14,15,0})||
            Math.Abs(Progress(.397f,.397f,.736f)-.54f)>.0001f)
             throw new Exception("La cadence des poses historiques a changé.");
+        if(HunterIdle(2,false,false)!=2||HunterIdle(2,true,false)!=4||HunterIdle(2,false,true)!=6)
+            throw new Exception("Le Guette-vase doit montrer son affût et sa gorge vulnérable.");
+        GD.Print("SIDE_BATTLE_MONSTERS_PIXEL_EXPRESSIF_OK : cinq atlas de créatures, poses et ancrages contrôlés.");
         GD.Print($"SIDE_BATTLE_CHARSETS_OK {Heights.Count} planches × 16 cellules, pivot 96/132, contact .54");
     }
 }

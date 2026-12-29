@@ -38,7 +38,7 @@ internal sealed partial class MinaDreamMap : Node2D
     public override void _Ready()
     {
         plate=GD.Load<Texture2D>("res://assets/mina-dream/platform.png");
-        eyeArt=GD.Load<Texture2D>("res://assets/mina-dream/eye.png");lighting=new(plate);
+        eyeArt=GD.Load<Texture2D>("res://assets/hall-pixel/dream-eye.webp");lighting=new(plate);
         layers=Enumerable.Range(0,16).Select(i=>new Node2D{Name=$"DreamLayer{i:00}",ZIndex=i*10}).ToArray();
         foreach(var layer in layers)AddChild(layer);
         layers[0].AddChild(new Sprite2D{Texture=plate,Centered=false,Scale=Extent/plate.GetSize()});
@@ -53,7 +53,10 @@ internal sealed partial class MinaDreamMap : Node2D
         glow.Material=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add};layers[6].AddChild(glow);
         shadow=new Sprite2D{Texture=radial,Scale=new(.32f,.11f),Modulate=new Color(.025f,.012f,.04f,.6f)};layers[7].AddChild(shadow);
         eyeShadow=new Sprite2D{Texture=radial,Position=EyeFoot,Scale=new(.55f,.13f),Modulate=new Color(.035f,.015f,.055f,.48f)};layers[7].AddChild(eyeShadow);
-        eye=new Sprite2D{Texture=eyeArt,Position=EyeFoot-new Vector2(0,124),Scale=Vector2.One*(208f/eyeArt.GetHeight())};layers[8].AddChild(eye);
+        eye=new Sprite2D{Centered=false,TextureFilter=CanvasItem.TextureFilterEnum.Nearest,
+            Texture=new AtlasTexture{Atlas=eyeArt,Region=BattleCharsets.Cell(0),FilterClip=true}};
+        eye.Scale=Vector2.One*(208f/BattleCharsets.Heights["dream-eye"]);
+        eye.Position=EyeOrigin();layers[8].AddChild(eye);
         mina=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("mina")),Region=new(0,0,128,128)}};ExplorationCharsets.Configure(mina);layers[8].AddChild(mina);
         layers[8].YSortEnabled=true;
         lightMotifs=new Node2D();layers[12].AddChild(lightMotifs);lightMotifs.Draw+=()=>{if(!reduced){float k=.06f+.03f*Mathf.Sin(clock*.84f);lightMotifs.DrawTextureRect(radial,new Rect2(EyeFoot-new Vector2(232,108),new(464,216)),false,new Color(.92f,.52f,.95f,k));}};
@@ -77,10 +80,12 @@ internal sealed partial class MinaDreamMap : Node2D
             node.DrawCircle(point,.7f+(i%3)*.65f,new Color(near?1:.73f,.64f,1,alpha));
         }
     }
+    Vector2 EyeOrigin()=>EyeFoot-new Vector2(0,20)-new Vector2(96,132)*eye.Scale;
     void Render(bool walking)
     {
         ExplorationCharsets.Place(mina,Foot,124,row,ExplorationCharsets.Frame(stride,walking),flip);
         mina.Modulate=lighting.Tint(Foot/Extent);
+        ((AtlasTexture)eye.Texture).Region=BattleCharsets.Cell(reduced?0:BattleCharsets.Idle("dream-eye",clock));
         // Sort by ground anchor rather than the hovering eye's center.
         mina.ZIndex=Foot.Y>EyeFoot.Y?2:0;eye.ZIndex=1;shadow.Position=Foot;
         prompt.Visible=!duelFinished&&!battleStarted&&NearEye&&fadeTime>=1;
@@ -125,7 +130,7 @@ internal sealed partial class MinaDreamMap : Node2D
     {
         if(!duelFinished)return;
         // The eye glides while Mina remains motionless. Her footsteps never play.
-        eye.Position=EyeFoot-new Vector2(0,124)+Vector2.Down*(72*Mathf.Clamp(progress,0,1));
+        eye.Position=EyeOrigin()+Vector2.Down*(72*Mathf.Clamp(progress,0,1));
         eye.ZIndex=mina.ZIndex+1;
     }
     internal void ReturnFromDuel()

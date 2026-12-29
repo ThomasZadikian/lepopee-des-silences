@@ -198,6 +198,28 @@ public partial class SideBattle
             }
             return(ExpressiveSheet("wolf",returning),ExpressiveBattlePoses.WolfDestination(foot,bounds.Size.X),BattleCharsets.Cell(pose));
         }
+        if(seat.Figure is "dream-eye" or "guette-vase")
+        {
+            float age=hitAt.TryGetValue(seat.Id,out float at)?(visualClock-at)*1000/actionScale:float.PositiveInfinity;
+            bool still=reduced||phase=="opening"||DreamFrozen(seat.Id);
+            int frame=still?0:BattleCharsets.Frame(seat.Figure,visualClock,action?cue:null,progress,age);
+            var anchor=new Vector2(bounds.GetCenter().X,bounds.End.Y);
+            if(seat.Figure=="dream-eye")
+            {
+                // Preserve the scripted hover, movement, pulse and handoff to the dialogue.
+                anchor.Y-=36;
+                return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,anchor,bounds.Size.Y*DreamEyePulse()),BattleCharsets.Cell(frame));
+            }
+            if(!still&&!action&&age>=350)
+            {
+                var state=roster.FirstOrDefault(u=>u.Combatant.Id==seat.Id)?.Combatant.StatusEffects;
+                frame=BattleCharsets.HunterIdle(frame,state?.Any(e=>e.Key.StartsWith(MarshHunter.Warning,StringComparison.Ordinal))==true,
+                    state?.Any(e=>e.Key==MarshHunter.Open)==true);
+            }
+            // The previous illustrated creature was scaled by width (800x400).
+            // Preserve its on-screen width; the native idle drawing has 171x80 opaque pixels.
+            return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,anchor,bounds.Size.X*80/171),BattleCharsets.Cell(frame));
+        }
         if(BattleCharsets.Heights.ContainsKey(seat.Figure))
         {
             if(action && cue?.Kind=="Move" && !reduced && seat.Figure is "porteur" or "mina" or "thomas" or "mane-canon")
@@ -227,19 +249,6 @@ public partial class SideBattle
                     return(ExpressiveSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,foot,bounds.Size.Y),BattleCharsets.Cell(expressive));
             }
             return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,foot,bounds.Size.Y),BattleCharsets.Cell(frame));
-        }
-        if(seat.Figure=="guette-vase")
-        {
-            var art=Tex(Art(seat.Figure));
-            var size=art.GetSize()*(bounds.Size.X/art.GetWidth());
-            return (art,new Rect2(new Vector2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y),size),null);
-        }
-        if(seat.Figure=="dream-eye")
-        {
-            var art=Tex("mina-dream/eye.png");
-            float pulse=DreamEyePulse();
-            var size=art.GetSize()*(bounds.Size.Y/art.GetHeight())*pulse;
-            return(art,new Rect2(new Vector2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y-36),size),null);
         }
         if(seat.Figure=="tome-ouvert")
         {

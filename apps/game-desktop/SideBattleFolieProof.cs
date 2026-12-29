@@ -26,6 +26,7 @@ public partial class SideBattle
                     throw new Exception($"Le replay de la Folie ne se termine pas : {phase}.");
             }
             Drain();
+            VerifyMonsterLiveAtlases();
             int commands=0;
             while(!Ended&&commands++<140)
             {

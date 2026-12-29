@@ -65,6 +65,7 @@ public partial class NoOoluth
             for(int i=0;i<400&&dreamBattle==null;i++)dreamMap.Tick(.06f,false);
             if(dreamBattle==null)throw new Exception("Interaction avec l’Œil inaccessible.");
             GD.Print($"MINA_DREAM_VIEWPORT {dreamBattle.Position} {dreamBattle.Size} {dreamBattle.GetGlobalTransformWithCanvas()}");
+            dreamBattle.VerifyMonsterLiveAtlases();
             dreamBattle.RevealDreamProof();await Capture("dialogue");
             bool captured=false,closingCaptured=false,bearCaptured=false;
             for(int i=0;i<800&&!dreamBattle.DreamBattleEnded;i++)

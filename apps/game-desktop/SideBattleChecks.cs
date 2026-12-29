@@ -213,6 +213,26 @@ public partial class SideBattle
         viewport.PushInput(new InputEventMouseButton{Position=point,GlobalPosition=point,ButtonIndex=MouseButton.Left,Pressed=false},true);
     }
 
+    // Called by the actual encounter proofs, not by an isolated mock roster.
+    internal void VerifyMonsterLiveAtlases()
+    {
+        string[] expressive=["prologue-veilleur","prologue-particule","prologue-salamandre","guette-vase","dream-eye"];
+        var monsters=seats.Where(s=>!s.Ally&&expressive.Contains(s.Figure)).ToArray();
+        if(monsters.Length==0)throw new Exception("Le combat attendu ne contient aucun monstre Pixel expressif.");
+        foreach(var seat in monsters)
+        {
+            var bounds=frames[seat.Id].Bounds;bounds.Position+=Offset(seat.Id);
+            var (art,destination,source)=FigurePose(seat,bounds);
+            if(source is not Rect2 cell||cell.Size!=new Vector2(192,144)||art!=PixelSheet(seat.Figure))
+                throw new Exception("Le monstre doit utiliser son véritable atlas : "+seat.Figure);
+            float scale=destination.Size.X/192;
+            var anchor=new Vector2(bounds.GetCenter().X,bounds.End.Y-(seat.Figure=="dream-eye"?36:0));
+            if((destination.Position+new Vector2(96,132)*scale).DistanceTo(anchor)>.05f)
+                throw new Exception("Ancre du monstre modifiée : "+seat.Figure);
+        }
+        GD.Print("MONSTER_PIXEL_EXPRESSIF_LIVE_OK "+stage+" : "+string.Join(", ",monsters.Select(s=>s.Figure)));
+    }
+
     private void Verify()
     {
         if(IsClearing)PrologueVisualChecks.VerifyLive(this,"duel");

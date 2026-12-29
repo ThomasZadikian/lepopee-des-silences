@@ -115,7 +115,7 @@ public partial class NoOoluth
             openingFeet[i]=new(Entry(i),NoOoluthTerrain.Ground);OpeningFace(i,new(1,-.2f));
         }
         openingEye=new Sprite2D{Name="OeilDuVisionnaire",Centered=false,Visible=false,
-            Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>("res://assets/hall-pixel/oeil-du-visionnaire.webp"),Region=BattleCharsets.Cell(0),FilterClip=true},
+            Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>("res://assets/hall-pixel/dream-eye.webp"),Region=BattleCharsets.Cell(0),FilterClip=true},
             TextureFilter=CanvasItem.TextureFilterEnum.Nearest,ZIndex=2600};
         openingBear=new Sprite2D{Name="PelucheTelekinesie",Centered=false,Visible=false,
             Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>("res://assets/combat-fx/png/bear.png"),Region=new Rect2(0,240,240,240),FilterClip=true},

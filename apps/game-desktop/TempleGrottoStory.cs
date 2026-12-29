@@ -19,6 +19,7 @@ public partial class TempleGrotto
     readonly int[] actorRows=new int[4];
     readonly bool[] actorFlips=new bool[4];
     Sprite2D little=null!,large=null!,eye=null!;
+    Texture2D largeRestSheet=null!,largeChargeSheet=null!;
     Node2D fx=null!;
     BattleArtSeal seal=new();
     Texture2D satyrPortrait=null!;
@@ -75,7 +76,11 @@ public partial class TempleGrotto
         })];
         little=Creature("SalamandrePetite","res://assets/temple/grotte/salamandre-petite.webp",new Rect2(0,0,128,64));
         large=Creature("SalamandreGeante","res://assets/hall-pixel/prologue-salamandre.webp",BattleCharsets.Cell(0));
-        eye=Creature("OeilDuVisionnaire","res://assets/hall-pixel/oeil-du-visionnaire.webp",BattleCharsets.Cell(0));
+        largeRestSheet=((AtlasTexture)large.Texture).Atlas;
+        // Both sheets are ready before the scene begins. Only the charge uses
+        // the run cycle; mutation and the confrontation retain their idle art.
+        largeChargeSheet=GD.Load<Texture2D>("res://assets/temple/grotte/salamandre-geante-charge.webp");
+        eye=Creature("OeilDuVisionnaire","res://assets/hall-pixel/dream-eye.webp",BattleCharsets.Cell(0));
         fx=new Node2D{Name="EffetsEvenement",ZIndex=1901,
             Material=new CanvasItemMaterial{LightMode=CanvasItemMaterial.LightModeEnum.Unshaded,BlendMode=CanvasItemMaterial.BlendModeEnum.Add}};
         world.AddChild(fx);seal.Load(path=>GD.Load<Texture2D>("res://assets/"+path));fx.Draw+=DrawStoryEffects;
@@ -395,7 +400,11 @@ public partial class TempleGrotto
         if(large.Visible)
         {
             float scale=phase==StoryPhase.Mutation?Mathf.Lerp(.30f,1.08f,Mathf.SmoothStep(.15f,1.5f,phaseTime)):1.08f;
-            int frame=phase==StoryPhase.Charge?4+(int)(lizardSteps/14)%4:(int)(clock*3)%4;
+            bool charging=phase==StoryPhase.Charge;
+            int frame=charging?(int)(lizardSteps/14)%4:(int)(clock*3)%4;
+            var atlas=(AtlasTexture)large.Texture;
+            var sheet=charging?largeChargeSheet:largeRestSheet;
+            if(atlas.Atlas!=sheet)atlas.Atlas=sheet;
             PlaceCreature(large,largeFoot,BattleCharsets.Cell(frame),new(96,132),scale,true);
             large.Modulate=new Color(1,1,1,phase==StoryPhase.Mutation?Mathf.SmoothStep(0,1,phaseTime/.7f):1);
         }
@@ -472,8 +481,37 @@ public partial class TempleGrotto
 
     void AdvancePlantProof()
     {
-        for(int i=0;i<1200&&!battleRequested;i++)Tick(.05f,false);
+        if(largeChargeSheet.GetSize()!=new Vector2(768,144)||largeRestSheet.GetSize()!=new Vector2(768,576)||
+           ((AtlasTexture)little.Texture).Atlas.GetSize()!=new Vector2(512,128))
+            throw new Exception("Dimensions des planches de la salamandre incorrectes.");
+        using var img=largeChargeSheet.GetImage();if(img.IsCompressed())img.Decompress();img.Convert(Image.Format.Rgba8);
+        var bytes=img.GetData();
+        var drawings=new HashSet<string>();
+        for(int i=0;i<4;i++)
+        {
+            var b=ExplorationCharsets.Coverage(bytes,768,i*192,0,192,144);
+            if(b.Opaque<100||b.Top<1||b.Left<1||b.Right>191||Math.Abs(b.Bottom-132)>2)
+                throw new Exception($"Charge de la salamandre tronquée ou ancre incorrecte : {i}/{b}.");
+            drawings.Add(ExplorationCharsets.CellHash(bytes,768,i*192,0,192,144));
+        }
+        var frames=new HashSet<int>();bool mutation=false,ready=false;
+        for(int i=0;i<1200&&!battleRequested;i++)
+        {
+            Tick(.05f,false);
+            if(!large.Visible)continue;
+            var atlas=(AtlasTexture)large.Texture;
+            bool charging=phase==StoryPhase.Charge;
+            mutation|=phase==StoryPhase.Mutation;ready|=phase==StoryPhase.BattleReady;
+            if(atlas.Atlas!=(charging?largeChargeSheet:largeRestSheet)||atlas.Region.Size!=new Vector2(192,144)||
+               atlas.Region.Position.Y!=0||!large.FlipH||large.Position.DistanceTo(largeFoot-new Vector2(96,132)*large.Scale.X)>.01f||
+               (charging&&Math.Abs(large.Scale.X-1.08f)>.001f))
+                throw new Exception("La salamandre doit conserver son appui, son échelle et sa planche propre à chaque phase.");
+            if(charging)frames.Add((int)atlas.Region.Position.X/192);
+        }
         if(!battleRequested)throw new Exception("La cinématique de la salamandre ne se termine pas.");
+        if(drawings.Count!=4||frames.Count!=4||!mutation||!ready)
+            throw new Exception("La cinématique doit jouer les quatre poses de charge et retrouver le repos ensuite.");
+        GD.Print("GROTTO_SALAMANDER_CHARGE_OK : quatre poses de course distinctes, pivot 96/132, échelle et orientation conservées, mutation et repos sur la planche de combat.");
     }
 
     void VerifyConnectedFlow()
