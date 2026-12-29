@@ -49,7 +49,13 @@ public partial class SideBattle
                 {
                     var healer=actor.Combatant.Skills.FirstOrDefault(skill=>skill.EffectType=="Heal"&&skill.UnavailableReason==null&&
                         skill.LegalTargetIds?.Contains(urgent.Combatant.Id)==true&&skill.RegisterChoices is not {Count:>0});
-                    if(healer!=null)order=new(healer.Key,id,urgent.Combatant.Id);
+                    if(healer!=null)
+                    {
+                        // Like the real confirmation panel, explicitly accept the
+                        // previewed vitality cost only for emergency healing.
+                        bool confirm=healer.TargetPreviews?.FirstOrDefault(p=>p.TargetId==urgent.Combatant.Id)?.VitalitySacrifice is >0;
+                        order=new(healer.Key,id,urgent.Combatant.Id,Confirm:confirm);
+                    }
                     else if(view.UsableBattleItems.FirstOrDefault(item=>item.EffectType=="Heal"&&item.UnavailableReason==null&&
                         item.LegalTargetIds?.Contains(urgent.Combatant.Id)==true) is {} healingItem)
                         order=new("item",id,urgent.Combatant.Id,Item:healingItem.ItemId);
