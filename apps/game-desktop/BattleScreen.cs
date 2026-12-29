@@ -108,6 +108,40 @@ internal static class BattleScreen
         if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la rencontre d’annexe.");}
     }
 
+    internal static void OpenEmperorGhost(SceneTree tree,NativePrologueInventory live,NativePrologueSave.Snapshot checkpoint)
+    {
+        if(!live.RelicAvailable||live.RelicDefeated||checkpoint.Scene!="annexe-chambre-cachee"||!NativePrologueSave.Valid(checkpoint))
+            throw new InvalidOperationException("Rencontre du Fantôme indisponible.");
+        if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(checkpoint))
+            throw new InvalidOperationException("Sauvegarde avant le Fantôme impossible.");
+        var inventory=NativePrologueInventory.Restore(checkpoint.Bag);
+        var run=PrologueFollyEncounter.StartWithEnemies(checkpoint.Name??"Porteur",DateTimeOffset.UtcNow,inventory,NativePrologueInventory.RelicBattleReceipt,
+            [Leds.GameEngine.Domain.Combats.Tactical.GhostEnemySkills.CreateGhost()]);
+        var session=SideBattleSession.StartScenario(run,inventory);
+        var battle=Instantiate();
+        battle.Configure(BattleStage.AnnexEncounter,session,"Chambre retirée · Fantôme des vieilles guerres");
+        bool ended=false;
+        battle.Finished+=status=>
+        {
+            if(ended||session.View.Status!=status||status=="Active")throw new InvalidOperationException("Verdict du Fantôme invalide.");
+            ended=true;
+            if(status=="Completed")
+            {
+                inventory.RecordRelicVictory(session);
+                var complete=checkpoint with{Bag=inventory.Export()};
+                if(!NativePrologueSave.Valid(complete))throw new InvalidOperationException("Victoire du Fantôme non sauvegardable.");
+                NativeProfile.Inventory=inventory;NativePrologueTravel.Pass(tree,complete);
+            }
+            else
+            {
+                NativeProfile.Resume=null;NativeProfile.NewPrologue=false;NativeProfile.ResumeCamp=false;
+                NativeProfile.ArrivingFromClearing=false;
+                if(tree.ChangeSceneToFile(NativeProfile.MenuScene)!=Error.Ok)throw new InvalidOperationException("Retour au titre impossible.");
+            }
+        };
+        if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer le Fantôme.");}
+    }
+
     internal static void OpenGrotto(SceneTree tree,NativePrologueInventory inventory,NativePrologueSave.Snapshot? checkpoint)
     {
         GrottoBattleTransaction? transaction=checkpoint is null?null:GrottoBattleTransaction.Begin(inventory,checkpoint);

@@ -145,6 +145,15 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     ResolveDamage(butlerBattle, actor, skill, butlerBattle.Allies.Where(unit => !unit.IsDefeated).ToArray(),
                         logEntries, allyRedirects, allowCounterGuard: false, out _, talentEvents: watcherEvents);
                 break;
+            case "GhostSummon" when combat is TacticalCombat ghostBattle:
+                var soldier=GhostEnemySkills.CreateSoldier();
+                if(ghostBattle.TrySummonGhostSoldier(actor,soldier))
+                {
+                    watcherEvents.Add(TacticalCombatEventDto.Skill(actor.Id.Value,actor.DisplayName,skill.Key,skill.DisplayName,soldier.Id.Value,[],visual:"summon")
+                        with {SpawnedId=soldier.Id.Value,Automatic=true});
+                    logEntries.Add(CreateLog("GhostReinforcement","Le Fantôme invoque un allié tombé au combat.",actor,skill,[soldier]));
+                }
+                break;
             case "ButlerCall" when combat is TacticalCombat summonBattle:
                 ResolveButlerCall(summonBattle, actor, skill, logEntries, watcherEvents);
                 break;
@@ -176,7 +185,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                         .ToDictionary(t => t.Id.Value, t => (t.CurrentVitality,t.Guard))
                     : null;
                 hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
-                    allyRedirects, allowCounterGuard: true, out interception, damageMultiplier:skill.Key==AnnexEnemySkills.Silk?1.30m:1m,
+                    allyRedirects, allowCounterGuard: true, out interception, damageMultiplier:skill.Key==AnnexEnemySkills.Silk?1.30m:GhostEnemySkills.HasTrinket(combat,actor,skill)?1.05m:1m,
                     secondOpeningCandidates: secondOpeningCandidates, talentEvents: watcherEvents);
                 if (drainBefore != null && !actor.IsDefeated)
                 {
@@ -191,6 +200,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     else if(!combat.HealingBlocked)
                     {
                         int heal=skill.Key==AnnexEnemySkills.Gold?(int)Math.Round(lost*.75m,MidpointRounding.AwayFromZero):lost/2;
+                        if(GhostEnemySkills.HasTrinket(combat,actor,skill))heal=(int)Math.Round(heal*.90m,MidpointRounding.AwayFromZero);
                         if(heal>0)ResolveHeal(combat,actor,skill,[actor],logEntries,heal);
                     }
                 }
@@ -856,7 +866,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 MidpointRounding.AwayFromZero))
             : spec.Magnitude;
 
-        if(spec.Key==AnnexEnemySkills.Poison&&spec.MagnitudeIsPercentOfMax)magnitude=spec.Magnitude;
+        if(spec.Key==AnnexEnemySkills.Poison&&spec.MagnitudeIsPercentOfMax||spec.Key==GhostEnemySkills.Curse)magnitude=spec.Magnitude;
 
         // "Loi de la Marée Haute" (law.maree-haute, Pluie violacée): "+1 dégât par tour à
         // tous les DoT" — a flat bonus on flat-magnitude DoTs only; percent-of-max DoTs
@@ -1573,7 +1583,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             * ManeTalents.DirectDamageMultiplier(actor, target)
             * (skill.Key == ManeTalents.Compassion ? ManeTalents.CompassionAttackMultiplier(skill) : 1m)
             * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
-            * elan * (skill.Key==AnnexEnemySkills.Silk?1.30m:1m));
+            * elan * (skill.Key==AnnexEnemySkills.Silk?1.30m:GhostEnemySkills.HasTrinket(combat,actor,skill)?1.05m:1m));
         if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)
             amount = 0;
         if (sharing)

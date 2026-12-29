@@ -375,6 +375,18 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         out IReadOnlyList<string> options)
     {
         options = [];
+        if(actor.SourceDefinitionKey==GhostEnemySkills.Ghost)
+        {
+            foreach(var s in actor.Skills.Where(s=>CanUseSkillUnderLaws(combat,actor,s)&&actor.Mana>=s.ManaCost)
+                .OrderByDescending(s=>s.Key==GhostEnemySkills.Summon))
+            {
+                if(s.Key==GhostEnemySkills.Summon&&!combat.CanSummonGhostSoldier(actor))continue;
+                var target=s.TargetingType=="Self"?actor:combat.Allies.Where(e=>!e.IsDefeated&&!e.StatusEffects.Any(st=>st.Key==GhostEnemySkills.Curse))
+                    .OrderByDescending(e=>e.MaxVitality).FirstOrDefault();
+                if(target!=null&&BuildPlan(combat,actor,s,target) is {} plan){options=[s.DisplayName];return plan;}
+            }
+            return FallbackBasic(combat,actor,prey,ref options);
+        }
         if (AnnexEnemySkills.IsSpecies(actor.SourceDefinitionKey))
         {
             var candidates=actor.Skills.Where(s=>CanUseSkillUnderLaws(combat,actor,s)&&actor.Mana>=s.ManaCost)

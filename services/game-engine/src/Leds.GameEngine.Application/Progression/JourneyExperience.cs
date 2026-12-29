@@ -48,6 +48,8 @@ public sealed class ExperienceRules
     static int Round(decimal amount)=>checked((int)Math.Round(amount,MidpointRounding.AwayFromZero));
     public int Enemy(string key,int level,string grade)
     {
+        if(key=="intro.fantome-guerres")return 75;
+        if(key=="intro.allie-tombe")return 0;
         if(level<1||!species.TryGetValue(key,out var value)||!rarity.TryGetValue(grade,out var factor))
             throw new ArgumentException($"Profil d’expérience inconnu · {key} {level} {grade}");
         return Round(value*(1+LevelStep*(level-1))*factor);

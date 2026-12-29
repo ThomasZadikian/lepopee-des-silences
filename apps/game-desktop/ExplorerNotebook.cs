@@ -766,7 +766,8 @@ internal sealed partial class ExplorerNotebook : Control
             var row=new HBoxContainer {CustomMinimumSize=new(540,74)};row.AddThemeConstantOverride("separation",14);list.AddChild(row);
             row.AddChild(EquipmentIcon(def,58));var words=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};row.AddChild(words);
             Write(words,$"{def.Name} ×{gearGroup.Count()}",Vector2.Zero,new(453,0),24,Light);
-            Write(words,$"Commune · {def.Bonuses.Label} · {gearGroup.Count(g=>g.EquippedBy!=null)} équipée(s)",Vector2.Zero,new(453,0),19,Light);
+            Write(words,$"{(def.Rarity=="Uncommon"?"Non commun":"Commune")} · {def.EffectLabel} · {gearGroup.Count(g=>g.EquippedBy!=null)} équipée(s)",Vector2.Zero,new(453,0),19,Light);
+            if(def.Description is {} description)Write(words,description,Vector2.Zero,new(453,0),18,Gold);
         }
         if(bag.Count(ClearingEncounter.HerbKey)>0)
         {

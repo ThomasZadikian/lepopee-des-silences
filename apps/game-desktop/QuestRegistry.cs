@@ -125,8 +125,9 @@ internal static class QuestRegistry
                 Reward:"3 % de la barre d’XP de chaque allié et des feuilles de ciguë.",Place:"Bibliothèque du temple"));
         if(bag.LibraryBooksRead==3)
             list.Add(new(NativePrologueInventory.LibraryRelicQuest,"Trouver la breloque",QuestKind.Tertiary,
-                irreversible?QuestState.Missed:QuestState.InProgress,
-                "Les livres évoquent un trésor de l’empereur conservé au sous-sol.","Trouvez la mystérieuse breloque.",[]));
+                bag.RelicClaimed?QuestState.Complete:irreversible?QuestState.Missed:QuestState.InProgress,
+                "Les livres évoquent un trésor de l’empereur conservé au sous-sol.",bag.RelicClaimed?"La breloque de l’empereur a été retrouvée.":bag.RelicDefeated?"Ramassez la breloque.":"Trouvez la mystérieuse breloque.",bag.RelicDefeated?["Vaincre le Fantôme des vieilles guerres"]:[],
+                Reward:"Breloque de l’empereur et 4 % de la barre d’XP de chaque allié.",Place:"Chambre retirée"));
         if(bag.PriestessInscriptionRead)
             list.Add(new("temple-priestess","La prière de la prêtresse",QuestKind.Tertiary,
                 bag.PriestessReceived?QuestState.Complete:irreversible?QuestState.Missed:QuestState.InProgress,

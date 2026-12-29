@@ -56,7 +56,7 @@ internal sealed partial class ExplorerNotebook
                 row.AddChild(EquipmentIcon(def,52,old));
                 var button=Styled($"{SlotName(s)}\n{(old?"Vieille bague":def?.Name??"Libre")}",Vector2.Zero,new(205,61),16);
                 button.Name="EquipmentSlot-"+s;button.Alignment=HorizontalAlignment.Left;button.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
-                button.TooltipText=old?$"Vieille bague · {FernFinds.OldRingEffect}":def is null?"Emplacement libre.":$"{def.Name} · {def.Bonuses.Label}";
+                button.TooltipText=old?$"Vieille bague · {FernFinds.OldRingEffect}":def is null?"Emplacement libre.":$"{def.Name} · {def.EffectLabel}";
                 button.Pressed+=()=>{equipmentSlot=s;Render();details.FindChildren("*","Button",true,false).OfType<Button>().FirstOrDefault()?.GrabFocus();};row.AddChild(button);
             }
             return;
@@ -67,7 +67,7 @@ internal sealed partial class ExplorerNotebook
         Write(details,SlotName(slot),Vector2.Zero,new(560,32),25,Gold);
         var equipped=bag.EquippedForest(hero.Key,slot);var equippedDef=NoOoluthEquipment.Find(equipped?.DefinitionKey);
         bool hasOld=slot==ForestSlot.Ring&&bag.FernRingOwner==hero.Key;
-        Write(details,$"Équipé : {(hasOld?"Vieille bague":equippedDef?.Name??"Aucun")}  ·  {(hasOld?FernFinds.OldRingEffect:equippedDef?.Bonuses.Label??"")}",Vector2.Zero,new(560,36),18,Light);
+        Write(details,$"Équipé : {(hasOld?"Vieille bague":equippedDef?.Name??"Aucun")}  ·  {(hasOld?FernFinds.OldRingEffect:equippedDef?.EffectLabel??"")}",Vector2.Zero,new(560,36),18,Light);
         var scroller=new ScrollContainer{CustomMinimumSize=new(580,285),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode=ScrollContainer.ScrollMode.Auto,FollowFocus=true};details.AddChild(scroller);
         var list=new VBoxContainer{CustomMinimumSize=new(540,0)};list.AddThemeConstantOverride("separation",7);scroller.AddChild(list);
@@ -78,7 +78,7 @@ internal sealed partial class ExplorerNotebook
             var row=new HBoxContainer{CustomMinimumSize=new(540,70)};row.AddThemeConstantOverride("separation",8);list.AddChild(row);
             row.AddChild(EquipmentIcon(def,58));var words=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};row.AddChild(words);
             Write(words,def.Name,Vector2.Zero,new(325,28),21,Light);
-            Write(words,def.Bonuses.Label,Vector2.Zero,new(325,23),18,EquipmentRarity(def.Rarity));
+            Write(words,def.EffectLabel,Vector2.Zero,new(325,23),18,EquipmentRarity(def.Rarity));
             var other=current.FirstOrDefault(e=>e.Key==g.EquippedBy)?.Name??g.EquippedBy;
             if(g.EquippedBy!=null)Write(words,$"Équipé : {other}",Vector2.Zero,new(325,20),15,Gold);
             bool mine=g.EquippedBy==hero.Key;

@@ -50,6 +50,7 @@ Describe 'Native launcher and verification scripts' {
         $markers = @{
             '--experience-smoke' = @('JOURNEY_XP_OK','CONTRIBUTION_XP_OK','NOTEBOOK_XP_OK','TEMPLE_EXPLORATION_QUEST_OK','TEMPLE_LIBRARY_QUEST_OK','CAMP_TEMPLE_QUEST_REWARDS_OK')
             '--library-quest-smoke' = @('TEMPLE_LIBRARY_NATIVE_OK')
+            '--ghost-quest-smoke' = @('EMPEROR_GHOST_RULES_OK','JOURNEY_WIN temple.emperor-ghost','EMPEROR_GHOST_QUEST_OK')
             '--title-smoke' = @('PREFERENCES_OK','TITLE_SMOKE_OK','NOOOLUTH_SAVE_OK','AMBIENT_FAUNA_PREWARM_OK','NATIVE_SAVE_ARCHIVE_OK','NATIVE_MANUAL_SAVE_UI_OK','TITLE_SAVE_ARCHIVE_UI_OK','EXPLORATION_SOUND_BANK_OK','EXPLORATION_SOUND_RUNTIME_OK','BATTLE_DEFEAT_MUSIC_OK','CAMPAIGN_MUSIC_OK','PROLOGUE_SAVE_OK','FERN_SAVE_COMPAT_OK','CORRIDOR_SAVE_OK','PROLOGUE_NO_VIDEO_ASSETS_OK','PROLOGUE_LIVE_OK title')
             '--camp-smoke' = @('CAMP_RESIDENT_DIALOGUE_OK : iria','CAMP_RESIDENT_DIALOGUE_OK : silas','CAMP_RESIDENT_DIALOGUE_OK : nora','EXPLORATION_HUD_OK','EXPLORATION_CHARSETS_OK','CAMP_RESIDENT_CHARSETS_OK','CAMP_PICKUPS_OK','PROLOGUE_INVENTORY_UI_OK','CAMP_CONVERSATION_STAGE_OK hizumi','CAMP_CONVERSATION_STAGE_OK siblings','CAMP_PARTY_RECRUITED_OK','CAMP_BASILE_REPORT_OK','CAMP_SMOKE_OK','CAMP_NPC_PROXIMITY_OK','RUN_CHECKPOINT_OK','CAMP_PERSON_SEPARATION_OK')
             '--prologue-smoke' = @('EXPLORATION_HUD_OK','EXPLORATION_CHARSETS_OK','CAMP_RESIDENT_CHARSETS_OK','CAMP_PICKUPS_OK','PROLOGUE_INVENTORY_UI_OK','CAMP_CONVERSATION_STAGE_OK hizumi','CAMP_CONVERSATION_STAGE_OK siblings','CAMP_PARTY_RECRUITED_OK','CAMP_BASILE_REPORT_OK','CAMP_SMOKE_OK','CAMP_AUTOMATIC_PASSAGE_OK','CAMP_NPC_PROXIMITY_OK','EXPLORATION_ARTS_CATEGORY_OK','TEMPLE_LAYERS_OK','NATIVE_DIALOGUE_LAYOUT_OK','PRIESTESS_EVENT_OK','DISCOVERIES_JOURNAL_OK','DISCOVERIES_TUTORIAL_OK','TEMPLE_CONTEXTUAL_PASSAGE_OK','TEMPLE_HEARTH_OK','COMPANION_NOTES_OK','TEMPLE_ARRIVAL_CAMERA_OK','TEMPLE_HIDDEN_FINDS_OK','TEMPLE_SMOKE_OK','TEMPLE_GALLERY_ARCH_OK','TEMPLE_GALLERY_ARCH_DEPTH_OK','TEMPLE_GALLERY_PAINTING_OK','TEMPLE_GALLERY_OK','TEMPLE_GALLERY_ENTRY_OK','PROLOGUE_LIVE_OK gallery')
@@ -240,10 +241,10 @@ Describe 'Native launcher and verification scripts' {
         It 'runs all native smoke scenarios, in order, and does not export by default' {
             & $verifyNative -Godot $godotFixture
             $commands = $global:IwNativeLauncherTest.Commands
-            $commands.Count | Should -Be 43
+            $commands.Count | Should -Be 44
             ($commands[0] -join '|') | Should -Be "--headless|--editor|--import|--path|$project"
             ($commands[1] -join '|') | Should -Be 'dotnet|build|InfiniteWay.csproj|-m:1'
-            ($commands[2..42].ForEach({ $_[-1] }) -join '|') | Should -Be '--experience-smoke|--library-quest-smoke|--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--world-clock-smoke|--annex-flow-smoke|--annex-bestiary-smoke|--passage-visual-smoke|--palace-smoke|--clearing-intro-smoke|--developer|--training-smoke|--lentilles-smoke|--folie-smoke|--folie-flow-smoke|--folie-encounter-flow-smoke|--grotte-smoke|--grotte-story-smoke|--grotte-aftermath-smoke|--grotte-flow-smoke|--faille-smoke|--faille-story-smoke|--faille-flow-smoke|--noooluth-smoke|--noooluth-regional-smoke|--noooluth-basin-smoke|--noooluth-ecology-smoke|--noooluth-traversals-smoke|--noooluth-rest-smoke|--noooluth-story-gates-smoke|--noooluth-hotel-smoke|--noooluth-city-arrival-smoke|--noooluth-town-smoke|--noooluth-market-archive-smoke|--noooluth-lab-smoke|--mina-dream-smoke|--noooluth-resume-smoke|--noooluth-cartography-smoke|--native-campaign-smoke'
+            ($commands[2..43].ForEach({ $_[-1] }) -join '|') | Should -Be '--experience-smoke|--library-quest-smoke|--ghost-quest-smoke|--title-smoke|--camp-smoke|--prologue-smoke|--desktop-flow-smoke|--world-clock-smoke|--annex-flow-smoke|--annex-bestiary-smoke|--passage-visual-smoke|--palace-smoke|--clearing-intro-smoke|--developer|--training-smoke|--lentilles-smoke|--folie-smoke|--folie-flow-smoke|--folie-encounter-flow-smoke|--grotte-smoke|--grotte-story-smoke|--grotte-aftermath-smoke|--grotte-flow-smoke|--faille-smoke|--faille-story-smoke|--faille-flow-smoke|--noooluth-smoke|--noooluth-regional-smoke|--noooluth-basin-smoke|--noooluth-ecology-smoke|--noooluth-traversals-smoke|--noooluth-rest-smoke|--noooluth-story-gates-smoke|--noooluth-hotel-smoke|--noooluth-city-arrival-smoke|--noooluth-town-smoke|--noooluth-market-archive-smoke|--noooluth-lab-smoke|--mina-dream-smoke|--noooluth-resume-smoke|--noooluth-cartography-smoke|--native-campaign-smoke'
             (Get-Location).Path | Should -Be $previousLocation
         }
 
@@ -270,6 +271,7 @@ Describe 'Native launcher and verification scripts' {
             @{ marker = 'TEMPLE_LIBRARY_QUEST_OK'; mode = 'experience-smoke' }
             @{ marker = 'CAMP_TEMPLE_QUEST_REWARDS_OK'; mode = 'experience-smoke' }
             @{ marker = 'TEMPLE_LIBRARY_NATIVE_OK'; mode = 'library-quest-smoke' }
+            @{ marker = 'EMPEROR_GHOST_QUEST_OK'; mode = 'ghost-quest-smoke' }
             @{ marker = 'MINA_BEAR_PAINT_OK'; mode = 'training-smoke' }
             @{ marker = 'NOOOLUTH_HORIZON_OK'; mode = 'faille-flow-smoke' }
             @{ marker = 'NOOOLUTH_BELVEDERE_OK crags-2'; mode = 'noooluth-smoke' }

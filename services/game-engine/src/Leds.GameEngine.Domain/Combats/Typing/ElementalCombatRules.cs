@@ -30,6 +30,8 @@ public static class ElementalCombatRules
         [AnnexEnemySkills.Porcelain] = new(EmotionalType.Earth, [EmotionalType.Lightning], [EmotionalType.Earth]),
         [AnnexEnemySkills.Mue] = new(EmotionalType.Neutral, [EmotionalType.Fire], [EmotionalType.Wind]),
         [AnnexEnemySkills.Lithophage] = new(EmotionalType.Earth, [EmotionalType.Water,EmotionalType.Ice], [EmotionalType.Earth]),
+        [GhostEnemySkills.Ghost] = new(EmotionalType.Darkness, [EmotionalType.Light], [EmotionalType.Darkness]),
+        [GhostEnemySkills.Soldier] = new(EmotionalType.Darkness, [EmotionalType.Light], [EmotionalType.Darkness]),
         [PrologueEnemySkills.WatcherKey] = new(EmotionalType.Darkness, [EmotionalType.Light], [EmotionalType.Darkness]),
         [PrologueEnemySkills.ParticleKey] = new(EmotionalType.Light, [EmotionalType.Lightning], [EmotionalType.Light]),
         [PrologueEnemySkills.SalamanderKey] = new(EmotionalType.Fire, [EmotionalType.Water,EmotionalType.Ice], [EmotionalType.Fire]),

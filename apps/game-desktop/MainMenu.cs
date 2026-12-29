@@ -57,6 +57,7 @@ public partial class MainMenu : Control
             catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
             return;
         }
+        if(args.Contains("--ghost-preview-smoke")){CallDeferred(nameof(OpenGhostPreview));return;}
         if(args.Contains("--passage-visual-smoke")){CallDeferred(nameof(StartPassageVisualProof));return;}
         if(args.Contains("--faille-flow-smoke")&&!GetTree().Root.HasMeta("fern_flow_started"))
         {

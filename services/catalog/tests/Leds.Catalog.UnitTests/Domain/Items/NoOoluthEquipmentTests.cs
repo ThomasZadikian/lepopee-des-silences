@@ -27,12 +27,26 @@ public sealed class NoOoluthEquipmentTests
     }
 
     [Fact]
+    public void EmperorTrinket_IsAnUncommonPorteurOnlyQuestReward()
+    {
+        var item=NoOoluthEquipment.Find(NoOoluthEquipment.EmperorTrinket)!;
+        item.Rarity.Should().Be("Uncommon");
+        item.Slot.Should().Be(ForestSlot.Relic);
+        item.Fits("porteur").Should().BeTrue();
+        item.Fits("mina").Should().BeFalse();
+        item.Description.Should().NotBeNullOrEmpty();
+        item.EffectLabel.Should().Contain("Perce-nuit");
+        Enum.GetValues<ForestShop>().SelectMany(NoOoluthEquipment.Stock).Should().NotContain(item);
+    }
+
+    [Fact]
     public void Find_ResolvesEveryAuthoredItemByItsExactKey()
     {
         var all = NoOoluthEquipment.All;
 
         all.Should().NotBeEmpty().And.OnlyHaveUniqueItems(item => item.Key);
-        all.Should().OnlyContain(item => item.Rarity == "Common");
+        all.Where(item=>item.Key!=NoOoluthEquipment.EmperorTrinket).Should().OnlyContain(item => item.Rarity == "Common");
+        NoOoluthEquipment.Find(NoOoluthEquipment.EmperorTrinket)!.Rarity.Should().Be("Uncommon");
         foreach (var item in all)
             NoOoluthEquipment.Find(item.Key).Should().BeSameAs(item);
 

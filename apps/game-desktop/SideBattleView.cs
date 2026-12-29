@@ -251,6 +251,12 @@ public partial class SideBattle
             int frame=reduced||phase=="opening"||DreamFrozen(seat.Id)?0:BattleCharsets.Frame(seat.Figure,visualClock+index*.43f,action?cue:null,progress,age);
             var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
             if(ActionPresentation(seat.Id) is {} strike)frame=strike.Pose;
+            if(seat.Figure=="fantome-guerres"&&!reduced&&action)
+            {
+                if(cue?.SkillKey==GhostEnemySkills.Torment)frame=progress<.32f?8:progress<.82f?9:0;
+                else if(cue?.SkillKey==GhostEnemySkills.Summon)frame=progress<.32f?10:progress<.82f?11:0;
+                else frame=progress<.24f?4:progress<.45f?5:progress<.68f?6:progress<.9f?7:0;
+            }
             if(seat.Figure=="lithophage"&&!reduced&&action&&cue?.SkillKey==AnnexEnemySkills.Tunnel)frame=progress<.45f?4:14;
             if(seat.Figure=="lithophage"&&!reduced&&action&&cue?.SkillKey==AnnexEnemySkills.Emerge)frame=progress<.32f?14:progress<.68f?12:11;
             if(ExpressiveBattlePoses.Hero(seat.Figure)&&!(action&&approach.HasValue))

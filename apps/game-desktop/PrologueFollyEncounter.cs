@@ -46,7 +46,7 @@ internal static class PrologueFollyEncounter
         =>StartWithEnemies(name,now,inventory,AnnexEncounterLedger.Receipt(encounter),
             encounter.Enemies.Select(e=>AnnexEnemySkills.Create(e.Species,e.Branch,e.Rarity)).ToArray());
 
-    static Run StartWithEnemies(string name,DateTimeOffset now,NativePrologueInventory inventory,string seed,Combatant[] enemies)
+    internal static Run StartWithEnemies(string name,DateTimeOffset now,NativePrologueInventory inventory,string seed,Combatant[] enemies)
     {
         var p=inventory.EffectiveStatsFor("porteur");
         var heroes=new List<(string Key,string Name,string Register,RunCharacterStatSnapshot Stats)>
@@ -79,6 +79,8 @@ internal static class PrologueFollyEncounter
                 v.MaxVitality,inventory.VitalityFor(heroes[i].Key),v.StartingGuard,v.StartingGuard,inventory.ManaFor(heroes[i].Key),v.Charge,
                 attackPower:v.AttackPower,defense:v.Defense,speed:v.Speed,focus:v.Focus,maxMana:v.Mana,magicAttack:v.MagicAttack,
                 magicDefense:v.MagicDefense,movement:v.Movement,characterInstanceId:s.CharacterId,sourceDefinitionKey:s.DefinitionKey);
+            if(heroes[i].Key=="porteur"&&inventory.EquippedForest("porteur",Leds.Catalog.Domain.Items.ForestSlot.Relic)?.DefinitionKey==Leds.Catalog.Domain.Items.NoOoluthEquipment.EmperorTrinket)
+                ally.ApplyEquipmentBehavior(GhostEnemySkills.TrinketBehavior,Leds.Catalog.Domain.Items.NoOoluthEquipment.EmperorTrinket);
             int evasion=inventory.GearBonuses(heroes[i].Key).Evasion;
             if(evasion>0)ally.ApplyStatusEffect(CombatStatusEffect.Create(Combatant.EquipmentEvasionKey,"Esquive de l’équipement",StatusEffectKind.StatModifier,0,1,evasion,stat:CombatStat.Evasion,isPermanent:true));
             return ally;

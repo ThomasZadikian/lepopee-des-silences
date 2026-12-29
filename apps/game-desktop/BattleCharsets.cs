@@ -8,7 +8,7 @@ internal static class BattleCharsets
 {
     internal static readonly IReadOnlyDictionary<string,int> Heights = new Dictionary<string,int>
     {
-        ["porcelaire"]=69,["mue"]=78,["lithophage"]=88,
+        ["fantome-guerres"]=112,["allie-tombe"]=101,["porcelaire"]=69,["mue"]=78,["lithophage"]=88,
         ["prologue-veilleur"]=104,["prologue-particule"]=96,["prologue-salamandre"]=96,
         ["guette-vase"]=80,["dream-eye"]=102,
         ["copiste-aveugle"]=104,["page-inachevee"]=104,["echo-politesse"]=104,
@@ -72,7 +72,7 @@ internal static class BattleCharsets
     }
     internal static void Verify(Func<string,Texture2D> tex)
     {
-        string[] expressiveMonsters=["porcelaire","mue","lithophage","prologue-veilleur","prologue-particule","prologue-salamandre","guette-vase","dream-eye"];
+        string[] expressiveMonsters=["fantome-guerres","allie-tombe","porcelaire","mue","lithophage","prologue-veilleur","prologue-particule","prologue-salamandre","guette-vase","dream-eye"];
         if(expressiveMonsters.Any(key=>!Heights.ContainsKey(key)))
             throw new Exception("Le référentiel Pixel expressif doit couvrir tous les monstres actifs.");
         foreach(var (figure,height) in Heights)
