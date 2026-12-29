@@ -18,7 +18,7 @@ public partial class SideBattle
     private static string PreviewText(TacticalTargetPreviewDto preview)
     {
         if(preview.RedirectedToName is {} redirect)return "Vers "+redirect;
-        if(preview.Effectiveness=="Immune")return "Immunisé";
+        if(preview.Effectiveness=="Immune")return "Intouchable";
         var guard=preview.GuardAbsorbed>0?$" · {preview.GuardAbsorbed} absorbés":"";
         var sign=preview.Amount==0?"":preview.Kind=="Heal"?"+":"−";
         return $"{sign}{preview.Amount} PV{guard}";

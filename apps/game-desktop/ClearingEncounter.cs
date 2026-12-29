@@ -45,10 +45,7 @@ internal static class ClearingEncounter
             RunCharacterStatSnapshot.Create(stats.MaxVitality, stats.AttackPower, stats.Defense,
                 stats.StartingGuard, stats.Speed, stats.Initiative, stats.Focus, stats.Mana, stats.Charge,
                 stats.MagicAttack, stats.MagicDefense, stats.Movement), [], emotionalRegisterCode: "Neutral");
-        var neutral = EmotionalAffinityMatrixSnapshot.Create("preview-clearing-neutral",
-            from attack in Enum.GetValues<EmotionalType>()
-            from defense in Enum.GetValues<EmotionalType>()
-            select new EmotionalAffinityRuleSnapshot(attack, defense, DamageEffectiveness.Neutral, 1));
+        var neutral=ElementalCombatRules.Matrix;
         // Internal encounter identifier for a disposable run, never an exploration route.
         var encounter = MapNode.Create(NodeEventType.Combat, 20, "training.no-loot", 0, 0, []);
         var room = Room.Create(0, RoomType.Threshold, "Neutral", null, [encounter]);

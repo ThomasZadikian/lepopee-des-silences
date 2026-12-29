@@ -13,19 +13,15 @@ public sealed class EmotionalAffinityMatrixTests
         var matrix = EmotionalAffinityMatrix.Canonical;
 
         matrix.Version.Should().Be(EmotionalAffinityMatrix.CanonicalVersion);
-        matrix.Rules.Should().HaveCount(64);
-        matrix.Resolve(EmotionalRegister.Memoire, EmotionalRegister.Effroi).Should().Be(AffinityOutcome.Weak);
-        matrix.Resolve(EmotionalRegister.Rupture, EmotionalRegister.Effroi).Should().Be(AffinityOutcome.Resistant);
-        matrix.Resolve(EmotionalRegister.Silence, EmotionalRegister.Effroi).Should().Be(AffinityOutcome.Immune);
-        matrix.Resolve(EmotionalRegister.Neutral, EmotionalRegister.Effroi).Should().Be(AffinityOutcome.Neutral);
-        matrix.Resolve(EmotionalRegister.Memoire, EmotionalRegister.Neutral).Should().Be(AffinityOutcome.Neutral);
-        matrix.Rules.Single(rule =>
-            rule.AttackingRegister == EmotionalRegister.Memoire
-            && rule.DefendingRegister == EmotionalRegister.Effroi).Multiplier.Should().Be(1.5);
+        matrix.Rules.Should().HaveCount(81);
+        matrix.Rules.Should().OnlyContain(rule=>rule.Outcome==AffinityOutcome.Neutral && rule.Multiplier==1);
+        matrix.Resolve(EmotionalRegister.Fire, EmotionalRegister.Water).Should().Be(AffinityOutcome.Neutral);
+        EmotionalRegisterCatalog.Active.Select(r=>r.Value).Should().NotContain(EmotionalRegister.Silence);
+
     }
 
     [Fact]
-    public void Canonical_matrix_should_resolve_all_64_pairs_from_its_published_rules()
+    public void Canonical_matrix_should_resolve_all_81_pairs_from_its_published_rules()
     {
         var matrix = EmotionalAffinityMatrix.Canonical;
 
@@ -73,6 +69,15 @@ public sealed class EmotionalAffinityMatrixTests
 
         act.Should().Throw<DomainException>()
             .WithMessage("*duplicate pairs*");
+    }
+
+    [Fact]
+    public void Create_rejects_elemental_immunity()
+    {
+        var rules=CompleteNeutralRules().Select(r=>r.AttackingRegister==EmotionalRegister.Fire && r.DefendingRegister==EmotionalRegister.Earth
+            ? r with {Outcome=AffinityOutcome.Immune, Multiplier=0} : r);
+        var act=()=>EmotionalAffinityMatrix.Create("invalid",rules);
+        act.Should().Throw<DomainException>();
     }
 
     private static IReadOnlyCollection<EmotionalAffinityRule> CompleteNeutralRules() =>

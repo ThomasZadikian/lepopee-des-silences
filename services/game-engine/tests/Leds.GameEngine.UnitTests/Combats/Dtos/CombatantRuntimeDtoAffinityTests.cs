@@ -29,7 +29,7 @@ public sealed class CombatantRuntimeDtoAffinityTests
 
         dto.NaturalEmotionalRegister.Should().Be("memoire");
         dto.EffectiveAttackRegister.Should().Be("memoire");
-        dto.IncomingAffinities.Should().HaveCount(Enum.GetValues<EmotionalType>().Length);
+        dto.IncomingAffinities.Should().HaveCount(ElementalCombatRules.LegacyTypes.ToArray().Length);
 
         var denial = dto.IncomingAffinities.Single(affinity => affinity.IncomingRegister == "deni");
         denial.Outcome.Should().Be(DamageEffectiveness.Weak.ToString());

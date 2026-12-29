@@ -44,7 +44,7 @@ public sealed class CombatFactoryDeepBranchCoverageTests
         Invoke("ResolveAttackTypeOverride", (object)new[] { neutral }).Should().BeNull();
         var invalid = Modifier(RunModifierType.AttackTypeOverride, 999);
         Invoke("ResolveAttackTypeOverride", (object)new[] { invalid }).Should().BeNull();
-        var validType = Enum.GetValues<EmotionalType>().First(value => value != EmotionalType.Neutral);
+        var validType = ElementalCombatRules.LegacyTypes.ToArray().First(value => value != EmotionalType.Neutral);
         var valid = Modifier(RunModifierType.AttackTypeOverride, (double)validType);
         Invoke("ResolveAttackTypeOverride", (object)new[] { valid }).Should().Be(validType);
         valid.Consume(DateTime.UtcNow);

@@ -74,7 +74,7 @@ try {
     Assert-GameSmoke 'mina-dream-smoke' @('MINA_DREAM_COMBAT_OK','MONSTER_PIXEL_EXPRESSIF_LIVE_OK MinaDream','MINA_DREAM_FLOW_OK') @('--noooluth-preview','--mina-dream-smoke')
     Assert-GameSmoke 'noooluth-resume-smoke' @('NOOOLUTH_LEGACY_ARCHIVE_OK','NOOOLUTH_TITLE_RESUME_OK','NOOOLUTH_CANONICAL_CAMPAIGN_OK','NOOOLUTH_HORIZON_OK','NOOOLUTH_OPENING_OK','NOOOLUTH_OPENING_RELOAD_OK','NOOOLUTH_LEGACY_DEEP_RESUME_OK')
     Assert-GameSmoke 'noooluth-cartography-smoke' @('NOOOLUTH_CARTOGRAPHY_OK')
-    Assert-GameSmoke 'native-campaign-smoke' @('NATIVE_CAMPAIGN_SMOKE_OK','NATIVE_CAMPAIGN_UI_OK')
+    Assert-GameSmoke 'native-campaign-smoke' @('ELEMENTAL_SAVE_MIGRATION_OK','NATIVE_CAMPAIGN_SMOKE_OK','NATIVE_CAMPAIGN_UI_OK')
 
     if ($ExportWindows) {
         $build = $OutputDirectory

@@ -15,7 +15,7 @@ internal static class CombatCriticalRulesProof
     static TacticalCombat Fight(Combatant actor,Combatant target,bool firstCrit=false,CombatId? id=null)
     {
         var matrix=EmotionalAffinityMatrixSnapshot.Create("test-neutral-immune",
-            from attack in Enum.GetValues<EmotionalType>() from defense in Enum.GetValues<EmotionalType>()
+            from attack in ElementalCombatRules.LegacyTypes.ToArray() from defense in ElementalCombatRules.LegacyTypes.ToArray()
             select new EmotionalAffinityRuleSnapshot(attack,defense,
                 attack==EmotionalType.Neutral&&defense==EmotionalType.Effroi?DamageEffectiveness.Immune:DamageEffectiveness.Neutral,
                 attack==EmotionalType.Neutral&&defense==EmotionalType.Effroi?0:1));

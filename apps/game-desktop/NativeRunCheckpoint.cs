@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Infrastructure.Persistence.Entities;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
 
@@ -35,6 +36,14 @@ internal static class NativeRunCheckpoint
             throw new InvalidDataException("Version de sauvegarde non prise en charge.");
         if(envelope.Run.ActiveCombatId.HasValue && envelope.Run.ActiveCombat?.Id!=envelope.Run.ActiveCombatId)
             throw new InvalidDataException("Combat de la traversée incomplet.");
+        // Old playable campaign checkpoints used a neutral preview matrix. Upgrade
+        // their rules without rewriting any combatant, inventory, XP or action IDs.
+        if(envelope.Run.EmotionalAffinityMatrixVersion is "preview-clearing-neutral" or "preview-prologue-neutral"
+            or "preview-reference-neutral" or "developer-combat-training-neutral-v1")
+        {
+            envelope.Run.EmotionalAffinityMatrixVersion=ElementalCombatRules.Version;
+            envelope.Run.EmotionalAffinityMatrixJson=JsonSerializer.Serialize(ElementalCombatRules.Matrix.Rules);
+        }
         return RunPersistenceMapper.ToDomain(envelope.Run);
     }
 

@@ -65,9 +65,14 @@ internal partial class BattleDossierPanel:Control
     }
     private static string Number(decimal value)=>value.ToString("0.##",System.Globalization.CultureInfo.GetCultureInfo("fr-FR"));
     internal static string Register(string r)=>r.ToLowerInvariant() switch
-    {"neutral"=>"Neutre","effroi"=>"Effroi","deni"=>"Déni","melancolie"=>"Mélancolie","rupture"=>"Rupture","memoire"=>"Mémoire","folie"=>"Folie",_=>r};
-    private static Color RegisterColor(string r)=>new(r.ToLowerInvariant() switch
-    {"effroi"=>"ff9c9b","deni"=>"f6cf79","melancolie"=>"8ed0ff","rupture"=>"ffad85","memoire"=>"f7d999","folie"=>"ff9cdf",_=>"d4d2e8"});
+    {"neutral"=>"Neutre","fire"=>"Feu","water"=>"Eau","ice"=>"Glace","lightning"=>"Foudre","earth"=>"Terre",
+        "wind"=>"Vent","light"=>"Lumière","darkness"=>"Ténèbres",_=>"Neutre"};
+    internal static string ElementLabel(string r)=>(r.ToLowerInvariant() switch
+    {"fire"=>"▲","water"=>"◉","ice"=>"❄","lightning"=>"ϟ","earth"=>"◆","wind"=>"≈","light"=>"✦","darkness"=>"●",_=>"·"})+" "+Register(r);
+    internal static Color RegisterColor(string r)=>new(r.ToLowerInvariant() switch
+    {"fire"=>"ffad85","water"=>"77bdff","ice"=>"b0edff","lightning"=>"f6cf79","earth"=>"d2aa78",
+        "wind"=>"a4e7b5","light"=>"fff0b8","darkness"=>"c8a9f3",_=>"d4d2e8"});
+
 
     internal void Build(Unit u,Texture2D face,Font serif,Color rarity,bool known,bool obscured,
         IReadOnlyDictionary<string,string>? descriptions,Action close,Action talents)
@@ -138,9 +143,9 @@ internal partial class BattleDossierPanel:Control
         Section("Profil");
         if(!obscured)
         {
-            Line(contents,"register","Registre naturel : "+Register(c.NaturalEmotionalRegister),$"Le registre naturel est {Register(c.NaturalEmotionalRegister)}. Il caractérise l’affinité émotionnelle du combattant ; certains registres sont plus ou moins efficaces contre lui.");
-            if(c.NaturalEmotionalRegister!=c.EffectiveAttackRegister)
-                Line(contents,"attack-register","Registre d’attaque : "+Register(c.EffectiveAttackRegister),$"Le registre d’attaque est {Register(c.EffectiveAttackRegister)}. Il sert à déterminer l’efficacité émotionnelle de ses attaques, qui peut différer de son registre naturel.");
+            Line(contents,"register","Élément naturel : "+ElementLabel(c.NaturalEmotionalRegister),
+                "L’élément naturel décrit la créature. Ses faiblesses et résistances lui sont propres. Une attaque normale est toujours neutre.");
+
         }
         var stats=new GridContainer{Columns=2};stats.AddThemeConstantOverride("h_separation",8);contents.AddChild(stats);
         foreach(var (key,title,value,explanation) in new (string,string,int,string)[]{
@@ -155,13 +160,14 @@ internal partial class BattleDossierPanel:Control
         Section("Affinités défensives");
         if(obscured){Line(contents,"affinities","???","");Section("Talents · actions");Line(contents,"skills","???","");return;}
         var affinities=c.IncomingAffinities.Where(a=>a.Outcome!="Neutral").ToArray();
-        if(affinities.Length==0)Line(contents,"affinities","Aucune faiblesse ni résistance signalée.","Le loup ne présente aucune faiblesse ni résistance : le multiplicateur émotionnel est ×1. D’autres ennemis peuvent résister à un registre, y être vulnérables ou immunisés.");
+        Line(contents,"affinities",affinities.Length==0?"Aucune faiblesse ni résistance signalée.":"Faiblesse ×1,5  ·  Résistance ×0,75",
+            "Une faiblesse augmente les dégâts élémentaires de 50 %. Une résistance les réduit de 25 %. Les autres éléments sont neutres. Les attaques normales n’ont pas d’affinité.");
         foreach(var a in affinities)
         {
-            string outcome=a.Outcome switch {"Weak"=>"Faiblesse","Resistant"=>"Résistance","Immune"=>"Immunité",_=>a.Outcome};
+            string outcome=a.Outcome switch {"Weak"=>"Faiblesse","Resistant"=>"Résistance",_=>a.Outcome};
             var color=new Color(a.Outcome=="Weak"?"ffb0a1":a.Outcome=="Resistant"?"a7dbe6":"e6d2ee");
-            Line(contents,"affinity-"+a.IncomingRegister,$"{Register(a.IncomingRegister)} · {outcome}"+(a.Outcome=="Immune"?"":$" · ×{a.EffectiveMultiplier:0.##}"),
-                $"{Register(a.IncomingRegister)} : {outcome}. Le multiplicateur indique l’efficacité de ce registre sur le combattant et peut modifier les dégâts de ses techniques.",color);
+            Line(contents,"affinity-"+a.IncomingRegister,$"{ElementLabel(a.IncomingRegister)} · {outcome}"+(a.Outcome=="Immune"?"":$" · ×{a.EffectiveMultiplier:0.##}"),
+                $"{ElementLabel(a.IncomingRegister)} : {outcome}. Le multiplicateur indique l’efficacité de cet élément sur le combattant et peut modifier les dégâts de ses techniques.",color);
         }
         Section("Talents · actions");
         if(c.Skills.Count==0)Line(contents,"skills","Aucun talent actif renseigné.","Les talents actifs sont les actions acquises du combattant.");
@@ -174,12 +180,12 @@ internal partial class BattleDossierPanel:Control
             var p=new PanelContainer();p.AddThemeStyleboxOverride("panel",style);contents.AddChild(p);
             var col=new VBoxContainer();col.AddThemeConstantOverride("separation",2);p.AddChild(col);
             col.AddChild(Text(skill.DisplayName+(skill.IsUltimate?"  ·  Ultime":""),17,RegisterColor(skill.EmotionalRegister)));
-            col.AddChild(Text($"{category} · {Register(skill.EmotionalRegister)} · {target}"+(skill.ManaCost>0?$" · {skill.EffectiveManaCost??skill.ManaCost} mana":"")+(skill.ChargeCost>0?$" · {skill.ChargeCost} charge":""),14,Dust,true));
+            col.AddChild(Text($"{category} · {ElementLabel(skill.EmotionalRegister)} · {target}"+(skill.ManaCost>0?$" · {skill.EffectiveManaCost??skill.ManaCost} mana":"")+(skill.ChargeCost>0?$" · {skill.ChargeCost} charge":""),14,Dust,true));
             if(descriptions?.GetValueOrDefault(skill.Key) is string description)col.AddChild(Text(description,14,Dust,true));
             string mana=skill.ManaCost==0?"aucun mana":$"{skill.EffectiveManaCost??skill.ManaCost} mana";
             string charge=skill.ChargeCost==0?"aucune charge":$"{skill.ChargeCost} charge";
             string effect=skill.EffectType=="Damage"?$"Puissance de base : {skill.BasePower}. ":"";
-            string guidance=$"{skill.DisplayName} : {category.ToLowerInvariant()}, {Register(skill.EmotionalRegister).ToLowerInvariant()}, {target.ToLowerInvariant()}. {effect}Coût : {mana}, {charge}.";
+            string guidance=$"{skill.DisplayName} : {category.ToLowerInvariant()}, {ElementLabel(skill.EmotionalRegister).ToLowerInvariant()}, {target.ToLowerInvariant()}. {effect}Coût : {mana}, {charge}.";
             Lessons.Add(new("skill-"+skill.Key,guidance,p,style));
         }
     }

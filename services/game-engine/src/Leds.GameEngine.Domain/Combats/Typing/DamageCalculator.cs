@@ -36,8 +36,11 @@ public static class DamageCalculator
         var naturalEffectiveness = defender.EffectivenessAgainst(attackType);
         var effectiveness = naturalEffectiveness == DamageEffectiveness.Immune
             ? naturalEffectiveness : effectivenessOverride ?? naturalEffectiveness;
-        var localMultiplier = Math.Max(0.0, 1.0 + defender.MultiplierPercentAgainst(attackType) / 100.0);
-        var baseMultiplier = effectiveness == naturalEffectiveness ? defender.BaseMultiplierAgainst(attackType)
+        if (defender.IsElemental)
+            effectiveness = attackType == EmotionalType.Neutral ? DamageEffectiveness.Neutral : ElementalCombatRules.WithoutImmunity(effectiveness);
+        var localMultiplier = Math.Max(defender.IsElemental ? .05 : 0.0, 1.0 + defender.MultiplierPercentAgainst(attackType) / 100.0);
+        var baseMultiplier = defender.IsElemental ? ElementalCombatRules.Multiplier(effectiveness)
+            : effectiveness == naturalEffectiveness ? defender.BaseMultiplierAgainst(attackType)
             : effectiveness == DamageEffectiveness.Weak ? 1.5 : 1.0;
         var typeMultiplier = baseMultiplier * localMultiplier;
 

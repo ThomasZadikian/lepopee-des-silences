@@ -46,6 +46,11 @@ public partial class NativeCampaignSmoke : Godot.Node
             var resumed=NativeCampaignSession.Resume(file,catalog,profiles);
             if(resumed.View.Id!=session.View.Id || resumed.View.ActiveCombatantId!=session.View.ActiveCombatantId || resumed.Opening.Count!=0)
                 throw new Exception("Le combat actif doit reprendre sans ouverture.");
+            if(resumed.Run.EmotionalAffinityMatrix.Version!=ElementalCombatRules.Version
+                ||resumed.View.Allies.Single().Combatant.IncomingAffinities.Count!=9
+                ||resumed.View.Allies.Single().Combatant.Skills.Single(s=>s.Key==PorteurInnate.Key).EmotionalRegister!="fire")
+                throw new Exception("Migration élémentaire de l’ancienne sauvegarde non appliquée.");
+            GD.Print("ELEMENTAL_SAVE_MIGRATION_OK");
             var actor=resumed.View.Allies.Single();
             if(actor.Combatant.Skills.All(s=>s.Key!=PorteurInnate.Key)||resumed.View.CounterGuard!=null)
                 throw new Exception("Le talent inné de campagne doit survivre à la reprise.");
@@ -122,8 +127,8 @@ public partial class NativeCampaignSmoke : Godot.Node
                 stats.StartingGuard, stats.Speed, stats.Initiative, stats.Focus, stats.Mana, stats.Charge,
                 stats.MagicAttack, stats.MagicDefense, stats.Movement), [], emotionalRegisterCode: "Neutral");
         var neutral = EmotionalAffinityMatrixSnapshot.Create("preview-clearing-neutral",
-            from attack in Enum.GetValues<EmotionalType>()
-            from defense in Enum.GetValues<EmotionalType>()
+            from attack in ElementalCombatRules.LegacyTypes.ToArray()
+            from defense in ElementalCombatRules.LegacyTypes.ToArray()
             select new EmotionalAffinityRuleSnapshot(attack, defense, DamageEffectiveness.Neutral, 1));
         // Internal encounter identifier for a disposable run, never an exploration route.
         var encounter = MapNode.Create(NodeEventType.Combat, 20, "fixture.native.loot", 0, 0, []);

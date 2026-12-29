@@ -364,7 +364,7 @@ public partial class SideBattle : Control
     private static string ActionName(TacticalCombatEventDto e) => e.SkillName ?? (e.Kind switch
     { "Move" => "Déplacement · " + Rank(e.Rank), "Tick" => "Effet périodique", "Item" => "Objet", _ => "Fin du tour" });
     private static string Rank(string? key) => key switch { "front" => "Avant", "middle" => "Milieu", "back" => "Arrière", _ => "" };
-    private static string Readout(TacticalImpactDto h) => h.Dodged ? "Esquive" : h.Missed ? "Raté" : h.Effectiveness == "Immune" ? "Immunisé" :
+    private static string Readout(TacticalImpactDto h) => h.Dodged ? "Esquive" : h.Missed ? "Raté" : h.Effectiveness == "Immune" ? "Intouchable" :
         h.GuardGranted > 0 ? $"+{h.GuardGranted} garde" : (h.VitalityDelta == 0 ? "" : $"{-h.VitalityDelta:+0;-0} PV")
         + (h.GuardAbsorbed > 0 ? $"  ·  {h.GuardAbsorbed} absorbés" : "")
         + (h.Critical?(h.VitalityDelta<0?" · Soin critique":" · Coup critique"):"")

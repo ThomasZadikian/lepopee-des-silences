@@ -13,7 +13,8 @@ public static class EmotionalTypeCode
         if (string.IsNullOrWhiteSpace(code))
             throw new DomainException($"{contractField} is required.");
 
-        if (!Enum.TryParse<EmotionalType>(code.Trim(), ignoreCase: true, out var parsed)
+        if (!Enum.GetNames<EmotionalType>().Contains(code.Trim(), StringComparer.OrdinalIgnoreCase)
+            || !Enum.TryParse<EmotionalType>(code.Trim(), ignoreCase: true, out var parsed)
             || !Enum.IsDefined(parsed))
         {
             throw new DomainException(

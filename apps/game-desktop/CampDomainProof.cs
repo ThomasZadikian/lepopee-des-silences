@@ -12,7 +12,7 @@ internal static class CampDomainProof
     {
         var stats = PlayerCharacterStatBlock.CreateDefaultPorteur();
         if (stats.MaxVitality != 100 || stats.AttackPower != 12) throw new InvalidOperationException("Profil Porteur");
-        var types=Enum.GetValues<EmotionalType>();
+        var types=ElementalCombatRules.LegacyTypes.ToArray();
         var aff=EmotionalAffinityMatrixSnapshot.Create("prototype",
             from a in types from b in types select new EmotionalAffinityRuleSnapshot(a,b,DamageEffectiveness.Neutral,1));
         var n=MapNode.Create(NodeEventType.Combat,20,"training.no-loot",0,0,[]);

@@ -168,7 +168,7 @@ public partial class SideBattle
         var battle = TacticalCombat.Create(CombatId.New(),new RunId(Guid.NewGuid()),new RoomId(Guid.NewGuid()),new NodeId(Guid.NewGuid()),
             [(ally,new SideBattlePosition(SideBattleRank.Front,0))],[(enemy,new SideBattlePosition(SideBattleRank.Front,0))],
             DateTime.UtcNow, emotionalAffinityMatrix: EmotionalAffinityMatrixSnapshot.Create("script-replay-test",
-                from attack in Enum.GetValues<EmotionalType>() from defense in Enum.GetValues<EmotionalType>()
+                from attack in ElementalCombatRules.LegacyTypes.ToArray() from defense in ElementalCombatRules.LegacyTypes.ToArray()
                 select new EmotionalAffinityRuleSnapshot(attack, defense, DamageEffectiveness.Neutral, 1)));
         battle.AdvanceToNextCombatant();
         var driver = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), new SystemClock(), []);

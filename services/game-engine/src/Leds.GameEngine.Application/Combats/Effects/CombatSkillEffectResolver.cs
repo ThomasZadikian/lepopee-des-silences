@@ -511,7 +511,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         // coûtent -2 Mana" — register-specific, so it can't live on the generic
         // EffectiveFlatManaCostBonus stat (that one applies to every skill regardless of
         // register); enabled by the Catalog-authored runtime behavior carried by the wearer.
-        if (string.Equals(skill.EmotionalRegister, "Silence", StringComparison.OrdinalIgnoreCase)
+        if ((ElementalCombatRules.IsElemental(combat.EmotionalAffinityMatrix)
+                ? ElementalCombatRules.AttackElement(actor,skill)==EmotionalType.Darkness
+                : string.Equals(skill.EmotionalRegister, "Silence", StringComparison.OrdinalIgnoreCase))
             && combat is TacticalCombat tacticalChoeur
             && tacticalChoeur.HasEquipmentBehavior(actor.Id.Value, "silence-mana-minus-two"))
         {
@@ -1075,6 +1077,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 * TacticalCombat.SentinelDamageMultiplier(actor, target, skill);
             var situationalMultiplier = multiplier
                 * (battle is null ? 1m : ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)
+                * ThomasTalents.NeutralTacticalBonus(actor,target,skill,combat.EmotionalAffinityMatrix,attackType)
                     * ThomasTalents.OutgoingMultiplier(battle, actor, target, skill))
                 * ManeTalents.DirectDamageMultiplier(actor, target)
                 * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
@@ -1472,6 +1475,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     private static EmotionalType ResolveSkillAttackType(
         ICombatantTypeProfileProvider typeProfileProvider, ICombatContext combat, Combatant actor, CombatantSkill skill)
     {
+        if (ElementalCombatRules.IsElemental(combat.EmotionalAffinityMatrix))
+            return ElementalCombatRules.AttackElement(actor, skill);
         if (combat is TacticalCombat tactical
             && (string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase)
                 || SideBattleTargeting.IsDedicatedBond(skill))
@@ -1563,6 +1568,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             * PlateauDamageMultiplier(combat, actor, target, skill, secondary: false)
             * TacticalCombat.SentinelDamageMultiplier(actor, target, skill)
             * ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)
+                * ThomasTalents.NeutralTacticalBonus(actor,target,skill,combat.EmotionalAffinityMatrix,attackType)
             * ThomasTalents.OutgoingMultiplier(combat, actor, target, skill)
             * ManeTalents.DirectDamageMultiplier(actor, target)
             * (skill.Key == ManeTalents.Compassion ? ManeTalents.CompassionAttackMultiplier(skill) : 1m)

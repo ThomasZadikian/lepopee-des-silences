@@ -32,11 +32,7 @@ public static class DeveloperCombatTraining
     private const CounterGuardTalents DefenseBranch = CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection
         | CounterGuardTalents.SharedProtection | CounterGuardTalents.SteadfastGuard;
 
-    private static readonly EmotionalAffinityMatrixSnapshot TrainingAffinities = EmotionalAffinityMatrixSnapshot.Create(
-        "developer-combat-training-neutral-v1",
-        from attack in Enum.GetValues<EmotionalType>()
-        from defense in Enum.GetValues<EmotionalType>()
-        select new EmotionalAffinityRuleSnapshot(attack, defense, DamageEffectiveness.Neutral, 1.0));
+    private static readonly EmotionalAffinityMatrixSnapshot TrainingAffinities = ElementalCombatRules.Matrix;
 
     public static bool IsTraining(Run run) => run.Mode == RunMode.DeveloperCombatTraining;
 

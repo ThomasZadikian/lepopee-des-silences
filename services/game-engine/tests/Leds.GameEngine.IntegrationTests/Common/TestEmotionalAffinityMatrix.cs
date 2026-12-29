@@ -7,8 +7,8 @@ public static class TestEmotionalAffinityMatrix
     public static EmotionalAffinityMatrixSnapshot Create() =>
         EmotionalAffinityMatrixSnapshot.Create(
             "integration-test-affinity-1",
-            from attack in Enum.GetValues<EmotionalType>()
-            from defense in Enum.GetValues<EmotionalType>()
+            from attack in ElementalCombatRules.LegacyTypes.ToArray()
+            from defense in ElementalCombatRules.LegacyTypes.ToArray()
             select new EmotionalAffinityRuleSnapshot(
                 attack, defense, DamageEffectiveness.Neutral, 1.0));
 }

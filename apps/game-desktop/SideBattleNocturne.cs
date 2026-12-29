@@ -97,7 +97,7 @@ public partial class SideBattle
         {
             name=skill.DisplayName;
             var category=skill.Category=="Magic"?"Magie":skill.Category=="Physical"?"Physique":"Talent";
-            meta=category+"   /   "+BattleDossierPanel.Register(skill.EmotionalRegister);
+            meta=category+"   /   "+BattleDossierPanel.ElementLabel(skill.EmotionalRegister);
             if(skill.Tags.Contains("fire"))meta+="   /   Feu";
             body=view.SkillDescriptions?.GetValueOrDefault(skill.Key)??SkillSummary(skill);
             cost=Mana(skill.EffectiveManaCost??skill.ManaCost);

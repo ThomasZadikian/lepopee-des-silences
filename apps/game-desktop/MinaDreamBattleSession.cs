@@ -28,11 +28,9 @@ internal sealed class MinaDreamBattleSession : IBattleSession
             maxHp,Math.Max(1,inventory.VitalityFor("mina")),stats.StartingGuard,stats.StartingGuard,inventory.ManaFor("mina"),0,
             MinaCombatKit.Skills([]),attackPower:stats.AttackPower,defense:stats.Defense,speed:stats.Speed,focus:stats.Focus,
             maxMana:maxMana,magicAttack:stats.MagicAttack,magicDefense:stats.MagicDefense,sourceDefinitionKey:"character.mina",
-            naturalEmotionalType:EmotionalType.Folie);
+            naturalEmotionalType:EmotionalType.Neutral);
         eye=MinaDreamEye.Create();
-        var matrix=EmotionalAffinityMatrixSnapshot.Create("mina-dream-neutral",
-            from a in Enum.GetValues<EmotionalType>() from d in Enum.GetValues<EmotionalType>()
-            select new EmotionalAffinityRuleSnapshot(a,d,DamageEffectiveness.Neutral,1));
+        var matrix=ElementalCombatRules.Matrix;
         fight=TacticalCombat.Create(CombatId.New(),RunId.New(),RoomId.New(),NodeId.New(),
             [(mina,new SideBattlePosition(SideBattleRank.Middle,0))],[(eye,new SideBattlePosition(SideBattleRank.Middle,0))],
             DateTime.UtcNow,emotionalAffinityMatrix:matrix);

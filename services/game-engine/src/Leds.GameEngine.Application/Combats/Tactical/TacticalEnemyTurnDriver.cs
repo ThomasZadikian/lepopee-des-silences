@@ -6,6 +6,8 @@ using Leds.GameEngine.Application.Combats.EnemyTurns.Bossing;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.SharedBuildingBlocks.Time;
+using Leds.GameEngine.Domain.Combats.Typing;
+using Leds.GameEngine.Application.Combats.Typing;
 
 namespace Leds.GameEngine.Application.Combats.Tactical;
 
@@ -317,9 +319,19 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         var victims = combat.Allies.Where(unit => !unit.IsDefeated).ToArray();
         if (victims.Length == 0) return;
         var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(victims, includeStateEffects: true, combat: combat);
+        var affinities=new Dictionary<Guid,string>();
         foreach (var target in victims)
         {
-            target.ApplyDamage(PrologueEnemySkills.BurningAuraDamage);
+            var amount=PrologueEnemySkills.BurningAuraDamage;
+            if(ElementalCombatRules.IsElemental(combat.EmotionalAffinityMatrix))
+            {
+                var profile=new EmotionalTypeProfileProvider().Resolve(target,combat.EmotionalAffinityMatrix);
+                var outcome=DamageCalculator.Calculate(amount,EmotionalType.Fire,profile,0,1);
+                amount=outcome.FinalAmount;
+                if(outcome.Effectiveness!=DamageEffectiveness.Neutral)
+                    affinities[target.Id.Value]=outcome.Effectiveness.ToString();
+            }
+            target.ApplyDamage(amount);
             if (target.IsDefeated)
             {
                 combat.RegisterCombatantDefeated();
@@ -329,6 +341,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         var impacts = Runs.TacticalCombat.TacticalImpactRecorder.Diff(before, victims, [], combat)
             .Select(impact => impact with
             {
+                Effectiveness = affinities.GetValueOrDefault(impact.CombatantId),
                 PeriodicEffect = new(PrologueEnemySkills.BurningAuraName, [actor.Id.Value], PrologueEnemySkills.BurningAura)
             }).ToArray();
         events.Add(TacticalCombatEventDto.Skill(actor.Id.Value, actor.DisplayName, PrologueEnemySkills.BurningAura,

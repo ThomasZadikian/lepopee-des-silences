@@ -21,7 +21,7 @@ internal static class MinaDreamProof
         if(initial.Allies.Single().Combatant.SourceDefinitionKey!="character.mina"||enemy.Level!=17||enemy.Rank!="middle"||
             e.Rarity!="Legendary"||e.MaxVitality!=8500||e.MaxMana!=2200||e.Guard!=75||e.AttackPower!=145||
             e.Defense!=100||e.MagicAttack!=175||e.MagicDefense!=135||e.Speed!=140||e.Focus!=5||
-            e.NaturalEmotionalRegister!="silence"||e.Skills.Count!=1)
+            e.NaturalEmotionalRegister!="darkness"||e.Skills.Count!=1)
             throw new Exception("Fiche exacte de l'Œil ou solitude de Mina non respectée.");
         var skill=e.Skills.Single();
         if(skill.DisplayName!="Regard infini"||skill.Cooldown!=6||skill.ManaCost!=0)

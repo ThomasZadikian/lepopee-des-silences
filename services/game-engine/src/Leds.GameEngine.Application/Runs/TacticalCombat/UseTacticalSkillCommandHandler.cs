@@ -115,8 +115,8 @@ public sealed class UseTacticalSkillCommandHandler
 
         if (skill.Key == ThomasTalents.Alteration)
         {
-            if (request.ChosenRegister is not { } choice || !ThomasTalents.SelectableRegisters.Contains(choice, StringComparer.OrdinalIgnoreCase))
-                throw new ConflictException("Choisis un registre valide pour Altération.");
+            if (request.ChosenRegister is not { } choice || !ThomasTalents.SelectableElements(combat.EmotionalAffinityMatrix).Contains(choice, StringComparer.OrdinalIgnoreCase))
+                throw new ConflictException("Choisis un élément valide pour Altération.");
             skill = skill.WithEmotionalRegister(EmotionalTypeCode.ParseRequired(choice, "Altération"));
         }
         else if (request.ChosenRegister is not null)

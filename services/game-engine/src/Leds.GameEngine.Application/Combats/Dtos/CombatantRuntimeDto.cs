@@ -83,9 +83,9 @@ public sealed record CombatantRuntimeDto(
             MaxMana: combatant.MaxMana,
             Charge: combatant.Charge,
             Status: combatant.Status.ToString(),
-            NaturalEmotionalRegister: CodeOf(ThomasTalents.EffectiveNaturalType(combatant)),
+            NaturalEmotionalRegister: CodeOf(profile.IsElemental ? ElementalCombatRules.Identity(combatant) : ThomasTalents.EffectiveNaturalType(combatant)),
             EffectiveAttackRegister: CodeOf(profile.AttackType),
-            IncomingAffinities: Enum.GetValues<EmotionalType>()
+            IncomingAffinities: (profile.IsElemental ? ElementalCombatRules.ActiveTypes : ElementalCombatRules.LegacyTypes)
                 .Select(register => ResolveIncomingAffinity(profile, register))
                 .ToArray(),
             // Effective values so active buffs/debuffs are visible in the UI.
@@ -110,6 +110,7 @@ public sealed record CombatantRuntimeDto(
                 {
                     // The confirmation shown by the tactical client must quote the exact
                     // sacrifice, including active item/status cost modifiers.
+                    EmotionalRegister = profile.IsElemental ? CodeOf(ElementalCombatRules.AttackElement(combatant,skill)) : skill.EmotionalRegister,
                     EffectiveManaCost = Math.Max(
                         0,
                         (int)Math.Round(
@@ -131,7 +132,7 @@ public sealed record CombatantRuntimeDto(
         var modifierPercent = profile.MultiplierPercentAgainst(incomingRegister);
         var baseMultiplier = profile.BaseMultiplierAgainst(incomingRegister);
         var effectiveMultiplier = baseMultiplier
-            * Math.Max(0.0, 1.0 + modifierPercent / 100.0);
+            * Math.Max(profile.IsElemental ? .05 : 0.0, 1.0 + modifierPercent / 100.0);
 
         return new ResolvedEmotionalAffinityDto(
             IncomingRegister: CodeOf(incomingRegister),
@@ -146,7 +147,8 @@ public sealed record CombatantRuntimeDto(
                 .Select(modifier => new CombatantAffinityModifierDto(
                     modifier.SourceKey,
                     CodeOf(modifier.IncomingRegister),
-                    modifier.OutcomeOverride?.ToString(),
+                    (profile.IsElemental && modifier.OutcomeOverride is { } outcomeOverride
+                        ? ElementalCombatRules.WithoutImmunity(outcomeOverride) : modifier.OutcomeOverride)?.ToString(),
                     modifier.MultiplierPercent,
                     modifier.Priority,
                     modifier.RemainingActivations))

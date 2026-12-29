@@ -20,9 +20,9 @@ public static class ThomasTalents
     public const string Final = "thomas.final";
     public const string AlertDebuff = "thomas.alert.weakened";
     public const string Tempo = "thomas.tempo";
-    public const string AnalystDescription = "Inflige des dégâts magiques de Mémoire (puissance 11) et révèle la fiche d’un ennemi pour ce combat. Les dégâts sont doublés si cette unité a déjà été analysée dans le combat. Une fiche connue d’une autre traversée ne suffit pas.";
+    public const string AnalystDescription = "Inflige des dégâts magiques neutres (puissance 11) et révèle la fiche d’un ennemi pour ce combat. Les dégâts sont doublés si cette unité a déjà été analysée dans le combat. Une fiche connue d’une autre traversée ne suffit pas.";
     public const string AlertDescription = "Donne 6 points de garde aux alliés vivants. Les ennemis déjà analysés infligent 10 % de dégâts directs en moins jusqu’à la fin de leur prochain tour. Coût : 16 mana. Recharge : 3 tours.";
-    public const string SynthesisDescription = "Analyse tous les ennemis vivants. Inflige des dégâts magiques de Mémoire (puissance 20) à ceux qui étaient déjà analysés avant le lancer. Coût : 24 mana. Recharge : 4 tours.";
+    public const string SynthesisDescription = "Analyse tous les ennemis vivants. Inflige des dégâts magiques neutres (puissance 20) à ceux qui étaient déjà analysés avant le lancer. Coût : 24 mana. Recharge : 4 tours.";
     public const int AnalystPower = 11;
     public const int AnalysisProtectionTurns = 4;
     public const int LinkTurns = 4;
@@ -141,8 +141,12 @@ public static class ThomasTalents
     public static bool HasNeutralTechniques(Combatant actor) => Effect(actor, AlteredNeutral) is not null;
     public static EmotionalType EffectiveNaturalType(Combatant actor) => AlteredType(actor) ?? actor.NaturalEmotionalType;
 
-    public static IEnumerable<string> SelectableRegisters => Enum.GetNames<EmotionalType>()
-        .Select(name => name.ToLowerInvariant());
+    public static IEnumerable<string> SelectableRegisters => ElementalCombatRules.LegacyTypes.Select(type=>type.ToString().ToLowerInvariant());
+
+    public static IEnumerable<string> SelectableElements(EmotionalAffinityMatrixSnapshot matrix) =>
+        ElementalCombatRules.IsElemental(matrix)
+            ? ElementalCombatRules.ActiveTypes.Where(t=>t!=EmotionalType.Neutral).Select(t=>t.ToString().ToLowerInvariant())
+            : SelectableRegisters;
 
     public static DamageEffectiveness? OverrideEffectiveness(Combatant actor, Combatant target, CombatantSkill skill,
         CombatantTypeProfile defender, EmotionalAffinityMatrixSnapshot matrix, EmotionalType attackType)
@@ -156,10 +160,19 @@ public static class ThomasTalents
             return DamageEffectiveness.Weak;
         if (original == DamageEffectiveness.Weak && Effect(actor, Analyzed) is { } counter
             && counter.FirstStackSourceId == target.Id.Value && HasAnalysisEffect(counter.Magnitude, 3)
-            && matrix.Resolve(actor.NaturalEmotionalType, target.NaturalEmotionalType) == DamageEffectiveness.Weak)
+            && (ElementalCombatRules.IsElemental(matrix)
+                ? ElementalCombatRules.Incoming(target,attackType).Outcome == DamageEffectiveness.Weak
+                : matrix.Resolve(actor.NaturalEmotionalType, target.NaturalEmotionalType) == DamageEffectiveness.Weak))
             return DamageEffectiveness.Neutral;
         return null;
     }
+
+    public static decimal NeutralTacticalBonus(Combatant actor,Combatant target, CombatantSkill skill,
+        EmotionalAffinityMatrixSnapshot matrix, EmotionalType attackType) =>
+        ElementalCombatRules.IsElemental(matrix) && attackType==EmotionalType.Neutral &&
+        (skill.Key==SupportStrike && skill.Tags.Contains("thomas.force-weak")
+         || Effect(target,Analyzed) is { } mark && mark.FirstStackSourceId==actor.Id.Value && HasAnalysisEffect(mark.Magnitude,1))
+        ? 1.5m : 1m;
 
     public static decimal DirectMultiplier(Combatant actor, Combatant target, DamageEffectiveness outcome) =>
         (actor.Side == CombatantSide.Player && target.Side == CombatantSide.Enemy && Effect(target, Analyzed) is { } mark
@@ -174,8 +187,8 @@ public static class ThomasTalents
             + (skill.Tags.Contains(Node(2, 1)) ? " Sur un autre allié, réduit de 15 % les dégâts directs neutres et super efficaces qu’il subit pendant 4 de ses tours." : ""),
         Erudition => "Analyse tous les ennemis du rang visé sans infliger de dégâts.",
         Link => "Lie Thomas à un allié déjà analysé pendant 4 tours de Thomas. Après un coup direct qui touche une cible, l’autre peut frapper la même cible si elle est encore en vie."
-            + (skill.Tags.Contains(Node(2, 3)) ? " L’attaque de soutien de l’allié est super efficace, hors immunité." : ""),
-        Alteration => "Change l’affinité de la cible au registre choisi et rend ses techniques neutres pendant 3 de ses tours.",
+            + (skill.Tags.Contains(Node(2, 3)) ? " L’attaque de soutien de l’allié inflige 50 % de dégâts supplémentaires." : ""),
+        Alteration => "Ajoute une faiblesse à l’élément choisi et rend les techniques de la cible neutres pendant 3 de ses tours.",
         Alert => AlertDescription,
         Synthesis => SynthesisDescription,
         SupportStrike => "Attaque physique de soutien déclenchée par le Lien mutuel.",

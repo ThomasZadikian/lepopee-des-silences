@@ -26,9 +26,7 @@ internal static class BattleCharsetReference
         };
         var snapshots=heroes.Select((h,i)=>RunCharacterSnapshot.Create(Guid.NewGuid(),h.Key,h.Name,
             RunCharacterStatSnapshot.Create(95,12,6,0,40-i,0,0,30,0),[], emotionalRegisterCode:"Neutral")).ToArray();
-        var matrix=EmotionalAffinityMatrixSnapshot.Create("preview-reference-neutral",
-            from attack in Enum.GetValues<EmotionalType>() from defense in Enum.GetValues<EmotionalType>()
-            select new EmotionalAffinityRuleSnapshot(attack,defense,DamageEffectiveness.Neutral,1));
+        var matrix=ElementalCombatRules.Matrix;
         var site=MapNode.Create(NodeEventType.Combat,20,"training.no-loot",0,0,[]);
         var room=Room.Create(0,RoomType.Threshold,"Neutral",null,[site]);
         var run=Run.StartNew(player,preset,Room.InfiniteWayLayout,"training-no-markov",room,now,maxHp:95,currentHp:95,

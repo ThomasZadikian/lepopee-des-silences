@@ -44,12 +44,13 @@ public static class SkillEffectSpecValidator
             if (!string.Equals(effect.Kind, "AffinityModifier", StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            EmotionalRegisterCatalog.Parse(effect.AffinityRegister ?? string.Empty);
+            var register = EmotionalRegisterCatalog.Parse(effect.AffinityRegister ?? string.Empty);
             if (string.IsNullOrWhiteSpace(effect.AffinityOutcome) && effect.Magnitude == 0)
                 throw new DomainException(
                     $"Skill '{skillKey}' affinity modifier requires an outcome or multiplier.");
             if (!string.IsNullOrWhiteSpace(effect.AffinityOutcome)
-                && !Enum.TryParse<AffinityOutcome>(effect.AffinityOutcome, true, out _))
+                && (!Enum.TryParse<AffinityOutcome>(effect.AffinityOutcome, true, out var outcome)
+                    || outcome == AffinityOutcome.Immune && EmotionalRegisterCatalog.Active.Any(d=>d.Value==register)))
                 throw new DomainException($"Skill '{skillKey}' affinity outcome is invalid.");
         }
     }

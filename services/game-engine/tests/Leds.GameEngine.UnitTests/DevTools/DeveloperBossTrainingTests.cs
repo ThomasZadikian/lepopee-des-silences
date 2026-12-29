@@ -27,7 +27,8 @@ public sealed class DeveloperBossTrainingTests
             .Should().Be((713, 29, 428, 14, 29));
         (boss.EffectiveAttackPower, boss.EffectiveDefense, boss.EffectiveMagicAttack, boss.EffectiveMagicDefense)
             .Should().Be((71, 71, 100, 100));
-        dto.NaturalEmotionalRegister.Should().Be("effroi");
+        dto.NaturalEmotionalRegister.Should().Be("neutral");
+        dto.IncomingAffinities.Should().OnlyContain(a=>a.Outcome=="Neutral");
         dto.RarityStatBonusPercent.Should().Be(125);
         dto.EnemyTalents!.Talents.Should().HaveCount(7);
         (dto.EnemyTalents.Level, dto.EnemyTalents.TalentPoints, dto.EnemyTalents.TalentStatBonusPercent)

@@ -62,7 +62,9 @@ internal sealed record CombatStatusPresentation(
                 Modifiers: [new("Dégâts directs neutres et super efficaces subis", -15, "Percent")], Polarity: buff),
             ThomasTalents.LinkEffect => new(Detail: "L’autre unité liée peut porter une attaque de soutien.", Polarity: buff),
             ThomasTalents.Altered or ThomasTalents.AlteredNeutral => new(
-                Detail: $"Affinité changée : {Register((EmotionalType)effect.Magnitude)}."
+                Detail: ElementalCombatRules.IsActive((EmotionalType)effect.Magnitude) && effect.Magnitude!=0
+                    ? $"Faiblesse temporaire : {Register((EmotionalType)effect.Magnitude)}. Techniques de type neutre."
+                    : $"Affinité changée : {Register((EmotionalType)effect.Magnitude)}."
                     + (effect.Key == ThomasTalents.AlteredNeutral ? " Techniques de type neutre." : ""), Polarity: debuff),
             MinaCombatKit.WorldStop when effect.Kind == StatusEffectKind.Stun =>
                 new(Detail: "Passe son prochain tour.", Polarity: debuff),
@@ -157,10 +159,20 @@ internal sealed record CombatStatusPresentation(
             EmotionalType.Melancolie => "Mélancolie",
             EmotionalType.Memoire => "Mémoire",
             EmotionalType.Neutral => "Neutre",
+            EmotionalType.Fire => "Feu",
+            EmotionalType.Water => "Eau",
+            EmotionalType.Ice => "Glace",
+            EmotionalType.Lightning => "Foudre",
+            EmotionalType.Earth => "Terre",
+            EmotionalType.Wind => "Vent",
+            EmotionalType.Light => "Lumière",
+            EmotionalType.Darkness => "Ténèbres",
             { } known => known.ToString(),
             _ => "registre concerné",
         };
-        return effect.AffinityOutcome switch
+        var outcome=effect.EmotionalType is { } type && ElementalCombatRules.IsActive(type) && effect.AffinityOutcome is { } authored
+            ? ElementalCombatRules.WithoutImmunity(authored) : effect.AffinityOutcome;
+        return outcome switch
         {
             DamageEffectiveness.Immune => new(Detail: $"Immunité aux attaques de registre {register}.", Polarity: "Buff"),
             DamageEffectiveness.Resistant => new(Detail: $"Résistance aux attaques de registre {register}.", Polarity: "Buff"),
@@ -173,6 +185,14 @@ internal sealed record CombatStatusPresentation(
     private static string Register(EmotionalType type) => type switch
     {
         EmotionalType.Neutral => "Neutre",
+            EmotionalType.Fire => "Feu",
+            EmotionalType.Water => "Eau",
+            EmotionalType.Ice => "Glace",
+            EmotionalType.Lightning => "Foudre",
+            EmotionalType.Earth => "Terre",
+            EmotionalType.Wind => "Vent",
+            EmotionalType.Light => "Lumière",
+            EmotionalType.Darkness => "Ténèbres",
         EmotionalType.Deni => "Déni",
         EmotionalType.Melancolie => "Mélancolie",
         EmotionalType.Memoire => "Mémoire",

@@ -701,14 +701,16 @@ public partial class SideBattle
         var lessons=dossier!.Lessons;
         if(profileLesson!=0||lessons.Count<10||!lessons.Any(r=>r.Key=="talents")||lessons.Any(r=>string.IsNullOrEmpty(r.Explanation)))
             throw new Exception("Le dossier guidé doit présenter les statistiques et l’accès à l’atlas.");
-        string[] requiredLessons=["identity","level","vitality","guard","mana","charge","branch","bonus","talents","register","attack","defense","magic-attack","magic-defense","speed","focus","affinities","skill-skill.wolf.bite"];
+        string[] requiredLessons=["identity","level","vitality","guard","mana","charge","branch","bonus","talents","register","attack","defense","magic-attack","magic-defense","speed","focus","affinities","affinity-fire","skill-skill.wolf.bite"];
         if(!requiredLessons.All(key=>lessons.Any(l=>l.Key==key))||
             !lessons.Single(l=>l.Key=="vitality").Explanation.Contains("100")||
             !lessons.Single(l=>l.Key=="bonus").Explanation.Contains("10 %")||
             !lessons.Single(l=>l.Key=="skill-skill.wolf.bite").Explanation.Contains("Morsure")||
             !lessons.Single(l=>l.Key=="defense").Explanation.Contains("attaque de base physique")||
             !lessons.Single(l=>l.Key=="magic-defense").Explanation.Contains("attaque de base magique")||
-            !lessons.Single(l=>l.Key=="focus").Explanation.Contains("Une attaque de base peut aussi être critique"))
+            !lessons.Single(l=>l.Key=="focus").Explanation.Contains("Une attaque de base peut aussi être critique")||
+            !lessons.Single(l=>l.Key=="affinities").Explanation.Contains("50 %")||
+            !lessons.Single(l=>l.Key=="affinity-fire").Explanation.Contains("Feu"))
             throw new Exception("Chaque donnée du vrai dossier doit avoir une explication concrète.");
         for(int i=0;i<lessons.Count;i++)
         {

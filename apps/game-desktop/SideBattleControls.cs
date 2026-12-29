@@ -149,9 +149,9 @@ public partial class SideBattle
                 break;
             case "confirm": heading = hint; Add("Confirmer", () => Submit(selection!.Order)); break;
             case "register":
-                heading = "Choisis un registre";
+                heading = "Choisis un élément";
                 var spell = a.Combatant.Skills.Single(s => s.Key == hint);
-                foreach (var r in spell.RegisterChoices!) Add(r, () => Cast(spell, r));
+                foreach (var r in spell.RegisterChoices!) Add(BattleDossierPanel.ElementLabel(r), () => Cast(spell, r));
                 break;
             case "move":
                 RankControls();
@@ -281,8 +281,7 @@ public partial class SideBattle
                 foreach(var skill in a.Combatant.Skills.Where(v=>o.Label.StartsWith(v.DisplayName)))
                 {
                     if(o.Reason==null)b.TooltipText=view.SkillDescriptions?.GetValueOrDefault(skill.Key)??skill.DisplayName;
-                    Color tint=new(skill.EmotionalRegister?.ToLowerInvariant() switch
-                    {"effroi"=>"ff9c9b","deni"=>"f6cf79","melancolie"=>"8ed0ff","rupture"=>"ffad85","memoire"=>"f7d999","folie"=>"ff9cdf",_=>"d4d2e8"});
+                    Color tint=BattleDossierPanel.RegisterColor(skill.EmotionalRegister);
                     b.AddThemeColorOverride("font_color",tint);
                     var style=new StyleBoxFlat{BgColor=new Color(tint,.08f),BorderColor=tint};
                     style.BorderWidthBottom=2;

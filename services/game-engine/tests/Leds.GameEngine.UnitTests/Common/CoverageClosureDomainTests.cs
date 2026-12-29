@@ -91,8 +91,8 @@ public sealed class CoverageClosureDomainTests
 
     private static IEnumerable<EmotionalAffinityRuleSnapshot> CompleteAffinityRules()
     {
-        foreach (var attack in Enum.GetValues<EmotionalType>())
-        foreach (var defense in Enum.GetValues<EmotionalType>())
+        foreach (var attack in ElementalCombatRules.LegacyTypes.ToArray())
+        foreach (var defense in ElementalCombatRules.LegacyTypes.ToArray())
             yield return new EmotionalAffinityRuleSnapshot(attack, defense, DamageEffectiveness.Neutral, 1.0);
     }
 }

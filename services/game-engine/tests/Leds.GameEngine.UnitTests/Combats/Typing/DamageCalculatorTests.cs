@@ -13,7 +13,7 @@ public sealed class DamageCalculatorTests
     {
         return new CombatantTypeProfile(
             EmotionalType.Neutral,
-            Enum.GetValues<EmotionalType>().ToDictionary(
+            ElementalCombatRules.LegacyTypes.ToArray().ToDictionary(
                 type => type,
                 type => new BaseEmotionalAffinity(
                     (immune ?? []).Contains(type) ? DamageEffectiveness.Immune

@@ -8,20 +8,20 @@ namespace Leds.Catalog.UnitTests.Domain.Gameplay;
 public sealed class CharacterCombatDefinitionCatalogTests
 {
     [Fact]
-    public void Protagonist_ShouldUseMemoireAsValidatedNaturalRegister()
+    public void Protagonist_ShouldUseNeutralAsValidatedNaturalElement()
     {
         var protagonist = CharacterCombatDefinitionCatalog.GetRequired("character.player.self");
 
-        protagonist.EmotionalRegister.Should().Be(EmotionalRegister.Memoire);
+        protagonist.EmotionalRegister.Should().Be(EmotionalRegister.Neutral);
         protagonist.Kind.Should().Be(CharacterKind.Protagonist);
     }
 
     [Theory]
-    [InlineData("character.thomas", EmotionalRegister.Silence)]
-    [InlineData("character.mane", EmotionalRegister.Rupture)]
-    [InlineData("character.mina", EmotionalRegister.Folie)]
-    [InlineData("character.elise", EmotionalRegister.Melancolie)]
-    [InlineData("character.john", EmotionalRegister.Deni)]
+    [InlineData("character.thomas", EmotionalRegister.Neutral)]
+    [InlineData("character.mane", EmotionalRegister.Neutral)]
+    [InlineData("character.mina", EmotionalRegister.Neutral)]
+    [InlineData("character.elise", EmotionalRegister.Neutral)]
+    [InlineData("character.john", EmotionalRegister.Neutral)]
     public void GetRequired_ShouldExposeValidatedNaturalRegister(
         string definitionKey,
         EmotionalRegister expected)

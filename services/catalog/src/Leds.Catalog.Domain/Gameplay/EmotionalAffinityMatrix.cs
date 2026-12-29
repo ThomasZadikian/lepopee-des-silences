@@ -23,7 +23,7 @@ public sealed record EmotionalAffinityRule(
 /// </summary>
 public sealed class EmotionalAffinityMatrix
 {
-    public const string CanonicalVersion = "emotional-affinity-1.0.0";
+    public const string CanonicalVersion = "elemental-affinity-2.0.0";
 
     private readonly IReadOnlyDictionary<(EmotionalRegister Attack, EmotionalRegister Defense), EmotionalAffinityRule> _rules;
 
@@ -39,7 +39,7 @@ public sealed class EmotionalAffinityMatrix
 
     /// <summary>
     /// Canonical Catalog-owned matrix. Neutral has no intrinsic interaction;
-    /// every authored register has exactly one weakness, resistance and immunity.
+    /// species define their own sparse weakness and resistance profiles in the combat rules.
     /// </summary>
     public static EmotionalAffinityMatrix Canonical { get; } = CreateCanonical();
 
@@ -75,8 +75,8 @@ public sealed class EmotionalAffinityMatrix
         if (duplicates.Length > 0)
             throw new DomainException($"Emotional affinity matrix contains duplicate pairs: {string.Join(", ", duplicates)}.");
 
-        if (materialized.Any(rule => !double.IsFinite(rule.Multiplier) || rule.Multiplier < 0))
-            throw new DomainException("Emotional affinity multipliers must be finite and non-negative.");
+        if (materialized.Any(rule => !double.IsFinite(rule.Multiplier) || rule.Multiplier <= 0 || rule.Outcome == AffinityOutcome.Immune))
+            throw new DomainException("Emotional affinity multipliers must be finite and positive; elemental immunity is not supported.");
 
         var expectedCount = activeRegisters.Count * activeRegisters.Count;
         if (materialized.Length != expectedCount)
@@ -124,36 +124,13 @@ public sealed class EmotionalAffinityMatrix
         return Create(CanonicalVersion, rules);
     }
 
-    private static AffinityOutcome ResolveCanonicalOutcome(
-        EmotionalRegister attack,
-        EmotionalRegister defense)
-    {
-        if (attack == EmotionalRegister.Neutral || defense == EmotionalRegister.Neutral)
-            return AffinityOutcome.Neutral;
-
-        var (weak, resistant, immune) = defense switch
-        {
-            EmotionalRegister.Effroi => (EmotionalRegister.Memoire, EmotionalRegister.Rupture, EmotionalRegister.Silence),
-            EmotionalRegister.Deni => (EmotionalRegister.Melancolie, EmotionalRegister.Effroi, EmotionalRegister.Folie),
-            EmotionalRegister.Melancolie => (EmotionalRegister.Silence, EmotionalRegister.Memoire, EmotionalRegister.Effroi),
-            EmotionalRegister.Rupture => (EmotionalRegister.Folie, EmotionalRegister.Melancolie, EmotionalRegister.Deni),
-            EmotionalRegister.Memoire => (EmotionalRegister.Deni, EmotionalRegister.Folie, EmotionalRegister.Rupture),
-            EmotionalRegister.Silence => (EmotionalRegister.Rupture, EmotionalRegister.Deni, EmotionalRegister.Memoire),
-            EmotionalRegister.Folie => (EmotionalRegister.Effroi, EmotionalRegister.Silence, EmotionalRegister.Melancolie),
-            _ => throw new DomainException($"No canonical affinity profile exists for defending register '{defense}'.")
-        };
-
-        if (attack == weak) return AffinityOutcome.Weak;
-        if (attack == resistant) return AffinityOutcome.Resistant;
-        if (attack == immune) return AffinityOutcome.Immune;
-        return AffinityOutcome.Neutral;
-    }
+    private static AffinityOutcome ResolveCanonicalOutcome(EmotionalRegister attack, EmotionalRegister defense)
+        => AffinityOutcome.Neutral;
 
     private static double MultiplierFor(AffinityOutcome outcome) => outcome switch
     {
         AffinityOutcome.Weak => 1.5,
         AffinityOutcome.Resistant => 0.75,
-        AffinityOutcome.Immune => 0.0,
         _ => 1.0
     };
 }

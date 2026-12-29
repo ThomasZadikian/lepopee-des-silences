@@ -7,7 +7,7 @@ public static class TestEmotionalAffinityMatrix
 {
     public static EmotionalAffinityMatrixSnapshot Create(string version = "test-affinity-1")
     {
-        var registers = Enum.GetValues<EmotionalType>();
+        var registers = ElementalCombatRules.LegacyTypes.ToArray();
         return EmotionalAffinityMatrixSnapshot.Create(
             version,
             from attack in registers

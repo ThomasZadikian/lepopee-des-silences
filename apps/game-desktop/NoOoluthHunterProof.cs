@@ -30,6 +30,10 @@ public partial class NoOoluth
         var inspected=analysis.View.Enemies.Single();
         CheckClimate(inspected.CanInspect&&inspected.Combatant.EnemyTalents?.Talents.Single(t=>t.Kind.Equals("innate",StringComparison.OrdinalIgnoreCase)).Detail.Contains("gorge")==true,
             "Analyse du Guette-vase incomplète");
+        CheckClimate(inspected.Combatant.NaturalEmotionalRegister=="water"&&
+            inspected.Combatant.IncomingAffinities.Any(a=>a.IncomingRegister=="lightning"&&a.Outcome=="Weak"&&a.EffectiveMultiplier==1.5)&&
+            inspected.Combatant.IncomingAffinities.Any(a=>a.IncomingRegister=="water"&&a.Outcome=="Resistant"&&a.EffectiveMultiplier==.75),
+            "Affinités élémentaires du Guette-vase absentes de l’analyse");
         var dodge=new MarshEncounter(checkpoint).Session;
         bool avoided=false;
         for(int i=0;i<32&&!avoided&&dodge.View.Status=="Active";i++)

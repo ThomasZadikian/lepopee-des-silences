@@ -38,7 +38,7 @@ public static class PrologueEnemySkills
         skills:[FlameBreathing()],attackPower:12,defense:10,speed:7,focus:2,magicAttack:9,magicDefense:8,
         naturalEmotionalType:EmotionalType.Melancolie,rarity:"Uncommon",authoredFinalStats:true,
         talentLoadout:new(1,1,false,"Salamandre",SideBattleRank.Front,
-            [new("Gerbe de flamme","Souffle une gerbe de flammes infligeant des dégâts de Mélancolie à tous les adversaires.","Innate"),
+            [new("Gerbe de flamme","Souffle une gerbe de flammes infligeant des dégâts de Feu à tous les adversaires.","Innate"),
              new(BurningAuraName,"Au début de chacun de ses tours, inflige 2 dégâts à tous les adversaires vivants.","Branch")]));
 
     public static Combatant Watcher() => Combatant.CreateEnemy(WatcherKey,"Veilleur","Shadow",52,

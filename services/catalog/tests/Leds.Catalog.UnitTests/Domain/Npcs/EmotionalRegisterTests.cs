@@ -19,9 +19,9 @@ public sealed class EmotionalRegisterTests
     }
 
     [Fact]
-    public void ShouldHaveEightValues()
+    public void ShouldPreserveEightHistoricalValuesAndAddEightElements()
     {
-        Enum.GetValues<EmotionalRegister>().Should().HaveCount(8);
+        Enum.GetValues<EmotionalRegister>().Should().HaveCount(16);
     }
 
     [Fact]

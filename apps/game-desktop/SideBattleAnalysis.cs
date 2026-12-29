@@ -76,7 +76,7 @@ public partial class SideBattle
         }
         Portrait(inspecting,new Rect2(93,169,574,517),full:true);
         LabelAt(c.DisplayName,34,762,48,RarityInk(c.Rarity),692,true,true);
-        LabelAt(known?$"Niveau {u.Level??1}    ·    {BattleDossierPanel.Register(c.NaturalEmotionalRegister)}": "Espèce inconnue",50,805,21,gold,660,true);
+        LabelAt(known?$"Niveau {u.Level??1}    ·    {BattleDossierPanel.ElementLabel(c.NaturalEmotionalRegister)}": "Espèce inconnue",50,805,21,gold,660,true);
         Rule(60,843,1552);
         LabelAt("Profil de combat",777,184,49,ink,570,false,true);
         if(!known)
@@ -105,8 +105,8 @@ public partial class SideBattle
         }
         LabelAt("AFFINITÉS DÉFENSIVES",780,457,17,gold);
         var traits=c.IncomingAffinities.Where(a=>a.Outcome!="Neutral").Select(a=>
-            BattleDossierPanel.Register(a.IncomingRegister)+"  "+(a.Outcome switch {
-                "Immune"=>"Immunité","Weak"=>$"Faiblesse ×{a.EffectiveMultiplier:0.##}",
+            BattleDossierPanel.ElementLabel(a.IncomingRegister)+"  "+(a.Outcome switch {
+                "Weak"=>$"Faiblesse ×{a.EffectiveMultiplier:0.##}",
                 "Resistant"=>$"Résistance ×{a.EffectiveMultiplier:0.##}",_=>a.Outcome})).ToArray();
         DrawWrapped(traits.Length==0?"Aucune faiblesse ni résistance signalée.":string.Join("    ·    ",traits),780,498,812,20,25,ink);
         Rule(765,598,840);

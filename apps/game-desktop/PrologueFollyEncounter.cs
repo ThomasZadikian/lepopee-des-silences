@@ -57,16 +57,14 @@ internal static class PrologueFollyEncounter
         {
             if(seed==MarshHunter.Key&&entry.Slug=="mane")continue;
             var c=inventory.EffectiveStatsFor(entry.Slug);
-            heroes.Add((entry.Slug,entry.Slug switch {"mina"=>"Mina Omoncul","thomas"=>"Satyr Omoncul",_=>"Hizumi Mastore"},entry.Register,
+            heroes.Add((entry.Slug,entry.Slug switch {"mina"=>"Mina Omoncul","thomas"=>"Satyr Omoncul",_=>"Hizumi Mastore"},"Neutral",
                 RunCharacterStatSnapshot.Create(inventory.MaxVitalityFor(entry.Slug),c.AttackPower,c.Defense,c.StartingGuard,c.Speed,c.Initiative,c.Focus,c.Mana,c.Charge,c.MagicAttack,c.MagicDefense)));
         }
         var snapshots=heroes.Select(h=>RunCharacterSnapshot.Create(Guid.NewGuid(),h.Key=="porteur"?"character.player.self":"character."+h.Key,h.Name,h.Stats,[],emotionalRegisterCode:h.Register)).ToArray();
         foreach(var member in snapshots)
             member.ReplaceTalentKeys(inventory.Experience.Read(member.DefinitionKey).Talents);
         var player=Guid.NewGuid();
-        var matrix=EmotionalAffinityMatrixSnapshot.Create("preview-prologue-neutral",
-            from attack in Enum.GetValues<EmotionalType>() from defense in Enum.GetValues<EmotionalType>()
-            select new EmotionalAffinityRuleSnapshot(attack,defense,DamageEffectiveness.Neutral,1));
+        var matrix=ElementalCombatRules.Matrix;
         var site=MapNode.Create(NodeEventType.Combat,20,"training.no-loot",0,0,[]);
         var room=Room.Create(0,RoomType.Threshold,"Neutral",null,[site]);
         var run=Run.StartNew(player,seed,Room.InfiniteWayLayout,"intro",room,now,maxHp:inventory.MaxVitalityFor("porteur"),
@@ -135,7 +133,7 @@ internal static class PrologueFollyEncounter
            salamander.EffectiveDefense!=10||salamander.EffectiveMagicAttack!=9||salamander.EffectiveMagicDefense!=8||
            salamander.EffectiveSpeed!=7||salamander.EffectiveFocus!=2)
             throw new Exception("Caractéristiques définitives de la Salamandre géante absentes.");
-        if(salamander.Skills.Single().DisplayName!="Gerbe de flamme"||salamander.Skills.Single().EmotionalRegister!="melancolie"||
+        if(salamander.Skills.Single().DisplayName!="Gerbe de flamme"||ElementalCombatRules.SkillElement(salamander.Skills.Single())!=EmotionalType.Fire||
            salamander.EnemyTalents.Entries.Count!=2||!salamander.EnemyTalents.Entries.Any(e=>e.Name=="Aura brûlante"))
             throw new Exception("Talents de la Salamandre géante absents.");
         var session=SideBattleSession.StartScenario(StartSalamander("Test Hisore",DateTimeOffset.UtcNow,inventory),inventory);
@@ -159,7 +157,7 @@ internal static class PrologueFollyEncounter
         casts=seen.Count(e=>e.SkillKey==PrologueEnemySkills.FlameBreath&&e.Impacts.Count==4);
         if(pulses!=2||casts<1||seen.Count(e=>e.ActorId==boss.Id.Value&&e.Kind=="Turn")!=pulses)
             throw new Exception("Aura ou gerbe non exécutée durant deux tours ennemis réels.");
-        Godot.GD.Print("GIANT_SALAMANDER_OK : niveau, rareté, 450 PV, Mélancolie, quatre cibles, aura passive à chaque tour.");
+        Godot.GD.Print("GIANT_SALAMANDER_OK : niveau, rareté, 450 PV, Feu, quatre cibles, aura passive à chaque tour.");
         Godot.GD.Print("PROLOGUE_ENEMIES_OK : deux innés, immunité directe sans immunité périodique, ciblage et dégâts de zone.");
     }
 }

@@ -247,7 +247,7 @@ public sealed record TacticalCombatRuntimeDto(
         return dto with
         {
             LegalTargetIds = [.. targets.Select(target => target.Id.Value)],
-            RegisterChoices = skill.Key == ThomasTalents.Alteration ? ThomasTalents.SelectableRegisters.ToArray() : null,
+            RegisterChoices = skill.Key == ThomasTalents.Alteration ? ThomasTalents.SelectableElements(combat.EmotionalAffinityMatrix).ToArray() : null,
             TargetPreviews = forecasts.Length == 0 ? null : forecasts
         };
     }

@@ -1,14 +1,9 @@
-﻿namespace Leds.GameEngine.Domain.Combats.Typing;
+namespace Leds.GameEngine.Domain.Combats.Typing;
 
 /// <summary>
-/// Emotional damage types of the Palais. These are thematic, not elemental:
-/// they echo the emotional architecture of the place (dread, denial, sorrow,
-/// rupture, memory, silence).
-/// <para>
-/// <see cref="Neutral"/> participates in no weakness relation — it always
-/// resolves to ×1.0. Any combatant or skill without a declared type is therefore
-/// inert with respect to the type system, which keeps the feature additive.
-/// </para>
+/// Stable persisted type values. Values 1–7 are historical archive registers.
+/// New campaign combat uses Neutral and the eight elemental types at values 8–15;
+/// the old values must never be reassigned to preserve serialized snapshots.
 /// </summary>
 public enum EmotionalType
 {
@@ -33,5 +28,8 @@ public enum EmotionalType
     Silence = 6,
 
     /// <summary>Folie — madness, loss of self.</summary>
-    Folie = 7
+    Folie = 7,
+
+    // New types use fresh wire values; archived enum ordinals are never reassigned.
+    Fire = 8, Water = 9, Ice = 10, Lightning = 11, Earth = 12, Wind = 13, Light = 14, Darkness = 15
 }

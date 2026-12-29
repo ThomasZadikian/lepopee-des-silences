@@ -17,6 +17,21 @@ public sealed class EmotionalTypeProfileProvider : ICombatantTypeProfileProvider
         ArgumentNullException.ThrowIfNull(combatant);
         ArgumentNullException.ThrowIfNull(emotionalAffinityMatrix);
 
+        if (ElementalCombatRules.IsElemental(emotionalAffinityMatrix))
+        {
+            var modifiers = combatant.EmotionalAffinityModifiers.Where(m => ElementalCombatRules.IsActive(m.IncomingRegister)
+                && m.IncomingRegister != EmotionalType.Neutral).ToList();
+            // The chosen element is an additional temporary weakness; the
+            // species' natural identity and its other affinities do not change.
+            if (ThomasTalents.AlteredType(combatant) is { } altered && ElementalCombatRules.IsActive(altered)
+                && altered != EmotionalType.Neutral)
+                modifiers.Add(EmotionalAffinityModifier.Create(ThomasTalents.AlteredNeutral, altered,
+                    DamageEffectiveness.Weak, priority: 100));
+            return new CombatantTypeProfile(EmotionalType.Neutral,
+                ElementalCombatRules.ActiveTypes.ToDictionary(t => t, t => ElementalCombatRules.Incoming(combatant,t)),
+                modifiers, elemental: true);
+        }
+
         var baseProfile = Profile(
             ThomasTalents.EffectiveNaturalType(combatant),
             emotionalAffinityMatrix,
@@ -85,7 +100,7 @@ public sealed class EmotionalTypeProfileProvider : ICombatantTypeProfileProvider
             modifiers);
 
         IReadOnlyDictionary<EmotionalType, BaseEmotionalAffinity> ResolveAffinities() =>
-            Enum.GetValues<EmotionalType>().ToDictionary(
+            ElementalCombatRules.LegacyTypes.ToDictionary(
                 attack => attack,
                 attack => new BaseEmotionalAffinity(
                     emotionalAffinityMatrix.Resolve(attack, naturalRegister),

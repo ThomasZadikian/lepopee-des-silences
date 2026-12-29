@@ -39,8 +39,8 @@ public sealed class EmotionalAffinityMatrixSnapshot
 
         ArgumentNullException.ThrowIfNull(rules);
         var materialized = rules.ToArray();
-        var registers = Enum.GetValues<EmotionalType>();
-        var expectedRuleCount = registers.Length * registers.Length;
+        var registers = version == ElementalCombatRules.Version ? ElementalCombatRules.ActiveTypes : ElementalCombatRules.LegacyTypes;
+        var expectedRuleCount = registers.Count * registers.Count;
 
         if (materialized.Length != expectedRuleCount)
             throw new DomainException(
@@ -49,7 +49,8 @@ public sealed class EmotionalAffinityMatrixSnapshot
         var dictionary = new Dictionary<(EmotionalType, EmotionalType), EmotionalAffinityRuleSnapshot>();
         foreach (var rule in materialized)
         {
-            if (!double.IsFinite(rule.Multiplier) || rule.Multiplier < 0)
+            if (!double.IsFinite(rule.Multiplier) || rule.Multiplier < 0
+                || version == ElementalCombatRules.Version && (rule.Effectiveness == DamageEffectiveness.Immune || rule.Multiplier <= 0 || !Enum.IsDefined(rule.Effectiveness)))
                 throw new DomainException(
                     $"Emotional affinity matrix '{version}' contains an invalid multiplier.");
 
