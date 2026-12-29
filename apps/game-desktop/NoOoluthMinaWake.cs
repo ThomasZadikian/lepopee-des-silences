@@ -142,7 +142,7 @@ public partial class NoOoluth
     {
         // A subsequent ordinary inn night always reaches the next 06:00,
         // even if the group starts early in the morning or late at night.
-        foreach(float bedtime in new[]{1f,16f})
+        foreach(float bedtime in new[]{24f-1f/60f,1f/60f,1f,16f})
         {
             var bag=inventory.Export();inventory=NativeProfile.Inventory=NativePrologueInventory.Restore(bag with{Vitality=1,Mana=0,Companions=bag.Companions!.Select(c=>c with{Vitality=c.Key=="mina"?0:1,Mana=0}).ToArray()});
             var previousDay=NativeProfile.NoOoluth.SeasonDay;NativeProfile.NoOoluth.RememberSeason(previousDay,bedtime*NoOoluthSeasonClock.HourSeconds);
@@ -155,6 +155,6 @@ public partial class NoOoluth
             if(NativeProfile.NoOoluth.HizumiMissing&&(inventory.VitalityFor("mane")!=1||inventory.ManaFor("mane")!=0))throw new Exception("Le repos ne doit pas soigner Hizumi absente.");
             var checkpoint=NativeProfile.NoOoluth.Export();if(!NoOoluthProgress.Equivalent(checkpoint,NoOoluthProgress.Restore(checkpoint).Export()))throw new Exception("Jour et heure perdus après repos.");
         }
-        GD.Print("NOOOLUTH_HOTEL_REPEAT_REST_OK : coucher 07 h / 22 h, 06 h le lendemain, une saison, PV/PM et K.O. restaurés, absente inchangée.");
+        GD.Print("NOOOLUTH_HOTEL_REPEAT_REST_OK : coucher 05 h 59 / 06 h 01 / 07 h / 22 h, 06 h le lendemain, une saison, PV/PM et K.O. restaurés, absente inchangée.");
     }
 }

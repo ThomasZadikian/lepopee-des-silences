@@ -104,7 +104,9 @@ internal sealed partial class ExplorerNotebook
             {
                 float bottom=journal.GetChildren().OfType<Label>().Where(l=>l.Position.X==114&&l.Position.Y>label.Position.Y)
                     .Select(l=>l.Position.Y).DefaultIfEmpty(751).Min();
-                if(label.Position.Y+label.GetMinimumSize().Y>bottom)
+                // Entry titles must leave at least four pixels of breathing room on every platform.
+                float margin=label.Position.Y>=304 && ((int)label.Position.Y-304)%88==0 ? 4 : 0;
+                if(label.Position.Y+label.GetMinimumSize().Y+margin>bottom)
                     throw new Exception($"Texte de l’expédition trop haut : {label.Text} / {label.GetMinimumSize()}");
             }
             foreach(var b in journal.GetChildren().OfType<Button>().Where(b=>b.Position.X>=838))

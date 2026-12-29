@@ -21,7 +21,8 @@ internal sealed partial class ExplorerNotebook
         void Entry(int y,string title,bool seen,string ink,string clue)
         {
             Left((seen?"◆   ":"◇   ")+title,y,25,Ink,true);
-            Left(seen?ink:clue,y+34,18,ochre);
+            // Windows heading fonts may require 35 px; leave five pixels of breathing room.
+            Left(seen?ink:clue,y+40,18,ochre);
         }
         Entry(304,"La faille respirante",p.Rubbings.HasFlag(Sea.Rift),
             "Sous la poudre, un filet blanc résiste au vent.","Au Flanc ouest, remonter la faille à sec.");
