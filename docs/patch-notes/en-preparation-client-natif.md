@@ -378,3 +378,9 @@
 - Aux Vannes, une pompe garde le souvenir des gardiens des eaux. Essayez le levier ou confiez le flotteur à Mina.
 - Au Vent rouge, le pollen laisse une curieuse empreinte dans la craie. Satyr peut comparer son dessin à une feuille des Membranes, quel que soit l’ordre des visites.
 - Retrouvez la jauge et les croquis dans les expéditions du carnet. Les quatre secteurs concernés affichent leur nom local dans le bandeau.
+
+## Acte II · Les indices de la jungle
+
+- Des empreintes des Oréanes aux instruments du massif, les indices se fondent dans les décors peints. Les membranes se replient selon trois silhouettes distinctes.
+- Au Marécage, on peut cliquer sur les remous depuis la berge. Aux Cent Marches, le fil d’argent apparaît au-dessus de l’arche.
+- Les croquis du carnet reprennent les empreintes des gardiens et la feuille observée dans la jungle.

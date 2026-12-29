@@ -1,3 +1,4 @@
+using Piece=FieldPiece;
 using Godot;
 using Survey=NoOoluthProgress.Survey;
 
@@ -59,7 +60,7 @@ public partial class NoOoluth
 
     void BuildSurveySites()
     {
-        surveyInk=new Node2D{Name="RelevesDesArpenteurs",ZIndex=-3300,Visible=false};
+        surveyInk=new Node2D{TextureFilter=TextureFilterEnum.LinearWithMipmaps,Name="RelevesDesArpenteurs",ZIndex=-3300,Visible=false};
         world.AddChild(surveyInk);surveyInk.Draw+=PaintSurveySites;
     }
     NoOoluthWeather.Climate surveyWeather;
@@ -75,61 +76,25 @@ public partial class NoOoluth
     void PaintSurveySites()
     {
         var c=surveyInk;
-        var chalk=new Color(surveyWeather==NoOoluthWeather.Climate.Darkness?"b8f2d9":"ffe0a2");
-        void Stroke(Vector2 a,Vector2 b,Color color,float width)
-        {
-            c.DrawLine(a,b,new Color("332133cd"),width+4,true);c.DrawLine(a,b,color,width,true);
-        }
         var table=terrain.PlayableById["crags-2"];
         var origin=table.Origin+table.Belvedere!.Value;
-        c.DrawSetTransform(origin,0,new(1,.57f));
-        c.DrawCircle(Vector2.Zero,49,new Color("382a2a"));c.DrawCircle(Vector2.Zero,44,new Color("885935"));
-        c.DrawArc(Vector2.Zero,39,0,Mathf.Tau,48,chalk,2,true);
-        for(int i=-1;i<=1;i++)
-        {
-            Vector2 a=new(18*i,9);
-            Stroke(a,a+new Vector2(11*i,-30),chalk,2);
-            c.DrawCircle(a,5,new Color("362536"));c.DrawCircle(a,3,chalk);
-        }
         if(surveyWeather==NoOoluthWeather.Climate.Storm)
-            for(int i=1;i<=3;i++)c.DrawLine(new(-76,48+9*i),new(92,30+9*i),new Color("aadaddbb"),3,true);
-        c.DrawSetTransform(PlateauMark);
-        Stroke(new(0,5),new(-8,-68),new Color("a96d37"),9);
-        for(int i=1;i<=5;i++)c.DrawLine(new(-6-i,-i*11),new(4-i,-i*11),chalk,3);
-        Stroke(new(0,5),new(42,1),chalk,2);
-        c.DrawSetTransform(GroveMark,-.38f);
-        var red=new Color("ed8159");
-        Stroke(new(-38,10),new(10,-11),red,7);Stroke(new(10,-11),new(46,-8),red,4);
-        for(int i=0;i<3;i++)
-        {
-            Vector2 a=new(-24+18*i,4-7*i);
-            Stroke(a,a+new Vector2(4,-17),red,4);Stroke(a+new Vector2(4,-17),a+new Vector2(18,-23),red,2);
-        }
+            FieldArt.Paint(c,Piece.Wake,origin+Vector2.Down*18,179,73);
+        FieldArt.Paint(c,Piece.Alidade,origin+Vector2.Down*15,128,112,.91f);
+        FieldArt.Paint(c,Piece.Stake,PlateauMark,93,105,.93f);
+        FieldArt.Paint(c,Piece.Antler,GroveMark,133,91);
         if(surveyWeather==NoOoluthWeather.Climate.Frost)
         {
-            // Warm seams in the fossil ice. The wisps stay on the ground layer.
-            foreach(int offset in new[]{-128,164})
-            {
-                c.DrawSetTransform(FossilMark+new Vector2(offset,-48));
-                c.DrawPolyline([new(-23,3),new(-2,-4),new(9,1),new(25,-3)],new Color("533e37"),5,true);
-                for(int i=1;i<=8;i++)
-                    c.DrawCircle(new(4*Mathf.Sin(i*.8f)+i,-8*i),8+i*2,new Color(1,.98f,.85f,.18f-.017f*i));
-            }
+            FieldArt.Paint(c,Piece.Vents,FossilMark+new Vector2(-128,-48),80,68);
+            FieldArt.Paint(c,Piece.Vents,FossilMark+new Vector2(164,-48),67,61);
         }
-        c.DrawSetTransform(FossilMark,.2f,new(1,.62f));
-        c.DrawCircle(Vector2.Zero,63,new Color("39262199"));
-        c.DrawArc(Vector2.Zero,64,.1f,3.8f,32,chalk,4,true);
+        var chalk=surveyWeather==NoOoluthWeather.Climate.Darkness?new Color("b8f2d9"):Colors.White;
+        FieldArt.Paint(c,Piece.Print,FossilMark,103,103,angle:.22f,tint:chalk);
+        FieldArt.Paint(c,Piece.Ammonite,FossilMark+new Vector2(95,-11),87,86,tint:chalk);
         if(surveyWeather==NoOoluthWeather.Climate.Drought)
-            for(int i=1;i<=4;i++)c.DrawArc(new(0,i*76),49-i*6,.3f,2.7f,21,new Color(chalk,.82f-i*.13f),5,true);
-        for(int i=-1;i<=1;i++)
-        {
-            Vector2 a=new(i*44,-70+Mathf.Abs(i)*12);
-            c.DrawCircle(a,19,new Color("392621aa"));c.DrawArc(a,19,-2,.2f,14,chalk,2,true);
-        }
-        for(int i=0;i<3;i++)c.DrawLine(new(-85,26+i*7),new(123,-27+i*7),new Color(chalk,.75f),2,true);
-        for(int i=1;i<=45;i++)
-            c.DrawLine(new Vector2(96,-10)+Vector2.FromAngle((i-1)*.34f)*(i-1)*.67f,
-                new Vector2(96,-10)+Vector2.FromAngle(i*.34f)*i*.67f,chalk,3,true);
+            for(int i=1;i<=4;i++)
+                FieldArt.Paint(c,Piece.Print,FossilMark+new Vector2(i%2==0?13:-13,i*54+36),
+                    64-i*8,64-i*8,angle:.18f,tint:new Color(chalk,.86f-i*.13f));
     }
 
     // Sight coordinates belong to the painted panorama, not to the world map.

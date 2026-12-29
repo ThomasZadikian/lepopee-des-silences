@@ -1,3 +1,4 @@
+using Piece=FieldPiece;
 using Godot;
 using Gallery=NoOoluthProgress.Gallery;
 using Sky=NoOoluthWeather.Climate;
@@ -45,7 +46,7 @@ public partial class NoOoluth
         if(!GalleryOutside||!CanExplore)return false;
         foreach(var (mark,at,_) in GallerySites)
         {
-            if(click is {} point&&point.DistanceTo(at)>86||!SurveyNear(at)||!GalleryExposed(mark))continue;
+            if(click is {} point&&point.DistanceTo(at)>86&&point.DistanceTo(galleryInk[mark].Position)>64||!SurveyNear(at)||!GalleryExposed(mark))continue;
             StopMovement();arts.CancelContext();basinNoticeTimer=0;
             if(mark==Gallery.Outlook){ReadOutlook();return true;}
             RecordGallery(mark);
@@ -134,7 +135,9 @@ public partial class NoOoluth
     {
         foreach(var (mark,at,_) in GallerySites)
         {
-            var c=new Node2D{Name="Fil"+mark,Position=at,Visible=false,ZIndex=NoOoluthScenery.ActorDepth(GroundAt(at))-1};
+            // The arch masks the footing. Place the tread on the visible lip immediately above it.
+            var display=mark==Gallery.Steps?at+new Vector2(-14,-106):at;
+            var c=new Node2D{TextureFilter=TextureFilterEnum.LinearWithMipmaps,Name="Fil"+mark,Position=display,Visible=false,ZIndex=NoOoluthScenery.ActorDepth(GroundAt(at))-1};
             c.Draw+=()=>PaintGallery(c,mark);
             galleryInk.Add(mark,c);world.AddChild(c);
         }
@@ -150,54 +153,30 @@ public partial class NoOoluth
     }
     void PaintGallery(Node2D c,Gallery mark)
     {
-        Color dark=new("322328"),oak=new("8d5433"),lit=new("d39d60"),silver=new("deeff8");
-        void Timber(Vector2 a,Vector2 b,float width)
-        {
-            c.DrawLine(a,b,dark,width+4,true);c.DrawLine(a,b,oak,width,true);
-            c.DrawLine(a+new Vector2(-2,-2),b+new Vector2(-2,-2),lit,2,true);
-        }
-        c.DrawSetTransform(new(0,4),0,new(1,.2f));c.DrawCircle(Vector2.Zero,53,new Color("1e21226a"));
         float lift=reduced?0:Mathf.Sin(clock*2)*2;
-        c.DrawSetTransform(Vector2.Zero);
-        if(mark==Gallery.Drift)
+        float y;
+        switch(mark)
         {
-            c.DrawSetTransform(new(0,lift),-.23f);
-            for(int i=-1;i<2;i++)Timber(new(-45+i*9,13*i),new(42-i*10,8*i-3),10);
-            c.DrawPolyline([new(-15,-13),new(-36,-26),new(-39,-38)],dark,4,true);
-            c.DrawPolyline([new(-63,20),new(-33,23),new(1,21),new(30,24)],new Color("d6fdff9a"),2,true);
+            case Gallery.Drift:
+                FieldArt.Paint(c,Piece.Wake,new(0,16),151,53);
+                FieldArt.Paint(c,Piece.Drift,new(0,lift),150,79);
+                y=lift;break;
+            case Gallery.Steps:
+                FieldArt.Paint(c,Piece.Tread,new(0,0),129,65,angle:.16f);
+                y=0;break;
+            case Gallery.Outlook:
+                FieldArt.Paint(c,Piece.Scope,new(0,7),151,133,.93f);
+                y=-36;break;
+            default:
+                FieldArt.Paint(c,Piece.Bollard,new(0,7),111,98,.93f);
+                y=-44;break;
         }
-        else if(mark==Gallery.Steps)
-        {
-            c.DrawSetTransform(Vector2.Zero,.23f);
-            for(int y=-18;y<=18;y+=18)
-            {
-                c.DrawLine(new(-43,y),new(43,y),new Color("413638cf"),8,true);
-                c.DrawLine(new(-43,y-3),new(43,y-3),new Color("c19d76"),2,true);
-            }
-        }
-        else
-        {
-            int h=mark==Gallery.Outlook?61:31;
-            Timber(new(-32,-h+6),new(32,-h+10),9);
-            foreach(int x in new[]{-32,32})
-            {
-                Timber(new(x,0),new(x,-h),14);
-                c.DrawCircle(new(x,-h),7,lit);c.DrawCircle(new(x,-h),4,oak);
-            }
-            if(mark==Gallery.Outlook)
-            {
-                Timber(new(-32,-h),new(-32,-100),4);
-                c.DrawColoredPolygon([new(-31,-99),new(4,-95),new(20,-88),new(-2,-89),new(-31,-82)],new Color("da8829"));
-            }
-            c.DrawSetTransform(new(0,-h+13));
-        }
-        Vector2[] thread=[new(-53,-3),new(-24,0),new(20,1),new(48,-6)];
-        c.DrawPolyline(thread,dark,5,true);c.DrawPolyline(thread,silver,2,true);
-        for(int i=-1;i<=1;i++)c.DrawLine(new(5*i-3,-8),new(5*i+2,9),silver,2,true);
+        if(mark is Gallery.Outlook or Gallery.Steps)
+            FieldArt.Paint(c,Piece.Knots,new(0,y),99,12,angle:mark==Gallery.Steps?.16f:0);
         if(!reduced&&!CityNotes.HasFlag(mark))
         {
             float t=(clock*.43f)%1;
-            c.DrawCircle(new(-39+78*t,0),4,new Color(Colors.White,Mathf.Sin(t*Mathf.Pi)));
+            FieldArt.Paint(c,Piece.Glint,new(-35+70*t,y),22,22,tint:new Color(Colors.White,Mathf.Sin(t*Mathf.Pi)));
         }
     }
 }

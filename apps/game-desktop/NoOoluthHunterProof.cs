@@ -11,6 +11,8 @@ public partial class NoOoluth
         CheckClimate(terrain.Can(Foot)&&ObserveHunter()&&HunterPrompt,"Affût inaccessible");
         HunterInput(new InputEventKey{Keycode=Key.Escape,Pressed=true});
         CheckClimate(!HunterPrompt&&!NativeProfile.NoOoluth.HunterGone,"Combat imposé");
+        CheckClimate(ObserveHunter(SnoutAt)&&HunterPrompt,"Clic sur les remous inaccessible depuis la berge");
+        HunterInput(new InputEventKey{Keycode=Key.Escape,Pressed=true});
         TestWalk(Molt);
         CheckClimate(ObserveHunter()&&NativeProfile.NoOoluth.MoltRead,"Nid inaccessible sans combat");
         storyBarrierMessage!.Hide();TestWalk(Lookout);

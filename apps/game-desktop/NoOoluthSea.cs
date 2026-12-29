@@ -1,3 +1,4 @@
+using Piece=FieldPiece;
 using Godot;
 using Sea=NoOoluthProgress.Sea;
 using Sky=NoOoluthWeather.Climate;
@@ -47,7 +48,7 @@ public partial class NoOoluth
     {
         foreach(var (mark,at,_,_) in SeaSites)
         {
-            var c=new Node2D{Name="Calcite"+mark,Position=at,Visible=false,ZIndex=NoOoluthScenery.ActorDepth(GroundAt(at))-1};
+            var c=new Node2D{TextureFilter=TextureFilterEnum.LinearWithMipmaps,Name="Calcite"+mark,Position=at,Visible=false,ZIndex=NoOoluthScenery.ActorDepth(GroundAt(at))-1};
             c.Draw+=()=>PaintSea(c,mark);
             seaInk.Add(mark,c);world.AddChild(c);
         }
@@ -63,24 +64,9 @@ public partial class NoOoluth
     }
     void PaintSea(Node2D c,Sea mark)
     {
-        Color umber=new("493629ac"),chalk=new("ffefbedd");
-        c.DrawSetTransform(Vector2.Zero,mark==Sea.Rift?-.28f:.16f,new(1,.64f));
-        if(mark==Sea.Stair)
-        {
-            for(int j=-1;j<=1;j++)
-            {
-                int y=j*23;
-                Vector2[] edge=[new(-52,y+4),new(-24,y-2),new(13,y+1),new(52,y-3)];
-                c.DrawPolyline(edge,umber,8,true);
-                c.DrawPolyline(edge,chalk,2,true);
-            }
-            var shell=Enumerable.Range(0,66).Select(i=>Vector2.Right.Rotated(.22f*i)*(.37f*i)+new Vector2(17,0)).ToArray();
-            c.DrawPolyline(shell,umber,6,true);c.DrawPolyline(shell,chalk,3,true);
-        }
-        else c.DrawPolyline([new(-17,58),new(1,20),new(-9,6),new(7,-24),new(4,-63)],umber,8,true);
-        Vector2[] line=[new(-69,22),new(-40,11),new(-35,14),new(-13,4),new(9,1),new(19,-8),new(64,-18)];
-        c.DrawPolyline(line,new Color("bb935570"),15,true);
-        c.DrawPolyline(line,chalk,4,true);
+        Color chalk=new("ffefbedd");
+        if(mark==Sea.Stair)FieldArt.Paint(c,Piece.Stairs,Vector2.Zero,138,116);
+        else FieldArt.Paint(c,Piece.Vein,Vector2.Zero,154,99);
         if(reduced||NativeProfile.NoOoluth.Rubbings.HasFlag(mark))return;
         for(int i=0;i<8;i++)
         {

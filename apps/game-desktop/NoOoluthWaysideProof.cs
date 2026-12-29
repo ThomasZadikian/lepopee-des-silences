@@ -18,6 +18,14 @@ public partial class NoOoluth
     }
     async Task VerifyWaysides()
     {
+        foreach(var piece in Enum.GetValues<FieldPiece>())
+        {
+            var texture=FieldArt.Texture(piece);
+            CheckClimate(texture.GetWidth()>32&&texture.GetHeight()>32,"Découpe invalide "+piece);
+        }
+        CheckClimate(shoreArt.Count==ShoreSites.Length&&shoreArt.Values.All(n=>n.GetParent()==world)&&
+            nestArt.GetParent()==world&&snoutArt.GetParent()==world,"Indices du rivage hors du monde");
+        GD.Print("NOOOLUTH_FIELD_ART_OK "+Enum.GetValues<FieldPiece>().Length);
         var before=NativeProfile.NoOoluth.Export();var bag=inventory.Export();var origin=pose;
         var facts=climateDiscoveries.ToArray();var sky=currentClimate;
         int herbs=inventory.Count(ClearingEncounter.HerbKey),mana=inventory.ManaFor("mina");

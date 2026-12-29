@@ -1,3 +1,4 @@
+using Piece=FieldPiece;
 using Godot;
 using Leds.GameEngine.Domain.Combats.Tactical;
 
@@ -41,41 +42,34 @@ public partial class NoOoluth
     bool MarshActive=>NativeProfile.NoOoluth.CityLabBriefed&&currentClimate is NoOoluthWeather.Climate.Calm or NoOoluthWeather.Climate.Transition
         &&pendingClimate==null&&Foot.DistanceSquaredTo(Lookout)<1450*1450;
     bool NearMarsh(Vector2 point)=>Foot.DistanceTo(point)<105&&Height==NoOoluthTerrain.Ground&&terrain.Segment(pose,point,out _,2);
+    static readonly Vector2 SnoutAt=Lookout+new Vector2(112,126);
+    Node2D nestArt=null!,snoutArt=null!;
+    void BuildMarsh()
+    {
+        nestArt=new Node2D{TextureFilter=TextureFilterEnum.LinearWithMipmaps,Name="Mue",Position=Molt,ZIndex=NoOoluthScenery.ActorDepth(GroundAt(Molt))-1,Visible=false};
+        snoutArt=new Node2D{TextureFilter=TextureFilterEnum.LinearWithMipmaps,Name="Remous",Position=SnoutAt,ZIndex=-3300,Visible=false};
+        world.AddChild(nestArt);world.AddChild(snoutArt);
+        nestArt.Draw+=()=>FieldArt.Paint(nestArt,Piece.Shed,Vector2.Zero,104,86,.74f);
+        snoutArt.Draw+=()=>FieldArt.Paint(snoutArt,Piece.Snout,Vector2.Zero,137,79);
+    }
+    void RefreshMarsh()
+    {
+        if(nestArt==null)return;
+        nestArt.Visible=MarshActive&&!HotelActive&&!LabActive;
+        snoutArt.Visible=nestArt.Visible&&!NativeProfile.NoOoluth.HunterGone;
+        if(snoutArt.Visible)snoutArt.Position=SnoutAt+Vector2.Down*(reduced?0:Mathf.Sin(clock*2)*2);
+    }
     void DrawHunter()
     {
         if(!CanExplore||!MarshActive)return;
-        var site=world.Transform*Lookout;
-        var nest=world.Transform*Molt;
-        var dark=new Color("242e27");var amber=new Color("d9b677");
-        for(int i=0;i<5;i++)
-        {
-            var p=nest+new Vector2(i*6-12,-Mathf.Sin(i*.8f)*5);
-            hud.DrawArc(p,9,0,Mathf.Pi,10,dark,5,true);
-            hud.DrawArc(p,9,0,Mathf.Pi,10,amber,2,true);
-        }
         bool here=!NativeProfile.NoOoluth.HunterGone;
-        if(here)
-        {
-            var water=site+Vector2.Down*35;
-            float wave=reduced?0:Mathf.Sin(clock*2);
-            for(int i=0;i<3;i++)
-            {
-                var off=new Vector2(26+i*7+wave*2,4+i*3);
-                hud.DrawPolyline([water-new Vector2(off.X,-off.Y),water+Vector2.Up*(6+i*2),water+off],new Color(.83f,.95f,.84f,.5f-i*.1f),1.5f,true);
-            }
-            foreach(float x in new[]{-10f,10f})
-            {
-                var p=water+new Vector2(x,0);
-                hud.DrawCircle(p,6,dark);hud.DrawArc(p,6,Mathf.Pi,Mathf.Tau,12,amber,1.8f,true);
-            }
-        }
         string? hint=NearMarsh(Molt)?"E · Examiner le nid de mue":here&&NearMarsh(Lookout)?"E · Observer les remous":null;
         if(hint!=null&&basinNoticeTimer<=0)NativeUi.DrawBubble(hud,new((hud.Size.X-394)/2,hud.Size.Y-128),394,hint);
     }
     bool ObserveHunter(Vector2? click=null)
     {
         if(!CanExplore||!MarshActive)return false;
-        bool Hit(Vector2 at)=>NearMarsh(at)&&(click==null||click.Value.DistanceTo(at)<80);
+        bool Hit(Vector2 at)=>NearMarsh(at)&&(click==null||click.Value.DistanceTo(at)<80||at==Lookout&&click.Value.DistanceTo(SnoutAt)<65);
         if(Hit(Molt))
         {
             StopMovement();arts.CancelContext();

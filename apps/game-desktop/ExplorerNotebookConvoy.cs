@@ -1,3 +1,4 @@
+using Piece=FieldPiece;
 using Godot;
 using Convoy=NoOoluthProgress.Convoy;
 
@@ -35,12 +36,13 @@ internal sealed partial class ExplorerNotebook
             new(840,331),new(522,245),23,ivory);
         if(p.ConvoyNotes.HasFlag(Convoy.Wake)||p.NurserySeen)
         {
-            var pulses=new Control{Name="Pulsations",Position=new(843,601),Size=new(128,32),MouseFilter=Control.MouseFilterEnum.Ignore};
+            var pulses=new Control{TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps,Name="Pulsations",Position=new(843,601),Size=new(128,32),MouseFilter=Control.MouseFilterEnum.Ignore};
             pulses.Draw+=()=>
             {
+                FieldArt.Paint(pulses,Piece.Moth,new(0,15),40,30);
                 var light=new Color("a5e8df");
-                pulses.DrawCircle(new(10,14),7,light);pulses.DrawCircle(new(39,14),7,light);
-                pulses.DrawLine(new(62,14),new(118,14),light,11,true);
+                pulses.DrawCircle(new(32,14),5,light);pulses.DrawCircle(new(53,14),5,light);
+                pulses.DrawLine(new(72,14),new(119,14),light,8,true);
             };
             journal.AddChild(pulses);
             Write(journal,"Deux éclats brefs, un long.",new(990,598),new(382,40),21,Gold);

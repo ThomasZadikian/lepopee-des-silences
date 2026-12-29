@@ -404,3 +404,12 @@ Au pied de l’ammonite, se décaler vers la gauche ou la droite pour lire la r�
 
 - `noooluth-story-gates-smoke` vérifie les appuis et les chemins depuis les accès permanents sous les six climats.
 - `noooluth-lab-smoke` attend `NOOOLUTH_WAYSIDES_OK`. Le scénario utilise une partie de test après le briefing, repositionne le groupe entre les zones et emploie la marche native sur les approches et entre T5 et F2. Il vérifie clavier et clic, refus, erreur, annulation, changement de climat, voies gratuites et Arts, les deux ordres du dessin, le carnet et la reprise d’une archive manuelle temporaire. La consommation de l’herbe et le groupe à zéro PM sont simulés par des états d’inventaire de test.
+
+### Revue graphique des lots 7.1 à 7.12
+
+Les objets du rivage, du Marécage, des pistes, du Bosquet, des Pilotis, du massif, des expéditions et des trois détours utilisent des découpes WebP transparentes. Les planches de travail ont été générées pour cette passe puis séparées en 57 textures dans `apps/game-desktop/assets/noooluth/fieldwork/`. Les fleurs du sous-bois proviennent de la bibliothèque de décors existante. Les ressources et leurs paramètres d’import sont versionnés ensemble.
+
+- `NoOoluthFieldArt.cs` conserve le rapport d’aspect de chaque pièce et définit son pivot sur le contact au sol ou le centre du détail. Utiliser les mipmaps et le filtrage linéaire des décors. Les sprites des acteurs conservent leur propre filtrage.
+- Les objets physiques suivent les couches du monde, y compris les indices du rivage et du Marécage. Le pollen, les ondes, les signaux rythmiques et les guides de visée restent animés indépendamment. Les trois formes des membranes ont chacune une version ouverte et fermée. Le carnet reprend les spécimens observés.
+- Le museau est visible dans l’eau et le fil des Cent Marches au-dessus de l’arche. Un clic sur le détail visible ou sur le point d’origine exige toujours d’être à portée du même appui. Les routes, les conditions de saison, les données persistantes et les récompenses restent inchangées.
+- `noooluth-lab-smoke` exige aussi `NOOOLUTH_FIELD_ART_OK`. Le test charge les textures, vérifie leurs dimensions et le rattachement au monde, puis exerce les interactions. Contrôler séparément le rendu dans Godot avec les décors, la faune et les interfaces actifs. Vérifier la lisibilité à taille réelle des états de la dalle, de la pompe et de la lamelle, ainsi que l’échancrure de la feuille dans les deux lieux et le carnet.

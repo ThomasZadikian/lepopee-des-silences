@@ -1,3 +1,4 @@
+using Piece=FieldPiece;
 using Godot;
 using Grove=NoOoluthProgress.Grove;
 
@@ -5,14 +6,15 @@ public partial class NoOoluth
 {
     readonly Dictionary<Grove,Node2D> grovePlants=[];
     AudioStreamPlayer rustle=null!;
-    Texture2D flower=null!,husk=null!;
+    Texture2D husk=null!;
+    static readonly Piece[] OpenLeaves=[Piece.Fan,Piece.Heart,Piece.Blade],FoldedLeaves=[Piece.FanBud,Piece.HeartBud,Piece.BladeBud];
     void BuildGrove()
     {
         rustle=new AudioStreamPlayer{Stream=GD.Load<AudioStreamWav>("res://assets/audio/cues/foliage.wav"),VolumeDb=-13};
         AddChild(rustle);
         foreach(var (mark,at,_) in GroveSites)
         {
-            var plant=new Node2D{Name="Membrane"+mark,Position=at,Visible=false,
+            var plant=new Node2D{TextureFilter=TextureFilterEnum.LinearWithMipmaps,Name="Membrane"+mark,Position=at,Visible=false,
                 ZIndex=NoOoluthScenery.ActorDepth(GroundAt(at))-1};
             grovePlants[mark]=plant;world.AddChild(plant);
             plant.Draw+=()=>PaintGrove(plant,mark);
@@ -28,11 +30,7 @@ public partial class NoOoluth
         foreach(var (mark,plant) in grovePlants)
         {
             plant.Visible=InGrove&&Foot.DistanceSquaredTo(plant.Position)<1600*1600;
-            if(plant.Visible)
-            {
-                flower??=GD.Load<Texture2D>("res://assets/noooluth/props/forest-red-flower.webp");
-                plant.QueueRedraw();
-            }
+            if(plant.Visible)plant.QueueRedraw();
         }
     }
     float flightStart;
@@ -62,11 +60,7 @@ public partial class NoOoluth
         bool play=Performing&&waveSite==site;
         float t=reduced?0:clock;
         var rim=frost?new Color("d7fcff"):dark?new Color("b1ffe6"):new Color("ffe6ab");
-        var ink=new Color("341826");var sap=new Color("c48852");
-        void Stem(Vector2 a,Vector2 b,float w)
-        {
-            c.DrawLine(a,b,ink,w+4,true);c.DrawLine(a,b,sap,w,true);
-        }
+        var ink=new Color("341826");
         // Three silhouettes and a matching set of notches carry the cue without colour or sound.
         float rush=scenery.Ecology.Seconds-(float)scenery.Ecology.LastGroveRush;
         float progress=play?waveElapsed/waveBeat:
@@ -79,25 +73,16 @@ public partial class NoOoluth
                 (1-Mathf.SmoothStep(3.1f,3.8f,progress-(sky==NoOoluthWeather.Climate.Transition?2-rank:rank)*.28f));
             var root=new Vector2((i-1)*108,2);
             var bud=root+new Vector2(9*(i-1),-70-(i==1?34:0));
-            c.DrawTextureRect(flower,new Rect2(root-new Vector2(60,55),new(120,74)),false,new Color(.75f,.63f,.55f,.81f));
-            Stem(root,bud,6);
-            for(int j=0;j<=rank;j++)c.DrawLine(root+new Vector2(-9,-12-j*9),root+new Vector2(8,-16-j*9),rim,4,true);
-            float width=(1-.71f*close)*(i==0?47:35);
-            var bottom=bud+new Vector2(0,14);
-            for(int leaf=-2;leaf<=2;leaf++)
-            {
-                float side=leaf*.5f;
-                float height=i switch{0=>38-7*Mathf.Abs(leaf),1=>leaf==0?30:Mathf.Abs(leaf)==1?53:34,_=>61-18*Mathf.Abs(leaf)};
-                var tip=bud+new Vector2(width*side+4*Mathf.Sin(t*1.6f+i),-height+close*17);
-                var bend=bottom.Lerp(tip,.57f)+new Vector2(3*leaf,0);
-                var half=new Vector2(width*.36f,0);
-                c.DrawColoredPolygon([bottom,bend-half,tip,bend+half],ink);
-                c.DrawColoredPolygon([bottom,bend-half*.84f,tip+Vector2.Down*3,bend+half*.84f],
-                    new Color(leaf%2==0?"d45840":"973336").Lerp(rim,close*.68f+(dark?.2f:0)));
-                c.DrawLine(bottom,tip,rim,dark?2.8f:1.6f,true);
-            }
+            FieldArt.Paint(c,Piece.Foliage,root+new Vector2(0,7),110,48,.9f,tint:new Color("af9164"));
+            float height=i==1?148:124;
+            float sway=.034f*Mathf.Sin(t*1.6f+i);
+            var light=frost?new Color(.83f,1.26f,1.51f):dark?new Color(1.23f,1.18f,1.12f):Colors.White;
+            if(close<1)FieldArt.Paint(c,OpenLeaves[i],root,119,height,.94f,sway,new Color(light,1-close));
+            if(close>0)FieldArt.Paint(c,FoldedLeaves[i],root,93,height-9,.94f,sway,new Color(light,close));
+            for(int j=0;j<=rank;j++)
+                FieldArt.Cord(c,root+new Vector2(-7,-12-j*7),root+new Vector2(8,-16-j*7),5,new Color(1.8f,2,2));
             if(frost||site==Grove.Pollen&&i==1)
-                c.DrawPolyline([bud+new Vector2(-21,-9),bud+new Vector2(0,-17),bud+new Vector2(19,-6)],rim,4,true);
+                FieldArt.Paint(c,Piece.Pollen,bud,90,64,tint:rim);
             if(site==Grove.Pollen||dark)
                 for(int j=0;j<7;j++)
                 {
@@ -105,19 +90,11 @@ public partial class NoOoluth
                     c.DrawCircle(bud+new Vector2(23*Mathf.Sin(j*5+d*3),-63+115*d),2+j%2,new Color(rim,1-d*.74f));
                 }
         }
-        if(sky==NoOoluthWeather.Climate.Drought&&site==Grove.Wave)
-        {
-            for(int i=0;i<3;i++)
-            {
-                var a=new Vector2(32+i*27,18-i*5);
-                c.DrawColoredPolygon([a,a+new Vector2(13,-11),a+new Vector2(26,-8),a+new Vector2(10,4)],sap);
-                c.DrawLine(a,a+new Vector2(23,-7),rim,2,true);
-            }
-        }
         if(site==Grove.Wave)
         {
-            var end=play&&liftedBranch?new Vector2(-6,-94):new Vector2(-14,17);
-            Stem(new(-120,25),end,6);Stem(end,end+new Vector2(28,-19),3);
+            if(sky==NoOoluthWeather.Climate.Drought)FieldArt.Paint(c,Piece.Pods,new(74,10),94,47);
+            float tilt=play&&liftedBranch?-.8f:0;
+            FieldArt.Paint(c,Piece.Fork,new Vector2(-128,22)+Vector2.Right.Rotated(tilt)*70,152,74,.68f,tilt+.25f);
         }
         if(site==Grove.Thicket&&dark)
         {
@@ -130,9 +107,7 @@ public partial class NoOoluth
         }
         if(site==Grove.Clearing||site==Grove.Pollen)
         {
-            var at=new Vector2(-61,24);
-            c.DrawArc(at,17,.4f,3.9f,16,ink,6,true);c.DrawArc(at,17,.4f,3.9f,16,rim,2,true);
-            for(int i=-1;i<=1;i++)c.DrawCircle(at+new Vector2(i*12,-21),5,ink);
+            FieldArt.Paint(c,Piece.Print,new(-61,24),57,53,angle:-.35f);
         }
         if(site==Grove.Clearing&&!inventory.Collected(NativePrologueInventory.HuskSite)&&
             (ReadyHusk||NativeProfile.NoOoluth.Folds.HasFlag(Grove.Clearing)||play&&waveStep>=2))

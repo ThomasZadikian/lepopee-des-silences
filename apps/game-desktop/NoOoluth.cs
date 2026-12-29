@@ -312,7 +312,7 @@ public partial class NoOoluth : Node2D
         var resumeButton=menu.AddChoice("Reprendre",()=>menu.Hide());
         resumeButton.Name="Reprendre";
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
-        BuildRestUi();BuildStoryBarrierUi();BuildCalfTrail();BuildSurveySites();BuildGrove();BuildWaysides();BuildBell();BuildStation();BuildSea();BuildGalleries();
+        BuildRestUi();BuildStoryBarrierUi();BuildCalfTrail();BuildSurveySites();BuildGrove();BuildWaysides();BuildShore();BuildMarsh();BuildBell();BuildStation();BuildSea();BuildGalleries();
         menu.Choices.AddThemeConstantOverride("separation",9);
         foreach(var b in menu.Choices.GetChildren().OfType<Button>())
         {
@@ -621,7 +621,7 @@ public partial class NoOoluth : Node2D
         UpdateNightFilter();
         ExplorationCharsets.Place(hero,pose.Foot,Cell,row,ExplorationCharsets.Frame(stride,moved>.01f),flip);
         hero.ZIndex=NoOoluthScenery.ActorDepth(pose);
-        RefreshCalfTrail();RefreshSurveySites();RefreshGrove();RefreshBell();RefreshStation();RefreshSea();RefreshGalleries();RefreshConvoy();RefreshWaysides();
+        RefreshCalfTrail();RefreshSurveySites();RefreshGrove();RefreshBell();RefreshStation();RefreshSea();RefreshGalleries();RefreshConvoy();RefreshWaysides();RefreshShore();RefreshMarsh();
         scenery.Update(center,viewport,zoom,pose,hero,dt,CanExplore||Performing,NightAmount,DawnAmount,DuskAmount);
         RefreshTownActors();RenderTownActors(dt);
         AdvancePassage(dt);

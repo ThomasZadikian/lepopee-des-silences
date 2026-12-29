@@ -1,3 +1,4 @@
+using Piece=FieldPiece;
 using Godot;
 using Convoy=NoOoluthProgress.Convoy;
 using Sky=NoOoluthWeather.Climate;
@@ -81,7 +82,7 @@ public partial class NoOoluth
             if(!convoys.TryGetValue(mark,out var group))
             {
                 if(!show)continue;
-                group=new Node2D{Name="Convoy"+mark,Position=at,ZIndex=NoOoluthScenery.ActorDepth(GroundAt(at))-1};
+                group=new Node2D{TextureFilter=TextureFilterEnum.LinearWithMipmaps,Name="Convoy"+mark,Position=at,ZIndex=NoOoluthScenery.ActorDepth(GroundAt(at))-1};
                 world.AddChild(group);convoys.Add(mark,group);
                 var texture=GD.Load<Texture2D>("res://assets/noooluth-bassin/faune.webp");
                 for(int i=0;i<3;i++)
@@ -113,9 +114,7 @@ public partial class NoOoluth
         if(mark==Convoy.Cleft)
         {
             var end=SwimAt(mark,1);
-            Vector2[] crack=[end+new Vector2(-32,-13),end,end+new Vector2(17,21),end+new Vector2(45,28)];
-            c.DrawPolyline(crack,new Color("89bda483"),15,true);
-            c.DrawPolyline(crack,new Color("0d1323"),10,true);
+            FieldArt.Paint(c,Piece.Fissure,end,119,74,angle:.61f,tint:new Color("668e88"));
         }
         for(int i=0;i<3;i++)
         {

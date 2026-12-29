@@ -1,3 +1,4 @@
+using Piece=FieldPiece;
 using Godot;
 using Trace = NoOoluthProgress.Trace;
 
@@ -72,40 +73,42 @@ public partial class NoOoluth
         return false;
     }
 
+    readonly Dictionary<ShoreSite,Node2D> shoreArt=[];
+    void BuildShore()
+    {
+        foreach(var site in ShoreSites)
+        {
+            var c=new Node2D{TextureFilter=TextureFilterEnum.LinearWithMipmaps,Name=site.Loose?"ShoreRule":"Shore"+site.Mark,Position=site.At,Visible=false,
+                ZIndex=site.Loose?-3300:NoOoluthScenery.ActorDepth(GroundAt(site.At))-1};
+            shoreArt.Add(site,c);world.AddChild(c);
+            c.Draw+=()=>
+            {
+                if(site.Loose)FieldArt.Paint(c,Piece.Ruler,Vector2.Zero,106,47,angle:-.27f);
+                else switch(site.Mark)
+                {
+                    case Trace.Scale:FieldArt.Paint(c,Piece.Tuff,Vector2.Zero,96,124,.9f);break;
+                    case Trace.Bark:FieldArt.Paint(c,Piece.Stump,Vector2.Zero,117,112,.9f);break;
+                    case Trace.Reed:FieldArt.Paint(c,Piece.Staff,Vector2.Zero,81,106,.87f);break;
+                    case Trace.Spiral:FieldArt.Paint(c,Piece.Ammonite,Vector2.Zero,99,96,.86f);break;
+                }
+            };
+        }
+    }
+    void RefreshShore()
+    {
+        foreach(var (site,node) in shoreArt)
+        {
+            node.Visible=ShoreVisible(site);
+            if(node.Visible)node.Modulate=NativeProfile.NoOoluth.Shore.HasFlag(site.Mark)?new Color("d8c8b9"):Colors.White;
+        }
+    }
     void DrawShore()
     {
         if(!CanExplore||!NativeProfile.NoOoluth.CityLabBriefed)return;
         foreach(var s in ShoreSites)
         {
             if(!ShoreVisible(s))continue;
-            var at=world.Transform*s.At;
             bool known=NativeProfile.NoOoluth.Shore.HasFlag(s.Mark);
-            var ink=new Color("302723");
-            var ivory=new Color(known?"c5b794":"fce6b2");
-            void Stroke(Vector2 a,Vector2 b,float width)
-            {
-                hud.DrawLine(at+a,at+b,ink,width+2,true);
-                hud.DrawLine(at+a,at+b,ivory,width,true);
-            }
-            if(s.Mark==Trace.Spiral)
-            {
-                Vector2 last=Vector2.Zero;
-                for(int i=1;i<=38;i++)
-                {
-                    var p=Vector2.Right.Rotated(i*.29f)*(.45f*i);
-                    Stroke(last,p,1.8f);last=p;
-                }
-            }
-            else
-            {
-                var axis=s.Loose?new Vector2(.94f,-.34f):new Vector2(.12f,-.99f);
-                Stroke(-axis*11,axis*23,s.Mark==Trace.Scale?6:3);
-                for(int i=0;i<4;i++)
-                {
-                    var p=axis*(i*7-5);
-                    Stroke(p-axis.Orthogonal()*3,p+axis.Orthogonal()*(i==3?15:7),1.6f);
-                }
-            }
             if(pendingClimate!=null||basinNoticeTimer>0||BasinObservation!=null||!InReach(s))continue;
             var label=known?"Relire le relevé":Lift(s)?"Soulever la règle · 10 PM":s.Label;
             NativeUi.DrawBubble(hud,new((hud.Size.X-420)/2,hud.Size.Y-128),420,"E · "+label);

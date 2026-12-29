@@ -87,6 +87,7 @@ public partial class NoOoluth
         Reload();
         CheckClimate(ApplyClimate(Sky.Calm)&&!GalleryExposed(Gallery.Drift)&&CityNotes.HasFlag(Gallery.Drift),"Dessin perdu au reflux");
         TestWalk(WindSites.Single(s=>s.Mark==Station.Plate).At);TestWalk(StepsAt);Press();FinishReading();
+        Click(galleryInk[Gallery.Steps].Position);CheckClimate(GroveBusy,"Marche visible non cliquable");FinishReading();
         CheckClimate(NativeProfile.NoOoluth.CanTraceGalleries&&!StationFixed,"Retour par les Cent Marches");
         notebook.VerifyGalleryPage(true,false);
         Office("se tait");Reload();

@@ -1,3 +1,4 @@
+using Piece=FieldPiece;
 using Godot;
 using Study=NoOoluthProgress.FieldStudy;
 
@@ -22,13 +23,13 @@ internal sealed partial class ExplorerNotebook
             Left("Trois mains sur la règle des gardiens.",366,21,ochre);
             Left("À la Transition, chercher la première marche",406,20,ochre);
             Left("au nord, vers le Lit des ammonites.",439,20,ochre);
-            var rule=new Control{Name="GaugeDrawing",Position=new(130,544),MouseFilter=Control.MouseFilterEnum.Ignore};
+            var rule=new Control{TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps,Name="GaugeDrawing",Position=new(114,476),MouseFilter=Control.MouseFilterEnum.Ignore};
             rule.Draw+=()=>
             {
-                rule.DrawLine(new(0,0),new(460,0),ochre,3,true);
-                for(int i=0;i<24;i++)rule.DrawLine(new(20*i,0),new(20*i,i%4==0?23:9),ochre,2,true);
-                for(int i=0;i<3;i++)FieldInk.Hand(rule,new(55+i*133,96),4.4f-i*.9f,ochre);
-                rule.DrawPolyline([new(365,104),new(396,104),new(396,80),new(428,80),new(428,56),new(461,56)],ochre,3,true);
+                FieldArt.Paint(rule,Piece.Sketch,new(89,96),173,181);
+                FieldArt.Paint(rule,Piece.Staff,new(218,96),102,178);
+                FieldArt.Paint(rule,Piece.Palms,new(381,59),179,103);
+                FieldArt.Paint(rule,Piece.Steps,new(383,143),115,90);
             };
             journal.AddChild(rule);
             Left("« À toi de prendre la relève. »",679,21,ochre);
@@ -41,11 +42,11 @@ internal sealed partial class ExplorerNotebook
             return;
         }
         Write(journal,chalk&&leaf?"Une même échancrure":"La feuille absente",new(837,230),new(555,68),37,Gold).AddThemeFontOverride("font",headings);
-        var sketch=new Control{Name="LeafDrawing",Position=new(1104,435),MouseFilter=Control.MouseFilterEnum.Ignore};
+        var sketch=new Control{TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps,Name="LeafDrawing",Position=new(1104,435),MouseFilter=Control.MouseFilterEnum.Ignore};
         sketch.Draw+=()=>
         {
-            if(chalk)FieldInk.Leaf(sketch,new(leaf?-82:0,-24),3.05f,-.21f,true,true);
-            if(leaf)FieldInk.Leaf(sketch,new(chalk?82:0,32),3.05f,-.21f,false,true);
+            if(chalk)FieldArt.Paint(sketch,Piece.Imprint,new(leaf?-111:0,3),237,253);
+            if(leaf)FieldArt.Paint(sketch,Piece.Leaf,new(chalk?112:0,3),231,253);
         };
         journal.AddChild(sketch);
         string note=chalk&&leaf?"Du Vent rouge aux Membranes, la même nervure se brise au même endroit. Même le vide a gardé sa forme.":

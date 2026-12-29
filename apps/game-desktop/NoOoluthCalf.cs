@@ -1,3 +1,4 @@
+using Piece=FieldPiece;
 using Godot;
 using Track=NoOoluthProgress.Track;
 
@@ -73,8 +74,8 @@ public partial class NoOoluth
 
     void BuildCalfTrail()
     {
-        tracksInk=new Node2D{Name="EmpreintesOreanes",ZIndex=-3300,Visible=false};
-        lanternInk=new Node2D{Name="LanterneDesEclaireurs",Position=RoofTracks,Visible=false,
+        tracksInk=new Node2D{TextureFilter=TextureFilterEnum.LinearWithMipmaps,Name="EmpreintesOreanes",ZIndex=-3300,Visible=false};
+        lanternInk=new Node2D{TextureFilter=TextureFilterEnum.LinearWithMipmaps,Name="LanterneDesEclaireurs",Position=RoofTracks,Visible=false,
             ZIndex=NoOoluthScenery.ActorDepth(GroundAt(RoofTracks))-1};
         world.AddChild(tracksInk);world.AddChild(lanternInk);
         tracksInk.Draw+=PaintTracks;lanternInk.Draw+=PaintScoutLantern;
@@ -91,25 +92,7 @@ public partial class NoOoluth
         }
         tracksInk.Visible=lanternInk.Visible=visible;
     }
-    void PaintScoutLantern()
-    {
-        var c=lanternInk;
-        var line=new Color("392919");var light=new Color("ffdb88");
-        void Wood(Vector2 a,Vector2 b)
-        {
-            c.DrawLine(a,b,line,8,true);c.DrawLine(a,b,new Color("af8050"),3,true);
-        }
-        Wood(new(-8,3),new(-22,-103));Wood(new(-20,-79),new(14,-94));
-        c.DrawLine(new(11,-92),new(16,-73),line,3,true);
-        c.DrawSetTransform(new(16,-60),-.21f);
-        for(int i=1;i<=5;i++)c.DrawCircle(Vector2.Zero,10+6*i,new Color(1,.67f,.18f,.065f));
-        c.DrawRect(new(-10,-13,20,26),line);c.DrawRect(new(-7,-10,14,19),light);
-        c.DrawLine(new(0,-12),new(0,12),line,2);
-        c.DrawLine(new(-13,-12),new(13,-12),line,4);
-        c.DrawSetTransform(new(6,-6),.15f);
-        c.DrawRect(new(-14,-10,28,17),line);c.DrawRect(new(-12,-8,24,13),new Color("b58048"));
-        c.DrawLine(new(-5,-9),new(-5,7),light,2);c.DrawLine(new(5,-9),new(5,7),light,2);
-    }
+    void PaintScoutLantern()=>FieldArt.Paint(lanternInk,Piece.Lantern,new(0,9),106,134,.94f);
     void PaintTracks()
     {
         var c=tracksInk;
@@ -126,11 +109,8 @@ public partial class NoOoluth
             for(int i=0;i<count;i++)
             {
                 var at=origin+i*step+step.Orthogonal().Normalized()*(i%2==0?radius:-radius);
-                c.DrawSetTransform(at,step.Angle(),new Vector2(radius,radius*.74f));
-                c.DrawCircle(Vector2.Zero,1,new Color("231e18",rain&&!gold?.28f:.69f));
-                var edge=gold?new Color("ffd66c"):rim;
-                c.DrawArc(Vector2.Zero,.99f,.94f,4.2f,12,new Color(edge,.76f),.16f,true);
-                for(int n=-1;n<=1;n++)c.DrawCircle(new(.68f,n*.42f),.18f,edge);
+                var tint=gold?new Color(2.1f,1.86f,1.1f):new Color(rim.Lerp(Colors.White,.55f),rain?.48f:.80f);
+                FieldArt.Paint(c,Piece.Print,at,radius*2.15f,radius*2.15f,angle:step.Angle()+Mathf.Pi/2+.13f*Mathf.Sin(3.55f*i),tint:tint);
             }
         }
         Path(RoofTracks+new Vector2(-72,-12),new(-44,-6),10,8);
@@ -139,15 +119,9 @@ public partial class NoOoluth
         Path(BriarTracks+new Vector2(-30,0),new(-12,46),6,16);
         Path(ForkTracks,new(0,-37),6,9);Path(ForkTracks+new Vector2(47,4),new(47,1),6,16);
         Path(BankTracks+new Vector2(0,96),new(2,-39),6,9);
-        c.DrawSetTransform(PoolTracks,0,new(1,.6f));
-        c.DrawCircle(Vector2.Zero,68,new Color("17393788"));
-        c.DrawArc(Vector2.Zero,67,.2f,2.7f,25,rim,2,true);
-        for(int i=-3;i<=3;i++)
-        {
-            var a=new Vector2(i*15,29-Mathf.Abs(i)*6);
-            c.DrawLine(a,a+new Vector2(8,-53),new Color("446238"),6,true);
-            c.DrawLine(a,a+new Vector2(8,-53),new Color(rim,trackStyle.Edge||rain?.95f:.48f),2,true);
-        }
+        FieldArt.Paint(c,Piece.Wake,PoolTracks,169,102);
+        FieldArt.Paint(c,Piece.Reeds,PoolTracks+new Vector2(-14,-16),122,89,
+            tint:trackStyle.Edge||rain?Colors.White:new Color("c5be9fcc"));
         Path(PoolTracks+new Vector2(0,130),new(1,-32),3,9);
         if(trackStyle.Veil)Path(PoolTracks+new Vector2(0,35),new(0,-23),5,9,true);
     }

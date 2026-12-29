@@ -1,3 +1,4 @@
+using Piece=FieldPiece;
 using Godot;
 using Bell=NoOoluthProgress.Bell;
 
@@ -18,7 +19,7 @@ public partial class NoOoluth
         AddChild(knock);
         foreach(var (mark,at,level,_) in BellSites)
         {
-            var node=new Node2D{Name="Knots"+mark,Position=at,Visible=false,
+            var node=new Node2D{TextureFilter=TextureFilterEnum.LinearWithMipmaps,Name="Knots"+mark,Position=at,Visible=false,
                 ZIndex=NoOoluthScenery.ActorDepth(new(at,level))-1};
             bellNodes[mark]=node;world.AddChild(node);
             node.Draw+=()=>PaintBell(node,mark);
@@ -87,38 +88,30 @@ public partial class NoOoluth
         bool dry=currentClimate==NoOoluthWeather.Climate.Drought,frozen=currentClimate==NoOoluthWeather.Climate.Frost;
         float t=reduced?0:clock,phase=live?beatTime/Interval-beatIndex:t*.62f%1;
         float vibration=reduced?0:live?Mathf.Sin(phase*14)*(1-phase)*15:Mathf.Sin(t*3)*2;
-        Color ink=new("302022"),wood=new("ad7042"),brass=new("e8b465"),silk=new("c8ede7");
+        Color silk=new("c8ede7");
         bool reveal=veil.Active&&ExplorationVeil.Contains(Foot,c.Position)&&mark is Bell.Below or Bell.Above or Bell.Ravine;
         if(reveal||winch&&LiftStriker)silk=new("ffe088");
-        void Stroke(Vector2 start,Vector2 end,Color color,float width)
+        if(mark==Bell.Terrace||live)
         {
-            c.DrawLine(start,end,ink,width+3,true);c.DrawLine(start,end,color,width,true);
+            FieldArt.Paint(c,Piece.Wake,new(56,15),156,69);
+            c.DrawSetTransform(new(56,15),0,new(1,.32f));
+            for(int j=0;j<(live?beatIndex+1:1);j++)
+                c.DrawArc(Vector2.Zero,15+17*j+(reduced?0:phase*16),0,Mathf.Tau,40,live?silk:new(silk,.62f),live?3:1.5f,true);
+            c.DrawSetTransform(Vector2.Zero);
         }
         Vector2 knot=new(-42,-40);
         if(mark==Bell.Striker||winch)
         {
-            Stroke(new(-49,2),new(-48,-124),wood,12);
-            Stroke(new(-64,-115),new(49,-115),wood,10);
-            Stroke(new(-44,-80),new(-12,-114),wood,6);
-            Vector2 tongue=new(28+(winch&&live&&heldStill?0:vibration),-65);
-            Stroke(new(28,-114),tongue,brass,4);
-            c.DrawColoredPolygon([new(14,-109),new(40,-109),new(49,-79),new(5,-79)],ink);
-            Stroke(new(6,-80),new(48,-80),brass,5);
-            c.DrawCircle(tongue,7,brass);
-            c.DrawCircle(knot,17,ink);c.DrawArc(knot,14,0,Mathf.Tau,28,brass,4,true);
-            Stroke(knot,knot+new Vector2(17,12),wood,5);
+            knot=new(40,-132);
             if(!winch&&HasPin)
-            {
-                Stroke(knot,new(86,-16),brass,3);Stroke(new(86,-16),new(179,3),brass,3);
-                for(int i=0;i<3;i++)Stroke(new(100+24*i,-15+i*5),new(87+24*i,-1+i*5),silk,5);
-            }
+                FieldArt.Paint(c,Piece.Bridge,new(124,4),141,88,.84f);
+            FieldArt.Paint(c,Piece.Bell,new(-16,9),191,169,.94f);
             if(winch||HasPin)
             {
                 float drop=HasPin?(reduced?1:Mathf.SmoothStep(0,.95f,clock-basketStart)):0;
-                Vector2 basket=new(63,-65+61*drop);
-                Stroke(new(44,-115),basket,wood,3);
-                c.DrawColoredPolygon([basket+new Vector2(-24,-8),basket+new Vector2(24,-8),basket+new Vector2(18,16),basket+new Vector2(-18,16)],ink);
-                for(int i=0;i<3;i++)Stroke(basket+new Vector2(-22+i*2,-6+i*8),basket+new Vector2(22-i*2,-6+i*8),wood,4);
+                Vector2 basket=new(91,-119+61*drop);
+                FieldArt.Cord(c,knot,basket,5,Colors.White);
+                FieldArt.Paint(c,Piece.Basket,basket,56,77,.05f,live&&!heldStill?vibration*.009f:0);
             }
             if(winch&&!Heard.HasFlag(Bell.Fled))
             {
@@ -130,9 +123,8 @@ public partial class NoOoluth
         }
         else
         {
-            Stroke(new(-58,3),new(-42,-69),wood,10);
-            if(mark==Bell.Ravine&&dry)Stroke(new(-60,-9),new(-28,-1),brass,8);
-            for(int i=0;i<3;i++)Stroke(knot+new Vector2(-13,-7+i*8),knot+new Vector2(9,-12+i*8),brass,3);
+            FieldArt.Paint(c,Piece.Ring,new(-42,6),84,83,.92f);
+            if(mark==Bell.Ravine&&dry)FieldArt.Paint(c,Piece.Rope,new(-47,-9),61,12,angle:.25f);
             if(mark is Bell.Below or Bell.Above)
             {
                 Vector2 end=mark==Bell.Above?new(-42,331):new(-42,-412);
@@ -140,23 +132,19 @@ public partial class NoOoluth
                 for(int j=0;j<3;j++)c.DrawCircle(knot.Lerp(end,((mark==Bell.Above?phase:1-phase)+j)/3),live?5:3,silk);
             }
         }
+        if(winch&&live&&heldStill)vibration=0;
         Vector2 bend=new(26,-15+vibration),tip=new(132,-37);
-        Stroke(knot,bend,silk,live?4:2);Stroke(bend,tip,silk,live?4:2);
+        var strand=new Color(silk.R*1.6f,silk.G*2.15f,silk.B*3.25f,live||reveal?1:.8f);
+        FieldArt.Cord(c,knot,bend,live?5:3,strand);
+        FieldArt.Cord(c,bend,tip,live?5:3,strand);
         if(reveal||currentClimate==NoOoluthWeather.Climate.Transition)
             for(int i=1;i<=6;i++)
             {
                 var drop=bend.Lerp(tip,i/7f);
-                if(reveal)Stroke(knot+new Vector2(0,-29),drop,silk,1);
-                c.DrawCircle(drop,3,silk);
+                if(reveal)FieldArt.Cord(c,knot+new Vector2(0,-29),drop,2,strand);
+                if(i==3)FieldArt.Paint(c,Piece.Dew,drop,80,31,.12f,-.2f,silk);
             }
         if(frozen)
             for(int i=0;i<6;i++)c.DrawLine(bend+new Vector2(i*12,phase*49),bend+new Vector2(i*12-3,phase*49+7),silk,3,true);
-        if(mark==Bell.Terrace||live)
-        {
-            c.DrawSetTransform(new(56,15),0,new(1,.32f));
-            c.DrawCircle(Vector2.Zero,65,new Color("20383788"));
-            for(int j=0;j<(live?beatIndex+1:1);j++)
-                c.DrawArc(Vector2.Zero,15+17*j+(reduced?0:phase*16),0,Mathf.Tau,40,live?silk:new(silk,.62f),live?4:2,true);
-        }
     }
 }
