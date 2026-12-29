@@ -120,10 +120,7 @@ internal sealed partial class ExplorerNotebook
         var drawing=journal.GetNodeOrNull<TextureRect>("TownSketch");
         if(fieldNote!=FieldNote.Galleries||sketch!=(drawing?.Texture!=null)||
             compared!=(journal.GetNodeOrNull<Button>("TraceGalleries")!=null))throw new Exception("État du dessin des galeries");
-        var labels=journal.GetChildren().OfType<Label>().Where(l=>l.Position.X==114).OrderBy(l=>l.Position.Y).ToArray();
-        for(int i=0;i<labels.Length;i++)
-            if(labels[i].Position.Y+labels[i].GetMinimumSize().Y>(i+1<labels.Length?labels[i+1].Position.Y:751))
-                throw new Exception("Débordement sur le carnet : "+labels[i].Text);
+        VerifyExpeditionLeftLayout();
         if(compared)
         {
             Press("TraceGalleries");

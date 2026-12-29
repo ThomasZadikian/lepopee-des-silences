@@ -8,18 +8,19 @@ internal sealed partial class ExplorerNotebook
         var notes=p.GalleryNotes;
         bool done=notes.HasFlag(Gallery.Compared);
         Color ochre=new("774828"),ivory=new("f1dfbf");
-        void Left(string words,int y,int size,Color color,bool title=false)
+        Label Left(string words,int y,int size,Color color,bool title=false)
         {
             var label=Write(journal,words,new(114,y),new(y<230?284:538,30),size,color);
             label.AddThemeColorOverride("font_shadow_color",Colors.Transparent);
             if(title)label.AddThemeFontOverride("font",headings);
+            return label;
         }
         if(showHeader)Left("EXPÉDITION   /   CRUE",194,17,ochre);
         Left("La ville vue d’en haut",237,38,Ink,true);
         void Row(int y,bool read,string title,string entry,string clue)
         {
-            Left((read?"◆   ":"◇   ")+title,y,25,Ink,true);
-            Left(read?entry:clue,y+34,18,ochre);
+            var heading=Left((read?"◆   ":"◇   ")+title,y,25,Ink,true);
+            Left(read?entry:clue,ExpeditionDescriptionY(heading),18,ochre);
         }
         Row(304,notes.HasFlag(Gallery.Mooring),"Les Pilotis","Le fil d’argent court vers la Voûte.",
             "Chercher l’amarre à l’ouest de la cloche.");

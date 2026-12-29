@@ -4,25 +4,45 @@ using Trace=NoOoluthProgress.Trace;
 
 internal sealed partial class ExplorerNotebook
 {
+    // Font metrics (including glyph fallback) differ across operating systems.
+    // Use the actual title extent, not a hard-coded offset, on every expedition spread.
+    static int ExpeditionDescriptionY(Label heading)
+    {
+        heading.SetMeta("ExpeditionEntryHeading",true);
+        return (int)heading.Position.Y+Math.Max(40,Mathf.CeilToInt(heading.GetMinimumSize().Y)+5);
+    }
+    void VerifyExpeditionLeftLayout()
+    {
+        var labels=journal.GetChildren().OfType<Label>().Where(l=>l.Position.X==114).OrderBy(l=>l.Position.Y).ToArray();
+        for(int i=0;i<labels.Length;i++)
+        {
+            var label=labels[i];
+            float limit=i+1<labels.Length?labels[i+1].Position.Y:751;
+            float margin=label.HasMeta("ExpeditionEntryHeading")?4:0;
+            if(label.Position.Y+label.GetMinimumSize().Y+margin>limit)
+                throw new Exception($"Débordement sur le carnet : {label.Text} / {label.GetMinimumSize()} / limite {limit}");
+        }
+    }
+
     int seaOffset=1;
     bool seaMismatch;
     void FocusSea(string name)=>journal.GetNode<Button>(name).GrabFocus();
     void RenderSea(NoOoluthProgress p,bool showHeader)
     {
         Color ochre=new("774828"),ivory=new("f1dfbf");
-        void Left(string words,int y,int size,Color color,bool title=false)
+        Label Left(string words,int y,int size,Color color,bool title=false)
         {
             var line=Write(journal,words,new(114,y),new(y<230?284:538,30),size,color);
             line.AddThemeColorOverride("font_shadow_color",Colors.Transparent);
             if(title)line.AddThemeFontOverride("font",headings);
+            return line;
         }
         if(showHeader)Left("EXPÉDITION   /   SÉCHERESSE",194,17,ochre);
         Left("La mer au-dessus des arbres",237,35,Ink,true);
         void Entry(int y,string title,bool seen,string ink,string clue)
         {
-            Left((seen?"◆   ":"◇   ")+title,y,25,Ink,true);
-            // Windows heading fonts may require 35 px; leave five pixels of breathing room.
-            Left(seen?ink:clue,y+40,18,ochre);
+            var heading=Left((seen?"◆   ":"◇   ")+title,y,25,Ink,true);
+            Left(seen?ink:clue,ExpeditionDescriptionY(heading),18,ochre);
         }
         Entry(304,"La faille respirante",p.Rubbings.HasFlag(Sea.Rift),
             "Sous la poudre, un filet blanc résiste au vent.","Au Flanc ouest, remonter la faille à sec.");

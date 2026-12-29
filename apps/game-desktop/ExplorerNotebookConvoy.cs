@@ -7,18 +7,19 @@ internal sealed partial class ExplorerNotebook
     void RenderConvoy(NoOoluthProgress p,bool showHeader)
     {
         Color ochre=new("774828"),ivory=new("f1dfbf");
-        void Left(string words,int y,int size,Color color,bool title=false)
+        Label Left(string words,int y,int size,Color color,bool title=false)
         {
             var label=Write(journal,words,new(114,y),new(y<230?284:538,30),size,color);
             if(title)label.AddThemeFontOverride("font",headings);
             label.AddThemeColorOverride("font_shadow_color",Colors.Transparent);
+            return label;
         }
         if(showHeader)Left("EXPÉDITION   /   OBSCURITÉ",194,17,ochre);
         Left("Le convoi des salamandres",237,35,Ink,true);
         void Row(int y,bool read,string title,string entry,string clue)
         {
-            Left((read?"◆   ":"◇   ")+title,y,26,Ink,true);
-            Left(read?entry:clue,y+39,19,ochre);
+            var heading=Left((read?"◆   ":"◇   ")+title,y,26,Ink,true);
+            Left(read?entry:clue,ExpeditionDescriptionY(heading),19,ochre);
         }
         Row(310,p.ConvoyNotes.HasFlag(Convoy.Wake),"Les Terrasses","Les petits avancent par vagues vers le nord.",
             "Pendant l’Obscurité, guetter les sillages au nord de la flaque.");

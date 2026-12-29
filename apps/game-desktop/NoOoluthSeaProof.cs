@@ -100,15 +100,7 @@ internal sealed partial class ExplorerNotebook
         void Press(string name)=>journal.GetNode<Button>(name).EmitSignal(Button.SignalName.Pressed);
         void CheckLayout()
         {
-            foreach(var label in journal.GetChildren().OfType<Label>().Where(l=>l.Position.X==114))
-            {
-                float bottom=journal.GetChildren().OfType<Label>().Where(l=>l.Position.X==114&&l.Position.Y>label.Position.Y)
-                    .Select(l=>l.Position.Y).DefaultIfEmpty(751).Min();
-                // Entry titles must leave at least four pixels of breathing room on every platform.
-                float margin=label.Position.Y>=304 && ((int)label.Position.Y-304)%88==0 ? 4 : 0;
-                if(label.Position.Y+label.GetMinimumSize().Y+margin>bottom)
-                    throw new Exception($"Texte de l’expédition trop haut : {label.Text} / {label.GetMinimumSize()}");
-            }
+            VerifyExpeditionLeftLayout();
             foreach(var b in journal.GetChildren().OfType<Button>().Where(b=>b.Position.X>=838))
                 if(b.GetCombinedMinimumSize().X>166)throw new Exception("Commande trop large "+b.Text);
         }

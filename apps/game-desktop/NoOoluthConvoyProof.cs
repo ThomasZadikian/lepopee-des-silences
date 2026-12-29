@@ -114,15 +114,13 @@ internal sealed partial class ExplorerNotebook
         Press("Expeditions");
         if(fieldNote!=FieldNote.Convoy||complete!=(journal.GetNodeOrNull<TextureRect>("ConvoySketch")?.Texture!=null)||
             both!=journal.GetNode<Label>("ConvoyReading").Text.Contains("Mina"))throw new Exception("Page du convoi incohérente");
-        var labels=journal.GetChildren().OfType<Label>().Where(l=>l.Position.X==114).OrderBy(l=>l.Position.Y).ToArray();
-        for(int i=0;i<labels.Length;i++)
-            if(labels[i].Position.Y+labels[i].GetMinimumSize().Y>(i+1<labels.Length?labels[i+1].Position.Y:751))
-                throw new Exception("Débordement sur le carnet : "+labels[i].Text);
+        VerifyExpeditionLeftLayout();
         if(both)
             foreach(var next in new[]{FieldNote.Sea,FieldNote.Galleries,FieldNote.Convoy})
             {
                 Press("OtherExpedition");
                 if(fieldNote!=next)throw new Exception("Expédition perdue "+next);
+                VerifyExpeditionLeftLayout();
             }
         Press("BackToTrails");motion?.Kill();FinishClose();
     }
