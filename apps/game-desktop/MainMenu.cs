@@ -255,6 +255,9 @@ public partial class MainMenu : Control
     void StartPassageVisualProof()
     {
         NativeProfile.Name="Alix";var bag=NativeProfile.Inventory=new NativePrologueInventory();bag.MarkTemplePresented();
+        // This fixture resumes inside the already explored vestibule. Preserve
+        // that visit in the baseline so VerifyBag still checks every other field.
+        bag.VisitTempleRoom("temple");
         NativeProfile.Resume=NativePrologueTravel.Destination("temple",NativePrologueTravel.TempleGalleryReturn,4,2);
         NativePrologueTravel.UpdateProofBag(GetTree());
         GetTree().ChangeSceneToFile(NativeProfile.TempleScene);
