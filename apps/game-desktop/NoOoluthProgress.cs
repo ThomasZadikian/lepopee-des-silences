@@ -39,10 +39,10 @@ internal sealed class NoOoluthProgress
     internal int BasinNightMask {get;private set;}
     internal string? PendingClimate {get;private set;}
     internal string[] HeldSectors {get;private set;}=[];
-    internal int SeasonDay {get;private set;}=1;
-    internal float SeasonElapsed {get;private set;}
-    internal void RememberSeason(int day,float elapsed)
-    {if(!NoOoluthSeasonClock.Valid(day,elapsed))throw new InvalidDataException("Journée de No’Ooluth invalide.");SeasonDay=day;SeasonElapsed=elapsed;}
+    internal WorldClock Time {get;}=new();
+    internal int SeasonDay=>Time.Day;
+    internal float SeasonElapsed=>Time.Elapsed;
+    internal void RememberSeason(int day,float elapsed)=>Time.Set(day,elapsed);
     internal int AstralHour {get;private set;}
     internal float AstralSeconds {get;private set;}
     internal void RememberAstronomy(int hour,float seconds)

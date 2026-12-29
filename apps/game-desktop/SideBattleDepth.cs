@@ -14,6 +14,7 @@ public partial class SideBattle
             // The existing exploration map is already a collection of painted
             // sprites. Reuse its depth metadata without changing any asset.
             var grove=GetNode<Node2D>("ClairiereDecor");
+            grove.Modulate=WorldClock.ArenaTint(NativeProfile.WorldTime.Elapsed);
             foreach(var layer in grove.GetChildren().OfType<Node2D>())
                 foreach(var sprite in layer.GetChildren().OfType<Sprite2D>().Where(s=>s.HasMeta("parallax")))
                 {
@@ -62,7 +63,7 @@ public partial class SideBattle
             // local parallax; converting to this canvas avoids double zoom.
             DrawSetTransformMatrix(GetGlobalTransform().AffineInverse()*sprite.GetGlobalTransform());
             var extent=sprite.Texture.GetSize();
-            DrawTextureRect(sprite.Texture,new Rect2(sprite.Centered?-extent*.5f:Vector2.Zero,extent),false,sprite.Modulate*sprite.SelfModulate);
+            DrawTextureRect(sprite.Texture,new Rect2(sprite.Centered?-extent*.5f:Vector2.Zero,extent),false,sprite.Modulate*sprite.SelfModulate*WorldClock.ArenaTint(NativeProfile.WorldTime.Elapsed));
         }
         WorldTransform();
     }

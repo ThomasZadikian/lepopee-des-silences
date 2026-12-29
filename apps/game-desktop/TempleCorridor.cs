@@ -53,7 +53,10 @@ public partial class TempleCorridor : Node2D
             hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);world.AddChild(hero);
             veil=new(()=>inventory.ArtsIntroduced,()=>inventory);
-            BuildUi();Layout(0,0,true);
+            BuildUi();
+            WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
+                ()=>connected&&CanExplore&&!arts.BlocksMovement,Save,live:connected);
+            Layout(0,0,true);
             if(connected)NativePrologueTravel.Arrive(this,"corridor",foot.DistanceTo(scenery.Exit)<22,CorridorLeg(scenery.Entrance,foot));
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Start(this,world,scenery.Grid,scenery.Extent,scenery.Arrival,"corridor",scenery.Entrance,scenery.Exit))return;

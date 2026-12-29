@@ -116,10 +116,13 @@ public partial class ClearingIntro : Node2D
                  new(new(1490,74),new(422,15),-.55f,new Color(1,.76f,.41f,.08f))],
                 count:24,groundZ:-1800,backZ:235,frontZ:1400,reducedMotion:reducedMotion,
                 fixedShadows:shadows.ToArray());
-            var ui=new CanvasLayer();AddChild(ui);
+            var ui=new CanvasLayer{Layer=2};AddChild(ui);
             hud=new IntroHud(this){MouseFilter=Control.MouseFilterEnum.Ignore};ui.AddChild(hud);
             veil=new ColorRect{Color=Colors.Black,Size=mapSize,MouseFilter=Control.MouseFilterEnum.Ignore};ui.AddChild(veil);
             heroFoot=heroStart;wolfFoot=wolfStart;cameraFocus=mapSize/2;
+            WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.Outdoor,()=>heroFoot,
+                ()=>beat==Beat.FreeWalk&&!handoff&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true&&quickClearingArts?.BlocksMovement!=true,
+                SaveFree,naturalLight:atmosphere.SetNaturalLight);
             if(ExplorationMapAudit.Requested)
             {
                 afterCombat=true;BuildFreeNotebook(ui);PrepareReturn();veil.Color=Colors.Transparent;Enter(Beat.FreeWalk);Layout();

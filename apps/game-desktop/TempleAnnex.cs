@@ -68,6 +68,10 @@ public partial class TempleAnnex : Node2D
             }
             veil=new(()=>NativeProfile.ArtsIntroduced);
             BuildUi();
+            bool windowed=link.Parent is "temple" or "gallery";
+            WorldTimePresentation.Attach(this,world,windowed?WorldTimePresentation.Exposure.Windowed:WorldTimePresentation.Exposure.None,
+                ()=>foot,()=>connected&&CanExplore,Save,
+                windowed?()=>WorldTimePresentation.Lamps(scenery):null,windowed?scenery.SetNaturalLight:null,live:connected);
             // New rooms have stone floors; use the neutral interior soundscape, not the parent’s spatial projector emitters.
             ExplorationSoundscape.Attach(this,link.Parent=="folie"?"folie":"galerie",()=>foot);
             exitMarker=new(world,"Retour",TempleAnnexLinks.Entrance,TempleAnnexLinks.Door,Grid,reduced);

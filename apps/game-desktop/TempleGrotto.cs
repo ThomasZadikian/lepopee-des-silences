@@ -61,6 +61,8 @@ public partial class TempleGrotto : Node2D
             if(auditOpen){inventory.Grotto.Begin();inventory.Grotto.Complete();inventory.Grotto.FinishAftermath();}
             if(inventory.Grotto.PlantTriggered){scenery.MarkPlantEmerged();scenery.SetRed(1);}
             if(inventory.Grotto.AftermathComplete){scenery.SetGas(.36f);scenery.SetDoorOpen(1);}
+            WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
+                ()=>connected&&CanExplore&&!arts.BlocksMovement,SaveGrotto,live:connected);
             Face(scenery.Arrival-foot);Layout(0,0);
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Start(this,world,scenery.Grid,scenery.Extent,scenery.Arrival,auditOpen?"canaux-ouvert":"canaux",scenery.Entrance,scenery.DoorApproach,new(540,660),new(1130,655),new(1130,440)))return;

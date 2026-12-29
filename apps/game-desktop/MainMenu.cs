@@ -563,6 +563,8 @@ public partial class MainMenu : Control
         NativeProfile.Resume=checkpoint;NativeProfile.ResumeCamp=false;
         NativeProfile.Name=checkpoint.Name??"";
         NativeProfile.NoOoluth=NoOoluthProgress.Restore(checkpoint.NoOoluth);
+        if(checkpoint.Scene=="noooluth")NativeProfile.WorldTime=NativeProfile.NoOoluth.Time;
+        else{NativeProfile.WorldTime=new();NativeProfile.WorldTime.Restore(checkpoint.WorldTime);}
         TransitionTo(NativePrologueTravel.ScenePath(checkpoint.Scene));
     }
 
@@ -599,7 +601,7 @@ public partial class MainMenu : Control
             {
                 NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=false;
                 NativeProfile.Resume=null;
-                NativeProfile.NewPrologue=true;NativeProfile.Inventory=new();NativeProfile.NoOoluth=new();
+                NativeProfile.NewPrologue=true;NativeProfile.Inventory=new();NativeProfile.NoOoluth=new();NativeProfile.WorldTime=new();
                 NativeProfile.Name=name;
                 NativePrologueSave.StartNewClock();
                 TransitionTo(NativeProfile.ClearingScene,true);

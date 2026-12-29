@@ -17,7 +17,19 @@ internal static class NativeProfile
     internal static bool ResumeCamp { get; set; }
     internal static bool NewPrologue { get; set; }
     internal static bool ArrivingFromClearing { get; set; }
-    internal static NativePrologueSave.Snapshot? Resume { get; set; }
+    internal static WorldClock WorldTime {get;set;}=new();
+    static NativePrologueSave.Snapshot? resume;
+    internal static NativePrologueSave.Snapshot? Resume
+    {
+        get=>resume;
+        set
+        {
+            resume=value;
+            // Direct native handoffs (including battle returns) preserve the
+            // precise saved time; consuming the checkpoint does not reset it.
+            if(value?.Scene!="noooluth"&&value?.WorldTime is {} time){WorldTime=new();WorldTime.Restore(time);}
+        }
+    }
     internal static NativePrologueInventory Inventory { get; set; } = new();
     internal static NoOoluthProgress NoOoluth { get; set; } = new();
 

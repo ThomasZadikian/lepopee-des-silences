@@ -76,6 +76,8 @@ public partial class TempleLentilles : Node2D
                 foot=restored==NativePrologueTravel.LentillesFolieReturn&&NativeProfile.Inventory.LensRockMoved
                     ?FindFolieReturn():Grid.Recover(restored,entrance);
             }
+            WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
+                ()=>connected&&PuzzleFree&&!quickArts.BlocksMovement,SaveLens,live:connected);
             Layout(0,0);
             if(connected)NativePrologueTravel.Arrive(this,"lentilles",!NativeProfile.ArtsIntroduced,LensLeg(TempleAnnexLinks.ArrivalDoor("lentilles",foot,foot.DistanceTo(exit)<200?exit:entrance),foot));
             var args=OS.GetCmdlineUserArgs();

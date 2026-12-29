@@ -137,6 +137,8 @@ public partial class SideBattle : Control
             if(stage is BattleStage.Clearing or BattleStage.Marsh or BattleStage.GrottoEncounter or BattleStage.PrologueEncounter)
                 victoryWash??=Watercolor(Tex("combat-tome/indigo.webp"));
             CaptureCameraDecor();
+            if(IsClearing||stage==BattleStage.Marsh)
+                air?.SetNaturalLight(WorldClock.NaturalLight(stage==BattleStage.Marsh?NativeProfile.NoOoluth.SeasonElapsed:NativeProfile.WorldTime.Elapsed));
             ConfigureDepth(args);
             paint.Load(Tex);
             artSeal.Load(Tex);

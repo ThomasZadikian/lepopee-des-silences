@@ -160,6 +160,12 @@ public partial class Camp : Node2D
             if(resume is {Scene:"camp"}) Restore(resume.X,resume.Y,resume.Phase,resume.Follow,resume.Name,resume.CampArrival,resume.Bag);
             if(arrivedFromClearing)PresentArrival(ui);
             if(NativeProfile.NewPrologue){NativeProfile.NewPrologue=false;Save(showNotice:false);}
+            WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.Outdoor,()=>pos,
+                ()=>!traveling&&!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!notebook.IsOpen&&!campPause.Visible&&!quickCampArts.BlocksMovement,
+                ()=>Save(showNotice:false),
+                ()=>pieces.Where(p=>p.Glow!=null&&p.Glow.Visible).Select(p=>new WorldTimePresentation.Lamp(
+                    p.Glow!.Position+p.Glow.Texture.GetSize()*p.Glow.Scale*.5f,new(205,145))).Take(8).ToArray(),
+                campAir.SetNaturalLight);
             Layout();
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Start(this,world,grid,extent,pos,"camp",sites.Values.Select(s=>Stand(s)).Concat([new Vector2(1345,507),new(1308,782),new(1460,500),new(1550,550)]).ToArray()))return;
@@ -803,7 +809,7 @@ public partial class Camp : Node2D
             result=saved;return true;
         }catch(JsonException){return false;}
     }
-    NativePrologueSave.Snapshot CampCheckpoint()=>new(NativePrologueSave.Version,"camp",NativeProfile.Name,pos.X,pos.Y,false,phase,CampArrival:arrivalStage,Bag:NativeProfile.Inventory.Export());
+    NativePrologueSave.Snapshot CampCheckpoint()=>new(NativePrologueSave.Version,"camp",NativeProfile.Name,pos.X,pos.Y,false,phase,CampArrival:arrivalStage,Bag:NativeProfile.Inventory.Export(),WorldTime:NativeProfile.WorldTime.Export());
     bool TryCampSave(bool showNotice)
     {
         if(NativePrologueSave.SuppressWrites)return true;

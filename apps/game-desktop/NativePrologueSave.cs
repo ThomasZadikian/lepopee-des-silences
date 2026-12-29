@@ -3,7 +3,7 @@ using System.Text.Json;
 internal static class NativePrologueSave
 {
     internal sealed record Snapshot(int Version, string Scene, string? Name, float X, float Y,
-        bool Follow, int Phase, bool Observed = false, bool Open = false, bool Completed = false, int CampArrival = 0, NativePrologueInventory.Snapshot? Bag = null, int TempleLayout = 0, NoOoluthProgress.Snapshot? NoOoluth = null);
+        bool Follow, int Phase, bool Observed = false, bool Open = false, bool Completed = false, int CampArrival = 0, NativePrologueInventory.Snapshot? Bag = null, int TempleLayout = 0, NoOoluthProgress.Snapshot? NoOoluth = null, WorldClock.Snapshot? WorldTime = null);
     internal const int Version = 1; // historical prologue snapshots
     internal const int NoOoluthVersion=2; // older executables must refuse, never downgrade, forest progress
     internal const int AtriumLayout=1;
@@ -44,6 +44,7 @@ internal static class NativePrologueSave
         snapshot is { Name.Length: <= 30, Phase: >= 0 and <= 4 }
         && snapshot.Version==(snapshot.Scene=="noooluth"?NoOoluthVersion:Version)
         && float.IsFinite(snapshot.X) && float.IsFinite(snapshot.Y) && NativePrologueInventory.Valid(snapshot.Bag)
+        && (snapshot.WorldTime==null||snapshot.Scene!="noooluth"&&WorldClock.Valid(snapshot.WorldTime))
         && ((snapshot.Scene=="noooluth")== (snapshot.NoOoluth!=null))
         && (snapshot.Scene=="grotte"||snapshot.Bag?.Grotto?.Encounter!=GrottoProgress.EncounterState.Pending)
         && (snapshot.Scene=="folie"||snapshot.Bag?.FolieEncounter is not { } meter||meter.Distance<meter.ThresholdSteps*FolieEncounterMeter.UnitsPerStep)
@@ -116,7 +117,7 @@ internal static class NativePrologueSave
     }
 
     internal static bool IsVerification => Godot.OS.GetCmdlineUserArgs().Any(arg =>
-        arg.EndsWith("-smoke", StringComparison.Ordinal) || arg.StartsWith("--lentilles-",StringComparison.Ordinal) || arg.StartsWith("--folie-",StringComparison.Ordinal) || arg.StartsWith("--grotte-",StringComparison.Ordinal) || arg.StartsWith("--faille-",StringComparison.Ordinal) || arg.StartsWith("--corridor-",StringComparison.Ordinal) || arg.StartsWith("--noooluth-",StringComparison.Ordinal) || arg.StartsWith("--prologue-end-",StringComparison.Ordinal) || arg is "--map-audit" or "--smoke" or "--capture" or "--temple-capture" or "--temple-hearth-capture" or "--temple-companions-capture" or "--temple-loot-capture" or "--temple-arrival-preview" or "--gallery-capture" or "--gallery-preview" or "--gallery-arch-preview");
+        arg.EndsWith("-smoke", StringComparison.Ordinal) || arg.StartsWith("--world-time=",StringComparison.Ordinal) || arg.StartsWith("--lentilles-",StringComparison.Ordinal) || arg.StartsWith("--folie-",StringComparison.Ordinal) || arg.StartsWith("--grotte-",StringComparison.Ordinal) || arg.StartsWith("--faille-",StringComparison.Ordinal) || arg.StartsWith("--corridor-",StringComparison.Ordinal) || arg.StartsWith("--noooluth-",StringComparison.Ordinal) || arg.StartsWith("--prologue-end-",StringComparison.Ordinal) || arg is "--map-audit" or "--smoke" or "--capture" or "--temple-capture" or "--temple-hearth-capture" or "--temple-companions-capture" or "--temple-loot-capture" or "--temple-arrival-preview" or "--gallery-capture" or "--gallery-preview" or "--gallery-arch-preview");
 
     internal static bool SuppressWrites => IsVerification || Godot.OS.GetCmdlineUserArgs().Any(arg =>
         arg.StartsWith("--camp-conversation-preview=",StringComparison.Ordinal) || arg is "--folie" or "--prologue-enemies-preview" or "--clearing-duel" or "--clearing-intro-preview" or "--clearing-intro-autoplay" or "--battle-autoplay" or "--camp-arrival-preview" or "--temple-layer-preview" or "--temple-priestess-preview");

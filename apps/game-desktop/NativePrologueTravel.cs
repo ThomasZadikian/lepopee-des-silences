@@ -28,7 +28,7 @@ internal static class NativePrologueTravel
         var bag=NativeProfile.Inventory.Export();
         return new(NativePrologueSave.Version,scene,NativeProfile.Name,position.X,position.Y,false,phase,
             Observed:scene=="temple"&&bag.PriestessInscriptionRead,Open:scene=="temple",
-            CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:scene=="gallery"?NativePrologueSave.GalleryLayout:scene=="lentilles"?NativePrologueSave.LentillesLayout:scene=="folie"?NativePrologueSave.FolieLayout:scene=="grotte"?NativePrologueSave.GrottoLayout:scene=="faille"?NativePrologueSave.FernLayout:scene=="corridor"?NativePrologueSave.CorridorLayout:TempleAnnexLinks.Find(scene)?.Layout??0);
+            CampArrival:arrival,Bag:bag,TempleLayout:scene=="temple"?NativePrologueSave.AtriumLayout:scene=="gallery"?NativePrologueSave.GalleryLayout:scene=="lentilles"?NativePrologueSave.LentillesLayout:scene=="folie"?NativePrologueSave.FolieLayout:scene=="grotte"?NativePrologueSave.GrottoLayout:scene=="faille"?NativePrologueSave.FernLayout:scene=="corridor"?NativePrologueSave.CorridorLayout:TempleAnnexLinks.Find(scene)?.Layout??0,WorldTime:NativeProfile.WorldTime.Export());
     }
 
     internal static NativePrologueSave.Snapshot DestinationNoOoluth(Vector2 foot,int campArrival)=>new(
@@ -61,7 +61,10 @@ internal static class NativePrologueTravel
     internal static NativePrologueSave.Snapshot? ContinueCompletedCorridor(NativePrologueSave.Snapshot? checkpoint,Vector2 arrival)
     {
         if(!CompletedCorridor(checkpoint)||!NativePrologueSave.Valid(checkpoint)||!float.IsFinite(arrival.X)||!float.IsFinite(arrival.Y))return null;
-        var destination=checkpoint! with{Version=NativePrologueSave.NoOoluthVersion,Scene="noooluth",X=arrival.X,Y=arrival.Y,Follow=false,Completed=false,TempleLayout=0,NoOoluth=new NoOoluthProgress().Export()};
+        var forest=new NoOoluthProgress();
+        var time=checkpoint!.WorldTime??WorldClock.Initial;
+        forest.Time.Restore(time);
+        var destination=checkpoint with{Version=NativePrologueSave.NoOoluthVersion,Scene="noooluth",X=arrival.X,Y=arrival.Y,Follow=false,Completed=false,TempleLayout=0,NoOoluth=forest.Export(),WorldTime=null};
         return NativePrologueSave.Valid(destination)?destination:null;
     }
     internal static NativePrologueSave.Snapshot? PrepareResume(NativePrologueSave.Snapshot? checkpoint)

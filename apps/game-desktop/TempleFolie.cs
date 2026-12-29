@@ -80,6 +80,8 @@ public partial class TempleFolie : Node2D
                 var restored=new Vector2(resume!.X,resume.Y);
                 foot=scenery.Grid.Recover(restored,arrivalMark);
             }
+            WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
+                ()=>connected&&CanExplore&&!arts.BlocksMovement,SaveFolie,live:connected);
             Face(exit-entrance);
             Layout(0,0);
             if(ExplorationMapAudit.Start(this,world,scenery.Grid,extent,entrance,"folie",exit,arrivalMark))return;

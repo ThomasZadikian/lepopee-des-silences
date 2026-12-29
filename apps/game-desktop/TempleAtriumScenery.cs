@@ -138,6 +138,7 @@ internal sealed class TempleAtriumScenery
     }
     static Vector2 Pair(JsonElement e)=>new(e[0].GetSingle(),e[1].GetSingle());
     internal static int Depth(float y)=>Mathf.RoundToInt(y)+1;
+    internal void SetNaturalLight(float level)=>_air.SetNaturalLight(level);
     internal void Update(Vector2 player,float dt,float zoomBlend,bool flip,float shrineRadiance=0,MapAtmosphere.Body[]? stagedBodies=null,Vector2? cameraFocus=null)
     {
         // Presentation camera shifts only the non-colliding parallax props;

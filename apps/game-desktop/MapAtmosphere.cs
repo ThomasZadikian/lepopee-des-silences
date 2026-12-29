@@ -14,7 +14,7 @@ public sealed class MapAtmosphere
     readonly Grain[] grains;
     readonly Node2D floor, shade, back, front, lamp;
     readonly bool still;
-    float time, density, burstAge = 1, radiance=1;
+    float time, density, burstAge = 1, radiance=1,naturalLight=1;
     Vector2 burstPoint, burstDirection;
     Body[] bodies = [];
     Lamp? source;
@@ -56,11 +56,18 @@ public sealed class MapAtmosphere
         shade = Pass("FootShadows", groundZ + 1, false, DrawShadows);
         back = Pass("BackAir", backZ, true, node =>
         {
-            foreach (var beam in beams) Wash(node, beam, radiance*(1 + .07f * Mathf.Sin(time * .53f)));
+            foreach (var beam in beams) Wash(node, beam, naturalLight*radiance*(1 + .07f * Mathf.Sin(time * .53f)));
             DrawAir(node, 0);
         });
         front = Pass("FrontAir", frontZ, true, node => DrawAir(node, 1));
         lamp = Pass("LocalLight", frontZ, true, DrawLamp);
+    }
+
+    internal void SetNaturalLight(float level)
+    {
+        float value=Mathf.Clamp(level,0,1);
+        if(Math.Abs(value-naturalLight)<.001f)return;
+        naturalLight=value;floor.QueueRedraw();back.QueueRedraw();front.QueueRedraw();
     }
 
     // Call once at takeoff. The burst stays at the launch point even when the actor moves.
@@ -116,7 +123,7 @@ public sealed class MapAtmosphere
 
     void DrawGround(Node2D node)
     {
-        foreach (var pool in pools) Wash(node, pool, radiance*(1 + .12f * Mathf.Sin(time * .5f)));
+        foreach (var pool in pools) Wash(node, pool, naturalLight*radiance*(1 + .12f * Mathf.Sin(time * .5f)));
         if (source is Lamp l) Wash(node, new(l.Ground, new(88, 30), 0, l.Tint), .68f);
         if (accent is Pool a) Wash(node, a);
     }
@@ -149,7 +156,7 @@ public sealed class MapAtmosphere
             float t = time * m.Speed + m.Phase;
             var at = m.Pool.Center + m.Offset.Rotated(m.Pool.Angle) +
                 new Vector2(18 * Mathf.Sin(t), 12 * Mathf.Cos(t * .7f));
-            float alpha = density * (.15f + .22f * Mathf.Pow(.5f + .5f * Mathf.Sin(t * 1.6f), 2));
+            float alpha = naturalLight*density * (.15f + .22f * Mathf.Pow(.5f + .5f * Mathf.Sin(t * 1.6f), 2));
             var color = new Color(m.Pool.Tint, alpha);
             Wash(node, new(at, Vector2.One * m.Size * 7, 0, color), .65f);
             Wash(node, new(at, Vector2.One * m.Size * 2.2f, 0, color.Lightened(.32f)), 2.6f);

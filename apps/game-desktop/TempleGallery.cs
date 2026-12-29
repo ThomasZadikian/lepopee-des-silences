@@ -85,7 +85,11 @@ public partial class TempleGallery : Node2D
                 foot=restored.DistanceTo(returnPoint)>=22?Grid.Recover(restored,entrance):entrance;
                 NativeProfile.Inventory.MarkTemplePresented();
             }
-            BuildUi();BuildGalleryEffects();TempleAnnexLinks.Mount(world,"gallery",Grid,entrance,reduced);Layout(0,0);
+            BuildUi();BuildGalleryEffects();TempleAnnexLinks.Mount(world,"gallery",Grid,entrance,reduced);
+            WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.Windowed,()=>foot,
+                ()=>connected&&!transitioning&&!dialog.Visible&&!notebook.IsOpen&&!quickGalleryArts.BlocksMovement,
+                SaveCheckpoint,()=>WorldTimePresentation.Lamps(scenery),scenery.SetNaturalLight,live:connected);
+            Layout(0,0);
             if(connected){SaveCheckpoint();NativePrologueTravel.Arrive(this,"gallery",false,GalleryLeg(TempleAnnexLinks.ArrivalDoor("gallery",foot,foot.DistanceTo(stairs)<120?stairs:returnPoint),foot));}
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Start(this,world,Grid,extent,entrance,"galerie",west,junction,stairs,archWest,archEast,paintingStand,returnPoint))return;

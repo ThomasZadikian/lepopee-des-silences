@@ -85,6 +85,9 @@ public partial class TempleScene : Node2D
             if (resume is {Scene:"temple"}) Restore(resume);
             else SaveCheckpoint();
             StartTempleArrival(resume);
+            WorldTimePresentation.Attach(this,_world,WorldTimePresentation.Exposure.Windowed,()=>_player,
+                ()=>!TempleArrivalActive&&!_arrived&&!_notebook.IsOpen&&_panel==Target.None&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition&&!_hearthPlaced&&!quickTempleArts.BlocksMovement,
+                SaveCheckpoint,()=>WorldTimePresentation.Lamps(_scenery),_scenery.SetNaturalLight);
             if(!_arrived&&NativeProfile.Inventory.CompanionsTutorialPending)QueueDiscoveryLesson(Target.CompanionsLesson);
             ApplyLayout(0);
             if(!TempleArrivalActive)NativePrologueTravel.Arrive(this,"temple",DiscoveryLessonPending,TempleLeg(TempleAnnexLinks.ArrivalDoor("temple",_player,_player==_start?_start+new Vector2(0,72):_exit),_player));
@@ -163,7 +166,7 @@ public partial class TempleScene : Node2D
     }
 
     NativePrologueSave.Snapshot TempleCheckpoint()=>new(NativePrologueSave.Version,"temple",NativeProfile.Name,
-        _player.X,_player.Y,false,4,_observed,true,false,CampArrival:_campArrival,Bag:NativeProfile.Inventory.Export(),TempleLayout:NativePrologueSave.AtriumLayout);
+        _player.X,_player.Y,false,4,_observed,true,false,CampArrival:_campArrival,Bag:NativeProfile.Inventory.Export(),TempleLayout:NativePrologueSave.AtriumLayout,WorldTime:NativeProfile.WorldTime.Export());
     bool TrySaveCheckpoint()
     {
         if(NativePrologueSave.SuppressWrites)return true;

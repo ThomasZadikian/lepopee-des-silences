@@ -73,7 +73,10 @@ public partial class TempleFern : Node2D
             veil=new(()=>inventory.ArtsIntroduced,()=>inventory);
             hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);hero.Modulate=new(.76f,.83f,.91f);world.AddChild(hero);
-            BuildUi();BuildFernStory();BuildFernFinds();Layout(0,0);
+            BuildUi();BuildFernStory();BuildFernFinds();
+            WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
+                ()=>connected&&CanExplore&&!arts.BlocksMovement,Save,live:connected);
+            Layout(0,0);
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Requested)
             {

@@ -109,7 +109,7 @@ public partial class NoOoluth : Node2D
                 if(!NativePrologueSave.Valid(resume))throw new InvalidDataException("Reprise No’Ooluth invalide.");
                 NativeProfile.Resume=null;NativeProfile.Name=resume!.Name??"";
                 inventory=NativeProfile.Inventory=NativePrologueInventory.Restore(resume.Bag);
-                NativeProfile.NoOoluth=NoOoluthProgress.Restore(resume.NoOoluth);SyncStoryBarriers(terrain);
+                NativeProfile.NoOoluth=NoOoluthProgress.Restore(resume.NoOoluth);NativeProfile.WorldTime=NativeProfile.NoOoluth.Time;SyncStoryBarriers(terrain);
                 campArrival=resume.CampArrival==0?2:resume.CampArrival;
                 // v1 forest layouts were local prototypes, not the current 30-sector
                 // terrain. Retain all atlas knowledge and inventory, but restore
@@ -320,7 +320,7 @@ public partial class NoOoluth : Node2D
             b.CustomMinimumSize=new(width,b.CustomMinimumSize.Y);
         }
         var tintLayer=new CanvasLayer{Layer=1};AddChild(tintLayer);
-        nightMaterial=new ShaderMaterial{Shader=GD.Load<Shader>("res://NoOoluthNight.gdshader")};
+        nightMaterial=new ShaderMaterial{Shader=GD.Load<Shader>("res://WorldDayNight.gdshader")};
         nightTint=new ColorRect{Material=nightMaterial,MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false};tintLayer.AddChild(nightTint);
         nightTint.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         nightVeilCopy=new BackBufferCopy{CopyMode=BackBufferCopy.CopyModeEnum.Viewport,Visible=false};tintLayer.AddChild(nightVeilCopy);

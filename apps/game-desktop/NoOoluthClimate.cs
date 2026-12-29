@@ -80,9 +80,10 @@ public partial class NoOoluth
     {
         if(!float.IsFinite(seconds)||seconds<0||seconds>NoOoluthSeasonClock.DaySeconds)throw new ArgumentOutOfRangeException(nameof(seconds));
         var progress=NativeProfile.NoOoluth;
-        float total=progress.SeasonElapsed+seconds;
-        if(total<NoOoluthSeasonClock.DaySeconds){progress.RememberSeason(progress.SeasonDay,total);return;}
-        AdvanceOneSeason(immediate,total-NoOoluthSeasonClock.DaySeconds);
+        var next=progress.Time.PreviewAdvance(seconds);
+        if(next.Day==progress.SeasonDay){progress.Time.Advance(seconds);return;}
+        // Weather is a subscriber to the daily boundary, not the clock owner.
+        AdvanceOneSeason(immediate,next.Elapsed);
     }
     void AdvanceOneSeason(bool immediate,float elapsed=0)
     {
@@ -97,7 +98,7 @@ public partial class NoOoluth
         GD.Print($"NOOOLUTH_SEASON_ADVANCE_OK day={progress.SeasonDay} climate={ClimateKey(next.Climate)}");
     }
     // Authored story events may deliberately bypass ordinary exploration time.
-    void BeginScriptedSeasonDay(){var p=NativeProfile.NoOoluth;p.RememberSeason(p.SeasonDay+1,0);}
+    void BeginScriptedSeasonDay()=>NativeProfile.NoOoluth.Time.NextDawn();
     void CycleClimateDebug()
     {
         var next=currentClimate switch

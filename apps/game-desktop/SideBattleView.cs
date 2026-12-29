@@ -343,6 +343,14 @@ public partial class SideBattle
             if(UndergroundLantern() is Vector2 lamp)
                 c=c.Lerp(new Color(1.34f,.93f,.57f,1),(1-Mathf.SmoothStep(0,170,foot.DistanceTo(lamp)))*.64f);
         }
+        if(IsClearing||stage==BattleStage.Marsh)
+        {
+            var time=stage==BattleStage.Marsh?NativeProfile.NoOoluth.SeasonElapsed:NativeProfile.WorldTime.Elapsed;
+            c*=WorldClock.ArenaTint(time);
+            var bearer=seats.FirstOrDefault(s=>s.Figure=="porteur");
+            if(bearer!=null&&frames.TryGetValue(bearer.Id,out var lantern))
+                c=c.Lerp(new Color(1.05f,.82f,.55f),WorldClock.Night(time)*(1-Mathf.SmoothStep(15,165,foot.DistanceTo(lantern.Foot)))*.32f);
+        }
         return c;
     }
     private void Figures()
@@ -856,7 +864,7 @@ public partial class SideBattle
             var size=texture.GetSize()*scale;DrawRect(new Rect2(Vector2.Zero,Canvas),new Color(.025f,.025f,.06f));
             DrawTextureRect(texture,new Rect2((Canvas-size)/2,size),false);
         }
-        else DrawTextureRect(texture,new Rect2(Vector2.Zero,Canvas),false);
+        else DrawTextureRect(texture,new Rect2(Vector2.Zero,Canvas),false,stage==BattleStage.Marsh?WorldClock.ArenaTint(NativeProfile.NoOoluth.SeasonElapsed):Colors.White);
     }
     private readonly BattleArtSeal artSeal=new();
     private bool ArtSealActive => phase=="action"&&elapsed<motionDuration&&cue!=null&&
