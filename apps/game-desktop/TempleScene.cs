@@ -213,6 +213,7 @@ public partial class TempleScene : Node2D
         _notebookButton.TooltipText = $"Ouvrir le Carnet des explorateurs ({GameControls.Label(GameControls.Book)})";
         _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4),SaveCheckpoint,()=>_templeVeil.Unlocked,ToggleTempleVeil,()=>_templeVeil.Active);
         _gui.AddChild(_notebook);
+        _notebook.BindQuests(()=>QuestRegistry.Prologue("Explorez le vestibule et rejoignez la galerie.",NativeProfile.Inventory,"Vestibule du temple"),()=>!TempleArrivalActive&&_panel==Target.None&&!_arrived&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition&&quickTempleArts?.BlocksMovement!=true);
         _artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickTempleArts.TogglePalette());
         _gui.AddChild(_artsButton);
         _artsButton.TooltipText=NativeProfile.ArtsLockedReason;
@@ -233,7 +234,7 @@ public partial class TempleScene : Node2D
         public override void _Draw()
         {
             NativeUi.DrawExplorationTitle(this,"Le vestibule du temple");
-            NativeUi.DrawExplorationObjective(this,Objective);
+
             if(Veil)NativeUi.DrawVeilMana(this);
             if(Notice.Length>0)
             {

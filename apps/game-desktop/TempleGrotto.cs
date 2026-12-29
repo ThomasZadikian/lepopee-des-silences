@@ -125,7 +125,7 @@ public partial class TempleGrotto : Node2D
             }
             if(!CanExplore)return;
             NativeUi.DrawExplorationTitle(hud,connected?"Grotte souterraine":"Grotte · Aperçu");
-            if(connected)NativeUi.DrawExplorationObjective(hud,NativeProfile.TempleDepthObjective);
+
             if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
@@ -134,6 +134,7 @@ public partial class TempleGrotto : Node2D
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,Party,SaveGrotto,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");SaveGrotto();},()=>veil.Active,()=>inventory);
         hud.AddChild(notebook);
+        notebook.BindQuests(()=>QuestRegistry.Prologue(inventory.Grotto.DoorUnlocked?"Franchissez la porte ouverte.":inventory.Grotto.PlantTriggered?"Survivez à la salamandre géante.":"Explorez la grotte et cherchez comment ouvrir la porte.",inventory,"Grotte de la Salamandre"),()=>connected&&CanExplore&&!arts.BlocksMovement);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",OpenManualSave);
         menu.AddChoice("Reprendre",()=>menu.Hide());

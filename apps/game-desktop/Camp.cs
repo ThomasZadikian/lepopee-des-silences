@@ -139,6 +139,7 @@ public partial class Camp : Node2D
             notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),()=>Save(showNotice:false),
                 ()=>veil.Unlocked,ToggleVeil,()=>veil.Active);
             ui.AddChild(notebook);
+        notebook.BindQuests(()=>QuestRegistry.Prologue(ObjectiveText,NativeProfile.Inventory,"Camp des fouilles"),()=>!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!campPause.Visible&&!quickCampArts.BlocksMovement);
             artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickCampArts.TogglePalette());
             artsButton.Disabled=!veil.Unlocked;
             artsButton.TooltipText=veil.Unlocked?$"Palette rapide des Arts ({GameControls.Label(GameControls.Arts)})":NativeProfile.ArtsLockedReason;
@@ -669,7 +670,7 @@ public partial class Camp : Node2D
         if(dialog==""&&notebook.HandleHotkey(e))return;
         if(notebook.IsOpen)return;
         if(dialog==""&&e is InputEventMouseButton click&&
-            (notebookButton.GetGlobalRect().HasPoint(click.Position)||artsButton.GetGlobalRect().HasPoint(click.Position)||menuButton.GetGlobalRect().HasPoint(click.Position)))return;
+            (notebookButton.GetGlobalRect().HasPoint(click.Position)||artsButton.GetGlobalRect().HasPoint(click.Position)||menuButton.GetGlobalRect().HasPoint(click.Position)||notebook.QuestHudContains(click.Position)))return;
         if(e is InputEventKey k){
             if(k.IsActionPressed(GameControls.Cancel)&&dialog==""){OpenPause();return;}
             if(dialog=="pause"){
@@ -685,6 +686,7 @@ public partial class Camp : Node2D
             }
             if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
             if(k.Keycode==Key.F9){Say("Choisissez la sauvegarde à charger depuis l’écran titre.");return;}
+            if(k.Keycode==Key.Enter&&notebook.QuestHudFocused())return;
             if(k.Keycode is Key.E or Key.Enter){var n=Nearby();if(n!=null)Interact(n);return;}
         }
         if(e is not InputEventMouseButton {ButtonIndex:MouseButton.Left,Pressed:true})return;
@@ -891,8 +893,14 @@ public partial class Camp : Node2D
             }
             if(!c.ConversationActive){
             NativeUi.DrawExplorationTitle(this,"Camp des fouilles");
-            NativeUi.DrawExplorationObjective(this,c.ObjectiveText,c.ObjectiveHighlight?c.TutorialPulse:null);
+            if(c.ObjectiveHighlight)NativeUi.DrawExplorationObjective(this,c.ObjectiveText,c.TutorialPulse);
             if(c.VeilVisible)NativeUi.DrawVeilMana(this);
+            if(c.dialog==""&&NativeProfile.Inventory.HasAlexPencil&&c.actors.FirstOrDefault(a=>a.Site=="basile"&&a.Art.Sprite.Visible) is {} basile)
+            {
+                var point=c.world.Transform*(basile.Art.Sprite.Position+new Vector2(basile.Art.Sprite.Texture.GetWidth()*basile.Art.Sprite.Scale.X*.5f,-18));
+                DrawStringOutline(c.font,point,"?",HorizontalAlignment.Center,24,28,4,new Color("1b1322"));
+                DrawString(c.font,point,"?",HorizontalAlignment.Center,24,28,Gold);
+            }
             if(c.dialog==""){
                 var nearby=c.Nearby();
                 var n=c.InteractiveAt(c.world.GetLocalMousePosition())??nearby;

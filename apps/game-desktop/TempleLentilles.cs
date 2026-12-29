@@ -133,7 +133,7 @@ public partial class TempleLentilles : Node2D
             }
             if(notebook.IsOpen||dialog.Visible||arrivalActive||PuzzleBusy)return;
             NativeUi.DrawExplorationTitle(hud,"Chambre des lentilles voilées");
-            NativeUi.DrawExplorationObjective(hud,NativeProfile.TempleDepthObjective);
+
             if(LensVeilVisible)NativeUi.DrawVeilMana(hud);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
@@ -146,6 +146,7 @@ public partial class TempleLentilles : Node2D
             SaveLens();
         },()=>lensVeil.Active);
         hud.AddChild(notebook);
+        notebook.BindQuests(()=>QuestRegistry.Prologue(NativeProfile.Inventory.LensRockMoved?"Descendez au bas de l’escalier.":"Cherchez un moyen de libérer l’accès aux souterrains.",NativeProfile.Inventory,"Chambre des Arts"),()=>!dialog.Visible&&!arrivalActive&&!PuzzleBusy&&!transitioning&&quickArts?.BlocksMovement!=true);
         dialog=new NativeConversationOverlay(viewport);hud.AddChild(dialog);dialog.Hide();
         dialog.AddChoice("Sauvegarder",()=>{if(!RevealText())OpenManualSave();});
         dialog.AddChoice("Retour au titre",()=>{if(!RevealText()){

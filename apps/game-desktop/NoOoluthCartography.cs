@@ -12,7 +12,7 @@ internal sealed partial class NoOoluthCartography : Node
     internal enum Access { Open, Temporary, Closed, Unknown }
     internal sealed record Region(string Id,string Name,Vector2 World,Vector2? AtlasUv=null,bool ShowLabel=true);
     internal sealed record Route(string Id,Vector2[] Points,Access State=Access.Open);
-    internal sealed record EventMarker(string Id,string Name,Vector2 World,bool Known,string? RegionId=null,Access State=Access.Open);
+    internal sealed record EventMarker(string Id,string Name,Vector2 World,bool Known,string? RegionId=null,Access State=Access.Open,string? QuestGlyph=null,bool QuestFollowed=false);
 
     static readonly Vector2 Canvas=new(1672,941);
     static readonly Color Gold=new("caad78"), Text=new("f6e8cc"), Muted=new("a9a9a0");
@@ -25,13 +25,39 @@ internal sealed partial class NoOoluthCartography : Node
     int[] triangles=[];
     Region[] regions=[];
     Route[] routes=[];
-    EventMarker[] events=[];
+    EventMarker[] events=[],questEvents=[];
+    string? activeQuest;
+    internal Func<Vector2[]>? QuestRouteProvider;
+    internal Action<string>? QuestSelectedFromMap;
+    Vector2[] questRoute=[];
+    int questFilter;
+    Button? questFilterButton;
+    Control? questSidebar;
+    IReadOnlyList<QuestEntry> questEntries=[];
+    Label? questTitle,questDetail,questState;
+    internal void SetQuestEvents(IReadOnlyList<EventMarker> current,string? active,IReadOnlyList<QuestEntry>? entries=null)
+    {
+        var next=current.Where(q=>q.Known&&Finite(q.World)&&q.QuestGlyph!=null).ToArray();
+        questEntries=entries??[];
+        RefreshQuestSidebar();
+        if(questEvents.SequenceEqual(next)&&activeQuest==active)return;
+        questEvents=next;activeQuest=active;RefreshQuestSidebar();QueueMaps();
+        if(full!=null)foreach(var legend in full.GetChildren().OfType<Legend>())legend.QueueRedraw();
+    }
+    IEnumerable<EventMarker> DisplayEvents(bool compact)=>events.Concat(questEvents.Where(m=>
+        !TutorialActive&&(compact?m.QuestFollowed||m.QuestGlyph=="!":questFilter==0||questFilter==1&&m.QuestFollowed||questFilter==2&&m.Id==activeQuest)));
+    void CycleQuestFilter()
+    {
+        questFilter=(questFilter+1)%3;
+        questFilterButton!.Text="Quêtes : "+new[]{"Toutes","Suivies","Sélectionnée"}[questFilter];
+        SelectMarker(null);QueueMaps();
+    }
     internal string? SelectedMarker {get;private set;}
     void SelectMarker(string? id)
     {
         if(id==SelectedMarker)return;
         SelectedMarker=id;
-        atlas?.Refresh();
+        atlas?.Refresh();RefreshQuestSidebar();
     }
     Vector2 extent=Vector2.One, playerUv;
     string regionId="";
@@ -61,14 +87,15 @@ internal sealed partial class NoOoluthCartography : Node
         "Votre carte se dessine automatiquement à mesure que vous explorez. Les parties encore inconnues restent masquées. Vos découvertes précédentes sont conservées.",
         "Votre position est indiquée par le point doré. Les lieux et événements importants apparaissent sur la carte lorsque vous les découvrez. La légende distingue les passages ouverts, temporaires, fermés ou inconnus.",
         "Les saisons modifient certains chemins. La carte et la mini-carte actualisent les passages connus sans effacer vos découvertes. Revenez dans les lieux déjà visités pour découvrir de nouvelles voies.",
-        $"La mini-carte se trouve en haut à droite pendant l’exploration. Cliquez dessus, utilisez la touche {GameControls.Label(GameControls.Map)} ou choisissez Carte dans le menu pour consulter cet atlas à tout moment."
+        $"La mini-carte se trouve en haut à droite pendant l’exploration. Cliquez dessus, utilisez la touche {GameControls.Label(GameControls.Map)} ou choisissez Carte dans le menu pour consulter cet atlas à tout moment.",
+        $"Le registre en bas à droite affiche vos objectifs. Avec {GameControls.QuestKey}, ouvrez le journal, choisissez une quête à suivre et repérez ses objectifs connus sur la carte."
     ];
     internal int[] ExploredCells=>Enumerable.Range(0,CellCount).Where(i=>revealed[i]).ToArray();
     internal string[] DiscoveredRegions=>discovered.Order(StringComparer.Ordinal).ToArray();
     internal bool IsOpen=>full?.Visible==true;
     internal int RevealRevision=>maskRevision;
     internal Access? RouteAccess(string id)=>routes.FirstOrDefault(r=>r.Id==id)?.State;
-    internal Access? EventAccess(string id)=>events.FirstOrDefault(e=>e.Id==id)?.State;
+    internal Access? EventAccess(string id)=>events.Concat(questEvents).FirstOrDefault(e=>e.Id==id)?.State;
 
     internal void Configure(Vector2 worldExtent,IReadOnlyList<Region> knownRegions,
         IReadOnlyList<Route> knownRoutes,IEnumerable<int>? exploredCells=null,
@@ -269,6 +296,24 @@ internal sealed partial class NoOoluthCartography : Node
             Size=new(175,46),CustomMinimumSize=new(175,46),FocusMode=Control.FocusModeEnum.All};
         NativeUi.StyleButton(close);close.AddThemeFontSizeOverride("font_size",21);
         close.Pressed+=CloseMap;full.AddChild(close);
+        questFilterButton=NativeUi.ExplorationButton("Quêtes : Toutes",new Rect2(42,72,270,31),CycleQuestFilter,17);
+        full.AddChild(questFilterButton);
+        questSidebar=new Control{Name="Objectifs",Position=new(1300,105),Size=new(340,735),MouseFilter=Control.MouseFilterEnum.Ignore};
+        full.AddChild(questSidebar);
+        questSidebar.Draw+=()=>QuestUi.Frame(questSidebar,new Rect2(Vector2.Zero,questSidebar.Size));
+        questSidebar.AddChild(Label("Quêtes",new(16,12),new(308,53),36,Gold,Veilles.Title));
+        Label Body(string title,Vector2 at,Vector2 size,int fs,Color color,Font font)
+        {
+            var label=Label(title,at,size,fs,color,font);
+            label.HorizontalAlignment=HorizontalAlignment.Left;label.AutowrapMode=TextServer.AutowrapMode.WordSmart;
+            questSidebar.AddChild(label);return label;
+        }
+        questState=Body("",new(20,86),new(300,42),17,Gold,ThemeDB.FallbackFont);
+        questTitle=Body("",new(20,130),new(300,90),31,Text,Veilles.Title);
+        questDetail=Body("",new(20,234),new(300,245),20,Text,ThemeDB.FallbackFont);
+        Body("REPÈRES DES QUÊTES",new(20,510),new(300,32),17,Gold,ThemeDB.FallbackFont);
+        Body("!  Quête disponible\n?  Quête à rendre\n◆  Objectif sélectionné\n◇  Autre objectif connu\n…  Saison requise",new(20,555),new(300,168),18,Text,ThemeDB.FallbackFont);
+        questSidebar.Hide();
         full.AddChild(new Legend(this){Position=new(0,857),Size=new(Canvas.X,80),MouseFilter=Control.MouseFilterEnum.Ignore});
         full.Hide();
         QueueMaps();
@@ -287,11 +332,32 @@ internal sealed partial class NoOoluthCartography : Node
         return label;
     }
 
+    void RefreshQuestSidebar()
+    {
+        if(questSidebar==null||atlas==null||art==null)return;
+        bool visible=questEntries.Count>0&&!TutorialActive;
+        questSidebar.Visible=visible;
+        // Reserve space for the register without cropping or stretching the painting.
+        float aspect=art.GetWidth()/(float)art.GetHeight();
+        float width=Mathf.Min(visible?1210:1450,748*aspect);
+        atlas.Size=new(width,width/aspect);
+        atlas.Position=new(visible?42+(1210-width)*.5f:(Canvas.X-width)*.5f,100);
+        if(!visible)return;
+        QuestEntry? q=questEntries.FirstOrDefault(x=>"quest-"+x.Id==SelectedMarker)
+            ??questEntries.FirstOrDefault(x=>"quest-"+x.Id==activeQuest)??questEntries.FirstOrDefault();
+        if(q==null)return;
+        questState!.Text=(activeQuest=="quest-"+q.Id?"◆ SUIVIE · ":"")+q.Status.ToUpperInvariant();
+        questTitle!.Text=q.Title;
+        questDetail!.Text=q.Objective+(q.Condition==null?"":"\n\n"+q.Condition)+
+            (q.Destination==null||!IsObserved(q.Destination.Value)?"\n\nLe lieu exact reste à découvrir.":"");
+    }
+
     internal void OpenMap()
     {
         if(!configured||cinematic||interactionLocked||IsOpen)return;
         shoreButton!.Visible=NativeProfile.NoOoluth.HasShoreLayer;
-        SelectMarker(null);full!.Show();mini!.Hide();miniButton!.Hide();
+        questFilterButton!.Visible=questEvents.Length>0;
+        SelectMarker(null);RefreshQuestSidebar();questRoute=QuestRouteProvider?.Invoke()??[];full!.Show();mini!.Hide();miniButton!.Hide();
         close!.GrabFocus();atlas!.Refresh();
     }
     internal void OpenTutorial(Action done)
@@ -299,7 +365,7 @@ internal sealed partial class NoOoluthCartography : Node
         if(TutorialActive)return;
         HideForCinematic(false);OpenMap();
         if(!IsOpen)throw new InvalidOperationException("Carte indisponible pour le tutoriel.");
-        shoreButton!.Hide();tutorialDone=done;tutorialPage=0;tutorialPages=TutorialText.SelectMany(NativeUi.Paginate).ToArray();close!.Hide();
+        shoreButton!.Hide();questFilterButton!.Hide();tutorialDone=done;RefreshQuestSidebar();tutorialPage=0;tutorialPages=TutorialText.SelectMany(NativeUi.Paginate).ToArray();close!.Hide();
         if(tutorial==null)
         {
             tutorial=new NativeConversationOverlay(Canvas);
@@ -335,6 +401,13 @@ internal sealed partial class NoOoluthCartography : Node
     {
         if(IsOpen&&!TutorialActive&&e is InputEventMouseMotion motion&&motion.Relative.LengthSquared()>0)
             SelectMarker(atlas!.MarkerAtPointer());
+        if(IsOpen&&!TutorialActive&&e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}&&
+            atlas!.MarkerAtPointer() is {} click&&questEvents.Any(q=>q.Id==click&&q.QuestGlyph!="!"))
+        {
+            SelectMarker(click);QuestSelectedFromMap?.Invoke(click["quest-".Length..]);
+            questRoute=QuestRouteProvider?.Invoke()??[];QueueMaps();
+            GetViewport().SetInputAsHandled();return;
+        }
         if(!configured||cinematic||interactionLocked||e is not InputEventKey{Pressed:true,Echo:false} k)return;
         if(TutorialActive)
         {
@@ -427,13 +500,13 @@ internal sealed partial class NoOoluthCartography : Node
             material.SetShaderParameter("source_span",span);
             symbols.QueueRedraw();
         }
-        internal IEnumerable<EventMarker> VisibleEvents()=>owner.events.Where(m=>owner.EventVisible(m)
+        internal IEnumerable<EventMarker> VisibleEvents()=>owner.DisplayEvents(compact).Where(m=>owner.EventVisible(m)
             &&InViewport(ToScreen(owner.Project(m.World)),compact?7:11));
         internal string? MarkerAtPointer()
         {
             var at=GetLocalMousePosition();
-            return VisibleEvents().Select(m=>(m.Id,Dist:at.DistanceSquaredTo(ToScreen(owner.Project(m.World)))))
-                .Where(m=>m.Dist<=18*18).OrderBy(m=>m.Dist).FirstOrDefault().Id;
+            return VisibleEvents().Select(m=>(m.Id,IsQuest:m.QuestGlyph!=null,Dist:at.DistanceSquaredTo(ToScreen(owner.Project(m.World)))))
+                .Where(m=>m.Dist<=18*18).OrderBy(m=>m.Dist).ThenByDescending(m=>m.IsQuest).FirstOrDefault().Id;
         }
         Vector2 ToScreen(Vector2 uv)=>(uv-start)/span*Size;
         bool InViewport(Vector2 point,float inset=0)
@@ -557,12 +630,47 @@ internal sealed partial class NoOoluthCartography : Node
                     c.DrawString(font,new Vector2(x,y+21),region.Name,HorizontalAlignment.Center,labelWidth,fontSize,Text);
                 }
             }
-            foreach(var marker in owner.events)
+            if(!compact&&owner.questRoute.Length>1&&!owner.TutorialActive)
+            {
+                for(int i=1;i<owner.questRoute.Length;i++)
+                {
+                    var p0=owner.questRoute[i-1];var p1=owner.questRoute[i];
+                    int count=Math.Clamp(Mathf.CeilToInt(p0.DistanceTo(p1)/60),1,256);
+                    for(int j=0;j<count;j++)
+                    {
+                        var auv=owner.Project(p0.Lerp(p1,j/(float)count));
+                        var buv=owner.Project(p0.Lerp(p1,(j+.65f)/count));
+                        if(!owner.VisibleUv(auv)||!owner.VisibleUv(buv))continue;
+                        var a=ToScreen(auv);var b=ToScreen(buv);
+                        if(!SegmentClip(ref a,ref b))continue;
+                        c.DrawLine(a,b,new Color("28202a"),6,true);c.DrawLine(a,b,new Color("ffdb88"),3,true);
+                    }
+                }
+            }
+            foreach(var marker in owner.DisplayEvents(compact))
             {
                 if(!owner.EventVisible(marker))continue;
                 var point=ToScreen(owner.Project(marker.World));float size=compact?5:9;
                 if(!InViewport(point,size+2))continue;
-                if(owner.PinnedMarker==marker.Id)
+                if(marker.QuestGlyph!=null)
+                {
+                    bool active=marker.Id==owner.activeQuest;
+                    var ink=marker.State==Access.Closed?new Color("d7bdeb"):active?new Color("ffdb88"):Text;
+                    if(active&&marker.QuestGlyph=="◆")
+                    {
+                        float r=size+3;
+                        Vector2[] diamond=[point+new Vector2(0,-r),point+new Vector2(r,0),point+new Vector2(0,r),point+new Vector2(-r,0)];
+                        c.DrawColoredPolygon(diamond,Dark);c.DrawPolyline([..diamond,diamond[0]],ink,2,true);
+                        c.DrawCircle(point,compact?2:3,ink);
+                    }
+                    else
+                    {
+                        c.DrawCircle(point,size+2,Dark);
+                        c.DrawArc(point,size+2,0,Mathf.Tau,24,ink,1.4f,true);
+                        c.DrawString(ThemeDB.FallbackFont,point+new Vector2(-size-2,size*.65f),marker.QuestGlyph,HorizontalAlignment.Center,2*(size+2),compact?11:17,ink);
+                    }
+                }
+                else if(owner.PinnedMarker==marker.Id)
                     DrawPin(c,point,size,marker.State==Access.Closed?RouteInk(marker.State):new Color("ffdb88"));
                 else
                 {
@@ -581,7 +689,7 @@ internal sealed partial class NoOoluthCartography : Node
                 }
                 if(!compact && owner.SelectedMarker==marker.Id && marker.Name.Length>0)
                 {
-                    string caption=marker.Name+(marker.State==Access.Closed?" · fermé":"");
+                    string caption=marker.Name+(marker.State==Access.Closed?(marker.QuestGlyph==null?" · fermé":" · saison requise"):"");
                     float n=Mathf.Min(Size.X-8,ThemeDB.FallbackFont.GetStringSize(caption,HorizontalAlignment.Left,-1,16).X+18);
                     float x=Mathf.Clamp(point.X-n*.5f,4,Size.X-n-4);
                     float y=point.Y-38;if(y<3)y=point.Y+15;

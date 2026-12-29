@@ -97,7 +97,7 @@ public partial class TempleAnnex : Node2D
         hud.Draw+=()=>{
             if(menu.Visible||notebook.IsOpen||transitioning)return;
             NativeUi.DrawExplorationTitle(hud,link.Title);
-            NativeUi.DrawExplorationObjective(hud,NativeProfile.TempleDepthObjective);
+
             if(veil.Active)NativeUi.DrawVeilMana(hud);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
@@ -106,6 +106,7 @@ public partial class TempleAnnex : Node2D
         foreach(var b in new[]{notebookButton,artButton,menuButton})hud.AddChild(b);
         notebook=new ExplorerNotebook(notebookButton,Party,Save,()=>veil.Unlocked,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");Save();},()=>veil.Active);
         hud.AddChild(notebook);
+        notebook.BindQuests(()=>QuestRegistry.Prologue("Explorez cette salle annexe ou poursuivez l’expédition.",NativeProfile.Inventory,link.Title),()=>CanExplore);
         menu=new NativeConversationOverlay(size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",ManualSave);
         menu.AddChoice("Reprendre",()=>menu.Hide());

@@ -201,6 +201,7 @@ public partial class NoOoluth
         if(NativeProfile.NoOoluth.MinaDreamWakeFinished)
         {markers.Add(NoOoluthLabLocation.Marker());markers.AddRange(NoOoluthTownShops.All.Select(s=>s.Marker()));}
         RefreshTrails(markers);
+        RefreshQuestMarkers();
         NativeProfile.NoOoluth.RememberClimateFacts(climateDiscoveries,knownClimateRoutes);
     }
     void DiscoverClimateFeature()

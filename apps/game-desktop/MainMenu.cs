@@ -111,7 +111,8 @@ public partial class MainMenu : Control
             CallDeferred(nameof(OpenNoOoluthCartographyProof));return;
         }
         // All direct developer previews are write-denied by NativePrologueSave.
-        if(args.Any(a=>a is "--noooluth-opening-smoke" or "--noooluth-opening-film" or "--noooluth-smoke" or "--noooluth-regional-smoke" or "--noooluth-basin-smoke" or "--noooluth-passage" or "--noooluth-ecology-smoke" or "--noooluth-traversals-smoke" or "--noooluth-rest-smoke" or "--noooluth-regional-route-smoke" or "--noooluth-tour" or "--noooluth-capture" or "--noooluth-preview" or "--noooluth-hotel-smoke" or "--noooluth-story-gates-smoke" or "--noooluth-lab-smoke"
+        if(args.Any(a=>a is "--noooluth-opening-smoke" or "--noooluth-opening-film" or "--noooluth-smoke" or "--noooluth-regional-smoke" or "--noooluth-basin-smoke" or "--noooluth-passage" or "--noooluth-ecology-smoke" or "--noooluth-traversals-smoke" or "--noooluth-rest-smoke" or "--noooluth-regional-route-smoke" or "--noooluth-tour" or "--noooluth-capture" or "--noooluth-preview" or "--noooluth-hotel-smoke" or "--noooluth-story-gates-smoke" or "--noooluth-lab-smoke" or "--noooluth-quest-smoke"
+                     ||a.StartsWith("--noooluth-quest-capture=",StringComparison.Ordinal)
                      ||a.StartsWith("--noooluth-opening-samples=",StringComparison.Ordinal)
                      ||a.StartsWith("--noooluth-basin-samples=",StringComparison.Ordinal)
                      ||a.StartsWith("--noooluth-gallery=",StringComparison.Ordinal)

@@ -64,6 +64,7 @@ public partial class NoOoluth
         CheckClimate(convoys[Convoy.Wake].Visible&&convoys[Convoy.Wake].GetChildCount()==3,"Famille absente");
         Press();FinishReading();Reload();
         CheckClimate(NativeProfile.NoOoluth.ConvoyNotes==Convoy.Wake,"Perte des sillages");
+        CheckClimate(ReadQuests().Single(q=>q.Id=="convoy").State==QuestState.InProgress,"Le convoi doit être en cours en Obscurité");
         notebook.VerifyConvoyPage(false,false);
         TestWalk(new(14400,7400));TestWalk(new(13738,6736));TestWalk(CleftAt);
         Click(Foot);Pick(0);Press(Key.Escape);
@@ -78,11 +79,14 @@ public partial class NoOoluth
         Visit(origin.Foot);CheckClimate(ApplyClimate(Sky.Calm),"Retour du jour");
         Reload();Layout(0,0);
         CheckClimate(!ConvoyOutside&&convoys.Values.All(n=>!n.Visible)&&NativeProfile.NoOoluth.ConvoyKnown,"Convoi après la nuit");
+        CheckClimate(ReadQuests().Single(q=>q.Id=="convoy").State==QuestState.Waiting,"Le convoi doit attendre la prochaine Obscurité.");
         CheckClimate(ApplyClimate(Sky.Darkness),"Deuxième nuit");
         Visit(BasinAt(36,720));TestWalk(BasinEnds[0][0]);
         for(int i=0;i<55&&(basinMask&1)==0;i++)Tick(.06f,false,i%5==0);
         TestWalk(BasinAt(864,408));
         CheckClimate(ObserveBasin()&&NativeProfile.NoOoluth.RecognizedYoung&&basinNotice.Contains("Mina"),"Petits non reconnus");
+        CheckClimate(ReadQuests().Single(q=>q.Id=="convoy").State==QuestState.Complete,"Le convoi reconnu doit être terminé.");
+        GD.Print("QUEST_REGISTER_CONVOY_OK");
         var xp=inventory.Experience.Export();
         Reload();
         CheckClimate(ObserveBasin()&&Leds.GameEngine.Application.Progression.JourneyExperience.Equivalent(

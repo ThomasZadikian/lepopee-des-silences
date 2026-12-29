@@ -79,6 +79,24 @@ internal sealed partial class NoOoluthCartographyProof : Control
             Assert(map.ExploredCells.All(i=>i>=0&&i<NoOoluthCartography.CellCount),"Cellules bornées.");
             Assert(!map.EventVisible(TooFar),"La carte n'est pas omnisciente.");
             Assert(map.IsOpen,"Carte complète ouverte.");
+            var qMarker=Known with{Id="quest-pump",QuestGlyph="◆",QuestFollowed=true};
+            var hidden=TooFar with{Id="quest-convoy",QuestGlyph="…",QuestFollowed=true};
+            int revision=map.RevealRevision;
+            map.SetQuestEvents([qMarker,hidden],qMarker.Id);
+            Assert(map.EventVisible(qMarker)&&!map.EventVisible(hidden)&&map.RevealRevision==revision,"Le registre ne doit révéler aucun secteur.");
+            var quests=new QuestEntry[]{
+                new(QuestTracking.Main,"Chercher Hizumi",QuestKind.Main,QuestState.InProgress,"","Explorer",[]),
+                new("pump","La pompe",QuestKind.Secondary,QuestState.InProgress,"","Examiner les encoches",[]),
+                new("convoy","Le convoi",QuestKind.Expedition,QuestState.Waiting,"","Revenir",[]),
+                new("bell","La cloche",QuestKind.Mystery,QuestState.InProgress,"","Écouter",[])};
+            var track=new QuestTracking();track.Select("pump",quests);track.Select("convoy",quests);track.Select("bell",quests);
+            Assert(track.Visible(quests).Length==3&&!track.IsFollowed("pump")&&track.EffectiveActive(quests)=="bell","Limite de deux quêtes secondaires.");
+            track.ToggleCollapsed();
+            var restored=QuestTracking.Restore(track.Export());
+            Assert(restored.Collapsed&&restored.IsFollowed("convoy")&&restored.EffectiveActive(quests)=="bell","Persistance du registre.");
+            var done=quests.Select(q=>q.Id=="bell"?q with{State=QuestState.Complete}:q).ToArray();
+            Assert(restored.EffectiveActive(done)==QuestTracking.Main&&restored.Visible(done).Length==2,"Une quête terminée ne reste pas dans le HUD.");
+            GD.Print("QUEST_REGISTER_CARTOGRAPHY_OK");
             GD.Print($"NOOOLUTH_CARTOGRAPHY_OK : ancrages, découverte progressive, masque partagé, événements observés, reprise et contemplation ({map.ExploredCells.Length} cellules).");
             var arguments=OS.GetCmdlineUserArgs();
             if(arguments.Contains("--noooluth-cartography-smoke"))GetTree().Quit();

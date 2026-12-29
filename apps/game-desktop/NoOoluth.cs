@@ -164,6 +164,7 @@ public partial class NoOoluth : Node2D
             Layout(0,0);
             if(connected&&NativeProfile.NoOoluth.HotelFloor>=0)EnterHotel(NativeProfile.NoOoluth.HotelFloor,NativeProfile.NoOoluth.HotelFoot);
             else if(connected&&NativeProfile.NoOoluth.LabFloor>=0)EnterLab(NativeProfile.NoOoluth.LabFloor,NativeProfile.NoOoluth.LabFoot);
+            if(args.Contains("--noooluth-quest-smoke")||args.Any(a=>a.StartsWith("--noooluth-quest-capture="))){CallDeferred(nameof(VerifyQuestRegister));return;}
             if(args.Contains("--noooluth-lab-smoke")&&!GetTree().Root.HasMeta("noooluth_lab_proof_started")){GetTree().Root.SetMeta("noooluth_lab_proof_started",true);CallDeferred(nameof(VerifyLab));return;}
             if(args.Contains("--noooluth-town-smoke")){CallDeferred(nameof(VerifyTown));return;}
             if(args.Contains("--noooluth-city-arrival-smoke")){CallDeferred(nameof(VerifyCityArrival));return;}
@@ -259,9 +260,8 @@ public partial class NoOoluth : Node2D
             DrawShore();
             DrawBasinHint();
             DrawTownSpeech();
-            if(SeasonGuidanceUnlocked)DrawTrailObjective();
-            else if(NativeProfile.NoOoluth.OpeningComplete)NativeUi.DrawExplorationObjective(hud,LabActive&&!NativeProfile.NoOoluth.CityLabBriefed?"Parler à Moteno":CurrentCityObjective);
-            else if(connected)NativeUi.DrawExplorationObjective(hud,"Rejoindre le belvédère d’arrivée");
+            DrawQuestWorldMarker();
+
             if(wakeQuestNotice>0){NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(17,34),"Mise à jour du suivi de quête principal",HorizontalAlignment.Left,-1,20,NativeUi.Gold);}
             if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
             if(SeasonGuidanceUnlocked)DrawSeasonClock();
@@ -299,11 +299,12 @@ public partial class NoOoluth : Node2D
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
-        mapButton=NativeUi.ExplorationButton("Carte",new Rect2(965,22,104,49),()=>{if(BaseFree){StopMovement();cartography.HideForCinematic(false);cartography.OpenMap();}});
+        mapButton=NativeUi.ExplorationButton("Carte",new Rect2(965,22,104,49),()=>{if(BaseFree)OpenQuestMap();});
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);hud.AddChild(mapButton);
         notebook=new ExplorerNotebook(notebookButton,Party,Checkpoint,()=>inventory.ArtsIntroduced,
             ()=>{veil.Toggle();Checkpoint();},()=>veil.Active,()=>inventory);
         notebook.BindTrails(()=>SeasonGuidanceUnlocked?trails:null,ChooseTrail);hud.AddChild(notebook);
+        notebook.BindQuests(ReadQuests,()=>BaseFree&&!arts.IsOpen&&connected,OpenQuestMap,RefreshQuestMarkers);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",ManualSave);
         menu.AddChoice("Carte",()=>{menu.Hide();cartography.HideForCinematic(false);cartography.OpenMap();});
@@ -352,6 +353,7 @@ public partial class NoOoluth : Node2D
             MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false,ZIndex=-1,Size=GetViewportRect().Size};
         cinematicUi.AddChild(panorama);
     }
+    void OpenQuestMap(){RefreshQuestMarkers();StopMovement();cartography.HideForCinematic(false);cartography.OpenMap();}
     void StopMovement(){lab?.StopPath();labApproach=false;townPending=null;hotelApproach=false;sleeperApproachPending=false;CancelBasinClick();path.Clear();routeDestination=null;reroutes=0;}
     void ApplyPreferences(PlayerPreferences old,PlayerPreferences next)
     {
@@ -395,7 +397,7 @@ public partial class NoOoluth : Node2D
         if(NativeProfile.NoOoluth.CityLabBriefed)
             inventory.GrantExplorerKit(Party().Select(e=>e.Key));
     }
-    void Checkpoint(){GrantNarrativeExplorerEquipment();if(connected&&!contemplation)TryCheckpoint();}
+    void Checkpoint(){GrantNarrativeExplorerEquipment();RefreshQuestMarkers();if(connected&&!contemplation)TryCheckpoint();}
     bool UpdateProgress(bool checkpoint)
     {
         string previous=regionId;

@@ -26,6 +26,8 @@ public partial class Camp
     {
         var before=NativeProfile.Inventory.Export();
         var original=pos;
+        if(QuestRegistry.Prologue(ObjectiveText,NativeProfile.Inventory,"Camp des fouilles").Single(q=>q.Id=="alex").State!=QuestState.Ready)
+            throw new Exception("Le crayon doit apparaître dans les quêtes à rendre.");
         var objective=ObjectiveText;
         int originalPhase=phase;
         var target=sites["basile"];
@@ -51,6 +53,9 @@ public partial class Camp
             NativeProfile.Inventory.Count(EngravedStones.RedKey)!=stones+1||
             !NativeDiscoveries.Read(NativeProfile.Inventory).Any(e=>e.Key=="temple.alex-pencil"&&e.Resolved))
             throw new Exception("Le retour du crayon doit donner exactement deux herbes et une pierre rouge, sans changer l'objectif.");
+        if(QuestRegistry.Prologue(ObjectiveText,NativeProfile.Inventory,"Camp des fouilles").Single(q=>q.Id=="alex").State!=QuestState.Complete)
+            throw new Exception("Le crayon rendu doit rester dans l’historique.");
+        GD.Print("QUEST_REGISTER_ALEX_OK");
         var completed=NativeProfile.Inventory.Export();
         NativeProfile.Inventory=NativePrologueInventory.Restore(completed);
         _Input(new InputEventKey{Keycode=Key.E,Pressed=true});

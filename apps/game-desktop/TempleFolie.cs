@@ -150,7 +150,7 @@ public partial class TempleFolie : Node2D
                 hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),findNotice,HorizontalAlignment.Left,548,21,NativeUi.Text);
             }
             NativeUi.DrawExplorationTitle(hud,"Chambre de la Folie");
-            if(connected)NativeUi.DrawExplorationObjective(hud,NativeProfile.TempleDepthObjective);
+
             if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
@@ -159,6 +159,7 @@ public partial class TempleFolie : Node2D
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,Party,SaveFolie,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");SaveFolie();},()=>veil.Active,()=>inventory);
         hud.AddChild(notebook);
+        notebook.BindQuests(()=>QuestRegistry.Prologue("Traversez les galeries obscures jusqu’à la prochaine grotte.",inventory,"Chambre de la Folie"),()=>connected&&CanExplore&&!arts.BlocksMovement);
         menu=new NativeConversationOverlay(viewport);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",OpenManualSave);
         menu.AddChoice("Reprendre",()=>menu.Hide());

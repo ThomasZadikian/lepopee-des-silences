@@ -8,8 +8,8 @@ using Leds.Player.Domain.Players;
 internal sealed partial class ExplorerNotebook : Control
 {
     internal sealed record Entry(string Key, string Name, PlayerCharacterStatBlock Stats, int Vitality, int Mana);
-    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire", "Talents", "Arts", "Découvertes", "Compagnons", "Commandes", "Pistes"];
-    const int TalentsPage=4, ArtsPage=5, DiscoveriesPage=6, CompanionsPage=7, ControlsPage=8, TrailsPage=9;
+    static readonly string[] Chapters = ["Équipe", "Statistiques", "Équipement", "Inventaire", "Talents", "Arts", "Découvertes", "Compagnons", "Commandes", "Pistes", "Quêtes"];
+    const int TalentsPage=4, ArtsPage=5, DiscoveriesPage=6, CompanionsPage=7, ControlsPage=8, TrailsPage=9, QuestsPage=10;
     readonly Button launcher, close;
     readonly TextureRect figure;
     readonly VBoxContainer roster, details;
@@ -88,16 +88,18 @@ internal sealed partial class ExplorerNotebook : Control
         close.Pressed += Close;
         spread.AddChild(close);
         chapters = new HBoxContainer { Position = new(155, 92), Size = new(1232, 58), Alignment = BoxContainer.AlignmentMode.Center };
-        chapters.AddThemeConstantOverride("separation", 8);
+        chapters.AddThemeConstantOverride("separation", 6);
         spread.AddChild(chapters);
         for (int i = 0; i < Chapters.Length; i++)
         {
             int target = i;
-            var tab = Styled(Chapters[i], Vector2.Zero, new(Chapters[i].Length>=10?132:86, 54), 18);
+            var tab = Styled(Chapters[i], Vector2.Zero, new(Chapters[i].Length>=10?119:80, 54), 18);
+            foreach(var style in new[]{"normal","hover","pressed","focus","disabled"})
+            {var box=tab.GetThemeStylebox(style);box.ContentMarginLeft=box.ContentMarginRight=9;}
             tab.AddThemeFontOverride("font", headings);
             if(target==ArtsPage&&!this.artsUnlocked())
             {tab.Disabled=true;tab.TooltipText=NativeProfile.ArtsLockedReason;}
-            if(target==TrailsPage)tab.Hide();
+            if(target==TrailsPage||target==QuestsPage)tab.Hide();
             tab.Pressed += () => Turn(target);
             chapters.AddChild(tab);
         }
@@ -236,6 +238,11 @@ internal sealed partial class ExplorerNotebook : Control
     internal bool HandleHotkey(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return false;
+        if(key.Keycode==GameControls.QuestKey&&readQuests!=null&&!key.IsActionPressed(GameControls.Book)&&!key.IsActionPressed(GameControls.Map)&&!key.IsActionPressed(GameControls.Arts))
+        {
+            if(IsOpen&&page==QuestsPage)Close();else if(IsOpen||launcher.IsVisibleInTree()&&!launcher.Disabled)OpenQuests();else return false;
+            GetViewport().SetInputAsHandled();return true;
+        }
         if (key.IsActionPressed(GameControls.Book) || (IsOpen && key.IsActionPressed(GameControls.Cancel)))
         {
             if(IsOpen&&draft!=null&&key.IsActionPressed(GameControls.Cancel))EditTalents(null);
@@ -289,13 +296,15 @@ internal sealed partial class ExplorerNotebook : Control
             var tab = (Button)chapters.GetChild(i);
             tab.Text = Chapters[i];
             if(i==TrailsPage)tab.Visible=readTrails?.Invoke()!=null;
+            if(i==QuestsPage)tab.Visible=readQuests!=null;
             tab.AddThemeColorOverride("font_color", i == page ? Gold : Light);
             tab.Disabled=i==ArtsPage&&!this.artsUnlocked();
             if(tab.Disabled)tab.TooltipText=NativeProfile.ArtsLockedReason;
         }
         Clear(journal);
-        journal.Visible = page is DiscoveriesPage or ControlsPage or TrailsPage;
+        journal.Visible = page is DiscoveriesPage or ControlsPage or TrailsPage or QuestsPage;
         roster.Visible = details.Visible = figure.Visible = !journal.Visible;
+        if(page==QuestsPage){RenderQuests();return;}
         if(page==TrailsPage){RenderTrails();return;}
         if(page==ControlsPage){RenderControls();return;}
         if(journal.Visible){RenderDiscoveries();return;}

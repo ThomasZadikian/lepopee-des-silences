@@ -87,6 +87,7 @@ public partial class NoOoluth
     }
     void InspectPump(bool lift)
     {
+        if(inventory.Quests.Discover("pump"))Checkpoint();
         if(GaugeRead){ReadGauge();return;}
         if(lift&&inventory.TryApplyContextualArt("mina","move-heavy-object",()=>NativeProfile.NoOoluth.RecordStudy(Study.Gauge)))
         {

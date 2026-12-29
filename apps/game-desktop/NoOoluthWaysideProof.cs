@@ -81,9 +81,16 @@ public partial class NoOoluth
             "Niche réalimentée après consommation");
         Visit(new(2885,5228));TestWalk(PumpAt+Vector2.Right*72);Click(PumpAt);Pick();Pick(0);Pick();
         CheckClimate(pumpLeverDown&&!GaugeRead,"Mauvaise encoche récompensée");
+        var quest=ReadQuests().Single(q=>q.Id=="pump");
+        CheckClimate(quest.Open&&quest.Objective.Contains("encoches"),"La pompe doit être suivie avant sa résolution");
+        inventory.Quests.Select(quest.Id,ReadQuests());
         Press(Key.Escape);CheckClimate(!pumpLeverDown&&!GaugeRead&&!GroveBusy,"Levier bloqué");
         Press();Pick();Pick(1);Finish();Reload();
         CheckClimate(GaugeRead&&inventory.ManaFor("mina")==mana,"Jauge à la main");
+        CheckClimate(ReadQuests().Single(q=>q.Id=="pump").State==QuestState.Complete&&inventory.Quests.IsFollowed("pump")&&
+            inventory.Quests.EffectiveActive(ReadQuests())==QuestTracking.Main,"Suivi persistant et retrait de la quête terminée");
+        notebook.VerifyQuestPage("pump");
+        GD.Print("QUEST_REGISTER_PUMP_OK");
         CheckClimate(ApplyClimate(Sky.Transition),"Transition des Vannes");Press();Finish();
         await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
         Visit(new(10685,788));TestWalk(ChalkAt);Press();Finish();

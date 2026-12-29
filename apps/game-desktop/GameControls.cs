@@ -33,6 +33,8 @@ internal static class GameControls
         foreach(var key in keys)InputMap.ActionAddEvent(action,new InputEventKey{Keycode=key});
     }
     internal static Vector2 Direction()=>new(Input.GetAxis(Left,Right),Input.GetAxis(Up,Down));
+    // J is the default, but an existing custom key assignment keeps priority.
+    internal static Key QuestKey=>new[]{Key.J,Key.K,Key.L,Key.H}.First(k=>k!=PlayerPreferences.Current.Book&&k!=PlayerPreferences.Current.Map&&k!=PlayerPreferences.Current.Arts);
     internal static bool Interact(InputEvent e)=>e.IsActionPressed(Use);
     internal static bool Advance(InputEvent e)=>e.IsActionPressed(Next);
     internal static string Label(StringName action)=>InputMap.ActionGetEvents(action)

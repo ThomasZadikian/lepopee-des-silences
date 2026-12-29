@@ -107,7 +107,7 @@ public partial class TempleFern : Node2D
         hud.Draw+=()=>{
             if(!CanExplore)return;
             NativeUi.DrawExplorationTitle(hud,"Faille des fougères");
-            if(connected)NativeUi.DrawExplorationObjective(hud,FernObjective,!reduced&&objectivePulseTime>0?clock:null);
+
             if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
             if(clock<noticeEnd)
             {
@@ -120,6 +120,7 @@ public partial class TempleFern : Node2D
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,Party,Save,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");Save();},()=>veil.Active,()=>inventory);hud.AddChild(notebook);
+        notebook.BindQuests(()=>QuestRegistry.Prologue(FernObjective,inventory,"Faille des fougères"),()=>connected&&CanExplore&&!arts.BlocksMovement);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",OpenManualSave);
         menu.AddChoice("Reprendre",()=>menu.Hide());
