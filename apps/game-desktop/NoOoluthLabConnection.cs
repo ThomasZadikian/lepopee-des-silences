@@ -63,8 +63,15 @@ public partial class NoOoluth
         if(stationReport)lines=StationDebrief();
         labSpeaker=resident?.Name??"";
         labPortrait=resident==null?null:NoOoluthResidentArt.Portrait(resident.Key);
+        comparingGalleries=key=="office"&&NativeProfile.NoOoluth.CanTraceGalleries;
+        if(comparingGalleries)
+        {
+            labSpeaker="Moteno";labPortrait=NoOoluthResidentArt.Portrait("moteno");
+            lines=GalleryDebrief();
+        }
         labPages=lines.SelectMany(t=>NativeUi.Paginate(t)).ToArray();labPage=0;
         EnsureLabDialog();PresentLabDialog();labDialog!.Show();
+        if(comparingGalleries)galleryPlan=ShowGalleryPlate(labDialog,GalleryLine.Galleries);
     }
     void EnsureLabDialog()
     {
@@ -98,6 +105,11 @@ public partial class NoOoluth
         labDialog!.Hide();labPages=[];
         if(!labBriefing)
         {
+            if(comparingGalleries)
+            {
+                NativeProfile.NoOoluth.ReadGallery(NoOoluthProgress.Gallery.Compared);
+                comparingGalleries=false;galleryPlan!.Hide();galleryPlan.QueueFree();galleryPlan=null;
+            }
             if(stationReport)NativeProfile.NoOoluth.ReadStation(NoOoluthProgress.Station.Reported);
             stationReport=false;Checkpoint();return;
         }
@@ -250,6 +262,7 @@ public partial class NoOoluth
             await VerifyBell();
             await VerifyStation();
             await VerifySea();
+            await VerifyGalleries();
             await VerifyHunter();
             // Reload a genuine manual archive at the saved basement foot through
             // the normal NoOoluth entry point, not just a progress round-trip.

@@ -10,7 +10,7 @@ internal sealed partial class ExplorerNotebook
     Func<IReadOnlyList<Trail>?>? readTrails;
     Action<string?>? chooseTrail;
     string? selectedTrail;
-    enum FieldNote { None, Shore, Calf, Survey, Grove, Bell, Station, Sea }
+    enum FieldNote { None, Shore, Calf, Survey, Grove, Bell, Station, Sea, Galleries }
     FieldNote fieldNote;
     bool readingShore=>fieldNote==FieldNote.Shore;
     bool readingCalf=>fieldNote==FieldNote.Calf;
@@ -83,15 +83,30 @@ internal sealed partial class ExplorerNotebook
                 Render();journal.GetNode<Button>(name).GrabFocus();
             });
         }
-        bool expedition=progress.Rubbings!=0||survey.HasFlag(Survey.Fossil)||wind.HasFlag(Station.Fissure)||
+        bool seaKnown=progress.Rubbings!=0||survey.HasFlag(Survey.Fossil)||wind.HasFlag(Station.Fissure)||
             (marks&(NoOoluthProgress.Trace.Spiral|NoOoluthProgress.Trace.Scale))!=0;
-        if(fieldNote==FieldNote.Sea&&expedition)
+        bool townKnown=progress.GalleryNotes!=0;
+        bool townReady=progress.CanTraceGalleries&&!progress.GalleryNotes.HasFlag(NoOoluthProgress.Gallery.Compared);
+        bool seaReady=progress.CanCompareSea&&!progress.SeaMatched;
+        void Expedition(FieldNote next)
+        {
+            fieldNote=next;seaOffset=1;seaMismatch=false;
+            Render();FocusSea(next==FieldNote.Sea&&seaReady?"RaiseSheet":"BackToTrails");
+        }
+        if(fieldNote==FieldNote.Sea&&seaKnown||fieldNote==FieldNote.Galleries&&townKnown)
         {
             ActionButton("BackToTrails","Retour aux pistes",406,178,230,()=>
             {
                 fieldNote=FieldNote.None;Render();journal.GetNode<Button>("Expeditions").GrabFocus();
             });
-            RenderSea(progress);
+            if(seaKnown&&townKnown)
+            {
+                bool city=fieldNote==FieldNote.Galleries;
+                string other=city?(seaReady?"◆ La mer":"La mer"):(townReady?"◆ La ville":"La ville");
+                ActionButton("OtherExpedition","↔ "+other,114,178,256,()=>Expedition(city?FieldNote.Sea:FieldNote.Galleries));
+            }
+            if(fieldNote==FieldNote.Sea)RenderSea(progress,!townKnown);
+            else RenderGalleries(progress,!seaKnown);
             return;
         }
         if(fieldNote==FieldNote.Station&&stationKnown)
@@ -308,14 +323,12 @@ internal sealed partial class ExplorerNotebook
             Text(done?"Une piste traverse si les pas ressortent dans le même sens.":"Un aller-retour laisse deux pistes de sens opposés.",842,718,535,75,20,Gold);
             return;
         }
-        if(expedition)
+        if(seaKnown||townKnown)
         {
             Text("NO’OOLUTH    /    PISTES",114,194,284,30,18,ochre);
-            ActionButton("Expeditions",progress.CanCompareSea&&!progress.SeaMatched?"◆ Expéditions":"Expéditions",420,178,216,()=>
-            {
-                fieldNote=FieldNote.Sea;seaOffset=1;seaMismatch=false;
-                Render();FocusSea(progress.CanCompareSea&&!progress.SeaMatched?"RaiseSheet":"BackToTrails");
-            });
+            ActionButton("Expeditions",seaReady||townReady?"◆ Expéditions":"Expéditions",420,178,216,
+                ()=>Expedition(townKnown&&(townReady||!seaKnown||!seaReady&&!progress.GalleryNotes.HasFlag(NoOoluthProgress.Gallery.Compared))
+                    ?FieldNote.Galleries:FieldNote.Sea));
         }
         else Text("NO’OOLUTH    /    JOURNAL DE TERRAIN",114,200,550,30,18,ochre);
         Text("Sur les traces d’Hizumi",110,231,565,66,47,Ink,true);

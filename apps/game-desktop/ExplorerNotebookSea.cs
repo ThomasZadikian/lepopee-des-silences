@@ -7,7 +7,7 @@ internal sealed partial class ExplorerNotebook
     int seaOffset=1;
     bool seaMismatch;
     void FocusSea(string name)=>journal.GetNode<Button>(name).GrabFocus();
-    void RenderSea(NoOoluthProgress p)
+    void RenderSea(NoOoluthProgress p,bool showHeader)
     {
         Color ochre=new("774828"),ivory=new("f1dfbf");
         void Left(string words,int y,int size,Color color,bool title=false)
@@ -16,7 +16,7 @@ internal sealed partial class ExplorerNotebook
             line.AddThemeColorOverride("font_shadow_color",Colors.Transparent);
             if(title)line.AddThemeFontOverride("font",headings);
         }
-        Left("EXPÉDITION   /   SÉCHERESSE",194,17,ochre);
+        if(showHeader)Left("EXPÉDITION   /   SÉCHERESSE",194,17,ochre);
         Left("La mer au-dessus des arbres",237,35,Ink,true);
         void Entry(int y,string title,bool seen,string ink,string clue)
         {

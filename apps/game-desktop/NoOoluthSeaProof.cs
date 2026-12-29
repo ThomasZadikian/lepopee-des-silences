@@ -9,7 +9,7 @@ public partial class NoOoluth
     {
         foreach(var (mark,at,route,_) in SeaSites)
         {
-            CheckClimate(SeaOpen(map,route)==(state=="dry"),"Passage de la mer "+mark+" / "+state);
+            CheckClimate(TemporaryCrossingOpen(map,route)==(state=="dry"),"Passage de la mer "+mark+" / "+state);
             if(state=="dry")CheckClimate(map.Can(at)&&map.Segment(GroundAt(at),at+Vector2.Right*16,out _,2),
                 "Craie inaccessible "+mark);
         }

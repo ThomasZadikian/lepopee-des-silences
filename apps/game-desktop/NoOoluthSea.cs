@@ -10,14 +10,14 @@ public partial class NoOoluth
         (Sea.Rift,RiftAt,"traversee-dry-2","Décalquer la veine blanche"),
         (Sea.Stair,StairAt,"traversee-dry-1","Relever la marche fendue")];
     readonly Dictionary<Sea,Node2D> seaInk=[];
-    static bool SeaOpen(NoOoluthTerrain map,string route)=>
+    static bool TemporaryCrossingOpen(NoOoluthTerrain map,string route)=>
         map.Routes.Any(r=>r.Id==route&&r.State==NoOoluthCartography.Access.Temporary);
     bool SeaOutside=>SeasonGuidanceUnlocked&&!HotelActive&&!LabActive&&pendingClimate==null&&currentClimate==Sky.Drought;
     void DrawSeaHint()
     {
         if(!SeaOutside||!CanExplore||basinNoticeTimer>0)return;
         foreach(var (mark,at,route,label) in SeaSites)
-            if(SurveyNear(at)&&SeaOpen(terrain,route))
+            if(SurveyNear(at)&&TemporaryCrossingOpen(terrain,route))
             {
                 string verb=NativeProfile.NoOoluth.Rubbings.HasFlag(mark)?"Revoir le relevé":label;
                 NativeUi.DrawBubble(hud,new((hud.Size.X-478)/2,hud.Size.Y-128),478,"E · "+verb);
@@ -28,7 +28,7 @@ public partial class NoOoluth
         if(!SeaOutside||!CanExplore)return false;
         foreach(var (mark,at,route,_) in SeaSites)
         {
-            if(click is {} point&&point.DistanceTo(at)>86||!SurveyNear(at)||!SeaOpen(terrain,route))continue;
+            if(click is {} point&&point.DistanceTo(at)>86||!SurveyNear(at)||!TemporaryCrossingOpen(terrain,route))continue;
             StopMovement();arts.CancelContext();basinNoticeTimer=0;
             var p=NativeProfile.NoOoluth;
             if(p.ReadSea(mark)){seaInk[mark].QueueRedraw();Checkpoint();}
@@ -57,7 +57,7 @@ public partial class NoOoluth
         foreach(var (mark,at,route,_) in SeaSites)
         {
             var c=seaInk[mark];
-            c.Visible=SeaOutside&&Foot.DistanceSquaredTo(at)<1350*1350&&SeaOpen(terrain,route);
+            c.Visible=SeaOutside&&Foot.DistanceSquaredTo(at)<1350*1350&&TemporaryCrossingOpen(terrain,route);
             if(c.Visible&&!reduced&&!NativeProfile.NoOoluth.Rubbings.HasFlag(mark))c.QueueRedraw();
         }
     }

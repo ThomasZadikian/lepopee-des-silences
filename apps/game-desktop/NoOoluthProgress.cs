@@ -193,6 +193,22 @@ internal sealed class NoOoluthProgress
         if(victory?HunterGone:MoltRead)return;
         events.Add(new(victory?"marsh-hunter":"marsh-nest",EventScope.Local,1,true));
     }
+    [Flags] internal enum Gallery { Mooring=1, Drift=2, Outlook=4, Steps=8, Compared=16 }
+    const string GalleryEvent="low-galleries";
+    internal Gallery GalleryNotes=>(Gallery)(events.FirstOrDefault(e=>e.Id==GalleryEvent)?.Step??0);
+    static bool GalleryReady(Gallery notes,bool plate)=>
+        notes.HasFlag(Gallery.Mooring|Gallery.Drift|Gallery.Outlook)&&(plate||notes.HasFlag(Gallery.Steps));
+    internal bool CanTraceGalleries=>GalleryReady(GalleryNotes,Draft.HasFlag(Station.Plate));
+    internal bool ReadGallery(Gallery mark)
+    {
+        if(!CityLabBriefed||!Enum.IsDefined(mark)||GalleryNotes.HasFlag(mark)||
+            mark==Gallery.Compared&&!CanTraceGalleries)return false;
+        var next=GalleryNotes|mark;
+        events.RemoveAll(e=>e.Id==GalleryEvent);
+        events.Add(new(GalleryEvent,EventScope.Regional,(int)next,next.HasFlag(Gallery.Compared)));
+        return true;
+    }
+
     // Expedition rubbings complement the two local investigations, in either order.
     [Flags] internal enum Sea { Rift=1, Stair=2, Matched=4 }
     const string SeaEvent="sea-rubbing";
@@ -269,6 +285,10 @@ internal sealed class NoOoluthProgress
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
+        if(events.Any(e=>e is {Id:GalleryEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >31||
+            e.Resolved!=((Gallery)e.Step).HasFlag(Gallery.Compared)||
+            e.Resolved&&!GalleryReady((Gallery)e.Step,events.Any(s=>s is {Id:StationEvent}&&((Station)s.Step).HasFlag(Station.Plate)))||
+            !events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(events.Any(e=>e is {Id:SeaEvent}&&(e.Scope!=EventScope.Regional||e.Step is not (1 or 2 or 3 or 7)||
             e.Resolved!=(e.Step==7)||e.Resolved&&!HasSeaSamples(events)||
             !events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;

@@ -224,7 +224,8 @@ internal sealed partial class NoOoluthLab : Node2D
             dialLayer.DrawLine(center,center+Vector2.FromAngle(needle)*11,new Color("#ecbd6c"),1.7f,true);
         }
     }
-    Target[] Targets()=>NoOoluthLabLayout.Stations.Where(x=>x.Floor==Floor).Select(x=>new Target(x.Key,x.Hint,x.At,x.Hit,false))
+    Target[] Targets()=>NoOoluthLabLayout.Stations.Where(x=>x.Floor==Floor).Select(x=>new Target(x.Key,
+            x.Key=="office"&&NativeProfile.NoOoluth.CanTraceGalleries?"Comparer le dessin":x.Hint,x.At,x.Hit,false))
         .Concat(residents.Select(a=>new Target(a.Spec.Key,"Parler à "+a.Spec.Name,a.Foot,new Rect2(a.Foot-new Vector2(36,80),new(72,90)),true))).ToArray();
     Target? Closest()=>Targets().Where(t=>t.At.DistanceTo(Foot)<(t.Npc?74:55)).OrderBy(t=>t.At.DistanceSquaredTo(Foot)).FirstOrDefault();
     internal void StopPath(){path.Clear();pending=null;}

@@ -94,7 +94,9 @@ public partial class NoOoluth
             if(reveal)changed|=NativeProfile.NoOoluth.ReadStation(Station.Veil);
             if(changed)Checkpoint();
             if(mark==Station.Plate)
-                GroveTalk("Satyr","« Ciel couvert. » La flèche est horizontale. Les trois tuyaux regardent le sol. Le Palais a disparu derrière la falaise.",
+                GroveTalk("Satyr",NativeProfile.NoOoluth.GalleryNotes!=0?
+                    "Une autre flèche, sous la plaque ! À la hauteur des pilotis. Elle pointe vers le bureau de Moteno, en ville.":
+                    "« Ciel couvert. » La flèche est horizontale. Les trois tuyaux regardent le sol. Le Palais a disparu derrière la falaise.",
                     ("Vers l’ouest",()=>FaceFlank(-1)),("Vers l’est",()=>FaceFlank(1)),("Rester ici",CloseGrove));
             else if(mark==Station.Breath)
                 GroveTalk("Mina",currentClimate is Sky.Calm or Sky.Drought or Sky.Transition?

@@ -331,3 +331,29 @@ Le seul nouvel événement régional, `sea-rubbing`, mémorise la faille, l’es
 ### Vérifications
 
 `noooluth-story-gates-smoke` contrôle les deux passages sous les six climats. `noooluth-lab-smoke` vérifie le parcours, le carnet, le changement de saison, la sauvegarde, les deux ordres de résolution, l’unicité de la broche et le respect du brouillard. Marqueur attendu `NOOOLUTH_SEA_OK`.
+
+## Lot 7.9 · La ville vue d’en haut
+
+La deuxième expédition relie les Pilotis à la capitale. Le briefing de Moteno suffit pour commencer. On peut trouver les indices dans n’importe quel ordre et sur plusieurs saisons. Le premier relevé ajoute la page dans **Carnet → Pistes → Expéditions**. Quand les deux expéditions sont connues, le bouton en haut à gauche permet de passer de la ville à la mer.
+
+### Suivre le fil
+
+| Lieu | Observation |
+| --- | --- |
+| Pilotis (T8) | À l’ouest de la cloche, examiner le fil pris dans l’amarre. |
+| Voûte vivante (V) | En crue, retrouver les trois tours de fil dans les bois flottés. Le relevé exige que la traversée V–E3 soit ouverte. |
+| Flanc est (E3) | Près du fanion ocre à l’ouest du poste, regarder la ville en contrebas. Comparer les lignes sur la peinture et suivre les pilotis. |
+| Retour par le massif | Lire la hauteur sur la plaque de cuivre (E2) ou au revers d’une des Cent Marches (T9). Le carnet reprend une plaque déjà lue au lot 7.7. |
+| Capitale (H) | Comparer le dessin sur le bureau d’études à gauche du planétaire, au rez-de-chaussée du laboratoire. |
+
+E ou clic à proximité pour les relevés. Dans la vue plongeante, survoler les choix ou utiliser les flèches horizontales pour prévisualiser chaque ligne. Cliquer ou valider au clavier. Une erreur donne un indice. Échap rend la main sans valider le dessin. Après le reflux, les relevés restent acquis et les accès permanents au massif et à l’abri restent utilisables. Le fil n’est pas une nouvelle collision.
+
+### La table de Moteno
+
+La réplique dépend de la réparation du poste, indépendamment de la remise du relevé du lot 7.7. La comparaison révèle le tracé des galeries basses sur le dessin. On peut le masquer et le réafficher dans le carnet. Le dessin ne révèle aucune case de l’atlas et ne crée ni route praticable, ni épingle, ni gain d’XP.
+
+L’événement régional `low-galleries` conserve l’amarre, les bois, la vue, la marche et la comparaison. L’état de la plaque reste dans `massif-station`. Une comparaison sans les indices requis est refusée au chargement.
+
+### Vérifications
+
+`noooluth-story-gates-smoke` contrôle les appuis, la traversée saisonnière et les chemins de retour sous les six climats. `noooluth-lab-smoke` couvre le trajet, les choix, le reflux, le bureau, la sauvegarde, les deux états du poste et la navigation entre expéditions. Marqueur attendu `NOOOLUTH_GALLERIES_OK`.
