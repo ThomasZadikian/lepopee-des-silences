@@ -271,6 +271,7 @@ public partial class Camp : Node2D
         ExplorationCharsets.Verify();
         VerifyResidents();
         VerifyNpcProximity();
+        VerifyResidentDialogues();
         VerifyPersonSeparation();
         var silas=actors.Single(a=>a.Id=="silas").Art.Sprite;
         var atlas=(AtlasTexture)silas.Texture;
@@ -342,6 +343,7 @@ public partial class Camp : Node2D
             Interact(sites[id]); while(dialog!=""){pageTime=999;Advance();}
         }
         if(phase!=4)throw new Exception("Progression du Camp");
+        VerifyResidentDialogues();
         notebook.Verify(4);
         VerifyCampPickups();
         var snapshot=new CampSave(1,pos.X,pos.Y,phase,follow);
@@ -766,7 +768,8 @@ public partial class Camp : Node2D
     void AddLines(string key){
         foreach(var l in data.GetProperty(key).EnumerateArray()){
             var sp=Str(l,"speaker");
-            if(sp=="basile"){var resident=data.GetProperty("residents").EnumerateArray().Single(a=>Str(a,"id")==sp);Add(Str(resident,"name"),Str(l,"text"),Str(resident,"portrait"));}
+            var resident=data.GetProperty("residents").EnumerateArray().FirstOrDefault(a=>Str(a,"id")==sp);
+            if(resident.ValueKind==JsonValueKind.Object)Add(Str(resident,"name"),Str(l,"text"),Str(resident,"portrait"));
             else Add(Str(data.GetProperty("speakers"),sp),Str(l,"text"),Str(data.GetProperty("portraits"),sp));
         }
     }
@@ -788,6 +791,7 @@ public partial class Camp : Node2D
             case "hizumi":Say("Parlez au Maître d’œuvre Basile.");return;
             case "siblings" when phase==2:AddLines("siblings");break;
             case "siblings":AddLines("early");break;
+            case "iria" or "silas" or "nora":AddLines(s.Id+"Dialogue");break;
             case "anselme":
                 foreach(var t in data.GetProperty("southAdvice").EnumerateArray())Add(s.Name,t.GetString()!,portrait);
                 break;
