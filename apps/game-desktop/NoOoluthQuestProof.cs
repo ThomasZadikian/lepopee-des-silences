@@ -51,6 +51,7 @@ public partial class NoOoluth
             if(folder!=null&&DisplayServer.GetName()!="headless")
             {
                 cartography.RevealAllForPreview();RefreshQuestMarkers();await Frame("04-atlas-explore");
+                cartography.CycleNames();await Frame("04b-atlas-lieux");cartography.CycleNames();await Frame("04c-atlas-sans-noms");cartography.CycleNames();
             }
             cartography.CloseMap();Layout(0,0);hud.QueueRedraw();
             var before=inventory.Export();var restored=NativePrologueInventory.Restore(before);

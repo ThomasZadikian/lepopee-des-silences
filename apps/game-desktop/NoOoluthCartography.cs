@@ -10,7 +10,7 @@ internal sealed partial class NoOoluthCartography : Node
 {
     internal const int Columns=64, Rows=48, CellCount=Columns*Rows;
     internal enum Access { Open, Temporary, Closed, Unknown }
-    internal sealed record Region(string Id,string Name,Vector2 World,Vector2? AtlasUv=null,bool ShowLabel=true);
+    internal sealed record Region(string Id,string Name,Vector2 World,Vector2? AtlasUv=null,bool ShowLabel=true,string? GroupId=null);
     internal sealed record Route(string Id,Vector2[] Points,Access State=Access.Open);
     internal sealed record EventMarker(string Id,string Name,Vector2 World,bool Known,string? RegionId=null,Access State=Access.Open,string? QuestGlyph=null,bool QuestFollowed=false);
 
@@ -31,7 +31,10 @@ internal sealed partial class NoOoluthCartography : Node
     internal Action<string>? QuestSelectedFromMap;
     Vector2[] questRoute=[];
     int questFilter;
-    Button? questFilterButton;
+    Button? questFilterButton,namesButton;
+    Label? mapSubtitle,questHover;
+    internal Func<Vector2,string>? PlaceResolver;
+    int nameMode; // 0: régions, 1: lieux, 2: peinture sans texte
     Control? questSidebar;
     IReadOnlyList<QuestEntry> questEntries=[];
     Label? questTitle,questDetail,questState;
@@ -53,6 +56,49 @@ internal sealed partial class NoOoluthCartography : Node
         SelectMarker(null);QueueMaps();
     }
     internal string? SelectedMarker {get;private set;}
+    internal void CycleNames()
+    {
+        nameMode=(nameMode+1)%3;
+        if(namesButton!=null)namesButton.Text="Noms : "+new[]{"Régions","Lieux","Aucun"}[nameMode];
+        QueueMaps();
+    }
+    internal int NameMode=>nameMode;
+    internal sealed record AtlasName(string Id,string Text,Vector2 Uv,float Angle,bool Major);
+    internal AtlasName[] NamesForAtlas()
+    {
+        if(nameMode==2)return [];
+        var result=new List<AtlasName>();
+        if(nameMode==0)
+        {
+            foreach(var anchor in NoOoluthAtlasNames.Regions)
+            {
+                if(!discovered.Contains(anchor.Id))continue;
+                var known=regions.Where(r=>(r.GroupId??r.Id)==anchor.Id&&VisibleUv(Project(r.World)))
+                    .OrderBy(r=>Project(r.World).DistanceSquaredTo(anchor.Uv)).FirstOrDefault();
+                if(known==null)continue;
+                // The authored title stays fixed when the centre is known; on
+                // a partially discovered map, place it on an observed sector.
+                var uv=VisibleUv(anchor.Uv)?anchor.Uv:Project(known.World);
+                result.Add(new(anchor.Id,NoOoluthProgress.RegionName(anchor.Id),uv,anchor.Angle,true));
+            }
+        }
+        else
+        {
+            foreach(var r in regions.Where(r=>!string.IsNullOrWhiteSpace(r.Name)&&(r.GroupId!=null||r.ShowLabel)))
+            {
+                var uv=Project(r.World);if(!VisibleUv(uv)||!discovered.Contains(r.GroupId??r.Id))continue;
+                result.Add(new(r.Id,NoOoluthAtlasNames.Local(r.Id,r.Name),uv,0,false));
+            }
+        }
+        return result.ToArray();
+    }
+    string? KnownPlace(Vector2 world)
+    {
+        if(!IsObserved(world))return null;
+        var local=regions.OrderBy(r=>r.World.DistanceSquaredTo(world)).FirstOrDefault();
+        if(local==null||!discovered.Contains(local.GroupId??local.Id))return null;
+        return PlaceResolver?.Invoke(world)??NoOoluthAtlasNames.Local(local.Id,local.Name);
+    }
     void SelectMarker(string? id)
     {
         if(id==SelectedMarker)return;
@@ -287,8 +333,8 @@ internal sealed partial class NoOoluthCartography : Node
 
         var heading=Label("Atlas de No’Ooluth",new(474,14),new(724,48),42,Gold,Veilles.Title);
         full.AddChild(heading);
-        var subtitle=Label("Carnet des explorateurs",new(474,62),new(724,24),17,Muted,ThemeDB.FallbackFont);
-        full.AddChild(subtitle);
+        mapSubtitle=Label("Carnet des explorateurs",new(474,62),new(724,24),17,Muted,ThemeDB.FallbackFont);
+        full.AddChild(mapSubtitle);
         shoreButton=new Button{Name="RivageAncien",Text="E · Rivage ancien",Position=new(42,22),Size=new(295,46)};
         NativeUi.StyleButton(shoreButton);shoreButton.AddThemeFontSizeOverride("font_size",21);
         shoreButton.Pressed+=ToggleShore;full.AddChild(shoreButton);
@@ -298,6 +344,8 @@ internal sealed partial class NoOoluthCartography : Node
         close.Pressed+=CloseMap;full.AddChild(close);
         questFilterButton=NativeUi.ExplorationButton("Quêtes : Toutes",new Rect2(42,72,270,31),CycleQuestFilter,17);
         full.AddChild(questFilterButton);
+        namesButton=NativeUi.ExplorationButton("Noms : Régions",new Rect2(324,72,218,31),CycleNames,17);
+        full.AddChild(namesButton);
         questSidebar=new Control{Name="Objectifs",Position=new(1300,105),Size=new(340,735),MouseFilter=Control.MouseFilterEnum.Ignore};
         full.AddChild(questSidebar);
         questSidebar.Draw+=()=>QuestUi.Frame(questSidebar,new Rect2(Vector2.Zero,questSidebar.Size));
@@ -310,7 +358,8 @@ internal sealed partial class NoOoluthCartography : Node
         }
         questState=Body("",new(20,86),new(300,42),17,Gold,ThemeDB.FallbackFont);
         questTitle=Body("",new(20,130),new(300,90),31,Text,Veilles.Title);
-        questDetail=Body("",new(20,234),new(300,245),20,Text,ThemeDB.FallbackFont);
+        questDetail=Body("",new(20,234),new(300,200),20,Text,ThemeDB.FallbackFont);
+        questHover=Body("",new(20,441),new(300,58),17,Gold,ThemeDB.FallbackFont);
         Body("REPÈRES DES QUÊTES",new(20,510),new(300,32),17,Gold,ThemeDB.FallbackFont);
         Body("!  Quête disponible\n?  Quête à rendre\n◆  Objectif sélectionné\n◇  Autre objectif connu\n…  Saison requise",new(20,555),new(300,168),18,Text,ThemeDB.FallbackFont);
         questSidebar.Hide();
@@ -342,21 +391,25 @@ internal sealed partial class NoOoluthCartography : Node
         float width=Mathf.Min(visible?1210:1450,748*aspect);
         atlas.Size=new(width,width/aspect);
         atlas.Position=new(visible?42+(1210-width)*.5f:(Canvas.X-width)*.5f,100);
+        var hovered=DisplayEvents(false).FirstOrDefault(m=>m.Id==SelectedMarker&&EventVisible(m));
+        string? hover=hovered==null?null:hovered.Name+(hovered.State==Access.Closed?" · indisponible":"");
+        if(mapSubtitle!=null)mapSubtitle.Text=!visible&&hover!=null?hover:"Carnet des explorateurs";
         if(!visible)return;
+        if(questHover!=null)questHover.Text=hover==null?"":"Repère : "+hover;
         QuestEntry? q=questEntries.FirstOrDefault(x=>"quest-"+x.Id==SelectedMarker)
             ??questEntries.FirstOrDefault(x=>"quest-"+x.Id==activeQuest)??questEntries.FirstOrDefault();
         if(q==null)return;
         questState!.Text=(activeQuest=="quest-"+q.Id?"◆ SUIVIE · ":"")+q.Status.ToUpperInvariant();
         questTitle!.Text=q.Title;
         questDetail!.Text=q.Objective+(q.Condition==null?"":"\n\n"+q.Condition)+
-            (q.Destination==null||!IsObserved(q.Destination.Value)?"\n\nLe lieu exact reste à découvrir.":"");
+            (q.Destination==null||!IsObserved(q.Destination.Value)?"\n\nLe lieu exact reste à découvrir.":KnownPlace(q.Destination.Value) is {} place?"\n\nLieu : "+place:"");
     }
 
     internal void OpenMap()
     {
         if(!configured||cinematic||interactionLocked||IsOpen)return;
         shoreButton!.Visible=NativeProfile.NoOoluth.HasShoreLayer;
-        questFilterButton!.Visible=questEvents.Length>0;
+        questFilterButton!.Visible=questEvents.Length>0;namesButton!.Show();
         SelectMarker(null);RefreshQuestSidebar();questRoute=QuestRouteProvider?.Invoke()??[];full!.Show();mini!.Hide();miniButton!.Hide();
         close!.GrabFocus();atlas!.Refresh();
     }
@@ -365,7 +418,7 @@ internal sealed partial class NoOoluthCartography : Node
         if(TutorialActive)return;
         HideForCinematic(false);OpenMap();
         if(!IsOpen)throw new InvalidOperationException("Carte indisponible pour le tutoriel.");
-        shoreButton!.Hide();questFilterButton!.Hide();tutorialDone=done;RefreshQuestSidebar();tutorialPage=0;tutorialPages=TutorialText.SelectMany(NativeUi.Paginate).ToArray();close!.Hide();
+        shoreButton!.Hide();questFilterButton!.Hide();namesButton!.Hide();tutorialDone=done;RefreshQuestSidebar();tutorialPage=0;tutorialPages=TutorialText.SelectMany(NativeUi.Paginate).ToArray();close!.Hide();
         if(tutorial==null)
         {
             tutorial=new NativeConversationOverlay(Canvas);
@@ -594,6 +647,47 @@ internal sealed partial class NoOoluthCartography : Node
                 }
             }
         }
+        void PaintAtlasNames(CanvasItem c)
+        {
+            var font=NoOoluthAtlasNames.Calligraphy;
+            var used=new List<Rect2>();
+            var labels=owner.NamesForAtlas().ToList();
+            // The chosen objective's discovered locality may be named even in
+            // the regional view. It is the only supplementary label there.
+            if(owner.nameMode!=2&&owner.questEvents.FirstOrDefault(m=>m.Id==owner.activeQuest&&owner.EventVisible(m)) is {} active&&
+                owner.KnownPlace(active.World) is {} place)
+            {
+                if(owner.nameMode==1)labels.RemoveAll(x=>x.Text==place);
+                labels.Add(new("selected-local",place,owner.Project(active.World),0,false));
+            }
+            foreach(var label in labels.OrderByDescending(x=>x.Major).ThenByDescending(x=>x.Id=="selected-local"))
+            {
+                int fs=label.Major?(label.Id=="city"?29:32):22;
+                if(PlayerPreferences.Current.Contrast)fs+=2;
+                float width=font.GetStringSize(label.Text,HorizontalAlignment.Left,-1,fs).X;
+                float height=font.GetHeight(fs);
+                var p=ToScreen(label.Uv);
+                // A few restrained offsets prevent overlapping inscriptions.
+                // Keep the label anchored to the observed locality; never wrap
+                // unknown territory in an artificial caption plate.
+                Vector2[] offsets=label.Major?[Vector2.Zero,new(0,-23),new(0,23)]:
+                    label.Id=="selected-local"?[new(0,-30),new(0,30),new(30,-24),new(-30,-24)]:
+                    [new(0,-12),new(0,16),new(0,-32)];
+                foreach(var offset in offsets)
+                {
+                    var center=p+offset;var bounds=new Rect2(center-new Vector2(width*.5f+6,height*.55f+4),new(width+12,height+8));
+                    if(!new Rect2(5,5,Size.X-10,Size.Y-10).Encloses(bounds)||used.Any(r=>r.Intersects(bounds)))continue;
+                    used.Add(bounds);
+                    c.DrawSetTransform(center,label.Angle,Vector2.One);
+                    var baseline=new Vector2(-width*.5f,font.GetAscent(fs)-height*.5f);
+                    var color=label.Major?new Color("f5e1b4"):new Color("eadbc0");
+                    c.DrawStringOutline(font,baseline,label.Text,HorizontalAlignment.Left,-1,fs,PlayerPreferences.Current.Contrast?4:3,new Color("1b1b20dc"));
+                    c.DrawString(font,baseline,label.Text,HorizontalAlignment.Left,-1,fs,color);
+                    c.DrawSetTransform(Vector2.Zero);
+                    break;
+                }
+            }
+        }
         void PaintSymbols(CanvasItem c)
         {
             PaintRoutes(c);
@@ -608,28 +702,7 @@ internal sealed partial class NoOoluthCartography : Node
                     c.DrawLine(p,q,new Color("f6d697"),2,true);
                 }
             }
-            if(!compact)
-            {
-                var used=new HashSet<string>(StringComparer.Ordinal);
-                foreach(var region in owner.regions.Where(r=>r.ShowLabel&&(owner.discovered.Contains(r.Id)||r.Id=="basin"&&owner.IsObserved(r.World))))
-                {
-                    if(!used.Add(region.Id))continue;
-                    var uv=owner.Project(region.World);
-                    if(!owner.VisibleUv(uv))continue;
-                    var at=ToScreen(uv);
-                    // Names are stable-key metadata, never rasterized into art.
-                    var font=Veilles.Title;
-                    int fontSize=22;
-                    float labelWidth=Mathf.Min(260,font.GetStringSize(region.Name,HorizontalAlignment.Left,-1,fontSize).X+22);
-                    if(!InViewport(at,12))continue;
-                    var x=Mathf.Clamp(at.X-labelWidth/2,4,Size.X-labelWidth-4);
-                    float y=at.Y+18;
-                    if(y+34>Size.Y)y=at.Y-40;
-                    var plate=new Rect2(x,y,labelWidth,30);
-                    c.DrawRect(plate,new Color(.035f,.055f,.08f,.73f));
-                    c.DrawString(font,new Vector2(x,y+21),region.Name,HorizontalAlignment.Center,labelWidth,fontSize,Text);
-                }
-            }
+            if(!compact)PaintAtlasNames(c);
             if(!compact&&owner.questRoute.Length>1&&!owner.TutorialActive)
             {
                 for(int i=1;i<owner.questRoute.Length;i++)
@@ -687,15 +760,7 @@ internal sealed partial class NoOoluthCartography : Node
                     }
                     else c.DrawCircle(point,compact?1.5f:2.2f,Text);
                 }
-                if(!compact && owner.SelectedMarker==marker.Id && marker.Name.Length>0)
-                {
-                    string caption=marker.Name+(marker.State==Access.Closed?(marker.QuestGlyph==null?" · fermé":" · saison requise"):"");
-                    float n=Mathf.Min(Size.X-8,ThemeDB.FallbackFont.GetStringSize(caption,HorizontalAlignment.Left,-1,16).X+18);
-                    float x=Mathf.Clamp(point.X-n*.5f,4,Size.X-n-4);
-                    float y=point.Y-38;if(y<3)y=point.Y+15;
-                    c.DrawRect(new Rect2(x,y,n,25),new Color(.035f,.055f,.08f,.85f));
-                    c.DrawString(ThemeDB.FallbackFont,new(x,y+17),caption,HorizontalAlignment.Center,n,16,Text);
-                }
+                if(!compact&&owner.SelectedMarker==marker.Id)c.DrawArc(point,size+6,0,Mathf.Tau,32,Gold,1.4f,true);
             }
             if(owner.hasLocation)
             {

@@ -78,6 +78,13 @@ internal sealed partial class NoOoluthCartographyProof : Control
             Assert(map.DiscoveredRegions.SequenceEqual(new[]{"canopy","city"}),"La cité doit être découverte, pas le nord.");
             Assert(map.ExploredCells.All(i=>i>=0&&i<NoOoluthCartography.CellCount),"Cellules bornées.");
             Assert(!map.EventVisible(TooFar),"La carte n'est pas omnisciente.");
+            var names=map.NamesForAtlas();
+            Assert(names.Any(n=>n.Id=="canopy")&&names.All(n=>n.Id!="red")&&names.All(n=>n.Major),"Seules les régions visitées doivent être calligraphiées.");
+            int maskBefore=map.RevealRevision;
+            map.CycleNames();Assert(map.NameMode==1&&map.NamesForAtlas().All(n=>!n.Major),"Vue des lieux distincte des régions.");
+            map.CycleNames();Assert(map.NameMode==2&&map.NamesForAtlas().Length==0,"Vue sans texte.");
+            map.CycleNames();Assert(map.NameMode==0&&map.RevealRevision==maskBefore,"Le changement de noms ne révèle aucun secteur.");
+            GD.Print("NOOOLUTH_ATLAS_NAMES_OK");
             Assert(map.IsOpen,"Carte complète ouverte.");
             var qMarker=Known with{Id="quest-pump",QuestGlyph="◆",QuestFollowed=true};
             var hidden=TooFar with{Id="quest-convoy",QuestGlyph="…",QuestFollowed=true};

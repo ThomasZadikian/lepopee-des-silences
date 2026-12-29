@@ -13,3 +13,7 @@ Direction validée par Thomas le 29 décembre 2026 : registre repliable en bas �
 ## Vérification
 
 Les preuves natives du crayon, des Vannes et du convoi incluent désormais les états du registre (à rendre, terminé, attente saisonnière), ainsi que la persistance du suivi. Le contrôle cartographique reste indépendant du brouillard et des repères de pistes.
+
+## Calligraphie de l’atlas
+
+La vue par défaut inscrit uniquement les noms des régions découvertes, en Cormorant Garamond italique doré et sans cartouches. La localisation connue de la quête active est le seul nom de lieu supplémentaire. Le bouton « Noms » permet de consulter à la demande les lieux découverts ou de masquer toutes les inscriptions. Les codes techniques G4, T4, I3 ne sont plus imprimés sur l’atlas ; les lieux nommés dans les quêtes reprennent leur appellation narrative (Premier toit, Les Vannes, Les Pilotis…). Les informations de repère sont affichées hors de la peinture, au survol ou dans le panneau latéral. La carte et ses marqueurs conservent leurs coordonnées, leur filtre par quête et le masque d’exploration.

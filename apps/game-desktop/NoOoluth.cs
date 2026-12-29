@@ -338,9 +338,10 @@ public partial class NoOoluth : Node2D
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
 
         cartography=new NoOoluthCartography{Name="Cartographie"};AddChild(cartography);
-        var regions=terrain.PlayableSectors.Select(s=>new NoOoluthCartography.Region(s.Id,s.Name,s.Center,s.AtlasUv,s.RegionId==s.Id||s.Id is BasinId or "ammonites" or "living-vault")).ToArray();
+        var regions=terrain.PlayableSectors.Select(s=>new NoOoluthCartography.Region(s.Id,s.Name,s.Center,s.AtlasUv,s.RegionId==s.Id||s.Id is BasinId or "ammonites" or "living-vault",s.RegionId)).ToArray();
         var routes=terrain.Routes.Select(r=>new NoOoluthCartography.Route(r.Id,r.Points,r.State)).ToArray();
         cartography.Configure(terrain.Extent,regions,routes,NativeProfile.NoOoluth.ExploredCells,NativeProfile.NoOoluth.DiscoveredRegions,terrain.AtlasTexture);
+        cartography.PlaceResolver=at=>{var sector=terrain.Region(at);return NoOoluthAtlasNames.Local(sector.Id,sector.Name);};
         var cinematic=new CanvasLayer{Layer=12};AddChild(cinematic);
         cinematicUi=new Control{Size=GetViewportRect().Size,MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false};cinematic.AddChild(cinematicUi);
         cinematicUi.Draw+=()=>{
@@ -773,7 +774,7 @@ public partial class NoOoluth : Node2D
             // The paired coordinate table uses precisely the production
             // calibrated atlas projection, never a guessed image transform.
             var projection=new NoOoluthCartography();AddChild(projection);
-            projection.Configure(terrain.Extent,terrain.PlayableSectors.Select(s=>new NoOoluthCartography.Region(s.Id,s.Name,s.Center,s.AtlasUv,s.RegionId==s.Id)).ToArray(),
+            projection.Configure(terrain.Extent,terrain.PlayableSectors.Select(s=>new NoOoluthCartography.Region(s.Id,s.Name,s.Center,s.AtlasUv,s.RegionId==s.Id,s.RegionId)).ToArray(),
                 terrain.Routes.Select(r=>new NoOoluthCartography.Route(r.Id,r.Points)).ToArray());
             projection.HideForCinematic(true);
             foreach(var sector in terrain.PlayableSectors)
