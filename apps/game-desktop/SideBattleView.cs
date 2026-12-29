@@ -132,6 +132,7 @@ public partial class SideBattle
             return Vector2.Zero;
         }
         if(cue.SkillKey==PrologueEnemySkills.Disappear)return Vector2.Zero;
+        if(WolfPresentation(id) is {} wolfMotion)return wolfMotion.Shift-new Vector2(0,wolfMotion.Lift);
         var dir = actor.Foot.X < 836 ? 1 : -1;
         if (id == cue.ActorId && cue.TargetId is Guid target && frames.TryGetValue(target, out var goal))
         {
@@ -154,21 +155,49 @@ public partial class SideBattle
             pixelArt[fig]=texture=new CanvasTexture{DiffuseTexture=Tex("hall-pixel/"+fig+".webp"),TextureFilter=TextureFilterEnum.Nearest};
         return texture;
     }
-    private Texture2D WolfPose(string pose)
+    private Texture2D ExpressiveSheet(string fig,bool returning=false)
     {
-        string key="wolf-"+pose;
+        string key=fig+"-expressive"+(returning?"-return":"");
         if(!pixelArt.TryGetValue(key,out var texture))
-        {
-            var image=Tex("clairiere/loup-"+pose+".webp").GetImage();
-            image.FlipX(); // The supplied cinematic faces right; the enemy faces the party.
-            pixelArt[key]=texture=new CanvasTexture{DiffuseTexture=ImageTexture.CreateFromImage(image),TextureFilter=TextureFilterEnum.Nearest};
-        }
+            pixelArt[key]=texture=new CanvasTexture{DiffuseTexture=Tex("hall-pixel/"+key+".webp"),TextureFilter=TextureFilterEnum.Nearest};
         return texture;
+    }
+    private (Vector2 Shift,float Lift,int Pose,bool Returning)? WolfPresentation(Guid id)
+    {
+        if(reduced||phase!="action"||elapsed>=motionDuration||cue?.ActorId!=id||
+           !ExpressiveBattlePoses.WolfStrike(cue)||seats.FirstOrDefault(s=>s.Id==id)?.Figure!="wolf"||
+           cue.TargetId is not Guid victim||!frames.TryGetValue(id,out var actor)||!frames.TryGetValue(victim,out var target))
+            return null;
+        float progress=BattleCharsets.Progress(elapsed,contactAt,motionDuration);
+        var motion=ExpressiveBattlePoses.WolfAt(progress);
+        var delta=target.Foot-actor.Foot;
+        var travel=delta-delta.LimitLength((actor.Bounds.Size.X+target.Bounds.Size.X)*.39f);
+        return(travel*motion.GroundFraction,motion.Lift,motion.Pose,motion.Returning);
+    }
+    // A raised drawing must not pull the atmosphere's ground-contact shadow up into the air.
+    private (Vector2 Ground,float Lift) GroundContact(Guid id)
+    {
+        var offset=Offset(id);
+        float lift=WolfPresentation(id)?.Lift??0;
+        return(frames[id].Foot+offset+new Vector2(0,lift),lift);
     }
     private (Texture2D Art,Rect2 Destination,Rect2? Source) FigurePose(BattleProjection.Seat seat,Rect2 bounds)
     {
         bool action=phase=="action"&&elapsed<motionDuration&&cue?.ActorId==seat.Id;
         float progress=motionDuration>0?Mathf.Clamp(BattleCharsets.Progress(elapsed,contactAt,motionDuration),0,1):1;
+        if(seat.Figure=="wolf")
+        {
+            var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
+            int pose=ExpressiveBattlePoses.WolfIdle;bool returning=false;
+            float age=hitAt.TryGetValue(seat.Id,out float at)?(visualClock-at)*1000/actionScale:float.PositiveInfinity;
+            if(!reduced&&phase!="opening"&&!DreamFrozen(seat.Id))
+            {
+                if(age>=0&&age<350)pose=age<245?ExpressiveBattlePoses.WolfHit:ExpressiveBattlePoses.WolfRecover;
+                else if(WolfPresentation(seat.Id) is {} motion){pose=motion.Pose;returning=motion.Returning;}
+                else if(action&&cue?.Kind=="Move")pose=(int)(progress*8)%2==0?ExpressiveBattlePoses.WolfRun1:ExpressiveBattlePoses.WolfRun2;
+            }
+            return(ExpressiveSheet("wolf",returning),ExpressiveBattlePoses.WolfDestination(foot,bounds.Size.X),BattleCharsets.Cell(pose));
+        }
         if(BattleCharsets.Heights.ContainsKey(seat.Figure))
         {
             if(action && cue?.Kind=="Move" && !reduced && seat.Figure is "porteur" or "mina" or "thomas" or "mane-canon")
@@ -188,6 +217,15 @@ public partial class SideBattle
             // Phase freezes the initial cell on entry or reduced-motion, as in the web client.
             int frame=reduced||phase=="opening"||DreamFrozen(seat.Id)?0:BattleCharsets.Frame(seat.Figure,visualClock+index*.43f,action?cue:null,progress,age);
             var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
+            if(ExpressiveBattlePoses.Hero(seat.Figure))
+            {
+                var stats=roster.FirstOrDefault(u=>u.Combatant.Id==seat.Id)?.Combatant;
+                bool critical=stats!=null&&life.GetValueOrDefault(seat.Id)>0&&life[seat.Id]<=stats.MaxVitality*.25f;
+                bool won=phase=="verdict"&&view.Status=="Completed"&&seat.Ally;
+                if(ExpressiveBattlePoses.HeroPose(seat.Figure,action?cue:null,progress,age,
+                    phase=="opening",reduced,DreamFrozen(seat.Id),won,critical) is int expressive)
+                    return(ExpressiveSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,foot,bounds.Size.Y),BattleCharsets.Cell(expressive));
+            }
             return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,foot,bounds.Size.Y),BattleCharsets.Cell(frame));
         }
         if(seat.Figure=="guette-vase")
@@ -202,14 +240,6 @@ public partial class SideBattle
             float pulse=DreamEyePulse();
             var size=art.GetSize()*(bounds.Size.Y/art.GetHeight())*pulse;
             return(art,new Rect2(new Vector2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y-36),size),null);
-        }
-        if(seat.Figure=="wolf")
-        {
-            string pose=!action||reduced||cue?.SkillKey=="skill.wolf.bite"?"stand":progress<.25f?"growl":progress<.47f?"crouch":progress<.72f?"lunge":"stand";
-            var art=WolfPose(pose);
-            var size=art.GetSize()*(bounds.Size.X/224f);
-
-            return(art,new Rect2(new Vector2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y),size),null);
         }
         if(seat.Figure=="tome-ouvert")
         {
@@ -319,9 +349,10 @@ public partial class SideBattle
                 if(s.Figure=="wolf"&&!reduced&&hitAt.TryGetValue(s.Id,out var impact))
                 {
                     float fade=Mathf.SmoothStep(0,.52f,visualClock-impact);
-                    var fallen=WolfPose("crouch");
-                    var extent=fallen.GetSize()*(rect.Size.X/224f);
-                    DrawTextureRect(fallen,new Rect2(new Vector2(rect.GetCenter().X-extent.X/2,rect.End.Y-extent.Y),extent),false,new Color(.83f,.77f,.81f,1-fade));
+                    var fallen=ExpressiveSheet("wolf");
+                    var foot=new Vector2(rect.GetCenter().X,rect.End.Y);
+                    DrawTextureRectRegion(fallen,ExpressiveBattlePoses.WolfDestination(foot,rect.Size.X),
+                        BattleCharsets.Cell(ExpressiveBattlePoses.WolfDown),new Color(.83f,.77f,.81f,1-fade));
                 }
                 continue;
             }
@@ -336,7 +367,7 @@ public partial class SideBattle
             {
                 DrawTextureRect(Tex("palier/tome/pupitre.png"), rect, false);
             }
-            if(!IsClearing&&air==null)DrawContactShadow(frames[s.Id].Foot+Offset(s.Id),rect.Size.X);
+            if(!IsClearing&&air==null)DrawContactShadow(GroundContact(s.Id).Ground,rect.Size.X);
             bool target=selection?.Targets.Contains(s.Id)==true;
             var halo=BattleTargetHalo.Resolve(showHalo,life[s.Id]>0,panel=="target",target,hovered==s.Id,s.Ally,elapsed,reduced);
             // Enemy intention is red on the threatened silhouette only, before

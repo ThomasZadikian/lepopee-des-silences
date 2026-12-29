@@ -107,8 +107,7 @@ public partial class Camp : Node2D
                 var id=Str(e,"id");var p=P(e);var dim=id switch{"basile"=>.08f,"nora"=>.075f,"iria"=>.064f,"silas"=>.061f,_=>.071f};
                 bool mobile=CampMobileCharsets.IsMobile(id);
                 var sheet=Tex(mobile?CampMobileCharsets.Path(id):Str(e,"texture"));
-                var region=mobile?new Rect2(0,0,CampMobileCharsets.Width,CampMobileCharsets.Height):
-                    new Rect2(id=="basile"?0:160,0,160,148);
+                var region=new Rect2((mobile?0:CampMobileCharsets.StaticFrame(id,false))*ExplorationCharsets.Cell,0,ExplorationCharsets.Cell,ExplorationCharsets.Cell);
                 var sprite=ImageSprite(new AtlasTexture{Atlas=sheet,Region=region,FilterClip=true},p,Vector2.One);
                 ExplorationCharsets.Configure(sprite);
                 actors.Add(new(id,id,Register(sprite,Order(p.Y)),p,0,false,false,extent.X*dim,1));
@@ -321,7 +320,7 @@ public partial class Camp : Node2D
         var desk=authored.Single(p=>Str(p,"id")=="desk/desk");
         var jar=authored.Single(p=>Str(p,"id")=="pot");
         if(F(desk,"w")>170||F(desk,"h")>100||F(jar,"h")>80||
-            ((AtlasTexture)actors.Single(a=>a.Id=="basile").Art.Sprite.Texture).Region.Size.Y!=148)
+            !BasilePoseIsComplete(false))
             throw new InvalidOperationException("Échelle du mobilier ou cadrage complet de Basile invalides.");
         GD.Print("CAMP_DEPTH_FOOTPRINTS_OK : mobilier réduit, empreintes recalées, auvent accessible, quatre poteaux solides, assise ancrée.");
         var west=pieces.First(p=>p.Reveal!=null&&p.At.X>265&&p.At.X<410&&p.At.Y>640);
@@ -367,7 +366,6 @@ public partial class Camp : Node2D
         int z=-1024;
         foreach(var v in all.OrderBy(x=>x.Key).ThenBy(x=>x.Sequence))v.Sprite.ZIndex=z++;
     }
-    static float ResidentFoot(string id)=>id switch{"basile"=>138,"silas"=>138,"iria"=>141,"nora"=>139,_=>140};
     void IntegratedLight(Sprite2D sprite,Vector2 foot)
     {
         float local=0;
@@ -382,38 +380,39 @@ public partial class Camp : Node2D
         var perspective=Mathf.Lerp(.8f+.3f*Mathf.Clamp((pt.Y-300)/555,0,1),1,blend);
         float size=a.Size*Mathf.Lerp(1,perspective,.45f)/RoomScale;
         if(a.Hero)ExplorationCharsets.Place(sprite,pt,size,r,frame,mirror);
-        else if(CampMobileCharsets.IsMobile(a.Id))CampMobileCharsets.Place(sprite,a.Id,pt,size,r,frame,mirror);
-        else
-        {
-            // Fixed isotropic scale and the actual opaque contact row rather
-            // than the padded cell's bottom. Iria is seated at the stool, and
-            // Basile has a full-body standing or reading pose.
-            float unit=size/160f;
-            sprite.Scale=Vector2.One*unit;
-            var anchor=ResidentFoot(a.Id);
-            sprite.Position=pt-new Vector2(80,anchor)*unit;
-            sprite.FlipH=mirror;
-        }
+        else CampMobileCharsets.Place(sprite,a.Id,pt,size,r,frame,mirror);
         a.Art.Key=Order(a.Id=="iria"?599:pt.Y);
         IntegratedLight(sprite,pt);
+    }
+    // The full authored cell is checked in both smoke paths: Basile must
+    // retain his actual standing/report pose, not a crop of the old sheet.
+    bool BasilePoseIsComplete(bool staged)
+    {
+        var actor=actors.Single(a=>a.Id=="basile");
+        var sprite=actor.Art.Sprite;
+        var atlas=(AtlasTexture)sprite.Texture;
+        int cell=ExplorationCharsets.Cell,frame=CampMobileCharsets.StaticFrame(actor.Id,staged);
+        if(atlas.Region!=new Rect2(frame*cell,0,cell,cell))return false;
+        using var img=atlas.Atlas.GetImage();
+        if(img.IsCompressed())img.Decompress();
+        img.Convert(Image.Format.Rgba8);
+        var b=ExplorationCharsets.Coverage(img.GetData(),img.GetWidth(),frame*cell,0,cell,cell);
+        if(b.Opaque<100||b.Top<2||b.Left<1||b.Right>cell-1||Math.Abs(b.Bottom-ExplorationCharsets.FootY)>2)return false;
+        var expectedFoot=staged?conversationFeet[actor.Id]:ActorFoot(actor);
+        var anchor=sprite.Position+new Vector2(ExplorationCharsets.FootX,ExplorationCharsets.FootY)*sprite.Scale;
+        float blend=Mathf.Clamp((zoom-1)/(FollowZoom-1),0,1);
+        float perspective=Mathf.Lerp(.8f+.3f*Mathf.Clamp((expectedFoot.Y-300)/555,0,1),1,blend);
+        float intendedScale=actor.Size*Mathf.Lerp(1,perspective,.45f)/RoomScale/cell;
+        return anchor.DistanceTo(expectedFoot)<.1f&&sprite.Scale.DistanceTo(Vector2.One*intendedScale)<.0001f;
     }
     void VerifyResidents()
     {
         foreach(var a in actors.Where(a=>!a.Hero))
         {
             var tex=((AtlasTexture)a.Art.Sprite.Texture).Atlas;
-            if(CampMobileCharsets.IsMobile(a.Id)){CampMobileCharsets.Verify(a.Id,tex);continue;}
-            if(tex.GetSize()!=new Vector2(640,148))throw new Exception("Planche PNJ invalide : "+a.Id);
-            using var image=tex.GetImage();if(image.IsCompressed())image.Decompress();image.Convert(Image.Format.Rgba8);var bytes=image.GetData();
-            for(int i=0;i<4;i++)
-            {
-                int height=148;
-                var b=ExplorationCharsets.Coverage(bytes,640,i*160,0,160,height);
-                if(b.Opaque<100||b.Top<1||b.Left<1||b.Right>159)throw new Exception("Pose PNJ invalide : "+a.Id+"/"+i);
-                if(i==(a.Id=="basile"?0:1)&&Math.Abs(b.Bottom-ResidentFoot(a.Id))>2)throw new Exception("Ancre PNJ invalide : "+a.Id+" "+b.Bottom);
-            }
+            CampMobileCharsets.Verify(a.Id,tex);
         }
-        GD.Print("CAMP_RESIDENT_CHARSETS_OK : 5 planches, 2 cycles 2D multi-directions, contacts et cadrage contrôlés.");
+        GD.Print("CAMP_RESIDENT_CHARSETS_OK : 5 planches, 2 cycles 2D à 8 poses, 3 planches statiques, même ancre 128px, contacts et cadrage contrôlés.");
     }
     void VerifyNpcProximity()
     {
@@ -520,12 +519,8 @@ public partial class Camp : Node2D
                 (actorRow,actorFlip)=Facing(anselmeFacing);
                 actorFrame=CampMobileCharsets.Frame(anselmeStride,anselmeWalking);
             }
-            if(a.Id=="basile")
-            {
-                var atlas=(AtlasTexture)a.Art.Sprite.Texture;
-                atlas.Region=new Rect2(staged?160:0,0,160,148);
-            }
             if(staged){at=stagedFoot;actorFrame=0;}
+            if(!a.Hero&&!CampMobileCharsets.IsMobile(a.Id))actorFrame=CampMobileCharsets.StaticFrame(a.Id,staged);
             Place(a,at,staged?stagedRow:actorRow,staged?stagedFlip:actorFlip,actorFrame);
 
             feet[body++]=new(a.Id=="iria"?new Vector2(at.X,599):at,joined&&!staged?0:a.Size*.28f/RoomScale,0);
@@ -549,7 +544,7 @@ public partial class Camp : Node2D
         int sortHash=depthHash.ToHashCode();
         if(sortHash!=lastDepth){lastDepth=sortHash;Sort();}
         feet[body]=new(pos,41/RoomScale,0);
-        var hand=pos+ExplorationCharsets.Lantern(ClearingIntro.Lantern[row],player.Art.Sprite.Scale.X,flip);
+        var hand=pos+ExplorationCharsets.PorteurLantern(row,frame,player.Art.Sprite.Scale.X,flip);
         campAir.Update(airDelta,feet,new MapAtmosphere.Lamp(hand,new Vector2(hand.X,pos.Y),player.Art.Sprite.ZIndex+1,new Color(1,.53f,.16f,.31f)));
         airDelta=0;
     }

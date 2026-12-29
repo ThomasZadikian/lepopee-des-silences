@@ -9,7 +9,7 @@ internal static class BattleCharsets
     {
         ["prologue-veilleur"]=104,["prologue-particule"]=96,["prologue-salamandre"]=96,
         ["copiste-aveugle"]=104,["page-inachevee"]=104,["echo-politesse"]=104,
-        ["porteur"]=102,["mina"]=106,["thomas"]=112,["mane-canon"]=105,
+        ["porteur"]=110,["mina"]=80,["thomas"]=115,["mane-canon"]=96,["wolf"]=69,
         ["sentinelle-seuil"]=106,["veilleur-tapis"]=107,["veilleur-lanterne"]=104,
         ["himlit"]=104,["majordome"]=104,["porteur-plateau"]=104,
         ["elise-canon"]=106,["john"]=104,["oeil-du-visionnaire"]=102,["homoncule"]=102,

@@ -80,23 +80,7 @@ internal static class NoOoluthLabLayout
             foreach(var at in Passages.Where(p=>p.From==floor).Select(p=>p.At).Concat(Stations.Where(p=>p.Floor==floor).Select(p=>p.At)).Concat(Residents.Where(p=>p.Floor==floor).SelectMany(p=>new[]{p.Home,p.Task})))
                 if(!Can(floor,at)||g.Path(from,at).Length==0)throw new Exception($"Appui laboratoire {floor}: {from} -> {at}.");
         }
-        foreach(var r in Residents)
-        {
-            var tex=GD.Load<Texture2D>($"res://assets/noooluth-hotel/residents/{r.Key}-walk.png");
-            using var image=tex.GetImage();if(image.IsCompressed())image.Decompress();image.Convert(Image.Format.Rgba8);
-            var pixels=image.GetData();
-            for(int row=0;row<5;row++)
-            {
-                var poses=new HashSet<string>();
-                for(int frame=0;frame<17;frame++)
-                {
-                    var b=ExplorationCharsets.Coverage(pixels,2176,128*frame,128*row,128,128);
-                    if(b.Opaque<100||b.Top<2||Math.Abs(b.Bottom-114)>2)throw new Exception($"Appui charset {r.Key}/{row}/{frame}.");
-                    if(frame>0)poses.Add(ExplorationCharsets.CellHash(pixels,2176,128*frame,128*row,128,128));
-                }
-                if(poses.Count<8)throw new Exception($"Marche sans huit poses {r.Key}/{row}.");
-            }
-        }
+        NoOoluthResidentArt.VerifyAll();
         foreach(var state in NoOoluthRegionalClimate.States)if(!new NoOoluthRegionalClimate().Load(state).Can(NoOoluthLabLocation.DoorFoot))throw new Exception("Porte laboratoire inaccessible "+state);
         GD.Print("NOOOLUTH_LAB_LAYOUT_OK : trois niveaux raccordés, accès, appuis et six climats.");
     }

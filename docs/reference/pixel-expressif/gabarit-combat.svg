@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="576" viewBox="0 0 768 576">
+<g id="guides" fill="none" stroke="#c9a76b" stroke-width="0.8" opacity="0.8">
+<rect x="0.5" y="0.5" width="191" height="143"/>
+<path d="M 4 132 H 188 M 96 4 V 140" stroke-dasharray="3 4"/>
+<circle cx="96" cy="132" r="2.5" fill="#c9a76b"/>
+<rect x="192.5" y="0.5" width="191" height="143"/>
+<path d="M 196 132 H 380 M 288 4 V 140" stroke-dasharray="3 4"/>
+<circle cx="288" cy="132" r="2.5" fill="#c9a76b"/>
+<rect x="384.5" y="0.5" width="191" height="143"/>
+<path d="M 388 132 H 572 M 480 4 V 140" stroke-dasharray="3 4"/>
+<circle cx="480" cy="132" r="2.5" fill="#c9a76b"/>
+<rect x="576.5" y="0.5" width="191" height="143"/>
+<path d="M 580 132 H 764 M 672 4 V 140" stroke-dasharray="3 4"/>
+<circle cx="672" cy="132" r="2.5" fill="#c9a76b"/>
+<rect x="0.5" y="144.5" width="191" height="143"/>
+<path d="M 4 276 H 188 M 96 148 V 284" stroke-dasharray="3 4"/>
+<circle cx="96" cy="276" r="2.5" fill="#c9a76b"/>
+<rect x="192.5" y="144.5" width="191" height="143"/>
+<path d="M 196 276 H 380 M 288 148 V 284" stroke-dasharray="3 4"/>
+<circle cx="288" cy="276" r="2.5" fill="#c9a76b"/>
+<rect x="384.5" y="144.5" width="191" height="143"/>
+<path d="M 388 276 H 572 M 480 148 V 284" stroke-dasharray="3 4"/>
+<circle cx="480" cy="276" r="2.5" fill="#c9a76b"/>
+<rect x="576.5" y="144.5" width="191" height="143"/>
+<path d="M 580 276 H 764 M 672 148 V 284" stroke-dasharray="3 4"/>
+<circle cx="672" cy="276" r="2.5" fill="#c9a76b"/>
+<rect x="0.5" y="288.5" width="191" height="143"/>
+<path d="M 4 420 H 188 M 96 292 V 428" stroke-dasharray="3 4"/>
+<circle cx="96" cy="420" r="2.5" fill="#c9a76b"/>
+<rect x="192.5" y="288.5" width="191" height="143"/>
+<path d="M 196 420 H 380 M 288 292 V 428" stroke-dasharray="3 4"/>
+<circle cx="288" cy="420" r="2.5" fill="#c9a76b"/>
+<rect x="384.5" y="288.5" width="191" height="143"/>
+<path d="M 388 420 H 572 M 480 292 V 428" stroke-dasharray="3 4"/>
+<circle cx="480" cy="420" r="2.5" fill="#c9a76b"/>
+<rect x="576.5" y="288.5" width="191" height="143"/>
+<path d="M 580 420 H 764 M 672 292 V 428" stroke-dasharray="3 4"/>
+<circle cx="672" cy="420" r="2.5" fill="#c9a76b"/>
+<rect x="0.5" y="432.5" width="191" height="143"/>
+<path d="M 4 564 H 188 M 96 436 V 572" stroke-dasharray="3 4"/>
+<circle cx="96" cy="564" r="2.5" fill="#c9a76b"/>
+<rect x="192.5" y="432.5" width="191" height="143"/>
+<path d="M 196 564 H 380 M 288 436 V 572" stroke-dasharray="3 4"/>
+<circle cx="288" cy="564" r="2.5" fill="#c9a76b"/>
+<rect x="384.5" y="432.5" width="191" height="143"/>
+<path d="M 388 564 H 572 M 480 436 V 572" stroke-dasharray="3 4"/>
+<circle cx="480" cy="564" r="2.5" fill="#c9a76b"/>
+<rect x="576.5" y="432.5" width="191" height="143"/>
+<path d="M 580 564 H 764 M 672 436 V 572" stroke-dasharray="3 4"/>
+<circle cx="672" cy="564" r="2.5" fill="#c9a76b"/>
+</g><g id="labels" fill="#c9a76b" font-family="monospace" font-size="8">
+<text x="3" y="10">Repos 0</text>
+<text x="195" y="10">Repos 1</text>
+<text x="387" y="10">Repos 2</text>
+<text x="579" y="10">Repos 3</text>
+<text x="3" y="154">Préparation / action 4</text>
+<text x="195" y="154">Préparation / action 5</text>
+<text x="387" y="154">Préparation / action 6</text>
+<text x="579" y="154">Préparation / action 7</text>
+<text x="3" y="298">Action / récupération 8</text>
+<text x="195" y="298">Action / récupération 9</text>
+<text x="387" y="298">Action / récupération 10</text>
+<text x="579" y="298">Action / récupération 11</text>
+<text x="3" y="442">Impact 12</text>
+<text x="195" y="442">Impact 13</text>
+<text x="387" y="442">Impact 14</text>
+<text x="579" y="442">Impact 15</text>
+</g><g id="sprites"/></svg>

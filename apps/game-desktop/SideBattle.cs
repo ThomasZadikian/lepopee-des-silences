@@ -217,8 +217,9 @@ public partial class SideBattle : Control
         foreach(var s in seats)
         {
             if(BattleCharsets.Heights.ContainsKey(s.Figure))PixelSheet(s.Figure);
-            else if(s.Figure=="wolf")foreach(var pose in new[]{"stand","growl","crouch","lunge"})WolfPose(pose);
             else Tex(Art(s.Figure));
+            if(s.Figure=="wolf"){ExpressiveSheet("wolf");ExpressiveSheet("wolf",true);}
+            else if(ExpressiveBattlePoses.Hero(s.Figure))ExpressiveSheet(s.Figure);
         }
         RefreshParty();
     }
@@ -451,7 +452,8 @@ public partial class SideBattle : Control
             for (int i = 0; i < seats.Length; i++)
             {
                 var id = seats[i].Id;
-                bodies[i] = new(frames[id].Foot + Offset(id), life[id] > 0 ? frames[id].Bounds.Size.X * .54f : 0, 0);
+                var (ground,lift)=GroundContact(id);
+                bodies[i] = new(ground, life[id] > 0 ? frames[id].Bounds.Size.X * .54f : 0, lift);
             }
             air.Update(dt, bodies);
         }

@@ -28,8 +28,6 @@ public partial class ClearingIntro : Node2D
     Sprite2D fern = null!;
     Vector2 fernOrigin, fernPivot;
     readonly MapAtmosphere.Body[] contacts = new MapAtmosphere.Body[2];
-    // Lantern centre relative to the feet in each unmirrored 128 px row.
-    internal static readonly Vector2[] Lantern = [new(19,-23),new(22,-26),new(21,-26),new(-24,-23),new(22,-24)];
     IntroHud hud=null!;
     MapAtmosphere atmosphere=null!;
     AmbientLife clearingLife=null!;
@@ -372,7 +370,7 @@ public partial class ClearingIntro : Node2D
 
         contacts[0]=new(heroFoot,42,heroLift);
         contacts[1]=new(wolfFoot-new Vector2(6,0),wolfVisible?77:0,wolfLift);
-        var hand=heroFoot+ExplorationCharsets.Lantern(Lantern[direction],hero.Scale.X,heroFlip)-new Vector2(0,heroLift);
+        var hand=heroFoot+ExplorationCharsets.PorteurLantern(direction,heroFrame,hero.Scale.X,heroFlip)-new Vector2(0,heroLift);
         var lamp=new MapAtmosphere.Lamp(hand,new Vector2(hand.X,heroFoot.Y),hero.ZIndex+1,new Color(1,.55f,.15f,.27f));
         MapAtmosphere.Pool? flower=beat is Beat.RevealHerb or Beat.Notice or Beat.ApproachHerb
             ? new(new(890,356),new(96,60),-.27f,new Color(1,.76f,.38f,.19f)) : null;
@@ -390,6 +388,28 @@ public partial class ClearingIntro : Node2D
         float dt=(float)Math.Min(delta,.05);
         Tick(dt);Layout(dt);
     }
+    static void VerifyWolfArtwork()
+    {
+        using var image=Tex("loup-walk").GetImage();if(image.IsCompressed())image.Decompress();image.Convert(Image.Format.Rgba8);
+        if(image.GetSize()!=new Vector2I(1280,320))throw new Exception("Atlas du loup invalide.");
+        var pixels=image.GetData();var drawings=new HashSet<string>();int low=160,high=0;
+        for(int i=0;i<WalkFrames;i++)
+        {
+            int x=i%4*320,y=i/4*160;
+            var b=ExplorationCharsets.Coverage(pixels,1280,x,y,320,160);
+            if(b.Opaque<100||b.Top<2||b.Left<2||b.Right>318||Math.Abs(b.Bottom-140)>2)throw new Exception($"Pas du loup tronqué : {i} {b}.");
+            int h=b.Bottom-b.Top;low=Math.Min(low,h);high=Math.Max(high,h);
+            drawings.Add(ExplorationCharsets.CellHash(pixels,1280,x,y,320,160));
+        }
+        if(drawings.Count!=WalkFrames||high-low>3)throw new Exception("Pas du loup insuffisamment animés ou instables.");
+        foreach(var name in new[]{"loup-stand","loup-growl","loup-crouch","loup-lunge"})
+        {
+            using var pose=Tex(name).GetImage();if(pose.IsCompressed())pose.Decompress();pose.Convert(Image.Format.Rgba8);
+            var b=ExplorationCharsets.Coverage(pose.GetData(),pose.GetWidth(),0,0,pose.GetWidth(),pose.GetHeight());
+            if(b.Opaque<100||b.Left<1||b.Right>=pose.GetWidth()||b.Bottom!=pose.GetHeight())throw new Exception("Appui pose du loup : "+name);
+        }
+        GD.Print("WOLF_EXPRESSIVE_INTRO_OK : 8 dessins distincts, appui stable, poses non tronquées.");
+    }
     void Verify()
     {
         clearingLife.Verify(AmbientLife.Room.Clearing);
@@ -398,6 +418,7 @@ public partial class ClearingIntro : Node2D
         GD.Print("AMBIENT_FOLIAGE_OK Clearing : "+livingPlants+" frondes et herbes peintes.");
         PrologueVisualChecks.VerifyLive(this,"clearing",hero,world);
         ExplorationCharsets.Verify();
+        VerifyWolfArtwork();
         int count=0;CombatRequested+=()=>count++;
         if(world.GetNode<Node2D>("medicinales").GetChildCount()!=1)
             throw new Exception("La clairière ne doit contenir qu’une seule herbe médicinale, celle qui sera récoltée.");

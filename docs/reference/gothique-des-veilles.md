@@ -93,6 +93,10 @@ La taille des silhouettes mobiles varie avec la profondeur du pied sur le sol pe
 
 Pour une nouvelle carte, noter la position de chaque source et le pied de chaque masque, puis vérifier un aller-retour derrière et devant le décor, un clic au sol, un passage de porte, les deux cadrages et le mouvement réduit.
 
+## Sprites — Pixel expressif A
+
+**Direction validée le 29 décembre 2026.** Les personnages d’exploration et de combat concernés suivent le [référentiel unique Pixel expressif A](sprites-pixel-expressif.md) : silhouettes et poses complètes, repères d’appui et cadence maîtrisés. Les décors peints, portraits, effets et règles de combat restent distincts.
+
 ## Validation avant intégration
 
 1. **Nommer le support et sa référence** dans le brief. Partir d’un visuel validé du jeu avant d’ajouter une référence extérieure.

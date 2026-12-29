@@ -1,0 +1,53 @@
+# Référentiel des sprites — Pixel expressif A
+
+**Le tome des silences - Infinite way.** Thomas a validé le 29 décembre 2026 la déclinaison du modèle A d’ASTRA en exploration et au combat, puis ses animations. Ce document fixe un seul référentiel réutilisable de dessin et de mouvement pour les personnages du client natif. Il complète la [charte du Gothique des Veilles](gothique-des-veilles.md), sans changer les décors aquarellés, les portraits, les règles de progression ou les effets des sorts. Il ne prescrit pas de squelette maillé 3D : l'animation repose sur des dessins 2D complets et des repères communs.
+
+## Références visuelles
+
+- [Gabarit exploration et cycle de marche](pixel-expressif/exploration.svg), [planches de recherche validées](pixel-expressif/modeles-exploration-valides.jpg).
+- [Gabarit combat et chronologie du contact](pixel-expressif/combat.svg), [planches de recherche validées](pixel-expressif/modeles-combat-valides.jpg).
+- [Loup, appuis et poses de la clairière](pixel-expressif/loup-ouverture.jpg).
+- [Les cinq habitants du Camp](pixel-expressif/camp-residents.jpg) et [les dix-neuf habitants de No’Ooluth](pixel-expressif/noooluth-residents.jpg), portraits d’origine et nouvelles poses exportées.
+- Gabarits SVG réutilisables à la taille de l’atlas : [exploration](pixel-expressif/gabarit-exploration.svg), [combat classique](pixel-expressif/gabarit-combat.svg). Dessiner dans le groupe `sprites` ; masquer `guides` et `labels` avant export RGBA.
+
+Ces choix ne changent pas les images des dialogues, les portraits illustrés ou les figures d'ennemis hors du périmètre validé. Pour un nouveau personnage, conserver ses propres traits, âge apparent, tenue, accessoire et silhouette ; les héros ne servent pas de silhouettes recolorées aux habitants. Le vocabulaire visuel A est un pixel expressif nettement dessiné : contours sombres chauds, groupes de pixels lisibles, ombres opaques, touches lumineuses limitées. Les proportions humaines autour de trois têtes sont un repère de dessin, pas un même corps imposé à chaque âge ou morphologie. Mina reste plus petite, Satyr a son manteau et sa mèche, Hizumi sa robe et son ruban, le Porteur sa capuche et sa lanterne. La taille relative des acteurs existants est conservée. Loup : silhouette quadrupède complète, poids lisible aux pattes, fourrure et cicatrice conservées.
+
+## Atlas d'exploration commun
+
+Le contrat d'exécution est implémenté par [`ExplorationCharsets`](../../apps/game-desktop/ExplorationCharsets.cs). Il est la source des dimensions et contrôles ; appliquer la même convention aux héros et aux habitants qui se déplacent.
+
+| Élément | Convention |
+|---|---|
+| Texture | PNG transparent, 2176 × 640, 5 lignes × 17 cellules de 128 × 128 px. Échantillonnage nearest, `FilterClip`, aucun lissage de texture de sprite. |
+| Ancre | Point d'appui (64,114) dans chaque cellule ; marge transparente ≥ 1 px horizontalement, ≥ 2 px en haut. Le tri de profondeur et les collisions utilisent la position du pied dans le monde, indépendamment de la silhouette. |
+| Lignes | S, SE, E, N, NE, puis miroir contrôlé des directions opposées. Vérifier la latéralité de tout accessoire ou cicatrice ; ne pas inverser à l'aveugle un modèle asymétrique. |
+| Créneaux | Cellule 0 arrêt ; 16 créneaux de marche, huit dessins réellement distincts × deux créneaux, ordre séquentiel. À 3,75 unités par créneau, 60 unités de sol par cycle. Les PNJ conservent leur cadence de mobilité existante si explicitement distincte (patrouille Camp : 36 unités). |
+| Dessin | Contact, amortissement, passage, sortie, contact opposé, amortissement opposé, passage opposé, sortie opposée. Dessiner le mouvement des membres et les accessoires dans la pose entière ; conserver forme du torse, tête et appuis. Pas de rebond de caméra imposé, pas de variation artificielle de zoom par pose, pas de rotation de maillage. |
+| Contrôles | Chaque cellule a ≥100 pixels opaques, appui à ±2 px. Huit dessins de marche différents par ligne ; écart de hauteur ≤3 px au sein d'une ligne, ≤5 px entre les arrêts des orientations. Les nouveaux héros ont été dessinés sur les quatre phases validées, plus quatre poses intermédiaires ; le hash seul ne justifie pas un dessin. |
+| Lanterne | `PorteurLantern` utilise le centre du verre mesuré sur chaque dessin, indexé par orientation/pose et miroir. Le scintillement et la lumière existants demeurent indépendants. |
+
+**Habitants.** `NoOoluthResidentArt.ResidentKeys()` rassemble les identités chambre/hôtel, cité, marchands et laboratoire issues de la narration et des stations. `VerifyAll` vérifie les atlas et portraits importés pour les 19 habitants actuels et refuse la réutilisation exacte du même atlas entre deux identités. Le Camp conserve cinq identités : Anselme et Silas se déplacent ; Basile conserve ses positions scénarisées, Iria et Nora leurs poses de travail. Les figures fixes ne doivent pas se mettre à marcher pour satisfaire une règle de sprite ; leurs poses statiques de même famille sont vérifiées séparément. Préserver les obstacles, interactions, positions, lumière, priorités de clic et scénarios. Ne modifier ni les silhouettes de la faune écologique ni les scénarios d'une carte pour meubler cette migration.
+
+Le loup de la cinématique d'ouverture possède un parcours à orientation définie. Son atlas natif spécifique de 8 dessins (4 × 2 cases 320 × 160, appui 160,140) est conservé comme format d'export, avec le même style A et les poses de menace, accroupissement et bond séparées. Il garde ses points de passage et la chronologie de la scène. Les atlas de faune ont leurs propres contrats, notamment pour le déplacement écologique et les animaux marins ; appliquer le vocabulaire graphique sans imposer une anatomie humaine.
+
+## Combat : présentation et chronologie
+
+[`BattleCharsets`](../../apps/game-desktop/BattleCharsets.cs) conserve le contrat historique d'un atlas 4 × 4 (768 × 576, cellules 192 × 144, ancre 96,132, hauteur de repos déclarée). Les dessins des héros restent lisibles à l'échelle de la projection et la formation maximale doit rester visible. La sélection, le masque de hit-test, les positions de rang et le placement de l'interface ne changent pas. Les états dédiés du modèle A sont résolus par [`ExpressiveBattlePoses`](../../apps/game-desktop/ExpressiveBattlePoses.cs) : garde, invocation, PV critiques, victoire, préparation, action, récupération, impact. Les quatre héros possèdent un atlas supplémentaire de huit cellules (768 × 288), sans supprimer la cadence historique des seize cellules.
+
+| État | Direction artistique |
+|---|---|
+| Repos | Attitude personnelle stable, pas de glissement ; regard orienté vers l'adversaire. |
+| Action | Le Porteur se sert de sa lanterne ; Mina commande Ourson ; Satyr mobilise son livre ; Hizumi son sceptre. Ne pas remplacer un effet, un sceau, une trajectoire magique ou les sons préexistants. |
+| Défense / impact | Préparation discrète, contact lisible, réaction, récupération. La pose ne tranche pas si l'action réussit, si un effet est résisté, ou s'il y a critique. |
+| Faiblesse / victoire | Posture spécifique à la personnalité, état visuel conditionné par les PV ou le verdict réel, sans nouvelle mécanique. |
+| Loup | Dessins dédiés du loup, pose d'affût, deux bonds avant réception au contact, mouvement de retour à orientation opposée, ombre ancrée au sol. Le bond est un décalage d'image visuel distinct de la position de rang. |
+
+**Invariant essentiel.** L'autorité du replay, les timings de `BattleMotionTiming`, le contact `BattleCharsets.Progress` (0,54) et les règles du moteur restent identiques. Les animations dessinées s'inscrivent entre préparation, contact et récupération sans créer un impact, un effet, un déplacement de rang ou une action supplémentaire. `BattlePaint` et ses atlas servent toujours les effets des compétences. Les poses de garde, d'impact, d'invocation et de victoire ne changent ni les PM ni les dégâts. Lors de l'activation du mouvement réduit, préserver la lecture de l'action et le verdict, réduire le mouvement visuel et conserver le moment du contact. Le loup dispose de 12 poses supplémentaires et d'un atlas de retour ; ne pas refléter son image deux fois. Les portraits et la présentation des dialogues d'avant-combat restent disponibles.
+
+## Nouvelle figure : checklist de livraison
+
+1. Identifier son portrait, sa taille relative et son identité, et choisir la référence A validée. Créer le test de silhouette dans le décor avant de produire toutes les orientations.
+2. Dessiner la planche d'exploration, les poses utiles en combat et les accessoires ; garder le master source. Vérifier chaque cellule et les phases en mouvement, y compris arrêt, reprise, diagonales, changement de rang, garde et KO/victoire le cas échéant.
+3. Exporter à l'ancre prévue et enregistrer toutes les associations dans le registre réel (`WalkPath`, `NoOoluthResidentArt`, `BattleCharsets`, `ExpressiveBattlePoses`) plutôt que créer un second index indépendant. Les sprites fixes, animaux et figures hors anatomie humaine peuvent garder leur format d'export existant ; documenter leur ancre et leur contrôle.
+4. Ne jamais modifier les timings, les animations de sorts ou le déplacement physique d'une entité pour compenser une image mal préparée. Contrôler le pied, le tri, la portée, la lumière et le mode de mouvement réduit.
+5. Lancer [`verify-native.ps1`](../../apps/game-desktop/scripts/verify-native.ps1) : `EXPLORATION_CHARSETS_OK`, `CAMP_RESIDENT_CHARSETS_OK`, `NOOOLUTH_RESIDENT_CHARSETS_OK`, `WOLF_EXPRESSIVE_INTRO_OK`, `SIDE_BATTLE_PIXEL_EXPRESSIF_OK`, `WOLF_PIXEL_EXPRESSIF_LIVE_OK`, `SIDE_BATTLE_TIMING_OK`, `PERCE_NUIT_PAINT_OK`, `MINA_BEAR_PAINT_OK`, `SALAMANDER_BREATH_PAINT_OK` et autres preuves historiques. Ne pas baisser un test pour faire passer une planche. Contrôler la véritable capture en jeu sur Windows à taille réelle si l'environnement le permet, et signaler séparément une maquette, un test headless et une recette graphique.

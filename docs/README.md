@@ -40,6 +40,7 @@
 | [Ouverture de No’Ooluth](reference/noooluth-intentions-narratives.md) | Trame de Thomas pour la cinématique d’arrivée, non raccordée. |
 | [Bibliothèque des cartes peintes](reference/bibliotheque-cartes.md) | Camp V2, catalogue, découpage et réglage des passages devant ou derrière le décor. |
 | [Règles de design](reference/regles-de-design.md) | Principes et critères à vérifier avant de dessiner une pièce, un événement, un menu ou un combat. |
+| [Sprites — Pixel expressif A](reference/sprites-pixel-expressif.md) | Référentiel graphique, appuis, cycles et poses communs de la DA native. |
 | [Génération d’unités](reference/generation-unites.md) | Comment raccorder une unité réelle du Catalogue à la simulation et à son rendu procédural. |
 | [Ajouter une pièce ou un événement](reference/ajouter-une-piece.md) | Recette de conception, raccordement et vérification, de la définition au retour au graphe. |
 | [Hall suspendu](reference/hall-suspendu.md) | Hall peint en exploration libre, décor de combat et héritage du diorama. |

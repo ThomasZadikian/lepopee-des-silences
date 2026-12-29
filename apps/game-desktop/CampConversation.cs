@@ -193,7 +193,7 @@ public partial class Camp
                !words.Contains("niveau le plus bas du temple")||!words.Contains("pas dégagé les passages")||
                pages.Select(p=>p.Name).Distinct().Count()!=5||
                !actors.Single(a=>a.Id=="basile").Art.Sprite.Visible||
-               ((AtlasTexture)actors.Single(a=>a.Id=="basile").Art.Sprite.Texture).Region.Size.Y!=148||
+               !BasilePoseIsComplete(true)||
                ObjectiveText!="Aller voir Basile")
                 throw new Exception("Le rapport de Basile ou sa mise en scène ne respecte pas le scénario.");
         }

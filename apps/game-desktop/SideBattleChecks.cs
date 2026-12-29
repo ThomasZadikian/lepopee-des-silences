@@ -238,11 +238,12 @@ public partial class SideBattle
         BattleDepthScenery.Verify();
         BattleArtSeal.Verify(Tex);
         BattleCharsets.Verify(Tex);
+        ExpressiveBattlePoses.Verify(Tex);
         BattleTargetHalo.Verify();
         BattleFigureHitMask.Verify();
         VerifyScriptedReplay();
         paint.Verify(Tex);
-        bool sawEnemyChoice=false;
+        bool sawEnemyChoice=false,sawWolfChoreography=false;
         void Drain()
         {
             for(int i=0;i<100&&duration>0;i++)
@@ -260,6 +261,37 @@ public partial class SideBattle
                     if(!reduced&&cue?.Impacts.Any(i=>i.VitalityDelta!=0||i.GuardAbsorbed!=0||i.GuardGranted!=0||
                         i.Missed||i.Dodged||i.Effectiveness=="Immune"||i.AppliedEffects is {Count:>0})==true&&duration-contactAt<1.15f)
                         throw new Exception("Le résultat de l’impact doit rester lisible au moins 1,15 seconde avant la suite.");
+                    // Read the real enemy cue and its production clock, without resolving any
+                    // event early. Restore elapsed before the existing replay drain applies contact.
+                    if(!reduced&&!sawWolfChoreography&&cue is {} attack&&
+                        ExpressiveBattlePoses.WolfStrike(attack)&&seats.FirstOrDefault(x=>x.Id==attack.ActorId)?.Figure=="wolf")
+                    {
+                        float originalElapsed=elapsed;
+                        var id=attack.ActorId;
+                        var originalLife=new Dictionary<Guid,int>(life);
+                        try
+                        {
+                            foreach(float sample in new[]{.24f,.455f,.54f,.84f})
+                            {
+                                elapsed=sample<=.54f?contactAt*sample/.54f:
+                                    contactAt+(motionDuration-contactAt)*(sample-.54f)/.46f;
+                                var m=WolfPresentation(id)??throw new Exception("Présentation du loup absente.");
+                                var ground=GroundContact(id);
+                                if(ground.Ground.DistanceTo(frames[id].Foot+m.Shift)>.01f||
+                                    Math.Abs(ground.Lift-m.Lift)>.01f||
+                                    (sample is .24f or .455f && m.Lift<=0)||
+                                    (sample==.54f && (m.Lift>.01f||m.Pose!=ExpressiveBattlePoses.WolfAttack))||
+                                    (sample==.84f&&!m.Returning)||
+                                    (frames[id].Foot+Offset(id)).DistanceTo(ground.Ground-new Vector2(0,ground.Lift))>.01f)
+                                    throw new Exception("L'appui, la réception ou le retour du loup sont désynchronisés.");
+                            }
+                            if(hit||life.Any(pair=>originalLife[pair.Key]!=pair.Value))
+                                throw new Exception("Une pose du loup a modifié le résultat du rejeu.");
+                            sawWolfChoreography=true;
+                            GD.Print("WOLF_PIXEL_EXPRESSIF_LIVE_OK : cue réel, deux bonds, ombre au sol, réception au contact et aucun impact supplémentaire.");
+                        }
+                        finally{elapsed=originalElapsed;}
+                    }
                     Contact();
                 }
                 Next();
@@ -656,6 +688,7 @@ public partial class SideBattle
         GD.Print("CLEARING_TUTORIAL_OK");
         GD.Print("CLEARING_GUARD_ITEM_INSPECTION_OK");
         if(!sawEnemyChoice)throw new Exception("Menu ennemi non observé.");
+        if(!reduced&&!sawWolfChoreography)throw new Exception("Aucune morsure réelle rejouée avec le nouveau charset.");
         if (!Ended || view.DamageMeter?.Entries.Count == 0 || ((SideBattleSession)session).Run.ActiveCombatId != null) throw new Exception("Issue absente");
         VerifyMeterAccess(true);
         GD.Print($"CLEARING_DUEL_OK scene={GetType().Name} status={view.Status} round={view.RoundNumber}");

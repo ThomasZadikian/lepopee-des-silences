@@ -7,9 +7,11 @@ internal static class ExplorationCharsets
 {
     internal static readonly string[] HeroKeys=["porteur","mina","thomas","mane"];
     internal static string WalkPath(string id)=>"res://assets/"+id+"-walk.png";
-    internal const int Cell=128, FootX=64, FootY=114;
+    internal const int Cell=128, FootX=64, FootY=114, DirectionCount=5, WalkingSlots=16;
+    internal const int AtlasWidth=Cell*(WalkingSlots+1), AtlasHeight=Cell*DirectionCount;
+    internal const int MinAuthoredWalkingPoses=8, MaxRowHeightSpread=3;
     internal const float DistancePerPose=3.75f; // 60 represented units per cycle, 16 sample slots.
-    internal static int Frame(float stride,bool moving)=>moving?(int)(Math.Max(0,stride)/DistancePerPose)%16+1:0;
+    internal static int Frame(float stride,bool moving)=>moving?(int)(Math.Max(0,stride)/DistancePerPose)%WalkingSlots+1:0;
     internal static void Configure(Sprite2D sprite)
     {
         sprite.TextureFilter=CanvasItem.TextureFilterEnum.Nearest;
@@ -26,6 +28,20 @@ internal static class ExplorationCharsets
         sprite.FlipH=flip;
     }
     internal static Vector2 Lantern(Vector2 hand,float unit,bool flip)=>new(hand.X*(flip?-1:1)*unit,hand.Y*unit);
+    // The light follows the lantern glass in the actual authored A drawing, not the sprite outline.
+    // Idle plus 8 drawn gait phases, each sampled over two slots; native order S, SE, E, N, NE.
+    private static readonly Vector2[][] PorteurLanternAnchors=[
+        [new(21.4f,-28.0f),new(22.4f,-27.5f),new(20.9f,-29.3f),new(21.8f,-29.0f),new(21.0f,-29.4f),new(19.8f,-26.3f),new(20.1f,-27.7f),new(20.4f,-30.1f),new(20.5f,-27.7f)],
+        [new(21.7f,-28.5f),new(22.4f,-30.4f),new(22.0f,-30.1f),new(22.0f,-32.0f),new(21.7f,-30.3f),new(23.4f,-26.9f),new(22.8f,-29.0f),new(21.2f,-30.0f),new(21.8f,-30.1f)],
+        [new(20.0f,-28.4f),new(21.2f,-28.9f),new(19.9f,-30.2f),new(19.0f,-31.9f),new(21.4f,-30.1f),new(21.1f,-28.0f),new(20.1f,-29.0f),new(19.2f,-30.8f),new(22.9f,-29.6f)],
+        [new(-23.7f,-28.0f),new(-24.7f,-29.4f),new(-23.6f,-30.4f),new(-22.2f,-29.1f),new(-22.6f,-31.2f),new(-22.8f,-29.1f),new(-21.5f,-28.5f),new(-22.0f,-30.2f),new(-22.4f,-30.5f)],
+        [new(20.0f,-29.4f),new(22.0f,-29.5f),new(21.0f,-31.1f),new(21.0f,-31.1f),new(21.0f,-27.6f),new(21.1f,-28.7f),new(20.0f,-30.7f),new(21.0f,-31.6f),new(22.2f,-30.5f)]
+    ];
+    internal static Vector2 PorteurLantern(int row,int frame,float unit,bool flip)
+    {
+        int authored=frame==0?0:(frame-1)/2+1;
+        return Lantern(PorteurLanternAnchors[row][authored],unit,flip);
+    }
     // These validations run against the actual imported art (not a mock or a
     // count declared by the artist), proving every cell has a visible sprite.
     internal static (int Top,int Bottom,int Left,int Right,int Opaque) Coverage(byte[] rgba,int width,int x0,int y0,int w,int h,int alphaThreshold=120)
@@ -50,31 +66,51 @@ internal static class ExplorationCharsets
         var b=Coverage(img.GetData(),img.GetWidth(),0,2*Cell,Cell,Cell);
         return ProfileHeights[hero]=Math.Max(1,b.Bottom-b.Top);
     }
-    internal static void Verify()
+    // Actual imported pixels are the proof; do not lower counts to accommodate a draft atlas.
+    internal static string VerifyWalkingSheet(string id,string path)
     {
-        foreach(string id in HeroKeys)
+        var tex=GD.Load<Texture2D>(path)??throw new InvalidOperationException("Planche absente : "+id);
+        if(tex.GetSize()!=new Vector2I(AtlasWidth,AtlasHeight))throw new Exception("Planche exploration invalide : "+id);
+        using var image=tex.GetImage();if(image.IsCompressed())image.Decompress();image.Convert(Image.Format.Rgba8);var bytes=image.GetData();
+        int min=200,max=0;
+        for(int r=0;r<DirectionCount;r++)
         {
-            var tex=GD.Load<Texture2D>(WalkPath(id));
-            if(tex.GetSize()!=new Vector2I(2176,640))throw new Exception("Planche exploration invalide : "+id);
-            using var image=tex.GetImage();if(image.IsCompressed())image.Decompress();image.Convert(Image.Format.Rgba8);var bytes=image.GetData();
-            int min=200,max=0;
-            for(int r=0;r<5;r++)
+            var walking=new HashSet<string>();int low=200,high=0;
+            for(int f=0;f<=WalkingSlots;f++)
             {
-            var walking=new HashSet<string>();
-            for(int f=0;f<17;f++)
-            {
-                var b=Coverage(bytes,2176,f*Cell,r*Cell,Cell,Cell);
+                var b=Coverage(bytes,AtlasWidth,f*Cell,r*Cell,Cell,Cell);int height=b.Bottom-b.Top;
                 if(b.Opaque<100||b.Top<2||b.Left<1||b.Right>127||Math.Abs(b.Bottom-FootY)>2)
                     throw new Exception($"Pose ou appui invalide : {id} {r}/{f}, {b}.");
-                if(f==0){min=Math.Min(min,b.Bottom-b.Top);max=Math.Max(max,b.Bottom-b.Top);}
-                else walking.Add(CellHash(bytes,2176,f*Cell,r*Cell,Cell,Cell));
+                low=Math.Min(low,height);high=Math.Max(high,height);
+                if(f==0){min=Math.Min(min,height);max=Math.Max(max,height);}
+                else walking.Add(CellHash(bytes,AtlasWidth,f*Cell,r*Cell,Cell,Cell));
+                if(id=="porteur")
+                {
+                    var lamp=PorteurLantern(r,f,1,false)+new Vector2(FootX,FootY);
+                    // Measured centre must still be inside a luminous part of the actual sprite.
+                    bool glass=false;
+                    for(int dy=-3;dy<=3;dy++)for(int dx=-3;dx<=3;dx++)
+                    {
+                        int px=(int)MathF.Round(lamp.X)+dx,py=(int)MathF.Round(lamp.Y)+dy;
+                        int p=((r*Cell+py)*AtlasWidth+f*Cell+px)*4;
+                        if(bytes[p+3]>120&&bytes[p]>150&&bytes[p+1]>100&&bytes[p]>bytes[p+2]+50)glass=true;
+                    }
+                    if(!glass)throw new Exception($"Centre de lanterne hors du verre : {r}/{f}.");
+                }
             }
-            if(walking.Count<8)throw new Exception($"Marche insuffisamment animée : {id}/{r} ({walking.Count} poses).");
-            }
-            if(max-min>5)throw new Exception($"Variation de taille à l'arrêt selon l'orientation : {id} {min}–{max}px.");
+            if(walking.Count<MinAuthoredWalkingPoses)throw new Exception($"Marche insuffisamment animée : {id}/{r} ({walking.Count} poses).");
+            if(high-low>MaxRowHeightSpread)throw new Exception($"Rebond de silhouette excessif : {id}/{r} ({low}–{high}px).");
         }
+        if(max-min>5)throw new Exception($"Variation de taille à l'arrêt selon l'orientation : {id} {min}–{max}px.");
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+    }
+    internal static void Verify()
+    {
+        foreach(string id in HeroKeys)VerifyWalkingSheet(id,WalkPath(id));
         if(Frame(0,false)!=0||Frame(0,true)!=1||Frame(DistancePerPose*15,true)!=16||Frame(DistancePerPose*16,true)!=1)
             throw new Exception("Boucle d'exploration invalide.");
+        if(PorteurLantern(2,1,1,false)!=PorteurLantern(2,2,1,false)||PorteurLantern(2,1,1,true).X!=-PorteurLantern(2,1,1,false).X)
+            throw new Exception("Ancre de lanterne ou symétrie invalide.");
         GD.Print("EXPLORATION_CHARSETS_OK : 4 héros, 85 cellules chacun, 5 directions, appuis et proportions vérifiés.");
     }
 }
