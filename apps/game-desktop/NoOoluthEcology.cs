@@ -85,6 +85,7 @@ internal static class NoOoluthEcology
     internal sealed class Simulation(Catalog catalog)
     {
         internal Catalog Catalog=>catalog;
+        internal bool QuietAtTuff;
         internal float GroveReveal;
         internal float GroveFlight;
         internal double LastGroveRush=double.NegativeInfinity;
@@ -163,7 +164,7 @@ internal static class NoOoluthEcology
                 p+=new Vector2(17*Mathf.Sin(beat)+6*Mathf.Cos(beat*2.2f),11*Mathf.Cos(beat*.83f));
             }
             float startled=0;
-            if(near&&!reduced)
+            if(near&&!reduced&&!(QuietAtTuff&&h.Id=="cuirasses-tuf-pied"))
             {
                 float d=relativeViewer.DistanceTo(p);
                 startled=1-Mathf.SmoothStep(h.Species.ReactRadius*.2f,h.Species.ReactRadius,d);
@@ -336,6 +337,14 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
                     float mask=(1-simulation.GroveReveal)*.68f;
                     tint=tint.Lerp(new Color(.35f,.23f,.23f),mask);
                 }
+                if(h.Id=="cuirasses-tuf-pied"&&s.ClimateKey=="dry"&&a.Action!="travel")
+                {
+                    // The resting animal is half buried. Keep the uncut frame's pivot.
+                    var rect=node.Cell.Region;
+                    float breath=reduced?0:.036f*Mathf.Sin(2*t+i);
+                    node.Cell.Region=new Rect2(rect.Position,rect.Size*new Vector2(1,.63f+breath));
+                    tint=tint.Lerp(new Color("957858"),simulation.QuietAtTuff?.18f:.52f);
+                }
                 if(ice)tint=tint.Lerp(new Color("91c6db"),.5f);
                 tint.A=a.Alpha*(ice?.34f:swim?.84f:1);
                 node.Sprite.Modulate=tint;
@@ -373,7 +382,7 @@ internal sealed class NoOoluthEcologyView(Node2D parent,NoOoluthEcology.Simulati
                 float shadowWidth=h.Species.Id=="oreanes" ? (a.Frame is 2 or 6 ? .28f : a.Frame is 1 or 3 or 5 or 7 ? .48f : .62f) : land ? .62f : .78f;
                 node.Glow.Scale=(luminous?(swim?new Vector2(a.Width*1.35f,a.Width*.52f):Vector2.One*a.Width*1.45f):
                     new Vector2(a.Width*shadowWidth,a.Width*(land?.17f:.22f)))/brush.GetSize();
-                node.Glow.Rotation=swim?a.Direction.Angle():0;
+                node.Glow.Rotation=swim||h.Id=="ecorchebrumes-massif"?a.Direction.Angle():0;
                 node.Glow.ZIndex=swim?-3501:NoOoluthScenery.ActorDepth(new(at,h.Height))-2;
                 node.Glow.Modulate=luminous?(swim?new Color(.14f,.83f,1,a.Alpha*.28f):new Color(1,.70f,.25f,a.Alpha*.22f)):
                     new Color(.015f,.022f,.027f,a.Alpha*(land?.56f:.20f));

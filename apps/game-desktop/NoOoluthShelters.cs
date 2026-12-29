@@ -57,6 +57,16 @@ public partial class NoOoluth
         var at=NoOoluthShelters.At(h,terrain);
         if(Foot.DistanceTo(at)>38){Go(at);return;}
         StopMovement();arts.CancelContext();
+        if(h.Id=="abri-massif-3"&&StationFixed)
+        {
+            GroveTalk("Abri · "+h.Name,"Une lamelle de cuivre frémit au bord du foyer. Le poste répond.",
+                ("Lire les passages",ReadLocalPassages),("Se reposer",()=>{CloseGrove();ShowRest(h);}),("Sortir",CloseGrove));
+            return;
+        }
+        ShowRest(h);
+    }
+    void ShowRest(NoOoluthShelters.Shelter h)
+    {
         restUi!.Present("Abri · "+h.Name,"Vous pouvez laisser passer du temps dans cet endroit protégé.","",null,true);
         restUi.Show();
     }

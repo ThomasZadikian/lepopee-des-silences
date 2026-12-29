@@ -50,6 +50,7 @@ public partial class NoOoluth
 
     void CloseGrove()
     {
+        stationFacing=0;
         groveDialog?.Hide();groveDialog?.QueueFree();groveDialog=null;groveChoices=[];
     }
     void GroveTalk(string speaker,string text,params (string Label,Action Act)[] options)

@@ -59,6 +59,8 @@ public partial class NoOoluth
             "bed"=>["Une chambre exiguë mais entretenue. Quelqu’un travaille parfois jusqu’à ce que le temps l’oblige à rester au laboratoire."],
             "stock"=>["Des pièces d’anémomètres, des instruments de mesure et des réserves de verre sont rangés ici."],
             _=>["Rien de particulier."]};
+        stationReport=key=="moteno"&&StationFixed&&!StationReported;
+        if(stationReport)lines=StationDebrief();
         labSpeaker=resident?.Name??"";
         labPortrait=resident==null?null:NoOoluthResidentArt.Portrait(resident.Key);
         labPages=lines.SelectMany(t=>NativeUi.Paginate(t)).ToArray();labPage=0;
@@ -94,7 +96,11 @@ public partial class NoOoluth
             PresentLabDialog();return;
         }
         labDialog!.Hide();labPages=[];
-        if(!labBriefing){Checkpoint();return;}
+        if(!labBriefing)
+        {
+            if(stationReport)NativeProfile.NoOoluth.ReadStation(NoOoluthProgress.Station.Reported);
+            stationReport=false;Checkpoint();return;
+        }
         labBriefing=false;labBriefingPages=[];lab!.EndBriefing();
         // Keep the already explored mask. This is a new survey sheet, not a reset.
         cartography.OpenTutorial(FinishLabBriefing);
@@ -242,6 +248,7 @@ public partial class NoOoluth
             await VerifySurvey();
             await VerifyGrove();
             await VerifyBell();
+            await VerifyStation();
             await VerifyHunter();
             // Reload a genuine manual archive at the saved basement foot through
             // the normal NoOoluth entry point, not just a progress round-trip.

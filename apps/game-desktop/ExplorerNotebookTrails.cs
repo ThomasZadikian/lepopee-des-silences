@@ -1,4 +1,5 @@
 using Godot;
+using Station=NoOoluthProgress.Station;
 using Bell=NoOoluthProgress.Bell;
 using Grove=NoOoluthProgress.Grove;
 using Survey=NoOoluthProgress.Survey;
@@ -9,7 +10,7 @@ internal sealed partial class ExplorerNotebook
     Func<IReadOnlyList<Trail>?>? readTrails;
     Action<string?>? chooseTrail;
     string? selectedTrail;
-    enum FieldNote { None, Shore, Calf, Survey, Grove, Bell }
+    enum FieldNote { None, Shore, Calf, Survey, Grove, Bell, Station }
     FieldNote fieldNote;
     bool readingShore=>fieldNote==FieldNote.Shore;
     bool readingCalf=>fieldNote==FieldNote.Calf;
@@ -42,6 +43,15 @@ internal sealed partial class ExplorerNotebook
         void ActionButton(string name,string label,int x,int y,int width,Action press)
         {
             var button=Styled(label,new(x,y),new(width,52),width<110?15:width<150?18:21);
+            if(width<90)
+            {
+                // Styled creates fresh style boxes for this button only.
+                foreach(var state in new[]{"normal","hover","pressed","focus","disabled"})
+                {
+                    var box=button.GetThemeStylebox(state);
+                    box.ContentMarginLeft=box.ContentMarginRight=9;
+                }
+            }
             button.Name=name;button.Pressed+=press;journal.AddChild(button);button.ResetSize();
         }
 
@@ -57,18 +67,51 @@ internal sealed partial class ExplorerNotebook
         if(folds!=0)notes.Add((FieldNote.Grove,"GroveNotes","Les arbres qui respirent","Bosquet"));
         var bell=progress.Knocks;
         if(bell!=0)notes.Add((FieldNote.Bell,"BellNotes","La cloche d’en dessous","Cloche"));
+        var wind=progress.Draft;
+        bool stationKnown=(wind&(Station.Plate|Station.Fissure|Station.Lift|Station.Breath))!=0;
+        if(stationKnown)notes.Add((FieldNote.Station,"StationNotes","Le poste sans sommet","Poste"));
         for(int i=0;i<notes.Count;i++)
         {
             var (note,name,full,shortTitle)=notes[i];
             int pitch=528/notes.Count;
             string label=fieldNote==note?(notes.Count>=3?"Retour":"Retour aux pistes"):notes.Count>=3?shortTitle:full;
             if(notes.Count>=4&&fieldNote!=note)
-                label=note switch{FieldNote.Calf=>"Petits",FieldNote.Shore=>"Rivage",FieldNote.Survey=>"Crêtes",FieldNote.Bell=>"Cloche",_=>notes.Count==5?"Plis":"Bosquet"};
+                label=note switch{FieldNote.Calf=>"Petits",FieldNote.Shore=>"Rivage",FieldNote.Survey=>"Crêtes",FieldNote.Station=>"Poste",FieldNote.Bell=>"Cloche",_=>notes.Count>=5?"Plis":"Bosquet"};
             ActionButton(name,label,115+i*pitch,751,pitch-8,()=>
             {
                 fieldNote=fieldNote==note?FieldNote.None:note;
                 Render();journal.GetNode<Button>(name).GrabFocus();
             });
+        }
+        if(fieldNote==FieldNote.Station&&stationKnown)
+        {
+            Text("PIED DU MASSIF    /    RELEVÉ DE TERRAIN",114,200,550,30,18,ochre);
+            Text("Le poste sans sommet",110,231,565,66,44,Ink,true);
+            Rule(114,305,ochre);
+            void Reading(int y,Station mark,string title,string hint,string finding)
+            {
+                bool seen=wind.HasFlag(mark);
+                Text((seen?"◆  ":"◇  ")+title,115,y,525,39,28,Ink,true);
+                Text(seen?finding:hint,118,y+41,525,60,20,ochre);
+            }
+            Reading(317,Station.Plate,"Au pied des marches","Que mesurent les trois tuyaux ?","« Ciel couvert. » La flèche désigne les flancs.");
+            Reading(419,Station.Fissure,"La conduite ouest","Suivre le ruban ou chercher le point d’envol.",
+                wind.HasFlag(Station.Veil)?"Le Voile révèle le tuyau. La pierre aspire la poudre à sa base.":"L’air entre par la fissure au ras du sol.");
+            Reading(521,Station.Lift,"Le versant est","Rechercher les griffures laissées au décollage.",
+                wind.HasFlag(Station.Breath)?"L’air sort en haut. Plus loin, le tuf respire sous les plaques.":"Le planeur se laisse porter par le souffle qui remonte.");
+            Reading(623,Station.Repaired,"Le poste","Trouver l’entrée du souffle pour y caler la lamelle.",
+                wind.HasFlag(Station.Reported)?"Soria a taillé la pièce. Moteno l’a limée sous l’orage.":"La lamelle vibre. S et M sur le cuivre.");
+            Text(wind.HasFlag(Station.Reported)?"La main de Moteno":"Retour par les galeries",837,222,560,64,39,Gold,true);
+            if(wind.HasFlag(Station.Repaired))
+            {
+                journal.AddChild(new TextureRect{Name="StationSketch",Texture=GD.Load<Texture2D>(NoOoluth.StationPlate),
+                    Position=new(838,309),Size=new(536,268),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore});
+                Text("« Je cherchais un chemin vers le haut. Eux, ils cherchaient comment rentrer. »",842,604,533,110,23,ivory,true);
+            }
+            else Text("Pourquoi une ville tournée vers le ciel a-t-elle enterré ses instruments ?",842,338,515,155,27,ivory,true);
+            Text(NoOoluth.StationClue(wind),842,715,529,80,20,Gold);
+            return;
         }
         if(fieldNote==FieldNote.Bell&&bell!=0)
         {

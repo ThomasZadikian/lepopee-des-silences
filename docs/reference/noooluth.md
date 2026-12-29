@@ -287,3 +287,25 @@ Le battant, les deux hauteurs et le Tisseur suffisent pour comprendre la répons
 La Télékinésie sous la Voûte immobilise le battant pour 10 PM. Une fois le battant calé, le joueur peut revenir au treuil sans répéter la dépense. La manivelle aux Pilotis fonctionne sans Art. Après avoir compris le signal, le joueur peut laisser le panier en place puis y revenir. Sa descente donne une goupille de treuil et révèle le dessin dans **Carnet → Pistes**. La corde indique l’abri à l’est. Aucun marqueur supplémentaire sur la carte, aucun bonus de statistiques.
 
 L’événement régional `roots-bell` conserve les indices et l’état du treuil. La collecte unique `roots-maintenance` persiste dans le sac. Les sauvegardes antérieures commencent sans indice. Les contrôles `noooluth-story-gates-smoke` vérifient les appuis et les trajets aller-retour entre les deux hauteurs et entre les Pilotis et la Voûte. Le scénario `noooluth-lab-smoke` vérifie les trois temps en sourdine, les deux moyens de manœuvrer le panier, les reprises sur disque, la fuite du Tisseur, le Voile, les cinq onglets du carnet et l’unicité de la récompense (`NOOOLUTH_BELL_OK`).
+
+## Lot 7.7 · Le poste sans sommet
+
+Après le briefing, le groupe peut examiner trois tuyaux au pied des marches du massif (E2). Le ruban désigne le contrefort ouest, les traces d’envol le versant est. Choisir un flanc décale brièvement le regard pendant le dialogue. Le groupe reste libre de prendre l’autre chemin. En mode mouvements réduits la caméra reste sur le Porteur.
+
+### Lire le souffle
+
+- À l’ouest (E1), la poudre est aspirée au ras du sol. Le Voile montre le prolongement de la conduite. Le gel et la sécheresse modifient la lecture du dépôt.
+- À l’est (E3), les griffures laissées au décollage révèlent la sortie de l’air. Observer les traces de respiration près de l’abri permet d’approcher les Cuirassés de tuf sans provoquer leur mouvement d’écart. Au repos, ils s’enfouissent partiellement en sécheresse.
+- La plaque et **un seul** des deux indices suffisent. Il est possible de commencer par l’un ou l’autre versant. Les empreintes restent lisibles même en l’absence des animaux.
+- Au poste (E3), remettre la lamelle dans la fente d’entrée, en bas. La mauvaise fente permet de réessayer ou de repartir. Le timbre, les arcs et le dialogue distinguent les résultats. Aucun PM, talent, objet ou changement de saison requis.
+- En Obscurité, les papillons de T9 accompagnent la galerie des ailes quand la traversée est ouverte. La crue fait vibrer le cuivre et la transition marque la direction des vasques. Les passages et les appuis du massif restent inchangés.
+
+### Une observation locale
+
+La réparation ajoute un dessin et un relevé dans **Carnet → Pistes**. L’abri du Flanc est conserve les trois durées de repos et permet aussi de lire les traversées du massif et de T9 déjà connues du groupe. Les données proviennent des pistes visibles, avec leur état courant. La consultation ne dévoile aucune case et ne donne ni prévision ni information sur Hizumi.
+
+Moteno reconnaît une réparation faite avec Soria. Sa première réponse dépend du premier contrefort visité depuis le briefing. Le relevé n’est remis qu’à la fin du dialogue, puis Moteno reprend sa conversation habituelle. L’événement régional `massif-station` enregistre le premier versant, les observations, la réparation et la remise. Une visite seule ne crée aucun onglet. Une ancienne sauvegarde sans cet événement retient le premier versant visité à partir de la reprise.
+
+### Vérifications
+
+Le contrôle `noooluth-story-gates-smoke` vérifie les cinq appuis et le trajet poste–abri dans les deux sens sous les six climats. Le scénario `noooluth-lab-smoke` couvre les deux ordres de visite, l’essai infructueux, les sauvegardes sur disque, la lecture locale, le repos, le dialogue au laboratoire, la galerie et les six onglets du carnet. Son marqueur est `NOOOLUTH_STATION_OK`.

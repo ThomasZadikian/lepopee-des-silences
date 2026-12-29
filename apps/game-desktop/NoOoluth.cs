@@ -247,7 +247,7 @@ public partial class NoOoluth : Node2D
             if(!BaseFree)return;
             NativeUi.DrawExplorationTitle(hud,LabActive?lab!.Title:HotelActive?"Hôtel · "+(hotel!.Floor==0?"Accueil":"Chambres"):RegionCaption());
             if(climateDebug)DrawClimateDebugHud();
-            DrawCalfHint();DrawSurveyHint();DrawGroveHint();DrawBellHint();
+            DrawCalfHint();DrawSurveyHint();DrawGroveHint();DrawBellHint();DrawStationHint();
             DrawHunter();
             DrawShore();
             DrawBasinHint();
@@ -305,7 +305,7 @@ public partial class NoOoluth : Node2D
         var resumeButton=menu.AddChoice("Reprendre",()=>menu.Hide());
         resumeButton.Name="Reprendre";
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
-        BuildRestUi();BuildStoryBarrierUi();BuildCalfTrail();BuildSurveySites();BuildGrove();BuildBell();
+        BuildRestUi();BuildStoryBarrierUi();BuildCalfTrail();BuildSurveySites();BuildGrove();BuildBell();BuildStation();
         menu.Choices.AddThemeConstantOverride("separation",9);
         foreach(var b in menu.Choices.GetChildren().OfType<Button>())
         {
@@ -392,7 +392,9 @@ public partial class NoOoluth : Node2D
     bool UpdateProgress(bool checkpoint)
     {
         string previous=regionId;
-        regionId=terrain.Region(pose.Foot).RegionId;
+        var sector=terrain.Region(pose.Foot);
+        regionId=sector.RegionId;
+        if(SeasonGuidanceUnlocked&&sector.Id is "massif" or "massif-3")RememberFlank(sector.Id);
         bool entered=NativeProfile.NoOoluth.EnterRegion(regionId,pose.Height);
         int revision=cartography.RevealRevision;
         cartography.UpdateLocation(pose.Foot,regionId);
@@ -474,13 +476,13 @@ public partial class NoOoluth : Node2D
             if(GameControls.Interact(key)&&HotelDoorNear){EnterHotel(0,NoOoluthHotelLayout.Entry);GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&TownNear() is {} local){StartTownTalk(local);GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&SleeperNear){ShowSleepingAnimal();GetViewport().SetInputAsHandled();return;}
-            if(GameControls.Interact(key)&&(ObserveBasin()||ObserveShore()||ObserveHunter()||ReadCalfTrail()||ReadSurvey()||ReadGrove()||ReadBell())){GetViewport().SetInputAsHandled();return;}
+            if(GameControls.Interact(key)&&(ObserveBasin()||ObserveShore()||ObserveHunter()||ReadCalfTrail()||ReadSurvey()||ReadGrove()||ReadBell()||InspectStation())){GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&ShelterNear() is {} shelter){OpenRest(shelter);GetViewport().SetInputAsHandled();return;}
             if(GameControls.Interact(key)&&BelvedereNear!=null){ToggleContemplation();return;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse&&CanExplore)
         {
-            var at=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;if(ObserveShore(at)||ObserveHunter(at)||ReadCalfTrail(at)||ReadSurvey(at)||ReadGrove(at)||ReadBell(at)||HotelDoorClick(at)){GetViewport().SetInputAsHandled();return;}if(TownClick(at)){GetViewport().SetInputAsHandled();return;}if(!StoryBarrierClick(at)&&!Go(at))RouteBlocked();GetViewport().SetInputAsHandled();
+            var at=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;if(ObserveShore(at)||ObserveHunter(at)||ReadCalfTrail(at)||ReadSurvey(at)||ReadGrove(at)||ReadBell(at)||InspectStation(at)||HotelDoorClick(at)){GetViewport().SetInputAsHandled();return;}if(TownClick(at)){GetViewport().SetInputAsHandled();return;}if(!StoryBarrierClick(at)&&!Go(at))RouteBlocked();GetViewport().SetInputAsHandled();
         }
     }
     internal bool Go(Vector2 at)
@@ -605,14 +607,14 @@ public partial class NoOoluth : Node2D
             float separation=(Foot.Y-BasinAt(0,347).Y)/span.Y;
             lift=rise*Mathf.Clamp(separation-.32f,.11f,.30f);
         }
-        focus=focus.Lerp(OpeningActive?openingFocus:CityActive?cityFocus:pose.Foot-Vector2.Down*(span.Y*lift),ease);
+        focus=focus.Lerp(OpeningActive?openingFocus:CityActive?cityFocus:pose.Foot-Vector2.Down*(span.Y*lift)+StationView(span),ease);
         Vector2 center=new(span.X>=terrain.Extent.X?terrain.Extent.X*.5f:Mathf.Clamp(focus.X,half.X,terrain.Extent.X-half.X),
             span.Y>=terrain.Extent.Y?terrain.Extent.Y*.5f:Mathf.Clamp(focus.Y,half.Y,terrain.Extent.Y-half.Y));
         world.Scale=Vector2.One*zoom;world.Position=viewport*.5f-center*zoom;
         UpdateNightFilter();
         ExplorationCharsets.Place(hero,pose.Foot,Cell,row,ExplorationCharsets.Frame(stride,moved>.01f),flip);
         hero.ZIndex=NoOoluthScenery.ActorDepth(pose);
-        RefreshCalfTrail();RefreshSurveySites();RefreshGrove();RefreshBell();
+        RefreshCalfTrail();RefreshSurveySites();RefreshGrove();RefreshBell();RefreshStation();
         scenery.Update(center,viewport,zoom,pose,hero,dt,CanExplore||Performing,NightAmount,DawnAmount,DuskAmount);
         RefreshTownActors();RenderTownActors(dt);
         AdvancePassage(dt);
