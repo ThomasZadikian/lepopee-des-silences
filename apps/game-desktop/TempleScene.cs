@@ -39,6 +39,7 @@ public partial class TempleScene : Node2D
     string CurrentDialoguePage=>_dialogPages.Length==0?"":_dialogPages[_dialogPage];
     Button _slateBubble = null!, _doorBubble = null!, _notebookButton = null!, _artsButton = null!;
     ExplorerNotebook _notebook = null!;
+    Label _prayerQuestMarker=null!;
     Target _pending, _panel;
     string _sentence = "";
     float _elapsed, _zoom = 1f, _fromZoom = 1f, _changedAt = -1f, _letterTime, _steps;
@@ -82,7 +83,7 @@ public partial class TempleScene : Node2D
             TempleAnnexLinks.Mount(_world,"temple",Grid,_start,_reduced);
             var resume = NativeProfile.Resume;
             NativeProfile.Resume = null;
-            if (resume is {Scene:"temple"}) Restore(resume);
+            if (resume is {Scene:"temple"}) {Restore(resume);if(NativeProfile.Inventory.VisitTempleRoom("temple")){NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.TempleExplorationQuest,_player);SaveCheckpoint();}}
             else SaveCheckpoint();
             StartTempleArrival(resume);
             WorldTimePresentation.Attach(this,_world,WorldTimePresentation.Exposure.Windowed,()=>_player,
@@ -197,6 +198,14 @@ public partial class TempleScene : Node2D
         _menuButton.TooltipText="Ouvrir le menu du prologue (Échap)";
         _gui.AddChild(_menuButton);
         _slateBubble = ButtonAt(_gui, "E · Stèle gravée", Vector2.Zero, new(176, 42), () => Approach(Target.Inscription));
+        _prayerQuestMarker=new Label{Text="!",Size=new(34,40),MouseFilter=Control.MouseFilterEnum.Ignore,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Visible=false};
+        _prayerQuestMarker.AddThemeFontSizeOverride("font_size",29);
+        _prayerQuestMarker.AddThemeColorOverride("font_color",NativeUi.Gold);
+        _prayerQuestMarker.AddThemeColorOverride("font_outline_color",new Color("1b1322"));
+        _prayerQuestMarker.AddThemeConstantOverride("outline_size",5);
+        _gui.AddChild(_prayerQuestMarker);
+
         _campBubble=ButtonAt(_gui,"Camp des fouilles  ›",Vector2.Zero,new(224,42),()=>Approach(Target.CampReturn));
         _doorBubble = ButtonAt(_gui, "E · Porte de pierre", Vector2.Zero, new(238, 42), () => Approach(Target.Door));
         _dialog=new NativeConversationOverlay(_viewportSize);
@@ -213,6 +222,7 @@ public partial class TempleScene : Node2D
         _notebookButton.TooltipText = $"Ouvrir le Carnet des explorateurs ({GameControls.Label(GameControls.Book)})";
         _notebook = new ExplorerNotebook(_notebookButton, () => ExplorerNotebook.Party(NativeProfile.DisplayName, 4),SaveCheckpoint,()=>_templeVeil.Unlocked,ToggleTempleVeil,()=>_templeVeil.Active);
         _gui.AddChild(_notebook);
+        _notebook.BindExplorationXp(()=>_player,p=>_world.GetGlobalTransformWithCanvas()*p);
         _notebook.BindQuests(()=>QuestRegistry.Prologue("Explorez le vestibule et rejoignez la galerie.",NativeProfile.Inventory,"Vestibule du temple"),()=>!TempleArrivalActive&&_panel==Target.None&&!_arrived&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition&&quickTempleArts?.BlocksMovement!=true);
         _artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickTempleArts.TogglePalette());
         _gui.AddChild(_artsButton);
@@ -257,7 +267,7 @@ public partial class TempleScene : Node2D
         Stop();
         _panel = at; GetViewport().GuiGetFocusOwner()?.ReleaseFocus();_dialog.Show(); _letterTime = 0;
         _dialogSpeaker = at switch { Target.Inscription => "Stèle gravée", Target.Prayer => "Statue de la prêtresse", Target.Blessing => "Bénédiction", Target.DiscoveryLesson or Target.DiscoveryResolvedLesson => "Journal des découvertes", Target.Door => "Porte de pierre", Target.CampReturn => "Camp des fouilles", Target.CompanionsLesson => "Carnet des explorateurs", _ => "Menu du prologue" };
-        if (at == Target.Inscription){_introDiscoveryAfterReading=!NativeProfile.Inventory.PriestessInscriptionRead;_observed=true;NativeProfile.Inventory.ObservePriestessInscription();}
+        if (at == Target.Inscription){_introDiscoveryAfterReading=!NativeProfile.Inventory.PriestessInscriptionRead;_observed=true;NativeProfile.Inventory.ObservePriestessInscription();NativeProfile.Inventory.AnchorDiscovery("temple.inscription",_inscription);}
         _sentence = at switch
         {
             Target.Inscription => PriestessInscription,
@@ -446,7 +456,7 @@ public partial class TempleScene : Node2D
     void EnterAnnex(TempleAnnexLinks.Link annex)
     {
         _arrived=true;Stop();quickTempleArts.CancelContext();if(_templeVeil.Active)_templeVeil.Toggle();
-        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(annex.Key,TempleAnnexLinks.Entrance,4,_campArrival),TempleLeg(_player,annex.Threshold));
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(annex.Key,annex.Entry,4,_campArrival),TempleLeg(_player,annex.Threshold));
     }
 
     void EnterGallery()
@@ -592,6 +602,16 @@ public partial class TempleScene : Node2D
         _slateBubble.Visible = worldFree && dSlate < 64;
         _doorBubble.Visible = worldFree && dDoor < 72;
         _priestessBubble.Visible=worldFree&&_player.DistanceTo(_priestessStand)<72;
+        // An available quest is identifiable without disclosing any hidden
+        // object or the actual solution. Marker follows the live camera.
+        var blessing=NativeProfile.Inventory;
+        var questAnchor=blessing.PriestessInscriptionRead?_priestessHit:_slateHit;
+        var markerPoint=_world.Transform*(questAnchor.Position+new Vector2(questAnchor.Size.X*.5f,0));
+        _prayerQuestMarker.Text=blessing.PriestessInscriptionRead?"?":"!";
+        _prayerQuestMarker.Position=markerPoint-new Vector2(17,42);
+        _prayerQuestMarker.Visible=worldFree&&!blessing.PriestessReceived&&
+            new Rect2(Vector2.Zero,_viewportSize).HasPoint(markerPoint);
+
         PutBubble(_priestessBubble,_priestessStand);
         _hearthBubble.Visible=worldFree&&_player.DistanceTo(_hearthStand)<72;PutBubble(_hearthBubble,_hearthCenter);
         PutBubble(_slateBubble, _inscription);
@@ -715,11 +735,12 @@ public partial class TempleScene : Node2D
             JsonSerializer.Deserialize<NativePrologueInventory.Snapshot>(GetTree().Root.GetMeta("camp_inventory_verified").AsString()):null;
         var temple=NativeProfile.Inventory.Export();
         var expected=NativePrologueInventory.Restore(camp);
+        expected.VisitTempleRoom("temple");
         expected.ObservePriestessInscription();
         expected.ReceivePriestessBlessing();
         expected.Collect(NativePrologueInventory.PencilSite);
         expected.Collect(NativePrologueInventory.BlueSite);
-        Require(camp!=null&&NativePrologueInventory.Equivalent(camp with{Experience=expected.Experience.Export()},temple with{TemplePresented=camp.TemplePresented,Pickups=temple.Pickups.Where(p=>p.Site!=NativePrologueInventory.PencilSite&&p.Site!=NativePrologueInventory.BlueSite).ToArray(),PriestessReceived=false,PriestessPending=false,PriestessInscriptionRead=false,CompanionConversations=camp.CompanionConversations,CompanionsTutorialSeen=camp.CompanionsTutorialSeen})&&
+        Require(camp!=null&&NativePrologueInventory.Equivalent(camp with{Experience=expected.Experience.Export(),TempleRooms=expected.Export().TempleRooms,Quests=expected.Export().Quests},temple with{TemplePresented=camp.TemplePresented,Pickups=temple.Pickups.Where(p=>p.Site!=NativePrologueInventory.PencilSite&&p.Site!=NativePrologueInventory.BlueSite).ToArray(),PriestessReceived=false,PriestessPending=false,PriestessInscriptionRead=false,CompanionConversations=camp.CompanionConversations,CompanionsTutorialSeen=camp.CompanionsTutorialSeen})&&
             temple.PriestessInscriptionRead&&temple.PriestessReceived&&temple.PriestessPending&&temple.CompanionsTutorialSeen&&
             NativeProfile.Inventory.KnowsConversation(NativeCompanionNotes.HearthSource),
             "conservation exacte du Camp et acquisition unique de la bénédiction dans le Temple");

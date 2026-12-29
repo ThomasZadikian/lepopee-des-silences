@@ -25,8 +25,8 @@ public static class AnnexEnemySkills
         5*CombatTime.TicksPerTurn,CombatTime.TicksPerTurn,MagnitudeIsPercentOfMax:true);
     public static SkillStatusEffectSpec SlowSpec()=>new(Slow,"Ralentissement",StatusEffectKind.StatModifier,-30,
         5*CombatTime.TicksPerTurn,Stat:CombatStat.Speed,MagnitudeIsPercentOfBaseStat:true);
-    public static CombatStatusEffect CanonicalPoison(int clock)=>CombatStatusEffect.Create(Poison,"Poison",StatusEffectKind.DamageOverTime,
-        clock,5*CombatTime.TicksPerTurn,7,tickInterval:CombatTime.TicksPerTurn,isMagnitudePercentOfMax:true);
+    public static CombatStatusEffect CanonicalPoison(int clock,Guid? source=null,string? action=null,string? caster=null)=>CombatStatusEffect.Create(Poison,"Poison",StatusEffectKind.DamageOverTime,
+        clock,5*CombatTime.TicksPerTurn,7,tickInterval:CombatTime.TicksPerTurn,isMagnitudePercentOfMax:true,sourceCombatantId:source,sourceActionName:action,sourceCasterName:caster);
     public static CombatStatusEffect CanonicalSlow(int clock)=>CombatStatusEffect.Create(Slow,"Ralentissement",StatusEffectKind.StatModifier,
         clock,5*CombatTime.TicksPerTurn,-30,stat:CombatStat.Speed,isMagnitudePercentOfBaseStat:true);
     public static bool IsCanonicalNonStacking(CombatStatusEffect effect)=>

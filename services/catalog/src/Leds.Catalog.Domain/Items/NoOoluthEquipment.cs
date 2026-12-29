@@ -18,14 +18,15 @@ public readonly record struct ForestBonuses(int Pv=0,int Pm=0,int Attack=0,int D
 public sealed record ForestEquipmentDefinition(string Key,string Name,ForestSlot Slot,ForestBonuses Bonuses,
     bool Starter,string? Owner=null,string Rarity="Common")
 {
-    public bool EncounterOnly=>Key is "marsh-plate" or NoOoluthEquipment.LinedBoots;
-    public string IconKey=>Key switch{"marsh-plate"=>"shop-wrist",NoOoluthEquipment.LinedBoots=>"shop-feet",_=>Key};
+    public bool EncounterOnly=>Key is "marsh-plate" or NoOoluthEquipment.LinedBoots or NoOoluthEquipment.SeasonedCape;
+    public string IconKey=>Key switch{"marsh-plate"=>"shop-wrist",NoOoluthEquipment.LinedBoots=>"shop-feet",NoOoluthEquipment.SeasonedCape=>"shop-cape",_=>Key};
     public bool Fits(string hero)=>Owner==null||Owner==hero;
     public ForestShop Merchant=>Slot==ForestSlot.MainWeapon?ForestShop.Weapons:
         Slot is ForestSlot.Neck or ForestSlot.Ring or ForestSlot.Relic?ForestShop.Accessories:ForestShop.Armor;
 }
 public static class NoOoluthEquipment
 {
+    public const string SeasonedCape="temple-seasoned-cape";
     public const string LinedBoots="grove-lined-boots";
     public const string HuskKey="grove-husk";
     public const string HuskName="Enveloppe intacte";
@@ -71,6 +72,7 @@ public static class NoOoluthEquipment
         Alt("protectrice","Bague protectrice",ForestSlot.Ring,new(Defense:1,Pv:3)),
         Alt("isolante","Broche isolante",ForestSlot.Relic,new(MagicDefense:1,Pm:4)),
         Alt("survie","Médaillon de survie",ForestSlot.Relic,new(Defense:1,Pv:4)),
+        new ForestEquipmentDefinition(SeasonedCape,"Cape d’explorateur aguerri",ForestSlot.Cape,new(MagicDefense:3),false),
         new ForestEquipmentDefinition(LinedBoots,"Bottes doublées du Bosquet",ForestSlot.Feet,new(Speed:1,Evasion:1),false),
         new ForestEquipmentDefinition("marsh-plate","Plaque souple",ForestSlot.Wrist,new(Defense:1,Guard:2),false),
         Alt("prisme","Prisme de lecture",ForestSlot.Relic,new(MagicAttack:1,Speed:1))

@@ -292,6 +292,14 @@ internal static class NativePrologueTravel
     internal static void VerifyBag(SceneTree tree)
     {
         var expected=System.Text.Json.JsonSerializer.Deserialize<NativePrologueInventory.Snapshot>(tree.Root.GetMeta(BagKey).AsString());
+        // A genuine arrival may have registered the first visit to this
+        // room; all other inventory state must still match exactly.
+        var expectedBag=NativePrologueInventory.Restore(expected);
+        var scene=tree.CurrentScene?.SceneFilePath;
+        var room=NativePrologueInventory.TempleRoomKeys.FirstOrDefault(r=>ScenePath(r)==scene);
+        if(room!=null)expectedBag.VisitTempleRoom(room);
+        expected=expectedBag.Export();
+        tree.Root.SetMeta(BagKey,System.Text.Json.JsonSerializer.Serialize(expected));
         if(!NativePrologueInventory.Equivalent(expected,NativeProfile.Inventory.Export())||NativeProfile.DisplayName!="Alix")
             throw new InvalidOperationException("L’aller-retour doit préserver l’inventaire, les découvertes, ressources et prénom.");
     }

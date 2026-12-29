@@ -58,6 +58,7 @@ public partial class TempleFolie : Node2D
                 if(!NativePrologueSave.Valid(resume))throw new InvalidOperationException("La sauvegarde Folie n’est pas valide.");
                 NativeProfile.Resume=null;NativeProfile.Name=resume!.Name??"";
                 inventory=NativeProfile.Inventory=NativePrologueInventory.Restore(resume.Bag);
+                inventory.VisitTempleRoom("folie");inventory.AnchorDiscovery(NativePrologueInventory.TempleExplorationQuest,entrance);
                 campArrival=resume.CampArrival==0?2:resume.CampArrival;
             }
             else inventory.IntroduceArtsFromStory(); // Preview uses an entirely separate inventory.
@@ -159,6 +160,7 @@ public partial class TempleFolie : Node2D
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,Party,SaveFolie,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");SaveFolie();},()=>veil.Active,()=>inventory);
         hud.AddChild(notebook);
+        notebook.BindExplorationXp(()=>foot,p=>world.GetGlobalTransformWithCanvas()*p);
         notebook.BindQuests(()=>QuestRegistry.Prologue("Traversez les galeries obscures jusqu’à la prochaine grotte.",inventory,"Chambre de la Folie"),()=>connected&&CanExplore&&!arts.BlocksMovement);
         menu=new NativeConversationOverlay(viewport);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",OpenManualSave);
@@ -262,7 +264,7 @@ public partial class TempleFolie : Node2D
     void EnterAnnex(TempleAnnexLinks.Link annex)
     {
         transitioning=true;path.Clear();pendingFind=null;arts.CancelContext();if(veil.Active)veil.Toggle();
-        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(annex.Key,TempleAnnexLinks.Entrance,4,campArrival),FolieLeg(foot,annex.Threshold));
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(annex.Key,annex.Entry,4,campArrival),FolieLeg(foot,annex.Threshold));
     }
     void Go(Vector2 at)
     {

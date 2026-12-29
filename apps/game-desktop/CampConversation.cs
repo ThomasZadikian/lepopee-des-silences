@@ -107,7 +107,12 @@ public partial class Camp
         {
             if(stagedConversation=="hizumi"&&phase==1)phase=2;
             if(stagedConversation=="siblings"&&phase==2)phase=3;
-            if(stagedConversation=="basile"&&phase==3)phase=4;
+            if(stagedConversation=="basile"&&phase==3)
+            {
+                phase=4;
+                if(NativeProfile.Inventory.CompleteCampTeam())
+                    NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.CampTeamQuest,ActorFoot(actors.Single(a=>a.Id=="basile")));
+            }
         }
         else{pos=savedConversationPos;row=savedConversationRow;flip=savedConversationFlip;}
         conversationFeet.Clear();

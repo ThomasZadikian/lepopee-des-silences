@@ -33,6 +33,7 @@ public partial class Camp
         if(!PickupAvailable(pickup.Site.Id)||pos.DistanceTo(pickup.Site.Stand)>=55)return;
         var item=NativeProfile.Inventory.Collect(pickup.Site.Id,ExplorerNotebook.Party(NativeProfile.DisplayName,phase).Select(e=>e.Key));
         if(item==null)return;
+        NativeProfile.Inventory.AnchorDiscovery(pickup.Site.Id,pickup.Site.At);
         ExplorationSoundscape.Cue(this,"pickup");
         pickup.Sprite.Hide();Say($"Objet obtenu : {item.DisplayName} ×1");
         Save(showNotice:false);hud.QueueRedraw();
@@ -118,7 +119,7 @@ public partial class Camp
             Interact(pickup.Site); // duplicate must have no effect
         }
         var bag=NativeProfile.Inventory;
-        if(bag.Count(NativePrologueInventory.TrinketKey)!=2||bag.Count(ClearingEncounter.HerbKey)!=3||
+        if(bag.Count(NativePrologueInventory.TrinketKey)!=2||bag.Count(ClearingEncounter.HerbKey)!=3+(bag.CampTeamCompleted?2:0)||bag.Count(ExpeditionFinds.ManaHerbKey)!=(bag.CampTeamCompleted?2:0)||
             bag.Items.Any(item=>item.Rarity!=RunItemRarity.Common||MerchantTrade.SalePrice(item)!=0)||
             bag.Items.Where(item=>item.DefinitionKey==NativePrologueInventory.TrinketKey).Any(item=>item.EffectType!=RunItemEffectType.None||item.IsUsableInCombat||item.IsUsableOutsideCombat)||
             bag.Items.Where(item=>item.DefinitionKey==ClearingEncounter.HerbKey).Any(item=>item.EffectType!=RunItemEffectType.Heal||item.EffectAmount!=20||!item.IsUsableInCombat||!item.IsUsableOutsideCombat))
@@ -142,7 +143,7 @@ public partial class Camp
             throw new Exception("Une reprise ne doit pas faire réapparaître les objets.");
         NativeProfile.Inventory=NativePrologueInventory.Restore(NativeProfile.Inventory.Export() with{ArtsIntroduced=false});
         veil=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced);Layout();
-        notebook.VerifyInventory(3,2);
+        notebook.VerifyInventory(3+(NativeProfile.Inventory.CampTeamCompleted?2:0),2);
         // Exercise the existing player-domain heal with a large deficit, then a smaller deficit and at full life.
         var healing=new NativePrologueInventory(55,85);
         foreach(var id in NativePrologueInventory.HerbSites)healing.Collect(id);

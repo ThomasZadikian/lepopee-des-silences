@@ -63,6 +63,7 @@ internal sealed partial class NoOoluthHotel
         if(id=="crystal")
         {
             if(!bag().CollectHotelCrystal())return false;
+            bag().AnchorDiscovery("hotel.crystal",CrystalFoot);
             crystal!.Hide();ShowLootNotice("15 éclats du Palais obtenus");checkpoint();BeginCurrencyApproach();
         }
         else

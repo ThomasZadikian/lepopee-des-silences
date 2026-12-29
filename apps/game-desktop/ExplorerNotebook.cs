@@ -602,6 +602,25 @@ internal sealed partial class ExplorerNotebook : Control
             sketch.Modulate=new Color(1f,1f,1f,.75f);
             Text("RELEVÉ DE TERRAIN",new(423,758),new(228,24),17,softerInk);
         }
+        if(selectedEntry.Key.StartsWith("temple.library.",StringComparison.Ordinal))
+        {
+            Text("BIBLIOTHÈQUE DU TEMPLE",new(841,208),new(570,26),20,pageGold);
+            Text(selectedEntry.Title,new(837,245),new(603,70),34,Light,true);
+            Rule(new(842,324),582,new("#dcab7181"));
+            Card(new(838,352),new(588,382),new("#100d1555"),new("#c19a5e77"));
+            var bookScroll=new ScrollContainer{Position=new(853,370),Size=new(558,selectedEntry.Illustration!=null?290:342),
+                HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,VerticalScrollMode=ScrollContainer.ScrollMode.Auto};
+            journal.AddChild(bookScroll);
+            var col=new VBoxContainer{CustomMinimumSize=new(530,0),SizeFlagsHorizontal=SizeFlags.ExpandFill};bookScroll.AddChild(col);
+            var words=Write(col,selectedEntry.Clue,Vector2.Zero,new(525,0),23,parchment);
+            words.AutowrapMode=TextServer.AutowrapMode.WordSmart;
+            if(selectedEntry.Illustration!=null)
+            {
+                var sketch=Styled("Examiner l’esquisse",new(860,676),new(538,46),21);
+                sketch.Pressed+=()=>EstrimViewer.Open(this);journal.AddChild(sketch);
+            }
+            return;
+        }
         Text(selectedEntry.Location.ToUpperInvariant(),new(841,212),new(570,26),20,pageGold);
         Text(selectedEntry.Title,new(837,248),new(603,62),53,Light,true);
         Rule(new(842,324),582,new("#dcab7181"));
@@ -617,6 +636,17 @@ internal sealed partial class ExplorerNotebook : Control
         }
         else
             Text($"◇  OBSERVÉE · {selectedEntry.ObservedHeading}",new(843,610),new(570,28),21,pageGold);
+    }
+
+    internal void VerifyLibraryJournal()
+    {
+        OpenDiscoveries();selectedDiscovery="temple.library.2";Render();
+        var button=journal.FindChildren("*","Button",true,false).OfType<Button>()
+            .Single(b=>b.Text=="Examiner l’esquisse");
+        button.EmitSignal(Button.SignalName.Pressed);
+        var viewer=GetNodeOrNull<EstrimViewer>("EstrimViewer")??throw new InvalidOperationException("Carte du journal absente.");
+        viewer._Input(new InputEventKey{Pressed=true,Keycode=Key.Escape});
+        motion?.Kill();FinishClose();
     }
 
     internal void VerifyOldRingEquipment()
@@ -691,7 +721,7 @@ internal sealed partial class ExplorerNotebook : Control
         Write(details,$"Porteur : {bag.Vitality}/{bag.MaxVitality} PV",Vector2.Zero,Vector2.Zero,25,Gold);
         var groups=bag.Items.GroupBy(i=>i.DefinitionKey).OrderBy(g=>g.First().DisplayName).ToArray();
         if(groups.Length==0&&bag.ForestGearItems.Count==0){Write(details,"Votre sac est vide.",Vector2.Zero,Vector2.Zero,24,Light);return;}
-        var scroller=new ScrollContainer{CustomMinimumSize=new(580,bag.Count(HotelFinds.AppleKey)>0?244:bag.Count(EngravedStones.GreenKey)>0?300:352),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+        var scroller=new ScrollContainer{CustomMinimumSize=new(580,Math.Max(150,352-(bag.Count(HotelFinds.AppleKey)>0?108:0)-(bag.Count(EngravedStones.GreenKey)>0?52:0)-(bag.Count(ExpeditionFinds.ManaHerbKey)>0?82:0))),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode=ScrollContainer.ScrollMode.Auto,FollowFocus=true};
         details.AddChild(scroller);
         var list=new VBoxContainer{CustomMinimumSize=new(540,0)};
@@ -708,7 +738,8 @@ internal sealed partial class ExplorerNotebook : Control
                 NativePrologueInventory.PinKey=>NoOoluth.BasketIcon(),
                 NoOoluthEquipment.HuskKey=>NoOoluth.HuskIcon(),
                 HotelFinds.AppleKey=>GD.Load<Texture2D>("res://assets/noooluth-hotel/apple.png"),
-                ClearingEncounter.HerbKey=>GD.Load<Texture2D>("res://assets/clairiere/medicinale-violette.webp"),
+                TempleLibraryFinds.HemlockKey=>GD.Load<Texture2D>("res://assets/noooluth/fieldwork/leaf.webp"),
+                ClearingEncounter.HerbKey or ExpeditionFinds.ManaHerbKey=>GD.Load<Texture2D>("res://assets/clairiere/medicinale-violette.webp"),
                 NativePrologueInventory.PencilKey=>GD.Load<Texture2D>("res://assets/temple/atrium/crayon-alex.webp"),
                 EngravedStones.RedKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-rouge.webp"),
                 EngravedStones.BlueKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-bleue.webp"),
@@ -720,10 +751,11 @@ internal sealed partial class ExplorerNotebook : Control
             var iconFrame=new PanelContainer{CustomMinimumSize=new(58,58),MouseFilter=Control.MouseFilterEnum.Ignore};
             var quality=new StyleBoxFlat{BgColor=new Color("17141e"),BorderColor=EquipmentRarity(item.Rarity.ToString())};
             quality.SetBorderWidthAll(2);quality.SetCornerRadiusAll(3);iconFrame.AddThemeStyleboxOverride("panel",quality);
+            if(item.DefinitionKey==ExpeditionFinds.ManaHerbKey)icon.Modulate=new Color(.65f,.92f,1f);
             icon.CustomMinimumSize=new(50,50);iconFrame.AddChild(icon);
             row.AddChild(iconFrame);var words=new VBoxContainer();words.SizeFlagsHorizontal=SizeFlags.ExpandFill;row.AddChild(words);
             Write(words,$"{item.DisplayName} ×{group.Sum(i=>i.Quantity)}",Vector2.Zero,new(453,0),26,Light);
-            var effect=item.DefinitionKey==NativePrologueInventory.PinKey?"Composant d’entretien":item.DefinitionKey==NoOoluthEquipment.HuskKey?"Matériau rare · À montrer à Arthur":item.DefinitionKey==HotelFinds.AppleKey?HotelFinds.AppleEffect:item.DefinitionKey==FernFinds.OldRingKey?FernFinds.OldRingEffect+(bag.FernRingOwner is { } owner?(" · Équipée par "+current.FirstOrDefault(e=>e.Key==owner)?.Name):" · Équipement libre"):FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
+            var effect=item.DefinitionKey==NativePrologueInventory.PinKey?"Composant d’entretien":item.DefinitionKey==NoOoluthEquipment.HuskKey?"Matériau rare · À montrer à Arthur":item.DefinitionKey==HotelFinds.AppleKey?HotelFinds.AppleEffect:item.DefinitionKey==TempleLibraryFinds.HemlockKey?TempleLibraryFinds.HemlockEffect:item.DefinitionKey==ExpeditionFinds.ManaHerbKey?ExpeditionFinds.ManaHerbEffect:item.DefinitionKey==FernFinds.OldRingKey?FernFinds.OldRingEffect+(bag.FernRingOwner is { } owner?(" · Équipée par "+current.FirstOrDefault(e=>e.Key==owner)?.Name):" · Équipement libre"):FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
             Write(words,$"Commune · {effect}",Vector2.Zero,new(453,0),21,Light);
             if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or EngravedStones.GreenKey or NativePrologueInventory.PencilKey or FolieFinds.FragmentKey or FolieFinds.OldKey or FernFinds.OldRingKey)
                 Write(words,item.Description,Vector2.Zero,new(453,0),19,Gold);
@@ -750,6 +782,18 @@ internal sealed partial class ExplorerNotebook : Control
                 else ((Button)chapters.GetChild(3)).GrabFocus();
             };
             details.AddChild(useHerbButton);
+        }
+        if(bag.Count(ExpeditionFinds.ManaHerbKey)>0)
+        {
+            Write(details,"Herbe de mana · choisir un allié",Vector2.Zero,Vector2.Zero,22,Gold);
+            var targets=new HBoxContainer();targets.AddThemeConstantOverride("separation",6);details.AddChild(targets);
+            foreach(var ally in current)
+            {
+                var key=ally.Key;var button=Styled(ally.Name.Split(' ')[0],Vector2.Zero,new(138,42),18);
+                button.Name="UseManaHerb-"+key;button.Disabled=!bag.CanUseManaHerb(key);button.TooltipText=ExpeditionFinds.ManaHerbEffect;
+                button.Pressed+=()=>{if(!closing&&bag.UseManaHerb(key)>0){inventoryChanged();current=entries();Render();}};
+                targets.AddChild(button);
+            }
         }
         if(bag.Count(HotelFinds.AppleKey)>0)
         {

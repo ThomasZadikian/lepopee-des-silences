@@ -5,6 +5,7 @@ using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using System.Text.Json;
+using Leds.GameEngine.Domain.Runs;
 
 internal static class ExperienceProof
 {
@@ -78,7 +79,97 @@ internal static class ExperienceProof
                 &&full.Read(key).Talents.Length==0,"Parcours incomplet ou modifié avant validation.");
         }
         GD.Print("JOURNEY_XP_OK");
+        VerifyTempleExploration();
+        VerifyLibraryQuest();
+        VerifyCampAndTempleQuests();
         VerifyContributions();
+    }
+
+    static void VerifyTempleExploration()
+    {
+        var bag=new NativePrologueInventory();
+        bag.IntroduceArtsFromStory();
+        Check(!QuestRegistry.Prologue("Entrée",bag,"Camp").Any(q=>q.Id=="temple-exploration"),"Quête avant le temple.");
+        var link=TempleAnnexLinks.Find("annexe-bibliotheque")!;
+        var legacy=new NativePrologueSave.Snapshot(NativePrologueSave.Version,link.Key,"Alix",1200,1192,false,4,CampArrival:2,Bag:bag.Export(),TempleLayout:8);
+        Check(NativePrologueSave.Valid(legacy)&&link.Layout==14&&link.RestoreFoot(legacy).X==992&&link.RestoreFoot(legacy).Y<1000,"Reprise de la bibliothèque avant son redimensionnement.");
+        var rooms=NativePrologueInventory.TempleRoomKeys;
+        Check(rooms.Length==11,"Nombre réel de salles du temple.");
+        bag.VisitTempleRoom("temple");
+        Check(QuestRegistry.Prologue("Visiter",bag,"Vestibule").Single(q=>q.Id=="temple-exploration").Objective=="1/11","Compteur initial.");
+        bag.VisitTempleRoom("temple");
+        Check(bag.TempleRoomsVisited==1&&bag.ForestGearItems.Count==0,"Une même salle n’avance pas le compteur.");
+        foreach(var room in rooms.Where(r=>r!="temple").SkipLast(1))bag.VisitTempleRoom(room);
+        var saved=NativePrologueInventory.Restore(bag.Export());
+        Check(saved.TempleRoomsVisited==10&&saved.ForestGearItems.Count==0,"Progression persistante avant la fin.");
+        var last=rooms.Last();
+        saved.VisitTempleRoom(last);
+        Check(saved.TempleRoomsVisited==11&&saved.ForestGearItems.Count==4&&saved.Experience.Read("porteur").Total==100&&saved.Experience.Read("mane").Total==100&&saved.Experience.Read("thomas").Total==100&&saved.Experience.Read("mina").Total==100,"Récompenses de la quête.");
+        Check(saved.ForestGearItems.Select(g=>g.Id).Distinct().Count()==4&&saved.ForestGearItems.All(g=>g.DefinitionKey==Leds.Catalog.Domain.Items.NoOoluthEquipment.SeasonedCape),"Quatre capes indépendantes.");
+        var after=NativePrologueInventory.Restore(saved.Export());
+        after.VisitTempleRoom(last);
+        Check(NativePrologueInventory.Equivalent(saved.Export(),after.Export()),"Pas de récompense dupliquée.");
+        Check(QuestRegistry.Prologue("Visiter",after,"Temple").Single(q=>q.Id=="temple-exploration").State==QuestState.Complete,"Résolution inscrite.");
+        GD.Print("TEMPLE_EXPLORATION_QUEST_OK");
+    }
+
+    static void VerifyLibraryQuest()
+    {
+        var bag=new NativePrologueInventory();
+        Check(bag.LibraryBooksRead==-1&&!bag.ReadLibraryBook(1),"La quête ne précède pas le premier livre.");
+        bag.ObserveLibraryBook();
+        Check(bag.LibraryBooksRead==0&&!bag.ReadLibraryBook(1),"Retour nécessaire après introduction des Arts.");
+        bag.IntroduceArtsFromStory();
+        var mana=bag.ManaFor("thomas");
+        Check(!bag.ReadLibraryBook(2)&&bag.ManaFor("thomas")==mana,"Ordre strict des livres.");
+        Check(bag.ReadLibraryBook(1)&&bag.ManaFor("thomas")==mana-10&&!bag.ReadLibraryBook(1),"Une lecture coûte dix PM, une seule fois.");
+        bag=NativePrologueInventory.Restore(bag.Export());
+        Check(bag.ReadLibraryBook(2)&&bag.LibraryBooksRead==2&&bag.Count(TempleLibraryFinds.HemlockKey)==0,"Reprise après le premier volume.");
+        Check(!QuestRegistry.Prologue("Test",bag,"Bibliothèque").Any(q=>q.Id=="temple-relic"),"Ne pas révéler la breloque trop tôt.");
+        Check(bag.ReadLibraryBook(3)&&bag.LibraryBooksRead==3&&bag.ManaFor("thomas")==mana-30,"Troisième lecture.");
+        Check(bag.Count(TempleLibraryFinds.HemlockKey)==1&&bag.Experience.Read("porteur").Total==30&&bag.Experience.Read("mina").Total==30&&bag.Experience.Read("thomas").Total==30&&bag.Experience.Read("mane").Total==30,"Récompenses de la bibliothèque.");
+        Check(QuestRegistry.Prologue("Test",bag,"Bibliothèque").Single(q=>q.Id=="temple-relic").State==QuestState.InProgress,"La breloque est débloquée.");
+        var saved=bag.Export();
+        bag=NativePrologueInventory.Restore(saved);
+        Check(!bag.ReadLibraryBook(3)&&NativePrologueInventory.Equivalent(saved,bag.Export()),"Pas de duplication du gain ou de l’objet.");
+        foreach(bool enemy in new[]{false,true})
+        {
+            var receiving=NativePrologueInventory.Restore(saved);
+            var run=BattleCharsetReference.Start("Vérification",DateTimeOffset.UtcNow);
+            var session=SideBattleSession.StartScenario(run,receiving);
+            var battle=run.RequireActiveTacticalCombat();
+            var actor=battle.Allies.First();
+            var target=enemy?battle.Enemies.First():actor;
+            var item=receiving.Items.Single(i=>i.DefinitionKey==TempleLibraryFinds.HemlockKey);
+            var card=session.View.UsableBattleItems.Single(i=>i.ItemId==item.Id.Value);
+            Check(card.LegalTargetIds!.ToHashSet().SetEquals(battle.Allies.Concat(battle.Enemies).Where(u=>!u.IsDefeated).Select(u=>u.Id.Value)),"Ciguë ciblable des deux côtés.");
+            target.ApplyStatusEffect(AnnexEnemySkills.CanonicalPoison(battle.StatusClockFor(target.Id.Value)));
+            session.Send(new("item",actor.Id.Value,target.Id.Value,Item:item.Id.Value)).GetAwaiter().GetResult();
+            var poison=target.StatusEffects.Single(s=>s.Key==AnnexEnemySkills.Poison);
+            Check(item.Quantity==0&&poison.Magnitude==7&&poison.Stacks==1&&poison.IsMagnitudePercentOfMax,"Poison canonique, remplacé et consommable dépensé.");
+        }
+        GD.Print("TEMPLE_LIBRARY_QUEST_OK");
+    }
+
+    static void VerifyCampAndTempleQuests()
+    {
+        var bag=new NativePrologueInventory();
+        var camp=QuestRegistry.Prologue("Basile",bag,"Camp des fouilles",0);
+        Check(camp.Single(q=>q.Id==QuestTracking.Main).Title=="L’équipe d’expédition"&&!camp.Any(q=>q.Id=="temple-secrets"),"Objectif initial du camp.");
+        Check(bag.CompleteCampTeam()&&!bag.CompleteCampTeam(),"Récompense du camp unique.");
+        Check(bag.Count(ClearingEncounter.HerbKey)==2&&bag.Count(ExpeditionFinds.ManaHerbKey)==2&&bag.Experience.Read("porteur").Total==20&&bag.Experience.Read("mane").Total==20&&bag.Experience.Read("thomas").Total==20&&bag.Experience.Read("mina").Total==20,"Camp : récompenses et XP.");
+        var quests=QuestRegistry.Prologue("Entrer",bag,"Camp des fouilles",4);
+        Check(quests.Single(q=>q.Id==QuestTracking.Main).Title=="L’expédition du temple"&&quests.Single(q=>q.Id=="temple-secrets").Kind==QuestKind.Secondary&&quests.Single(q=>q.Id=="camp-team-history").State==QuestState.Complete,"Fin principale et nouvelle quête secondaire.");
+        bag=NativePrologueInventory.Restore(bag.Export());
+        Check(!bag.CompleteCampTeam()&&!bag.CanUseManaHerb("thomas"),"Pas de gain répété ni soin à PM pleins.");
+        bag.CompleteLensLesson();
+        Check(bag.Experience.Read("mina").Total==50&&bag.Experience.Read("porteur").Total==50&&bag.CompleteLensLesson()==null,"Quête secondaire : 3 % une seule fois.");
+        Check(QuestRegistry.Prologue("Explorer",bag,"Chambre des Arts").Single(q=>q.Id=="temple-secrets").State==QuestState.Complete,"Quête secondaire terminée.");
+        Check(bag.TryApplyContextualArt("thomas","read-ancient-text",()=>true)&&bag.TryApplyContextualArt("thomas","read-ancient-text",()=>true),"Dépense de mana d’essai.");
+        var before=bag.ManaFor("thomas");
+        Check(bag.UseManaHerb("thomas")==15&&bag.ManaFor("thomas")==before+15&&bag.UseManaHerb("thomas")==5&&bag.Count(ExpeditionFinds.ManaHerbKey)==0,"Herbe de mana sur allié, plafonnement et consommation.");
+        Check(NativePrologueInventory.Equivalent(bag.Export(),NativePrologueInventory.Restore(bag.Export()).Export()),"Récompenses et consommation persistantes.");
+        GD.Print("CAMP_TEMPLE_QUEST_REWARDS_OK");
     }
 
     static void VerifyContributions()

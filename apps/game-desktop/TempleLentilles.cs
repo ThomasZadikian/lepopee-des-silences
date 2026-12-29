@@ -41,6 +41,7 @@ public partial class TempleLentilles : Node2D
             {
                 NativeProfile.Resume=null;NativeProfile.Name=resume!.Name??"";
                 NativeProfile.Inventory=NativePrologueInventory.Restore(resume.Bag);
+                NativeProfile.Inventory.VisitTempleRoom("lentilles");NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.TempleExplorationQuest,entrance);
                 campArrival=resume.CampArrival==0?2:resume.CampArrival;
             }
             world=new Node2D{Name="ChambrePeinte"};AddChild(world);
@@ -146,6 +147,7 @@ public partial class TempleLentilles : Node2D
             SaveLens();
         },()=>lensVeil.Active);
         hud.AddChild(notebook);
+        notebook.BindExplorationXp(()=>foot,p=>world.GetGlobalTransformWithCanvas()*p);
         notebook.BindQuests(()=>QuestRegistry.Prologue(NativeProfile.Inventory.LensRockMoved?"Descendez au bas de l’escalier.":"Cherchez un moyen de libérer l’accès aux souterrains.",NativeProfile.Inventory,"Chambre des Arts"),()=>!dialog.Visible&&!arrivalActive&&!PuzzleBusy&&!transitioning&&quickArts?.BlocksMovement!=true);
         dialog=new NativeConversationOverlay(viewport);hud.AddChild(dialog);dialog.Hide();
         dialog.AddChoice("Sauvegarder",()=>{if(!RevealText())OpenManualSave();});
@@ -210,7 +212,7 @@ public partial class TempleLentilles : Node2D
     void EnterAnnex(TempleAnnexLinks.Link annex)
     {
         transitioning=true;path.Clear();pendingPuzzle=null;quickArts.CancelContext();if(lensVeil.Active)lensVeil.Toggle();
-        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(annex.Key,TempleAnnexLinks.Entrance,4,campArrival),LensLeg(foot,annex.Threshold));
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(annex.Key,annex.Entry,4,campArrival),LensLeg(foot,annex.Threshold));
     }
     void Go(Vector2 at)
     {

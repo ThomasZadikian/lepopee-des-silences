@@ -93,6 +93,7 @@ public partial class NoOoluth
         if(climateDiscoveries.Add(d.Id))
         {
             inventory.RecordBasinObservation(d.Id,Party().Select(e=>e.Key),d.Name);
+            inventory.AnchorDiscovery(d.Id,d.At);
             NativeProfile.NoOoluth.RememberObservation(d.Id);
             RefreshClimateMap();Checkpoint();
         }

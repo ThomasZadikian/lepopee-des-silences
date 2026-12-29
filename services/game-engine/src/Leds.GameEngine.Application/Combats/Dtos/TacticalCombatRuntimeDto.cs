@@ -325,6 +325,9 @@ public sealed record TacticalCombatRuntimeDto(
             };
         }
 
+        if (item.TargetingType == "SingleAny")
+            return [.. allies.Where(ally=>!ally.IsDefeated).Concat(enemies).Select(unit=>unit.Id.Value)];
+
         if (item.TargetingType == "SingleEnemy")
             return [.. enemies.Select(enemy => enemy.Id.Value)];
 

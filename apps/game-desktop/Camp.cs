@@ -139,7 +139,8 @@ public partial class Camp : Node2D
             notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,phase),()=>Save(showNotice:false),
                 ()=>veil.Unlocked,ToggleVeil,()=>veil.Active);
             ui.AddChild(notebook);
-        notebook.BindQuests(()=>QuestRegistry.Prologue(ObjectiveText,NativeProfile.Inventory,"Camp des fouilles"),()=>!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!campPause.Visible&&!quickCampArts.BlocksMovement);
+        notebook.BindExplorationXp(()=>pos,p=>world.GetGlobalTransformWithCanvas()*p);
+        notebook.BindQuests(()=>QuestRegistry.Prologue(ObjectiveText,NativeProfile.Inventory,"Camp des fouilles",phase),()=>!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!campPause.Visible&&!quickCampArts.BlocksMovement);
             artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickCampArts.TogglePalette());
             artsButton.Disabled=!veil.Unlocked;
             artsButton.TooltipText=veil.Unlocked?$"Palette rapide des Arts ({GameControls.Label(GameControls.Arts)})":NativeProfile.ArtsLockedReason;
@@ -895,6 +896,18 @@ public partial class Camp : Node2D
             NativeUi.DrawExplorationTitle(this,"Camp des fouilles");
             if(c.ObjectiveHighlight)NativeUi.DrawExplorationObjective(this,c.ObjectiveText,c.TutorialPulse);
             if(c.VeilVisible)NativeUi.DrawVeilMana(this);
+            if(c.dialog==""&&c.phase<4&&!c.notebook.IsOpen)
+            {
+                string target=c.phase switch{1=>"hizumi",2=>"siblings",_=>"basile"};
+                var actor=c.actors.FirstOrDefault(a=>a.Site==target&&a.Art.Sprite.Visible);
+                if(actor!=null)
+                {
+                    var p=c.world.Transform*(actor.Art.Sprite.Position+new Vector2(actor.Art.Sprite.Texture.GetWidth()*actor.Art.Sprite.Scale.X*.5f,-18));
+                    var mark=c.phase==3?"?":"!";
+                    DrawStringOutline(c.font,p,mark,HorizontalAlignment.Center,24,28,4,new Color("1b1322"));
+                    DrawString(c.font,p,mark,HorizontalAlignment.Center,24,28,Gold);
+                }
+            }
             if(c.dialog==""&&NativeProfile.Inventory.HasAlexPencil&&c.actors.FirstOrDefault(a=>a.Site=="basile"&&a.Art.Sprite.Visible) is {} basile)
             {
                 var point=c.world.Transform*(basile.Art.Sprite.Position+new Vector2(basile.Art.Sprite.Texture.GetWidth()*basile.Art.Sprite.Scale.X*.5f,-18));

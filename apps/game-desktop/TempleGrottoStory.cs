@@ -197,6 +197,7 @@ public partial class TempleGrotto
         {
             phase=StoryPhase.RuneRead;ClearChoices();SetText("","Satyr ne peut pas utiliser son Art pour le moment.");return;
         }
+        inventory.AnchorDiscovery("grotto.runes",RuneStand);
         StopArts();ClearChoices();dialog.Hide();phaseTime=0;phase=StoryPhase.RuneCast;ExplorationSoundscape.Cue(this,"rune",null,-15);
         actorFeet[2]=NearestWalkable(foot+new Vector2(57,9),foot);
         ActorFace(2,new Vector2(512,181)-actorFeet[2]);actors[2].Show();

@@ -78,7 +78,7 @@ public partial class WorldClockProof : Node
                 ("faille",NativePrologueTravel.FernArrival,WorldTimePresentation.Exposure.None),
                 ("corridor",NativePrologueTravel.CorridorEntrance,WorldTimePresentation.Exposure.None)
             };
-            rooms.AddRange(TempleAnnexLinks.All.Select(l=>(l.Key,TempleAnnexLinks.Entrance,l.Parent is "temple" or "gallery"?WorldTimePresentation.Exposure.Windowed:WorldTimePresentation.Exposure.None)));
+            rooms.AddRange(TempleAnnexLinks.All.Select(l=>(l.Key,l.Entry,l.Parent is "temple" or "gallery"?WorldTimePresentation.Exposure.Windowed:WorldTimePresentation.Exposure.None)));
             int active=0,gradeCount=0;
             foreach(var room in rooms)
             {

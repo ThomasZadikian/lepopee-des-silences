@@ -28,7 +28,7 @@ internal sealed class AnnexEncounterLedger
                 CombatEncounterRarity.Grade((decimal)Random.Shared.NextDouble()));
         }
         var enemies=new Enemy[n];enemies[0]=Spawn(main);
-        if(n==2)enemies[1]=Spawn(Random.Shared.Next(2)==0?main:other);
+        if(n==2)enemies[1]=Spawn(key=="annexe-bibliotheque"?new[]{main,other,AnnexEnemySkills.Lithophage}[Random.Shared.Next(3)]:Random.Shared.Next(2)==0?main:other);
         return new(key,Random.Shared.Next(45,66),0,completed,enemies);
     }
     internal bool Observe(string key,float distance,int level)

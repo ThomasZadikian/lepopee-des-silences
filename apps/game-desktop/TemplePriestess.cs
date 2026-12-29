@@ -42,6 +42,7 @@ public partial class TempleScene
     void AcceptPriestess()
     {
         if(_panel!=Target.Prayer||!CanPray||!NativeProfile.Inventory.ReceivePriestessBlessing())return;
+        NativeProfile.Inventory.AnchorDiscovery("temple.prayer",_priestessStand);
         ExplorationSoundscape.Cue(this,"rune",_priestessStand,-16);
         Stop();_panel=Target.None;_dialog.Hide();
         _row=3;_flip=false;_kneeling=true;_prayerAnimating=true;_prayerAge=0;

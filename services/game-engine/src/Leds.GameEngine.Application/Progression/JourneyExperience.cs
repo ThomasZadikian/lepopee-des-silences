@@ -106,6 +106,19 @@ public sealed class JourneyExperience
     }
 
     public int? DiscoveryPercent(DiscoveryKind kind)=>rules.Percentage(kind);
+    public bool HasDiscovery(string id)=>receipts.Contains("find/"+id);
+    /// <summary>A unique authored quest pays a percentage of each recipient's current threshold.</summary>
+    public IReadOnlyList<ExperienceGain> DiscoverQuestPercentage(string id,int percent,IEnumerable<string> present)
+    {
+        if(percent is <=0 or >100)throw new ArgumentOutOfRangeException(nameof(percent));
+        return Award("find/",id,present.Select(Owner).Distinct().Select(k=>
+        {
+            int cost=rules.Costs[Math.Min(Read(k).Completed,rules.Costs.Count-1)];
+            int amount=(int)Math.Round(cost*(decimal)percent/100,MidpointRounding.AwayFromZero);
+            return (k,Math.Max(1,amount),0);
+        }));
+    }
+
     public TalentPlan PlanTalents(string key,IReadOnlyCollection<string>? draft=null)
     {
         var current=Read(key);

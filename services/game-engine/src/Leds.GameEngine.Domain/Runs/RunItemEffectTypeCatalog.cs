@@ -39,7 +39,8 @@ public static class RunItemEffectTypeCatalog
         new("attackpowerbuff", "Attaque renforcée (%)", "✦", "oklch(0.82 0.145 25)", RunItemEffectType.AttackPowerBuff),
         new("magicdamagereductionbuff", "Protection magique (%)", "◇", "oklch(0.83 0.131 230)", RunItemEffectType.MagicDamageReductionBuff),
         new("blind", "Aveuglement", "✧", "oklch(0.82 0.13 220)", RunItemEffectType.Blind),
-        new("healandmanarestoreflat", "Soin et mana (points)", "✚", "oklch(0.83 0.131 190)", RunItemEffectType.HealAndManaRestoreFlat)
+        new("healandmanarestoreflat", "Soin et mana (points)", "✚", "oklch(0.83 0.131 190)", RunItemEffectType.HealAndManaRestoreFlat),
+        new("poison", "Poison", "☠", "oklch(0.81 0.174 145)", RunItemEffectType.Poison)
     ];
 
     public static IReadOnlyList<RunItemEffectTypeDefinition> All => Definitions;

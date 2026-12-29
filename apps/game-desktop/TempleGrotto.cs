@@ -43,6 +43,7 @@ public partial class TempleGrotto : Node2D
                 if(!NativePrologueSave.Valid(resume))throw new InvalidDataException("Sauvegarde de la grotte invalide.");
                 NativeProfile.Resume=null;NativeProfile.Name=resume!.Name??"";
                 inventory=NativeProfile.Inventory=NativePrologueInventory.Restore(resume.Bag);
+                inventory.VisitTempleRoom("grotte");inventory.AnchorDiscovery(NativePrologueInventory.TempleExplorationQuest,scenery.Entrance);
                 campArrival=resume.CampArrival==0?2:resume.CampArrival;
                 foot=scenery.Grid.Recover(new(resume.X,resume.Y),scenery.Arrival);
             }
@@ -134,6 +135,7 @@ public partial class TempleGrotto : Node2D
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,Party,SaveGrotto,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");SaveGrotto();},()=>veil.Active,()=>inventory);
         hud.AddChild(notebook);
+        notebook.BindExplorationXp(()=>foot,p=>world.GetGlobalTransformWithCanvas()*p);
         notebook.BindQuests(()=>QuestRegistry.Prologue(inventory.Grotto.DoorUnlocked?"Franchissez la porte ouverte.":inventory.Grotto.PlantTriggered?"Survivez à la salamandre géante.":"Explorez la grotte et cherchez comment ouvrir la porte.",inventory,"Grotte de la Salamandre"),()=>connected&&CanExplore&&!arts.BlocksMovement);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",OpenManualSave);

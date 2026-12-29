@@ -304,6 +304,7 @@ public partial class NoOoluth : Node2D
         notebook=new ExplorerNotebook(notebookButton,Party,Checkpoint,()=>inventory.ArtsIntroduced,
             ()=>{veil.Toggle();Checkpoint();},()=>veil.Active,()=>inventory);
         notebook.BindTrails(()=>SeasonGuidanceUnlocked?trails:null,ChooseTrail);hud.AddChild(notebook);
+        notebook.BindExplorationXp(()=>hotel?.Foot??lab?.Foot??Foot,p=>hotel!=null?hotel.GetGlobalTransformWithCanvas()*p:lab!=null?lab.GetGlobalTransformWithCanvas()*p:world.GetGlobalTransformWithCanvas()*p);
         notebook.BindQuests(ReadQuests,()=>BaseFree&&!arts.IsOpen&&connected,OpenQuestMap,RefreshQuestMarkers);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",ManualSave);

@@ -139,7 +139,8 @@ public sealed class UseTacticalItemCommandHandler
         Domain.Combats.Tactical.TacticalCombat combat, Combatant actor, RunItem item,
         Guid? targetId, TacticalAreaShape shape)
     {
-        var side = item.BattleTargetingType == "SingleEnemy" ? combat.Enemies : combat.Allies;
+        IEnumerable<Combatant> side = item.BattleTargetingType == "SingleAny" ? combat.Allies.Concat(combat.Enemies)
+            : item.BattleTargetingType == "SingleEnemy" ? combat.Enemies : combat.Allies;
         var eligible = side.Where(ally => !ally.IsDefeated
             && (item.BattleTargetingType != "Self" || ally.Id == actor.Id)).ToList();
         var target = eligible.FirstOrDefault(ally => ally.Id.Value == targetId);
@@ -300,6 +301,9 @@ public sealed class UseTacticalItemCommandHandler
         {
             switch (item.EffectType)
             {
+                case RunItemEffectType.Poison:
+                    TempleLibraryFinds.Apply(combat,actor,target,item);
+                    break;
                 case RunItemEffectType.Blind:
                     CombatBlindness.Apply(combat, actor, target, item.DisplayName);
                     break;

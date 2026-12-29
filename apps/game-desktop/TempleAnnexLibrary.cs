@@ -1,0 +1,222 @@
+using Godot;
+
+public partial class TempleAnnex
+{
+    bool IsLibrary=>RoomId=="bibliotheque";
+    bool LibraryDialogueOpen=>libraryMode!=LibraryMode.None;
+    enum LibraryMode { None, Prompt, Reading, Sketch, Find }
+    LibraryMode libraryMode;
+    NativeConversationOverlay? libraryDialog;
+    Label? libraryMarker;
+    TempleAtriumScenery.Piece[] libraryBooks=[];
+    Vector2[] libraryStands=[];
+    string[] libraryPages=[];
+    int libraryPage,libraryBook,libraryPending;
+    bool libraryFresh;
+    NativePrologueInventory LibraryBag=>NativeProfile.Inventory;
+    int NextLibraryBook=>Math.Max(1,LibraryBag.LibraryBooksRead+1);
+
+    void BuildLibraryUi()
+    {
+        if(!IsLibrary)return;
+        libraryBooks=Enumerable.Range(1,3).Select(i=>scenery.Pieces.Single(p=>p.Id=="livre-ancien-"+i)).ToArray();
+        libraryStands=libraryBooks.Select(p=>Grid.Recover(p.Foot+new Vector2(0,24),link.Entry)).ToArray();
+        if(libraryStands.Any(p=>Grid.Path(link.Entry,p).Length==0))throw new InvalidDataException("Livre inaccessible.");
+        libraryMarker=new Label{Name="LibraryQuestMarker",Text="! 1",Size=new(62,34),MouseFilter=Control.MouseFilterEnum.Ignore,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        libraryMarker.AddThemeFontSizeOverride("font_size",26);
+        libraryMarker.AddThemeColorOverride("font_color",NativeUi.Gold);
+        libraryMarker.AddThemeColorOverride("font_outline_color",new Color("1b1322"));
+        libraryMarker.AddThemeConstantOverride("outline_size",5);hud.AddChild(libraryMarker);
+        libraryDialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(libraryDialog);libraryDialog.Hide();
+        libraryDialog.GuiInput+=e=>
+        {
+            if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}&&libraryMode==LibraryMode.Reading)
+            {AdvanceLibrary();libraryDialog.AcceptEvent();}
+        };
+    }
+    bool AvailableLibraryBook(int number)=>IsLibrary&&number>=1&&number<=3&&(number<=LibraryBag.LibraryBooksRead||number==NextLibraryBook);
+    bool LibraryArtReady(int number)=>AvailableLibraryBook(number)&&arts.ContextOwner=="thomas"&&arts.Contains(foot,libraryBooks[number-1].Foot);
+    IEnumerable<Vector2> LibraryArtTargets()=>IsLibrary&&NextLibraryBook<=3&&arts.ContextOwner=="thomas"?[libraryBooks[NextLibraryBook-1].Foot]:[];
+    void LayoutLibrary()
+    {
+        if(libraryMarker==null)return;
+        var next=NextLibraryBook;
+        libraryMarker.Visible=next<=3&&CanExplore&&!arts.IsOpen;
+        if(!libraryMarker.Visible)return;
+        libraryMarker.Text=(LibraryBag.LibraryBooksRead<0?"! ":"")+next;
+        var point=world.Transform*libraryBooks[next-1].Foot;
+        libraryMarker.Position=point-new Vector2(31,72);
+    }
+    bool LibraryInput(InputEvent e)
+    {
+        if(!IsLibrary)return false;
+        if(LibraryDialogueOpen)
+        {
+            if(e is InputEventKey{Pressed:true,Echo:false} k)
+            {
+                if(k.IsActionPressed(GameControls.Cancel)){if(libraryMode!=LibraryMode.Sketch)CloseLibraryDialogue();return true;}
+                if(GameControls.Advance(k)&&libraryMode==LibraryMode.Reading){AdvanceLibrary();return true;}
+            }
+            return true;
+        }
+        if(!CanExplore)return false;
+        if(e is InputEventKey{Pressed:true,Echo:false} key&&GameControls.Interact(key))
+        {
+            int target=Enumerable.Range(1,3).Where(AvailableLibraryBook)
+                .Where(n=>foot.DistanceTo(libraryStands[n-1])<72||LibraryArtReady(n))
+                .OrderBy(n=>n==NextLibraryBook?0:1).ThenBy(n=>foot.DistanceTo(libraryStands[n-1])).FirstOrDefault();
+            if(target>0){OpenLibraryBook(target);return true;}
+        }
+        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
+        {
+            var at=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;
+            int target=Enumerable.Range(1,3).Where(AvailableLibraryBook)
+                .FirstOrDefault(n=>new Rect2(libraryBooks[n-1].Sprite.Position,libraryBooks[n-1].Size).Grow(28).HasPoint(at));
+            if(target>0)
+            {
+                if(foot.DistanceTo(libraryStands[target-1])<72||LibraryArtReady(target))OpenLibraryBook(target);
+                else{Go(libraryStands[target-1]);libraryPending=target;}
+                return true;
+            }
+            libraryPending=0;
+        }
+        return false;
+    }
+    void TickLibrary()
+    {
+        if(libraryPending>0&&path.Count==0&&foot.DistanceTo(libraryStands[libraryPending-1])<72)
+        {
+            int n=libraryPending;libraryPending=0;OpenLibraryBook(n);
+        }
+    }
+    void OpenLibraryBook(int number)
+    {
+        if(!CanExplore||!AvailableLibraryBook(number))return;
+        path.Clear();libraryPending=0;libraryBook=number;
+        bool direct=LibraryArtReady(number);
+        arts.CancelContext();if(veil.Active)veil.Toggle();
+        if(number==1&&LibraryBag.ObserveLibraryBook())Save();
+        if(number<=LibraryBag.LibraryBooksRead){libraryFresh=false;ReadLibraryPages();return;}
+        if(direct&&TryTranslateLibrary())return;
+        libraryMode=LibraryMode.Prompt;libraryDialog!.Show();ClearLibraryChoices();
+        if(!LibraryBag.ArtsIntroduced)
+        {
+            libraryDialog.AddChoice("Repartir",CloseLibraryDialogue);
+            libraryDialog.Present("Livre "+number,"Ce livre est rédigé dans une langue inconnue. Il faudra trouver un moyen de le déchiffrer.","",null,true);
+            return;
+        }
+        libraryDialog.AddChoice("Repartir",CloseLibraryDialogue);
+        var analyse=libraryDialog.AddChoice("Analyse · 10 PM",()=>TryTranslateLibrary());
+        analyse.Disabled=LibraryBag.ManaFor("thomas")<10||LibraryBag.VitalityFor("thomas")<=0;
+        libraryDialog.Present("Livre "+number,"Une écriture ancienne recouvre les pages. Souhaitez-vous utiliser l’Analyse de Satyr ?","",null,true);
+    }
+    bool TryTranslateLibrary()
+    {
+        if(!LibraryBag.ReadLibraryBook(libraryBook))return false;
+        libraryFresh=true;LibraryBag.AnchorDiscovery(NativePrologueInventory.LibraryQuest,libraryBooks[libraryBook-1].Foot);ExplorationSoundscape.Cue(this,"rune",libraryBooks[libraryBook-1].Foot,-15);
+        Save();ReadLibraryPages();return true;
+    }
+    void ReadLibraryPages()
+    {
+        libraryMode=LibraryMode.Reading;libraryPage=0;
+        libraryPages=NativeUi.Paginate(TempleLibraryTexts.Books[libraryBook-1]).ToArray();
+        if(libraryBook==2)libraryPages=[..libraryPages,TempleLibraryTexts.Sketch];
+        libraryDialog!.Show();RefreshLibraryPage();
+    }
+    void RefreshLibraryPage()
+    {
+        ClearLibraryChoices();libraryDialog!.AddChoice(libraryPage==libraryPages.Length-1?
+            libraryBook==2?"Examiner l’esquisse":libraryBook==3&&libraryFresh?"Continuer":"Fermer":"Continuer",AdvanceLibrary);
+        libraryDialog.Present("Livre "+libraryBook,libraryPages[libraryPage],"",null,true);
+    }
+    void AdvanceLibrary()
+    {
+        if(libraryMode!=LibraryMode.Reading)return;
+        if(++libraryPage<libraryPages.Length){RefreshLibraryPage();return;}
+        if(libraryBook==2)
+        {
+            libraryMode=LibraryMode.Sketch;libraryDialog!.Hide();
+            EstrimViewer.Open(this,CloseLibraryDialogue);return;
+        }
+        if(libraryBook==3&&libraryFresh)
+        {
+            libraryMode=LibraryMode.Find;ClearLibraryChoices();
+            libraryDialog!.AddChoice("Fermer",CloseLibraryDialogue);
+            libraryDialog.Present("Découverte",TempleLibraryTexts.Find+"\nFeuilles de ciguë obtenues.","",null,true);
+            return;
+        }
+        CloseLibraryDialogue();
+    }
+    void ClearLibraryChoices()
+    {
+        if(libraryDialog==null)return;
+        foreach(var child in libraryDialog.Choices.GetChildren()){libraryDialog.Choices.RemoveChild(child);child.QueueFree();}
+        libraryDialog.Choices.Hide();
+    }
+    void CloseLibraryDialogue()
+    {
+        libraryMode=LibraryMode.None;libraryPending=0;ClearLibraryChoices();libraryDialog?.Hide();
+        GetViewport().GuiGetFocusOwner()?.ReleaseFocus();Layout(0,0);
+    }
+    // Native proof: exercise the same interaction, mana debit, confirmation,
+    // pages and map viewer as the player's E/click actions.
+    async void VerifyLibraryFlow()
+    {
+        try
+        {
+            void Check(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
+            var old=NativeProfile.Inventory;
+            NativeProfile.Inventory=new NativePrologueInventory();
+            var bag=LibraryBag;
+            var args=OS.GetCmdlineUserArgs();int capture=Array.IndexOf(args,"--library-capture");
+            string? directory=capture<0?null:args.ElementAtOrDefault(capture+1);
+            async Task Capture(string name)
+            {
+                if(directory==null)return;
+                System.IO.Directory.CreateDirectory(directory);
+                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(directory,name+".png"));
+            }
+            void Press(string title)
+            {
+                var button=libraryDialog!.Choices.GetChildren().OfType<Button>().Single(b=>b.Text==title);
+                Check(!button.Disabled,"Bouton indisponible : "+title);button.EmitSignal(Button.SignalName.Pressed);
+            }
+            void ApproachBook(int n)
+            {
+                foot=libraryStands[n-1];Layout(0,0);
+                if(!LibraryInput(new InputEventKey{Pressed=true,Keycode=Key.E}))throw new InvalidOperationException("Interaction livre indisponible.");
+            }
+            ApproachBook(1);Check(libraryMode==LibraryMode.Prompt&&bag.LibraryBooksRead==0&&!bag.ArtsIntroduced,"Quête visible avant les Arts, lecture verrouillée.");
+            Press("Repartir");bag.IntroduceArtsFromStory();
+            int mana=bag.ManaFor("thomas");
+            // Real quick selector and key press.
+            foot=libraryStands[0];Layout(0,0);arts.VerifyKeyboardPalette("thomas");Layout(0,0);
+            Check(LibraryArtReady(1),"Analyse dans la zone du livre.");
+            ApproachBook(1);Check(libraryMode==LibraryMode.Reading&&bag.LibraryBooksRead==1,"Lecture par palette rapide.");
+            await Capture("livre-1");
+            while(libraryMode==LibraryMode.Reading)AdvanceLibrary();
+            ApproachBook(2);Check(libraryMode==LibraryMode.Prompt,"Deuxième livre seul disponible.");Press("Analyse · 10 PM");
+            while(libraryMode==LibraryMode.Reading)AdvanceLibrary();
+            Check(libraryMode==LibraryMode.Sketch&&GetNodeOrNull<EstrimViewer>("EstrimViewer")!=null,"Esquisse ouverte à la fin du second livre.");
+            await Capture("estrim-en-jeu");
+            GetNode<EstrimViewer>("EstrimViewer")._Input(new InputEventKey{Pressed=true,Keycode=Key.Escape});
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            Check(!LibraryDialogueOpen,"Retour libre après esquisse.");
+            ApproachBook(3);Press("Analyse · 10 PM");while(libraryMode==LibraryMode.Reading)AdvanceLibrary();
+            Check(libraryMode==LibraryMode.Find&&bag.LibraryBooksRead==3&&bag.ManaFor("thomas")==mana-30,"Récompense après troisième livre.");
+            await Capture("cigue-obtenue");Press("Fermer");
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            Check(notebook.ExplorationXpVisible&&CanExplore,"Le gain est ancré au joueur et ne bloque pas l’exploration.");
+            if(directory!=null){await ToSignal(GetTree().CreateTimer(.75),SceneTreeTimer.SignalName.Timeout);await Capture("xp-en-exploration");}
+            notebook.VerifyLibraryJournal();
+            NativeProfile.Inventory=old;
+            GD.Print("TEMPLE_LIBRARY_NATIVE_OK : trois livres ordonnés, Analyse, esquisse et journal, récompense, animation XP et retour libre.");
+            GetTree().Quit();
+        }
+        catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
+    }
+}

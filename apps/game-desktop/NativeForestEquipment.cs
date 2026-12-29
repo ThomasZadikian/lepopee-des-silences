@@ -56,7 +56,7 @@ internal sealed partial class NativePrologueInventory
     // prices or free merchant purchase path is exposed to the player.
     internal ForestGear GrantForestReward(string definition)
     {
-        if(!ExplorerEquipmentIntroduced||NoOoluthEquipment.Find(definition) is not {Starter:false})
+        if(!ExplorerEquipmentIntroduced||definition==NoOoluthEquipment.SeasonedCape||NoOoluthEquipment.Find(definition) is not {Starter:false})
             throw new InvalidOperationException("Récompense d’équipement non autorisée.");
         var gear=new ForestGear(Guid.NewGuid(),definition);forestGear.Add(gear);return gear;
     }

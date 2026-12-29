@@ -141,7 +141,7 @@ public partial class AnnexBestiaryProof : Node
                 // real route. Each room uses its natural primary species.
                 string species=key switch{"annexe-bibliotheque"=>Species[0],"annexe-quartiers"=>Species[1],_=>Species[2]};
                 ledger.Restore([new(key,45,45*AnnexEncounterLedger.UnitsPerStep-1,0,[Spec(species)])]);
-                var save=NativePrologueTravel.Destination(key,TempleAnnexLinks.Entrance,4,2);
+                var save=NativePrologueTravel.Destination(key,TempleAnnexLinks.Find(key)!.Entry,4,2);
                 NativePrologueTravel.Pass(tree,save);
                 await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);
                 var room=(TempleAnnex)tree.CurrentScene!;

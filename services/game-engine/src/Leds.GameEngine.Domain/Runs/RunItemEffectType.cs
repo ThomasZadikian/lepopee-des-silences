@@ -34,5 +34,6 @@ public enum RunItemEffectType
     AttackPowerBuff = 21,
     MagicDamageReductionBuff = 22,
     Blind = 23,
-    HealAndManaRestoreFlat = 24
+    HealAndManaRestoreFlat = 24,
+    Poison = 25
 }

@@ -20,6 +20,10 @@ internal static class NativeDiscoveries
                 "OBJET TROUVÉ","Un crayon de bois usé, près du matériel de fouilles.","CRAYON RETROUVÉ","CRAYON RENDU",
                 inventory.AlexPencilReturned?"Basile a reconnu le crayon de son ami Alex. Il nous a offert deux herbes médicinales et une pierre gravée rouge.":null,
                 "res://assets/temple/atrium/crayon-alex.webp"));
+        for(int i=0;i<inventory.LibraryBooksRead;i++)
+            entries.Add(new("temple.library."+ (i+1),$"Le monde d’autrefois — Livre {i+1}","Bibliothèque du temple",
+                "TÉMOIGNAGE TRADUIT",TempleLibraryTexts.Books[i],"DÉCHIFFRÉ","",null,
+                i==1?"res://assets/temple/annexes/bibliotheque/estrim.webp":null));
         if(inventory.LensNoteObserved||inventory.LensRockObserved)
             entries.Add(new("temple.lentilles-passage","Le passage scellé","Chambre des lentilles",
                 inventory.LensNoteTranslated?"TRADUCTION DU PARCHEMIN":"INDICE",

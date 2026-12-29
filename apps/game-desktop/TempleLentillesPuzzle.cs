@@ -65,6 +65,7 @@ public partial class TempleLentilles
         if(!QuickTargetReady("note"))return;
         NativeProfile.Inventory.ObserveLensNote();
         if(!NativeProfile.Inventory.ReadLensNote())return;
+        NativeProfile.Inventory.AnchorDiscovery("lens.note",NoteTarget);
         quickArts.CancelContext();puzzleRepeat=false;puzzlePhase=PuzzlePhase.ReadCast;ExplorationSoundscape.Cue(this,"rune",noteStand,-15);BeginPuzzleStage(noteStand);
     }
     void UseQuickRock()
@@ -72,6 +73,7 @@ public partial class TempleLentilles
         if(!QuickTargetReady("rock"))return;
         NativeProfile.Inventory.ObserveLensRock();
         if(!NativeProfile.Inventory.MoveLensRock())return;
+        NativeProfile.Inventory.AnchorDiscovery("lens.rock",rockStart);
         quickArts.CancelContext();puzzlePhase=PuzzlePhase.MovingRock;ExplorationSoundscape.Cue(this,"rune",rockStart,-16);BeginPuzzleStage(rockStand);
     }
 
@@ -244,6 +246,7 @@ public partial class TempleLentilles
         if(!FindVisible(find))return;
         var item=NativeProfile.Inventory.Collect(target);
         if(item==null)return;
+        NativeProfile.Inventory.AnchorDiscovery(target,find.Foot);
         ExplorationSoundscape.Cue(this,"pickup");
         find.Sprite.Hide();find.Bubble.Hide();Notice("Objet obtenu : "+item.DisplayName+" ×1");SaveLens();
     }
@@ -316,6 +319,7 @@ public partial class TempleLentilles
     void BeginRead()
     {
         if(puzzlePhase!=PuzzlePhase.NotePrompt||foot.DistanceTo(noteStand)>=PuzzleReach||!ExplorationVeil.Contains(foot,NoteTarget)||!NativeProfile.Inventory.ReadLensNote())return;
+        NativeProfile.Inventory.AnchorDiscovery("lens.note",NoteTarget);
         puzzleRepeat=false;puzzlePhase=PuzzlePhase.ReadCast;ExplorationSoundscape.Cue(this,"rune",noteStand,-15);BeginPuzzleStage(noteStand);
     }
     void ShowParchment()
@@ -368,6 +372,7 @@ public partial class TempleLentilles
     void BeginMoveRock()
     {
         if(puzzlePhase!=PuzzlePhase.RockPrompt||foot.DistanceTo(rockStand)>=PuzzleReach||!ExplorationVeil.Contains(foot,rockStart)||!NativeProfile.Inventory.MoveLensRock())return;
+        NativeProfile.Inventory.AnchorDiscovery("lens.rock",rockStart);
         puzzlePhase=PuzzlePhase.MovingRock;ExplorationSoundscape.Cue(this,"rune",rockStart,-16);BeginPuzzleStage(rockStand);
         // Keep the old collision mask while movement is scripted and locked;
         // only commit the new obstacle footprint once the animation settles.

@@ -8,10 +8,16 @@ internal static class TempleAnnexLinks
         internal string Key=>"annexe-"+Id;
         internal string ScenePath=>"res://TempleAnnex-"+Id+".tscn";
         internal string MapPath=>"temple/annexes/"+Id+".json";
+        internal Vector2 RoomSize=>Id=="bibliotheque"?new(1984,1120):new(2400,1350);
+        internal Vector2 Entry=>Id=="bibliotheque"?new(992,992):Entrance;
+        internal Vector2 Exit=>Id=="bibliotheque"?new(992,1088):Door;
+        internal bool LegacyLayout(int layout)=>Id=="bibliotheque"&&layout==8;
+        internal Vector2 RestoreFoot(NativePrologueSave.Snapshot saved)=>new Vector2(saved.X,saved.Y)*
+            (LegacyLayout(saved.TempleLayout)?RoomSize/new Vector2(2400,1350):Vector2.One);
     }
     internal static readonly Link[] All=[
         new("bibliotheque","Bibliothèque du temple","gallery",new(400,496),new(400,672),
-            [new(332,440),new(332,305),new(344,265),new(367,237),new(400,216),new(435,237),new(457,266),new(470,305),new(470,440)],8),
+            [new(332,440),new(332,305),new(344,265),new(367,237),new(400,216),new(435,237),new(457,266),new(470,305),new(470,440)],14),
         new("quartiers","Quartiers des prêtresses","gallery",new(624,496),new(640,640),
             [new(565,440),new(565,303),new(577,265),new(603,238),new(625,218),new(653,239),new(682,269),new(691,305),new(691,440)],9),
         new("culte","Sanctuaire ancien","temple",new(2040,576),new(2040,696),
@@ -32,8 +38,8 @@ internal static class TempleAnnexLinks
     internal static Link? Reached(string parent,Vector2 previous,Vector2 point,CampGrid grid)=>From(parent).FirstOrDefault(l=>ExplorationPassageSequence.Reached(previous,point,l.Threshold,grid,46));
     internal static Vector2 ArrivalDoor(string parent,Vector2 at,Vector2 fallback)=>From(parent).FirstOrDefault(l=>at.DistanceTo(l.Return)<4)?.Threshold??fallback;
     internal static bool ValidSnapshot(NativePrologueSave.Snapshot s,Link l)=>
-        s.TempleLayout==l.Layout&&s.Phase==4&&(s.CampArrival is 0 or 2)&&s.Bag!=null&&!s.Observed&&!s.Open&&!s.Completed&&!s.Follow&&
-        s.X>=0&&s.X<=2400&&s.Y>=0&&s.Y<=1350&&
+        (s.TempleLayout==l.Layout||l.LegacyLayout(s.TempleLayout))&&s.Phase==4&&(s.CampArrival is 0 or 2)&&s.Bag!=null&&!s.Observed&&!s.Open&&!s.Completed&&!s.Follow&&
+        s.X>=0&&s.X<=(l.LegacyLayout(s.TempleLayout)?2400:l.RoomSize.X)&&s.Y>=0&&s.Y<=(l.LegacyLayout(s.TempleLayout)?1350:l.RoomSize.Y)&&
         (l.Parent!="lentilles"||s.Bag.ArtsIntroduced)&&
         (l.Parent!="folie"||(s.Bag.ArtsIntroduced&&s.Bag.LensRockMoved&&s.Bag.FolieEncounter is {Presented:true}));
 

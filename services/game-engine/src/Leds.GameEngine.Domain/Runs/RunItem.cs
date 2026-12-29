@@ -305,7 +305,8 @@ public sealed class RunItem
       or RunItemEffectType.HealPercentAndEvasion
       or RunItemEffectType.AttackPowerBuff
       or RunItemEffectType.MagicDamageReductionBuff
-      or RunItemEffectType.Blind;
+      or RunItemEffectType.Blind
+      or RunItemEffectType.Poison;
 
     public bool CanTargetCompanionOutsideCombat => !IsGroupHeal && EffectType is
         RunItemEffectType.Heal or RunItemEffectType.ManaRestore
@@ -320,7 +321,8 @@ public sealed class RunItem
 
     public string BattleTargetingType => IsButlerTea || IsGroupHeal ? "AllAllies" : EffectType == RunItemEffectType.RevivePercent
         ? "DefeatedAlly"
-        : EffectType == RunItemEffectType.Blind ? "SingleEnemy" : "SingleAlly";
+        : EffectType == RunItemEffectType.Blind ? "SingleEnemy"
+        : EffectType == RunItemEffectType.Poison ? "SingleAny" : "SingleAlly";
 
     public bool IsUsable =>
         IsConsumableType(Type)
@@ -366,5 +368,6 @@ public sealed class RunItem
         or RunItemEffectType.HealPercentAndEvasion
       or RunItemEffectType.AttackPowerBuff
       or RunItemEffectType.MagicDamageReductionBuff
-      or RunItemEffectType.Blind;
+      or RunItemEffectType.Blind
+      or RunItemEffectType.Poison;
 }

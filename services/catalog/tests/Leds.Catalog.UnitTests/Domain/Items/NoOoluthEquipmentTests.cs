@@ -16,6 +16,17 @@ public sealed class NoOoluthEquipmentTests
     }
 
     [Fact]
+    public void SeasonedCape_IsTwoPointsAboveStarterAndNeverSold()
+    {
+        var cape=NoOoluthEquipment.Find(NoOoluthEquipment.SeasonedCape)!;
+        cape.Slot.Should().Be(ForestSlot.Cape);
+        cape.Bonuses.MagicDefense.Should().Be(NoOoluthEquipment.Find("starter-cape")!.Bonuses.MagicDefense+2);
+        cape.Starter.Should().BeFalse();
+        cape.Owner.Should().BeNull();
+        Enum.GetValues<ForestShop>().SelectMany(NoOoluthEquipment.Stock).Should().NotContain(cape);
+    }
+
+    [Fact]
     public void Find_ResolvesEveryAuthoredItemByItsExactKey()
     {
         var all = NoOoluthEquipment.All;

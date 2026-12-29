@@ -1,6 +1,6 @@
 {
-  "width": 2400,
-  "height": 1350,
+  "width": 1984,
+  "height": 1120,
   "floorSplit": 0.42,
   "texture": "res://assets/temple/annexes/bibliotheque/architecture.webp",
   "walkable": [
@@ -54,10 +54,10 @@
         0.275,
         0.521481
       ],
-      "width": 0.05,
+      "width": 0.060484,
       "radius": [
-        0.023333,
-        0.016296
+        0.028225,
+        0.019643
       ]
     },
     {
@@ -68,10 +68,10 @@
         0.691667,
         0.537037
       ],
-      "width": 0.05,
+      "width": 0.060484,
       "radius": [
-        0.023333,
-        0.016296
+        0.028225,
+        0.019643
       ]
     },
     {
@@ -82,10 +82,10 @@
         0.197917,
         0.725926
       ],
-      "width": 0.045833,
+      "width": 0.055443,
       "radius": [
-        0.021667,
-        0.016296
+        0.02621,
+        0.019643
       ],
       "flip": true
     },
@@ -97,10 +97,10 @@
         0.791667,
         0.440741
       ],
-      "width": 0.049167,
+      "width": 0.059476,
       "radius": [
-        0.022917,
-        0.013333
+        0.027722,
+        0.016071
       ]
     },
     {
@@ -111,40 +111,11 @@
         0.21875,
         0.420741
       ],
-      "width": 0.035,
+      "width": 0.042339,
       "radius": [
-        0.015833,
-        0.008889
+        0.019153,
+        0.010714
       ]
-    },
-    {
-      "id": "colonnes-6",
-      "group": "colonnes",
-      "texture": "res://assets/temple/atrium/column.webp",
-      "at": [
-        0.383333,
-        0.451852
-      ],
-      "width": 0.020417,
-      "radius": [
-        0.009167,
-        0.012593
-      ]
-    },
-    {
-      "id": "colonnes-7",
-      "group": "colonnes",
-      "texture": "res://assets/temple/atrium/column.webp",
-      "at": [
-        0.608333,
-        0.451852
-      ],
-      "width": 0.020417,
-      "radius": [
-        0.009167,
-        0.012593
-      ],
-      "flip": true
     },
     {
       "id": "caisses-8",
@@ -154,10 +125,10 @@
         0.8125,
         0.666667
       ],
-      "width": 0.025,
+      "width": 0.030242,
       "radius": [
-        0.011667,
-        0.013333
+        0.014113,
+        0.016071
       ]
     },
     {
@@ -168,10 +139,10 @@
         0.154167,
         0.525926
       ],
-      "width": 0.025833,
+      "width": 0.03125,
       "radius": [
-        0.012083,
-        0.013333
+        0.014617,
+        0.016071
       ]
     },
     {
@@ -182,10 +153,10 @@
         0.85,
         0.488889
       ],
-      "width": 0.015833,
+      "width": 0.019153,
       "radius": [
-        0.0075,
-        0.008889
+        0.009073,
+        0.010714
       ]
     },
     {
@@ -196,10 +167,10 @@
         0.145833,
         0.644444
       ],
-      "width": 0.022917,
+      "width": 0.027722,
       "radius": [
-        0.010417,
-        0.01037
+        0.012601,
+        0.0125
       ],
       "flip": true
     },
@@ -211,10 +182,10 @@
         0.245833,
         0.455556
       ],
-      "width": 0.045,
+      "width": 0.054435,
       "radius": [
-        0.020417,
-        0.008148
+        0.024698,
+        0.009821
       ]
     },
     {
@@ -225,10 +196,10 @@
         0.875,
         0.822222
       ],
-      "width": 0.038333,
+      "width": 0.046371,
       "radius": [
-        0.0175,
-        0.014074
+        0.021169,
+        0.016964
       ]
     },
     {
@@ -239,7 +210,7 @@
         0.0625,
         0.381481
       ],
-      "width": 0.0375
+      "width": 0.045363
     },
     {
       "id": "luminaires-15",
@@ -249,7 +220,7 @@
         0.341667,
         0.4
       ],
-      "width": 0.013333,
+      "width": 0.016129,
       "flip": true
     },
     {
@@ -260,7 +231,7 @@
         0.720833,
         0.414815
       ],
-      "width": 0.012917
+      "width": 0.015625
     },
     {
       "id": "seuil-17",
@@ -270,10 +241,10 @@
         0.4375,
         0.962963
       ],
-      "width": 0.03125,
+      "width": 0.037802,
       "radius": [
-        0.013333,
-        0.00963
+        0.016129,
+        0.011608
       ]
     },
     {
@@ -284,10 +255,10 @@
         0.566667,
         0.962963
       ],
-      "width": 0.03125,
+      "width": 0.037802,
       "radius": [
-        0.013333,
-        0.00963
+        0.016129,
+        0.011608
       ]
     },
     {
@@ -298,7 +269,7 @@
         0.020833,
         1.0
       ],
-      "width": 0.06875,
+      "width": 0.083165,
       "drift": 0.003,
       "flip": true
     },
@@ -310,8 +281,405 @@
         0.979167,
         1.0
       ],
-      "width": 0.045833,
+      "width": 0.055443,
       "drift": 0.003
+    },
+    {
+      "id": "livre-ancien-1",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ferme.webp",
+      "at": [
+        0.4,
+        0.699259
+      ],
+      "width": 0.026713,
+      "ground": true
+    },
+    {
+      "id": "livre-ancien-2",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ouvert.webp",
+      "at": [
+        0.308333,
+        0.396296
+      ],
+      "width": 0.026713,
+      "ground": true
+    },
+    {
+      "id": "livre-ancien-3",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ferme.webp",
+      "at": [
+        0.725,
+        0.651852
+      ],
+      "width": 0.026713,
+      "flip": true,
+      "ground": true
+    },
+    {
+      "id": "livre-decor-0",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ferme.webp",
+      "at": [
+        0.204167,
+        0.422222
+      ],
+      "width": 0.025201,
+      "ground": true,
+      "tint": [
+        0.95,
+        0.88,
+        0.81
+      ]
+    },
+    {
+      "id": "livre-decor-1",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ouvert.webp",
+      "at": [
+        0.22375,
+        0.431852
+      ],
+      "width": 0.019657,
+      "flip": true,
+      "ground": true,
+      "tint": [
+        0.85,
+        0.78,
+        0.72
+      ]
+    },
+    {
+      "id": "livre-decor-2",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ferme.webp",
+      "at": [
+        0.339583,
+        0.488889
+      ],
+      "width": 0.019153,
+      "flip": true,
+      "ground": true,
+      "tint": [
+        0.95,
+        0.88,
+        0.81
+      ]
+    },
+    {
+      "id": "livre-decor-3",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ferme.webp",
+      "at": [
+        0.5875,
+        0.418519
+      ],
+      "width": 0.022681,
+      "ground": true,
+      "tint": [
+        0.85,
+        0.78,
+        0.72
+      ]
+    },
+    {
+      "id": "livre-decor-4",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ouvert.webp",
+      "at": [
+        0.629167,
+        0.42963
+      ],
+      "width": 0.029738,
+      "flip": true,
+      "ground": true,
+      "tint": [
+        0.95,
+        0.88,
+        0.81
+      ]
+    },
+    {
+      "id": "livre-decor-5",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ferme.webp",
+      "at": [
+        0.754167,
+        0.525926
+      ],
+      "width": 0.022177,
+      "ground": true,
+      "tint": [
+        0.85,
+        0.78,
+        0.72
+      ]
+    },
+    {
+      "id": "livre-decor-6",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ferme.webp",
+      "at": [
+        0.158333,
+        0.755556
+      ],
+      "width": 0.024194,
+      "flip": true,
+      "ground": true,
+      "tint": [
+        0.95,
+        0.88,
+        0.81
+      ]
+    },
+    {
+      "id": "livre-decor-7",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ouvert.webp",
+      "at": [
+        0.820833,
+        0.82963
+      ],
+      "width": 0.023689,
+      "flip": true,
+      "ground": true,
+      "tint": [
+        0.85,
+        0.78,
+        0.72
+      ]
+    },
+    {
+      "id": "livre-decor-8",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/livre-ferme.webp",
+      "at": [
+        0.5375,
+        0.607407
+      ],
+      "width": 0.017138,
+      "ground": true,
+      "tint": [
+        0.95,
+        0.88,
+        0.81
+      ]
+    },
+    {
+      "id": "notes-decor-0",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/notes-anciennes.webp",
+      "at": [
+        0.258333,
+        0.434074
+      ],
+      "width": 0.045363,
+      "flip": true,
+      "ground": true,
+      "tint": [
+        0.86,
+        0.79,
+        0.69
+      ]
+    },
+    {
+      "id": "notes-decor-1",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/notes-anciennes.webp",
+      "at": [
+        0.391667,
+        0.451852
+      ],
+      "width": 0.050404,
+      "ground": true,
+      "tint": [
+        0.86,
+        0.79,
+        0.69
+      ]
+    },
+    {
+      "id": "notes-decor-2",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/notes-anciennes.webp",
+      "at": [
+        0.658333,
+        0.528148
+      ],
+      "width": 0.047883,
+      "flip": true,
+      "ground": true,
+      "tint": [
+        0.86,
+        0.79,
+        0.69
+      ]
+    },
+    {
+      "id": "notes-decor-3",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/notes-anciennes.webp",
+      "at": [
+        0.791667,
+        0.699259
+      ],
+      "width": 0.040322,
+      "ground": true,
+      "tint": [
+        0.86,
+        0.79,
+        0.69
+      ]
+    },
+    {
+      "id": "notes-decor-4",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/notes-anciennes.webp",
+      "at": [
+        0.179167,
+        0.759259
+      ],
+      "width": 0.035283,
+      "flip": true,
+      "ground": true,
+      "tint": [
+        0.86,
+        0.79,
+        0.69
+      ]
+    },
+    {
+      "id": "notes-decor-5",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/notes-anciennes.webp",
+      "at": [
+        0.422917,
+        0.725926
+      ],
+      "width": 0.030242,
+      "ground": true,
+      "tint": [
+        0.86,
+        0.79,
+        0.69
+      ]
+    },
+    {
+      "id": "notes-decor-6",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/notes-anciennes.webp",
+      "at": [
+        0.635417,
+        0.755556
+      ],
+      "width": 0.040322,
+      "flip": true,
+      "ground": true,
+      "tint": [
+        0.86,
+        0.79,
+        0.69
+      ]
+    },
+    {
+      "id": "fissures-0",
+      "group": "colonnes",
+      "texture": "res://assets/temple/annexes/bibliotheque/fissures.webp",
+      "at": [
+        0.252917,
+        0.333333
+      ],
+      "width": 0.027218,
+      "flip": true,
+      "ground": true,
+      "tint": [
+        0.7,
+        0.57,
+        0.53
+      ]
+    },
+    {
+      "id": "fissures-1",
+      "group": "colonnes",
+      "texture": "res://assets/temple/annexes/bibliotheque/fissures.webp",
+      "at": [
+        0.454167,
+        0.327407
+      ],
+      "width": 0.030746,
+      "ground": true,
+      "tint": [
+        0.7,
+        0.57,
+        0.53
+      ]
+    },
+    {
+      "id": "fissures-2",
+      "group": "architecture",
+      "texture": "res://assets/temple/annexes/bibliotheque/fissures.webp",
+      "at": [
+        0.63875,
+        0.355556
+      ],
+      "width": 0.037802,
+      "flip": true,
+      "ground": true,
+      "tint": [
+        0.7,
+        0.57,
+        0.53
+      ]
+    },
+    {
+      "id": "fissures-3",
+      "group": "architecture",
+      "texture": "res://assets/temple/annexes/bibliotheque/fissures.webp",
+      "at": [
+        0.958333,
+        0.433333
+      ],
+      "width": 0.021674,
+      "ground": true,
+      "tint": [
+        0.7,
+        0.57,
+        0.53
+      ]
+    },
+    {
+      "id": "lierre-bibliotheque-0",
+      "group": "vegetation",
+      "texture": "res://assets/temple/atrium/ivy.webp",
+      "at": [
+        0.25375,
+        0.32963
+      ],
+      "width": 0.050404,
+      "flip": true
+    },
+    {
+      "id": "lierre-bibliotheque-1",
+      "group": "vegetation",
+      "texture": "res://assets/temple/atrium/ivy.webp",
+      "at": [
+        0.447917,
+        0.296296
+      ],
+      "width": 0.03629
+    },
+    {
+      "id": "lierre-bibliotheque-2",
+      "group": "vegetation",
+      "texture": "res://assets/temple/atrium/ivy.webp",
+      "at": [
+        0.814583,
+        0.351852
+      ],
+      "width": 0.044355,
+      "flip": true
     }
   ],
   "solidWalls": [],

@@ -241,7 +241,7 @@ public partial class TempleLentilles
     void CompleteStory()
     {
         if(storyFinished)return;
-        NativeProfile.Inventory.CompleteLensLesson();storyFinished=true;storyMode=false;dialog.Hide();
+        if(NativeProfile.Inventory.CompleteLensLesson()!=null)NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.TempleSecretsQuest,redFoot);storyFinished=true;storyMode=false;dialog.Hide();
         storyNotice="Les Arts sont désormais accessibles.";noticeUntil=arrivalClock+4f;
         FinishArrivalPreview();SaveLens();
     }

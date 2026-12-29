@@ -84,6 +84,7 @@ public partial class TempleGallery : Node2D
                 var restored=new Vector2(resume.X,resume.Y);
                 foot=restored.DistanceTo(returnPoint)>=22?Grid.Recover(restored,entrance):entrance;
                 NativeProfile.Inventory.MarkTemplePresented();
+                NativeProfile.Inventory.VisitTempleRoom("gallery");NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.TempleExplorationQuest,foot);
             }
             BuildUi();BuildGalleryEffects();TempleAnnexLinks.Mount(world,"gallery",Grid,entrance,reduced);
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.Windowed,()=>foot,
@@ -145,6 +146,7 @@ public partial class TempleGallery : Node2D
         notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),SaveCheckpoint,
             ()=>galleryVeil.Unlocked,()=>{if(galleryVeil.Toggle()&&galleryVeil.Active)ExplorationSoundscape.Cue(this,"veil");SaveCheckpoint();},()=>galleryVeil.Active);
         hud.AddChild(notebook);
+        notebook.BindExplorationXp(()=>foot,p=>world.GetGlobalTransformWithCanvas()*p);
         notebook.BindQuests(()=>QuestRegistry.Prologue("Explorez la galerie et rejoignez l’escalier du sous-sol.",NativeProfile.Inventory,"Galerie"),()=>!dialog.Visible&&!transitioning&&quickGalleryArts?.BlocksMovement!=true);
         artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
@@ -230,7 +232,7 @@ public partial class TempleGallery : Node2D
     void EnterAnnex(TempleAnnexLinks.Link annex)
     {
         transitioning=true;Stop();quickGalleryArts.CancelContext();if(galleryVeil.Active)galleryVeil.Toggle();
-        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(annex.Key,TempleAnnexLinks.Entrance,4,campArrival),GalleryLeg(foot,annex.Threshold));
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(annex.Key,annex.Entry,4,campArrival),GalleryLeg(foot,annex.Threshold));
     }
     void PassToAtrium()
     {

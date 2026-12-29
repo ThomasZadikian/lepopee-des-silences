@@ -120,6 +120,7 @@ public partial class TempleFern : Node2D
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,Party,Save,()=>inventory.ArtsIntroduced,()=>{if(veil.Toggle()&&veil.Active)ExplorationSoundscape.Cue(this,"veil");Save();},()=>veil.Active,()=>inventory);hud.AddChild(notebook);
+        notebook.BindExplorationXp(()=>foot,p=>world.GetGlobalTransformWithCanvas()*p);
         notebook.BindQuests(()=>QuestRegistry.Prologue(FernObjective,inventory,"Faille des fougères"),()=>connected&&CanExplore&&!arts.BlocksMovement);
         menu=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(menu);menu.Hide();
         menu.AddChoice("Sauvegarder",OpenManualSave);
@@ -397,6 +398,7 @@ public partial class TempleFern : Node2D
             if(f.Site==NativePrologueInventory.FernChestSite){findNotice="Le coffre est verrouillé. Il faut une clé.";noticeEnd=clock+4.5f;hud.QueueRedraw();}
             return;
         }
+        inventory.AnchorDiscovery(f.Site,f.Foot);
         ExplorationSoundscape.Cue(this,f.Site==NativePrologueInventory.FernChestSite?"door":"pickup");
         f.Sprite.Hide();f.Bubble.Hide();findNotice="Objet obtenu : "+item.DisplayName+" ×1";noticeEnd=clock+4.5f;Save();
     }
@@ -521,7 +523,7 @@ public partial class TempleFern : Node2D
         if(record)
         {
             bool added=observation==FernObservation.Rune?inventory.ObserveFernRune():inventory.ObserveFernPlant();
-            if(added)Save();
+            if(added){if(observation==FernObservation.Rune)inventory.AnchorDiscovery("fern.rune",ObservationSpots[(int)observation].Anchor);Save();}
         }
         Layout(0,0);
     }

@@ -45,12 +45,14 @@ public partial class TempleAnnexProof : Node
                     case TempleFolie host:host.VerifyAnnexEnter(l);break;
                     default:throw new Exception("Salle parente introuvable.");
                 }
-                var before=NativeProfile.Inventory.Export();
+                var expected=NativePrologueInventory.Restore(NativeProfile.Inventory.Export());
+                expected.VisitTempleRoom(l.Key);
+                var before=expected.Export();
                 await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);
                 if(tree.CurrentScene is not TempleAnnex room||room.RoomId!=l.Id||room.SceneFilePath!=l.ScenePath)
                     throw new Exception("Mauvaise annexe : "+l.Id);
                 if(!NativePrologueInventory.Equivalent(before,NativeProfile.Inventory.Export()))
-                    throw new Exception("La visite d'annexe a changé le sac.");
+                    throw new Exception("La visite d’annexe doit seulement mettre à jour le compteur des salles.");
                 var saved=room.VerifyRoom();
                 NativePrologueTravel.Pass(tree,NativePrologueTravel.PrepareResume(saved)??throw new Exception("Reprise indisponible."));
                 await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);

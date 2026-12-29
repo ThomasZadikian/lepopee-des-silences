@@ -69,6 +69,7 @@ public partial class TempleScene
         if(!FindAvailable(find)||_player.DistanceTo(find.Foot)>18)return;
         var item=NativeProfile.Inventory.Collect(find.Site);
         if(item==null)return;
+        NativeProfile.Inventory.AnchorDiscovery(find.Site,find.Foot);
         ExplorationSoundscape.Cue(this,"pickup");
         find.Sprite.Hide();find.Bubble.Hide();
         _status.Notice="Objet obtenu : "+item.DisplayName+" ×1";
