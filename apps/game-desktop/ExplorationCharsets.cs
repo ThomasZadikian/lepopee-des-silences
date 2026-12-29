@@ -12,6 +12,30 @@ internal static class ExplorationCharsets
     internal const int MinAuthoredWalkingPoses=8, MaxRowHeightSpread=3;
     internal const float DistancePerPose=3.75f; // 60 represented units per cycle, 16 sample slots.
     internal static int Frame(float stride,bool moving)=>moving?(int)(Math.Max(0,stride)/DistancePerPose)%WalkingSlots+1:0;
+    // A resident turns in complete authored directions, without changing the
+    // pathfinder's facing, travel distance, collisions or conversation state.
+    internal sealed class Attention
+    {
+        bool watching;
+        float angle;
+        bool initialized;
+        internal Vector2 Face(Vector2 home,Vector2 toward,float radius,float dt,bool available)
+        {
+            if(!available||toward.LengthSquared()<1)
+            {
+                watching=initialized=false;
+                return home;
+            }
+            float reach=radius+(watching?18:0);
+            watching=toward.LengthSquared()<=reach*reach;
+            if(!initialized){angle=home.Angle();initialized=true;}
+            var goal=watching?toward:home;
+            angle=Mathf.RotateToward(angle,goal.Angle(),Math.Max(0,dt)*Mathf.Pi*2.5f);
+            // Preserve a precise cardinal facing instead of mirroring on floating-point noise.
+            return Mathf.Abs(Mathf.AngleDifference(angle,goal.Angle()))<.001f?goal.Normalized():Vector2.FromAngle(angle);
+        }
+    }
+
     internal static void Configure(Sprite2D sprite)
     {
         sprite.TextureFilter=CanvasItem.TextureFilterEnum.Nearest;
@@ -107,6 +131,15 @@ internal static class ExplorationCharsets
     internal static void Verify()
     {
         foreach(string id in HeroKeys)VerifyWalkingSheet(id,WalkPath(id));
+        var look=new Attention();
+        var first=look.Face(Vector2.Down,Vector2.Right*70,80,.1f,true);
+        var near=look.Face(Vector2.Down,Vector2.Right*70,80,.15f,true);
+        var linger=look.Face(Vector2.Down,Vector2.Right*87,80,.3f,true);
+        var away=look.Face(Vector2.Down,Vector2.Right*110,80,.3f,true);
+        if(first.X<=.6f||first.Y<=.6f||near!=Vector2.Right||linger!=Vector2.Right||away!=Vector2.Down||
+           look.Face(Vector2.Down,Vector2.Up*15,80,.5f,false)!=Vector2.Down)
+            throw new Exception("Le regard du PNJ doit tourner, rester stable au seuil et respecter le scénario.");
+        GD.Print("RESIDENT_ATTENTION_OK");
         if(Frame(0,false)!=0||Frame(0,true)!=1||Frame(DistancePerPose*15,true)!=16||Frame(DistancePerPose*16,true)!=1)
             throw new Exception("Boucle d'exploration invalide.");
         if(PorteurLantern(2,1,1,false)!=PorteurLantern(2,2,1,false)||PorteurLantern(2,1,1,true).X!=-PorteurLantern(2,1,1,false).X)

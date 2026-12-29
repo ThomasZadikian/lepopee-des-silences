@@ -1,5 +1,7 @@
 # Combat illustré · Figures du Palais
 
+> **Création de sprites Godot.** Utiliser le [squelette commun et les gabarits Pixel expressif A](sprites-pixel-expressif.md#squelette-commun-de-création) pour les héros, les PNJ et les créatures. Les portraits et les illustrations gardent leurs propres formats.
+
 > Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
 
 Le lot ASTRA **Palais-01-Edene** reste la référence des figurines peintes hors du Hall et du Palier, ainsi que du rendu SVG. Les bustes, médaillons et pleins pieds restent réservés aux dialogues, menus, HUD et intertours.

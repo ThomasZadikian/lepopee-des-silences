@@ -467,6 +467,7 @@ public partial class Camp : Node2D
 
     }
 
+    readonly ExplorationCharsets.Attention silasLook=new(),anselmeLook=new();
     float airDelta;
     void Layout(){
         world.Scale=Vector2.One*zoom;
@@ -509,18 +510,21 @@ public partial class Camp : Node2D
             {
                 bool returning=wave>=8;
                 var direction=new Vector2(150,-94)*(returning?-1:1);
-                (actorRow,actorFlip)=Facing(direction);
                 bool walking=!silasYielding&&SilasWalkingAt(silasClock);
+                (actorRow,actorFlip)=Facing(silasLook.Face(direction,pos-at,NpcInteractionRadius,airDelta,
+                    !walking&&!staged&&!reducedTutorialMotion&&!arrivalInputLocked));
                 float distance=new Vector2(150,-94).Length()*(returning?2-t:t);
                 actorFrame=CampMobileCharsets.Frame(distance,walking);
             }
             if(a.Id=="anselme")
             {
-                (actorRow,actorFlip)=Facing(anselmeFacing);
+                (actorRow,actorFlip)=Facing(anselmeLook.Face(anselmeFacing,pos-at,NpcInteractionRadius,airDelta,
+                    !anselmeWalking&&!staged&&!reducedTutorialMotion&&!arrivalInputLocked));
                 actorFrame=CampMobileCharsets.Frame(anselmeStride,anselmeWalking);
             }
             if(staged){at=stagedFoot;actorFrame=0;}
-            if(!a.Hero&&!CampMobileCharsets.IsMobile(a.Id))actorFrame=CampMobileCharsets.StaticFrame(a.Id,staged);
+            if(!a.Hero&&!CampMobileCharsets.IsMobile(a.Id))
+                actorFrame=CampMobileCharsets.StaticFrame(a.Id,staged,dialog!=""&&dialog==a.Site);
             Place(a,at,staged?stagedRow:actorRow,staged?stagedFlip:actorFlip,actorFrame);
 
             feet[body++]=new(a.Id=="iria"?new Vector2(at.X,599):at,joined&&!staged?0:a.Size*.28f/RoomScale,0);

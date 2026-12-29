@@ -8,7 +8,18 @@
 - [Gabarit combat et chronologie du contact](pixel-expressif/combat.svg), [planches de recherche validées](pixel-expressif/modeles-combat-valides.jpg).
 - [Loup, appuis et poses de la clairière](pixel-expressif/loup-ouverture.jpg).
 - [Les cinq habitants du Camp](pixel-expressif/camp-residents.jpg) et [les dix-neuf habitants de No’Ooluth](pixel-expressif/noooluth-residents.jpg), portraits d’origine et nouvelles poses exportées.
-- Gabarits SVG réutilisables à la taille de l’atlas : [exploration](pixel-expressif/gabarit-exploration.svg), [combat classique](pixel-expressif/gabarit-combat.svg). Dessiner dans le groupe `sprites` ; masquer `guides` et `labels` avant export RGBA.
+### Squelette commun de création
+
+| Usage | Fichier de travail | Repères |
+|---|---|---|
+| Héros et habitants mobiles | [Exploration](pixel-expressif/gabarit-exploration.svg) | 5 directions, repos et 8 appuis doublés |
+| Personnage de profil | [Combat](pixel-expressif/gabarit-combat.svg) | 16 cellules, enracinement, extension, impact et retour |
+| Héros en état spécial | [Expressions](pixel-expressif/gabarit-expressif.svg) | 8 cellules, ordre de `ExpressiveBattlePoses` |
+| Créature à quatre pattes | [Quadrupède](pixel-expressif/gabarit-quadrupede.svg) | 16 cellules, colonne, appuis avant et arrière, museau |
+
+Dupliquer le fichier adapté. Le groupe `guides` contient la grille et le sous-groupe `squelette`. L'or indique le pivot et les repères utiles, le bleu le premier plan, le violet le côté éloigné. Adapter ces repères au personnage, dessiner dans `sprites` puis masquer `guides` et `labels` avant export RGBA. Chaque dessin doit contenir l'accessoire, les extrémités et les vêtements. Laisser de l'air autour du contour. Un point lumineux ou une particule détachée de la silhouette doit être rendu séparément pour conserver une mesure fiable de la portée.
+
+Le quadrupède est un guide de profil pour une nouvelle créature. Le loup garde ses deux planches spécifiques de douze cellules. Une entité flottante conserve son axe, sa hauteur de vol et ses états propres. Un PNJ fixe reprend uniquement les poses utiles à son activité. Conserver les sources de création séparées des ressources chargées en jeu.
 
 Ces choix ne changent pas les images des dialogues, les portraits illustrés ou les figures d'ennemis hors du périmètre validé. Pour un nouveau personnage, conserver ses propres traits, âge apparent, tenue, accessoire et silhouette ; les héros ne servent pas de silhouettes recolorées aux habitants. Le vocabulaire visuel A est un pixel expressif nettement dessiné : contours sombres chauds, groupes de pixels lisibles, ombres opaques, touches lumineuses limitées. Les proportions humaines autour de trois têtes sont un repère de dessin, pas un même corps imposé à chaque âge ou morphologie. Mina reste plus petite, Satyr a son manteau et sa mèche, Hizumi sa robe et son ruban, le Porteur sa capuche et sa lanterne. La taille relative des acteurs existants est conservée. Loup : silhouette quadrupède complète, poids lisible aux pattes, fourrure et cicatrice conservées.
 
@@ -41,6 +52,31 @@ Le loup de la cinématique d'ouverture possède un parcours à orientation défi
 | Défense / impact | Préparation discrète, contact lisible, réaction, récupération. La pose ne tranche pas si l'action réussit, si un effet est résisté, ou s'il y a critique. |
 | Faiblesse / victoire | Posture spécifique à la personnalité, état visuel conditionné par les PV ou le verdict réel, sans nouvelle mécanique. |
 | Loup | Dessins dédiés du loup, pose d'affût, deux bonds avant réception au contact, mouvement de retour à orientation opposée, ombre ancrée au sol. Le bond est un décalage d'image visuel distinct de la position de rang. |
+
+### Mouvement partagé en combat
+
+Le code de [SideBattleMotion](../../apps/game-desktop/SideBattleMotion.cs) prépare une trajectoire par événement de mêlée. Il mesure les bords opaques à hauteur comparable, dans le sens de l'attaque et à l'échelle projetée. La réduction des mouvements neutralise cette approche. Les déplacements de rang, effets de sort, scripts et résultats restent sous le contrôle du rejeu.
+
+| Cas | Mise en scène |
+|---|---|
+| Mêlée standard | Appui, approche, cellule 9 au contact, récupération au rang. Une frappe manquée s'arrête 24 unités plus tôt. |
+| Porteur | Élan et rebond. Le verre de la lanterne est repéré sur les atlas de marche, d'action et d'expression. |
+| Mina | Le geste de commande est maintenu pendant la course d'Ourson. |
+| Satyr et Hizumi | Ouverture anticipée du livre et levée du sceptre pour les incantations. Les attaques physiques suivent l'arme effectivement annoncée. |
+| Bestiaire | Appuis lourds pour la Salamandre, dérive pour les esprits, détente tardive du Guette-vase. Les poses d'affût et de vulnérabilité lisent le statut réel. |
+| Capacités spéciales | Chuchotement, Gerbe de flamme, Disparition et Regard infini disposent d'une séquence de poses propre. L'Œil garde son mouvement scénarisé. |
+
+### Regard et travail des PNJ
+
+`ExplorationCharsets.Attention` oriente un habitant disponible vers le joueur à portée. Le retour à l'orientation initiale se fait après 18 unités supplémentaires pour éviter les aller-retours au seuil. Le dessin pivote d'une direction à la suivante sans déplacer le pied. Les échanges entre habitants, la marche, les briefings et les scènes de l'hôtel gardent la priorité. Le mouvement réduit désactive le regard d'ambiance. Au Camp, Iria et Nora reprennent leur pose de travail après leur dialogue. Basile conserve sa mise en scène.
+
+### Référence de la clairière
+
+Le loup est agrandi de 20 % à partir de ses appuis dans la scène d'approche et le duel. L'envergure de l'ombre et la longueur de foulée suivent cette échelle. Les positions tactiques et les fichiers d'origine restent inchangés.
+
+Le Porteur prend appui, s'élance et revient de face. Le loup se ramasse, bondit deux fois, mord, puis repart en deux foulées. La portée est calculée dans les repères des dessins, depuis le museau ou la lanterne jusqu'à la silhouette adverse. La lumière suit le verre selon la pose. Perce-nuit part de la lanterne levée et conserve son origine pendant le retour du bras.
+
+Pour vérifier la clairière, lancer `--clearing-intro-smoke` puis le même scénario avec `--reduced-motion`. En mouvement normal, les deux traces `CLEARING_DUEL_CONTACT_OK` contrôlent le contact sur les pixels opaques avant la résolution des dégâts. En mouvement réduit, les déplacements sont supprimés et la lanterne reste en position de repos pendant le tir. Le scénario `--training-smoke` contrôle aussi les atlas, les points lumineux, les cinq trajectoires et les gestes de l’équipe avec la formation de contrôle du Hall. Vérifier `SIDE_BATTLE_TEAM_MOTION_OK` et, dans la clairière, `RESIDENT_ATTENTION_OK`.
 
 **Invariant essentiel.** L'autorité du replay, les timings de `BattleMotionTiming`, le contact `BattleCharsets.Progress` (0,54) et les règles du moteur restent identiques. Les animations dessinées s'inscrivent entre préparation, contact et récupération sans créer un impact, un effet, un déplacement de rang ou une action supplémentaire. `BattlePaint` et ses atlas servent toujours les effets des compétences. Les poses de garde, d'impact, d'invocation et de victoire ne changent ni les PM ni les dégâts. Lors de l'activation du mouvement réduit, préserver la lecture de l'action et le verdict, réduire le mouvement visuel et conserver le moment du contact. Le loup dispose de 12 poses supplémentaires et d'un atlas de retour ; ne pas refléter son image deux fois. Les portraits et la présentation des dialogues d'avant-combat restent disponibles.
 

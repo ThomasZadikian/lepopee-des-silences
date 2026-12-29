@@ -14,6 +14,7 @@ public partial class NoOoluth
         internal Vector2? Destination;
         internal float Wait,Stride,Speed;
         internal bool Moving;
+        internal readonly ExplorationCharsets.Attention Look=new();
         internal NoOoluthCityGates.Gate? Gate;
     }
     readonly List<TownActor> townActors=[];
@@ -85,7 +86,10 @@ public partial class NoOoluth
         LightTownShops();
         foreach(var a in townActors)
         {
-            ExplorationCharsets.Place(a.Sprite,a.Pose.Foot,Cell,NoOoluthResidentArt.Facing(a.Facing),ExplorationCharsets.Frame(a.Stride,a.Moving),a.Facing.X<0);
+            bool available=!reduced&&!a.Moving&&CanExplore&&Height==a.Pose.Height&&
+                townExchange?.Includes(a)!=true&&townSpeaker!=a;
+            var facing=a.Look.Face(a.Facing,Foot-a.Pose.Foot,TownReach,dt,available);
+            ExplorationCharsets.Place(a.Sprite,a.Pose.Foot,Cell,NoOoluthResidentArt.Facing(facing),ExplorationCharsets.Frame(a.Stride,a.Moving),facing.X<0);
             a.Sprite.ZIndex=NoOoluthScenery.ActorDepth(a.Pose);a.Sprite.Modulate=scenery.Tint(a.Pose.Foot);
         }
         foreach(var a in townCast)

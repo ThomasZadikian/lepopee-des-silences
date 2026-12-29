@@ -1,5 +1,7 @@
 # Figurines HD-2D — référence du Porteur A affiné
 
+> **Création de sprites Godot.** Utiliser le [squelette commun et les gabarits Pixel expressif A](sprites-pixel-expressif.md#squelette-commun-de-création) pour les héros, les PNJ et les créatures. Les portraits et les illustrations gardent leurs propres formats.
+
 La référence est le **pixel art compact sur décors aquarellés en clair-obscur**.
 Les propositions harmonisées de Mina et Hizumi (24 décembre, aplats plus lisibles,
 plis simplifiés, contours de même finesse et palette cohérente avec le Porteur
@@ -34,7 +36,7 @@ tableaux, pas l'inverse.
 
 ## Combat de profil
 
-35 atlas WebP transparents sans perte, 768 × 576, cellules 192 × 144,
+Atlas WebP transparents sans perte, 768 × 576, cellules 192 × 144,
 pivot (96,132). L'index 0 est la pose de référence ; 0–3 animent l'attente,
 4–11 l'action, 12–15 la réaction. Selon la figurine, cinq à seize dessins
 distincts et leurs maintiens occupent les seize cellules. L'apogée de

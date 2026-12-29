@@ -316,6 +316,8 @@ public partial class SideBattle : Control
         feedbackUntil=presentation.FeedbackUntil;
         feedbackFade=BattleMotionTiming.FeedbackFade;
         recoveryTime=presentation.Rest;
+        approach=null;
+        approach=PlanApproach(cue);
         LayoutImpactReadouts(cue);
         PlanCamera();
         if(cue.SkillKey==PorteurInnate.Key||cue.SkillKey==PrologueEnemySkills.FlameBreath)
@@ -453,7 +455,9 @@ public partial class SideBattle : Control
             {
                 var id = seats[i].Id;
                 var (ground,lift)=GroundContact(id);
-                bodies[i] = new(ground, life[id] > 0 ? frames[id].Bounds.Size.X * .54f : 0, lift);
+                float radius=frames[id].Bounds.Size.X*.54f;
+                if(IsClearing&&seats[i].Figure=="wolf")radius*=ExpressiveBattlePoses.WolfScale;
+                bodies[i] = new(ground,life[id]>0?radius:0,lift);
             }
             air.Update(dt, bodies);
         }

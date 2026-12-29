@@ -6,9 +6,34 @@ using Godot;
 internal sealed class BattleFigureHitMask
 {
     readonly Dictionary<ulong,(byte[] Data,int Width,int Height)> cache=[];
-    internal bool Contains(Texture2D source,Rect2? region,Rect2 destination,Vector2 point)
+    internal readonly record struct Mask(byte[] Data,int Width,int Height,Rect2 Cell,Rect2 Bounds)
     {
-        if(!destination.HasPoint(point)||destination.Size.X<=0||destination.Size.Y<=0)return false;
+        internal bool Contains(Vector2 point)
+        {
+            if(!Bounds.HasPoint(point)||Bounds.Size.X<=0||Bounds.Size.Y<=0)return false;
+            var texel=Cell.Position+(point-Bounds.Position)/Bounds.Size*Cell.Size;
+            return Opaque(Data,Width,Height,(int)texel.X,(int)texel.Y);
+        }
+
+        // Scan only the selected cell. A row outside the painted figure has no edge.
+        internal float Edge(float y,int side)
+        {
+            if(y<Bounds.Position.Y||y>=Bounds.End.Y)return float.NaN;
+            float unit=Bounds.Size.X/Cell.Size.X;
+            int row=(int)(Cell.Position.Y+(y-Bounds.Position.Y)/Bounds.Size.Y*Cell.Size.Y);
+            int start=side>0?(int)Cell.Size.X-1:0;
+            for(int x=start;x>=0&&x<Cell.Size.X;x-=side)
+                if(Opaque(Data,Width,Height,(int)Cell.Position.X+x,row))
+                    return Bounds.Position.X+(x+.5f)*unit;
+            return float.NaN;
+        }
+    }
+
+    internal bool Contains(Texture2D source,Rect2? region,Rect2 destination,Vector2 point)
+        =>destination.HasPoint(point)&&Project(source,region,destination).Contains(point);
+
+    internal Mask Project(Texture2D source,Rect2? region,Rect2 destination)
+    {
         var texture=source is CanvasTexture ct?ct.DiffuseTexture:source;
         if(!cache.TryGetValue(texture.GetInstanceId(),out var pixels))
         {
@@ -19,9 +44,7 @@ internal sealed class BattleFigureHitMask
             cache[texture.GetInstanceId()]=pixels;
         }
         var rect=region??new Rect2(Vector2.Zero,texture.GetSize());
-        var uv=(point-destination.Position)/destination.Size;
-        var texel=rect.Position+uv*rect.Size;
-        return Opaque(pixels.Data,pixels.Width,pixels.Height,(int)texel.X,(int)texel.Y);
+        return new(pixels.Data,pixels.Width,pixels.Height,rect,destination);
     }
 
     internal static bool Opaque(byte[] data,int width,int height,int x,int y)
@@ -43,6 +66,9 @@ internal sealed class BattleFigureHitMask
            !mask.Contains(tex,new Rect2(0,2,2,2),destination,new Vector2(125,205))||
            mask.Contains(tex,null,destination,new Vector2(141,225)))
             throw new Exception("Le ciblage doit suivre le placement et la cellule atlas.");
+        var outline=mask.Project(tex,null,destination);
+        if(outline.Edge(225,1)!=115||outline.Edge(225,-1)!=115||!float.IsNaN(outline.Edge(215,1)))
+            throw new Exception("Le contact doit ignorer les marges et la transparence.");
         GD.Print("SIDE_BATTLE_FIGURE_HIT_MASK_OK");
     }
 }

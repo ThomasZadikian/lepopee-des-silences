@@ -1,4 +1,5 @@
 using Godot;
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Application.Combats.Dtos;
 
 // Normalized HD-2D sprite registry. Each 192×144 cell shares (96,132)
@@ -31,6 +32,13 @@ internal static class BattleCharsets
     }
     internal static float Progress(float seconds,float contact,float duration) =>
         seconds<=contact?.54f*seconds/Math.Max(.001f,contact):.54f+.46f*(seconds-contact)/Math.Max(.001f,duration-contact);
+    // Boundaries are normalized to the replay contact at 0.54.
+    private static int Release(float progress,ReadOnlySpan<float> cuts)
+    {
+        int i=0;
+        while(i<cuts.Length&&progress>=cuts[i])i++;
+        return 4+i;
+    }
     internal static int Frame(string figure,float seconds,TacticalCombatEventDto? cue,float progress,float sinceHitMs)
     {
         if(sinceHitMs>=0&&sinceHitMs<350)
@@ -38,6 +46,16 @@ internal static class BattleCharsets
         if(cue==null||cue.SkillKey=="talent.intro.salamandre.aura-brulante"||cue.Kind is "Interrupt" or "Pass" or "Move" or "Tick"||progress>=1)
             return Idle(figure,seconds);
         if(cue.Visual=="guard"||cue.SkillKey is "skill.basic.guard" or "action.basic.guard")return progress<.24f||progress>.8f?4:12;
+        // The actors stay planted. Hold each skill's authored release pose
+        // through contact while the existing VFX and scripted camera play.
+        if(cue.SkillKey==PrologueEnemySkills.FlameBreath)
+            return Release(progress,[.12f,.28f,.42f,.51f,.66f,.78f,.9f]);
+        if(cue.SkillKey==PrologueEnemySkills.Whisper)
+            return Release(progress,[.18f,.32f,.43f,.51f,.63f,.72f,.87f]);
+        if(cue.SkillKey==PrologueEnemySkills.Disappear)
+            return progress<.69f?Release(progress,[.15f,.34f,.50f]):Release(1-progress,[.08f,.19f]);
+        if(figure=="dream-eye"&&cue.SkillKey=="skill.story.eye.regard-infini")
+            return Release(progress,[.18f,.32f,.48f,.65f,.76f,.85f,.93f]);
         if(cue.Visual=="butler-bow")return progress<.24f?4:progress<.72f?5:11;
         if(progress<.28f)return progress<.14f?4:5;
         if(progress<.54f)return progress<.38f?6:progress<.47f?7:8;

@@ -20,7 +20,7 @@ public partial class ClearingIntro : Node2D
     Sprite2D hero=null!, wolf=null!, herb=null!;
     Texture2D heroPortrait=null!, wolfPortrait=null!, herbIcon=null!, cutStalks=null!;
     const int WalkFrames = 8;
-    const float WolfStride = 84f;
+    const float WolfStride = 84f*ExpressiveBattlePoses.WolfScale;
     readonly Texture2D[] wolfSteps = new Texture2D[WalkFrames];
     Texture2D wolfRest = null!, wolfGrowl = null!, wolfCrouch = null!, wolfLunge = null!;
     int walkIndex = -1;
@@ -360,16 +360,16 @@ public partial class ClearingIntro : Node2D
             _ => wolfRest
         };
         wolf.Visible=wolfVisible;
-        wolf.Scale=Vector2.One*.5f;
+        wolf.Scale=Vector2.One*(.5f*ExpressiveBattlePoses.WolfScale);
         var ws=wolf.Texture.GetSize()*wolf.Scale;
         // The walk atlas is padded. Its paw baseline is row 140 (at 2x).
-        float baseline=beat==Beat.WolfEnter?70:ws.Y;
+        float baseline=beat==Beat.WolfEnter?140*wolf.Scale.Y:ws.Y;
         float lean=!reducedMotion&&beat==Beat.Crouch?6*Mathf.Sin(U(.95f)*Mathf.Pi):0;
         wolf.Position=wolfFoot-new Vector2(ws.X*.5f+lean,baseline+wolfLift);
         wolf.ZIndex=(int)wolfFoot.Y+2;
 
         contacts[0]=new(heroFoot,42,heroLift);
-        contacts[1]=new(wolfFoot-new Vector2(6,0),wolfVisible?77:0,wolfLift);
+        contacts[1]=new(wolfFoot-new Vector2(6,0),wolfVisible?77*ExpressiveBattlePoses.WolfScale:0,wolfLift);
         var hand=heroFoot+ExplorationCharsets.PorteurLantern(direction,heroFrame,hero.Scale.X,heroFlip)-new Vector2(0,heroLift);
         var lamp=new MapAtmosphere.Lamp(hand,new Vector2(hand.X,heroFoot.Y),hero.ZIndex+1,new Color(1,.55f,.15f,.27f));
         MapAtmosphere.Pool? flower=beat is Beat.RevealHerb or Beat.Notice or Beat.ApproachHerb
@@ -472,7 +472,7 @@ public partial class ClearingIntro : Node2D
             if(beat==Beat.WolfEnter)
             {
                 steps.Add(walkIndex);
-                if(wolf.Texture!=wolfSteps[walkIndex] || !Mathf.IsEqualApprox(wolf.Position.Y+70,wolfFoot.Y))
+                if(wolf.Texture!=wolfSteps[walkIndex] || !Mathf.IsEqualApprox(wolf.Position.Y+140*wolf.Scale.Y,wolfFoot.Y))
                     throw new Exception("Appui du loup décalé.");
             }
             if(beat==Beat.StandOff && wolf.Texture!=wolfRest)throw new Exception("Pose blessée manquante.");

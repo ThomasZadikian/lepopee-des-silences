@@ -132,16 +132,16 @@ public partial class SideBattle
             return Vector2.Zero;
         }
         if(cue.SkillKey==PrologueEnemySkills.Disappear)return Vector2.Zero;
-        if(WolfPresentation(id) is {} wolfMotion)return wolfMotion.Shift-new Vector2(0,wolfMotion.Lift);
+        if(ActionPresentation(id) is {} motion)return motion.Shift-new Vector2(0,motion.Lift);
+        if(id==cue.ActorId&&Planted(cue))return Vector2.Zero;
         var dir = actor.Foot.X < 836 ? 1 : -1;
         if (id == cue.ActorId && cue.TargetId is Guid target && frames.TryGetValue(target, out var goal))
         {
             float windup=Mathf.Sin(Mathf.Pi*Mathf.Clamp(t/.14f,0,1));
             var k = Mathf.SmoothStep(.14f, .44f, t) * (1 - Mathf.SmoothStep(.55f, .94f, t));
-            if (cue.Visual == TacticalActionVisual.MinaBear) return Vector2.Zero;
-            if (target == id) return new(0, 6 * k);
+            if(target==id||seats.FirstOrDefault(s=>s.Id==target)?.Ally==seats.FirstOrDefault(s=>s.Id==id)?.Ally)
+                return Vector2.Zero;
             var delta = goal.Foot - actor.Foot;
-            if (cue.Visual is "bow" or "magic" or "staff" or "crossbow" or "grimoire") return delta.LimitLength(18) * k;
             return new Vector2(dir*9*windup,3*windup)+(delta - delta.LimitLength((actor.Bounds.Size.X + goal.Bounds.Size.X) * .39f)) * k - new Vector2(0, MathF.Sin(k * MathF.PI) * 16);
         }
         if (t is > .44f and < .7f && cue.Impacts.Any(h => h.CombatantId == id && h.VitalityDelta > 0))
@@ -162,23 +162,25 @@ public partial class SideBattle
             pixelArt[key]=texture=new CanvasTexture{DiffuseTexture=Tex("hall-pixel/"+key+".webp"),TextureFilter=TextureFilterEnum.Nearest};
         return texture;
     }
-    private (Vector2 Shift,float Lift,int Pose,bool Returning)? WolfPresentation(Guid id)
+    private (Vector2 Shift,float Lift,int Pose,bool Returning)? DuelPresentation(Guid id)
     {
-        if(reduced||phase!="action"||elapsed>=motionDuration||cue?.ActorId!=id||
-           !ExpressiveBattlePoses.WolfStrike(cue)||seats.FirstOrDefault(s=>s.Id==id)?.Figure!="wolf"||
-           cue.TargetId is not Guid victim||!frames.TryGetValue(id,out var actor)||!frames.TryGetValue(victim,out var target))
+        if(!IsClearing||reduced||phase!="action"||elapsed>=motionDuration||cue?.ActorId!=id||
+           !ExpressiveBattlePoses.DuelStrike(cue)||cue.TargetId is not Guid victim||
+           !frames.TryGetValue(id,out var actor)||!frames.TryGetValue(victim,out var target))
             return null;
+        var pair=(seats.FirstOrDefault(s=>s.Id==id)?.Figure,seats.FirstOrDefault(s=>s.Id==victim)?.Figure);
+        if(pair is not (("wolf","porteur") or ("porteur","wolf")))return null;
+        bool bite=pair.Item1=="wolf";
         float progress=BattleCharsets.Progress(elapsed,contactAt,motionDuration);
-        var motion=ExpressiveBattlePoses.WolfAt(progress);
-        var delta=target.Foot-actor.Foot;
-        var travel=delta-delta.LimitLength((actor.Bounds.Size.X+target.Bounds.Size.X)*.39f);
+        var motion=bite?ExpressiveBattlePoses.WolfAt(progress):ExpressiveBattlePoses.StrikeAt(progress);
+        var travel=bite?-ExpressiveBattlePoses.Reach(target,actor,true):ExpressiveBattlePoses.Reach(actor,target,false);
         return(travel*motion.GroundFraction,motion.Lift,motion.Pose,motion.Returning);
     }
     // A raised drawing must not pull the atmosphere's ground-contact shadow up into the air.
     private (Vector2 Ground,float Lift) GroundContact(Guid id)
     {
         var offset=Offset(id);
-        float lift=WolfPresentation(id)?.Lift??0;
+        float lift=ActionPresentation(id)?.Lift??0;
         return(frames[id].Foot+offset+new Vector2(0,lift),lift);
     }
     private (Texture2D Art,Rect2 Destination,Rect2? Source) FigurePose(BattleProjection.Seat seat,Rect2 bounds)
@@ -193,7 +195,7 @@ public partial class SideBattle
             if(!reduced&&phase!="opening"&&!DreamFrozen(seat.Id))
             {
                 if(age>=0&&age<350)pose=age<245?ExpressiveBattlePoses.WolfHit:ExpressiveBattlePoses.WolfRecover;
-                else if(WolfPresentation(seat.Id) is {} motion){pose=motion.Pose;returning=motion.Returning;}
+                else if(ActionPresentation(seat.Id) is {} motion){pose=motion.Pose;returning=motion.Returning;}
                 else if(action&&cue?.Kind=="Move")pose=(int)(progress*8)%2==0?ExpressiveBattlePoses.WolfRun1:ExpressiveBattlePoses.WolfRun2;
             }
             return(ExpressiveSheet("wolf",returning),ExpressiveBattlePoses.WolfDestination(foot,bounds.Size.X),BattleCharsets.Cell(pose));
@@ -210,6 +212,8 @@ public partial class SideBattle
                 anchor.Y-=36;
                 return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,anchor,bounds.Size.Y*DreamEyePulse()),BattleCharsets.Cell(frame));
             }
+            if(!still&&action&&cue?.SkillKey=="skill.guette-vase.affut")frame=4;
+            if(ActionPresentation(seat.Id) is {} ambush)frame=ambush.Pose;
             if(!still&&!action&&age>=350)
             {
                 var state=roster.FirstOrDefault(u=>u.Combatant.Id==seat.Id)?.Combatant.StatusEffects;
@@ -239,7 +243,8 @@ public partial class SideBattle
             // Phase freezes the initial cell on entry or reduced-motion, as in the web client.
             int frame=reduced||phase=="opening"||DreamFrozen(seat.Id)?0:BattleCharsets.Frame(seat.Figure,visualClock+index*.43f,action?cue:null,progress,age);
             var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
-            if(ExpressiveBattlePoses.Hero(seat.Figure))
+            if(ActionPresentation(seat.Id) is {} strike)frame=strike.Pose;
+            if(ExpressiveBattlePoses.Hero(seat.Figure)&&!(action&&approach.HasValue))
             {
                 var stats=roster.FirstOrDefault(u=>u.Combatant.Id==seat.Id)?.Combatant;
                 bool critical=stats!=null&&life.GetValueOrDefault(seat.Id)>0&&life[seat.Id]<=stats.MaxVitality*.25f;
@@ -287,7 +292,7 @@ public partial class SideBattle
         return ordered.FirstOrDefault(x=>frames[x.Id].Bounds.HasPoint(point))?.Id??Guid.Empty;
     }
     private Texture2D? contactShadow;
-    private void DrawContactShadow(Vector2 foot,float width)
+    private void DrawContactShadow(Vector2 foot,float width,float lift=0)
     {
         if(contactShadow==null)
         {
@@ -301,7 +306,7 @@ public partial class SideBattle
         }
         // Only a soft contact shadow, never a tactical disc or outline.
         var radius=new Vector2(width*.44f,width*.11f);
-        DrawTextureRect(contactShadow,new Rect2(foot-radius+new Vector2(0,3),radius*2),false,new Color(.045f,.032f,.072f,.56f));
+        DrawTextureRect(contactShadow,new Rect2(foot-radius+new Vector2(0,3),radius*2),false,new Color(.045f,.032f,.072f,.56f-.34f*Mathf.Clamp(lift/32,0,1)));
     }
     private Texture2D TomeSprite(string pose)
     {
@@ -376,7 +381,11 @@ public partial class SideBattle
             {
                 DrawTextureRect(Tex("palier/tome/pupitre.png"), rect, false);
             }
-            if(!IsClearing&&air==null)DrawContactShadow(GroundContact(s.Id).Ground,rect.Size.X);
+            if(!IsClearing&&air==null)
+            {
+                var contact=GroundContact(s.Id);
+                DrawContactShadow(contact.Ground,rect.Size.X,contact.Lift);
+            }
             bool target=selection?.Targets.Contains(s.Id)==true;
             var halo=BattleTargetHalo.Resolve(showHalo,life[s.Id]>0,panel=="target",target,hovered==s.Id,s.Ally,elapsed,reduced);
             // Enemy intention is red on the threatened silhouette only, before
@@ -390,12 +399,38 @@ public partial class SideBattle
             targetHalo.Draw(this,art,source,destination,halo);
             var tint = life[s.Id] <= 0 ? new Color(.44f, .42f, .5f, .5f) : Colors.White;
             if (hit && elapsed < impactShownAt+.18f*actionScale && cue?.Impacts.Any(h => h.CombatantId == s.Id && h.VitalityDelta > 0) == true) tint = new(1.7f, .73f, .6f);
-            else if(s.Figure!="dream-eye")tint*=SceneTint(new Vector2(rect.GetCenter().X,rect.End.Y));
+            else if(s.Figure!="dream-eye")
+            {
+                tint*=SceneTint(new Vector2(rect.GetCenter().X,rect.End.Y));
+                if(s.Figure=="porteur")tint=tint.Lerp(Colors.White,.22f);
+                else if(BattleCharsets.Heights.ContainsKey(s.Figure)&&!IsClearing)
+                    tint=tint.Lerp(Colors.White,.14f);
+            }
             bool intangible=s.Figure=="prologue-veilleur"&&roster.Any(u=>u.Combatant.Id==s.Id&&u.Combatant.StatusEffects.Any(e=>e.Key==PrologueEnemySkills.DisappearStatus));
             float vanish=s.Figure=="prologue-veilleur"&&phase=="action"&&cue?.ActorId==s.Id&&cue.SkillKey==PrologueEnemySkills.Disappear
                 ?Mathf.SmoothStep(0,contactAt,elapsed):intangible?1:0;
             tint.A*=1-.5f*vanish;
             DrawPose(Vector2.Zero,tint);
+            if(s.Figure=="porteur"&&source is Rect2 cell)
+            {
+                Vector2 glass;
+                if(cell.Size.X==ExplorationCharsets.Cell)
+                {
+                    // Rank changes use the east-facing walk sheet, including backpedalling.
+                    int step=(int)(cell.Position.X/ExplorationCharsets.Cell);
+                    glass=new Vector2(ExplorationCharsets.FootX,ExplorationCharsets.FootY)
+                        +ExplorationCharsets.PorteurLantern(2,step,1,false);
+                }
+                else
+                {
+                    int pose=(int)(cell.Position.Y/144)*4+(int)(cell.Position.X/192);
+                    glass=ExpressiveBattlePoses.Glass(art==ExpressiveSheet("porteur"),pose);
+                }
+                var lamp=destination.Position+glass*(destination.Size.X/cell.Size.X);
+                float pulse=reduced?1:1+.07f*Mathf.Sin(visualClock*6);
+                DrawTextureRect(SoftGlow,new Rect2(lamp-Vector2.One*31,Vector2.One*62),false,new Color(1,.52f,.09f,.43f*pulse));
+                DrawTextureRect(SoftGlow,new Rect2(lamp-Vector2.One*9,Vector2.One*18),false,new Color(1,.83f,.32f,.74f*pulse));
+            }
             if(vanish>0)DrawSpectralWisps(rect,vanish);
             if(target&&panel=="target"&&selection!=null)
             {
@@ -582,12 +617,10 @@ public partial class SideBattle
                 var origin=source.Bounds.GetCenter()+Offset(cue.ActorId);
                 if(cue.SkillKey=="skill.porteur.perce-nuit")
                 {
-                    // The launch occurs during pose 4 of the normalized Porteur atlas.
-                    // Measured point (120,116), at the luminous lantern glass.
-                    // Lock the emission point on that pose rather than dragging the
-                    // projectile's origin along with the later attack frames.
+                    // Keep the emission point fixed after release, including during recovery.
                     var plate=BattleCharsets.Destination("porteur",new(source.Bounds.GetCenter().X,source.Bounds.End.Y),source.Bounds.Size.Y);
-                    origin=plate.Position+new Vector2(120,reduced?110:116)*(plate.Size.X/192);
+                    var glass=ExpressiveBattlePoses.Glass(!reduced,reduced?0:ExpressiveBattlePoses.Cast);
+                    origin=plate.Position+glass*(plate.Size.X/192);
                 }
                 foreach(var id in ids)
                 {
@@ -757,11 +790,11 @@ public partial class SideBattle
         return plate.Position+new Vector2(120,116)*(plate.Size.X/192)+Offset(carrier.Id);
     }
     private GradientTexture2D? moteGlow;
+    private GradientTexture2D SoftGlow=>moteGlow??=new GradientTexture2D{Width=128,Height=128,Fill=GradientTexture2D.FillEnum.Radial,FillFrom=new(.5f,.5f),FillTo=new(1,.5f),
+            Gradient=new Gradient{Colors=[new Color(1,1,1,.9f),new Color(1,1,1,.18f),new Color(1,1,1,0)],Offsets=[0,.28f,1]}};
     private void DrawUndergroundLights()
     {
         if(stage is not (BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview))return;
-        moteGlow??=new GradientTexture2D{Width=128,Height=128,Fill=GradientTexture2D.FillEnum.Radial,FillFrom=new(.5f,.5f),FillTo=new(1,.5f),
-            Gradient=new Gradient{Colors=[new Color(1,1,1,.9f),new Color(1,1,1,.18f),new Color(1,1,1,0)],Offsets=[0,.28f,1]}};
         bool red=stage is BattleStage.GrottoEncounter or BattleStage.GrottoPreview;
         int i=0;
         foreach(var pos in UndergroundMotes())
@@ -769,13 +802,13 @@ public partial class SideBattle
             if(battleDepth!=null)DrawSetTransformMatrix(battleDepth.MoteTransform(i));
             float pulse=reduced?.7f:.72f+.19f*Mathf.Sin(visualClock*1.35f+i);
             i++;
-            DrawTextureRect(moteGlow,new Rect2(pos-new Vector2(95,65),new Vector2(190,130)),false,red?new Color(.96f,.15f,.23f,pulse*.27f):new Color(.32f,.62f,.98f,pulse*.27f));
-            DrawTextureRect(moteGlow,new Rect2(pos-Vector2.One*13,Vector2.One*26),false,red?new Color(1,.32f,.30f,pulse*.92f):new Color(.46f,.81f,1,pulse*.92f));
+            DrawTextureRect(SoftGlow,new Rect2(pos-new Vector2(95,65),new Vector2(190,130)),false,red?new Color(.96f,.15f,.23f,pulse*.27f):new Color(.32f,.62f,.98f,pulse*.27f));
+            DrawTextureRect(SoftGlow,new Rect2(pos-Vector2.One*13,Vector2.One*26),false,red?new Color(1,.32f,.30f,pulse*.92f):new Color(.46f,.81f,1,pulse*.92f));
             DrawCircle(pos,2.4f,red?new Color(1,.70f,.59f,pulse):new Color(.84f,.97f,1,pulse),true);
         }
         WorldTransform();
         if(UndergroundLantern() is Vector2 lamp)
-            DrawTextureRect(moteGlow,new Rect2(lamp-new Vector2(114,83),new Vector2(228,166)),false,new Color(1,.65f,.24f,.32f));
+            DrawTextureRect(SoftGlow,new Rect2(lamp-new Vector2(114,83),new Vector2(228,166)),false,new Color(1,.65f,.24f,.32f));
     }
     private GradientTexture2D? veilGlow;
     private void DrawCombatVeil()

@@ -233,6 +233,56 @@ public partial class SideBattle
         GD.Print("MONSTER_PIXEL_EXPRESSIF_LIVE_OK "+stage+" : "+string.Join(", ",monsters.Select(s=>s.Figure)));
     }
 
+    private void VerifyTeamMotion()
+    {
+        // Controlled Hall roster, with the same atlas masks and projection as the player.
+        var hero=seats.Single(s=>s.Figure=="porteur");
+        var target=seats.First(s=>!s.Ally);
+        foreach(var seat in seats)
+        {
+            var enemy=seat.Ally?target:hero;
+            string visual=seat.Figure switch
+            {
+                "mina"=>"mina-bear","thomas"=>"grimoire","mane-canon"=>"sceptre",_=>"sword"
+            };
+            var attack=TacticalCombatEventDto.Skill(seat.Id,seat.Figure,"action.basic.attack","Attaque",enemy.Id,[],visual:visual);
+            var plan=PlanApproach(attack);
+            if(reduced||visual!="sword")
+            {
+                if(plan!=null)throw new Exception("Le lanceur doit rester à son rang : "+seat.Figure);
+                if(!reduced&&ExpressiveBattlePoses.HeroPose(seat.Figure,attack,.54f,float.PositiveInfinity,
+                    false,false,false,false,false)!=ExpressiveBattlePoses.Cast)
+                    throw new Exception("Pose de lancement absente : "+seat.Figure);
+                continue;
+            }
+            if(plan is not {} move||move.Travel.X*(seat.Ally?1:-1)<=0)
+                throw new Exception("Approche dirigée vers le mauvais camp : "+seat.Figure);
+            var miss=PlanApproach(attack with{Impacts=[new(enemy.Id,0,false,Missed:true)]});
+            if(miss==null||Math.Abs(move.Travel.X)-Math.Abs(miss.Value.Travel.X)<23)
+                throw new Exception("La frappe manquée atteint la cible.");
+            if(PlanApproach(attack with{TargetId=seat.Id})!=null||
+               PlanApproach(attack with{Visual="guard"})!=null||
+               PlanApproach(attack with{Visual="bow"})!=null)
+                throw new Exception("La garde et les tirs ne doivent pas déclencher une approche.");
+        }
+        foreach(var gait in Enum.GetValues<ExpressiveBattlePoses.Gait>())
+        {
+            var start=ExpressiveBattlePoses.Advance(gait,0);
+            var contact=ExpressiveBattlePoses.Advance(gait,.54f);
+            var finish=ExpressiveBattlePoses.Advance(gait,1);
+            if(start.GroundFraction!=0||start.Lift!=0||contact!=new ExpressiveBattlePoses.Motion(1,0,9)||
+                finish!=new ExpressiveBattlePoses.Motion(0,0,0))
+                throw new Exception("Mauvais appui : "+gait);
+            for(int i=1;i<100;i++)
+            {
+                var m=ExpressiveBattlePoses.Advance(gait,i/100f);
+                if(m.Lift<0||m.GroundFraction is < -.02f or > 1.001f||m.Pose is <0 or >11)
+                    throw new Exception("Trajectoire hors gabarit : "+gait);
+            }
+        }
+        GD.Print("SIDE_BATTLE_TEAM_MOTION_OK");
+    }
+
     private void Verify()
     {
         if(IsClearing)PrologueVisualChecks.VerifyLive(this,"duel");
@@ -264,6 +314,27 @@ public partial class SideBattle
         VerifyScriptedReplay();
         paint.Verify(Tex);
         bool sawEnemyChoice=false,sawWolfChoreography=false;
+        // Measure the two *painted* silhouettes on the contact frame before
+        // applying damage. A transparent cell border must not count as a hit.
+        void CheckDuelContact()
+        {
+            var a=seats.Single(s=>s.Figure=="porteur");
+            var b=seats.Single(s=>s.Figure=="wolf");
+            var left=FigurePose(a,new(frames[a.Id].Bounds.Position+Offset(a.Id),frames[a.Id].Bounds.Size));
+            var right=FigurePose(b,new(frames[b.Id].Bounds.Position+Offset(b.Id),frames[b.Id].Bounds.Size));
+            var overlap=left.Destination.Intersection(right.Destination);
+            int separation=int.MaxValue;
+            for(int y=(int)overlap.Position.Y;y<overlap.End.Y;y++)
+            {
+                int l=(int)overlap.End.X,r=(int)overlap.Position.X;
+                while(l>=overlap.Position.X&&!figureHitMask.Contains(left.Art,left.Source,left.Destination,new(l,y)))l--;
+                while(r<overlap.End.X&&!figureHitMask.Contains(right.Art,right.Source,right.Destination,new(r,y)))r++;
+                if(l>=overlap.Position.X&&r<overlap.End.X)separation=Math.Min(separation,r-l);
+            }
+            if(separation is > 0 or < -25)
+                throw new Exception($"Écart des silhouettes au contact de {cue?.SkillKey} : {separation} px.");
+            GD.Print($"CLEARING_DUEL_CONTACT_OK {cue?.SkillKey} distance={separation}px");
+        }
         void Drain()
         {
             for(int i=0;i<100&&duration>0;i++)
@@ -284,7 +355,7 @@ public partial class SideBattle
                     // Read the real enemy cue and its production clock, without resolving any
                     // event early. Restore elapsed before the existing replay drain applies contact.
                     if(!reduced&&!sawWolfChoreography&&cue is {} attack&&
-                        ExpressiveBattlePoses.WolfStrike(attack)&&seats.FirstOrDefault(x=>x.Id==attack.ActorId)?.Figure=="wolf")
+                        ExpressiveBattlePoses.DuelStrike(attack)&&seats.FirstOrDefault(x=>x.Id==attack.ActorId)?.Figure=="wolf")
                     {
                         float originalElapsed=elapsed;
                         var id=attack.ActorId;
@@ -295,7 +366,8 @@ public partial class SideBattle
                             {
                                 elapsed=sample<=.54f?contactAt*sample/.54f:
                                     contactAt+(motionDuration-contactAt)*(sample-.54f)/.46f;
-                                var m=WolfPresentation(id)??throw new Exception("Présentation du loup absente.");
+                                var m=DuelPresentation(id)??throw new Exception("Présentation du loup absente.");
+                                if(sample==.54f)CheckDuelContact();
                                 var ground=GroundContact(id);
                                 if(ground.Ground.DistanceTo(frames[id].Foot+m.Shift)>.01f||
                                     Math.Abs(ground.Lift-m.Lift)>.01f||
@@ -465,6 +537,7 @@ public partial class SideBattle
                 throw new Exception("La destination confirmée ne correspond pas au déplacement.");
             GD.Print("RANK_SELECTOR_OK");
             Reset(BattleCharsetReference.Key);Drain();
+            VerifyTeamMotion();
             if(view.Allies.Count!=4||view.Enemies.Count!=3||seats.Any(s=>!BattleCharsets.Heights.ContainsKey(s.Figure)))
                 throw new Exception("Le plateau de comparaison doit charger les sept charsets historiques.");
             Press("Objets");Press("Soin de contrôle");
@@ -537,6 +610,14 @@ public partial class SideBattle
         AdvanceReplayTime(contactAt-.02f);
         if(hit||replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard!=beforeGuard||buttons.Count!=0)
             throw new Exception("L’impact ou les commandes sont apparus trop tôt.");
+        if(!reduced)
+        {
+            float prior=elapsed;
+            try { elapsed=contactAt; CheckDuelContact(); }
+            finally { elapsed=prior; }
+        }
+        else if(Offset(heroId)!=Vector2.Zero||DuelPresentation(heroId)!=null)
+            throw new Exception("Déplacement du Porteur en mouvement réduit.");
         AdvanceReplayTime(.05f); // Cross contact on a late frame.
         if(!hit||replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=beforeGuard)
             throw new Exception("Le résultat réel doit être appliqué au contact.");

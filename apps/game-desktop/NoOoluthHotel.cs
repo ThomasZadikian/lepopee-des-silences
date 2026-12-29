@@ -13,6 +13,7 @@ internal sealed partial class NoOoluthHotel : Node2D
         new(4,0,new(1380,620)),new(5,0,new(1060,640)),new(6,1,new(1075,411)),new(7,0,new(895,350))];
     IEnumerable<Resident> Residents=>NativeProfile.NoOoluth.MinaDreamWakeFinished?AllResidents.Where(n=>n.Id is 0 or 6):AllResidents;
     internal int ResidentCount=>residents.Count;
+    readonly Dictionary<int,ExplorationCharsets.Attention> looks=[];
     Resident? pendingResident;
     readonly List<Sprite2D> residents=[];
     readonly List<(Sprite2D Sprite,Vector2 Foot,string Key)> cast=[];
@@ -83,7 +84,7 @@ internal sealed partial class NoOoluthHotel : Node2D
         bool pass(Vector2 p)=>NoOoluthHotelLayout.Can(floor,p)&&!Residents.Any(n=>n.Floor==floor&&p.DistanceTo(n.Foot)<18);
         const int unit=10,cols=168,rows=95;grid=new CampGrid(cols,rows,unit,Enumerable.Range(0,cols*rows).Select(i=>pass(new(i%cols*unit,i/cols*unit))).ToArray(),pass);Foot=grid.Recover(foot,floor==0?NoOoluthHotelLayout.Entry:NoOoluthHotelLayout.UpperStairs);
         foreach(var layer in layers){RemoveChild(layer);layer.QueueFree();}
-        glow.Clear();windowLight.Clear();furnishings.Clear();covers.Clear();residents.Clear();residentSprites.Clear();pendingResident=null;path.Clear();row=0;flip=false;hold=true;
+        glow.Clear();windowLight.Clear();furnishings.Clear();covers.Clear();residents.Clear();residentSprites.Clear();looks.Clear();pendingResident=null;path.Clear();row=0;flip=false;hold=true;
         // 16 ordered semantic passes retain the No'Ooluth scene convention.
         layers=Enumerable.Range(0,16).Select(i=>new Node2D{Name=$"HotelLayer{i:00}"}).ToArray();foreach(var l in layers)AddChild(l);
         plate=GD.Load<Texture2D>($"res://assets/noooluth-hotel/rework/{(floor==0?"ground":"upper")}-shell.png");
@@ -117,6 +118,7 @@ internal sealed partial class NoOoluthHotel : Node2D
             new[]{(R(0,479,225,65),535),(R(322,479,126,65),535),(R(449,479,59,335),813),(R(510,479,117,65),535),(R(720,479,142,65),535),(R(857,479,70,335),813),(R(927,479,244,65),535),(R(1272,479,298,65),535)};
         foreach(var (poly,z) in shapes)covers.Add(Cut(poly,z+120,13));
         foreach(var n in Residents.Where(n=>n.Floor==floor)){
+            looks[n.Id]=new();
             var sprite=NoOoluthResidentArt.Sprite(n.Id);NoOoluthResidentArt.Place(sprite,n.Foot,Vector2.Down);
             layers[8].AddChild(sprite);residents.Add(sprite);residentSprites[n.Id]=sprite;
         }
@@ -149,7 +151,15 @@ internal sealed partial class NoOoluthHotel : Node2D
             .Lerp(new Color(.20f,.34f,.65f,.06f),night);
         foreach(var light in windowLight)light.Modulate=currentWindowSpill;
         if(Sleeping){AdvanceSleep(dt);RefreshWindowLighting();return;}
-        AdvanceCurrency(dt);RefreshWindowLighting();RenderCast();if(CurrencyBusy)input=false;
+        AdvanceCurrency(dt);
+        if(input&&!CurrencyBusy&&cast.Count==0)
+            foreach(var n in Residents)
+                if(residentSprites.TryGetValue(n.Id,out var sprite))
+                {
+                    var facing=looks[n.Id].Face(Vector2.Down,Foot-n.Foot,Reach(n),dt,!reduced);
+                    NoOoluthResidentArt.Place(sprite,n.Foot,facing);
+                }
+        RefreshWindowLighting();RenderCast();if(CurrencyBusy)input=false;
         var before=Foot;var d=input?ExplorationMovement.Direction():Vector2.Zero;
         if(d==Vector2.Zero)hold=false;
         if(input&&!hold){if(d!=Vector2.Zero){path.Clear();pendingResident=null;pendingLoot=null;Foot=ExplorationMovement.Move(Foot,d,145*dt,grid.Can);}else Foot=ExplorationMovement.Follow(Foot,path,145*dt,grid.Can,out _);}

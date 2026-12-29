@@ -1,5 +1,7 @@
 # Référence : génération des unités
 
+> **Création de sprites Godot.** Utiliser le [squelette commun et les gabarits Pixel expressif A](sprites-pixel-expressif.md#squelette-commun-de-création) pour les héros, les PNJ et les créatures. Les portraits et les illustrations gardent leurs propres formats.
+
 > Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
 
 **Le tome des silences - Infinite way.** Cette référence décrit la convention de combat illustré inaugurée sur `feature/room-2`. Le jeu et le livre sont deux projets distincts. « Générer une unité » recouvre trois opérations : définir son identité et ses règles, instancier un combattant pour une rencontre, puis construire son modèle visuel. Le modèle visuel ne décide jamais de ses statistiques ni des cibles qu'il peut atteindre.

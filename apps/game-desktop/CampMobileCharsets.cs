@@ -8,7 +8,8 @@ internal static class CampMobileCharsets
     internal const int Width=ExplorationCharsets.Cell,Height=ExplorationCharsets.Cell,StaticColumns=4;
     internal static bool IsMobile(string id)=>id is "anselme" or "silas";
     internal static string Path(string id)=>$"res://assets/{id}-camp-walk.png";
-    internal static int StaticFrame(string id,bool staged)=>id=="basile"&&!staged?0:1;
+    internal static int StaticFrame(string id,bool staged,bool speaking=false)
+        =>id=="basile"?(staged?1:0):speaking?0:1;
     // Keep the existing Camp stride length (36 world units), not the direction
     // or speed of patrols. Sixteen sample slots share eight authored drawings.
     internal static int Frame(float stride,bool moving)=>ExplorationCharsets.Frame(stride*(ExplorationCharsets.DistancePerPose*16f/36f),moving);
@@ -24,6 +25,8 @@ internal static class CampMobileCharsets
         }
         else
         {
+            if(id is "iria" or "nora"&&(StaticFrame(id,false,true)!=0||StaticFrame(id,false)!=1))
+                throw new Exception("La pose de travail doit reprendre après le dialogue.");
             if(texture.GetSize()!=new Vector2(Width*StaticColumns,Height))throw new Exception("Planche PNJ Camp invalide : "+id);
             using var image=texture.GetImage();if(image.IsCompressed())image.Decompress();image.Convert(Image.Format.Rgba8);var bytes=image.GetData();
             var hashes=new HashSet<string>();

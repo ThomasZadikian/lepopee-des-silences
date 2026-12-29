@@ -20,6 +20,7 @@ internal sealed partial class NoOoluthLab : Node2D
         internal Vector2 Foot,Facing=Vector2.Down;
         internal bool Returning;
         internal float Wait=2,Travel;
+        internal readonly ExplorationCharsets.Attention Look=new();
     }
     readonly List<Actor> residents=[];
     sealed class BriefingActor
@@ -294,7 +295,8 @@ internal sealed partial class NoOoluthLab : Node2D
                     if(a.Foot.DistanceTo(to)<4||!moved){a.Returning=!a.Returning;a.Wait=3.5f;}
                 }
             }
-            NoOoluthResidentArt.Place(a.Sprite,a.Foot,a.Facing,a.Travel,moved);
+            var facing=a.Look.Face(a.Facing,Foot-a.Foot,82,dt,!moved&&!reduced);
+            NoOoluthResidentArt.Place(a.Sprite,a.Foot,facing,a.Travel,moved);
             a.Sprite.Modulate=Tint(a.Foot);
         }
     }
