@@ -42,6 +42,7 @@ public partial class NoOoluth
         (Foot.DistanceTo(at)<98||mark==Grove.Wave&&HasBranchArt)&&terrain.Segment(pose,at,out _,2);
     IEnumerable<Vector2>? ForestArtTargets()
     {
+        if(CanHoldFloat&&Foot.DistanceSquaredTo(PumpAt)<1300*1300)return [PumpAt];
         if(CanHoldBell&&Foot.DistanceSquaredTo(WinchAt)<1300*1300)return [WinchAt];
         if(InGrove&&arts.ContextOwner=="mina"&&!NativeProfile.NoOoluth.Folds.HasFlag(Grove.Wave)&&
             Foot.DistanceSquaredTo(BranchAt)<1300*1300)return [BranchAt];
@@ -51,6 +52,7 @@ public partial class NoOoluth
     void CloseGrove()
     {
         stationFacing=0;
+        pumpLeverDown=false;
         groveDialog?.Hide();groveDialog?.QueueFree();groveDialog=null;groveChoices=[];
     }
     void GroveTalk(string speaker,string text,params (string Label,Action Act)[] options)

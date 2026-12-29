@@ -379,3 +379,28 @@ L’événement régional `newt-convoy` mémorise les trois observations. La com
 ### Vérifications
 
 `noooluth-story-gates-smoke` vérifie les appuis, les trajectoires et les traversées sous les six climats. `noooluth-lab-smoke` vérifie le parcours, la fuite et la nouvelle tentative, la reprise, les deux ordres de découverte, la navigation entre les trois expéditions et l’XP de revisite. Marqueur attendu `NOOOLUTH_CONVOY_OK`. Le scénario du Bassin contrôle également la réouverture nocturne et la sauvegarde sur les feuilles.
+
+## Lot 7.12 · Les détours des gardiens
+
+Le lot 7.11 était un audit. Les trois pilotes retenus deviennent accessibles après le briefing de Moteno. Ils se jouent au sol avec **E** ou un clic à portée du détail peint. Les indices restent lisibles en mouvements réduits. Les bandeaux de T2, T4, T5 et F2 indiquent désormais le lieu du relevé. Aucun ajout à l’atlas, aux collisions, aux tables d’expérience ou aux règles climatiques.
+
+### Les Lanternes · T2
+
+Sur la liaison du Premier toit à la capitale, examiner les coches de la dalle sèche. Il faut prendre un peu de recul sur le côté ou vers le muret. Le Voile rend les coches lisibles depuis son rayon habituel. Le refus laisse la niche intacte. L’ouverture donne une herbe médicinale, distincte de celle du Premier toit. Le site d’inventaire `noooluth-lamplighter` conserve sa collecte après usage ou recharge. La seconde lecture indique la direction de l’abri.
+
+### Les Vannes · T4
+
+Observer la pompe près du bassin sud-ouest. Actionner le levier puis choisir l’encoche polie du milieu. Une erreur permet de recommencer. Échap libère le levier. La Télékinésie de Mina permet de tenir le flotteur à distance pour le coût habituel de 10 PM, une seule fois. La lecture ultérieure est gratuite. Le geste manuel reste disponible sans mana.
+
+Trois empreintes apparaissent sur la règle. À la Transition, le reflet de la marche rappelle le passage au nord vers le Lit des ammonites. Seule la flaque de la pompe change. La traversée reste soumise à son calendrier et au repli régional.
+
+### Le Vent rouge · T5 et Les Membranes · F2
+
+Au pied de l’ammonite, se décaler vers la gauche ou la droite pour lire la réserve blanche dans le pollen. Le Gel fige la poudre. Au sud-ouest de la branche des trois gestes, retourner la feuille isolée en F2. Chaque observation peut être la première. Le croquis de Satyr reprend la même nervure brisée que les deux dessins de terrain. Le support en F2 est indépendant de l’imitation du lot 7.5.
+
+### Reprise et contrôles
+
+**Carnet → Pistes → Expéditions** présente les croquis dès le premier relevé de jauge, de craie ou de feuille. Le bouton supérieur gauche fait défiler les expéditions connues. Dans `NoOoluthProgress`, l’événement régional `keepers-fieldbook` conserve la jauge (1), la craie (2) et la feuille (4). La paire de feuilles est lisible dès que les bits 2 et 4 sont réunis, même sans la jauge. Seul le cumul 7 termine l’événement. Les gestes intermédiaires du levier ne sont pas sauvegardés.
+
+- `noooluth-story-gates-smoke` vérifie les appuis et les chemins depuis les accès permanents sous les six climats.
+- `noooluth-lab-smoke` attend `NOOOLUTH_WAYSIDES_OK`. Le scénario utilise une partie de test après le briefing, repositionne le groupe entre les zones et emploie la marche native sur les approches et entre T5 et F2. Il vérifie clavier et clic, refus, erreur, annulation, changement de climat, voies gratuites et Arts, les deux ordres du dessin, le carnet et la reprise d’une archive manuelle temporaire. La consommation de l’herbe et le groupe à zéro PM sont simulés par des états d’inventaire de test.

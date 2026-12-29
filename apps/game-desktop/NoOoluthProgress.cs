@@ -193,6 +193,19 @@ internal sealed class NoOoluthProgress
         if(victory?HunterGone:MoltRead)return;
         events.Add(new(victory?"marsh-hunter":"marsh-nest",EventScope.Local,1,true));
     }
+    [Flags] internal enum FieldStudy { Gauge=1, Chalk=2, Leaf=4 }
+    const string StudyEvent="keepers-fieldbook";
+    internal const FieldStudy LeafPair=FieldStudy.Chalk|FieldStudy.Leaf;
+    internal FieldStudy Studies=>(FieldStudy)(events.FirstOrDefault(e=>e.Id==StudyEvent)?.Step??0);
+    internal bool RecordStudy(FieldStudy mark)
+    {
+        if(!CityLabBriefed||!Enum.IsDefined(mark)||Studies.HasFlag(mark))return false;
+        var next=Studies|mark;
+        events.RemoveAll(e=>e.Id==StudyEvent);
+        events.Add(new(StudyEvent,EventScope.Regional,(int)next,next==(LeafPair|FieldStudy.Gauge)));
+        return true;
+    }
+
     [Flags] internal enum Convoy { Wake=1, Cleft=2, Wings=4 }
     const Convoy Migration=Convoy.Wake|Convoy.Cleft|Convoy.Wings;
     const string ConvoyEvent="newt-convoy";
@@ -301,6 +314,10 @@ internal sealed class NoOoluthProgress
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
+        const int allStudies=(int)(LeafPair|FieldStudy.Gauge);
+        if(events.Any(e=>e is {Id:StudyEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >allStudies||
+            e.Resolved!=(e.Step==allStudies)||
+            !events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(events.Any(e=>e is {Id:ConvoyEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >(int)Migration||
             e.Resolved!=((Convoy)e.Step==Migration)||
             !events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;

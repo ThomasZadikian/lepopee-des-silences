@@ -55,6 +55,7 @@ internal static class NoOoluthStoryBarriers
                 NoOoluth.CheckCalfGround(t,state);
                 NoOoluth.VerifySurveyGround(t,state);
                 NoOoluth.VerifyGroveGround(t,state);
+                NoOoluth.VerifyWaysideGround(t,state);
                 NoOoluth.VerifyBellGround(t,state);
                 NoOoluth.VerifyStationGround(t,state);
                 NoOoluth.VerifySeaGround(t,state);

@@ -371,3 +371,10 @@
 
 - Acte II : l’endormissement de l’hôtel ouvre le rêve de Mina (plateforme aquarelle, No’Ooluth animé, Mina jouable seule). Interaction avec l’Œil et duel scénarisé sur SideBattle : caractéristiques finales de niveau 17, Regard infini, aura violette et défaite non létale. Progression et reprise préservées, retour sur la plateforme en attente de la suite narrative.
 - Acte II : scène d’arrivée dans la Cité en creux, escorte du groupe jusqu’au chef, véritable transition vers l’orage et refuge à l’hôtel. Les dialogues météorologiques et sur Hizumi sont raccordés à une progression sauvegardée.
+
+## Acte II · Trois détours après le laboratoire
+
+- Aux Lanternes, la lumière rasante et le Voile révèlent les marques d’un allumeur sur une dalle sèche.
+- Aux Vannes, une pompe garde le souvenir des gardiens des eaux. Essayez le levier ou confiez le flotteur à Mina.
+- Au Vent rouge, le pollen laisse une curieuse empreinte dans la craie. Satyr peut comparer son dessin à une feuille des Membranes, quel que soit l’ordre des visites.
+- Retrouvez la jauge et les croquis dans les expéditions du carnet. Les quatre secteurs concernés affichent leur nom local dans le bandeau.

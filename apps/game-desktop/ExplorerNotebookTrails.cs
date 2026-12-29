@@ -10,7 +10,7 @@ internal sealed partial class ExplorerNotebook
     Func<IReadOnlyList<Trail>?>? readTrails;
     Action<string?>? chooseTrail;
     string? selectedTrail;
-    enum FieldNote { None, Shore, Calf, Survey, Grove, Bell, Station, Sea, Galleries, Convoy }
+    enum FieldNote { None, Shore, Calf, Survey, Grove, Bell, Station, Sea, Galleries, Convoy, Studies }
     FieldNote fieldNote;
     bool readingShore=>fieldNote==FieldNote.Shore;
     bool readingCalf=>fieldNote==FieldNote.Calf;
@@ -93,6 +93,7 @@ internal sealed partial class ExplorerNotebook
         if(seaKnown)expeditions.Add((FieldNote.Sea,seaReady?"◆ La mer":"La mer"));
         if(townKnown)expeditions.Add((FieldNote.Galleries,townReady?"◆ La ville":"La ville"));
         if(convoyKnown)expeditions.Add((FieldNote.Convoy,"Le convoi"));
+        if(progress.Studies!=0)expeditions.Add((FieldNote.Studies,"Les croquis"));
         int currentExpedition=expeditions.FindIndex(e=>e.Page==fieldNote);
         void Expedition(FieldNote next)
         {
@@ -113,6 +114,7 @@ internal sealed partial class ExplorerNotebook
             }
             if(fieldNote==FieldNote.Sea)RenderSea(progress,single);
             else if(fieldNote==FieldNote.Galleries)RenderGalleries(progress,single);
+            else if(fieldNote==FieldNote.Studies)RenderStudies(progress,single);
             else RenderConvoy(progress,single);
             return;
         }
