@@ -3,7 +3,7 @@ using static NoOoluthHotelConversations;
 
 internal static class NoOoluthTownConversations
 {
-    internal sealed record Citizen(string Key,string Name,Vector2 Anchor,Line[] Lines,bool Merchant=false);
+    internal sealed record Citizen(string Key,string Name,Vector2 Anchor,Line[] Lines,bool Merchant=false,bool AmbientChatter=true,bool NotesPatrol=false);
     static Line R(string text)=>new(Speaker.Resident,text);
     static Line P(string text)=>new(Speaker.Porteur,text);
     static Line M(string text)=>new(Speaker.Mina,text);
@@ -54,7 +54,10 @@ internal static class NoOoluthTownConversations
         new("vera","Véra",NoOoluthTownShops.For("vera")!.Foot,[R("Bonjour, je suis Véra. J’ai des fruits et des herbes pour la route. Prenez de quoi tenir entre deux abris.")],true),
         new("jorvan","Jorvan",NoOoluthTownShops.For("jorvan")!.Foot,[R("Je suis Jorvan. Lanternes, livres de terrain, sceptres et petits anneaux : choisissez ce qui conviendra à votre groupe.")],true),
         new("amani","Amani",NoOoluthTownShops.For("amani")!.Foot,[R("Bienvenue à mon atelier. Ici, une cape solide et de bonnes bottes valent parfois davantage que le courage.")],true),
-        new("odran","Odran",NoOoluthTownShops.For("odran")!.Foot,[R("Je suis Odran. Regardez mes bagues et mes bijoux : ils ne vous offriront pas tous les mêmes avantages.")],true)
+        new("odran","Odran",NoOoluthTownShops.For("odran")!.Foot,[R("Je suis Odran. Regardez mes bagues et mes bijoux : ils ne vous offriront pas tous les mêmes avantages.")],true),
+        new("unknown-traveler","Inconnue",new(9050,8520),[
+            R("C’est donc vous qui venez d’un autre pays. Je serai curieuse de voir d’autres contrées. Parfois, je m’amuse à en écrire certaines, donner la vie est une sensation particulière, même sur du papier")
+        ],AmbientChatter:false,NotesPatrol:true)
     ];
     internal static Line[] Guard(Citizen local,NoOoluthCityGates.Gate gate)=>local.Key switch
     {

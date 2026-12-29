@@ -27,7 +27,7 @@ public partial class NoOoluth
         ["Cette lumière est si douce aujourd’hui.","J’aimerais qu’elle dure encore un peu."]
     ];
     bool TownMobile(TownActor a)=>a.Gate==null&&!a.Spec.Merchant;
-    bool TownCanChatter(TownActor a)=>a.Gate==null&&a!=townPending;
+    bool TownCanChatter(TownActor a)=>a.Spec.AmbientChatter&&a.Gate==null&&a!=townPending;
     bool TownHears(TownActor a)=>Height==NoOoluthTerrain.Ground&&Foot.DistanceTo(a.Pose.Foot)<=TownHearing;
     void UpdateTownFootprints(TownActor? omit=null,TownActor? other=null)
       =>terrain.CityResidentFootprints=townActors.Where(a=>a!=omit&&a!=other).Select(a=>a.Pose.Foot).ToArray();
@@ -150,6 +150,11 @@ public partial class NoOoluth
         foreach(var a in townActors)
         {
             a.Moving=false;
+            if(a.Spec.NotesPatrol)
+            {
+                TickNotesPatrol(a,dt);
+                continue;
+            }
             if(!TownMobile(a)||townExchange?.Includes(a)==true||a==townPending||a.Pose.Foot.DistanceTo(Foot)>1000)continue;
             if(a.Wait>0){a.Wait-=dt;continue;}
             UpdateTownFootprints(a);
@@ -217,7 +222,7 @@ public partial class NoOoluth
             {
                 TickTownLife(.05f);
                 walked|=townActors.Any(a=>a.Moving&&a.Stride>7&&ExplorationCharsets.Frame(a.Stride,true)>0);
-                if(!terrain.Can(Foot,Height)||townActors.Any(a=>a.Pose.Foot.DistanceTo(a.Home)>TownRoam+1)||
+                if(!terrain.Can(Foot,Height)||townActors.Any(a=>a.Spec.NotesPatrol?!InPatrolCity(a.Pose):a.Pose.Foot.DistanceTo(a.Home)>TownRoam+1)||
                    fixedResidents.Any(a=>a.Pose.Foot!=start[a.Spec.Key]))
                     throw new Exception("La promenade a modifié un garde, franchi sa zone ou bloqué le joueur.");
                 foreach(var a in townActors)
