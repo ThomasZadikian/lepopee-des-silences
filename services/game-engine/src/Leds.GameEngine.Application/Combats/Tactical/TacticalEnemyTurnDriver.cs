@@ -134,6 +134,24 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             return log;
         // A passive pulse is not a cast: it neither spends the active action nor
         // consumes blindness or mana. Use the same guard/protection and replay boundary.
+        if (AnnexEnemySkills.MustEmerge(actor))
+        {
+            var emergeObserved=combat.Allies.Concat(combat.Enemies).ToArray();
+            var emergeBefore=Runs.TacticalCombat.TacticalImpactRecorder.Capture(emergeObserved,includeStateEffects:true,combat:combat);
+            AnnexEnemySkills.LeaveTunnel(actor);
+            var victim=combat.Allies.Where(a=>!a.IsDefeated).OrderBy(a=>a.CurrentVitality+a.Guard).FirstOrDefault();
+            if(victim!=null)
+            {
+                var emergence=AnnexEnemySkills.Emerging();
+                var result=_effectResolver.Resolve(combat,actor,emergence,[victim]);
+                var emergeImpacts=result.PrimaryImpacts??Runs.TacticalCombat.TacticalImpactRecorder.Diff(emergeBefore,emergeObserved,result.LogEntries,combat);
+                events.Add(TacticalCombatEventDto.Skill(actorId,actor.DisplayName,emergence.Key,emergence.DisplayName,victim.Id.Value,emergeImpacts,visual:"annex-emerge") with {Automatic=true});
+                if(result.FollowUpEvents is {} follow)events.AddRange(follow);
+                log.AddRange(result.LogEntries);
+                combat.FailIfAllAlliesDefeated();
+            }
+            if(combat.Status!=CombatStatus.Active||actor.IsDefeated)return log;
+        }
         if (actor.SourceDefinitionKey == MarshHunter.Key)
         {
             ResolveHunter(combat,actor,events,log);
@@ -344,6 +362,25 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         out IReadOnlyList<string> options)
     {
         options = [];
+        if (AnnexEnemySkills.IsSpecies(actor.SourceDefinitionKey))
+        {
+            var candidates=actor.Skills.Where(s=>CanUseSkillUnderLaws(combat,actor,s)&&actor.Mana>=s.ManaCost)
+                .Where(s=>s.Key!=AnnexEnemySkills.Stones||AnnexEnemySkills.StoneCount(actor)>0).ToArray();
+            var heal=candidates.FirstOrDefault(s=>s.EffectType=="Heal");
+            var wounded=combat.Enemies.Where(e=>!e.IsDefeated&&e.CurrentVitality<=e.MaxVitality*.80)
+                .OrderBy(e=>e.CurrentVitality/(double)e.MaxVitality).FirstOrDefault();
+            if(heal!=null&&wounded!=null&&BuildPlan(combat,actor,heal,wounded) is {} healing)
+            {options=[heal.DisplayName];return healing;}
+            foreach(var s in candidates.Where(s=>s.EffectType!="Heal"))
+            {
+                var target=s.TargetingType=="Self"?actor:prey;
+                if(s.Key==AnnexEnemySkills.Toxic)
+                    target=combat.Allies.Where(e=>!e.IsDefeated&&!e.StatusEffects.Any(st=>st.Key==AnnexEnemySkills.Poison))
+                        .OrderByDescending(e=>e.MaxVitality).FirstOrDefault()??prey;
+                if(BuildPlan(combat,actor,s,target) is {} plan){options=[s.DisplayName];return plan;}
+            }
+            return FallbackBasic(combat,actor,prey,ref options);
+        }
         if (actor.SourceDefinitionKey == PrologueEnemySkills.WatcherKey)
         {
             var skill = actor.Skills.FirstOrDefault(s => s.Key == PrologueEnemySkills.Disappear);

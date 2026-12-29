@@ -14,6 +14,12 @@ public partial class SideBattle
         smoke=true;
         VerifyFolieFlowDeferred();
     }
+    internal void VerifyAnnexScreen()
+    {
+        if(stage!=BattleStage.AnnexEncounter)throw new InvalidOperationException();
+        smoke=true;
+        VerifyFolieFlowDeferred();
+    }
     private async void VerifyFolieFlowDeferred()
     {
         try
@@ -33,7 +39,7 @@ public partial class SideBattle
                 var actor=view.Allies.Single(a=>a.Combatant.Id==view.ActiveCombatantId);
                 var id=actor.Combatant.Id;
                 var enemies=view.Enemies.Where(e=>e.Combatant.CurrentVitality>0&&
-                    !e.Combatant.StatusEffects.Any(status=>status.Key==PrologueEnemySkills.DisappearStatus))
+                    !e.Combatant.StatusEffects.Any(status=>status.Key is PrologueEnemySkills.DisappearStatus or AnnexEnemySkills.Burrow))
                     .OrderBy(e=>e.Combatant.CurrentVitality).ToArray();
                 var allies=view.Allies.Where(a=>a.Combatant.CurrentVitality>0).ToArray();
                 var urgent=allies.Where(a=>a.Combatant.CurrentVitality<=a.Combatant.MaxVitality*.35f)
@@ -84,7 +90,7 @@ public partial class SideBattle
             }
             if(view.Status!="Completed"||phase!="verdict")
                 throw new Exception($"Le parcours réel n’a pas remporté la rencontre : {view.Status}, {commands} commandes.");
-            GD.Print($"{(stage==BattleStage.Marsh?"MARSH_BATTLE_FLOW_VICTORY_OK":stage==BattleStage.GrottoEncounter?"GROTTO_BATTLE_FLOW_VICTORY_OK":"FOLIE_BATTLE_FLOW_VICTORY_OK")} : {commands} commandes réelles, transition de victoire.");
+            GD.Print($"{(stage==BattleStage.AnnexEncounter?"ANNEX_BATTLE_FLOW_VICTORY_OK":stage==BattleStage.Marsh?"MARSH_BATTLE_FLOW_VICTORY_OK":stage==BattleStage.GrottoEncounter?"GROTTO_BATTLE_FLOW_VICTORY_OK":"FOLIE_BATTLE_FLOW_VICTORY_OK")} : {commands} commandes réelles, transition de victoire.");
             if(!ShowingVictory||victory.Length!=(stage==BattleStage.Marsh?3:4)||victory.Any(v=>v.Gain.Amount<=0))
                 throw new Exception("Écran de victoire incomplet.");
             foreach(float time in new[]{.38f,1.15f,2.5f})

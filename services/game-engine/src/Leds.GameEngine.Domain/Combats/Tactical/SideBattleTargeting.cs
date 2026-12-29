@@ -34,6 +34,13 @@ public static class SideBattleTargeting
 
         if (ManeTalents.ExpandTargets(combat, actor, skill, target) is { } maneTargets) return maneTargets;
 
+        if (skill.Key == AnnexEnemySkills.Fork)
+        {
+            var rank=combat.RankOf(target);
+            return new[]{target}.Concat(centers.Where(o=>o!=target&&Math.Abs((int)combat.RankOf(o)-(int)rank)<=1)
+                .OrderBy(o=>Math.Abs((int)combat.RankOf(o)-(int)rank)).ThenBy(o=>combat.PositionOf(o.Id.Value).Slot).Take(1)).ToArray();
+        }
+
         if (skill.Key == TacticalCombat.PlateauGrandService)
             return TacticalCombat.PlateauTargets(combat, actor, skill, target);
 
@@ -73,6 +80,7 @@ public static class SideBattleTargeting
             : actor.Side == target.Side
             || (actor.Side == CombatantSide.Player && TacticalCombat.IsHallHimlit(target))
             || MinaCombatKit.CanIgnoreRank(actor, skill)
+            || skill.Key is AnnexEnemySkills.Shard or AnnexEnemySkills.Stones or AnnexEnemySkills.Emerge
             || TacticalCombat.IsPlateauRanged(skill)
             || (TacticalCombat.IsTrainingBoss(actor) && skill.Key == TacticalCombat.TrainingBossRotation)
             || (TacticalCombat.WatcherTalent(actor, "Inquisition", 4)

@@ -47,6 +47,7 @@ internal static class NativePrologueSave
         && (snapshot.WorldTime==null||snapshot.Scene!="noooluth"&&WorldClock.Valid(snapshot.WorldTime))
         && ((snapshot.Scene=="noooluth")== (snapshot.NoOoluth!=null))
         && (snapshot.Scene=="grotte"||snapshot.Bag?.Grotto?.Encounter!=GrottoProgress.EncounterState.Pending)
+        && (snapshot.Bag?.AnnexEncounters??[]).All(r=>!AnnexEncounterLedger.Pending(r)||r.Key==snapshot.Scene)
         && (snapshot.Scene=="folie"||snapshot.Bag?.FolieEncounter is not { } meter||meter.Distance<meter.ThresholdSteps*FolieEncounterMeter.UnitsPerStep)
         && (snapshot.Scene switch
         {

@@ -42,6 +42,10 @@ internal static class PrologueFollyEncounter
     internal static Run StartSalamander(string name,DateTimeOffset now,NativePrologueInventory inventory)
         =>StartWithEnemies(name,now,inventory,"intro-salamandre",[PrologueEnemySkills.Salamander()]);
 
+    internal static Run StartAnnex(string name,DateTimeOffset now,NativePrologueInventory inventory,AnnexEncounterLedger.Room encounter)
+        =>StartWithEnemies(name,now,inventory,AnnexEncounterLedger.Receipt(encounter),
+            encounter.Enemies.Select(e=>AnnexEnemySkills.Create(e.Species,e.Branch,e.Rarity)).ToArray());
+
     static Run StartWithEnemies(string name,DateTimeOffset now,NativePrologueInventory inventory,string seed,Combatant[] enemies)
     {
         var p=inventory.EffectiveStatsFor("porteur");

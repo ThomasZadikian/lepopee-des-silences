@@ -56,6 +56,14 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (combat is TacticalCombat && TacticalBasicAttack.Is(skill))
             skill = TacticalBasicAttack.For(actor);
 
+        if (skill.Key == AnnexEnemySkills.Stones)
+        {
+            int stones=AnnexEnemySkills.StoneCount(actor);
+            if(stones==0) throw new DomainException("Aucune pierre accumulée.");
+            skill=AnnexEnemySkills.StoneThrow(stones);
+            AnnexEnemySkills.SpendStones(actor);
+        }
+
         if (skill.Key == MinaCombatKit.StandProud && targets.First().Side == actor.Side)
             skill = MinaCombatKit.StandProudHealing(skill);
 
@@ -163,16 +171,28 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 break;
             case "Damage":
                 // Record actual enemy PV loss for the new innate, including overkill cap.
-                var drainBefore = skill.Key == PorteurInnate.Key
-                    ? combat.Enemies.ToDictionary(t => t.Id.Value, t => t.CurrentVitality)
+                var drainBefore = skill.Key is PorteurInnate.Key or AnnexEnemySkills.Shard or AnnexEnemySkills.Gold
+                    ? combat.Allies.Concat(combat.Enemies).Where(t=>t.Side!=actor.Side)
+                        .ToDictionary(t => t.Id.Value, t => (t.CurrentVitality,t.Guard))
                     : null;
                 hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
-                    allyRedirects, allowCounterGuard: true, out interception, secondOpeningCandidates: secondOpeningCandidates, talentEvents: watcherEvents);
-                if (drainBefore != null && !combat.HealingBlocked && !actor.IsDefeated)
+                    allyRedirects, allowCounterGuard: true, out interception, damageMultiplier:skill.Key==AnnexEnemySkills.Silk?1.30m:1m,
+                    secondOpeningCandidates: secondOpeningCandidates, talentEvents: watcherEvents);
+                if (drainBefore != null && !actor.IsDefeated)
                 {
-                    var lost = combat.Enemies.Where(t => hitTargetIds.Contains(t.Id.Value))
-                        .Sum(t => Math.Max(0, drainBefore.GetValueOrDefault(t.Id.Value, t.CurrentVitality) - t.CurrentVitality));
-                    if (lost >= 2) ResolveHeal(combat, actor, skill, [actor], logEntries, lost / 2);
+                    var lost = combat.Allies.Concat(combat.Enemies).Where(t => hitTargetIds.Contains(t.Id.Value)&&drainBefore.ContainsKey(t.Id.Value))
+                        .Sum(t => Math.Max(0, drainBefore[t.Id.Value].CurrentVitality - t.CurrentVitality)
+                            +(skill.Key==PorteurInnate.Key?0:Math.Max(0,drainBefore[t.Id.Value].Guard-t.Guard)));
+                    if(skill.Key==AnnexEnemySkills.Shard)
+                    {
+                        int recoil=(int)Math.Round(lost*.5m,MidpointRounding.AwayFromZero);
+                        if(recoil>0){actor.ApplyVitalityDamage(recoil);logEntries.Add(CreateLog("DamageApplied",$"{actor.DisplayName} perd {recoil} PV par le recul.",actor,skill,[actor]));}
+                    }
+                    else if(!combat.HealingBlocked)
+                    {
+                        int heal=skill.Key==AnnexEnemySkills.Gold?(int)Math.Round(lost*.75m,MidpointRounding.AwayFromZero):lost/2;
+                        if(heal>0)ResolveHeal(combat,actor,skill,[actor],logEntries,heal);
+                    }
                 }
                 if (combat is TacticalCombat plateauDamage)
                     FinishPlateauDamage(plateauDamage, actor, skill, hitTargetIds, watcherEvents, logEntries);
@@ -713,7 +733,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         foreach (var target in targets)
         {
-            if (target.IsDefeated)
+            if (target.IsDefeated || actor.Side!=target.Side&&AnnexEnemySkills.IsBurrowed(target))
                 continue;
 
             // A Damage skill that also carries a DoT/debuff must actually connect with
@@ -725,6 +745,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
             foreach (var spec in skill.StatusEffects.Where(s => !s.AppliesToActor))
             {
+                if(spec.Key==AnnexEnemySkills.PasteStatus&&(target==actor||combat.HealingBlocked)) continue;
                 ApplyStatusEffectSpec(combat, skill, spec, target, actor);
 
                 logEntries.Add(CreateLog(
@@ -832,6 +853,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 * (double)(FrenzyOutgoingDamageMultiplier(combat, caster) * TacticalCombat.FlurryOutgoingDamageMultiplier(caster)),
                 MidpointRounding.AwayFromZero))
             : spec.Magnitude;
+
+        if(spec.Key==AnnexEnemySkills.Poison&&spec.MagnitudeIsPercentOfMax)magnitude=spec.Magnitude;
 
         // "Loi de la Marée Haute" (law.maree-haute, Pluie violacée): "+1 dégât par tour à
         // tous les DoT" — a flat bonus on flat-magnitude DoTs only; percent-of-max DoTs
@@ -974,7 +997,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             }
 
             // Phase only blocks direct damage, never a later periodic status tick.
-            if (actor.Side != target.Side && PrologueEnemySkills.IsDisappeared(target))
+            if (actor.Side != target.Side && AnnexEnemySkills.IsIntangible(target))
             {
                 hitTargetIds.Add(target.Id.Value);
                 logEntries.Add(CreateLog("ImmuneHit", $"{target.DisplayName} est intangible : aucun dégât direct.", actor, skill, [target]));
@@ -1190,7 +1213,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 maximumAfterProtection=target.Guard + target.CurrentVitality - 1;
                 logEntries.Add(CreateLog("HeroicLastBreath", $"{target.DisplayName} est sauvé à 1 PV.", target, skill, [target]));
             }
-            if (amount > 0) target.ApplyDamage(amount,maximumAfterProtection);
+            if (amount > 0) target.ApplyDamage(amount,maximumAfterProtection,physical:skill.Category=="Physical");
             if(blessing&&!target.HasPriestessBlessing)
                 logEntries.Add(CreateLog("PriestessBlessing","La bénédiction de la prêtresse absorbe la moitié du premier coup.",
                     target,skill,[target]));
@@ -1482,6 +1505,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             skill = ThomasTalents.AnalystDamage(skill);
         if (skill.Key == MinaCombatKit.StandProud && target.Side == actor.Side)
             skill = MinaCombatKit.StandProudHealing(skill);
+        if(skill.Key==AnnexEnemySkills.Stones)skill=AnnexEnemySkills.StoneThrow(AnnexEnemySkills.StoneCount(actor));
         var effect = ResolveEffectType(skill);
         if (effect is not ("Damage" or "Heal") || target.IsDefeated)
             return null;
@@ -1499,7 +1523,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (actor.Side == CombatantSide.Player && combat.TrainingBossShieldFor(target) is { } shield)
             return new(target.Id.Value, "Damage", 0, RedirectedToName: shield.DisplayName);
 
-        if (actor.Side != target.Side && PrologueEnemySkills.IsDisappeared(target))
+        if (actor.Side != target.Side && AnnexEnemySkills.IsIntangible(target))
             return new(target.Id.Value, "Damage", 0, "Immune");
 
         if (TacticalBasicAttack.Is(skill))
@@ -1543,7 +1567,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             * ManeTalents.DirectDamageMultiplier(actor, target)
             * (skill.Key == ManeTalents.Compassion ? ManeTalents.CompassionAttackMultiplier(skill) : 1m)
             * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
-            * elan);
+            * elan * (skill.Key==AnnexEnemySkills.Silk?1.30m:1m));
         if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)
             amount = 0;
         if (sharing)

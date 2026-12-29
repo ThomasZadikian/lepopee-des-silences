@@ -10,7 +10,7 @@ public partial class SideBattle
     private Approach? approach;
 
     private static bool Planted(TacticalCombatEventDto e) =>
-        e.Kind=="Item" || ExpressiveBattlePoses.IsGuard(e) || CombatArts.IsArt(e.SkillKey) ||
+        e.Kind=="Item" || e.SkillKey!=null&&AnnexEnemySkills.IsSkill(e.SkillKey)|| ExpressiveBattlePoses.IsGuard(e) || CombatArts.IsArt(e.SkillKey) ||
         e.SkillKey?.StartsWith("skill.mina.",StringComparison.Ordinal)==true ||
         e.SkillKey?.StartsWith("skill.thomas.",StringComparison.Ordinal)==true ||
         e.SkillKey?.StartsWith("skill.mane.",StringComparison.Ordinal)==true ||

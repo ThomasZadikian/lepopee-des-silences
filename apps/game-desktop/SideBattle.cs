@@ -41,6 +41,7 @@ public partial class SideBattle : Control
             BattleStage.Palier=>"battle-stage/palier-archives.webp",
             BattleStage.ProloguePreview or BattleStage.PrologueEncounter=>"battle-stage/prologue-souterrain.webp",
             BattleStage.GrottoEncounter or BattleStage.GrottoPreview=>"battle-stage/prologue-grotte-rouge.webp",
+            BattleStage.AnnexEncounter=>"battle-stage/prologue-annex.webp",
             _=>"training/island-stage.svg"
         };
     }
@@ -76,7 +77,7 @@ public partial class SideBattle : Control
     private Vector2 Canvas => new(1672, 941);
     private const float ArenaScale=1.5f;
     private Dictionary<Guid,BattleProjection.Frame> ProjectFormation(BattleProjection.Seat[] formation) =>
-        stage==BattleStage.MinaDream?ProjectDreamFormation(formation):BattleProjection.Project(formation, Canvas, ArenaScale, stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview
+        stage==BattleStage.MinaDream?ProjectDreamFormation(formation):BattleProjection.Project(formation, Canvas, ArenaScale, stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview or BattleStage.AnnexEncounter
             ? BattleProjection.FloorProfile.PrologueUnderground : BattleProjection.FloorProfile.Historical);
 
     private Texture2D Tex(string file)
@@ -106,6 +107,7 @@ public partial class SideBattle : Control
             {
                 BattleStage.PrologueEncounter or BattleStage.ProloguePreview=>"folie",
                 BattleStage.GrottoEncounter or BattleStage.GrottoPreview=>"grotte",
+                BattleStage.AnnexEncounter=>"galerie",
                 _=>null
             };
             if(audioMap!=null)ExplorationSoundscape.Attach(this,audioMap,()=>Canvas*.5f);
@@ -134,10 +136,10 @@ public partial class SideBattle : Control
                     [],15,1,2,20,reduced);
             }
             if(stage is BattleStage.GrottoEncounter or BattleStage.GrottoPreview)Tex(SalamanderBreathAtlas);
-            if(stage is BattleStage.Clearing or BattleStage.Marsh or BattleStage.GrottoEncounter or BattleStage.PrologueEncounter)
+            if(stage is BattleStage.Clearing or BattleStage.Marsh or BattleStage.GrottoEncounter or BattleStage.PrologueEncounter or BattleStage.AnnexEncounter)
                 victoryWash??=Watercolor(Tex("combat-tome/indigo.webp"));
             CaptureCameraDecor();
-            if(IsClearing||stage==BattleStage.Marsh)
+            if(IsClearing||stage is BattleStage.Marsh or BattleStage.AnnexEncounter)
                 air?.SetNaturalLight(WorldClock.NaturalLight(stage==BattleStage.Marsh?NativeProfile.NoOoluth.SeasonElapsed:NativeProfile.WorldTime.Elapsed));
             ConfigureDepth(args);
             paint.Load(Tex);
@@ -472,7 +474,7 @@ public partial class SideBattle : Control
 
     private void Finish()
     {
-        if(finished||(stage is BattleStage.Marsh or BattleStage.MinaDream or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview)&&phase!="verdict"||OpenReward())return;
+        if(finished||(stage is BattleStage.Marsh or BattleStage.MinaDream or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview or BattleStage.AnnexEncounter)&&phase!="verdict"||OpenReward())return;
         if (phase == "verdict"){finished=true;CampaignMusic.From(this)?.EndBattle(this);EmitSignal(SignalName.Finished, view.Status);}
         if ((bound == null || stage==BattleStage.ProloguePreview) && IsInsideTree() && GetTree().CurrentScene == this)
         {

@@ -63,6 +63,7 @@ public static class TacticalActionVisual
 
         foreach (var tag in skill.Tags)
         {
+            if (AnnexEnemySkills.IsSkill(skill.Key)&&tag.StartsWith("visual:annex-",StringComparison.Ordinal))return tag[VisualPrefix.Length..];
             if (tag.StartsWith(VisualPrefix, StringComparison.OrdinalIgnoreCase)
                 && FamilyCodes.TryGetValue(tag[VisualPrefix.Length..], out var explicitFamily))
                 return explicitFamily;

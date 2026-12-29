@@ -54,6 +54,24 @@ public partial class SideBattle
         GD.Print($"BATTLE_DEPTH_STAGE_OK : {(grotto?"Grotte":"Folie")} {variant}, cinq plans.");
     }
 
+    void DrawAnnexLayer(bool foreground)
+    {
+        if(stage!=BattleStage.AnnexEncounter)return;
+        // Real isolated painted props, independent of the architectural plate.
+        // Leave the central floor and formation clear in every camera pose.
+        var tint=WorldClock.ArenaTint(NativeProfile.WorldTime.Elapsed);
+        DrawSetTransformMatrix(BattleDepthScenery.Plane(cameraPose,Canvas,foreground?1.64f:.79f,foreground?.04f:.012f));
+        void Prop(string asset,Rect2 box)
+        {
+            var t=Tex("temple/atrium/"+asset+".webp");var scale=Math.Min(box.Size.X/t.GetWidth(),box.Size.Y/t.GetHeight());
+            var size=t.GetSize()*scale;
+            DrawTextureRect(t,new Rect2(box.Position+new Vector2((box.Size.X-size.X)/2,box.Size.Y-size.Y),size),false,tint);
+        }
+        if(foreground){Prop("rubble",new Rect2(-90,795,230,188));Prop("column-broken",new Rect2(1570,755,200,260));}
+        else {Prop("amphorae",new Rect2(17,320,135,112));Prop("urn",new Rect2(1515,310,112,110));}
+        WorldTransform();
+    }
+
     void DrawClearingForeground()
     {
         if(!IsClearing)return;

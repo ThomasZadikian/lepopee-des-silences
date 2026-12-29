@@ -687,7 +687,7 @@ public sealed class Combatant
     public int PreviewIncomingProtectionDamage(int amount)=>
         PreviewPriestessDamage(Tactical.CombatArts.ReduceIncomingDamage(this,amount));
 
-    public void ApplyDamage(int amount,int? maximumAfterProtection=null)
+    public void ApplyDamage(int amount,int? maximumAfterProtection=null,bool physical=true)
     {
         if (amount <= 0)
             throw new DomainException("Damage amount must be greater than zero.");
@@ -695,6 +695,7 @@ public sealed class Combatant
         if (IsDefeated)
             throw new DomainException("Defeated combatants cannot receive damage.");
 
+        if (Tactical.AnnexEnemySkills.IsBurrowed(this)) return;
         if (Tactical.TacticalCombat.IsHallHimlit(this))
             amount = Math.Min(amount, (int)Math.Min(int.MaxValue, (long)Guard + CurrentVitality - 1));
         if (amount == 0) return;
@@ -707,6 +708,7 @@ public sealed class Combatant
 
         Guard = RuntimeState.CurrentGuard;
         CurrentVitality = RuntimeState.CurrentVitality;
+        Tactical.AnnexEnemySkills.ReceiveDamage(this,physical);
 
     }
 
@@ -930,7 +932,9 @@ public sealed class Combatant
         var existing = _statusEffects.FirstOrDefault(
             e => string.Equals(e.Key, effect.Key, StringComparison.OrdinalIgnoreCase));
 
-        if (existing is not null)
+        if (existing is not null && Tactical.AnnexEnemySkills.IsCanonicalNonStacking(effect))
+        { _statusEffects.Remove(existing); _statusEffects.Add(effect); }
+        else if (existing is not null)
             existing.Reinforce(effect);
         else
             _statusEffects.Add(effect);
@@ -1034,11 +1038,12 @@ public sealed class Combatant
                     {
                         var reduced = ApplyPeriodicDamageReduction(amount, effect, incomingDamageMultiplier * (outgoingDamageMultiplier?.Invoke(effect) ?? 1m));
                         if (moveDamage is not null && reduced > 0) reduced = moveDamage(effect, reduced);
+                        if(Tactical.AnnexEnemySkills.IsBurrowed(this))reduced=0;
                         var before = CurrentVitality;
                         var guardBefore = Guard;
                         var afterProtection=PreviewIncomingProtectionDamage(reduced);
                         if (reduced > 0)
-                            ApplyDamage(reduced);
+                            ApplyDamage(reduced,physical:effect.StackOrigins.All(origin=>origin.IsPhysical));
                         events.Add(new StatusTickEvent(
                             effect.Key, effect.DisplayName, effect.Kind, afterProtection, false,
                             effect.StackSourceIds, before - CurrentVitality, IsDefeated, guardBefore - Guard, Critical:critical));

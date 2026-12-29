@@ -22,6 +22,7 @@ internal static class BattleProjection
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
     {
         ["story.mina.dream.eye"] = "dream-eye",
+        ["intro.porcelaire"]="porcelaire", ["intro.mue"]="mue", ["intro.lithophage"]="lithophage",
         ["intro.veilleur"] = "prologue-veilleur",
         ["intro.particule"] = "prologue-particule",
         ["noooluth.guette-vase"]="guette-vase",
@@ -68,6 +69,7 @@ internal static class BattleProjection
     // Art height/aspect and the fallback footprint, both used by the web camera fit.
     private static readonly Dictionary<string, (double H, double A, double Base, double Ratio)> Art = new()
     {
+        ["porcelaire"]=(.90,1.68,.78,1.55), ["mue"]=(.98,1.62,.87,1.5), ["lithophage"]=(1.03,1.60,.91,1.55),
         ["dream-eye"] = (1.84,.83,1.52,1),
         ["prologue-veilleur"] = (1.58,.78,1.3,1),
         ["prologue-particule"] = (1.05,1.1,.95,1),

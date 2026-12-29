@@ -215,7 +215,7 @@ public sealed partial class CombatSkillEffectResolver
         if (target.IsDefeated || amount <= 0) return 0;
         var before = target.CurrentVitality;
         var guardBefore = target.Guard;
-        target.ApplyDamage(amount);
+        target.ApplyDamage(amount,physical:skill.Category=="Physical");
         target.RecordLastAttacker(actor.Id.Value);
         target.RecordDamageTaken(amount);
         var hp = before - target.CurrentVitality;

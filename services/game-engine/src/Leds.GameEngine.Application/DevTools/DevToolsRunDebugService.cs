@@ -552,7 +552,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         return key switch
         {
-            "poison" => CombatStatusEffect.Create("poison", "Poison", StatusEffectKind.DamageOverTime, currentTick, dur, magnitude: 8, stacks: s, tickInterval: CombatTime.TicksPerTurn),
+            "poison" => AnnexEnemySkills.CanonicalPoison(currentTick),
             "burn" => CombatStatusEffect.Create("burn", "Brûlure", StatusEffectKind.DamageOverTime, currentTick, dur, magnitude: 12, stacks: s, tickInterval: 3000),
             "regen" => CombatStatusEffect.Create("regen", "Régénération", StatusEffectKind.HealOverTime, currentTick, dur, magnitude: 10, stacks: s, tickInterval: CombatTime.TicksPerTurn),
             "atk-up" => CombatStatusEffect.Create("atk-up", "Attaque +", StatusEffectKind.StatModifier, currentTick, dur, magnitude: 8, stacks: s, stat: CombatStat.AttackPower),
@@ -561,9 +561,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             "def-down" => CombatStatusEffect.Create("def-down", "Défense −", StatusEffectKind.StatModifier, currentTick, dur, magnitude: -8, stacks: s, stat: CombatStat.Defense),
             "stun" => CombatStatusEffect.Create("stun", "Étourdi", StatusEffectKind.Stun, currentTick, dur, stacks: s),
             "silence" => CombatStatusEffect.Create("silence", "Silence", StatusEffectKind.Silence, currentTick, dur, stacks: s),
-            "slow" => CombatStatusEffect.Create(
-                "debug.slow", "Ralentissement", StatusEffectKind.StatModifier, currentTick, dur,
-                magnitude: -50, stacks: s, stat: CombatStat.Speed, isMagnitudePercentOfBaseStat: true),
+            "slow" => AnnexEnemySkills.CanonicalSlow(currentTick),
             _ => throw new DomainException(
                 $"Unknown debug status '{statusKey}'. Try: poison, burn, regen, atk-up, atk-down, def-up, def-down, stun, silence, slow.")
         };

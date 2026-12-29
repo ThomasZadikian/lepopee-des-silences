@@ -9,6 +9,7 @@ internal static class BattleMotionTiming
     internal static Timing For(TacticalCombatEventDto e,bool reduced)
     {
         if(reduced)return new(.38f,.205f);
+        if(e.SkillKey!=null&&Leds.GameEngine.Domain.Combats.Tactical.AnnexEnemySkills.IsSkill(e.SkillKey))return new(1.65f,.91f);
         if(e.SkillKey=="skill.story.eye.regard-infini")return new(3.2f,1.55f);
         if(e.SkillKey=="skill.intro.veilleur.disparition")return new(1.4f,.68f);
         if(e.SkillKey=="skill.intro.particule.chuchotement")return new(2.1f,1.23f);

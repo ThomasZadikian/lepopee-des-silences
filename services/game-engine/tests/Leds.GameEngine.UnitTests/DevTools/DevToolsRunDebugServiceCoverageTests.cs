@@ -1,6 +1,7 @@
 using System.Reflection;
 using FluentAssertions;
 using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Common;
 
@@ -21,7 +22,7 @@ public sealed class DevToolsRunDebugServiceCoverageTests
         ?? throw new InvalidOperationException("MapClimate was not found.");
 
     [Theory]
-    [InlineData("poison", StatusEffectKind.DamageOverTime, 8, null)]
+    [InlineData("poison", StatusEffectKind.DamageOverTime, 7, null)]
     [InlineData("burn", StatusEffectKind.DamageOverTime, 12, null)]
     [InlineData("regen", StatusEffectKind.HealOverTime, 10, null)]
     [InlineData("atk-up", StatusEffectKind.StatModifier, 8, "AttackPower")]
@@ -30,7 +31,7 @@ public sealed class DevToolsRunDebugServiceCoverageTests
     [InlineData("def-down", StatusEffectKind.StatModifier, -8, "Defense")]
     [InlineData("stun", StatusEffectKind.Stun, 0, null)]
     [InlineData("silence", StatusEffectKind.Silence, 0, null)]
-    [InlineData("slow", StatusEffectKind.StatModifier, -50, "Speed")]
+    [InlineData("slow", StatusEffectKind.StatModifier, -30, "Speed")]
     public void BuildDebugStatus_ShouldMapEverySupportedPreset(
         string key,
         StatusEffectKind expectedKind,
@@ -41,8 +42,22 @@ public sealed class DevToolsRunDebugServiceCoverageTests
 
         effect.Kind.Should().Be(expectedKind);
         effect.Magnitude.Should().Be(expectedMagnitude);
-        effect.Stacks.Should().Be(3);
-        effect.ExpiresAtTick.Should().Be(2050);
+        // The two canonical effects deliberately ignore debug duration and
+        // stack overrides; their gameplay contract is shared with the bestiary.
+        bool canonical=key is "poison" or "slow";
+        effect.Stacks.Should().Be(canonical?1:3);
+        effect.ExpiresAtTick.Should().Be(canonical?50+5*CombatTime.TicksPerTurn:2050);
+        if(key=="poison")
+        {
+            effect.Key.Should().Be("poison");
+            effect.IsMagnitudePercentOfMax.Should().BeTrue();
+            effect.TickInterval.Should().Be(CombatTime.TicksPerTurn);
+        }
+        if(key=="slow")
+        {
+            effect.Key.Should().Be("slow");
+            effect.IsMagnitudePercentOfBaseStat.Should().BeTrue();
+        }
         if (expectedStat is not null)
         {
             effect.Stat.ToString().Should().Be(expectedStat);
@@ -52,7 +67,7 @@ public sealed class DevToolsRunDebugServiceCoverageTests
     [Fact]
     public void BuildDebugStatus_ShouldUseDefaultDurationAndClampStacks()
     {
-        var effect = InvokeBuildStatus("poison", stacks: 0, durationTicks: 0, currentTick: 10);
+        var effect = InvokeBuildStatus("burn", stacks: 0, durationTicks: 0, currentTick: 10);
 
         effect.Stacks.Should().Be(1);
         effect.ExpiresAtTick.Should().Be(6010);

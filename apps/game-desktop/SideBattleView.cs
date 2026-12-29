@@ -107,6 +107,13 @@ public partial class SideBattle
         if(DreamEyeOffset(id) is Vector2 dreamOffset)return dreamOffset;
         if(ScriptedOffset(id) is Vector2 scripted)return scripted;
         if (reduced || phase != "action" || cue == null || !frames.TryGetValue(cue.ActorId, out var actor)) return Vector2.Zero;
+        if(cue.SkillKey==AnnexEnemySkills.Emerge&&cue.ActorId==id&&cue.TargetId is Guid victim&&frames.TryGetValue(victim,out var under))
+        {
+            // Travel occurs below ground; surface under the target only during
+            // the authored emergence window, then return to the existing rank.
+            float progress=BattleCharsets.Progress(elapsed,contactAt,motionDuration);
+            return progress is >=.28f and <=.79f?under.Foot-actor.Foot:Vector2.Zero;
+        }
         var t = elapsed<=contactAt ? .44f*elapsed/Math.Max(.001f,contactAt)
             : .44f+.56f*(elapsed-contactAt)/Math.Max(.001f,motionDuration-contactAt);
         t=Mathf.Clamp(t,0,1);
@@ -244,6 +251,8 @@ public partial class SideBattle
             int frame=reduced||phase=="opening"||DreamFrozen(seat.Id)?0:BattleCharsets.Frame(seat.Figure,visualClock+index*.43f,action?cue:null,progress,age);
             var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
             if(ActionPresentation(seat.Id) is {} strike)frame=strike.Pose;
+            if(seat.Figure=="lithophage"&&!reduced&&action&&cue?.SkillKey==AnnexEnemySkills.Tunnel)frame=progress<.45f?4:14;
+            if(seat.Figure=="lithophage"&&!reduced&&action&&cue?.SkillKey==AnnexEnemySkills.Emerge)frame=progress<.32f?14:progress<.68f?12:11;
             if(ExpressiveBattlePoses.Hero(seat.Figure)&&!(action&&approach.HasValue))
             {
                 var stats=roster.FirstOrDefault(u=>u.Combatant.Id==seat.Id)?.Combatant;
@@ -343,7 +352,7 @@ public partial class SideBattle
             if(UndergroundLantern() is Vector2 lamp)
                 c=c.Lerp(new Color(1.34f,.93f,.57f,1),(1-Mathf.SmoothStep(0,170,foot.DistanceTo(lamp)))*.64f);
         }
-        if(IsClearing||stage==BattleStage.Marsh)
+        if(IsClearing||stage is BattleStage.Marsh or BattleStage.AnnexEncounter)
         {
             var time=stage==BattleStage.Marsh?NativeProfile.NoOoluth.SeasonElapsed:NativeProfile.WorldTime.Elapsed;
             c*=WorldClock.ArenaTint(time);
@@ -418,6 +427,12 @@ public partial class SideBattle
             float vanish=s.Figure=="prologue-veilleur"&&phase=="action"&&cue?.ActorId==s.Id&&cue.SkillKey==PrologueEnemySkills.Disappear
                 ?Mathf.SmoothStep(0,contactAt,elapsed):intangible?1:0;
             tint.A*=1-.5f*vanish;
+            if(s.Figure=="lithophage"&&roster.Any(u=>u.Combatant.Id==s.Id&&u.Combatant.StatusEffects.Any(e=>e.Key==AnnexEnemySkills.Burrow)))tint.A*=.12f;
+            if(!reduced&&s.Figure=="lithophage"&&cue?.ActorId==s.Id&&cue.SkillKey==AnnexEnemySkills.Emerge&&phase=="action")
+            {
+                float p=BattleCharsets.Progress(elapsed,contactAt,motionDuration);
+                tint.A*=Mathf.SmoothStep(.25f,.40f,p)*(1-Mathf.SmoothStep(.67f,.79f,p))+Mathf.SmoothStep(.83f,.98f,p);
+            }
             DrawPose(Vector2.Zero,tint);
             if(s.Figure=="porteur"&&source is Rect2 cell)
             {
@@ -864,7 +879,7 @@ public partial class SideBattle
             var size=texture.GetSize()*scale;DrawRect(new Rect2(Vector2.Zero,Canvas),new Color(.025f,.025f,.06f));
             DrawTextureRect(texture,new Rect2((Canvas-size)/2,size),false);
         }
-        else DrawTextureRect(texture,new Rect2(Vector2.Zero,Canvas),false,stage==BattleStage.Marsh?WorldClock.ArenaTint(NativeProfile.NoOoluth.SeasonElapsed):Colors.White);
+        else DrawTextureRect(texture,new Rect2(Vector2.Zero,Canvas),false,stage==BattleStage.Marsh?WorldClock.ArenaTint(NativeProfile.NoOoluth.SeasonElapsed):stage==BattleStage.AnnexEncounter?WorldClock.ArenaTint(NativeProfile.WorldTime.Elapsed):Colors.White);
     }
     private readonly BattleArtSeal artSeal=new();
     private bool ArtSealActive => phase=="action"&&elapsed<motionDuration&&cue!=null&&
@@ -884,22 +899,22 @@ public partial class SideBattle
         WorldTransform();
         if (!IsClearing && battleDepth==null) DrawBattleBackdrop();
         if(dreamSky!=null)DrawTextureRect(dreamSky.Texture,new Rect2(Vector2.Zero,Canvas),false);
-        battleDepth?.DrawMiddle(this);
+        battleDepth?.DrawMiddle(this);DrawAnnexLayer(false);
         DrawUndergroundLights();
         if(ShowingVictory)
         {
             VictoryParty();
             battleDepth?.DrawForeground(this,visualClock,reduced);
-            DrawClearingForeground();
+            DrawClearingForeground();DrawAnnexLayer(true);
             ScreenTransform();DrawVictory();checkingDraw=false;return;
         }
         DrawRankGround();MarkFormation();DrawCombatVeil();DrawInvocationLight();DrawArtSeal();DrawDreamEyeLight();
         if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
             DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));
-        Figures();DrawPersistentFigures();
+        Figures();DrawPersistentFigures();DrawAnnexEffects();
         if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.FlameBreath)DrawSalamanderBreath();
         battleDepth?.DrawForeground(this,visualClock,reduced);
-        DrawClearingForeground();
+        DrawClearingForeground();DrawAnnexLayer(true);
         ScreenTransform();
         if(DrawDreamDialogue()||DrawScriptedDialogue()||DrawReward()||DrawTutorialGuard())return;
         if (phase is "opening" or "verdict")

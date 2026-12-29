@@ -107,7 +107,7 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
         if(stage==BattleStage.Clearing)
             return Experience.Preview(new JourneyExperience(),"clearing.wolf",View);
         if(scenarioInventory==null)return [];
-        var receipt=stage==BattleStage.Marsh?MarshHunter.Key:stage==BattleStage.GrottoEncounter?"grotto.salamander":"folie."+(scenarioInventory.FolieEncounters.Completed+1);
+        var receipt=stage==BattleStage.AnnexEncounter?Run.Seed:stage==BattleStage.Marsh?MarshHunter.Key:stage==BattleStage.GrottoEncounter?"grotto.salamander":"folie."+(scenarioInventory.FolieEncounters.Completed+1);
         return Experience.Preview(scenarioInventory.Experience,receipt,View);
     }
     private HashSet<Guid> mirroredItems = [];
@@ -137,9 +137,9 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
         var response=await BattleCommandRouter.Send(Run,o,this,this,this,resolver,enemies,outcome,CancellationToken.None);
         View = response.Combat;
         Experience.Observe(response.Events,View);
-        if(scenarioInventory is { ArtsIntroduced:true } inventory)
+        if(scenarioInventory is {} inventory&&(inventory.ArtsIntroduced||Run.Seed.StartsWith("annexe-",StringComparison.Ordinal)))
         {
-            inventory.SyncCombatResources(fightBefore);
+            inventory.SyncCombatResources(fightBefore,allowBeforeArts:Run.Seed.StartsWith("annexe-",StringComparison.Ordinal));
             foreach(var enemy in fightBefore.Enemies.Where(enemy=>Run.KnowsAnalyzedEnemy(enemy.SourceDefinitionKey)))
                 inventory.RememberAnalyzedEnemy(enemy.SourceDefinitionKey);
         }

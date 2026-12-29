@@ -2,7 +2,7 @@ using Godot;
 
 // Approved, single native combat screen. Stage is only the presentation context;
 // all encounters, including training and scripted bosses, use TacticalCombat.
-internal enum BattleStage { Training, Clearing, Hall, Palier, ProloguePreview, PrologueEncounter, GrottoEncounter, GrottoPreview, Marsh, MinaDream }
+internal enum BattleStage { Training, Clearing, Hall, Palier, ProloguePreview, PrologueEncounter, GrottoEncounter, GrottoPreview, Marsh, MinaDream, AnnexEncounter }
 
 internal static class BattleScreen
 {
@@ -84,6 +84,28 @@ internal static class BattleScreen
             }
         };
         if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la rencontre de la Folie.");}
+    }
+
+    internal static void OpenAnnex(SceneTree tree,NativePrologueInventory inventory,NativePrologueSave.Snapshot checkpoint)
+    {
+        var tx=new AnnexBattleTransaction(inventory,checkpoint);
+        if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(checkpoint))
+            throw new InvalidOperationException("Impossible de sauvegarder la rencontre d’annexe.");
+        var battle=Instantiate();
+        battle.Configure(BattleStage.AnnexEncounter,tx.Session,NativePrologueTravel.RoomName(checkpoint.Scene));
+        battle.Finished+=status=>
+        {
+            if(tx.Finish(status) is {} completed)
+            {
+                NativeProfile.Inventory=tx.Inventory;NativePrologueTravel.Pass(tree,completed);
+            }
+            else
+            {
+                NativeProfile.Resume=null;NativeProfile.NewPrologue=false;NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=false;
+                if(tree.ChangeSceneToFile(NativeProfile.MenuScene)!=Error.Ok)throw new InvalidOperationException("Retour au titre impossible.");
+            }
+        };
+        if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la rencontre d’annexe.");}
     }
 
     internal static void OpenGrotto(SceneTree tree,NativePrologueInventory inventory,NativePrologueSave.Snapshot? checkpoint)

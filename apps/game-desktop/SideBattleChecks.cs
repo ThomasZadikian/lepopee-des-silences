@@ -216,7 +216,7 @@ public partial class SideBattle
     // Called by the actual encounter proofs, not by an isolated mock roster.
     internal void VerifyMonsterLiveAtlases()
     {
-        string[] expressive=["prologue-veilleur","prologue-particule","prologue-salamandre","guette-vase","dream-eye"];
+        string[] expressive=["porcelaire","mue","lithophage","prologue-veilleur","prologue-particule","prologue-salamandre","guette-vase","dream-eye"];
         var monsters=seats.Where(s=>!s.Ally&&expressive.Contains(s.Figure)).ToArray();
         if(monsters.Length==0)throw new Exception("Le combat attendu ne contient aucun monstre Pixel expressif.");
         foreach(var seat in monsters)

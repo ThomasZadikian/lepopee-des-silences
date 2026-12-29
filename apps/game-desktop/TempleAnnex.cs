@@ -23,11 +23,13 @@ public partial class TempleAnnex : Node2D
     readonly bool reduced=PlayerPreferences.Current.Reduced;
     Vector2 extent,foot;
     float steps,elapsed;
-    int row=3,campArrival=2;
-    bool flip,transitioning,connected;
+    int row=3,campArrival=2,encounterLevel=1;
+    bool flip,transitioning,connected,encounterOpening;
+    float encounterSaveDistance;
+    bool EncounterEnabled=>connected&&AnnexEncounterLedger.Eligible(link.Key)&&!OS.GetCmdlineUserArgs().Contains("--annex-flow-smoke")&&!OS.GetCmdlineUserArgs().Contains("--world-clock-smoke");
     static readonly int[] Rows=[0,1,2,4,3];
     CampGrid Grid=>scenery.Grid;
-    bool CanExplore=>!transitioning&&!menu.Visible&&!notebook.IsOpen&&!arts.BlocksMovement;
+    bool CanExplore=>!encounterOpening&&!transitioning&&!menu.Visible&&!notebook.IsOpen&&!arts.BlocksMovement;
 
     public override void _Ready()
     {
@@ -66,6 +68,7 @@ public partial class TempleAnnex : Node2D
                 campArrival=resume.CampArrival==0?2:resume.CampArrival;
                 foot=Grid.Recover(new(resume.X,resume.Y),TempleAnnexLinks.Entrance);
             }
+            if(EncounterEnabled)encounterLevel=AnnexEncounterLedger.PartyLevel(NativeProfile.Inventory);
             veil=new(()=>NativeProfile.ArtsIntroduced);
             BuildUi();
             bool windowed=link.Parent is "temple" or "gallery";
@@ -76,7 +79,12 @@ public partial class TempleAnnex : Node2D
             ExplorationSoundscape.Attach(this,link.Parent=="folie"?"folie":"galerie",()=>foot);
             exitMarker=new(world,"Retour",TempleAnnexLinks.Entrance,TempleAnnexLinks.Door,Grid,reduced);
             scenery.VerifyCompleteLayers();Layout(0,0);
-            if(connected){Save();NativePrologueTravel.Arrive(this,link.Key,false,Leg(TempleAnnexLinks.Door,foot));}
+            if(connected)
+            {
+                Save();
+                if(EncounterEnabled&&NativeProfile.Inventory.AnnexEncounters.EncounterPending(link.Key))BeginEncounter();
+                NativePrologueTravel.Arrive(this,link.Key,encounterOpening||foot.DistanceTo(TempleAnnexLinks.Entrance)>=4,Leg(TempleAnnexLinks.Door,foot));
+            }
             if(ExplorationMapAudit.Start(this,world,Grid,extent,TempleAnnexLinks.Entrance,link.Key,TempleAnnexLinks.Door))return;
         }
         catch(Exception ex){GD.PushError("Annexe : "+ex);GetTree().Quit(1);}
@@ -115,7 +123,7 @@ public partial class TempleAnnex : Node2D
     void OpenMenu(){if(!CanExplore)return;path.Clear();arts.CancelContext();menu.Present("Menu","Poursuivre la traversée ou revenir à l’écran titre.","",null,true);menu.Show();}
     public override void _UnhandledInput(InputEvent e)
     {
-        if(transitioning)return;
+        if(transitioning||encounterOpening)return;
         if(menu.Visible){if(e is InputEventKey{Pressed:true,Echo:false} k&&k.IsActionPressed(GameControls.Cancel))menu.Hide();return;}
         if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} key)
@@ -144,17 +152,36 @@ public partial class TempleAnnex : Node2D
         elapsed+=dt;var previous=foot;
         if(CanExplore)
         {
+            if(EncounterEnabled&&NativeProfile.Inventory.AnnexEncounters.EncounterPending(link.Key)){BeginEncounter();return;}
             if(veil.Active&&veil.Advance(dt))Save();
             var direction=controls?ExplorationMovement.Direction():Vector2.Zero;
             if(direction!=Vector2.Zero){path.Clear();foot=ExplorationMovement.Move(foot,direction,185*dt,Grid.Can);}
             else foot=ExplorationMovement.Follow(foot,path,185*dt,Grid.Can,out _);
             if(connected&&ExplorationPassageSequence.Reached(previous,foot,TempleAnnexLinks.Door,Grid,46)){Return();return;}
+            if(EncounterEnabled)
+            {
+                float traversed=foot.DistanceTo(previous);
+                if(NativeProfile.Inventory.AnnexEncounters.Observe(link.Key,traversed,encounterLevel))
+                {BeginEncounter();return;}
+                encounterSaveDistance+=traversed;if(encounterSaveDistance>=90){encounterSaveDistance=0;Save();}
+            }
         }
         var motion=foot-previous;float distance=motion.Length();
         if(distance>.01f){steps+=distance;row=Rows[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(motion.X),motion.Y)*4/Mathf.Pi)];flip=motion.X<0;}
         Layout(distance,dt);
     }
     ExplorationPassageSequence.Walk Leg(Vector2 from,Vector2 to)=>new(world,hero,Grid,from,to,Light:(s,p)=>light.Apply(s,p/extent,.42f));
+    void BeginEncounter()
+    {
+        if(encounterOpening||transitioning)return;
+        encounterOpening=true;path.Clear();arts.CancelContext();if(veil.Active)veil.Toggle();
+        CallDeferred(nameof(OpenEncounter));
+    }
+    void OpenEncounter()
+    {
+        try{BattleScreen.OpenAnnex(GetTree(),NativeProfile.Inventory,Checkpoint());}
+        catch(Exception ex){encounterOpening=false;GD.PushError("Rencontre d’annexe : "+ex);}
+    }
     void Return()
     {
         transitioning=true;path.Clear();arts.CancelContext();if(veil.Active)veil.Toggle();
@@ -176,6 +203,15 @@ public partial class TempleAnnex : Node2D
         exitMarker?.Update(elapsed,!transitioning);
         notebookButton.Visible=artButton.Visible=menuButton.Visible=!menu.Visible&&!transitioning;
         artButton.Disabled=!NativeProfile.ArtsIntroduced||transitioning;hud.QueueRedraw();
+    }
+    internal Vector2 AnnexBattleFoot=>foot;
+    internal Vector2 VerifyEncounterWalk()
+    {
+        if(!EncounterEnabled||NativeProfile.Inventory.AnnexEncounters.EncounterPending(link.Key))throw new Exception("Compteur de pas initial incorrect.");
+        Go(foot-new Vector2(0,100));
+        for(int i=0;i<100&&!encounterOpening;i++)Tick(.05f,false);
+        if(!encounterOpening||!NativeProfile.Inventory.AnnexEncounters.EncounterPending(link.Key))throw new Exception("Marche sans rencontre.");
+        return foot;
     }
     // Same native grid and path movement used by the real input handler.
     internal NativePrologueSave.Snapshot VerifyRoom()
