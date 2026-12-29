@@ -265,3 +265,25 @@ Une fois les quatre observations acquises, examiner de nouveau le support de la 
 ### Recette
 
 Le test `noooluth-lab-smoke` vérifie la Télékinésie depuis une position de test puis commence une seconde partie de test à la lisière. Il utilise le déplacement réel entre les quatre relevés, vérifie l’erreur, la reprise après changement de saison et la collecte unique. Le retour en ville utilise une position de test près d’Arthur. Le scénario vérifie le refus, la remise, la réouverture d’archives manuelles et l’équipement des bottes. `noooluth-story-gates-smoke` contrôle les quatre appuis dans les six climats. En recette Windows, vérifier la distinction des trois formes sans son, le volume des bruissements, les déplacements des animaux, le contraste des nervures et la lisibilité des quatre boutons.
+
+## Lot 7.6 · La cloche d’en dessous
+
+Après le briefing de Moteno, approcher du poteau à l’ouest de l’abri des Pilotis. Trois coups se font entendre sans arrêter la marche. Utiliser **E** ou cliquer à proximité pour examiner un indice. Le rythme se lit aussi dans les rides, sur le fil et grâce à trois losanges pendant l’observation. Aucune saisie en cadence n’est nécessaire.
+
+### Deux étages pour un même fil
+
+| Lieu | Ce que le joueur peut faire |
+| --- | --- |
+| Racines vers la capitale (T8) | Frapper le battant. Suivre la corde vers le nord ou l’onde vers l’est. |
+| Terrasses (I3) | Observer la flaque et la direction du fil. |
+| Arches des racines (I2) | Écouter l’écho sur la voie basse, puis emprunter la rampe et suivre les gouttes depuis le tablier, ou effectuer le parcours inverse. |
+| Ravin (I1) | Repérer l’attache de cuivre, dégagée par la sécheresse. |
+| Voûte vivante (V) | Observer le Tisseur, examiner la soie après sa fuite ou faire intervenir Mina. |
+
+Le battant, les deux hauteurs et le Tisseur suffisent pour comprendre la réponse des anciennes cordes de chantier. Le carnet accepte les observations dans le désordre, y compris si le joueur arrive par le ravin. Les Terrasses, l’attache et les fibres révélées par le Voile enrichissent la lecture. Le gel fait tomber des cristaux au rythme du fil et la transition y dépose de la rosée. Les accès de crue et d’obscurité conservent leurs règles. Le convoi nocturne de salamandres reste une extension distincte.
+
+### Le panier
+
+La Télékinésie sous la Voûte immobilise le battant pour 10 PM. Une fois le battant calé, le joueur peut revenir au treuil sans répéter la dépense. La manivelle aux Pilotis fonctionne sans Art. Après avoir compris le signal, le joueur peut laisser le panier en place puis y revenir. Sa descente donne une goupille de treuil et révèle le dessin dans **Carnet → Pistes**. La corde indique l’abri à l’est. Aucun marqueur supplémentaire sur la carte, aucun bonus de statistiques.
+
+L’événement régional `roots-bell` conserve les indices et l’état du treuil. La collecte unique `roots-maintenance` persiste dans le sac. Les sauvegardes antérieures commencent sans indice. Les contrôles `noooluth-story-gates-smoke` vérifient les appuis et les trajets aller-retour entre les deux hauteurs et entre les Pilotis et la Voûte. Le scénario `noooluth-lab-smoke` vérifie les trois temps en sourdine, les deux moyens de manœuvrer le panier, les reprises sur disque, la fuite du Tisseur, le Voile, les cinq onglets du carnet et l’unicité de la récompense (`NOOOLUTH_BELL_OK`).

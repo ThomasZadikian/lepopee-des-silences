@@ -95,6 +95,7 @@ internal sealed partial class NativePrologueInventory
         =>Discover(id,ExperienceRules.BasinKind(id),present,title:title);
     internal bool TrySpendPalaceShards(int amount)=>wallet.TrySpendCurrency(amount);
     internal const string ScoutCache="noooluth-first-roof";
+    internal const string MaintenanceSite="roots-maintenance",PinKey="roots-winch-pin";
     internal const string HuskSite="red-4-husk";
     internal bool HasHusk=>collected.TryGetValue(HuskSite,out var husk)&&husk.Quantity==1;
     internal bool LineBoots()
@@ -104,7 +105,7 @@ internal sealed partial class NativePrologueInventory
         collected[HuskSite].ConsumeOne();
         return true;
     }
-    static int PickupSiteLimit=>3+CrystalSites.Length+HerbSites.Length+3+LensHiddenSites.Length+AlexRewardSites.Length+FolieSites.Length+FernSites.Length;
+    static int PickupSiteLimit=>4+CrystalSites.Length+HerbSites.Length+3+LensHiddenSites.Length+AlexRewardSites.Length+FolieSites.Length+FernSites.Length;
     internal static readonly string[] CrystalSites=["cristal-tente","cristal-sentier"];
     internal static readonly string[] HerbSites=["herbe-ouest","herbe-sud","herbe-est"];
     internal sealed record PickupRecord(string Site,Guid ItemId,DateTime CreatedAtUtc,bool Consumed=false);
@@ -303,7 +304,7 @@ internal sealed partial class NativePrologueInventory
     internal IEnumerable<RunItem> Items=>collected.Values.Concat(purchasedSupplies).Where(i=>i.Quantity>0);
     internal int Count(string key)=>Items.Where(i=>i.DefinitionKey==key).Sum(i=>i.Quantity);
     internal bool Collected(string site)=>collected.ContainsKey(site);
-    internal static bool IsSite(string? site)=>site is HuskSite or ScoutCache||CrystalSites.Contains(site)||HerbSites.Contains(site)||site is PencilSite or BlueSite or LensRedSite||LensHiddenSites.Contains(site)||AlexRewardSites.Contains(site)||FolieSites.Contains(site)||FernSites.Contains(site)||site==HotelAppleSite;
+    internal static bool IsSite(string? site)=>site is MaintenanceSite or HuskSite or ScoutCache||CrystalSites.Contains(site)||HerbSites.Contains(site)||site is PencilSite or BlueSite or LensRedSite||LensHiddenSites.Contains(site)||AlexRewardSites.Contains(site)||FolieSites.Contains(site)||FernSites.Contains(site)||site==HotelAppleSite;
     static bool IsHerb(string site)=>site==ScoutCache||FolieHerbSites.Contains(site)||HerbSites.Contains(site)||site==AlexRewardSites[0]||site==AlexRewardSites[1];
     static bool CanConsume(string site)=>site==HuskSite||IsHerb(site)||site is PencilSite or BlueSite or LensRedSite||LensHiddenSites.Contains(site)||site==AlexRewardSites[2]||site==FolieFragmentSite||site==FolieKeySite||FernRedSites.Contains(site)||site==HotelAppleSite;
 
@@ -317,7 +318,10 @@ internal sealed partial class NativePrologueInventory
             companions[key]=PlayerRuntimeState.Create(limits.Vitality,[],mana:limits.Mana,maxMana:limits.Mana);
     }
 
-    static RunItem Definition(string site)=>site==HuskSite?
+    static RunItem Definition(string site)=>site==MaintenanceSite?
+        RunItem.Create(PinKey,"Goupille de treuil","Dans la trousse des Pilotis, cette cheville d’arrêt était enveloppée dans le dessin de la plateforme.",
+            RunItemType.Passive,RunItemRarity.Rare,1,RunItemEffectType.None,0,isUsableInCombat:false,isUsableOutsideCombat:false):
+        site==HuskSite?
         RunItem.Create(NoOoluthEquipment.HuskKey,NoOoluthEquipment.HuskName,NoOoluthEquipment.HuskDescription,
             RunItemType.Consumable,RunItemRarity.Rare,1,RunItemEffectType.None,0,isUsableInCombat:false,isUsableOutsideCombat:false):
         site==HotelAppleSite?HotelFinds.CreateApple():IsHerb(site)?ClearingEncounter.CreateHerb():
@@ -336,14 +340,14 @@ internal sealed partial class NativePrologueInventory
             record.CreatedAtUtc,category:definition.Category,usageMode:definition.UsageMode,lifecycle:definition.Lifecycle,maxStack:definition.MaxStack,isUsableInCombat:definition.IsUsableInCombat,isUsableOutsideCombat:definition.IsUsableOutsideCombat,
             tacticalRange:definition.TacticalRange,tacticalAreaShape:definition.TacticalAreaShape,requiresLineOfSight:definition.RequiresLineOfSight,origin:AlexRewardSites.Contains(record.Site)
                 ?new RunItemOrigin(RunItemOriginKind.Gift,"Camp des fouilles","Maître d’œuvre Basile")
-                :new RunItemOrigin(RunItemOriginKind.Exploration,record.Site==HuskSite?"Clairière écarlate":record.Site==ScoutCache?"Le Premier toit":record.Site==HotelAppleSite?"Hôtel de No’Ooluth":FernSites.Contains(record.Site)?"Faille des fougères":FolieSites.Contains(record.Site)?"Chambre de la Folie":record.Site==LensRedSite||LensHiddenSites.Contains(record.Site)?"Chambre des lentilles":record.Site is PencilSite or BlueSite?"Vestibule du temple":"Camp des fouilles"));
+                :new RunItemOrigin(RunItemOriginKind.Exploration,record.Site==MaintenanceSite?"Les Pilotis":record.Site==HuskSite?"Clairière écarlate":record.Site==ScoutCache?"Le Premier toit":record.Site==HotelAppleSite?"Hôtel de No’Ooluth":FernSites.Contains(record.Site)?"Faille des fougères":FolieSites.Contains(record.Site)?"Chambre de la Folie":record.Site==LensRedSite||LensHiddenSites.Contains(record.Site)?"Chambre des lentilles":record.Site is PencilSite or BlueSite?"Vestibule du temple":"Camp des fouilles"));
         if(record.Consumed)item.ConsumeOne();
         return item;
     }
 
     internal RunItem? Collect(string site,IEnumerable<string>? present=null)
     {
-        if(site is ScoutCache or HuskSite&&!ExplorerEquipmentIntroduced)return null;
+        if(site is ScoutCache or HuskSite or MaintenanceSite&&!ExplorerEquipmentIntroduced)return null;
         if(!IsSite(site)||site==FernChestSite||FernRedSites.Contains(site)&&!FernIntroComplete||AlexRewardSites.Contains(site)||Collected(site)||(LensHiddenSites.Contains(site)||FolieSites.Contains(site))&&!ArtsIntroduced)return null;
         var item=CreatePickup(new PickupRecord(site,Guid.NewGuid(),DateTime.UtcNow));
         collected.Add(site,item);

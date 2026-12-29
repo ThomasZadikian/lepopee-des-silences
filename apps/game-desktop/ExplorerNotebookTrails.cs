@@ -1,4 +1,5 @@
 using Godot;
+using Bell=NoOoluthProgress.Bell;
 using Grove=NoOoluthProgress.Grove;
 using Survey=NoOoluthProgress.Survey;
 using Track=NoOoluthProgress.Track;
@@ -8,7 +9,7 @@ internal sealed partial class ExplorerNotebook
     Func<IReadOnlyList<Trail>?>? readTrails;
     Action<string?>? chooseTrail;
     string? selectedTrail;
-    enum FieldNote { None, Shore, Calf, Survey, Grove }
+    enum FieldNote { None, Shore, Calf, Survey, Grove, Bell }
     FieldNote fieldNote;
     bool readingShore=>fieldNote==FieldNote.Shore;
     bool readingCalf=>fieldNote==FieldNote.Calf;
@@ -40,7 +41,7 @@ internal sealed partial class ExplorerNotebook
         }
         void ActionButton(string name,string label,int x,int y,int width,Action press)
         {
-            var button=Styled(label,new(x,y),new(width,52),width<150?18:21);
+            var button=Styled(label,new(x,y),new(width,52),width<110?15:width<150?18:21);
             button.Name=name;button.Pressed+=press;journal.AddChild(button);button.ResetSize();
         }
 
@@ -54,18 +55,56 @@ internal sealed partial class ExplorerNotebook
         if(survey!=0)notes.Add((FieldNote.Survey,"SurveyNotes","La ligne qui marchait","La lisière"));
         var folds=progress.Folds;
         if(folds!=0)notes.Add((FieldNote.Grove,"GroveNotes","Les arbres qui respirent","Bosquet"));
+        var bell=progress.Knocks;
+        if(bell!=0)notes.Add((FieldNote.Bell,"BellNotes","La cloche d’en dessous","Cloche"));
         for(int i=0;i<notes.Count;i++)
         {
             var (note,name,full,shortTitle)=notes[i];
             int pitch=528/notes.Count;
             string label=fieldNote==note?(notes.Count>=3?"Retour":"Retour aux pistes"):notes.Count>=3?shortTitle:full;
-            if(notes.Count==4&&fieldNote!=note)
-                label=note switch{FieldNote.Calf=>"Petits",FieldNote.Shore=>"Rivage",FieldNote.Survey=>"Crêtes",_=>"Bosquet"};
+            if(notes.Count>=4&&fieldNote!=note)
+                label=note switch{FieldNote.Calf=>"Petits",FieldNote.Shore=>"Rivage",FieldNote.Survey=>"Crêtes",FieldNote.Bell=>"Cloche",_=>notes.Count==5?"Plis":"Bosquet"};
             ActionButton(name,label,115+i*pitch,751,pitch-8,()=>
             {
                 fieldNote=fieldNote==note?FieldNote.None:note;
                 Render();journal.GetNode<Button>(name).GrabFocus();
             });
+        }
+        if(fieldNote==FieldNote.Bell&&bell!=0)
+        {
+            bool taken=inventory().Collected(NativePrologueInventory.MaintenanceSite);
+            Text("MER DES RACINES    /    PILOTIS",114,200,550,30,18,ochre);
+            Text("La cloche d’en dessous",110,231,565,66,44,Ink,true);
+            Rule(114,305,ochre);
+            void Knot(int y,Bell mark,string title,string clue,string seen)
+            {
+                bool read=bell.HasFlag(mark);
+                Text((read?"◆  ":"◇  ")+title,115,y,525,39,28,Ink,true);
+                Text(read?seen:clue,118,y+41,525,60,20,ochre);
+            }
+            Knot(317,Bell.Striker,"Les Pilotis","D’où part le signal ?",
+                bell.HasFlag(Bell.Terrace)?"Trois coups. Sur les Terrasses, l’eau répond au bois.":"Deux bouts de corde, vers les Terrasses et la Voûte.");
+            Knot(419,Bell.Below,"Sous l’arche","Chercher le point de chute à l’étage inférieur.",
+                bell.HasFlag(Bell.Fibres)?"Le Voile montre la soie sous l’écorce. Le nœud est trempé.":"L’écho revient dans mon dos. Un nœud à trois tours.");
+            Knot(521,Bell.Above,"Sur l’arche","Suivre la rampe et se pencher au bord.",
+                bell.HasFlag(Bell.Ravine)?"Les gouttes tombent sur le nœud. Le cuivre du ravin retient le fil.":"Les gouttes mènent au nœud du dessous.");
+            Knot(623,Bell.Weaver,"La Voûte vivante",bell.HasFlag(Bell.Fled)?"Examiner le fil abandonné.":"Qui manœuvre la corde ?",
+                bell.HasFlag(Bell.Held)?"Même le battant bloqué, le Tisseur fait cogner le bois.":"La soie des Tisseurs retend les cordes du chantier.");
+            Text(taken?"Le plan des ouvriers":"Les deux étages",837,222,560,64,39,Gold,true);
+            if(taken)
+            {
+                journal.AddChild(new TextureRect{Name="BellSketch",Texture=GD.Load<Texture2D>(NoOoluth.BellPlate),
+                    Position=new(838,309),Size=new(536,268),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore});
+                Text("« Au troisième coup, lâcher le panier. Ne jamais descendre chercher la réponse. »",842,604,533,110,23,ivory,true);
+            }
+            else
+            {
+                Text(bell.HasFlag(NoOoluthProgress.Answer)?"« Et dire que les ouvriers ont peut-être attendu une réponse humaine pendant des années… »":"« Si le dessous répond, restez en haut. »",842,338,515,155,27,ivory,true);
+                Text(bell.HasFlag(NoOoluthProgress.Answer)?"— Satyr":"— Gravé sur un poteau",842,507,505,49,23,Gold,true);
+            }
+            Text(taken?"Goupille de treuil · La corde rejoint l’abri à l’est.":NoOoluth.BellClue(bell),842,715,529,80,20,Gold);
+            return;
         }
         if(fieldNote==FieldNote.Grove&&folds!=0)
         {

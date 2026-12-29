@@ -100,6 +100,21 @@ internal sealed class NoOoluthProgress
     internal bool HotelDreamPending=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=2&&!e.Resolved);
     internal bool MinaDreamDuelFinished=>events.Any(e=>e.Id=="hotel-night"&&e.Step>=3);
     [Flags] internal enum Trace { Scale=1, Bark=2, Spiral=4, Reed=8 }
+    [Flags] internal enum Bell { Striker=1, Below=2, Above=4, Weaver=8, Terrace=16, Ravine=32, Fibres=64, Held=128, Fled=256 }
+    const string BellEvent="roots-bell";
+    internal const Bell Answer=Bell.Striker|Bell.Below|Bell.Above|Bell.Weaver;
+    internal Bell Knocks=>(Bell)(events.FirstOrDefault(e=>e.Id==BellEvent)?.Step??0);
+    static bool ValidBell(Bell marks)=>marks!=0&&(marks&~(Answer|Bell.Terrace|Bell.Ravine|Bell.Fibres|Bell.Held|Bell.Fled))==0&&
+        (!marks.HasFlag(Bell.Held)||marks.HasFlag(Bell.Weaver))&&
+        (!marks.HasFlag(Bell.Fibres)||(marks&(Bell.Below|Bell.Above|Bell.Ravine))!=0);
+    internal bool Hear(Bell marks)
+    {
+        var next=Knocks|marks;
+        if(!CityLabBriefed||!ValidBell(next)||next==Knocks)return false;
+        events.RemoveAll(e=>e.Id==BellEvent);
+        events.Add(new(BellEvent,EventScope.Regional,(int)next,next.HasFlag(Answer)));
+        return true;
+    }
     [Flags] internal enum Grove { Pollen=1, Wave=2, Thicket=4, Clearing=8 }
     const string GroveEvent="red-membranes";
     internal const Grove Harvest=Grove.Pollen|Grove.Wave|Grove.Thicket|Grove.Clearing;
@@ -211,6 +226,8 @@ internal sealed class NoOoluthProgress
         var discovered=snapshot.DiscoveredRegions;var cells=snapshot.ExploredCells??[];var events=snapshot.Events??[];
         var facts=snapshot.ClimateDiscoveries??[];var routes=snapshot.KnownClimateRoutes??[];
         var held=snapshot.HeldSectors??[];
+        if(events.Any(e=>e is {Id:BellEvent}&&(e.Scope!=EventScope.Regional||!ValidBell((Bell)e.Step)||
+            e.Resolved!=((Bell)e.Step).HasFlag(Answer)||!events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(events.Any(e=>e is {Id:GroveEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >15||
             e.Resolved!=((Grove)e.Step==Harvest)||!events.Any(b=>b is {Id:"city-lab-briefing",Scope:EventScope.Local,Resolved:true}))))return false;
         if(events.Any(e=>e is {Id:SurveyEvent}&&(e.Scope!=EventScope.Regional||e.Step is <1 or >31||

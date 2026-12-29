@@ -33,7 +33,7 @@ public partial class NoOoluth
     bool nearApproach;
     Grove waveSite;
     bool Performing=>afterWave!=null;
-    bool GroveBusy=>Performing||groveDialog!=null;
+    bool GroveBusy=>afterBell!=null||Performing||groveDialog!=null;
     bool InGrove=>SeasonGuidanceUnlocked&&!HotelActive&&!LabActive&&Foot.X>11900&&Foot.Y<5500;
     bool HasBranchArt=>arts.ContextOwner=="mina"&&arts.Contains(Foot,BranchAt)&&
         !NativeProfile.NoOoluth.Folds.HasFlag(Grove.Wave);
@@ -42,6 +42,7 @@ public partial class NoOoluth
         (Foot.DistanceTo(at)<98||mark==Grove.Wave&&HasBranchArt)&&terrain.Segment(pose,at,out _,2);
     IEnumerable<Vector2>? ForestArtTargets()
     {
+        if(CanHoldBell&&Foot.DistanceSquaredTo(WinchAt)<1300*1300)return [WinchAt];
         if(InGrove&&arts.ContextOwner=="mina"&&!NativeProfile.NoOoluth.Folds.HasFlag(Grove.Wave)&&
             Foot.DistanceSquaredTo(BranchAt)<1300*1300)return [BranchAt];
         return ShoreArtTargets();
@@ -69,6 +70,12 @@ public partial class NoOoluth
     }
     void GroveInput(InputEvent e)
     {
+        if(afterBell!=null)
+        {
+            if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}||
+                e is InputEventKey{Pressed:true,Echo:false} key&&(key.Keycode==Key.Escape||GameControls.Advance(key)))FinishBell();
+            return;
+        }
         if(Performing&&e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}){FinishWave();return;}
         if(e is not InputEventKey{Pressed:true,Echo:false} k)return;
         if(Performing)

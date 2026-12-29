@@ -696,6 +696,7 @@ internal sealed partial class ExplorerNotebook : Control
                 StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore};
             icon.Texture=item.DefinitionKey switch
             {
+                NativePrologueInventory.PinKey=>NoOoluth.BasketIcon(),
                 NoOoluthEquipment.HuskKey=>NoOoluth.HuskIcon(),
                 HotelFinds.AppleKey=>GD.Load<Texture2D>("res://assets/noooluth-hotel/apple.png"),
                 ClearingEncounter.HerbKey=>GD.Load<Texture2D>("res://assets/clairiere/medicinale-violette.webp"),
@@ -713,7 +714,7 @@ internal sealed partial class ExplorerNotebook : Control
             icon.CustomMinimumSize=new(50,50);iconFrame.AddChild(icon);
             row.AddChild(iconFrame);var words=new VBoxContainer();words.SizeFlagsHorizontal=SizeFlags.ExpandFill;row.AddChild(words);
             Write(words,$"{item.DisplayName} ×{group.Sum(i=>i.Quantity)}",Vector2.Zero,new(453,0),26,Light);
-            var effect=item.DefinitionKey==NoOoluthEquipment.HuskKey?"Matériau rare · À montrer à Arthur":item.DefinitionKey==HotelFinds.AppleKey?HotelFinds.AppleEffect:item.DefinitionKey==FernFinds.OldRingKey?FernFinds.OldRingEffect+(bag.FernRingOwner is { } owner?(" · Équipée par "+current.FirstOrDefault(e=>e.Key==owner)?.Name):" · Équipement libre"):FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
+            var effect=item.DefinitionKey==NativePrologueInventory.PinKey?"Composant d’entretien":item.DefinitionKey==NoOoluthEquipment.HuskKey?"Matériau rare · À montrer à Arthur":item.DefinitionKey==HotelFinds.AppleKey?HotelFinds.AppleEffect:item.DefinitionKey==FernFinds.OldRingKey?FernFinds.OldRingEffect+(bag.FernRingOwner is { } owner?(" · Équipée par "+current.FirstOrDefault(e=>e.Key==owner)?.Name):" · Équipement libre"):FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
             Write(words,$"Commune · {effect}",Vector2.Zero,new(453,0),21,Light);
             if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or EngravedStones.GreenKey or NativePrologueInventory.PencilKey or FolieFinds.FragmentKey or FolieFinds.OldKey or FernFinds.OldRingKey)
                 Write(words,item.Description,Vector2.Zero,new(453,0),19,Gold);
