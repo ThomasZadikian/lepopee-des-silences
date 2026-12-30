@@ -259,6 +259,13 @@ public partial class MainMenu : Control
         // This fixture resumes inside the already explored vestibule. Preserve
         // that visit in the baseline so VerifyBag still checks every other field.
         bag.VisitTempleRoom("temple");
+        // A resumed vestibule already presents its active quests. Populate the
+        // persisted automatic tracking before capturing the round-trip baseline,
+        // just as a real player would have seen the journal on the previous map.
+        QuestRegistry.Prologue("Explorez le vestibule et rejoignez la galerie.",bag,"Vestibule du temple");
+        if(!bag.Quests.IsFollowed(NativePrologueInventory.TempleSecretsQuest)||
+           !bag.Quests.IsFollowed(NativePrologueInventory.TempleExplorationQuest))
+            throw new InvalidOperationException("Les quêtes du vestibule doivent être suivies avant la traversée.");
         NativeProfile.Resume=NativePrologueTravel.Destination("temple",NativePrologueTravel.TempleGalleryReturn,4,2);
         NativePrologueTravel.UpdateProofBag(GetTree());
         GetTree().ChangeSceneToFile(NativeProfile.TempleScene);
