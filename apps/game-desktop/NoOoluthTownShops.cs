@@ -68,7 +68,7 @@ public partial class NoOoluth
     {
         if(!TownActive||ShopOpen)return;
         StopMovement();StopTownExchange();arts.CancelContext();if(veil.Active)veil.Toggle();
-        townShop=new NativeTownShopOverlay(stall,inventory,TryCheckpoint,CloseTownShop,Party().Select(p=>p.Key).ToHashSet(StringComparer.Ordinal));
+        townShop=new NativeTownShopOverlay(stall,inventory,TryCheckpoint,CloseTownShop,Party());
         hud.AddChild(townShop);cartography.HideForCinematic(true);hud.QueueRedraw();
     }
     void CloseTownShop()

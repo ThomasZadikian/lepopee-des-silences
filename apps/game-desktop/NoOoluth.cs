@@ -376,7 +376,7 @@ public partial class NoOoluth : Node2D
         if(!BaseFree)return;StopMovement();arts.CancelContext();
         cartography.HideForCinematic(true);
         forecastChoice!.Visible=SeasonGuidanceUnlocked;
-        menu.Present("Menu","Poursuivre la traversée ou revenir à l’écran titre.","",null,true);menu.Show();
+        menu.PresentPause(notebook,menu.Hide);
         menu.Choices.GetNode<Button>("Reprendre").GrabFocus();
     }
     void ManualSave()

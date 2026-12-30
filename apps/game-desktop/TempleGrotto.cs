@@ -168,7 +168,7 @@ public partial class TempleGrotto : Node2D
     {
         if(!CanExplore)return;
         path.Clear();pendingTarget=null;arts.CancelContext();
-        menu.Present("Menu","Poursuivre la traversée ou revenir à l’écran titre.","",null,true);menu.Show();
+        menu.PresentPause(notebook,menu.Hide);
     }
     void StartArrival()
     {

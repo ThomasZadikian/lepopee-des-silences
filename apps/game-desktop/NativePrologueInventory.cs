@@ -343,39 +343,6 @@ internal sealed partial class NativePrologueInventory
         return item;
     }
 
-    internal bool CanUseApple(string key)=>Resource(key) is {} target&&!target.IsDefeated&&(target.CurrentVitality<target.MaxVitality||target.Mana<target.MaxMana)&&Count(HotelFinds.AppleKey)>0;
-    internal (int Vitality,int Mana) UseApple(string key)
-    {
-        if(!CanUseApple(key))return(0,0);
-        var target=Resource(key)!;var item=Items.First(i=>i.DefinitionKey==HotelFinds.AppleKey);int pv=target.CurrentVitality,pm=target.Mana;
-        target.Heal(item.EffectAmount);target.GainMana(HotelFinds.FlatMana(item));item.ConsumeOne();return(target.CurrentVitality-pv,target.Mana-pm);
-    }
-    internal bool CanUseHerb=>!player.IsDefeated&&Vitality<MaxVitality&&Items.Any(i=>i.DefinitionKey==ClearingEncounter.HerbKey&&i.IsUsableOutsideCombat);
-    internal int UseHerb()
-    {
-        if(!CanUseHerb)return 0;
-        var item=Items.First(i=>i.DefinitionKey==ClearingEncounter.HerbKey&&i.IsUsableOutsideCombat);
-        int before=Vitality;
-        player.Heal(item.EffectAmount);item.ConsumeOne();
-        return Vitality-before;
-    }
-
-    IEnumerable<PlayerRuntimeState> GroupResources=>companions.Values.Prepend(player);
-    internal bool CanUseGreenStone=>ArtsIntroduced&&Items.Any(i=>i.DefinitionKey==EngravedStones.GreenKey&&i.IsUsableOutsideCombat)&&
-        GroupResources.Any(r=>!r.IsDefeated&&r.CurrentVitality<r.MaxVitality);
-    internal int UseGreenStone()
-    {
-        if(!CanUseGreenStone)return 0;
-        var item=Items.First(i=>i.DefinitionKey==EngravedStones.GreenKey&&i.IsUsableOutsideCombat);
-        int restored=0;
-        foreach(var member in GroupResources.Where(r=>!r.IsDefeated&&r.CurrentVitality<r.MaxVitality))
-        {
-            int before=member.CurrentVitality;member.Heal(item.EffectAmount);restored+=member.CurrentVitality-before;
-        }
-        if(restored>0)item.ConsumeOne();
-        return restored;
-    }
-
     internal Snapshot Export()=>new(Vitality,Mana,collected.OrderBy(p=>p.Key,StringComparer.Ordinal)
         .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen,TemplePresented,companions.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new CompanionResource(c.Key,c.Value.CurrentVitality,c.Value.Mana)).ToArray(),LensNoteObserved,LensNoteTranslated,LensRockObserved,LensRockMoved,analyzedEnemies.Order(StringComparer.OrdinalIgnoreCase).ToArray(),FolieEncounters.Export(),Grotto.Export(),FernIntroComplete,FernRuneObserved,FernPlantObserved,FernRingOwner,HotelCrystalCollected,PalaceShards,forestGear.OrderBy(g=>g.Id).ToArray(),explorerKitOwners.Order(StringComparer.Ordinal).ToArray(),ExportMerchantSupplies(),Experience.Export(),AnnexEncounters.Export(),Quests.Export(),ExportTempleRooms(),LibraryBooksRead,RelicDefeated,LensRatHealed);
 

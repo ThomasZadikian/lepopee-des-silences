@@ -20,7 +20,7 @@ internal sealed partial class NativePrologueInventory
             new RunItemOrigin(RunItemOriginKind.Merchant,"No’Ooluth","Marchand de consommables"));
     }
 
-    internal bool TryPurchase(ForestShop shop,string productKey,int quantity,out string reason,Func<bool>? persist=null)
+    internal bool CanPurchase(ForestShop shop,string productKey,int quantity,out string reason)
     {
         reason="";
         if(!ArtsIntroduced){reason="Le commerce n’est pas encore accessible.";return false;}
@@ -30,6 +30,13 @@ internal sealed partial class NativePrologueInventory
         if(forestGear.Count(g=>NoOoluthEquipment.Find(g.DefinitionKey)?.Starter==false)+purchasedSupplies.Count(i=>i.Quantity>0)+quantity>PurchaseCapacity)
         {reason="Inventaire plein.";return false;}
 
+        return true;
+    }
+
+    internal bool TryPurchase(ForestShop shop,string productKey,int quantity,out string reason,Func<bool>? persist=null)
+    {
+        if(!CanPurchase(shop,productKey,quantity,out reason))return false;
+        var p=NoOoluthShopCatalog.Find(shop,productKey)!;
         // Stage every instance and any allocation before touching the wallet.
         // On the Godot game thread, the only remaining operation after the
         // debit is appending the already validated instances (no async gap).

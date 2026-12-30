@@ -192,8 +192,7 @@ public partial class TempleFolie : Node2D
     {
         if(!CanExplore)return;
         path.Clear();pendingFind=null;arts.CancelContext();
-        menu.Present("Menu",connected?"Poursuivre la traversée ou revenir à l’écran titre.":"Poursuivre la prévisualisation ou revenir à l’écran titre.", "",null,true);
-        menu.Show();
+        menu.PresentPause(notebook,menu.Hide);
     }
     void StartArrival()
     {

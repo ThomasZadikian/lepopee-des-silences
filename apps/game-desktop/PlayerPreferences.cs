@@ -5,6 +5,8 @@ using System.Text.Json;
 internal sealed record PlayerPreferences(bool ReduceMotion=false,bool Parallax=true,bool Contrast=false,
     bool InstantText=false,int Volume=100,Key Book=Key.C,Key Map=Key.M,Key Arts=Key.R)
 {
+    // Stable definition keys only. A favorite never grants possession or reveals an item.
+    public string[]? FavoriteItems {get;init;}
     internal static readonly bool ForceReduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
     internal static readonly bool ForceFlat=OS.GetCmdlineUserArgs().Contains("--no-parallax");
     static readonly bool Testing=OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal));

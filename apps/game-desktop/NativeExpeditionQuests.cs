@@ -23,13 +23,4 @@ internal sealed partial class NativePrologueInventory
         bool camp=receipts.Contains("find/"+CampTeamQuest,StringComparer.Ordinal);
         return pickup.Length==(camp?CampaignRewards.Team.PickupSites.Length:0)&&(!receipts.Contains("find/"+TempleSecretsQuest,StringComparer.Ordinal)||s.ArtsIntroduced);
     }
-    internal bool CanUseManaHerb(string key)=>Count(ExpeditionFinds.ManaHerbKey)>0&&Resource(key) is {} target&&!target.IsDefeated&&target.Mana<target.MaxMana;
-    internal int UseManaHerb(string key)
-    {
-        if(!CanUseManaHerb(key))return 0;
-        var target=Resource(key)!;
-        var item=Items.First(i=>i.DefinitionKey==ExpeditionFinds.ManaHerbKey);
-        int before=target.Mana;target.GainMana(item.EffectAmount);item.ConsumeOne();
-        return target.Mana-before;
-    }
 }

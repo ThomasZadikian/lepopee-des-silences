@@ -132,7 +132,7 @@ public partial class TempleAnnex : Node2D
     bool TrySave()=>!transitioning&&NativePrologueSave.Write(Checkpoint());
     void Save(){if(connected&&!transitioning&&!TrySave())GD.PushWarning("Sauvegarde de l’annexe impossible.");}
     void ManualSave(){if(connected&&!transitioning&&!notebook.IsOpen&&!arts.BlocksMovement){menu.Hide();path.Clear();NativeManualSaveOverlay.Open(this,Checkpoint());}}
-    void OpenMenu(){if(!CanExplore)return;path.Clear();arts.CancelContext();menu.Present("Menu","Poursuivre la traversée ou revenir à l’écran titre.","",null,true);menu.Show();}
+    void OpenMenu(){if(!CanExplore)return;path.Clear();arts.CancelContext();menu.PresentPause(notebook,menu.Hide);}
     public override void _UnhandledInput(InputEvent e)
     {
         if(transitioning||encounterOpening)return;

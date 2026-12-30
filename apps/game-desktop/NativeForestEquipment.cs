@@ -27,8 +27,10 @@ internal sealed partial class NativePrologueInventory
             c.Focus,c.Mana,c.Charge,c.MagicAttack,c.MagicDefense);
     }
     internal PlayerCharacterStatBlock EffectiveStatsFor(string hero)
+        =>WithBonuses(hero,GearBonuses(hero));
+    static PlayerCharacterStatBlock WithBonuses(string hero,ForestBonuses b)
     {
-        var s=BaseStatsFor(hero);var b=GearBonuses(hero);
+        var s=BaseStatsFor(hero);
         return PlayerCharacterStatBlock.Create(s.MaxVitality+b.Pv,s.AttackPower+b.Attack,s.Defense+b.Defense,
             s.StartingGuard+b.Guard,s.Speed+b.Speed,s.Initiative,s.Focus+b.Focus,s.Mana+b.Pm,s.Charge,
             s.MagicAttack+b.MagicAttack,s.MagicDefense+b.MagicDefense,s.Movement);

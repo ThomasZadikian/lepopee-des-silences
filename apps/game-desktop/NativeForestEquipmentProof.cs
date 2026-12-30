@@ -24,6 +24,8 @@ internal static class NativeForestEquipmentProof
         Require(NativePrologueInventory.Valid(full),"PV / PM d’équipement refusés.");
         var restored=NativePrologueInventory.Restore(full);
         Require(restored.Vitality==107&&restored.Mana==90&&restored.EffectiveStatsFor("porteur").MaxVitality==107,"Reprise de l’équipement.");
+        var prediction=restored.CompareGear("porteur",ForestSlot.Ring,null);
+        Require(prediction.LostHp==7&&prediction.LostMp==0&&restored.Vitality==107,"La projection doit annoncer la perte sans retirer de PV.");
         Require(restored.EquipForest(ring.Id,"mina")&&restored.Vitality==100&&restored.MaxVitalityFor("mina")==92,"Transfert sans soin / clamping.");
         var again=restored.Export();
         Require(!NativePrologueInventory.Valid(again with{ForestEquipment=[..again.ForestEquipment!,again.ForestEquipment![0]]}),"Identifiant dupliqué accepté.");

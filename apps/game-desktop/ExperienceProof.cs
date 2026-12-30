@@ -327,6 +327,7 @@ internal sealed partial class ExplorerNotebook
     {
         try
         {
+            VerifyMenuActions(parent);
             var bag=new NativePrologueInventory();
             bag.Experience.Discover("before",DiscoveryKind.Quest,["mane"],990);
             var open=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
@@ -336,15 +337,15 @@ internal sealed partial class ExplorerNotebook
                 ()=>saved=NativePrologueInventory.Restore(bag.Export()),inventory:()=>bag);
             parent.AddChild(book);
             async Task Frame()=>await parent.ToSignal(parent.GetTree(),SceneTree.SignalName.ProcessFrame);
-            void Press(string prefix)=>book.details.FindChildren("*","Button",true,false).OfType<Button>()
+            void Press(string prefix)=>book.content.FindChildren("*","Button",true,false).OfType<Button>()
                 .First(b=>b.Name.ToString().StartsWith(prefix)&&!b.Disabled).EmitSignal(Button.SignalName.Pressed);
             bag.ObservePriestessInscription();
             await Frame();await Frame();
             if(!book.discovery.IsVisibleInTree()||book.pointOwner!="character.mane")throw new Exception("Notification absente.");
             open.EmitSignal(Button.SignalName.Pressed);
             await Frame();await Frame();
-            if(book.page!=TalentsPage||book.selected!=1||book.discovery.Visible||book.details.Size.Y>580)
-                throw new Exception($"Ouverture de la fiche du palier incorrecte ({book.page}, {book.selected}, {book.details.Size}).");
+            if(book.page!=TalentsPage||book.selected!=1||book.discovery.Visible||book.skillList.Size.Y>710)
+                throw new Exception($"Ouverture de la fiche du palier incorrecte ({book.page}, {book.selected}, {book.skillList.Size}).");
             Press("OpenTalents");Press("Choose-");
             if(bag.Experience.Read("mane").Available!=1||saved!=null)throw new Exception("Dépense sans confirmation.");
             Press("CommitTalents");

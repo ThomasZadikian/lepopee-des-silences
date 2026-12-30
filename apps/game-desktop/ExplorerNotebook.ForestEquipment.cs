@@ -1,114 +1,141 @@
 using Godot;
 using Leds.Catalog.Domain.Items;
 using Leds.GameEngine.Domain.Runs;
+using static ExpeditionUi;
+using Piece=NativePrologueInventory.Wearable;
 
 internal sealed partial class ExplorerNotebook
 {
     ForestSlot? equipmentSlot;
-    static Color EquipmentRarity(string? rarity)=>new(rarity?.ToLowerInvariant() switch
+    bool confirming,fromBag;
+    Piece? candidate;
+    Control wearer=null!,options=null!,preview=null!;
+    readonly Dictionary<ForestSlot,Button> slotButtons=[];
+    readonly Dictionary<Piece,Button> pieces=[];
+    string Person(string? k)=>current.FirstOrDefault(e=>e.Key==k)?.Name??k switch
     {
-        "uncommon"=>"72d595","rare"=>"81bae9","epic"=>"c49ce9","legendary"=>"ffb36b",
-        "chromatic"=>"ead1fa",_=>"b8afbb"
-    });
-    static string EquipmentRarityName(string rarity)=>rarity.ToLowerInvariant() switch
-    {
-        "uncommon"=>"Non commune","rare"=>"Rare","epic"=>"Épique","legendary"=>"Légendaire","chromatic"=>"Chromatique",_=>"Commune"
+        "mane"=>"Hizumi","mina"=>"Mina","thomas"=>"Satyr","porteur"=>"Porteur",_=>"Dans le sac"
     };
-    static string SlotName(ForestSlot slot)=>slot switch
+    void GearView()
     {
-        ForestSlot.MainWeapon=>"Arme",ForestSlot.Head=>"Tête",ForestSlot.Neck=>"Cou",ForestSlot.Cape=>"Cape",
-        ForestSlot.Wrist=>"Brassards",ForestSlot.Hand=>"Mains",ForestSlot.Legs=>"Jambes",ForestSlot.Feet=>"Pieds",
-        ForestSlot.Ring=>"Anneau",_=>"Bijou"
-    };
-    static PanelContainer EquipmentIcon(ForestEquipmentDefinition? item,int size,bool oldRing=false)
-    {
-        var panel=new PanelContainer{CustomMinimumSize=new(size,size),MouseFilter=Control.MouseFilterEnum.Ignore,Name="EquipmentIcon"};
-        var style=new StyleBoxFlat{BgColor=new Color("17141e"),BorderColor=item==null&&!oldRing?new Color("544b52"):EquipmentRarity(item?.Rarity)};
-        style.SetBorderWidthAll(2);style.SetCornerRadiusAll(3);
-        style.ContentMarginLeft=style.ContentMarginRight=style.ContentMarginTop=style.ContentMarginBottom=3;
-        panel.AddThemeStyleboxOverride("panel",style);
-        var path=oldRing?"res://assets/temple/faille/vieille-bague.webp":item==null?null:$"res://assets/noooluth-equipment/{item.IconKey}.png";
-        if(path!=null&&ResourceLoader.Exists(path))
-            panel.AddChild(new TextureRect{Texture=GD.Load<Texture2D>(path),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=Control.MouseFilterEnum.Ignore});
-        else
-            panel.AddChild(new Label{Text="◇",HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,MouseFilter=Control.MouseFilterEnum.Ignore});
-        return panel;
-    }
-    void RefreshEquipmentNotebook()
-    {
-        inventoryChanged();current=entries();Render();
-    }
-    void RenderForestEquipment(Entry hero)
-    {
-        var bag=inventory();
-        Write(details,"Équipement",Vector2.Zero,new(560,46),34,Gold).AddThemeFontOverride("font",headings);
-        if(equipmentSlot is not {} slot)
+        if(!inventory().ExplorerEquipmentIntroduced)equipmentSlot=ForestSlot.Ring;
+        equipmentSlot??=ForestSlot.MainWeapon;
+        wearer=Region(content,67,140,408,705);
+        L(content,"Équipement",496,134,328,61,46);
+        if(fromBag)B(content,"‹  Inventaire",823,145,160,43,()=>Turn(3));
+        slotButtons.Clear();
+        var slots=inventory().ExplorerEquipmentIntroduced?Enum.GetValues<ForestSlot>():[ForestSlot.Ring];
+        if(slots.Length==1)L(content,"Tenue de départ",499,286,455,56,28,Mute);
+        int row=0;
+        foreach(var slot in slots)
         {
-            Write(details,"Choisissez un emplacement.",Vector2.Zero,new(560,30),20,Light);
-            var slots=new GridContainer{Columns=2};
-            slots.AddThemeConstantOverride("h_separation",10);slots.AddThemeConstantOverride("v_separation",8);details.AddChild(slots);
-            foreach(var s in Enum.GetValues<ForestSlot>())
-            {
-                var g=bag.EquippedForest(hero.Key,s);var def=NoOoluthEquipment.Find(g?.DefinitionKey);
-                bool old=s==ForestSlot.Ring&&bag.FernRingOwner==hero.Key;
-                var row=new HBoxContainer {CustomMinimumSize=new(268,67)};row.AddThemeConstantOverride("separation",7);slots.AddChild(row);
-                row.AddChild(EquipmentIcon(def,52,old));
-                var button=Styled($"{SlotName(s)}\n{(old?"Vieille bague":def?.Name??"Libre")}",Vector2.Zero,new(205,61),16);
-                button.Name="EquipmentSlot-"+s;button.Alignment=HorizontalAlignment.Left;button.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
-                button.TooltipText=old?$"Vieille bague · {FernFinds.OldRingEffect}":def is null?"Emplacement libre.":$"{def.Name} · {def.EffectLabel}";
-                button.Pressed+=()=>{equipmentSlot=s;Render();details.FindChildren("*","Button",true,false).OfType<Button>().FirstOrDefault()?.GrabFocus();};row.AddChild(button);
-            }
-            return;
+            var b=B(content,"",495,207+row++*64,491,60,()=>SelectSlot(slot));
+            b.Name="EquipmentSlot-"+slot;slotButtons.Add(slot,b);
         }
-        var back=Styled("‹  Tous les emplacements",Vector2.Zero,new(560,39),20);
-        back.Name="EquipmentBack";back.Pressed+=()=>{equipmentSlot=null;Render();};
-        details.AddChild(back);
-        Write(details,SlotName(slot),Vector2.Zero,new(560,32),25,Gold);
-        var equipped=bag.EquippedForest(hero.Key,slot);var equippedDef=NoOoluthEquipment.Find(equipped?.DefinitionKey);
-        bool hasOld=slot==ForestSlot.Ring&&bag.FernRingOwner==hero.Key;
-        Write(details,$"Équipé : {(hasOld?"Vieille bague":equippedDef?.Name??"Aucun")}  ·  {(hasOld?FernFinds.OldRingEffect:equippedDef?.EffectLabel??"")}",Vector2.Zero,new(560,36),18,Light);
-        var scroller=new ScrollContainer{CustomMinimumSize=new(580,285),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
-            VerticalScrollMode=ScrollContainer.ScrollMode.Auto,FollowFocus=true};details.AddChild(scroller);
-        var list=new VBoxContainer{CustomMinimumSize=new(540,0)};list.AddThemeConstantOverride("separation",7);scroller.AddChild(list);
-        foreach(var g in bag.ForestGearItems.Where(g=>NoOoluthEquipment.Find(g.DefinitionKey) is {} d&&d.Slot==slot&&d.Fits(hero.Key))
-            .OrderByDescending(g=>g.EquippedBy==hero.Key).ThenBy(g=>g.EquippedBy!=null).ThenBy(g=>NoOoluthEquipment.Find(g.DefinitionKey)!.Name))
-        {
-            var def=NoOoluthEquipment.Find(g.DefinitionKey)!;
-            var row=new HBoxContainer{CustomMinimumSize=new(540,70)};row.AddThemeConstantOverride("separation",8);list.AddChild(row);
-            row.AddChild(EquipmentIcon(def,58));var words=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};row.AddChild(words);
-            Write(words,def.Name,Vector2.Zero,new(325,28),21,Light);
-            Write(words,def.EffectLabel,Vector2.Zero,new(325,23),18,EquipmentRarity(def.Rarity));
-            var other=current.FirstOrDefault(e=>e.Key==g.EquippedBy)?.Name??g.EquippedBy;
-            if(g.EquippedBy!=null)Write(words,$"Équipé : {other}",Vector2.Zero,new(325,20),15,Gold);
-            bool mine=g.EquippedBy==hero.Key;
-            var choose=Styled(mine?"Retirer":g.EquippedBy!=null?"Transférer":"Équiper",Vector2.Zero,new(122,42),18);
-            choose.Name="EquipForest-"+g.Id.ToString("N");row.AddChild(choose);
-            choose.Pressed+=()=>{if(closing)return;if(mine?bag.UnequipForest(g.Id,hero.Key):bag.EquipForest(g.Id,hero.Key))RefreshEquipmentNotebook();};
-        }
-        if(slot==ForestSlot.Ring&&bag.HasOldRing)
-        {
-            var row=new HBoxContainer{CustomMinimumSize=new(540,70)};row.AddThemeConstantOverride("separation",8);list.AddChild(row);
-            row.AddChild(EquipmentIcon(null,58,true));var words=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};row.AddChild(words);
-            Write(words,"Vieille bague",Vector2.Zero,new(325,28),21,Light);
-            Write(words,FernFinds.OldRingEffect,Vector2.Zero,new(325,23),18,EquipmentRarity("Common"));
-            bool mine=bag.FernRingOwner==hero.Key;
-            var b=Styled(mine?"Retirer":bag.FernRingOwner==null?"Équiper":"Transférer",Vector2.Zero,new(122,42),18);
-            b.Name="EquipOldRing";row.AddChild(b);b.Pressed+=()=>{if(closing)return;if(mine?bag.UnequipFernRing(hero.Key):bag.EquipFernRing(hero.Key))RefreshEquipmentNotebook();};
-        }
-        if(list.GetChildCount()==0)Write(list,"Aucune pièce compatible dans le sac.",Vector2.Zero,new(520,60),22,Light);
+        Panel(content,1010,145,597,700);
+        options=Region(content,1036,165,545,146);
+        preview=Region(content,1036,321,545,504);
+        SelectHero(selected,fromBag?bagSelected:null,false);
     }
-
+    void SelectHero(int index,string? requested=null,bool focus=true)
+    {
+        selected=index;var hero=current[index];var bag=inventory();
+        RenderWearer(index);
+        foreach(var (slot,b) in slotButtons)
+        {
+            Clear(b);var d=bag.Worn(hero.Key,slot)?.Definition;
+            if(d!=null)Pic(b,Icon(d.Key),8,5,50,50);
+            L(b,SlotName(slot),67,1,113,58,18,Brass);
+            L(b,d?.Name??"Emplacement libre.",182,1,301,58,21,d==null?Mute:Ivory);
+            b.TooltipText=d==null?"Emplacement libre.":d.Name+" · "+d.EffectLabel;
+        }
+        SelectSlot(equipmentSlot!.Value,requested,focus);
+    }
+    void SelectSlot(ForestSlot slot,string? requested=null,bool focus=true)
+    {
+        equipmentSlot=slot;Clear(options);pieces.Clear();
+        var hero=current[selected].Key;
+        foreach(var (s,b) in slotButtons)Paint(b,slot==s);
+        if(focus)slotButtons[slot].GrabFocus();
+        var choices=inventory().Wardrobe().Where(p=>p.Slot==slot&&p.Definition.Fits(hero))
+            .OrderBy(p=>p.Owner==hero?0:p.Owner==null?1:2).ThenBy(p=>p.Definition.Name)
+            .GroupBy(p=>(p.Key,p.Owner)).ToArray();
+        L(options,SlotName(slot).ToUpperInvariant()+"   ·   PIÈCES COMPATIBLES",3,0,512,37,18,Brass);
+        var (sc,grid)=Grid(options,6,0,47,545,94,9);
+        foreach(var group in choices)
+        {
+            var piece=group.First();
+            var b=B(grid,"",0,0,79,79,()=>{candidate=piece;PreviewGear();});
+            pieces.Add(piece,b);b.Name="Piece-"+(piece.Id?.ToString("N")??"old");
+            b.TooltipText=piece.Definition.Name+" · "+Person(piece.Owner)+" · "+piece.Definition.EffectLabel;
+            Pic(b,Icon(piece.Key),5,4,69,69);
+            if(piece.Owner==hero)L(b,"✓",6,47,40,28,21,Gain);
+            else if(piece.Owner is {} owner)Pic(b,GD.Load<Texture2D>($"res://assets/notebook/{owner}-face.webp"),44,44,34,34);
+            if(group.Count()>1)L(b,"×"+group.Count(),40,46,36,26,17,Ivory,true);
+            b.FocusEntered+=()=>{if(candidate!=piece){candidate=piece;PreviewGear();}};
+        }
+        candidate=pieces.Keys.FirstOrDefault(p=>p.Key==requested&&p.Owner==null)
+            ??pieces.Keys.FirstOrDefault(p=>p.Key==requested)
+            ??pieces.Keys.FirstOrDefault(p=>p.Owner==null)??pieces.Keys.FirstOrDefault();
+        if(candidate!=null)sc.CallDeferred(ScrollContainer.MethodName.EnsureControlVisible,pieces[candidate]);
+        PreviewGear();
+    }
+    void PreviewGear(bool confirm=false)
+    {
+        Clear(preview);confirming=confirm;
+        if(candidate is not {} p)
+        {
+            L(preview,"Aucune pièce compatible dans le sac.",0,8,537,60,22,Mute);return;
+        }
+        foreach(var (g,b) in pieces)Paint(b,g==p,EquipmentRarity(g.Definition.Rarity));
+        var bag=inventory();var hero=current[selected];var d=p.Definition;
+        bool remove=p.Owner==hero.Key,transfer=p.Owner!=null&&!remove;
+        var fit=bag.CompareGear(hero.Key,p.Slot,remove?null:d);
+        var donor=transfer?bag.CompareGear(p.Owner!,p.Slot,null):null;
+        Pic(preview,Icon(p.Key),0,1,111,111);
+        L(preview,EquipmentRarityName(d.Rarity)+"   ·   "+(p.Owner==null?"Dans le sac":"Porté par "+Person(p.Owner)),124,0,419,29,18,Brass);
+        L(preview,d.Name,124,27,422,51,33);
+        L(preview,d.EffectLabel,124,77,421,48,18,Mute,false,true);
+        L(preview,remove?"Retirer cette pièce":fit.Replaces==null?"Emplacement libre.":"Remplace « "+fit.Replaces+" »",0,137,543,37,20,Mute);
+        Compare(preview,fit,hero.Name,0,181,542);
+        if(donor!=null)
+        {
+            string changes=string.Join(" · ",donor.Changes.Select(v=>$"{v.Name} {v.After-v.Before:+0;-0}"));
+            L(preview,Person(p.Owner)+" perd cette pièce. "+changes+
+                (donor.Clips?" · "+CapNotice(donor):"")+(donor.Special==null?"":" · "+donor.Special),0,351,542,79,18,Loss,false,true);
+        }
+        bool caution=transfer||fit.Clips;
+        void Apply()
+        {
+            if(closing||candidate!=p||current[selected].Key!=hero.Key)return;
+            if(caution&&!confirm){PreviewGear(true);return;}
+            if(bag.ChangeGear(p,hero.Key)){inventoryChanged();current=entries();}
+            SelectHero(selected,p.Key);
+        }
+        if(confirm)
+        {
+            var cancel=B(preview,"Annuler",0,441,224,58,()=>{PreviewGear();pieces[p].GrabFocus();});
+            cancel.Name="CancelGear";cancel.GrabFocus();
+        }
+        else if(!remove&&bag.Worn(hero.Key,p.Slot) is {} mine)
+            B(preview,"Retirer la pièce portée",0,441,227,58,()=>{candidate=mine;PreviewGear();pieces[mine].GrabFocus();},18);
+        var apply=B(preview,confirm?"Confirmer":remove?"Retirer":transfer?"Transférer":"Équiper  →",239,441,303,58,Apply,27);
+        Paint(apply,false,primary:true);apply.Name=confirm?"ConfirmGear":"ApplyGear";
+    }
+    void PressGear()
+    {
+        ((Button)preview.FindChild("ApplyGear",true,false)!).EmitSignal(Button.SignalName.Pressed);
+        if(confirming)((Button)preview.FindChild("ConfirmGear",true,false)!).EmitSignal(Button.SignalName.Pressed);
+    }
     internal async Task VerifyForestEquipmentUi(Func<string,Task> capture)
     {
-        OpenTo(2);equipmentSlot=null;Render();motion?.Kill();sheet.Hide();
-        if(details.FindChildren("EquipmentIcon","PanelContainer",true,false).Count!=10)
-            throw new InvalidOperationException("Dix emplacements réels attendus dans le Carnet.");
+        OpenTo(2);motion?.Kill();sheet.Hide();
+        if(slotButtons.Count!=10)throw new InvalidOperationException("Dix emplacements réels attendus dans le Carnet.");
         await capture("equipement-explorateur");
-        var button=(Button)details.FindChild("EquipmentSlot-Ring",true,false)!;button.EmitSignal(Button.SignalName.Pressed);
-        var g=inventory().GrantForestReward("shop-ring");Render();
-        var equip=(Button)details.FindChild("EquipForest-"+g.Id.ToString("N"),true,false)!;
-        equip.EmitSignal(Button.SignalName.Pressed);
+        var g=inventory().GrantForestReward("shop-ring");
+        slotButtons[ForestSlot.Ring].EmitSignal(Button.SignalName.Pressed);
+        pieces.Single(p=>p.Key.Id==g.Id).Value.EmitSignal(Button.SignalName.Pressed);
+        PressGear();
         if(inventory().EquippedForest(current[selected].Key,ForestSlot.Ring)?.Id!=g.Id)
             throw new InvalidOperationException("Choix réel d’équipement invalide.");
         await capture("equipement-choix-bague");

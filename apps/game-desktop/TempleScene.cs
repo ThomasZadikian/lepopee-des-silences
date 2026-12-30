@@ -291,7 +291,12 @@ public partial class TempleScene : Node2D
         if(at==Target.CompanionsLesson)AddAnswer("Ouvrir les compagnons",OpenCompanionsLesson);
         else if (IsDiscoveryLesson) AddAnswer("Ouvrir les découvertes",OpenDiscoveryLesson);
         else AddAnswer(at switch{Target.Pause=>"Reprendre",Target.Prayer or Target.CampReturn=>"Repartir",_=>"Fermer"}, ClosePanel);
-        RefreshConversation();
+        if(at==Target.Pause)
+        {
+            _letterTime=999;
+            _dialog.PresentPause(_notebook,ClosePanel);
+        }
+        else RefreshConversation();
     }
 
     void AddAnswer(string text,Action action)
@@ -322,7 +327,7 @@ public partial class TempleScene : Node2D
 
     void RefreshConversation()
     {
-        if(!_dialog.Visible)return;
+        if(!_dialog.Visible||_panel==Target.Pause)return;
         var page=CurrentDialoguePage;
         var count=NativeUi.VisibleCharacters(page,_letterTime);
         bool showChoices=count>=page.Length&&_dialogPage==_dialogPages.Length-1;

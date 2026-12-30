@@ -180,7 +180,10 @@ public partial class TempleGallery : Node2D
         if(pause){dialogChoices.Add(dialog.AddChoice("Sauvegarder",()=>{if(!RevealText())OpenManualSave();}));
             dialogChoices.Add(dialog.AddChoice("Retour au menu",()=>{if(!RevealText())BackToMenu();}));}
         dialogChoices.Add(dialog.AddChoice(pause?"Reprendre":"Fermer",()=>{if(!RevealText())CloseDialog();}));
-        dialog.Show();GetViewport().GuiGetFocusOwner()?.ReleaseFocus();RefreshDialog();Layout(0,0);
+        dialog.Show();GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
+        if(pause){letterTime=999;dialog.PresentPause(notebook,CloseDialog);}
+        else RefreshDialog();
+        Layout(0,0);
     }
     bool RevealText()
     {
@@ -196,7 +199,7 @@ public partial class TempleGallery : Node2D
     }
     void RefreshDialog()
     {
-        if(!dialog.Visible)return;
+        if(!dialog.Visible||paused)return;
         var count=NativeUi.VisibleCharacters(sentence,letterTime);
         dialog.Present(speaker,sentence[..count],count<sentence.Length?"Entrée / clic : afficher":"",null,count==sentence.Length);
     }

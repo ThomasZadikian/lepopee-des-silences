@@ -167,11 +167,11 @@ public partial class TempleLentilles : Node2D
     {
         if(arrivalActive||PuzzleBusy)return;
         path.Clear();pendingPuzzle=null;dialogTitle="Menu";dialogText="Revenir à l’écran titre ou poursuivre la visite de la chambre ?";
-        letterTime=0;dialog.Choices.Hide();dialog.Show();RefreshDialog();
+        letterTime=999;dialog.PresentPause(notebook,dialog.Hide);
     }
     void RefreshDialog()
     {
-        if(!dialog.Visible)return;
+        if(!dialog.Visible||dialogTitle=="Menu")return;
         int n=NativeUi.VisibleCharacters(dialogText,letterTime);
         dialog.Present(dialogTitle,dialogText[..n],n<dialogText.Length?"Entrée / clic : afficher":"",null,n==dialogText.Length);
     }

@@ -17,14 +17,13 @@ internal sealed partial class ExplorerNotebook : Control
     readonly Control spread, journal;
     string? selectedDiscovery;
     readonly TextureRect sheet;
-    readonly Label caption;
     readonly Func<Entry[]> entries;
     readonly Action inventoryChanged;
     readonly Func<bool> artsUnlocked;
     readonly Func<NativePrologueInventory> inventory;
     readonly Action? toggleVeil;
     readonly Func<bool>? veilActive;
-    Button? useHerbButton;
+
     readonly Dictionary<string, Texture2D> portraits = new();
     readonly Texture2D folio = GD.Load<Texture2D>("res://assets/notebook/folio.webp");
     readonly Font headings = GD.Load<Font>("res://assets/notebook/Cormorant-Bold.ttf");
@@ -81,8 +80,6 @@ internal sealed partial class ExplorerNotebook : Control
         spread = new Control { Position = new(65, 36), Size = new(1542, 868) };
         AddChild(spread);
         TextureAt(spread, folio, Vector2.Zero, spread.Size);
-        caption = Write(spread, "Carnet des explorateurs", new(355, 22), new(832, 54), 51, Gold, center: true);
-        caption.AddThemeFontOverride("font", headings);
 
         close = Styled("Fermer  ×", new(1355, 27), new(136, 42), 21);
         close.Pressed += Close;
@@ -114,6 +111,7 @@ internal sealed partial class ExplorerNotebook : Control
         journal = new Control {Size=spread.Size,MouseFilter=MouseFilterEnum.Ignore};
         spread.AddChild(journal);journal.Hide();
 
+        InstallWorkspace();
         sheet = TextureAt(spread, cover, new(spread.Size.X / 2f, 0), new(spread.Size.X / 2f, spread.Size.Y));
         sheet.Hide();
         Hide();
@@ -166,29 +164,31 @@ internal sealed partial class ExplorerNotebook : Control
         return text;
     }
 
-    internal void Open() => OpenTo(discovery.Visible&&pointOwner!=null?TalentsPage:1);
+    internal void Open() => OpenTo(discovery.Visible&&pointOwner!=null?TalentsPage:0);
     internal void OpenArts() => OpenTo(ArtsPage);
     internal void OpenDiscoveries() => OpenTo(DiscoveriesPage);
     internal bool DiscoveriesOpen => IsOpen&&page==DiscoveriesPage;
     internal void OpenCompanions()=>OpenTo(CompanionsPage);
     internal bool CompanionsOpen=>IsOpen&&page==CompanionsPage;
 
-    private void OpenTo(int initialPage)
+    private void OpenTo(int initialPage,bool fromPause=false)
     {
-        if (IsOpen || !launcher.Visible || launcher.Disabled ||
+        if (IsOpen || (!fromPause&&(!launcher.Visible||launcher.Disabled)) ||
             initialPage==ArtsPage&&!this.artsUnlocked()) return;
         current = entries();
         if (current.Length == 0) return;
         selected = initialPage==TalentsPage?Math.Max(0,Array.FindIndex(current,e=>CharacterArts.CanonicalOwner(e.Key)==pointOwner)):0;
-        equipmentSlot=null;draft=null;
+        draft=null;
         if(discovery.Visible){discovery.Hide();remaining=0;}
         selectedDiscovery=null;
         selectedTrail=NativeProfile.NoOoluth?.Pin?.Id;
+        fromBag=false;
         page = initialPage;
         closing = false;
         Show();
         Render();
         ((Button)chapters.GetChild(page)).GrabFocus();
+        if(workspace.Visible||PlayerPreferences.Current.Reduced){sheet.Hide();return;}
         sheet.Texture = cover;
         sheet.Scale = Vector2.One;
         sheet.Show();
@@ -203,6 +203,7 @@ internal sealed partial class ExplorerNotebook : Control
         if (!IsOpen || closing) return;
         closing = true;
         motion?.Kill();
+        if(workspace.Visible||PlayerPreferences.Current.Reduced){FinishClose();return;}
         sheet.Texture = cover;
         sheet.Scale = new(.01f, 1);
         sheet.Show();
@@ -222,10 +223,29 @@ internal sealed partial class ExplorerNotebook : Control
     public override void _Input(InputEvent e)
     {
         if (!IsOpen || e is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if(closing){GetViewport().SetInputAsHandled();return;}
+        if(page==3&&bagSearch.HasFocus())
+        {
+            if(key.IsActionPressed(GameControls.Cancel)||key.Keycode==Key.Enter)
+            {FocusItem();GetViewport().SetInputAsHandled();}
+            return;
+        }
+        if(page is 2 or ArtsPage or TalentsPage&&key.Keycode is Key.Q or Key.E)
+        {
+            ChangePerson((selected+(key.Keycode==Key.Q?current.Length-1:1))%current.Length);
+            GetViewport().SetInputAsHandled();return;
+        }
+        if(page==3&&!key.CtrlPressed&&key.Keycode==GameControls.FavoriteKey&&bagSelected!=null)
+        {
+            ToggleFavorite(bagSelected);GetViewport().SetInputAsHandled();return;
+        }
+        if(page==3&&key.CtrlPressed&&key.Keycode==Key.F)
+        {
+            bagSearch.GrabFocus();bagSearch.SelectAll();GetViewport().SetInputAsHandled();return;
+        }
         if (key.Keycode == Key.Tab)
         {
-            var buttons = new[] { close }.Concat(chapters.GetChildren().OfType<Button>())
-                .Concat(roster.GetChildren().OfType<Button>()).Concat(details.FindChildren("*","Button",true,false).OfType<Button>()).Concat(journal.FindChildren("*","Button",true,false).OfType<Button>())
+            var buttons = spread.FindChildren("*","Button",true,false).OfType<Button>()
                 .Where(b=>b.IsVisibleInTree()&&!b.Disabled).ToArray();
             int focus = Array.IndexOf(buttons, GetViewport().GuiGetFocusOwner());
             buttons[(focus + (key.ShiftPressed ? buttons.Length - 1 : 1)) % buttons.Length].GrabFocus();
@@ -238,6 +258,12 @@ internal sealed partial class ExplorerNotebook : Control
     internal bool HandleHotkey(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return false;
+        if(IsOpen&&page==3&&bagSearch.HasFocus())return false;
+        if(IsOpen&&page==2&&key.IsActionPressed(GameControls.Cancel)&&(confirming||fromBag))
+        {
+            if(confirming)PreviewGear();else Turn(3);
+            GetViewport().SetInputAsHandled();return true;
+        }
         if(key.Keycode==GameControls.QuestKey&&readQuests!=null&&!key.IsActionPressed(GameControls.Book)&&!key.IsActionPressed(GameControls.Map)&&!key.IsActionPressed(GameControls.Arts))
         {
             if(IsOpen&&page==QuestsPage)Close();else if(IsOpen||launcher.IsVisibleInTree()&&!launcher.Disabled)OpenQuests();else return false;
@@ -258,25 +284,16 @@ internal sealed partial class ExplorerNotebook : Control
     void Turn(int next)
     {
         if (page == next || closing || next==ArtsPage&&!this.artsUnlocked()) return;
-        page = next;equipmentSlot=null;draft=null;
+        if(page==3)offset=shelfScroll?.ScrollVertical??0;
+        if(next!=2)fromBag=false;
+        page = next;draft=null;
         Render();
         motion?.Kill();
-        sheet.Texture = new AtlasTexture { Atlas = folio, Region = new Rect2(folio.GetWidth() / 2f, 0, folio.GetWidth() / 2f, folio.GetHeight()) };
-        sheet.Scale = Vector2.One;
-        sheet.Show();
-        motion = CreateTween().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-        motion.TweenProperty(sheet, "scale:x", .01f, .24);
-        motion.TweenCallback(Callable.From(sheet.Hide));
+        sheet.Hide();
+        ((Button)chapters.GetChild(page)).GrabFocus();
     }
 
-    static void Clear(Control parent)
-    {
-        foreach (Node child in parent.GetChildren())
-        {
-            parent.RemoveChild(child);
-            child.QueueFree();
-        }
-    }
+    static void Clear(Control parent)=>ExpeditionUi.Clear(parent);
 
     Texture2D Portrait(Entry entry, string kind)
     {
@@ -289,21 +306,12 @@ internal sealed partial class ExplorerNotebook : Control
     void Render()
     {
         Clear(roster);
-        Clear(details);useHerbButton=null;
-        caption.Text = "Carnet des explorateurs";
-        for (int i = 0; i < Chapters.Length; i++)
-        {
-            var tab = (Button)chapters.GetChild(i);
-            tab.Text = Chapters[i];
-            if(i==TrailsPage)tab.Visible=readTrails?.Invoke()!=null;
-            if(i==QuestsPage)tab.Visible=readQuests!=null;
-            tab.AddThemeColorOverride("font_color", i == page ? Gold : Light);
-            tab.Disabled=i==ArtsPage&&!this.artsUnlocked();
-            if(tab.Disabled)tab.TooltipText=NativeProfile.ArtsLockedReason;
-        }
+        Clear(details);
+        Navigation();
         Clear(journal);
         journal.Visible = page is DiscoveriesPage or ControlsPage or TrailsPage or QuestsPage;
-        roster.Visible = details.Visible = figure.Visible = !journal.Visible;
+        roster.Visible = details.Visible = figure.Visible = !journal.Visible&&!workspace.Visible;
+        if(workspace.Visible)return;
         if(page==QuestsPage){RenderQuests();return;}
         if(page==TrailsPage){RenderTrails();return;}
         if(page==ControlsPage){RenderControls();return;}
@@ -315,11 +323,6 @@ internal sealed partial class ExplorerNotebook : Control
             var entry = current[i];
             int target = i;
             var button = Styled($"{(i == selected ? "◆" : "◇")}  {entry.Name}", Vector2.Zero, new(284, 68), page==CompanionsPage?20:22);
-            if(page==TalentsPage&&inventory().Experience.Read(entry.Key).Available>0)
-            {
-                button.Text="✦  "+entry.Name;
-                button.AddThemeColorOverride("font_color",Gold);
-            }
             button.Icon = Portrait(entry, "face");
             button.ExpandIcon = true;
             button.AddThemeConstantOverride("icon_max_width", 48);
@@ -335,78 +338,10 @@ internal sealed partial class ExplorerNotebook : Control
             roster.AddChild(button);
         }
 
-        if(page==TalentsPage){RenderTalents(hero);return;}
-        Write(details, page==CompanionsPage?$"CARNET DE VOYAGE   ·   {selected+1} / {current.Length}":$"PROLOGUE   ·   {selected + 1} / {current.Length}   ·   HORS COMBAT", Vector2.Zero, Vector2.Zero, 20, Gold);
-        if(page==3){RenderInventory();return;}
-        if (page == 0)
-        {
-            Write(details, "Équipe", Vector2.Zero, Vector2.Zero, 51, Light).AddThemeFontOverride("font", headings);
-            foreach (var member in current)
-                Write(details, $"{member.Name}   ·   {member.Vitality}/{member.Stats.MaxVitality} PV   ·   {member.Mana}/{member.Stats.Mana} PM",
-                    Vector2.Zero, new(560, 44), 25, Light);
-            return;
-        }
+
+        Write(details, page==CompanionsPage?$"CARNET DE VOYAGE   ·   {selected+1} / {current.Length}":$"ÉQUIPE   ·   {selected + 1} / {current.Length}   ·   HORS COMBAT", Vector2.Zero, Vector2.Zero, 20, Gold);
         Write(details, hero.Name, Vector2.Zero, new(590, 45), 46, Light).AddThemeFontOverride("font", headings);
         if(page==CompanionsPage){RenderCompanionNotes(hero);return;}
-        if(page==ArtsPage)
-        {
-            Write(details,"Arts",Vector2.Zero,Vector2.Zero,36,Gold).AddThemeFontOverride("font",headings);
-            var arts=CharacterArts.For(hero.Key);
-            Write(details,CharacterArts.IsEligible(hero.Key)?"Registre personnel":"Les Arts ne sont pas accessibles à ce personnage.",
-                Vector2.Zero,new(560,45),23,Gold);
-            if(arts.Count==0)
-                Write(details,"Aucun Art appris.",Vector2.Zero,new(560,70),27,Light);
-            else foreach(var art in arts)
-            {
-                Write(details,art.Name,Vector2.Zero,new(560,44),30,Light);
-                Write(details,art.ExplorationDescription,Vector2.Zero,new(560,80),23,Light);
-                Write(details,$"{art.ExplorationManaCost} PM{(art.ManaPerSecond?" / seconde":" / utilisation")} · {hero.Mana}/{hero.Stats.Mana} PM",Vector2.Zero,new(560,34),20,Gold);
-                if(art.CombatSkillKey==null)
-                    Write(details,"Usage en combat indisponible.",Vector2.Zero,new(560,34),20,Gold);
-                else
-                {
-                    Write(details,$"Combat · {art.CombatName??art.Name} · {art.CombatManaCost} PM",Vector2.Zero,new(560,34),20,Gold);
-                    Write(details,art.CombatDescription,Vector2.Zero,new(560,76),22,Light);
-                    Write(details,"Une invocation d’Art par personnage et par combat.",Vector2.Zero,new(560,32),19,Gold);
-                }
-            }
-            if(toggleVeil!=null&&artsUnlocked()&&arts.Any(a=>a.ExplorationActionKey=="reveal-hidden"))
-            {
-                var activate=Styled(veilActive?.Invoke()==true?"Désactiver le voile":"Activer « À travers le voile »",Vector2.Zero,new(560,48),23);
-                activate.Name="ToggleVeil";
-                activate.Disabled=veilActive?.Invoke()!=true&&hero.Mana<=0;
-                activate.Pressed+=()=>{if(!artsUnlocked()||closing)return;toggleVeil();Close();};
-                details.AddChild(activate);
-            }
-            if(hero.Key=="mane"&&artsUnlocked())
-            {
-                var healTargets=new GridContainer{Columns=2};
-                healTargets.AddThemeConstantOverride("h_separation",8);
-                healTargets.AddThemeConstantOverride("v_separation",8);
-                foreach(var ally in current)
-                {
-                    var target=ally.Key;
-                    var heal=Styled($"{ally.Name.Split(' ')[0]} · {ally.Vitality}/{ally.Stats.MaxVitality} PV",Vector2.Zero,new(275,42),18);
-                    heal.Name="Soothe-"+target;heal.TooltipText="Apaiser cet allié : restaure 10 PV pour 7 PM.";
-                    heal.Disabled=!inventory().CanSoothe(target);
-                    heal.Pressed+=()=>{
-                        if(closing)return;
-                        int amount=inventory().Soothe(target);
-                        if(amount>0){inventoryChanged();current=entries();Render();}
-                    };
-                    healTargets.AddChild(heal);
-                }
-                details.AddChild(healTargets);
-            }
-            else Write(details,"Les Arts sont propres à chaque personnage. Leurs usages en exploration et au combat sont distincts des talents.",
-                Vector2.Zero,new(560,90),22,Light);
-            return;
-        }
-        if (page == 2)
-        {
-            RenderEquipment(hero);
-            return;
-        }
         var progression=inventory().Experience;
         var state=progression.PlanTalents(hero.Key);
         Write(details,$"Niveau {state.Level}    ·    {ExperienceInk.Balance(state.Hero.Remainder,progression.NextCost(hero.Key))} XP",Vector2.Zero,new(565,28),20,Gold);
@@ -665,9 +600,9 @@ internal sealed partial class ExplorerNotebook : Control
         foreach(var key in new[]{"porteur","mane","thomas","mina"})
         {
             int target=Array.FindIndex(current,e=>e.Key==key);
-            if(selected!=target)((Button)roster.GetChild(target)).EmitSignal(Button.SignalName.Pressed);
-            var equip=details.FindChild("EquipOldRing",true,false) as Button??throw new InvalidOperationException("Bouton bague absent.");
-            equip.EmitSignal(Button.SignalName.Pressed);
+            if(selected!=target)((Button)wearer.FindChild("Wearer-"+key,true,false)!).EmitSignal(Button.SignalName.Pressed);
+            pieces.Single(p=>p.Key.Id==null).Value.EmitSignal(Button.SignalName.Pressed);
+            PressGear();
             if(bag.FernRingOwner!=key||current.Any(e=>e.Stats.MaxVitality!=baseStats[e.Key]+(e.Key==key?FernFinds.OldRingVitalityBonus:0)||
                 e.Vitality!=currentHealth[e.Key]))throw new InvalidOperationException("La bague doit augmenter les PV maximum d’un seul héros sans soin. cible="+key+" porteur="+bag.FernRingOwner+" "+string.Join(";",current.Select(e=>e.Key+":"+e.Stats.MaxVitality+"/"+e.Vitality+" base="+baseStats[e.Key]+"/"+currentHealth[e.Key])));
             var combat=PrologueFollyEncounter.Start("Test",DateTimeOffset.UtcNow,bag).RequireActiveTacticalCombat();
@@ -683,157 +618,18 @@ internal sealed partial class ExplorerNotebook : Control
         var proof=NativePrologueInventory.Restore(filled);
         if(proof.VitalityFor("mina")!=baseStats["mina"]+FernFinds.OldRingVitalityBonus||!proof.UnequipFernRing("mina")||proof.VitalityFor("mina")!=baseStats["mina"])
             throw new InvalidOperationException("Le retrait doit plafonner la vitalité sans perte au-delà du maximum.");
-        var remove=details.FindChild("EquipOldRing",true,false) as Button??throw new InvalidOperationException("Bouton de retrait absent.");
-        remove.EmitSignal(Button.SignalName.Pressed);
+        PressGear();
         if(bag.FernRingOwner!=null||bag.MaxVitalityFor("mina")!=baseStats["mina"])throw new InvalidOperationException("Retrait de la bague impossible.");
-        (details.FindChild("EquipOldRing",true,false) as Button)!.EmitSignal(Button.SignalName.Pressed);
+        PressGear();
         if(bag.FernRingOwner!="mina")throw new InvalidOperationException("Rééquipement impossible.");
         motion?.Kill();FinishClose();
-    }
-
-    void RenderEquipment(Entry hero)
-    {
-        var bag=inventory();
-        if(bag.ExplorerEquipmentIntroduced){RenderForestEquipment(hero);return;}
-        Write(details,"Équipement du prologue",Vector2.Zero,new(560,42),32,Gold).AddThemeFontOverride("font",headings);
-        Write(details,"Tenue de départ · sans équipement du Palais",Vector2.Zero,new(560,50),23,Light);
-        Write(details,"Anneau",Vector2.Zero,new(560,34),22,Gold);
-        if(!bag.HasOldRing)
-        {
-            Write(details,"Emplacement libre.",Vector2.Zero,new(560,55),25,Light);return;
-        }
-        var owned=bag.FernRingOwner==hero.Key;
-        var line=new HBoxContainer();details.AddChild(line);
-        line.AddChild(EquipmentIcon(null,84,true));
-        var captions=new VBoxContainer();line.AddChild(captions);
-        Write(captions,"Vieille bague",Vector2.Zero,new(450,38),29,Light);
-        Write(captions,"Commune · "+FernFinds.OldRingEffect,Vector2.Zero,new(450,32),23,Gold);
-        var owner=bag.FernRingOwner is { } key?current.FirstOrDefault(e=>e.Key==key)?.Name:null;
-        Write(details,owned?"Équipée par ce personnage.":owner==null?"Disponible dans le sac.":"Actuellement équipée par "+owner+".",
-            Vector2.Zero,new(560,60),22,Light);
-        var button=Styled(owned?"Retirer la bague":owner==null?"Équiper la bague":"Transférer la bague",Vector2.Zero,new(560,48),23);
-        button.Name="EquipOldRing";
-        button.Pressed+=()=>{
-            if(closing)return;
-            bool changed=owned?bag.UnequipFernRing(hero.Key):bag.EquipFernRing(hero.Key);
-            if(changed){inventoryChanged();current=entries();Render();}
-        };
-        details.AddChild(button);
-    }
-
-    void RenderInventory()
-    {
-        var bag=inventory();
-        Write(details,"Inventaire",Vector2.Zero,Vector2.Zero,46,Light).AddThemeFontOverride("font",headings);
-        if(bag.HotelCrystalCollected||bag.PalaceShards>0)Write(details,$"Éclats du Palais : {bag.PalaceShards}",Vector2.Zero,Vector2.Zero,23,Gold);
-        Write(details,$"Porteur : {bag.Vitality}/{bag.MaxVitality} PV",Vector2.Zero,Vector2.Zero,25,Gold);
-        var groups=bag.Items.GroupBy(i=>i.DefinitionKey).OrderBy(g=>g.First().DisplayName).ToArray();
-        if(groups.Length==0&&bag.ForestGearItems.Count==0){Write(details,"Votre sac est vide.",Vector2.Zero,Vector2.Zero,24,Light);return;}
-        var scroller=new ScrollContainer{CustomMinimumSize=new(580,Math.Max(150,352-(bag.Count(HotelFinds.AppleKey)>0?108:0)-(bag.Count(EngravedStones.GreenKey)>0?52:0)-(bag.Count(ExpeditionFinds.ManaHerbKey)>0?82:0))),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
-            VerticalScrollMode=ScrollContainer.ScrollMode.Auto,FollowFocus=true};
-        details.AddChild(scroller);
-        var list=new VBoxContainer{CustomMinimumSize=new(540,0)};
-        list.AddThemeConstantOverride("separation",10);scroller.AddChild(list);
-        foreach(var group in groups)
-        {
-            var item=group.First();
-            var row=new HBoxContainer {CustomMinimumSize=new(540,74)};
-            row.AddThemeConstantOverride("separation",14);list.AddChild(row);
-            var icon=new TextureRect {CustomMinimumSize=new(58,58),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore};
-            icon.Texture=item.DefinitionKey switch
-            {
-                NativePrologueInventory.PinKey=>NoOoluth.BasketIcon(),
-                NoOoluthEquipment.HuskKey=>NoOoluth.HuskIcon(),
-                HotelFinds.AppleKey=>GD.Load<Texture2D>("res://assets/noooluth-hotel/apple.png"),
-                TempleLibraryFinds.HemlockKey=>GD.Load<Texture2D>("res://assets/noooluth/fieldwork/leaf.webp"),
-                ClearingEncounter.HerbKey or ExpeditionFinds.ManaHerbKey=>GD.Load<Texture2D>("res://assets/clairiere/medicinale-violette.webp"),
-                NativePrologueInventory.PencilKey=>GD.Load<Texture2D>("res://assets/temple/atrium/crayon-alex.webp"),
-                EngravedStones.RedKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-rouge.webp"),
-                EngravedStones.BlueKey=>GD.Load<Texture2D>("res://assets/temple/atrium/pierre-bleue.webp"),
-                EngravedStones.GreenKey=>GD.Load<Texture2D>("res://assets/temple/lentilles/pierre-verte.webp"),
-                FolieFinds.FragmentKey or FolieFinds.OldKey=>FolieFindArt.Texture(item.DefinitionKey),
-                FernFinds.OldRingKey=>GD.Load<Texture2D>("res://assets/temple/faille/vieille-bague.webp"),
-                _=>CampItemArt.Crystal()
-            };
-            var iconFrame=new PanelContainer{CustomMinimumSize=new(58,58),MouseFilter=Control.MouseFilterEnum.Ignore};
-            var quality=new StyleBoxFlat{BgColor=new Color("17141e"),BorderColor=EquipmentRarity(item.Rarity.ToString())};
-            quality.SetBorderWidthAll(2);quality.SetCornerRadiusAll(3);iconFrame.AddThemeStyleboxOverride("panel",quality);
-            if(item.DefinitionKey==ExpeditionFinds.ManaHerbKey)icon.Modulate=new Color(.65f,.92f,1f);
-            icon.CustomMinimumSize=new(50,50);iconFrame.AddChild(icon);
-            row.AddChild(iconFrame);var words=new VBoxContainer();words.SizeFlagsHorizontal=SizeFlags.ExpandFill;row.AddChild(words);
-            Write(words,$"{item.DisplayName} ×{group.Sum(i=>i.Quantity)}",Vector2.Zero,new(453,0),26,Light);
-            var effect=item.DefinitionKey==NativePrologueInventory.PinKey?"Composant d’entretien":item.DefinitionKey==NoOoluthEquipment.HuskKey?"Matériau rare · À montrer à Arthur":item.DefinitionKey==HotelFinds.AppleKey?HotelFinds.AppleEffect:item.DefinitionKey==TempleLibraryFinds.HemlockKey?TempleLibraryFinds.HemlockEffect:item.DefinitionKey==ExpeditionFinds.ManaHerbKey?ExpeditionFinds.ManaHerbEffect:item.DefinitionKey==FernFinds.OldRingKey?FernFinds.OldRingEffect+(bag.FernRingOwner is { } owner?(" · Équipée par "+current.FirstOrDefault(e=>e.Key==owner)?.Name):" · Équipement libre"):FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??(item.EffectType==RunItemEffectType.Heal?$"Restaure {item.EffectAmount} PV":item.DefinitionKey==NativePrologueInventory.PencilKey?"Objet de découverte":"Aucun effet");
-            Write(words,$"Commune · {effect}",Vector2.Zero,new(453,0),21,Light);
-            if(item.DefinitionKey is EngravedStones.RedKey or EngravedStones.BlueKey or EngravedStones.GreenKey or NativePrologueInventory.PencilKey or FolieFinds.FragmentKey or FolieFinds.OldKey or FernFinds.OldRingKey)
-                Write(words,item.Description,Vector2.Zero,new(453,0),19,Gold);
-        }
-        foreach(var gearGroup in bag.ForestGearItems.GroupBy(g=>g.DefinitionKey).OrderBy(g=>NoOoluthEquipment.Find(g.Key)!.Name))
-        {
-            var def=NoOoluthEquipment.Find(gearGroup.Key)!;
-            var row=new HBoxContainer {CustomMinimumSize=new(540,74)};row.AddThemeConstantOverride("separation",14);list.AddChild(row);
-            row.AddChild(EquipmentIcon(def,58));var words=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};row.AddChild(words);
-            Write(words,$"{def.Name} ×{gearGroup.Count()}",Vector2.Zero,new(453,0),24,Light);
-            Write(words,$"{(def.Rarity=="Uncommon"?"Non commun":"Commune")} · {def.EffectLabel} · {gearGroup.Count(g=>g.EquippedBy!=null)} équipée(s)",Vector2.Zero,new(453,0),19,Light);
-            if(def.Description is {} description)Write(words,description,Vector2.Zero,new(453,0),18,Gold);
-        }
-        if(bag.Count(ClearingEncounter.HerbKey)>0)
-        {
-            useHerbButton=Styled("Utiliser une herbe sur le Porteur",Vector2.Zero,new(560,48),23);
-            useHerbButton.Disabled=!bag.CanUseHerb;
-            useHerbButton.TooltipText=bag.CanUseHerb?"Restaure 20 PV, sans dépasser la vitalité maximale.":"Le Porteur possède déjà tous ses PV.";
-            useHerbButton.Pressed+=()=>
-            {
-                if(!bag.CanUseHerb)return;
-                int restored=bag.UseHerb();if(restored>0)inventoryChanged();
-                current=entries();Render();
-                if(useHerbButton!=null&&!useHerbButton.Disabled)useHerbButton.GrabFocus();
-                else ((Button)chapters.GetChild(3)).GrabFocus();
-            };
-            details.AddChild(useHerbButton);
-        }
-        if(bag.Count(ExpeditionFinds.ManaHerbKey)>0)
-        {
-            Write(details,"Herbe de mana · choisir un allié",Vector2.Zero,Vector2.Zero,22,Gold);
-            var targets=new HBoxContainer();targets.AddThemeConstantOverride("separation",6);details.AddChild(targets);
-            foreach(var ally in current)
-            {
-                var key=ally.Key;var button=Styled(ally.Name.Split(' ')[0],Vector2.Zero,new(138,42),18);
-                button.Name="UseManaHerb-"+key;button.Disabled=!bag.CanUseManaHerb(key);button.TooltipText=ExpeditionFinds.ManaHerbEffect;
-                button.Pressed+=()=>{if(!closing&&bag.UseManaHerb(key)>0){inventoryChanged();current=entries();Render();}};
-                targets.AddChild(button);
-            }
-        }
-        if(bag.Count(HotelFinds.AppleKey)>0)
-        {
-            Write(details,"Pomme · choisir un allié",Vector2.Zero,Vector2.Zero,22,Gold);
-            var appleTargets=new HBoxContainer();appleTargets.AddThemeConstantOverride("separation",6);details.AddChild(appleTargets);
-            foreach(var ally in current)
-            {
-                var key=ally.Key;var button=Styled(ally.Name.Split(' ')[0],Vector2.Zero,new(138,42),18);
-                button.Name="UseApple-"+key;button.Disabled=!bag.CanUseApple(key);button.TooltipText=HotelFinds.AppleEffect;
-                button.Pressed+=()=>{if(closing)return;var restored=bag.UseApple(key);if(restored.Vitality+restored.Mana>0){inventoryChanged();current=entries();Render();}};
-                appleTargets.AddChild(button);
-            }
-        }
-        if(bag.Count(EngravedStones.GreenKey)>0)
-        {
-            var green=Styled("Utiliser une pierre verte sur le groupe",Vector2.Zero,new(560,48),23);
-            green.Name="UseGreenStone";green.Disabled=!bag.CanUseGreenStone;
-            green.TooltipText="Restaure jusqu’à 15 PV par allié vivant.";
-            green.Pressed+=()=>{
-                if(closing)return;
-                if(bag.UseGreenStone()>0){inventoryChanged();current=entries();Render();}
-            };
-            details.AddChild(green);
-        }
     }
 
     internal void VerifyDiscoveries(bool observed,bool resolved)
     {
         if(!IsOpen)Open();
         if(!IsOpen)throw new InvalidOperationException("Le Carnet n’est pas accessible pour vérifier les découvertes.");
-        var tab=chapters.GetChildren().OfType<Button>().SingleOrDefault(b=>b.Text.Contains("Découvertes",StringComparison.Ordinal));
+        var tab=chapters.GetChild(DiscoveriesPage) as Button;
         if(tab is null)throw new InvalidOperationException("Le Carnet doit disposer du chapitre Découvertes.");
         tab.EmitSignal(Button.SignalName.Pressed);
         var labels=spread.FindChildren("*","Label",true,false).OfType<Label>().Where(l=>l.IsVisibleInTree()).Select(l=>l.Text).ToArray();
@@ -850,7 +646,7 @@ internal sealed partial class ExplorerNotebook : Control
     {
         OpenArts();
         if(!IsOpen||page!=ArtsPage)throw new InvalidOperationException("Art déverrouillé : onglet indisponible.");
-        var button=details.GetNodeOrNull<Button>("ToggleVeil")??throw new InvalidOperationException("Commande du Porteur absente.");
+        var button=content.FindChild("ToggleVeil",true,false) as Button??throw new InvalidOperationException("Commande du Porteur absente.");
         button.EmitSignal(Button.SignalName.Pressed);
         motion?.Kill();FinishClose();
     }
@@ -858,7 +654,8 @@ internal sealed partial class ExplorerNotebook : Control
     internal void VerifyGreenStoneCommand()
     {
         Open();Turn(3);
-        var button=details.FindChild("UseGreenStone",true,false) as Button;
+        tiles[EngravedStones.GreenKey].EmitSignal(Button.SignalName.Pressed);
+        var button=inspector.FindChild("UseGreenStone",true,false) as Button;
         if(!IsOpen||button==null||button.Disabled)throw new InvalidOperationException("Pierre verte indisponible dans le Carnet.");
         var bag=inventory();int count=bag.Count(EngravedStones.GreenKey);
         var before=entries().ToDictionary(e=>e.Key,e=>e.Vitality);
@@ -872,9 +669,9 @@ internal sealed partial class ExplorerNotebook : Control
     {
         OpenArts();if(!IsOpen||page!=ArtsPage)throw new InvalidOperationException("Art inaccessible après la leçon.");
         int caster=Array.FindIndex(current,e=>e.Key=="mane");
-        ((Button)roster.GetChild(caster)).EmitSignal(Button.SignalName.Pressed);
-        var target=details.FindChild("Soothe-porteur",true,false) as Button;
-        var full=details.FindChild("Soothe-mina",true,false) as Button;
+        ((Button)wearer.FindChild("Wearer-"+current[caster].Key,true,false)!).EmitSignal(Button.SignalName.Pressed);
+        var target=content.FindChild("Soothe-porteur",true,false) as Button;
+        var full=content.FindChild("Soothe-mina",true,false) as Button;
         int before=inventory().Vitality, mana=inventory().ManaFor("mane");
         if(target==null||target.Disabled||full==null||!full.Disabled)throw new InvalidOperationException("Cibles d’Apaisement incorrectes.");
         target.EmitSignal(Button.SignalName.Pressed);
@@ -886,8 +683,9 @@ internal sealed partial class ExplorerNotebook : Control
     internal void OpenHotelLootProof(){Open();if(!IsOpen)throw new InvalidOperationException("Carnet hôtel fermé.");Turn(3);motion?.Kill();sheet.Hide();}
     internal void VerifyHotelLootMenu()
     {
-        var bag=inventory();var labels=details.FindChildren("*","Label",true,false).OfType<Label>().Select(l=>l.Text).ToArray();
-        var button=details.FindChild("UseApple-porteur",true,false) as Button;
+        tiles[HotelFinds.AppleKey].EmitSignal(Button.SignalName.Pressed);
+        var bag=inventory();var labels=content.FindChildren("*","Label",true,false).OfType<Label>().Select(l=>l.Text).ToArray();
+        var button=inspector.FindChild("Remedy-porteur",true,false) as Button;
         if(!IsOpen||page!=3||!labels.Contains("Éclats du Palais : 15")||!labels.Contains("Pomme ×1")||!labels.Contains("Commune · "+HotelFinds.AppleEffect)||button==null||button.Disabled)throw new InvalidOperationException("Pomme ou monnaie absente du carnet.");
         int before=bag.Mana;int expected=Math.Min(5,bag.MaxMana-before);button.EmitSignal(Button.SignalName.Pressed);
         if(bag.Mana-before!=expected||bag.Count(HotelFinds.AppleKey)!=0||bag.PalaceShards!=15)throw new InvalidOperationException("La vraie commande pomme ne restaure pas les PM.");
@@ -897,7 +695,13 @@ internal sealed partial class ExplorerNotebook : Control
     {
         Open();Turn(3);
         var currentBag=inventory();
-        string[] labels=details.FindChildren("*","Label",true,false).OfType<Label>().Select(l=>l.Text).ToArray();
+        string[] InspectItem(string key)
+        {
+            tiles[key].EmitSignal(Button.SignalName.Pressed);
+            return inspector.FindChildren("*","Label",true,false).OfType<Label>().Select(l=>l.Text).ToArray();
+        }
+        var labels=InspectItem(NativePrologueInventory.TrinketKey).Concat(InspectItem(ClearingEncounter.HerbKey)).ToArray();
+        var useHerbButton=inspector.FindChild("Remedy-porteur",true,false) as Button;
         if(!IsOpen||page!=3||!labels.Any(t=>t==$"Herbe médicinale ×{herbs}")||!labels.Any(t=>t==$"Babiole du camp ×{trinkets}")||
             !labels.Contains("Commune · Restaure 20 PV")||!labels.Contains("Commune · Aucun effet")||labels.Any(t=>t.Contains("Prix",StringComparison.OrdinalIgnoreCase))||
             useHerbButton==null||useHerbButton.Disabled==currentBag.CanUseHerb)
@@ -917,6 +721,9 @@ internal sealed partial class ExplorerNotebook : Control
     internal void Verify(int expectedRoster, Action? checkModal = null, Button? artsLauncher = null)
     {
         launcher.EmitSignal(Button.SignalName.Pressed);
+        if(page!=0||content.FindChildren("Gallery-*","Button",true,false).Count!=expectedRoster)
+            throw new InvalidOperationException("Galerie de l’équipe incomplète.");
+        ((Button)content.FindChild("Gallery-porteur",true,false)!).EmitSignal(Button.SignalName.Pressed);
         if (!IsOpen || current.Length != expectedRoster || roster.GetChildCount() != expectedRoster ||
             page != 1 || figure.Texture is null || current[0].Stats.MaxVitality != 100 ||
             current[0].Stats.Mana != 85 || current[0].Stats.AttackPower != 12)
@@ -937,14 +744,14 @@ internal sealed partial class ExplorerNotebook : Control
                 throw new InvalidOperationException("Carnet : sélection de la fiche de Hizumi.");
         }
         ((Button)chapters.GetChild(0)).EmitSignal(Button.SignalName.Pressed);
-        if (page != 0 || details.GetChildCount() != expectedRoster + 2)
+        if (page != 0 || content.FindChildren("Gallery-*","Button",true,false).Count!=expectedRoster)
             throw new InvalidOperationException("Carnet : page Équipe.");
         ((Button)chapters.GetChild(2)).EmitSignal(Button.SignalName.Pressed);
-        if (page != 2 || !details.GetChildren().OfType<Label>().Any(label => label.Text.Contains("Tenue de départ"))||
-            !details.GetChildren().OfType<Label>().Any(label=>label.Text=="Emplacement libre.")||details.FindChild("EquipOldRing",true,false)!=null)
+        if(page!=2||!content.GetChildren().OfType<Label>().Any(l=>l.Text=="Tenue de départ")||
+            slotButtons[ForestSlot.Ring].TooltipText!="Emplacement libre."||pieces.Count!=0)
             throw new InvalidOperationException("Carnet : page Équipement.");
         ((Button)chapters.GetChild(TalentsPage)).EmitSignal(Button.SignalName.Pressed);
-        if(page!=TalentsPage||!details.GetChildren().OfType<Label>().Any(l=>l.Text=="Talents"))
+        if(page!=TalentsPage||!skillList.GetChildren().OfType<Label>().Any(l=>l.Text=="Talents"))
             throw new InvalidOperationException("Carnet : page Talents absente.");
         var artsTab=(Button)chapters.GetChild(ArtsPage);
         if(!artsTab.Disabled||artsUnlocked()||

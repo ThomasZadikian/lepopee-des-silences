@@ -3,38 +3,28 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Application.Progression;
 using Leds.GameEngine.Application.Runs;
 using Leds.GameEngine.Application.Runs.ChangeRunTalents;
+using static ExpeditionUi;
 
 internal sealed partial class ExplorerNotebook
 {
     string[]? draft;
-    void RenderTalents(Entry entry)
+    Control skillList=null!,skillDetail=null!;
+    void SkillView()
     {
-        var xp=inventory().Experience;
+        wearer=Region(content,67,140,408,705);
+        RenderWearer(selected);
+        skillList=Region(content,505,144,480,702);
+        Panel(content,1010,145,597,700);
+        skillDetail=Region(content,1038,169,540,650);
+        RenderSkills();
+    }
+    void RenderSkills()
+    {
+        Clear(skillList);Clear(skillDetail);
+        var entry=current[selected];var xp=inventory().Experience;
         var plan=xp.PlanTalents(entry.Key,draft);
         var hero=plan.Hero;
         var innate=HeroTalentTrees.For(hero.Owner)!.Innate;
-        var cost=xp.NextCost(entry.Key);
-        Write(details,"Talents",Vector2.Zero,new(560,26),19,Gold);
-        if(draft!=null){RenderSelection(entry,plan);return;}
-
-        var pageBody=new Control{CustomMinimumSize=new(578,523)};
-        details.AddChild(pageBody);
-        Label TextAt(string value,int y,int size,Color color,int x=0,int width=565,bool title=false)
-        {
-            var label=Write(pageBody,value,new(x,y),new(width,25),size,color);
-            if(title)label.AddThemeFontOverride("font",headings);
-            return label;
-        }
-        var name=TextAt(entry.Name,0,50,Light,title:true);
-        name.AutowrapMode=TextServer.AutowrapMode.Off;
-        name.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
-        TextAt($"Niveau {plan.Level}",63,22,Light);
-        TextAt("Expérience",144,34,Gold,width:234,title:true);
-        TextAt(ExperienceInk.Balance(hero.Remainder,cost)+" XP",155,21,Light,225,340).HorizontalAlignment=HorizontalAlignment.Right;
-        var next=cost==null?"Expérience en réserve":$"Prochain point de talent dans {ExperienceInk.Number(cost.Value-hero.Remainder)} XP";
-        TextAt(next,232,20,Light);
-        TextAt("TALENT INNÉ",286,17,Gold);
-        TextAt(innate.Name,311,33,Light,title:true);
         int mana=innate.Key switch
         {
             ManeTalents.Compassion=>ManeTalents.Skills(hero.Talents).First(s=>s.Key==innate.Key).ManaCost,
@@ -42,73 +32,139 @@ internal sealed partial class ExplorerNotebook
             MinaCombatKit.StandProud=>MinaCombatKit.Skills(hero.Talents).First(s=>s.Key==innate.Key).ManaCost,
             _=>PorteurInnate.ManaCost
         };
-        TextAt($"{mana} PM",322,21,Gold,430,135).HorizontalAlignment=HorizontalAlignment.Right;
-        var description=innate.Description.Split(" Coût : ")[0];
-        var info=TextAt(description,357,19,Light);
-        if(description.Length>190)info.AddThemeFontSizeOverride("font_size",17);
-        pageBody.Draw+=()=>
+        void Innate(int y)
         {
-            ExperienceInk.Ornament(pageBody,new(282,114),282,Gold);
-            float ratio=cost is int n?(float)hero.Remainder/n:1;
-            ExperienceInk.Thread(pageBody,new(0,207),565,ratio,ratio);
-            pageBody.DrawLine(new(0,274),new(565,274),new Color(Gold,.4f));
-        };
-        var invest=Styled(hero.Available>0?$"Investir   ·   {Available(hero.Available)}":"Consulter les talents",new(0,481),new(565,44),20);
-        invest.Name="OpenTalents";
-        invest.Pressed+=()=>EditTalents(hero.Talents);
-        pageBody.AddChild(invest);
+            L(skillDetail,$"TALENT INNÉ   ·   {mana} PM",0,y,520,31,17,Brass);
+            L(skillDetail,innate.Name,0,y+33,535,50,35);
+            L(skillDetail,innate.Description.Split(" Coût : ")[0],0,y+83,531,155,20,Ivory,false,true);
+        }
+        if(page==ArtsPage)
+        {
+            RenderArts(entry);
+            Innate(0);
+            Wash(skillDetail,0,263,534,1,"b8986577");
+            L(skillDetail,"RESSOURCES",0,286,522,38,18,Brass);
+            L(skillDetail,$"Mana actuel     {entry.Mana} / {entry.Stats.Mana} PM",0,344,530,43,23);
+            if(CharacterArts.For(entry.Key).FirstOrDefault() is {CombatSkillKey:not null} art)
+            {
+                int left=entry.Mana-art.CombatManaCost;
+                L(skillDetail,left>=0?$"Après l’Art en combat     {left} PM":"Mana insuffisant pour l’Art en combat",0,407,534,58,21,left<0?Loss:Mute);
+            }
+            Paint(B(skillDetail,"Consulter les talents",0,586,538,62,()=>Turn(TalentsPage),27),false,primary:true);
+            return;
+        }
+        L(skillList,"Talents",0,0,255,59,46);
+        L(skillList,Available(hero.Available),220,10,258,42,18,Brass,true);
+        var cost=xp.NextCost(entry.Key);
+        L(skillList,cost==null?"Réserve":"Prochain point",0,83,205,45,21);
+        L(skillList,ExperienceInk.Balance(hero.Remainder,cost)+" XP",218,83,255,45,20,Brass,true);
+        Wash(skillList,0,136,476,7,"453344");Wash(skillList,0,136,cost is int n?476f*hero.Remainder/n:476,7,"e2b474");
+        L(skillList,plan.Choices.Length==0?"PARCOURS COMPLET":"PROCHAIN CHOIX   ·   1 POINT",0,163,472,40,17,Brass);
+        var (_,grid)=Grid(skillList,1,0,214,476,402,9);
+        var choices=new Dictionary<Button,HeroTalentNode>();
+        Control display=Region(skillDetail,0,0,535,279);
+        void Preview(Button b)
+        {
+            foreach(var other in choices.Keys)Paint(other,other==b);
+            Clear(display);
+            var node=choices[b];
+            L(display,"APERÇU   ·   "+(hero.Talents.Contains(node.Key)?"SÉLECTIONNÉ":"1 POINT"),0,0,514,33,18,Brass);
+            L(display,node.Name,0,38,529,57,38);
+            L(display,node.Description,0,96,531,173,21,Ivory,false,true);
+        }
+        void Choice(HeroTalentNode node,string family,bool learned)
+        {
+            Button b=null!;
+            b=B(grid,"",0,0,451,88,()=>
+            {
+                Preview(b);
+                if(!learned&&draft!=null&&hero.Available>0)EditTalents([..hero.Talents,node.Key]);
+            });
+            choices.Add(b,node);b.Name=(learned?"Learned-":"Choose-")+node.Key.Replace('.','-');
+            b.TooltipText=node.Description;
+            L(b,learned?"✓  Sélectionné":family,17,6,412,29,17,learned?Gain:Mute);
+            L(b,node.Name,17,33,414,47,30,Brass);
+            b.FocusEntered+=()=>Preview(b);
+        }
+        foreach(var slot in plan.Choices)Choice(slot.Talent,slot.Family,false);
+        foreach(var node in plan.Learned)Choice(node,"",true);
+        if(choices.Count!=0)Preview(choices.First().Key);
+        Wash(skillDetail,0,281,534,1,"b8986577");Innate(302);
+        L(skillList,draft==null?"Consultez les effets avant de faire votre choix.":"Seule la validation enregistre vos choix.",0,624,470,67,19,Mute,false,true);
+        if(draft==null&&hero.Available==0&&hero.Talents.Length==0)
+            L(skillDetail,"Le prochain point débloquera votre premier choix.",0,574,535,76,20,Brass,true,true);
+        else if(draft==null)
+        {
+            var open=B(skillDetail,hero.Available>0?"Investir un point":"Gérer les talents",0,586,536,62,()=>EditTalents(hero.Talents),27);
+            open.Name="OpenTalents";Paint(open,false,primary:true);
+        }
+        else
+        {
+            var reset=B(skillDetail,"Redistribuer",0,587,178,61,()=>EditTalents([]),20);
+            reset.Name="ResetTalents";reset.Disabled=hero.Talents.Length==0;
+            reset.TooltipText="Redistribution gratuite hors combat.";
+            B(skillDetail,"Annuler",187,587,145,61,()=>EditTalents(null)).Name="CancelTalents";
+            var commit=B(skillDetail,"Valider",341,587,195,61,()=>
+            {
+                if(closing||draft==null)return;
+                xp.SelectTalents(entry.Key,hero.Talents,false);
+                inventoryChanged();current=entries();EditTalents(null);
+            },26);
+            commit.Name="CommitTalents";commit.Disabled=hero.Talents.SequenceEqual(xp.Read(entry.Key).Talents);
+            Paint(commit,false,primary:true);
+        }
     }
-
     static string Available(int count)=>count==1?"1 point disponible":$"{count} points disponibles";
     void EditTalents(string[]? keys)
     {
         if(closing)return;
-        draft=keys;
-        Render();
-        details.FindChildren("*","Button",true,false).OfType<Button>().FirstOrDefault(b=>!b.Disabled)?.GrabFocus();
+        draft=keys;RenderSkills();
+        var next=skillDetail.FindChild(keys==null?"OpenTalents":"CommitTalents",true,false) as Button;
+        if(next is {Disabled:false})next.GrabFocus();
+        else skillList.FindChildren("*","Button",true,false).OfType<Button>().FirstOrDefault()?.GrabFocus();
     }
-
-    void RenderSelection(Entry entry,TalentPlan plan)
+    void RenderArts(Entry hero)
     {
-        var hero=plan.Hero;
-        var original=inventory().Experience.Read(entry.Key);
-        Write(details,$"{entry.Name}   ·   {Available(hero.Available)}",Vector2.Zero,new(565,36),23,Light);
-        var scroll=new ScrollContainer{CustomMinimumSize=new(580,371),FollowFocus=true,HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled};
-        var list=new VBoxContainer{CustomMinimumSize=new(551,0)};
-        list.AddThemeConstantOverride("separation",10);
-        details.AddChild(scroll);scroll.AddChild(list);
-        void Line(string text,Color color)=>Write(list,text,Vector2.Zero,new(545,27),18,color);
-        Line(plan.Choices.Length==0?"Parcours complet":"Prochain choix   ·   1 point",Gold);
-        foreach(var slot in plan.Choices)
+        L(skillList,"Arts",0,0,455,65,46);
+        var arts=CharacterArts.For(hero.Key);
+        if(arts.Count==0){L(skillList,"Aucun Art appris.",0,98,469,69,25);return;}
+        var art=arts[0];
+        L(skillList,"EXPLORATION",0,92,471,35,18,Brass);
+        L(skillList,art.Name,0,131,352,49,32);
+        L(skillList,$"{art.ExplorationManaCost} PM"+(art.ManaPerSecond?" / s":""),346,131,125,49,19,Brass,true);
+        L(skillList,art.ExplorationDescription,0,181,470,100,21,Ivory,false,true);
+        Wash(skillList,0,290,469,1,"b8986577");
+        L(skillList,"COMBAT",0,313,468,32,18,Brass);
+        if(art.CombatSkillKey!=null)
         {
-            var select=Styled(slot.Talent.Name,Vector2.Zero,new(545,42),21);
-            select.Disabled=hero.Available==0;
-            select.Name="Choose-"+slot.Talent.Key.Replace('.','-');
-            select.Pressed+=()=>EditTalents([..hero.Talents,slot.Talent.Key]);
-            list.AddChild(select);
-            Line(slot.Talent.Description,Light);
+            L(skillList,art.CombatName??art.Name,0,353,361,48,32);
+            L(skillList,$"{art.CombatManaCost} PM",346,353,125,48,19,Brass,true);
+            L(skillList,art.CombatDescription,0,400,472,110,20,Ivory,false,true);
+            L(skillList,"Une utilisation par personnage et par combat.",0,508,473,47,18,Mute);
         }
-        if(plan.Learned.Length>0)Line("Talents sélectionnés",Gold);
-        foreach(var talent in plan.Learned)
+        else L(skillList,"Indisponible en combat.",0,356,470,50,21);
+        if(toggleVeil!=null&&artsUnlocked()&&art.ExplorationActionKey=="reveal-hidden")
         {
-            Line(talent.Name,Gold);Line(talent.Description,Light);
+            var active=veilActive?.Invoke()==true;
+            var b=B(skillList,active?"Désactiver le voile":"Activer « À travers le voile »",0,600,469,58,()=>
+            {
+                if(!artsUnlocked()||closing)return;
+                toggleVeil();Close();
+            });
+            b.Name="ToggleVeil";b.Disabled=!active&&hero.Mana<=0;
         }
-        Line("La redistribution est gratuite hors combat. Seule la validation enregistre les choix.",Gold);
-        var actions=new HBoxContainer();
-        actions.AddThemeConstantOverride("separation",10);
-        details.AddChild(actions);
-        void Option(string id,string label,bool disabled,Action pressed)
+        if(hero.Key!="mane"||!artsUnlocked())return;
+        for(int i=0;i<current.Length;i++)
         {
-            var b=Styled(label,Vector2.Zero,new(180,46),18);
-            b.Name=id;b.Disabled=disabled;b.Pressed+=pressed;actions.AddChild(b);
+            var ally=current[i];
+            var b=B(skillList,$"{ally.Name.Split(' ')[0]} · {ally.Vitality}/{ally.Stats.MaxVitality} PV",i%2*238,566+i/2*59,232,54,()=>
+            {
+                if(closing||!entries().Any(e=>e.Key==ally.Key)||!inventory().CanSoothe(ally.Key))return;
+                if(inventory().Soothe(ally.Key)<=0)return;
+                inventoryChanged();current=entries();RenderWearer(selected);RenderSkills();
+            },17);
+            b.Name="Soothe-"+ally.Key;b.Disabled=!inventory().CanSoothe(ally.Key);
+            b.TooltipText=art.ExplorationDescription;
         }
-        Option("ResetTalents","Redistribuer",hero.Talents.Length==0,()=>EditTalents([]));
-        Option("CancelTalents","Retour",false,()=>EditTalents(null));
-        Option("CommitTalents","Valider",hero.Talents.SequenceEqual(original.Talents),()=>
-        {
-            if(closing||draft==null)return;
-            inventory().Experience.SelectTalents(entry.Key,hero.Talents,false);
-            inventoryChanged();current=entries();EditTalents(null);
-        });
     }
 }

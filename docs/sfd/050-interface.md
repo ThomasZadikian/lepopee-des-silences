@@ -1,6 +1,22 @@
 # SFD-050 · Menus et Carnet du Pèlerin
 
-> Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
+## Menus d’exploration du client natif Godot
+
+Le Carnet s’ouvre sur les membres présents, sauf lorsqu’une notification propose d’investir un nouveau point. Sélectionner un portrait ouvre la fiche détaillée. Le journal des quêtes, les découvertes, les notes des compagnons et les pistes disponibles gardent la présentation en double page. Les archives regroupent les trois derniers chapitres. La pause conserve la scène visible, présente l’objectif suivi obtenu auprès de `QuestTracking` et garde les actions de session de la scène, dont la sauvegarde. Elle ne modifie aucun objectif.
+
+- **Équipement.** L’emplacement sélectionné reste visible quand on change de personnage avec Q ou E. Avant la tenue d’explorateur, la vieille bague dispose de son emplacement. Une fois les équipements disponibles, les dix emplacements restent à l’écran. Le choix d’une pièce présente les variations nettes et le porteur actuel. Un transfert ou une baisse effective de PV ou de PM demande confirmation. Annuler ne modifie aucune instance. Les exemplaires libres identiques sont regroupés à l’affichage.
+- **Inventaire.** Le joueur choisit entre grille et liste, filtre les objets et les trie par catégorie, nom ou quantité. Ctrl + F ouvre la recherche. Le raccourci de favori est affiché et tient compte des touches déjà attribuées. Les favoris sont des clés de définition enregistrées dans les préférences locales, communes aux parties sur cet appareil. Ils n’ajoutent aucun objet au sac. Le retour depuis une comparaison préserve le filtre, la recherche et la sélection.
+- **Soins.** L’herbe médicinale, l’herbe de mana et la pomme ciblent un membre vivant du groupe présent. L’action sur la ligne de l’allié consomme un seul exemplaire si le soin affiché est utile. La pierre verte traite ensemble les membres présents et vivants après la leçon des Arts. Les objets de combat et de quête conservent leurs restrictions.
+- **Talents et Arts.** La progression et les choix viennent de `JourneyExperience.PlanTalents`. Le brouillon appartient au personnage courant et seule la validation l’applique. Changer de fiche abandonne le brouillon. Le registre des Arts indique les deux usages, leur coût et les ressources du personnage. Le verrou narratif et les actions contextuelles sont conservés.
+- **Boutiques.** Le stock, les prix et les restrictions de port viennent du catalogue existant. La fiche de la marchandise affiche les effets par allié, la quantité possédée et le solde après l’achat envisagé. Le joueur choisit la quantité. L’achat ajoute les objets au sac sans les équiper. Une arme personnelle dont le destinataire est absent reste achetable et signale cette absence.
+
+### Contrats et vérification
+
+Le client partage `ExpeditionUi` pour la présentation, `NativeEquipmentPreview` pour les projections et `NativeFieldItems` pour la récupération. Le comparateur réutilise le calcul d’équipement et les statistiques de base. Le soin lit les définitions de `RunItem` et reçoit le groupe fourni par la scène. Les marchands réemploient `CanPurchase` et `TryPurchase`, y compris l’annulation du débit et des ajouts si la sauvegarde échoue. Le format de la sauvegarde de campagne reste inchangé.
+
+La vérification `--experience-smoke` inclut `NOTEBOOK_ACTIONS_OK`. Elle utilise des données de test isolées et actionne les boutons de pause, soin, achat multiple, comparaison, annulation et transfert. Les parcours du camp, du temple, de l’hôtel et de la ville exercent aussi les écrans dans leurs scènes respectives. Voir [Équipement et échoppes](../reference/noooluth-equipment.md).
+
+> Les sections historiques qui suivent font référence à l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
 
 ## Nocturne IV
 

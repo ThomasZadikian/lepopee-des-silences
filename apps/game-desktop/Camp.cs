@@ -848,7 +848,7 @@ public partial class Camp : Node2D
         route.Clear();pending=null;pages.Clear();
         pages.Add(new("Menu du prologue","Enregistrer la partie, revenir à l’écran titre ou reprendre l’exploration.",null));
         dialog="pause";page=0;pageTime=999;
-        campPause.Show();campPause.Present("Menu du prologue",pages[0].Text,"",null,true);
+        campPause.PresentPause(notebook,Dismiss);
     }
     void EnterTempleFromFinalDialogue()
     {

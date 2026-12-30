@@ -144,7 +144,7 @@ public partial class ClearingIntro
         if(beat!=Beat.FreeWalk||freeNotebook?.IsOpen==true||freePause==null)return;
         freeRoute.Clear();moving=false;freePause.Show();
         freeNotebookButton!.Disabled=true;freeArtsButton!.Disabled=true;freeMenuButton!.Disabled=true;
-        freePause.Present("La Clairière","Souhaitez-vous revenir à l’écran titre ou reprendre l’exploration ?","",null,true);
+        freePause.PresentPause(freeNotebook!,CloseFreePause);
     }
     void CloseFreePause()
     {

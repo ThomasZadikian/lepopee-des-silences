@@ -1,104 +1,156 @@
 using Godot;
 using Leds.GameEngine.Domain.Runs;
 using Leds.Catalog.Domain.Items;
+using static ExpeditionUi;
 
-// Native modal shop, styled with the same painted frame, typography and
-// buttons used by the Carnet. All purchase validation lives in inventory.
 internal sealed partial class NativeTownShopOverlay : Control
 {
     readonly NoOoluthTownShops.Stall stall;
     readonly NativePrologueInventory bag;
     readonly Func<bool> persist;
     readonly Action close;
-    readonly IReadOnlySet<string> activeHeroes;
-    readonly List<(ForestShopProduct Product,Label Owned,Button Buy)> entries=[];
-    Label wallet=null!,notice=null!;
-    Rect2 panel;
-    public NativeTownShopOverlay(NoOoluthTownShops.Stall stall,NativePrologueInventory bag,Func<bool> persist,Action close,IReadOnlySet<string> activeHeroes)
-    {this.stall=stall;this.bag=bag;this.persist=persist;this.close=close;this.activeHeroes=activeHeroes;}
+    readonly ExplorerNotebook.Entry[] party;
+    readonly Dictionary<ForestShopProduct,(Button Button,Label Owned)> stock=[];
+    Label wallet=null!,notice=null!,amount=null!,balance=null!;
+    Control detail=null!,comparison=null!;
+    Button buy=null!,minus=null!,plus=null!;
+    ForestShopProduct product=null!;
+    int quantity;
+    string? recipient;
+    public NativeTownShopOverlay(NoOoluthTownShops.Stall stall,NativePrologueInventory bag,Func<bool> persist,Action close,ExplorerNotebook.Entry[] party)
+    {
+        this.stall=stall;this.bag=bag;this.persist=persist;this.close=close;this.party=party;
+    }
     public override void _Ready()
     {
-        MouseFilter=MouseFilterEnum.Stop;SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var span=GetViewportRect().Size;
-        var size=new Vector2(Mathf.Min(1170,span.X-80),Mathf.Min(720,span.Y-88));
-        panel=new Rect2((span-size)/2,size);
-        var box=new VBoxContainer{Position=panel.Position+new Vector2(32,26),Size=panel.Size-new Vector2(64,52)};
-        box.AddThemeConstantOverride("separation",10);AddChild(box);
-        var header=new HBoxContainer();box.AddChild(header);
-        var left=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};header.AddChild(left);
-        left.AddChild(LabelFor(stall.Name,40,true,true));left.AddChild(LabelFor(stall.Sign,22));
-        var right=new VBoxContainer{Alignment=BoxContainer.AlignmentMode.Center};header.AddChild(right);
-        wallet=LabelFor("",25,true);wallet.HorizontalAlignment=HorizontalAlignment.Right;right.AddChild(wallet);
-        var exit=ButtonFor("Fermer  ×",145,44);exit.Name="CloseShop";exit.Pressed+=close;right.AddChild(exit);
-        var divider=new HSeparator();box.AddChild(divider);
-        var cap=new HBoxContainer();box.AddChild(cap);
-        var products=LabelFor("Marchandises",20,true);products.SizeFlagsHorizontal=SizeFlags.ExpandFill;cap.AddChild(products);
-        var price=LabelFor("Prix en éclats du Palais",18,true);price.HorizontalAlignment=HorizontalAlignment.Right;cap.AddChild(price);
-        var scroller=new ScrollContainer{SizeFlagsVertical=SizeFlags.ExpandFill,HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,FollowFocus=true};box.AddChild(scroller);
-        var list=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};list.AddThemeConstantOverride("separation",7);scroller.AddChild(list);
-        foreach(var product in NoOoluthShopCatalog.Stock(stall.Shop))
+        ZIndex=100;MouseFilter=MouseFilterEnum.Stop;SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        Indigo(this);
+        L(this,stall.Name,80,28,578,76,47,Brass);
+        L(this,stall.Sign,644,40,377,59,25,Mute);
+        wallet=L(this,"",1007,41,390,56,22,Brass,true);
+        B(this,"Fermer  ×",1450,39,145,54,close).Name="CloseShop";
+        L(this,"MARCHANDISES",84,146,354,39,18,Brass);
+        L(this,"Possédé",525,146,119,39,18,Mute,true);
+        L(this,"Prix unitaire",666,146,163,39,18,Mute,true);
+        var (_,grid)=Grid(this,1,80,199,787,640);
+        foreach(var p in NoOoluthShopCatalog.Stock(stall.Shop))
         {
-            var row=new HBoxContainer{CustomMinimumSize=new(0,82)};row.AddThemeConstantOverride("separation",13);list.AddChild(row);
-            row.AddChild(Icon(product));
-            var words=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};row.AddChild(words);
-            words.AddChild(LabelFor(product.Name,24,true));
-            var desc=LabelFor(product.Description,18);desc.AutowrapMode=TextServer.AutowrapMode.WordSmart;words.AddChild(desc);
-            if(product.Equipment is {} equipment)words.AddChild(LabelFor(EquipmentDetail(equipment,activeHeroes),16));
-            var owned=LabelFor("",17);owned.HorizontalAlignment=HorizontalAlignment.Right;owned.CustomMinimumSize=new(113,0);owned.VerticalAlignment=VerticalAlignment.Center;row.AddChild(owned);
-            var buy=ButtonFor($"{product.Price}  ◇   Acheter",205,64);buy.Name="Buy-"+product.Key.Replace('.','-');row.AddChild(buy);
-            buy.Pressed+=()=>Purchase(product,buy);entries.Add((product,owned,buy));
+            var b=B(grid,"",0,0,752,88,()=>{if(product!=p)Select(p);});
+            b.TooltipText=p.Name+" · "+p.Description;
+            b.FocusEntered+=()=>{if(product!=p)Select(p);};
+            Pic(b,Icon(p.Key),10,6,75,75);
+            L(b,p.Name,103,7,345,42,26);
+            L(b,p.Description,103,47,360,32,17,Mute);
+            var owned=L(b,"",445,13,119,59,21,Ivory,true);
+            L(b,p.Price+" éclats",586,13,163,59,20,Brass,true);
+            stock.Add(p,(b,owned));
         }
-        notice=LabelFor("Les achats rejoignent votre inventaire. Vous pourrez équiper les pièces dans le Carnet.",18);notice.AutowrapMode=TextServer.AutowrapMode.WordSmart;notice.CustomMinimumSize=new(0,48);box.AddChild(notice);
-        Refresh();exit.GrabFocus();
+        Panel(this,887,148,709,698);
+        detail=Region(this,921,176,638,448);
+        minus=B(this,"−",921,646,53,51,()=>Adjust(-1),23);
+        plus=B(this,"+",1050,646,53,51,()=>Adjust(1),23);
+        plus.Name="IncreaseQuantity";minus.Name="DecreaseQuantity";
+        amount=L(this,"",978,646,70,51,23,Ivory,true);
+        balance=L(this,"",1112,646,446,51,21,Brass,true);
+        buy=B(this,"",922,714,635,65,Purchase,29);
+        Paint(buy,false,primary:true);
+        notice=L(this,"",918,780,643,58,18,Mute,true,true);
+        L(this,"Les achats rejoignent le sac. Votre équipement reste en place.",82,879,1040,45,19,Mute);
+        L(this,"Échap    Quitter la boutique",1240,880,370,44,19,Brass,true);
+        stock.First().Value.Button.GrabFocus();
+        if(product==null)Select(stock.First().Key);
     }
-    public override void _Draw()
+    void Select(ForestShopProduct p)
     {
-        DrawRect(new Rect2(Vector2.Zero,Size),new Color(.015f,.012f,.026f,.62f));
-        Veilles.ArchivePanel(this,panel,new Color(new Color("171527"),.97f),new Color(NativeUi.Gold,.84f));
+        product=p;quantity=1;Clear(detail);
+        foreach(var (entry,row) in stock)Paint(row.Button,entry==p);
+        Pic(detail,Icon(p.Key),0,0,128,128);
+        L(detail,p.Name,151,1,482,58,37);
+        L(detail,p.Description,151,58,473,63,21,Brass,false,true);
+        if(p.Equipment is {} d)
+        {
+            L(detail,EquipmentDetail(d,party.Select(e=>e.Key).ToHashSet()),0,134,637,42,19,Mute);
+            var candidates=party.Where(e=>d.Fits(e.Key)).ToArray();
+            comparison=Region(detail,0,254,635,191);
+            var heroes=new Dictionary<ExplorerNotebook.Entry,Button>();
+            void For(ExplorerNotebook.Entry hero)
+            {
+                recipient=hero.Key;
+                foreach(var (e,b) in heroes)Paint(b,hero==e);
+                Clear(comparison);
+                var fit=bag.CompareGear(hero.Key,d.Slot,d);
+                L(comparison,"Actuellement · "+(fit.Replaces??"Emplacement libre"),0,0,630,35,19,Mute);
+                Compare(comparison,fit,hero.Name,0,42,628);
+            }
+            foreach(var e in candidates)
+            {
+                var b=B(detail,e.Name.Split(' ')[0],heroes.Count*158,182,151,58,()=>For(e),18);
+                b.Icon=GD.Load<Texture2D>($"res://assets/notebook/{e.Key}-face.webp");
+                b.ExpandIcon=true;b.AddThemeConstantOverride("icon_max_width",41);b.TooltipText=e.Name;
+                heroes.Add(e,b);
+            }
+            if(candidates.Length>0)For(candidates.FirstOrDefault(e=>e.Key==recipient)??candidates[0]);
+            else L(comparison,"Cet équipement restera dans le sac en attendant le retour de son propriétaire.",0,0,620,113,22,Mute,false,true);
+        }
+        else
+        {
+            var item=NoOoluthShopCatalog.SupplyDefinition(p.Key);
+            L(detail,"SOIN POSSIBLE APRÈS ACHAT",0,154,600,42,18,Brass);
+            int i=0;
+            foreach(var e in party)
+            {
+                var r=bag.PreviewRecovery(item,e.Key);int y=205+58*i++;
+                Pic(detail,GD.Load<Texture2D>($"res://assets/notebook/{e.Key}-face.webp"),0,y,52,52);
+                L(detail,e.Name,67,y,320,52,22);
+                L(detail,e.Vitality==0?"K.O.":r.Summary,394,y,234,52,20,r.Useful?Gain:Mute,true);
+            }
+        }
+        Refresh();
+    }
+    void Adjust(int change)
+    {
+        if(bag.CanPurchase(stall.Shop,product.Key,quantity+change,out _)||change<0&&quantity>1)quantity+=change;
+        Refresh();
+    }
+    void Refresh(string? message=null)
+    {
+        wallet.Text=$"{bag.PalaceShards} éclats du Palais";
+        foreach(var (p,row) in stock)row.Owned.Text="×"+bag.OwnedCount(p.Key);
+        amount.Text=quantity.ToString();minus.Disabled=quantity==1;
+        plus.Disabled=!bag.CanPurchase(stall.Shop,product.Key,quantity+1,out _);
+        int cost=product.Price*quantity;
+        balance.Text=cost>bag.PalaceShards?$"Il manque {cost-bag.PalaceShards} éclat(s)":$"Solde après achat   ·   {bag.PalaceShards-cost} éclats";
+        buy.Name="Buy-"+product.Key.Replace('.','-');
+        buy.Text=$"Acheter   ·   {cost} éclats";
+        buy.Disabled=!bag.CanPurchase(stall.Shop,product.Key,quantity,out var reason);
+        notice.Text=message??reason;
+    }
+    internal Button? PurchaseButton(string key)=>product.Key==key?buy:null;
+    void Purchase()
+    {
+        if(!Visible||buy.Disabled)return;
+        var ok=bag.TryPurchase(stall.Shop,product.Key,quantity,out var reason,persist);
+        string text=ok?$"{product.Name} ×{quantity} ajouté au sac.":reason;
+        if(ok)quantity=1;
+        Refresh(text);
+        if(buy.Disabled)stock[product].Button.GrabFocus();
     }
     internal static string EquipmentDetail(ForestEquipmentDefinition item,IReadOnlySet<string> activeHeroes)
     {
-        string slot=item.Slot switch {ForestSlot.MainWeapon=>item.Owner=="mina"?"Arme d’Ourson":"Arme",ForestSlot.Head=>"Tête",ForestSlot.Neck=>"Collier",ForestSlot.Cape=>"Cape",ForestSlot.Wrist=>"Brassards",ForestSlot.Hand=>"Gants",ForestSlot.Legs=>"Jambes",ForestSlot.Feet=>"Pieds",ForestSlot.Ring=>"Anneau (accessoire)",_=>"Bijou"};
+        string slot=item.Slot switch
+        {
+            ForestSlot.MainWeapon when item.Owner=="mina"=>"Arme d’Ourson",
+            ForestSlot.Ring=>"Anneau (accessoire)",
+            _=>SlotName(item.Slot)
+        };
         string? owner=item.Owner switch {"porteur"=>"Porteur","mina"=>"Mina","thomas"=>"Satyr","mane"=>"Hizumi",_=>null};
         string availability=owner==null?"Tous les alliés":$"{owner} uniquement{(activeHeroes.Contains(item.Owner!)?"":" (hors du groupe)")}";
         string rarity=item.Rarity=="Common"?"Commun":item.Rarity;
         return $"{slot} · {rarity} · {availability}";
     }
-    static Label LabelFor(string value,int font,bool gold=false,bool heading=false)
-    {
-        var label=new Label{Text=value};label.AddThemeFontSizeOverride("font_size",font);label.AddThemeColorOverride("font_color",gold?NativeUi.Gold:NativeUi.Text);
-        if(heading)label.AddThemeFontOverride("font",Veilles.Title);return label;
-    }
-    static Button ButtonFor(string value,int width,int height)
-    {
-        var b=new Button{Text=value,CustomMinimumSize=new(width,height)};NativeUi.StyleButton(b);b.AddThemeFontSizeOverride("font_size",20);return b;
-    }
-    static Control Icon(ForestShopProduct p)
-    {
-        var icon=new PanelContainer{CustomMinimumSize=new(74,74),MouseFilter=MouseFilterEnum.Ignore};
-        var style=new StyleBoxFlat{BgColor=new Color("17141e"),BorderColor=new Color("b8afbb")};style.SetBorderWidthAll(2);style.SetCornerRadiusAll(3);
-        style.ContentMarginTop=style.ContentMarginBottom=style.ContentMarginLeft=style.ContentMarginRight=3;icon.AddThemeStyleboxOverride("panel",style);
-        var path=p.Equipment!=null?$"res://assets/noooluth-equipment/{p.Key}.png":p.Key==HotelFinds.AppleKey?"res://assets/noooluth-hotel/apple.png":"res://assets/clairiere/medicinale-violette.webp";
-        if(ResourceLoader.Exists(path))icon.AddChild(new TextureRect{Texture=GD.Load<Texture2D>(path),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore});
-        return icon;
-    }
-    internal Button? PurchaseButton(string key)=>entries.FirstOrDefault(e=>e.Product.Key==key).Buy;
-    void Refresh()
-    {
-        wallet.Text=$"Éclats du Palais : {bag.PalaceShards}";
-        foreach(var (product,owned,buy) in entries){owned.Text=$"Possédé : {bag.OwnedCount(product.Key)}";buy.Disabled=bag.PalaceShards<product.Price;buy.TooltipText=buy.Disabled?"Pas assez d’éclats du Palais.":$"Acheter {product.Name} pour {product.Price} éclats.";}
-    }
-    void Purchase(ForestShopProduct item,Button buy)
-    {
-        if(!Visible)return;
-        if(bag.TryPurchase(stall.Shop,item.Key,1,out var reason,persist)) {notice.Text=$"{item.Name} obtenu !";}
-        else notice.Text=reason;
-        Refresh();
-        if(!buy.Disabled)buy.GrabFocus();else (FindChild("CloseShop",true,false) as Button)?.GrabFocus();
-    }
     public override void _Input(InputEvent e)
     {
         if(!Visible)return;
-        if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape}){close();GetViewport().SetInputAsHandled();}
+        if(e is InputEventKey{Pressed:true,Echo:false}&&e.IsActionPressed(GameControls.Cancel)){close();GetViewport().SetInputAsHandled();}
     }
 }

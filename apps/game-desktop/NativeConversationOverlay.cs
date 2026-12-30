@@ -29,8 +29,23 @@ internal sealed partial class NativeConversationOverlay : Control
         return button;
     }
 
+    Control? pause;
+    internal void PresentPause(ExplorerNotebook book,Action resume)
+    {
+        if(pause!=null){RemoveChild(pause);pause.QueueFree();}
+        pause=book.PauseView(this,resume);
+        Choices.MoveToFront();Choices.Position=new(65,868);Choices.Size=new(1542,54);
+        Choices.Visible=true;Show();QueueRedraw();
+        Choices.GetChildren().OfType<Button>().FirstOrDefault(b=>b.Text=="Reprendre")?.GrabFocus();
+    }
+
     internal void Present(string speaker,string text,string action,Texture2D? portrait,bool showChoices)
     {
+        if(pause!=null)
+        {
+            RemoveChild(pause);pause.QueueFree();pause=null;
+            var row=NativeUi.ConversationChoices(Frame);Choices.Position=row.Position;Choices.Size=row.Size;QueueRedraw();
+        }
         if(Choices.Visible!=showChoices)
         {
             Choices.Visible=showChoices;
@@ -40,5 +55,8 @@ internal sealed partial class NativeConversationOverlay : Control
         if(_speaker==speaker&&_text==text&&_action==action&&_portrait==portrait)return;
         _speaker=speaker;_text=text;_action=action;_portrait=portrait;QueueRedraw();
     }
-    public override void _Draw()=>NativeUi.DrawConversation(this,_speaker,_text,_action,_portrait);
+    public override void _Draw()
+    {
+        if(pause==null)NativeUi.DrawConversation(this,_speaker,_text,_action,_portrait);
+    }
 }

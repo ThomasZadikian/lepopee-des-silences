@@ -114,7 +114,7 @@ public partial class TempleCorridor : Node2D
     void OpenMenu()
     {
         if(!CanExplore)return;path.Clear();arts.CancelContext();
-        menu.Present("Menu","Poursuivre la traversée ou revenir à l’écran titre.","",null,true);menu.Show();
+        menu.PresentPause(notebook,menu.Hide);
     }
     bool TryCheckpoint()
     {
