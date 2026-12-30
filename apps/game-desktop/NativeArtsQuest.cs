@@ -20,8 +20,7 @@ internal sealed partial class NativePrologueInventory
     void CompleteArtsQuest()
     {
         if(!ArtsIntroduced||ArtsQuestCompleted||ArtsDiscoveries.Length!=4)return;
-        if(!AwardQuestXp(ArtsQuest,"Découvrir les Arts",3))return;
-        foreach(var site in ArtsQuestRewards)collected.Add(site,CreatePickup(new(site,Guid.NewGuid(),DateTime.UtcNow)));
+        ClaimReward(CampaignRewards.Arts);
     }
     static bool ValidArtsQuest(Snapshot s)
     {
@@ -30,6 +29,6 @@ internal sealed partial class NativePrologueInventory
         bool found=pickups.Any(p=>p!=null&&LensHiddenSites.Contains(p.Site));
         int gifts=pickups.Count(p=>p!=null&&ArtsQuestRewards.Contains(p.Site));
         return (!s.LensRatHealed||s.ArtsIntroduced)&&(!done||s.ArtsIntroduced&&s.LensRatHealed&&found&&s.LensNoteTranslated&&s.LensRockMoved)
-            &&gifts==(done?2:0)&&(!s.LensRatHealed||!found||!s.LensNoteTranslated||!s.LensRockMoved||done);
+            &&gifts==(done?CampaignRewards.Arts.PickupSites.Length:0)&&(!s.LensRatHealed||!found||!s.LensNoteTranslated||!s.LensRockMoved||done);
     }
 }

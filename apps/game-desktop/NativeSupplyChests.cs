@@ -2,27 +2,21 @@ using Leds.GameEngine.Domain.Runs;
 
 internal static class TempleChestLoot
 {
-    internal sealed record Reward(string Site,string Kind);
-    internal sealed record Chest(string Room,string Id,string Place,Reward[] Rewards);
+    internal sealed record Reward(string Site,string ItemKey);
+    internal sealed record Chest(string Room,string Id,string Place,Reward[] Rewards)
+    {
+        internal CampaignReward Bundle=>new(Id,"Coffre découvert",1,Rewards.Select(r=>r.Site).ToArray(),[]);
+    }
     internal static readonly Chest[] All=[
         new("lentilles","temple-chest-lentilles","Chambre des lentilles",[
-            new("coffre-lentilles-herbe","herb"),new("coffre-lentilles-mana","mana")]),
+            new("coffre-lentilles-herbe",ClearingEncounter.HerbKey),new("coffre-lentilles-mana",ExpeditionFinds.ManaHerbKey)]),
         new("annexe-atelier","temple-chest-atelier","Atelier des sceaux",[
-            new("coffre-atelier-pierre","blue")]),
+            new("coffre-atelier-pierre",EngravedStones.BlueKey)]),
         new("annexe-reserves","temple-chest-reserves","Réserves souterraines",[
-            new("coffre-reserves-herbe-1","herb"),new("coffre-reserves-herbe-2","herb"),new("coffre-reserves-mana","mana")])
+            new("coffre-reserves-herbe-1",ClearingEncounter.HerbKey),new("coffre-reserves-herbe-2",ClearingEncounter.HerbKey),new("coffre-reserves-mana",ExpeditionFinds.ManaHerbKey)])
     ];
     internal static Chest? ForRoom(string room)=>All.FirstOrDefault(c=>c.Room==room);
-    internal static Chest? ForSite(string? site)=>All.FirstOrDefault(c=>c.Rewards.Any(r=>r.Site==site));
-    internal static bool IsSite(string? site)=>ForSite(site)!=null;
-    internal static int SiteCount=>All.Sum(c=>c.Rewards.Length);
-    internal static RunItem Create(string site)=>ForSite(site)!.Rewards.Single(r=>r.Site==site).Kind switch
-    {
-        "herb"=>ClearingEncounter.CreateHerb(),
-        "mana"=>ExpeditionFinds.CreateManaHerb(),
-        "blue"=>EngravedStones.CreateBlue(),
-        _=>throw new InvalidDataException("Objet de coffre inconnu.")
-    };
+
 }
 
 internal sealed partial class NativePrologueInventory
@@ -32,10 +26,7 @@ internal sealed partial class NativePrologueInventory
     {
         var chest=TempleChestLoot.ForRoom(room);
         if(!ArtsIntroduced||FernIntroComplete||chest==null||chest.Rewards.Any(r=>Collected(r.Site))||Experience.HasDiscovery(chest.Id))return [];
-        var contents=chest.Rewards.Select(r=>(r.Site,Item:CreatePickup(new(r.Site,Guid.NewGuid(),DateTime.UtcNow)))).ToArray();
-        if(!AwardQuestXp(chest.Id,"Coffre découvert",1))return [];
-        foreach(var gift in contents)collected.Add(gift.Site,gift.Item);
-        return contents.Select(c=>c.Item).ToArray();
+        return ClaimReward(chest.Bundle,out var items)?items:[];
     }
     static bool ValidSupplyChests(Snapshot snapshot)
     {

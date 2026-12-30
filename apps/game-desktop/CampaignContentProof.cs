@@ -1,0 +1,71 @@
+using Godot;
+using Leds.GameEngine.Domain.Runs;
+using Leds.Catalog.Domain.Items;
+
+// Contract proof for the authored campaign, not an extra gameplay path.
+internal static class CampaignContentProof
+{
+    static void Check(bool ok,string message)
+    {if(!ok)throw new InvalidOperationException(message);}
+
+    internal static void Verify()
+    {
+        // Every current persisted pickup ID must resolve to exactly one definition.
+        // Old save IDs and quest-only sites must retain their meaning.
+        var expected=new Dictionary<string,string>(StringComparer.Ordinal)
+        {
+            ["cristal-tente"]=NativePrologueInventory.TrinketKey,["cristal-sentier"]=NativePrologueInventory.TrinketKey,
+            ["herbe-ouest"]=ClearingEncounter.HerbKey,["herbe-sud"]=ClearingEncounter.HerbKey,["herbe-est"]=ClearingEncounter.HerbKey,
+            ["temple-crayon-alex"]=NativePrologueInventory.PencilKey,["temple-pierre-bleue"]=EngravedStones.BlueKey,
+            ["lentilles-pierre-rouge"]=EngravedStones.RedKey,["lentilles-cache-rouge"]=EngravedStones.RedKey,
+            ["lentilles-cache-bleue"]=EngravedStones.BlueKey,["lentilles-cache-verte"]=EngravedStones.GreenKey,
+            ["basile-reward-herb-1"]=ClearingEncounter.HerbKey,["basile-reward-herb-2"]=ClearingEncounter.HerbKey,
+            ["basile-reward-red"]=EngravedStones.RedKey,["basile-team-herb-1"]=ClearingEncounter.HerbKey,
+            ["basile-team-herb-2"]=ClearingEncounter.HerbKey,["basile-team-mana-1"]=ExpeditionFinds.ManaHerbKey,
+            ["basile-team-mana-2"]=ExpeditionFinds.ManaHerbKey,["lentilles-arts-herb-1"]=ClearingEncounter.HerbKey,
+            ["lentilles-arts-herb-2"]=ClearingEncounter.HerbKey,["bibliotheque-cigue"]=TempleLibraryFinds.HemlockKey,
+            ["folie-herbe-1"]=ClearingEncounter.HerbKey,["folie-herbe-2"]=ClearingEncounter.HerbKey,
+            ["folie-fragment"]=FolieFinds.FragmentKey,["folie-cle"]=FolieFinds.OldKey,
+            ["faille-pierre-rouge-1"]=EngravedStones.RedKey,["faille-pierre-rouge-2"]=EngravedStones.RedKey,
+            ["faille-coffre"]=FernFinds.OldRingKey,["hotel-pomme"]=HotelFinds.AppleKey,
+            ["noooluth-first-roof"]=ClearingEncounter.HerbKey,["noooluth-lamplighter"]=ClearingEncounter.HerbKey,
+            ["roots-maintenance"]=NativePrologueInventory.PinKey,["red-4-husk"]=NoOoluthEquipment.HuskKey,
+            ["coffre-lentilles-herbe"]=ClearingEncounter.HerbKey,["coffre-lentilles-mana"]=ExpeditionFinds.ManaHerbKey,
+            ["coffre-atelier-pierre"]=EngravedStones.BlueKey,["coffre-reserves-herbe-1"]=ClearingEncounter.HerbKey,
+            ["coffre-reserves-herbe-2"]=ClearingEncounter.HerbKey,["coffre-reserves-mana"]=ExpeditionFinds.ManaHerbKey
+        };
+        Check(CampaignPickupCatalog.All.Count==expected.Count,"Catalogue incomplet ou doublon.");
+        foreach(var (site,key) in expected)
+        {
+            var definition=CampaignPickupCatalog.Find(site);
+            Check(definition?.ItemKey==key&&NativePrologueInventory.IsSite(site),"Site ou objet changé : "+site);
+            var first=CampaignItemCatalog.Create(key);var second=CampaignItemCatalog.Create(key);
+            Check(first.DefinitionKey==key&&first.Id!=second.Id&&first.Quantity==1,"Instance non indépendante : "+site);
+        }
+        Check(!NativePrologueInventory.IsSite("unknown")&&CampaignPickupCatalog.Find("unknown")==null,"Site inconnu accepté.");
+        try{CampaignItemCatalog.Create("unknown");throw new Exception("Objet inconnu remplacé silencieusement.");}
+        catch(InvalidDataException){}
+        var bag=new NativePrologueInventory();
+        foreach(var site in expected.Keys.Where(k=>CampaignPickupCatalog.Find(k)!.GrantOnly))
+            Check(bag.Collect(site)==null,"Récompense récupérable sans condition : "+site);
+        var herb=CampaignItemCatalog.Create(ClearingEncounter.HerbKey);
+        var shop=NoOoluthShopCatalog.SupplyDefinition(ClearingEncounter.HerbKey);
+        Check(herb.EffectType==shop.EffectType&&herb.EffectAmount==shop.EffectAmount&&herb.DisplayName==shop.DisplayName,
+            "Le marchand et les trouvailles ne partagent pas la définition.");
+        GD.Print("CAMPAIGN_CONTENT_CATALOG_OK");
+        var rewards=CampaignRewards.All.ToArray();
+        Check(rewards.Select(r=>r.Id).Distinct().Count()==rewards.Length&&rewards.Length==12,"Reçus de récompense dupliqués.");
+        var granted=rewards.SelectMany(r=>r.PickupSites).ToArray();
+        Check(granted.Distinct().Count()==granted.Length&&CampaignPickupCatalog.All.Where(p=>p.GrantOnly)
+            .Select(p=>p.Site).Except(granted).SequenceEqual([NativePrologueInventory.FernChestSite]),
+            "Chaque site réservé appartient à une seule récompense, hors vieux coffre à clé.");
+        Check(CampaignRewards.Team.Percent==2&&CampaignRewards.Team.PickupSites.Length==4&&
+            CampaignRewards.Temple.Percent==10&&CampaignRewards.Temple.Gear.Single().Count==4&&
+            CampaignRewards.Alex.FixedExperience==100&&CampaignRewards.ExpeditionChapter.Percent==6&&CampaignRewards.DepthsChapter.Percent==6,
+            "Une récompense approuvée a changé.");
+        Check(CampaignRewards.Team.Description.Contains("2 %")&&CampaignRewards.Team.Description.Contains("deux herbes médicinales")&&
+            CampaignRewards.Temple.Description.Contains("quatre capes")&&CampaignRewards.Relic.Description.Contains("4 %"),
+            "Journal et lots divergent.");
+        GD.Print("CAMPAIGN_REWARD_CONTRACT_OK");
+    }
+}

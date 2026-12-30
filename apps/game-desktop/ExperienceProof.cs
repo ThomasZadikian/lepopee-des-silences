@@ -16,6 +16,7 @@ internal static class ExperienceProof
 
     internal static void Verify()
     {
+        CampaignContentProof.Verify();
         var rules=new ExperienceRules([1000,2000,3500],new Dictionary<string,int>{{"test",25}});
         string[] grades=["Common","Uncommon","Rare","Epic","Legendary","Chromatic"];
         decimal[] factors=[1,1.25m,1.75m,2.25m,2.75m,3.25m];
@@ -262,7 +263,7 @@ internal static class ExperienceProof
             "Les récompenses principales ne se rejouent pas après reprise.");
         var history=new List<QuestEntry>();
         QuestRegistry.AppendPrologueHistory(history,story,"No’Ooluth",depthsComplete:true);
-        Check(history.Count(q=>q.Kind==QuestKind.Main&&q.State==QuestState.Complete&&q.Reward==QuestRegistry.MainChapterReward)==2,
+        Check(history.Count(q=>q.Kind==QuestKind.Main&&q.State==QuestState.Complete&&q.Reward==CampaignRewards.ExpeditionChapter.Description)==2,
             "Deux chapitres terminés dans le journal.");
         // Une quête terminée libère le suivi, une autre toujours ouverte n’est pas retirée.
         var follow=new NativePrologueInventory();follow.VisitTempleRoom("temple");

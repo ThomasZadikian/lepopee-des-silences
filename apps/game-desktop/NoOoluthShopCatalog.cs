@@ -21,15 +21,11 @@ internal static class NoOoluthShopCatalog
     static readonly IReadOnlyDictionary<ForestShop,IReadOnlyList<ForestShopProduct>> Stocks=
         Enum.GetValues<ForestShop>().ToDictionary(shop=>shop,shop=>(IReadOnlyList<ForestShopProduct>)Array.AsReadOnly(
             shop==ForestShop.Consumables
-                ?new[]{Supply(ClearingEncounter.CreateHerb(),4,"Restaure 20 PV."),Supply(HotelFinds.CreateApple(),6,HotelFinds.AppleEffect)}
+                ?new[]{Supply(CampaignItemCatalog.Create(ClearingEncounter.HerbKey),4,"Restaure 20 PV."),Supply(CampaignItemCatalog.Create(HotelFinds.AppleKey),6,HotelFinds.AppleEffect)}
                 :NoOoluthEquipment.Stock(shop).Where(d=>d.Rarity=="Common")
                     .Select(d=>new ForestShopProduct(d.Key,d.Name,EquipmentPrice(d),d.Bonuses.Label,d)).ToArray()));
     internal static IReadOnlyList<ForestShopProduct> Stock(ForestShop shop)=>Stocks.GetValueOrDefault(shop)??[];
     internal static ForestShopProduct? Find(ForestShop shop,string? key)=>Stock(shop).SingleOrDefault(p=>p.Key==key);
-    internal static RunItem SupplyDefinition(string key)=>key switch
-    {
-        ClearingEncounter.HerbKey=>ClearingEncounter.CreateHerb(),
-        HotelFinds.AppleKey=>HotelFinds.CreateApple(),
-        _=>throw new ArgumentOutOfRangeException(nameof(key))
-    };
+    internal static RunItem SupplyDefinition(string key)=>Find(ForestShop.Consumables,key)!=null
+        ?CampaignItemCatalog.Create(key):throw new ArgumentOutOfRangeException(nameof(key));
 }

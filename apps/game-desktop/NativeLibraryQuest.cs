@@ -16,12 +16,8 @@ internal sealed partial class NativePrologueInventory
         {
             if(number==3)
             {
-                var item=CreatePickup(new(LibraryHemlockSite,Guid.NewGuid(),DateTime.UtcNow));
-                LastGains=Experience.DiscoverQuestPercentage(LibraryQuest,3,Expedition);
-                if(LastGains.Count!=Expedition.Length)throw new InvalidOperationException("Récompense de la bibliothèque incohérente.");
-                collected.Add(LibraryHemlockSite,item);
+                if(!ClaimReward(CampaignRewards.Library))throw new InvalidOperationException("Récompense de la bibliothèque incohérente.");
                 Quests.Discover(LibraryRelicQuest);
-                LatestDiscovery=new("Le monde d’autrefois ?",3,LastGains,LibraryQuest);
             }
             LibraryBooksRead=number;
             return true;

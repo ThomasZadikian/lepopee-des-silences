@@ -55,6 +55,7 @@
 | [Motivations du prologue](reference/prologue-intentions-narratives.md) | Repères narratifs validés pour écrire les dialogues de l’expédition. |
 | [Client natif Windows](reference/client-natif-windows.md) | Périmètre du portage et contrôles de l’exécutable Godot .NET. |
 | [Sauvegardes natives](reference/sauvegardes-natives.md) | Sauvegardes manuelles libres, auto distincte, migration, reprise et protections d’écriture. |
+| [Consolidation native](reference/consolidation-native.md) | Migration des contenus vers des contrats communs et tests de parité. |
 | [Architecture](reference/architecture.md) | Responsabilités, frontières et contrats entre client, Game Engine, Catalog et Player. |
 | [Vérification et livraison](reference/verification-et-livraison.md) | Lancement, tests, coverage, CI/CD et gestion des branches. |
 | [Migrations locales](quality/migrations-locales.md) | Fabriques EF, configuration locale et précautions. |

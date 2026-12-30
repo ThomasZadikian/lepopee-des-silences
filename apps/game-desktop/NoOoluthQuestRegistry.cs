@@ -22,7 +22,7 @@ public partial class NoOoluth
         Vector2? mainAt=p.MinaDreamWakeFinished&&!p.CityLabBriefed&&!LabActive?NoOoluthLabLocation.DoorFoot:null;
         List<QuestEntry> result=[new(QuestTracking.Main,p.OpeningComplete?"Chercher Hizumi":QuestRegistry.DepthsTitle,QuestKind.Main,QuestState.InProgress,
             p.OpeningComplete?"L’œil a emporté Hizumi. Il nous faut comprendre ce monde et retrouver sa trace.":QuestRegistry.DepthsContext,
-            objective,!p.OpeningComplete?[..QuestRegistry.DepthsSteps(inventory),"Rejoindre No’Ooluth"]:p.CityLabBriefed?["Trouver un abri","Rencontrer les habitants","Apprendre à lire le calendrier des saisons"]:p.MinaDreamWakeFinished?["Trouver un abri","Rencontrer les habitants"]:[],Reward:!p.OpeningComplete?QuestRegistry.MainChapterReward:null,Destination:mainAt,Place:mainAt!=null?"Capitale · Laboratoire":null)];
+            objective,!p.OpeningComplete?[..QuestRegistry.DepthsSteps(inventory),"Rejoindre No’Ooluth"]:p.CityLabBriefed?["Trouver un abri","Rencontrer les habitants","Apprendre à lire le calendrier des saisons"]:p.MinaDreamWakeFinished?["Trouver un abri","Rencontrer les habitants"]:[],Reward:!p.OpeningComplete?CampaignRewards.DepthsChapter.Description:null,Destination:mainAt,Place:mainAt!=null?"Capitale · Laboratoire":null)];
         QuestRegistry.AppendPrologueHistory(result,inventory,"No’Ooluth",depthsComplete:p.OpeningComplete);
         if(!p.CityLabBriefed)return result;
         // Exact positions are the authored interaction anchors. The cartographic

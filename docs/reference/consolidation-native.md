@@ -1,0 +1,30 @@
+# Infinite Way — consolidation progressive des systèmes natifs
+
+Base d’audit : a598eea (30 décembre 2026). Objectif : produire le contenu à partir de contrats réutilisables, sans réécrire les règles du moteur ni modifier les menus actuellement étudiés par ASTRA.
+
+## Contraintes
+
+- Garder le domaine TacticalCombat, les commandes, les événements de rejeu, les affinités et les règles de progression existants. Un événement scénarisé peut orchestrer le domaine commun, mais ne doit pas le réimplémenter.
+- Préserver les IDs et les anciennes sauvegardes, tous les textes validés, les montants, les restrictions de découverte, les coordonnées, le rendu des cartes et les passages.
+- Ne pas promouvoir dans develop ; ne pas relier le travail à un ancien client web ou réintroduire des appels HTTP dans le jeu natif.
+- Chaque lot doit être réversible, testé dans Godot par l'entrée normale du joueur et documenté. Aucun gain de FPS ou de mémoire ne sera affirmé sans mesure.
+- Conserver le travail ASTRA par resynchronisation avant publication ; l'interface reste consommatrice des contrats existants.
+
+## Lots et critères de sortie
+
+| Lot | Périmètre | Contrôles de parité |
+| --- | --- | --- |
+| 1 — Contenu et récompenses | Catalogue unique des items de campagne, sites de collecte déclaratifs (origine, conditions, type), lots de récompenses avec attribution unique, même source pour affichage et XP | Tous les IDs existants ; collecte et coffre, inventaire et commerce, XP individuel, sauvegarde/reprise, absence de doublons et de récompense gratuite |
+| 2 — Rencontres | Introduire un modèle de rencontre d'exploration commun (population, formation, seuil, tirage et accès) ; centraliser le cycle checkpoint → combat → victoire/défaite → reprise ; conserver les exceptions narratives explicites | Loup, Folie, six annexes, fantôme, salamandre, Guette-vase, rêve ; aucune modification d'équilibrage silencieuse |
+| 3 — Bestiaire et compétences | Contrats de définition et de validation : stats de base, raretés, niveau, talents, effets, visuels, récompenses. Migrer les entrées réellement jouables vers le référentiel utilisé par l'exécutable ; conserver les comportements complexes dans le domaine, référencés par clé | Inventaire exhaustif des combattants, comparer statistiques, effets, descriptions et replays ; traiter séparément la généralisation ±1 et la rareté |
+| 4 — Quêtes et événements | Extraire les descriptions et objectifs ordinaires dans des définitions, règles d'éligibilité/conditions/progression/fin ; registre commun, récompenses du lot 1. Adaptateurs de faits existants plutôt que seconde progression. Identifiants de sauvegarde inchangés | Toutes les quêtes du prologue et de No’Ooluth, états manqués/attente saisonnière, filtres, compteur, carte et historique, rechargement |
+| 5 — Interactions et scénettes | Généraliser les interactions ordinaires (dialogue, collecte, coffre, observation, Art, passage et bataille événementielle) et les actions de scénette (attendre, mouvement, portrait, transition). Récupérer les composants de locomotion et rendu actuels | Réel clavier/souris, distance, occlusion, dialogues, verrouillage des entrées, cinématiques, mouvements réduits et reprise |
+| 6 — Cartes et performance | Contrats de carte et décor homogènes, validation des données et des raccords. Mesurer RAM, chargement, allocation et temps de frame avant optimisations ciblées ; aucune duplication des visuels/climats | Toutes les transitions, profondeur, collisions et états météo ; comparaison des mesures sur même scène et configuration |
+
+Le découpage est un ordre de migration et non une annonce de livraison. Les tests de parité précèdent la substitution ; aucune interface générique n'est déclarée terminée tant que les contenus jouables ne la consomment pas.
+
+## Lot 1 — implémentation
+
+Les classes `CampaignItemCatalog`, `CampaignPickupCatalog` et `CampaignRewards` sont les points d'entrée natifs. Les 14 définitions d'objets ordinaires utilisent les fabriques de domaine déjà présentes (les objets spéciaux du scénario gardent leur fabrique native). Le catalogue des 39 sites encode leur objet, provenance, accès, consommation et attribution de découverte ; un site inconnu ne reçoit plus une babiole par défaut. La création d'instance et sa reconstitution sont communes aux trouvailles et au commerce. Les 9 lots de quête/chapitre et 3 coffres utilisent une transaction unique, avec reçus existants et définition commune de l'affichage. Les équipements existants restent définis dans `NoOoluthEquipment`.
+
+Les préconditions narratives restent dans leurs propriétaires actuels : une récompense ne peut pas être déclenchée par le carnet. Le coffre de la Faille (échange clé contre bague), la bénédiction, les récompenses spécifiques aux expéditions No’Ooluth et les règles de consommation complexes conservent leurs traitements jusqu'à leur migration dédiée. Le moteur de combat n'a pas été modifié.

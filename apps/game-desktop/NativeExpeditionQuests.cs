@@ -8,29 +8,20 @@ internal sealed partial class NativePrologueInventory
     internal bool CampTeamCompleted=>CampTeamRewards.All(Collected);
     internal bool TempleSecretsRewarded=>Experience.HasDiscovery(TempleSecretsQuest);
     internal bool VisitedTempleRoom(string room)=>templeRooms.Contains(room);
-    bool AwardQuestXp(string id,string title,int percent)
-    {
-        LastGains=Experience.DiscoverQuestPercentage(id,percent,Expedition);
-        if(LastGains.Count==0)return false;
-        LatestDiscovery=new(title,percent,LastGains,id);
-        return true;
-    }
     internal bool CompleteCampTeam()
     {
         if(CampTeamCompleted||CampTeamRewards.Any(Collected))return false;
-        var gifts=CampTeamRewards.Select(site=>(site,item:CreatePickup(new(site,Guid.NewGuid(),DateTime.UtcNow)))).ToArray();
-        if(!AwardQuestXp(CampTeamQuest,"L’équipe d’expédition",2))return false;
-        foreach(var gift in gifts)collected.Add(gift.site,gift.item);
+        if(!ClaimReward(CampaignRewards.Team))return false;
         Quests.Discover(TempleSecretsQuest);
         return true;
     }
-    internal bool CompleteTempleSecrets()=>ArtsIntroduced&&AwardQuestXp(TempleSecretsQuest,"Les secrets du temple",3);
+    internal bool CompleteTempleSecrets()=>ArtsIntroduced&&ClaimReward(CampaignRewards.Secrets);
     static bool ValidExpeditionRewards(Snapshot s)
     {
         var pickup=(s.Pickups??[]).Where(p=>p!=null&&CampTeamRewards.Contains(p.Site)).ToArray();
         var receipts=s.Experience?.Receipts??[];
         bool camp=receipts.Contains("find/"+CampTeamQuest,StringComparer.Ordinal);
-        return pickup.Length==(camp?4:0)&&(!receipts.Contains("find/"+TempleSecretsQuest,StringComparer.Ordinal)||s.ArtsIntroduced);
+        return pickup.Length==(camp?CampaignRewards.Team.PickupSites.Length:0)&&(!receipts.Contains("find/"+TempleSecretsQuest,StringComparer.Ordinal)||s.ArtsIntroduced);
     }
     internal bool CanUseManaHerb(string key)=>Count(ExpeditionFinds.ManaHerbKey)>0&&Resource(key) is {} target&&!target.IsDefeated&&target.Mana<target.MaxMana;
     internal int UseManaHerb(string key)

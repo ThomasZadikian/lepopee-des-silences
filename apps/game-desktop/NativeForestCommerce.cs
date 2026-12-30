@@ -13,12 +13,11 @@ internal sealed partial class NativePrologueInventory
 
     static RunItem CreateMerchantSupply(MerchantSupply record)
     {
-        var d=NoOoluthShopCatalog.SupplyDefinition(record.DefinitionKey);
-        return RunItem.Rehydrate(new(record.ItemId),d.DefinitionKey,d.DisplayName,d.Description,d.Type,d.Rarity,
-            1,d.EffectType,d.EffectAmount,record.CreatedAtUtc,category:d.Category,usageMode:d.UsageMode,lifecycle:d.Lifecycle,
-            maxStack:d.MaxStack,isUsableInCombat:d.IsUsableInCombat,isUsableOutsideCombat:d.IsUsableOutsideCombat,
-            tacticalRange:d.TacticalRange,tacticalAreaShape:d.TacticalAreaShape,requiresLineOfSight:d.RequiresLineOfSight,
-            origin:new RunItemOrigin(RunItemOriginKind.Merchant,"No’Ooluth","Marchand de consommables"));
+        // A persisted merchant entry must still belong to the authorized stock.
+        if(NoOoluthShopCatalog.Find(ForestShop.Consumables,record.DefinitionKey)==null)
+            throw new InvalidDataException("Objet marchand inconnu : "+record.DefinitionKey);
+        return CampaignItemCatalog.Restore(record.DefinitionKey,record.ItemId,record.CreatedAtUtc,
+            new RunItemOrigin(RunItemOriginKind.Merchant,"No’Ooluth","Marchand de consommables"));
     }
 
     internal bool TryPurchase(ForestShop shop,string productKey,int quantity,out string reason,Func<bool>? persist=null)

@@ -19,10 +19,7 @@ internal sealed partial class NativePrologueInventory
             // Four freely equippable instances, reward-only and prior to the
             // No’Ooluth kit. XP is individually calculated and receipt guarded.
             if(!ArtsIntroduced)throw new InvalidOperationException("Le temple ne peut pas être intégralement découvert avant les Arts.");
-            LastGains=Experience.DiscoverQuestPercentage(TempleExplorationQuest,10,Expedition);
-            if(LastGains.Count!=Expedition.Length)throw new InvalidOperationException("Récompense du temple incohérente.");
-            foreach(var _ in Expedition)forestGear.Add(new(Guid.NewGuid(),NoOoluthEquipment.SeasonedCape));
-            LatestDiscovery=new("Explorer le temple",10,LastGains,TempleExplorationQuest);
+            if(!ClaimReward(CampaignRewards.Temple))throw new InvalidOperationException("Récompense du temple incohérente.");
         }
         return true;
     }
@@ -33,6 +30,6 @@ internal sealed partial class NativePrologueInventory
         bool done=rooms.Length==TempleRoomKeys.Length;
         int capes=(snapshot.ForestEquipment??[]).Count(g=>g?.DefinitionKey==NoOoluthEquipment.SeasonedCape);
         bool receipt=(snapshot.Experience?.Receipts??[]).Contains("find/"+TempleExplorationQuest,StringComparer.Ordinal);
-        return done==receipt&&capes==(done?4:0)&&(!done||snapshot.ArtsIntroduced);
+        return done==receipt&&capes==(done?CampaignRewards.Temple.Gear.Single().Count:0)&&(!done||snapshot.ArtsIntroduced);
     }
 }
