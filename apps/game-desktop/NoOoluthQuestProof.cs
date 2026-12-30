@@ -22,6 +22,15 @@ public partial class NoOoluth
             pose=GroundAt(PumpAt+Vector2.Right*72);focus=Foot;UpdateProgress(false);
             inventory.Quests.Select("convoy",ReadQuests());inventory.Quests.Select("pump",ReadQuests());
             RefreshClimateMap();Layout(0,0);hud.QueueRedraw();
+            CampaignPerformanceProof.VerifyRegionLookup(terrain);
+            if(mapQuestTarget?.Id!="pump"||mapQuestTarget.Destination!=PumpAt)
+                throw new InvalidOperationException("Objectif du registre et projection cartographique divergents.");
+            SelectQuestFromMap("convoy");
+            if(mapQuestTarget!=null)throw new InvalidOperationException("Une quête en attente ne doit pas fournir de route.");
+            SelectQuestFromMap("pump");
+            if(mapQuestTarget?.Id!="pump"||mapQuestTarget.Destination!=PumpAt)
+                throw new InvalidOperationException("Projection cartographique non actualisée.");
+            GD.Print("QUEST_MARKER_PROJECTION_OK");
             var folder=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--noooluth-quest-capture="))?.Split('=',2)[1];
             async Task Frame(string name)
             {

@@ -17,6 +17,7 @@ internal static class ExperienceProof
     internal static void Verify()
     {
         CampaignContentProof.Verify();
+        CampaignPerformanceProof.VerifyQuests();
         var rules=new ExperienceRules([1000,2000,3500],new Dictionary<string,int>{{"test",25}});
         string[] grades=["Common","Uncommon","Rare","Epic","Legendary","Chromatic"];
         decimal[] factors=[1,1.25m,1.75m,2.25m,2.75m,3.25m];

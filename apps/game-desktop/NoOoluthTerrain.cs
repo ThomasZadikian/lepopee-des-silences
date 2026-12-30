@@ -47,7 +47,7 @@ internal sealed class NoOoluthTerrain
         {
             Order=n;Technical=e.TryGetProperty("technical",out var tech)&&tech.ValueKind==JsonValueKind.True;TechnicalOverlay=e.TryGetProperty("overlay",out var over)&&over.ValueKind==JsonValueKind.True;Decorative=e.TryGetProperty("decorative",out var deco)&&deco.GetBoolean();BakedClimate=e.TryGetProperty("bakedClimate",out var baked)&&baked.GetBoolean();Id=RequiredString(e,"id");RegionId=String(e,"regionId")??String(e,"region")??(Id switch{"northpass"=>"crags","rednorth"=>"red",_=>Id});Name=String(e,"name")??Id;
             ClimateKey=String(e,"climateKey")??"calm";Plate=RequiredString(e,"plate");Origin=Point(e.GetProperty("origin"));Size=Point(e.GetProperty("size"));
-            if(Size.X<=0||Size.Y<=0||!float.IsFinite(Size.X)||!float.IsFinite(Size.Y))throw new InvalidDataException("Dimensions de secteur invalides : "+Id);
+            MapContentContract.RequireExtent(Size,Id);
             Walkable=Polygons(e,"walkable");Obstacles=Polygons(e,"obstacles");Water=Polygons(e,"water");VisualWater=[..Water,..Polygons(e,"visualWater")];Ramps=Polygons(e,"ramps");
             UpperWalkable=Polygons(e,"upper");UpperObstacles=Polygons(e,"upperObstacles");
             if(e.TryGetProperty("levels",out var levels))
@@ -89,7 +89,7 @@ internal sealed class NoOoluthTerrain
                     ExcludeBoundary(prop.Contact-Vector2.One*prop.BlockingRadius,prop.Contact+Vector2.One*prop.BlockingRadius);
             }
             if(Cuts.Any(c=>c.Deck&&c.Height!=Upper))throw new InvalidDataException("Tablier sans hauteur : "+Id);
-            if(Cuts.Any(c=>c.Layer<0||c.Layer>15)||Props.Any(p=>p.Layer<0||p.Layer>15||p.Size.X<=0||p.Size.Y<=0))throw new InvalidDataException("Calque ou taille invalide : "+Id);
+            if(Cuts.Any(c=>!MapContentContract.ValidLayer(c.Layer,LayerNames.Length))||Props.Any(p=>!MapContentContract.ValidLayer(p.Layer,LayerNames.Length)||!MapContentContract.PositiveSize(p.Size)))throw new InvalidDataException("Calque ou taille invalide : "+Id);
             Belvedere=e.TryGetProperty("belvedere",out var b)&&b.ValueKind==JsonValueKind.Array?Point(b):null;
             string? forced=String(e,"belvedereHeight");
             BelvedereHeight=forced==Upper||forced==Ground?forced:
@@ -199,9 +199,9 @@ internal sealed class NoOoluthTerrain
     {
         Extent=new(d.GetProperty("width").GetSingle(),d.GetProperty("height").GetSingle());
         Arrival=Point(d.GetProperty("arrival"));
-        if(Extent.X<=0||Extent.Y<=0||!float.IsFinite(Extent.X)||!float.IsFinite(Extent.Y))throw new InvalidDataException("Étendue régionale invalide.");
+        MapContentContract.RequireExtent(Extent,"No’Ooluth");
         Sectors=d.GetProperty("sectors").EnumerateArray().Select((x,i)=>new Sector(x,i)).ToArray();
-        if(Sectors.Length<1||Sectors.Select(s=>s.Id).Distinct().Count()!=Sectors.Length)throw new InvalidDataException("Secteurs vides ou en doublon.");
+        MapContentContract.RequireIds(Sectors.Select(s=>s.Id),"secteurs de No’Ooluth");
         Links=Polygons(d,"links");linkBounds=Links.Select(PolyBounds).ToArray();
         ConnectorTexture=String(d,"connectorTexture");AtlasTexture=String(d,"atlasTexture")??String(d,"atlas");
         NavigableSectors=Sectors.Where(s=>!s.Decorative).ToArray();
@@ -217,12 +217,14 @@ internal sealed class NoOoluthTerrain
         }
         rampSectors=NavigableSectors.Where(s=>s.Ramps.Length!=0).ToArray();
         business=PlayableSectors.GroupBy(s=>s.RegionId).ToDictionary(g=>g.Key,g=>g.FirstOrDefault(s=>s.Id==s.RegionId)??g.First());
+        Regions=Array.AsReadOnly(business.Values.ToArray());
         Routes=d.TryGetProperty("routes",out var routes)?routes.EnumerateArray().Select((r,i)=>new Route(String(r,"id")??"route-"+i,Polygon(r.GetProperty("points")),Enum.TryParse<NoOoluthCartography.Access>(String(r,"state"),true,out var access)?access:NoOoluthCartography.Access.Open)).Where(r=>r.Points.Length>=2).ToArray():[];
         Connections=d.TryGetProperty("connections",out var connections)?connections.EnumerateArray().Select(c=>new Connection(RequiredString(c,"from"),RequiredString(c,"to"),Point(c.GetProperty("start")),Point(c.GetProperty("end")))).ToArray():[];
         if(Connections.Any(c=>!PlayableSectors.Any(s=>s.Id==c.From)||!PlayableSectors.Any(s=>s.Id==c.To)))throw new InvalidDataException("Raccord vers un secteur inconnu.");
         if(!Can(Arrival))throw new InvalidDataException("L'arrivée à No’Ooluth n'est pas praticable : "+Arrival);
     }
-    internal IReadOnlyList<Sector> Regions=>business.Values.ToArray();
+    internal IReadOnlyList<Sector> Regions{get;}
+    internal Sector? FindBusinessRegion(string id)=>business.GetValueOrDefault(id);
     internal Sector Region(Vector2 p)
     {
         // Weather grains, ecological sampling and cartography call this

@@ -35,6 +35,7 @@ internal static class NoOoluthRuntimeProof
         VerifyHeight();
         NoOoluthWeather.Verify();
         var terrain=scene.Terrain;
+        CampaignPerformanceProof.VerifyRegionLookup(terrain);
         Require(terrain.Can(scene.Foot,scene.Height),"Arrivée non praticable.");
         Require(scene.RenderLayers.Count==16,"Seize groupes picturaux requis.");
         var ids=terrain.Regions.Select(s=>s.RegionId).Order().ToArray();

@@ -48,3 +48,23 @@ Les quatre formations pondérées de la Folie (40/25/25/10) et les populations d
 ## Lot 5 — implémentation
 
 `DialogueCursor<T>` fournit une séquence paginée unique et signale une seule fin de dialogue. Les interactions de ville, d'hôtel, la classe commune d'arrivée cinématique, les livres, la découverte de la prière et la scène post-combat du Fantôme l'utilisent. Chaque scène conserve son propre contexte, portraits, gestes, choix, rythme de révélation et conséquences ; aucune récompense n'est déclenchée par le simple rendu. Les autres séquences spécifiques (combat scripté, scène complexe de l'Œil, déplacement des personnages) réutilisent déjà leurs moteurs et restent orchestrées par leurs scripts narratifs, qui ne sont pas réécrits en masse. `InteractionApproach` centralise les candidats d'approche circulaire du camp, de la ville et de l'hôtel, avec les mêmes rayons, échantillonnages et pathfinders. Les six salles, les neuf parcours ciblés, les dialogues rejouables, l'hôtel, la capitale et les commandes joueur restent vérifiés.
+
+## Lot 6 — contrats cartographiques et optimisation mesurée
+
+`MapContentContract` fournit les validations communes des dimensions, des identifiants uniques et des indices de calque ; les chargeurs du temple et de No’Ooluth les consomment. Les validations des décors du temple utilisent un index d'identifiants plutôt qu'une recherche linéaire par élément. Aucun masque ni raccord graphique n'est modifié. `NoOoluthTerrain` conserve sa liste régionale en lecture seule et permet une recherche directe par identifiant : pas de copie des régions à chaque affichage. Le suivi des quêtes calcule la priorité active une seule fois ; l'atlas, le marqueur du monde et son trajet partagent désormais la projection rafraîchie aux points d'actualisation existants (checkpoint, changement de saison et sélection), avec les mêmes restrictions de révélation et d'accès.
+
+Mesure dans Godot Linux headless, code natif C# compilé, réchauffement initial identique, 2 000 appels par opération, compteur d'allocations managées sur le même thread :
+- Projection du suivi de quêtes : **1 376 000 → 384 000 octets** (−72,1 %), ordre comparé à l'existant.
+- Recherche du libellé de région : **288 000 → 0 octet**, identité des régions vérifiée.
+- L'actualisation du marqueur de quête et l'inaccessibilité d'une quête en attente sont exercées par la preuve du registre et de la carte.
+
+Ce ne sont pas des mesures de GPU, de mémoire vidéo ou de fréquence d'images Windows. Un essai visuel/performance sur exécutable Windows est nécessaire avant d'affirmer un gain de fluidité.
+
+## Contrat de reprise des menus (ASTRA)
+
+La présentation peut consommer `QuestRegistry`, `NativePrologueInventory`, `EffectiveStatsFor`, `GearBonuses`, `ForestGearItems` et les commandes de commerce/équipement existantes. Ne pas recopier une formule de combat ni décider un équipement dans le rendu.
+Pour une future prévisualisation d'équipement, préparer un seul calcul sans mutation des sauvegardes qui emprunte exactement les règles réelles de `EquipForest` / `UnequipForest` (par exemple à partir d'une copie du snapshot). La clé d'une pièce équipée est le GUID d'instance, pas la définition. Tester un transfert de bague entre deux personnages dont le receveur porte encore l'anneau de la Faille, comparer les deux plafonds et ressources, annuler puis confirmer, sauvegarder/recharger et contrôler que la Breloque de l'empereur ne peut pas être transférée à Mina. Ce contrat n'implémente pas une proposition de menu ou un nouveau design.
+
+## Bilan de vérification
+
+Les six lots sont testés localement ; 2 816 tests unitaires du domaine/application moteur réussis (dont quatre tests nouveaux sur catalogue, variantes et statuts). Les neuf scénarios natifs de la version finale ont réussi : expérience, registre de quêtes, six annexes, 34 secteurs et 38 raccords de la forêt, douze traversées exclusives, parcours complet du camp et retour, laboratoire/Guette-vase, cartographie et sauvegardes. Les autres preuves ont été exécutées sur chaque lot avant le commit suivant. Ne pas confondre ce bilan Linux headless avec une compilation Windows ni une validation graphique. Les menus, la DA et la géométrie des cartes sont inchangés. La branche de travail doit être réconciliée avec la dernière version validée d'ASTRA avant publication.

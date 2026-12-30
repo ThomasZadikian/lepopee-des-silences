@@ -38,9 +38,28 @@ internal sealed class QuestTracking
     {if(id!=Main&&Ids.Contains(id,StringComparer.Ordinal)&&!followed.Contains(id)&&followed.Count<2)followed.Add(id);}
 
     internal QuestEntry[] Visible(IReadOnlyList<QuestEntry> entries)
-        =>entries.Where(q=>q.Open&&IsFollowed(q.Id)).OrderBy(q=>q.Kind==QuestKind.Main?0:q.Id==EffectiveActive(entries)?1:2).ToArray();
+    {
+        string active=EffectiveActive(entries);
+        // Three priority buckets with stable ordering, no repeated query of
+        // EffectiveActive inside a per-row sorting key.
+        List<QuestEntry> result=new(3);
+        int mains=0,priority=0;
+        foreach(var q in entries)
+        {
+            if(!q.Open||!IsFollowed(q.Id))continue;
+            if(q.Kind==QuestKind.Main){result.Insert(mains++,q);priority++;}
+            else if(q.Id==active)result.Insert(priority++,q);
+            else result.Add(q);
+        }
+        return result.ToArray();
+    }
     internal string EffectiveActive(IReadOnlyList<QuestEntry> entries)
-        =>entries.Any(q=>q.Id==Active&&q.Open&&IsFollowed(q.Id))?Active:Main;
+    {
+        if(IsFollowed(Active))
+            foreach(var q in entries)
+                if(q.Id==Active&&q.Open)return Active;
+        return Main;
+    }
     internal void Select(string id,IReadOnlyList<QuestEntry> entries)
     {
         if(!entries.Any(q=>q.Id==id&&q.Open))return;

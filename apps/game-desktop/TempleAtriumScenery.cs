@@ -27,6 +27,7 @@ internal sealed class TempleAtriumScenery
 
     internal TempleAtriumScenery(Node2D world,JsonElement data,Vector2 extent,bool still,string[]? dynamicGroups=null)
     {
+        MapContentContract.RequireExtent(extent,"temple peint");
         _extent=extent;_still=still;
         _deferredGroups=new(dynamicGroups??[],StringComparer.Ordinal);
         if(_deferredGroups.Any(group=>!_layers.ContainsKey(group)))throw new InvalidDataException("Groupe dynamique inconnu.");
@@ -43,14 +44,17 @@ internal sealed class TempleAtriumScenery
         PlatePart("architecture",new(0,0,Plate.GetWidth(),split));
         PlatePart("sol",new(0,split,Plate.GetWidth(),Plate.GetHeight()-split));
         var tintField=new PicturalCharacterLight(Plate);
+        HashSet<string> pieceIds=new(StringComparer.Ordinal);
         foreach(var p in data.GetProperty("pieces").EnumerateArray())
         {
             string id=p.GetProperty("id").GetString()!,group=p.GetProperty("group").GetString()!;
-            if(!_layers.ContainsKey(group)||Pieces.Any(x=>x.Id==id))throw new InvalidDataException("Groupe ou identifiant de décor invalide : "+id);
+            if(!_layers.ContainsKey(group))throw new InvalidDataException("Groupe de décor invalide : "+id);
+            MapContentContract.AddId(pieceIds,id,"décor du temple");
             var tex=LoadProp(p.GetProperty("texture").GetString()!);
             var foot=Pair(p.GetProperty("at"))*extent;
             float w=p.GetProperty("width").GetSingle()*extent.X;
             var size=new Vector2(w,w*tex.GetHeight()/tex.GetWidth());
+            if(!MapContentContract.PositiveSize(size)||!float.IsFinite(foot.X)||!float.IsFinite(foot.Y))throw new InvalidDataException("Taille ou ancre de décor invalide : "+id);
             var radius=p.TryGetProperty("radius",out var r)?Pair(r)*extent:Vector2.Zero;
             var drift=p.TryGetProperty("drift",out var d)?d.GetSingle():0;
             if(drift!=0&&radius!=Vector2.Zero)throw new InvalidDataException("Un obstacle ne peut pas dériver : "+id);

@@ -54,7 +54,7 @@ public partial class NoOoluth : Node2D
             case "red-2":return "F2 · Les Membranes";
         }
         if(displayedRegion=="city")return "Cité en creux";
-        return terrain.Regions.FirstOrDefault(r=>r.RegionId==displayedRegion)?.Name??"Forêt de No’Ooluth";
+        return terrain.FindBusinessRegion(displayedRegion)?.Name??"Forêt de No’Ooluth";
     }
     void StabilizeRegion(float dt)
     {

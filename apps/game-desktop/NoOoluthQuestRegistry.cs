@@ -13,6 +13,10 @@ using Study=NoOoluthProgress.FieldStudy;
 
 public partial class NoOoluth
 {
+    // One world marker/route projection is refreshed by the existing
+    // checkpoint, season, selection and map-open pathways. Drawing reads
+    // the same entry as the atlas, not every quest on every frame.
+    QuestEntry? mapQuestTarget;
     List<QuestEntry> ReadQuests()
     {
         var p=NativeProfile.NoOoluth;
@@ -124,8 +128,7 @@ public partial class NoOoluth
     Vector2[] QuestRoute()
     {
         if(HotelActive||LabActive||pendingClimate!=null)return [];
-        var entries=ReadQuests();
-        var target=entries.FirstOrDefault(q=>q.Id==inventory.Quests.EffectiveActive(entries)&&q.Open&&q.State!=QuestState.Waiting);
+        var target=mapQuestTarget;
         if(target?.Destination is not {} point||!cartography.IsObserved(point)||Foot.DistanceTo(point)>1800)return [];
         var plan=terrain.Path(pose,point);
         return plan.Length==0?[]:[Foot,..plan.Select(p=>p.Foot)];
@@ -133,8 +136,7 @@ public partial class NoOoluth
     void DrawQuestWorldMarker()
     {
         if(!CanExplore||!SeasonGuidanceUnlocked||pendingClimate!=null||cartography.IsOpen)return;
-        var entries=ReadQuests();
-        var target=entries.FirstOrDefault(q=>q.Id==inventory.Quests.EffectiveActive(entries)&&q.Open&&q.State!=QuestState.Waiting);
+        var target=mapQuestTarget;
         if(target?.Destination is not {} point||!cartography.IsObserved(point)||Foot.DistanceTo(point)>1100)return;
         var screen=world.GetGlobalTransformWithCanvas()*point-new Vector2(0,83);
         if(!new Rect2(25,110,1620,650).HasPoint(screen))return;
@@ -146,6 +148,7 @@ public partial class NoOoluth
         if(cartography==null)return;
         var entries=ReadQuests();
         var active=inventory.Quests.EffectiveActive(entries);
+        mapQuestTarget=entries.FirstOrDefault(q=>q.Id==active&&q.Open&&q.State!=QuestState.Waiting);
         var markers=entries.Where(q=>q.Open&&q.Destination.HasValue)
             .Select(q=>new NoOoluthCartography.EventMarker("quest-"+q.Id,q.Title,q.Destination!.Value,true,
                 terrain.Region(q.Destination.Value).RegionId,
