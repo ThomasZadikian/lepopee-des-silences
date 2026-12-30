@@ -9,6 +9,7 @@ public partial class TempleAnnex : Node2D
     TempleAnnexLinks.Link link=null!;
     Node2D world=null!;
     TempleAtriumScenery scenery=null!;
+    AnnexArt? dressing;
     PicturalCharacterLight light=null!;
     TempleFolieLights? darkLights;
     Sprite2D hero=null!;
@@ -54,6 +55,7 @@ public partial class TempleAnnex : Node2D
                         ZIndex=TempleAtriumScenery.Depth(o.GetProperty("depth").GetSingle()*extent.Y)+2,
                         TextureFilter=CanvasItem.TextureFilterEnum.Linear});
                 }
+            dressing=new AnnexArt(RoomId,world,scenery,extent,reduced);
             light=new(scenery.Plate);
             hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{
                 Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
@@ -212,6 +214,7 @@ public partial class TempleAnnex : Node2D
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
         light.Apply(hero,foot/extent,.42f);
         scenery.Update(foot,dt,0,flip);
+        dressing?.Update(foot,dt);
         darkLights?.Update(foot,hero.Scale.X*128/TempleScene.HeroCellSize,flip,dt);
         arts.Layout(foot,hero,dt,LibraryArtTargets().Concat(PrayerArtTargets()),applyLight:(sprite,at)=>light.Apply(sprite,at/extent,.35f));
         exitMarker?.Update(elapsed,!transitioning);
