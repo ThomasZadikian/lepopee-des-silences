@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Runs;
 using Leds.GameEngine.Application.Runs.ChangeRunTalents;
@@ -10,10 +11,7 @@ public enum DiscoveryKind { Veil, Lore, Puzzle, SeasonalSecret, Exceptional, Que
 public sealed class ExperienceRules
 {
     public static ExperienceRules Introduction { get; } = new([1000,2000,3500,5500,8000,11000,15000,20000],
-        new Dictionary<string,int>
-        {
-            ["intro.wolf"]=30, ["intro.veilleur"]=35, ["intro.particule"]=25, ["intro.porcelaire"]=35, ["intro.mue"]=35, ["intro.lithophage"]=45, ["intro.salamandre"]=200, ["noooluth.guette-vase"]=65
-        });
+        CampaignEnemyCatalog.ScaledExperience);
     public const int AlexQuest = 100;
     public static DiscoveryKind BasinKind(string id)=>id switch
     {
@@ -48,8 +46,7 @@ public sealed class ExperienceRules
     static int Round(decimal amount)=>checked((int)Math.Round(amount,MidpointRounding.AwayFromZero));
     public int Enemy(string key,int level,string grade)
     {
-        if(key=="intro.fantome-guerres")return 75;
-        if(key=="intro.allie-tombe")return 0;
+        if(CampaignEnemyCatalog.TryFixedExperience(key,out var fixedAmount))return fixedAmount;
         if(level<1||!species.TryGetValue(key,out var value)||!rarity.TryGetValue(grade,out var factor))
             throw new ArgumentException($"Profil d’expérience inconnu · {key} {level} {grade}");
         return Round(value*(1+LevelStep*(level-1))*factor);

@@ -146,7 +146,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                         logEntries, allyRedirects, allowCounterGuard: false, out _, talentEvents: watcherEvents);
                 break;
             case "GhostSummon" when combat is TacticalCombat ghostBattle:
-                var soldier=GhostEnemySkills.CreateSoldier();
+                var soldier=CampaignEnemyCatalog.Spawn(GhostEnemySkills.Soldier);
                 if(ghostBattle.TrySummonGhostSoldier(actor,soldier))
                 {
                     watcherEvents.Add(TacticalCombatEventDto.Skill(actor.Id.Value,actor.DisplayName,skill.Key,skill.DisplayName,soldier.Id.Value,[],visual:"summon")
@@ -866,7 +866,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 MidpointRounding.AwayFromZero))
             : spec.Magnitude;
 
-        if(spec.Key==AnnexEnemySkills.Poison&&spec.MagnitudeIsPercentOfMax||spec.Key==GhostEnemySkills.Curse)magnitude=spec.Magnitude;
+        if(CampaignStatusCatalog.FixedMagnitude(spec))magnitude=spec.Magnitude;
 
         // "Loi de la Marée Haute" (law.maree-haute, Pluie violacée): "+1 dégât par tour à
         // tous les DoT" — a flat bonus on flat-magnitude DoTs only; percent-of-max DoTs

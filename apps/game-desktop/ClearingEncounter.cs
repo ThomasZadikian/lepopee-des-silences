@@ -12,10 +12,10 @@ using Leds.Player.Domain.Players;
 internal static class ClearingEncounter
 {
     internal const string Key = "clearing";
-    internal const string Wolf = "intro.wolf";
+    internal const string Wolf = CampaignEnemyCatalog.Wolf;
     internal const string HerbKey = "item.intro.medical-herb";
     internal const string InspectAction = "inspect";
-    internal const int StartingWolfVitality = 60;
+    internal const int StartingWolfVitality = CampaignEnemyCatalog.StartingWolfVitality;
     internal static RunItem CreateHerb() => RunItem.Create(HerbKey,"Herbe médicinale",
         "Restaure 20 PV.",RunItemType.Consumable,RunItemRarity.Common,
         1,RunItemEffectType.Heal,20,isUsableInCombat:true,isUsableOutsideCombat:true);
@@ -65,17 +65,7 @@ internal static class ClearingEncounter
             characterInstanceId: member.CharacterId, sourceDefinitionKey: member.DefinitionKey);
         // Scripted introductory duel guarantees the first two lessons can land.
         hero.ApplyEquipmentCombatModifiers(100, 0, 0);
-        var bite = CombatantSkill.Create("skill.wolf.bite", "Morsure", "Damage", "SingleEnemy", "Damage",
-            0, 0, 10, tags: ["melee", "visual:claw"], category: "Physical", tacticalRange: 1,
-            emotionalRegister: "Neutral");
-        var wolf = Combatant.CreateEnemy(Wolf, "Loup blessé", "Guard", maxVitality: 100,
-            skills: [bite], startingGuard:20, attackPower: 16, defense: 1, speed: 8, mana: 8,
-            rarity:"Common",talentLoadout:new EnemyTalentLoadout(0,0,false,null,
-                Leds.GameEngine.Domain.Combats.Tactical.SideBattleRank.Front,
-                [new EnemyTalentEntry("Morsure","Inflige des dégâts physiques à un ennemi au corps à corps.","Innate")]));
-        wolf.ApplyEquipmentCombatModifiers(100, 0, 0);
-        // He is already injured before the encounter, leaving enough PV for both casts.
-        wolf.ApplyVitalityDamage(wolf.MaxVitality - StartingWolfVitality);
+        var wolf=CampaignEnemyCatalog.Spawn(Wolf);
         var roster = new CombatRoster([hero], [wolf],
             HitCounterDoubleDamageEnabled: false, FirstHitCriticalEnabled: false,
             LowHpDamageAmplificationEnabled: false, DotDurationExtensionTicks: 0,

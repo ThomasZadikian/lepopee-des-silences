@@ -36,15 +36,14 @@ internal sealed class FolieEncounterMeter
     internal void Complete()
     {
         if(!Pending)throw new InvalidOperationException("Aucune rencontre en attente.");
-        int n=roll(0,100);
-        int next=n<40?0:n<65?1:n<90?2:3;
+        int next=CampaignEncounterPopulation.DrawFolie(roll);
         state=new(true,NewThreshold(),0,Completed+1,next);
     }
 
     int NewThreshold()=>EncounterDistance.Standard.Draw(roll);
     internal Snapshot? Export()=>state;
     internal static bool Valid(Snapshot? s)=>s is null||s.Presented&&EncounterDistance.Standard.Valid(s.ThresholdSteps,s.Distance)
-        &&s.Completed>=0&&s.Completed<int.MaxValue&&s.Formation is >=0 and <=3&&(s.Completed!=0||s.Formation==0);
+        &&s.Completed>=0&&s.Completed<int.MaxValue&&s.Formation>=0&&s.Formation<CampaignEncounterPopulation.FormationCount&&(s.Completed!=0||s.Formation==0);
     internal void Restore(Snapshot? snapshot)
     {
         if(!Valid(snapshot))throw new InvalidDataException("Compteur de rencontres incompatible.");

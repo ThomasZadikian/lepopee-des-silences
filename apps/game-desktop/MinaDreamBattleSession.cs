@@ -29,7 +29,7 @@ internal sealed class MinaDreamBattleSession : IBattleSession
             MinaCombatKit.Skills([]),attackPower:stats.AttackPower,defense:stats.Defense,speed:stats.Speed,focus:stats.Focus,
             maxMana:maxMana,magicAttack:stats.MagicAttack,magicDefense:stats.MagicDefense,sourceDefinitionKey:"character.mina",
             naturalEmotionalType:EmotionalType.Neutral);
-        eye=MinaDreamEye.Create();
+        eye=CampaignEnemyCatalog.Spawn(MinaDreamEye.Key);
         var matrix=ElementalCombatRules.Matrix;
         fight=TacticalCombat.Create(CombatId.New(),RunId.New(),RoomId.New(),NodeId.New(),
             [(mina,new SideBattlePosition(SideBattleRank.Middle,0))],[(eye,new SideBattlePosition(SideBattleRank.Middle,0))],

@@ -10,7 +10,7 @@ public partial class MainMenu
         {
             var tree=GetTree();var bag=new NativePrologueInventory();
             bag.IntroduceArtsFromStory();
-            var run=PrologueFollyEncounter.StartWithEnemies("Porteur",DateTimeOffset.UtcNow,bag,"preview.emperor",[GhostEnemySkills.CreateGhost(),GhostEnemySkills.CreateSoldier(),GhostEnemySkills.CreateSoldier()]);
+            var run=PrologueFollyEncounter.StartWithEnemies("Porteur",DateTimeOffset.UtcNow,bag,"preview.emperor",[CampaignEnemyCatalog.Spawn(GhostEnemySkills.Ghost),CampaignEnemyCatalog.Spawn(GhostEnemySkills.Soldier),CampaignEnemyCatalog.Spawn(GhostEnemySkills.Soldier)]);
             var scene=GD.Load<PackedScene>(BattleScreen.ScenePath).Instantiate<SideBattle>();
             scene.Configure(BattleStage.AnnexEncounter,SideBattleSession.StartScenario(run,bag),"Chambre retirée · Fantôme des vieilles guerres");
             if(tree.ChangeSceneToNode(scene)!=Error.Ok)throw new Exception("Échec du preview.");

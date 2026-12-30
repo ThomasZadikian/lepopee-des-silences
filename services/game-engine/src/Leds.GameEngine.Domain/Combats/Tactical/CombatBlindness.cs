@@ -6,15 +6,14 @@ namespace Leds.GameEngine.Domain.Combats.Tactical;
 /// blinded unit’s next complete activation. No effect on periodic damage.</summary>
 public static class CombatBlindness
 {
-    public const string Status = "status.blind";
-    public const string Label = "Aveuglement";
+    public const string Status = CampaignStatusCatalog.BlindKey;
+    public const string Label = CampaignStatusCatalog.BlindLabel;
     public const string Detail = "La prochaine attaque rate obligatoirement pendant un tour.";
 
     public static void Apply(TacticalCombat battle, Combatant actor, Combatant target, string source)
     {
-        target.ReplaceStatusEffect(CombatStatusEffect.Create(Status, Label, StatusEffectKind.Blind,
-            battle.StatusClockFor(target.Id.Value), CombatTime.TicksPerTurn + 1,
-            sourceCombatantId: actor.Id.Value, sourceActionName: source, sourceCasterName: actor.DisplayName));
+        target.ReplaceStatusEffect(CampaignStatusCatalog.Create(CampaignStatusCatalog.Blind,battle.StatusClockFor(target.Id.Value),
+            actor.Id.Value,source,actor.DisplayName));
     }
 
     public static bool Consume(Combatant actor)

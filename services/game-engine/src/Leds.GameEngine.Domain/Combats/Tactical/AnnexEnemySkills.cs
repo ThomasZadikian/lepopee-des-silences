@@ -13,7 +13,7 @@ public static class AnnexEnemySkills
         Fork="skill.intro.mue.branche-filamentaire", Gold="skill.intro.mue.fil-dore",
         Stones="skill.intro.lithophage.jet-pierre", Tunnel="skill.intro.lithophage.tunnel",
         Emerge="skill.intro.lithophage.emergence";
-    public const string Poison="poison", Slow="slow", PasteStatus="annex.colle-pateuse",
+    public const string Poison=CampaignStatusCatalog.PoisonKey, Slow=CampaignStatusCatalog.SlowKey, PasteStatus="annex.colle-pateuse",
         StonePhysical="annex.armure-pierre.physique", StoneMagic="annex.armure-pierre.magique", Claw="annex.griffe-pierre",
         Burrow="annex.tunnel", TunnelReady="annex.tunnel.ready";
     public const string ClawName="Griffe de pierre";
@@ -21,16 +21,11 @@ public static class AnnexEnemySkills
     public static bool IsSkill(string key)=>key.StartsWith("skill.intro.porcelaire.",StringComparison.Ordinal)
         ||key.StartsWith("skill.intro.mue.",StringComparison.Ordinal)||key.StartsWith("skill.intro.lithophage.",StringComparison.Ordinal);
 
-    public static SkillStatusEffectSpec PoisonSpec()=>new(Poison,"Poison",StatusEffectKind.DamageOverTime,7,
-        5*CombatTime.TicksPerTurn,CombatTime.TicksPerTurn,MagnitudeIsPercentOfMax:true);
-    public static SkillStatusEffectSpec SlowSpec()=>new(Slow,"Ralentissement",StatusEffectKind.StatModifier,-30,
-        5*CombatTime.TicksPerTurn,Stat:CombatStat.Speed,MagnitudeIsPercentOfBaseStat:true);
-    public static CombatStatusEffect CanonicalPoison(int clock,Guid? source=null,string? action=null,string? caster=null)=>CombatStatusEffect.Create(Poison,"Poison",StatusEffectKind.DamageOverTime,
-        clock,5*CombatTime.TicksPerTurn,7,tickInterval:CombatTime.TicksPerTurn,isMagnitudePercentOfMax:true,sourceCombatantId:source,sourceActionName:action,sourceCasterName:caster);
-    public static CombatStatusEffect CanonicalSlow(int clock)=>CombatStatusEffect.Create(Slow,"Ralentissement",StatusEffectKind.StatModifier,
-        clock,5*CombatTime.TicksPerTurn,-30,stat:CombatStat.Speed,isMagnitudePercentOfBaseStat:true);
-    public static bool IsCanonicalNonStacking(CombatStatusEffect effect)=>
-        (effect.Key==Poison&&effect.IsMagnitudePercentOfMax)||(effect.Key==Slow&&effect.IsMagnitudePercentOfBaseStat)||effect.Key==PasteStatus;
+    public static SkillStatusEffectSpec PoisonSpec()=>CampaignStatusCatalog.Poison;
+    public static SkillStatusEffectSpec SlowSpec()=>CampaignStatusCatalog.Slow;
+    public static CombatStatusEffect CanonicalPoison(int clock,Guid? source=null,string? action=null,string? caster=null)
+        =>CampaignStatusCatalog.Create(CampaignStatusCatalog.Poison,clock,source,action,caster);
+    public static CombatStatusEffect CanonicalSlow(int clock)=>CampaignStatusCatalog.Create(CampaignStatusCatalog.Slow,clock);
 
     static CombatantSkill Heal(int branch)=>CombatantSkill.Create(branch==2?Paste:Mend,"Recollage","Heal","SingleAlly","Heal",6,0,15,
         tags:["visual:annex-recollage"],statusEffects:branch==2?[new(PasteStatus,"Colle pâteuse",StatusEffectKind.StatModifier,20,2*CombatTime.TicksPerTurn,

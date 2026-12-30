@@ -9,15 +9,14 @@ internal sealed class AnnexEncounterLedger
     internal sealed record Enemy(string Species,int Branch,string Rarity);
     internal sealed record Room(string Key,int Steps,float Distance,int Completed,Enemy[] Enemies);
     readonly Dictionary<string,Room> rooms=new(StringComparer.Ordinal);
-    internal static bool Eligible(string key)=>key is "annexe-bibliotheque" or "annexe-quartiers" or "annexe-culte";
+    internal static bool Eligible(string key)=>CampaignEncounterPopulation.Annex(key)!=null;
     internal Room? Read(string key)=>rooms.GetValueOrDefault(key);
     internal static bool Pending(Room? room)=>room!=null&&EncounterDistance.Standard.Pending(room.Steps,room.Distance);
     internal bool EncounterPending(string key)=>Pending(Read(key));
-    static string Main(string key)=>key switch{"annexe-bibliotheque"=>AnnexEnemySkills.Porcelain,"annexe-quartiers"=>AnnexEnemySkills.Mue,"annexe-culte"=>AnnexEnemySkills.Lithophage,_=>throw new ArgumentException(key)};
     Room New(string key,int completed,int level)
     {
-        var main=Main(key);
-        string other=main==AnnexEnemySkills.Mue?AnnexEnemySkills.Porcelain:AnnexEnemySkills.Mue;
+        var profile=CampaignEncounterPopulation.Annex(key)??throw new ArgumentException(key);
+        string main=profile.Main;
         // The first chamber encounter is a single creature to teach its
         // mechanic; every encounter uses the established rarity roll.
         int n=completed==0?1:Random.Shared.Next(1,3);
@@ -28,7 +27,7 @@ internal sealed class AnnexEncounterLedger
                 CombatEncounterRarity.Grade((decimal)Random.Shared.NextDouble()));
         }
         var enemies=new Enemy[n];enemies[0]=Spawn(main);
-        if(n==2)enemies[1]=Spawn(key=="annexe-bibliotheque"?new[]{main,other,AnnexEnemySkills.Lithophage}[Random.Shared.Next(3)]:Random.Shared.Next(2)==0?main:other);
+        if(n==2)enemies[1]=Spawn(profile.Population[Random.Shared.Next(profile.Population.Length)]);
         return new(key,EncounterDistance.Standard.Draw(Random.Shared.Next),0,completed,enemies);
     }
     internal bool Observe(string key,float distance,int level)
@@ -49,7 +48,7 @@ internal sealed class AnnexEncounterLedger
     internal static bool Valid(Room[]? states)
     {
         if(states==null)return true;
-        return states.Length<=3&&states.All(s=>s!=null&&Eligible(s.Key)&&EncounterDistance.Standard.Valid(s.Steps,s.Distance)&&s.Completed>=0&&s.Completed<int.MaxValue&&
+        return states.Length<=CampaignEncounterPopulation.AnnexCount&&states.All(s=>s!=null&&Eligible(s.Key)&&EncounterDistance.Standard.Valid(s.Steps,s.Distance)&&s.Completed>=0&&s.Completed<int.MaxValue&&
             s.Enemies is {Length:>=1 and <=2}&&s.Enemies.All(e=>e!=null&&AnnexEnemySkills.IsSpecies(e.Species)&&e.Branch is >=0 and <=3&&
                 e.Rarity is "Common" or "Uncommon" or "Rare" or "Epic" or "Legendary" or "Chromatic"))&&
             states.Select(s=>s.Key).Distinct().Count()==states.Length&&states.Count(Pending)<=1;

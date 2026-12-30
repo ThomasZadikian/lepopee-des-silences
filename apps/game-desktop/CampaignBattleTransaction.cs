@@ -45,7 +45,7 @@ internal static class CampaignEncounters
     internal static readonly CampaignEncounterDefinition Ghost=new(NativePrologueInventory.RelicBattleReceipt,BattleStage.AnnexEncounter,
         _=>"Chambre retirée · Fantôme des vieilles guerres",
         (save,bag)=>save.Scene=="annexe-chambre-cachee"&&bag.RelicAvailable&&!bag.RelicDefeated,
-        (save,bag)=>PrologueFollyEncounter.StartWithEnemies(save.Name??"Porteur",DateTimeOffset.UtcNow,bag,NativePrologueInventory.RelicBattleReceipt,[GhostEnemySkills.CreateGhost()]),
+        (save,bag)=>PrologueFollyEncounter.StartWithEnemies(save.Name??"Porteur",DateTimeOffset.UtcNow,bag,NativePrologueInventory.RelicBattleReceipt,[CampaignEnemyCatalog.Spawn(GhostEnemySkills.Ghost)]),
         (_,_)=>NativePrologueInventory.RelicBattleReceipt,
         (save,bag,session)=>{bag.MarkRelicVictory(session);return save;});
     internal static readonly CampaignEncounterDefinition Marsh=new(MarshHunter.Key,BattleStage.Marsh,_=>"Marécage · Guette-vase",

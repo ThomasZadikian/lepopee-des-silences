@@ -932,7 +932,7 @@ public sealed class Combatant
         var existing = _statusEffects.FirstOrDefault(
             e => string.Equals(e.Key, effect.Key, StringComparison.OrdinalIgnoreCase));
 
-        if (existing is not null && (Tactical.AnnexEnemySkills.IsCanonicalNonStacking(effect)||effect.Key==Tactical.GhostEnemySkills.Curse))
+        if (existing is not null && (Tactical.CampaignStatusCatalog.Replaces(effect)||effect.Key==Tactical.AnnexEnemySkills.PasteStatus))
         { _statusEffects.Remove(existing); _statusEffects.Add(effect); }
         else if (existing is not null)
             existing.Reinforce(effect);
@@ -1105,7 +1105,7 @@ public sealed class Combatant
     {
         var bossAura = TrainingBossAuraPercent(stat);
         var percent = StatModifierPercentSum(stat) + bossAura
-            - (stat==CombatStat.Speed&&_statusEffects.Any(e=>e.Key==Tactical.GhostEnemySkills.Curse)?10:0);
+            - (stat==CombatStat.Speed&&_statusEffects.Any(e=>e.Key==Tactical.CampaignStatusCatalog.CurseKey)?Tactical.CampaignStatusCatalog.CurseSpeedPenalty:0);
         var rounding = bossAura != 0 || Tactical.TacticalCombat.IsTrainingBoss(this)
             ? MidpointRounding.AwayFromZero : MidpointRounding.ToEven;
         return baseValue + StatModifierFlatSum(stat) + (int)Math.Round(baseValue * percent / 100.0, rounding);

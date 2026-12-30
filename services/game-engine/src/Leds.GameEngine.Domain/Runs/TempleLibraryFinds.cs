@@ -15,6 +15,6 @@ public static class TempleLibraryFinds
     public static void Apply(TacticalCombat battle,Combatant actor,Combatant target,RunItem item)
     {
         if(item.EffectType!=RunItemEffectType.Poison||target.IsDefeated)return;
-        target.ApplyStatusEffect(AnnexEnemySkills.CanonicalPoison(battle.StatusClockFor(target.Id.Value),actor.Id.Value,item.DisplayName,actor.DisplayName));
+        target.ApplyStatusEffect(CampaignStatusCatalog.Create(CampaignStatusCatalog.Poison,battle.StatusClockFor(target.Id.Value),actor.Id.Value,item.DisplayName,actor.DisplayName));
     }
 }

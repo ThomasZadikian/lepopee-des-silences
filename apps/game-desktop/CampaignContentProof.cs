@@ -67,5 +67,13 @@ internal static class CampaignContentProof
             CampaignRewards.Temple.Description.Contains("quatre capes")&&CampaignRewards.Relic.Description.Contains("4 %"),
             "Journal et lots divergent.");
         GD.Print("CAMPAIGN_REWARD_CONTRACT_OK");
+        var expectedFormations=new[]{0,0,1,1,2,2,3,3};
+        int[] rolls=[0,39,40,64,65,89,90,99];
+        Check(rolls.Select(v=>CampaignEncounterPopulation.DrawFolie((a,b)=>{Check(a==0&&b==100,"Distribution modifiée.");return v;}))
+            .SequenceEqual(expectedFormations)&&CampaignEncounterPopulation.AnnexCount==3,"Distribution des rencontres modifiée.");
+        foreach(var i in Enumerable.Range(0,CampaignEncounterPopulation.FormationCount))
+            Check(CampaignEncounterPopulation.Folie(i).All(k=>Leds.GameEngine.Domain.Combats.Tactical.CampaignEnemyCatalog.Find(k)!=null),
+                "Formation non résolue.");
+        GD.Print("CAMPAIGN_ENCOUNTER_POPULATION_OK");
     }
 }

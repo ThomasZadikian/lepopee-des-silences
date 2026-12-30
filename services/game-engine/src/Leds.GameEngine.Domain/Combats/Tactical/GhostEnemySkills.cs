@@ -7,10 +7,10 @@ namespace Leds.GameEngine.Domain.Combats.Tactical;
 public static class GhostEnemySkills
 {
     public const string Ghost="intro.fantome-guerres",Soldier="intro.allie-tombe",
-        Curse="curse",Torment="skill.intro.fantome-guerres.tourment",Summon="skill.intro.fantome-guerres.invoquer",
+        Curse=CampaignStatusCatalog.CurseKey,Torment="skill.intro.fantome-guerres.tourment",Summon="skill.intro.fantome-guerres.invoquer",
         TrinketBehavior="emperor-trinket-perce-nuit";
     public static CombatantSkill TormentSkill()=>CombatantSkill.Create(Torment,"Tourment","Debuff","SingleEnemy","Debuff",5,0,0,
-        tags:["visual:magic"],statusEffects:[new(Curse,"Malédiction",StatusEffectKind.DamageOverTime,3,5*CombatTime.TicksPerTurn,CombatTime.TicksPerTurn)],
+        tags:["visual:magic"],statusEffects:[CampaignStatusCatalog.Curse],
         category:"Magic",tacticalRange:99,cooldown:2,emotionalRegister:"Darkness");
     public static CombatantSkill SummonSkill()=>CombatantSkill.Create(Summon,"Allié tombé au combat","Buff","Self","GhostSummon",8,0,0,
         tags:["visual:summon"],category:"Magic",tacticalRange:0,cooldown:3,emotionalRegister:"Darkness");

@@ -25,26 +25,19 @@ internal static class PrologueFollyEncounter
 
     internal static Run Start(string name,DateTimeOffset now,NativePrologueInventory inventory,int formation=0)
     {
-        Combatant[] enemies=formation switch
-        {
-            0=>[PrologueEnemySkills.Watcher(),PrologueEnemySkills.Particle()],
-            1=>[PrologueEnemySkills.Watcher()],
-            2=>[PrologueEnemySkills.Particle(),PrologueEnemySkills.Particle()],
-            3=>[PrologueEnemySkills.Watcher(),PrologueEnemySkills.Particle(),PrologueEnemySkills.Particle()],
-            _=>throw new ArgumentOutOfRangeException(nameof(formation),"Formation de la Folie inconnue.")
-        };
+        Combatant[] enemies=CampaignEncounterPopulation.Folie(formation).Select(key=>CampaignEnemyCatalog.Spawn(key)).ToArray();
         return StartWithEnemies(name,now,inventory,Key,enemies);
     }
 
     internal static Run StartHunter(string name,DateTimeOffset now,NativePrologueInventory inventory)
-        =>StartWithEnemies(name,now,inventory,MarshHunter.Key,[MarshHunter.Create()]);
+        =>StartWithEnemies(name,now,inventory,MarshHunter.Key,[CampaignEnemyCatalog.Spawn(MarshHunter.Key)]);
 
     internal static Run StartSalamander(string name,DateTimeOffset now,NativePrologueInventory inventory)
-        =>StartWithEnemies(name,now,inventory,"intro-salamandre",[PrologueEnemySkills.Salamander()]);
+        =>StartWithEnemies(name,now,inventory,"intro-salamandre",[CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey)]);
 
     internal static Run StartAnnex(string name,DateTimeOffset now,NativePrologueInventory inventory,AnnexEncounterLedger.Room encounter)
         =>StartWithEnemies(name,now,inventory,AnnexEncounterLedger.Receipt(encounter),
-            encounter.Enemies.Select(e=>AnnexEnemySkills.Create(e.Species,e.Branch,e.Rarity)).ToArray());
+            encounter.Enemies.Select(e=>CampaignEnemyCatalog.Spawn(e.Species,e.Branch,e.Rarity)).ToArray());
 
     internal static Run StartWithEnemies(string name,DateTimeOffset now,NativePrologueInventory inventory,string seed,Combatant[] enemies)
     {
