@@ -222,6 +222,24 @@ internal static class ExperienceProof
             QuestRegistry.Prologue("Explorer",practice,"Chambre des Arts").Single(q=>q.Id==NativePrologueInventory.ArtsQuest).State==QuestState.Complete,
             "Ni les caches supplémentaires ni un second soin ne dupliquent la récompense.");
         GD.Print("TEMPLE_ARTS_QUEST_RULES_OK");
+        Check(NativePrologueInventory.IsSite("coffre-lentilles-mana"),"Le coffre de provisions doit avoir une récompense persistante propre.");
+        var chests=new NativePrologueInventory();
+        Check(chests.OpenSupplyChest("lentilles").Length==0,"Pas de coffre ouvert avant le sous-sol.");
+        chests.IntroduceArtsFromStory();
+        foreach(var chest in TempleChestLoot.All)
+        {
+            Check(chest.Rewards.All(r=>chests.Collect(r.Site)==null),"Un objet de coffre n’est pas une collecte libre.");
+            var contents=chests.OpenSupplyChest(chest.Room);
+            Check(contents.Length==chest.Rewards.Length&&chests.LastGains.Count==4&&chests.LastGains.All(g=>g.Amount==10)&&
+                chests.SupplyChestOpened(chest.Room)&&chests.OpenSupplyChest(chest.Room).Length==0,"Un coffre et son XP ne se donnent qu’une fois.");
+            var snap=chests.Export();
+            Check(NativePrologueInventory.Valid(snap)&&NativePrologueInventory.Equivalent(snap,NativePrologueInventory.Restore(snap).Export())&&
+                !NativePrologueInventory.Valid(snap with{Pickups=snap.Pickups.Where(p=>p.Site!=chest.Rewards[0].Site).ToArray()}),"Coffre ouvert persistant.");
+            chests=NativePrologueInventory.Restore(snap);
+        }
+        Check(chests.Count(ClearingEncounter.HerbKey)==3&&chests.Count(ExpeditionFinds.ManaHerbKey)==2&&chests.Count(EngravedStones.BlueKey)==1,
+            "Contenu exact des trois coffres.");
+        GD.Print("TEMPLE_SUPPLY_CHESTS_RULES_OK");
         GD.Print("CAMP_TEMPLE_QUEST_REWARDS_OK");
     }
 

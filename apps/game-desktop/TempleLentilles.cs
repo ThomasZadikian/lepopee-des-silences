@@ -11,6 +11,7 @@ public partial class TempleLentilles : Node2D
     Node2D world=null!;
     TempleAtriumScenery scenery=null!;
     TempleLensLights lights=null!;
+    TempleSupplyChest? supplyChest;
     Sprite2D hero=null!;
     Vector2 extent,viewport,foot,entrance,exit,unblocked,blocked;
     float steps,previewWait=.8f;
@@ -68,6 +69,8 @@ public partial class TempleLentilles : Node2D
             BuildUi();BuildArrival(data.GetProperty("arrival"));BuildStory(data);BuildPuzzle(data.GetProperty("sealedPassage"));
             quickArts=new ExplorationArtPalette(this,world,hud,()=>PuzzleFree,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),lensVeil,SaveLens,()=>{path.Clear();pendingPuzzle=null;},p=>Grid.Can(p),-1997,1,reduced);
             PlaceBlock(NativeProfile.ArtsIntroduced?blockEnd:blockStart);BuildTempleRat();
+            supplyChest=TempleSupplyChest.Mount("lentilles",this,world,hud,scenery,()=>foot,()=>Grid,
+                ()=>PuzzleFree&&!quickArts.BlocksMovement,()=>path.Count==0,Go,()=>{path.Clear();pendingPuzzle=null;},SaveLens);
             quickArts.AllowContextualSoothe=()=>!NativeProfile.Inventory.LensRatHealed;
             folieMarker=new ExplorationPassageMarker(world,"Folie",rockStand,exit,scenery.Grid,reduced);
             folieMarker.Update(0,false);
@@ -191,7 +194,7 @@ public partial class TempleLentilles : Node2D
             return;
         }
         if(notebook.HandleHotkey(e)||notebook.IsOpen)return;
-        if(TryQuickTargetInput(e))return;
+        if(TryQuickTargetInput(e)||supplyChest?.HandleInput(e)==true)return;
         if(e is InputEventKey{Pressed:true,Echo:false} key)
         {
             if(key.IsActionPressed(GameControls.Cancel))OpenMenu();
@@ -247,13 +250,14 @@ public partial class TempleLentilles : Node2D
             var keys=controls?ExplorationMovement.Direction():Vector2.Zero;
             if(keys!=Vector2.Zero)
             {
-                path.Clear();pendingPuzzle=null;foot=ExplorationMovement.Move(foot,keys,Speed*dt,Grid.Can);
+                supplyChest?.Cancel();path.Clear();pendingPuzzle=null;foot=ExplorationMovement.Move(foot,keys,Speed*dt,Grid.Can);
             }
             else
             {
                 foot=ExplorationMovement.Follow(foot,path,Speed*dt,Grid.Can,out _);
             }
         }
+        supplyChest?.Tick(dt);
         if(path.Count==0&&pendingPuzzle is string target&&!PuzzleBusy)
         {pendingPuzzle=null;InteractPuzzle(target);}
         if(PuzzleBusy){Layout(0,0);return;}
@@ -287,7 +291,7 @@ public partial class TempleLentilles : Node2D
         if(lessonHalo!=null)
         {
             folieMarker?.Update(arrivalClock,connected&&CanEnterFolie&&PuzzleFree);
-            LayoutPuzzleHints();LayoutRatHint();RenderLessonEffects();NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
+            LayoutPuzzleHints();LayoutRatHint();supplyChest?.Layout();RenderLessonEffects();NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
             returnBubble.Visible=connected&&!dialog.Visible&&!notebook.IsOpen&&!transitioning&&!PuzzleBusy&&foot.DistanceTo(entrance)<95;
             var p=world.Transform*(entrance-new Vector2(0,110));
             returnBubble.Position=new(Mathf.Clamp(p.X-122,24,viewport.X-269),Mathf.Clamp(p.Y,115,viewport.Y-145));

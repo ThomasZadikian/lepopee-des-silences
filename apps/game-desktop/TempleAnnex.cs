@@ -10,6 +10,7 @@ public partial class TempleAnnex : Node2D
     Node2D world=null!;
     TempleAtriumScenery scenery=null!;
     AnnexArt? dressing;
+    TempleSupplyChest? supplyChest;
     PicturalCharacterLight light=null!;
     TempleFolieLights? darkLights;
     Sprite2D hero=null!;
@@ -75,6 +76,8 @@ public partial class TempleAnnex : Node2D
             if(EncounterEnabled)encounterLevel=AnnexEncounterLedger.PartyLevel(NativeProfile.Inventory);
             veil=new(()=>NativeProfile.ArtsIntroduced);
             BuildUi();
+            supplyChest=TempleSupplyChest.Mount(link.Key,this,world,hud,scenery,()=>foot,()=>Grid,
+                ()=>CanExplore,()=>path.Count==0,Go,path.Clear,Save);
             bool windowed=link.Parent is "temple" or "gallery";
             WorldTimePresentation.Attach(this,world,windowed?WorldTimePresentation.Exposure.Windowed:WorldTimePresentation.Exposure.None,
                 ()=>foot,()=>connected&&CanExplore,Save,
@@ -138,7 +141,7 @@ public partial class TempleAnnex : Node2D
         if(LibraryDialogueOpen){LibraryInput(e);return;}
         if(menu.Visible){if(e is InputEventKey{Pressed:true,Echo:false} k&&k.IsActionPressed(GameControls.Cancel))menu.Hide();return;}
         if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
-        if(RelicInput(e)||LibraryInput(e)||PrayerInput(e))return;
+        if(RelicInput(e)||LibraryInput(e)||PrayerInput(e)||supplyChest?.HandleInput(e)==true)return;
         if(e is InputEventKey{Pressed:true,Echo:false} key)
         {
             if(key.IsActionPressed(GameControls.Cancel))OpenMenu();
@@ -168,9 +171,9 @@ public partial class TempleAnnex : Node2D
             if(EncounterEnabled&&NativeProfile.Inventory.AnnexEncounters.EncounterPending(link.Key)){BeginEncounter();return;}
             if(veil.Active&&veil.Advance(dt))Save();
             var direction=controls?ExplorationMovement.Direction():Vector2.Zero;
-            if(direction!=Vector2.Zero){relicPending=false;libraryPending=0;prayerPending=false;path.Clear();foot=ExplorationMovement.Move(foot,direction,185*dt,Grid.Can);}
+            if(direction!=Vector2.Zero){supplyChest?.Cancel();relicPending=false;libraryPending=0;prayerPending=false;path.Clear();foot=ExplorationMovement.Move(foot,direction,185*dt,Grid.Can);}
             else foot=ExplorationMovement.Follow(foot,path,185*dt,Grid.Can,out _);
-            TickLibrary();TickRelic();TickPrayer();
+            supplyChest?.Tick(dt);TickLibrary();TickRelic();TickPrayer();
             if(encounterOpening)return;
             if(LibraryDialogueOpen||RelicDialogueOpen||PrayerDialogueOpen){Layout(0,dt);return;}
             if(connected&&ExplorationPassageSequence.Reached(previous,foot,link.Exit,Grid,46)){Return();return;}
@@ -219,7 +222,7 @@ public partial class TempleAnnex : Node2D
         arts.Layout(foot,hero,dt,LibraryArtTargets().Concat(PrayerArtTargets()),applyLight:(sprite,at)=>light.Apply(sprite,at/extent,.35f));
         exitMarker?.Update(elapsed,!transitioning);
         notebookButton.Visible=artButton.Visible=menuButton.Visible=!menu.Visible&&!transitioning&&!LibraryDialogueOpen&&!RelicDialogueOpen&&!PrayerDialogueOpen;
-        LayoutLibrary();LayoutRelic();
+        LayoutLibrary();LayoutRelic();supplyChest?.Layout();
         artButton.Disabled=!NativeProfile.ArtsIntroduced||transitioning;hud.QueueRedraw();
     }
     internal Vector2 AnnexBattleFoot=>foot;
@@ -259,6 +262,22 @@ public partial class TempleAnnex : Node2D
             try{for(int i=0;i<5;i++)Tick(.05f,true);}
             finally{Input.ParseInputEvent(new InputEventKey{Keycode=key,PhysicalKeycode=key,Pressed=false});Input.FlushBufferedEvents();}
             if(prior.DistanceTo(foot)<35||!Grid.Can(foot))throw new Exception("Clavier bloqué dans l'annexe : "+link.Id);
+        }
+        if(supplyChest is {} chest)
+        {
+            var original=NativeProfile.Inventory.Export();var originalFoot=foot;
+            var bag=NativePrologueInventory.Restore(original);NativeProfile.Inventory=bag;
+            if(chest.IsOpen||Grid.Path(foot,chest.Stand).Length==0)throw new Exception("Coffre de l’annexe inaccessible.");
+            Go(chest.Stand);for(int i=0;i<1800&&path.Count>0;i++)Tick(.05f,false);
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+            for(int i=0;i<7;i++)Tick(.05f,false);
+            if(!chest.IsOpen||!chest.OpenSprite||!bag.SupplyChestOpened(link.Key))throw new Exception("Ouverture réelle du coffre non validée.");
+            var after=bag.Export();
+            NativeProfile.Inventory=NativePrologueInventory.Restore(after);
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+            if(!NativePrologueInventory.Equivalent(after,NativeProfile.Inventory.Export()))throw new Exception("Coffre dupliqué.");
+            NativeProfile.Inventory=NativePrologueInventory.Restore(original);foot=originalFoot;path.Clear();chest.Tick(5);Layout(0,0);
+            GD.Print("TEMPLE_SUPPLY_CHEST_ANNEX_OK : "+link.Id);
         }
         var save=Checkpoint();
         if(!NativePrologueSave.Valid(save)||!NativePrologueTravel.CanResume(save))throw new Exception("Reprise d'annexe invalide.");

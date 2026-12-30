@@ -109,7 +109,7 @@ internal sealed partial class NativePrologueInventory
         collected[HuskSite].ConsumeOne();
         return true;
     }
-    static int PickupSiteLimit=>6+ArtsQuestRewards.Length+CampTeamRewards.Length+CrystalSites.Length+HerbSites.Length+3+LensHiddenSites.Length+AlexRewardSites.Length+FolieSites.Length+FernSites.Length;
+    static int PickupSiteLimit=>6+TempleChestLoot.SiteCount+ArtsQuestRewards.Length+CampTeamRewards.Length+CrystalSites.Length+HerbSites.Length+3+LensHiddenSites.Length+AlexRewardSites.Length+FolieSites.Length+FernSites.Length;
     internal static readonly string[] CrystalSites=["cristal-tente","cristal-sentier"];
     internal static readonly string[] HerbSites=["herbe-ouest","herbe-sud","herbe-est"];
     internal sealed record PickupRecord(string Site,Guid ItemId,DateTime CreatedAtUtc,bool Consumed=false);
@@ -310,9 +310,9 @@ internal sealed partial class NativePrologueInventory
     internal IEnumerable<RunItem> Items=>collected.Values.Concat(purchasedSupplies).Where(i=>i.Quantity>0);
     internal int Count(string key)=>Items.Where(i=>i.DefinitionKey==key).Sum(i=>i.Quantity);
     internal bool Collected(string site)=>collected.ContainsKey(site);
-    internal static bool IsSite(string? site)=>site is MaintenanceSite or HuskSite or ScoutCache or LamplighterCache or LibraryHemlockSite||ArtsQuestRewards.Contains(site)||CampTeamRewards.Contains(site)||CrystalSites.Contains(site)||HerbSites.Contains(site)||site is PencilSite or BlueSite or LensRedSite||LensHiddenSites.Contains(site)||AlexRewardSites.Contains(site)||FolieSites.Contains(site)||FernSites.Contains(site)||site==HotelAppleSite;
+    internal static bool IsSite(string? site)=>site is MaintenanceSite or HuskSite or ScoutCache or LamplighterCache or LibraryHemlockSite||TempleChestLoot.IsSite(site)||ArtsQuestRewards.Contains(site)||CampTeamRewards.Contains(site)||CrystalSites.Contains(site)||HerbSites.Contains(site)||site is PencilSite or BlueSite or LensRedSite||LensHiddenSites.Contains(site)||AlexRewardSites.Contains(site)||FolieSites.Contains(site)||FernSites.Contains(site)||site==HotelAppleSite;
     static bool IsHerb(string site)=>ArtsQuestRewards.Contains(site)||site is ScoutCache or LamplighterCache||FolieHerbSites.Contains(site)||HerbSites.Contains(site)||site==AlexRewardSites[0]||site==AlexRewardSites[1]||site==CampTeamRewards[0]||site==CampTeamRewards[1];
-    static bool CanConsume(string site)=>CampTeamRewards.Contains(site)||site==LibraryHemlockSite||site==HuskSite||IsHerb(site)||site is PencilSite or BlueSite or LensRedSite||LensHiddenSites.Contains(site)||site==AlexRewardSites[2]||site==FolieFragmentSite||site==FolieKeySite||FernRedSites.Contains(site)||site==HotelAppleSite;
+    static bool CanConsume(string site)=>TempleChestLoot.IsSite(site)||CampTeamRewards.Contains(site)||site==LibraryHemlockSite||site==HuskSite||IsHerb(site)||site is PencilSite or BlueSite or LensRedSite||LensHiddenSites.Contains(site)||site==AlexRewardSites[2]||site==FolieFragmentSite||site==FolieKeySite||FernRedSites.Contains(site)||site==HotelAppleSite;
 
     internal NativePrologueInventory(int? vitality=null,int? mana=null)
     {
@@ -324,7 +324,7 @@ internal sealed partial class NativePrologueInventory
             companions[key]=PlayerRuntimeState.Create(limits.Vitality,[],mana:limits.Mana,maxMana:limits.Mana);
     }
 
-    static RunItem Definition(string site)=>site==MaintenanceSite?
+    static RunItem Definition(string site)=>TempleChestLoot.IsSite(site)?TempleChestLoot.Create(site):site==MaintenanceSite?
         RunItem.Create(PinKey,"Goupille de treuil","Dans la trousse des Pilotis, cette cheville d’arrêt était enveloppée dans le dessin de la plateforme.",
             RunItemType.Passive,RunItemRarity.Rare,1,RunItemEffectType.None,0,isUsableInCombat:false,isUsableOutsideCombat:false):
         site==HuskSite?
@@ -344,7 +344,7 @@ internal sealed partial class NativePrologueInventory
         var item=RunItem.Rehydrate(new(record.ItemId),definition.DefinitionKey,definition.DisplayName,
             definition.Description,definition.Type,definition.Rarity,1,definition.EffectType,definition.EffectAmount,
             record.CreatedAtUtc,category:definition.Category,usageMode:definition.UsageMode,lifecycle:definition.Lifecycle,maxStack:definition.MaxStack,isUsableInCombat:definition.IsUsableInCombat,isUsableOutsideCombat:definition.IsUsableOutsideCombat,
-            tacticalRange:definition.TacticalRange,tacticalAreaShape:definition.TacticalAreaShape,requiresLineOfSight:definition.RequiresLineOfSight,origin:ArtsQuestRewards.Contains(record.Site)?new RunItemOrigin(RunItemOriginKind.Gift,"Chambre des lentilles","Découvrir les Arts"):AlexRewardSites.Contains(record.Site)||CampTeamRewards.Contains(record.Site)
+            tacticalRange:definition.TacticalRange,tacticalAreaShape:definition.TacticalAreaShape,requiresLineOfSight:definition.RequiresLineOfSight,origin:TempleChestLoot.ForSite(record.Site) is {} chest?new RunItemOrigin(RunItemOriginKind.Exploration,chest.Place):ArtsQuestRewards.Contains(record.Site)?new RunItemOrigin(RunItemOriginKind.Gift,"Chambre des lentilles","Découvrir les Arts"):AlexRewardSites.Contains(record.Site)||CampTeamRewards.Contains(record.Site)
                 ?new RunItemOrigin(RunItemOriginKind.Gift,"Camp des fouilles","Maître d’œuvre Basile")
                 :new RunItemOrigin(RunItemOriginKind.Exploration,record.Site==MaintenanceSite?"Les Pilotis":record.Site==HuskSite?"Clairière écarlate":record.Site==LamplighterCache?"Les Lanternes":record.Site==ScoutCache?"Le Premier toit":record.Site==LibraryHemlockSite?"Bibliothèque du temple":record.Site==HotelAppleSite?"Hôtel de No’Ooluth":FernSites.Contains(record.Site)?"Faille des fougères":FolieSites.Contains(record.Site)?"Chambre de la Folie":record.Site==LensRedSite||LensHiddenSites.Contains(record.Site)?"Chambre des lentilles":record.Site is PencilSite or BlueSite?"Vestibule du temple":"Camp des fouilles"));
         if(record.Consumed)item.ConsumeOne();
@@ -354,7 +354,7 @@ internal sealed partial class NativePrologueInventory
     internal RunItem? Collect(string site,IEnumerable<string>? present=null)
     {
         if(site is ScoutCache or HuskSite or MaintenanceSite or LamplighterCache&&!ExplorerEquipmentIntroduced)return null;
-        if(!IsSite(site)||ArtsQuestRewards.Contains(site)||CampTeamRewards.Contains(site)||site==LibraryHemlockSite||site==FernChestSite||FernRedSites.Contains(site)&&!FernIntroComplete||AlexRewardSites.Contains(site)||Collected(site)||(LensHiddenSites.Contains(site)||FolieSites.Contains(site))&&!ArtsIntroduced)return null;
+        if(!IsSite(site)||TempleChestLoot.IsSite(site)||ArtsQuestRewards.Contains(site)||CampTeamRewards.Contains(site)||site==LibraryHemlockSite||site==FernChestSite||FernRedSites.Contains(site)&&!FernIntroComplete||AlexRewardSites.Contains(site)||Collected(site)||(LensHiddenSites.Contains(site)||FolieSites.Contains(site))&&!ArtsIntroduced)return null;
         var item=CreatePickup(new PickupRecord(site,Guid.NewGuid(),DateTime.UtcNow));
         collected.Add(site,item);
         if(site is PencilSite or BlueSite||LensHiddenSites.Contains(site)||FernRedSites.Contains(site)||
@@ -404,7 +404,7 @@ internal sealed partial class NativePrologueInventory
     {
         if(snapshot is null)return true; // legacy save
         if(!snapshot.ArtsIntroduced&&(snapshot.Experience?.Receipts??[]).Contains("find/"+SilentPrayerId,StringComparer.Ordinal))return false;
-        if(!ValidArtsQuest(snapshot)||!ValidExpeditionRewards(snapshot)||!ValidLibraryProgress(snapshot)||!ValidRelicProgress(snapshot)||!ValidTempleExploration(snapshot)||!QuestTracking.Valid(snapshot.Quests)||!JourneyExperience.Valid(snapshot.Experience)||snapshot.PalaceShards<0||snapshot.HotelCrystalCollected&&!snapshot.ArtsIntroduced||!ValidForestGear(snapshot)||!ValidMerchantSupplies(snapshot)||!ValidResourceCaps(snapshot))return false;
+        if(!ValidSupplyChests(snapshot)||!ValidArtsQuest(snapshot)||!ValidExpeditionRewards(snapshot)||!ValidLibraryProgress(snapshot)||!ValidRelicProgress(snapshot)||!ValidTempleExploration(snapshot)||!QuestTracking.Valid(snapshot.Quests)||!JourneyExperience.Valid(snapshot.Experience)||snapshot.PalaceShards<0||snapshot.HotelCrystalCollected&&!snapshot.ArtsIntroduced||!ValidForestGear(snapshot)||!ValidMerchantSupplies(snapshot)||!ValidResourceCaps(snapshot))return false;
         var stats=Stats;
         var conversations=snapshot.CompanionConversations??[];
         var resources=snapshot.Companions;

@@ -190,7 +190,7 @@ public partial class TempleLentilles
     IEnumerable<Vector2> VisibleLensFinds()=>hiddenStones.Where(FindVisible).Select(f=>world.GetGlobalTransformWithCanvas()*f.Foot/viewport);
     void HidePuzzleHints()
     {
-        noteBubble?.Hide();rockBubble?.Hide();ratBubble?.Hide();
+        noteBubble?.Hide();rockBubble?.Hide();ratBubble?.Hide();supplyChest?.Hide();
         foreach(var f in hiddenStones){f.Bubble.Hide();f.Sprite.Hide();}
     }
     void LayoutPuzzleHints()
@@ -592,6 +592,18 @@ public partial class TempleLentilles
             Require(ran,"Le rat guéri se déplace réellement dans la salle.");
             Require(NativePrologueInventory.Equivalent(practice.Export(),NativePrologueInventory.Restore(practice.Export()).Export()),"État guéri sauvegardé.");
             GD.Print("TEMPLE_ARTS_QUEST_NATIVE_OK");
+            var chest=supplyChest??throw new InvalidOperationException("Coffre des lentilles absent.");
+            Require(!chest.IsOpen&&Grid.Path(foot,chest.Stand).Length>0,"Coffre fermé et accessible.");
+            var chestHit=world.GetGlobalTransformWithCanvas()*chest.Foot;
+            _UnhandledInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=chestHit});
+            for(int i=0;i<1800&&path.Count>0;i++)Tick(.05f,false);
+            for(int i=0;i<7;i++)Tick(.05f,false);
+            Require(chest.IsOpen&&chest.OpenSprite&&practice.Count(ClearingEncounter.HerbKey)==3&&practice.Count(ExpeditionFinds.ManaHerbKey)==1,
+                "Clic, approche, ouverture et butin.");
+            var withChest=practice.Export();
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+            Require(NativePrologueInventory.Equivalent(withChest,practice.Export()),"Un coffre ouvert reste vide.");
+            GD.Print("TEMPLE_SUPPLY_CHEST_LENTILLES_OK");
             GD.Print("EXPLORATION_QUICK_ARTS_OK : R, flèches et Entrée, cibles à portée, halo, compagnon, clic, annulation et soin.");
             GD.Print("LENTILLES_PUZZLE_OK : trois caches uniques, soin groupe 15 PV, parchemin, Érudition et Télékinésie 10 PM, passage physique, relire et reprise, migration.");
         }
