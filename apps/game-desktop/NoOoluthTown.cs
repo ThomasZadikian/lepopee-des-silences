@@ -28,9 +28,8 @@ public partial class NoOoluth
     TownActor? townPending,townSpeaker;
     NoOoluthCityGates.Gate? townGuardLatch;
     NativeConversationOverlay? townDialog;
-    Line[] townLines=[];
-    string[] townPages=[];
-    int townLine,townPage;
+    readonly DialogueCursor<Line> townSpeech=new(l=>NativeProfile.Dialogue(l.Text),NativeUi.Paginate);
+    Line[] townLines=>townSpeech.Lines;
     bool TownTalking=>townDialog?.Visible==true;
     bool TownActive=>NativeProfile.NoOoluth.MinaDreamWakeFinished&&!CityActive&&!HotelActive&&!LabActive&&!WakeActive&&!DreamActive&&regionId=="city";
     const float TownReach=94;
@@ -39,7 +38,7 @@ public partial class NoOoluth
         StopTownExchange(0);CloseTownShop();
         foreach(var a in townActors){a.Sprite.GetParent()?.RemoveChild(a.Sprite);a.Sprite.QueueFree();}
         foreach(var a in townCast){a.Sprite.GetParent()?.RemoveChild(a.Sprite);a.Sprite.QueueFree();}
-        townActors.Clear();townCast.Clear();townPending=null;townSpeaker=null;townGuardLatch=null;townDialog?.Hide();
+        townActors.Clear();townCast.Clear();townPending=null;townSpeaker=null;townGuardLatch=null;townSpeech.Clear();townDialog?.Hide();
         terrain.CityResidentFootprints=[];
     }
     Vector2 TownStand(NoOoluthTownConversations.Citizen spec,NoOoluthCityGates.Gate? gate)
@@ -154,7 +153,7 @@ public partial class NoOoluth
         StopTownExchange();
         if(Foot.DistanceTo(target.Pose.Foot)<TownReach&&Height==NoOoluthTerrain.Ground){StartTownTalk(target);return true;}
         var anchor=target.Pose.Foot;
-        var candidates=Enumerable.Range(0,24).Select(i=>anchor+Vector2.Right.Rotated(i*Mathf.Tau/24)*72).Where(p=>terrain.Can(p)).OrderBy(p=>Foot.DistanceSquaredTo(p));
+        var candidates=InteractionApproach.NearestRing(anchor,72,24,Foot,p=>terrain.Can(p));
         foreach(var candidate in candidates)if(Go(candidate)){townPending=target;return true;}
         return true;
     }
@@ -179,7 +178,7 @@ public partial class NoOoluth
         if(!TownActive||TownTalking)return;
         StopTownExchange();
         StopMovement();townPending=null;arts.CancelContext();if(veil.Active)veil.Toggle();
-        townSpeaker=actor;townLine=townPage=0;
+        townSpeaker=actor;
         if(actor.Spec.NotesPatrol){actor.Moving=false;actor.NoteRemaining=actor.NoteElapsed=0;actor.Wait=Math.Max(actor.Wait,1.2f);}
         var guarded=terrain.CityExitGuardsEnabled&&actor.Gate!=null;
         if(!guarded&&SeasonGuidanceUnlocked&&actor.Spec.Key=="arthur"&&inventory.HasHusk)
@@ -188,7 +187,7 @@ public partial class NoOoluth
             OfferHusk();return;
         }
         if(guarded)townGuardLatch=actor.Gate;
-        townLines=guarded?NoOoluthTownConversations.Guard(actor.Spec,actor.Gate!):actor.Spec.Lines;
+        if(!townSpeech.Start(guarded?NoOoluthTownConversations.Guard(actor.Spec,actor.Gate!):actor.Spec.Lines)){townSpeaker=null;return;}
         if(townDialog==null)
         {
             townDialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(townDialog);
@@ -207,25 +206,22 @@ public partial class NoOoluth
             var sprite=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath(key)),Region=new(0,0,128,128)}};ExplorationCharsets.Configure(sprite);scenery.AddActor(sprite);
             townCast.Add((sprite,new(candidate.Value,NoOoluthTerrain.Ground)));
         }
-        PresentTownLine();townDialog.Show();RenderTownActors(0);hud.QueueRedraw();
-    }
-    void PresentTownLine()
-    {
-        townPages=NativeUi.Paginate(NativeProfile.Dialogue(townLines[townLine].Text)).ToArray();townPage=0;PresentTownPage();
+        PresentTownPage();townDialog.Show();RenderTownActors(0);hud.QueueRedraw();
     }
     void PresentTownPage()
     {
-        var local=townSpeaker!.Spec;var line=townLines[townLine];
+        var local=townSpeaker!.Spec;var line=townSpeech.Current;
         string name=line.Who==Speaker.Resident?local.Name:NoOoluthHotelConversations.Name(0,line.Who);
         var key=NoOoluthHotelConversations.Portrait(line.Who);
         var portrait=key!=null?GD.Load<Texture2D>($"res://assets/{key}-neutral.webp"):NoOoluthResidentArt.Portrait(local.Key);
-        townDialog!.Present(name,townPages[townPage],"E / Entrée · Continuer",portrait,false);
+        townDialog!.Present(name,townSpeech.Page,"E / Entrée · Continuer",portrait,false);
     }
     void AdvanceTownTalk()
     {
         if(!TownTalking)return;
-        if(++townPage<townPages.Length){PresentTownPage();return;}
-        if(++townLine<townLines.Length){PresentTownLine();return;}
+        var move=townSpeech.Advance();
+        if(move is DialogueCursor<Line>.Move.Page or DialogueCursor<Line>.Move.Line){PresentTownPage();return;}
+        if(move!=DialogueCursor<Line>.Move.Completed)return;
         townDialog!.Hide();
         foreach(var a in townCast){a.Sprite.GetParent()?.RemoveChild(a.Sprite);a.Sprite.QueueFree();}townCast.Clear();
         if(townSpeaker?.Spec.Key is {} key)
@@ -234,7 +230,7 @@ public partial class NoOoluth
             if(note!=null)inventory.RecordCompanionConversation(note);
         }
         var shop=NoOoluthTownShops.For(townSpeaker?.Spec.Key);
-        townSpeaker=null;townLines=[];townPages=[];Checkpoint();hud.QueueRedraw();
+        townSpeaker=null;townSpeech.Clear();Checkpoint();hud.QueueRedraw();
         if(shop!=null)OpenTownShop(shop);
     }
     void TownInput(InputEvent e)

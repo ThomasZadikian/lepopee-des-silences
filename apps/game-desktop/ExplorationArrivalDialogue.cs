@@ -18,15 +18,13 @@ internal sealed class ExplorationArrivalDialogue
     readonly bool reduced;
     readonly Func<Vector2,bool> canStand;
     float elapsed,letterTime,minaStride;
-    Line[] lines=[];
-    string[] pages=[];
-    int line,page;
+    readonly DialogueCursor<Line> speech=new(l=>l.Text,NativeUi.Paginate);
     bool ending;
     Action? complete;
     internal bool Active {get;private set;}
     internal bool Reading=>Active&&overlay.Visible&&!ending;
-    internal string Speaker=>Reading?lines[line].Speaker:"";
-    internal string Page=>Reading?pages[page]:"";
+    internal string Speaker=>Reading?speech.Current.Speaker:"";
+    internal string Page=>Reading?speech.Page:"";
     internal bool FullyWritten=>Reading&&NativeUi.VisibleCharacters(Page,letterTime,NativeUi.CinematicCharacterRate)==Page.Length;
     internal IReadOnlyList<(Vector2 Foot,float Scale)> VisibleCompanions=>actors.Select((a,i)=>(a,i)).Where(x=>x.a.Visible)
         .Select(x=>(feet[x.i],size/ExplorationCharsets.Cell)).ToArray();
@@ -74,16 +72,16 @@ internal sealed class ExplorationArrivalDialogue
             var target=Find(at,feet[2],new[]{hero,feet[0],feet[1]});
             foreach(var p in grid.Path(feet[2],target))minaRoute.Enqueue(p);
         }
-        lines=script;complete=onComplete;line=page=0;elapsed=letterTime=0;
+        speech.Start(script);complete=onComplete;elapsed=letterTime=0;
         ending=false;Active=true;overlay.Hide();fade.Modulate=new Color(1,1,1,0);fade.Show();
     }
     void ShowLine()
     {
-        pages=NativeUi.Paginate(lines[line].Text).ToArray();page=0;letterTime=0;overlay.Show();Refresh();
+        letterTime=0;overlay.Show();Refresh();
     }
     void Refresh()
     {
-        var current=lines[line];var text=pages[page];
+        var current=speech.Current;var text=speech.Page;
         int n=NativeUi.VisibleCharacters(text,letterTime,NativeUi.CinematicCharacterRate);
         Texture2D? portrait=null;
         if(current.Portrait is {} id)
@@ -96,8 +94,10 @@ internal sealed class ExplorationArrivalDialogue
     {
         if(!Reading)return;
         if(!FullyWritten){letterTime=999;Refresh();return;}
-        if(page+1<pages.Length){page++;letterTime=0;Refresh();return;}
-        if(++line<lines.Length){ShowLine();return;}
+        var move=speech.Advance();
+        if(move==DialogueCursor<Line>.Move.Page){letterTime=0;Refresh();return;}
+        if(move==DialogueCursor<Line>.Move.Line){ShowLine();return;}
+        if(move!=DialogueCursor<Line>.Move.Completed)return;
         ending=true;elapsed=0;overlay.Hide();fade.Show();
     }
     internal bool HandleInput(InputEvent e)
@@ -117,7 +117,7 @@ internal sealed class ExplorationArrivalDialogue
             if(elapsed>=half)foreach(var a in actors)a.Hide();
             if(elapsed>=2*half)
             {
-                fade.Hide();Active=false;var done=complete;complete=null;done?.Invoke();
+                fade.Hide();Active=false;speech.Clear();var done=complete;complete=null;done?.Invoke();
             }
             return;
         }

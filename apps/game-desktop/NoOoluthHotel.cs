@@ -251,7 +251,7 @@ internal sealed partial class NoOoluthHotel : Node2D
     {
         foreach(var n in Residents.Where(n=>n.Floor==Floor))
         {
-            var candidates=Enumerable.Range(0,32).Select(i=>n.Foot+Vector2.Right.Rotated(i*Mathf.Tau/32)*(Reach(n)-12)).Where(grid.Can);
+            var candidates=InteractionApproach.Ring(n.Foot,Reach(n)-12,32).Where(grid.Can);
             if(!candidates.Any(p=>grid.Path(Foot,p).Length>0))throw new InvalidOperationException("PNJ hôtel inaccessible : "+n.Name);
         }
         if(residents.Count!=Residents.Count(n=>n.Floor==Floor))throw new InvalidOperationException("PNJ hôtel absent.");
@@ -271,7 +271,7 @@ internal sealed partial class NoOoluthHotel : Node2D
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse){var at=GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;if(Floor==1&&new Rect2(1358,145,174,199).HasPoint(at))at=NoOoluthHotelLayout.UpperStairs;
             if(LootClick(at))return true;pendingLoot=null;var target=Residents.Where(n=>n.Floor==Floor&&new Rect2(VisualFoot(n)-new Vector2(36,80),new(72,83)).HasPoint(at)).OrderBy(n=>at.DistanceSquaredTo(n.Foot)).FirstOrDefault();
-            if(target!=null){if(Foot.DistanceTo(target.Foot)<Reach(target)){path.Clear();pendingResident=null;dialogue(target.Id);return true;}foreach(var cand in Enumerable.Range(0,16).Select(i=>target.Foot+Vector2.Right.Rotated(i*Mathf.Tau/16)*(Reach(target)-12)).Where(grid.Can).OrderBy(p=>Foot.DistanceSquaredTo(p))){var steps=grid.Path(Foot,cand);if(steps.Length==0)continue;path.Clear();foreach(var step in steps)path.Enqueue(step);pendingResident=target;break;}return true;}
+            if(target!=null){if(Foot.DistanceTo(target.Foot)<Reach(target)){path.Clear();pendingResident=null;dialogue(target.Id);return true;}foreach(var cand in InteractionApproach.NearestRing(target.Foot,Reach(target)-12,16,Foot,grid.Can)){var steps=grid.Path(Foot,cand);if(steps.Length==0)continue;path.Clear();foreach(var step in steps)path.Enqueue(step);pendingResident=target;break;}return true;}
             pendingResident=null;var route=grid.Path(Foot,at);if(route.Length>0){path.Clear();foreach(var p in route)path.Enqueue(p);}return true;}return false;
     }
 }

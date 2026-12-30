@@ -10,8 +10,8 @@ public partial class TempleAnnex
     Label? libraryMarker;
     TempleAtriumScenery.Piece[] libraryBooks=[];
     Vector2[] libraryStands=[];
-    string[] libraryPages=[];
-    int libraryPage,libraryBook,libraryPending;
+    readonly DialogueCursor<string> librarySpeech=new(t=>t,t=>[t]);
+    int libraryBook,libraryPending;
     bool libraryFresh;
     NativePrologueInventory LibraryBag=>NativeProfile.Inventory;
     int NextLibraryBook=>Math.Max(1,LibraryBag.LibraryBooksRead+1);
@@ -19,7 +19,7 @@ public partial class TempleAnnex
     void BuildLibraryUi()
     {
         if(!IsLibrary)return;
-        libraryBooks=Enumerable.Range(1,3).Select(i=>scenery.Pieces.Single(p=>p.Id=="livre-ancien-"+i)).ToArray();
+        libraryBooks=Enumerable.Range(1,CampaignQuestGoals.Library.Target).Select(i=>scenery.Pieces.Single(p=>p.Id=="livre-ancien-"+i)).ToArray();
         libraryStands=libraryBooks.Select(p=>Grid.Recover(p.Foot+new Vector2(0,24),link.Entry)).ToArray();
         if(libraryStands.Any(p=>Grid.Path(link.Entry,p).Length==0))throw new InvalidDataException("Livre inaccessible.");
         libraryMarker=new Label{Name="LibraryQuestMarker",Text="! 1",Size=new(62,34),MouseFilter=Control.MouseFilterEnum.Ignore,
@@ -35,14 +35,14 @@ public partial class TempleAnnex
             {AdvanceLibrary();libraryDialog.AcceptEvent();}
         };
     }
-    bool AvailableLibraryBook(int number)=>IsLibrary&&number>=1&&number<=3&&(number<=LibraryBag.LibraryBooksRead||number==NextLibraryBook);
+    bool AvailableLibraryBook(int number)=>IsLibrary&&number>=1&&number<=CampaignQuestGoals.Library.Target&&(number<=LibraryBag.LibraryBooksRead||number==NextLibraryBook);
     bool LibraryArtReady(int number)=>AvailableLibraryBook(number)&&arts.ContextOwner=="thomas"&&arts.Contains(foot,libraryBooks[number-1].Foot);
-    IEnumerable<Vector2> LibraryArtTargets()=>IsLibrary&&NextLibraryBook<=3&&arts.ContextOwner=="thomas"?[libraryBooks[NextLibraryBook-1].Foot]:[];
+    IEnumerable<Vector2> LibraryArtTargets()=>IsLibrary&&NextLibraryBook<=CampaignQuestGoals.Library.Target&&arts.ContextOwner=="thomas"?[libraryBooks[NextLibraryBook-1].Foot]:[];
     void LayoutLibrary()
     {
         if(libraryMarker==null)return;
         var next=NextLibraryBook;
-        libraryMarker.Visible=next<=3&&CanExplore&&!arts.IsOpen;
+        libraryMarker.Visible=next<=CampaignQuestGoals.Library.Target&&CanExplore&&!arts.IsOpen;
         if(!libraryMarker.Visible)return;
         libraryMarker.Text=(LibraryBag.LibraryBooksRead<0?"! ":"")+next;
         var point=world.Transform*libraryBooks[next-1].Foot;
@@ -63,7 +63,7 @@ public partial class TempleAnnex
         if(!CanExplore)return false;
         if(e is InputEventKey{Pressed:true,Echo:false} key&&GameControls.Interact(key))
         {
-            int target=Enumerable.Range(1,3).Where(AvailableLibraryBook)
+            int target=Enumerable.Range(1,CampaignQuestGoals.Library.Target).Where(AvailableLibraryBook)
                 .Where(n=>foot.DistanceTo(libraryStands[n-1])<72||LibraryArtReady(n))
                 .OrderBy(n=>n==NextLibraryBook?0:1).ThenBy(n=>foot.DistanceTo(libraryStands[n-1])).FirstOrDefault();
             if(target>0){OpenLibraryBook(target);return true;}
@@ -71,7 +71,7 @@ public partial class TempleAnnex
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
         {
             var at=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;
-            int target=Enumerable.Range(1,3).Where(AvailableLibraryBook)
+            int target=Enumerable.Range(1,CampaignQuestGoals.Library.Target).Where(AvailableLibraryBook)
                 .FirstOrDefault(n=>new Rect2(libraryBooks[n-1].Sprite.Position,libraryBooks[n-1].Size).Grow(28).HasPoint(at));
             if(target>0)
             {
@@ -119,27 +119,30 @@ public partial class TempleAnnex
     }
     void ReadLibraryPages()
     {
-        libraryMode=LibraryMode.Reading;libraryPage=0;
-        libraryPages=NativeUi.Paginate(TempleLibraryTexts.Books[libraryBook-1]).ToArray();
-        if(libraryBook==2)libraryPages=[..libraryPages,TempleLibraryTexts.Sketch];
+        libraryMode=LibraryMode.Reading;
+        var pages=NativeUi.Paginate(TempleLibraryTexts.Books[libraryBook-1]).ToArray();
+        if(libraryBook==2)pages=[..pages,TempleLibraryTexts.Sketch];
+        librarySpeech.Start(pages);
         libraryDialog!.Show();RefreshLibraryPage();
     }
     void RefreshLibraryPage()
     {
-        ClearLibraryChoices();libraryDialog!.AddChoice(libraryPage==libraryPages.Length-1?
-            libraryBook==2?"Examiner l’esquisse":libraryBook==3&&libraryFresh?"Continuer":"Fermer":"Continuer",AdvanceLibrary);
-        libraryDialog.Present("Livre "+libraryBook,libraryPages[libraryPage],"",null,true);
+        ClearLibraryChoices();libraryDialog!.AddChoice(librarySpeech.IsLastPage?
+            libraryBook==2?"Examiner l’esquisse":libraryBook==CampaignQuestGoals.Library.Target&&libraryFresh?"Continuer":"Fermer":"Continuer",AdvanceLibrary);
+        libraryDialog.Present("Livre "+libraryBook,librarySpeech.Page,"",null,true);
     }
     void AdvanceLibrary()
     {
         if(libraryMode!=LibraryMode.Reading)return;
-        if(++libraryPage<libraryPages.Length){RefreshLibraryPage();return;}
+        var move=librarySpeech.Advance();
+        if(move is DialogueCursor<string>.Move.Page or DialogueCursor<string>.Move.Line){RefreshLibraryPage();return;}
+        if(move!=DialogueCursor<string>.Move.Completed)return;
         if(libraryBook==2)
         {
             libraryMode=LibraryMode.Sketch;libraryDialog!.Hide();
             EstrimViewer.Open(this,CloseLibraryDialogue);return;
         }
-        if(libraryBook==3&&libraryFresh)
+        if(libraryBook==CampaignQuestGoals.Library.Target&&libraryFresh)
         {
             libraryMode=LibraryMode.Find;ClearLibraryChoices();
             libraryDialog!.AddChoice("Fermer",CloseLibraryDialogue);
@@ -156,7 +159,7 @@ public partial class TempleAnnex
     }
     void CloseLibraryDialogue()
     {
-        libraryMode=LibraryMode.None;libraryPending=0;ClearLibraryChoices();libraryDialog?.Hide();
+        libraryMode=LibraryMode.None;librarySpeech.Clear();libraryPending=0;ClearLibraryChoices();libraryDialog?.Hide();
         GetViewport().GuiGetFocusOwner()?.ReleaseFocus();Layout(0,0);
     }
     // Native proof: exercise the same interaction, mana debit, confirmation,

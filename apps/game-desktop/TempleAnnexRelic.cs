@@ -3,8 +3,9 @@ using Godot;
 public partial class TempleAnnex
 {
     bool IsRelicRoom=>RoomId=="chambre-cachee";
-    bool RelicDialogueOpen=>relicLine>=0;
-    int relicLine=-1;
+    bool RelicDialogueOpen=>relicSpeech.Lines.Length>0;
+    readonly DialogueCursor<(string Key,string Name,string Text)> relicSpeech=new(l=>l.Text,t=>[t]);
+    bool relicClaimNotice;
     bool relicPending;
     Vector2 relicFoot;
     Sprite2D? relicSprite;
@@ -81,7 +82,7 @@ public partial class TempleAnnex
     void StartRelicDialogue()
     {
         if(!NativeProfile.Inventory.RelicAvailable||!NativeProfile.Inventory.RelicDefeated||RelicDialogueOpen)return;
-        path.Clear();arts.CancelContext();relicLine=0;
+        path.Clear();arts.CancelContext();relicClaimNotice=false;relicSpeech.Start(RelicLines);
         var offsets=new[]{new Vector2(-85,-18),new Vector2(72,-30),new Vector2(5,-90)};
         var keys=new[]{"mane","mina","thomas"};
         for(int i=0;i<keys.Length;i++)
@@ -96,20 +97,23 @@ public partial class TempleAnnex
     }
     void ShowRelicLine()
     {
-        var line=RelicLines[relicLine];
-        relicDialog!.Present(line.Name,line.Text,"Entrée / clic : continuer",GD.Load<Texture2D>($"res://assets/{line.Key}-neutral.webp"),false);
+        var line=relicSpeech.Current;
+        relicDialog!.Present(line.Name,relicSpeech.Page,"Entrée / clic : continuer",GD.Load<Texture2D>($"res://assets/{line.Key}-neutral.webp"),false);
     }
     void AdvanceRelic()
     {
         if(!RelicDialogueOpen)return;
-        if(relicLine<RelicLines.Length-1){relicLine++;ShowRelicLine();return;}
-        if(relicLine==RelicLines.Length-1)
+        if(!relicClaimNotice)
         {
+            var move=relicSpeech.Advance();
+            if(move is DialogueCursor<(string,string,string)>.Move.Page or DialogueCursor<(string,string,string)>.Move.Line){ShowRelicLine();return;}
+            if(move!=DialogueCursor<(string,string,string)>.Move.Completed)return;
             if(!NativeProfile.Inventory.ClaimRelic())throw new InvalidOperationException("Breloque non récupérable.");
             NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.LibraryRelicQuest,relicFoot);
-            Save();relicLine++;relicDialog!.Present("Découverte","Breloque de l’empereur obtenue.","Entrée / clic : continuer",null,false);return;
+            Save();relicClaimNotice=true;relicDialog!.Present("Découverte","Breloque de l’empereur obtenue.","Entrée / clic : continuer",null,false);return;
         }
-        relicDialog!.Hide();relicLine=-1;foreach(var sprite in relicCompanions)sprite.QueueFree();relicCompanions.Clear();Save();
+        relicDialog!.Hide();relicSpeech.Clear();relicClaimNotice=false;
+        foreach(var sprite in relicCompanions)sprite.QueueFree();relicCompanions.Clear();Save();
     }
     internal void VerifyRelicWalk()
     {

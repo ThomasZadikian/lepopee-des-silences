@@ -9,8 +9,7 @@ public partial class TempleAnnex
     NativeConversationOverlay? prayerDialog;
     Vector2 prayerFoot,prayerStand;
     bool prayerPending,prayerDirect;
-    (string Key,string Name,string Text)[] prayerPages=[];
-    int prayerPage;
+    readonly DialogueCursor<(string Key,string Name,string Text)> prayerSpeech=new(l=>l.Text,NativeUi.Paginate);
     readonly List<Sprite2D> prayerCompanions=[];
 
     void BuildPrayerUi()
@@ -78,8 +77,8 @@ public partial class TempleAnnex
         if(NativeProfile.Inventory.SilentPrayerRead){ReadPrayer(false);return;}
         StagePrayerCompanions();
         prayerMode=PrayerMode.Observation;
-        prayerPages=Pages([("mane","Hizumi",SilentPrayerTexts.Observe)]);
-        prayerPage=0;ShowPrayerPage();
+        prayerSpeech.Start([("mane","Hizumi",SilentPrayerTexts.Observe)]);
+        ShowPrayerPage();
     }
 
     void StagePrayerCompanions()
@@ -103,9 +102,6 @@ public partial class TempleAnnex
         }
     }
 
-    static (string Key,string Name,string Text)[] Pages(IEnumerable<(string Key,string Name,string Text)> lines)=>
-        lines.SelectMany(line=>NativeUi.Paginate(line.Text).Select(text=>(line.Key,line.Name,text))).ToArray();
-
     void ClearPrayerChoices()
     {
         foreach(var c in prayerDialog!.Choices.GetChildren()){prayerDialog.Choices.RemoveChild(c);c.QueueFree();}
@@ -115,8 +111,8 @@ public partial class TempleAnnex
     void ShowPrayerPage()
     {
         ClearPrayerChoices();
-        var line=prayerPages[prayerPage];
-        prayerDialog!.Present(line.Name,line.Text,"Entrée / clic : continuer",
+        var line=prayerSpeech.Current;
+        prayerDialog!.Present(line.Name,prayerSpeech.Page,"Entrée / clic : continuer",
             line.Key==""?null:GD.Load<Texture2D>($"res://assets/{line.Key}-neutral.webp"),false);
         prayerDialog.Show();
     }
@@ -124,7 +120,9 @@ public partial class TempleAnnex
     void AdvancePrayer()
     {
         if(prayerMode is not (PrayerMode.Observation or PrayerMode.Reading))return;
-        if(++prayerPage<prayerPages.Length){ShowPrayerPage();return;}
+        var move=prayerSpeech.Advance();
+        if(move is DialogueCursor<(string,string,string)>.Move.Page or DialogueCursor<(string,string,string)>.Move.Line){ShowPrayerPage();return;}
+        if(move!=DialogueCursor<(string,string,string)>.Move.Completed)return;
         if(prayerMode==PrayerMode.Reading){ClosePrayer();return;}
         if(prayerDirect&&TryTranslatePrayer())return;
         ShowPrayerPrompt();
@@ -158,12 +156,12 @@ public partial class TempleAnnex
     {
         var lines=new List<(string Key,string Name,string Text)>{("",SilentPrayerTexts.Title,SilentPrayerTexts.Inscription)};
         if(reactions)lines.AddRange(SilentPrayerTexts.Reactions);
-        prayerMode=PrayerMode.Reading;prayerPages=Pages(lines);prayerPage=0;ShowPrayerPage();
+        prayerMode=PrayerMode.Reading;prayerSpeech.Start(lines.ToArray());ShowPrayerPage();
     }
 
     void ClosePrayer()
     {
-        prayerMode=PrayerMode.None;prayerPending=false;prayerDirect=false;
+        prayerMode=PrayerMode.None;prayerSpeech.Clear();prayerPending=false;prayerDirect=false;
         foreach(var sprite in prayerCompanions){sprite.Hide();sprite.QueueFree();}
         prayerCompanions.Clear();
         if(prayerDialog!=null){ClearPrayerChoices();prayerDialog.Hide();}

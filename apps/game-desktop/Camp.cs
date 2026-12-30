@@ -748,7 +748,7 @@ public partial class Camp : Node2D
             var foot=InteractionFoot(a);
             var toward=(pos-foot).Normalized();
             if(toward==Vector2.Zero)toward=Vector2.Down;
-            return new[]{40f,56f}.SelectMany(radius=>Enumerable.Range(0,16).Select(i=>foot+toward.Rotated(i*Mathf.Tau/16)*radius));
+            return new[]{40f,56f}.SelectMany(radius=>InteractionApproach.Ring(foot,radius,16,toward));
         }).Where(p=>CanWalkAmongPeople(pos,p)).Where(p=>InteractionDistance(site,p)<NpcInteractionRadius)
             .OrderBy(p=>p.DistanceSquaredTo(pos)).ToArray();
         route.Clear();pending=null;

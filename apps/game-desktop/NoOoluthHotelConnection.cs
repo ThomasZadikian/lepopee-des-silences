@@ -29,9 +29,12 @@ public partial class NoOoluth
         hotel!.FinishRepeatSleep();Checkpoint();
         GD.Print("NOOOLUTH_HOTEL_SEASON_REST_OK : saison suivante, PV/PM restaurés, rêve non rejoué.");
     }
-    int hotelResident=-1,hotelLine,hotelPage;bool hotelCurrencyLine;
-    NoOoluthHotelConversations.Line[] hotelLines=[];
-    string[] hotelPages=[];
+    int hotelResident=-1;bool hotelCurrencyLine;
+    readonly DialogueCursor<NoOoluthHotelConversations.Line> hotelSpeech=new(l=>NativeProfile.Dialogue(l.Text),NativeUi.Paginate);
+    NoOoluthHotelConversations.Line[] hotelLines=>hotelSpeech.Lines;
+    string[] hotelPages=>hotelSpeech.Pages;
+    int hotelLine=>hotelSpeech.LineIndex;
+    int hotelPage=>hotelSpeech.PageIndex;
     readonly Dictionary<string,Texture2D> hotelPortraits=[];
     void HotelSpeak(int id)=>BeginHotelSpeech(id,false);
     void HotelCurrencySpeech(int id){if(veil.Active)veil.Toggle();hotel?.SetVeil(false);BeginHotelSpeech(id,true);}
@@ -41,18 +44,18 @@ public partial class NoOoluth
         hotelDialog??=new NativeConversationOverlay(GetViewportRect().Size);
         if(hotelDialog.GetParent()==null){hud.AddChild(hotelDialog);hotelDialog.GuiInput+=e=>{if(!hotelSleepChoice&&e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left})AdvanceHotelSpeech();};hotelDialog.AddChoice("Dormir",AcceptHotelSleep);hotelDialog.AddChoice("Pas maintenant",DeclineHotelSleep);}
         hotelResident=id;hotelCurrencyLine=currency;
-        hotelLines=currency?[new(NoOoluthHotelConversations.Speaker.Resident,"Oh, vous avez trouvé des éclats du Palais ? Chanceux. C’est la monnaie de notre ville. Avec ça, vous pourrez commercer avec les habitants et acheter des objets. Profitez, et ne le dites pas trop fort, les propriétaires pourraient encore être ici.")]:NativeProfile.NoOoluth.MinaDreamWakeFinished&&id is 0 or 6?NoOoluthTownConversations.HotelMorning(id):NoOoluthHotelConversations.Start(id,NativeProfile.NoOoluth.HotelDialogueSeen(id)&&!(id==7&&NativeProfile.NoOoluth.CityArrivalStep==1));hotelLine=0;
-        if(hotelLines.Length==0)return;
+        NoOoluthHotelConversations.Line[] lines=currency?[new(NoOoluthHotelConversations.Speaker.Resident,"Oh, vous avez trouvé des éclats du Palais ? Chanceux. C’est la monnaie de notre ville. Avec ça, vous pourrez commercer avec les habitants et acheter des objets. Profitez, et ne le dites pas trop fort, les propriétaires pourraient encore être ici.")]:NativeProfile.NoOoluth.MinaDreamWakeFinished&&id is 0 or 6?NoOoluthTownConversations.HotelMorning(id):NoOoluthHotelConversations.Start(id,NativeProfile.NoOoluth.HotelDialogueSeen(id)&&!(id==7&&NativeProfile.NoOoluth.CityArrivalStep==1));
+        if(!hotelSpeech.Start(lines)){CloseHotelSpeech();return;}
         hotel.StageConversation(id,hotelLines);BeginHotelLine();hotelDialog.Show();
     }
     void BeginHotelLine()
     {
-        var line=hotelLines[hotelLine];hotelPages=NativeUi.Paginate(NativeProfile.Dialogue(line.Text)).ToArray();hotelPage=0;
+        var line=hotelSpeech.Current;
         hotel?.SetGesture(line.Motion);PresentHotelPage();
     }
     void PresentHotelPage()
     {
-        var line=hotelLines[hotelLine];Texture2D? portrait=null;
+        var line=hotelSpeech.Current;Texture2D? portrait=null;
         if(NoOoluthHotelConversations.Portrait(line.Who) is {} key)
         {
             if(!hotelPortraits.TryGetValue(key,out portrait)){portrait=GD.Load<Texture2D>($"res://assets/{key}-neutral.webp");hotelPortraits[key]=portrait;}
@@ -63,11 +66,13 @@ public partial class NoOoluth
     void AdvanceHotelSpeech()
     {
         if(!HotelTalking||hotelSleepChoice)return;
-        if(++hotelPage<hotelPages.Length){PresentHotelPage();return;}
-        if(++hotelLine<hotelLines.Length){BeginHotelLine();return;}
+        var move=hotelSpeech.Advance();
+        if(move==DialogueCursor<NoOoluthHotelConversations.Line>.Move.Page){PresentHotelPage();return;}
+        if(move==DialogueCursor<NoOoluthHotelConversations.Line>.Move.Line){BeginHotelLine();return;}
+        if(move!=DialogueCursor<NoOoluthHotelConversations.Line>.Move.Completed)return;
         if(hotelCurrencyLine){NativeProfile.NoOoluth.RememberHotelCurrencyLesson();hotel!.ReturnCurrencyResident();}else {NativeProfile.NoOoluth.RememberHotelDialogue(hotelResident);if(hotelResident==7&&NativeProfile.NoOoluth.CityArrivalStep==1)NativeProfile.NoOoluth.RememberCityArrival(2);if(hotelResident==0&&(!NativeProfile.NoOoluth.HotelNightAccepted||NativeProfile.NoOoluth.MinaDreamWakeFinished)){OfferHotelSleep();return;}}CloseHotelSpeech();Checkpoint();
     }
-    void CloseHotelSpeech(){hotelSleepChoice=false;hotelDialog?.Hide();hotel?.EndConversation();hotelResident=-1;hotelCurrencyLine=false;hotelLines=[];hotelPages=[];}
+    void CloseHotelSpeech(){hotelSleepChoice=false;hotelDialog?.Hide();hotel?.EndConversation();hotelResident=-1;hotelCurrencyLine=false;hotelSpeech.Clear();}
     bool hotelApproach;
     bool HotelActive=>hotel!=null;
     bool HotelDoorNear=>!HotelActive&&regionId=="city"&&Height==NoOoluthTerrain.Ground&&Foot.DistanceTo(NoOoluthHotelLayout.CityDoor)<85;

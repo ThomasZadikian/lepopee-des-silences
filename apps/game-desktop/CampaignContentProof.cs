@@ -96,5 +96,16 @@ internal static class CampaignContentProof
             journal.All(q=>q.Id!=NativePrologueInventory.ArtsQuest)&&journal.Count(q=>q.Id==QuestTracking.Main)==1,
             "Préconditions ou chapitre principal incorrects.");
         GD.Print("CAMPAIGN_QUEST_DEFINITIONS_OK");
+        var cursor=new DialogueCursor<string>(line=>line,line=>line.Split('|'));
+        Check(cursor.Start(["un|deux","trois"])&&cursor.Page=="un"&&!cursor.IsLastPage&&
+            cursor.Advance()==DialogueCursor<string>.Move.Page&&cursor.Page=="deux"&&
+            cursor.Advance()==DialogueCursor<string>.Move.Line&&cursor.Page=="trois"&&cursor.IsLastPage&&
+            cursor.Advance()==DialogueCursor<string>.Move.Completed&&cursor.Advance()==DialogueCursor<string>.Move.Inactive,
+            "Une séquence doit respecter chaque page puis terminer une seule fois.");
+        cursor.Clear();Check(cursor.Lines.Length==0&&!cursor.Start([]),"Séquence vide ou reprise incorrecte.");
+        var ring=InteractionApproach.NearestRing(Vector2.Zero,50,16,new(100,0),v=>v.X>1).ToArray();
+        Check(ring.Length>0&&ring.All(v=>Math.Abs(v.Length()-50)<.001f&&v.X>1)&&ring[0].DistanceTo(new(50,0))<.001f,
+            "Approche radiale ou ordre de proximité incorrect.");
+        GD.Print("CAMPAIGN_INTERACTION_FLOW_OK");
     }
 }
