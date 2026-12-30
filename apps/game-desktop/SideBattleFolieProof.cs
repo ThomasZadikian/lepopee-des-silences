@@ -53,7 +53,8 @@ public partial class SideBattle
                     {
                         // Like the real confirmation panel, explicitly accept the
                         // previewed vitality cost only for emergency healing.
-                        bool confirm=healer.TargetPreviews?.FirstOrDefault(p=>p.TargetId==urgent.Combatant.Id)?.VitalitySacrifice is >0;
+                        var preview=healer.TargetPreviews?.FirstOrDefault(p=>p.TargetId==urgent.Combatant.Id);
+                        bool confirm=preview?.VitalitySacrifice is >0||(preview?.EffectiveManaCost??healer.EffectiveManaCost??healer.ManaCost)>actor.Combatant.Mana;
                         order=new(healer.Key,id,urgent.Combatant.Id,Confirm:confirm);
                     }
                     else if(view.UsableBattleItems.FirstOrDefault(item=>item.EffectType=="Heal"&&item.UnavailableReason==null&&
@@ -78,7 +79,7 @@ public partial class SideBattle
                             s.LegalTargetIds?.Contains(target)==true&&s.RegisterChoices is not {Count:>0}))
                         {
                             var preview=skill.TargetPreviews?.FirstOrDefault(p=>p.TargetId==target);
-                            if(preview?.VitalitySacrifice is >0)continue;
+                            if(preview?.VitalitySacrifice is >0||(preview?.EffectiveManaCost??skill.EffectiveManaCost??skill.ManaCost)>actor.Combatant.Mana)continue;
                             actions.Add((new(skill.Key,id,target),preview?.Amount??skill.BasePower,enemy.Combatant.CurrentVitality,particle));
                         }
                     }

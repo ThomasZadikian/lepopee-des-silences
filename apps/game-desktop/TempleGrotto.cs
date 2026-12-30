@@ -70,6 +70,8 @@ public partial class TempleGrotto : Node2D
             if(connected)
             {
                 NativePrologueTravel.Arrive(this,"grotte",!inventory.Grotto.Presented||inventory.Grotto.Pending||inventory.Grotto.AftermathPending,GrottoLeg(foot.DistanceTo(scenery.DoorApproach)<160?scenery.DoorApproach:scenery.Entrance,foot));
+                if(inventory.Grotto.Presented&&inventory.CompleteTempleExpedition())
+                {inventory.AnchorDiscovery(NativePrologueInventory.ExpeditionStoryQuest,scenery.Entrance);SaveGrotto();}
                 if(inventory.Grotto.Pending){CallDeferred(nameof(OpenSalamanderBattle));return;}
                 if(inventory.Grotto.AftermathPending)StartAftermath();
                 else if(!inventory.Grotto.Presented)StartArrival();
@@ -184,7 +186,11 @@ public partial class TempleGrotto : Node2D
     {
         arriving=false;path.Clear();foot=scenery.Arrival;
         arrivalDialogue.Begin(foot,[foot+new Vector2(-60,-31),foot+new Vector2(59,-46),foot+new Vector2(96,0)],
-            WelcomeLines(),()=>{inventory.Grotto.Present();SaveGrotto();Layout(0,0);},new Vector2(310,480));
+            WelcomeLines(),()=>{
+                inventory.Grotto.Present();
+                if(connected&&inventory.CompleteTempleExpedition())inventory.AnchorDiscovery(NativePrologueInventory.ExpeditionStoryQuest,foot);
+                SaveGrotto();Layout(0,0);
+            },new Vector2(310,480));
         Layout(0,0);
     }
     bool TryCheckpoint()

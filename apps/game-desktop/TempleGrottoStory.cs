@@ -534,6 +534,10 @@ public partial class TempleGrotto
                 });
                 GD.Print("GROTTO_ARRIVAL_DIALOGUE_OK : cinq répliques, Mina au bord de l’eau, exploration rendue ensuite.");
                 if(arriving||!inventory.Grotto.Presented)throw new Exception("Présentation initiale inachevée.");
+                if(!inventory.ExpeditionStoryRewarded||inventory.LatestDiscovery is not {Percent:6,Gains.Count:4}||
+                    inventory.CompleteTempleExpedition()||QuestRegistry.Prologue("Ouvrir",inventory,"Grotte de la Salamandre").Single(q=>q.Id==QuestTracking.Main).Title!=QuestRegistry.DepthsTitle)
+                    throw new Exception("Récompense principale d’entrée dans la grotte manquante ou répétée.");
+                GD.Print("TEMPLE_EXPEDITION_MAIN_NATIVE_OK");
                 // The plant intentionally comes first: no Art or rune required.
                 Approach("plant");for(int i=0;i<2400&&!StoryBusy;i++)Tick(.05f,false);
                 if(!PlantStage||inventory.Grotto.RunesAnalyzed)throw new Exception("La plante doit déclencher l’événement avant les runes.");

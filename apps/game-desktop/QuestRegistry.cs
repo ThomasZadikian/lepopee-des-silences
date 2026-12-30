@@ -77,20 +77,35 @@ internal static class QuestRegistry
     static readonly string[] TeamObjectives=["Retrouvez Basile au camp des fouilles.","Faites connaissance avec Hizumi.","Retrouvez Mina et Satyr.","Retournez voir Basile avec votre équipe."];
     const string TeamContext="Basile m’attend au camp des fouilles. Il a réuni une équipe d’experts pour explorer un temple particulièrement ancien. Avant de nous aventurer dans les ruines, je dois retrouver mes compagnons et prendre connaissance de ses consignes.";
     const string TeamReward="2 % de la barre d’XP de chaque allié, deux herbes médicinales et deux herbes de mana.";
+    internal const string ExpeditionTitle="L’expédition du temple",DepthsTitle="Les profondeurs du temple";
+    internal const string ExpeditionContext="Basile a confié à notre groupe l’exploration d’un temple dont les premières fouilles ont laissé de nombreuses questions.";
+    internal const string DepthsContext="Les souterrains recèlent des vestiges et des phénomènes que personne ne sait expliquer. Nous devons poursuivre notre exploration.";
+    internal const string MainChapterReward="6 % de la barre d’XP de chaque allié.";
     const string SecretsContext="Deux des compagnons de Basile ont perdu la raison en explorant les profondeurs du temple. Nous devons poursuivre leur expédition et découvrir ce qui s’y est produit.";
+    internal static string[] DepthsSteps(NativePrologueInventory bag)
+    {
+        List<string> steps=[];
+        if(bag.Grotto.Presented)steps.Add("Atteindre la grotte");
+        if(bag.Grotto.Resolved)steps.Add("Vaincre la salamandre géante");
+        if(bag.Grotto.AftermathComplete)steps.Add("Ouvrir la porte");
+        if(bag.FernIntroComplete)steps.Add("Découvrir la Faille des fougères");
+        return steps.ToArray();
+    }
     static bool TeamBriefed(NativePrologueInventory bag,int? phase=null)=>bag.CampTeamCompleted||bag.TemplePresented||bag.TempleRoomsVisited>0||bag.ArtsIntroduced||phase>=4;
     internal static List<QuestEntry> Prologue(string main,NativePrologueInventory bag,string location,int? campPhase=null)
     {
         bool briefed=TeamBriefed(bag,campPhase);
         List<QuestEntry> result=briefed||location!="Camp des fouilles"
-            ?[new(QuestTracking.Main,"L’expédition du temple",QuestKind.Main,QuestState.InProgress,
-                "Basile a confié à notre groupe l’exploration d’un temple dont les premières fouilles ont laissé de nombreuses questions.",main,[],Place:location)]
+            ?[new(QuestTracking.Main,bag.ExpeditionStoryReached?DepthsTitle:ExpeditionTitle,QuestKind.Main,QuestState.InProgress,
+                bag.ExpeditionStoryReached?DepthsContext:ExpeditionContext,main,
+                bag.ExpeditionStoryReached?DepthsSteps(bag):[],
+                Reward:MainChapterReward,Place:location)]
             :[new(QuestTracking.Main,"L’équipe d’expédition",QuestKind.Main,QuestState.InProgress,TeamContext,
                 TeamObjectives[Math.Clamp(campPhase??0,0,3)],TeamObjectives.Take(Math.Clamp(campPhase??0,0,3)).ToArray(),Reward:TeamReward,Place:location)];
         AppendPrologueHistory(result,bag,location,briefed);
         return result;
     }
-    internal static void AppendPrologueHistory(List<QuestEntry> list,NativePrologueInventory bag,string location,bool teamBriefed=false)
+    internal static void AppendPrologueHistory(List<QuestEntry> list,NativePrologueInventory bag,string location,bool teamBriefed=false,bool depthsComplete=false)
     {
         bool irreversible=bag.FernIntroComplete||location=="No’Ooluth";
         if(teamBriefed||TeamBriefed(bag))
@@ -105,10 +120,15 @@ internal static class QuestRegistry
                 bag.ArtsIntroduced?["Pénétrer dans le temple","Trouver le passage vers les souterrains","Découvrir les Arts"]:gallery?["Pénétrer dans le temple","Trouver le passage vers les souterrains"]:entered?["Pénétrer dans le temple"]:[],
                 Reward:"3 % de la barre d’XP de chaque allié."));
         }
-        if(location=="No’Ooluth")
-            list.Add(new("prologue-history","L’expédition du temple",QuestKind.Main,QuestState.Complete,
-                "Au-delà du vieux temple, une forêt impossible s’étend sous trois soleils.","Le passage vers No’Ooluth a été découvert.",
-                ["Explorer le temple","Traverser la Faille des fougères","Rejoindre No’Ooluth"]));
+        if(bag.ExpeditionStoryReached||location=="No’Ooluth")
+            list.Add(new("prologue-history",ExpeditionTitle,QuestKind.Main,QuestState.Complete,ExpeditionContext,
+                "La grotte des canaux a été atteinte.",["Rejoindre le temple","Explorer ses premières salles","Traverser les galeries obscures"],
+                Reward:bag.ExpeditionStoryRewarded?MainChapterReward:null));
+        if(depthsComplete)
+            list.Add(new("temple-depths-history",DepthsTitle,QuestKind.Main,QuestState.Complete,DepthsContext,
+                "La forêt de No’Ooluth a été découverte et l’œil a enlevé Hizumi.",
+                ["Explorer la grotte","Vaincre la salamandre géante","Traverser la Faille des fougères et le corridor","Découvrir No’Ooluth","Assister à l’enlèvement d’Hizumi"],
+                Reward:bag.DepthsStoryRewarded?MainChapterReward:null));
         if(bag.TempleRoomsVisited>0)
             list.Add(new(NativePrologueInventory.TempleExplorationQuest,"Explorer le temple",QuestKind.Secondary,
                 bag.TempleExplorationComplete?QuestState.Complete:irreversible?QuestState.Missed:QuestState.InProgress,

@@ -329,6 +329,8 @@ public partial class NoOoluth
     void FinishOpening()
     {
         if(!eyeAbducted||!NativeProfile.NoOoluth.FinishOpening())throw new InvalidOperationException("L’enlèvement doit se produire une seule fois.");
+        if(connected&&inventory.CompleteTempleDepths(NativeProfile.NoOoluth))
+            inventory.AnchorDiscovery(NativePrologueInventory.DepthsStoryQuest,openingFeet[0].Foot);
         pose=openingFeet[0];stride=openingStride[0];row=openingRows[0];flip=openingFlip[0];
         openingDialog.Hide();openingBlack.Hide();openingVista.Hide();openingVista.QueueFree();
         foreach(var actor in openingActors.Skip(1))actor.QueueFree();
@@ -452,6 +454,8 @@ public partial class NoOoluth
         bool sawVeil=false,sawVista=false,sawEye=false,sawBarrier=false,sawTutor=false,sawStop=false;
         Vector2? first=null,last=null;
         var initial=inventory.Export();int ticks=0;
+        if(ReadQuests().Single(q=>q.Id==QuestTracking.Main).Title!=QuestRegistry.DepthsTitle)
+            throw new InvalidOperationException("Le chapitre des profondeurs doit rester actif avant l’enlèvement.");
         while(OpeningActive&&ticks++<15000)
         {
             if(opening==OpeningPhase.VeilPushAgain)sawVeil=true;
@@ -476,10 +480,20 @@ public partial class NoOoluth
             (reduced?first!=last:last.Value.X-first.Value.X<90))
             throw new InvalidOperationException("Projection du colosse pendant l’arrivée.");
         GD.Print($"NOOOLUTH_HORIZON_OK envergure projetée {NoOoluthHorizon.Span:F1} px, dérive {last.Value.X-first.Value.X:F1} px.");
+        var expected=NativePrologueInventory.Restore(initial);
+        if(connected)
+        {
+            expected.CompleteTempleDepths(NativeProfile.NoOoluth);
+            if(!inventory.DepthsStoryRewarded||!expected.DepthsStoryRewarded||inventory.CompleteTempleDepths(NativeProfile.NoOoluth)||
+                ReadQuests().Single(q=>q.Id==QuestTracking.Main).Title!="Chercher Hizumi"||
+                !ReadQuests().Any(q=>q.Title==QuestRegistry.DepthsTitle&&q.State==QuestState.Complete))
+                throw new InvalidOperationException("Le chapitre des profondeurs doit verser 6 % une seule fois et clôturer la quête.");
+            GD.Print("TEMPLE_DEPTHS_MAIN_NATIVE_OK");
+        }
         if(OpeningActive||!sawVeil||!sawVista||!sawEye||!sawBarrier||!sawStop||!sawTutor||!CanExplore||
             !NativeProfile.NoOoluth.OpeningComplete||!NativeProfile.NoOoluth.HizumiMissing||Party().Length!=3||Party().Any(p=>p.Key=="mane")||
             cartography.EventAccess("story-hizumi-missing")!=NoOoluthCartography.Access.Open||
-            arts.SelectOwner("mane")||!NativePrologueInventory.Equivalent(initial,inventory.Export())||!terrain.Can(Foot,Height))
+            arts.SelectOwner("mane")||!NativePrologueInventory.Equivalent(expected.Export(),inventory.Export())||!terrain.Can(Foot,Height))
             throw new InvalidOperationException("Ouverture incomplète, perte de ressources ou équipe non cohérente.");
         cartography.OpenMap();if(!cartography.IsOpen)throw new InvalidOperationException("Carte indisponible après tutoriel.");
         cartography.CloseMap();

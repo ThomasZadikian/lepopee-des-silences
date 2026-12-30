@@ -240,6 +240,36 @@ internal static class ExperienceProof
         Check(chests.Count(ClearingEncounter.HerbKey)==3&&chests.Count(ExpeditionFinds.ManaHerbKey)==2&&chests.Count(EngravedStones.BlueKey)==1,
             "Contenu exact des trois coffres.");
         GD.Print("TEMPLE_SUPPLY_CHESTS_RULES_OK");
+        var story=new NativePrologueInventory();
+        story.IntroduceArtsFromStory();story.ObserveLensRock();story.MoveLensRock();story.VisitTempleRoom("grotte");
+        var stage=QuestRegistry.Prologue("Ouvrir la porte.",story,"Grotte de la Salamandre");
+        Check(stage.Single(q=>q.Id==QuestTracking.Main).Title=="Les profondeurs du temple"&&stage.Any(q=>q.Title=="L’expédition du temple"&&q.State==QuestState.Complete),
+            "La vraie arrivée dans la grotte doit clôturer le premier chapitre et commencer le second.");
+        Check(!story.CompleteTempleExpedition(),"La conversation d’arrivée n’est pas encore validée.");
+        // Distinct thresholds: each hero receives 6 % of their own cost,
+        // not 60 fixed XP once their progression has advanced.
+        story.Experience.Discover("story-test-level",DiscoveryKind.Quest,["mina"],1000);
+        story.Grotto.Present();
+        Check(story.CompleteTempleExpedition()&&story.LastGains.Count==4&&story.LastGains.Single(g=>g.Owner=="character.mina").Amount==120&&
+            story.LastGains.Where(g=>g.Owner!="character.mina").All(g=>g.Amount==60)&&!story.CompleteTempleExpedition(),"Premier chapitre : 6 % individuels, une fois.");
+        var noooluth=new NoOoluthProgress();
+        Check(!story.CompleteTempleDepths(noooluth),"Pas de récompense avant l’enlèvement.");
+        Check(noooluth.FinishOpening()&&story.CompleteTempleDepths(noooluth)&&story.LastGains.Count==4&&
+            story.LastGains.Single(g=>g.Owner=="character.mane").Amount==60&&!story.CompleteTempleDepths(noooluth),"Second chapitre : 6 %, Hizumi comprise.");
+        var storySave=story.Export();
+        story=NativePrologueInventory.Restore(storySave);
+        Check(NativePrologueInventory.Equivalent(storySave,story.Export())&&!story.CompleteTempleExpedition()&&!story.CompleteTempleDepths(noooluth),
+            "Les récompenses principales ne se rejouent pas après reprise.");
+        var history=new List<QuestEntry>();
+        QuestRegistry.AppendPrologueHistory(history,story,"No’Ooluth",depthsComplete:true);
+        Check(history.Count(q=>q.Kind==QuestKind.Main&&q.State==QuestState.Complete&&q.Reward==QuestRegistry.MainChapterReward)==2,
+            "Deux chapitres terminés dans le journal.");
+        // Une quête terminée libère le suivi, une autre toujours ouverte n’est pas retirée.
+        var follow=new NativePrologueInventory();follow.VisitTempleRoom("temple");
+        follow.Quests.FollowCounter(NativePrologueInventory.TempleSecretsQuest);follow.CompleteLensLesson();
+        Check(follow.Quests.IsFollowed(NativePrologueInventory.TempleExplorationQuest)&&follow.Quests.IsFollowed(NativePrologueInventory.ArtsQuest)&&
+            !follow.Quests.IsFollowed(NativePrologueInventory.TempleSecretsQuest),"Le nouveau suivi reprend la place libérée.");
+        GD.Print("TEMPLE_MAIN_CHAPTERS_RULES_OK");
         GD.Print("CAMP_TEMPLE_QUEST_REWARDS_OK");
     }
 

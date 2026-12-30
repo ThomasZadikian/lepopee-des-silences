@@ -263,7 +263,7 @@ internal sealed partial class NativePrologueInventory
     // generated each time the scene is revisited.
     internal RunItem? CompleteLensLesson()
     {
-        var gift=Collect(LensRedSite);IntroduceArtsFromStory();if(CompleteTempleSecrets())Quests.FollowCounter(ArtsQuest);return gift;
+        var gift=Collect(LensRedSite);IntroduceArtsFromStory();if(CompleteTempleSecrets()){Quests.Unfollow(TempleSecretsQuest);Quests.FollowCounter(ArtsQuest);}return gift;
     }
 
     readonly HashSet<string> companionConversations=new(StringComparer.Ordinal);

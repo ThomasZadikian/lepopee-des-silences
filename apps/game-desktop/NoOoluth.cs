@@ -817,7 +817,7 @@ public partial class NoOoluth : Node2D
             NativePrologueTravel.VerifyBag(GetTree());
             if(!terrain.PlayableSectors.Single(s=>s.Id=="marsh-2").Plate.Contains("noooluth-regional"))
                 throw new InvalidOperationException("Ancienne forêt chargée dans la campagne.");
-            VerifyOpening();
+            VerifyOpening();NativePrologueTravel.UpdateProofBag(GetTree());
             TestWalk(terrain.Arrival);
             var position=Foot;var before=NativeProfile.NoOoluth.Export();
             CheckClimate(ApplyClimate(NoOoluthWeather.Climate.Frost),"Le climat de campagne doit changer sur un appui sûr.");
