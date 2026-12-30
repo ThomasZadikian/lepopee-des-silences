@@ -55,7 +55,7 @@ internal sealed partial class ExplorerNotebook
         var gains=observed.Gains;
         var award=gains.FirstOrDefault(g=>g.Owner==pointOwner);
         var target=gains.Count==1?"":"Groupe   ";
-        var value=observed.Percent is int percent?$"+{percent} %":$"+{gains[0].Amount} XP";
+        var value=observed.Percent is decimal percent?$"+{ObservationMarker.FormatPercent(percent)} %":$"+{gains[0].Amount} XP";
         Veilles.ArchivePanel(c,new(0,0,562,award==null?65:108),new Color("100c20ee"),new Color("eabf71b0"));
         ExperienceInk.Star(c,new(29,32),9,Gold);
         void DrawText(string text,Font font,int x,int y,int width,int size,Color color,bool right=false)
@@ -99,7 +99,7 @@ internal sealed partial class ExplorerNotebook
         c.DrawRect(new Rect2(bar,new Vector2(width,8)),new Color(.14f,.10f,.13f,.96f));
         c.DrawRect(new Rect2(bar,new Vector2(width*Mathf.Clamp(fill,0,1),8)),new Color("eabf77"));
         c.DrawLine(bar,bar+new Vector2(width,0),new Color(Gold,.8f),1,true);
-        var value=observed.Percent is int percent?$"+{percent} % XP":$"+{gain.Amount} XP";
+        var value=observed.Percent is decimal percent?$"+{ObservationMarker.FormatPercent(percent)} % XP":$"+{gain.Amount} XP";
         if(observed.Gains.Count>1)value+=" · Groupe";
         c.DrawString(ThemeDB.FallbackFont,bar+new Vector2(0,-7),value,HorizontalAlignment.Center,width,15,Light);
         if(!reduced)

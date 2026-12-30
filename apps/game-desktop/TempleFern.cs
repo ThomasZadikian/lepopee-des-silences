@@ -74,6 +74,7 @@ public partial class TempleFern : Node2D
             hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);hero.Modulate=new(.76f,.83f,.91f);world.AddChild(hero);
             BuildUi();BuildFernStory();BuildFernFinds();
+            TempleAnnexLinks.Mount(world,"faille",scenery.Grid,foot,reduced);
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
                 ()=>connected&&CanExplore&&!arts.BlocksMovement,Save,live:connected);
             Layout(0,0);
@@ -84,7 +85,7 @@ public partial class TempleFern : Node2D
                 inventory.CompleteFernIntro();Layout(0,0);
                 ExplorationMapAudit.Start(this,world,scenery.Grid,scenery.Extent,scenery.Arrival,"faille",scenery.Exit,scenery.ReturnStand,new(520,424),new(1200,480),new(1472,704));return;
             }
-            if(connected)NativePrologueTravel.Arrive(this,"faille",!inventory.FernIntroComplete,FernLeg(foot.DistanceTo(scenery.Exit)<160?scenery.Exit:scenery.Entrance,foot));
+            if(connected)NativePrologueTravel.Arrive(this,"faille",!inventory.FernIntroComplete,FernLeg(TempleAnnexLinks.ArrivalDoor("faille",foot,foot.DistanceTo(scenery.Exit)<160?scenery.Exit:scenery.Entrance),foot));
             if(connected&&!inventory.FernIntroComplete)StartFernStory();
             if(args.Contains("--faille-flow-smoke")&&connected){CallDeferred(nameof(VerifyFlow));return;}
             if(args.Any(a=>a is "--faille-story-preview" or "--faille-story-film" or "--faille-story-smoke"))
@@ -166,6 +167,17 @@ public partial class TempleFern : Node2D
     }
     void PassToGrotto()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("grotte",NativePrologueTravel.GrottoFernReturn,4,campArrival),FernLeg(foot,scenery.Entrance));
     bool CorridorAvailable=>connected&&inventory.FernIntroComplete&&CanExplore&&!arts.BlocksMovement;
+    void EnterFernAnnex(TempleAnnexLinks.Link link)
+    {
+        if(!CorridorAvailable||link.Parent!="faille")return;
+        transitioning=true;StopFernMovement();arts.CancelContext();if(veil.Active)veil.Toggle();
+        CallDeferred(nameof(PassToFernAnnex),link.Key);
+    }
+    void PassToFernAnnex(string key)
+    {
+        var link=TempleAnnexLinks.Find(key)!;
+        NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination(key,link.Entry,4,campArrival),FernLeg(foot,link.Threshold));
+    }
     void EnterCorridor()
     {
         if(!CorridorAvailable||!ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))return;
@@ -189,6 +201,7 @@ public partial class TempleFern : Node2D
             if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
             if(GameControls.Interact(k)&&FindNear() is { } find){ApproachFind(find);return;}
             if(GameControls.Interact(k)&&NearbyObservation() is { } observation){GoObservation(observation);return;}
+            if(GameControls.Interact(k)&&CorridorAvailable&&TempleAnnexLinks.Near("faille",foot,scenery.Grid) is {} annex){Go(annex.Threshold);return;}
             if(GameControls.Interact(k)&&CorridorAvailable&&foot.DistanceTo(scenery.Exit)<68){if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))EnterCorridor();else Go(scenery.Exit);return;}
             if(GameControls.Interact(k)&&!scenery.EntranceBlocked&&foot.DistanceTo(scenery.Entrance)<68){if(ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))ReturnToGrotto();else Go(scenery.Entrance);return;}
         }
@@ -200,6 +213,7 @@ public partial class TempleFern : Node2D
             if(inventory.FernIntroComplete)
                 for(int i=0;i<ObservationSpots.Length;i++)
                     if(ObservationSpots[i].Surface.HasPoint(at)){GoObservation((FernObservation)i);return;}
+            if(CorridorAvailable&&TempleAnnexLinks.At("faille",at) is {} annex){Go(annex.Threshold);return;}
             if(new Rect2(1450,130,131,180).HasPoint(at))at=scenery.Exit;
             Go(at);
         }
@@ -241,6 +255,7 @@ public partial class TempleFern : Node2D
             pendingObservation=null;
             if(foot.DistanceTo(ObservationSpots[(int)arrived].Stand)<18)OpenObservation(arrived);
         }
+        if(CorridorAvailable&&TempleAnnexLinks.Reached("faille",previous,foot,scenery.Grid) is {} annex){EnterFernAnnex(annex);return;}
         if(CorridorAvailable&&ExplorationPassageSequence.Reached(previous,foot,scenery.Exit,scenery.Grid)){EnterCorridor();return;}
         if(connected&&CanExplore&&ExplorationPassageSequence.Reached(previous,foot,scenery.Entrance,scenery.Grid)){ReturnToGrotto();return;}
         if(connected&&CanExplore&&motion.Length()>0){distanceSinceSave+=motion.Length();if(distanceSinceSave>130)Save();}
@@ -459,7 +474,7 @@ public partial class TempleFern : Node2D
     void BuildObservationUi()
     {
         observationBubbles=ObservationSpots.Select((spot,i)=>
-            NativeUi.ExplorationButton(spot.Caption,new Rect2(Vector2.Zero,new Vector2(260,42)),()=>GoObservation((FernObservation)i),17)).ToArray();
+            ObservationMarker.Create(spot.Caption,()=>GoObservation((FernObservation)i))).ToArray();
         foreach(var bubble in observationBubbles){bubble.Hide();hud.AddChild(bubble);}
         observationDialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(observationDialog);observationDialog.Hide();
         observationDialog.GuiInput+=e=>
@@ -483,6 +498,7 @@ public partial class TempleFern : Node2D
         {
             var bubble=observationBubbles[i];var spot=ObservationSpots[i];
             bubble.Visible=ObservationsAvailable&&foot.DistanceTo(spot.Stand)<90;
+            bubble.Modulate=new Color(1,1,1,(i==0?inventory.FernRuneObserved:inventory.FernPlantObserved)?.62f:1f);
             if(!bubble.Visible)continue;
             var at=world.Transform*spot.Anchor-new Vector2(bubble.Size.X/2,bubble.Size.Y+12);
             bubble.Position=new(Mathf.Clamp(at.X,12,viewport.X-bubble.Size.X-12),Mathf.Clamp(at.Y,105,viewport.Y-bubble.Size.Y-12));
@@ -523,7 +539,7 @@ public partial class TempleFern : Node2D
         if(record)
         {
             bool added=observation==FernObservation.Rune?inventory.ObserveFernRune():inventory.ObserveFernPlant();
-            if(added){if(observation==FernObservation.Rune)inventory.AnchorDiscovery("fern.rune",ObservationSpots[(int)observation].Anchor);Save();}
+            if(added){inventory.AnchorDiscovery(observation==FernObservation.Rune?"fern.rune":"fern.plant",ObservationSpots[(int)observation].Anchor);Save();}
         }
         Layout(0,0);
     }
@@ -576,9 +592,19 @@ public partial class TempleFern : Node2D
         Require(!CanExplore&&activeObservation==FernObservation.Plant,"La plante doit ouvrir la réplique de Mina après le déplacement réel.");
         Read();Require(inventory.FernPlantObserved,"La note de Mina est consignée.");
         Click(ObservationSpots[(int)FernObservation.Plant].Anchor);Walk();Read();
-        var withRune=NativePrologueInventory.Restore(before);
-        withRune.ObserveFernRune();
-        Require(NativePrologueInventory.Equivalent(withRune.Export() with{FernPlantObserved=true},inventory.Export()),"Aucun PM, objet ou changement de quête en observant, même plusieurs fois.");
+        var expected=NativePrologueInventory.Restore(before);
+        expected.ObserveFernRune();expected.ObserveFernPlant();
+        Require(NativePrologueInventory.Equivalent(expected.Export(),inventory.Export()),"XP unique, aucun PM, objet ou changement de quête en observant, même plusieurs fois.");
+        Require(inventory.Experience.HasDiscovery("fern.rune")&&inventory.Experience.HasDiscovery("fern.plant")&&
+            inventory.LatestDiscovery is {Percent:.5m,Gains.Count:4},"Deux observations, 0,5 % par héros.");
+        // Old saves already paid 2% for the rune and nothing for the plant.
+        // Revisiting either must not pay again or reduce any existing total.
+        var old=NativePrologueInventory.Restore(before);
+        old.Experience.Discover("fern.rune",Leds.GameEngine.Application.Progression.DiscoveryKind.Lore,["porteur","mina","thomas","mane"]);
+        var legacy=old.Export() with{FernRuneObserved=true,FernPlantObserved=true};
+        var legacyBag=NativePrologueInventory.Restore(legacy);
+        Require(!legacyBag.ObserveFernRune()&&!legacyBag.ObserveFernPlant()&&
+            NativePrologueInventory.Equivalent(legacy,legacyBag.Export()),"Anciennes observations : aucun recalcul ni replay.");
         var restored=NativePrologueInventory.Restore(inventory.Export());
         var notes=NativeDiscoveries.Read(restored).Where(e=>e.Key.StartsWith("temple.faille-")).ToArray();
         Require(notes.Length==2&&notes.All(n=>!n.Resolved)&&FernObjective=="Rejoignez le passage au fond de la grotte","Seules les deux observations figurent au carnet et le passage reste l'objectif.");

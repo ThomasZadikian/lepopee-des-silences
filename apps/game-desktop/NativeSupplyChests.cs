@@ -12,6 +12,7 @@ internal static class TempleChestLoot
             new("coffre-lentilles-herbe",ClearingEncounter.HerbKey),new("coffre-lentilles-mana",ExpeditionFinds.ManaHerbKey)]),
         new("annexe-atelier","temple-chest-atelier","Atelier des sceaux",[
             new("coffre-atelier-pierre",EngravedStones.BlueKey)]),
+        new("annexe-faille-nord","faille-chest-north","Grotte des lueurs",[new("faille-nord-coffre-pierre",EngravedStones.BlueKey)]),
         new("annexe-reserves","temple-chest-reserves","Réserves souterraines",[
             new("coffre-reserves-herbe-1",ClearingEncounter.HerbKey),new("coffre-reserves-herbe-2",ClearingEncounter.HerbKey),new("coffre-reserves-mana",ExpeditionFinds.ManaHerbKey)])
     ];
@@ -25,7 +26,7 @@ internal sealed partial class NativePrologueInventory
     internal RunItem[] OpenSupplyChest(string room)
     {
         var chest=TempleChestLoot.ForRoom(room);
-        if(!ArtsIntroduced||FernIntroComplete||chest==null||chest.Rewards.Any(r=>Collected(r.Site))||Experience.HasDiscovery(chest.Id))return [];
+        if(chest==null||!ArtsIntroduced||FernIntroComplete!=(TempleAnnexLinks.Find(room)?.Parent=="faille")||chest.Rewards.Any(r=>Collected(r.Site))||Experience.HasDiscovery(chest.Id))return [];
         return ClaimReward(chest.Bundle,out var items)?items:[];
     }
     static bool ValidSupplyChests(Snapshot snapshot)
@@ -36,7 +37,7 @@ internal sealed partial class NativePrologueInventory
         {
             bool opened=receipts.Contains("find/"+c.Id,StringComparer.Ordinal);
             int items=records.Count(p=>p!=null&&c.Rewards.Any(r=>r.Site==p.Site));
-            return items==(opened?c.Rewards.Length:0)&&(!opened||snapshot.ArtsIntroduced);
+            return items==(opened?c.Rewards.Length:0)&&(!opened||snapshot.ArtsIntroduced&&(TempleAnnexLinks.Find(c.Room)?.Parent!="faille"||snapshot.FernIntroComplete));
         });
     }
 }

@@ -13,7 +13,8 @@ internal sealed class TempleAtriumScenery
     ];
     internal sealed record Piece(string Id,string Group,Sprite2D Sprite,Vector2 Foot,Vector2 Size,Vector2 Radius,float Drift);
     internal readonly List<Piece> Pieces=[];
-    readonly Dictionary<string,List<CanvasItem>> _layers=Groups.ToDictionary(g=>g,_=>new List<CanvasItem>(),StringComparer.Ordinal);
+    readonly Dictionary<string,List<CanvasItem>> _layers;
+    readonly string[] _groupOrder;
     readonly MapAtmosphere _air;
     readonly Vector2 _extent;
     readonly bool _still;
@@ -29,6 +30,14 @@ internal sealed class TempleAtriumScenery
     {
         MapContentContract.RequireExtent(extent,"temple peint");
         _extent=extent;_still=still;
+        // Room contracts may name natural layers instead of pretending that
+        // every cave contains columns, altars and furniture.
+        _groupOrder=data.TryGetProperty("layerGroups",out var declared)
+            ?declared.EnumerateArray().Select(e=>e.GetString()!).ToArray():Groups;
+        if(_groupOrder.Length!=Groups.Length||_groupOrder.Distinct(StringComparer.Ordinal).Count()!=Groups.Length||
+            new[]{"architecture","sol","ombres","lumiere"}.Any(g=>!_groupOrder.Contains(g)))
+            throw new InvalidDataException("Contrat des calques de la carte incomplet.");
+        _layers=_groupOrder.ToDictionary(g=>g,_=>new List<CanvasItem>(),StringComparer.Ordinal);
         _deferredGroups=new(dynamicGroups??[],StringComparer.Ordinal);
         if(_deferredGroups.Any(group=>!_layers.ContainsKey(group)))throw new InvalidDataException("Groupe dynamique inconnu.");
         Plate=Load(data.GetProperty("texture").GetString()!);
@@ -43,6 +52,22 @@ internal sealed class TempleAtriumScenery
         }
         PlatePart("architecture",new(0,0,Plate.GetWidth(),split));
         PlatePart("sol",new(0,split,Plate.GetWidth(),Plate.GetHeight()-split));
+        // Registered cuts retain the exact watercolor pixels and use the same
+        // depth order as the actor. A painted foreground is not a collider.
+        if(data.TryGetProperty("paintedLayers",out var cuts))
+            foreach(var cut in cuts.EnumerateArray())
+            {
+                string group=cut.GetProperty("group").GetString()!;
+                if(!_layers.ContainsKey(group))throw new InvalidDataException("Calque peint inconnu : "+group);
+                var points=cut.GetProperty("polygon").EnumerateArray().Select(Pair).ToArray();
+                if(points.Length<3||points.Any(p=>p.X<0||p.X>1||p.Y<0||p.Y>1))
+                    throw new InvalidDataException("Découpe de peinture invalide : "+group);
+                var surface=new Polygon2D{Name=group,Polygon=points.Select(p=>p*extent).ToArray(),
+                    UV=points.Select(p=>p*Plate.GetSize()).ToArray(),Texture=Plate,
+                    ZIndex=cut.TryGetProperty("depth",out var depth)?Depth(depth.GetSingle()*extent.Y):-1999,
+                    TextureFilter=CanvasItem.TextureFilterEnum.Linear};
+                world.AddChild(surface);_layers[group].Add(surface);
+            }
         var tintField=new PicturalCharacterLight(Plate);
         HashSet<string> pieceIds=new(StringComparer.Ordinal);
         foreach(var p in data.GetProperty("pieces").EnumerateArray())
@@ -159,7 +184,7 @@ internal sealed class TempleAtriumScenery
     // Inspection only. Actual render nodes are revealed, not illustration cards.
     internal void ShowGroups(int count)
     {
-        for(int i=0;i<Groups.Length;i++)foreach(var node in _layers[Groups[i]])node.Visible=i<count;
+        for(int i=0;i<_groupOrder.Length;i++)foreach(var node in _layers[_groupOrder[i]])node.Visible=i<count;
     }
     internal void Verify(Vector2 start,Vector2 exit,Vector2 inscription)
     {

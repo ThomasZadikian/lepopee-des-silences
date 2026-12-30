@@ -23,13 +23,18 @@ internal static class CampaignEncounterPopulation
         throw new InvalidOperationException("Tirage de formation invalide.");
     }
 
-    internal sealed record AnnexZone(string Room,string[] Population)
-    {internal string Main=>Population[0];}
+    internal sealed record AnnexZone(string Room,string[] Population,EncounterDistance? Distance=null)
+    {
+        internal string Main=>Population[0];
+        internal EncounterDistance Meter=>Distance??EncounterDistance.Standard;
+    }
     static readonly IReadOnlyDictionary<string,AnnexZone> annexes=new[]
     {
         new AnnexZone("annexe-bibliotheque",[AnnexEnemySkills.Porcelain,AnnexEnemySkills.Mue,AnnexEnemySkills.Lithophage]),
         new AnnexZone("annexe-quartiers",[AnnexEnemySkills.Mue,AnnexEnemySkills.Porcelain]),
-        new AnnexZone("annexe-culte",[AnnexEnemySkills.Lithophage,AnnexEnemySkills.Mue])
+        new AnnexZone("annexe-culte",[AnnexEnemySkills.Lithophage,AnnexEnemySkills.Mue]),
+        // Small optional cave, not a mandatory combat during the Faille story.
+        new AnnexZone("annexe-faille-nord",[PrologueEnemySkills.ParticleKey],new(12,18,EncounterDistance.DefaultUnits))
     }.ToDictionary(z=>z.Room,StringComparer.Ordinal);
     internal static AnnexZone? Annex(string room)=>annexes.GetValueOrDefault(room);
     internal static int AnnexCount=>annexes.Count;

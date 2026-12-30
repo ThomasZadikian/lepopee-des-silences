@@ -32,7 +32,8 @@ internal static class CampaignContentProof
             ["roots-maintenance"]=NativePrologueInventory.PinKey,["red-4-husk"]=NoOoluthEquipment.HuskKey,
             ["coffre-lentilles-herbe"]=ClearingEncounter.HerbKey,["coffre-lentilles-mana"]=ExpeditionFinds.ManaHerbKey,
             ["coffre-atelier-pierre"]=EngravedStones.BlueKey,["coffre-reserves-herbe-1"]=ClearingEncounter.HerbKey,
-            ["coffre-reserves-herbe-2"]=ClearingEncounter.HerbKey,["coffre-reserves-mana"]=ExpeditionFinds.ManaHerbKey
+            ["coffre-reserves-herbe-2"]=ClearingEncounter.HerbKey,["coffre-reserves-mana"]=ExpeditionFinds.ManaHerbKey,
+            ["faille-nord-coffre-pierre"]=EngravedStones.BlueKey
         };
         Check(CampaignPickupCatalog.All.Count==expected.Count,"Catalogue incomplet ou doublon.");
         foreach(var (site,key) in expected)
@@ -54,7 +55,7 @@ internal static class CampaignContentProof
             "Le marchand et les trouvailles ne partagent pas la définition.");
         GD.Print("CAMPAIGN_CONTENT_CATALOG_OK");
         var rewards=CampaignRewards.All.ToArray();
-        Check(rewards.Select(r=>r.Id).Distinct().Count()==rewards.Length&&rewards.Length==12,"Reçus de récompense dupliqués.");
+        Check(rewards.Select(r=>r.Id).Distinct().Count()==rewards.Length&&rewards.Length==13,"Reçus de récompense dupliqués.");
         var granted=rewards.SelectMany(r=>r.PickupSites).ToArray();
         Check(granted.Distinct().Count()==granted.Length&&CampaignPickupCatalog.All.Where(p=>p.GrantOnly)
             .Select(p=>p.Site).Except(granted).SequenceEqual([NativePrologueInventory.FernChestSite]),
@@ -70,7 +71,7 @@ internal static class CampaignContentProof
         var expectedFormations=new[]{0,0,1,1,2,2,3,3};
         int[] rolls=[0,39,40,64,65,89,90,99];
         Check(rolls.Select(v=>CampaignEncounterPopulation.DrawFolie((a,b)=>{Check(a==0&&b==100,"Distribution modifiée.");return v;}))
-            .SequenceEqual(expectedFormations)&&CampaignEncounterPopulation.AnnexCount==3,"Distribution des rencontres modifiée.");
+            .SequenceEqual(expectedFormations)&&CampaignEncounterPopulation.AnnexCount==4&&CampaignEncounterPopulation.Annex("annexe-faille-nord") is {Meter.MinimumSteps:12,Meter.MaximumSteps:18},"Distribution des rencontres modifiée.");
         foreach(var i in Enumerable.Range(0,CampaignEncounterPopulation.FormationCount))
             Check(CampaignEncounterPopulation.Folie(i).All(k=>Leds.GameEngine.Domain.Combats.Tactical.CampaignEnemyCatalog.Find(k)!=null),
                 "Formation non résolue.");

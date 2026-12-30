@@ -43,5 +43,15 @@
   ]},
   "corridor":{"extent":[3072,1260],"default":"stone","stride":49,"inside":true,"bed":"cave","bedDb":-27,"surfaces":[],"sources":[
     {"sound":"wind","at":[2928,682],"range":1050,"db":-17}
-  ]}
+  ]},
+  "faille-nord": {
+    "extent": [1280, 720],
+    "default": "wet-stone",
+    "stride": 49,
+    "inside": true,
+    "bed": "cave",
+    "bedDb": -27,
+    "surfaces": [],
+    "sources": []
+  }
 }

@@ -28,6 +28,14 @@ internal static class ExperienceProof
         Check(rules.Enemy("test",3,"Rare")==57&&rules.Enemy("test",7,"Legendary")==131&&
             rules.Victory(180,45)==234&&rules.Victory(180,-3)==180,"Arrondi ou plafond incorrect.");
         var bag=new NativePrologueInventory();
+        var observationXp=new JourneyExperience();
+        observationXp.Discover("premier-palier",DiscoveryKind.Quest,["mina"],1000);
+        observationXp.Discover("second-palier",DiscoveryKind.Quest,["thomas"],3000);
+        var observation=observationXp.Discover("observation-test",DiscoveryKind.Observation,["porteur","mina","thomas","mina"]);
+        Check(observationXp.DiscoveryPercent(DiscoveryKind.Observation)==.5m&&ObservationMarker.FormatPercent(.5m)=="0,5"&&
+            observation.Select(g=>g.Amount).SequenceEqual([5,10,18])&&
+            observationXp.Discover("observation-test",DiscoveryKind.Observation,["porteur"]).Count==0,
+            "Une observation verse 0,5 % du palier individuel une seule fois.");
         var xp=bag.Experience;
         xp.Discover("first",DiscoveryKind.Quest,["porteur"],985);
         xp.Discover("second",DiscoveryKind.Quest,["mina"],3000);
@@ -228,7 +236,7 @@ internal static class ExperienceProof
         var chests=new NativePrologueInventory();
         Check(chests.OpenSupplyChest("lentilles").Length==0,"Pas de coffre ouvert avant le sous-sol.");
         chests.IntroduceArtsFromStory();
-        foreach(var chest in TempleChestLoot.All)
+        foreach(var chest in TempleChestLoot.All.Where(c=>c.Room!="annexe-faille-nord"))
         {
             Check(chest.Rewards.All(r=>chests.Collect(r.Site)==null),"Un objet de coffre n’est pas une collecte libre.");
             var contents=chests.OpenSupplyChest(chest.Room);
@@ -241,7 +249,18 @@ internal static class ExperienceProof
         }
         Check(chests.Count(ClearingEncounter.HerbKey)==3&&chests.Count(ExpeditionFinds.ManaHerbKey)==2&&chests.Count(EngravedStones.BlueKey)==1,
             "Contenu exact des trois coffres.");
+        Check(chests.OpenSupplyChest("annexe-faille-nord").Length==0,"Pas de coffre nord avant la Faille.");
+        chests.ObserveLensRock();chests.MoveLensRock();
+        chests.Grotto.Present();chests.Grotto.Begin();chests.Grotto.Complete();chests.Grotto.FinishAftermath();
+        Check(chests.CompleteFernIntro(),"Précondition du coffre nord.");
+        var north=chests.OpenSupplyChest("annexe-faille-nord");
+        Check(north.Length==1&&north[0].DefinitionKey==EngravedStones.BlueKey&&
+            chests.LastGains.All(g=>g.Amount==10)&&chests.Count(EngravedStones.BlueKey)==2&&
+            chests.OpenSupplyChest("annexe-faille-nord").Length==0&&
+            NativePrologueInventory.Equivalent(chests.Export(),NativePrologueInventory.Restore(chests.Export()).Export()),
+            "Coffre nord unique, contenu et XP, sauvegarde.");
         GD.Print("TEMPLE_SUPPLY_CHESTS_RULES_OK");
+        GD.Print("FERN_NORTH_CHEST_RULES_OK");
         var story=new NativePrologueInventory();
         story.IntroduceArtsFromStory();story.ObserveLensRock();story.MoveLensRock();story.VisitTempleRoom("grotte");
         var stage=QuestRegistry.Prologue("Ouvrir la porte.",story,"Grotte de la Salamandre");

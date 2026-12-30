@@ -885,7 +885,7 @@ public partial class SideBattle
             var size=texture.GetSize()*scale;DrawRect(new Rect2(Vector2.Zero,Canvas),new Color(.025f,.025f,.06f));
             DrawTextureRect(texture,new Rect2((Canvas-size)/2,size),false);
         }
-        else DrawTextureRect(texture,new Rect2(Vector2.Zero,Canvas),false,stage==BattleStage.Marsh?WorldClock.ArenaTint(NativeProfile.NoOoluth.SeasonElapsed):stage==BattleStage.AnnexEncounter?WorldClock.ArenaTint(NativeProfile.WorldTime.Elapsed):Colors.White);
+        else DrawTextureRect(texture,new Rect2(Vector2.Zero,Canvas),false,stage==BattleStage.Marsh?WorldClock.ArenaTint(NativeProfile.NoOoluth.SeasonElapsed):stage==BattleStage.AnnexEncounter&&roomName!=TempleAnnexLinks.Find("annexe-faille-nord")?.Title?WorldClock.ArenaTint(NativeProfile.WorldTime.Elapsed):Colors.White);
     }
     private readonly BattleArtSeal artSeal=new();
     private bool ArtSealActive => phase=="action"&&elapsed<motionDuration&&cue!=null&&

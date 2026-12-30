@@ -37,7 +37,7 @@ internal static class PrologueFollyEncounter
 
     internal static Run StartAnnex(string name,DateTimeOffset now,NativePrologueInventory inventory,AnnexEncounterLedger.Room encounter)
         =>StartWithEnemies(name,now,inventory,AnnexEncounterLedger.Receipt(encounter),
-            encounter.Enemies.Select(e=>CampaignEnemyCatalog.Spawn(e.Species,e.Branch,e.Rarity)).ToArray());
+            encounter.Enemies.Select(e=>CampaignEnemyCatalog.Find(e.Species)?.Variants==true?CampaignEnemyCatalog.Spawn(e.Species,e.Branch,e.Rarity):CampaignEnemyCatalog.Spawn(e.Species)).ToArray());
 
     internal static Run StartWithEnemies(string name,DateTimeOffset now,NativePrologueInventory inventory,string seed,Combatant[] enemies)
     {

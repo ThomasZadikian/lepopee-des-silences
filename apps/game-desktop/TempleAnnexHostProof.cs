@@ -44,3 +44,16 @@ public partial class TempleFolie
         if(!transitioning||encounterOpening)throw new Exception("Entrée de l'annexe de la Folie non déclenchée.");
     }
 }
+
+public partial class TempleFern
+{
+    internal Vector2 AnnexTestFoot=>foot;
+    internal void VerifyAnnexEnter(TempleAnnexLinks.Link link)
+    {
+        if(link.Parent!="faille"||!CorridorAvailable||!scenery.EntranceBlocked||!scenery.Grid.Can(link.Return))throw new Exception("Retour Faille impossible.");
+        // Actual click on the painted entrance, then ordinary movement.
+        _UnhandledInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=world.Transform*link.Aperture[2]});
+        for(int i=0;i<2000&&!transitioning;i++)Tick(.05f,false);
+        if(!transitioning)throw new Exception("Entrée de la grotte nord non déclenchée.");
+    }
+}

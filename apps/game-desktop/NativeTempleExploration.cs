@@ -5,7 +5,7 @@ internal sealed partial class NativePrologueInventory
     internal const string TempleExplorationQuest="temple-exploration";
     // The Faille and its corridor are beyond the temple. The one-way passage
     // must not be required for a reward that depends on revisiting its annexes.
-    internal static readonly string[] TempleRoomKeys=["temple","gallery","lentilles","folie","grotte",..TempleAnnexLinks.All.Select(l=>l.Key)];
+    internal static readonly string[] TempleRoomKeys=["temple","gallery","lentilles","folie","grotte",..TempleAnnexLinks.All.Where(l=>l.CountsTowardsTemple).Select(l=>l.Key)];
     readonly HashSet<string> templeRooms=new(StringComparer.Ordinal);
     internal int TempleRoomsVisited=>templeRooms.Count;
     internal bool TempleExplorationComplete=>CampaignQuestGoals.Temple.Satisfied(this);

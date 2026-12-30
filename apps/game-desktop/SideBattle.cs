@@ -41,6 +41,7 @@ public partial class SideBattle : Control
             BattleStage.Palier=>"battle-stage/palier-archives.webp",
             BattleStage.ProloguePreview or BattleStage.PrologueEncounter=>"battle-stage/prologue-souterrain.webp",
             BattleStage.GrottoEncounter or BattleStage.GrottoPreview=>"battle-stage/prologue-grotte-rouge.webp",
+            BattleStage.AnnexEncounter when title==TempleAnnexLinks.Find("annexe-faille-nord")?.Title=>"temple/annexes/faille-nord/architecture.webp",
             BattleStage.AnnexEncounter when title?.StartsWith("Chambre retirée",StringComparison.Ordinal)==true=>"battle-stage/prologue-fantome.webp",
             BattleStage.AnnexEncounter=>"battle-stage/prologue-annex.webp",
             _=>"training/island-stage.svg"

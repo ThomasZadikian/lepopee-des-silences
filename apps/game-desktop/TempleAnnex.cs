@@ -56,7 +56,7 @@ public partial class TempleAnnex : Node2D
                         ZIndex=TempleAtriumScenery.Depth(o.GetProperty("depth").GetSingle()*extent.Y)+2,
                         TextureFilter=CanvasItem.TextureFilterEnum.Linear});
                 }
-            dressing=new AnnexArt(RoomId,world,scenery,extent,reduced);
+            if(link.CountsTowardsTemple)dressing=new AnnexArt(RoomId,world,scenery,extent,reduced);
             light=new(scenery.Plate);
             hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{
                 Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
@@ -83,7 +83,7 @@ public partial class TempleAnnex : Node2D
                 ()=>foot,()=>connected&&CanExplore,Save,
                 windowed?()=>WorldTimePresentation.Lamps(scenery):null,windowed?scenery.SetNaturalLight:null,live:connected);
             // New rooms have stone floors; use the neutral interior soundscape, not the parent’s spatial projector emitters.
-            ExplorationSoundscape.Attach(this,link.Parent=="folie"?"folie":"galerie",()=>foot);
+            ExplorationSoundscape.Attach(this,link.Parent=="faille"?"faille-nord":link.Parent=="folie"?"folie":"galerie",()=>foot);
             exitMarker=new(world,"Retour",link.Entry,link.Exit,Grid,reduced);
             scenery.VerifyCompleteLayers();Layout(0,0);
             if(connected)

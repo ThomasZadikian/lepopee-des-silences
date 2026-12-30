@@ -131,16 +131,24 @@ public partial class AnnexBestiaryProof : Node
         try
         {
             VerifyRules();
-            foreach(var key in new[]{"annexe-bibliotheque","annexe-quartiers","annexe-culte"})
+            foreach(var key in new[]{"annexe-bibliotheque","annexe-quartiers","annexe-culte","annexe-faille-nord"})
             {
                 NativeProfile.Name="Alix";var inventory=new NativePrologueInventory();
                 NativeProfile.Inventory=inventory;
                 inventory.MarkTemplePresented();
+                bool cave=key=="annexe-faille-nord";
+                if(cave)
+                {
+                    inventory.IntroduceArtsFromStory();inventory.ObserveLensRock();inventory.MoveLensRock();
+                    inventory.Grotto.Present();inventory.Grotto.Begin();inventory.Grotto.Complete();inventory.Grotto.FinishAftermath();
+                    Check(inventory.CompleteFernIntro(),"Précondition de Faille.");
+                }
                 var ledger=inventory.AnnexEncounters;
                 // Fix an imminent, valid common encounter for a deterministic
                 // real route. Each room uses its natural primary species.
-                string species=key switch{"annexe-bibliotheque"=>Species[0],"annexe-quartiers"=>Species[1],_=>Species[2]};
-                ledger.Restore([new(key,45,45*AnnexEncounterLedger.UnitsPerStep-1,0,[Spec(species)])]);
+                string species=key switch{"annexe-bibliotheque"=>Species[0],"annexe-quartiers"=>Species[1],"annexe-faille-nord"=>PrologueEnemySkills.ParticleKey,_=>Species[2]};
+                int threshold=CampaignEncounterPopulation.Annex(key)!.Meter.MinimumSteps;
+                ledger.Restore([new(key,threshold,threshold*AnnexEncounterLedger.UnitsPerStep-1,0,[Spec(species)])]);
                 var save=NativePrologueTravel.Destination(key,TempleAnnexLinks.Find(key)!.Entry,4,2);
                 NativePrologueTravel.Pass(tree,save);
                 await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);
@@ -153,12 +161,12 @@ public partial class AnnexBestiaryProof : Node
                 await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);
                 Check(tree.CurrentScene is TempleAnnex returned&&returned.RoomId==key["annexe-".Length..],"Retour de combat à la même annexe");
                 var recovered=NativeProfile.Inventory;
-                Check(recovered.AnnexEncounters.Read(key) is {Completed:1,Distance:0}&&!recovered.ArtsIntroduced&&
+                Check(recovered.AnnexEncounters.Read(key) is {Completed:1,Distance:0}&&recovered.ArtsIntroduced==cave&&
                     recovered.Experience.Read("porteur").Total>0,"XP, compteur, Arts toujours verrouillés");
                 Check(((TempleAnnex)tree.CurrentScene!).AnnexBattleFoot==foot,"Retour exact à l’appui du combat.");
                 GD.Print("ANNEX_BESTIARY_REAL_WALK_OK : "+key);
             }
-            GD.Print("ANNEX_BESTIARY_FLOW_OK : 3 rencontres réelles, victoire, XP, reprise et isolement des Arts.");
+            GD.Print("ANNEX_BESTIARY_FLOW_OK : 4 rencontres réelles, victoire, XP, reprise et isolement des Arts.");
             tree.Quit();
         }
         catch(Exception ex){GD.PushError(ex.ToString());tree.Quit(1);}

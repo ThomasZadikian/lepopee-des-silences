@@ -59,7 +59,8 @@ public partial class SideBattle
         if(stage!=BattleStage.AnnexEncounter)return;
         // Real isolated painted props, independent of the architectural plate.
         // Leave the central floor and formation clear in every camera pose.
-        var tint=WorldClock.ArenaTint(NativeProfile.WorldTime.Elapsed);
+        var cave=roomName==TempleAnnexLinks.Find("annexe-faille-nord")?.Title;
+        var tint=cave?Colors.White:WorldClock.ArenaTint(NativeProfile.WorldTime.Elapsed);
         DrawSetTransformMatrix(BattleDepthScenery.Plane(cameraPose,Canvas,foreground?1.64f:.79f,foreground?.04f:.012f));
         void Prop(string asset,Rect2 box)
         {
@@ -67,7 +68,12 @@ public partial class SideBattle
             var size=t.GetSize()*scale;
             DrawTextureRect(t,new Rect2(box.Position+new Vector2((box.Size.X-size.X)/2,box.Size.Y-size.Y),size),false,tint);
         }
-        if(foreground){Prop("rubble",new Rect2(-90,795,230,188));Prop("column-broken",new Rect2(1570,755,200,260));}
+        if(cave)
+        {
+            if(foreground){Prop("moss-rock",new Rect2(-110,810,270,180));Prop("moss-rock",new Rect2(1530,807,275,175));}
+            else {Prop("moss-rock",new Rect2(-12,343,112,80));Prop("moss-rock",new Rect2(1565,350,112,80));}
+        }
+        else if(foreground){Prop("rubble",new Rect2(-90,795,230,188));Prop("column-broken",new Rect2(1570,755,200,260));}
         else {Prop("amphorae",new Rect2(17,320,135,112));Prop("urn",new Rect2(1515,310,112,110));}
         WorldTransform();
     }

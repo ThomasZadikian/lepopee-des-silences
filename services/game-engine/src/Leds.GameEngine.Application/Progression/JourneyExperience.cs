@@ -5,7 +5,7 @@ using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 
 namespace Leds.GameEngine.Application.Progression;
 
-public enum DiscoveryKind { Veil, Lore, Puzzle, SeasonalSecret, Exceptional, Quest }
+public enum DiscoveryKind { Veil, Lore, Puzzle, SeasonalSecret, Exceptional, Quest, Observation }
 
 /// <summary>Campaign balance. Neither the XP bar nor banked points are combat levels.</summary>
 public sealed class ExperienceRules
@@ -52,12 +52,18 @@ public sealed class ExperienceRules
         return Round(value*(1+LevelStep*(level-1))*factor);
     }
     public int Victory(int amount,int bonus)=>Round(amount*(100m+Math.Clamp(bonus,0,BonusLimit))/100m);
-    public int? Percentage(DiscoveryKind kind)=>kind==DiscoveryKind.Quest?null:percentages[(int)kind];
+    public decimal? Percentage(DiscoveryKind kind)=>kind switch
+    {
+        DiscoveryKind.Quest=>null,
+        DiscoveryKind.Observation=>.5m,
+        _=>percentages[(int)kind]
+    };
     public int Discovery(int completed,DiscoveryKind kind,int quest)
     {
         if(kind==DiscoveryKind.Quest)return quest>0?quest:throw new ArgumentOutOfRangeException(nameof(quest));
         // At the last configured threshold keep earning against the last known cost.
-        return Round(Costs[Math.Min(completed,Costs.Count-1)]*(decimal)percentages[(int)kind]/100);
+        int amount=Round(Costs[Math.Min(completed,Costs.Count-1)]*Percentage(kind)!.Value/100);
+        return kind==DiscoveryKind.Observation?Math.Max(1,amount):amount;
     }
 }
 
@@ -104,7 +110,7 @@ public sealed class JourneyExperience
         return new(key,total,n,remainder,n-spent,selected);
     }
 
-    public int? DiscoveryPercent(DiscoveryKind kind)=>rules.Percentage(kind);
+    public decimal? DiscoveryPercent(DiscoveryKind kind)=>rules.Percentage(kind);
     public bool HasDiscovery(string id)=>receipts.Contains("find/"+id);
     /// <summary>A unique authored quest pays a percentage of each recipient's current threshold.</summary>
     public IReadOnlyList<ExperienceGain> DiscoverQuestPercentage(string id,int percent,IEnumerable<string> present)

@@ -8,7 +8,7 @@ internal sealed class SoundscapeDefinition
     internal record Surface(string Material,Vector2[] Polygon);
     internal record Emitter(string Sound,Vector2[] Points,float Range,float Db);
     internal static readonly string[] Materials=["earth","grass","gravel","stone","wet-stone","wood"];
-    internal static readonly string[] Maps=["clairiere","camp","vestibule","galerie","lentilles","folie","grotte","faille","corridor"];
+    internal static readonly string[] Maps=["clairiere","camp","vestibule","galerie","lentilles","folie","grotte","faille","corridor","faille-nord"];
     internal string Default {get;}
     internal float Stride {get;}
     internal bool Inside {get;}
@@ -279,6 +279,6 @@ internal partial class ExplorationSoundscape : Node2D
         foreach(var k in SoundscapeDefinition.Materials)
             for(int i=1;i<=4;i++)if(GD.Load<AudioStreamWav>($"{Root}steps/{k}-{i}.wav").GetLength()<.2f)throw new Exception("Pas introuvable.");
         foreach(var k in Cues)if(GD.Load<AudioStreamWav>(Root+"cues/"+k+".wav").GetLength()<.20f)throw new Exception("Bruit introuvable.");
-        GD.Print("EXPLORATION_SOUND_BANK_OK : 9 cartes, 6 matières, 24 variations, 6 ambiances, 12 effets, cadence et appuis des traversées.");
+        GD.Print("EXPLORATION_SOUND_BANK_OK : 10 cartes, 6 matières, 24 variations, 6 ambiances, 12 effets, cadence et appuis des traversées.");
     }
 }

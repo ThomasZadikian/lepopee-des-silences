@@ -14,7 +14,7 @@ internal sealed partial class NativePrologueInventory
     internal JourneyExperience Experience {get;private set;}=new();
     static readonly string[] Expedition=["porteur","mane","thomas","mina"];
     internal IReadOnlyList<ExperienceGain> LastGains {get;private set;}=[];
-    internal sealed record DiscoveryNotice(string Title,int? Percent,IReadOnlyList<ExperienceGain> Gains,string? Id=null,Godot.Vector2? WorldOrigin=null);
+    internal sealed record DiscoveryNotice(string Title,decimal? Percent,IReadOnlyList<ExperienceGain> Gains,string? Id=null,Godot.Vector2? WorldOrigin=null);
     internal DiscoveryNotice? LatestDiscovery {get;private set;}
     void Discover(string id,DiscoveryKind kind,IEnumerable<string>? present=null,int quest=0,string? title=null)
     {
@@ -153,13 +153,17 @@ internal sealed partial class NativePrologueInventory
     internal bool ObserveFernRune()
     {
         if(!FernIntroComplete||FernRuneObserved)return false;
-        FernRuneObserved=true;Discover("fern.rune",DiscoveryKind.Lore);return true;
+        FernRuneObserved=true;RecordObservation("fern.rune","La gravure sous les racines");return true;
     }
     internal bool ObserveFernPlant()
     {
         if(!FernIntroComplete||FernPlantObserved)return false;
-        FernPlantObserved=true;return true;
+        FernPlantObserved=true;RecordObservation("fern.plant","La plante des rêves");return true;
     }
+    // A completed observation pays once in the same journey ledger, never
+    // using separate XP or retroactively changing a previously recorded find.
+    internal void RecordObservation(string id,string title,IEnumerable<string>? present=null)
+        =>Discover(id,DiscoveryKind.Observation,present,title:title);
     internal bool CompleteFernIntro()
     {
         if(FernIntroComplete||!Grotto.AftermathComplete||!ArtsIntroduced||!LensRockMoved)return false;
@@ -362,7 +366,7 @@ internal sealed partial class NativePrologueInventory
         bool keySpent=pickups.Any(p=>p?.Site==FolieKeySite&&p.Consumed);
         if(ringFound!=keySpent||pickups.Any(p=>FernSites.Contains(p?.Site))&&!snapshot.FernIntroComplete||
             snapshot.FernRingOwner!=null&&(!ringFound||!IsPartyKey(snapshot.FernRingOwner)||resources==null))return false;
-        return AnnexEncounterLedger.Valid(snapshot.AnnexEncounters)&&((!snapshot.FernRuneObserved&&!snapshot.FernPlantObserved)||snapshot.FernIntroComplete)&&(!snapshot.FernIntroComplete||snapshot.Grotto is {AftermathComplete:true}&&snapshot.ArtsIntroduced&&snapshot.LensRockMoved)&&GrottoProgress.Valid(snapshot.Grotto)&&(snapshot.Grotto==null||snapshot.ArtsIntroduced&&snapshot.LensRockMoved)&&FolieEncounterMeter.Valid(snapshot.FolieEncounter)&&(snapshot.FolieEncounter==null||snapshot.ArtsIntroduced&&snapshot.LensRockMoved)&&
+        return AnnexEncounterLedger.Valid(snapshot.AnnexEncounters)&&((snapshot.AnnexEncounters??[]).All(r=>r.Key!="annexe-faille-nord")||snapshot.FernIntroComplete)&&((!snapshot.FernRuneObserved&&!snapshot.FernPlantObserved)||snapshot.FernIntroComplete)&&(!snapshot.FernIntroComplete||snapshot.Grotto is {AftermathComplete:true}&&snapshot.ArtsIntroduced&&snapshot.LensRockMoved)&&GrottoProgress.Valid(snapshot.Grotto)&&(snapshot.Grotto==null||snapshot.ArtsIntroduced&&snapshot.LensRockMoved)&&FolieEncounterMeter.Valid(snapshot.FolieEncounter)&&(snapshot.FolieEncounter==null||snapshot.ArtsIntroduced&&snapshot.LensRockMoved)&&
             (known.Length==0||snapshot.ArtsIntroduced)&&known.All(k=>!string.IsNullOrWhiteSpace(k)&&k.Length<=180)&&known.Distinct(StringComparer.OrdinalIgnoreCase).Count()==known.Length&&
             (resources==null||resources.Length==CompanionLimits.Count&&resources.Where(r=>r!=null).Select(r=>r.Key).Distinct().Count()==resources.Length&&resources.All(r=>r!=null&&r.Key!=null&&CompanionLimits.TryGetValue(r.Key,out var limits)&&r.Vitality>=0&&r.Mana>=0))&&
             snapshot.Pickups!=null&&(!snapshot.Pickups.Any(p=>p?.Site==LensRedSite||LensHiddenSites.Contains(p?.Site))||snapshot.ArtsIntroduced)&&

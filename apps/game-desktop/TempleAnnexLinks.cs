@@ -8,9 +8,10 @@ internal static class TempleAnnexLinks
         internal string Key=>"annexe-"+Id;
         internal string ScenePath=>"res://TempleAnnex-"+Id+".tscn";
         internal string MapPath=>"temple/annexes/"+Id+".json";
-        internal Vector2 RoomSize=>Id is "bibliotheque" or "quartiers"?new(1984,1120):new(2400,1350);
-        internal Vector2 Entry=>Id is "bibliotheque" or "quartiers"?new(992,992):Entrance;
-        internal Vector2 Exit=>Id is "bibliotheque" or "quartiers"?new(992,1088):Door;
+        internal bool CountsTowardsTemple=>Parent!="faille";
+        internal Vector2 RoomSize=>Id=="faille-nord"?new(1280,720):Id is "bibliotheque" or "quartiers"?new(1984,1120):new(2400,1350);
+        internal Vector2 Entry=>Id=="faille-nord"?new(640,624):Id is "bibliotheque" or "quartiers"?new(992,992):Entrance;
+        internal Vector2 Exit=>Id=="faille-nord"?new(640,704):Id is "bibliotheque" or "quartiers"?new(992,1088):Door;
         internal bool LegacyLayout(int layout)=>(Id=="bibliotheque"&&layout==8)||(Id=="quartiers"&&layout==9);
         internal Vector2 RestoreFoot(NativePrologueSave.Snapshot saved)=>new Vector2(saved.X,saved.Y)*
             (LegacyLayout(saved.TempleLayout)?RoomSize/new Vector2(2400,1350):Vector2.One);
@@ -27,7 +28,9 @@ internal static class TempleAnnexLinks
         new("reserves","Réserves souterraines","lentilles",new(1432,456),new(1488,608),
             [new(1354,415),new(1352,245),new(1372,186),new(1408,151),new(1441,184),new(1463,234),new(1466,417)],12),
         new("chambre-cachee","Chambre retirée","folie",new(1416,440),new(1456,576),
-            [new(1300,406),new(1300,220),new(1316,153),new(1354,101),new(1403,65),new(1448,101),new(1481,154),new(1500,220),new(1500,400)],13)
+            [new(1300,406),new(1300,220),new(1316,153),new(1354,101),new(1403,65),new(1448,101),new(1481,154),new(1500,220),new(1500,400)],13),
+        new("faille-nord","Grotte des lueurs","faille",new(872,304),new(880,408),
+            [new(823,259),new(829,218),new(854,192),new(875,189),new(901,212),new(919,260),new(919,299),new(823,299)],16)
     ];
     internal static Link? Find(string? key)=>All.FirstOrDefault(l=>l.Key==key);
     internal static Link? FromPath(string? path)=>All.FirstOrDefault(l=>l.ScenePath==path);
@@ -41,7 +44,8 @@ internal static class TempleAnnexLinks
         (s.TempleLayout==l.Layout||l.LegacyLayout(s.TempleLayout))&&s.Phase==4&&(s.CampArrival is 0 or 2)&&s.Bag!=null&&!s.Observed&&!s.Open&&!s.Completed&&!s.Follow&&
         s.X>=0&&s.X<=(l.LegacyLayout(s.TempleLayout)?2400:l.RoomSize.X)&&s.Y>=0&&s.Y<=(l.LegacyLayout(s.TempleLayout)?1350:l.RoomSize.Y)&&
         (l.Parent!="lentilles"||s.Bag.ArtsIntroduced)&&
-        (l.Parent!="folie"||(s.Bag.ArtsIntroduced&&s.Bag.LensRockMoved&&s.Bag.FolieEncounter is {Presented:true}));
+        (l.Parent!="folie"||(s.Bag.ArtsIntroduced&&s.Bag.LensRockMoved&&s.Bag.FolieEncounter is {Presented:true}))&&
+        (l.Parent!="faille"||s.Bag is {ArtsIntroduced:true,LensRockMoved:true,Grotto.AftermathComplete:true,FernIntroComplete:true});
 
     // The existing temple painting has actual recessed arches. Draw the opening
     // inside each alcove using the texture of the original dark passage,
@@ -56,7 +60,7 @@ internal static class TempleAnnexLinks
                 throw new InvalidDataException("Raccord d’annexe impraticable : "+l.Id);
             float minX=l.Aperture.Min(p=>p.X),maxX=l.Aperture.Max(p=>p.X),minY=l.Aperture.Min(p=>p.Y),maxY=l.Aperture.Max(p=>p.Y);
             Vector2 uv(Vector2 p)=>new Vector2(Mathf.Lerp(.563f,.634f,(p.X-minX)/(maxX-minX)),Mathf.Lerp(.125f,.319f,(p.Y-minY)/(maxY-minY)))*tex.GetSize();
-            world.AddChild(new Polygon2D{Name="Ouverture_"+l.Id,Polygon=l.Aperture,Texture=tex,UV=l.Aperture.Select(uv).ToArray(),
+            if(parent!="faille")world.AddChild(new Polygon2D{Name="Ouverture_"+l.Id,Polygon=l.Aperture,Texture=tex,UV=l.Aperture.Select(uv).ToArray(),
                 ZIndex=-1999,Color=new(.76f,.72f,.81f),TextureFilter=CanvasItem.TextureFilterEnum.Linear});
             // Small unobtrusive floor cue shared with the existing dark rooms.
             if(parent!="folie")
