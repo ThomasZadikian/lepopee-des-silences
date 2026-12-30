@@ -15,9 +15,7 @@ public sealed partial class CombatSkillEffectResolver
     {
         var fighters = combat.Allies.Concat(combat.Enemies).ToArray();
         var before = TacticalImpactRecorder.Capture(fighters, includeStateEffects: true, combat: combat);
-        var payment = ConsumeResources(combat, actor, skill);
-        if (payment.IsLethal)
-            skill = skill.WithPowerMultiplier(1.5);
+        ConsumeResources(combat, actor, skill,target);
 
         var log = new List<CombatLogEntryDto>();
         var events = new List<TacticalCombatEventDto>(TacticalCombat.FlurryHitCount);
@@ -31,13 +29,6 @@ public sealed partial class CombatSkillEffectResolver
                     && combat.HasHeroicBranchMastery(actor, CounterGuardTalents.Flurry));
 
             var finalHit = hit == TacticalCombat.FlurryHitCount || target.IsDefeated || actor.IsDefeated;
-            if (finalHit && payment.IsLethal && !actor.IsDefeated)
-            {
-                actor.ApplyVitalityDamage(actor.CurrentVitality);
-                hitLog.Add(CreateLog("LethalManaSacrifice",
-                    $"{actor.DisplayName} sacrifices all remaining Vitality to complete {skill.DisplayName}.",
-                    actor, skill, [actor]));
-            }
             if (!actor.IsDefeated && target.CurrentVitality + target.Guard < beforeTarget)
             {
                 combat.ApplyFlurryMomentum(actor);
@@ -77,8 +68,10 @@ public sealed partial class CombatSkillEffectResolver
         var stacks = actor.StatusEffects.FirstOrDefault(effect => effect.Key == TacticalCombat.FlurryEffectKey)?.Stacks ?? 0;
         var elan = combat.CounterGuardResolveMultiplier(actor);
         bool hasBlessing=target.HasPriestessBlessing;
+        bool disappearance=actor.Side!=target.Side&&PrologueEnemySkills.IsDisappeared(target);
         for (var hit = 0; hit < TacticalCombat.FlurryHitCount && health > 0; hit++)
         {
+            if(disappearance){disappearance=false;continue;}
             var situational = ApplyLowVitalityAmplification(combat, target, outcome, predictedVitality: health);
             var hitMultiplier = multiplier * (1m + stacks * TacticalCombat.FlurryStackPercent / 100m);
             var amount = ScaleDamage(situational.FinalAmount, hitMultiplier);

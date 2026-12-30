@@ -79,7 +79,7 @@ public partial class NoOoluth
         var encounter=CampaignBattleTransaction.Begin(NativePrologueTravel.DestinationNoOoluth(Foot,campArrival),CampaignEncounters.Marsh);
         var battle=BattleScreen.CreateHunter(encounter);
         var tree=GetTree();
-        battle.Finished+=status=>NativePrologueTravel.Pass(tree,encounter.Finish(status)??throw new InvalidOperationException("La rencontre du Marécage doit reprendre."));
+        battle.Finished+=status=>NativePrologueTravel.ResumeEncounter(tree,encounter.Finish(status)??throw new InvalidOperationException("La rencontre du Marécage doit reprendre."));
         if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();GD.PushError("Combat du Marécage indisponible.");}
     }
 }

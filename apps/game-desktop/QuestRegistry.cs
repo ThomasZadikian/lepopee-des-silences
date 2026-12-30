@@ -5,7 +5,7 @@ internal enum QuestKind { Main, Secondary, Expedition, Hunt, Mystery, Tertiary }
 
 internal sealed record QuestEntry(string Id,string Title,QuestKind Kind,QuestState State,
     string Context,string Objective,string[] Completed,string? Condition=null,string? Reward=null,
-    Vector2? Destination=null,string? Place=null)
+    Vector2? Destination=null,string? Place=null,string? DefinitionId=null)
 {
     internal bool Open=>State is QuestState.InProgress or QuestState.Waiting or QuestState.Ready;
     internal string Status=>State switch
@@ -18,6 +18,58 @@ internal sealed record QuestEntry(string Id,string Title,QuestKind Kind,QuestSta
         QuestKind.Main=>"Histoire principale",QuestKind.Expedition=>"Expéditions",
         QuestKind.Hunt=>"Chasses",QuestKind.Mystery=>"Mystères",QuestKind.Tertiary=>"Quêtes tertiaires",_=>"Quêtes secondaires"
     };
+}
+
+// Presentation-only, journey-scoped receipt queue. The projected states
+// remain the authority: loading an existing journey establishes its baseline,
+// subsequent first acceptance and completion generate exactly one notice.
+internal sealed class QuestNoticeQueue(bool announceInitial=false)
+{
+    internal const double DisplayDuration=5.5;
+    internal sealed record Notice(string Id,string Title,bool Completed);
+    readonly HashSet<string> accepted=new(StringComparer.Ordinal);
+    readonly HashSet<string> completed=new(StringComparer.Ordinal);
+    readonly Queue<Notice> pending=new();
+    bool initialized;
+    internal Notice? Current{get;private set;}
+    internal double Remaining{get;private set;}
+    internal int PendingCount=>pending.Count;
+
+    internal void Observe(IReadOnlyList<QuestEntry> entries)
+    {
+        bool announce=initialized||announceInitial;
+        // Handle closures before new chapters. Main and history entries use
+        // the same definition identity, not the reused display ID "main".
+        foreach(var entry in entries.Where(q=>q.State==QuestState.Complete))
+        {
+            string id=entry.DefinitionId??entry.Id;
+            accepted.Add(id);
+            if(completed.Add(id)&&initialized)pending.Enqueue(new(id,entry.Title,true));
+        }
+        foreach(var entry in entries.Where(q=>q.Open))
+        {
+            string id=entry.DefinitionId??entry.Id;
+            if(accepted.Add(id)&&announce)pending.Enqueue(new(id,entry.Title,false));
+        }
+        initialized=true;
+    }
+
+    // Only spend time when the notification is actually visible. On an
+    // unusually long frame, advance at most one notice so the next gets its
+    // own full visible duration.
+    internal bool Tick(double delta,bool visible)
+    {
+        if(!visible)return false;
+        if(Current!=null)
+        {
+            Remaining=Math.Max(0,Remaining-Math.Max(0,delta));
+            if(Remaining>0)return false;
+            Current=null;
+        }
+        else if(pending.Count==0)return false;
+        if(pending.TryDequeue(out var next)){Current=next;Remaining=DisplayDuration;}
+        return true;
+    }
 }
 
 // The register is a presentation of existing authored progression, never a

@@ -666,6 +666,7 @@ public partial class SideBattle
                 LabelAt(TutorialTitle(),430,659,19,gold,810);
                 LabelAt(TutorialInstruction(),430,688,18,ink,810);
             }
+            if(panel=="items"){DrawBattleItems();return;}
             DrawRanks();
             if(targeting){TargetStrip();return;}
             if(!readingCard && panel!="")Veilles.Panel(this,dock,new Color("141224f2"),new Color("d2a864be"));
@@ -697,6 +698,7 @@ public partial class SideBattle
                 var glass=ExpressiveBattlePoses.Glass(!reduced,reduced?0:ExpressiveBattlePoses.Cast);
                 origin=plate.Position+glass*(plate.Size.X/192);
             }
+            DrawCombatItemFlight(cue,origin);
             foreach(var id in ids)
             {
                 var dest=frames.GetValueOrDefault(id);
@@ -788,6 +790,12 @@ public partial class SideBattle
             if(effects.Any(e=>e.Key=="mina.world.stop"&&e.Kind=="Stun"))
                 paint.DrawModule(this,"freeze",at,f.Bounds.Size.Y,visualClock,true,false,Tex);
         }
+    }
+    private void DrawActiveStatusMarks()
+    {
+        foreach(var unit in roster.Where(u=>u.Combatant.CurrentVitality>0))
+            if(frames.TryGetValue(unit.Combatant.Id,out var f))
+                BattleStatusPaint.Draw(this,new Rect2(f.Bounds.Position+Offset(unit.Combatant.Id),f.Bounds.Size),unit.Combatant.StatusEffects,visualClock,reduced);
     }
     private void DrawSpectralWisps(Rect2 bounds,float amount)
     {
@@ -924,6 +932,7 @@ public partial class SideBattle
         Figures();DrawPersistentFigures();DrawAnnexEffects(persistent:true);
         battleDepth?.DrawForeground(this,visualClock,reduced);
         DrawClearingForeground();DrawAnnexLayer(true);
+        DrawActiveStatusMarks();
         if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
             DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));
         DrawAnnexEffects(persistent:false);

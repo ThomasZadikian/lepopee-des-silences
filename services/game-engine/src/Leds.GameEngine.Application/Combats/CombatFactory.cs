@@ -809,9 +809,8 @@ public sealed class CombatFactory : ICombatFactory
 
     /// <summary>"Loi du Silence Dû" (law.silence-du): "les sorts coûtent +2 mana pour tous
     /// les combattants ; les attaques physiques infligent +8% de dégâts" — symmetric,
-    /// both sides. The mana-cost half only has a real effect on the Player side in
-    /// practice (CombatSkillEffectResolver.ConsumeResources: "enemies cast freely"), a
-    /// pre-existing engine simplification unrelated to this law.</summary>
+    /// both sides. Learned skills require their full effective mana cost; native
+    /// basic attacks and basic guards remain free.</summary>
     private static void ApplySilenceDuBundle(IReadOnlyCollection<RunModifier> activeModifiers, IEnumerable<Combatant> combatants)
     {
         if (!activeModifiers.Any(m => m.Type == RunModifierType.SilenceDuActive && !m.IsConsumed))

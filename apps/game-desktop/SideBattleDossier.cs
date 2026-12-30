@@ -189,7 +189,12 @@ public partial class SideBattle
         foreach(float radius in new[]{153,170,231,283,294})
             DrawArc(AtlasCenter,radius,0,Mathf.Tau,128,new Color(gold,.28f),1,true);
         var points=AtlasPoints();
-        if(profileLesson<0)Portrait(inspecting,new Rect2(237,334,308,298),full:true);
+        if(profileLesson<0)
+        {
+            var area=new Rect2(237,334,308,298);
+            if(seats.Any(s=>s.Id==inspecting&&s.Figure=="fantome-guerres"))DrawGhostAtlasFigure(area);
+            else Portrait(inspecting,area,full:true);
+        }
         AtlasPoint? previous=null;
         for(int i=0;i<points.Length;i++)
         {
@@ -220,7 +225,15 @@ public partial class SideBattle
         {
             LabelAt(selected.Rank==0?"TALENT INNÉ":talent.Kind.Equals("final",StringComparison.OrdinalIgnoreCase)?"TALENT FINAL":$"TALENT DE BRANCHE    /    {selected.Rank}",1172,253,17,gold);
             LabelAt(talent.Name,1170,326,39,ink,445,false,true);
-            DrawWrapped(talent.Detail,1172,397,428,21,30,ink);
+            var action=u.Combatant.Skills.FirstOrDefault(skill=>skill.DisplayName==talent.Name);
+            int detailY=397;
+            if(action!=null)
+            {
+                foreach(var line in SkillCardMagnitude.Lines(action.Magnitude))
+                {LabelAt(line,1172,detailY,19,gold,428);detailY+=29;}
+                detailY+=10;
+            }
+            DrawWrapped(BattleSkillDescriptions.WithoutBasePower(talent.Detail,action?.Magnitude?.BasePower),1172,detailY,428,21,30,ink);
         }
         Rule(55,840,1562);
         LabelAt(profileLesson>=0?"Lecture guidée":"↑  ↓     Parcourir les talents acquis",64,898,20,muted);

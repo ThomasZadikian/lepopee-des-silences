@@ -118,6 +118,11 @@ internal sealed class BattlePaint
         if (i is not null && Failed(i)) yield break;
         switch (k)
         {
+            case GhostEnemySkills.Torment:
+                if(cast)yield return "send";
+                if(has(GhostEnemySkills.Curse))yield return "curse";
+                break;
+            case GhostEnemySkills.Summon: break; // Spawn is shown at the actual new seat below.
             case CombatArts.VeilSkill:
                 if(cast||has(CombatArts.VeilStatus))yield return "veil";
                 break;
@@ -305,7 +310,11 @@ internal sealed class BattlePaint
         foreach(var h in e.HeroicCues ?? []) Row(90,h.Key,h.TargetId);
         if(e.Kind=="Move") { Row(95,"start",e.ActorId); Row(95,"landing",e.ActorId); }
         foreach(var r in e.RankChanges ?? []) Row(95,"forced",r.CombatantId);
-        if(e.SpawnedId is Guid spawned) Row(100,"reinforce",spawned);
+        if(e.SpawnedId is Guid spawned)
+        {
+            if(key==GhostEnemySkills.Summon)Add(choices,"spawn",spawned);
+            else Row(100,"reinforce",spawned);
+        }
         foreach(var t in tracks)
             EnsurePainted(t.Id,t.Data,texture);
     }
@@ -488,6 +497,16 @@ internal sealed class BattlePaint
         Has(victim,"lily");
         if(StrokeAlpha(0)!=0||StrokeAlpha(.5f)!=1||StrokeAlpha(1)!=0)throw new Exception("Fondu de talent.");
         GD.Print("ART_PAINT_OK : quatre signatures, soin conditionnel et fondu.");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Fantôme",GhostEnemySkills.Torment,"Tourment",victim,
+            [new(victim,0,false,AppliedEffects:[new(GhostEnemySkills.Curse,"Malédiction","DamageOverTime")])]),texture);
+        Has(victim,"mistline","ghost");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Fantôme",GhostEnemySkills.Torment,"Tourment",victim,
+            [new(victim,0,false,Missed:true)]),texture);
+        if(TrackIds(victim).Contains("ghost"))throw new Exception("Tourment manqué : contact spectral inventé.");
+        Prepare(TacticalCombatEventDto.Skill(actor,"Fantôme",GhostEnemySkills.Summon,"Allié tombé",actor,[]) with {SpawnedId=other},texture);
+        Has(other,"mist");
+        if(TrackIds(other).Contains("portal")||TrackIds(actor).Contains("mist"))throw new Exception("Invocation : la brume doit apparaître au siège réel du soldat.");
+        GD.Print("BATTLE_GHOST_PAINT_OK");
         Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","action.basic.attack","Attaque",victim,
             [new(victim,5,false,Critical:true),new(other,0,false,Dodged:true)],visual:"bow"),texture);
         Has(victim,"arrow","trail","hit","crit"); Has(other,"dodge");

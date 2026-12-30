@@ -80,7 +80,7 @@ public partial class SideBattle
         }
     }
 
-    private sealed record Card(string Name,string Meta,string Body,string Cost);
+    private sealed record Card(string Name,string Meta,string Body,string Cost,string[]? Magnitudes=null);
     private readonly Dictionary<Button,Card> actionCards=[];
     private Button? reading;
     private void RegisterCard(Button button)
@@ -92,14 +92,15 @@ public partial class SideBattle
         var art=a.Arts?.FirstOrDefault(v=>button.Text.StartsWith(v.DisplayName+" ·",StringComparison.Ordinal));
         var item=view.UsableBattleItems.FirstOrDefault(v=>button.Text.StartsWith(v.DisplayName+" ×",StringComparison.Ordinal));
         string name=button.Text, meta="", body=button.TooltipText,cost="";
+        string[]? magnitudes=null;
         string Mana(int n)=>n>hero.Mana?$"{n} PM requis":$"{hero.Mana}  →  {hero.Mana-n} PM";
         if(panel=="skills" && skill!=null)
         {
             name=skill.DisplayName;
             var category=skill.Category=="Magic"?"Magie":skill.Category=="Physical"?"Physique":"Talent";
             meta=category+"   /   "+BattleDossierPanel.ElementLabel(skill.EmotionalRegister);
-            if(skill.Tags.Contains("fire"))meta+="   /   Feu";
-            body=view.SkillDescriptions?.GetValueOrDefault(skill.Key)??SkillSummary(skill);
+            body=BattleSkillDescriptions.WithoutBasePower(view.SkillDescriptions?.GetValueOrDefault(skill.Key)??SkillSummary(skill),skill.Magnitude?.BasePower);
+            magnitudes=SkillCardMagnitude.Lines(skill.Magnitude);
             cost=Mana(skill.EffectiveManaCost??skill.ManaCost);
             if(skill.ChargeCost>0)cost+=$"   ·   {skill.ChargeCost} charge";
         }
@@ -115,8 +116,8 @@ public partial class SideBattle
         }
         else if(name=="Contre-garde"){meta="Réaction";body="Protégez un allié en interceptant une attaque.";}
         if(button.Disabled)cost=button.TooltipText;
-        actionCards[button]=new(name,meta,body,cost);
-        if(TutorialAction==null)button.TooltipText="";
+        actionCards[button]=new(name,meta,body,cost,magnitudes);
+        if(TutorialAction==null&&!button.Disabled)button.TooltipText="";
         button.MouseEntered+=()=>reading=button;
         button.FocusEntered+=()=>reading=button;
         if(reading==null || reading.Disabled&&!button.Disabled)reading=button;
@@ -126,7 +127,7 @@ public partial class SideBattle
         var effect=skill.EffectType switch {"Damage"=>"Dégâts","Heal"=>"Soin","Guard"=>"Garde",_=>"Effet du talent"};
         var target=skill.TargetingType switch {"SingleEnemy"=>"un ennemi","SingleAlly"=>"un allié","Self"=>"soi-même",
             "AllEnemies"=>"tous les ennemis","AllAllies"=>"tout le groupe",_=>"selon la cible"};
-        return $"{effect} sur {target}"+(skill.BasePower>0?$"   ·   Puissance {skill.BasePower}":"")+
+        return $"{effect} sur {target}"+
             (skill.Cooldown>0?$"   ·   Recharge {skill.Cooldown} t.":"");
     }
     private bool CardInput(InputEvent e)
@@ -151,8 +152,18 @@ public partial class SideBattle
         DrawRect(selected,new Color("cd9c5138"));
         DrawLine(selected.Position,new Vector2(selected.End.X,selected.Position.Y),gold,2,true);
         Portrait(Active!.Combatant.Id,new Rect2(49,634,72,72),true);
-        LabelAt(card.Meta.ToUpperInvariant(),145,653,15,gold,334);
-        LabelAt(card.Name,144,699,36,ink,337,false,true);
+        if(card.Magnitudes is {Length:>0} lines)
+        {
+            LabelAt(card.Meta.ToUpperInvariant(),145,645,12,gold,350);
+            LabelAt(card.Name,144,670,24,ink,350,false,true);
+            LabelAt(lines[0],145,688,14,muted,350);
+            LabelAt(lines[1],145,706,14,ink,350);
+        }
+        else
+        {
+            LabelAt(card.Meta.ToUpperInvariant(),145,653,15,gold,334);
+            LabelAt(card.Name,144,699,36,ink,337,false,true);
+        }
         DrawLine(new(500,637),new(500,704),edge);
         string body=card.Body.Replace('\n',' ');
         int size=19;
@@ -189,7 +200,6 @@ public partial class SideBattle
         var result=forecast==null?"":PreviewText(forecast);
         string note=forecast==null?"":"Estimation hors critique";
         if(forecast?.CasterHeal is int heal)note=heal>0?$"Soin estimé   +{heal} PV":"Aucun soin prévu";
-        if(forecast?.VitalitySacrifice is >0)note=$"Sacrifice de {forecast.VitalitySacrifice} PV";
         if(choice.Order.Key==CombatArts.AnalyseSkill)
         {
             result=target.CanInspect?"Espèce connue":"Espèce inconnue";

@@ -1,3 +1,4 @@
+using Godot;
 using Leds.Catalog.Domain.Npcs;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Effects;
@@ -39,7 +40,8 @@ internal static class PrologueFollyEncounter
         =>StartWithEnemies(name,now,inventory,AnnexEncounterLedger.Receipt(encounter),
             encounter.Enemies.Select(e=>CampaignEnemyCatalog.Find(e.Species)?.Variants==true?CampaignEnemyCatalog.Spawn(e.Species,e.Branch,e.Rarity):CampaignEnemyCatalog.Spawn(e.Species)).ToArray());
 
-    internal static Run StartWithEnemies(string name,DateTimeOffset now,NativePrologueInventory inventory,string seed,Combatant[] enemies)
+    internal static Run StartWithEnemies(string name,DateTimeOffset now,NativePrologueInventory inventory,string seed,Combatant[] enemies,
+        (string Owner,IReadOnlyCollection<string> Keys)? previewTalents=null)
     {
         var p=inventory.EffectiveStatsFor("porteur");
         var heroes=new List<(string Key,string Name,string Register,RunCharacterStatSnapshot Stats)>
@@ -55,7 +57,8 @@ internal static class PrologueFollyEncounter
         }
         var snapshots=heroes.Select(h=>RunCharacterSnapshot.Create(Guid.NewGuid(),h.Key=="porteur"?"character.player.self":"character."+h.Key,h.Name,h.Stats,[],emotionalRegisterCode:h.Register)).ToArray();
         foreach(var member in snapshots)
-            member.ReplaceTalentKeys(inventory.Experience.Read(member.DefinitionKey).Talents);
+            member.ReplaceTalentKeys(previewTalents is {} preview && member.DefinitionKey==preview.Owner
+                ?preview.Keys:inventory.Experience.Read(member.DefinitionKey).Talents);
         var player=Guid.NewGuid();
         var matrix=ElementalCombatRules.Matrix;
         var site=MapNode.Create(NodeEventType.Combat,20,"training.no-loot",0,0,[]);
@@ -101,18 +104,19 @@ internal static class PrologueFollyEncounter
         resolver.Resolve(fight,watcher,vanish,[watcher]);
         if(!PrologueEnemySkills.IsDisappeared(watcher))throw new Exception("Disparition non appliquée.");
         int hp=watcher.CurrentVitality,guard=watcher.Guard;
-        resolver.Resolve(fight,hero,TacticalBasicAttack.Descriptor,[watcher]);
-        resolver.Resolve(fight,hero,PorteurInnate.Skill(),[watcher]);
-        if(watcher.CurrentVitality!=hp||watcher.Guard!=guard)throw new Exception("Disparition n’annule pas les dégâts directs.");
         int clock=fight.StatusClockFor(watcher.Id.Value);
         watcher.ApplyStatusEffect(CombatStatusEffect.Create("test.prologue.dot","Test périodique",StatusEffectKind.DamageOverTime,
             clock,CombatTime.TicksPerTurn,magnitude:3,tickInterval:CombatTime.TicksPerTurn));
         watcher.TickStatusEffects(clock+CombatTime.TicksPerTurn);
-        if(watcher.CurrentVitality>=hp||PrologueEnemySkills.IsDisappeared(watcher))
-            throw new Exception("Les dégâts périodiques et la durée de Disparition doivent rester effectifs.");
+        if(watcher.CurrentVitality>=hp||!PrologueEnemySkills.IsDisappeared(watcher))
+            throw new Exception("Les dégâts périodiques ne consomment pas la Disparition.");
         int afterDot=watcher.CurrentVitality;
         resolver.Resolve(fight,hero,TacticalBasicAttack.Descriptor,[watcher]);
-        if(watcher.CurrentVitality>=afterDot)throw new Exception("Le Veilleur reste intangible après Disparition.");
+        if(watcher.CurrentVitality!=afterDot||watcher.Guard!=guard||PrologueEnemySkills.IsDisappeared(watcher))
+            throw new Exception("La première attaque doit consommer Disparition sans dégât.");
+        resolver.Resolve(fight,hero,TacticalBasicAttack.Descriptor,[watcher]);
+        if(watcher.CurrentVitality>=afterDot)throw new Exception("Le Veilleur reste intangible après la première attaque.");
+        GD.Print("DISAPPEAR_ONE_HIT_OK : périodiques, première attaque absorbée, retour de la cible.");
         var whisper=particle.Skills.Single();
         var targets=SideBattleTargeting.ResolveTargets(fight,particle,whisper,particle.Id.Value);
         if(targets.Count!=4||targets.Any(t=>t.Side!=CombatantSide.Player))throw new Exception("Chuchotement ne touche pas les quatre adversaires.");

@@ -535,7 +535,7 @@ public sealed partial class TacticalCombat : ICombatContext
 
         if (!combatant.IsDefeated && combatant.MaxMana != int.MaxValue)
         {
-            var regenerated = Math.Max(1, (int)Math.Floor(combatant.MaxMana * 0.05));
+            var regenerated = Math.Max(1, (int)Math.Floor(combatant.MaxMana * 0.04m));
             combatant.GainMana(regenerated);
         }
 

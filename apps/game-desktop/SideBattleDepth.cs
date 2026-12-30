@@ -54,28 +54,56 @@ public partial class SideBattle
         GD.Print($"BATTLE_DEPTH_STAGE_OK : {(grotto?"Grotte":"Folie")} {variant}, cinq plans.");
     }
 
+    // Background props on an annex floor have a literal support point.
+    // They share the floor transform; only near-edge framing is parallaxed.
+    static readonly (string Asset,Vector2 Foot,Vector2 Box)[] AnnexGroundProps=
+        [("amphorae",new(76,548),new(75,68)),("urn",new(1590,552),new(60,64))];
+    static readonly (string Asset,Vector2 Foot,Vector2 Box)[] AnnexCaveGroundProps=
+        [("moss-rock",new(66,500),new(96,62)),("moss-rock",new(1604,510),new(96,62))];
+
     void DrawAnnexLayer(bool foreground)
     {
         if(stage!=BattleStage.AnnexEncounter)return;
-        // Real isolated painted props, independent of the architectural plate.
-        // Leave the central floor and formation clear in every camera pose.
+        // The architectural plates already contain pottery beside the back
+        // wall. Added props are on the side floor at a distinct depth, scaled
+        // to human size, with a contact shadow and the local scene ambient.
         var cave=roomName==TempleAnnexLinks.Find("annexe-faille-nord")?.Title;
-        var tint=cave?Colors.White:WorldClock.ArenaTint(NativeProfile.WorldTime.Elapsed);
-        DrawSetTransformMatrix(BattleDepthScenery.Plane(cameraPose,Canvas,foreground?1.64f:.79f,foreground?.04f:.012f));
-        void Prop(string asset,Rect2 box)
+        bool ghost=backdrop=="battle-stage/prologue-fantome.webp";
+        if(foreground)
         {
-            var t=Tex("temple/atrium/"+asset+".webp");var scale=Math.Min(box.Size.X/t.GetWidth(),box.Size.Y/t.GetHeight());
-            var size=t.GetSize()*scale;
-            DrawTextureRect(t,new Rect2(box.Position+new Vector2((box.Size.X-size.X)/2,box.Size.Y-size.Y),size),false,tint);
+            DrawSetTransformMatrix(BattleDepthScenery.Plane(cameraPose,Canvas,1.64f,.04f));
+            void Frame(string asset,Rect2 box)
+            {
+                var t=Tex("temple/atrium/"+asset+".webp");var scale=Math.Min(box.Size.X/t.GetWidth(),box.Size.Y/t.GetHeight());
+                var size=t.GetSize()*scale;
+                var at=box.Position+new Vector2(box.Size.X/2,box.Size.Y);
+                var tint=cave?Colors.White:SceneTint(at)*(ghost?new Color(.72f,.72f,.82f):Colors.White);
+                DrawTextureRect(t,new Rect2(at-new Vector2(size.X/2,size.Y),size),false,tint);
+            }
+            if(cave){Frame("moss-rock",new Rect2(-110,810,270,180));Frame("moss-rock",new Rect2(1530,807,275,175));}
+            else{Frame("rubble",new Rect2(-90,795,230,188));Frame("column-broken",new Rect2(1570,755,200,260));}
         }
-        if(cave)
+        else
         {
-            if(foreground){Prop("moss-rock",new Rect2(-110,810,270,180));Prop("moss-rock",new Rect2(1530,807,275,175));}
-            else {Prop("moss-rock",new Rect2(-12,343,112,80));Prop("moss-rock",new Rect2(1565,350,112,80));}
+            WorldTransform();
+            foreach(var (asset,foot,box) in cave?AnnexCaveGroundProps:AnnexGroundProps)
+            {
+                var tex=Tex("temple/atrium/"+asset+".webp");
+                float scale=Math.Min(box.X/tex.GetWidth(),box.Y/tex.GetHeight());
+                var size=tex.GetSize()*scale;
+                var tint=SceneTint(foot)*(ghost?new Color(.62f,.60f,.70f):Colors.White);
+                DrawContactShadow(foot,size.X);
+                DrawTextureRect(tex,new Rect2(foot-new Vector2(size.X/2,size.Y),size),false,tint);
+            }
         }
-        else if(foreground){Prop("rubble",new Rect2(-90,795,230,188));Prop("column-broken",new Rect2(1570,755,200,260));}
-        else {Prop("amphorae",new Rect2(17,320,135,112));Prop("urn",new Rect2(1515,310,112,110));}
         WorldTransform();
+    }
+    void VerifyAnnexGroundProps()
+    {
+        var props=roomName==TempleAnnexLinks.Find("annexe-faille-nord")?.Title?AnnexCaveGroundProps:AnnexGroundProps;
+        if(props.Any(p=>p.Foot.Y-p.Box.Y<430||p.Box.Y>80||p.Foot.X>160&&p.Foot.X<Canvas.X-160))
+            throw new InvalidOperationException("Vase ou rocher hors sol, disproportionné ou au milieu de l’arène.");
+        GD.Print("ANNEX_GROUND_PROPS_OK : vrais appuis de sol, échelle humaine, éclairage local et profondeur fixe.");
     }
 
     void DrawClearingForeground()

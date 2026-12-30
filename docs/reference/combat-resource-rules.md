@@ -1,0 +1,5 @@
+# Ressources et protections du combat
+
+- Chaque combattant vivant récupère au début de sa propre activation 4 % de son mana maximal, arrondi à l’entier inférieur (minimum un point si le maximum est positif), sans dépasser le maximum. Cette règle est commune aux alliés et aux ennemis.
+- Une technique demande son coût effectif complet : si le mana est insuffisant, la commande est refusée avant de modifier les PV, les PM, les charges, les effets ou le tour. Le client désactive la technique ou ses cibles inabordables. Les attaques et gardes de base restent gratuites. L’IA emploie les mêmes coûts effectifs, puis choisit une autre action légale si nécessaire.
+- La Disparition du Veilleur est une protection consommée par la prochaine attaque directe qui le touche, indépendamment de la durée. Une attaque ratée ou esquivée et les dégâts périodiques ne la consomment pas. L’attaque absorbée ne retire ni PV ni garde et n’applique pas ses altérations de touche. Le Veilleur réapparaît immédiatement ; les attaques suivantes l’atteignent normalement, y compris les coups suivants d’une Rafale.

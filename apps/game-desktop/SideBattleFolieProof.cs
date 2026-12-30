@@ -17,6 +17,7 @@ public partial class SideBattle
     internal void VerifyAnnexScreen()
     {
         if(stage!=BattleStage.AnnexEncounter)throw new InvalidOperationException();
+        VerifyAnnexGroundProps();
         smoke=true;
         VerifyFolieFlowDeferred();
     }
@@ -39,7 +40,7 @@ public partial class SideBattle
                 var actor=view.Allies.Single(a=>a.Combatant.Id==view.ActiveCombatantId);
                 var id=actor.Combatant.Id;
                 var enemies=view.Enemies.Where(e=>e.Combatant.CurrentVitality>0&&
-                    !e.Combatant.StatusEffects.Any(status=>status.Key is PrologueEnemySkills.DisappearStatus or AnnexEnemySkills.Burrow))
+                    !e.Combatant.StatusEffects.Any(status=>status.Key==AnnexEnemySkills.Burrow))
                     .OrderBy(e=>e.Combatant.CurrentVitality).ToArray();
                 var allies=view.Allies.Where(a=>a.Combatant.CurrentVitality>0).ToArray();
                 var urgent=allies.Where(a=>a.Combatant.CurrentVitality<=a.Combatant.MaxVitality*.35f)
@@ -51,11 +52,7 @@ public partial class SideBattle
                         skill.LegalTargetIds?.Contains(urgent.Combatant.Id)==true&&skill.RegisterChoices is not {Count:>0});
                     if(healer!=null)
                     {
-                        // Like the real confirmation panel, explicitly accept the
-                        // previewed vitality cost only for emergency healing.
-                        var preview=healer.TargetPreviews?.FirstOrDefault(p=>p.TargetId==urgent.Combatant.Id);
-                        bool confirm=preview?.VitalitySacrifice is >0||(preview?.EffectiveManaCost??healer.EffectiveManaCost??healer.ManaCost)>actor.Combatant.Mana;
-                        order=new(healer.Key,id,urgent.Combatant.Id,Confirm:confirm);
+                        order=new(healer.Key,id,urgent.Combatant.Id);
                     }
                     else if(view.UsableBattleItems.FirstOrDefault(item=>item.EffectType=="Heal"&&item.UnavailableReason==null&&
                         item.LegalTargetIds?.Contains(urgent.Combatant.Id)==true) is {} healingItem)
@@ -79,7 +76,7 @@ public partial class SideBattle
                             s.LegalTargetIds?.Contains(target)==true&&s.RegisterChoices is not {Count:>0}))
                         {
                             var preview=skill.TargetPreviews?.FirstOrDefault(p=>p.TargetId==target);
-                            if(preview?.VitalitySacrifice is >0||(preview?.EffectiveManaCost??skill.EffectiveManaCost??skill.ManaCost)>actor.Combatant.Mana)continue;
+                            if((preview?.EffectiveManaCost??skill.EffectiveManaCost??skill.ManaCost)>actor.Combatant.Mana)continue;
                             actions.Add((new(skill.Key,id,target),preview?.Amount??skill.BasePower,enemy.Combatant.CurrentVitality,particle));
                         }
                     }

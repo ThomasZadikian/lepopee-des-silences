@@ -687,7 +687,7 @@ public sealed class Combatant
     public int PreviewIncomingProtectionDamage(int amount)=>
         PreviewPriestessDamage(Tactical.CombatArts.ReduceIncomingDamage(this,amount));
 
-    public void ApplyDamage(int amount,int? maximumAfterProtection=null,bool physical=true)
+    public void ApplyDamage(int amount,int? maximumAfterProtection=null,bool physical=true,bool periodic=false)
     {
         if (amount <= 0)
             throw new DomainException("Damage amount must be greater than zero.");
@@ -696,6 +696,9 @@ public sealed class Combatant
             throw new DomainException("Defeated combatants cannot receive damage.");
 
         if (Tactical.AnnexEnemySkills.IsBurrowed(this)) return;
+        // Defensive boundary for fixed/direct reactions that bypass the skill resolver.
+        // Periodic effects may still interact with guard, but do not consume this shield.
+        if (!periodic && Tactical.PrologueEnemySkills.ConsumeDisappearance(this)) return;
         if (Tactical.TacticalCombat.IsHallHimlit(this))
             amount = Math.Min(amount, (int)Math.Min(int.MaxValue, (long)Guard + CurrentVitality - 1));
         if (amount == 0) return;
@@ -1046,7 +1049,7 @@ public sealed class Combatant
                         var guardBefore = Guard;
                         var afterProtection=PreviewIncomingProtectionDamage(reduced);
                         if (reduced > 0)
-                            ApplyDamage(reduced,physical:effect.StackOrigins.All(origin=>origin.IsPhysical));
+                            ApplyDamage(reduced,physical:effect.StackOrigins.All(origin=>origin.IsPhysical),periodic:true);
                         events.Add(new StatusTickEvent(
                             effect.Key, effect.DisplayName, effect.Kind, afterProtection, false,
                             effect.StackSourceIds, before - CurrentVitality, IsDefeated, guardBefore - Guard, Critical:critical));

@@ -30,6 +30,8 @@ internal static class NativeProfile
             if(value?.Scene!="noooluth"&&value?.WorldTime is {} time){WorldTime=new();WorldTime.Restore(time);}
         }
     }
+    // UI receipts live across scene handoffs but never in saved progression.
+    internal static QuestNoticeQueue QuestNotices{get;set;}=new();
     internal static NativePrologueInventory Inventory { get; set; } = new();
     internal static NoOoluthProgress NoOoluth { get; set; } = new();
 

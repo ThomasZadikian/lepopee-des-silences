@@ -120,7 +120,7 @@ internal partial class BattleDossierPanel:Control
         Field(contents,"vitality","Vitalité",obscured?"???":$"{c.CurrentVitality} / {c.MaxVitality}",$"Il reste {c.CurrentVitality} PV sur {c.MaxVitality} au combattant. Les dégâts diminuent cette réserve ; à zéro, il est K.O. Les soins ne dépassent jamais son maximum.",true);
         var resources=new GridContainer{Columns=2};resources.AddThemeConstantOverride("h_separation",8);contents.AddChild(resources);
         Field(resources,"guard","Garde",obscured?"???":c.Guard.ToString(),c.Guard==0?"Le loup n’a plus de garde : ses prochains dégâts reçus atteindront ses PV. La garde avait absorbé les premiers coups.":$"Ses {c.Guard} points de garde absorbent les dégâts avant ses PV. Une fois la garde épuisée, les dégâts restants touchent sa vie.");
-        Field(resources,"mana","Mana",obscured?"???":$"{c.Mana} / {c.MaxMana}",$"Il dispose de {c.Mana} mana sur {c.MaxMana}. Les techniques peuvent en consommer. Au début de son tour, il récupère 5 % du maximum (au moins 1).");
+        Field(resources,"mana","Mana",obscured?"???":$"{c.Mana} / {c.MaxMana}",$"Il dispose de {c.Mana} mana sur {c.MaxMana}. Les techniques peuvent en consommer. Au début de son tour, il récupère 4 % du maximum (au moins 1).");
         Field(resources,"charge","Charge",obscured?"???":Number(c.Charge),$"Charge actuelle : {Number(c.Charge)}. Les actions qui retirent ou rendent des PV, ainsi que les pertes de PV subies, font monter la charge. Certaines techniques en consomment.");
         if(ally)return;
         if(!known&&!obscured){Line(contents,"unknown","Une analyse est nécessaire pour en apprendre davantage.","");return;}
@@ -181,11 +181,14 @@ internal partial class BattleDossierPanel:Control
             var col=new VBoxContainer();col.AddThemeConstantOverride("separation",2);p.AddChild(col);
             col.AddChild(Text(skill.DisplayName+(skill.IsUltimate?"  ·  Ultime":""),17,RegisterColor(skill.EmotionalRegister)));
             col.AddChild(Text($"{category} · {ElementLabel(skill.EmotionalRegister)} · {target}"+(skill.ManaCost>0?$" · {skill.EffectiveManaCost??skill.ManaCost} mana":"")+(skill.ChargeCost>0?$" · {skill.ChargeCost} charge":""),14,Dust,true));
-            if(descriptions?.GetValueOrDefault(skill.Key) is string description)col.AddChild(Text(description,14,Dust,true));
+            var magnitude=SkillCardMagnitude.Lines(skill.Magnitude);
+            foreach(var value in magnitude)col.AddChild(Text(value,14,Ink,true));
+            if(descriptions?.GetValueOrDefault(skill.Key) is string description)
+                col.AddChild(Text(BattleSkillDescriptions.WithoutBasePower(description,skill.Magnitude?.BasePower),14,Dust,true));
             string mana=skill.ManaCost==0?"aucun mana":$"{skill.EffectiveManaCost??skill.ManaCost} mana";
             string charge=skill.ChargeCost==0?"aucune charge":$"{skill.ChargeCost} charge";
-            string effect=skill.EffectType=="Damage"?$"Puissance de base : {skill.BasePower}. ":"";
-            string guidance=$"{skill.DisplayName} : {category.ToLowerInvariant()}, {ElementLabel(skill.EmotionalRegister).ToLowerInvariant()}, {target.ToLowerInvariant()}. {effect}Coût : {mana}, {charge}.";
+
+            string guidance=$"{skill.DisplayName} : {category.ToLowerInvariant()}, {ElementLabel(skill.EmotionalRegister).ToLowerInvariant()}, {target.ToLowerInvariant()}. Coût : {mana}, {charge}.";
             Lessons.Add(new("skill-"+skill.Key,guidance,p,style));
         }
     }

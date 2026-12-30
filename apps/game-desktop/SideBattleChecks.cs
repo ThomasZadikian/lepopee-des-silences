@@ -47,6 +47,7 @@ public partial class SideBattle
         if(AttackTargetSelection||view.Enemies.Any(e=>GaugeFor(e.Combatant).Visible))
             throw new Exception("Le choix d'un soin ne doit pas révéler les jauges ennemies.");
         CommandKey(Key.Escape);
+        if(panel!=""||selection!=null)throw new Exception("Échap doit annuler le ciblage et rendre les raccourcis d’action.");
         CommandKey(Key.D);
         await DrawPage("move");
         CommandKey(Key.Escape);
@@ -54,6 +55,11 @@ public partial class SideBattle
         await DrawPage("skills");
         if(reading==null || actionCards[reading].Body!=PorteurInnate.Description)
             throw new Exception("Description de Perce-nuit incorrecte.");
+        var shown=Active!.Combatant.Skills.Single(s=>s.Key==PorteurInnate.Key);
+        if(shown.Magnitude?.EstimatedDamage is not >0 || actionCards[reading].Magnitudes?.SequenceEqual(SkillCardMagnitude.Lines(shown.Magnitude))!=true)
+            throw new Exception("Carte puissance et dégâts estimés incorrecte.");
+        GD.Print("SPELL_MAGNITUDE_CARD_OK");
+
         CommandKey(Key.Enter);
         await DrawPage("target");
         var sentinel=view.Enemies.ElementAt(1).Combatant.Id;
@@ -99,6 +105,41 @@ public partial class SideBattle
         FinishReplay();
         if(!replay.Seals.Any(s=>s.Ranks.Contains("middle")))throw new Exception("Le Sceau du milieu n’est pas présent.");
         await DrawPage("");
+        // A fresh disposable fight: the actual native talent button exposes the
+        // engine's reason, is inspectable, and cannot open a target or spend HP.
+        Reset(BattleCharsetReference.Analysis);
+        FinishReplay();
+        var lowManaSession=(SideBattleSession)session;
+        var lowManaFight=lowManaSession.Run.RequireActiveTacticalCombat();
+        var lowManaHero=lowManaFight.Allies.Single(u=>u.Id.Value==view.ActiveCombatantId);
+        lowManaHero.SpendMana(lowManaHero.Mana);
+        int lowManaHp=lowManaHero.CurrentVitality;
+        view=TacticalCombatRuntimeDto.FromDomain(lowManaFight,
+            Leds.GameEngine.Application.Combats.CombatItemHelper.GetUsableBattleItems(lowManaSession.Run,lowManaFight),
+            lowManaSession.Run);
+        replay=BattleReplay.Open(view,[]);RebuildPresentation();Controls();
+        CommandKey(Key.T);
+        await DrawPage("skills");
+        var blocked=buttons.Single(b=>b.Text.StartsWith("Perce-nuit"));
+        if(!blocked.Disabled||actionCards[blocked].Cost!="Mana insuffisant."||
+            blocked.TooltipText!="Mana insuffisant.")
+            throw new Exception("Le talent non finançable doit afficher explicitement Mana insuffisant.");
+        reading=blocked;
+        CommandKey(Key.Enter);
+        await DrawPage("skills");
+        if(selection!=null||lowManaHero.Mana!=0||lowManaHero.CurrentVitality!=lowManaHp)
+            throw new Exception("Le talent non finançable a ouvert un choix ou consommé des ressources.");
+        try
+        {
+            await lowManaSession.Send(new(PorteurInnate.Key,lowManaHero.Id.Value,
+                lowManaFight.Enemies.First().Id.Value,Confirm:true));
+            throw new Exception("Une confirmation obsolète a permis de sacrifier de la vie.");
+        }
+        catch(ConflictException e) when(e.Message.Contains("Mana insuffisant")){}
+        if(lowManaHero.Mana!=0||lowManaHero.CurrentVitality!=lowManaHp||
+            lowManaFight.ActiveCombatantId!=lowManaHero.Id.Value)
+            throw new Exception("Le refus de mana a modifié le combat.");
+        GD.Print("COMBAT_MANA_NATIVE_OK : talent lisible, refus clavier et commande sans sacrifice.");
         Reset(original);
         GD.Print("BATTLE_NOCTURNE_OK : rang, Perce-nuit, garde, soin, Analyse, profil, branche et Sceau.");
     }
@@ -342,6 +383,8 @@ public partial class SideBattle
         BattleFigureHitMask.Verify();
         VerifyScriptedReplay();
         paint.Verify(Tex);
+        BattleStatusPaint.Verify();
+        BattleItemFlight.Verify();
         bool sawEnemyChoice=false,sawWolfChoreography=false;
         // Measure the two *painted* silhouettes on the contact frame before
         // applying damage. A transparent cell border must not count as a hit.
@@ -602,13 +645,35 @@ public partial class SideBattle
             if (!buttons.Any(b => b.Text.Contains("Rafale"))) throw new Exception("Rafale absente");
             Reset("melee"); Drain();
             var run = ((SideBattleSession)session).Run;
-            run.AddRunItem(Leds.GameEngine.Domain.Runs.RunItem.Create("test.soins", "Soin", "Soin de test",
+            var first=Leds.GameEngine.Domain.Runs.RunItem.Create("test.soins", "Soin", "Soin de test",
                 Leds.GameEngine.Domain.Runs.RunItemType.Consumable, Leds.GameEngine.Domain.Runs.RunItemRarity.Common,
-                1, Leds.GameEngine.Domain.Runs.RunItemEffectType.Heal, 10, isUsableInCombat: true));
+                1, Leds.GameEngine.Domain.Runs.RunItemEffectType.Heal, 10, maxStack:1,isUsableInCombat: true);
+            var second=Leds.GameEngine.Domain.Runs.RunItem.Create("test.soins", "Soin", "Soin de test",
+                Leds.GameEngine.Domain.Runs.RunItemType.Consumable, Leds.GameEngine.Domain.Runs.RunItemRarity.Common,
+                1, Leds.GameEngine.Domain.Runs.RunItemEffectType.Heal, 10, maxStack:1,isUsableInCombat: true);
+            run.AddRunItem(first);run.AddRunItem(second);
+            run.AddRunItem(Leds.GameEngine.Domain.Runs.RunItem.Create("test.field", "Objet de terrain", "Objet de test",
+                Leds.GameEngine.Domain.Runs.RunItemType.Consumable,Leds.GameEngine.Domain.Runs.RunItemRarity.Common,
+                1,Leds.GameEngine.Domain.Runs.RunItemEffectType.Heal,10,isUsableInCombat:false));
             session = new SideBattleSession(run); Sync(); Browse("items");
+            var grouped=battleItemGroups.Single(g=>g.First.DefinitionKey=="test.soins");
+            if(grouped.Quantity!=2||grouped.Instances.Length!=2||battleItemGroups.Any(g=>g.First.DefinitionKey=="test.field")||
+                GroupBattleItems([grouped.First,grouped.First with{ItemId=Guid.NewGuid(),EffectAmount=11}]).Length!=2)
+                throw new Exception("Le sac doit regrouper seulement les instances de même effet combat.");
+            var exact=grouped.First.ItemId;
+            var expectedRemaining=grouped.Instances.Single(i=>i.ItemId!=exact).ItemId;
             Press("Soin");
-            if (selection != null) { Choose(selection.Targets.Last()); Drain(); }
-            if (session.View.UsableBattleItems.Any(i => i.DefinitionKey == "test.soins")) throw new Exception("Objet non consommé");
+            if(selection?.Order.Item!=exact)throw new Exception("Le sac doit utiliser l’identifiant réel de la première instance.");
+            Browse("");if(selection!=null||session.View.UsableBattleItems.Count(i=>i.DefinitionKey=="test.soins")!=2)
+                throw new Exception("Annuler un objet ne doit rien consommer.");
+            Browse("items");
+            itemCursor=Array.FindIndex(battleItemGroups,g=>g.First.DefinitionKey=="test.soins");
+            if(!BattleItemInput(new InputEventKey{Pressed=true,Keycode=Key.Enter})||selection?.Order.Item!=exact)
+                throw new Exception("Sélection clavier de l’objet indisponible.");
+            if(selection != null){Choose(selection.Targets.Last());Drain();}
+            if(session.View.UsableBattleItems.Single(i=>i.DefinitionKey=="test.soins").ItemId!=expectedRemaining)
+                throw new Exception("Une utilisation ne doit consommer que l’instance réellement choisie.");
+            GD.Print("BATTLE_ITEM_STACK_PANEL_OK");
             GD.Print("INFINITE_WAY_TRAINING_SMOKE_OK"); GetTree().Quit(); return;
         }
         if (seats.Length != 2 || seats[1].Figure != "wolf") throw new Exception("Loup absent");

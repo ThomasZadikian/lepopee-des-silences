@@ -105,7 +105,7 @@ public sealed partial class CombatSkillEffectResolver
         var candidates = ManeTalents.ExpandTargets(battle, actor, skill, center) ?? [center];
         var prior = battle.Enemies.ToDictionary(enemy => enemy.Id.Value, enemy => (enemy.CurrentVitality, enemy.Guard));
         var hits = ResolveDamage(battle, actor, ManeTalents.DamageForm(skill), [center], log, redirects, true, out _,
-            damageMultiplier: ManeTalents.CompassionAttackMultiplier(skill), talentEvents: events);
+            damageMultiplier: IntrinsicSkillDamageMultiplier(battle, actor, skill), talentEvents: events);
         var struck = battle.Enemies.FirstOrDefault(enemy => hits.Contains(enemy.Id.Value));
         if (struck is null) return;
 

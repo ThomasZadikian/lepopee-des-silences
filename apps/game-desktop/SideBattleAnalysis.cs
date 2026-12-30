@@ -113,6 +113,17 @@ public partial class SideBattle
         var innate=c.EnemyTalents?.Talents.FirstOrDefault(t=>t.Kind.Equals("innate",StringComparison.OrdinalIgnoreCase));
         LabelAt("TALENT INNÉ",780,638,17,gold);
         LabelAt(innate?.Name??"Aucun talent inné connu",778,690,39,ink,814,false,true);
-        if(innate!=null)DrawMultilineString(ThemeDB.FallbackFont,new(780,735),innate.Detail,HorizontalAlignment.Left,822,20,4,ink);
+        if(innate!=null)
+        {
+            var action=c.Skills.FirstOrDefault(skill=>skill.DisplayName==innate.Name);
+            int y=725;
+            if(action!=null)
+            {
+                LabelAt(string.Join("   ·   ",SkillCardMagnitude.Lines(action.Magnitude)),780,y,17,gold,822);
+                y+=30;
+            }
+            DrawMultilineString(ThemeDB.FallbackFont,new(780,y),BattleSkillDescriptions.WithoutBasePower(innate.Detail,action?.Magnitude?.BasePower),
+                HorizontalAlignment.Left,822,20,3,ink);
+        }
     }
 }

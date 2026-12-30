@@ -168,7 +168,7 @@ public static class HeroTalentTrees
         new(ThomasTalents.Final, "Synthèse tactique", ThomasTalents.SynthesisDescription));
 
     private static readonly HeroTalentTree Mane = new(
-        new("skill.mane.compassion", "Compassion", "Soigne un allié de 15 % de ses PV max ou inflige des dégâts magiques de Rupture à un ennemi (puissance 16). Coût : 14 mana."),
+        new("skill.mane.compassion", "Compassion", "Soigne un allié de 15 % de ses PV max ou inflige des dégâts magiques de Rupture à un ennemi. Coût : 14 mana."),
         [
             Branch("Réconfort", "mane.branch-1",
                 ("Réconfort", "Compassion soigne la cible principale de 5 % de ses PV max supplémentaires."),
@@ -189,10 +189,10 @@ public static class HeroTalentTrees
                 ("Amour fraternel", ManeTalents.BrotherlyLoveDescription),
                 ("Confiance", "Si le soin de Compassion rend effectivement des PV à la cible choisie, elle gagne 25 % de focus pendant 2 tours."))
         ],
-        new("mane.final", "Jugement", "Rend 25 % des PV et du mana max à tous les alliés vivants. Inflige des dégâts magiques de Rupture (puissance 30) à tous les ennemis vivants. Coût : 25 mana. Recharge : 4 tours."));
+        new("mane.final", "Jugement", "Rend 25 % des PV et du mana max à tous les alliés vivants. Inflige des dégâts magiques de Rupture à tous les ennemis vivants. Coût : 25 mana. Recharge : 4 tours."));
 
     private static readonly HeroTalentTree Mina = new(
-        new("skill.mina.stand-proud", MinaCombatKit.EchoName, $"L’ourson frappe un ennemi, quel que soit son rang. Inflige des dégâts physiques de Folie (puissance {MinaCombatKit.EchoPower}). Coût : 12 mana."),
+        new("skill.mina.stand-proud", MinaCombatKit.EchoName, "L’ourson frappe un ennemi, quel que soit son rang. Inflige des dégâts physiques de Folie. Coût : 12 mana."),
         [
             Branch(MinaCombatKit.BuriedEchoesFamily, "mina.killer-queen",
                 ("Bombe", "Place une bombe sur l’ennemi touché. Après 3 tours, elle inflige 50 % des dégâts de l’attaque d’origine."),
@@ -210,7 +210,7 @@ public static class HeroTalentTrees
                 ("Attaque et vitesse", "Mina gagne 25 % d’attaque physique et 15 % de vitesse."),
                 ("Soin de Rémanence", "Rémanence peut soigner un allié de 10 % de ses PV max. Sous 35 % des PV max de Mina, il applique un malus aléatoire : −10 % d’attaque pendant 2 tours, perte de 1 % des PV max par tour pendant 5 tours, ou déplacement d’un rang au début du tour."),
                 ("Soin sans malus", "Un allié soigné par Rémanence sans effet secondaire gagne 5 % d’attaque pendant 2 tours."),
-                (MinaCombatKit.RecompositionName, $"L’ourson inflige des dégâts physiques de Folie (puissance {MinaCombatKit.RecompositionPower}). Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit +15 % de dégâts. Coût : 15 mana. Recharge : 3 tours."),
+                (MinaCombatKit.RecompositionName, "L’ourson inflige des dégâts physiques de Folie. Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit +15 % de dégâts. Coût : 15 mana. Recharge : 3 tours."),
                 ("Retour à l’avant", "Une cible immobilisée par Recomposition est ramenée à l’Avant."))
         ],
         new("mina.final", MinaCombatKit.GoldTrailName, "Soigne un allié de 5 % de ses PV max par tour ou inflige à un ennemi 2 % de ses PV max par tour. Cumulable jusqu’à la fin du combat. Si Mina a moins de 10 % de ses PV max, annule plutôt le prochain impact direct ou de zone sur Mina et renvoie 10 % des dégâts annulés à l’attaquant. Coût : 25 mana. Recharge : 4 tours."));

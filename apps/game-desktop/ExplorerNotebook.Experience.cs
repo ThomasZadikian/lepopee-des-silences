@@ -1,4 +1,7 @@
 using Godot;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Application.Progression;
 using Leds.GameEngine.Application.Runs;
@@ -25,18 +28,31 @@ internal sealed partial class ExplorerNotebook
         var plan=xp.PlanTalents(entry.Key,draft);
         var hero=plan.Hero;
         var innate=HeroTalentTrees.For(hero.Owner)!.Innate;
-        int mana=innate.Key switch
+        // A read-only preview uses the same native roster factory as the
+        // prologue/jungle battles, including actual equipment, talent stats,
+        // starting passives and the draft selections. Cache once per card;
+        // never construct a combat on a draw tick or mutate the save.
+        var projections=new Dictionary<string,IReadOnlyList<(CombatantSkill Skill,SkillMagnitudeDto Value)>>();
+        IReadOnlyList<(CombatantSkill Skill,SkillMagnitudeDto Value)> PreviewKit(IReadOnlyCollection<string> keys)
         {
-            ManeTalents.Compassion=>ManeTalents.Skills(hero.Talents).First(s=>s.Key==innate.Key).ManaCost,
-            ThomasTalents.Analyst=>ThomasTalents.Skills(hero.Talents).First(s=>s.Key==innate.Key).ManaCost,
-            MinaCombatKit.StandProud=>MinaCombatKit.Skills(hero.Talents).First(s=>s.Key==innate.Key).ManaCost,
-            _=>PorteurInnate.ManaCost
-        };
+            string receipt=string.Join("|",keys.Order());
+            if(projections.TryGetValue(receipt,out var cached))return cached;
+            var battle=PrologueFollyEncounter.StartWithEnemies(NativeProfile.DisplayName,DateTimeOffset.UtcNow,inventory(),
+                "skill-card-preview",[CampaignEnemyCatalog.Spawn(CampaignEnemyCatalog.Wolf)],(hero.Owner,keys)).RequireActiveTacticalCombat();
+            var actor=battle.Allies.Single(c=>c.SourceDefinitionKey==hero.Owner);
+            var result=actor.Skills.Select(skill=>(skill,CombatSkillEffectResolver.PreviewMagnitude(battle,actor,skill))).ToArray();
+            projections.Add(receipt,result);return result;
+        }
+        var innateAction=PreviewKit(hero.Talents).Single(x=>x.Skill.Key==innate.Key);
         void Innate(int y)
         {
-            L(skillDetail,$"TALENT INNÉ   ·   {mana} PM",0,y,520,31,17,Brass);
+            L(skillDetail,$"TALENT INNÉ   ·   {innateAction.Skill.ManaCost} PM",0,y,520,31,17,Brass);
             L(skillDetail,innate.Name,0,y+33,535,50,35);
-            L(skillDetail,innate.Description.Split(" Coût : ")[0],0,y+83,531,155,20,Ivory,false,true);
+            var lines=SkillCardMagnitude.Lines(innateAction.Value);
+            L(skillDetail,lines[0],0,y+84,530,27,19,Brass);
+            L(skillDetail,lines[1],0,y+111,530,27,19,Ivory);
+            var body=BattleSkillDescriptions.WithoutBasePower(innate.Description.Split(" Coût : ")[0],innateAction.Value.BasePower);
+            L(skillDetail,body,0,y+143,531,109,19,Ivory,false,true);
         }
         if(page==ArtsPage)
         {
@@ -70,7 +86,16 @@ internal sealed partial class ExplorerNotebook
             var node=choices[b];
             L(display,"APERÇU   ·   "+(hero.Talents.Contains(node.Key)?"SÉLECTIONNÉ":"1 POINT"),0,0,514,33,18,Brass);
             L(display,node.Name,0,38,529,57,38);
-            L(display,node.Description,0,96,531,173,21,Ivory,false,true);
+            var keys=hero.Talents.Contains(node.Key)?hero.Talents:[..hero.Talents,node.Key];
+            var spell=PreviewKit(keys).FirstOrDefault(x=>x.Skill.DisplayName==node.Name);
+            int y=96;
+            if(spell.Skill!=null)
+            {
+                foreach(var line in SkillCardMagnitude.Lines(spell.Value))
+                {L(display,line,0,y,529,27,18,Brass);y+=27;}
+            }
+            L(display,BattleSkillDescriptions.WithoutBasePower(node.Description,spell.Value?.BasePower),
+                0,y,531,269-y,19,Ivory,false,true);
         }
         void Choice(HeroTalentNode node,string family,bool learned)
         {
@@ -81,7 +106,7 @@ internal sealed partial class ExplorerNotebook
                 if(!learned&&draft!=null&&hero.Available>0)EditTalents([..hero.Talents,node.Key]);
             });
             choices.Add(b,node);b.Name=(learned?"Learned-":"Choose-")+node.Key.Replace('.','-');
-            b.TooltipText=node.Description;
+            b.TooltipText=BattleSkillDescriptions.WithoutBasePower(node.Description);
             L(b,learned?"✓  Sélectionné":family,17,6,412,29,17,learned?Gain:Mute);
             L(b,node.Name,17,33,414,47,30,Brass);
             b.FocusEntered+=()=>Preview(b);

@@ -22,6 +22,7 @@ public partial class SideBattle
         keyboardTarget=targets.First();
         selection = new(order, targets.ToArray(), preview); hint = title; panel = "target"; Controls();
     }
+    private void CancelTarget()=>Browse("");
     private void Attack()
     {
         if (Active?.BasicAttack is not { } attack || attack.UnavailableReason != null) return;
@@ -34,11 +35,6 @@ public partial class SideBattle
         if(order.Key==CombatArts.TelekinesisSkill)
         {
             selection=s with {Order=order};panel="art-direction";Controls();return;
-        }
-        if (s.Previews?.FirstOrDefault(p => p.TargetId == id)?.VitalitySacrifice is > 0 and var cost)
-        {
-            selection = s with { Order = order with { Confirm = true } };
-            hint = $"Sacrifier {cost} PV ?"; panel = "confirm"; Controls(); return;
         }
         Submit(order);
     }
@@ -87,7 +83,7 @@ public partial class SideBattle
     private void Controls()
     {
         foreach (var b in buttons) { b.Hide(); b.QueueFree(); }
-        buttons.Clear();actionCards.Clear();reading=null;rankConfirm=null;shortcuts.Clear();dock=default;
+        buttons.Clear();actionCards.Clear();reading=null;rankConfirm=null;shortcuts.Clear();dock=default;ResetItemPanel();
         if(DreamControls()||DossierControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
         if (phase=="turn") return;
         if (phase=="opening") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
@@ -147,7 +143,6 @@ public partial class SideBattle
             case "target":
                 heading = hint + "   ·   Choisis une cible";
                 break;
-            case "confirm": heading = hint; Add("Confirmer", () => Submit(selection!.Order)); break;
             case "register":
                 heading = "Choisis un élément";
                 var spell = a.Combatant.Skills.Single(s => s.Key == hint);
@@ -162,17 +157,8 @@ public partial class SideBattle
                     Add(Rank(r), () => Submit(new("counter", id, Rank: r)));
                 break;
             case "items":
-                if (spatial != null) { heading = "Objets indisponibles ici"; break; }
-                heading = view.UsableBattleItems.Count == 0 ? "Aucun objet utilisable" : "Objets";
-                foreach (var item in view.UsableBattleItems)
-                    Add($"{item.DisplayName} ×{item.Quantity}", () =>
-                    {
-                        var order = new Order("item", id, Item: item.ItemId);
-                        if (item.TargetingType is "Self" or "AllAllies") Submit(order with { Target = item.LegalTargetIds!.First() });
-                        else Pick(order, item.LegalTargetIds ?? [], item.TargetPreviews, item.DisplayName);
-                    }, item.UnavailableReason ??
-                        (item.LegalTargetIds?.Count > 0 ? null : "Aucune cible"));
-                break;
+                BattleItemControls(id);
+                return;
             case "art-direction":
                 heading="Télékinésie · Choisis une direction";
                 var tele=a.Arts?.FirstOrDefault(art=>art.Key==CombatArts.TelekinesisSkill);
@@ -232,7 +218,7 @@ public partial class SideBattle
         {
             dock=new Rect2(0,813,1672,128);
             Btn("Confirmer  ↵",()=>Choose(keyboardTarget),1274,832,346,command:true);
-            Btn("Retour  Échap",()=>Browse(""),1274,882,346,command:true);
+            Btn("Retour  Échap",CancelTarget,1274,882,346,command:true);
             return;
         }
         bool mainPanel=panel is "" or "inspect";
@@ -260,21 +246,6 @@ public partial class SideBattle
                 var key=o.Label switch {"Attaque"=>Key.A,"Talents  ›"=>Key.T,"Arts  ›"=>Key.R,"Objets  ›"=>Key.O,"Se déplacer"=>Key.D,"Attendre"=>Key.P,_=>Key.None};
                 if(key!=Key.None)shortcuts[key]=b;
             }
-            if(panel=="items"&&o.Reason==null)
-            {
-                var item=view.UsableBattleItems.FirstOrDefault(item=>o.Label.StartsWith(item.DisplayName,StringComparison.Ordinal));
-                b.TooltipText=item?.DefinitionKey==EngravedStones.GreenKey?EngravedStones.GreenEffect:item?.EffectType switch
-                {
-                    nameof(RunItemEffectType.AttackPowerBuff)=>EngravedStones.RedEffect,
-                    nameof(RunItemEffectType.MagicDamageReductionBuff)=>EngravedStones.BlueEffect,
-                    nameof(RunItemEffectType.Blind)=>FolieFinds.FragmentEffect,
-                    nameof(RunItemEffectType.Poison)=>TempleLibraryFinds.HemlockEffect,
-                    nameof(RunItemEffectType.Dazzled)=>LuminescentMushroom.EffectLabel,
-                    nameof(RunItemEffectType.ManaRestore) when item.DefinitionKey==ExpeditionFinds.ManaHerbKey=>ExpeditionFinds.ManaHerbEffect,
-                    nameof(RunItemEffectType.HealAndManaRestoreFlat)=>HotelFinds.AppleEffect,
-                    _=>b.TooltipText
-                };
-            }
             if(panel=="arts"&&o.Reason==null)
             {
                 var art=a.Arts?.FirstOrDefault(v=>o.Label.StartsWith(v.DisplayName,StringComparison.Ordinal));
@@ -283,7 +254,7 @@ public partial class SideBattle
             if(panel=="skills")
                 foreach(var skill in a.Combatant.Skills.Where(v=>o.Label.StartsWith(v.DisplayName)))
                 {
-                    if(o.Reason==null)b.TooltipText=view.SkillDescriptions?.GetValueOrDefault(skill.Key)??skill.DisplayName;
+                    if(o.Reason==null)b.TooltipText=BattleSkillDescriptions.WithoutBasePower(view.SkillDescriptions?.GetValueOrDefault(skill.Key)??skill.DisplayName);
                     Color tint=BattleDossierPanel.RegisterColor(skill.EmotionalRegister);
                     b.AddThemeColorOverride("font_color",tint);
                     var style=new StyleBoxFlat{BgColor=new Color(tint,.08f),BorderColor=tint};
@@ -297,7 +268,7 @@ public partial class SideBattle
     {
         if(DreamInput(e)||ScriptedInput(e)||panel=="reward"||EnemyAtlasInput(e)||TutorialInput(e))return;
         if (busy || phase is "action" or "enemy-choice") return;
-        if (ProfileInput(e) || RankInput(e) || CardInput(e)) { GetViewport().SetInputAsHandled(); return; }
+        if (ProfileInput(e) || RankInput(e) || BattleItemInput(e) || CardInput(e)) { GetViewport().SetInputAsHandled(); return; }
         if(e is InputEventMouseMotion motion && panel=="target" && selection!=null)
         {
             var hovered=UnitAt(GetGlobalTransformWithCanvas().AffineInverse()*motion.Position);
@@ -308,6 +279,7 @@ public partial class SideBattle
             if (k.Keycode == Key.Escape)
             {
                 if (duration > 0) Next();
+                else if(panel=="target")CancelTarget();
                 else Browse(panel == "" && !Ended ? (bound == null ? "menu" : "journal") : "");
                 return;
             }
@@ -340,7 +312,7 @@ public partial class SideBattle
         }
         if (e is InputEventMouseButton { Pressed: true } m && phase == "ready")
         {
-            if (m.ButtonIndex == MouseButton.Right) { Browse(""); return; }
+            if (m.ButtonIndex == MouseButton.Right) { if(panel=="target")CancelTarget();else Browse(""); return; }
             if (m.ButtonIndex != MouseButton.Left || panel is not ("" or "target" or "inspect")) return;
             // Unhandled mouse events are in viewport coordinates, even with window stretching.
             var id=UnitAt(GetGlobalTransformWithCanvas().AffineInverse()*m.Position);

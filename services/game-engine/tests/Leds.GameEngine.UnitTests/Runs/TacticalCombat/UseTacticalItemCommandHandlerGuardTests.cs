@@ -119,7 +119,7 @@ public sealed class UseTacticalItemCommandHandlerGuardTests
         await Handler(Repo(run)).Handle(Command(run.Id.Value, tea.Id.Value), default);
 
         living.CurrentVitality.Should().Be(75);
-        living.Mana.Should().Be(80, "the tea restores 35 mana and the next activation restores 5 more");
+        living.Mana.Should().Be(79, "the tea restores 35 mana and the next activation restores 4 more");
         defeated.CurrentVitality.Should().Be(0);
         tea.Quantity.Should().Be(1);
     }

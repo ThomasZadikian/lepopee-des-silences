@@ -377,7 +377,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         options = [];
         if(actor.SourceDefinitionKey==GhostEnemySkills.Ghost)
         {
-            foreach(var s in actor.Skills.Where(s=>CanUseSkillUnderLaws(combat,actor,s)&&actor.Mana>=s.ManaCost)
+            foreach(var s in actor.Skills.Where(s=>CanUseSkillUnderLaws(combat,actor,s))
                 .OrderByDescending(s=>s.Key==GhostEnemySkills.Summon))
             {
                 if(s.Key==GhostEnemySkills.Summon&&!combat.CanSummonGhostSoldier(actor))continue;
@@ -389,7 +389,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         }
         if (AnnexEnemySkills.IsSpecies(actor.SourceDefinitionKey))
         {
-            var candidates=actor.Skills.Where(s=>CanUseSkillUnderLaws(combat,actor,s)&&actor.Mana>=s.ManaCost)
+            var candidates=actor.Skills.Where(s=>CanUseSkillUnderLaws(combat,actor,s))
                 .Where(s=>s.Key!=AnnexEnemySkills.Stones||AnnexEnemySkills.StoneCount(actor)>0).ToArray();
             var heal=candidates.FirstOrDefault(s=>s.EffectType=="Heal");
             var wounded=combat.Enemies.Where(e=>!e.IsDefeated&&e.CurrentVitality<=e.MaxVitality*.80)
@@ -409,7 +409,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         if (actor.SourceDefinitionKey == PrologueEnemySkills.WatcherKey)
         {
             var skill = actor.Skills.FirstOrDefault(s => s.Key == PrologueEnemySkills.Disappear);
-            if (skill != null && CanUseSkillUnderLaws(combat, actor, skill)
+            if (skill != null && !PrologueEnemySkills.IsDisappeared(actor) && CanUseSkillUnderLaws(combat, actor, skill)
                 && BuildPlan(combat, actor, skill, actor) is { } plan)
             {
                 options = [skill.DisplayName];
@@ -425,7 +425,6 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         {
             var plans = DeveloperSentinelTraining.Candidates(combat, actor)
                 .Where(candidate => CanUseSkillUnderLaws(combat, actor, candidate.Skill)
-                    && actor.Mana >= candidate.Skill.ManaCost
                     && !string.Equals(candidate.Skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase))
                 .Select(candidate => BuildPlan(combat, actor, candidate.Skill, candidate.Target))
                 .OfType<EnemySkillPlan>().ToArray();
@@ -513,7 +512,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     private static EnemySkillPlan? ChooseButlerAction(TacticalCombat combat, Combatant actor, Combatant prey,
         out IReadOnlyList<string> options)
     {
-        var candidates = actor.Skills.Where(skill => actor.Mana >= skill.ManaCost && CanUseSkillUnderLaws(combat, actor, skill)
+        var candidates = actor.Skills.Where(skill => CanUseSkillUnderLaws(combat, actor, skill)
             && !string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase)
             && (skill.Key != TacticalCombat.ButlerCall || combat.OpenEnemySlots > 0))
             .Select(skill =>
@@ -563,7 +562,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 TacticalCombat.WatcherLantern, TacticalCombat.WatcherInquisition, TacticalCombat.WatcherAttack };
         foreach (var key in priorities)
         {
-            if (skills.FirstOrDefault(skill => skill.Key == key) is not { } skill || actor.Mana < skill.ManaCost)
+            if (skills.FirstOrDefault(skill => skill.Key == key) is not { } skill)
                 continue;
             IEnumerable<Combatant> centers = key switch
             {
@@ -639,17 +638,13 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         if (skill.ChargeCost > actor.Charge)
             return null;
 
-        if (skill.Key == TacticalCombat.TrainingBossRotation && actor.Mana < skill.ManaCost) return null;
-        var missingMana = Math.Max(0, skill.ManaCost - actor.Mana);
-        var lethalSacrifice = missingMana * 2 >= actor.CurrentVitality && missingMana > 0;
-        if (lethalSacrifice)
-            return null;
-
         var center = skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map
             ? actor.Id.Value
             : intendedTarget.Id.Value;
         var targets = SideBattleTargeting.ResolveTargets(combat, actor, skill, center);
         if (targets.Count == 0 || (IsGuard(skill) && targets.All(target => target.Guard > 0)))
+            return null;
+        if(actor.Mana<CombatSkillEffectResolver.EffectiveManaCost(combat,actor,skill,targets.First()))
             return null;
         return new EnemySkillPlan(skill, center, targets);
     }

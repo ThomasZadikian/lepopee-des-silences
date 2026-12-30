@@ -69,7 +69,7 @@ internal static class BattleScreen
             if(transaction.Finish(status) is {} completed)
             {
                 NativeProfile.Inventory=transaction.Inventory;
-                NativePrologueTravel.Pass(tree,completed);
+                NativePrologueTravel.ResumeEncounter(tree,completed);
             }
             else ReturnToTitle(tree);
         };

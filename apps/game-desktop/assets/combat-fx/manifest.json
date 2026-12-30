@@ -5923,6 +5923,8 @@
     {"id":103,"name":"À travers le voile","skillKey":"art.combat.voile","variants":[{"variant":"veil","layers":["watch","bless"]}]},
     {"id":104,"name":"Télékinésie","skillKey":"art.combat.telekinesie","variants":[{"variant":"guide","layers":["call","pull"]},{"variant":"carry","layers":["bear"]}]},
     {"id":105,"name":"Analyse","skillKey":"art.combat.analyse","variants":[{"variant":"read","layers":["book","letters"]},{"variant":"record","layers":["scan"]}]},
-    {"id":106,"name":"Apaisement","skillKey":"art.combat.apaisement","variants":[{"variant":"soothe","layers":["knot","grace"]},{"variant":"heal","layers":["lily"]}]}
+    {"id":106,"name":"Apaisement","skillKey":"art.combat.apaisement","variants":[{"variant":"soothe","layers":["knot","grace"]},{"variant":"heal","layers":["lily"]}]},
+    {"id":107,"name":"Tourment","skillKey":"skill.intro.fantome-guerres.tourment","variants":[{"variant":"send","layers":["mistline"]},{"variant":"curse","layers":["ghost"]}]},
+    {"id":108,"name":"Allié tombé au combat","skillKey":"skill.intro.fantome-guerres.invoquer","variants":[{"variant":"spawn","layers":["mist"]}]}
   ]
 }

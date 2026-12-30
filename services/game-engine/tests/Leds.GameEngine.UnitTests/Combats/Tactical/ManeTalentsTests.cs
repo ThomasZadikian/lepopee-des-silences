@@ -78,12 +78,15 @@ public sealed class ManeTalentsTests
         mane.SpendMana(85);
         var compassion = Skill(mane, ManeTalents.Compassion);
         var dto = Leds.GameEngine.Application.Combats.Dtos.TacticalCombatRuntimeDto.FromDomain(battle);
-        var previews = dto.Allies.Single(unit => unit.Combatant.Id == mane.Id.Value)
-            .Combatant.Skills.Single(skill => skill.Key == compassion.Key).TargetPreviews!;
-        previews.Single(target => target.TargetId == ally.Id.Value).EffectiveManaCost.Should().Be(17);
-        previews.Single(target => target.TargetId == ally.Id.Value).VitalitySacrifice.Should().Be(4);
+        var projected = dto.Allies.Single(unit => unit.Combatant.Id == mane.Id.Value)
+            .Combatant.Skills.Single(skill => skill.Key == compassion.Key);
+        projected.LegalTargetIds.Should().NotContain(ally.Id.Value,
+            "the more expensive ally cast cannot be financed with HP");
+        projected.LegalTargetIds.Should().Contain(enemy.Id.Value);
+        var previews = projected.TargetPreviews!;
+        previews.Should().NotContain(target => target.TargetId == ally.Id.Value);
         previews.Single(target => target.TargetId == enemy.Id.Value).EffectiveManaCost.Should().Be(14);
-        previews.Single(target => target.TargetId == enemy.Id.Value).VitalitySacrifice.Should().Be(0);
+        previews.Single(target => target.TargetId == enemy.Id.Value).VitalitySacrifice.Should().BeNull();
         new CombatSkillEffectResolver().Resolve(battle, mane, compassion, [enemy]);
         mane.Mana.Should().Be(1);
         mane.CurrentVitality.Should().Be(mane.MaxVitality);

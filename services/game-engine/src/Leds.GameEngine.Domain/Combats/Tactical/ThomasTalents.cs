@@ -20,9 +20,9 @@ public static class ThomasTalents
     public const string Final = "thomas.final";
     public const string AlertDebuff = "thomas.alert.weakened";
     public const string Tempo = "thomas.tempo";
-    public const string AnalystDescription = "Inflige des dégâts magiques neutres (puissance 11) et révèle la fiche d’un ennemi pour ce combat. Les dégâts sont doublés si cette unité a déjà été analysée dans le combat. Une fiche connue d’une autre traversée ne suffit pas.";
+    public const string AnalystDescription = "Inflige des dégâts magiques neutres et révèle la fiche d’un ennemi pour ce combat. Les dégâts sont doublés si cette unité a déjà été analysée dans le combat.";
     public const string AlertDescription = "Donne 6 points de garde aux alliés vivants. Les ennemis déjà analysés infligent 10 % de dégâts directs en moins jusqu’à la fin de leur prochain tour. Coût : 16 mana. Recharge : 3 tours.";
-    public const string SynthesisDescription = "Analyse tous les ennemis vivants. Inflige des dégâts magiques neutres (puissance 20) à ceux qui étaient déjà analysés avant le lancer. Coût : 24 mana. Recharge : 4 tours.";
+    public const string SynthesisDescription = "Analyse tous les ennemis vivants. Inflige des dégâts magiques neutres à ceux qui étaient déjà analysés avant le lancer. Coût : 24 mana. Recharge : 4 tours.";
     public const int AnalystPower = 11;
     public const int AnalysisProtectionTurns = 4;
     public const int LinkTurns = 4;
@@ -77,11 +77,11 @@ public static class ThomasTalents
         Synthesis, original.DisplayName, "Damage", "AllEnemies", "Damage",
         original.ManaCost, original.BasePower, [.. original.Tags], area: TacticalAreaShape.Map);
 
-    public static decimal OutgoingMultiplier(TacticalCombat battle, Combatant actor, Combatant target, CombatantSkill skill)
+    public static decimal OutgoingMultiplier(TacticalCombat battle, Combatant actor, Combatant? target, CombatantSkill skill)
     {
         var alert = Effect(actor, AlertDebuff) is null ? 1m : .90m;
-        if (skill.Key != Analyst || target.Side == actor.Side) return alert;
-        var repeat = Effect(target, Analyzed) is null ? 1m : 2m;
+        if (skill.Key != Analyst || target?.Side == actor.Side) return alert;
+        var repeat = target is null || Effect(target, Analyzed) is null ? 1m : 2m;
         var middle = Has(actor, 3, 3) && battle.RankOf(actor) == SideBattleRank.Middle ? 1.15m : 1m;
         return alert * repeat * middle;
     }

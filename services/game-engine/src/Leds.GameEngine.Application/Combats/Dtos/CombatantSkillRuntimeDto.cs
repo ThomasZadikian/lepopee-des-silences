@@ -28,7 +28,9 @@ public sealed record CombatantSkillRuntimeDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? UnavailableReason = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<string>? RegisterChoices = null)
+    IReadOnlyList<string>? RegisterChoices = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    SkillMagnitudeDto? Magnitude = null)
 {
     public static CombatantSkillRuntimeDto FromDomain(CombatantSkill skill)
     {

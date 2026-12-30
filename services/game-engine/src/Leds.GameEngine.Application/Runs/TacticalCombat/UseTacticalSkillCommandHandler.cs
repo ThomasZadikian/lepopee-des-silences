@@ -160,14 +160,8 @@ public sealed class UseTacticalSkillCommandHandler
 
         var effectiveManaCost = isNativeAction ? 0
             : CombatSkillEffectResolver.EffectiveManaCost(combat, actor, skill, targets.First());
-        var missingMana = Math.Max(0, effectiveManaCost - actor.Mana);
-        var vitalityCost = missingMana * 2;
-        if (vitalityCost > 0 && !request.ConfirmVitalitySacrifice)
-        {
-            throw new ConflictException(
-                $"Confirmation requise : « {skill.DisplayName} » consommera "
-                + $"{vitalityCost} Vitalité pour remplacer {missingMana} Mana manquante.");
-        }
+        if(actor.Mana < effectiveManaCost)
+            throw new ConflictException("Mana insuffisant.");
 
         // Relevé avant résolution : le noyau partagé n'annonce pas ses chiffres, on les mesure.
         var observed = combat.Allies.Concat(combat.Enemies).ToArray();

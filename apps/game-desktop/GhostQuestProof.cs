@@ -55,13 +55,25 @@ public partial class GhostQuestProof : Node
             var checkpoint=NativePrologueTravel.Destination("annexe-chambre-cachee",TempleAnnexLinks.Entrance,4,2);
             NativePrologueTravel.Pass(tree,checkpoint);
             await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);
-            var room=(TempleAnnex)tree.CurrentScene!;room.VerifyRelicWalk();
+            var room=(TempleAnnex)tree.CurrentScene!;room.VerifyRelicWalk();var battleFoot=room.AnnexBattleFoot;
             await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);
             var combat=(SideBattle)tree.CurrentScene!;combat.VerifyAnnexScreen();
             await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);
             await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
             await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
-            ((TempleAnnex)tree.CurrentScene!).VerifyRelicDialogue();
+            var returned=(TempleAnnex)tree.CurrentScene!;
+            var pending=NativeProfile.Inventory.Export();
+            // The defeated-but-unclaimed snapshot must reopen the conversation
+            // on a normal reload (including the old build's invisible dialog).
+            var pendingSave=NativePrologueTravel.Destination("annexe-chambre-cachee",battleFoot,4,2);
+            Check(NativePrologueSave.Valid(pendingSave)&&pending.RelicDefeated&&!NativeProfile.Inventory.RelicClaimed,"Checkpoint avant réplique sauvegardable.");
+            await returned.VerifyRelicDialogue(battleFoot,verifyReward:false);
+            NativePrologueTravel.ResumeEncounter(tree,pendingSave);
+            await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            await tree.ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            await ((TempleAnnex)tree.CurrentScene!).VerifyRelicDialogue(battleFoot);
+            GD.Print("BATTLE_RETURN_POSITION_OK : aucune marche d’entrée, checkpoint post-victoire puis reprise de dialogue.");
             bag=NativePrologueInventory.Restore(NativeProfile.Inventory.Export());
             var item=bag.ForestGearItems.Single(g=>g.DefinitionKey==NoOoluthEquipment.EmperorTrinket);
             Check(!bag.EquipForest(item.Id,"mina")&&bag.EquipForest(item.Id,"porteur")&&bag.RelicClaimed,"Réservé au Porteur.");

@@ -18,10 +18,17 @@ public static class PrologueEnemySkills
     public static bool IsDisappeared(Combatant unit) =>
         unit.SourceDefinitionKey == WatcherKey && unit.StatusEffects.Any(effect=>effect.Key==DisappearStatus);
 
+    public static bool ConsumeDisappearance(Combatant unit)
+    {
+        if(!IsDisappeared(unit))return false;
+        unit.RemoveStatusEffect(DisappearStatus);
+        return true;
+    }
+
     public static CombatantSkill Disappearance() => CombatantSkill.Create(
         Disappear,"Disparition","Buff","Self","Buff",0,0,0,
         tags:["visual:prologue-disparition"],
-        statusEffects:[new(DisappearStatus,"Disparition",StatusEffectKind.StatModifier,1,CombatTime.TicksPerTurn)],
+        statusEffects:[new(DisappearStatus,"Disparition",StatusEffectKind.StatModifier,1,CombatTime.TicksPerTurn,IsPermanent:true)],
         category:"Magic",tacticalRange:0,cooldown:2,emotionalRegister:"Neutral");
 
     public static CombatantSkill Whispering() => CombatantSkill.Create(
@@ -44,7 +51,7 @@ public static class PrologueEnemySkills
     public static Combatant Watcher() => Combatant.CreateEnemy(WatcherKey,"Veilleur","Shadow",52,
         skills:[Disappearance()],attackPower:8,defense:3,speed:9,magicAttack:6,magicDefense:5,
         rarity:"Common",talentLoadout:new(0,0,false,null,SideBattleRank.Front,
-            [new("Disparition","Ne subit aucun dégât d’une attaque directe durant un tour. Les dégâts périodiques restent possibles.","Innate")]));
+            [new("Disparition","Absorbe la prochaine attaque directe qui le touche, puis réapparaît. Les dégâts périodiques restent possibles.","Innate")]));
 
     public static Combatant Particle() => Combatant.CreateEnemy(ParticleKey,"Particule","Disruptor",39,
         skills:[Whispering()],attackPower:5,defense:2,speed:11,magicAttack:7,magicDefense:4,

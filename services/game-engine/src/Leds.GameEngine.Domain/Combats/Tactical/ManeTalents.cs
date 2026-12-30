@@ -152,8 +152,8 @@ public static class ManeTalents
     public static decimal IncomingDamageMultiplier(Combatant target) =>
         (Effect(target, CompassionGuard) is null ? 1m : .95m) * (Effect(target, LoveGuard) is null ? 1m : .90m);
 
-    public static decimal DirectDamageMultiplier(Combatant actor, Combatant target) =>
-        IncomingDamageMultiplier(target) * (Effect(actor, LoveGuard) is null ? 1m : 1.10m);
+    public static decimal DirectDamageMultiplier(Combatant actor, Combatant? target) =>
+        (target is null ? 1m : IncomingDamageMultiplier(target)) * (Effect(actor, LoveGuard) is null ? 1m : 1.10m);
 
     public static int Percent(int amount, int percent) =>
         (int)Math.Round(amount * (decimal)percent / 100m, MidpointRounding.AwayFromZero);

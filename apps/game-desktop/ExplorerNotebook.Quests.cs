@@ -128,10 +128,9 @@ internal sealed partial class QuestRegisterHud : Control
     readonly Action open,changed;
     readonly Action? map;
     string signature="";
-    double nextRefresh,noticeSeconds;
-    readonly Dictionary<string,(QuestState State,string Objective)> lastRead=new(StringComparer.Ordinal);
-    bool initialized;
-    string notice="";
+    double nextRefresh;
+    bool needsCheckpoint;
+    QuestNoticeQueue? drawnQueue;
     ScrollContainer? listScroll;
     int scrollOffset;
     const int MaxVisibleRows=3, RowHeight=106;
@@ -143,22 +142,22 @@ internal sealed partial class QuestRegisterHud : Control
     }
     public override void _Process(double delta)
     {
-        if(!show()){Hide();nextRefresh=0;return;}
-        Show();
-        if(noticeSeconds>0){noticeSeconds-=delta;if(noticeSeconds<=0)QueueRedraw();}nextRefresh-=delta;if(nextRefresh>0)return;nextRefresh=.10;
+        bool visible=show();
+        if(visible)Show();else Hide();
+        var notices=NativeProfile.QuestNotices;
+        if(drawnQueue!=notices){drawnQueue=notices;QueueRedraw();}
+        if(notices.Tick(delta,visible))QueueRedraw();
+        nextRefresh-=delta;
+        if(nextRefresh>0)return;nextRefresh=.10;
         var state=tracking();int revision=state.Revision;
-        var entries=read();var shown=state.Visible(entries);
-        if(state.Revision!=revision)changed();
-        foreach(var entry in entries)
-        {
-            if(initialized&&entry.Open&&!lastRead.ContainsKey(entry.Id))
-            {notice="Nouvelle quête : "+entry.Title;noticeSeconds=3.5;QueueRedraw();}
-            else if(initialized&&lastRead.TryGetValue(entry.Id,out var prior)&&
-                (prior.State!=entry.State||prior.Objective!=entry.Objective)&&(entry.Kind==QuestKind.Main||state.IsFollowed(entry.Id)))
-            {notice=entry.State==QuestState.Complete?"Quête terminée : "+entry.Title:"Objectif mis à jour : "+entry.Title;noticeSeconds=3.5;QueueRedraw();}
-            lastRead[entry.Id]=(entry.State,entry.Objective);
-        }
-        initialized=true;
+        var entries=read();
+        notices.Observe(entries);
+        // Keep a pending checkpoint if a conversation/cinematic currently
+        // prevents interaction, but still capture its quest receipts.
+        needsCheckpoint|=state.Revision!=revision;
+        if(!visible)return;
+        if(needsCheckpoint){needsCheckpoint=false;changed();}
+        var shown=state.Visible(entries);
         var active=state.EffectiveActive(entries);
         string now=state.Collapsed+"|"+active+"|"+GameControls.QuestKey+"|"+PlayerPreferences.Current.Contrast+"|"+string.Join("|",shown.Select(q=>q.Id+q.Title+q.Objective+q.Status+q.Condition));
         if(now==signature)return;
@@ -224,10 +223,15 @@ internal sealed partial class QuestRegisterHud : Control
     {
         QuestUi.Frame(this,new Rect2(Vector2.Zero,Size));
         if(!tracking().Collapsed)DrawString(Veilles.Title,new Vector2(20,33),"Quêtes suivies",HorizontalAlignment.Left,-1,30,NativeUi.Gold);
-        if(noticeSeconds>0)
+        if(drawnQueue?.Current is {} notice)
         {
-            QuestUi.Frame(this,new Rect2(0,-52,Size.X,43));
-            DrawString(ThemeDB.FallbackFont,new Vector2(18,-23),notice,HorizontalAlignment.Left,Size.X-36,17,NativeUi.Gold);
+            Rect2 box=new(0,-83,Size.X,72);
+            QuestUi.Frame(this,box);
+            var accent=notice.Completed?new Color("d0dfac"):NativeUi.Gold;
+            DrawString(Veilles.Title,new Vector2(18,-56),notice.Completed?"✓  Quête terminée":"◇  Nouvelle quête",
+                HorizontalAlignment.Left,Size.X-36,22,accent);
+            DrawString(ThemeDB.FallbackFont,new Vector2(20,-28),notice.Title,
+                HorizontalAlignment.Left,Size.X-40,20,NativeUi.Text);
         }
     }
 }

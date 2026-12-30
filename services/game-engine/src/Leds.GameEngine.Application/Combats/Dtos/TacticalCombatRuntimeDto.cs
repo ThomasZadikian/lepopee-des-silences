@@ -109,6 +109,9 @@ public sealed record TacticalCombatRuntimeDto(
             else if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
                 descriptions[skill.Key] = description;
         }
+        foreach(var skill in combat.Allies.Concat(combat.Enemies).SelectMany(unit=>unit.Skills))
+            if(descriptions.TryGetValue(skill.Key,out var text))
+                descriptions[skill.Key]=BattleSkillDescriptions.WithoutBasePower(text,skill.SkillType=="Damage"?skill.BasePower:null);
         return descriptions.Count == 0 ? null : descriptions;
     }
 
@@ -172,7 +175,8 @@ public sealed record TacticalCombatRuntimeDto(
                 ? EmotionalType.Neutral.ToString().ToLowerInvariant() : runtime.EffectiveAttackRegister,
             Skills = [.. runtime.Skills
                 .Where(skill => !string.Equals(skill.Key, TacticalBasicGuard.LegacyKey, StringComparison.OrdinalIgnoreCase))
-                .Select(skill => ProjectSkill(combat, combatant, targets[skill.Key], skill))]
+                .Select(skill => ProjectSkill(combat, combatant, targets[skill.Key], skill with
+                    { Magnitude = CombatSkillEffectResolver.PreviewMagnitude(combat, combatant, targets[skill.Key]) }))]
         };
 
         var heroProgression = HeroProgression(combat, combatant);
@@ -226,7 +230,14 @@ public sealed record TacticalCombatRuntimeDto(
         if (restriction is not null)
             return dto with { LegalTargetIds = [], UnavailableReason = restriction };
 
-        var targets = SideBattleTargeting.LegalCenters(combat, actor, skill).ToArray();
+        var centers = SideBattleTargeting.LegalCenters(combat, actor, skill).ToArray();
+        int Cost(Combatant? target)=>
+            CombatSkillEffectResolver.EffectiveManaCost(combat,actor,skill,target);
+        var targets=centers.Where(target=>actor.Mana>=Cost(target)).ToArray();
+        int cheapest=centers.Length>0?centers.Min(Cost):Cost(null);
+        dto=dto with {EffectiveManaCost=cheapest};
+        if(targets.Length==0&&(centers.Length>0||actor.Mana<cheapest))
+            return dto with {LegalTargetIds=[],UnavailableReason="Mana insuffisant."};
         // Only the active allied actor's predictions are used. Don't inflate every
         // response with forecasts for skills the player cannot select on this turn.
         var forecasts = combat.ActiveCombatantId == actor.Id.Value && actor.Side == CombatantSide.Player
@@ -242,7 +253,7 @@ public sealed record TacticalCombatRuntimeDto(
                     Math.Min(actor.MaxVitality - actor.CurrentVitality, forecast.Amount / 2) };
             if (skill.Key != ManeTalents.Compassion) return forecast;
             var cost = CombatSkillEffectResolver.EffectiveManaCost(combat, actor, skill, target);
-            return forecast with { EffectiveManaCost = cost, VitalitySacrifice = Math.Max(0, cost - actor.Mana) * 2 };
+            return forecast with { EffectiveManaCost = cost };
         }
         return dto with
         {

@@ -4,16 +4,74 @@ using Godot;
 // save is read or written; the existing campaign stores remain authoritative.
 public partial class NoOoluth
 {
+    static void VerifyQuestNotices()
+    {
+        static void Check(bool condition,string message)
+        {if(!condition)throw new InvalidOperationException(message);}
+        var camp=CampaignQuestCatalog.Require(NativePrologueInventory.CampTeamQuest);
+        var expedition=CampaignQuestCatalog.Require(NativePrologueInventory.ExpeditionStoryQuest);
+        var original=camp.Project(QuestState.InProgress,"",[],EntryId:QuestTracking.Main);
+        var completed=camp.Project(QuestState.Complete,"",[],EntryId:"camp-team-history");
+        var next=expedition.Project(QuestState.InProgress,"",[],EntryId:QuestTracking.Main);
+        string[] kinds=["temple-secrets","alex","convoy","bell","hunter"]; // secondary, tertiary, expedition, mystery, hunt
+        var opened=kinds.Select(id=>CampaignQuestCatalog.Require(id).Project(QuestState.InProgress,"",[])).ToArray();
+        var closed=kinds.Select(id=>CampaignQuestCatalog.Require(id).Project(QuestState.Complete,"",[])).ToArray();
+        var fresh=new QuestNoticeQueue(announceInitial:true);
+        fresh.Observe([original]);Check(fresh.PendingCount==1,"Une nouvelle partie annonce la première quête.");
+        fresh.Tick(0,true);
+        Check(fresh.Current?.Id==camp.Id&&!fresh.Current.Completed,"Annonce de l’acceptation initiale.");
+
+        var queue=new QuestNoticeQueue();
+        queue.Observe([original]); // Resume: do not replay history.
+        Check(queue.PendingCount==0&&queue.Current==null,"La reprise a rejoué une quête historique.");
+        queue.Observe([next,completed,..opened]);
+        queue.Observe([next,completed,..opened]);
+        Check(queue.PendingCount==kinds.Length+2,"Acceptations simultanées ou changement de chapitre perdus/dupliqués.");
+        queue.Tick(0,true);
+        Check(queue.Current?.Id==camp.Id&&queue.Current.Completed,"La fin du chapitre précédent doit être annoncée avant le suivant.");
+        queue.Tick(4.99,true);
+        Check(queue.Current?.Id==camp.Id&&queue.Remaining>0,"Notification affichée moins de cinq secondes.");
+        double remainder=queue.Remaining;
+        queue.Tick(20,false);
+        Check(queue.Current?.Id==camp.Id&&queue.Remaining==remainder,"Le temps de lecture a été consommé pendant une cinématique.");
+        queue.Tick(1,true);
+        Check(queue.Current?.Id==expedition.Id&&!queue.Current.Completed&&queue.Remaining==QuestNoticeQueue.DisplayDuration,
+            "Une notification en file n’a pas reçu sa durée complète.");
+        foreach(string id in kinds)
+        {
+            queue.Tick(20,true);
+            Check(queue.Current?.Id==id&&!queue.Current.Completed&&queue.Remaining>=5,"Acceptation perdue : "+id);
+        }
+        queue.Observe([next,completed,..closed]);queue.Observe([next,completed,..closed]);
+        Check(queue.PendingCount==kinds.Length,"Validations multiples ou répétées incorrectes.");
+        foreach(string id in kinds)
+        {
+            queue.Tick(20,true);
+            Check(queue.Current?.Id==id&&queue.Current.Completed&&queue.Remaining>=5,"Validation perdue : "+id);
+        }
+        queue.Tick(20,true);
+        Check(queue.Current==null&&queue.PendingCount==0,"File de notifications non épuisée.");
+        // Same quest represented under a different history ID after travel;
+        // restoration initializes a new baseline, never historical notices.
+        var resumed=new QuestNoticeQueue();
+        resumed.Observe([next,completed,..closed]);
+        resumed.Observe([next,completed,..closed]);
+        Check(resumed.PendingCount==0&&resumed.Current==null,"Notifications répétées après sauvegarde/reprise.");
+        GD.Print("QUEST_NOTICE_QUEUE_OK : six catégories, cinq secondes visibles, ordre et reprise.");
+    }
+
     async void VerifyQuestRegister()
     {
         SetProcess(false);
         try
         {
+            VerifyQuestNotices();
             inventory=NativeProfile.Inventory=NativePrologueInventory.Restore(NoOoluthSaveProof.CompletedFixture().Bag);
             var p=NativeProfile.NoOoluth;
             p.FinishOpening();p.RememberCityArrival(2);p.RememberHotelNight(true);p.RememberMinaDreamDuel();
             p.RememberMinaDreamWake();p.RememberCityLabBriefing();SyncStoryBarriers(terrain);
             connected=true;GrantNarrativeExplorerEquipment();
+            NativeProfile.QuestNotices=new();NativeProfile.QuestNotices.Observe(ReadQuests());
             p.ObserveConvoy(NoOoluthProgress.Convoy.Wake);
             inventory.Quests.Discover("pump");
             p.TraceCalf(NoOoluthProgress.Track.Roof);
@@ -59,6 +117,8 @@ public partial class NoOoluth
             scroll.ScrollVertical=(int)scroll.GetVScrollBar().MaxValue;await Frame("01b-registre-defile");
             if(scroll.ScrollVertical<=0)throw new Exception("Le registre doit réellement défiler jusqu’aux dernières quêtes.");
             scroll.ScrollVertical=0;
+            if(NativeProfile.QuestNotices.Current is not {Completed:false}||NativeProfile.QuestNotices.PendingCount==0)
+                throw new Exception("Le HUD ne présente pas les nouvelles quêtes simultanées.");
             GD.Print("QUEST_SCROLL_ALL_OK : tous les suivis visibles, défilement natif et focus clavier.");
             _UnhandledInput(new InputEventKey{Keycode=GameControls.QuestKey,Pressed=true});
             if(!notebook.IsOpen)throw new Exception("Le raccourci de quête ne fonctionne pas.");

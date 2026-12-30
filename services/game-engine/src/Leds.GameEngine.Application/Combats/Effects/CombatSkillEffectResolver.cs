@@ -15,7 +15,6 @@ namespace Leds.GameEngine.Application.Combats.Effects;
 
 public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolver
 {
-    private sealed record ResourcePayment(int VitalityCost, bool IsLethal);
     private readonly ICombatantTypeProfileProvider _typeProfileProvider;
 
     private static readonly CombatantSkill CounterGuardRiposte = CombatantSkill.Create(
@@ -56,6 +55,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (combat is TacticalCombat && TacticalBasicAttack.Is(skill))
             skill = TacticalBasicAttack.For(actor);
 
+        ValidateResources(combat, actor, skill, targets.First());
+
         if (skill.Key == AnnexEnemySkills.Stones)
         {
             int stones=AnnexEnemySkills.StoneCount(actor);
@@ -72,11 +73,10 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         // including the normally guaranteed basic attack.
         if (ResolveEffectType(skill) == "Damage" && CombatBlindness.Consume(actor))
         {
-            var missedPayment = ConsumeResources(combat, actor, skill, targets.First());
+            ConsumeResources(combat, actor, skill, targets.First());
             var misses = targets.Where(target => !target.IsDefeated).Select(target =>
                 CreateLog("AttackMissed", $"{actor.DisplayName} rate {skill.DisplayName} contre {target.DisplayName} (Aveuglement).",
                     actor, skill, [target])).ToList();
-            if (missedPayment.IsLethal && !actor.IsDefeated) actor.ApplyVitalityDamage(actor.CurrentVitality);
             return new CombatSkillEffectResolution(misses);
         }
 
@@ -105,12 +105,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         TacticalCombat.CounterGuardReaction? interception = null;
         List<Guid>? secondOpeningCandidates = possibleRiposte?.CounterGuardDelayedWindows.Count > 0 ? [] : null;
 
-        // Players pay mana/charge to cast (enemies cast freely); affordability was
-        // already validated for player-side actors.
+        // Both sides pay the complete cost before casting.
         var goldProtectsAtCast = skill.Key == MinaCombatKit.GoldExperience && MinaCombatKit.IsCritical(actor);
-        var payment = ConsumeResources(combat, actor, skill, targets.First());
-        if (payment.IsLethal)
-            skill = skill.WithPowerMultiplier(1.5);
+        ConsumeResources(combat, actor, skill, targets.First());
         var leapBattle = combat as TacticalCombat;
         var isLeap = leapBattle is not null
             && targets.Any(target => SideBattleTargeting.IsLeapingStrike(leapBattle, actor, skill, target));
@@ -185,7 +182,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                         .ToDictionary(t => t.Id.Value, t => (t.CurrentVitality,t.Guard))
                     : null;
                 hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
-                    allyRedirects, allowCounterGuard: true, out interception, damageMultiplier:skill.Key==AnnexEnemySkills.Silk?1.30m:GhostEnemySkills.HasTrinket(combat,actor,skill)?1.05m:1m,
+                    allyRedirects, allowCounterGuard: true, out interception, damageMultiplier:IntrinsicSkillDamageMultiplier(combat,actor,skill),
                     secondOpeningCandidates: secondOpeningCandidates, talentEvents: watcherEvents);
                 if (drainBefore != null && !actor.IsDefeated)
                 {
@@ -278,17 +275,6 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 ? tactical.Allies.Concat(tactical.Enemies).First(unit => unit.Id.Value == redirect.ProtectorId) : target)
                 .DistinctBy(target => target.Id).ToArray();
         ApplySkillStatus(combat, actor, skill, redirectedTargets, logEntries, attackLanded, hitTargetIds);
-
-        if (payment.IsLethal && !actor.IsDefeated)
-        {
-            actor.ApplyVitalityDamage(actor.CurrentVitality);
-            logEntries.Add(CreateLog(
-                "LethalManaSacrifice",
-                $"{actor.DisplayName} sacrifices all remaining Vitality to complete {skill.DisplayName}.",
-                actor,
-                skill,
-                [actor]));
-        }
 
         if (masteredLeap)
         {
@@ -483,33 +469,31 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         return true;
     }
 
-    private static ResourcePayment ConsumeResources(ICombatContext combat, Combatant actor, CombatantSkill skill, Combatant? target = null)
+    private static (int Mana,int Charge) ValidateResources(ICombatContext combat, Combatant actor, CombatantSkill skill, Combatant? target = null)
     {
         if (combat is TacticalCombat && (TacticalBasicAttack.Is(skill) || TacticalBasicGuard.Is(skill)))
-            return new ResourcePayment(0, false);
+            return (0,0);
         var manaCost = EffectiveManaCost(combat, actor, skill, target);
-        var reductionPercent = actor.EffectiveSkillCostReductionPercent;
-        var chargeCost = ApplyCostReduction(skill.ChargeCost, reductionPercent);
-
+        var chargeCost = ApplyCostReduction(skill.ChargeCost, actor.EffectiveSkillCostReductionPercent);
+        if (actor.Mana < manaCost)
+            throw new DomainException("Mana insuffisant.");
         if (actor.Charge < chargeCost)
             throw new DomainException(
                 $"{actor.DisplayName} does not have enough Charge for {skill.DisplayName}.");
+        return (manaCost,chargeCost);
+    }
 
-        var missingMana = Math.Max(0, manaCost - actor.Mana);
-        var vitalityCost = missingMana * 2;
-        var isLethal = vitalityCost >= actor.CurrentVitality && vitalityCost > 0;
-
-        actor.SpendMana(Math.Min(actor.Mana, manaCost));
-        actor.SpendCharge(chargeCost);
-
-        if (vitalityCost > 0 && !isLethal)
-            actor.ApplyVitalityDamage(vitalityCost);
-
-        return new ResourcePayment(vitalityCost, isLethal);
+    private static void ConsumeResources(ICombatContext combat, Combatant actor, CombatantSkill skill, Combatant? target = null)
+    {
+        var (mana,charge) = ValidateResources(combat,actor,skill,target);
+        actor.SpendMana(mana);
+        actor.SpendCharge(charge);
     }
 
     internal static int EffectiveManaCost(ICombatContext combat, Combatant actor, CombatantSkill skill, Combatant? target = null)
     {
+        if (combat is TacticalCombat && (TacticalBasicAttack.Is(skill) || TacticalBasicGuard.Is(skill)))
+            return 0;
         // Mina's "Protection de Him'Lit" (-5%, permanent) is the only source of this
         // today — see Combatant.EffectiveSkillCostReductionPercent.
         var reductionPercent = actor.EffectiveSkillCostReductionPercent;
@@ -1008,8 +992,17 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 target = shield;
             }
 
-            // Phase only blocks direct damage, never a later periodic status tick.
-            if (actor.Side != target.Side && AnnexEnemySkills.IsIntangible(target))
+            // The Veilleur's shield consumes itself at the first landed direct
+            // strike. Existing periodic effects keep ticking normally; attached
+            // on-hit effects cannot pass through an absorbed strike.
+            if (actor.Side != target.Side && PrologueEnemySkills.ConsumeDisappearance(target))
+            {
+                logEntries.Add(CreateLog("ImmuneHit", $"{target.DisplayName} réapparaît après avoir absorbé une attaque.", actor, skill, [target]));
+                continue;
+            }
+
+            // Tunnel remains a timed phase (not a one-hit shield).
+            if (actor.Side != target.Side && AnnexEnemySkills.IsBurrowed(target))
             {
                 hitTargetIds.Add(target.Id.Value);
                 logEntries.Add(CreateLog("ImmuneHit", $"{target.DisplayName} est intangible : aucun dégât direct.", actor, skill, [target]));
@@ -1074,12 +1067,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 : (focused ? .95m : damageMultiplier)
                 * (sharingProtector is null ? battle?.CounterGuardDamageMultiplier(target, riposte?.Protector == target) ?? 1m : 1m)
                 * LeapingStrikeDamageMultiplier(combat, actor, skill, target, allowCounterGuard)
-                * FrenzyOutgoingDamageMultiplier(combat, actor)
-                * TacticalCombat.FlurryOutgoingDamageMultiplier(actor)
-                * (1m + actor.TrainingBossEffectMagnitude(TacticalCombat.TrainingBossRally) / 100m)
+                * CasterConditionMultiplier(combat, actor)
                 * (bossRedirect ? 1.5m : 1m)
                 * TacticalCombat.WatcherIncomingMultiplier(target)
-                * (1m + (TacticalCombat.WatcherStatus(actor, TacticalCombat.WatcherFury)?.Magnitude ?? 0) / 100m)
                 * (TacticalCombat.WatcherTalent(actor, "Inquisition", 4)
                    && TacticalCombat.WatcherStatus(target, TacticalCombat.WatcherSentence)?.FirstStackSourceId == actor.Id.Value
                     ? 1.05m : 1m)
@@ -1525,9 +1515,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (effect is not ("Damage" or "Heal") || target.IsDefeated)
             return null;
 
-        var missingMana = Math.Max(0, EffectiveManaCost(combat, actor, skill, target) - actor.Mana);
-        if (missingMana > 0 && missingMana * 2 >= actor.CurrentVitality)
-            skill = skill.WithPowerMultiplier(1.5);
+        if (actor.Mana < EffectiveManaCost(combat,actor,skill,target))return null;
 
         if (effect == "Heal")
         {
@@ -1538,7 +1526,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (actor.Side == CombatantSide.Player && combat.TrainingBossShieldFor(target) is { } shield)
             return new(target.Id.Value, "Damage", 0, RedirectedToName: shield.DisplayName);
 
-        if (actor.Side != target.Side && AnnexEnemySkills.IsIntangible(target))
+        if (actor.Side != target.Side && (AnnexEnemySkills.IsBurrowed(target) ||
+            (PrologueEnemySkills.IsDisappeared(target) && !combat.IsPorteurFlurry(actor,skill))))
             return new(target.Id.Value, "Damage", 0, "Immune");
 
         if (TacticalBasicAttack.Is(skill))
@@ -1572,7 +1561,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         var sharing = combat.SharedProtectionFor(actor, target, skill) is not null;
         var amount = ScaleDamage(outcome.FinalAmount, (sharing ? 1m : combat.CounterGuardDamageMultiplier(target))
             * LeapingStrikeDamageMultiplier(combat, actor, skill, target)
-            * FrenzyOutgoingDamageMultiplier(combat, actor) * TacticalCombat.FlurryOutgoingDamageMultiplier(actor)
+            * CasterConditionMultiplier(combat, actor)
             * TacticalCombat.WatcherIncomingMultiplier(target)
             * combat.ButlerDamageMultiplier(actor, target)
             * PlateauDamageMultiplier(combat, actor, target, skill, secondary: false)
@@ -1581,9 +1570,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 * ThomasTalents.NeutralTacticalBonus(actor,target,skill,combat.EmotionalAffinityMatrix,attackType)
             * ThomasTalents.OutgoingMultiplier(combat, actor, target, skill)
             * ManeTalents.DirectDamageMultiplier(actor, target)
-            * (skill.Key == ManeTalents.Compassion ? ManeTalents.CompassionAttackMultiplier(skill) : 1m)
             * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
-            * elan * (skill.Key==AnnexEnemySkills.Silk?1.30m:GhostEnemySkills.HasTrinket(combat,actor,skill)?1.05m:1m));
+            * elan * IntrinsicSkillDamageMultiplier(combat,actor,skill));
         if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)
             amount = 0;
         if (sharing)
@@ -1626,8 +1614,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     private static int ResolveDamagePower(
         ICombatContext combat, Combatant actor, Combatant target, CombatantSkill skill)
     {
-        var basePower = combat is TacticalCombat
-            ? TacticalBasePower(actor, target, skill)
+        return combat is TacticalCombat
+            ? ResolveTacticalPower(combat, actor, skill, target)
             : ApplyStatMultiplier(
                 skill.BasePower,
                 StatModifierDamageMultiplier(skill, actor, target)
@@ -1635,34 +1623,27 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 * PhysicalCategoryDamageMultiplier(skill, actor)
                 * FireDamageMultiplier(skill, actor)
                 * DuelDamageAsymmetryMultiplier(combat, skill));
-
-        if (combat is TacticalCombat)
-        {
-            basePower = ApplyStatMultiplier(
-                basePower,
-                MagicCategoryDamageMultiplier(skill, actor, target)
-                * PhysicalCategoryDamageMultiplier(skill, actor)
-                * FireDamageMultiplier(skill, actor)
-                * DuelDamageAsymmetryMultiplier(combat, skill));
-        }
-        return basePower;
     }
 
-    private static int TacticalBasePower(
-        Combatant actor,
-        Combatant target,
-        CombatantSkill skill)
+    // The same formula serves actual impacts and the target-free card. A
+    // missing recipient means exactly zero defense and zero incoming reduction.
+    private static int ResolveTacticalPower(ICombatContext combat, Combatant actor, CombatantSkill skill, Combatant? target)
     {
         var isMagic = string.Equals(skill.Category, "Magic", StringComparison.OrdinalIgnoreCase);
         var attack = isMagic ? actor.EffectiveMagicAttack : actor.EffectiveAttackPower;
-        var defense = isMagic ? target.EffectiveMagicDefense : target.EffectiveDefense;
-        return TacticalDamageFormula.CalculateBaseDamage(skill.BasePower, attack, defense);
+        var defense = isMagic ? target?.EffectiveMagicDefense : target?.EffectiveDefense;
+        return ApplyStatMultiplier(
+            TacticalDamageFormula.CalculateBaseDamage(skill.BasePower, attack, defense ?? 0),
+            MagicCategoryDamageMultiplier(skill, actor, target)
+            * PhysicalCategoryDamageMultiplier(skill, actor)
+            * FireDamageMultiplier(skill, actor)
+            * DuelDamageAsymmetryMultiplier(combat, skill));
     }
 
     // Magic-category skills (e.g. Pomenian's "Connaissance académique") are boosted
     // by the caster's magic damage bonus and mitigated by the target's magic damage
     // reduction; Physical-category skills are untouched by either.
-    private static double MagicCategoryDamageMultiplier(CombatantSkill skill, Combatant actor, Combatant target)
+    private static double MagicCategoryDamageMultiplier(CombatantSkill skill, Combatant actor, Combatant? target)
     {
         if (!string.Equals(skill.Category, "Magic", StringComparison.OrdinalIgnoreCase))
         {
@@ -1670,7 +1651,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         }
 
         var bonus = 1.0 + actor.EffectiveMagicDamageBonusPercent / 100.0;
-        var reduction = 1.0 - Math.Min(target.EffectiveMagicDamageReductionPercent, 100) / 100.0;
+        var reduction = 1.0 - Math.Min(target?.EffectiveMagicDamageReductionPercent ?? 0, 100) / 100.0;
         return Math.Max(0.0, bonus * reduction);
     }
 

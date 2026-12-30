@@ -565,6 +565,7 @@ public partial class MainMenu : Control
     void ResumeSnapshot(NativePrologueSave.Snapshot checkpoint)
     {
         NativeProfile.NewPrologue=false;NativeProfile.ArrivingFromClearing=false;
+        NativeProfile.QuestNotices=new();
         NativeProfile.Resume=checkpoint;NativeProfile.ResumeCamp=false;
         NativeProfile.Name=checkpoint.Name??"";
         NativeProfile.NoOoluth=NoOoluthProgress.Restore(checkpoint.NoOoluth);
@@ -606,7 +607,7 @@ public partial class MainMenu : Control
             {
                 NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=false;
                 NativeProfile.Resume=null;
-                NativeProfile.NewPrologue=true;NativeProfile.Inventory=new();NativeProfile.NoOoluth=new();NativeProfile.WorldTime=new();
+                NativeProfile.NewPrologue=true;NativeProfile.QuestNotices=new(announceInitial:true);NativeProfile.Inventory=new();NativeProfile.NoOoluth=new();NativeProfile.WorldTime=new();
                 NativeProfile.Name=name;
                 NativePrologueSave.StartNewClock();
                 TransitionTo(NativeProfile.ClearingScene,true);

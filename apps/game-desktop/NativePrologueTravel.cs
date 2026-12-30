@@ -84,6 +84,14 @@ internal static class NativePrologueTravel
     };
 
     internal static void Pass(SceneTree tree,NativePrologueSave.Snapshot destination,ExplorationPassageSequence.Walk? walk=null)
+        =>PassCore(tree,destination,walk,animateArrival:true);
+
+    // Combat is not a map passage. Resume the exact authoritative foot in
+    // the checkpoint; no walking puppet, entry offset or held-key gate.
+    internal static void ResumeEncounter(SceneTree tree,NativePrologueSave.Snapshot destination)
+        =>PassCore(tree,destination,null,animateArrival:false);
+
+    static void PassCore(SceneTree tree,NativePrologueSave.Snapshot destination,ExplorationPassageSequence.Walk? walk,bool animateArrival)
     {
         if(!NativePrologueSave.Valid(destination)||!ResourceLoader.Exists(ScenePath(destination.Scene)))
             throw new InvalidOperationException("Destination du prologue incompatible.");
@@ -95,19 +103,19 @@ internal static class NativePrologueTravel
             NativeProfile.ArrivingFromClearing=false;
             if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(destination))
                 GD.PushWarning("Impossible d’enregistrer le passage du prologue.");
-            justArrived=destination.Scene;
-        },walk);
+            justArrived=animateArrival?destination.Scene:null;
+        },walk,forceLoadInVerification:!animateArrival&&OS.GetCmdlineUserArgs().Contains("--ghost-quest-smoke"));
     }
 
     internal static async void LoadScene(SceneTree tree,string scenePath,string title,Action prepare,
-        ExplorationPassageSequence.Walk? walk=null)
+        ExplorationPassageSequence.Walk? walk=null,bool forceLoadInVerification=false)
     {
         var source=tree.CurrentScene;
         try
         {
             // Legacy deterministic proofs exercise the identical threshold
             // and handoff without waiting for wall-clock choreography.
-            if(NativePrologueSave.SuppressWrites&&!OS.GetCmdlineUserArgs().Contains("--passage-visual-smoke"))
+            if(NativePrologueSave.SuppressWrites&&!forceLoadInVerification&&!OS.GetCmdlineUserArgs().Contains("--passage-visual-smoke"))
             {
                 prepare();
                 if(tree.ChangeSceneToFile(scenePath)!=Error.Ok)throw new InvalidOperationException("Passage impossible.");
@@ -144,6 +152,11 @@ internal static class NativePrologueTravel
             }
             catch(Exception e)
             {
+                if(forceLoadInVerification)
+                {
+                    loading.SetProcessInput(false);loading.QueueFree();
+                    GD.PushError("Retour de combat : "+e);tree.Quit(1);return;
+                }
                 GD.PushWarning("Passage : "+e.Message);
                 loading.Error("Impossible de charger cette pièce.",()=>LoadScene(tree,scenePath,title,prepare,null));
             }

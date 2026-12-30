@@ -45,7 +45,7 @@ internal static class CombatArtActions
         if(battle.NextActionRestrictedToBasicAttack)return "Loi de l’Éloge Funèbre : seule l’attaque de base est disponible.";
         if(CombatArts.HasUsed(battle,actor))return "Un Art a déjà été utilisé par ce personnage dans ce combat.";
         if(!CharacterArts.CanUseInCombat(art,actor.SourceDefinitionKey,run.ArtsIntroduced,actor.Mana,art.CombatManaCost,[]))
-            return "Mana insuffisante.";
+            return "Mana insuffisant.";
         return null;
     }
 

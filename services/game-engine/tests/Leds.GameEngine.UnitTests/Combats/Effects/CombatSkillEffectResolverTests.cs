@@ -135,6 +135,7 @@ public sealed class CombatSkillEffectResolverTests
             "canon.skill.flamme-froide", "Flamme froide", "Damage", "SingleEnemy", "Damage",
             manaCost: 8, chargeCost: 0, basePower: 10, category: "Magic", emotionalRegister: "Neutral");
 
+        ally.GainMana(skill.ManaCost); // An affordable cast; this fixture tests effects, not resource rejection.
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
         enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
@@ -154,6 +155,7 @@ public sealed class CombatSkillEffectResolverTests
             "canon.skill.flamme-froide", "Flamme froide", "Damage", "SingleEnemy", "Damage",
             manaCost: 8, chargeCost: 0, basePower: 10, category: "Magic", emotionalRegister: "Neutral");
 
+        ally.GainMana(skill.ManaCost); // An affordable cast; this fixture tests effects, not resource rejection.
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
         enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
@@ -173,6 +175,7 @@ public sealed class CombatSkillEffectResolverTests
             "canon.skill.flamme-froide", "Flamme froide", "Damage", "SingleEnemy", "Damage",
             manaCost: 8, chargeCost: 0, basePower: 10, category: "Magic", emotionalRegister: "Neutral");
 
+        ally.GainMana(skill.ManaCost); // An affordable cast; this fixture tests effects, not resource rejection.
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
         enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
@@ -546,6 +549,7 @@ public sealed class CombatSkillEffectResolverTests
             "canon.skill.creation", "Création", "Buff", "SingleEnemy", "CopySkills",
             manaCost: 20, chargeCost: 0, basePower: 10, emotionalRegister: "Neutral");
 
+        ally.GainMana(skill.ManaCost); // An affordable cast; this fixture tests effects, not resource rejection.
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
         ally.Skills.Should().Contain(s => s.Key == "canon.skill.flamme-froide");

@@ -7,7 +7,7 @@ public partial class TempleAnnex
     PrayerMode prayerMode;
     bool PrayerDialogueOpen=>prayerMode!=PrayerMode.None;
     NativeConversationOverlay? prayerDialog;
-    Button? prayerArtMarker;
+    Button? prayerArtMarker,prayerObservationMarker;
     Vector2 prayerFoot,prayerStand;
     bool prayerPending,prayerDirect;
     readonly DialogueCursor<(string Key,string Name,string Text)> prayerSpeech=new(l=>l.Text,NativeUi.Paginate);
@@ -22,13 +22,16 @@ public partial class TempleAnnex
         prayerStand=Grid.Recover(extent*new Vector2(.5f,.635f),link.Entry);
         if(Grid.Path(link.Entry,prayerStand).Length==0||!arts.Contains(prayerStand,prayerFoot))
             throw new InvalidDataException("Inscription de la salle de prière inaccessible.");
-        prayerArtMarker=ArtInteractionMarker.Create("thomas",()=>
+        void ApproachPrayer()
         {
             if(!CanExplore)return;
             if(foot.DistanceTo(prayerStand)<75||PrayerArtReady)OpenPrayer();
             else{Go(prayerStand);prayerPending=path.Count>0;}
-        });
+        }
+        prayerArtMarker=ArtInteractionMarker.Create("thomas",ApproachPrayer);
+        prayerObservationMarker=ObservationMarker.Create("Observer la statue et son inscription",ApproachPrayer);
         hud.AddChild(prayerArtMarker);
+        hud.AddChild(prayerObservationMarker);
         prayerDialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(prayerDialog);prayerDialog.Hide();
         prayerDialog.GuiInput+=e=>
         {
@@ -39,10 +42,15 @@ public partial class TempleAnnex
 
     void LayoutPrayerMarker()
     {
-        if(prayerArtMarker==null)return;
+        if(prayerArtMarker==null||prayerObservationMarker==null)return;
         var bag=NativeProfile.Inventory;
-        ArtInteractionMarker.Place(prayerArtMarker,"thomas",world.Transform,prayerFoot,GetViewportRect().Size,
-            CanExplore&&!bag.SilentPrayerRead,bag.ArtsIntroduced);
+        var viewport=GetViewportRect().Size;
+        // A visible loupe at the foot of the statue remains readable even before
+        // the Arts lesson. Keep the existing Art explanation alongside it.
+        ObservationMarker.Place(prayerObservationMarker,world.Transform,prayerStand,viewport,CanExplore,
+            bag.SilentPrayerRead,offset:0);
+        ArtInteractionMarker.Place(prayerArtMarker,"thomas",world.Transform,prayerFoot,viewport,
+            CanExplore&&!bag.SilentPrayerRead,bag.ArtsIntroduced,offset:44);
     }
     bool PrayerArtReady=>IsPrayerRoom&&arts.ContextOwner=="thomas"&&arts.Contains(foot,prayerFoot);
     IEnumerable<Vector2> PrayerArtTargets()=>IsPrayerRoom&&!NativeProfile.Inventory.SilentPrayerRead&&arts.ContextOwner=="thomas"?[prayerFoot]:[];
@@ -217,7 +225,7 @@ public partial class TempleAnnex
                 &&link.RestoreFoot(legacy).DistanceTo(link.Entry)<8,"Ancienne géométrie de sauvegarde.");
             foot=extent*new Vector2(.31f,.765f);Layout(0,0);await Capture("salle-priere-echelle");
             foot=link.Entry;Layout(0,0);
-            Check(prayerArtMarker is {Visible:true}&&prayerArtMarker.Text.Contains("À déchiffrer"),"Indice discret avant les Arts.");
+            Check(prayerArtMarker is {Visible:true}&&prayerArtMarker.Text.Contains("À déchiffrer")&&prayerObservationMarker is {Visible:true}, "Loupe au pied de la statue et indice avant les Arts.");
             var click=world.GetGlobalTransformWithCanvas()*prayerFoot;
             Check(PrayerInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=click}),
                 "Clic sur le socle indisponible.");
@@ -238,7 +246,7 @@ public partial class TempleAnnex
             await Capture("inscription-dechiffree");
             while(prayerMode==PrayerMode.Reading)AdvancePrayer();
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-            Check(CanExplore&&bag.Experience.Read("porteur").Total==10&&bag.Experience.Read("mane").Total==10,"Gain unique de groupe.");
+            Check(CanExplore&&bag.Experience.Read("porteur").Total==10&&bag.Experience.Read("mane").Total==10&&prayerObservationMarker is {Visible:true}&&prayerArtMarker is {Visible:false},"Gain unique de groupe et loupe de relecture.");
             var saved=bag.Export();NativeProfile.Inventory=NativePrologueInventory.Restore(saved);bag=NativeProfile.Inventory;
             Approach();
             Check(prayerMode==PrayerMode.Reading,"Relecture libre.");

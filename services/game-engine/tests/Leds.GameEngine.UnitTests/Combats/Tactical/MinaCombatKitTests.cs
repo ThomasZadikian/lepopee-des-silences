@@ -351,17 +351,31 @@ public sealed class MinaCombatKitTests
     }
 
     [Fact]
-    public void PayingManaWithVitalityDoesNotChangeTheSelectedGoldExperienceMode()
+    public void UnaffordableGoldExperienceCannotConsumeVitalityOrChangeTheSelectedMode()
     {
         var (battle, mina, ally, _, _) = Fight("crazy-diamond", 5, final: true);
         mina.ApplyVitalityDamage(mina.CurrentVitality - 12);
         mina.SpendMana(mina.Mana - 23);
         var gold = Skill(mina, MinaCombatKit.GoldExperience);
         SideBattleTargeting.LegalCenters(battle, mina, gold).Should().Contain(ally);
+        var projection=TacticalCombatRuntimeDto.FromDomain(battle).Allies.Single(a=>a.Combatant.Id==mina.Id.Value)
+            .Combatant.Skills.Single(s=>s.Key==gold.Key);
+        projection.LegalTargetIds.Should().BeEmpty();
+        projection.UnavailableReason.Should().Contain("Mana insuffisant");
 
-        new CombatSkillEffectResolver().Resolve(battle, mina, gold, [ally]);
+        var resolver=new CombatSkillEffectResolver();
+        var act=()=>resolver.Resolve(battle, mina, gold, [ally]);
+        act.Should().Throw<Leds.GameEngine.Domain.Common.DomainException>().WithMessage("*Mana insuffisant*");
+        mina.CurrentVitality.Should().Be(12);
+        mina.Mana.Should().Be(23);
+        MinaCombatKit.Find(ally, MinaCombatKit.GoldHeal).Should().BeNull();
+        MinaCombatKit.Find(mina, MinaCombatKit.GoldGuard).Should().BeNull();
 
-        mina.CurrentVitality.Should().Be(8);
+        mina.GainMana(gold.ManaCost-mina.Mana);
+        resolver.Resolve(battle, mina, gold, [ally]);
+
+        mina.CurrentVitality.Should().Be(12, "mana is the only resource consumed");
+        mina.Mana.Should().Be(0);
         MinaCombatKit.Find(ally, MinaCombatKit.GoldHeal).Should().NotBeNull();
         MinaCombatKit.Find(mina, MinaCombatKit.GoldGuard).Should().BeNull();
     }

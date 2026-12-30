@@ -94,7 +94,7 @@ public sealed class CopistesBehaviorsTests
         var encrier = Combatant.CreateEnemy("canon.enemy.encrier-vivant", "Encrier", "Support", 58, [recharge]);
         var starvedAlly = Combatant.CreateEnemy("canon.enemy.copiste-aveugle", "Copiste", "Disruptor", 46, [], mana: 20);
         // TacticalCombat.Create immediately begins the first active combatant's turn,
-        // which regenerates 5% of MaxMana (here +1) — whoever that turns out to be per
+        // which regenerates 4% of MaxMana (here +1) — whoever that turns out to be per
         // initiative order. Spend enough that the fixture stays under the 12 threshold
         // even if starvedAlly itself gets that regen tick (20-10=10, +1 worst case = 11).
         starvedAlly.SpendMana(10);

@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Nodes;
@@ -44,9 +45,8 @@ public sealed class CombatSkillEffectResolverCostReductionTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // ConsumeResources now clamps spend to what's available rather than going
-        // negative (a mana shortfall instead converts into vitality damage) — granted
-        // exactly the cost above, so both resources land at exactly zero.
+        // The entire cost must be available; exactly the cost was granted,
+        // so both resources land at zero.
         ally.Mana.Should().Be(0);
         ally.Charge.Should().Be(0);
     }
@@ -70,7 +70,7 @@ public sealed class CombatSkillEffectResolverCostReductionTests
     }
 
     [Fact]
-    public void Resolve_ShouldNotReduceEnemyResourceCost_RegardlessOfCostReductionStat()
+    public void Resolve_ShouldRejectUnaffordableEnemyResourceCost()
     {
         var (combat, ally, enemy) = CreateCombat(0, 0);
         // chargeCost 0 here — ConsumeResources unconditionally requires actor.Charge >=
@@ -78,8 +78,9 @@ public sealed class CombatSkillEffectResolverCostReductionTests
         // would throw before ever reaching the mana behavior this test targets.
         var skill = CreateSkill(20, 0);
 
-        _resolver.Resolve(combat, enemy, skill, [ally]);
-
-        enemy.Mana.Should().Be(0, because: "enemies cast freely — cost reduction only ever applies to the player side.");
+        var before=(enemy.CurrentVitality,enemy.Mana,ally.CurrentVitality);
+        var act=()=>_resolver.Resolve(combat, enemy, skill, [ally]);
+        act.Should().Throw<DomainException>().WithMessage("*Mana insuffisant*");
+        (enemy.CurrentVitality,enemy.Mana,ally.CurrentVitality).Should().Be(before);
     }
 }
