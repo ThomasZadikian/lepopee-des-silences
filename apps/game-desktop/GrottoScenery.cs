@@ -29,7 +29,9 @@ internal sealed class GrottoScenery
     readonly PointLight2D lantern;
     readonly Node2D[] runes;
     readonly List<PointLight2D> wallLights=[];
-    readonly ExplorationPassageMarker returnMarker;
+    readonly ExplorationPassageMarker returnMarker,fernMarker;
+    internal bool PassageMarkersVisible {get;set;}=true;
+    internal bool FernPassageAvailable {get;set;}=true;
     readonly ShaderMaterial redPaint,doorPaint,gasPaint;
     readonly Node2D gasPass;
     float gasMix,doorMix;
@@ -182,6 +184,7 @@ internal sealed class GrottoScenery
                 throw new InvalidDataException("Végétation traversable à son appui : "+prop.Sprite.Name);
         }
         returnMarker=new(Layers["Seuils"],"Retour",Arrival,Entrance,Grid,reduced);
+        fernMarker=new(Layers["Seuils"],"Faille",NativePrologueTravel.GrottoFernReturn,DoorApproach,Grid,reduced);
 
         runes=RuneAnchors.Select((at,i)=>{
             var n=new Node2D{Name="Rune"+(i+1),Position=at,ZIndex=-1600,Material=additive};
@@ -299,7 +302,7 @@ internal sealed class GrottoScenery
     internal void Update(Vector2 foot,Vector2 focus,bool flip,float dt)
     {
         if(!still)time+=dt;
-        returnMarker.Update(time,true);
+        returnMarker.Update(time,PassageMarkersVisible);fernMarker.Update(time,PassageMarkersVisible&&FernPassageAvailable&&!DoorClosed);
         if(gasPass.Visible){gasPaint.SetShaderParameter("clock",time);if(!still)gasPass.QueueRedraw();}
         lantern.Position=foot+new Vector2(flip?-20:20,-40);
         heroShadow.Position=foot+new Vector2(-5,3);

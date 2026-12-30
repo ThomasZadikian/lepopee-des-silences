@@ -10,7 +10,7 @@ internal static class CampaignPickupCatalog
 {
     internal enum Gate { None, Arts, Fern, ExplorerKit }
     internal sealed record Pickup(string Site,string ItemKey,RunItemOrigin Origin,
-        bool CanConsume=true,Gate Requirement=Gate.None,bool GrantOnly=false,DiscoveryKind? Discovery=null,bool CompletesArt=false);
+        bool CanConsume=true,Gate Requirement=Gate.None,bool GrantOnly=false,DiscoveryKind? Discovery=null,bool CompletesArt=false,string? StartsQuest=null);
     static RunItemOrigin At(string place)=>new(RunItemOriginKind.Exploration,place);
     static RunItemOrigin Gift(string place,string actor)=>new(RunItemOriginKind.Gift,place,actor);
     static readonly IReadOnlyDictionary<string,Pickup> definitions=Build();
@@ -23,11 +23,11 @@ internal static class CampaignPickupCatalog
     {
         Dictionary<string,Pickup> sites=new(StringComparer.Ordinal);
         void Add(IEnumerable<string> keys,string item,RunItemOrigin origin,bool consumable=true,Gate gate=Gate.None,
-            bool grant=false,DiscoveryKind? discovery=null,bool art=false)
+            bool grant=false,DiscoveryKind? discovery=null,bool art=false,string? quest=null)
         {
             if(!CampaignItemCatalog.Contains(item))throw new InvalidDataException("Définition de trouvaille inconnue : "+item);
             foreach(var key in keys)
-                if(!sites.TryAdd(key,new(key,item,origin,consumable,gate,grant,discovery,art)))
+                if(!sites.TryAdd(key,new(key,item,origin,consumable,gate,grant,discovery,art,quest)))
                     throw new InvalidDataException("Site de trouvaille dupliqué : "+key);
         }
         var camp=At("Camp des fouilles");var basile=Gift("Camp des fouilles","Maître d’œuvre Basile");
@@ -35,7 +35,7 @@ internal static class CampaignPickupCatalog
         var fern=At("Faille des fougères");
         Add(CrystalSites,TrinketKey,camp,false,discovery:DiscoveryKind.Veil);
         Add(HerbSites,ClearingEncounter.HerbKey,camp,discovery:DiscoveryKind.Veil);
-        Add([PencilSite],PencilKey,vestibule,discovery:DiscoveryKind.Veil);
+        Add([PencilSite],PencilKey,vestibule,discovery:DiscoveryKind.Veil,quest:"alex");
         Add([BlueSite],EngravedStones.BlueKey,vestibule,discovery:DiscoveryKind.Veil);
         Add([LensRedSite],EngravedStones.RedKey,lens);
         Add([LensHiddenRedSite],EngravedStones.RedKey,lens,gate:Gate.Arts,discovery:DiscoveryKind.Veil,art:true);

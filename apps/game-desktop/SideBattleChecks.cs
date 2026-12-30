@@ -63,6 +63,17 @@ public partial class SideBattle
            selection.Previews.FirstOrDefault(p=>p.TargetId==sentinel) is not {GuardAbsorbed:6,Amount:0,CasterHeal:0})
             throw new Exception("Prévision de soin ou de garde invalide.");
         CommandKey(Key.Enter);
+        for(int i=0;i<100&&duration>0&&!(phase=="action"&&cue?.SkillKey=="skill.porteur.perce-nuit");i++)Next();
+        if(phase!="action"||cue?.SkillKey!="skill.porteur.perce-nuit")
+            throw new Exception("Perce-nuit : passage de dessin de combat introuvable.");
+        // Exercise the real CanvasItem before, then after contact, not only
+        // the static target screen or the atlas manifest.
+        AdvanceReplayTime(contactAt*.65f);
+        await DrawPage("");
+        AdvanceReplayTime(contactAt-elapsed+.12f);
+        if(!hit)throw new Exception("La pose d'impact n'a pas suivi le contact de Perce-nuit.");
+        await DrawPage("");
+        GD.Print("BATTLE_EFFECT_DRAW_OK : peinture réelle avant et après le contact de Perce-nuit.");
         FinishReplay();
         CommandKey(Key.P);
         FinishReplay();

@@ -74,7 +74,7 @@ public partial class TempleLentilles : Node2D
             quickArts.AllowContextualSoothe=()=>!NativeProfile.Inventory.LensRatHealed;
             folieMarker=new ExplorationPassageMarker(world,"Folie",rockStand,exit,scenery.Grid,reduced);
             folieMarker.Update(0,false);
-            TempleAnnexLinks.Mount(world,"lentilles",Grid,entrance,reduced);
+            MountLensPassages();
             if(connected&&NativeProfile.ArtsIntroduced)
             {
                 var restored=new Vector2(resume!.X,resume.Y);
@@ -290,7 +290,7 @@ public partial class TempleLentilles : Node2D
         artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         if(lessonHalo!=null)
         {
-            folieMarker?.Update(arrivalClock,connected&&CanEnterFolie&&PuzzleFree);
+            folieMarker?.Update(arrivalClock,connected&&CanEnterFolie&&PuzzleFree);LayoutLensPassages();
             LayoutPuzzleHints();LayoutRatHint();supplyChest?.Layout();RenderLessonEffects();NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
             returnBubble.Visible=connected&&!dialog.Visible&&!notebook.IsOpen&&!transitioning&&!PuzzleBusy&&foot.DistanceTo(entrance)<95;
             var p=world.Transform*(entrance-new Vector2(0,110));
@@ -302,6 +302,7 @@ public partial class TempleLentilles : Node2D
     {
         void Require(bool condition,string error){if(!condition)throw new InvalidOperationException(error);}
         PrologueVisualChecks.VerifyLive(this,"lentilles",hero);
+        VerifyStairMasonry();
         Require(scenery.LayerCount==16,"Seize groupes de décor requis.");
         Require(!quickArts.HandleInput(new InputEventKey{Pressed=true,Keycode=Key.R})&&!quickArts.IsOpen,"Le raccourci des Arts reste verrouillé avant la leçon.");
         Require(Grid.Can(entrance)&&Grid.Can(exit)&&Grid.Path(entrance,exit).Length==0,"Le rocher doit bloquer réellement l’accès à l’escalier sud-ouest.");

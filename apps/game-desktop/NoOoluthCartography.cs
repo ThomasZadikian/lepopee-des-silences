@@ -134,7 +134,7 @@ internal sealed partial class NoOoluthCartography : Node
         "Votre position est indiquée par le point doré. Les lieux et événements importants apparaissent sur la carte lorsque vous les découvrez. La légende distingue les passages ouverts, temporaires, fermés ou inconnus.",
         "Les saisons modifient certains chemins. La carte et la mini-carte actualisent les passages connus sans effacer vos découvertes. Revenez dans les lieux déjà visités pour découvrir de nouvelles voies.",
         $"La mini-carte se trouve en haut à droite pendant l’exploration. Cliquez dessus, utilisez la touche {GameControls.Label(GameControls.Map)} ou choisissez Carte dans le menu pour consulter cet atlas à tout moment.",
-        $"Le registre en bas à droite affiche vos objectifs. Avec {GameControls.QuestKey}, ouvrez le journal, choisissez une quête à suivre et repérez ses objectifs connus sur la carte."
+        $"Le registre en bas à droite affiche vos objectifs. Avec {GameControls.QuestKey}, ouvrez le journal. Chaque quête ajoutée est suivie automatiquement ; défilez le registre et sélectionnez une quête pour repérer son objectif connu sur la carte."
     ];
     internal int[] ExploredCells=>Enumerable.Range(0,CellCount).Where(i=>revealed[i]).ToArray();
     internal string[] DiscoveredRegions=>discovered.Order(StringComparer.Ordinal).ToArray();
@@ -553,13 +553,19 @@ internal sealed partial class NoOoluthCartography : Node
             material.SetShaderParameter("source_span",span);
             symbols.QueueRedraw();
         }
+        float MarkerSize(EventMarker marker)=>marker.QuestGlyph switch
+        {
+            "!" or "?"=>compact?8:14,
+            not null=>compact?7:11,
+            _=>compact?5:9
+        };
         internal IEnumerable<EventMarker> VisibleEvents()=>owner.DisplayEvents(compact).Where(m=>owner.EventVisible(m)
-            &&InViewport(ToScreen(owner.Project(m.World)),compact?7:11));
+            &&InViewport(ToScreen(owner.Project(m.World)),MarkerSize(m)+2));
         internal string? MarkerAtPointer()
         {
             var at=GetLocalMousePosition();
-            return VisibleEvents().Select(m=>(m.Id,IsQuest:m.QuestGlyph!=null,Dist:at.DistanceSquaredTo(ToScreen(owner.Project(m.World)))))
-                .Where(m=>m.Dist<=18*18).OrderBy(m=>m.Dist).ThenByDescending(m=>m.IsQuest).FirstOrDefault().Id;
+            return VisibleEvents().Select(m=>(m.Id,IsQuest:m.QuestGlyph!=null,Dist:at.DistanceSquaredTo(ToScreen(owner.Project(m.World))),Radius:Math.Max(18,MarkerSize(m)+6)))
+                .Where(m=>m.Dist<=m.Radius*m.Radius).OrderBy(m=>m.Dist).ThenByDescending(m=>m.IsQuest).FirstOrDefault().Id;
         }
         Vector2 ToScreen(Vector2 uv)=>(uv-start)/span*Size;
         bool InViewport(Vector2 point,float inset=0)
@@ -723,12 +729,12 @@ internal sealed partial class NoOoluthCartography : Node
             foreach(var marker in owner.DisplayEvents(compact))
             {
                 if(!owner.EventVisible(marker))continue;
-                var point=ToScreen(owner.Project(marker.World));float size=compact?5:9;
+                var point=ToScreen(owner.Project(marker.World));float size=MarkerSize(marker);
                 if(!InViewport(point,size+2))continue;
                 if(marker.QuestGlyph!=null)
                 {
                     bool active=marker.Id==owner.activeQuest;
-                    var ink=marker.State==Access.Closed?new Color("d7bdeb"):active?new Color("ffdb88"):Text;
+                    var ink=marker.State==Access.Closed?new Color("d7bdeb"):active||marker.QuestGlyph is "!" or "?"?new Color("ffe6a3"):Text;
                     if(active&&marker.QuestGlyph=="◆")
                     {
                         float r=size+3;
@@ -739,8 +745,10 @@ internal sealed partial class NoOoluthCartography : Node
                     else
                     {
                         c.DrawCircle(point,size+2,Dark);
-                        c.DrawArc(point,size+2,0,Mathf.Tau,24,ink,1.4f,true);
-                        c.DrawString(ThemeDB.FallbackFont,point+new Vector2(-size-2,size*.65f),marker.QuestGlyph,HorizontalAlignment.Center,2*(size+2),compact?11:17,ink);
+                        c.DrawArc(point,size+2,0,Mathf.Tau,24,ink,2,true);
+                        int glyphSize=marker.QuestGlyph is "!" or "?"?(compact?16:24):(compact?13:19);
+                        float baseline=(ThemeDB.FallbackFont.GetAscent(glyphSize)-ThemeDB.FallbackFont.GetDescent(glyphSize))*.5f;
+                        c.DrawString(ThemeDB.FallbackFont,point+new Vector2(-size-2,baseline),marker.QuestGlyph,HorizontalAlignment.Center,2*(size+2),glyphSize,ink);
                     }
                 }
                 else if(owner.PinnedMarker==marker.Id)

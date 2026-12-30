@@ -5,20 +5,24 @@ public partial class SideBattle
 {
     // Presentation consumes the same contact/impact boundary as the existing
     // battle replay. These pigment fragments/filaments never decide effects.
-    void DrawAnnexEffects()
+    void DrawAnnexEffects(bool persistent)
     {
         if(stage!=BattleStage.AnnexEncounter)return;
-        foreach(var seat in seats.Where(s=>s.Figure=="lithophage"&&life.GetValueOrDefault(s.Id)>0))
+        if(persistent)
         {
-            var unit=roster.FirstOrDefault(u=>u.Combatant.Id==seat.Id);
-            var stacks=unit?.Combatant.StatusEffects.Where(e=>e.Key is AnnexEnemySkills.StonePhysical or AnnexEnemySkills.StoneMagic or AnnexEnemySkills.Claw).Sum(e=>e.Magnitude/2)??0;
-            if(stacks==0||!frames.TryGetValue(seat.Id,out var frame))continue;
-            for(int i=0;i<Math.Min(stacks,12);i++)
+            foreach(var seat in seats.Where(s=>s.Figure=="lithophage"&&life.GetValueOrDefault(s.Id)>0))
             {
-                float a=i*2.39996f+(reduced?0:visualClock*.35f);
-                var center=frame.Foot+new Vector2(Mathf.Cos(a)*frame.Bounds.Size.X*.40f,-frame.Bounds.Size.Y*(.42f+.18f*Mathf.Sin(a)));
-                Fragment("lithophage",center,17+(i%3)*3,1,i);
+                var unit=roster.FirstOrDefault(u=>u.Combatant.Id==seat.Id);
+                var stacks=unit?.Combatant.StatusEffects.Where(e=>e.Key is AnnexEnemySkills.StonePhysical or AnnexEnemySkills.StoneMagic or AnnexEnemySkills.Claw).Sum(e=>e.Magnitude/2)??0;
+                if(stacks==0||!frames.TryGetValue(seat.Id,out var frame))continue;
+                for(int i=0;i<Math.Min(stacks,12);i++)
+                {
+                    float a=i*2.39996f+(reduced?0:visualClock*.35f);
+                    var center=frame.Foot+new Vector2(Mathf.Cos(a)*frame.Bounds.Size.X*.40f,-frame.Bounds.Size.Y*(.42f+.18f*Mathf.Sin(a)));
+                    Fragment("lithophage",center,17+(i%3)*3,1,i);
+                }
             }
+            return;
         }
         if(phase!="action"||cue?.SkillKey is not string key||!AnnexEnemySkills.IsSkill(key)||
             elapsed>=motionDuration||!frames.TryGetValue(cue.ActorId,out var source))return;
@@ -36,7 +40,7 @@ public partial class SideBattle
                 {
                     float a=i*Mathf.Tau/8+(reduced?0:t*.9f);
                     var pos=at+new Vector2(Mathf.Cos(a),Mathf.Sin(a)*.64f)*(1-contact)*target.Bounds.Size.X*.60f;
-                    Fragment("porcelaire",pos,14+(i%3)*3,tail,i);
+                    Fragment("porcelaire",pos,19+(i%3)*4,tail,i);
                 }
             }
             else if(key is AnnexEnemySkills.Shard or AnnexEnemySkills.Stones)
@@ -44,7 +48,7 @@ public partial class SideBattle
                 var point=from.Lerp(at,contact)-new Vector2(0,Mathf.Sin(contact*Mathf.Pi)*(reduced?0:42));
                 int number=key==AnnexEnemySkills.Shard?1:6;
                 for(int i=0;i<number;i++)Fragment(key==AnnexEnemySkills.Shard?"porcelaire":"lithophage",
-                    point+new Vector2((i%3-1)*12,(i/3-.5f)*14),key==AnnexEnemySkills.Shard?31:16,tail,i);
+                    point+new Vector2((i%3-1)*12,(i/3-.5f)*14),key==AnnexEnemySkills.Shard?42:22,tail,i);
             }
             else if(key is AnnexEnemySkills.Thread or AnnexEnemySkills.Silk or AnnexEnemySkills.Fork or AnnexEnemySkills.Gold)
             {
@@ -57,7 +61,7 @@ public partial class SideBattle
                         float f=j/(float)(path.Length-1),q=f*contact;
                         path[j]=from.Lerp(at,q)+new Vector2(0,Mathf.Sin(q*11+i*1.1f+t*4)*(8+i*4)*Mathf.Sin(q*Mathf.Pi));
                     }
-                    DrawPolyline(path,new Color(color,.25f*tail),5,true);DrawPolyline(path,color,1.4f,true);
+                    DrawPolyline(path,new Color(color,.34f*tail),7,true);DrawPolyline(path,color,2.4f,true);
                 }
             }
             else if(key==AnnexEnemySkills.Toxic)
@@ -65,7 +69,7 @@ public partial class SideBattle
                 for(int i=0;i<8;i++)
                 {
                     var point=from.Lerp(at,contact)+new Vector2(Mathf.Cos(i*2.4f)*19,Mathf.Sin(i*2.4f)*12);
-                    Fragment("porcelaire",point,13,tail,i,new Color(.53f,.78f,.36f));
+                    Fragment("porcelaire",point,18,tail,i,new Color(.53f,.78f,.36f));
                 }
             }
             else if(key is AnnexEnemySkills.Tunnel or AnnexEnemySkills.Emerge)
@@ -74,7 +78,7 @@ public partial class SideBattle
                 for(int i=0;i<9;i++)
                 {
                     float a=i*Mathf.Tau/9;
-                    Fragment("lithophage",ground+new Vector2(Mathf.Cos(a)*55,Mathf.Sin(a)*21)*t-new Vector2(0,Mathf.Sin(t*Mathf.Pi)*18),12,tail,i);
+                    Fragment("lithophage",ground+new Vector2(Mathf.Cos(a)*55,Mathf.Sin(a)*21)*t-new Vector2(0,Mathf.Sin(t*Mathf.Pi)*18),17,tail,i);
                 }
             }
         }

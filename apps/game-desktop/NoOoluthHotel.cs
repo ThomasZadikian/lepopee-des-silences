@@ -126,7 +126,7 @@ internal sealed partial class NoOoluthHotel : Node2D
         foreach(var light in lights){var s=new Sprite2D{Texture=Radial(),Position=light,Scale=new Vector2(1.7f,.9f),ZIndex=1700,Material=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add},Modulate=new Color(1,.46f,.10f,.20f)};layers[14].AddChild(s);glow.Add(s);}
         heroShadow=new Sprite2D{Texture=Radial(),Scale=new Vector2(.23f,.08f),Modulate=new Color(0,0,0,.60f),ZIndex=0};layers[7].AddChild(heroShadow);
         hero=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};ExplorationCharsets.Configure(hero);layers[8].AddChild(hero);
-        MountLoot();save(Floor,Foot);RenderHero(false);RefreshWindowLighting();
+        MountLoot();MountHotelPassages();save(Floor,Foot);RenderHero(false);RefreshWindowLighting();
     }
     Polygon2D Cut(Vector2[] p,int z,int layer)
     {
@@ -142,7 +142,7 @@ internal sealed partial class NoOoluthHotel : Node2D
     }
     internal void Tick(float dt,NoOoluthWeather.Climate climate,bool input,float night=0,float dawn=0,float dusk=0)
     {
-        elapsed+=dt;gestureTime+=dt;atmosphere.QueueRedraw();glass.SetShaderParameter("weather_kind",(int)climate);glass.SetShaderParameter("motion",reduced?0f:1f);glass.SetShaderParameter("clock",elapsed);glass.SetShaderParameter("night_amount",night);glass.SetShaderParameter("dawn",dawn);glass.SetShaderParameter("dusk",dusk);
+        elapsed+=dt;gestureTime+=dt;LayoutHotelPassages(input);atmosphere.QueueRedraw();glass.SetShaderParameter("weather_kind",(int)climate);glass.SetShaderParameter("motion",reduced?0f:1f);glass.SetShaderParameter("clock",elapsed);glass.SetShaderParameter("night_amount",night);glass.SetShaderParameter("dawn",dawn);glass.SetShaderParameter("dusk",dusk);
         for(int i=0;i<glow.Count;i++){float k=reduced?.17f:.17f+.04f*Mathf.Sin(elapsed*2.7f+i*1.9f)+.025f*Mathf.Sin(elapsed*6.6f+i);glow[i].Modulate=new Color(1,.46f,.1f,k);}
         float lightning=reduced?0:Mathf.Max(0,1-Mathf.Abs(elapsed%8-3)*9);
         var spill=climate switch{NoOoluthWeather.Climate.Drought=>new Color(1,.59f,.14f,.38f),NoOoluthWeather.Climate.Frost=>new Color(.44f,.68f,1,.26f),NoOoluthWeather.Climate.Storm=>new Color(.29f,.53f,.94f,.09f+lightning*.3f),NoOoluthWeather.Climate.Darkness=>new Color(.12f,.29f,.58f,.035f),NoOoluthWeather.Climate.Transition=>new Color(.58f,.42f,.75f,.15f),_=>new Color(.76f,.86f,.55f,.19f)};

@@ -74,7 +74,7 @@ public partial class TempleFern : Node2D
             hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);hero.Modulate=new(.76f,.83f,.91f);world.AddChild(hero);
             BuildUi();BuildFernStory();BuildFernFinds();
-            TempleAnnexLinks.Mount(world,"faille",scenery.Grid,foot,reduced);
+            MountFernAnnexPassages();
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
                 ()=>connected&&CanExplore&&!arts.BlocksMovement,Save,live:connected);
             Layout(0,0);
@@ -284,7 +284,8 @@ public partial class TempleFern : Node2D
         world.Position=new(min.X>0?min.X*.5f:Mathf.Clamp(want.X,min.X,0),min.Y>0?min.Y*.5f:Mathf.Clamp(want.Y,min.Y,0));
         if(StoryActive)world.Position+=FernShake;
         ExplorationCharsets.Place(hero,foot,Cell,row,ExplorationCharsets.Frame(distance,moved>.01f),flip);
-        hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;LayoutFernStoryActors();scenery.ExitConnected=inventory.FernIntroComplete&&!StoryActive;scenery.Update(foot,focus,flip,dt);
+        hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;LayoutFernStoryActors();scenery.ExitConnected=inventory.FernIntroComplete&&!StoryActive;scenery.PassageMarkersVisible=connected&&CanExplore&&!arts.BlocksMovement;scenery.Update(foot,focus,flip,dt);
+        LayoutFernAnnexPassages(dt);
         scenery.Life.Update(dt,foot,CanExplore);
         LayoutFernFinds();
         bool show=CanExplore&&veil.Active&&!arts.IsOpen;veilTint.Visible=veilGround.Visible=show;
@@ -497,11 +498,8 @@ public partial class TempleFern : Node2D
         for(int i=0;i<observationBubbles.Length;i++)
         {
             var bubble=observationBubbles[i];var spot=ObservationSpots[i];
-            bubble.Visible=ObservationsAvailable&&foot.DistanceTo(spot.Stand)<90;
-            bubble.Modulate=new Color(1,1,1,(i==0?inventory.FernRuneObserved:inventory.FernPlantObserved)?.62f:1f);
-            if(!bubble.Visible)continue;
-            var at=world.Transform*spot.Anchor-new Vector2(bubble.Size.X/2,bubble.Size.Y+12);
-            bubble.Position=new(Mathf.Clamp(at.X,12,viewport.X-bubble.Size.X-12),Mathf.Clamp(at.Y,105,viewport.Y-bubble.Size.Y-12));
+            ObservationMarker.Place(bubble,world.Transform,spot.Anchor,viewport,ObservationsAvailable,
+                i==0?inventory.FernRuneObserved:inventory.FernPlantObserved);
         }
     }
     void GoObservation(FernObservation observation)

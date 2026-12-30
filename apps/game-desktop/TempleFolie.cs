@@ -73,7 +73,7 @@ public partial class TempleFolie : Node2D
             BuildUi();
             arrivalDialogue=new(this,world,hud,scenery.Grid,TempleScene.HeroCellSize,reduced);
             BuildRoomFinds(data);
-            TempleAnnexLinks.Mount(world,"folie",scenery.Grid,arrivalMark,reduced);
+            folieAnnexMarkers=TempleAnnexLinks.Mount(world,"folie",scenery.Grid,arrivalMark,reduced);
             passages=[new(world,"Entree",arrivalMark,entrance,scenery.Grid,reduced),
                 new(world,"Sortie",arrivalMark,exit,scenery.Grid,reduced)];
             if(connected&&inventory.FolieEncounters.Presented)
@@ -378,7 +378,8 @@ public partial class TempleFolie : Node2D
         lights.UpdateCompanions(world,arrivalDialogue.Active?arrivalDialogue.VisibleCompanions:arts.Caster.Visible?[(arts.CasterFoot,arts.Caster.Scale.X)]:[]);
         notebookButton.Visible=artsButton.Visible=menuButton.Visible=!arriving&&!arrivalDialogue.Active&&!menu.Visible&&!inventory.FolieEncounters.Pending&&!transitioning;
         LayoutRoomFinds();
-        foreach(var passage in passages)passage.Update(elapsed,!arriving&&!arrivalDialogue.Active&&!transitioning&&!encounterOpening);
+        foreach(var passage in passages)passage.Update(elapsed,!arriving&&!arrivalDialogue.Active&&!transitioning&&!encounterOpening&&!notebook.IsOpen&&!menu.Visible&&!arts.BlocksMovement);
+        LayoutFolieAnnexPassages();
         hud.QueueRedraw();
     }
 

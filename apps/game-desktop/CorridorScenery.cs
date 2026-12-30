@@ -19,7 +19,8 @@ internal sealed class CorridorScenery
     readonly CanvasModulate ambient;
     readonly PointLight2D lantern;
     readonly Sprite2D shadow;
-    readonly ExplorationPassageMarker backMarker;
+    readonly ExplorationPassageMarker backMarker,forwardMarker;
+    internal bool PassageMarkersVisible {get;set;}=true;
     float time,lightLevel;
     internal float LightLevel=>lightLevel;
     internal int LayerCount=>layers.Values.Count(l=>l.GetChildCount()>0);
@@ -131,6 +132,7 @@ internal sealed class CorridorScenery
         shadow=new Sprite2D{Texture=brush,Scale=new(.51f,.20f),Modulate=new(.015f,.013f,.029f,.6f),Material=unshaded,ZIndex=-1996};
         floorEffects.AddChild(shadow);
         backMarker=new(floorEffects,"Faille",Arrival,Entrance,Grid,reduced);
+        forwardMarker=new(floorEffects,"Sortie",Arrival,Exit,Grid,reduced);
         if(LayerCount!=16)throw new InvalidDataException("Les seize calques du corridor doivent être visibles et enregistrés.");
         Update(Arrival,Arrival,false,0);
     }
@@ -149,6 +151,6 @@ internal sealed class CorridorScenery
         for(int i=0;i<warm.Count;i++)warm[i].Energy=.16f+.33f*lightLevel;
         lantern.Position=foot+new Vector2(flip?-20:20,-40);lantern.Energy=.70f*(1-.55f*lightLevel);shadow.Position=foot+new Vector2(0,3);
         foreach(var prop in fringe)prop.Sprite.Position=prop.Origin+(reduced?Vector2.Zero:new Vector2((focus.X-Extent.X/2)*.024f,0));
-        backMarker.Update(time,true);goldWash.QueueRedraw();particles.QueueRedraw();
+        backMarker.Update(time,PassageMarkersVisible);forwardMarker.Update(time,PassageMarkersVisible);goldWash.QueueRedraw();particles.QueueRedraw();
     }
 }

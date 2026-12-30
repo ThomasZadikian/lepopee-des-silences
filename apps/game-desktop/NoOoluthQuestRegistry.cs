@@ -30,7 +30,7 @@ public partial class NoOoluth
             p.MinaDreamWakeFinished?["Trouver un abri","Rencontrer les habitants"]:[],
             Destination:mainAt,PlaceOverride:mainAt!=null?"Capitale · Laboratoire":null,EntryId:QuestTracking.Main)];
         QuestRegistry.AppendPrologueHistory(result,inventory,"No’Ooluth",depthsComplete:p.OpeningComplete);
-        if(!p.CityLabBriefed)return result;
+        if(!p.CityLabBriefed){q.Synchronize(result);return result;}
         // Exact positions are the authored interaction anchors. The cartographic
         // overlay will never display them until their atlas cell is observed.
         void Add(string id,bool done,string next,Vector2? at,string[] completed,
@@ -120,7 +120,7 @@ public partial class NoOoluth
                 p.Studies.HasFlag(Study.Chalk)?LeafAt:ChalkAt,Done(p.Studies,new[]{(Study.Chalk,"Relever la craie"),(Study.Leaf,"Observer la feuille")}));
         if(p.HunterGone)
             Add("hunter",true,"Le Guette-vase a été vaincu.",null,["Vaincre le Guette-vase"]);
-        return result;
+        q.Synchronize(result);return result;
     }
 
     void SelectQuestFromMap(string id)
@@ -140,8 +140,9 @@ public partial class NoOoluth
         if(target?.Destination is not {} point||!cartography.IsObserved(point)||Foot.DistanceTo(point)>1100)return;
         var screen=world.GetGlobalTransformWithCanvas()*point-new Vector2(0,83);
         if(!new Rect2(25,110,1620,650).HasPoint(screen))return;
-        Vector2[] diamond=[screen+new Vector2(0,-12),screen+new Vector2(12,0),screen+new Vector2(0,12),screen+new Vector2(-12,0)];
-        hud.DrawColoredPolygon(diamond,new Color("1b1322"));hud.DrawPolyline([..diamond,diamond[0]],NativeUi.Gold,2,true);
+        Vector2[] diamond=[screen+new Vector2(0,-17),screen+new Vector2(17,0),screen+new Vector2(0,17),screen+new Vector2(-17,0)];
+        hud.DrawColoredPolygon(diamond,new Color("171527"));hud.DrawPolyline([..diamond,diamond[0]],new Color("ffe6a3"),2.8f,true);
+        hud.DrawCircle(screen,4,new Color("ffe6a3"));
     }
     void RefreshQuestMarkers()
     {

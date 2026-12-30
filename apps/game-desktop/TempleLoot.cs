@@ -116,7 +116,8 @@ public partial class TempleScene
     void VerifyTempleLoot()
     {
         var inventory=new NativePrologueInventory();
-        Require(inventory.Collect(NativePrologueInventory.PencilSite)!=null,"crayon accessible dans l’inventaire par son identifiant de découverte");
+        Require(inventory.Collect(NativePrologueInventory.PencilSite)!=null&&inventory.Quests.IsFollowed("alex"),
+            "crayon accessible dans l’inventaire et nouvelle quête suivie dès la collecte");
         Require(inventory.Collect(NativePrologueInventory.BlueSite)!=null,"pierre bleue accessible dans l’inventaire");
         Require(inventory.Collect(NativePrologueInventory.PencilSite)==null&&inventory.Collect(NativePrologueInventory.AlexRewardSites[2])==null,"crayon et récompenses non répétables");
         Require(inventory.ReturnAlexPencil()&&!inventory.ReturnAlexPencil()&&inventory.AlexPencilReturned&&inventory.Count(ClearingEncounter.HerbKey)==2&&inventory.Count(EngravedStones.RedKey)==1&&inventory.Count(EngravedStones.BlueKey)==1,"échange exact, unique et atomique");

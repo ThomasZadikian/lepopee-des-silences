@@ -8,6 +8,7 @@ public partial class TempleAnnex
     LibraryMode libraryMode;
     NativeConversationOverlay? libraryDialog;
     Label? libraryMarker;
+    Button? libraryArtMarker;
     TempleAtriumScenery.Piece[] libraryBooks=[];
     Vector2[] libraryStands=[];
     readonly DialogueCursor<string> librarySpeech=new(t=>t,t=>[t]);
@@ -22,12 +23,17 @@ public partial class TempleAnnex
         libraryBooks=Enumerable.Range(1,CampaignQuestGoals.Library.Target).Select(i=>scenery.Pieces.Single(p=>p.Id=="livre-ancien-"+i)).ToArray();
         libraryStands=libraryBooks.Select(p=>Grid.Recover(p.Foot+new Vector2(0,24),link.Entry)).ToArray();
         if(libraryStands.Any(p=>Grid.Path(link.Entry,p).Length==0))throw new InvalidDataException("Livre inaccessible.");
-        libraryMarker=new Label{Name="LibraryQuestMarker",Text="! 1",Size=new(62,34),MouseFilter=Control.MouseFilterEnum.Ignore,
+        libraryMarker=new Label{Name="LibraryQuestMarker",Text="! 1",Size=new(76,50),MouseFilter=Control.MouseFilterEnum.Ignore,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        libraryMarker.AddThemeFontSizeOverride("font_size",26);
-        libraryMarker.AddThemeColorOverride("font_color",NativeUi.Gold);
-        libraryMarker.AddThemeColorOverride("font_outline_color",new Color("1b1322"));
-        libraryMarker.AddThemeConstantOverride("outline_size",5);hud.AddChild(libraryMarker);
+        QuestUi.StyleMarker(libraryMarker,35);hud.AddChild(libraryMarker);
+        libraryArtMarker=ArtInteractionMarker.Create("thomas",()=>
+        {
+            int n=NextLibraryBook;
+            if(!CanExplore||!AvailableLibraryBook(n))return;
+            if(foot.DistanceTo(libraryStands[n-1])<72||LibraryArtReady(n))OpenLibraryBook(n);
+            else{Go(libraryStands[n-1]);libraryPending=n;}
+        });
+        hud.AddChild(libraryArtMarker);
         libraryDialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(libraryDialog);libraryDialog.Hide();
         libraryDialog.GuiInput+=e=>
         {
@@ -43,10 +49,17 @@ public partial class TempleAnnex
         if(libraryMarker==null)return;
         var next=NextLibraryBook;
         libraryMarker.Visible=next<=CampaignQuestGoals.Library.Target&&CanExplore&&!arts.IsOpen;
+        if(libraryArtMarker!=null)
+        {
+            if(next<=CampaignQuestGoals.Library.Target)
+                ArtInteractionMarker.Place(libraryArtMarker,"thomas",world.Transform,libraryBooks[next-1].Foot,GetViewportRect().Size,
+                    libraryMarker.Visible,LibraryBag.ArtsIntroduced,offset:-5);
+            else libraryArtMarker.Hide();
+        }
         if(!libraryMarker.Visible)return;
         libraryMarker.Text=(LibraryBag.LibraryBooksRead<0?"! ":"")+next;
         var point=world.Transform*libraryBooks[next-1].Foot;
-        libraryMarker.Position=point-new Vector2(31,72);
+        libraryMarker.Position=point-new Vector2(38,90);
     }
     bool LibraryInput(InputEvent e)
     {
@@ -192,8 +205,12 @@ public partial class TempleAnnex
                 foot=libraryStands[n-1];Layout(0,0);
                 if(!LibraryInput(new InputEventKey{Pressed=true,Keycode=Key.E}))throw new InvalidOperationException("Interaction livre indisponible.");
             }
+            Layout(0,0);
+            Check(libraryArtMarker is {Visible:true}&&libraryArtMarker.Text.Contains("À déchiffrer")&&!libraryArtMarker.Text.Contains("Érudition"),
+                "Indice de livre visible sans révéler le nom de l’Art avant acquisition.");
             ApproachBook(1);Check(libraryMode==LibraryMode.Prompt&&bag.LibraryBooksRead==0&&!bag.ArtsIntroduced,"Quête visible avant les Arts, lecture verrouillée.");
-            Press("Repartir");bag.IntroduceArtsFromStory();
+            Press("Repartir");bag.IntroduceArtsFromStory();Layout(0,0);
+            Check(libraryArtMarker is {Visible:true}&&libraryArtMarker.Text.Contains("Érudition"),"Le nom de l’Art apparaît après déverrouillage.");
             int mana=bag.ManaFor("thomas");
             // Real quick selector and key press.
             foot=libraryStands[0];Layout(0,0);arts.VerifyKeyboardPalette("thomas");Layout(0,0);

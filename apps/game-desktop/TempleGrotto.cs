@@ -338,6 +338,8 @@ public partial class TempleGrotto : Node2D
         world.Position=new(min.X>0?min.X*.5f:Mathf.Clamp(want.X,min.X,0),min.Y>0?min.Y*.5f:Mathf.Clamp(want.Y,min.Y,0));
         ExplorationCharsets.Place(hero,foot,Cell,row,ExplorationCharsets.Frame(distance,moved>.01f),flip);
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
+        scenery.PassageMarkersVisible=connected&&CanExplore&&!arts.BlocksMovement;
+        scenery.FernPassageAvailable=inventory.Grotto.DoorUnlocked;
         scenery.Update(foot,focus,flip,dt);
         scenery.Life.Update(dt,foot,CanExplore&&scenery.RedMix<.01f&&!scenery.PlantEmerged);
         doorNotice.Visible=CanExplore&&foot.DistanceTo(scenery.DoorApproach)<76;

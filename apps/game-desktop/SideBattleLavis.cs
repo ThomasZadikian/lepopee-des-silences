@@ -70,6 +70,27 @@ public partial class SideBattle
         }
     }
 
+    // Local contact lighting separates the painted hit from busy scenery.
+    // It is not a full-screen flash and appears only on confirmed impacts,
+    // never on an evasion, miss or mere choice of target.
+    private void DrawImpactPigment()
+    {
+        if(phase!="action"||!hit||cue==null)return;
+        float age=elapsed-impactShownAt;
+        float strength=BattleFxReadability.ContactLight(age,reduced);
+        if(strength<=0)return;
+        pigment??=MakeLight();
+        foreach(var impact in cue.Impacts.Where(i=>!i.Missed&&!i.Dodged&&i.Effectiveness!="Immune"&&!i.VitalityCapacityOnly
+            &&(i.VitalityDelta>0||i.GuardAbsorbed>0)).DistinctBy(i=>i.CombatantId))
+        {
+            if(!frames.TryGetValue(impact.CombatantId,out var f))continue;
+            var center=f.Bounds.GetCenter()+Offset(impact.CombatantId);
+            var radius=Mathf.Clamp(f.Bounds.Size.Y*2.35f,160,360);
+            var hue=impact.GuardAbsorbed>0&&impact.VitalityDelta==0?new Color("eabf77"):new Color("ffce96");
+            DrawTextureRect(pigment,new Rect2(center-Vector2.One*radius/2,Vector2.One*radius),false,new Color(hue,strength));
+        }
+    }
+
     private Texture2D? pigment;
     private static Texture2D MakeLight()
     {

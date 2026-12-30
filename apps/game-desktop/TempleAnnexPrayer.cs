@@ -7,6 +7,7 @@ public partial class TempleAnnex
     PrayerMode prayerMode;
     bool PrayerDialogueOpen=>prayerMode!=PrayerMode.None;
     NativeConversationOverlay? prayerDialog;
+    Button? prayerArtMarker;
     Vector2 prayerFoot,prayerStand;
     bool prayerPending,prayerDirect;
     readonly DialogueCursor<(string Key,string Name,string Text)> prayerSpeech=new(l=>l.Text,NativeUi.Paginate);
@@ -21,6 +22,13 @@ public partial class TempleAnnex
         prayerStand=Grid.Recover(extent*new Vector2(.5f,.635f),link.Entry);
         if(Grid.Path(link.Entry,prayerStand).Length==0||!arts.Contains(prayerStand,prayerFoot))
             throw new InvalidDataException("Inscription de la salle de prière inaccessible.");
+        prayerArtMarker=ArtInteractionMarker.Create("thomas",()=>
+        {
+            if(!CanExplore)return;
+            if(foot.DistanceTo(prayerStand)<75||PrayerArtReady)OpenPrayer();
+            else{Go(prayerStand);prayerPending=path.Count>0;}
+        });
+        hud.AddChild(prayerArtMarker);
         prayerDialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(prayerDialog);prayerDialog.Hide();
         prayerDialog.GuiInput+=e=>
         {
@@ -29,6 +37,13 @@ public partial class TempleAnnex
         };
     }
 
+    void LayoutPrayerMarker()
+    {
+        if(prayerArtMarker==null)return;
+        var bag=NativeProfile.Inventory;
+        ArtInteractionMarker.Place(prayerArtMarker,"thomas",world.Transform,prayerFoot,GetViewportRect().Size,
+            CanExplore&&!bag.SilentPrayerRead,bag.ArtsIntroduced);
+    }
     bool PrayerArtReady=>IsPrayerRoom&&arts.ContextOwner=="thomas"&&arts.Contains(foot,prayerFoot);
     IEnumerable<Vector2> PrayerArtTargets()=>IsPrayerRoom&&!NativeProfile.Inventory.SilentPrayerRead&&arts.ContextOwner=="thomas"?[prayerFoot]:[];
     bool PrayerInput(InputEvent e)
@@ -202,6 +217,7 @@ public partial class TempleAnnex
                 &&link.RestoreFoot(legacy).DistanceTo(link.Entry)<8,"Ancienne géométrie de sauvegarde.");
             foot=extent*new Vector2(.31f,.765f);Layout(0,0);await Capture("salle-priere-echelle");
             foot=link.Entry;Layout(0,0);
+            Check(prayerArtMarker is {Visible:true}&&prayerArtMarker.Text.Contains("À déchiffrer"),"Indice discret avant les Arts.");
             var click=world.GetGlobalTransformWithCanvas()*prayerFoot;
             Check(PrayerInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=click}),
                 "Clic sur le socle indisponible.");
@@ -212,7 +228,9 @@ public partial class TempleAnnex
                 &&!bag.SilentPrayerRead&&bag.ManaFor("thomas")==mana,"Indice avant les Arts, sans gain.");
             await Capture("inscription-avant-analyse");Press("Repartir");
             Check(CanExplore,"Retour exploration avant Arts.");
-            bag.IntroduceArtsFromStory();Approach();
+            bag.IntroduceArtsFromStory();Layout(0,0);
+            Check(prayerArtMarker is {Visible:true}&&prayerArtMarker.Text.Contains("Érudition"),"Art de lecture identifiable après acquisition.");
+            Approach();
             while(prayerMode==PrayerMode.Observation)AdvancePrayer();
             Check(prayerMode==PrayerMode.Prompt,"Proposition d'Analyse.");
             Press("Analyse · 10 PM");

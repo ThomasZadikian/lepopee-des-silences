@@ -27,8 +27,7 @@ public partial class TempleLentilles
         templeRat=new Sprite2D{Name="RatBlessé",Texture=new AtlasTexture{Atlas=atlas,Region=new Rect2(0,0,64,64),FilterClip=true},
             Centered=false,Scale=Vector2.One*.82f,TextureFilter=CanvasItem.TextureFilterEnum.Nearest};
         world.AddChild(templeRat);
-        ratBubble=NativeUi.ExplorationButton("E · Petit rat blessé",new Rect2(Vector2.Zero,new(235,42)),
-            ()=>{if(RatQuickReady)UseQuickRat();else ApproachPuzzle("rat");},17);
+        ratBubble=ArtInteractionMarker.Create("mane",()=>{if(RatQuickReady)UseQuickRat();else ApproachPuzzle("rat");});
         hud.AddChild(ratBubble);ratBubble.Hide();
         PaintRat(0);
     }
@@ -70,10 +69,8 @@ public partial class TempleLentilles
     void LayoutRatHint()
     {
         if(ratBubble==null)return;
-        ratBubble.Visible=RatAvailable&&(RatQuickReady||foot.DistanceTo(ratFoot)<PuzzleReach);
-        ratBubble.Text=RatQuickReady?"E · Apaisement (7 PM)":"E · Petit rat blessé";
-        var pos=world.Transform*(ratFoot-new Vector2(0,47));
-        ratBubble.Position=new(Mathf.Clamp(pos.X-118,24,viewport.X-259),Mathf.Clamp(pos.Y,115,viewport.Y-145));
+        ArtInteractionMarker.Place(ratBubble,"mane",world.Transform,ratFoot,viewport,
+            RatAvailable&&!quickArts.BlocksMovement,NativeProfile.Inventory.ArtsIntroduced);
     }
     void InspectRat()
     {

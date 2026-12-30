@@ -289,11 +289,11 @@ internal static class ExperienceProof
         QuestRegistry.AppendPrologueHistory(history,story,"No’Ooluth",depthsComplete:true);
         Check(history.Count(q=>q.Kind==QuestKind.Main&&q.State==QuestState.Complete&&q.Reward==CampaignRewards.ExpeditionChapter.Description)==2,
             "Deux chapitres terminés dans le journal.");
-        // Une quête terminée libère le suivi, une autre toujours ouverte n’est pas retirée.
+        // Les nouvelles quêtes s'ajoutent aux suivis existants, sans éviction.
         var follow=new NativePrologueInventory();follow.VisitTempleRoom("temple");
         follow.Quests.FollowCounter(NativePrologueInventory.TempleSecretsQuest);follow.CompleteLensLesson();
         Check(follow.Quests.IsFollowed(NativePrologueInventory.TempleExplorationQuest)&&follow.Quests.IsFollowed(NativePrologueInventory.ArtsQuest)&&
-            !follow.Quests.IsFollowed(NativePrologueInventory.TempleSecretsQuest),"Le nouveau suivi reprend la place libérée.");
+            !follow.Quests.IsFollowed(NativePrologueInventory.TempleSecretsQuest),"Le nouveau suivi conserve les autres quêtes et retire celle qui est terminée.");
         GD.Print("TEMPLE_MAIN_CHAPTERS_RULES_OK");
         GD.Print("CAMP_TEMPLE_QUEST_REWARDS_OK");
     }

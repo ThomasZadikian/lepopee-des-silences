@@ -635,45 +635,9 @@ public partial class SideBattle
             if(hit&&ArtResult(cue) is { } result)
                 LabelAt(result,540,248,19,new Color(gold,feedback),592,true);
             WorldTransform();
-            if (frames.TryGetValue(cue.ActorId, out var source))
-            {
-                var ids=cue.Impacts.Select(h=>h.CombatantId).Concat(cue.MinaDetonations?.Select(h=>h.TargetId)??[])
-                    .Concat(cue.HeroicCues?.Select(h=>h.TargetId)??[])
-                    .Concat(cue.TargetId is Guid t?[t]:[]).Distinct().ToList();
-                if(cue.SpawnedId is Guid spawned&&!ids.Contains(spawned))ids.Add(spawned);
-                if(ids.Count==0)ids.Add(cue.ActorId);
-                bool shared=true;
-                var origin=source.Bounds.GetCenter()+Offset(cue.ActorId);
-                if(cue.SkillKey=="skill.porteur.perce-nuit")
-                {
-                    // Keep the emission point fixed after release, including during recovery.
-                    var plate=BattleCharsets.Destination("porteur",new(source.Bounds.GetCenter().X,source.Bounds.End.Y),source.Bounds.Size.Y);
-                    var glass=ExpressiveBattlePoses.Glass(!reduced,reduced?0:ExpressiveBattlePoses.Cast);
-                    origin=plate.Position+glass*(plate.Size.X/192);
-                }
-                foreach(var id in ids)
-                {
-                    var dest=frames.GetValueOrDefault(id);
-                    if(dest==null&&cue.SpawnedId==id)
-                    {
-                        var unit=session.View.Enemies.Concat(session.View.Allies).SingleOrDefault(u=>u.Combatant.Id==id);
-                        if(unit!=null)
-                        {
-                            var placement=ProjectFormation([..seats,BattleProjection.From(unit,unit.Combatant.Side=="Player")]);
-                            dest=placement.GetValueOrDefault(id);
-                        }
-                    }
-                    if(dest==null)continue;
-                    if(elapsed<motionDuration)
-                        paint.Draw(this,ActionClock,origin,dest.Bounds.GetCenter()+Offset(id),dest.Bounds.Size.Y,reduced,id,shared,ActionContact,RankGroundModule(cue)!=null,source.Bounds.Size.Y,cameraPose);
-                    shared=false;
-                }
-
-                foreach (var hero in cue.HeroicCues ?? [])
-                    if (frames.TryGetValue(hero.TargetId, out var mark))
-                        LabelAt("✦  Talent héroïque", mark.Foot.X - 120, mark.Foot.Y + 39, 19, new Color(gold,feedback), 240, true);
-
-            }
+            foreach (var hero in cue.HeroicCues ?? [])
+                if (frames.TryGetValue(hero.TargetId, out var mark))
+                    LabelAt("✦  Talent héroïque", mark.Foot.X - 120, mark.Foot.Y + 39, 19, new Color(gold,feedback), 240, true);
             if(hit)DrawImpactReadouts();
             ScreenTransform();
             return;
@@ -707,6 +671,48 @@ public partial class SideBattle
             if(!readingCard && panel!="")Veilles.Panel(this,dock,new Color("141224f2"),new Color("d2a864be"));
             if(panel is not ("" or "inspect"))LabelAt(heading,dock.Position.X+15,dock.Position.Y+21,17,ink,dock.Size.X-30);
             else if(hint!="")LabelAt(hint,dock.Position.X+14,dock.End.Y-8,14,gold,dock.Size.X-28);
+        }
+    }
+    // Foreground transient passes are separate from HUD. Painted effects
+    // are not clipped by branches, front arches or room props, and the action
+    // banner stays readable above them. Persistent scenery remains layered.
+    private void DrawActionPaint()
+    {
+        if(phase!="action"||cue==null||
+            (reduced?elapsed>=contactAt+BattleFxReadability.StillImpactDuration:elapsed>=motionDuration))return;
+        WorldTransform();
+        if (frames.TryGetValue(cue.ActorId, out var source))
+        {
+            var ids=cue.Impacts.Select(h=>h.CombatantId).Concat(cue.MinaDetonations?.Select(h=>h.TargetId)??[])
+                .Concat(cue.HeroicCues?.Select(h=>h.TargetId)??[])
+                .Concat(cue.TargetId is Guid t?[t]:[]).Distinct().ToList();
+            if(cue.SpawnedId is Guid spawned&&!ids.Contains(spawned))ids.Add(spawned);
+            if(ids.Count==0)ids.Add(cue.ActorId);
+            bool shared=true;
+            var origin=source.Bounds.GetCenter()+Offset(cue.ActorId);
+            if(cue.SkillKey=="skill.porteur.perce-nuit")
+            {
+                // Keep the emission point fixed after release, including during recovery.
+                var plate=BattleCharsets.Destination("porteur",new(source.Bounds.GetCenter().X,source.Bounds.End.Y),source.Bounds.Size.Y);
+                var glass=ExpressiveBattlePoses.Glass(!reduced,reduced?0:ExpressiveBattlePoses.Cast);
+                origin=plate.Position+glass*(plate.Size.X/192);
+            }
+            foreach(var id in ids)
+            {
+                var dest=frames.GetValueOrDefault(id);
+                if(dest==null&&cue.SpawnedId==id)
+                {
+                    var unit=session.View.Enemies.Concat(session.View.Allies).SingleOrDefault(u=>u.Combatant.Id==id);
+                    if(unit!=null)
+                    {
+                        var placement=ProjectFormation([..seats,BattleProjection.From(unit,unit.Combatant.Side=="Player")]);
+                        dest=placement.GetValueOrDefault(id);
+                    }
+                }
+                if(dest==null)continue;
+                paint.Draw(this,ActionClock,origin,dest.Bounds.GetCenter()+Offset(id),dest.Bounds.Size.Y,reduced,id,shared,ActionContact,RankGroundModule(cue)!=null,source.Bounds.Size.Y,cameraPose);
+                shared=false;
+            }
         }
     }
     private void DrawEnemyMenu(TacticalCombatEventDto e)
@@ -801,8 +807,8 @@ public partial class SideBattle
         float total=Math.Max(1f,frames.Where(kv=>seats.Any(s=>s.Id==kv.Key&&s.Ally)).Max(kv=>kv.Value.Bounds.GetCenter().DistanceTo(center)));
         float p=reduced?.7f:Mathf.Clamp(elapsed/Math.Max(.01f,contactAt),0,1.35f);
         float radius=8+total*p;
-        float a=(1-Mathf.Clamp(p/1.35f,0,1))*.45f;
-        for(int i=0;i<4;i++)DrawArc(center,radius+i*7,0,Mathf.Tau,128,new Color(.66f,.91f,.89f,a/(i+1)),3+i*2,true);
+        float a=(1-Mathf.Clamp(p/1.35f,0,1))*.65f;
+        for(int i=0;i<4;i++)DrawArc(center,radius+i*7,0,Mathf.Tau,128,new Color(.66f,.91f,.89f,a/(i+1)),4+i*2,true);
     }
     private static readonly Vector2[] MoteOrigins=[new(.19f,.43f),new(.39f,.53f),new(.54f,.37f),new(.71f,.55f),new(.83f,.40f),new(.48f,.65f)];
     private IEnumerable<Vector2> UndergroundMotes()
@@ -914,13 +920,15 @@ public partial class SideBattle
             DrawClearingForeground();DrawAnnexLayer(true);
             ScreenTransform();DrawVictory();checkingDraw=false;return;
         }
-        DrawRankGround();MarkFormation();DrawCombatVeil();DrawInvocationLight();DrawArtSeal();DrawDreamEyeLight();
-        if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
-            DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));
-        Figures();DrawPersistentFigures();DrawAnnexEffects();
-        if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.FlameBreath)DrawSalamanderBreath();
+        DrawRankGround();MarkFormation();DrawCombatVeil();DrawInvocationLight();DrawImpactPigment();DrawArtSeal();DrawDreamEyeLight();
+        Figures();DrawPersistentFigures();DrawAnnexEffects(persistent:true);
         battleDepth?.DrawForeground(this,visualClock,reduced);
         DrawClearingForeground();DrawAnnexLayer(true);
+        if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
+            DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));
+        DrawAnnexEffects(persistent:false);
+        if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.FlameBreath)DrawSalamanderBreath();
+        DrawActionPaint();
         ScreenTransform();
         if(DrawDreamDialogue()||DrawScriptedDialogue()||DrawReward()||DrawTutorialGuard())return;
         if (phase is "opening" or "verdict")

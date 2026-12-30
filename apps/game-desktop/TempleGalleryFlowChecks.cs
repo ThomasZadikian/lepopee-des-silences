@@ -18,6 +18,7 @@ public partial class TempleGallery
                 // Run all authored geometry and occlusion proofs in the actual
                 // connected scene, then physically enter the side room.
                 Verify();
+                NativePrologueTravel.UpdateProofBag(GetTree());
                 Require(foot==entrance,"fin du parcours de vérification près de l'entrée");
                 Go(west);for(int i=0;i<1800&&path.Count>0;i++)Tick(.05f,false);
                 Require(foot.DistanceTo(west)<20&&!transitioning,"accès à l’annexe sans changement de carte");

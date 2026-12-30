@@ -87,7 +87,7 @@ public partial class TempleAnnex : Node2D
                 windowed?()=>WorldTimePresentation.Lamps(scenery):null,windowed?scenery.SetNaturalLight:null,live:connected);
             // New rooms have stone floors; use the neutral interior soundscape, not the parent’s spatial projector emitters.
             ExplorationSoundscape.Attach(this,link.Parent=="faille"?"faille-nord":link.Parent=="folie"?"folie":"galerie",()=>foot);
-            exitMarker=new(world,"Retour",link.Entry,link.Exit,Grid,reduced);
+            exitMarker=new(world,"Retour",link.Entry,link.Exit,Grid,reduced,radius:46);
             scenery.VerifyCompleteLayers();Layout(0,0);
             if(connected)
             {
@@ -224,9 +224,9 @@ public partial class TempleAnnex : Node2D
         dressing?.Update(foot,dt);
         darkLights?.Update(foot,hero.Scale.X*128/TempleScene.HeroCellSize,flip,dt);
         arts.Layout(foot,hero,dt,LibraryArtTargets().Concat(PrayerArtTargets()),applyLight:(sprite,at)=>light.Apply(sprite,at/extent,.35f));
-        exitMarker?.Update(elapsed,!transitioning);
+        exitMarker?.Update(elapsed,connected&&CanExplore);
         notebookButton.Visible=artButton.Visible=menuButton.Visible=!menu.Visible&&!transitioning&&!LibraryDialogueOpen&&!RelicDialogueOpen&&!PrayerDialogueOpen;
-        LayoutLibrary();LayoutRelic();supplyChest?.Layout();gatherables?.Layout(elapsed);
+        LayoutLibrary();LayoutPrayerMarker();LayoutRelic();supplyChest?.Layout();gatherables?.Layout(elapsed);
         artButton.Disabled=!NativeProfile.ArtsIntroduced||transitioning;hud.QueueRedraw();
     }
     internal Vector2 AnnexBattleFoot=>foot;
@@ -244,6 +244,7 @@ public partial class TempleAnnex : Node2D
         if(!connected||!Grid.Can(link.Exit)||!Grid.Can(link.Entry)||scenery.LayerCount!=16)
             throw new Exception("Contrat de salle invalide : "+link.Id);
         if(foot!=link.Entry)throw new Exception("Point d'arrivée incorrect : "+link.Id);
+        VerifySealedWorkshop();
         foreach(var piece in scenery.Pieces.Where(p=>p.Radius.X>0))
         {
             if(Grid.Can(piece.Foot-new Vector2(0,piece.Radius.Y*.38f))||piece.Sprite.ZIndex!=TempleAtriumScenery.Depth(piece.Foot.Y))

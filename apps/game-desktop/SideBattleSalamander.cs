@@ -37,9 +37,9 @@ public partial class SideBattle
         float mix=sample-Mathf.Floor(sample);
         var atlas=Tex(SalamanderBreathAtlas);
         DrawSetTransformMatrix(cameraPose*new Transform2D(axis.Angle()-Mathf.Pi,mouth));
-        DrawTextureRectRegion(atlas,dest,SalamanderBreathCell(a),new Color(.94f,.87f,.82f,taper*(1-mix)));
+        DrawTextureRectRegion(atlas,dest,SalamanderBreathCell(a),new Color(1f,.96f,.91f,taper*(1-mix)));
         if(mix>.001f)
-            DrawTextureRectRegion(atlas,dest,SalamanderBreathCell(b),new Color(.94f,.87f,.82f,taper*mix));
+            DrawTextureRectRegion(atlas,dest,SalamanderBreathCell(b),new Color(1f,.96f,.91f,taper*mix));
         WorldTransform();
     }
 

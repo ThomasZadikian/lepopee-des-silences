@@ -314,7 +314,7 @@ public partial class NoOoluth : Node2D
         var resumeButton=menu.AddChoice("Reprendre",()=>menu.Hide());
         resumeButton.Name="Reprendre";
         menu.AddChoice("Retour au titre",()=>{if(!connected||TryCheckpoint())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
-        BuildRestUi();BuildStoryBarrierUi();BuildCalfTrail();BuildSurveySites();BuildGrove();BuildWaysides();BuildShore();BuildMarsh();BuildBell();BuildStation();BuildSea();BuildGalleries();
+        BuildRestUi();BuildStoryBarrierUi();BuildCalfTrail();BuildSurveySites();BuildGrove();BuildWaysides();BuildShore();BuildMarsh();BuildBell();BuildStation();BuildSea();BuildGalleries();BuildFieldArtMarkers();
         menu.Choices.AddThemeConstantOverride("separation",9);
         foreach(var b in menu.Choices.GetChildren().OfType<Button>())
         {
@@ -630,6 +630,7 @@ public partial class NoOoluth : Node2D
         RefreshTownActors();RenderTownActors(dt);
         AdvancePassage(dt);
         LayoutBasin();
+        LayoutForestPassages(dt);
         bool show=CanExplore&&veil.Active&&!arts.IsOpen;veilTint.Visible=veilGround.Visible=show;nightVeilCopy.Visible=show&&nightTint.Visible;
         if(show)
         {
@@ -640,6 +641,7 @@ public partial class NoOoluth : Node2D
             veilMaterial.SetShaderParameter("radius",ExplorationVeil.GroundRadius*zoom/viewport);
         }
         arts.Layout(pose.Foot,hero,dt,targets:ForestArtTargets(),applyLight:(sprite,at)=>sprite.Modulate=scenery.Tint(at));
+        LayoutFieldArtMarkers();
         if(arts.Caster.Visible)
             arts.Caster.ZIndex=NoOoluthScenery.ActorDepth(new(arts.CasterFoot,pose.Height));
         notebookButton.Visible=artsButton.Visible=menuButton.Visible=!ShopOpen&&!TownTalking&&!CityActive&&!OpeningActive&&!contemplation&&!menu.Visible&&!cartography.IsOpen&&!RestModal&&!HunterPrompt&&!StoryBarrierMessageVisible&&!GroveBusy;

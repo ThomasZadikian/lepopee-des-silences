@@ -38,7 +38,25 @@
     ]
   ],
   "pieces": [
-    {"id": "coffre-provisions", "group": "caisses", "texture": "res://assets/noooluth-hotel/rework/chest.png", "at": [0.2, 0.6874074074074074], "width": 0.025833333333333333, "radius": [0.010416666666666666, 0.011111111111111112], "tint": [0.86, 0.84, 0.87]},
+    {
+      "id": "coffre-provisions",
+      "group": "caisses",
+      "texture": "res://assets/noooluth-hotel/rework/chest.png",
+      "at": [
+        0.2,
+        0.6874074074074074
+      ],
+      "width": 0.025833333333333333,
+      "radius": [
+        0.010416666666666666,
+        0.011111111111111112
+      ],
+      "tint": [
+        0.86,
+        0.84,
+        0.87
+      ]
+    },
     {
       "id": "fouilles-1",
       "group": "fouilles",
@@ -305,6 +323,103 @@
       ],
       "width": 0.045833,
       "drift": 0.003
+    },
+    {
+      "id": "eboulement-fond",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.9083333333333333,
+        0.3459259259259259
+      ],
+      "width": 0.10833333333333334,
+      "radius": [
+        0.04583333333333333,
+        0.022222222222222223
+      ],
+      "tint": [
+        0.8,
+        0.79,
+        0.87
+      ]
+    },
+    {
+      "id": "eboulement-colonne",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/column-fallen.webp",
+      "at": [
+        0.90625,
+        0.37037037037037035
+      ],
+      "width": 0.11041666666666666,
+      "radius": [
+        0.05,
+        0.03111111111111111
+      ],
+      "tint": [
+        0.86,
+        0.83,
+        0.88
+      ],
+      "flip": true
+    },
+    {
+      "id": "eboulement-gauche",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.8858333333333334,
+        0.4014814814814815
+      ],
+      "width": 0.07916666666666666,
+      "radius": [
+        0.034166666666666665,
+        0.023703703703703703
+      ],
+      "tint": [
+        0.91,
+        0.86,
+        0.92
+      ]
+    },
+    {
+      "id": "eboulement-droite",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.93875,
+        0.4059259259259259
+      ],
+      "width": 0.075,
+      "radius": [
+        0.03208333333333333,
+        0.022222222222222223
+      ],
+      "tint": [
+        0.84,
+        0.8,
+        0.89
+      ],
+      "flip": true
+    },
+    {
+      "id": "eboulement-seuil",
+      "group": "debris",
+      "texture": "res://assets/temple/atrium/moss-rock.webp",
+      "at": [
+        0.9108333333333334,
+        0.4274074074074074
+      ],
+      "width": 0.08541666666666667,
+      "radius": [
+        0.035833333333333335,
+        0.022222222222222223
+      ],
+      "tint": [
+        0.9,
+        0.84,
+        0.91
+      ]
     }
   ],
   "solidWalls": [
@@ -336,6 +451,32 @@
       [
         0.441667,
         0.408148
+      ]
+    ],
+    [
+      [
+        0.8625,
+        0.324444
+      ],
+      [
+        0.954167,
+        0.324444
+      ],
+      [
+        0.960833,
+        0.4
+      ],
+      [
+        0.940833,
+        0.437037
+      ],
+      [
+        0.885417,
+        0.437037
+      ],
+      [
+        0.862917,
+        0.416296
       ]
     ]
   ],

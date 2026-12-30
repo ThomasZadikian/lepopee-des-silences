@@ -13,6 +13,7 @@ public partial class ClearingIntro
     {
         said=false;Say("Déplacements",MovementLessonPages[movementLessonPage]);
     }
+    ExplorationPassageMarker? clearingCampMarker;
     static readonly Vector2 CampExitPoint = new(1632,288);
     static readonly Rect2 CampExit = new(1570,230,92,124);
     readonly Queue<Vector2> freeRoute = new();
@@ -76,6 +77,8 @@ public partial class ClearingIntro
         navigation=BuildNavigation();
         if(!navigation.Can(heroFoot)||!navigation.Can(CampExitPoint))
             throw new InvalidOperationException("Les points de retour de la clairière ne sont pas praticables.");
+        clearingCampMarker=new(world,"Camp",NativePrologueTravel.ClearingEast,CampExitPoint,navigation,reducedMotion);
+        if(!CampExit.HasPoint(clearingCampMarker.Node.Position))throw new InvalidOperationException("Repère hors de la zone de sortie de la clairière.");
         Face(Vector2.Left);zoom=1;cameraFocus=mapSize/2;veil.Color=Colors.Black;
         if(resume is {Scene:"clearing"})
         {
@@ -257,6 +260,7 @@ public partial class ClearingIntro
 
     void FrameReturn(float dt)
     {
+        clearingCampMarker?.Update(atmosphereTime,beat==Beat.FreeWalk&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true&&quickClearingArts?.BlocksMovement!=true);
         const float targetZoom=1;
         zoom=Mathf.MoveToward(zoom,targetZoom,dt*1.5f);
         world.Scale=Vector2.One*zoom;

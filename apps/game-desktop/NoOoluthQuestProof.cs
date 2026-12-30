@@ -16,6 +16,11 @@ public partial class NoOoluth
             connected=true;GrantNarrativeExplorerEquipment();
             p.ObserveConvoy(NoOoluthProgress.Convoy.Wake);
             inventory.Quests.Discover("pump");
+            p.TraceCalf(NoOoluthProgress.Track.Roof);
+            var projected=ReadQuests();
+            if(new[]{"pump","convoy","calf"}.Any(id=>!inventory.Quests.IsFollowed(id))||
+                inventory.Quests.EffectiveActive(projected)!=QuestTracking.Main)
+                throw new InvalidOperationException("Les nouvelles quêtes doivent être suivies automatiquement, sans changer l’objectif sélectionné.");
             // Fixture: visited waypoints, not a bypass of exploration in normal play.
             foreach(var at in new[]{terrain.Arrival,RoofTracks,PoolTracks,PumpAt,NoOoluthLabLocation.DoorFoot,WakeAt,CleftAt})
                 cartography.UpdateLocation(at,terrain.Region(at).RegionId);
@@ -44,9 +49,17 @@ public partial class NoOoluth
             }
             await Frame("01-registre");
             var register=hud.GetNode<QuestRegisterHud>("RegistreRPG");
-            if(!register.Visible||inventory.Quests.Visible(ReadQuests()).Length!=3||
-                register.Position.X<1000||register.GetGlobalRect().End.Y>941)
-                throw new Exception("Le registre ne respecte pas le cadre d’exploration.");
+            var followed=inventory.Quests.Visible(ReadQuests());
+            var scroll=register.GetNode<ScrollContainer>("QuetesSuivies");
+            var list=scroll.GetNode<Control>("ListeSuivie");
+            if(!register.Visible||followed.Length<4||list.GetChildren().OfType<Button>().Count()!=followed.Length||
+                register.Position.X<1000||register.GetGlobalRect().End.Y>941||register.Size.Y>414||
+                scroll.GetVScrollBar().MaxValue<=scroll.GetVScrollBar().Page||!scroll.FollowFocus)
+                throw new Exception("Le registre ne permet pas de consulter tous les suivis dans le cadre d’exploration.");
+            scroll.ScrollVertical=(int)scroll.GetVScrollBar().MaxValue;await Frame("01b-registre-defile");
+            if(scroll.ScrollVertical<=0)throw new Exception("Le registre doit réellement défiler jusqu’aux dernières quêtes.");
+            scroll.ScrollVertical=0;
+            GD.Print("QUEST_SCROLL_ALL_OK : tous les suivis visibles, défilement natif et focus clavier.");
             _UnhandledInput(new InputEventKey{Keycode=GameControls.QuestKey,Pressed=true});
             if(!notebook.IsOpen)throw new Exception("Le raccourci de quête ne fonctionne pas.");
             Layout(0,0);hud.QueueRedraw();

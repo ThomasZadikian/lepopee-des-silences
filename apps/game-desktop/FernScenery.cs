@@ -21,6 +21,7 @@ internal sealed class FernScenery
     internal readonly AmbientLife Life;
     readonly ExplorationPassageMarker marker,exitMarker;
     internal bool ExitConnected {get;set;}
+    internal bool PassageMarkersVisible {get;set;}=true;
     readonly Vector2[][] banks,obstacles;
     internal readonly Vector2[][] Crossings;
     internal readonly Vector2 Extent,Entrance,Arrival,Exit,ReturnStand;
@@ -183,6 +184,6 @@ internal sealed class FernScenery
         }
         foreach(var (sprite,at) in fringe)sprite.Position=at+(reduced?Vector2.Zero:(focus-Extent*.5f)*.045f);
         lantern.Position=foot+new Vector2(flip?-20:20,-40);shadow.Position=foot+new Vector2(-5,3);
-        marker.Update(time,!EntranceBlocked);exitMarker.Update(time,ExitConnected);reflections.QueueRedraw();spores.QueueRedraw();
+        marker.Update(time,PassageMarkersVisible&&!EntranceBlocked);exitMarker.Update(time,PassageMarkersVisible&&ExitConnected);reflections.QueueRedraw();spores.QueueRedraw();
     }
 }

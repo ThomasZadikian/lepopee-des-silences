@@ -43,7 +43,8 @@ public partial class TempleScene
         if(_hearthMarks.Length!=HeroKeys.Length||_hearthMarks[0]!=_hearthStand||
            _hearthMarks.Distinct().Count()!=HeroKeys.Length||_hearthMarks.Any(p=>!Grid.Can(p)))
             throw new InvalidDataException("Appuis du foyer invalides.");
-        _hearthBubble=ButtonAt(_gui,"E · Foyer éteint",Vector2.Zero,new(192,42),()=>Approach(Target.Hearth));
+        _hearthBubble=ObservationMarker.Create("Observer le foyer éteint · E à proximité",()=>Approach(Target.Hearth));
+        _gui.AddChild(_hearthBubble);
         var layer=new CanvasLayer{Layer=20};AddChild(layer);
         _hearthVeil=new ColorRect{Color=Colors.Black,Size=_viewportSize,Visible=false,MouseFilter=Control.MouseFilterEnum.Ignore};
         layer.AddChild(_hearthVeil);
@@ -103,7 +104,12 @@ public partial class TempleScene
             _panel=Target.None;_dialog.Hide();
             if(_hearthAccepted)
             {
-                NativeProfile.Inventory.RecordCompanionConversation(NativeCompanionNotes.HearthSource);
+                var bag=NativeProfile.Inventory;
+                // The old companion-note receipt remains authoritative:
+                // previously completed conversations do not pay retroactively.
+                if(bag.RecordCompanionConversation(NativeCompanionNotes.HearthSource)&&
+                   bag.RecordObservation(NativePrologueInventory.HearthObservationId,"Autour du foyer"))
+                    bag.AnchorDiscovery(NativePrologueInventory.HearthObservationId,_hearthCenter);
                 SaveCheckpoint();
                 if(NativeProfile.Inventory.CompanionsTutorialPending)QueueDiscoveryLesson(Target.CompanionsLesson);
             }
@@ -147,7 +153,8 @@ public partial class TempleScene
             _scenery.Pieces.Count(p=>p.Id.StartsWith("foyer-pierre-"))==8,"foyer froid ancré, bordé de pierres et contournable");
         var before=NativeProfile.Inventory.Export();var objective=_status.Objective;
         _notebook.VerifyCompanionNotes(false);
-        Require(!_hearthBubble.Visible&&Grid.Path(_start,_hearthStand).Length>0,"foyer facultatif, visible dans le décor sans raccourci global");
+        Require(_hearthBubble is ObservationButton&&_hearthBubble.Visible&&Grid.Path(_start,_hearthStand).Length>0,
+            "loupe du foyer visible à distance, point facultatif accessible");
         WalkTo(_hearthStand);
         for(int i=0;i<480&&_path.Count>0;i++)Tick(.05f,false);
         Require(_hearthBubble.Visible&&_panel==Target.None,"bulle de proximité sans déclenchement imposé");
@@ -190,10 +197,14 @@ public partial class TempleScene
         }
         AdvanceAllHearthLines();
         for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
+        var expected=NativePrologueInventory.Restore(before);
+        expected.RecordCompanionConversation(NativeCompanionNotes.HearthSource);
+        expected.RecordObservation(NativePrologueInventory.HearthObservationId,"Autour du foyer");
         Require(!_hearthPlaced&&!_hearthTransition&&_panel==Target.None&&_player==original&&_heroes.Skip(1).All(h=>!h.Visible)&&
             _zoom==1&&_status.Objective==objective&&DiscoveryLessonPending&&NativeProfile.Inventory.CompanionsTutorialPending&&
-            NativePrologueInventory.Equivalent(before,NativeProfile.Inventory.Export() with{CompanionConversations=before.CompanionConversations}),
-            "retour exact au Porteur seul, sans repos, gain ou changement de quête");
+            NativePrologueInventory.Equivalent(expected.Export(),NativeProfile.Inventory.Export())&&
+            NativeProfile.Inventory.LatestDiscovery is {Id:NativePrologueInventory.HearthObservationId,Percent:.5m,Gains.Count:4},
+            "retour exact au Porteur seul, XP de découverte 0,5 % par héros, sans repos ni quête");
         for(int i=0;i<18;i++)Tick(.05f,false);
         Require(_panel==Target.None&&!_notebook.IsOpen&&_notebookButton.Disabled,"respiration avant le tutoriel");
         for(int i=0;i<3;i++)Tick(.05f,false);
@@ -214,6 +225,7 @@ public partial class TempleScene
         Require(_panel==Target.None&&!DiscoveryLessonPending&&NativePrologueInventory.Equivalent(saved,NativeProfile.Inventory.Export()),
             "relecture volontaire sans nouveau tutoriel ou doublon");
         GD.Print("COMPANION_NOTES_OK : conversation complète, tutoriel unique, notes sans divulgation et persistance.");
+        GD.Print("HEARTH_OBSERVATION_OK : loupe, annulation, 0,5 % par héros, reprise sans doublon.");
         var interior=_start+new Vector2(0,-96);
         Require(Grid.Can(interior),"l’intérieur devant le seuil est praticable");
         WalkTo(interior);

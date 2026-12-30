@@ -25,10 +25,14 @@ public partial class Camp
     // nor grants the gifts; completing the conversation commits both.
     void VerifyAlexPencilReturn()
     {
-        var before=NativeProfile.Inventory.Export();
         var original=pos;
-        if(QuestRegistry.Prologue(ObjectiveText,NativeProfile.Inventory,"Camp des fouilles").Single(q=>q.Id=="alex").State!=QuestState.Ready)
-            throw new Exception("Le crayon doit apparaître dans les quêtes à rendre.");
+        if(QuestRegistry.Prologue(ObjectiveText,NativeProfile.Inventory,"Camp des fouilles").Single(q=>q.Id=="alex").State!=QuestState.Ready||
+            !NativeProfile.Inventory.Quests.IsFollowed("alex"))
+            throw new Exception("La quête du crayon doit être automatiquement suivie avant de parler à Basile.");
+        // Legacy saves enrol projected quests on read. Establish the baseline
+        // after migration, before opening the dialogue; the entire inventory
+        // and tracking state must remain identical upon cancellation.
+        var before=NativeProfile.Inventory.Export();
         var objective=ObjectiveText;
         int originalPhase=phase;
         var target=sites["basile"];

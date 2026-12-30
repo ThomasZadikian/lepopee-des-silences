@@ -20,7 +20,15 @@ internal static class BattleLavis
     private static int Paper(int x, int y) => Grain[(x & 255) + ((y & 255) << 8)] - 128;
     private static byte Byte(int value) => (byte)Math.Clamp(value, 0, 255);
 
-    internal static Texture2D Paint(Texture2D atlas, int w, int h, int columns, int count)
+    internal static Texture2D Paint(Texture2D atlas,int w,int h,int columns,int count,bool readable=false)
+    {
+        using var image=PaintImage(atlas,w,h,columns,count,readable);
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    // Test the same CPU pixels that we upload to the renderer. ImageTexture
+    // readback is not guaranteed by the headless dummy rendering backend.
+    internal static Image PaintImage(Texture2D atlas,int w,int h,int columns,int count,bool readable=false)
     {
         using var source = atlas.GetImage();
         if (source.IsCompressed()) source.Decompress();
@@ -60,6 +68,7 @@ internal static class BattleLavis
                 bool cool = b > r || g*100 > r*118;
                 int bleed = wet*(255-alpha) >> 9;
                 int opacity = Byte(alpha + (alpha*n >> 10) + bleed);
+                if(readable)opacity=Byte(opacity+(opacity*28>>8));
                 for (int c = 0; c < 3; c++)
                 {
                     int ink = c == 0 ? 27 : c == 1 ? 22 : 50;
@@ -67,12 +76,16 @@ internal static class BattleLavis
                     int pigment = (pixels[i+c]*193+luma*63) >> 8;
                     int shade = ink + (((pigment-ink)*(72+tone*4/5+n/3)) >> 8);
                     shade += (ivory-shade)*light*3 >> 10;
+                    // The original lavis treatment pools dark pigment well,
+                    // but made a brief red claw or amber hit vanish against
+                    // the temple floor. Lift the opaque centre, never the
+                    // transparent outside or the cell boundary.
+                    if(readable)shade+=(ivory-shade)*alpha*60/32768;
                     result[i+c] = Byte((shade*alpha+ink*bleed)/Math.Max(1,alpha+bleed));
                 }
                 result[i+3] = (byte)opacity;
             }
         });
-        using var image = Image.CreateFromData(width,height,false,Image.Format.Rgba8,result);
-        return ImageTexture.CreateFromImage(image);
+        return Image.CreateFromData(width,height,false,Image.Format.Rgba8,result);
     }
 }

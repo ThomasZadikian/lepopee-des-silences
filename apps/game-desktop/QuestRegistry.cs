@@ -25,24 +25,44 @@ internal sealed record QuestEntry(string Id,string Title,QuestKind Kind,QuestSta
 internal sealed class QuestTracking
 {
     internal const string Main="main";
-    internal sealed record Snapshot(string[] Followed,string Active,bool Collapsed,string[] Known);
+    // Seen is optional for saves made before unlimited automatic tracking.
+    // Known remains the narrative discovery flag (not a HUD preference).
+    internal sealed record Snapshot(string[] Followed,string Active,bool Collapsed,string[] Known,string[]? Seen=null);
     internal static readonly string[] Ids=CampaignQuestCatalog.TrackableIds;
+    static readonly HashSet<string> allowed=Ids.Where(id=>id!=Main).ToHashSet(StringComparer.Ordinal);
     readonly List<string> followed=[];
     readonly HashSet<string> known=new(StringComparer.Ordinal);
+    readonly HashSet<string> seen=new(StringComparer.Ordinal);
     internal string Active{get;private set;}=Main;
     internal bool Collapsed{get;private set;}
+    internal int Revision{get;private set;}
     internal bool Knows(string id)=>known.Contains(id);
-    internal bool Discover(string id)=>id!=Main&&Ids.Contains(id,StringComparer.Ordinal)&&known.Add(id);
+    internal bool Discover(string id)
+    {
+        if(!allowed.Contains(id))return false;
+        bool discovered=known.Add(id);FollowCounter(id);return discovered;
+    }
     internal bool IsFollowed(string id)=>id==Main||followed.Contains(id);
+    // Auto-follow only the first time a quest is discovered/projected. A
+    // manually unfollowed quest is remembered even across scene changes.
     internal void FollowCounter(string id)
-    {if(id!=Main&&Ids.Contains(id,StringComparer.Ordinal)&&!followed.Contains(id)&&followed.Count<2)followed.Add(id);}
+    {
+        if(!allowed.Contains(id)||!seen.Add(id))return;
+        if(!followed.Contains(id))followed.Add(id);
+        Revision++;
+    }
+    internal void Synchronize(IReadOnlyList<QuestEntry> entries)
+    {
+        foreach(var q in entries)
+            if(q.Open)FollowCounter(q.Id);
+    }
 
     internal QuestEntry[] Visible(IReadOnlyList<QuestEntry> entries)
     {
         string active=EffectiveActive(entries);
         // Three priority buckets with stable ordering, no repeated query of
         // EffectiveActive inside a per-row sorting key.
-        List<QuestEntry> result=new(3);
+        List<QuestEntry> result=new(followed.Count+1);
         int mains=0,priority=0;
         foreach(var q in entries)
         {
@@ -63,32 +83,41 @@ internal sealed class QuestTracking
     internal void Select(string id,IReadOnlyList<QuestEntry> entries)
     {
         if(!entries.Any(q=>q.Id==id&&q.Open))return;
-        if(id!=Main&&!followed.Contains(id))
+        if(id!=Main&&!allowed.Contains(id))return;
+        if(id!=Main)
         {
-            followed.RemoveAll(f=>entries.All(q=>q.Id!=f||!q.Open));
-            if(followed.Count>=2)followed.RemoveAt(0);
-            followed.Add(id);
+            seen.Add(id);
+            if(!followed.Contains(id))followed.Add(id);
         }
-        Active=id;Collapsed=false;
+        Active=id;Collapsed=false;Revision++;
     }
     internal void Unfollow(string id)
-    {if(id==Main)return;followed.Remove(id);if(Active==id)Active=Main;}
-    internal void ToggleCollapsed()=>Collapsed=!Collapsed;
-    internal Snapshot? Export()=>followed.Count==0&&Active==Main&&!Collapsed&&known.Count==0?null:
-        new(followed.ToArray(),Active,Collapsed,known.Order(StringComparer.Ordinal).ToArray());
-    internal static bool Valid(Snapshot? s)=>s==null||s.Followed is {Length:<=2}&&s.Known!=null&&s.Known.Length<=Ids.Length-1&&
-        s.Followed.Distinct(StringComparer.Ordinal).Count()==s.Followed.Length&&s.Known.Distinct(StringComparer.Ordinal).Count()==s.Known.Length&&
-        s.Followed.All(id=>id!=Main&&Ids.Contains(id,StringComparer.Ordinal))&&s.Known.All(id=>id!=Main&&Ids.Contains(id,StringComparer.Ordinal))&&
+    {
+        if(!allowed.Contains(id))return;
+        seen.Add(id);followed.Remove(id);if(Active==id)Active=Main;Revision++;
+    }
+    internal void ToggleCollapsed(){Collapsed=!Collapsed;Revision++;}
+    internal Snapshot? Export()=>followed.Count==0&&Active==Main&&!Collapsed&&known.Count==0&&seen.Count==0?null:
+        new(followed.ToArray(),Active,Collapsed,known.Order(StringComparer.Ordinal).ToArray(),seen.Order(StringComparer.Ordinal).ToArray());
+    static bool ValidIds(string[]? ids)=>ids!=null&&ids.Length<=allowed.Count&&
+        ids.Distinct(StringComparer.Ordinal).Count()==ids.Length&&ids.All(allowed.Contains);
+    internal static bool Valid(Snapshot? s)=>s==null||ValidIds(s.Followed)&&ValidIds(s.Known)&&
+        (s.Seen==null||ValidIds(s.Seen)&&s.Followed.All(id=>s.Seen.Contains(id,StringComparer.Ordinal)))&&
         (s.Active==Main||s.Followed.Contains(s.Active,StringComparer.Ordinal));
     internal static QuestTracking Restore(Snapshot? s)
     {
         if(!Valid(s))throw new InvalidDataException("Suivi des quêtes invalide.");
         var result=new QuestTracking();if(s==null)return result;
         result.followed.AddRange(s.Followed);result.known.UnionWith(s.Known);
+        // Old saves had a two-secondary cap; active/followed selections are
+        // retained and open quests not yet represented are enrolled on read.
+        result.seen.UnionWith(s.Seen??s.Followed);
         result.Active=s.Active;result.Collapsed=s.Collapsed;return result;
     }
     internal static bool Equivalent(Snapshot? a,Snapshot? b)=>a==null||b==null?a==null&&b==null:
-        a.Active==b.Active&&a.Collapsed==b.Collapsed&&a.Followed.SequenceEqual(b.Followed)&&a.Known.SequenceEqual(b.Known);
+        a.Active==b.Active&&a.Collapsed==b.Collapsed&&a.Followed.SequenceEqual(b.Followed)&&a.Known.SequenceEqual(b.Known)&&
+        (a.Seen??a.Followed).ToHashSet(StringComparer.Ordinal).SetEquals(b.Seen??b.Followed);
+
 }
 
 internal static class QuestRegistry
@@ -120,6 +149,7 @@ internal static class QuestRegistry
             preparing?TeamObjectives.Take(Math.Clamp(campPhase??0,0,3)).ToArray():bag.ExpeditionStoryReached?DepthsSteps(bag):[],
             PlaceOverride:location,EntryId:QuestTracking.Main)];
         AppendPrologueHistory(result,bag,location,briefed);
+        bag.Quests.Synchronize(result);
         return result;
     }
     internal static void AppendPrologueHistory(List<QuestEntry> list,NativePrologueInventory bag,string location,bool teamBriefed=false,bool depthsComplete=false)

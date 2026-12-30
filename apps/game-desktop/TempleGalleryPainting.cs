@@ -47,8 +47,7 @@ public partial class TempleGallery
 
     void BuildPaintingUi()
     {
-        paintingBubble=NativeUi.ExplorationButton("E · Observer le tableau",
-            new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(paintingStand,RouteEnd.Painting),17);
+        paintingBubble=ObservationMarker.Create("Observer le tableau · E à proximité",()=>Go(paintingStand,RouteEnd.Painting));
         hud.AddChild(paintingBubble);
         paintingBackdrop=new Control{Name="PaintingBackdrop",Size=viewport,
             MouseFilter=Control.MouseFilterEnum.Ignore,ZIndex=79,Visible=false};
@@ -80,6 +79,23 @@ public partial class TempleGallery
     }
 
     bool NearPainting()=>foot.DistanceTo(paintingStand)<PaintingReach;
+    void LayoutPaintingMarker(bool free)
+    {
+        // Anchor to the lower centre of the actual mural, not the player stand.
+        var markerAt=new Vector2(paintingSurface.Average(p=>p.X),paintingSurface.Max(p=>p.Y));
+        ObservationMarker.Place(paintingBubble,world.Transform,markerAt,viewport,free,
+            NativeProfile.Inventory.Experience.HasDiscovery(NativePrologueInventory.PaintingObservationId),offset:0);
+    }
+    void CompletePaintingObservation()
+    {
+        if(!paintingBackdrop.Visible)return;
+        var bag=NativeProfile.Inventory;
+        if(bag.RecordObservation(NativePrologueInventory.PaintingObservationId,"Le tableau de la falaise"))
+        {
+            bag.AnchorDiscovery(NativePrologueInventory.PaintingObservationId,paintingStand);
+            SaveCheckpoint();
+        }
+    }
     void InspectPainting()
     {
         if(!NearPainting()||dialog.Visible||notebook.IsOpen||transitioning)return;

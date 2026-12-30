@@ -17,7 +17,7 @@ internal sealed class BattlePaint
     private string? replayFlurryBeat;
     private bool softenEdges;
     private string action = "";
-    internal static float StrokeAlpha(float phase)=>Mathf.SmoothStep(0,.09f,phase)*(1-Mathf.SmoothStep(.76f,1,phase));
+    internal static float StrokeAlpha(float phase)=>Mathf.SmoothStep(0,.055f,phase)*(1-Mathf.SmoothStep(.86f,1,phase));
     private readonly Dictionary<string, Texture2D> images = [];
     private static bool Failed(TacticalImpactDto i) => i.Missed || i.Dodged || i.Effectiveness == "Immune" || i.VitalityCapacityOnly;
     private static bool Hurt(TacticalImpactDto i) => !Failed(i) && i.VitalityDelta > 0;
@@ -45,7 +45,7 @@ internal sealed class BattlePaint
     private Texture2D EnsurePainted(string id, Layer m, Func<string,Texture2D> texture)
     {
         if (images.TryGetValue(id,out var cached)) return cached;
-        var painted = BattleLavis.Paint(texture("combat-fx/"+m.File),m.Cell[0],m.Cell[1],m.Columns,m.Frames);
+        var painted = BattleLavis.Paint(texture("combat-fx/"+m.File),m.Cell[0],m.Cell[1],m.Columns,m.Frames,BattleFxReadability.Transient(m.Phase));
         if(m.BlendSteps==1) return images[id]=painted;
         using (painted) return images[id]=BlendAtlas(painted,m);
     }
@@ -325,7 +325,7 @@ internal sealed class BattlePaint
     };
     internal float Duration(float contactTime) => tracks.Count == 0 ? 0 :
         Math.Max(action==CombatArts.AnalyseSkill?contactTime+.8f:0,
-            tracks.Max(t => Begin(t,contactTime)+t.Data.Frames/t.Data.Fps));
+            tracks.Max(t => Begin(t,contactTime)+BattleFxReadability.Duration(t.Data.Frames/t.Data.Fps,t.Data.Fps,t.Data.Phase,t.Data.ContactFrame)));
     // Position and tangent of the luminous tip, in arena coordinates.
     private static (Vector2 Point, Vector2 Tangent) ProjectilePath(string id, Vector2 from, Vector2 to, float t, float height, bool still)
     {
@@ -353,11 +353,14 @@ internal sealed class BattlePaint
             bool returning=action==CombatArts.AnalyseSkill && track.Id=="letters" && time>=contactTime+.22f;
             if(returning && !still)start=contactTime+.22f;
             if(time<start || m.AlignToPath&&time>=contactTime)continue;
-            int raw=(int)MathF.Floor((time-start)*m.Fps);
+            bool stillImpact=still&&m.Phase is "impact" or "release";
+            if(stillImpact&&BattleFxReadability.StillImpactAlpha(time-Math.Max(contactTime,start))<=0)continue;
+            float local=BattleFxReadability.LocalTime(time-start,m.Fps,m.Phase,m.ContactFrame);
+            int raw=(int)MathF.Floor(local*m.Fps);
             int i=still?Math.Min(m.Frames-1,m.ContactFrame??m.Frames/2):raw;
             if(!still && m.Phase=="hold" && m.LoopStart is int first && m.LoopEnd is int last && raw>last)
                 i=first+(raw-first)%(last-first+1);
-            if(i<0||i>=m.Frames||still && m.Phase!="hold" && raw>=m.Frames)continue;
+            if(i<0||i>=m.Frames||still && !stillImpact && m.Phase!="hold" && raw>=m.Frames)continue;
             float travel=still?.5f:Math.Clamp((time-start)/Math.Max(.01f,contactTime-start),0,1);
             if(m.AlignToPath&&!still)travel=.8f*travel+.2f*travel*travel*(3-2*travel);
             var path=ProjectilePath(track.Id,from,to,travel,sourceHeight??height,still);
@@ -387,11 +390,15 @@ internal sealed class BattlePaint
             if(track.Id=="perce-night-burn"&&!still)
                 at-=new Vector2(0,height*.5f*(1-Mathf.SmoothStep(0,.19f,time-start)));
             var cell=new Vector2(m.Cell[0],m.Cell[1]);
-            var scaleHeight=m.AlignToPath?(sourceHeight??height):height;
-            var size=cell*(m.WidthInHeights*scaleHeight/cell.X);
+            var scaleHeight=m.AlignToPath||m.Anchor is "source" or "shoulder"?(sourceHeight??height):height;
+            var width=m.WidthInHeights*scaleHeight;
+            // Télékinésie's shoulder-sized familiar is not an impact burst.
+            if(!(action==CombatArts.TelekinesisSkill&&track.Id=="bear"))
+                width=BattleFxReadability.Width(width,m.Phase,m.Anchor);
+            var size=cell*(width/cell.X);
             var pivot=size*new Vector2(m.Pivot[0],m.Pivot[1]);
             int sample=m.BlendSteps>1?(still?i*m.BlendSteps:
-                Math.Min(m.Frames*m.BlendSteps-1,(int)MathF.Floor((time-start)*m.Fps*m.BlendSteps))):i;
+                Math.Min(m.Frames*m.BlendSteps-1,(int)MathF.Floor(local*m.Fps*m.BlendSteps))):i;
             var region=new Rect2(cell*new Vector2(sample%m.Columns,sample/m.Columns),cell);
             if(m.AlignToPath)
             {
@@ -406,7 +413,8 @@ internal sealed class BattlePaint
                 // Ease short painted strokes in and out without interpolating
                 // sprites or attenuating the authoritative impact frame.
                 bool soft=softenEdges&&!still&&(m.Phase is "cast" or "travel" || action==CombatArts.TelekinesisSkill && track.Id=="bear");
-                float alpha=soft?StrokeAlpha((time-start)*m.Fps/m.Frames):1;
+                float alpha=stillImpact?BattleFxReadability.StillImpactAlpha(time-Math.Max(contactTime,start)):
+                    soft?StrokeAlpha(local*m.Fps/m.Frames):1;
                 canvas.DrawTextureRectRegion(image,new Rect2(at-pivot,size),region,new Color(1,1,1,alpha));
             }
         }
@@ -431,6 +439,7 @@ internal sealed class BattlePaint
 
     internal void Verify(Func<string,Texture2D> texture)
     {
+        BattleFxReadability.Verify();
         foreach(var (id,m) in modules)
         {
             var atlas=texture("combat-fx/"+m.File);
@@ -438,6 +447,30 @@ internal sealed class BattlePaint
                 throw new InvalidDataException("Dimensions de la planche "+id);
         }
         GD.Print($"LAVIS_ATLAS_OK : {modules.Count} planches, {rows.Count} entrées, {rows.Values.Sum(v=>v.Length)} variantes.");
+        // Measure the actual bite/strike atlas, not just a theoretical
+        // brightness constant: its opaque central marks must be clearer,
+        // while no transparent pixel gains coverage outside the old lavis.
+        var hitModule=modules["hit"];
+        using(var original=BattleLavis.PaintImage(texture("combat-fx/"+hitModule.File),hitModule.Cell[0],
+            hitModule.Cell[1],hitModule.Columns,hitModule.Frames))
+        using(var readable=BattleLavis.PaintImage(texture("combat-fx/"+hitModule.File),hitModule.Cell[0],
+            hitModule.Cell[1],hitModule.Columns,hitModule.Frames,true))
+        {
+            var a=original.GetData();var b=readable.GetData();
+            long before=0,after=0;int samples=0;
+            for(int i=0;i<a.Length;i+=4)
+            {
+                if(a[i+3]==0&&b[i+3]!=0)throw new Exception("Le lavis déborde de son atlas.");
+                if(a[i+3]<128)continue;
+                samples++;
+                before+=82*a[i]+138*a[i+1]+36*a[i+2];
+                after+=82*b[i]+138*b[i+1]+36*b[i+2];
+            }
+            if(samples<100||after<=before*1.12)
+                throw new Exception($"Le contact peint doit être visiblement plus clair sans modifier son contour ({samples} pixels, {before} → {after}).");
+            GD.Print($"Contraste du lavis : {samples} pixels, +{100*(after/(double)before-1):F1} % de luminance pigmentaire.");
+        }
+        GD.Print("BATTLE_EFFECT_PIGMENT_OK : contraste mesuré sur l’atlas de frappe réel, alpha conservé.");
         Guid actor=Guid.NewGuid(), victim=Guid.NewGuid(), other=Guid.NewGuid();
         void Has(Guid? id,params string[] expected)
         {

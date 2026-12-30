@@ -73,11 +73,16 @@ public partial class NoOoluth
             finally{tmp.Delete(true);}
         }
         CheckClimate(!new NoOoluthProgress().ObserveGrove(Grove.Wave),"Bosquet avant le laboratoire");
-        Visit(BranchAt);CheckClimate(arts.SelectOwner("mina"),"Télékinésie indisponible");
+        Visit(BranchAt);Layout(0,0);
+        CheckClimate(fieldArtMarkers.Single(m=>m.At==BranchAt).Marker.Visible&&
+            fieldArtMarkers.Single(m=>m.At==BranchAt).Marker.Text.Contains("Télékinésie"),"Marque visible à la branche avant sélection de l’Art");
+        CheckClimate(arts.SelectOwner("mina"),"Télékinésie indisponible");
         Press();WaitForWave();Pick();
         CheckClimate(NativeProfile.NoOoluth.Folds==Grove.Wave&&inventory.ManaFor("mina")==mp-10,"Coût de la branche");
         Press();Press(Key.Escape);
         CheckClimate(!GroveBusy&&inventory.ManaFor("mina")==mp-10,"Relecture payante");
+        Layout(0,0);CheckClimate(!fieldArtMarkers.Single(m=>m.At==BranchAt).Marker.Visible,"Art de branche déjà résolu");
+        GD.Print("FIELD_ART_MARKERS_OK : mécanisme de branche visible avant sélection, masqué après résolution.");
         Reset();
         Visit(PollenAt);Click(PollenAt);Pick();
         TestWalk(BranchAt);Press();Pick(1);Pick(0);

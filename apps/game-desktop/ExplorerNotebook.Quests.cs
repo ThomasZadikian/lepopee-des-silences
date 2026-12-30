@@ -8,7 +8,7 @@ internal sealed partial class ExplorerNotebook
     Action? questChanged;
     QuestRegisterHud? questHud;
     string? questSelected;
-    string questFilter="open";
+    string questFilter="followed";
 
     internal void BindQuests(Func<IReadOnlyList<QuestEntry>> read,Func<bool> visible,Action? map=null,Action? changed=null)
     {
@@ -39,27 +39,29 @@ internal sealed partial class ExplorerNotebook
     void RenderQuests()
     {
         if(readQuests==null)return;
-        var all=readQuests();
         var state=inventory().Quests;
+        int revision=state.Revision;
+        var all=readQuests();
+        if(state.Revision!=revision)QuestChanged();
         var displayed=all.Where(q=>questFilter switch
-        { "waiting"=>q.State==QuestState.Waiting,"done"=>!q.Open,"all"=>true,_=>q.Open }).ToArray();
+        { "followed"=>q.Open&&state.IsFollowed(q.Id),"waiting"=>q.State==QuestState.Waiting,"done"=>!q.Open,"all"=>true,_=>q.Open }).ToArray();
         var currentQuest=displayed.FirstOrDefault(q=>q.Id==questSelected)??displayed.FirstOrDefault(q=>q.Id==state.EffectiveActive(all))??displayed.FirstOrDefault();
         questSelected=currentQuest?.Id;
         var ochre=new Color("774828");
         var ivory=new Color("f1dfbf");
         Write(journal,"Journal des quêtes",new(110,184),new(555,55),43,Ink).AddThemeFontOverride("font",headings);
-        string[] labels=["En cours","En attente","Terminées","Toutes"];
-        string[] filters=["open","waiting","done","all"];
+        string[] labels=["Suivies","En cours","En attente","Terminées","Toutes"];
+        string[] filters=["followed","open","waiting","done","all"];
         for(int i=0;i<filters.Length;i++)
         {
             string filter=filters[i];
-            var b=Styled(labels[i],new(112+135*i,250),new(126,46),17);
+            var b=Styled(labels[i],new(112+110*i,250),new(105,46),16);
             b.AddThemeColorOverride("font_color",questFilter==filter?Gold:Light);
             b.Pressed+=()=>{questFilter=filter;Render();};
             journal.AddChild(b);
         }
-        var sc=new ScrollContainer{Position=new(112,314),Size=new(560,466),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled};
-        journal.AddChild(sc);
+        var sc=new ScrollContainer{Name="ListeJournalQuetes",Position=new(112,314),Size=new(560,466),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,FollowFocus=true};
+        journal.AddChild(sc);QuestUi.StyleScroll(sc);
         var list=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};
         list.AddThemeConstantOverride("separation",10);sc.AddChild(list);
         foreach(var group in displayed.OrderBy(q=>q.Kind).GroupBy(q=>q.Category))
@@ -130,6 +132,9 @@ internal sealed partial class QuestRegisterHud : Control
     readonly Dictionary<string,(QuestState State,string Objective)> lastRead=new(StringComparer.Ordinal);
     bool initialized;
     string notice="";
+    ScrollContainer? listScroll;
+    int scrollOffset;
+    const int MaxVisibleRows=3, RowHeight=106;
 
     internal QuestRegisterHud(Func<IReadOnlyList<QuestEntry>> read,Func<QuestTracking> tracking,Func<bool> show,Action open,Action? map,Action changed)
     {
@@ -141,7 +146,9 @@ internal sealed partial class QuestRegisterHud : Control
         if(!show()){Hide();nextRefresh=0;return;}
         Show();
         if(noticeSeconds>0){noticeSeconds-=delta;if(noticeSeconds<=0)QueueRedraw();}nextRefresh-=delta;if(nextRefresh>0)return;nextRefresh=.10;
-        var entries=read();var state=tracking();var shown=state.Visible(entries);
+        var state=tracking();int revision=state.Revision;
+        var entries=read();var shown=state.Visible(entries);
+        if(state.Revision!=revision)changed();
         foreach(var entry in entries)
         {
             if(initialized&&entry.Open&&!lastRead.ContainsKey(entry.Id))
@@ -156,23 +163,27 @@ internal sealed partial class QuestRegisterHud : Control
         string now=state.Collapsed+"|"+active+"|"+GameControls.QuestKey+"|"+PlayerPreferences.Current.Contrast+"|"+string.Join("|",shown.Select(q=>q.Id+q.Title+q.Objective+q.Status+q.Condition));
         if(now==signature)return;
         signature=now;
+        string? focused=GetViewport().GuiGetFocusOwner() is Button focusedButton&&IsAncestorOf(focusedButton)?focusedButton.Name.ToString():null;
+        if(listScroll!=null)scrollOffset=listScroll.ScrollVertical;
+        listScroll=null;
         foreach(Node child in GetChildren()){RemoveChild(child);child.QueueFree();}
-        int rows=state.Collapsed?1:shown.Length;
-        Size=new(535,state.Collapsed?52:96+rows*106);
+        int rows=Math.Min(MaxVisibleRows,shown.Length);
+        Size=new(535,state.Collapsed?52:96+rows*RowHeight);
         Position=new(1111,919-Size.Y);
         QueueRedraw();
-        Button Btn(string label,Vector2 at,Vector2 size,Action action,int fs=17)
+        Button Btn(string label,Vector2 at,Vector2 size,Action action,int fs=17,Control? parent=null)
         {
-            var b=new Button{Text=label,Position=at,Size=size,CustomMinimumSize=size};
-            QuestUi.Style(b,fs);b.Pressed+=action;AddChild(b);return b;
+            var b=new Button{Text=label,Position=at,Size=size,CustomMinimumSize=size,
+                TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis};
+            QuestUi.Style(b,fs);b.Pressed+=action;(parent??this).AddChild(b);return b;
         }
-        Label Line(string words,Vector2 at,Vector2 size,int fs,Color color,bool heading=false)
+        Label Line(string words,Vector2 at,Vector2 size,int fs,Color color,bool heading=false,Control? parent=null)
         {
             var label=new Label{Text=words,Position=at,Size=size,MouseFilter=MouseFilterEnum.Ignore,
                 AutowrapMode=TextServer.AutowrapMode.WordSmart,ClipText=true};
             label.AddThemeFontSizeOverride("font_size",fs);label.AddThemeColorOverride("font_color",color);
             if(heading)label.AddThemeFontOverride("font",Veilles.Title);
-            AddChild(label);return label;
+            (parent??this).AddChild(label);return label;
         }
         if(state.Collapsed)
         {
@@ -180,20 +191,31 @@ internal sealed partial class QuestRegisterHud : Control
             Btn("Déplier",new(280,5),new(128,42),()=>{state.ToggleCollapsed();changed();});
             Btn(GameControls.QuestKey+" · Journal",new(413,5),new(114,42),open,16);return;
         }
-        Line(shown.Length+" / 3",new(412,14),new(58,30),17,NativeUi.Text);
+        Line(shown.Length.ToString(),new(412,14),new(58,30),19,NativeUi.Text);
         Btn("▼",new(475,5),new(50,38),()=>{state.ToggleCollapsed();changed();});
+        // All followed quests exist as actual scrollable rows. The world HUD
+        // cannot grow into the upper half of the screen with a long journal.
+        listScroll=new ScrollContainer{Name="QuetesSuivies",Position=new(13,48),Size=new(509,rows*RowHeight),
+            HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode=ScrollContainer.ScrollMode.Auto,FollowFocus=true,MouseFilter=MouseFilterEnum.Stop};
+        AddChild(listScroll);QuestUi.StyleScroll(listScroll);
+        var list=new Control{Name="ListeSuivie",SizeFlagsHorizontal=SizeFlags.ExpandFill,
+            CustomMinimumSize=new(480,shown.Length*RowHeight)};
+        listScroll.AddChild(list);
         for(int i=0;i<shown.Length;i++)
         {
-            var q=shown[i];int y=48+i*106;
+            var q=shown[i];int y=i*RowHeight;
             string marker=q.Id==active?"◆":q.State==QuestState.Ready?"?":q.State==QuestState.Waiting?"…":"◇";
-            var row=Btn(marker+"  "+q.Title,new(13,y),new(509,34),()=>{state.Select(q.Id,entries);changed();},19);
-            row.TooltipText=q.Category+" · "+q.Status;row.Alignment=HorizontalAlignment.Left;
+            var row=Btn(marker+"  "+q.Title,new(0,y),new(480,34),()=>{state.Select(q.Id,entries);changed();},19,list);
+            row.Name="Quete-"+q.Id;row.TooltipText=q.Title+" · "+q.Category+" · "+q.Status;row.Alignment=HorizontalAlignment.Left;
             row.AddThemeFontOverride("font",Veilles.Title);row.AddThemeFontSizeOverride("font_size",25);
             if(q.Id==active){row.AddThemeColorOverride("font_color",NativeUi.Gold);QuestUi.Style(row,25,true);}
-            Line(q.Objective,new(30,y+39),new(475,44),18,NativeUi.Text);
+            Line(q.Objective,new(17,y+39),new(453,44),18,NativeUi.Text,false,list);
             Line(q.State==QuestState.Waiting?q.Condition??"En attente":q.Id==active?"◆ Sélectionnée · "+q.Category:q.Category,
-                new(30,y+82),new(475,22),14,q.State==QuestState.Waiting?new Color("d7bdeb"):NativeUi.Gold);
+                new(17,y+82),new(453,22),14,q.State==QuestState.Waiting?new Color("d7bdeb"):NativeUi.Gold,false,list);
+            if(focused==row.Name.ToString())row.GrabFocus();
         }
+        listScroll.SetDeferred("scroll_vertical",Math.Max(0,scrollOffset));
         float bottom=Size.Y-39;
         Btn(GameControls.QuestKey+" · Journal",new(15,bottom),new(map==null?505:248,35),open,16);
         if(map!=null)Btn(GameControls.Label(GameControls.Map)+" · Carte",new(270,bottom),new(250,35),map,16);
@@ -215,6 +237,24 @@ internal sealed partial class QuestRegisterHud : Control
 // brass frame over the same ink palette, matching the approved mock-up.
 internal static class QuestUi
 {
+    internal static void StyleScroll(ScrollContainer scroll)
+    {
+        var track=new StyleBoxFlat{BgColor=new Color("3d2c2b85"),ContentMarginLeft=5,ContentMarginRight=5};
+        var grab=new StyleBoxFlat{BgColor=new Color("ad8758cf"),ContentMarginLeft=5,ContentMarginRight=5};
+        grab.SetCornerRadiusAll(2);
+        var bar=scroll.GetVScrollBar();bar.AddThemeStyleboxOverride("scroll",track);
+        foreach(var state in new[]{"grabber","grabber_highlight","grabber_pressed"})bar.AddThemeStyleboxOverride(state,grab);
+    }
+    internal static void StyleMarker(Label marker,int size=35)
+    {
+        marker.AddThemeFontSizeOverride("font_size",size);
+        marker.AddThemeColorOverride("font_color",new Color("ffe6a3"));
+        marker.AddThemeColorOverride("font_outline_color",new Color("1b1322"));
+        marker.AddThemeConstantOverride("outline_size",5);
+        var backing=new StyleBoxFlat{BgColor=new Color("171527ed"),BorderColor=NativeUi.Gold};
+        backing.SetBorderWidthAll(2);backing.SetCornerRadiusAll(12);
+        marker.AddThemeStyleboxOverride("normal",backing);
+    }
     internal static void Frame(CanvasItem canvas,Rect2 box)
     {
         canvas.DrawRect(box,new Color(new Color("171527"),PlayerPreferences.Current.Contrast?1:.96f));

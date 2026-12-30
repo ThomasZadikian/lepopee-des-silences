@@ -53,7 +53,7 @@ public partial class TempleGrotto
         if(!scenery.Grid.Can(RuneStand)||!scenery.Grid.Can(PlantStand)||
            scenery.Grid.Path(scenery.Arrival,RuneStand).Length==0||scenery.Grid.Path(scenery.Arrival,PlantStand).Length==0)
             throw new InvalidDataException("Les interactions de la grotte doivent être accessibles.");
-        runeBubble=NativeUi.ExplorationButton("E · Examiner les runes",new Rect2(Vector2.Zero,new(233,40)),()=>Approach("runes"),17);
+        runeBubble=ArtInteractionMarker.Create("thomas",()=>Approach("runes"));
         plantBubble=NativeUi.ExplorationButton("E · Examiner la plante",new Rect2(Vector2.Zero,new(233,40)),()=>Approach("plant"),17);
         returnBubble=NativeUi.ExplorationButton("E · Revenir à la Folie",new Rect2(Vector2.Zero,new(233,40)),()=>Go(scenery.Entrance),17);
         foreach(var b in new[]{runeBubble,plantBubble,returnBubble}){hud.AddChild(b);b.Hide();}
@@ -365,8 +365,9 @@ public partial class TempleGrotto
             b.Visible=show;var p=world.Transform*pt;
             b.Position=new(Mathf.Clamp(p.X-b.CustomMinimumSize.X*.5f,20,viewport.X-b.CustomMinimumSize.X-20),Mathf.Clamp(p.Y-70,105,viewport.Y-140));
         }
-        runeBubble.Text=inventory.Grotto.RunesAnalyzed?"E · Relire les runes":arts.ContextOwner=="thomas"?"E · Analyse (10 PM)":"E · Examiner les runes";
-        Bubble(runeBubble,RuneStand,runeNear);
+        ArtInteractionMarker.Place(runeBubble,"thomas",world.Transform,new Vector2(510,232),viewport,
+            CanExplore&&!arts.BlocksMovement&&(!inventory.Grotto.RunesAnalyzed||runeNear),inventory.ArtsIntroduced);
+        if(inventory.Grotto.RunesAnalyzed)runeBubble.Text="E · Relire les runes";
         Bubble(plantBubble,PlantStand,CanExplore&&!arts.BlocksMovement&&!inventory.Grotto.PlantTriggered&&foot.DistanceTo(PlantStand)<58);
         Bubble(returnBubble,scenery.Entrance,connected&&CanExplore&&!arts.BlocksMovement&&foot.DistanceTo(scenery.Entrance)<58);
         if(AftermathStage)LayoutAftermathActors();

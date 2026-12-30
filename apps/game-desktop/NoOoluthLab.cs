@@ -197,7 +197,7 @@ internal sealed partial class NoOoluthLab : Node2D
             for(int i=0;i<18;i++){float phase=(elapsed*.055f+i*.17f)%1;Vector2 p=new(350+(i*137)%1000,380+(i*71)%240);particles.DrawCircle(p+new Vector2(Mathf.Sin(elapsed*.4f+i)*13,-phase*28),.75f,new Color(1,.82f,.47f,.18f*Mathf.Sin(phase*Mathf.Pi)));}
         };
         if(floor==0){dialLayer=new Node2D{ZIndex=750};layers[10].AddChild(dialLayer);dialLayer.Draw+=DrawDials;}
-        save(Floor,Foot);RenderHero(false);
+        MountLaboratoryPassages();save(Floor,Foot);RenderHero(false);
     }
     static Texture2D? radial;
     static Texture2D Radial()
@@ -302,7 +302,7 @@ internal sealed partial class NoOoluthLab : Node2D
     }
     internal void Tick(float dt,NoOoluthWeather.Climate climate,bool input,float night=0,float dawn=0,float dusk=0)
     {
-        elapsed+=dt;transitionLock=Math.Max(0,transitionLock-dt);
+        elapsed+=dt;transitionLock=Math.Max(0,transitionLock-dt);LayoutLaboratoryPassages(input);
         foreach(var mat in weather){mat.SetShaderParameter("weather_kind",(int)climate);mat.SetShaderParameter("motion",reduced?0f:1f);mat.SetShaderParameter("clock",elapsed);mat.SetShaderParameter("night_amount",night);mat.SetShaderParameter("dawn",dawn);mat.SetShaderParameter("dusk",dusk);}
         float flash=reduced?0:Mathf.Max(0,1-Mathf.Abs(elapsed%8-3)*9);
         Color color=climate switch{NoOoluthWeather.Climate.Drought=>new(1,.59f,.14f,.38f),NoOoluthWeather.Climate.Frost=>new(.44f,.68f,1,.26f),NoOoluthWeather.Climate.Storm=>new(.29f,.53f,.94f,.09f+flash*.3f),NoOoluthWeather.Climate.Darkness=>new(.12f,.29f,.58f,.035f),NoOoluthWeather.Climate.Transition=>new(.58f,.42f,.75f,.15f),_=>new(.76f,.86f,.55f,.19f)};

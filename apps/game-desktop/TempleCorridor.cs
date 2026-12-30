@@ -220,6 +220,7 @@ public partial class TempleCorridor : Node2D
         world.Position=new(min.X>0?min.X*.5f:Mathf.Clamp(want.X,min.X,0),min.Y>0?min.Y*.5f:Mathf.Clamp(want.Y,min.Y,0));
         ExplorationCharsets.Place(hero,foot,Cell,row,ExplorationCharsets.Frame(distance,moved>.01f),flip);
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
+        scenery.PassageMarkersVisible=connected&&CanExplore&&!arts.BlocksMovement;
         scenery.Update(foot,focus,flip,dt);
         scenery.Life.Update(dt,foot,CanExplore);
         hero.Modulate=new Color(.95f,.98f,1f).Lerp(new Color(.83f,.83f,.80f),scenery.LightLevel);

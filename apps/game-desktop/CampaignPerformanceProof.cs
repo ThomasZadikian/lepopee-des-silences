@@ -17,7 +17,7 @@ internal static class CampaignPerformanceProof
         var entries=CampaignQuestCatalog.All.Where(d=>d.Trackable)
             .Select(d=>d.Project(QuestState.InProgress,"Objectif",[])).Prepend(
                 CampaignQuestCatalog.Require(CampaignQuestCatalog.Hizumi).Project(QuestState.InProgress,"Chercher",[],EntryId:QuestTracking.Main)).ToArray();
-        var state=new QuestTracking();state.Select("calf",entries);state.Select("pump",entries);
+        var state=new QuestTracking();state.Synchronize(entries);state.Select("calf",entries);state.Select("pump",entries);
         string PreviousActive()=>entries.Any(q=>q.Id==state.Active&&q.Open&&state.IsFollowed(q.Id))?state.Active:QuestTracking.Main;
         QuestEntry[] Previous()=>entries.Where(q=>q.Open&&state.IsFollowed(q.Id))
             .OrderBy(q=>q.Kind==QuestKind.Main?0:q.Id==PreviousActive()?1:2).ToArray();

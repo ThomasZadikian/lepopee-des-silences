@@ -80,7 +80,7 @@ public partial class TempleScene : Node2D
                 _world.AddChild(sprite); _heroes.Add(sprite);
             }
             BuildUi();BuildPriestess(data);BuildHearth(data);BuildHiddenFinds(data);
-            TempleAnnexLinks.Mount(_world,"temple",Grid,_start,_reduced);
+            MountAtriumPassages();
             var resume = NativeProfile.Resume;
             NativeProfile.Resume = null;
             if (resume is {Scene:"temple"}) {Restore(resume);if(NativeProfile.Inventory.VisitTempleRoom("temple")){NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.TempleExplorationQuest,_player);SaveCheckpoint();}}
@@ -198,12 +198,9 @@ public partial class TempleScene : Node2D
         _menuButton.TooltipText="Ouvrir le menu du prologue (Échap)";
         _gui.AddChild(_menuButton);
         _slateBubble = ButtonAt(_gui, "E · Stèle gravée", Vector2.Zero, new(176, 42), () => Approach(Target.Inscription));
-        _prayerQuestMarker=new Label{Text="!",Size=new(34,40),MouseFilter=Control.MouseFilterEnum.Ignore,
+        _prayerQuestMarker=new Label{Text="!",Size=new(48,50),MouseFilter=Control.MouseFilterEnum.Ignore,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Visible=false};
-        _prayerQuestMarker.AddThemeFontSizeOverride("font_size",29);
-        _prayerQuestMarker.AddThemeColorOverride("font_color",NativeUi.Gold);
-        _prayerQuestMarker.AddThemeColorOverride("font_outline_color",new Color("1b1322"));
-        _prayerQuestMarker.AddThemeConstantOverride("outline_size",5);
+        QuestUi.StyleMarker(_prayerQuestMarker,36);
         _gui.AddChild(_prayerQuestMarker);
 
         _campBubble=ButtonAt(_gui,"Camp des fouilles  ›",Vector2.Zero,new(224,42),()=>Approach(Target.CampReturn));
@@ -601,6 +598,7 @@ public partial class TempleScene : Node2D
         _artsButton.Disabled = _notebookButton.Disabled || !NativeProfile.ArtsIntroduced;
         _menuButton.Disabled=_notebookButton.Disabled;
         var worldFree = !TempleArrivalActive&&_panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition;
+        LayoutAtriumPassages(worldFree);
         var dSlate = _player.DistanceTo(_inscription);
         var dDoor = _player.DistanceTo(_threshold);
         _campBubble.Visible=worldFree&&_player.DistanceTo(_start)<90;PutBubble(_campBubble,_start);
@@ -613,12 +611,13 @@ public partial class TempleScene : Node2D
         var questAnchor=blessing.PriestessInscriptionRead?_priestessHit:_slateHit;
         var markerPoint=_world.Transform*(questAnchor.Position+new Vector2(questAnchor.Size.X*.5f,0));
         _prayerQuestMarker.Text=blessing.PriestessInscriptionRead?"?":"!";
-        _prayerQuestMarker.Position=markerPoint-new Vector2(17,42);
+        _prayerQuestMarker.Position=markerPoint-new Vector2(24,56);
         _prayerQuestMarker.Visible=worldFree&&!blessing.PriestessReceived&&
             new Rect2(Vector2.Zero,_viewportSize).HasPoint(markerPoint);
 
         PutBubble(_priestessBubble,_priestessStand);
-        _hearthBubble.Visible=worldFree&&_player.DistanceTo(_hearthStand)<72;PutBubble(_hearthBubble,_hearthCenter);
+        ObservationMarker.Place(_hearthBubble,_world.Transform,_hearthCenter,_viewportSize,
+            worldFree&&quickTempleArts?.BlocksMovement!=true,NativeProfile.Inventory.KnowsConversation(NativeCompanionNotes.HearthSource));
         PutBubble(_slateBubble, _inscription);
         PutBubble(_doorBubble, _threshold);
         _doorBubble.Text = "Passage  ›";
@@ -741,6 +740,8 @@ public partial class TempleScene : Node2D
         var temple=NativeProfile.Inventory.Export();
         var expected=NativePrologueInventory.Restore(camp);
         expected.VisitTempleRoom("temple");
+        if(!expected.KnowsConversation(NativeCompanionNotes.HearthSource))
+            expected.RecordObservation(NativePrologueInventory.HearthObservationId,"Autour du foyer");
         expected.ObservePriestessInscription();
         expected.ReceivePriestessBlessing();
         expected.Collect(NativePrologueInventory.PencilSite);

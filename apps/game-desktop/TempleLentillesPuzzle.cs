@@ -104,8 +104,8 @@ public partial class TempleLentilles
             var bubble=NativeUi.ExplorationButton("E · "+label,new Rect2(Vector2.Zero,new(247,42)),()=>ApproachPuzzle(site),17);
             hud.AddChild(bubble);bubble.Hide();hiddenStones.Add(new(site,label,at,sprite,bubble));
         }
-        noteBubble=NativeUi.ExplorationButton("E · Examiner la fiche",new Rect2(Vector2.Zero,new(240,42)),()=>{if(QuickTargetReady("note"))UseQuickNote();else ApproachPuzzle("note");},17);
-        rockBubble=NativeUi.ExplorationButton("E · Examiner le rocher",new Rect2(Vector2.Zero,new(245,42)),()=>{if(QuickTargetReady("rock"))UseQuickRock();else ApproachPuzzle("rock");},17);
+        noteBubble=ArtInteractionMarker.Create("thomas",()=>{if(QuickTargetReady("note"))UseQuickNote();else ApproachPuzzle("note");});
+        rockBubble=ArtInteractionMarker.Create("mina",()=>{if(QuickTargetReady("rock"))UseQuickRock();else ApproachPuzzle("rock");});
         hud.AddChild(noteBubble);hud.AddChild(rockBubble);noteBubble.Hide();rockBubble.Hide();
         puzzleDialog=new NativeConversationOverlay(viewport);hud.AddChild(puzzleDialog);puzzleDialog.Hide();
         puzzleDialog.GuiInput+=e=>{if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}){AdvancePuzzle();puzzleDialog.AcceptEvent();}};
@@ -201,10 +201,13 @@ public partial class TempleLentilles
             b.Visible=show;var p=world.Transform*(at-new Vector2(0,85));float w=b.CustomMinimumSize.X;
             b.Position=new(Mathf.Clamp(p.X-w*.5f,24,viewport.X-w-24),Mathf.Clamp(p.Y,115,viewport.Y-145));
         }
-        noteBubble.Text=QuickTargetReady("note")?"E · Érudition (10 PM)":"E · Examiner la fiche";
-        Bubble(noteBubble,NoteTarget,PuzzleFree&&(foot.DistanceTo(noteStand)<PuzzleReach||QuickTargetReady("note")));
-        rockBubble.Text=QuickTargetReady("rock")?"E · Télékinésie (10 PM)":"E · Examiner le rocher";
-        Bubble(rockBubble,rockStand+new Vector2(150,0),PuzzleAvailable("rock")&&(foot.DistanceTo(rockStand)<PuzzleReach||QuickTargetReady("rock")));
+        var bag=NativeProfile.Inventory;
+        bool free=PuzzleFree&&!quickArts.BlocksMovement;
+        ArtInteractionMarker.Place(noteBubble,"thomas",world.Transform,NoteTarget,viewport,
+            free&&(!bag.LensNoteTranslated||foot.DistanceTo(noteStand)<PuzzleReach),bag.ArtsIntroduced,offset:35);
+        if(bag.LensNoteTranslated)noteBubble.Text="E · Relire la fiche";
+        ArtInteractionMarker.Place(rockBubble,"mina",world.Transform,rockStart,viewport,
+            free&&!bag.LensRockMoved,bag.ArtsIntroduced,offset:42);
         foreach(var f in hiddenStones)
         {
             f.Sprite.Visible=FindVisible(f);Bubble(f.Bubble,f.Foot,PuzzleFree&&f.Sprite.Visible&&foot.DistanceTo(f.Foot)<50);
@@ -473,6 +476,9 @@ public partial class TempleLentilles
             var bag=NativeProfile.Inventory;PositionRock(rockStart);PlaceBlock(blockEnd);foot=entrance;Layout(0,0);
             Require(Grid.Path(entrance,exit).Length==0&&Grid.Path(entrance,rockStand).Length>0&&Grid.Path(entrance,noteStand).Length>0,
                 "Rocher infranchissable et atelier accessible sans Art.");
+            Require(noteBubble.Visible&&noteBubble.Text.Contains("Érudition")&&rockBubble.Visible&&rockBubble.Text.Contains("Télékinésie")&&
+                ratBubble.Visible&&ratBubble.Text.Contains("Apaisement")&&hiddenStones.All(f=>!f.Bubble.Visible&&!f.Sprite.Visible),
+                "Indicateurs des trois Arts visibles après la leçon, sans révéler les caches du Voile.");
             int satyrBefore=bag.ManaFor("thomas");
             quickArts.VerifyKeyboardPalette("thomas");Layout(0,0);
             Require(quickArts.ContextOwner=="thomas"&&quickArts.Projected&&quickArts.Caster.Visible&&
@@ -605,6 +611,7 @@ public partial class TempleLentilles
             Require(NativePrologueInventory.Equivalent(withChest,practice.Export()),"Un coffre ouvert reste vide.");
             GD.Print("TEMPLE_SUPPLY_CHEST_LENTILLES_OK");
             GD.Print("EXPLORATION_QUICK_ARTS_OK : R, flèches et Entrée, cibles à portée, halo, compagnon, clic, annulation et soin.");
+            GD.Print("ART_INTERACTION_MARKERS_OK : Érudition, Télékinésie, Apaisement, aucune cache révélée avant le Voile.");
             GD.Print("LENTILLES_PUZZLE_OK : trois caches uniques, soin groupe 15 PV, parchemin, Érudition et Télékinésie 10 PM, passage physique, relire et reprise, migration.");
         }
         finally

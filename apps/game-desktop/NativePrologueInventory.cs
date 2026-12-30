@@ -163,8 +163,13 @@ internal sealed partial class NativePrologueInventory
     }
     // A completed observation pays once in the same journey ledger, never
     // using separate XP or retroactively changing a previously recorded find.
-    internal void RecordObservation(string id,string title,IEnumerable<string>? present=null)
-        =>Discover(id,DiscoveryKind.Observation,present,title:title);
+    internal const string HearthObservationId="temple.atrium.hearth-observation",PaintingObservationId="temple.gallery.painting";
+    internal bool RecordObservation(string id,string title,IEnumerable<string>? present=null)
+    {
+        if(Experience.HasDiscovery(id))return false;
+        Discover(id,DiscoveryKind.Observation,present,title:title);
+        return LastGains.Count>0;
+    }
     internal bool CompleteFernIntro()
     {
         if(FernIntroComplete||!Grotto.AftermathComplete||!ArtsIntroduced||!LensRockMoved)return false;
@@ -344,6 +349,7 @@ internal sealed partial class NativePrologueInventory
         var item=CreatePickup(new PickupRecord(site,Guid.NewGuid(),DateTime.UtcNow));
         collected.Add(site,item);
         if(d.Discovery is {} kind)Discover(site,kind,present,title:item.DisplayName);
+        if(d.StartsQuest is {} quest)Quests.Discover(quest);
         if(d.CompletesArt)CompleteArtsQuest();
         return item;
     }

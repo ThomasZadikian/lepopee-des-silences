@@ -96,13 +96,26 @@ internal sealed partial class NoOoluthCartographyProof : Control
                 new("pump","La pompe",QuestKind.Secondary,QuestState.InProgress,"","Examiner les encoches",[]),
                 new("convoy","Le convoi",QuestKind.Expedition,QuestState.Waiting,"","Revenir",[]),
                 new("bell","La cloche",QuestKind.Mystery,QuestState.InProgress,"","Écouter",[])};
-            var track=new QuestTracking();track.Select("pump",quests);track.Select("convoy",quests);track.Select("bell",quests);
-            Assert(track.Visible(quests).Length==3&&!track.IsFollowed("pump")&&track.EffectiveActive(quests)=="bell","Limite de deux quêtes secondaires.");
+            // Legacy saves: retain the active selection and enrol additional
+            // open quests without evicting an existing objective.
+            var track=QuestTracking.Restore(new(["pump","convoy"],"convoy",false,["pump"]));
+            track.Synchronize(quests);
+            Assert(track.Visible(quests).Length==4&&track.IsFollowed("pump")&&track.IsFollowed("bell")&&
+                track.EffectiveActive(quests)=="convoy"&&!track.Knows("bell"),"Suivi automatique sans limite ni changement de sélection.");
+            track.Unfollow("bell");track.Synchronize(quests);
+            Assert(track.Visible(quests).Length==3&&!track.IsFollowed("bell"),"Une quête désuivie ne doit pas revenir spontanément.");
             track.ToggleCollapsed();
             var restored=QuestTracking.Restore(track.Export());
-            Assert(restored.Collapsed&&restored.IsFollowed("convoy")&&restored.EffectiveActive(quests)=="bell","Persistance du registre.");
+            restored.Synchronize(quests);
+            Assert(restored.Collapsed&&restored.IsFollowed("convoy")&&!restored.IsFollowed("bell")&&
+                restored.EffectiveActive(quests)=="convoy","Persistance du désuivi et du registre.");
+            restored.Select("bell",quests);
+            Assert(restored.Visible(quests).Length==4&&restored.IsFollowed("pump")&&QuestTracking.Valid(restored.Export()),"Quatre quêtes suivies sont sauvegardables.");
+            var saved=QuestTracking.Restore(restored.Export());
+            Assert(saved.Visible(quests).SequenceEqual(restored.Visible(quests))&&saved.EffectiveActive(quests)=="bell","Reprise des suivis multiples.");
             var done=quests.Select(q=>q.Id=="bell"?q with{State=QuestState.Complete}:q).ToArray();
-            Assert(restored.EffectiveActive(done)==QuestTracking.Main&&restored.Visible(done).Length==2,"Une quête terminée ne reste pas dans le HUD.");
+            Assert(saved.EffectiveActive(done)==QuestTracking.Main&&saved.Visible(done).Length==3,"Une quête terminée ne reste pas dans le HUD.");
+            GD.Print("QUEST_AUTO_FOLLOW_OK : anciennes sauvegardes, tous les suivis, désuivi persistant, sélection inchangée.");
             GD.Print("QUEST_REGISTER_CARTOGRAPHY_OK");
             GD.Print($"NOOOLUTH_CARTOGRAPHY_OK : ancrages, découverte progressive, masque partagé, événements observés, reprise et contemplation ({map.ExploredCells.Length} cellules).");
             var arguments=OS.GetCmdlineUserArgs();

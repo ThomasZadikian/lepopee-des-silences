@@ -50,8 +50,10 @@ internal static class TempleAnnexLinks
     // The existing temple painting has actual recessed arches. Draw the opening
     // inside each alcove using the texture of the original dark passage,
     // preserving the masonry, surrounding painting, props and collision grid.
-    internal static void Mount(Node2D world,string parent,CampGrid grid,Vector2 from,bool reduced)
+    internal static ExplorationPassageMarker[] Mount(Node2D world,string parent,CampGrid grid,Vector2 from,bool reduced)
     {
+        var markers=new List<ExplorationPassageMarker>();
+        var cues=new Node2D{Name="ReperesAnnexes"};world.AddChild(cues);
         var tex=GD.Load<Texture2D>("res://assets/temple/atrium/atrium.webp");
         foreach(var l in From(parent))
         {
@@ -62,12 +64,10 @@ internal static class TempleAnnexLinks
             Vector2 uv(Vector2 p)=>new Vector2(Mathf.Lerp(.563f,.634f,(p.X-minX)/(maxX-minX)),Mathf.Lerp(.125f,.319f,(p.Y-minY)/(maxY-minY)))*tex.GetSize();
             if(parent!="faille")world.AddChild(new Polygon2D{Name="Ouverture_"+l.Id,Polygon=l.Aperture,Texture=tex,UV=l.Aperture.Select(uv).ToArray(),
                 ZIndex=-1999,Color=new(.76f,.72f,.81f),TextureFilter=CanvasItem.TextureFilterEnum.Linear});
-            // Small unobtrusive floor cue shared with the existing dark rooms.
-            if(parent!="folie")
-            {
-                var marker=new ExplorationPassageMarker(world,"Annexe_"+l.Id,l.Return,l.Threshold,grid,reduced);
-                marker.Update(0,true);
-            }
+            // The very same walkable touch region used by Reached. The
+            // caller owns visibility (story accessibility and hidden clues).
+            markers.Add(new(cues,"Annexe_"+l.Id,l.Return,l.Threshold,grid,reduced,radius:46));
         }
+        return markers.ToArray();
     }
 }

@@ -117,6 +117,7 @@ public partial class Camp : Node2D
             var westExit=new Site("clearing-return","Clairière",new(194,880),WestEntryFromClearing);
             if(!grid.Can(westExit.Stand))throw new InvalidOperationException("Sortie ouest impraticable.");
             sites.Add(westExit.Id,westExit);
+            MountCampPassages();
             foreach(var e in data.GetProperty("residents").EnumerateArray()){
                 var id=Str(e,"id");var p=P(e);var dim=id switch{"basile"=>.08f,"nora"=>.075f,"iria"=>.064f,"silas"=>.061f,_=>.071f};
                 bool mobile=CampMobileCharsets.IsMobile(id);
@@ -277,6 +278,7 @@ public partial class Camp : Node2D
     }
     void Smoke(){
         CampDomainProof.Run();
+        VerifyCampPassageMarkers();
         campLife.Verify(AmbientLife.Room.Camp);
         if(reducedTutorialMotion?livingPlants!=0:livingPlants==0||livingPlants>16)
             throw new InvalidOperationException("Végétation indépendante du Camp : budget ou mouvement réduit.");
@@ -567,6 +569,7 @@ public partial class Camp : Node2D
         }
         int sortHash=depthHash.ToHashCode();
         if(sortHash!=lastDepth){lastDepth=sortHash;Sort();}
+        LayoutCampPassages();
         feet[body]=new(pos,41/RoomScale,0);
         var hand=pos+ExplorationCharsets.PorteurLantern(row,frame,player.Art.Sprite.Scale.X,flip);
         campAir.Update(airDelta,feet,new MapAtmosphere.Lamp(hand,new Vector2(hand.X,pos.Y),player.Art.Sprite.ZIndex+1,new Color(1,.53f,.16f,.31f)));

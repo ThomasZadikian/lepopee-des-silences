@@ -24,6 +24,10 @@ internal static class NativeDiscoveries
             entries.Add(new("temple.library."+ (i+1),$"Le monde d’autrefois — Livre {i+1}","Bibliothèque du temple",
                 "TÉMOIGNAGE TRADUIT",TempleLibraryTexts.Books[i],"DÉCHIFFRÉ","",null,
                 i==1?"res://assets/temple/annexes/bibliotheque/estrim.webp":null));
+        if(inventory.Experience.HasDiscovery(NativePrologueInventory.PaintingObservationId))
+            entries.Add(new(NativePrologueInventory.PaintingObservationId,"Le tableau de la falaise","Galerie du temple",
+                "OBSERVATION","Ce tableau semble représenter un temple assez ancien qui trône en haut d’une falaise.",
+                "CONSIGNÉE","",null,"res://assets/temple/gallery/temple-falaise.webp"));
         if(inventory.SilentPrayerRead)
             entries.Add(new(NativePrologueInventory.SilentPrayerId,SilentPrayerTexts.Title,"Salle de prière des prêtresses",
                 "INSCRIPTION DÉCHIFFRÉE",SilentPrayerTexts.Inscription,"DÉCHIFFRÉE","",null,null));
