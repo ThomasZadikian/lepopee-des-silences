@@ -26,7 +26,7 @@ internal sealed class QuestTracking
 {
     internal const string Main="main";
     internal sealed record Snapshot(string[] Followed,string Active,bool Collapsed,string[] Known);
-    internal static readonly string[] Ids=[Main,NativePrologueInventory.TempleSecretsQuest,NativePrologueInventory.ArtsQuest,NativePrologueInventory.TempleExplorationQuest,"temple-priestess",NativePrologueInventory.LibraryQuest,NativePrologueInventory.LibraryRelicQuest,"alex","temple-runes","temple-rock","temple-salamander","calf","shore","survey","grove","bell","station","sea","galleries","convoy","pump","studies","hunter"];
+    internal static readonly string[] Ids=CampaignQuestCatalog.TrackableIds;
     readonly List<string> followed=[];
     readonly HashSet<string> known=new(StringComparer.Ordinal);
     internal string Active{get;private set;}=Main;
@@ -74,15 +74,11 @@ internal sealed class QuestTracking
 
 internal static class QuestRegistry
 {
-    static readonly string[] TeamObjectives=["Retrouvez Basile au camp des fouilles.","Faites connaissance avec Hizumi.","Retrouvez Mina et Satyr.","Retournez voir Basile avec votre équipe."];
-    const string TeamContext="Basile m’attend au camp des fouilles. Il a réuni une équipe d’experts pour explorer un temple particulièrement ancien. Avant de nous aventurer dans les ruines, je dois retrouver mes compagnons et prendre connaissance de ses consignes.";
-    static string TeamReward=>CampaignRewards.Team.Description;
-    internal static string ExpeditionTitle=>CampaignRewards.ExpeditionChapter.Title;
-    internal static string DepthsTitle=>CampaignRewards.DepthsChapter.Title;
-    internal const string ExpeditionContext="Basile a confié à notre groupe l’exploration d’un temple dont les premières fouilles ont laissé de nombreuses questions.";
-    internal const string DepthsContext="Les souterrains recèlent des vestiges et des phénomènes que personne ne sait expliquer. Nous devons poursuivre notre exploration.";
-
-    const string SecretsContext="Deux des compagnons de Basile ont perdu la raison en explorant les profondeurs du temple. Nous devons poursuivre leur expédition et découvrir ce qui s’y est produit.";
+    static string[] TeamObjectives=>CampaignQuestCatalog.TeamObjectives;
+    internal static string ExpeditionTitle=>CampaignQuestCatalog.Require(NativePrologueInventory.ExpeditionStoryQuest).Title;
+    internal static string DepthsTitle=>CampaignQuestCatalog.Require(NativePrologueInventory.DepthsStoryQuest).Title;
+    static QuestDefinition Definition(string id)=>CampaignQuestCatalog.Require(id);
+    static QuestState State(bool done,bool missed=false,bool ready=false)=>CampaignQuestCatalog.State(done,missed,ready:ready);
     internal static string[] DepthsSteps(NativePrologueInventory bag)
     {
         List<string> steps=[];
@@ -96,13 +92,14 @@ internal static class QuestRegistry
     internal static List<QuestEntry> Prologue(string main,NativePrologueInventory bag,string location,int? campPhase=null)
     {
         bool briefed=TeamBriefed(bag,campPhase);
-        List<QuestEntry> result=briefed||location!="Camp des fouilles"
-            ?[new(QuestTracking.Main,bag.ExpeditionStoryReached?DepthsTitle:ExpeditionTitle,QuestKind.Main,QuestState.InProgress,
-                bag.ExpeditionStoryReached?DepthsContext:ExpeditionContext,main,
-                bag.ExpeditionStoryReached?DepthsSteps(bag):[],
-                Reward:(bag.ExpeditionStoryReached?CampaignRewards.DepthsChapter:CampaignRewards.ExpeditionChapter).Description,Place:location)]
-            :[new(QuestTracking.Main,"L’équipe d’expédition",QuestKind.Main,QuestState.InProgress,TeamContext,
-                TeamObjectives[Math.Clamp(campPhase??0,0,3)],TeamObjectives.Take(Math.Clamp(campPhase??0,0,3)).ToArray(),Reward:TeamReward,Place:location)];
+        var mainDefinition=Definition(briefed||location!="Camp des fouilles"
+            ?bag.ExpeditionStoryReached?NativePrologueInventory.DepthsStoryQuest:NativePrologueInventory.ExpeditionStoryQuest
+            :NativePrologueInventory.CampTeamQuest);
+        bool preparing=mainDefinition.Id==NativePrologueInventory.CampTeamQuest;
+        List<QuestEntry> result=[mainDefinition.Project(QuestState.InProgress,
+            preparing?TeamObjectives[Math.Clamp(campPhase??0,0,3)]:main,
+            preparing?TeamObjectives.Take(Math.Clamp(campPhase??0,0,3)).ToArray():bag.ExpeditionStoryReached?DepthsSteps(bag):[],
+            PlaceOverride:location,EntryId:QuestTracking.Main)];
         AppendPrologueHistory(result,bag,location,briefed);
         return result;
     }
@@ -111,69 +108,45 @@ internal static class QuestRegistry
         bool irreversible=bag.FernIntroComplete||location=="No’Ooluth";
         if(teamBriefed||TeamBriefed(bag))
         {
-            list.Add(new("camp-team-history","L’équipe d’expédition",QuestKind.Main,QuestState.Complete,TeamContext,
-                "L’équipe a reçu ses consignes.",TeamObjectives,Reward:TeamReward));
+            list.Add(Definition(NativePrologueInventory.CampTeamQuest).Project(QuestState.Complete,
+                "L’équipe a reçu ses consignes.",TeamObjectives,EntryId:"camp-team-history"));
             bool entered=bag.TemplePresented||bag.TempleRoomsVisited>0||bag.ArtsIntroduced;
             bool gallery=bag.VisitedTempleRoom("gallery")||bag.VisitedTempleRoom("lentilles")||bag.ArtsIntroduced;
-            list.Add(new(NativePrologueInventory.TempleSecretsQuest,"Les secrets du temple",QuestKind.Secondary,
-                bag.ArtsIntroduced?QuestState.Complete:QuestState.InProgress,SecretsContext,
+            list.Add(Definition(NativePrologueInventory.TempleSecretsQuest).Project(State(bag.ArtsIntroduced),
                 bag.ArtsIntroduced?"La salle des éclairages autonomes et les Arts ont été découverts.":!entered?"Pénétrez dans le temple.":!gallery?"Trouvez le passage vers les souterrains.":"Explorez la salle des éclairages autonomes.",
-                bag.ArtsIntroduced?["Pénétrer dans le temple","Trouver le passage vers les souterrains","Découvrir les Arts"]:gallery?["Pénétrer dans le temple","Trouver le passage vers les souterrains"]:entered?["Pénétrer dans le temple"]:[],
-                Reward:CampaignRewards.Secrets.Description));
+                bag.ArtsIntroduced?["Pénétrer dans le temple","Trouver le passage vers les souterrains","Découvrir les Arts"]:gallery?["Pénétrer dans le temple","Trouver le passage vers les souterrains"]:entered?["Pénétrer dans le temple"]:[]));
         }
         if(bag.ExpeditionStoryReached||location=="No’Ooluth")
-            list.Add(new("prologue-history",ExpeditionTitle,QuestKind.Main,QuestState.Complete,ExpeditionContext,
+            list.Add(Definition(NativePrologueInventory.ExpeditionStoryQuest).Project(QuestState.Complete,
                 "La grotte des canaux a été atteinte.",["Rejoindre le temple","Explorer ses premières salles","Traverser les galeries obscures"],
-                Reward:bag.ExpeditionStoryRewarded?CampaignRewards.ExpeditionChapter.Description:null));
+                ShowReward:bag.ExpeditionStoryRewarded,EntryId:"prologue-history"));
         if(depthsComplete)
-            list.Add(new("temple-depths-history",DepthsTitle,QuestKind.Main,QuestState.Complete,DepthsContext,
+            list.Add(Definition(NativePrologueInventory.DepthsStoryQuest).Project(QuestState.Complete,
                 "La forêt de No’Ooluth a été découverte et l’œil a enlevé Hizumi.",
                 ["Explorer la grotte","Vaincre la salamandre géante","Traverser la Faille des fougères et le corridor","Découvrir No’Ooluth","Assister à l’enlèvement d’Hizumi"],
-                Reward:bag.DepthsStoryRewarded?CampaignRewards.DepthsChapter.Description:null));
-        if(bag.TempleRoomsVisited>0)
-            list.Add(new(NativePrologueInventory.TempleExplorationQuest,"Explorer le temple",QuestKind.Secondary,
-                bag.TempleExplorationComplete?QuestState.Complete:irreversible?QuestState.Missed:QuestState.InProgress,
-                "Explorer le temple entièrement en découvrant toutes les pièces.",
-                $"{bag.TempleRoomsVisited}/{NativePrologueInventory.TempleRoomKeys.Length}",[],
-                Reward:CampaignRewards.Temple.Description));
-        if(bag.LibraryBooksRead>=0)
-            list.Add(new(NativePrologueInventory.LibraryQuest,"Le monde d’autrefois ?",QuestKind.Tertiary,
-                bag.LibraryBooksRead==3?QuestState.Complete:irreversible?QuestState.Missed:QuestState.InProgress,
-                "Des livres anciens témoignent d’un monde aujourd’hui oublié.",
-                bag.LibraryBooksRead==3?"Trois livres du monde d’autrefois ont été lus.":$"Lire trois livres du monde d’autrefois ({bag.LibraryBooksRead}/3).",
-                Enumerable.Range(1,bag.LibraryBooksRead).Select(n=>$"Livre {n} déchiffré").ToArray(),
-                Condition:!bag.ArtsIntroduced?"L’Analyse de Satyr est nécessaire.":null,
-                Reward:CampaignRewards.Library.Description,Place:"Bibliothèque du temple"));
-        if(bag.LibraryBooksRead==3)
-            list.Add(new(NativePrologueInventory.LibraryRelicQuest,"Trouver la breloque",QuestKind.Tertiary,
-                bag.RelicClaimed?QuestState.Complete:irreversible?QuestState.Missed:QuestState.InProgress,
-                "Les livres évoquent un trésor de l’empereur conservé au sous-sol.",bag.RelicClaimed?"La breloque de l’empereur a été retrouvée.":bag.RelicDefeated?"Ramassez la breloque.":"Trouvez la mystérieuse breloque.",bag.RelicDefeated?["Vaincre le Fantôme des vieilles guerres"]:[],
-                Reward:CampaignRewards.Relic.Description,Place:"Chambre retirée"));
+                ShowReward:bag.DepthsStoryRewarded,EntryId:"temple-depths-history"));
+        if(CampaignQuestGoals.Temple.Project(bag,irreversible) is {} temple)list.Add(temple);
+        if(CampaignQuestGoals.Library.Project(bag,irreversible) is {} library)list.Add(library);
+        if(CampaignQuestGoals.Library.Satisfied(bag))
+            list.Add(Definition(NativePrologueInventory.LibraryRelicQuest).Project(State(bag.RelicClaimed,irreversible),
+                bag.RelicClaimed?"La breloque de l’empereur a été retrouvée.":bag.RelicDefeated?"Ramassez la breloque.":"Trouvez la mystérieuse breloque.",bag.RelicDefeated?["Vaincre le Fantôme des vieilles guerres"]:[]));
         if(bag.PriestessInscriptionRead)
-            list.Add(new("temple-priestess","La prière de la prêtresse",QuestKind.Tertiary,
-                bag.PriestessReceived?QuestState.Complete:irreversible?QuestState.Missed:QuestState.InProgress,
-                "Une inscription ancienne semble inviter les voyageurs à accomplir un geste devant la statue.",
+            list.Add(Definition("temple-priestess").Project(State(bag.PriestessReceived,irreversible),
                 bag.PriestessReceived?"La bénédiction a été reçue.":"Examinez la statue de la prêtresse.",
                 bag.PriestessReceived?["Lire l’inscription","S’agenouiller devant la statue"]:["Lire l’inscription"],
-                Reward:bag.PriestessReceived?"Le prochain dégât subi par le Porteur est réduit de 50 %.":null,Place:"Vestibule du temple"));
+                RewardText:bag.PriestessReceived?"Le prochain dégât subi par le Porteur est réduit de 50 %.":null));
         if(bag.HasAlexPencil||bag.AlexPencilReturned)
-            list.Add(new("alex","Le crayon oublié",QuestKind.Tertiary,bag.AlexPencilReturned?QuestState.Complete:irreversible?QuestState.Missed:QuestState.Ready,
-                "Un vieux crayon a été retrouvé parmi le matériel de fouilles. Basile pourra sans doute nous dire à qui il appartenait.",
+            list.Add(Definition("alex").Project(State(bag.AlexPencilReturned,irreversible,ready:true),
                 bag.AlexPencilReturned?"Le crayon a été rendu à Basile.":irreversible?"Le retour au camp n’est plus possible.":"Montrez le crayon à Basile au camp.",
-                bag.AlexPencilReturned?["Retrouver le crayon","Le remettre à Basile"]:["Retrouver le crayon"],Reward:bag.AlexPencilReturned?CampaignRewards.Alex.Description:null,Place:"Camp des fouilles"));
-        if(bag.ArtsIntroduced)
-            list.Add(new(NativePrologueInventory.ArtsQuest,"Découvrir les Arts",QuestKind.Secondary,
-                bag.ArtsQuestCompleted?QuestState.Complete:irreversible?QuestState.Missed:QuestState.InProgress,
-                "Les compagnons viennent de présenter leurs Arts. Il est temps de les mettre en pratique dans cette salle.",
-                bag.ArtsQuestCompleted?"Les quatre Arts ont été utilisés.":$"Utiliser les Arts des quatre personnages pour faire une découverte ({bag.ArtsDiscoveries.Length}/4).",
-                bag.ArtsDiscoveries,Reward:CampaignRewards.Arts.Description,Place:"Chambre des lentilles voilées"));
+                bag.AlexPencilReturned?["Retrouver le crayon","Le remettre à Basile"]:["Retrouver le crayon"],ShowReward:bag.AlexPencilReturned));
+        if(CampaignQuestGoals.Arts.Project(bag,irreversible) is {} arts)list.Add(arts);
         if(bag.Grotto.RunesObserved||bag.Grotto.RunesAnalyzed)
-            list.Add(new("temple-runes","Les quatre runes",QuestKind.Mystery,bag.Grotto.RunesAnalyzed?QuestState.Complete:irreversible?QuestState.Missed:QuestState.InProgress,
-                "Quatre signes anciens ont été gravés sur la paroi de la grotte.",bag.Grotto.RunesAnalyzed?"Satyr a traduit les quatre signes.":irreversible?"Le retour à la grotte n’est plus possible.":"Déchiffrez les signes avec l’Art de Satyr.",
-                bag.Grotto.RunesAnalyzed?["Observer les runes","Déchiffrer leur message"]:["Observer les runes"],Place:"Grotte de la Salamandre"));
+            list.Add(Definition("temple-runes").Project(State(bag.Grotto.RunesAnalyzed,irreversible),
+                bag.Grotto.RunesAnalyzed?"Satyr a traduit les quatre signes.":irreversible?"Le retour à la grotte n’est plus possible.":"Déchiffrez les signes avec l’Art de Satyr.",
+                bag.Grotto.RunesAnalyzed?["Observer les runes","Déchiffrer leur message"]:["Observer les runes"]));
         if(bag.Grotto.PlantTriggered)
-            list.Add(new("temple-salamander","La salamandre géante",QuestKind.Secondary,bag.Grotto.AftermathComplete?QuestState.Complete:QuestState.InProgress,
-                "Une entité s’est emparée de la petite salamandre. La grotte s’est embrasée de lumière rouge.",bag.Grotto.AftermathComplete?"La porte de la grotte s’est ouverte.":"Survivez à la salamandre géante.",
-                bag.Grotto.AftermathComplete?["Vaincre la salamandre","Observer l’étrange entité"]:[],Place:"Grotte de la Salamandre"));
+            list.Add(Definition("temple-salamander").Project(State(bag.Grotto.AftermathComplete),
+                bag.Grotto.AftermathComplete?"La porte de la grotte s’est ouverte.":"Survivez à la salamandre géante.",
+                bag.Grotto.AftermathComplete?["Vaincre la salamandre","Observer l’étrange entité"]:[]));
     }
 }

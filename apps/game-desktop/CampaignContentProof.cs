@@ -75,5 +75,26 @@ internal static class CampaignContentProof
             Check(CampaignEncounterPopulation.Folie(i).All(k=>Leds.GameEngine.Domain.Combats.Tactical.CampaignEnemyCatalog.Find(k)!=null),
                 "Formation non résolue.");
         GD.Print("CAMPAIGN_ENCOUNTER_POPULATION_OK");
+        Check(CampaignQuestCatalog.All.Count==25&&CampaignQuestCatalog.All.Select(q=>q.Id).Distinct().Count()==25,
+            "Registre de quêtes incomplet ou ambigu.");
+        string[] legacy=["main","temple-secrets","temple-discover-arts","temple-exploration","temple-priestess","temple-library","temple-relic",
+            "alex","temple-runes","temple-rock","temple-salamander","calf","shore","survey","grove","bell","station","sea","galleries","convoy","pump","studies","hunter"];
+        Check(QuestTracking.Ids.ToHashSet(StringComparer.Ordinal).SetEquals(legacy)&&
+            QuestTracking.Valid(new(["temple-rock"],"temple-rock",false,["temple-rock"])),
+            "Un identifiant de suivi sauvegardé ne doit pas disparaître.");
+        Check(CampaignQuestCatalog.State(true,missed:true,waiting:true,ready:true)==QuestState.Complete&&
+            CampaignQuestCatalog.State(false,missed:true,waiting:true,ready:true)==QuestState.Missed&&
+            CampaignQuestCatalog.State(false,waiting:true,ready:true)==QuestState.Waiting,"Priorité des états incohérente.");
+        var questBag=new NativePrologueInventory();
+        questBag.VisitTempleRoom("temple");
+        Check(questBag.ObserveLibraryBook(),"Livre non observable.");
+        var journal=QuestRegistry.Prologue("Explorer",questBag,"Vestibule");
+        var exploration=journal.Single(q=>q.Id==NativePrologueInventory.TempleExplorationQuest);
+        Check(exploration.Objective==$"1/{NativePrologueInventory.TempleRoomKeys.Length}"&&exploration.Destination==null&&
+            exploration.Reward==CampaignRewards.Temple.Description,"Compteur ou récompense du temple incohérents.");
+        Check(journal.Single(q=>q.Id==NativePrologueInventory.LibraryQuest).Condition=="L’Analyse de Satyr est nécessaire."&&
+            journal.All(q=>q.Id!=NativePrologueInventory.ArtsQuest)&&journal.Count(q=>q.Id==QuestTracking.Main)==1,
+            "Préconditions ou chapitre principal incorrects.");
+        GD.Print("CAMPAIGN_QUEST_DEFINITIONS_OK");
     }
 }

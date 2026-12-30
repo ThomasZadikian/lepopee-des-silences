@@ -4,13 +4,7 @@ internal sealed partial class NativePrologueInventory
     internal static readonly string[] ArtsQuestRewards=["lentilles-arts-herb-1","lentilles-arts-herb-2"];
     internal bool LensRatHealed {get;private set;}
     internal bool ArtsQuestCompleted=>Experience.HasDiscovery(ArtsQuest);
-    internal string[] ArtsDiscoveries=>new (bool Done,string Text)[]
-    {
-        (LensHiddenSites.Any(Collected),"Voile : retrouver un objet dissimulé"),
-        (LensNoteTranslated,"Analyse : déchiffrer la tablette"),
-        (LensRockMoved,"Télékinésie : dégager le passage"),
-        (LensRatHealed,"Apaisement : soigner le petit rat")
-    }.Where(x=>x.Done).Select(x=>x.Text).ToArray();
+    internal string[] ArtsDiscoveries=>CampaignQuestGoals.CompletedArts(this);
 
     internal bool HealLensRat()
     {
@@ -19,16 +13,16 @@ internal sealed partial class NativePrologueInventory
     }
     void CompleteArtsQuest()
     {
-        if(!ArtsIntroduced||ArtsQuestCompleted||ArtsDiscoveries.Length!=4)return;
+        if(!ArtsIntroduced||ArtsQuestCompleted||!CampaignQuestGoals.Arts.Satisfied(this))return;
         ClaimReward(CampaignRewards.Arts);
     }
     static bool ValidArtsQuest(Snapshot s)
     {
         bool done=(s.Experience?.Receipts??[]).Contains("find/"+ArtsQuest,StringComparer.Ordinal);
         var pickups=s.Pickups??[];
-        bool found=pickups.Any(p=>p!=null&&LensHiddenSites.Contains(p.Site));
+        bool satisfied=CampaignQuestGoals.ArtsSatisfied(s);
         int gifts=pickups.Count(p=>p!=null&&ArtsQuestRewards.Contains(p.Site));
-        return (!s.LensRatHealed||s.ArtsIntroduced)&&(!done||s.ArtsIntroduced&&s.LensRatHealed&&found&&s.LensNoteTranslated&&s.LensRockMoved)
-            &&gifts==(done?CampaignRewards.Arts.PickupSites.Length:0)&&(!s.LensRatHealed||!found||!s.LensNoteTranslated||!s.LensRockMoved||done);
+        return (!s.LensRatHealed||s.ArtsIntroduced)&&(!done||s.ArtsIntroduced&&satisfied)
+            &&gifts==(done?CampaignRewards.Arts.PickupSites.Length:0)&&(!satisfied||done);
     }
 }

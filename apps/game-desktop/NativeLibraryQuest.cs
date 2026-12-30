@@ -11,10 +11,10 @@ internal sealed partial class NativePrologueInventory
     }
     internal bool ReadLibraryBook(int number)
     {
-        if(FernIntroComplete||LibraryBooksRead<0||number!=LibraryBooksRead+1||number>3)return false;
+        if(FernIntroComplete||LibraryBooksRead<0||number!=LibraryBooksRead+1||number>CampaignQuestGoals.Library.Target)return false;
         return TryApplyContextualArt("thomas","read-ancient-text",()=>
         {
-            if(number==3)
+            if(number==CampaignQuestGoals.Library.Target)
             {
                 if(!ClaimReward(CampaignRewards.Library))throw new InvalidOperationException("Récompense de la bibliothèque incohérente.");
                 Quests.Discover(LibraryRelicQuest);
@@ -25,8 +25,8 @@ internal sealed partial class NativePrologueInventory
     }
     static bool ValidLibraryProgress(Snapshot s)
     {
-        if(s.LibraryBooks is < -1 or >3||(s.LibraryBooks>0&&!s.ArtsIntroduced))return false;
-        bool done=s.LibraryBooks==3;
+        if((s.LibraryBooks < -1||s.LibraryBooks>CampaignQuestGoals.Library.Target)||(s.LibraryBooks>0&&!s.ArtsIntroduced))return false;
+        bool done=s.LibraryBooks==CampaignQuestGoals.Library.Target;
         bool found=(s.Pickups??[]).Any(p=>p?.Site==LibraryHemlockSite);
         bool receipt=(s.Experience?.Receipts??[]).Contains("find/"+LibraryQuest,StringComparer.Ordinal);
         return done==found&&done==receipt;

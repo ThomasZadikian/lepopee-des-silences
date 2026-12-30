@@ -5,7 +5,7 @@ internal sealed partial class NativePrologueInventory
     internal const string RelicBattleReceipt="temple.emperor-ghost";
     internal bool RelicDefeated{get;private set;}
     internal bool RelicClaimed=>forestGear.Any(g=>g.DefinitionKey==NoOoluthEquipment.EmperorTrinket);
-    internal bool RelicAvailable=>LibraryBooksRead==3&&!RelicClaimed&&!FernIntroComplete;
+    internal bool RelicAvailable=>CampaignQuestGoals.Library.Satisfied(this)&&!RelicClaimed&&!FernIntroComplete;
     internal void MarkRelicVictory(SideBattleSession session)
     {
         if(!RelicAvailable||RelicDefeated||session.View.Status!="Completed"||Experience.Export()?.Receipts.Contains("win/"+RelicBattleReceipt)!=true)throw new InvalidOperationException("Victoire de la breloque invalide.");
@@ -22,6 +22,6 @@ internal sealed partial class NativePrologueInventory
         var receipts=s.Experience?.Receipts??[];
         var victory=receipts.Contains("win/"+RelicBattleReceipt,StringComparer.Ordinal);
         var reward=receipts.Contains("find/"+LibraryRelicQuest,StringComparer.Ordinal);
-        return count<=CampaignRewards.Relic.Gear.Single().Count&&s.RelicDefeated==victory&&reward==(count==1)&&(!s.RelicDefeated||s.LibraryBooks==3)&&(!reward||s.RelicDefeated);
+        return count<=CampaignRewards.Relic.Gear.Single().Count&&s.RelicDefeated==victory&&reward==(count==1)&&(!s.RelicDefeated||s.LibraryBooks==CampaignQuestGoals.Library.Target)&&(!reward||s.RelicDefeated);
     }
 }
