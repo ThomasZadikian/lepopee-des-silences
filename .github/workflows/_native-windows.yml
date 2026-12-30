@@ -19,7 +19,7 @@ jobs:
   verify-windows:
     name: Godot .NET / Windows x64
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -130,7 +130,7 @@ jobs:
               }
             }
           }
-      - name: Produce Windows bundle and checksum
+      - name: Stage tested Windows files and per-file checksums
         if: inputs.package
         shell: pwsh
         run: |
@@ -140,22 +140,31 @@ jobs:
           New-Item -ItemType Directory -Path $destination -Force | Out-Null
           $source = (git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0) { throw 'Git revision missing' }
+          foreach ($name in @('InfiniteWay.exe', 'InfiniteWay.pck', 'data_InfiniteWay_windows_x86_64')) {
+            Copy-Item -LiteralPath (Join-Path $build.FullName $name) -Destination $destination -Recurse
+          }
           @(
             'Infinite Way - Windows x64'
             "Revision: $source"
             ''
-            'Extract the whole ZIP and start InfiniteWay.exe.'
+            'Extract this ZIP once, then start InfiniteWay.exe.'
             'Keep InfiniteWay.pck and the data_InfiniteWay_windows_x86_64 folder beside it.'
             'No browser, server or .NET SDK is required to play the prologue.'
-          ) | Set-Content -LiteralPath (Join-Path $build.FullName 'LISEZ-MOI.txt') -Encoding UTF8
-          Copy-Item -LiteralPath 'apps/game-desktop/assets/notebook/Cormorant-OFL.txt' -Destination $build.FullName
-          $files = @('InfiniteWay.exe', 'InfiniteWay.pck', 'data_InfiniteWay_windows_x86_64', 'LISEZ-MOI.txt', 'Cormorant-OFL.txt') |
-            ForEach-Object { Join-Path $build.FullName $_ }
-          $name = 'Infinite-Way-Windows-x64.zip'
-          $zip = Join-Path $destination $name
-          Compress-Archive -LiteralPath $files -DestinationPath $zip -CompressionLevel Optimal
-          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $name" | Set-Content -LiteralPath (Join-Path $destination 'SHA256SUMS.txt') -Encoding ascii
+          ) | Set-Content -LiteralPath (Join-Path $destination 'LISEZ-MOI.txt') -Encoding UTF8
+          Copy-Item -LiteralPath 'apps/game-desktop/assets/notebook/Cormorant-OFL.txt' -Destination $destination
+          @{
+            schemaVersion = 1
+            revision = $source
+            platform = 'windows-x64'
+            entrypoint = 'InfiniteWay.exe'
+          } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $destination 'build-manifest.json') -Encoding UTF8
+          $hashes = Get-ChildItem -LiteralPath $destination -File -Recurse | Sort-Object FullName | ForEach-Object {
+            $relative = [IO.Path]::GetRelativePath($destination, $_.FullName).Replace([IO.Path]::DirectorySeparatorChar, [char]'/')
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $relative"
+          }
+          $hashes | Set-Content -LiteralPath (Join-Path $destination 'SHA256SUMS.txt') -Encoding UTF8
+          # upload-artifact creates the only ZIP; the root contains the executable.
       - name: Upload the tested bundle
         if: inputs.package
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
