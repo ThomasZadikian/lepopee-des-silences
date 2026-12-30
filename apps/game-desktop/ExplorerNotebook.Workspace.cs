@@ -22,7 +22,7 @@ internal sealed partial class ExplorerNotebook
             bool archive=page is DiscoveriesPage or CompanionsPage or TrailsPage;
             tab.Visible=i switch
             {
-                QuestsPage=>readQuests!=null,TrailsPage=>archive&&readTrails?.Invoke()!=null,
+                QuestsPage=>readQuests!=null,TrailsPage=>readTrails?.Invoke()!=null,
                 CompanionsPage=>archive,_=>true
             };
             tab.Text=i==DiscoveriesPage&&!archive?"Archives":Chapters[i];
