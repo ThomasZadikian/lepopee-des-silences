@@ -1,74 +1,100 @@
 using Godot;
 
-// Shared by the title and No’Ooluth. Keep a draft until the player accepts.
+// Shared by the title, No’Ooluth and the other native pause menus.
+// Keep a draft until the player accepts. The universal audio-only panel
+// leaves all display and keyboard preferences untouched.
 internal sealed partial class PreferencesPanel : Control
 {
     readonly List<Button> actions=[];
-    readonly Label volume,hint;
-    readonly Button motion,depth,contrast,text;
+    readonly Label[] volumes=new Label[5];
+    readonly Label hint;
+    readonly Button? motion,depth,contrast,text;
     readonly Button[] shortcuts=new Button[3];
     readonly string[] names=["Carnet","Carte","Arts"];
     readonly Action<PlayerPreferences,PlayerPreferences> applied;
+    readonly bool audioOnly;
     PlayerPreferences draft=PlayerPreferences.Current;
     Control? previous;
     int capture=-1;
     const string Help="Tab ou ↑ ↓   Naviguer      ·      Entrée   Modifier      ·      Échap   Annuler";
 
-    internal PreferencesPanel(Node host,Action<PlayerPreferences,PlayerPreferences> onApply)
+    internal PreferencesPanel(Node host,Action<PlayerPreferences,PlayerPreferences> onApply,bool audioOnly=false)
     {
-        applied=onApply;
-        Name="Parametres";Hide();
+        applied=onApply;this.audioOnly=audioOnly;
+        Name=audioOnly?"ReglagesAudio":"Parametres";Hide();
         var layer=new CanvasLayer{Layer=40};host.AddChild(layer);layer.AddChild(this);
         MouseFilter=MouseFilterEnum.Stop;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var page=new Control{Size=new(1020,820),MouseFilter=MouseFilterEnum.Ignore};
+        int width=audioOnly?900:1380,height=audioOnly?680:820;
+        var page=new Control{Size=new(width,height),MouseFilter=MouseFilterEnum.Ignore};
         AddChild(page);page.SetAnchorsAndOffsetsPreset(LayoutPreset.Center,LayoutPresetMode.KeepSize);
         page.Draw+=()=>
         {
             Veilles.ArchivePanel(page,new(Vector2.Zero,page.Size),new("101325fa"),TitleMenuStyle.Gold);
-            foreach(float y in new[]{102,493,683})
-                page.DrawLine(new(90,y),new(930,y),new("d8b57677"),1,true);
+            foreach(float y in audioOnly?new[]{102,493,563}:new[]{102,493,683})
+                page.DrawLine(new(72,y),new(width-72,y),new("d8b57677"),1,true);
+            if(!audioOnly)page.DrawLine(new(694,120),new(694,475),new("d8b57655"),1,true);
         };
-        Label Words(string label,int x,int y,int width,int height,int size,bool title=false,bool centered=false)
+        Label Words(string label,int x,int y,int w,int h,int size,bool title=false,bool centered=false)
         {
-            var l=TitleMenuStyle.Label(label,new(x,y,width,height),size,title?TitleMenuStyle.Gold:TitleMenuStyle.Ivory,
+            var l=TitleMenuStyle.Label(label,new(x,y,w,h),size,title?TitleMenuStyle.Gold:TitleMenuStyle.Ivory,
                 title?Veilles.Title:ThemeDB.FallbackFont);
             if(!centered)l.HorizontalAlignment=HorizontalAlignment.Left;
             page.AddChild(l);return l;
         }
-        Button Add(string id,string label,int x,int y,int width,Action press)
+        Button Add(string id,string label,int x,int y,int w,Action press)
         {
-            var b=NativeUi.ExplorationButton(label,new(x,y,width,49),press,21);
+            var b=NativeUi.ExplorationButton(label,new(x,y,w,49),press,21);
             b.Name=id;b.AccessibilityName=label;page.AddChild(b);actions.Add(b);return b;
         }
-        Words("Paramètres",90,20,840,74,55,true,true);
-        void Row(int y,string title,string description)
+        Words(audioOnly?"Réglages audio":"Paramètres",72,20,width-144,74,55,true,true);
+
+        // A familiar pair of +/- controls for each gain, also adjustable
+        // with Left/Right from either button of its row.
+        string[] labels=["Volume général","Musique","Ambiances","Effets sonores","Bruits de pas"];
+        string[] descriptions=["Tous les sons du jeu","Thème du titre, exploration et combat",
+            "Sons ambiants et événements du décor","Arts, interactions, combat","Pas et bruits du déplacement"];
+        string[] ids=["","Musique","Ambiance","Effets","Pas"];
+        int audioX=audioOnly?95:72,minusX=audioOnly?510:440;
+        if(!audioOnly)Words("Audio",72,105,566,46,30,true);
+        for(int i=0;i<volumes.Length;i++)
         {
-            Words(title,93,y,535,36,24);
-            Words(description,93,y+36,560,26,17).AddThemeColorOverride("font_color",new Color("ccc4bb"));
+            int channel=i,y=(audioOnly?122:155)+i*63;
+            Words(labels[i],audioX,y,minusX-audioX-12,31,23);
+            Words(descriptions[i],audioX,y+31,minusX-audioX-12,24,16)
+                .AddThemeColorOverride("font_color",new Color("ccc4bb"));
+            Add(ids[i]+"Moins","−",minusX,y+3,55,()=>Adjust(channel,-10)).AccessibilityName="Baisser · "+labels[i];
+            volumes[i]=Words("",minusX+58,y+3,85,49,22,false,true);
+            Add(ids[i]+"Plus","+",minusX+148,y+3,55,()=>Adjust(channel,10)).AccessibilityName="Augmenter · "+labels[i];
         }
-        Row(115,"Volume général","Ajuster le son du jeu avec les flèches gauche et droite.");
-        Add("Moins","−",675,122,60,()=>Adjust(-10)).AccessibilityName="Baisser le volume";
-        volume=Words("",739,122,124,49,22,false,true);
-        Add("Plus","+",867,122,60,()=>Adjust(10)).AccessibilityName="Augmenter le volume";
-        Row(190,"Mouvements réduits","Atténuer les effets de caméra et les animations d’ambiance.");
-        motion=Add("Mouvement","",675,197,252,()=>Change(draft with{ReduceMotion=!draft.ReduceMotion}));
-        Row(265,"Parallaxe de la jungle","Décaler la brume et le feuillage pendant la marche.");
-        depth=Add("Profondeur","",675,272,252,()=>Change(draft with{Parallax=!draft.Parallax}));
-        Row(340,"Contraste renforcé","Accentuer les textes, les cadres et les tracés de la carte.");
-        contrast=Add("Contraste","",675,347,252,()=>Change(draft with{Contrast=!draft.Contrast}));
-        Row(415,"Dialogues instantanés","Afficher chaque page entière dès le début de la réplique.");
-        text=Add("Lecture","",675,422,252,()=>Change(draft with{InstantText=!draft.InstantText}));
-        Words("Raccourcis d’exploration",90,499,840,54,34,true,true);
-        for(int i=0;i<3;i++)
+        if(!audioOnly)
         {
-            int index=i;
-            shortcuts[i]=Add(names[i],"",93+index*290,561,254,()=>Listen(index));
+            Words("Affichage et confort",724,105,580,46,30,true);
+            void Row(int y,string title,string description)
+            {
+                Words(title,724,y,355,36,23);
+                Words(description,724,y+49,570,25,16)
+                    .AddThemeColorOverride("font_color",new Color("ccc4bb"));
+            }
+            Row(155,"Mouvements réduits","Atténuer les effets de caméra et les animations d’ambiance.");
+            motion=Add("Mouvement","",1083,152,225,()=>Change(draft with{ReduceMotion=!draft.ReduceMotion}));
+            Row(231,"Parallaxe de la jungle","Décaler la brume et le feuillage pendant la marche.");
+            depth=Add("Profondeur","",1083,228,225,()=>Change(draft with{Parallax=!draft.Parallax}));
+            Row(307,"Contraste renforcé","Accentuer les textes, les cadres et les tracés de la carte.");
+            contrast=Add("Contraste","",1083,304,225,()=>Change(draft with{Contrast=!draft.Contrast}));
+            Row(383,"Dialogues instantanés","Afficher chaque page entière dès le début de la réplique.");
+            text=Add("Lecture","",1083,380,225,()=>Change(draft with{InstantText=!draft.InstantText}));
+            Words("Raccourcis d’exploration",72,499,width-144,54,34,true,true);
+            for(int i=0;i<3;i++)
+            {
+                int index=i;
+                shortcuts[i]=Add(names[i],"",93+index*414,561,366,()=>Listen(index));
+            }
         }
-        hint=Words(Help,60,624,900,44,18,false,true);
-        Add("Defaut","Par défaut",93,720,217,()=>Change(new()));
-        Add("Annuler","Annuler",425,720,228,Cancel);
-        Add("Appliquer","Appliquer",675,720,252,Apply);
+        hint=Words(Help,60,audioOnly?504:624,width-120,44,18,false,true);
+        Add("Defaut","Par défaut",audioOnly?82:93,audioOnly?585:720,217,ResetDraft);
+        Add("Annuler","Annuler",audioOnly?350:760,audioOnly?585:720,218,Cancel);
+        Add("Appliquer","Appliquer",audioOnly?600:1045,audioOnly?585:720,218,Apply);
     }
 
     public override void _Draw()=>DrawRect(new(Vector2.Zero,Size),new Color("040616bc"));
@@ -79,21 +105,41 @@ internal sealed partial class PreferencesPanel : Control
         previous=GetViewport().GuiGetFocusOwner();
         Show();Change(PlayerPreferences.Current);actions[0].GrabFocus();
     }
-    void Adjust(int delta)=>Change(draft with{Volume=Math.Clamp(draft.Volume+delta,0,100)});
+    void ResetDraft()
+    {
+        var defaults=new PlayerPreferences();
+        Change(audioOnly?draft with{Volume=defaults.Volume,MusicVolume=defaults.MusicVolume,
+            AmbienceVolume=defaults.AmbienceVolume,EffectsVolume=defaults.EffectsVolume,FootstepsVolume=defaults.FootstepsVolume}
+            :defaults);
+    }
+    void Adjust(int channel,int delta)
+    {
+        int Shift(int value)=>Math.Clamp(value+delta,0,100);
+        Change(channel switch
+        {
+            0=>draft with{Volume=Shift(draft.Volume)},
+            1=>draft with{MusicVolume=Shift(draft.MusicVolume)},
+            2=>draft with{AmbienceVolume=Shift(draft.AmbienceVolume)},
+            3=>draft with{EffectsVolume=Shift(draft.EffectsVolume)},
+            _=>draft with{FootstepsVolume=Shift(draft.FootstepsVolume)}
+        });
+    }
     void Change(PlayerPreferences next)
     {
         draft=next;capture=-1;hint.Text=Help;
-        volume.Text=$"{next.Volume} %";
+        int[] values=[next.Volume,next.MusicVolume,next.AmbienceVolume,next.EffectsVolume,next.FootstepsVolume];
+        for(int i=0;i<values.Length;i++)volumes[i].Text=$"{values[i]} %";
+        if(audioOnly)return;
         void Toggle(Button b,string name,bool on,bool locked=false)
         {
             b.Disabled=locked;
             b.Text=(on?"Activé":"Désactivé")+(locked?"  ·  imposé":"");
             b.AccessibilityName=name+" · "+b.Text;
         }
-        Toggle(motion,"Mouvements réduits",next.Reduced,PlayerPreferences.ForceReduced);
-        Toggle(depth,"Parallaxe",next.Depth,PlayerPreferences.ForceFlat||next.Reduced);
-        Toggle(contrast,"Contraste",next.Contrast);
-        Toggle(text,"Lecture instantanée",next.InstantText);
+        Toggle(motion!,"Mouvements réduits",next.Reduced,PlayerPreferences.ForceReduced);
+        Toggle(depth!,"Parallaxe",next.Depth,PlayerPreferences.ForceFlat||next.Reduced);
+        Toggle(contrast!,"Contraste",next.Contrast);
+        Toggle(text!,"Lecture instantanée",next.InstantText);
         Key[] keys=[next.Book,next.Map,next.Arts];
         for(int i=0;i<3;i++)shortcuts[i].AccessibilityName=shortcuts[i].Text=names[i]+"   ·   "+keys[i];
     }
@@ -119,7 +165,7 @@ internal sealed partial class PreferencesPanel : Control
 
     public override void _Input(InputEvent e)
     {
-        if(!Visible||e is not InputEventKey k)return;
+        if(!IsVisibleInTree()||e is not InputEventKey k)return;
         GetViewport().SetInputAsHandled();
         if(!k.Pressed||k.Echo)return;
         if(capture>=0)
@@ -138,7 +184,7 @@ internal sealed partial class PreferencesPanel : Control
         int i=actions.FindIndex(b=>b.HasFocus());
         if(i<0){actions[0].GrabFocus();return;}
         if(k.Keycode is Key.Enter or Key.KpEnter or Key.Space){actions[i].EmitSignal(Button.SignalName.Pressed);return;}
-        if(i<=1&&k.Keycode is Key.Left or Key.Right){Adjust(k.Keycode==Key.Left?-10:10);return;}
+        if(i<volumes.Length*2&&k.Keycode is (Key.Left or Key.Right)){Adjust(i/2,k.Keycode==Key.Left?-10:10);return;}
         if(k.Keycode is not (Key.Up or Key.Down or Key.Tab or Key.Left or Key.Right))return;
         int step=k.Keycode is Key.Up or Key.Left||k.Keycode==Key.Tab&&k.ShiftPressed?-1:1;
         do i=(i+step+actions.Count)%actions.Count;while(actions[i].Disabled);

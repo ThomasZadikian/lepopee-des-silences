@@ -25,8 +25,9 @@ public partial class CampaignMusic : Node
 
     public override void _Ready()
     {
+        PlayerPreferences.Current.ApplyVolume();
         ProcessMode=ProcessModeEnum.Always;
-        player=new AudioStreamPlayer{Name="LecteurMusical",Bus="Master"};
+        player=new AudioStreamPlayer{Name="LecteurMusical",Bus=GameAudio.Music};
         AddChild(player);
         GetTree().SceneChanged+=OnSceneChanged;
     }
@@ -101,7 +102,7 @@ public partial class CampaignMusic : Node
         {
             void Check(Track expected,bool loop,double min,double max)
             {
-                if(music.current!=expected||music.player.Bus!="Master"||
+                if(music.current!=expected||music.player.Bus!=GameAudio.Music||
                     music.player.Stream is not AudioStreamOggVorbis ogg||ogg.Loop!=loop||ogg.GetLength()<min||ogg.GetLength()>max||!music.player.Playing)
                     throw new Exception("État ou ressource musicale incorrecte : "+expected);
             }

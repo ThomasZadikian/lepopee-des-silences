@@ -3,7 +3,7 @@ using System.Text.Json;
 
 public partial class Camp : Node2D
 {
-    sealed class Art { public required Sprite2D Sprite; public required long Key; public required int Sequence; }
+    sealed class Art { public required Sprite2D Sprite; public required long Key; public required int Sequence; public long LayerOrder; }
     sealed record Piece(Art Art, Vector2 At, Vector2 Size, float Pivot, float Drift, float Relief, bool Flip, ShaderMaterial? Reveal, float Foot, Sprite2D? Glow);
     sealed record Actor(string Id, string Site, Art Art, Vector2 Fixed, int Row, bool Flip, bool Hero, float Size, float Pivot = 114f / 128);
     sealed record Site(string Id,string Name,Vector2 At,Vector2 Stand);
@@ -17,6 +17,7 @@ public partial class Camp : Node2D
     readonly Font font=ThemeDB.FallbackFont;
     JsonElement data;
     CampGrid grid=null!;
+    ScenePropGeometry propGeometry=null!;
     Node2D world=null!;
     Sprite2D forest=null!, haze=null!;
     Actor player=null!;
@@ -27,8 +28,8 @@ public partial class Camp : Node2D
     PicturalCharacterLight characterLight=null!;
     ExplorationArtPalette quickCampArts=null!;
     Art quickCampCaster=null!;
-    // Keep the approved character scale. Props, shadow anchors and mask are
-    // authored together in camp.json and shadows.svg.
+    // Keep the approved character scale. Ground contacts follow reusable prop
+    // geometry rather than a prepainted obstacle mask.
     const float RoomScale=1.5f, FollowZoom=1.812744f, WalkSpeed=125f/RoomScale;
     MapAtmosphere.Body[] feet=[];
     float tour;
@@ -63,7 +64,8 @@ public partial class Camp : Node2D
             data=Json("res://assets/camp.json");
             extent=new(F(data,"width"),F(data,"height"));
             pos=P(data.GetProperty("entrance"));
-            grid=new(data.GetProperty("grid"));
+            propGeometry=ScenePropGeometry.Read(data);
+            grid=propGeometry.Grid(data);
             bool arrivedFromClearing=NativeProfile.ArrivingFromClearing;
             NativeProfile.ArrivingFromClearing=false;
             if(arrivedFromClearing)
@@ -75,12 +77,24 @@ public partial class Camp : Node2D
             characterLight=new(Tex(Str(data,"floor")));
             forest=Sprite(Str(data,"forest"),new(-.095f*extent.X,-.12f*extent.Y),extent*new Vector2(1.19f,1.26f),-3000);
             Sprite(Str(data,"floor"),Vector2.Zero,extent,-2999).Material=new ShaderMaterial{Shader=GD.Load<Shader>("res://FloorFade.gdshader")};
-            Sprite("res://assets/shadows.svg",Vector2.Zero,extent,-2998);
+            var shadowTexture=Radial(new Color(.07f,.035f,.09f,.64f),64);
             var additive=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add};
             var glowTexture=Radial(new Color(1f,.60f,.18f,.37f),128);
             var fade=GD.Load<Shader>("res://CanvasReveal.gdshader");
             foreach(var p in data.GetProperty("pieces").EnumerateArray()){
-                var at=P(p);var size=new Vector2(F(p,"w"),F(p,"h"));var art=Register(Sprite(Str(p,"texture"),at,size),p.GetProperty("key").GetInt64());
+                var placement=propGeometry.Placements[Str(p,"id")];
+                var at=placement.At;var size=placement.Size;
+                var art=Register(Sprite(Str(p,"texture"),at,size),placement.Depth);
+                art.LayerOrder=p.GetProperty("key").GetInt64();
+                if(F(p,"shadow")>0&&placement.Collision is {} contact)
+                {
+                    var bounds=contact.Bounds;
+                    var shadowSize=new Vector2(bounds.Size.X*1.14f,Math.Max(12,bounds.Size.Y*.70f));
+                    var center=new Vector2(bounds.GetCenter().X,placement.Foot-shadowSize.Y*.30f);
+                    if(placement.Depth<0)center=bounds.GetCenter();
+                    var shadow=ImageSprite(shadowTexture,center-shadowSize*.5f,shadowSize,-2998);
+                    shadow.Modulate=new Color(1,1,1,Mathf.Clamp(F(p,"shadow"),0,1));
+                }
                 var fl=B(p,"flip");ShaderMaterial? mask=null;
                 if(B(p,"fabric")){mask=new(){Shader=fade};mask.SetShaderParameter("size_px",size);art.Sprite.Material=mask;}
                 Sprite2D? glow=null;
@@ -90,9 +104,9 @@ public partial class Camp : Node2D
                     var d=fire?size.X*1.54f:Math.Min(size.X*1.8f,size.Y*.42f);
                     glow=ImageSprite(glowTexture,center-new Vector2(d/2,d/2),new(d,d));
                     glow.Material=additive;
-                    Register(glow,art.Key+(fire?(long)Math.Round(size.Y*6):0));
+                    Register(glow,art.Key+(fire?(long)Math.Round(size.Y*6):0)).LayerOrder=art.LayerOrder;
                 }
-                pieces.Add(new(art,at,size,F(p,"pivot"),F(p,"drift"),F(p,"relief"),fl,mask,F(p,"foot"),glow));
+                pieces.Add(new(art,at,size,F(p,"pivot"),F(p,"drift"),F(p,"relief"),fl,mask,placement.Foot,glow));
             }
             haze=ImageSprite(Radial(new Color(.54f,.56f,.71f,.12f),128),new(245,192),new(1020,350));
             haze.Material=additive;haze.ZIndex=-2997;
@@ -320,19 +334,15 @@ public partial class Camp : Node2D
         var seatIndex=Array.FindIndex(authored,p=>p.GetProperty("id").GetString()=="west-seat");
         if(pieces[seatIndex].Art.Key>=actors.Single(a=>a.Id=="iria").Art.Key)
             throw new InvalidOperationException("Iria doit rester devant son propre siège.");
-        foreach(var definition in authored)
-        {
-            if(!definition.TryGetProperty("footprint",out var footprint)||!footprint.TryGetProperty("ellipse",out var ellipse))continue;
-            var center=P(definition)+new Vector2(ellipse[0].GetSingle()*(B(definition,"flip")?-1:1),ellipse[1].GetSingle());
-            if(grid.Can(center))throw new InvalidOperationException("Empreinte visuelle non bloquante : "+Str(definition,"id"));
-        }
+        VerifyPropGeometry(authored);
+
         var desk=authored.Single(p=>Str(p,"id")=="desk/desk");
         var jar=authored.Single(p=>Str(p,"id")=="pot");
         if(F(desk,"w")>170||F(desk,"h")>100||F(jar,"h")>80||
             !BasilePoseIsComplete(false))
             throw new InvalidOperationException("Échelle du mobilier ou cadrage complet de Basile invalides.");
         GD.Print("CAMP_DEPTH_FOOTPRINTS_OK : mobilier réduit, empreintes recalées, auvent accessible, quatre poteaux solides, assise ancrée.");
-        var west=pieces.First(p=>p.Reveal!=null&&p.At.X>265&&p.At.X<410&&p.At.Y>640);
+        var west=pieces[Array.FindIndex(authored,p=>Str(p,"id")=="west/tent")];
         var test=Register(new Sprite2D(),Order(west.Foot-1));Sort();
         if(test.Sprite.ZIndex>=west.Art.Sprite.ZIndex)throw new Exception("Occlusion arrière");
         test.Key=Order(west.Foot);Sort();
@@ -374,7 +384,7 @@ public partial class Camp : Node2D
     }
     void Sort(){
         int z=-1024;
-        foreach(var v in all.OrderBy(x=>x.Key).ThenBy(x=>x.Sequence))v.Sprite.ZIndex=z++;
+        foreach(var v in all.OrderBy(x=>x.Key).ThenBy(x=>x.LayerOrder).ThenBy(x=>x.Sequence))v.Sprite.ZIndex=z++;
     }
     void IntegratedLight(Sprite2D sprite,Vector2 foot)
     {
@@ -837,7 +847,7 @@ public partial class Camp : Node2D
         else{Dismiss();Say("Impossible d’enregistrer la partie. Réessayez avant de quitter.");}
     }
     void Restore(float x,float y,int nextPhase,bool cameraFollow,string? givenName,int savedArrival=0,NativePrologueInventory.Snapshot? bag=null){
-        var recovered=grid.Recover(new(x,y),P(data.GetProperty("entrance")));
+        var recovered=grid.Recover(new(x,y),P(data.GetProperty("entrance")),160);
         NativeProfile.Name=givenName?.Trim()??"";NativeProfile.Inventory=NativePrologueInventory.Restore(bag);
         pos=recovered;phase=nextPhase;arrivalStage=savedArrival;follow=false;zoom=1;zoomSince=-1;route.Clear();pending=null;
         arrivalAnselmeFoot=arrivalStage==0?null:AnselmeWalkEnd;anselmeWalking=false;anselmeRoute.Clear();

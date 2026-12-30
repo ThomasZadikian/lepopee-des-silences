@@ -22,13 +22,15 @@ internal sealed class CampGrid
     // A previous rounded-cell save can be a few pixels outside the new
     // continuous mask. Reposition to the closest actual ground, never reset
     // the inventory or replay story. The caller chooses its safe fallback.
-    internal Vector2 Recover(Vector2 point,Vector2 fallback)
+    internal Vector2 Recover(Vector2 point,Vector2 fallback,float maxDistance=0)
     {
         if(Can(point))return point;
         int x=X(point.X),y=X(point.Y);
-        var candidates=from dy in Enumerable.Range(-2,5) from dx in Enumerable.Range(-2,5)
+        float limit=maxDistance>0?maxDistance:Unit*2.25f;
+        int radius=maxDistance>0?Mathf.CeilToInt(limit/Unit):2;
+        var candidates=from dy in Enumerable.Range(-radius,2*radius+1) from dx in Enumerable.Range(-radius,2*radius+1)
             let at=new Vector2((x+dx)*Unit,(y+dy)*Unit)
-            where Can(x+dx,y+dy)&&Can(at)&&at.DistanceTo(point)<=Unit*2.25f
+            where Can(x+dx,y+dy)&&Can(at)&&at.DistanceTo(point)<=limit
             orderby at.DistanceSquaredTo(point) select (Vector2?)at;
         return candidates.FirstOrDefault()??fallback;
     }

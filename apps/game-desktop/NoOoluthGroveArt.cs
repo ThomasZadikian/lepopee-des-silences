@@ -10,7 +10,7 @@ public partial class NoOoluth
     static readonly Piece[] OpenLeaves=[Piece.Fan,Piece.Heart,Piece.Blade],FoldedLeaves=[Piece.FanBud,Piece.HeartBud,Piece.BladeBud];
     void BuildGrove()
     {
-        rustle=new AudioStreamPlayer{Stream=GD.Load<AudioStreamWav>("res://assets/audio/cues/foliage.wav"),VolumeDb=-13};
+        rustle=new AudioStreamPlayer{Bus=GameAudio.Effects,Stream=GD.Load<AudioStreamWav>("res://assets/audio/cues/foliage.wav"),VolumeDb=-13};
         AddChild(rustle);
         foreach(var (mark,at,_) in GroveSites)
         {

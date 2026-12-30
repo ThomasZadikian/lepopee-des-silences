@@ -30,10 +30,29 @@ internal sealed partial class NativeConversationOverlay : Control
     }
 
     Control? pause;
+    PreferencesPanel? audioPreferences;
+    Button? audioChoice;
+    // The full settings panel is available at the title and No’Ooluth;
+    // audio must also be accessible in every prologue pause without a reload.
+    void EnsurePauseAudio()
+    {
+        if(Choices.GetChildren().OfType<Button>().Any(b=>b.Text=="Paramètres"))return;
+        if(audioChoice!=null&&IsInstanceValid(audioChoice)&&audioChoice.GetParent()==Choices)return;
+        audioPreferences??=new PreferencesPanel(this,(_,_)=>{},audioOnly:true);
+        audioChoice=AddChoice("Audio",audioPreferences.Open);
+        audioChoice.Name="Audio";
+    }
+    void RemovePauseAudio()
+    {
+        if(audioChoice!=null&&IsInstanceValid(audioChoice)&&audioChoice.GetParent()==Choices)
+        {Choices.RemoveChild(audioChoice);audioChoice.QueueFree();}
+        audioChoice=null;
+    }
     internal void PresentPause(ExplorerNotebook book,Action resume)
     {
         if(pause!=null){RemoveChild(pause);pause.QueueFree();}
         pause=book.PauseView(this,resume);
+        EnsurePauseAudio();
         Choices.MoveToFront();Choices.Position=new(65,868);Choices.Size=new(1542,54);
         Choices.Visible=true;Show();QueueRedraw();
         Choices.GetChildren().OfType<Button>().FirstOrDefault(b=>b.Text=="Reprendre")?.GrabFocus();
@@ -44,6 +63,7 @@ internal sealed partial class NativeConversationOverlay : Control
         if(pause!=null)
         {
             RemoveChild(pause);pause.QueueFree();pause=null;
+            RemovePauseAudio();
             var row=NativeUi.ConversationChoices(Frame);Choices.Position=row.Position;Choices.Size=row.Size;QueueRedraw();
         }
         if(Choices.Visible!=showChoices)

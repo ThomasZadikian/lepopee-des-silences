@@ -13,7 +13,7 @@ public partial class NoOoluth
     bool clearNote;
     void BuildStation()
     {
-        windChime=new AudioStreamPlayer{Stream=GD.Load<AudioStreamWav>("res://assets/audio/cues/rune.wav"),VolumeDb=-13};
+        windChime=new AudioStreamPlayer{Bus=GameAudio.Effects,Stream=GD.Load<AudioStreamWav>("res://assets/audio/cues/rune.wav"),VolumeDb=-13};
         AddChild(windChime);
         foreach(var (mark,at,_) in WindSites)
         {

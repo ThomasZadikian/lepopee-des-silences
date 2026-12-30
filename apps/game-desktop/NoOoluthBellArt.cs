@@ -15,7 +15,7 @@ public partial class NoOoluth
     const float Interval=.59f;
     void BuildBell()
     {
-        knock=new AudioStreamPlayer{Stream=GD.Load<AudioStreamWav>("res://assets/audio/cues/impact.wav"),VolumeDb=-12};
+        knock=new AudioStreamPlayer{Bus=GameAudio.Effects,Stream=GD.Load<AudioStreamWav>("res://assets/audio/cues/impact.wav"),VolumeDb=-12};
         AddChild(knock);
         foreach(var (mark,at,level,_) in BellSites)
         {

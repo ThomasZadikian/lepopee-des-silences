@@ -15,9 +15,11 @@ public partial class SideBattle
         if(h.Effectiveness=="Weak")yield return new("Faiblesse élémentaire",new Color("ffb0a1"));
         if(h.Effectiveness=="Resistant")yield return new("Résistance élémentaire",new Color("a7dbe6"));
         if(h.Critical)yield return new(h.VitalityDelta<0?"✦ Soin critique":"✦ Coup critique",gold);
-        if(h.VitalityDelta!=0)
-            yield return new($"{-h.VitalityDelta:+0;-0} PV",h.VitalityDelta>0?red:new Color("79f2a5"));
-        if(h.GuardAbsorbed>0)yield return new($"{h.GuardAbsorbed} absorbé{(h.GuardAbsorbed==1?"":"s")}",gold);
+        // Preserve qualitative contact feedback and healing, but numerical
+        // damage is recorded exclusively in the combat journal.
+        if(h.VitalityDelta<0&&!h.VitalityCapacityOnly)
+            yield return new($"+{-h.VitalityDelta} PV",new Color("79f2a5"));
+        if(h.GuardAbsorbed>0)yield return new("Garde · Absorption",gold);
         if(h.GuardGranted>0)yield return new($"+{h.GuardGranted} garde",gold);
         foreach(var effect in h.AppliedEffects??[])
             if(!groupVeil||effect.Key!=CombatArts.VeilStatus)yield return new(effect.Name,gold);

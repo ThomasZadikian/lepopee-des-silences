@@ -44,6 +44,8 @@ public partial class SideBattle
         await DrawPage("target");
         if(!portraitTargets.Any(p=>p.Id==keyboardTarget && p.Bounds.Position.Y>700))
             throw new Exception("Les alliés doivent rester ciblables par le portrait.");
+        if(AttackTargetSelection||view.Enemies.Any(e=>GaugeFor(e.Combatant).Visible))
+            throw new Exception("Le choix d'un soin ne doit pas révéler les jauges ennemies.");
         CommandKey(Key.Escape);
         CommandKey(Key.D);
         await DrawPage("move");
@@ -55,6 +57,8 @@ public partial class SideBattle
         CommandKey(Key.Enter);
         await DrawPage("target");
         var sentinel=view.Enemies.ElementAt(1).Combatant.Id;
+        if(!AttackTargetSelection||!GaugeFor(view.Enemies.Single(e=>e.Combatant.Id==keyboardTarget).Combatant).Visible)
+            throw new Exception("Le choix de la cible d'un talent de dégâts doit révéler sa jauge.");
         if(selection?.Previews?.FirstOrDefault(p=>p.TargetId==keyboardTarget) is not {Amount:18,CasterHeal:9} ||
            selection.Previews.FirstOrDefault(p=>p.TargetId==sentinel) is not {GuardAbsorbed:6,Amount:0,CasterHeal:0})
             throw new Exception("Prévision de soin ou de garde invalide.");
@@ -66,6 +70,8 @@ public partial class SideBattle
         await DrawPage("arts");
         CommandKey(Key.Enter);
         if(selection?.Order.Key!=CombatArts.AnalyseSkill)throw new Exception("Art de Satyr indisponible.");
+        if(AttackTargetSelection||view.Enemies.Any(e=>GaugeFor(e.Combatant).Visible))
+            throw new Exception("Le choix d'une cible d'Analyse n'est pas une attaque.");
         Choose(sentinel);
         FinishReplay();
         await DrawPage("analysis");
@@ -92,37 +98,35 @@ public partial class SideBattle
             throw new Exception("Le Hall conserve les panneaux ennemis permanents.");
         var enemy=view.Enemies.First().Combatant with
             { MaxVitality=100,CurrentVitality=66,Guard=0,Mana=18,MaxMana=30 };
-        var detail=GaugeFor(enemy,true);
-        if(GaugeFor(enemy,false).Visible || !detail.Visible || !detail.ManaVisible ||
-           !Mathf.IsEqualApprox(detail.Life,.66f) || !Mathf.IsEqualApprox(detail.Mana,.6f))
-            throw new Exception("Les deux arcs doivent rester lisibles sans ouvrir la plaque au repos.");
-        if(!GaugeFor(enemy with {CurrentVitality=25},false).Critical ||
-           GaugeFor(enemy with {CurrentVitality=26},false).Visible ||
-           !GaugeFor(enemy with {Guard=1},false).Visible ||
-           GaugeFor(enemy with {MaxMana=0,Mana=0},true).ManaVisible ||
-           GaugeFor(enemy with {Mana=0},true) is not {ManaVisible:true,Mana:0})
-            throw new Exception("Seuil critique, garde, réserve vide ou absence de mana incorrects.");
-        if(GaugeFor(enemy with {SourceDefinitionKey=Leds.GameEngine.Domain.Runs.Run.HallExitGuardEnemyKey},true)!=default ||
-           GaugeFor(enemy with {CurrentVitality=0},true)!=default || GaugeFor(view.Allies.First().Combatant,true)!=default)
-            throw new Exception("Les jauges ennemies ne doivent révéler ni le duel secret ni les K.O. ou les alliés.");
-        var id=enemy.Id;
-        float clock=visualClock;
-        hitAt[id]=clock;previousHp[id]=95;
-        var hitGauge=GaugeFor(enemy,false);
-        if(!hitGauge.Visible || hitGauge.ManaVisible || (!reduced && hitGauge.LifeTrail<=hitGauge.Life))
-            throw new Exception("Retour de dégâts absent ou affichage inutile des PM.");
-        visualClock=clock+1.5f;
-        if(GaugeFor(enemy,false).Visible)throw new Exception("La jauge de dégâts ne s’efface plus.");
-        manaChanges[id]=(visualClock,18,12);
-        var spent=GaugeFor(enemy,false);
-        if(!spent.Visible || !spent.ManaVisible || !Mathf.IsEqualApprox(spent.Mana,.4f) ||
-           (!reduced && spent.ManaTrail<=spent.Mana))
-            throw new Exception("La consommation de mana doit se lire au contact.");
-        visualClock+=1.5f;
-        if(GaugeFor(enemy,false).Visible)throw new Exception("La jauge de mana ne s’efface plus.");
-        visualClock=clock;hitAt.Remove(id);previousHp.Remove(id);manaChanges.Remove(id);
+        if(GaugeFor(enemy).Visible || GaugeFor(enemy with {CurrentVitality=25,Guard=1}).Visible)
+            throw new Exception("Le repos, les PV critiques et la garde ne doivent pas révéler de jauge.");
         Attack();
         var legal=selection!.Targets;
+        // Test a genuinely legal enemy in the same selection used by the HUD.
+        enemy=enemy with {Id=legal[0]};
+        var detail=GaugeFor(enemy);
+        if(!AttackTargetSelection||!detail.Visible||!detail.ManaVisible||
+           !Mathf.IsEqualApprox(detail.Life,.66f)||!Mathf.IsEqualApprox(detail.Mana,.6f)||
+           !GaugeFor(enemy with {CurrentVitality=25}).Critical||
+           GaugeFor(enemy with {CurrentVitality=26}).Critical||
+           GaugeFor(enemy with {MaxMana=0,Mana=0}).ManaVisible||
+           GaugeFor(enemy with {Mana=0}) is not {ManaVisible:true,Mana:0})
+            throw new Exception("Jauges de sélection, seuil critique ou réserve vide incorrects.");
+        if(GaugeFor(enemy with {SourceDefinitionKey=Leds.GameEngine.Domain.Runs.Run.HallExitGuardEnemyKey})!=default||
+           GaugeFor(enemy with {CurrentVitality=0})!=default||GaugeFor(enemy with {Id=Guid.NewGuid()})!=default||
+           GaugeFor(view.Allies.First().Combatant)!=default)
+            throw new Exception("Jauges interdites pour le duel secret, les K.O., les cibles illégales ou les alliés.");
+        var original=phase;
+        foreach(var state in new[]{"action","enemy-choice","turn","verdict"})
+        {
+            phase=state;
+            if(GaugeFor(enemy with {CurrentVitality=5,Guard=1}).Visible)
+                throw new Exception("Jauge visible hors sélection : "+state);
+        }
+        phase=original;
+        busy=true;
+        if(GaugeFor(enemy).Visible)throw new Exception("Jauge pendant la confirmation de commande.");
+        busy=false;
         if(keyboardTarget!=legal[0])throw new Exception("Première cible au clavier invalide.");
         _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Left});
         if(keyboardTarget!=legal[^1])throw new Exception("Retour à la dernière cible invalide.");
@@ -132,7 +136,21 @@ public partial class SideBattle
         _UnhandledInput(new InputEventMouseMotion{Position=Vector2.Zero});
         if(keyboardTarget!=legal[0])throw new Exception("La cible doit rester stable en rejoignant Confirmer.");
         Browse("");
-        GD.Print("ENEMY_GAUGES_OK : portraits, survol, PV, PM, garde, seuil, temporisation et secret.");
+        if(AttackTargetSelection||GaugeFor(enemy).Visible)
+            throw new Exception("La jauge ne s'efface pas immédiatement après l'annulation.");
+
+        var landed=new TacticalImpactDto(enemy.Id,21,false);
+        var critical=landed with {Critical=true,Effectiveness="Weak"};
+        var guarded=landed with {VitalityDelta=0,GuardAbsorbed=21};
+        var heal=landed with {VitalityDelta=-21};
+        if(ImpactLines(landed,false).Any()||
+           ImpactLines(critical,false).Any(l=>l.Text.Contains("21"))||
+           !ImpactLines(critical,false).Any(l=>l.Text.Contains("Coup critique"))||
+           ImpactLines(guarded,false).Single().Text!="Garde · Absorption"||
+           ImpactLines(heal,false).Single().Text!="+21 PV"||
+           !Readout(landed).Contains("-21 PV")||!Readout(guarded).Contains("21 absorbés"))
+            throw new Exception("Les chiffres de dégâts doivent rester uniquement dans le journal ; les soins et retours qualitatifs doivent rester visibles.");
+        GD.Print("ENEMY_GAUGES_OK : portraits, ciblage offensif uniquement, PV, PM, garde, secret ; dégâts chiffrés réservés au journal.");
     }
 
     // Ground, projected width and height independently evaluated in formation.ts @85f0aa28.

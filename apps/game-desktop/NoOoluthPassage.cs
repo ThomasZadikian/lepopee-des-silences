@@ -172,8 +172,7 @@ internal partial class NoOoluthColossus:Node2D
         }
         if(DisplayServer.GetName()!="headless")
         {
-            sound=new(){Stream=GD.Load<AudioStream>(Folder+"souffle.ogg"),VolumeDb=-4};
-            if(AudioServer.GetBusIndex("Ambiance")>=0)sound.Bus="Ambiance";
+            sound=new(){Stream=GD.Load<AudioStream>(Folder+"souffle.ogg"),VolumeDb=-4,Bus=GameAudio.Ambience};
             AddChild(sound);sound.Play();
         }
     }

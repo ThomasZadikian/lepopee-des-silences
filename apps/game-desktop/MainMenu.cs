@@ -364,7 +364,7 @@ public partial class MainMenu : Control
         preferences=new PreferencesPanel(this,(_,next)=>titleMaterial.SetShaderParameter("motion_scale",next.Reduced?0f:1f));
         var stream=GD.Load<AudioStreamOggVorbis>("res://assets/title/noctis-memoria-title.ogg");
         stream.Loop=true;
-        music=new AudioStreamPlayer{Stream=stream,VolumeDb=Mathf.LinearToDb(.22f)};
+        music=new AudioStreamPlayer{Stream=stream,Bus=GameAudio.Music,VolumeDb=Mathf.LinearToDb(.22f)};
         AddChild(music);
         if(!OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal)))music.Play();
         sound=new Button{Text="♫   Noctis Memoria   ·   M",Position=new Vector2(34,872),Size=new Vector2(290,54),Flat=true,Alignment=HorizontalAlignment.Left,FocusMode=FocusModeEnum.None};

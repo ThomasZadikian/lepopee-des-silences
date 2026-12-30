@@ -472,7 +472,7 @@ public partial class SideBattle
                     LabelAt((index+1).ToString(),badge.X-12,badge.Y+5,14,ink,24,true);
                 }
             }
-            if(target&&hovered==s.Id&&selection?.Previews?.FirstOrDefault(p=>p.TargetId==s.Id) is {} preview)
+            if(target&&hovered==s.Id&&selection?.Previews?.FirstOrDefault(p=>p.TargetId==s.Id) is {Kind:not "Damage"} preview)
             {
                 string text=PreviewText(preview);
                 var at=TargetPreviewBounds(s.Id);
@@ -674,11 +674,11 @@ public partial class SideBattle
                         LabelAt("✦  Talent héroïque", mark.Foot.X - 120, mark.Foot.Y + 39, 19, new Color(gold,feedback), 240, true);
 
             }
-            if(hit){DrawEnemyGauges(false);DrawImpactReadouts();}
+            if(hit)DrawImpactReadouts();
             ScreenTransform();
             return;
         }
-        bool compare=phase=="ready" && panel is ("" or "target") && Input.IsKeyPressed(Key.Shift);
+        bool compare=AttackTargetSelection && Input.IsKeyPressed(Key.Shift);
         WorldTransform();
         DrawEnemyGauges(compare);
         if(stage==BattleStage.Marsh&&!compare&&phase=="ready")

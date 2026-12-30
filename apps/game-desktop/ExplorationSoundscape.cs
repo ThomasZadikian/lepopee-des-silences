@@ -12,8 +12,6 @@ internal sealed class SoundscapeDefinition
     internal string Default {get;}
     internal float Stride {get;}
     internal bool Inside {get;}
-    internal string Bed {get;}
-    internal float BedDb {get;}
     internal IReadOnlyList<Surface> Surfaces {get;}
     internal IReadOnlyList<Emitter> Sources {get;}
     static JsonElement Json(string path)=>JsonDocument.Parse(Godot.FileAccess.GetFileAsString(path)).RootElement.Clone();
@@ -25,8 +23,6 @@ internal sealed class SoundscapeDefinition
         Default=d.GetProperty("default").GetString()!;
         Stride=d.GetProperty("stride").GetSingle();
         Inside=d.GetProperty("inside").GetBoolean();
-        Bed=d.GetProperty("bed").GetString()!;
-        BedDb=d.GetProperty("bedDb").GetSingle();
         var extent=P(d.GetProperty("extent"));
         var zones=d.GetProperty("surfaces").EnumerateArray().Select(s=>new Surface(s.GetProperty("material").GetString()!,
             Poly(s.GetProperty("polygon")).Select(p=>p*extent).ToArray())).ToList();
@@ -103,13 +99,11 @@ internal sealed class FootfallClock(float stride)
 internal partial class ExplorationSoundscape : Node2D
 {
     const string NodeName="ExplorationSoundscape", Root="res://assets/audio/";
-    const string FoleyBus="Foley", CaveBus="FoleyGrotte", AmbienceBus="Ambiance";
     internal static readonly string[] Cues=["pickup","rune","veil","lantern","foliage","rock","rumble","splash","door","growl","impact","flame"];
     Func<Vector2> footprint=null!;
     SoundscapeDefinition definition=null!;
     FootfallClock clock=null!;
     AudioListener2D listener=null!;
-    AudioStreamPlayer? bed;
     readonly List<(AudioStreamPlayer2D Player,SoundscapeDefinition.Emitter Spec)> emitters=[];
     readonly Dictionary<string,int> lastStep=[];
     readonly Dictionary<string,AudioStreamWav> samples=[];
@@ -123,17 +117,6 @@ internal partial class ExplorationSoundscape : Node2D
     {
         if(TestMode||OS.GetCmdlineUserArgs().Contains("--mute-sfx"))return;
         scene.AddChild(new ExplorationSoundscape{Name=NodeName,footprint=foot,definition=new(map)});
-    }
-    static void EnsureBus(string name,float volume,bool cave=false)
-    {
-        if(AudioServer.GetBusIndex(name)>=0)return;
-        AudioServer.AddBus();int i=AudioServer.BusCount-1;AudioServer.SetBusName(i,name);
-        AudioServer.SetBusVolumeDb(i,volume);
-        if(cave)AudioServer.AddBusEffect(i,new AudioEffectReverb{RoomSize=.57f,Damping=.66f,Wet=.15f,Dry=.85f});
-    }
-    static void Buses()
-    {
-        EnsureBus(FoleyBus,-1);EnsureBus(CaveBus,-1,true);EnsureBus(AmbienceBus,-1);
     }
     AudioStreamWav Sample(string name)
     {
@@ -150,14 +133,14 @@ internal partial class ExplorationSoundscape : Node2D
     }
     public override void _Ready()
     {
-        Buses();clock=new(definition.Stride);enabled=true;
+        GameAudio.EnsureBuses();clock=new(definition.Stride);enabled=true;
         listener=new AudioListener2D{Name="Auditeur"};AddChild(listener);listener.MakeCurrent();
-        bed=new AudioStreamPlayer{Stream=Loop(definition.Bed),VolumeDb=-60,Bus=AmbienceBus};
-        AddChild(bed);bed.Play();
+        // No continuous procedural noise bed: the map plays only explicitly
+        // approved local sources and event-based effects.
         foreach(var source in definition.Sources)
         {
             var stream=Loop(source.Sound);
-            var player=new AudioStreamPlayer2D{Stream=stream,VolumeDb=-60,Bus=AmbienceBus,
+            var player=new AudioStreamPlayer2D{Stream=stream,VolumeDb=-60,Bus=GameAudio.Ambience,
                 Position=source.Points[0],MaxDistance=source.Range,Attenuation=1.35f,PanningStrength=.60f};
             AddChild(player);player.Play((float)(emitters.Count*3.1f%stream.GetLength()));emitters.Add((player,source));
         }
@@ -169,7 +152,6 @@ internal partial class ExplorationSoundscape : Node2D
         listener.Position=foot;
         fade=Mathf.Min(1,fade+dt/1.1f);
         float attenuation=Mathf.LinearToDb(Mathf.Max(.001f,fade));
-        if(bed!=null)bed.VolumeDb=definition.BedDb+attenuation;
         foreach(var source in emitters)
         {
             source.Player.Position=SoundscapeDefinition.Nearest(foot,source.Spec.Points);
@@ -181,17 +163,19 @@ internal partial class ExplorationSoundscape : Node2D
             int last=lastStep.GetValueOrDefault(material);
             int variation=(last+Random.Shared.Next(1,4)-1)%4+1;
             lastStep[material]=variation;
-            PlayLocal("steps/"+material+"-"+variation,at,-6,Random.Shared.NextSingle()*.12f+.94f,430);
-            if(++steps%6==0)PlayLocal("cues/lantern",foot,-21,1,220);
+            PlayLocal("steps/"+material+"-"+variation,at,-6,Random.Shared.NextSingle()*.12f+.94f,430,footstep:true);
+            if(++steps%6==0)PlayLocal("cues/lantern",foot,-21,1,220,footstep:true);
         }
         foreach(var shot in oneShots.Where(p=>!p.Playing).ToArray()){oneShots.Remove(shot);shot.QueueFree();}
         foreach(var shot in localShots.Where(p=>!p.Playing).ToArray()){localShots.Remove(shot);shot.QueueFree();}
     }
-    void PlayLocal(string sample,Vector2 at,float db,float pitch,float range)
+    void PlayLocal(string sample,Vector2 at,float db,float pitch,float range,bool footstep=false)
     {
         if(localShots.Count>=12)return;
         var player=new AudioStreamPlayer2D{Stream=Sample(sample),Position=at,VolumeDb=db,
-            PitchScale=pitch,MaxDistance=range,PanningStrength=.65f,Bus=definition.Inside?CaveBus:FoleyBus};
+            PitchScale=pitch,MaxDistance=range,PanningStrength=.65f,Bus=footstep
+                ?(definition.Inside?GameAudio.CaveFootsteps:GameAudio.Footsteps)
+                :(definition.Inside?GameAudio.CaveEffects:GameAudio.Effects)};
         AddChild(player);localShots.Add(player);player.Play();
     }
     internal void PlayCue(string key,Vector2? at,float db)
@@ -199,7 +183,7 @@ internal partial class ExplorationSoundscape : Node2D
         if(!enabled||!Cues.Contains(key))return;
         if(at is {} point){PlayLocal("cues/"+key,point,db+5,1,650);return;}
         if(oneShots.Count>=6)return;
-        var player=new AudioStreamPlayer{Stream=Sample("cues/"+key),VolumeDb=db+5,Bus=definition.Inside?CaveBus:FoleyBus};
+        var player=new AudioStreamPlayer{Stream=Sample("cues/"+key),VolumeDb=db+5,Bus=definition.Inside?GameAudio.CaveEffects:GameAudio.Effects};
         AddChild(player);oneShots.Add(player);player.Play();
     }
     internal static void Cue(Node caller,string key,Vector2? at=null,float db=-14)
@@ -213,7 +197,6 @@ internal partial class ExplorationSoundscape : Node2D
     void StopAll()
     {
         enabled=false;
-        if(bed!=null){bed.Stop();bed.Stream=null;bed=null;}
         foreach(var s in emitters){s.Player.Stop();s.Player.Stream=null;}
         foreach(var p in localShots){p.Stop();p.Stream=null;}
         foreach(var p in oneShots){p.Stop();p.Stream=null;}
@@ -229,14 +212,18 @@ internal partial class ExplorationSoundscape : Node2D
         audio._Process(.016);
         for(int i=1;i<=14;i++){foot=new(383,475+i*5);audio._Process(.04);}
         if(audio.steps<1||!audio.lastStep.ContainsKey("stone")||audio.listener.Position!=foot||
-            audio.emitters.Count!=2||audio.bed?.Playing!=true||!audio.emitters.All(e=>e.Player.Playing))
-            throw new Exception("Le mixeur doit suivre l'appui et ouvrir les sources réelles.");
+            audio.emitters.Count!=0||audio.localShots.Count==0||
+            audio.localShots.Any(p=>p.Bus!=GameAudio.CaveFootsteps))
+            throw new Exception("Le mixeur doit suivre l’appui, sans fond de bruit continu.");
         int steps=audio.steps;
         for(int i=0;i<20;i++)audio._Process(.04);
         if(audio.steps!=steps)throw new Exception("Pas entendu à l'arrêt.");
         Cue(host,"pickup");
-        if(audio.oneShots.Count!=1||!audio.oneShots[0].Playing||AudioServer.GetBusEffectCount(AudioServer.GetBusIndex(CaveBus))!=1)
-            throw new Exception("Lecture de l'effet ou réverbération du temple absente.");
+        int cave=AudioServer.GetBusIndex(GameAudio.CaveEffects), caveSteps=AudioServer.GetBusIndex(GameAudio.CaveFootsteps);
+        if(audio.oneShots.Count!=1||!audio.oneShots[0].Playing||audio.oneShots[0].Bus!=GameAudio.CaveEffects||
+            AudioServer.GetBusEffectCount(cave)!=1||AudioServer.GetBusEffectCount(caveSteps)!=1||
+            AudioServer.GetBusSend(cave)!=GameAudio.Effects||AudioServer.GetBusSend(caveSteps)!=GameAudio.Footsteps)
+            throw new Exception("Séparation des pas, effets et réverbération du temple absente.");
         // Stop while the fixture is still attached, then wait for the real
         // audio thread (not the simulated scene clock) to retire playback.
         audio.StopAll();
@@ -258,9 +245,8 @@ internal partial class ExplorationSoundscape : Node2D
         foreach(var map in SoundscapeDefinition.Maps)
         {
             var d=new SoundscapeDefinition(map);
-            if(d.MaterialAt(new(-100,-100))!=d.Default||Loop(d.Bed).GetLength()<20)
-                throw new Exception("Carte sonore invalide : "+map);
-            foreach(var e in d.Sources)if(Loop(e.Sound).GetLength()<20)throw new Exception("Ambiance locale invalide.");
+            if(d.MaterialAt(new(-100,-100))!=d.Default||d.Sources.Count!=0)
+                throw new Exception("Carte sonore invalide ou boucle de bruit procédural encore active : "+map);
         }
         var camp=new SoundscapeDefinition("camp");var clearing=new SoundscapeDefinition("clairiere");
         if(camp.MaterialAt(new(704,704))!="earth"||camp.MaterialAt(new(1360,278))!="stone"||
@@ -279,6 +265,6 @@ internal partial class ExplorationSoundscape : Node2D
         foreach(var k in SoundscapeDefinition.Materials)
             for(int i=1;i<=4;i++)if(GD.Load<AudioStreamWav>($"{Root}steps/{k}-{i}.wav").GetLength()<.2f)throw new Exception("Pas introuvable.");
         foreach(var k in Cues)if(GD.Load<AudioStreamWav>(Root+"cues/"+k+".wav").GetLength()<.20f)throw new Exception("Bruit introuvable.");
-        GD.Print("EXPLORATION_SOUND_BANK_OK : 10 cartes, 6 matières, 24 variations, 6 ambiances, 12 effets, cadence et appuis des traversées.");
+        GD.Print("EXPLORATION_SOUND_BANK_OK : 10 cartes, 6 matières, 24 variations, aucune boucle de bruit actif, 12 effets, cadence et appuis des traversées.");
     }
 }
