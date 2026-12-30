@@ -194,10 +194,34 @@ internal static class ExperienceProof
         bag.CompleteLensLesson();
         Check(bag.Experience.Read("mina").Total==50&&bag.Experience.Read("porteur").Total==50&&bag.CompleteLensLesson()==null,"Quête secondaire : 3 % une seule fois.");
         Check(QuestRegistry.Prologue("Explorer",bag,"Chambre des Arts").Single(q=>q.Id=="temple-secrets").State==QuestState.Complete,"Quête secondaire terminée.");
+        Check(QuestRegistry.Prologue("Explorer",bag,"Chambre des Arts").Any(q=>q.Title=="Découvrir les Arts"&&q.State==QuestState.InProgress&&q.Objective.Contains("0/4")),"La quête pratique doit commencer après la leçon, sans compter la démonstration.");
         Check(bag.TryApplyContextualArt("thomas","read-ancient-text",()=>true)&&bag.TryApplyContextualArt("thomas","read-ancient-text",()=>true),"Dépense de mana d’essai.");
         var before=bag.ManaFor("thomas");
         Check(bag.UseManaHerb("thomas")==15&&bag.ManaFor("thomas")==before+15&&bag.UseManaHerb("thomas")==5&&bag.Count(ExpeditionFinds.ManaHerbKey)==0,"Herbe de mana sur allié, plafonnement et consommation.");
         Check(NativePrologueInventory.Equivalent(bag.Export(),NativePrologueInventory.Restore(bag.Export()).Export()),"Récompenses et consommation persistantes.");
+        // Independent, arbitrary-order practical quest, distinct from automatic lesson.
+        var practice=new NativePrologueInventory();
+        Check(!practice.HealLensRat(),"Pas d’Apaisement avant la leçon.");
+        practice.IntroduceArtsFromStory();
+        int healerMana=practice.ManaFor("mane");
+        Check(practice.HealLensRat()&&practice.ManaFor("mane")==healerMana-7&&!practice.HealLensRat()&&practice.ArtsDiscoveries.Length==1,
+            "Apaisement ne compte qu’une fois et coûte exactement 7 PM.");
+        practice=NativePrologueInventory.Restore(practice.Export());
+        practice.ObserveLensRock();Check(practice.MoveLensRock(),"Télékinésie.");
+        practice.ObserveLensNote();Check(practice.ReadLensNote(),"Analyse.");
+        Check(practice.ArtsDiscoveries.Length==3&&!practice.ArtsQuestCompleted&&practice.Count(ClearingEncounter.HerbKey)==0,
+            "Trois découvertes ne suffisent pas.");
+        practice.Collect(NativePrologueInventory.LensHiddenRedSite);
+        Check(practice.ArtsQuestCompleted&&practice.LastGains.Count==4&&practice.LastGains.All(g=>g.Amount==30)&&
+            practice.Count(ClearingEncounter.HerbKey)==2,"Récompense à la quatrième découverte.");
+        var final=practice.Export();
+        Check(NativePrologueInventory.Valid(final)&&NativePrologueInventory.Equivalent(final,NativePrologueInventory.Restore(final).Export())&&
+            !NativePrologueInventory.Valid(final with {LensRatHealed=false}),"Quête et récompenses persistantes, invariants.");
+        practice.Collect(NativePrologueInventory.LensHiddenBlueSite);
+        Check(practice.Count(ClearingEncounter.HerbKey)==2&&!practice.HealLensRat()&&
+            QuestRegistry.Prologue("Explorer",practice,"Chambre des Arts").Single(q=>q.Id==NativePrologueInventory.ArtsQuest).State==QuestState.Complete,
+            "Ni les caches supplémentaires ni un second soin ne dupliquent la récompense.");
+        GD.Print("TEMPLE_ARTS_QUEST_RULES_OK");
         GD.Print("CAMP_TEMPLE_QUEST_REWARDS_OK");
     }
 

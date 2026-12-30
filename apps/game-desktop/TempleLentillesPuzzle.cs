@@ -5,7 +5,7 @@ using Leds.GameEngine.Domain.Runs;
 
 public partial class TempleLentilles
 {
-    enum PuzzlePhase { None,NotePrompt,RockPrompt,ReadCast,Parchment,Discussion,MovingRock }
+    enum PuzzlePhase { None,NotePrompt,RockPrompt,ReadCast,Parchment,Discussion,MovingRock,RatPrompt,RatHeal }
     sealed record LensFind(string Site,string Label,Vector2 Foot,Sprite2D Sprite,Button Bubble);
     readonly List<LensFind> hiddenStones=[];
     PuzzlePhase puzzlePhase;
@@ -41,6 +41,7 @@ public partial class TempleLentilles
         if(quickArts==null)yield break;
         if(QuickTargetReady("note"))yield return NoteTarget;
         if(QuickTargetReady("rock"))yield return rockStart;
+        if(RatQuickReady)yield return ratFoot;
     }
     bool TryQuickTargetInput(InputEvent e)
     {
@@ -49,12 +50,14 @@ public partial class TempleLentilles
         {
             if(QuickTargetReady("note")){UseQuickNote();return true;}
             if(QuickTargetReady("rock")){UseQuickRock();return true;}
+            if(RatQuickReady){UseQuickRat();return true;}
             return true;
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} m)
         {
             var at=world.GetGlobalTransformWithCanvas().AffineInverse()*m.Position;
             var desk=scenery.Pieces.Single(p=>p.Id=="table-fouille").Sprite;
+            if(RatQuickReady&&at.DistanceTo(ratFoot)<55){UseQuickRat();return true;}
             if(QuickTargetReady("note")&&new Rect2(desk.Position,desk.Texture.GetSize()*desk.Scale).Grow(18).HasPoint(at)){UseQuickNote();return true;}
             if(QuickTargetReady("rock")&&new Rect2(sealedRock.Position,sealedRock.Texture.GetSize()*sealedRock.Scale).Grow(18).HasPoint(at)){UseQuickRock();return true;}
         }
@@ -65,7 +68,7 @@ public partial class TempleLentilles
         if(!QuickTargetReady("note"))return;
         NativeProfile.Inventory.ObserveLensNote();
         if(!NativeProfile.Inventory.ReadLensNote())return;
-        NativeProfile.Inventory.AnchorDiscovery("lens.note",NoteTarget);
+        NativeProfile.Inventory.AnchorDiscovery("lens.note",NoteTarget);NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.ArtsQuest,NoteTarget);
         quickArts.CancelContext();puzzleRepeat=false;puzzlePhase=PuzzlePhase.ReadCast;ExplorationSoundscape.Cue(this,"rune",noteStand,-15);BeginPuzzleStage(noteStand);
     }
     void UseQuickRock()
@@ -73,7 +76,7 @@ public partial class TempleLentilles
         if(!QuickTargetReady("rock"))return;
         NativeProfile.Inventory.ObserveLensRock();
         if(!NativeProfile.Inventory.MoveLensRock())return;
-        NativeProfile.Inventory.AnchorDiscovery("lens.rock",rockStart);
+        NativeProfile.Inventory.AnchorDiscovery("lens.rock",rockStart);NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.ArtsQuest,rockStart);
         quickArts.CancelContext();puzzlePhase=PuzzlePhase.MovingRock;ExplorationSoundscape.Cue(this,"rune",rockStart,-16);BeginPuzzleStage(rockStand);
     }
 
@@ -112,8 +115,17 @@ public partial class TempleLentilles
         puzzleFx=new Node2D{ZIndex=-1996,Material=new CanvasItemMaterial{LightMode=CanvasItemMaterial.LightModeEnum.Unshaded,BlendMode=CanvasItemMaterial.BlendModeEnum.Add}};
         world.AddChild(puzzleFx);puzzleFx.Draw+=()=>{
             if(!PuzzleStage)return;
-            int actor=puzzlePhase==PuzzlePhase.ReadCast?2:puzzlePhase==PuzzlePhase.MovingRock?3:-1;
+            int actor=puzzlePhase==PuzzlePhase.ReadCast?2:puzzlePhase==PuzzlePhase.MovingRock?3:puzzlePhase==PuzzlePhase.RatHeal?1:-1;
             if(actor>=0)lessonSeal.Draw(puzzleFx,stagedFeet[actor],100,BattleArtSeal.Sample(Math.Max(0,puzzleTime-.35f),1.25f,2.7f,reduced));
+            if(puzzlePhase==PuzzlePhase.RatHeal)
+            {
+                float a=Mathf.Sin(Mathf.Pi*Mathf.Clamp(puzzleTime/2.7f,0,1));
+                for(int i=0;i<9;i++)
+                {
+                    var p=ratFoot+new Vector2(Mathf.Sin(i*2.7f+puzzleTime)*15,-8-(i*7+puzzleTime*25)%38);
+                    puzzleFx.DrawCircle(p,2,new Color(.72f,1,.70f,a*.8f));
+                }
+            }
         };
         if(hiddenStones.Count!=3||hiddenStones.Any(f=>!scenery.Grid.Can(f.Foot))||!scenery.Grid.Can(noteStand)||!scenery.Grid.Can(rockStand))
             throw new InvalidDataException("Appuis de l’énigme invalides.");
@@ -178,7 +190,7 @@ public partial class TempleLentilles
     IEnumerable<Vector2> VisibleLensFinds()=>hiddenStones.Where(FindVisible).Select(f=>world.GetGlobalTransformWithCanvas()*f.Foot/viewport);
     void HidePuzzleHints()
     {
-        noteBubble?.Hide();rockBubble?.Hide();
+        noteBubble?.Hide();rockBubble?.Hide();ratBubble?.Hide();
         foreach(var f in hiddenStones){f.Bubble.Hide();f.Sprite.Hide();}
     }
     void LayoutPuzzleHints()
@@ -201,21 +213,21 @@ public partial class TempleLentilles
         {pendingPuzzle=null;path.Clear();}
     }
 
-    Vector2 PuzzleStand(string target)=>target switch{"note"=>noteStand,"rock"=>rockStand,_=>hiddenStones.Single(f=>f.Site==target).Foot};
-    bool PuzzleAvailable(string target)=>PuzzleFree&&(target=="note"||target=="rock"&&!NativeProfile.Inventory.LensRockMoved||hiddenStones.Any(f=>f.Site==target&&FindVisible(f)));
+    Vector2 PuzzleStand(string target)=>target switch{"note"=>noteStand,"rock"=>rockStand,"rat"=>ratFoot,_=>hiddenStones.Single(f=>f.Site==target).Foot};
+    bool PuzzleAvailable(string target)=>PuzzleFree&&(target=="note"||target=="rat"&&!NativeProfile.Inventory.LensRatHealed||target=="rock"&&!NativeProfile.Inventory.LensRockMoved||hiddenStones.Any(f=>f.Site==target&&FindVisible(f)));
     void ApproachPuzzle(string target)
     {
         if(!PuzzleAvailable(target))return;
         Vector2 stand=PuzzleStand(target);
-        float reach=target is "note" or "rock"?PuzzleReach:50;
+        float reach=target is "note" or "rock" or "rat"?PuzzleReach:50;
         if(foot.DistanceTo(stand)<reach){path.Clear();pendingPuzzle=null;InteractPuzzle(target);return;}
         Go(stand);if(path.Count>0)pendingPuzzle=target;
     }
     bool TryPuzzleNear()
     {
         if(!PuzzleFree)return false;
-        var target=new[]{"note","rock"}.Concat(hiddenStones.Where(FindVisible).Select(f=>f.Site))
-            .Where(s=>PuzzleAvailable(s)&&foot.DistanceTo(PuzzleStand(s))<(s is "note" or "rock"?PuzzleReach:50))
+        var target=new[]{"note","rock","rat"}.Concat(hiddenStones.Where(FindVisible).Select(f=>f.Site))
+            .Where(s=>PuzzleAvailable(s)&&foot.DistanceTo(PuzzleStand(s))<(s is "note" or "rock" or "rat"?PuzzleReach:50))
             .OrderBy(s=>foot.DistanceTo(PuzzleStand(s))).FirstOrDefault();
         if(target==null)return false;
         ApproachPuzzle(target);return true;
@@ -223,6 +235,7 @@ public partial class TempleLentilles
     bool TryPuzzleClick(Vector2 at)
     {
         if(!PuzzleFree)return false;
+        if(RatAvailable&&at.DistanceTo(ratFoot)<55){ApproachPuzzle("rat");return true;}
         foreach(var f in hiddenStones.Where(FindVisible))
             if(new Rect2(f.Sprite.Position,f.Sprite.Texture.GetSize()*f.Sprite.Scale).Grow(15).HasPoint(at)){ApproachPuzzle(f.Site);return true;}
         if(new Rect2(sealedRock.Position,sealedRock.Texture.GetSize()*sealedRock.Scale).Grow(12).HasPoint(at)&&!NativeProfile.Inventory.LensRockMoved)
@@ -238,15 +251,16 @@ public partial class TempleLentilles
     {
         if(!PuzzleAvailable(target))return;
         var at=PuzzleStand(target);
-        if(foot.DistanceTo(at)>(target is "note" or "rock"?PuzzleReach:50))return;
+        if(foot.DistanceTo(at)>(target is "note" or "rock" or "rat"?PuzzleReach:50))return;
         path.Clear();pendingPuzzle=null;
         if(target=="note"){InspectNote();return;}
         if(target=="rock"){InspectRock();return;}
+        if(target=="rat"){InspectRat();return;}
         var find=hiddenStones.Single(f=>f.Site==target);
         if(!FindVisible(find))return;
         var item=NativeProfile.Inventory.Collect(target);
         if(item==null)return;
-        NativeProfile.Inventory.AnchorDiscovery(target,find.Foot);
+        NativeProfile.Inventory.AnchorDiscovery(target,find.Foot);NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.ArtsQuest,find.Foot);
         ExplorationSoundscape.Cue(this,"pickup");
         find.Sprite.Hide();find.Bubble.Hide();Notice("Objet obtenu : "+item.DisplayName+" ×1");SaveLens();
     }
@@ -266,7 +280,7 @@ public partial class TempleLentilles
         if(!puzzleDialog.Visible)return;
         var page=puzzlePages[puzzlePage];var n=NativeUi.VisibleCharacters(page,puzzleLetter);
         var portrait=puzzlePhase==PuzzlePhase.Discussion?lensPortraits.GetValueOrDefault(puzzleLines[puzzleLine].Key):null;
-        bool choices=puzzlePhase is PuzzlePhase.NotePrompt or PuzzlePhase.RockPrompt&&n==page.Length&&puzzlePage==puzzlePages.Length-1;
+        bool choices=puzzlePhase is PuzzlePhase.NotePrompt or PuzzlePhase.RockPrompt or PuzzlePhase.RatPrompt&&n==page.Length&&puzzlePage==puzzlePages.Length-1;
         puzzleDialog.Present(puzzleTitle,page[..n],n<page.Length?"Entrée / clic : afficher":choices?"":"Entrée / clic : continuer",portrait,choices);
     }
     void InspectNote()
@@ -319,7 +333,7 @@ public partial class TempleLentilles
     void BeginRead()
     {
         if(puzzlePhase!=PuzzlePhase.NotePrompt||foot.DistanceTo(noteStand)>=PuzzleReach||!ExplorationVeil.Contains(foot,NoteTarget)||!NativeProfile.Inventory.ReadLensNote())return;
-        NativeProfile.Inventory.AnchorDiscovery("lens.note",NoteTarget);
+        NativeProfile.Inventory.AnchorDiscovery("lens.note",NoteTarget);NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.ArtsQuest,NoteTarget);
         puzzleRepeat=false;puzzlePhase=PuzzlePhase.ReadCast;ExplorationSoundscape.Cue(this,"rune",noteStand,-15);BeginPuzzleStage(noteStand);
     }
     void ShowParchment()
@@ -359,10 +373,10 @@ public partial class TempleLentilles
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
             if(puzzlePhase==PuzzlePhase.Parchment&&k.Keycode is Key.E or Key.Enter or Key.Space or Key.Escape)CloseParchment();
-            else if(puzzlePhase is PuzzlePhase.NotePrompt or PuzzlePhase.RockPrompt&&k.IsActionPressed(GameControls.Cancel))EndPuzzle();
+            else if(puzzlePhase is PuzzlePhase.NotePrompt or PuzzlePhase.RockPrompt or PuzzlePhase.RatPrompt&&k.IsActionPressed(GameControls.Cancel))EndPuzzle();
             else if(puzzleDialog.Visible&&GameControls.Advance(k))
             {
-                if(puzzlePhase is PuzzlePhase.NotePrompt or PuzzlePhase.RockPrompt&&puzzleDialog.Choices.Visible&&GetViewport().GuiGetFocusOwner() is Button b&&!b.Disabled)b.EmitSignal(Button.SignalName.Pressed);
+                if(puzzlePhase is PuzzlePhase.NotePrompt or PuzzlePhase.RockPrompt or PuzzlePhase.RatPrompt&&puzzleDialog.Choices.Visible&&GetViewport().GuiGetFocusOwner() is Button b&&!b.Disabled)b.EmitSignal(Button.SignalName.Pressed);
                 else AdvancePuzzle();
             }
         }
@@ -372,7 +386,7 @@ public partial class TempleLentilles
     void BeginMoveRock()
     {
         if(puzzlePhase!=PuzzlePhase.RockPrompt||foot.DistanceTo(rockStand)>=PuzzleReach||!ExplorationVeil.Contains(foot,rockStart)||!NativeProfile.Inventory.MoveLensRock())return;
-        NativeProfile.Inventory.AnchorDiscovery("lens.rock",rockStart);
+        NativeProfile.Inventory.AnchorDiscovery("lens.rock",rockStart);NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.ArtsQuest,rockStart);
         puzzlePhase=PuzzlePhase.MovingRock;ExplorationSoundscape.Cue(this,"rune",rockStart,-16);BeginPuzzleStage(rockStand);
         // Keep the old collision mask while movement is scripted and locked;
         // only commit the new obstacle footprint once the animation settles.
@@ -381,7 +395,7 @@ public partial class TempleLentilles
     void TickPuzzle(float dt)
     {
         arrivalClock+=dt;puzzleLetter+=dt;
-        if(puzzlePhase is PuzzlePhase.ReadCast or PuzzlePhase.MovingRock)
+        if(puzzlePhase is PuzzlePhase.ReadCast or PuzzlePhase.MovingRock or PuzzlePhase.RatHeal)
         {
             puzzleTime+=dt;
             // Black flash places the four characters using the same staged,
@@ -390,6 +404,7 @@ public partial class TempleLentilles
             float fade=puzzleTime<.25f?Mathf.SmoothStep(0,1,puzzleTime/.25f):1-Mathf.SmoothStep(0,1,(puzzleTime-.25f)/.32f);
             puzzleFade.Color=new Color(0,0,0,fade);if(puzzleTime>.57f)puzzleFade.Hide();
             if(puzzlePhase==PuzzlePhase.ReadCast&&puzzleTime>=2.1f){ShowParchment();}
+            else if(puzzlePhase==PuzzlePhase.RatHeal&&puzzleTime>=2.7f){Notice(NativeProfile.Inventory.ArtsQuestCompleted?"Découvrir les Arts : 2 herbes médicinales obtenues.":"Le petit rat se relève et reprend sa course.");EndPuzzle();return;}
             else if(puzzlePhase==PuzzlePhase.MovingRock&&puzzleStaged)
             {
                 demoBear.Show();float approach=Mathf.SmoothStep(0,1,(puzzleTime-.65f)/.9f);
@@ -418,7 +433,7 @@ public partial class TempleLentilles
         {
             var at=stagedFeet[i];float depth=Mathf.Clamp((at.Y/extent.Y-.33f)/.63f,0,1);
             float size=TempleScene.HeroCellSize*(reduced?1:Mathf.Lerp(1,.8f+.3f*depth,.45f));
-            var actor=arrivalActors[i];actor.Visible=i==0||puzzlePhase switch {PuzzlePhase.ReadCast=>i==2,PuzzlePhase.MovingRock=>i==3,_=>true};
+            var actor=arrivalActors[i];actor.Visible=i==0||puzzlePhase switch {PuzzlePhase.ReadCast=>i==2,PuzzlePhase.MovingRock=>i==3,PuzzlePhase.RatHeal=>i==1,_=>true};
             ExplorationCharsets.Place(actor,at,size,stageRows[i],0,stageFlips[i]);actor.ZIndex=TempleAtriumScenery.Depth(at.Y)+1;
             bodies[i]=new(at,actor.Visible?27:0,0);
             if(i==0){foot=at;lights.Update(foot,size/128,stageFlips[0],dt);}
@@ -554,6 +569,29 @@ public partial class TempleLentilles
             NativeProfile.Inventory=NativePrologueInventory.Restore(depleted);PositionRock(RockPosition);RebuildLensGrid();foot=rockStand;Layout(0,0);
             Require(!NativeProfile.Inventory.ReadLensNote()&&!NativeProfile.Inventory.MoveLensRock()&&Grid.Path(rockStand,entrance).Length>0&&Grid.Path(entrance,exit).Length==0,
                 "Mana épuisée : pas de résolution gratuite, retour possible.");
+            NativeProfile.Inventory=NativePrologueInventory.Restore(complete);
+            PositionRock(RockPosition);RebuildLensGrid();foot=ratNest;Layout(0,0);
+            var practice=NativeProfile.Inventory;int ratMana=practice.ManaFor("mane");
+            Require(Grid.Can(ratNest)&&Grid.Path(entrance,ratNest).Length>0&&practice.ArtsDiscoveries.Length==3,
+                "Le rat est accessible et les trois autres Arts sont comptabilisés.");
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+            Require(puzzlePhase==PuzzlePhase.RatPrompt,"Le rat blessé est interactif avec E.");
+            EndPuzzle();Require(!practice.LensRatHealed&&practice.ManaFor("mane")==ratMana,"Refus gratuit.");
+            quickArts.VerifyKeyboardPalette("mane");Layout(0,0);
+            var creature=quickArts.FindChild("Art-creature",true,false) as Button;
+            Require(creature!=null&&!creature.Disabled,"Apaisement peut aussi cibler une créature.");
+            creature!.EmitSignal(Button.SignalName.Pressed);Layout(0,0);
+            Require(RatQuickReady,"Créature à portée, ciblage explicite.");
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+            Require(puzzlePhase==PuzzlePhase.RatHeal&&practice.LensRatHealed&&practice.ManaFor("mane")==ratMana-7&&practice.ArtsQuestCompleted,
+                "Apaisement termine la quête avec le vrai ciblage.");
+            for(int i=0;i<100&&PuzzleBusy;i++){TickPuzzle(.05f);TickRat(.05f);}
+            Require(!PuzzleBusy&&!RatAvailable&&practice.Count(ClearingEncounter.HerbKey)==2,"Récompenses et reprise du contrôle.");
+            var ratBefore=ratFoot;bool ran=false;
+            for(int i=0;i<100;i++){TickRat(.05f);Require(Grid.Can(ratFoot),"Rat hors du sol praticable.");ran|=ratFoot.DistanceTo(ratBefore)>40;}
+            Require(ran,"Le rat guéri se déplace réellement dans la salle.");
+            Require(NativePrologueInventory.Equivalent(practice.Export(),NativePrologueInventory.Restore(practice.Export()).Export()),"État guéri sauvegardé.");
+            GD.Print("TEMPLE_ARTS_QUEST_NATIVE_OK");
             GD.Print("EXPLORATION_QUICK_ARTS_OK : R, flèches et Entrée, cibles à portée, halo, compagnon, clic, annulation et soin.");
             GD.Print("LENTILLES_PUZZLE_OK : trois caches uniques, soin groupe 15 PV, parchemin, Érudition et Télékinésie 10 PM, passage physique, relire et reprise, migration.");
         }

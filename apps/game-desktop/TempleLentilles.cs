@@ -67,7 +67,8 @@ public partial class TempleLentilles : Node2D
             if(auditOpen){NativeProfile.Inventory.IntroduceArtsFromStory();NativeProfile.Inventory.ObserveLensRock();NativeProfile.Inventory.MoveLensRock();}
             BuildUi();BuildArrival(data.GetProperty("arrival"));BuildStory(data);BuildPuzzle(data.GetProperty("sealedPassage"));
             quickArts=new ExplorationArtPalette(this,world,hud,()=>PuzzleFree,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),lensVeil,SaveLens,()=>{path.Clear();pendingPuzzle=null;},p=>Grid.Can(p),-1997,1,reduced);
-            PlaceBlock(NativeProfile.ArtsIntroduced?blockEnd:blockStart);
+            PlaceBlock(NativeProfile.ArtsIntroduced?blockEnd:blockStart);BuildTempleRat();
+            quickArts.AllowContextualSoothe=()=>!NativeProfile.Inventory.LensRatHealed;
             folieMarker=new ExplorationPassageMarker(world,"Folie",rockStand,exit,scenery.Grid,reduced);
             folieMarker.Update(0,false);
             TempleAnnexLinks.Mount(world,"lentilles",Grid,entrance,reduced);
@@ -226,7 +227,7 @@ public partial class TempleLentilles : Node2D
         if(scenery==null||transitioning)return;
         float dt=(float)Math.Min(delta,.08);
         if(arrivalActive){TickArrival(dt);return;}
-        if(PuzzleBusy){TickPhysicalQuickSmoke();TickPuzzle(dt);return;}
+        if(PuzzleBusy){TickPhysicalQuickSmoke();TickPuzzle(dt);TickRat(dt);return;}
         if(preview&&path.Count==0)
         {
             previewWait-=dt;
@@ -261,7 +262,7 @@ public partial class TempleLentilles : Node2D
         if(connected&&CanEnterFolie&&AtFolieThreshold(foot)){EnterFolie();return;}
         var change=foot-old;float moved=change.Length();
         if(moved>.01f){steps+=moved;row=Rows[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(change.X),change.Y)*4/Mathf.Pi)];flip=change.X<0;}
-        Layout(moved,dt);
+        TickRat(dt);Layout(moved,dt);
     }
     void Layout(float moved,float dt)
     {
@@ -286,7 +287,7 @@ public partial class TempleLentilles : Node2D
         if(lessonHalo!=null)
         {
             folieMarker?.Update(arrivalClock,connected&&CanEnterFolie&&PuzzleFree);
-            LayoutPuzzleHints();RenderLessonEffects();NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
+            LayoutPuzzleHints();LayoutRatHint();RenderLessonEffects();NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
             returnBubble.Visible=connected&&!dialog.Visible&&!notebook.IsOpen&&!transitioning&&!PuzzleBusy&&foot.DistanceTo(entrance)<95;
             var p=world.Transform*(entrance-new Vector2(0,110));
             returnBubble.Position=new(Mathf.Clamp(p.X-122,24,viewport.X-269),Mathf.Clamp(p.Y,115,viewport.Y-145));

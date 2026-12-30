@@ -26,7 +26,7 @@ internal sealed class QuestTracking
 {
     internal const string Main="main";
     internal sealed record Snapshot(string[] Followed,string Active,bool Collapsed,string[] Known);
-    internal static readonly string[] Ids=[Main,NativePrologueInventory.TempleSecretsQuest,NativePrologueInventory.TempleExplorationQuest,"temple-priestess",NativePrologueInventory.LibraryQuest,NativePrologueInventory.LibraryRelicQuest,"alex","temple-runes","temple-rock","temple-salamander","calf","shore","survey","grove","bell","station","sea","galleries","convoy","pump","studies","hunter"];
+    internal static readonly string[] Ids=[Main,NativePrologueInventory.TempleSecretsQuest,NativePrologueInventory.ArtsQuest,NativePrologueInventory.TempleExplorationQuest,"temple-priestess",NativePrologueInventory.LibraryQuest,NativePrologueInventory.LibraryRelicQuest,"alex","temple-runes","temple-rock","temple-salamander","calf","shore","survey","grove","bell","station","sea","galleries","convoy","pump","studies","hunter"];
     readonly List<string> followed=[];
     readonly HashSet<string> known=new(StringComparer.Ordinal);
     internal string Active{get;private set;}=Main;
@@ -140,11 +140,12 @@ internal static class QuestRegistry
                 "Un vieux crayon a été retrouvé parmi le matériel de fouilles. Basile pourra sans doute nous dire à qui il appartenait.",
                 bag.AlexPencilReturned?"Le crayon a été rendu à Basile.":irreversible?"Le retour au camp n’est plus possible.":"Montrez le crayon à Basile au camp.",
                 bag.AlexPencilReturned?["Retrouver le crayon","Le remettre à Basile"]:["Retrouver le crayon"],Reward:bag.AlexPencilReturned?"Deux herbes médicinales et une pierre gravée rouge.":null,Place:"Camp des fouilles"));
-        if(bag.LensNoteObserved||bag.LensNoteTranslated||bag.LensRockObserved||bag.LensRockMoved)
-            list.Add(new("temple-rock","Une issue condamnée",QuestKind.Secondary,bag.LensRockMoved?QuestState.Complete:QuestState.InProgress,
-                "L’accès aux souterrains est barré par un imposant rocher. Les notes de l’atelier pourraient nous aider à comprendre pourquoi.",
-                bag.LensRockMoved?"Le passage vers les souterrains est dégagé.":bag.LensNoteTranslated?"Trouvez comment dégager le rocher avec les Arts.":"Examinez les notes de l’atelier et le rocher.",
-                bag.LensRockMoved?["Examiner l’obstacle","Dégager le passage"]:bag.LensNoteTranslated?["Déchiffrer les notes de l’atelier"]:[],Place:"Chambre des Arts"));
+        if(bag.ArtsIntroduced)
+            list.Add(new(NativePrologueInventory.ArtsQuest,"Découvrir les Arts",QuestKind.Secondary,
+                bag.ArtsQuestCompleted?QuestState.Complete:irreversible?QuestState.Missed:QuestState.InProgress,
+                "Les compagnons viennent de présenter leurs Arts. Il est temps de les mettre en pratique dans cette salle.",
+                bag.ArtsQuestCompleted?"Les quatre Arts ont été utilisés.":$"Utiliser les Arts des quatre personnages pour faire une découverte ({bag.ArtsDiscoveries.Length}/4).",
+                bag.ArtsDiscoveries,Reward:"3 % de la barre d’XP de chaque allié et deux herbes médicinales.",Place:"Chambre des lentilles voilées"));
         if(bag.Grotto.RunesObserved||bag.Grotto.RunesAnalyzed)
             list.Add(new("temple-runes","Les quatre runes",QuestKind.Mystery,bag.Grotto.RunesAnalyzed?QuestState.Complete:irreversible?QuestState.Missed:QuestState.InProgress,
                 "Quatre signes anciens ont été gravés sur la paroi de la grotte.",bag.Grotto.RunesAnalyzed?"Satyr a traduit les quatre signes.":irreversible?"Le retour à la grotte n’est plus possible.":"Déchiffrez les signes avec l’Art de Satyr.",

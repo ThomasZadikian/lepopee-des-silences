@@ -241,7 +241,7 @@ public partial class TempleLentilles
     void CompleteStory()
     {
         if(storyFinished)return;
-        if(NativeProfile.Inventory.CompleteLensLesson()!=null)NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.TempleSecretsQuest,redFoot);storyFinished=true;storyMode=false;dialog.Hide();
+        NativeProfile.Inventory.CompleteLensLesson();NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.TempleSecretsQuest,redFoot);storyFinished=true;storyMode=false;dialog.Hide();
         storyNotice="Les Arts sont désormais accessibles.";noticeUntil=arrivalClock+4f;
         FinishArrivalPreview();SaveLens();
     }
@@ -259,6 +259,7 @@ public partial class TempleLentilles
         Require(!arrivalActive&&storyFinished&&NativeProfile.ArtsIntroduced&&!artsButton.Disabled&&
             NativeProfile.Inventory.Count(Leds.GameEngine.Domain.Runs.EngravedStones.RedKey)==1&&NativeProfile.Inventory.Vitality==65,
             "Fin réelle du dialogue : quatre démonstrations, objet rouge et Arts acquis.");
+        Require(NativeProfile.Inventory.TempleSecretsRewarded&&NativeProfile.Inventory.Quests.IsFollowed(NativePrologueInventory.ArtsQuest)&&NativeProfile.Inventory.ArtsDiscoveries.Length==0,"La vraie leçon accorde sa récompense et démarre la pratique à zéro.");
         notebook.VerifySootheCommand();
         var saved=NativeProfile.Inventory.Export();
         Require(NativePrologueInventory.Valid(saved)&&NativePrologueInventory.Equivalent(saved,NativePrologueInventory.Restore(saved).Export())&&

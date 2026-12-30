@@ -35,6 +35,7 @@ internal sealed partial class ExplorationArtPalette : Control
     internal bool IsOpen=>opened;
     internal bool BlocksMovement=>opened||castTime>0;
     internal bool ContextActive=>owner!=null;
+    internal Func<bool>? AllowContextualSoothe {get;set;}
     internal bool Projected=>halo.Visible;
     internal static readonly Vector2 GroundRadius=ExplorationVeil.GroundRadius;
     internal bool Contains(Vector2 centre,Vector2 target)=>ExplorationVeil.Contains(centre,target);
@@ -136,6 +137,13 @@ internal sealed partial class ExplorationArtPalette : Control
             }
             var b=NativeUi.ExplorationButton(text,new Rect2(Vector2.Zero,new(388,48)),action,20);
             b.Name="Art-"+key;b.Disabled=disabled;rows.AddChild(b);options.Add(b);
+        }
+        if(choosingHeal&&AllowContextualSoothe?.Invoke()==true)
+        {
+            var target=NativeUi.ExplorationButton("Apaiser une créature",new Rect2(Vector2.Zero,new(388,48)),()=>{
+                choosingHeal=false;opened=false;MouseFilter=MouseFilterEnum.Ignore;panel.Hide();GetViewport().GuiGetFocusOwner()?.ReleaseFocus();QueueRedraw();
+            },20);
+            target.Name="Art-creature";rows.AddChild(target);options.Add(target);
         }
         panel.Size=new(424,Math.Max(110,rows.GetCombinedMinimumSize().Y+32));panel.QueueRedraw();
         selected=options.FindIndex(b=>!b.Disabled);
