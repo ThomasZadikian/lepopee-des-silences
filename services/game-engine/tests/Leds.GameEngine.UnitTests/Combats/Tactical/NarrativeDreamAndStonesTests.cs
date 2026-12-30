@@ -163,6 +163,45 @@ public sealed class NarrativeDreamAndStonesTests
         target.EffectiveAttackPower.Should().Be(20);
     }
 
+    [Fact]
+    public void MushroomDazzleRefreshesAndLastsExactlyThreeRecipientActivations()
+    {
+        var actor=Hero("character.player.self",40);
+        var enemy=Combatant.CreateEnemy("enemy.dazzle","Cible","Guard",100,speed:5);
+        var battle=Fight([actor],[enemy]);
+        var mushroom=LuminescentMushroom.Create();
+        mushroom.CanConsumeInCombat.Should().BeTrue();
+        mushroom.IsUsableOutsideCombat.Should().BeFalse();
+        mushroom.BattleTargetingType.Should().Be("SingleEnemy");
+        LuminescentMushroom.Apply(battle,actor,enemy,mushroom);
+        LuminescentMushroom.Apply(battle,actor,enemy,mushroom);
+        enemy.StatusEffects.Should().ContainSingle(x=>x.Key==CampaignStatusCatalog.DazzledKey).Which.Magnitude.Should().Be(-15);
+        enemy.EffectiveAccuracyModifier.Should().Be(-15);
+        var dto=TacticalCombatRuntimeDto.FromDomain(battle).Enemies.Single().Combatant.StatusEffects.Single(x=>x.Key==CampaignStatusCatalog.DazzledKey);
+        dto.TicksRemaining.Should().Be(3*CombatTime.TicksPerTurn);
+        dto.Modifiers.Should().ContainSingle(m=>m.Label=="Précision"&&m.Value==-15&&m.Unit=="PercentagePoints");
+        for(int n=1;n<=3;n++)
+        {
+            for(int i=0;i<8&&battle.ActiveCombatantId!=enemy.Id.Value;i++)battle.AdvanceToNextCombatant();
+            battle.ActiveCombatantId.Should().Be(enemy.Id.Value);
+            enemy.EffectiveAccuracyModifier.Should().Be(-15);
+            CombatBlindness.Consume(enemy).Should().BeFalse();
+            battle.AdvanceToNextCombatant();
+            enemy.EffectiveAccuracyModifier.Should().Be(n<3?-15:0);
+        }
+    }
+
+    [Theory]
+    [InlineData(true,.8499,-15,HitOutcome.Landed)]
+    [InlineData(true,.85,-15,HitOutcome.Missed)]
+    [InlineData(true,.999,0,HitOutcome.Landed)]
+    [InlineData(false,.8199,-15,HitOutcome.Landed)]
+    [InlineData(false,.82,-15,HitOutcome.Missed)]
+    public void DazzleAffectsBothBasicAndSkillAccuracyWithoutChangingNormalBasicAttacks(bool basic,double roll,int modifier,HitOutcome expected)
+    {
+        HitChanceCalibration.ResolveAttack(roll,basic,modifier,0,0).Should().Be(expected);
+    }
+
     private static Combatant Hero(string key, int speed = 10) =>
         Combatant.Create(CombatantId.New(), key, key, CombatantSide.Player, "Fighter", 100, 100, 0, 0, 100, 0,
             attackPower: 20, speed: speed, maxMana: 100, sourceDefinitionKey: key);

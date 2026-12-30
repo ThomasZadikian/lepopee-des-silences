@@ -15,6 +15,7 @@ internal static class CampaignItemCatalog
             [EngravedStones.RedKey]=EngravedStones.CreateRed,
             [EngravedStones.GreenKey]=EngravedStones.CreateGreen,
             [FolieFinds.FragmentKey]=FolieFinds.CreateFragment,
+            [LuminescentMushroom.Key]=LuminescentMushroom.Create,
             [FolieFinds.OldKey]=FolieFinds.CreateKey,
             [FernFinds.OldRingKey]=FernFinds.CreateOldRing,
             [HotelFinds.AppleKey]=HotelFinds.CreateApple,

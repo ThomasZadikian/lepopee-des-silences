@@ -17,7 +17,7 @@
     "mousses",
     "lianes",
     "premier-plan",
-    "caisses",
+    "recoltes",
     "ombres",
     "lumiere"
   ],
@@ -455,22 +455,63 @@
   ],
   "pieces": [
     {
-      "id": "coffre-provisions",
-      "group": "caisses",
-      "texture": "res://assets/noooluth-hotel/rework/chest.png",
+      "id": "faille-nord-champignon-1",
+      "group": "recoltes",
+      "texture": "res://assets/temple/annexes/faille-nord/champignon.webp",
       "at": [
-        0.5,
+        0.25,
         0.49
       ],
-      "width": 0.046875,
+      "width": 0.036,
       "radius": [
-        0.021,
-        0.021
+        0,
+        0
       ],
+      "flip": false,
       "tint": [
+        1.06,
+        1.18,
+        1.22
+      ]
+    },
+    {
+      "id": "faille-nord-champignon-2",
+      "group": "recoltes",
+      "texture": "res://assets/temple/annexes/faille-nord/champignon.webp",
+      "at": [
+        0.63,
+        0.43
+      ],
+      "width": 0.036,
+      "radius": [
+        0,
+        0
+      ],
+      "flip": true,
+      "tint": [
+        1.06,
+        1.18,
+        1.22
+      ]
+    },
+    {
+      "id": "faille-nord-champignon-3",
+      "group": "recoltes",
+      "texture": "res://assets/temple/annexes/faille-nord/champignon.webp",
+      "at": [
         0.78,
-        0.85,
-        0.96
+        0.63
+      ],
+      "width": 0.036,
+      "radius": [
+        0,
+        0
+      ],
+      "flip": false,
+      "tint": [
+        1.06,
+        1.18,
+        1.22
       ]
     }
   ],
@@ -567,5 +608,25 @@
         ]
       }
     ]
-  }
+  },
+  "gatherables": [
+    {
+      "piece": "faille-nord-champignon-1",
+      "site": "faille-nord-champignon-1",
+      "verb": "Cueillir",
+      "glow": true
+    },
+    {
+      "piece": "faille-nord-champignon-2",
+      "site": "faille-nord-champignon-2",
+      "verb": "Cueillir",
+      "glow": true
+    },
+    {
+      "piece": "faille-nord-champignon-3",
+      "site": "faille-nord-champignon-3",
+      "verb": "Cueillir",
+      "glow": true
+    }
+  ]
 }

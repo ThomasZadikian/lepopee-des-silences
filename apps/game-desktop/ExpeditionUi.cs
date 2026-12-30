@@ -128,6 +128,7 @@ internal static class ExpeditionUi
             NativePrologueInventory.PinKey=>NoOoluth.BasketIcon(),
             NoOoluthEquipment.HuskKey=>NoOoluth.HuskIcon(),
             HotelFinds.AppleKey=>GD.Load<Texture2D>("res://assets/noooluth-hotel/apple.png"),
+            LuminescentMushroom.Key=>GD.Load<Texture2D>("res://assets/temple/annexes/faille-nord/champignon.webp"),
             TempleLibraryFinds.HemlockKey=>GD.Load<Texture2D>("res://assets/noooluth/fieldwork/leaf.webp"),
             ClearingEncounter.HerbKey or ExpeditionFinds.ManaHerbKey=>GD.Load<Texture2D>("res://assets/clairiere/medicinale-violette.webp"),
             NativePrologueInventory.PencilKey=>GD.Load<Texture2D>("res://assets/temple/atrium/crayon-alex.webp"),
@@ -145,6 +146,7 @@ internal static class ExpeditionUi
         NoOoluthEquipment.HuskKey=>"Matériau rare · À montrer à Arthur",
         HotelFinds.AppleKey=>HotelFinds.AppleEffect,
         TempleLibraryFinds.HemlockKey=>TempleLibraryFinds.HemlockEffect,
+        LuminescentMushroom.Key=>LuminescentMushroom.EffectLabel,
         ExpeditionFinds.ManaHerbKey=>ExpeditionFinds.ManaHerbEffect,
         NativePrologueInventory.PencilKey=>"Objet de découverte",
         _=>FolieFinds.EffectLabel(item)??EngravedStones.EffectLabel(item)??

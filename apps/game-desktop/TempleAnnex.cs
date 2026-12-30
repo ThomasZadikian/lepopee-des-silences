@@ -11,6 +11,7 @@ public partial class TempleAnnex : Node2D
     TempleAtriumScenery scenery=null!;
     AnnexArt? dressing;
     TempleSupplyChest? supplyChest;
+    SceneGatherables? gatherables;
     PicturalCharacterLight light=null!;
     TempleFolieLights? darkLights;
     Sprite2D hero=null!;
@@ -78,6 +79,8 @@ public partial class TempleAnnex : Node2D
             BuildUi();
             supplyChest=TempleSupplyChest.Mount(link.Key,this,world,hud,scenery,()=>foot,()=>Grid,
                 ()=>CanExplore,()=>path.Count==0,Go,path.Clear,Save);
+            gatherables=SceneGatherables.Mount(data,this,world,hud,scenery,()=>NativeProfile.Inventory,()=>foot,
+                ()=>CanExplore,()=>path.Count==0,Go,path.Clear,Save,reduced);
             bool windowed=link.Parent is "temple" or "gallery";
             WorldTimePresentation.Attach(this,world,windowed?WorldTimePresentation.Exposure.Windowed:WorldTimePresentation.Exposure.None,
                 ()=>foot,()=>connected&&CanExplore,Save,
@@ -132,7 +135,7 @@ public partial class TempleAnnex : Node2D
     bool TrySave()=>!transitioning&&NativePrologueSave.Write(Checkpoint());
     void Save(){if(connected&&!transitioning&&!TrySave())GD.PushWarning("Sauvegarde de l’annexe impossible.");}
     void ManualSave(){if(connected&&!transitioning&&!notebook.IsOpen&&!arts.BlocksMovement){menu.Hide();path.Clear();NativeManualSaveOverlay.Open(this,Checkpoint());}}
-    void OpenMenu(){if(!CanExplore)return;path.Clear();arts.CancelContext();menu.PresentPause(notebook,menu.Hide);}
+    void OpenMenu(){if(!CanExplore)return;gatherables?.Cancel();path.Clear();arts.CancelContext();menu.PresentPause(notebook,menu.Hide);}
     public override void _UnhandledInput(InputEvent e)
     {
         if(transitioning||encounterOpening)return;
@@ -141,7 +144,7 @@ public partial class TempleAnnex : Node2D
         if(LibraryDialogueOpen){LibraryInput(e);return;}
         if(menu.Visible){if(e is InputEventKey{Pressed:true,Echo:false} k&&k.IsActionPressed(GameControls.Cancel))menu.Hide();return;}
         if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
-        if(RelicInput(e)||LibraryInput(e)||PrayerInput(e)||supplyChest?.HandleInput(e)==true)return;
+        if(RelicInput(e)||LibraryInput(e)||PrayerInput(e)||supplyChest?.HandleInput(e)==true||gatherables?.HandleInput(e)==true)return;
         if(e is InputEventKey{Pressed:true,Echo:false} key)
         {
             if(key.IsActionPressed(GameControls.Cancel))OpenMenu();
@@ -166,14 +169,15 @@ public partial class TempleAnnex : Node2D
     void Tick(float dt,bool controls)
     {
         elapsed+=dt;var previous=foot;
+        if(!CanExplore)gatherables?.Cancel();
         if(CanExplore)
         {
             if(EncounterEnabled&&NativeProfile.Inventory.AnnexEncounters.EncounterPending(link.Key)){BeginEncounter();return;}
             if(veil.Active&&veil.Advance(dt))Save();
             var direction=controls?ExplorationMovement.Direction():Vector2.Zero;
-            if(direction!=Vector2.Zero){supplyChest?.Cancel();relicPending=false;libraryPending=0;prayerPending=false;path.Clear();foot=ExplorationMovement.Move(foot,direction,185*dt,Grid.Can);}
+            if(direction!=Vector2.Zero){supplyChest?.Cancel();gatherables?.Cancel();relicPending=false;libraryPending=0;prayerPending=false;path.Clear();foot=ExplorationMovement.Move(foot,direction,185*dt,Grid.Can);}
             else foot=ExplorationMovement.Follow(foot,path,185*dt,Grid.Can,out _);
-            supplyChest?.Tick(dt);TickLibrary();TickRelic();TickPrayer();
+            supplyChest?.Tick(dt);gatherables?.Tick(dt);TickLibrary();TickRelic();TickPrayer();
             if(encounterOpening)return;
             if(LibraryDialogueOpen||RelicDialogueOpen||PrayerDialogueOpen){Layout(0,dt);return;}
             if(connected&&ExplorationPassageSequence.Reached(previous,foot,link.Exit,Grid,46)){Return();return;}
@@ -193,7 +197,7 @@ public partial class TempleAnnex : Node2D
     void BeginEncounter()
     {
         if(encounterOpening||transitioning)return;
-        encounterOpening=true;path.Clear();arts.CancelContext();if(veil.Active)veil.Toggle();
+        encounterOpening=true;gatherables?.Cancel();path.Clear();arts.CancelContext();if(veil.Active)veil.Toggle();
         CallDeferred(nameof(OpenEncounter));
     }
     void OpenEncounter()
@@ -222,7 +226,7 @@ public partial class TempleAnnex : Node2D
         arts.Layout(foot,hero,dt,LibraryArtTargets().Concat(PrayerArtTargets()),applyLight:(sprite,at)=>light.Apply(sprite,at/extent,.35f));
         exitMarker?.Update(elapsed,!transitioning);
         notebookButton.Visible=artButton.Visible=menuButton.Visible=!menu.Visible&&!transitioning&&!LibraryDialogueOpen&&!RelicDialogueOpen&&!PrayerDialogueOpen;
-        LayoutLibrary();LayoutRelic();supplyChest?.Layout();
+        LayoutLibrary();LayoutRelic();supplyChest?.Layout();gatherables?.Layout(elapsed);
         artButton.Disabled=!NativeProfile.ArtsIntroduced||transitioning;hud.QueueRedraw();
     }
     internal Vector2 AnnexBattleFoot=>foot;
@@ -278,6 +282,37 @@ public partial class TempleAnnex : Node2D
             if(!NativePrologueInventory.Equivalent(after,NativeProfile.Inventory.Export()))throw new Exception("Coffre dupliqué.");
             NativeProfile.Inventory=NativePrologueInventory.Restore(original);foot=originalFoot;path.Clear();chest.Tick(5);Layout(0,0);
             GD.Print("TEMPLE_SUPPLY_CHEST_ANNEX_OK : "+link.Id);
+        }
+        if(gatherables is {} plants)
+        {
+            var original=NativeProfile.Inventory.Export();var originalFoot=foot;
+            var bag=NativePrologueInventory.Restore(original);NativeProfile.Inventory=bag;
+            if(plants.Spots.Count!=3||plants.Spots.Any(p=>!p.Piece.Sprite.Visible))throw new Exception("Trois champignons visibles.");
+            foreach(var spot in plants.Spots)
+            {
+                if(Grid.Path(foot,spot.Piece.Foot).Length==0)throw new Exception("Récolte inaccessible : "+spot.Site);
+                // Use both actual input paths: click on sprite, then keyboard E.
+                if(spot==plants.Spots[0])
+                {
+                    var p=spot.Piece.Sprite.Position+spot.Piece.Size*.5f;
+                    _UnhandledInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=world.Transform*p});
+                    for(int i=0;i<1800&&path.Count>0;i++)Tick(.05f,false);
+                }
+                else
+                {
+                    Go(spot.Piece.Foot);for(int i=0;i<1800&&path.Count>0;i++)Tick(.05f,false);
+                    _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+                }
+                Tick(.05f,false);
+                if(!bag.Collected(spot.Site)||spot.Piece.Sprite.Visible)throw new Exception("Récolte réelle non validée : "+spot.Site);
+            }
+            if(bag.Count(Leds.GameEngine.Domain.Runs.LuminescentMushroom.Key)!=3)throw new Exception("Trois récompenses exactes.");
+            var after=bag.Export();NativeProfile.Inventory=NativePrologueInventory.Restore(after);
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});Layout(0,0);
+            if(!NativePrologueInventory.Equivalent(after,NativeProfile.Inventory.Export())||plants.Spots.Any(p=>p.Piece.Sprite.Visible))
+                throw new Exception("Champignon dupliqué après sauvegarde.");
+            NativeProfile.Inventory=NativePrologueInventory.Restore(original);foot=originalFoot;path.Clear();plants.Tick(5);Layout(0,0);
+            GD.Print("FERN_MUSHROOMS_NATIVE_OK");
         }
         var save=Checkpoint();
         if(!NativePrologueSave.Valid(save)||!NativePrologueTravel.CanResume(save))throw new Exception("Reprise d'annexe invalide.");

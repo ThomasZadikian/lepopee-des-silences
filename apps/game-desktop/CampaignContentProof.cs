@@ -33,7 +33,7 @@ internal static class CampaignContentProof
             ["coffre-lentilles-herbe"]=ClearingEncounter.HerbKey,["coffre-lentilles-mana"]=ExpeditionFinds.ManaHerbKey,
             ["coffre-atelier-pierre"]=EngravedStones.BlueKey,["coffre-reserves-herbe-1"]=ClearingEncounter.HerbKey,
             ["coffre-reserves-herbe-2"]=ClearingEncounter.HerbKey,["coffre-reserves-mana"]=ExpeditionFinds.ManaHerbKey,
-            ["faille-nord-coffre-pierre"]=EngravedStones.BlueKey
+            ["faille-nord-champignon-1"]=LuminescentMushroom.Key,["faille-nord-champignon-2"]=LuminescentMushroom.Key,["faille-nord-champignon-3"]=LuminescentMushroom.Key
         };
         Check(CampaignPickupCatalog.All.Count==expected.Count,"Catalogue incomplet ou doublon.");
         foreach(var (site,key) in expected)
@@ -55,7 +55,7 @@ internal static class CampaignContentProof
             "Le marchand et les trouvailles ne partagent pas la définition.");
         GD.Print("CAMPAIGN_CONTENT_CATALOG_OK");
         var rewards=CampaignRewards.All.ToArray();
-        Check(rewards.Select(r=>r.Id).Distinct().Count()==rewards.Length&&rewards.Length==13,"Reçus de récompense dupliqués.");
+        Check(rewards.Select(r=>r.Id).Distinct().Count()==rewards.Length&&rewards.Length==12,"Reçus de récompense dupliqués.");
         var granted=rewards.SelectMany(r=>r.PickupSites).ToArray();
         Check(granted.Distinct().Count()==granted.Length&&CampaignPickupCatalog.All.Where(p=>p.GrantOnly)
             .Select(p=>p.Site).Except(granted).SequenceEqual([NativePrologueInventory.FernChestSite]),

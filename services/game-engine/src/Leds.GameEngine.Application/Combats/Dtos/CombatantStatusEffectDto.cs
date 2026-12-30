@@ -58,7 +58,8 @@ public sealed record CombatantStatusEffectDto(
         // extra boundary tick prevents premature expiry, not a fourth turn.
         var endOfTurnBoundary = effect.Key is "hall.butler.inspired" or "hall.butler.tea-physical"
             or "hall.butler.tea-magic" or "hall.butler.tea-exposure"
-            || Domain.Runs.EngravedStones.IsStatus(effect.Key) ? 1 : 0;
+            || Domain.Runs.EngravedStones.IsStatus(effect.Key)
+            || effect.Key == Domain.Combats.Tactical.CampaignStatusCatalog.DazzledKey ? 1 : 0;
 
         return new(
             effect.Key, effect.DisplayName, effect.Kind.ToString(), effect.Stat.ToString(),

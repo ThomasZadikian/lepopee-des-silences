@@ -8,7 +8,7 @@ internal sealed partial class ExplorerNotebook
     sealed record Row(string Key,string Name,int Quantity,string Rarity,RunItem? Item,ForestEquipmentDefinition? Gear,bool Worn)
     {
         internal bool Remedy=>Item!=null&&NativePrologueInventory.IsRemedy(Key);
-        internal int Kind=>Gear!=null?3:Remedy?1:Item?.IsUsableInCombat==true?2:4;
+        internal int Kind=>Gear!=null?3:Remedy?1:Item?.CanConsumeInCombat==true?2:4;
         internal string Effect=>Gear?.EffectLabel??ExpeditionUi.Effect(Item!);
     }
     static readonly string[] Filters=["Tout","Soins","Combat","Équipement","Autres","★ Favoris"];
@@ -64,7 +64,7 @@ internal sealed partial class ExplorerNotebook
     {
         Clear(shelf);tiles.Clear();Clear(inspector);
         for(int i=0;i<filters.Count;i++)Paint(filters[i],i==filter);
-        var items=Contents().Where(r=>(filter switch{0=>true,5=>favorites.Contains(r.Key),2=>r.Item?.IsUsableInCombat==true,_=>filter==r.Kind})
+        var items=Contents().Where(r=>(filter switch{0=>true,5=>favorites.Contains(r.Key),2=>r.Item?.CanConsumeInCombat==true,_=>filter==r.Kind})
             &&r.Name.Contains(query.Trim(),StringComparison.CurrentCultureIgnoreCase));
         var rows=items.OrderBy(r=>order switch{0=>r.Kind,2=>-r.Quantity,_=>0}).ThenBy(r=>r.Name).ToArray();
         if(rows.All(r=>r.Key!=bagSelected))bagSelected=rows.FirstOrDefault()?.Key;

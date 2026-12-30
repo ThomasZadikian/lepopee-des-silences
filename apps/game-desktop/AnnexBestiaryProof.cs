@@ -3,6 +3,7 @@ using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Runs;
 
 public partial class AnnexBestiaryProof : Node
 {
@@ -124,6 +125,27 @@ public partial class AnnexBestiaryProof : Node
         Check(loss.View.Status=="Failed"&&tx.Finish(loss.View.Status)==null&&NativePrologueInventory.Equivalent(snapshot.Bag!,live.Export())&&live.AnnexEncounters.EncounterPending(snapshot.Scene),
             "Défaite conserve le véritable checkpoint, sa formation et ses ressources.");
         GD.Print("ANNEX_BESTIARY_DEFEAT_OK");
+        // The real native command router must consume just one of the three
+        // harvested mushrooms, never expose the old key, and show Ébloui.
+        var harvest=new NativePrologueInventory();harvest.IntroduceArtsFromStory();
+        harvest.ObserveLensRock();harvest.MoveLensRock();harvest.Grotto.Present();harvest.Grotto.Begin();harvest.Grotto.Complete();harvest.Grotto.FinishAftermath();
+        Check(harvest.CompleteFernIntro(),"Précondition de récolte.");
+        foreach(var site in NativePrologueInventory.FernMushroomSites)Check(harvest.Collect(site)!=null,"Champignon.");
+        harvest.Collect(NativePrologueInventory.FolieKeySite);harvest.Collect(NativePrologueInventory.HerbSites[0]);
+        var encounter=new AnnexEncounterLedger.Room("annexe-faille-nord",12,360,0,[Spec(PrologueEnemySkills.ParticleKey)]);
+        var use=SideBattleSession.StartScenario(PrologueFollyEncounter.StartAnnex("Alix",DateTimeOffset.UtcNow,harvest,encounter),harvest);
+        var liveBerry=use.View.UsableBattleItems.First(i=>i.DefinitionKey==LuminescentMushroom.Key);
+        Check(use.View.UsableBattleItems.Count(i=>i.DefinitionKey==LuminescentMushroom.Key)==3&&
+            use.View.UsableBattleItems.Any(i=>i.DefinitionKey==ClearingEncounter.HerbKey)&&
+            use.View.UsableBattleItems.All(i=>i.DefinitionKey!=FolieFinds.OldKey)&&liveBerry.TargetingType=="SingleEnemy","Filtre des objets de combat.");
+        var enemyId=use.View.Enemies.Single().Combatant.Id;
+        var response=use.Send(new("item",use.View.ActiveCombatantId!.Value,enemyId,Item:liveBerry.ItemId)).GetAwaiter().GetResult();
+        var condition=use.View.Enemies.Single().Combatant.StatusEffects.Single(e=>e.Key==CampaignStatusCatalog.DazzledKey);
+        Check(harvest.Count(LuminescentMushroom.Key)==2&&use.View.UsableBattleItems.All(i=>i.ItemId!=liveBerry.ItemId)&&
+            condition.Magnitude==-15&&condition.DisplayName=="Ébloui"&&response.Events.Any(e=>e.Kind=="Item"&&e.SkillKey==LuminescentMushroom.Key),
+            "Utilisation réelle d’un champignon et altération affichée.");
+        Check(NativePrologueInventory.Restore(harvest.Export()).Count(LuminescentMushroom.Key)==2,"Consommation persistante.");
+        GD.Print("FERN_MUSHROOM_BATTLE_OK");
         GD.Print("ANNEX_BESTIARY_RULES_OK : 3 profils, 9 branches, Poison, Ralentissement, états cumulables et proportions.");
     }
     static async void Run(SceneTree tree)

@@ -1120,6 +1120,7 @@ public sealed class Combatant
     public int EffectiveMovement => Math.Max(1, EffectiveStat(CombatStat.Movement, BaseStatSnapshot.Movement));
     public int EffectiveFocus => Math.Max(0, EffectiveStat(CombatStat.Focus, BaseStatSnapshot.Focus));
     public int EffectiveEvasion => Math.Max(0, EffectiveStat(CombatStat.Evasion, 0));
+    public int EffectiveAccuracyModifier => EffectiveStat(CombatStat.Accuracy, 0);
     public int EffectiveMagicAttack => Math.Max(0, EffectiveStat(CombatStat.MagicAttack, BaseStatSnapshot.MagicAttack));
     public int EffectiveMagicDefense => Math.Max(0, EffectiveStat(CombatStat.MagicDefense, BaseStatSnapshot.MagicDefense)
         + (HasLastBastion ? LastBastionBonus(BaseStatSnapshot.MagicDefense) : 0));

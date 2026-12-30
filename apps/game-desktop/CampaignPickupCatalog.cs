@@ -52,6 +52,7 @@ internal static class CampaignPickupCatalog
         Add([FolieKeySite],FolieFinds.OldKey,folie,gate:Gate.Arts);
         Add(FernRedSites,EngravedStones.RedKey,fern,gate:Gate.Fern,discovery:DiscoveryKind.Veil);
         Add([FernChestSite],FernFinds.OldRingKey,fern,false,grant:true);
+        Add(FernMushroomSites,LuminescentMushroom.Key,At("Grotte des lueurs"),gate:Gate.Fern);
         Add([HotelAppleSite],HotelFinds.AppleKey,At("Hôtel de No’Ooluth"));
         Add([ScoutCache],ClearingEncounter.HerbKey,At("Le Premier toit"),gate:Gate.ExplorerKit);
         Add([LamplighterCache],ClearingEncounter.HerbKey,At("Les Lanternes"),gate:Gate.ExplorerKit);

@@ -77,7 +77,8 @@ internal sealed partial class NativePrologueInventory
     internal static readonly string[] FolieSites=[..FolieHerbSites,FolieFragmentSite,FolieKeySite];
     internal static readonly string[] FernRedSites=["faille-pierre-rouge-1","faille-pierre-rouge-2"];
     internal const string FernChestSite="faille-coffre";
-    internal static readonly string[] FernSites=[..FernRedSites,FernChestSite];
+    internal static readonly string[] FernMushroomSites=["faille-nord-champignon-1","faille-nord-champignon-2","faille-nord-champignon-3"];
+    internal static readonly string[] FernSites=[..FernRedSites,FernChestSite,..FernMushroomSites];
     internal const string HotelAppleSite="hotel-pomme";
     readonly PlayerProgression wallet=PlayerProgression.CreateDefault();
     internal int PalaceShards=>wallet.PalaceShardCount;

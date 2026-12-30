@@ -351,6 +351,7 @@ public sealed partial class TacticalCombat : ICombatContext
             EngravedStones.ExpireAfterActivation(this, completed);
             CombatArts.ExpireAfterActivation(this, completed);
             CombatBlindness.ExpireAfterActivation(this, completed);
+            CampaignStatusCatalog.ExpireAfterActivation(this, completed);
             EndMinaActivation(completed);
             if (completed == CounterGuardPorteur)
             {

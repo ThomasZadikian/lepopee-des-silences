@@ -136,4 +136,18 @@ public sealed class CombatItemHelperTests
         result.Should().HaveCount(1);
         result.Single().DefinitionKey.Should().Be("item.battle");
     }
+    [Fact]
+    public void BattleBagContainsCombatOnlyAndDualUseButNotGroundOrExplorationOnlyItems()
+    {
+        var run=TestGameEngineFactory.CreateRunWithSelectedTargetNode(NodeEventType.Combat).Run;
+        var mushroom=LuminescentMushroom.Create();
+        var herb=RunItem.Create("item.dual","Herbe","Test",RunItemType.Consumable,RunItemRarity.Common,1,RunItemEffectType.Heal,20,isUsableInCombat:true,isUsableOutsideCombat:true);
+        var key=FolieFinds.CreateKey();
+        var field=RunItem.Create("item.field-only","Objet de terrain","Test",RunItemType.Consumable,RunItemRarity.Common,
+            1,RunItemEffectType.Heal,10,isUsableInCombat:false,isUsableOutsideCombat:true);
+        var ground=RunItem.Create("item.on-ground","Objet au sol","Test",RunItemType.Consumable,RunItemRarity.Common,1,RunItemEffectType.Heal,10);
+        foreach(var item in new[]{mushroom,herb,key,field,ground})run.AddRunItem(item);
+        ground.PlaceOnGround(run.CurrentRoom.Id.Value);
+        CombatItemHelper.GetUsableBattleItems(run).Select(i=>i.DefinitionKey).Should().BeEquivalentTo([mushroom.DefinitionKey,herb.DefinitionKey]);
+    }
 }

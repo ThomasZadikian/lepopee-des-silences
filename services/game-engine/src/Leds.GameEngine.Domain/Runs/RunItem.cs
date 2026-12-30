@@ -306,7 +306,8 @@ public sealed class RunItem
       or RunItemEffectType.AttackPowerBuff
       or RunItemEffectType.MagicDamageReductionBuff
       or RunItemEffectType.Blind
-      or RunItemEffectType.Poison;
+      or RunItemEffectType.Poison
+      or RunItemEffectType.Dazzled;
 
     public bool CanTargetCompanionOutsideCombat => !IsGroupHeal && EffectType is
         RunItemEffectType.Heal or RunItemEffectType.ManaRestore
@@ -321,7 +322,7 @@ public sealed class RunItem
 
     public string BattleTargetingType => IsButlerTea || IsGroupHeal ? "AllAllies" : EffectType == RunItemEffectType.RevivePercent
         ? "DefeatedAlly"
-        : EffectType == RunItemEffectType.Blind ? "SingleEnemy"
+        : EffectType is RunItemEffectType.Blind or RunItemEffectType.Dazzled ? "SingleEnemy"
         : EffectType == RunItemEffectType.Poison ? "SingleAny" : "SingleAlly";
 
     public bool IsUsable =>
@@ -330,7 +331,7 @@ public sealed class RunItem
         && IsBattleItem;
 
     public bool CanConsumeInCombat =>
-        IsConsumableType(Type) && Quantity > 0 && IsUsableInCombat && IsCombatEffect(EffectType);
+        IsConsumableType(Type) && Quantity > 0 && !IsOnGround && IsUsableInCombat && IsCombatEffect(EffectType);
 
     public void PlaceOnGround(Guid roomId)
     {
@@ -369,5 +370,6 @@ public sealed class RunItem
       or RunItemEffectType.AttackPowerBuff
       or RunItemEffectType.MagicDamageReductionBuff
       or RunItemEffectType.Blind
-      or RunItemEffectType.Poison;
+      or RunItemEffectType.Poison
+      or RunItemEffectType.Dazzled;
 }

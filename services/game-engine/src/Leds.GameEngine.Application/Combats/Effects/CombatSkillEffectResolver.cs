@@ -952,13 +952,13 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var bossRedirect = false;
             var focused = false;
             var damageCancelled = false;
-            if (!basicAttack)
+            if (!basicAttack || actor.EffectiveAccuracyModifier<0)
             {
                 var accuracyModifier = actor.HitChanceBonusPercent
                     - (combat is TacticalCombat { HallSconcesExtinguished: true } ? 10 : 0);
                 var hitRoll = DeterministicCombatRoll.UnitInterval(
                     StrikeSeed(BuildHitSeed(combat, actor, target, skill), strikeIndex));
-                var hitOutcome = HitChanceCalibration.Resolve(hitRoll, accuracyModifier, target.EffectiveEvasion);
+                var hitOutcome = HitChanceCalibration.ResolveAttack(hitRoll,basicAttack,actor.EffectiveAccuracyModifier,accuracyModifier,target.EffectiveEvasion);
                 if (hitOutcome != HitOutcome.Landed)
                 {
                     var dodged = hitOutcome == HitOutcome.Dodged;

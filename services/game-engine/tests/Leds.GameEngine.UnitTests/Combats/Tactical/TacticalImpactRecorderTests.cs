@@ -70,6 +70,33 @@ public sealed class TacticalImpactRecorderTests
             impact.VitalityDelta.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DazzledAttackUsesTheOrdinaryResolverAndLogsARealMiss(bool basic)
+    {
+        foreach(var _ in Enumerable.Range(0,200))
+        {
+            var ally=Combatant.Create(CombatantId.New(),"player.1","Ariane",CombatantSide.Player,"Guard",100,100,0,0,0,0,attackPower:20,speed:10);
+            var enemy=Combatant.CreateEnemy("enemy.1","Brute","Bruiser",200);
+            var combat=CreateCombat(ally,enemy);
+            var skill=basic?Leds.GameEngine.Domain.Combats.Tactical.TacticalBasicAttack.Descriptor:
+                CombatantSkill.Create("test.dazzled.attack","Frappe","Damage","SingleEnemy","Damage",0,0,10,emotionalRegister:"Neutral");
+            var seed=string.Join('|',"hit",combat.Id.Value.ToString("N"),combat.TurnNumber.ToString(),
+                ally.Id.Value.ToString("N"),enemy.Id.Value.ToString("N"),skill.Key);
+            var roll=DeterministicCombatRoll.UnitInterval(seed);
+            if(roll<.86||roll>=.95)continue;
+            var resolver=new CombatSkillEffectResolver();
+            resolver.Resolve(combat,ally,skill,[enemy]).LogEntries.Should().Contain(e=>e.Type=="DamageApplied");
+            LuminescentMushroom.Apply(combat,enemy,ally,LuminescentMushroom.Create());
+            var hp=enemy.CurrentVitality;
+            resolver.Resolve(combat,ally,skill,[enemy]).LogEntries.Should().Contain(e=>e.Type=="AttackMissed");
+            enemy.CurrentVitality.Should().Be(hp);
+            return;
+        }
+        throw new InvalidOperationException("No deterministic roll in the proof range.");
+    }
+
     [Fact]
     public void Diff_ShouldReportGuardAbsorbed_WhenAHitIsFullyAbsorbed()
     {

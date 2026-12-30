@@ -304,6 +304,9 @@ public sealed class UseTacticalItemCommandHandler
                 case RunItemEffectType.Poison:
                     TempleLibraryFinds.Apply(combat,actor,target,item);
                     break;
+                case RunItemEffectType.Dazzled:
+                    LuminescentMushroom.Apply(combat,actor,target,item);
+                    break;
                 case RunItemEffectType.Blind:
                     CombatBlindness.Apply(combat, actor, target, item.DisplayName);
                     break;

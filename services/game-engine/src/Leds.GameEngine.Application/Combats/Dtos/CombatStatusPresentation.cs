@@ -121,6 +121,7 @@ internal sealed record CombatStatusPresentation(
         var (label, unit, lowerIsBetter, reverseSign) = effect.Stat switch
         {
             CombatStat.Evasion => ("Esquive", "PercentagePoints", false, false),
+            CombatStat.Accuracy => ("Précision", "PercentagePoints", false, false),
             CombatStat.CriticalChanceBonus => ("Chances de critique", "PercentagePoints", false, false),
             CombatStat.MagicDamageBonus => ("Dégâts magiques infligés", "Percent", false, false),
             CombatStat.PhysicalDamageBonus => ("Dégâts physiques infligés", "Percent", false, false),

@@ -236,7 +236,7 @@ internal static class ExperienceProof
         var chests=new NativePrologueInventory();
         Check(chests.OpenSupplyChest("lentilles").Length==0,"Pas de coffre ouvert avant le sous-sol.");
         chests.IntroduceArtsFromStory();
-        foreach(var chest in TempleChestLoot.All.Where(c=>c.Room!="annexe-faille-nord"))
+        foreach(var chest in TempleChestLoot.All)
         {
             Check(chest.Rewards.All(r=>chests.Collect(r.Site)==null),"Un objet de coffre n’est pas une collecte libre.");
             var contents=chests.OpenSupplyChest(chest.Room);
@@ -249,18 +249,22 @@ internal static class ExperienceProof
         }
         Check(chests.Count(ClearingEncounter.HerbKey)==3&&chests.Count(ExpeditionFinds.ManaHerbKey)==2&&chests.Count(EngravedStones.BlueKey)==1,
             "Contenu exact des trois coffres.");
-        Check(chests.OpenSupplyChest("annexe-faille-nord").Length==0,"Pas de coffre nord avant la Faille.");
+        GD.Print("TEMPLE_SUPPLY_CHESTS_RULES_OK");
+        foreach(var site in NativePrologueInventory.FernMushroomSites)
+            Check(chests.Collect(site)==null,"Pas de champignon avant la Faille.");
         chests.ObserveLensRock();chests.MoveLensRock();
         chests.Grotto.Present();chests.Grotto.Begin();chests.Grotto.Complete();chests.Grotto.FinishAftermath();
-        Check(chests.CompleteFernIntro(),"Précondition du coffre nord.");
-        var north=chests.OpenSupplyChest("annexe-faille-nord");
-        Check(north.Length==1&&north[0].DefinitionKey==EngravedStones.BlueKey&&
-            chests.LastGains.All(g=>g.Amount==10)&&chests.Count(EngravedStones.BlueKey)==2&&
-            chests.OpenSupplyChest("annexe-faille-nord").Length==0&&
+        Check(chests.CompleteFernIntro(),"Précondition de récolte.");
+        var northXp=chests.Experience.Read("porteur").Total;
+        foreach(var site in NativePrologueInventory.FernMushroomSites)
+        {
+            var picked=chests.Collect(site);
+            Check(picked?.DefinitionKey==LuminescentMushroom.Key&&chests.Collect(site)==null,"Récolte unique.");
+        }
+        Check(chests.Count(LuminescentMushroom.Key)==3&&chests.Experience.Read("porteur").Total==northXp&&
             NativePrologueInventory.Equivalent(chests.Export(),NativePrologueInventory.Restore(chests.Export()).Export()),
-            "Coffre nord unique, contenu et XP, sauvegarde.");
-        GD.Print("TEMPLE_SUPPLY_CHESTS_RULES_OK");
-        GD.Print("FERN_NORTH_CHEST_RULES_OK");
+            "Trois champignons individuels, sans XP additionnel, persistance.");
+        GD.Print("FERN_MUSHROOM_PICKUP_RULES_OK");
         var story=new NativePrologueInventory();
         story.IntroduceArtsFromStory();story.ObserveLensRock();story.MoveLensRock();story.VisitTempleRoom("grotte");
         var stage=QuestRegistry.Prologue("Ouvrir la porte.",story,"Grotte de la Salamandre");

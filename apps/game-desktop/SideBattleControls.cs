@@ -269,6 +269,7 @@ public partial class SideBattle
                     nameof(RunItemEffectType.MagicDamageReductionBuff)=>EngravedStones.BlueEffect,
                     nameof(RunItemEffectType.Blind)=>FolieFinds.FragmentEffect,
                     nameof(RunItemEffectType.Poison)=>TempleLibraryFinds.HemlockEffect,
+                    nameof(RunItemEffectType.Dazzled)=>LuminescentMushroom.EffectLabel,
                     nameof(RunItemEffectType.ManaRestore) when item.DefinitionKey==ExpeditionFinds.ManaHerbKey=>ExpeditionFinds.ManaHerbEffect,
                     nameof(RunItemEffectType.HealAndManaRestoreFlat)=>HotelFinds.AppleEffect,
                     _=>b.TooltipText

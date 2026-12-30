@@ -45,5 +45,7 @@ public enum CombatStat
     // "Loi du Silence Dû" (law.silence-du) is its only source today.
     FlatManaCostBonus,
     PhysicalDamageTakenPercent,
-    IncomingDamageReductionPercent
+    IncomingDamageReductionPercent,
+    // Virtual flat percentage-point modifier to ordinary attack accuracy.
+    Accuracy
 }
