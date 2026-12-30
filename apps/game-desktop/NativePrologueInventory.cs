@@ -402,6 +402,7 @@ internal sealed partial class NativePrologueInventory
     internal static bool Valid(Snapshot? snapshot)
     {
         if(snapshot is null)return true; // legacy save
+        if(!snapshot.ArtsIntroduced&&(snapshot.Experience?.Receipts??[]).Contains("find/"+SilentPrayerId,StringComparer.Ordinal))return false;
         if(!ValidExpeditionRewards(snapshot)||!ValidLibraryProgress(snapshot)||!ValidRelicProgress(snapshot)||!ValidTempleExploration(snapshot)||!QuestTracking.Valid(snapshot.Quests)||!JourneyExperience.Valid(snapshot.Experience)||snapshot.PalaceShards<0||snapshot.HotelCrystalCollected&&!snapshot.ArtsIntroduced||!ValidForestGear(snapshot)||!ValidMerchantSupplies(snapshot)||!ValidResourceCaps(snapshot))return false;
         var stats=Stats;
         var conversations=snapshot.CompanionConversations??[];

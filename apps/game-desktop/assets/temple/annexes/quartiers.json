@@ -1,290 +1,303 @@
 {
-  "width": 2400,
-  "height": 1350,
-  "floorSplit": 0.42,
+  "width": 1984,
+  "height": 1120,
+  "floorSplit": 0.55,
   "texture": "res://assets/temple/annexes/quartiers/architecture.webp",
   "walkable": [
     [
-      0.039583,
-      0.544444
+      0.235,
+      0.565
     ],
     [
-      0.083333,
-      0.474074
+      0.765,
+      0.565
     ],
     [
-      0.183333,
-      0.407407
+      0.915,
+      0.72
     ],
     [
-      0.791667,
-      0.407407
+      0.97,
+      0.805
     ],
     [
-      0.9125,
-      0.47037
+      0.97,
+      0.997
     ],
     [
-      0.966667,
-      0.540741
+      0.03,
+      0.997
     ],
     [
-      0.966667,
-      0.995556
+      0.03,
+      0.805
     ],
     [
-      0.039583,
-      0.995556
+      0.085,
+      0.72
     ]
   ],
   "pieces": [
     {
-      "id": "fouilles-1",
-      "group": "fouilles",
-      "texture": "res://assets/temple/atrium/desk.webp",
-      "at": [
-        0.2875,
-        0.474074
-      ],
-      "width": 0.045,
-      "radius": [
-        0.020833,
-        0.015556
-      ]
-    },
-    {
-      "id": "fouilles-2",
-      "group": "fouilles",
-      "texture": "res://assets/temple/atrium/desk.webp",
-      "at": [
-        0.704167,
-        0.481481
-      ],
-      "width": 0.045,
-      "radius": [
-        0.020833,
-        0.015556
-      ]
-    },
-    {
-      "id": "caisses-3",
-      "group": "caisses",
-      "texture": "res://assets/temple/atrium/crate.webp",
-      "at": [
-        0.435417,
-        0.444444
-      ],
-      "width": 0.023333,
-      "radius": [
-        0.010833,
-        0.012593
-      ],
-      "flip": true
-    },
-    {
-      "id": "caisses-4",
-      "group": "caisses",
-      "texture": "res://assets/temple/atrium/crate.webp",
-      "at": [
-        0.595833,
-        0.444444
-      ],
-      "width": 0.023333,
-      "radius": [
-        0.010833,
-        0.012593
-      ]
-    },
-    {
-      "id": "ceramiques-5",
-      "group": "ceramiques",
-      "texture": "res://assets/temple/atrium/amphorae.webp",
-      "at": [
-        0.208333,
-        0.527407
-      ],
-      "width": 0.024167,
-      "radius": [
-        0.01125,
-        0.012593
-      ]
-    },
-    {
-      "id": "ceramiques-6",
-      "group": "ceramiques",
-      "texture": "res://assets/temple/atrium/urn.webp",
-      "at": [
-        0.766667,
-        0.539259
-      ],
-      "width": 0.01625,
-      "radius": [
-        0.007917,
-        0.008889
-      ]
-    },
-    {
-      "id": "ceramiques-7",
-      "group": "ceramiques",
-      "texture": "res://assets/temple/atrium/urn.webp",
-      "at": [
-        0.15,
-        0.703704
-      ],
-      "width": 0.01625,
-      "radius": [
-        0.0075,
-        0.008889
-      ],
-      "flip": true
-    },
-    {
-      "id": "steles-8",
-      "group": "steles",
-      "texture": "res://assets/temple/atrium/relief.webp",
-      "at": [
-        0.845833,
-        0.447407
-      ],
-      "width": 0.03,
-      "radius": [
-        0.01375,
-        0.00963
-      ]
-    },
-    {
-      "id": "autels-9",
+      "id": "banc-marbre-1",
       "group": "autels",
-      "texture": "res://assets/temple/atrium/altar.webp",
+      "texture": "res://assets/temple/annexes/quartiers/banc-marbre.webp",
       "at": [
-        0.5,
-        0.444444
+        0.285,
+        0.638
       ],
-      "width": 0.059583,
+      "width": 0.06048387096774194,
       "radius": [
-        0.02875,
-        0.015556
+        0.028225806451612902,
+        0.013392857142857142
       ]
     },
     {
-      "id": "colonnes-10",
+      "id": "banc-marbre-2",
+      "group": "autels",
+      "texture": "res://assets/temple/annexes/quartiers/banc-marbre.webp",
+      "at": [
+        0.22,
+        0.746
+      ],
+      "width": 0.06653225806451613,
+      "radius": [
+        0.030745967741935484,
+        0.015178571428571428
+      ],
+      "flip": true
+    },
+    {
+      "id": "banc-marbre-3",
+      "group": "autels",
+      "texture": "res://assets/temple/annexes/quartiers/banc-marbre.webp",
+      "at": [
+        0.714,
+        0.64
+      ],
+      "width": 0.06048387096774194,
+      "radius": [
+        0.028225806451612902,
+        0.013392857142857142
+      ],
+      "flip": true
+    },
+    {
+      "id": "banc-marbre-4",
+      "group": "autels",
+      "texture": "res://assets/temple/annexes/quartiers/banc-marbre.webp",
+      "at": [
+        0.775,
+        0.754
+      ],
+      "width": 0.0690524193548387,
+      "radius": [
+        0.03225806451612903,
+        0.015178571428571428
+      ]
+    },
+    {
+      "id": "seuil-eclat",
+      "group": "seuil",
+      "texture": "res://assets/temple/atrium/rubble.webp",
+      "at": [
+        0.39,
+        0.958
+      ],
+      "width": 0.015120967741935484,
+      "radius": [
+        0.005544354838709678,
+        0.007142857142857143
+      ]
+    },
+    {
+      "id": "colonne-fragment",
       "group": "colonnes",
       "texture": "res://assets/temple/atrium/column-broken.webp",
       "at": [
-        0.119167,
-        0.585185
+        0.12,
+        0.808
       ],
-      "width": 0.023333,
+      "width": 0.017641129032258066,
       "radius": [
-        0.01,
-        0.012593
+        0.00655241935483871,
+        0.008928571428571428
       ]
     },
     {
-      "id": "debris-11",
+      "id": "tablette-brisee",
+      "group": "steles",
+      "texture": "res://assets/temple/atrium/relief.webp",
+      "at": [
+        0.63,
+        0.589
+      ],
+      "width": 0.021673387096774195,
+      "radius": [
+        0.008568548387096774,
+        0.008035714285714285
+      ]
+    },
+    {
+      "id": "marbre-fissure",
       "group": "debris",
       "texture": "res://assets/temple/atrium/rubble.webp",
       "at": [
-        0.88125,
-        0.692593
+        0.18,
+        0.773
       ],
-      "width": 0.0325,
+      "width": 0.01965725806451613,
       "radius": [
-        0.01375,
-        0.013333
-      ],
-      "flip": true
+        0.007560483870967742,
+        0.008928571428571428
+      ]
     },
     {
-      "id": "balisage-12",
+      "id": "petite-urne",
+      "group": "ceramiques",
+      "texture": "res://assets/temple/atrium/urn.webp",
+      "at": [
+        0.8,
+        0.653
+      ],
+      "width": 0.01663306451612903,
+      "radius": [
+        0.00655241935483871,
+        0.009821428571428571
+      ]
+    },
+    {
+      "id": "feuillet-priere",
+      "group": "fouilles",
+      "texture": "res://assets/temple/annexes/bibliotheque/notes-anciennes.webp",
+      "at": [
+        0.39,
+        0.614
+      ],
+      "width": 0.017137096774193547,
+      "ground": true
+    },
+    {
+      "id": "coffret-offrandes",
+      "group": "caisses",
+      "texture": "res://assets/temple/atrium/crate.webp",
+      "at": [
+        0.18,
+        0.694
+      ],
+      "width": 0.018649193548387098,
+      "radius": [
+        0.00655241935483871,
+        0.010714285714285714
+      ]
+    },
+    {
+      "id": "corde-usee",
       "group": "balisage",
       "texture": "res://assets/temple/atrium/rope.webp",
       "at": [
-        0.791667,
-        0.777778
+        0.825,
+        0.804
       ],
-      "width": 0.041667,
-      "radius": [
-        0.01875,
-        0.008148
-      ]
+      "width": 0.014616935483870967,
+      "ground": true
     },
     {
-      "id": "lierre-13",
+      "id": "lierre-paroi",
       "group": "vegetation",
       "texture": "res://assets/temple/atrium/ivy.webp",
       "at": [
-        0.895833,
-        0.374815
+        0.92,
+        0.739
       ],
-      "width": 0.03125
+      "width": 0.020161290322580645
     },
     {
-      "id": "luminaires-14",
+      "id": "lampe-gauche",
       "group": "luminaires",
       "texture": "res://assets/temple/atrium/lantern.webp",
       "at": [
-        0.179167,
-        0.459259
+        0.424,
+        0.577
       ],
-      "width": 0.011667
+      "width": 0.013608870967741936
     },
     {
-      "id": "seuil-15",
-      "group": "seuil",
-      "texture": "res://assets/temple/atrium/relief.webp",
+      "id": "lampe-droite",
+      "group": "luminaires",
+      "texture": "res://assets/temple/atrium/lantern.webp",
       "at": [
-        0.4375,
-        0.962963
+        0.577,
+        0.577
       ],
-      "width": 0.03125,
-      "radius": [
-        0.013333,
-        0.00963
-      ],
+      "width": 0.013608870967741936,
       "flip": true
     },
     {
-      "id": "seuil-16",
-      "group": "seuil",
-      "texture": "res://assets/temple/atrium/rubble.webp",
-      "at": [
-        0.566667,
-        0.962963
-      ],
-      "width": 0.03125,
-      "radius": [
-        0.013333,
-        0.00963
-      ]
-    },
-    {
-      "id": "premier-plan-17",
-      "group": "premier-plan",
-      "texture": "res://assets/temple/atrium/moss-rock.webp",
-      "at": [
-        0.020833,
-        1.0
-      ],
-      "width": 0.06875,
-      "drift": 0.003
-    },
-    {
-      "id": "premier-plan-18",
+      "id": "premier-plan-ivy",
       "group": "premier-plan",
       "texture": "res://assets/temple/atrium/ivy.webp",
       "at": [
-        0.979167,
+        0.024,
         1.0
       ],
-      "width": 0.045833,
-      "drift": 0.003
+      "width": 0.03326612903225806,
+      "drift": 0.002
     }
   ],
-  "solidWalls": [],
-  "occlusions": [],
+  "solidWalls": [
+    [
+      [
+        0.405,
+        0.54
+      ],
+      [
+        0.593,
+        0.54
+      ],
+      [
+        0.598,
+        0.569
+      ],
+      [
+        0.405,
+        0.573
+      ]
+    ]
+  ],
+  "occlusions": [
+    {
+      "polygon": [
+        [
+          0.412,
+          0.508
+        ],
+        [
+          0.58,
+          0.508
+        ],
+        [
+          0.585,
+          0.544
+        ],
+        [
+          0.58,
+          0.567
+        ],
+        [
+          0.42,
+          0.567
+        ],
+        [
+          0.412,
+          0.55
+        ]
+      ],
+      "depth": 0.565
+    }
+  ],
   "atmosphere": {
-    "dust": 32,
+    "dust": 24,
     "pools": [
       {
         "at": [

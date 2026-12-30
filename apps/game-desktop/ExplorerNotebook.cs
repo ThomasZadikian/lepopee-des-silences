@@ -602,9 +602,9 @@ internal sealed partial class ExplorerNotebook : Control
             sketch.Modulate=new Color(1f,1f,1f,.75f);
             Text("RELEVÉ DE TERRAIN",new(423,758),new(228,24),17,softerInk);
         }
-        if(selectedEntry.Key.StartsWith("temple.library.",StringComparison.Ordinal))
+        if(selectedEntry.Key.StartsWith("temple.library.",StringComparison.Ordinal)||selectedEntry.Key==NativePrologueInventory.SilentPrayerId)
         {
-            Text("BIBLIOTHÈQUE DU TEMPLE",new(841,208),new(570,26),20,pageGold);
+            Text(selectedEntry.Location.ToUpperInvariant(),new(841,208),new(570,26),20,pageGold);
             Text(selectedEntry.Title,new(837,245),new(603,70),34,Light,true);
             Rule(new(842,324),582,new("#dcab7181"));
             Card(new(838,352),new(588,382),new("#100d1555"),new("#c19a5e77"));
@@ -636,6 +636,14 @@ internal sealed partial class ExplorerNotebook : Control
         }
         else
             Text($"◇  OBSERVÉE · {selectedEntry.ObservedHeading}",new(843,610),new(570,28),21,pageGold);
+    }
+
+    internal void VerifySilentPrayerJournal()
+    {
+        OpenDiscoveries();selectedDiscovery=NativePrologueInventory.SilentPrayerId;Render();
+        if(!journal.FindChildren("*","Label",true,false).OfType<Label>().Any(l=>l.Text.Contains("Ne viens pas à moi",StringComparison.Ordinal)))
+            throw new InvalidOperationException("Inscription absente du carnet des découvertes.");
+        motion?.Kill();FinishClose();
     }
 
     internal void VerifyLibraryJournal()

@@ -8,18 +8,18 @@ internal static class TempleAnnexLinks
         internal string Key=>"annexe-"+Id;
         internal string ScenePath=>"res://TempleAnnex-"+Id+".tscn";
         internal string MapPath=>"temple/annexes/"+Id+".json";
-        internal Vector2 RoomSize=>Id=="bibliotheque"?new(1984,1120):new(2400,1350);
-        internal Vector2 Entry=>Id=="bibliotheque"?new(992,992):Entrance;
-        internal Vector2 Exit=>Id=="bibliotheque"?new(992,1088):Door;
-        internal bool LegacyLayout(int layout)=>Id=="bibliotheque"&&layout==8;
+        internal Vector2 RoomSize=>Id is "bibliotheque" or "quartiers"?new(1984,1120):new(2400,1350);
+        internal Vector2 Entry=>Id is "bibliotheque" or "quartiers"?new(992,992):Entrance;
+        internal Vector2 Exit=>Id is "bibliotheque" or "quartiers"?new(992,1088):Door;
+        internal bool LegacyLayout(int layout)=>(Id=="bibliotheque"&&layout==8)||(Id=="quartiers"&&layout==9);
         internal Vector2 RestoreFoot(NativePrologueSave.Snapshot saved)=>new Vector2(saved.X,saved.Y)*
             (LegacyLayout(saved.TempleLayout)?RoomSize/new Vector2(2400,1350):Vector2.One);
     }
     internal static readonly Link[] All=[
         new("bibliotheque","Bibliothèque du temple","gallery",new(400,496),new(400,672),
             [new(332,440),new(332,305),new(344,265),new(367,237),new(400,216),new(435,237),new(457,266),new(470,305),new(470,440)],14),
-        new("quartiers","Quartiers des prêtresses","gallery",new(624,496),new(640,640),
-            [new(565,440),new(565,303),new(577,265),new(603,238),new(625,218),new(653,239),new(682,269),new(691,305),new(691,440)],9),
+        new("quartiers","Salle de prière des prêtresses","gallery",new(624,496),new(640,640),
+            [new(565,440),new(565,303),new(577,265),new(603,238),new(625,218),new(653,239),new(682,269),new(691,305),new(691,440)],15),
         new("culte","Sanctuaire ancien","temple",new(2040,576),new(2040,696),
             [new(2001,526),new(2006,350),new(2013,298),new(2035,265),new(2056,296),new(2072,350),new(2071,552)],10),
         new("atelier","Atelier des sceaux","lentilles",new(800,544),new(800,664),

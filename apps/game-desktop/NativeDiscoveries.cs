@@ -24,6 +24,9 @@ internal static class NativeDiscoveries
             entries.Add(new("temple.library."+ (i+1),$"Le monde d’autrefois — Livre {i+1}","Bibliothèque du temple",
                 "TÉMOIGNAGE TRADUIT",TempleLibraryTexts.Books[i],"DÉCHIFFRÉ","",null,
                 i==1?"res://assets/temple/annexes/bibliotheque/estrim.webp":null));
+        if(inventory.SilentPrayerRead)
+            entries.Add(new(NativePrologueInventory.SilentPrayerId,SilentPrayerTexts.Title,"Salle de prière des prêtresses",
+                "INSCRIPTION DÉCHIFFRÉE",SilentPrayerTexts.Inscription,"DÉCHIFFRÉE","",null,null));
         if(inventory.LensNoteObserved||inventory.LensRockObserved)
             entries.Add(new("temple.lentilles-passage","Le passage scellé","Chambre des lentilles",
                 inventory.LensNoteTranslated?"TRADUCTION DU PARCHEMIN":"INDICE",

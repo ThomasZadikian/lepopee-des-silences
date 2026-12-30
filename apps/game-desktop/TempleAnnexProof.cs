@@ -54,6 +54,7 @@ public partial class TempleAnnexProof : Node
                 if(!NativePrologueInventory.Equivalent(before,NativeProfile.Inventory.Export()))
                     throw new Exception("La visite d’annexe doit seulement mettre à jour le compteur des salles.");
                 var saved=room.VerifyRoom();
+                if(l.Id=="quartiers")await room.VerifyPrayerDiscovery();
                 NativePrologueTravel.Pass(tree,NativePrologueTravel.PrepareResume(saved)??throw new Exception("Reprise indisponible."));
                 await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);
                 if(tree.CurrentScene is not TempleAnnex resumed||resumed.RoomId!=l.Id)throw new Exception("Mauvaise annexe reprise.");

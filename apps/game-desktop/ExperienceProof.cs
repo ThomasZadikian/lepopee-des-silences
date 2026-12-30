@@ -81,6 +81,7 @@ internal static class ExperienceProof
         GD.Print("JOURNEY_XP_OK");
         VerifyTempleExploration();
         VerifyLibraryQuest();
+        VerifySilentPrayer();
         VerifyCampAndTempleQuests();
         VerifyContributions();
     }
@@ -111,6 +112,34 @@ internal static class ExperienceProof
         Check(NativePrologueInventory.Equivalent(saved.Export(),after.Export()),"Pas de récompense dupliquée.");
         Check(QuestRegistry.Prologue("Visiter",after,"Temple").Single(q=>q.Id=="temple-exploration").State==QuestState.Complete,"Résolution inscrite.");
         GD.Print("TEMPLE_EXPLORATION_QUEST_OK");
+    }
+
+    static void VerifySilentPrayer()
+    {
+        var bag=new NativePrologueInventory();
+        var mana=bag.ManaFor("thomas");
+        Check(!bag.TranslateSilentPrayer()&&!bag.SilentPrayerRead&&bag.ManaFor("thomas")==mana,
+            "Une inscription inconnue ne donne ni expérience ni dépense.");
+        Check(!NativeDiscoveries.Read(bag).Any(d=>d.Key==NativePrologueInventory.SilentPrayerId),
+            "Texte non traduit visible dans le carnet.");
+        bag.IntroduceArtsFromStory();
+        // Diverging XP bars must pay 1% of their own thresholds.
+        bag.Experience.Discover("prayer-test-level",DiscoveryKind.Quest,["mina"],1000);
+        Check(bag.TranslateSilentPrayer()&&bag.ManaFor("thomas")==mana-10&&bag.SilentPrayerRead,
+            "Analyse de la prière doit coûter 10 PM.");
+        Check(bag.Experience.Read("porteur").Total==10&&bag.Experience.Read("thomas").Total==10&&
+            bag.Experience.Read("mane").Total==10&&bag.Experience.Read("mina").Total==1020,
+            "Chaque allié reçoit un pour cent de son propre palier.");
+        Check(bag.LatestDiscovery is {Percent:1,Gains.Count:4}&&
+            NativeDiscoveries.Read(bag).Single(d=>d.Key==NativePrologueInventory.SilentPrayerId).Clue==SilentPrayerTexts.Inscription,
+            "Texte et gain exacts dans les découvertes.");
+        Check(!QuestRegistry.Prologue("Test",bag,"Salle de prière des prêtresses").Any(q=>q.Id==NativePrologueInventory.SilentPrayerId),
+            "La prière n'est pas une quête.");
+        var saved=bag.Export();
+        bag=NativePrologueInventory.Restore(saved);
+        Check(bag.SilentPrayerRead&&!bag.TranslateSilentPrayer()&&NativePrologueInventory.Equivalent(saved,bag.Export()),
+            "La lecture persiste, aucune seconde dépense ni récompense.");
+        GD.Print("SILENT_PRAYER_RULES_OK");
     }
 
     static void VerifyLibraryQuest()

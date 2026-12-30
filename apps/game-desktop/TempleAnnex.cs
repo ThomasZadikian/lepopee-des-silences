@@ -29,7 +29,7 @@ public partial class TempleAnnex : Node2D
     bool EncounterEnabled=>connected&&AnnexEncounterLedger.Eligible(link.Key)&&!OS.GetCmdlineUserArgs().Contains("--annex-flow-smoke")&&!OS.GetCmdlineUserArgs().Contains("--world-clock-smoke");
     static readonly int[] Rows=[0,1,2,4,3];
     CampGrid Grid=>scenery.Grid;
-    bool CanExplore=>!encounterOpening&&!transitioning&&!menu.Visible&&!notebook.IsOpen&&!arts.BlocksMovement&&!LibraryDialogueOpen&&!RelicDialogueOpen;
+    bool CanExplore=>!encounterOpening&&!transitioning&&!menu.Visible&&!notebook.IsOpen&&!arts.BlocksMovement&&!LibraryDialogueOpen&&!RelicDialogueOpen&&!PrayerDialogueOpen;
 
     public override void _Ready()
     {
@@ -116,9 +116,9 @@ public partial class TempleAnnex : Node2D
         menu.AddChoice("Sauvegarder",ManualSave);
         menu.AddChoice("Reprendre",()=>menu.Hide());
         menu.AddChoice("Retour au titre",()=>{if(!connected||TrySave())GetTree().ChangeSceneToFile(NativeProfile.MenuScene);});
-        arts=new ExplorationArtPalette(this,world,hud,()=>!transitioning&&!menu.Visible&&!notebook.IsOpen&&!LibraryDialogueOpen&&!RelicDialogueOpen,Party,
+        arts=new ExplorationArtPalette(this,world,hud,()=>!transitioning&&!menu.Visible&&!notebook.IsOpen&&!LibraryDialogueOpen&&!RelicDialogueOpen&&!PrayerDialogueOpen,Party,
             veil,Save,path.Clear,Grid.Can,-1998,1,reduced);
-        BuildLibraryUi();BuildRelicUi();
+        BuildLibraryUi();BuildRelicUi();BuildPrayerUi();
         artButton.Disabled=!NativeProfile.ArtsIntroduced;
         NativeUi.VerifyExplorationNavigation(notebookButton,artButton,menuButton);
     }
@@ -131,11 +131,12 @@ public partial class TempleAnnex : Node2D
     public override void _UnhandledInput(InputEvent e)
     {
         if(transitioning||encounterOpening)return;
+        if(PrayerDialogueOpen){PrayerInput(e);return;}
         if(RelicDialogueOpen){RelicInput(e);return;}
         if(LibraryDialogueOpen){LibraryInput(e);return;}
         if(menu.Visible){if(e is InputEventKey{Pressed:true,Echo:false} k&&k.IsActionPressed(GameControls.Cancel))menu.Hide();return;}
         if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
-        if(RelicInput(e)||LibraryInput(e))return;
+        if(RelicInput(e)||LibraryInput(e)||PrayerInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} key)
         {
             if(key.IsActionPressed(GameControls.Cancel))OpenMenu();
@@ -165,11 +166,11 @@ public partial class TempleAnnex : Node2D
             if(EncounterEnabled&&NativeProfile.Inventory.AnnexEncounters.EncounterPending(link.Key)){BeginEncounter();return;}
             if(veil.Active&&veil.Advance(dt))Save();
             var direction=controls?ExplorationMovement.Direction():Vector2.Zero;
-            if(direction!=Vector2.Zero){relicPending=false;libraryPending=0;path.Clear();foot=ExplorationMovement.Move(foot,direction,185*dt,Grid.Can);}
+            if(direction!=Vector2.Zero){relicPending=false;libraryPending=0;prayerPending=false;path.Clear();foot=ExplorationMovement.Move(foot,direction,185*dt,Grid.Can);}
             else foot=ExplorationMovement.Follow(foot,path,185*dt,Grid.Can,out _);
-            TickLibrary();TickRelic();
+            TickLibrary();TickRelic();TickPrayer();
             if(encounterOpening)return;
-            if(LibraryDialogueOpen||RelicDialogueOpen){Layout(0,dt);return;}
+            if(LibraryDialogueOpen||RelicDialogueOpen||PrayerDialogueOpen){Layout(0,dt);return;}
             if(connected&&ExplorationPassageSequence.Reached(previous,foot,link.Exit,Grid,46)){Return();return;}
             if(EncounterEnabled)
             {
@@ -212,9 +213,9 @@ public partial class TempleAnnex : Node2D
         light.Apply(hero,foot/extent,.42f);
         scenery.Update(foot,dt,0,flip);
         darkLights?.Update(foot,hero.Scale.X*128/TempleScene.HeroCellSize,flip,dt);
-        arts.Layout(foot,hero,dt,LibraryArtTargets(),applyLight:(sprite,at)=>light.Apply(sprite,at/extent,.35f));
+        arts.Layout(foot,hero,dt,LibraryArtTargets().Concat(PrayerArtTargets()),applyLight:(sprite,at)=>light.Apply(sprite,at/extent,.35f));
         exitMarker?.Update(elapsed,!transitioning);
-        notebookButton.Visible=artButton.Visible=menuButton.Visible=!menu.Visible&&!transitioning&&!LibraryDialogueOpen&&!RelicDialogueOpen;
+        notebookButton.Visible=artButton.Visible=menuButton.Visible=!menu.Visible&&!transitioning&&!LibraryDialogueOpen&&!RelicDialogueOpen&&!PrayerDialogueOpen;
         LayoutLibrary();LayoutRelic();
         artButton.Disabled=!NativeProfile.ArtsIntroduced||transitioning;hud.QueueRedraw();
     }
@@ -238,10 +239,12 @@ public partial class TempleAnnex : Node2D
             if(Grid.Can(piece.Foot-new Vector2(0,piece.Radius.Y*.38f))||piece.Sprite.ZIndex!=TempleAtriumScenery.Depth(piece.Foot.Y))
                 throw new Exception("Objet traversable ou profondeur invalide : "+piece.Id);
         }
-        foreach(var p in new Vector2[]{new(700,900),new(1200,750),new(1700,900)}.Select(p=>p*extent/new Vector2(2400,1350)))
+        var verificationPoints=IsPrayerRoom?new Vector2[]{new(.35f,.805f),new(.5f,.75f),new(.65f,.805f)}:
+            new Vector2[]{new(700,900),new(1200,750),new(1700,900)}.Select(p=>p/new Vector2(2400,1350)).ToArray();
+        foreach(var p in verificationPoints.Select(p=>p*extent))
             if(!Grid.Can(p)||Grid.Path(foot,p).Length==0)
                 throw new Exception("Zone de jeu inaccessible : "+link.Id+" "+p);
-        var central=new Vector2(1200,750)*extent/new Vector2(2400,1350);
+        var central=verificationPoints[1]*extent;
         Go(central);for(int i=0;i<2000&&path.Count>0;i++)Tick(.05f,false);
         if(foot.DistanceTo(central)>5)throw new Exception("Déplacement interne invalide.");
         // Check real keyboard walking in the open centre, including the
