@@ -30,12 +30,12 @@ public partial class GhostQuestProof : Node
         Check(curse.Magnitude==3&&curse.ExpiresAtTick-clock==5*CombatTime.TicksPerTurn&&curse.Stacks==1,"Malédiction 3 dégâts sur 5 tours.");
         Check(target.EffectiveSpeed<target.BaseStatSnapshot.Speed,"Malédiction ralentit.");
         resolver.Resolve(battle,ghost,GhostEnemySkills.TormentSkill(),[target]);
-        Check(target.StatusEffects.Count(e=>e.Key==GhostEnemySkills.Curse)==1&&target.StatusEffects.Single(e=>e.Key==GhostEnemySkills.Curse).Stacks==1,"Malédiction ne se cumule pas.");
+        Check(target.StatusEffects.Count(e=>e.Key==GhostEnemySkills.Curse)==1&&target.StatusEffects.Single(e=>e.Key==GhostEnemySkills.Curse).Stacks==2,"Malédiction cumule ses dégâts, pas le ralentissement.");
         target.DebugSetVitals(target.MaxVitality,0);
         for(int i=1;i<=5;i++)
         {
             var ticks=target.TickStatusEffects(clock+i*CombatTime.TicksPerTurn);
-            Check(ticks.Any(t=>t.EffectKey==GhostEnemySkills.Curse&&t.Amount==3)&&target.CurrentVitality==target.MaxVitality-3*i,"Tick magique fixe "+i);
+            Check(ticks.Any(t=>t.EffectKey==GhostEnemySkills.Curse&&t.Amount==6)&&target.CurrentVitality==target.MaxVitality-6*i,"Tick magique fixe "+i);
         }
         Check(!target.StatusEffects.Any(e=>e.Key==GhostEnemySkills.Curse)&&target.EffectiveSpeed==target.BaseStatSnapshot.Speed,"Malédiction expire et la vitesse revient.");
 

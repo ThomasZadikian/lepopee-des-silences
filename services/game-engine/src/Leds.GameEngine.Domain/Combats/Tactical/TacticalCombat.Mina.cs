@@ -8,10 +8,10 @@ public sealed partial class TacticalCombat
         unit.IsDefeated ? null : ChangeFormationRank(unit, SideBattleRank.Front);
 
     public void StackMinaPrimaryBomb(Combatant target, CombatStatusEffect old, Combatant actor) =>
-        target.ReplaceStatusEffect(CombatStatusEffect.Rehydrate(
-            old.Key, old.DisplayName, old.Kind, old.EmotionalType, old.Stat, old.Magnitude, old.Stacks + 1,
-            old.TickInterval, old.NextTickAtTick, old.ExpiresAtTick,
-            stackOrigins: [.. old.StackOrigins, new CombatStatusOrigin(actor.Id.Value, MinaCombatKit.EchoName, actor.DisplayName)]));
+        target.ApplyStatusEffect(CombatStatusEffect.Create(
+            old.Key, old.DisplayName, old.Kind, StatusClockFor(target.Id.Value),
+            3 * CombatTime.TicksPerTurn, old.Magnitude, tickInterval: old.TickInterval,
+            sourceCombatantId: actor.Id.Value, sourceActionName: MinaCombatKit.EchoName, sourceCasterName: actor.DisplayName));
 
     public void StackMinaSlow(Combatant target, CombatStatusEffect old, Combatant mina) =>
         target.ReplaceStatusEffect(CombatStatusEffect.Rehydrate(

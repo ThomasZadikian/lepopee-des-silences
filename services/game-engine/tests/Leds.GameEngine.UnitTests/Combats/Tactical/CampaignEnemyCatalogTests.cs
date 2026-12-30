@@ -78,7 +78,7 @@ public sealed class CampaignEnemyCatalogTests
             var effect=CampaignStatusCatalog.Create(spec,0);
             Assert.Equal(5*CombatTime.TicksPerTurn,effect.ExpiresAtTick);
             Assert.Equal(spec.Magnitude,effect.Magnitude);
-            Assert.True(CampaignStatusCatalog.Replaces(effect));
+            Assert.Equal(spec == slow, CampaignStatusCatalog.Replaces(effect));
         }
         Assert.Equal(CombatTime.TicksPerTurn+1,CampaignStatusCatalog.Blind.DurationTicks);
         Assert.Equal(CampaignStatusCatalog.Poison,AnnexEnemySkills.PoisonSpec());

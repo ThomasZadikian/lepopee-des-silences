@@ -278,7 +278,8 @@ public sealed class MinaCombatKitTests
         resolver.Resolve(battle, mina, gold, [enemy]);
         resolver.Resolve(battle, mina, gold, [enemy]);
         resolver.Resolve(battle, mina, gold, [ally]);
-        MinaCombatKit.Find(enemy, MinaCombatKit.GoldDamage)!.Magnitude.Should().Be(4);
+        MinaCombatKit.Find(enemy, MinaCombatKit.GoldDamage)!.Stacks.Should().Be(2);
+        MinaCombatKit.Find(enemy, MinaCombatKit.GoldDamage)!.PeekPerTickAmount(100).Should().Be(4);
         MinaCombatKit.Find(ally, MinaCombatKit.GoldHeal)!.IsPermanent.Should().BeTrue();
         MinaCombatKit.Find(ally, MinaCombatKit.GoldHeal)!.Magnitude.Should().Be(5);
         mina.ApplyVitalityDamage(mina.CurrentVitality - 9);

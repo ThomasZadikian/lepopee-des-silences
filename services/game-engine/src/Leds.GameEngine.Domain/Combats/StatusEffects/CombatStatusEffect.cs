@@ -6,7 +6,7 @@ namespace Leds.GameEngine.Domain.Combats.StatusEffects;
 
 /// <summary>
 /// A durable effect on a combatant that advances with holder activations. Periodic effects
-/// (DoT/HoT) apply <see cref="Magnitude"/> × <see cref="Stacks"/> every
+/// (DoT/HoT) apply the sum of their individual application magnitudes every
 /// <see cref="TickInterval"/> ticks; all effects end at <see cref="ExpiresAtTick"/>.
 /// Stat modifiers and control effects have <see cref="TickInterval"/> = 0.
 /// </summary>
@@ -38,10 +38,11 @@ public sealed class CombatStatusEffect
         EmotionalType = emotionalType;
         Stat = stat;
         Magnitude = magnitude;
-        _stackOrigins = stackOrigins?.Take(5).ToList()
-            ?? stackSourceIds?.Take(5).Select(id => new CombatStatusOrigin(id)).ToList()
+        var preservedStacks = stacks;
+        _stackOrigins = stackOrigins?.Take(preservedStacks).ToList()
+            ?? stackSourceIds?.Take(preservedStacks).Select(id => new CombatStatusOrigin(id)).ToList()
             ?? [];
-        while (_stackOrigins.Count < stacks)
+        while (_stackOrigins.Count < preservedStacks)
             _stackOrigins.Add(new CombatStatusOrigin());
         TickInterval = tickInterval;
         NextTickAtTick = nextTickAtTick;
@@ -99,6 +100,11 @@ public sealed class CombatStatusEffect
     public bool IsPeriodic => TickInterval > 0
         && (Kind is StatusEffectKind.DamageOverTime or StatusEffectKind.HealOverTime or StatusEffectKind.GuardOverTime);
 
+    public bool IsVitalityPeriodic => IsVitalityPeriodicKind(Kind, TickInterval);
+
+    private static bool IsVitalityPeriodicKind(StatusEffectKind kind, int interval) =>
+        interval > 0 && kind is StatusEffectKind.DamageOverTime or StatusEffectKind.HealOverTime;
+
     /// <summary>
     /// Creates a new effect anchored to the holder's status clock. <paramref name="durationTicks"/>
     /// is how long it lasts; <paramref name="tickInterval"/> = 0 for non-periodic effects.
@@ -123,13 +129,14 @@ public sealed class CombatStatusEffect
         int affinityPriority = 0,
         string? sourceActionName = null,
         string? sourceCasterName = null,
-        bool sourceIsPhysical = false)
+        bool sourceIsPhysical = false,
+        int extraFlatHealingTicks = 0)
     {
         if (string.IsNullOrWhiteSpace(key))
             throw new DomainException("Status effect key is required.");
         if (!isPermanent && durationTicks <= 0)
             throw new DomainException("Status effect duration must be positive.");
-        if (stacks is < 1 or > 5)
+        if (stacks < 1 || (stacks > 5 && !IsVitalityPeriodicKind(kind, tickInterval)))
             throw new DomainException("Status effect stacks must be between one and five.");
         if (kind == StatusEffectKind.AffinityModifier
             && (emotionalType is null || (affinityOutcome is null && magnitude == 0)))
@@ -159,7 +166,9 @@ public sealed class CombatStatusEffect
             null,
             affinityOutcome,
             affinityPriority,
-            Enumerable.Repeat(new CombatStatusOrigin(sourceCombatantId, sourceActionName, sourceCasterName, sourceIsPhysical), stacks).ToArray());
+            Enumerable.Repeat(new CombatStatusOrigin(sourceCombatantId, sourceActionName, sourceCasterName, sourceIsPhysical,
+                ExtraHealingUntilTick: kind == StatusEffectKind.HealOverTime && extraFlatHealingTicks > 0
+                    ? currentTick + interval * extraFlatHealingTicks : null), stacks).ToArray());
     }
 
     public static CombatStatusEffect Rehydrate(
@@ -178,27 +187,31 @@ public sealed class CombatStatusEffect
     public bool IsExpired(int currentTick) => !IsPermanent && currentTick >= ExpiresAtTick;
 
     /// <summary>
-    /// Re-applying the same effect adds stacks (capped) — remaining duration is
+    /// Re-applying the same effect adds stacks (uncapped for DoT/HoT) — remaining duration is
     /// NEVER touched by stacking (e.g. 2 stacks of poison with 7 ticks left, re-cast
     /// a 3rd time, stays at 3 stacks / 7 ticks left). The only way to change remaining
     /// duration is <see cref="ExtendDuration"/>, an explicit skill/effect mechanic
     /// (e.g. l'Écrivain's "Écriture continuelle").
     /// </summary>
-    public void Reinforce(CombatStatusEffect reinforcement, int maxStacks = 5)
+    public void Reinforce(CombatStatusEffect reinforcement, int maxStacks = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(reinforcement);
-        var cappedMaximum = Math.Min(5, Math.Max(1, maxStacks));
+        var cappedMaximum = Math.Max(1, IsVitalityPeriodic ? maxStacks : Math.Min(5, maxStacks));
         foreach (var origin in reinforcement.StackOrigins)
         {
             if (_stackOrigins.Count >= cappedMaximum)
                 break;
-            _stackOrigins.Add(origin);
+            // The first cast owns timing; every subsequent cast owns its own power and source.
+            var incomingMagnitude = origin.MagnitudeOverride ?? reinforcement.Magnitude;
+            _stackOrigins.Add(IsVitalityPeriodic
+                ? origin with { MagnitudeOverride = incomingMagnitude == Magnitude ? null : incomingMagnitude }
+                : origin);
         }
     }
 
-    public void Reinforce(int additionalStacks, int maxStacks = 5)
+    public void Reinforce(int additionalStacks, int maxStacks = int.MaxValue)
     {
-        var cappedMaximum = Math.Min(5, Math.Max(1, maxStacks));
+        var cappedMaximum = Math.Max(1, IsVitalityPeriodic ? maxStacks : Math.Min(5, maxStacks));
         for (var index = 0; index < Math.Max(0, additionalStacks); index++)
         {
             if (_stackOrigins.Count >= cappedMaximum)
@@ -239,11 +252,39 @@ public sealed class CombatStatusEffect
         if (!IsPeriodic)
             return 0;
 
-        var perTick = IsMagnitudePercentOfMax
-            ? (int)Math.Round(maxVitalityForPercent * (Magnitude / 100.0))
-            : Magnitude;
+        return PerTickAmountAt(NextTickAtTick, maxVitalityForPercent);
+    }
 
-        return perTick * Stacks;
+    // Resolve percentages once over the accumulated power; distribute integer rounding
+    // across applications so per-source critical rolls cannot lose or invent HP.
+    public int[] TickAmountsByStack(int scheduledTick, int maxVitalityForPercent)
+    {
+        var amounts = new int[Stacks];
+        decimal cumulative = 0;
+        int previous = 0;
+        for (int i = 0; i < Stacks; i++)
+        {
+            var origin = _stackOrigins[i];
+            int magnitude = origin.MagnitudeOverride ?? Magnitude;
+            decimal raw = IsMagnitudePercentOfMax
+                ? maxVitalityForPercent * (decimal)magnitude / 100m : magnitude;
+            if (origin.ExtraHealingUntilTick is { } until && scheduledTick <= until)
+                raw += 1;
+            cumulative += raw;
+            int rounded = (int)Math.Clamp(Math.Round(cumulative), 0m, int.MaxValue);
+            amounts[i] = rounded - previous;
+            previous = rounded;
+        }
+        return amounts;
+    }
+
+    private int PerTickAmountAt(int tick, int maxVitalityForPercent)
+    {
+        if (IsVitalityPeriodic)
+            return TickAmountsByStack(tick, maxVitalityForPercent).Sum();
+        var perStack = IsMagnitudePercentOfMax
+            ? (int)Math.Round(maxVitalityForPercent * (Magnitude / 100.0)) : Magnitude;
+        return perStack * Stacks;
     }
 
     /// <summary>
@@ -261,11 +302,8 @@ public sealed class CombatStatusEffect
         var total = 0;
         while (NextTickAtTick <= currentTick && NextTickAtTick <= ExpiresAtTick)
         {
-            var perTick = IsMagnitudePercentOfMax
-                ? (int)Math.Round(maxVitalityForPercent * (Magnitude / 100.0))
-                : Magnitude;
-            int amount=perTick*Stacks;
-            total += transformTick?.Invoke(NextTickAtTick,amount)??amount;
+            int amount = PerTickAmountAt(NextTickAtTick, maxVitalityForPercent);
+            total = (int)Math.Clamp((long)total + (transformTick?.Invoke(NextTickAtTick, amount) ?? amount), 0, int.MaxValue);
             NextTickAtTick += TickInterval;
         }
 
@@ -275,4 +313,4 @@ public sealed class CombatStatusEffect
 
 /// <summary>Source captured at application, retained independently of the caster's later state.</summary>
 public sealed record CombatStatusOrigin(Guid? CasterId = null, string? ActionName = null, string? CasterName = null,
-    bool IsPhysical = false);
+    bool IsPhysical = false, int? MagnitudeOverride = null, int? ExtraHealingUntilTick = null);

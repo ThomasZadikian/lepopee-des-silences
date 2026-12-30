@@ -54,7 +54,9 @@ public sealed partial class TacticalCombat
             tickInterval: periodic ? CombatTime.TicksPerTurn : 0, stat: stat,
             isMagnitudePercentOfBaseStat: asPercent, isPermanent: turns == 0,
             sourceCombatantId: source.Id.Value, sourceActionName: action ?? name, sourceCasterName: source.DisplayName);
-        if (!add)
+        if (effect.IsVitalityPeriodic)
+            target.ApplyStatusEffect(effect);
+        else if (!add)
             target.ReplaceStatusEffect(effect);
         else if (WatcherStatus(target, key) is { } previous && !periodic)
         {

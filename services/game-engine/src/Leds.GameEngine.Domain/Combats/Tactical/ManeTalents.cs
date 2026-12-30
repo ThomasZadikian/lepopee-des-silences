@@ -136,22 +136,17 @@ public static class ManeTalents
     public static CombatStatusEffect? Effect(Combatant target, string key) =>
         target.StatusEffects.FirstOrDefault(effect => effect.Key == key);
 
-    public static void RemoveRegeneration(Combatant target)
-    {
-        target.RemoveStatusEffect(CompassionRegeneration);
-        target.RemoveStatusEffect(CompassionRegeneration + ".remainder");
-    }
-
     public static void ApplyStatus(TacticalCombat battle, Combatant target, Combatant caster, CombatantSkill skill,
         string key, string display, StatusEffectKind kind, int amount, int turns, CombatStat stat = CombatStat.None,
-        bool baseStatPercent = false, bool percentOfMax = false)
+        bool baseStatPercent = false, bool percentOfMax = false, int extraFlatHealingTicks = 0)
     {
         var periodic = kind is StatusEffectKind.DamageOverTime or StatusEffectKind.HealOverTime;
         var duration = turns * CombatTime.TicksPerTurn + (periodic ? 0 : 1);
         target.ReplaceStatusEffect(CombatStatusEffect.Create(key, display, kind, battle.StatusClockFor(target.Id.Value),
             duration, amount, tickInterval: periodic ? CombatTime.TicksPerTurn : 0, stat: stat,
             isMagnitudePercentOfBaseStat: baseStatPercent, isMagnitudePercentOfMax: percentOfMax,
-            sourceCombatantId: caster.Id.Value, sourceActionName: skill.DisplayName, sourceCasterName: caster.DisplayName));
+            sourceCombatantId: caster.Id.Value, sourceActionName: skill.DisplayName, sourceCasterName: caster.DisplayName,
+            extraFlatHealingTicks: extraFlatHealingTicks));
     }
 
     public static decimal IncomingDamageMultiplier(Combatant target) =>

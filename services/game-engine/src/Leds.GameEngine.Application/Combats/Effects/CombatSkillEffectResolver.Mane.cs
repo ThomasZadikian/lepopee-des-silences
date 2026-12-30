@@ -85,17 +85,16 @@ public sealed partial class CombatSkillEffectResolver
         Combatant target, int total, List<CombatLogEntryDto> log)
     {
         const int turns = 5;
-        const string remainderKey = ManeTalents.CompassionRegeneration + ".remainder";
-        ManeTalents.RemoveRegeneration(target);
         if (total <= 0) return;
 
-        if (total / turns > 0)
-            ManeTalents.ApplyStatus(battle, target, actor, skill, ManeTalents.CompassionRegeneration, "Compassion",
-                StatusEffectKind.HealOverTime, total / turns, turns);
-        if (total % turns > 0)
-            ManeTalents.ApplyStatus(battle, target, actor, skill, remainderKey, "Compassion",
-                StatusEffectKind.HealOverTime, 1, total % turns);
-        log.Add(CreateLog("StatusApplied", $"{target.DisplayName} récupère {total} PV sur les 5 prochains tours.",
+        // One status with an exact integer distribution per application, sharing
+        // the first cast's expiry. The remainder is +1 on its first few ticks,
+        // never a second independently refreshed status.
+        ManeTalents.ApplyStatus(battle, target, actor, skill, ManeTalents.CompassionRegeneration, "Compassion",
+            StatusEffectKind.HealOverTime, total / turns, turns, extraFlatHealingTicks: total % turns);
+        var active = ManeTalents.Effect(target, ManeTalents.CompassionRegeneration)!;
+        var remaining = (active.ExpiresAtTick - battle.StatusClockFor(target.Id.Value)) / CombatTime.TicksPerTurn;
+        log.Add(CreateLog("StatusApplied", $"Compassion : {active.Stacks} application(s), prochain soin {active.PeekPerTickAmount(target.MaxVitality)} PV, {remaining} tour(s).",
             actor, skill, [target]));
     }
 

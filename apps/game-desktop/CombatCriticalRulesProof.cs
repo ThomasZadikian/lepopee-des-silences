@@ -96,6 +96,21 @@ internal static class CombatCriticalRulesProof
            normal.Critical||fight.DamageMeter.Snapshot().Entries.Single(e=>e.SkillName==dotKey).Periodic!=26||
            fight.DamageMeter.Snapshot().Entries.Single(e=>e.SkillName==dotKey).PeriodicCriticalHits!=1)
             throw new Exception("DoT/HoT : jets distincts, critique propagé au rejeu et compteur sans double comptage.");
+        var existingHot=actor.StatusEffects.Single(e=>e.Key==hotKey);
+        int expiry=existingHot.ExpiresAtTick, scheduled=existingHot.NextTickAtTick;
+        actor.ApplyStatusEffect(CombatStatusEffect.Create(hotKey,hotKey,StatusEffectKind.HealOverTime,
+            fight.StatusClockFor(actor.Id.Value),turn*5,magnitude:7,tickInterval:turn,sourceCombatantId:actor.Id.Value));
+        if(existingHot.Stacks!=2||existingHot.ExpiresAtTick!=expiry||existingHot.NextTickAtTick!=scheduled)
+            throw new Exception("Le HoT cumulé conserve la cadence et l’échéance originales.");
+        var firstCritical=Crit(TickSeed(id,hotKey,actor,scheduled));
+        var secondCritical=Crit(TickSeed(id,hotKey,actor,scheduled)[..^1]+"1");
+        int expected=(firstCritical?CriticalHitCalibration.TacticalAmount(10):10)
+            +(secondCritical?CriticalHitCalibration.TacticalAmount(7):7);
+        var stacked=Tick(hotKey);
+        if(stacked.VitalityDelta!=-expected||stacked.Critical!=(firstCritical||secondCritical)
+            ||actor.StatusEffects.Any(e=>e.Key==hotKey))
+            throw new Exception("Les deux puissances et leurs critiques sont indépendants ; l’échéance retire toutes les charges.");
+        GD.Print("PERIODIC_STACKING_NATIVE_OK : soin cumulé, montants distincts, critiques par source et expiration.");
         GD.Print("HEAL_PERIODIC_CRITICAL_OK : soin direct, HoT et DoT, Focus, normal/critique, comptage.");
     }
 

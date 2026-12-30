@@ -932,7 +932,7 @@ public sealed class Combatant
         var existing = _statusEffects.FirstOrDefault(
             e => string.Equals(e.Key, effect.Key, StringComparison.OrdinalIgnoreCase));
 
-        if (existing is not null && (Tactical.CampaignStatusCatalog.Replaces(effect)||effect.Key==Tactical.AnnexEnemySkills.PasteStatus))
+        if (existing is not null && !effect.IsVitalityPeriodic && (Tactical.CampaignStatusCatalog.Replaces(effect)||effect.Key==Tactical.AnnexEnemySkills.PasteStatus))
         { _statusEffects.Remove(existing); _statusEffects.Add(effect); }
         else if (existing is not null)
             existing.Reinforce(effect);
@@ -942,7 +942,10 @@ public sealed class Combatant
 
     internal void ReplaceStatusEffect(CombatStatusEffect status)
     {
-        RemoveStatusEffect(status.Key);
+        // Periodic vitality effects always use the general accumulation rule, even
+        // when a legacy skill calls the replacement helper for its other statuses.
+        if (!status.IsVitalityPeriodic)
+            RemoveStatusEffect(status.Key);
         ApplyStatusEffect(status);
     }
 

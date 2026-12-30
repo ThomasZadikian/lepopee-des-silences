@@ -185,7 +185,7 @@ public static class CombatPersistenceMapper
             e.StackSourceIds.ToArray(),
             e.AffinityOutcome is null ? null : (int)e.AffinityOutcome.Value,
             e.AffinityPriority,
-            e.StackOrigins.Any(source => source.ActionName is not null || source.CasterName is not null || source.IsPhysical)
+            e.StackOrigins.Any(source => source.ActionName is not null || source.CasterName is not null || source.IsPhysical || source.MagnitudeOverride.HasValue || source.ExtraHealingUntilTick.HasValue)
                 ? e.StackOrigins.ToArray()
                 : null)).ToArray();
 

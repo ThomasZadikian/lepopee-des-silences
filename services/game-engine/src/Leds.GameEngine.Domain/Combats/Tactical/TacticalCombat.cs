@@ -561,11 +561,12 @@ public sealed partial class TacticalCombat : ICombatContext
     private (int Amount,bool Critical) RollPeriodicCritical(Combatant target,CombatStatusEffect effect,int scheduled,int amount)
     {
         if(amount<=0||effect.Stacks<=0)return (amount,false);
-        int perStack=amount/effect.Stacks;
+        var stackAmounts = effect.TickAmountsByStack(scheduled, target.MaxVitality);
         int total=0;bool any=false;
         for(int i=0;i<effect.Stacks;i++)
         {
-            var id=effect.StackSourceIds[i];
+            int perStack=stackAmounts[i];
+            var id=effect.StackOrigins[i].CasterId;
             var caster=id.HasValue?AllCombatants.FirstOrDefault(unit=>unit.Id.Value==id.Value):null;
             bool crit=caster is not null&&perStack>0&&DeterministicCombatRoll.UnitInterval(
                 FormattableString.Invariant($"periodic-crit|{Id.Value:N}|{target.Id.Value:N}|{effect.Key}|{scheduled}|{id:N}|{i}"))

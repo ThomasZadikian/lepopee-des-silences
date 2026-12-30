@@ -7,11 +7,13 @@ public partial class SideBattle
 {
     private static string StatusCaption(CombatantStatusEffectDto status)
     {
-        if(status.IsPermanent || status.TicksRemaining is not int remaining)return status.DisplayName;
+        var name=status.Key==CombatArts.VeilStatus?"Voile":status.DisplayName;
+        if(status.Kind is "DamageOverTime" or "HealOverTime")
+            name += status.Stacks > 1 ? $" ×{status.Stacks}" : "";
+        if(status.IsPermanent || status.TicksRemaining is not int remaining)return name;
         // The veil lasts through the end of the last protected activation.
         if(status.Key==CombatArts.VeilStatus)remaining--;
         var turns=Math.Max(1, (remaining + (long)CombatTime.TicksPerTurn - 1) / CombatTime.TicksPerTurn);
-        var name=status.Key==CombatArts.VeilStatus?"Voile":status.DisplayName;
         return $"{name} · {turns} tour{(turns==1?"":"s")}";
     }
 

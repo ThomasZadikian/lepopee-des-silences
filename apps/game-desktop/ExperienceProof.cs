@@ -185,7 +185,7 @@ internal static class ExperienceProof
             target.ApplyStatusEffect(AnnexEnemySkills.CanonicalPoison(battle.StatusClockFor(target.Id.Value)));
             session.Send(new("item",actor.Id.Value,target.Id.Value,Item:item.Id.Value)).GetAwaiter().GetResult();
             var poison=target.StatusEffects.Single(s=>s.Key==AnnexEnemySkills.Poison);
-            Check(item.Quantity==0&&poison.Magnitude==7&&poison.Stacks==1&&poison.IsMagnitudePercentOfMax,"Poison canonique, remplacé et consommable dépensé.");
+            Check(item.Quantity==0&&poison.Magnitude==7&&poison.Stacks==2&&poison.IsMagnitudePercentOfMax,"Poison canonique, cumulé et consommable dépensé.");
         }
         GD.Print("TEMPLE_LIBRARY_QUEST_OK");
     }

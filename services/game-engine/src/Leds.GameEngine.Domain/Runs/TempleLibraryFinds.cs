@@ -7,7 +7,7 @@ namespace Leds.GameEngine.Domain.Runs;
 public static class TempleLibraryFinds
 {
     public const string HemlockKey="item.intro.hemlock-leaves";
-    public const string HemlockEffect="Inflige Poison à un allié ou un ennemi : 7 % des PV maximum par tour pendant 5 tours.";
+    public const string HemlockEffect="Inflige Poison à un allié ou un ennemi : 7 % des PV maximum par tour pendant 5 tours. Cumulable sans renouveler la durée.";
     public static RunItem CreateHemlock()=>RunItem.Create(HemlockKey,"Feuilles de ciguë",
         "Une feuille séchée retrouvée entre les pages d’un ancien livre.",
         RunItemType.Consumable,RunItemRarity.Common,1,RunItemEffectType.Poison,7,

@@ -176,16 +176,12 @@ public static class MinaCombatKit
         var clock = battle.StatusClockFor(target.Id.Value);
         var effect = CombatStatusEffect.Create(key, name, kind, clock,
             turns * CombatTime.TicksPerTurn + (tickEveryTurns > 0 ? 0 : 1),
-            magnitude: (addMagnitude ? prior?.Magnitude ?? 0 : 0) + amount,
+            magnitude: (tickEveryTurns == 0 && addMagnitude ? prior?.Magnitude ?? 0 : 0) + amount,
             tickInterval: tickEveryTurns * CombatTime.TicksPerTurn, stat: stat,
             isMagnitudePercentOfBaseStat: isStatPercent, isMagnitudePercentOfMax: isMaxVitalityPercent,
             isPermanent: turns == 0, sourceCombatantId: source.Id.Value, sourceActionName: action ?? name,
             sourceCasterName: source.DisplayName);
-        // Accumulation is represented as one amount rather than silently capping authored stacks at five.
-        if (addMagnitude && prior is { IsPeriodic: true })
-            effect = CombatStatusEffect.Rehydrate(key, name, kind, null, stat, effect.Magnitude, 1, effect.TickInterval,
-                prior.NextTickAtTick, effect.ExpiresAtTick, isMaxVitalityPercent,
-                isPermanent: effect.IsPermanent, stackOrigins: effect.StackOrigins);
+        // Periodic vitality statuses now share the same stacking and expiry rule.
         target.ReplaceStatusEffect(effect);
     }
 

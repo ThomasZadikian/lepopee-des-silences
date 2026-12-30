@@ -28,7 +28,7 @@ public static class CampaignStatusCatalog
             actor.RemoveStatusEffect(DazzledKey);
     }
     public static bool Replaces(CombatStatusEffect effect)=>
-        (effect.Key==PoisonKey&&effect.IsMagnitudePercentOfMax)||(effect.Key==SlowKey&&effect.IsMagnitudePercentOfBaseStat)||effect.Key==CurseKey||effect.Key==DazzledKey;
+        (effect.Key==SlowKey&&effect.IsMagnitudePercentOfBaseStat)||effect.Key==DazzledKey;
     public static bool FixedMagnitude(SkillStatusEffectSpec spec)=>
         (spec.Key==PoisonKey&&spec.MagnitudeIsPercentOfMax)||spec.Key==CurseKey||spec.Key==DazzledKey;
     public static CombatStatusEffect Create(SkillStatusEffectSpec spec,int clock,Guid? source=null,string? action=null,string? caster=null)
