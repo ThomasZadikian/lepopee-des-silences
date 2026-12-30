@@ -3,46 +3,8 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 
 // A real authored battle works on a private copy of the pre-fight checkpoint.
 // Only victory can consume the pending encounter and advance its meter.
-internal sealed class FolieBattleTransaction
+internal static class FolieBattleProof
 {
-    readonly NativePrologueSave.Snapshot checkpoint;
-    bool ended;
-    internal NativePrologueInventory Inventory {get;}
-    internal SideBattleSession Session {get;}
-
-    FolieBattleTransaction(NativePrologueSave.Snapshot checkpoint,NativePrologueInventory inventory)
-    {
-        this.checkpoint=checkpoint;
-        Inventory=inventory;
-        Session=SideBattleSession.StartScenario(PrologueFollyEncounter.Start(
-            string.IsNullOrWhiteSpace(checkpoint.Name)?"Porteur":checkpoint.Name.Trim(),DateTimeOffset.UtcNow,
-            inventory,inventory.FolieEncounters.Formation),inventory);
-    }
-
-    internal static FolieBattleTransaction Begin(NativePrologueInventory live,NativePrologueSave.Snapshot checkpoint)
-    {
-        if(checkpoint.Scene!="folie"||checkpoint.Bag is null||!NativePrologueSave.Valid(checkpoint)||
-           !live.ArtsIntroduced||!live.FolieEncounters.Pending||!NativePrologueInventory.Equivalent(checkpoint.Bag,live.Export()))
-            throw new InvalidOperationException("La rencontre de la Folie doit provenir d’un passage valide et en attente.");
-        var copy=NativePrologueInventory.Restore(checkpoint.Bag);
-        return new(checkpoint,copy);
-    }
-
-    internal NativePrologueSave.Snapshot? Finish(string status)
-    {
-        if(ended)throw new InvalidOperationException("Cette rencontre a déjà été terminée.");
-        if(Session.View.Status!=status||status=="Active")
-            throw new InvalidOperationException("Le verdict de la rencontre n’est pas encore confirmé.");
-        ended=true;
-        if(status!="Completed")return null;
-        Inventory.FolieEncounters.Complete();
-        Inventory.CommitExperience(Session,"folie."+Inventory.FolieEncounters.Completed);
-        var result=checkpoint with {Bag=Inventory.Export()};
-        if(!NativePrologueSave.Valid(result))
-            throw new InvalidOperationException("Le résultat de la rencontre ne peut pas être sauvegardé.");
-        return result;
-    }
-
     internal static void Verify()
     {
         var live=new NativePrologueInventory();
@@ -73,7 +35,12 @@ internal sealed class FolieBattleTransaction
                formed.Enemies.Select(e=>e.Id).Distinct().Count()!=watchers+particles||formed.CanFlee)
                 throw new Exception($"Formation invalide {formation}.");
         }
-        var tx=Begin(live,checkpoint);
+        var tx=CampaignBattleTransaction.Begin(live,checkpoint,CampaignEncounters.Folie);
+        try{tx.Finish("Completed");throw new Exception("Verdict prématuré accepté.");}catch(InvalidOperationException){}
+        var altered=NativePrologueInventory.Restore(checkpoint.Bag);
+        altered.Experience.Discover("invalid-transaction-test",Leds.GameEngine.Application.Progression.DiscoveryKind.Lore,["porteur"]);
+        try{_=CampaignBattleTransaction.Begin(altered,checkpoint,CampaignEncounters.Folie);throw new Exception("Checkpoint divergent accepté.");}catch(InvalidOperationException){}
+        Godot.GD.Print("CAMPAIGN_BATTLE_TRANSACTION_OK");
         var native=tx.Session;
         var fight=native.Run.RequireActiveTacticalCombat();
         var hero=fight.Allies.Single(a=>a.SourceDefinitionKey=="character.player.self");
@@ -146,7 +113,7 @@ internal sealed class FolieBattleTransaction
         try{tx.Finish("Completed");throw new Exception("Deuxième validation de victoire.");}
         catch(InvalidOperationException){}
         // Reload the exact pre-fight checkpoint and lose with live engine turns.
-        var lost=Begin(live,checkpoint);
+        var lost=CampaignBattleTransaction.Begin(live,checkpoint,CampaignEncounters.Folie);
         var loss=lost.Session;var losingFight=loss.Run.RequireActiveTacticalCombat();
         foreach(var ally in losingFight.Allies)ally.DebugSetVitals(1,0);
         foreach(var enemy in losingFight.Enemies)enemy.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);

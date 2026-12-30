@@ -47,7 +47,7 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
     // Explicit entry for authored narrative encounters, before enemy opening
     // turns. The existing clearing precedes the priestess; later scenario
     // encounters use this same entry, whereas training bypasses it.
-    internal static SideBattleSession StartScenario(Run run,NativePrologueInventory inventory)
+    internal static SideBattleSession StartScenario(Run run,NativePrologueInventory inventory,string? victoryReceipt=null)
     {
         if(!DeveloperCombatTraining.IsTraining(run))throw new ArgumentException("Session de scénario native attendue.");
         if(inventory.ArtsIntroduced)
@@ -76,7 +76,7 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
                 mirrored.Add(item.Id.Value);
             }
         }
-        return new(run){scenarioInventory=inventory,mirroredItems=mirrored};
+        return new(run){scenarioInventory=inventory,mirroredItems=mirrored,scenarioVictoryReceipt= victoryReceipt};
     }
 
     internal SideBattleSession(Run run)
@@ -102,12 +102,13 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
     // A one-off scenario session mirrors acquired consumables by stable ID, without
     // changing the exploration bag until a validated item action has succeeded.
     private NativePrologueInventory? scenarioInventory;
+    private string? scenarioVictoryReceipt;
     internal IReadOnlyList<ExperienceGain> PreviewVictory(BattleStage stage)
     {
         if(stage==BattleStage.Clearing)
             return Experience.Preview(new JourneyExperience(),"clearing.wolf",View);
         if(scenarioInventory==null)return [];
-        var receipt=stage==BattleStage.AnnexEncounter?Run.Seed:stage==BattleStage.Marsh?MarshHunter.Key:stage==BattleStage.GrottoEncounter?"grotto.salamander":"folie."+(scenarioInventory.FolieEncounters.Completed+1);
+        var receipt=scenarioVictoryReceipt??(stage==BattleStage.AnnexEncounter?Run.Seed:stage==BattleStage.Marsh?MarshHunter.Key:stage==BattleStage.GrottoEncounter?"grotto.salamander":"folie."+(scenarioInventory.FolieEncounters.Completed+1));
         return Experience.Preview(scenarioInventory.Experience,receipt,View);
     }
     private HashSet<Guid> mirroredItems = [];

@@ -2,38 +2,6 @@ using Piece=FieldPiece;
 using Godot;
 using Leds.GameEngine.Domain.Combats.Tactical;
 
-// A failed encounter resumes the unchanged expedition. Only victory commits the
-// private combat inventory, its XP receipt and the disappearance of the hunter.
-internal sealed class MarshEncounter
-{
-    readonly NativePrologueSave.Snapshot start;
-    readonly NativePrologueInventory bag;
-    bool closed;
-    internal SideBattleSession Session {get;}
-    internal MarshEncounter(NativePrologueSave.Snapshot checkpoint)
-    {
-        if(checkpoint.Scene!="noooluth"||checkpoint.Bag==null||!NativePrologueSave.Valid(checkpoint)||
-           NoOoluthProgress.Restore(checkpoint.NoOoluth) is not {CityLabBriefed:true,HunterGone:false,RegionId:"marsh"})
-            throw new InvalidOperationException("Rencontre du Marécage indisponible.");
-        start=checkpoint;
-        bag=NativePrologueInventory.Restore(start.Bag);
-        Session=SideBattleSession.StartScenario(PrologueFollyEncounter.StartHunter(start.Name??"Porteur",DateTimeOffset.UtcNow,bag),bag);
-    }
-    internal NativePrologueSave.Snapshot Finish(string status)
-    {
-        if(closed||status=="Active"||Session.View.Status!=status)throw new InvalidOperationException("Verdict du Marécage invalide.");
-        closed=true;
-        if(status!="Completed")return start;
-        var progress=NoOoluthProgress.Restore(start.NoOoluth);
-        progress.RememberMarsh(true);
-        bag.CommitExperience(Session,MarshHunter.Key);
-        bag.GrantForestReward("marsh-plate");
-        var result=start with{NoOoluth=progress.Export(),Bag=bag.Export()};
-        if(!NativePrologueSave.Valid(result))throw new InvalidOperationException("Reprise du Marécage invalide.");
-        return result;
-    }
-}
-
 public partial class NoOoluth
 {
     static readonly Vector2 Lookout=new(1040,3450),Molt=new(534,3420);
@@ -108,10 +76,10 @@ public partial class NoOoluth
         if(!HunterPrompt)return;
         hunterDialog!.Hide();
         if(!connected||!MarshActive||!NearMarsh(Lookout)||NativeProfile.NoOoluth.HunterGone||!TryCheckpoint())return;
-        var encounter=new MarshEncounter(NativePrologueTravel.DestinationNoOoluth(Foot,campArrival));
+        var encounter=CampaignBattleTransaction.Begin(NativePrologueTravel.DestinationNoOoluth(Foot,campArrival),CampaignEncounters.Marsh);
         var battle=BattleScreen.CreateHunter(encounter);
         var tree=GetTree();
-        battle.Finished+=status=>NativePrologueTravel.Pass(tree,encounter.Finish(status));
+        battle.Finished+=status=>NativePrologueTravel.Pass(tree,encounter.Finish(status)??throw new InvalidOperationException("La rencontre du Marécage doit reprendre."));
         if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();GD.PushError("Combat du Marécage indisponible.");}
     }
 }

@@ -11,7 +11,7 @@ internal sealed class AnnexEncounterLedger
     readonly Dictionary<string,Room> rooms=new(StringComparer.Ordinal);
     internal static bool Eligible(string key)=>key is "annexe-bibliotheque" or "annexe-quartiers" or "annexe-culte";
     internal Room? Read(string key)=>rooms.GetValueOrDefault(key);
-    internal static bool Pending(Room? room)=>room!=null&&room.Distance>=room.Steps*UnitsPerStep;
+    internal static bool Pending(Room? room)=>room!=null&&EncounterDistance.Standard.Pending(room.Steps,room.Distance);
     internal bool EncounterPending(string key)=>Pending(Read(key));
     static string Main(string key)=>key switch{"annexe-bibliotheque"=>AnnexEnemySkills.Porcelain,"annexe-quartiers"=>AnnexEnemySkills.Mue,"annexe-culte"=>AnnexEnemySkills.Lithophage,_=>throw new ArgumentException(key)};
     Room New(string key,int completed,int level)
@@ -29,14 +29,14 @@ internal sealed class AnnexEncounterLedger
         }
         var enemies=new Enemy[n];enemies[0]=Spawn(main);
         if(n==2)enemies[1]=Spawn(key=="annexe-bibliotheque"?new[]{main,other,AnnexEnemySkills.Lithophage}[Random.Shared.Next(3)]:Random.Shared.Next(2)==0?main:other);
-        return new(key,Random.Shared.Next(45,66),0,completed,enemies);
+        return new(key,EncounterDistance.Standard.Draw(Random.Shared.Next),0,completed,enemies);
     }
     internal bool Observe(string key,float distance,int level)
     {
         if(!Eligible(key)||distance<=0)return false;
         if(!float.IsFinite(distance))throw new ArgumentException(nameof(distance));
         var state=Read(key)??New(key,0,level);
-        if(!Pending(state))rooms[key]=state with{Distance=Math.Min(state.Steps*UnitsPerStep,state.Distance+distance)};
+        if(!Pending(state))rooms[key]=state with{Distance=EncounterDistance.Standard.Advance(state.Steps,state.Distance,distance)};
         return EncounterPending(key);
     }
     internal void Complete(string key,int level)
@@ -49,8 +49,7 @@ internal sealed class AnnexEncounterLedger
     internal static bool Valid(Room[]? states)
     {
         if(states==null)return true;
-        return states.Length<=3&&states.All(s=>s!=null&&Eligible(s.Key)&&s.Steps is >=45 and <=65&&
-            float.IsFinite(s.Distance)&&s.Distance>=0&&s.Distance<=s.Steps*UnitsPerStep&&s.Completed>=0&&s.Completed<int.MaxValue&&
+        return states.Length<=3&&states.All(s=>s!=null&&Eligible(s.Key)&&EncounterDistance.Standard.Valid(s.Steps,s.Distance)&&s.Completed>=0&&s.Completed<int.MaxValue&&
             s.Enemies is {Length:>=1 and <=2}&&s.Enemies.All(e=>e!=null&&AnnexEnemySkills.IsSpecies(e.Species)&&e.Branch is >=0 and <=3&&
                 e.Rarity is "Common" or "Uncommon" or "Rare" or "Epic" or "Legendary" or "Chromatic"))&&
             states.Select(s=>s.Key).Distinct().Count()==states.Length&&states.Count(Pending)<=1;

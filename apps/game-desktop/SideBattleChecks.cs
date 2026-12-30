@@ -431,8 +431,8 @@ public partial class SideBattle
                 throw new Exception("Planche aquarelle de la Gerbe de flamme invalide.");
             GD.Print("SALAMANDER_BREATH_PAINT_OK : huit poses peintes, ancre et format de planche.");
             PrologueFollyEncounter.Verify();
-            FolieBattleTransaction.Verify();
-            GrottoBattleTransaction.Verify();
+            FolieBattleProof.Verify();
+            GrottoBattleProof.Verify();
             VerifyTransport((SideBattleSession)session);
             foreach (var k in SideBattleSession.Presets)
             {

@@ -6,10 +6,10 @@ internal sealed partial class NativePrologueInventory
     internal bool RelicDefeated{get;private set;}
     internal bool RelicClaimed=>forestGear.Any(g=>g.DefinitionKey==NoOoluthEquipment.EmperorTrinket);
     internal bool RelicAvailable=>LibraryBooksRead==3&&!RelicClaimed&&!FernIntroComplete;
-    internal void RecordRelicVictory(SideBattleSession session)
+    internal void MarkRelicVictory(SideBattleSession session)
     {
-        if(!RelicAvailable||RelicDefeated||session.View.Status!="Completed")throw new InvalidOperationException("Victoire de la breloque invalide.");
-        CommitExperience(session,RelicBattleReceipt);RelicDefeated=true;
+        if(!RelicAvailable||RelicDefeated||session.View.Status!="Completed"||Experience.Export()?.Receipts.Contains("win/"+RelicBattleReceipt)!=true)throw new InvalidOperationException("Victoire de la breloque invalide.");
+        RelicDefeated=true;
     }
     internal bool ClaimRelic()
     {

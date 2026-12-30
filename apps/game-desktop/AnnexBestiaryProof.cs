@@ -116,7 +116,7 @@ public partial class AnnexBestiaryProof : Node
         live.AnnexEncounters.Restore([new("annexe-bibliotheque",45,45*AnnexEncounterLedger.UnitsPerStep,0,[Spec(AnnexEnemySkills.Porcelain,1)])]);
         var snapshot=new NativePrologueSave.Snapshot(NativePrologueSave.Version,"annexe-bibliotheque","Alix",1200,1192,false,4,
             CampArrival:2,Bag:live.Export(),TempleLayout:8);
-        var tx=new AnnexBattleTransaction(live,snapshot);
+        var tx=CampaignBattleTransaction.Begin(live,snapshot,CampaignEncounters.Annex);
         var loss=tx.Session;var losing=loss.Run.RequireActiveTacticalCombat();
         foreach(var ally in losing.Allies)ally.DebugSetVitals(1,0);
         foreach(var enemy in losing.Enemies)enemy.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);

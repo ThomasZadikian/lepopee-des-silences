@@ -18,7 +18,7 @@ public partial class NoOoluth
         storyBarrierMessage!.Hide();TestWalk(Lookout);
         UpdateProgress(false);
         var checkpoint=NativePrologueTravel.DestinationNoOoluth(Foot,2) with{Name="Alix"};
-        var analysis=new MarshEncounter(checkpoint).Session;
+        var analysis=CampaignBattleTransaction.Begin(checkpoint,CampaignEncounters.Marsh).Session;
         for(int i=0;i<10&&!analysis.View.Enemies.Single().CanInspect;i++)
         {
             var turn=analysis.View.Allies.Single(a=>a.Combatant.Id==analysis.View.ActiveCombatantId);
@@ -34,7 +34,7 @@ public partial class NoOoluth
             inspected.Combatant.IncomingAffinities.Any(a=>a.IncomingRegister=="lightning"&&a.Outcome=="Weak"&&a.EffectiveMultiplier==1.5)&&
             inspected.Combatant.IncomingAffinities.Any(a=>a.IncomingRegister=="water"&&a.Outcome=="Resistant"&&a.EffectiveMultiplier==.75),
             "Affinités élémentaires du Guette-vase absentes de l’analyse");
-        var dodge=new MarshEncounter(checkpoint).Session;
+        var dodge=CampaignBattleTransaction.Begin(checkpoint,CampaignEncounters.Marsh).Session;
         bool avoided=false;
         for(int i=0;i<32&&!avoided&&dodge.View.Status=="Active";i++)
         {
@@ -47,7 +47,7 @@ public partial class NoOoluth
             avoided=response.Events.Any(e=>e.SkillKey=="skill.guette-vase.surgissement"&&e.Impacts.All(t=>t.CombatantId==enemy.Id.Value));
         }
         CheckClimate(avoided,"Le déplacement de rang n’évite pas le surgissement");
-        var loss=new MarshEncounter(checkpoint);
+        var loss=CampaignBattleTransaction.Begin(checkpoint,CampaignEncounters.Marsh);
         var session=loss.Session;
         bool warned=false,exposed=false;
         for(int i=0;i<180&&session.View.Status=="Active";i++)
@@ -58,20 +58,20 @@ public partial class NoOoluth
             await session.Send(new("pass",session.View.ActiveCombatantId!.Value));
         }
         CheckClimate(warned&&exposed&&session.View.Status=="Failed"&&loss.Finish("Failed")==checkpoint,"Cycle de l’affût ou défaite");
-        var fight=new MarshEncounter(checkpoint);
+        var fight=CampaignBattleTransaction.Begin(checkpoint,CampaignEncounters.Marsh);
         CheckClimate(fight.Session.View.Allies.Count==3,"Hizumi doit rester absente");
         var battle=BattleScreen.CreateHunter(fight);
         GetTree().Root.AddChild(battle);
         battle.VerifyHunterFlow();
         var verdict=await ToSignal(battle,SideBattle.SignalName.Finished);
-        var saved=fight.Finish(verdict[0].AsString());
+        var saved=fight.Finish(verdict[0].AsString())??throw new InvalidOperationException("Reprise du Marécage manquante.");
         battle.QueueFree();
         var result=NoOoluthProgress.Restore(saved.NoOoluth);
         var bag=NativePrologueInventory.Restore(saved.Bag);
         CheckClimate(result.MoltRead&&result.HunterGone&&bag.ForestGearItems.Count(g=>g.DefinitionKey=="marsh-plate")==1&&
             bag.Experience.Export()?.Receipts.Contains("win/"+MarshHunter.Key)==true,"Reprise du nid ou gains du Marécage");
         bool blocked=false;
-        try{_=new MarshEncounter(saved);}catch(InvalidOperationException){blocked=true;}
+        try{_=CampaignBattleTransaction.Begin(saved,CampaignEncounters.Marsh);}catch(InvalidOperationException){blocked=true;}
         CheckClimate(blocked,"Rencontre déjà résolue");
         pose=origin;NativeProfile.NoOoluth=NoOoluthProgress.Restore(before);
         CheckClimate(ApplyClimate(NoOoluthWeather.Climate.Drought),"Reprise du test laboratoire");

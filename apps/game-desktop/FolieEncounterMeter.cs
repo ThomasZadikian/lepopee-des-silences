@@ -3,8 +3,8 @@
 /// One walking cycle represents two steps (60 world units / 2).</summary>
 internal sealed class FolieEncounterMeter
 {
-    internal const float UnitsPerStep=ExplorationCharsets.DistancePerPose*8;
-    internal const int MinSteps=45,MaxSteps=65;
+    internal const float UnitsPerStep=EncounterDistance.DefaultUnits;
+    internal const int MinSteps=EncounterDistance.DefaultMin,MaxSteps=EncounterDistance.DefaultMax;
     internal sealed record Snapshot(bool Presented,int ThresholdSteps,float Distance,int Completed,int Formation);
     readonly Func<int,int,int> roll;
     Snapshot? state;
@@ -14,7 +14,7 @@ internal sealed class FolieEncounterMeter
     internal float Distance=>state?.Distance??0;
     internal int Completed=>state?.Completed??0;
     internal int Formation=>state?.Formation??0;
-    internal bool Pending=>Presented&&Distance>=ThresholdSteps*UnitsPerStep;
+    internal bool Pending=>Presented&&EncounterDistance.Standard.Pending(ThresholdSteps,Distance);
 
     internal void MarkPresented()
     {
@@ -29,7 +29,7 @@ internal sealed class FolieEncounterMeter
         if(!float.IsFinite(distanceWorld)||distanceWorld<0)throw new ArgumentOutOfRangeException(nameof(distanceWorld));
         if(!Presented)return false;
         if(!Pending&&distanceWorld>0)
-            state=state! with { Distance=Math.Min(ThresholdSteps*UnitsPerStep,Distance+distanceWorld) };
+            state=state! with { Distance=EncounterDistance.Standard.Advance(ThresholdSteps,Distance,distanceWorld) };
         return Pending;
     }
 
@@ -41,10 +41,9 @@ internal sealed class FolieEncounterMeter
         state=new(true,NewThreshold(),0,Completed+1,next);
     }
 
-    int NewThreshold()=>roll(MinSteps,MaxSteps+1);
+    int NewThreshold()=>EncounterDistance.Standard.Draw(roll);
     internal Snapshot? Export()=>state;
-    internal static bool Valid(Snapshot? s)=>s is null||s.Presented&&s.ThresholdSteps is >=MinSteps and <=MaxSteps
-        &&float.IsFinite(s.Distance)&&s.Distance>=0&&s.Distance<=s.ThresholdSteps*UnitsPerStep
+    internal static bool Valid(Snapshot? s)=>s is null||s.Presented&&EncounterDistance.Standard.Valid(s.ThresholdSteps,s.Distance)
         &&s.Completed>=0&&s.Completed<int.MaxValue&&s.Formation is >=0 and <=3&&(s.Completed!=0||s.Formation==0);
     internal void Restore(Snapshot? snapshot)
     {

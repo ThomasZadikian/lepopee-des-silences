@@ -55,15 +55,15 @@ internal static class BattleScreen
         if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer le combat du prologue.");}
     }
 
-    // This is the live Folie encounter, not the disposable preview. The current
-    // pending checkpoint is saved before replacing the exploration scene.
-    internal static void OpenFolieEncounter(SceneTree tree,NativePrologueInventory inventory,NativePrologueSave.Snapshot checkpoint)
+    // All real temple encounters use the same staged checkpoint and outcome
+    // path. The definition chooses the presentation and authored consequence.
+    static void OpenCampaignEncounter(SceneTree tree,NativePrologueInventory inventory,NativePrologueSave.Snapshot checkpoint,CampaignEncounterDefinition definition)
     {
-        var transaction=FolieBattleTransaction.Begin(inventory,checkpoint);
+        var transaction=CampaignBattleTransaction.Begin(inventory,checkpoint,definition);
         if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(checkpoint))
-            throw new InvalidOperationException("Impossible de sauvegarder la prochaine rencontre de la Folie.");
+            throw new InvalidOperationException("Impossible de sauvegarder la rencontre : "+definition.Key);
         var battle=Instantiate();
-        battle.Configure(BattleStage.PrologueEncounter,transaction.Session,"Souterrains · La Folie");
+        battle.Configure(transaction.Stage,transaction.Session,transaction.Title);
         battle.Finished+=status=>
         {
             if(transaction.Finish(status) is {} completed)
@@ -71,108 +71,43 @@ internal static class BattleScreen
                 NativeProfile.Inventory=transaction.Inventory;
                 NativePrologueTravel.Pass(tree,completed);
             }
-            else
-            {
-                // A failed attempt never overwrites the pre-combat checkpoint.
-                // Continue from the title will replay the same pending encounter.
-                NativeProfile.Resume=null;
-                NativeProfile.NewPrologue=false;
-                NativeProfile.ResumeCamp=false;
-                NativeProfile.ArrivingFromClearing=false;
-                var error=tree.ChangeSceneToFile(NativeProfile.MenuScene);
-                if(error!=Error.Ok)throw new InvalidOperationException($"Retour au titre impossible : {error}");
-            }
+            else ReturnToTitle(tree);
         };
-        if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la rencontre de la Folie.");}
+        if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la rencontre : "+definition.Key);}
     }
 
+    static void ReturnToTitle(SceneTree tree)
+    {
+        // A failed attempt never overwrites the pre-combat checkpoint.
+        NativeProfile.Resume=null;
+        NativeProfile.NewPrologue=false;
+        NativeProfile.ResumeCamp=false;
+        NativeProfile.ArrivingFromClearing=false;
+        var error=tree.ChangeSceneToFile(NativeProfile.MenuScene);
+        if(error!=Error.Ok)throw new InvalidOperationException($"Retour au titre impossible : {error}");
+    }
+
+    internal static void OpenFolieEncounter(SceneTree tree,NativePrologueInventory inventory,NativePrologueSave.Snapshot checkpoint)
+        =>OpenCampaignEncounter(tree,inventory,checkpoint,CampaignEncounters.Folie);
     internal static void OpenAnnex(SceneTree tree,NativePrologueInventory inventory,NativePrologueSave.Snapshot checkpoint)
-    {
-        var tx=new AnnexBattleTransaction(inventory,checkpoint);
-        if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(checkpoint))
-            throw new InvalidOperationException("Impossible de sauvegarder la rencontre d’annexe.");
-        var battle=Instantiate();
-        battle.Configure(BattleStage.AnnexEncounter,tx.Session,NativePrologueTravel.RoomName(checkpoint.Scene));
-        battle.Finished+=status=>
-        {
-            if(tx.Finish(status) is {} completed)
-            {
-                NativeProfile.Inventory=tx.Inventory;NativePrologueTravel.Pass(tree,completed);
-            }
-            else
-            {
-                NativeProfile.Resume=null;NativeProfile.NewPrologue=false;NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=false;
-                if(tree.ChangeSceneToFile(NativeProfile.MenuScene)!=Error.Ok)throw new InvalidOperationException("Retour au titre impossible.");
-            }
-        };
-        if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la rencontre d’annexe.");}
-    }
-
-    internal static void OpenEmperorGhost(SceneTree tree,NativePrologueInventory live,NativePrologueSave.Snapshot checkpoint)
-    {
-        if(!live.RelicAvailable||live.RelicDefeated||checkpoint.Scene!="annexe-chambre-cachee"||!NativePrologueSave.Valid(checkpoint))
-            throw new InvalidOperationException("Rencontre du Fantôme indisponible.");
-        if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(checkpoint))
-            throw new InvalidOperationException("Sauvegarde avant le Fantôme impossible.");
-        var inventory=NativePrologueInventory.Restore(checkpoint.Bag);
-        var run=PrologueFollyEncounter.StartWithEnemies(checkpoint.Name??"Porteur",DateTimeOffset.UtcNow,inventory,NativePrologueInventory.RelicBattleReceipt,
-            [Leds.GameEngine.Domain.Combats.Tactical.GhostEnemySkills.CreateGhost()]);
-        var session=SideBattleSession.StartScenario(run,inventory);
-        var battle=Instantiate();
-        battle.Configure(BattleStage.AnnexEncounter,session,"Chambre retirée · Fantôme des vieilles guerres");
-        bool ended=false;
-        battle.Finished+=status=>
-        {
-            if(ended||session.View.Status!=status||status=="Active")throw new InvalidOperationException("Verdict du Fantôme invalide.");
-            ended=true;
-            if(status=="Completed")
-            {
-                inventory.RecordRelicVictory(session);
-                var complete=checkpoint with{Bag=inventory.Export()};
-                if(!NativePrologueSave.Valid(complete))throw new InvalidOperationException("Victoire du Fantôme non sauvegardable.");
-                NativeProfile.Inventory=inventory;NativePrologueTravel.Pass(tree,complete);
-            }
-            else
-            {
-                NativeProfile.Resume=null;NativeProfile.NewPrologue=false;NativeProfile.ResumeCamp=false;
-                NativeProfile.ArrivingFromClearing=false;
-                if(tree.ChangeSceneToFile(NativeProfile.MenuScene)!=Error.Ok)throw new InvalidOperationException("Retour au titre impossible.");
-            }
-        };
-        if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer le Fantôme.");}
-    }
-
+        =>OpenCampaignEncounter(tree,inventory,checkpoint,CampaignEncounters.Annex);
+    internal static void OpenEmperorGhost(SceneTree tree,NativePrologueInventory inventory,NativePrologueSave.Snapshot checkpoint)
+        =>OpenCampaignEncounter(tree,inventory,checkpoint,CampaignEncounters.Ghost);
     internal static void OpenGrotto(SceneTree tree,NativePrologueInventory inventory,NativePrologueSave.Snapshot? checkpoint)
     {
-        GrottoBattleTransaction? transaction=checkpoint is null?null:GrottoBattleTransaction.Begin(inventory,checkpoint);
-        if(checkpoint!=null&&!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(checkpoint))
-            throw new InvalidOperationException("Impossible de sauvegarder la rencontre de la salamandre.");
-        var session=transaction?.Session??SideBattleSession.StartScenario(
-            PrologueFollyEncounter.StartSalamander("Porteur",DateTimeOffset.UtcNow,inventory),inventory);
+        if(checkpoint!=null){OpenCampaignEncounter(tree,inventory,checkpoint,CampaignEncounters.Salamander);return;}
         var battle=Instantiate();
-        battle.Configure(transaction==null?BattleStage.GrottoPreview:BattleStage.GrottoEncounter,session,"Grotte · Salamandre géante");
-        battle.Finished+=status=>
-        {
-            if(transaction?.Finish(status) is {} completed)
-            {
-                NativeProfile.Inventory=transaction.Inventory;
-                NativePrologueTravel.Pass(tree,completed);
-            }
-            else
-            {
-                NativeProfile.Resume=null;NativeProfile.NewPrologue=false;NativeProfile.ResumeCamp=false;
-                NativeProfile.ArrivingFromClearing=false;
-                var error=tree.ChangeSceneToFile(NativeProfile.MenuScene);
-                if(error!=Error.Ok)throw new InvalidOperationException($"Retour au titre impossible : {error}");
-            }
-        };
-        if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la rencontre de la salamandre.");}
+        battle.Configure(BattleStage.GrottoPreview,SideBattleSession.StartScenario(
+            PrologueFollyEncounter.StartSalamander("Porteur",DateTimeOffset.UtcNow,inventory),inventory),"Grotte · Salamandre géante");
+        battle.Finished+=_=>ReturnToTitle(tree);
+        if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la prévisualisation de la salamandre.");}
     }
 
-    internal static SideBattle CreateHunter(MarshEncounter encounter)
+    internal static SideBattle CreateHunter(CampaignBattleTransaction encounter)
     {
+        if(encounter.Stage!=BattleStage.Marsh)throw new ArgumentException("Rencontre du Marécage attendue.");
         var battle=Instantiate();
-        battle.Configure(BattleStage.Marsh,encounter.Session,"Marécage · Guette-vase");
+        battle.Configure(encounter.Stage,encounter.Session,encounter.Title);
         return battle;
     }
 
