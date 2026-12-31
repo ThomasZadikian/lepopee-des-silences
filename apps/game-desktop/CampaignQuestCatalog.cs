@@ -25,7 +25,6 @@ internal static class CampaignQuestCatalog
         Main(CampaignRewards.ExpeditionChapter,"Basile a confié à notre groupe l’exploration d’un temple dont les premières fouilles ont laissé de nombreuses questions."),
         Main(CampaignRewards.DepthsChapter,"Les souterrains recèlent des vestiges et des phénomènes que personne ne sait expliquer. Nous devons poursuivre notre exploration."),
         new(Hizumi,"Chercher Hizumi",QuestKind.Main,"L’œil a emporté Hizumi. Il nous faut comprendre ce monde et retrouver sa trace.",Trackable:false),
-        Side(CampaignRewards.Secrets,QuestKind.Secondary,"Deux des compagnons de Basile ont perdu la raison en explorant les profondeurs du temple. Nous devons poursuivre leur expédition et découvrir ce qui s’y est produit."),
         Side(CampaignRewards.Arts,QuestKind.Secondary,"Les compagnons viennent de présenter leurs Arts. Il est temps de les mettre en pratique dans cette salle.","Chambre des lentilles voilées"),
         Side(CampaignRewards.Temple,QuestKind.Secondary,"Explorer le temple entièrement en découvrant toutes les pièces."),
         new("temple-priestess","La prière de la prêtresse",QuestKind.Tertiary,"Une inscription ancienne semble inviter les voyageurs à accomplir un geste devant la statue.",Place:"Vestibule du temple"),

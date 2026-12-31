@@ -16,7 +16,6 @@ public partial class Camp
     {
         if(!NativeProfile.Inventory.ReturnAlexPencil(ExplorerNotebook.Party(NativeProfile.DisplayName,phase).Select(e=>e.Key)))return;
         NativeProfile.Inventory.AnchorDiscovery("basile.alex",ActorFoot(actors.Single(a=>a.Id=="basile")));
-        Say("2 herbes médicinales · 1 pierre gravée rouge",5);
         Save(showNotice:false);
     }
 
@@ -49,7 +48,7 @@ public partial class Camp
         int stones=NativeProfile.Inventory.Count(EngravedStones.RedKey);
         int items=NativeProfile.Inventory.Items.Sum(i=>i.Quantity);
         _Input(new InputEventKey{Keycode=Key.E,Pressed=true});
-        if(dialog!=AlexPencilConversation)throw new Exception("Le retour du crayon doit rester possible après annulation.");
+        if(dialog!=AlexPencilConversation)throw new Exception($"Le retour du crayon doit rester possible après annulation : {dialog}, contact {Nearby()?.Id}, pos {pos}.");
         while(dialog!=""){pageTime=999;Advance();}
         if(!NativeProfile.Inventory.AlexPencilReturned||NativeProfile.Inventory.HasAlexPencil||
             phase!=originalPhase||ObjectiveText!=objective||

@@ -14,6 +14,15 @@ internal sealed partial class NativePrologueInventory
     internal JourneyExperience Experience {get;private set;}=new();
     static readonly string[] Expedition=["porteur","mane","thomas","mina"];
     internal IReadOnlyList<ExperienceGain> LastGains {get;private set;}=[];
+    // One receipt per committed acquisition/lot, never emitted while restoring
+    // state, rejecting a duplicate, or granting experience alone.
+    internal static event Action<NativePrologueInventory>? ItemsAcquired;
+    void NotifyItemsAcquired(params string[] notices)
+    {
+        if(ReferenceEquals(this,NativeProfile.Inventory))
+            foreach(var notice in notices)NativeProfile.QuestNotices.Acquire(notice);
+        ItemsAcquired?.Invoke(this);
+    }
     internal sealed record DiscoveryNotice(string Title,decimal? Percent,IReadOnlyList<ExperienceGain> Gains,string? Id=null,Godot.Vector2? WorldOrigin=null);
     internal DiscoveryNotice? LatestDiscovery {get;private set;}
     void Discover(string id,DiscoveryKind kind,IEnumerable<string>? present=null,int quest=0,string? title=null)
@@ -89,6 +98,7 @@ internal sealed partial class NativePrologueInventory
         wallet.AwardCurrency(HotelFinds.CrystalShards);
         HotelCrystalCollected=true;
         Discover("hotel.crystal",DiscoveryKind.Veil,["porteur"]);
+        NotifyItemsAcquired($"{HotelFinds.CrystalShards} éclats du Palais");
         return true;
     }
 
@@ -128,6 +138,7 @@ internal sealed partial class NativePrologueInventory
         collected[FolieKeySite].ConsumeOne();
         collected.Add(FernChestSite,ring);
         Discover(FernChestSite,DiscoveryKind.Puzzle);
+        NotifyItemsAcquired(ring.DisplayName+" ×1");
         return ring;
     }
     static bool IsPartyKey(string? key)=>key=="porteur"||key!=null&&CompanionLimits.ContainsKey(key);
@@ -215,11 +226,6 @@ internal sealed partial class NativePrologueInventory
             if(Resource(key) is {} member)member.SyncFromCombat(member.MaxVitality,member.Guard,member.MaxMana,member.Charge);
     }
     internal int MaxMana=>player.MaxMana;
-    internal bool TrySpendVeilPoint()
-    {
-        if(!ArtsIntroduced||player.IsDefeated||Mana<1)return false;
-        player.SpendMana(1);return true;
-    }
     bool TrySpendArt(string key)
     {
         var art=CharacterArts.For(key).SingleOrDefault();
@@ -270,7 +276,7 @@ internal sealed partial class NativePrologueInventory
     // generated each time the scene is revisited.
     internal RunItem? CompleteLensLesson()
     {
-        var gift=Collect(LensRedSite);IntroduceArtsFromStory();if(CompleteTempleSecrets()){Quests.Unfollow(TempleSecretsQuest);Quests.FollowCounter(ArtsQuest);}return gift;
+        var gift=Collect(LensRedSite);IntroduceArtsFromStory();CompleteTempleSecrets();return gift;
     }
 
     readonly HashSet<string> companionConversations=new(StringComparer.Ordinal);
@@ -351,6 +357,7 @@ internal sealed partial class NativePrologueInventory
         if(d.Discovery is {} kind)Discover(site,kind,present,title:item.DisplayName);
         if(d.StartsQuest is {} quest)Quests.Discover(quest);
         if(d.CompletesArt)CompleteArtsQuest();
+        NotifyItemsAcquired(item.DisplayName+" ×1");
         return item;
     }
 

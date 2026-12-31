@@ -21,6 +21,7 @@ internal sealed class TempleAtriumScenery
     readonly HashSet<string> _deferredGroups;
     readonly Dictionary<string,Texture2D> _textures=new(StringComparer.Ordinal);
     readonly Vector2[] _walkable;
+    readonly Vector2[][] _solidWalls;
     internal Texture2D Plate {get;}
     internal CampGrid Grid {get;}
     internal int WalkableCells {get;}
@@ -101,13 +102,13 @@ internal sealed class TempleAtriumScenery
         // A wall footprint has a distinct collision polygon, leaving the
         // actual doorway open. Decoration and depth masks never determine
         // passability by themselves.
-        var solidWalls=data.TryGetProperty("solidWalls",out var walls)
+        _solidWalls=data.TryGetProperty("solidWalls",out var walls)
             ?walls.EnumerateArray().Select(w=>w.EnumerateArray().Select(p=>Pair(p)*extent).ToArray()).ToArray()
             :Array.Empty<Vector2[]>();
         const int unit=16;int cols=Mathf.FloorToInt(extent.X/unit)+1,rows=Mathf.FloorToInt(extent.Y/unit)+1;
         var mask=new bool[cols*rows];
         var collisionPieces=Pieces.Where(p=>p.Radius.X>0&&p.Radius.Y>0).ToArray();
-        bool Walkable(Vector2 at)=>Geometry2D.IsPointInPolygon(at,_walkable)&&!solidWalls.Any(w=>Geometry2D.IsPointInPolygon(at,w))&&
+        bool Walkable(Vector2 at)=>Geometry2D.IsPointInPolygon(at,_walkable)&&!_solidWalls.Any(w=>Geometry2D.IsPointInPolygon(at,w))&&
             !collisionPieces.Any(p=>((at-(p.Foot-new Vector2(0,p.Radius.Y*.38f)))/(p.Radius+new Vector2(10,8))).LengthSquared()<1);
         for(int y=0;y<rows;y++)for(int x=0;x<cols;x++)mask[y*cols+x]=Walkable(new(x*unit,y*unit));
         Grid=new(cols,rows,unit,mask,Walkable);WalkableCells=mask.Count(x=>x);
@@ -144,6 +145,19 @@ internal sealed class TempleAtriumScenery
         }
         if(_layers.Any(group=>group.Value.Count==0&&!_deferredGroups.Contains(group.Key)))throw new InvalidDataException("Les 16 groupes du vestibule doivent réellement posséder des éléments.");
     }
+
+    // The target's own body isn't a wall between its contact and the player.
+    // Every other solid prop and wall remains authoritative.
+    internal bool ContactInside(Piece target,Vector2 at)=>target.Radius.X>0&&target.Radius.Y>0&&
+        ((at-(target.Foot-new Vector2(0,target.Radius.Y*.38f)))/(target.Radius+new Vector2(10,8))).LengthSquared()<1;
+    internal bool CanContact(Piece target,Vector2 at)=>ContactInside(target,at)&&
+        Geometry2D.IsPointInPolygon(at,_walkable)&&!_solidWalls.Any(w=>Geometry2D.IsPointInPolygon(at,w))&&
+        !Pieces.Any(p=>p!=target&&ContactInside(p,at));
+    internal bool ReachPiece(Vector2 player,Piece target,CampGrid grid)=>InteractionApproach.Reaches(player,target.Foot,p=>grid.Can(p)||CanContact(target,p));
+    internal bool CanContactSurface(Vector2 anchor,Vector2 at)=>
+        _solidWalls.Any(w=>Geometry2D.IsPointInPolygon(anchor,w)&&Geometry2D.IsPointInPolygon(at,w))&&
+        !_solidWalls.Any(w=>!Geometry2D.IsPointInPolygon(anchor,w)&&Geometry2D.IsPointInPolygon(at,w))&&
+        !Pieces.Any(p=>ContactInside(p,at));
     internal void RegisterDynamicGroup(string group,IEnumerable<CanvasItem> nodes)
     {
         if(!_deferredGroups.Remove(group))throw new InvalidOperationException("Groupe non déclaré ou déjà enregistré : "+group);

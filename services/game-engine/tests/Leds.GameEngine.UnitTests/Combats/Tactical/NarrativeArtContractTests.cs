@@ -23,9 +23,9 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed class NarrativeArtContractTests
 {
     [Theory]
-    [InlineData("porteur", "character.player.self", CombatArts.VeilSkill, 5, 10, true)]
-    [InlineData("player.self", "character.player.self", CombatArts.VeilSkill, 5, 10, true)]
-    [InlineData("archetype.porteur", "character.player.self", CombatArts.VeilSkill, 5, 10, true)]
+    [InlineData("porteur", "character.player.self", CombatArts.VeilSkill, 0, 10, false)]
+    [InlineData("player.self", "character.player.self", CombatArts.VeilSkill, 0, 10, false)]
+    [InlineData("archetype.porteur", "character.player.self", CombatArts.VeilSkill, 0, 10, false)]
     [InlineData("MINA", "character.mina", CombatArts.TelekinesisSkill, 10, 10, false)]
     [InlineData("THOMAS", "character.thomas", CombatArts.AnalyseSkill, 10, 10, false)]
     [InlineData("MANE", "character.mane", CombatArts.SoothingSkill, 7, 7, false)]

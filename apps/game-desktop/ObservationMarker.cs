@@ -7,7 +7,7 @@ using System.Globalization;
 internal static class ObservationMarker
 {
     internal static string FormatPercent(decimal percent)=>percent.ToString("0.#",CultureInfo.GetCultureInfo("fr-FR"));
-    internal static readonly Vector2 MarkerSize=new(58,58);
+    internal static readonly Vector2 MarkerSize=new(40,40);
     internal static Button Create(string caption,Action action)
     {
         var button=new ObservationButton{Name="LoupeObservation",TooltipText=caption,AccessibilityName=caption,
@@ -24,7 +24,7 @@ internal static class ObservationMarker
     {
         var at=transform*anchor;
         button.Visible=available&&new Rect2(Vector2.Zero,viewport).HasPoint(at);
-        button.Modulate=new Color(1,1,1,completed?.70f:1f);
+        if(button is ObservationButton loupe)loupe.SetCompleted(completed);
         if(!button.Visible)return;
         var size=button.CustomMinimumSize;
         button.Position=new Vector2(Mathf.Clamp(at.X-size.X*.5f,12,Mathf.Max(12,viewport.X-size.X-12)),
@@ -41,16 +41,29 @@ internal sealed partial class ObservationButton:Button
             AddThemeStyleboxOverride(state,new StyleBoxEmpty());
         MouseEntered+=QueueRedraw;MouseExited+=QueueRedraw;FocusEntered+=QueueRedraw;FocusExited+=QueueRedraw;
     }
+    bool completed;
+    internal void SetCompleted(bool value)
+    {
+        if(completed==value)return;
+        completed=value;QueueRedraw();
+    }
     public override void _Draw()
     {
         var center=Size*.5f;
-        var c=center-new Vector2(4,4);
-        var gold=new Color("ffe6a9");
-        DrawCircle(center+new Vector2(0,2),28,new Color("0d0e18e8"));
-        DrawCircle(center,25,new Color("283449f5"));
-        DrawArc(center,25,0,Mathf.Tau,48,gold,IsHovered()||HasFocus()?3.5f:2.5f,true);
-        DrawArc(c,12,0,Mathf.Tau,40,gold,3.5f,true);
-        DrawLine(c+new Vector2(8.5f,8.5f),c+new Vector2(18,18),gold,5,true);
-        DrawCircle(c-new Vector2(4,4),2,new Color("ffffff"));
+        var c=center-new Vector2(3,3);
+        // Keep the 40 px input target while painting a discreet 34 px medallion.
+        var ink=completed?new Color("d4dedb"):new Color("ffe6a9");
+        DrawCircle(center+new Vector2(0,1.5f),18,new Color("0d0e18e8"));
+        DrawCircle(center,16,new Color("283449f5"));
+        DrawArc(center,16,0,Mathf.Tau,40,ink,IsHovered()||HasFocus()?2:1.4f,true);
+        DrawArc(c,7.5f,0,Mathf.Tau,32,ink,2,true);
+        DrawLine(c+new Vector2(5.5f,5.5f),c+new Vector2(11.5f,11.5f),ink,3,true);
+        if(completed)
+        {
+            var badge=center+new Vector2(12,-12);
+            DrawCircle(badge,6,new Color("26372f"));
+            DrawPolyline([badge+new Vector2(-3,0),badge+new Vector2(-1,2),badge+new Vector2(3,-2)],new Color("d4dedb"),1.5f,true);
+        }
+        else DrawCircle(c-new Vector2(2.5f,2.5f),1.2f,Colors.White);
     }
 }

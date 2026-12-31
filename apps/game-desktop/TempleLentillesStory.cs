@@ -242,7 +242,7 @@ public partial class TempleLentilles
     {
         if(storyFinished)return;
         NativeProfile.Inventory.CompleteLensLesson();NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.TempleSecretsQuest,redFoot);storyFinished=true;storyMode=false;dialog.Hide();
-        storyNotice="Les Arts sont désormais accessibles.";noticeUntil=arrivalClock+4f;
+        storyNotice="";noticeUntil=0;NativeProfile.QuestNotices.Inform("Les Arts sont désormais accessibles.");
         FinishArrivalPreview();SaveLens();
     }
     void VerifyStory()

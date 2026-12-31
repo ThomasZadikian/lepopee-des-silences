@@ -40,8 +40,7 @@ public partial class NoOoluth
     }
     bool ShoreVisible(ShoreSite site)=>NativeProfile.NoOoluth.CityLabBriefed&&!HotelActive&&!LabActive&&
         (!site.Loose||currentClimate==NoOoluthWeather.Climate.Drought)&&Foot.DistanceSquaredTo(site.At)<1400*1400;
-    bool InReach(ShoreSite site)=>ShoreVisible(site)&&Height==NoOoluthTerrain.Ground&&
-        Foot.DistanceTo(site.At)<96&&terrain.Segment(pose,site.At,out _,2);
+    bool InReach(ShoreSite site)=>ShoreVisible(site)&&ForestContact(site.At);
     IEnumerable<Vector2>? ShoreArtTargets()=>arts.ContextOwner=="mina"&&!NativeProfile.NoOoluth.Shore.HasFlag(Trace.Scale)
         ?ShoreSites.Where(s=>s.Loose&&ShoreVisible(s)).Select(s=>s.At):null;
     bool Lift(ShoreSite site)=>site.Loose&&arts.ContextOwner=="mina"&&arts.Contains(Foot,site.At);

@@ -102,7 +102,16 @@ Le survol de la figurine, de son étiquette ou du portrait révèle son nom et d
 
 Après un impact, le trait de vie apparaît pendant 1,4 s. Une garde active ajoute un filet doré et maintient la jauge. À 25 % des PV ou moins, un losange distingue le seuil critique même sans couleur. Le mana apparaît aussi après la dépense confirmée. Faute de delta de PM par impact, la vue attend le contact de la dernière compétence du lanceur dans la séquence avant d’afficher son solde confirmé. Les jauges suivent le rejeu sans modifier la simulation. Le mouvement réduit supprime les traînées et le fondu.
 
-Le contrôle natif de l’entraînement vérifie ces règles et le clavier par le marqueur `ENEMY_GAUGES_OK`. Le Hall au lavis permet le contrôle visuel des portraits, du survol et de la garde.
+**Recette du 31 décembre 2026.** Les jauges ennemies sont limitées à la sélection d’une cible offensive ; le cadre flottant de prévision des dégâts au-dessus de l’ennemi reste masqué. En revanche, au contact réellement résolu, les valeurs signées de PV retirés (corail) et rendus (vert), la garde absorbée ou accordée (or), les critiques et états apparaissent près de leur destinataire et restent dans le journal. Ce retour utilise les impacts du moteur, y compris les applications périodiques, et ne transforme pas un raté, une esquive, une immunité ou une variation de capacité en dégâts.
+
+Le contrôle natif de l’entraînement vérifie le ciblage, ces retours d’impact et le clavier par le marqueur `ENEMY_GAUGES_OK`.
+
+### Fiches d’états et visibilité des effets au temple
+
+Pendant le choix du joueur, chaque état affiché auprès des alliés est cliquable. Les portraits de la frise portent également un badge du nombre d’états pour les deux camps, sans afficher les PV hors ciblage offensif. Un badge de regroupement ouvre la liste des états, avec pagination si nécessaire. La fiche de chaque état lit la projection du moteur : durée restante, cumuls, modificateurs, description, montant périodique avant garde ou plafond du soin, cadence et origine lorsqu'elles sont renseignées. Elle ne modifie aucun état et fermer la fiche (bouton, clic droit ou Échap) préserve le choix d'action.
+
+Les arènes annexes supérieures et les salles souterraines rejouent les mêmes atlas de sorts et le même point de contact. Pour une petite cible, la hauteur du lanceur fournit un plancher borné de lisibilité à l'effet transitoire, sans agrandir la figurine ni modifier les effets persistants et de scène. Les ombres de contact des annexes sont dessinées sous les figurines et les effets, comme dans les salles inférieures ; les poussières et lumières additives restent en place. Les contrôles natifs attendent `BATTLE_STATUS_DETAIL_OK`, `TEMPLE_EFFECT_SCALE_OK` et, lorsqu'une vraie rencontre utilise Perce-nuit, `TEMPLE_EFFECT_REPLAY_OK` avec l'arène concernée.
+ Le Hall au lavis permet le contrôle visuel des portraits, du survol et de la garde.
 
 
 ### Mina : les frappes de l’ourson sont physiques

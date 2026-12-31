@@ -32,6 +32,7 @@ internal static class NativeProfile
     }
     // UI receipts live across scene handoffs but never in saved progression.
     internal static QuestNoticeQueue QuestNotices{get;set;}=new();
+    internal static Leds.GameEngine.Application.Runs.ExplorationVeilCycle VeilCycle {get;set;}=new();
     internal static NativePrologueInventory Inventory { get; set; } = new();
     internal static NoOoluthProgress NoOoluth { get; set; } = new();
 

@@ -26,13 +26,18 @@ internal sealed record QuestEntry(string Id,string Title,QuestKind Kind,QuestSta
 internal sealed class QuestNoticeQueue(bool announceInitial=false)
 {
     internal const double DisplayDuration=5.5;
-    internal sealed record Notice(string Id,string Title,bool Completed);
+    internal const int VisibleLimit=3;
+    internal sealed record Notice(string Id,string Title,bool Completed,bool Acquisition=false,bool Information=false);
+    internal void Acquire(string title)=>pending.Enqueue(new("",title,false,Acquisition:true));
+    internal void Inform(string title)=>pending.Enqueue(new("",title,false,Information:true));
+    internal readonly record struct VisibleNotice(Notice Notice,double Remaining);
     readonly HashSet<string> accepted=new(StringComparer.Ordinal);
     readonly HashSet<string> completed=new(StringComparer.Ordinal);
     readonly Queue<Notice> pending=new();
     bool initialized;
-    internal Notice? Current{get;private set;}
-    internal double Remaining{get;private set;}
+    readonly List<VisibleNotice> visibleNotices=[];
+    // Oldest to newest; each card owns its lifetime independently.
+    internal IReadOnlyList<VisibleNotice> VisibleNotices=>visibleNotices;
     internal int PendingCount=>pending.Count;
 
     internal void Observe(IReadOnlyList<QuestEntry> entries)
@@ -54,21 +59,25 @@ internal sealed class QuestNoticeQueue(bool announceInitial=false)
         initialized=true;
     }
 
-    // Only spend time when the notification is actually visible. On an
-    // unusually long frame, advance at most one notice so the next gets its
-    // own full visible duration.
+    // Only spend time when cards are actually visible. The queue is FIFO
+    // and never evicts a card to make room for a recent event. After any
+    // unusually long frame, newly promoted cards still start at full duration.
     internal bool Tick(double delta,bool visible)
     {
         if(!visible)return false;
-        if(Current!=null)
+        bool changed=false;
+        for(int i=visibleNotices.Count-1;i>=0;i--)
         {
-            Remaining=Math.Max(0,Remaining-Math.Max(0,delta));
-            if(Remaining>0)return false;
-            Current=null;
+            var card=visibleNotices[i];
+            double remaining=card.Remaining-Math.Max(0,delta);
+            if(remaining<=0){visibleNotices.RemoveAt(i);changed=true;}
+            else visibleNotices[i]=card with {Remaining=remaining};
         }
-        else if(pending.Count==0)return false;
-        if(pending.TryDequeue(out var next)){Current=next;Remaining=DisplayDuration;}
-        return true;
+        while(visibleNotices.Count<VisibleLimit&&pending.TryDequeue(out var next))
+        {
+            visibleNotices.Add(new(next,DisplayDuration));changed=true;
+        }
+        return changed;
     }
 }
 
@@ -151,24 +160,44 @@ internal sealed class QuestTracking
     internal void ToggleCollapsed(){Collapsed=!Collapsed;Revision++;}
     internal Snapshot? Export()=>followed.Count==0&&Active==Main&&!Collapsed&&known.Count==0&&seen.Count==0?null:
         new(followed.ToArray(),Active,Collapsed,known.Order(StringComparer.Ordinal).ToArray(),seen.Order(StringComparer.Ordinal).ToArray());
-    static bool ValidIds(string[]? ids)=>ids!=null&&ids.Length<=allowed.Count&&
-        ids.Distinct(StringComparer.Ordinal).Count()==ids.Length&&ids.All(allowed.Contains);
+    // Retired IDs remain readable only to migrate existing saves.
+    const string retired=NativePrologueInventory.TempleSecretsQuest;
+    static bool ValidIds(string[]? ids)=>ids!=null&&ids.Length<=allowed.Count+1&&
+        ids.Distinct(StringComparer.Ordinal).Count()==ids.Length&&ids.All(id=>id==retired||allowed.Contains(id));
+    static Snapshot? RemoveRetired(Snapshot? s)
+    {
+        if(s==null)return null;
+        if(!s.Followed.Contains(retired)&&!s.Known.Contains(retired)&&
+            !(s.Seen?.Contains(retired)??false)&&s.Active!=retired)return s;
+        var normalized=s with {
+            Followed=s.Followed.Where(id=>id!=retired).ToArray(),
+            Known=s.Known.Where(id=>id!=retired).ToArray(),
+            Seen=s.Seen?.Where(id=>id!=retired).ToArray(),
+            Active=s.Active==retired?Main:s.Active
+        };
+        return normalized.Followed.Length==0&&normalized.Active==Main&&!normalized.Collapsed&&
+            normalized.Known.Length==0&&(normalized.Seen?.Length??0)==0?null:normalized;
+    }
     internal static bool Valid(Snapshot? s)=>s==null||ValidIds(s.Followed)&&ValidIds(s.Known)&&
         (s.Seen==null||ValidIds(s.Seen)&&s.Followed.All(id=>s.Seen.Contains(id,StringComparer.Ordinal)))&&
         (s.Active==Main||s.Followed.Contains(s.Active,StringComparer.Ordinal));
     internal static QuestTracking Restore(Snapshot? s)
     {
         if(!Valid(s))throw new InvalidDataException("Suivi des quêtes invalide.");
-        var result=new QuestTracking();if(s==null)return result;
+        var result=new QuestTracking();s=RemoveRetired(s);if(s==null)return result;
         result.followed.AddRange(s.Followed);result.known.UnionWith(s.Known);
         // Old saves had a two-secondary cap; active/followed selections are
         // retained and open quests not yet represented are enrolled on read.
         result.seen.UnionWith(s.Seen??s.Followed);
         result.Active=s.Active;result.Collapsed=s.Collapsed;return result;
     }
-    internal static bool Equivalent(Snapshot? a,Snapshot? b)=>a==null||b==null?a==null&&b==null:
-        a.Active==b.Active&&a.Collapsed==b.Collapsed&&a.Followed.SequenceEqual(b.Followed)&&a.Known.SequenceEqual(b.Known)&&
-        (a.Seen??a.Followed).ToHashSet(StringComparer.Ordinal).SetEquals(b.Seen??b.Followed);
+    internal static bool Equivalent(Snapshot? a,Snapshot? b)
+    {
+        a=RemoveRetired(a);b=RemoveRetired(b);
+        return a==null||b==null?a==null&&b==null:
+            a.Active==b.Active&&a.Collapsed==b.Collapsed&&a.Followed.SequenceEqual(b.Followed)&&a.Known.SequenceEqual(b.Known)&&
+            (a.Seen??a.Followed).ToHashSet(StringComparer.Ordinal).SetEquals(b.Seen??b.Followed);
+    }
 
 }
 
@@ -192,12 +221,12 @@ internal static class QuestRegistry
     internal static List<QuestEntry> Prologue(string main,NativePrologueInventory bag,string location,int? campPhase=null)
     {
         bool briefed=TeamBriefed(bag,campPhase);
-        var mainDefinition=Definition(briefed||location!="Camp des fouilles"
+        var mainDefinition=Definition(briefed||location is not ("Camp des fouilles" or "La Clairière")
             ?bag.ExpeditionStoryReached?NativePrologueInventory.DepthsStoryQuest:NativePrologueInventory.ExpeditionStoryQuest
             :NativePrologueInventory.CampTeamQuest);
         bool preparing=mainDefinition.Id==NativePrologueInventory.CampTeamQuest;
         List<QuestEntry> result=[mainDefinition.Project(QuestState.InProgress,
-            preparing?TeamObjectives[Math.Clamp(campPhase??0,0,3)]:main,
+            main,
             preparing?TeamObjectives.Take(Math.Clamp(campPhase??0,0,3)).ToArray():bag.ExpeditionStoryReached?DepthsSteps(bag):[],
             PlaceOverride:location,EntryId:QuestTracking.Main)];
         AppendPrologueHistory(result,bag,location,briefed);
@@ -211,11 +240,6 @@ internal static class QuestRegistry
         {
             list.Add(Definition(NativePrologueInventory.CampTeamQuest).Project(QuestState.Complete,
                 "L’équipe a reçu ses consignes.",TeamObjectives,EntryId:"camp-team-history"));
-            bool entered=bag.TemplePresented||bag.TempleRoomsVisited>0||bag.ArtsIntroduced;
-            bool gallery=bag.VisitedTempleRoom("gallery")||bag.VisitedTempleRoom("lentilles")||bag.ArtsIntroduced;
-            list.Add(Definition(NativePrologueInventory.TempleSecretsQuest).Project(State(bag.ArtsIntroduced),
-                bag.ArtsIntroduced?"La salle des éclairages autonomes et les Arts ont été découverts.":!entered?"Pénétrez dans le temple.":!gallery?"Trouvez le passage vers les souterrains.":"Explorez la salle des éclairages autonomes.",
-                bag.ArtsIntroduced?["Pénétrer dans le temple","Trouver le passage vers les souterrains","Découvrir les Arts"]:gallery?["Pénétrer dans le temple","Trouver le passage vers les souterrains"]:entered?["Pénétrer dans le temple"]:[]));
         }
         if(bag.ExpeditionStoryReached||location=="No’Ooluth")
             list.Add(Definition(NativePrologueInventory.ExpeditionStoryQuest).Project(QuestState.Complete,

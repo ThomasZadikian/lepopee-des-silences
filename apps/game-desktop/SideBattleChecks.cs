@@ -140,6 +140,29 @@ public partial class SideBattle
             lowManaFight.ActiveCombatantId!=lowManaHero.Id.Value)
             throw new Exception("Le refus de mana a modifié le combat.");
         GD.Print("COMBAT_MANA_NATIVE_OK : talent lisible, refus clavier et commande sans sacrifice.");
+        Reset(BattleCharsetReference.Arts);
+        FinishReplay();
+        await DrawPage("");
+        var blindStatus=roster.First(u=>u.Combatant.StatusEffects.Any(e=>e.Kind=="Blind")).Combatant;
+        var blindEffect=blindStatus.StatusEffects.First(e=>e.Kind=="Blind");
+        var statusBadge=statusHits.LastOrDefault(h=>h.Fighter==blindStatus.Id&&h.Key==blindEffect.Key)
+            ??throw new Exception($"L’état Cécité ne dispose pas de zone interactive. Disponible : {StatusAvailable}, états : {string.Join(", ",blindStatus.StatusEffects.Select(s=>s.Key))}, zones : {string.Join(", ",statusHits.Select(s=>s.Key))}.");
+        ClickCombatPoint(statusBadge.Bounds.GetCenter());
+        if(!StatusOpen||statusFighter!=blindStatus.Id||statusKey!=blindEffect.Key)
+            throw new Exception("Le véritable clic sur l’état n’ouvre pas sa fiche.");
+        await DrawPage("");
+        if(!StatusDescription(blindEffect).Any(x=>x.Length>20))
+            throw new Exception("La fiche d’aveuglement doit utiliser le descriptif commun.");
+        CommandKey(Key.Escape);
+        if(StatusOpen||selection!=null||panel!="")
+            throw new Exception("Fermer une fiche d’état doit rendre les actions sans en consommer.");
+        var poison=new CombatantStatusEffectDto(CampaignStatusCatalog.PoisonKey,"Poison","DamageOverTime","None",
+            7,3,false,21,3*CombatTime.TicksPerTurn,false,SignedPerTickAmount:-21,TickIntervalTurns:1,NextTickInTurns:1);
+        var poisonText=string.Join(" ",StatusDescription(poison));
+        if(!poisonText.Contains("-21 PV")||!poisonText.Contains("7 %")||!poisonText.Contains("sans remettre")||
+            StatusDuration(poison)!="3 tours restants")
+            throw new Exception("Le descriptif doit refléter l’intensité cumulée et l’échéance réelle du poison.");
+        GD.Print("BATTLE_STATUS_DETAIL_OK : clic réel, état individuel, durée/cumul, fermeture sans commande.");
         Reset(original);
         GD.Print("BATTLE_NOCTURNE_OK : rang, Perce-nuit, garde, soin, Analyse, profil, branche et Sceau.");
     }
@@ -195,14 +218,30 @@ public partial class SideBattle
         var critical=landed with {Critical=true,Effectiveness="Weak"};
         var guarded=landed with {VitalityDelta=0,GuardAbsorbed=21};
         var heal=landed with {VitalityDelta=-21};
-        if(ImpactLines(landed,false).Any()||
-           ImpactLines(critical,false).Any(l=>l.Text.Contains("21"))||
+        var periodic=landed with {PeriodicEffect=new("Poison",[enemy.Id])};
+        var capacity=landed with {VitalityCapacityOnly=true};
+        var missed=landed with {Missed=true};
+        var dodged=landed with {Dodged=true};
+        var immune=landed with {Effectiveness="Immune"};
+        var partialGuard=landed with {GuardAbsorbed=9};
+        if(ImpactLines(landed,false).SingleOrDefault()?.Text!="-21 PV"||
+           !ImpactLines(critical,false).Any(l=>l.Text=="-21 PV")||
            !ImpactLines(critical,false).Any(l=>l.Text.Contains("Coup critique"))||
-           ImpactLines(guarded,false).Single().Text!="Garde · Absorption"||
+           ImpactLines(guarded,false).Single().Text!="21 absorbés"||
+           !ImpactLines(partialGuard,false).Any(l=>l.Text=="-21 PV")||
+           !ImpactLines(partialGuard,false).Any(l=>l.Text=="9 absorbés")||
            ImpactLines(heal,false).Single().Text!="+21 PV"||
+           ImpactLines(periodic,false).SingleOrDefault()?.Text!="-21 PV"||
+           ImpactLines(capacity,false).Any()||
+           ImpactLines(missed,false).Single().Text!="Raté"||
+           ImpactLines(dodged,false).Single().Text!="Esquive"||
+           ImpactLines(immune,false).Single().Text!="Intouchable"||
            !Readout(landed).Contains("-21 PV")||!Readout(guarded).Contains("21 absorbés"))
-            throw new Exception("Les chiffres de dégâts doivent rester uniquement dans le journal ; les soins et retours qualitatifs doivent rester visibles.");
-        GD.Print("ENEMY_GAUGES_OK : portraits, ciblage offensif uniquement, PV, PM, garde, secret ; dégâts chiffrés réservés au journal.");
+            throw new Exception("Les impacts résolus doivent afficher leurs dégâts, soins et garde près de la cible, sans inventer de dégâts.");
+        if(ShowFloatingTargetPreview(new(enemy.Id,"Damage",21))||
+           !ShowFloatingTargetPreview(new(enemy.Id,"Heal",21)))
+            throw new Exception("La prévision de dégâts au-dessus de la cible doit rester masquée.");
+        GD.Print("ENEMY_GAUGES_OK : portraits, ciblage offensif uniquement, PV, PM, garde, secret ; chiffres d’impact rétablis, prévision flottante de dégâts masquée.");
     }
 
     // Ground, projected width and height independently evaluated in formation.ts @85f0aa28.
@@ -745,9 +784,9 @@ public partial class SideBattle
         if(TutorialFocusButton()?.Text.StartsWith("Perce-nuit")!=true)throw new Exception("Perce-nuit doit briller.");
         Press("Perce-nuit");
         if(selection?.Targets.SequenceEqual([wolfId])!=true)throw new Exception("Le loup doit être ciblable.");
-        var previewBounds=TargetPreviewBounds(wolfId);
-        if(LabelObstacles().Concat(labels.Values).Any(r=>r.Intersects(previewBounds)))
-            throw new Exception("La prévision de dégâts chevauche les PV, les personnages ou les commandes.");
+        var damagePreview=selection?.Previews?.FirstOrDefault(p=>p.TargetId==wolfId);
+        if(damagePreview is null||ShowFloatingTargetPreview(damagePreview))
+            throw new Exception("La prévision de dégâts de Perce-nuit doit rester masquée au-dessus du loup.");
         // The visual tag is a second way to point at the same live target.
         if(UnitAt(labels[wolfId].GetCenter())!=wolfId)throw new Exception("La plaque du loup doit être ciblable.");
         cameraPose=BattleCamera.Waiting(Canvas,3,false);
@@ -764,6 +803,9 @@ public partial class SideBattle
             throw new Exception("Perce-nuit doit infliger des dégâts réels et soigner le lanceur.");
         Enqueue(events);panel="";selection=null;Next();
         if(!ArtSealActive)throw new Exception("Perce-nuit réel ne déclenche pas le sceau.");
+        if(!readouts.Any(g=>g.Lines.Any(l=>l.Text==$"-{damage} PV"))||
+           !readouts.Any(g=>g.Lines.Any(l=>l.Text==$"+{healing} PV")))
+            throw new Exception("Le rejeu de Perce-nuit doit afficher les dégâts et soins réellement résolus.");
         Drain();
         if(ArtSealActive)throw new Exception("Sceau persistant en dehors d’une invocation.");
         if(Ended||view.RoundNumber!=3||life[wolfId]<=0||view.Enemies.Single().CanInspect)

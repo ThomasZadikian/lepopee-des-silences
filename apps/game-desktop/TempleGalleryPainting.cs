@@ -9,7 +9,6 @@ public partial class TempleGallery
     string paintingCaption="";
     Button paintingBubble=null!;
     Control paintingBackdrop=null!;
-    const float PaintingReach=90;
 
     void BuildPainting(JsonElement data)
     {
@@ -78,7 +77,7 @@ public partial class TempleGallery
         hud.AddChild(paintingBackdrop);
     }
 
-    bool NearPainting()=>foot.DistanceTo(paintingStand)<PaintingReach;
+    bool NearPainting()=>InteractionApproach.Reaches(foot,paintingStand,Grid);
     void LayoutPaintingMarker(bool free)
     {
         // Anchor to the lower centre of the actual mural, not the player stand.

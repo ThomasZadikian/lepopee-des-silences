@@ -72,7 +72,9 @@ public partial class Camp
             if(acceptedConversation)
             {
                 Save(showNotice:false);
-                Say(ended switch { "hizumi"=>"Hizumi a rejoint le groupe", "siblings"=>"Mina et Satyr ont rejoint le groupe", _=>QuestNotification });
+                Say(ended switch { "hizumi"=>"Hizumi a rejoint le groupe", "siblings"=>"Mina et Satyr ont rejoint le groupe", _=>QuestNotification }); // retained for flow verification; display uses common register.
+                if(ended=="hizumi")NativeProfile.QuestNotices.Inform("Hizumi a rejoint le groupe");
+                else if(ended=="siblings")NativeProfile.QuestNotices.Inform("Mina et Satyr ont rejoint le groupe");
             }
         }
         else pageTime=0;

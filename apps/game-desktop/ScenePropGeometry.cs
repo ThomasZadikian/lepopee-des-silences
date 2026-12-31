@@ -113,6 +113,14 @@ internal sealed class ScenePropGeometry
         foreach(var shape in solids)if(shape.Blocks(foot))return false;
         return true;
     }
+    // Talk to someone sitting ON a named furnishing, without allowing the
+    // player to walk through it or talk through other unrelated furniture.
+    internal bool CanContact(Vector2 foot,string seat)
+    {
+        if(!IsGround(foot))return false;
+        var excluded=placements[seat].Collision;
+        return solids.All(shape=>shape==excluded||!shape.Blocks(foot));
+    }
     internal CampGrid Grid(JsonElement map)
     {
         var g=map.GetProperty("grid");int cols=g.GetProperty("col").GetInt32(),rows=g.GetProperty("row").GetInt32(),unit=g.GetProperty("unit").GetInt32();

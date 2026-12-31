@@ -13,7 +13,6 @@ public partial class NoOoluth
 {
     readonly List<Trail> trails=[];
     Trail? pinnedTrail;
-    string objectiveLine="",trailShortcut="";
     Vector2? ObservedPoint(Vector2[] points)
     {
         for(int i=1;i<points.Length;i++)
@@ -85,7 +84,6 @@ public partial class NoOoluth
                     "On peut y laisser passer deux, six ou douze heures. Consulter le calendrier avant de se reposer."));
         if(pinnedTrail is {Kind:TrailKind.Crossing} crossing)markers.Add(crossing.Marker);
         cartography.SetEvents(markers,pinnedTrail?.Id);
-        UpdateTrailObjective();
     }
 
     void ChooseTrail(string? id)
@@ -95,29 +93,4 @@ public partial class NoOoluth
         RefreshClimateMap();hud.QueueRedraw();Checkpoint();
     }
 
-    void UpdateTrailObjective()
-    {
-        var font=ThemeDB.FallbackFont;
-        trailShortcut=$"{GameControls.Label(GameControls.Book)} · Carnet › Pistes";
-        var trail=pinnedTrail??trails.FirstOrDefault(t=>t.Id==NativeProfile.NoOoluth.LatestObservation);
-        string text=trail==null?"Explorer les abris et observer les traces":
-            (trail.Marker.State==Access.Closed?"Indisponible":trail.SeasonChange!=null?"Saison modifiée":pinnedTrail!=null?"Piste":"Indice")+" · "+trail.Title;
-        if(font.GetStringSize(text,HorizontalAlignment.Left,-1,21).X>472)
-        {
-            while(text.Length>1&&font.GetStringSize(text,HorizontalAlignment.Left,-1,21).X>447)text=text[..^1];
-            text+="…";
-        }
-        objectiveLine=text;
-    }
-
-    void DrawTrailObjective()
-    {
-        var box=NativeUi.ExplorationObjective;
-        NativeUi.DrawPanel(hud,box);
-        var font=ThemeDB.FallbackFont;
-        var at=box.Position+new Vector2(21,29);
-        hud.DrawString(font,at,"CHERCHER HIZUMI",HorizontalAlignment.Left,-1,17,NativeUi.Gold);
-        hud.DrawString(font,at,trailShortcut,HorizontalAlignment.Right,472,17,NativeUi.Gold);
-        hud.DrawString(font,at+Vector2.Down*29,objectiveLine,HorizontalAlignment.Left,472,21,NativeUi.Text);
-    }
 }

@@ -37,7 +37,7 @@ internal sealed partial class NativePrologueInventory
     }
     // Called at the narrative freedom milestone, and idempotent on reload.
     // Later reunion grants only the still-missing hero's starter kit.
-    internal bool GrantExplorerKit(IEnumerable<string> heroes)
+    internal bool GrantExplorerKit(IEnumerable<string> heroes,bool silent=false)
     {
         if(!ArtsIntroduced)return false;
         bool changed=false;
@@ -51,7 +51,7 @@ internal sealed partial class NativePrologueInventory
             }
             changed=true;
         }
-        if(changed)UpdateRingCaps();
+        if(changed){UpdateRingCaps();if(!silent)NotifyItemsAcquired("Équipement d’explorateur");}
         return changed;
     }
     // Authored reward or future validated merchant transaction. No arbitrary
@@ -60,7 +60,7 @@ internal sealed partial class NativePrologueInventory
     {
         if(!ExplorerEquipmentIntroduced||definition is NoOoluthEquipment.SeasonedCape or NoOoluthEquipment.EmperorTrinket||NoOoluthEquipment.Find(definition) is not {Starter:false})
             throw new InvalidOperationException("Récompense d’équipement non autorisée.");
-        var gear=new ForestGear(Guid.NewGuid(),definition);forestGear.Add(gear);return gear;
+        var gear=new ForestGear(Guid.NewGuid(),definition);forestGear.Add(gear);NotifyItemsAcquired(NoOoluthEquipment.Find(definition)!.Name+" ×1");return gear;
     }
     internal bool EquipForest(Guid id,string hero)
     {

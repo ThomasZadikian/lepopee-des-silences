@@ -83,7 +83,7 @@ public partial class TempleLentilles
     }
     void BeginRatHeal()
     {
-        if(puzzlePhase!=PuzzlePhase.RatPrompt||foot.DistanceTo(ratFoot)>=PuzzleReach||!ExplorationVeil.Contains(foot,ratFoot))return;
+        if(puzzlePhase!=PuzzlePhase.RatPrompt||!InteractionApproach.Reaches(foot,ratFoot,Grid)||!ExplorationVeil.Contains(foot,ratFoot))return;
         HealRat();
     }
     void UseQuickRat()

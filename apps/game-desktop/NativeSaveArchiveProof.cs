@@ -19,12 +19,12 @@ internal static class NativeSaveArchiveProof
             var store=new NativeSaveArchive(directory,()=>stamp);
             var camp=new NativePrologueSave.Snapshot(NativePrologueSave.Version,"camp","Alix",208,864,false,3,
                 CampArrival:2,Bag:new NativePrologueInventory().Export());
-            var bag=new NativePrologueInventory();bag.IntroduceArtsFromStory();bag.ObserveLensRock();bag.MoveLensRock();
+            var bag=new NativePrologueInventory(mana:84);bag.IntroduceArtsFromStory();bag.ObserveLensRock();bag.MoveLensRock();
             bag.MarkTemplePresented();bag.Collect(NativePrologueInventory.PencilSite);bag.ReturnAlexPencil();
             bag.RecordCompanionConversation(NativeCompanionNotes.HearthSource);bag.MarkCompanionsTutorialSeen();
             bag.Collect(NativePrologueInventory.FolieKeySite);bag.FolieEncounters.MarkPresented();bag.FolieEncounters.ObserveMovement(42);
             bag.Grotto.Present();bag.Grotto.ObserveRunes();bag.AnalyzeGrottoRunes();bag.Grotto.Begin();bag.Grotto.Complete();bag.Grotto.FinishAftermath();bag.CompleteFernIntro();
-            bag.ObserveFernRune();bag.ObserveFernPlant();bag.OpenFernChest();bag.EquipFernRing("mina");bag.TrySpendVeilPoint();bag.RememberAnalyzedEnemy("enemy.veilleur");
+            bag.ObserveFernRune();bag.ObserveFernPlant();bag.OpenFernChest();bag.EquipFernRing("mina");bag.RememberAnalyzedEnemy("enemy.veilleur");
             Require(bag.HasOldRing&&bag.FernRingOwner=="mina"&&bag.AlexPencilReturned&&bag.CompanionsTutorialSeen,"fixture d’inventaire et de progression réels");
             var finale=camp with{Scene="corridor",X=NativePrologueSave.PrologueEndX,Y=NativePrologueSave.PrologueEndY,
                 Phase=4,Completed=true,TempleLayout=NativePrologueSave.CorridorLayout,Bag=bag.Export()};

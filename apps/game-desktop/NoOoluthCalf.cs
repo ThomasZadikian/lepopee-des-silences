@@ -17,8 +17,7 @@ public partial class NoOoluth
         Foot.X<4900&&Foot.Y>4450&&Foot.Y<9650;
     bool PoolRevealed=>veil.Active&&ExplorationVeil.Contains(Foot,PoolTracks);
     bool AtPoolEdge=>Mathf.Abs(Foot.X-PoolTracks.X)>=35;
-    bool CalfNear(Track mark,Vector2 at)=>Height==NoOoluthTerrain.Ground&&
-        (mark==Track.Pool&&PoolRevealed||Foot.DistanceTo(at)<98)&&terrain.Segment(pose,at,out _,2);
+    bool CalfNear(Track mark,Vector2 at)=>(mark==Track.Pool&&PoolRevealed||InteractionApproach.Within(Foot,at))&&ForestContactPath(at,NoOoluthTerrain.Ground);
     void DrawCalfHint()
     {
         if(!CanExplore||!CalfVisible||pendingClimate!=null||basinNoticeTimer>0||ShelterNear()!=null)return;

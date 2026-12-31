@@ -9,6 +9,7 @@ internal sealed class TempleSupplyChest
     readonly Control hud;
     readonly Node owner;
     readonly TempleAtriumScenery.Piece piece;
+    readonly TempleAtriumScenery scenery;
     readonly TempleChestLoot.Chest data;
     readonly Func<Vector2> player;
     readonly Func<CampGrid> grid;
@@ -19,12 +20,14 @@ internal sealed class TempleSupplyChest
     readonly Button bubble;
     readonly Texture2D closed,opened;
     bool pending,shownOpen;
-    float noticeEnd,animation;
+    float noticeEnd,animation,interactionLock;
     string notice="";
     internal Vector2 Foot=>piece.Foot;
     internal Vector2 Stand{get;}
     internal bool IsOpen=>NativeProfile.Inventory.SupplyChestOpened(data.Room);
     internal bool OpenSprite=>shownOpen;
+    internal bool InteractionLocked=>interactionLock>0;
+    internal string Notice=>notice;
     internal Texture2D CurrentTexture=>piece.Sprite.Texture;
 
     internal static TempleSupplyChest? Mount(string room,Node owner,Node2D world,Control hud,TempleAtriumScenery scenery,
@@ -37,6 +40,7 @@ internal sealed class TempleSupplyChest
         Func<Vector2> player,Func<CampGrid> grid,Func<bool> free,Func<bool> stopped,Action<Vector2> go,Action stop,Action save)
     {
         this.data=data;this.owner=owner;this.world=world;this.hud=hud;this.player=player;this.grid=grid;this.free=free;this.stopped=stopped;this.go=go;this.stop=stop;this.save=save;
+        this.scenery=scenery;
         piece=scenery.Pieces.Single(p=>p.Id==PieceId);closed=piece.Sprite.Texture;
         opened=GD.Load<Texture2D>("res://assets/temple/coffres/ouvert.webp")??throw new InvalidDataException("Coffre ouvert manquant.");
         Stand=Foot+new Vector2(0,64);
@@ -61,10 +65,13 @@ internal sealed class TempleSupplyChest
         piece.Sprite.Scale=size/tex.GetSize();piece.Sprite.Position=Foot-new Vector2(size.X*.5f,size.Y);
         piece.Sprite.ZIndex=TempleAtriumScenery.Depth(Foot.Y);
     }
-    bool Near=>player().DistanceTo(Stand)<48;
+    bool Near=>scenery.ReachPiece(player(),piece,grid());
     bool Eligible=>free()&&NativeProfile.ArtsIntroduced;
     internal bool HandleInput(InputEvent e)
     {
+        // Consume E even if another contact lies in range during the chest's
+        // feedback; do not overwrite the receipt with "coffre vide".
+        if(InteractionLocked&&GameControls.Interact(e))return true;
         if(!Eligible){pending=false;return false;}
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
@@ -82,7 +89,7 @@ internal sealed class TempleSupplyChest
     }
     void Approach()
     {
-        if(!Eligible)return;
+        if(!Eligible||InteractionLocked)return;
         if(Near){Open();return;}
         go(Stand);pending=true;
     }
@@ -90,26 +97,26 @@ internal sealed class TempleSupplyChest
     internal void Hide()=>bubble.Hide();
     void Open()
     {
-        pending=false;stop();
+        pending=false;if(InteractionLocked)return;stop();
         if(IsOpen){notice="Le coffre est vide.";noticeEnd=2.2f;return;}
         var loot=NativeProfile.Inventory.OpenSupplyChest(data.Room);
         if(loot.Length==0)return;
         NativeProfile.Inventory.AnchorDiscovery(data.Id,Foot);
-        notice=string.Join(" · ",loot.GroupBy(i=>i.DisplayName).Select(g=>$"{g.Key} ×{g.Count()}"));
-        noticeEnd=4.5f;animation=.18f;
-        ExplorationSoundscape.Cue(owner,"pickup",Foot,-12);save();
+        noticeEnd=0;animation=.18f;interactionLock=InteractionApproach.ChestLockSeconds;
+        save();
     }
     internal void Tick(float dt)
     {
         noticeEnd=Math.Max(0,noticeEnd-dt);
         animation=Math.Max(0,animation-dt);
+        interactionLock=Math.Max(0,interactionLock-dt);
         if(pending&&stopped())
         {pending=false;if(Eligible&&Near)Open();}
         RefreshSprite();
     }
     internal void Layout()
     {
-        if(!Eligible||!Near){bubble.Hide();return;}
+        if(!Eligible||!Near||InteractionLocked){bubble.Hide();return;}
         bubble.Text=IsOpen?"E · Examiner le coffre":"E · Ouvrir le coffre";
         bubble.Visible=true;var p=world.Transform*(Foot-new Vector2(0,95));
         var viewport=owner.GetViewport().GetVisibleRect().Size;

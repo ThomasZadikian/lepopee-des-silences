@@ -9,7 +9,7 @@ public partial class NoOoluth
     bool HunterPrompt=>hunterDialog?.Visible==true;
     bool MarshActive=>NativeProfile.NoOoluth.CityLabBriefed&&currentClimate is NoOoluthWeather.Climate.Calm or NoOoluthWeather.Climate.Transition
         &&pendingClimate==null&&Foot.DistanceSquaredTo(Lookout)<1450*1450;
-    bool NearMarsh(Vector2 point)=>Foot.DistanceTo(point)<105&&Height==NoOoluthTerrain.Ground&&terrain.Segment(pose,point,out _,2);
+    bool NearMarsh(Vector2 point)=>ForestContact(point);
     static readonly Vector2 SnoutAt=Lookout+new Vector2(112,126);
     Node2D nestArt=null!,snoutArt=null!;
     void BuildMarsh()

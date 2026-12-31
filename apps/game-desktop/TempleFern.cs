@@ -33,7 +33,7 @@ public partial class TempleFern : Node2D
     readonly List<FernFind> hiddenFinds=[];
     FernFind? pendingFind;
     string findNotice="";
-    float noticeEnd;
+    float noticeEnd,chestLockUntil;
     FernObservation? pendingObservation,activeObservation;
     string[] observationPages=[];
     int observationPage;
@@ -109,7 +109,7 @@ public partial class TempleFern : Node2D
             if(!CanExplore)return;
             NativeUi.DrawExplorationTitle(hud,"Faille des fougères");
 
-            if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
+            NativeUi.DrawVeilTimer(hud,veil);
             if(clock<noticeEnd)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
@@ -199,11 +199,12 @@ public partial class TempleFern : Node2D
         {
             if(k.IsActionPressed(GameControls.Cancel)){OpenMenu();return;}
             if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
-            if(GameControls.Interact(k)&&FindNear() is { } find){ApproachFind(find);return;}
+            if(GameControls.Interact(k)&&clock<chestLockUntil)return;
+            if(GameControls.Interact(k)&&FindNear() is { } find){CollectFernFind(find,true);return;}
             if(GameControls.Interact(k)&&NearbyObservation() is { } observation){GoObservation(observation);return;}
             if(GameControls.Interact(k)&&CorridorAvailable&&TempleAnnexLinks.Near("faille",foot,scenery.Grid) is {} annex){Go(annex.Threshold);return;}
-            if(GameControls.Interact(k)&&CorridorAvailable&&foot.DistanceTo(scenery.Exit)<68){if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))EnterCorridor();else Go(scenery.Exit);return;}
-            if(GameControls.Interact(k)&&!scenery.EntranceBlocked&&foot.DistanceTo(scenery.Entrance)<68){if(ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))ReturnToGrotto();else Go(scenery.Entrance);return;}
+            if(GameControls.Interact(k)&&CorridorAvailable&&InteractionApproach.Reaches(foot,scenery.Exit,scenery.Grid)){if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))EnterCorridor();else Go(scenery.Exit);return;}
+            if(GameControls.Interact(k)&&!scenery.EntranceBlocked&&InteractionApproach.Reaches(foot,scenery.Entrance,scenery.Grid)){if(ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))ReturnToGrotto();else Go(scenery.Entrance);return;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
         {
@@ -234,7 +235,7 @@ public partial class TempleFern : Node2D
         clock+=dt;objectivePulseTime=Mathf.Max(0,objectivePulseTime-dt);if(StoryActive){TickFernStory(dt);Layout(0,dt);return;}
         if(observationDialog.Visible){observationLetter+=dt;RefreshObservation();Layout(0,dt);return;}
         var previous=foot;
-        if(CanExplore&&!arts.BlocksMovement&&veil.Active&&veil.Advance(dt))Save();
+        if(CanExplore&&!arts.BlocksMovement&&veil.Advance(dt))Save();
         var keys=controls&&CanExplore&&!arts.BlocksMovement?ExplorationMovement.Direction():Vector2.Zero;
         if(keys!=Vector2.Zero)
         {
@@ -393,7 +394,7 @@ public partial class TempleFern : Node2D
     bool FindVisible(FernFind f)=>inventory.FernIntroComplete&&CanExplore&&veil.Active&&!arts.IsOpen&&
         ExplorationVeil.Contains(foot,f.Foot)&&!inventory.Collected(f.Site);
     bool FindAvailable(FernFind f)=>FindVisible(f)&&!arts.BlocksMovement;
-    FernFind? FindNear()=>hiddenFinds.Where(f=>FindAvailable(f)&&foot.DistanceTo(f.Foot)<58)
+    FernFind? FindNear()=>hiddenFinds.Where(f=>FindAvailable(f)&&InteractionApproach.Reaches(foot,f.Foot,scenery.Grid))
         .OrderBy(f=>foot.DistanceSquaredTo(f.Foot)).FirstOrDefault();
     FernFind? FindAt(Vector2 at)=>hiddenFinds.Where(f=>FindAvailable(f)&&
         new Rect2(f.Sprite.Position,f.Sprite.Texture.GetSize()*f.Sprite.Scale).Grow(12).HasPoint(at))
@@ -404,9 +405,9 @@ public partial class TempleFern : Node2D
         if(foot.DistanceTo(f.Foot)<=22){CollectFernFind(f);return;}
         Go(f.Foot);if(path.Count>0)pendingFind=f;
     }
-    void CollectFernFind(FernFind f)
+    void CollectFernFind(FernFind f,bool keyboard=false)
     {
-        if(!FindAvailable(f)||foot.DistanceTo(f.Foot)>22)return;
+        if(!FindAvailable(f)||!(keyboard?InteractionApproach.Reaches(foot,f.Foot,scenery.Grid):foot.DistanceTo(f.Foot)<=22))return;
         StopFernMovement();
         var item=f.Site==NativePrologueInventory.FernChestSite?inventory.OpenFernChest():inventory.Collect(f.Site);
         if(item==null)
@@ -415,15 +416,16 @@ public partial class TempleFern : Node2D
             return;
         }
         inventory.AnchorDiscovery(f.Site,f.Foot);
-        ExplorationSoundscape.Cue(this,f.Site==NativePrologueInventory.FernChestSite?"door":"pickup");
-        f.Sprite.Hide();f.Bubble.Hide();findNotice="Objet obtenu : "+item.DisplayName+" ×1";noticeEnd=clock+4.5f;Save();
+        if(f.Site==NativePrologueInventory.FernChestSite)chestLockUntil=clock+InteractionApproach.ChestLockSeconds;
+        if(f.Site==NativePrologueInventory.FernChestSite)ExplorationSoundscape.Cue(this,"door");
+        f.Sprite.Hide();f.Bubble.Hide();findNotice="";noticeEnd=0;Save();
     }
     void LayoutFernFinds()
     {
         foreach(var f in hiddenFinds)
         {
             f.Sprite.Visible=FindVisible(f);
-            f.Bubble.Visible=FindAvailable(f)&&foot.DistanceTo(f.Foot)<58;
+            f.Bubble.Visible=FindAvailable(f)&&InteractionApproach.Reaches(foot,f.Foot,scenery.Grid)&&clock>=chestLockUntil;
             if(!f.Bubble.Visible)continue;
             var at=world.Transform*(f.Foot-new Vector2(0,85))-new Vector2(f.Bubble.Size.X/2,f.Bubble.Size.Y);
             f.Bubble.Position=new(Mathf.Clamp(at.X,12,viewport.X-f.Bubble.Size.X-12),Mathf.Clamp(at.Y,105,viewport.Y-f.Bubble.Size.Y-12));
@@ -446,7 +448,7 @@ public partial class TempleFern : Node2D
             Require(!veil.Active,"Le Voile doit être désactivé entre les trouvailles.");
             Click(f.Foot);Walk();Require(foot.DistanceTo(f.Foot)<14,"Approche de l’objet caché : "+f.Site+" "+foot+" vers "+f.Foot);
             KeyPress(Key.E);Require(!inventory.Collected(f.Site)&&!f.Sprite.Visible,"Impossible de ramasser sans le Voile.");
-            Require(veil.Toggle(),"Activation de l'Art.");Layout(0,0);
+            veil.Advance(10);Require(veil.Toggle(),"Activation de l'Art.");Layout(0,0);
             Require(f.Sprite.Visible&&hiddenFinds.Where(other=>other!=f).All(other=>!other.Sprite.Visible),"Le Voile révèle seulement ce qui est à portée.");
             if(f.Site==NativePrologueInventory.FernChestSite)
             {
@@ -489,7 +491,7 @@ public partial class TempleFern : Node2D
     {
         if(!ObservationsAvailable)return null;
         return Enumerable.Range(0,ObservationSpots.Length)
-            .Where(i=>foot.DistanceTo(ObservationSpots[i].Stand)<90)
+            .Where(i=>InteractionApproach.Reaches(foot,ObservationSpots[i].Stand,scenery.Grid))
             .OrderBy(i=>foot.DistanceTo(ObservationSpots[i].Stand))
             .Select(i=>(FernObservation?)i).FirstOrDefault();
     }

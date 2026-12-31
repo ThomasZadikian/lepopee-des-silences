@@ -129,7 +129,7 @@ public partial class TempleGrotto : Node2D
             if(!CanExplore)return;
             NativeUi.DrawExplorationTitle(hud,connected?"Grotte souterraine":"Grotte · Aperçu");
 
-            if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
+            NativeUi.DrawVeilTimer(hud,veil);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
@@ -262,7 +262,7 @@ public partial class TempleGrotto : Node2D
         {
             if(k.IsActionPressed(GameControls.Cancel)){OpenMenu();return;}
             if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
-            if(GameControls.Interact(k)&&connected&&inventory.Grotto.DoorUnlocked&&foot.DistanceTo(scenery.DoorApproach)<76){if(ExplorationPassageSequence.InReach(foot,scenery.DoorApproach,scenery.Grid))EnterFern();else Go(scenery.DoorApproach);return;}
+            if(GameControls.Interact(k)&&connected&&inventory.Grotto.DoorUnlocked&&InteractionApproach.Reaches(foot,scenery.DoorApproach,scenery.Grid)){if(ExplorationPassageSequence.InReach(foot,scenery.DoorApproach,scenery.Grid))EnterFern();else Go(scenery.DoorApproach);return;}
             if(GameControls.Interact(k)&&TryStoryNear())return;
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
@@ -295,7 +295,7 @@ public partial class TempleGrotto : Node2D
         if(transitioning||inventory.Grotto.Pending){Layout(0,dt);return;}
         if(arriving)arrivalTime+=dt;
         var previous=foot;
-        if(CanExplore&&!arts.BlocksMovement&&veil.Active&&veil.Advance(dt))SaveGrotto();
+        if(CanExplore&&!arts.BlocksMovement&&veil.Advance(dt))SaveGrotto();
         var keys=controls&&CanExplore&&!arts.BlocksMovement?ExplorationMovement.Direction():Vector2.Zero;
         if(keys!=Vector2.Zero)
         {

@@ -35,10 +35,10 @@ public partial class NoOoluth
     NativeConversationOverlay? restUi;
     Control? forecastUi;
     Button? forecastChoice,forecastClose;
+    NoOoluthShelters.Shelter? pendingShelter;
     bool RestModal=>restUi?.Visible==true||forecastUi?.Visible==true;
     NoOoluthShelters.Shelter? ShelterNear()=>NoOoluthShelters.All
-        .Where(s=>Height==NoOoluthTerrain.Ground&&Foot.DistanceTo(NoOoluthShelters.At(s,terrain))<88&&
-            terrain.Segment(pose,NoOoluthShelters.At(s,terrain),out _,3))
+        .Where(s=>ForestContact(NoOoluthShelters.At(s,terrain)))
         .OrderBy(s=>Foot.DistanceSquaredTo(NoOoluthShelters.At(s,terrain))).FirstOrDefault();
     void BuildRestUi()
     {
@@ -55,7 +55,7 @@ public partial class NoOoluth
         // The campfire is a real persistent rest point, not permission to
         // advance weather from an unsafe nearby temporary floor.
         var at=NoOoluthShelters.At(h,terrain);
-        if(Foot.DistanceTo(at)>38){Go(at);return;}
+        if(Foot.DistanceTo(at)>38){if(Go(at))pendingShelter=h;return;}
         StopMovement();arts.CancelContext();
         if(h.Id=="abri-massif-3"&&StationFixed)
         {
@@ -64,6 +64,14 @@ public partial class NoOoluth
             return;
         }
         ShowRest(h);
+    }
+    void CheckShelterApproach()
+    {
+        if(pendingShelter is not {} h)return;
+        if(!CanExplore||pendingClimate!=null||regionalPreparing!=null){pendingShelter=null;return;}
+        if(ForestContact(NoOoluthShelters.At(h,terrain))&&Foot.DistanceTo(NoOoluthShelters.At(h,terrain))<=38)
+        {pendingShelter=null;OpenRest(h);return;}
+        if(path.Count==0)pendingShelter=null;
     }
     void ShowRest(NoOoluthShelters.Shelter h)
     {

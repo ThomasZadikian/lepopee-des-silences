@@ -1,40 +1,24 @@
 using Godot;
+using Leds.GameEngine.Application.Runs;
 
 // Shared narrative gate and scene-local activation. A future authored unlock can
 // change the delegate, but the current prologue remains fail-closed.
-internal sealed class ExplorationVeil(Func<bool> introduced, Func<NativePrologueInventory>? inventory=null)
+internal sealed class ExplorationVeil(Func<bool> introduced, Func<NativePrologueInventory>? inventory=null, ExplorationVeilCycle? cycle=null)
 {
-    // The painted oblique ground projects a circular physical reach to an
-    // ellipse in map coordinates. These radii are shared by rendering and rules.
     internal static readonly Vector2 GroundRadius=new(228f,122f);
     internal static bool Contains(Vector2 foot,Vector2 target)
         => ((target-foot)/GroundRadius).LengthSquared()<=1f;
     internal bool Unlocked => introduced();
+    ExplorationVeilCycle Clock=>cycle??NativeProfile.VeilCycle;
     NativePrologueInventory Inventory=>inventory?.Invoke()??NativeProfile.Inventory;
-    bool enabled;
-    double paidTime;
-    internal bool Active => Unlocked && enabled;
-    internal bool Toggle()
-    {
-        if(enabled){enabled=false;paidTime=0;return true;}
-        if(!Unlocked||!Inventory.TrySpendVeilPoint())return false;
-        enabled=true;paidTime=.2;return true;
-    }
-    // Pay a point for each fifth of a second of visible use; even a quick
-    // toggle cannot reveal hidden items for free. Menus suspend use.
-    internal bool Advance(double seconds)
-    {
-        if(!Active||seconds<=0)return false;
-        paidTime-=seconds;
-        while(paidTime< -1e-8)
-        {
-            if(!Inventory.TrySpendVeilPoint()){enabled=false;paidTime=0;return true;}
-            paidTime+=.2;
-        }
-        if(paidTime<=1e-8&&Inventory.Mana==0){enabled=false;paidTime=0;return true;}
-        return false;
-    }
-
+    internal bool Active=>Unlocked&&Clock.Active;
+    internal bool Ready=>Unlocked&&Inventory.Vitality>0&&Clock.Ready;
+    internal double ActiveRemaining=>Clock.ActiveRemaining;
+    internal double CooldownRemaining=>Clock.CooldownRemaining;
+    internal bool HasTimer=>Unlocked&&(Clock.Active||Clock.CooldownRemaining>0);
+    internal bool Toggle()=>Unlocked&&Clock.Toggle(Inventory.Vitality>0);
+    internal bool Advance(double seconds)=>Clock.Advance(seconds);
+    internal string UnavailableReason=>CooldownRemaining>0?$"Voile en recharge : {Math.Ceiling(CooldownRemaining):0} s.":"Le Voile est indisponible.";
 }
 
 public partial class Camp
@@ -68,7 +52,7 @@ public partial class Camp
     bool VeilVisible=>veil.Active&&!ConversationActive&&dialog==""&&!arrivalInputLocked&&!notebook.IsOpen&&quickCampArts?.IsOpen!=true;
     void ToggleVeil()
     {
-        if(!veil.Toggle()){Say("Mana insuffisante.");return;}
+        if(!veil.Toggle()){Say(veil.UnavailableReason);return;}
         if(veil.Active)ExplorationSoundscape.Cue(this,"veil");
         Save(showNotice:false);
         if(!veil.Active&&pending!=null&&pickups.ContainsKey(pending.Id)){route.Clear();pending=null;}

@@ -84,7 +84,7 @@ public partial class NoOoluth
         }
     }
     NoOoluthTerrain.Discovery? BasinObservation=>terrain.Region(Foot).Id!=BasinId?null:terrain.PlayableSectors.FirstOrDefault(s=>s.Id==BasinId)?.Discoveries
-        .Where(d=>d.Height==Height&&Foot.DistanceTo(d.At)<d.Radius&&terrain.Segment(pose,d.At,out _,2))
+        .Where(d=>ForestContact(d.At,d.Height))
         .OrderBy(d=>Foot.DistanceSquaredTo(d.At)).FirstOrDefault();
     bool ObserveBasin()
     {

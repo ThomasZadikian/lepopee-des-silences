@@ -39,7 +39,7 @@ public partial class TempleGallery
                 Layout(0,0);quickGalleryArts.VerifyKeyboardPalette("mina");Layout(0,0);
                 Require(quickGalleryArts.Projected&&quickGalleryArts.Caster.Visible,"Palette et Télékinésie disponibles dans la galerie.");
                 quickGalleryArts.CancelContext();Layout(0,0);
-                notebook.VerifyVeilCommand();Layout(0,0);
+                galleryVeil.Advance(10);notebook.VerifyVeilCommand();Layout(0,0);
                 Require(galleryVeil.Active&&veilGround.Visible&&veilTint.Visible&&blessingAura.Visible,"Voile local et aura visibles après déverrouillage");
                 notebook.VerifyVeilCommand();Layout(0,0);
                 Require(!galleryVeil.Active&&!veilGround.Visible,"désactivation du Voile sans perte de la bénédiction");

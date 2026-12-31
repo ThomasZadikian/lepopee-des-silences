@@ -22,8 +22,7 @@ public partial class NoOoluth
     bool ReadyBasket=>!HasPin&&Heard.HasFlag(NoOoluthProgress.Answer);
     bool CanHoldBell=>SeasonGuidanceUnlocked&&!HotelActive&&!LabActive&&arts.ContextOwner=="mina"&&!HasPin&&!Heard.HasFlag(Bell.Held);
     bool LiftStriker=>CanHoldBell&&arts.Contains(Foot,WinchAt);
-    bool AtBell(Bell mark,Vector2 at,string level)=>Height==level&&
-        (Foot.DistanceSquaredTo(at)<98*98||mark==Bell.Weaver&&LiftStriker)&&terrain.Segment(pose,at,out var end,2)&&end.Height==level;
+    bool AtBell(Bell mark,Vector2 at,string level)=>(InteractionApproach.Within(Foot,at)||mark==Bell.Weaver&&LiftStriker)&&ForestContactPath(at,level);
     internal static string BellClue(Bell marks)=>
         !marks.HasFlag(Bell.Striker)?"Actionner le battant à l’ouest de l’abri des Pilotis.":
         !marks.HasFlag(Bell.Below)?"À l’est des Terrasses, chercher le fil sous l’arche.":
@@ -53,7 +52,7 @@ public partial class NoOoluth
         GroveTalk("Satyr","C’était un appel de chantier. Et dire que les ouvriers ont peut-être attendu une réponse humaine pendant des années…",
             ("Continuer",()=>
             {
-                if(Heard.HasFlag(Bell.Held)&&arts.Contains(Foot,WinchAt)||Foot.DistanceTo(PostAt)<100)OfferBasket();
+                if(Heard.HasFlag(Bell.Held)&&arts.Contains(Foot,WinchAt)||ForestContact(PostAt))OfferBasket();
                 else GroveTalk("Mina",BellClue(Heard));
             }));
     }

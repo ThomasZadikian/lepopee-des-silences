@@ -110,7 +110,7 @@ public partial class TempleAnnex : Node2D
             if(menu.Visible||notebook.IsOpen||transitioning)return;
             NativeUi.DrawExplorationTitle(hud,link.Title);
 
-            if(veil.Active)NativeUi.DrawVeilMana(hud);
+            NativeUi.DrawVeilTimer(hud,veil);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
@@ -144,12 +144,12 @@ public partial class TempleAnnex : Node2D
         if(LibraryDialogueOpen){LibraryInput(e);return;}
         if(menu.Visible){if(e is InputEventKey{Pressed:true,Echo:false} k&&k.IsActionPressed(GameControls.Cancel))menu.Hide();return;}
         if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
-        if(RelicInput(e)||LibraryInput(e)||PrayerInput(e)||supplyChest?.HandleInput(e)==true||gatherables?.HandleInput(e)==true)return;
+        if(supplyChest?.HandleInput(e)==true||RelicInput(e)||LibraryInput(e)||PrayerInput(e)||gatherables?.HandleInput(e)==true)return;
         if(e is InputEventKey{Pressed:true,Echo:false} key)
         {
             if(key.IsActionPressed(GameControls.Cancel))OpenMenu();
             else if(key.IsActionPressed(GameControls.Save))ManualSave();
-            else if(GameControls.Interact(key)&&foot.DistanceTo(link.Exit)<100)Go(link.Exit);
+            else if(GameControls.Interact(key)&&InteractionApproach.Reaches(foot,link.Exit,Grid))Go(link.Exit);
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
         {
@@ -170,10 +170,11 @@ public partial class TempleAnnex : Node2D
     {
         elapsed+=dt;var previous=foot;
         if(!CanExplore)gatherables?.Cancel();
+        if(!CanExplore)supplyChest?.Tick(dt);
         if(CanExplore)
         {
             if(EncounterEnabled&&NativeProfile.Inventory.AnnexEncounters.EncounterPending(link.Key)){BeginEncounter();return;}
-            if(veil.Active&&veil.Advance(dt))Save();
+            if(veil.Advance(dt))Save();
             var direction=controls?ExplorationMovement.Direction():Vector2.Zero;
             if(direction!=Vector2.Zero){supplyChest?.Cancel();gatherables?.Cancel();relicPending=false;libraryPending=0;prayerPending=false;path.Clear();foot=ExplorationMovement.Move(foot,direction,185*dt,Grid.Can);}
             else foot=ExplorationMovement.Follow(foot,path,185*dt,Grid.Can,out _);
@@ -278,9 +279,13 @@ public partial class TempleAnnex : Node2D
             for(int i=0;i<7;i++)Tick(.05f,false);
             if(!chest.IsOpen||!chest.OpenSprite||!bag.SupplyChestOpened(link.Key))throw new Exception("Ouverture réelle du coffre non validée.");
             var after=bag.Export();
+            var received=chest.Notice;
             NativeProfile.Inventory=NativePrologueInventory.Restore(after);
             _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
-            if(!NativePrologueInventory.Equivalent(after,NativeProfile.Inventory.Export()))throw new Exception("Coffre dupliqué.");
+            if(!NativePrologueInventory.Equivalent(after,NativeProfile.Inventory.Export())||!chest.InteractionLocked||chest.Notice!=received)throw new Exception("Coffre dupliqué ou notification masquée pendant les deux secondes.");
+            chest.Tick(2f);_UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+            if(chest.InteractionLocked||chest.Notice!="Le coffre est vide."||!NativePrologueInventory.Equivalent(after,NativeProfile.Inventory.Export()))throw new Exception("Verrou E du coffre non libéré au bout de deux secondes.");
+            GD.Print("TEMPLE_CHEST_INTERACTION_LOCK_OK : récompense préservée pendant deux secondes, puis coffre vide.");
             NativeProfile.Inventory=NativePrologueInventory.Restore(original);foot=originalFoot;path.Clear();chest.Tick(5);Layout(0,0);
             GD.Print("TEMPLE_SUPPLY_CHEST_ANNEX_OK : "+link.Id);
         }

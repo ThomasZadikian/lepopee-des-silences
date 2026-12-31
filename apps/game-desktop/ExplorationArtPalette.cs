@@ -131,8 +131,9 @@ internal sealed partial class ExplorationArtPalette : Control
             else
             {
                 var art=CharacterArts.For(key).SingleOrDefault();if(art==null)continue;
-                text=$"{(key=="porteur"&&veil.Active?"Désactiver le Voile":art.Name)}   ·   {art.ExplorationManaCost} PM{(art.ManaPerSecond?"/s":"")}  ({member.Mana})";
-                disabled=key=="porteur"?(!veil.Active&&member.Mana==0):member.Mana<art.ExplorationManaCost;
+                text=key=="porteur"?(veil.Active?"Désactiver le Voile":veil.Ready?"À travers le voile · 5 s":$"Voile · recharge {Math.Ceiling(veil.CooldownRemaining):0} s")
+                    :$"{art.Name}   ·   {art.ExplorationManaCost} PM  ({member.Mana})";
+                disabled=key=="porteur"?(!veil.Active&&!veil.Ready):member.Mana<art.ExplorationManaCost;
                 action=()=>SelectOwner(key);
             }
             var b=NativeUi.ExplorationButton(text,new Rect2(Vector2.Zero,new(388,48)),action,20);

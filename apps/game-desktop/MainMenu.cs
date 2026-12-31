@@ -263,9 +263,9 @@ public partial class MainMenu : Control
         // persisted automatic tracking before capturing the round-trip baseline,
         // just as a real player would have seen the journal on the previous map.
         QuestRegistry.Prologue("Explorez le vestibule et rejoignez la galerie.",bag,"Vestibule du temple");
-        if(!bag.Quests.IsFollowed(NativePrologueInventory.TempleSecretsQuest)||
+        if(bag.Quests.IsFollowed(NativePrologueInventory.TempleSecretsQuest)||
            !bag.Quests.IsFollowed(NativePrologueInventory.TempleExplorationQuest))
-            throw new InvalidOperationException("Les quêtes du vestibule doivent être suivies avant la traversée.");
+            throw new InvalidOperationException("Seule l’exploration facultative du temple doit être suivie avec la principale.");
         NativeProfile.Resume=NativePrologueTravel.Destination("temple",NativePrologueTravel.TempleGalleryReturn,4,2);
         NativePrologueTravel.UpdateProofBag(GetTree());
         GetTree().ChangeSceneToFile(NativeProfile.TempleScene);
@@ -325,7 +325,7 @@ public partial class MainMenu : Control
     void OpenPrologueEnemies()=>BattleScreen.OpenProloguePreview(GetTree());
     async void VerifyAudioAndFinishTitle()
     {
-        try{await NativePrologueTravel.VerifyAmbientPrewarm(GetTree());await ExplorationSoundscape.VerifyRuntime(this);await CampaignMusic.VerifyRuntime(this);GD.Print("TITLE_SMOKE_OK");GetTree().Quit();}
+        try{await NativePrologueTravel.VerifyAmbientPrewarm(GetTree());await ExplorationSoundscape.VerifyRuntime(this);await NativePickupSound.VerifyRuntime(this);await CampaignMusic.VerifyRuntime(this);GD.Print("TITLE_SMOKE_OK");GetTree().Quit();}
         catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }
     void OpenTraining() => BattleScreen.OpenPreview(GetTree(),BattleStage.Training);
@@ -572,7 +572,7 @@ public partial class MainMenu : Control
     void ResumeSnapshot(NativePrologueSave.Snapshot checkpoint)
     {
         NativeProfile.NewPrologue=false;NativeProfile.ArrivingFromClearing=false;
-        NativeProfile.QuestNotices=new();
+        NativeProfile.QuestNotices=new();NativeProfile.VeilCycle=new();
         NativeProfile.Resume=checkpoint;NativeProfile.ResumeCamp=false;
         NativeProfile.Name=checkpoint.Name??"";
         NativeProfile.NoOoluth=NoOoluthProgress.Restore(checkpoint.NoOoluth);
@@ -614,7 +614,7 @@ public partial class MainMenu : Control
             {
                 NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=false;
                 NativeProfile.Resume=null;
-                NativeProfile.NewPrologue=true;NativeProfile.QuestNotices=new(announceInitial:true);NativeProfile.Inventory=new();NativeProfile.NoOoluth=new();NativeProfile.WorldTime=new();
+                NativeProfile.NewPrologue=true;NativeProfile.QuestNotices=new(announceInitial:true);NativeProfile.VeilCycle=new();NativeProfile.Inventory=new();NativeProfile.NoOoluth=new();NativeProfile.WorldTime=new();
                 NativeProfile.Name=name;
                 NativePrologueSave.StartNewClock();
                 TransitionTo(NativeProfile.ClearingScene,true);

@@ -59,6 +59,7 @@ internal static class ExplorationMovement
     // deliberately large frame, and the same controls can skirt an angled edge.
     internal static void Verify()
     {
+        InteractionApproach.Verify();
         var start=new Vector2(30,50);
         bool ClearFloor(Vector2 p)=>p.X>=0&&p.X<=110&&p.Y>=0&&p.Y<=100;
         bool Wall(Vector2 p)=>ClearFloor(p)&&!(p.X>=48&&p.X<=52);

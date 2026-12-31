@@ -156,7 +156,7 @@ internal sealed partial class ExplorerNotebook
         var art=arts[0];
         L(skillList,"EXPLORATION",0,92,471,35,18,Brass);
         L(skillList,art.Name,0,131,352,49,32);
-        L(skillList,$"{art.ExplorationManaCost} PM"+(art.ManaPerSecond?" / s":""),346,131,125,49,19,Brass,true);
+        L(skillList,art.ExplorationActionKey=="reveal-hidden"?"Gratuit":$"{art.ExplorationManaCost} PM",346,131,125,49,19,Brass,true);
         L(skillList,art.ExplorationDescription,0,181,470,100,21,Ivory,false,true);
         Wash(skillList,0,290,469,1,"b8986577");
         L(skillList,"COMBAT",0,313,468,32,18,Brass);
@@ -176,7 +176,8 @@ internal sealed partial class ExplorerNotebook
                 if(!artsUnlocked()||closing)return;
                 toggleVeil();Close();
             });
-            b.Name="ToggleVeil";b.Disabled=!active&&hero.Mana<=0;
+            b.Name="ToggleVeil";b.Disabled=!active&&(!NativeProfile.VeilCycle.Ready||hero.Vitality<=0);
+            if(!active&&!NativeProfile.VeilCycle.Ready)b.TooltipText="Recharge du Voile en cours.";
         }
         if(hero.Key!="mane"||!artsUnlocked())return;
         for(int i=0;i<current.Length;i++)

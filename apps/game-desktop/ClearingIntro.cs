@@ -223,6 +223,7 @@ public partial class ClearingIntro : Node2D
     void Tick(float dt)
     {
         if(handoff)return;
+        if(!afterCombat&&collected)NativeProfile.QuestNotices.Tick(dt,true);
         elapsed+=dt;atmosphereTime+=dt;
         if(InDialogue)
         {
@@ -261,7 +262,7 @@ public partial class ClearingIntro : Node2D
                 direction=3;heroFlip=false;heroLift=-13*Mathf.Sin(U(1.75f)*Mathf.Pi);
                 if(elapsed>=.96f && !collected)
                 {
-                    collected=true;pickedHerb=ClearingEncounter.CreateHerb();ShowCutHerb();ExplorationSoundscape.Cue(this,"foliage",herbStand,-18);ExplorationSoundscape.Cue(this,"pickup");
+                    collected=true;pickedHerb=ClearingEncounter.CreateHerb();ShowCutHerb();ExplorationSoundscape.Cue(this,"foliage",herbStand,-18);NativePickupSound.ScriptedPickup(this);NativeProfile.QuestNotices.Acquire(pickedHerb.DisplayName+" ×1");
                 }
                 if(U(1.75f)>=1)Enter(Beat.InspectPicked);break;
             case Beat.InspectPicked:direction=0;heroFlip=false;if(elapsed>=.95f)Enter(Beat.PickLine);break;
@@ -519,13 +520,18 @@ public partial class ClearingIntro : Node2D
                 DrawStringOutline(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,5,ink);
                 DrawString(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,NativeUi.Gold);
             }
-            if(scene.collected && scene.beat is Beat.Pick or Beat.InspectPicked or Beat.PickLine)
+            if(scene.collected&&!scene.afterCombat)
             {
-                var rect=new Rect2(1268,35,362,76);
-                NativeUi.DrawPanel(this,rect);
-                DrawTextureRect(scene.herbIcon,new Rect2(1280,44,57,57),false);
-                DrawString(ThemeDB.FallbackFont,new Vector2(1350,62),"Objet obtenu",HorizontalAlignment.Left,-1,15,NativeUi.Gold);
-                DrawString(ThemeDB.FallbackFont,new Vector2(1350,88),"Herbe médicinale ×1",HorizontalAlignment.Left,-1,20,Colors.White);
+                var cards=NativeProfile.QuestNotices.VisibleNotices;
+                for(int i=0;i<cards.Count;i++)
+                {
+                    int age=cards.Count-1-i;
+                    // During the scripted introduction no journal is mounted;
+                    // use the same presentation in the unobstructed top corner.
+                    var box=QuestRegisterHud.NoticeBounds(535,age);
+                    box.Position+=new Vector2(1111,265);
+                    QuestRegisterHud.DrawNoticeCard(this,box,cards[i].Notice,age);
+                }
             }
             if(scene.afterCombat&&scene.beat==Beat.FreeWalk)scene.DrawFreeHud(this);
             if(!scene.InDialogue)return;

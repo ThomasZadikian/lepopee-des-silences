@@ -145,14 +145,9 @@ public partial class TempleFolie : Node2D
                 hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,548,21,NativeUi.Text);
             }
             if(!CanExplore)return;
-            if(elapsed<noticeEnd)
-            {
-                NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
-                hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),findNotice,HorizontalAlignment.Left,548,21,NativeUi.Text);
-            }
             NativeUi.DrawExplorationTitle(hud,"Chambre de la Folie");
 
-            if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
+            NativeUi.DrawVeilTimer(hud,veil);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
@@ -247,10 +242,10 @@ public partial class TempleFolie : Node2D
             if(GameControls.Interact(key)&&!arts.BlocksMovement)
             {
                 // Integration hook only; no preview scene automatically changes the traversal.
-                if(FindNear() is {} find){ApproachFind(find);return;}
+                if(FindNear() is {} find){CollectRoomFind(find,true);return;}
                 if(connected&&TempleAnnexLinks.Near("folie",foot,scenery.Grid) is {} annex){Go(annex.Threshold);return;}
-                if(foot.DistanceTo(entrance)<72){if(connected)Go(entrance);else EmitSignal(SignalName.ThresholdRequested,"entrance");}
-                else if(foot.DistanceTo(exit)<72){if(connected)Go(exit);else EmitSignal(SignalName.ThresholdRequested,"exit");}
+                if(InteractionApproach.Reaches(foot,entrance,scenery.Grid)){if(connected)Go(entrance);else EmitSignal(SignalName.ThresholdRequested,"entrance");}
+                else if(InteractionApproach.Reaches(foot,exit,scenery.Grid)){if(connected)Go(exit);else EmitSignal(SignalName.ThresholdRequested,"exit");}
             }
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
@@ -298,7 +293,7 @@ public partial class TempleFolie : Node2D
         var previous=foot;float travelled=0;
         if(CanExplore&&!arts.BlocksMovement)
         {
-            if(veil.Active&&veil.Advance(dt))SaveFolie();
+            if(veil.Advance(dt))SaveFolie();
             var keys=controls?ExplorationMovement.Direction():Vector2.Zero;
             if(keys!=Vector2.Zero)
             {
@@ -431,7 +426,7 @@ public partial class TempleFolie : Node2D
         for(int i=0;i<700&&path.Count>0;i++)Tick(.05f,false);
         Require(foot.DistanceTo(entrance)<24,"Le chemin de retour doit être libre.");
         int mana=inventory.Mana;
-        Require(arts.SelectOwner("porteur")&&veil.Active&&inventory.Mana==mana-1,"La palette doit agir sur la prévisualisation.");
+        veil.Advance(10);Require(arts.SelectOwner("porteur")&&veil.Active&&inventory.Mana==mana,"La palette doit agir sur la prévisualisation.");
         VerifyRoomFinds();
         Require(ReferenceEquals(native,NativeProfile.Inventory)&&NativePrologueInventory.Equivalent(saved,native.Export()),
             "La prévisualisation ne doit pas modifier l’inventaire réel.");

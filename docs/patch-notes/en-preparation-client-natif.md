@@ -209,7 +209,7 @@
 
 ### Correction du ciblage et des informations de combat
 - Le conteneur plein écran ne capture plus les clics destinés aux combattants. Le clic sur un sprite ou sur la plaque d’un ennemi vivant utilise ses coordonnées dans la scène, même quand la fenêtre est redimensionnée ; les boutons et les étapes modales conservent leur priorité.
-- Les prévisions de dégâts se placent dans un espace libre, séparé du nom, des PV, du mana et des états. Le placement ne modifie ni les rangs ni la taille des sprites.
+- La prévision de dégâts flottante au-dessus de la cible ennemie est masquée ; seuls les dégâts et soins réellement appliqués apparaissent au contact. Le placement ne modifie ni les rangs ni la taille des sprites.
 - Le test de la clairière passe désormais par la distribution réelle des événements souris de Godot pour confirmer la première attaque et ouvrir la fiche analysée, et contrôle la séparation géométrique de la prévision.
 
 ### Proposition jouable · Chambre des lentilles voilées
@@ -384,3 +384,12 @@
 - Des empreintes des Oréanes aux instruments du massif, les indices se fondent dans les décors peints. Les membranes se replient selon trois silhouettes distinctes.
 - Au Marécage, on peut cliquer sur les remous depuis la berge. Aux Cent Marches, le fil d’argent apparaît au-dessus de l’arche.
 - Les croquis du carnet reprennent les empreintes des gardiens et la feuille observée dans la jungle.
+
+## Passe 05 · Règles communes du prologue et de l’exploration
+
+- Le Voile d’exploration n’engage plus aucun PM. Activation 5 s, puis recharge 10 s (y compris après annulation, partagée entre cartes, suspendue dans les menus comme les Arts). Le compteur et la jauge de durée/recharge remplacent la dépense de Mana dans le HUD et le carnet. Le Voile de combat conserve sa règle distincte en tours.
+- Les états actifs en combat ouvrent une fiche depuis leurs indicateurs. Elle décrit les effets, les cumuls et leur durée selon les données du moteur de combat.
+- Toutes les arènes utilisent le même rendu des effets de sorts ; le gabarit minimal des effets transitoires et l’ordre des ombres sont harmonisés dans les annexes et les souterrains.
+- Les interactions d’exploration au clavier utilisent un rayon de deux mètres, autour du point de contact et indépendamment de l’orientation. Les murs, hauteurs et conditions des Arts restent pris en compte.
+- Les coffres neutralisent E pendant deux secondes après une ouverture réussie. Les acquisitions validées jouent un signal sonore commun respectant le volume des effets.
+- Le registre RPG est utilisé également au Camp, dans la clairière et pendant les tutoriels. Trois notifications de progression, d’acquisition ou de quête peuvent s’empiler ; la dernière est légèrement plus grande et chaque carte dispose d’au moins cinq secondes visibles.

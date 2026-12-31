@@ -164,3 +164,157 @@ public partial class SideBattle
         DrawTextureRectRegion(PixelSheet("fantome-guerres"),new Rect2(area.GetCenter()-size/2,size),cell);
     }
 }
+
+// A single, read-only view over the live replay status DTOs. The engine's
+// shared status projection owns magnitudes, modifiers, sources and cadence.
+public partial class SideBattle
+{
+    private sealed record StatusHit(Guid Fighter,string? Key,Rect2 Bounds);
+    private readonly List<StatusHit> statusHits=[];
+    private Guid statusFighter;
+    private string? statusKey;
+    private int statusPage;
+    private bool StatusOpen=>statusFighter!=Guid.Empty;
+    private CombatantRuntimeDto? StatusOwner=>roster.FirstOrDefault(u=>u.Combatant.Id==statusFighter)?.Combatant;
+    private bool StatusAvailable=>phase=="ready"&&!busy&&!Ended&&!TutorialModal&&
+        panel is not ("journal" or "meter" or "menu" or "reward" or "analysis" or "enemy-atlas" or "inspect");
+
+    private void ResetStatusWindow(){statusFighter=Guid.Empty;statusKey=null;statusPage=0;statusHits.Clear();}
+    private void OpenStatus(StatusHit hit)
+    {
+        if(!StatusAvailable)return;
+        var owner=roster.FirstOrDefault(u=>u.Combatant.Id==hit.Fighter)?.Combatant;
+        if(owner==null||owner.StatusEffects.Count==0)return;
+        var selected=owner.StatusEffects.FirstOrDefault(e=>e.Key==hit.Key)??owner.StatusEffects.First();
+        statusFighter=owner.Id;statusKey=selected.Key;
+        statusPage=Array.IndexOf(owner.StatusEffects.ToArray(),selected)/6;
+        Controls();QueueRedraw();
+    }
+    private void CloseStatus(){ResetStatusWindow();Controls();QueueRedraw();}
+    private bool StatusInput(InputEvent e)
+    {
+        if(StatusOpen)
+        {
+            if(e is InputEventKey{Pressed:true,Keycode:Key.Escape}||
+                e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Right})CloseStatus();
+            return true;
+        }
+        if(!StatusAvailable||e is not InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)return false;
+        var point=GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;
+        var hit=statusHits.LastOrDefault(h=>h.Bounds.HasPoint(point));
+        if(hit==null)return false;
+        OpenStatus(hit);return true;
+    }
+    private static Color StatusInk(CombatantStatusEffectDto status)=>status.Polarity switch
+    {
+        "Buff"=>new Color("a7ddb3"),"Debuff"=>new Color("e6ad9e"),
+        _=>status.Kind=="DamageOverTime"?new Color("e6ad9e"):status.Kind=="HealOverTime"?new Color("a7ddb3"):gold
+    };
+    private void StatusChip(Guid id,string? key,string caption,Rect2 rect,Color color)
+    {
+        Veilles.Panel(this,rect,new Color("1e1b30f0"),new Color(color,.65f));
+        LabelAt(caption,rect.Position.X+2,rect.End.Y-5,13,color,rect.Size.X-4,true);
+        statusHits.Add(new(id,key,rect));
+    }
+    private void DrawPortraitStatuses(CombatantRuntimeDto c,Rect2 portrait)
+    {
+        if(!StatusAvailable||c.StatusEffects.Count==0)return;
+        var single=c.StatusEffects.Count==1?c.StatusEffects.First():null;
+        StatusChip(c.Id,single?.Key,$"◆{c.StatusEffects.Count}",new Rect2(portrait.End.X-9,portrait.Position.Y-8,34,22),
+            single!=null?StatusInk(single):gold);
+    }
+    private void DrawStatusRow(CombatantRuntimeDto c,float x,float y,float width)
+    {
+        if(c.StatusEffects.Count==0)return;
+        if(!StatusAvailable){LabelAt(string.Join(" · ",c.StatusEffects.Select(StatusCaption)),x,y+17,13,gold,width);return;}
+        var effects=c.StatusEffects.ToArray();
+        float right=x+width,at=x;
+        for(int i=0;i<effects.Length;i++)
+        {
+            var e=effects[i];var caption=StatusCaption(e);
+            var wanted=Math.Max(42,ThemeDB.FallbackFont.GetStringSize(caption,fontSize:13).X+14);
+            float reserve=i<effects.Length-1?37:0;
+            if(at+wanted+reserve>right)
+            {
+                if(i==0&&effects.Length==1)
+                    StatusChip(c.Id,e.Key,caption,new Rect2(x,y,width,22),StatusInk(e));
+                else
+                    StatusChip(c.Id,null,$"+{effects.Length-i}",new Rect2(at,y,Math.Max(30,Math.Min(34,right-at)),22),gold);
+                break;
+            }
+            StatusChip(c.Id,e.Key,caption,new Rect2(at,y,wanted,22),StatusInk(e));at+=wanted+3;
+        }
+    }
+    private bool StatusControls()
+    {
+        if(!StatusOpen)return false;
+        var owner=StatusOwner;
+        if(owner==null||owner.StatusEffects.Count==0){ResetStatusWindow();return false;}
+        var effects=owner.StatusEffects.ToArray();
+        int pages=(effects.Length+5)/6;
+        statusPage=Math.Clamp(statusPage,0,pages-1);
+        for(int i=0;i<Math.Min(6,effects.Length-statusPage*6);i++)
+        {
+            var effect=effects[statusPage*6+i];
+            var b=Btn(StatusCaption(effect),()=>{statusKey=effect.Key;Controls();QueueRedraw();},313,285+i*55,337);
+            if(effect.Key==statusKey)b.AddThemeColorOverride("font_color",gold);
+        }
+        if(statusPage>0)Btn("‹",()=>{statusPage--;Controls();QueueRedraw();},315,620,74);
+        if(statusPage+1<pages)Btn("›",()=>{statusPage++;Controls();QueueRedraw();},575,620,74);
+        Btn("Fermer · Échap",CloseStatus,1099,690,247);
+        return true;
+    }
+    private static string StatusDuration(CombatantStatusEffectDto e)
+    {
+        if(e.IsPermanent)return "Sans durée fixe";
+        if(e.TicksRemaining is not int ticks)return "Durée non renseignée";
+        if(e.Key==CombatArts.VeilStatus)ticks--;
+        long turns=Math.Max(1,((long)ticks+Leds.GameEngine.Domain.Combats.CombatTime.TicksPerTurn-1)/
+            Leds.GameEngine.Domain.Combats.CombatTime.TicksPerTurn);
+        return $"{turns} tour{(turns==1?"":"s")} restant{(turns==1?"":"s")}";
+    }
+    private static string[] StatusDescription(CombatantStatusEffectDto e)
+    {
+        List<string> lines=[];
+        if(e.Kind is "DamageOverTime" or "HealOverTime")
+        {
+            var amount=e.SignedPerTickAmount??(e.Kind=="DamageOverTime"?-e.PerTickAmount:e.PerTickAmount);
+            lines.Add($"{amount:+0;-0;0} PV par application (avant garde ou plafond du soin).");
+            if(e.TickIntervalTurns is int cadence)lines.Add($"Cadence : tous les {cadence} tour{(cadence>1?"s":"")}." );
+            if(e.NextTickInTurns is int next)lines.Add($"Prochain déclenchement dans {next} tour{(next>1?"s":"")}.");
+            if(e.Key==CampaignStatusCatalog.PoisonKey)
+                lines.Add($"Chaque cumul : {CampaignStatusCatalog.Poison.Magnitude} % des PV maximum par application.");
+            if(e.Key==CampaignStatusCatalog.CurseKey)
+                lines.Add($"Vitesse de base : −{CampaignStatusCatalog.CurseSpeedPenalty} % pendant l’effet.");
+            if(e.Key is CampaignStatusCatalog.PoisonKey or CampaignStatusCatalog.CurseKey)
+                lines.Add("Les cumuls augmentent la puissance sans remettre la durée à zéro.");
+        }
+        foreach(var m in e.Modifiers??[])
+            lines.Add($"{m.Label} : {m.Value:+0.##;-0.##;0}{(m.Unit=="Percent"?" %":m.Unit=="PercentagePoints"?" pts de %":"")}.");
+        if(!string.IsNullOrWhiteSpace(e.Detail))lines.Add(e.Detail);
+        if(lines.Count==0)
+            lines.Add(e.Key switch
+            {
+                AnnexEnemySkills.Burrow=>"Le Lithophage est intouchable sous terre jusqu’à son surgissement.",
+                AnnexEnemySkills.TunnelReady=>"Le Lithophage est prêt à surgir sous un adversaire à son prochain tour.",
+                _=>e.Kind=="StatModifier"&&e.Stat!="None"?$"{e.Stat} : {e.Magnitude:+0;-0}"+(e.IsMagnitudePercentOfBaseStat?" %":"")+".":"Effet actif sur ce combattant."
+            });
+        if(e.Sources is {Count:>0})
+            lines.Add("Origine : "+string.Join(" · ",e.Sources.Select(s=>string.Join(" – ",new[]{s.ActionName,s.CasterName}.Where(x=>!string.IsNullOrWhiteSpace(x))))));
+        return lines.ToArray();
+    }
+    private void DrawStatusWindow()
+    {
+        if(StatusOwner is not {} owner)return;
+        var selected=owner.StatusEffects.FirstOrDefault(e=>e.Key==statusKey)??owner.StatusEffects.First();
+        DrawRect(new Rect2(Vector2.Zero,Canvas),new Color("090711b8"));
+        Box(285,194,1102,566,new Color("181528fb"));
+        LabelAt("ÉTATS  ·  "+owner.DisplayName,315,249,31,gold,1035,false,true);
+        DrawLine(new Vector2(680,270),new Vector2(680,670),edge,1);
+        LabelAt(selected.DisplayName,711,308,32,StatusInk(selected),624,false,true);
+        LabelAt($"{StatusDuration(selected)}  ·  {selected.Stacks} cumul{(selected.Stacks>1?"s":"")}",711,344,18,muted,621);
+        var lines=StatusDescription(selected);
+        DrawMultilineString(ThemeDB.FallbackFont,new Vector2(711,384),string.Join("\n",lines),
+            HorizontalAlignment.Left,631,19,12,ink);
+    }
+}

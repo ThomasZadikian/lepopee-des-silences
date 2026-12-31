@@ -12,9 +12,9 @@ internal sealed partial class NativePrologueInventory
     {
         if(CampTeamCompleted||CampTeamRewards.Any(Collected))return false;
         if(!ClaimReward(CampaignRewards.Team))return false;
-        Quests.Discover(TempleSecretsQuest);
         return true;
     }
+    // Preserve the historical XP receipt as a one-off story lesson milestone, not a quest.
     internal bool CompleteTempleSecrets()=>ArtsIntroduced&&ClaimReward(CampaignRewards.Secrets);
     static bool ValidExpeditionRewards(Snapshot s)
     {

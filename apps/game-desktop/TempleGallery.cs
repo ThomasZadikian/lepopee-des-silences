@@ -137,7 +137,7 @@ public partial class TempleGallery : Node2D
             if(notebook.IsOpen||dialog.Visible||transitioning)return;
             NativeUi.DrawExplorationTitle(hud,"Galerie du temple");
 
-            if(galleryVeil.Active)NativeUi.DrawVeilMana(hud);
+            NativeUi.DrawVeilTimer(hud,galleryVeil);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickGalleryArts.TogglePalette());
@@ -260,8 +260,8 @@ public partial class TempleGallery : Node2D
         if(e is InputEventKey{Pressed:true,Echo:false} k2)
         {
             if(GameControls.Interact(k2)&&connected&&TempleAnnexLinks.Near("gallery",foot,Grid) is {} annex)Go(annex.Threshold);
-            else if(GameControls.Interact(k2)&&foot.DistanceTo(returnPoint)<100&&connected)Go(returnPoint,RouteEnd.Return);
-            else if(GameControls.Interact(k2)&&foot.DistanceTo(stairs)<72)Go(stairs,RouteEnd.Stair);
+            else if(GameControls.Interact(k2)&&connected&&InteractionApproach.Reaches(foot,returnPoint,Grid))Go(returnPoint,RouteEnd.Return);
+            else if(GameControls.Interact(k2)&&InteractionApproach.Reaches(foot,stairs,Grid))Go(stairs,RouteEnd.Stair);
             else if(GameControls.Interact(k2)&&NearPainting())Go(paintingStand,RouteEnd.Painting);
             else if(k2.IsActionPressed(GameControls.Cancel))OpenPause();
             else if(k2.IsActionPressed(GameControls.Save))OpenManualSave();
@@ -316,7 +316,7 @@ public partial class TempleGallery : Node2D
     {
         if(transitioning)return;
         elapsed+=dt;letterTime+=dt;
-        if(galleryVeil.Active&&!notebook.IsOpen&&!dialog.Visible&&!quickGalleryArts.IsOpen&&galleryVeil.Advance(dt))SaveCheckpoint();
+        if(!notebook.IsOpen&&!dialog.Visible&&!quickGalleryArts.IsOpen)galleryVeil.Advance(dt);
         var old=foot;
         if(!notebook.IsOpen&&!dialog.Visible&&!quickGalleryArts.BlocksMovement)
         {
@@ -361,8 +361,8 @@ public partial class TempleGallery : Node2D
         LayoutGalleryPassages(dt,free);
         notebookButton.Visible=artsButton.Visible=menuButton.Visible=!dialog.Visible&&!transitioning;
         artsButton.Disabled=!NativeProfile.ArtsIntroduced||transitioning;
-        returnBubble.Visible=free&&connected&&foot.DistanceTo(returnPoint)<100;
-        stairsBubble.Visible=free&&foot.DistanceTo(stairs)<72;
+        returnBubble.Visible=free&&connected&&InteractionApproach.Reaches(foot,returnPoint,Grid);
+        stairsBubble.Visible=free&&InteractionApproach.Reaches(foot,stairs,Grid);
         LayoutPaintingMarker(free&&quickGalleryArts?.BlocksMovement!=true);
         PutBubble(returnBubble,returnPoint);PutBubble(stairsBubble,stairs);
         RefreshDialog();hud.QueueRedraw();
@@ -501,7 +501,7 @@ public partial class TempleGallery : Node2D
         Require(NativePrologueInventory.Equivalent(expectedPainting.Export(),NativeProfile.Inventory.Export())&&
             (!newPainting||NativeProfile.Inventory.LatestDiscovery is {Id:NativePrologueInventory.PaintingObservationId,Percent:.5m,Gains.Count:4}),
             "observation facultative : seule la récompense commune de 0,5 % est ajoutée");
-        Require(paintingBubble.Visible,"bulle d’observation disponible à proximité");
+        Require(paintingBubble.Visible&&paintingBubble.Size.X<=40,"loupe compacte, visible après lecture");
         paintingBubble.EmitSignal(Button.SignalName.Pressed);
         Require(dialog.Visible&&picture.Visible,"observation répétable par la bulle");
         _UnhandledInput(new InputEventKey{Keycode=Key.Escape,Pressed=true});

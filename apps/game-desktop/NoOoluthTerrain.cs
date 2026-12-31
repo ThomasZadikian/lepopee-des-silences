@@ -253,15 +253,18 @@ internal sealed class NoOoluthTerrain
     internal bool CityExitGuardsEnabled {get;set;}
     internal Vector2[] CityResidentFootprints {get;set;}=[];
     internal bool Can(Vector2 p)=>Can(p,Ground);
-    internal bool Can(Vector2 p,string level)
+    internal bool Can(Vector2 p,string level)=>Can(p,level,null,null);
+    internal bool CanResidentContact(Vector2 p,Vector2 resident,string? merchant)=>Can(p,Ground,resident,merchant);
+    bool Can(Vector2 p,string level,Vector2? contactResident,string? contactMerchant)
     {
         if(!float.IsFinite(p.X)||!float.IsFinite(p.Y)||!Bounds.HasPoint(p))return false;
         if(NoOoluthStoryBarriers.Blocks(p,this))return false;
         if(CityExitGuardsEnabled&&NoOoluthCityGates.Blocks(p))return false;
         // The booths stand here before the merchants open, and their solid
         // footprint must also be present before recovering a saved position.
-        if(level==Ground&&NoOoluthCityGates.InCity(p)&&NoOoluthTownShops.Blocks(p))return false;
-        if(level==Ground&&CityResidentFootprints.Any(f=>f.DistanceSquaredTo(p)<18*18))return false;
+        if(level==Ground&&NoOoluthCityGates.InCity(p)&&(contactMerchant==null?NoOoluthTownShops.Blocks(p):NoOoluthTownShops.All.Any(s=>
+            s.Key==contactMerchant?(s.BackLeft.HasPoint(p)||s.BackRight.HasPoint(p)):s.Blocks(p))))return false;
+        if(level==Ground&&CityResidentFootprints.Any(f=>f!=contactResident&&f.DistanceSquaredTo(p)<18*18))return false;
         foreach(var s in Candidates(p))
             if(s.Bounds.Grow(1).HasPoint(p)&&s.Can(p,level))return true;
         if(level!=Ground)return false;

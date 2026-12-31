@@ -109,7 +109,7 @@ public partial class NoOoluth
         Layout(0,0);notebook.VerifyGroveNotes();
         Visit(NoOoluthLabLocation.DoorFoot);
         var arthur=townActors.Single(a=>a.Spec.Key=="arthur");
-        Visit(Enumerable.Range(0,24).Select(i=>arthur.Pose.Foot+Vector2.FromAngle(i*Mathf.Tau/24)*69).First(at=>terrain.Can(at)));
+        Visit(Enumerable.Range(0,24).Select(i=>arthur.Pose.Foot+Vector2.FromAngle(i*Mathf.Tau/24)*69).First(at=>terrain.Can(at)&&TownContact(arthur,at)));
         Click(arthur.Pose.Foot-Vector2.Down*33);Pick();
         CheckClimate(inventory.HasHusk,"Refus ignoré");
         Click(arthur.Pose.Foot-Vector2.Down*33);Pick(1);Pick();Reload();

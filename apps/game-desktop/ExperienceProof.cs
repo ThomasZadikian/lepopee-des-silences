@@ -194,16 +194,19 @@ internal static class ExperienceProof
     {
         var bag=new NativePrologueInventory();
         var camp=QuestRegistry.Prologue("Basile",bag,"Camp des fouilles",0);
+        var clearing=QuestRegistry.Prologue("Retournez au camp",bag,"La Clairière",0);
+        Check(clearing.Single(q=>q.Id==QuestTracking.Main).Title=="L’équipe d’expédition"&&
+            clearing.Single(q=>q.Id==QuestTracking.Main).Objective=="Retournez au camp","La clairière utilise le registre commun et son véritable objectif.");
         Check(camp.Single(q=>q.Id==QuestTracking.Main).Title=="L’équipe d’expédition"&&!camp.Any(q=>q.Id=="temple-secrets"),"Objectif initial du camp.");
         Check(bag.CompleteCampTeam()&&!bag.CompleteCampTeam(),"Récompense du camp unique.");
         Check(bag.Count(ClearingEncounter.HerbKey)==2&&bag.Count(ExpeditionFinds.ManaHerbKey)==2&&bag.Experience.Read("porteur").Total==20&&bag.Experience.Read("mane").Total==20&&bag.Experience.Read("thomas").Total==20&&bag.Experience.Read("mina").Total==20,"Camp : récompenses et XP.");
         var quests=QuestRegistry.Prologue("Entrer",bag,"Camp des fouilles",4);
-        Check(quests.Single(q=>q.Id==QuestTracking.Main).Title=="L’expédition du temple"&&quests.Single(q=>q.Id=="temple-secrets").Kind==QuestKind.Secondary&&quests.Single(q=>q.Id=="camp-team-history").State==QuestState.Complete,"Fin principale et nouvelle quête secondaire.");
+        Check(quests.Single(q=>q.Id==QuestTracking.Main).Title=="L’expédition du temple"&&quests.All(q=>q.Id!="temple-secrets")&&quests.Single(q=>q.Id=="camp-team-history").State==QuestState.Complete,"Après le camp : chapitre principal, sans doublon des secrets du temple.");
         bag=NativePrologueInventory.Restore(bag.Export());
         Check(!bag.CompleteCampTeam()&&!bag.CanUseManaHerb("thomas"),"Pas de gain répété ni soin à PM pleins.");
         bag.CompleteLensLesson();
-        Check(bag.Experience.Read("mina").Total==50&&bag.Experience.Read("porteur").Total==50&&bag.CompleteLensLesson()==null,"Quête secondaire : 3 % une seule fois.");
-        Check(QuestRegistry.Prologue("Explorer",bag,"Chambre des Arts").Single(q=>q.Id=="temple-secrets").State==QuestState.Complete,"Quête secondaire terminée.");
+        Check(bag.Experience.Read("mina").Total==50&&bag.Experience.Read("porteur").Total==50&&bag.CompleteLensLesson()==null,"Récompense de la leçon : 3 % une seule fois.");
+        Check(QuestRegistry.Prologue("Explorer",bag,"Chambre des Arts").All(q=>q.Id!="temple-secrets"),"La quête redondante ne réapparaît pas dans l’historique.");
         Check(QuestRegistry.Prologue("Explorer",bag,"Chambre des Arts").Any(q=>q.Title=="Découvrir les Arts"&&q.State==QuestState.InProgress&&q.Objective.Contains("0/4")),"La quête pratique doit commencer après la leçon, sans compter la démonstration.");
         Check(bag.TryApplyContextualArt("thomas","read-ancient-text",()=>true)&&bag.TryApplyContextualArt("thomas","read-ancient-text",()=>true),"Dépense de mana d’essai.");
         var before=bag.ManaFor("thomas");
@@ -291,9 +294,29 @@ internal static class ExperienceProof
             "Deux chapitres terminés dans le journal.");
         // Les nouvelles quêtes s'ajoutent aux suivis existants, sans éviction.
         var follow=new NativePrologueInventory();follow.VisitTempleRoom("temple");
-        follow.Quests.FollowCounter(NativePrologueInventory.TempleSecretsQuest);follow.CompleteLensLesson();
+        follow.Quests.FollowCounter(NativePrologueInventory.TempleSecretsQuest);
+        Check(!follow.Quests.IsFollowed(NativePrologueInventory.TempleSecretsQuest),"Le doublon ne doit plus pouvoir être suivi.");
+        follow.CompleteLensLesson();
         Check(follow.Quests.IsFollowed(NativePrologueInventory.TempleExplorationQuest)&&follow.Quests.IsFollowed(NativePrologueInventory.ArtsQuest)&&
-            !follow.Quests.IsFollowed(NativePrologueInventory.TempleSecretsQuest),"Le nouveau suivi conserve les autres quêtes et retire celle qui est terminée.");
+            !follow.Quests.IsFollowed(NativePrologueInventory.TempleSecretsQuest),"La leçon conserve les autres quêtes et démarre la pratique.");
+        // A legacy save may have selected the retired entry. Only that ID is removed;
+        // the other quests, HUD preference and acquired XP are preserved.
+        var prior=follow.Export();
+        var retired=NativePrologueInventory.TempleSecretsQuest;
+        var legacy=prior with {Quests=new([retired,NativePrologueInventory.ArtsQuest],retired,true,
+            [retired,NativePrologueInventory.ArtsQuest],[retired,NativePrologueInventory.ArtsQuest])};
+        var restored=NativePrologueInventory.Restore(legacy);
+        var tracking=restored.Quests.Export()!;
+        Check(tracking.Active==QuestTracking.Main&&tracking.Collapsed&&
+            tracking.Followed.SequenceEqual([NativePrologueInventory.ArtsQuest])&&
+            !tracking.Known.Contains(retired)&&!tracking.Seen!.Contains(retired)&&
+            restored.TempleSecretsRewarded&&JourneyExperience.Equivalent(legacy.Experience,restored.Export().Experience)&&
+            NativePrologueInventory.Equivalent(legacy,restored.Export()),"Migration du suivi et conservation du reçu historique.");
+        var onlyLegacy=new QuestTracking.Snapshot([retired],retired,false,[retired]);
+        Check(QuestTracking.Restore(onlyLegacy).Export()==null&&QuestTracking.Equivalent(onlyLegacy,null),
+            "Une ancienne sauvegarde qui ne suivait que le doublon revient au chapitre principal.");
+        restored.CompleteLensLesson();
+        Check(JourneyExperience.Equivalent(legacy.Experience,restored.Export().Experience),"Le gain de la leçon n’est pas doublé après migration.");
         GD.Print("TEMPLE_MAIN_CHAPTERS_RULES_OK");
         GD.Print("CAMP_TEMPLE_QUEST_REWARDS_OK");
     }

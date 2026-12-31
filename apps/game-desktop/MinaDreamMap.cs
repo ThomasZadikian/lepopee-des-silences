@@ -29,7 +29,7 @@ internal sealed partial class MinaDreamMap : Node2D
     int row=3;bool flip,approach,battleStarted,duelFinished;
     internal Vector2 Foot {get;private set;}=Spawn;
     internal bool DuelFinished=>duelFinished;
-    internal bool NearEye=>Foot.DistanceTo(EyeFoot)<105;
+    internal bool NearEye=>InteractionApproach.Reaches(Foot,EyeFoot,p=>Geometry2D.IsPointInPolygon(p,Surface));
     internal int LayerCount=>layers.Length;
     internal float ColossusClock=>clock;
     internal MinaDreamMap(bool reduced,bool afterDuel,Action beginBattle)

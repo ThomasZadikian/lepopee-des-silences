@@ -32,7 +32,7 @@ public partial class NoOoluth
     Line[] townLines=>townSpeech.Lines;
     bool TownTalking=>townDialog?.Visible==true;
     bool TownActive=>NativeProfile.NoOoluth.MinaDreamWakeFinished&&!CityActive&&!HotelActive&&!LabActive&&!WakeActive&&!DreamActive&&regionId=="city";
-    const float TownReach=94;
+    const float TownReach=InteractionApproach.Radius;
     void ClearTownActors()
     {
         StopTownExchange(0);CloseTownShop();
@@ -119,8 +119,10 @@ public partial class NoOoluth
         }
     }
     TownActor? chosenContact;
+    bool TownContact(TownActor actor,Vector2 from)=>Height==NoOoluthTerrain.Ground&&
+        InteractionApproach.Reaches(from,actor.Pose.Foot,p=>terrain.CanResidentContact(p,actor.Pose.Foot,actor.Spec.Merchant?actor.Spec.Key:null));
     IEnumerable<TownActor> Contacts()=>TownActive&&Height==NoOoluthTerrain.Ground
-        ?townActors.Where(a=>Foot.DistanceSquaredTo(a.Pose.Foot)<TownReach*TownReach)
+        ?townActors.Where(a=>TownContact(a,Foot))
             .OrderBy(a=>Foot.DistanceSquaredTo(a.Pose.Foot)):Enumerable.Empty<TownActor>();
     TownActor? TownNear()
     {
@@ -129,7 +131,6 @@ public partial class NoOoluth
     }
     bool CycleTownContact()
     {
-        if(LabDoorNear||HotelDoorNear)return false;
         var contacts=Contacts().ToList();
         if(contacts.Count<2)return false;
         chosenContact=contacts[(contacts.IndexOf(TownNear()!)+1)%contacts.Count];
@@ -151,16 +152,16 @@ public partial class NoOoluth
         }
         if(target==null)return false;
         StopTownExchange();
-        if(Foot.DistanceTo(target.Pose.Foot)<TownReach&&Height==NoOoluthTerrain.Ground){StartTownTalk(target);return true;}
+        if(TownContact(target,Foot)){StartTownTalk(target);return true;}
         var anchor=target.Pose.Foot;
-        var candidates=InteractionApproach.NearestRing(anchor,72,24,Foot,p=>terrain.Can(p));
+        var candidates=InteractionApproach.NearestRing(anchor,72,24,Foot,p=>terrain.Can(p)&&TownContact(target,p));
         foreach(var candidate in candidates)if(Go(candidate)){townPending=target;return true;}
         return true;
     }
     void TickTown(Vector2 direction)
     {
         if(!TownActive||!CanExplore)return;
-        if(townPending is {} pending&&Foot.DistanceTo(pending.Pose.Foot)<TownReach){StartTownTalk(pending);townPending=null;return;}
+        if(townPending is {} pending&&TownContact(pending,Foot)){StartTownTalk(pending);townPending=null;return;}
         if(path.Count==0)townPending=null;
         if(townGuardLatch is {} latched&&Foot.DistanceTo(latched.Foot)>215)townGuardLatch=null;
         if(!terrain.CityExitGuardsEnabled||Height!=NoOoluthTerrain.Ground||direction.LengthSquared()<.01f)return;
@@ -330,7 +331,7 @@ public partial class NoOoluth
             if(!terrain.Can(NoOoluthLabLocation.DoorFoot)||terrain.Path(home,NoOoluthLabLocation.DoorFoot).Length==0)throw new Exception("Le laboratoire désigné n’est pas accessible.");
             foreach(var local in townActors.ToArray())
             {
-                var stands=Enumerable.Range(0,16).Select(i=>local.Pose.Foot+Vector2.Right.Rotated(i*Mathf.Tau/16)*72).Where(p=>terrain.Can(p)).ToArray();
+                var stands=Enumerable.Range(0,16).Select(i=>local.Pose.Foot+Vector2.Right.Rotated(i*Mathf.Tau/16)*72).Where(p=>terrain.Can(p)&&TownContact(local,p)).ToArray();
                 var stand=stands.FirstOrDefault(p=>terrain.Path(home,p).Length>0);
                 if(stand==Vector2.Zero)throw new Exception("Habitant inaccessible "+local.Spec.Key);
                 pose=new(stand,NoOoluthTerrain.Ground);focus=Foot;StopMovement();UpdateProgress(false);Layout(0,0);
@@ -345,7 +346,7 @@ public partial class NoOoluth
             // Enter the real shop via the counter and buy one existing item using its UI.
             var vera=townActors.Single(a=>a.Spec.Key=="vera");
             var buyStand=vera.Pose.Foot+Vector2.Down*72;
-            if(!terrain.Can(buyStand))buyStand=Enumerable.Range(0,16).Select(i=>vera.Pose.Foot+Vector2.Right.Rotated(i*Mathf.Tau/16)*72).First(p=>terrain.Can(p));
+            if(!terrain.Can(buyStand)||!TownContact(vera,buyStand))buyStand=Enumerable.Range(0,16).Select(i=>vera.Pose.Foot+Vector2.Right.Rotated(i*Mathf.Tau/16)*72).First(p=>terrain.Can(p)&&TownContact(vera,p));
             pose=new(buyStand,NoOoluthTerrain.Ground);focus=Foot;StopMovement();UpdateProgress(false);Layout(0,0);
             if(!TownClick(vera.Pose.Foot+new Vector2(0,14)))throw new Exception("Le comptoir de Véra n’est pas interactif.");
             while(TownTalking)AdvanceTownTalk();

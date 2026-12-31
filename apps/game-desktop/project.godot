@@ -5,6 +5,7 @@ config/icon="res://assets/title/tome.png"
 run/main_scene="res://MainMenu.tscn"
 [autoload]
 CampaignMusic="*res://CampaignMusic.cs"
+NativePickupSound="*res://NativePickupSound.cs"
 [display]
 window/size/viewport_width=1672
 window/size/viewport_height=941

@@ -21,9 +21,7 @@ public partial class NoOoluth
     bool SlabLit=>veil.Active&&ExplorationVeil.Contains(Foot,SlabAt);
     bool AtSlabEdge=>Foot.Y<=SlabAt.Y-25||Mathf.Abs(Foot.X-SlabAt.X)>=42;
     bool SideView=>Mathf.Abs(Foot.X-ChalkAt.X)>=38;
-    bool AtWayside(Wayside site,Vector2 at)=>Height==NoOoluthTerrain.Ground&&
-        (Foot.DistanceSquaredTo(at)<110*110||site==Wayside.Pump&&LiftFloat||site==Wayside.Slab&&SlabLit)&&
-        terrain.Segment(pose,at,out var hit,2)&&hit.Height==Height;
+    bool AtWayside(Wayside site,Vector2 at)=>(InteractionApproach.Within(Foot,at)||site==Wayside.Pump&&LiftFloat||site==Wayside.Slab&&SlabLit)&&ForestContactPath(at,NoOoluthTerrain.Ground);
     void DrawWaysideHint()
     {
         if(!CanExplore||!FieldOpen||pendingClimate!=null||basinNoticeTimer>0)return;

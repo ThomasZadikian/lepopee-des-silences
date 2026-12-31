@@ -37,7 +37,7 @@ internal static class TempleAnnexLinks
     internal static IEnumerable<Link> From(string parent)=>All.Where(l=>l.Parent==parent);
     internal static readonly Vector2 Door=new(1200,1312),Entrance=new(1200,1192);
     internal static Link? At(string parent,Vector2 point)=>From(parent).FirstOrDefault(l=>Geometry2D.IsPointInPolygon(point,l.Aperture)||point.DistanceTo(l.Threshold)<=46);
-    internal static Link? Near(string parent,Vector2 point,CampGrid grid)=>From(parent).FirstOrDefault(l=>point.DistanceTo(l.Threshold)<=100&&ExplorationMovement.Clear(point,l.Threshold,grid.Can));
+    internal static Link? Near(string parent,Vector2 point,CampGrid grid)=>From(parent).Where(l=>InteractionApproach.Reaches(point,l.Threshold,grid)).OrderBy(l=>point.DistanceSquaredTo(l.Threshold)).FirstOrDefault();
     internal static Link? Reached(string parent,Vector2 previous,Vector2 point,CampGrid grid)=>From(parent).FirstOrDefault(l=>ExplorationPassageSequence.Reached(previous,point,l.Threshold,grid,46));
     internal static Vector2 ArrivalDoor(string parent,Vector2 at,Vector2 fallback)=>From(parent).FirstOrDefault(l=>at.DistanceTo(l.Return)<4)?.Threshold??fallback;
     internal static bool ValidSnapshot(NativePrologueSave.Snapshot s,Link l)=>

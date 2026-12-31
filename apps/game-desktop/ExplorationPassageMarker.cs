@@ -89,13 +89,13 @@ internal sealed class ExplorationPassageMarker
         Vector2 Ground(Vector2 p)=>p*new Vector2(1,.72f);
         for(int i=0;i<2;i++)
         {
-            float ahead=(i-.5f)*25;
-            Vector2[] arrow=[Ground(d*(ahead-12)+n*24),Ground(d*(ahead+9)),Ground(d*(ahead-12)-n*24)];
+            float ahead=(i-.5f)*19;
+            Vector2[] arrow=[Ground(d*(ahead-9)+n*17),Ground(d*(ahead+6)),Ground(d*(ahead-9)-n*17)];
             float strength=Phase*(i==0?.84f:1f);
-            Node.DrawPolyline(arrow,new Color(.16f,.10f,.13f,.87f*strength),11,true);
-            Node.DrawPolyline(arrow,new Color(.92f,.65f,.29f,.30f*strength),9,true);
-            Node.DrawPolyline(arrow,new Color(1,.82f,.47f,.96f*strength),5.2f,true);
-            Node.DrawPolyline(arrow,new Color(1,.97f,.78f,.94f*strength),1.9f,true);
+            Node.DrawPolyline(arrow,new Color(.16f,.10f,.13f,.87f*strength),8,true);
+            Node.DrawPolyline(arrow,new Color(.92f,.65f,.29f,.30f*strength),6.5f,true);
+            Node.DrawPolyline(arrow,new Color(1,.82f,.47f,.96f*strength),3.8f,true);
+            Node.DrawPolyline(arrow,new Color(1,.97f,.78f,.94f*strength),1.4f,true);
         }
     }
 }

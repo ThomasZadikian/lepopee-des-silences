@@ -76,12 +76,13 @@ internal static class CampaignContentProof
             Check(CampaignEncounterPopulation.Folie(i).All(k=>Leds.GameEngine.Domain.Combats.Tactical.CampaignEnemyCatalog.Find(k)!=null),
                 "Formation non résolue.");
         GD.Print("CAMPAIGN_ENCOUNTER_POPULATION_OK");
-        Check(CampaignQuestCatalog.All.Count==25&&CampaignQuestCatalog.All.Select(q=>q.Id).Distinct().Count()==25,
+        Check(CampaignQuestCatalog.All.Count==24&&CampaignQuestCatalog.All.Select(q=>q.Id).Distinct().Count()==24,
             "Registre de quêtes incomplet ou ambigu.");
-        string[] legacy=["main","temple-secrets","temple-discover-arts","temple-exploration","temple-priestess","temple-library","temple-relic",
+        string[] legacy=["main","temple-discover-arts","temple-exploration","temple-priestess","temple-library","temple-relic",
             "alex","temple-runes","temple-rock","temple-salamander","calf","shore","survey","grove","bell","station","sea","galleries","convoy","pump","studies","hunter"];
         Check(QuestTracking.Ids.ToHashSet(StringComparer.Ordinal).SetEquals(legacy)&&
-            QuestTracking.Valid(new(["temple-rock"],"temple-rock",false,["temple-rock"])),
+            QuestTracking.Valid(new(["temple-rock"],"temple-rock",false,["temple-rock"]))&&
+            QuestTracking.Valid(new(["temple-secrets"],"temple-secrets",false,["temple-secrets"])),
             "Un identifiant de suivi sauvegardé ne doit pas disparaître.");
         Check(CampaignQuestCatalog.State(true,missed:true,waiting:true,ready:true)==QuestState.Complete&&
             CampaignQuestCatalog.State(false,missed:true,waiting:true,ready:true)==QuestState.Missed&&

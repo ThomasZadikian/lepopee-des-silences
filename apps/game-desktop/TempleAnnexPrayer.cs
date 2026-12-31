@@ -25,7 +25,7 @@ public partial class TempleAnnex
         void ApproachPrayer()
         {
             if(!CanExplore)return;
-            if(foot.DistanceTo(prayerStand)<75||PrayerArtReady)OpenPrayer();
+            if(PrayerNear||PrayerArtReady)OpenPrayer();
             else{Go(prayerStand);prayerPending=path.Count>0;}
         }
         prayerArtMarker=ArtInteractionMarker.Create("thomas",ApproachPrayer);
@@ -52,6 +52,7 @@ public partial class TempleAnnex
         ArtInteractionMarker.Place(prayerArtMarker,"thomas",world.Transform,prayerFoot,viewport,
             CanExplore&&!bag.SilentPrayerRead,bag.ArtsIntroduced,offset:44);
     }
+    bool PrayerNear=>InteractionApproach.Reaches(foot,prayerFoot,p=>Grid.Can(p)||scenery.CanContactSurface(prayerFoot,p));
     bool PrayerArtReady=>IsPrayerRoom&&arts.ContextOwner=="thomas"&&arts.Contains(foot,prayerFoot);
     IEnumerable<Vector2> PrayerArtTargets()=>IsPrayerRoom&&!NativeProfile.Inventory.SilentPrayerRead&&arts.ContextOwner=="thomas"?[prayerFoot]:[];
     bool PrayerInput(InputEvent e)
@@ -67,7 +68,7 @@ public partial class TempleAnnex
             return true;
         }
         if(!CanExplore)return false;
-        bool Near()=>foot.DistanceTo(prayerStand)<75||PrayerArtReady;
+        bool Near()=>PrayerNear||PrayerArtReady;
         if(e is InputEventKey{Pressed:true,Echo:false} key&&GameControls.Interact(key)&&Near())
         {OpenPrayer();return true;}
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
@@ -87,7 +88,7 @@ public partial class TempleAnnex
 
     void TickPrayer()
     {
-        if(prayerPending&&path.Count==0&&foot.DistanceTo(prayerStand)<75)
+        if(prayerPending&&path.Count==0&&PrayerNear)
         {prayerPending=false;OpenPrayer();}
     }
 

@@ -11,7 +11,7 @@ public partial class TempleGrotto
     internal static readonly Vector2 RuneStand=new(540,310),PlantStand=new(1310,775);
     string? pendingTarget;
     NativeConversationOverlay dialog=null!;
-    Button runeBubble=null!,plantBubble=null!,returnBubble=null!;
+    Button runeBubble=null!,runeReadBubble=null!,plantBubble=null!,returnBubble=null!;
     ColorRect fade=null!;
     readonly string[] actorKeys=["porteur","mane","thomas","mina"];
     Sprite2D[] actors=[];
@@ -54,9 +54,10 @@ public partial class TempleGrotto
            scenery.Grid.Path(scenery.Arrival,RuneStand).Length==0||scenery.Grid.Path(scenery.Arrival,PlantStand).Length==0)
             throw new InvalidDataException("Les interactions de la grotte doivent être accessibles.");
         runeBubble=ArtInteractionMarker.Create("thomas",()=>Approach("runes"));
+        runeReadBubble=ObservationMarker.Create("Relire les runes",()=>Approach("runes"));
         plantBubble=NativeUi.ExplorationButton("E · Examiner la plante",new Rect2(Vector2.Zero,new(233,40)),()=>Approach("plant"),17);
         returnBubble=NativeUi.ExplorationButton("E · Revenir à la Folie",new Rect2(Vector2.Zero,new(233,40)),()=>Go(scenery.Entrance),17);
-        foreach(var b in new[]{runeBubble,plantBubble,returnBubble}){hud.AddChild(b);b.Hide();}
+        foreach(var b in new[]{runeBubble,runeReadBubble,plantBubble,returnBubble}){hud.AddChild(b);b.Hide();}
         dialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(dialog);dialog.Hide();
         dialog.GuiInput+=e=>{
             if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}){AdvanceText();dialog.AcceptEvent();}
@@ -100,15 +101,15 @@ public partial class TempleGrotto
         if(!inventory.Grotto.PlantTriggered&&scenery.PlantBounds.Grow(10).HasPoint(at)){Approach("plant");return true;}
         return false;
     }
-    bool RuneInReach=>foot.DistanceTo(RuneStand)<58||arts.ContextOwner=="thomas"&&arts.Contains(foot,RuneStand);
+    bool RuneInReach=>InteractionApproach.Reaches(foot,RuneStand,scenery.Grid)||arts.ContextOwner=="thomas"&&arts.Contains(foot,RuneStand);
     bool TryStoryNear()
     {
         if(!CanExplore||arts.BlocksMovement)return false;
         // Use the very same reach as the hint: Érudition, not just the short
         // ordinary interaction radius, makes the highlighted runes actionable.
         if(RuneInReach){Approach("runes");return true;}
-        if(!inventory.Grotto.PlantTriggered&&foot.DistanceTo(PlantStand)<58){Approach("plant");return true;}
-        if(connected&&foot.DistanceTo(scenery.Entrance)<68){Go(scenery.Entrance);return true;}
+        if(!inventory.Grotto.PlantTriggered&&InteractionApproach.Reaches(foot,PlantStand,scenery.Grid)){Approach("plant");return true;}
+        if(connected&&InteractionApproach.Reaches(foot,scenery.Entrance,scenery.Grid)){Go(scenery.Entrance);return true;}
         return false;
     }
     Vector2 Stand(string target)=>target=="runes"?RuneStand:PlantStand;
@@ -359,17 +360,17 @@ public partial class TempleGrotto
     }
     void LayoutStory()
     {
-        bool runeNear=CanExplore&&!arts.BlocksMovement&&RuneInReach;
         void Bubble(Button b,Vector2 pt,bool show)
         {
             b.Visible=show;var p=world.Transform*pt;
             b.Position=new(Mathf.Clamp(p.X-b.CustomMinimumSize.X*.5f,20,viewport.X-b.CustomMinimumSize.X-20),Mathf.Clamp(p.Y-70,105,viewport.Y-140));
         }
         ArtInteractionMarker.Place(runeBubble,"thomas",world.Transform,new Vector2(510,232),viewport,
-            CanExplore&&!arts.BlocksMovement&&(!inventory.Grotto.RunesAnalyzed||runeNear),inventory.ArtsIntroduced);
-        if(inventory.Grotto.RunesAnalyzed)runeBubble.Text="E · Relire les runes";
-        Bubble(plantBubble,PlantStand,CanExplore&&!arts.BlocksMovement&&!inventory.Grotto.PlantTriggered&&foot.DistanceTo(PlantStand)<58);
-        Bubble(returnBubble,scenery.Entrance,connected&&CanExplore&&!arts.BlocksMovement&&foot.DistanceTo(scenery.Entrance)<58);
+            CanExplore&&!arts.BlocksMovement&&!inventory.Grotto.RunesAnalyzed,inventory.ArtsIntroduced);
+        ObservationMarker.Place(runeReadBubble,world.Transform,new Vector2(510,232),viewport,
+            CanExplore&&!arts.BlocksMovement&&inventory.Grotto.RunesAnalyzed,true);
+        Bubble(plantBubble,PlantStand,CanExplore&&!arts.BlocksMovement&&!inventory.Grotto.PlantTriggered&&InteractionApproach.Reaches(foot,PlantStand,scenery.Grid));
+        Bubble(returnBubble,scenery.Entrance,connected&&CanExplore&&!arts.BlocksMovement&&InteractionApproach.Reaches(foot,scenery.Entrance,scenery.Grid));
         if(AftermathStage)LayoutAftermathActors();
         else if(PlantStage)
         {
@@ -458,6 +459,15 @@ public partial class TempleGrotto
         TickStory(1.4f);
         VerifyRuneDialoguePages([RunesText,RunesReaction]);
         if(inventory.AnalyzeGrottoRunes())throw new Exception("L’inscription ne doit pas consommer deux fois.");
+        Go(distant);for(int i=0;i<2400&&path.Count>0;i++)Tick(.05f,false);Layout(0,0);
+        if(!runeReadBubble.Visible||runeBubble.Visible)throw new Exception("Une loupe de relecture reste visible à distance.");
+        var afterRunes=inventory.Export();
+        runeReadBubble.EmitSignal(Button.SignalName.Pressed);
+        for(int i=0;i<2400&&!StoryBusy;i++)Tick(.05f,false);
+        if(phase!=StoryPhase.RuneRead||!dialog.Visible)throw new Exception("Relire les runes depuis la loupe.");
+        for(int i=0;i<50&&StoryBusy;i++){_UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Enter});Tick(.05f,false);}
+        if(StoryBusy||!NativePrologueInventory.Equivalent(afterRunes,inventory.Export()))throw new Exception("Relire ne débite rien et ne paie rien.");
+        GD.Print("GROTTO_RUNE_REREAD_OK");
         foot=PlantStand;StartPlantStory();AdvancePlantProof();
         if(!inventory.Grotto.Pending||scenery.RedMix<.99f||!scenery.PlantEmerged||!battleRequested)
             throw new Exception("La métamorphose doit atteindre le vrai combat et allumer la grotte en rouge.");

@@ -134,7 +134,7 @@ public partial class Camp
                 break;
             case "arrival-notification":
                 arrivalStage=ArrivalCompleted;dialog="";pages.Clear();notebookButton.Disabled=false;
-                Say(QuestNotification,3);Save(showNotice:false);hud.QueueRedraw();
+                Say(QuestNotification,3);NativeProfile.QuestNotices.Inform(QuestNotification);Save(showNotice:false);hud.QueueRedraw();
                 break;
         }
     }

@@ -6,6 +6,16 @@ using Godot;
 internal static class BattleFxReadability
 {
     internal static bool Transient(string phase)=>phase is "impact" or "release" or "travel" or "cast" or "ground";
+    // A Porcelaire, Mue or other small target is not a miniature spell.
+    // Use a bounded fraction of the projected caster as a readability floor.
+    // Larger figures keep their normal local scale; stage-wide effects and
+    // persistent holds retain their authored geometry. No stage-specific rule.
+    internal static float EffectHeight(float targetHeight,float sourceHeight,string phase,string anchor)
+    {
+        if(!Transient(phase)||anchor is "stage" or "source" or "shoulder")return targetHeight;
+        return Math.Max(targetHeight,Math.Min(120f,sourceHeight*.82f));
+    }
+
     internal static float Width(float authoredWidth,string phase,string anchor)
     {
         if(!Transient(phase)||anchor=="stage")return authoredWidth;
@@ -51,6 +61,12 @@ internal static class BattleFxReadability
 
     internal static void Verify()
     {
+        if(EffectHeight(65,145,"impact","target")<115||
+           EffectHeight(160,145,"impact","target")!=160||
+           EffectHeight(65,145,"hold","target")!=65||
+           EffectHeight(65,145,"impact","stage")!=65||
+           EffectHeight(60,300,"impact","target")>120)
+            throw new Exception("Échelle commune des effets : petite cible, grand boss et poses persistantes.");
         if(Width(60,"impact","target")<115||Width(97,"impact","target")<132||
            Width(450,"impact","target")>510||Width(95,"hold","target")!=95||
            Width(300,"impact","stage")!=300)
@@ -67,6 +83,7 @@ internal static class BattleFxReadability
            StillImpactAlpha(StillImpactDuration)!=0||ContactLight(-.01f,false)!=0||
            ContactLight(.1f,false)<=ContactLight(.1f,true)||ContactLight(.46f,false)!=0)
             throw new Exception("Lisibilité : fondu des impacts ou mouvement réduit.");
+        GD.Print("TEMPLE_EFFECT_SCALE_OK : plancher de lisibilité commun aux petites cibles, effets persistants et grands sprites inchangés.");
         GD.Print("BATTLE_EFFECT_READABILITY_OK : échelle bornée, pose de contact prolongée, trajet et contact intacts, mouvement réduit.");
     }
 }

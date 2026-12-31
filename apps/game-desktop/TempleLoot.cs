@@ -50,42 +50,40 @@ public partial class TempleScene
 
     void ToggleTempleVeil()
     {
-        if(!_templeVeil.Toggle()){_status.Notice="Mana insuffisante.";_findNoticeUntil=_elapsed+3;return;}
+        if(!_templeVeil.Toggle()){_status.Notice=_templeVeil.UnavailableReason;_findNoticeUntil=_elapsed+3;return;}
         if(_templeVeil.Active)ExplorationSoundscape.Cue(this,"veil");
         SaveCheckpoint();
         if(!_templeVeil.Active&&IsFind(_pending))Stop();
     }
 
-    Target FindNear()=>_hiddenFinds.Where(f=>FindAvailable(f)&&_player.DistanceTo(f.Foot)<55)
+    Target FindNear()=>_hiddenFinds.Where(f=>FindAvailable(f)&&InteractionApproach.Reaches(_player,f.Foot,Grid))
         .OrderBy(f=>_player.DistanceTo(f.Foot)).Select(f=>f.Target).FirstOrDefault();
 
     Target FindAt(Vector2 point)=>_hiddenFinds.Where(f=>FindAvailable(f)&&
         new Rect2(f.Sprite.Position,f.Sprite.Texture.GetSize()*f.Sprite.Scale).Grow(12).HasPoint(point))
         .OrderBy(f=>point.DistanceTo(f.Foot)).Select(f=>f.Target).FirstOrDefault();
 
-    void CollectTempleFind(Target target)
+    void CollectTempleFind(Target target,bool keyboard=false)
     {
         var find=Find(target);
-        if(!FindAvailable(find)||_player.DistanceTo(find.Foot)>18)return;
+        if(!FindAvailable(find)||!(keyboard?InteractionApproach.Reaches(_player,find.Foot,Grid):_player.DistanceTo(find.Foot)<=18))return;
+        Stop();
         var item=NativeProfile.Inventory.Collect(find.Site);
         if(item==null)return;
         NativeProfile.Inventory.AnchorDiscovery(find.Site,find.Foot);
-        ExplorationSoundscape.Cue(this,"pickup");
         find.Sprite.Hide();find.Bubble.Hide();
-        _status.Notice="Objet obtenu : "+item.DisplayName+" ×1";
-        _findNoticeUntil=_elapsed+4.5f;
         SaveCheckpoint();
     }
 
     void LayoutTempleFinds()
     {
         if(_veilTint==null)return;
-        _veilGround.Visible=_veilTint.Visible=TempleVeilVisible;_status.Veil=TempleVeilVisible;
+        _veilGround.Visible=_veilTint.Visible=TempleVeilVisible;
         if(IsFind(_pending)&&!FindAvailable(Find(_pending)))Stop();
         foreach(var find in _hiddenFinds)
         {
             find.Sprite.Visible=FindAvailable(find);
-            find.Bubble.Visible=find.Sprite.Visible&&_player.DistanceTo(find.Foot)<55;
+            find.Bubble.Visible=find.Sprite.Visible&&InteractionApproach.Reaches(_player,find.Foot,Grid);
             PutBubble(find.Bubble,find.Foot);
         }
         if(_veilTint.Visible)
@@ -135,7 +133,7 @@ public partial class TempleScene
         CollectTempleFind(Target.Pencil);
         Require(!NativeProfile.Inventory.HasAlexPencil&&!_templeVeil.Toggle(),"impossible de prendre l’objet sans Art autorisé");
         NativeProfile.Inventory.IntroduceArtsFromStory();
-        _notebook.VerifyVeilCommand();ApplyLayout(0);
+        _templeVeil.Advance(10);_notebook.VerifyVeilCommand();ApplyLayout(0);
         Require(pencil.Sprite.Visible&&FindAvailable(pencil)&&!blue.Sprite.Visible&&!FindAvailable(blue)&&_veilGround.Visible&&
             (_veilGround.Position+TempleGroundSize*.5f).DistanceTo(_player)<.01f&&_veilGround.ZIndex<_heroes[0].ZIndex,"voile local doré ancré aux pieds");
         _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
@@ -149,7 +147,7 @@ public partial class TempleScene
         WalkTo(blue.Foot);
         for(int i=0;i<900&&_path.Count>0;i++)Tick(.05f,false);
         Require(NativeProfile.Inventory.Mana==beforeTravel&&!blue.Sprite.Visible,"marcher sans Voile ne coûte rien et ne révèle rien");
-        _notebook.VerifyVeilCommand();ApplyLayout(0);
+        _templeVeil.Advance(10);_notebook.VerifyVeilCommand();ApplyLayout(0);
         Require(blue.Sprite.Visible&&FindAt(blue.Sprite.Position+blue.Sprite.Texture.GetSize()*blue.Sprite.Scale*.5f)==Target.BlueStone,"déplacement et clic ciblent la pierre visible");
         Approach(Target.BlueStone);
         for(int i=0;i<60&&_pending!=Target.None;i++)Tick(.05f,false);

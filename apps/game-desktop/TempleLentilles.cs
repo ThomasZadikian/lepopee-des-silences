@@ -139,14 +139,14 @@ public partial class TempleLentilles : Node2D
             if(notebook.IsOpen||dialog.Visible||arrivalActive||PuzzleBusy)return;
             NativeUi.DrawExplorationTitle(hud,"Chambre des lentilles voilées");
 
-            if(LensVeilVisible)NativeUi.DrawVeilMana(hud);
+            NativeUi.DrawVeilTimer(hud,lensVeil);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickArts.TogglePalette());artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);
         notebook=new ExplorerNotebook(notebookButton,()=>ExplorerNotebook.Party(NativeProfile.DisplayName,4),SaveLens,()=>lensVeil.Unlocked,()=>{
-            if(!lensVeil.Toggle()){storyNotice="Mana insuffisante.";noticeUntil=arrivalClock+3;}
+            if(!lensVeil.Toggle()){storyNotice=lensVeil.UnavailableReason;noticeUntil=arrivalClock+3;}
             else if(lensVeil.Active)ExplorationSoundscape.Cue(this,"veil");
             SaveLens();
         },()=>lensVeil.Active);
@@ -194,13 +194,18 @@ public partial class TempleLentilles : Node2D
             return;
         }
         if(notebook.HandleHotkey(e)||notebook.IsOpen)return;
+        if(supplyChest?.InteractionLocked==true&&GameControls.Interact(e))return;
         if(TryQuickTargetInput(e)||supplyChest?.HandleInput(e)==true)return;
         if(e is InputEventKey{Pressed:true,Echo:false} key)
         {
             if(key.IsActionPressed(GameControls.Cancel))OpenMenu();
             if(key.IsActionPressed(GameControls.Save))OpenManualSave();
             if(GameControls.Interact(key)&&connected&&NativeProfile.ArtsIntroduced&&TempleAnnexLinks.Near("lentilles",foot,Grid) is {} annex)Go(annex.Threshold);
-            else if(GameControls.Interact(key)&&!TryPuzzleNear()&&connected&&foot.DistanceTo(entrance)<95)Go(entrance);
+            else if(GameControls.Interact(key)&&!TryPuzzleNear()&&connected)
+            {
+                if(InteractionApproach.Reaches(foot,entrance,Grid))Go(entrance);
+                else if(CanEnterFolie&&InteractionApproach.Reaches(foot,exit,Grid))Go(exit);
+            }
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} m)
             {
@@ -244,7 +249,7 @@ public partial class TempleLentilles : Node2D
     void Tick(float dt,bool controls)
     {
         var old=foot;letterTime+=dt;arrivalClock+=dt;
-        if(LensVeilVisible&&lensVeil.Advance(dt)){storyNotice="À travers le voile : Mana épuisée.";noticeUntil=arrivalClock+3;SaveLens();}
+        if(!arrivalActive&&!notebook.IsOpen&&!dialog.Visible&&!transitioning&&!PuzzleBusy&&!quickArts.IsOpen)lensVeil.Advance(dt);
         if(!notebook.IsOpen&&!dialog.Visible&&!quickArts.BlocksMovement)
         {
             var keys=controls?ExplorationMovement.Direction():Vector2.Zero;
@@ -292,7 +297,7 @@ public partial class TempleLentilles : Node2D
         {
             folieMarker?.Update(arrivalClock,connected&&CanEnterFolie&&PuzzleFree);LayoutLensPassages();
             LayoutPuzzleHints();LayoutRatHint();supplyChest?.Layout();RenderLessonEffects();NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
-            returnBubble.Visible=connected&&!dialog.Visible&&!notebook.IsOpen&&!transitioning&&!PuzzleBusy&&foot.DistanceTo(entrance)<95;
+            returnBubble.Visible=connected&&!dialog.Visible&&!notebook.IsOpen&&!transitioning&&!PuzzleBusy&&InteractionApproach.Reaches(foot,entrance,Grid);
             var p=world.Transform*(entrance-new Vector2(0,110));
             returnBubble.Position=new(Mathf.Clamp(p.X-122,24,viewport.X-269),Mathf.Clamp(p.Y,115,viewport.Y-145));
         }
@@ -348,14 +353,22 @@ public partial class TempleLentilles : Node2D
         var original=NativeProfile.Inventory;
         try
         {
-            NativeProfile.Inventory=new NativePrologueInventory(55,5);
-            var art=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced);
+            NativeProfile.Inventory=new NativePrologueInventory(55,0);
+            var art=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced,cycle:new());
             if(art.Toggle())throw new InvalidOperationException("Voile bloqué avant son introduction.");
             NativeProfile.Inventory.IntroduceArtsFromStory();
-            if(!art.Toggle()||NativeProfile.Inventory.Mana!=4)
-                throw new InvalidOperationException("Le Voile doit engager le premier point de Mana à son activation.");
-            for(int i=0;i<20;i++)art.Advance(.05);
-            if(art.Active||NativeProfile.Inventory.Mana!=0||art.Toggle())throw new InvalidOperationException("5 PM par seconde, arrêt à zéro et pas de redémarrage gratuit.");
+            if(!art.Toggle()||NativeProfile.Inventory.Mana!=0||!art.Active)
+                throw new InvalidOperationException("Le Voile doit être utilisable sans aucun PM.");
+            art.Advance(4.99);
+            if(!art.Active||NativeProfile.Inventory.Mana!=0)throw new InvalidOperationException("Durée active de cinq secondes.");
+            art.Advance(.01);
+            if(art.Active||art.Toggle())throw new InvalidOperationException("Fin du Voile et début de la recharge.");
+            art.Advance(9.99);
+            if(art.Toggle())throw new InvalidOperationException("Recharge de dix secondes non terminée.");
+            art.Advance(.01);
+            if(!art.Toggle()||!art.Active)throw new InvalidOperationException("Réactivation après dix secondes.");
+            art.Toggle();
+            if(art.Toggle())throw new InvalidOperationException("L’annulation manuelle ne contourne pas la recharge.");
             var bag=NativeProfile.Inventory;
             int hizumi=bag.ManaFor("mane"),satyr=bag.ManaFor("thomas"),mina=bag.ManaFor("mina");
             if(bag.Soothe("porteur")!=10||bag.Vitality!=65||bag.ManaFor("mane")!=hizumi-7||bag.Soothe("mina")!=0||
@@ -371,11 +384,17 @@ public partial class TempleLentilles : Node2D
             if(!NativePrologueInventory.Equivalent(saved,NativePrologueInventory.Restore(saved).Export()))
                 throw new InvalidOperationException("Ressources individuelles non conservées.");
             NativeProfile.Inventory=new NativePrologueInventory();NativeProfile.Inventory.IntroduceArtsFromStory();
-            var timer=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced);
+            var cycle=new Leds.GameEngine.Application.Runs.ExplorationVeilCycle();
+            var timer=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced,cycle:cycle);
             if(!timer.Toggle())throw new InvalidOperationException("Activation du Voile impossible.");
-            for(int i=0;i<20;i++)timer.Advance(.05);
-            if(NativeProfile.Inventory.Mana!=80||!timer.Active)throw new InvalidOperationException("Une seconde exactement doit coûter 5 PM.");
-            GD.Print("EXPLORATION_ART_MANA_OK : 5 PM/s, 10/10/7, soin ciblé 10 PV, arrêt à zéro, reprise des ressources.");
+            timer.Advance(6);
+            var nextMap=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced,cycle:cycle);
+            if(NativeProfile.Inventory.Mana!=85||nextMap.Active||nextMap.Toggle()||Math.Abs(nextMap.CooldownRemaining-9)>0.001)
+                throw new InvalidOperationException("Recharge commune à deux cartes, aucun coût, même au franchissement de la limite.");
+            nextMap.Advance(9);
+            if(!nextMap.Toggle())throw new InvalidOperationException("Le changement de carte ne bloque pas la recharge.");
+            GD.Print("EXPLORATION_ART_MANA_OK : Voile gratuit 5 s, recharge 10 s commune, 10/10/7, soin ciblé 10 PV, reprise des ressources.");
+
         }
         finally{NativeProfile.Inventory=original;}
     }

@@ -83,7 +83,7 @@ public partial class TempleCorridor : Node2D
             if(!CanExplore)return;
             NativeUi.DrawExplorationTitle(hud,"Corridor des racines");
 
-            if(veil.Active)NativeUi.DrawVeilMana(hud,inventory);
+            NativeUi.DrawVeilTimer(hud,veil);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
@@ -160,9 +160,9 @@ public partial class TempleCorridor : Node2D
         {
             if(k.IsActionPressed(GameControls.Cancel)){OpenMenu();return;}
             if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
-            if(GameControls.Interact(k)&&foot.DistanceTo(scenery.Exit)<68)
+            if(GameControls.Interact(k)&&InteractionApproach.Reaches(foot,scenery.Exit,scenery.Grid))
             {if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))BeginConclusion();else Go(scenery.Exit);return;}
-            if(GameControls.Interact(k)&&foot.DistanceTo(scenery.Entrance)<68)
+            if(GameControls.Interact(k)&&InteractionApproach.Reaches(foot,scenery.Entrance,scenery.Grid))
             {if(ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))ReturnToFern();else Go(scenery.Entrance);return;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
@@ -187,7 +187,7 @@ public partial class TempleCorridor : Node2D
     void Tick(float dt,bool controls)
     {
         clock+=dt;var previous=foot;
-        if(CanExplore&&!arts.BlocksMovement&&veil.Active&&veil.Advance(dt))Save();
+        if(CanExplore&&!arts.BlocksMovement&&veil.Advance(dt))Save();
         var keys=controls&&CanExplore&&!arts.BlocksMovement?ExplorationMovement.Direction():Vector2.Zero;
         if(keys!=Vector2.Zero)
         {

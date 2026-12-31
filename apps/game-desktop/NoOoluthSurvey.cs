@@ -18,7 +18,7 @@ public partial class NoOoluth
     bool falseSight;
     bool SurveyAvailable=>SeasonGuidanceUnlocked&&horizon!=null&&BelvedereNear?.Id=="crags-2";
     bool SurveyOutside=>SeasonGuidanceUnlocked&&!LabActive&&!HotelActive&&Foot.Y<5050;
-    bool SurveyNear(Vector2 at)=>Height==NoOoluthTerrain.Ground&&Foot.DistanceTo(at)<98&&terrain.Segment(pose,at,out _,2);
+    bool SurveyNear(Vector2 at)=>ForestContact(at);
     void DrawSurveyHint()
     {
         if(!CanExplore||!SurveyOutside||pendingClimate!=null||basinNoticeTimer>0||ShelterNear()!=null)return;

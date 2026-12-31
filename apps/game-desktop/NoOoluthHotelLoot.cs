@@ -55,7 +55,7 @@ internal sealed partial class NoOoluthHotel
         veilScreenMaterial.SetShaderParameter("foot",Foot/size);veilScreenMaterial.SetShaderParameter("radius",ExplorationVeil.GroundRadius/size);
         veilScreenMaterial.SetShaderParameter("revealed",new[]{CanRevealCrystal?CrystalFoot/size:new Vector2(-10,-10),new(-10,-10),new(-10,-10),new(-10,-10),new(-10,-10)});
     }
-    bool LootNear(string id)=>id=="crystal"?CanRevealCrystal&&Foot.DistanceTo(CrystalFoot)<58:AppleVisible&&Foot.DistanceTo(AppleReach)<67;
+    bool LootNear(string id)=>id=="crystal"?CanRevealCrystal&&InteractionApproach.Reaches(Foot,CrystalFoot,grid):AppleVisible&&InteractionApproach.Reaches(Foot,AppleReach,grid);
     bool CollectLoot(string id)
     {
         if(!LootNear(id))return false;
@@ -64,18 +64,15 @@ internal sealed partial class NoOoluthHotel
         {
             if(!bag().CollectHotelCrystal())return false;
             bag().AnchorDiscovery("hotel.crystal",CrystalFoot);
-            crystal!.Hide();ShowLootNotice("15 éclats du Palais obtenus");checkpoint();BeginCurrencyApproach();
+            crystal!.Hide();checkpoint();BeginCurrencyApproach();
         }
         else
         {
             if(bag().Collect(NativePrologueInventory.HotelAppleSite)==null)return false;
-            apple!.Hide();checkpoint();ShowLootNotice("Pomme ×1 obtenue");
+            apple!.Hide();checkpoint();
         }
         return true;
     }
-    string lootNotice="";float lootNoticeTime;
-    void ShowLootNotice(string text){lootNotice=text;lootNoticeTime=3;}
-    internal string LootNotice=>lootNoticeTime>0?lootNotice:"";
     internal string? NearbyLoot=>LootNear("crystal")?"crystal":LootNear("apple")?"apple":null;
     bool LootClick(Vector2 at)
     {
@@ -109,7 +106,6 @@ internal sealed partial class NoOoluthHotel
     }
     void AdvanceCurrency(float dt)
     {
-        lootNoticeTime=Math.Max(0,lootNoticeTime-dt);
         if(currencyResident is not {} n||currencySpeaking)return;
         var previous=currencyAt;currencyAt=ExplorationMovement.Follow(currencyAt,currencyRoute,105*dt,currencyGrid!.Can,out float moved);currencyStride+=moved;
         if(residentSprites.TryGetValue(n.Id,out var sprite)){

@@ -38,8 +38,7 @@ public partial class NoOoluth
     bool HasBranchArt=>arts.ContextOwner=="mina"&&arts.Contains(Foot,BranchAt)&&
         !NativeProfile.NoOoluth.Folds.HasFlag(Grove.Wave);
     bool ReadyHusk=>NativeProfile.NoOoluth.Folds==NoOoluthProgress.Harvest&&!inventory.Collected(NativePrologueInventory.HuskSite);
-    bool GroveNear(Grove mark,Vector2 at)=>Height==NoOoluthTerrain.Ground&&
-        (Foot.DistanceTo(at)<98||mark==Grove.Wave&&HasBranchArt)&&terrain.Segment(pose,at,out _,2);
+    bool GroveNear(Grove mark,Vector2 at)=>(InteractionApproach.Within(Foot,at)||mark==Grove.Wave&&HasBranchArt)&&ForestContactPath(at,NoOoluthTerrain.Ground);
     IEnumerable<Vector2>? ForestArtTargets()
     {
         if(CanHoldFloat&&Foot.DistanceSquaredTo(PumpAt)<1300*1300)return [PumpAt];

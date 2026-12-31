@@ -84,6 +84,7 @@ public partial class SideBattle
     {
         foreach (var b in buttons) { b.Hide(); b.QueueFree(); }
         buttons.Clear();actionCards.Clear();reading=null;rankConfirm=null;shortcuts.Clear();dock=default;ResetItemPanel();
+        if(StatusControls())return;
         if(DreamControls()||DossierControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
         if (phase=="turn") return;
         if (phase=="opening") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
@@ -266,6 +267,7 @@ public partial class SideBattle
     }
     public override void _UnhandledInput(InputEvent e)
     {
+        if(StatusInput(e)){GetViewport().SetInputAsHandled();return;}
         if(DreamInput(e)||ScriptedInput(e)||panel=="reward"||EnemyAtlasInput(e)||TutorialInput(e))return;
         if (busy || phase is "action" or "enemy-choice") return;
         if (ProfileInput(e) || RankInput(e) || BattleItemInput(e) || CardInput(e)) { GetViewport().SetInputAsHandled(); return; }

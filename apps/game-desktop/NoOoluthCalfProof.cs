@@ -80,7 +80,7 @@ public partial class NoOoluth
         Read(BankTracks);Read(ForkTracks);
         CheckClimate(veil.Toggle(),"Voile indisponible");
         Read(PoolTracks);veil.Toggle();Read(RoofTracks);
-        CheckClimate(NativeProfile.NoOoluth.DrawingRead&&inventory.Mana==mana-1&&
+        CheckClimate(NativeProfile.NoOoluth.DrawingRead&&inventory.Mana==mana&&
             inventory.Count(ClearingEncounter.HerbKey)==herbs+1,"Chemin inverse au Voile");
         pose=origin;focus=Foot;NativeProfile.NoOoluth=NoOoluthProgress.Restore(before);
         inventory=NativeProfile.Inventory=NativePrologueInventory.Restore(bag);

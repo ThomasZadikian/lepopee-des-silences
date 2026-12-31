@@ -69,6 +69,12 @@ internal sealed partial class NativePrologueInventory
         {
             committed=persist?.Invoke()??true;
             if(!committed)reason="Achat annulé : sauvegarde impossible.";
+            else NotifyItemsAcquired(additions[0] switch
+            {
+                RunItem item=>$"{item.DisplayName} ×{additions.Length}",
+                ForestGear gear=>$"{NoOoluthEquipment.Find(gear.DefinitionKey)!.Name} ×{additions.Length}",
+                _=>"Achat effectué"
+            });
             return committed;
         }
         finally

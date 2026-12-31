@@ -88,8 +88,7 @@ public partial class NoOoluth
     NativeConversationOverlay? storyBarrierMessage;
     bool sleeperApproachPending;
     bool StoryBarrierMessageVisible=>storyBarrierMessage?.Visible==true;
-    bool SleeperNear=>terrain.SleepingAnimalEnabled&&Height==NoOoluthTerrain.Ground&&
-        Foot.DistanceTo(NoOoluthStoryBarriers.SleeperFoot)<210&&Foot.Y>=NoOoluthStoryBarriers.SleepingBody.End.Y-8;
+    bool SleeperNear=>terrain.SleepingAnimalEnabled&&ForestContact(NoOoluthStoryBarriers.SleeperApproach);
     void SyncStoryBarriers(NoOoluthTerrain target)
     {
         var progress=NativeProfile.NoOoluth;

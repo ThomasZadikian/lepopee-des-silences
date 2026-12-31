@@ -21,7 +21,7 @@ public partial class NoOoluth
     {
         var p=NativeProfile.NoOoluth;
         var q=inventory.Quests;
-        string objective=(!p.OpeningComplete)?"Rejoindre le belvédère d’arrivée":
+        string objective=OpeningTutorial?OpeningObjective:(!p.OpeningComplete)?"Rejoindre le belvédère d’arrivée":
             p.CityLabBriefed?"Chercher Hizumi en découvrant la Jungle":LabActive?"Parler à Moteno":CurrentCityObjective;
         Vector2? mainAt=p.MinaDreamWakeFinished&&!p.CityLabBriefed&&!LabActive?NoOoluthLabLocation.DoorFoot:null;
         List<QuestEntry> result=[CampaignQuestCatalog.Require(p.OpeningComplete?CampaignQuestCatalog.Hizumi:NativePrologueInventory.DepthsStoryQuest).Project(

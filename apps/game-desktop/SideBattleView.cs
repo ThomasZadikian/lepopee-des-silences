@@ -368,6 +368,8 @@ public partial class SideBattle
         }
         return c;
     }
+    private static bool ShowFloatingTargetPreview(TacticalTargetPreviewDto preview) => preview.Kind!="Damage";
+
     private void Figures()
     {
         bool showHalo=phase=="ready"&&!busy&&panel is ("" or "target");
@@ -404,7 +406,9 @@ public partial class SideBattle
             {
                 DrawTextureRect(Tex("palier/tome/pupitre.png"), rect, false);
             }
-            if(!IsClearing&&air==null)
+            // The annex uses the same in-floor shadow pass as the lower
+            // temple, not the atmosphere child drawn above the action atlas.
+            if(!IsClearing&&(air==null||stage==BattleStage.AnnexEncounter))
             {
                 var contact=GroundContact(s.Id);
                 DrawContactShadow(contact.Ground,rect.Size.X,contact.Lift);
@@ -472,7 +476,7 @@ public partial class SideBattle
                     LabelAt((index+1).ToString(),badge.X-12,badge.Y+5,14,ink,24,true);
                 }
             }
-            if(target&&hovered==s.Id&&selection?.Previews?.FirstOrDefault(p=>p.TargetId==s.Id) is {Kind:not "Damage"} preview)
+            if(target&&hovered==s.Id&&selection?.Previews?.FirstOrDefault(p=>p.TargetId==s.Id) is {} preview&&ShowFloatingTargetPreview(preview))
             {
                 string text=PreviewText(preview);
                 var at=TargetPreviewBounds(s.Id);
@@ -509,8 +513,7 @@ public partial class SideBattle
                 mana=session.View.Allies.FirstOrDefault(u=>u.Combatant.Id==c.Id)?.Combatant.Mana??mana;
             Track(y+20,mana,c.MaxMana,new("88aade"),4,$"{mana}/{c.MaxMana} PM");
         }
-        var statuses=string.Join("  ·  ",c.StatusEffects.Select(StatusCaption));
-        if(statuses!="")LabelAt(statuses,x,y+43,13,gold,width);
+        DrawStatusRow(c,x,y+29,width);
     }
     private readonly Dictionary<Guid, Rect2> labels = [];
     private readonly Dictionary<Guid, Rect2> targetPreviewBounds = [];
@@ -601,6 +604,7 @@ public partial class SideBattle
                 if(id==gaugeFocus)DrawArc(r.GetCenter(),d/2+2,0,Mathf.Tau,72,gold,2,true);
             }
             if(active)LabelAt("◆",r.Position.X,enemy==null?r.End.Y+11:r.Position.Y-4,15,gold,r.Size.X,true);
+            if(roster.FirstOrDefault(u=>u.Combatant.Id==id) is {} unit)DrawPortraitStatuses(unit.Combatant,r);
             start+=size+gap;
         }
         if(phase!="action")
@@ -914,6 +918,9 @@ public partial class SideBattle
     public override void _Draw()
     {
         if (view == null || smoke && !checkingDraw) return;
+        // A skipped headless redraw has no new hit geometry. Retain the last
+        // real rendered badge list until the next complete drawing pass.
+        statusHits.Clear();
         if(ProfileOpen){DrawProfile();checkingDraw=false;return;}
         if(AtlasOpen){DrawEnemyAtlas();checkingDraw=false;return;}
         WorldTransform();
@@ -962,6 +969,7 @@ public partial class SideBattle
         }
         else Hud();
         checkingDraw=false;
+        if(StatusOpen){DrawStatusWindow();return;}
         if(panel=="inspect"&&profileLesson>=0)DrawProfileLesson();
         if (panel is "journal" or "meter" or "menu")
         {

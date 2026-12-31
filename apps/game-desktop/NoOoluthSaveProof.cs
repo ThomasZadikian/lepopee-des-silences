@@ -8,12 +8,12 @@ internal static class NoOoluthSaveProof
     {if(!condition)throw new InvalidOperationException("Sauvegarde de No’Ooluth : "+why);}
     internal static NativePrologueSave.Snapshot CompletedFixture()
     {
-        var bag=new NativePrologueInventory();bag.IntroduceArtsFromStory();bag.ObserveLensRock();bag.MoveLensRock();
+        var bag=new NativePrologueInventory(mana:84);bag.IntroduceArtsFromStory();bag.ObserveLensRock();bag.MoveLensRock();
         bag.MarkTemplePresented();bag.Collect(NativePrologueInventory.PencilSite);bag.ReturnAlexPencil();
         bag.RecordCompanionConversation(NativeCompanionNotes.HearthSource);bag.MarkCompanionsTutorialSeen();
         bag.Collect(NativePrologueInventory.FolieKeySite);bag.FolieEncounters.MarkPresented();bag.FolieEncounters.ObserveMovement(42);
         bag.Grotto.Present();bag.Grotto.ObserveRunes();bag.AnalyzeGrottoRunes();bag.Grotto.Begin();bag.Grotto.Complete();bag.Grotto.FinishAftermath();bag.CompleteFernIntro();
-        bag.ObserveFernRune();bag.ObserveFernPlant();bag.OpenFernChest();bag.EquipFernRing("mina");bag.TrySpendVeilPoint();bag.RememberAnalyzedEnemy("enemy.veilleur");
+        bag.ObserveFernRune();bag.ObserveFernPlant();bag.OpenFernChest();bag.EquipFernRing("mina");bag.RememberAnalyzedEnemy("enemy.veilleur");
         Require(bag.HasOldRing&&bag.FernRingOwner=="mina"&&bag.AlexPencilReturned&&bag.CompanionsTutorialSeen,"équipement, reçu et carnet réels dans le point final");
         return new(NativePrologueSave.Version,"corridor","Alix",NativePrologueSave.PrologueEndX,NativePrologueSave.PrologueEndY,false,4,
             Completed:true,CampArrival:2,Bag:bag.Export(),TempleLayout:NativePrologueSave.CorridorLayout);

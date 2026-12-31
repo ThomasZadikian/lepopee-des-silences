@@ -3,7 +3,7 @@ using Godot;
 public partial class Camp
 {
     // These are ground-contact ellipses, not the visible height of the sprite.
-    // Keep them smaller than the existing 64-unit circular interaction zone.
+    // Keep them smaller than the shared two-metre circular interaction zone.
     const float PersonRadiusX=20f,PersonRadiusY=13f;
     float silasClock;
     bool silasYielding;
@@ -49,7 +49,10 @@ public partial class Camp
         var t=Mathf.Clamp((phase%8-1)/4,0,1);
         return phase>=8?1-t:t;
     }
-    Vector2 SilasFoot(float time,Actor silas)=>silas.Fixed+new Vector2(150,-94)*SilasProgress(time);
+    // Keep the four-second traversal clear of the stair's newly authored rope
+    // and stone footprints. The old diagonal entered both obstructions.
+    static readonly Vector2 SilasPatrolOffset=new(130,-35);
+    Vector2 SilasFoot(float time,Actor silas)=>silas.Fixed+SilasPatrolOffset*SilasProgress(time);
     bool SilasWalkingAt(float time)
     {
         float phase=(time%16f+16f)%16f;
@@ -73,6 +76,9 @@ public partial class Camp
             var actor=actors.Single(a=>a.Id==id);
             if(!PersonPresent(actor))throw new Exception("PNJ non présent : "+id);
             var center=InteractionFoot(actor);
+            foreach(var at in InteractionApproach.Ring(center,InteractionApproach.Radius-1,16)
+                .Where(at=>grid.Can(at)&&grid.Can(center)&&ExplorationMovement.Clear(at,center,grid.Can)))
+                if(!CanInteractAt(sites[actor.Site],at))throw new Exception("Contact E dans une direction valide refusé : "+id);
             var approach=new[]{Vector2.Left,Vector2.Right,Vector2.Up,Vector2.Down}.Select(d=>center+d*48).First(p=>grid.Can(p)&&CanWalkAmongPeople(p,p));
             if(CanWalkAmongPeople(approach,center))throw new Exception("Le corps du PNJ est traversable : "+id);
             var before=PersonDistanceSquared(approach,center);
@@ -84,6 +90,14 @@ public partial class Camp
             if(grid.Can(escape)&&!CanWalkAmongPeople(center,escape))throw new Exception("Reprise ancienne bloquée dans un PNJ : "+id);
         }
         var s=actors.Single(a=>a.Id=="silas");
+        // Check the whole walking loop, including the character's own contact
+        // ellipse: no motion through the steps or the rope, in either direction.
+        for(int i=0;i<=320;i++)
+        {
+            var p=SilasFoot(i*.05f,s);
+            if(!grid.Can(p)||InteractionApproach.Ring(p,PersonRadiusY,8).Any(a=>!grid.Can(a)))
+                throw new Exception("Patrouille de Silas sur un appui interdit : "+p);
+        }
         float old=silasClock;
         silasClock=2f;pos=SilasFoot(silasClock+.05f,s)+new Vector2(1,0);
         UpdateCampPeople(.05f);

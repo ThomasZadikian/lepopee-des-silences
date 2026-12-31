@@ -53,7 +53,7 @@ internal sealed record CampaignReward(string Id,string Title,int Percent,string[
 internal static class CampaignRewards
 {
     internal static readonly CampaignReward Team=new(CampTeamQuest,"L’équipe d’expédition",2,CampTeamRewards,[]);
-    internal static readonly CampaignReward Secrets=new(TempleSecretsQuest,"Les secrets du temple",3,[],[]);
+    internal static readonly CampaignReward Secrets=new(TempleSecretsQuest,"Présentation des Arts",3,[],[]);
     internal static readonly CampaignReward ExpeditionChapter=new(ExpeditionStoryQuest,"L’expédition du temple",6,[],[]);
     internal static readonly CampaignReward DepthsChapter=new(DepthsStoryQuest,"Les profondeurs du temple",6,[],[]);
     internal static readonly CampaignReward Temple=new(TempleExplorationQuest,"Explorer le temple",10,[],[new(NoOoluthEquipment.SeasonedCape,4)]);
@@ -96,6 +96,9 @@ internal sealed partial class NativePrologueInventory
         forestGear.AddRange(gear);
         LatestDiscovery=new(reward.NoticeTitle??reward.Title,reward.Percent>0?reward.Percent:null,LastGains,reward.Id);
         items=pickups.Select(p=>p.Item).ToArray();
+        if(items.Length>0||gear.Length>0)NotifyItemsAcquired([
+            ..items.GroupBy(i=>i.DisplayName).Select(g=>$"{g.Key} ×{g.Count()}"),
+            ..gear.GroupBy(g=>g.DefinitionKey).Select(g=>$"{NoOoluthEquipment.Find(g.Key)!.Name} ×{g.Count()}")]);
         return true;
     }
 }

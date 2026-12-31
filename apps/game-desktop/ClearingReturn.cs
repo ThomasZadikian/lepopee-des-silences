@@ -125,6 +125,9 @@ public partial class ClearingIntro
             ()=>freeVeil.Unlocked,()=>{if(freeVeil.Toggle()&&freeVeil.Active)ExplorationSoundscape.Cue(this,"veil");SaveFree();},()=>freeVeil.Active);
         BuildFreeVeil();
         ui.AddChild(freeNotebook);
+        freeNotebook.BindExplorationXp(()=>heroFoot,p=>world.GetGlobalTransformWithCanvas()*p);
+        freeNotebook.BindQuests(()=>QuestRegistry.Prologue(FreeObjective,NativeProfile.Inventory,"La Clairière",returnCampPhase),
+            ()=>beat==Beat.FreeWalk&&freePause?.Visible!=true&&quickClearingArts?.BlocksMovement!=true);
         freeArtsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickClearingArts?.TogglePalette());
         freeArtsButton.Disabled=!NativeProfile.ArtsIntroduced;freeArtsButton.TooltipText=NativeProfile.ArtsLockedReason;
         freeArtsButton.Hide();ui.AddChild(freeArtsButton);
@@ -196,7 +199,7 @@ public partial class ClearingIntro
                 if(elapsed>=2.88f)Enter(Beat.CampLine);
                 break;
             case Beat.FreeWalk:
-                if(FreeVeilVisible&&freeVeil.Advance(dt))SaveFree();
+                if(beat==Beat.FreeWalk&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true&&quickClearingArts?.IsOpen!=true)freeVeil.Advance(dt);
                 if(freeNotebook?.IsOpen==true||freePause?.Visible==true||quickClearingArts?.BlocksMovement==true)break;
                 if(auto && elapsed>1 && freeRoute.Count==0)GoFree(CampExitPoint);
                 Vector2 dir=ExplorationMovement.Direction();
@@ -224,6 +227,8 @@ public partial class ClearingIntro
         if(quickClearingArts?.HandleInput(e)==true||freeNotebook?.HandleHotkey(e)==true||freeNotebook?.IsOpen==true)return true;
         if(e.IsActionPressed(GameControls.Cancel)){OpenFreePause();return true;}
         if(e.IsActionPressed(GameControls.Save)){OpenManualSave();return true;}
+        if(GameControls.Interact(e)&&InteractionApproach.Reaches(heroFoot,CampExitPoint,navigation))
+        {GoFree(CampExitPoint);return true;}
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} click)
         {
             if(new[]{freeNotebookButton,freeArtsButton,freeMenuButton}.Any(b=>b?.GetGlobalRect().HasPoint(click.Position)==true))
@@ -284,8 +289,7 @@ public partial class ClearingIntro
     {
         if(freePause?.Visible==true)return;
         NativeUi.DrawExplorationTitle(canvas,"La Clairière");
-        NativeUi.DrawExplorationObjective(canvas,FreeObjective);
-        if(FreeVeilVisible)NativeUi.DrawVeilMana(canvas);
+        NativeUi.DrawVeilTimer(canvas,freeVeil);
         if(ExitBubbleVisible)NativeUi.DrawBubble(canvas,ExitBubbleRect.Position,ExitBubbleRect.Size.X,"Camp des fouilles  ›");
     }
 
@@ -293,6 +297,7 @@ public partial class ClearingIntro
         Depth:p=>hero.ZIndex,Light:(s,p)=>characterLight.Apply(s,p/mapSize,.45f));
     void OpenCamp()
     {
+        if(freeVeil.Active)freeVeil.Toggle();
         if(returnCampArrival==2)
         {
             NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("camp",NativePrologueTravel.CampWest,returnCampPhase,returnCampArrival),ClearingLeg(heroFoot,CampExitPoint));return;
@@ -331,9 +336,9 @@ public partial class ClearingIntro
             if(!quickClearingArts.Projected||!quickClearingArts.Caster.Visible)throw new InvalidOperationException("Palette disponible dans la clairière revisitée.");
             quickClearingArts.CancelContext();Layout(0);
             int manaBefore=NativeProfile.Inventory.Mana;
-            freeNotebook.VerifyVeilCommand();LayoutFreeVeil();
+            freeVeil.Advance(10);freeNotebook.VerifyVeilCommand();LayoutFreeVeil();
             if(!FreeVeilVisible||freeVeilGround?.Visible!=true||freeVeilTint?.Visible!=true||
-                NativeProfile.Inventory.Mana!=manaBefore-1)throw new InvalidOperationException("Voile local et PM de la clairière revisitée.");
+                NativeProfile.Inventory.Mana!=manaBefore)throw new InvalidOperationException("Voile local et PM de la clairière revisitée.");
             freeNotebook.VerifyVeilCommand();LayoutFreeVeil();
             if(FreeVeilVisible)throw new InvalidOperationException("Le Voile doit pouvoir s'arrêter.");
             NativePrologueTravel.UpdateProofBag(GetTree());

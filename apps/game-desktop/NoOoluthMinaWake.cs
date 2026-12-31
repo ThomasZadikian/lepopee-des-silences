@@ -5,7 +5,7 @@ public partial class NoOoluth
     // Step 3 is a resumable narrative checkpoint. The unheard part of the
     // dream is intentionally never serialized as dialogue, audio or captions.
     int dreamClosingPhase,wakePhase,wakeLine,wakePage;
-    float dreamClosingTime,wakeTime,wakeQuestNotice;
+    float dreamClosingTime,wakeTime;
     ColorRect? dreamClosingFade;
     NativeConversationOverlay? dreamClosingDialog,wakeDialog;
     string[] wakePages=[],dreamClosingPages=[];
@@ -107,7 +107,7 @@ public partial class NoOoluth
     void FinishHotelWake()
     {
         wakeDialog!.Hide();wakeDialog.QueueFree();wakeDialog=null;
-        hotel!.FinishWake();wakePhase=0;NativeProfile.NoOoluth.RememberMinaDreamWake();SyncStoryBarriers(terrain);RefreshClimateMap();wakeQuestNotice=4.5f;Checkpoint();hud.QueueRedraw();cityFilmWait=0;
+        hotel!.FinishWake();wakePhase=0;NativeProfile.NoOoluth.RememberMinaDreamWake();SyncStoryBarriers(terrain);RefreshClimateMap();NativeProfile.QuestNotices.Inform("Mise à jour du suivi de quête principal");Checkpoint();hud.QueueRedraw();cityFilmWait=0;
     }
     async Task VerifyWakeFlow(Func<string,Task>? capture=null)
     {

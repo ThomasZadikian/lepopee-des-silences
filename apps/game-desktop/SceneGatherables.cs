@@ -11,6 +11,7 @@ internal sealed class SceneGatherables
     readonly Node owner;
     readonly Node2D world;
     readonly Control hud;
+    readonly CampGrid grid;
     readonly Func<NativePrologueInventory> inventory;
     readonly Func<Vector2> player;
     readonly Func<bool> free,stopped;
@@ -18,9 +19,6 @@ internal sealed class SceneGatherables
     readonly Action stop,save;
     readonly bool reduced;
     Spot? pending;
-    float noticeTime;
-    string notice="";
-    const float Reach=44;
     internal static SceneGatherables? Mount(JsonElement map,Node owner,Node2D world,Control hud,TempleAtriumScenery scenery,
         Func<NativePrologueInventory> inventory,Func<Vector2> player,Func<bool> free,Func<bool> stopped,
         Action<Vector2> go,Action stop,Action save,bool reduced)
@@ -30,7 +28,7 @@ internal sealed class SceneGatherables
         Func<NativePrologueInventory> inventory,Func<Vector2> player,Func<bool> free,Func<bool> stopped,
         Action<Vector2> go,Action stop,Action save,bool reduced)
     {
-        this.owner=owner;this.world=world;this.hud=hud;this.inventory=inventory;this.player=player;
+        this.owner=owner;this.world=world;this.hud=hud;this.inventory=inventory;this.player=player;grid=scenery.Grid;
         this.free=free;this.stopped=stopped;this.go=go;this.stop=stop;this.save=save;this.reduced=reduced;
         var ids=new HashSet<string>();
         var glow=new GradientTexture2D{Width=96,Height=96,Fill=GradientTexture2D.FillEnum.Radial,FillFrom=new(.5f,.5f),FillTo=new(1,.5f),
@@ -54,16 +52,10 @@ internal sealed class SceneGatherables
             var spot=new Spot(site,piece,button,halo);spots.Add(spot);
             hud.AddChild(button);button.Hide();button.Pressed+=()=>Approach(spot);
         }
-        hud.Draw+=()=>
-        {
-            if(noticeTime<=0||!free())return;
-            NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
-            hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),notice,HorizontalAlignment.Left,548,19,NativeUi.Text);
-        };
         Layout(0);
     }
     bool Available(Spot p)=>!inventory().Collected(p.Site);
-    bool Near(Spot p)=>player().DistanceTo(p.Piece.Foot)<=Reach;
+    bool Near(Spot p)=>InteractionApproach.Reaches(player(),p.Piece.Foot,grid);
     internal void Cancel()=>pending=null;
     internal bool HandleInput(InputEvent e)
     {
@@ -93,13 +85,10 @@ internal sealed class SceneGatherables
         Cancel();if(!free()||!Near(p)||!Available(p))return;
         stop();
         if(inventory().Collect(p.Site) is not {} item)return;
-        notice="Objet obtenu : "+item.DisplayName+" ×1";noticeTime=3.5f;
-        ExplorationSoundscape.Cue(owner,"pickup",p.Piece.Foot,-12);
         save();Layout(0);
     }
     internal void Tick(float dt)
     {
-        noticeTime=Math.Max(0,noticeTime-dt);
         if(pending is {} p&&stopped()){Cancel();if(Near(p))Collect(p);}
     }
     internal void Layout(float time)

@@ -175,6 +175,7 @@ public partial class SideBattle : Control
 
     private void Reset(string key)
     {
+        ResetStatusWindow();
         pendingProfile=null;fromProfile=false;
         preset = key;
         if(!IsClearing&&bound==null)
@@ -415,7 +416,7 @@ public partial class SideBattle : Control
             Finish();
             return;
         }
-        if (phase == "ready" && automatic && !TutorialModal && !busy && (autoWait -= dt) <= 0 && Active is { } actor)
+        if (phase == "ready" && automatic && !StatusOpen && !TutorialModal && !busy && (autoWait -= dt) <= 0 && Active is { } actor)
         {
             if (selection != null) { Choose(selection.Targets.First()); }
             else if (TutorialAction == PorteurInnate.Key)
@@ -456,7 +457,10 @@ public partial class SideBattle : Control
                 if(IsClearing&&seats[i].Figure=="wolf")radius*=ExpressiveBattlePoses.WolfScale;
                 bodies[i] = new(ground,life[id]>0?radius:0,lift);
             }
-            air.Update(dt, bodies);
+            // Annex atmosphere keeps its additive light and motes, while
+            // contact shadows are drawn beneath figures and spell pigments by
+            // the common temple draw pass (not above it at positive Z).
+            air.Update(dt, stage==BattleStage.AnnexEncounter ? [] : bodies);
         }
         UpdateCamera(dt);
         dreamSky?.Tick(visualClock,reduced);

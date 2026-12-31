@@ -11,7 +11,7 @@ public partial class NoOoluth
     bool LabTalking=>labDialog?.Visible==true||labBriefingWalking;
     bool labBriefing,labBriefingWalking;
     (int Scene,string Speaker,string Text)[] labBriefingPages=[];
-    bool LabDoorNear=>TownActive&&Height==NoOoluthTerrain.Ground&&Foot.DistanceTo(NoOoluthLabLocation.DoorFoot)<68;
+    bool LabDoorNear=>TownActive&&ForestContact(NoOoluthLabLocation.DoorFoot);
     string[] labPages=[];
     int labPage;
     string labSpeaker="";
@@ -127,7 +127,7 @@ public partial class NoOoluth
     {
         cartography.HideForCinematic(true);
         NativeProfile.NoOoluth.RememberCityLabBriefing();SyncStoryBarriers(terrain);RefreshClimateMap();
-        wakeQuestNotice=4.5f;Checkpoint();hud.QueueRedraw();OpenForecast();
+        NativeProfile.QuestNotices.Inform("Mise à jour du suivi de quête principal");Checkpoint();hud.QueueRedraw();OpenForecast();
     }
     void LabDialogInput(InputEvent e){if(e is InputEventKey{Pressed:true,Echo:false} k&&GameControls.Advance(k))AdvanceLabDialog();GetViewport().SetInputAsHandled();}
     async void VerifyLab()

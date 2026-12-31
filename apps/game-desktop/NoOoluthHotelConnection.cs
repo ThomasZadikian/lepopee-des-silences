@@ -75,7 +75,7 @@ public partial class NoOoluth
     void CloseHotelSpeech(){hotelSleepChoice=false;hotelDialog?.Hide();hotel?.EndConversation();hotelResident=-1;hotelCurrencyLine=false;hotelSpeech.Clear();}
     bool hotelApproach;
     bool HotelActive=>hotel!=null;
-    bool HotelDoorNear=>!HotelActive&&regionId=="city"&&Height==NoOoluthTerrain.Ground&&Foot.DistanceTo(NoOoluthHotelLayout.CityDoor)<85;
+    bool HotelDoorNear=>!HotelActive&&regionId=="city"&&ForestContact(NoOoluthHotelLayout.CityDoor);
     bool HotelDoorClick(Vector2 at)
     {
         if(HotelActive||regionId!="city"||at.DistanceTo(NoOoluthHotelLayout.CityDoor+new Vector2(0,-95))>140)return false;
@@ -166,6 +166,9 @@ public partial class NoOoluth
             if(!NativeProfile.NoOoluth.HotelCurrencyExplained||NativePrologueInventory.Restore(inventory.Export()).PalaceShards!=15)throw new Exception("Reprise monnaie invalide.");
             hotel.Mount(0,NoOoluthHotel.AppleReach);hotel.VerifyLootApproach(false,currentClimate);
             if(inventory.Count(Leds.GameEngine.Domain.Runs.HotelFinds.AppleKey)!=1||inventory.Collect(NativePrologueInventory.HotelAppleSite)!=null)throw new Exception("Pomme non unique.");
+            // Le Voile est désormais gratuit : créer un déficit de PM explicite
+            // dans cette preuve de soin, indépendamment de la collecte du cristal.
+            var appleBag=inventory.Export();inventory=NativeProfile.Inventory=NativePrologueInventory.Restore(appleBag with{Mana=Math.Max(0,inventory.MaxMana-5)});
             for(int frame=0;frame<3;frame++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);if(!BaseFree||!notebookButton.Visible)throw new Exception($"Carnet verrouillé : {BaseFree} {HotelTalking} {HotelSleeping} {hotel.CurrencyBusy} {notebookButton.Visible}");notebook.OpenHotelLootProof();
             if(output!=null&&DisplayServer.GetName()!="headless")
             {await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);using var image=GetViewport().GetTexture().GetImage();image.SavePng(System.IO.Path.Combine(output,"pomme-inventaire.png"));}
@@ -177,7 +180,7 @@ public partial class NoOoluth
                 EnterHotel(0,NoOoluthHotelLayout.Entry);
                 if(!HotelActive||hotel!.LayerCount!=16)throw new Exception("Hôtel non monté.");
                 hotel.VerifyTravel(NoOoluthHotelLayout.GroundStairs,1,state);
-                if(hotel.NearStair||hotel.NearbyHint!=null)throw new Exception("Descente déclenchée sur le tapis.");
+                if(hotel.NearStair||hotel.Floor!=1)throw new Exception("Descente automatique déclenchée sur le tapis.");
                 hotel.VerifyTravel(NoOoluthHotelLayout.UpperStairs,0,state);
                 hotel.Mount(0,new Vector2(438,339));if(hotel.NearbyHint?.StartsWith("Parler à ")!=true)throw new Exception("Invite absente à l’hôtel.");hotel.InputEvent(new InputEventKey{Pressed=true,Keycode=Key.E});
                 if(!HotelTalking||hotelPages.Length==0||hotelPages.SelectMany(p=>p.Split('\n')).Any(l=>ThemeDB.FallbackFont.GetStringSize(l,HorizontalAlignment.Left,-1,NativeUi.DialogueFontSize).X>NativeUi.DialogueWidth))throw new Exception("Dialogue aubergiste invalide.");

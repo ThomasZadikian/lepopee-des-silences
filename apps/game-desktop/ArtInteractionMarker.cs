@@ -8,9 +8,9 @@ internal static class ArtInteractionMarker
 {
     internal static Button Create(string owner,Action approach)
     {
-        var marker=new Button{Name="PointArt-"+owner,Size=new(208,42),CustomMinimumSize=new(208,42),
+        var marker=new Button{Name="PointArt-"+owner,Size=new(156,32),CustomMinimumSize=new(156,32),
             Visible=false,FocusMode=Control.FocusModeEnum.All,MouseDefaultCursorShape=Control.CursorShape.PointingHand};
-        marker.AddThemeFontSizeOverride("font_size",19);
+        marker.AddThemeFontSizeOverride("font_size",15);
         marker.AddThemeColorOverride("font_color",new Color("edf6ff"));
         marker.AddThemeColorOverride("font_hover_color",new Color("fff3cf"));
         marker.AddThemeColorOverride("font_pressed_color",Colors.White);
@@ -19,9 +19,9 @@ internal static class ArtInteractionMarker
             bool bright=state!="normal";
             marker.AddThemeStyleboxOverride(state,new StyleBoxFlat{BgColor=new Color("182c40f5"),
                 BorderColor=bright?new Color("ffe2aa"):new Color("a6cfee"),
-                BorderWidthLeft=2,BorderWidthRight=2,BorderWidthTop=2,BorderWidthBottom=2,
-                CornerRadiusTopLeft=10,CornerRadiusTopRight=10,CornerRadiusBottomLeft=10,CornerRadiusBottomRight=10,
-                ShadowColor=new Color("090e17cf"),ShadowSize=3});
+                BorderWidthLeft=1,BorderWidthRight=1,BorderWidthTop=1,BorderWidthBottom=1,
+                CornerRadiusTopLeft=6,CornerRadiusTopRight=6,CornerRadiusBottomLeft=6,CornerRadiusBottomRight=6,
+                ShadowColor=new Color("090e17cf"),ShadowSize=2});
         }
         marker.Pressed+=approach;
         return marker;

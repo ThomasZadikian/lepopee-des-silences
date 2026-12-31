@@ -53,7 +53,6 @@ internal static class NativeUi
     // Every playable exploration map uses the same logical HUD coordinates,
     // pigment renderer, typography and native interactive controls as the Camp.
     internal static readonly Rect2 ExplorationTitle=new(22,22,540,76);
-    internal static readonly Rect2 ExplorationObjective=new(1130,843,516,76);
     internal static readonly Rect2 ExplorationNotification=new(1060,25,586,53);
     internal static readonly Rect2 NotebookSlot=new(595,22,126,49),
         ArtsSlot=new(735,22,102,49), MenuSlot=new(851,22,102,49);
@@ -66,23 +65,19 @@ internal static class NativeUi
         canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,80),location,
             HorizontalAlignment.Left,-1,21,Text);
     }
-    internal static void DrawExplorationObjective(CanvasItem canvas,string objective,float? pulse=null)
+    internal static void DrawVeilTimer(CanvasItem canvas,ExplorationVeil veil)
     {
-        DrawPanel(canvas,ExplorationObjective);
-        if(pulse.HasValue)DrawExplorationPulse(canvas,ExplorationObjective,pulse.Value);
-        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,873),"OBJECTIF PRINCIPAL",
-            HorizontalAlignment.Left,-1,17,Gold);
-        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(1151,900),objective,
-            HorizontalAlignment.Left,472,23,Text);
-    }
-    internal static void DrawVeilMana(CanvasItem canvas, NativePrologueInventory? inventory=null)
-    {
-        inventory??=NativeProfile.Inventory;
-        var rect=new Rect2(22,110,310,45);
+        if(!veil.HasTimer)return;
+        var rect=new Rect2(22,171,310,49);
         DrawPanel(canvas,rect);
-        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,140),
-            $"À travers le voile  ·  {inventory.Mana}/{inventory.MaxMana} PM",
-            HorizontalAlignment.Left,275,19,Gold);
+        var remaining=veil.Active?veil.ActiveRemaining:veil.CooldownRemaining;
+        var maximum=veil.Active?Leds.GameEngine.Application.Runs.ExplorationVeilCycle.DurationSeconds:Leds.GameEngine.Application.Runs.ExplorationVeilCycle.RechargeSeconds;
+        var caption=veil.Active?"Voile actif":"Recharge du Voile";
+        var tint=veil.Active?Gold:new Color("b8a6cc");
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,199),
+            $"{caption}  ·  {Math.Ceiling(remaining):0} s",HorizontalAlignment.Left,275,19,tint);
+        canvas.DrawRect(new Rect2(42,207,270,4),new Color(.14f,.12f,.14f,.8f));
+        canvas.DrawRect(new Rect2(42,207,270*(float)(remaining/maximum),4),tint);
     }
 
     internal static void DrawExplorationPulse(CanvasItem canvas,Rect2 rect,float pulse)

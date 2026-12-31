@@ -34,7 +34,7 @@ public partial class Camp : Node2D
     MapAtmosphere.Body[] feet=[];
     float tour;
     readonly bool demo=OS.GetCmdlineUserArgs().Contains("--clearing-intro-autoplay");
-    Site? pending;
+    Site? pending,preferredContact;
     Vector2 pos, extent;
     Vector2 appearance;
     float zoom=1, zoomFrom=1, zoomSince=-1, elapsed, stride, pageTime, noticeTime;
@@ -155,7 +155,9 @@ public partial class Camp : Node2D
                 ()=>veil.Unlocked,ToggleVeil,()=>veil.Active);
             ui.AddChild(notebook);
         notebook.BindExplorationXp(()=>pos,p=>world.GetGlobalTransformWithCanvas()*p);
-        notebook.BindQuests(()=>QuestRegistry.Prologue(ObjectiveText,NativeProfile.Inventory,"Camp des fouilles",phase),()=>!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!campPause.Visible&&!quickCampArts.BlocksMovement);
+        notebook.BindQuests(()=>QuestRegistry.Prologue(ObjectiveText,NativeProfile.Inventory,"Camp des fouilles",phase),()=>!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!campPause.Visible&&!quickCampArts.BlocksMovement,
+            tutorialPulse:()=>ObjectiveHighlight||NotificationHighlight?TutorialPulse:null,
+            tutorialNotice:()=>NotificationHighlight?QuestNotification:null);
             artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickCampArts.TogglePalette());
             artsButton.Disabled=!veil.Unlocked;
             artsButton.TooltipText=veil.Unlocked?$"Palette rapide des Arts ({GameControls.Label(GameControls.Arts)})":NativeProfile.ArtsLockedReason;
@@ -250,8 +252,8 @@ public partial class Camp : Node2D
                 throw new Exception("Le menu rapide doit être réutilisable dans le Camp.");
             quickCampArts.CancelContext();Layout();
             int manaBefore=NativeProfile.Inventory.Mana;
-            notebook.VerifyVeilCommand();Layout();
-            if(NativeProfile.Inventory.Mana!=manaBefore-1)throw new Exception("Le Voile doit engager le premier PM au retour dans le Camp.");
+            veil.Advance(10);notebook.VerifyVeilCommand();Layout();
+            if(NativeProfile.Inventory.Mana!=manaBefore)throw new Exception("Le Voile ne doit consommer aucun PM au retour dans le Camp.");
             if(!veil.Active||pickups.Values.Any(p=>p.Sprite.Visible))throw new Exception("Le Voile doit être réutilisable sans recréer les trouvailles.");
             notebook.VerifyVeilCommand();Layout();
             if(fromTemple)
@@ -468,21 +470,23 @@ public partial class Camp : Node2D
         int actorSides=0;
         foreach(var actor in actors)
         {
-            silasClock=actor.Id=="silas"?4.8f:oldTime;
-            Layout();
-            var site=sites[actor.Site];
-            var centerFoot=InteractionFoot(actor);
-            int sides=0;
-            foreach(var direction in new[]{Vector2.Left,Vector2.Right,Vector2.Up,Vector2.Down})
+            foreach(float time in actor.Id=="silas"?new[]{0f,2.4f,4.8f,7.5f,10f,12.5f}:new[]{oldTime})
             {
-                var point=centerFoot+direction*48;
-                if(!grid.Can(point))continue; // a real prop may block one side
-                pos=point;Layout();
-                if(!CanInteract(site))throw new Exception("Le cercle ne suit pas le personnage : "+actor.Id);
-                sides++;
+                silasClock=time;Layout();
+                var site=sites[actor.Site];var centerFoot=InteractionFoot(actor);int sides=0;
+                foreach(var point in new[]{48f,InteractionApproach.Radius-1}.SelectMany(radius=>InteractionApproach.Ring(centerFoot,radius,24)))
+                {
+                    if(!grid.Can(point))continue; // a real prop may block one side
+                    pos=point;
+                    bool clear=actor.Id=="iria"?ExplorationMovement.Clear(point,centerFoot,p=>propGeometry.CanContact(p,"west-seat")):
+                        ExplorationMovement.Clear(point,grid.Can(centerFoot)?centerFoot:Stand(site),grid.Can);
+                    if(clear&&!CanInteract(site))throw new Exception("Le cercle ne suit pas le personnage : "+actor.Id+" / "+point);
+                    if(!clear&&IsActorSite(site)&&VisibleActors(site).Count()==1&&CanInteract(site))throw new Exception("Interaction à travers un obstacle : "+actor.Id);
+                    if(clear)sides++;
+                }
+                if(sides==0)throw new Exception("Aucun côté accessible pour "+actor.Id+" / temps="+time);
+                actorSides+=sides;
             }
-            if(sides==0)throw new Exception("Aucun côté accessible pour "+actor.Id);
-            actorSides+=sides;
         }
         silasClock=oldTime;pos=original;Layout();
         GD.Print($"CAMP_NPC_PROXIMITY_OK : {checkedSides} directions autour de Basile, {actorSides} appuis testés autour des PNJ et compagnons.");
@@ -531,11 +535,11 @@ public partial class Camp : Node2D
             if(porter)
             {
                 bool returning=wave>=8;
-                var direction=new Vector2(150,-94)*(returning?-1:1);
+                var direction=SilasPatrolOffset*(returning?-1:1);
                 bool walking=!silasYielding&&SilasWalkingAt(silasClock);
                 (actorRow,actorFlip)=Facing(silasLook.Face(direction,pos-at,NpcInteractionRadius,airDelta,
                     !walking&&!staged&&!reducedTutorialMotion&&!arrivalInputLocked));
-                float distance=new Vector2(150,-94).Length()*(returning?2-t:t);
+                float distance=SilasPatrolOffset.Length()*(returning?2-t:t);
                 actorFrame=CampMobileCharsets.Frame(distance,walking);
             }
             if(a.Id=="anselme")
@@ -590,7 +594,7 @@ public partial class Camp : Node2D
         float dt=(float)Math.Min(delta,.05);elapsed+=dt;pageTime+=dt;noticeTime-=dt;
         if(zoomSince>=0){var u=Mathf.Clamp((elapsed-zoomSince)/.32f,0,1);zoom=Mathf.Lerp(zoomFrom,follow?FollowZoom:1,u*u*(3-2*u));if(u>=1)zoomSince=-1;}
         airDelta=dt;
-        if(VeilVisible&&veil.Advance(dt)){Say("À travers le voile : Mana épuisée.");Save(showNotice:false);}
+        if(!ConversationActive&&dialog==""&&!arrivalInputLocked&&!notebook.IsOpen&&!quickCampArts.IsOpen)veil.Advance(dt);
         if(demo && !arrivalInputLocked)
         {
             if(ArrivalDialog && pageTime>pages[page].Text.Length/34f+2)Advance();
@@ -613,13 +617,13 @@ public partial class Camp : Node2D
         else if(!ConversationActive&&dialog==""&&!notebook.IsOpen&&!quickCampArts.BlocksMovement){
             UpdateCampPeople(dt);
             var dir=ExplorationMovement.Direction();
-            if(dir!=Vector2.Zero){route.Clear();pending=null;var start=pos;pos=ExplorationMovement.Move(pos,dir,dt*WalkSpeed,p=>CanWalkAmongPeople(start,p));
+            if(dir!=Vector2.Zero){route.Clear();pending=null;preferredContact=null;var start=pos;pos=ExplorationMovement.Move(pos,dir,dt*WalkSpeed,p=>CanWalkAmongPeople(start,p));
             }else{
                 WalkQueued(dt);
                 if(pending!=null)
                 {
                     var s=pending;
-                    if(CanInteract(s)&&(route.Count==0||Radius(s)==NpcInteractionRadius)){pending=null;Interact(s);}
+                    if(CanInteract(s)&&(route.Count==0||IsActorSite(s))){pending=null;Interact(s);}
                     else if(route.Count==0){pending=null;Approach(s);}
                 }
             }
@@ -711,7 +715,7 @@ public partial class Camp : Node2D
         if(target!=null){Approach(target);return;}
         Go(p,null);
     }
-    const float NpcInteractionRadius=64, OtherInteractionRadius=55;
+    const float NpcInteractionRadius=InteractionApproach.Radius;
 
     Vector2 ActorFoot(Actor actor)
     {
@@ -733,8 +737,24 @@ public partial class Camp : Node2D
         // Mina and Satyr share a conversation, but each has a real circle.
         return VisibleActors(site).Select(a=>InteractionFoot(a).DistanceTo(point)).DefaultIfEmpty(float.PositiveInfinity).Min();
     }
-    float Radius(Site site)=>pickups.ContainsKey(site.Id)||site.Id is "ruin" or "clearing-return"?OtherInteractionRadius:NpcInteractionRadius;
-    bool CanInteract(Site site)=>Available(site)&&InteractionDistance(site,pos)<Radius(site);
+    bool IsActorSite(Site site)=>!pickups.ContainsKey(site.Id)&&site.Id is not ("ruin" or "clearing-return");
+    bool CanInteractAt(Site site,Vector2 from)
+    {
+        if(!Available(site))return false;
+        if(!IsActorSite(site))return InteractionApproach.Reaches(from,Stand(site),grid);
+        return VisibleActors(site).Any(actor=>
+        {
+            var anchor=InteractionFoot(actor);
+            if(actor.Id=="iria")return InteractionApproach.Reaches(from,anchor,p=>propGeometry.CanContact(p,"west-seat"));
+            // Some static residents stand alongside a prop, with a specific
+            // accessible counter-side stand. Only use that fallback when their
+            // own foot is not on the navigation surface.
+            return InteractionApproach.Within(from,anchor)&&
+                (grid.Can(anchor)?ExplorationMovement.Clear(from,anchor,grid.Can):
+                    grid.Can(Stand(site))&&ExplorationMovement.Clear(from,Stand(site),grid.Can));
+        });
+    }
+    bool CanInteract(Site site)=>CanInteractAt(site,pos);
     Site? InteractiveAt(Vector2 p)
     {
         var worldPoint=world.ToGlobal(p);
@@ -748,9 +768,18 @@ public partial class Camp : Node2D
             .OrderBy(s=>s.At.DistanceTo(p)).FirstOrDefault();
     }
     bool Available(Site s)=>pickups.ContainsKey(s.Id)?PickupAvailable(s.Id): !(s.Id=="hizumi"&&phase>=2||s.Id=="siblings"&&phase>=3);
-    Site? Nearby()=>sites.Values.Where(CanInteract).OrderBy(s=>InteractionDistance(s,pos)).FirstOrDefault();
+    Site? Nearby()
+    {
+        // Reopening a conversation at the same place should address the same
+        // resident even if another NPC's circle also overlaps. Any movement
+        // releases this preference; the nearest clear contact then wins again.
+        if(preferredContact is {} selected&&CanInteract(selected))return selected;
+        preferredContact=null;
+        return sites.Values.Where(CanInteract).OrderBy(s=>InteractionDistance(s,pos)).FirstOrDefault();
+    }
     void Approach(Site site)
     {
+        preferredContact=null;
         if(!Available(site)){route.Clear();pending=null;return;}
         if(CanInteract(site)){Interact(site);return;}
         if(pickups.ContainsKey(site.Id)||site.Id is "ruin" or "clearing-return"){Go(Stand(site),site);return;}
@@ -761,8 +790,8 @@ public partial class Camp : Node2D
             var foot=InteractionFoot(a);
             var toward=(pos-foot).Normalized();
             if(toward==Vector2.Zero)toward=Vector2.Down;
-            return new[]{40f,56f}.SelectMany(radius=>InteractionApproach.Ring(foot,radius,16,toward));
-        }).Where(p=>CanWalkAmongPeople(pos,p)).Where(p=>InteractionDistance(site,p)<NpcInteractionRadius)
+            return new[]{40f,InteractionApproach.Radius-12}.SelectMany(radius=>InteractionApproach.Ring(foot,radius,16,toward));
+        }).Where(p=>CanWalkAmongPeople(pos,p)).Where(p=>CanInteractAt(site,p))
             .OrderBy(p=>p.DistanceSquaredTo(pos)).ToArray();
         route.Clear();pending=null;
         foreach(var candidate in candidates)
@@ -774,6 +803,7 @@ public partial class Camp : Node2D
         }
     }
     void Go(Vector2 at,Site? s){
+        preferredContact=null;
         var path=PersonAwarePath(pos,at);if(path.Length==0)return;
         route.Clear();foreach(var p in path)route.Enqueue(p);pending=s;
     }
@@ -797,6 +827,7 @@ public partial class Camp : Node2D
         }
         route.Clear();pending=null;pages.Clear();
         if(pickups.TryGetValue(s.Id,out var pickup)){CollectPickup(pickup);return;}
+        if(IsActorSite(s))preferredContact=s;
         var portrait=data.GetProperty("residents").EnumerateArray().Where(a=>Str(a,"id")==s.Id).Select(a=>Str(a,"portrait")).FirstOrDefault();
         switch(s.Id){
             case "basile" when phase is 0 or 1 or 2:Add(s.Name,Str(data,"briefing"),portrait);break;
@@ -907,8 +938,7 @@ public partial class Camp : Node2D
             }
             if(!c.ConversationActive){
             NativeUi.DrawExplorationTitle(this,"Camp des fouilles");
-            if(c.ObjectiveHighlight)NativeUi.DrawExplorationObjective(this,c.ObjectiveText,c.TutorialPulse);
-            if(c.VeilVisible)NativeUi.DrawVeilMana(this);
+            NativeUi.DrawVeilTimer(this,c.veil);
             if(c.dialog==""&&c.phase<4&&!c.notebook.IsOpen)
             {
                 string target=c.phase switch{1=>"hizumi",2=>"siblings",_=>"basile"};
@@ -942,7 +972,7 @@ public partial class Camp : Node2D
                     NativeUi.DrawBubble(this,new Vector2(x,y),width,text);
                 }
             }
-            if(c.NotificationVisible){
+            if(c.NotificationVisible&&c.notice is not (QuestNotification or "Hizumi a rejoint le groupe" or "Mina et Satyr ont rejoint le groupe")){
                 NativeUi.DrawPanel(this,NativeUi.ExplorationNotification);
                 if(c.NotificationHighlight)NativeUi.DrawExplorationPulse(this,NativeUi.ExplorationNotification,c.TutorialPulse);
                 Label(c.notice,1081,59,19,Text);

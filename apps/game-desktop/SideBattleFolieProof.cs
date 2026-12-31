@@ -26,13 +26,34 @@ public partial class SideBattle
         try
         {
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-            void Drain()
+            bool temple=stage is BattleStage.AnnexEncounter or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter;
+            bool templePaintChecked=false;
+            async Task Drain()
             {
-                for(int animation=0;duration>0&&animation<200;animation++)Next();
+                for(int animation=0;duration>0&&animation<200;animation++)
+                {
+                    if(temple&&!templePaintChecked&&phase=="action"&&cue?.SkillKey==PorteurInnate.Key&&cue.TargetId is Guid target)
+                    {
+                        if(!paint.TrackIds(target).Contains("perce-night-flight"))
+                            throw new Exception("Perce-nuit du temple : projectile absent du moteur de peinture commun.");
+                        AdvanceReplayTime(contactAt*.65f);
+                        checkingDraw=true;QueueRedraw();
+                        for(int i=0;i<4&&checkingDraw;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                        if(checkingDraw)throw new Exception("Perce-nuit du temple : tracé de départ incomplet.");
+                        AdvanceReplayTime(contactAt-elapsed+.12f);
+                        if(!hit)throw new Exception("Perce-nuit du temple : contact non résolu.");
+                        checkingDraw=true;QueueRedraw();
+                        for(int i=0;i<4&&checkingDraw;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                        if(checkingDraw)throw new Exception("Perce-nuit du temple : tracé d’impact incomplet.");
+                        templePaintChecked=true;
+                        GD.Print($"TEMPLE_EFFECT_REPLAY_OK {stage} : atlas et tracé au départ/contact dans l’arène réelle.");
+                    }
+                    Next();
+                }
                 if(duration>0||phase is not ("ready" or "verdict"))
                     throw new Exception($"Le replay de la Folie ne se termine pas : {phase}.");
             }
-            Drain();
+            await Drain();
             VerifyMonsterLiveAtlases();
             int commands=0;
             while(!Ended&&commands++<140)
@@ -90,7 +111,7 @@ public partial class SideBattle
                 }
                 order??=new("pass",id);
                 var response=await session.Send(order);
-                Enqueue(response.Events);Next();Drain();
+                Enqueue(response.Events);Next();await Drain();
             }
             if(view.Status!="Completed"||phase!="verdict")
                 throw new Exception($"Le parcours réel n’a pas remporté la rencontre : {view.Status}, {commands} commandes.");

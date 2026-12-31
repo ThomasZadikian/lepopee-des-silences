@@ -40,14 +40,14 @@ public partial class TempleAnnex
             Modulate=new Color(.73f,.70f,.63f),TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
         relicContact.AddChild(relicSprite);relicContact.Visible=NativeProfile.Inventory.RelicAvailable;
         relicMarker=new Button{Name="RelicMarker",Text="?",TooltipText="Examiner la breloque",AccessibilityName="Objectif de quête : examiner la breloque",
-            Size=new(52,54),CustomMinimumSize=new(52,54),MouseDefaultCursorShape=Control.CursorShape.PointingHand};
-        QuestUi.Style(relicMarker,36,true);
+            Size=new(34,36),CustomMinimumSize=new(34,36),MouseDefaultCursorShape=Control.CursorShape.PointingHand};
+        QuestUi.Style(relicMarker,24,true);
         relicMarker.AddThemeColorOverride("font_outline_color",new Color("1b1322"));
-        relicMarker.AddThemeConstantOverride("outline_size",4);
+        relicMarker.AddThemeConstantOverride("outline_size",3);
         relicMarker.Pressed+=()=>
         {
             if(!connected||!CanExplore||!NativeProfile.Inventory.RelicAvailable)return;
-            if(foot.DistanceTo(relicFoot)<80)InteractRelic();
+            if(InteractionApproach.Reaches(foot,relicFoot,Grid))InteractRelic();
             else{Go(relicFoot);relicPending=path.Count>0;}
         };
         hud.AddChild(relicMarker);
@@ -78,13 +78,13 @@ public partial class TempleAnnex
             return true;
         }
         if(!CanExplore||!NativeProfile.Inventory.RelicAvailable)return false;
-        if(e is InputEventKey{Pressed:true,Echo:false} key&&GameControls.Interact(key)&&foot.DistanceTo(relicFoot)<80){InteractRelic();return true;}
+        if(e is InputEventKey{Pressed:true,Echo:false} key&&GameControls.Interact(key)&&InteractionApproach.Reaches(foot,relicFoot,Grid)){InteractRelic();return true;}
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
         {
             var point=world.GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;
             if(point.DistanceTo(relicFoot)<52)
             {
-                if(foot.DistanceTo(relicFoot)<80)InteractRelic();
+                if(InteractionApproach.Reaches(foot,relicFoot,Grid))InteractRelic();
                 else{Go(relicFoot);relicPending=true;}
                 return true;
             }
@@ -94,7 +94,7 @@ public partial class TempleAnnex
     }
     void TickRelic()
     {
-        if(relicPending&&path.Count==0&&foot.DistanceTo(relicFoot)<80){relicPending=false;InteractRelic();}
+        if(relicPending&&path.Count==0&&InteractionApproach.Reaches(foot,relicFoot,Grid)){relicPending=false;InteractRelic();}
     }
     void InteractRelic()
     {

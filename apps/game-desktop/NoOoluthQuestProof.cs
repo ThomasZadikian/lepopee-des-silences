@@ -13,51 +13,100 @@ public partial class NoOoluth
         var original=camp.Project(QuestState.InProgress,"",[],EntryId:QuestTracking.Main);
         var completed=camp.Project(QuestState.Complete,"",[],EntryId:"camp-team-history");
         var next=expedition.Project(QuestState.InProgress,"",[],EntryId:QuestTracking.Main);
-        string[] kinds=["temple-secrets","alex","convoy","bell","hunter"]; // secondary, tertiary, expedition, mystery, hunt
+        string[] kinds=["temple-exploration","alex","convoy","bell","hunter"]; // secondary, tertiary, expedition, mystery, hunt
         var opened=kinds.Select(id=>CampaignQuestCatalog.Require(id).Project(QuestState.InProgress,"",[])).ToArray();
         var closed=kinds.Select(id=>CampaignQuestCatalog.Require(id).Project(QuestState.Complete,"",[])).ToArray();
         var fresh=new QuestNoticeQueue(announceInitial:true);
         fresh.Observe([original]);Check(fresh.PendingCount==1,"Une nouvelle partie annonce la première quête.");
         fresh.Tick(0,true);
-        Check(fresh.Current?.Id==camp.Id&&!fresh.Current.Completed,"Annonce de l’acceptation initiale.");
+        Check(fresh.VisibleNotices.Single().Notice is {Completed:false} first&&first.Id==camp.Id,"Annonce de l’acceptation initiale.");
 
         var queue=new QuestNoticeQueue();
         queue.Observe([original]); // Resume: do not replay history.
-        Check(queue.PendingCount==0&&queue.Current==null,"La reprise a rejoué une quête historique.");
+        Check(queue.PendingCount==0&&queue.VisibleNotices.Count==0,"La reprise a rejoué une quête historique.");
         queue.Observe([next,completed,..opened]);
         queue.Observe([next,completed,..opened]);
         Check(queue.PendingCount==kinds.Length+2,"Acceptations simultanées ou changement de chapitre perdus/dupliqués.");
+        var displayed=new List<QuestNoticeQueue.Notice>();
+        // Three independent timed cards in arrival order, with the most recent
+        // displayed more prominently. No notice can be displaced by overflow.
         queue.Tick(0,true);
-        Check(queue.Current?.Id==camp.Id&&queue.Current.Completed,"La fin du chapitre précédent doit être annoncée avant le suivant.");
+        Check(queue.VisibleNotices.Count==3&&queue.VisibleNotices[0].Notice is {Completed:true} end&&end.Id==camp.Id&&
+            queue.VisibleNotices[1].Notice.Id==expedition.Id&&queue.VisibleNotices[2].Notice.Id==kinds[0],
+            "Les trois premières notifications doivent s’afficher ensemble, dans l’ordre.");
+        displayed.AddRange(queue.VisibleNotices.Select(card=>card.Notice));
         queue.Tick(4.99,true);
-        Check(queue.Current?.Id==camp.Id&&queue.Remaining>0,"Notification affichée moins de cinq secondes.");
-        double remainder=queue.Remaining;
+        Check(queue.VisibleNotices.Count==3&&queue.VisibleNotices.All(card=>card.Remaining>0),"Notification affichée moins de cinq secondes.");
+        var remainders=queue.VisibleNotices.Select(card=>card.Remaining).ToArray();
         queue.Tick(20,false);
-        Check(queue.Current?.Id==camp.Id&&queue.Remaining==remainder,"Le temps de lecture a été consommé pendant une cinématique.");
+        Check(queue.VisibleNotices.Select(card=>card.Remaining).SequenceEqual(remainders),"Le temps de lecture a été consommé pendant une cinématique.");
         queue.Tick(1,true);
-        Check(queue.Current?.Id==expedition.Id&&!queue.Current.Completed&&queue.Remaining==QuestNoticeQueue.DisplayDuration,
-            "Une notification en file n’a pas reçu sa durée complète.");
-        foreach(string id in kinds)
-        {
-            queue.Tick(20,true);
-            Check(queue.Current?.Id==id&&!queue.Current.Completed&&queue.Remaining>=5,"Acceptation perdue : "+id);
-        }
+        Check(queue.VisibleNotices.Select(card=>card.Notice.Id).SequenceEqual(kinds.Skip(1).Take(3))&&
+            queue.VisibleNotices.All(card=>card.Remaining==QuestNoticeQueue.DisplayDuration),
+            "Les notifications en file doivent conserver leur durée complète.");
+        displayed.AddRange(queue.VisibleNotices.Select(card=>card.Notice));
+        queue.Tick(20,true);
+        Check(queue.VisibleNotices.Single().Notice.Id==kinds[^1],"Dernière acceptation perdue.");
+        displayed.AddRange(queue.VisibleNotices.Select(card=>card.Notice));
+        Check(displayed.Select(n=>n.Id).SequenceEqual(new[]{camp.Id,expedition.Id}.Concat(kinds)),"Une acceptation est perdue ou doublée.");
+        // Fill only empty slots, independently of already visible cards.
+        queue.Tick(2,true);
         queue.Observe([next,completed,..closed]);queue.Observe([next,completed,..closed]);
         Check(queue.PendingCount==kinds.Length,"Validations multiples ou répétées incorrectes.");
-        foreach(string id in kinds)
+        queue.Tick(0,true);
+        Check(queue.VisibleNotices.Count==3&&!queue.VisibleNotices[0].Notice.Completed&&
+            queue.VisibleNotices.Skip(1).All(card=>card.Notice.Completed&&card.Remaining>=5),"Les nouvelles validations ne remplacent pas une acceptation visible.");
+        queue.Tick(4,true);
+        Check(queue.VisibleNotices.Count==3&&queue.VisibleNotices[0].Notice.Id==kinds[0]&&
+            queue.VisibleNotices[0].Remaining>0&&queue.VisibleNotices[2].Notice.Id==kinds[2]&&
+            queue.VisibleNotices[2].Remaining==QuestNoticeQueue.DisplayDuration,"Les durées doivent rester indépendantes.");
+        var validations=new List<string>();
+        while(queue.VisibleNotices.Count>0)
         {
+            foreach(var card in queue.VisibleNotices)
+            {
+                Check(card.Notice.Completed,"Validation attendue.");
+                if(!validations.Contains(card.Notice.Id))validations.Add(card.Notice.Id);
+            }
             queue.Tick(20,true);
-            Check(queue.Current?.Id==id&&queue.Current.Completed&&queue.Remaining>=5,"Validation perdue : "+id);
         }
-        queue.Tick(20,true);
-        Check(queue.Current==null&&queue.PendingCount==0,"File de notifications non épuisée.");
+        Check(validations.SequenceEqual(kinds)&&queue.PendingCount==0,"Une validation manque ou la file ne s’épuise pas.");
+        for(int age=0;age<QuestNoticeQueue.VisibleLimit;age++)
+        {
+            var box=QuestRegisterHud.NoticeBounds(535,age);
+            Check(box.End.X==535&&box.End.Y<0,"Les notifications doivent rester alignées au-dessus du registre.");
+            // The tallest supported HUD begins at y=505. Its oldest card
+            // must remain clear of both the loot banner and the forest minimap.
+            var screenBox=new Rect2(box.Position+new Vector2(1111,505),box.Size);
+            Check(!screenBox.Intersects(NativeUi.ExplorationNotification)&&screenBox.Position.Y>205,
+                "Les notifications recouvrent le bandeau de butin ou la minicarte.");
+            if(age>0)
+            {
+                var newer=QuestRegisterHud.NoticeBounds(535,age-1);
+                Check(box.Size.X<newer.Size.X&&box.Size.Y<newer.Size.Y&&box.End.Y<newer.Position.Y,
+                    "Une notification plus ancienne doit être légèrement plus petite et sans chevauchement.");
+            }
+        }
+        // A real pickup and quest event share the same three-slot capacity, with
+        // repeated tangible items kept rather than deduplicated by display name.
+        var mixed=new QuestNoticeQueue();
+        mixed.Observe([original]);mixed.Acquire("Herbe ×1");mixed.Acquire("Herbe ×1");
+        mixed.Observe([next,completed]);mixed.Inform("Compagnon recruté");
+        mixed.Tick(0,true);
+        Check(mixed.VisibleNotices.Count==3&&mixed.VisibleNotices.Take(2).All(x=>x.Notice.Acquisition)&&
+            mixed.VisibleNotices[2].Notice.Completed&&mixed.PendingCount==2,"Une file commune mélange les types sans les confondre.");
+        mixed.Tick(20,true);
+        Check(mixed.VisibleNotices.Count==2&&mixed.VisibleNotices[0].Notice.Id==expedition.Id&&
+            mixed.VisibleNotices[1].Notice.Information&&mixed.VisibleNotices.All(x=>x.Remaining>=5),
+            "Les notifications d’information et de quête doivent attendre les places disponibles.");
+        mixed.Tick(20,true);Check(mixed.VisibleNotices.Count==0&&mixed.PendingCount==0,"File commune non épuisée.");
         // Same quest represented under a different history ID after travel;
         // restoration initializes a new baseline, never historical notices.
         var resumed=new QuestNoticeQueue();
         resumed.Observe([next,completed,..closed]);
         resumed.Observe([next,completed,..closed]);
-        Check(resumed.PendingCount==0&&resumed.Current==null,"Notifications répétées après sauvegarde/reprise.");
-        GD.Print("QUEST_NOTICE_QUEUE_OK : six catégories, cinq secondes visibles, ordre et reprise.");
+        Check(resumed.PendingCount==0&&resumed.VisibleNotices.Count==0,"Notifications répétées après sauvegarde/reprise.");
+        GD.Print("QUEST_NOTICE_QUEUE_OK : trois cartes, durées indépendantes, ordre et reprise.");
     }
 
     async void VerifyQuestRegister()
@@ -117,7 +166,7 @@ public partial class NoOoluth
             scroll.ScrollVertical=(int)scroll.GetVScrollBar().MaxValue;await Frame("01b-registre-defile");
             if(scroll.ScrollVertical<=0)throw new Exception("Le registre doit réellement défiler jusqu’aux dernières quêtes.");
             scroll.ScrollVertical=0;
-            if(NativeProfile.QuestNotices.Current is not {Completed:false}||NativeProfile.QuestNotices.PendingCount==0)
+            if(NativeProfile.QuestNotices.VisibleNotices.Count!=QuestNoticeQueue.VisibleLimit||NativeProfile.QuestNotices.VisibleNotices.Any(card=>card.Notice.Completed))
                 throw new Exception("Le HUD ne présente pas les nouvelles quêtes simultanées.");
             GD.Print("QUEST_SCROLL_ALL_OK : tous les suivis visibles, défilement natif et focus clavier.");
             _UnhandledInput(new InputEventKey{Keycode=GameControls.QuestKey,Pressed=true});

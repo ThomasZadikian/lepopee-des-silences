@@ -9,6 +9,7 @@ public partial class TempleAnnex
     NativeConversationOverlay? libraryDialog;
     Label? libraryMarker;
     Button? libraryArtMarker;
+    Button[] libraryRereadMarkers=[];
     TempleAtriumScenery.Piece[] libraryBooks=[];
     Vector2[] libraryStands=[];
     readonly DialogueCursor<string> librarySpeech=new(t=>t,t=>[t]);
@@ -23,17 +24,25 @@ public partial class TempleAnnex
         libraryBooks=Enumerable.Range(1,CampaignQuestGoals.Library.Target).Select(i=>scenery.Pieces.Single(p=>p.Id=="livre-ancien-"+i)).ToArray();
         libraryStands=libraryBooks.Select(p=>Grid.Recover(p.Foot+new Vector2(0,24),link.Entry)).ToArray();
         if(libraryStands.Any(p=>Grid.Path(link.Entry,p).Length==0))throw new InvalidDataException("Livre inaccessible.");
-        libraryMarker=new Label{Name="LibraryQuestMarker",Text="! 1",Size=new(76,50),MouseFilter=Control.MouseFilterEnum.Ignore,
+        libraryMarker=new Label{Name="LibraryQuestMarker",Text="! 1",Size=new(36,32),MouseFilter=Control.MouseFilterEnum.Ignore,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        QuestUi.StyleMarker(libraryMarker,35);hud.AddChild(libraryMarker);
+        QuestUi.StyleMarker(libraryMarker,22);hud.AddChild(libraryMarker);
         libraryArtMarker=ArtInteractionMarker.Create("thomas",()=>
         {
             int n=NextLibraryBook;
             if(!CanExplore||!AvailableLibraryBook(n))return;
-            if(foot.DistanceTo(libraryStands[n-1])<72||LibraryArtReady(n))OpenLibraryBook(n);
+            if(LibraryNear(n)||LibraryArtReady(n))OpenLibraryBook(n);
             else{Go(libraryStands[n-1]);libraryPending=n;}
         });
         hud.AddChild(libraryArtMarker);
+        libraryRereadMarkers=Enumerable.Range(1,CampaignQuestGoals.Library.Target)
+            .Select(n=>ObservationMarker.Create("Relire le livre "+n,()=>
+            {
+                if(!CanExplore||n>LibraryBag.LibraryBooksRead)return;
+                if(LibraryNear(n))OpenLibraryBook(n);
+                else{Go(libraryStands[n-1]);libraryPending=n;}
+            })).ToArray();
+        foreach(var marker in libraryRereadMarkers)hud.AddChild(marker);
         libraryDialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(libraryDialog);libraryDialog.Hide();
         libraryDialog.GuiInput+=e=>
         {
@@ -42,12 +51,16 @@ public partial class TempleAnnex
         };
     }
     bool AvailableLibraryBook(int number)=>IsLibrary&&number>=1&&number<=CampaignQuestGoals.Library.Target&&(number<=LibraryBag.LibraryBooksRead||number==NextLibraryBook);
+    bool LibraryNear(int number)=>scenery.ReachPiece(foot,libraryBooks[number-1],Grid);
     bool LibraryArtReady(int number)=>AvailableLibraryBook(number)&&arts.ContextOwner=="thomas"&&arts.Contains(foot,libraryBooks[number-1].Foot);
     IEnumerable<Vector2> LibraryArtTargets()=>IsLibrary&&NextLibraryBook<=CampaignQuestGoals.Library.Target&&arts.ContextOwner=="thomas"?[libraryBooks[NextLibraryBook-1].Foot]:[];
     void LayoutLibrary()
     {
         if(libraryMarker==null)return;
         var next=NextLibraryBook;
+        for(int i=0;i<libraryRereadMarkers.Length;i++)
+            ObservationMarker.Place(libraryRereadMarkers[i],world.Transform,libraryBooks[i].Foot,GetViewportRect().Size,
+                CanExplore&&!arts.IsOpen&&i<LibraryBag.LibraryBooksRead,true,offset:0);
         libraryMarker.Visible=next<=CampaignQuestGoals.Library.Target&&CanExplore&&!arts.IsOpen;
         if(libraryArtMarker!=null)
         {
@@ -57,9 +70,9 @@ public partial class TempleAnnex
             else libraryArtMarker.Hide();
         }
         if(!libraryMarker.Visible)return;
-        libraryMarker.Text=(LibraryBag.LibraryBooksRead<0?"! ":"")+next;
+        libraryMarker.Text=(LibraryBag.LibraryBooksRead==0?"!":"")+next;
         var point=world.Transform*libraryBooks[next-1].Foot;
-        libraryMarker.Position=point-new Vector2(38,90);
+        libraryMarker.Position=point-new Vector2(18,68);
     }
     bool LibraryInput(InputEvent e)
     {
@@ -77,8 +90,8 @@ public partial class TempleAnnex
         if(e is InputEventKey{Pressed:true,Echo:false} key&&GameControls.Interact(key))
         {
             int target=Enumerable.Range(1,CampaignQuestGoals.Library.Target).Where(AvailableLibraryBook)
-                .Where(n=>foot.DistanceTo(libraryStands[n-1])<72||LibraryArtReady(n))
-                .OrderBy(n=>n==NextLibraryBook?0:1).ThenBy(n=>foot.DistanceTo(libraryStands[n-1])).FirstOrDefault();
+                .Where(n=>LibraryNear(n)||LibraryArtReady(n))
+                .OrderBy(n=>LibraryArtReady(n)&&n==NextLibraryBook?0:1).ThenBy(n=>foot.DistanceTo(libraryStands[n-1])).FirstOrDefault();
             if(target>0){OpenLibraryBook(target);return true;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
@@ -88,7 +101,7 @@ public partial class TempleAnnex
                 .FirstOrDefault(n=>new Rect2(libraryBooks[n-1].Sprite.Position,libraryBooks[n-1].Size).Grow(28).HasPoint(at));
             if(target>0)
             {
-                if(foot.DistanceTo(libraryStands[target-1])<72||LibraryArtReady(target))OpenLibraryBook(target);
+                if(LibraryNear(target)||LibraryArtReady(target))OpenLibraryBook(target);
                 else{Go(libraryStands[target-1]);libraryPending=target;}
                 return true;
             }
@@ -98,7 +111,7 @@ public partial class TempleAnnex
     }
     void TickLibrary()
     {
-        if(libraryPending>0&&path.Count==0&&foot.DistanceTo(libraryStands[libraryPending-1])<72)
+        if(libraryPending>0&&path.Count==0&&LibraryNear(libraryPending))
         {
             int n=libraryPending;libraryPending=0;OpenLibraryBook(n);
         }
@@ -233,6 +246,14 @@ public partial class TempleAnnex
             Check(notebook.ExplorationXpVisible&&CanExplore,"Le gain est ancré au joueur et ne bloque pas l’exploration.");
             if(directory!=null){await ToSignal(GetTree().CreateTimer(.75),SceneTreeTimer.SignalName.Timeout);await Capture("xp-en-exploration");}
             notebook.VerifyLibraryJournal();
+            foot=libraryStands[0];Layout(0,0);
+            var rereads=hud.GetChildren().OfType<ObservationButton>().Where(b=>b.Visible&&b.TooltipText.Contains("livre")).ToArray();
+            Check(rereads.Length==3,"Les trois livres lus gardent leurs loupes.");
+            var libraryComplete=bag.Export();
+            rereads[0].EmitSignal(Button.SignalName.Pressed);
+            Check(libraryMode==LibraryMode.Reading&&!libraryFresh,"Relecture libre par la loupe.");
+            while(libraryMode==LibraryMode.Reading)AdvanceLibrary();
+            Check(NativePrologueInventory.Equivalent(libraryComplete,bag.Export()),"Relecture sans nouveau gain ni débit de mana.");
             NativeProfile.Inventory=old;
             GD.Print("TEMPLE_LIBRARY_NATIVE_OK : trois livres ordonnés, Analyse, esquisse et journal, récompense, animation XP et retour libre.");
             GetTree().Quit();

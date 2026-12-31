@@ -7,8 +7,6 @@ public partial class TempleFolie
     sealed record RoomFind(string Site,Vector2 Foot,Sprite2D Sprite,Button Bubble);
     readonly List<RoomFind> roomFinds=[];
     RoomFind? pendingFind;
-    string findNotice="";
-    float noticeEnd;
 
     void BuildRoomFinds(JsonElement data)
     {
@@ -41,7 +39,7 @@ public partial class TempleFolie
     }
 
     bool FindAvailable(RoomFind find)=>CanExplore&&!arts.BlocksMovement&&!inventory.Collected(find.Site);
-    RoomFind? FindNear()=>roomFinds.Where(f=>FindAvailable(f)&&foot.DistanceTo(f.Foot)<58)
+    RoomFind? FindNear()=>roomFinds.Where(f=>FindAvailable(f)&&InteractionApproach.Reaches(foot,f.Foot,scenery.Grid))
         .OrderBy(f=>foot.DistanceSquaredTo(f.Foot)).FirstOrDefault();
 
     RoomFind? FindAt(Vector2 at)=>roomFinds.Where(f=>FindAvailable(f)&&
@@ -56,14 +54,12 @@ public partial class TempleFolie
         if(path.Count>0)pendingFind=find;
     }
 
-    void CollectRoomFind(RoomFind find)
+    void CollectRoomFind(RoomFind find,bool keyboard=false)
     {
-        if(!FindAvailable(find)||foot.DistanceTo(find.Foot)>22)return;
+        if(!FindAvailable(find)||!(keyboard?InteractionApproach.Reaches(foot,find.Foot,scenery.Grid):foot.DistanceTo(find.Foot)<=22))return;
         var item=inventory.Collect(find.Site);
         if(item==null)return;
-        ExplorationSoundscape.Cue(this,"pickup");
         pendingFind=null;path.Clear();find.Sprite.Hide();find.Bubble.Hide();
-        findNotice="Objet obtenu : "+item.DisplayName+" ×1";noticeEnd=elapsed+4.5f;
         SaveFolie();
     }
 
@@ -72,7 +68,7 @@ public partial class TempleFolie
         foreach(var find in roomFinds)
         {
             find.Sprite.Visible=!inventory.Collected(find.Site);
-            find.Bubble.Visible=FindAvailable(find)&&foot.DistanceTo(find.Foot)<58;
+            find.Bubble.Visible=FindAvailable(find)&&InteractionApproach.Reaches(foot,find.Foot,scenery.Grid);
             var p=world.Transform*(find.Foot-new Vector2(0,142));float w=find.Bubble.CustomMinimumSize.X;
             find.Bubble.Position=new(Mathf.Clamp(p.X-w*.5f,24,Math.Max(24,viewport.X-w-24)),
                 Mathf.Clamp(p.Y,115,Math.Max(115,viewport.Y-145)));

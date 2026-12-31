@@ -30,12 +30,11 @@ public partial class Camp
 
     void CollectPickup(MapPickup pickup)
     {
-        if(!PickupAvailable(pickup.Site.Id)||pos.DistanceTo(pickup.Site.Stand)>=55)return;
+        if(!PickupAvailable(pickup.Site.Id)||!InteractionApproach.Reaches(pos,pickup.Site.Stand,grid))return;
         var item=NativeProfile.Inventory.Collect(pickup.Site.Id,ExplorerNotebook.Party(NativeProfile.DisplayName,phase).Select(e=>e.Key));
         if(item==null)return;
         NativeProfile.Inventory.AnchorDiscovery(pickup.Site.Id,pickup.Site.At);
-        ExplorationSoundscape.Cue(this,"pickup");
-        pickup.Sprite.Hide();Say($"Objet obtenu : {item.DisplayName} ×1");
+        pickup.Sprite.Hide();
         Save(showNotice:false);hud.QueueRedraw();
     }
 
@@ -59,7 +58,7 @@ public partial class Camp
         follow=false;zoom=1;Layout();
         if(pickups.Values.Any(p=>p.Sprite.Visible||Available(p.Site)))
             throw new Exception("Déverrouiller sans activer ne révèle rien.");
-        notebook.VerifyVeilCommand();Layout();
+        veil.Advance(10);notebook.VerifyVeilCommand();Layout();
         var distant=pickups[NativePrologueInventory.CrystalSites[1]];
         pos=first.Site.Stand;Layout();
         if(!first.Sprite.Visible||!Available(first.Site)||distant.Sprite.Visible||Available(distant.Site)||
@@ -78,7 +77,7 @@ public partial class Camp
         var trail=grid.Path(pos,distant.Site.Stand);
         if(trail.Length==0)throw new Exception("Parcours de recherche impraticable.");
         Go(distant.Site.Stand,null);
-        bool lostFirst=false,foundSecond=false;
+        bool lostFirst=false;
         for(int i=0;i<800&&route.Count>0;i++)
         {
             _Process(.05);
@@ -89,21 +88,27 @@ public partial class Camp
             }
             if(ExplorationVeil.Contains(pos,distant.Site.At))
             {
-                if(!distant.Sprite.Visible||!Available(distant.Site))throw new Exception("Entrer dans le halo doit révéler l’objet.");
-                foundSecond=true;
+                if(veil.Active&&(!distant.Sprite.Visible||!Available(distant.Site)))throw new Exception("Entrer dans le halo actif doit révéler l’objet.");
+                if(!veil.Active&&(distant.Sprite.Visible||Available(distant.Site)))throw new Exception("Le Voile expiré ne révèle pas l’objet.");
             }
-            if((veilGround.Position+VeilGroundSize*.5f).DistanceTo(pos)>.01f)
+            if(veil.Active&&(veilGround.Position+VeilGroundSize*.5f).DistanceTo(pos)>.01f)
                 throw new Exception("Le halo doit suivre les appuis du Porteur pendant la marche.");
         }
-        if(!lostFirst||!foundSecond)throw new Exception("La portée doit évoluer pendant une vraie marche.");
+        if(!lostFirst||pos.DistanceTo(distant.Site.At)>14)throw new Exception("La portée doit évoluer pendant une vraie marche.");
+        // The distant site is more than five seconds of walking away: don't
+        // require one cast to survive the whole map. The actual cooldown must
+        // finish before a second cast can reveal the destination.
+        if(!veil.Active){veil.Advance(10);notebook.VerifyVeilCommand();Layout();}
+        if(!distant.Sprite.Visible||!Available(distant.Site)||first.Sprite.Visible)
+            throw new Exception("La seconde trouvaille ne se révèle qu’avec un nouveau Voile local.");
         notebook.VerifyVeilCommand();Layout();
         if(veil.Active||veilOverlay.Visible||veilGround.Visible||pickups.Values.Any(p=>p.Sprite.Visible||Available(p.Site)))
             throw new Exception("Désactiver le voile doit masquer la zone et les objets non ramassés.");
-        notebook.VerifyVeilCommand();Layout();
-        // Return within sight of the first pickup, then use its actual click site.
+        // Return within sight of the first pickup before casting, then use its actual click site.
         var near=grid.Path(pos,first.Site.Stand).FirstOrDefault(p=>ExplorationVeil.Contains(p,first.Site.At)&&p.DistanceTo(first.Site.At)>70);
         if(near==Vector2.Zero)throw new Exception("Aucun appui proche de la trouvaille.");
         Go(near,null);for(int i=0;i<800&&route.Count>0;i++)_Process(.05);
+        veil.Advance(10);notebook.VerifyVeilCommand();Layout();
         var at=first.Sprite.Position+first.Sprite.Texture.GetSize()*first.Sprite.Scale/2;
         if(!first.Sprite.Visible||InteractiveAt(at)!=first.Site)throw new Exception("Le cristal à portée doit répondre au clic sur son sprite.");
         Go(first.Site.Stand,first.Site);

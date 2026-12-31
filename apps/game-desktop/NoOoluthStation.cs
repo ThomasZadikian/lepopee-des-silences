@@ -34,8 +34,7 @@ public partial class NoOoluth
         !s.HasFlag(Station.Plate)?"Examiner les trois tuyaux au pied des marches du massif.":
         !NoOoluthProgress.CanTune(s)?"Suivre le cuivre vers l’ouest ou les traces d’envol à l’est.":
         "Replacer la lamelle au poste, juste à l’ouest de l’abri du Flanc est.";
-    bool AtWindSite(Vector2 at)=>Height==NoOoluthTerrain.Ground&&Foot.DistanceSquaredTo(at)<98*98&&
-        terrain.Segment(pose,at,out _,2);
+    bool AtWindSite(Vector2 at)=>ForestContact(at);
     void DrawStationHint()
     {
         if(!SeasonGuidanceUnlocked||!CanExplore||pendingClimate!=null||basinNoticeTimer>0)return;

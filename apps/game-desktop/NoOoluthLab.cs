@@ -119,8 +119,13 @@ internal sealed partial class NoOoluthLab : Node2D
     internal int ResidentCount=>residents.Count;
     internal string Title=>Floor switch{0=>"Laboratoire · Salle des prévisions",1=>"Laboratoire · Observatoire",_=>"Laboratoire · Réserves"};
     NoOoluthLabLayout.Passage? NearbyPassage=>NoOoluthLabLayout.Passages
-        .FirstOrDefault(p=>p.From==Floor&&p.At.DistanceTo(Foot)<65);
-    internal string? NearbyHint=>NearbyPassage?.Hint??Closest()?.Hint;
+        .Where(p=>p.From==Floor&&InteractionApproach.Reaches(Foot,p.At,x=>NoOoluthLabLayout.Can(Floor,x))).OrderBy(p=>Foot.DistanceSquaredTo(p.At)).FirstOrDefault();
+    (NoOoluthLabLayout.Passage? Passage,Target? Target) SelectedContact()
+    {
+        var passage=NearbyPassage;var target=Closest();
+        return passage!=null&&(target==null||Foot.DistanceSquaredTo(passage.At)<Foot.DistanceSquaredTo(target.At))?(passage,null):(null,target);
+    }
+    internal string? NearbyHint { get {var selected=SelectedContact();return selected.Passage?.Hint??selected.Target?.Hint;} }
     void Travel(NoOoluthLabLayout.Passage passage)
     {
         StopPath();
@@ -228,7 +233,8 @@ internal sealed partial class NoOoluthLab : Node2D
     Target[] Targets()=>NoOoluthLabLayout.Stations.Where(x=>x.Floor==Floor).Select(x=>new Target(x.Key,
             x.Key=="office"&&NativeProfile.NoOoluth.CanTraceGalleries?"Comparer le dessin":x.Hint,x.At,x.Hit,false))
         .Concat(residents.Select(a=>new Target(a.Spec.Key,"Parler à "+a.Spec.Name,a.Foot,new Rect2(a.Foot-new Vector2(36,80),new(72,90)),true))).ToArray();
-    Target? Closest()=>Targets().Where(t=>t.At.DistanceTo(Foot)<(t.Npc?74:55)).OrderBy(t=>t.At.DistanceSquaredTo(Foot)).FirstOrDefault();
+    bool TargetNear(Target t,Vector2 from)=>InteractionApproach.Reaches(from,t.At,p=>NoOoluthLabLayout.Can(Floor,p));
+    Target? Closest()=>Targets().Where(t=>TargetNear(t,Foot)).OrderBy(t=>t.At.DistanceSquaredTo(Foot)).FirstOrDefault();
     internal void StopPath(){path.Clear();pending=null;}
     void Queue(Vector2 at,string? key=null)
     {
@@ -240,8 +246,9 @@ internal sealed partial class NoOoluthLab : Node2D
     {
         if(GameControls.Interact(e))
         {
-            if(NearbyPassage is {} passage){Travel(passage);return true;}
-            if(Closest() is {} n){StopPath();interact(n.Key);return true;}
+            var contact=SelectedContact();
+            if(contact.Passage is {} passage){Travel(passage);return true;}
+            if(contact.Target is {} n){StopPath();interact(n.Key);return true;}
         }
         if(e is not InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)return false;
         Vector2 p=GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;
@@ -253,9 +260,9 @@ internal sealed partial class NoOoluthLab : Node2D
         }
         if(Targets().Where(t=>t.Hit.HasPoint(p)).OrderBy(t=>t.At.DistanceSquaredTo(p)).FirstOrDefault() is {} target)
         {
-            if(Foot.DistanceTo(target.At)<(target.Npc?74:55)){StopPath();interact(target.Key);return true;}
+            if(TargetNear(target,Foot)){StopPath();interact(target.Key);return true;}
             Vector2 at=target.At;
-            if(target.Npc)at=Enumerable.Range(0,16).Select(i=>target.At+Vector2.FromAngle(i*Mathf.Tau/16)*54).Where(Pass).OrderBy(a=>a.DistanceSquaredTo(Foot)).FirstOrDefault();
+            if(target.Npc)at=InteractionApproach.NearestRing(target.At,InteractionApproach.Radius-12,16,Foot,p=>Pass(p)&&TargetNear(target,p)).FirstOrDefault();
             Queue(at,target.Key);return true;
         }
         Queue(p);return true;
@@ -323,7 +330,7 @@ internal sealed partial class NoOoluthLab : Node2D
         var delta=Foot-before;bool moved=delta.LengthSquared()>.001f;
         if(moved){stride+=delta.Length();row=NoOoluthResidentArt.Facing(delta.Normalized());flip=delta.X<0;save(Floor,Foot);}
         RenderHero(moved);WalkResidents(dt,input&&pending is null);
-        if(input&&pending is {} key&&Targets().FirstOrDefault(t=>t.Key==key) is {} target&&Foot.DistanceTo(target.At)<(target.Npc?74:55)){StopPath();interact(key);return;}
+        if(input&&pending is {} key&&Targets().FirstOrDefault(t=>t.Key==key) is {} target&&TargetNear(target,Foot)){StopPath();interact(key);return;}
         if(input&&path.Count==0&&pending!=null)pending=null;
         if(input&&moved&&transitionLock<=0&&NoOoluthLabLayout.Passages.FirstOrDefault(p=>p.From==Floor&&
             (p.To<0 ? Foot.Y>=p.At.Y-18&&Mathf.Abs(Foot.X-p.At.X)<84 : p.At.DistanceTo(Foot)<22)) is {} passage)

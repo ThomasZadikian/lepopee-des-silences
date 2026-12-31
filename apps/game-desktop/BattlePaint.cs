@@ -400,7 +400,7 @@ internal sealed class BattlePaint
                 at-=new Vector2(0,height*.5f*(1-Mathf.SmoothStep(0,.19f,time-start)));
             var cell=new Vector2(m.Cell[0],m.Cell[1]);
             var scaleHeight=m.AlignToPath||m.Anchor is "source" or "shoulder"?(sourceHeight??height):height;
-            var width=m.WidthInHeights*scaleHeight;
+            var width=m.WidthInHeights*BattleFxReadability.EffectHeight(scaleHeight,sourceHeight??height,m.Phase,m.Anchor);
             // Télékinésie's shoulder-sized familiar is not an impact burst.
             if(!(action==CombatArts.TelekinesisSkill&&track.Id=="bear"))
                 width=BattleFxReadability.Width(width,m.Phase,m.Anchor);
