@@ -54,6 +54,25 @@ public static class ElementalCombatRules
         return new(DamageEffectiveness.Neutral, 1);
     }
 
+    public static CombatantTypeProfile Profile(Combatant combatant)
+    {
+        var modifiers = combatant.EmotionalAffinityModifiers.Where(m => IsActive(m.IncomingRegister)
+            && m.IncomingRegister != EmotionalType.Neutral).ToList();
+        if (ThomasTalents.AlteredType(combatant) is { } altered && IsActive(altered) && altered != EmotionalType.Neutral)
+            modifiers.Add(EmotionalAffinityModifier.Create(ThomasTalents.AlteredNeutral, altered,
+                DamageEffectiveness.Weak, priority: 100));
+        return new CombatantTypeProfile(EmotionalType.Neutral,
+            ActiveTypes.ToDictionary(t=>t,t=>Incoming(combatant,t)),modifiers,elemental:true);
+    }
+
+    public static decimal PeriodicMultiplier(Combatant target,string key)
+    {
+        var element=CampaignStatusElements.Element(key);
+        if(element==EmotionalType.Neutral)return 1m;
+        var profile=Profile(target);
+        return (decimal)profile.BaseMultiplierAgainst(element)*Math.Max(.05m,1m+profile.MultiplierPercentAgainst(element)/100m);
+    }
+
     // Migrate old technique declarations by the actual authored action, never by
     // an emotional enum ordinal (Mélancolie is not intrinsically Fire).
     public static EmotionalType SkillElement(CombatantSkill skill)

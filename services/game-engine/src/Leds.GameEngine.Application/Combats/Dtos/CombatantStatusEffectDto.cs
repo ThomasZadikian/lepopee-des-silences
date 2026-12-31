@@ -27,6 +27,7 @@ public sealed record CombatantStatusEffectDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     string? Polarity = null)
 {
+    public string Element => Domain.Combats.Typing.CampaignStatusElements.Element(Key).ToString();
     public static CombatantStatusEffectDto FromPeriodicSnapshot(
         PeriodicStatusSnapshot effect,
         Func<Guid, string?>? resolveCaster = null)
@@ -59,7 +60,8 @@ public sealed record CombatantStatusEffectDto(
         var endOfTurnBoundary = effect.Key is "hall.butler.inspired" or "hall.butler.tea-physical"
             or "hall.butler.tea-magic" or "hall.butler.tea-exposure"
             || Domain.Runs.EngravedStones.IsStatus(effect.Key)
-            || effect.Key == Domain.Combats.Tactical.CampaignStatusCatalog.DazzledKey ? 1 : 0;
+            || effect.Key is Domain.Combats.Tactical.CampaignStatusCatalog.DazzledKey or Domain.Combats.Tactical.CampaignStatusCatalog.ParalysisKey
+                or Domain.Combats.Tactical.SatyrTalents.LightningMark ? 1 : 0;
 
         return new(
             effect.Key, effect.DisplayName, effect.Kind.ToString(), effect.Stat.ToString(),

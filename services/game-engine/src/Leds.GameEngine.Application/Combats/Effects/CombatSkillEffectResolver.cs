@@ -1,4 +1,4 @@
-﻿using Leds.GameEngine.Application.Runs.TacticalCombat;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.EnemyTurns.Ai;
 using Leds.GameEngine.Application.Combats.Dtos;
@@ -74,6 +74,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (ResolveEffectType(skill) == "Damage" && CombatBlindness.Consume(actor))
         {
             ConsumeResources(combat, actor, skill, targets.First());
+            SatyrTalents.ConsumeFriction(actor,skill);
             var misses = targets.Where(target => !target.IsDefeated).Select(target =>
                 CreateLog("AttackMissed", $"{actor.DisplayName} rate {skill.DisplayName} contre {target.DisplayName} (Aveuglement).",
                     actor, skill, [target])).ToList();
@@ -184,6 +185,16 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
                     allyRedirects, allowCounterGuard: true, out interception, damageMultiplier:IntrinsicSkillDamageMultiplier(combat,actor,skill),
                     secondOpeningCandidates: secondOpeningCandidates, talentEvents: watcherEvents);
+                // Spend the stored charge once on the selected lightning attack, not each hit.
+                SatyrTalents.ConsumeFriction(actor,skill);
+                if(skill.Key==SatyrTalents.Lightning)
+                {
+                    var discharged=logEntries.Where(e=>e.Type=="LightningMarkConsumed").SelectMany(e=>e.TargetIds).ToHashSet();
+                    var recipients=combat.Allies.Concat(combat.Enemies).Where(t=>!t.IsDefeated&&discharged.Contains(t.Id.Value)).ToArray();
+                    if(recipients.Length>0)
+                        ResolveDamage(combat,actor,SatyrTalents.DischargeSkill(),recipients,logEntries,allyRedirects,
+                            allowCounterGuard:false,out _,talentEvents:watcherEvents,guaranteedHit:true);
+                }
                 if (drainBefore != null && !actor.IsDefeated)
                 {
                     var lost = combat.Allies.Concat(combat.Enemies).Where(t => hitTargetIds.Contains(t.Id.Value)&&drainBefore.ContainsKey(t.Id.Value))
@@ -896,12 +907,12 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         decimal damageMultiplier = 1m,
         List<Guid>? secondOpeningCandidates = null,
         int strikeIndex = 0,
-        List<TacticalCombatEventDto>? talentEvents = null, bool heroicFlurryFinisher = false)
+        List<TacticalCombatEventDto>? talentEvents = null, bool heroicFlurryFinisher = false, bool guaranteedHit=false)
     {
         riposte = null;
         // Attacks invoked by special techniques and reactions also use the
         // same guaranteed miss rule at the common direct-damage boundary.
-        if (CombatBlindness.Consume(actor))
+        if (!guaranteedHit && CombatBlindness.Consume(actor))
         {
             foreach (var target in targets.Where(target => !target.IsDefeated))
                 logEntries.Add(CreateLog("AttackMissed", $"{actor.DisplayName} rate {skill.DisplayName} contre {target.DisplayName} (Aveuglement).", actor, skill, [target]));
@@ -936,7 +947,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var bossRedirect = false;
             var focused = false;
             var damageCancelled = false;
-            if (!basicAttack || actor.EffectiveAccuracyModifier<0)
+            if (!guaranteedHit && (!basicAttack || actor.EffectiveAccuracyModifier<0))
             {
                 var accuracyModifier = actor.HitChanceBonusPercent
                     - (combat is TacticalCombat { HallSconcesExtinguished: true } ? 10 : 0);
@@ -1078,12 +1089,21 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var situationalMultiplier = multiplier
                 * (battle is null ? 1m : ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)
                 * ThomasTalents.NeutralTacticalBonus(actor,target,skill,combat.EmotionalAffinityMatrix,attackType)
-                    * ThomasTalents.OutgoingMultiplier(battle, actor, target, skill))
+                    * ThomasTalents.OutgoingMultiplier(battle, actor, target, skill) * SatyrTalents.OutgoingMultiplier(actor,target))
                 * ManeTalents.DirectDamageMultiplier(actor, target)
                 * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
                 * (target == miniatureOwner ? .75m : 1m)
                 * (battle?.ButlerDamageMultiplier(actor, target) ?? 1m);
             var incoming = ScaleDamage(outcome.FinalAmount, situationalMultiplier);
+            if (SatyrTalents.Absorbs(target,attackType))
+            {
+                if(battle is not null)SatyrTalents.RegisterIncomingHit(battle,target,actor);
+                hitTargetIds.Remove(target.Id.Value);
+                var healed=(!combat.HealingBlocked)?Math.Min(incoming,target.MaxVitality-target.CurrentVitality):0;
+                if(healed>0)target.ApplyHeal(healed);
+                logEntries.Add(CreateLog("FireAbsorbed",$"{target.DisplayName} absorbe les flammes (+{healed} PV).",actor,skill,[target]));
+                continue;
+            }
             if (goldShielded && incoming > 0 && battle is not null)
             {
                 MinaCombatKit.Consume(target, MinaCombatKit.GoldGuard);
@@ -1217,6 +1237,29 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 logEntries.Add(CreateLog("HeroicLastBreath", $"{target.DisplayName} est sauvé à 1 PV.", target, skill, [target]));
             }
             if (amount > 0) target.ApplyDamage(amount,maximumAfterProtection,physical:skill.Category=="Physical");
+            if(battle is not null)SatyrTalents.RegisterIncomingHit(battle,target,actor);
+            if(battle is not null && !target.IsDefeated && actor.Side!=target.Side)
+            {
+                var roll=DeterministicCombatRoll.UnitInterval("paralysis|"+BuildHitSeed(combat,actor,target,skill));
+                if(SatyrTalents.AppliesParalysis(actor,skill,roll)&&!target.StatusEffects.Any(e=>e.Key==CampaignStatusCatalog.ParalysisKey))
+                {
+                    SatyrTalents.Paralyze(battle,target,actor,skill);
+                    logEntries.Add(CreateLog("StatusApplied",$"{target.DisplayName} subit Paralysie.",actor,skill,[target]));
+                }
+                if(skill.Key==SatyrTalents.Lightning&&SatyrTalents.HasThunder(actor,5))
+                {
+                    if(SatyrTalents.MarkOrConsume(battle,target,actor))
+                        logEntries.Add(CreateLog("LightningMarkConsumed",$"Éclair : la marque de {target.DisplayName} se consume.",actor,skill,[target]));
+                    else
+                        logEntries.Add(CreateLog("StatusApplied",$"{target.DisplayName} est marqué par Éclair.",actor,skill,[target]));
+                }
+            }
+            if (battle is not null && !target.IsDefeated && actor.Side!=target.Side
+                && SatyrTalents.AppliesBurn(actor,skill,DeterministicCombatRoll.UnitInterval("burn|"+BuildHitSeed(combat,actor,target,skill))))
+            {
+                ApplyStatusEffectSpec(combat,skill,CampaignStatusCatalog.Burning,target,actor);
+                logEntries.Add(CreateLog("StatusApplied",$"{target.DisplayName} subit Embrasement.",actor,skill,[target]));
+            }
             if(blessing&&!target.HasPriestessBlessing)
                 logEntries.Add(CreateLog("PriestessBlessing","La bénédiction de la prêtresse absorbe la moitié du premier coup.",
                     target,skill,[target]));
@@ -1568,10 +1611,12 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             * TacticalCombat.SentinelDamageMultiplier(actor, target, skill)
             * ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)
                 * ThomasTalents.NeutralTacticalBonus(actor,target,skill,combat.EmotionalAffinityMatrix,attackType)
-            * ThomasTalents.OutgoingMultiplier(combat, actor, target, skill)
+            * ThomasTalents.OutgoingMultiplier(combat, actor, target, skill) * SatyrTalents.OutgoingMultiplier(actor,target)
             * ManeTalents.DirectDamageMultiplier(actor, target)
             * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
             * elan * IntrinsicSkillDamageMultiplier(combat,actor,skill));
+        if (SatyrTalents.Absorbs(target,attackType))
+            return new(target.Id.Value,"Heal",combat.HealingBlocked?0:Math.Min(amount,target.MaxVitality-target.CurrentVitality));
         if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)
             amount = 0;
         if (sharing)

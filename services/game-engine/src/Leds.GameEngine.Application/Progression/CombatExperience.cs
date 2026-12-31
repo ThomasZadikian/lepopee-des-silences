@@ -76,9 +76,14 @@ public sealed class CombatExperience
         foreach(var action in events)
         {
             credit.TryGetValue(action.ActorId,out var actor);
-            if(actor!=null&&action.TargetId is Guid target&&enemies.TryGetValue(target,out var enemy)&&
-                action.SkillKey is CombatArts.AnalyseSkill or ThomasTalents.Analyst&&analyzed.Add(enemy.Combatant.SourceDefinitionKey))
-                actor.Once("analysis/"+enemy.Combatant.SourceDefinitionKey,10);
+            if(actor!=null&&action.SkillKey is CombatArts.AnalyseSkill or ThomasTalents.Analyst)
+            {
+                var scanned=action.SkillKey==CombatArts.AnalyseSkill&&action.ThreatenedTargetIds is {Count:>0}
+                    ? action.ThreatenedTargetIds : action.TargetId is Guid target?[target]:[];
+                foreach(var id in scanned)
+                    if(enemies.TryGetValue(id,out var enemy)&&analyzed.Add(enemy.Combatant.SourceDefinitionKey))
+                        actor.Once("analysis/"+enemy.Combatant.SourceDefinitionKey,10);
+            }
             if(actor!=null&&action.SkillKey==CombatArts.TelekinesisSkill&&action.RankChanges is {Count:>0})
                 actor.Once("move",10);
             if(actor!=null&&action.SkillKey==CombatArts.SoothingSkill)

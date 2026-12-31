@@ -46,7 +46,7 @@ public static class SideBattleTargeting
 
         // The Particule's global wave is hostile only. Other historical Map
         // abilities deliberately affect both sides and retain that contract.
-        if (skill.Key is PrologueEnemySkills.Whisper or PrologueEnemySkills.FlameBreath)
+        if (skill.Key is PrologueEnemySkills.Whisper or PrologueEnemySkills.FlameBreath or SatyrTalents.ManaBreath)
             return combat.Allies.Concat(combat.Enemies)
                 .Where(other => !other.IsDefeated && other.Side != actor.Side).ToArray();
 

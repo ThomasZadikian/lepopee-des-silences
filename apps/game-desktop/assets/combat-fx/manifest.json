@@ -2,6 +2,15 @@
   "version": 1,
   "order": "row-major",
   "modules": {
+    "satyr-mana-thunder": {"phase": "travel", "mode": "paint", "layer": "foreground", "file": "png/satyr-mana-thunder.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 12, "pivot": [0.5, 0.5], "widthInHeights": 2.45, "anchor": "path", "contactFrame": null},
+    "satyr-lightning-impact": {"phase": "impact", "mode": "paint", "layer": "foreground", "file": "png/satyr-lightning-impact.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 17, "pivot": [0.5, 0.5], "widthInHeights": 1.45, "anchor": "target", "contactFrame": 0},
+    "satyr-lightning-discharge": {"phase": "impact", "mode": "paint", "layer": "foreground", "file": "png/satyr-lightning-discharge.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 18, "pivot": [0.5, 0.8], "widthInHeights": 1.7, "anchor": "feet", "contactFrame": 0},
+    "satyr-mana-front": {"phase": "travel", "mode": "paint", "layer": "foreground", "file": "png/satyr-mana-front.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 12, "pivot": [0.5, 0.5], "widthInHeights": 2.45, "anchor": "path", "contactFrame": null},
+    "satyr-mana-flame": {"phase": "travel", "mode": "paint", "layer": "foreground", "file": "png/satyr-mana-flame.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 12, "pivot": [0.5, 0.5], "widthInHeights": 2.45, "anchor": "path", "contactFrame": null},
+    "satyr-fire-orb": {"phase": "travel", "mode": "paint", "layer": "foreground", "file": "png/satyr-fire-orb.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 13, "pivot": [0.5, 0.5], "widthInHeights": 0.85, "anchor": "path", "contactFrame": null},
+    "satyr-mana-impact": {"phase": "impact", "mode": "paint", "layer": "foreground", "file": "png/satyr-mana-impact.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 16, "pivot": [0.5, 0.5], "widthInHeights": 1.45, "anchor": "target", "contactFrame": 0},
+    "satyr-fire-impact": {"phase": "impact", "mode": "paint", "layer": "foreground", "file": "png/satyr-fire-impact.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 16, "pivot": [0.5, 0.5], "widthInHeights": 1.35, "anchor": "target", "contactFrame": 0},
+    "satyr-fire-absorb": {"phase": "impact", "mode": "paint", "layer": "foreground", "file": "png/satyr-fire-absorb.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 18, "pivot": [0.5, 0.5], "widthInHeights": 1.4, "anchor": "target", "contactFrame": 0},
     "perce-night-flight": {
       "phase": "travel", "mode": "travel", "layer": "foreground", "art": null,
       "color": "#e34a32", "file": "png/perce-night-flight.png",
@@ -5925,6 +5934,10 @@
     {"id":105,"name":"Analyse","skillKey":"art.combat.analyse","variants":[{"variant":"read","layers":["book","letters"]},{"variant":"record","layers":["scan"]}]},
     {"id":106,"name":"Apaisement","skillKey":"art.combat.apaisement","variants":[{"variant":"soothe","layers":["knot","grace"]},{"variant":"heal","layers":["lily"]}]},
     {"id":107,"name":"Tourment","skillKey":"skill.intro.fantome-guerres.tourment","variants":[{"variant":"send","layers":["mistline"]},{"variant":"curse","layers":["ghost"]}]},
-    {"id":108,"name":"Allié tombé au combat","skillKey":"skill.intro.fantome-guerres.invoquer","variants":[{"variant":"spawn","layers":["mist"]}]}
+    {"id":108,"name":"Allié tombé au combat","skillKey":"skill.intro.fantome-guerres.invoquer","variants":[{"variant":"spawn","layers":["mist"]}]},
+    {"id": 109, "name": "Souffle de mana", "skillKey": "skill.satyr.mana-breath", "variants": [{"variant": "front", "layers": ["satyr-mana-front"]}, {"variant": "warm", "layers": ["satyr-mana-flame"]}, {"variant": "impact", "layers": ["satyr-mana-impact"]}, {"variant": "warm-impact", "layers": ["satyr-fire-impact"]}, {"variant": "thunder", "layers": ["satyr-mana-thunder"]}, {"variant": "thunder-impact", "layers": ["satyr-lightning-impact"]}]},
+    {"id": 110, "name": "Brûlure", "skillKey": "skill.satyr.burn", "variants": [{"variant": "send", "layers": ["satyr-fire-orb"]}, {"variant": "impact", "layers": ["satyr-fire-impact"]}]},
+    {"id": 111, "name": "Absorption des flammes", "skillKey": null, "variants": [{"variant": "absorb", "layers": ["satyr-fire-absorb", "mint"]}]},
+    {"id": 112, "name": "Foudre", "skillKey": "skill.satyr.lightning", "variants": [{"variant": "impact", "layers": ["satyr-lightning-impact"]}, {"variant": "discharge", "layers": ["satyr-lightning-discharge"]}]}
   ]
 }

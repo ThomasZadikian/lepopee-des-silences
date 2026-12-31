@@ -30,7 +30,7 @@ public static class CharacterArts
                 ExplorationDescription:"Mina envoie sa peluche déplacer des objets très lourds.",ExplorationManaCost:10,CombatManaCost:10,CombatDescription:"Avance ou repousse un ennemi vivant d’un rang valide."),
             new("art.satyr.erudition","character.thomas","Érudition",
                 CombatSkillKey:CombatArts.AnalyseSkill,ExplorationActionKey:"read-ancient-text",
-                ExplorationDescription:"Déchiffre les langues anciennes, les stèles et les éléments cryptés.",ExplorationManaCost:10,CombatManaCost:10,CombatDescription:"Analyse définitivement l’espèce de l’ennemi ciblé ; sa fiche reste accessible dans les futures rencontres.",CombatName:"Analyse")
+                ExplorationDescription:"Déchiffre les langues anciennes, les stèles et les éléments cryptés.",ExplorationManaCost:10,CombatManaCost:10,CombatDescription:"Analyse définitivement toutes les espèces ennemies présentes et donne 5 points de garde à Satyr. Les fiches restent accessibles dans les futures rencontres.",CombatName:"Analyse")
         });
 
     public static string CanonicalOwner(string key) => key.ToLowerInvariant() switch

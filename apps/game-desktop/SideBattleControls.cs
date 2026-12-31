@@ -136,6 +136,7 @@ public partial class SideBattle
         {
             var order = new Order(skill.Key, id, Register: register);
             if (skill.TargetingType == "Self") Submit(order with { Target = id });
+            else if(skill.Key==SatyrTalents.ManaBreath&&skill.LegalTargetIds is {Count:>0})Submit(order with{Target=skill.LegalTargetIds.First()});
             else Pick(order, skill.LegalTargetIds ?? [], skill.TargetPreviews, skill.DisplayName);
         }
         heading = a.Combatant.DisplayName;
@@ -178,6 +179,7 @@ public partial class SideBattle
                     {
                         var order=new Order(art.Key,id);
                         if(art.TargetingType=="AllAllies")Submit(order with {Target=id});
+                        else if(art.TargetingType=="AllEnemies")Submit(order with {Target=art.LegalTargetIds.First()});
                         else Pick(order,art.LegalTargetIds,art.TargetPreviews,art.DisplayName);
                     },LessonLock("arts")??art.UnavailableReason);
                 heading=options.Count==0?"Aucun Art utilisable en combat":

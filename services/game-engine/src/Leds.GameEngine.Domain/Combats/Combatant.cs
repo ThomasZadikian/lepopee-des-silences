@@ -994,7 +994,7 @@ public sealed class Combatant
     /// <summary>Projected before guard, current HP, or simultaneous effects; uses the same reduction as resolution.</summary>
     public int PeekStatusPerTickAmount(CombatStatusEffect effect)
     {
-        var amount = Math.Max(0, effect.PeekPerTickAmount(MaxVitality));
+        var amount = Math.Max(0, effect.PeekPerTickAmount(MaxVitality, effect.Kind==StatusEffectKind.DamageOverTime?ElementalCombatRules.PeriodicMultiplier(this,effect.Key):1m));
         return effect.Kind == StatusEffectKind.DamageOverTime ? Tactical.CombatArts.ReduceIncomingDamage(this,ApplyPeriodicDamageReduction(amount, effect)) : amount;
     }
 
@@ -1031,13 +1031,13 @@ public sealed class Combatant
             {
                 bool critical=false;
                 var amount = effect.ConsumeDueTicks(currentTick, MaxVitality,
-                    periodicCritical is null||effect.Kind is not (StatusEffectKind.DamageOverTime or StatusEffectKind.HealOverTime)
-                        ? null : (scheduled,baseAmount)=>
-                        {
-                            var rolled=periodicCritical(effect,scheduled,baseAmount);
-                            critical|=rolled.Critical;
-                            return rolled.Amount;
-                        });
+                    (scheduled,baseAmount)=>
+                    {
+                        var rolled = periodicCritical is not null && effect.IsVitalityPeriodic
+                            ? periodicCritical(effect,scheduled,baseAmount) : (Amount:baseAmount,Critical:false);
+                        critical|=rolled.Critical;
+                        return rolled.Amount;
+                    }, effect.Kind==StatusEffectKind.DamageOverTime?ElementalCombatRules.PeriodicMultiplier(this,effect.Key):1m);
                 if (amount > 0)
                 {
                     if (effect.Kind == StatusEffectKind.DamageOverTime)
@@ -1111,6 +1111,7 @@ public sealed class Combatant
     {
         var bossAura = TrainingBossAuraPercent(stat);
         var percent = StatModifierPercentSum(stat) + bossAura
+            - (stat==CombatStat.AttackPower ? Tactical.SatyrTalents.BurningStacks(this)*Tactical.CampaignStatusCatalog.BurningAttackPenalty : 0)
             - (stat==CombatStat.Speed&&_statusEffects.Any(e=>e.Key==Tactical.CampaignStatusCatalog.CurseKey)?Tactical.CampaignStatusCatalog.CurseSpeedPenalty:0);
         var rounding = bossAura != 0 || Tactical.TacticalCombat.IsTrainingBoss(this)
             ? MidpointRounding.AwayFromZero : MidpointRounding.ToEven;

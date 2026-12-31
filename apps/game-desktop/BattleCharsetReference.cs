@@ -39,7 +39,7 @@ internal static class BattleCharsetReference
             {
                 "character.player.self"=>[PorteurInnate.Skill()],
                 "character.mina"=>MinaCombatKit.Skills([]),
-                "character.thomas"=>ThomasTalents.Skills([]),
+                "character.thomas"=>SatyrTalents.Skills([]),
                 "character.mane"=>ManeTalents.Skills([]),
                 _=>throw new InvalidOperationException(s.DefinitionKey)
             } : null,

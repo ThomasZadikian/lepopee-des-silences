@@ -9,9 +9,10 @@ public sealed partial class CombatSkillEffectResolver
     // Intrinsic multipliers shared by actual casts, targeted forecasts and
     // the generic card. These do not ask about a selected enemy.
     private static decimal IntrinsicSkillDamageMultiplier(ICombatContext combat, Combatant actor, CombatantSkill skill) =>
-        skill.Key == ManeTalents.Compassion ? ManeTalents.CompassionAttackMultiplier(skill)
+        (skill.Key == ManeTalents.Compassion ? ManeTalents.CompassionAttackMultiplier(skill)
         : skill.Key == AnnexEnemySkills.Silk ? 1.30m
-        : GhostEnemySkills.HasTrinket(combat, actor, skill) ? 1.05m : 1m;
+        : GhostEnemySkills.HasTrinket(combat, actor, skill) ? 1.05m : 1m)
+        * SatyrTalents.FrictionMultiplier(actor,skill);
 
     private static decimal CasterConditionMultiplier(ICombatContext combat, Combatant actor) =>
         FrenzyOutgoingDamageMultiplier(combat, actor)

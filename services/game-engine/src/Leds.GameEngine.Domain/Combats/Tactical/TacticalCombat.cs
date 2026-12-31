@@ -561,7 +561,7 @@ public sealed partial class TacticalCombat : ICombatContext
     private (int Amount,bool Critical) RollPeriodicCritical(Combatant target,CombatStatusEffect effect,int scheduled,int amount)
     {
         if(amount<=0||effect.Stacks<=0)return (amount,false);
-        var stackAmounts = effect.TickAmountsByStack(scheduled, target.MaxVitality);
+        var stackAmounts = effect.TickAmountsByStack(scheduled, target.MaxVitality,effect.Kind==StatusEffectKind.DamageOverTime?ElementalCombatRules.PeriodicMultiplier(target,effect.Key):1m);
         int total=0;bool any=false;
         for(int i=0;i<effect.Stacks;i++)
         {

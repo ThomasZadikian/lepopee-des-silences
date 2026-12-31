@@ -18,14 +18,14 @@ namespace Leds.GameEngine.UnitTests.Runs.ChangeRunTalents;
 public sealed class ChangeRunTalentsTests
 {
     [Fact]
-    public void ThomasHasThreeClassicRoutesAndOneFinalWithoutHeroics()
+    public void SatyrHasTwoValidatedRoutesAndOnePendingRouteWithoutUnapprovedFinal()
     {
         var tree = HeroTalentTrees.For("character.thomas");
         tree.Should().NotBeNull();
-        tree!.Innate.Name.Should().Be("Analyste");
+        tree!.Innate.Name.Should().Be("Souffle de mana");
         tree.Branches.Should().HaveCount(3);
-        tree.Branches.Should().OnlyContain(branch => branch.Talents.Count == 5);
-        tree.Capstone!.Key.Should().Be(ThomasTalents.Final);
+        tree.Branches.Select(branch=>branch.Talents.Count).Should().Equal(5,5,0);
+        tree.Capstone.Should().BeNull();
         tree.Heroic.Should().BeNull();
     }
 
@@ -78,7 +78,6 @@ public sealed class ChangeRunTalentsTests
     [InlineData("character.player.self")]
     [InlineData("character.mina")]
     [InlineData("character.mane")]
-    [InlineData("character.thomas")]
     public void FifthClassicRankAutomaticallyGrantsTheFinalExactlyOnce(string hero)
     {
         var tree = HeroTalentTrees.For(hero)!;
@@ -264,7 +263,7 @@ public sealed class ChangeRunTalentsTests
         combatMina.Combatant.Skills.Should().ContainSingle(skill => skill.Key == MinaCombatKit.StandProud)
             .Which.Category.Should().Be("Physical");
         dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.thomas").Combatant.Skills
-            .Should().ContainSingle(skill => skill.Key == ThomasTalents.Analyst);
+            .Should().ContainSingle(skill => skill.Key == SatyrTalents.ManaBreath);
         var combatPorteur = dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.player.self");
         combatPorteur.Level.Should().Be(1);
         dto.CounterGuard.Should().BeNull();

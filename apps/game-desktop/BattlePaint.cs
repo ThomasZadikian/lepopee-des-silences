@@ -190,6 +190,19 @@ internal sealed class BattlePaint
             case "skill.mane.pity": if(hurt) yield return "strike"; if(heal && e.Impacts.Any(x => x.Defeated && !Failed(x))) yield return "recovery"; break;
             case "skill.mane.brotherly-love": if(heal) yield return "cover"; if(has("mane.brotherly-love.guard")) yield return "support"; break;
             case "skill.mane.judgement": if(cast) yield return "wave"; if(heal) yield return "heal"; if(hurt) yield return "damage"; break;
+            case SatyrTalents.ManaBreath:
+                if(cast) yield return e.Visual=="satyr-mana-flame"?"warm":e.Visual=="satyr-mana-thunder"?"thunder":"front";
+                if(hurt||absorb||has(CampaignStatusCatalog.BurningKey)||has(CampaignStatusCatalog.ParalysisKey))
+                    yield return e.Visual=="satyr-mana-flame"?"warm-impact":e.Visual=="satyr-mana-thunder"?"thunder-impact":"impact";
+                break;
+            case SatyrTalents.Lightning:
+                if(hurt||absorb||has(CampaignStatusCatalog.ParalysisKey)||has(SatyrTalents.LightningMark))yield return "impact";
+                if(i?.LightningMarkConsumed==true)yield return "discharge";
+                break;
+            case SatyrTalents.Burn:
+                if(cast)yield return "send";
+                if(hurt||absorb||has(CampaignStatusCatalog.BurningKey))yield return "impact";
+                break;
             case "skill.thomas.analyst":
                 if(cast || has("thomas.analyzed")) yield return "read";
                 if(has("thomas.ally-protection")) yield return "protect";
@@ -274,8 +287,11 @@ internal sealed class BattlePaint
         action=key;
         var choices = skills.GetValueOrDefault(key);
         bool scripted = e.Kind.StartsWith("HimlitRewrite",StringComparison.Ordinal);
+        Guid? castTarget=key==SatyrTalents.ManaBreath
+            ? (e.ThreatenedTargetIds??e.Impacts.Select(i=>i.CombatantId).ToArray()).Skip(Math.Max(0,(e.ThreatenedTargetIds?.Count??e.Impacts.Count)/2)).Select(id=>(Guid?)id).FirstOrDefault()
+            :e.TargetId;
         foreach (var variant in Variants(key,e,null))
-            Add(choices,variant,e.TargetId,m => (scripted && (e.Impacts.Count==0 || m.Anchor is "source" or "stage" or "shoulder")) || (!scripted && (m.Phase is "cast" or "travel" or "ground" or "hold" || e.SpawnedId.HasValue)));
+            Add(choices,variant,castTarget,m => (scripted && (e.Impacts.Count==0 || m.Anchor is "source" or "stage" or "shoulder")) || (!scripted && (m.Phase is "cast" or "travel" or "ground" or "hold" || e.SpawnedId.HasValue)));
         foreach (var i in e.Impacts)
         {
             if(i.Dodged) { Row(96,"dodge",i.CombatantId); continue; }
@@ -289,6 +305,7 @@ internal sealed class BattlePaint
             }
             else foreach(var variant in Variants(key,e,i))
                 Add(choices,variant,i.CombatantId,m => m.Phase is not "cast" and not "travel");
+            if(i.FireAbsorbed)Row(111,"absorb",i.CombatantId);
             if(i.GuardAbsorbed>0) Row(96,"catch",i.CombatantId);
             if(i.Critical) Row(96,"critical",i.CombatantId);
             if(i.Defeated) Row(100,"ko",i.CombatantId);
@@ -302,7 +319,8 @@ internal sealed class BattlePaint
         // command (Analyse) or a real rank change (Télékinésie).
         if (e.TargetId is Guid recipient && !e.Impacts.Any(i=>i.CombatantId==recipient && Failed(i)))
         {
-            if (key==CombatArts.AnalyseSkill) Add(choices,"record",recipient);
+            if (key==CombatArts.AnalyseSkill)
+                foreach(var id in e.ThreatenedTargetIds??[recipient]) Add(choices,"record",id);
             if (key==CombatArts.TelekinesisSkill && e.RankChanges?.Any(r=>r.CombatantId==recipient)==true)
                 Add(choices,"carry",recipient);
         }
@@ -328,6 +346,8 @@ internal sealed class BattlePaint
     private float Begin(Track t,float contact) => (action,t.Id) switch
     {
         (CombatArts.SoothingSkill,"lily") => contact+.22f,
+        (SatyrTalents.Lightning,"satyr-lightning-discharge")=>contact+.19f,
+        (_,"mint") when tracks.Any(t=>t.Id=="satyr-fire-absorb") => contact+.30f,
         (CombatArts.TelekinesisSkill,"bear") => Math.Max(0,contact-.24f),
         ("skill.porteur.perce-nuit","mint") => contact+.27f,
         _ => Start(t.Data,contact)
@@ -340,15 +360,55 @@ internal sealed class BattlePaint
     {
         var delta=to-from;
         var point=from.Lerp(to,t);
-        if(id!="perce-night-flight"||still)return (point,delta);
+        if(id is not ("perce-night-flight" or "satyr-fire-orb")||still)return (point,delta);
         // Keep both ends attached to the fighters. The height scales with
         // their separation, capped by the caster's projected height so the
         // gerbe stays in the arena rather than flying across the fixed HUD.
-        float rise=Math.Min(Math.Abs(delta.X)*.20f,height*1.05f);
+        float rise=id=="satyr-fire-orb"?Math.Min(Math.Abs(delta.X)*.36f,height*1.85f):Math.Min(Math.Abs(delta.X)*.20f,height*1.05f);
         point.Y-=4*rise*t*(1-t);
         var tangent=delta-new Vector2(0,4*rise*(1-2*t));
         return (point,tangent);
     }
+    internal static Vector2[] LightningPath(Vector2 from,Vector2 to,float progression,float time,bool still)
+    {
+        Vector2 delta=to-from;
+        var normal=delta.LengthSquared()<.01f?Vector2.Up:new Vector2(-delta.Y,delta.X).Normalized();
+        int n=(int)Mathf.Clamp(delta.Length()/19,9,38);
+        float extent=still?1:Mathf.Clamp(progression,0,1);
+        int count=Math.Max(2,Mathf.CeilToInt(n*extent)+1);
+        Vector2[] points=new Vector2[count];
+        for(int i=0;i<count;i++)
+        {
+            float p=i==count-1?extent:i/(float)n;
+            float envelope=Mathf.Sin(Mathf.Pi*p);
+            float wave=(29*Mathf.Sin(p*Mathf.Tau*1.35f)+10*Mathf.Sin(p*Mathf.Tau*2.7f)+8*Mathf.Sin(i*2.39f)
+                +(still?0:3*Mathf.Sin(time*8+p*19)))*envelope;
+            points[i]=from.Lerp(to,p)+normal*wave;
+        }
+        points[0]=from;
+        if(extent>=1)points[^1]=to;
+        return points;
+    }
+    internal static void DrawLightning(CanvasItem canvas,Vector2 from,Vector2 to,float time,float contact,bool still)
+    {
+        float launch=Math.Max(0,contact-.49f);
+        if(time<launch||time>contact+.25f)return;
+        float p=still?1:Mathf.Clamp((time-launch)/Math.Max(.01f,contact-launch),0,1);
+        float alpha=still?.86f:Mathf.SmoothStep(launch,launch+.08f,time)*(1-Mathf.SmoothStep(contact+.02f,contact+.25f,time));
+        var points=LightningPath(from,to,p,time,still);
+        canvas.DrawPolyline(points,new Color(.28f,.61f,.80f,.17f*alpha),20,true);
+        canvas.DrawPolyline(points,new Color(.50f,.80f,.91f,.35f*alpha),9,true);
+        canvas.DrawPolyline(points,new Color(.60f,.84f,.92f,.90f*alpha),3.7f,true);
+        canvas.DrawPolyline(points,new Color(.99f,.97f,.88f,.95f*alpha),1.5f,true);
+        for(int i=3;i<points.Length-1;i+=5)
+        {
+            float sign=i%2==0?1:-1;var a=points[i];var b=a+new Vector2(13,sign*12);var c=b+new Vector2(16,sign*10);
+            canvas.DrawPolyline([a,b,c],new Color(.56f,.81f,.91f,.30f*alpha),5,true);
+            canvas.DrawPolyline([a,b,c],new Color(.68f,.89f,.99f,.66f*alpha),1.2f,true);
+            canvas.DrawCircle(c,1.6f,new Color(.96f,.97f,.91f,.65f*alpha));
+        }
+    }
+
     internal void Draw(CanvasItem canvas, float time, Vector2 from, Vector2 to, float height, bool still,
         Guid? targetId = null, bool drawShared = true, float contactTime = .537f, bool omitRankGround = false, float? sourceHeight = null, Transform2D? camera = null)
     {
@@ -496,6 +556,37 @@ internal sealed class BattlePaint
         Prepare(TacticalCombatEventDto.Skill(actor,"Hizumi",CombatArts.SoothingSkill,"Apaisement",victim,[new(victim,-5,false)]),texture);
         Has(victim,"lily");
         if(StrokeAlpha(0)!=0||StrokeAlpha(.5f)!=1||StrokeAlpha(1)!=0)throw new Exception("Fondu de talent.");
+        var burnCast=TacticalCombatEventDto.Skill(actor,"Satyr",SatyrTalents.Burn,"Brûlure",victim,
+            [new(victim,12,false,AppliedEffects:[new(CampaignStatusCatalog.BurningKey,"Embrasement","DamageOverTime")])]);
+        Prepare(burnCast,texture);
+        Has(victim,"satyr-fire-orb","satyr-fire-impact");
+        Prepare(burnCast with{Impacts=[new(victim,0,false,Missed:true)]},texture);
+        Has(victim,"satyr-fire-orb");
+        if(TrackIds(victim).Contains("satyr-fire-impact"))throw new Exception("Brûlure manquée : impact inventé.");
+        var breath=TacticalCombatEventDto.Skill(actor,"Satyr",SatyrTalents.ManaBreath,"Souffle de mana",actor,
+            [new(victim,10,false),new(other,6,false)]) with{ThreatenedTargetIds=[victim,other]};
+        Prepare(breath,texture);
+        Has(other,"satyr-mana-front","satyr-mana-impact");
+        Has(victim,"satyr-mana-impact");
+        Prepare(breath with{Visual="satyr-mana-flame"},texture);
+        Has(other,"satyr-mana-flame","satyr-fire-impact");
+        Has(victim,"satyr-fire-impact");
+        Prepare(burnCast with{Impacts=[new(victim,-8,false,FireAbsorbed:true)]},texture);
+        Has(victim,"satyr-fire-absorb","mint");
+        Prepare(breath with{Visual="satyr-mana-thunder",Impacts=[new(victim,7,false),new(other,8,false,
+            AppliedEffects:[new(CampaignStatusCatalog.ParalysisKey,"Paralysie","Stun")])]},texture);
+        Has(other,"satyr-mana-thunder","satyr-lightning-impact");
+        Has(victim,"satyr-lightning-impact");
+        var lightning=TacticalCombatEventDto.Skill(actor,"Satyr",SatyrTalents.Lightning,"Foudre",victim,
+            [new(victim,8,false,LightningMarkConsumed:true)]);
+        Prepare(lightning,texture);
+        Has(victim,"satyr-lightning-impact","satyr-lightning-discharge");
+        var boltFrom=new Vector2(205,300);var boltTo=new Vector2(905,350);
+        var path=LightningPath(boltFrom,boltTo,1,1,false);
+        if(path[0]!=boltFrom||path[^1]!=boltTo||LightningPath(boltFrom,boltTo,.5f,1,false)[^1].DistanceTo(boltTo)<100)
+            throw new Exception("Le serpent d’orage doit atteindre le véritable destinataire seulement au contact.");
+        GD.Print("SATYR_LIGHTNING_PAINT_OK");
+        GD.Print("SATYR_FLAME_PAINT_OK : front neutre et chaud, braise, contacts multiples et absorption.");
         GD.Print("ART_PAINT_OK : quatre signatures, soin conditionnel et fondu.");
         Prepare(TacticalCombatEventDto.Skill(actor,"Fantôme",GhostEnemySkills.Torment,"Tourment",victim,
             [new(victim,0,false,AppliedEffects:[new(GhostEnemySkills.Curse,"Malédiction","DamageOverTime")])]),texture);

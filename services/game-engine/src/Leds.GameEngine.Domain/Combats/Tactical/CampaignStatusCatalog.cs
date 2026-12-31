@@ -8,6 +8,12 @@ namespace Leds.GameEngine.Domain.Combats.Tactical;
 public static class CampaignStatusCatalog
 {
     public const string PoisonKey="poison",SlowKey="slow",CurseKey="curse",BlindKey="status.blind",DazzledKey="status.dazzled";
+    public const string BurningKey="status.burning";
+    public const string ParalysisKey="status.paralysis";
+    public static SkillStatusEffectSpec Paralysis{get;}=new(ParalysisKey,"Paralysie",StatusEffectKind.Stun,0,CombatTime.TicksPerTurn+1);
+    public const int BurningAttackPenalty=5;
+    public static SkillStatusEffectSpec Burning{get;}=new(BurningKey,"Embrasement",StatusEffectKind.DamageOverTime,7,
+        5*CombatTime.TicksPerTurn,CombatTime.TicksPerTurn,MagnitudeIsPercentOfMax:true);
     public const string BlindLabel="Aveuglement";
     public const int CurseSpeedPenalty=10;
     public const int DazzledPenalty=15,DazzledTurns=3;
@@ -26,11 +32,14 @@ public static class CampaignStatusCatalog
         var clock=battle.StatusClockFor(actor.Id.Value);
         if(actor.StatusEffects.Any(e=>e.Key==DazzledKey&&clock>=e.ExpiresAtTick-1))
             actor.RemoveStatusEffect(DazzledKey);
+        if(actor.StatusEffects.Any(e=>e.Key==ParalysisKey&&clock>=e.ExpiresAtTick-1))
+            actor.RemoveStatusEffect(ParalysisKey);
+        SatyrTalents.ExpireMarkAfterActivation(battle,actor);
     }
     public static bool Replaces(CombatStatusEffect effect)=>
         (effect.Key==SlowKey&&effect.IsMagnitudePercentOfBaseStat)||effect.Key==DazzledKey;
     public static bool FixedMagnitude(SkillStatusEffectSpec spec)=>
-        (spec.Key==PoisonKey&&spec.MagnitudeIsPercentOfMax)||spec.Key==CurseKey||spec.Key==DazzledKey;
+        ((spec.Key is PoisonKey or BurningKey)&&spec.MagnitudeIsPercentOfMax)||spec.Key==CurseKey||spec.Key==DazzledKey;
     public static CombatStatusEffect Create(SkillStatusEffectSpec spec,int clock,Guid? source=null,string? action=null,string? caster=null)
         =>CombatStatusEffect.Create(spec.Key,spec.DisplayName,spec.Kind,clock,spec.DurationTicks,spec.Magnitude,
             stacks:spec.Stacks,tickInterval:spec.TickInterval,stat:spec.Stat,emotionalType:spec.EmotionalType,

@@ -8,7 +8,7 @@ public partial class SideBattle
     private static string StatusCaption(CombatantStatusEffectDto status)
     {
         var name=status.Key==CombatArts.VeilStatus?"Voile":status.DisplayName;
-        if(status.Kind is "DamageOverTime" or "HealOverTime")
+        if(status.Kind is "DamageOverTime" or "HealOverTime" || status.Key==SatyrTalents.Friction)
             name += status.Stacks > 1 ? $" ×{status.Stacks}" : "";
         if(status.IsPermanent || status.TicksRemaining is not int remaining)return name;
         // The veil lasts through the end of the last protected activation.
@@ -36,7 +36,7 @@ public partial class SideBattle
         {
             CombatArts.VeilSkill when e.Impacts.Any(i=>i.AppliedEffects?.Any(s=>s.Key==CombatArts.VeilStatus)==true)
                 => "Groupe protégé",
-            CombatArts.AnalyseSkill => "Espèce consignée dans le Tome",
+            CombatArts.AnalyseSkill => "Ennemis analysés · +5 garde",
             CombatArts.TelekinesisSkill when e.RankChanges?.FirstOrDefault(r=>r.CombatantId==e.TargetId) is {} moved
                 => Rank(moved.PreviousRank)+"   →   "+Rank(moved.Rank),
             CombatArts.SoothingSkill when e.Impacts.Any(i=>i.CombatantId==e.TargetId&&

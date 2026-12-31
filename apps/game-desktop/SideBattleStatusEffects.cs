@@ -6,17 +6,19 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 // disappear on their real contact/expiry boundary, never on a UI-maintained timer.
 internal static class BattleStatusPaint
 {
-    internal enum Mark { Poison, Curse, Slow, Dazzled, Burn, Restore, Guard, Blind, Silence, Stun, Buff, Debuff }
+    internal enum Mark { Poison, Curse, Slow, Dazzled, Burn, Restore, Guard, Blind, Silence, Stun, Buff, Debuff, Friction, Paralysis, LightningMark, Frenzy, Miniature, TimeStop, Veil, Stone }
     internal static Mark[] Resolve(IEnumerable<CombatantStatusEffectDto> effects,bool alive)
         =>alive?effects.Select(Classify).OfType<Mark>().Distinct().OrderBy(m=>m).ToArray():[];
     private static Mark? Classify(CombatantStatusEffectDto e)
     {
-        if(e.Key is "talent.porteur.frenesie" or "mina.miniature" or "mina.world.stop" or CombatArts.VeilStatus or MinaDreamEye.Illusion
-            or AnnexEnemySkills.StonePhysical or AnnexEnemySkills.StoneMagic or AnnexEnemySkills.Claw
+        if(e.Key is MinaDreamEye.Illusion
             ||e.Key.StartsWith(MarshHunter.Warning,StringComparison.Ordinal)||e.Key==MarshHunter.Open
             ||e.Key.Contains("regard-infini")||e.Key.Contains("disparition"))return null;
         return e.Key switch
         {
+            SatyrTalents.Friction=>Mark.Friction,CampaignStatusCatalog.ParalysisKey=>Mark.Paralysis,SatyrTalents.LightningMark=>Mark.LightningMark,
+            "talent.porteur.frenesie"=>Mark.Frenzy,"mina.miniature"=>Mark.Miniature,"mina.world.stop" when e.Kind=="Stun"=>Mark.TimeStop,
+            CombatArts.VeilStatus=>Mark.Veil,AnnexEnemySkills.StonePhysical or AnnexEnemySkills.StoneMagic or AnnexEnemySkills.Claw=>Mark.Stone,
             "poison"=>Mark.Poison,"curse"=>Mark.Curse,"slow"=>Mark.Slow,"status.dazzled"=>Mark.Dazzled,
             _=>e.Kind switch
             {
@@ -31,13 +33,21 @@ internal static class BattleStatusPaint
         };
     }
 
+    internal static Mark? Selected(IEnumerable<CombatantStatusEffectDto> effects,float clock)
+    {
+        var marks=Resolve(effects,true);
+        return marks.Length==0?null:marks[(int)Mathf.PosMod(Mathf.Floor(clock/2f),marks.Length)];
+    }
+
     internal static float Phase(float clock,bool reduced,int index)
         =>Mathf.PosMod((reduced?.36f:clock*.45f)+index*.381966f,1);
     internal static void Draw(CanvasItem canvas,Rect2 r,IEnumerable<CombatantStatusEffectDto> effects,float clock,bool reduced)
     {
         var c=r.GetCenter();float h=r.Size.Y,w=r.Size.X;
         float s=Mathf.Clamp(h/105f,.75f,1.35f);
-        foreach(var mark in Resolve(effects,true))
+        var selected=Selected(effects,clock);
+        if(selected is not Mark mark || mark is Mark.Frenzy or Mark.Miniature or Mark.TimeStop or Mark.Veil or Mark.Stone)return;
+        // The state icons and their durations are never rotated; only the world effect is.
         {
             for(int i=0;i<3;i++)
             {
@@ -48,6 +58,29 @@ internal static class BattleStatusPaint
                 Color hue;
                 switch(mark)
                 {
+                    case Mark.Friction:
+                    case Mark.Paralysis:
+                        float angle=(reduced?.5f:clock*.95f)+i*Mathf.Tau/3;
+                        float side=mark==Mark.Paralysis?.48f:.40f;
+                        at=c+new Vector2(Mathf.Cos(angle)*w*side,Mathf.Sin(angle)*h*.42f);
+                        hue=new Color(mark==Mark.Paralysis?"e9ce75":"a5dfea",rise);
+                        Vector2 end=at+new Vector2(Mathf.Cos(angle+.8f)*17*s,Mathf.Sin(angle+.8f)*20*s);
+                        Vector2[] arc=[at,at.Lerp(end,.35f)+new Vector2(4,-3)*s,at.Lerp(end,.68f)+new Vector2(-4,2)*s,end];
+                        canvas.DrawPolyline(arc,new Color(hue,.20f),6*s,true);
+                        canvas.DrawPolyline(arc,hue,1.8f*s,true);
+                        break;
+                    case Mark.LightningMark:
+                        if(i!=0)break;
+                        at=new Vector2(c.X,r.End.Y-3*s);hue=new Color("a5dfea",rise*.85f);
+                        Vector2[] ring=Enumerable.Range(0,37).Select(j=>at+new Vector2(Mathf.Cos(j*Mathf.Tau/36)*w*.40f,Mathf.Sin(j*Mathf.Tau/36)*9*s)).ToArray();
+                        canvas.DrawPolyline(ring,new Color(hue,.18f),5*s,true);canvas.DrawPolyline(ring,hue,1.4f*s,true);
+                        for(int k=0;k<4;k++)
+                        {
+                            float a=k*Mathf.Pi/2+.4f;var p1=at+new Vector2(Mathf.Cos(a)*w*.12f,Mathf.Sin(a)*4*s);
+                            var p2=at+new Vector2(Mathf.Cos(a)*w*.36f,Mathf.Sin(a)*8*s);
+                            canvas.DrawLine(p1,p2,hue,1.4f*s,true);
+                        }
+                        break;
                     case Mark.Poison:
                     case Mark.Burn:
                     case Mark.Restore:
@@ -114,6 +147,11 @@ internal static class BattleStatusPaint
             ||Resolve(all,false).Length!=0||Resolve([],true).Length!=0||Resolve(all.Skip(1),true).Contains(Mark.Poison)
             ||Phase(0,true,0)!=Phase(5,true,0)||Phase(0,false,0)==Phase(.7f,false,0))
             throw new Exception("Les effets persistants doivent suivre les états actifs, sans duplication ni mouvement forcé.");
+        var alternating=new[]{Effect(SatyrTalents.Friction),Effect(CampaignStatusCatalog.ParalysisKey,"Stun"),Effect(SatyrTalents.LightningMark)};
+        if(Selected(alternating,0)!=Mark.Friction||Selected(alternating,1.99f)!=Mark.Friction||
+            Selected(alternating,2)!=Mark.Paralysis||Selected(alternating,4)!=Mark.LightningMark||Selected(alternating,6)!=Mark.Friction)
+            throw new Exception("Le relais des états doit durer deux secondes sans modifier leur durée de combat.");
+        GD.Print("SATYR_STATE_ROTATION_OK");
         GD.Print("BATTLE_STATUS_VISUALS_OK");
     }
 }
@@ -275,18 +313,20 @@ public partial class SideBattle
     }
     private static string[] StatusDescription(CombatantStatusEffectDto e)
     {
-        List<string> lines=[];
+        List<string> lines=[$"Élément : {BattleDossierPanel.ElementLabel(e.Element)}."];
         if(e.Kind is "DamageOverTime" or "HealOverTime")
         {
             var amount=e.SignedPerTickAmount??(e.Kind=="DamageOverTime"?-e.PerTickAmount:e.PerTickAmount);
             lines.Add($"{amount:+0;-0;0} PV par application (avant garde ou plafond du soin).");
             if(e.TickIntervalTurns is int cadence)lines.Add($"Cadence : tous les {cadence} tour{(cadence>1?"s":"")}." );
             if(e.NextTickInTurns is int next)lines.Add($"Prochain déclenchement dans {next} tour{(next>1?"s":"")}.");
+            if(e.Key==CampaignStatusCatalog.BurningKey)
+                lines.Add($"Chaque cumul : 7 % des PV maximum par tour et −5 % d’attaque physique de base (total −{5*e.Stacks} %).");
             if(e.Key==CampaignStatusCatalog.PoisonKey)
                 lines.Add($"Chaque cumul : {CampaignStatusCatalog.Poison.Magnitude} % des PV maximum par application.");
             if(e.Key==CampaignStatusCatalog.CurseKey)
                 lines.Add($"Vitesse de base : −{CampaignStatusCatalog.CurseSpeedPenalty} % pendant l’effet.");
-            if(e.Key is CampaignStatusCatalog.PoisonKey or CampaignStatusCatalog.CurseKey)
+            if(e.Key is CampaignStatusCatalog.PoisonKey or CampaignStatusCatalog.CurseKey or CampaignStatusCatalog.BurningKey)
                 lines.Add("Les cumuls augmentent la puissance sans remettre la durée à zéro.");
         }
         foreach(var m in e.Modifiers??[])

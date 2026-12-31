@@ -106,7 +106,7 @@ public partial class SideBattle
     {
         if(DreamEyeOffset(id) is Vector2 dreamOffset)return dreamOffset;
         if(ScriptedOffset(id) is Vector2 scripted)return scripted;
-        if (reduced || phase != "action" || cue == null || !frames.TryGetValue(cue.ActorId, out var actor)) return Vector2.Zero;
+        if (Paralyzed(id) || reduced || phase != "action" || cue == null || !frames.TryGetValue(cue.ActorId, out var actor)) return Vector2.Zero;
         if(cue.SkillKey==AnnexEnemySkills.Emerge&&cue.ActorId==id&&cue.TargetId is Guid victim&&frames.TryGetValue(victim,out var under))
         {
             // Travel occurs below ground; surface under the target only during
@@ -199,7 +199,7 @@ public partial class SideBattle
             var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
             int pose=ExpressiveBattlePoses.WolfIdle;bool returning=false;
             float age=hitAt.TryGetValue(seat.Id,out float at)?(visualClock-at)*1000/actionScale:float.PositiveInfinity;
-            if(!reduced&&phase!="opening"&&!DreamFrozen(seat.Id))
+            if(!reduced&&phase!="opening"&&!DreamFrozen(seat.Id)&&!Paralyzed(seat.Id))
             {
                 if(age>=0&&age<350)pose=age<245?ExpressiveBattlePoses.WolfHit:ExpressiveBattlePoses.WolfRecover;
                 else if(ActionPresentation(seat.Id) is {} motion){pose=motion.Pose;returning=motion.Returning;}
@@ -210,7 +210,7 @@ public partial class SideBattle
         if(seat.Figure is "dream-eye" or "guette-vase")
         {
             float age=hitAt.TryGetValue(seat.Id,out float at)?(visualClock-at)*1000/actionScale:float.PositiveInfinity;
-            bool still=reduced||phase=="opening"||DreamFrozen(seat.Id);
+            bool still=reduced||phase=="opening"||DreamFrozen(seat.Id)||Paralyzed(seat.Id);
             int frame=still?0:BattleCharsets.Frame(seat.Figure,visualClock,action?cue:null,progress,age);
             var anchor=new Vector2(bounds.GetCenter().X,bounds.End.Y);
             if(seat.Figure=="dream-eye")
@@ -220,7 +220,7 @@ public partial class SideBattle
                 return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,anchor,bounds.Size.Y*DreamEyePulse()),BattleCharsets.Cell(frame));
             }
             if(!still&&action&&cue?.SkillKey=="skill.guette-vase.affut")frame=4;
-            if(ActionPresentation(seat.Id) is {} ambush)frame=ambush.Pose;
+            if(!still&&ActionPresentation(seat.Id) is {} ambush)frame=ambush.Pose;
             if(!still&&!action&&age>=350)
             {
                 var state=roster.FirstOrDefault(u=>u.Combatant.Id==seat.Id)?.Combatant.StatusEffects;
@@ -248,9 +248,9 @@ public partial class SideBattle
             int index=Array.IndexOf(seats,seat);
             float age=hitAt.TryGetValue(seat.Id,out float at)?(visualClock-at)*1000/actionScale:float.PositiveInfinity;
             // Phase freezes the initial cell on entry or reduced-motion, as in the web client.
-            int frame=reduced||phase=="opening"||DreamFrozen(seat.Id)?0:BattleCharsets.Frame(seat.Figure,visualClock+index*.43f,action?cue:null,progress,age);
+            int frame=reduced||phase=="opening"||DreamFrozen(seat.Id)||Paralyzed(seat.Id)?0:BattleCharsets.Frame(seat.Figure,visualClock+index*.43f,action?cue:null,progress,age);
             var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
-            if(ActionPresentation(seat.Id) is {} strike)frame=strike.Pose;
+            if(!Paralyzed(seat.Id)&&ActionPresentation(seat.Id) is {} strike)frame=strike.Pose;
             if(seat.Figure=="fantome-guerres"&&!reduced&&action)
             {
                 if(cue?.SkillKey==GhostEnemySkills.Torment)frame=progress<.32f?8:progress<.82f?9:0;
@@ -265,10 +265,10 @@ public partial class SideBattle
                 bool critical=stats!=null&&life.GetValueOrDefault(seat.Id)>0&&life[seat.Id]<=stats.MaxVitality*.25f;
                 bool won=phase=="verdict"&&view.Status=="Completed"&&seat.Ally;
                 if(ExpressiveBattlePoses.HeroPose(seat.Figure,action?cue:null,progress,age,
-                    phase=="opening",reduced,DreamFrozen(seat.Id),won,critical) is int expressive)
+                    phase=="opening",reduced,DreamFrozen(seat.Id)||Paralyzed(seat.Id),won,critical) is int expressive)
                     return(ExpressiveSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,foot,bounds.Size.Y),BattleCharsets.Cell(expressive));
             }
-            return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,foot,bounds.Size.Y),BattleCharsets.Cell(frame));
+            return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,foot,bounds.Size.Y),BattleCharsets.Cell(Paralyzed(seat.Id)?0:frame));
         }
         if(seat.Figure=="tome-ouvert")
         {
@@ -698,6 +698,9 @@ public partial class SideBattle
                 var glass=ExpressiveBattlePoses.Glass(!reduced,reduced?0:ExpressiveBattlePoses.Cast);
                 origin=plate.Position+glass*(plate.Size.X/192);
             }
+            if(cue.SkillKey==SatyrTalents.Lightning&&cue.TargetId is Guid boltTarget&&frames.TryGetValue(boltTarget,out var boltDest))
+                BattlePaint.DrawLightning(this,origin+new Vector2(source.Bounds.Size.X*.18f,-source.Bounds.Size.Y*.06f),
+                    boltDest.Bounds.GetCenter()+Offset(boltTarget),ActionClock,ActionContact,reduced);
             DrawCombatItemFlight(cue,origin);
             foreach(var id in ids)
             {
@@ -776,6 +779,7 @@ public partial class SideBattle
                     paint.DrawModule(this,active,at.Foot,at.Height,
                         Math.Max(0,ActionClock-ActionContact+.06f),reduced,false,Tex);
     }
+    private bool Paralyzed(Guid id)=>roster.Any(u=>u.Combatant.Id==id&&u.Combatant.StatusEffects.Any(e=>e.Key==CampaignStatusCatalog.ParalysisKey));
     private void DrawPersistentFigures()
     {
         foreach(var unit in roster.Where(u=>u.Combatant.CurrentVitality>0))
@@ -783,11 +787,11 @@ public partial class SideBattle
             if(!frames.TryGetValue(unit.Combatant.Id,out var f))continue;
             var at=f.Bounds.GetCenter()+Offset(unit.Combatant.Id);
             var effects=unit.Combatant.StatusEffects;
-            if(effects.Any(e=>e.Key=="talent.porteur.frenesie"))
+            if(BattleStatusPaint.Selected(effects,visualClock)==BattleStatusPaint.Mark.Frenzy)
                 paint.DrawModule(this,"heat",at,f.Bounds.Size.Y,visualClock,reduced,true,Tex);
-            if(effects.Any(e=>e.Key=="mina.miniature"))
+            if(BattleStatusPaint.Selected(effects,visualClock)==BattleStatusPaint.Mark.Miniature)
                 paint.DrawModule(this,"tiny",at-new Vector2(0,f.Bounds.Size.Y*.22f),f.Bounds.Size.Y,visualClock,reduced,true,Tex);
-            if(effects.Any(e=>e.Key=="mina.world.stop"&&e.Kind=="Stun"))
+            if(BattleStatusPaint.Selected(effects,visualClock)==BattleStatusPaint.Mark.TimeStop)
                 paint.DrawModule(this,"freeze",at,f.Bounds.Size.Y,visualClock,true,false,Tex);
         }
     }
@@ -860,7 +864,7 @@ public partial class SideBattle
         veilGlow??=new GradientTexture2D{Width=256,Height=256,Fill=GradientTexture2D.FillEnum.Radial,
             FillFrom=new(.5f,.5f),FillTo=new(1,.5f),Gradient=new Gradient{
                 Colors=[new Color(1,.80f,.40f,.35f),new Color(.98f,.73f,.32f,.11f),new Color(.8f,.55f,.15f,0)],Offsets=[0,.48f,1]}};
-        foreach(var unit in roster.Where(u=>u.Combatant.CurrentVitality>0&&u.Combatant.StatusEffects.Any(e=>e.Key==CombatArts.VeilStatus)))
+        foreach(var unit in roster.Where(u=>u.Combatant.CurrentVitality>0&&BattleStatusPaint.Selected(u.Combatant.StatusEffects,visualClock)==BattleStatusPaint.Mark.Veil))
         {
             if(!frames.TryGetValue(unit.Combatant.Id,out var f))continue;
             Vector2 size=new(f.Bounds.Size.Y*2.7f,f.Bounds.Size.Y*1.6f);

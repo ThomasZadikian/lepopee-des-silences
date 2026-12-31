@@ -28,7 +28,7 @@ internal static class CombatArtActions
     {
         CombatArts.VeilSkill => battle.Allies.Where(t=>!t.IsDefeated).ToArray(),
         CombatArts.AnalyseSkill => battle.Enemies.Where(t=>!t.IsDefeated&&
-            !Domain.Combats.Tactical.TacticalCombat.IsHallHimlit(t)&&!run.KnowsAnalyzedEnemy(t.SourceDefinitionKey)).ToArray(),
+            !Domain.Combats.Tactical.TacticalCombat.IsHallHimlit(t)).ToArray(),
         CombatArts.TelekinesisSkill => battle.Enemies.Where(t=>battle.LegalTelekinesisDirections(t).Count>0).ToArray(),
         CombatArts.SoothingSkill => battle.Allies.Where(t=>CanSoothe(battle,t)).ToArray(),
         _ => []
@@ -63,7 +63,7 @@ internal static class CombatArtActions
                 ? targets.Select(t=>new TacticalTargetPreviewDto(t.Id.Value,"Heal",
                     battle.HealingBlocked?0:CombatArts.SoothingHeal(t),EffectiveManaCost:art.CombatManaCost)).ToArray():null;
             return new CombatArtRuntimeDto(art.CombatSkillKey!,art.CombatName??art.Name,art.CombatDescription,art.CombatManaCost,
-                art.CombatSkillKey==CombatArts.VeilSkill?"AllAllies":art.CombatSkillKey==CombatArts.SoothingSkill?"SingleAlly":"SingleEnemy",
+                art.CombatSkillKey==CombatArts.VeilSkill?"AllAllies":art.CombatSkillKey==CombatArts.AnalyseSkill?"AllEnemies":art.CombatSkillKey==CombatArts.SoothingSkill?"SingleAlly":"SingleEnemy",
                 targets.Select(t=>t.Id.Value).ToArray(),reason,direction,previews);
         }).ToArray();
     }
@@ -78,7 +78,7 @@ internal static class CombatArtActions
         var eligible=Targets(run,battle,actor,art);
         var target=key==CombatArts.VeilSkill
             ? (selectedTarget is null||eligible.Any(t=>t.Id.Value==selectedTarget)?actor:null)
-            : eligible.FirstOrDefault(t=>t.Id.Value==selectedTarget);
+            : key==CombatArts.AnalyseSkill&&selectedTarget is null?eligible.FirstOrDefault():eligible.FirstOrDefault(t=>t.Id.Value==selectedTarget);
         if(target==null||eligible.Count==0)throw new ConflictException("Aucune cible valide pour cet Art.");
 
         if(key==CombatArts.TelekinesisSkill)
@@ -88,7 +88,7 @@ internal static class CombatArtActions
         }
         else if(direction!=null)throw new ConflictException("Cet Art ne demande pas de direction.");
 
-        IReadOnlyList<Combatant> targets=key==CombatArts.VeilSkill?eligible:[target];
+        IReadOnlyList<Combatant> targets=key==CombatArts.VeilSkill?eligible:key==CombatArts.AnalyseSkill?[..eligible,actor]:[target];
         var before=TacticalImpactRecorder.Capture(targets,includeStateEffects:true,combat:battle);
         TacticalRankChangeDto[]? changes=null;
         switch(key)
@@ -97,9 +97,8 @@ internal static class CombatArtActions
                 CombatArts.ApplyVeil(battle,actor);
                 break;
             case CombatArts.AnalyseSkill:
-                // The permanent knowledge does not grant Satyr's ordinary talent
-                // scan bonuses or alter its existing tree.
-                run.LearnAnalyzedEnemy(target.SourceDefinitionKey);
+                foreach(var enemy in eligible)run.LearnAnalyzedEnemy(enemy.SourceDefinitionKey);
+                actor.GainGuard(5);
                 break;
             case CombatArts.TelekinesisSkill:
                 var moved=battle.Telekinesis(target,direction!);
@@ -119,6 +118,6 @@ internal static class CombatArtActions
         var impacts=TacticalImpactRecorder.Diff(before,targets,combat:battle);
         var visual=key==CombatArts.AnalyseSkill?"grimoire":"magic";
         return new(TacticalCombatEventDto.Skill(actor.Id.Value,actor.DisplayName,key,name,target.Id.Value,
-            impacts,visual:visual) with{RankChanges=changes,ThreatenedTargetIds=targets.Select(t=>t.Id.Value).ToArray()},targets);
+            impacts,visual:visual) with{RankChanges=changes,ThreatenedTargetIds=(key==CombatArts.AnalyseSkill?eligible:targets).Select(t=>t.Id.Value).ToArray()},targets);
     }
 }

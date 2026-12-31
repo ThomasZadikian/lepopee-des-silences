@@ -138,15 +138,18 @@ public sealed class NarrativeArtContractTests
         run.KnowsAnalyzedEnemy("").Should().BeFalse();
         var art = Preview(run, battle, actor);
         art.DisplayName.Should().Be("Analyse");
-        art.LegalTargetIds.Should().Equal(enemy.Id.Value);
+        art.LegalTargetIds.Should().BeEquivalentTo([enemy.Id.Value,other.Id.Value]);
+        var guardBefore=actor.Guard;
         var handler = Handler(run);
-        await Reject(handler, run, actor, CombatArts.AnalyseSkill, other.Id.Value, null);
+        await Reject(handler, run, actor, CombatArts.AnalyseSkill, ally.Id.Value, null);
         await Reject(handler, run, actor, CombatArts.TelekinesisSkill, enemy.Id.Value, CombatArts.Advance);
         actor.Mana.Should().Be(100);
         var cast = await handler.Handle(new(run.Id.Value, CombatArts.AnalyseSkill, enemy.Id.Value, ActorId: actor.Id.Value), default);
         cast.Events.First().Visual.Should().Be("grimoire");
         run.KnowsAnalyzedEnemy(enemy.SourceDefinitionKey).Should().BeTrue();
         enemy.StatusEffects.Should().NotContain(e => e.Key == ThomasTalents.Analyzed);
+        actor.Guard.Should().Be(guardBefore+5);
+        cast.Events.First().ThreatenedTargetIds.Should().BeEquivalentTo([enemy.Id.Value,other.Id.Value]);
         enemy.CurrentVitality.Should().Be(enemy.MaxVitality);
         actor.Mana.Should().Be(90);
     }

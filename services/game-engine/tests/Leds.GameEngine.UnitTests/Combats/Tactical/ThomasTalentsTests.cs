@@ -44,27 +44,16 @@ public sealed class ThomasTalentsTests
     }
 
     [Fact]
-    public void EachLegalFourRankBuildCanEquipAnyOfThreeMajorTechniquesAndTheFinal()
+    public void NewKitDoesNotReinterpretHistoricalAnalystTalents()
     {
+        var old = Enumerable.Range(1,5).Select(rank=>ThomasTalents.Node(1,rank)).Append(ThomasTalents.Final).ToArray();
+        SatyrTalents.Skills(old).Should().ContainSingle(s=>s.Key==SatyrTalents.ManaBreath && s.BasePower==7);
+        var fire = Enumerable.Range(1,5).Select(SatyrTalents.Fire).ToArray();
         var tree = Leds.GameEngine.Application.Runs.ChangeRunTalents.HeroTalentTrees.For("character.thomas")!;
-        var prefixes = tree.Rings.Take(4).Aggregate(new List<string[]> { Array.Empty<string>() },
-            (prefixes, rank) => prefixes.SelectMany(current => rank
-                .Where(slot => slot.Requires.All(current.Contains)).Select(slot => current.Append(slot.Talent.Key).ToArray())).ToList());
-        prefixes.Should().HaveCount(45);
-        var majors = new[] { ThomasTalents.Erudition, ThomasTalents.Alteration, ThomasTalents.Alert };
-        foreach (var prefix in prefixes)
-        {
-            ThomasTalents.Skills(prefix).Should().NotContain(skill => majors.Contains(skill.Key) || skill.Key == ThomasTalents.Synthesis);
-            foreach (var choice in tree.Rings[4])
-            {
-                var full = tree.ValidateSelection([.. prefix, choice.Talent.Key, ThomasTalents.Final]);
-                var skills = ThomasTalents.Skills(full);
-                skills.Should().ContainSingle(skill => majors.Contains(skill.Key));
-                skills.Should().Contain(skill => skill.Key == ThomasTalents.Synthesis);
-                skills.Should().HaveCountLessThanOrEqualTo(4);
-            }
-        }
-        tree.Heroic.Should().BeNull();
+        tree.ValidateSelection(fire).Should().Equal(fire);
+        var kit=SatyrTalents.Skills(fire);
+        kit.Should().ContainSingle(s=>s.Key==SatyrTalents.ManaBreath&&s.BasePower==10&&s.EmotionalRegister=="neutral");
+        kit.Should().ContainSingle(s=>s.Key==SatyrTalents.Burn&&s.BasePower==12);
     }
 
     [Fact]

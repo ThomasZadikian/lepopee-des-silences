@@ -1,4 +1,4 @@
-﻿using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Common;
 
@@ -136,7 +136,7 @@ public sealed class CombatStatusEffect
             throw new DomainException("Status effect key is required.");
         if (!isPermanent && durationTicks <= 0)
             throw new DomainException("Status effect duration must be positive.");
-        if (stacks < 1 || (stacks > 5 && !IsVitalityPeriodicKind(kind, tickInterval)))
+        if (stacks < 1 || (stacks > 5 && !IsVitalityPeriodicKind(kind, tickInterval) && key!=Tactical.SatyrTalents.Friction))
             throw new DomainException("Status effect stacks must be between one and five.");
         if (kind == StatusEffectKind.AffinityModifier
             && (emotionalType is null || (affinityOutcome is null && magnitude == 0)))
@@ -196,7 +196,7 @@ public sealed class CombatStatusEffect
     public void Reinforce(CombatStatusEffect reinforcement, int maxStacks = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(reinforcement);
-        var cappedMaximum = Math.Max(1, IsVitalityPeriodic ? maxStacks : Math.Min(5, maxStacks));
+        var cappedMaximum = Math.Max(1, IsVitalityPeriodic || Key==Tactical.SatyrTalents.Friction ? maxStacks : Math.Min(5, maxStacks));
         foreach (var origin in reinforcement.StackOrigins)
         {
             if (_stackOrigins.Count >= cappedMaximum)
@@ -211,7 +211,7 @@ public sealed class CombatStatusEffect
 
     public void Reinforce(int additionalStacks, int maxStacks = int.MaxValue)
     {
-        var cappedMaximum = Math.Max(1, IsVitalityPeriodic ? maxStacks : Math.Min(5, maxStacks));
+        var cappedMaximum = Math.Max(1, IsVitalityPeriodic || Key==Tactical.SatyrTalents.Friction ? maxStacks : Math.Min(5, maxStacks));
         for (var index = 0; index < Math.Max(0, additionalStacks); index++)
         {
             if (_stackOrigins.Count >= cappedMaximum)
@@ -247,17 +247,17 @@ public sealed class CombatStatusEffect
     /// for the actual, schedule-advancing computation, which this mirrors exactly).
     /// Returns 0 for non-periodic effects.
     /// </summary>
-    public int PeekPerTickAmount(int maxVitalityForPercent = 0)
+    public int PeekPerTickAmount(int maxVitalityForPercent = 0,decimal multiplier=1m)
     {
         if (!IsPeriodic)
             return 0;
 
-        return PerTickAmountAt(NextTickAtTick, maxVitalityForPercent);
+        return PerTickAmountAt(NextTickAtTick, maxVitalityForPercent,multiplier);
     }
 
     // Resolve percentages once over the accumulated power; distribute integer rounding
     // across applications so per-source critical rolls cannot lose or invent HP.
-    public int[] TickAmountsByStack(int scheduledTick, int maxVitalityForPercent)
+    public int[] TickAmountsByStack(int scheduledTick, int maxVitalityForPercent,decimal multiplier=1m)
     {
         var amounts = new int[Stacks];
         decimal cumulative = 0;
@@ -270,7 +270,7 @@ public sealed class CombatStatusEffect
                 ? maxVitalityForPercent * (decimal)magnitude / 100m : magnitude;
             if (origin.ExtraHealingUntilTick is { } until && scheduledTick <= until)
                 raw += 1;
-            cumulative += raw;
+            cumulative += raw*multiplier;
             int rounded = (int)Math.Clamp(Math.Round(cumulative), 0m, int.MaxValue);
             amounts[i] = rounded - previous;
             previous = rounded;
@@ -278,10 +278,10 @@ public sealed class CombatStatusEffect
         return amounts;
     }
 
-    private int PerTickAmountAt(int tick, int maxVitalityForPercent)
+    private int PerTickAmountAt(int tick, int maxVitalityForPercent,decimal multiplier=1m)
     {
         if (IsVitalityPeriodic)
-            return TickAmountsByStack(tick, maxVitalityForPercent).Sum();
+            return TickAmountsByStack(tick, maxVitalityForPercent,multiplier).Sum();
         var perStack = IsMagnitudePercentOfMax
             ? (int)Math.Round(maxVitalityForPercent * (Magnitude / 100.0)) : Magnitude;
         return perStack * Stacks;
@@ -294,7 +294,7 @@ public sealed class CombatStatusEffect
     /// set, each tick's amount is computed as a percentage of <paramref name="maxVitalityForPercent"/>
     /// instead of the flat <see cref="Magnitude"/>.
     /// </summary>
-    public int ConsumeDueTicks(int currentTick, int maxVitalityForPercent = 0, Func<int,int,int>? transformTick = null)
+    public int ConsumeDueTicks(int currentTick, int maxVitalityForPercent = 0, Func<int,int,int>? transformTick = null,decimal multiplier=1m)
     {
         if (!IsPeriodic)
             return 0;
@@ -302,7 +302,7 @@ public sealed class CombatStatusEffect
         var total = 0;
         while (NextTickAtTick <= currentTick && NextTickAtTick <= ExpiresAtTick)
         {
-            int amount = PerTickAmountAt(NextTickAtTick, maxVitalityForPercent);
+            int amount = PerTickAmountAt(NextTickAtTick, maxVitalityForPercent,multiplier);
             total = (int)Math.Clamp((long)total + (transformTick?.Invoke(NextTickAtTick, amount) ?? amount), 0, int.MaxValue);
             NextTickAtTick += TickInterval;
         }

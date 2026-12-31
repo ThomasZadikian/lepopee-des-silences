@@ -195,10 +195,13 @@ public sealed class JourneyExperience
             if(h==null||string.IsNullOrEmpty(h.Owner)||!CharacterArts.IsEligible(h.Owner)||Owner(h.Owner)!=h.Owner||
                 h.Total<0||h.Talents==null||result.party.ContainsKey(h.Owner))throw new InvalidDataException("Personnage invalide.");
             JourneyHero restored;
-            try{restored=result.Build(h.Owner,h.Total,h.Talents);}
+            bool legacySatyr=h.Owner=="character.thomas"&&h.Talents.Length>0&&h.Talents.All(key=>
+                key==ThomasTalents.Final||Enumerable.Range(1,3).Any(branch=>Enumerable.Range(1,5).Any(rank=>key==ThomasTalents.Node(branch,rank))));
+            try{restored=result.Build(h.Owner,h.Total,legacySatyr?[]:h.Talents);}
             catch(ConflictException ex){throw new InvalidDataException("Talents invalides.",ex);}
-            if(restored.Completed!=h.Completed||restored.Available!=h.Available||restored.Remainder!=h.Remainder||
-                !restored.Talents.SequenceEqual(h.Talents))throw new InvalidDataException("Solde d’expérience incohérent.");
+            if(restored.Completed!=h.Completed||restored.Remainder!=h.Remainder||
+                (!legacySatyr&&(restored.Available!=h.Available||!restored.Talents.SequenceEqual(h.Talents)))||
+                (legacySatyr&&(h.Available<0||h.Available+h.Talents.Count(k=>k!=ThomasTalents.Final)!=restored.Available||h.Talents.Distinct().Count()!=h.Talents.Length)))throw new InvalidDataException("Solde d’expérience incohérent.");
             result.party.Add(h.Owner,restored);
         }
         foreach(var id in data.Receipts)

@@ -59,7 +59,11 @@ public sealed record TacticalImpactDto(
     TacticalDamageCredit? DamageCredit = null,
     /// <summary>Resolved shield and reflected-contact cues; they never add a damage event.</summary>
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<TacticalReflectionCueDto>? ReflectionCues = null);
+    IReadOnlyList<TacticalReflectionCueDto>? ReflectionCues = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool FireAbsorbed = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool LightningMarkConsumed = false);
 
 public sealed record TacticalReflectionCueDto(string Kind, string Phase, Guid OtherId);
 

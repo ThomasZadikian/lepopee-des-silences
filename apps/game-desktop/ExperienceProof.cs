@@ -85,7 +85,8 @@ internal static class ExperienceProof
                     "Coût du final ou niveau de combat incorrect.");
                 plan=next;
             }
-            Check(plan.Hero.Talents.Contains(HeroTalentTrees.For(plan.Hero.Owner)!.Capstone!.Key)
+            var talentTree=HeroTalentTrees.For(plan.Hero.Owner)!;
+            Check((talentTree.Capstone is { } capstone?plan.Hero.Talents.Contains(capstone.Key):plan.Hero.Talents.Length==5)
                 &&full.Read(key).Talents.Length==0,"Parcours incomplet ou modifié avant validation.");
         }
         GD.Print("JOURNEY_XP_OK");

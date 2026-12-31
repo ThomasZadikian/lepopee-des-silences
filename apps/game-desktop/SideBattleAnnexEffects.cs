@@ -14,7 +14,7 @@ public partial class SideBattle
             {
                 var unit=roster.FirstOrDefault(u=>u.Combatant.Id==seat.Id);
                 var stacks=unit?.Combatant.StatusEffects.Where(e=>e.Key is AnnexEnemySkills.StonePhysical or AnnexEnemySkills.StoneMagic or AnnexEnemySkills.Claw).Sum(e=>e.Magnitude/2)??0;
-                if(stacks==0||!frames.TryGetValue(seat.Id,out var frame))continue;
+                if(stacks==0||unit is null||BattleStatusPaint.Selected(unit.Combatant.StatusEffects,visualClock)!=BattleStatusPaint.Mark.Stone||!frames.TryGetValue(seat.Id,out var frame))continue;
                 for(int i=0;i<Math.Min(stacks,12);i++)
                 {
                     float a=i*2.39996f+(reduced?0:visualClock*.35f);

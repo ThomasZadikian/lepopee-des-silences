@@ -106,7 +106,7 @@ public sealed record TacticalCombatRuntimeDto(
         {
             if (skill.Key == PorteurInnate.Key)
                 descriptions[skill.Key] = PorteurInnate.Description;
-            else if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
+            else if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? SatyrTalents.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
                 descriptions[skill.Key] = description;
         }
         foreach(var skill in combat.Allies.Concat(combat.Enemies).SelectMany(unit=>unit.Skills))
@@ -119,6 +119,8 @@ public sealed record TacticalCombatRuntimeDto(
     {
         if (actor == combat.CounterGuardPorteur)
             return combat.PorteurTalentProgression;
+        if (SatyrTalents.IsSatyr(actor) && actor.PermanentSkills.Any(s=>s.Key==SatyrTalents.ManaBreath))
+            return new(5,SatyrTalents.Points(actor),false);
         if (ThomasTalents.IsThomas(actor))
         {
             var points = Enumerable.Range(1, 5).Count(rank =>
@@ -241,7 +243,7 @@ public sealed record TacticalCombatRuntimeDto(
         // Only the active allied actor's predictions are used. Don't inflate every
         // response with forecasts for skills the player cannot select on this turn.
         var forecasts = combat.ActiveCombatantId == actor.Id.Value && actor.Side == CombatantSide.Player
-            ? targets.Select(Forecast).OfType<TacticalTargetPreviewDto>().ToArray()
+            ? (skill.Key==SatyrTalents.ManaBreath?combat.Enemies.Where(e=>!e.IsDefeated):targets).Select(Forecast).OfType<TacticalTargetPreviewDto>().ToArray()
             : [];
 
         TacticalTargetPreviewDto? Forecast(Combatant target)

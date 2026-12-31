@@ -98,6 +98,8 @@ public static class HeroTalentTrees
         "mina.the-world.5" => ["mina.the-world.4"],
         "mina.crazy-diamond.3" => ["mina.crazy-diamond.2"],
         "mina.crazy-diamond.5" => ["mina.crazy-diamond.4"],
+        "satyr.fire.3" => ["satyr.fire.1"],
+        "satyr.thunder.3" or "satyr.thunder.5" => ["satyr.thunder.1"],
         "thomas.branch-2.2" => ["thomas.branch-2.1"],
         "thomas.branch-2.3" => ["thomas.branch-2.2"],
         _ => []
@@ -143,29 +145,24 @@ public static class HeroTalentTrees
         return upgrades;
     }
 
+    // Water is deliberately empty until its design is approved.
     private static readonly HeroTalentTree Thomas = new(
-        new(ThomasTalents.Analyst, "Analyste", ThomasTalents.AnalystDescription + " Coût : 8 mana."),
+        new(SatyrTalents.ManaBreath, "Souffle de mana", "Libère une vague de mana sur tous les ennemis, leur infligeant des dégâts magiques neutres. Coût : 12 PM."),
         [
-            Branch("Branche 1", "thomas.branch-1",
-                ("Point faible", "Les techniques de Thomas contre un ennemi qu’il a analysé deviennent super efficaces, sans contourner ses immunités."),
-                ("Faille partagée", "L’ennemi analysé subit 5 % de dégâts directs supplémentaires de tous les alliés."),
-                ("Lecture défensive", "Si le type naturel de l’ennemi analysé est super efficace contre Thomas, ses techniques super efficaces contre Thomas deviennent neutres."),
-                ("Érudition", "Analyse tous les ennemis du rang visé sans infliger de dégâts. Coût : 14 mana. Recharge : 2 tours."),
-                ("Connaissance durable", "Le type d’ennemi analysé reste connu d’une traversée à l’autre. La fiche est accessible dès la rencontre ; les bonus de combat exigent une nouvelle analyse.")),
-            Branch("Branche 2", "thomas.branch-2",
-                ("Analyse alliée", "Analyste peut cibler un autre allié. Pendant 4 de ses tours, il subit 15 % de dégâts directs neutres ou super efficaces en moins."),
-                ("Lien mutuel", "Lie Thomas à un allié déjà analysé pour 4 tours de Thomas. Quand l’un touche directement un ennemi, l’autre frappe cette même cible si elle est en vie et qu’il peut agir. Une fois par action. Coût : 14 mana. Recharge : 3 tours."),
-                ("Attaque mutuelle", "L’attaque de soutien de l’allié devient super efficace sans contourner les immunités."),
-                ("Altération", "Change l’affinité de l’ennemi au type choisi et rend ses techniques neutres pendant 3 de ses tours. Coût : 18 mana. Recharge : 3 tours."),
-                ("Appui d’analyse", "La première analyse de chaque ennemi par Analyste donne 3 points de garde à l’autre allié vivant qui a le moins de garde.")),
-            Branch("Tactique", "thomas.branch-3",
-                ("Notes de terrain", "La première analyse de chaque ennemi par Analyste rend 2 mana à Thomas."),
-                ("Premier constat", "La première analyse de chaque ennemi par Analyste donne 4 points de garde à Thomas."),
-                ("Vue d’ensemble", "Depuis le rang Milieu, Analyste inflige 15 % de dégâts supplémentaires."),
-                ("Temps d’avance", "Un coup d’Analyste qui retire des PV ou de la garde à un ennemi déjà analysé donne +15 % de vitesse à Thomas jusqu’à la fin de son prochain tour. Se rafraîchit sans se cumuler."),
-                ("Alerte tactique", ThomasTalents.AlertDescription))
-        ],
-        new(ThomasTalents.Final, "Synthèse tactique", ThomasTalents.SynthesisDescription));
+            Branch("Maîtrise des flammes", "satyr.fire",
+                ("Brûlure", "Envoie une gerbe de flamme sur un ennemi. Coût : 8 PM."),
+                ("Absorption des flammes", "Les attaques de Feu qui touchent Satyr le soignent au lieu de le blesser."),
+                ("Embrasement", "Brûlure applique Embrasement : 7 % des PV maximum par tour et −5 % d’attaque physique pendant 5 tours. Les deux effets se cumulent sans renouveler la durée."),
+                ("Souffle de flamme", "Souffle de mana gagne en puissance (10) et a 10 % de chances par ennemi touché d’appliquer Embrasement. Il reste neutre."),
+                ("Embrasement supérieur", "Les attaques de Satyr infligent 10 % de dégâts supplémentaires aux ennemis souffrant d’Embrasement.")),
+            Branch("Maîtrise de la foudre","satyr.thunder",
+                ("Foudre","Envoie une décharge électrique vers la cible. Coût : 8 PM."),
+                ("Friction","Chaque attaque adverse qui touche Satyr augmente de 2 % les dégâts de sa prochaine attaque de Foudre. Cumulable."),
+                ("Paralysie","Foudre a 10 % de chances de paralyser la cible. Elle passe son prochain tour."),
+                ("Souffle de foudre","Souffle de mana gagne en puissance (10) et a 5 % de chances par ennemi touché d’appliquer Paralysie. Il reste neutre."),
+                ("Éclair","Foudre laisse une marque pendant 2 tours de la cible. Une seconde Foudre qui touche cette cible consume la marque et inflige une décharge de puissance 4 de type Foudre.")),
+            new("Maîtrise de l’eau",[])
+        ], null);
 
     private static readonly HeroTalentTree Mane = new(
         new("skill.mane.compassion", "Compassion", "Soigne un allié de 15 % de ses PV max ou inflige des dégâts magiques de Rupture à un ennemi. Coût : 14 mana."),

@@ -18,6 +18,10 @@ internal sealed record CombatStatusPresentation(
 
         return effect.Key switch
         {
+            SatyrTalents.Friction => new([Percent("Dégâts de la prochaine attaque de Foudre", value)],
+                "Chaque attaque adverse qui touche Satyr ajoute 2 %. Toute la charge est consommée par sa prochaine attaque de type Foudre.",buff),
+            SatyrTalents.LightningMark => new(Detail:"La prochaine Foudre qui touche cette cible consume la marque et déclenche Éclair (puissance 4, Foudre).",Polarity:debuff),
+            CampaignStatusCatalog.ParalysisKey => new(Detail:"Empêche le prochain tour de la cible.",Polarity:debuff),
             CombatArts.VeilStatus => new([Percent("Dégâts subis", -effect.Magnitude)],
                 "Réduit tous les dégâts subis pendant trois tours du bénéficiaire.", buff),
             "prologue.veilleur.disparition" => new(Detail:

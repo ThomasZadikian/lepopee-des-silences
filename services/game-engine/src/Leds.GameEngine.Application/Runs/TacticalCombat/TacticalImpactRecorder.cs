@@ -107,6 +107,8 @@ public static class TacticalImpactRecorder
                 : [(Id: cue.ProtectedId, Cue: new TacticalReflectionCueDto(cue.Kind, "shield", cue.AttackerId))])
             .ToLookup(item => item.Id, item => item.Cue);
 
+        var lightningDischarges=logEntries?.Where(e=>e.Type=="LightningMarkConsumed").SelectMany(e=>e.TargetIds).ToHashSet();
+        var fireAbsorptions=logEntries?.Where(e=>e.Type=="FireAbsorbed").SelectMany(e=>e.TargetIds).ToHashSet();
         var impacts = new List<TacticalImpactDto>();
 
         foreach (var snapshot in before)
@@ -151,7 +153,9 @@ public static class TacticalImpactRecorder
             // la vitalité intacte (dégâts annulés à zéro) mais reste un événement à afficher —
             // sans cette clause, un coup immunisé ne produirait aucun impact du tout.
             var reflectionCues = reflections?[snapshot.CombatantId].Distinct().ToArray() is { Length: > 0 } cues ? cues : null;
-            if (reflectionCues is null && delta == 0 && !newlyDefeated && !missed && !dodged && guardAbsorbed == 0 && effectiveness != "Immune"
+            var fireAbsorbed=fireAbsorptions?.Contains(snapshot.CombatantId)==true;
+            var lightningConsumed=lightningDischarges?.Contains(snapshot.CombatantId)==true;
+            if (!lightningConsumed && !fireAbsorbed && reflectionCues is null && delta == 0 && !newlyDefeated && !missed && !dodged && guardAbsorbed == 0 && effectiveness != "Immune"
                 && guardGranted == 0 && applied.Length == 0 && !periodicChanged && !nonVitalityChanged && !maxChanged)
                 continue;
 
@@ -170,7 +174,7 @@ public static class TacticalImpactRecorder
                     && criticalIds?.Contains(snapshot.CombatantId) == true,
                 Dodged: dodged,
                 DamageCredit: creditedReactions?[snapshot.CombatantId].Distinct().Take(2).ToArray() is [var credit] ? credit : null,
-                ReflectionCues: reflectionCues));
+                ReflectionCues: reflectionCues, FireAbsorbed:fireAbsorbed, LightningMarkConsumed:lightningConsumed));
         }
 
         return impacts;

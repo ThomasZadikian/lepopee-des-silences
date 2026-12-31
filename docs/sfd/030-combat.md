@@ -225,3 +225,10 @@ Voir la [règle précise de Contre-garde](060-porteur-et-talents.md#contre-garde
 ### Règles des Arts personnels
 
 Un personnage peut détenir plusieurs Arts propres. Après déblocage de cette catégorie par le scénario, une invocation valide en combat consomme du mana et compte dans la limite initiale d’une utilisation par personnage et par combat, tous Arts confondus ; un Art donné ne peut jamais être invoqué deux fois dans le même combat selon la règle initiale. Un ciblage abandonné n’est pas une utilisation. Hors combat les utilisations sont illimitées. Les quatre Arts personnels figurent dans le registre ; leur raccordement aux commandes de combat attend la validation des effets individuels.
+
+
+### Affinités élémentaires des états (lots Feu et Foudre Satyr)
+
+Le catalogue `CampaignStatusElements` associe une identité élémentaire à chaque état, indépendante d'un éventuel modificateur d'affinité. Embrasement = Feu ; Friction, Paralysie et Marque Éclair = Foudre ; Poison et armure/griffe de pierre, colle pâteuse et tunnel = Terre ; Malédiction, Aveuglement, Illusion infinie et Disparition = Ténèbres ; Ébloui, Compassion (soins et blessure persistante), Confiance et protection de Compassion = Lumière ; bombes, traces, Contrecoup, Sillage d'or et états génériques = Neutre. L'aura brûlante de la Salamandre est déjà Feu.
+
+Les dégâts périodiques utilisent le même profil défensif que les attaques (faiblesse ×1,5, résistance ×0,75), au déclenchement et avant l'arrondi cumulatif des piles. Pas de modification de la durée, du malus de caractéristiques, du soin ni de la cadence. Chaque pile conserve son origine et son jet critique ; les dégâts et soins cumulés partagent l'échéance initiale. La fiche de l'état indique son élément.

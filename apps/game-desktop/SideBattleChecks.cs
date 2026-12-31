@@ -86,13 +86,9 @@ public partial class SideBattle
         CommandKey(Key.R);
         await DrawPage("arts");
         CommandKey(Key.Enter);
-        if(selection?.Order.Key!=CombatArts.AnalyseSkill)throw new Exception("Art de Satyr indisponible.");
-        if(AttackTargetSelection||view.Enemies.Any(e=>GaugeFor(e.Combatant).Visible))
-            throw new Exception("Le choix d'une cible d'Analyse n'est pas une attaque.");
-        Choose(sentinel);
         FinishReplay();
         await DrawPage("analysis");
-        if(inspecting!=sentinel || !HasAtlas || !view.Enemies.Single(e=>e.Combatant.Id==sentinel).CanInspect)
+        if(!HasAtlas || !view.Enemies.All(e=>e.CanInspect))
             throw new Exception("Analyse n’ouvre pas la fiche révélée.");
         CommandKey(Key.Enter);
         await DrawPage("enemy-atlas");

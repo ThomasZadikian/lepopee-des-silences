@@ -398,7 +398,12 @@ public partial class SideBattle : Control
             else result=await session.Send(order);
             pendingOrder=null;
             if (!IsInsideTree()) return;
-            pendingProfile=result.Events.FirstOrDefault(e=>e.SkillKey==CombatArts.AnalyseSkill && e.ActorId==order.Actor)?.TargetId;
+            var analysis=result.Events.FirstOrDefault(e=>e.SkillKey==CombatArts.AnalyseSkill&&e.ActorId==order.Actor);
+            pendingProfile=analysis==null?null:result.Combat.Enemies
+                .Where(e=>e.CanInspect&&e.Combatant.CurrentVitality>0&&
+                    (analysis.ThreatenedTargetIds?.Contains(e.Combatant.Id)??e.Combatant.Id==analysis.TargetId))
+                .OrderByDescending(e=>e.Combatant.EnemyTalents?.Talents.Count??0)
+                .Select(e=>(Guid?)e.Combatant.Id).FirstOrDefault();
             Enqueue(result.Events);
             if (result.Events.Count == 0) journal.Add($"{Active?.Combatant.DisplayName} · Fin du tour");
             panel = hint = ""; selection = null; page = 0; Next();
