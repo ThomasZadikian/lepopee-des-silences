@@ -15,6 +15,9 @@ internal static class BattleMotionTiming
         if(e.SkillKey=="skill.intro.particule.chuchotement")return new(2.1f,1.23f);
         if(e.SkillKey=="skill.intro.salamandre.gerbe-de-flamme")return new(1.85f,.93f);
         if(e.SkillKey=="talent.intro.salamandre.aura-brulante")return new(1.18f,.68f);
+        if(e.SkillKey=="skill.satyr.stalactite-fall")return new(1.25f,.65f);
+        if(e.SkillKey=="skill.satyr.ice-burst")return new(1.65f,.91f);
+        if(e.SkillKey?.StartsWith("skill.satyr.",StringComparison.Ordinal)==true && Leds.GameEngine.Domain.Combats.Tactical.SatyrTalents.IsIceSkill(e.SkillKey))return new(1.7f,.95f);
         if(e.SkillKey=="skill.satyr.lightning")return new(1.48f,.91f);
         if(e.SkillKey is "skill.satyr.burn" or "skill.satyr.mana-breath")return new(1.95f,1.18f);
         if(e.SkillKey=="skill.porteur.perce-nuit")return new(1.34f,PerceContact);

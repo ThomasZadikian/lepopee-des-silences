@@ -702,6 +702,7 @@ public partial class SideBattle
                 BattlePaint.DrawLightning(this,origin+new Vector2(source.Bounds.Size.X*.18f,-source.Bounds.Size.Y*.06f),
                     boltDest.Bounds.GetCenter()+Offset(boltTarget),ActionClock,ActionContact,reduced);
             DrawCombatItemFlight(cue,origin);
+            DrawIceAction(cue,origin);
             foreach(var id in ids)
             {
                 var dest=frames.GetValueOrDefault(id);
@@ -935,11 +936,11 @@ public partial class SideBattle
             DrawClearingForeground();DrawAnnexLayer(true);
             ScreenTransform();DrawVictory();checkingDraw=false;return;
         }
-        DrawRankGround();MarkFormation();DrawCombatVeil();DrawInvocationLight();DrawImpactPigment();DrawArtSeal();DrawDreamEyeLight();
+        DrawRankGround();DrawIceGround();MarkFormation();DrawCombatVeil();DrawInvocationLight();DrawImpactPigment();DrawArtSeal();DrawDreamEyeLight();
         Figures();DrawPersistentFigures();DrawAnnexEffects(persistent:true);
         battleDepth?.DrawForeground(this,visualClock,reduced);
         DrawClearingForeground();DrawAnnexLayer(true);
-        DrawActiveStatusMarks();
+        DrawActiveStatusMarks();DrawIceMarks();
         if(phase=="action"&&elapsed<motionDuration&&cue?.SkillKey==PrologueEnemySkills.Whisper&&frames.TryGetValue(cue.ActorId,out var waveSource))
             DrawWhisperWave(waveSource.Bounds.GetCenter()+Offset(cue.ActorId));
         DrawAnnexEffects(persistent:false);

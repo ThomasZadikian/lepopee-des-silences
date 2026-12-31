@@ -61,7 +61,8 @@ public sealed record CombatantStatusEffectDto(
             or "hall.butler.tea-magic" or "hall.butler.tea-exposure"
             || Domain.Runs.EngravedStones.IsStatus(effect.Key)
             || effect.Key is Domain.Combats.Tactical.CampaignStatusCatalog.DazzledKey or Domain.Combats.Tactical.CampaignStatusCatalog.ParalysisKey
-                or Domain.Combats.Tactical.SatyrTalents.LightningMark ? 1 : 0;
+                or Domain.Combats.Tactical.SatyrTalents.LightningMark or Domain.Combats.Tactical.SatyrTalents.FrostArmorStatus
+                or Domain.Combats.Tactical.SatyrTalents.ColossusStatus or Domain.Combats.Tactical.SatyrTalents.ColossusTaunt ? 1 : 0;
 
         return new(
             effect.Key, effect.DisplayName, effect.Kind.ToString(), effect.Stat.ToString(),

@@ -41,7 +41,8 @@ public static class TacticalActionVisual
             string.Equals(actor.SourceDefinitionKey, "character.mina", StringComparison.OrdinalIgnoreCase))
             return MinaBear;
         if(skill.Key==SatyrTalents.ManaBreath)return skill.Tags.Contains(SatyrTalents.Fire(4))?"satyr-mana-flame":
-            skill.Tags.Contains(SatyrTalents.Thunder(4))?"satyr-mana-thunder":"magic";
+            skill.Tags.Contains(SatyrTalents.Thunder(4))?"satyr-mana-thunder":skill.Tags.Contains(SatyrTalents.Ice(4))?"satyr-mana-ice":"magic";
+        if(SatyrTalents.IsIceSkill(skill.Key))return skill.Key["skill.".Length..].Replace('.','-');
         // The attacking figure is the bear, not Mina. Preserve the dedicated heal cast.
         if (skill.Key == MinaCombatKit.Restoration || (skill.Key == MinaCombatKit.StandProud && skill.SkillType != "Heal"))
             return MinaBear;

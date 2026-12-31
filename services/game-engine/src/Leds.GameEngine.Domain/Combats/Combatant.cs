@@ -685,7 +685,7 @@ public sealed class Combatant
 
     // Final protection boundary; callers may predict it without spending any status.
     public int PreviewIncomingProtectionDamage(int amount)=>
-        PreviewPriestessDamage(Tactical.CombatArts.ReduceIncomingDamage(this,amount));
+        Tactical.SatyrTalents.ReduceColossusDamage(this,PreviewPriestessDamage(Tactical.CombatArts.ReduceIncomingDamage(this,amount)));
 
     public void ApplyDamage(int amount,int? maximumAfterProtection=null,bool physical=true,bool periodic=false)
     {
@@ -707,10 +707,12 @@ public sealed class Combatant
         if(maximumAfterProtection.HasValue)amount=Math.Min(amount,Math.Max(0,maximumAfterProtection.Value));
         if(amount<=0)return;
         if(blessed)RemoveStatusEffect(PriestessBlessingKey);
+        var before=CurrentVitality+Guard;
         RuntimeState.ApplyDamage(amount);
 
         Guard = RuntimeState.CurrentGuard;
         CurrentVitality = RuntimeState.CurrentVitality;
+        Tactical.SatyrTalents.ReceiveColossusDamage(this,before-CurrentVitality-Guard);
         Tactical.AnnexEnemySkills.ReceiveDamage(this,physical);
 
     }
@@ -1111,6 +1113,7 @@ public sealed class Combatant
     {
         var bossAura = TrainingBossAuraPercent(stat);
         var percent = StatModifierPercentSum(stat) + bossAura
+            + (stat is CombatStat.Defense or CombatStat.MagicDefense ? Tactical.SatyrTalents.ArmorDefensePercent(this) : 0)
             - (stat==CombatStat.AttackPower ? Tactical.SatyrTalents.BurningStacks(this)*Tactical.CampaignStatusCatalog.BurningAttackPenalty : 0)
             - (stat==CombatStat.Speed&&_statusEffects.Any(e=>e.Key==Tactical.CampaignStatusCatalog.CurseKey)?Tactical.CampaignStatusCatalog.CurseSpeedPenalty:0);
         var rounding = bossAura != 0 || Tactical.TacticalCombat.IsTrainingBoss(this)

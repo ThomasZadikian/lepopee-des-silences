@@ -13,7 +13,8 @@ public partial class SideBattle
         e.Kind=="Item" || e.SkillKey!=null&&AnnexEnemySkills.IsSkill(e.SkillKey)|| ExpressiveBattlePoses.IsGuard(e) || CombatArts.IsArt(e.SkillKey) ||
         e.SkillKey?.StartsWith("skill.mina.",StringComparison.Ordinal)==true ||
         e.SkillKey?.StartsWith("skill.thomas.",StringComparison.Ordinal)==true ||
-        e.SkillKey is SatyrTalents.ManaBreath or SatyrTalents.Burn or SatyrTalents.Lightning ||
+        e.SkillKey is SatyrTalents.ManaBreath or SatyrTalents.Burn or SatyrTalents.Lightning or SatyrTalents.StalactiteFall or SatyrTalents.IceBurst ||
+        e.SkillKey!=null&&SatyrTalents.IsIceSkill(e.SkillKey)||
         e.SkillKey?.StartsWith("skill.mane.",StringComparison.Ordinal)==true ||
         e.Visual is TacticalActionVisual.MinaBear or "bow" or "crossbow" or "staff" or "magic"
             or "grimoire" or "book" or "sceptre" or "butler-bow" or "butler-tea" ||

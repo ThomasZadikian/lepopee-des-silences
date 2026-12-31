@@ -176,6 +176,20 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 when combat is TacticalCombat maneBattle:
                 ResolveManeSkill(maneBattle, actor, skill, targets, logEntries, allyRedirects, watcherEvents);
                 break;
+            case "SatyrStalactite" when combat is TacticalCombat iceBattle:
+                SatyrTalents.Suspend(iceBattle,actor,targets.Single());
+                logEntries.Add(CreateLog("StatusApplied","Une stalactite se forme au-dessus de la cible.",actor,skill,targets));
+                break;
+            case "SatyrFrostArmor" when combat is TacticalCombat armorBattle:
+                SatyrTalents.ApplyArmor(armorBattle,actor);
+                logEntries.Add(CreateLog("StatusApplied","Satyr s’entoure de givre.",actor,skill,[actor]));
+                break;
+            case "SatyrColossus" when combat is TacticalCombat colossusBattle:
+                if(colossusBattle.AdvanceIceColossus(actor) is {} move)
+                    watcherEvents.Add(TacticalCombatEventDto.Move(actor.Id.Value,actor.DisplayName,move.Rank,move.Previous) with {Automatic=true});
+                SatyrTalents.ApplyColossus(colossusBattle,actor);
+                logEntries.Add(CreateLog("StatusApplied","Satyr devient un Colosse de glace.",actor,skill,[actor]));
+                break;
             case "Damage":
                 // Record actual enemy PV loss for the new innate, including overkill cap.
                 var drainBefore = skill.Key is PorteurInnate.Key or AnnexEnemySkills.Shard or AnnexEnemySkills.Gold
@@ -1089,7 +1103,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var situationalMultiplier = multiplier
                 * (battle is null ? 1m : ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)
                 * ThomasTalents.NeutralTacticalBonus(actor,target,skill,combat.EmotionalAffinityMatrix,attackType)
-                    * ThomasTalents.OutgoingMultiplier(battle, actor, target, skill) * SatyrTalents.OutgoingMultiplier(actor,target))
+                    * ThomasTalents.OutgoingMultiplier(battle, actor, target, skill) * SatyrTalents.OutgoingMultiplier(actor,target)*SatyrTalents.IceBreathMultiplier(actor,skill,target))
                 * ManeTalents.DirectDamageMultiplier(actor, target)
                 * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
                 * (target == miniatureOwner ? .75m : 1m)
@@ -1554,6 +1568,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (skill.Key == MinaCombatKit.StandProud && target.Side == actor.Side)
             skill = MinaCombatKit.StandProudHealing(skill);
         if(skill.Key==AnnexEnemySkills.Stones)skill=AnnexEnemySkills.StoneThrow(AnnexEnemySkills.StoneCount(actor));
+        if(skill.Key==SatyrTalents.Stalactite)skill=SatyrTalents.FallSkill();
         var effect = ResolveEffectType(skill);
         if (effect is not ("Damage" or "Heal") || target.IsDefeated)
             return null;
@@ -1611,7 +1626,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             * TacticalCombat.SentinelDamageMultiplier(actor, target, skill)
             * ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)
                 * ThomasTalents.NeutralTacticalBonus(actor,target,skill,combat.EmotionalAffinityMatrix,attackType)
-            * ThomasTalents.OutgoingMultiplier(combat, actor, target, skill) * SatyrTalents.OutgoingMultiplier(actor,target)
+            * ThomasTalents.OutgoingMultiplier(combat, actor, target, skill) * SatyrTalents.OutgoingMultiplier(actor,target)*SatyrTalents.IceBreathMultiplier(actor,skill,target)
             * ManeTalents.DirectDamageMultiplier(actor, target)
             * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
             * elan * IntrinsicSkillDamageMultiplier(combat,actor,skill));

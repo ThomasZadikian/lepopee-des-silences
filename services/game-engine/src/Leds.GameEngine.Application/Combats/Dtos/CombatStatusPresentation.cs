@@ -18,6 +18,10 @@ internal sealed record CombatStatusPresentation(
 
         return effect.Key switch
         {
+            SatyrTalents.FrostArmorStatus => new([Percent("Défense physique",5),Percent("Défense magique",5)],"Consomme 1 % des PM maximum à chaque tour.",buff),
+            SatyrTalents.SuspendedIce => new(Detail:"La stalactite tombe au prochain tour de son lanceur.",Polarity:debuff),
+            SatyrTalents.ColossusStatus => new([Percent("Dégâts subis",-15*effect.Stacks)],$"{effect.Stacks}/5 charges. Dégâts stockés : {(int)Math.Round(effect.Magnitude*.5m,MidpointRounding.AwayFromZero)}. L’explosion se déclenche uniquement lorsque la dernière charge est brisée.",buff),
+            SatyrTalents.ColossusTaunt => new(Detail:"Attire les attaques ennemies ciblées pendant deux tours.",Polarity:buff),
             SatyrTalents.Friction => new([Percent("Dégâts de la prochaine attaque de Foudre", value)],
                 "Chaque attaque adverse qui touche Satyr ajoute 2 %. Toute la charge est consommée par sa prochaine attaque de type Foudre.",buff),
             SatyrTalents.LightningMark => new(Detail:"La prochaine Foudre qui touche cette cible consume la marque et déclenche Éclair (puissance 4, Foudre).",Polarity:debuff),

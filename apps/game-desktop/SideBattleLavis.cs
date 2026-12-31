@@ -8,7 +8,7 @@ public partial class SideBattle
     private static string StatusCaption(CombatantStatusEffectDto status)
     {
         var name=status.Key==CombatArts.VeilStatus?"Voile":status.DisplayName;
-        if(status.Kind is "DamageOverTime" or "HealOverTime" || status.Key==SatyrTalents.Friction)
+        if(status.Kind is "DamageOverTime" or "HealOverTime" || status.Key is SatyrTalents.Friction or SatyrTalents.ColossusStatus)
             name += status.Stacks > 1 ? $" ×{status.Stacks}" : "";
         if(status.IsPermanent || status.TicksRemaining is not int remaining)return name;
         // The veil lasts through the end of the last protected activation.

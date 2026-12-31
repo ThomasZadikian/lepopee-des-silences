@@ -145,7 +145,7 @@ public static class HeroTalentTrees
         return upgrades;
     }
 
-    // Water is deliberately empty until its design is approved.
+    // Three validated elemental branches share the same five ranks.
     private static readonly HeroTalentTree Thomas = new(
         new(SatyrTalents.ManaBreath, "Souffle de mana", "Libère une vague de mana sur tous les ennemis, leur infligeant des dégâts magiques neutres. Coût : 12 PM."),
         [
@@ -161,7 +161,12 @@ public static class HeroTalentTrees
                 ("Paralysie","Foudre a 10 % de chances de paralyser la cible. Elle passe son prochain tour."),
                 ("Souffle de foudre","Souffle de mana gagne en puissance (10) et a 5 % de chances par ennemi touché d’appliquer Paralysie. Il reste neutre."),
                 ("Éclair","Foudre laisse une marque pendant 2 tours de la cible. Une seconde Foudre qui touche cette cible consume la marque et inflige une décharge de puissance 4 de type Foudre.")),
-            new("Maîtrise de l’eau",[])
+            Branch("Maîtrise de la glace","satyr.ice",
+                ("Stalactite","Crée une stalactite au-dessus de la cible, qui tombe au tour suivant de Satyr. Coût : 8 PM."),
+                ("Terrain de glace","Ralentit tous les ennemis de 30 % pendant 5 tours. Coût : 7 PM, recharge : 3 tours."),
+                ("Armure de givre","+5 % de défense physique et magique pendant 5 tours ; consomme 1 % des PM max par tour. Coût : 5 PM, recharge : 5 tours."),
+                ("Souffle de givre","Souffle de mana gagne en puissance (10). Les ennemis ralentis subissent 10 % de dégâts supplémentaires. Le sort reste neutre."),
+                ("Colosse de glace","Satyr gagne le premier rang et attire les attaques pendant 2 tours. Cinq charges réduisent chacune les dégâts de 15 % ; chaque impact en retire une et stocke 50 % des dégâts reçus. La dernière plaque brisée redistribue les dégâts stockés aux ennemis. Coût : 8 PM, recharge : 2 tours."))
         ], null);
 
     private static readonly HeroTalentTree Mane = new(

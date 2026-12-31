@@ -83,6 +83,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         var events = new List<TacticalCombatEventDto>();
         var guard = 0;
 
+        if(_effectResolver is CombatSkillEffectResolver iceEffects)iceEffects.ResolveIceAutomatic(combat,events,log);
         while (combat.Status == CombatStatus.Active && IsEnemyTurn(combat))
         {
             if (++guard > MaxChainedEnemyTurns)
@@ -103,6 +104,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 bossEffects.ResolveTrainingBossPhases(combat, events, log);
             if (combat.ActiveCombatantId is { } active && combat.Enemies.Any(enemy => enemy.Id.Value == active && !enemy.IsDefeated))
                 log.AddRange(PlayOneTurn(combat, events));
+            if(_effectResolver is CombatSkillEffectResolver iceAfter)iceAfter.ResolveIceAutomatic(combat,events,log);
 
             combat.FailIfAllAlliesDefeated();
             combat.CompleteIfAllEnemiesDefeated();
@@ -112,6 +114,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
 
             combat.AdvanceToNextCombatant();
             events.AddRange(Runs.TacticalCombat.TacticalImpactRecorder.BuildTickEvents(combat));
+            if(_effectResolver is CombatSkillEffectResolver iceNext)iceNext.ResolveIceAutomatic(combat,events,log);
         }
 
         return new TacticalEnemyTurnsResult(log, events);
@@ -141,7 +144,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             var emergeObserved=combat.Allies.Concat(combat.Enemies).ToArray();
             var emergeBefore=Runs.TacticalCombat.TacticalImpactRecorder.Capture(emergeObserved,includeStateEffects:true,combat:combat);
             AnnexEnemySkills.LeaveTunnel(actor);
-            var victim=combat.Allies.Where(a=>!a.IsDefeated).OrderBy(a=>a.CurrentVitality+a.Guard).FirstOrDefault();
+            var victim=combat.Allies.FirstOrDefault(SatyrTalents.Attracts)??combat.Allies.Where(a=>!a.IsDefeated).OrderBy(a=>a.CurrentVitality+a.Guard).FirstOrDefault();
             if(victim!=null)
             {
                 var emergence=AnnexEnemySkills.Emerging();

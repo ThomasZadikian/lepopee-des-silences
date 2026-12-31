@@ -537,6 +537,7 @@ public sealed partial class TacticalCombat : ICombatContext
         {
             var regenerated = Math.Max(1, (int)Math.Floor(combatant.MaxMana * 0.04m));
             combatant.GainMana(regenerated);
+            SatyrTalents.PayArmor(this,combatant);
         }
 
         var metronome = ApplyMetronomeIfActive(combatantId);
@@ -735,6 +736,8 @@ public sealed partial class TacticalCombat : ICombatContext
         ApplySentinelSafeMove(combatant, origin.Rank, rank);
         ConsumeBasicAttackRestriction();
     }
+
+    public CounterGuardRankChange? AdvanceIceColossus(Combatant actor)=>ChangeFormationRank(actor,SideBattleRank.Front,voluntary:true);
 
     public void Flee()
     {

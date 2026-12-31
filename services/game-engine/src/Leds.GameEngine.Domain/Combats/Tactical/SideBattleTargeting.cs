@@ -18,6 +18,9 @@ public static class SideBattleTargeting
                 && ThomasTalents.Effect(other, ThomasTalents.AllyProtection)?.FirstStackSourceId == actor.Id.Value);
 
         var hostile = IsHostile(skill.TargetingType);
+        if(actor.Side==CombatantSide.Enemy&&hostile&&skill.TargetingType=="SingleEnemy"
+            &&combat.Allies.FirstOrDefault(SatyrTalents.Attracts) is {} colossus)
+            return CanReach(combat,actor,skill,colossus)?[colossus]:[];
         return combat.Allies.Concat(combat.Enemies)
             .Where(other => !other.IsDefeated && (skill.TargetingType == "AllyOrEnemy" || (actor.Side != other.Side) == hostile))
             .Where(other => (skill.Key is not (TacticalCombat.WatcherWard or ThomasTalents.Analyst) || other != actor) && CanReach(combat, actor, skill, other))
@@ -46,7 +49,7 @@ public static class SideBattleTargeting
 
         // The Particule's global wave is hostile only. Other historical Map
         // abilities deliberately affect both sides and retain that contract.
-        if (skill.Key is PrologueEnemySkills.Whisper or PrologueEnemySkills.FlameBreath or SatyrTalents.ManaBreath)
+        if (skill.Key is PrologueEnemySkills.Whisper or PrologueEnemySkills.FlameBreath or SatyrTalents.ManaBreath or SatyrTalents.IceTerrain)
             return combat.Allies.Concat(combat.Enemies)
                 .Where(other => !other.IsDefeated && other.Side != actor.Side).ToArray();
 

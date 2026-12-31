@@ -6,7 +6,7 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 // disappear on their real contact/expiry boundary, never on a UI-maintained timer.
 internal static class BattleStatusPaint
 {
-    internal enum Mark { Poison, Curse, Slow, Dazzled, Burn, Restore, Guard, Blind, Silence, Stun, Buff, Debuff, Friction, Paralysis, LightningMark, Frenzy, Miniature, TimeStop, Veil, Stone }
+    internal enum Mark { Poison, Curse, Slow, Dazzled, Burn, Restore, Guard, Blind, Silence, Stun, Buff, Debuff, Friction, Paralysis, LightningMark, Frenzy, Miniature, TimeStop, Veil, Stone, FrostArmor, Colossus }
     internal static Mark[] Resolve(IEnumerable<CombatantStatusEffectDto> effects,bool alive)
         =>alive?effects.Select(Classify).OfType<Mark>().Distinct().OrderBy(m=>m).ToArray():[];
     private static Mark? Classify(CombatantStatusEffectDto e)
@@ -16,6 +16,8 @@ internal static class BattleStatusPaint
             ||e.Key.Contains("regard-infini")||e.Key.Contains("disparition"))return null;
         return e.Key switch
         {
+            SatyrTalents.FrostArmorStatus=>Mark.FrostArmor,SatyrTalents.ColossusStatus=>Mark.Colossus,
+            SatyrTalents.SuspendedIce or SatyrTalents.ColossusTaunt or SatyrTalents.PendingIceBurst=>null,
             SatyrTalents.Friction=>Mark.Friction,CampaignStatusCatalog.ParalysisKey=>Mark.Paralysis,SatyrTalents.LightningMark=>Mark.LightningMark,
             "talent.porteur.frenesie"=>Mark.Frenzy,"mina.miniature"=>Mark.Miniature,"mina.world.stop" when e.Kind=="Stun"=>Mark.TimeStop,
             CombatArts.VeilStatus=>Mark.Veil,AnnexEnemySkills.StonePhysical or AnnexEnemySkills.StoneMagic or AnnexEnemySkills.Claw=>Mark.Stone,
@@ -46,7 +48,7 @@ internal static class BattleStatusPaint
         var c=r.GetCenter();float h=r.Size.Y,w=r.Size.X;
         float s=Mathf.Clamp(h/105f,.75f,1.35f);
         var selected=Selected(effects,clock);
-        if(selected is not Mark mark || mark is Mark.Frenzy or Mark.Miniature or Mark.TimeStop or Mark.Veil or Mark.Stone)return;
+        if(selected is not Mark mark || mark is Mark.Frenzy or Mark.Miniature or Mark.TimeStop or Mark.Veil or Mark.Stone or Mark.FrostArmor or Mark.Colossus)return;
         // The state icons and their durations are never rotated; only the world effect is.
         {
             for(int i=0;i<3;i++)
@@ -151,6 +153,7 @@ internal static class BattleStatusPaint
         if(Selected(alternating,0)!=Mark.Friction||Selected(alternating,1.99f)!=Mark.Friction||
             Selected(alternating,2)!=Mark.Paralysis||Selected(alternating,4)!=Mark.LightningMark||Selected(alternating,6)!=Mark.Friction)
             throw new Exception("Le relais des états doit durer deux secondes sans modifier leur durée de combat.");
+        SideBattle.VerifyIcePaint();
         GD.Print("SATYR_STATE_ROTATION_OK");
         GD.Print("BATTLE_STATUS_VISUALS_OK");
     }

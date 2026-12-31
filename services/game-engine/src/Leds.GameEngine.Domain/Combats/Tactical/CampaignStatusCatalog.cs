@@ -35,6 +35,7 @@ public static class CampaignStatusCatalog
         if(actor.StatusEffects.Any(e=>e.Key==ParalysisKey&&clock>=e.ExpiresAtTick-1))
             actor.RemoveStatusEffect(ParalysisKey);
         SatyrTalents.ExpireMarkAfterActivation(battle,actor);
+        SatyrTalents.ExpireIceAfterActivation(battle,actor);
     }
     public static bool Replaces(CombatStatusEffect effect)=>
         (effect.Key==SlowKey&&effect.IsMagnitudePercentOfBaseStat)||effect.Key==DazzledKey;

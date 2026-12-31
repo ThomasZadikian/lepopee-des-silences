@@ -1,3 +1,6 @@
+using Leds.GameEngine.Application.Combats.Tactical;
+using Leds.SharedBuildingBlocks.Time;
+using Moq;
 using FluentAssertions;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Progression;
@@ -119,7 +122,7 @@ public sealed class SatyrFlameTests
     public void MixedBranchesRespectRingFourAlternativesAndNeutralManaBreath()
     {
         var tree=HeroTalentTrees.For("character.thomas")!;
-        tree.Rings[3].Select(slot=>slot.Talent.Key).Should().BeEquivalentTo([SatyrTalents.Fire(4),SatyrTalents.Thunder(4)]);
+        tree.Rings[3].Select(slot=>slot.Talent.Key).Should().BeEquivalentTo([SatyrTalents.Fire(4),SatyrTalents.Thunder(4),SatyrTalents.Ice(4)]);
         string[] mixed=[SatyrTalents.Thunder(1),SatyrTalents.Thunder(2),SatyrTalents.Fire(3),SatyrTalents.Thunder(4)];
         // Fire 3 has an explicit Brûlure prerequisite; valid mixed builds retain one choice per ring.
         FluentActions.Invoking(()=>tree.ValidateSelection(mixed)).Should().Throw<Leds.GameEngine.Application.Common.Exceptions.ConflictException>();
@@ -200,11 +203,139 @@ public sealed class SatyrFlameTests
         battle.ActiveCombatantId.Should().Be(enemy.Id.Value);
     }
 
-    private static (TacticalCombat Battle,Combatant Satyr,Combatant Ally,Combatant Enemy,Combatant Other) Fight(bool thunder=false)
+    [Fact]
+    public void IceBranchHasFiveValidatedTalentsAndPreservesSlow()
+    {
+        var tree=HeroTalentTrees.For("character.thomas")!;
+        tree.Branches[2].Talents.Select(n=>n.Name).Should().Equal("Stalactite","Terrain de glace","Armure de givre","Souffle de givre","Colosse de glace");
+        CampaignStatusCatalog.Slow.Magnitude.Should().Be(-30);
+        var kit=SatyrTalents.Skills(Enumerable.Range(1,5).Select(i=>$"satyr.ice.{i}").ToArray());
+        kit.Single(s=>s.Key=="skill.satyr.stalactite").BasePower.Should().Be(14);
+        kit.Single(s=>s.Key=="skill.satyr.ice-terrain").Cooldown.Should().Be(3);
+        kit.Single(s=>s.Key=="skill.satyr.frost-armor").ManaCost.Should().Be(5);
+        kit.Single(s=>s.Key=="skill.satyr.ice-colossus").Cooldown.Should().Be(2);
+        kit.Single(s=>s.Key==SatyrTalents.ManaBreath).BasePower.Should().Be(10);
+    }
+
+    [Fact]
+    public void StalactiteRemainsSuspendedUntilNextCasterTurnThenFallsOnlyOnce()
+    {
+        var (battle,satyr,_,enemy,other)=Fight(ice:true);
+        var resolver=new CombatSkillEffectResolver();
+        satyr.ApplyHeal(50);
+        var skill=satyr.Skills.Single(s=>s.Key==SatyrTalents.Stalactite);
+        resolver.Resolve(battle,satyr,skill,[enemy]);
+        satyr.Mana.Should().Be(92);
+        enemy.CurrentVitality.Should().Be(400);
+        enemy.StatusEffects.Should().ContainSingle(e=>e.Key==SatyrTalents.SuspendedIce);
+        var events=new List<Leds.GameEngine.Application.Combats.Dtos.TacticalCombatEventDto>();
+        var driver=new TacticalEnemyTurnDriver(resolver,Mock.Of<IClock>(),[]);
+        events.AddRange(driver.PlayWhileEnemyHasInitiative(battle).Events);
+        events.Should().BeEmpty();
+        for(int i=0;i<8;i++){battle.AdvanceToNextCombatant();events.AddRange(driver.PlayWhileEnemyHasInitiative(battle).Events);if(events.Any(e=>e.SkillKey==SatyrTalents.StalactiteFall))break;}
+        enemy.CurrentVitality.Should().BeLessThan(400);
+        other.CurrentVitality.Should().Be(400);
+        events.Should().ContainSingle(e=>e.SkillKey==SatyrTalents.StalactiteFall);
+        enemy.StatusEffects.Should().NotContain(e=>e.Key==SatyrTalents.SuspendedIce);
+        events.AddRange(driver.PlayWhileEnemyHasInitiative(battle).Events);
+        events.Should().ContainSingle(e=>e.SkillKey==SatyrTalents.StalactiteFall);
+    }
+
+    [Fact]
+    public void FrostGroundUsesSharedSlowAndNeutralBreathOnlyBoostsSlowedTargets()
+    {
+        var (battle,satyr,ally,enemy,other)=Fight(ice:true);
+        var skill=satyr.Skills.Single(s=>s.Key==SatyrTalents.IceTerrain);
+        var breath=satyr.Skills.Single(s=>s.Key==SatyrTalents.ManaBreath);
+        var targets=SideBattleTargeting.ResolveTargets(battle,satyr,skill,satyr.Id.Value);
+        targets.Should().BeEquivalentTo([enemy,other]);
+        new CombatSkillEffectResolver().Resolve(battle,satyr,skill,targets);
+        satyr.Mana.Should().Be(93);
+        foreach(var foe in targets)foe.StatusEffects.Single(e=>e.Key==CampaignStatusCatalog.SlowKey).Magnitude.Should().Be(-30);
+        ally.StatusEffects.Should().BeEmpty();
+        SatyrTalents.IceBreathMultiplier(satyr,breath,enemy).Should().Be(1.10m);
+        other.DispelOneStatusStack(e=>e.Key==CampaignStatusCatalog.SlowKey);
+        SatyrTalents.IceBreathMultiplier(satyr,breath,other).Should().Be(1m);
+        ElementalCombatRules.SkillElement(breath).Should().Be(EmotionalType.Neutral);
+    }
+
+    [Fact]
+    public void FrostArmorGivesBothDefensesAndChargesManaForFiveActivations()
+    {
+        var (battle,satyr,_,_,_)=Fight(ice:true);
+        var skill=satyr.Skills.Single(s=>s.Key==SatyrTalents.FrostArmor);
+        new CombatSkillEffectResolver().Resolve(battle,satyr,skill,[satyr]);
+        satyr.Mana.Should().Be(95);
+        SatyrTalents.ArmorDefensePercent(satyr).Should().Be(5);
+        var clock=battle.StatusClockFor(satyr.Id.Value);
+        for(int i=0;i<40&&battle.StatusClockFor(satyr.Id.Value)<clock+5*CombatTime.TicksPerTurn;i++)
+            battle.AdvanceToNextCombatant();
+        satyr.StatusEffects.Should().Contain(e=>e.Key==SatyrTalents.FrostArmorStatus);
+        satyr.Mana.Should().Be(99); // caps at 100 after regeneration, then pays 1 PM
+        battle.AdvanceToNextCombatant();
+        SatyrTalents.ArmorDefensePercent(satyr).Should().Be(0);
+    }
+
+    [Fact]
+    public void ColossusConsumesExactlyOnePlatePerDamageAndReleasesHalfActualDamageAcrossLivingEnemies()
+    {
+        var (battle,satyr,ally,enemy,other)=Fight(ice:true);
+        satyr.ApplyHeal(50);
+        var resolver=new CombatSkillEffectResolver();
+        var skill=satyr.Skills.Single(s=>s.Key==SatyrTalents.IceColossus);
+        resolver.Resolve(battle,satyr,skill,[satyr]);
+        battle.RankOf(satyr).Should().Be(SideBattleRank.Front);
+        var strike=CombatantSkill.Create("skill.test.focus","Frappe","Damage","SingleEnemy","Damage",0,0,10,category:"Magic",emotionalRegister:"Neutral");
+        SideBattleTargeting.LegalCenters(battle,enemy,strike).Should().Equal(satyr);
+        var expiry=satyr.StatusEffects.Single(e=>e.Key==SatyrTalents.ColossusStatus).ExpiresAtTick;
+        for(int i=0;i<5;i++)
+        {
+            satyr.PreviewIncomingProtectionDamage(20).Should().Be(5+3*i);
+            satyr.ApplyDamage(20);
+            SatyrTalents.ColossusCharges(satyr).Should().Be(4-i);
+            if(i<4)satyr.StatusEffects.Single(e=>e.Key==SatyrTalents.ColossusStatus).ExpiresAtTick.Should().Be(expiry);
+        }
+        satyr.CurrentVitality.Should().Be(45);
+        SatyrTalents.Attracts(satyr).Should().BeTrue();
+        var events=new List<Leds.GameEngine.Application.Combats.Dtos.TacticalCombatEventDto>();
+        var driver=new TacticalEnemyTurnDriver(resolver,Mock.Of<IClock>(),[]);
+        events.AddRange(driver.PlayWhileEnemyHasInitiative(battle).Events);
+        enemy.CurrentVitality.Should().Be(386);
+        other.CurrentVitality.Should().Be(386);
+        events.Should().ContainSingle(e=>e.SkillKey==SatyrTalents.IceBurst);
+        events.AddRange(driver.PlayWhileEnemyHasInitiative(battle).Events);
+        events.Should().ContainSingle(e=>e.SkillKey==SatyrTalents.IceBurst);
+    }
+
+    [Fact]
+    public void ColossusExpiresWithoutBurstAndCooldownCountsCompleteOwnerTurns()
+    {
+        var (battle,satyr,_,enemy,_)=Fight(ice:true);
+        var resolver=new CombatSkillEffectResolver();
+        var skill=satyr.Skills.Single(s=>s.Key==SatyrTalents.IceColossus);
+        var initialClock=battle.StatusClockFor(satyr.Id.Value);
+        resolver.Resolve(battle,satyr,skill,[satyr]);
+        battle.ActiveCombatantId.Should().Be(satyr.Id.Value);
+        battle.MarkActiveCombatantActed(skill);
+        satyr.GainGuard(10);satyr.ApplyDamage(20);
+        SatyrTalents.ColossusCharges(satyr).Should().Be(4);
+        satyr.StatusEffects.Single(e=>e.Key==SatyrTalents.ColossusStatus).Magnitude.Should().Be(5);
+        for(int i=0;i<30&&battle.StatusClockFor(satyr.Id.Value)<initialClock+2*CombatTime.TicksPerTurn;i++)
+            battle.AdvanceToNextCombatant();
+        SatyrTalents.Attracts(satyr).Should().BeTrue();
+        battle.AdvanceToNextCombatant();
+        SatyrTalents.Attracts(satyr).Should().BeFalse();
+        SatyrTalents.ColossusCharges(satyr).Should().Be(0);
+        battle.RemainingCooldown(satyr.Id.Value,skill.Key).Should().Be(0);
+        satyr.StatusEffects.Should().NotContain(e=>e.Key==SatyrTalents.PendingIceBurst);
+        enemy.CurrentVitality.Should().Be(400);
+    }
+
+    private static (TacticalCombat Battle,Combatant Satyr,Combatant Ally,Combatant Enemy,Combatant Other) Fight(bool thunder=false,bool ice=false)
     {
         var run=TestGameEngineFactory.CreateRun();
         var satyr=Combatant.Create(CombatantId.New(),"ally.satyr","Satyr",CombatantSide.Player,"Support",
-            100,50,0,0,100,0,SatyrTalents.Skills(Enumerable.Range(1,5).Select(rank=>thunder?SatyrTalents.Thunder(rank):SatyrTalents.Fire(rank)).ToArray()),
+            100,50,0,0,100,0,SatyrTalents.Skills(Enumerable.Range(1,5).Select(rank=>ice?SatyrTalents.Ice(rank):thunder?SatyrTalents.Thunder(rank):SatyrTalents.Fire(rank)).ToArray()),
             attackPower:15,defense:10,speed:30,maxMana:100,magicAttack:20,sourceDefinitionKey:"character.thomas");
         var ally=Combatant.CreateAlly("ally.peer","Mina","Fighter",100);
         var enemy=Combatant.CreateEnemy(AnnexEnemySkills.Mue,"Mue","Guard",400,speed:10,magicAttack:15);

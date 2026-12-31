@@ -4,7 +4,7 @@ using Leds.GameEngine.Domain.Combats.Typing;
 namespace Leds.GameEngine.Domain.Combats.Tactical;
 
 /// <summary>Active elemental kit. Historical Analyst keys are never interpreted as fire talents.</summary>
-public static class SatyrTalents
+public static partial class SatyrTalents
 {
     public const string ManaBreath = "skill.satyr.mana-breath";
     public const string Burn = "skill.satyr.burn";
@@ -15,11 +15,11 @@ public static class SatyrTalents
     public static string Thunder(int rank) => FormattableString.Invariant($"satyr.thunder.{rank}");
     public static string Fire(int rank) => FormattableString.Invariant($"satyr.fire.{rank}");
     private static readonly HashSet<string> KnownKeys = Enumerable.Range(1,5)
-        .SelectMany(rank=>new[]{Fire(rank),Thunder(rank)}).ToHashSet(StringComparer.Ordinal);
+        .SelectMany(rank=>new[]{Fire(rank),Thunder(rank),Ice(rank)}).ToHashSet(StringComparer.Ordinal);
     public static bool IsSatyr(Combatant actor) => actor.Side == CombatantSide.Player && actor.SourceDefinitionKey == "character.thomas";
     public static bool Has(Combatant actor,int rank) => IsSatyr(actor) && actor.PermanentSkills.Any(s => s.Key==ManaBreath && s.Tags.Contains(Fire(rank)));
     public static bool HasThunder(Combatant actor,int rank) => IsSatyr(actor) && actor.PermanentSkills.Any(s=>s.Key==ManaBreath&&s.Tags.Contains(Thunder(rank)));
-    public static int Points(Combatant actor) => Enumerable.Range(1,5).Count(rank=>Has(actor,rank)||HasThunder(actor,rank));
+    public static int Points(Combatant actor) => Enumerable.Range(1,5).Count(rank=>Has(actor,rank)||HasThunder(actor,rank)||HasIce(actor,rank));
     public static int Points(IReadOnlyCollection<string> keys)=>keys.Where(KnownKeys.Contains).Distinct().Count();
     public static bool IsTalent(string key)=>KnownKeys.Contains(key);
 
@@ -28,7 +28,7 @@ public static class SatyrTalents
         var tags=ClassicalTalentLoadout.Read(selected,KnownKeys);
         List<CombatantSkill> skills=[
             CombatantSkill.Create(ManaBreath,"Souffle de mana","Damage","AllEnemies","Damage",
-                12,0,(tags.Contains(Fire(4))||tags.Contains(Thunder(4)))?10:7,tags:tags,category:"Magic",
+                12,0,(tags.Contains(Fire(4))||tags.Contains(Thunder(4))||tags.Contains(Ice(4)))?10:7,tags:tags,category:"Magic",
                 tacticalAreaShape:TacticalAreaShape.Map,emotionalRegister:"Neutral")
         ];
         if(tags.Contains(Fire(1)))
@@ -37,6 +37,7 @@ public static class SatyrTalents
         if(tags.Contains(Thunder(1)))
             skills.Add(CombatantSkill.Create(Lightning,"Foudre","Damage","SingleEnemy","Damage",
                 8,0,12,tags:tags,category:"Magic",emotionalRegister:"Lightning"));
+        skills.AddRange(IceSkills(tags));
         return skills;
     }
 
@@ -99,12 +100,13 @@ public static class SatyrTalents
     {
         ManaBreath => "Libère une vague de mana sur tous les ennemis, leur infligeant des dégâts magiques neutres."
             +(skill.Tags.Contains(Fire(4))?" Chaque ennemi touché a indépendamment 10 % de chances de subir Embrasement.":"")
-            +(skill.Tags.Contains(Thunder(4))?" Chaque ennemi touché a indépendamment 5 % de chances de subir Paralysie.":""),
+            +(skill.Tags.Contains(Thunder(4))?" Chaque ennemi touché a indépendamment 5 % de chances de subir Paralysie.":"")
+            +(skill.Tags.Contains(Ice(4))?" Les ennemis ralentis subissent 10 % de dégâts supplémentaires.":""),
         Burn => "Envoie une gerbe de flamme sur un ennemi."
             +(skill.Tags.Contains(Fire(3))?" Inflige également Embrasement.":""),
         Lightning => "Envoie une décharge électrique vers la cible."
             +(skill.Tags.Contains(Thunder(3))?" A 10 % de chances de paralyser la cible.":"")
             +(skill.Tags.Contains(Thunder(5))?" Pose une marque Éclair pendant 2 tours ; le prochain impact de Foudre la consume et inflige des dégâts électriques supplémentaires.":""),
-        _=>null
+        _=>IceDescription(skill)
     };
 }

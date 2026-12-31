@@ -38,6 +38,7 @@ public static class TacticalEnemyAi
         if (!combat.Enemies.Any(e => e.Id.Value == actorId))
             throw new DomainException($"Combatant '{actorId}' is not an enemy of this combat.");
 
+        if(combat.Allies.FirstOrDefault(SatyrTalents.Attracts) is {} colossus)return colossus;
         return combat.Allies
             .Where(a => !a.IsDefeated)
             .Select(a => new

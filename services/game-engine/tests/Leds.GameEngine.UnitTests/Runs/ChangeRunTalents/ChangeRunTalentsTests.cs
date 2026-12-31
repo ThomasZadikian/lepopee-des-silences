@@ -24,7 +24,7 @@ public sealed class ChangeRunTalentsTests
         tree.Should().NotBeNull();
         tree!.Innate.Name.Should().Be("Souffle de mana");
         tree.Branches.Should().HaveCount(3);
-        tree.Branches.Select(branch=>branch.Talents.Count).Should().Equal(5,5,0);
+        tree.Branches.Select(branch=>branch.Talents.Count).Should().Equal(5,5,5);
         tree.Capstone.Should().BeNull();
         tree.Heroic.Should().BeNull();
     }

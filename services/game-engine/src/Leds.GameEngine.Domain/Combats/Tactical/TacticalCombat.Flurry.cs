@@ -46,7 +46,7 @@ public sealed partial class TacticalCombat
             or PlateauStep or PlateauRevers or PlateauRenverse or PlateauGrandService
             or ButlerBow or ButlerFearBow or ButlerCall or ButlerTea
         || IsSentinelActionCooldown(skillKey) || MinaCombatKit.IsFullOwnerTurnCooldown(skillKey)
-        || ManeTalents.IsFullOwnerTurnCooldown(skillKey) || ThomasTalents.IsSkill(skillKey);
+        || ManeTalents.IsFullOwnerTurnCooldown(skillKey) || ThomasTalents.IsSkill(skillKey)||SatyrTalents.IsIceSkill(skillKey);
 
     private void AdvanceFullOwnerTurnCooldowns(Guid combatantId)
     {

@@ -8,6 +8,7 @@ public static class CampaignStatusElements
     {
         CampaignStatusCatalog.BurningKey => EmotionalType.Fire,
         CampaignStatusCatalog.ParalysisKey or SatyrTalents.Friction or SatyrTalents.LightningMark => EmotionalType.Lightning,
+        SatyrTalents.SuspendedIce or SatyrTalents.FrostArmorStatus or SatyrTalents.ColossusStatus or SatyrTalents.ColossusTaunt => EmotionalType.Ice,
         CampaignStatusCatalog.PoisonKey or AnnexEnemySkills.PasteStatus or AnnexEnemySkills.StonePhysical
             or AnnexEnemySkills.StoneMagic or AnnexEnemySkills.Claw or AnnexEnemySkills.Burrow or AnnexEnemySkills.TunnelReady => EmotionalType.Earth,
         CampaignStatusCatalog.CurseKey or CampaignStatusCatalog.BlindKey or MinaDreamEye.Illusion
