@@ -72,7 +72,7 @@ internal sealed partial class NativeTownShopOverlay : Control
             L(detail,EquipmentDetail(d,party.Select(e=>e.Key).ToHashSet()),0,134,637,42,19,Mute);
             var candidates=party.Where(e=>d.Fits(e.Key)).ToArray();
             comparison=Region(detail,0,254,635,191);
-            var heroes=new Dictionary<ExplorerNotebook.Entry,Button>();
+            Dictionary<ExplorerNotebook.Entry,Button> heroes=[];
             void For(ExplorerNotebook.Entry hero)
             {
                 recipient=hero.Key;
@@ -82,13 +82,7 @@ internal sealed partial class NativeTownShopOverlay : Control
                 L(comparison,"Actuellement · "+(fit.Replaces??"Emplacement libre"),0,0,630,35,19,Mute);
                 Compare(comparison,fit,hero.Name,0,42,628);
             }
-            foreach(var e in candidates)
-            {
-                var b=B(detail,e.Name.Split(' ')[0],heroes.Count*158,182,151,58,()=>For(e),18);
-                b.Icon=GD.Load<Texture2D>($"res://assets/notebook/{e.Key}-face.webp");
-                b.ExpandIcon=true;b.AddThemeConstantOverride("icon_max_width",41);b.TooltipText=e.Name;
-                heroes.Add(e,b);
-            }
+            heroes=EquipmentCompatibilityStrip(detail,d,party,0,182,635,64,For);
             if(candidates.Length>0)For(candidates.FirstOrDefault(e=>e.Key==recipient)??candidates[0]);
             else L(comparison,"Cet équipement restera dans le sac en attendant le retour de son propriétaire.",0,0,620,113,22,Mute,false,true);
         }

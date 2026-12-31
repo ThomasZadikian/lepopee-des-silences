@@ -33,6 +33,56 @@ internal static class ExpeditionUi
             MouseFilter=Control.MouseFilterEnum.Ignore};
         c.AddChild(p);return p;
     }
+    // A single visual vocabulary for equipment compatibility. Fits is also
+    // used by the inventory and the actual equip/transfer commands.
+    static ShaderMaterial? unavailablePortrait;
+    static ShaderMaterial UnavailablePortrait()=>unavailablePortrait??=new ShaderMaterial
+    {
+        Shader=new Shader{Code="shader_type canvas_item; void fragment() { COLOR.rgb = vec3(dot(COLOR.rgb, vec3(0.299, 0.587, 0.114))) * 0.68; }"}
+    };
+    internal static TextureRect EquipmentPortrait(Control tile,ExplorerNotebook.Entry hero,
+        ForestEquipmentDefinition? definition,float x,float y,float size)
+    {
+        var face=Pic(tile,GD.Load<Texture2D>($"res://assets/notebook/{hero.Key}-face.webp"),x,y,size,size);
+        face.Name="EquipmentFace-"+hero.Key;
+        if(definition==null){tile.TooltipText=hero.Name;return face;}
+        bool fits=definition.Fits(hero.Key);
+        if(!fits)face.Material=UnavailablePortrait();
+        tile.TooltipText=hero.Name+" · "+(fits?"Peut équiper cette pièce":"Ne peut pas équiper cette pièce");
+        float badge=Math.Min(22,size*.38f);
+        Wash(tile,x+size-badge,y+size-badge,badge,badge,"151022f0");
+        L(tile,fits?"✓":"×",x+size-badge,y+size-badge,badge,badge,17,fits?Gain:Loss,true);
+        return face;
+    }
+    internal static Dictionary<ExplorerNotebook.Entry,Button> EquipmentCompatibilityStrip(Control parent,
+        ForestEquipmentDefinition definition,IReadOnlyList<ExplorerNotebook.Entry> party,float x,float y,float width,
+        float height,Action<ExplorerNotebook.Entry>? select=null)
+    {
+        var buttons=new Dictionary<ExplorerNotebook.Entry,Button>();
+        float pitch=width/Math.Max(4,party.Count),tileWidth=pitch-5;
+        float faceSize=Math.Min(48,height-10);
+        for(int i=0;i<party.Count;i++)
+        {
+            var hero=party[i];
+            bool fits=definition.Fits(hero.Key);
+            Control tile;
+            if(select!=null)
+            {
+                var b=B(parent,"",x+i*pitch,y,tileWidth,height,()=>{if(definition.Fits(hero.Key))select(hero);});
+                b.Disabled=!fits;buttons.Add(hero,b);tile=b;
+            }
+            else
+            {
+                tile=Region(parent,x+i*pitch,y,tileWidth,height);
+                tile.MouseFilter=Control.MouseFilterEnum.Pass;
+                Wash(tile,0,0,tileWidth,height,"ad93664c");Wash(tile,1,1,tileWidth-2,height-2,"181326ef");
+            }
+            tile.Name="EquipmentCompatibility-"+hero.Key;
+            EquipmentPortrait(tile,hero,definition,4,(height-faceSize)/2,faceSize);
+            L(tile,hero.Name.Split(' ')[0],faceSize+9,0,tileWidth-faceSize-12,height,18,fits?Ivory:Mute,true);
+        }
+        return buttons;
+    }
     internal static void Indigo(Control c)
     {
         Pic(c,GD.Load<Texture2D>("res://assets/noooluth/panoramas/city.webp"),0,0,1672,941,true);

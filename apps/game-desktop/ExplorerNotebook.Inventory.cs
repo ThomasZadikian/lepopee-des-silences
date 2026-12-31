@@ -125,7 +125,9 @@ internal sealed partial class ExplorerNotebook
         {
             var owners=inventory().Wardrobe().Where(p=>p.Key==row.Key&&p.Owner!=null).Select(p=>Person(p.Owner)).ToArray();
             L(c,SlotName(d.Slot)+"   ·   "+(owners.Length==0?"Dans le sac":"Porté par "+string.Join(", ",owners)),0,235,543,80,21,Ivory,false,true);
-            L(c,d.Description??(d.Owner==null?"Compatible avec tous les membres du groupe.":"Réservé à "+Person(d.Owner)+"."),0,318,542,136,21,Mute,false,true);
+            L(c,d.Description??(d.Owner==null?"Compatible avec tous les membres du groupe.":"Réservé à "+Person(d.Owner)+"."),0,314,542,105,21,Mute,false,true);
+            L(c,"PEUT ÊTRE ÉQUIPÉ PAR",0,430,542,30,18,Brass);
+            EquipmentCompatibilityStrip(c,d,current,0,466,550,70);
             var compare=B(c,"Comparer et équiper  →",0,582,550,64,()=>
             {
                 if(!d.Fits(current[selected].Key))selected=Array.FindIndex(current,e=>d.Fits(e.Key));

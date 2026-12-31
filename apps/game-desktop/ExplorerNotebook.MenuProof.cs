@@ -5,8 +5,9 @@ using Leds.GameEngine.Domain.Runs;
 // Exercise the same controls and callbacks as a real notebook on isolated saves.
 internal sealed partial class ExplorerNotebook
 {
-    static void VerifyMenuActions(Control host)
+    static async Task VerifyMenuActions(Control host)
     {
+        async Task Frame()=>await host.ToSignal(host.GetTree(),SceneTree.SignalName.ProcessFrame);
         static void Check(bool ok,string reason)
         {
             if(!ok)throw new InvalidOperationException("Menus · "+reason);
@@ -62,16 +63,70 @@ internal sealed partial class ExplorerNotebook
         Check(bag.ApplyRemedy(herb,"thomas",["thomas"]).Vitality==20&&bag.VitalityFor("thomas")==35&&
             NativePrologueInventory.Restore(bag.Export()).Count(herb)==1,"herbe achetée utilisée sur Satyr");
         shop.Hide();shop.QueueFree();
+        await Frame();await Frame();
         bag.GrantExplorerKit(party);
         var ring=bag.GrantForestReward("alt-force");
         Check(bag.EquipForest(ring.Id,"mina"),"préparation du transfert");
+        // A shared equipment compatibility display must distinguish allowed and forbidden heroes.
+        bag.GrantForestReward("shop-porteur");
+        book.OpenTo(3);
+        book.bagSearch.Text="lanterne des crêtes";
+        book.bagSearch.EmitSignal(LineEdit.SignalName.TextChanged,"lanterne des crêtes");
+        Press(book.tiles["shop-porteur"]);
+        void CheckPortrait(Control container,string key,bool allowed)
+        {
+            var face=container.FindChild("EquipmentFace-"+key,true,false) as TextureRect;
+            Check(face!=null&&face.Texture!=null&&face.IsVisibleInTree()&&
+                (face.Material==null)==allowed,"portrait de compatibilité "+key);
+            Check(((Control)face!.GetParent()).GetGlobalRect().Encloses(face.GetGlobalRect()),"portrait dans sa carte "+key);
+        }
+        CheckPortrait(book.inspector,"porteur",true);
+        CheckPortrait(book.inspector,"mina",false);
+        CheckPortrait(book.inspector,"mane",false);
+        Check(book.inspector.FindChild("EquipmentFace-thomas",true,false)==null,"allié absent non révélé");
+        Press((Button)book.inspector.FindChild("CompareGear",true,false)!);
+        Check(book.page==2&&book.candidate?.Key=="shop-porteur","pièce personnelle sélectionnée");
+        CheckPortrait(book.wearer,"porteur",true);
+        CheckPortrait(book.wearer,"mina",false);
+        CheckPortrait(book.wearer,"mane",false);
+        Check(book.wearer.FindChild("Wearer-mina",true,false) is Button{Disabled:false},"navigation entre héros préservée");
+        book.motion?.Kill();book.FinishClose();
+        await Frame();await Frame();
+        var arms=new NativeTownShopOverlay(NoOoluthTownShops.All.Single(s=>s.Shop==ForestShop.Weapons),bag,()=>true,()=>{},Present());
+        host.AddChild(arms);
+        CheckPortrait(arms,"porteur",true);
+        CheckPortrait(arms,"mina",false);
+        CheckPortrait(arms,"mane",false);
+        Check(arms.FindChild("EquipmentCompatibility-mina",true,false) is Button{Disabled:true},"comparaison incompatible bloquée");
+        var satyrOffer=arms.FindChildren("*","Button",true,false).OfType<Button>()
+            .Single(b=>b.TooltipText.StartsWith("Livre de terrain relié ·"));
+        Press(satyrOffer);
+        foreach(var hero in party)CheckPortrait(arms,hero,false);
+        Check(arms.FindChild("EquipmentCompatibility-porteur",true,false) is Button{Disabled:true},"aucune comparaison pour le propriétaire absent");
+        arms.Hide();arms.QueueFree();
+        await Frame();await Frame();
+        var accessories=new NativeTownShopOverlay(NoOoluthTownShops.All.Single(s=>s.Shop==ForestShop.Accessories),bag,()=>true,()=>{},Present());
+        host.AddChild(accessories);
+        foreach(var hero in party)CheckPortrait(accessories,hero,true);
+        Press((Button)accessories.FindChild("EquipmentCompatibility-mina",true,false)!);
+        accessories.Hide();accessories.QueueFree();
+        await Frame();await Frame();
+        // All four known allies fit a common item, without hiding a K.O. ally.
+        var quartet=new Control{Size=new(550,70)};host.AddChild(quartet);
+        ExpeditionUi.EquipmentCompatibilityStrip(quartet,NoOoluthEquipment.Find("shop-ring")!,
+            Party("Porteur",4,bag),0,0,550,70);
+        foreach(var hero in Party("Porteur",4,bag))CheckPortrait(quartet,hero.Key,true);
+        quartet.QueueFree();await Frame();await Frame();
         var before=bag.Export();
         book.OpenTo(3);
         book.bagSearch.Text="force";
         book.bagSearch.EmitSignal(LineEdit.SignalName.TextChanged,"force");
         Press(book.tiles["alt-force"]);
+        foreach(var hero in party)CheckPortrait(book.inspector,hero,true);
         Press((Button)book.inspector.FindChild("CompareGear",true,false)!);
         Check(book.page==2&&book.candidate?.Id==ring.Id&&book.equipmentSlot==ForestSlot.Ring,"comparaison depuis la grille");
+        foreach(var hero in party)CheckPortrait(book.wearer,hero,true);
+        GD.Print("EQUIPMENT_COMPATIBILITY_UI_OK");
         var predicted=bag.CompareGear("porteur",ForestSlot.Ring,book.candidate!.Definition);
         Press((Button)book.preview.FindChild("ApplyGear",true,false)!);
         Check(book.confirming&&NativePrologueInventory.Equivalent(before,bag.Export()),"aucun transfert avant accord");
@@ -84,6 +139,7 @@ internal sealed partial class ExplorerNotebook
         book.Turn(3);
         Check(book.bagSelected=="alt-force"&&book.bagSearch.Text=="force","retour à la même recherche");
         book.motion?.Kill();book.FinishClose();book.QueueFree();pause.QueueFree();launcher.QueueFree();
+        await Frame();await Frame();
         GD.Print("NOTEBOOK_ACTIONS_OK");
     }
 }

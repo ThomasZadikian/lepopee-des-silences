@@ -373,7 +373,7 @@ internal sealed partial class ExplorerNotebook
     {
         try
         {
-            VerifyMenuActions(parent);
+            await VerifyMenuActions(parent);
             var bag=new NativePrologueInventory();
             bag.Experience.Discover("before",DiscoveryKind.Quest,["mane"],990);
             var open=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);

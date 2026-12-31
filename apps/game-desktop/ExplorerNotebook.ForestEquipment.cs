@@ -83,6 +83,7 @@ internal sealed partial class ExplorerNotebook
     void PreviewGear(bool confirm=false)
     {
         Clear(preview);confirming=confirm;
+        UpdateWearerCompatibility(candidate?.Definition);
         if(candidate is not {} p)
         {
             L(preview,"Aucune pièce compatible dans le sac.",0,8,537,60,22,Mute);return;
@@ -121,6 +122,23 @@ internal sealed partial class ExplorerNotebook
             B(preview,"Retirer la pièce portée",0,441,227,58,()=>{candidate=mine;PreviewGear();pieces[mine].GrabFocus();},18);
         var apply=B(preview,confirm?"Confirmer":remove?"Retirer":transfer?"Transférer":"Équiper  →",239,441,303,58,Apply,27);
         Paint(apply,false,primary:true);apply.Name=confirm?"ConfirmGear":"ApplyGear";
+    }
+    void UpdateWearerCompatibility(ForestEquipmentDefinition? definition)
+    {
+        // These buttons are still navigation, even for an incompatible hero.
+        var heading=wearer.FindChild("EquipmentCompatibilityHeading",false,false) as Label;
+        if(heading==null)
+        {
+            heading=L(wearer,"",0,0,405,20,14,Brass,true);
+            heading.Name="EquipmentCompatibilityHeading";
+        }
+        heading.Text=definition!=null?"COMPATIBILITÉ DE LA PIÈCE":"PERSONNAGES";
+        foreach(var hero in current)
+        {
+            var button=(Button)wearer.FindChild("Wearer-"+hero.Key,false,false)!;
+            Clear(button);
+            EquipmentPortrait(button,hero,definition,3,3,72);
+        }
     }
     void PressGear()
     {
