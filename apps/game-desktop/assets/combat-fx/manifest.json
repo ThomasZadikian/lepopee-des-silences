@@ -18,6 +18,54 @@
       "contactFrame": null, "pivot": [0.8958333333, 0.5], "widthInHeights": 1.32,
       "anchor": "path", "alignToPath": true, "blendSteps": 5
     },
+    "status-galvanized": {
+      "phase": "hold",
+      "mode": "hold",
+      "layer": "foreground",
+      "file": "png/status-galvanized.png",
+      "cell": [
+        192,
+        192
+      ],
+      "columns": 4,
+      "frames": 12,
+      "fps": 8,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "widthInHeights": 1.18,
+      "anchor": "target",
+      "contactFrame": null,
+      "loopStart": 0,
+      "loopEnd": 11,
+      "blendSteps": 5
+    },
+    "status-burning": {
+      "phase": "hold",
+      "mode": "hold",
+      "layer": "foreground",
+      "art": null,
+      "color": "#5ecbc1",
+      "file": "png/perce-night-burn.png",
+      "cell": [
+        192,
+        192
+      ],
+      "columns": 4,
+      "frames": 8,
+      "fps": 7,
+      "contactFrame": null,
+      "pivot": [
+        0.5,
+        0.8854166667
+      ],
+      "widthInHeights": 0.46,
+      "anchor": "feet",
+      "blendSteps": 5,
+      "loopStart": 1,
+      "loopEnd": 3
+    },
     "perce-night-burn": {
       "phase": "impact", "mode": "mark", "layer": "foreground", "art": null,
       "color": "#5ecbc1", "file": "png/perce-night-burn.png",
@@ -5927,7 +5975,7 @@
         }
       ]
     },
-    {"id": 101, "name": "Perce-nuit", "skillKey": "skill.porteur.perce-nuit", "notes": "Flamme rouge peinte depuis la lanterne ; brûlure visuelle aux reflets bleu et vert au contact confirmé ; récupération uniquement sur soin réel.", "variants": [{"variant": "flight", "layers": ["perce-night-flight"]}, {"variant": "impact", "layers": ["perce-night-burn"]}, {"variant": "recovery", "layers": ["mint"]}]},
+    {"id": 101, "name": "Perce-nuit", "skillKey": "skill.porteur.perce-nuit", "notes": "Flamme rouge peinte depuis la lanterne ; brûlure visuelle aux reflets bleu et vert au contact confirmé ; récupération uniquement sur soin réel.", "variants": [{"variant": "flight", "layers": ["perce-night-flight"]}, {"variant": "impact", "layers": ["perce-night-burn"]}, {"variant": "recovery", "layers": ["mint"]}, {"variant":"pierce-defense","layers":["oathbreak"]}]},
     {"id": 102, "name": "Herbe médicinale", "skillKey": "item.intro.medical-herb", "notes": "Soin réel du destinataire après consommation.", "variants": [{"variant": "heal", "layers": ["mint"]}]},
     {"id":103,"name":"À travers le voile","skillKey":"art.combat.voile","variants":[{"variant":"veil","layers":["watch","bless"]}]},
     {"id":104,"name":"Télékinésie","skillKey":"art.combat.telekinesie","variants":[{"variant":"guide","layers":["call","pull"]},{"variant":"carry","layers":["bear"]}]},

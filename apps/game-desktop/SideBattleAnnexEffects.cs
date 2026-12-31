@@ -7,7 +7,6 @@ public partial class SideBattle
     // battle replay. These pigment fragments/filaments never decide effects.
     void DrawAnnexEffects(bool persistent)
     {
-        if(stage!=BattleStage.AnnexEncounter)return;
         if(persistent)
         {
             foreach(var seat in seats.Where(s=>s.Figure=="lithophage"&&life.GetValueOrDefault(s.Id)>0))
@@ -24,6 +23,7 @@ public partial class SideBattle
             }
             return;
         }
+        if(stage!=BattleStage.AnnexEncounter)return;
         if(phase!="action"||cue?.SkillKey is not string key||!AnnexEnemySkills.IsSkill(key)||
             elapsed>=motionDuration||!frames.TryGetValue(cue.ActorId,out var source))return;
         float t=Mathf.Clamp(elapsed/Math.Max(.01f,motionDuration),0,1);

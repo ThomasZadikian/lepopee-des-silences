@@ -691,7 +691,7 @@ public partial class SideBattle
             if(ids.Count==0)ids.Add(cue.ActorId);
             bool shared=true;
             var origin=source.Bounds.GetCenter()+Offset(cue.ActorId);
-            if(cue.SkillKey=="skill.porteur.perce-nuit")
+            if(cue.SkillKey is PorteurInnate.Key or PorteurFireTalents.Gerbes or PorteurFireTalents.Veille)
             {
                 // Keep the emission point fixed after release, including during recovery.
                 var plate=BattleCharsets.Destination("porteur",new(source.Bounds.GetCenter().X,source.Bounds.End.Y),source.Bounds.Size.Y);
@@ -703,6 +703,7 @@ public partial class SideBattle
                     boltDest.Bounds.GetCenter()+Offset(boltTarget),ActionClock,ActionContact,reduced);
             DrawCombatItemFlight(cue,origin);
             DrawIceAction(cue,origin);
+            DrawPorteurFireAction(cue,origin,source.Bounds.Size.Y);
             foreach(var id in ids)
             {
                 var dest=frames.GetValueOrDefault(id);
@@ -800,7 +801,25 @@ public partial class SideBattle
     {
         foreach(var unit in roster.Where(u=>u.Combatant.CurrentVitality>0))
             if(frames.TryGetValue(unit.Combatant.Id,out var f))
-                BattleStatusPaint.Draw(this,new Rect2(f.Bounds.Position+Offset(unit.Combatant.Id),f.Bounds.Size),unit.Combatant.StatusEffects,visualClock,reduced);
+            {
+                var bounds=new Rect2(f.Bounds.Position+Offset(unit.Combatant.Id),f.Bounds.Size);
+                var state=BattleStatusPaint.Selected(unit.Combatant.StatusEffects,visualClock);
+                if(state==BattleStatusPaint.Mark.Burn)
+                {
+                    var anchors=BattleStatusPaint.BurningAnchors(bounds);
+                    for(int i=0;i<anchors.Length;i++)
+                        paint.DrawModule(this,BattleStatusPaint.BurningModule,anchors[i],bounds.Size.Y,
+                            visualClock+i*1.35f/7f,reduced,true,Tex);
+                }
+                else if(state==BattleStatusPaint.Mark.Galvanized)
+                {
+                    var pulse=reduced?.7f:.72f+.19f*Mathf.Sin(visualClock*5);
+                    foreach(var side in new[]{-1,1})
+                        paint.DrawModule(this,BattleStatusPaint.GalvanizedModule,bounds.GetCenter()+new Vector2(side*bounds.Size.X*.37f,0),
+                            bounds.Size.Y,visualClock+(side<0?0:.27f),reduced,true,Tex,angle:-.18f*side,camera:cameraPose,alpha:pulse);
+                }
+                else BattleStatusPaint.Draw(this,bounds,state,visualClock,reduced);
+            }
     }
     private void DrawSpectralWisps(Rect2 bounds,float amount)
     {

@@ -19,7 +19,7 @@ public sealed partial class SideBattleTests
     [InlineData(10, 17, 160)]
     public void HeroicRankAddsTenPointsToStartingStatsPerUnlockedRank(int points, int expectedLevel, int expectedStatBonus)
     {
-        var tree = HeroTalentTrees.For("character.player.self")!;
+        var tree = HeroTalentTrees.LegacyPorteur;
         var keys = tree.Branches[0].Talents.Select(n => n.Key).Append(tree.Capstone!.Key)
             .Concat(Enumerable.Range(1, points).Select(i => $"porteur.heroic.{i}")).ToArray();
         var porteur = ModifierTestPorteur();
@@ -36,7 +36,7 @@ public sealed partial class SideBattleTests
 
     private static CounterGuardTalents HeroicBuild(int points, int branch = 0)
     {
-        var tree = HeroTalentTrees.For("character.player.self")!;
+        var tree = HeroTalentTrees.LegacyPorteur;
         return HeroTalentTrees.CounterGuardFor(tree.Branches[branch].Talents.Select(n => n.Key).Append(tree.Capstone!.Key)
             .Concat(Enumerable.Range(1, points).Select(i => $"porteur.heroic.{i}")));
     }

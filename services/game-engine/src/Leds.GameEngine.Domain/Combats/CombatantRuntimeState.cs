@@ -115,7 +115,13 @@ public sealed class CombatantRuntimeState
         CurrentCharge = Math.Min(5m, Math.Round(CurrentCharge * factor, 1, MidpointRounding.AwayFromZero));
     }
 
-    public void ApplyDamage(int amount)
+    public static int GuardAvailable(int guard,int ignoredGuard=0)=>Math.Max(0,guard-Math.Max(0,ignoredGuard));
+    public static (int Absorbed,int VitalityDamage) SplitDamage(int amount,int guard,int ignoredGuard=0)
+    {
+        var absorbed=Math.Min(GuardAvailable(guard,ignoredGuard),Math.Max(0,amount));
+        return (absorbed,Math.Max(0,amount-absorbed));
+    }
+    public void ApplyDamage(int amount,int ignoredGuard=0)
     {
         if (amount <= 0)
             throw new DomainException("Damage amount must be greater than zero.");
@@ -123,14 +129,8 @@ public sealed class CombatantRuntimeState
         if (IsDefeated)
             throw new DomainException("Defeated combatants cannot receive damage.");
 
-        var remaining = amount;
-
-        if (CurrentGuard > 0)
-        {
-            var absorbed = Math.Min(CurrentGuard, remaining);
-            CurrentGuard -= absorbed;
-            remaining -= absorbed;
-        }
+        var (absorbed,remaining) = SplitDamage(amount,CurrentGuard,ignoredGuard);
+        CurrentGuard -= absorbed;
 
         if (remaining > 0)
         {

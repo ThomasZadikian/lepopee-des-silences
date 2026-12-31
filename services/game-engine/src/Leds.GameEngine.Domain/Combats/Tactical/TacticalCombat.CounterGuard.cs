@@ -236,7 +236,7 @@ public sealed partial class TacticalCombat
         get
         {
             const int size = 5;
-            var rank = Math.Min(size, BitOperations.PopCount((uint)(CounterGuardUpgrades & ClassicPorteurTalents)));
+            var rank = Math.Min(size, BitOperations.PopCount((uint)(CounterGuardUpgrades & ClassicPorteurTalents))+PorteurFireTalents.Points(CounterGuardPorteur));
             var final = rank == size && CounterGuardUpgrades.HasFlag(CounterGuardTalents.Frenzy);
             return new(size, rank, final, final ? HeroicPoints : 0);
         }

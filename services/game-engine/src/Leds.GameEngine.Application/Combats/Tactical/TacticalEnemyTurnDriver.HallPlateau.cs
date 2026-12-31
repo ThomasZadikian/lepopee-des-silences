@@ -24,7 +24,7 @@ public sealed partial class TacticalEnemyTurnDriver
             .ThenBy(unit => unit.Id.Value)
             .ToArray();
 
-        var skills = actor.Skills.Where(skill => actor.Mana >= skill.ManaCost && CanUseSkillUnderLaws(combat, actor, skill)
+        var skills = actor.Skills.Where(skill => CanUseSkillUnderLaws(combat, actor, skill)
             && !string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase)).ToArray();
         EnemySkillPlan? Plan(string key, IEnumerable<Combatant> targets)
         {

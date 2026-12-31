@@ -215,7 +215,7 @@ public sealed class UseTacticalSkillCommandHandler
                 {
                     HeroicCues = TacticalImpactRecorder.HeroicCues(resolution.LogEntries, "HeroicLanding"),
                     HallSconcesExtinguishedBy = resolution.HallSconcesExtinguishedBy,
-                    ThreatenedTargetIds=skill.Key==SatyrTalents.ManaBreath?targets.Select(t=>t.Id.Value).ToArray():null,
+                    ThreatenedTargetIds=skill.TacticalAreaShape==TacticalAreaShape.Map?targets.Select(t=>t.Id.Value).ToArray():null,
                 });
         }
 

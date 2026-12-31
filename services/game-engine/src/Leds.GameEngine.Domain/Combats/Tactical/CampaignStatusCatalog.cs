@@ -9,7 +9,24 @@ public static class CampaignStatusCatalog
 {
     public const string PoisonKey="poison",SlowKey="slow",CurseKey="curse",BlindKey="status.blind",DazzledKey="status.dazzled";
     public const string BurningKey="status.burning";
-    public const string ParalysisKey="status.paralysis";
+    public const string ParalysisKey="status.paralysis", GalvanizedKey="status.galvanized";
+    public const int GalvanizedAttackPercent=10;
+    public static SkillStatusEffectSpec Galvanized{get;}=new(GalvanizedKey,"Galvanisé",StatusEffectKind.StatModifier,
+        GalvanizedAttackPercent,5*CombatTime.TicksPerTurn+1,Stat:CombatStat.None,MagnitudeIsPercentOfBaseStat:true);
+    public static int Stacks(Combatant actor,string key)=>actor.StatusEffects.FirstOrDefault(e=>e.Key==key)?.Stacks??0;
+    // Compound state modifiers are authored once and projected by the same catalog.
+    public static IReadOnlyList<(CombatStat Stat,int Percent)> BaseStatModifiers(string key,int magnitude,int stacks)=>key switch
+    {
+        BurningKey=>[(CombatStat.AttackPower,-BurningAttackPenalty*stacks)],
+        CurseKey=>[(CombatStat.Speed,-CurseSpeedPenalty)],
+        GalvanizedKey=>[(CombatStat.AttackPower,magnitude),(CombatStat.MagicAttack,magnitude)],
+        SatyrTalents.FrostArmorStatus=>[(CombatStat.Defense,magnitude),(CombatStat.MagicDefense,magnitude)],
+        _=>[]
+    };
+    public static int AdditionalStatPercent(Combatant actor,CombatStat stat)=>actor.StatusEffects.Sum(e=>
+        BaseStatModifiers(e.Key,e.Magnitude,e.Stacks).Where(m=>m.Stat==stat).Sum(m=>m.Percent));
+    public static bool KeepsThroughLastActivation(string key)=>key is DazzledKey or ParalysisKey or GalvanizedKey
+        or SatyrTalents.LightningMark or SatyrTalents.FrostArmorStatus or SatyrTalents.ColossusStatus or SatyrTalents.ColossusTaunt;
     public static SkillStatusEffectSpec Paralysis{get;}=new(ParalysisKey,"Paralysie",StatusEffectKind.Stun,0,CombatTime.TicksPerTurn+1);
     public const int BurningAttackPenalty=5;
     public static SkillStatusEffectSpec Burning{get;}=new(BurningKey,"Embrasement",StatusEffectKind.DamageOverTime,7,
@@ -30,15 +47,14 @@ public static class CampaignStatusCatalog
     internal static void ExpireAfterActivation(TacticalCombat battle,Combatant actor)
     {
         var clock=battle.StatusClockFor(actor.Id.Value);
-        if(actor.StatusEffects.Any(e=>e.Key==DazzledKey&&clock>=e.ExpiresAtTick-1))
-            actor.RemoveStatusEffect(DazzledKey);
-        if(actor.StatusEffects.Any(e=>e.Key==ParalysisKey&&clock>=e.ExpiresAtTick-1))
-            actor.RemoveStatusEffect(ParalysisKey);
+        foreach(var key in actor.StatusEffects.Where(e=>(e.Key is DazzledKey or ParalysisKey or GalvanizedKey)
+                &&clock>=e.ExpiresAtTick-1).Select(e=>e.Key).ToArray())
+            actor.RemoveStatusEffect(key);
         SatyrTalents.ExpireMarkAfterActivation(battle,actor);
         SatyrTalents.ExpireIceAfterActivation(battle,actor);
     }
     public static bool Replaces(CombatStatusEffect effect)=>
-        (effect.Key==SlowKey&&effect.IsMagnitudePercentOfBaseStat)||effect.Key==DazzledKey;
+        (effect.Key==SlowKey&&effect.IsMagnitudePercentOfBaseStat)||effect.Key is DazzledKey or GalvanizedKey;
     public static bool FixedMagnitude(SkillStatusEffectSpec spec)=>
         ((spec.Key is PoisonKey or BurningKey)&&spec.MagnitudeIsPercentOfMax)||spec.Key==CurseKey||spec.Key==DazzledKey;
     public static CombatStatusEffect Create(SkillStatusEffectSpec spec,int clock,Guid? source=null,string? action=null,string? caster=null)

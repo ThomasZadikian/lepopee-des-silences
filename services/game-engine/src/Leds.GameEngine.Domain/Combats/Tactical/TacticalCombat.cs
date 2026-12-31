@@ -994,13 +994,6 @@ public sealed partial class TacticalCombat : ICombatContext
                 ally.KeepOnlyBasicTacticalActions();
         }
 
-        combat.GrantPorteurCombatTalentSkills();
-        if (combat.PorteurTalentProgression.StatBonusPercent > 0
-            && combat.CounterGuardPorteur is { } porteur)
-        {
-            porteur.ApplyStartingStatBonus(combat.PorteurTalentProgression.StatBonusPercent);
-        }
-
         if (heroKits is not null)
         {
             foreach (var ally in combat._allies)
@@ -1008,10 +1001,13 @@ public sealed partial class TacticalCombat : ICombatContext
                 if (!heroKits.TryGetValue(ally.Id.Value, out var kit))
                     continue;
                 ally.InstallHeroKit(kit.Skills);
-                ally.ApplyStartingStatBonus(kit.Points * CombatTalentProgression.StatPercentPerPoint);
+                if(ally!=combat.CounterGuardPorteur)ally.ApplyStartingStatBonus(kit.Points * CombatTalentProgression.StatPercentPerPoint);
                 MinaCombatKit.ApplyPassives(combat, ally);
             }
         }
+        combat.GrantPorteurCombatTalentSkills();
+        if(combat.PorteurTalentProgression.StatBonusPercent>0&&combat.CounterGuardPorteur is {} porteur)
+            porteur.ApplyStartingStatBonus(combat.PorteurTalentProgression.StatBonusPercent);
         if (combat.PorteurTalentProgression.Points > 0 || heroKits?.Count > 0)
             combat.RebuildInitiativeOrder();
         combat.ApplyHallCrackedTrayPreparation(crackedTrayHelp, crackedTrayWatch, crackedTrayReport);

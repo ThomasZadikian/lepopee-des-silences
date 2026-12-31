@@ -42,7 +42,7 @@ public static partial class SatyrTalents
     }
 
     public static bool Absorbs(Combatant actor,EmotionalType element) => element==EmotionalType.Fire && Has(actor,2);
-    public static int BurningStacks(Combatant actor) => actor.StatusEffects.FirstOrDefault(e=>e.Key==CampaignStatusCatalog.BurningKey)?.Stacks??0;
+    public static int BurningStacks(Combatant actor) => CampaignStatusCatalog.Stacks(actor,CampaignStatusCatalog.BurningKey);
     public static decimal OutgoingMultiplier(Combatant actor,Combatant? target) =>
         target!=null&&target.Side!=actor.Side&&Has(actor,5)&&BurningStacks(target)>0?1.10m:1m;
     public static bool AppliesBurn(Combatant actor,CombatantSkill skill,double roll) =>

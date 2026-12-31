@@ -44,7 +44,7 @@ public sealed class ChangeRunTalentsTests
         var tree = member.TalentTree!;
         tree.Innate.Key.Should().Be(PorteurInnate.Key);
         tree.Innate.Description.Should().Contain("dégâts magiques").And.Contain("50 %");
-        tree.Branches.Select(branch => branch.Name).Should().Equal("Effroi", "Rupture", "Déni");
+        tree.Branches.Select(branch => branch.Name).Should().Equal("Maîtrise du feu", "Rupture", "Déni");
         var rupture = tree.Branches.Single(branch => branch.Name == "Rupture").Talents;
         rupture[0].Key.Should().Be(selectedKeys[0]);
         rupture[0].Name.Should().Be("Garde ferme");
@@ -61,7 +61,7 @@ public sealed class ChangeRunTalentsTests
     public void MixedRingsUnlockTheFinalWithoutChangingWhichEffectEachKeyGrants()
     {
         var tree = HeroTalentTrees.For("character.player.self")!;
-        string[] mixed = ["porteur.rupture.1", "porteur.effroi.3", "porteur.rupture.3",
+        string[] mixed = ["porteur.rupture.1", "porteur.fire.2", "porteur.rupture.3",
             "porteur.deni.4", "porteur.deni.5", "porteur.final"];
         tree.ValidateSelection(mixed[..5]).Should().Equal(mixed);
         tree.ValidateSelection(mixed).Should().Equal(mixed);
@@ -144,8 +144,8 @@ public sealed class ChangeRunTalentsTests
         run.ReplacePlayerStats(stats.MaxVitality, stats.Mana, stats.Charge, stats.AttackPower, stats.Defense,
             stats.Speed, stats.Focus, stats.MagicAttack, stats.MagicDefense, 0);
         var tree = HeroTalentTrees.For(hero.DefinitionKey)!;
-        var selected = new[] { "porteur.rupture.1", "porteur.effroi.3", "porteur.effroi.4",
-            "porteur.effroi.2", "porteur.deni.5" }
+        var selected = new[] { "porteur.rupture.1", "porteur.fire.2", "porteur.fire.3",
+            "porteur.rupture.4", "porteur.deni.5" }
             .Concat(Enumerable.Range(1, heroicPoints).Select(rank => $"porteur.heroic.{rank}"))
             .ToArray();
         var handler = new ChangeRunTalentsCommandHandler(Repo(run).Object);

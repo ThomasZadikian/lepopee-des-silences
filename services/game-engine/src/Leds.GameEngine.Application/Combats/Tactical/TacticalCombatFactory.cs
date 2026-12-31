@@ -82,7 +82,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
                 continue;
             var kit = member.DefinitionKey.ToLowerInvariant() switch
             {
-                "character.player.self" or "player.self" or "archetype.porteur" => new[] { PorteurInnate.Skill() },
+                "character.player.self" or "player.self" or "archetype.porteur" => PorteurFireTalents.Skills(member.TalentKeys),
                 "character.thomas" => SatyrTalents.Skills(member.TalentKeys),
                 "character.mina" => MinaCombatKit.Skills(member.TalentKeys),
                 "character.mane" => ManeTalents.Skills(member.TalentKeys),

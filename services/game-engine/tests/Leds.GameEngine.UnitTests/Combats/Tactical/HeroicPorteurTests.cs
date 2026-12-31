@@ -25,7 +25,7 @@ public sealed partial class SideBattleTests
     [Fact]
     public void HeroicPointRequiresFiveClassicRingsAndAutomaticallyReceivesFrenzy()
     {
-        var tree = HeroTalentTrees.For("character.player.self")!;
+        var tree = HeroTalentTrees.LegacyPorteur;
         string[] rings = ["porteur.rupture.1", "porteur.effroi.3", "porteur.rupture.3",
             "porteur.effroi.2", "porteur.deni.5"];
         var incomplete = () => tree.ValidateSelection([.. rings[..4], HeroicPorteurNode]);
@@ -37,7 +37,7 @@ public sealed partial class SideBattleTests
     [Fact]
     public async Task HeroicOathSurvivesReloadAndCancelsPhysicalRangedToStrikeOnlyTheAttackersRank()
     {
-        var tree = HeroTalentTrees.For("character.player.self")!;
+        var tree = HeroTalentTrees.LegacyPorteur;
         var talents = HeroTalentTrees.CounterGuardFor(tree.Branches[0].Talents.Select(t => t.Key)
             .Append(tree.Capstone!.Key).Append(HeroicPorteurNode));
         var porteur = ModifierTestPorteur();

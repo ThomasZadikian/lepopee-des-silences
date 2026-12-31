@@ -12,7 +12,7 @@ public sealed partial class SideBattleTests
     [Fact]
     public void PrototypeAllowsEveryCombinationWithoutLosingFinal()
     {
-        var tree = HeroTalentTrees.For("character.player.self")!;
+        var tree = HeroTalentTrees.LegacyPorteur;
         var builds = tree.Rings.Aggregate(new List<string[]> { Array.Empty<string>() },
             (prefixes, rank) => prefixes.SelectMany(prefix => rank.Select(slot => prefix.Append(slot.Talent.Key).ToArray())).ToList());
         builds.Should().HaveCount(243);

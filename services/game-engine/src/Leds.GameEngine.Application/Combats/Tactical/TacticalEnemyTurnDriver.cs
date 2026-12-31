@@ -638,7 +638,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     {
         if (combat.RemainingCooldown(actor.Id.Value, skill.Key) > 0)
             return null;
-        if (skill.ChargeCost > actor.Charge)
+        if (CombatSkillEffectResolver.EffectiveChargeCost(combat,actor,skill) > actor.Charge)
             return null;
 
         var center = skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map

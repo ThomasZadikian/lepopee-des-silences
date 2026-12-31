@@ -151,6 +151,7 @@ internal sealed class BattlePaint
                 if(cast) yield return "flight";
                 if(hurt || absorb) yield return "impact";
                 if(heal) yield return "recovery";
+                if(i?.GuardBypassed==true)yield return "pierce-defense";
                 break;
             case "skill.porteur.counter-guard":
                 if (cast) yield return "brace";
@@ -306,7 +307,7 @@ internal sealed class BattlePaint
             else foreach(var variant in Variants(key,e,i))
                 Add(choices,variant,i.CombatantId,m => m.Phase is not "cast" and not "travel");
             if(i.FireAbsorbed)Row(111,"absorb",i.CombatantId);
-            if(i.GuardAbsorbed>0) Row(96,"catch",i.CombatantId);
+            if(i.GuardAbsorbed>0&&!i.GuardBypassed) Row(96,"catch",i.CombatantId);
             if(i.Critical) Row(96,"critical",i.CombatantId);
             if(i.Defeated) Row(100,"ko",i.CombatantId);
             foreach(var r in i.ReflectionCues ?? [])
@@ -491,7 +492,7 @@ internal sealed class BattlePaint
     // Existing atlas holds are rendered while the authoritative state is present,
     // not until the next event overwrites a local animation pointer.
     internal void DrawModule(CanvasItem canvas,string module,Vector2 anchor,float height,float time,bool still,
-        bool loop,Func<string,Texture2D> texture)
+        bool loop,Func<string,Texture2D> texture,float angle=0,Transform2D? camera=null,float alpha=1,float aspectY=1)
     {
         var m=modules[module];
         var image=EnsurePainted(module,m,texture);
@@ -499,10 +500,18 @@ internal sealed class BattlePaint
         int frame=still?m.ContactFrame??m.Frames/2:loop?
             (m.LoopStart??0)+raw%((m.LoopEnd??m.Frames-1)-(m.LoopStart??0)+1):raw;
         if(frame<0||frame>=m.Frames)return;
-        var cell=new Vector2(m.Cell[0],m.Cell[1]);var size=cell*(m.WidthInHeights*height/cell.X);
+        var cell=new Vector2(m.Cell[0],m.Cell[1]);var size=cell*(m.WidthInHeights*height/cell.X);size.Y*=aspectY;
         int sample=frame*m.BlendSteps+(still?0:(int)((Math.Max(0,time)*m.Fps%1)*m.BlendSteps));
-        canvas.DrawTextureRectRegion(image,new Rect2(anchor-size*new Vector2(m.Pivot[0],m.Pivot[1]),size),
-            new Rect2(cell*new Vector2(sample%m.Columns,sample/m.Columns),cell));
+        var area=new Rect2(cell*new Vector2(sample%m.Columns,sample/m.Columns),cell);
+        var pivot=size*new Vector2(m.Pivot[0],m.Pivot[1]);
+        var modulate=new Color(1,1,1,Mathf.Clamp(alpha,0,1));
+        if(Math.Abs(angle)>.001f)
+        {
+            canvas.DrawSetTransformMatrix((camera??Transform2D.Identity)*new Transform2D(angle,anchor));
+            canvas.DrawTextureRectRegion(image,new Rect2(-pivot,size),area,modulate);
+            canvas.DrawSetTransformMatrix(camera??Transform2D.Identity);
+        }
+        else canvas.DrawTextureRectRegion(image,new Rect2(anchor-pivot,size),area,modulate);
     }
     internal string[] TrackIds(Guid? recipient) => tracks.Where(t=>t.Recipient==recipient).Select(t=>t.Id).ToArray();
 
@@ -516,6 +525,15 @@ internal sealed class BattlePaint
                 throw new InvalidDataException("Dimensions de la planche "+id);
         }
         GD.Print($"LAVIS_ATLAS_OK : {modules.Count} planches, {rows.Count} entrées, {rows.Values.Sum(v=>v.Length)} variantes.");
+        var burning=modules[BattleStatusPaint.BurningModule];
+        if(burning.Anchor!="feet"||burning.Phase!="hold"||burning.LoopStart!=1||burning.LoopEnd!=3||
+            burning.WidthInHeights>.50f||burning.File!=modules["perce-night-burn"].File)
+            throw new InvalidOperationException("Embrasement : la petite flamme peinte commune doit boucler aux pieds.");
+        GD.Print("BATTLE_STATUS_BURNING_PAINT_OK");
+        var galvanised=modules[BattleStatusPaint.GalvanizedModule];
+        if(galvanised.Phase!="hold"||galvanised.LoopStart!=0||galvanised.LoopEnd!=11||galvanised.File!="png/status-galvanized.png")
+            throw new InvalidOperationException("Galvanisé : un atlas d’état commun doit boucler.");
+
         // Measure the actual bite/strike atlas, not just a theoretical
         // brightness constant: its opaque central marks must be clearer,
         // while no transparent pixel gains coverage outside the old lavis.
@@ -541,6 +559,14 @@ internal sealed class BattlePaint
         }
         GD.Print("BATTLE_EFFECT_PIGMENT_OK : contraste mesuré sur l’atlas de frappe réel, alpha conservé.");
         Guid actor=Guid.NewGuid(), victim=Guid.NewGuid(), other=Guid.NewGuid();
+        var piercing=TacticalCombatEventDto.Skill(actor,"Porteur",PorteurInnate.Key,PorteurInnate.Name,victim,
+            [new(victim,4,false,GuardAbsorbed:4,GuardBypassed:true)],visual:"porteur-perce-defense");
+        Prepare(piercing,texture);
+        if(!TrackIds(victim).Contains("oathbreak")||TrackIds(victim).Contains("catch"))
+            throw new InvalidOperationException("Perce-défense : fracture sans effet de garde détruite supplémentaire.");
+        Prepare(piercing with{Impacts=[new(victim,0,false,GuardAbsorbed:4)]},texture);
+        if(TrackIds(victim).Contains("oathbreak"))throw new InvalidOperationException("Fracture inventée sans garde contournée.");
+
         void Has(Guid? id,params string[] expected)
         {
             if(!expected.All(TrackIds(id).Contains)) throw new InvalidOperationException("Atlas absent: "+string.Join(",",expected));

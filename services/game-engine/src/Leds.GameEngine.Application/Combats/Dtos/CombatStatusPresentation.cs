@@ -18,7 +18,8 @@ internal sealed record CombatStatusPresentation(
 
         return effect.Key switch
         {
-            SatyrTalents.FrostArmorStatus => new([Percent("Défense physique",5),Percent("Défense magique",5)],"Consomme 1 % des PM maximum à chaque tour.",buff),
+            SatyrTalents.FrostArmorStatus => new(CompoundModifiers(effect.Key,effect.Magnitude,effect.Stacks),"Consomme 1 % des PM maximum à chaque tour.",buff),
+            CampaignStatusCatalog.GalvanizedKey=>new(CompoundModifiers(effect.Key,effect.Magnitude,effect.Stacks),"Renouvelle la durée sans cumuler le bonus.",buff),
             SatyrTalents.SuspendedIce => new(Detail:"La stalactite tombe au prochain tour de son lanceur.",Polarity:debuff),
             SatyrTalents.ColossusStatus => new([Percent("Dégâts subis",-15*effect.Stacks)],$"{effect.Stacks}/5 charges. Dégâts stockés : {(int)Math.Round(effect.Magnitude*.5m,MidpointRounding.AwayFromZero)}. L’explosion se déclenche uniquement lorsque la dernière charge est brisée.",buff),
             SatyrTalents.ColossusTaunt => new(Detail:"Attire les attaques ennemies ciblées pendant deux tours.",Polarity:buff),
@@ -121,6 +122,8 @@ internal sealed record CombatStatusPresentation(
         };
     }
 
+    internal static IReadOnlyList<CombatStatusModifierDto> CompoundModifiers(string key,int magnitude,int stacks)=>
+        CampaignStatusCatalog.BaseStatModifiers(key,magnitude,stacks).Select(m=>Percent(key==SatyrTalents.FrostArmorStatus?BaseStatLabel(m.Stat).Replace(" de base",""):BaseStatLabel(m.Stat),m.Percent)).ToArray();
     private static CombatStatusModifierDto Percent(string label, decimal value) => new(label, value, "Percent");
 
     private static CombatStatusPresentation DescribeStat(NonVitalityStatusSnapshot effect, decimal value)

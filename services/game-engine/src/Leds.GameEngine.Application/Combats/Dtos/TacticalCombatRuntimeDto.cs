@@ -104,9 +104,7 @@ public sealed record TacticalCombatRuntimeDto(
             : new Dictionary<string, string>(catalog, StringComparer.OrdinalIgnoreCase);
         foreach (var skill in combat.Allies.SelectMany(ally => ally.Skills))
         {
-            if (skill.Key == PorteurInnate.Key)
-                descriptions[skill.Key] = PorteurInnate.Description;
-            else if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? SatyrTalents.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
+            if ((PorteurFireTalents.Description(skill) ?? ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? SatyrTalents.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
                 descriptions[skill.Key] = description;
         }
         foreach(var skill in combat.Allies.Concat(combat.Enemies).SelectMany(unit=>unit.Skills))
@@ -218,6 +216,7 @@ public sealed record TacticalCombatRuntimeDto(
     private static CombatantSkillRuntimeDto ProjectSkill(
         TacticalCombat combat, Combatant actor, CombatantSkill skill, CombatantSkillRuntimeDto dto)
     {
+        dto=dto with {EffectiveManaCost=CombatSkillEffectResolver.EffectiveManaCost(combat,actor,skill)};
         if (skill.Key == TacticalCombat.LastOathSkillKey && combat.LastOathUnavailableReason(actor) is { } oathRestriction)
             return dto with { LegalTargetIds = [], UnavailableReason = oathRestriction };
         if (ThomasTalents.HasNeutralTechniques(actor)) dto = dto with { EmotionalRegister = "neutral" };
@@ -243,7 +242,7 @@ public sealed record TacticalCombatRuntimeDto(
         // Only the active allied actor's predictions are used. Don't inflate every
         // response with forecasts for skills the player cannot select on this turn.
         var forecasts = combat.ActiveCombatantId == actor.Id.Value && actor.Side == CombatantSide.Player
-            ? (skill.Key==SatyrTalents.ManaBreath?combat.Enemies.Where(e=>!e.IsDefeated):targets).Select(Forecast).OfType<TacticalTargetPreviewDto>().ToArray()
+            ? (skill.TacticalAreaShape==TacticalAreaShape.Map&&targets.Length>0?SideBattleTargeting.ResolveTargets(combat,actor,skill,actor.Id.Value).AsEnumerable():targets).Select(Forecast).OfType<TacticalTargetPreviewDto>().ToArray()
             : [];
 
         TacticalTargetPreviewDto? Forecast(Combatant target)
@@ -252,7 +251,7 @@ public sealed record TacticalCombatRuntimeDto(
             if (forecast is null) return null;
             if (skill.Key == PorteurInnate.Key && forecast.RedirectedToName is null)
                 return forecast with { CasterHeal = combat.HealingBlocked ? 0 :
-                    Math.Min(actor.MaxVitality - actor.CurrentVitality, forecast.Amount / 2) };
+                    Math.Min(actor.MaxVitality - actor.CurrentVitality, PorteurInnate.DrainAmount(forecast.Amount,GhostEnemySkills.HasTrinket(combat,actor,skill))) };
             if (skill.Key != ManeTalents.Compassion) return forecast;
             var cost = CombatSkillEffectResolver.EffectiveManaCost(combat, actor, skill, target);
             return forecast with { EffectiveManaCost = cost };

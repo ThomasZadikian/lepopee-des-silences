@@ -44,7 +44,8 @@ public sealed record CombatantStatusEffectDto(
                 ? effect.TickInterval / CombatTime.TicksPerTurn : null,
             NextTickInTurns: effect.NextTickAtTick <= effect.ExpiresAtTick
                 ? (int)((ticksUntilNext + CombatTime.TicksPerTurn - 1) / CombatTime.TicksPerTurn) : null,
-            Sources: ProjectOrigins(effect.Origins, resolveCaster));
+            Sources: ProjectOrigins(effect.Origins, resolveCaster),
+            Modifiers: CombatStatusPresentation.CompoundModifiers(effect.Key,effect.Magnitude,effect.Stacks) is {Count:>0} modifiers?modifiers:null,Polarity: effect.Kind==StatusEffectKind.DamageOverTime?"Debuff":"Buff");
     }
 
     public static CombatantStatusEffectDto FromNonVitalitySnapshot(
@@ -60,9 +61,7 @@ public sealed record CombatantStatusEffectDto(
         var endOfTurnBoundary = effect.Key is "hall.butler.inspired" or "hall.butler.tea-physical"
             or "hall.butler.tea-magic" or "hall.butler.tea-exposure"
             || Domain.Runs.EngravedStones.IsStatus(effect.Key)
-            || effect.Key is Domain.Combats.Tactical.CampaignStatusCatalog.DazzledKey or Domain.Combats.Tactical.CampaignStatusCatalog.ParalysisKey
-                or Domain.Combats.Tactical.SatyrTalents.LightningMark or Domain.Combats.Tactical.SatyrTalents.FrostArmorStatus
-                or Domain.Combats.Tactical.SatyrTalents.ColossusStatus or Domain.Combats.Tactical.SatyrTalents.ColossusTaunt ? 1 : 0;
+            || Domain.Combats.Tactical.CampaignStatusCatalog.KeepsThroughLastActivation(effect.Key) ? 1 : 0;
 
         return new(
             effect.Key, effect.DisplayName, effect.Kind.ToString(), effect.Stat.ToString(),

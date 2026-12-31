@@ -111,15 +111,7 @@ public sealed record CombatantRuntimeDto(
                     // The confirmation shown by the tactical client must quote the exact
                     // sacrifice, including active item/status cost modifiers.
                     EmotionalRegister = profile.IsElemental ? CodeOf(ElementalCombatRules.AttackElement(combatant,skill)) : skill.EmotionalRegister,
-                    EffectiveManaCost = Math.Max(
-                        0,
-                        (int)Math.Round(
-                            skill.ManaCost
-                            // EffectiveSkillCostReductionPercent is negative for a beneficial
-                            // reduction (e.g. -5 for Mina's "Protection de Him'Lit"), so adding
-                            // it (not subtracting) is what shrinks the cost.
-                            * (1.0 + combatant.EffectiveSkillCostReductionPercent / 100.0))
-                        + combatant.EffectiveFlatManaCostBonus)
+                    EffectiveManaCost = Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver.ManaCostAfterModifiers(combatant,skill.ManaCost)
                 })
                 .ToArray());
     }

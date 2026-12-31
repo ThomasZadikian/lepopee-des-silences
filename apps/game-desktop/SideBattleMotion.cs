@@ -18,7 +18,7 @@ public partial class SideBattle
         e.SkillKey?.StartsWith("skill.mane.",StringComparison.Ordinal)==true ||
         e.Visual is TacticalActionVisual.MinaBear or "bow" or "crossbow" or "staff" or "magic"
             or "grimoire" or "book" or "sceptre" or "butler-bow" or "butler-tea" ||
-        e.SkillKey is "skill.porteur.perce-nuit" or "skill.guette-vase.affut" or
+        e.SkillKey is PorteurInnate.Key or PorteurFireTalents.Gerbes or PorteurFireTalents.Veille or "skill.guette-vase.affut" or
             PrologueEnemySkills.Disappear or PrologueEnemySkills.Whisper or
             PrologueEnemySkills.FlameBreath or PrologueEnemySkills.BurningAura;
 

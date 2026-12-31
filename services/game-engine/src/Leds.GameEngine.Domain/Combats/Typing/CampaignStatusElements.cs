@@ -6,7 +6,7 @@ public static class CampaignStatusElements
 {
     public static EmotionalType Element(string key) => key switch
     {
-        CampaignStatusCatalog.BurningKey => EmotionalType.Fire,
+        CampaignStatusCatalog.BurningKey or CampaignStatusCatalog.GalvanizedKey => EmotionalType.Fire,
         CampaignStatusCatalog.ParalysisKey or SatyrTalents.Friction or SatyrTalents.LightningMark => EmotionalType.Lightning,
         SatyrTalents.SuspendedIce or SatyrTalents.FrostArmorStatus or SatyrTalents.ColossusStatus or SatyrTalents.ColossusTaunt => EmotionalType.Ice,
         CampaignStatusCatalog.PoisonKey or AnnexEnemySkills.PasteStatus or AnnexEnemySkills.StonePhysical

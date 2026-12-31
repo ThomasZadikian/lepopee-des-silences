@@ -221,8 +221,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     }
                     else if(!combat.HealingBlocked)
                     {
-                        int heal=skill.Key==AnnexEnemySkills.Gold?(int)Math.Round(lost*.75m,MidpointRounding.AwayFromZero):lost/2;
-                        if(GhostEnemySkills.HasTrinket(combat,actor,skill))heal=(int)Math.Round(heal*.90m,MidpointRounding.AwayFromZero);
+                        int heal=skill.Key==AnnexEnemySkills.Gold?(int)Math.Round(lost*.75m,MidpointRounding.AwayFromZero):PorteurInnate.DrainAmount(lost,GhostEnemySkills.HasTrinket(combat,actor,skill));
                         if(heal>0)ResolveHeal(combat,actor,skill,[actor],logEntries,heal);
                     }
                 }
@@ -499,7 +498,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (combat is TacticalCombat && (TacticalBasicAttack.Is(skill) || TacticalBasicGuard.Is(skill)))
             return (0,0);
         var manaCost = EffectiveManaCost(combat, actor, skill, target);
-        var chargeCost = ApplyCostReduction(skill.ChargeCost, actor.EffectiveSkillCostReductionPercent);
+        var chargeCost = EffectiveChargeCost(combat,actor,skill);
         if (actor.Mana < manaCost)
             throw new DomainException("Mana insuffisant.");
         if (actor.Charge < chargeCost)
@@ -521,11 +520,10 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             return 0;
         // Mina's "Protection de Him'Lit" (-5%, permanent) is the only source of this
         // today — see Combatant.EffectiveSkillCostReductionPercent.
-        var reductionPercent = actor.EffectiveSkillCostReductionPercent;
         // "Loi du Silence Dû" (law.silence-du): "les sorts coûtent +2 mana" — a flat bonus
         // added on top of the percentage reduction above, distinct unit (see
         // Combatant.EffectiveFlatManaCostBonus).
-        var flatManaCostBonus = actor.EffectiveFlatManaCostBonus;
+        var flatManaCostAdjustment = 0;
         // "Grain du chœur" (item.grain-choeur): "les compétences de registre Silence
         // coûtent -2 Mana" — register-specific, so it can't live on the generic
         // EffectiveFlatManaCostBonus stat (that one applies to every skill regardless of
@@ -536,11 +534,17 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             && combat is TacticalCombat tacticalChoeur
             && tacticalChoeur.HasEquipmentBehavior(actor.Id.Value, "silence-mana-minus-two"))
         {
-            flatManaCostBonus -= 2;
+            flatManaCostAdjustment -= 2;
         }
         var baseCost = skill.ManaCost + (target is null ? 0 : ManeTalents.ExtraManaForTarget(skill, target.Side == actor.Side));
-        return Math.Max(0, ApplyCostReduction(baseCost, reductionPercent) + flatManaCostBonus);
+        return ManaCostAfterModifiers(actor,baseCost,flatManaCostAdjustment);
     }
+
+    internal static int ManaCostAfterModifiers(Combatant actor,int baseCost,int flatAdjustment=0)
+        => Math.Max(0,ApplyCostReduction(baseCost,actor.EffectiveSkillCostReductionPercent)+actor.EffectiveFlatManaCostBonus+flatAdjustment);
+
+    internal static int EffectiveChargeCost(ICombatContext combat,Combatant actor,CombatantSkill skill)
+        =>combat is TacticalCombat&&(TacticalBasicAttack.Is(skill)||TacticalBasicGuard.Is(skill))?0:ApplyCostReduction(skill.ChargeCost,actor.EffectiveSkillCostReductionPercent);
 
     private static int ApplyCostReduction(int baseCost, int reductionPercent) =>
         reductionPercent == 0
@@ -859,7 +863,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             ? StatModifierDamageMultiplier(skill, caster, recipient)
                 * MagicCategoryDamageMultiplier(skill, caster, recipient)
                 * PhysicalCategoryDamageMultiplier(skill, caster)
-                * FireDamageMultiplier(skill, caster)
+                * FireDamageMultiplier(combat,skill, caster)
             : 1.0;
 
         // Equipment/skill-driven DOT damage bonus (e.g. l'Écrivain's Plume d'écrivain)
@@ -1220,7 +1224,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             if (battle?.WatcherProtector(target) is { } watcher)
             {
                 var transfer = battle.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality,
-                    Math.Max(0, outcome.FinalAmount - target.Guard)));
+                    Math.Max(0, outcome.FinalAmount - CombatantRuntimeState.GuardAvailable(target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill)))));
                 if (transfer > 0)
                 {
                     var redirected = ScaleDamage(transfer, TacticalCombat.WatcherIncomingMultiplier(watcher));
@@ -1247,17 +1251,18 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             int? maximumAfterProtection=null;
             if (riposte?.Protector == target && battle?.TrySaveHeroicLastBreath(target, protectedAmount) == true)
             {
-                maximumAfterProtection=target.Guard + target.CurrentVitality - 1;
+                maximumAfterProtection=CombatantRuntimeState.GuardAvailable(target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill)) + target.CurrentVitality - 1;
                 logEntries.Add(CreateLog("HeroicLastBreath", $"{target.DisplayName} est sauvé à 1 PV.", target, skill, [target]));
             }
-            if (amount > 0) target.ApplyDamage(amount,maximumAfterProtection,physical:skill.Category=="Physical");
+            if (amount > 0) target.ApplyDamage(amount,maximumAfterProtection,physical:skill.Category=="Physical",
+                ignoredGuard:PorteurFireTalents.IgnoreGuard(actor,skill));
             if(battle is not null)SatyrTalents.RegisterIncomingHit(battle,target,actor);
             if(battle is not null && !target.IsDefeated && actor.Side!=target.Side)
             {
                 var roll=DeterministicCombatRoll.UnitInterval("paralysis|"+BuildHitSeed(combat,actor,target,skill));
                 if(SatyrTalents.AppliesParalysis(actor,skill,roll)&&!target.StatusEffects.Any(e=>e.Key==CampaignStatusCatalog.ParalysisKey))
                 {
-                    SatyrTalents.Paralyze(battle,target,actor,skill);
+                    ApplyStatusEffectSpec(combat,skill,CampaignStatusCatalog.Paralysis,target,actor);
                     logEntries.Add(CreateLog("StatusApplied",$"{target.DisplayName} subit Paralysie.",actor,skill,[target]));
                 }
                 if(skill.Key==SatyrTalents.Lightning&&SatyrTalents.HasThunder(actor,5))
@@ -1274,6 +1279,13 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 ApplyStatusEffectSpec(combat,skill,CampaignStatusCatalog.Burning,target,actor);
                 logEntries.Add(CreateLog("StatusApplied",$"{target.DisplayName} subit Embrasement.",actor,skill,[target]));
             }
+            if (battle is not null && !target.IsDefeated && actor.Side!=target.Side
+                && PorteurFireTalents.AppliesDazzled(actor,skill,vitalityBefore-target.CurrentVitality,
+                    DeterministicCombatRoll.UnitInterval("dazzled|"+BuildHitSeed(combat,actor,target,skill))))
+            {
+                ApplyStatusEffectSpec(combat,skill,CampaignStatusCatalog.Dazzled,target,actor);
+                logEntries.Add(CreateLog("StatusApplied",$"{target.DisplayName} subit Ébloui.",actor,skill,[target]));
+            }
             if(blessing&&!target.HasPriestessBlessing)
                 logEntries.Add(CreateLog("PriestessBlessing","La bénédiction de la prêtresse absorbe la moitié du premier coup.",
                     target,skill,[target]));
@@ -1285,6 +1297,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
             var absorbed = guardBefore - target.Guard;
             var vitalityDamage = vitalityBefore - target.CurrentVitality;
+            if(vitalityDamage>0&&guardBefore>absorbed&&PorteurFireTalents.IgnoreGuard(actor,skill)>0)
+                logEntries.Add(CreateLog("GuardBypassed","",actor,skill,[target]));
             if (battle?.TryWeakenTrainingBoss(target, vitalityDamage) is not null)
                 logEntries.Add(CreateLog("BossWeakness", $"{target.DisplayName} est repoussé et subit Faiblesse.", actor, skill, [target]));
             steadfastTriggered |= targetCanBrace && vitalityDamage > 0;
@@ -1599,7 +1613,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         {
             // Forecast a landed hit. Any earlier recipient that takes damage or loses
             // guard would use the charge first. Misses can change that at execution.
-            var recipients = SideBattleTargeting.ResolveTargets(combat, actor, skill, target.Id.Value);
+            var recipients = SideBattleTargeting.ResolveTargets(combat, actor, skill, skill.TacticalAreaShape==TacticalAreaShape.Map?actor.Id.Value:target.Id.Value);
             if (recipients.TakeWhile(unit => unit != target).Any(unit => unit.Side != actor.Side
                 && PreviewTarget(combat, actor, skill, unit, includeResolve: false) is { } preview
                 && (preview.Amount > 0 || preview.GuardAbsorbed > 0)))
@@ -1641,10 +1655,10 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             amount = 0;
 
         if (combat.WatcherProtector(target) is { } watcher)
-            amount -= combat.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality, Math.Max(0, amount - target.Guard)));
+            amount -= combat.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality, Math.Max(0, amount - CombatantRuntimeState.GuardAvailable(target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill)))));
         amount=target.PreviewIncomingProtectionDamage(amount);
-        var absorbed = Math.Min(target.Guard, amount);
-        return new(target.Id.Value, "Damage", Math.Min(target.CurrentVitality, amount - absorbed),
+        var (absorbed,vitalityDamage) = CombatantRuntimeState.SplitDamage(amount,target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill));
+        return new(target.Id.Value, "Damage", Math.Min(target.CurrentVitality, vitalityDamage),
             outcome.Effectiveness == DamageEffectiveness.Neutral ? null : outcome.Effectiveness.ToString(), absorbed,
             IsLeapingStrike: SideBattleTargeting.IsLeapingStrike(combat, actor, skill, target));
     }
@@ -1681,7 +1695,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 StatModifierDamageMultiplier(skill, actor, target)
                 * MagicCategoryDamageMultiplier(skill, actor, target)
                 * PhysicalCategoryDamageMultiplier(skill, actor)
-                * FireDamageMultiplier(skill, actor)
+                * FireDamageMultiplier(combat,skill, actor)
                 * DuelDamageAsymmetryMultiplier(combat, skill));
     }
 
@@ -1696,7 +1710,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             TacticalDamageFormula.CalculateBaseDamage(skill.BasePower, attack, defense ?? 0),
             MagicCategoryDamageMultiplier(skill, actor, target)
             * PhysicalCategoryDamageMultiplier(skill, actor)
-            * FireDamageMultiplier(skill, actor)
+            * FireDamageMultiplier(combat,skill, actor)
             * DuelDamageAsymmetryMultiplier(combat, skill));
     }
 
@@ -1728,9 +1742,11 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         return Math.Max(0.0, 1.0 + actor.EffectivePhysicalDamageBonusPercent / 100.0);
     }
 
-    private static double FireDamageMultiplier(CombatantSkill skill, Combatant actor)
+    private static double FireDamageMultiplier(ICombatContext combat,CombatantSkill skill, Combatant actor)
     {
-        var isFire = skill.Key == TacticalCombat.WatcherLantern || skill.Tags.Any(tag =>
+        var isFire = ElementalCombatRules.IsElemental(combat.EmotionalAffinityMatrix)
+            ? ElementalCombatRules.AttackElement(actor,skill)==EmotionalType.Fire
+            : skill.Key == TacticalCombat.WatcherLantern || skill.Tags.Any(tag =>
                 string.Equals(tag, "fire", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(tag, "feu", StringComparison.OrdinalIgnoreCase))
             || skill.Key.Contains("flamme", StringComparison.OrdinalIgnoreCase)

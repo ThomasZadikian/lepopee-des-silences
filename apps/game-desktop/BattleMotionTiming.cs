@@ -21,6 +21,8 @@ internal static class BattleMotionTiming
         if(e.SkillKey=="skill.satyr.lightning")return new(1.48f,.91f);
         if(e.SkillKey is "skill.satyr.burn" or "skill.satyr.mana-breath")return new(1.95f,1.18f);
         if(e.SkillKey=="skill.porteur.perce-nuit")return new(1.34f,PerceContact);
+        if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurFireTalents.Gerbes)return e.Visual==Leds.GameEngine.Domain.Combats.Tactical.PorteurFireTalents.EclatVisual?new(2.05f,1.05f):new(2.7f,1.8f);
+        if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurFireTalents.Veille)return new(1.85f,.95f);
         string? motion=e.SkillKey=="skill.porteur.rafale"?"flurry":e.Visual;
         int ms=motion switch {
             "butler-bow"=>820,"butler-tea"=>740,"leap"=>1440,"spin"=>1050,

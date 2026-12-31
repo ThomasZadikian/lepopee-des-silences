@@ -108,6 +108,7 @@ public static class TacticalImpactRecorder
             .ToLookup(item => item.Id, item => item.Cue);
 
         var lightningDischarges=logEntries?.Where(e=>e.Type=="LightningMarkConsumed").SelectMany(e=>e.TargetIds).ToHashSet();
+        var guardBypasses=logEntries?.Where(e=>e.Type=="GuardBypassed").SelectMany(e=>e.TargetIds).ToHashSet();
         var fireAbsorptions=logEntries?.Where(e=>e.Type=="FireAbsorbed").SelectMany(e=>e.TargetIds).ToHashSet();
         var impacts = new List<TacticalImpactDto>();
 
@@ -174,7 +175,7 @@ public static class TacticalImpactRecorder
                     && criticalIds?.Contains(snapshot.CombatantId) == true,
                 Dodged: dodged,
                 DamageCredit: creditedReactions?[snapshot.CombatantId].Distinct().Take(2).ToArray() is [var credit] ? credit : null,
-                ReflectionCues: reflectionCues, FireAbsorbed:fireAbsorbed, LightningMarkConsumed:lightningConsumed));
+                ReflectionCues: reflectionCues, FireAbsorbed:fireAbsorbed, LightningMarkConsumed:lightningConsumed, GuardBypassed:guardBypasses?.Contains(snapshot.CombatantId)==true));
         }
 
         return impacts;

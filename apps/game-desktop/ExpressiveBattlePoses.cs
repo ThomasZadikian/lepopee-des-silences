@@ -15,7 +15,7 @@ internal static class ExpressiveBattlePoses
         cue?.SkillKey is "skill.basic.guard" or "action.basic.guard";
     internal static bool DuelStrike(TacticalCombatEventDto? cue)=>cue?.SkillKey is "skill.wolf.bite" or "action.basic.attack" or "skill.basic.strike";
     internal static bool IsCast(string figure,TacticalCombatEventDto cue)
-        => cue.SkillKey=="skill.porteur.perce-nuit"||CombatArts.IsArt(cue.SkillKey)||
+        => cue.SkillKey is PorteurInnate.Key or PorteurFireTalents.Gerbes or PorteurFireTalents.Veille||CombatArts.IsArt(cue.SkillKey)||
            cue.Visual==TacticalActionVisual.MinaBear||figure=="mina"&&cue.Kind=="Skill"||
            cue.Visual is "magic" or "grimoire" or "book" or "staff" or "sceptre"||
            (figure is "thomas" or "mane-canon") && cue.Kind=="Skill" && !IsGuard(cue);

@@ -687,7 +687,7 @@ public sealed class Combatant
     public int PreviewIncomingProtectionDamage(int amount)=>
         Tactical.SatyrTalents.ReduceColossusDamage(this,PreviewPriestessDamage(Tactical.CombatArts.ReduceIncomingDamage(this,amount)));
 
-    public void ApplyDamage(int amount,int? maximumAfterProtection=null,bool physical=true,bool periodic=false)
+    public void ApplyDamage(int amount,int? maximumAfterProtection=null,bool physical=true,bool periodic=false,int ignoredGuard=0)
     {
         if (amount <= 0)
             throw new DomainException("Damage amount must be greater than zero.");
@@ -700,7 +700,7 @@ public sealed class Combatant
         // Periodic effects may still interact with guard, but do not consume this shield.
         if (!periodic && Tactical.PrologueEnemySkills.ConsumeDisappearance(this)) return;
         if (Tactical.TacticalCombat.IsHallHimlit(this))
-            amount = Math.Min(amount, (int)Math.Min(int.MaxValue, (long)Guard + CurrentVitality - 1));
+            amount = Math.Min(amount, (int)Math.Min(int.MaxValue, (long)CombatantRuntimeState.GuardAvailable(Guard,ignoredGuard) + CurrentVitality - 1));
         if (amount == 0) return;
         var blessed=HasPriestessBlessing;
         amount=PreviewIncomingProtectionDamage(amount);
@@ -708,7 +708,7 @@ public sealed class Combatant
         if(amount<=0)return;
         if(blessed)RemoveStatusEffect(PriestessBlessingKey);
         var before=CurrentVitality+Guard;
-        RuntimeState.ApplyDamage(amount);
+        RuntimeState.ApplyDamage(amount,ignoredGuard);
 
         Guard = RuntimeState.CurrentGuard;
         CurrentVitality = RuntimeState.CurrentVitality;
@@ -1113,9 +1113,7 @@ public sealed class Combatant
     {
         var bossAura = TrainingBossAuraPercent(stat);
         var percent = StatModifierPercentSum(stat) + bossAura
-            + (stat is CombatStat.Defense or CombatStat.MagicDefense ? Tactical.SatyrTalents.ArmorDefensePercent(this) : 0)
-            - (stat==CombatStat.AttackPower ? Tactical.SatyrTalents.BurningStacks(this)*Tactical.CampaignStatusCatalog.BurningAttackPenalty : 0)
-            - (stat==CombatStat.Speed&&_statusEffects.Any(e=>e.Key==Tactical.CampaignStatusCatalog.CurseKey)?Tactical.CampaignStatusCatalog.CurseSpeedPenalty:0);
+            + Tactical.CampaignStatusCatalog.AdditionalStatPercent(this,stat);
         var rounding = bossAura != 0 || Tactical.TacticalCombat.IsTrainingBoss(this)
             ? MidpointRounding.AwayFromZero : MidpointRounding.ToEven;
         return baseValue + StatModifierFlatSum(stat) + (int)Math.Round(baseValue * percent / 100.0, rounding);

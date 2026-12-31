@@ -40,6 +40,9 @@ public static class TacticalActionVisual
         if (TacticalBasicAttack.IsAnyBasicKey(skill.Key) && actor?.Side == CombatantSide.Player &&
             string.Equals(actor.SourceDefinitionKey, "character.mina", StringComparison.OrdinalIgnoreCase))
             return MinaBear;
+        if(skill.Key==PorteurFireTalents.Gerbes)return skill.Tags.Contains(PorteurFireTalents.Fire(4))?PorteurFireTalents.EclatVisual:PorteurFireTalents.GerbesVisual;
+        if(skill.Key==PorteurInnate.Key&&skill.Tags.Contains(PorteurFireTalents.Fire(2)))return "porteur-perce-defense";
+        if(skill.Key==PorteurFireTalents.Veille)return "porteur-veille";
         if(skill.Key==SatyrTalents.ManaBreath)return skill.Tags.Contains(SatyrTalents.Fire(4))?"satyr-mana-flame":
             skill.Tags.Contains(SatyrTalents.Thunder(4))?"satyr-mana-thunder":skill.Tags.Contains(SatyrTalents.Ice(4))?"satyr-mana-ice":"magic";
         if(SatyrTalents.IsIceSkill(skill.Key))return skill.Key["skill.".Length..].Replace('.','-');

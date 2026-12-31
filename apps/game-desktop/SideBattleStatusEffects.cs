@@ -6,9 +6,18 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 // disappear on their real contact/expiry boundary, never on a UI-maintained timer.
 internal static class BattleStatusPaint
 {
-    internal enum Mark { Poison, Curse, Slow, Dazzled, Burn, Restore, Guard, Blind, Silence, Stun, Buff, Debuff, Friction, Paralysis, LightningMark, Frenzy, Miniature, TimeStop, Veil, Stone, FrostArmor, Colossus }
+    internal enum Mark { Poison, Curse, Slow, Dazzled, Burn, Restore, Guard, Blind, Silence, Stun, Buff, Debuff, Friction, Paralysis, LightningMark, Frenzy, Miniature, TimeStop, Veil, Stone, FrostArmor, Colossus, PeriodicDamage, Galvanized }
+    // Each canonical status, not each talent/caster or generic animation kind, owns one slot.
+    // The ordering is deterministic across all stages, targets, replays and saved runs.
+    internal const float RotationSeconds=2f;
+    internal const string BurningModule="status-burning", GalvanizedModule="status-galvanized";
     internal static Mark[] Resolve(IEnumerable<CombatantStatusEffectDto> effects,bool alive)
-        =>alive?effects.Select(Classify).OfType<Mark>().Distinct().OrderBy(m=>m).ToArray():[];
+        =>alive?effects.GroupBy(e=>e.Key,StringComparer.Ordinal)
+            .Select(g=>(Key:g.Key,Mark:Classify(g.First())))
+            .Where(x=>x.Mark.HasValue).OrderBy(x=>x.Mark).ThenBy(x=>x.Key,StringComparer.Ordinal)
+            .Select(x=>x.Mark!.Value).ToArray():[];
+    internal static Vector2[] BurningAnchors(Rect2 r)
+        =>Enumerable.Range(-1,3).Select(i=>new Vector2(r.GetCenter().X+i*r.Size.X*.29f,r.End.Y-2)).ToArray();
     private static Mark? Classify(CombatantStatusEffectDto e)
     {
         if(e.Key is MinaDreamEye.Illusion
@@ -22,9 +31,10 @@ internal static class BattleStatusPaint
             "talent.porteur.frenesie"=>Mark.Frenzy,"mina.miniature"=>Mark.Miniature,"mina.world.stop" when e.Kind=="Stun"=>Mark.TimeStop,
             CombatArts.VeilStatus=>Mark.Veil,AnnexEnemySkills.StonePhysical or AnnexEnemySkills.StoneMagic or AnnexEnemySkills.Claw=>Mark.Stone,
             "poison"=>Mark.Poison,"curse"=>Mark.Curse,"slow"=>Mark.Slow,"status.dazzled"=>Mark.Dazzled,
+            CampaignStatusCatalog.BurningKey=>Mark.Burn,CampaignStatusCatalog.GalvanizedKey=>Mark.Galvanized,
             _=>e.Kind switch
             {
-                "DamageOverTime"=>Mark.Burn,"HealOverTime"=>Mark.Restore,"GuardOverTime"=>Mark.Guard,
+                "DamageOverTime"=>Mark.PeriodicDamage,"HealOverTime"=>Mark.Restore,"GuardOverTime"=>Mark.Guard,
                 "Blind"=>Mark.Blind,"Silence"=>Mark.Silence,"Stun"=>Mark.Stun,
                 "StatModifier" when e.Stat=="Speed"&&e.Magnitude<0=>Mark.Slow,
                 "StatModifier" when e.Stat=="Accuracy"&&e.Magnitude<0=>Mark.Dazzled,
@@ -38,17 +48,16 @@ internal static class BattleStatusPaint
     internal static Mark? Selected(IEnumerable<CombatantStatusEffectDto> effects,float clock)
     {
         var marks=Resolve(effects,true);
-        return marks.Length==0?null:marks[(int)Mathf.PosMod(Mathf.Floor(clock/2f),marks.Length)];
+        return marks.Length==0?null:marks[(int)Mathf.PosMod(Mathf.Floor(clock/RotationSeconds),marks.Length)];
     }
 
     internal static float Phase(float clock,bool reduced,int index)
         =>Mathf.PosMod((reduced?.36f:clock*.45f)+index*.381966f,1);
-    internal static void Draw(CanvasItem canvas,Rect2 r,IEnumerable<CombatantStatusEffectDto> effects,float clock,bool reduced)
+    internal static void Draw(CanvasItem canvas,Rect2 r,Mark? selected,float clock,bool reduced)
     {
         var c=r.GetCenter();float h=r.Size.Y,w=r.Size.X;
         float s=Mathf.Clamp(h/105f,.75f,1.35f);
-        var selected=Selected(effects,clock);
-        if(selected is not Mark mark || mark is Mark.Frenzy or Mark.Miniature or Mark.TimeStop or Mark.Veil or Mark.Stone or Mark.FrostArmor or Mark.Colossus)return;
+        if(selected is not Mark mark || mark is Mark.Burn or Mark.Galvanized or Mark.Frenzy or Mark.Miniature or Mark.TimeStop or Mark.Veil or Mark.Stone or Mark.FrostArmor or Mark.Colossus)return;
         // The state icons and their durations are never rotated; only the world effect is.
         {
             for(int i=0;i<3;i++)
@@ -84,10 +93,10 @@ internal static class BattleStatusPaint
                         }
                         break;
                     case Mark.Poison:
-                    case Mark.Burn:
+                    case Mark.PeriodicDamage:
                     case Mark.Restore:
                         at=c+new Vector2(x+Mathf.Sin(p*Mathf.Tau)*5*s,h*(.42f-p*.63f));
-                        hue=new Color(mark==Mark.Poison?"8bcf78":mark==Mark.Burn?"f19b65":"a9e3ca",rise);
+                        hue=new Color(mark==Mark.Poison?"8bcf78":mark==Mark.PeriodicDamage?"cda8bf":"a9e3ca",rise);
                         canvas.DrawCircle(at,6*s,new Color(hue,.20f));
                         if(mark==Mark.Restore)
                         {
@@ -153,7 +162,31 @@ internal static class BattleStatusPaint
         if(Selected(alternating,0)!=Mark.Friction||Selected(alternating,1.99f)!=Mark.Friction||
             Selected(alternating,2)!=Mark.Paralysis||Selected(alternating,4)!=Mark.LightningMark||Selected(alternating,6)!=Mark.Friction)
             throw new Exception("Le relais des états doit durer deux secondes sans modifier leur durée de combat.");
+        // A state is identified by its canonical key, regardless of the caster or stacks.
+        // Two different states must each keep their own two-second presentation slot,
+        // even if both use the same fallback art.
+        var burn=Effect(CampaignStatusCatalog.BurningKey,"DamageOverTime");
+        var otherDot=Effect("test.dot","DamageOverTime");
+        if(Resolve([burn,otherDot],true).Length!=2 ||
+           Selected([burn,otherDot],0)==Selected([burn,otherDot],2) ||
+           Resolve([burn,burn],true).Length!=1)
+            throw new Exception("État unique par clé : Embrasement ne doit pas être confondu avec un DoT générique.");
+        var repeatKind=new[]{Effect("test.regen-a","HealOverTime"),Effect("test.regen-b","HealOverTime")};
+        if(Resolve(repeatKind,true).Length!=2 ||
+           !Resolve([otherDot,burn],true).SequenceEqual(Resolve([burn,otherDot],true)) ||
+           Selected([burn,otherDot],1.99f)!=Mark.Burn || Selected([burn,otherDot],2)!=Mark.PeriodicDamage ||
+           Selected([burn,otherDot],4)!=Mark.Burn || Selected([otherDot],4)!=Mark.PeriodicDamage)
+            throw new Exception("Le relais commun doit respecter les clés distinctes, l'ordre stable, et le retrait immédiat.");
+        var anchors=BurningAnchors(new Rect2(300,200,100,80));
+        if(anchors.Length!=3||anchors.Any(a=>Math.Abs(a.Y-278)>.01f)||
+           Math.Abs(anchors[0].X-321)>.01f||Math.Abs(anchors[2].X-379)>.01f)
+            throw new Exception("Embrasement : trois petites flammes au pied du combattant.");
+        GD.Print("BATTLE_STATUS_CATALOG_ROTATION_OK");
         SideBattle.VerifyIcePaint();
+        if(Selected([Effect(CampaignStatusCatalog.GalvanizedKey),burn],0)!=Mark.Burn||
+            Selected([Effect(CampaignStatusCatalog.GalvanizedKey),burn],2)!=Mark.Galvanized)
+            throw new Exception("Le relais Galvanisé/Embrasement doit passer par le même catalogue.");
+        SideBattle.VerifyPorteurFirePaint();
         GD.Print("SATYR_STATE_ROTATION_OK");
         GD.Print("BATTLE_STATUS_VISUALS_OK");
     }
@@ -324,11 +357,9 @@ public partial class SideBattle
             if(e.TickIntervalTurns is int cadence)lines.Add($"Cadence : tous les {cadence} tour{(cadence>1?"s":"")}." );
             if(e.NextTickInTurns is int next)lines.Add($"Prochain déclenchement dans {next} tour{(next>1?"s":"")}.");
             if(e.Key==CampaignStatusCatalog.BurningKey)
-                lines.Add($"Chaque cumul : 7 % des PV maximum par tour et −5 % d’attaque physique de base (total −{5*e.Stacks} %).");
+                lines.Add($"Chaque cumul : {CampaignStatusCatalog.Burning.Magnitude} % des PV maximum par application.");
             if(e.Key==CampaignStatusCatalog.PoisonKey)
                 lines.Add($"Chaque cumul : {CampaignStatusCatalog.Poison.Magnitude} % des PV maximum par application.");
-            if(e.Key==CampaignStatusCatalog.CurseKey)
-                lines.Add($"Vitesse de base : −{CampaignStatusCatalog.CurseSpeedPenalty} % pendant l’effet.");
             if(e.Key is CampaignStatusCatalog.PoisonKey or CampaignStatusCatalog.CurseKey or CampaignStatusCatalog.BurningKey)
                 lines.Add("Les cumuls augmentent la puissance sans remettre la durée à zéro.");
         }

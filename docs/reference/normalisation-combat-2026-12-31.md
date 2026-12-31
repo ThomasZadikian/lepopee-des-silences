@@ -1,0 +1,13 @@
+# Consolidation transverse combat — 31 décembre 2026
+
+## Contrats partagés
+- **Arbres** : clés stables, un choix par anneau et prérequis. Les arbres UI et les sélections moteur utilisent le même catalogue. La première branche du Porteur est remplacée sans transformer des talents historiques en nouveaux pouvoirs ; sauvegardes XP migrées avec remboursement des rangs invalides. Les anciens combats sauvegardés et tests de contre-garde préservent leurs effets historiques.
+- **Résolution** : les techniques déclarent coût, puissance, catégorie, élément, ciblage et effets. La résolution de carte filtre par camp d'après le targeting déclaré, et la même expansion nourrit les prévisions et la présentation. Le contournement de garde et les soins de Perce-nuit utilisent les mêmes calculs que leurs prévisions. Le bonus Feu utilise l'affinité résolue pour les combats élémentaires, tandis que les matrices historiques gardent leurs anciens comportements.
+- **États** : une clé canonique et un seul effet actif par clé ; Embrasement, Ébloui et Galvanisé passent par l'application commune. La définition des contributions multi-statistiques alimente les valeurs effectives et les fiches ; pas de doublon pour les deux attaques de Galvanisé. Les durées en tours, le cumul, la cadence et l'élément restent des règles du moteur.
+- **Animation** : le peintre commun utilise les atlas et le contact du replay ; le catalogue d'états affiche une seule animation persistante par combattant et alterne entre les clés actives toutes les deux secondes, sans masquer les icônes. Les petits feux aux pieds sont indépendants du lanceur. La fracture de garde est une indication confirmée de contournement, jamais un message flottant. Les projectiles de Gerbes sont calculés sur la liste réelle des cibles ; Lumière éclatante utilise un éclat céleste unique. Galvanisé a un atlas rouge commun.
+- **Ressources** : coût de mana commun après modificateurs, contexte de combat pour la réduction par élément et l'éventuel surcoût ciblé ; l'IA et les cartes utilisent le même calcul. Le coût affiché au repos ne présume pas un adversaire.
+
+## Limites intentionnelles
+- Les télégraphes d'attaques (stalactite suspendue), effets de terrain et poses mécaniques (immobile/intouchable) ne sont pas des animations décoratives d'état.
+- Les interactions historiques particulières des boss, de contre-garde et des anciens Arts restent en place. Ne pas fusionner mécaniquement des comportements qui ne sont pas équivalents, ni modifier les branches 2/3 avant leur redesign.
+- Présentation animée validée par Thomas ; tests natifs et moteur sont complémentaires à un test humain de l'exécutable Windows. Une correction visuelle ne devient pas une nouvelle mécanique.

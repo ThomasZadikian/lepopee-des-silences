@@ -98,6 +98,7 @@ public static class HeroTalentTrees
         "mina.the-world.5" => ["mina.the-world.4"],
         "mina.crazy-diamond.3" => ["mina.crazy-diamond.2"],
         "mina.crazy-diamond.5" => ["mina.crazy-diamond.4"],
+        "porteur.fire.4" => ["porteur.fire.1"],
         "satyr.fire.3" => ["satyr.fire.1"],
         "satyr.thunder.3" or "satyr.thunder.5" => ["satyr.thunder.1"],
         "thomas.branch-2.2" => ["thomas.branch-2.1"],
@@ -217,7 +218,7 @@ public static class HeroTalentTrees
         ],
         new("mina.final", MinaCombatKit.GoldTrailName, "Soigne un allié de 5 % de ses PV max par tour ou inflige à un ennemi 2 % de ses PV max par tour. Cumulable jusqu’à la fin du combat. Si Mina a moins de 10 % de ses PV max, annule plutôt le prochain impact direct ou de zone sur Mina et renvoie 10 % des dégâts annulés à l’attaquant. Coût : 25 mana. Recharge : 4 tours."));
 
-    private static readonly HeroTalentTree Porteur = new(
+    public static readonly HeroTalentTree LegacyPorteur = new(
         new(PorteurInnate.Key, PorteurInnate.Name, PorteurInnate.Description),
         [
             Branch("Effroi", "porteur.effroi",
@@ -252,4 +253,15 @@ public static class HeroTalentTrees
             new("porteur.heroic.9", "Serment intact", "Si Dernier serment expire sans avoir intercepté de coup, il donne +10 % d’Élan de garde au lieu de +5 %."),
             new("porteur.heroic.10", "Le rang ne cède pas", "Si l’entaille de Dernier serment met un ennemi K.-O., chaque autre allié vivant gagne 8 points de garde. Une fois par entaille.")
         ]);
+    private static readonly HeroTalentTree Porteur=LegacyPorteur with
+    {
+        Branches=[Branch("Maîtrise du feu","porteur.fire",
+            ("Gerbes de flammes","Lance une gerbe de flammes sur tous les ennemis. Coût : 11 PM."),
+            ("Perce-défense","Perce-nuit ignore jusqu’à 10 points de garde adverse."),
+            ("Lumière de l’aube","Perce-nuit inflige également Embrasement."),
+            ("Lumière éclatante","Chaque ennemi blessé par Gerbes de flammes a 10 % de chances de subir Ébloui."),
+            ("Veille du porteur","Éclaire le groupe et applique Galvanisé pendant 5 tours. Coût : 15 PM.")),
+            ..LegacyPorteur.Branches.Skip(1)]
+    };
+
 }
