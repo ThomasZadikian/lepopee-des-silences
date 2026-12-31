@@ -26,7 +26,7 @@ public partial class SideBattle
         return $"{sign}{preview.Amount} PV{guard}";
     }
 
-    private static string? ArtResult(TacticalCombatEventDto e)
+    internal static string? ArtResult(TacticalCombatEventDto e)
     {
         if(e.TargetId==null||e.Impacts.Any(i=>i.CombatantId==e.TargetId&&
             (i.Missed||i.Dodged||i.Effectiveness=="Immune")))return null;

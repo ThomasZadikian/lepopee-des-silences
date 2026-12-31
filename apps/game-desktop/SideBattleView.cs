@@ -638,12 +638,8 @@ public partial class SideBattle
             LabelAt(ActionName(cue),538,204,36,new Color(ink,feedback),596,true,true);
             if(hit&&ArtResult(cue) is { } result)
                 LabelAt(result,540,248,19,new Color(gold,feedback),592,true);
-            WorldTransform();
-            foreach (var hero in cue.HeroicCues ?? [])
-                if (frames.TryGetValue(hero.TargetId, out var mark))
-                    LabelAt("✦  Talent héroïque", mark.Foot.X - 120, mark.Foot.Y + 39, 19, new Color(gold,feedback), 240, true);
+            // All resolved feedback, including heroic triggers, shares the same screen-space cards.
             if(hit)DrawImpactReadouts();
-            ScreenTransform();
             return;
         }
         bool compare=AttackTargetSelection && Input.IsKeyPressed(Key.Shift);

@@ -37,7 +37,6 @@ public partial class SideBattle
             if(movement?.TryGetValue(id,out var dest)==true)
             {bounds=bounds.Merge(dest.Bounds);if(id==cue.ActorId)centers.Add(dest.Bounds.GetCenter());}
         }
-        foreach(var readout in readouts)bounds=bounds.Merge(readout.Box);
         cameraBounds=bounds.Grow(18);
         cameraTarget=centers.Count==0?cameraSource:centers.Aggregate(Vector2.Zero,(a,b)=>a+b)/centers.Count;
     }

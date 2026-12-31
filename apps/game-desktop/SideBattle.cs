@@ -258,6 +258,9 @@ public partial class SideBattle : Control
             if(ShowGuardLesson(cue))return;
         }
         if(CompleteScriptedCue())return;
+        // Preserve the authoritative replay state, but duration-only snapshots
+        // must not masquerade as attacks or stop the player with an empty banner.
+        ReplayQuietSnapshots();
         if (queue.TryDequeue(out cue))
         {
             if (cue.Kind == "Turn") { BeginTurn(); return; }
@@ -293,6 +296,14 @@ public partial class SideBattle : Control
             }
         }
         Phase(Ended ? "verdict" : "ready", 0);
+    }
+    private void ReplayQuietSnapshots()
+    {
+        while(queue.TryPeek(out var quiet)&&SilentTick(quiet))
+        {
+            queue.Dequeue();replay.Contact(quiet);replay.Finish(quiet,session.View,queue);
+            RebuildPresentation();
+        }
     }
     private void BeginTurn() => Phase("turn",reduced?.2f:.48f);
 
@@ -349,20 +360,26 @@ public partial class SideBattle : Control
         replay.Contact(cue);roster=replay.Units.ToArray();
         RefreshParty();
         var action = ActionName(cue);
-        if (cue.Impacts.Count == 0) journal.Add($"{cue.ActorName} · {action}");
-        foreach (var h in cue.Impacts)
-        {
-            journal.Add($"{cue.ActorName} · {action}   {Readout(h)}");
-        }
+        var targets=FeedbackTargets(cue);
+        foreach(var target in targets)
+            journal.Add($"{cue.ActorName} · {action} → {FeedbackName(target.Id)} : {string.Join(" · ",target.Lines.Select(l=>l.Text))}");
+        if(ArtResult(cue) is {} result)journal.Add($"{cue.ActorName} · {action} : {result}");
+        else if(targets.Length==0&&!SilentTick(cue))journal.Add($"{cue.ActorName} · {action}");
     }
-    private static string ActionName(TacticalCombatEventDto e) => e.SkillName ?? (e.Kind switch
-    { "Move" => "Déplacement · " + Rank(e.Rank), "Tick" => "Effet périodique", "Item" => "Objet", _ => "Fin du tour" });
+    private static string ActionName(TacticalCombatEventDto e)
+    {
+        if(e.SkillName!=null)return e.SkillName;
+        if(e.Kind=="Tick")
+        {
+            var names=e.Impacts.Select(i=>i.PeriodicEffect?.Name).OfType<string>().Distinct().ToArray();
+            if(names.Length>0)return string.Join(" · ",names);
+            if(e.MinaDetonations is {Count:>0})return "Détonation";
+            return "Effet déclenché";
+        }
+        return e.Kind switch {"Move"=>"Déplacement · "+Rank(e.Rank),"Item"=>"Objet","Interrupt"=>"Interruption",_=>"Fin du tour"};
+    }
     private static string Rank(string? key) => key switch { "front" => "Avant", "middle" => "Milieu", "back" => "Arrière", _ => "" };
-    private static string Readout(TacticalImpactDto h) => h.Dodged ? "Esquive" : h.Missed ? "Raté" : h.Effectiveness == "Immune" ? "Intouchable" :
-        h.GuardGranted > 0 ? $"+{h.GuardGranted} garde" : (h.VitalityDelta == 0 ? "" : $"{-h.VitalityDelta:+0;-0} PV")
-        + (h.GuardAbsorbed > 0 ? $"  ·  {h.GuardAbsorbed} absorbés" : "")
-        + (h.Critical?(h.VitalityDelta<0?" · Soin critique":" · Coup critique"):"")
-        + string.Join(" ", h.AppliedEffects?.Select(x => " " + x.Name) ?? []);
+    private static string Readout(TacticalImpactDto h)=>string.Join(" · ",ImpactLines(h,false).Select(l=>l.Text));
     private async void Submit(Order order)
     {
         if (busy || phase != "ready" || Ended) return;

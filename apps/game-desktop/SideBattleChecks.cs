@@ -238,6 +238,49 @@ public partial class SideBattle
            ImpactLines(immune,false).Single().Text!="Intouchable"||
            !Readout(landed).Contains("-21 PV")||!Readout(guarded).Contains("21 absorbés"))
             throw new Exception("Les impacts résolus doivent afficher leurs dégâts, soins et garde près de la cible, sans inventer de dégâts.");
+        var tick=TacticalCombatEventDto.Tick(enemy.Id,"Loup",[periodic with{PeriodicEffect=new("Poison",[enemy.Id])}]);
+        var snapshot=TacticalCombatEventDto.Tick(enemy.Id,"Loup",[capacity]);
+        if(ActionName(tick)!="Poison"||Readout(capacity)!=""||BattleMotionTiming.ReadoutRows(capacity)!=0||
+           BattleMotionTiming.ReadoutRows(landed with{Effectiveness="Weak"})!=2||
+           BattleMotionTiming.Present(snapshot,0,false).Total!=0)
+            throw new Exception("Retour de combat : un tick purement technique doit être silencieux, un vrai tick nommé et la cadence identique aux lignes visibles.");
+        var effect=new TacticalAppliedEffectDto("poison","Poison","DamageOverTime");
+        var many=critical with{AppliedEffects=[effect,effect],GuardGranted=3,GuardAbsorbed=9};
+        var mixed=tick with{Impacts=[many,many,heal with{CombatantId=view.Allies.First().Combatant.Id}]};
+        var grouped=FeedbackTargets(mixed);
+        if(grouped.Length!=2||grouped[0].Id!=enemy.Id||grouped[0].Lines.Count(l=>l.Text=="Poison")!=1||
+           grouped[0].Lines.Count(l=>l.Text=="-21 PV")!=2||
+           !Readout(many).Contains("3 garde")||!Readout(many).Contains("9 absorbés"))
+            throw new Exception("Le retour ne doit ni répéter les libellés, ni perdre les vrais dégâts, soins et garde.");
+        var savedCamera=cameraPose;
+        try
+        {
+            var layout=tick with{Impacts=[..grouped.Select(g=>new TacticalImpactDto(g.Id,21,false)),
+                ..Enumerable.Range(0,3).Select(_=>new TacticalImpactDto(Guid.NewGuid(),0,false,AppliedEffects:[effect]))]};
+            if(FeedbackPageCount(layout)!=2)throw new Exception("Pagination des impacts multiples invalide.");
+            LayoutImpactReadouts(layout);
+            foreach(var zoom in new[]{1f,1.075f,1.125f})
+            {
+                cameraPose=new Transform2D(new(zoom,0),new(0,zoom),Canvas*.5f*(1-zoom));
+                impactPage=-1;
+                PositionImpactReadouts(0,4);
+                var page=readouts.Take(4).ToArray();
+                if(!impactFooter||page.Any(g=>!new Rect2(0,260,Canvas.X,Canvas.Y-260).Encloses(g.Box))||
+                    page.SelectMany((g,i)=>page.Skip(i+1).Select(other=>g.Box.Intersects(other.Box))).Any(x=>x))
+                    throw new Exception("Les retours de combat ne doivent pas se superposer ni sortir de l'écran.");
+                PositionImpactReadouts(4,1);
+                if(!new Rect2(0,260,Canvas.X,Canvas.Y-260).Encloses(readouts[4].Box))
+                    throw new Exception("La deuxième page doit rester lisible.");
+            }
+        }
+        finally{cameraPose=savedCamera;readouts.Clear();impactPage=-1;}
+        int journalBefore=journal.Count,queueBefore=queue.Count;
+        if(queueBefore!=0)throw new Exception("Le test silencieux exige une frontière de tour.");
+        Enqueue([snapshot with{Impacts=[new TacticalImpactDto(enemy.Id,0,false,NonVitalityEffectsAfter:enemy.StatusEffects.Where(s=>s.Kind is not ("DamageOverTime" or "HealOverTime")).ToArray())]}]);
+        ReplayQuietSnapshots();
+        if(queue.Count!=0||journal.Count!=journalBefore||phase!=original)
+            throw new Exception("Un snapshot d'état ne doit déclencher ni bandeau ni journal.");
+        GD.Print("BATTLE_FEEDBACK_NORMALIZED_OK : messages utiles, dégâts réels, états silencieux, pages bornées et caméra.");
         if(ShowFloatingTargetPreview(new(enemy.Id,"Damage",21))||
            !ShowFloatingTargetPreview(new(enemy.Id,"Heal",21)))
             throw new Exception("La prévision de dégâts au-dessus de la cible doit rester masquée.");
@@ -457,11 +500,11 @@ public partial class SideBattle
                 }
                 if(phase=="action")
                 {
+                    if(cue is {} quiet&&SilentTick(quiet))throw new Exception("Snapshot silencieux affiché comme action.");
                     if(cue is { } e &&
                        (e.Kind!="Skill"||e.Automatic||e.SkillKey is "action.basic.attack" or "skill.basic.strike" or "action.basic.guard" or "skill.basic.guard")&&ArtSealActive)
                         throw new Exception("Le rejeu a montré un sceau sur une action de base ou un effet non lancé.");
-                    if(!reduced&&cue?.Impacts.Any(i=>i.VitalityDelta!=0||i.GuardAbsorbed!=0||i.GuardGranted!=0||
-                        i.Missed||i.Dodged||i.Effectiveness=="Immune"||i.AppliedEffects is {Count:>0})==true&&duration-contactAt<1.15f)
+                    if(!reduced&&cue is {} shown&&FeedbackTargets(shown).Length>0&&duration-contactAt<1.15f)
                         throw new Exception("Le résultat de l’impact doit rester lisible au moins 1,15 seconde avant la suite.");
                     // Read the real enemy cue and its production clock, without resolving any
                     // event early. Restore elapsed before the existing replay drain applies contact.

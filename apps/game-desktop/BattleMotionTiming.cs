@@ -38,25 +38,25 @@ internal static class BattleMotionTiming
 
     internal static int ReadoutRows(TacticalImpactDto impact)
     {
-        if(impact.Dodged||impact.Missed||impact.Effectiveness=="Immune")return 1;
-        return (impact.Critical?1:0)+(impact.VitalityDelta!=0?1:0)+(impact.GuardAbsorbed!=0?1:0)
-            +(impact.GuardGranted!=0?1:0)+(impact.AppliedEffects?.Count??0)+(impact.Defeated?1:0);
+        return SideBattle.ImpactLines(impact,false).Count();
     }
 
     /// <summary>All finite atlas tracks share the same slowed contact clock as the poses.
     /// Rest follows the completed effect and feedback fade; commands remain locked until then.</summary>
     internal static Presentation Present(TacticalCombatEventDto e,float atlasEnd,bool reduced,bool continuingCombo=false)
     {
+        if(SideBattle.SilentTick(e))return new(0,0,0,0,0,1);
         var t=For(e,reduced);
         float scale=reduced?1:MotionScale;
         float motion=(reduced?t.Duration:Math.Max(t.Duration,atlasEnd))*scale;
         float contact=t.Contact*scale;
-        var groups=e.Impacts.GroupBy(i=>i.CombatantId).Select(g=>g.Sum(ReadoutRows)).Where(n=>n>0).ToArray();
+        var groups=SideBattle.FeedbackTargets(e).Select(g=>g.Lines.Length).ToArray();
         // Multiple impacts and stacked messages need more reading time. Accessibility
         // reduces movement, not the time available to read; combo beats remain related.
         bool automatic=e.Automatic||e.Kind=="Tick";
-        float read=groups.Length==0?0:(continuingCombo?1.35f:automatic?1.60f:1.75f)
-            +(groups.Length>1?.32f:0)+Math.Min(.8f,(groups.Max()-1)*.24f);
+        float read=groups.Length==0?(SideBattle.ArtResult(e)!=null?1.65f:0):
+            ((continuingCombo?1.35f:automatic?1.60f:1.75f)
+            +(groups.Length>1?.32f:0)+Math.Min(.8f,(groups.Max()-1)*.24f))*SideBattle.FeedbackPageCount(e);
         float feedbackUntil=Math.Max(motion,contact+read)+FeedbackFade;
         float rest=continuingCombo?.20f:automatic?.52f:.65f;
         return new(motion,contact,read,feedbackUntil,rest,scale);
