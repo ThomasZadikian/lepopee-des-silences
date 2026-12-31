@@ -104,7 +104,7 @@ public sealed record TacticalCombatRuntimeDto(
             : new Dictionary<string, string>(catalog, StringComparer.OrdinalIgnoreCase);
         foreach (var skill in combat.Allies.SelectMany(ally => ally.Skills))
         {
-            if ((PorteurFireTalents.Description(skill) ?? ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? SatyrTalents.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
+            if ((PorteurWindTalents.Description(skill) ?? PorteurEarthTalents.Description(skill) ?? PorteurFireTalents.Description(skill) ?? ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? SatyrTalents.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
                 descriptions[skill.Key] = description;
         }
         foreach(var skill in combat.Allies.Concat(combat.Enemies).SelectMany(unit=>unit.Skills))
@@ -249,7 +249,7 @@ public sealed record TacticalCombatRuntimeDto(
         {
             var forecast = CombatSkillEffectResolver.PreviewTarget(combat, actor, skill, target);
             if (forecast is null) return null;
-            if (skill.Key == PorteurInnate.Key && forecast.RedirectedToName is null)
+            if (PorteurInnate.Drains(skill) && forecast.RedirectedToName is null)
                 return forecast with { CasterHeal = combat.HealingBlocked ? 0 :
                     Math.Min(actor.MaxVitality - actor.CurrentVitality, PorteurInnate.DrainAmount(forecast.Amount,GhostEnemySkills.HasTrinket(combat,actor,skill))) };
             if (skill.Key != ManeTalents.Compassion) return forecast;

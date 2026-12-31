@@ -10,6 +10,17 @@ public static class CampaignStatusCatalog
     public const string PoisonKey="poison",SlowKey="slow",CurseKey="curse",BlindKey="status.blind",DazzledKey="status.dazzled";
     public const string BurningKey="status.burning";
     public const string ParalysisKey="status.paralysis", GalvanizedKey="status.galvanized";
+    public const string ProtectionKey="status.protection", WeaknessKey="status.weakness";
+    public static SkillStatusEffectSpec Protection{get;}=new(ProtectionKey,"Protection",StatusEffectKind.StatModifier,
+        20,5*CombatTime.TicksPerTurn+1,Stat:CombatStat.Defense,MagnitudeIsPercentOfBaseStat:true);
+    public static SkillStatusEffectSpec Weakness{get;}=new(WeaknessKey,"Faiblesse",StatusEffectKind.StatModifier,
+        -10,5*CombatTime.TicksPerTurn+1,Stat:CombatStat.Defense,MagnitudeIsPercentOfBaseStat:true);
+    public const string HasteKey="status.haste", BleedingKey="status.bleeding";
+    public const int BleedingPercent=7,HastePercent=10;
+    public static SkillStatusEffectSpec Haste{get;}=new(HasteKey,"Célérité",StatusEffectKind.StatModifier,
+        HastePercent,5*CombatTime.TicksPerTurn+1,Stat:CombatStat.Speed,MagnitudeIsPercentOfBaseStat:true);
+    public static SkillStatusEffectSpec Bleeding{get;}=new(BleedingKey,"Saignement",StatusEffectKind.DamageOverTime,
+        BleedingPercent,5*CombatTime.TicksPerTurn,CombatTime.TicksPerTurn,MagnitudeIsPercentOfMax:true);
     public const int GalvanizedAttackPercent=10;
     public static SkillStatusEffectSpec Galvanized{get;}=new(GalvanizedKey,"Galvanisé",StatusEffectKind.StatModifier,
         GalvanizedAttackPercent,5*CombatTime.TicksPerTurn+1,Stat:CombatStat.None,MagnitudeIsPercentOfBaseStat:true);
@@ -25,7 +36,7 @@ public static class CampaignStatusCatalog
     };
     public static int AdditionalStatPercent(Combatant actor,CombatStat stat)=>actor.StatusEffects.Sum(e=>
         BaseStatModifiers(e.Key,e.Magnitude,e.Stacks).Where(m=>m.Stat==stat).Sum(m=>m.Percent));
-    public static bool KeepsThroughLastActivation(string key)=>key is DazzledKey or ParalysisKey or GalvanizedKey
+    public static bool KeepsThroughLastActivation(string key)=>key is DazzledKey or ParalysisKey or GalvanizedKey or ProtectionKey or WeaknessKey or HasteKey
         or SatyrTalents.LightningMark or SatyrTalents.FrostArmorStatus or SatyrTalents.ColossusStatus or SatyrTalents.ColossusTaunt;
     public static SkillStatusEffectSpec Paralysis{get;}=new(ParalysisKey,"Paralysie",StatusEffectKind.Stun,0,CombatTime.TicksPerTurn+1);
     public const int BurningAttackPenalty=5;
@@ -47,7 +58,7 @@ public static class CampaignStatusCatalog
     internal static void ExpireAfterActivation(TacticalCombat battle,Combatant actor)
     {
         var clock=battle.StatusClockFor(actor.Id.Value);
-        foreach(var key in actor.StatusEffects.Where(e=>(e.Key is DazzledKey or ParalysisKey or GalvanizedKey)
+        foreach(var key in actor.StatusEffects.Where(e=>(e.Key is DazzledKey or ParalysisKey or GalvanizedKey or ProtectionKey or WeaknessKey or HasteKey)
                 &&clock>=e.ExpiresAtTick-1).Select(e=>e.Key).ToArray())
             actor.RemoveStatusEffect(key);
         SatyrTalents.ExpireMarkAfterActivation(battle,actor);
@@ -56,7 +67,7 @@ public static class CampaignStatusCatalog
     public static bool Replaces(CombatStatusEffect effect)=>
         (effect.Key==SlowKey&&effect.IsMagnitudePercentOfBaseStat)||effect.Key is DazzledKey or GalvanizedKey;
     public static bool FixedMagnitude(SkillStatusEffectSpec spec)=>
-        ((spec.Key is PoisonKey or BurningKey)&&spec.MagnitudeIsPercentOfMax)||spec.Key==CurseKey||spec.Key==DazzledKey;
+        ((spec.Key is PoisonKey or BurningKey or BleedingKey)&&spec.MagnitudeIsPercentOfMax)||spec.Key==CurseKey||spec.Key==DazzledKey;
     public static CombatStatusEffect Create(SkillStatusEffectSpec spec,int clock,Guid? source=null,string? action=null,string? caster=null)
         =>CombatStatusEffect.Create(spec.Key,spec.DisplayName,spec.Kind,clock,spec.DurationTicks,spec.Magnitude,
             stacks:spec.Stacks,tickInterval:spec.TickInterval,stat:spec.Stat,emotionalType:spec.EmotionalType,

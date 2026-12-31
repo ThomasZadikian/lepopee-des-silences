@@ -18,18 +18,24 @@ public static class PorteurFireTalents
         skill.Key==Gerbes&&Has(actor,4)&&actualVitalityLost>0&&roll<.10;
     public static IReadOnlyCollection<CombatantSkill> Skills(IReadOnlyCollection<string> selected)
     {
-        var tags=ClassicalTalentLoadout.Read(selected,Keys);
+        var tags=selected.Where(key=>IsTalent(key)||PorteurEarthTalents.IsTalent(key)||PorteurWindTalents.IsTalent(key)).Distinct(StringComparer.Ordinal).ToArray();
         List<CombatantSkill> skills=[PorteurInnate.Skill(tags)];
         if(tags.Contains(Fire(1)))skills.Add(CombatantSkill.Create(Gerbes,"Gerbes de flammes","Damage","AllEnemies","Damage",
             11,0,10,tags:tags,category:"Magic",emotionalRegister:"Fire",tacticalAreaShape:TacticalAreaShape.Map));
         if(tags.Contains(Fire(5)))skills.Add(CombatantSkill.Create(Veille,"Veille du porteur","Buff","AllAllies","Buff",
             15,0,0,tags:tags,category:"Magic",emotionalRegister:"Fire",tacticalAreaShape:TacticalAreaShape.Map,
             statusEffects:[CampaignStatusCatalog.Galvanized]));
+        skills.AddRange(PorteurEarthTalents.Skills(tags));
+        skills.AddRange(PorteurWindTalents.Skills(tags));
         return skills;
     }
     public static string? Description(CombatantSkill skill)=>skill.Key switch
     {
-        PorteurInnate.Key=>PorteurInnate.Description
+        PorteurInnate.Key=> (PorteurWindTalents.Sweeping(skill)
+            ?(skill.Tags.Contains(PorteurEarthTalents.Earth(2))?"La lanterne projette des éclats de terre portés par le vent sur tous les ennemis.":"La lanterne projette une gerbe de flammes portée par le vent sur tous les ennemis.")
+                +" Inflige des dégâts magiques, sans soigner le lanceur."
+            :skill.Tags.Contains(PorteurEarthTalents.Earth(2))?PorteurInnate.EarthDescription:PorteurInnate.Description)
+            +(skill.Tags.Contains(PorteurEarthTalents.Earth(2))?" Inflige également Faiblesse.":"")
             +(skill.Tags.Contains(Fire(2))?" Ignore jusqu’à 10 points de garde.":"")
             +(skill.Tags.Contains(Fire(3))?" Inflige également Embrasement.":""),
         Gerbes=>"Lance une gerbe de flammes sur tous les ennemis."

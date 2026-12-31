@@ -20,9 +20,16 @@ internal static class BattleMotionTiming
         if(e.SkillKey?.StartsWith("skill.satyr.",StringComparison.Ordinal)==true && Leds.GameEngine.Domain.Combats.Tactical.SatyrTalents.IsIceSkill(e.SkillKey))return new(1.7f,.95f);
         if(e.SkillKey=="skill.satyr.lightning")return new(1.48f,.91f);
         if(e.SkillKey is "skill.satyr.burn" or "skill.satyr.mana-breath")return new(1.95f,1.18f);
-        if(e.SkillKey=="skill.porteur.perce-nuit")return new(1.34f,PerceContact);
+        if(SideBattle.IsSweepingPerce(e))return new(2.55f,1.70f);
+        if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurWindTalents.Slash)return new(1.95f,1.05f);
+        if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurWindTalents.Haste)return new(1.65f,.91f);
+        if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurWindTalents.Tailwind)return new(2.15f,1.12f);
+        if(e.SkillKey=="skill.porteur.perce-nuit")return new(e.Impacts.Any(i=>i.EarthMarkBurst)?2f:1.34f,PerceContact);
         if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurFireTalents.Gerbes)return e.Visual==Leds.GameEngine.Domain.Combats.Tactical.PorteurFireTalents.EclatVisual?new(2.05f,1.05f):new(2.7f,1.8f);
         if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurFireTalents.Veille)return new(1.85f,.95f);
+        if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurEarthTalents.Wall)return new(2.6f,e.Visual==Leds.GameEngine.Domain.Combats.Tactical.PorteurEarthTalents.WallBlastVisual?1.8f:1.55f);
+        if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurEarthTalents.Crust)return new(1.7f,.95f);
+        if(e.Impacts.Any(i=>i.EarthMarkBurst))return new(2f,.74f);
         string? motion=e.SkillKey=="skill.porteur.rafale"?"flurry":e.Visual;
         int ms=motion switch {
             "butler-bow"=>820,"butler-tea"=>740,"leap"=>1440,"spin"=>1050,

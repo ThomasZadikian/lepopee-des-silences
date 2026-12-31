@@ -6,10 +6,12 @@ public static class CampaignStatusElements
 {
     public static EmotionalType Element(string key) => key switch
     {
+        CampaignStatusCatalog.HasteKey=>EmotionalType.Wind,
+        CampaignStatusCatalog.BleedingKey=>EmotionalType.Neutral,
         CampaignStatusCatalog.BurningKey or CampaignStatusCatalog.GalvanizedKey => EmotionalType.Fire,
         CampaignStatusCatalog.ParalysisKey or SatyrTalents.Friction or SatyrTalents.LightningMark => EmotionalType.Lightning,
         SatyrTalents.SuspendedIce or SatyrTalents.FrostArmorStatus or SatyrTalents.ColossusStatus or SatyrTalents.ColossusTaunt => EmotionalType.Ice,
-        CampaignStatusCatalog.PoisonKey or AnnexEnemySkills.PasteStatus or AnnexEnemySkills.StonePhysical
+        CampaignStatusCatalog.ProtectionKey or CampaignStatusCatalog.WeaknessKey or PorteurEarthTalents.MarkKey or CampaignStatusCatalog.PoisonKey or AnnexEnemySkills.PasteStatus or AnnexEnemySkills.StonePhysical
             or AnnexEnemySkills.StoneMagic or AnnexEnemySkills.Claw or AnnexEnemySkills.Burrow or AnnexEnemySkills.TunnelReady => EmotionalType.Earth,
         CampaignStatusCatalog.CurseKey or CampaignStatusCatalog.BlindKey or MinaDreamEye.Illusion
             or "prologue.veilleur.disparition" => EmotionalType.Darkness,

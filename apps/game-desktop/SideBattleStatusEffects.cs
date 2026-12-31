@@ -6,7 +6,7 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 // disappear on their real contact/expiry boundary, never on a UI-maintained timer.
 internal static class BattleStatusPaint
 {
-    internal enum Mark { Poison, Curse, Slow, Dazzled, Burn, Restore, Guard, Blind, Silence, Stun, Buff, Debuff, Friction, Paralysis, LightningMark, Frenzy, Miniature, TimeStop, Veil, Stone, FrostArmor, Colossus, PeriodicDamage, Galvanized }
+    internal enum Mark { Poison, Curse, Slow, Dazzled, Burn, Restore, Guard, Blind, Silence, Stun, Buff, Debuff, Friction, Paralysis, LightningMark, Frenzy, Miniature, TimeStop, Veil, Stone, FrostArmor, Colossus, PeriodicDamage, Galvanized, Protection, Weakness, Haste, Bleeding }
     // Each canonical status, not each talent/caster or generic animation kind, owns one slot.
     // The ordering is deterministic across all stages, targets, replays and saved runs.
     internal const float RotationSeconds=2f;
@@ -26,7 +26,9 @@ internal static class BattleStatusPaint
         return e.Key switch
         {
             SatyrTalents.FrostArmorStatus=>Mark.FrostArmor,SatyrTalents.ColossusStatus=>Mark.Colossus,
-            SatyrTalents.SuspendedIce or SatyrTalents.ColossusTaunt or SatyrTalents.PendingIceBurst=>null,
+            SatyrTalents.SuspendedIce or SatyrTalents.ColossusTaunt or SatyrTalents.PendingIceBurst or PorteurEarthTalents.MarkKey=>null,
+            CampaignStatusCatalog.ProtectionKey=>Mark.Protection,CampaignStatusCatalog.WeaknessKey=>Mark.Weakness,
+            CampaignStatusCatalog.HasteKey=>Mark.Haste,CampaignStatusCatalog.BleedingKey=>Mark.Bleeding,
             SatyrTalents.Friction=>Mark.Friction,CampaignStatusCatalog.ParalysisKey=>Mark.Paralysis,SatyrTalents.LightningMark=>Mark.LightningMark,
             "talent.porteur.frenesie"=>Mark.Frenzy,"mina.miniature"=>Mark.Miniature,"mina.world.stop" when e.Kind=="Stun"=>Mark.TimeStop,
             CombatArts.VeilStatus=>Mark.Veil,AnnexEnemySkills.StonePhysical or AnnexEnemySkills.StoneMagic or AnnexEnemySkills.Claw=>Mark.Stone,
@@ -57,7 +59,7 @@ internal static class BattleStatusPaint
     {
         var c=r.GetCenter();float h=r.Size.Y,w=r.Size.X;
         float s=Mathf.Clamp(h/105f,.75f,1.35f);
-        if(selected is not Mark mark || mark is Mark.Burn or Mark.Galvanized or Mark.Frenzy or Mark.Miniature or Mark.TimeStop or Mark.Veil or Mark.Stone or Mark.FrostArmor or Mark.Colossus)return;
+        if(selected is not Mark mark || mark is Mark.Burn or Mark.Galvanized or Mark.Frenzy or Mark.Miniature or Mark.TimeStop or Mark.Veil or Mark.Stone or Mark.FrostArmor or Mark.Colossus or Mark.Protection or Mark.Weakness or Mark.Haste or Mark.Bleeding)return;
         // The state icons and their durations are never rotated; only the world effect is.
         {
             for(int i=0;i<3;i++)
@@ -187,6 +189,24 @@ internal static class BattleStatusPaint
             Selected([Effect(CampaignStatusCatalog.GalvanizedKey),burn],2)!=Mark.Galvanized)
             throw new Exception("Le relais Galvanisé/Embrasement doit passer par le même catalogue.");
         SideBattle.VerifyPorteurFirePaint();
+        if(Selected([Effect(CampaignStatusCatalog.ProtectionKey),Effect(CampaignStatusCatalog.WeaknessKey)],0)!=Mark.Protection||
+            Selected([Effect(CampaignStatusCatalog.ProtectionKey),Effect(CampaignStatusCatalog.WeaknessKey)],2)!=Mark.Weakness||
+            Resolve([Effect(PorteurEarthTalents.MarkKey,"DamageOverTime")],true).Length!=0)
+            throw new Exception("Protection/Faiblesse : un seul effet commun, Marque séparée.");
+        SideBattle.VerifyPorteurEarthPaint();
+        if(!SideBattle.IsPeriodicChip(Effect(PorteurEarthTalents.MarkKey,"DamageOverTime"))||
+           !SideBattle.IsPeriodicChip(Effect("test.hot","HealOverTime"))||
+           SideBattle.IsPeriodicChip(Effect(CampaignStatusCatalog.ProtectionKey))||
+           SideBattle.PeriodicCharge(Effect(PorteurEarthTalents.MarkKey,"DamageOverTime") with {Stacks=9})!="9")
+            throw new Exception("Le compteur des DoT/HoT doit être une donnée commune d’icône.");
+        GD.Print("BATTLE_PERIODIC_STACK_BADGES_OK");
+        var haste=Effect(CampaignStatusCatalog.HasteKey);
+        var bleed=Effect(CampaignStatusCatalog.BleedingKey,"DamageOverTime");
+        if(Resolve([haste,haste],true).Length!=1||Selected([haste,bleed],0)!=Mark.Haste||
+           Selected([haste,bleed],2)!=Mark.Bleeding||Selected([haste,bleed],4)!=Mark.Haste||
+           !SideBattle.IsPeriodicChip(bleed)||SideBattle.PeriodicCharge(bleed with {Stacks=2})!="2")
+            throw new Exception("Célérité/Saignement doivent alterner par clé commune ; le DoT garde son badge.");
+        SideBattle.VerifyPorteurWindPaint();
         GD.Print("SATYR_STATE_ROTATION_OK");
         GD.Print("BATTLE_STATUS_VISUALS_OK");
     }
@@ -290,33 +310,80 @@ public partial class SideBattle
         LabelAt(caption,rect.Position.X+2,rect.End.Y-5,13,color,rect.Size.X-4,true);
         statusHits.Add(new(id,key,rect));
     }
+    internal static bool IsPeriodicChip(CombatantStatusEffectDto status)=>status.Kind is "DamageOverTime" or "HealOverTime";
+    internal static string PeriodicCharge(CombatantStatusEffectDto status)=>Math.Max(1,status.Stacks).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private void PeriodicChip(Guid id,CombatantStatusEffectDto e,Rect2 rect)
+    {
+        // One universal icon with the actual stack count, not a floating label.
+        Color color=StatusInk(e);bool heal=e.Kind=="HealOverTime";
+        if(e.Key==PorteurEarthTalents.MarkKey)color=new Color("d2ac70");
+        if(e.Key==CampaignStatusCatalog.BleedingKey)color=new Color("df8179");
+        Veilles.Panel(this,rect,new Color("1e1b30f0"),new Color(color,.75f));
+        Vector2 c=rect.Position+new Vector2(9,rect.Size.Y/2);
+        if(heal)
+        {
+            DrawLine(c-new Vector2(5,0),c+new Vector2(5,0),color,2.3f,true);
+            DrawLine(c-new Vector2(0,5),c+new Vector2(0,5),color,2.3f,true);
+        }
+        else if(e.Key==PorteurEarthTalents.MarkKey)
+        {
+            DrawColoredPolygon([c+new Vector2(0,-6),c+new Vector2(6,-1),c+new Vector2(4,5),c+new Vector2(-4,5),c+new Vector2(-6,-1)],color);
+            DrawLine(c+new Vector2(-4,0),c+new Vector2(3,3),new Color("554135"),1.5f,true);
+        }
+        else
+        {
+            DrawColoredPolygon([c+new Vector2(0,-6),c+new Vector2(5,1),c+new Vector2(3,5),c+new Vector2(-3,5),c+new Vector2(-5,1)],color);
+            DrawLine(c+new Vector2(-2,1),c+new Vector2(0,3),new Color("f5e4d3"),1f,true);
+        }
+        LabelAt(PeriodicCharge(e),rect.Position.X+15,rect.End.Y-5,13,color,rect.Size.X-16,true,true);
+        if(StatusAvailable)statusHits.Add(new(id,e.Key,rect));
+    }
     private void DrawPortraitStatuses(CombatantRuntimeDto c,Rect2 portrait)
     {
         if(!StatusAvailable||c.StatusEffects.Count==0)return;
-        var single=c.StatusEffects.Count==1?c.StatusEffects.First():null;
-        StatusChip(c.Id,single?.Key,$"◆{c.StatusEffects.Count}",new Rect2(portrait.End.X-9,portrait.Position.Y-8,34,22),
-            single!=null?StatusInk(single):gold);
+        var periodic=c.StatusEffects.Where(IsPeriodicChip).ToArray();
+        // Keep the entire badge group within the portrait slot plus its margins.
+        // Excess effects retain the existing accessible dossier button.
+        int shown=Math.Min(2,periodic.Length);
+        int hidden=c.StatusEffects.Count-shown;
+        if(hidden>0&&shown==2){shown=1;hidden=c.StatusEffects.Count-shown;}
+        const float chip=30,gap=2;
+        float width=shown*(chip+gap)+(hidden>0?chip:0)-gap;
+        float x=portrait.GetCenter().X-width/2,y=portrait.Position.Y-8;
+        for(int i=0;i<shown;i++)
+        {
+            PeriodicChip(c.Id,periodic[i],new Rect2(x,y,chip,22));x+=chip+gap;
+        }
+        if(hidden>0)
+        {
+            var single=hidden==1?c.StatusEffects.Except(periodic.Take(shown)).FirstOrDefault():null;
+            StatusChip(c.Id,single?.Key,$"◆{hidden}",new Rect2(x,y,chip,22),single!=null?StatusInk(single):gold);
+        }
     }
     private void DrawStatusRow(CombatantRuntimeDto c,float x,float y,float width)
     {
         if(c.StatusEffects.Count==0)return;
         if(!StatusAvailable){LabelAt(string.Join(" · ",c.StatusEffects.Select(StatusCaption)),x,y+17,13,gold,width);return;}
-        var effects=c.StatusEffects.ToArray();
+        var effects=c.StatusEffects.OrderByDescending(IsPeriodicChip).ToArray();
         float right=x+width,at=x;
         for(int i=0;i<effects.Length;i++)
         {
-            var e=effects[i];var caption=StatusCaption(e);
-            var wanted=Math.Max(42,ThemeDB.FallbackFont.GetStringSize(caption,fontSize:13).X+14);
+            var e=effects[i];var caption=StatusCaption(e);bool periodic=IsPeriodicChip(e);
+            var wanted=periodic?34:Math.Max(42,ThemeDB.FallbackFont.GetStringSize(caption,fontSize:13).X+14);
             float reserve=i<effects.Length-1?37:0;
             if(at+wanted+reserve>right)
             {
                 if(i==0&&effects.Length==1)
-                    StatusChip(c.Id,e.Key,caption,new Rect2(x,y,width,22),StatusInk(e));
-                else
-                    StatusChip(c.Id,null,$"+{effects.Length-i}",new Rect2(at,y,Math.Max(30,Math.Min(34,right-at)),22),gold);
+                {
+                    if(periodic)PeriodicChip(c.Id,e,new Rect2(x,y,Math.Min(34,width),22));
+                    else StatusChip(c.Id,e.Key,caption,new Rect2(x,y,width,22),StatusInk(e));
+                }
+                else StatusChip(c.Id,null,$"+{effects.Length-i}",new Rect2(at,y,Math.Max(30,Math.Min(34,right-at)),22),gold);
                 break;
             }
-            StatusChip(c.Id,e.Key,caption,new Rect2(at,y,wanted,22),StatusInk(e));at+=wanted+3;
+            if(periodic)PeriodicChip(c.Id,e,new Rect2(at,y,wanted,22));
+            else StatusChip(c.Id,e.Key,caption,new Rect2(at,y,wanted,22),StatusInk(e));
+            at+=wanted+3;
         }
     }
     private bool StatusControls()
@@ -358,10 +425,11 @@ public partial class SideBattle
             if(e.NextTickInTurns is int next)lines.Add($"Prochain déclenchement dans {next} tour{(next>1?"s":"")}.");
             if(e.Key==CampaignStatusCatalog.BurningKey)
                 lines.Add($"Chaque cumul : {CampaignStatusCatalog.Burning.Magnitude} % des PV maximum par application.");
+            if(e.Key==CampaignStatusCatalog.BleedingKey)
+                lines.Add($"Chaque cumul : {CampaignStatusCatalog.BleedingPercent} % des PV maximum par application.");
             if(e.Key==CampaignStatusCatalog.PoisonKey)
                 lines.Add($"Chaque cumul : {CampaignStatusCatalog.Poison.Magnitude} % des PV maximum par application.");
-            if(e.Key is CampaignStatusCatalog.PoisonKey or CampaignStatusCatalog.CurseKey or CampaignStatusCatalog.BurningKey)
-                lines.Add("Les cumuls augmentent la puissance sans remettre la durée à zéro.");
+            if(!e.IsPermanent)lines.Add("Les cumuls augmentent la puissance sans remettre la durée à zéro.");
         }
         foreach(var m in e.Modifiers??[])
             lines.Add($"{m.Label} : {m.Value:+0.##;-0.##;0}{(m.Unit=="Percent"?" %":m.Unit=="PercentagePoints"?" pts de %":"")}.");

@@ -66,10 +66,32 @@ Le kit actif de campagne utilise la clé de personnage technique inchangée `cha
 Le troisième chemin complète les quinze talents de Satyr ; les règles de sélection par anneau, les animations sur deux secondes et les Arts restent communs à tous les combats.
 
 ### Porteur — Maîtrise du feu (branche 1)
-Perce-nuit reste le talent inné : 8 PM, puissance 18, Feu, dégâts magiques, une cible, recharge nulle, soin de 50 % des PV effectivement retirés. Les deux autres branches historiques et le final restent en place jusqu’à leur refonte validée. Les clés Effroi retirées ne sont pas transformées en Feu : les choix antérieurs valides restent sélectionnés, les rangs devenus invalides et le final/héroïque associé sont remboursés, sans toucher à l’XP ni aux reçus.
+Perce-nuit reste le talent inné : 8 PM, puissance 18, Feu, dégâts magiques, une cible, recharge nulle, soin de 50 % des PV effectivement retirés. Les branches Terre et Vent sont décrites ci-dessous ; le final reste historique jusqu’à sa refonte validée. Les clés Effroi retirées ne sont pas transformées en Feu : les choix antérieurs valides restent sélectionnés, les rangs devenus invalides et le final/héroïque associé sont remboursés, sans toucher à l’XP ni aux reçus.
 
 1. Gerbes de flammes (11 PM, puissance 10, Feu, magique, tous les ennemis vivants, recharge 0) : une gerbe issue de la lanterne se sépare au-dessus de tous les destinataires puis retombe lors de l’action.
 2. Perce-défense : Perce-nuit contourne jusqu’à 10 garde. La garde ignorée reste disponible après l’impact ; calcul et prévision utilisent la même séparation garde/PV. La fracture visuelle n’ajoute pas de texte ni de destruction supplémentaire.
 3. Lumière de l’aube : Perce-nuit applique le même état Embrasement que Satyr, avec cumul et durée initiale conservée.
 4. Lumière éclatante : nécessite Gerbes de flammes ; 10 % par ennemi qui perd des PV sur ce lancer, sans proc sur un raté ou une garde seule. Avec ce talent, explosion unique au-dessus des cibles ; appliquer l’animation commune d’Ébloui uniquement à une cible affectée.
 5. Veille du porteur (15 PM, puissance 0, Feu, tous les alliés vivants, recharge 0) : Galvanisé, +10 % attaque physique et magique de base pendant cinq tours du bénéficiaire. Un seul état, une icône, réapplication renouvelant la durée sans cumuler. Lavis au sol pendant la technique, aura carmin persistante dans le relais commun des états.
+
+### Porteur — Maîtrise de la terre (branche 2)
+Remplace Rupture ; Feu reste intact ; Déni est remplacé par Vent ci-dessous, final et héroïques restent historiques. Une ancienne sélection contenant Rupture conserve le préfixe valide (y compris les talents Feu), et rembourse le rang retiré et les suivants ; ni l’XP ni les reçus de découvertes ne changent.
+
+1. **Mur de terre** : 15 PM, puissance de base 0, Terre, tous les alliés vivants, recharge 2 tours. Rempart de six dalles stratifiées entre les camps (variante 01A), applique Protection.
+2. **Perce-sol** : Perce-nuit devient Terre ; conserve son coût, sa puissance, sa portée et son soin sur PV réellement retirés, ainsi que tout autre talent compatible. Applique Faiblesse sur une cible touchée.
+3. **Mur détonnant** (prérequis : Mur de terre) : la paroi explose vers tous les ennemis vivants, dégâts magiques Terre de puissance 7 ; Protection est appliquée indépendamment du résultat de l'attaque.
+4. **Marque terrestre** : un sort de Terre qui touche un ennemi vivant confère une charge. Puissance périodique de base 3 par charge et par tour de la cible. Compteur propre au talent, conservé par le planificateur périodique commun sans échéance fixe ; à la dixième charge, consomme immédiatement le compteur et déclenche un impact magique Terre de puissance 16, sans coût ni nouvelle charge. Les ticks et l'explosion ne déclenchent jamais eux-mêmes le talent, et le compteur n'est pas une altération dissipable. Le HUD le présente comme un DoT avec le chiffre de charges sur l'icône ; aucun texte de compteur flottant.
+5. **Croûte terrestre** : 12 PM, puissance 0, Terre, un allié vivant, recharge 0. Applique deux charges du même état Protection et de la même aura.
+
+Protection augmente la défense physique de base de 20 % par charge ; Faiblesse la réduit de 10 % par charge. Tous deux durent cinq tours complets, cumul additif plafonné à cinq charges par le contrat commun, sans remise à zéro de l'échéance initiale. Un seul visuel par clé, relais de deux secondes avec les autres états.
+
+### Porteur — Maîtrise du vent (branche 3)
+Remplace Déni, sans changer Feu et Terre. Le final et les talents héroïques historiques restent en place, en attente de leur propre refonte. Les anciennes sélections Déni suivent la même migration que Rupture/Effroi : conservation du préfixe valide, remboursement des choix invalides et de leur suite, XP et reçus inchangés.
+
+1. **Taillade** (8 PM, puissance 12, magique Vent, un ennemi, recharge 1 tour) : bourrasque enveloppante et trois lames peintes (variante 01A), un seul impact de combat.
+2. **Célérité** (6 PM, un allié, recharge 3 tours) : +10 % de vitesse de base pendant cinq tours complets. Cumul additif conforme au plafond commun de cinq charges, durée initiale conservée.
+3. **Taillade profonde** (prérequis : Taillade) : applique Saignement sur un coup réellement réussi ; 7 % des PV maximum par tour et par charge, type Neutre, cinq tours, cumul sans renouvellement de l'échéance.
+4. **Vent embrasé** : conserve le nom Perce-nuit, son coût, sa puissance et son élément (Feu, ou Terre via Perce-sol) ; frappe tous les ennemis vivants et ne soigne plus le lanceur. La résolution et la prévision utilisent la même règle de suppression du soin. Les autres talents d'anneaux compatibles restent actifs.
+5. **Vent arrière** (17 PM, puissance de soin de base 2, Vent, tous les alliés vivants, recharge 3 tours) : soigne via le calcul commun et applique Célérité même si le soin est bloqué ou si les PV sont au maximum. Le petit déplacement vers l'avant n'est qu'une animation ; aucun changement de rang ou de position logique.
+
+Célérité et Saignement ont chacune un seul visuel de catalogue. Les rafales de Célérité restent aux pieds quelle que soit la source ; les gerbes rouges de Saignement ne se superposent pas aux autres états. Les animations alternent toutes les deux secondes, les nombres de charges restent sur les icônes de DoT/HoT. Le mode mouvements réduits conserve les impacts, les règles et la lisibilité sans déplacement d'apparat.

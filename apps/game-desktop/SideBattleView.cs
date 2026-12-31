@@ -107,6 +107,9 @@ public partial class SideBattle
         if(DreamEyeOffset(id) is Vector2 dreamOffset)return dreamOffset;
         if(ScriptedOffset(id) is Vector2 scripted)return scripted;
         if (Paralyzed(id) || reduced || phase != "action" || cue == null || !frames.TryGetValue(cue.ActorId, out var actor)) return Vector2.Zero;
+        if(cue.SkillKey==PorteurWindTalents.Tailwind&&seats.Any(s=>s.Id==id&&s.Ally)&&
+            (cue.ThreatenedTargetIds?.Contains(id)==true||cue.Impacts.Any(i=>i.CombatantId==id)))
+            return new Vector2(TailwindShift(Mathf.Clamp(elapsed/Math.Max(.01f,motionDuration),0,1)),0);
         if(cue.SkillKey==AnnexEnemySkills.Emerge&&cue.ActorId==id&&cue.TargetId is Guid victim&&frames.TryGetValue(victim,out var under))
         {
             // Travel occurs below ground; surface under the target only during
@@ -691,7 +694,7 @@ public partial class SideBattle
             if(ids.Count==0)ids.Add(cue.ActorId);
             bool shared=true;
             var origin=source.Bounds.GetCenter()+Offset(cue.ActorId);
-            if(cue.SkillKey is PorteurInnate.Key or PorteurFireTalents.Gerbes or PorteurFireTalents.Veille)
+            if(cue.SkillKey is PorteurInnate.Key or PorteurFireTalents.Gerbes or PorteurFireTalents.Veille or PorteurEarthTalents.Wall or PorteurEarthTalents.Crust or PorteurWindTalents.Slash or PorteurWindTalents.Haste or PorteurWindTalents.Tailwind)
             {
                 // Keep the emission point fixed after release, including during recovery.
                 var plate=BattleCharsets.Destination("porteur",new(source.Bounds.GetCenter().X,source.Bounds.End.Y),source.Bounds.Size.Y);
@@ -704,6 +707,8 @@ public partial class SideBattle
             DrawCombatItemFlight(cue,origin);
             DrawIceAction(cue,origin);
             DrawPorteurFireAction(cue,origin,source.Bounds.Size.Y);
+            DrawEarthAction(cue,origin,source.Bounds.Size.Y);
+            DrawWindAction(cue,origin,source.Bounds.Size.Y);
             foreach(var id in ids)
             {
                 var dest=frames.GetValueOrDefault(id);
@@ -818,7 +823,14 @@ public partial class SideBattle
                         paint.DrawModule(this,BattleStatusPaint.GalvanizedModule,bounds.GetCenter()+new Vector2(side*bounds.Size.X*.37f,0),
                             bounds.Size.Y,visualClock+(side<0?0:.27f),reduced,true,Tex,angle:-.18f*side,camera:cameraPose,alpha:pulse);
                 }
+                else if(state==BattleStatusPaint.Mark.Protection)DrawEarthProtection(bounds);
+                else if(state==BattleStatusPaint.Mark.Weakness)
+                    paint.DrawModule(this,"status-weakness-earth",new Vector2(bounds.GetCenter().X,bounds.End.Y-3),
+                        bounds.Size.Y,visualClock,reduced,true,Tex,aspectY:.35f);
+                else if(state is BattleStatusPaint.Mark.Haste or BattleStatusPaint.Mark.Bleeding)DrawWindState(bounds,state.Value);
                 else BattleStatusPaint.Draw(this,bounds,state,visualClock,reduced);
+                if(unit.Combatant.StatusEffects.Any(e=>e.Key==PorteurEarthTalents.MarkKey))
+                    DrawEarthMark(bounds);
             }
     }
     private void DrawSpectralWisps(Rect2 bounds,float amount)

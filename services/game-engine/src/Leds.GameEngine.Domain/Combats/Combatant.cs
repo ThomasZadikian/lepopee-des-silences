@@ -906,7 +906,7 @@ public sealed class Combatant
     {
         ArgumentNullException.ThrowIfNull(predicate);
 
-        var effect = _statusEffects.FirstOrDefault(effect => effect.Key != EquipmentEvasionKey && effect.Key!=PriestessBlessingKey && predicate(effect));
+        var effect = _statusEffects.FirstOrDefault(effect => effect.Key != EquipmentEvasionKey && effect.Key!=PriestessBlessingKey && !Tactical.PorteurEarthTalents.IsTalentCounter(effect.Key) && predicate(effect));
         if (effect is null)
             return false;
 

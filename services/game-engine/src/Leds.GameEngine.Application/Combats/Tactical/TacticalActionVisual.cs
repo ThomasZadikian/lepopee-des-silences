@@ -41,6 +41,13 @@ public static class TacticalActionVisual
             string.Equals(actor.SourceDefinitionKey, "character.mina", StringComparison.OrdinalIgnoreCase))
             return MinaBear;
         if(skill.Key==PorteurFireTalents.Gerbes)return skill.Tags.Contains(PorteurFireTalents.Fire(4))?PorteurFireTalents.EclatVisual:PorteurFireTalents.GerbesVisual;
+        if(PorteurWindTalents.Sweeping(skill))return skill.Tags.Contains(PorteurEarthTalents.Earth(2))?PorteurWindTalents.SweepingEarthVisual:PorteurWindTalents.SweepingFireVisual;
+        if(skill.Key==PorteurWindTalents.Slash)return PorteurWindTalents.SlashVisual;
+        if(skill.Key==PorteurWindTalents.Haste)return PorteurWindTalents.HasteVisual;
+        if(skill.Key==PorteurWindTalents.Tailwind)return PorteurWindTalents.TailwindVisual;
+        if(skill.Key==PorteurEarthTalents.Wall)return skill.Tags.Contains(PorteurEarthTalents.Earth(3))?PorteurEarthTalents.WallBlastVisual:PorteurEarthTalents.WallVisual;
+        if(skill.Key==PorteurEarthTalents.Crust)return PorteurEarthTalents.CrustVisual;
+        if(skill.Key==PorteurInnate.Key&&skill.Tags.Contains(PorteurEarthTalents.Earth(2)))return PorteurEarthTalents.PerceVisual;
         if(skill.Key==PorteurInnate.Key&&skill.Tags.Contains(PorteurFireTalents.Fire(2)))return "porteur-perce-defense";
         if(skill.Key==PorteurFireTalents.Veille)return "porteur-veille";
         if(skill.Key==SatyrTalents.ManaBreath)return skill.Tags.Contains(SatyrTalents.Fire(4))?"satyr-mana-flame":

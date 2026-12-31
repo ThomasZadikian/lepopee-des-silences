@@ -45,7 +45,9 @@ public sealed record CombatantStatusEffectDto(
             NextTickInTurns: effect.NextTickAtTick <= effect.ExpiresAtTick
                 ? (int)((ticksUntilNext + CombatTime.TicksPerTurn - 1) / CombatTime.TicksPerTurn) : null,
             Sources: ProjectOrigins(effect.Origins, resolveCaster),
-            Modifiers: CombatStatusPresentation.CompoundModifiers(effect.Key,effect.Magnitude,effect.Stacks) is {Count:>0} modifiers?modifiers:null,Polarity: effect.Kind==StatusEffectKind.DamageOverTime?"Debuff":"Buff");
+            Modifiers: CombatStatusPresentation.CompoundModifiers(effect.Key,effect.Magnitude,effect.Stacks) is {Count:>0} modifiers?modifiers:null,
+            Detail: effect.Key==Domain.Combats.Tactical.PorteurEarthTalents.MarkKey
+                ?"Compteur du talent : explose à la dixième charge, puis disparaît. Ni les dégâts périodiques ni l’explosion n’ajoutent de charges.":null,Polarity: effect.Kind==StatusEffectKind.DamageOverTime?"Debuff":"Buff");
     }
 
     public static CombatantStatusEffectDto FromNonVitalitySnapshot(

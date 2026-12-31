@@ -2,6 +2,17 @@
   "version": 1,
   "order": "row-major",
   "modules": {
+    "porteur-wind-gust": {"phase":"hold","mode":"wave","layer":"foreground","art":16,"color":"#e7daff","file":"png/porteur-wind-gust.png","cell":[160,160],"columns":4,"frames":16,"fps":30,"contactFrame":null,"pivot":[0.5,0.5],"widthInHeights":1.75,"anchor":"path","loopStart":0,"loopEnd":15},
+    "porteur-wind-blade": {"phase":"impact","mode":"slash","layer":"foreground","art":19,"color":"#e7daff","file":"png/porteur-wind-blade.png","cell":[160,160],"columns":4,"frames":16,"fps":24,"contactFrame":6,"pivot":[0.5,0.5],"widthInHeights":1.83,"anchor":"target"},
+    "porteur-wind-streak": {"phase":"hold","mode":"trail","layer":"foreground","art":null,"color":"#e7daff","file":"png/porteur-wind-streak.png","cell":[112,112],"columns":4,"frames":16,"fps":30,"contactFrame":null,"pivot":[0.5,0.5],"widthInHeights":1.0,"anchor":"segment","loopStart":0,"loopEnd":15},
+    "porteur-wind-front": {"phase":"hold","mode":"paint","layer":"foreground","file":"png/porteur-wind-front.png","cell":[192,192],"columns":4,"frames":12,"fps":12,"pivot":[0.5,0.5],"widthInHeights":1.75,"anchor":"path","contactFrame":null,"loopStart":0,"loopEnd":11},
+    "status-haste-wind": {"file":"png/status-haste-wind.png","anchor":"feet","phase":"hold","cell":[192,192],"columns":4,"frames":16,"fps":8,"pivot":[0.5,0.5],"widthInHeights":1.54,"contactFrame":null,"loopStart":0,"loopEnd":15,"blendSteps":3},
+    "status-bleeding-neutral": {"file":"png/status-bleeding-neutral.png","anchor":"target","phase":"hold","cell":[192,192],"columns":4,"frames":16,"fps":8,"pivot":[0.5,0.46],"widthInHeights":1.6,"contactFrame":null,"loopStart":0,"loopEnd":15,"blendSteps":3},
+    "porteur-earth-flight": {"phase":"travel","mode":"travel","layer":"foreground","art":null,"color":"#e34a32","file":"png/porteur-earth-flight.png","cell":[192,192],"columns":4,"frames":8,"fps":13,"contactFrame":null,"pivot":[0.8958333333,0.5],"widthInHeights":1.32,"anchor":"path","alignToPath":true,"blendSteps":5},
+    "porteur-earth-impact": {"phase":"impact","mode":"mark","layer":"foreground","art":null,"color":"#5ecbc1","file":"png/porteur-earth-impact.png","cell":[192,192],"columns":4,"frames":8,"fps":14,"contactFrame":null,"pivot":[0.5,0.8854166667],"widthInHeights":1.52,"anchor":"feet","blendSteps":5},
+    "status-protection-earth": {"phase":"hold","mode":"hold","layer":"foreground","file":"png/status-protection-earth.png","cell":[192,192],"columns":4,"frames":12,"fps":8,"pivot":[0.5,0.5],"widthInHeights":0.93,"anchor":"target","contactFrame":null,"loopStart":0,"loopEnd":11,"blendSteps":5},
+    "status-weakness-earth": {"phase":"hold","mode":"ground","layer":"ground","art":null,"color":"#ba83ff","file":"png/status-weakness-earth.png","cell":[112,112],"columns":4,"frames":16,"fps":7,"contactFrame":null,"pivot":[0.5,0.5],"widthInHeights":1.5,"anchor":"feet","loopStart":0,"loopEnd":15},
+    "porteur-earth-crust": {"phase":"impact","mode":"rise","layer":"foreground","art":22,"color":"#ba83ff","file":"png/porteur-earth-crust.png","cell":[160,160],"columns":4,"frames":16,"fps":30,"contactFrame":null,"pivot":[0.5,0.5],"widthInHeights":1.04,"anchor":"target"},
     "satyr-mana-thunder": {"phase": "travel", "mode": "paint", "layer": "foreground", "file": "png/satyr-mana-thunder.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 12, "pivot": [0.5, 0.5], "widthInHeights": 2.45, "anchor": "path", "contactFrame": null},
     "satyr-lightning-impact": {"phase": "impact", "mode": "paint", "layer": "foreground", "file": "png/satyr-lightning-impact.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 17, "pivot": [0.5, 0.5], "widthInHeights": 1.45, "anchor": "target", "contactFrame": 0},
     "satyr-lightning-discharge": {"phase": "impact", "mode": "paint", "layer": "foreground", "file": "png/satyr-lightning-discharge.png", "cell": [192, 192], "columns": 4, "frames": 12, "fps": 18, "pivot": [0.5, 0.8], "widthInHeights": 1.7, "anchor": "feet", "contactFrame": 0},
@@ -5619,7 +5630,7 @@
       "id": 93,
       "name": "Tics",
       "skillKey": null,
-      "variants": [
+      "variants": [{"variant":"talent.porteur.earth-mark","layers":["porteur-earth-impact"]},
         {
           "variant": "hall.watcher.blue-fire",
           "layers": [
@@ -5975,7 +5986,7 @@
         }
       ]
     },
-    {"id": 101, "name": "Perce-nuit", "skillKey": "skill.porteur.perce-nuit", "notes": "Flamme rouge peinte depuis la lanterne ; brûlure visuelle aux reflets bleu et vert au contact confirmé ; récupération uniquement sur soin réel.", "variants": [{"variant": "flight", "layers": ["perce-night-flight"]}, {"variant": "impact", "layers": ["perce-night-burn"]}, {"variant": "recovery", "layers": ["mint"]}, {"variant":"pierce-defense","layers":["oathbreak"]}]},
+    {"id": 101, "name": "Perce-nuit", "skillKey": "skill.porteur.perce-nuit", "notes": "Flamme rouge peinte depuis la lanterne ; brûlure visuelle aux reflets bleu et vert au contact confirmé ; récupération uniquement sur soin réel.", "variants": [{"variant":"earth-impact","layers":["porteur-earth-impact"]},{"variant": "flight", "layers": ["perce-night-flight"]}, {"variant": "earth-flight", "layers": ["porteur-earth-flight"]}, {"variant": "impact", "layers": ["perce-night-burn"]}, {"variant": "recovery", "layers": ["mint"]}, {"variant":"pierce-defense","layers":["oathbreak"]}]},
     {"id": 102, "name": "Herbe médicinale", "skillKey": "item.intro.medical-herb", "notes": "Soin réel du destinataire après consommation.", "variants": [{"variant": "heal", "layers": ["mint"]}]},
     {"id":103,"name":"À travers le voile","skillKey":"art.combat.voile","variants":[{"variant":"veil","layers":["watch","bless"]}]},
     {"id":104,"name":"Télékinésie","skillKey":"art.combat.telekinesie","variants":[{"variant":"guide","layers":["call","pull"]},{"variant":"carry","layers":["bear"]}]},

@@ -99,6 +99,8 @@ public static class HeroTalentTrees
         "mina.crazy-diamond.3" => ["mina.crazy-diamond.2"],
         "mina.crazy-diamond.5" => ["mina.crazy-diamond.4"],
         "porteur.fire.4" => ["porteur.fire.1"],
+        "porteur.earth.3" => ["porteur.earth.1"],
+        "porteur.wind.3" => ["porteur.wind.1"],
         "satyr.fire.3" => ["satyr.fire.1"],
         "satyr.thunder.3" or "satyr.thunder.5" => ["satyr.thunder.1"],
         "thomas.branch-2.2" => ["thomas.branch-2.1"],
@@ -253,7 +255,7 @@ public static class HeroTalentTrees
             new("porteur.heroic.9", "Serment intact", "Si Dernier serment expire sans avoir intercepté de coup, il donne +10 % d’Élan de garde au lieu de +5 %."),
             new("porteur.heroic.10", "Le rang ne cède pas", "Si l’entaille de Dernier serment met un ennemi K.-O., chaque autre allié vivant gagne 8 points de garde. Une fois par entaille.")
         ]);
-    private static readonly HeroTalentTree Porteur=LegacyPorteur with
+    public static readonly HeroTalentTree PorteurBeforeEarth=LegacyPorteur with
     {
         Branches=[Branch("Maîtrise du feu","porteur.fire",
             ("Gerbes de flammes","Lance une gerbe de flammes sur tous les ennemis. Coût : 11 PM."),
@@ -262,6 +264,26 @@ public static class HeroTalentTrees
             ("Lumière éclatante","Chaque ennemi blessé par Gerbes de flammes a 10 % de chances de subir Ébloui."),
             ("Veille du porteur","Éclaire le groupe et applique Galvanisé pendant 5 tours. Coût : 15 PM.")),
             ..LegacyPorteur.Branches.Skip(1)]
+    };
+    public static readonly HeroTalentTree PorteurBeforeWind=PorteurBeforeEarth with
+    {
+        Branches=[PorteurBeforeEarth.Branches[0],Branch("Maîtrise de la terre","porteur.earth",
+            ("Mur de terre","Dresse un mur et applique Protection (+20 % de défense physique, 5 tours). Coût : 15 PM. Recharge : 2 tours."),
+            ("Perce-sol","Perce-nuit devient Terre et applique Faiblesse (−10 % de défense physique, 5 tours)."),
+            ("Mur détonnant","Le Mur de terre explose vers tous les ennemis et leur inflige des dégâts magiques de Terre."),
+            ("Marque terrestre","Chaque ennemi touché par un sort de Terre reçoit une charge de Marque terrestre. Les dégâts périodiques augmentent avec les charges ; à 10, la marque explose et disparaît."),
+            ("Croûte terrestre","Offre deux charges de Protection à un allié. Coût : 12 PM.")),
+            PorteurBeforeEarth.Branches[2]]
+    };
+    private static readonly HeroTalentTree Porteur=PorteurBeforeWind with
+    {
+        Branches=[PorteurBeforeWind.Branches[0],PorteurBeforeWind.Branches[1],
+            Branch("Maîtrise du vent","porteur.wind",
+                ("Taillade","Taillade un ennemi avec des bourrasques de vent. Coût : 8 PM. Recharge : 1 tour."),
+                ("Célérité","Augmente la vitesse de base d’un allié de 10 % pendant cinq tours. Coût : 6 PM. Recharge : 3 tours."),
+                ("Taillade profonde","Taillade applique Saignement : 7 % des PV maximum par tour pendant cinq tours, de type Neutre."),
+                ("Vent embrasé","Perce-nuit frappe tous les ennemis et conserve son élément, mais ne soigne plus le lanceur."),
+                ("Vent arrière","Soigne légèrement tous les alliés et applique Célérité à chacun. Coût : 17 PM. Recharge : 3 tours."))]
     };
 
 }

@@ -30,11 +30,11 @@ public sealed class ChangeRunTalentsTests
     }
 
     [Fact]
-    public async Task PorteurTalentProjectionKeepsExistingBranchKeysAndPublishesPerceNuit()
+    public async Task PorteurTalentProjectionPublishesEarthBranchAndPerceNuit()
     {
         var (run, hero, _, _) = FreshParty();
         var handler = new ChangeRunTalentsCommandHandler(Repo(run).Object);
-        string[] selectedKeys = ["porteur.rupture.1", "porteur.rupture.2"];
+        string[] selectedKeys = ["porteur.earth.1", "porteur.earth.2"];
 
         var response = await handler.Handle(new(run.Id.Value, hero.CharacterId, selectedKeys, run.PlayerId), default);
 
@@ -44,15 +44,15 @@ public sealed class ChangeRunTalentsTests
         var tree = member.TalentTree!;
         tree.Innate.Key.Should().Be(PorteurInnate.Key);
         tree.Innate.Description.Should().Contain("dégâts magiques").And.Contain("50 %");
-        tree.Branches.Select(branch => branch.Name).Should().Equal("Maîtrise du feu", "Rupture", "Déni");
-        var rupture = tree.Branches.Single(branch => branch.Name == "Rupture").Talents;
+        tree.Branches.Select(branch => branch.Name).Should().Equal("Maîtrise du feu", "Maîtrise de la terre", "Maîtrise du vent");
+        var rupture = tree.Branches.Single(branch => branch.Name == "Maîtrise de la terre").Talents;
         rupture[0].Key.Should().Be(selectedKeys[0]);
-        rupture[0].Name.Should().Be("Garde ferme");
-        rupture[0].Description.Should().Contain("5 % de dégâts en moins");
+        rupture[0].Name.Should().Be("Mur de terre");
+        rupture[0].Description.Should().Contain("20 % de défense physique");
         rupture[1].Key.Should().Be(selectedKeys[1]);
-        rupture[1].Name.Should().Be("Seconde ouverture");
-        rupture[1].Description.Should().Contain("sans détourner");
-        rupture[3].Description.Should().Contain("même sans riposte");
+        rupture[1].Name.Should().Be("Perce-sol");
+        rupture[1].Description.Should().Contain("Faiblesse");
+        rupture[3].Description.Should().Contain("10");
         tree.Capstone!.Key.Should().Be("porteur.final");
         tree.Capstone.Description.Should().Contain("seulement les coups physiques interceptés");
     }
@@ -60,7 +60,7 @@ public sealed class ChangeRunTalentsTests
     [Fact]
     public void MixedRingsUnlockTheFinalWithoutChangingWhichEffectEachKeyGrants()
     {
-        var tree = HeroTalentTrees.For("character.player.self")!;
+        var tree = HeroTalentTrees.PorteurBeforeEarth;
         string[] mixed = ["porteur.rupture.1", "porteur.fire.2", "porteur.rupture.3",
             "porteur.deni.4", "porteur.deni.5", "porteur.final"];
         tree.ValidateSelection(mixed[..5]).Should().Equal(mixed);
@@ -144,8 +144,8 @@ public sealed class ChangeRunTalentsTests
         run.ReplacePlayerStats(stats.MaxVitality, stats.Mana, stats.Charge, stats.AttackPower, stats.Defense,
             stats.Speed, stats.Focus, stats.MagicAttack, stats.MagicDefense, 0);
         var tree = HeroTalentTrees.For(hero.DefinitionKey)!;
-        var selected = new[] { "porteur.rupture.1", "porteur.fire.2", "porteur.fire.3",
-            "porteur.rupture.4", "porteur.deni.5" }
+        var selected = new[] { "porteur.earth.1", "porteur.fire.2", "porteur.fire.3",
+            "porteur.earth.4", "porteur.wind.5" }
             .Concat(Enumerable.Range(1, heroicPoints).Select(rank => $"porteur.heroic.{rank}"))
             .ToArray();
         var handler = new ChangeRunTalentsCommandHandler(Repo(run).Object);

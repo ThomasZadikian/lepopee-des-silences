@@ -159,6 +159,72 @@ public partial class SideBattle
             StatusDuration(poison)!="3 tours restants")
             throw new Exception("Le descriptif doit refléter l’intensité cumulée et l’échéance réelle du poison.");
         GD.Print("BATTLE_STATUS_DETAIL_OK : clic réel, état individuel, durée/cumul, fermeture sans commande.");
+        // A disposable reference with real Earth talents: route the actual command
+        // through the normal menu, draw the lifted wall, then the contact and the
+        // post-action replay badges. No test-only production rendering path.
+        Reset(BattleCharsetReference.Earth);
+        FinishReplay();
+        CommandKey(Key.T);
+        await DrawPage("skills");
+        var wallButton=buttons.Single(b=>b.Text.StartsWith("Mur de terre")&&!b.Disabled);
+        reading=wallButton;CommandKey(Key.Enter);
+        if(panel=="target")CommandKey(Key.Enter);
+        for(int i=0;i<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==PorteurEarthTalents.Wall);i++)Next();
+        if(phase!="action"||cue?.SkillKey!=PorteurEarthTalents.Wall||cue.Visual!=PorteurEarthTalents.WallBlastVisual)
+            throw new Exception("Le vrai Mur de terre ne déclenche pas le rempart validé.");
+        if(!cue.Impacts.Any(i=>i.AppliedEffects?.Any(e=>e.Key==CampaignStatusCatalog.ProtectionKey)==true)||
+           !cue.Impacts.Any(i=>i.PeriodicEffectsAfter?.Any(e=>e.Key==PorteurEarthTalents.MarkKey)==true))
+            throw new Exception("Mur de terre : protection ou Marque terrestre absente dans le replay réel.");
+        AdvanceReplayTime(contactAt*.58f);await DrawPage("");
+        AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");
+        FinishReplay();await DrawPage("");
+        var marked=roster.First(u=>u.Combatant.StatusEffects.Any(e=>e.Key==PorteurEarthTalents.MarkKey)).Combatant;
+        var earthBadge=statusHits.LastOrDefault(h=>h.Fighter==marked.Id&&h.Key==PorteurEarthTalents.MarkKey)
+            ??throw new Exception("La Marque terrestre n'a pas d'icône interactive commune.");
+        ClickCombatPoint(earthBadge.Bounds.GetCenter());
+        if(!StatusOpen||statusKey!=PorteurEarthTalents.MarkKey)throw new Exception("Le clic sur le DoT doit ouvrir la fiche.");
+        await DrawPage("");CommandKey(Key.Escape);
+        GD.Print("PORTEUR_EARTH_NATIVE_ACTION_OK : commande réelle, mur, contact, Protection et compteur DoT interactif.");
+        // A fresh disposable Wind loadout for each real command. Each animation
+        // is drawn in the native scene before and at authoritative contact.
+        async Task<TacticalCombatEventDto> WindCast(string label,string key)
+        {
+            Reset(BattleCharsetReference.Wind);FinishReplay();
+            CommandKey(Key.T);await DrawPage("skills");
+            for(int j=0;j<4&&!buttons.Any(b=>b.Text.StartsWith(label)&&!b.Disabled);j++)
+            {
+                var next=buttons.FirstOrDefault(b=>b.Text.StartsWith("Suite"));
+                if(next==null)break;
+                next.EmitSignal(Button.SignalName.Pressed);await DrawPage("skills");
+            }
+            var button=buttons.Single(b=>b.Text.StartsWith(label)&&!b.Disabled);
+            reading=button;CommandKey(Key.Enter);
+            if(panel=="target")CommandKey(Key.Enter);
+            for(int j=0;j<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==key);j++)Next();
+            if(phase!="action"||cue?.SkillKey!=key)throw new Exception("Le sort Vent n’est pas entré dans le replay réel : "+label);
+            var action=cue;
+            AdvanceReplayTime(contactAt*.65f);await DrawPage("");
+            AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");
+            FinishReplay();await DrawPage("");
+            return action;
+        }
+        var slash=await WindCast("Taillade",PorteurWindTalents.Slash);
+        if(slash.Visual!=PorteurWindTalents.SlashVisual||!slash.Impacts.Any(i=>i.PeriodicEffectsAfter?.Any(e=>e.Key==CampaignStatusCatalog.BleedingKey)==true))
+            throw new Exception("Taillade 01A / Saignement : impact ou DoT manquant.");
+        var bleedTarget=roster.First(u=>u.Combatant.StatusEffects.Any(e=>e.Key==CampaignStatusCatalog.BleedingKey)).Combatant;
+        var bleedBadge=statusHits.LastOrDefault(h=>h.Fighter==bleedTarget.Id&&h.Key==CampaignStatusCatalog.BleedingKey)
+            ??throw new Exception("Saignement doit employer le badge DoT commun.");
+        ClickCombatPoint(bleedBadge.Bounds.GetCenter());
+        if(!StatusOpen||statusKey!=CampaignStatusCatalog.BleedingKey)throw new Exception("La fiche de Saignement est inaccessible.");
+        await DrawPage("");CommandKey(Key.Escape);
+        var sweep=await WindCast("Perce-nuit",PorteurInnate.Key);
+        if(!IsSweepingPerce(sweep)||sweep.ThreatenedTargetIds?.Count!=3||sweep.Impacts.Any(i=>i.CombatantId==sweep.ActorId&&i.VitalityDelta<0))
+            throw new Exception("Vent embrasé doit frapper tous les ennemis sans soin du Porteur.");
+        var tail=await WindCast("Vent arrière",PorteurWindTalents.Tailwind);
+        if(tail.Visual!=PorteurWindTalents.TailwindVisual||tail.RankChanges?.Count>0||
+           tail.ThreatenedTargetIds?.Count!=4||tail.Impacts.Count(i=>i.AppliedEffects?.Any(e=>e.Key==CampaignStatusCatalog.HasteKey)==true)!=4)
+            throw new Exception("Vent arrière : quatre Célérités, pas de changement de rang.");
+        GD.Print("PORTEUR_WIND_NATIVE_ACTION_OK : Taillade, Saignement interactif, Vent embrasé sans soin, Vent arrière sans déplacement réel.");
         Reset(original);
         GD.Print("BATTLE_NOCTURNE_OK : rang, Perce-nuit, garde, soin, Analyse, profil, branche et Sceau.");
     }

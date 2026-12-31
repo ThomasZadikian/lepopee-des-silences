@@ -192,7 +192,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 break;
             case "Damage":
                 // Record actual enemy PV loss for the new innate, including overkill cap.
-                var drainBefore = skill.Key is PorteurInnate.Key or AnnexEnemySkills.Shard or AnnexEnemySkills.Gold
+                var drainBefore = PorteurInnate.Drains(skill) || skill.Key is AnnexEnemySkills.Shard or AnnexEnemySkills.Gold
                     ? combat.Allies.Concat(combat.Enemies).Where(t=>t.Side!=actor.Side)
                         .ToDictionary(t => t.Id.Value, t => (t.CurrentVitality,t.Guard))
                     : null;
@@ -225,11 +225,28 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                         if(heal>0)ResolveHeal(combat,actor,skill,[actor],logEntries,heal);
                     }
                 }
+                if(combat is TacticalCombat earthBattle)
+                    ResolveEarthMarks(earthBattle,actor,skill,hitTargetIds,logEntries,watcherEvents);
                 if (combat is TacticalCombat plateauDamage)
                     FinishPlateauDamage(plateauDamage, actor, skill, hitTargetIds, watcherEvents, logEntries);
                 attackLanded = hitTargetIds.Count > 0;
                 break;
 
+            case "Buff" when combat is TacticalCombat wallBattle && skill.Key==PorteurEarthTalents.Wall:
+                if(PorteurEarthTalents.Has(actor,3))
+                {
+                    var blast=PorteurEarthTalents.BlastSkill();
+                    var enemies=SideBattleTargeting.ResolveTargets(wallBattle,actor,blast,actor.Id.Value);
+                    var hits=new HashSet<Guid>();
+                    // The protection is unaffected by a miss of the offensive secondary effect.
+                    if(!CombatBlindness.Consume(actor))
+                        hits=ResolveDamage(wallBattle,actor,blast,enemies,logEntries,allyRedirects,
+                            allowCounterGuard:false,out _,talentEvents:watcherEvents);
+                    else foreach(var foe in enemies)
+                        logEntries.Add(CreateLog("AttackMissed",$"{actor.DisplayName} rate Mur détonnant contre {foe.DisplayName}.",actor,blast,[foe]));
+                    ResolveEarthMarks(wallBattle,actor,blast,hits,logEntries,watcherEvents);
+                }
+                break;
             case "LastOath" when combat is TacticalCombat oathCombat:
                 oathCombat.PrepareLastOath(actor);
                 logEntries.Add(CreateLog("LastOathArmed", $"{actor.DisplayName} prépare Dernier serment.", actor, skill, [actor]));
@@ -722,6 +739,24 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     skill,
                     [target]));
             }
+        }
+    }
+
+    // One charge per actual enemy struck. The periodic record carries source-scaled
+    // power, retains the original cadence, survives ordinary status dispels, and
+    // is consumed BEFORE the burst so it cannot recursively mark itself.
+    private void ResolveEarthMarks(TacticalCombat battle, Combatant actor,CombatantSkill skill,
+        IReadOnlySet<Guid> hits,List<CombatLogEntryDto> log,List<TacticalCombatEventDto> events)
+    {
+        if(!PorteurEarthTalents.Marks(actor,skill)||actor.IsDefeated)return;
+        foreach(var target in battle.Allies.Concat(battle.Enemies).Where(t=>hits.Contains(t.Id.Value)
+            &&t.Side!=actor.Side&&!t.IsDefeated&&!AnnexEnemySkills.IsBurrowed(t)).ToArray())
+        {
+            ApplyStatusEffectSpec(battle,skill,PorteurEarthTalents.Mark,target,actor);
+            if(!PorteurEarthTalents.ConsumeFullMark(target))continue;
+            log.Add(CreateLog("EarthMarkBurst",$"La Marque terrestre de {target.DisplayName} explose.",actor,skill,[target]));
+            ResolveDamage(battle,actor,PorteurEarthTalents.BurstSkill(),[target],log,[],
+                allowCounterGuard:false,out _,talentEvents:events,guaranteedHit:true);
         }
     }
 

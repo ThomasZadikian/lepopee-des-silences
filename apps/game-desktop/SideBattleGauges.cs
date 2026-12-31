@@ -108,7 +108,7 @@ public partial class SideBattle
             else if(focus)
                 LabelAt(c.DisplayName,box.Position.X,baseline,22,c.Rarity is null or "common" or "Common"?ink:RarityInk(c.Rarity),box.Size.X,true,true);
             if(compare && c.StatusEffects.Count>0)
-                LabelAt(string.Join(" · ",c.StatusEffects.Select(StatusCaption)),box.Position.X,box.Position.Y+12,13,gold,box.Size.X,true);
+                DrawStatusRow(c,box.Position.X,box.Position.Y,box.Size.X);
         }
     }
 
@@ -124,6 +124,6 @@ public partial class SideBattle
         if(c.MaxMana>0)LabelAt($"{c.Mana} / {c.MaxMana} PM",x+140,151,16,ManaInk,140,true);
         if(c.Guard>0)LabelAt($"Garde {c.Guard}",x+(count-1)*140,151,16,gold,140,true);
         if(c.StatusEffects.Count>0)
-            LabelAt(string.Join("  ·  ",c.StatusEffects.Select(StatusCaption)),x,175,14,gold,count*140,true);
+            DrawStatusRow(c,x,157,count*140);
     }
 }

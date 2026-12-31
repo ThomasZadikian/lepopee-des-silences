@@ -12,10 +12,10 @@ using Leds.GameEngine.Domain.Runs;
 internal static class BattleCharsetReference
 {
     internal const string Key="charset-reference-hall";
-    internal const string Arts="lavis-arts", Talents="lavis-talents", Analysis="lavis-analyse";
+    internal const string Arts="lavis-arts", Talents="lavis-talents", Analysis="lavis-analyse", Earth="lavis-earth-proof", Wind="lavis-wind-proof";
     internal static Run Start(string name,DateTimeOffset now,string preset=Key)
     {
-        bool lavis=preset is Arts or Talents or Analysis;
+        bool lavis=preset is Arts or Talents or Analysis or Earth or Wind;
         var player=Guid.NewGuid();
         var heroes=new (string Key,string Name,SideBattleRank Rank)[]
         {
@@ -37,7 +37,7 @@ internal static class BattleCharsetReference
             CombatantSide.Player,"Protagonist",95,95,0,0,30,0,attackPower:12,defense:6,speed:40-i,maxMana:30,
             skills:lavis ? s.DefinitionKey switch
             {
-                "character.player.self"=>[PorteurInnate.Skill()],
+                "character.player.self"=>preset==Earth?PorteurFireTalents.Skills(Enumerable.Range(1,5).Select(PorteurEarthTalents.Earth).ToArray()):preset==Wind?PorteurFireTalents.Skills(Enumerable.Range(1,5).Select(PorteurWindTalents.Wind).ToArray()):[PorteurInnate.Skill()],
                 "character.mina"=>MinaCombatKit.Skills([]),
                 "character.thomas"=>SatyrTalents.Skills([]),
                 "character.mane"=>ManeTalents.Skills([]),
@@ -62,7 +62,8 @@ internal static class BattleCharsetReference
             run.IntroduceArtsFromStory();
             var combat=run.RequireActiveTacticalCombat();
             var hero=combat.Allies.First();
-            hero.DebugSetVitals(60,0);
+            hero.DebugSetVitals(60,preset is Earth or Wind?30:0);
+            if(preset is Earth or Wind)hero.ApplyEquipmentCombatModifiers(100,0,0);
             if(preset==Arts)
                 hero.ApplyStatusEffect(CombatStatusEffect.Create("test.art.blind","Cécité",StatusEffectKind.Blind,
                     combat.StatusClockFor(hero.Id.Value),CombatTime.TicksPerTurn,sourceCombatantId:combat.Enemies.First().Id.Value));

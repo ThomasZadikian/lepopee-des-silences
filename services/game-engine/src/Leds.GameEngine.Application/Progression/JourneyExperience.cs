@@ -197,14 +197,16 @@ public sealed class JourneyExperience
             JourneyHero restored;
             bool legacySatyr=h.Owner=="character.thomas"&&h.Talents.Length>0&&h.Talents.All(key=>
                 key==ThomasTalents.Final||Enumerable.Range(1,3).Any(branch=>Enumerable.Range(1,5).Any(rank=>key==ThomasTalents.Node(branch,rank))));
-            bool legacyPorteur=h.Owner=="character.player.self"&&h.Talents.Any(PorteurFireTalents.IsRetiredTalent);
+            bool retiredEffroi=h.Talents.Any(PorteurFireTalents.IsRetiredTalent);
+            bool retiredRupture=h.Talents.Any(PorteurEarthTalents.IsRetiredTalent);
+            bool legacyPorteur=h.Owner=="character.player.self"&&(retiredEffroi||retiredRupture||h.Talents.Any(PorteurWindTalents.IsRetiredTalent));
             string[] requested=h.Talents;
             if(legacyPorteur)
             {
-                try{HeroTalentTrees.LegacyPorteur.ValidateSelection(h.Talents);}
+                try{(retiredEffroi?HeroTalentTrees.LegacyPorteur:retiredRupture?HeroTalentTrees.PorteurBeforeEarth:HeroTalentTrees.PorteurBeforeWind).ValidateSelection(h.Talents);}
                 catch(ConflictException ex){throw new InvalidDataException("Anciens talents invalides.",ex);}
                 // Refund the retired choice and all subsequent ranks; earlier valid choices remain.
-                requested=h.Talents.TakeWhile(key=>!PorteurFireTalents.IsRetiredTalent(key)).ToArray();
+                requested=h.Talents.TakeWhile(key=>!PorteurFireTalents.IsRetiredTalent(key)&&!PorteurEarthTalents.IsRetiredTalent(key)&&!PorteurWindTalents.IsRetiredTalent(key)).ToArray();
             }
             try{restored=result.Build(h.Owner,h.Total,legacySatyr?[]:requested);}
             catch(ConflictException ex){throw new InvalidDataException("Talents invalides.",ex);}

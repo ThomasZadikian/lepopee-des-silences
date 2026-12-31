@@ -50,7 +50,7 @@ public static class CombatArts
     public static CombatStatusEffect? NegativeStatus(Combatant target, Func<CombatStatusEffect,bool> isNegative) =>
         target.StatusEffects.FirstOrDefault(effect =>
             effect.Key is not (Combatant.EquipmentEvasionKey or Combatant.PriestessBlessingKey or VeilStatus) &&
-            !TacticalCombat.IsPrivateWatcherMarker(effect.Key) && !ManeTalents.IsPrivateStatus(effect.Key) &&
+            !TacticalCombat.IsPrivateWatcherMarker(effect.Key) && !ManeTalents.IsPrivateStatus(effect.Key) && !PorteurEarthTalents.IsTalentCounter(effect.Key) &&
             isNegative(effect));
 
     public static int SoothingHeal(Combatant target) =>

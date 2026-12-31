@@ -148,8 +148,11 @@ internal sealed class BattlePaint
                 break;
             case "action.basic.guard": if (guard || cast) yield return "raise"; break;
             case "skill.porteur.perce-nuit":
-                if(cast) yield return "flight";
-                if(hurt || absorb) yield return "impact";
+                if(!SideBattle.IsSweepingPerce(e))
+                {
+                    if(cast) yield return e.Visual==PorteurEarthTalents.PerceVisual?"earth-flight":"flight";
+                    if(hurt || absorb) yield return e.Visual==PorteurEarthTalents.PerceVisual?"earth-impact":"impact";
+                }
                 if(heal) yield return "recovery";
                 if(i?.GuardBypassed==true)yield return "pierce-defense";
                 break;
@@ -361,7 +364,7 @@ internal sealed class BattlePaint
     {
         var delta=to-from;
         var point=from.Lerp(to,t);
-        if(id is not ("perce-night-flight" or "satyr-fire-orb")||still)return (point,delta);
+        if(id is not ("perce-night-flight" or "porteur-earth-flight" or "satyr-fire-orb")||still)return (point,delta);
         // Keep both ends attached to the fighters. The height scales with
         // their separation, capped by the caster's projected height so the
         // gerbe stays in the arena rather than flying across the fixed HUD.

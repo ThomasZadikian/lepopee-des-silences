@@ -94,13 +94,13 @@ public sealed class PorteurFireTests
         burn.StackOrigins.Select(o=>o.CasterName).Should().Contain(["Satyr",hero.DisplayName]);
     }
     [Fact]
-    public void LegacyEffroiRefundsInvalidRanksButKeepsEarlierValidChoices()
+    public void LegacyEffroiAndOtherRetiredChoicesRefundAllInvalidRanks()
     {
         var snapshot=new Leds.GameEngine.Application.Progression.JourneySnapshot(1,
           [new("character.player.self",3000,2,0,0,["porteur.rupture.1","porteur.effroi.3"])],["find/old"]);
         var restored=Leds.GameEngine.Application.Progression.JourneyExperience.Restore(snapshot);
-        restored.Read("character.player.self").Talents.Should().Equal("porteur.rupture.1");
-        restored.Read("character.player.self").Available.Should().Be(1);
+        restored.Read("character.player.self").Talents.Should().BeEmpty();
+        restored.Read("character.player.self").Available.Should().Be(2);
         restored.HasDiscovery("old").Should().BeTrue();
     }
     private static (TacticalCombat Battle,Combatant Hero,Combatant Ally,Combatant Enemy,Combatant Other) Fight()

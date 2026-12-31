@@ -34,6 +34,7 @@ public sealed partial class CombatSkillEffectResolver
             ThomasTalents.Synthesis => ThomasTalents.SynthesisDamage(skill),
             ManeTalents.Compassion or ManeTalents.Pity or ManeTalents.Judgement => ManeTalents.DamageForm(skill),
             TacticalCombat.ButlerFearBow or TacticalCombat.ButlerTea => skill,
+            PorteurEarthTalents.Wall when PorteurEarthTalents.Has(actor,3)=>PorteurEarthTalents.BlastSkill(),
             _ => ResolveEffectType(skill) == "Damage" ? skill : null,
         };
         CombatantSkill? healing = skill.Key switch
