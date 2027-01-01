@@ -4,13 +4,14 @@ using Godot;
 // Only the combat presentation selects battle tracks; the domain owns verdicts.
 public partial class CampaignMusic : Node
 {
-    internal enum Track { Silence, Exploration, Combat, Victory, Defeat }
+    internal enum Track { Silence, Exploration, Combat, Victory, Defeat, MiniBossEmber }
     const string RootPath="res://assets/audio/music/";
     const string AutoloadName="CampaignMusic";
     static readonly Dictionary<Track,(string File,bool Loop,float Volume)> Scores=new()
     {
         [Track.Exploration]=("dans-la-lumiere-des-ombres.ogg",true,.28f),
         [Track.Combat]=("au-dela-de-la-peur.ogg",true,.35f),
+        [Track.MiniBossEmber]=("le-coeur-de-braise.ogg",true,.35f),
         [Track.Victory]=("le-triomphe-des-veilleurs.ogg",false,.35f),
         [Track.Defeat]=("quand-le-monde-se-tait.ogg",false,.35f)
     };
@@ -52,14 +53,14 @@ public partial class CampaignMusic : Node
         battle=null;verdict=false;explorationPosition=0;
         Switch(Track.Silence);
     }
-    internal void BeginBattle(Node owner,string status)
+    internal void BeginBattle(Node owner,string status,Track theme=Track.Combat)
     {
         if(!Enabled)return;
         if(current==Track.Exploration&&player.Playing)
             explorationPosition=player.GetPlaybackPosition();
         battle=owner;verdict=false;
         Switch(Track.Silence);
-        if(status=="Active")Switch(Track.Combat);
+        if(status=="Active")Switch(theme);
     }
     internal void ResolveBattle(Node owner,BattleStage stage,string status)
     {
@@ -135,6 +136,17 @@ public partial class CampaignMusic : Node
             if(music.player.Stream!=won)throw new Exception("Le butin redémarre la victoire.");
             music.EndBattle(fighter);music.EnterScene(NativeProfile.GrottoScene);Check(Track.Exploration,true,137,139);
             await AwaitPosition(music.explorationPosition);
+            var theme=CampaignEncounters.Salamander.BattleTheme;
+            if(theme!=Track.MiniBossEmber||CampaignEncounters.All.Where(x=>x!=CampaignEncounters.Salamander).Any(x=>x.BattleTheme!=Track.Combat))
+                throw new Exception("Le thème de mini-boss ne doit être attribué qu’à la Salamandre pour le moment.");
+            music.BeginBattle(fighter,"Active",theme);Check(Track.MiniBossEmber,true,179.9,180.1);
+            music.player.Seek(179.5f);await AwaitPosition(179.5f);await AwaitPosition(0);
+            music.ResolveBattle(fighter,BattleStage.GrottoEncounter,"Completed");Check(Track.Victory,false,60,62);
+            music.EndBattle(fighter);music.EnterScene(NativeProfile.GrottoScene);Check(Track.Exploration,true,137,139);
+            music.BeginBattle(fighter,"Active",theme);Check(Track.MiniBossEmber,true,179.9,180.1);
+            music.ResolveBattle(fighter,BattleStage.GrottoEncounter,"Failed");Check(Track.Defeat,false,38,40);
+            music.EndBattle(fighter);music.EnterScene(NativeProfile.GrottoScene);Check(Track.Exploration,true,137,139);
+            GD.Print("SALAMANDER_MUSIC_OK : thème de 180 secondes, boucle, victoire, défaite et reprise.");
             music.EnterScene(NativeProfile.FernScene);
             if(music.current!=Track.Silence||music.player.Playing||music.explorationPosition!=0)throw new Exception("Le thème doit s'arrêter après la grotte.");
             music.BeginBattle(fighter,"Active");Check(Track.Combat,true,70.3,70.5);
@@ -163,6 +175,6 @@ public partial class CampaignMusic : Node
             await host.ToSignal(host.GetTree(),SceneTree.SignalName.ProcessFrame);
         }
         GD.Print("BATTLE_DEFEAT_MUSIC_OK");
-        GD.Print("CAMPAIGN_MUSIC_OK : quatre pistes, boucle, reprise, frontière de la grotte, verdict, fuite, rêve et titre.");
+        GD.Print("CAMPAIGN_MUSIC_OK : cinq pistes, boucle, reprise, frontière de la grotte, verdict, fuite, rêve et titre.");
     }
 }

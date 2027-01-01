@@ -1,0 +1,8 @@
+Le cœur de braise — Infinite Way — thème original de la Salamandre, version 2
+Ré mineur, 144 BPM, 4/4, 108 mesures, 180 secondes. Les 48 mesures originales (80 s) sont conservées note pour note, puis 60 mesures inédites développent les thèmes : interlude, progression, climax, retour.
+Guitare électrique : échantillons isolés d'une Fender, déjà traités par ampli, FreePats Electric Guitar FSBS bridge pickups (dist1), version 2022-09-11, CC0 1.0.
+https://github.com/freepats/electric-guitar-FSBS-dist1/tree/bbae17f0ad16f5edd7ec22178d181f3e3f6696fa
+Cordes, cors, trompettes, harpe, timbales, grosse caisse, caisse claire et cymbales : Versilian Studios VSCO 2 Community Edition, CC0 1.0, Versilian Studios / Sam Gossner, Ivy Audio / Simon Dalzell ; découpe Elan Hickler/Soundemote.
+https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+https://creativecommons.org/publicdomain/zero/1.0/
+Composition originale. Aucun extrait musical préexistant utilisé. Les notes sont jouées par transposition et assemblage d'enregistrements isolés d'instruments. Pas d'enregistrement de performance humaine de l'intégralité de la composition.

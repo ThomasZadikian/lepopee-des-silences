@@ -10,6 +10,7 @@ using Order = SideBattleSession.Order;
 public partial class SideBattle : Control
 {
     private BattleStage stage;
+    private CampaignMusic.Track battleTheme=CampaignMusic.Track.Combat;
     private bool configured;
     internal bool IsClearing=>stage==BattleStage.Clearing;
     [Signal] public delegate void FinishedEventHandler(string result);
@@ -23,14 +24,14 @@ public partial class SideBattle : Control
     private string roomName = "Île · Atelier de combat";
 
     private Leds.GameEngine.Domain.Runs.RunItem? collectedHerb;
-    internal void Configure(BattleStage context,IBattleSession? battle,string? title,Leds.GameEngine.Domain.Runs.RunItem? herb=null)
+    internal void Configure(BattleStage context,IBattleSession? battle,string? title,Leds.GameEngine.Domain.Runs.RunItem? herb=null,CampaignMusic.Track theme=CampaignMusic.Track.Combat)
     {
         if(IsInsideTree()||configured)throw new InvalidOperationException("Configurer le combat avant son entrée en scène, une seule fois.");
         if(battle==null&&context is not (BattleStage.Training or BattleStage.Clearing))
             throw new InvalidOperationException("Une salle de campagne exige son combat persistant.");
         if(battle!=null&&context==BattleStage.Training)
             throw new InvalidOperationException("Un combat de campagne ne peut pas être remplacé par l'atelier.");
-        stage=context;configured=true;bound=battle;spatial=battle as SpatialBattleSession;
+        stage=context;battleTheme=theme;configured=true;bound=battle;spatial=battle as SpatialBattleSession;
         collectedHerb=herb;
         roomName=title??(IsClearing?"La Clairière":"Île · Atelier de combat");
         backdrop=context switch
@@ -193,7 +194,7 @@ public partial class SideBattle : Control
         queue.Clear(); journal.Clear(); life.Clear();hitAt.Clear();portraitTargets.Clear();
         cue = null; panel = hint = ""; selection = null; page = 0;
         Sync();
-        CampaignMusic.From(this)?.BeginBattle(this,view.Status);
+        CampaignMusic.From(this)?.BeginBattle(this,view.Status,battleTheme);
         // Opening AI activations have already been committed. Reconstruct the visual start
         // without changing the engine or replaying an action in the session.
         replay=BattleReplay.Open(view,session.Opening);RebuildPresentation();

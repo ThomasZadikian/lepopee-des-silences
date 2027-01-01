@@ -26,6 +26,9 @@ public partial class SideBattle
         try
         {
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            if(battleTheme!=(stage==BattleStage.GrottoEncounter?CampaignMusic.Track.MiniBossEmber:CampaignMusic.Track.Combat))
+                throw new Exception("Thème de rencontre mal routé vers le lecteur partagé.");
+            if(stage==BattleStage.GrottoEncounter)GD.Print("GROTTO_BATTLE_MUSIC_ROUTE_OK : thème dédié transmis par la définition de rencontre.");
             bool temple=stage is BattleStage.AnnexEncounter or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter;
             bool templePaintChecked=false;
             async Task Drain()

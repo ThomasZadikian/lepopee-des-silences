@@ -63,7 +63,7 @@ internal static class BattleScreen
         if(!NativePrologueSave.SuppressWrites&&!NativePrologueSave.Write(checkpoint))
             throw new InvalidOperationException("Impossible de sauvegarder la rencontre : "+definition.Key);
         var battle=Instantiate();
-        battle.Configure(transaction.Stage,transaction.Session,transaction.Title);
+        battle.Configure(transaction.Stage,transaction.Session,transaction.Title,theme:transaction.BattleTheme);
         battle.Finished+=status=>
         {
             if(transaction.Finish(status) is {} completed)
@@ -98,7 +98,7 @@ internal static class BattleScreen
         if(checkpoint!=null){OpenCampaignEncounter(tree,inventory,checkpoint,CampaignEncounters.Salamander);return;}
         var battle=Instantiate();
         battle.Configure(BattleStage.GrottoPreview,SideBattleSession.StartScenario(
-            PrologueFollyEncounter.StartSalamander("Porteur",DateTimeOffset.UtcNow,inventory),inventory),"Grotte · Salamandre géante");
+            PrologueFollyEncounter.StartSalamander("Porteur",DateTimeOffset.UtcNow,inventory),inventory),"Grotte · Salamandre géante",theme:CampaignEncounters.Salamander.BattleTheme);
         battle.Finished+=_=>ReturnToTitle(tree);
         if(tree.ChangeSceneToNode(battle)!=Error.Ok){battle.Free();throw new InvalidOperationException("Impossible de lancer la prévisualisation de la salamandre.");}
     }
@@ -107,7 +107,7 @@ internal static class BattleScreen
     {
         if(encounter.Stage!=BattleStage.Marsh)throw new ArgumentException("Rencontre du Marécage attendue.");
         var battle=Instantiate();
-        battle.Configure(encounter.Stage,encounter.Session,encounter.Title);
+        battle.Configure(encounter.Stage,encounter.Session,encounter.Title,theme:encounter.BattleTheme);
         return battle;
     }
 

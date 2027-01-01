@@ -10,7 +10,7 @@ internal sealed record CampaignEncounterDefinition(
     Func<NativePrologueSave.Snapshot,NativePrologueInventory,Run> Create,
     Func<NativePrologueSave.Snapshot,NativePrologueInventory,string> Receipt,
     Func<NativePrologueSave.Snapshot,NativePrologueInventory,SideBattleSession,NativePrologueSave.Snapshot> Victory,
-    bool ResumeOnLoss=false);
+    bool ResumeOnLoss=false,CampaignMusic.Track BattleTheme=CampaignMusic.Track.Combat);
 
 internal static class CampaignEncounters
 {
@@ -41,7 +41,7 @@ internal static class CampaignEncounters
         {
             if(!bag.Grotto.Complete())throw new InvalidOperationException("La victoire ne peut être validée qu’une fois.");
             return save;
-        });
+        },BattleTheme:CampaignMusic.Track.MiniBossEmber);
     internal static readonly CampaignEncounterDefinition Ghost=new(NativePrologueInventory.RelicBattleReceipt,BattleStage.AnnexEncounter,
         _=>"Chambre retirée · Fantôme des vieilles guerres",
         (save,bag)=>save.Scene=="annexe-chambre-cachee"&&bag.RelicAvailable&&!bag.RelicDefeated,
@@ -71,6 +71,7 @@ internal sealed class CampaignBattleTransaction
     internal NativePrologueInventory Inventory{get;}
     internal SideBattleSession Session{get;}
     internal BattleStage Stage=>definition.Stage;
+    internal CampaignMusic.Track BattleTheme=>definition.BattleTheme;
     internal string Title=>definition.Title(checkpoint);
 
     private CampaignBattleTransaction(NativePrologueSave.Snapshot save,NativePrologueInventory inventory,CampaignEncounterDefinition definition)
