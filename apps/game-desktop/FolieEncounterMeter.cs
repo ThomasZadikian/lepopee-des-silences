@@ -1,6 +1,6 @@
 /// <summary>Step-driven prologue encounters. Distance is in world pixels, not
 /// viewport pixels, animation frames, key presses or wall-clock time.
-/// One walking cycle represents two steps (60 world units / 2).</summary>
+/// A gameplay step represents 30 world units, independent of the drawn gait.</summary>
 internal sealed class FolieEncounterMeter
 {
     internal const float UnitsPerStep=EncounterDistance.DefaultUnits;

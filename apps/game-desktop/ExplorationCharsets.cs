@@ -10,8 +10,12 @@ internal static class ExplorationCharsets
     internal const int Cell=128, FootX=64, FootY=114, DirectionCount=5, WalkingSlots=16;
     internal const int AtlasWidth=Cell*(WalkingSlots+1), AtlasHeight=Cell*DirectionCount;
     internal const int MinAuthoredWalkingPoses=8, MaxRowHeightSpread=3;
-    internal const float DistancePerPose=3.75f; // 60 represented units per cycle, 16 sample slots.
-    internal static int Frame(float stride,bool moving)=>moving?(int)(Math.Max(0,stride)/DistancePerPose)%WalkingSlots+1:0;
+    // Slow the drawn gait by 20% without changing real travel, input,
+    // collisions, scripted timing or encounter thresholds (75 vs 60 units).
+    internal const float GaitDistanceScale=1.25f,WalkCycleDistance=60f*GaitDistanceScale;
+    internal const float DistancePerPose=WalkCycleDistance/WalkingSlots;
+    internal static int Frame(float stride,bool moving,float cycleDistance=WalkCycleDistance)
+        =>moving?(int)(Math.Max(0,stride)/(cycleDistance/WalkingSlots))%WalkingSlots+1:0;
     // A resident turns in complete authored directions, without changing the
     // pathfinder's facing, travel distance, collisions or conversation state.
     internal sealed class Attention
@@ -142,6 +146,10 @@ internal static class ExplorationCharsets
         GD.Print("RESIDENT_ATTENTION_OK");
         if(Frame(0,false)!=0||Frame(0,true)!=1||Frame(DistancePerPose*15,true)!=16||Frame(DistancePerPose*16,true)!=1)
             throw new Exception("Boucle d'exploration invalide.");
+        if(WalkCycleDistance!=75||Frame(60,true)!=13||Frame(75,true)!=1||EncounterDistance.DefaultUnits!=30||
+            Enumerable.Range(0,WalkingSlots).Select(i=>Frame(DistancePerPose*(i+.1f),true)).Distinct().Count()!=WalkingSlots)
+            throw new Exception("Cadence de marche ou distance de rencontre modifiée à tort.");
+        GD.Print("EXPLORATION_GAIT_OK : cycle de 75 unités, cadence -20 %, 16 créneaux, distance de rencontre inchangée.");
         if(PorteurLantern(2,1,1,false)!=PorteurLantern(2,2,1,false)||PorteurLantern(2,1,1,true).X!=-PorteurLantern(2,1,1,false).X)
             throw new Exception("Ancre de lanterne ou symétrie invalide.");
         GD.Print("EXPLORATION_CHARSETS_OK : 4 héros, 85 cellules chacun, 5 directions, appuis et proportions vérifiés.");

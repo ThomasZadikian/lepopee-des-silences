@@ -39,18 +39,13 @@ public partial class TempleAnnex
             Scale=new(.36f,.20f),Rotation=-.12f,Position=new(0,-5),Material=new CanvasItemMaterial{LightMode=CanvasItemMaterial.LightModeEnum.Unshaded},
             Modulate=new Color(.73f,.70f,.63f),TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
         relicContact.AddChild(relicSprite);relicContact.Visible=NativeProfile.Inventory.RelicAvailable;
-        relicMarker=new Button{Name="RelicMarker",Text="?",TooltipText="Examiner la breloque",AccessibilityName="Objectif de quête : examiner la breloque",
-            Size=new(34,36),CustomMinimumSize=new(34,36),MouseDefaultCursorShape=Control.CursorShape.PointingHand};
-        QuestUi.Style(relicMarker,24,true);
-        relicMarker.AddThemeColorOverride("font_outline_color",new Color("1b1322"));
-        relicMarker.AddThemeConstantOverride("outline_size",3);
-        relicMarker.Pressed+=()=>
+        relicMarker=QuestUi.CreateMarkerButton("?","Examiner la breloque",()=>
         {
             if(!connected||!CanExplore||!NativeProfile.Inventory.RelicAvailable)return;
             if(InteractionApproach.Reaches(foot,relicFoot,Grid))InteractRelic();
             else{Go(relicFoot);relicPending=path.Count>0;}
-        };
-        hud.AddChild(relicMarker);
+        });
+        relicMarker.Name="RelicMarker";hud.AddChild(relicMarker);
         relicDialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(relicDialog);relicDialog.Hide();
         relicDialog.GuiInput+=e=>
         {
@@ -65,7 +60,7 @@ public partial class TempleAnnex
         bool available=NativeProfile.Inventory.RelicAvailable;
         relicContact.Visible=available;
         relicSprite.Visible=available;
-        ObservationMarker.Place(relicMarker,world.Transform,relicFoot,GetViewportRect().Size,
+        QuestUi.PlaceMarker(relicMarker,world.Transform,relicFoot,GetViewportRect().Size,
             available&&CanExplore,offset:2);
     }
     bool RelicInput(InputEvent e)

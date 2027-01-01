@@ -383,7 +383,7 @@ public partial class ClearingIntro : Node2D
         bool tranquil=(afterCombat&&beat==Beat.FreeWalk&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true)||
             (!afterCombat&&beat>=Beat.OpeningPause&&beat<Beat.Zoom&&speaker==""&&!wolfVisible);
         clearingLife.Update(delta,heroFoot,tranquil);
-        hud.QueueRedraw();
+        hud.LayoutMarker();hud.QueueRedraw();
     }
     public override void _Process(double delta)
     {
@@ -517,18 +517,12 @@ public partial class ClearingIntro : Node2D
     }
     private sealed partial class IntroHud(ClearingIntro scene):Control
     {
+        readonly Label reaction=QuestUi.CreateMarker("!","ClearingReactionMarker");
+        public override void _Ready()=>AddChild(reaction);
+        internal void LayoutMarker()=>QuestUi.PlaceMarker(reaction,scene.world.GetGlobalTransformWithCanvas(),
+            scene.heroFoot+new Vector2(30,-112),scene.GetViewportRect().Size,scene.beat==Beat.Notice,offset:0);
         public override void _Draw()
         {
-            // The revealed plant is the actual world sprite, not a second
-            // floating copy. Only the Porteur's reaction is drawn over it.
-            if(scene.beat==Beat.Notice)
-            {
-                var pos=scene.world.ToGlobal(scene.heroFoot);
-                var ink=new Color(.065f,.045f,.11f,.88f);
-                var mark=pos+new Vector2(30,-112)*scene.world.Scale;
-                DrawStringOutline(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,5,ink);
-                DrawString(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,NativeUi.Gold);
-            }
             if(scene.afterCombat&&scene.beat==Beat.FreeWalk)scene.DrawFreeHud(this);
             if(!scene.InDialogue)return;
             Texture2D? portrait=scene.beat==Beat.MovementLesson?null:scene.speaker=="Loup"?scene.wolfPortrait:scene.heroPortrait;

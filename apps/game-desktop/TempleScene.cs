@@ -199,9 +199,7 @@ public partial class TempleScene : Node2D
         _menuButton.TooltipText="Ouvrir le menu du prologue (Échap)";
         _gui.AddChild(_menuButton);
         _slateBubble = ButtonAt(_gui, "E · Stèle gravée", Vector2.Zero, new(176, 42), () => Approach(Target.Inscription));
-        _prayerQuestMarker=new Label{Text="!",Size=new(34,36),MouseFilter=Control.MouseFilterEnum.Ignore,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Visible=false};
-        QuestUi.StyleMarker(_prayerQuestMarker,24);
+        _prayerQuestMarker=QuestUi.CreateMarker("!","PriestessQuestMarker");
         _gui.AddChild(_prayerQuestMarker);
         _slateReadMarker=ObservationMarker.Create("Relire la stèle gravée",()=>Approach(Target.Inscription));
         _prayerReadMarker=ObservationMarker.Create("Observer la statue de la prêtresse",()=>Approach(Target.Prayer));
@@ -617,11 +615,10 @@ public partial class TempleScene : Node2D
         // object or the actual solution. Marker follows the live camera.
         var blessing=NativeProfile.Inventory;
         var questAnchor=blessing.PriestessInscriptionRead?_priestessHit:_slateHit;
-        var markerPoint=_world.Transform*(questAnchor.Position+new Vector2(questAnchor.Size.X*.5f,0));
+        var markerAnchor=questAnchor.Position+new Vector2(questAnchor.Size.X*.5f,0);
         _prayerQuestMarker.Text=blessing.PriestessInscriptionRead?"?":"!";
-        _prayerQuestMarker.Position=markerPoint-new Vector2(17,42);
-        _prayerQuestMarker.Visible=worldFree&&!blessing.PriestessReceived&&
-            new Rect2(Vector2.Zero,_viewportSize).HasPoint(markerPoint);
+        QuestUi.PlaceMarker(_prayerQuestMarker,_world.Transform,markerAnchor,_viewportSize,
+            worldFree&&!blessing.PriestessReceived,offset:6);
         ObservationMarker.Place(_slateReadMarker,_world.Transform,_inscription,_viewportSize,
             worldFree&&blessing.PriestessInscriptionRead,true);
         ObservationMarker.Place(_prayerReadMarker,_world.Transform,_priestessStand,_viewportSize,

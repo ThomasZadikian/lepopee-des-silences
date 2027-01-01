@@ -41,6 +41,7 @@ public partial class Camp : Node2D
     int phase, row, page, lastDepth=-1;
     bool follow, flip, wasSouth,traveling;
     string notice="", dialog="", smokeCapture="";
+    bool noticeImmediate;
     sealed record CampSave(int Version,float X,float Y,int Phase,bool Follow,string? GivenName=null);
     CampHud hud=null!;
     ExplorerNotebook notebook=null!;
@@ -281,6 +282,7 @@ public partial class Camp : Node2D
     void Smoke(){
         CampDomainProof.Run();
         VerifyCampPassageMarkers();
+        hud.VerifyMarkers();VerifyCampSharedNotices();
         campLife.Verify(AmbientLife.Room.Camp);
         if(reducedTutorialMotion?livingPlants!=0:livingPlants==0||livingPlants>16)
             throw new InvalidOperationException("Végétation indépendante du Camp : budget ou mouvement réduit.");
@@ -355,8 +357,9 @@ public partial class Camp : Node2D
         Interact(sites["basile"]);Dismiss();
         if(phase!=0)throw new Exception("Échap ne doit pas valider une conversation.");
         foreach(var id in new[]{"basile","hizumi","siblings","basile"}){
-            if(id is "hizumi" or "siblings" || id=="basile"&&phase==3){VerifyConversationStage(id);continue;}
-            Interact(sites[id]); while(dialog!=""){pageTime=999;Advance();}
+            if(id is "hizumi" or "siblings" || id=="basile"&&phase==3)VerifyConversationStage(id);
+            else {Interact(sites[id]); while(dialog!=""){pageTime=999;Advance();}}
+            Layout();hud.VerifyMarkers();
         }
         if(phase!=4)throw new Exception("Progression du Camp");
         VerifyResidentDialogues();
@@ -366,6 +369,24 @@ public partial class Camp : Node2D
         var saved=Encode(snapshot);
         if (!TryDecode(saved,out var roundtrip) || roundtrip!=snapshot || TryDecode(Encode(snapshot with{Version=2}),out _))throw new Exception("Contrat de sauvegarde");
         GD.Print("CAMP_SMOKE_OK : décor 205×16, parcours, occlusion, dialogues, caméra scénarisée, domaine C#.");
+    }
+    void VerifyCampSharedNotices()
+    {
+        var previousQueue=NativeProfile.QuestNotices;var oldNotice=notice;var oldTime=noticeTime;var oldImmediate=noticeImmediate;
+        try
+        {
+            NativeProfile.QuestNotices=new QuestNoticeQueue();
+            Say("Information de test du Camp");Say("Information de test du Camp");
+            var queue=NativeProfile.QuestNotices;
+            if(queue.PendingCount!=1)throw new Exception("Information du Camp absente ou dupliquée.");
+            queue.Tick(0,true);
+            if(queue.VisibleNotices.Single().Remaining!=QuestNoticeQueue.DisplayDuration||!queue.VisibleNotices.Single().Notice.Information)
+                throw new Exception("Information du Camp hors du registre partagé.");
+            Say("Refus de test du Camp",immediate:true);
+            if(queue.PendingCount!=0||!noticeImmediate||noticeTime<=0)throw new Exception("Alerte contextuelle retardée.");
+            GD.Print("CAMP_SHARED_NOTICES_OK");
+        }
+        finally{NativeProfile.QuestNotices=previousQueue;notice=oldNotice;noticeTime=oldTime;noticeImmediate=oldImmediate;}
     }
     Art Register(Sprite2D sprite,long key){var v=new Art{Sprite=sprite,Key=key,Sequence=all.Count};all.Add(v);return v;}
     Sprite2D ImageSprite(Texture2D tex,Vector2 pt,Vector2 size,int z=0){
@@ -574,6 +595,7 @@ public partial class Camp : Node2D
         int sortHash=depthHash.ToHashCode();
         if(sortHash!=lastDepth){lastDepth=sortHash;Sort();}
         LayoutCampPassages();
+        hud.LayoutMarkers();
         feet[body]=new(pos,41/RoomScale,0);
         var hand=pos+ExplorationCharsets.PorteurLantern(row,frame,player.Art.Sprite.Scale.X,flip);
         campAir.Update(airDelta,feet,new MapAtmosphere.Lamp(hand,new Vector2(hand.X,pos.Y),player.Art.Sprite.ZIndex+1,new Color(1,.53f,.16f,.31f)));
@@ -645,7 +667,7 @@ public partial class Camp : Node2D
     void TravelFromCamp(Site exit)
     {
         if(traveling||dialog!=""||exit.Id=="ruin"&&phase!=4||!ExplorationPassageSequence.InReach(pos,Stand(exit),grid))return;
-        traveling=true;route.Clear();pending=null;hud.QueueRedraw();notebookButton.Hide();quickCampArts.CancelContext();if(veil.Active)veil.Toggle();
+        traveling=true;route.Clear();pending=null;hud.LayoutMarkers();hud.QueueRedraw();notebookButton.Hide();quickCampArts.CancelContext();if(veil.Active)veil.Toggle();
         var target=exit.Id=="ruin"?NativePrologueTravel.Destination("temple",NativePrologueTravel.TempleEntrance,phase,ArrivalCompleted):
             NativePrologueTravel.Destination("clearing",NativePrologueTravel.ClearingEast,phase,ArrivalCompleted);
         NativePrologueTravel.Pass(GetTree(),target,CampLeg(pos,Stand(exit)));
@@ -703,7 +725,7 @@ public partial class Camp : Node2D
                 return;
             }
             if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
-            if(k.Keycode==Key.F9){Say("Choisissez la sauvegarde à charger depuis l’écran titre.");return;}
+            if(k.Keycode==Key.F9){Say("Choisissez la sauvegarde à charger depuis l’écran titre.",immediate:true);return;}
             if(k.Keycode==Key.Enter&&notebook.QuestHudFocused())return;
             if(k.Keycode is Key.E or Key.Enter){var n=Nearby();if(n!=null)Interact(n);return;}
         }
@@ -807,7 +829,14 @@ public partial class Camp : Node2D
         var path=PersonAwarePath(pos,at);if(path.Length==0)return;
         route.Clear();foreach(var p in path)route.Enqueue(p);pending=s;
     }
-    void Say(string txt,float duration=3){notice=txt;noticeTime=duration;}
+    void Say(string txt,float duration=3,bool immediate=false)
+    {
+        // Quest receipts and recruitment already have their authoritative
+        // publication site. Other hints use the common stacked notice queue.
+        if(!immediate&&txt is not (QuestNotification or "Hizumi a rejoint le groupe" or "Mina et Satyr ont rejoint le groupe")&&
+            (notice!=txt||noticeTime<=0))NativeProfile.QuestNotices.Inform(txt);
+        notice=txt;noticeTime=duration;noticeImmediate=immediate;
+    }
     void Add(string name,string text,string? portrait=null){
         foreach(var p in NativeUi.Paginate(NativeProfile.Dialogue(text)))pages.Add(new(name,p,portrait));
     }
@@ -835,16 +864,16 @@ public partial class Camp : Node2D
             case "basile" when NativeProfile.Inventory.HasAlexPencil&&!NativeProfile.Inventory.AlexPencilReturned:PresentAlexPencil(s.Name,portrait);break;
             case "basile":Add(s.Name,"Descendez jusqu’au niveau le plus bas du temple.",portrait);break;
             case "hizumi" when phase==1:AddLines("hizumi");break;
-            case "hizumi":Say("Parlez au Maître d’œuvre Basile.");return;
+            case "hizumi":Say("Parlez au Maître d’œuvre Basile.",immediate:true);return;
             case "siblings" when phase==2:AddLines("siblings");break;
             case "siblings":AddLines("early");break;
             case "iria" or "silas" or "nora":AddLines(s.Id+"Dialogue");break;
             case "anselme":
                 foreach(var t in data.GetProperty("southAdvice").EnumerateArray())Add(s.Name,t.GetString()!,portrait);
                 break;
-            case "clearing-return":Say("Suivez les indications d’Anselme avant de repartir.");return;
-            case "ruin" when phase<4:Say(ObjectiveText);return;
-            case "ruin":Say(ObjectiveText);return;
+            case "clearing-return":Say("Suivez les indications d’Anselme avant de repartir.",immediate:true);return;
+            case "ruin" when phase<4:Say(ObjectiveText,immediate:true);return;
+            case "ruin":Say(ObjectiveText,immediate:true);return;
         }
         if(pages.Count==0)pages.Add(new(s.Name,"",portrait));
         page=0;pageTime=0;dialog=s.Id=="basile"&&phase==4&&NativeProfile.Inventory.HasAlexPencil&&!NativeProfile.Inventory.AlexPencilReturned?AlexPencilConversation:s.Id;
@@ -865,7 +894,7 @@ public partial class Camp : Node2D
     {
         if(NativePrologueSave.SuppressWrites)return true;
         bool saved=NativePrologueSave.Write(CampCheckpoint());
-        if(showNotice||!saved)Say(saved?"Partie enregistrée sur ce PC.":"Impossible d’enregistrer la partie.");
+        if(showNotice||!saved)Say(saved?"Partie enregistrée sur ce PC.":"Impossible d’enregistrer la partie.",immediate:!saved);
         return saved;
     }
     void Save(bool showNotice=true)=>TryCampSave(showNotice);
@@ -878,7 +907,7 @@ public partial class Camp : Node2D
     void ReturnCampToTitle()
     {
         if(TryCampSave(false)){Dismiss();GetTree().ChangeSceneToFile(NativeProfile.MenuScene);}
-        else{Dismiss();Say("Impossible d’enregistrer la partie. Réessayez avant de quitter.");}
+        else{Dismiss();Say("Impossible d’enregistrer la partie. Réessayez avant de quitter.",immediate:true);}
     }
     void Restore(float x,float y,int nextPhase,bool cameraFollow,string? givenName,int savedArrival=0,NativePrologueInventory.Snapshot? bag=null){
         var recovered=grid.Recover(new(x,y),P(data.GetProperty("entrance")),160);
@@ -920,43 +949,67 @@ public partial class Camp : Node2D
         if(ended=="basile"){int before=phase;if(phase==0)phase=1;if(before!=phase)Save(showNotice:false);}
     }
     sealed partial class CampHud(Camp c):Node2D{
-        static readonly Color Gold=NativeUi.Gold,Text=NativeUi.Text;
         readonly Dictionary<string,Texture2D> portraits=[];
-        void Label(string t,float x,float y,int size,Color color)=>DrawString(c.font,new Vector2(x,y),t,HorizontalAlignment.Left,-1,size,color);
-        public override void _Draw(){
+        readonly Label main=QuestUi.CreateMarker("!","CampMainQuestMarker"),
+            secondary=QuestUi.CreateMarker("?","CampSecondaryQuestMarker"),reaction=QuestUi.CreateMarker("!","CampReactionMarker");
+        public override void _Ready(){AddChild(main);AddChild(secondary);AddChild(reaction);}
+        static Vector2 Head(Actor a)=>a.Art.Sprite.Position+new Vector2(a.Art.Sprite.Texture.GetWidth()*a.Art.Sprite.Scale.X*.5f,0);
+        internal void LayoutMarkers()
+        {
+            main.Hide();secondary.Hide();reaction.Hide();
             if(c.stageTransition||c.traveling)return;
+            var viewport=c.GetViewportRect().Size;
             if(c.arrivalInputLocked)
             {
-                if(c.arrivalCalled)
-                {
-                    var mark=c.world.Transform*(c.player.Art.Sprite.Position+new Vector2(c.player.Art.Sprite.Texture.GetWidth()*c.player.Art.Sprite.Scale.X*.5f,-5));
-                    mark-=new Vector2(7,4);
-                    DrawStringOutline(c.font,mark,"!",HorizontalAlignment.Left,-1,30,4,new Color("1b1322"));
-                    DrawString(c.font,mark,"!",HorizontalAlignment.Left,-1,30,Gold);
-                }
+                QuestUi.PlaceMarker(reaction,c.world.Transform,Head(c.player),viewport,c.arrivalCalled,offset:4);
                 return;
             }
+            if(c.ConversationActive||c.dialog!=""||c.notebook.IsOpen||c.quickCampArts.BlocksMovement)return;
+            string target=c.phase switch{1=>"hizumi",2=>"siblings",_=>"basile"};
+            var actor=c.phase<4?c.actors.FirstOrDefault(a=>a.Site==target&&a.Art.Sprite.Visible):null;
+            var hovered=c.InteractiveAt(c.world.GetLocalMousePosition())??c.Nearby();
+            float Offset(Actor a)=>hovered?.Id==a.Site?54:8;
+            if(actor!=null)
+            {
+                main.Text=c.phase==3?"?":"!";
+                QuestUi.PlaceMarker(main,c.world.Transform,Head(actor),viewport,true,offset:Offset(actor));
+            }
+            // Avoid two overlaid symbols on Basile when the main quest and
+            // the crayon are simultaneously eligible; the interaction still
+            // opens the existing quest-specific conversation first.
+            if(NativeProfile.Inventory.HasAlexPencil&&c.actors.FirstOrDefault(a=>a.Site=="basile"&&a.Art.Sprite.Visible) is {} basile)
+            {
+                if(actor==basile&&main.Visible)main.Text="?";
+                else QuestUi.PlaceMarker(secondary,c.world.Transform,Head(basile),viewport,true,offset:Offset(basile));
+            }
+        }
+        internal void VerifyMarkers()
+        {
+            foreach(var marker in new[]{main,secondary,reaction})
+                if(marker.CustomMinimumSize!=QuestUi.MarkerSize||marker.GetThemeFontSize("font_size")!=22||marker.MouseFilter!=Control.MouseFilterEnum.Ignore)
+                    throw new Exception("Repère de Camp non normalisé.");
+            LayoutMarkers();
+            if(c.phase<4&&!c.arrivalInputLocked&&c.dialog==""&&!c.notebook.IsOpen)
+            {
+                string site=c.phase switch{1=>"hizumi",2=>"siblings",_=>"basile"};
+                var actor=c.actors.FirstOrDefault(a=>a.Site==site&&a.Art.Sprite.Visible);
+                if(actor!=null&&new Rect2(Vector2.Zero,c.GetViewportRect().Size).HasPoint(c.world.Transform*Head(actor))&&!main.Visible)
+                    throw new Exception("Repère de quête principal manquant : "+site);
+                if(main.Visible&&main.Text!=(c.phase==3||site=="basile"&&NativeProfile.Inventory.HasAlexPencil?"?":"!"))
+                    throw new Exception("Repère de quête incorrect.");
+            }
+            if(c.phase==4&&main.Visible)throw new Exception("Repère de quête achevée persistant.");
+            var view=new Vector2(1672,940);
+            if(NativeUi.TryWorldMarkerBounds(Transform2D.Identity,new Vector2(-1,500),view,QuestUi.MarkerSize,12,out _)||
+                !NativeUi.TryWorldMarkerBounds(Transform2D.Identity,new Vector2(800,500),view,QuestUi.MarkerSize,12,out var markerBox)||markerBox.Size!=QuestUi.MarkerSize)
+                throw new Exception("Projection de repère commune invalide.");
+            GD.Print("CAMP_SHARED_MARKERS_OK");
+        }
+        public override void _Draw(){
+            if(c.stageTransition||c.traveling||c.arrivalInputLocked)return;
             if(!c.ConversationActive){
             NativeUi.DrawExplorationTitle(this,"Camp des fouilles");
             NativeUi.DrawVeilTimer(this,c.veil);
-            if(c.dialog==""&&c.phase<4&&!c.notebook.IsOpen)
-            {
-                string target=c.phase switch{1=>"hizumi",2=>"siblings",_=>"basile"};
-                var actor=c.actors.FirstOrDefault(a=>a.Site==target&&a.Art.Sprite.Visible);
-                if(actor!=null)
-                {
-                    var p=c.world.Transform*(actor.Art.Sprite.Position+new Vector2(actor.Art.Sprite.Texture.GetWidth()*actor.Art.Sprite.Scale.X*.5f,-18));
-                    var mark=c.phase==3?"?":"!";
-                    DrawStringOutline(c.font,p,mark,HorizontalAlignment.Center,24,28,4,new Color("1b1322"));
-                    DrawString(c.font,p,mark,HorizontalAlignment.Center,24,28,Gold);
-                }
-            }
-            if(c.dialog==""&&NativeProfile.Inventory.HasAlexPencil&&c.actors.FirstOrDefault(a=>a.Site=="basile"&&a.Art.Sprite.Visible) is {} basile)
-            {
-                var point=c.world.Transform*(basile.Art.Sprite.Position+new Vector2(basile.Art.Sprite.Texture.GetWidth()*basile.Art.Sprite.Scale.X*.5f,-18));
-                DrawStringOutline(c.font,point,"?",HorizontalAlignment.Center,24,28,4,new Color("1b1322"));
-                DrawString(c.font,point,"?",HorizontalAlignment.Center,24,28,Gold);
-            }
             if(c.dialog==""){
                 var nearby=c.Nearby();
                 var n=c.InteractiveAt(c.world.GetLocalMousePosition())??nearby;
@@ -972,12 +1025,9 @@ public partial class Camp : Node2D
                     NativeUi.DrawBubble(this,new Vector2(x,y),width,text);
                 }
             }
-            if(c.notebook.NotificationsAllowed&&c.NotificationVisible&&c.notice is not (QuestNotification or "Hizumi a rejoint le groupe" or "Mina et Satyr ont rejoint le groupe")){
-                NativeUi.DrawPanel(this,NativeUi.ExplorationNotification);
-                if(c.NotificationHighlight)NativeUi.DrawExplorationPulse(this,NativeUi.ExplorationNotification,c.TutorialPulse);
-                Label(c.notice,1081,59,19,Text);
             }
-            }
+            if(c.noticeImmediate&&c.noticeTime>0&&c.notebook.NotificationsAllowed)
+                NativeUi.DrawBubble(this,NativeUi.ExplorationNotification.Position,NativeUi.ExplorationNotification.Size.X,c.notice);
             if(c.dialog==""||c.dialog=="pause")return;
             var pg=c.pages[c.page];
             Texture2D? portrait=null;

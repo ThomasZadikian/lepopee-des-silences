@@ -253,7 +253,8 @@ internal sealed partial class QuestRegisterHud : Control
             if(previewNotice==null)NativeUi.DrawExplorationPulse(this,new Rect2(Vector2.Zero,Size),highlight);
             else
             {
-                // Point at the future notification position without painting a toast.
+                // The lesson points at the future notification position, not
+                // a simulated or actual toast during the scripted dialogue.
                 NativeUi.DrawExplorationPulse(this,NoticeBounds(Size.X,0),highlight);
             }
             return;
@@ -298,15 +299,46 @@ internal static class QuestUi
         var bar=scroll.GetVScrollBar();bar.AddThemeStyleboxOverride("scroll",track);
         foreach(var state in new[]{"grabber","grabber_highlight","grabber_pressed"})bar.AddThemeStyleboxOverride(state,grab);
     }
-    internal static void StyleMarker(Label marker,int size=24)
+    internal static readonly Vector2 MarkerSize=new(36,36);
+    internal static Label CreateMarker(string text,string name="QuestMarker")
     {
-        marker.AddThemeFontSizeOverride("font_size",size);
+        var marker=new Label{Name=name,Text=text,Size=MarkerSize,CustomMinimumSize=MarkerSize,
+            MouseFilter=Control.MouseFilterEnum.Ignore,HorizontalAlignment=HorizontalAlignment.Center,
+            VerticalAlignment=VerticalAlignment.Center,Visible=false};
+        StyleMarker(marker);return marker;
+    }
+    internal static Button CreateMarkerButton(string text,string caption,Action action)
+    {
+        var marker=new Button{Text=text,TooltipText=caption,AccessibilityName=caption,Size=MarkerSize,
+            CustomMinimumSize=MarkerSize,Visible=false,MouseDefaultCursorShape=Control.CursorShape.PointingHand};
+        StyleMarker(marker);marker.Pressed+=action;return marker;
+    }
+    static void StyleMarker(Control marker)
+    {
+        marker.AddThemeFontSizeOverride("font_size",22);
         marker.AddThemeColorOverride("font_color",new Color("ffe6a3"));
         marker.AddThemeColorOverride("font_outline_color",new Color("1b1322"));
         marker.AddThemeConstantOverride("outline_size",3);
         var backing=new StyleBoxFlat{BgColor=new Color("171527ed"),BorderColor=NativeUi.Gold};
         backing.SetBorderWidthAll(1);backing.SetCornerRadiusAll(7);
         marker.AddThemeStyleboxOverride("normal",backing);
+        if(marker is Button button)
+        {
+            foreach(var state in new[]{"font_hover_color","font_pressed_color","font_focus_color"})
+                button.AddThemeColorOverride(state,new Color("ffe6a3"));
+            var focus=(StyleBoxFlat)backing.Duplicate();focus.BorderColor=new Color("ffe6a3");focus.SetBorderWidthAll(2);
+            foreach(var state in new[]{"hover","pressed","focus"})button.AddThemeStyleboxOverride(state,focus);
+            button.AddThemeStyleboxOverride("disabled",backing);
+        }
+    }
+    // Same geometry as an observation loupe: screen-space size, no false
+    // marker for an off-screen anchor. Scene owns the contextual availability.
+    internal static void PlaceMarker(Control marker,Transform2D transform,Vector2 anchor,Vector2 viewport,
+        bool available,float offset=12)
+    {
+        bool onscreen=NativeUi.TryWorldMarkerBounds(transform,anchor,viewport,MarkerSize,offset,out var bounds);
+        marker.Visible=available&&onscreen;
+        if(marker.Visible)marker.Position=bounds.Position;
     }
     internal static void Frame(CanvasItem canvas,Rect2 box)
     {

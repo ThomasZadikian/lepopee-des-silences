@@ -10,9 +10,10 @@ internal static class CampMobileCharsets
     internal static string Path(string id)=>$"res://assets/{id}-camp-walk.png";
     internal static int StaticFrame(string id,bool staged,bool speaking=false)
         =>id=="basile"?(staged?1:0):speaking?0:1;
-    // Keep the existing Camp stride length (36 world units), not the direction
-    // or speed of patrols. Sixteen sample slots share eight authored drawings.
-    internal static int Frame(float stride,bool moving)=>ExplorationCharsets.Frame(stride*(ExplorationCharsets.DistancePerPose*16f/36f),moving);
+    // Camp resident coordinates are on a smaller world scale. Apply the same
+    // cadence adjustment to their previous 36-unit cycle, not their route.
+    internal const float CycleDistance=36f*ExplorationCharsets.GaitDistanceScale;
+    internal static int Frame(float stride,bool moving)=>ExplorationCharsets.Frame(stride,moving,CycleDistance);
     internal static void Place(Sprite2D sprite,string id,Vector2 foot,float size,int row,int frame,bool flip)
       =>ExplorationCharsets.Place(sprite,foot,size,IsMobile(id)?row:0,frame,flip);
     internal static void Verify(string id,Texture2D texture)
@@ -39,7 +40,7 @@ internal static class CampMobileCharsets
             }
             if(hashes.Count!=StaticColumns)throw new Exception("Poses Camp insuffisantes : "+id);
         }
-        if(Frame(0,false)!=0||Frame(0,true)!=1||Frame(2.25f*15,true)!=16||Frame(36,true)!=1)
+        if(Frame(0,false)!=0||Frame(0,true)!=1||Frame(CycleDistance/ExplorationCharsets.WalkingSlots*15,true)!=16||Frame(CycleDistance,true)!=1||Frame(36,true)!=13)
             throw new Exception("Boucle de marche Camp invalide.");
     }
 }

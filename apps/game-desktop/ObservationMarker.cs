@@ -22,13 +22,10 @@ internal static class ObservationMarker
     internal static void Place(Button button,Transform2D transform,Vector2 anchor,Vector2 viewport,
         bool available,bool completed=false,float offset=12)
     {
-        var at=transform*anchor;
-        button.Visible=available&&new Rect2(Vector2.Zero,viewport).HasPoint(at);
+        bool onscreen=NativeUi.TryWorldMarkerBounds(transform,anchor,viewport,button.CustomMinimumSize,offset,out var bounds);
+        button.Visible=available&&onscreen;
         if(button is ObservationButton loupe)loupe.SetCompleted(completed);
-        if(!button.Visible)return;
-        var size=button.CustomMinimumSize;
-        button.Position=new Vector2(Mathf.Clamp(at.X-size.X*.5f,12,Mathf.Max(12,viewport.X-size.X-12)),
-            Mathf.Clamp(at.Y-size.Y-offset,105,Mathf.Max(105,viewport.Y-size.Y-12)));
+        if(button.Visible)button.Position=bounds.Position;
     }
 }
 

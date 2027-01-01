@@ -80,8 +80,20 @@ internal static class NativeUi
         canvas.DrawRect(new Rect2(42,207,270*(float)(remaining/maximum),4),tint);
     }
 
+
     internal static void DrawExplorationPulse(CanvasItem canvas,Rect2 rect,float pulse)
         =>Veilles.Panel(canvas,rect.Grow(3),new Color(Gold,.04f+.12f*pulse),new Color(Gold,.5f+.5f*pulse));
+
+    // Every world marker (quest, observation and Art) shares screen-space
+    // projection, viewport visibility, safety margins and fixed input size.
+    internal static bool TryWorldMarkerBounds(Transform2D transform,Vector2 anchor,Vector2 viewport,
+        Vector2 size,float offset,out Rect2 bounds)
+    {
+        var at=transform*anchor;
+        bounds=new Rect2(new Vector2(Mathf.Clamp(at.X-size.X*.5f,12,Mathf.Max(12,viewport.X-size.X-12)),
+            Mathf.Clamp(at.Y-size.Y-offset,105,Mathf.Max(105,viewport.Y-size.Y-12))),size);
+        return new Rect2(Vector2.Zero,viewport).HasPoint(at);
+    }
 
     internal static Button ExplorationButton(string text,Rect2 rect,Action? action=null,int font=22)
     {

@@ -5,7 +5,9 @@
 internal sealed record EncounterDistance(int MinimumSteps,int MaximumSteps,float UnitsPerStep)
 {
     internal const int DefaultMin=45,DefaultMax=65;
-    internal const float DefaultUnits=ExplorationCharsets.DistancePerPose*8;
+    // This is an authored gameplay threshold, not a visual footstep.
+    // Keep 30 world units to preserve saved counters and encounter frequency.
+    internal const float DefaultUnits=30f;
     internal static readonly EncounterDistance Standard=new(DefaultMin,DefaultMax,DefaultUnits);
     internal int Draw(Func<int,int,int> roll)=>roll(MinimumSteps,MaximumSteps+1);
     internal float Threshold(int steps)=>steps*UnitsPerStep;

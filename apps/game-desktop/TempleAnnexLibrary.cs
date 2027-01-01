@@ -24,9 +24,7 @@ public partial class TempleAnnex
         libraryBooks=Enumerable.Range(1,CampaignQuestGoals.Library.Target).Select(i=>scenery.Pieces.Single(p=>p.Id=="livre-ancien-"+i)).ToArray();
         libraryStands=libraryBooks.Select(p=>Grid.Recover(p.Foot+new Vector2(0,24),link.Entry)).ToArray();
         if(libraryStands.Any(p=>Grid.Path(link.Entry,p).Length==0))throw new InvalidDataException("Livre inaccessible.");
-        libraryMarker=new Label{Name="LibraryQuestMarker",Text="! 1",Size=new(36,32),MouseFilter=Control.MouseFilterEnum.Ignore,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        QuestUi.StyleMarker(libraryMarker,22);hud.AddChild(libraryMarker);
+        libraryMarker=QuestUi.CreateMarker("! 1","LibraryQuestMarker");hud.AddChild(libraryMarker);
         libraryArtMarker=ArtInteractionMarker.Create("thomas",()=>
         {
             int n=NextLibraryBook;
@@ -71,8 +69,7 @@ public partial class TempleAnnex
         }
         if(!libraryMarker.Visible)return;
         libraryMarker.Text=(LibraryBag.LibraryBooksRead==0?"!":"")+next;
-        var point=world.Transform*libraryBooks[next-1].Foot;
-        libraryMarker.Position=point-new Vector2(18,68);
+        QuestUi.PlaceMarker(libraryMarker,world.Transform,libraryBooks[next-1].Foot,GetViewportRect().Size,true,offset:32);
     }
     bool LibraryInput(InputEvent e)
     {
