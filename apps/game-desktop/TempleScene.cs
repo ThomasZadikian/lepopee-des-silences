@@ -89,7 +89,7 @@ public partial class TempleScene : Node2D
             StartTempleArrival(resume);
             WorldTimePresentation.Attach(this,_world,WorldTimePresentation.Exposure.Windowed,()=>_player,
                 ()=>!TempleArrivalActive&&!_arrived&&!_notebook.IsOpen&&_panel==Target.None&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition&&!_hearthPlaced&&!quickTempleArts.BlocksMovement,
-                SaveCheckpoint,()=>WorldTimePresentation.Lamps(_scenery),_scenery.SetNaturalLight);
+                SaveCheckpoint,()=>WorldTimePresentation.Lamps(_scenery),_scenery.SetNaturalLight,radarGrid:()=>Grid);
             if(!_arrived&&NativeProfile.Inventory.CompanionsTutorialPending)QueueDiscoveryLesson(Target.CompanionsLesson);
             ApplyLayout(0);
             if(!TempleArrivalActive)NativePrologueTravel.Arrive(this,"temple",DiscoveryLessonPending,TempleLeg(TempleAnnexLinks.ArrivalDoor("temple",_player,_player==_start?_start+new Vector2(0,72):_exit),_player));
@@ -249,7 +249,7 @@ public partial class TempleScene : Node2D
             if(NoticesAllowed&&Notice.Length>0)
             {
                 NativeUi.DrawPanel(this,NativeUi.ExplorationNotification);
-                DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),Notice,HorizontalAlignment.Left,548,23,NativeUi.Text);
+                DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),Notice,HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,23,NativeUi.Text);
             }
         }
     }

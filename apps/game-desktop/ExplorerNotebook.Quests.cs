@@ -50,9 +50,9 @@ internal sealed partial class ExplorerNotebook
         { "followed"=>q.Open&&state.IsFollowed(q.Id),"waiting"=>q.State==QuestState.Waiting,"done"=>!q.Open,"all"=>true,_=>q.Open }).ToArray();
         var currentQuest=displayed.FirstOrDefault(q=>q.Id==questSelected)??displayed.FirstOrDefault(q=>q.Id==state.EffectiveActive(all))??displayed.FirstOrDefault();
         questSelected=currentQuest?.Id;
-        var ochre=new Color("774828");
+        var ochre=new Color("aaaabe");
         var ivory=new Color("f1dfbf");
-        Write(journal,"Journal des quêtes",new(110,184),new(555,55),43,Ink).AddThemeFontOverride("font",headings);
+        Write(journal,"Journal des quêtes",new(110,184),new(555,55),43,Gold).AddThemeFontOverride("font",headings);
         string[] labels=["Suivies","En cours","En attente","Terminées","Toutes"];
         string[] filters=["followed","open","waiting","done","all"];
         for(int i=0;i<filters.Length;i++)
@@ -141,7 +141,8 @@ internal sealed partial class QuestRegisterHud : Control
     QuestNoticeQueue? drawnQueue;
     ScrollContainer? listScroll;
     int scrollOffset;
-    const int MaxVisibleRows=3, RowHeight=106;
+    const int MaxVisibleRows=3, RowHeight=73;
+    const float HudWidth=275,NoticeWidth=340;
 
     internal QuestRegisterHud(Func<IReadOnlyList<QuestEntry>> read,Func<QuestTracking> tracking,Func<bool> show,Action open,Action? map,Action changed,Func<float?>? tutorialPulse=null,Func<string?>? tutorialNotice=null)
     {
@@ -184,8 +185,8 @@ internal sealed partial class QuestRegisterHud : Control
         foreach(Node child in GetChildren()){RemoveChild(child);child.QueueFree();}
         int rows=Math.Min(MaxVisibleRows,shown.Length);
         bool collapsed=state.Collapsed&&!preview;
-        Size=new(535,collapsed?52:96+rows*RowHeight);
-        Position=new(1111,(preview?NativeUi.ConversationFrame.Position.Y-12:919)-Size.Y);
+        Size=new(HudWidth,collapsed?42:77+rows*RowHeight);
+        Position=HorizonExplorationLayout.Quest.Position;
         QueueRedraw();
         Button Btn(string label,Vector2 at,Vector2 size,Action action,int fs=17,Control? parent=null)
         {
@@ -203,51 +204,56 @@ internal sealed partial class QuestRegisterHud : Control
         }
         if(collapsed)
         {
-            Line("Quêtes suivies · "+shown.Length,new(20,12),new(252,36),24,NativeUi.Gold,true);
-            Btn("Déplier",new(280,5),new(128,42),()=>{state.ToggleCollapsed();changed();});
-            Btn(GameControls.QuestKey+" · Journal",new(413,5),new(114,42),open,16);return;
+            Line("Quêtes · "+shown.Length,new(11,7),new(140,32),21,NativeUi.Gold,true);
+            var expand=Btn("▸",new(154,5),new(41,32),()=>{state.ToggleCollapsed();nextRefresh=0;changed();},18);
+            expand.Name="ToggleQuestTracker";expand.TooltipText="Déplier les quêtes suivies";
+            Btn("Journal",new(198,5),new(69,32),open,13);return;
         }
-        Line(shown.Length.ToString(),new(412,14),new(58,30),19,NativeUi.Text);
-        Btn("▼",new(475,5),new(50,38),()=>{state.ToggleCollapsed();changed();});
+        Line(shown.Length.ToString(),new(200,10),new(32,26),15,NativeUi.Text);
+        var collapse=Btn("▾",new(234,5),new(34,30),()=>{state.ToggleCollapsed();nextRefresh=0;changed();},17);
+        collapse.Name="ToggleQuestTracker";collapse.TooltipText="Réduire le journal de quête";
         // All followed quests exist as actual scrollable rows. The world HUD
         // cannot grow into the upper half of the screen with a long journal.
-        listScroll=new ScrollContainer{Name="QuetesSuivies",Position=new(13,48),Size=new(509,rows*RowHeight),
+        listScroll=new ScrollContainer{Name="QuetesSuivies",Position=new(9,39),Size=new(257,rows*RowHeight),
             HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode=ScrollContainer.ScrollMode.Auto,FollowFocus=true,MouseFilter=preview?MouseFilterEnum.Ignore:MouseFilterEnum.Stop};
         AddChild(listScroll);QuestUi.StyleScroll(listScroll);
         var list=new Control{Name="ListeSuivie",SizeFlagsHorizontal=SizeFlags.ExpandFill,
-            CustomMinimumSize=new(480,shown.Length*RowHeight)};
+            CustomMinimumSize=new(239,shown.Length*RowHeight)};
         listScroll.AddChild(list);
         for(int i=0;i<shown.Length;i++)
         {
             var q=shown[i];int y=i*RowHeight;
             string marker=q.Id==active?"◆":q.State==QuestState.Ready?"?":q.State==QuestState.Waiting?"…":"◇";
-            var row=Btn(marker+"  "+q.Title,new(0,y),new(480,34),()=>{state.Select(q.Id,entries);changed();},19,list);
+            var row=Btn(marker+"  "+q.Title,new(0,y),new(239,27),()=>{state.Select(q.Id,entries);changed();},19,list);
             row.Name="Quete-"+q.Id;row.TooltipText=q.Title+" · "+q.Category+" · "+q.Status;row.Alignment=HorizontalAlignment.Left;
-            row.AddThemeFontOverride("font",Veilles.Title);row.AddThemeFontSizeOverride("font_size",25);
-            if(q.Id==active){row.AddThemeColorOverride("font_color",NativeUi.Gold);QuestUi.Style(row,25,true);}
-            Line(q.Objective,new(17,y+39),new(453,44),18,NativeUi.Text,false,list);
-            Line(q.State==QuestState.Waiting?q.Condition??"En attente":q.Id==active?"◆ Sélectionnée · "+q.Category:q.Category,
-                new(17,y+82),new(453,22),14,q.State==QuestState.Waiting?new Color("d7bdeb"):NativeUi.Gold,false,list);
+            row.AddThemeFontOverride("font",Veilles.Title);row.AddThemeFontSizeOverride("font_size",19);
+            if(q.Id==active){row.AddThemeColorOverride("font_color",NativeUi.Gold);QuestUi.Style(row,19,true);}
+            var objective=Line(q.Objective,new(9,y+29),new(226,24),14,NativeUi.Text,false,list);
+            objective.AutowrapMode=TextServer.AutowrapMode.Off;objective.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
+            objective.TooltipText=q.Objective;objective.MouseFilter=MouseFilterEnum.Pass;
+            var category=Line(q.State==QuestState.Waiting?q.Condition??"En attente":q.Category,
+                new(9,y+51),new(226,21),12,q.State==QuestState.Waiting?new Color("d7bdeb"):NativeUi.Gold,false,list);
+            category.AutowrapMode=TextServer.AutowrapMode.Off;category.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
             if(focused==row.Name.ToString())row.GrabFocus();
         }
         listScroll.SetDeferred("scroll_vertical",Math.Max(0,scrollOffset));
-        float bottom=Size.Y-39;
-        Btn(GameControls.QuestKey+" · Journal",new(15,bottom),new(map==null?505:248,35),open,16);
-        if(map!=null)Btn(GameControls.Label(GameControls.Map)+" · Carte",new(270,bottom),new(250,35),map,16);
+        float bottom=Size.Y-33;
+        Btn(GameControls.QuestKey+" · Journal",new(9,bottom),new(map==null?257:142,28),open,14);
+        if(map!=null)Btn(GameControls.Label(GameControls.Map)+" · Carte",new(156,bottom),new(110,28),map,14);
     }
-    // Newest is immediately above the journal: keep its full original
-    // dimensions and step older entries back without overlapping anything.
+    // Independent bottom-left notification rail, never anchored to the
+    // collapsible journal or minimap; newest is largest and lowest.
     internal static Rect2 NoticeBounds(float width,int age)
     {
         float height=72-8*age;
         float bottom=-11-82*age+4*age*(age-1);
-        return new Rect2(28*age,bottom-height,width-28*age,height);
+        return new Rect2(HorizonExplorationLayout.ToastBottom+new Vector2(0,bottom-height),new Vector2(width-20*age,height));
     }
     public override void _Draw()
     {
         QuestUi.Frame(this,new Rect2(Vector2.Zero,Size));
-        if(!tracking().Collapsed||preview)DrawString(Veilles.Title,new Vector2(20,33),"Quêtes suivies",HorizontalAlignment.Left,-1,30,NativeUi.Gold);
+        if(!tracking().Collapsed||preview)DrawString(Veilles.Title,new Vector2(11,27),"Quêtes suivies",HorizontalAlignment.Left,188,23,NativeUi.Gold);
         if(preview)
         {
             if(previewNotice==null)NativeUi.DrawExplorationPulse(this,new Rect2(Vector2.Zero,Size),highlight);
@@ -255,7 +261,7 @@ internal sealed partial class QuestRegisterHud : Control
             {
                 // The lesson points at the future notification position, not
                 // a simulated or actual toast during the scripted dialogue.
-                NativeUi.DrawExplorationPulse(this,NoticeBounds(Size.X,0),highlight);
+                var box=NoticeBounds(NoticeWidth,0);box.Position-=Position;NativeUi.DrawExplorationPulse(this,box,highlight);
             }
             return;
         }
@@ -266,7 +272,7 @@ internal sealed partial class QuestRegisterHud : Control
     }
     Rect2 DrawNotice(QuestNoticeQueue.Notice notice,int age)
     {
-        Rect2 box=NoticeBounds(Size.X,age);
+        Rect2 box=NoticeBounds(NoticeWidth,age);box.Position-=Position;
         DrawNoticeCard(this,box,notice,age);
         return box;
     }
@@ -342,15 +348,13 @@ internal static class QuestUi
     }
     internal static void Frame(CanvasItem canvas,Rect2 box)
     {
-        canvas.DrawRect(box,new Color(new Color("171527"),PlayerPreferences.Current.Contrast?1:.96f));
-        canvas.DrawRect(box,new Color(NativeUi.Gold,.88f),false,1.5f,true);
-        canvas.DrawRect(box.Grow(-4),new Color(NativeUi.Gold,.23f),false,1,true);
+        NativeUi.DrawPanel(canvas,box,.94f);
     }
     internal static void Style(Button b,int size,bool active=false)
     {
         foreach(string name in new[]{"normal","hover","pressed","disabled","focus"})
         {
-            var box=new StyleBoxFlat{BgColor=name=="focus"?Colors.Transparent:new Color(active?"392b2c":"201b29"),
+            var box=new StyleBoxFlat{BgColor=name=="focus"?Colors.Transparent:new Color(active?"493923cc":"14192ad9"),
                 BorderColor=new Color(NativeUi.Gold,(name=="hover"||name=="focus"||active) ? .85f : .38f),
                 ContentMarginLeft=9,ContentMarginRight=9,ContentMarginTop=3,ContentMarginBottom=3};
             box.SetBorderWidthAll(name=="focus"?2:1);b.AddThemeStyleboxOverride(name,box);

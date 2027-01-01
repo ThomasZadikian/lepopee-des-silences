@@ -246,7 +246,7 @@ public partial class NoOoluth : Node2D
         hud.Draw+=()=>{
             if(OpeningTutorial)
             {
-                NativeUi.DrawExplorationPulse(hud,new Rect2(1463,16,192,192),reduced?1:.5f+.5f*Mathf.Sin(clock*3));
+                NativeUi.DrawExplorationPulse(hud,HorizonExplorationLayout.MiniMap,reduced?1:.5f+.5f*Mathf.Sin(clock*3));
                 return;
             }
             if(afterBell!=null){DrawBeats();return;}
@@ -262,7 +262,7 @@ public partial class NoOoluth : Node2D
             DrawQuestWorldMarker();
 
             NativeUi.DrawVeilTimer(hud,veil);
-            if(SeasonGuidanceUnlocked)DrawSeasonClock();
+            DrawSeasonClock();
             if(LabActive){if(lab!.NearbyHint is {} hint)NativeUi.DrawBubble(hud,new Vector2((hud.Size.X-390)/2,hud.Size.Y-82),390,"E · "+hint);return;}
             if(HotelActive){if(!arts.IsOpen&&hotel!.NearbyHint is {} action)NativeUi.DrawBubble(hud,new Vector2((hud.Size.X-420)/2,hud.Size.Y-82),420,"E · "+action);return;}
             if(ShopOpen)return;
@@ -295,10 +295,14 @@ public partial class NoOoluth : Node2D
                 hud.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(17,31),SeasonGuidanceUnlocked&&BelvedereNear?.Id=="crags-2"?"E · Contempler et examiner la table":"E · Contempler No’Ooluth",HorizontalAlignment.Center,386,22,NativeUi.Gold);
             }
         };
+        // Hotel/lab retain a local collision-map radar while the outdoor atlas is hidden.
+        var indoorRadarLayer=new CanvasLayer{Name="HorizonInteriorRadar",Layer=7};AddChild(indoorRadarLayer);
+        indoorRadarLayer.AddChild(new HorizonLocalRadar(()=>LabActive?lab!.RadarGrid:HotelActive?hotel!.RadarGrid:null,
+            ()=>LabActive?lab!.Foot:HotelActive?hotel!.Foot:Vector2.Zero,()=>BaseFree&&(LabActive||HotelActive)));
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
         menuButton=NativeUi.ExplorationButton("Menu",NativeUi.MenuSlot,OpenMenu);
-        mapButton=NativeUi.ExplorationButton("Carte",new Rect2(965,22,104,49),()=>{if(BaseFree)OpenQuestMap();});
+        mapButton=NativeUi.ExplorationButton("Carte",NativeUi.MapSlot,()=>{if(BaseFree)OpenQuestMap();});
         hud.AddChild(notebookButton);hud.AddChild(artsButton);hud.AddChild(menuButton);hud.AddChild(mapButton);
         notebook=new ExplorerNotebook(notebookButton,Party,Checkpoint,()=>inventory.ArtsIntroduced,
             ()=>{veil.Toggle();Checkpoint();},()=>veil.Active,()=>inventory);

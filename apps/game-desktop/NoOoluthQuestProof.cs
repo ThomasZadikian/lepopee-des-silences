@@ -73,16 +73,15 @@ public partial class NoOoluth
         Check(validations.SequenceEqual(kinds)&&queue.PendingCount==0,"Une validation manque ou la file ne s’épuise pas.");
         for(int age=0;age<QuestNoticeQueue.VisibleLimit;age++)
         {
-            var box=QuestRegisterHud.NoticeBounds(535,age);
-            Check(box.End.X==535&&box.End.Y<0,"Les notifications doivent rester alignées au-dessus du registre.");
-            // The tallest supported HUD begins at y=505. Its oldest card
-            // must remain clear of both the loot banner and the forest minimap.
-            var screenBox=new Rect2(box.Position+new Vector2(1111,505),box.Size);
-            Check(!screenBox.Intersects(NativeUi.ExplorationNotification)&&screenBox.Position.Y>205,
-                "Les notifications recouvrent le bandeau de butin ou la minicarte.");
+            var box=QuestRegisterHud.NoticeBounds(340,age);
+            Check(box.Position.X==HorizonExplorationLayout.ToastBottom.X&&box.End.Y<=HorizonExplorationLayout.ToastBottom.Y,
+                "Les notifications doivent rester alignées dans leur rail inférieur gauche.");
+            Check(new Rect2(0,0,1672,941).Encloses(box)&&!box.Intersects(NativeUi.ExplorationNotification)&&
+                !box.Intersects(HorizonExplorationLayout.MiniMap)&&!box.Intersects(NativeUi.MenuSlot),
+                "Les notifications sortent de l’écran ou recouvrent un autre panneau.");
             if(age>0)
             {
-                var newer=QuestRegisterHud.NoticeBounds(535,age-1);
+                var newer=QuestRegisterHud.NoticeBounds(340,age-1);
                 Check(box.Size.X<newer.Size.X&&box.Size.Y<newer.Size.Y&&box.End.Y<newer.Position.Y,
                     "Une notification plus ancienne doit être légèrement plus petite et sans chevauchement.");
             }
@@ -166,6 +165,15 @@ public partial class NoOoluth
             scroll.ScrollVertical=(int)scroll.GetVScrollBar().MaxValue;await Frame("01b-registre-defile");
             if(scroll.ScrollVertical<=0)throw new Exception("Le registre doit réellement défiler jusqu’aux dernières quêtes.");
             scroll.ScrollVertical=0;
+            register.GetNode<Button>("ToggleQuestTracker").EmitSignal(Button.SignalName.Pressed);
+            await Frame("01c-registre-reduit");
+            if(!inventory.Quests.Collapsed||register.Size.Y>50||register.Position!=HorizonExplorationLayout.Quest.Position)
+                throw new Exception("Le registre doit se réduire sous la minicarte sans déplacer les notifications.");
+            register.GetNode<Button>("ToggleQuestTracker").EmitSignal(Button.SignalName.Pressed);
+            await Frame("01d-registre-deplie");
+            if(inventory.Quests.Collapsed||register.GetNode<ScrollContainer>("QuetesSuivies").GetNode<Control>("ListeSuivie").GetChildren().OfType<Button>().Count()!=followed.Length)
+                throw new Exception("Le registre déplié doit restituer tous les suivis.");
+            GD.Print("HORIZON_QUEST_COLLAPSE_OK");
             if(NativeProfile.QuestNotices.VisibleNotices.Count!=QuestNoticeQueue.VisibleLimit||NativeProfile.QuestNotices.VisibleNotices.Any(card=>card.Notice.Completed))
                 throw new Exception("Le HUD ne présente pas les nouvelles quêtes simultanées.");
             GD.Print("QUEST_SCROLL_ALL_OK : tous les suivis visibles, défilement natif et focus clavier.");

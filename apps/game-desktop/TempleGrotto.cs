@@ -63,7 +63,7 @@ public partial class TempleGrotto : Node2D
             if(inventory.Grotto.PlantTriggered){scenery.MarkPlantEmerged();scenery.SetRed(1);}
             if(inventory.Grotto.AftermathComplete){scenery.SetGas(.36f);scenery.SetDoorOpen(1);}
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
-                ()=>connected&&CanExplore&&!arts.BlocksMovement,SaveGrotto,live:connected);
+                ()=>connected&&CanExplore&&!arts.BlocksMovement,SaveGrotto,live:connected,radarGrid:()=>scenery.Grid,radarExtra:p=>!scenery.IsWater(p));
             Face(scenery.Arrival-foot);Layout(0,0);
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Start(this,world,scenery.Grid,scenery.Extent,scenery.Arrival,auditOpen?"canaux-ouvert":"canaux",scenery.Entrance,scenery.DoorApproach,new(540,660),new(1130,655),new(1130,440)))return;
@@ -124,7 +124,7 @@ public partial class TempleGrotto : Node2D
             if(checkFailed&&!arriving&&!arrivalDialogue.Active&&!transitioning&&!StoryBusy&&!notebook.IsOpen&&!menu.Visible)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
-                hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,548,21,NativeUi.Text);
+                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,21,NativeUi.Text);
             }
             if(!CanExplore)return;
             NativeUi.DrawExplorationTitle(hud,connected?"Grotte souterraine":"Grotte · Aperçu");

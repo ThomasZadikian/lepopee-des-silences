@@ -82,7 +82,7 @@ public partial class TempleLentilles : Node2D
                     ?FindFolieReturn():Grid.Recover(restored,entrance);
             }
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
-                ()=>connected&&PuzzleFree&&!quickArts.BlocksMovement,SaveLens,live:connected);
+                ()=>connected&&PuzzleFree&&!quickArts.BlocksMovement,SaveLens,live:connected,radarGrid:()=>Grid);
             Layout(0,0);
             if(connected)NativePrologueTravel.Arrive(this,"lentilles",!NativeProfile.ArtsIntroduced,LensLeg(TempleAnnexLinks.ArrivalDoor("lentilles",foot,foot.DistanceTo(exit)<200?exit:entrance),foot));
             var args=OS.GetCmdlineUserArgs();
@@ -135,7 +135,7 @@ public partial class TempleLentilles : Node2D
             if(storyNotice!=""&&arrivalClock<noticeUntil)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
-                hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),storyNotice,HorizontalAlignment.Left,548,21,NativeUi.Text);
+                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),storyNotice,HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,21,NativeUi.Text);
             }
             NativeUi.DrawExplorationTitle(hud,"Chambre des lentilles voilées");
 

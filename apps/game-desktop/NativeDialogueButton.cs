@@ -19,9 +19,9 @@ internal sealed partial class NativeDialogueButton : Button
     public override void _Draw()
     {
         bool focused=!Disabled&&(IsHovered()||HasFocus()||ButtonPressed);
-        Veilles.Panel(this,new Rect2(Vector2.Zero,Size),
-            new Color(new Color(focused?"42314b":"171527"),.95f),
-            new Color(NativeUi.Gold,Disabled?.38f:focused?1:.84f));
+        var bounds=new Rect2(Vector2.Zero,Size);
+        DrawRect(bounds,new Color(new Color(focused?"4e3b2b":"111525"),PlayerPreferences.Current.Contrast?1:.80f));
+        DrawRect(bounds,new Color(NativeUi.Gold,Disabled?.30f:focused?.92f:.50f),false,1,true);
         DrawString(ThemeDB.FallbackFont,new Vector2(0,Size.Y*.5f+CaptionFontSize*.34f),Text,HorizontalAlignment.Center,
             Size.X,CaptionFontSize,new Color(NativeUi.Text,Disabled?.48f:1));
     }

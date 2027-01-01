@@ -76,7 +76,7 @@ public partial class TempleFern : Node2D
             BuildUi();BuildFernStory();BuildFernFinds();
             MountFernAnnexPassages();
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
-                ()=>connected&&CanExplore&&!arts.BlocksMovement,Save,live:connected);
+                ()=>connected&&CanExplore&&!arts.BlocksMovement,Save,live:connected,radarGrid:()=>scenery.Grid);
             Layout(0,0);
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Requested)
@@ -113,7 +113,7 @@ public partial class TempleFern : Node2D
             if(clock<noticeEnd)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
-                hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),findNotice,HorizontalAlignment.Left,548,21,NativeUi.Text);
+                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),findNotice,HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,21,NativeUi.Text);
             }
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);

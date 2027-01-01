@@ -82,7 +82,7 @@ public partial class TempleFolie : Node2D
                 foot=scenery.Grid.Recover(restored,arrivalMark);
             }
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
-                ()=>connected&&CanExplore&&!arts.BlocksMovement,SaveFolie,live:connected);
+                ()=>connected&&CanExplore&&!arts.BlocksMovement,SaveFolie,live:connected,radarGrid:()=>scenery.Grid);
             Face(exit-entrance);
             Layout(0,0);
             if(ExplorationMapAudit.Start(this,world,scenery.Grid,extent,entrance,"folie",exit,arrivalMark))return;
@@ -142,7 +142,7 @@ public partial class TempleFolie : Node2D
             if(battleSaveFailed&&!arriving&&!arrivalDialogue.Active&&!transitioning&&!encounterOpening&&!notebook.IsOpen&&!menu.Visible)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
-                hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,548,21,NativeUi.Text);
+                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,21,NativeUi.Text);
             }
             if(!CanExplore)return;
             NativeUi.DrawExplorationTitle(hud,"Chambre de la Folie");

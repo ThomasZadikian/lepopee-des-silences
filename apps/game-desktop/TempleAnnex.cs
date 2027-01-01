@@ -84,7 +84,7 @@ public partial class TempleAnnex : Node2D
             bool windowed=link.Parent is "temple" or "gallery";
             WorldTimePresentation.Attach(this,world,windowed?WorldTimePresentation.Exposure.Windowed:WorldTimePresentation.Exposure.None,
                 ()=>foot,()=>connected&&CanExplore,Save,
-                windowed?()=>WorldTimePresentation.Lamps(scenery):null,windowed?scenery.SetNaturalLight:null,live:connected);
+                windowed?()=>WorldTimePresentation.Lamps(scenery):null,windowed?scenery.SetNaturalLight:null,live:connected,radarGrid:()=>Grid);
             // New rooms have stone floors; use the neutral interior soundscape, not the parent’s spatial projector emitters.
             ExplorationSoundscape.Attach(this,link.Parent=="faille"?"faille-nord":link.Parent=="folie"?"folie":"galerie",()=>foot);
             exitMarker=new(world,"Retour",link.Entry,link.Exit,Grid,reduced,radius:46);

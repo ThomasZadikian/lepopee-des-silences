@@ -51,7 +51,7 @@ internal sealed class TempleSupplyChest
         hud.Draw+=()=>{
             if(noticeEnd<=0||!free())return;
             NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
-            hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),notice,HorizontalAlignment.Left,548,19,NativeUi.Text);
+            hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),notice,HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,19,NativeUi.Text);
         };
         RefreshSprite();
     }

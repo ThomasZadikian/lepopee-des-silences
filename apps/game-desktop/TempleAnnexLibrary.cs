@@ -41,7 +41,7 @@ public partial class TempleAnnex
                 else{Go(libraryStands[n-1]);libraryPending=n;}
             })).ToArray();
         foreach(var marker in libraryRereadMarkers)hud.AddChild(marker);
-        libraryDialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(libraryDialog);libraryDialog.Hide();
+        libraryDialog=new NativeConversationOverlay(GetViewportRect().Size,readingMode:true);hud.AddChild(libraryDialog);libraryDialog.Hide();
         libraryDialog.GuiInput+=e=>
         {
             if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}&&libraryMode==LibraryMode.Reading)

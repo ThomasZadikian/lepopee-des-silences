@@ -164,32 +164,15 @@ public partial class NoOoluth
     }
     void DrawSeasonClock()
     {
-        // A small 24-hour dial; the next season uses the same live medallion
-        // as the calendar. No forecast spoilers before discovery of the city.
-        float elapsed=NativeProfile.NoOoluth.SeasonElapsed;
-        if(!SeasonGuidanceUnlocked)return;
-        bool forecastKnown=SeasonGuidanceUnlocked;
-        var anchor=new Vector2(22,veil.Active?164:112);
-        var panel=new Rect2(anchor,new Vector2(forecastKnown?368:185,102));
-        NativeUi.DrawPanel(hud,panel,.86f);
-        var center=anchor+new Vector2(52,51);var gold=new Color("e8c98c");
-        hud.DrawCircle(center,34,new Color("31273a"));
-        hud.DrawArc(center,28,-Mathf.Pi/2,Mathf.Pi/2,32,new Color("efbb71"),4,true);
-        hud.DrawArc(center,28,Mathf.Pi/2,Mathf.Pi*1.5f,32,new Color("637ea9"),4,true);
-        hud.DrawArc(center,34,0,Mathf.Tau,48,gold,1.8f,true);
-        for(int i=0;i<24;i+=3){var d=Vector2.FromAngle(i/24f*Mathf.Tau-Mathf.Pi/2);hud.DrawLine(center+d*22,center+d*26,gold,1,true);}
-        var hand=Vector2.FromAngle(elapsed/NoOoluthSeasonClock.DaySeconds*Mathf.Tau-Mathf.Pi/2);
-        hud.DrawLine(center,center+hand*22,gold,2.7f,true);hud.DrawCircle(center,3,gold);
-        hud.DrawString(Veilles.Title,anchor+new Vector2(91,41),NoOoluthSeasonClock.Clock(elapsed),HorizontalAlignment.Left,-1,26,NativeUi.Text);
-        hud.DrawString(ThemeDB.FallbackFont,anchor+new Vector2(91,65),NoOoluthSeasonClock.Phase(elapsed),HorizontalAlignment.Left,-1,15,gold);
-        if(forecastKnown&&UpcomingSeasons().FirstOrDefault() is {EndHour:>0} next)
+        // Time is universal. The two seasonal medallions are unlocked only
+        // after Moteno's briefing, and use the exact forecast model.
+        NoOoluthWeather.Climate? current=null,next=null;
+        if(SeasonGuidanceUnlocked)
         {
-            var med=center+new Vector2(178,0);hud.DrawCircle(med,38,new Color("31273a"));
-            hud.DrawArc(med,38,0,Mathf.Tau,48,gold,1.5f,true);
-            hud.DrawTextureRect(CalendarPainting(next.Climate),new Rect2(med-new Vector2(25,33),new Vector2(50,66)),false);
-            hud.DrawString(ThemeDB.FallbackFont,anchor+new Vector2(267,39),"Puis",HorizontalAlignment.Left,-1,14,gold);
-            hud.DrawString(Veilles.Title,anchor+new Vector2(267,60),SeasonLabel(next.Climate),HorizontalAlignment.Left,-1,18,NativeUi.Text);
+            current=currentClimate;
+            if(UpcomingSeasons().FirstOrDefault() is {EndHour:>0} forecast)next=forecast.Climate;
         }
+        HorizonExplorationLayout.DrawClock(hud,NativeProfile.NoOoluth.SeasonElapsed,current,next);
     }
     async void VerifyRestSystems()
     {

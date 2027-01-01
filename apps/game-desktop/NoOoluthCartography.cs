@@ -303,7 +303,7 @@ internal sealed partial class NoOoluthCartography : Node
         surfaceRoot=new Control{Name="AtlasEtMinicarte",MouseFilter=Control.MouseFilterEnum.Ignore};
         layer.AddChild(surfaceRoot);
         surfaceRoot.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        mini=new MapSurface(this,true){Name="MinicarteNord",Position=new(Canvas.X-206,19),Size=new(186,186),
+        mini=new MapSurface(this,true){Name="MinicarteNord",Position=HorizonExplorationLayout.MiniMap.Position,Size=HorizonExplorationLayout.MiniMap.Size,
             MouseFilter=Control.MouseFilterEnum.Ignore};
         surfaceRoot.AddChild(mini);
         // The transparent button catches a real click without changing the map's

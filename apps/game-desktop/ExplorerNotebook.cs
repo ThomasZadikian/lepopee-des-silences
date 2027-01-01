@@ -16,7 +16,8 @@ internal sealed partial class ExplorerNotebook : Control
     readonly HBoxContainer chapters;
     readonly Control spread, journal;
     string? selectedDiscovery;
-    readonly TextureRect sheet;
+    readonly TextureRect sheet,folioBackground;
+    readonly Panel horizonQuestSurface;
     readonly Func<Entry[]> entries;
     readonly Action inventoryChanged;
     readonly Func<bool> artsUnlocked;
@@ -79,7 +80,10 @@ internal sealed partial class ExplorerNotebook : Control
 
         spread = new Control { Position = new(65, 36), Size = new(1542, 868) };
         AddChild(spread);
-        TextureAt(spread, folio, Vector2.Zero, spread.Size);
+        folioBackground=TextureAt(spread,folio,Vector2.Zero,spread.Size);
+        horizonQuestSurface=new Panel{Size=spread.Size,MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false};
+        horizonQuestSurface.AddThemeStyleboxOverride("panel",HorizonDialog.Style(new Color("111525e8"),new Color("bc9d6964")));
+        spread.AddChild(horizonQuestSurface);
 
         close = Styled("Fermer  ×", new(1355, 27), new(136, 42), 21);
         close.Pressed += Close;
@@ -218,7 +222,8 @@ internal sealed partial class ExplorerNotebook : Control
         sheet.Hide();
         Hide();
         closing = false;
-        launcher.GrabFocus();
+        if(launcher.FocusMode!=FocusModeEnum.None&&launcher.IsVisibleInTree())launcher.GrabFocus();
+        else GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
     }
 
     public override void _Input(InputEvent e)
@@ -312,6 +317,10 @@ internal sealed partial class ExplorerNotebook : Control
         Clear(details);
         Navigation();
         Clear(journal);
+        bool questPage=page==QuestsPage;
+        folioBackground.Visible=!questPage;horizonQuestSurface.Visible=questPage;
+        spread.Scale=questPage?new Vector2(.88f,.88f):Vector2.One;
+        spread.Position=questPage?(new Vector2(1672,941)-spread.Size*spread.Scale)/2:new Vector2(65,36);
         journal.Visible = page is DiscoveriesPage or ControlsPage or TrailsPage or QuestsPage;
         roster.Visible = details.Visible = figure.Visible = !journal.Visible&&!workspace.Visible;
         if(workspace.Visible)return;

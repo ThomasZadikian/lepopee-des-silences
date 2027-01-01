@@ -26,6 +26,7 @@ internal sealed partial class NoOoluthHotel : Node2D
     readonly Queue<Vector2> path=new();
     Node2D[] layers=[];
     CampGrid grid=null!;
+    internal CampGrid RadarGrid=>grid;
     Sprite2D hero=null!,heroShadow=null!;
     Texture2D plate=null!;
     ShaderMaterial glass=null!;

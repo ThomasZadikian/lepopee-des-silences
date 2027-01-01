@@ -122,7 +122,7 @@ public partial class ClearingIntro : Node2D
             heroFoot=heroStart;wolfFoot=wolfStart;cameraFocus=mapSize/2;
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.Outdoor,()=>heroFoot,
                 ()=>beat==Beat.FreeWalk&&!handoff&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true&&quickClearingArts?.BlocksMovement!=true,
-                SaveFree,naturalLight:atmosphere.SetNaturalLight);
+                SaveFree,naturalLight:atmosphere.SetNaturalLight,radarGrid:()=>navigation);
             if(ExplorationMapAudit.Requested)
             {
                 afterCombat=true;BuildFreeNotebook(ui);PrepareReturn();veil.Color=Colors.Transparent;Enter(Beat.FreeWalk);Layout();

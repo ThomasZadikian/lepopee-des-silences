@@ -91,6 +91,8 @@ public partial class WorldClockProof : Node
                 Check(scene?.SceneFilePath==NativePrologueTravel.ScenePath(room.Key),"Mauvaise scène : "+room.Key);
                 var presenter=scene!.GetNodeOrNull<WorldTimePresentation>("HorlogeDuMonde");
                 Check(presenter!=null&&presenter.Profile==room.Exposure,"Profil de lumière absent : "+room.Key);
+                Check(presenter!.GetNodeOrNull<HorizonLocalRadar>("HorizonRadarLayer/HorizonMinicarteLocale")!=null,
+                    "Minicarte locale commune absente : "+room.Key);
                 Check(NativeProfile.WorldTime.Export()==save.WorldTime,"Reprise temporelle exacte "+room.Key);
                 if(room.Exposure!=WorldTimePresentation.Exposure.None)
                 {

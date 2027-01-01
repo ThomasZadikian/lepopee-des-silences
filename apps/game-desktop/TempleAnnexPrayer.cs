@@ -32,7 +32,7 @@ public partial class TempleAnnex
         prayerObservationMarker=ObservationMarker.Create("Observer la statue et son inscription",ApproachPrayer);
         hud.AddChild(prayerArtMarker);
         hud.AddChild(prayerObservationMarker);
-        prayerDialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(prayerDialog);prayerDialog.Hide();
+        prayerDialog=new NativeConversationOverlay(GetViewportRect().Size,readingMode:true);hud.AddChild(prayerDialog);prayerDialog.Hide();
         prayerDialog.GuiInput+=e=>
         {
             if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}&&prayerMode is PrayerMode.Observation or PrayerMode.Reading)

@@ -89,7 +89,7 @@ public partial class TempleGallery : Node2D
             BuildUi();BuildGalleryEffects();MountGalleryPassages();
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.Windowed,()=>foot,
                 ()=>connected&&!transitioning&&!dialog.Visible&&!notebook.IsOpen&&!quickGalleryArts.BlocksMovement,
-                SaveCheckpoint,()=>WorldTimePresentation.Lamps(scenery),scenery.SetNaturalLight,live:connected);
+                SaveCheckpoint,()=>WorldTimePresentation.Lamps(scenery),scenery.SetNaturalLight,live:connected,radarGrid:()=>Grid);
             Layout(0,0);
             if(connected){SaveCheckpoint();NativePrologueTravel.Arrive(this,"gallery",false,GalleryLeg(TempleAnnexLinks.ArrivalDoor("gallery",foot,foot.DistanceTo(stairs)<120?stairs:returnPoint),foot));}
             var args=OS.GetCmdlineUserArgs();

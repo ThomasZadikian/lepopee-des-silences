@@ -185,7 +185,7 @@ public partial class Camp : Node2D
                 ()=>Save(showNotice:false),
                 ()=>pieces.Where(p=>p.Glow!=null&&p.Glow.Visible).Select(p=>new WorldTimePresentation.Lamp(
                     p.Glow!.Position+p.Glow.Texture.GetSize()*p.Glow.Scale*.5f,new(205,145))).Take(8).ToArray(),
-                campAir.SetNaturalLight);
+                campAir.SetNaturalLight,radarGrid:()=>grid);
             Layout();
             var args=OS.GetCmdlineUserArgs();
             if(ExplorationMapAudit.Start(this,world,grid,extent,pos,"camp",sites.Values.Select(s=>Stand(s)).Concat([new Vector2(1345,507),new(1308,782),new(1460,500),new(1550,550)]).ToArray()))return;
@@ -1022,7 +1022,8 @@ public partial class Camp : Node2D
                     var text=passage?n.Name+"  ›":(n==nearby?"E  ·  ":"")+n.Name;
                     float width=Mathf.Max(160,c.font.GetStringSize(text,HorizontalAlignment.Left,-1,17).X+22);
                     float x=Mathf.Clamp(p.X-width/2,24,1648-width),y=Mathf.Clamp(p.Y-44,112,795);
-                    NativeUi.DrawBubble(this,new Vector2(x,y),width,text);
+                    if(n==nearby)NativeUi.DrawBubble(this,new Vector2((1672-width)/2,862),width,text);
+                    else NativeUi.DrawBubble(this,new Vector2(x,y),width,text);
                 }
             }
             }

@@ -38,6 +38,17 @@ internal sealed partial class ExplorerNotebook
             }
         }
         Link("Archives",DiscoveriesPage);Link("Commandes",ControlsPage);
+        // Keep the real common Arts command accessible by mouse after removing
+        // the redundant top navigation. Resume first, then execute its signal.
+        if(inventory().ArtsIntroduced&&launcher.GetParent().FindChild("HorizonArtsAction",false,false) is Button arts)
+        {
+            var b=B(c,"Arts",60,y,344,63,()=>
+            {
+                if(!host.Visible||IsOpen)return;
+                resume();
+                Callable.From(()=>{if(GodotObject.IsInstanceValid(arts)&&!arts.Disabled)arts.EmitSignal(Button.SignalName.Pressed);}).CallDeferred();
+            },29);b.Name="Pause-Arts";
+        }
         Wash(c,0,742,1672,199,"110e21ec");Wash(c,0,742,1672,1,"d7ad705c");
         int x=65;
         foreach(var entry in entries())

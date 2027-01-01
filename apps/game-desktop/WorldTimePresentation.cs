@@ -27,7 +27,7 @@ internal sealed partial class WorldTimePresentation : Node
     // A non-writing developer preview uses the same visual adapter and
     // renderer as real play. The ordinary save state is never changed.
     internal static void Attach(Node owner,Node2D world,Exposure exposure,Func<Vector2> foot,Func<bool> free,Action save,
-        Func<Lamp[]>? fixedLights=null,Action<float>? naturalLight=null,bool live=true)
+        Func<Lamp[]>? fixedLights=null,Action<float>? naturalLight=null,bool live=true,Func<CampGrid?>? radarGrid=null,Func<Vector2,bool>? radarExtra=null)
     {
         if(owner.HasNode("HorlogeDuMonde"))throw new InvalidOperationException("Horloge montée deux fois.");
         var node=new WorldTimePresentation(world,exposure,foot,free,save,fixedLights,naturalLight,live);
@@ -40,6 +40,11 @@ internal sealed partial class WorldTimePresentation : Node
             node.preview=new();node.preview.Set(1,((hours*60+minutes+1080)%1440)*WorldClock.DaySeconds/1440);
         }
         owner.AddChild(node);
+        if(radarGrid!=null)
+        {
+            var layer=new CanvasLayer{Name="HorizonRadarLayer",Layer=7};node.AddChild(layer);
+            layer.AddChild(new HorizonLocalRadar(radarGrid,foot,free,()=> (node.preview??NativeProfile.WorldTime).Elapsed,radarExtra));
+        }
     }
     internal static Lamp[] Lamps(TempleAtriumScenery scenery)=>scenery.Pieces.Where(p=>p.Group=="luminaires"&&p.Sprite.Visible)
         .Select(p=>new Lamp(p.Foot-new Vector2(0,p.Size.Y*.55f),new(175,120))).Take(8).ToArray();

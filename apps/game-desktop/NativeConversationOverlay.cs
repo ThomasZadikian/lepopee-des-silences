@@ -6,12 +6,15 @@ using Godot;
 internal sealed partial class NativeConversationOverlay : Control
 {
     internal readonly HBoxContainer Choices;
-    internal Rect2 Frame=>NativeUi.ConversationFrame;
+    readonly bool readingMode;
+    bool Reading=>readingMode&&_portrait==null;
+    internal Rect2 Frame=>Reading?NativeUi.ObservationFrame:NativeUi.ConversationFrame;
     string _speaker="",_text="",_action="";
     Texture2D? _portrait;
 
-    internal NativeConversationOverlay(Vector2 viewport)
+    internal NativeConversationOverlay(Vector2 viewport,bool readingMode=false)
     {
+        this.readingMode=readingMode;
         Size=viewport;MouseFilter=MouseFilterEnum.Stop;ZIndex=80;
         var row=NativeUi.ConversationChoices(Frame);
         Choices=new HBoxContainer{Position=row.Position,Size=row.Size,Alignment=BoxContainer.AlignmentMode.End,
@@ -73,10 +76,13 @@ internal sealed partial class NativeConversationOverlay : Control
                 ((Button)Choices.GetChild(Choices.GetChildCount()-1)).GrabFocus();
         }
         if(_speaker==speaker&&_text==text&&_action==action&&_portrait==portrait)return;
-        _speaker=speaker;_text=text;_action=action;_portrait=portrait;QueueRedraw();
+        _speaker=speaker;_text=text;_action=action;_portrait=portrait;
+        var choices=NativeUi.ConversationChoices(Frame);Choices.Position=choices.Position;Choices.Size=choices.Size;QueueRedraw();
     }
     public override void _Draw()
     {
-        if(pause==null)NativeUi.DrawConversation(this,_speaker,_text,_action,_portrait);
+        if(pause!=null)return;
+        if(Reading)NativeUi.DrawObservation(this,_speaker,_text,_action);
+        else NativeUi.DrawConversation(this,_speaker,_text,_action,_portrait);
     }
 }

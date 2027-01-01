@@ -2,7 +2,7 @@ using Godot;
 
 internal static class NativeUi
 {
-    internal static readonly Color Ink = new(.06f, .045f, .084f);
+    internal static readonly Color Ink = new("111525");
     internal static Color Gold=>PlayerPreferences.Current.Contrast?new("ffe1a0"):new(.83f,.66f,.43f);
     internal static Color Text=>PlayerPreferences.Current.Contrast?Colors.White:new(.97f,.92f,.84f);
 
@@ -13,8 +13,7 @@ internal static class NativeUi
             ContentMarginLeft = 18, ContentMarginRight = 18,
             ContentMarginTop = 10, ContentMarginBottom = 10,
         };
-        box.BorderWidthBottom=2; box.BorderWidthTop=1;
-        box.Skew=new Vector2(.075f,0);
+        box.SetBorderWidthAll(1);box.SetCornerRadiusAll(3);
         return box;
     }
 
@@ -40,7 +39,8 @@ internal static class NativeUi
 
     internal static void DrawPanel(CanvasItem canvas, Rect2 box, float opacity = .89f)
     {
-        Veilles.Panel(canvas,box,new Color(new Color("171527"),PlayerPreferences.Current.Contrast?1:Mathf.Min(1,opacity+.06f)),new Color(Gold,.84f));
+        canvas.DrawRect(box,new Color(Ink,PlayerPreferences.Current.Contrast?1:Mathf.Clamp(opacity-.10f,.72f,.91f)));
+        canvas.DrawRect(box,new Color(Gold,.50f),false,1,true);
     }
 
     internal static void DrawBubble(CanvasItem canvas, Vector2 topLeft, float width, string text)
@@ -52,18 +52,22 @@ internal static class NativeUi
 
     // Every playable exploration map uses the same logical HUD coordinates,
     // pigment renderer, typography and native interactive controls as the Camp.
-    internal static readonly Rect2 ExplorationTitle=new(22,22,540,76);
-    internal static readonly Rect2 ExplorationNotification=new(1060,25,586,53);
-    internal static readonly Rect2 NotebookSlot=new(595,22,126,49),
-        ArtsSlot=new(735,22,102,49), MenuSlot=new(851,22,102,49);
+    internal static readonly Rect2 ExplorationTitle=new(22,20,440,64);
+    internal static readonly Rect2 ExplorationNotification=new(22,100,480,53);
+    // Launchers retain their logical visibility and signals (tutorial gates,
+    // input shortcuts and journal receipt queue); the visible navigation
+    // surface is Menu. They live entirely outside the viewport.
+    internal static readonly Rect2 NotebookSlot=new(-410,-120,126,49),
+        ArtsSlot=new(-270,-120,102,49), MenuSlot=new(1520,862,125,43),
+        MapSlot=new(-150,-120,104,49);
 
     internal static void DrawExplorationTitle(CanvasItem canvas,string location)
     {
         DrawPanel(canvas,ExplorationTitle);
-        canvas.DrawString(Veilles.Title,new Vector2(42,54),"Le Tome des Silences",
-            HorizontalAlignment.Left,-1,32,Gold);
-        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,80),location,
-            HorizontalAlignment.Left,-1,21,Text);
+        canvas.DrawString(Veilles.Title,new Vector2(38,51),location,
+            HorizontalAlignment.Left,412,29,Gold);
+        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(38,73),"EXPLORATION",
+            HorizontalAlignment.Left,412,13,Text);
     }
     internal static void DrawVeilTimer(CanvasItem canvas,ExplorationVeil veil)
     {
@@ -104,11 +108,18 @@ internal static class NativeUi
         }
         var b=new NativeDialogueButton{Text=text,Position=rect.Position,CustomMinimumSize=rect.Size,
             Size=rect.Size,CaptionFontSize=font};
+        if(rect==NotebookSlot||rect==ArtsSlot||rect==MapSlot)
+        {
+            b.Name=rect==NotebookSlot?"HorizonCarnetAction":rect==ArtsSlot?"HorizonArtsAction":"HorizonMapAction";
+            b.MouseFilter=Control.MouseFilterEnum.Ignore;b.FocusMode=Control.FocusModeEnum.None;
+        }
+        if(rect==MenuSlot)b.CaptionFontSize=18;
         if(action!=null)b.Pressed+=action;
         return b;
     }
     internal static void VerifyExplorationNavigation(Button notebook,Button arts,Button menu)
     {
+        HorizonExplorationLayout.Verify();
         if(notebook.Text!="Carnet · "+GameControls.Label(GameControls.Book))throw new InvalidOperationException("Raccourci du carnet absent.");
         var buttons=new[]{notebook,arts,menu};
         var expected=new[]{NotebookSlot,ArtsSlot,MenuSlot};
@@ -116,21 +127,35 @@ internal static class NativeUi
             if(buttons[i] is not NativeDialogueButton||buttons[i].Position!=expected[i].Position||
                 buttons[i].CustomMinimumSize!=expected[i].Size)
                 throw new InvalidOperationException("La navigation peinte commune a régressé.");
-        if(ExplorationTitle.End.X>NotebookSlot.Position.X||NotebookSlot.End.X>ArtsSlot.Position.X||
-            ArtsSlot.End.X>MenuSlot.Position.X||MenuSlot.End.X>ExplorationNotification.Position.X)
+        if(NotebookSlot.End.X>=0||ArtsSlot.End.X>=0||MenuSlot.Position.Y<800||
+            ExplorationTitle.Intersects(ExplorationNotification)||MenuSlot.Intersects(HorizonExplorationLayout.MiniMap))
             throw new InvalidOperationException("Les cadres d’exploration se chevauchent.");
-        GD.Print("EXPLORATION_HUD_OK : titre, objectif, Carnet, Arts et Menu communs.");
+        GD.Print("EXPLORATION_HUD_OK : titre, horloge, journal et menu communs ; raccourcis Carnet et Arts préservés.");
     }
 
     // The Camp's validated painted conversation is the sole dialogue style.
-    internal static readonly Rect2 ConversationFrame=new(355,677,962,153);
-    internal const float DialogueWidth=720, DialogueInset=46, DialoguePortraitInset=105;
-    internal const int DialogueLines=3, DialogueFontSize=20, CharacterRate=47, CinematicCharacterRate=29;
-    internal const float DialogueTitleBaseline=41,DialogueBodyBaseline=72,DialogueLineHeight=22;
-    internal const int DialogueTitleSize=31;
-    internal static Rect2 ConversationChoices(Rect2 frame)=>new(frame.Position+new Vector2(DialogueInset,122),new Vector2(frame.Size.X-2*DialogueInset,25));
+    internal static readonly Rect2 ConversationFrame=new(340,674,1220,205);
+    internal const float DialogueWidth=1100, DialogueInset=42;
+    internal const int DialogueLines=3, DialogueFontSize=24, CharacterRate=47, CinematicCharacterRate=29;
+    internal const float DialogueTitleBaseline=45,DialogueBodyBaseline=88,DialogueLineHeight=27;
+    internal const int DialogueTitleSize=34;
+    internal static readonly Rect2 ObservationFrame=new(226,224,1220,475);
+    internal static Rect2 ConversationChoices(Rect2 frame)=>new(frame.Position+new Vector2(DialogueInset,frame.Size.Y-42),new Vector2(frame.Size.X-2*DialogueInset,34));
+    internal static void DrawObservation(CanvasItem canvas,string title,string text,string action)
+    {
+        canvas.DrawRect(new Rect2(0,0,1672,941),new Color("080b1680"));
+        DrawPanel(canvas,ObservationFrame,.98f);
+        var at=ObservationFrame.Position+new Vector2(DialogueInset,33);
+        canvas.DrawString(ThemeDB.FallbackFont,at,"OBSERVATION · LECTURE",HorizontalAlignment.Left,DialogueWidth,16,Gold);
+        canvas.DrawString(Veilles.Title,at+new Vector2(0,51),title,HorizontalAlignment.Left,DialogueWidth,42,Gold);
+        canvas.DrawLine(at+new Vector2(0,69),at+new Vector2(DialogueWidth,69),new Color(Gold,.44f),1,true);
+        int row=0;
+        foreach(var line in text.Split((char)10).Take(DialogueLines))
+            canvas.DrawString(ThemeDB.FallbackFont,at+new Vector2(0,118+row++*36),line,HorizontalAlignment.Left,DialogueWidth,DialogueFontSize,Text);
+        if(action.Length>0)canvas.DrawString(ThemeDB.FallbackFont,ObservationFrame.Position+new Vector2(DialogueInset,ObservationFrame.Size.Y-22),action,HorizontalAlignment.Right,DialogueWidth,17,Gold);
+    }
     internal static Vector2 ConversationTextOrigin(Rect2 frame,bool portrait)
-        =>frame.Position+new Vector2(DialogueInset+(portrait?DialoguePortraitInset:0),0);
+        =>frame.Position+new Vector2(DialogueInset,0);
     internal static int VisibleCharacters(string text,float seconds,int rate=CharacterRate)
         =>PlayerPreferences.Current.InstantText?text.Length:Math.Clamp((int)(seconds*rate),0,text.Length);
     internal static IEnumerable<string> Paginate(string text)
@@ -160,7 +185,7 @@ internal static class NativeUi
             pages.Any(p=>p.Split('\n').Length>DialogueLines)||pages.SelectMany(p=>p.Split('\n')).Any(l=>
                 ThemeDB.FallbackFont.GetStringSize(l,HorizontalAlignment.Left,-1,DialogueFontSize).X>DialogueWidth)||
             VisibleCharacters("Essai",0)!=(PlayerPreferences.Current.InstantText?5:0)||VisibleCharacters("Essai",100)!=5||
-            ConversationFrame!=new Rect2(355,677,962,153)||ConversationChoices(ConversationFrame).End.Y>ConversationFrame.End.Y)
+            ConversationFrame!=new Rect2(340,674,1220,205)||ConversationChoices(ConversationFrame).End.Y>ConversationFrame.End.Y)
             throw new InvalidOperationException("La convention de dialogue commune a régressé.");
         var frame=ConversationFrame;
         var choices=ConversationChoices(frame);
@@ -185,7 +210,7 @@ internal static class NativeUi
         {
             float scale=Mathf.Min(285f/portrait.GetWidth(),430f/portrait.GetHeight());
             var size=portrait.GetSize()*scale;
-            if(sideDock==0)canvas.DrawTextureRect(portrait,new Rect2(box.Position+new Vector2(-55,13-size.Y),size),false);
+            if(sideDock==0)canvas.DrawTextureRect(portrait,new Rect2(new Vector2(box.Position.X-size.X+24,box.End.Y-size.Y),size),false);
             else{
                 scale=Mathf.Min(245f/portrait.GetWidth(),310f/portrait.GetHeight());size=portrait.GetSize()*scale;
                 var origin=new Vector2(sideDock<0?300-size.X:1372,box.End.Y-size.Y);
@@ -195,7 +220,8 @@ internal static class NativeUi
         DrawPanel(canvas,box);
         var font=ThemeDB.FallbackFont;
         var left=ConversationTextOrigin(box,portrait!=null&&sideDock==0);
-        canvas.DrawString(Veilles.Title,left+new Vector2(0,DialogueTitleBaseline),speaker,HorizontalAlignment.Left,-1,DialogueTitleSize,Gold);
+        canvas.DrawString(Veilles.Title,left+new Vector2(0,DialogueTitleBaseline),speaker,HorizontalAlignment.Left,box.Size.X-84,DialogueTitleSize,Gold);
+        canvas.DrawLine(box.Position+new Vector2(DialogueInset,61),box.Position+new Vector2(box.Size.X-DialogueInset,61),new Color(Gold,.38f),1,true);
         int row=0;
         foreach(var line in visibleText.Split('\n').Take(DialogueLines))
             canvas.DrawString(font,left+new Vector2(0,DialogueBodyBaseline+row++*DialogueLineHeight),line,HorizontalAlignment.Left,-1,DialogueFontSize,Text);

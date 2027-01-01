@@ -55,7 +55,7 @@ public partial class TempleCorridor : Node2D
             veil=new(()=>inventory.ArtsIntroduced,()=>inventory);
             BuildUi();
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
-                ()=>connected&&CanExplore&&!arts.BlocksMovement,Save,live:connected);
+                ()=>connected&&CanExplore&&!arts.BlocksMovement,Save,live:connected,radarGrid:()=>scenery.Grid);
             Layout(0,0,true);
             if(connected)NativePrologueTravel.Arrive(this,"corridor",foot.DistanceTo(scenery.Exit)<22,CorridorLeg(scenery.Entrance,foot));
             var args=OS.GetCmdlineUserArgs();

@@ -104,6 +104,7 @@ internal sealed partial class NoOoluthLab : Node2D
     readonly List<ShaderMaterial> weather=[];
     Texture2D plate=null!;
     CampGrid grid=null!;
+    internal CampGrid RadarGrid=>grid;
     Sprite2D hero=null!,shadow=null!;
     Node2D particles=null!,dialLayer=null!;
     static Image? terraceExposure;

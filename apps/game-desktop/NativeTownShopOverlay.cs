@@ -24,15 +24,20 @@ internal sealed partial class NativeTownShopOverlay : Control
     public override void _Ready()
     {
         ZIndex=100;MouseFilter=MouseFilterEnum.Stop;SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        Indigo(this);
-        L(this,stall.Name,80,28,578,76,47,Brass);
-        L(this,stall.Sign,644,40,377,59,25,Mute);
-        wallet=L(this,"",1007,41,390,56,22,Brass,true);
-        B(this,"Fermer  ×",1450,39,145,54,close).Name="CloseShop";
-        L(this,"MARCHANDISES",84,146,354,39,18,Brass);
-        L(this,"Possédé",525,146,119,39,18,Mute,true);
-        L(this,"Prix unitaire",666,146,163,39,18,Mute,true);
-        var (_,grid)=Grid(this,1,80,199,787,640);
+        Wash(this,0,0,1672,941,"080b1577");
+        var window=Region(this,137,76,1672,941);window.Scale=new Vector2(.84f,.84f);
+        var glass=new Panel{Size=new Vector2(1672,941),MouseFilter=MouseFilterEnum.Ignore};
+        glass.AddThemeStyleboxOverride("panel",HorizonDialog.Style(new Color("111525e8"),new Color("bc9d6964")));
+        window.AddChild(glass);
+        Wash(window,65,123,1542,1,"bc9d6955");Wash(window,65,869,1542,1,"bc9d6955");
+        L(window,stall.Name,80,28,578,76,47,Brass);
+        L(window,stall.Sign,644,40,377,59,25,Mute);
+        wallet=L(window,"",1007,41,390,56,22,Brass,true);
+        B(window,"Fermer  ×",1450,39,145,54,close).Name="CloseShop";
+        L(window,"MARCHANDISES",84,146,354,39,18,Brass);
+        L(window,"Possédé",525,146,119,39,18,Mute,true);
+        L(window,"Prix unitaire",666,146,163,39,18,Mute,true);
+        var (_,grid)=Grid(window,1,80,199,787,640);
         foreach(var p in NoOoluthShopCatalog.Stock(stall.Shop))
         {
             var b=B(grid,"",0,0,752,88,()=>{if(product!=p)Select(p);});
@@ -45,18 +50,18 @@ internal sealed partial class NativeTownShopOverlay : Control
             L(b,p.Price+" éclats",586,13,163,59,20,Brass,true);
             stock.Add(p,(b,owned));
         }
-        Panel(this,887,148,709,698);
-        detail=Region(this,921,176,638,448);
-        minus=B(this,"−",921,646,53,51,()=>Adjust(-1),23);
-        plus=B(this,"+",1050,646,53,51,()=>Adjust(1),23);
+        Panel(window,887,148,709,698);
+        detail=Region(window,921,176,638,448);
+        minus=B(window,"−",921,646,53,51,()=>Adjust(-1),23);
+        plus=B(window,"+",1050,646,53,51,()=>Adjust(1),23);
         plus.Name="IncreaseQuantity";minus.Name="DecreaseQuantity";
-        amount=L(this,"",978,646,70,51,23,Ivory,true);
-        balance=L(this,"",1112,646,446,51,21,Brass,true);
-        buy=B(this,"",922,714,635,65,Purchase,29);
+        amount=L(window,"",978,646,70,51,23,Ivory,true);
+        balance=L(window,"",1112,646,446,51,21,Brass,true);
+        buy=B(window,"",922,714,635,65,Purchase,29);
         Paint(buy,false,primary:true);
-        notice=L(this,"",918,780,643,58,18,Mute,true,true);
-        L(this,"Les achats rejoignent le sac. Votre équipement reste en place.",82,879,1040,45,19,Mute);
-        L(this,"Échap    Quitter la boutique",1240,880,370,44,19,Brass,true);
+        notice=L(window,"",918,780,643,58,18,Mute,true,true);
+        L(window,"Les achats rejoignent le sac. Votre équipement reste en place.",82,879,1040,45,19,Mute);
+        L(window,"Échap    Quitter la boutique",1240,880,370,44,19,Brass,true);
         stock.First().Value.Button.GrabFocus();
         if(product==null)Select(stock.First().Key);
     }

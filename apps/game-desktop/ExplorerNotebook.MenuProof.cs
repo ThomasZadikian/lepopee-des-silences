@@ -35,10 +35,17 @@ internal sealed partial class ExplorerNotebook
         int writes=0;
         var launcher=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         host.AddChild(launcher);
+        int artActivations=0;
+        var artLauncher=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>artActivations++);
+        host.AddChild(artLauncher);
         var book=new ExplorerNotebook(launcher,Present,()=>writes++,()=>true,inventory:()=>bag);
         host.AddChild(book);
         var pause=new NativeConversationOverlay(host.GetViewportRect().Size);host.AddChild(pause);
-        pause.AddChoice("Reprendre",pause.Hide);pause.PresentPause(book,pause.Hide);launcher.Hide();
+        pause.AddChoice("Reprendre",pause.Hide);pause.PresentPause(book,pause.Hide);
+        Press((Button)pause.FindChild("Pause-Arts",true,false)!);
+        await Frame();await Frame();
+        Check(artActivations==1&&!pause.Visible,"la palette d’Arts demeure accessible à la souris depuis Menu");
+        pause.PresentPause(book,pause.Hide);launcher.Hide();
         Press((Button)pause.FindChild("Pause-3",true,false)!);
         Check(book.IsOpen&&!pause.Visible&&book.page==3,"accès à l’inventaire depuis la pause");
         launcher.Show();
@@ -140,7 +147,7 @@ internal sealed partial class ExplorerNotebook
             writes==2,"projection et application identiques");
         book.Turn(3);
         Check(book.bagSelected=="alt-force"&&book.bagSearch.Text=="force","retour à la même recherche");
-        book.motion?.Kill();book.FinishClose();book.QueueFree();pause.QueueFree();launcher.QueueFree();
+        book.motion?.Kill();book.FinishClose();book.QueueFree();pause.QueueFree();launcher.QueueFree();artLauncher.QueueFree();
         await Frame();await Frame();
         GD.Print("NOTEBOOK_ACTIONS_OK");
     }
