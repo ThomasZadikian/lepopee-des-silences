@@ -40,7 +40,7 @@ internal static class CampMobileCharsets
             }
             if(hashes.Count!=StaticColumns)throw new Exception("Poses Camp insuffisantes : "+id);
         }
-        if(Frame(0,false)!=0||Frame(0,true)!=1||Frame(CycleDistance/ExplorationCharsets.WalkingSlots*15,true)!=16||Frame(CycleDistance,true)!=1||Frame(36,true)!=13)
+        if(Frame(0,false)!=0||Frame(0,true)!=1||Frame(CycleDistance/ExplorationCharsets.WalkingSlots*15,true)!=16||Frame(CycleDistance,true)!=1||Math.Abs(CycleDistance-56.25f)>.001f||Frame(45,true)!=13)
             throw new Exception("Boucle de marche Camp invalide.");
     }
 }

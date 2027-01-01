@@ -88,8 +88,11 @@ public partial class SideBattle
         if(Active is not {} a || panel is not ("skills" or "arts" or "items") ||
             button.Text.StartsWith("Suite  ") || button.Text.StartsWith("‹"))return;
         var hero=a.Combatant;
-        var skill=hero.Skills.FirstOrDefault(v=>button.Text.StartsWith(v.DisplayName+" ·",StringComparison.Ordinal));
-        var art=a.Arts?.FirstOrDefault(v=>button.Text.StartsWith(v.DisplayName+" ·",StringComparison.Ordinal));
+        // Ready talents now have a bare name; a cooldown suffix is the only
+        // remaining label decoration. Match exact names before suffixes.
+        bool IsName(string name)=>button.Text==name||button.Text.StartsWith(name+" ·",StringComparison.Ordinal);
+        var skill=hero.Skills.FirstOrDefault(v=>button.Text==v.DisplayName)??hero.Skills.FirstOrDefault(v=>IsName(v.DisplayName));
+        var art=a.Arts?.FirstOrDefault(v=>IsName(v.DisplayName));
         var item=view.UsableBattleItems.FirstOrDefault(v=>button.Text.StartsWith(v.DisplayName+" ×",StringComparison.Ordinal));
         string name=button.Text, meta="", body=button.TooltipText,cost="";
         string[]? magnitudes=null;

@@ -11,7 +11,7 @@ internal static class ExplorationCharsets
     internal const int AtlasWidth=Cell*(WalkingSlots+1), AtlasHeight=Cell*DirectionCount;
     internal const int MinAuthoredWalkingPoses=8, MaxRowHeightSpread=3;
     // Slow the drawn gait by 20% without changing real travel, input,
-    // collisions, scripted timing or encounter thresholds (75 vs 60 units).
+    // collisions, scripted timing or encounter thresholds (93.75 vs 75 units).
     internal const float GaitDistanceScale=1.5625f,WalkCycleDistance=60f*GaitDistanceScale;
     internal const float DistancePerPose=WalkCycleDistance/WalkingSlots;
     internal static int Frame(float stride,bool moving,float cycleDistance=WalkCycleDistance)
