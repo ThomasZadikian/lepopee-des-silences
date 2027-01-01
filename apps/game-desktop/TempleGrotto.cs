@@ -121,7 +121,7 @@ public partial class TempleGrotto : Node2D
         var layer=new CanvasLayer{Layer=2};AddChild(layer);
         hud=new Control{Size=GetViewportRect().Size,MouseFilter=Control.MouseFilterEnum.Ignore};layer.AddChild(hud);
         hud.Draw+=()=>{
-            if(checkFailed)
+            if(checkFailed&&!arriving&&!arrivalDialogue.Active&&!transitioning&&!StoryBusy&&!notebook.IsOpen&&!menu.Visible)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
                 hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,548,21,NativeUi.Text);

@@ -139,7 +139,7 @@ public partial class TempleFolie : Node2D
         var lay=new CanvasLayer{Layer=2};AddChild(lay);
         hud=new Control{Size=viewport,MouseFilter=Control.MouseFilterEnum.Ignore};lay.AddChild(hud);
         hud.Draw+=()=>{
-            if(battleSaveFailed)
+            if(battleSaveFailed&&!arriving&&!arrivalDialogue.Active&&!transitioning&&!encounterOpening&&!notebook.IsOpen&&!menu.Visible)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
                 hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,548,21,NativeUi.Text);

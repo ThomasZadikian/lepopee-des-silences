@@ -241,13 +241,14 @@ public partial class TempleScene : Node2D
     {
         internal string Objective=>NativeProfile.TempleDepthObjective;
         internal string Notice="";
+        internal bool NoticesAllowed;
         internal ExplorationVeil VeilTimer=null!;
         public override void _Draw()
         {
             NativeUi.DrawExplorationTitle(this,"Le vestibule du temple");
 
             NativeUi.DrawVeilTimer(this,VeilTimer);
-            if(Notice.Length>0)
+            if(NoticesAllowed&&Notice.Length>0)
             {
                 NativeUi.DrawPanel(this,NativeUi.ExplorationNotification);
                 DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),Notice,HorizontalAlignment.Left,548,23,NativeUi.Text);
@@ -633,6 +634,7 @@ public partial class TempleScene : Node2D
         PutBubble(_doorBubble, _threshold);
         _doorBubble.Text = "Passage  ›";
         bool showHud=!_arrived&&!TempleArrivalActive&&_panel==Target.None&&!_hearthTransition;
+        _status.NoticesAllowed=worldFree&&quickTempleArts?.BlocksMovement!=true;
         _status.Visible=showHud&&!_notebook.IsOpen;_notebookButton.Visible=showHud;_artsButton.Visible=showHud;_menuButton.Visible=showHud;
         LayoutTempleFinds();
         RefreshConversation();

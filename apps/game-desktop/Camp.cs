@@ -155,7 +155,7 @@ public partial class Camp : Node2D
                 ()=>veil.Unlocked,ToggleVeil,()=>veil.Active);
             ui.AddChild(notebook);
         notebook.BindExplorationXp(()=>pos,p=>world.GetGlobalTransformWithCanvas()*p);
-        notebook.BindQuests(()=>QuestRegistry.Prologue(ObjectiveText,NativeProfile.Inventory,"Camp des fouilles",phase),()=>!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!campPause.Visible&&!quickCampArts.BlocksMovement,
+        notebook.BindQuests(()=>QuestRegistry.Prologue(ObjectiveText,NativeProfile.Inventory,"Camp des fouilles",phase),()=>!traveling&&!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!campPause.Visible&&!quickCampArts.BlocksMovement,
             tutorialPulse:()=>ObjectiveHighlight||NotificationHighlight?TutorialPulse:null,
             tutorialNotice:()=>NotificationHighlight?QuestNotification:null);
             artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickCampArts.TogglePalette());
@@ -972,7 +972,7 @@ public partial class Camp : Node2D
                     NativeUi.DrawBubble(this,new Vector2(x,y),width,text);
                 }
             }
-            if(c.NotificationVisible&&c.notice is not (QuestNotification or "Hizumi a rejoint le groupe" or "Mina et Satyr ont rejoint le groupe")){
+            if(c.notebook.NotificationsAllowed&&c.NotificationVisible&&c.notice is not (QuestNotification or "Hizumi a rejoint le groupe" or "Mina et Satyr ont rejoint le groupe")){
                 NativeUi.DrawPanel(this,NativeUi.ExplorationNotification);
                 if(c.NotificationHighlight)NativeUi.DrawExplorationPulse(this,NativeUi.ExplorationNotification,c.TutorialPulse);
                 Label(c.notice,1081,59,19,Text);

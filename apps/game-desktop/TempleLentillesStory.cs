@@ -166,7 +166,7 @@ public partial class TempleLentilles
                 if(actionTime>=1.15f&&StageWalk(0,dt)&&stagedFeet[0].DistanceTo(redFoot)<18&&redStone.Visible)
                 {
                     NativeProfile.Inventory.Collect(NativePrologueInventory.LensRedSite);
-                    redStone.Hide();storyNotice="Objet obtenu : Pierre gravée rouge ×1";noticeUntil=arrivalClock+4;
+                    redStone.Hide(); // Inventory receipt waits for free exploration.
                 }
                 if(actionTime>=2.8f&&stagePaths[0].Count==0)EndCue();
                 break;
@@ -192,7 +192,7 @@ public partial class TempleLentilles
                 if(actionTime>ActionSealDuration)
                 {
                     int healed=NativeProfile.Inventory.DemonstrateSoothe("porteur");
-                    if(healed>0){storyNotice=$"Apaisement : {healed} PV restaurés.";noticeUntil=arrivalClock+3.5f;hud.AddChild(new FieldRecoveryBurst(world.GetGlobalTransformWithCanvas()*stagedFeet[0]-new Vector2(0,40),true,false));}
+                    if(healed>0)hud.AddChild(new FieldRecoveryBurst(world.GetGlobalTransformWithCanvas()*stagedFeet[0]-new Vector2(0,40),true,false));
                     EndCue();
                 }
                 break;
@@ -246,6 +246,7 @@ public partial class TempleLentilles
         for(int i=0;i<5000&&arrivalActive;i++)
         {
             TickArrival(.05f);
+            if(arrivalActive){notebook._Process(.05);Require(!notebook.NotificationsAllowed&&!notebook.ExplorationXpVisible,"Aucune notification pendant la démonstration des Arts.");}
             if(dialog.Visible&&storyAction=="")_UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Enter});
         }
         Require(!arrivalActive&&storyFinished&&NativeProfile.ArtsIntroduced&&!artsButton.Disabled&&

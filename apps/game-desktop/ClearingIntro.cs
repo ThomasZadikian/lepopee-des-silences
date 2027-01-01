@@ -223,7 +223,6 @@ public partial class ClearingIntro : Node2D
     void Tick(float dt)
     {
         if(handoff)return;
-        if(!afterCombat&&collected)NativeProfile.QuestNotices.Tick(dt,true);
         elapsed+=dt;atmosphereTime+=dt;
         if(InDialogue)
         {
@@ -262,7 +261,7 @@ public partial class ClearingIntro : Node2D
                 direction=3;heroFlip=false;heroLift=-13*Mathf.Sin(U(1.75f)*Mathf.Pi);
                 if(elapsed>=.96f && !collected)
                 {
-                    collected=true;pickedHerb=ClearingEncounter.CreateHerb();ShowCutHerb();ExplorationSoundscape.Cue(this,"foliage",herbStand,-18);NativePickupSound.ScriptedPickup(this);NativeProfile.QuestNotices.Acquire(pickedHerb.DisplayName+" ×1");
+                    collected=true;pickedHerb=ClearingEncounter.CreateHerb();ShowCutHerb();ExplorationSoundscape.Cue(this,"foliage",herbStand,-18);NativePickupSound.ScriptedPickup(this); // Cinematic pickup: no acquisition toast, including after the duel.
                 }
                 if(U(1.75f)>=1)Enter(Beat.InspectPicked);break;
             case Beat.InspectPicked:direction=0;heroFlip=false;if(elapsed>=.95f)Enter(Beat.PickLine);break;
@@ -436,9 +435,17 @@ public partial class ClearingIntro : Node2D
         float treeA=0,treeB=0;
         float westBranch=0, westShrub=0, westCamera=0, atHerb=0;
         int dialogueCount=0;bool remembered=false;
+        // Existing notices must not be consumed, and the scripted herb must
+        // not create a new receipt that would leak into the next gameplay scene.
+        var previousQueue=NativeProfile.QuestNotices;
+        var cinematicQueue=new QuestNoticeQueue();cinematicQueue.Inform("Avant la cinématique");cinematicQueue.Tick(0,true);
+        cinematicQueue.Inform("En attente");var previousVisible=cinematicQueue.VisibleNotices.ToArray();
+        NativeProfile.QuestNotices=cinematicQueue;
         for(int i=0;i<2000&&!handoff;i++)
         {
             Tick(.05f);Layout(.05f);
+            if(cinematicQueue.PendingCount!=1||!cinematicQueue.VisibleNotices.SequenceEqual(previousVisible))
+                throw new Exception("Une notification a été créée ou consommée pendant la cinématique.");
             if(beat<Beat.RevealHerb&&herb.Visible||beat>=Beat.RevealHerb&&!herb.Visible||
                 collected&&herb.Texture!=cutStalks||!collected&&herb.Texture!=herbIcon)
                 throw new Exception("La plante unique doit apparaître, puis être remplacée par ses tiges coupées lors du ramassage.");
@@ -504,6 +511,8 @@ public partial class ClearingIntro : Node2D
         if(heroFoot!=finalStop||wolfFoot.DistanceTo(finalStop)>30||zoom!=1.48f)
             throw new Exception("Position finale ou caméra incohérente.");
         Tick(1); if(count!=1)throw new Exception("Combat redemandé.");
+        NativeProfile.QuestNotices=previousQueue;
+        GD.Print("CINEMATIC_NO_NOTICES_OK : herbe transférée au duel, aucune notification ni temps de lecture consommé.");
         GD.Print("CLEARING_INTRO_SMOKE_OK : 17 couches, 8 poses, 5 dialogues à double validation, cueillette, loup, signal combat unique");
     }
     private sealed partial class IntroHud(ClearingIntro scene):Control
@@ -519,19 +528,6 @@ public partial class ClearingIntro : Node2D
                 var mark=pos+new Vector2(30,-112)*scene.world.Scale;
                 DrawStringOutline(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,5,ink);
                 DrawString(ThemeDB.FallbackFont,mark,"!",HorizontalAlignment.Left,-1,43,NativeUi.Gold);
-            }
-            if(scene.collected&&!scene.afterCombat)
-            {
-                var cards=NativeProfile.QuestNotices.VisibleNotices;
-                for(int i=0;i<cards.Count;i++)
-                {
-                    int age=cards.Count-1-i;
-                    // During the scripted introduction no journal is mounted;
-                    // use the same presentation in the unobstructed top corner.
-                    var box=QuestRegisterHud.NoticeBounds(535,age);
-                    box.Position+=new Vector2(1111,265);
-                    QuestRegisterHud.DrawNoticeCard(this,box,cards[i].Notice,age);
-                }
             }
             if(scene.afterCombat&&scene.beat==Beat.FreeWalk)scene.DrawFreeHud(this);
             if(!scene.InDialogue)return;

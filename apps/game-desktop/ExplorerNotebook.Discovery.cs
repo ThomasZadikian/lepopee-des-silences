@@ -33,7 +33,7 @@ internal sealed partial class ExplorerNotebook
             discovery.QueueRedraw();
         }
         if(remaining<=0){discovery.Hide();return;}
-        if(IsOpen||!launcher.IsVisibleInTree()||launcher.Disabled){discovery.Hide();return;}
+        if(!NotificationsAllowed){discovery.Hide();return;}
         if(xpFoot!=null&&xpToCanvas!=null)
         {
             discovery.Position=-launcher.Position;

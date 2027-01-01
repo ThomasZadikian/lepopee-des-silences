@@ -7,7 +7,7 @@ public partial class Camp
     const int ArrivalPending=1, ArrivalCompleted=2;
     const string ArrivalGreeting="Tu étais où [[PLAYER]] ? Le maître d’œuvre Basile t’attend depuis ! Ton équipe est déjà prête et t’attend dans le camp.";
     const string ObjectiveLesson="Vos objectifs s’affichent en bas à droite de l’écran. Le journal des quêtes se trouve dans le Carnet.";
-    const string NotificationLesson="Lorsqu’un événement se produit, une notification apparaît et vous prévient.";
+    const string NotificationLesson="Lorsqu’un événement se produit, une notification vous prévient une fois le contrôle du personnage rendu.";
     const string BasileObjective="Allez voir le maître d’œuvre Basile";
     const string QuestNotification="Mise à jour du suivi de quête principal";
     int arrivalStage;

@@ -131,12 +131,12 @@ public partial class TempleLentilles : Node2D
         var layer=new CanvasLayer{Layer=2};AddChild(layer);
         hud=new Control{Size=viewport,MouseFilter=Control.MouseFilterEnum.Ignore};layer.AddChild(hud);
         hud.Draw+=()=>{
+            if(notebook.IsOpen||dialog.Visible||arrivalActive||PuzzleBusy||transitioning)return;
             if(storyNotice!=""&&arrivalClock<noticeUntil)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
                 hud.DrawString(ThemeDB.FallbackFont,new Vector2(1080,59),storyNotice,HorizontalAlignment.Left,548,21,NativeUi.Text);
             }
-            if(notebook.IsOpen||dialog.Visible||arrivalActive||PuzzleBusy)return;
             NativeUi.DrawExplorationTitle(hud,"Chambre des lentilles voilées");
 
             NativeUi.DrawVeilTimer(hud,lensVeil);

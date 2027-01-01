@@ -10,12 +10,14 @@ internal sealed partial class ExplorerNotebook
     string? questSelected;
     string questFilter="followed";
 
+    internal bool NotificationsAllowed=>!IsOpen&&launcher.IsVisibleInTree()&&!launcher.Disabled&&questHudVisible?.Invoke()!=false;
+
     internal void BindQuests(Func<IReadOnlyList<QuestEntry>> read,Func<bool> visible,Action? map=null,Action? changed=null,
         Func<float?>? tutorialPulse=null,Func<string?>? tutorialNotice=null)
     {
         readQuests=read;questHudVisible=visible;questMap=map;questChanged=changed;
         var parent=launcher.GetParent();
-        questHud=new QuestRegisterHud(read,()=>inventory().Quests,()=>questHudVisible()&&launcher.IsVisibleInTree()&&!launcher.Disabled&&!IsOpen,
+        questHud=new QuestRegisterHud(read,()=>inventory().Quests,()=>NotificationsAllowed,
             OpenQuests, map, QuestChanged,tutorialPulse,tutorialNotice);
         parent.AddChild(questHud);
     }
@@ -251,12 +253,12 @@ internal sealed partial class QuestRegisterHud : Control
             if(previewNotice==null)NativeUi.DrawExplorationPulse(this,new Rect2(Vector2.Zero,Size),highlight);
             else
             {
-                Rect2 box=DrawNotice(new("",previewNotice,false,Information:true),0);
-                NativeUi.DrawExplorationPulse(this,box,highlight);
+                // Point at the future notification position without painting a toast.
+                NativeUi.DrawExplorationPulse(this,NoticeBounds(Size.X,0),highlight);
             }
             return;
         }
-        if(drawnQueue==null)return;
+        if(!show()||drawnQueue==null)return;
         var cards=drawnQueue.VisibleNotices;
         for(int i=0;i<cards.Count;i++)
             DrawNotice(cards[i].Notice,cards.Count-1-i);
