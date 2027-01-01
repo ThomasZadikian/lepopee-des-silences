@@ -90,7 +90,7 @@ public partial class SideBattle
         foreach (var state in new[] { "normal", "hover", "focus", "pressed", "disabled" })
         {
             var on = state is "hover" or "focus" or "pressed";
-            var style=new StyleBoxFlat{BgColor=on?new("744b328a"):command?Colors.Transparent:state=="disabled"?new("141522e6"):new("1c1e30ed"),
+            var style=new StyleBoxFlat{BgColor=on?new("62462cdd"):command?new("101426c7"):state=="disabled"?new("141522e6"):new("1c1e30ed"),
                 BorderColor=on?gold:new("ac915e85"),BorderWidthTop=command?0:1,BorderWidthBottom=on?2:command?0:1};
             if(state=="focus"){style.BorderWidthLeft=2;style.BorderWidthRight=2;}
             style.SetCornerRadiusAll(3);
@@ -105,7 +105,7 @@ public partial class SideBattle
         buttons.Clear();actionCards.Clear();reading=null;rankConfirm=null;shortcuts.Clear();dock=default;ResetItemPanel();
         if(HorizonModalControls())return;
         if(StatusControls())return;
-        if(DreamControls()||DossierControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
+        if(DreamControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
         if (phase=="turn") return;
         if (phase=="opening") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
         if (phase is "action" or "enemy-choice") return;
@@ -287,7 +287,7 @@ public partial class SideBattle
                     b.Icon=HorizonSkillIcon(skill.Key,skill.EmotionalRegister);b.ExpandIcon=true;b.AddThemeConstantOverride("icon_max_width",32);
                     Color tint=BattleDossierPanel.RegisterColor(skill.EmotionalRegister);
                     b.AddThemeColorOverride("font_color",tint);
-                    var style=new StyleBoxFlat{BgColor=new Color(tint,.08f),BorderColor=tint};
+                    var style=new StyleBoxFlat{BgColor=new Color("171b2be6").Lerp(tint,.08f),BorderColor=tint};
                     style.BorderWidthBottom=2;
                     b.AddThemeStyleboxOverride("normal",style);
                 }
@@ -298,7 +298,7 @@ public partial class SideBattle
     {
         if(HorizonModalInput(e)){GetViewport().SetInputAsHandled();return;}
         if(StatusInput(e)){GetViewport().SetInputAsHandled();return;}
-        if(DreamInput(e)||ScriptedInput(e)||panel=="reward"||EnemyAtlasInput(e)||TutorialInput(e))return;
+        if(DreamInput(e)||ScriptedInput(e)||panel=="reward"||TutorialInput(e))return;
         if (busy || phase is "action" or "enemy-choice") return;
         if (ProfileInput(e) || RankInput(e) || BattleItemInput(e) || CardInput(e)) { GetViewport().SetInputAsHandled(); return; }
         if(e is InputEventMouseMotion motion && panel=="target" && selection!=null)

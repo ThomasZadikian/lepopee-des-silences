@@ -141,14 +141,20 @@ public partial class SideBattle
         foreach(var lane in HorizonLanes(HorizonLayout.SoloBoss(seats)))
         {
             DrawPolygon(lane.Ribbon,lane.Colors);
-            LabelAt(HorizonLayout.Name(lane.Rank),lane.Label.X-38,lane.Label.Y,12,new Color(HorizonLayout.RankColor(lane.Rank),.9f),76,true);
+            var rankLabel=new Rect2(lane.Label.X-38,lane.Label.Y-15,76,19);
+            DrawRect(rankLabel,new Color("111426c7"));
+            LabelAt(HorizonLayout.Name(lane.Rank),lane.Label.X-38,lane.Label.Y,12,new Color(HorizonLayout.RankColor(lane.Rank),.95f),76,true);
         }
     }
     private void HorizonTimeline()
     {
+        HPanel(HR(25,15,235,65),new Color("0d1222d7"));
         HText("Tour "+view.RoundNumber.ToString("00"),36,47,33,HorizonLayout.Gold,210,title:true);
         HText(roomName.ToUpperInvariant(),37,67,13,HorizonLayout.Muted,235);
         var living=view.InitiativeOrder.Where(id=>life.GetValueOrDefault(id)>0).ToArray();
+        int shown=Math.Min(12,living.Length);
+        float timelineWidth=104+shown*50+(living.Length>12?40:0)+(view.NextInitiativeOrder is {Count:>0}?216:0);
+        HPanel(HR(278,15,Math.Min(1170,timelineWidth),65),new Color("0d1222d7"));
         HText("CE TOUR",290,46,13,HorizonLayout.Gold,79);
         float x=370;float gap=50;int max=12;
         foreach(var id in living.Take(max))
@@ -166,7 +172,11 @@ public partial class SideBattle
             DrawLine(HP(x+5,25),HP(x+5,68),new Color(HorizonLayout.Gold,.4f));x+=20;HText("SUITE PRÉVUE",x,46,12,muted,110);x+=116;
             foreach(var id in next.Where(id=>life.GetValueOrDefault(id)>0).Take(2)){var r=HR(x,28,34,34);Portrait(id,r);portraitTargets.Add((id,r));x+=43;}
         }
-        if(Active is {} a&&phase=="ready")HText("À VOUS    "+a.Combatant.DisplayName+" · "+Rank(a.Rank),42,682,24,HorizonLayout.Gold,435,false,true);
+        if(Active is {} a&&phase=="ready")
+        {
+            HPanel(HR(34,650,445,43),new Color("0d1222d7"));
+            HText("À VOUS    "+a.Combatant.DisplayName+" · "+Rank(a.Rank),42,682,24,HorizonLayout.Gold,435,false,true);
+        }
     }
     private void HorizonActiveGauge()
     {
@@ -232,7 +242,6 @@ public partial class SideBattle
     private void HorizonReadyHud()
     {
         portraitTargets.Clear();HorizonTimeline();HorizonParty();HorizonActiveGauge();HorizonEnemyDetails();
-        HText("■ Altération",670,1031,15,HorizonLayout.Debuff,140);HText("■ Bonus",820,1031,15,HorizonLayout.Buff,128);HText("×2 Charges    3t Tours restants",960,1031,15,HorizonLayout.Muted,400);
         if(panel=="target"){HorizonTargetPanel();return;}
         if(panel=="items"){DrawBattleItems();return;}
         if(panel=="move"){DrawRanks();return;}
@@ -247,7 +256,7 @@ public partial class SideBattle
                 if(card.Magnitudes is {Length:>0})LabelAt(string.Join(" · ",card.Magnitudes),dock.Position.X+12,dock.End.Y-6,13,muted,dock.Size.X-24);
             }
         }
-        if(TutorialAction!=null){Box(430,775,800,55,new Color("171326dd"));LabelAt(TutorialTitle(),442,797,16,gold,780);LabelAt(TutorialInstruction(),442,817,15,ink,780);}
-        if(hint!=""&&panel=="")HText(hint,42,650,15,HorizonLayout.Gold,425);
+        if(TutorialAction!=null&&!HorizonModalOpen){HPanel(new Rect2(430,775,800,55),new Color("111426e6"));LabelAt(TutorialTitle(),442,797,16,gold,780);LabelAt(TutorialInstruction(),442,817,15,ink,780);}
+        if(hint!=""&&panel==""){HPanel(HR(34,624,445,24),new Color("0d1222d7"));HText(hint,42,643,15,HorizonLayout.Gold,425);}
     }
 }

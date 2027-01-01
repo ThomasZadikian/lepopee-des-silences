@@ -60,6 +60,20 @@ internal partial class HorizonDialog:Control
         var row=new HBoxContainer();v.AddChild(row);row.AddChild(Label(title,24,Gold,serif,true));var badge=Label(tag,12,Gold);badge.SizeFlagsHorizontal=SizeFlags.ShrinkEnd;row.AddChild(badge);
         if(!string.IsNullOrEmpty(meta))v.AddChild(Label(meta,14,HorizonLayout.Muted,wrap:true));if(!string.IsNullOrEmpty(detail))v.AddChild(Label(detail,15,Text,wrap:true));return card;
     }
+    internal Button Guide(string heading,string text,string label,Action next)
+    {
+        CloseButton.Disabled=true;
+        foreach(var tab in Tabs.Values)tab.Disabled=true;
+        var panel=(Panel)scroll!.GetParent();
+        const float h=172;
+        scroll.Size=new(scroll.Size.X,scroll.Size.Y-h-8);
+        var foot=new PanelContainer{Position=new(18,PanelBounds.Size.Y-h-16),Size=new(PanelBounds.Size.X-36,h),MouseFilter=MouseFilterEnum.Stop};
+        foot.AddThemeStyleboxOverride("panel",Style(new Color("222638"),new Color("ac956077"),9));panel.AddChild(foot);
+        var v=new VBoxContainer();v.AddThemeConstantOverride("separation",6);foot.AddChild(v);
+        v.AddChild(Label(heading,14,Gold,wrap:true));v.AddChild(Label(text,16,Text,wrap:true));
+        var button=Button(label,next,true);v.AddChild(button);
+        return button;
+    }
     internal void Reveal(Control c)=>Callable.From(()=>{if(IsInstanceValid(c)&&IsInstanceValid(scroll)&&IsInsideTree()&&!IsQueuedForDeletion())scroll!.EnsureControlVisible(c);}).CallDeferred();
 
 }

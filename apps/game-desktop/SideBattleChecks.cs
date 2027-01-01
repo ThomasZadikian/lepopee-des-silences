@@ -540,6 +540,8 @@ public partial class SideBattle
            ImpactLines(missed,false).Single().Text!="Raté"||
            ImpactLines(dodged,false).Single().Text!="Esquive"||
            ImpactLines(immune,false).Single().Text!="Intouchable"||
+           !ImpactLines(landed with{Effectiveness="Weak"},false).Select(l=>l.Text).SequenceEqual(["Faible","-21 PV"])||
+           !ImpactLines(landed with{Effectiveness="Resistant"},false).Select(l=>l.Text).SequenceEqual(["Résisté","-21 PV"])||
            !Readout(landed).Contains("-21 PV")||!Readout(guarded).Contains("21 absorbés"))
             throw new Exception("Les impacts résolus doivent afficher leurs dégâts, soins et garde près de la cible, sans inventer de dégâts.");
         var tick=TacticalCombatEventDto.Tick(enemy.Id,"Loup",[periodic with{PeriodicEffect=new("Poison",[enemy.Id])}]);
@@ -1176,11 +1178,12 @@ public partial class SideBattle
         if(profileLesson!=0||panel!="inspect")
             throw new Exception("Le clic réel doit ouvrir la fiche analysée du loup.");
         GD.Print("CLEARING_POINTER_TARGET_OK");
-        if(dossier==null||dossier.GetParent()!=horizonLayer||horizonLayer?.Layer!=100||dossier.Name!="EnemyBattleDossier")
-            throw new Exception("Le dossier guidé doit conserver sa fiche historique dans la couche modale prioritaire.");
-        var lessons=dossier!.Lessons;
-        if(profileLesson!=0||lessons.Count<10||!lessons.Any(r=>r.Key=="talents")||lessons.Any(r=>string.IsNullOrEmpty(r.Explanation)))
-            throw new Exception("Le dossier guidé doit présenter les statistiques et l’accès à l’atlas.");
+        if(!HorizonModalOpen||horizonDialog==null||horizonDialog.GetParent()!=horizonLayer||horizonLayer?.Layer!=100||
+           horizonDialog.Tabs.Count!=3||!horizonDialog.CloseButton.Disabled)
+            throw new Exception("Le dossier guidé doit utiliser le même composant Horizon modal.");
+        var lessons=guideLessons;
+        if(profileLesson!=0||lessons.Length<10||!lessons.Any(r=>r.Key=="talents")||lessons.Any(r=>string.IsNullOrEmpty(r.Explanation)))
+            throw new Exception("Le dossier guidé doit présenter les statistiques et les talents.");
         string[] requiredLessons=["identity","level","vitality","guard","mana","charge","branch","bonus","talents","register","attack","defense","magic-attack","magic-defense","speed","focus","affinities","affinity-fire","skill-skill.wolf.bite"];
         if(!requiredLessons.All(key=>lessons.Any(l=>l.Key==key))||
             !lessons.Single(l=>l.Key=="vitality").Explanation.Contains("100")||
@@ -1192,43 +1195,34 @@ public partial class SideBattle
             !lessons.Single(l=>l.Key=="affinities").Explanation.Contains("50 %")||
             !lessons.Single(l=>l.Key=="affinity-fire").Explanation.Contains("Feu"))
             throw new Exception("Chaque donnée du vrai dossier doit avoir une explication concrète.");
-        for(int i=0;i<lessons.Count;i++)
+        for(int i=0;i<lessons.Length;i++)
         {
-            if(profileLesson!=i||CurrentLesson!=lessons[i])throw new Exception("Surbrillance du dossier désynchronisée.");
-            if(lessons[i].Trigger is Button trigger)
+            if(profileLesson!=i||CurrentLesson!=lessons[i]||horizonTab!=lessons[i].Tab||
+               horizonDialog==null||horizonDialog.Tabs.Values.Any(b=>!b.Disabled))
+                throw new Exception("Le tutoriel doit afficher son onglet dans la fiche Horizon et ne pas permettre de sauter des étapes.");
+            CloseHorizonModal();
+            if(profileLesson!=i||!HorizonModalOpen)throw new Exception("La fermeture ne doit pas sauter le tutoriel.");
+            if(lessons[i].Key=="talents")
             {
-                if(trigger.Disabled||TutorialFocusButton()!=trigger)throw new Exception("Voir les talents doit briller.");
-                trigger.EmitSignal(Button.SignalName.Pressed);
-                if(!AtlasOpen||!AtlasPoints().Any(p=>p.Rank==0&&p.Entry?.Name=="Morsure")||atlasCore==null)
-                    throw new Exception("L’Atlas des Veilles doit afficher le talent inné véritable.");
-                if(!atlasBack!.Disabled)throw new Exception("Le tutoriel doit attendre la lecture du talent.");
-                atlasCore.EmitSignal(Button.SignalName.Pressed);
-                if(atlasSelected!=0||atlasLesson!=1||!atlasBack!.Disabled||
-                    !AtlasExplanation().Contains("niveau 1"))
-                    throw new Exception("Le talent inné doit être expliqué avant le retour.");
-                CloseEnemyAtlas();
-                if(!AtlasOpen)throw new Exception("Le joueur ne peut pas sauter les explications des talents.");
-                for(int step=1;step<AtlasLastLesson;step++)
+                for(int step=0;step<=GuideTalentLast;step++)
                 {
-                    if(atlasLesson!=step||atlasNext==null||TutorialFocusButton()!=atlasNext||!atlasBack!.Disabled)
-                        throw new Exception("Chaque explication de talent doit demander sa propre validation.");
-                    if(step==2&&!AtlasExplanation().Contains("Morsure"))throw new Exception("Le fonctionnement de Morsure doit être expliqué.");
-                    atlasNext.EmitSignal(Button.SignalName.Pressed);
+                    if(guideTalentStep!=step||guideButton==null||TutorialFocusButton()!=guideButton||horizonTab!="Talents")
+                        throw new Exception("Les talents doivent être expliqués dans l’onglet Horizon.");
+                    if(step==2&&!GuideExplanation.Contains("Morsure"))throw new Exception("Morsure doit être expliquée.");
+                    if(step==GuideTalentLast&&!GuideExplanation.Contains("10 %"))throw new Exception("Le bonus de talent doit être expliqué.");
+                    guideButton.EmitSignal(Button.SignalName.Pressed);
                 }
-                if(atlasLesson!=AtlasLastLesson||atlasBack!.Disabled||!AtlasExplanation().Contains("10 %")||
-                   TutorialFocusButton()!=atlasBack)throw new Exception("Les anneaux et le bonus de talents doivent être expliqués avant le retour.");
-                atlasBack.EmitSignal(Button.SignalName.Pressed);
-                if(AtlasOpen||profileLesson!=i+1)throw new Exception("Retour au dossier incorrect.");
             }
             else
             {
-                if(TutorialFocusButton()?.Text.StartsWith("Suivant")!=true)throw new Exception("L’étape suivante doit briller.");
-                Press("Suivant");
+                if(guideButton==null||TutorialFocusButton()!=guideButton||!guideButton.Text.StartsWith("Suivant"))
+                    throw new Exception("L’étape suivante doit briller.");
+                guideButton.EmitSignal(Button.SignalName.Pressed);
             }
         }
-        if(profileLesson!=lessons.Count||TutorialFocusButton()?.Text.StartsWith("Terminer")!=true)
+        if(profileLesson!=lessons.Length||guideButton?.Text.StartsWith("Terminer")!=true)
             throw new Exception("L’explication finale de l’analyse est absente.");
-        Press("Terminer");
+        guideButton.EmitSignal(Button.SignalName.Pressed);
         inspecting=wolfId;Browse("inspect");
         if(!HorizonModalOpen||horizonDialog?.Tabs.ContainsKey("Talents")!=true||buttons.Any(b=>b.Text=="Se déplacer"&&!b.Disabled))
             throw new Exception("Le dossier ordinaire doit rester modal et empêcher les commandes derrière lui.");

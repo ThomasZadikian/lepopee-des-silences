@@ -12,8 +12,8 @@ public partial class SideBattle
         if(h.Dodged){yield return new("Esquive",gold);yield break;}
         if(h.Missed){yield return new("Raté",gold);yield break;}
         if(h.Effectiveness=="Immune"){yield return new("Intouchable",gold);yield break;}
-        if(h.Effectiveness=="Weak")yield return new("Faiblesse élémentaire",new Color("ffb0a1"));
-        if(h.Effectiveness=="Resistant")yield return new("Résistance élémentaire",new Color("a7dbe6"));
+        if(h.Effectiveness=="Weak")yield return new("Faible",new Color("ffb0a1"));
+        if(h.Effectiveness=="Resistant")yield return new("Résisté",new Color("a7dbe6"));
         if(h.LightningMarkConsumed)yield return new("Éclair · marque consumée",new Color("bbdef3"));
         if(h.FireAbsorbed)yield return new("Absorption des flammes",new Color("f6c886"));
         if(h.Critical)yield return new(h.VitalityDelta<0?"✦ Soin critique":"✦ Coup critique",gold);
@@ -139,11 +139,17 @@ public partial class SideBattle
         foreach(var group in readouts.Skip(first).Take(count))
         {
             var b=group.Box;
-            Veilles.Panel(this,b,new Color(surface,.87f*a),new Color(edge,.86f*a));
-            LabelAt(group.Name,b.Position.X+5,b.Position.Y+20,16,new Color(gold,a),b.Size.X-10,true);
+            // The dark scrim is measured per line, not a bordered damage card.
+            // Target identity is only needed when the dense fallback is detached.
+            void Floating(string text,float baseline,int size,Color tint)
+            {
+                float width=Math.Min(b.Size.X-6,ThemeDB.FallbackFont.GetStringSize(text,fontSize:size).X+14);
+                DrawRect(new Rect2(b.GetCenter().X-width/2,baseline-size,width,size+7),new Color(.035f,.045f,.085f,.72f*a));
+                LabelAt(text,b.Position.X+3,baseline,size,new Color(tint,a),b.Size.X-6,true);
+            }
+            if(impactFooter)Floating(group.Name,b.Position.Y+20,15,gold);
             for(int i=0;i<group.Lines.Length;i++)
-                LabelAt(group.Lines[i].Text,b.Position.X+6,b.Position.Y+47+i*28,
-                    23,new Color(group.Lines[i].Ink,a),b.Size.X-12,true);
+                Floating(group.Lines[i].Text,b.Position.Y+ (impactFooter?47:23)+i*28,23,group.Lines[i].Ink);
         }
     }
 }

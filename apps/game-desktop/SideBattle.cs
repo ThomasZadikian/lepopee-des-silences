@@ -178,7 +178,7 @@ public partial class SideBattle : Control
     private void Reset(string key)
     {
         ResetStatusWindow();
-        pendingProfile=null;fromProfile=false;
+        pendingProfile=null;
         preset = key;
         if(!IsClearing&&bound==null)
         {

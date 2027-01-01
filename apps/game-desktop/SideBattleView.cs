@@ -656,7 +656,10 @@ public partial class SideBattle
             Center(cue.ActorName.ToUpperInvariant(),164,15,new Color(gold,feedback),false);
             LabelAt(ActionName(cue),538,204,36,new Color(ink,feedback),596,true,true);
             if(hit&&ArtResult(cue) is { } result)
+            {
+                DrawRect(new Rect2(538,229,596,26),new Color(.045f,.055f,.1f,.77f*feedback));
                 LabelAt(result,540,248,19,new Color(gold,feedback),592,true);
+            }
             // All resolved feedback, including heroic triggers, shares the same screen-space cards.
             if(hit)DrawImpactReadouts();
             return;
@@ -978,8 +981,6 @@ public partial class SideBattle
         // A skipped headless redraw has no new hit geometry. Retain the last
         // real rendered badge list until the next complete drawing pass.
         statusHits.Clear();
-        if(ProfileOpen&&!HorizonModalOpen){DrawProfile();checkingDraw=false;return;}
-        if(AtlasOpen){DrawEnemyAtlas();checkingDraw=false;return;}
         WorldTransform();
         if (!IsClearing && battleDepth==null) DrawBattleBackdrop();
         if(dreamSky!=null)DrawTextureRect(dreamSky.Texture,new Rect2(Vector2.Zero,Canvas),false);
@@ -1027,7 +1028,6 @@ public partial class SideBattle
         else Hud();
         checkingDraw=false;
         if(StatusOpen&&!HorizonModalOpen){DrawStatusWindow();return;}
-        if(panel=="inspect"&&profileLesson>=0)DrawProfileLesson();
         if (!HorizonModalOpen && panel is ("journal" or "meter" or "menu"))
         {
             DrawRect(new(Vector2.Zero, Canvas), new(.04f, .02f, .08f, .77f));

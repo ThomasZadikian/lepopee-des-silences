@@ -29,6 +29,7 @@ public partial class SideBattle
     }
     private void CloseHorizonModal()
     {
+        if(profileLesson>=0)return;
         if(StatusOpen){CloseStatus();return;}
         horizonTab="Essentiel";
         if(horizonReturn is {} previous)
@@ -41,6 +42,11 @@ public partial class SideBattle
     private bool HorizonModalInput(InputEvent e)
     {
         if(!HorizonModalOpen)return false;
+        if(profileLesson>=0)
+        {
+            if(e is InputEventKey{Pressed:true,Echo:false} guideKey&&guideKey.Keycode is Key.Enter or Key.Space or Key.KpEnter)NextProfileLesson();
+            return true;
+        }
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
             if(k.Keycode is Key.Escape or Key.I){CloseHorizonModal();return true;}
@@ -55,12 +61,13 @@ public partial class SideBattle
     }
     private bool HorizonModalControls()
     {
-        // Dossier tutorial remains its authored sequence, not replaced by a shortcut.
-        bool inspect=panel is "analysis" or "inspect" && profileLesson<0;
+        // Guided and ordinary inspection share exactly the same shell and tabs.
+        bool inspect=panel is "analysis" or "inspect";
+        bool guided=inspect&&profileLesson>=0;
+        if(guided)horizonTab=CurrentLesson?.Tab??"Essentiel";
         bool report=panel is "journal" or "meter" or "menu";
         if(!StatusOpen&&!inspect&&!report){HideHorizonModal();return false;}
         HideHorizonModal();
-        if(inspect&&dossier!=null){dossier.Hide();dossier.QueueFree();dossier=null;}
         if(StatusOpen&&StatusOwner is {} owner)
         {
             var seat=seats.FirstOrDefault(x=>x.Id==owner.Id);var face=seat==null?null:Tex(PortraitPath(seat,false));
@@ -73,10 +80,11 @@ public partial class SideBattle
             var c=unit.Combatant;bool player=c.Side=="Player",known=player||Readable(unit);bool concealed=c.SourceDefinitionKey==Run.HallExitGuardEnemyKey;
             var seat=seats.FirstOrDefault(x=>x.Id==c.Id);var picture=seat==null?null:Tex(PortraitPath(seat,false));
             var dialog=new HorizonDialog();string sub=known?$"Niveau {unit.Level??1} · {RarityFrench(c.Rarity)} · {BattleDossierPanel.Register(c.NaturalEmotionalRegister)} · {Rank(unit.Rank)}":"Analyse requise";
-            dialog.Build("FICHE DE COMBAT",c.DisplayName,sub,picture,serif,known?["Essentiel","Statistiques","Talents"]:[],horizonTab,tab=>{horizonTab=tab;Controls();},CloseHorizonModal);
+            dialog.Build("FICHE DE COMBAT",c.DisplayName,sub,picture,serif,known?["Essentiel","Statistiques","Talents"]:[],horizonTab,tab=>{if(guided)return;horizonTab=tab;Controls();},CloseHorizonModal);
             if(!known)dialog.Line(concealed?"Les informations de cet adversaire sont dissimulées.":"Les statistiques, affinités et talents seront révélés après Analyse de Satyr.",HorizonLayout.Muted);
             else if(horizonTab=="Statistiques")
             {
+                dialog.Line("Élément naturel : "+BattleDossierPanel.Register(c.NaturalEmotionalRegister),HorizonLayout.Muted);
                 dialog.StatGrid(new (string,string)[]{("PV maximum",c.MaxVitality.ToString()),("PM maximum",c.MaxMana.ToString()),("Garde",c.Guard.ToString()),("Attaque physique",c.AttackPower.ToString()),("Défense physique",c.Defense.ToString()),("Attaque magique",c.MagicAttack.ToString()),("Défense magique",c.MagicDefense.ToString()),("Vitesse",c.Speed.ToString()),("Focus",c.Focus.ToString()),("Bonus de précision",$"{c.HitChanceBonusPercent:+0;-0;0} %"),("Esquive",c.Evasion.ToString()),("Bonus critique",$"{c.CriticalChanceBonusPercent:+0;-0;0} %")});
                 WriteAffinities(dialog,c);
             }
@@ -103,7 +111,8 @@ public partial class SideBattle
                 if(!player&&CampaignEnemyCatalog.Find(c.SourceDefinitionKey) is {} reward){dialog.Section("Récompenses");dialog.Line($"{reward.BaseExperience} XP de base · participation et rareté selon les règles de progression.",HorizonLayout.Muted);}
                 if(c.StatusEffects.Count>0){dialog.Section("États actifs");foreach(var e in HorizonOrdered(c))dialog.Line(StatusCaption(e),StatusInk(e));}
             }
-            if(!player){dialog.Section("Ennemis présents");var row=new HBoxContainer();dialog.Body.AddChild(row);foreach(var e in EnemiesInPlay()){var id=e.Combatant.Id;row.AddChild(HorizonDialog.Button(e.Combatant.DisplayName,()=>{inspecting=id;Controls();},id==inspecting));}}
+            if(guided)guideButton=dialog.Guide(GuideTitle,GuideExplanation,profileLesson<DossierLessonCount?"Suivant   →":"Terminer   →",NextProfileLesson);
+            if(!player&&!guided){dialog.Section("Ennemis présents");var row=new HBoxContainer();dialog.Body.AddChild(row);foreach(var e in EnemiesInPlay()){var id=e.Combatant.Id;row.AddChild(HorizonDialog.Button(e.Combatant.DisplayName,()=>{inspecting=id;Controls();},id==inspecting));}}
             horizonDialog=dialog;HorizonLayer().AddChild(dialog);return true;
         }
         if(report)
