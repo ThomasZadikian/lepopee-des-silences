@@ -77,10 +77,10 @@ public partial class SideBattle : Control
     private string? TutorialAction => IsClearing && !Ended ?
         (view.RoundNumber==4 && !inspectionLessonComplete ? ClearingEncounter.InspectAction : ClearingEncounter.RequiredAction(view.RoundNumber)) : null;
     private bool Ended => view.Status != "Active";
-    private Vector2 Canvas => new(1672, 941);
+    private Vector2 Canvas => HorizonLayout.Logical;
     private const float ArenaScale=1.5f;
     private Dictionary<Guid,BattleProjection.Frame> ProjectFormation(BattleProjection.Seat[] formation) =>
-        stage==BattleStage.MinaDream?ProjectDreamFormation(formation):BattleProjection.Project(formation, Canvas, ArenaScale, stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview or BattleStage.AnnexEncounter
+        stage==BattleStage.MinaDream?ProjectDreamFormation(formation):HorizonLayout.Project(formation, Canvas, ArenaScale, stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview or BattleStage.AnnexEncounter
             ? BattleProjection.FloorProfile.PrologueUnderground : BattleProjection.FloorProfile.Historical);
 
     private Texture2D Tex(string file)
@@ -116,7 +116,7 @@ public partial class SideBattle : Control
             if(audioMap!=null)ExplorationSoundscape.Attach(this,audioMap,()=>Canvas*.5f);
 
             smoke = args.Contains("--clearing-intro-smoke") || args.Contains("--training-smoke") ||
-                IsClearing&&args.Contains("--desktop-flow-smoke");
+                IsClearing&&args.Contains("--desktop-flow-smoke") || args.Contains("--horizon-proof-smoke")||args.Any(a=>a.StartsWith("--horizon-capture="));
             automatic = args.Contains("--clearing-intro-autoplay") || args.Contains("--battle-autoplay");
             serif = GD.Load<Font>("res://assets/notebook/Cormorant-Bold.ttf");
             if (IsClearing)
@@ -158,6 +158,7 @@ public partial class SideBattle : Control
             {
                 smoke=true;CallDeferred(nameof(VerifyFolieFlowDeferred));
             }
+            else if(stage==BattleStage.Training&&(args.Contains("--horizon-proof-smoke")||args.Any(a=>a.StartsWith("--horizon-capture="))))CallDeferred(nameof(HorizonProofDeferred));
             else if (smoke) CallDeferred(nameof(VerifyDeferred));
         }
         catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }
@@ -181,9 +182,9 @@ public partial class SideBattle : Control
         preset = key;
         if(!IsClearing&&bound==null)
         {
-            bool lavis=key is BattleCharsetReference.Arts or BattleCharsetReference.Talents or BattleCharsetReference.Analysis or BattleCharsetReference.Earth or BattleCharsetReference.Wind or BattleCharsetReference.MinaEarth or BattleCharsetReference.MinaWind or BattleCharsetReference.MinaDark or BattleCharsetReference.HizumiLight or BattleCharsetReference.HizumiWater;
-            backdrop=lavis||key==BattleCharsetReference.Key?"battle-stage/hall-vitraux.webp":"training/island-stage.svg";
-            roomName=lavis?"Hall · Atelier du lavis":key==BattleCharsetReference.Key?"Hall · comparaison des charsets":"Île · Atelier de combat";
+            bool lavis=key is BattleCharsetReference.Arts or BattleCharsetReference.Talents or BattleCharsetReference.Analysis or BattleCharsetReference.Earth or BattleCharsetReference.Wind or BattleCharsetReference.MinaEarth or BattleCharsetReference.MinaWind or BattleCharsetReference.MinaDark or BattleCharsetReference.HizumiLight or BattleCharsetReference.HizumiWater or BattleCharsetReference.Horizon;
+            backdrop=key==BattleCharsetReference.Horizon?"battle-stage/prologue-souterrain.webp":lavis||key==BattleCharsetReference.Key?"battle-stage/hall-vitraux.webp":"training/island-stage.svg";
+            roomName=key==BattleCharsetReference.Horizon?"Folie · Preuve Horizon":lavis?"Hall · Atelier du lavis":key==BattleCharsetReference.Key?"Hall · comparaison des charsets":"Île · Atelier de combat";
             Tex(backdrop);
         }
         session = bound ?? SideBattleSession.Start(key,collectedHerb);
@@ -192,7 +193,7 @@ public partial class SideBattle : Control
         collectedHerb=null;ResetTutorial();
         finished=false;movement=null;flurryStrike=0;pendingOrder=null;ResetScriptedReplay();
         queue.Clear(); journal.Clear(); life.Clear();hitAt.Clear();portraitTargets.Clear();
-        cue = null; panel = hint = ""; selection = null; page = 0;
+        cue = null; panel = hint = ""; selection = null; page = 0; horizonReturn=null; horizonTab="Essentiel";
         Sync();
         CampaignMusic.From(this)?.BeginBattle(this,view.Status,battleTheme);
         // Opening AI activations have already been committed. Reconstruct the visual start
@@ -439,7 +440,7 @@ public partial class SideBattle : Control
             Finish();
             return;
         }
-        if (phase == "ready" && automatic && !StatusOpen && !TutorialModal && !busy && (autoWait -= dt) <= 0 && Active is { } actor)
+        if (phase == "ready" && automatic && !HorizonModalOpen && !StatusOpen && !TutorialModal && !busy && (autoWait -= dt) <= 0 && Active is { } actor)
         {
             if (selection != null) { Choose(selection.Targets.First()); }
             else if (TutorialAction == PorteurInnate.Key)

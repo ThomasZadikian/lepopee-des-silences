@@ -87,6 +87,29 @@ public sealed class SatyrFlameTests
     }
 
     [Fact]
+    public void HorizonProjectedTargetsRetainProtocolCenterAndExposeExactRecipients()
+    {
+        var (battle,satyr,ally,enemy,other)=Fight(ice:true);
+        var before=battle.InitiativeOrder.ToArray();var active=battle.ActiveCombatantId;var mana=satyr.Mana;
+        var dto=Leds.GameEngine.Application.Combats.Dtos.TacticalCombatRuntimeDto.FromDomain(battle);
+        var skills=dto.Allies.Single(u=>u.Combatant.Id==satyr.Id.Value).Combatant.Skills;
+        foreach(var key in new[]{SatyrTalents.ManaBreath,SatyrTalents.IceTerrain})
+        {
+            var skill=skills.Single(s=>s.Key==key);
+            skill.LegalTargetIds.Should().Equal(satyr.Id.Value);
+            skill.AffectedTargetsByCenter![satyr.Id.Value].Should().BeEquivalentTo(new[]{enemy.Id.Value,other.Id.Value});
+        }
+        var self=skills.Single(s=>s.Key==SatyrTalents.FrostArmor);
+        self.LegalTargetIds.Should().Equal(satyr.Id.Value);self.AffectedTargetsByCenter![satyr.Id.Value].Should().Equal(satyr.Id.Value);
+        dto.NextInitiativeOrder.Should().Equal(battle.PreviewInitiativeOrder());
+        battle.InitiativeOrder.Should().Equal(before);battle.ActiveCombatantId.Should().Be(active);satyr.Mana.Should().Be(mana);
+        other.ApplyVitalityDamage(other.CurrentVitality);
+        battle.PreviewInitiativeOrder().Should().NotContain(other.Id.Value);
+        var after=Leds.GameEngine.Application.Combats.Dtos.TacticalCombatRuntimeDto.FromDomain(battle);
+        after.Allies.Single(u=>u.Combatant.Id==satyr.Id.Value).Combatant.Skills.Single(s=>s.Key==SatyrTalents.ManaBreath).AffectedTargetsByCenter![satyr.Id.Value].Should().Equal(enemy.Id.Value);
+    }
+
+    [Fact]
     public void BurnAppliesAnActualStatusAndFireAbsorptionHealsWithoutConsumingGuard()
     {
         var (battle,satyr,ally,enemy,_)=Fight();

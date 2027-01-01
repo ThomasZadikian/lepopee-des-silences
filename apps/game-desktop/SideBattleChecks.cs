@@ -43,7 +43,7 @@ public partial class SideBattle
         await DrawPage("items");
         CommandKey(Key.Enter);
         await DrawPage("target");
-        if(!portraitTargets.Any(p=>p.Id==keyboardTarget && p.Bounds.Position.Y>700))
+        if(!portraitTargets.Any(p=>p.Id==keyboardTarget && p.Bounds.Position.X>=HorizonLayout.Party(0,party.Length).Position.X-1 && UnitAt(p.Bounds.GetCenter())==keyboardTarget))
             throw new Exception("Les alliés doivent rester ciblables par le portrait.");
         if(AttackTargetSelection||view.Enemies.Any(e=>GaugeFor(e.Combatant).Visible))
             throw new Exception("Le choix d'un soin ne doit pas révéler les jauges ennemies.");
@@ -87,16 +87,17 @@ public partial class SideBattle
         CommandKey(Key.R);
         await DrawPage("arts");
         CommandKey(Key.Enter);
-        FinishReplay();
+        await DrawPage("target");
+        if(HorizonRecipients.Count!=view.Enemies.Count)throw new Exception("Analyse doit présenter toutes les cibles avant l'ordre.");
+        CommandKey(Key.Enter);FinishReplay();
         await DrawPage("analysis");
         if(!HasAtlas || !view.Enemies.All(e=>e.CanInspect))
             throw new Exception("Analyse n’ouvre pas la fiche révélée.");
         CommandKey(Key.Enter);
-        await DrawPage("enemy-atlas");
-        CommandKey(Key.Down);
-        if(atlasSelected!=1)throw new Exception("Navigation entre les talents impossible.");
-        CommandKey(Key.Escape);
         await DrawPage("analysis");
+        if(horizonTab!="Talents"||horizonDialog?.Tabs.ContainsKey("Statistiques")!=true)throw new Exception("Navigation entre les talents impossible.");
+        horizonDialog.Tabs["Statistiques"].EmitSignal(Button.SignalName.Pressed);
+        if(horizonTab!="Statistiques")throw new Exception("Statistiques inaccessibles.");
         CommandKey(Key.Escape);
         CommandKey(Key.P);
         FinishReplay();
@@ -512,7 +513,7 @@ public partial class SideBattle
         _UnhandledInput(new InputEventMouseMotion{Position=point});
         if(keyboardTarget!=legal[0])throw new Exception("Le survol ne reprend pas la main.");
         _UnhandledInput(new InputEventMouseMotion{Position=Vector2.Zero});
-        if(keyboardTarget!=legal[0])throw new Exception("La cible doit rester stable en rejoignant Confirmer.");
+        if(keyboardTarget!=legal[0])throw new Exception("La cible doit rester stable hors de la zone de ciblage.");
         Browse("");
         if(AttackTargetSelection||GaugeFor(enemy).Visible)
             throw new Exception("La jauge ne s'efface pas immédiatement après l'annulation.");
@@ -740,6 +741,7 @@ public partial class SideBattle
 
     private void Verify()
     {
+        HorizonLayout.Verify();
         if(IsClearing)PrologueVisualChecks.VerifyLive(this,"duel");
         BattleScreen.Verify();
         CheckLayout(["porteur", "training-fist"], 1, [new(542.307f, 510.981f, 149.181f, 127.947f), new(1055.332f, 487.375f, 92.454f, 104.525f)]);
@@ -985,11 +987,8 @@ public partial class SideBattle
             if (panel != "" || Active.Rank != origin) throw new Exception("Annulation incorrecte.");
             Press("Se déplacer");
             var movingHero = Active.Combatant.Id;
-            if (rankCursor != origin || rankConfirm?.Disabled != true) throw new Exception("Le sélecteur conserve la destination annulée.");
-            ClickCombatPoint(RankTab(1).GetCenter());
-            if (rankCursor != "middle" || rankConfirm?.Disabled != false) throw new Exception("Sélection souris du milieu impossible.");
-            RankKey(Key.Enter);
-            Drain();
+            if (rankCursor != origin || rankConfirm!=null) throw new Exception("Le sélecteur conserve la destination annulée ou un bouton Confirmer.");
+            ClickCombatPoint(RankTab(1).GetCenter());Drain();
             if (view.Allies.Single(u => u.Combatant.Id == movingHero).Rank != "middle" || panel == "move")
                 throw new Exception("La destination confirmée ne correspond pas au déplacement.");
             GD.Print("RANK_SELECTOR_OK");
@@ -1012,18 +1011,17 @@ public partial class SideBattle
             Browse("");Press("Attaque");Choose(selection!.Targets.First());Drain();
             Reset("dummy-deni-4");Drain();
             inspecting=view.Enemies.First().Combatant.Id;Browse("inspect");
-            if(dossier==null||dossier.TalentsButton==null||!buttons.Any(b=>b.Text=="Attaque"))
-                throw new Exception("Le dossier normal doit rester latéral et non modal.");
-            dossier.TalentsButton.EmitSignal(Button.SignalName.Pressed);
-            var activePoints=AtlasPoints();
-            if(!AtlasOpen||activePoints.Count(p=>p.Rank>0)!=5||activePoints.Count(p=>p.Entry!=null)!=4)
-                throw new Exception("L’atlas doit respecter les cinq anneaux et les seuls talents actifs.");
-            atlasNodes[3].EmitSignal(Button.SignalName.Pressed);
-            if(atlasSelected!=3)throw new Exception("Le détail du talent de branche est inaccessible.");
-            atlasBack!.EmitSignal(Button.SignalName.Pressed);
-            if(panel!="inspect"||dossier==null)throw new Exception("Retour au dossier normal incorrect.");
-            dossier.CloseButton.EmitSignal(Button.SignalName.Pressed);
-            if(panel!=""||dossier!=null)throw new Exception("La fermeture doit rendre la main au combat.");
+            if(!HorizonModalOpen||horizonLayer?.Layer!=100||horizonDialog?.Tabs.ContainsKey("Talents")!=true||buttons.Any(b=>b.Text=="Attaque"))
+                throw new Exception("Le dossier doit être modal, au-dessus du combat et bloquer ses commandes.");
+            var talentEntries=roster.Single(u=>u.Combatant.Id==inspecting).Combatant.EnemyTalents?.Talents.Count??0;
+            horizonDialog.Tabs["Talents"].EmitSignal(Button.SignalName.Pressed);
+            if(horizonTab!="Talents"||talentEntries!=4||horizonDialog.Body.GetChildren().OfType<PanelContainer>().Count()<talentEntries)
+                throw new Exception("Le dossier doit présenter tous les talents acquis.");
+            horizonDialog.Tabs["Essentiel"].EmitSignal(Button.SignalName.Pressed);
+            if(horizonTab!="Essentiel"||panel!="inspect")throw new Exception("Retour au dossier incorrect.");
+            horizonDialog.CloseButton.EmitSignal(Button.SignalName.Pressed);
+            if(panel!=""||HorizonModalOpen)throw new Exception("La fermeture doit rendre la main au combat.");
+            GD.Print("HORIZON_DOSSIER_OK");
             GD.Print("NATIVE_DOSSIER_BRANCH_ATLAS_OK");
             Reset("talent-rafale"); Drain();
             Press("Talents");
@@ -1178,8 +1176,8 @@ public partial class SideBattle
         if(profileLesson!=0||panel!="inspect")
             throw new Exception("Le clic réel doit ouvrir la fiche analysée du loup.");
         GD.Print("CLEARING_POINTER_TARGET_OK");
-        if(!GetChildren().Any(n=>n.Name=="EnemyBattleDossier"))
-            throw new Exception("Le dossier guidé doit utiliser la fiche latérale historique et non une liste de texte.");
+        if(dossier==null||dossier.GetParent()!=horizonLayer||horizonLayer?.Layer!=100||dossier.Name!="EnemyBattleDossier")
+            throw new Exception("Le dossier guidé doit conserver sa fiche historique dans la couche modale prioritaire.");
         var lessons=dossier!.Lessons;
         if(profileLesson!=0||lessons.Count<10||!lessons.Any(r=>r.Key=="talents")||lessons.Any(r=>string.IsNullOrEmpty(r.Explanation)))
             throw new Exception("Le dossier guidé doit présenter les statistiques et l’accès à l’atlas.");
@@ -1232,13 +1230,13 @@ public partial class SideBattle
             throw new Exception("L’explication finale de l’analyse est absente.");
         Press("Terminer");
         inspecting=wolfId;Browse("inspect");
-        if(dossier==null||dossier.TalentsButton==null||dossier.CloseButton.Disabled||!buttons.Any(b=>b.Text=="Se déplacer"&&!b.Disabled))
-            throw new Exception("Le dossier ordinaire doit rester visible sans bloquer les commandes.");
-        dossier.TalentsButton.EmitSignal(Button.SignalName.Pressed);
-        if(!AtlasOpen)throw new Exception("Le dossier doit rester réutilisable en dehors du tutoriel.");
-        atlasBack!.EmitSignal(Button.SignalName.Pressed);
+        if(!HorizonModalOpen||horizonDialog?.Tabs.ContainsKey("Talents")!=true||buttons.Any(b=>b.Text=="Se déplacer"&&!b.Disabled))
+            throw new Exception("Le dossier ordinaire doit rester modal et empêcher les commandes derrière lui.");
+        horizonDialog.Tabs["Talents"].EmitSignal(Button.SignalName.Pressed);
+        if(horizonTab!="Talents")throw new Exception("Le dossier doit rester réutilisable en dehors du tutoriel.");
+        horizonDialog.Tabs["Essentiel"].EmitSignal(Button.SignalName.Pressed);
         if(panel!="inspect")throw new Exception("Le retour à la fiche ne doit pas la fermer.");
-        dossier!.CloseButton.EmitSignal(Button.SignalName.Pressed);
+        horizonDialog.CloseButton.EmitSignal(Button.SignalName.Pressed);
         GD.Print("NATIVE_DOSSIER_ATLAS_OK");
         GD.Print("CLEARING_DOSSIER_EXPLANATIONS_OK");
         if(TutorialAction!="move"||panel!=""||view.RoundNumber!=4||TutorialFocusButton()?.Text!="Se déplacer")
@@ -1293,14 +1291,14 @@ public partial class SideBattle
             meterButton!.EmitSignal(Button.SignalName.Pressed);
             if(panel!="meter"||(verdict&&Report().Length==0))
                 throw new Exception("Le relevé développeur doit rester consultable.");
-            buttons.Single(b=>b.Text=="Retour").EmitSignal(Button.SignalName.Pressed);
+            (horizonDialog??throw new Exception("Fenêtre de journal absente.")).CloseButton.EmitSignal(Button.SignalName.Pressed);
         }
         else
         {
             Browse("meter");
             if(panel!=prior)throw new Exception("Le relevé ne doit pas être ouvrable en mode joueur.");
         }
-        if(!verdict&&!buttons.Any(b=>b.Text.StartsWith("Journal de combat"))||
+        if(!verdict&&!buttons.Any(b=>b.Text.StartsWith("Journal"))||
             verdict&&!buttons.Any(b=>b.Text.StartsWith("Continuer")))
             throw new Exception("Le journal joueur et le retour doivent rester disponibles.");
         GD.Print($"BATTLE_METER_ACCESS_OK {(developer?"developer":"player")} {(verdict?"verdict":"ready")}");

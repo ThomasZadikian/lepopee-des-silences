@@ -36,7 +36,7 @@ public partial class SideBattle
             }
         }
         var align = center ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-        DrawStringOutline(f, new(x, y), text, align, width, size, 3, new(0, 0, 0, .7f*(color?.A??1f)));
+        DrawStringOutline(f, new(x, y), text, align, width, size, phase=="ready"&&!TutorialModal?1:3, new(0, 0, 0, .7f*(color?.A??1f)));
         DrawString(f, new(x, y), text, align, width, size, color ?? ink);
     }
     private void Center(string s, float y, int size, Color? c = null, bool title = true) => LabelAt(s, 0, y, size, c, 1672, true, title);
@@ -430,8 +430,8 @@ public partial class SideBattle
                 var contact=GroundContact(s.Id);
                 DrawContactShadow(contact.Ground,rect.Size.X,contact.Lift);
             }
-            bool target=selection?.Targets.Contains(s.Id)==true;
-            var halo=BattleTargetHalo.Resolve(showHalo,life[s.Id]>0,panel=="target",target,hovered==s.Id,s.Ally,elapsed,reduced);
+            bool target=selection?.Targets.Contains(s.Id)==true||HorizonRecipients.Contains(s.Id);
+            var halo=BattleTargetHalo.Resolve(showHalo,life[s.Id]>0,panel=="target",target,hovered==s.Id||HorizonRecipients.Contains(s.Id)&&HorizonRecipients.Count>1,s.Ally,visualClock,reduced);
             // Enemy intention is red on the threatened silhouette only, before
             // the action begins; it is not a selectable-ally indication.
             if(threatPreview&&cue?.ThreatenedTargetIds?.Contains(s.Id)==true)
@@ -482,7 +482,7 @@ public partial class SideBattle
                 DrawTextureRect(SoftGlow,new Rect2(lamp-Vector2.One*9,Vector2.One*18),false,new Color(1,.83f,.32f,.74f*pulse));
             }
             if(vanish>0)DrawSpectralWisps(rect,vanish);
-            if(target&&panel=="target"&&selection!=null)
+            if(target&&panel=="target"&&selection!=null&&HorizonRecipients.Count<=1)
             {
                 int index=Array.IndexOf(selection.Targets,s.Id);
                 if(index is >=0 and <9)
@@ -537,9 +537,9 @@ public partial class SideBattle
     private List<Rect2> LabelObstacles()
     {
         var blocked=frames.Values.Select(f=>f.Bounds).ToList();
-        blocked.Add(new(495,0,682,187));      // initiative
-        blocked.Add(new(1280,595,383,210));   // reports
-        blocked.Add(new(412,634,848,175));    // tutorial and command dock
+        blocked.Add(HorizonLayout.R(290,0,1100,100));
+        blocked.Add(HorizonLayout.R(1548,590,346,460));
+        blocked.Add(HorizonLayout.R(34,535,450,505));
         return blocked;
     }
     // Reserve room beside the projected unit without moving any combatant.
@@ -604,6 +604,7 @@ public partial class SideBattle
     }
     private void Hud()
     {
+        if(phase=="ready"){HorizonReadyHud();return;}
         portraitTargets.Clear();
         var order=view.InitiativeOrder.ToArray();
         const float gap=16, size=55;
@@ -646,6 +647,7 @@ public partial class SideBattle
         }
         if (phase == "action" && cue != null)
         {
+            HorizonParty();
             // The arena is allowed a genuine quiet beat: no action banner, readouts
             // or command controls remain after this fade, before the next cue.
             float feedback=ActionFeedbackAlpha;
@@ -976,7 +978,7 @@ public partial class SideBattle
         // A skipped headless redraw has no new hit geometry. Retain the last
         // real rendered badge list until the next complete drawing pass.
         statusHits.Clear();
-        if(ProfileOpen){DrawProfile();checkingDraw=false;return;}
+        if(ProfileOpen&&!HorizonModalOpen){DrawProfile();checkingDraw=false;return;}
         if(AtlasOpen){DrawEnemyAtlas();checkingDraw=false;return;}
         WorldTransform();
         if (!IsClearing && battleDepth==null) DrawBattleBackdrop();
@@ -990,7 +992,7 @@ public partial class SideBattle
             DrawClearingForeground();DrawAnnexLayer(true);
             ScreenTransform();DrawVictory();checkingDraw=false;return;
         }
-        DrawRankGround();DrawIceGround();DrawShadowSeals();DrawHizumiHaloGround();MarkFormation();DrawCombatVeil();DrawInvocationLight();DrawImpactPigment();DrawArtSeal();DrawDreamEyeLight();
+        HorizonRankLines();DrawRankGround();DrawIceGround();DrawShadowSeals();DrawHizumiHaloGround();MarkFormation();DrawCombatVeil();DrawInvocationLight();DrawImpactPigment();DrawArtSeal();DrawDreamEyeLight();
         Figures();DrawMaterializedOurson();DrawMinaWindPersistentBeat();DrawPersistentFigures();DrawAnnexEffects(persistent:true);
         battleDepth?.DrawForeground(this,visualClock,reduced);
         DrawClearingForeground();DrawAnnexLayer(true);
@@ -1024,9 +1026,9 @@ public partial class SideBattle
         }
         else Hud();
         checkingDraw=false;
-        if(StatusOpen){DrawStatusWindow();return;}
+        if(StatusOpen&&!HorizonModalOpen){DrawStatusWindow();return;}
         if(panel=="inspect"&&profileLesson>=0)DrawProfileLesson();
-        if (panel is "journal" or "meter" or "menu")
+        if (!HorizonModalOpen && panel is ("journal" or "meter" or "menu"))
         {
             DrawRect(new(Vector2.Zero, Canvas), new(.04f, .02f, .08f, .77f));
             Box(405, 182, 862, 570);

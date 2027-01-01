@@ -30,7 +30,8 @@ public sealed record CombatantSkillRuntimeDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<string>? RegisterChoices = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    SkillMagnitudeDto? Magnitude = null)
+    SkillMagnitudeDto? Magnitude = null,
+    IReadOnlyDictionary<Guid,IReadOnlyList<Guid>>? AffectedTargetsByCenter = null)
 {
     public static CombatantSkillRuntimeDto FromDomain(CombatantSkill skill)
     {

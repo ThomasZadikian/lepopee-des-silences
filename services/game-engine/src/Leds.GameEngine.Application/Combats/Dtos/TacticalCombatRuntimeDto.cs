@@ -63,7 +63,7 @@ public sealed record TacticalCombatRuntimeDto(
     bool? HallSconcesExtinguished = null,
     IReadOnlyList<SentinelSealDto>? SentinelSeals = null,
     DamageMeterDto? DamageMeter = null,
-    bool ArtsIntroduced = false)
+    bool ArtsIntroduced = false, IReadOnlyList<Guid>? NextInitiativeOrder = null)
 {
     public static TacticalCombatRuntimeDto FromDomain(
         TacticalCombat combat,
@@ -93,7 +93,7 @@ public sealed record TacticalCombatRuntimeDto(
                 seal.Ranks.Select(SideBattleRanks.WireName).ToArray(),
                 seal.SafeRank is { } safe ? SideBattleRanks.WireName(safe) : null)).ToArray(),
             DamageMeter: new(combat.RoundNumber, damage.Partial, damage.Entries),
-            ArtsIntroduced: run?.ArtsIntroduced==true);
+            ArtsIntroduced: run?.ArtsIntroduced==true, NextInitiativeOrder: combat.PreviewInitiativeOrder());
     }
 
     public static IReadOnlyDictionary<string, string>? MergeSkillDescriptions(
@@ -261,7 +261,9 @@ public sealed record TacticalCombatRuntimeDto(
         {
             LegalTargetIds = [.. targets.Select(target => target.Id.Value)],
             RegisterChoices = skill.Key == ThomasTalents.Alteration ? ThomasTalents.SelectableElements(combat.EmotionalAffinityMatrix).ToArray() : null,
-            TargetPreviews = forecasts.Length == 0 ? null : forecasts
+            TargetPreviews = forecasts.Length == 0 ? null : forecasts,
+            AffectedTargetsByCenter = combat.ActiveCombatantId==actor.Id.Value && actor.Side==CombatantSide.Player
+                ? targets.ToDictionary(t=>t.Id.Value,t=>(IReadOnlyList<Guid>)SideBattleTargeting.ResolveTargets(combat,actor,skill,t.Id.Value).Select(u=>u.Id.Value).ToArray()) : null
         };
     }
 

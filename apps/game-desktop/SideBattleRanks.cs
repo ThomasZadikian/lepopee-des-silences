@@ -35,20 +35,19 @@ public partial class SideBattle
 
     private void RankControls()
     {
-        dock = new Rect2(436, 722, 800, 82);
+        dock = TutorialAction==null?HorizonLayout.List(4):new Rect2(436, 722, 800, 82);
         for (int i = 0; i < RankOrder.Length; i++)
         {
             string rank = RankOrder[i];
             var tab = RankTab(i);
             string? reason = CanMoveTo(rank) ? null : rank == Active?.Rank ? "Rang actuel" :
                 TutorialAction == "move" ? "Choisis le rang arrière pour cet exercice." : "Indisponible";
-            var b = Btn(Rank(rank), () => SelectRank(rank), tab.Position.X, tab.Position.Y, tab.Size.X, reason, command:true);
+            var b = Btn(Rank(rank), () => {if(TutorialAction==null)ConfirmRank(rank);else SelectRank(rank);}, tab.Position.X, tab.Position.Y, tab.Size.X, reason, command:true);
             b.MouseEntered += () => SelectRank(rank);
             b.FocusMode = FocusModeEnum.None;
         }
-        rankConfirm = Btn("Confirmer  ·  1 action", () => ConfirmRank(rankCursor), 474, 751, 332, command:true);
-        rankConfirm.FocusMode = FocusModeEnum.None;
-        Btn("‹ Actions", () => Browse(""), 850, 751, 338, command:true);
+        if(TutorialAction!=null){rankConfirm = Btn("Confirmer  ·  1 action", () => ConfirmRank(rankCursor), 474, 751, 332, command:true);rankConfirm.FocusMode = FocusModeEnum.None;Btn("‹ Actions", () => Browse(""), 850, 751, 338, command:true);}
+        else{var at=HorizonLayout.R(54,984,408,42);Btn("‹ Actions · Échap",()=>Browse(""),at.Position.X,at.Position.Y,at.Size.X,command:true).Size=at.Size;}
         SelectRank(rankCursor);
     }
 
@@ -60,7 +59,7 @@ public partial class SideBattle
     }
 
     private Rect2 RankTab(int i) => TutorialAction == null
-        ? new(24 + i * 190, 649, 160, 46)
+        ? HorizonLayout.R(54,817 + i*55,408,46)
         : new(14 + i * 132, 649, 122, 46);
 
     private bool RankInput(InputEvent e)
@@ -81,6 +80,7 @@ public partial class SideBattle
     private void DrawRanks()
     {
         if (phase != "ready" || panel != "move" || !rankFeet.TryGetValue(rankCursor, out var foot)) return;
+        if(TutorialAction==null){HPanel(dock,new Color("0c1121f4"),new Color("e4bb7880"));LabelAt("FORMATION · 1 action",dock.Position.X+12,dock.Position.Y+24,18,gold,dock.Size.X-24);}
         var at = cameraPose * foot;
         float pulse = reduced ? 0 : Mathf.Sin(visualClock * 4);
         var halo = new Vector2[49];

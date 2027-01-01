@@ -216,12 +216,12 @@ public sealed partial class TacticalCombat : ICombatContext
     /// nom pour que l'ordre reste déterministe d'une exécution à l'autre. Les combattants à
     /// terre en sortent.
     /// </summary>
-    public void RebuildInitiativeOrder()
+    public IReadOnlyList<Guid> PreviewInitiativeOrder()
     {
         var living = AllCombatants.Where(combatant => !combatant.IsDefeated&&!MinaEarthTalents.IsGolem(combatant));
         // File Indienne ignores speed without modifying it. Sablier remains
         // a distinct sort direction for a roster that is not ordered by name.
-        _initiativeOrder = living
+        return living
             .OrderBy(combatant => IsHallHimlit(combatant) ? 1 : 0)
             .ThenBy(combatant => TurnOrderLocked ? 0
                 : TurnOrderReversed ? combatant.EffectiveSpeed : -combatant.EffectiveSpeed)
@@ -230,7 +230,12 @@ public sealed partial class TacticalCombat : ICombatContext
             .Select(c => c.Id.Value)
             .ToList();
 
-        _activeIndex = 0;
+    }
+
+    public void RebuildInitiativeOrder()
+    {
+        _initiativeOrder=PreviewInitiativeOrder().ToList();
+        _activeIndex=0;
     }
 
     /// <summary>

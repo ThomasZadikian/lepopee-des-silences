@@ -1,0 +1,77 @@
+using Godot;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Domain.Combats.Tactical;
+
+// Native disposable visual/interaction reference. Uses the real session,
+// SideBattle input, engine DTO and CanvasItem draw, never campaign saves.
+public partial class SideBattle
+{
+    private async void HorizonProofDeferred()
+    {
+        try
+        {
+            var args=OS.GetCmdlineUserArgs();string? folder=args.FirstOrDefault(x=>x.StartsWith("--horizon-capture="))?.Split('=',2)[1];
+            bool capture=folder!=null&&DisplayServer.GetName()!="headless";
+            if(folder!=null&&!capture)GD.Print("HORIZON_RENDER_UNAVAILABLE headless driver");
+            if(capture)System.IO.Directory.CreateDirectory(folder!);
+            async Task Draw(string file)
+            {
+                checkingDraw=true;QueueRedraw();
+                for(int i=0;i<5&&checkingDraw;i++) await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                if(checkingDraw)throw new Exception("Horizon : le CanvasItem n'a pas dessiné "+file);
+                if(capture){await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);var image=GetViewport().GetTexture().GetImage();if(image==null||image.IsEmpty())throw new Exception("Capture réelle vide.");if(image.SavePng(System.IO.Path.Combine(folder!,file+".png"))!=Error.Ok)throw new Exception("Capture non sauvegardée.");GD.Print($"HORIZON_CAPTURE_OK {file} {image.GetWidth()}x{image.GetHeight()}");}
+            }
+            void Ready()
+            {
+                for(int i=0;i<100&&duration>0;i++)Next();
+                if(phase!="ready"||busy)throw new Exception("Horizon : pas de choix actif.");
+            }
+            void KeyPress(Key key)=>_UnhandledInput(new InputEventKey{Pressed=true,Keycode=key});
+            void Spell(string name)
+            {
+                Browse("skills");for(int i=0;i<3&&!buttons.Any(b=>b.Text.StartsWith(name)&&!b.Disabled);i++)buttons.First(b=>b.Text.StartsWith("Suite")).EmitSignal(Button.SignalName.Pressed);
+                var b=buttons.Single(x=>x.Text.StartsWith(name)&&!x.Disabled);b.EmitSignal(Button.SignalName.Pressed);
+            }
+            Reset(BattleCharsetReference.Horizon);Ready();HorizonLayout.Verify();await Draw("01-normal");
+            var hero=Active!.Combatant;var foes=roster.Where(u=>u.Combatant.Side=="Enemy").ToArray();var mina=party.Single(u=>u.Combatant.SourceDefinitionKey=="character.mina").Combatant;
+            if(hero.SourceDefinitionKey!="character.thomas"||foes[0].Combatant.StatusEffects.Count!=4||foes[2].Combatant.StatusEffects.Count!=8||mina.StatusEffects.Count!=4)throw new Exception("Le cas 4/8/4 n'est pas entièrement réel.");
+            foreach(var c in new[]{foes[0].Combatant,foes[2].Combatant,mina})
+            {
+                var hits=statusHits.Where(h=>h.Fighter==c.Id&&h.Key!=null).ToArray();
+                if(hits.Length!=c.StatusEffects.Count||hits.Select(h=>h.Key).Distinct().Count()!=hits.Length)throw new Exception($"Puces {c.DisplayName} : {hits.Length}/{c.StatusEffects.Count}.");
+                foreach(var h in hits)if(h.Bounds.Position.X<0||h.Bounds.End.X>Canvas.X||h.Bounds.Position.Y<0||h.Bounds.End.Y>Canvas.Y)throw new Exception("Puces hors écran.");
+            }
+            GD.Print("HORIZON_STATUS_GRID_OK");
+            Browse("skills");await Draw("02-talents");Browse("items");await Draw("03-objets");Browse("");
+            int mana=hero.Mana;int round=view.RoundNumber;
+            Spell("Souffle de mana");await Draw("04-zone");
+            if(panel!="target"||selection==null||selection.Targets.Length!=3||HorizonRecipients.Count!=3||selection.WireTarget(selection.Targets[1])!=hero.Id||Active!.Combatant.Mana!=mana||view.RoundNumber!=round||buttons.Any(b=>b.Text.StartsWith("Confirmer")))throw new Exception("Horizon : zone anticipée ou mauvais centre protocole.");
+            var legalBefore=selection.Targets.ToArray();Profile(legalBefore[0]);await Draw("04b-zone-fiche");KeyPress(Key.Escape);
+            if(panel!="target"||selection?.Targets.SequenceEqual(legalBefore)!=true||Active!.Combatant.Mana!=mana)throw new Exception("La fiche doit restituer le ciblage exact.");
+            // Execute through the actual click target (not the wire-center caster).
+            var click=frames[selection.Targets[1]].Bounds.GetCenter();ClickCombatPoint(cameraPose*click);
+            for(int i=0;i<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==SatyrTalents.ManaBreath);i++)Next();
+            if(cue?.SkillKey!=SatyrTalents.ManaBreath||cue.ThreatenedTargetIds?.Count!=3)throw new Exception("Le clic réel doit lancer la zone sur 3 ennemis.");
+            Reset(BattleCharsetReference.Horizon);Ready();hero=Active!.Combatant;mana=hero.Mana;
+            Spell("Armure de givre");await Draw("05-lanceur");
+            if(panel!="target"||selection?.Targets.SequenceEqual([hero.Id])!=true||Active!.Combatant.Mana!=mana)throw new Exception("Le sort personnel doit attendre son lanceur.");
+            KeyPress(Key.Enter);for(int i=0;i<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==SatyrTalents.FrostArmor);i++)Next();
+            if(cue?.SkillKey!=SatyrTalents.FrostArmor)throw new Exception("Entrée ne déclenche pas l'armure.");
+            GD.Print("HORIZON_TARGETING_OK");
+            Reset(BattleCharsetReference.Horizon);Ready();await Draw("06-before-modal");hero=Active!.Combatant;mana=hero.Mana;round=view.RoundNumber;
+            var target=roster.First(u=>u.Combatant.Side=="Enemy").Combatant.Id;Profile(target);await Draw("07-essentiel");
+            if(!HorizonModalOpen||horizonLayer?.Layer!=100||horizonDialog?.MouseFilter!=MouseFilterEnum.Stop||buttons.Count!=0)throw new Exception("Overlay modal non prioritaire.");
+            var behind=roster.Where(u=>u.Combatant.Side=="Enemy").Last().Combatant.Id;
+            ClickCombatPoint(cameraPose*frames[behind].Bounds.GetCenter());
+            KeyPress(Key.A);KeyPress(Key.T);if(!HorizonModalOpen||selection!=null||view.RoundNumber!=round||Active!.Combatant.Mana!=mana)throw new Exception("Une commande fuit derrière la fenêtre.");
+            GD.Print("HORIZON_MODAL_LAYER_OK");
+            horizonDialog.Tabs["Statistiques"].EmitSignal(Button.SignalName.Pressed);await Draw("08-statistiques");
+            horizonDialog!.Tabs["Talents"].EmitSignal(Button.SignalName.Pressed);await Draw("09-six-talents");
+            if(horizonDialog!.Body.GetChildren().OfType<PanelContainer>().Count()<6||roster.Single(u=>u.Combatant.Id==target).Combatant.EnemyTalents?.Talents.Count!=6)throw new Exception("Les six talents ne sont pas présentés.");
+            KeyPress(Key.Escape);if(HorizonModalOpen||panel!=""||view.RoundNumber!=round||Active!.Combatant.Mana!=mana)throw new Exception("La fiche consomme une action.");
+            GD.Print("HORIZON_DOSSIER_OK");
+            GD.Print("HORIZON_NATIVE_PROOF_OK");GetTree().Quit(0);
+        }
+        catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
+    }
+}

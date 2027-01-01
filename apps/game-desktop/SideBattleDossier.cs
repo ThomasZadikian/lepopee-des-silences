@@ -39,7 +39,7 @@ public partial class SideBattle
             float right=figure.End.X+14;
             float x=right+w<=Canvas.X-16?right:figure.Position.X-w-14;
             dossier.Position=new(Mathf.Clamp(x,16,Canvas.X-w-16),156);
-            AddChild(dossier);
+            HorizonLayer().AddChild(dossier);
         }
         dossier.Visible=!AtlasOpen;
         if(AtlasOpen){AtlasControls();return true;}

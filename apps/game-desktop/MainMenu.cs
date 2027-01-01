@@ -239,7 +239,7 @@ public partial class MainMenu : Control
         }
         if(args.Contains("--prologue-enemies-preview")&&!root.HasMeta("prologue_enemy_preview"))
         {root.SetMeta("prologue_enemy_preview",true);CallDeferred(nameof(OpenPrologueEnemies));return;}
-        if(args.Any(a=>a is "--training" or "--training-smoke") && !root.HasMeta("training_started"))
+        if(args.Any(a=>a is "--training" or "--training-smoke" or "--horizon-proof-smoke" || a.StartsWith("--horizon-capture=")) && !root.HasMeta("training_started"))
         { root.SetMeta("training_started",true); CallDeferred(nameof(OpenTraining)); return; }
         if(args.Any(a=>a is "--hall-paint" or "--palier-paint" or "--palace-smoke"))
         { CallDeferred(nameof(OpenPalaceLab)); return; }

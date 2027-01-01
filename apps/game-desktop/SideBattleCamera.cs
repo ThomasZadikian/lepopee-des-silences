@@ -48,7 +48,7 @@ public partial class SideBattle
         {
             var desired=phase=="action"?
                 BattleCamera.Action(cameraShot,Canvas,cameraBounds,cameraSource,cameraTarget,elapsed,contactAt,motionDuration,feedbackUntil,visualClock,false):
-                BattleCamera.Waiting(Canvas,visualClock,false);
+                Transform2D.Identity;
             if(depthTour&&phase=="ready")
             {
                 float z=1.12f;

@@ -32,7 +32,7 @@ public partial class SideBattle
     private readonly Dictionary<Button,int> battleItemRows=[];
     private int itemCursor;
     private const int ItemsPerPage=4;
-    private static readonly Rect2 ItemDock=new(24,153,372,474);
+    private static readonly Rect2 ItemDock=HorizonLayout.R(40,545,438,494);
     private void ResetItemPanel()
     {
         battleItemRows.Clear();
@@ -80,8 +80,7 @@ public partial class SideBattle
         var item=battleItemGroups[index].First;
         // Submit the real instance advertised in this combat state, not a synthetic stack id.
         var order=new Order("item",actor,Item:item.ItemId);
-        if(item.TargetingType is "Self" or "AllAllies")Submit(order with {Target=item.LegalTargetIds!.First()});
-        else Pick(order,item.LegalTargetIds??[],item.TargetPreviews,item.DisplayName);
+        Pick(order,item.LegalTargetIds??[],item.TargetPreviews,item.DisplayName);
     }
     private bool BattleItemInput(InputEvent e)
     {

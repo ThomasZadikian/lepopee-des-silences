@@ -272,7 +272,7 @@ public partial class SideBattle
     private int statusPage;
     private bool StatusOpen=>statusFighter!=Guid.Empty;
     private CombatantRuntimeDto? StatusOwner=>roster.FirstOrDefault(u=>u.Combatant.Id==statusFighter)?.Combatant;
-    private bool StatusAvailable=>phase=="ready"&&!busy&&!Ended&&!TutorialModal&&
+    private bool StatusAvailable=>phase=="ready"&&!busy&&!Ended&&!TutorialModal&&!HorizonModalOpen&&
         panel is not ("journal" or "meter" or "menu" or "reward" or "analysis" or "enemy-atlas" or "inspect");
 
     private void ResetStatusWindow(){statusFighter=Guid.Empty;statusKey=null;statusPage=0;statusHits.Clear();}

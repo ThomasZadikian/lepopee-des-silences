@@ -48,28 +48,7 @@ public partial class SideBattle
     }
 
     private TacticalCombatantRuntimeDto[] party = [];
-    private void DrawParty()
-    {
-        // Use the replay, never the final state of the pending event queue.
-        var allies=party;
-        if(allies.Length==0)return;
-        Wash(813);
-        float w=1672f/allies.Length;
-        for(int i=0;i<allies.Length;i++)
-        {
-            var ally=allies[i];var c=ally.Combatant;
-            float x=i*w;
-            bool current=c.Id==(cue?.ActorId??view.ActiveCombatantId);
-            if(current)
-                DrawRect(new Rect2(x+12,818,w-24,118),new Color("b07a383b"));
-            if(i!=0)DrawLine(new(x,831),new(x,922),new Color("d6ad7150"));
-            var portrait=new Rect2(x+Math.Min(w*.05f,30),836,82,82);
-            Portrait(c.Id,portrait,current);portraitTargets.Add((c.Id,portrait));
-            float left=portrait.End.X+20,available=x+w-left-21;
-            LabelAt(c.DisplayName,left,856,26,current?gold:ink,available,false,true);
-            PartyBars(ally,left,872,available);
-        }
-    }
+    private void DrawParty()=>HorizonParty();
 
     // Local contact lighting separates the painted hit from busy scenery.
     // It is not a full-screen flash and appears only on confirmed impacts,
