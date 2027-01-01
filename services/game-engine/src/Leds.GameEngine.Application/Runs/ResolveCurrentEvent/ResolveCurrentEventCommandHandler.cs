@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Catalog.Contracts;
@@ -358,7 +359,7 @@ public sealed class ResolveCurrentEventCommandHandler
         // Scale the encounter from the active run's equipped talent loadouts, not account progression.
         var highestTalentLevel = campaign && run.PlayerSnapshot is { } party
             ? party.Characters.Take(Run.MaxPartySize)
-                .Select(character => 1 + character.TalentKeys.Count)
+                .Select(character => 1 + HeroTalentTrees.CurrentSelection(character.DefinitionKey,character.TalentKeys).Count)
                 .DefaultIfEmpty(1).Max()
             : 1;
 

@@ -11,8 +11,12 @@ public sealed record StatusTickEvent(
     int? AppliedAmount = null,
     bool CausedDefeat = false,
     int GuardAbsorbed = 0,
-    bool Critical = false)
+    bool Critical = false,
+    IReadOnlyList<PeriodicSourceDamage>? SourceVitalityDamage = null)
 {
     public int StackCount => StackSourceIds.Count;
     public Guid? FirstStackSourceId => StackSourceIds.FirstOrDefault();
 }
+
+/// <summary>Actual vitality loss attributable to one source, after mitigation, guard and overkill.</summary>
+public sealed record PeriodicSourceDamage(Guid? SourceId,int VitalityDamage);

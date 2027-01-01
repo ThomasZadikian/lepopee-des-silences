@@ -62,7 +62,10 @@ public sealed class CombatStatusEffect
     public StatusEffectKind Kind { get; }
     public EmotionalType? EmotionalType { get; }
     public CombatStat Stat { get; }
-    public int Magnitude { get; }
+    public int Magnitude { get; private set; }
+
+    internal void SetStoredMagnitude(int amount)=>Magnitude=Math.Max(0,amount);
+    internal void AddStoredMagnitude(int amount)=>Magnitude=(int)Math.Min(int.MaxValue,(long)Magnitude+Math.Max(0,amount));
     public int Stacks => _stackOrigins.Count;
     public IReadOnlyList<CombatStatusOrigin> StackOrigins => _stackOrigins.AsReadOnly();
     public IReadOnlyList<Guid?> StackSourceIds => _stackOrigins.Select(origin => origin.CasterId).ToArray();
@@ -184,7 +187,7 @@ public sealed class CombatStatusEffect
         IReadOnlyCollection<CombatStatusOrigin>? stackOrigins = null)
         => new(key, displayName, kind, emotionalType, stat, magnitude, stacks, tickInterval, nextTickAtTick, expiresAtTick, isMagnitudePercentOfMax, isMagnitudePercentOfBaseStat, grantedSkills, isPermanent, stackSourceIds, affinityOutcome, affinityPriority, stackOrigins);
 
-    public bool IsExpired(int currentTick) => !IsPermanent && currentTick >= ExpiresAtTick;
+    public bool IsExpired(int currentTick) => Key is not (Tactical.MinaDarkTalents.MarkKey or Tactical.MinaDarkTalents.VowsKey) && !IsPermanent && currentTick >= ExpiresAtTick;
 
     /// <summary>
     /// Re-applying the same effect adds stacks (uncapped for DoT/HoT) — remaining duration is

@@ -9,10 +9,10 @@ public sealed partial class CombatSkillEffectResolver
     // Intrinsic multipliers shared by actual casts, targeted forecasts and
     // the generic card. These do not ask about a selected enemy.
     private static decimal IntrinsicSkillDamageMultiplier(ICombatContext combat, Combatant actor, CombatantSkill skill) =>
-        (skill.Key == ManeTalents.Compassion ? ManeTalents.CompassionAttackMultiplier(skill)
+        ((skill.Key is ManeTalents.Compassion or HizumiLightTalents.Prayer) ? ManeTalents.CompassionAttackMultiplier(skill)
         : skill.Key == AnnexEnemySkills.Silk ? 1.30m
         : GhostEnemySkills.HasTrinket(combat, actor, skill) ? 1.05m : 1m)
-        * SatyrTalents.FrictionMultiplier(actor,skill);
+        * SatyrTalents.FrictionMultiplier(actor,skill)*HizumiWaterTalents.PrayerMultiplier(actor,skill);
 
     private static decimal CasterConditionMultiplier(ICombatContext combat, Combatant actor) =>
         FrenzyOutgoingDamageMultiplier(combat, actor)
@@ -32,7 +32,9 @@ public sealed partial class CombatSkillEffectResolver
         {
             ThomasTalents.Analyst => ThomasTalents.AnalystDamage(skill),
             ThomasTalents.Synthesis => ThomasTalents.SynthesisDamage(skill),
-            ManeTalents.Compassion or ManeTalents.Pity or ManeTalents.Judgement => ManeTalents.DamageForm(skill),
+            ManeTalents.Compassion or ManeTalents.Pity or ManeTalents.Judgement or HizumiLightTalents.Prayer => ManeTalents.DamageForm(skill),
+            HizumiWaterTalents.Wave=>HizumiWaterTalents.WaveDamage(skill),
+            HizumiLightTalents.Halo when HizumiLightTalents.Has(skill,5)=>HizumiLightTalents.DawnForm(skill),
             TacticalCombat.ButlerFearBow or TacticalCombat.ButlerTea => skill,
             PorteurEarthTalents.Wall when PorteurEarthTalents.Has(actor,3)=>PorteurEarthTalents.BlastSkill(),
             _ => ResolveEffectType(skill) == "Damage" ? skill : null,
@@ -40,6 +42,8 @@ public sealed partial class CombatSkillEffectResolver
         CombatantSkill? healing = skill.Key switch
         {
             ManeTalents.Compassion => ManeTalents.HealForm(skill, ManeTalents.CompassionHealingPercent(skill)),
+            HizumiLightTalents.Prayer when ManeTalents.Has(skill,3,1)=>ManeTalents.HealForm(skill,6),
+            HizumiLightTalents.Prayer or HizumiLightTalents.Halo=>HizumiLightTalents.HealForm(skill),
             ManeTalents.BrotherlyLove or ManeTalents.Judgement => ManeTalents.HealForm(skill, 25),
             MinaCombatKit.StandProud when skill.Tags.Contains("mina.crazy-diamond.2") => MinaCombatKit.StandProudHealing(skill),
             _ => ResolveEffectType(skill) == "Heal" ? skill : null,
@@ -50,6 +54,7 @@ public sealed partial class CombatSkillEffectResolver
         // drains and periodic effects are explained separately in the text.
         int? amount = null;
         int hits = 1;
+        int? maxHits=null,maxDamage=null;
         if (damage is not null)
         {
             int power = ResolveTacticalPower(battle, actor, damage, target: null);
@@ -57,9 +62,15 @@ public sealed partial class CombatSkillEffectResolver
                 * ThomasTalents.OutgoingMultiplier(battle, actor, null, damage)
                 * ManeTalents.DirectDamageMultiplier(actor, null)
                 * MinaCombatKit.OutgoingDamageMultiplier(actor, damage)
-                * IntrinsicSkillDamageMultiplier(battle, actor, damage);
+                * IntrinsicSkillDamageMultiplier(battle, actor, damage) * MinaEarthTalents.ReinforcementDamage(battle,actor,damage);
             decimal elan = battle.CounterGuardResolveMultiplier(actor);
-            if (battle.IsPorteurFlurry(actor, damage))
+            if(MinaWindTalents.Sweeps(actor,damage))
+            {
+                hits=MinaWindTalents.WhirlwindMinHits;maxHits=MinaWindTalents.WhirlwindMaxHits;
+                int first=ScaleDamage(power,multiplier*elan),each=ScaleDamage(power,multiplier);
+                amount=first+each*(hits-1);maxDamage=first+each*(maxHits.Value-1);
+            }
+            else if (battle.IsPorteurFlurry(actor, damage))
             {
                 hits = TacticalCombat.FlurryHitCount;
                 // Each landed strike adds a stack for the next one and only
@@ -76,7 +87,14 @@ public sealed partial class CombatSkillEffectResolver
                 }
             }
             else
+            {
                 amount = ScaleDamage(power, multiplier * elan);
+                if(MinaDarkTalents.Echoes(actor,damage))
+                {
+                    hits=2;
+                    amount=(int)Math.Min(int.MaxValue,(long)amount.Value+MinaDarkTalents.EchoDamage(amount.Value));
+                }
+            }
         }
 
         return new SkillMagnitudeDto(
@@ -87,6 +105,8 @@ public sealed partial class CombatSkillEffectResolver
                 ? battle.HealingBlocked ? 0 : CombatHealingMath.ForSkill(actor, healing, actor) : null,
             EstimatedHealingPercent: healing is { BasePowerIsPercentOfMaxVitality: true }
                 ? battle.HealingBlocked ? 0m : CombatHealingMath.EstimatedHealingPercent(actor, healing) : null,
-            Hits: hits);
+            BaseGuardPower: skill.Key is HizumiWaterTalents.Shield or HizumiWaterTalents.Wave?skill.BasePower:null,
+            EstimatedGuard: skill.Key is HizumiWaterTalents.Shield or HizumiWaterTalents.Wave?CombatHealingMath.ForSkill(actor,HizumiWaterTalents.GuardForm(skill),actor):null,
+            Hits: hits,MaxHits:maxHits,EstimatedDamageMax:maxDamage);
     }
 }

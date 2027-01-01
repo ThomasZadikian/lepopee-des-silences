@@ -53,6 +53,17 @@ public static class TacticalActionVisual
         if(skill.Key==SatyrTalents.ManaBreath)return skill.Tags.Contains(SatyrTalents.Fire(4))?"satyr-mana-flame":
             skill.Tags.Contains(SatyrTalents.Thunder(4))?"satyr-mana-thunder":skill.Tags.Contains(SatyrTalents.Ice(4))?"satyr-mana-ice":"magic";
         if(SatyrTalents.IsIceSkill(skill.Key))return skill.Key["skill.".Length..].Replace('.','-');
+        if(skill.Key==HizumiLightTalents.Prayer)return "hizumi-prayer";
+        if(skill.Key==HizumiWaterTalents.Shield)return "hizumi-water-shield";
+        if(skill.Key==HizumiWaterTalents.Serenity)return "hizumi-serenity";
+        if(skill.Key==HizumiWaterTalents.Wave)return "hizumi-wave";
+        if(skill.Key==HizumiLightTalents.Halo)return HizumiLightTalents.Has(skill,5)?"hizumi-halo-dawn":"hizumi-halo";
+        if(skill.Key==MinaDarkTalents.MarkSkill)return "mina-shadow-mark";
+        if(skill.Key==MinaDarkTalents.VowsSkill)return "mina-dark-vows";
+        if(skill.Key==MinaWindTalents.Whirlwind)return "mina-whirlwind";
+        if(skill.Key==MinaCombatKit.StandProud&&skill.SkillType!="Heal"&&skill.Tags.Contains(MinaWindTalents.Wind(1)))return MinaBear;
+        if(skill.Key is MinaEarthTalents.Rengorgement or MinaEarthTalents.Strike)return MinaBear;
+        if(skill.Key==MinaEarthTalents.Golem)return "mina-earth-golem";
         // The attacking figure is the bear, not Mina. Preserve the dedicated heal cast.
         if (skill.Key == MinaCombatKit.Restoration || (skill.Key == MinaCombatKit.StandProud && skill.SkillType != "Heal"))
             return MinaBear;

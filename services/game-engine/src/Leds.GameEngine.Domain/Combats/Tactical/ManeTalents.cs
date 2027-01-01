@@ -29,8 +29,8 @@ public static class ManeTalents
     public const int VengeanceTurns = 3;
 
     public static string Node(int branch, int rank) => FormattableString.Invariant($"mane.branch-{branch}.{rank}");
-    public static bool IsSkill(string key) => key is Compassion or Vengeance or Pity or BrotherlyLove or Judgement;
-    public static bool IsFullOwnerTurnCooldown(string key) => key is Vengeance or Pity or BrotherlyLove or Judgement;
+    public static bool IsSkill(string key) => key is Compassion or Vengeance or Pity or BrotherlyLove or Judgement or HizumiLightTalents.Prayer or HizumiLightTalents.Halo || HizumiWaterTalents.IsSkill(key);
+    public static bool IsFullOwnerTurnCooldown(string key) => key is Vengeance or Pity or BrotherlyLove or Judgement or HizumiLightTalents.Halo || HizumiWaterTalents.IsSkill(key);
     internal static bool ExpiresAtOwnerTurnEnd(string key) =>
         key is VengeanceArmed or CompassionGuard or LoveGuard or JoinedFocus;
 
@@ -38,7 +38,7 @@ public static class ManeTalents
         .SelectMany(family => Enumerable.Range(1, 5).Select(id => Node(family, id)))
         .ToHashSet(StringComparer.Ordinal);
 
-    public static IReadOnlyCollection<CombatantSkill> Skills(IReadOnlyCollection<string> talentKeys)
+    public static IReadOnlyCollection<CombatantSkill> LegacySkills(IReadOnlyCollection<string> talentKeys)
     {
         var tags = ClassicalTalentLoadout.Read(talentKeys, KnownTalentKeys);
         List<CombatantSkill> skills =
@@ -61,6 +61,21 @@ public static class ManeTalents
         return skills;
     }
 
+    public static bool IsRetiredUnionTalent(string key)=>Enumerable.Range(1,5).Any(i=>key==Node(3,i));
+    private static readonly HashSet<string> CurrentTalentKeys=KnownTalentKeys.Where(k=>!HizumiLightTalents.IsRetiredTalent(k)&&!HizumiWaterTalents.IsRetiredTalent(k)&&!IsRetiredUnionTalent(k))
+        .Concat(Enumerable.Range(1,5).Select(HizumiLightTalents.Light)).Concat(Enumerable.Range(1,5).Select(HizumiWaterTalents.Water)).ToHashSet(StringComparer.Ordinal);
+
+    public static IReadOnlyCollection<CombatantSkill> Skills(IReadOnlyCollection<string> talentKeys)
+    {
+        var tags=ClassicalTalentLoadout.Read(talentKeys,CurrentTalentKeys);
+        List<CombatantSkill> result=[HizumiLightTalents.PrayerSkill(tags)];
+        if(tags.Contains(HizumiLightTalents.Light(3)))result.Add(HizumiLightTalents.HaloSkill(tags));
+        if(tags.Contains(HizumiWaterTalents.Water(1)))result.Add(HizumiWaterTalents.ShieldSkill(tags));
+        if(tags.Contains(HizumiWaterTalents.Water(3)))result.Add(HizumiWaterTalents.SerenitySkill(tags));
+        if(tags.Contains(HizumiWaterTalents.Water(5)))result.Add(HizumiWaterTalents.WaveSkill(tags));
+        return result;
+    }
+
     private static CombatantSkill Create(string key, string name, string target, string effect, int mana,
         int power, string[] tags, int cooldown = 0, TacticalAreaShape area = TacticalAreaShape.Single) =>
         CombatantSkill.Create(key, name, key is Vengeance ? "Buff" : key is BrotherlyLove ? "Heal" : "Damage",
@@ -73,7 +88,7 @@ public static class ManeTalents
         Has(skill, 3, 1) ? 6 : Has(skill, 1, 1) ? 20 : 15;
 
     public static int ExtraManaForTarget(CombatantSkill skill, bool allyTarget) =>
-        skill.Key == Compassion && skill.ManaCost > 0 && (allyTarget ? Has(skill, 1, 2) : Has(skill, 2, 3)) ? 3 : 0;
+        (skill.Key is Compassion or HizumiLightTalents.Prayer) && skill.ManaCost > 0 && (allyTarget ? Has(skill, 1, 2) : Has(skill, 2, 3)) ? 3 : 0;
 
     public static decimal CompassionAttackMultiplier(CombatantSkill skill) =>
         Has(skill, 2, 3) ? 1.15m : 1m;
@@ -98,7 +113,7 @@ public static class ManeTalents
     public static IReadOnlyCollection<Combatant>? ExpandTargets(
         TacticalCombat battle, Combatant actor, CombatantSkill skill, Combatant center)
     {
-        if (skill.Key != Compassion) return null;
+        if (skill.Key is not (Compassion or HizumiLightTalents.Prayer)) return null;
         if (center.Side == actor.Side && Has(skill, 3, 1))
             return [center, .. battle.Allies.Concat(battle.Enemies).Where(unit =>
                 unit.Side == actor.Side && unit != center && !unit.IsDefeated)];
@@ -113,6 +128,9 @@ public static class ManeTalents
         skill.Key switch
         {
             Compassion when target.Side == actor.Side => HealForm(skill, CompassionHealingPercent(skill)),
+            HizumiLightTalents.Prayer when target.Side==actor.Side => Has(skill,3,1)?HealForm(skill,6):HizumiLightTalents.HealForm(skill),
+            HizumiLightTalents.Prayer=>DamageForm(skill),
+            HizumiLightTalents.Halo=>HizumiLightTalents.HealForm(skill),
             Compassion or Pity => DamageForm(skill),
             BrotherlyLove => HealForm(skill, 25),
             Judgement when target.Side == actor.Side => HealForm(skill, 25),
@@ -160,6 +178,8 @@ public static class ManeTalents
 
     public static string? Description(CombatantSkill skill)
     {
+        if(HizumiLightTalents.Description(skill) is {} light)return light;
+        if(HizumiWaterTalents.Description(skill) is {} water)return water;
         return skill.Key switch
         {
             Compassion => DescribeCompassion(skill),

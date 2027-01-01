@@ -27,6 +27,30 @@ internal static class BattleMotionTiming
         if(e.SkillKey=="skill.porteur.perce-nuit")return new(e.Impacts.Any(i=>i.EarthMarkBurst)?2f:1.34f,PerceContact);
         if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurFireTalents.Gerbes)return e.Visual==Leds.GameEngine.Domain.Combats.Tactical.PorteurFireTalents.EclatVisual?new(2.05f,1.05f):new(2.7f,1.8f);
         if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurFireTalents.Veille)return new(1.85f,.95f);
+        if(e.SkillKey=="skill.mina.whirlwind")
+        {
+            if(e.StrikeTotal<=1)return new(2.45f,1.58f);
+            if(e.StrikeNumber==1)return new(1.75f,1.20f);
+            if(e.StrikeNumber==e.StrikeTotal)return new(1.45f,.48f);
+            return new(.82f,.42f);
+        }
+        if(e.Impacts.Any(i=>i.PeriodicEffect?.EffectKey=="mina.wind.blessed-wounds"))return new(1.40f,.72f);
+        if(e.Impacts.Any(i=>i.ReflectionCues?.Any(r=>r.Kind=="water")==true))return new(2.4f,1.05f);
+        if(e.SkillKey=="skill.mane.water-shield")return new(1.95f,1.1f);
+        if(e.SkillKey=="skill.mane.serenity")return new(1.9f,.95f);
+        if(e.SkillKey=="skill.mane.wave")return new(3.1f,2.25f);
+        if(e.SkillKey=="skill.mane.prayer")return new(1.70f,.88f);
+        if(e.SkillKey=="skill.mane.light-halo")return e.Visual=="hizumi-halo-dawn"?new(2.85f,1.73f):new(2.3f,1.25f);
+        if(e.SkillKey=="skill.mina.dark-vows")return new(3.2f,2.4f);
+        if(e.SkillKey=="skill.mina.shadow-mark")return new(1.7f,.95f);
+        if(e.SkillKey=="skill.mina.shadow-echo")return new(1.15f,.63f);
+        if(e.SkillKey=="skill.mina.shadow-burst")return new(2.1f,1.30f);
+        if(e.SkillKey=="skill.mina.last-breath")return new(1.8f,1.10f);
+        if(e.SkillKey=="skill.mina.rengorgement")return new(1.95f,1.20f);
+        if(e.SkillKey=="skill.mina.earth-strike")return new(2.5f,1.65f);
+        if(e.SkillKey=="skill.mina.earth-golem")return new(2.0f,1.3f);
+        if(e.SkillKey=="skill.mina.golem-burst")return new(2.0f,1.15f);
+        if(e.SkillKey=="skill.mina.golem-return")return new(1.65f,.85f);
         if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurEarthTalents.Wall)return new(2.6f,e.Visual==Leds.GameEngine.Domain.Combats.Tactical.PorteurEarthTalents.WallBlastVisual?1.8f:1.55f);
         if(e.SkillKey==Leds.GameEngine.Domain.Combats.Tactical.PorteurEarthTalents.Crust)return new(1.7f,.95f);
         if(e.Impacts.Any(i=>i.EarthMarkBurst))return new(2f,.74f);

@@ -2,6 +2,9 @@
   "version": 1,
   "order": "row-major",
   "modules": {
+    "recovery-stars-health": {"phase": "impact", "mode": "rise", "layer": "foreground", "art": null, "color": "#92e2b1", "file": "png/recovery-stars-health.png", "cell": [160, 160], "columns": 4, "frames": 16, "fps": 12, "contactFrame": 0, "pivot": [0.5, 0.5], "widthInHeights": 1.42, "anchor": "target"},
+    "recovery-stars-mana": {"phase": "impact", "mode": "rise", "layer": "foreground", "art": null, "color": "#92b9ea", "file": "png/recovery-stars-mana.png", "cell": [160, 160], "columns": 4, "frames": 16, "fps": 12, "contactFrame": 0, "pivot": [0.5, 0.5], "widthInHeights": 1.42, "anchor": "target"},
+    "recovery-stars-damage": {"phase": "impact", "mode": "rise", "layer": "foreground", "art": null, "color": "#e3958c", "file": "png/recovery-stars-damage.png", "cell": [160, 160], "columns": 4, "frames": 16, "fps": 12, "contactFrame": 0, "pivot": [0.5, 0.5], "widthInHeights": 1.42, "anchor": "target"},
     "porteur-wind-gust": {"phase":"hold","mode":"wave","layer":"foreground","art":16,"color":"#e7daff","file":"png/porteur-wind-gust.png","cell":[160,160],"columns":4,"frames":16,"fps":30,"contactFrame":null,"pivot":[0.5,0.5],"widthInHeights":1.75,"anchor":"path","loopStart":0,"loopEnd":15},
     "porteur-wind-blade": {"phase":"impact","mode":"slash","layer":"foreground","art":19,"color":"#e7daff","file":"png/porteur-wind-blade.png","cell":[160,160],"columns":4,"frames":16,"fps":24,"contactFrame":6,"pivot":[0.5,0.5],"widthInHeights":1.83,"anchor":"target"},
     "porteur-wind-streak": {"phase":"hold","mode":"trail","layer":"foreground","art":null,"color":"#e7daff","file":"png/porteur-wind-streak.png","cell":[112,112],"columns":4,"frames":16,"fps":30,"contactFrame":null,"pivot":[0.5,0.5],"widthInHeights":1.0,"anchor":"segment","loopStart":0,"loopEnd":15},

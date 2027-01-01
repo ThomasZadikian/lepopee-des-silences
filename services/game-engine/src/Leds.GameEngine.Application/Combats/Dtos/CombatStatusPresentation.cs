@@ -18,7 +18,12 @@ internal sealed record CombatStatusPresentation(
 
         return effect.Key switch
         {
+            HizumiWaterTalents.FocusKey=>new([Percent("Recharge restante par tour",-35)],"En plus du décompte normal, pendant trois tours de Hizumi.",buff),
+            HizumiWaterTalents.WardKey=>new(Detail:$"{effect.Magnitude} points de garde apportés par Hizumi, consommés après la garde ordinaire.",Polarity:buff),
+            MinaDarkTalents.VowsKey=>new([Percent("Dégâts infligés",25)],$"PV sacrifiés : {effect.Magnitude}.",buff),
+            MinaDarkTalents.MarkKey=>new(Detail:$"PV mémorisés : {effect.Magnitude}. À l’expiration, 125 % répartis entre les ennemis vivants.",Polarity:debuff),
             SatyrTalents.FrostArmorStatus => new(CompoundModifiers(effect.Key,effect.Magnitude,effect.Stacks),"Consomme 1 % des PM maximum à chaque tour.",buff),
+            CampaignStatusCatalog.WeakenedKey=>new(CompoundModifiers(effect.Key,effect.Magnitude,effect.Stacks),Polarity:debuff),
             CampaignStatusCatalog.GalvanizedKey=>new(CompoundModifiers(effect.Key,effect.Magnitude,effect.Stacks),"Renouvelle la durée sans cumuler le bonus.",buff),
             SatyrTalents.SuspendedIce => new(Detail:"La stalactite tombe au prochain tour de son lanceur.",Polarity:debuff),
             SatyrTalents.ColossusStatus => new([Percent("Dégâts subis",-15*effect.Stacks)],$"{effect.Stacks}/5 charges. Dégâts stockés : {(int)Math.Round(effect.Magnitude*.5m,MidpointRounding.AwayFromZero)}. L’explosion se déclenche uniquement lorsque la dernière charge est brisée.",buff),

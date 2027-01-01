@@ -112,7 +112,7 @@ public partial class SideBattle
             "mane-canon"=>new(166,600),"thomas"=>new(366,629),"mina"=>new(235,750),
             _=>victory.Length==1?new(322,680):new(480,721)
         };
-        foreach(var seat in seats.Where(s=>s.Ally&&!s.Dead&&life[s.Id]>0).OrderBy(s=>Foot(s).Y))
+        foreach(var seat in seats.Where(s=>s.Ally&&s.Figure!="mina-earth-golem"&&!s.Dead&&life[s.Id]>0).OrderBy(s=>Foot(s).Y))
         {
             var f=frames[seat.Id];
             float t=Reveal(0,.68f);

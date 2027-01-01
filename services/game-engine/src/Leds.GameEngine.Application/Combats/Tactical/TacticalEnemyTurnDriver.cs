@@ -83,7 +83,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         var events = new List<TacticalCombatEventDto>();
         var guard = 0;
 
-        if(_effectResolver is CombatSkillEffectResolver iceEffects)iceEffects.ResolveIceAutomatic(combat,events,log);
+        if(_effectResolver is CombatSkillEffectResolver iceEffects){iceEffects.ResolveMinaGolemAutomatic(combat,events,log);iceEffects.ResolveMinaDarkAutomatic(combat,events,log);iceEffects.ResolveIceAutomatic(combat,events,log);}
         while (combat.Status == CombatStatus.Active && IsEnemyTurn(combat))
         {
             if (++guard > MaxChainedEnemyTurns)
@@ -104,7 +104,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 bossEffects.ResolveTrainingBossPhases(combat, events, log);
             if (combat.ActiveCombatantId is { } active && combat.Enemies.Any(enemy => enemy.Id.Value == active && !enemy.IsDefeated))
                 log.AddRange(PlayOneTurn(combat, events));
-            if(_effectResolver is CombatSkillEffectResolver iceAfter)iceAfter.ResolveIceAutomatic(combat,events,log);
+            if(_effectResolver is CombatSkillEffectResolver iceAfter){iceAfter.ResolveMinaGolemAutomatic(combat,events,log);iceAfter.ResolveMinaDarkAutomatic(combat,events,log);iceAfter.ResolveIceAutomatic(combat,events,log);}
 
             combat.FailIfAllAlliesDefeated();
             combat.CompleteIfAllEnemiesDefeated();
@@ -114,7 +114,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
 
             combat.AdvanceToNextCombatant();
             events.AddRange(Runs.TacticalCombat.TacticalImpactRecorder.BuildTickEvents(combat));
-            if(_effectResolver is CombatSkillEffectResolver iceNext)iceNext.ResolveIceAutomatic(combat,events,log);
+            if(_effectResolver is CombatSkillEffectResolver iceNext){iceNext.ResolveMinaGolemAutomatic(combat,events,log);iceNext.ResolveMinaDarkAutomatic(combat,events,log);iceNext.ResolveIceAutomatic(combat,events,log);}
         }
 
         return new TacticalEnemyTurnsResult(log, events);
@@ -165,7 +165,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         if (actor.SourceDefinitionKey == PrologueEnemySkills.SalamanderKey)
         {
             ApplySalamanderAura(combat, actor, events, log);
-            if (combat.Status != CombatStatus.Active) return log;
+            if (combat.Status != CombatStatus.Active||actor.IsDefeated) return log;
         }
         if (combat.TryPassCrackedTrayEscortAction(actor))
         {
@@ -286,6 +286,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
 
     private void ResolveHunter(TacticalCombat combat,Combatant actor,List<TacticalCombatEventDto> events,List<CombatLogEntryDto> log)
     {
+        int logStart=log.Count;
         var aim=MarshHunter.Aim(actor);
         var living=combat.Allies.Where(a=>!a.IsDefeated).ToArray();
         var victims=living.Where(a=>combat.RankOf(a)==aim).ToArray();
@@ -298,16 +299,21 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         }
         else
         {
+            List<(Combatant Holder,int Absorbed)> reflected=[];
             foreach(var target in victims)
             {
+                long beforeWard=target.AqueousGuardConsumedTotal;
                 target.ApplyDamage(Math.Max(1,actor.EffectiveAttackPower-target.EffectiveDefense));
+                reflected.Add((target,(int)(target.AqueousGuardConsumedTotal-beforeWard)));
                 if(target.IsDefeated){combat.RegisterCombatantDefeated();combat.OnCombatantDefeated(target.Id.Value);}
             }
+            foreach(var (holder,absorbed) in reflected)
+                CombatSkillEffectResolver.ResolveHizumiReflection(combat,actor,holder,absorbed,log);
             MarshHunter.Signal(actor,null);
         }
         string name=aim==null?"Remous":victims.Length==0?"Surgissement évité":"Surgissement";
         string key=aim==null?"skill.guette-vase.affut":"skill.guette-vase.surgissement";
-        var impacts=Runs.TacticalCombat.TacticalImpactRecorder.Diff(before,units,[],combat).ToArray();
+        var impacts=Runs.TacticalCombat.TacticalImpactRecorder.Diff(before,units,log.Skip(logStart).ToArray(),combat).ToArray();
         events.Add(TacticalCombatEventDto.Skill(actor.Id.Value,actor.DisplayName,key,name,
             victims.FirstOrDefault()?.Id.Value??actor.Id.Value,impacts,visual:"physical"));
         log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime,"EnemyTurnResolved",name,actor.Id.Value,key,victims.Select(a=>a.Id.Value).ToArray()));
@@ -321,7 +327,10 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     {
         var victims = combat.Allies.Where(unit => !unit.IsDefeated).ToArray();
         if (victims.Length == 0) return;
-        var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(victims, includeStateEffects: true, combat: combat);
+        int logStart=log.Count;
+        var observed=victims.Append(actor).ToArray();
+        var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: combat);
+        List<(Combatant Holder,int Absorbed)> reflected=[];
         var affinities=new Dictionary<Guid,string>();
         foreach (var target in victims)
         {
@@ -334,15 +343,19 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 if(outcome.Effectiveness!=DamageEffectiveness.Neutral)
                     affinities[target.Id.Value]=outcome.Effectiveness.ToString();
             }
+            long beforeWard=target.AqueousGuardConsumedTotal;
             target.ApplyDamage(amount);
+            reflected.Add((target,(int)(target.AqueousGuardConsumedTotal-beforeWard)));
             if (target.IsDefeated)
             {
                 combat.RegisterCombatantDefeated();
                 combat.OnCombatantDefeated(target.Id.Value);
             }
         }
-        var impacts = Runs.TacticalCombat.TacticalImpactRecorder.Diff(before, victims, [], combat)
-            .Select(impact => impact with
+        foreach(var (holder,absorbed) in reflected)
+            CombatSkillEffectResolver.ResolveHizumiReflection(combat,actor,holder,absorbed,log);
+        var impacts = Runs.TacticalCombat.TacticalImpactRecorder.Diff(before, observed, log.Skip(logStart).ToArray(), combat)
+            .Select(impact => impact.CombatantId==actor.Id.Value?impact:impact with
             {
                 Effectiveness = affinities.GetValueOrDefault(impact.CombatantId),
                 PeriodicEffect = new(PrologueEnemySkills.BurningAuraName, [actor.Id.Value], PrologueEnemySkills.BurningAura)

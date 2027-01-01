@@ -53,8 +53,8 @@ public sealed class ChangeRunTalentsTests
         rupture[1].Name.Should().Be("Perce-sol");
         rupture[1].Description.Should().Contain("Faiblesse");
         rupture[3].Description.Should().Contain("10");
-        tree.Capstone!.Key.Should().Be("porteur.final");
-        tree.Capstone.Description.Should().Contain("seulement les coups physiques interceptés");
+        tree.Capstone.Should().BeNull();
+        tree.Heroic.Should().BeNull();
     }
 
     [Fact]
@@ -75,27 +75,50 @@ public sealed class ChangeRunTalentsTests
     }
 
     [Theory]
-    [InlineData("character.player.self")]
-    [InlineData("character.mina")]
-    [InlineData("character.mane")]
-    public void FifthClassicRankAutomaticallyGrantsTheFinalExactlyOnce(string hero)
+    [InlineData("character.player.self", "porteur.final")]
+    [InlineData("character.mina", "mina.final")]
+    [InlineData("character.mane", "mane.final")]
+    [InlineData("character.thomas", "thomas.final")]
+    public void FifthClassicRankDoesNotGrantRetiredEndgame(string hero,string retired)
     {
         var tree = HeroTalentTrees.For(hero)!;
         var classic = tree.Rings.Select(ring => ring[0].Talent.Key).ToArray();
-        var expected = classic.Append(tree.Capstone!.Key);
+        tree.Capstone.Should().BeNull();tree.Heroic.Should().BeNull();tree.HeroicContinuation.Should().BeNull();
         tree.ValidateSelection(classic[..4]).Should().Equal(classic[..4]);
-        tree.ValidateSelection(classic).Should().Equal(expected);
-        tree.ValidateSelection(expected.ToArray()).Should().Equal(expected);
-        if (tree.Heroic is { } heroic)
-            tree.ValidateSelection([..classic, heroic.Key]).Should().Equal(expected.Append(heroic.Key));
+        tree.ValidateSelection(classic).Should().Equal(classic);
+        FluentActions.Invoking(()=>tree.ValidateSelection([..classic,retired])).Should().Throw<ConflictException>();
+        if(hero=="character.player.self")
+            FluentActions.Invoking(()=>tree.ValidateSelection([..classic,"porteur.heroic.1"])).Should().Throw<ConflictException>();
+    }
+
+    [Theory]
+    [InlineData("character.player.self","porteur.final",2)]
+    [InlineData("character.mina","mina.final",0)]
+    [InlineData("character.mane","mane.final",0)]
+    public void HistoricalEndgameRefundsOnlyPaidHeroicRanks(string owner,string final,int heroic)
+    {
+        var xp=new Leds.GameEngine.Application.Progression.JourneyExperience();
+        xp.Discover("endgame-migration",Leds.GameEngine.Application.Progression.DiscoveryKind.Quest,[owner],100000);
+        var snapshot=xp.Export()!;
+        var classic=HeroTalentTrees.For(owner)!.Rings.Select(r=>r[0].Talent.Key).ToArray();
+        var old=classic.Append(final).Concat(Enumerable.Range(1,heroic).Select(i=>$"porteur.heroic.{i}")).ToArray();
+        var legacy=snapshot with {Heroes=[snapshot.Heroes[0] with {Talents=old,Available=snapshot.Heroes[0].Available-5-heroic}]};
+        var restored=Leds.GameEngine.Application.Progression.JourneyExperience.Restore(legacy);
+        var plan=restored.PlanTalents(owner);
+        plan.Hero.Talents.Should().Equal(classic);plan.Hero.Available.Should().Be(snapshot.Heroes[0].Available-5);
+        plan.Hero.Total.Should().Be(snapshot.Heroes[0].Total);plan.Level.Should().Be(6);plan.Choices.Should().BeEmpty();
+        restored.Export()!.Receipts.Should().Equal(snapshot.Receipts);
+        Leds.GameEngine.Application.Progression.JourneyExperience.Valid(restored.Export()).Should().BeTrue();
+        var forged=legacy with {Heroes=[legacy.Heroes[0] with {Available=99}]};
+        Leds.GameEngine.Application.Progression.JourneyExperience.Valid(forged).Should().BeFalse();
     }
 
     [Fact]
     public void MixedRingsRejectDuplicatesGapsDependenciesAndInventedSlots()
     {
         var mina = HeroTalentTrees.For("character.mina")!;
-        mina.ValidateSelection(["mina.the-world.2", "mina.killer-queen.1"]).Should()
-            .Equal("mina.killer-queen.1", "mina.the-world.2");
+        mina.ValidateSelection(["mina.wind.2", "mina.earth.1"]).Should()
+            .Equal("mina.earth.1", "mina.wind.2");
         string[][] invalid = [
             ["mina.the-world.1", "mina.killer-queen.1"],
             ["mina.killer-queen.1", "mina.the-world.3"],
@@ -122,8 +145,7 @@ public sealed class ChangeRunTalentsTests
                 foreach (var slot in extensions)
                 {
                     string[] extension = [.. prefix, slot.Talent.Key];
-                    var expected = extension.Length == tree.Rings.Count ? extension.Append(tree.Capstone!.Key) : extension;
-                    tree.ValidateSelection(extension).Should().Equal(expected);
+                    tree.ValidateSelection(extension).Should().Equal(extension);
                     next.Add(extension);
                 }
             }
@@ -132,22 +154,17 @@ public sealed class ChangeRunTalentsTests
         }
     }
 
-    [Theory]
-    [InlineData(0, 7, 60, 160)]
-    [InlineData(1, 8, 70, 170)]
-    [InlineData(10, 17, 160, 260)]
-    public async Task HeroicSelectionAppliesTheSameBonusOutsideAndInsideCombat(
-        int heroicPoints, int level, int bonus, int maxVitality)
+    [Fact]
+    public async Task ClassicSelectionAppliesTheSameBonusOutsideAndInsideCombat()
     {
+        const int level=6, bonus=50, maxVitality=150;
         var (run, hero, mina, _) = FreshParty();
         var stats = hero.StatBlock;
         run.ReplacePlayerStats(stats.MaxVitality, stats.Mana, stats.Charge, stats.AttackPower, stats.Defense,
             stats.Speed, stats.Focus, stats.MagicAttack, stats.MagicDefense, 0);
         var tree = HeroTalentTrees.For(hero.DefinitionKey)!;
         var selected = new[] { "porteur.earth.1", "porteur.fire.2", "porteur.fire.3",
-            "porteur.earth.4", "porteur.wind.5" }
-            .Concat(Enumerable.Range(1, heroicPoints).Select(rank => $"porteur.heroic.{rank}"))
-            .ToArray();
+            "porteur.earth.4", "porteur.wind.5" };
         var handler = new ChangeRunTalentsCommandHandler(Repo(run).Object);
         var response = await handler.Handle(new(run.Id.Value, hero.CharacterId, selected, run.PlayerId), default);
 
@@ -172,6 +189,10 @@ public sealed class ChangeRunTalentsTests
         unscaled.CurrentVitality.Should().Be(restored.PlayerState.CurrentVitality);
         unscaled.Mana.Should().Be(restored.PlayerState.Mana);
 
+        // A pre-refit run still carrying a final and heroic key must not restore them in a new battle.
+        restored.PlayerSnapshot!.Characters.First().ReplaceTalentKeys([..selected,"porteur.final","porteur.heroic.1"]);
+        RunDto.FromDomain(restored).Party!.Members.First().TalentKeys.Should().Equal(selected);
+        RunDto.FromDomain(restored).Party!.Members.First().CombatLevel.Should().Be(6);
         var node = restored.CurrentRoom.AvailableNodes.First();
         restored.SelectNode(node.Id.Value);
         var enemy = Combatant.CreateEnemy("e", "Ennemi", "guard", 100);
@@ -181,6 +202,8 @@ public sealed class ChangeRunTalentsTests
             [heroActor, Actor(mina)], [enemy],
             false, false, false, 0, false, 0, false, false, false, false, false, false, false, null),
             restored.CurrentRoom, node.Id, restored, DateTime.UtcNow);
+        restored.PlayerSnapshot!.Characters.First().TalentKeys.Should().Equal(selected);
+        battle.CounterGuardUpgrades.Should().Be(CounterGuardTalents.None);
         restored.StartTacticalCombat(battle);
         var opening = TacticalCombatRuntimeDto.FromDomain(battle).Allies.Single(ally => ally.Combatant.Id == heroActor.Id.Value);
         opening.Level.Should().Be(level);
@@ -241,9 +264,10 @@ public sealed class ChangeRunTalentsTests
         var thomas = run.PlayerSnapshot!.Characters.Single(member => member.DefinitionKey == "character.thomas");
         var repo = Repo(run);
         var handler = new ChangeRunTalentsCommandHandler(repo.Object);
-        var set = HeroTalentTrees.For(mane.DefinitionKey)!.Branches[0].Talents.Select(n => n.Key).Append("mane.final").ToArray();
+        var set = HeroTalentTrees.For(mane.DefinitionKey)!.Branches[0].Talents.Select(n => n.Key).ToArray();
         await handler.Handle(new(run.Id.Value, mane.CharacterId, set, run.PlayerId), default);
         var restored = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
+        restored.PlayerSnapshot!.Characters.Single(m=>m.CharacterId==mane.CharacterId).ReplaceTalentKeys([..set,ManeTalents.Final]);
         var node = restored.CurrentRoom.AvailableNodes.First();
         restored.SelectNode(node.Id.Value);
         var battle = new TacticalCombatFactory().CreateFromRoster(CombatId.New(), new CombatRoster(
@@ -254,9 +278,9 @@ public sealed class ChangeRunTalentsTests
         restored.StartTacticalCombat(battle);
         var dto = TacticalCombatRuntimeDto.FromDomain(battle);
         var combatMane = dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.mane");
-        combatMane.Level.Should().Be(7);
-        combatMane.TalentStatBonusPercent.Should().Be(60);
-        combatMane.Combatant.Skills.Select(skill => skill.DisplayName).Should().BeEquivalentTo("Compassion", "Vengeance", "Jugement");
+        combatMane.Level.Should().Be(6);
+        combatMane.TalentStatBonusPercent.Should().Be(50);
+        combatMane.Combatant.Skills.Select(skill => skill.DisplayName).Should().BeEquivalentTo("Prière", "Halo de lumière");
         combatMane.BasicAttack!.Category.Should().Be("Magic");
         var combatMina = dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.mina");
         combatMina.BasicAttack!.Category.Should().Be("Physical");

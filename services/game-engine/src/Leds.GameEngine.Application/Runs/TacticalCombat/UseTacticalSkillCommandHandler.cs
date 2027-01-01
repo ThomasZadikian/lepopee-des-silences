@@ -160,6 +160,7 @@ public sealed class UseTacticalSkillCommandHandler
 
         var effectiveManaCost = isNativeAction ? 0
             : CombatSkillEffectResolver.EffectiveManaCost(combat, actor, skill, targets.First());
+        if(skill.Key==MinaDarkTalents.VowsSkill&&actor.CurrentVitality<=MinaDarkTalents.VowCost(actor))throw new ConflictException("PV insuffisants.");
         if(actor.Mana < effectiveManaCost)
             throw new ConflictException("Mana insuffisant.");
 
@@ -216,6 +217,8 @@ public sealed class UseTacticalSkillCommandHandler
                     HeroicCues = TacticalImpactRecorder.HeroicCues(resolution.LogEntries, "HeroicLanding"),
                     HallSconcesExtinguishedBy = resolution.HallSconcesExtinguishedBy,
                     ThreatenedTargetIds=skill.TacticalAreaShape==TacticalAreaShape.Map?targets.Select(t=>t.Id.Value).ToArray():null,
+                    MinaWindEcho=skill.Key==MinaCombatKit.StandProud&&presentationSkill.SkillType!="Heal"&&MinaWindTalents.Has(actor,1),
+                    MinaSupportId=impacts.Any(i=>!i.Missed&&!i.Dodged&&(i.VitalityDelta>0||i.GuardAbsorbed>0||i.AppliedEffects is {Count:>0}))?MinaEarthTalents.Materializer(combat,actor,skill)?.Id.Value:null,
                 });
         }
 

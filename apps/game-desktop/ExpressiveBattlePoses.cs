@@ -29,6 +29,7 @@ internal static class ExpressiveBattlePoses
         if(!reduced&&hitMs>=0&&hitMs<350)return hitMs<245?Hit:Recover;
         if(cue!=null&&p<1&&cue.Kind is not ("Pass" or "Interrupt" or "Tick" or "Move"))
         {
+            if(cue.SkillKey is MinaDarkTalents.EchoSkill or MinaDarkTalents.BurstSkill or MinaDarkTalents.PrayerSkill)return Recover;
             if(IsGuard(cue))return Guard;
             if(reduced)return null;
             if(cue.Kind=="Item"||IsCast(figure,cue))

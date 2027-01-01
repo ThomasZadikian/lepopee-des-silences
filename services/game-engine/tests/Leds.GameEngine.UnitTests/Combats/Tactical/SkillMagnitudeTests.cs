@@ -46,7 +46,7 @@ public sealed partial class SideBattleTests
     [Fact]
     public void SkillMagnitudeRespectsInnateTalentMultiplierAndSeparatesHealthDependentHealing()
     {
-        var skills=ManeTalents.Skills([ManeTalents.Node(2,1),ManeTalents.Node(2,2),ManeTalents.Node(2,3)]);
+        var skills=ManeTalents.LegacySkills([ManeTalents.Node(2,1),ManeTalents.Node(2,2),ManeTalents.Node(2,3)]);
         var actor=Combatant.Create(CombatantId.New(),"mane","Hizumi",CombatantSide.Player,"Caster",
             150,80,0,0,100,0,skills,magicAttack:20,speed:30,maxMana:100);
         var enemy=Combatant.CreateEnemy("plain","Cible","Guard",1000,magicDefense:0,speed:1);

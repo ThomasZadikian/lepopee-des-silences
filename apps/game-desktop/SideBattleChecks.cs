@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
 using Godot;
 using Leds.GameEngine.Application.Combats.Dtos;
@@ -225,6 +226,246 @@ public partial class SideBattle
            tail.ThreatenedTargetIds?.Count!=4||tail.Impacts.Count(i=>i.AppliedEffects?.Any(e=>e.Key==CampaignStatusCatalog.HasteKey)==true)!=4)
             throw new Exception("Vent arrière : quatre Célérités, pas de changement de rang.");
         GD.Print("PORTEUR_WIND_NATIVE_ACTION_OK : Taillade, Saignement interactif, Vent embrasé sans soin, Vent arrière sans déplacement réel.");
+        async Task<TacticalCombatEventDto> MinaEarthCast(string label,string key)
+        {
+            Reset(BattleCharsetReference.MinaEarth);FinishReplay();
+            if(Active?.Combatant.SourceDefinitionKey!="character.mina")
+                throw new Exception("Le test Renforcement doit commencer avec Mina.");
+            CommandKey(Key.T);await DrawPage("skills");
+            for(int j=0;j<4&&!buttons.Any(b=>b.Text.StartsWith(label)&&!b.Disabled);j++)
+            {
+                var next=buttons.FirstOrDefault(b=>b.Text.StartsWith("Suite"));
+                if(next==null)break;
+                next.EmitSignal(Button.SignalName.Pressed);await DrawPage("skills");
+            }
+            var button=buttons.Single(b=>b.Text.StartsWith(label)&&!b.Disabled);
+            reading=button;CommandKey(Key.Enter);
+            if(panel=="target")CommandKey(Key.Enter);
+            for(int j=0;j<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==key);j++)Next();
+            if(phase!="action"||cue?.SkillKey!=key)throw new Exception("Le talent de Mina n’est pas entré dans le replay réel : "+label);
+            var action=cue;
+            AdvanceReplayTime(contactAt*.65f);await DrawPage("");
+            AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");
+            FinishReplay();await DrawPage("");
+            return action;
+        }
+        var rengorgement=await MinaEarthCast("Rengorgement",MinaEarthTalents.Rengorgement);
+        if(!rengorgement.Impacts.Any(i=>i.AppliedEffects?.Any(e=>e.Key==CampaignStatusCatalog.GalvanizedKey)==true))
+            throw new Exception("Rengorgement doit rendre Galvanisé via le catalogue commun.");
+        var frappe=await MinaEarthCast("Frappe terrestre",MinaEarthTalents.Strike);
+        if(frappe.ThreatenedTargetIds?.Count!=3||frappe.Visual!=TacticalActionVisual.MinaBear)
+            throw new Exception("Frappe terrestre doit viser les trois adversaires.");
+        var golem=await MinaEarthCast("Golem de terre",MinaEarthTalents.Golem);
+        var summoned=view.Allies.Single(u=>MinaEarthTalents.IsGolem(u.Combatant.SourceDefinitionKey));
+        if(golem.SpawnedId!=summoned.Combatant.Id||summoned.Combatant.CurrentVitality!=100||summoned.Combatant.Guard!=20||
+           view.InitiativeOrder.Contains(summoned.Combatant.Id)||party.Length!=4||!seats.Any(s=>s.Figure=="mina-earth-golem"))
+            throw new Exception("Golem : placement, garde, initiative ou rendu incorrect.");
+        // A fifth combat figure must never become a fifth controllable hero; all
+        // four actual heroes and enemies finish their normal initiatives.
+        for(int j=0;j<12&&view.Allies.Any(u=>MinaEarthTalents.IsGolem(u.Combatant.SourceDefinitionKey)&&u.Combatant.CurrentVitality>0);j++)
+        {
+            if(phase!="ready"||Active==null)break;
+            CommandKey(Key.P);FinishReplay();await DrawPage("");
+        }
+        if(view.Allies.Any(u=>MinaEarthTalents.IsGolem(u.Combatant.SourceDefinitionKey)&&u.Combatant.CurrentVitality>0))
+            throw new Exception("Le golem temporaire n’a pas disparu après deux tours de Mina.");
+        Reset(BattleCharsetReference.MinaEarth);FinishReplay();CommandKey(Key.P);FinishReplay();
+        if(Active?.Combatant.SourceDefinitionKey!="character.player.self")throw new Exception("Matérialisation : le Porteur doit jouer après Mina.");
+        CommandKey(Key.T);await DrawPage("skills");
+        var supportWall=buttons.Single(b=>b.Text.StartsWith("Mur de terre")&&!b.Disabled);reading=supportWall;CommandKey(Key.Enter);
+        if(panel=="target")CommandKey(Key.Enter);
+        for(int j=0;j<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==PorteurEarthTalents.Wall);j++)Next();
+        if(cue?.MinaSupportId is null||cue.Impacts.Count(i=>i.NonVitalityEffectsAfter?.Any(e=>e.Key==CampaignStatusCatalog.ProtectionKey&&e.Stacks==2)==true)!=4)
+            throw new Exception("Matérialisation : renfort du Mur et deux charges de Protection attendues sur les quatre héros.");
+        AdvanceReplayTime(contactAt*.65f);await DrawPage("");AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");
+        FinishReplay();
+        GD.Print("MINA_EARTH_NATIVE_ACTION_OK : trois commandes, golem temporaire sans tour, retour en jeu et renfort du Mur de terre.");
+        Reset(BattleCharsetReference.MinaWind);FinishReplay();
+        CommandKey(Key.T);await DrawPage("skills");
+        var echoButton=buttons.Single(b=>b.Text.StartsWith("Rémanence")&&!b.Disabled);reading=echoButton;CommandKey(Key.Enter);
+        if(panel=="target")CommandKey(Key.Enter);
+        for(int j=0;j<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==MinaCombatKit.StandProud);j++)Next();
+        if(cue?.Visual!=TacticalActionVisual.MinaBear||cue.MinaWindEcho!=true)
+            throw new Exception("Couperets doit conserver exactement la piste de Rémanence avec les lames supplémentaires.");
+        AdvanceReplayTime(contactAt*.65f);await DrawPage("");AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");FinishReplay();
+
+        Reset(BattleCharsetReference.MinaWind);FinishReplay();CommandKey(Key.T);await DrawPage("skills");
+        var torrent=buttons.Single(b=>b.Text.StartsWith("Tourbillon")&&!b.Disabled);reading=torrent;
+        var card=Active!.Combatant.Skills.Single(s=>s.Key==MinaWindTalents.Whirlwind).Magnitude;
+        if(card?.Hits!=2||card.MaxHits!=4||card.EstimatedDamageMax<=card.EstimatedDamage||
+           !SkillCardMagnitude.Lines(card).Any(l=>l.Contains("2–4 coups")))
+            throw new Exception("Prison de vent : le panneau doit montrer la fourchette réelle.");
+        CommandKey(Key.Enter);if(panel=="target")CommandKey(Key.Enter);
+        for(int j=0;j<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==MinaWindTalents.Whirlwind);j++)Next();
+        int resolvedStrikes=0;
+        while(phase=="action"&&cue?.SkillKey==MinaWindTalents.Whirlwind)
+        {
+            if(cue.StrikeNumber!=++resolvedStrikes||cue.StrikeTotal is <2 or >4||cue.ThreatenedTargetIds?.Count!=3)
+                throw new Exception("Prison de vent : impacts et cibles autoritaires attendus.");
+            AdvanceReplayTime(contactAt*.65f);await DrawPage("");
+            AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");Next();
+        }
+        if(resolvedStrikes is <2 or >4)throw new Exception("Prison de vent : deux à quatre vraies frappes attendues.");
+        FinishReplay();
+        bool drewRecovery=false;
+        for(int j=0;j<7&&!drewRecovery;j++)
+        {
+            CommandKey(Key.P);
+            for(int step=0;step<100&&duration>0;step++)
+            {
+                if(phase=="action"&&cue?.Impacts.Any(i=>i.PeriodicEffect?.EffectKey==MinaWindTalents.BlessedWounds&&i.ManaRestored>0)==true)
+                {
+                    var beneficiary=cue.Impacts.First(i=>i.PeriodicEffect?.EffectKey==MinaWindTalents.BlessedWounds);
+                    if(beneficiary.VitalityDelta>=0||!ImpactLines(beneficiary,false).Any(l=>l.Text.Contains("PM")))
+                        throw new Exception("Plaies bénies : les vrais résultats PV et PM doivent suivre le tick.");
+                    AdvanceReplayTime(contactAt*.65f);await DrawPage("");AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");
+                    drewRecovery=true;
+                }
+                Next();
+            }
+            FinishReplay();
+        }
+        if(!drewRecovery)throw new Exception("Plaies bénies : retour PV et PM absent dans le replay de l’action réelle.");
+        GD.Print("MINA_WIND_NATIVE_ACTION_OK : Rémanence inchangée, Tourbillon 02A, impacts multiples, soin et mana sur le tick réel.");
+        async Task<TacticalCombatEventDto> DarkCast(string label,string key)
+        {
+            if(Active?.Combatant.SourceDefinitionKey!="character.mina")throw new Exception("Le test Obscurité attend Mina.");
+            CommandKey(Key.T);await DrawPage("skills");
+            for(int j=0;j<4&&!buttons.Any(b=>b.Text.StartsWith(label)&&!b.Disabled);j++)
+            {
+                var next=buttons.FirstOrDefault(b=>b.Text.StartsWith("Suite"));
+                if(next==null)break;
+                next.EmitSignal(Button.SignalName.Pressed);await DrawPage("skills");
+            }
+            var button=buttons.Single(b=>b.Text.StartsWith(label)&&!b.Disabled);
+            reading=button;CommandKey(Key.Enter);
+            if(panel=="target")CommandKey(Key.Enter);
+            for(int j=0;j<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==key);j++)Next();
+            if(cue?.SkillKey!=key)throw new Exception("Talent Obscurité absent du replay : "+label);
+            var result=cue;
+            AdvanceReplayTime(contactAt*.65f);await DrawPage("");AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");
+            return result;
+        }
+        Reset(BattleCharsetReference.MinaDark);FinishReplay();
+        var darkEcho=await DarkCast("Rémanence",MinaCombatKit.StandProud);
+        if(darkEcho.Visual!=TacticalActionVisual.MinaBear)throw new Exception("Ombre d’Ourson a remplacé Rémanence.");
+        bool darkEchoSeen=false;
+        for(int j=0;j<100&&duration>0;j++)
+        {
+            if(cue?.SkillKey==MinaDarkTalents.EchoSkill)
+            {
+                if(!cue.Automatic||!cue.Impacts.Any(i=>i.VitalityDelta>0))throw new Exception("Ombre d’Ourson doit avoir un impact réel.");
+                AdvanceReplayTime(contactAt*.65f);await DrawPage("");AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");darkEchoSeen=true;
+            }
+            Next();
+        }
+        FinishReplay();if(!darkEchoSeen)throw new Exception("L’ombre d’Ourson est absente.");
+        Reset(BattleCharsetReference.MinaDark);FinishReplay();
+        var mark=await DarkCast("Marque des ombres",MinaDarkTalents.MarkSkill);
+        if(!mark.Impacts.Any(i=>i.AppliedEffects?.Any(s=>s.Key==MinaDarkTalents.MarkKey)==true))throw new Exception("Le sceau n’existe pas dans le moteur.");
+        FinishReplay();await DrawPage("");
+        bool burst=false;
+        for(int j=0;j<12&&!burst;j++)
+        {
+            CommandKey(Key.P);
+            for(int k=0;k<100&&duration>0;k++)
+            {
+                if(cue?.SkillKey==MinaDarkTalents.BurstSkill)
+                {
+                    if(cue.ThreatenedTargetIds?.Count!=3||!cue.Impacts.Any(i=>i.VitalityDelta>0))throw new Exception("Le sceau doit frapper les ennemis.");
+                    AdvanceReplayTime(contactAt*.65f);await DrawPage("");AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");burst=true;
+                }
+                Next();
+            }
+            FinishReplay();
+        }
+        if(!burst)throw new Exception("La marque n’a pas explosé.");
+        Reset(BattleCharsetReference.MinaDark);FinishReplay();
+        var vows=await DarkCast("Vœux sombres",MinaDarkTalents.VowsSkill);
+        if(!vows.Impacts.Any(i=>i.CombatantId==vows.ActorId&&i.VitalityDelta==14&&i.AppliedEffects?.Any(s=>s.Key==MinaDarkTalents.VowsKey)==true))
+            throw new Exception("Vœux sombres : sacrifice et effet durable attendus.");
+        FinishReplay();await DrawPage("");
+        bool attacked=false,prayer=false;
+        for(int j=0;j<26&&!prayer;j++)
+        {
+            if(!attacked&&Active?.Combatant.SourceDefinitionKey=="character.mina")
+            {
+                var attack=await DarkCast("Rémanence",MinaCombatKit.StandProud);
+                if(!attack.Impacts.Any(i=>i.CombatantId==attack.ActorId&&i.VitalityDelta==3)||
+                   !attack.Impacts.Any(i=>i.AppliedEffects?.Any(s=>s.Key==CampaignStatusCatalog.PoisonKey)==true))
+                    throw new Exception("Sombrer dans la folie doit payer une fois et appliquer Poison.");
+                attacked=true;
+            }
+            else CommandKey(Key.P);
+            for(int k=0;k<100&&duration>0;k++)
+            {
+                if(cue?.SkillKey==MinaDarkTalents.PrayerSkill)
+                {
+                    if(!cue.Impacts.Any(i=>i.VitalityDelta<0))throw new Exception("Prière du dernier souffle doit restituer les PV sacrifiés.");
+                    AdvanceReplayTime(contactAt*.65f);await DrawPage("");AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");prayer=true;
+                }
+                Next();
+            }
+            FinishReplay();
+        }
+        if(!attacked||!prayer)throw new Exception("Vœux sombres : l’attaque ou la restitution manque.");
+        GD.Print("MINA_DARK_NATIVE_ACTION_OK : Ombre séparée, sceau 02A, Vœux sombres, Poison canonique et Prière.");
+        async Task<TacticalCombatEventDto> HizumiCast(string label,string key,Func<Guid>? selectTarget=null,string preset=BattleCharsetReference.HizumiLight)
+        {
+            Reset(preset);FinishReplay();
+            if(Active?.Combatant.SourceDefinitionKey!="character.mane")throw new Exception("Le test Lumière attend Hizumi.");
+            CommandKey(Key.T);await DrawPage("skills");
+            for(int j=0;j<4&&!buttons.Any(b=>b.Text.StartsWith(label)&&!b.Disabled);j++)
+            {
+                var next=buttons.FirstOrDefault(b=>b.Text.StartsWith("Suite"));
+                if(next==null)break;
+                next.EmitSignal(Button.SignalName.Pressed);await DrawPage("skills");
+            }
+            var button=buttons.Single(b=>b.Text.StartsWith(label)&&!b.Disabled);reading=button;CommandKey(Key.Enter);
+            if(panel=="target")
+            {
+                if(selectTarget!=null)keyboardTarget=selectTarget();
+                CommandKey(Key.Enter);
+            }
+            for(int j=0;j<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==key);j++)Next();
+            if(cue?.SkillKey!=key)throw new Exception("Commande Lumière absente : "+label);
+            var result=cue;
+            AdvanceReplayTime(contactAt*.65f);await DrawPage("");AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");
+            return result;
+        }
+        var prayerHeal=await HizumiCast("Prière",HizumiLightTalents.Prayer,()=>view.Allies.First(u=>u.Combatant.SourceDefinitionKey=="character.player.self").Combatant.Id);
+        var healed=prayerHeal.Impacts.Single(i=>i.VitalityDelta<0);
+        if(!paint.TrackIds(healed.CombatantId).Contains(ResourceRestorationVisuals.Health)||
+            healed.PeriodicEffectsAfter?.Single(e=>e.Key==CampaignStatusCatalog.PoisonKey).Stacks!=1||
+            healed.PeriodicEffectsAfter?.Any(e=>e.Key==CampaignStatusCatalog.RecoveryKey)!=true)
+            throw new Exception("Prière doit rendre les PV, retirer une charge, appliquer Récupération et dessiner les étoiles communes.");
+        FinishReplay();
+        var prayerAttack=await HizumiCast("Prière",HizumiLightTalents.Prayer,()=>view.Enemies.First().Combatant.Id);
+        var damage=prayerAttack.Impacts.Single(i=>i.VitalityDelta>0);
+        if(!paint.TrackIds(damage.CombatantId).Contains(ResourceRestorationVisuals.Damage))throw new Exception("Étoiles rouges de Prière absentes.");
+        FinishReplay();
+        var halo=await HizumiCast("Halo de lumière",HizumiLightTalents.Halo);
+        if(halo.Visual!="hizumi-halo-dawn"||halo.Impacts.Count(i=>i.VitalityDelta<0)!=4||
+           halo.Impacts.Count(i=>i.VitalityDelta>0)!=3||
+           halo.Impacts.Where(i=>i.VitalityDelta<0).Any(i=>!paint.TrackIds(i.CombatantId).Contains(ResourceRestorationVisuals.Health))||
+           halo.Impacts.Where(i=>i.VitalityDelta>0).Any(i=>!paint.TrackIds(i.CombatantId).Contains(ResourceRestorationVisuals.Damage)))
+            throw new Exception("Halo 03A : quatre soins et trois impacts réels de Lumière de l’aube.");
+        FinishReplay();
+        GD.Print("HIZUMI_LIGHT_NATIVE_ACTION_OK : Prière allié et ennemi, Récupération, halo 03A et impacts Lumière.");
+        var ward=await HizumiCast("Bouclier aqueux",HizumiWaterTalents.Shield,()=>view.Allies.First(u=>u.Combatant.SourceDefinitionKey=="character.player.self").Combatant.Id,BattleCharsetReference.HizumiWater);
+        if(ward.Visual!="hizumi-water-shield"||ward.Impacts.Count(i=>i.GuardGranted>0)!=1||
+            ward.Impacts.Any(i=>i.VitalityDelta!=0||i.ManaRestored>0))throw new Exception("Le bouclier aqueux doit offrir de la garde, pas de soin.");
+        FinishReplay();
+        var concentrate=await HizumiCast("Sérénité",HizumiWaterTalents.Serenity,null,BattleCharsetReference.HizumiWater);
+        if(concentrate.Visual!="hizumi-serenity"||!concentrate.Impacts.Any(i=>i.NonVitalityEffectsAfter?.Any(e=>e.Key==HizumiWaterTalents.FocusKey)==true))
+            throw new Exception("Concentré absent de la projection.");
+        FinishReplay();
+        var wave=await HizumiCast("Vague",HizumiWaterTalents.Wave,null,BattleCharsetReference.HizumiWater);
+        if(wave.Visual!="hizumi-wave"||wave.Impacts.Count(i=>i.GuardGranted>0)!=4||
+            wave.Impacts.Count(i=>i.VitalityDelta>0)!=3||wave.Impacts.Any(i=>i.VitalityDelta<0))
+            throw new Exception("Vague 05A : quatre gardes réelles et trois impacts Eau.");
+        FinishReplay();
+        GD.Print("HIZUMI_WATER_NATIVE_ACTION_OK : bouclier 01B, Concentré et vague 05A sur sept cibles.");
         Reset(original);
         GD.Print("BATTLE_NOCTURNE_OK : rang, Perce-nuit, garde, soin, Analyse, profil, branche et Sceau.");
     }
@@ -1227,7 +1468,7 @@ public partial class SideBattle
         var soothingCue=soothe.Events.First(e=>e.SkillKey==CombatArts.SoothingSkill);
         paint.Prepare(soothingCue,Tex);
         if(ArtResult(soothingCue)!="Altération dissipée")throw new Exception("Dissipation non signalée.");
-        if(!paint.TrackIds(hero.Id.Value).Contains("lily"))throw new Exception("Soin sans lys.");
+        if(!paint.TrackIds(hero.Id.Value).Contains(ResourceRestorationVisuals.Health))throw new Exception("Soin sans étoiles communes.");
         GD.Print("LAVIS_ARTS_EVENTS_OK");
         if(hizumi.Mana!=23||hero.StatusEffects.Any(e=>e.Key=="test.art.silence")||
            soothe.Events.First(e=>e.SkillKey==CombatArts.SoothingSkill).Impacts?.Single().VitalityDelta!=-5)

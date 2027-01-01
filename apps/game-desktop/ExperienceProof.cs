@@ -86,7 +86,7 @@ internal static class ExperienceProof
                 plan=next;
             }
             var talentTree=HeroTalentTrees.For(plan.Hero.Owner)!;
-            Check((talentTree.Capstone is { } capstone?plan.Hero.Talents.Contains(capstone.Key):plan.Hero.Talents.Length==5)
+            Check(talentTree.Capstone==null&&talentTree.Heroic==null&&plan.Hero.Talents.Length==5&&plan.Level==6&&plan.Hero.Available==3
                 &&full.Read(key).Talents.Length==0,"Parcours incomplet ou modifié avant validation.");
         }
         GD.Print("JOURNEY_XP_OK");
@@ -405,6 +405,33 @@ internal sealed partial class ExplorerNotebook
             saved.ObservePriestessInscription();
             if(saved.LatestDiscovery!=null||saved.Experience.Read("mane").Total!=1010)
                 throw new Exception("Découverte répétée après rechargement.");
+            // The authored third path remains present and clickable even with no
+            // investment draft, but clicks never change selected talents or XP.
+            Press("Choose-mane-gods-1");
+            if(book.talentLockNotice?.FindChild("TalentLockMessage",true,false) is not Label firstNotice||
+                firstNotice.Text!=HeroTalentTrees.HizumiGodsLockedMessage||book.draft!=null)
+                throw new Exception("La Voie des dieux doit ouvrir la fenêtre hors investissement.");
+            book.HandleHotkey(new InputEventKey{Pressed=true,Keycode=Key.Escape});
+            if(book.TalentLockOpen||!book.IsOpen)throw new Exception("Échap doit fermer seulement la fenêtre scellée.");
+            bag.Experience.Discover("gods-proof",DiscoveryKind.Quest,["mane"],100000);
+            book.EditTalents([]);
+            int initial=bag.Experience.Read("mane").Available;
+            var savedBefore=saved;
+            for(int rank=1;rank<=5;rank++)
+            {
+                var before=book.draft!.ToArray();
+                Press("Choose-mane-gods-"+rank);
+                if(book.talentLockNotice?.FindChild("TalentLockMessage",true,false) is not Label notice||
+                   notice.Text!=HeroTalentTrees.HizumiGodsLockedMessage||
+                   !book.draft!.SequenceEqual(before)||bag.Experience.Read("mane").Available!=initial||saved!=savedBefore)
+                    throw new Exception("Un rang de Voie des dieux a modifié un choix ou le solde.");
+                ((Button)book.talentLockNotice!.FindChild("CloseTalentLock",true,false)).EmitSignal(Button.SignalName.Pressed);
+                if(book.TalentLockOpen)throw new Exception("La fermeture de la fenêtre scellée a échoué.");
+                Press("Choose-mane-light-"+rank);
+            }
+            if(bag.Experience.PlanTalents("mane",book.draft).Hero.Talents.Count()!=5||bag.Experience.PlanTalents("mane",book.draft).Hero.Talents.Contains(ManeTalents.Final)||bag.Experience.Read("mane").Talents.Length!=0)
+                throw new Exception("Les cinq talents classiques doivent rester accessibles sans final.");
+            GD.Print("HIZUMI_GODS_LOCK_NATIVE_OK : cinq choix visibles, fenêtre et aucune dépense.");
             GD.Print("NOTEBOOK_XP_OK");parent.GetTree().Quit();
         }
         catch(Exception ex){GD.PushError(ex.ToString());parent.GetTree().Quit(1);}

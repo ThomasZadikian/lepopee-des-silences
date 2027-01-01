@@ -12,7 +12,9 @@ La sélection reste gratuite et propre à la traversée. Fermer l’Atlas conser
 
 La validation appartient au Game Engine. Les clés des talents sont stables et indépendantes de leur place dans les anneaux. Une ancienne sélection Effroi partielle du Porteur reste active avec ses anciennes clés en reprise ; il faut la compléter ou la recomposer selon le nouvel ordre au prochain changement.
 
-## Mané
+## Mané — descripteurs historiques
+
+La refonte active de Hizumi est documentée dans « Hizumi — Maîtrise de la lumière » ci-dessous ; les anciens descripteurs ne sont conservés que pour la compatibilité des combats sérialisés et des voies encore en cours de refonte.
 
 **Compassion** : 14 mana de base, soigne la cible de 15 % de ses PV max ou inflige des dégâts magiques de Rupture (puissance 16). Les quatre premiers rangs sont des modificateurs autonomes, sans dépendance de voie. Le rang 5 débloque Vengeance, Pitié ou Amour fraternel ; après les cinq rangs, **Jugement** est le final. Aucun héroïque de Mané.
 
@@ -25,9 +27,9 @@ La validation appartient au Game Engine. Les clés des talents sont stables et i
 
 ## Mina
 
-**Rémanence** coûte 12 mana : dégâts physiques de Folie, puissance 15, tous rangs par défaut. L’ourson frappe avec l’attaque physique de Mina contre la défense physique de la cible. Mina reste en place, et l’ourson n’occupe pas de rang et n’a pas de tour. Les trois familles sont **Échos enfouis** (bombes), **Contretemps** (vitesse et blocage d’une activation), **Raccommodage** (soin et immobilisation de rang). **Sillage d’or** est le final commun. Sous 10 % de PV, il remplace son effet ordinaire par la protection de Mina ; l’annulation de zone ne concerne que sa part.
+**Rémanence** coûte 12 mana : dégâts physiques neutres, puissance 15, tous rangs par défaut. L’ourson frappe avec l’attaque physique de Mina contre la défense physique de la cible. Mina reste en place ; l’ourson n’a pas de tour autonome et n’occupe un rang que pendant Golem de terre. Les trois familles sont **Renforcement** (Terre, voir la section ci-dessous), **Pattes tranchantes** (Vent et Saignement), **Obscurité** (Ténèbres, sacrifices et sceau). **Sillage d’or** est le final commun. Sous 10 % de PV, il remplace son effet ordinaire par la protection de Mina ; l’annulation de zone ne concerne que sa part.
 
-Valeurs de départ retenues : Écho sentinelle coûte 16 mana, recharge 3 tours ; sa détonation utilise la formule de l’attaque de base physique de Mina. Les bombes se propagent sur le même rang et les rangs adjacents. Le ralentissement de Rémanence avec le talent de Contretemps dure 2 tours ; le cumul ne prolonge pas l’étourdissement. Recomposition inflige des dégâts physiques (puissance 20) pour une recharge de 3 tours ; l’immobilisation interdit le déplacement volontaire, pas les actions. Sillage d’or coûte 25 mana et se recharge en 4 tours ; sa version offensive prélève 2 % des PV max par tour, et les effets normaux se cumulent jusqu’à la fin du combat.
+Compatibilité des anciens instantanés Échos enfouis : Écho sentinelle coûte 16 mana, recharge 3 tours ; sa détonation utilise la formule de l’attaque de base physique de Mina. Les bombes se propagent sur le même rang et les rangs adjacents. Le ralentissement de Rémanence avec le talent de Contretemps dure 2 tours ; le cumul ne prolonge pas l’étourdissement. Recomposition inflige des dégâts physiques (puissance 20) pour une recharge de 3 tours ; l’immobilisation interdit le déplacement volontaire, pas les actions. Sillage d’or coûte 25 mana et se recharge en 4 tours ; sa version offensive prélève 2 % des PV max par tour, et les effets normaux se cumulent jusqu’à la fin du combat.
 
 ## Satyr Omoncul — refonte élémentaire, lots Feu et Foudre (31 décembre 2026)
 
@@ -43,7 +45,7 @@ Le kit actif de campagne utilise la clé de personnage technique inchangée `cha
 
 ## Effets visuels des techniques
 
-- **Échos enfouis** : le serveur annonce les détonations réelles sur les cibles concernées, y compris les bombes propagées et Écho sentinelle. La pose d’une bombe et les dégâts périodiques de la trace ne déclenchent pas une nouvelle explosion.
+- **Échos enfouis (instantanés historiques)** : le serveur annonce les détonations réelles sur les cibles concernées, y compris les bombes propagées et Écho sentinelle. La pose d’une bombe et les dégâts périodiques de la trace ne déclenchent pas une nouvelle explosion.
 - **Jugement** : une onde verte part de Mané et traverse l’arène. Les soins et dégâts restent ceux confirmés par le moteur.
 - **Temps dérobé** : la distorsion de l’arène signale l’arrêt du temps, sans modifier sa durée.
 - **Recomposition** : les fragments reconstruisent un objet autour de la cible lorsque l’immobilisation s’applique. Le familier reste une apparition visuelle, pas un combattant.
@@ -95,3 +97,75 @@ Remplace Déni, sans changer Feu et Terre. Le final et les talents héroïques h
 5. **Vent arrière** (17 PM, puissance de soin de base 2, Vent, tous les alliés vivants, recharge 3 tours) : soigne via le calcul commun et applique Célérité même si le soin est bloqué ou si les PV sont au maximum. Le petit déplacement vers l'avant n'est qu'une animation ; aucun changement de rang ou de position logique.
 
 Célérité et Saignement ont chacune un seul visuel de catalogue. Les rafales de Célérité restent aux pieds quelle que soit la source ; les gerbes rouges de Saignement ne se superposent pas aux autres états. Les animations alternent toutes les deux secondes, les nombres de charges restent sur les icônes de DoT/HoT. Le mode mouvements réduits conserve les impacts, les règles et la lisibilité sans déplacement d'apparat.
+
+### Mina — Renforcement (Terre, 1 janvier 2027)
+
+La première voie remplace Échos enfouis ; Sillage d’or reste inchangé ; Pattes tranchantes remplace Contretemps et Obscurité remplace Raccommodage (voir ci-dessous). Rémanence est physique et neutre par défaut ; Couperets le fait passer au Vent. Les choix retraités d'une sauvegarde sont remboursés à partir du premier anneau incompatible, sans perte d'XP ou de découvertes ; les anciens instantanés de combat restent lisibles.
+
+| Anneau | Talent |
+| --- | --- |
+| 1 | Rengorgement : 12 PM, puissance 7, Terre physique, mono-cible, recharge 2. Galvanisé est appliqué à Mina avant la frappe, même si elle rate. |
+| 2 | Brise-garde : +4 de puissance à Rémanence contre une cible qui possède de la garde. Ne contourne pas cette garde ; réutilise la fracture visuelle existante. |
+| 3 | Frappe terrestre : 14 PM, puissance 7, Terre physique, tous les ennemis, recharge 2. 10 % de chances indépendantes de Saignement par ennemi touché. |
+| 4 | Matérialisation : Ourson visible près de Mina. Les sorts de Terre d'un autre allié gagnent une charge additionnelle d'un buff cumulable ou +10 % aux dégâts directs, sans créer de seconde frappe ; la durée et les limites globales du buff ne changent pas. |
+| 5 | Golem de terre : 20 PM, recharge 5, aucun choix de cible. Ourson 05A (100 PV, 20 garde) rejoint l'avant pendant deux tours de Mina, sans initiative ni place de personnage jouable. Tous les coups directs hostiles le ciblent ; les attaques de zone conservent leurs cibles et peuvent aussi toucher Ourson. Il reçoit des dégâts normaux, les états périodiques avancent avec Mina. À sa destruction : explosion Terre physique puissance 7 sur tous les ennemis puis Affaiblie sur Mina (-10 % des deux attaques pendant cinq tours). À son retour vivant : +15 garde aux alliés vivants. |
+
+Galvanisé, Protection, Saignement et fracture de garde reprennent les effets partagés. Affaiblie est un nouvel état composé réutilisable, distinct de Faiblesse, soumis à la rotation d'animations de deux secondes. Le golem ne donne pas de tour au joueur, ne compte pas pour la victoire/défaite ou les récompenses de groupe et n'est pas réanimable.
+
+
+### Mina — Pattes tranchantes (Vent, 1 janvier 2027)
+
+| Anneau | Talent |
+| --- | --- |
+| 1 | Couperets : Rémanence reste physique, devient Vent et a 15 % de chances d’infliger Saignement après un contact réussi. L’animation de Rémanence est inchangée ; seules des lames de vent ponctuelles s’ajoutent au contact. |
+| 2 | Tourbillon (02A) : 12 PM, puissance 8, Vent physique, tous les ennemis, recharge 2. 10 % par ennemi touché, à chaque impact. |
+| 3 | Blessures profondes : +10 % aux dégâts directs de Mina sur une cible déjà sous Saignement, quel qu’en soit le lanceur. |
+| 4 | Prison de vent (nécessite Tourbillon) : 2 à 4 impacts indépendants, puissance 8 par frappe et par ennemi vivant. Coût et recharge appliqués une seule fois ; les frappes cessent quand tous les adversaires ou Mina sont K.O. |
+| 5 | Plaies bénies : 35 % des PV réellement perdus à cause des charges de Saignement de Mina récupérés en PV et autant en PM, arrondis et plafonnés aux réserves. Les charges des autres lanceurs n'entrent jamais dans la récupération. Les dégâts absorbés par la garde et l'excès au-delà des PV restants ne sont pas payés. Une loi bloquant les soins bloque le retour de PV, pas celui de PM ; aucun retour si Mina est K.O. |
+
+Le Saignement demeure un état commun neutre cumulable, 7 % des PV maximum par charge pendant cinq tours sans remise à zéro de l'échéance. Le tick conserve ses jets critiques par charge et partage le dommage réellement appliqué, après mitigation et garde, entre ses sources proportionnellement à leur contribution. Le replay applique et affiche les retours PV/PM au même tick sans nouveau tour, aucune étiquette « impact 3/3 » ni texte explicatif de la maquette. Les anciennes sélections Contretemps sont remboursées à partir du premier anneau incompatible et les sauvegardes déjà en combat conservent leurs instantanés historiques.
+
+### Mina — Obscurité (Ténèbres, 1 janvier 2027)
+
+| Rang | Talent |
+|---|---|
+| 1 | Ombre d’Ourson : Rémanence conserve son geste et sa nature physique, passe Ténèbres ; une copie frappe la même cible encore vivante pour 25 % des PV réellement perdus au contact initial, sans coût ou application récursive. |
+| 2 | Marque des ombres : 14 PM, puissance 2, recharge 4, un ennemi. Le sceau 02A mémorise les pertes effectives de PV sans les annuler, y compris les DoT et les alliés ; au bout de deux tours de Mina, 125 % répartis entre les ennemis vivants, avec affinité du nouveau contact Ténèbres. Le sceau reste à sa place si son porteur tombe. |
+| 3 | Vœux sombres : 19 PM, recharge 3, Mina seule. Sacrifie directement 15 % des PV max ; +25 % de dégâts pendant cinq tours complets, y compris les DoT propres à Mina (jamais ceux d’un autre lanceur). Les échos et le sceau ne remultiplient pas un total déjà enregistré. Un nouveau vœu renouvelle le délai sans cumuler le bonus ; le total sacrifié reste mémorisé. Pas de lancement si le coût initial serait fatal. |
+| 4 | Prière du dernier souffle (requiert 3) : à expiration, soigne 50 % des PV réellement sacrifiés pendant Vœux sombres, plafonnés aux PV manquants ; aucun soin si Mina est K.O. ou sous une loi de soins bloqués. |
+| 5 | Sombrer dans la folie (requiert 3) : sous Vœux sombres, chaque attaque lancée coûte 3 % des PV max une fois, même si elle rate. Poison canonique sur chaque ennemi touché, une application par attaque et cible même en multi-impact. Aucun nouveau coût ni application sur un écho automatique ou un tick. |
+
+Le sceau et la dette de PV sont des compteurs sauvegardés par le moteur, non des horloges visuelles. Les animations restent des lavis et réutilisent les effets communs Poison et soins. Une seule aura de Vœux sombres participe à la rotation d’état de deux secondes, sans texte explicatif sur le terrain. L’ancienne voie Raccommodage est remboursée à partir du premier talent incompatible ; le final Sillage d’or reste inchangé.
+
+### Hizumi — Maîtrise de la lumière (1 janvier 2027)
+
+| Rang | Talent |
+|---|---|
+| Inné | Prière : 14 PM, puissance de base 10, Lumière magique, un allié (soin selon la formule commune) ou un ennemi (dégâts), recharge 0. |
+| 1 | Prière renforcée : retire une charge d’une altération négative de l’allié ciblé (contrôle, dégâts périodiques, autres malus ; exclusions communes des Arts). |
+| 2 | Lumière brûlante : 10 % par Prière réussie sur un ennemi d’appliquer Embrasement canonique. |
+| 3 | Halo de lumière : 17 PM, puissance de soin 8, recharge 3 tours, tous les alliés vivants. Halo doré 03A au sol. |
+| 4 | Prière latente : Prière applique Récupération à l’allié, 5 % des PV max par charge pendant cinq tours du bénéficiaire, cumul sans reset. |
+| 5 | Lumière de l’aube (requiert 3) : le même Halo frappe tous les ennemis, puissance 5, Lumière magique, un seul coût de mana. |
+
+L’ancienne voie Réconfort est remboursée à partir du premier choix devenu incompatible. Les deux autres voies historiques restent accessibles en attendant leur refonte ; Jugement demeure inchangé.
+
+### Règle générale — restitution de ressources
+
+Un soin effectif (sort, Art, objet, passif, absorption, drain, tick de HoT, restitution de PV) affiche une seule grappe de petites étoiles vertes au destinataire. Une restitution réelle de PM utilise exactement les mêmes silhouettes en bleu. Si les deux existent, les deux couleurs sont décalées. Le moteur mesure les gains plafonnés réels, y compris si une dépense de mana a lieu dans la même action, sans confondre variation de capacité ni régénération de début de tour. Les préparations et effets propres aux sorts restent distincts ; les anciens impacts de soin sont remplacés, non superposés. Récupération conserve les particules périodiques communes et les étoiles à chaque tick réellement soignant. Le menu d’inventaire réutilise le même atlas sur les portraits des bénéficiaires, exclusivement en cas de consommation utile.
+
+### Hizumi — Maîtrise de l’eau (validée le 01/01/2027)
+- Bouclier aqueux (8 PM, puissance 12, Eau, allié, recharge 1) convertit le soin théorique non plafonné en garde, à raison de 1 pour 1. Aucun gain de PV/PM, même lorsque le bénéficiaire est à pleine vie ; la garde n'est pas empêchée par une loi bloquant les soins.
+- Reflet : garde ordinaire consommée avant la contribution aqueuse. La part réellement absorbée par la garde offerte par Hizumi renvoie 50 % (arrondi habituel) au responsable adverse ; le retour subit ses protections et sa garde, sans redéclencher Reflet. Les attaques de zone se résolvent sur toutes leurs cibles avant les retours. La contribution aqueuse persiste dans les sauvegardes en combat, disparaît lorsqu'elle est consommée et ne peut pas être dissipée comme une altération. Le bouclier 01B réutilise la même enveloppe pour Vague.
+- Sérénité (17 PM, Eau, soi, recharge 5) : Concentré, 3 tours complets du lanceur après l'activation d'application. À la fin de chacun, après le décompte ordinaire, les recharges restantes sont multipliées par 0,65 ; fractions conservées en combat et en sauvegarde, affichage arrondi au supérieur.
+- Sérénité renforcée (prérequis Sérénité) : Prière bénéficie de +20 % aux soins et dégâts directs lorsque Concentré est actif ; même formule et prévision, Lumière inchangé, mêmes étoiles de soin.
+- Vague (17 PM, puissance 10, Eau, tous ennemis, recharge 4) : applique le calcul de Bouclier aqueux à tous les alliés vivants (y compris Hizumi) et les dégâts magiques d'Eau à tous les ennemis vivants. Une action, un coût, une recharge ; l'aveuglement n'empêche pas la garde. Animation validée 05A, vague basse en lavis ; les remous de Concentré et l'enveloppe aqueuse participent à la rotation commune des animations d'état toutes les deux secondes.
+
+### Hizumi — Voie des dieux (scellée)
+La troisième branche conserve cinq emplacements visibles, un par anneau. Leur sélection ouvre « Hizumi ne peut pas encore embrasser cette voie. » sans modifier le brouillon, dépenser de point, ni construire de sort. La validation moteur interdit aussi le choix direct ; les anciennes sélections Union sont remboursées à partir du premier talent incompatible, les choix précédents, l'expérience et les reçus restent inchangés. Lumière et Eau restent utilisables et le final conserve sa règle existante.
+
+### Retrait des anciens talents finaux et héroïques (1er janvier 2027)
+
+Les quatre arbres jouables s'arrêtent aux cinq anneaux classiques : niveau de combat 6 et bonus statistique de 50 % pour cinq choix. Le final gratuit n'est plus attribué, et aucun talent héroïque n'est actuellement sélectionnable. La Voie des dieux de Hizumi reste scellée. Les modèles `Capstone`, `Heroic`, la progression, les résolveurs et les animations historiques sont conservés pour une future conception et la lecture des combats historiques. Les sauvegardes de progression conservent leurs XP, reçus et choix classiques valides ; les points héroïques dépensés sont restitués, sans créer de point pour l'ancien final gratuit. Les anciens talents finaux ne sont pas installés dans un nouveau combat.
+
+Les étoiles peintes de restauration des PV (vertes) et des PM (bleues) sont également communes aux soins d'Apaisement en exploration, à la démonstration du temple et aux objets. Elles indiquent uniquement une restauration effective.

@@ -49,6 +49,8 @@ internal sealed partial class ExplorerNotebook
         Check(book.inspector.FindChild("Remedy-thomas",true,false)==null&&
             book.inspector.FindChild("Remedy-mane",true,false) is Button{Disabled:true},"ciblage du groupe actif");
         Press((Button)book.inspector.FindChild("Remedy-mina",true,false)!);
+        Check(book.GetChildren().OfType<FieldRecoveryBurst>().Count(b=>b.Health&&!b.Mana)==1,
+            "étoiles communes sur le portrait du bénéficiaire, même au dernier objet consommé");
         Check(bag.VitalityFor("mina")==max&&bag.Count(herb)==0&&bag.Vitality==bag.MaxVitality&&
             !book.tiles.ContainsKey(herb)&&writes==1,"soin individuel plafonné sur Mina");
         bag=NativePrologueInventory.Restore(bag.Export());

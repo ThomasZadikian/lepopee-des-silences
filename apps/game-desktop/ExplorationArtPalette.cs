@@ -126,7 +126,7 @@ internal sealed partial class ExplorationArtPalette : Control
             {
                 text=$"{member.Name}   ·   {member.Vitality}/{member.Stats.MaxVitality} PV";
                 disabled=!inventory().CanSoothe(key);
-                action=()=>{if(inventory().Soothe(key)>0){ExplorationSoundscape.Cue(this,"rune");save();opened=false;choosingHeal=false;MouseFilter=MouseFilterEnum.Ignore;panel.Hide();castTime=1.05f;GetViewport().GuiGetFocusOwner()?.ReleaseFocus();}};
+                action=()=>{if(inventory().Soothe(key)>0){var target=options.Single(b=>b.Name=="Art-"+key);var center=GetGlobalTransform().AffineInverse()*target.GetGlobalRect().GetCenter();AddChild(new FieldRecoveryBurst(center,true,false,member.Name));ExplorationSoundscape.Cue(this,"rune");save();opened=false;choosingHeal=false;MouseFilter=MouseFilterEnum.Ignore;panel.Hide();castTime=1.05f;GetViewport().GuiGetFocusOwner()?.ReleaseFocus();}};
             }
             else
             {

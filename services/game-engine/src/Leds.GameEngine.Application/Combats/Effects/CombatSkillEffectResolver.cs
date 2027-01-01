@@ -55,7 +55,12 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (combat is TacticalCombat && TacticalBasicAttack.Is(skill))
             skill = TacticalBasicAttack.For(actor);
 
+        if(combat is TacticalCombat summonBattleCheck&&skill.Key==MinaEarthTalents.Golem&&!summonBattleCheck.CanSummonMinaGolem(actor))
+            throw new DomainException("Ourson est déjà sous forme de golem.");
+        if(combat is TacticalCombat targetBattle&&MinaEarthTalents.IsDirectHostile(actor,skill)&&targets.Count==1&&targetBattle.ActiveMinaGolem is {} summoned)
+            targets=[summoned];
         ValidateResources(combat, actor, skill, targets.First());
+        if(skill.Key==MinaDarkTalents.VowsSkill&&actor.CurrentVitality<=MinaDarkTalents.VowCost(actor))throw new DomainException("PV insuffisants pour Vœux sombres.");
 
         if (skill.Key == AnnexEnemySkills.Stones)
         {
@@ -74,12 +79,17 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (ResolveEffectType(skill) == "Damage" && CombatBlindness.Consume(actor))
         {
             ConsumeResources(combat, actor, skill, targets.First());
+            ApplyMinaRengorgement(combat,actor,skill);
             SatyrTalents.ConsumeFriction(actor,skill);
             var misses = targets.Where(target => !target.IsDefeated).Select(target =>
                 CreateLog("AttackMissed", $"{actor.DisplayName} rate {skill.DisplayName} contre {target.DisplayName} (Aveuglement).",
                     actor, skill, [target])).ToList();
+            if(combat is TacticalCombat darkBlind)PayMinaDarkAttack(darkBlind,actor,skill,misses);
             return new CombatSkillEffectResolution(misses);
         }
+
+        if(combat is TacticalCombat whirl&&skill.Key==MinaWindTalents.Whirlwind)
+            return ResolveMinaWhirlwind(whirl,actor,skill,targets);
 
         if (combat is TacticalCombat flurry && flurry.IsPorteurFlurry(actor, skill) && targets.Count == 1)
             return ResolvePorteurFlurry(flurry, actor, skill, targets.First());
@@ -107,8 +117,14 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         List<Guid>? secondOpeningCandidates = possibleRiposte?.CounterGuardDelayedWindows.Count > 0 ? [] : null;
 
         // Both sides pay the complete cost before casting.
+        var darkEchoBattle=combat as TacticalCombat;
+        var darkEchoTarget=darkEchoBattle!=null&&MinaDarkTalents.Echoes(actor,skill)?targets.First():null;
+        var darkEchoObserved=darkEchoTarget==null?null:darkEchoBattle!.Allies.Concat(darkEchoBattle.Enemies).ToArray();
+        var darkEchoBefore=darkEchoObserved==null?null:TacticalImpactRecorder.Capture(darkEchoObserved,includeStateEffects:true,combat:darkEchoBattle);
+        int darkEchoVitality=darkEchoTarget?.CurrentVitality??0;
         var goldProtectsAtCast = skill.Key == MinaCombatKit.GoldExperience && MinaCombatKit.IsCritical(actor);
         ConsumeResources(combat, actor, skill, targets.First());
+        ApplyMinaRengorgement(combat,actor,skill);
         var leapBattle = combat as TacticalCombat;
         var isLeap = leapBattle is not null
             && targets.Any(target => SideBattleTargeting.IsLeapingStrike(leapBattle, actor, skill, target));
@@ -143,6 +159,11 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     ResolveDamage(butlerBattle, actor, skill, butlerBattle.Allies.Where(unit => !unit.IsDefeated).ToArray(),
                         logEntries, allyRedirects, allowCounterGuard: false, out _, talentEvents: watcherEvents);
                 break;
+            case "MinaEarthGolem" when combat is TacticalCombat minaGolemBattle:
+                var golem=minaGolemBattle.SummonMinaGolem(actor)??throw new DomainException("Ourson est déjà sous forme de golem.");
+                logEntries.Add(CreateLog("MinaGolemSummoned","Ourson prend la forme du golem.",actor,skill,[golem]));
+                return new CombatSkillEffectResolution(logEntries,PrimaryEvents:[TacticalCombatEventDto.Skill(actor.Id.Value,actor.DisplayName,skill.Key,skill.DisplayName,golem.Id.Value,[],visual:"mina-earth-golem")
+                    with {SpawnedId=golem.Id.Value}]);
             case "GhostSummon" when combat is TacticalCombat ghostBattle:
                 var soldier=CampaignEnemyCatalog.Spawn(GhostEnemySkills.Soldier);
                 if(ghostBattle.TrySummonGhostSoldier(actor,soldier))
@@ -172,7 +193,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             case "MinaMiniature" or "MinaTheWorld" or "MinaGoldExperience" when combat is TacticalCombat minaBattle:
                 ResolveMinaUtility(minaBattle, actor, skill, targets, logEntries, goldProtectsAtCast);
                 break;
-            case "ManeCompassion" or "ManeJudgement" or "ManeVengeance" or "ManeBrotherlyLove" or "ManePity"
+            case "ManeWaterShield" or "ManeSerenity" or "ManeWave" or "ManePrayer" or "ManeHalo" or "ManeCompassion" or "ManeJudgement" or "ManeVengeance" or "ManeBrotherlyLove" or "ManePity"
                 when combat is TacticalCombat maneBattle:
                 ResolveManeSkill(maneBattle, actor, skill, targets, logEntries, allyRedirects, watcherEvents);
                 break;
@@ -189,6 +210,10 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     watcherEvents.Add(TacticalCombatEventDto.Move(actor.Id.Value,actor.DisplayName,move.Rank,move.Previous) with {Automatic=true});
                 SatyrTalents.ApplyColossus(colossusBattle,actor);
                 logEntries.Add(CreateLog("StatusApplied","Satyr devient un Colosse de glace.",actor,skill,[actor]));
+                break;
+            case "MinaDarkVows" when combat is TacticalCombat vowBattle:
+                int sacrifice=MinaDarkTalents.CastVows(vowBattle,actor);
+                logEntries.Add(CreateLog("MinaVowsCast",$"{actor.DisplayName} sacrifie {sacrifice} PV.",actor,skill,[actor]));
                 break;
             case "Damage":
                 // Record actual enemy PV loss for the new innate, including overkill cap.
@@ -230,6 +255,11 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 if (combat is TacticalCombat plateauDamage)
                     FinishPlateauDamage(plateauDamage, actor, skill, hitTargetIds, watcherEvents, logEntries);
                 attackLanded = hitTargetIds.Count > 0;
+                if(combat is TacticalCombat darkBattle)
+                {
+                    ApplyMinaDarkPoison(darkBattle,actor,skill,darkBattle.Enemies.Where(t=>hitTargetIds.Contains(t.Id.Value)),logEntries);
+                    PayMinaDarkAttack(darkBattle,actor,skill,logEntries);
+                }
                 break;
 
             case "Buff" when combat is TacticalCombat wallBattle && skill.Key==PorteurEarthTalents.Wall:
@@ -329,6 +359,13 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         var extinguishedBy = HallSconcesExtinguishedBy(logEntries);
         IReadOnlyList<TacticalImpactDto>? primaryImpacts = null;
         List<TacticalCombatEventDto> followUp = watcherEvents;
+        if(darkEchoTarget!=null&&darkEchoBattle!=null&&darkEchoObserved!=null&&darkEchoBefore!=null
+            &&hitTargetIds?.Contains(darkEchoTarget.Id.Value)==true&&!darkEchoTarget.IsDefeated
+            &&darkEchoVitality>darkEchoTarget.CurrentVitality)
+        {
+            primaryImpacts=TacticalImpactRecorder.Diff(darkEchoBefore,darkEchoObserved,logEntries,darkEchoBattle);
+            ResolveMinaShadowEcho(darkEchoBattle,actor,darkEchoTarget,darkEchoVitality-darkEchoTarget.CurrentVitality,followUp,logEntries);
+        }
         if (possibleRiposte is { } tactical && observed is not null && beforeCast is not null)
         {
             if (interception is { } guard)
@@ -931,7 +968,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             currentTick: recipientClock,
             durationTicks: durationTicks,
             magnitude: magnitude,
-            stacks: spec.Stacks,
+            stacks: spec.Stacks + (MinaEarthTalents.ReinforcesBuff(combat,caster,recipient,skill,spec)?1:0),
             tickInterval: spec.TickInterval,
             stat: spec.Stat,
             emotionalType: spec.EmotionalType,
@@ -963,6 +1000,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         List<TacticalCombatEventDto>? talentEvents = null, bool heroicFlurryFinisher = false, bool guaranteedHit=false)
     {
         riposte = null;
+        if(combat is TacticalCombat golemBattle&&MinaEarthTalents.IsDirectHostile(actor,skill)&&targets.Count==1&&golemBattle.ActiveMinaGolem is {} summoned)
+            targets=[summoned];
         // Attacks invoked by special techniques and reactions also use the
         // same guaranteed miss rule at the common direct-damage boundary.
         if (!guaranteedHit && CombatBlindness.Consume(actor))
@@ -985,6 +1024,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         var spentHeroicElan = false;
         Combatant? miniatureOwner = null;
         List<(Combatant Owner, int Amount)>? goldReturns = null;
+        List<(Combatant Holder,int Absorbed)>? waterReturns=null;
         if (combat is TacticalCombat minaReactions && !actor.IsDefeated)
         {
             AccrueMinaSlowAttempt(minaReactions, actor, targets);
@@ -1024,7 +1064,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
             var goldShielded = combat is TacticalCombat && actor.Side != target.Side
                 && MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null;
-            if (!goldShielded && allowCounterGuard && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count)
+            if (!goldShielded && !MinaEarthTalents.IsGolem(target) && allowCounterGuard && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count)
                 && combat is TacticalCombat counterGuard
                 && counterGuard.TryInterceptCounterGuardHit(actor, target, skill) is { } reaction)
             {
@@ -1125,7 +1165,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             // this hit lands, symmetric across both sides.
             if (!basicAttack) outcome = ApplyLowVitalityAmplification(combat, target, outcome);
             var battle = combat as TacticalCombat;
-            var sharingProtector = battle?.SharedProtectionFor(actor, target, skill);
+            var sharingProtector = MinaEarthTalents.IsGolem(target)?null:battle?.SharedProtectionFor(actor, target, skill);
             var multiplier = basicAttack && battle is not null
                 ? BasicAttackProtectionMultiplier(battle, actor, target, skill, focused, sharingProtector is not null, bossRedirect)
                 : (focused ? .95m : damageMultiplier)
@@ -1139,7 +1179,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     ? 1.05m : 1m)
                 * PlateauDamageMultiplier(battle, actor, target, skill, intendedTarget.Id != targets.First().Id)
                 * TacticalCombat.SentinelDamageMultiplier(actor, target, skill);
-            var situationalMultiplier = multiplier
+            var deepWound=MinaWindTalents.DeepWounds(actor,target);
+            var situationalMultiplier = multiplier * MinaEarthTalents.ReinforcementDamage(combat,actor,skill)*deepWound
                 * (battle is null ? 1m : ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)
                 * ThomasTalents.NeutralTacticalBonus(actor,target,skill,combat.EmotionalAffinityMatrix,attackType)
                     * ThomasTalents.OutgoingMultiplier(battle, actor, target, skill) * SatyrTalents.OutgoingMultiplier(actor,target)*SatyrTalents.IceBreathMultiplier(actor,skill,target))
@@ -1206,6 +1247,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 continue;
             }
 
+            long waterBefore=target.AqueousGuardConsumedTotal;
             if (battle is not null) ApplySentinelPreImpact(battle, actor, target, skill, logEntries);
             var guardBefore = target.Guard;
             var vitalityBefore = target.CurrentVitality;
@@ -1248,12 +1290,15 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             if (share > 0 && sharingProtector is not null && battle is not null)
             {
                 var beforeShare = sharingProtector.CurrentVitality;
+                long shareWater=sharingProtector.AqueousGuardConsumedTotal;
                 var canBrace = battle.IsEligibleForSteadfastGuard(sharingProtector);
                 ApplySharedProtection(battle, actor, target, sharingProtector, skill,
                     ScaleDamage(share, battle.CounterGuardDamageMultiplier(sharingProtector)
                         * LeapingStrikeDamageMultiplier(combat, actor, skill, sharingProtector, false)),
                     logEntries, allyRedirects);
                 steadfastTriggered |= canBrace && beforeShare > sharingProtector.CurrentVitality;
+                if(sharingProtector.AqueousGuardConsumedTotal>shareWater)
+                    (waterReturns??=[]).Add((sharingProtector,(int)(sharingProtector.AqueousGuardConsumedTotal-shareWater)));
             }
 
             if (battle?.WatcherProtector(target) is { } watcher)
@@ -1309,6 +1354,13 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 }
             }
             if (battle is not null && !target.IsDefeated && actor.Side!=target.Side
+                && (MinaEarthTalents.Bleeds(skill,DeterministicCombatRoll.UnitInterval("mina-earth-bleed|"+BuildHitSeed(combat,actor,target,skill)))
+                  ||MinaWindTalents.Cuts(actor,skill,DeterministicCombatRoll.UnitInterval(StrikeSeed("mina-wind-bleed|"+BuildHitSeed(combat,actor,target,skill),strikeIndex)))))
+            {
+                ApplyStatusEffectSpec(combat,skill,CampaignStatusCatalog.Bleeding,target,actor);
+                logEntries.Add(CreateLog("StatusApplied",$"{target.DisplayName} subit Saignement.",actor,skill,[target]));
+            }
+            if (battle is not null && !target.IsDefeated && actor.Side!=target.Side
                 && SatyrTalents.AppliesBurn(actor,skill,DeterministicCombatRoll.UnitInterval("burn|"+BuildHitSeed(combat,actor,target,skill))))
             {
                 ApplyStatusEffectSpec(combat,skill,CampaignStatusCatalog.Burning,target,actor);
@@ -1332,6 +1384,17 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
             var absorbed = guardBefore - target.Guard;
             var vitalityDamage = vitalityBefore - target.CurrentVitality;
+            if(target.AqueousGuardConsumedTotal>waterBefore)
+                (waterReturns??=[]).Add((target,(int)(target.AqueousGuardConsumedTotal-waterBefore)));
+            if(battle!=null&&skill.Key==MinaDarkTalents.MarkSkill&&!target.IsDefeated&&target.Side!=actor.Side)
+            {
+                MinaDarkTalents.SetMark(battle,actor,target,vitalityDamage);
+                logEntries.Add(CreateLog("StatusApplied",$"{target.DisplayName} reçoit Marque des ombres.",actor,skill,[target]));
+            }
+            if((absorbed>0||vitalityDamage>0)&&deepWound>1m)
+                logEntries.Add(CreateLog("MinaDeepWound","",actor,skill,[target]));
+            if((absorbed>0||vitalityDamage>0)&&guardBefore>0&&skill.Key==MinaCombatKit.StandProud&&MinaEarthTalents.Has(actor,2))
+                logEntries.Add(CreateLog("GuardFractured","",actor,skill,[target]));
             if(vitalityDamage>0&&guardBefore>absorbed&&PorteurFireTalents.IgnoreGuard(actor,skill)>0)
                 logEntries.Add(CreateLog("GuardBypassed","",actor,skill,[target]));
             if (battle?.TryWeakenTrainingBoss(target, vitalityDamage) is not null)
@@ -1417,6 +1480,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             }
         }
 
+        if(combat is TacticalCombat waterBattle&&waterReturns is not null)
+            foreach(var (holder,consumed) in waterReturns)
+                ResolveHizumiReflection(waterBattle,actor,holder,consumed,logEntries);
         if (combat is TacticalCombat goldBattle && goldReturns is not null)
         {
             foreach (var (owner, amount) in goldReturns)
@@ -1571,6 +1637,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     {
         var isMagic = string.Equals(skill.Category, "Magic", StringComparison.OrdinalIgnoreCase);
         var attack = isMagic ? actor.EffectiveMagicAttack : actor.EffectiveAttackPower;
+        if(skill.Key==MinaEarthTalents.Rengorgement&&CampaignStatusCatalog.Stacks(actor,CampaignStatusCatalog.GalvanizedKey)==0)
+            attack+=MinaCombatKit.Percent(actor.BaseStatSnapshot.AttackPower,CampaignStatusCatalog.GalvanizedAttackPercent);
         var defense = isMagic ? target.EffectiveMagicDefense : target.EffectiveDefense;
 
         var multiplier = (AttackDefenseBaseline + attack) / (AttackDefenseBaseline + defense);
@@ -1610,6 +1678,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     internal static TacticalTargetPreviewDto? PreviewTarget(
         TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target, bool includeResolve = true)
     {
+        // Aqueous protection previews real guard, never a capped PV heal.
+        if(skill.Key==HizumiWaterTalents.Shield&&!target.IsDefeated&&target.Side==actor.Side&&actor.Mana>=EffectiveManaCost(combat,actor,skill,target))
+            return new(target.Id.Value,"Guard",CombatHealingMath.ForSkill(actor,HizumiWaterTalents.GuardForm(skill),target));
         // Only instant HP effects. Statuses, secondary procs and random outcomes are not forecast.
         skill = ManeTalents.PreviewSkill(actor, skill, target);
         if (skill.Key == ThomasTalents.Analyst && actor.Side != target.Side)
@@ -1678,7 +1749,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             * ThomasTalents.OutgoingMultiplier(combat, actor, target, skill) * SatyrTalents.OutgoingMultiplier(actor,target)*SatyrTalents.IceBreathMultiplier(actor,skill,target)
             * ManeTalents.DirectDamageMultiplier(actor, target)
             * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
-            * elan * IntrinsicSkillDamageMultiplier(combat,actor,skill));
+            * elan * IntrinsicSkillDamageMultiplier(combat,actor,skill)*MinaEarthTalents.ReinforcementDamage(combat,actor,skill)*MinaWindTalents.DeepWounds(actor,target));
         if (SatyrTalents.Absorbs(target,attackType))
             return new(target.Id.Value,"Heal",combat.HealingBlocked?0:Math.Min(amount,target.MaxVitality-target.CurrentVitality));
         if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)
@@ -1740,9 +1811,11 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     {
         var isMagic = string.Equals(skill.Category, "Magic", StringComparison.OrdinalIgnoreCase);
         var attack = isMagic ? actor.EffectiveMagicAttack : actor.EffectiveAttackPower;
+        if(skill.Key==MinaEarthTalents.Rengorgement&&CampaignStatusCatalog.Stacks(actor,CampaignStatusCatalog.GalvanizedKey)==0)
+            attack+=MinaCombatKit.Percent(actor.BaseStatSnapshot.AttackPower,CampaignStatusCatalog.GalvanizedAttackPercent);
         var defense = isMagic ? target?.EffectiveMagicDefense : target?.EffectiveDefense;
         return ApplyStatMultiplier(
-            TacticalDamageFormula.CalculateBaseDamage(skill.BasePower, attack, defense ?? 0),
+            TacticalDamageFormula.CalculateBaseDamage(MinaEarthTalents.Power(actor,skill,target), attack, defense ?? 0),
             MagicCategoryDamageMultiplier(skill, actor, target)
             * PhysicalCategoryDamageMultiplier(skill, actor)
             * FireDamageMultiplier(combat,skill, actor)

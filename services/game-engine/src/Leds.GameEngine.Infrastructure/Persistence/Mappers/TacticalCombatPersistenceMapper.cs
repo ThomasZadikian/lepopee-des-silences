@@ -140,8 +140,8 @@ public static class TacticalCombatPersistenceMapper
                 })),
             TacticalUsedOnceSkillKeysCsv = string.Join(';', combat.UsedOnceSkillKeys.Concat(SupportMarkers(combat))),
             TacticalSkillCooldownsCsv = string.Join(';', combat.Allies.Concat(combat.Enemies)
-                .SelectMany(c => combat.CooldownsOf(c.Id.Value)
-                    .Select(pair => $"{c.Id.Value}:{pair.Key},{pair.Value}"))),
+                .SelectMany(c => combat.CooldownProgressOf(c.Id.Value)
+                    .Select(pair => FormattableString.Invariant($"{c.Id.Value}:{pair.Key},{pair.Value}")))),
             TacticalEscapeX = combat.FleePermitted ? 0 : null,
             TacticalEscapeY = combat.FleePermitted ? 0 : null,
             TacticalRiskTier = combat.RiskTier.ToString(),
@@ -227,7 +227,7 @@ public static class TacticalCombatPersistenceMapper
             entity.HasFirstHitLanded,
             entity.CurrentTick,
             storedKeys.Where(key => !key.StartsWith(SupportPrefix, StringComparison.Ordinal)),
-            ParseSkillCooldowns(entity.TacticalSkillCooldownsCsv),
+            null, // Exact cooldown progress is restored below, old integer values remain valid.
             entity.TacticalEscapeX.HasValue && entity.TacticalEscapeY.HasValue,
             ignoreRiskTier ? RiskTier.Unrated
                 : string.IsNullOrWhiteSpace(entity.TacticalRiskTier)
@@ -251,7 +251,7 @@ public static class TacticalCombatPersistenceMapper
             counterGuardTalents: ParseCounterGuardTalents(storedKeys),
             counterGuardDelayedWindows: ParseCounterGuardDelayedWindows(storedKeys),
             turnOrderReversed: entity.TurnOrderReversed,
-            turnOrderLocked: entity.TurnOrderLocked);
+            turnOrderLocked: entity.TurnOrderLocked, exactSkillCooldowns:ParseSkillCooldowns(entity.TacticalSkillCooldownsCsv));
         var meter = storedKeys.FirstOrDefault(key => key.StartsWith(DamageMeterPrefix, StringComparison.Ordinal));
         var snapshot = meter is null ? null : JsonSerializer.Deserialize<DamageMeterSnapshot>(
             Convert.FromBase64String(meter[DamageMeterPrefix.Length..]));
@@ -320,10 +320,10 @@ public static class TacticalCombatPersistenceMapper
         return positions;
     }
 
-    private static Dictionary<(Guid CombatantId, string SkillKey), int> ParseSkillCooldowns(
+    private static Dictionary<(Guid CombatantId, string SkillKey), decimal> ParseSkillCooldowns(
         string? csv)
     {
-        var cooldowns = new Dictionary<(Guid CombatantId, string SkillKey), int>();
+        var cooldowns = new Dictionary<(Guid CombatantId, string SkillKey), decimal>();
         if (string.IsNullOrWhiteSpace(csv))
             return cooldowns;
 
@@ -333,7 +333,7 @@ public static class TacticalCombatPersistenceMapper
             var valueSeparator = entry.LastIndexOf(',');
             var combatantId = Guid.Parse(entry[..idSeparator]);
             var skillKey = entry[(idSeparator + 1)..valueSeparator];
-            var remaining = int.Parse(
+            var remaining = decimal.Parse(
                 entry[(valueSeparator + 1)..],
                 CultureInfo.InvariantCulture);
             cooldowns[(combatantId, skillKey)] = remaining;

@@ -151,9 +151,13 @@ internal sealed partial class ExplorerNotebook
         {
             if(closing||page!=3||bagSelected!=row.Key)return;
             var party=entries().Select(e=>e.Key).ToArray();
+            var visuals=party.Where(hero=>group||hero==key).Select(hero=>(Gain:bag.PreviewRecovery(item,hero),
+                Button:c.GetNodeOrNull<Button>("Remedy-"+hero))).Where(v=>v.Gain.Useful&&v.Button!=null)
+                .Select(v=>(Gain:v.Gain,At:GetGlobalTransform().AffineInverse()*(v.Button!.GetGlobalRect().Position+new Vector2(36,34)))).ToArray();
             var restored=bag.ApplyRemedy(row.Key,key,party);
             if(!restored.Useful)return;
             inventoryChanged();current=entries();Populate(shelfScroll?.ScrollVertical??0);FocusItem();
+            foreach(var visual in visuals)AddChild(new FieldRecoveryBurst(visual.At,visual.Gain.Vitality>0,visual.Gain.Mana>0));
         }
         bool useful=false;
         for(int i=0;i<current.Length;i++)

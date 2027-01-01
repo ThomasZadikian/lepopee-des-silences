@@ -200,7 +200,35 @@ public sealed class JourneyExperience
             bool retiredEffroi=h.Talents.Any(PorteurFireTalents.IsRetiredTalent);
             bool retiredRupture=h.Talents.Any(PorteurEarthTalents.IsRetiredTalent);
             bool legacyPorteur=h.Owner=="character.player.self"&&(retiredEffroi||retiredRupture||h.Talents.Any(PorteurWindTalents.IsRetiredTalent));
+            bool retiredMinaEarth=h.Talents.Any(MinaEarthTalents.IsRetiredTalent);
+            bool retiredMinaWind=h.Talents.Any(MinaWindTalents.IsRetiredTalent);
+            bool legacyMina=h.Owner=="character.mina"&&(retiredMinaEarth||retiredMinaWind||h.Talents.Any(MinaDarkTalents.IsRetiredTalent));
+            bool retiredManeLight=h.Talents.Any(HizumiLightTalents.IsRetiredTalent);
+            bool retiredManeWater=h.Talents.Any(HizumiWaterTalents.IsRetiredTalent);
+            bool legacyMane=h.Owner=="character.mane"&&(retiredManeLight||retiredManeWater||h.Talents.Any(ManeTalents.IsRetiredUnionTalent));
+            bool retiredEndgame=h.Talents.Any(key=>HeroTalentTrees.IsRetiredEndgame(h.Owner,key));
             string[] requested=h.Talents;
+            if(retiredEndgame&&!legacySatyr&&!legacyPorteur&&!legacyMina&&!legacyMane)
+            {
+                try
+                {
+                    var archive=HeroTalentTrees.BeforeEndgameRetirement(h.Owner)??throw new ConflictException("Talent final inconnu.");
+                    if(!archive.ValidateSelection(h.Talents).SequenceEqual(h.Talents))throw new ConflictException("Ordre des talents invalide.");
+                }
+                catch(ConflictException ex){throw new InvalidDataException("Anciens talents finaux ou héroïques invalides.",ex);}
+            }
+            if(legacyMane)
+            {
+                try{(retiredManeLight?HeroTalentTrees.LegacyMane:retiredManeWater?HeroTalentTrees.ManeBeforeWater:HeroTalentTrees.ManeBeforeGods).ValidateSelection(h.Talents);}
+                catch(ConflictException ex){throw new InvalidDataException("Anciens talents de Hizumi invalides.",ex);}
+                requested=h.Talents.TakeWhile(key=>!HizumiLightTalents.IsRetiredTalent(key)&&!HizumiWaterTalents.IsRetiredTalent(key)&&!ManeTalents.IsRetiredUnionTalent(key)).ToArray();
+            }
+            if(legacyMina)
+            {
+                try{(retiredMinaEarth?HeroTalentTrees.LegacyMina:retiredMinaWind?HeroTalentTrees.MinaBeforeWind:HeroTalentTrees.MinaBeforeDark).ValidateSelection(h.Talents);}
+                catch(ConflictException ex){throw new InvalidDataException("Anciens talents de Mina invalides.",ex);}
+                requested=h.Talents.TakeWhile(key=>!MinaEarthTalents.IsRetiredTalent(key)&&!MinaWindTalents.IsRetiredTalent(key)&&!MinaDarkTalents.IsRetiredTalent(key)).ToArray();
+            }
             if(legacyPorteur)
             {
                 try{(retiredEffroi?HeroTalentTrees.LegacyPorteur:retiredRupture?HeroTalentTrees.PorteurBeforeEarth:HeroTalentTrees.PorteurBeforeWind).ValidateSelection(h.Talents);}
@@ -208,11 +236,16 @@ public sealed class JourneyExperience
                 // Refund the retired choice and all subsequent ranks; earlier valid choices remain.
                 requested=h.Talents.TakeWhile(key=>!PorteurFireTalents.IsRetiredTalent(key)&&!PorteurEarthTalents.IsRetiredTalent(key)&&!PorteurWindTalents.IsRetiredTalent(key)).ToArray();
             }
+            requested=HeroTalentTrees.CurrentSelection(h.Owner,requested).ToArray();
             try{restored=result.Build(h.Owner,h.Total,legacySatyr?[]:requested);}
             catch(ConflictException ex){throw new InvalidDataException("Talents invalides.",ex);}
             if(restored.Completed!=h.Completed||restored.Remainder!=h.Remainder||
-                (!legacySatyr&&!legacyPorteur&&(restored.Available!=h.Available||!restored.Talents.SequenceEqual(h.Talents)))||
+                (!legacySatyr&&!legacyPorteur&&!legacyMina&&!legacyMane&&!retiredEndgame&&(restored.Available!=h.Available||!restored.Talents.SequenceEqual(h.Talents)))||
+                (retiredEndgame&&!legacySatyr&&!legacyPorteur&&!legacyMina&&!legacyMane&&(h.Available<0||
+                    h.Available+h.Talents.Count(k=>k!=HeroTalentTrees.BeforeEndgameRetirement(h.Owner)?.Capstone?.Key)!=restored.Available+restored.Talents.Length))||
                 (legacyPorteur&&(h.Available<0||h.Available+h.Talents.Count(k=>k!=HeroTalentTrees.LegacyPorteur.Capstone?.Key)!=restored.Available+restored.Talents.Count(k=>k!=HeroTalentTrees.LegacyPorteur.Capstone?.Key)))||
+                (legacyMina&&(h.Available<0||h.Available+h.Talents.Count(k=>k!="mina.final")!=restored.Available+restored.Talents.Count(k=>k!="mina.final")))||
+                (legacyMane&&(h.Available<0||h.Available+h.Talents.Count(k=>k!=ManeTalents.Final)!=restored.Available+restored.Talents.Count(k=>k!=ManeTalents.Final)))||
                 (legacySatyr&&(h.Available<0||h.Available+h.Talents.Count(k=>k!=ThomasTalents.Final)!=restored.Available||h.Talents.Distinct().Count()!=h.Talents.Length)))throw new InvalidDataException("Solde d’expérience incohérent.");
             result.party.Add(h.Owner,restored);
         }

@@ -3,7 +3,7 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 
 namespace Leds.GameEngine.Application.Runs.ChangeRunTalents;
 
-public sealed record HeroTalentNode(string Key, string Name, string Description);
+public sealed record HeroTalentNode(string Key, string Name, string Description, string? LockReason = null);
 public sealed record HeroTalentBranch(string Name, IReadOnlyList<HeroTalentNode> Talents);
 public sealed record HeroTalentSlot(HeroTalentNode Talent, string Family, IReadOnlyList<string> Requires);
 
@@ -36,6 +36,7 @@ public sealed record HeroTalentTree(HeroTalentNode Innate, IReadOnlyList<HeroTal
             if (choices.Length == 0) break;
             if (choices.Length != 1 || choices[0].Requires.Any(key => !ordered.Contains(key)))
                 throw InvalidSelection();
+            if(choices[0].Talent.LockReason is {} reason)throw new ConflictException(reason);
             ordered.Add(choices[0].Talent.Key);
         }
 
@@ -96,6 +97,10 @@ public static class HeroTalentTrees
         "mina.killer-queen.5" => ["mina.killer-queen.4"],
         "mina.the-world.3" => ["mina.the-world.2"],
         "mina.the-world.5" => ["mina.the-world.4"],
+        "mina.wind.4" => ["mina.wind.2"],
+        "mina.dark.4" or "mina.dark.5" => ["mina.dark.3"],
+        "mane.light.5"=>["mane.light.3"],
+        "mane.water.4"=>["mane.water.3"],
         "mina.crazy-diamond.3" => ["mina.crazy-diamond.2"],
         "mina.crazy-diamond.5" => ["mina.crazy-diamond.4"],
         "porteur.fire.4" => ["porteur.fire.1"],
@@ -172,7 +177,7 @@ public static class HeroTalentTrees
                 ("Colosse de glace","Satyr gagne le premier rang et attire les attaques pendant 2 tours. Cinq charges réduisent chacune les dégâts de 15 % ; chaque impact en retire une et stocke 50 % des dégâts reçus. La dernière plaque brisée redistribue les dégâts stockés aux ennemis. Coût : 8 PM, recharge : 2 tours."))
         ], null);
 
-    private static readonly HeroTalentTree Mane = new(
+    public static readonly HeroTalentTree LegacyMane = new(
         new("skill.mane.compassion", "Compassion", "Soigne un allié de 15 % de ses PV max ou inflige des dégâts magiques de Rupture à un ennemi. Coût : 14 mana."),
         [
             Branch("Réconfort", "mane.branch-1",
@@ -196,7 +201,39 @@ public static class HeroTalentTrees
         ],
         new("mane.final", "Jugement", "Rend 25 % des PV et du mana max à tous les alliés vivants. Inflige des dégâts magiques de Rupture à tous les ennemis vivants. Coût : 25 mana. Recharge : 4 tours."));
 
-    private static readonly HeroTalentTree Mina = new(
+    public static readonly HeroTalentTree ManeBeforeWater=LegacyMane with
+    {
+        Innate=new(HizumiLightTalents.Prayer,"Prière","Soigne un allié ou frappe un ennemi (Lumière magique, puissance 10). Coût : 14 PM."),
+        Branches=[Branch("Maîtrise de la lumière","mane.light",
+            ("Prière renforcée","Prière soigne également une charge d’une altération négative chez l’allié."),
+            ("Lumière brûlante","Sur un ennemi touché, Prière a 10 % de chances d’infliger Embrasement."),
+            ("Halo de lumière","Soigne tous les alliés vivants (puissance 8). 17 PM, recharge 3 tours."),
+            ("Prière latente","Prière applique Récupération à sa cible alliée : 5 % des PV max par charge pendant 5 tours, cumul sans renouvellement."),
+            ("Lumière de l’aube","Halo de lumière frappe aussi tous les ennemis (Lumière, puissance 5).")),
+            LegacyMane.Branches[1],LegacyMane.Branches[2]]
+    };
+
+    public static readonly HeroTalentTree ManeBeforeGods=ManeBeforeWater with
+    {
+        Branches=[ManeBeforeWater.Branches[0],Branch("Maîtrise de l’eau","mane.water",
+            ("Bouclier aqueux","Offre à un allié la garde calculée comme un soin (puissance 12). 8 PM, recharge 1 tour."),
+            ("Reflet","La garde offerte par Hizumi renvoie 50 % des dégâts qu’elle absorbe réellement."),
+            ("Sérénité","Gagne Concentré pendant 3 tours : à chaque tour, ses recharges restantes diminuent aussi de 35 %. 17 PM, recharge 5 tours."),
+            ("Sérénité renforcée","Sous Concentré, les soins et dégâts de Prière augmentent de 20 %."),
+            ("Vague","Offre une garde de puissance 10 aux alliés vivants et frappe tous les ennemis (Eau, puissance 10). 17 PM, recharge 4 tours.")),
+            ManeBeforeWater.Branches[2]]
+    };
+
+    public const string HizumiGodsLockedMessage="Hizumi ne peut pas encore embrasser cette voie.";
+    internal static readonly HeroTalentTree ManeWithRetiredEndgame=ManeBeforeGods with
+    {
+        Branches=[ManeBeforeGods.Branches[0],ManeBeforeGods.Branches[1],
+            new HeroTalentBranch("Voie des dieux",Enumerable.Range(1,5)
+                .Select(rank=>new HeroTalentNode($"mane.gods.{rank}","Talent scellé "+rank,
+                    HizumiGodsLockedMessage,HizumiGodsLockedMessage)).ToArray())]
+    };
+
+    public static readonly HeroTalentTree LegacyMina = new(
         new("skill.mina.stand-proud", MinaCombatKit.EchoName, "L’ourson frappe un ennemi, quel que soit son rang. Inflige des dégâts physiques de Folie. Coût : 12 mana."),
         [
             Branch(MinaCombatKit.BuriedEchoesFamily, "mina.killer-queen",
@@ -219,6 +256,39 @@ public static class HeroTalentTrees
                 ("Retour à l’avant", "Une cible immobilisée par Recomposition est ramenée à l’Avant."))
         ],
         new("mina.final", MinaCombatKit.GoldTrailName, "Soigne un allié de 5 % de ses PV max par tour ou inflige à un ennemi 2 % de ses PV max par tour. Cumulable jusqu’à la fin du combat. Si Mina a moins de 10 % de ses PV max, annule plutôt le prochain impact direct ou de zone sur Mina et renvoie 10 % des dégâts annulés à l’attaquant. Coût : 25 mana. Recharge : 4 tours."));
+
+    public static readonly HeroTalentTree MinaBeforeWind=LegacyMina with
+    {
+        Innate=new(MinaCombatKit.StandProud,MinaCombatKit.EchoName,"Ourson frappe un ennemi, quel que soit son rang. Dégâts physiques neutres. Coût : 12 PM."),
+        Branches=[Branch("Renforcement","mina.earth",
+            ("Rengorgement","Mina gagne Galvanisé puis frappe un ennemi (Terre, physique). 12 PM, recharge 2 tours."),
+            ("Brise-garde","Rémanence gagne 4 de puissance contre une cible qui possède de la garde."),
+            ("Frappe terrestre","Ourson frappe tous les ennemis (Terre, physique). Chaque ennemi touché a 10 % de chances de subir Saignement. 14 PM, recharge 2 tours."),
+            ("Matérialisation","Ourson reste près de Mina. Un sort de Terre d’un autre allié gagne une charge supplémentaire pour ses buffs cumulables, ou 10 % de dégâts supplémentaires."),
+            ("Golem de terre","100 PV, 20 garde, premier rang, 2 tours. Attire les attaques directes ; les attaques de zone touchent aussi le golem. Détruit : explosion Terre, Mina Affaiblie. Survivant : +15 garde au groupe. 20 PM, recharge 5 tours.")),
+            LegacyMina.Branches[1],LegacyMina.Branches[2]]
+    };
+
+    public static readonly HeroTalentTree MinaBeforeDark=MinaBeforeWind with
+    {
+        Branches=[MinaBeforeWind.Branches[0],Branch("Pattes tranchantes","mina.wind",
+            ("Couperets","Rémanence devient Vent (physique) et a 15 % de chances d’infliger Saignement à une cible touchée."),
+            ("Tourbillon","Ourson bondit et tourbillonne au milieu des ennemis. Vent physique, tous les ennemis, 12 PM, recharge 2 tours. 10 % de Saignement par cible et frappe réussie."),
+            ("Blessures profondes","Les attaques directes de Mina infligent 10 % de dégâts supplémentaires aux cibles qui saignent déjà."),
+            ("Prison de vent","Tourbillon frappe désormais de 2 à 4 fois. Chaque impact possède sa propre chance de Saignement."),
+            ("Plaies bénies","Les dégâts réels de Saignement attribuables à Mina lui rendent 35 % en PV et 35 % en PM.")),
+            MinaBeforeWind.Branches[2]]
+    };
+
+    internal static readonly HeroTalentTree MinaWithRetiredEndgame=MinaBeforeDark with
+    {
+        Branches=[MinaBeforeDark.Branches[0],MinaBeforeDark.Branches[1],Branch("Obscurité","mina.dark",
+            ("Ombre d’Ourson","Rémanence devient Ténèbres physique. Une copie frappe la même cible pour 25 % des PV réellement perdus au premier impact."),
+            ("Marque des ombres","14 PM, puissance 2, recharge 4. Sceau pendant deux tours de Mina : mémorise la perte de PV de la cible, puis répartit 125 % entre tous les ennemis vivants."),
+            ("Vœux sombres","19 PM, recharge 3. Sacrifie 15 % des PV maximum et inflige 25 % de dégâts supplémentaires pendant cinq tours."),
+            ("Prière du dernier souffle","À l’expiration de Vœux sombres, récupère 50 % des PV sacrifiés pendant son effet."),
+            ("Sombrer dans la folie","Sous Vœux sombres, chaque attaque coûte 3 % des PV max et applique Poison aux ennemis touchés."))]
+    };
 
     public static readonly HeroTalentTree LegacyPorteur = new(
         new(PorteurInnate.Key, PorteurInnate.Name, PorteurInnate.Description),
@@ -275,7 +345,7 @@ public static class HeroTalentTrees
             ("Croûte terrestre","Offre deux charges de Protection à un allié. Coût : 12 PM.")),
             PorteurBeforeEarth.Branches[2]]
     };
-    private static readonly HeroTalentTree Porteur=PorteurBeforeWind with
+    internal static readonly HeroTalentTree PorteurWithRetiredEndgame=PorteurBeforeWind with
     {
         Branches=[PorteurBeforeWind.Branches[0],PorteurBeforeWind.Branches[1],
             Branch("Maîtrise du vent","porteur.wind",
@@ -284,6 +354,29 @@ public static class HeroTalentTrees
                 ("Taillade profonde","Taillade applique Saignement : 7 % des PV maximum par tour pendant cinq tours, de type Neutre."),
                 ("Vent embrasé","Perce-nuit frappe tous les ennemis et conserve son élément, mais ne soigne plus le lanceur."),
                 ("Vent arrière","Soigne légèrement tous les alliés et applique Célérité à chacun. Coût : 17 PM. Recharge : 3 tours."))]
+    };
+
+    // Retired definitions are retained for historical saves and in-flight combat replay only.
+    private static readonly HeroTalentTree Mane=ManeWithRetiredEndgame with {Capstone=null,Heroic=null,HeroicContinuation=null};
+    private static readonly HeroTalentTree Mina=MinaWithRetiredEndgame with {Capstone=null,Heroic=null,HeroicContinuation=null};
+    private static readonly HeroTalentTree Porteur=PorteurWithRetiredEndgame with {Capstone=null,Heroic=null,HeroicContinuation=null};
+
+    public static bool IsRetiredEndgame(string owner,string key)=>owner.ToLowerInvariant() switch
+    {
+        "character.mane"=>key==ManeTalents.Final,
+        "character.mina"=>key=="mina.final",
+        "character.thomas"=>key==ThomasTalents.Final,
+        "character.player.self" or "player.self" or "archetype.porteur"=>key=="porteur.final"||Enumerable.Range(1,10).Any(i=>key==$"porteur.heroic.{i}"),
+        _=>false
+    };
+    public static IReadOnlyCollection<string> CurrentSelection(string owner,IReadOnlyCollection<string> keys)=>
+        keys.Where(key=>!IsRetiredEndgame(owner,key)).ToArray();
+    internal static HeroTalentTree? BeforeEndgameRetirement(string owner)=>owner switch
+    {
+        "character.mane"=>ManeWithRetiredEndgame,
+        "character.mina"=>MinaWithRetiredEndgame,
+        "character.player.self"=>PorteurWithRetiredEndgame,
+        _=>null
     };
 
 }

@@ -9,4 +9,6 @@ public sealed record SkillMagnitudeDto(
     int? BaseHealingPower = null,
     int? EstimatedHealing = null,
     decimal? EstimatedHealingPercent = null,
-    int Hits = 1);
+    int Hits = 1,
+    int? MaxHits = null,
+    int? EstimatedDamageMax = null, int? BaseGuardPower = null, int? EstimatedGuard = null);

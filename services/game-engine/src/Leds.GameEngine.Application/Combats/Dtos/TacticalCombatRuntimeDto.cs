@@ -125,10 +125,10 @@ public sealed record TacticalCombatRuntimeDto(
                 ThomasTalents.Has(actor, 1, rank) || ThomasTalents.Has(actor, 2, rank) || ThomasTalents.Has(actor, 3, rank));
             return new(5, points, points == 5 && actor.PermanentSkills.Any(skill => skill.Key == ThomasTalents.Synthesis));
         }
-        var innate = actor.PermanentSkills.FirstOrDefault(skill => skill.Key is ManeTalents.Compassion or MinaCombatKit.StandProud);
+        var innate = actor.PermanentSkills.FirstOrDefault(skill => skill.Key is ManeTalents.Compassion or HizumiLightTalents.Prayer or MinaCombatKit.StandProud);
         if (innate is null)
             return default;
-        var prefix = innate.Key == ManeTalents.Compassion ? "mane.branch-" : "mina.";
+        var prefix = innate.Key is ManeTalents.Compassion or HizumiLightTalents.Prayer ? "mane." : "mina.";
         var rank = innate.Tags.Count(tag => tag.StartsWith(prefix, StringComparison.Ordinal) && !tag.EndsWith(".final", StringComparison.Ordinal));
         var final = actor.PermanentSkills.Any(skill => skill.Key is ManeTalents.Judgement or MinaCombatKit.GoldExperience);
         return new(5, Math.Clamp(rank, 0, 5), rank == 5 && final);
@@ -167,7 +167,7 @@ public sealed record TacticalCombatRuntimeDto(
 
         var runtime = CombatantRuntimeDto.FromDomain(combatant, combat.StatusClockFor(combatant.Id.Value),
             combat.EmotionalAffinityMatrix,
-            id => combat.Allies.Concat(combat.Enemies).FirstOrDefault(candidate => candidate.Id.Value == id)?.DisplayName);
+            id => combat.Allies.Concat(combat.Enemies).FirstOrDefault(candidate => candidate.Id.Value == id)?.DisplayName,combat.StatusClockFor);
         var targets = combatant.Skills.ToDictionary(skill => skill.Key, skill => skill);
         runtime = runtime with
         {
@@ -217,6 +217,7 @@ public sealed record TacticalCombatRuntimeDto(
         TacticalCombat combat, Combatant actor, CombatantSkill skill, CombatantSkillRuntimeDto dto)
     {
         dto=dto with {EffectiveManaCost=CombatSkillEffectResolver.EffectiveManaCost(combat,actor,skill)};
+        if(skill.Key==MinaEarthTalents.Golem&&!combat.CanSummonMinaGolem(actor))return dto with {LegalTargetIds=[],UnavailableReason="Ourson est déjà sous forme de golem."};
         if (skill.Key == TacticalCombat.LastOathSkillKey && combat.LastOathUnavailableReason(actor) is { } oathRestriction)
             return dto with { LegalTargetIds = [], UnavailableReason = oathRestriction };
         if (ThomasTalents.HasNeutralTechniques(actor)) dto = dto with { EmotionalRegister = "neutral" };
@@ -252,7 +253,7 @@ public sealed record TacticalCombatRuntimeDto(
             if (PorteurInnate.Drains(skill) && forecast.RedirectedToName is null)
                 return forecast with { CasterHeal = combat.HealingBlocked ? 0 :
                     Math.Min(actor.MaxVitality - actor.CurrentVitality, PorteurInnate.DrainAmount(forecast.Amount,GhostEnemySkills.HasTrinket(combat,actor,skill))) };
-            if (skill.Key != ManeTalents.Compassion) return forecast;
+            if (skill.Key is not (ManeTalents.Compassion or HizumiLightTalents.Prayer)) return forecast;
             var cost = CombatSkillEffectResolver.EffectiveManaCost(combat, actor, skill, target);
             return forecast with { EffectiveManaCost = cost };
         }

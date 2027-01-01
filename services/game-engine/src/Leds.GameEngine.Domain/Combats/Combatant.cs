@@ -663,6 +663,7 @@ public sealed class Combatant
         if (!IsDefeated)
             throw new DomainException("Only a defeated combatant can be revived.");
 
+        RemoveStatusEffect(Tactical.HizumiWaterTalents.WardKey);
         RuntimeState.Revive(MaxVitality, vitality);
         CurrentVitality = RuntimeState.CurrentVitality;
         Guard = RuntimeState.CurrentGuard;
@@ -708,10 +709,14 @@ public sealed class Combatant
         if(amount<=0)return;
         if(blessed)RemoveStatusEffect(PriestessBlessingKey);
         var before=CurrentVitality+Guard;
+        int beforeVitality=CurrentVitality;
+        int guardBefore=Guard;
         RuntimeState.ApplyDamage(amount,ignoredGuard);
 
         Guard = RuntimeState.CurrentGuard;
         CurrentVitality = RuntimeState.CurrentVitality;
+        AqueousGuardConsumedTotal+=Tactical.HizumiWaterTalents.ConsumeWard(this,guardBefore);
+        Tactical.MinaDarkTalents.RecordMarkedDamage(this,beforeVitality-CurrentVitality);
         Tactical.SatyrTalents.ReceiveColossusDamage(this,before-CurrentVitality-Guard);
         Tactical.AnnexEnemySkills.ReceiveDamage(this,physical);
 
@@ -728,8 +733,10 @@ public sealed class Combatant
 
         if (Tactical.TacticalCombat.IsHallHimlit(this)) amount = Math.Min(amount, CurrentVitality - 1);
         if (amount == 0) return;
+        int beforeVitality=CurrentVitality;
         RuntimeState.ApplyVitalityDamage(amount);
         CurrentVitality = RuntimeState.CurrentVitality;
+        Tactical.MinaDarkTalents.RecordMarkedDamage(this,beforeVitality-CurrentVitality);
 
     }
 
@@ -847,24 +854,35 @@ public sealed class Combatant
         if (IsDefeated)
             throw new DomainException("Defeated combatant cannot be healed.");
 
+        int before=CurrentVitality;
         RuntimeState.ApplyHeal(MaxVitality, amount);
         CurrentVitality = RuntimeState.CurrentVitality;
+        VitalityRestorationTotal+=Math.Max(0,CurrentVitality-before);
     }
 
     public void DebugSetVitals(int vitality, int guard)
     {
+        RemoveStatusEffect(Tactical.HizumiWaterTalents.WardKey);
         RuntimeState.DebugSetVitals(MaxVitality, vitality, guard);
         CurrentVitality = RuntimeState.CurrentVitality;
         Guard = RuntimeState.CurrentGuard;
     }
+
+    // Local action-ledger counters are not save data. A snapshot only compares values
+    // inside one live resolution; natural turn regeneration remains silent.
+    public long AqueousGuardConsumedTotal { get; private set; }
+    public long ManaRestorationTotal { get; private set; }
+    public long VitalityRestorationTotal { get; private set; }
 
     public void GainMana(int amount)
     {
         if (amount < 0)
             throw new DomainException("Mana gain amount cannot be negative.");
 
+        int before=Mana;
         RuntimeState.GainMana(amount);
         Mana = RuntimeState.CurrentMana;
+        ManaRestorationTotal+=Math.Max(0,Mana-before);
     }
 
     public void GainCharge(decimal amount)
@@ -906,7 +924,7 @@ public sealed class Combatant
     {
         ArgumentNullException.ThrowIfNull(predicate);
 
-        var effect = _statusEffects.FirstOrDefault(effect => effect.Key != EquipmentEvasionKey && effect.Key!=PriestessBlessingKey && !Tactical.PorteurEarthTalents.IsTalentCounter(effect.Key) && predicate(effect));
+        var effect = _statusEffects.FirstOrDefault(effect => effect.Key != EquipmentEvasionKey && effect.Key!=PriestessBlessingKey && effect.Key!=Tactical.HizumiWaterTalents.WardKey && !Tactical.PorteurEarthTalents.IsTalentCounter(effect.Key) && predicate(effect));
         if (effect is null)
             return false;
 
@@ -1020,7 +1038,7 @@ public sealed class Combatant
     /// </summary>
     public IReadOnlyCollection<StatusTickEvent> TickStatusEffects(int currentTick, decimal incomingDamageMultiplier = 1m,
         Func<CombatStatusEffect, int, int>? moveDamage = null, Func<CombatStatusEffect, decimal>? outgoingDamageMultiplier = null,
-        Func<CombatStatusEffect,int,int,(int Amount,bool Critical)>? periodicCritical = null)
+        Func<CombatStatusEffect,int,int[],(int[] Amounts,bool Critical)>? periodicCritical = null)
     {
         if (_statusEffects.Count == 0)
             return Array.Empty<StatusTickEvent>();
@@ -1032,14 +1050,19 @@ public sealed class Combatant
             if (!IsDefeated && effect.IsPeriodic)
             {
                 bool critical=false;
+                decimal[]? stackContributions=effect.Kind==StatusEffectKind.DamageOverTime?new decimal[effect.Stacks]:null;
+                var affinity=effect.Kind==StatusEffectKind.DamageOverTime?ElementalCombatRules.PeriodicMultiplier(this,effect.Key):1m;
                 var amount = effect.ConsumeDueTicks(currentTick, MaxVitality,
                     (scheduled,baseAmount)=>
                     {
-                        var rolled = periodicCritical is not null && effect.IsVitalityPeriodic
-                            ? periodicCritical(effect,scheduled,baseAmount) : (Amount:baseAmount,Critical:false);
+                        if(!effect.IsVitalityPeriodic)return baseAmount;
+                        var perStack=effect.TickAmountsByStack(scheduled,MaxVitality,affinity);
+                        var rolled=periodicCritical is null?(Amounts:perStack,Critical:false):periodicCritical(effect,scheduled,perStack);
                         critical|=rolled.Critical;
-                        return rolled.Amount;
-                    }, effect.Kind==StatusEffectKind.DamageOverTime?ElementalCombatRules.PeriodicMultiplier(this,effect.Key):1m);
+                        if(stackContributions!=null)
+                            for(int i=0;i<rolled.Amounts.Length;i++)stackContributions[i]+=rolled.Amounts[i];
+                        return (int)Math.Min(int.MaxValue,rolled.Amounts.Sum(a=>(long)a));
+                    }, affinity);
                 if (amount > 0)
                 {
                     if (effect.Kind == StatusEffectKind.DamageOverTime)
@@ -1054,7 +1077,8 @@ public sealed class Combatant
                             ApplyDamage(reduced,physical:effect.StackOrigins.All(origin=>origin.IsPhysical),periodic:true);
                         events.Add(new StatusTickEvent(
                             effect.Key, effect.DisplayName, effect.Kind, afterProtection, false,
-                            effect.StackSourceIds, before - CurrentVitality, IsDefeated, guardBefore - Guard, Critical:critical));
+                            effect.StackSourceIds, before - CurrentVitality, IsDefeated, guardBefore - Guard, Critical:critical,
+                            SourceVitalityDamage:AllocatePeriodicDamage(effect,stackContributions!,before-CurrentVitality)));
                     }
                     else if (effect.Kind == StatusEffectKind.HealOverTime && CurrentVitality < MaxVitality)
                     {
@@ -1086,6 +1110,25 @@ public sealed class Combatant
         }
 
         return events;
+    }
+
+    // A shared DoT remains a single hit. Allocate its real HP loss proportionally
+    // to the rolled per-stack damage, using cumulative rounding so no point is
+    // invented, even if some damage was absorbed by guard or capped by remaining HP.
+    private static IReadOnlyList<PeriodicSourceDamage> AllocatePeriodicDamage(CombatStatusEffect effect,decimal[] weights,int actual)
+    {
+        if(actual<=0||weights.Sum()<=0)return [];
+        decimal total=weights.Sum(),previousWeight=0;
+        int previous=0;
+        var parts=new List<PeriodicSourceDamage>();
+        for(int i=0;i<weights.Length;i++)
+        {
+            previousWeight+=weights[i];
+            int now=(int)Math.Round(actual*previousWeight/total,MidpointRounding.AwayFromZero);
+            if(now>previous)parts.Add(new(effect.StackOrigins[i].CasterId,now-previous));
+            previous=now;
+        }
+        return parts.GroupBy(p=>p.SourceId).Select(g=>new PeriodicSourceDamage(g.Key,g.Sum(p=>p.VitalityDamage))).ToArray();
     }
 
     private int StatModifierFlatSum(CombatStat stat)

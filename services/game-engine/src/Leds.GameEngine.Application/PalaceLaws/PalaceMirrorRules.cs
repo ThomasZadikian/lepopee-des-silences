@@ -16,7 +16,7 @@ public static class PalaceMirrorRules
         var template = skill.Key switch
         {
             ThomasTalents.Analyst when hasHostileTarget => ThomasTalents.AnalystDamage(skill),
-            ManeTalents.Compassion when hasHostileTarget => ManeTalents.DamageForm(skill),
+            ManeTalents.Compassion or HizumiLightTalents.Prayer when hasHostileTarget => ManeTalents.DamageForm(skill),
             ManeTalents.Pity or ManeTalents.Judgement => ManeTalents.DamageForm(skill),
             // These have their own rules beyond one direct damaging action.
             TacticalCombat.FlurrySkillKey or TacticalCombat.RankWideLeapSkillKey => null,

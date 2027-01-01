@@ -369,8 +369,8 @@ public sealed class ResolveCurrentEventCommandHandlerTests
     [InlineData(false, RunMode.Normal, 0, 1)]
     [InlineData(true, RunMode.Normal, 0, 1)]
     [InlineData(true, RunMode.Normal, 3, 4)]
-    [InlineData(true, RunMode.Normal, 6, 7)]
-    [InlineData(true, RunMode.DeveloperSandbox, 6, 1)]
+    [InlineData(true, RunMode.Normal, 5, 6)]
+    [InlineData(true, RunMode.DeveloperSandbox, 5, 1)]
     public async Task Handle_ShouldIncludeEncounterDraft_ForCombatEvent(
         bool hasCatalogBinding, RunMode mode, int companionTalentPoints, int expectedReferenceLevel)
     {
@@ -407,7 +407,7 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         var tree = HeroTalentTrees.For(mane.DefinitionKey)!;
         var keys = tree.Branches[0].Talents.Take(companionTalentPoints).Select(node => node.Key);
         mane.ReplaceTalentKeys(tree.ValidateSelection(
-            (companionTalentPoints == 6 ? keys.Append(tree.Capstone!.Key) : keys).ToArray()));
+            keys.ToArray()));
 
         var repository = new Mock<IRunRepository>();
         repository

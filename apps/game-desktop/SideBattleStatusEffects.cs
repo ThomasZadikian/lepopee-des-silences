@@ -6,7 +6,7 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 // disappear on their real contact/expiry boundary, never on a UI-maintained timer.
 internal static class BattleStatusPaint
 {
-    internal enum Mark { Poison, Curse, Slow, Dazzled, Burn, Restore, Guard, Blind, Silence, Stun, Buff, Debuff, Friction, Paralysis, LightningMark, Frenzy, Miniature, TimeStop, Veil, Stone, FrostArmor, Colossus, PeriodicDamage, Galvanized, Protection, Weakness, Haste, Bleeding }
+    internal enum Mark { Poison, Curse, Slow, Dazzled, Burn, Restore, Guard, Blind, Silence, Stun, Buff, Debuff, Friction, Paralysis, LightningMark, Frenzy, Miniature, TimeStop, Veil, Stone, FrostArmor, Colossus, PeriodicDamage, Galvanized, Protection, Weakness, Haste, Bleeding, Weakened, DarkVows, WaterWard, Concentrated }
     // Each canonical status, not each talent/caster or generic animation kind, owns one slot.
     // The ordering is deterministic across all stages, targets, replays and saved runs.
     internal const float RotationSeconds=2f;
@@ -26,8 +26,10 @@ internal static class BattleStatusPaint
         return e.Key switch
         {
             SatyrTalents.FrostArmorStatus=>Mark.FrostArmor,SatyrTalents.ColossusStatus=>Mark.Colossus,
-            SatyrTalents.SuspendedIce or SatyrTalents.ColossusTaunt or SatyrTalents.PendingIceBurst or PorteurEarthTalents.MarkKey=>null,
-            CampaignStatusCatalog.ProtectionKey=>Mark.Protection,CampaignStatusCatalog.WeaknessKey=>Mark.Weakness,
+            SatyrTalents.SuspendedIce or SatyrTalents.ColossusTaunt or SatyrTalents.PendingIceBurst or PorteurEarthTalents.MarkKey or MinaEarthTalents.GolemLifetime or MinaDarkTalents.MarkKey=>null,
+            MinaDarkTalents.VowsKey=>Mark.DarkVows,
+            HizumiWaterTalents.WardKey=>Mark.WaterWard,HizumiWaterTalents.FocusKey=>Mark.Concentrated,
+            CampaignStatusCatalog.ProtectionKey=>Mark.Protection,CampaignStatusCatalog.WeaknessKey=>Mark.Weakness,CampaignStatusCatalog.WeakenedKey=>Mark.Weakened,
             CampaignStatusCatalog.HasteKey=>Mark.Haste,CampaignStatusCatalog.BleedingKey=>Mark.Bleeding,
             SatyrTalents.Friction=>Mark.Friction,CampaignStatusCatalog.ParalysisKey=>Mark.Paralysis,SatyrTalents.LightningMark=>Mark.LightningMark,
             "talent.porteur.frenesie"=>Mark.Frenzy,"mina.miniature"=>Mark.Miniature,"mina.world.stop" when e.Kind=="Stun"=>Mark.TimeStop,
@@ -59,7 +61,7 @@ internal static class BattleStatusPaint
     {
         var c=r.GetCenter();float h=r.Size.Y,w=r.Size.X;
         float s=Mathf.Clamp(h/105f,.75f,1.35f);
-        if(selected is not Mark mark || mark is Mark.Burn or Mark.Galvanized or Mark.Frenzy or Mark.Miniature or Mark.TimeStop or Mark.Veil or Mark.Stone or Mark.FrostArmor or Mark.Colossus or Mark.Protection or Mark.Weakness or Mark.Haste or Mark.Bleeding)return;
+        if(selected is not Mark mark || mark is Mark.Burn or Mark.Galvanized or Mark.Frenzy or Mark.Miniature or Mark.TimeStop or Mark.Veil or Mark.Stone or Mark.FrostArmor or Mark.Colossus or Mark.Protection or Mark.Weakness or Mark.Haste or Mark.Bleeding or Mark.Weakened or Mark.DarkVows)return;
         // The state icons and their durations are never rotated; only the world effect is.
         {
             for(int i=0;i<3;i++)
@@ -427,6 +429,8 @@ public partial class SideBattle
                 lines.Add($"Chaque cumul : {CampaignStatusCatalog.Burning.Magnitude} % des PV maximum par application.");
             if(e.Key==CampaignStatusCatalog.BleedingKey)
                 lines.Add($"Chaque cumul : {CampaignStatusCatalog.BleedingPercent} % des PV maximum par application.");
+            if(e.Key==CampaignStatusCatalog.RecoveryKey)
+                lines.Add($"Chaque cumul : {CampaignStatusCatalog.Recovery.Magnitude} % des PV maximum rendus par application.");
             if(e.Key==CampaignStatusCatalog.PoisonKey)
                 lines.Add($"Chaque cumul : {CampaignStatusCatalog.Poison.Magnitude} % des PV maximum par application.");
             if(!e.IsPermanent)lines.Add("Les cumuls augmentent la puissance sans remettre la durée à zéro.");

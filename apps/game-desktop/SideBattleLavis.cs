@@ -21,6 +21,7 @@ public partial class SideBattle
     {
         if(preview.RedirectedToName is {} redirect)return "Vers "+redirect;
         if(preview.Effectiveness=="Immune")return "Intouchable";
+        if(preview.Kind=="Guard")return $"+{preview.Amount} garde";
         var guard=preview.GuardAbsorbed>0?$" · {preview.GuardAbsorbed} absorbés":"";
         var sign=preview.Amount==0?"":preview.Kind=="Heal"?"+":"−";
         return $"{sign}{preview.Amount} PV{guard}";

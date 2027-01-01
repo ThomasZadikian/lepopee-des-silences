@@ -14,7 +14,7 @@ internal static class CombatArtActions
 {
     internal sealed record Resolved(TacticalCombatEventDto Event, IReadOnlyList<Combatant> Targets);
 
-    private static bool IsNegative(Combatant holder, Domain.Combats.Tactical.TacticalCombat battle, CombatStatusEffect effect) =>
+    internal static bool IsNegative(Combatant holder, Domain.Combats.Tactical.TacticalCombat battle, CombatStatusEffect effect) =>
         effect.Kind is StatusEffectKind.DamageOverTime or StatusEffectKind.Stun or StatusEffectKind.Silence ||
         CombatStatusPresentation.FromSnapshot(NonVitalityStatusSnapshot.FromEffect(
             effect,holder,battle.StatusClockFor(holder.Id.Value))).Polarity=="Debuff";

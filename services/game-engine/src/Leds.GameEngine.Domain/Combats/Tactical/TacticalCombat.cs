@@ -14,7 +14,7 @@ public sealed partial class TacticalCombat : ICombatContext
     private readonly List<Combatant> _enemies;
     private readonly Dictionary<Guid, SideBattlePosition> _positions;
     private readonly Dictionary<Guid, TacticalTurnState> _turnStates = new();
-    private readonly Dictionary<(Guid CombatantId, string SkillKey), int> _skillCooldowns = new();
+    private readonly Dictionary<(Guid CombatantId, string SkillKey), decimal> _skillCooldowns = new();
     private readonly Dictionary<Guid, int> _activationCounts = new();
     private readonly Dictionary<Guid, bool> _lastActivationUsedMagic = new();
     // One handoff can auto-skip several activations. Preserve their ticks in order.
@@ -28,7 +28,9 @@ public sealed partial class TacticalCombat : ICombatContext
         int? MaxVitalityBefore = null,
         int? MaxVitalityAfter = null,
         int VitalityCapacityDelta = 0, bool CounterGuardExpired = false, CounterGuardRankChange? ForcedRankChange = null,
-        bool SecondOpeningExpired = false, Guid? HallSconcesExtinguishedBy = null);
+        bool SecondOpeningExpired = false, Guid? HallSconcesExtinguishedBy = null,
+        IReadOnlyList<PeriodicRecovery>? BleedingRecoveries = null);
+    public sealed record PeriodicRecovery(Guid RecipientId,int Vitality,int Mana);
     private readonly HashSet<Guid> _cannotRevive = [];
     private readonly HashSet<string> _usedOnceSkillKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, HashSet<string>> _equippedItemKeys;
@@ -115,7 +117,7 @@ public sealed partial class TacticalCombat : ICombatContext
             ? _initiativeOrder[_activeIndex]
             : null;
 
-    public bool HasLivingAllies => _allies.Any(a => !a.IsDefeated);
+    public bool HasLivingAllies => _allies.Any(a => !a.IsDefeated&&!MinaEarthTalents.IsGolem(a));
     public bool HasLivingEnemies => _enemies.Any(e => !e.IsDefeated);
     public bool FleePermitted { get; }
     public bool CanFlee => FleePermitted && Status == CombatStatus.Active
@@ -186,11 +188,13 @@ public sealed partial class TacticalCombat : ICombatContext
         _usedOnceSkillKeys.Add(EquipmentTriggerKey(combatantId, triggerKey));
 
     public int RemainingCooldown(Guid combatantId, string skillKey) =>
-        _skillCooldowns.GetValueOrDefault((combatantId, skillKey), 0);
+        (int)Math.Ceiling(_skillCooldowns.GetValueOrDefault((combatantId, skillKey), 0m));
 
     public IReadOnlyDictionary<string, int> CooldownsOf(Guid combatantId) =>
-        _skillCooldowns
-            .Where(pair => pair.Key.CombatantId == combatantId && pair.Value > 0)
+        CooldownProgressOf(combatantId).ToDictionary(pair=>pair.Key,pair=>(int)Math.Ceiling(pair.Value),StringComparer.Ordinal);
+
+    public IReadOnlyDictionary<string, decimal> CooldownProgressOf(Guid combatantId) =>
+        _skillCooldowns.Where(pair => pair.Key.CombatantId == combatantId && pair.Value > 0)
             .ToDictionary(pair => pair.Key.SkillKey, pair => pair.Value, StringComparer.Ordinal);
 
     public void MarkOnceSkillUsed(string skillKey)
@@ -214,7 +218,7 @@ public sealed partial class TacticalCombat : ICombatContext
     /// </summary>
     public void RebuildInitiativeOrder()
     {
-        var living = AllCombatants.Where(combatant => !combatant.IsDefeated);
+        var living = AllCombatants.Where(combatant => !combatant.IsDefeated&&!MinaEarthTalents.IsGolem(combatant));
         // File Indienne ignores speed without modifying it. Sablier remains
         // a distinct sort direction for a roster that is not ordered by name.
         _initiativeOrder = living
@@ -347,6 +351,11 @@ public sealed partial class TacticalCombat : ICombatContext
             var completed = RequireCombatant(completedId);
             completed.AdvanceEmotionalAffinityModifiers();
             AdvanceFullOwnerTurnCooldowns(completedId);
+            if(HizumiWaterTalents.AdvanceConcentration(this,completed))
+            {
+                foreach(var key in _skillCooldowns.Keys.Where(k=>k.CombatantId==completedId).ToArray())
+                    _skillCooldowns[key]*=HizumiWaterTalents.RechargeFactor;
+            }
             ExpirePorteurTurnEffects(completed);
             EngravedStones.ExpireAfterActivation(this, completed);
             CombatArts.ExpireAfterActivation(this, completed);
@@ -430,11 +439,12 @@ public sealed partial class TacticalCombat : ICombatContext
         }
 
         var combatant = RequireCombatant(combatantId);
+        TickMinaGolem(combatant);
         var wasAlive = !combatant.IsDefeated;
         var statusClock = StatusClockFor(combatantId);
         var earlierClock = statusClock - CombatTime.TicksPerTurn;
         var periodicBefore = PeriodicStatusSnapshot.Capture(combatant, earlierClock);
-        var nonVitalityBefore = NonVitalityStatusSnapshot.Capture(combatant, earlierClock);
+        var nonVitalityBefore = NonVitalityStatusSnapshot.Capture(combatant, earlierClock,StatusClockFor);
         var forcedRankMove = ResolveMinaForcedRankMove(combatant);
         var eligibleForSteadfast = IsEligibleForSteadfastGuard(combatant);
         var watcherPeriodicTransfers = new List<ActivationTicks>();
@@ -467,6 +477,7 @@ public sealed partial class TacticalCombat : ICombatContext
             }
             return incoming - transferred;
         }
+        var bleedingRecoveries=RecoverFromMinaBleeding(statusTicks);
         var tickExtinguishedSconces = false;
         foreach (var tick in statusTicks.Where(tick => tick.Kind == StatusEffectKind.DamageOverTime
             && !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)))
@@ -490,17 +501,17 @@ public sealed partial class TacticalCombat : ICombatContext
 
         void RecordActivation()
         {
-            var nonVitalityAfter = NonVitalityStatusSnapshot.Capture(combatant, statusClock);
+            var nonVitalityAfter = NonVitalityStatusSnapshot.Capture(combatant, statusClock,StatusClockFor);
             var nonVitalityChanged = NonVitalityStatusSnapshot.StateChanged(nonVitalityBefore, nonVitalityAfter);
             if (statusTicks.Count > 0 || periodicBefore.Count > 0 || nonVitalityChanged || counterGuardExpired
-                || secondOpeningExpired || forcedRankMove is not null || tickExtinguishedSconces)
+                || secondOpeningExpired || forcedRankMove is not null || tickExtinguishedSconces||bleedingRecoveries.Count>0)
                 _activationStatusTicks.Add(new ActivationTicks(combatantId, combatant.DisplayName, statusTicks,
                     periodicAfter, periodicBefore.Count > 0 ? periodicBefore : null,
                     nonVitalityChanged ? nonVitalityAfter : null,
                     nonVitalityChanged ? nonVitalityBefore : null,
                     CounterGuardExpired: counterGuardExpired, ForcedRankChange: forcedRankMove,
                     SecondOpeningExpired: secondOpeningExpired,
-                    HallSconcesExtinguishedBy: tickExtinguishedSconces ? combatantId : null));
+                    HallSconcesExtinguishedBy: tickExtinguishedSconces ? combatantId : null, BleedingRecoveries:bleedingRecoveries));
             _activationStatusTicks.AddRange(watcherPeriodicTransfers);
             _activationStatusTicks.AddRange(SpreadMinaBomb(combatant, statusTicks));
         }
@@ -559,23 +570,25 @@ public sealed partial class TacticalCombat : ICombatContext
     /// <summary>Each stack and scheduled tick uses its own source Focus.
     /// Source-less/environmental effects cannot critically hit. Seeds are stable
     /// across saves; a defeated source is still the origin of its applied effect.</summary>
-    private (int Amount,bool Critical) RollPeriodicCritical(Combatant target,CombatStatusEffect effect,int scheduled,int amount)
+    private (int[] Amounts,bool Critical) RollPeriodicCritical(Combatant target,CombatStatusEffect effect,int scheduled,int[] stackAmounts)
     {
-        if(amount<=0||effect.Stacks<=0)return (amount,false);
-        var stackAmounts = effect.TickAmountsByStack(scheduled, target.MaxVitality,effect.Kind==StatusEffectKind.DamageOverTime?ElementalCombatRules.PeriodicMultiplier(target,effect.Key):1m);
-        int total=0;bool any=false;
+        var result=new int[stackAmounts.Length];bool any=false;
         for(int i=0;i<effect.Stacks;i++)
         {
             int perStack=stackAmounts[i];
             var id=effect.StackOrigins[i].CasterId;
             var caster=id.HasValue?AllCombatants.FirstOrDefault(unit=>unit.Id.Value==id.Value):null;
+            // The outgoing Vœux modifier is per origin, never an amplifier for an ally’s
+            // stacks sharing the same Poison or Saignement. Healing ticks are unchanged.
+            if(effect.Kind==StatusEffectKind.DamageOverTime&&caster is {IsDefeated:false}&&MinaDarkTalents.Vows(caster)!=null)
+                perStack=(int)Math.Min(int.MaxValue,Math.Round(perStack*MinaDarkTalents.DamageMultiplier(caster),MidpointRounding.AwayFromZero));
             bool crit=caster is not null&&perStack>0&&DeterministicCombatRoll.UnitInterval(
                 FormattableString.Invariant($"periodic-crit|{Id.Value:N}|{target.Id.Value:N}|{effect.Key}|{scheduled}|{id:N}|{i}"))
                 <CriticalHitCalibration.ChanceFor(caster);
             any|=crit;
-            total=(int)Math.Min(int.MaxValue,(long)total+(crit?CriticalHitCalibration.TacticalAmount(perStack):perStack));
+            result[i]=crit?CriticalHitCalibration.TacticalAmount(perStack):perStack;
         }
-        return (total,any);
+        return (result,any);
     }
 
     private ActivationTicks? ApplyMetronomeIfActive(Guid activeCombatantId)
@@ -1074,7 +1087,7 @@ public sealed partial class TacticalCombat : ICombatContext
         CounterGuardTalents counterGuardTalents = CounterGuardTalents.None,
         IReadOnlyCollection<CounterGuardDelayedWindow>? counterGuardDelayedWindows = null,
         bool turnOrderReversed = false,
-        bool turnOrderLocked = false)
+        bool turnOrderLocked = false, IReadOnlyDictionary<(Guid CombatantId,string SkillKey),decimal>? exactSkillCooldowns=null)
     {
         ArgumentNullException.ThrowIfNull(positions);
         ArgumentNullException.ThrowIfNull(turnStates);
@@ -1141,8 +1154,8 @@ public sealed partial class TacticalCombat : ICombatContext
             combat._usedOnceSkillKeys.Add(skillKey);
         }
 
-        foreach (var (key, remaining) in skillCooldowns
-                     ?? new Dictionary<(Guid CombatantId, string SkillKey), int>())
+        foreach (var (key, remaining) in exactSkillCooldowns
+                     ?? (skillCooldowns??new Dictionary<(Guid,string),int>()).ToDictionary(p=>p.Key,p=>(decimal)p.Value))
         {
             if (remaining > 0)
                 combat._skillCooldowns[key] = remaining;

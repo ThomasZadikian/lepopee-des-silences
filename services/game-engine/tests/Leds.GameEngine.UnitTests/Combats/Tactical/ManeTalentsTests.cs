@@ -11,17 +11,226 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed class ManeTalentsTests
 {
     [Fact]
+    public void GodsPathHasFiveVisibleChoicesAndRejectsEachSelection()
+    {
+        var tree=Leds.GameEngine.Application.Runs.ChangeRunTalents.HeroTalentTrees.For("character.mane")!;
+        tree.Branches[2].Name.Should().Be("Voie des dieux");
+        tree.Branches[2].Talents.Should().HaveCount(5);
+        var chosen=new List<string>();
+        for(int i=0;i<5;i++)
+        {
+            var locked=tree.Rings[i].Single(n=>n.Family=="Voie des dieux");
+            Action tryLocked=()=>tree.ValidateSelection([..chosen,locked.Talent.Key]);
+            tryLocked.Should().Throw<Leds.GameEngine.Application.Common.Exceptions.ConflictException>();
+            chosen.Add(HizumiLightTalents.Light(i+1));
+        }
+        tree.ValidateSelection(chosen).Should().NotContain(ManeTalents.Final);
+        ManeTalents.Skills(tree.ValidateSelection(chosen)).Should().NotContain(s=>s.Key==ManeTalents.BrotherlyLove);
+    }
+
+    [Fact]
+    public void RetiredUnionRefundsTheFirstIncompatibleChoiceAndAllLaterRings()
+    {
+        var xp=new Leds.GameEngine.Application.Progression.JourneyExperience();
+        xp.Discover("gods-migration",Leds.GameEngine.Application.Progression.DiscoveryKind.Quest,["mane"],100000);
+        var snapshot=xp.Export()!;
+        var old=Leds.GameEngine.Application.Runs.ChangeRunTalents.HeroTalentTrees.ManeBeforeGods.ValidateSelection(
+            [HizumiLightTalents.Light(1),ManeTalents.Node(3,2),HizumiWaterTalents.Water(3),HizumiLightTalents.Light(4),HizumiWaterTalents.Water(5)]).ToArray();
+        var legacy=snapshot with {Heroes=[snapshot.Heroes[0] with {Talents=old,Available=snapshot.Heroes[0].Available-5}]};
+        var restored=Leds.GameEngine.Application.Progression.JourneyExperience.Restore(legacy);
+        var hero=restored.Read("mane");
+        hero.Talents.Should().Equal(HizumiLightTalents.Light(1));
+        hero.Total.Should().Be(snapshot.Heroes[0].Total);
+        hero.Available.Should().Be(snapshot.Heroes[0].Available-1);
+        restored.Export()!.Receipts.Should().Equal(snapshot.Receipts);
+        var malicious=snapshot with {Heroes=[snapshot.Heroes[0] with {Talents=["mane.gods.1"],Available=snapshot.Heroes[0].Available-1}]};
+        Action reject=()=>Leds.GameEngine.Application.Progression.JourneyExperience.Restore(malicious);
+        reject.Should().Throw<InvalidDataException>();
+    }
+
+    [Fact]
+    public void WaterTreeOffersWardSerenityAndWaveAndRetiresMiséricorde()
+    {
+        var tree=Leds.GameEngine.Application.Runs.ChangeRunTalents.HeroTalentTrees.For("character.mane")!;
+        var keys=tree.ValidateSelection(Enumerable.Range(1,5).Select(i=>$"mane.water.{i}").ToArray());
+        var skills=ManeTalents.Skills(keys);
+        skills.Should().Contain(s=>s.Key=="skill.mane.water-shield"&&s.BasePower==12&&s.ManaCost==8&&s.Cooldown==1&&s.TargetingType=="SingleAlly");
+        skills.Should().Contain(s=>s.Key=="skill.mane.serenity"&&s.ManaCost==17&&s.Cooldown==5);
+        skills.Should().Contain(s=>s.Key=="skill.mane.wave"&&s.BasePower==10&&s.ManaCost==17&&s.Cooldown==4);
+        skills.Should().NotContain(s=>s.Key==ManeTalents.Pity);
+    }
+
+    [Fact]
+    public void WaterGuardReflectsOnlyItsAbsorbedContributionAndPersists()
+    {
+        var (battle,hizumi,ally,enemy,_)=Fight(2,water:true);
+        ally.GainGuard(12);
+        HizumiWaterTalents.GrantWard(ally,hizumi,20,"Bouclier aqueux");
+        ally.ApplyDamage(10);
+        ally.Guard.Should().Be(22);
+        ally.AqueousGuardConsumedTotal.Should().Be(0);
+        ally.ApplyDamage(12);
+        ally.Guard.Should().Be(10);
+        ally.AqueousGuardConsumedTotal.Should().Be(10);
+        HizumiWaterTalents.Ward(ally).Should().Be(10);
+        var restored=TacticalCombatPersistenceMapper.ToDomain(TacticalCombatPersistenceMapper.ToEntity(battle,battle.RunId.Value),battle.EmotionalAffinityMatrix);
+        var holder=restored.Allies.Single(x=>x.Id==ally.Id);
+        var attacker=restored.Enemies.Single(x=>x.Id==enemy.Id);
+        holder.Guard.Should().Be(10);HizumiWaterTalents.Ward(holder).Should().Be(10);
+        attacker.ApplyStatusEffect(CombatStatusEffect.Create("test.water.accuracy","Précision",StatusEffectKind.StatModifier,restored.StatusClockFor(attacker.Id.Value),1,magnitude:100,stat:CombatStat.Accuracy,isPermanent:true));
+        int hp=attacker.CurrentVitality;
+        var result=new CombatSkillEffectResolver().Resolve(restored,attacker,TacticalBasicAttack.Descriptor,[holder]);
+        int absorbed=(int)holder.AqueousGuardConsumedTotal;
+        absorbed.Should().BeGreaterThan(0);
+        attacker.CurrentVitality.Should().Be(hp-HizumiWaterTalents.ReflectedDamage(absorbed));
+        result.LogEntries.Should().ContainSingle(x=>x.Type=="HizumiGuardReflection");
+        HizumiWaterTalents.ReflectedDamage(20).Should().Be(10);
+        if(holder.Guard>0)holder.ApplyDamage(holder.Guard);
+        long total=holder.AqueousGuardConsumedTotal;
+        holder.GainGuard(12);
+        holder.ApplyDamage(12);
+        holder.AqueousGuardConsumedTotal.Should().Be(total,"ordinary guard must not reflect");
+    }
+
+    [Fact]
+    public void ShieldAndWaveUseHealingFormulaWithoutRestoringPvAndWaveHitsEnemies()
+    {
+        var (battle,hizumi,ally,enemy,other)=Fight(2,water:true);
+        var resolver=new CombatSkillEffectResolver();
+        ally.ApplyVitalityDamage(10);
+        var shield=Skill(hizumi,HizumiWaterTalents.Shield);
+        var estimate=CombatSkillEffectResolver.PreviewMagnitude(battle,hizumi,shield);
+        estimate.EstimatedGuard.Should().Be(12);
+        resolver.Resolve(battle,hizumi,shield,[ally]);
+        ally.Guard.Should().Be(12);ally.CurrentVitality.Should().Be(80);hizumi.Mana.Should().Be(92);
+        hizumi.ApplyStatusEffect(CombatStatusEffect.Create("test.water.accuracy","Précision",StatusEffectKind.StatModifier,battle.StatusClockFor(hizumi.Id.Value),1,magnitude:100,stat:CombatStat.Accuracy,isPermanent:true));
+        var wave=Skill(hizumi,HizumiWaterTalents.Wave);
+        var targets=SideBattleTargeting.ResolveTargets(battle,hizumi,wave,hizumi.Id.Value);
+        int before=enemy.CurrentVitality,otherBefore=other.CurrentVitality;
+        resolver.Resolve(battle,hizumi,wave,targets);
+        hizumi.Guard.Should().Be(10);ally.Guard.Should().Be(22);
+        enemy.CurrentVitality.Should().BeLessThan(before);other.CurrentVitality.Should().BeLessThan(otherBefore);
+        hizumi.Mana.Should().Be(75);
+        CombatSkillEffectResolver.PreviewMagnitude(battle,hizumi,wave).EstimatedGuard.Should().Be(10);
+    }
+
+    [Fact]
+    public void SerenityAcceleratesThreeFullOwnerTurnsAndPersistsFractionalRecharge()
+    {
+        var (battle,hizumi,ally,_,_)=Fight(2,water:true);
+        var resolver=new CombatSkillEffectResolver();
+        var prayer=Skill(hizumi,HizumiLightTalents.Prayer);
+        var baseEstimate=CombatSkillEffectResolver.PreviewMagnitude(battle,hizumi,prayer);
+        var serenity=Skill(hizumi,HizumiWaterTalents.Serenity);
+        resolver.Resolve(battle,hizumi,serenity,[hizumi]);
+        var empowered=CombatSkillEffectResolver.PreviewMagnitude(battle,hizumi,prayer);
+        empowered.EstimatedHealing.Should().Be(12);
+        empowered.EstimatedDamage.Should().Be((int)Math.Round(baseEstimate.EstimatedDamage!.Value*1.2m,MidpointRounding.AwayFromZero));
+        battle.MarkActiveCombatantActed(serenity);
+        void RoundToHizumi(TacticalCombat b){do b.AdvanceToNextCombatant();while(b.ActiveCombatantId!=hizumi.Id.Value);}
+        RoundToHizumi(battle);
+        battle.CooldownProgressOf(hizumi.Id.Value)[serenity.Key].Should().Be(5m);
+        RoundToHizumi(battle);
+        battle.CooldownProgressOf(hizumi.Id.Value)[serenity.Key].Should().Be(2.6m);
+        var restored=TacticalCombatPersistenceMapper.ToDomain(TacticalCombatPersistenceMapper.ToEntity(battle,battle.RunId.Value),battle.EmotionalAffinityMatrix);
+        restored.CooldownProgressOf(hizumi.Id.Value)[serenity.Key].Should().Be(2.6m);
+        RoundToHizumi(restored);
+        restored.CooldownProgressOf(hizumi.Id.Value)[serenity.Key].Should().Be(1.04m);
+        RoundToHizumi(restored);
+        restored.CooldownProgressOf(hizumi.Id.Value)[serenity.Key].Should().Be(.026m);
+        restored.Allies.Single(x=>x.Id==hizumi.Id).StatusEffects.Should().NotContain(e=>e.Key==HizumiWaterTalents.FocusKey);
+    }
+
+    [Fact]
+    public void LightTreeReplacesCompassionWithLightPrayerAndHalo()
+    {
+        var tree=Leds.GameEngine.Application.Runs.ChangeRunTalents.HeroTalentTrees.For("character.mane")!;
+        var keys=tree.ValidateSelection(Enumerable.Range(1,5).Select(i=>$"mane.light.{i}").ToArray());
+        var skills=ManeTalents.Skills(keys);
+        skills.Should().Contain(s=>s.Key=="skill.mane.prayer"&&s.DisplayName=="Prière"&&s.BasePower==10&&s.ManaCost==14&&s.EmotionalRegister=="light"&&s.TargetingType=="AllyOrEnemy");
+        skills.Should().Contain(s=>s.Key=="skill.mane.light-halo"&&s.BasePower==8&&s.ManaCost==17&&s.Cooldown==3);
+        skills.Should().NotContain(s=>s.Key==ManeTalents.Compassion);
+    }
+
+    [Fact]
+    public void ResourceGainsRemainObservableEvenWhenTheActorSpentManaInTheSameAction()
+    {
+        var (battle,mane,_,_,_)=Fight(1);
+        mane.SpendMana(20);
+        var before=Leds.GameEngine.Application.Runs.TacticalCombat.TacticalImpactRecorder.Capture([mane],combat:battle);
+        mane.SpendMana(10);mane.GainMana(8);
+        var result=Leds.GameEngine.Application.Runs.TacticalCombat.TacticalImpactRecorder.Diff(before,[mane],combat:battle);
+        result.Should().ContainSingle(i=>i.ManaRestored==8);
+    }
+
+    [Fact]
+    public void PrayerCleansOneChargeAndRecoveryStacksWithoutRefreshing()
+    {
+        var (battle,hizumi,ally,enemy,_)=Fight(1,light:true);
+        var resolver=new CombatSkillEffectResolver();
+        ally.ApplyVitalityDamage(50);
+        int start=ally.CurrentVitality;
+        var clock=battle.StatusClockFor(ally.Id.Value);
+        ally.ApplyStatusEffect(CampaignStatusCatalog.Create(CampaignStatusCatalog.Poison,clock,enemy.Id.Value));
+        ally.ApplyStatusEffect(CampaignStatusCatalog.Create(CampaignStatusCatalog.Poison,clock,enemy.Id.Value));
+        ally.ApplyStatusEffect(CampaignStatusCatalog.Create(CampaignStatusCatalog.Paralysis,clock,enemy.Id.Value));
+        var skill=Skill(hizumi,HizumiLightTalents.Prayer);
+        var forecast=CombatSkillEffectResolver.PreviewMagnitude(battle,hizumi,skill);
+        resolver.Resolve(battle,hizumi,skill,[ally]);
+        ally.CurrentVitality.Should().BeGreaterThan(start);
+        forecast.BaseHealingPower.Should().Be(10);
+        ally.StatusEffects.Should().NotContain(e=>e.Key==CampaignStatusCatalog.ParalysisKey);
+        CampaignStatusCatalog.Stacks(ally,CampaignStatusCatalog.PoisonKey).Should().Be(2);
+        var recovery=ally.StatusEffects.Single(e=>e.Key==CampaignStatusCatalog.RecoveryKey);
+        recovery.Magnitude.Should().Be(5);recovery.Stacks.Should().Be(1);
+        resolver.Resolve(battle,hizumi,skill,[ally]);
+        CampaignStatusCatalog.Stacks(ally,CampaignStatusCatalog.PoisonKey).Should().Be(1);
+        recovery.Stacks.Should().Be(2);
+        recovery.ExpiresAtTick.Should().Be(clock+5*CombatTime.TicksPerTurn);
+        recovery.PeekPerTickAmount(ally.MaxVitality).Should().Be(9); // cumulative 10% of 90, preserving shared rounding
+        hizumi.Mana.Should().Be(72);
+    }
+
+    [Fact]
+    public void OffensivePrayerUsesLightAndHaloHealsAndDamagesInOnePaidAction()
+    {
+        var (battle,hizumi,ally,enemy,other)=Fight(1,light:true);
+        var resolver=new CombatSkillEffectResolver();
+        hizumi.ApplyStatusEffect(CombatStatusEffect.Create("test.light.accuracy","Précision",StatusEffectKind.StatModifier,battle.StatusClockFor(hizumi.Id.Value),1,magnitude:100,stat:CombatStat.Accuracy,isPermanent:true));
+        var prayer=Skill(hizumi,HizumiLightTalents.Prayer);
+        HizumiLightTalents.Burns(prayer,.099).Should().BeTrue();
+        HizumiLightTalents.Burns(prayer,.10).Should().BeFalse();
+        int before=enemy.CurrentVitality;
+        resolver.Resolve(battle,hizumi,prayer,[enemy]);
+        enemy.CurrentVitality.Should().BeLessThan(before);
+        enemy.StatusEffects.Should().NotContain(e=>e.Key==CampaignStatusCatalog.RecoveryKey);
+        enemy.StatusEffects.Should().NotContain(e=>e.Key==ManeTalents.CompassionBurn);
+        hizumi.ApplyVitalityDamage(50);ally.ApplyVitalityDamage(50);
+        int ownBefore=hizumi.CurrentVitality,allyBefore=ally.CurrentVitality,enemyBefore=enemy.CurrentVitality,otherBefore=other.CurrentVitality,pm=hizumi.Mana;
+        var halo=Skill(hizumi,HizumiLightTalents.Halo);
+        var targets=SideBattleTargeting.ResolveTargets(battle,hizumi,halo,hizumi.Id.Value);
+        targets.Should().Contain(hizumi).And.Contain(ally).And.NotContain(enemy);
+        resolver.Resolve(battle,hizumi,halo,targets);
+        hizumi.Mana.Should().Be(pm-17);
+        hizumi.CurrentVitality.Should().BeGreaterThan(ownBefore);ally.CurrentVitality.Should().BeGreaterThan(allyBefore);
+        enemy.CurrentVitality.Should().BeLessThan(enemyBefore);other.CurrentVitality.Should().BeLessThan(otherBefore);
+        CampaignStatusCatalog.Stacks(ally,CampaignStatusCatalog.RecoveryKey).Should().Be(0);
+        var magnitude=CombatSkillEffectResolver.PreviewMagnitude(battle,hizumi,halo);
+        magnitude.BasePower.Should().Be(5);magnitude.BaseHealingPower.Should().Be(8);
+    }
+
+    [Fact]
     public void EveryMixedManéBuildCanChooseItsOwnMajorAndUnlockJudgement()
     {
-        var tree = Leds.GameEngine.Application.Runs.ChangeRunTalents.HeroTalentTrees.For("character.mane")!;
+        var tree = Leds.GameEngine.Application.Runs.ChangeRunTalents.HeroTalentTrees.LegacyMane;
         var builds = tree.Rings.Aggregate(new List<string[]> { Array.Empty<string>() },
             (prefixes, rank) => prefixes.SelectMany(prefix => rank.Select(slot => prefix.Append(slot.Talent.Key).ToArray())).ToList());
         builds.Should().HaveCount(243);
         foreach (var build in builds)
         {
             tree.ValidateSelection([.. build, ManeTalents.Final]).Should().HaveCount(6);
-            ManeTalents.Skills(build[..4]).Select(skill => skill.Key).Should().Equal(ManeTalents.Compassion);
-            ManeTalents.Skills([.. build, ManeTalents.Final]).Should().HaveCount(3);
+            ManeTalents.LegacySkills(build[..4]).Select(skill => skill.Key).Should().Equal(ManeTalents.Compassion);
+            ManeTalents.LegacySkills([.. build, ManeTalents.Final]).Should().HaveCount(3);
         }
         tree.Heroic.Should().BeNull();
     }
@@ -53,7 +262,7 @@ public sealed class ManeTalentsTests
     [InlineData(3, 6)]
     public void MixedCompassionRespectsTheChosenHealingMode(int firstBranch, int heal)
     {
-        var skills = ManeTalents.Skills([
+        var skills = ManeTalents.LegacySkills([
             ManeTalents.Node(firstBranch, 1), ManeTalents.Node(1, 2), ManeTalents.Node(2, 3),
             ManeTalents.Node(2, 4), ManeTalents.Node(2, 5), ManeTalents.Final
         ]);
@@ -300,12 +509,12 @@ public sealed class ManeTalentsTests
     private static CombatantSkill Skill(Combatant actor, string key) => actor.Skills.Single(skill => skill.Key == key);
 
     private static (TacticalCombat Battle, Combatant Mane, Combatant Ally, Combatant Enemy, Combatant Other) Fight(
-        int branch, bool final = false, string[]? mixed = null)
+        int branch, bool final = false, string[]? mixed = null,bool light=false,bool water=false)
     {
         var run = TestGameEngineFactory.CreateRun();
         var path = mixed ?? Path(branch, 5);
         var mane = Combatant.Create(CombatantId.New(), "ally.mane", "Mané", CombatantSide.Player,
-            "GlassCannon", 100, 100, 0, 0, 100, 0, ManeTalents.Skills(final ? [.. path, ManeTalents.Final] : path),
+            "GlassCannon", 100, 100, 0, 0, 100, 0, water?ManeTalents.Skills(Enumerable.Range(1,5).Select(HizumiWaterTalents.Water).ToArray()):light?ManeTalents.Skills(Enumerable.Range(1,5).Select(HizumiLightTalents.Light).ToArray()):ManeTalents.LegacySkills(final ? [.. path, ManeTalents.Final] : path),
             attackPower: 15, defense: 10, speed: 20, maxMana: 100, magicAttack: 14, sourceDefinitionKey: "character.mane");
         var ally = Combatant.Create(CombatantId.New(), "ally.test", "Allié", CombatantSide.Player,
             "Support", 90, 90, 0, 0, 100, 0, attackPower: 10, defense: 10, speed: 12, focus: 20, maxMana: 100);
@@ -317,7 +526,7 @@ public sealed class ManeTalentsTests
         var battle = TacticalCombat.Create(CombatId.New(), run.Id, room.Id, room.Nodes.First().Id,
             [(mane, new(SideBattleRank.Front, 0)), (ally, new(SideBattleRank.Front, 1))],
             [(enemy, new(SideBattleRank.Front, 0)), (other, new(SideBattleRank.Front, 1))],
-            DateTime.UnixEpoch, emotionalAffinityMatrix: run.EmotionalAffinityMatrix);
+            DateTime.UnixEpoch, emotionalAffinityMatrix: light||water?Leds.GameEngine.Domain.Combats.Typing.ElementalCombatRules.Matrix:run.EmotionalAffinityMatrix);
         return (battle, mane, ally, enemy, other);
     }
 }

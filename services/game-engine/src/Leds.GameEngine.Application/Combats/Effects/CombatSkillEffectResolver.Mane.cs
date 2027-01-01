@@ -5,6 +5,8 @@ using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Common;
+using Leds.GameEngine.Domain.Combats.Typing;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 
 namespace Leds.GameEngine.Application.Combats.Effects;
 
@@ -18,13 +20,41 @@ public sealed partial class CombatSkillEffectResolver
             throw new DomainException("Cette technique est réservée à Mané.");
         switch (skill.Key)
         {
+            case HizumiLightTalents.Prayer:
             case ManeTalents.Compassion:
                 var center = targets.First();
                 if (center.Side == actor.Side)
                     ResolveManeHealingCompassion(battle, actor, skill, center,
                         ManeTalents.ExpandTargets(battle, actor, skill, center) ?? targets, log);
+                else if(skill.Key==HizumiLightTalents.Prayer&&CombatBlindness.Consume(actor))
+                    log.Add(CreateLog("AttackMissed",$"{actor.DisplayName} rate Prière contre {center.DisplayName} (Aveuglement).",actor,skill,[center]));
                 else
                     ResolveManeOffensiveCompassion(battle, actor, skill, center, log, redirects, events);
+                break;
+            case HizumiWaterTalents.Shield:
+                GrantHizumiGuard(battle,actor,skill,targets,log);
+                break;
+            case HizumiWaterTalents.Serenity:
+                HizumiWaterTalents.Concentrate(battle,actor,skill);
+                log.Add(CreateLog("StatusApplied","Hizumi bénéficie de Concentré.",actor,skill,[actor]));
+                break;
+            case HizumiWaterTalents.Wave:
+                GrantHizumiGuard(battle,actor,skill,battle.Allies,log);
+                if(!CombatBlindness.Consume(actor))
+                    ResolveDamage(battle,actor,HizumiWaterTalents.WaveDamage(skill),targets,log,redirects,false,out _,talentEvents:events);
+                else foreach(var foe in targets)
+                    log.Add(CreateLog("AttackMissed",$"{actor.DisplayName} rate Vague contre {foe.DisplayName}.",actor,skill,[foe]));
+                break;
+            case HizumiLightTalents.Halo:
+                if(!battle.HealingBlocked)ResolveHeal(battle,actor,HizumiLightTalents.HealForm(skill),targets,log);
+                if(HizumiLightTalents.Has(skill,5))
+                {
+                    var enemies=battle.Enemies.Where(t=>!t.IsDefeated).ToArray();
+                    if(enemies.Length>0&&!CombatBlindness.Consume(actor))
+                        ResolveDamage(battle,actor,HizumiLightTalents.DawnForm(skill),enemies,log,redirects,false,out _,talentEvents:events);
+                    else foreach(var foe in enemies)
+                        log.Add(CreateLog("AttackMissed",$"{actor.DisplayName} rate Lumière de l’aube contre {foe.DisplayName}.",actor,skill,[foe]));
+                }
                 break;
             case ManeTalents.Vengeance:
                 ManeTalents.ApplyStatus(battle, actor, actor, skill, ManeTalents.VengeanceArmed, "Vengeance",
@@ -44,11 +74,61 @@ public sealed partial class CombatSkillEffectResolver
         }
     }
 
+    private static void GrantHizumiGuard(TacticalCombat battle,Combatant actor,CombatantSkill skill,
+        IEnumerable<Combatant> recipients,List<CombatLogEntryDto> log)
+    {
+        foreach(var target in recipients.Where(t=>t.Side==actor.Side&&!t.IsDefeated))
+        {
+            int amount=CombatHealingMath.ForSkill(actor,HizumiWaterTalents.GuardForm(skill),target);
+            if(amount<=0)continue;
+            HizumiWaterTalents.GrantWard(target,actor,amount,skill.DisplayName);
+            actor.AccrueThreat(amount*ThreatTuning.ThreatPerGuardGranted);
+            log.Add(CreateLog("GuardGranted",$"{target.DisplayName} gagne {amount} garde.",actor,skill,[target]));
+        }
+    }
+
+    // Consume on the real damage boundary, then return after all recipients have
+    // been resolved. Reflected damage deliberately does not invoke this helper again.
+    internal static void ResolveHizumiReflection(TacticalCombat battle,Combatant attacker,Combatant holder,int consumed,
+        List<CombatLogEntryDto> log)
+    {
+        if(consumed<=0||attacker.Side==holder.Side||attacker.IsDefeated)return;
+        var caster=battle.Allies.FirstOrDefault(a=>HizumiWaterTalents.Has(a,2));
+        if(caster is null||holder.Side!=caster.Side)return;
+        int amount=HizumiWaterTalents.ReflectedDamage(consumed);
+        if(amount<=0)return;
+        int before=attacker.CurrentVitality+attacker.Guard;
+        attacker.ApplyDamage(amount,physical:false);
+        int actual=before-attacker.CurrentVitality-attacker.Guard;
+        if(actual<=0)return;
+        attacker.RecordLastAttacker(caster.Id.Value);
+        attacker.RecordDamageTaken(actual);
+        if(attacker.IsDefeated){battle.RegisterCombatantDefeated();battle.OnCombatantDefeated(attacker.Id.Value);}
+        log.Add(new CombatLogEntryDto(DateTime.UtcNow,"HizumiGuardReflection",$"Reflet : {attacker.DisplayName} subit {actual} dégâts.",
+            caster.Id.Value,"reaction.hizumi.water-reflect",[holder.Id.Value,attacker.Id.Value])
+            with {Reflection=new("water",holder.Id.Value,attacker.Id.Value,Returned:true)});
+    }
+
     private static void ResolveManeHealingCompassion(TacticalCombat battle, Combatant actor, CombatantSkill skill,
         Combatant center, IReadOnlyCollection<Combatant> targets, List<CombatLogEntryDto> log)
     {
+        if(skill.Key==HizumiLightTalents.Prayer&&HizumiLightTalents.Has(skill,1))
+        {
+            // Same polarity and exclusions as Apaisement, but remove exactly one charge.
+            var negative=CombatArts.NegativeStatus(center,e=>e.Kind is StatusEffectKind.Stun or StatusEffectKind.Silence or StatusEffectKind.Blind)
+                ??CombatArts.NegativeStatus(center,e=>e.Kind==StatusEffectKind.DamageOverTime)
+                ??CombatArts.NegativeStatus(center,e=>CombatArtActions.IsNegative(center,battle,e));
+            if(negative!=null&&center.DispelOneStatusStack(e=>e.Key==negative.Key))
+                log.Add(CreateLog("StatusDispelled",$"{center.DisplayName} perd une charge de {negative.DisplayName}.",actor,skill,[center]));
+        }
         if (battle.HealingBlocked) return;
-        var healSkill = ManeTalents.HealForm(skill, ManeTalents.CompassionHealingPercent(skill));
+        var healSkill = skill.Key==HizumiLightTalents.Prayer&&!ManeTalents.Has(skill,3,1)
+            ? HizumiLightTalents.HealForm(skill):ManeTalents.HealForm(skill, ManeTalents.CompassionHealingPercent(skill));
+        if(skill.Key==HizumiLightTalents.Prayer&&HizumiLightTalents.Has(skill,4)&&!center.IsDefeated)
+        {
+            ApplyStatusEffectSpec(battle,skill,CampaignStatusCatalog.Recovery,center,actor);
+            log.Add(CreateLog("StatusApplied",$"{center.DisplayName} bénéficie de Récupération.",actor,skill,[center]));
+        }
         foreach (var target in targets.Where(target => !target.IsDefeated))
         {
             var lowVitality = (long)target.CurrentVitality * 100 < (long)target.MaxVitality * 35;
@@ -69,7 +149,8 @@ public sealed partial class CombatSkillEffectResolver
                 RestoreManeMana(actor, skill, target, ManeTalents.Percent(target.MaxMana, 10), log);
             if (ManeTalents.Has(skill, 3, 3) && lowVitality)
             {
-                target.GainGuard(5);
+                if(HizumiWaterTalents.Has(actor,2))HizumiWaterTalents.GrantWard(target,actor,5,skill.DisplayName);
+                else target.GainGuard(5);
                 log.Add(CreateLog("GuardGranted", $"Sursis : {target.DisplayName} gagne 5 garde.", actor, skill, [target]));
             }
             if (ManeTalents.Has(skill, 1, 5))
@@ -113,6 +194,11 @@ public sealed partial class CombatSkillEffectResolver
         var directVitality = before.CurrentVitality - struck.CurrentVitality;
         var directGuard = before.Guard - struck.Guard;
         TryApplyCompassionBurn(battle, actor, skill, struck, directVitality, log);
+        if(!struck.IsDefeated&&HizumiLightTalents.Burns(skill,DeterministicCombatRoll.UnitInterval("hizumi-burn|"+BuildHitSeed(battle,actor,struck,skill))))
+        {
+            ApplyStatusEffectSpec(battle,skill,CampaignStatusCatalog.Burning,struck,actor);
+            log.Add(CreateLog("StatusApplied",$"{struck.DisplayName} subit Embrasement.",actor,skill,[struck]));
+        }
         var defeated = directVitality > 0 && struck.IsDefeated;
         var splash = ManeTalents.Percent(directVitality + directGuard, 25);
         if (splash > 0 && ManeTalents.Has(skill, 2, 1))

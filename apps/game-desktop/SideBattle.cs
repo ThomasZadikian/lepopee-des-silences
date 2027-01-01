@@ -180,7 +180,7 @@ public partial class SideBattle : Control
         preset = key;
         if(!IsClearing&&bound==null)
         {
-            bool lavis=key is BattleCharsetReference.Arts or BattleCharsetReference.Talents or BattleCharsetReference.Analysis or BattleCharsetReference.Earth or BattleCharsetReference.Wind;
+            bool lavis=key is BattleCharsetReference.Arts or BattleCharsetReference.Talents or BattleCharsetReference.Analysis or BattleCharsetReference.Earth or BattleCharsetReference.Wind or BattleCharsetReference.MinaEarth or BattleCharsetReference.MinaWind or BattleCharsetReference.MinaDark or BattleCharsetReference.HizumiLight or BattleCharsetReference.HizumiWater;
             backdrop=lavis||key==BattleCharsetReference.Key?"battle-stage/hall-vitraux.webp":"training/island-stage.svg";
             roomName=lavis?"Hall · Atelier du lavis":key==BattleCharsetReference.Key?"Hall · comparaison des charsets":"Île · Atelier de combat";
             Tex(backdrop);
@@ -227,7 +227,7 @@ public partial class SideBattle : Control
     }
     private void RefreshParty()
     {
-        party=roster.Where(u=>u.Combatant.Side=="Player").ToArray();
+        party=roster.Where(u=>u.Combatant.Side=="Player"&&!MinaEarthTalents.IsGolem(u.Combatant.SourceDefinitionKey)).ToArray();
         life.Clear();
         foreach(var u in roster)life[u.Combatant.Id]=u.Combatant.CurrentVitality;
     }
@@ -320,7 +320,7 @@ public partial class SideBattle : Control
         else flurryStrike=0;
         paint.Prepare(cue,Tex,beat);
         var timing=BattleMotionTiming.For(cue,reduced);
-        var presentation=BattleMotionTiming.Present(cue,paint.Duration(timing.Contact),reduced,beat is "first" or "middle" && flurryStrike>0);
+        var presentation=BattleMotionTiming.Present(cue,paint.Duration(timing.Contact),reduced,(beat is "first" or "middle" && flurryStrike>0)||(cue.SkillKey==MinaWindTalents.Whirlwind&&cue.StrikeNumber<cue.StrikeTotal));
         Phase("action",presentation.Total);
         motionDuration=presentation.Motion;
         contactAt=presentation.Contact;

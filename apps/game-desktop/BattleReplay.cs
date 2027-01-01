@@ -1,4 +1,5 @@
 using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Unit=Leds.GameEngine.Application.Combats.Dtos.TacticalCombatantRuntimeDto;
 
 /// <summary>Presentation only. The session's immutable authoritative snapshot remains the sole command source.
@@ -14,7 +15,7 @@ internal sealed class BattleReplay
     {
         var units=Rewind(after.Allies.Concat(after.Enemies),opening);
         var spawned=opening.Where(e=>e.SpawnedId.HasValue).Select(e=>e.SpawnedId!.Value).ToHashSet();
-        return new(units.Where(u=>!spawned.Contains(u.Combatant.Id)),
+        return new(units.Where(u=>!spawned.Contains(u.Combatant.Id)&&(!MinaEarthTalents.IsGolem(u.Combatant.SourceDefinitionKey)||u.Combatant.CurrentVitality>0||opening.Any(e=>e.TargetId==u.Combatant.Id))),
             after.HallSconcesExtinguished==true&&!opening.Any(e=>e.HallSconcesExtinguishedBy.HasValue),
             opening.Count==0?after.SentinelSeals??[]:[]);
     }
@@ -35,7 +36,8 @@ internal sealed class BattleReplay
         int max=reverse?impact.MaxVitalityBefore??c.MaxVitality:impact.MaxVitalityAfter??c.MaxVitality;
         int hp=Math.Clamp(c.CurrentVitality+(reverse?impact.VitalityDelta:-impact.VitalityDelta),0,max);
         int guard=Math.Max(0,c.Guard+(reverse?impact.GuardAbsorbed-impact.GuardGranted:impact.GuardGranted-impact.GuardAbsorbed));
-        return u with { Combatant=c with { MaxVitality=max,CurrentVitality=hp,Guard=guard,StatusEffects=Status(c,impact,reverse) }};
+        int mana=Math.Clamp(c.Mana+(reverse?-impact.ManaRestored:impact.ManaRestored),0,c.MaxMana);
+        return u with { Combatant=c with { MaxVitality=max,CurrentVitality=hp,Guard=guard,Mana=mana,StatusEffects=Status(c,impact,reverse) }};
     }
     internal static string? ChangedRank(TacticalCombatEventDto e,Guid id,bool reverse=false)
     {
@@ -76,6 +78,7 @@ internal sealed class BattleReplay
         {
             next.AddRange(Rewind(after.Allies.Concat(after.Enemies).Where(u=>u.Combatant.Id==id),following));
         }
+        if(e.SkillKey is MinaEarthTalents.Burst or MinaEarthTalents.Return)next.RemoveAll(u=>MinaEarthTalents.IsGolem(u.Combatant.SourceDefinitionKey)&&u.Combatant.CurrentVitality==0);
         Units=next;
     }
 }

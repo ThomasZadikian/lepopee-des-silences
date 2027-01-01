@@ -21,7 +21,7 @@ public sealed record RunPartySnapshotDto(
             {
                 bool isMain = index == 0;
                 var tree = HeroTalentTrees.For(character.DefinitionKey);
-                var points = tree is null ? 0 : character.TalentKeys.Count;
+                var points = tree is null ? 0 : HeroTalentTrees.CurrentSelection(character.DefinitionKey,character.TalentKeys).Count;
                 var talentBonus = points * CombatTalentProgression.StatPercentPerPoint;
                 var currentVitality = isMain ? playerState.CurrentVitality : character.CurrentVitality;
                 var currentMana = isMain ? playerState.Mana : character.CurrentMana;
@@ -46,7 +46,7 @@ public sealed record RunPartySnapshotDto(
                         .Select(RunPartyMemberSkillDto.FromDomain)
                         .ToArray(),
                     TalentTree: tree,
-                    TalentKeys: character.TalentKeys,
+                    TalentKeys: HeroTalentTrees.CurrentSelection(character.DefinitionKey,character.TalentKeys),
                     CombatLevel: 1 + points,
                     CombatStats: RunCombatStatDto.Project(character, talentBonus),
                     MaxMana: EffectiveResource(isMain ? playerState.MaxMana : character.StatBlock.Mana));

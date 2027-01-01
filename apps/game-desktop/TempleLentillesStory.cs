@@ -192,7 +192,7 @@ public partial class TempleLentilles
                 if(actionTime>ActionSealDuration)
                 {
                     int healed=NativeProfile.Inventory.DemonstrateSoothe("porteur");
-                    if(healed>0){storyNotice=$"Apaisement : {healed} PV restaurés.";noticeUntil=arrivalClock+3.5f;}
+                    if(healed>0){storyNotice=$"Apaisement : {healed} PV restaurés.";noticeUntil=arrivalClock+3.5f;hud.AddChild(new FieldRecoveryBurst(world.GetGlobalTransformWithCanvas()*stagedFeet[0]-new Vector2(0,40),true,false));}
                     EndCue();
                 }
                 break;
@@ -210,15 +210,7 @@ public partial class TempleLentilles
         if(storyAction is "veil" or "read" or "move" or "heal"&&actionTime>0)
         {
             lessonSeal.Draw(lessonFx,stagedFeet[actionActor],100,BattleArtSeal.Sample(actionTime,.9f,ActionSealDuration,reduced));
-            if(storyAction=="heal")
-            {
-                float a=Mathf.Sin(Mathf.Pi*Mathf.Clamp(actionTime/ActionSealDuration,0,1));
-                for(int i=0;i<12;i++)
-                {
-                    var p=stagedFeet[0]+new Vector2(Mathf.Sin(i*2.7f+actionTime)*24,-12-(i*11+actionTime*35)%63);
-                    lessonFx.DrawCircle(p,2.4f,new Color(.72f,1,.70f,a*.8f));
-                }
-            }
+
         }
     }
     void RenderLessonEffects()

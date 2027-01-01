@@ -24,6 +24,7 @@ public partial class SideBattle
             yield return new($"+{-h.VitalityDelta} PV",new Color("79f2a5"),true);
         if(h.GuardAbsorbed>0)yield return new($"{h.GuardAbsorbed} absorbés",gold,true);
         if(h.GuardGranted>0)yield return new($"+{h.GuardGranted} garde",gold,true);
+        if(h.ManaRestored>0)yield return new($"+{h.ManaRestored} PM",new Color("88c4ff"),true);
         foreach(var effect in h.AppliedEffects??[])
             if(!groupVeil||effect.Key!=CombatArts.VeilStatus)yield return new(effect.Name,gold);
         if(h.Defeated)yield return new("K.O.",red);

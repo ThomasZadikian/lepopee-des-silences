@@ -201,6 +201,7 @@ internal sealed partial class ExplorerNotebook : Control
     internal void Close()
     {
         if (!IsOpen || closing) return;
+        if(TalentLockOpen){CloseTalentLock();return;}
         closing = true;
         motion?.Kill();
         if(workspace.Visible||PlayerPreferences.Current.Reduced){FinishClose();return;}
@@ -224,6 +225,7 @@ internal sealed partial class ExplorerNotebook : Control
     {
         if (!IsOpen || e is not InputEventKey { Pressed: true, Echo: false } key) return;
         if(closing){GetViewport().SetInputAsHandled();return;}
+        if(HandleTalentLock(key))return;
         if(page==3&&bagSearch.HasFocus())
         {
             if(key.IsActionPressed(GameControls.Cancel)||key.Keycode==Key.Enter)
@@ -258,6 +260,7 @@ internal sealed partial class ExplorerNotebook : Control
     internal bool HandleHotkey(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return false;
+        if(IsOpen&&HandleTalentLock(key))return true;
         if(IsOpen&&page==3&&bagSearch.HasFocus())return false;
         if(IsOpen&&page==2&&key.IsActionPressed(GameControls.Cancel)&&(confirming||fromBag))
         {

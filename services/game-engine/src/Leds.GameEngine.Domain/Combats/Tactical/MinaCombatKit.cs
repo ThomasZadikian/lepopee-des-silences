@@ -39,11 +39,18 @@ public static class MinaCombatKit
 
     public static string? Description(CombatantSkill skill)
     {
+        if(MinaEarthTalents.Description(skill) is {} earth)return earth;
+        if(MinaWindTalents.Description(skill) is {} wind)return wind;
+        if(MinaDarkTalents.Description(skill) is {} dark)return dark;
         if (skill.Key == StandProud)
         {
             List<string> rules = [skill.Tags.Contains("mina.the-world.1")
                 ? "L’ourson inflige des dégâts physiques à un ennemi à portée normale. Dégâts +15 %."
                 : "L’ourson inflige des dégâts physiques à un ennemi, quel que soit son rang."];
+            if (skill.Tags.Contains(MinaDarkTalents.Dark(1))) rules.Add("Ombre d’Ourson : dégâts Ténèbres, puis une copie frappe la même cible pour 25 % des PV réellement perdus.");
+            if (skill.Tags.Contains(MinaWindTalents.Wind(1))) rules.Add("Couperets : dégâts de Vent, 15 % de chances de Saignement sur une frappe réussie.");
+            if (skill.Tags.Contains(MinaWindTalents.Wind(3))) rules.Add("Blessures profondes : +10 % de dégâts directs contre une cible qui saigne déjà.");
+            if (skill.Tags.Contains(MinaEarthTalents.Earth(2))) rules.Add("Brise-garde : +4 de puissance contre une cible qui possède de la garde.");
             if (skill.Tags.Contains("mina.killer-queen.1")) rules.Add("Pose une bombe qui explose après 3 tours et inflige 50 % des dégâts du coup initial.");
             if (skill.Tags.Contains("mina.killer-queen.2")) rules.Add("L’explosion pose une bombe sur les autres ennemis du même rang et des rangs adjacents. Après 2 tours, elle inflige 25 % des dégâts de l’explosion d’origine et ne se propage pas.");
             if (skill.Tags.Contains("mina.killer-queen.3")) rules.Add("Sur une cible déjà porteuse d’une bombe, en ajoute une qui explose en même temps et inflige les mêmes dégâts.");
@@ -66,16 +73,19 @@ public static class MinaCombatKit
         };
     }
 
-    public static bool IsClassSkill(string skillKey) => skillKey is StandProud or Miniature or TheWorld or Restoration or GoldExperience;
+    public static bool IsClassSkill(string skillKey) => skillKey is StandProud or Miniature or TheWorld or Restoration or GoldExperience || MinaEarthTalents.IsSkill(skillKey)||skillKey==MinaWindTalents.Whirlwind||MinaDarkTalents.IsSkill(skillKey);
 
     public static bool IsFullOwnerTurnCooldown(string skillKey) =>
-        skillKey is Miniature or TheWorld or Restoration or GoldExperience;
+        skillKey is Miniature or TheWorld or Restoration or GoldExperience || MinaEarthTalents.IsSkill(skillKey)||skillKey==MinaWindTalents.Whirlwind||MinaDarkTalents.IsSkill(skillKey);
 
-    private static readonly HashSet<string> KnownTalentKeys = new[] { "killer-queen", "the-world", "crazy-diamond" }
+    private static readonly HashSet<string> KnownTalentKeys = new[] { "killer-queen", "the-world", "crazy-diamond", "earth", "wind", "dark" }
         .SelectMany(family => Enumerable.Range(1, 5).Select(id => $"mina.{family}.{id}"))
         .ToHashSet(StringComparer.Ordinal);
 
-    public static IReadOnlyCollection<CombatantSkill> Skills(IReadOnlyCollection<string> selectedKeys)
+    public static IReadOnlyCollection<CombatantSkill> Skills(IReadOnlyCollection<string> selectedKeys)=>
+        LegacySkills(selectedKeys.Where(key=>key!="mina.final").ToArray());
+
+    public static IReadOnlyCollection<CombatantSkill> LegacySkills(IReadOnlyCollection<string> selectedKeys)
     {
         var selected = ClassicalTalentLoadout.Read(selectedKeys, KnownTalentKeys);
         IReadOnlyCollection<string> talentKeys = selected.Length == ClassicalTalentLoadout.FinalRequiredPoints && selectedKeys.Contains("mina.final")
@@ -86,8 +96,11 @@ public static class MinaCombatKit
         [
             CombatantSkill.Create(StandProud, EchoName, "Damage", diamondHeal ? "AllyOrEnemy" : "SingleEnemy",
                 "Damage", 12, 0, EchoPower, tags: [world ? "melee" : "ranged", .. talentKeys],
-                category: "Physical", tacticalRange: world ? 1 : 3, emotionalRegister: "Folie"),
+                category: "Physical", tacticalRange: world ? 1 : 3, emotionalRegister: talentKeys.Contains(MinaDarkTalents.Dark(1))?"Darkness":talentKeys.Contains(MinaWindTalents.Wind(1))?"Wind":talentKeys.Any(MinaEarthTalents.IsRetiredTalent)||talentKeys.Any(MinaWindTalents.IsRetiredTalent)?"Folie":"Neutral"),
         ];
+        result.AddRange(MinaEarthTalents.Skills(talentKeys));
+        result.AddRange(MinaWindTalents.Skills(talentKeys));
+        result.AddRange(MinaDarkTalents.Skills(talentKeys));
         if (selected.Length >= ClassicalTalentLoadout.TechniqueRequiredPoints)
         {
             if (talentKeys.Contains("mina.killer-queen.4"))
@@ -114,7 +127,7 @@ public static class MinaCombatKit
     public static bool HasStandProud(Combatant actor) => actor.PermanentSkills.Any(skill => skill.Key == StandProud);
 
     public static bool CanIgnoreRank(Combatant actor, CombatantSkill skill) =>
-        skill.Key == Restoration || (skill.Key == StandProud && (!Talent(actor, "the-world", 1)
+        MinaEarthTalents.IsPhysicalEarthAction(skill) || skill.Key==MinaWindTalents.Whirlwind || skill.Key == Restoration || (skill.Key == StandProud && (!Talent(actor, "the-world", 1)
             || Find(actor, WorldStop) is not null));
 
     public static CombatStatusEffect? Find(Combatant target, string key) =>
@@ -129,7 +142,7 @@ public static class MinaCombatKit
             + (Find(target, DiamondExposure)?.Magnitude ?? 0)) / 100m;
 
     public static decimal OutgoingDamageMultiplier(Combatant actor, CombatantSkill skill) =>
-        skill.Key == StandProud && Talent(actor, "the-world", 1) ? 1.15m : 1m;
+        (skill.Key == StandProud && Talent(actor, "the-world", 1) ? 1.15m : 1m)*MinaDarkTalents.DamageMultiplier(actor);
 
     public static bool BlocksRankMovement(Combatant target) => Find(target, DiamondImmobile) is not null;
 

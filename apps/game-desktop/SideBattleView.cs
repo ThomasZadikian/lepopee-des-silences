@@ -196,7 +196,21 @@ public partial class SideBattle
     private (Texture2D Art,Rect2 Destination,Rect2? Source) FigurePose(BattleProjection.Seat seat,Rect2 bounds)
     {
         bool action=phase=="action"&&elapsed<motionDuration&&cue?.ActorId==seat.Id;
+        if(action&&!reduced&&seat.Figure=="mina"&&cue?.SkillKey==MinaEarthTalents.Rengorgement)
+        {
+            float q=Mathf.Clamp(ActionClock/Math.Max(.01f,ActionContact),0,1);
+            float scale=1+.09f*Mathf.Sin(Mathf.Pi*q);
+            var size=bounds.Size*scale;bounds=new Rect2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y,size.X,size.Y);
+        }
         float progress=motionDuration>0?Mathf.Clamp(BattleCharsets.Progress(elapsed,contactAt,motionDuration),0,1):1;
+        if(seat.Figure=="mina-earth-golem")
+        {
+            var art=Tex(Art(seat.Figure));
+            float height=bounds.Size.Y;
+            if(!reduced)height*=1+.012f*Mathf.Sin(visualClock*2.7f);
+            var size=art.GetSize()*(height/art.GetHeight());
+            return(art,new Rect2(new Vector2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y),size),null);
+        }
         if(seat.Figure=="wolf")
         {
             var foot=new Vector2(bounds.GetCenter().X,bounds.End.Y);
@@ -709,6 +723,10 @@ public partial class SideBattle
             DrawPorteurFireAction(cue,origin,source.Bounds.Size.Y);
             DrawEarthAction(cue,origin,source.Bounds.Size.Y);
             DrawWindAction(cue,origin,source.Bounds.Size.Y);
+            DrawMinaEarthAction(cue,origin,source.Bounds.Size.Y);
+            DrawMinaWindAction(cue,origin,source.Bounds.Size.Y);
+            DrawMinaDarkAction(cue,origin,source.Bounds.Size.Y);
+            DrawHizumiWaterAction(cue,origin,source.Bounds.Size.Y);
             foreach(var id in ids)
             {
                 var dest=frames.GetValueOrDefault(id);
@@ -802,6 +820,13 @@ public partial class SideBattle
                 paint.DrawModule(this,"freeze",at,f.Bounds.Size.Y,visualClock,true,false,Tex);
         }
     }
+    private void DrawGalvanized(Rect2 bounds)
+    {
+        var pulse=reduced?.7f:.72f+.19f*Mathf.Sin(visualClock*5);
+        foreach(var side in new[]{-1,1})
+            paint.DrawModule(this,BattleStatusPaint.GalvanizedModule,bounds.GetCenter()+new Vector2(side*bounds.Size.X*.37f,0),
+                bounds.Size.Y,visualClock+(side<0?0:.27f),reduced,true,Tex,angle:-.18f*side,camera:cameraPose,alpha:pulse);
+    }
     private void DrawActiveStatusMarks()
     {
         foreach(var unit in roster.Where(u=>u.Combatant.CurrentVitality>0))
@@ -816,14 +841,12 @@ public partial class SideBattle
                         paint.DrawModule(this,BattleStatusPaint.BurningModule,anchors[i],bounds.Size.Y,
                             visualClock+i*1.35f/7f,reduced,true,Tex);
                 }
-                else if(state==BattleStatusPaint.Mark.Galvanized)
-                {
-                    var pulse=reduced?.7f:.72f+.19f*Mathf.Sin(visualClock*5);
-                    foreach(var side in new[]{-1,1})
-                        paint.DrawModule(this,BattleStatusPaint.GalvanizedModule,bounds.GetCenter()+new Vector2(side*bounds.Size.X*.37f,0),
-                            bounds.Size.Y,visualClock+(side<0?0:.27f),reduced,true,Tex,angle:-.18f*side,camera:cameraPose,alpha:pulse);
-                }
+                else if(state==BattleStatusPaint.Mark.Galvanized)DrawGalvanized(bounds);
                 else if(state==BattleStatusPaint.Mark.Protection)DrawEarthProtection(bounds);
+                else if(state==BattleStatusPaint.Mark.Weakened)DrawMinaWeakened(bounds);
+                else if(state==BattleStatusPaint.Mark.DarkVows)DrawMinaDarkVowState(bounds);
+                else if(state==BattleStatusPaint.Mark.WaterWard)DrawWaterWard(bounds,visualClock);
+                else if(state==BattleStatusPaint.Mark.Concentrated)DrawWaterRipples(bounds,visualClock);
                 else if(state==BattleStatusPaint.Mark.Weakness)
                     paint.DrawModule(this,"status-weakness-earth",new Vector2(bounds.GetCenter().X,bounds.End.Y-3),
                         bounds.Size.Y,visualClock,reduced,true,Tex,aspectY:.35f);
@@ -967,8 +990,8 @@ public partial class SideBattle
             DrawClearingForeground();DrawAnnexLayer(true);
             ScreenTransform();DrawVictory();checkingDraw=false;return;
         }
-        DrawRankGround();DrawIceGround();MarkFormation();DrawCombatVeil();DrawInvocationLight();DrawImpactPigment();DrawArtSeal();DrawDreamEyeLight();
-        Figures();DrawPersistentFigures();DrawAnnexEffects(persistent:true);
+        DrawRankGround();DrawIceGround();DrawShadowSeals();DrawHizumiHaloGround();MarkFormation();DrawCombatVeil();DrawInvocationLight();DrawImpactPigment();DrawArtSeal();DrawDreamEyeLight();
+        Figures();DrawMaterializedOurson();DrawMinaWindPersistentBeat();DrawPersistentFigures();DrawAnnexEffects(persistent:true);
         battleDepth?.DrawForeground(this,visualClock,reduced);
         DrawClearingForeground();DrawAnnexLayer(true);
         DrawActiveStatusMarks();DrawIceMarks();

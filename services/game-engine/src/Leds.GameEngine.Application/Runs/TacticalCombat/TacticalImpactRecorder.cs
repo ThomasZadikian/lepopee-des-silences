@@ -18,7 +18,7 @@ public static class TacticalImpactRecorder
         IReadOnlyDictionary<string, (int Stacks, int ExpiresAt)>? Statuses = null,
         IReadOnlyList<PeriodicStatusSnapshot>? Periodic = null,
         IReadOnlyList<NonVitalityStatusSnapshot>? NonVitality = null,
-        int? MaxVitality = null);
+        int? MaxVitality = null, long ManaRestorationTotal=0,long VitalityRestorationTotal=0);
 
     public static IReadOnlyList<Snapshot> Capture(
         IEnumerable<Combatant> targets, bool includeStateEffects = false, TacticalFight? combat = null) =>
@@ -27,8 +27,8 @@ public static class TacticalImpactRecorder
                 ? t.StatusEffects.ToDictionary(e => e.Key, e => (e.Stacks, e.ExpiresAtTick), StringComparer.OrdinalIgnoreCase)
                 : null,
             combat is null ? null : PeriodicStatusSnapshot.Capture(t, combat.StatusClockFor(t.Id.Value)),
-            combat is null ? null : NonVitalityStatusSnapshot.Capture(t, combat.StatusClockFor(t.Id.Value)),
-            t.MaxVitality))];
+            combat is null ? null : NonVitalityStatusSnapshot.Capture(t, combat.StatusClockFor(t.Id.Value),combat.StatusClockFor),
+            t.MaxVitality,t.ManaRestorationTotal,t.VitalityRestorationTotal))];
 
     /// <summary>Types de ligne de journal émis par CombatSkillEffectResolver.AddEffectivenessLog.</summary>
     private static readonly IReadOnlyDictionary<string, string> EffectivenessLogTypes =
@@ -88,6 +88,7 @@ public static class TacticalImpactRecorder
             .Select(entry => entry.Type switch
             {
                 CombatSkillEffectResolver.MinaMiniatureExplosionLog => (Entry: entry, Key: MinaCombatKit.Miniature, Name: MinaCombatKit.SentinelEchoName),
+                "HizumiGuardReflection" => (Entry: entry, Key: "reaction.hizumi.water-reflect", Name: "Reflet"),
                 "ManeVengeanceReaction" => (Entry: entry, Key: ManeTalents.Vengeance, Name: "Vengeance"),
                 "MinaGoldProtection" => (Entry: entry, Key: MinaCombatKit.GoldExperience, Name: MinaCombatKit.GoldTrailName),
                 "WatcherReflection" => (Entry: entry, Key: "reaction.watcher-shield", Name: "Bouclier réflecteur"),
@@ -96,7 +97,7 @@ public static class TacticalImpactRecorder
             })
             .Where(item => item.Key is not null)
             .SelectMany(item => item.Entry.TargetIds
-                .Where(id => id != item.Entry.ActorId)
+                .Where(id => id != item.Entry.ActorId && (item.Entry.Type!="HizumiGuardReflection"||id==item.Entry.TargetIds.Last()))
                 .Select(id => (Target: id, Credit: new TacticalDamageCredit(item.Entry.ActorId!.Value, item.Key!, item.Name!))))
             .ToLookup(item => item.Target, item => item.Credit);
 
@@ -109,6 +110,8 @@ public static class TacticalImpactRecorder
 
         var lightningDischarges=logEntries?.Where(e=>e.Type=="LightningMarkConsumed").SelectMany(e=>e.TargetIds).ToHashSet();
         var earthBursts=logEntries?.Where(e=>e.Type=="EarthMarkBurst").SelectMany(e=>e.TargetIds).ToHashSet();
+        var deepWounds=logEntries?.Where(e=>e.Type=="MinaDeepWound").SelectMany(e=>e.TargetIds).ToHashSet();
+        var guardFractures=logEntries?.Where(e=>e.Type=="GuardFractured").SelectMany(e=>e.TargetIds).ToHashSet();
         var guardBypasses=logEntries?.Where(e=>e.Type=="GuardBypassed").SelectMany(e=>e.TargetIds).ToHashSet();
         var fireAbsorptions=logEntries?.Where(e=>e.Type=="FireAbsorbed").SelectMany(e=>e.TargetIds).ToHashSet();
         var impacts = new List<TacticalImpactDto>();
@@ -120,6 +123,8 @@ public static class TacticalImpactRecorder
                 continue;
 
             var delta = snapshot.Vitality - target.CurrentVitality;
+            int manaRestored=(int)Math.Clamp(target.ManaRestorationTotal-snapshot.ManaRestorationTotal,0,int.MaxValue);
+            int vitalityRestored=(int)Math.Clamp(target.VitalityRestorationTotal-snapshot.VitalityRestorationTotal,0,int.MaxValue);
             var newlyDefeated = target.IsDefeated && !snapshot.WasDefeated;
             var maxChanged = snapshot.MaxVitality.HasValue && snapshot.MaxVitality.Value != target.MaxVitality;
             // The Guard ledger only ever goes down from a hit (it's restored to base at the
@@ -137,7 +142,7 @@ public static class TacticalImpactRecorder
             var periodicChanged = periodicAfter is not null && snapshot.Periodic is { } periodicBefore
                 && PeriodicStateChanged(periodicBefore, periodicAfter);
             var nonVitalityAfter = snapshot.NonVitality is null || combat is null ? null
-                : NonVitalityStatusSnapshot.Capture(target, combat.StatusClockFor(target.Id.Value));
+                : NonVitalityStatusSnapshot.Capture(target, combat.StatusClockFor(target.Id.Value),combat.StatusClockFor);
             var nonVitalityChanged = nonVitalityAfter is not null && snapshot.NonVitality is { } nonVitalityBefore
                 && NonVitalityStatusSnapshot.StateChanged(nonVitalityBefore, nonVitalityAfter);
 
@@ -158,7 +163,7 @@ public static class TacticalImpactRecorder
             var fireAbsorbed=fireAbsorptions?.Contains(snapshot.CombatantId)==true;
             var lightningConsumed=lightningDischarges?.Contains(snapshot.CombatantId)==true;
             if (!lightningConsumed && !fireAbsorbed && reflectionCues is null && delta == 0 && !newlyDefeated && !missed && !dodged && guardAbsorbed == 0 && effectiveness != "Immune"
-                && guardGranted == 0 && applied.Length == 0 && !periodicChanged && !nonVitalityChanged && !maxChanged)
+                && guardGranted == 0 && manaRestored==0&&vitalityRestored==0 && applied.Length == 0 && !periodicChanged && !nonVitalityChanged && !maxChanged)
                 continue;
 
             impacts.Add(new TacticalImpactDto(
@@ -176,7 +181,7 @@ public static class TacticalImpactRecorder
                     && criticalIds?.Contains(snapshot.CombatantId) == true,
                 Dodged: dodged,
                 DamageCredit: creditedReactions?[snapshot.CombatantId].Distinct().Take(2).ToArray() is [var credit] ? credit : null,
-                ReflectionCues: reflectionCues, FireAbsorbed:fireAbsorbed, LightningMarkConsumed:lightningConsumed, GuardBypassed:guardBypasses?.Contains(snapshot.CombatantId)==true, EarthMarkBurst:earthBursts?.Contains(snapshot.CombatantId)==true));
+                ReflectionCues: reflectionCues, FireAbsorbed:fireAbsorbed, LightningMarkConsumed:lightningConsumed, GuardBypassed:guardBypasses?.Contains(snapshot.CombatantId)==true, EarthMarkBurst:earthBursts?.Contains(snapshot.CombatantId)==true, GuardFractured:guardFractures?.Contains(snapshot.CombatantId)==true, MinaDeepWound:deepWounds?.Contains(snapshot.CombatantId)==true,ManaRestored:manaRestored,VitalityRestored:vitalityRestored));
         }
 
         return impacts;
@@ -267,6 +272,10 @@ public static class TacticalImpactRecorder
                     };
                 }
             }
+
+            if(activation.BleedingRecoveries is {Count:>0} returns)
+                impacts=[..impacts,..returns.Select(recovery=>new TacticalImpactDto(recovery.RecipientId,-recovery.Vitality,false,
+                    PeriodicEffect:new("Plaies bénies",[recovery.RecipientId],MinaWindTalents.BlessedWounds),ManaRestored:recovery.Mana))];
 
             var detonations = activation.Ticks.Where(tick => !tick.Expired)
                 .Select(tick => tick.EffectKey == MinaCombatKit.PrimaryBomb ? "primary"

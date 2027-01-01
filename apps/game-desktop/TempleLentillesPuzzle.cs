@@ -114,17 +114,18 @@ public partial class TempleLentilles
         var layer=new CanvasLayer{Layer=21};AddChild(layer);
         puzzleFade=new ColorRect{Color=Colors.Black,Size=viewport,Visible=false,MouseFilter=Control.MouseFilterEnum.Ignore};layer.AddChild(puzzleFade);
         puzzleFx=new Node2D{ZIndex=-1996,Material=new CanvasItemMaterial{LightMode=CanvasItemMaterial.LightModeEnum.Unshaded,BlendMode=CanvasItemMaterial.BlendModeEnum.Add}};
+        var recoveryStars=GD.Load<Texture2D>(ResourceRestorationVisuals.TexturePath(ResourceRestorationVisuals.Health));
         world.AddChild(puzzleFx);puzzleFx.Draw+=()=>{
             if(!PuzzleStage)return;
             int actor=puzzlePhase==PuzzlePhase.ReadCast?2:puzzlePhase==PuzzlePhase.MovingRock?3:puzzlePhase==PuzzlePhase.RatHeal?1:-1;
             if(actor>=0)lessonSeal.Draw(puzzleFx,stagedFeet[actor],100,BattleArtSeal.Sample(Math.Max(0,puzzleTime-.35f),1.25f,2.7f,reduced));
             if(puzzlePhase==PuzzlePhase.RatHeal)
             {
-                float a=Mathf.Sin(Mathf.Pi*Mathf.Clamp(puzzleTime/2.7f,0,1));
-                for(int i=0;i<9;i++)
+                float t=puzzleTime-.8f;
+                if(t>=0&&t<ResourceRestorationVisuals.Frames/(float)ResourceRestorationVisuals.Fps)
                 {
-                    var p=ratFoot+new Vector2(Mathf.Sin(i*2.7f+puzzleTime)*15,-8-(i*7+puzzleTime*25)%38);
-                    puzzleFx.DrawCircle(p,2,new Color(.72f,1,.70f,a*.8f));
+                    int f=reduced?ResourceRestorationVisuals.StillFrame:Math.Clamp((int)(t*ResourceRestorationVisuals.Fps),0,ResourceRestorationVisuals.Frames-1);
+                    puzzleFx.DrawTextureRectRegion(recoveryStars,new Rect2(ratFoot-new Vector2(32,55),new Vector2(64,64)),ResourceRestorationVisuals.Frame(f));
                 }
             }
         };

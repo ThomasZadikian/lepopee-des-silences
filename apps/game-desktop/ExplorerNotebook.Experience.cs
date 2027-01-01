@@ -12,6 +12,38 @@ internal sealed partial class ExplorerNotebook
 {
     string[]? draft;
     Control skillList=null!,skillDetail=null!;
+    Control? talentLockNotice;
+    Button? talentLockOrigin;
+    bool TalentLockOpen=>talentLockNotice!=null;
+    void OpenTalentLock(string family,string reason,Button origin)
+    {
+        if(TalentLockOpen)return;
+        talentLockOrigin=origin;
+        var viewport=GetViewportRect().Size;
+        var overlay=new Control{Name="TalentLockNotice",Size=viewport,ZIndex=30,MouseFilter=MouseFilterEnum.Stop};
+        talentLockNotice=overlay;AddChild(overlay);
+        overlay.AddChild(new ColorRect{Color=new Color("080718b5"),Size=viewport,MouseFilter=MouseFilterEnum.Ignore});
+        var box=Region(overlay,(viewport.X-680)/2,(viewport.Y-240)/2,680,240);
+        Panel(box,0,0,680,240);
+        L(box,family,28,12,624,65,35,Brass,true);
+        var message=L(box,reason,30,82,620,72,24,Ivory,true,true);
+        message.Name="TalentLockMessage";
+        var ok=B(box,"Fermer",224,164,232,52,CloseTalentLock,23);
+        ok.Name="CloseTalentLock";Paint(ok,false,primary:true);ok.GrabFocus();
+    }
+    void CloseTalentLock()
+    {
+        if(talentLockNotice is {} overlay){RemoveChild(overlay);overlay.QueueFree();talentLockNotice=null;}
+        if(IsInstanceValid(talentLockOrigin)&&talentLockOrigin!.IsVisibleInTree())talentLockOrigin.GrabFocus();
+        talentLockOrigin=null;
+    }
+    bool HandleTalentLock(InputEventKey key)
+    {
+        if(!TalentLockOpen)return false;
+        if(key.IsActionPressed(GameControls.Cancel)||key.Keycode is Key.Enter or Key.KpEnter or Key.Space)
+            CloseTalentLock();
+        GetViewport().SetInputAsHandled();return true;
+    }
     void SkillView()
     {
         wearer=Region(content,67,140,408,705);
@@ -84,8 +116,13 @@ internal sealed partial class ExplorerNotebook
             foreach(var other in choices.Keys)Paint(other,other==b);
             Clear(display);
             var node=choices[b];
-            L(display,"APERÇU   ·   "+(hero.Talents.Contains(node.Key)?"SÉLECTIONNÉ":"1 POINT"),0,0,514,33,18,Brass);
+            L(display,"APERÇU   ·   "+(node.LockReason!=null?"SCELLÉ":hero.Talents.Contains(node.Key)?"SÉLECTIONNÉ":"1 POINT"),0,0,514,33,18,Brass);
             L(display,node.Name,0,38,529,57,38);
+            if(node.LockReason is {} reason)
+            {
+                L(display,reason,0,106,531,145,22,Mute,false,true);
+                return; // A sealed placeholder never enters a generated combat preview.
+            }
             var keys=hero.Talents.Contains(node.Key)?hero.Talents:[..hero.Talents,node.Key];
             var spell=PreviewKit(keys).FirstOrDefault(x=>x.Skill.DisplayName==node.Name);
             int y=96;
@@ -103,12 +140,13 @@ internal sealed partial class ExplorerNotebook
             b=B(grid,"",0,0,451,88,()=>
             {
                 Preview(b);
+                if(node.LockReason is {} reason){OpenTalentLock(family,reason,b);return;}
                 if(!learned&&draft!=null&&hero.Available>0)EditTalents([..hero.Talents,node.Key]);
             });
             choices.Add(b,node);b.Name=(learned?"Learned-":"Choose-")+node.Key.Replace('.','-');
             b.TooltipText=BattleSkillDescriptions.WithoutBasePower(node.Description);
             L(b,learned?"✓  Sélectionné":family,17,6,412,29,17,learned?Gain:Mute);
-            L(b,node.Name,17,33,414,47,30,Brass);
+            L(b,node.Name,17,33,414,47,30,node.LockReason!=null?Mute:Brass);
             b.FocusEntered+=()=>Preview(b);
         }
         foreach(var slot in plan.Choices)Choice(slot.Talent,slot.Family,false);
@@ -186,8 +224,11 @@ internal sealed partial class ExplorerNotebook
             var b=B(skillList,$"{ally.Name.Split(' ')[0]} · {ally.Vitality}/{ally.Stats.MaxVitality} PV",i%2*238,566+i/2*59,232,54,()=>
             {
                 if(closing||!entries().Any(e=>e.Key==ally.Key)||!inventory().CanSoothe(ally.Key))return;
+                var button=skillList.GetNodeOrNull<Button>("Soothe-"+ally.Key);
+                var center=button==null?new Vector2(740,710):GetGlobalTransform().AffineInverse()*button.GetGlobalRect().GetCenter();
                 if(inventory().Soothe(ally.Key)<=0)return;
                 inventoryChanged();current=entries();RenderWearer(selected);RenderSkills();
+                AddChild(new FieldRecoveryBurst(center,true,false));
             },17);
             b.Name="Soothe-"+ally.Key;b.Disabled=!inventory().CanSoothe(ally.Key);
             b.TooltipText=art.ExplorationDescription;

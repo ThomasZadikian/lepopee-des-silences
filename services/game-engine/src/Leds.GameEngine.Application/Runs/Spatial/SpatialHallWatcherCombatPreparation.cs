@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats;
@@ -47,7 +48,7 @@ public sealed class SpatialHallWatcherCombatPreparation(
 
         var party = RunBattlePreparation.BuildPartyAllies(run);
         var heroLevel = run.PlayerSnapshot?.Characters.Take(Run.MaxPartySize)
-            .Select(character => 1 + character.TalentKeys.Count)
+            .Select(character => 1 + HeroTalentTrees.CurrentSelection(character.DefinitionKey,character.TalentKeys).Count)
             .DefaultIfEmpty(1).Max() ?? 1;
         var draft = await drafts.GenerateAsync(new(
             RunId: run.Id.Value, RoomId: room.Id.Value, NodeId: siteId.Value,

@@ -50,7 +50,7 @@ public sealed record CombatantRuntimeDto(
         Combatant combatant,
         int currentTick,
         EmotionalAffinityMatrixSnapshot emotionalAffinityMatrix,
-        Func<Guid, string?>? resolveCaster = null)
+        Func<Guid, string?>? resolveCaster = null, Func<Guid,int>? sourceClock=null)
     {
         var profile = TypeProvider.Resolve(
             combatant,
@@ -103,7 +103,7 @@ public sealed record CombatantRuntimeDto(
                 .Where(e => e.Key != Combatant.EquipmentEvasionKey && !TacticalCombat.IsPrivateWatcherMarker(e.Key) && !ManeTalents.IsPrivateStatus(e.Key))
                 .Where(e => !combatant.IsDefeated || !PeriodicStatusSnapshot.IsVitalityOverTime(e))
                 .Select(e => periodic.GetValueOrDefault(e.Key) ?? CombatantStatusEffectDto.FromNonVitalitySnapshot(
-                    NonVitalityStatusSnapshot.FromEffect(e, combatant, currentTick), resolveCaster))
+                    NonVitalityStatusSnapshot.FromEffect(e, combatant, currentTick,sourceClock), resolveCaster))
                 .ToArray(),
             Skills: combatant.Skills
                 .Select(skill => CombatantSkillRuntimeDto.FromDomain(skill) with

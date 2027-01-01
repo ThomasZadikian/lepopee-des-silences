@@ -310,7 +310,8 @@ internal sealed class BattlePaint
             else foreach(var variant in Variants(key,e,i))
                 Add(choices,variant,i.CombatantId,m => m.Phase is not "cast" and not "travel");
             if(i.FireAbsorbed)Row(111,"absorb",i.CombatantId);
-            if(i.GuardAbsorbed>0&&!i.GuardBypassed) Row(96,"catch",i.CombatantId);
+            if(i.GuardFractured)Add(skills.GetValueOrDefault(PorteurInnate.Key),"pierce-defense",i.CombatantId);
+            if(i.GuardAbsorbed>0&&!i.GuardBypassed&&!i.GuardFractured&&i.ReflectionCues?.Any(r=>r.Kind=="water"&&r.Phase=="shield")!=true) Row(96,"catch",i.CombatantId);
             if(i.Critical) Row(96,"critical",i.CombatantId);
             if(i.Defeated) Row(100,"ko",i.CombatantId);
             foreach(var r in i.ReflectionCues ?? [])
@@ -337,6 +338,24 @@ internal sealed class BattlePaint
             if(key==GhostEnemySkills.Summon)Add(choices,"spawn",spawned);
             else Row(100,"reinforce",spawned);
         }
+        // A single real-recipient restoration rule. Old catalog impact particles
+        // are retired; distinct casts, travel, shields, and damaging blue fire stay.
+        tracks.RemoveAll(t=>t.Id is "mint" or "lily" or "teaheal" or "greentick" or "goldtick" or "mana"
+            ||key==ManeTalents.Compassion&&(t.Id is "bloom" or "glass")
+            ||key==MinaCombatKit.GoldExperience&&t.Id=="bless"
+            ||key==ManeTalents.BrotherlyLove&&t.Id=="leaf");
+        foreach(var group in e.Impacts.GroupBy(i=>i.CombatantId))
+        {
+            void AddShared(string id)
+            {
+                if(!tracks.Any(t=>t.Id==id&&t.Recipient==group.Key))
+                    tracks.Add(new(id,modules[id],group.Key));
+            }
+            if(group.Any(ResourceRestorationVisuals.HealthGain))AddShared(ResourceRestorationVisuals.Health);
+            if(group.Any(ResourceRestorationVisuals.ManaGain))AddShared(ResourceRestorationVisuals.Mana);
+            if((key is HizumiLightTalents.Prayer or HizumiLightTalents.Halo)&&group.Any(i=>!Failed(i)&&(i.VitalityDelta>0||i.GuardAbsorbed>0)))
+                AddShared(ResourceRestorationVisuals.Damage);
+        }
         foreach(var t in tracks)
             EnsurePainted(t.Id,t.Data,texture);
     }
@@ -349,7 +368,7 @@ internal sealed class BattlePaint
     };
     private float Begin(Track t,float contact) => (action,t.Id) switch
     {
-        (CombatArts.SoothingSkill,"lily") => contact+.22f,
+        (_,ResourceRestorationVisuals.Health or ResourceRestorationVisuals.Mana or ResourceRestorationVisuals.Damage)=>contact,
         (SatyrTalents.Lightning,"satyr-lightning-discharge")=>contact+.19f,
         (_,"mint") when tracks.Any(t=>t.Id=="satyr-fire-absorb") => contact+.30f,
         (CombatArts.TelekinesisSkill,"bear") => Math.Max(0,contact-.24f),
@@ -422,7 +441,8 @@ internal sealed class BattlePaint
             if(track.Recipient is null && !drawShared) continue;
             var m=track.Data; var image=images[track.Id];
             if(omitRankGround&&m.Anchor=="feet"&&m.Phase is "ground" or "hold")continue;
-            var start=still?Start(m,contactTime):Begin(track,contactTime);
+            bool resource=track.Id is ResourceRestorationVisuals.Health or ResourceRestorationVisuals.Mana or ResourceRestorationVisuals.Damage;
+            var start=resource?contactTime:still?Start(m,contactTime):Begin(track,contactTime);
             bool returning=action==CombatArts.AnalyseSkill && track.Id=="letters" && time>=contactTime+.22f;
             if(returning && !still)start=contactTime+.22f;
             if(time<start || m.AlignToPath&&time>=contactTime)continue;
@@ -430,7 +450,7 @@ internal sealed class BattlePaint
             if(stillImpact&&BattleFxReadability.StillImpactAlpha(time-Math.Max(contactTime,start))<=0)continue;
             float local=BattleFxReadability.LocalTime(time-start,m.Fps,m.Phase,m.ContactFrame);
             int raw=(int)MathF.Floor(local*m.Fps);
-            int i=still?Math.Min(m.Frames-1,m.ContactFrame??m.Frames/2):raw;
+            int i=still?(resource?ResourceRestorationVisuals.StillFrame:Math.Min(m.Frames-1,m.ContactFrame??m.Frames/2)):raw;
             if(!still && m.Phase=="hold" && m.LoopStart is int first && m.LoopEnd is int last && raw>last)
                 i=first+(raw-first)%(last-first+1);
             if(i<0||i>=m.Frames||still && !stillImpact && m.Phase!="hold" && raw>=m.Frames)continue;
@@ -444,6 +464,9 @@ internal sealed class BattlePaint
                 "path" or "segment"=>path.Point,
                 "feet"=>to+new Vector2(0,height*.5f), _=>to
             };
+            if(resource&&tracks.Any(t=>t.Recipient==track.Recipient&&t.Id==ResourceRestorationVisuals.Health)
+                &&tracks.Any(t=>t.Recipient==track.Recipient&&t.Id==ResourceRestorationVisuals.Mana))
+                at.X+=track.Id==ResourceRestorationVisuals.Health?-height*.20f:track.Id==ResourceRestorationVisuals.Mana?height*.20f:0;
             if(returning&&!still)
             {
                 float u=Mathf.SmoothStep(0,1,(time-start)*m.Fps/m.Frames);
@@ -583,7 +606,7 @@ internal sealed class BattlePaint
             if(TrackIds(victim).Any(id=>id is "hit" or "lily" or "bless"))throw new Exception("Art sans effet confirmé.");
         }
         Prepare(TacticalCombatEventDto.Skill(actor,"Hizumi",CombatArts.SoothingSkill,"Apaisement",victim,[new(victim,-5,false)]),texture);
-        Has(victim,"lily");
+        Has(victim,ResourceRestorationVisuals.Health);
         if(StrokeAlpha(0)!=0||StrokeAlpha(.5f)!=1||StrokeAlpha(1)!=0)throw new Exception("Fondu de talent.");
         var burnCast=TacticalCombatEventDto.Skill(actor,"Satyr",SatyrTalents.Burn,"Brûlure",victim,
             [new(victim,12,false,AppliedEffects:[new(CampaignStatusCatalog.BurningKey,"Embrasement","DamageOverTime")])]);
@@ -601,7 +624,7 @@ internal sealed class BattlePaint
         Has(other,"satyr-mana-flame","satyr-fire-impact");
         Has(victim,"satyr-fire-impact");
         Prepare(burnCast with{Impacts=[new(victim,-8,false,FireAbsorbed:true)]},texture);
-        Has(victim,"satyr-fire-absorb","mint");
+        Has(victim,"satyr-fire-absorb",ResourceRestorationVisuals.Health);
         Prepare(breath with{Visual="satyr-mana-thunder",Impacts=[new(victim,7,false),new(other,8,false,
             AppliedEffects:[new(CampaignStatusCatalog.ParalysisKey,"Paralysie","Stun")])]},texture);
         Has(other,"satyr-mana-thunder","satyr-lightning-impact");
@@ -644,7 +667,7 @@ internal sealed class BattlePaint
         GD.Print("MINA_BEAR_PAINT_OK : frappe physique sur cible, garde absorbée, aucun contact fictif.");
         Prepare(TacticalCombatEventDto.Skill(actor,"Mina","skill.mina.stand-proud","Mina",victim,
             [new(victim,-5,false),new(other,5,false)]),texture);
-        Has(null,"call");Has(victim,"help","mint");Has(other,"bear","pink");
+        Has(null,"call");Has(victim,"help",ResourceRestorationVisuals.Health);Has(other,"bear","pink");
         if(TrackIds(victim).Contains("pink"))throw new InvalidOperationException("Soin joué comme dégât");
         Prepare(TacticalCombatEventDto.Tick(victim,"Cible",[new(victim,3,false,PeriodicEffect:new("Feu",[actor],"hall.watcher.blue-fire"))]),texture);
         Has(victim,"bluetick");
@@ -658,16 +681,16 @@ internal sealed class BattlePaint
         if(TrackIds(victim).Contains("claws")||TrackIds(victim).Contains("hit"))throw new InvalidOperationException("Contact dommageable absorbé");
         Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","skill.porteur.perce-nuit","Perce-nuit",victim,
             [new(victim,12,false),new(actor,-6,false)],visual:"magic"),texture);
-        Has(victim,"perce-night-flight","perce-night-burn");Has(actor,"mint");
-        if(TrackIds(actor).Contains("perce-night-burn")||TrackIds(victim).Contains("mint"))throw new InvalidOperationException("Perce-nuit : mauvais destinataire.");
+        Has(victim,"perce-night-flight","perce-night-burn");Has(actor,ResourceRestorationVisuals.Health);
+        if(TrackIds(actor).Contains("perce-night-burn")||TrackIds(victim).Contains(ResourceRestorationVisuals.Health))throw new InvalidOperationException("Perce-nuit : mauvais destinataire.");
         Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","skill.porteur.perce-nuit","Perce-nuit",victim,
             [new(victim,0,false,Missed:true)],visual:"magic"),texture);
         Has(victim,"perce-night-flight");
-        if(TrackIds(victim).Contains("perce-night-burn")||TrackIds(actor).Contains("mint"))throw new InvalidOperationException("Perce-nuit : impact inventé.");
+        if(TrackIds(victim).Contains("perce-night-burn")||TrackIds(actor).Contains(ResourceRestorationVisuals.Health))throw new InvalidOperationException("Perce-nuit : impact inventé.");
         Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","skill.porteur.perce-nuit","Perce-nuit",victim,
             [new(victim,0,false,GuardAbsorbed:8)],visual:"magic"),texture);
         Has(victim,"perce-night-flight","perce-night-burn","catch");
-        if(TrackIds(actor).Contains("mint"))throw new InvalidOperationException("Perce-nuit : aucun soin si la garde absorbe tout.");
+        if(TrackIds(actor).Contains(ResourceRestorationVisuals.Health))throw new InvalidOperationException("Perce-nuit : aucun soin si la garde absorbe tout.");
         Prepare(TacticalCombatEventDto.Skill(actor,"Porteur","skill.porteur.perce-nuit","Perce-nuit",victim,
             [new(victim,0,false,Dodged:true)],visual:"magic"),texture);
         Has(victim,"perce-night-flight","dodge");
@@ -718,7 +741,22 @@ internal sealed class BattlePaint
         GD.Print("PERCE_NUIT_PAINT_OK");
         Prepare(TacticalCombatEventDto.Item(actor,"Porteur","item.intro.medical-herb","Herbe médicinale",actor,
             [new(actor,-20,false)]),texture);
-        Has(actor,"mint");
+        Has(actor,ResourceRestorationVisuals.Health);
+        Prepare(TacticalCombatEventDto.Skill(actor,"Hizumi",HizumiLightTalents.Prayer,"Prière",victim,
+            [new(victim,-8,false,ManaRestored:5,VitalityRestored:8)]),texture);
+        Has(victim,ResourceRestorationVisuals.Health,ResourceRestorationVisuals.Mana);
+        if(TrackIds(victim).Contains(ResourceRestorationVisuals.Damage))throw new Exception("Étoiles offensives sur un soin.");
+        Prepare(TacticalCombatEventDto.Item(actor,"Porteur","item.test.mana","Mana",victim,[new(victim,0,false,ManaRestored:12)]),texture);
+        Has(victim,ResourceRestorationVisuals.Mana);
+        if(TrackIds(victim).Contains(ResourceRestorationVisuals.Health))throw new Exception("Restauration PM confondue avec PV.");
+        Prepare(TacticalCombatEventDto.Tick(victim,"Cible",[new(victim,-5,false,PeriodicEffect:new("Récupération",[actor],CampaignStatusCatalog.RecoveryKey))]),texture);
+        Has(victim,ResourceRestorationVisuals.Health);
+        Prepare(TacticalCombatEventDto.Skill(actor,"Hizumi",HizumiLightTalents.Prayer,"Prière",victim,[new(victim,6,false)]),texture);
+        Has(victim,ResourceRestorationVisuals.Damage);
+        Prepare(TacticalCombatEventDto.Skill(actor,"Hizumi",HizumiLightTalents.Prayer,"Prière",victim,[new(victim,0,false)]),texture);
+        if(TrackIds(victim).Any(id=>id is ResourceRestorationVisuals.Health or ResourceRestorationVisuals.Mana or ResourceRestorationVisuals.Damage))
+            throw new Exception("Étoiles fictives sans effet réel.");
+        GD.Print("RESOURCE_RESTORATION_STARS_OK : mêmes étoiles PV/PM, objets, sort, tick et attaque sans faux soin.");
         GD.Print("SIDE_BATTLE_ATLAS_OK");
     }
 }

@@ -21,16 +21,16 @@ public sealed record NonVitalityStatusSnapshot(
     EmotionalType? EmotionalType = null,
     DamageEffectiveness? AffinityOutcome = null)
 {
-    public static NonVitalityStatusSnapshot FromEffect(CombatStatusEffect effect, Combatant holder, int statusClock) =>
+    public static NonVitalityStatusSnapshot FromEffect(CombatStatusEffect effect, Combatant holder, int statusClock, Func<Guid,int>? sourceClock=null) =>
         new(effect.Key, effect.DisplayName, effect.Kind, effect.Stat, effect.Magnitude, effect.Stacks,
             effect.IsMagnitudePercentOfBaseStat, effect.PeekPerTickAmount(holder.MaxVitality),
-            statusClock, effect.TickInterval, effect.NextTickAtTick, effect.ExpiresAtTick,
+            effect.Key==Tactical.MinaDarkTalents.MarkKey&&effect.FirstStackSourceId is {} owner&&sourceClock!=null?sourceClock(owner):statusClock, effect.TickInterval, effect.NextTickAtTick, effect.ExpiresAtTick,
             effect.IsPermanent, effect.StackOrigins.ToArray(), effect.EmotionalType, effect.AffinityOutcome);
 
-    public static IReadOnlyList<NonVitalityStatusSnapshot> Capture(Combatant holder, int statusClock) =>
+    public static IReadOnlyList<NonVitalityStatusSnapshot> Capture(Combatant holder, int statusClock, Func<Guid,int>? sourceClock=null) =>
         [.. holder.StatusEffects.Where(effect => !PeriodicStatusSnapshot.IsVitalityOverTime(effect)
                 && !Tactical.TacticalCombat.IsPrivateWatcherMarker(effect.Key) && !Tactical.ManeTalents.IsPrivateStatus(effect.Key))
-            .Select(effect => FromEffect(effect, holder, statusClock))];
+            .Select(effect => FromEffect(effect, holder, statusClock,sourceClock))];
 
     public static bool StateChanged(
         IReadOnlyList<NonVitalityStatusSnapshot> before, IReadOnlyList<NonVitalityStatusSnapshot> after) =>

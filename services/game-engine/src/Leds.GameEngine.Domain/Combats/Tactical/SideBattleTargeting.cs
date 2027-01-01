@@ -17,6 +17,7 @@ public static class SideBattleTargeting
             return combat.Allies.Where(other => other != actor && !other.IsDefeated
                 && ThomasTalents.Effect(other, ThomasTalents.AllyProtection)?.FirstStackSourceId == actor.Id.Value);
 
+        if(MinaEarthTalents.IsDirectHostile(actor,skill)&&combat.ActiveMinaGolem is {} golem)return [golem];
         var hostile = IsHostile(skill.TargetingType);
         if(actor.Side==CombatantSide.Enemy&&hostile&&skill.TargetingType=="SingleEnemy"
             &&combat.Allies.FirstOrDefault(SatyrTalents.Attracts) is {} colossus)
@@ -83,6 +84,7 @@ public static class SideBattleTargeting
         IsDedicatedBond(skill) ? !actor.IsDefeated && IsLeapingStrike(combat, actor, skill, target)
             : actor.Side == target.Side
             || (actor.Side == CombatantSide.Player && TacticalCombat.IsHallHimlit(target))
+            || MinaEarthTalents.IsGolem(target) && (MinaEarthTalents.IsDirectHostile(actor,skill)||actor.Side!=target.Side&&skill.TacticalAreaShape==TacticalAreaShape.Map)
             || MinaCombatKit.CanIgnoreRank(actor, skill)
             || skill.Key is AnnexEnemySkills.Shard or AnnexEnemySkills.Stones or AnnexEnemySkills.Emerge
             || TacticalCombat.IsPlateauRanged(skill)

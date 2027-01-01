@@ -18,7 +18,7 @@ public sealed record PlayerRuntimeStateDto(
         var state = run.PlayerState;
         var character = run.PlayerSnapshot?.Characters.FirstOrDefault();
         var points = character is not null && HeroTalentTrees.For(character.DefinitionKey) is not null
-            ? character.TalentKeys.Count : 0;
+            ? HeroTalentTrees.CurrentSelection(character.DefinitionKey,character.TalentKeys).Count : 0;
         var bonus = points * CombatTalentProgression.StatPercentPerPoint;
         int EffectiveResource(int amount) => CombatTalentProgression.Scale(amount, bonus);
 

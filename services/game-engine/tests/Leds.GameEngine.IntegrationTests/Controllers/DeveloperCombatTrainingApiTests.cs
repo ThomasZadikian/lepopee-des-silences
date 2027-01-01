@@ -159,8 +159,7 @@ public sealed class DeveloperCombatTrainingApiTests(GameEngineApiFactory factory
             "Aster", RunCharacterStatSnapshot.Create(120, 34, 19, 3, 80, 0, 6, 60, 0, 17, 22), [],
             [weapon.DefinitionKey], "Neutral", [new(weapon.Id.Value, Guid.NewGuid(), weapon.DefinitionKey, "Weapon")]);
         var tree = HeroTalentTrees.For(hero.DefinitionKey)!;
-        var talents = tree.Branches[0].Talents.Select(n => n.Key).Append(tree.Capstone!.Key)
-            .Append("porteur.heroic.1").ToArray();
+        var talents = tree.Branches[0].Talents.Select(n => n.Key).ToArray();
         hero.ReplaceTalentKeys(talents);
         var companions = new[] { ("character.mina", "Mina"), ("character.thomas", "Thomas"), ("character.mane", "Mané") }
             .Select(pair => RunCharacterSnapshot.Create(Guid.NewGuid(), pair.Item1, pair.Item2,
@@ -201,10 +200,10 @@ public sealed class DeveloperCombatTrainingApiTests(GameEngineApiFactory factory
         Assert.Equal(new[] { "Aster", "Mané", "Mina", "Thomas" },
             combat.Allies.Select(ally => ally.DisplayName).Order(StringComparer.Ordinal));
         var porteur = combat.Allies.Single(ally => ally.DisplayName == "Aster");
-        Assert.Equal(204, porteur.MaxVitality);
-        Assert.Equal(128, porteur.CurrentVitality);
-        Assert.Equal(56, porteur.Mana); // 30 × 1.7, puis +5 au début de son premier tour.
-        Assert.Equal(58, porteur.EffectiveAttackPower);
+        Assert.Equal(180, porteur.MaxVitality);
+        Assert.Equal(113, porteur.CurrentVitality);
+        Assert.Equal(49, porteur.Mana); // 30 × 1.5, puis +4 au début de son premier tour.
+        Assert.Equal(51, porteur.EffectiveAttackPower);
         Assert.Equal(25, combat.Allies.Single(ally => ally.DisplayName == "Mina").CurrentVitality);
         Assert.True(combat.Allies.Single(ally => ally.DisplayName == "Mané").IsDefeated);
 

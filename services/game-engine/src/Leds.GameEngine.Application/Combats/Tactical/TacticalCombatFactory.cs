@@ -73,6 +73,11 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
                 .ToArray()
                 ?? ally.EquipmentBehaviorCodes.Select(code => $"behavior:{code}").ToArray()));
 
+        foreach(var member in run.PlayerSnapshot?.Characters ?? [])
+        {
+            var current=HeroTalentTrees.CurrentSelection(member.DefinitionKey,member.TalentKeys);
+            if(!member.TalentKeys.SequenceEqual(current))member.ReplaceTalentKeys(current);
+        }
         var selectedByCharacter = (run.PlayerSnapshot?.Characters ?? [])
             .ToDictionary(member => member.CharacterId);
         var heroKits = new Dictionary<Guid, (IReadOnlyCollection<CombatantSkill> Skills, int Points)>();

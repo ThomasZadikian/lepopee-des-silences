@@ -112,8 +112,6 @@ public partial class SideBattle
                 if(hit)
                 {
                     if(!reduced)WindGust(c,h,ActionClock,(1-Mathf.SmoothStep(.12f,.58f,age))*.72f);
-                    if(all&&e.Impacts.Any(i=>i.CombatantId==id&&i.VitalityDelta<0))
-                        paint.DrawModule(this,"mint",c,h,Math.Max(0,age),reduced,false,Tex,alpha:.85f);
                 }
             }
         }

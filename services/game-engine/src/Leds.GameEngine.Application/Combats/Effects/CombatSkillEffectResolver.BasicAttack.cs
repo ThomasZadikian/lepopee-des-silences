@@ -48,7 +48,7 @@ public sealed partial class CombatSkillEffectResolver
             * ThomasTalents.DirectMultiplier(actor, target, DamageEffectiveness.Neutral)
             * ThomasTalents.OutgoingMultiplier(combat, actor, target, skill) * SatyrTalents.OutgoingMultiplier(actor,target)
             * ManeTalents.DirectDamageMultiplier(actor, target) * MinaCombatKit.IncomingDamageMultiplier(target)
-            * MinaCombatKit.OutgoingDamageMultiplier(actor,skill) * combat.CounterGuardResolveMultiplier(actor));
+            * MinaCombatKit.OutgoingDamageMultiplier(actor,skill)*MinaWindTalents.DeepWounds(actor,target) * combat.CounterGuardResolveMultiplier(actor));
         if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)
             amount = 0;
         if (sharing)

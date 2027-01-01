@@ -10,14 +10,14 @@ internal static class CombatHealingMath
         var baseHeal = skill.BasePowerIsPercentOfMaxVitality
             ? (int)Math.Round(target.MaxVitality * (skill.BasePower / 100.0))
             : skill.BasePower;
-        return (int)Math.Round(baseHeal * SkillHealingMultiplier(actor));
+        return (int)Math.Round(baseHeal * SkillHealingMultiplier(actor)*(double)Leds.GameEngine.Domain.Combats.Tactical.HizumiWaterTalents.PrayerMultiplier(actor,skill));
     }
 
     internal static double SkillHealingMultiplier(Combatant actor) => 1.0 + actor.EffectiveHealingBonusPercent / 100.0;
 
     // Uncapped healing before any target-specific max-vitality rounding.
     internal static decimal EstimatedHealingPercent(Combatant actor, CombatantSkill skill) =>
-        (decimal)(skill.BasePower * SkillHealingMultiplier(actor));
+        (decimal)(skill.BasePower * SkillHealingMultiplier(actor))*Leds.GameEngine.Domain.Combats.Tactical.HizumiWaterTalents.PrayerMultiplier(actor,skill);
 
     internal static int ForItem(Combatant target, int amount, int bonusPercent, bool percentage)
     {
