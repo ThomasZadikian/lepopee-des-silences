@@ -159,7 +159,7 @@ public partial class NoOoluth
             var scroll=register.GetNode<ScrollContainer>("QuetesSuivies");
             var list=scroll.GetNode<Control>("ListeSuivie");
             if(!register.Visible||followed.Length<4||list.GetChildren().OfType<Button>().Count()!=followed.Length||
-                register.Position.X<1000||register.GetGlobalRect().End.Y>941||register.Size.Y>414||
+                register.Position.X<1000||register.Size.X>212||register.GetGlobalRect().End.Y>941||register.Size.Y>414||
                 scroll.GetVScrollBar().MaxValue<=scroll.GetVScrollBar().Page||!scroll.FollowFocus)
                 throw new Exception("Le registre ne permet pas de consulter tous les suivis dans le cadre d’exploration.");
             scroll.ScrollVertical=(int)scroll.GetVScrollBar().MaxValue;await Frame("01b-registre-defile");

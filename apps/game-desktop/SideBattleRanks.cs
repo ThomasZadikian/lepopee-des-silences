@@ -47,7 +47,7 @@ public partial class SideBattle
             b.FocusMode = FocusModeEnum.None;
         }
         if(TutorialAction!=null){rankConfirm = Btn("Confirmer  ·  1 action", () => ConfirmRank(rankCursor), 474, 751, 332, command:true);rankConfirm.FocusMode = FocusModeEnum.None;Btn("‹ Actions", () => Browse(""), 850, 751, 338, command:true);}
-        else{var at=HorizonLayout.R(54,984,408,42);Btn("‹ Actions · Échap",()=>Browse(""),at.Position.X,at.Position.Y,at.Size.X,command:true).Size=at.Size;}
+        else{var at=HorizonLayout.ListRow(3,4);Btn("‹ Actions · Échap",()=>Browse(""),at.Position.X,at.Position.Y,at.Size.X,command:true).Size=at.Size;}
         SelectRank(rankCursor);
     }
 
@@ -59,7 +59,7 @@ public partial class SideBattle
     }
 
     private Rect2 RankTab(int i) => TutorialAction == null
-        ? HorizonLayout.R(54,817 + i*55,408,46)
+        ? HorizonLayout.ListRow(i,4)
         : new(14 + i * 132, 649, 122, 46);
 
     private bool RankInput(InputEvent e)

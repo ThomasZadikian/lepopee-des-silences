@@ -196,7 +196,7 @@ public partial class SideBattle
                 break;
             case "arts":
                 foreach(var art in a.Arts??[])
-                    Add($"{art.DisplayName} · {art.ManaCost} PM",()=>
+                    Add(art.DisplayName,()=>
                     {
                         var order=new Order(art.Key,id);
                         Pick(order,art.LegalTargetIds,art.TargetPreviews,art.DisplayName);
@@ -210,7 +210,7 @@ public partial class SideBattle
                     && !CharacterArts.IsCombatArtKey(s.Key)))
                 {
                     var cd = a.SkillCooldowns.GetValueOrDefault(s.Key);
-                    Add(s.DisplayName + (cd > 0 ? $" · {cd} t." : $" · {s.EffectiveManaCost ?? s.ManaCost} PM"), () =>
+                    Add(s.DisplayName + (cd > 0 ? $" · {cd} t." : ""), () =>
                     {
                         if (s.RegisterChoices?.Count > 0) { panel = "register"; page = 0; hint = s.Key; Controls(); }
                         else Cast(s);
@@ -239,7 +239,7 @@ public partial class SideBattle
         if(panel=="target")
         {
             dock=HorizonLayout.Action;
-            var back=HorizonLayout.R(56,998,380,35);
+            var back=HorizonLayout.ActionBack;
             Btn("Retour  Échap",CancelTarget,back.Position.X,back.Position.Y,back.Size.X,command:true).Size=back.Size;
             return;
         }
@@ -247,7 +247,7 @@ public partial class SideBattle
         if(!mainPanel)
         {
             // Leave room for names and costs on both painted registers.
-            int perPage=panel is "skills" or "arts" or "items"?6:6;
+            const int perPage=5;
             if(options.Count>perPage)
             {
                 int pages=(options.Count+perPage-1)/perPage;
@@ -257,13 +257,13 @@ public partial class SideBattle
             }
             Add("‹ Actions",()=>Browse(""));
         }
-        dock=mainPanel?HorizonLayout.R(37,697,258,335):HorizonLayout.List(options.Count);
+        dock=mainPanel?HorizonLayout.SideDock(false):HorizonLayout.List(options.Count);
         for(int i=0;i<options.Count;i++)
         {
-            var o=options[i];var r=mainPanel?HorizonLayout.Command(i):new Rect2(dock.Position+HorizonLayout.P(14,44+i*55),HorizonLayout.P(407,48));
+            var o=options[i];var r=mainPanel?HorizonLayout.Command(i,options.Count):HorizonLayout.ListRow(i,options.Count);
             var b=Btn(o.Label,o.Act,r.Position.X,r.Position.Y,r.Size.X,o.Reason,command:true);b.Size=r.Size;
             b.Alignment=HorizontalAlignment.Left;
-            b.AddThemeFontSizeOverride("font_size",HorizonLayout.Font(mainPanel?23:21));
+            b.AddThemeFontSizeOverride("font_size",HorizonLayout.Font(mainPanel?21:19));
             var baseStyle=(StyleBoxFlat)b.GetThemeStylebox("normal");baseStyle.BgColor=new Color("111629c9");baseStyle.ContentMarginLeft=10;baseStyle.ContentMarginRight=8;
             if(mainPanel)
             {
@@ -271,7 +271,7 @@ public partial class SideBattle
                 if(key!=Key.None)
                 {
                     shortcuts[key]=b;
-                    var tag=new Label{Text=key.ToString(),Position=new Vector2(r.Size.X-23,9),Size=new Vector2(18,18),HorizontalAlignment=HorizontalAlignment.Center,MouseFilter=Control.MouseFilterEnum.Ignore};tag.AddThemeFontSizeOverride("font_size",10);tag.AddThemeColorOverride("font_color",HorizonLayout.Muted);b.AddChild(tag);
+                    var tag=new Label{Text=key.ToString(),Position=new Vector2(r.Size.X-23,(r.Size.Y-18)/2),Size=new Vector2(18,18),HorizontalAlignment=HorizontalAlignment.Center,MouseFilter=Control.MouseFilterEnum.Ignore};tag.AddThemeFontSizeOverride("font_size",10);tag.AddThemeColorOverride("font_color",HorizonLayout.Muted);b.AddChild(tag);
                 }
                 b.Icon=HorizonAtlasIcon(o.Label switch{"Attaque"=>"blade","Talents  ›"=>"spark","Arts  ›"=>"eye","Objets  ›"=>"book","Se déplacer"=>"shift","Attendre"=>"clock","Fuir"=>"wings",_=>"spark"});b.ExpandIcon=true;b.AddThemeConstantOverride("icon_max_width",19);
             }

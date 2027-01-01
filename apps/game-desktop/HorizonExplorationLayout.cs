@@ -3,9 +3,9 @@ using Godot;
 // Common logical HUD anchors. No scene owns an alternative positioning scheme.
 internal static class HorizonExplorationLayout
 {
-    internal static readonly Rect2 MiniMap=new(1435,8,198,198);
-    internal static readonly Rect2 Clock=new(1428,202,212,37);
-    internal static readonly Rect2 Quest=new(1372,248,275,0);
+    internal static readonly Rect2 MiniMap=new(1435,24,198,198);
+    internal static readonly Rect2 Clock=new(1428,218,212,37);
+    internal static readonly Rect2 Quest=new(1428,263,212,0);
     internal static readonly Vector2 ToastBottom=new(25,914);
     internal static void DrawClock(CanvasItem c,float elapsed,NoOoluthWeather.Climate? current=null,NoOoluthWeather.Climate? next=null)
     {
@@ -38,8 +38,8 @@ internal static class HorizonExplorationLayout
     }
     internal static void Verify()
     {
-        if(MiniMap.Position.Y>10||MiniMap.End.Y>Clock.End.Y||Clock.End.Y>=Quest.Position.Y||NativeUi.MenuSlot.Position.Y<800||
-            NativeUi.MenuSlot.Intersects(Clock)||NativeUi.ExplorationTitle.Intersects(MiniMap))
+        if(MiniMap.Position.Y>25||MiniMap.End.Y>Clock.End.Y||Clock.End.Y>=Quest.Position.Y||NativeUi.MenuSlot.Position.Y<800||
+            NativeUi.MenuSlot.Intersects(Clock)||NativeUi.ExplorationTitle.Position.Y>5||NativeUi.ExplorationTitle.End.Y>MiniMap.Position.Y+5)
             throw new InvalidOperationException("Ancres du HUD Horizon incohérentes.");
         GD.Print("HORIZON_EXPLORATION_LAYOUT_OK");
     }

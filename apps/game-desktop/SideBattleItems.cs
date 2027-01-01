@@ -137,7 +137,7 @@ public partial class SideBattle
     }
     private void DrawBattleItems()
     {
-        Veilles.Panel(this,ItemDock,new Color("141224f2"),new Color("d2a864be"));
+        HPanel(ItemDock,new Color("0c1121ed"),new Color("e4bb7870"));
         float x=ItemDock.Position.X+14,y=ItemDock.Position.Y;
         LabelAt("Sac de combat",x,y+29,25,gold,ItemDock.Size.X-28,false,true);
         Rule(x,y+40,ItemDock.Size.X-28);

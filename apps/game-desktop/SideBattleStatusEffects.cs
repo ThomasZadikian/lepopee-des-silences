@@ -308,7 +308,7 @@ public partial class SideBattle
     };
     private void StatusChip(Guid id,string? key,string caption,Rect2 rect,Color color)
     {
-        Veilles.Panel(this,rect,new Color("1e1b30f0"),new Color(color,.65f));
+        HPanel(rect,new Color("1e1b30f0"),new Color(color,.65f));
         LabelAt(caption,rect.Position.X+2,rect.End.Y-5,13,color,rect.Size.X-4,true);
         statusHits.Add(new(id,key,rect));
     }
@@ -320,7 +320,7 @@ public partial class SideBattle
         Color color=StatusInk(e);bool heal=e.Kind=="HealOverTime";
         if(e.Key==PorteurEarthTalents.MarkKey)color=new Color("d2ac70");
         if(e.Key==CampaignStatusCatalog.BleedingKey)color=new Color("df8179");
-        Veilles.Panel(this,rect,new Color("1e1b30f0"),new Color(color,.75f));
+        HPanel(rect,new Color("1e1b30f0"),new Color(color,.75f));
         Vector2 c=rect.Position+new Vector2(9,rect.Size.Y/2);
         if(heal)
         {

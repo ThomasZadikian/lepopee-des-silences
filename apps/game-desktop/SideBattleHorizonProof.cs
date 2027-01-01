@@ -33,6 +33,20 @@ public partial class SideBattle
                 var b=buttons.Single(x=>x.Text.StartsWith(name)&&!x.Disabled);b.EmitSignal(Button.SignalName.Pressed);
             }
             Reset(BattleCharsetReference.Horizon);Ready();HorizonLayout.Verify();await Draw("01-normal");
+            // Run the same production camera/idle functions with the actual formation.
+            var savedSmoke=smoke;var savedReduced=reduced;var savedClock=visualClock;var savedCamera=cameraPose;
+            try
+            {
+                smoke=false;reduced=false;visualClock=.25f;UpdateCamera(1);var firstCamera=cameraPose;
+                var actorSeat=seats.First(a=>a.Ally&&life.GetValueOrDefault(a.Id)>0);
+                var firstPose=FigurePose(actorSeat,frames[actorSeat.Id].Bounds);
+                visualClock=3.25f;UpdateCamera(1);var secondPose=FigurePose(actorSeat,frames[actorSeat.Id].Bounds);
+                if(firstCamera==cameraPose||(firstPose.Source==secondPose.Source&&firstPose.Destination==secondPose.Destination))throw new Exception("Attente figée : caméra ou sprites.");
+                reduced=true;UpdateCamera(1);if(cameraPose!=Transform2D.Identity)throw new Exception("Mouvements réduits ignorés.");
+            }
+            finally{smoke=savedSmoke;reduced=savedReduced;visualClock=savedClock;cameraPose=savedCamera;UpdateCamera(0);}
+            if(buttons.Where(b=>shortcuts.Values.Contains(b)).Any(b=>b.GetRect().End.Y>HorizonLayout.SideDock(false).End.Y+.1f))throw new Exception("Commandes hors cadre.");
+            GD.Print("HORIZON_IDLE_AND_COMPACT_OK");
             var hero=Active!.Combatant;var foes=roster.Where(u=>u.Combatant.Side=="Enemy").ToArray();var mina=party.Single(u=>u.Combatant.SourceDefinitionKey=="character.mina").Combatant;
             if(hero.SourceDefinitionKey!="character.thomas"||foes[0].Combatant.StatusEffects.Count!=4||foes[2].Combatant.StatusEffects.Count!=8||mina.StatusEffects.Count!=4)throw new Exception("Le cas 4/8/4 n'est pas entièrement réel.");
             foreach(var c in new[]{foes[0].Combatant,foes[2].Combatant,mina})
@@ -42,7 +56,7 @@ public partial class SideBattle
                 foreach(var h in hits)if(h.Bounds.Position.X<0||h.Bounds.End.X>Canvas.X||h.Bounds.Position.Y<0||h.Bounds.End.Y>Canvas.Y)throw new Exception("Puces hors écran.");
             }
             GD.Print("HORIZON_STATUS_GRID_OK");
-            Browse("skills");await Draw("02-talents");Browse("items");await Draw("03-objets");Browse("");
+            Browse("skills");if(buttons.Any(b=>b.Text.Contains(" PM")))throw new Exception("Coût redondant dans la liste des talents.");await Draw("02-talents");Browse("items");await Draw("03-objets");Browse("");
             int mana=hero.Mana;int round=view.RoundNumber;
             Spell("Souffle de mana");await Draw("04-zone");
             if(panel!="target"||selection==null||selection.Targets.Length!=3||HorizonRecipients.Count!=3||selection.WireTarget(selection.Targets[1])!=hero.Id||Active!.Combatant.Mana!=mana||view.RoundNumber!=round||buttons.Any(b=>b.Text.StartsWith("Confirmer")))throw new Exception("Horizon : zone anticipée ou mauvais centre protocole.");
@@ -52,6 +66,7 @@ public partial class SideBattle
             var click=frames[selection.Targets[1]].Bounds.GetCenter();ClickCombatPoint(cameraPose*click);
             for(int i=0;i<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==SatyrTalents.ManaBreath);i++)Next();
             if(cue?.SkillKey!=SatyrTalents.ManaBreath||cue.ThreatenedTargetIds?.Count!=3)throw new Exception("Le clic réel doit lancer la zone sur 3 ennemis.");
+            if(capture){AdvanceReplayTime(Math.Min(.22f,contactAt*.7f));await Draw("04c-action-bandeau");}
             Reset(BattleCharsetReference.Horizon);Ready();hero=Active!.Combatant;mana=hero.Mana;
             Spell("Armure de givre");await Draw("05-lanceur");
             if(panel!="target"||selection?.Targets.SequenceEqual([hero.Id])!=true||Active!.Combatant.Mana!=mana)throw new Exception("Le sort personnel doit attendre son lanceur.");

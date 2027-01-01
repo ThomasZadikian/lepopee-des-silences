@@ -78,9 +78,10 @@ public partial class SideBattle
         if(e==null)LabelAt("+"+overflow,r.Position.X+2,r.End.Y-6,13,color,r.Size.X-4,true);
         else
         {
-            DrawTextureRect(HorizonStatusIcon(e),new Rect2(r.Position+new Vector2(2,2),new Vector2(21,r.Size.Y-4)),false);
-            LabelAt("×"+Math.Max(1,e.Stacks),r.Position.X+22,r.Position.Y+12,12,ink,r.Size.X-22);
-            LabelAt(HorizonTicks(e),r.Position.X+22,r.End.Y-2,10,muted,r.Size.X-23);
+            float icon=Math.Min(21,r.Size.Y-4);bool compact=r.Size.Y<21;
+            DrawTextureRect(HorizonStatusIcon(e),new Rect2(r.Position+new Vector2(2,2),new Vector2(icon,r.Size.Y-4)),false);
+            LabelAt("×"+Math.Max(1,e.Stacks),r.Position.X+icon+3,r.Position.Y+(compact?9:12),compact?9:12,ink,r.Size.X-icon-4);
+            LabelAt(HorizonTicks(e),r.Position.X+icon+3,r.End.Y-1,compact?8:10,muted,r.Size.X-icon-4);
         }
         if(StatusAvailable)statusHits.Add(new(c.Id,e?.Key,r));
     }
@@ -92,26 +93,26 @@ public partial class SideBattle
             var u=ordered[i];var c=u.Combatant;var box=HorizonLayout.Party(i,party.Length);bool current=c.Id==(cue?.ActorId??view.ActiveCombatantId);
             HPanel(box,current?new Color("352c29ca"):new Color("0d1322bd"));
             if(current)DrawLine(box.Position+Vector2.Down*3,new Vector2(box.Position.X,box.End.Y-3),HorizonLayout.Gold,2,true);
-            float sx=box.Position.X+9,sy=box.Position.Y+7;float sz=Math.Min(52,box.Size.Y-25);
+            float sx=box.Position.X+7,sy=box.Position.Y+5;float sz=Math.Min(39,box.Size.Y-12);
             var portrait=new Rect2(sx,sy,sz,sz);Portrait(c.Id,portrait,current);portraitTargets.Add((c.Id,box));
-            float x=portrait.End.X+8,w=box.End.X-x-8;
-            LabelAt(c.DisplayName,x,sy+17,21,current?HorizonLayout.Gold:HorizonLayout.Ink,w-35,false,true);
-            if(c.Guard>0)LabelAt("◇ "+c.Guard,box.End.X-42,sy+16,12,gold,41,true);
+            float x=portrait.End.X+6,w=box.End.X-x-6;
+            LabelAt(c.DisplayName,x,sy+13,16,current?HorizonLayout.Gold:HorizonLayout.Ink,w-35,false,true);
+            if(c.Guard>0)LabelAt("◇ "+c.Guard,box.End.X-39,sy+13,11,gold,41,true);
             void Bar(float y,int number,int maximum,Color col,string label)
             {
-                float width=Math.Max(25,w-78);LabelAt(label,x,y+5,10,col,22);
-                DrawRect(new Rect2(x+25,y,width,4),new Color("344053"));DrawRect(new Rect2(x+25,y,width*Mathf.Clamp(number/(float)Math.Max(1,maximum),0,1),4),col);
-                LabelAt($"{number}/{maximum}",x+29+width,y+6,11,HorizonLayout.Ink,w-width-29,true);
+                float width=Math.Max(25,w-65);LabelAt(label,x,y+4,9,col,20);
+                DrawRect(new Rect2(x+21,y,width,3),new Color("344053"));DrawRect(new Rect2(x+21,y,width*Mathf.Clamp(number/(float)Math.Max(1,maximum),0,1),3),col);
+                LabelAt($"{number}/{maximum}",x+24+width,y+4,9,HorizonLayout.Ink,w-width-24,true);
             }
-            int hp=life.GetValueOrDefault(c.Id,c.CurrentVitality);Bar(sy+25,hp,c.MaxVitality,HorizonLayout.Hp,"PV");
+            int hp=life.GetValueOrDefault(c.Id,c.CurrentVitality);Bar(sy+19,hp,c.MaxVitality,HorizonLayout.Hp,"PV");
             int mana=c.Mana;
             if(phase=="action"&&hit&&cue?.ActorId==c.Id&&!cue.Automatic&&cue.Kind==TacticalCombatEventDto.SkillKind&&!queue.Any(e=>e.ActorId==c.Id&&e.Kind=="Skill"))
                 mana=session.View.Allies.FirstOrDefault(u=>u.Combatant.Id==c.Id)?.Combatant.Mana??mana;
-            Bar(sy+40,mana,c.MaxMana,HorizonLayout.Mp,"PM");
-            var states=HorizonOrdered(c);float cw=HorizonLayout.X(55),gap=HorizonLayout.X(5);int cols=Math.Max(1,(int)((w+gap)/(cw+gap)));
+            Bar(sy+30,mana,c.MaxMana,HorizonLayout.Mp,"PM");
+            var states=HorizonOrdered(c);float cw=HorizonLayout.X(48),gap=HorizonLayout.X(3);int cols=Math.Max(1,(int)((w+gap)/(cw+gap)));
             int shown=states.Length>cols?Math.Max(0,cols-1):states.Length;
-            float y=box.End.Y-HorizonLayout.X(31);for(int j=0;j<shown;j++)HorizonChip(c,states[j],new Rect2(x+j*(cw+gap),y,cw,HorizonLayout.X(28)));
-            if(shown<states.Length)HorizonChip(c,null,new Rect2(x+shown*(cw+gap),y,cw,HorizonLayout.X(28)),states.Length-shown);
+            float y=box.End.Y-HorizonLayout.X(23);for(int j=0;j<shown;j++)HorizonChip(c,states[j],new Rect2(x+j*(cw+gap),y,cw,HorizonLayout.X(21)));
+            if(shown<states.Length)HorizonChip(c,null,new Rect2(x+shown*(cw+gap),y,cw,HorizonLayout.X(21)),states.Length-shown);
         }
     }
     private sealed record HorizonLane(Vector2[] Ribbon,Color[] Colors,Vector2 Label,int Rank);
@@ -123,7 +124,7 @@ public partial class SideBattle
         for(int side=0;side<2;side++)for(int rank=0;rank<3;rank++)
         {
             bool ally=side==0;float top=HorizonLayout.RankTop(rank,ally);var color=HorizonLayout.RankColor(rank);
-            float[] heights=[top,top+44,842-32,842];float[] alpha=[.03f,.52f,.52f,.03f];
+            float[] heights=[top,top+44,762-32,762];float[] alpha=[.03f,.52f,.52f,.03f];
             // Single interpolated ribbon per lane, reused during camera motion.
             // Avoid hundreds of per-frame line draw calls in the native client.
             var vertices=new Vector2[8];var colors=new Color[8];for(int i=0;i<4;i++)
@@ -131,7 +132,7 @@ public partial class SideBattle
                 var c=HorizonLayout.RankPoint(rank,ally,heights[i],soloBoss);vertices[i]=c+Vector2.Left;vertices[7-i]=c+Vector2.Right;
                 colors[i]=colors[7-i]=new Color(color,alpha[i]);
             }
-            lanes.Add(new(vertices,colors,HorizonLayout.RankPoint(rank,ally,861,soloBoss),rank));
+            lanes.Add(new(vertices,colors,HorizonLayout.RankPoint(rank,ally,781,soloBoss),rank));
         }
         return horizonLanes[soloBoss]=lanes.ToArray();
     }
@@ -172,11 +173,7 @@ public partial class SideBattle
             DrawLine(HP(x+5,25),HP(x+5,68),new Color(HorizonLayout.Gold,.4f));x+=20;HText("SUITE PRÉVUE",x,46,12,muted,110);x+=116;
             foreach(var id in next.Where(id=>life.GetValueOrDefault(id)>0).Take(2)){var r=HR(x,28,34,34);Portrait(id,r);portraitTargets.Add((id,r));x+=43;}
         }
-        if(Active is {} a&&phase=="ready")
-        {
-            HPanel(HR(34,650,445,43),new Color("0d1222d7"));
-            HText("À VOUS    "+a.Combatant.DisplayName+" · "+Rank(a.Rank),42,682,24,HorizonLayout.Gold,435,false,true);
-        }
+
     }
     private void HorizonActiveGauge()
     {
@@ -189,7 +186,7 @@ public partial class SideBattle
     }
     private void HorizonEnemyDetails()
     {
-        var blocked=new List<Rect2>{HorizonLayout.R(1548,590,346,460),HorizonLayout.R(34,535,450,505)};
+        var blocked=new List<Rect2>{HorizonLayout.SideDock(true),HorizonLayout.SideDock(false)};
         foreach(var seat in seats.Where(s=>!s.Ally && life.GetValueOrDefault(s.Id)>0).OrderBy(s=>frames[s.Id].Foot.Y))
         {
             var c=roster.Single(u=>u.Combatant.Id==seat.Id).Combatant;var f=frames[seat.Id];var top=cameraPose*f.Bounds.Position;float x=(cameraPose*f.Bounds.GetCenter()).X;
@@ -228,16 +225,18 @@ public partial class SideBattle
         var forecast=choice.Previews?.FirstOrDefault(p=>p.TargetId==keyboardTarget);var item=choice.Order.Item is Guid itemId?view.UsableBattleItems.FirstOrDefault(i=>i.ItemId==itemId):null;
         int? mana=forecast?.EffectiveManaCost??art?.ManaCost??skill?.EffectiveManaCost??skill?.ManaCost;
         var r=HorizonLayout.Action;HPanel(r,new Color("0c1121f4"),new Color("e4bb7880"));
-        HText("CIBLAGE"+(skill!=null?" · "+BattleDossierPanel.Register(skill.EmotionalRegister).ToUpperInvariant():"")+(mana.HasValue?$" · {mana} PM":""),58,809,14,HorizonLayout.Gold,398);
-        var icon=item!=null?ExpeditionUi.Icon(item.DefinitionKey):HorizonSkillIcon(choice.Order.Key,skill?.EmotionalRegister??"neutral");if(icon!=null)DrawTextureRect(icon,HR(58,824,48,48),false);
-        HText(hint,118,855,30,HorizonLayout.Gold,320,false,true);
+        float x=HorizonLayout.Margin+16,w=380,top=HorizonLayout.Bottom-332;
+        HText("CIBLAGE"+(skill!=null?" · "+BattleDossierPanel.Register(skill.EmotionalRegister).ToUpperInvariant():"")+(mana.HasValue?$" · {mana} PM":""),x,top+27,15,HorizonLayout.Gold,w);
+        var icon=item!=null?ExpeditionUi.Icon(item.DefinitionKey):HorizonSkillIcon(choice.Order.Key,skill?.EmotionalRegister??"neutral");if(icon!=null)DrawTextureRect(icon,HR(x,top+40,42,42),false);
+        HText(hint,x+52,top+70,27,HorizonLayout.Gold,w-52,false,true);
+        DrawLine(HP(x,top+90),HP(x+w,top+90),new Color(HorizonLayout.Gold,.40f));
         var magnitude=skill!=null?SkillCardMagnitude.Lines(skill.Magnitude):[];
-        if(magnitude.Length>0){HText(magnitude[0],58,883,15,muted,392);if(magnitude.Length>1)HText(magnitude[1],58,904,15,ink,392);}
+        if(magnitude.Length>0){HText(magnitude[0],x,top+113,16,muted,w);if(magnitude.Length>1)HText(magnitude[1],x,top+136,16,ink,w);}
         var desc=item!=null?BattleItemEffect(item):art?.Description??(skill!=null?BattleSkillDescriptions.WithoutBasePower(view.SkillDescriptions?.GetValueOrDefault(skill.Key)??SkillSummary(skill),skill.Magnitude?.BasePower):"Choisir la cible de l’attaque.");
-        var clean=desc.Replace('\n',' ');var words=clean.Split(' ',StringSplitOptions.RemoveEmptyEntries);float descY=magnitude.Length>1?925:908;string line="";int rows=0;foreach(var word in words){string next=line.Length==0?word:line+" "+word;if(ThemeDB.FallbackFont.GetStringSize(next,fontSize:HorizonLayout.Font(15)).X>HorizonLayout.X(390)&&line.Length>0){HText(line,58,descY+rows*18,15,ink,390);rows++;line=word;if(rows>=2)break;}else line=next;}if(rows<2&&line.Length>0)HText(line,58,descY+rows*18,15,ink,390);
+        var clean=desc.Replace('\n',' ');var words=clean.Split(' ',StringSplitOptions.RemoveEmptyEntries);float descY=top+(magnitude.Length>0?163:117);string line="";int rows=0;foreach(var word in words){string next=line.Length==0?word:line+" "+word;if(ThemeDB.FallbackFont.GetStringSize(next,fontSize:HorizonLayout.Font(15)).X>HorizonLayout.X(w)&&line.Length>0){HText(line,x,descY+rows*19,15,ink,w);rows++;line=word;if(rows>=3)break;}else line=next;}if(rows<3&&line.Length>0)HText(line,x,descY+rows*19,15,ink,w);
         string targets=HorizonRecipients.Count>1?$"{HorizonRecipients.Count} cibles concernées":target?.Combatant.DisplayName??"Cible";
-        HText(targets,58,962,16,ink,388);
-        HText("Clic sur la cible / Entrée : lancer",58,991,16,HorizonLayout.Gold,390);
+        HText(targets,x,top+229,16,ink,w);
+        HText("Clic sur la cible / Entrée : lancer",x,top+258,15,HorizonLayout.Gold,w);
     }
     private void HorizonReadyHud()
     {
@@ -248,15 +247,9 @@ public partial class SideBattle
         if(panel is "skills" or "arts" or "register" or "art-direction" or "mobile")
         {
             HPanel(dock,new Color("0c1121ed"),new Color("e4bb7870"));LabelAt(heading,dock.Position.X+12,dock.Position.Y+24,18,gold,dock.Size.X-24,false,true);
-            if(reading!=null&&actionCards.TryGetValue(reading,out var card))
-            {
-                // Do not open a second card over the arena. Full description stays
-                // in the left targeting panel; the list footer carries a compact summary.
-                LabelAt(card.Cost,dock.Position.X+12,dock.End.Y-22,13,HorizonLayout.Mp,dock.Size.X-24);
-                if(card.Magnitudes is {Length:>0})LabelAt(string.Join(" · ",card.Magnitudes),dock.Position.X+12,dock.End.Y-6,13,muted,dock.Size.X-24);
-            }
+
         }
         if(TutorialAction!=null&&!HorizonModalOpen){HPanel(new Rect2(430,775,800,55),new Color("111426e6"));LabelAt(TutorialTitle(),442,797,16,gold,780);LabelAt(TutorialInstruction(),442,817,15,ink,780);}
-        if(hint!=""&&panel==""){HPanel(HR(34,624,445,24),new Color("0d1222d7"));HText(hint,42,643,15,HorizonLayout.Gold,425);}
+        if(hint!=""&&panel==""){HPanel(HR(25,754,292,24),new Color("0d1222d7"));HText(hint,32,772,13,HorizonLayout.Gold,278);}
     }
 }

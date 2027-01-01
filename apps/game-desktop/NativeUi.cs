@@ -52,7 +52,7 @@ internal static class NativeUi
 
     // Every playable exploration map uses the same logical HUD coordinates,
     // pigment renderer, typography and native interactive controls as the Camp.
-    internal static readonly Rect2 ExplorationTitle=new(22,20,440,64);
+    internal static readonly Rect2 ExplorationTitle=new(1416,3,236,25);
     internal static readonly Rect2 ExplorationNotification=new(22,100,480,53);
     // Launchers retain their logical visibility and signals (tutorial gates,
     // input shortcuts and journal receipt queue); the visible navigation
@@ -63,11 +63,11 @@ internal static class NativeUi
 
     internal static void DrawExplorationTitle(CanvasItem canvas,string location)
     {
-        DrawPanel(canvas,ExplorationTitle);
-        canvas.DrawString(Veilles.Title,new Vector2(38,51),location,
-            HorizontalAlignment.Left,412,29,Gold);
-        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(38,73),"EXPLORATION",
-            HorizontalAlignment.Left,412,13,Text);
+        DrawPanel(canvas,ExplorationTitle,.94f);
+        var font=Veilles.Title;int fs=18;
+        while(fs>13&&font.GetStringSize(location,fontSize:fs).X>ExplorationTitle.Size.X-12)fs--;
+        canvas.DrawString(font,ExplorationTitle.Position+new Vector2(6,19),location,
+            HorizontalAlignment.Center,ExplorationTitle.Size.X-12,fs,Gold);
     }
     internal static void DrawVeilTimer(CanvasItem canvas,ExplorationVeil veil)
     {

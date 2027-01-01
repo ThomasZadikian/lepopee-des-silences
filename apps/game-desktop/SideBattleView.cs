@@ -11,7 +11,7 @@ public partial class SideBattle
     private void Box(float x, float y, float w, float h, Color? c = null)
     {
         var rect = new Rect2(x, y, w, h);
-        Veilles.Panel(this,rect,c??surface,new Color(gold,.69f));
+        HPanel(rect,c??new Color("0c1121ed"),new Color(HorizonLayout.Gold,.55f));
     }
     private void LabelAt(string text, float x, float y, int size, Color? color = null, float width = -1, bool center = false, bool title = false)
     {
@@ -202,6 +202,12 @@ public partial class SideBattle
             float scale=1+.09f*Mathf.Sin(Mathf.Pi*q);
             var size=bounds.Size*scale;bounds=new Rect2(bounds.GetCenter().X-size.X/2,bounds.End.Y-size.Y,size.X,size.Y);
         }
+        if(!reduced&&!action&&(phase is "ready" or "turn" or "enemy-choice") && !DreamFrozen(seat.Id)&&!Paralyzed(seat.Id)&&life.GetValueOrDefault(seat.Id)>0)
+        {
+            float scale=HorizonLayout.IdleBreath(visualClock,Array.IndexOf(seats,seat));
+            var size=new Vector2(bounds.Size.X,bounds.Size.Y*scale);
+            bounds=new Rect2(bounds.Position.X,bounds.End.Y-size.Y,size.X,size.Y);
+        }
         float progress=motionDuration>0?Mathf.Clamp(BattleCharsets.Progress(elapsed,contactAt,motionDuration),0,1):1;
         if(seat.Figure=="mina-earth-golem")
         {
@@ -222,7 +228,10 @@ public partial class SideBattle
                 else if(ActionPresentation(seat.Id) is {} motion){pose=motion.Pose;returning=motion.Returning;}
                 else if(action&&cue?.Kind=="Move")pose=(int)(progress*8)%2==0?ExpressiveBattlePoses.WolfRun1:ExpressiveBattlePoses.WolfRun2;
             }
-            return(ExpressiveSheet("wolf",returning),ExpressiveBattlePoses.WolfDestination(foot,bounds.Size.X),BattleCharsets.Cell(pose));
+            var dest=ExpressiveBattlePoses.WolfDestination(foot,bounds.Size.X);
+            if(!reduced&&!action&&phase=="ready"&&!DreamFrozen(seat.Id)&&!Paralyzed(seat.Id))
+            {float ratio=HorizonLayout.IdleBreath(visualClock,Array.IndexOf(seats,seat));dest.Position=new(dest.Position.X,foot.Y-(foot.Y-dest.Position.Y)*ratio);dest.Size=new(dest.Size.X,dest.Size.Y*ratio);}
+            return(ExpressiveSheet("wolf",returning),dest,BattleCharsets.Cell(pose));
         }
         if(seat.Figure is "dream-eye" or "guette-vase")
         {
@@ -605,96 +614,27 @@ public partial class SideBattle
     private void Hud()
     {
         if(phase=="ready"){HorizonReadyHud();return;}
-        portraitTargets.Clear();
-        var order=view.InitiativeOrder.ToArray();
-        const float gap=16, size=55;
-        float start=836-(order.Length*(size+gap)-gap+8)/2;
-        for(int i=0;phase!="action" && i<order.Length;i++)
+        portraitTargets.Clear();HorizonTimeline();HorizonParty();
+        if(phase=="turn"&&cue!=null)
         {
-            var id=order[i];bool active=id==(cue?.ActorId??view.ActiveCombatantId);
-            float d=active?size*1.16f:size;var r=new Rect2(start+(size-d)/2,25+(size-d)/2,d,d);
-            Portrait(id,r,active);
-            var enemy=roster.FirstOrDefault(u=>u.Combatant.Id==id&&u.Combatant.Side=="Enemy");
-            portraitTargets.Add((id,enemy==null?r:r.GrowIndividual(0,0,0,12)));
-            if(enemy!=null)
-            {
-                DrawEnemyArcs(enemy.Combatant,r);
-                if(id==gaugeFocus)DrawArc(r.GetCenter(),d/2+2,0,Mathf.Tau,72,gold,2,true);
-            }
-            if(active)LabelAt("◆",r.Position.X,enemy==null?r.End.Y+11:r.Position.Y-4,15,gold,r.Size.X,true);
-            if(roster.FirstOrDefault(u=>u.Combatant.Id==id) is {} unit)DrawPortraitStatuses(unit.Combatant,r);
-            start+=size+gap;
+            var banner=HR(730,100,460,55);HPanel(banner,new Color("0c1121e8"),new Color("e4bb7870"));
+            HText("Tour de "+cue.ActorName,742,136,23,HorizonLayout.Gold,436,true,true);return;
         }
-        if(phase!="action")
+        if(phase=="action"&&cue!=null)
         {
-            Veilles.Panel(this,new Rect2(754,98,164,26),new Color("14101fdb"),new Color("d6ad7180"));
-            Center($"T O U R  {view.RoundNumber}",117,13,gold,false);
-            TurnIdentity();
-        }
-        bool targeting=phase=="ready" && panel=="target";
-        bool readingCard=phase=="ready" && reading!=null && TutorialAction==null;
-        if(phase!="action" && !targeting && !(phase=="enemy-choice" && cue?.SentinelSeal!=null))
-        {
-            if(readingCard){Wash(613);ReadAction();}
-            else if(phase=="ready" && panel=="")Wash(740);
-            DrawParty();
-        }
-        if (phase=="turn" && cue!=null)
-        {
-            Veilles.Panel(this,new Rect2(577,132,518,60),surface,edge);
-            Center("Tour de "+cue.ActorName,173,29);
-            return;
-        }
-        if (phase == "action" && cue != null)
-        {
-            HorizonParty();
-            // The arena is allowed a genuine quiet beat: no action banner, readouts
-            // or command controls remain after this fade, before the next cue.
-            float feedback=ActionFeedbackAlpha;
-            if(feedback<=.001f)return;
-            Veilles.Panel(this,new Rect2(516,134,640,87),new Color(surface,feedback*.94f),new Color(edge,feedback));
-            Center(cue.ActorName.ToUpperInvariant(),164,15,new Color(gold,feedback),false);
-            LabelAt(ActionName(cue),538,204,36,new Color(ink,feedback),596,true,true);
+            float feedback=ActionFeedbackAlpha;if(feedback<=.001f)return;
+            var banner=HR(720,100,480,72);
+            HPanel(banner,new Color(new Color("0c1121"),feedback*.94f),new Color(HorizonLayout.Gold,feedback*.55f));
+            HText(cue.ActorName.ToUpperInvariant(),732,123,14,new Color(HorizonLayout.Gold,feedback),456,true);
+            HText(ActionName(cue),732,155,27,new Color(HorizonLayout.Ink,feedback),456,true,true);
             if(hit&&ArtResult(cue) is { } result)
             {
-                DrawRect(new Rect2(538,229,596,26),new Color(.045f,.055f,.1f,.77f*feedback));
-                LabelAt(result,540,248,19,new Color(gold,feedback),592,true);
+                HPanel(HR(720,177,480,29),new Color(new Color("0c1121"),feedback*.82f));
+                HText(result,732,198,16,new Color(HorizonLayout.Gold,feedback),456,true);
             }
-            // All resolved feedback, including heroic triggers, shares the same screen-space cards.
-            if(hit)DrawImpactReadouts();
-            return;
+            if(hit)DrawImpactReadouts();return;
         }
-        bool compare=AttackTargetSelection && Input.IsKeyPressed(Key.Shift);
-        WorldTransform();
-        DrawEnemyGauges(compare);
-        if(stage==BattleStage.Marsh&&!compare&&phase=="ready")
-        {
-            var cueStatus=view.Enemies.Single().Combatant.StatusEffects.FirstOrDefault(e=>
-                e.Key.StartsWith(MarshHunter.Warning,StringComparison.Ordinal)||e.Key==MarshHunter.Open);
-            if(cueStatus!=null)
-            {
-                Box(635,142,402,41);
-                LabelAt(cueStatus.DisplayName,641,170,21,cueStatus.Key==MarshHunter.Open?gold:red,390,true);
-            }
-        }
-        ScreenTransform();
-        if(!compare)DrawEnemyDetail();
         if(phase=="enemy-choice"&&cue!=null){DrawEnemyMenu(cue);return;}
-        if(panel is not ("journal" or "meter" or "menu")&&(panel!="inspect"||profileLesson<0))
-        {
-            if (phase=="ready" && TutorialAction!=null)
-            {
-                Box(412,634,848,75,new Color("171326dd"));
-                LabelAt(TutorialTitle(),430,659,19,gold,810);
-                LabelAt(TutorialInstruction(),430,688,18,ink,810);
-            }
-            if(panel=="items"){DrawBattleItems();return;}
-            DrawRanks();
-            if(targeting){TargetStrip();return;}
-            if(!readingCard && panel!="")Veilles.Panel(this,dock,new Color("141224f2"),new Color("d2a864be"));
-            if(panel is not ("" or "inspect"))LabelAt(heading,dock.Position.X+15,dock.Position.Y+21,17,ink,dock.Size.X-30);
-            else if(hint!="")LabelAt(hint,dock.Position.X+14,dock.End.Y-8,14,gold,dock.Size.X-28);
-        }
     }
     // Foreground transient passes are separate from HUD. Painted effects
     // are not clipped by branches, front arches or room props, and the action
@@ -754,8 +694,8 @@ public partial class SideBattle
     {
         if(e.SentinelSeal is {} seal)
         {
-            Wash(680);
-            DrawParty();
+            HPanel(new Rect2(32,703,488,100),new Color("0c1121e8"),new Color(red,.55f));
+            HPanel(new Rect2(545,703,1085,100),new Color("0c1121e8"),new Color(red,.55f));
             string ranks=string.Join(" · ",seal.Ranks.Select(Rank));
             LabelAt(ActionName(e),49,742,38,ink,468,false,true);
             LabelAt("SCEAU    /    "+ranks.ToUpperInvariant(),51,784,18,red,471);
@@ -763,7 +703,7 @@ public partial class SideBattle
             LabelAt("Quittez le rang marqué ou mettez le lanceur K.O.",564,779,21,gold,1020);
             return;
         }
-        Veilles.Panel(this,new Rect2(520,706,632,94),surface,new Color(red,.7f));
+        HPanel(new Rect2(520,706,632,94),new Color("0c1121e8"),new Color(red,.55f));
         LabelAt("INTENTION    ·    "+e.ActorName,542,737,16,red,588,true);
         LabelAt(ActionName(e),542,778,32,ink,588,true,true);
     }
