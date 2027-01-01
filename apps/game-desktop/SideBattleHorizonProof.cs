@@ -19,7 +19,7 @@ public partial class SideBattle
                 checkingDraw=true;QueueRedraw();
                 for(int i=0;i<5&&checkingDraw;i++) await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 if(checkingDraw)throw new Exception("Horizon : le CanvasItem n'a pas dessiné "+file);
-                if(capture){await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);var image=GetViewport().GetTexture().GetImage();if(image==null||image.IsEmpty())throw new Exception("Capture réelle vide.");if(image.SavePng(System.IO.Path.Combine(folder!,file+".png"))!=Error.Ok)throw new Exception("Capture non sauvegardée.");GD.Print($"HORIZON_CAPTURE_OK {file} {image.GetWidth()}x{image.GetHeight()}");}
+                if(capture){for(int i=0;i<3;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);QueueRedraw();await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);var image=GetViewport().GetTexture().GetImage();if(image==null||image.IsEmpty())throw new Exception("Capture réelle vide.");if(image.SavePng(System.IO.Path.Combine(folder!,file+".png"))!=Error.Ok)throw new Exception("Capture non sauvegardée.");GD.Print($"HORIZON_CAPTURE_OK {file} {image.GetWidth()}x{image.GetHeight()}");}
             }
             void Ready()
             {

@@ -917,7 +917,7 @@ public partial class SideBattle
     }
     public override void _Draw()
     {
-        if (view == null || smoke && !checkingDraw) return;
+        if (view == null || smoke && !checkingDraw && !nativeVisualCapture) return;
         // A skipped headless redraw has no new hit geometry. Retain the last
         // real rendered badge list until the next complete drawing pass.
         statusHits.Clear();

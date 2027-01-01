@@ -141,7 +141,7 @@ internal sealed partial class QuestRegisterHud : Control
     QuestNoticeQueue? drawnQueue;
     ScrollContainer? listScroll;
     int scrollOffset;
-    const int MaxVisibleRows=3, RowHeight=61;
+    const int MaxVisibleRows=3, RowHeight=66;
     const float HudWidth=212,NoticeWidth=340;
 
     internal QuestRegisterHud(Func<IReadOnlyList<QuestEntry>> read,Func<QuestTracking> tracking,Func<bool> show,Action open,Action? map,Action changed,Func<float?>? tutorialPulse=null,Func<string?>? tutorialNotice=null)
@@ -236,11 +236,11 @@ internal sealed partial class QuestRegisterHud : Control
             row.Name="Quete-"+q.Id;row.TooltipText=q.Title+" · "+q.Category+" · "+q.Status;row.Alignment=HorizontalAlignment.Left;
             row.AddThemeFontOverride("font",Veilles.Title);row.AddThemeFontSizeOverride("font_size",16);
             if(q.Id==active){row.AddThemeColorOverride("font_color",NativeUi.Gold);QuestUi.Style(row,16,true);}
-            var objective=Line(Elide(q.Objective,ThemeDB.FallbackFont,12,175),new(7,y+25),new(175,19),12,NativeUi.Text,false,list);
+            var objective=Line(Elide(q.Objective,ThemeDB.FallbackFont,12,175),new(7,y+30),new(175,19),12,NativeUi.Text,false,list);
             objective.AutowrapMode=TextServer.AutowrapMode.Off;objective.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
             objective.TooltipText=q.Objective;objective.MouseFilter=MouseFilterEnum.Pass;
             var category=Line(q.State==QuestState.Waiting?q.Condition??"En attente":q.Category,
-                new(7,y+43),new(175,17),11,q.State==QuestState.Waiting?new Color("d7bdeb"):NativeUi.Gold,false,list);
+                new(7,y+48),new(175,17),11,q.State==QuestState.Waiting?new Color("d7bdeb"):NativeUi.Gold,false,list);
             category.AutowrapMode=TextServer.AutowrapMode.Off;category.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
             if(focused==row.Name.ToString())row.GrabFocus();
         }

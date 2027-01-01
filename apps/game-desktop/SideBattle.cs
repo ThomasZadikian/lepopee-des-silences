@@ -70,7 +70,7 @@ public partial class SideBattle : Control
     private int flurryStrike;
     private (Guid Request,Order Order)? pendingOrder;
     private string preset = "", phase = "", panel = "", hint = "";
-    private bool automatic, reduced, busy, smoke, hit;
+    private bool automatic, reduced, busy, smoke, hit, nativeVisualCapture;
     private Guid inspecting;
     private (Guid Battle, int Round, Guid Actor) announced;
     private Unit? Active => roster.FirstOrDefault(u => u.Combatant.Id == view.ActiveCombatantId);
@@ -105,6 +105,7 @@ public partial class SideBattle : Control
             if(!configured)throw new InvalidOperationException("La scène de combat doit être créée par BattleScreen.");
             var args = OS.GetCmdlineUserArgs();
             developerMode = args.Contains("--developer");
+            nativeVisualCapture=DisplayServer.GetName()!="headless"&&args.Any(a=>a.StartsWith("--horizon-capture="));
             reduced = PlayerPreferences.Current.Reduced;
             string? audioMap=IsClearing?"clairiere":stage switch
             {

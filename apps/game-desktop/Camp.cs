@@ -275,6 +275,8 @@ public partial class Camp : Node2D
     void ReturnToTitleAfterClearingSmoke()=>GetTree().ChangeSceneToFile(NativeProfile.MenuScene);
 
     async void Capture(){
+        // Let the shared radar and quest controls complete their first layout.
+        for(int i=0;i<12;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
         var img=GetViewport().GetTexture().GetImage();
         var error=img.SavePng(smokeCapture);GD.Print($"capture: {error}");GetTree().Quit(error==Error.Ok?0:1);
