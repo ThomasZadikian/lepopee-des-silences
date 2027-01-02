@@ -104,7 +104,7 @@ public sealed class UseTacticalSkillCommandHandler
         var isBasicGuard = request.SkillKey is TacticalBasicGuard.Key or TacticalBasicGuard.LegacyKey;
         var isNativeAction = isBasicAttack || isBasicGuard;
         var skill = isBasicAttack ? TacticalBasicAttack.For(actor)
-            : isBasicGuard ? TacticalBasicGuard.For(actor) : actor.Skills.FirstOrDefault(s =>
+            : isBasicGuard ? TacticalBasicGuard.For(actor,combat.UsesCampaignBalance) : actor.Skills.FirstOrDefault(s =>
             string.Equals(s.Key, request.SkillKey, StringComparison.Ordinal))
             ?? throw new DomainException(
                 $"'{actor.DisplayName}' does not know skill '{request.SkillKey}'.");

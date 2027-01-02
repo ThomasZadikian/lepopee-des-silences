@@ -89,7 +89,7 @@ public sealed partial class CombatSkillEffectResolver
             return null;
 
         MinaCombatKit.Consume(attacker, MinaCombatKit.MiniatureMark);
-        var dealt = ApplyMinaReactionDamage(battle, mina, attacker, TacticalBasicAttack.DamageAgainst(mina, attacker));
+        var dealt = ApplyMinaReactionDamage(battle, mina, attacker, TacticalBasicAttack.DamageAgainst(mina, attacker,battle.UsesCampaignBalance));
         if (!attacker.IsDefeated && dealt > 0 && MinaCombatKit.Talent(mina, "killer-queen", 5))
             MinaCombatKit.ApplyStatus(battle, attacker, mina, MinaCombatKit.MiniatureTrace, "Trace de l’Écho sentinelle",
                 MinaCombatKit.Percent(dealt, 25), kind: StatusEffectKind.DamageOverTime,

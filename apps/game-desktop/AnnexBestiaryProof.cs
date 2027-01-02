@@ -20,14 +20,14 @@ public partial class AnnexBestiaryProof : Node
     static AnnexEncounterLedger.Enemy Spec(string key,int branch=0)=>new(key,branch,"Common");
     static void VerifyRules()
     {
-        var stats=new[]{new[]{95,45,9,5,4,7,8,1},new[]{89,55,4,9,8,3,12,2},new[]{135,68,4,12,5,9,6,0}};
+        var stats=new[]{new[]{750,300,105,85,195,122,93,3},new[]{950,350,110,110,120,120,140,2},new[]{1250,250,100,205,95,140,60,2}};
         for(int i=0;i<Species.Length;i++)
         {
-            var c=AnnexEnemySkills.Create(Species[i]);
+            var c=CampaignEnemyCatalog.Spawn(Species[i]);
             Check(new[]{c.MaxVitality,c.Mana,c.EffectiveAttackPower,c.EffectiveDefense,c.EffectiveMagicAttack,c.EffectiveMagicDefense,c.EffectiveSpeed,c.EffectiveFocus}.SequenceEqual(stats[i]),"Profil de base "+Species[i]);
             for(int branch=1;branch<=3;branch++)
             {
-                var variant=AnnexEnemySkills.Create(Species[i],branch);
+                var variant=CampaignEnemyCatalog.Spawn(Species[i],branch);
                 Check(variant.EnemyTalents?.Entries.Count==2&&variant.EnemyTalents.Progression.Level==2&&variant.EnemyTalents.BranchRank==1,"Branche exclusive "+Species[i]);
             }
         }
@@ -95,7 +95,7 @@ public partial class AnnexBestiaryProof : Node
         foreach(var (species,branch,skillKey) in new[]{(AnnexEnemySkills.Porcelain,1,AnnexEnemySkills.Shard),(AnnexEnemySkills.Mue,3,AnnexEnemySkills.Gold)})
         {
             var battle=Fight(Spec(species,branch));var enemy=battle.Enemies.Single();var hero=battle.Allies.First();
-            enemy.DebugSetVitals(40,0);enemy.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
+            enemy.DebugSetVitals(enemy.MaxVitality/2,0);enemy.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
             int before=hero.CurrentVitality+hero.Guard,actorHp=enemy.CurrentVitality;
             resolver.Resolve(battle,enemy,enemy.Skills.Single(s=>s.Key==skillKey),[hero]);
             int delta=before-hero.CurrentVitality-hero.Guard;

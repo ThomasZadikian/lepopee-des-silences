@@ -12,10 +12,10 @@ public sealed class CampaignEnemyCatalogTests
     {
         var expected=new Dictionary<string,int>
         {
-            ["intro.wolf"]=100,["intro.veilleur"]=52,["intro.particule"]=39,
-            ["intro.porcelaire"]=95,["intro.mue"]=89,["intro.lithophage"]=135,
-            ["intro.salamandre"]=280,["intro.fantome-guerres"]=140,["intro.allie-tombe"]=49,
-            ["noooluth.guette-vase"]=164,["story.mina.dream.eye"]=8500
+            ["intro.wolf"]=1000,["intro.veilleur"]=800,["intro.particule"]=730,
+            ["intro.porcelaire"]=750,["intro.mue"]=950,["intro.lithophage"]=1250,
+            ["intro.salamandre"]=1320,["intro.fantome-guerres"]=1540,["intro.allie-tombe"]=539,
+            ["noooluth.guette-vase"]=1200,["story.mina.dream.eye"]=8500
         };
         Assert.Equal(expected.Count,CampaignEnemyCatalog.All.Count);
         foreach(var (key,hp) in expected)
@@ -26,7 +26,7 @@ public sealed class CampaignEnemyCatalogTests
             Assert.Equal(hp,a.MaxVitality);
             Assert.NotEqual(a.Id,b.Id);
         }
-        Assert.Equal(60,CampaignEnemyCatalog.Spawn(CampaignEnemyCatalog.Wolf).CurrentVitality);
+        Assert.Equal(600,CampaignEnemyCatalog.Spawn(CampaignEnemyCatalog.Wolf).CurrentVitality);
         Assert.Throws<ArgumentException>(()=>CampaignEnemyCatalog.Spawn("unknown"));
     }
 
@@ -34,18 +34,18 @@ public sealed class CampaignEnemyCatalogTests
     public void Salamander_spawns_with_authored_combat_balance_and_mana()
     {
         var boss=CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey);
-        Assert.Equal(280,boss.MaxVitality);
-        Assert.Equal(140,boss.MaxMana);
-        Assert.Equal(140,boss.Mana);
-        Assert.Equal(9,boss.EffectiveAttackPower);
-        Assert.Equal(12,boss.EffectiveMagicAttack);
-        Assert.Equal(8,boss.EffectiveDefense);
-        Assert.Equal(9,boss.EffectiveMagicDefense);
+        Assert.Equal(1320,boss.MaxVitality);
+        Assert.Equal(513,boss.MaxMana);
+        Assert.Equal(513,boss.Mana);
+        Assert.Equal(147,boss.EffectiveAttackPower);
+        Assert.Equal(205,boss.EffectiveMagicAttack);
+        Assert.Equal(235,boss.EffectiveDefense);
+        Assert.Equal(148,boss.EffectiveMagicDefense);
         Assert.Equal(SideBattleRank.Middle,boss.EnemyTalents!.InitialRank);
         var breath=Assert.Single(boss.Skills);
-        Assert.Equal(19,breath.ManaCost);
+        Assert.Equal(80,breath.ManaCost);
         Assert.Equal(9,breath.BasePower);
-        Assert.Equal(4,PrologueEnemySkills.BurningAuraDamage);
+        Assert.Equal(2,CampaignCombatBalance.AuraPower);
     }
 
     [Fact]
@@ -77,21 +77,20 @@ public sealed class CampaignEnemyCatalogTests
     }
 
     [Fact]
-    public void Annex_variants_still_share_existing_domain_scaling()
+    public void Annex_variants_share_campaign_budget_scaling_once()
     {
         foreach(var species in new[]{AnnexEnemySkills.Porcelain,AnnexEnemySkills.Mue,AnnexEnemySkills.Lithophage})
         foreach(var branch in Enumerable.Range(0,4))
         foreach(var rarity in new[]{"Common","Rare","Legendary"})
         {
-            var expected=AnnexEnemySkills.Create(species,branch,rarity);
+            var template=AnnexEnemySkills.Create(species,branch,rarity);
             var actual=CampaignEnemyCatalog.Spawn(species,branch,rarity);
-            Assert.Equal(expected.MaxVitality,actual.MaxVitality);
-            Assert.Equal(expected.EffectiveAttackPower,actual.EffectiveAttackPower);
-            Assert.Equal(expected.EffectiveDefense,actual.EffectiveDefense);
-            Assert.Equal(expected.EffectiveMagicAttack,actual.EffectiveMagicAttack);
-            Assert.Equal(expected.EffectiveMagicDefense,actual.EffectiveMagicDefense);
-            Assert.Equal(expected.EffectiveSpeed,actual.EffectiveSpeed);
-            Assert.Equal(expected.Skills.Select(s=>s.Key),actual.Skills.Select(s=>s.Key));
+            int level=branch==0?1:2;
+            var factor=CampaignCombatBalance.EnemyFactor(rarity,level);
+            var hp=species==AnnexEnemySkills.Porcelain?750:species==AnnexEnemySkills.Mue?950:1250;
+            Assert.Equal(CampaignCombatBalance.Scale(hp,factor),actual.MaxVitality);
+            Assert.Equal(CampaignCombatBalance.Scale(600,factor),actual.EffectiveAttackPower+actual.EffectiveDefense+actual.EffectiveMagicAttack+actual.EffectiveMagicDefense+actual.EffectiveSpeed);
+            Assert.Equal(template.Skills.Select(s=>s.Key),actual.Skills.Select(s=>s.Key));
         }
         Assert.Throws<ArgumentException>(()=>CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey,1,"Legendary"));
     }

@@ -67,6 +67,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             int stones=AnnexEnemySkills.StoneCount(actor);
             if(stones==0) throw new DomainException("Aucune pierre accumulée.");
             skill=AnnexEnemySkills.StoneThrow(stones);
+            if(combat is TacticalCombat {UsesCampaignBalance:true})skill=CampaignCombatBalance.Skill(skill);
             AnnexEnemySkills.SpendStones(actor);
         }
 
@@ -165,7 +166,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 return new CombatSkillEffectResolution(logEntries,PrimaryEvents:[TacticalCombatEventDto.Skill(actor.Id.Value,actor.DisplayName,skill.Key,skill.DisplayName,golem.Id.Value,[],visual:"mina-earth-golem")
                     with {SpawnedId=golem.Id.Value}]);
             case "GhostSummon" when combat is TacticalCombat ghostBattle:
-                var soldier=CampaignEnemyCatalog.Spawn(GhostEnemySkills.Soldier);
+                var soldier=ghostBattle.UsesCampaignBalance?CampaignCombatBalance.GhostSoldier(actor):GhostEnemySkills.CreateSoldier();
                 if(ghostBattle.TrySummonGhostSoldier(actor,soldier))
                 {
                     watcherEvents.Add(TacticalCombatEventDto.Skill(actor.Id.Value,actor.DisplayName,skill.Key,skill.DisplayName,soldier.Id.Value,[],visual:"summon")
@@ -619,7 +620,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             if (target.IsDefeated || target.CurrentVitality >= target.MaxVitality)
                 continue;
 
-            var healAmount = fixedAmount ?? CombatHealingMath.ForSkill(actor, skill, target);
+            var healAmount = fixedAmount ?? CombatHealingMath.ForSkill(actor, skill, target,combat is TacticalCombat {UsesCampaignBalance:true});
             // Proportional life steal remains proportional to actual PV lost;
             // it must not receive a second critical roll. Authored healing spells
             // (including percent-of-max skills) are independently eligible.
@@ -789,7 +790,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         foreach(var target in battle.Allies.Concat(battle.Enemies).Where(t=>hits.Contains(t.Id.Value)
             &&t.Side!=actor.Side&&!t.IsDefeated&&!AnnexEnemySkills.IsBurrowed(t)).ToArray())
         {
-            ApplyStatusEffectSpec(battle,skill,PorteurEarthTalents.Mark,target,actor);
+            var mark=battle.UsesCampaignBalance?PorteurEarthTalents.Mark with {Magnitude=CampaignCombatBalance.Damage(PorteurEarthTalents.TickPower,actor.EffectiveMagicAttack,target.EffectiveMagicDefense)}:PorteurEarthTalents.Mark;
+            ApplyStatusEffectSpec(battle,skill,mark,target,actor);
             if(!PorteurEarthTalents.ConsumeFullMark(target))continue;
             log.Add(CreateLog("EarthMarkBurst",$"La Marque terrestre de {target.DisplayName} explose.",actor,skill,[target]));
             ResolveDamage(battle,actor,PorteurEarthTalents.BurstSkill(),[target],log,[],
@@ -1129,11 +1131,11 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
             var defenderProfile = _typeProfileProvider.Resolve(target, combat.EmotionalAffinityMatrix);
             var critRoll = DeterministicCombatRoll.UnitInterval(StrikeSeed(BuildCritSeed(combat, actor, target, skill), strikeIndex));
-            var basePower = basicAttack ? TacticalBasicAttack.DamageAgainst(actor,target) : ResolveDamagePower(combat, actor, target, skill);
+            var basePower = basicAttack ? TacticalBasicAttack.DamageAgainst(actor,target,combat is TacticalCombat {UsesCampaignBalance:true}) : ResolveDamagePower(combat, actor, target, skill);
 
             var effectiveCritChance = isFirstHitCritical ? 1.0 : critChance;
 
-            var outcome = basicAttack ? BasicAttackOutcome(actor,target,effectiveCritChance,critRoll) : DamageCalculator.Calculate(
+            var outcome = basicAttack ? BasicAttackOutcome(actor,target,effectiveCritChance,critRoll,combat is TacticalCombat {UsesCampaignBalance:true}) : DamageCalculator.Calculate(
                 basePower,
                 attackType,
                 defenderProfile,
@@ -1304,7 +1306,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             if (battle?.WatcherProtector(target) is { } watcher)
             {
                 var transfer = battle.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality,
-                    Math.Max(0, outcome.FinalAmount - CombatantRuntimeState.GuardAvailable(target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill)))));
+                    Math.Max(0, outcome.FinalAmount - CombatantRuntimeState.GuardAvailable(target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill,combat is TacticalCombat {UsesCampaignBalance:true})))));
                 if (transfer > 0)
                 {
                     var redirected = ScaleDamage(transfer, TacticalCombat.WatcherIncomingMultiplier(watcher));
@@ -1331,11 +1333,11 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             int? maximumAfterProtection=null;
             if (riposte?.Protector == target && battle?.TrySaveHeroicLastBreath(target, protectedAmount) == true)
             {
-                maximumAfterProtection=CombatantRuntimeState.GuardAvailable(target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill)) + target.CurrentVitality - 1;
+                maximumAfterProtection=CombatantRuntimeState.GuardAvailable(target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill,combat is TacticalCombat {UsesCampaignBalance:true})) + target.CurrentVitality - 1;
                 logEntries.Add(CreateLog("HeroicLastBreath", $"{target.DisplayName} est sauvé à 1 PV.", target, skill, [target]));
             }
             if (amount > 0) target.ApplyDamage(amount,maximumAfterProtection,physical:skill.Category=="Physical",
-                ignoredGuard:PorteurFireTalents.IgnoreGuard(actor,skill));
+                ignoredGuard:PorteurFireTalents.IgnoreGuard(actor,skill,combat is TacticalCombat {UsesCampaignBalance:true}));
             if(battle is not null)SatyrTalents.RegisterIncomingHit(battle,target,actor);
             if(battle is not null && !target.IsDefeated && actor.Side!=target.Side)
             {
@@ -1395,7 +1397,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 logEntries.Add(CreateLog("MinaDeepWound","",actor,skill,[target]));
             if((absorbed>0||vitalityDamage>0)&&guardBefore>0&&skill.Key==MinaCombatKit.StandProud&&MinaEarthTalents.Has(actor,2))
                 logEntries.Add(CreateLog("GuardFractured","",actor,skill,[target]));
-            if(vitalityDamage>0&&guardBefore>absorbed&&PorteurFireTalents.IgnoreGuard(actor,skill)>0)
+            if(vitalityDamage>0&&guardBefore>absorbed&&PorteurFireTalents.IgnoreGuard(actor,skill,combat is TacticalCombat {UsesCampaignBalance:true})>0)
                 logEntries.Add(CreateLog("GuardBypassed","",actor,skill,[target]));
             if (battle?.TryWeakenTrainingBoss(target, vitalityDamage) is not null)
                 logEntries.Add(CreateLog("BossWeakness", $"{target.DisplayName} est repoussé et subit Faiblesse.", actor, skill, [target]));
@@ -1680,15 +1682,15 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     {
         // Aqueous protection previews real guard, never a capped PV heal.
         if(skill.Key==HizumiWaterTalents.Shield&&!target.IsDefeated&&target.Side==actor.Side&&actor.Mana>=EffectiveManaCost(combat,actor,skill,target))
-            return new(target.Id.Value,"Guard",CombatHealingMath.ForSkill(actor,HizumiWaterTalents.GuardForm(skill),target));
+            return new(target.Id.Value,"Guard",CombatHealingMath.ForSkill(actor,HizumiWaterTalents.GuardForm(skill),target,combat.UsesCampaignBalance));
         // Only instant HP effects. Statuses, secondary procs and random outcomes are not forecast.
         skill = ManeTalents.PreviewSkill(actor, skill, target);
         if (skill.Key == ThomasTalents.Analyst && actor.Side != target.Side)
             skill = ThomasTalents.AnalystDamage(skill);
         if (skill.Key == MinaCombatKit.StandProud && target.Side == actor.Side)
             skill = MinaCombatKit.StandProudHealing(skill);
-        if(skill.Key==AnnexEnemySkills.Stones)skill=AnnexEnemySkills.StoneThrow(AnnexEnemySkills.StoneCount(actor));
-        if(skill.Key==SatyrTalents.Stalactite)skill=SatyrTalents.FallSkill();
+        if(skill.Key==AnnexEnemySkills.Stones){skill=AnnexEnemySkills.StoneThrow(AnnexEnemySkills.StoneCount(actor));if(combat.UsesCampaignBalance)skill=CampaignCombatBalance.Skill(skill);}
+        if(skill.Key==SatyrTalents.Stalactite){skill=SatyrTalents.FallSkill();if(combat.UsesCampaignBalance)skill=CampaignCombatBalance.Skill(skill);}
         var effect = ResolveEffectType(skill);
         if (effect is not ("Damage" or "Heal") || target.IsDefeated)
             return null;
@@ -1697,7 +1699,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         if (effect == "Heal")
         {
-            var healing = combat.HealingBlocked ? 0 : CombatHealingMath.ForSkill(actor, skill, target);
+            var healing = combat.HealingBlocked ? 0 : CombatHealingMath.ForSkill(actor, skill, target,combat is TacticalCombat {UsesCampaignBalance:true});
             return new(target.Id.Value, "Heal", Math.Clamp(healing, 0, target.MaxVitality - target.CurrentVitality));
         }
 
@@ -1761,9 +1763,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             amount = 0;
 
         if (combat.WatcherProtector(target) is { } watcher)
-            amount -= combat.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality, Math.Max(0, amount - CombatantRuntimeState.GuardAvailable(target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill)))));
+            amount -= combat.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality, Math.Max(0, amount - CombatantRuntimeState.GuardAvailable(target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill,combat is TacticalCombat {UsesCampaignBalance:true})))));
         amount=target.PreviewIncomingProtectionDamage(amount);
-        var (absorbed,vitalityDamage) = CombatantRuntimeState.SplitDamage(amount,target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill));
+        var (absorbed,vitalityDamage) = CombatantRuntimeState.SplitDamage(amount,target.Guard,PorteurFireTalents.IgnoreGuard(actor,skill,combat is TacticalCombat {UsesCampaignBalance:true}));
         return new(target.Id.Value, "Damage", Math.Min(target.CurrentVitality, vitalityDamage),
             outcome.Effectiveness == DamageEffectiveness.Neutral ? null : outcome.Effectiveness.ToString(), absorbed,
             IsLeapingStrike: SideBattleTargeting.IsLeapingStrike(combat, actor, skill, target));
@@ -1815,7 +1817,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             attack+=MinaCombatKit.Percent(actor.BaseStatSnapshot.AttackPower,CampaignStatusCatalog.GalvanizedAttackPercent);
         var defense = isMagic ? target?.EffectiveMagicDefense : target?.EffectiveDefense;
         return ApplyStatMultiplier(
-            TacticalDamageFormula.CalculateBaseDamage(MinaEarthTalents.Power(actor,skill,target), attack, defense ?? 0),
+            combat is TacticalCombat {UsesCampaignBalance:true}
+                ?CampaignCombatBalance.Damage(MinaEarthTalents.Power(actor,skill,target),attack,defense??CampaignCombatBalance.ReferenceDefense)
+                :TacticalDamageFormula.CalculateBaseDamage(MinaEarthTalents.Power(actor,skill,target), attack, defense ?? 0),
             MagicCategoryDamageMultiplier(skill, actor, target)
             * PhysicalCategoryDamageMultiplier(skill, actor)
             * FireDamageMultiplier(combat,skill, actor)

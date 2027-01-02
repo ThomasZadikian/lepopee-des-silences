@@ -16,13 +16,13 @@ public static class MarshHunter
             if(actor.StatusEffects.Any(e=>e.Key==Warning+SideBattleRanks.WireName(rank)))return rank;
         return null;
     }
-    public static void Signal(Combatant actor,SideBattleRank? rank)
+    public static void Signal(Combatant actor,SideBattleRank? rank,bool campaignBalance=false)
     {
         actor.RemoveStatusEffect(Open);
         foreach(var r in Enum.GetValues<SideBattleRank>())actor.RemoveStatusEffect(Warning+SideBattleRanks.WireName(r));
         string name=rank switch{SideBattleRank.Front=>"Avant",SideBattleRank.Middle=>"Milieu",_=>"Arrière"};
         actor.ApplyStatusEffect(CombatStatusEffect.Create(rank.HasValue?Warning+SideBattleRanks.WireName(rank.Value):Open,
             rank.HasValue?"Frappe annoncée · "+name:"Gorge exposée",StatusEffectKind.StatModifier,0,1,
-            rank.HasValue?0:-5,stat:CombatStat.Defense,isPermanent:true));
+            rank.HasValue?0:campaignBalance?-50:-5,stat:CombatStat.Defense,isPermanent:true));
     }
 }

@@ -21,6 +21,7 @@ public static class TacticalCombatPersistenceMapper
     // the public skill key set and hydrate the typed support state explicitly.
     private const string SupportPrefix = "@support:";
     private const string SupportGranted = SupportPrefix + "granted";
+    private const string CampaignBalanceMarker = SupportPrefix + "campaign-balance-v2";
     private const string SupportUsed = SupportPrefix + "used";
     private const string SupportWardPrefix = SupportPrefix + "ward:";
     private const string CounterGuardWardPrefix = SupportPrefix + "counter-guard:";
@@ -34,6 +35,7 @@ public static class TacticalCombatPersistenceMapper
     private static IEnumerable<string> SupportMarkers(TacticalCombat combat)
     {
         yield return DamageMeterPrefix + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(combat.DamageMeter.Snapshot()));
+        if(combat.UsesCampaignBalance)yield return CampaignBalanceMarker;
         if (combat.AllySupportGranted) yield return SupportGranted;
         if (combat.AllySupportUsed) yield return SupportUsed;
         if (combat.ActiveInterception is { } ward)
@@ -251,7 +253,7 @@ public static class TacticalCombatPersistenceMapper
             counterGuardTalents: ParseCounterGuardTalents(storedKeys),
             counterGuardDelayedWindows: ParseCounterGuardDelayedWindows(storedKeys),
             turnOrderReversed: entity.TurnOrderReversed,
-            turnOrderLocked: entity.TurnOrderLocked, exactSkillCooldowns:ParseSkillCooldowns(entity.TacticalSkillCooldownsCsv));
+            turnOrderLocked: entity.TurnOrderLocked, exactSkillCooldowns:ParseSkillCooldowns(entity.TacticalSkillCooldownsCsv),campaignBalance:storedKeys.Contains(CampaignBalanceMarker));
         var meter = storedKeys.FirstOrDefault(key => key.StartsWith(DamageMeterPrefix, StringComparison.Ordinal));
         var snapshot = meter is null ? null : JsonSerializer.Deserialize<DamageMeterSnapshot>(
             Convert.FromBase64String(meter[DamageMeterPrefix.Length..]));

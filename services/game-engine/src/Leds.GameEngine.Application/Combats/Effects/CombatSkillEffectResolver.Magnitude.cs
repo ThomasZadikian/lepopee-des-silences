@@ -27,6 +27,7 @@ public sealed partial class CombatSkillEffectResolver
     {
         if (skill.Key == AnnexEnemySkills.Stones)
             skill = AnnexEnemySkills.StoneThrow(AnnexEnemySkills.StoneCount(actor));
+        if(battle.UsesCampaignBalance)skill=CampaignCombatBalance.Skill(skill);
 
         CombatantSkill? damage = skill.Key switch
         {
@@ -102,11 +103,11 @@ public sealed partial class CombatSkillEffectResolver
             EstimatedDamage: amount,
             BaseHealingPower: healing?.BasePower,
             EstimatedHealing: healing is { BasePowerIsPercentOfMaxVitality: false }
-                ? battle.HealingBlocked ? 0 : CombatHealingMath.ForSkill(actor, healing, actor) : null,
+                ? battle.HealingBlocked ? 0 : CombatHealingMath.ForSkill(actor, healing, actor,battle.UsesCampaignBalance) : null,
             EstimatedHealingPercent: healing is { BasePowerIsPercentOfMaxVitality: true }
                 ? battle.HealingBlocked ? 0m : CombatHealingMath.EstimatedHealingPercent(actor, healing) : null,
             BaseGuardPower: skill.Key is HizumiWaterTalents.Shield or HizumiWaterTalents.Wave?skill.BasePower:null,
-            EstimatedGuard: skill.Key is HizumiWaterTalents.Shield or HizumiWaterTalents.Wave?CombatHealingMath.ForSkill(actor,HizumiWaterTalents.GuardForm(skill),actor):null,
+            EstimatedGuard: skill.Key is HizumiWaterTalents.Shield or HizumiWaterTalents.Wave?CombatHealingMath.ForSkill(actor,HizumiWaterTalents.GuardForm(skill),actor,battle.UsesCampaignBalance):null,
             Hits: hits,MaxHits:maxHits,EstimatedDamageMax:maxDamage);
     }
 }

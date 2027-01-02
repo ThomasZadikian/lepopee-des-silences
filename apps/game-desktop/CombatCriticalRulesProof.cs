@@ -35,7 +35,7 @@ internal static class CombatCriticalRulesProof
         var resolver=new CombatSkillEffectResolver();
         foreach(var (key,def,magicDef,expected) in new[]{("character.player.self",0,200,20),
             ("character.player.self",20,0,10),("character.mina",20,0,10),("character.mina",0,200,20),
-            ("character.mane",0,20,10),("character.mane",200,0,20)})
+            ("character.mane",0,20,20),("character.mane",200,0,2)})
         {
             var actor=Hero(key);var target=Target(def,magicDef);var combat=Fight(actor,target);
             var view=TacticalCombatRuntimeDto.FromDomain(combat).Allies.Single().BasicAttack!;

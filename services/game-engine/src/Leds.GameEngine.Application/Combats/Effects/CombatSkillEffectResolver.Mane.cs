@@ -79,7 +79,7 @@ public sealed partial class CombatSkillEffectResolver
     {
         foreach(var target in recipients.Where(t=>t.Side==actor.Side&&!t.IsDefeated))
         {
-            int amount=CombatHealingMath.ForSkill(actor,HizumiWaterTalents.GuardForm(skill),target);
+            int amount=CombatHealingMath.ForSkill(actor,HizumiWaterTalents.GuardForm(skill),target,battle.UsesCampaignBalance);
             if(amount<=0)continue;
             HizumiWaterTalents.GrantWard(target,actor,amount,skill.DisplayName);
             actor.AccrueThreat(amount*ThreatTuning.ThreatPerGuardGranted);
@@ -137,7 +137,7 @@ public sealed partial class CombatSkillEffectResolver
             var primary = target == center;
             if (primary && ManeTalents.Has(skill, 1, 2))
                 ApplyManeRegeneration(battle, actor, skill, target,
-                    ManeTalents.Percent(CombatHealingMath.ForSkill(actor, healSkill, target), 50), log);
+                    ManeTalents.Percent(CombatHealingMath.ForSkill(actor, healSkill, target,battle.UsesCampaignBalance), 50), log);
             if (target.CurrentVitality <= before) continue;
 
             if (ManeTalents.Has(skill, 3, 2))

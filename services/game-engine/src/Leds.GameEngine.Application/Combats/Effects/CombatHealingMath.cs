@@ -5,11 +5,11 @@ namespace Leds.GameEngine.Application.Combats.Effects;
 /// <summary>Healing before any random law, capped by the target when applied.</summary>
 internal static class CombatHealingMath
 {
-    internal static int ForSkill(Combatant actor, CombatantSkill skill, Combatant target)
+    internal static int ForSkill(Combatant actor, CombatantSkill skill, Combatant target,bool campaignBalance=false)
     {
         var baseHeal = skill.BasePowerIsPercentOfMaxVitality
             ? (int)Math.Round(target.MaxVitality * (skill.BasePower / 100.0))
-            : skill.BasePower;
+            : campaignBalance?Leds.GameEngine.Domain.Combats.Tactical.CampaignCombatBalance.Healing(skill.BasePower,actor.EffectiveMagicAttack):skill.BasePower;
         return (int)Math.Round(baseHeal * SkillHealingMultiplier(actor)*(double)Leds.GameEngine.Domain.Combats.Tactical.HizumiWaterTalents.PrayerMultiplier(actor,skill));
     }
 

@@ -26,4 +26,5 @@ public sealed record CombatRoster(
     bool MiroirEnabled,
     string? ForgottenSkillKey,
     bool TurnOrderReversed = false,
-    bool TurnOrderLocked = false);
+    bool TurnOrderLocked = false,
+    bool CampaignBalance = false);

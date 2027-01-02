@@ -83,7 +83,7 @@ public sealed partial class SideBattleTests
     }
 
     [Fact]
-    public async Task ManeStillUsesEffectiveMagicAttackWithoutChangingNativeReach()
+    public async Task HizumiUsesPhysicalAttackRegardlessOfMagicBuffWithoutChangingNativeReach()
     {
         var hero = Combatant.Create(CombatantId.New(), "custom.hero", "Héros", CombatantSide.Player,
             "Support", 100, 100, 0, 0, 0, 0, attackPower: 5, speed: 20,
@@ -96,11 +96,11 @@ public sealed partial class SideBattleTests
         hero.ApplyStatusEffect(Modifier("strong", CombatStat.MagicAttack, 7));
 
         var projected = TacticalCombatRuntimeDto.FromDomain(combat).Allies.Single().BasicAttack!;
-        projected.Damage.Should().Be(31);
-        projected.Category.Should().Be("Magic");
+        projected.Damage.Should().Be(5);
+        projected.Category.Should().Be("Physical");
         projected.LegalTargetIds.Should().Equal(target.Id.Value);
         projected.TargetPreviews.Should().ContainSingle()
-            .Which.Should().Be(new TacticalTargetPreviewDto(target.Id.Value, "Damage", 12, GuardAbsorbed: 4));
+            .Which.Should().Be(new TacticalTargetPreviewDto(target.Id.Value, "Damage", 0, GuardAbsorbed: 1));
 
         var handler = new UseTacticalSkillCommandHandler(RepositoryWith(run), new CombatSkillEffectResolver(),
             Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>(), EmptyDriver());
@@ -108,7 +108,7 @@ public sealed partial class SideBattleTests
             ConfirmVitalitySacrifice: false, ActorId: hero.Id.Value), default);
         var hit = response.Events.Should().ContainSingle().Which.Impacts
             .Should().ContainSingle(impact => impact.CombatantId == target.Id.Value).Which;
-        (hit.VitalityDelta, hit.GuardAbsorbed).Should().Be((12, 4));
+        (hit.VitalityDelta, hit.GuardAbsorbed).Should().Be((0, 1));
         hero.Mana.Should().Be(0);
     }
 

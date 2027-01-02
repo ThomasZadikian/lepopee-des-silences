@@ -37,7 +37,7 @@ public partial class SideBattle
         {
             CombatArts.VeilSkill when e.Impacts.Any(i=>i.AppliedEffects?.Any(s=>s.Key==CombatArts.VeilStatus)==true)
                 => "Groupe protégé",
-            CombatArts.AnalyseSkill => "Ennemis analysés · +5 garde",
+            CombatArts.AnalyseSkill => $"Ennemis analysés · +{e.Impacts.Sum(i=>i.GuardGranted)} garde",
             CombatArts.TelekinesisSkill when e.RankChanges?.FirstOrDefault(r=>r.CombatantId==e.TargetId) is {} moved
                 => Rank(moved.PreviousRank)+"   →   "+Rank(moved.Rank),
             CombatArts.SoothingSkill when e.Impacts.Any(i=>i.CombatantId==e.TargetId&&

@@ -37,7 +37,7 @@ public sealed partial class CombatSkillEffectResolver
         }
         else
         {
-            foreach(var ally in targets)ally.GainGuard(15);
+            foreach(var ally in targets)ally.GainGuard(battle.UsesCampaignBalance?CampaignCombatBalance.GolemReturnGuard:15);
             logs.Add(CreateLog("MinaGolemReturned","Ourson reprend sa forme initiale.",mina,skill,targets));
         }
         var impacts=TacticalImpactRecorder.Diff(before,observed,logs,battle)

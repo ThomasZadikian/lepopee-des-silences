@@ -9,7 +9,7 @@ namespace Leds.GameEngine.Domain.Combats.Tactical;
 public static class CampaignEnemyCatalog
 {
     public const string Wolf="intro.wolf";
-    public const int StartingWolfVitality=60;
+    public const int StartingWolfVitality=600;
     public enum ExperienceMode { Scaled,Fixed,Scripted }
     public sealed class Definition
     {
@@ -52,7 +52,7 @@ public static class CampaignEnemyCatalog
     {
         if(!byKey.TryGetValue(key,out var definition))throw new ArgumentException("Espèce de campagne inconnue : "+key,nameof(key));
         if(!definition.Variants&&(branch!=0||rarity!=null))throw new ArgumentException("Cette rencontre possède une fiche fixe : "+key);
-        var enemy=definition.Factory(branch,rarity);
+        var enemy=key==GhostEnemySkills.Soldier?CampaignCombatBalance.GhostSoldier(Spawn(GhostEnemySkills.Ghost)):CampaignCombatBalance.Enemy(definition.Factory(branch,rarity));
         if(enemy.SourceDefinitionKey!=key)throw new InvalidOperationException("Identifiant de combattant incohérent : "+key);
         return enemy;
     }
@@ -67,7 +67,7 @@ public static class CampaignEnemyCatalog
                 [new EnemyTalentEntry("Morsure","Inflige des dégâts physiques à un ennemi au corps à corps.","Innate")]));
         // Authored tutorial conditions; no other enemy receives these changes.
         wolf.ApplyEquipmentCombatModifiers(100,0,0);
-        wolf.ApplyVitalityDamage(wolf.MaxVitality-StartingWolfVitality);
+        wolf.ApplyVitalityDamage(wolf.MaxVitality-60);
         return wolf;
     }
 }

@@ -171,6 +171,7 @@ internal sealed partial class ExplorerNotebook
             {
                 if(closing||draft==null)return;
                 xp.SelectTalents(entry.Key,hero.Talents,false);
+                inventory().RefreshTalentResources();
                 inventoryChanged();current=entries();EditTalents(null);
             },26);
             commit.Name="CommitTalents";commit.Disabled=hero.Talents.SequenceEqual(xp.Read(entry.Key).Talents);

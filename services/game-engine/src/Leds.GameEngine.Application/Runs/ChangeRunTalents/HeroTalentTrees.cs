@@ -155,26 +155,26 @@ public static class HeroTalentTrees
 
     // Three validated elemental branches share the same five ranks.
     private static readonly HeroTalentTree Thomas = new(
-        new(SatyrTalents.ManaBreath, "Souffle de mana", "Libère une vague de mana sur tous les ennemis, leur infligeant des dégâts magiques neutres. Coût : 12 PM."),
+        new(SatyrTalents.ManaBreath, "Souffle de mana", "Libère une vague de mana sur tous les ennemis, leur infligeant des dégâts magiques neutres. Coût : 67 PM."),
         [
             Branch("Maîtrise des flammes", "satyr.fire",
-                ("Brûlure", "Envoie une gerbe de flamme sur un ennemi. Coût : 8 PM."),
+                ("Brûlure", "Envoie une gerbe de flamme sur un ennemi. Coût : 63 PM."),
                 ("Absorption des flammes", "Les attaques de Feu qui touchent Satyr le soignent au lieu de le blesser."),
                 ("Embrasement", "Brûlure applique Embrasement : 7 % des PV maximum par tour et −5 % d’attaque physique pendant 5 tours. Les deux effets se cumulent sans renouveler la durée."),
                 ("Souffle de flamme", "Souffle de mana gagne en puissance (10) et a 10 % de chances par ennemi touché d’appliquer Embrasement. Il reste neutre."),
                 ("Embrasement supérieur", "Les attaques de Satyr infligent 10 % de dégâts supplémentaires aux ennemis souffrant d’Embrasement.")),
             Branch("Maîtrise de la foudre","satyr.thunder",
-                ("Foudre","Envoie une décharge électrique vers la cible. Coût : 8 PM."),
+                ("Foudre","Envoie une décharge électrique vers la cible. Coût : 63 PM."),
                 ("Friction","Chaque attaque adverse qui touche Satyr augmente de 2 % les dégâts de sa prochaine attaque de Foudre. Cumulable."),
                 ("Paralysie","Foudre a 10 % de chances de paralyser la cible. Elle passe son prochain tour."),
                 ("Souffle de foudre","Souffle de mana gagne en puissance (10) et a 5 % de chances par ennemi touché d’appliquer Paralysie. Il reste neutre."),
                 ("Éclair","Foudre laisse une marque pendant 2 tours de la cible. Une seconde Foudre qui touche cette cible consume la marque et inflige une décharge de puissance 4 de type Foudre.")),
             Branch("Maîtrise de la glace","satyr.ice",
-                ("Stalactite","Crée une stalactite au-dessus de la cible, qui tombe au tour suivant de Satyr. Coût : 8 PM."),
-                ("Terrain de glace","Ralentit tous les ennemis de 30 % pendant 5 tours. Coût : 7 PM, recharge : 3 tours."),
-                ("Armure de givre","+5 % de défense physique et magique pendant 5 tours ; consomme 1 % des PM max par tour. Coût : 5 PM, recharge : 5 tours."),
+                ("Stalactite","Crée une stalactite au-dessus de la cible, qui tombe au tour suivant de Satyr. Coût : 67 PM."),
+                ("Terrain de glace","Ralentit tous les ennemis de 30 % pendant 5 tours. Coût : 50 PM, recharge : 3 tours."),
+                ("Armure de givre","+5 % de défense physique et magique pendant 5 tours ; consomme 1 % des PM max par tour. Coût : 30 PM, recharge : 5 tours."),
                 ("Souffle de givre","Souffle de mana gagne en puissance (10). Les ennemis ralentis subissent 10 % de dégâts supplémentaires. Le sort reste neutre."),
-                ("Colosse de glace","Satyr gagne le premier rang et attire les attaques pendant 2 tours. Cinq charges réduisent chacune les dégâts de 15 % ; chaque impact en retire une et stocke 50 % des dégâts reçus. La dernière plaque brisée redistribue les dégâts stockés aux ennemis. Coût : 8 PM, recharge : 2 tours."))
+                ("Colosse de glace","Satyr gagne le premier rang et attire les attaques pendant 2 tours. Cinq charges réduisent chacune les dégâts de 15 % ; chaque impact en retire une et stocke 50 % des dégâts reçus. La dernière plaque brisée redistribue les dégâts stockés aux ennemis. Coût : 55 PM, recharge : 2 tours."))
         ], null);
 
     public static readonly HeroTalentTree LegacyMane = new(
@@ -203,11 +203,11 @@ public static class HeroTalentTrees
 
     public static readonly HeroTalentTree ManeBeforeWater=LegacyMane with
     {
-        Innate=new(HizumiLightTalents.Prayer,"Prière","Soigne un allié ou frappe un ennemi (Lumière magique, puissance 10). Coût : 14 PM."),
+        Innate=new(HizumiLightTalents.Prayer,"Prière","Soigne un allié ou frappe un ennemi (Lumière magique, puissance 10). Coût : 47 PM."),
         Branches=[Branch("Maîtrise de la lumière","mane.light",
             ("Prière renforcée","Prière soigne également une charge d’une altération négative chez l’allié."),
             ("Lumière brûlante","Sur un ennemi touché, Prière a 10 % de chances d’infliger Embrasement."),
-            ("Halo de lumière","Soigne tous les alliés vivants (puissance 8). 17 PM, recharge 3 tours."),
+            ("Halo de lumière","Soigne tous les alliés vivants (puissance 8). 60 PM, recharge 3 tours."),
             ("Prière latente","Prière applique Récupération à sa cible alliée : 5 % des PV max par charge pendant 5 tours, cumul sans renouvellement."),
             ("Lumière de l’aube","Halo de lumière frappe aussi tous les ennemis (Lumière, puissance 5).")),
             LegacyMane.Branches[1],LegacyMane.Branches[2]]
@@ -216,11 +216,11 @@ public static class HeroTalentTrees
     public static readonly HeroTalentTree ManeBeforeGods=ManeBeforeWater with
     {
         Branches=[ManeBeforeWater.Branches[0],Branch("Maîtrise de l’eau","mane.water",
-            ("Bouclier aqueux","Offre à un allié la garde calculée comme un soin (puissance 12). 8 PM, recharge 1 tour."),
+            ("Bouclier aqueux","Offre à un allié la garde calculée comme un soin (puissance 12). 35 PM, recharge 1 tour."),
             ("Reflet","La garde offerte par Hizumi renvoie 50 % des dégâts qu’elle absorbe réellement."),
-            ("Sérénité","Gagne Concentré pendant 3 tours : à chaque tour, ses recharges restantes diminuent aussi de 35 %. 17 PM, recharge 5 tours."),
+            ("Sérénité","Gagne Concentré pendant 3 tours : à chaque tour, ses recharges restantes diminuent aussi de 35 %. 37 PM, recharge 5 tours."),
             ("Sérénité renforcée","Sous Concentré, les soins et dégâts de Prière augmentent de 20 %."),
-            ("Vague","Offre une garde de puissance 10 aux alliés vivants et frappe tous les ennemis (Eau, puissance 10). 17 PM, recharge 4 tours.")),
+            ("Vague","Offre une garde de puissance 8 aux alliés vivants et frappe tous les ennemis (Eau, puissance 8). 68 PM, recharge 4 tours.")),
             ManeBeforeWater.Branches[2]]
     };
 
@@ -259,13 +259,13 @@ public static class HeroTalentTrees
 
     public static readonly HeroTalentTree MinaBeforeWind=LegacyMina with
     {
-        Innate=new(MinaCombatKit.StandProud,MinaCombatKit.EchoName,"Ourson frappe un ennemi, quel que soit son rang. Dégâts physiques neutres. Coût : 12 PM."),
+        Innate=new(MinaCombatKit.StandProud,MinaCombatKit.EchoName,"Ourson frappe un ennemi, quel que soit son rang. Dégâts physiques neutres. Coût : 57 PM."),
         Branches=[Branch("Renforcement","mina.earth",
-            ("Rengorgement","Mina gagne Galvanisé puis frappe un ennemi (Terre, physique). 12 PM, recharge 2 tours."),
+            ("Rengorgement","Mina gagne Galvanisé puis frappe un ennemi (Terre, physique). 53 PM, recharge 2 tours."),
             ("Brise-garde","Rémanence gagne 4 de puissance contre une cible qui possède de la garde."),
-            ("Frappe terrestre","Ourson frappe tous les ennemis (Terre, physique). Chaque ennemi touché a 10 % de chances de subir Saignement. 14 PM, recharge 2 tours."),
+            ("Frappe terrestre","Ourson frappe tous les ennemis (Terre, physique). Chaque ennemi touché a 10 % de chances de subir Saignement. 61 PM, recharge 2 tours."),
             ("Matérialisation","Ourson reste près de Mina. Un sort de Terre d’un autre allié gagne une charge supplémentaire pour ses buffs cumulables, ou 10 % de dégâts supplémentaires."),
-            ("Golem de terre","100 PV, 20 garde, premier rang, 2 tours. Attire les attaques directes ; les attaques de zone touchent aussi le golem. Détruit : explosion Terre, Mina Affaiblie. Survivant : +15 garde au groupe. 20 PM, recharge 5 tours.")),
+            ("Golem de terre","1 000 PV, 200 garde, premier rang, 2 tours. Attire les attaques directes ; les attaques de zone touchent aussi le golem. Détruit : explosion Terre, Mina Affaiblie. Survivant : +150 garde au groupe. 82 PM, recharge 5 tours.")),
             LegacyMina.Branches[1],LegacyMina.Branches[2]]
     };
 
@@ -273,9 +273,9 @@ public static class HeroTalentTrees
     {
         Branches=[MinaBeforeWind.Branches[0],Branch("Pattes tranchantes","mina.wind",
             ("Couperets","Rémanence devient Vent (physique) et a 15 % de chances d’infliger Saignement à une cible touchée."),
-            ("Tourbillon","Ourson bondit et tourbillonne au milieu des ennemis. Vent physique, tous les ennemis, 12 PM, recharge 2 tours. 10 % de Saignement par cible et frappe réussie."),
+            ("Tourbillon","Ourson bondit et tourbillonne au milieu des ennemis. Vent physique, tous les ennemis, 65 PM, recharge 2 tours. 10 % de Saignement par cible et frappe réussie."),
             ("Blessures profondes","Les attaques directes de Mina infligent 10 % de dégâts supplémentaires aux cibles qui saignent déjà."),
-            ("Prison de vent","Tourbillon frappe désormais de 2 à 4 fois. Chaque impact possède sa propre chance de Saignement."),
+            ("Prison de vent","Tourbillon frappe désormais de 2 à 4 fois. Puissance 4 par impact, coût 77 PM. Chaque impact possède sa propre chance de Saignement."),
             ("Plaies bénies","Les dégâts réels de Saignement attribuables à Mina lui rendent 35 % en PV et 35 % en PM.")),
             MinaBeforeWind.Branches[2]]
     };
@@ -284,8 +284,8 @@ public static class HeroTalentTrees
     {
         Branches=[MinaBeforeDark.Branches[0],MinaBeforeDark.Branches[1],Branch("Obscurité","mina.dark",
             ("Ombre d’Ourson","Rémanence devient Ténèbres physique. Une copie frappe la même cible pour 25 % des PV réellement perdus au premier impact."),
-            ("Marque des ombres","14 PM, puissance 2, recharge 4. Sceau pendant deux tours de Mina : mémorise la perte de PV de la cible, puis répartit 125 % entre tous les ennemis vivants."),
-            ("Vœux sombres","19 PM, recharge 3. Sacrifie 15 % des PV maximum et inflige 25 % de dégâts supplémentaires pendant cinq tours."),
+            ("Marque des ombres","90 PM, puissance 2, recharge 4. Sceau pendant deux tours de Mina : mémorise la perte de PV de la cible, puis répartit 125 % entre tous les ennemis vivants."),
+            ("Vœux sombres","77 PM, recharge 3. Sacrifie 15 % des PV maximum et inflige 25 % de dégâts supplémentaires pendant cinq tours."),
             ("Prière du dernier souffle","À l’expiration de Vœux sombres, récupère 50 % des PV sacrifiés pendant son effet."),
             ("Sombrer dans la folie","Sous Vœux sombres, chaque attaque coûte 3 % des PV max et applique Poison aux ennemis touchés."))]
     };
@@ -328,32 +328,32 @@ public static class HeroTalentTrees
     public static readonly HeroTalentTree PorteurBeforeEarth=LegacyPorteur with
     {
         Branches=[Branch("Maîtrise du feu","porteur.fire",
-            ("Gerbes de flammes","Lance une gerbe de flammes sur tous les ennemis. Coût : 11 PM."),
-            ("Perce-défense","Perce-nuit ignore jusqu’à 10 points de garde adverse."),
+            ("Gerbes de flammes","Lance une gerbe de flammes sur tous les ennemis. Coût : 75 PM."),
+            ("Perce-défense","Perce-nuit ignore jusqu’à 100 points de garde adverse."),
             ("Lumière de l’aube","Perce-nuit inflige également Embrasement."),
             ("Lumière éclatante","Chaque ennemi blessé par Gerbes de flammes a 10 % de chances de subir Ébloui."),
-            ("Veille du porteur","Éclaire le groupe et applique Galvanisé pendant 5 tours. Coût : 15 PM.")),
+            ("Veille du porteur","Éclaire le groupe et applique Galvanisé pendant 5 tours. Coût : 90 PM.")),
             ..LegacyPorteur.Branches.Skip(1)]
     };
     public static readonly HeroTalentTree PorteurBeforeWind=PorteurBeforeEarth with
     {
         Branches=[PorteurBeforeEarth.Branches[0],Branch("Maîtrise de la terre","porteur.earth",
-            ("Mur de terre","Dresse un mur et applique Protection (+20 % de défense physique, 5 tours). Coût : 15 PM. Recharge : 2 tours."),
+            ("Mur de terre","Dresse un mur et applique Protection (+20 % de défense physique, 5 tours). Coût : 85 PM. Recharge : 2 tours."),
             ("Perce-sol","Perce-nuit devient Terre et applique Faiblesse (−10 % de défense physique, 5 tours)."),
             ("Mur détonnant","Le Mur de terre explose vers tous les ennemis et leur inflige des dégâts magiques de Terre."),
             ("Marque terrestre","Chaque ennemi touché par un sort de Terre reçoit une charge de Marque terrestre. Les dégâts périodiques augmentent avec les charges ; à 10, la marque explose et disparaît."),
-            ("Croûte terrestre","Offre deux charges de Protection à un allié. Coût : 12 PM.")),
+            ("Croûte terrestre","Offre deux charges de Protection à un allié. Coût : 63 PM.")),
             PorteurBeforeEarth.Branches[2]]
     };
     internal static readonly HeroTalentTree PorteurWithRetiredEndgame=PorteurBeforeWind with
     {
         Branches=[PorteurBeforeWind.Branches[0],PorteurBeforeWind.Branches[1],
             Branch("Maîtrise du vent","porteur.wind",
-                ("Taillade","Taillade un ennemi avec des bourrasques de vent. Coût : 8 PM. Recharge : 1 tour."),
-                ("Célérité","Augmente la vitesse de base d’un allié de 10 % pendant cinq tours. Coût : 6 PM. Recharge : 3 tours."),
+                ("Taillade","Taillade un ennemi avec des bourrasques de vent. Coût : 63 PM. Recharge : 1 tour."),
+                ("Célérité","Augmente la vitesse de base d’un allié de 10 % pendant cinq tours. Coût : 40 PM. Recharge : 3 tours."),
                 ("Taillade profonde","Taillade applique Saignement : 7 % des PV maximum par tour pendant cinq tours, de type Neutre."),
                 ("Vent embrasé","Perce-nuit frappe tous les ennemis et conserve son élément, mais ne soigne plus le lanceur."),
-                ("Vent arrière","Soigne légèrement tous les alliés et applique Célérité à chacun. Coût : 17 PM. Recharge : 3 tours."))]
+                ("Vent arrière","Soigne légèrement tous les alliés et applique Célérité à chacun. Coût : 95 PM. Recharge : 3 tours."))]
     };
 
     // Retired definitions are retained for historical saves and in-flight combat replay only.

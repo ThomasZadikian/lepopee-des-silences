@@ -72,13 +72,13 @@ public partial class SideBattle
                 Order? order=null;
                 if(urgent!=null)
                 {
-                    var healer=actor.Combatant.Skills.FirstOrDefault(skill=>skill.EffectType=="Heal"&&skill.UnavailableReason==null&&
+                    var healer=actor.Combatant.Skills.FirstOrDefault(skill=>(skill.EffectType=="Heal"||skill.Key==HizumiLightTalents.Prayer)&&skill.UnavailableReason==null&&
                         skill.LegalTargetIds?.Contains(urgent.Combatant.Id)==true&&skill.RegisterChoices is not {Count:>0});
                     if(healer!=null)
                     {
                         order=new(healer.Key,id,urgent.Combatant.Id);
                     }
-                    else if(view.UsableBattleItems.FirstOrDefault(item=>item.EffectType=="Heal"&&item.UnavailableReason==null&&
+                    else if(view.UsableBattleItems.FirstOrDefault(item=>item.EffectType=="Heal"&&item.EffectAmount>=urgent.Combatant.MaxVitality*.08f&&item.UnavailableReason==null&&
                         item.LegalTargetIds?.Contains(urgent.Combatant.Id)==true) is {} healingItem)
                         order=new("item",id,urgent.Combatant.Id,Item:healingItem.ItemId);
                 }
@@ -96,12 +96,15 @@ public partial class SideBattle
                             int power=basic.TargetPreviews?.FirstOrDefault(p=>p.TargetId==target)?.Amount??basic.Damage;
                             actions.Add((new(TacticalBasicAttack.Key,id,target),power,enemy.Combatant.CurrentVitality,particle));
                         }
-                        foreach(var skill in actor.Combatant.Skills.Where(s=>s.EffectType=="Damage"&&s.UnavailableReason==null&&
-                            s.LegalTargetIds?.Contains(target)==true&&s.RegisterChoices is not {Count:>0}))
+                        foreach(var skill in actor.Combatant.Skills.Where(s=>(s.EffectType=="Damage"||s.Key==HizumiLightTalents.Prayer)&&s.UnavailableReason==null&&
+                            s.RegisterChoices is not {Count:>0}))
                         {
-                            var preview=skill.TargetPreviews?.FirstOrDefault(p=>p.TargetId==target);
-                            if((preview?.EffectiveManaCost??skill.EffectiveManaCost??skill.ManaCost)>actor.Combatant.Mana)continue;
-                            actions.Add((new(skill.Key,id,target),preview?.Amount??skill.BasePower,enemy.Combatant.CurrentVitality,particle));
+                            var preview=skill.TargetPreviews?.FirstOrDefault(p=>p.TargetId==target&&p.Kind=="Damage");
+                            if(preview==null)continue;
+                            var center=skill.LegalTargetIds?.Contains(target)==true?target:
+                                skill.AffectedTargetsByCenter?.FirstOrDefault(entry=>entry.Value.Contains(target)).Key??Guid.Empty;
+                            if(center==Guid.Empty||(preview.EffectiveManaCost??skill.EffectiveManaCost??skill.ManaCost)>actor.Combatant.Mana)continue;
+                            actions.Add((new(skill.Key,id,center),preview.Amount,enemy.Combatant.CurrentVitality,particle));
                         }
                     }
                     if(actions.Count>0)

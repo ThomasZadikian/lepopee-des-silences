@@ -41,7 +41,7 @@ public sealed partial class CombatSkillEffectResolver
             if(actor is not null&&!actor.IsDefeated&&battle.StatusClockFor(actor.Id.Value)<mark.Magnitude)continue;
             var before=TacticalImpactRecorder.Capture(observed,includeStateEffects:true,combat:battle);
             SatyrTalents.ConsumeSuspendedIce(target);
-            var skill=SatyrTalents.FallSkill();var logs=new List<CombatLogEntryDto>();var follow=new List<TacticalCombatEventDto>();
+            var skill=SatyrTalents.FallSkill();if(battle.UsesCampaignBalance)skill=CampaignCombatBalance.Skill(skill);var logs=new List<CombatLogEntryDto>();var follow=new List<TacticalCombatEventDto>();
             if(actor is not null&&!actor.IsDefeated)
             {
                 ResolveDamage(battle,actor,skill,[target],logs,[],allowCounterGuard:false,out _,talentEvents:follow);

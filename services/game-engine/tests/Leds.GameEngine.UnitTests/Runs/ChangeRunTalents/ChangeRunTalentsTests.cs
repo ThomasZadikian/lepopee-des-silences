@@ -281,7 +281,7 @@ public sealed class ChangeRunTalentsTests
         combatMane.Level.Should().Be(6);
         combatMane.TalentStatBonusPercent.Should().Be(50);
         combatMane.Combatant.Skills.Select(skill => skill.DisplayName).Should().BeEquivalentTo("Prière", "Halo de lumière");
-        combatMane.BasicAttack!.Category.Should().Be("Magic");
+        combatMane.BasicAttack!.Category.Should().Be("Physical");
         var combatMina = dto.Allies.Single(member => member.Combatant.SourceDefinitionKey == "character.mina");
         combatMina.BasicAttack!.Category.Should().Be("Physical");
         combatMina.Combatant.Skills.Should().ContainSingle(skill => skill.Key == MinaCombatKit.StandProud)

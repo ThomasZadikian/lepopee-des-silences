@@ -191,7 +191,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         var action = ChooseAction(combat, actor, prey, out var options);
         var rank = combat.RankOf(actor);
         var canAdvance = rank != SideBattleRank.Front && !MinaCombatKit.BlocksRankMovement(actor) && !combat.ButlerIsRankLocked(actor);
-        var guardSkill = TacticalBasicGuard.For(actor);
+        var guardSkill = TacticalBasicGuard.For(actor,combat.UsesCampaignBalance);
         var guardPlan = CanUseSkillUnderLaws(combat, actor, guardSkill)
             ? BuildPlan(combat, actor, guardSkill, actor) : null;
         if (guardPlan is not null)
@@ -295,7 +295,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         if(aim==null)
         {
             var rank=living.GroupBy(a=>combat.RankOf(a)).OrderByDescending(g=>g.Count()).ThenBy(g=>g.Key).First().Key;
-            MarshHunter.Signal(actor,rank);
+            MarshHunter.Signal(actor,rank,combat.UsesCampaignBalance);
         }
         else
         {
@@ -303,13 +303,13 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             foreach(var target in victims)
             {
                 long beforeWard=target.AqueousGuardConsumedTotal;
-                target.ApplyDamage(Math.Max(1,actor.EffectiveAttackPower-target.EffectiveDefense));
+                target.ApplyDamage(combat.UsesCampaignBalance?CampaignCombatBalance.Damage(12,actor.EffectiveAttackPower,target.EffectiveDefense):Math.Max(1,actor.EffectiveAttackPower-target.EffectiveDefense));
                 reflected.Add((target,(int)(target.AqueousGuardConsumedTotal-beforeWard)));
                 if(target.IsDefeated){combat.RegisterCombatantDefeated();combat.OnCombatantDefeated(target.Id.Value);}
             }
             foreach(var (holder,absorbed) in reflected)
                 CombatSkillEffectResolver.ResolveHizumiReflection(combat,actor,holder,absorbed,log);
-            MarshHunter.Signal(actor,null);
+            MarshHunter.Signal(actor,null,combat.UsesCampaignBalance);
         }
         string name=aim==null?"Remous":victims.Length==0?"Surgissement évité":"Surgissement";
         string key=aim==null?"skill.guette-vase.affut":"skill.guette-vase.surgissement";
@@ -334,7 +334,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         var affinities=new Dictionary<Guid,string>();
         foreach (var target in victims)
         {
-            var amount=PrologueEnemySkills.BurningAuraDamage;
+            var amount=combat.UsesCampaignBalance?CampaignCombatBalance.Damage(CampaignCombatBalance.AuraPower,actor.EffectiveMagicAttack,target.EffectiveMagicDefense):PrologueEnemySkills.BurningAuraDamage;
             if(ElementalCombatRules.IsElemental(combat.EmotionalAffinityMatrix))
             {
                 var profile=new EmotionalTypeProfileProvider().Resolve(target,combat.EmotionalAffinityMatrix);

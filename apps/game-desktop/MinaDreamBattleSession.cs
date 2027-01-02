@@ -22,18 +22,18 @@ internal sealed class MinaDreamBattleSession : IBattleSession
     public IReadOnlyList<TacticalCombatEventDto> Opening=>[];
     internal MinaDreamBattleSession(NativePrologueInventory inventory)
     {
-        var stats=CampaignStarterRoster.Create().Single(e=>e.Slug=="mina").Stats;
+        var stats=inventory.EffectiveStatsFor("mina");
         int maxHp=inventory.MaxVitalityFor("mina");int maxMana=stats.Mana;
         mina=Combatant.Create(CombatantId.New(),"character.mina","Mina Omoncul",CombatantSide.Player,"Protagonist",
             maxHp,Math.Max(1,inventory.VitalityFor("mina")),stats.StartingGuard,stats.StartingGuard,inventory.ManaFor("mina"),0,
-            MinaCombatKit.Skills([]),attackPower:stats.AttackPower,defense:stats.Defense,speed:stats.Speed,focus:stats.Focus,
+            MinaCombatKit.Skills([]).Select(CampaignCombatBalance.Skill).ToArray(),attackPower:stats.AttackPower,defense:stats.Defense,speed:stats.Speed,focus:stats.Focus,
             maxMana:maxMana,magicAttack:stats.MagicAttack,magicDefense:stats.MagicDefense,sourceDefinitionKey:"character.mina",
             naturalEmotionalType:EmotionalType.Neutral);
         eye=CampaignEnemyCatalog.Spawn(MinaDreamEye.Key);
         var matrix=ElementalCombatRules.Matrix;
         fight=TacticalCombat.Create(CombatId.New(),RunId.New(),RoomId.New(),NodeId.New(),
             [(mina,new SideBattlePosition(SideBattleRank.Middle,0))],[(eye,new SideBattlePosition(SideBattleRank.Middle,0))],
-            DateTime.UtcNow,emotionalAffinityMatrix:matrix);
+            DateTime.UtcNow,emotionalAffinityMatrix:matrix,campaignBalance:true);
         View=Project();
     }
     TacticalCombatRuntimeDto Project()

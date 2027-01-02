@@ -16,7 +16,7 @@ public partial class SideBattle
     {
         0=>"Voici l’onglet Talents. Il présente le talent inné, les talents acquis et leurs effets.",
         1=>"Un talent inné est acquis dès le niveau 1, sans dépenser de point. Il définit une capacité de départ et ne donne pas de bonus de caractéristiques.",
-        2=>"Morsure est le talent inné du loup. Cette technique physique vise un seul adversaire au corps à corps, sans dépenser de mana ni de charge.",
+        2=>"Morsure est le talent inné du loup. Cette technique physique vise un seul adversaire au corps à corps, en consommant du mana, sans charge.",
         _=>$"Les ennemis possèdent parfois une branche de talents. Chaque talent non inné acquis ajoute {Leds.GameEngine.Domain.Combats.CombatTalentProgression.StatPercentPerPoint} % aux caractéristiques de base. Le loup n’a aucune branche active."
     };
     private static InspectionLesson[] InspectionLessons(TacticalCombatantRuntimeDto u)
@@ -26,7 +26,7 @@ public partial class SideBattle
         Add("identity","Essentiel",c.Rarity?.Equals("Common",StringComparison.OrdinalIgnoreCase)==true?"Le nom du loup est de couleur commune : il ne reçoit aucun bonus de rareté. Une rareté supérieure renforce ses caractéristiques de base.":"La rareté renforce les caractéristiques de base indépendamment du niveau.");
         if(u.Level is int level)Add("level","Essentiel",level==1?"Niveau 1 : le loup ne possède que son talent inné. Un ennemi gagne des niveaux en acquérant des talents, indépendamment de sa rareté.":$"Niveau {level} : le niveau reflète les talents acquis.");
         Add("vitality","Essentiel",$"Il reste {c.CurrentVitality} PV sur {c.MaxVitality} au combattant. Les dégâts diminuent cette réserve ; à zéro, il est K.O. Les soins ne dépassent jamais son maximum.");
-        Add("guard","Essentiel",c.Guard==0?"Le loup n’a plus de garde : ses prochains dégâts reçus atteindront ses PV. La garde avait absorbé les premiers coups.":$"Ses {c.Guard} points de garde absorbent les dégâts avant ses PV.");
+        Add("guard","Essentiel",c.Guard==0?"Le loup n’a plus de garde : ses prochains dégâts reçus atteindront ses PV. La garde avait absorbé une partie des premiers dégâts.":$"Ses {c.Guard} points de garde absorbent les dégâts avant ses PV.");
         Add("mana","Essentiel",$"Il dispose de {c.Mana} mana sur {c.MaxMana}. Les techniques peuvent en consommer. Au début de son tour, il récupère 4 % du maximum (au moins 1).");
         Add("charge","Essentiel",$"Charge actuelle : {c.Charge:0.##}. Les actions qui retirent ou rendent des PV, ainsi que les pertes de PV subies, font monter la charge. Certaines techniques en consomment.");
         if(c.EnemyTalents is {} tree)
@@ -38,8 +38,8 @@ public partial class SideBattle
         Add("register","Statistiques","L’élément naturel décrit la créature. Ses faiblesses et résistances lui sont propres. Une attaque normale est toujours neutre.");
         Add("attack","Statistiques",$"Attaque : {c.AttackPower}. Elle détermine la puissance des attaques physiques, y compris les attaques de base physiques.");
         Add("defense","Statistiques",$"Défense : {c.Defense}. Elle réduit les dégâts physiques reçus, y compris ceux d’une attaque de base physique.");
-        Add("magic-attack","Statistiques",$"Attaque magique : {c.MagicAttack}. Elle amplifie les dégâts magiques, notamment ceux de Perce-nuit et des attaques de base magiques.");
-        Add("magic-defense","Statistiques",$"Défense magique : {c.MagicDefense}. Elle réduit les dégâts magiques reçus, y compris ceux d’une attaque de base magique.");
+        Add("magic-attack","Statistiques",$"Attaque magique : {c.MagicAttack}. Elle amplifie les dégâts magiques, notamment ceux de Perce-nuit. L’attaque de base reste physique.");
+        Add("magic-defense","Statistiques",$"Défense magique : {c.MagicDefense}. Elle réduit les dégâts magiques reçus ; une attaque de base dépend toujours de la défense physique.");
         Add("speed","Statistiques",$"Vitesse : {c.Speed}. Au début de chaque tour complet, l’ordre d’initiative est recalculé : en règle générale, les plus rapides jouent en premier.");
         Add("focus","Statistiques",$"Focus : {c.Focus}. Chaque point donne {Leds.GameEngine.Domain.Combats.Typing.CriticalHitCalibration.CritChancePerFocus*100:0} % de chance de critique, jusqu’à {Leds.GameEngine.Domain.Combats.Typing.CriticalHitCalibration.MaxCritChance*100:0} %. Une attaque de base peut aussi être critique. Les soins et les effets périodiques peuvent également être critiques.");
         Add("affinities","Statistiques","Une faiblesse augmente les dégâts élémentaires de 50 %. Une résistance les réduit de 25 %. Les autres éléments sont neutres. Les attaques normales n’ont pas d’affinité.");

@@ -94,7 +94,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
                 _ => null
             };
             if (kit is not null)
-                heroKits.Add(ally.Id.Value, (kit, kit.Any(skill => skill.Key == PorteurInnate.Key) ? 0 : member.DefinitionKey == "character.thomas" ? SatyrTalents.Points(member.TalentKeys) : member.TalentKeys.Count));
+                heroKits.Add(ally.Id.Value, (roster.CampaignBalance?kit.Select(CampaignCombatBalance.Skill).ToArray():kit, kit.Any(skill => skill.Key == PorteurInnate.Key) ? 0 : member.DefinitionKey == "character.thomas" ? SatyrTalents.Points(member.TalentKeys) : member.TalentKeys.Count));
         }
         var porteurTalents = HeroTalentTrees.CounterGuardFor(
             run.PlayerSnapshot?.Characters.FirstOrDefault()?.TalentKeys ?? []);
@@ -137,7 +137,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             crackedTrayWatch: normalRun && memory.Contains(HallCrackedTrayEffects.Watch)
                 && !memory.Contains(HallCrackedTrayEffects.WatchConsumed),
             crackedTrayReport: normalRun && memory.Contains(HallCrackedTrayEffects.Report)
-                && !memory.Contains(HallCrackedTrayEffects.ReportConsumed));
+                && !memory.Contains(HallCrackedTrayEffects.ReportConsumed), campaignBalance: roster.CampaignBalance);
     }
 
     // Campaign formation is keyed by identity, not roster order or archetype.

@@ -87,6 +87,11 @@ public sealed class PlayerCharacterStatBlock
             movement);
     }
 
+    /// <summary>Playable campaign's new 500-point naked base. The legacy profile
+    /// factory remains for historical account fixtures, not the native campaign.</summary>
+    public static PlayerCharacterStatBlock CreateCampaignPorteur() =>
+        Create(850,120,100,0,85,85,3,250,0,115,80);
+
     public static PlayerCharacterStatBlock CreateDefaultPorteur()
     {
         return Create(

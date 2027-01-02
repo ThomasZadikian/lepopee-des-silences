@@ -13,7 +13,7 @@ public static class PorteurFireTalents
     public static bool Has(Combatant actor,int rank)=>actor.Side==CombatantSide.Player&&
         actor.PermanentSkills.Any(s=>s.Key==PorteurInnate.Key&&s.Tags.Contains(Fire(rank)));
     public static int Points(Combatant? actor)=>actor is null?0:Enumerable.Range(1,5).Count(rank=>Has(actor,rank));
-    public static int IgnoreGuard(Combatant actor,CombatantSkill skill)=>skill.Key==PorteurInnate.Key&&Has(actor,2)?GuardBypass:0;
+    public static int IgnoreGuard(Combatant actor,CombatantSkill skill,bool campaignBalance=false)=>skill.Key==PorteurInnate.Key&&Has(actor,2)?(campaignBalance?CampaignCombatBalance.GuardBypass:GuardBypass):0;
     public static bool AppliesDazzled(Combatant actor,CombatantSkill skill,int actualVitalityLost,double roll)=>
         skill.Key==Gerbes&&Has(actor,4)&&actualVitalityLost>0&&roll<.10;
     public static IReadOnlyCollection<CombatantSkill> Skills(IReadOnlyCollection<string> selected)

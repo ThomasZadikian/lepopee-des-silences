@@ -22,7 +22,7 @@ public sealed partial class TacticalCombat
         }
         // Fixed authored vitals; the invocation is not a fifth playable character.
         var golem=Combatant.Create(CombatantId.New(),MinaEarthTalents.GolemDefinition,"Ourson · Golem",
-            CombatantSide.Player,"Summon",100,100,20,20,0,0,[],maxMana:0,
+            CombatantSide.Player,"Summon",UsesCampaignBalance?CampaignCombatBalance.GolemVitality:100,UsesCampaignBalance?CampaignCombatBalance.GolemVitality:100,UsesCampaignBalance?CampaignCombatBalance.GolemGuard:20,UsesCampaignBalance?CampaignCombatBalance.GolemGuard:20,0,0,[],defense:UsesCampaignBalance?CampaignCombatBalance.GolemDefense:0,magicDefense:UsesCampaignBalance?CampaignCombatBalance.GolemDefense:0,maxMana:0,
             naturalEmotionalType:EmotionalType.Earth,sourceDefinitionKey:MinaEarthTalents.GolemDefinition);
         var deadline=StatusClockFor(actor.Id.Value)+2*CombatTime.TicksPerTurn;
         golem.ApplyStatusEffect(CombatStatusEffect.Create(MinaEarthTalents.GolemLifetime,"Golem de terre",StatusEffectKind.StatModifier,

@@ -7,9 +7,9 @@ namespace Leds.GameEngine.Application.Combats.Effects;
 
 public sealed partial class CombatSkillEffectResolver
 {
-    private static DamageOutcome BasicAttackOutcome(Combatant actor,Combatant target,double critChance,double critRoll)
+    private static DamageOutcome BasicAttackOutcome(Combatant actor,Combatant target,double critChance,double critRoll,bool campaignBalance)
     {
-        var damage=TacticalBasicAttack.DamageAgainst(actor,target);
+        var damage=TacticalBasicAttack.DamageAgainst(actor,target,campaignBalance);
         bool critical=damage>0&&critChance>0&&critRoll<critChance;
         return new(critical?CriticalHitCalibration.TacticalAmount(damage):damage,
             damage,DamageEffectiveness.Neutral,1,critical);
@@ -42,7 +42,7 @@ public sealed partial class CombatSkillEffectResolver
         TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target)
     {
         var sharing = combat.SharedProtectionFor(actor, target, skill) is not null;
-        var amount = ScaleDamage(TacticalBasicAttack.DamageAgainst(actor,target),
+        var amount = ScaleDamage(TacticalBasicAttack.DamageAgainst(actor,target,combat.UsesCampaignBalance),
             BasicAttackProtectionMultiplier(combat, actor, target, skill, focused: false, sharing, bossRedirect: false)
             * combat.ButlerDamageMultiplier(actor, target)
             * ThomasTalents.DirectMultiplier(actor, target, DamageEffectiveness.Neutral)

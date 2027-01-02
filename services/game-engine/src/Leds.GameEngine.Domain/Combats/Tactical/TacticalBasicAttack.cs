@@ -15,22 +15,22 @@ public static class TacticalBasicAttack
         Key, Name, "Damage", "SingleEnemy", "Damage", manaCost: 0, chargeCost: 0, basePower: 0,
         tags: ["visual:magic"], category: "Magic", emotionalRegister: "Neutral");
 
-    public static bool UsesMagic(Combatant actor) => actor.Side == CombatantSide.Player
-        && string.Equals(actor.SourceDefinitionKey, "character.mane", StringComparison.OrdinalIgnoreCase);
+    public static bool UsesMagic(Combatant actor) => false;
 
-    public static CombatantSkill For(Combatant actor) => UsesMagic(actor) ? MagicDescriptor : Descriptor;
+    public static CombatantSkill For(Combatant actor) => Descriptor;
 
     public static int Power(Combatant actor) =>
-        UsesMagic(actor) ? actor.EffectiveMagicAttack : actor.EffectiveAttackPower;
+        actor.EffectiveAttackPower;
 
     // A free attack is deliberately not a talent: defense always mitigates it,
     // even against a weaker defender. The 20-point stability avoids a hard
     // subtraction that would make low-level encounters immune to basic attacks.
-    public static int DamageAgainst(Combatant actor,Combatant target)
+    public static int DamageAgainst(Combatant actor,Combatant target,bool campaignBalance=false)
     {
         int power=Power(actor);
         if(power<=0)return 0;
-        int defense=UsesMagic(actor)?target.EffectiveMagicDefense:target.EffectiveDefense;
+        int defense=target.EffectiveDefense;
+        if(campaignBalance)return CampaignCombatBalance.BasicDamage(power,defense);
         return Math.Max(1,(int)Math.Round(power*20m/(20m+Math.Max(0,defense)),MidpointRounding.AwayFromZero));
     }
 

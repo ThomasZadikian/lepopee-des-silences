@@ -39,7 +39,7 @@ internal static class ClearingEncounter
 
     internal static Run Start(string name, DateTimeOffset now, RunItem? pickedHerb=null,NativePrologueInventory? inventory=null)
     {
-        var stats = inventory?.EffectiveStatsFor("porteur")??PlayerCharacterStatBlock.CreateDefaultPorteur();
+        var stats = inventory?.EffectiveStatsFor("porteur")??PlayerCharacterStatBlock.CreateCampaignPorteur();
         var player = Guid.NewGuid();
         var member = RunCharacterSnapshot.Create(Guid.NewGuid(), "character.player.self", name,
             RunCharacterStatSnapshot.Create(stats.MaxVitality, stats.AttackPower, stats.Defense,
@@ -72,7 +72,7 @@ internal static class ClearingEncounter
             DuelDamageAsymmetryEnabled: false, DotMagnitudeBonus: 0, HealingBlocked: false,
             FalaiseWindEnabled: false, PostDeathBasicAttackOnlyEnabled: false, TapisPropreEnabled: false,
             ThirdCupHealCorruptionEnabled: false, PresentationsEnabled: false, MiroirEnabled: false,
-            ForgottenSkillKey: null);
+            ForgottenSkillKey: null,CampaignBalance:true);
         run.StartTacticalCombat(new TacticalCombatFactory().CreateFromRoster(
             CombatId.New(), roster, room, encounter.Id, run, now.UtcDateTime));
         return run;

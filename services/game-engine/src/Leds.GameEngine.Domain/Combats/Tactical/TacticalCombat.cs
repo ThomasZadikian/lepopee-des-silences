@@ -83,6 +83,7 @@ public sealed partial class TacticalCombat : ICombatContext
         RebuildInitiativeOrder();
     }
 
+    public bool UsesCampaignBalance { get; private init; }
     public CombatId Id { get; }
     public RunId RunId { get; }
     public RoomId RoomId { get; }
@@ -955,7 +956,7 @@ public sealed partial class TacticalCombat : ICombatContext
         bool turnOrderLocked = false,
         bool crackedTrayHelp = false,
         bool crackedTrayWatch = false,
-        bool crackedTrayReport = false)
+        bool crackedTrayReport = false, bool campaignBalance = false)
     {
         if (allies.Count == 0)
             throw new DomainException("A tactical combat requires at least one ally.");
@@ -992,6 +993,7 @@ public sealed partial class TacticalCombat : ICombatContext
             turnOrderReversed: turnOrderReversed,
             turnOrderLocked: turnOrderLocked)
         {
+            UsesCampaignBalance = campaignBalance,
             HitCounterDoubleDamageEnabled = hitCounterDoubleDamageEnabled,
             FirstHitCriticalEnabled = firstHitCriticalEnabled,
             LowHpDamageAmplificationEnabled = lowHpDamageAmplificationEnabled,
@@ -1022,12 +1024,12 @@ public sealed partial class TacticalCombat : ICombatContext
                 if (!heroKits.TryGetValue(ally.Id.Value, out var kit))
                     continue;
                 ally.InstallHeroKit(kit.Skills);
-                if(ally!=combat.CounterGuardPorteur)ally.ApplyStartingStatBonus(kit.Points * CombatTalentProgression.StatPercentPerPoint);
+                if(!campaignBalance&&ally!=combat.CounterGuardPorteur)ally.ApplyStartingStatBonus(kit.Points * CombatTalentProgression.StatPercentPerPoint);
                 MinaCombatKit.ApplyPassives(combat, ally);
             }
         }
         combat.GrantPorteurCombatTalentSkills();
-        if(combat.PorteurTalentProgression.StatBonusPercent>0&&combat.CounterGuardPorteur is {} porteur)
+        if(!campaignBalance&&combat.PorteurTalentProgression.StatBonusPercent>0&&combat.CounterGuardPorteur is {} porteur)
             porteur.ApplyStartingStatBonus(combat.PorteurTalentProgression.StatBonusPercent);
         if (combat.PorteurTalentProgression.Points > 0 || heroKits?.Count > 0)
             combat.RebuildInitiativeOrder();
@@ -1095,7 +1097,7 @@ public sealed partial class TacticalCombat : ICombatContext
         CounterGuardTalents counterGuardTalents = CounterGuardTalents.None,
         IReadOnlyCollection<CounterGuardDelayedWindow>? counterGuardDelayedWindows = null,
         bool turnOrderReversed = false,
-        bool turnOrderLocked = false, IReadOnlyDictionary<(Guid CombatantId,string SkillKey),decimal>? exactSkillCooldowns=null)
+        bool turnOrderLocked = false, IReadOnlyDictionary<(Guid CombatantId,string SkillKey),decimal>? exactSkillCooldowns=null, bool campaignBalance=false)
     {
         ArgumentNullException.ThrowIfNull(positions);
         ArgumentNullException.ThrowIfNull(turnStates);
@@ -1113,6 +1115,7 @@ public sealed partial class TacticalCombat : ICombatContext
             turnOrderReversed,
             turnOrderLocked)
         {
+            UsesCampaignBalance = campaignBalance,
             Status = status,
             RoundNumber = roundNumber,
             HitCounterDoubleDamageEnabled = hitCounterDoubleDamageEnabled,

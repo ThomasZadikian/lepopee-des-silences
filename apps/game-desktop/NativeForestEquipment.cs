@@ -1,3 +1,5 @@
+using Leds.GameEngine.Application.Progression;
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.Catalog.Domain.Items;
 using Leds.Catalog.Domain.Npcs;
 using Leds.Player.Domain.Players;
@@ -28,14 +30,27 @@ internal sealed partial class NativePrologueInventory
         return PlayerCharacterStatBlock.Create(c.MaxVitality,c.AttackPower,c.Defense,c.StartingGuard,c.Speed,c.Initiative,
             c.Focus,c.Mana,c.Charge,c.MagicAttack,c.MagicDefense);
     }
-    internal PlayerCharacterStatBlock EffectiveStatsFor(string hero)
-        =>WithBonuses(hero,GearBonuses(hero));
-    static PlayerCharacterStatBlock WithBonuses(string hero,ForestBonuses b)
+    internal PlayerCharacterStatBlock EffectiveStatsFor(string hero,int? talentPoints=null)
+        =>WithBonuses(hero,GearBonuses(hero),talentPoints??Experience.Read(hero).Talents.Length);
+    static PlayerCharacterStatBlock WithBonuses(string hero,ForestBonuses b,int talentPoints=0)
     {
-        var s=BaseStatsFor(hero);
-        return PlayerCharacterStatBlock.Create(s.MaxVitality+b.Pv,s.AttackPower+b.Attack,s.Defense+b.Defense,
-            s.StartingGuard+b.Guard,s.Speed+b.Speed,s.Initiative,s.Focus+b.Focus,s.Mana+b.Pm,s.Charge,
-            s.MagicAttack+b.MagicAttack,s.MagicDefense+b.MagicDefense,s.Movement);
+        var s=BaseStatsFor(hero);var factor=CampaignCombatBalance.HeroFactor(talentPoints);
+        var stats=CampaignCombatBalance.Allocate([s.AttackPower,s.Defense,s.MagicAttack,s.MagicDefense,s.Speed],factor);
+        return PlayerCharacterStatBlock.Create(CampaignCombatBalance.Scale(s.MaxVitality,factor)+b.Pv,stats[0]+b.Attack,stats[1]+b.Defense,
+            s.StartingGuard+b.Guard,stats[4]+b.Speed,CampaignCombatBalance.Scale(s.Initiative,factor),s.Focus+b.Focus,CampaignCombatBalance.Scale(s.Mana,factor)+b.Pm,s.Charge,
+            stats[2]+b.MagicAttack,stats[3]+b.MagicDefense,s.Movement);
+    }
+    static (int HP,int MP) LegacyCaps(string hero,ForestBonuses b)
+    {
+        var caps=hero switch {"porteur"=>(100,85),"mina"=>(85,85),"thomas"=>(110,65),_ =>(80,100)};
+        return (caps.Item1+b.Pv,caps.Item2+b.Pm);
+    }
+    static (int HP,int MP) MigrateResources(Snapshot snap,string hero,int hp,int mp,PlayerCharacterStatBlock next)
+    {
+        if(snap.BalanceVersion>=2)return (hp,mp);
+        var old=LegacyCaps(hero,Bonuses(snap.ForestEquipment??[],hero,snap.FernRingOwner));
+        return (CampaignCombatBalance.Scale(next.MaxVitality,Math.Clamp(hp/(decimal)Math.Max(1,old.HP),0,1)),
+            CampaignCombatBalance.Scale(next.Mana,Math.Clamp(mp/(decimal)Math.Max(1,old.MP),0,1)));
     }
     // Home equipment is independent of the later No'Ooluth narrative gift.
     // Grant four distinct sets once, silently: future recruits wear their own
@@ -145,8 +160,13 @@ internal sealed partial class NativePrologueInventory
         bool Fits(string hero,int hp,int mp)
         {
             var b=Bonuses(s.ForestEquipment??[],hero,s.FernRingOwner);
-            var stat=BaseStatsFor(hero);
-            return hp>=0&&mp>=0&&hp<=stat.MaxVitality+b.Pv&&mp<=stat.Mana+b.Pm;
+            if(!IsPartyKey(hero))return false;
+            if(s.BalanceVersion<2)
+            {
+                var old=LegacyCaps(hero,b);return hp>=0&&mp>=0&&hp<=old.HP&&mp<=old.MP;
+            }
+            var stat=WithBonuses(hero,b,JourneyExperience.Restore(s.Experience).Read(hero).Talents.Length);
+            return hp>=0&&mp>=0&&hp<=stat.MaxVitality&&mp<=stat.Mana;
         }
         return Fits("porteur",s.Vitality,s.Mana)&&(s.Companions==null||
             s.Companions.All(c=>c!=null&&IsPartyKey(c.Key)&&c.Key!="porteur"&&Fits(c.Key,c.Vitality,c.Mana)));

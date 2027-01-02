@@ -1217,9 +1217,9 @@ public partial class SideBattle
         AdvanceReplayTime(duration-elapsed+.01f);
         GD.Print("CLEARING_PACED_ACTION_OK : attente réelle du contact, lecture, fondu, repos sans commandes.");
         Drain();
-        if(phase!="tutorial-guard"||!guardLessonShown||life[wolfId]!=ClearingEncounter.StartingWolfVitality||
+        if(phase!="tutorial-guard"||!guardLessonShown||life[wolfId]!=ClearingEncounter.StartingWolfVitality-attackCue.Impacts.Single(i=>i.CombatantId==wolfId).VitalityDelta||
             replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=20)
-            throw new Exception("La première attaque doit être absorbée et ouvrir l’explication de la garde.");
+            throw new Exception("La première attaque doit consommer la garde avant les PV et ouvrir son explication.");
         if(!TutorialInput(new InputEventKey{Pressed=true,Keycode=Key.Escape})||phase!="tutorial-guard")
             throw new Exception("L’explication de la garde ne peut pas être contournée.");
         Press("Continuer");
@@ -1301,7 +1301,7 @@ public partial class SideBattle
             !lessons.Single(l=>l.Key=="bonus").Explanation.Contains("10 %")||
             !lessons.Single(l=>l.Key=="skill-skill.wolf.bite").Explanation.Contains("Morsure")||
             !lessons.Single(l=>l.Key=="defense").Explanation.Contains("attaque de base physique")||
-            !lessons.Single(l=>l.Key=="magic-defense").Explanation.Contains("attaque de base magique")||
+            !lessons.Single(l=>l.Key=="magic-defense").Explanation.Contains("défense physique")||
             !lessons.Single(l=>l.Key=="focus").Explanation.Contains("Une attaque de base peut aussi être critique")||
             !lessons.Single(l=>l.Key=="affinities").Explanation.Contains("50 %")||
             !lessons.Single(l=>l.Key=="affinity-fire").Explanation.Contains("Feu"))
@@ -1373,9 +1373,26 @@ public partial class SideBattle
         Press("Talents");Press("Perce-nuit");
         if(selection?.Targets.SequenceEqual([wolfId])!=true)throw new Exception("Perce-nuit doit atteindre le loup à l’arrière.");
         Choose(wolfId);
-        if(phase!="action"||cue?.SkillKey!=PorteurInnate.Key||
-            !cue.Impacts.Any(i=>i.CombatantId==wolfId&&i.Defeated))
-            throw new Exception("Le dernier Perce-nuit doit livrer l'impact létal faisant foi.");
+        if(phase!="action"||cue?.SkillKey!=PorteurInnate.Key)
+            throw new Exception("Le cinquième tour doit bien jouer Perce-nuit à distance.");
+        // The new balance preserves the fifth turn lesson, not a forced fifth-turn kill.
+        // Continue through normal legal player commands; never set boss HP or bypass the engine.
+        for(int extra=0;extra<12&&!(cue?.Impacts.Any(i=>i.CombatantId==wolfId&&i.Defeated)??false);extra++)
+        {
+            Drain();
+            if(Ended||Active?.Combatant.Id!=heroId)throw new Exception("Le duel doit rester jouable après la leçon de rang.");
+            var hero=Active.Combatant;
+            var spell=hero.Skills.Single(s=>s.Key==PorteurInnate.Key);
+            var order=hero.Mana>=spell.ManaCost&&spell.LegalTargetIds?.Contains(wolfId)==true
+                ?new SideBattleSession.Order(PorteurInnate.Key,heroId,wolfId)
+                :Active.BasicAttack?.LegalTargetIds.Contains(wolfId)==true
+                    ?new SideBattleSession.Order(TacticalBasicAttack.Key,heroId,wolfId)
+                    :new SideBattleSession.Order("move",heroId,Rank:"front");
+            var more=session.Send(order).GetAwaiter().GetResult().Events;
+            Enqueue(more);panel="";selection=null;Next();
+        }
+        if(phase!="action"||cue==null||!cue.Impacts.Any(i=>i.CombatantId==wolfId&&i.Defeated))
+            throw new Exception("Le duel doit livrer un impact létal réel après la leçon.");
         AdvanceReplayTime(contactAt-elapsed+.02f);
         if(life[wolfId]!=0||!hit||EnemyDeathDuringFeedback(wolfId)!=new EnemyDeathReadout(1,false)||
             !PositionImpactReadouts(FeedbackAge,impactHold,reduced).Any(r=>r.Target==wolfId&&r.Line.ImpactDamage&&r.Alpha>.98f)||buttons.Count!=0)
@@ -1402,8 +1419,8 @@ public partial class SideBattle
             throw new Exception("La disparition doit démarrer uniquement après le dernier chiffre de dégâts.");
         GD.Print("BATTLE_FEEDBACK_DELAYED_DEATH_OK : mort réelle et chiffre au contact, puis disparition après lecture.");
         Drain();
-        if(!Ended||view.Status!="Completed"||life[wolfId]!=0||view.RoundNumber!=5)
-            throw new Exception("Le dernier Perce-nuit doit gagner réellement le combat au cinquième tour.");
+        if(!Ended||view.Status!="Completed"||life[wolfId]!=0)
+            throw new Exception("La dernière attaque doit gagner réellement le combat après la leçon.");
         GD.Print("CLEARING_RANK_RANGE_VICTORY_OK");
         VerifyPerceNuit();
         GD.Print("CLEARING_TUTORIAL_OK");
@@ -1826,16 +1843,17 @@ public partial class SideBattle
         // Real attack resolver, no tutorial or new encounter connected to Temple.
         var actual=ClearingEncounter.Start("Test",DateTimeOffset.UtcNow).RequireActiveTacticalCombat();
         var target=actual.Allies.Single();var wolf=actual.Enemies.Single();
-        target.DebugSetVitals(100,0);
+        int initialVitality=target.MaxVitality;
+        target.DebugSetVitals(initialVitality,0);
         target.GrantPriestessBlessing();
         var resolver=new Leds.GameEngine.Application.Combats.Effects.CombatSkillEffectResolver();
         wolf.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
-        int raw=TacticalBasicAttack.DamageAgainst(wolf,target);
+        int raw=TacticalBasicAttack.DamageAgainst(wolf,target,actual.UsesCampaignBalance);
         resolver.Resolve(actual,wolf,TacticalBasicAttack.For(wolf),[target]);
-        if(target.CurrentVitality!=100-(raw/2+raw%2)||target.HasPriestessBlessing)
+        if(target.CurrentVitality!=initialVitality-(raw/2+raw%2)||target.HasPriestessBlessing)
             throw new Exception("Résolution du premier impact de combat incorrecte.");
         resolver.Resolve(actual,wolf,TacticalBasicAttack.For(wolf),[target]);
-        if(target.CurrentVitality!=100-(raw/2+raw%2)-raw)
+        if(target.CurrentVitality!=initialVitality-(raw/2+raw%2)-raw)
             throw new Exception("Le second impact du vrai résolveur doit être entier.");
         GD.Print("PRIESTESS_BLESSING_COMBAT_OK : transfert, reprise, premier coup et garde, second entier, aucun effet sur coût PV.");
     }

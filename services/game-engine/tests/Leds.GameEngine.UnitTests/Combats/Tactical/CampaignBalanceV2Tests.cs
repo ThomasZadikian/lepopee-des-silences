@@ -1,0 +1,81 @@
+using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats.Typing;
+
+namespace Leds.GameEngine.UnitTests.Combats.Tactical;
+
+public sealed class CampaignBalanceV2Tests
+{
+    [Theory]
+    [InlineData(0,200)]
+    [InlineData(50,200)]
+    [InlineData(100,100)]
+    [InlineData(200,50)]
+    public void InverseDefenseHasExplicitFloor(int defense,int expected)
+        => Assert.Equal(expected,CampaignCombatBalance.Damage(10,100,defense));
+
+    [Fact]
+    public void EveryBasicAttackIsPhysicalEvenForHizumi()
+    {
+        var hero=Combatant.Create(CombatantId.New(),"character.mane","Hizumi",CombatantSide.Player,"Support",
+            1000,1000,0,0,400,0,attackPower:55,magicAttack:140,maxMana:400,sourceDefinitionKey:"character.mane");
+        Assert.Equal("Physical",TacticalBasicAttack.For(hero).Category);
+        Assert.Equal(55,TacticalBasicAttack.Power(hero));
+    }
+
+    [Fact]
+    public void CampaignInnatesUseApprovedMana()
+    {
+        Assert.Equal(63,CampaignCombatBalance.Skill(PorteurInnate.Skill()).ManaCost);
+        Assert.Equal(57,CampaignCombatBalance.Skill(MinaCombatKit.Skills([]).Single()).ManaCost);
+        Assert.Equal(67,CampaignCombatBalance.Skill(SatyrTalents.Skills([]).Single()).ManaCost);
+        Assert.Equal(47,CampaignCombatBalance.Skill(ManeTalents.Skills([]).Single()).ManaCost);
+    }
+
+    [Fact]
+    public void CampaignRarityBudgetIsAppliedOnce()
+    {
+        var enemy=CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey);
+        Assert.Equal("Uncommon",enemy.Rarity);
+        Assert.Equal(1320,enemy.MaxVitality);
+        Assert.Equal(880,enemy.EffectiveAttackPower+enemy.EffectiveDefense+enemy.EffectiveMagicAttack+enemy.EffectiveMagicDefense+enemy.EffectiveSpeed);
+        Assert.Equal(80,enemy.PermanentSkills.Single().ManaCost);
+    }
+
+    [Fact]
+    public void LiveProfileUsesInverseDamageAndSurvivesPersistence()
+    {
+        var skill=CombatantSkill.Create("test.power","Coup","Damage","SingleEnemy","Damage",0,0,10,category:"Physical",emotionalRegister:"Neutral");
+        var hero=Combatant.Create(CombatantId.New(),"hero","Héros",CombatantSide.Player,"Fighter",850,850,0,0,250,0,[skill],attackPower:100,defense:100,speed:100,maxMana:250,magicAttack:100);
+        hero.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
+        var target=Combatant.CreateEnemy("target","Cible","Guard",1000,defense:200,speed:1);
+        var fight=TacticalCombat.Create(CombatId.New(),RunId.New(),RoomId.New(),NodeId.New(),
+            [(hero,new SideBattlePosition(SideBattleRank.Front,0))],[(target,new SideBattlePosition(SideBattleRank.Front,0))],DateTime.UtcNow,
+            emotionalAffinityMatrix:ElementalCombatRules.Matrix,campaignBalance:true);
+        Assert.True(fight.UsesCampaignBalance);
+        new CombatSkillEffectResolver().Resolve(fight,hero,skill,[target]);
+        Assert.Equal(950,target.CurrentVitality);
+        var restored=TacticalCombatPersistenceMapper.ToDomain(TacticalCombatPersistenceMapper.ToEntity(fight,fight.RunId.Value),fight.EmotionalAffinityMatrix);
+        Assert.True(restored.UsesCampaignBalance);
+        Assert.Equal(950,restored.Enemies.Single().CurrentVitality);
+    }
+
+    [Theory]
+    [InlineData("Common",600)]
+    [InlineData("Uncommon",800)]
+    [InlineData("Rare",950)]
+    [InlineData("Epic",1100)]
+    [InlineData("Legendary",1250)]
+    [InlineData("Chromatic",1500)]
+    public void CommonSpecReceivesExactlyOneRarityBudget(string rarity,int budget)
+    {
+        var enemy=CampaignEnemyCatalog.Spawn(AnnexEnemySkills.Mue,0,rarity);
+        Assert.Equal(budget,enemy.EffectiveAttackPower+enemy.EffectiveDefense+enemy.EffectiveMagicAttack+enemy.EffectiveMagicDefense+enemy.EffectiveSpeed);
+        Assert.Equal(2,enemy.EffectiveFocus);
+    }
+}

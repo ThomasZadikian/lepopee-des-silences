@@ -12,10 +12,11 @@ public static class TacticalBasicGuard
 
     public static bool Is(CombatantSkill skill) => skill.Key == Key;
 
-    public static CombatantSkill For(Combatant actor)
+    public static CombatantSkill For(Combatant actor,bool campaignBalance=false)
     {
         // Keep authored training setups and existing starter guard values; the
         // old loadout item no longer controls availability or costs.
+        if(campaignBalance)return Create(CampaignCombatBalance.BasicGuard);
         var existing = actor.PermanentSkills.FirstOrDefault(skill =>
             string.Equals(skill.Key, LegacyKey, StringComparison.OrdinalIgnoreCase));
         return existing is { BasePower: > 0 } && existing.BasePower != DefaultPower

@@ -7,8 +7,8 @@ public static class CampaignStarterRoster
 
     public static IReadOnlyList<Entry> Create() =>
     [
-        new("mina", "Mina", "Folie", new CompanionKitSpec(85, 12, 7, 0, 13, 13, 5, 85, 0, [], 8, 8)),
-        new("thomas", "Thomas", "Silence", new CompanionKitSpec(110, 15, 12, 3, 8, 8, 2, 65, 0, [], 12, 10)),
-        new("mane", "Mané", "Rupture", new CompanionKitSpec(80, 10, 7, 0, 12, 12, 6, 100, 0, [], 15, 11)),
+        new("mina", "Mina", "Folie", new CompanionKitSpec(920, 145, 85, 0, 92, 92, 4, 320, 0, [], 80, 98)),
+        new("thomas", "Thomas", "Silence", new CompanionKitSpec(800, 80, 70, 0, 99, 99, 1, 370, 0, [], 160, 91)),
+        new("mane", "Mané", "Rupture", new CompanionKitSpec(1000, 55, 60, 0, 100, 100, 2, 400, 0, [], 140, 145)),
     ];
 }

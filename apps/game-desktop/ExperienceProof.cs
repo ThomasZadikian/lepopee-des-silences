@@ -333,16 +333,19 @@ internal static class ExperienceProof
         Guid hero=team["character.player.self"].Id,priest=team["character.mane"].Id,
              sage=team["character.thomas"].Id,mina=team["character.mina"].Id;
         var enemy=start.Enemies.First().Combatant.Id;
+        int attackBudget=(start.Enemies.Sum(e=>e.Combatant.CurrentVitality+e.Combatant.Guard)+3)/4;
+        int careBudget=(start.Allies.Sum(e=>e.Combatant.MaxVitality)+15)/16;
+        int shield=careBudget/3,healed=careBudget-shield;
         var end=start with {Status="Completed",Enemies=start.Enemies.Select(e=>e with{
             Combatant=e.Combatant with{CurrentVitality=0}}).ToArray()};
         var rewards=new JourneyExperience();
         var meter=new CombatExperience(start);
         TacticalCombatEventDto scan=new("Skill",sage,"Satyr",CombatArts.AnalyseSkill,"Analyse",enemy,[]);
-        meter.Observe([new("Skill",hero,"Porteur",null,null,enemy,[new(enemy,32,false)]),
+        meter.Observe([new("Skill",hero,"Porteur",null,null,enemy,[new(enemy,attackBudget,false)]),
             new("Item",mina,"Mina",null,null,hero,[new(hero,0,false)]),scan,scan,
-            new("Skill",priest,"Hizumi",null,null,hero,[new(hero,0,false,GuardGranted:12)]),
-            new("Skill",enemy,"Veilleur",null,null,hero,[new(hero,23,false,GuardAbsorbed:12)]),
-            new("Skill",priest,"Hizumi",null,null,hero,[new(hero,-23,false)])],end);
+            new("Skill",priest,"Hizumi",null,null,hero,[new(hero,0,false,GuardGranted:shield)]),
+            new("Skill",enemy,"Veilleur",null,null,hero,[new(hero,healed,false,GuardAbsorbed:shield)]),
+            new("Skill",priest,"Hizumi",null,null,hero,[new(hero,-healed,false)])],end);
         foreach(var status in new[]{"Failed","Fled","Active"})
             Check(meter.Commit(rewards,"trial",end with{Status=status}).Count==0,"Récompense sans victoire.");
         var preview=meter.Preview(rewards,"trial",end);
@@ -359,13 +362,13 @@ internal static class ExperienceProof
         var ko=new CombatExperience(down);
         var outcome=end with {Allies=down.Allies.Select(u=>u.Combatant.Id==hero?
             u with{Combatant=u.Combatant with{CurrentVitality=0}}:u).ToArray()};
-        ko.Observe([new("Skill",hero,"Porteur",null,null,enemy,[new(enemy,32,false)])],outcome);
+        ko.Observe([new("Skill",hero,"Porteur",null,null,enemy,[new(enemy,attackBudget,false)])],outcome);
         var final=ko.Commit(new JourneyExperience(),"test.ko",outcome);
         Check(final.Count==3&&!final.Any(g=>g.Owner=="character.mina")&&
             final.Single(g=>g.Owner=="character.player.self").Amount==78,"Éligibilité après K.O.");
         var ticks=new CombatExperience(start);
         ticks.Observe([new("Tick",enemy,"Veilleur",null,null,enemy,
-            [new(enemy,32,false,PeriodicEffect:new("Feu",[mina]))])],end);
+            [new(enemy,attackBudget,false,PeriodicEffect:new("Feu",[mina]))])],end);
         Check(ticks.Commit(new JourneyExperience(),"test.periodic",end)
             .Single(g=>g.Owner=="character.mina").Amount==78,"Crédit de dégâts périodiques.");
         GD.Print("CONTRIBUTION_XP_OK");

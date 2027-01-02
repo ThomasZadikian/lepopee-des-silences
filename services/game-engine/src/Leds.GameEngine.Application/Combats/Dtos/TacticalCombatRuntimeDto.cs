@@ -109,7 +109,7 @@ public sealed record TacticalCombatRuntimeDto(
         }
         foreach(var skill in combat.Allies.Concat(combat.Enemies).SelectMany(unit=>unit.Skills))
             if(descriptions.TryGetValue(skill.Key,out var text))
-                descriptions[skill.Key]=BattleSkillDescriptions.WithoutBasePower(text,skill.SkillType=="Damage"?skill.BasePower:null);
+                descriptions[skill.Key]=BattleSkillDescriptions.WithoutBasePower(combat.UsesCampaignBalance?text.Replace("10 points de garde","100 points de garde").Replace("100 PV, 20 garde","1 000 PV, 200 garde").Replace("15 garde à tous","150 garde à tous"):text,skill.SkillType=="Damage"?skill.BasePower:null);
         return descriptions.Count == 0 ? null : descriptions;
     }
 
@@ -171,6 +171,7 @@ public sealed record TacticalCombatRuntimeDto(
         var targets = combatant.Skills.ToDictionary(skill => skill.Key, skill => skill);
         runtime = runtime with
         {
+            RarityStatBonusPercent = combat.UsesCampaignBalance&&combatant.Side==CombatantSide.Enemy ? (int)Math.Round((CampaignCombatBalance.RarityBudget(combatant.Rarity??"Common")/600m-1)*100) : runtime.RarityStatBonusPercent,
             EffectiveAttackRegister = combat.HasNeutralBasicAttack(combatant)
                 ? EmotionalType.Neutral.ToString().ToLowerInvariant() : runtime.EffectiveAttackRegister,
             Skills = [.. runtime.Skills
@@ -183,7 +184,7 @@ public sealed record TacticalCombatRuntimeDto(
         var concealed = TacticalCombat.IsHallHimlit(combatant);
         if (concealed) runtime = runtime with { EnemyTalents = null };
         var enemyTalents = runtime.EnemyTalents;
-        var guard = TacticalBasicGuard.For(combatant);
+        var guard = TacticalBasicGuard.For(combatant,combat.UsesCampaignBalance);
         return new TacticalCombatantRuntimeDto(
             Combatant: runtime,
             HasActed: turn.HasActed,

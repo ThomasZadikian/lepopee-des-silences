@@ -43,17 +43,18 @@ internal static class PrologueFollyEncounter
     internal static Run StartWithEnemies(string name,DateTimeOffset now,NativePrologueInventory inventory,string seed,Combatant[] enemies,
         (string Owner,IReadOnlyCollection<string> Keys)? previewTalents=null)
     {
-        var p=inventory.EffectiveStatsFor("porteur");
+        int? DraftPoints(string key)=>previewTalents is {} draft&&draft.Owner==(key=="porteur"?"character.player.self":"character."+key)?draft.Keys.Count:null;
+        var p=inventory.EffectiveStatsFor("porteur",DraftPoints("porteur"));
         var heroes=new List<(string Key,string Name,string Register,RunCharacterStatSnapshot Stats)>
         {
-            ("porteur",name,"Neutral",RunCharacterStatSnapshot.Create(inventory.MaxVitalityFor("porteur"),p.AttackPower,p.Defense,p.StartingGuard,p.Speed,p.Initiative,p.Focus,p.Mana,p.Charge,p.MagicAttack,p.MagicDefense,p.Movement))
+            ("porteur",name,"Neutral",RunCharacterStatSnapshot.Create(p.MaxVitality,p.AttackPower,p.Defense,p.StartingGuard,p.Speed,p.Initiative,p.Focus,p.Mana,p.Charge,p.MagicAttack,p.MagicDefense,p.Movement))
         };
         foreach(var entry in CampaignStarterRoster.Create().OrderBy(e=>e.Slug=="mane"?2:e.Slug=="thomas"?1:0))
         {
             if(seed==MarshHunter.Key&&entry.Slug=="mane")continue;
-            var c=inventory.EffectiveStatsFor(entry.Slug);
+            var c=inventory.EffectiveStatsFor(entry.Slug,DraftPoints(entry.Slug));
             heroes.Add((entry.Slug,entry.Slug switch {"mina"=>"Mina Omoncul","thomas"=>"Satyr Omoncul",_=>"Hizumi Mastore"},"Neutral",
-                RunCharacterStatSnapshot.Create(inventory.MaxVitalityFor(entry.Slug),c.AttackPower,c.Defense,c.StartingGuard,c.Speed,c.Initiative,c.Focus,c.Mana,c.Charge,c.MagicAttack,c.MagicDefense)));
+                RunCharacterStatSnapshot.Create(c.MaxVitality,c.AttackPower,c.Defense,c.StartingGuard,c.Speed,c.Initiative,c.Focus,c.Mana,c.Charge,c.MagicAttack,c.MagicDefense)));
         }
         var snapshots=heroes.Select(h=>RunCharacterSnapshot.Create(Guid.NewGuid(),h.Key=="porteur"?"character.player.self":"character."+h.Key,h.Name,h.Stats,[],emotionalRegisterCode:h.Register)).ToArray();
         foreach(var member in snapshots)
@@ -72,7 +73,7 @@ internal static class PrologueFollyEncounter
         {
             var v=heroes[i].Stats;
             var ally=Combatant.Create(CombatantId.New(),s.DefinitionKey,s.DisplayName,CombatantSide.Player,"Protagonist",
-                v.MaxVitality,inventory.VitalityFor(heroes[i].Key),v.StartingGuard,v.StartingGuard,inventory.ManaFor(heroes[i].Key),v.Charge,
+                v.MaxVitality,Math.Min(v.MaxVitality,inventory.VitalityFor(heroes[i].Key)),v.StartingGuard,v.StartingGuard,Math.Min(v.Mana,inventory.ManaFor(heroes[i].Key)),v.Charge,
                 attackPower:v.AttackPower,defense:v.Defense,speed:v.Speed,focus:v.Focus,maxMana:v.Mana,magicAttack:v.MagicAttack,
                 magicDefense:v.MagicDefense,movement:v.Movement,characterInstanceId:s.CharacterId,sourceDefinitionKey:s.DefinitionKey);
             if(heroes[i].Key=="porteur"&&inventory.EquippedForest("porteur",Leds.Catalog.Domain.Items.ForestSlot.Relic)?.DefinitionKey==Leds.Catalog.Domain.Items.NoOoluthEquipment.EmperorTrinket)
@@ -85,7 +86,7 @@ internal static class PrologueFollyEncounter
             HitCounterDoubleDamageEnabled:false,FirstHitCriticalEnabled:false,LowHpDamageAmplificationEnabled:false,
             DotDurationExtensionTicks:0,DuelDamageAsymmetryEnabled:false,DotMagnitudeBonus:0,HealingBlocked:false,
             FalaiseWindEnabled:false,PostDeathBasicAttackOnlyEnabled:false,TapisPropreEnabled:false,ThirdCupHealCorruptionEnabled:false,
-            PresentationsEnabled:false,MiroirEnabled:false,ForgottenSkillKey:null);
+            PresentationsEnabled:false,MiroirEnabled:false,ForgottenSkillKey:null,CampaignBalance:true);
         run.StartTacticalCombat(new TacticalCombatFactory().CreateFromRoster(CombatId.New(),roster,room,site.Id,run,now.UtcDateTime));
         return run;
     }
@@ -124,15 +125,15 @@ internal static class PrologueFollyEncounter
         int before=targets.Sum(t=>t.CurrentVitality+t.Guard);
         resolver.Resolve(fight,particle,whisper,targets);
         int delta=before-targets.Sum(t=>t.CurrentVitality+t.Guard);
-        if(delta<=0||delta>50)throw new Exception($"Chuchotement : dommages de zone incohérents ({delta}).");
+        if(delta<=0||delta>targets.Sum(t=>CampaignCombatBalance.Damage(whisper.BasePower,particle.EffectiveMagicAttack,t.EffectiveMagicDefense))*2)throw new Exception($"Chuchotement : dommages de zone incohérents ({delta}).");
         var giant=StartSalamander("Test Hisore",DateTimeOffset.UtcNow,inventory).RequireActiveTacticalCombat();
         var salamander=giant.Enemies.Single();
-        if(salamander.DisplayName!="Salamandre géante"||salamander.MaxVitality!=280||salamander.MaxMana!=140||salamander.Mana!=140||giant.RankOf(salamander)!=SideBattleRank.Middle||salamander.Rarity!="Uncommon"||
-           salamander.EnemyTalents?.Progression.Level!=2||salamander.EffectiveAttackPower!=9||
-           salamander.EffectiveDefense!=8||salamander.EffectiveMagicAttack!=12||salamander.EffectiveMagicDefense!=9||
-           salamander.EffectiveSpeed!=7||salamander.EffectiveFocus!=2)
+        if(salamander.DisplayName!="Salamandre géante"||salamander.MaxVitality!=1320||salamander.MaxMana!=513||salamander.Mana!=513||giant.RankOf(salamander)!=SideBattleRank.Middle||salamander.Rarity!="Uncommon"||
+           salamander.EnemyTalents?.Progression.Level!=2||salamander.EffectiveAttackPower!=147||
+           salamander.EffectiveDefense!=235||salamander.EffectiveMagicAttack!=205||salamander.EffectiveMagicDefense!=148||
+           salamander.EffectiveSpeed!=145||salamander.EffectiveFocus!=3)
             throw new Exception("Caractéristiques définitives de la Salamandre géante absentes.");
-        if(salamander.Skills.Single().ManaCost!=19||salamander.Skills.Single().BasePower!=9||salamander.Skills.Single().DisplayName!="Gerbe de flamme"||ElementalCombatRules.SkillElement(salamander.Skills.Single())!=EmotionalType.Fire||
+        if(salamander.Skills.Single().ManaCost!=80||salamander.Skills.Single().BasePower!=9||salamander.Skills.Single().DisplayName!="Gerbe de flamme"||ElementalCombatRules.SkillElement(salamander.Skills.Single())!=EmotionalType.Fire||
            salamander.EnemyTalents.Entries.Count!=2||!salamander.EnemyTalents.Entries.Any(e=>e.Name=="Aura brûlante"))
             throw new Exception("Talents de la Salamandre géante absents.");
         foreach(var ally in giant.Allies)
@@ -161,12 +162,12 @@ internal static class PrologueFollyEncounter
         }
         foreach(var pulse in seen.Where(e=>e.SkillKey==PrologueEnemySkills.BurningAura))
             if(!pulse.Automatic||pulse.ActorId!=boss.Id.Value||pulse.Impacts.Count!=4||
-               pulse.Impacts.Any(i=>i.VitalityDelta+i.GuardAbsorbed!=4||i.PeriodicEffect?.EffectKey!=PrologueEnemySkills.BurningAura))
+               pulse.Impacts.Any(i=>i.VitalityDelta+i.GuardAbsorbed!=CampaignCombatBalance.Damage(CampaignCombatBalance.AuraPower,boss.EffectiveMagicAttack,actual.Allies.Single(a=>a.Id.Value==i.CombatantId).EffectiveMagicDefense)||i.PeriodicEffect?.EffectKey!=PrologueEnemySkills.BurningAura))
                 throw new Exception("L’aura doit être un effet léger distinct, automatique et global.");
         casts=seen.Count(e=>e.SkillKey==PrologueEnemySkills.FlameBreath&&e.Impacts.Count==4);
         if(pulses!=2||casts<1||seen.Count(e=>e.ActorId==boss.Id.Value&&e.Kind=="Turn")!=pulses)
             throw new Exception("Aura ou gerbe non exécutée durant deux tours ennemis réels.");
-        Godot.GD.Print("GIANT_SALAMANDER_OK : niveau, rareté, 280 PV, 140 PM, Feu, quatre cibles, rangs de départ, aura passive à chaque tour.");
+        Godot.GD.Print("GIANT_SALAMANDER_OK : niveau, rareté, 1 320 PV, 513 PM, Feu, quatre cibles, rangs de départ, aura passive à chaque tour.");
         Godot.GD.Print("PROLOGUE_ENEMIES_OK : deux innés, immunité directe sans immunité périodique, ciblage et dégâts de zone.");
     }
 }

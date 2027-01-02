@@ -62,7 +62,7 @@ internal static class CombatArtActions
             var previews=art.CombatSkillKey==CombatArts.SoothingSkill
                 ? targets.Select(t=>new TacticalTargetPreviewDto(t.Id.Value,"Heal",
                     battle.HealingBlocked?0:CombatArts.SoothingHeal(t),EffectiveManaCost:art.CombatManaCost)).ToArray():null;
-            return new CombatArtRuntimeDto(art.CombatSkillKey!,art.CombatName??art.Name,art.CombatDescription,art.CombatManaCost,
+            return new CombatArtRuntimeDto(art.CombatSkillKey!,art.CombatName??art.Name,battle.UsesCampaignBalance&&art.CombatSkillKey==CombatArts.AnalyseSkill?art.CombatDescription.Replace("5 points","50 points"):art.CombatDescription,art.CombatManaCost,
                 art.CombatSkillKey==CombatArts.VeilSkill?"AllAllies":art.CombatSkillKey==CombatArts.AnalyseSkill?"AllEnemies":art.CombatSkillKey==CombatArts.SoothingSkill?"SingleAlly":"SingleEnemy",
                 targets.Select(t=>t.Id.Value).ToArray(),reason,direction,previews);
         }).ToArray();
@@ -98,7 +98,7 @@ internal static class CombatArtActions
                 break;
             case CombatArts.AnalyseSkill:
                 foreach(var enemy in eligible)run.LearnAnalyzedEnemy(enemy.SourceDefinitionKey);
-                actor.GainGuard(5);
+                actor.GainGuard(battle.UsesCampaignBalance?CampaignCombatBalance.AnalysisGuard:5);
                 break;
             case CombatArts.TelekinesisSkill:
                 var moved=battle.Telekinesis(target,direction!);
