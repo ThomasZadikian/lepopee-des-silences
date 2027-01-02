@@ -13,6 +13,7 @@ internal sealed record PlayerPreferences(bool ReduceMotion=false,bool Parallax=t
     public int AmbienceVolume {get;init;}=65;
     public int EffectsVolume {get;init;}=100;
     public int FootstepsVolume {get;init;}=35;
+    public bool Fullscreen {get;init;}=false;
     internal static readonly bool ForceReduced=OS.GetCmdlineUserArgs().Contains("--reduced-motion");
     internal static readonly bool ForceFlat=OS.GetCmdlineUserArgs().Contains("--no-parallax");
     static readonly bool Testing=OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal));
@@ -54,7 +55,9 @@ internal sealed record PlayerPreferences(bool ReduceMotion=false,bool Parallax=t
     internal bool Save()
     {
         if(!Valid||(!Testing&&!Write(FileName)))return false;
+        bool modeChanged=Current.Fullscreen!=Fullscreen;
         Current=this;
+        if(modeChanged)NativeWindowDisplay.Apply(Fullscreen);
         GameControls.ApplyShortcuts(this);
         ApplyVolume();
         return true;

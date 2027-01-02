@@ -8,7 +8,8 @@ internal sealed partial class PreferencesPanel : Control
     readonly List<Button> actions=[];
     readonly Label[] volumes=new Label[5];
     readonly Label hint;
-    readonly Button? motion,depth,contrast,text;
+    readonly Button? motion,depth,contrast,text,display;
+    bool lastWindowMode;
     readonly Button[] shortcuts=new Button[3];
     readonly string[] names=["Carnet","Carte","Arts"];
     readonly Action<PlayerPreferences,PlayerPreferences> applied;
@@ -73,17 +74,19 @@ internal sealed partial class PreferencesPanel : Control
             void Row(int y,string title,string description)
             {
                 Words(title,724,y,355,36,23);
-                Words(description,724,y+49,570,25,16)
+                Words(description,724,y+34,353,24,16)
                     .AddThemeColorOverride("font_color",new Color("ccc4bb"));
             }
-            Row(155,"Mouvements réduits","Atténuer les effets de caméra et les animations d’ambiance.");
+            Row(155,"Mouvements réduits","Atténuer la caméra et les animations.");
             motion=Add("Mouvement","",1083,152,225,()=>Change(draft with{ReduceMotion=!draft.ReduceMotion}));
-            Row(231,"Parallaxe de la jungle","Décaler la brume et le feuillage pendant la marche.");
-            depth=Add("Profondeur","",1083,228,225,()=>Change(draft with{Parallax=!draft.Parallax}));
-            Row(307,"Contraste renforcé","Accentuer les textes, les cadres et les tracés de la carte.");
-            contrast=Add("Contraste","",1083,304,225,()=>Change(draft with{Contrast=!draft.Contrast}));
-            Row(383,"Dialogues instantanés","Afficher chaque page entière dès le début de la réplique.");
-            text=Add("Lecture","",1083,380,225,()=>Change(draft with{InstantText=!draft.InstantText}));
+            Row(218,"Parallaxe de la jungle","Décaler la brume et le feuillage.");
+            depth=Add("Profondeur","",1083,215,225,()=>Change(draft with{Parallax=!draft.Parallax}));
+            Row(281,"Contraste renforcé","Renforcer les textes et les cadres.");
+            contrast=Add("Contraste","",1083,278,225,()=>Change(draft with{Contrast=!draft.Contrast}));
+            Row(344,"Dialogues instantanés","Afficher toute la réplique immédiatement.");
+            text=Add("Lecture","",1083,341,225,()=>Change(draft with{InstantText=!draft.InstantText}));
+            Row(407,"Mode d’affichage","F11 : basculer pendant le jeu.");
+            display=Add("Affichage","",1083,404,225,()=>Change(draft with{Fullscreen=!draft.Fullscreen}));
             Words("Raccourcis d’exploration",72,499,width-144,54,34,true,true);
             for(int i=0;i<3;i++)
             {
@@ -103,6 +106,7 @@ internal sealed partial class PreferencesPanel : Control
     {
         if(Visible)return;
         previous=GetViewport().GuiGetFocusOwner();
+        lastWindowMode=PlayerPreferences.Current.Fullscreen;
         Show();Change(PlayerPreferences.Current);actions[0].GrabFocus();
     }
     void ResetDraft()
@@ -140,6 +144,8 @@ internal sealed partial class PreferencesPanel : Control
         Toggle(depth!,"Parallaxe",next.Depth,PlayerPreferences.ForceFlat||next.Reduced);
         Toggle(contrast!,"Contraste",next.Contrast);
         Toggle(text!,"Lecture instantanée",next.InstantText);
+        display!.Text=next.Fullscreen?"Plein écran":"Fenêtre maximisée";
+        display.AccessibilityName="Mode d’affichage · "+display.Text;
         Key[] keys=[next.Book,next.Map,next.Arts];
         for(int i=0;i<3;i++)shortcuts[i].AccessibilityName=shortcuts[i].Text=names[i]+"   ·   "+keys[i];
     }
@@ -152,6 +158,10 @@ internal sealed partial class PreferencesPanel : Control
     void Apply()
     {
         var old=PlayerPreferences.Current;
+        // An F11 change is immediate and must not be undone by an unrelated
+        // audio / accessibility draft. A deliberate mode selection still wins.
+        if(audioOnly||draft.Fullscreen==lastWindowMode&&old.Fullscreen!=lastWindowMode)
+            draft=draft with{Fullscreen=old.Fullscreen};
         if(!draft.Save()){hint.Text="Enregistrement impossible. Vérifiez le dossier du jeu ou annulez.";return;}
         Close();applied(old,draft);
     }

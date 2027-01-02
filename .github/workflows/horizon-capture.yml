@@ -35,16 +35,17 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/horizon-captures/combat" "$GITHUB_WORKSPACE/horizon-captures/exploration"
           export XDG_DATA_HOME="$RUNNER_TEMP/horizon-capture-data" XDG_CONFIG_HOME="$RUNNER_TEMP/horizon-capture-config"
-          xvfb-run -a -s '-screen 0 1920x1080x24' timeout 240 "$GODOT" --path . --resolution 1920x1080 --audio-driver Dummy -- --horizon-capture="$GITHUB_WORKSPACE/horizon-captures/combat" | tee "$RUNNER_TEMP/combat.log"
+          xvfb-run -a -s '-screen 0 1920x1080x24' timeout 240 "$GODOT" --path . --windowed --resolution 1920x1080 --audio-driver Dummy -- --horizon-capture="$GITHUB_WORKSPACE/horizon-captures/combat" | tee "$RUNNER_TEMP/combat.log"
           grep -q 'HORIZON_NATIVE_PROOF_OK' "$RUNNER_TEMP/combat.log"
           test -s "$GITHUB_WORKSPACE/horizon-captures/combat/01-normal.png"
           test -s "$GITHUB_WORKSPACE/horizon-captures/combat/04-zone.png"
           test -s "$GITHUB_WORKSPACE/horizon-captures/combat/04c-action-bandeau.png"
-          xvfb-run -a -s '-screen 0 1920x1080x24' timeout 240 "$GODOT" --path . --resolution 1920x1080 --audio-driver Dummy -- --noooluth-preview --noooluth-quest-capture="$GITHUB_WORKSPACE/horizon-captures/exploration" | tee "$RUNNER_TEMP/exploration.log"
-          grep -q 'HORIZON_QUEST_COLLAPSE_OK' "$RUNNER_TEMP/exploration.log"
+          xvfb-run -a -s '-screen 0 1920x1080x24' timeout 240 "$GODOT" --path . --windowed --resolution 1920x1080 --audio-driver Dummy -- --noooluth-preview --noooluth-quest-capture="$GITHUB_WORKSPACE/horizon-captures/exploration" | tee "$RUNNER_TEMP/exploration.log"
+          grep -q 'HORIZON_QUEST_CARDS_OK' "$RUNNER_TEMP/exploration.log"
+          grep -q 'HORIZON_QUEST_COUNTER_CARDS_OK' "$RUNNER_TEMP/exploration.log"
           test -s "$GITHUB_WORKSPACE/horizon-captures/exploration/01-registre.png"
           test -s "$GITHUB_WORKSPACE/horizon-captures/exploration/01c-registre-reduit.png"
-          xvfb-run -a -s '-screen 0 1920x1080x24' timeout 180 "$GODOT" --path . --resolution 1920x1080 --audio-driver Dummy -- --capture "$GITHUB_WORKSPACE/horizon-captures/exploration/00-camp.png"
+          xvfb-run -a -s '-screen 0 1920x1080x24' timeout 180 "$GODOT" --path . --windowed --resolution 1920x1080 --audio-driver Dummy -- --capture "$GITHUB_WORKSPACE/horizon-captures/exploration/00-camp.png"
           test -s "$GITHUB_WORKSPACE/horizon-captures/exploration/00-camp.png"
       - name: Upload unaltered Godot captures
         if: always()

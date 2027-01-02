@@ -7,9 +7,9 @@ internal sealed record QuestDefinition(string Id,string Title,QuestKind Kind,str
     CampaignReward? Reward=null,string? Place=null,bool Trackable=true)
 {
     internal QuestEntry Project(QuestState state,string objective,string[] completed,string? Condition=null,
-        string? RewardText=null,bool ShowReward=true,Vector2? Destination=null,string? PlaceOverride=null,string? EntryId=null)
+        string? RewardText=null,bool ShowReward=true,Vector2? Destination=null,string? PlaceOverride=null,string? EntryId=null,QuestProgress? Progress=null)
         =>new(EntryId??Id,Title,Kind,state,Context,objective,completed,Condition,
-            ShowReward?(RewardText??Reward?.Description):null,Destination,PlaceOverride??Place,Id);
+            ShowReward?(RewardText??Reward?.Description):null,Destination,PlaceOverride??Place,Id,Progress);
 }
 
 internal static class CampaignQuestCatalog

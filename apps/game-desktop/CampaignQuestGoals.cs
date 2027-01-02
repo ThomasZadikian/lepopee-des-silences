@@ -17,7 +17,7 @@ internal sealed record QuestCounterGoal(string QuestId,int Target,Func<NativePro
         string counter=$"{current}/{Target}";
         string objective=done&&CompletionText!=null?CompletionText:string.IsNullOrEmpty(Prefix)?counter:$"{Prefix} ({counter}).";
         return CampaignQuestCatalog.Require(QuestId).Project(CampaignQuestCatalog.State(done,missed:unreachable),objective,
-            Steps?.Invoke(bag)??[],Condition:Condition?.Invoke(bag));
+            Steps?.Invoke(bag)??[],Condition:Condition?.Invoke(bag),Progress:new(current,Target,Prefix));
     }
 }
 

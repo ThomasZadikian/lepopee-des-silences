@@ -28,9 +28,9 @@ public partial class MainMenu
         preferences.Press("Carte");preferences.KeyPress(Key.C); // conflict
         preferences.KeyPress(Key.E); // reserved
         preferences.KeyPress(Key.K);
-        preferences.Press("Lecture");preferences.Press("Contraste");preferences.Press("Appliquer");
+        preferences.Press("Lecture");preferences.Press("Contraste");preferences.Press("Affichage");preferences.Press("Appliquer");
         var data=PlayerPreferences.Current;
-        if(preferences.Visible||!open.HasFocus()||data.Volume!=90||!data.Contrast||!data.InstantText||
+        if(preferences.Visible||!open.HasFocus()||data.Volume!=90||!data.Contrast||!data.InstantText||!data.Fullscreen||
             data.MusicVolume!=80||data.AmbienceVolume!=0||data.EffectsVolume!=90||data.FootstepsVolume!=25||
             NativeUi.VisibleCharacters("Texte",0)!=5||GameControls.Label(GameControls.Map)!="K"||
             !new InputEventKey{Keycode=Key.K,Pressed=true}.IsActionPressed(GameControls.Map)||
@@ -49,7 +49,7 @@ public partial class MainMenu
                 data.InstantText,data.Volume,data.Book,data.Map,data.Arts}));
             var legacy=PlayerPreferences.Read(file);
             if(legacy.Volume!=data.Volume||legacy.Map!=data.Map||legacy.MusicVolume!=100||legacy.AmbienceVolume!=65||
-                legacy.EffectsVolume!=100||legacy.FootstepsVolume!=35)
+                legacy.EffectsVolume!=100||legacy.FootstepsVolume!=35||legacy.Fullscreen)
                 throw new Exception("Migration des anciens paramètres incorrecte.");
             File.WriteAllText(file,"{");
             if(PlayerPreferences.Read(file)!=initial)throw new Exception("Repli sur les réglages par défaut impossible.");
@@ -63,6 +63,7 @@ public partial class MainMenu
         if(PlayerPreferences.Current!=initial||GameControls.Label(GameControls.Map)!="M")throw new Exception("Réglages initiaux perdus.");
         VerifyAudioMix(initial);
         VerifyPauseAudio(initial);
+        NativeWindowDisplay.Verify();
         GD.Print("PREFERENCES_OK");
     }
 

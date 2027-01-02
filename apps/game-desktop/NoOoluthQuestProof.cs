@@ -158,10 +158,34 @@ public partial class NoOoluth
             var followed=inventory.Quests.Visible(ReadQuests());
             var scroll=register.GetNode<ScrollContainer>("QuetesSuivies");
             var list=scroll.GetNode<Control>("ListeSuivie");
-            if(!register.Visible||followed.Length<4||list.GetChildren().OfType<Button>().Count()!=followed.Length||
+            var initialCards=list.GetChildren().OfType<Button>().ToArray();
+            if(!register.Visible||followed.Length!=4||initialCards.Length!=followed.Length||
                 register.Position.X<1000||register.Size.X>212||register.GetGlobalRect().End.Y>941||register.Size.Y>414||
-                scroll.GetVScrollBar().MaxValue<=scroll.GetVScrollBar().Page||!scroll.FollowFocus)
-                throw new Exception("Le registre ne permet pas de consulter tous les suivis dans le cadre d’exploration.");
+                scroll.GetVScrollBar().MaxValue>scroll.GetVScrollBar().Page||!scroll.FollowFocus)
+                throw new Exception("Les quatre cartes séparées doivent être visibles sans défilement.");
+            for(int i=0;i<initialCards.Length;i++)
+            {
+                var card=initialCards[i];
+                if(card.GetNodeOrNull<Label>("Titre")==null||card.GetNodeOrNull<Label>("Objectif")==null||
+                    card.TooltipText.Contains(followed[i].Objective)==false||
+                    !scroll.GetGlobalRect().Encloses(card.GetGlobalRect())||
+                    (i>0&&initialCards[i-1].GetGlobalRect().End.Y>=card.GetGlobalRect().Position.Y))
+                    throw new Exception("Chaque quête doit disposer d’une vraie carte indépendante, sélectionnable, séparée et lisible.");
+            }
+            if(initialCards[0].GetThemeStylebox("normal") is not StyleBoxFlat mainFrame||mainFrame.BorderWidthLeft<=mainFrame.BorderWidthRight)
+                throw new Exception("La quête principale doit posséder son liseré doré.");
+            initialCards.Single(c=>c.Name=="Quete-calf").EmitSignal(Button.SignalName.Pressed);
+            if(inventory.Quests.EffectiveActive(ReadQuests())!="calf")throw new Exception("Le clic sur la carte ne sélectionne pas la quête.");
+            SelectQuestFromMap("pump");
+            // A fifth real authored quest proves overflow without sacrificing the four-card default.
+            if(!p.SurveySite(NoOoluthProgress.Survey.Alignment))throw new Exception("Fixture de cinquième quête impossible.");
+            await Frame("01a-cinq-quetes");
+            followed=inventory.Quests.Visible(ReadQuests());
+            scroll=register.GetNode<ScrollContainer>("QuetesSuivies");
+            list=scroll.GetNode<Control>("ListeSuivie");
+            if(followed.Length!=5||list.GetChildren().OfType<Button>().Count()!=5||
+                scroll.GetVScrollBar().MaxValue<=scroll.GetVScrollBar().Page)
+                throw new Exception("Le registre doit permettre de consulter les quêtes supplémentaires.");
             scroll.ScrollVertical=(int)scroll.GetVScrollBar().MaxValue;await Frame("01b-registre-defile");
             if(scroll.ScrollVertical<=0)throw new Exception("Le registre doit réellement défiler jusqu’aux dernières quêtes.");
             scroll.ScrollVertical=0;
@@ -174,6 +198,7 @@ public partial class NoOoluth
             if(inventory.Quests.Collapsed||register.GetNode<ScrollContainer>("QuetesSuivies").GetNode<Control>("ListeSuivie").GetChildren().OfType<Button>().Count()!=followed.Length)
                 throw new Exception("Le registre déplié doit restituer tous les suivis.");
             GD.Print("HORIZON_QUEST_COLLAPSE_OK");
+            GD.Print("HORIZON_QUEST_CARDS_OK");
             if(NativeProfile.QuestNotices.VisibleNotices.Count!=QuestNoticeQueue.VisibleLimit||NativeProfile.QuestNotices.VisibleNotices.Any(card=>card.Notice.Completed))
                 throw new Exception("Le HUD ne présente pas les nouvelles quêtes simultanées.");
             GD.Print("QUEST_SCROLL_ALL_OK : tous les suivis visibles, défilement natif et focus clavier.");
@@ -198,6 +223,24 @@ public partial class NoOoluth
                 throw new Exception("Reprise du registre interrompue.");
             inventory.Quests.ToggleCollapsed();await Frame("05-replie");
             if(register.Size.Y>60)throw new Exception("Le registre replié occupe toujours son espace complet.");
+            // Counter cards also use the actual Temple projections, not a parsed
+            // label or an independent save counter. Exercise a real change.
+            var templeBag=new NativePrologueInventory();
+            templeBag.VisitTempleRoom("temple");templeBag.IntroduceArtsFromStory();templeBag.ObserveLibraryBook();
+            var counterHud=new QuestRegisterHud(()=>QuestRegistry.Prologue("Explorer",templeBag,"Vestibule"),
+                ()=>templeBag.Quests,()=>true,()=>{},()=>{});
+            hud.AddChild(counterHud);counterHud._Process(.2);
+            Button CounterCard(string id)=>counterHud.GetNode<ScrollContainer>("QuetesSuivies")
+                .GetNode<Control>("ListeSuivie").GetNode<Button>("Quete-"+id);
+            if(CounterCard(NativePrologueInventory.TempleExplorationQuest).GetNode<Label>("Objectif").Text!="1/11"||
+                CounterCard(NativePrologueInventory.LibraryQuest).GetNode<Label>("Progression").Text!="0/3")
+                throw new Exception("Les vrais compteurs doivent rester lisibles sans révéler les entrées.");
+            templeBag.VisitTempleRoom(NativePrologueInventory.TempleRoomKeys.First(k=>k!="temple"));
+            counterHud._Process(.2);
+            if(CounterCard(NativePrologueInventory.TempleExplorationQuest).GetNode<Label>("Objectif").Text!="2/11")
+                throw new Exception("Le compteur doit s’actualiser avec le fait acquis.");
+            counterHud.QueueFree();
+            GD.Print("HORIZON_QUEST_COUNTER_CARDS_OK");
             GD.Print("QUEST_REGISTER_NATIVE_UI_OK");
             GetTree().Quit();
         }

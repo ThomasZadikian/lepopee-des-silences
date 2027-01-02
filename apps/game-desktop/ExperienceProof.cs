@@ -108,7 +108,8 @@ internal static class ExperienceProof
         var rooms=NativePrologueInventory.TempleRoomKeys;
         Check(rooms.Length==11,"Nombre réel de salles du temple.");
         bag.VisitTempleRoom("temple");
-        Check(QuestRegistry.Prologue("Visiter",bag,"Vestibule").Single(q=>q.Id=="temple-exploration").Objective=="1/11","Compteur initial.");
+        var temple=QuestRegistry.Prologue("Visiter",bag,"Vestibule").Single(q=>q.Id=="temple-exploration");
+        Check(temple.Objective=="1/11"&&temple.Progress is {Current:1,Target:11,Description:""},"Compteur initial, projection structurée sans solution.");
         bag.VisitTempleRoom("temple");
         Check(bag.TempleRoomsVisited==1&&bag.ForestGearItems.Count==0,"Une même salle n’avance pas le compteur.");
         foreach(var room in rooms.Where(r=>r!="temple").SkipLast(1))bag.VisitTempleRoom(room);
@@ -165,7 +166,9 @@ internal static class ExperienceProof
         Check(bag.ReadLibraryBook(1)&&bag.ManaFor("thomas")==mana-10&&!bag.ReadLibraryBook(1),"Une lecture coûte dix PM, une seule fois.");
         bag=NativePrologueInventory.Restore(bag.Export());
         Check(bag.ReadLibraryBook(2)&&bag.LibraryBooksRead==2&&bag.Count(TempleLibraryFinds.HemlockKey)==0,"Reprise après le premier volume.");
-        Check(!QuestRegistry.Prologue("Test",bag,"Bibliothèque").Any(q=>q.Id=="temple-relic"),"Ne pas révéler la breloque trop tôt.");
+        var journal=QuestRegistry.Prologue("Test",bag,"Bibliothèque");
+        Check(journal.Single(q=>q.Id==NativePrologueInventory.LibraryQuest).Progress is {Current:2,Target:3}&&
+            !journal.Any(q=>q.Id=="temple-relic"),"Compteur des livres fidèle, ne pas révéler la breloque trop tôt.");
         Check(bag.ReadLibraryBook(3)&&bag.LibraryBooksRead==3&&bag.ManaFor("thomas")==mana-30,"Troisième lecture.");
         Check(bag.Count(TempleLibraryFinds.HemlockKey)==1&&bag.Experience.Read("porteur").Total==30&&bag.Experience.Read("mina").Total==30&&bag.Experience.Read("thomas").Total==30&&bag.Experience.Read("mane").Total==30,"Récompenses de la bibliothèque.");
         Check(QuestRegistry.Prologue("Test",bag,"Bibliothèque").Single(q=>q.Id=="temple-relic").State==QuestState.InProgress,"La breloque est débloquée.");

@@ -3,9 +3,14 @@ using Godot;
 internal enum QuestState { InProgress, Waiting, Ready, Complete, Missed }
 internal enum QuestKind { Main, Secondary, Expedition, Hunt, Mystery, Tertiary }
 
+// Optional, authoritative count projected by the existing counter goal.
+internal sealed record QuestProgress(int Current,int Target,string Description)
+{
+    internal string Text=>$"{Current}/{Target}";
+}
 internal sealed record QuestEntry(string Id,string Title,QuestKind Kind,QuestState State,
     string Context,string Objective,string[] Completed,string? Condition=null,string? Reward=null,
-    Vector2? Destination=null,string? Place=null,string? DefinitionId=null)
+    Vector2? Destination=null,string? Place=null,string? DefinitionId=null,QuestProgress? Progress=null)
 {
     internal bool Open=>State is QuestState.InProgress or QuestState.Waiting or QuestState.Ready;
     internal string Status=>State switch
