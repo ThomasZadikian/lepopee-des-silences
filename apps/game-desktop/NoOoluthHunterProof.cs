@@ -50,11 +50,12 @@ public partial class NoOoluth
         var loss=CampaignBattleTransaction.Begin(checkpoint,CampaignEncounters.Marsh);
         var session=loss.Session;
         bool warned=false,exposed=false;
+        int closedDefense=session.Run.RequireActiveTacticalCombat().Enemies.Single().EffectiveDefense;
         for(int i=0;i<180&&session.View.Status=="Active";i++)
         {
             var enemy=session.Run.RequireActiveTacticalCombat().Enemies.Single();
             warned|=MarshHunter.Aim(enemy)!=null;
-            exposed|=enemy.StatusEffects.Any(e=>e.Key==MarshHunter.Open)&&enemy.EffectiveDefense==1;
+            exposed|=enemy.StatusEffects.Any(e=>e.Key==MarshHunter.Open)&&enemy.EffectiveDefense==Math.Max(0,closedDefense-50);
             await session.Send(new("pass",session.View.ActiveCombatantId!.Value));
         }
         CheckClimate(warned&&exposed&&session.View.Status=="Failed"&&loss.Finish("Failed")==checkpoint,"Cycle de l’affût ou défaite");

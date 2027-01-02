@@ -13,9 +13,9 @@ internal static class MinaDreamProof
         var session=new MinaDreamBattleSession(bag);
         var initial=session.View;
         var mina=initial.Allies.Single().Combatant;
-        if(mina.AttackPower!=12||mina.MagicAttack!=8||mina.MaxVitality!=85||mina.MaxMana!=85||
-            mina.Defense!=7||mina.MagicDefense!=8||mina.Speed!=13||mina.Focus!=5||mina.Guard!=0)
-            throw new Exception("Le profil de départ de Mina doit changer uniquement ses deux attaques.");
+        if(mina.AttackPower!=145||mina.MagicAttack!=80||mina.MaxVitality!=920||mina.MaxMana!=320||
+            mina.Defense!=85||mina.MagicDefense!=98||mina.Speed!=92||mina.Focus!=4||mina.Guard!=0)
+            throw new Exception("Le rêve doit employer la fiche nue de campagne de Mina.");
         var enemy=initial.Enemies.Single();
         var e=enemy.Combatant;
         if(initial.Allies.Single().Combatant.SourceDefinitionKey!="character.mina"||enemy.Level!=17||enemy.Rank!="middle"||

@@ -81,7 +81,7 @@ public static class CampaignCombatBalance
         var rarity=template.SourceDefinitionKey is PrologueEnemySkills.SalamanderKey or GhostEnemySkills.Ghost?"Uncommon":template.Rarity??"Common";
         var factor=EnemyFactor(rarity,template.EnemyTalents?.Progression.Level??1);
         var values=Allocate([s.Attack,s.Defense,s.MagicAttack,s.MagicDefense,s.Speed],factor);
-        var talents=template.EnemyTalents is {} t?t with {Entries=t.Entries.Select(entry=>entry.Name switch {PrologueEnemySkills.BurningAuraName=>entry with {Detail="Au début de chaque tour, inflige des dégâts magiques Feu de puissance 2 à tous les adversaires."},"Jet de porcelaine"=>entry with {Detail="10 puissance physique ; subit 50 % des dégâts réellement infligés."},_=>entry}).ToArray()}:null;
+        var talents=template.EnemyTalents is {} t?t with {Entries=t.Entries.Select(entry=>entry.Name switch {PrologueEnemySkills.BurningAuraName=>entry with {Detail="Au début de chaque tour, inflige des dégâts magiques Feu de puissance 2 à tous les adversaires."},"Jet de porcelaine"=>entry with {Detail="10 puissance physique ; subit 50 % des dégâts réellement infligés."},"Remous"=>entry with {Detail=entry.Detail.Replace("−5 en défense physique","−50 en défense physique")},_=>entry}).ToArray()}:null;
         var enemy=Combatant.CreateEnemy(template.SourceDefinitionKey,template.DisplayName,template.Archetype,Scale(s.PV,factor),
             template.PermanentSkills.Select(Skill).ToArray(),startingGuard:s.Guard,attackPower:values[0],defense:values[1],speed:values[4],
             focus:s.Focus,magicAttack:values[2],magicDefense:values[3],mana:Scale(s.PM,factor),naturalEmotionalType:template.NaturalEmotionalType,
