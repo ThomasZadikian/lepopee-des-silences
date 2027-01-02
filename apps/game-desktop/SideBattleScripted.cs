@@ -48,7 +48,7 @@ public partial class SideBattle
         if(phase!=DialoguePhase)return false;
         var row=NativeUi.ConversationChoices(NativeUi.ConversationFrame);
         var b=new NativeDialogueButton{Text=ScriptedCount<ScriptPage.Length?"Afficher":"Continuer",
-            Position=new(row.End.X-172,row.Position.Y),Size=new(172,row.Size.Y),ZIndex=50};
+            Position=new(row.End.X-172,row.Position.Y),Size=new(172,row.Size.Y),ZIndex=50,CaptionFontSize=NativeUi.ConversationChoiceFont(NativeUi.ConversationFrame)};
         b.Pressed+=()=>{if(!busy&&!b.IsQueuedForDeletion())AdvanceScriptedDialogue();};
         buttons.Add(b);AddChild(b);return true;
     }

@@ -19,7 +19,7 @@ public sealed record ForestEquipmentDefinition(string Key,string Name,ForestSlot
     bool Starter,string? Owner=null,string Rarity="Common",bool PrologueStarter=false,string? Lore=null)
 {
     public bool EncounterOnly=>Key is "marsh-plate" or NoOoluthEquipment.LinedBoots or NoOoluthEquipment.SeasonedCape or NoOoluthEquipment.EmperorTrinket;
-    public string IconKey=>Key switch{"marsh-plate"=>"shop-wrist",NoOoluthEquipment.LinedBoots=>"shop-feet",NoOoluthEquipment.SeasonedCape=>"shop-cape",_=>Key};
+    public string IconKey=>PrologueStarter&&Slot==ForestSlot.MainWeapon&&Owner!=null?"starter-"+Owner:Key switch{"marsh-plate"=>"shop-wrist",NoOoluthEquipment.LinedBoots=>"shop-feet",NoOoluthEquipment.SeasonedCape=>"shop-cape",_=>Key};
     public string EffectLabel=>Key==NoOoluthEquipment.EmperorTrinket?"Perce-nuit : +5 % dégâts, −10 % soins":Bonuses.Label;
     public string? Description=>Lore??(Key==NoOoluthEquipment.EmperorTrinket?"Une simple breloque en acier, vieillie par le temps.":null);
     public bool Fits(string hero)=>Owner==null||Owner==hero;
@@ -42,6 +42,8 @@ public static class NoOoluthEquipment
         =>new("alt-"+key,name,slot,bonus,false);
     static ForestEquipmentDefinition Base(string key,string name,ForestSlot slot,ForestBonuses bonus,string lore)
         =>new("prologue-"+key,name,slot,bonus,false,PrologueStarter:true,Lore:lore);
+    static ForestEquipmentDefinition BasicWeapon(string hero,string name,ForestBonuses bonus,string lore)
+        =>new("prologue-weapon-"+hero,name,ForestSlot.MainWeapon,bonus,false,hero,PrologueStarter:true,Lore:lore);
     public static IReadOnlyList<ForestEquipmentDefinition> All {get;}=Array.AsReadOnly(new[]
     {
         Base("torso","Gilet de fouilles",ForestSlot.Torso,new(Defense:1),"Un gilet de toile épaisse, renforcé de cuir aux endroits les plus exposés."),
@@ -50,6 +52,10 @@ public static class NoOoluthEquipment
         Base("feet","Bottes de marche",ForestSlot.Feet,new(Speed:1),"Des bottes de cuir souple, faites pour les longues heures de marche."),
         Base("hand","Gants de travail",ForestSlot.Hand,new(Attack:1),"Des gants de cuir usé qui assurent une prise ferme sans gêner les gestes."),
         Base("ring","Anneau de fer",ForestSlot.Ring,new(MagicAttack:1),"Un anneau sans ornement, transmis aux voyageurs avant leur première expédition."),
+        BasicWeapon("porteur","Lanterne de voyage",new(Attack:1),"Une lanterne de fer, déjà patinée par les premières expéditions du Porteur."),
+        BasicWeapon("mina","Bracelet de tissu pour Ourson",new(Attack:1),"Une bande de tissu nouée autour de la patte d’Ourson."),
+        BasicWeapon("thomas","Livre de poche",new(MagicAttack:1),"Un petit livre de terrain aux pages couvertes de notes."),
+        BasicWeapon("mane","Sceptre de bois brut",new(MagicAttack:1),"Un sceptre taillé dans un bois léger, sans ornement."),
         S("porteur","Lanterne de l’explorateur",ForestSlot.MainWeapon,new(Attack:2),"porteur"),
         S("mina","Anneau de toile pour Ourson",ForestSlot.MainWeapon,new(Attack:2),"mina"),
         S("thomas","Livre de l’explorateur",ForestSlot.MainWeapon,new(Attack:2),"thomas"),
@@ -91,7 +97,8 @@ public static class NoOoluthEquipment
     });
     static readonly IReadOnlyDictionary<string,ForestEquipmentDefinition> ByKey=All.ToDictionary(d=>d.Key,StringComparer.Ordinal);
     public static ForestEquipmentDefinition? Find(string? key)=>key==null?null:ByKey.GetValueOrDefault(key);
-    public static IEnumerable<ForestEquipmentDefinition> PrologueKit()=>All.Where(d=>d.PrologueStarter);
+    public static IEnumerable<ForestEquipmentDefinition> PrologueKit()=>All.Where(d=>d.PrologueStarter&&d.Owner==null);
+    public static ForestEquipmentDefinition? PrologueWeapon(string hero)=>Find("prologue-weapon-"+hero);
     public static IEnumerable<ForestEquipmentDefinition> ExplorerKit(string hero)=>All.Where(d=>d.Starter&&d.Fits(hero));
     public static IEnumerable<ForestEquipmentDefinition> Stock(ForestShop shop)=>All.Where(d=>!d.Starter&&!d.PrologueStarter&&!d.EncounterOnly&&d.Merchant==shop);
 }

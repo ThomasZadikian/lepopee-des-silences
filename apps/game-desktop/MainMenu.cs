@@ -585,11 +585,9 @@ public partial class MainMenu : Control
     }
     void ResumeSnapshot(NativePrologueSave.Snapshot checkpoint)
     {
-        if(checkpoint.Scene!="noooluth")
-        {
-            var bag=NativePrologueInventory.Restore(checkpoint.Bag);
-            if(bag.GrantPrologueKit())checkpoint=checkpoint with{Bag=bag.Export()};
-        }
+        var bag=NativePrologueInventory.Restore(checkpoint.Bag);
+        if((checkpoint.Scene!="noooluth"||bag.PrologueEquipmentGranted)&&bag.GrantPrologueKit())
+            checkpoint=checkpoint with{Bag=bag.Export()};
         NativeProfile.NewPrologue=false;NativeProfile.ArrivingFromClearing=false;
         NativeProfile.QuestNotices=new();NativeProfile.VeilCycle=new();
         NativeProfile.Resume=checkpoint;NativeProfile.ResumeCamp=false;

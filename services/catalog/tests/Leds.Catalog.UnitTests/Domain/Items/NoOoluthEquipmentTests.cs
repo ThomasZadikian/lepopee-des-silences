@@ -8,12 +8,35 @@ public sealed class NoOoluthEquipmentTests
     [Fact]
     public void PrologueKit_ContainsSixDescribedCommonPiecesIndependentOfForestGift()
     {
-        var kit = NoOoluthEquipment.All.Where(d=>d.Key.StartsWith("prologue-", StringComparison.Ordinal)).ToArray();
+        var kit = NoOoluthEquipment.PrologueKit().ToArray();
         kit.Should().HaveCount(6).And.OnlyHaveUniqueItems(d=>d.Slot);
         kit.Should().OnlyContain(d=>d.Rarity=="Common" && d.Owner==null && d.Description!=null && d.Bonuses!=default);
         kit.Select(d=>d.Slot.ToString()).Should().BeEquivalentTo(["Torso","Belt","Legs","Feet","Hand","Ring"]);
         NoOoluthEquipment.ExplorerKit("porteur").Should().NotContain(d=>d.Key.StartsWith("prologue-"));
         Enum.GetValues<ForestShop>().SelectMany(NoOoluthEquipment.Stock).Should().NotContain(d=>d.Key.StartsWith("prologue-"));
+    }
+
+    [Theory]
+    [InlineData("porteur", "Lanterne", 1, 0)]
+    [InlineData("mina", "Ourson", 1, 0)]
+    [InlineData("thomas", "Livre", 0, 1)]
+    [InlineData("mane", "Sceptre", 0, 1)]
+    public void PrologueWeapon_IsPersonalAndWeakerThanTheExplorerGift(
+        string hero, string name, int attack, int magicAttack)
+    {
+        var weapon = NoOoluthEquipment.PrologueWeapon(hero)!;
+        weapon.Name.Should().Contain(name);
+        weapon.Owner.Should().Be(hero);
+        weapon.Slot.Should().Be(ForestSlot.MainWeapon);
+        weapon.Rarity.Should().Be("Common");
+        weapon.PrologueStarter.Should().BeTrue();
+        weapon.Fits("another-hero").Should().BeFalse();
+        weapon.Description.Should().NotBeNullOrEmpty();
+        weapon.Bonuses.Should().Be(new ForestBonuses(Attack: attack, MagicAttack: magicAttack));
+        NoOoluthEquipment.Find(weapon.IconKey).Should().BeSameAs(
+            NoOoluthEquipment.ExplorerKit(hero).Single(d=>d.Slot==ForestSlot.MainWeapon));
+        NoOoluthEquipment.PrologueKit().Should().NotContain(weapon);
+        Enum.GetValues<ForestShop>().SelectMany(NoOoluthEquipment.Stock).Should().NotContain(weapon);
     }
 
     [Fact]

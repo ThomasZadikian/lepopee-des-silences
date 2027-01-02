@@ -9,8 +9,14 @@ Base : `feature/noooluth-exploration`, commit `cbcd6c1`. Le Palais de l'acte III
 - L'API refuse les nouvelles traversées historiques même si les anciens drapeaux de publication sont configurés. Les données existantes ne sont pas supprimées ; les lectures d'archive authentifiées restent possibles. Le catalogue ne republie pas l'ancien Hall et exclut ses définitions des listes actives.
 - Aucun changement de schéma/aucune migration destructive. Les données des bases déjà déployées ne sont pas modifiées par cette branche ; seules les sources versionnées obsolètes et leurs usages actifs sont retirés. Les lecteurs et champs historiques nécessaires à la compatibilité des sauvegardes restent conservés jusqu'à preuve de leur inutilité.
 
+## Candidat combiné Horizon (02/01/2027)
+
+Les correctifs d95073e de No’Ooluth ont été repris dans la candidate : dialogues compacts, sélection directe des rangs, textes d’impact flottants, états visibles distincts de la connaissance Analyse et armes de départ. Le seul conflit touchait un test de présentation ; les contrôles historiques retirés ne sont pas réintroduits. Les anciennes règles et données backend encore nécessaires aux lectures d’archive restent à auditer et à retirer progressivement, sans migration destructive.
+
 ## Contrôles de livraison
 
 - Tests moteur, catalogue et Player, contrats API, recette native complète et export Windows.
 - Exécuter aussi le test PostgreSQL `RetiredHallRowsAreArchivedButNeverListedAsPlayable` dans CI.
-- Avant fusion ultérieure : exiger CI et export Windows verts sur le même commit, tester l'exécutable puis rebaser sur la branche commune sans écraser d'autres travaux. **Retirer les deux réglages `use_custom_user_dir` / `custom_user_dir_name` de la candidate pour la fusion**, en testant la compatibilité des sauvegardes. Ils isolent volontairement les essais Windows de la branche candidate des véritables parties.
+- Avant fusion ultérieure : exiger CI et export Windows verts sur le même commit (la seule exception acceptée par Thomas pour les candidats est la limitation SonarCloud des branches non principales), tester l'exécutable puis rebaser sur la branche commune sans écraser d'autres travaux. **Retirer les deux réglages `use_custom_user_dir` / `custom_user_dir_name` de la candidate pour la fusion**, en testant la compatibilité des sauvegardes. Ils isolent volontairement les essais Windows de la branche candidate des véritables parties.
+
+Le 02/01, le jeton SonarCloud a été renouvelé. L’analyse peut démarrer ; le statut Quality Gate sur la branche non principale est toutefois refusé par l’organisation. Ce contrôle reste configuré et son résultat est reporté séparément ; Thomas a confirmé que cette limitation externe ne bloque pas la préparation ni les tests des candidats jouables.

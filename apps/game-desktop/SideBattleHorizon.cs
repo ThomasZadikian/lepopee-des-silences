@@ -67,7 +67,7 @@ public partial class SideBattle
         if(e.Key==CombatArts.VeilStatus)t--;
         return Math.Max(1,(t+(long)CombatTime.TicksPerTurn-1)/CombatTime.TicksPerTurn)+"t";
     }
-    private CombatantStatusEffectDto[] HorizonOrdered(CombatantRuntimeDto c)=>c.StatusEffects
+    private CombatantStatusEffectDto[] HorizonOrdered(CombatantRuntimeDto c)=>VisibleStatuses(c)
         .OrderBy(HorizonBeneficial).ThenByDescending(e=>e.Key==CampaignStatusCatalog.ParalysisKey)
         .ThenByDescending(IsPeriodicChip).ToArray();
     private void HorizonChip(CombatantRuntimeDto c,CombatantStatusEffectDto? e,Rect2 r,int overflow=0)
@@ -145,22 +145,27 @@ public partial class SideBattle
     }
     private void HorizonRankLines()
     {
-        if(stage==BattleStage.MinaDream)return;
+        if(stage==BattleStage.MinaDream&&panel!="move")return;
         var current=HorizonTurnSeat();
         foreach(var lane in HorizonLanes(HorizonLayout.SoloBoss(seats)))
         {
-            DrawPolygon(lane.Ribbon,lane.Colors);
+            bool picking=phase=="ready"&&panel=="move"&&lane.Ally;
+            string rank=RankOrder[2-lane.Rank];
+            bool legal=picking&&CanMoveTo(rank);
+            bool selected=picking&&rankCursor==rank;
             bool active=current!=null&&current.Ally==lane.Ally&&current.Rank==lane.Rank;
-            if(active)
+            DrawPolygon(lane.Ribbon,lane.Colors);
+            if(active||legal)
             {
-                var color=HorizonLayout.RankColor(lane.Rank).Lerp(HorizonLayout.Gold,.45f);
+                var color=HorizonLayout.RankColor(lane.Rank).Lerp(HorizonLayout.Gold,selected?.85f:.25f);
                 float pulse=reduced?1:.76f+.24f*BattleTargetHalo.Pulse(visualClock,reduced);
-                DrawPolyline(lane.Center,new Color(color,.14f*pulse),5,true);
-                DrawPolyline(lane.Center,new Color(color,.86f*pulse),2,true);
+                DrawPolyline(lane.Center,new Color(color,(legal?.32f:.14f)*pulse),legal?14:5,true);
+                DrawPolyline(lane.Center,new Color(color,(selected||legal?.95f:.86f)*pulse),selected?4:2,true);
             }
             var rankLabel=new Rect2(lane.Label.X-38,lane.Label.Y-15,76,19);
-            DrawRect(rankLabel,active?new Color("352c29ca"):HorizonLayout.Glass);
-            LabelAt(HorizonLayout.Name(lane.Rank),lane.Label.X-38,lane.Label.Y,12,active?HorizonLayout.Gold:new Color(HorizonLayout.RankColor(lane.Rank),.95f),76,true);
+            DrawRect(rankLabel,selected||active?new Color("352c29ca"):HorizonLayout.Glass);
+            LabelAt(HorizonLayout.Name(lane.Rank),lane.Label.X-38,lane.Label.Y,12,
+                selected||active?HorizonLayout.Gold:picking&&!legal?HorizonLayout.Muted:new Color(HorizonLayout.RankColor(lane.Rank),.95f),76,true);
         }
     }
     private void HorizonTimeline()

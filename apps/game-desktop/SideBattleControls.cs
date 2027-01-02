@@ -103,7 +103,7 @@ public partial class SideBattle
     private void Controls()
     {
         foreach (var b in buttons) { b.Hide(); b.QueueFree(); }
-        buttons.Clear();actionCards.Clear();reading=null;rankConfirm=null;shortcuts.Clear();dock=default;ResetItemPanel();
+        buttons.Clear();actionCards.Clear();reading=null;shortcuts.Clear();dock=default;ResetItemPanel();
         if(HorizonModalControls())return;
         if(StatusControls())return;
         if(DreamControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
@@ -145,7 +145,7 @@ public partial class SideBattle
         if(TutorialAction==null)
         {
             var f=HorizonLayout.R(1510,21,112,38);Btn("◉ Fiches",()=>Profile(),f.Position.X,f.Position.Y,f.Size.X,command:true).Size=f.Size;
-            var st=HorizonLayout.R(1630,21,105,38);var owner=party.Select(u=>u.Combatant).FirstOrDefault(c=>c.StatusEffects.Count>0)??roster.Select(u=>u.Combatant).FirstOrDefault(c=>c.StatusEffects.Count>0);
+            var st=HorizonLayout.R(1630,21,105,38);var owner=party.Select(u=>u.Combatant).FirstOrDefault(c=>VisibleStatuses(c).Length>0)??roster.Select(u=>u.Combatant).FirstOrDefault(c=>VisibleStatuses(c).Length>0);
             Btn("✦ États",()=>{if(owner!=null)OpenStatus(new StatusHit(owner.Id,null,default));},st.Position.X,st.Position.Y,st.Size.X,owner==null?"Aucun état actif":null,command:true).Size=st.Size;
         }
         var j=HorizonLayout.R(1743,21,145,38);Btn("Journal",()=>Browse("journal"),j.Position.X,j.Position.Y,j.Size.X,command:true).Size=j.Size;

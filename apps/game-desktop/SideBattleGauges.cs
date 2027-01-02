@@ -102,7 +102,7 @@ public partial class SideBattle
             }
             else if(focus)
                 LabelAt(c.DisplayName,box.Position.X,baseline,22,c.Rarity is null or "common" or "Common"?ink:RarityInk(c.Rarity),box.Size.X,true,true);
-            if(compare && c.StatusEffects.Count>0)
+            if(compare && VisibleStatuses(c).Length>0)
                 DrawStatusRow(c,box.Position.X,box.Position.Y,box.Size.X);
         }
     }
@@ -114,11 +114,11 @@ public partial class SideBattle
         if(c==null||!CanRevealEnemyGauge(c))return;
         int count=1+(c.MaxMana>0?1:0)+(c.Guard>0?1:0);
         float x=836-count*70;
-        Veilles.Panel(this,new Rect2(x-16,128,count*140+32,c.StatusEffects.Count>0?56:33),new Color("120e20c8"),new Color("d2a86460"));
+        Veilles.Panel(this,new Rect2(x-16,128,count*140+32,VisibleStatuses(c).Length>0?56:33),new Color("120e20c8"),new Color("d2a86460"));
         LabelAt($"{c.CurrentVitality} / {c.MaxVitality} PV",x,151,17,red,140,true);
         if(c.MaxMana>0)LabelAt($"{c.Mana} / {c.MaxMana} PM",x+140,151,16,ManaInk,140,true);
         if(c.Guard>0)LabelAt($"Garde {c.Guard}",x+(count-1)*140,151,16,gold,140,true);
-        if(c.StatusEffects.Count>0)
+        if(VisibleStatuses(c).Length>0)
             DrawStatusRow(c,x,157,count*140);
     }
 }

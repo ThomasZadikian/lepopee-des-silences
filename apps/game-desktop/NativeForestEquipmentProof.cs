@@ -9,25 +9,42 @@ internal static class NativeForestEquipmentProof
     {
         static void Require(bool pass,string reason){if(!pass)throw new InvalidOperationException("Équipement initial : "+reason);}
         string[] heroes=["porteur","mina","thomas","mane"];
-        ForestSlot[] slots=[ForestSlot.Torso,ForestSlot.Belt,ForestSlot.Legs,ForestSlot.Feet,ForestSlot.Hand,ForestSlot.Ring];
+        ForestSlot[] slots=[ForestSlot.Torso,ForestSlot.Belt,ForestSlot.Legs,ForestSlot.Feet,ForestSlot.Hand,ForestSlot.Ring,ForestSlot.MainWeapon];
         var pack=new NativePrologueInventory();
         var before=heroes.ToDictionary(h=>h,h=>pack.EffectiveStatsFor(h));
-        Require(pack.GrantPrologueKit()&&!pack.GrantPrologueKit()&&pack.ForestGearItems.Count==24&&pack.ForestGearItems.Select(g=>g.Id).Distinct().Count()==24,"24 instances distinctes, attribution unique.");
+        Require(pack.GrantPrologueKit()&&!pack.GrantPrologueKit()&&pack.ForestGearItems.Count==28&&pack.ForestGearItems.Select(g=>g.Id).Distinct().Count()==28,"28 instances distinctes, attribution unique.");
         Require(!pack.ArtsIntroduced&&!pack.ExplorerEquipmentIntroduced&&pack.EquipmentAvailable,"Le cadeau de la jungle et les Arts restent verrouillés.");
         foreach(var hero in heroes)
         {
             foreach(var slot in Enum.GetValues<ForestSlot>())
-                Require((pack.EquippedForest(hero,slot)!=null)==slots.Contains(slot),"Six emplacements seulement : "+hero+" "+slot);
+                Require((pack.EquippedForest(hero,slot)!=null)==slots.Contains(slot), "Sept emplacements seulement : "+hero+" "+slot);
+            var weapon=NoOoluthEquipment.PrologueWeapon(hero)!;
+            Require(pack.EquippedForest(hero,ForestSlot.MainWeapon)?.DefinitionKey==weapon.Key&&
+                !pack.EquipForest(pack.EquippedForest(hero,ForestSlot.MainWeapon)!.Id,hero=="mina"?"porteur":"mina"),
+                "Arme de départ personnelle : "+hero);
             var stat=pack.EffectiveStatsFor(hero);
             var original=before[hero];
-            Require(stat.AttackPower==original.AttackPower+1&&stat.Defense==original.Defense+2&&stat.MagicAttack==original.MagicAttack+1&&stat.MagicDefense==original.MagicDefense+1&&stat.Speed==original.Speed+1&&stat.MaxVitality==original.MaxVitality&&stat.Mana==original.Mana,"Bonus réellement appliqués : "+hero);
+            Require(stat.AttackPower==original.AttackPower+1+weapon.Bonuses.Attack&&stat.Defense==original.Defense+2&&stat.MagicAttack==original.MagicAttack+1+weapon.Bonuses.MagicAttack&&stat.MagicDefense==original.MagicDefense+1&&stat.Speed==original.Speed+1&&stat.MaxVitality==original.MaxVitality&&stat.Mana==original.Mana,"Bonus réellement appliqués : "+hero);
         }
-        foreach(var d in NoOoluthEquipment.PrologueKit())
+        foreach(var d in NoOoluthEquipment.All.Where(d=>d.PrologueStarter))
             Require(d.Description!=null&&GD.Load<Texture2D>($"res://assets/noooluth-equipment/{d.IconKey}.png")!=null,"Descriptif ou icône manquante : "+d.Key);
         var snapshot=pack.Export();
         Require(NativePrologueInventory.Valid(snapshot)&&!NativePrologueInventory.Valid(snapshot with{ForestEquipment=snapshot.ForestEquipment!.Skip(1).ToArray()}),"Ancienne sauvegarde ou kit partiel.");
+        var old=snapshot with{ForestEquipment=snapshot.ForestEquipment!
+            .Where(item=>NoOoluthEquipment.Find(item.DefinitionKey)?.Slot!=ForestSlot.MainWeapon).ToArray()};
+        Require(NativePrologueInventory.Valid(old)&&!NativePrologueInventory.Valid(old with
+            {ForestEquipment=[..old.ForestEquipment!,pack.EquippedForest("mina",ForestSlot.MainWeapon)!]}),
+            "Ancienne tenue acceptée, toutes les armes ou aucune.");
+        var migrated=NativePrologueInventory.Restore(old);
+        Require(migrated.GrantPrologueKit()&&!migrated.GrantPrologueKit()&&migrated.ForestGearItems.Count==28&&
+            old.ForestEquipment!.All(item=>migrated.ForestGearItems.Contains(item)),
+            "Migration unique, identifiants des vêtements conservés.");
         var loaded=NativePrologueInventory.Restore(snapshot);
         Require(NativePrologueInventory.Equivalent(snapshot,loaded.Export())&&!loaded.GrantPrologueKit(),"Reprise sans duplication.");
+        var lantern=loaded.EquippedForest("porteur",ForestSlot.MainWeapon)!;
+        Require(loaded.UnequipForest(lantern.Id,"porteur")&&!loaded.GrantPrologueKit()&&
+            loaded.EquippedForest("porteur",ForestSlot.MainWeapon)==null&&loaded.EquipForest(lantern.Id,"porteur"),
+            "Une arme rangée volontairement n’est pas donnée ni équipée de nouveau.");
         var glove=loaded.EquippedForest("porteur",ForestSlot.Hand)!;
         Require(loaded.UnequipForest(glove.Id,"porteur")&&loaded.EquipForest(glove.Id,"porteur"),"Équipement utilisable avant les Arts.");
         var run=ClearingEncounter.Start("Test",DateTimeOffset.UtcNow,ClearingEncounter.CreateHerb(),loaded);
@@ -35,8 +52,18 @@ internal static class NativeForestEquipmentProof
         var expected=loaded.EffectiveStatsFor("porteur");
         Require(combat.EffectiveAttackPower==expected.AttackPower&&combat.EffectiveDefense==expected.Defense&&combat.EffectiveMagicAttack==expected.MagicAttack&&combat.MaxVitality==expected.MaxVitality,"Duel et équipement initial incohérents.");
         loaded.IntroduceArtsFromStory();
-        Require(loaded.GrantExplorerKit(["porteur"])&&loaded.ForestGearItems.Count==34&&loaded.EquippedForest("porteur",ForestSlot.Hand)?.Id==glove.Id,"Cadeau ultérieur indépendant, pièces portées préservées.");
-        GD.Print("PROLOGUE_STARTER_GEAR_OK : six pièces communes par héros, icônes, statistiques, duel, reprise et progression.");
+        Require(loaded.GrantExplorerKit(["porteur"])&&loaded.ForestGearItems.Count==38&&loaded.EquippedForest("porteur",ForestSlot.Hand)?.Id==glove.Id&&
+            loaded.EquippedForest("porteur",ForestSlot.MainWeapon)?.Id==lantern.Id,"Cadeau ultérieur indépendant, pièces portées préservées.");
+        var expeditionWeapon=loaded.ForestGearItems.Single(g=>g.DefinitionKey=="starter-porteur");
+        Require(loaded.EquipForest(expeditionWeapon.Id,"porteur"),"Arme de l’explorateur équipable.");
+        var advanced=loaded.Export();
+        var legacyAdvanced=advanced with{ForestEquipment=advanced.ForestEquipment!
+            .Where(g=>NoOoluthEquipment.Find(g.DefinitionKey) is not {PrologueStarter:true,Slot:ForestSlot.MainWeapon}).ToArray()};
+        var resumed=NativePrologueInventory.Restore(legacyAdvanced);
+        Require(resumed.GrantPrologueKit()&&resumed.EquippedForest("porteur",ForestSlot.MainWeapon)?.Id==expeditionWeapon.Id&&
+            resumed.ForestGearItems.Single(g=>g.DefinitionKey==lantern.DefinitionKey).EquippedBy==null,
+            "Une arme déjà portée reste en place pendant la migration.");
+        GD.Print("PROLOGUE_STARTER_GEAR_OK : six vêtements et une arme commune par héros, icônes, statistiques, duel, reprise et progression.");
     }
 
     internal static void Verify()
@@ -83,8 +110,8 @@ internal static class NativeForestEquipmentProof
         var migration=NativePrologueInventory.Restore(legacy.Export());
         Require(migration.EquipFernRing("mina")&&migration.MaxVitalityFor("mina")==93&&migration.EquippedForest("mina",ForestSlot.Ring)==null,
             "Migration ou retour bague incorrect.");
-        Require(NoOoluthEquipment.All.Count==44&&NoOoluthEquipment.All.All(d=>GD.Load<Texture2D>($"res://assets/noooluth-equipment/{d.IconKey}.png")!=null),"Icônes manquantes.");
+        Require(NoOoluthEquipment.All.Count==48&&NoOoluthEquipment.All.All(d=>GD.Load<Texture2D>($"res://assets/noooluth-equipment/{d.IconKey}.png")!=null),"Icônes manquantes.");
         Require(NoOoluthEquipment.Stock(ForestShop.Weapons).Count()==4&&NoOoluthEquipment.Stock(ForestShop.Armor).Count()==6&&NoOoluthEquipment.Stock(ForestShop.Accessories).Count()==11,"Stocks incomplets.");
-        GD.Print("NOOOLUTH_EQUIPMENT_OK : 44 définitions et leurs icônes, équipement, statistiques, restrictions, reprise et projection combat.");
+        GD.Print("NOOOLUTH_EQUIPMENT_OK : 48 définitions et leurs icônes, équipement, statistiques, restrictions, reprise et projection combat.");
     }
 }

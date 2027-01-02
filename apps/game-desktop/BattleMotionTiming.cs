@@ -76,7 +76,7 @@ internal static class BattleMotionTiming
 
     internal static int ReadoutRows(TacticalImpactDto impact)
     {
-        return SideBattle.ImpactLines(impact,false).Count();
+        return SideBattle.ImpactLines(impact,false).Count(l=>l.Floats);
     }
 
     /// <summary>All finite atlas tracks share the same slowed contact clock as the poses.
@@ -88,13 +88,15 @@ internal static class BattleMotionTiming
         float scale=reduced?1:MotionScale;
         float motion=(reduced?t.Duration:Math.Max(t.Duration,atlasEnd))*scale;
         float contact=t.Contact*scale;
-        var groups=SideBattle.FeedbackTargets(e).Select(g=>g.Lines.Length).ToArray();
-        // Multiple impacts and stacked messages need more reading time. Accessibility
-        // reduces movement, not the time available to read; combo beats remain related.
+        var groups=SideBattle.FloatingFeedbackTargets(e).Select(g=>g.Lines.Length).ToArray();
+        // One independent sequence per recipient, simultaneously. The longest
+        // sequence dictates the reading window, not the sum of everyone else's
+        // messages. Reduced motion uses exactly the same reading clock.
         bool automatic=e.Automatic||e.Kind=="Tick";
-        float read=groups.Length==0?(SideBattle.ArtResult(e)!=null?1.65f:0):
-            ((continuingCombo?1.35f:automatic?1.60f:1.75f)
-            +(groups.Length>1?.32f:0)+Math.Min(.8f,(groups.Max()-1)*.24f))*SideBattle.FeedbackPageCount(e);
+        int longest=groups.Length==0?0:groups.Max();
+        float read=longest==0?(SideBattle.ArtResult(e)!=null?1.65f:0):
+            longest==1?(continuingCombo?1.35f:automatic?1.60f:1.75f)+(groups.Length>1?.32f:0):
+            longest*(continuingCombo?.83f:automatic?.92f:1.01f);
         float feedbackUntil=Math.Max(motion,contact+read)+FeedbackFade;
         float rest=continuingCombo?.20f:automatic?.52f:.65f;
         return new(motion,contact,read,feedbackUntil,rest,scale);

@@ -79,7 +79,7 @@ public partial class SideBattle
         if(stage!=BattleStage.MinaDream)return false;
         if(phase==DreamDialoguePhase){
             var row=NativeUi.ConversationChoices(NativeUi.ConversationFrame);
-            var b=new NativeDialogueButton{Text="Continuer",Position=new(row.End.X-172,row.Position.Y),Size=new(172,row.Size.Y),ZIndex=50};
+            var b=new NativeDialogueButton{Text="Continuer",Position=new(row.End.X-172,row.Position.Y),Size=new(172,row.Size.Y),ZIndex=50,CaptionFontSize=NativeUi.ConversationChoiceFont(NativeUi.ConversationFrame)};
             b.Pressed+=()=>{if(!b.IsQueuedForDeletion())AdvanceDreamDialogue();};buttons.Add(b);AddChild(b);
         }
         else if(phase=="verdict")Btn("Continuer   →",Finish,724,566,224);

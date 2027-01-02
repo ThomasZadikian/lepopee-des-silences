@@ -4,8 +4,20 @@ using Leds.GameEngine.Application.Combats.Dtos;
 
 public partial class SideBattle
 {
-    internal sealed record ImpactLine(string Text,Color Ink,bool Repeatable=false);
-    private sealed record ImpactGroup(Guid Target,string Name,Rect2 Box,ImpactLine[] Lines);
+    internal sealed record ImpactLine(string Text,Color Ink,bool Repeatable=false,string? EffectKey=null)
+    {
+        // Knowledge inscriptions are still authoritative effects, and remain in
+        // FeedbackTargets and the journal. Only the floating text omits them.
+        internal bool Floats=>EffectKey!=ThomasTalents.Analyzed;
+        // The journal retains the signed, unit-qualified delta. On the actor the
+        // damage is simply a red number, healing carries its +, and secondary
+        // resources keep their explicit units.
+        internal string FloatingText=>Repeatable&&Text.EndsWith(" PV",StringComparison.Ordinal)
+            ?Text[..^3].TrimStart('-'):Text;
+    }
+    private sealed record ImpactGroup(Guid Target,string Name,Rect2? LastWorldBounds,ImpactLine[] Lines);
+    internal readonly record struct ReadoutPlacement(Guid Target,int Index,ImpactLine Line,string Text,
+        Rect2 Box,int Size,float Alpha,Vector2 Origin,bool Detached);
     private readonly List<ImpactGroup> readouts=[];
     internal static IEnumerable<ImpactLine> ImpactLines(TacticalImpactDto h,bool groupVeil)
     {
@@ -26,7 +38,7 @@ public partial class SideBattle
         if(h.GuardGranted>0)yield return new($"+{h.GuardGranted} garde",gold,true);
         if(h.ManaRestored>0)yield return new($"+{h.ManaRestored} PM",new Color("88c4ff"),true);
         foreach(var effect in h.AppliedEffects??[])
-            if(!groupVeil||effect.Key!=CombatArts.VeilStatus)yield return new(effect.Name,gold);
+            if(!groupVeil||effect.Key!=CombatArts.VeilStatus)yield return new(effect.Name,gold,EffectKey:effect.Key);
         if(h.Defeated)yield return new("K.O.",red);
     }
 
@@ -44,9 +56,10 @@ public partial class SideBattle
                 .Where(l=>l.Repeatable||seen.Add(l.Text)).ToArray());
         }).Where(g=>g.Lines.Length>0).ToArray();
     }
-    const int FeedbackPageSize=4, FeedbackRowsPerCard=6;
-    internal static int FeedbackPageCount(TacticalCombatEventDto e)
-        =>Math.Max(1,(FeedbackTargets(e).Sum(g=>(g.Lines.Length+FeedbackRowsPerCard-1)/FeedbackRowsPerCard)+FeedbackPageSize-1)/FeedbackPageSize);
+    internal static FeedbackTarget[] FloatingFeedbackTargets(TacticalCombatEventDto e)
+        =>FeedbackTargets(e).Select(g=>new FeedbackTarget(g.Id,g.Lines.Where(l=>l.Floats).ToArray()))
+            .Where(g=>g.Lines.Length>0).ToArray();
+
     internal static bool SilentTick(TacticalCombatEventDto e)
         =>e.Kind==TacticalCombatEventDto.TickKind&&FeedbackTargets(e).Length==0&&
             e.MinaDetonations is not {Count:>0}&&e.HeroicCues is not {Count:>0}&&e.RankChanges is not {Count:>0}
@@ -60,96 +73,134 @@ public partial class SideBattle
         var same=known.Where(u=>u.Combatant.DisplayName==target.Combatant.DisplayName).ToArray();
         return target.Combatant.DisplayName+(same.Length>1?$" · {Array.FindIndex(same,u=>u.Combatant.Id==id)+1}":"");
     }
+    private Rect2 CurrentReadoutBounds(Guid id,BattleProjection.Frame frame)
+    {
+        var world=frame.Bounds;
+        world.Position+=Offset(id);
+        return world;
+    }
     private void LayoutImpactReadouts(TacticalCombatEventDto e)
     {
         readouts.Clear();
-        foreach(var g in FeedbackTargets(e))
-            foreach(var lines in g.Lines.Chunk(FeedbackRowsPerCard))
-                readouts.Add(new(g.Id,FeedbackName(g.Id),default,lines));
-        impactPage=-1;
+        foreach(var g in FloatingFeedbackTargets(e))
+            readouts.Add(new(g.Id,FeedbackName(g.Id),
+                frames.TryGetValue(g.Id,out var frame)?CurrentReadoutBounds(g.Id,frame):null,g.Lines));
     }
-    private int impactPage=-1;
-    private bool impactFooter;
-    // The camera is free to move, but text always occupies screen coordinates.
-    // Prefer a stable position adjacent to the recipient. If the arena cannot
-    // contain all cards, use an ordered, intentionally reserved footer.
-    private void PositionImpactReadouts(int first,int count)
+
+    // One slot at a time for each recipient; different recipients share the clock
+    // and can report their impacts simultaneously. A label never masks a number
+    // on the same target, nor can a repeated actual delta be lost.
+    internal static int ReadoutIndex(float age,float slot,int count)
+        =>age<0||slot<=0||count<=0||age>=slot*count?-1:Math.Min(count-1,(int)(age/slot));
+    internal static float ReadoutOpacity(float progress)
+        =>Mathf.SmoothStep(0,.12f,progress)*(1-Mathf.SmoothStep(.70f,1,progress));
+    internal static Vector2 ReadoutOffset(int index,bool firstIsNumber,float progress,bool still)
     {
-        var projected=frames.ToDictionary(k=>k.Key,k=>
+        float side=((index&1)==0)==firstIsNumber?1:-1;
+        if(still)return new(side*18,-24);
+        float t=Math.Clamp(progress,0,1);
+        // From the top of the recipient, drift gently outwards and up on an arc.
+        // The entire path is deliberately much shorter than a sprite.
+        return new(side*(18+31*t),-24-54*t-7*Mathf.Sin(Mathf.Pi*t));
+    }
+
+    private ReadoutPlacement[] PositionImpactReadouts(float age,float hold,bool still)
+    {
+        if(readouts.Count==0||hold<=0)return [];
+        float slot=hold/readouts.Max(g=>g.Lines.Length);
+        // Keep the text in the actual screen, not in the world transform. Use
+        // the last known world frame when a lethal impact removed the recipient.
+        const float gap=5;
+        var safe=new Rect2(9,205,Canvas.X-18,Canvas.Y-205-122);
+        var used=new List<Rect2>();
+        var output=new List<ReadoutPlacement>();
+        var font=ThemeDB.FallbackFont;
+        for(int i=0;i<readouts.Count;i++)
         {
-            var world=k.Value.Bounds;
-            world.Position+=Offset(k.Key);
-            return new Rect2(cameraPose*world.Position,cameraPose*world.End-cameraPose*world.Position);
-        });
-        var blocked=projected.Values.Select(x=>x.Grow(6)).ToList();
-        blocked.Add(new Rect2(0,0,Canvas.X,260)); // banner and Art summary
-        var area=new Rect2(8,260,Canvas.X-16,535);
-        var page=first/FeedbackPageSize;
-        bool recalc=page!=impactPage;
-        if(!recalc&&impactFooter)return;
-        if(!recalc)
-        {
-            for(int j=first;j<first+count;j++)
+            var g=readouts[i];
+            int index=ReadoutIndex(age,slot,g.Lines.Length);
+            if(index<0)continue;
+            var line=g.Lines[index];
+            float progress=Math.Clamp((age-index*slot)/slot,0,1);
+            if(frames.TryGetValue(g.Target,out var current))
             {
-                var box=readouts[j].Box;
-                if(!area.Encloses(box)||blocked.Any(r=>r.Intersects(box))){recalc=true;break;}
-                blocked.Add(box.Grow(5));
+                g=g with{LastWorldBounds=CurrentReadoutBounds(g.Target,current)};
+                readouts[i]=g;
             }
-            if(!recalc)return;
-            blocked=projected.Values.Select(x=>x.Grow(6)).ToList();
-            blocked.Add(new Rect2(0,0,Canvas.X,260));
+            bool detached=g.LastWorldBounds==null;
+            var anchor=g.LastWorldBounds is Rect2 world
+                ?cameraPose*new Vector2(world.GetCenter().X,world.Position.Y)
+                :new Vector2(Canvas.X*(i+1)/(readouts.Count+1),safe.End.Y-18);
+            string text=detached?g.Name+" · "+line.FloatingText:line.FloatingText;
+            var motion=ReadoutOffset(index,g.Lines[0].Repeatable,progress,still);
+            // Real amounts get larger, distinct digits; other messages remain
+            // legible but secondary. Long localized labels never replace digits.
+            int size=line.Repeatable?29:22;
+            float width=font.GetStringSize(text,fontSize:size).X+8;
+            float maxWidth=Math.Min(365,safe.Size.X);
+            if(width>maxWidth)
+            {
+                size=Math.Max(14,(int)(size*(maxWidth-8)/(width-8)));
+                width=font.GetStringSize(text,fontSize:size).X+8;
+            }
+            width=Math.Min(width,safe.Size.X);
+            var extent=new Vector2(width,font.GetHeight(size)+6);
+            var wanted=anchor+motion-extent*.5f;
+            // Small, bounded lanes prevent a closely spaced multi-target attack
+            // from drawing its simultaneous labels on top of one another.
+            Rect2 Place(Vector2 at)=>new(new Vector2(
+                Math.Clamp(at.X,safe.Position.X,safe.End.X-extent.X),
+                Math.Clamp(at.Y,safe.Position.Y,safe.End.Y-extent.Y)),extent);
+            var box=Place(wanted);
+            float overlap(Rect2 r)=>used.Sum(block=>r.Intersection(block).Area);
+            if(used.Any(r=>r.Intersects(box)))
+            {
+                float best=float.MaxValue;
+                foreach(float dy in new[]{0f,-30f,30f,-60f,60f,-90f,90f})
+                foreach(float dx in new[]{0f,-48f,48f,-96f,96f})
+                {
+                    var candidate=Place(wanted+new Vector2(dx,dy));
+                    float score=overlap(candidate)*10000+candidate.Position.DistanceSquaredTo(wanted);
+                    if(score<best){best=score;box=candidate;}
+                }
+            }
+            if(used.Any(r=>r.Intersects(box)))
+            {
+                // Very dense ranks: find a genuinely free text-only lane rather
+                // than clipping or paginating a recipient's results.
+                float best=float.MaxValue;
+                var xs=used.SelectMany(r=>new[]{r.Position.X-extent.X-gap,r.End.X+gap})
+                    .Append(wanted.X).Append(safe.Position.X).Append(safe.End.X-extent.X);
+                var ys=used.SelectMany(r=>new[]{r.Position.Y-extent.Y-gap,r.End.Y+gap})
+                    .Append(wanted.Y).Append(safe.Position.Y).Append(safe.End.Y-extent.Y);
+                foreach(float y in ys)foreach(float x in xs)
+                {
+                    var candidate=Place(new Vector2(x,y));
+                    float score=overlap(candidate)*10000+candidate.Position.DistanceSquaredTo(wanted);
+                    if(score<best){best=score;box=candidate;}
+                }
+            }
+            used.Add(box.Grow(gap));
+            output.Add(new(g.Target,index,line,text,box,size,ReadoutOpacity(progress),anchor,detached));
         }
-        impactPage=page;impactFooter=false;
-        for(int j=first;j<first+count;j++)
-        {
-            var g=readouts[j];
-            if(!projected.TryGetValue(g.Target,out var target)){impactFooter=true;break;}
-            var width=Math.Clamp(g.Lines.Select(l=>ThemeDB.FallbackFont.GetStringSize(l.Text,fontSize:23).X)
-                .Append(ThemeDB.FallbackFont.GetStringSize(g.Name,fontSize:16).X).Max()+24,126,380);
-            var height=31+g.Lines.Length*28;
-            var goal=new Vector2(target.GetCenter().X-width/2,target.Position.Y-height-10);
-            var box=FindLabelPlacement(goal,new Vector2(width,height),blocked);
-            if(!area.Encloses(box)||blocked.Any(r=>r.Intersects(box))){impactFooter=true;break;}
-            readouts[j]=g with{Box=box};blocked.Add(box.Grow(5));
-        }
-        if(!impactFooter)return;
-        // A dense multi-target hit may occupy the entire field. The always-
-        // visible lower rail (party UI is hidden during action) cannot collide
-        // with the action title or with another readout.
-        float cell=(Canvas.X-48)/count;
-        float widthFooter=Math.Min(390,cell-8);
-        float start=(Canvas.X-count*(widthFooter+8)+8)/2;
-        for(int j=first;j<first+count;j++)
-        {
-            var g=readouts[j];float height=31+g.Lines.Length*28;
-            readouts[j]=g with{Box=new Rect2(start+(j-first)*(widthFooter+8),Canvas.Y-18-height,widthFooter,height)};
-        }
+        return output.ToArray();
     }
 
     private void DrawImpactReadouts()
     {
-        if(readouts.Count==0)return;
-        float a=ActionFeedbackAlpha;
-        if(a<=.001f)return;
+        if(readouts.Count==0||ActionFeedbackAlpha<=.001f)return;
         float age=Math.Max(0,elapsed-impactShownAt);
-        int pages=(readouts.Count+FeedbackPageSize-1)/FeedbackPageSize;
-        int page=Math.Min(pages-1,(int)(age/Math.Max(.01f,impactHold/pages)));
-        int first=page*FeedbackPageSize,count=Math.Min(FeedbackPageSize,readouts.Count-first);
-        PositionImpactReadouts(first,count);
-        foreach(var group in readouts.Skip(first).Take(count))
+        var font=ThemeDB.FallbackFont;
+        foreach(var r in PositionImpactReadouts(age,impactHold,reduced))
         {
-            var b=group.Box;
-            // The dark scrim is measured per line, not a bordered damage card.
-            // Target identity is only needed when the dense fallback is detached.
-            void Floating(string text,float baseline,int size,Color tint)
-            {
-                float width=Math.Min(b.Size.X-6,ThemeDB.FallbackFont.GetStringSize(text,fontSize:size).X+14);
-                DrawRect(new Rect2(b.GetCenter().X-width/2,baseline-size,width,size+7),new Color(.035f,.045f,.085f,.72f*a));
-                LabelAt(text,b.Position.X+3,baseline,size,new Color(tint,a),b.Size.X-6,true);
-            }
-            if(impactFooter)Floating(group.Name,b.Position.Y+20,15,gold);
-            for(int i=0;i<group.Lines.Length;i++)
-                Floating(group.Lines[i].Text,b.Position.Y+ (impactFooter?47:23)+i*28,23,group.Lines[i].Ink);
+            float a=r.Alpha*ActionFeedbackAlpha;
+            if(a<=.001f)continue;
+            // No cards, rectangles, dark scrims or borders: a restrained text
+            // outline alone remains readable against bright painted effects.
+            var baseline=new Vector2(r.Box.Position.X,r.Box.Position.Y+3+font.GetAscent(r.Size));
+            DrawStringOutline(font,baseline,r.Text,HorizontalAlignment.Center,r.Box.Size.X,r.Size,2,
+                new Color(.035f,.045f,.085f,.86f*a));
+            DrawString(font,baseline,r.Text,HorizontalAlignment.Center,r.Box.Size.X,r.Size,new Color(r.Line.Ink,a));
         }
     }
 }
