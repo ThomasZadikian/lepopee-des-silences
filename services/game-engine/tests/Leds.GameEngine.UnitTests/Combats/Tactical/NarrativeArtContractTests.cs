@@ -28,7 +28,7 @@ public sealed class NarrativeArtContractTests
     [InlineData("archetype.porteur", "character.player.self", CombatArts.VeilSkill, 0, 10, false)]
     [InlineData("MINA", "character.mina", CombatArts.TelekinesisSkill, 10, 10, false)]
     [InlineData("THOMAS", "character.thomas", CombatArts.AnalyseSkill, 10, 10, false)]
-    [InlineData("MANE", "character.mane", CombatArts.SoothingSkill, 7, 7, false)]
+    [InlineData("MANE", "character.mane", CombatArts.SoothingSkill, 35, 7, false)]
     public void ArtRegisterIsOwnedByTheCharacterWithIndependentExplorationAndCombatCosts(
         string alias, string owner, string key, int explorationCost, int battleCost, bool continuous)
     {

@@ -508,7 +508,7 @@ public partial class ClearingIntro : Node2D
         }
         if(!warningSeen||!crouchSeen)throw new Exception("Menace ou repli manquant avant le bond.");
         if(steps.Count!=WalkFrames)throw new Exception($"Marche incomplète : {steps.Count} poses.");
-        if(!handoff||count!=1||!collected||pickedHerb is not {Quantity:1,EffectAmount:20}||dialogueCount!=5||!remembered||!wolfVisible||observed.Count!=(int)Beat.Handoff+1)
+        if(!handoff||count!=1||!collected||pickedHerb is not {Quantity:1,EffectAmount:Leds.GameEngine.Domain.Runs.CampaignConsumableBalance.MedicalHerb}||dialogueCount!=5||!remembered||!wolfVisible||observed.Count!=(int)Beat.Handoff+1)
             throw new Exception($"Séquence incomplète : {string.Join(",",observed)}; dialogues {dialogueCount}, combat {count}");
         if(heroFoot!=finalStop||wolfFoot.DistanceTo(finalStop)>30||zoom!=1.48f)
             throw new Exception("Position finale ou caméra incohérente.");

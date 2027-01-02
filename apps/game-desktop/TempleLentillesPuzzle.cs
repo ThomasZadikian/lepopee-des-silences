@@ -484,7 +484,7 @@ public partial class TempleLentilles
                 """;
             var legacy=JsonSerializer.Deserialize<NativePrologueInventory.Snapshot>(legacyJson);
             var upgraded=NativePrologueInventory.Restore(legacy);
-            Require(upgraded.Mana==61&&upgraded.Collected("cristal-tente")&&!upgraded.Collected("cristal-sentier")&&!upgraded.ArtsIntroduced&&
+            Require(upgraded.Mana==179&&upgraded.Vitality==510&&upgraded.Collected("cristal-tente")&&!upgraded.Collected("cristal-sentier")&&!upgraded.ArtsIntroduced&&
                 upgraded.ManaFor("mina")>0&&!upgraded.LensNoteObserved&&!upgraded.LensRockMoved,"Migration des anciennes sauvegardes sans duplication ni recharge du Porteur.");
             upgraded.IntroduceArtsFromStory();
             var state=upgraded.Export();
@@ -522,13 +522,13 @@ public partial class TempleLentilles
             Require(bag.Count(EngravedStones.RedKey)==1&&bag.Count(EngravedStones.BlueKey)==1&&bag.Count(EngravedStones.GreenKey)==1&&
                 bag.Items.Single(i=>i.DefinitionKey==EngravedStones.GreenKey).IsGroupHeal,"Les trois pierres sont des objets réels et notre pierre verte conserve la cible de groupe.");
             notebook.VerifyGreenStoneCommand();
-            Require(bag.Vitality==75&&bag.Count(EngravedStones.GreenKey)==0&&bag.Collected(NativePrologueInventory.LensHiddenGreenSite),"Soin groupe via le Carnet, objet consommé sans réapparition.");
+            Require(bag.Vitality==630&&bag.Count(EngravedStones.GreenKey)==0&&bag.Collected(NativePrologueInventory.LensHiddenGreenSite),"Soin groupe via le Carnet, objet consommé sans réapparition.");
             int hizumi=bag.ManaFor("mane");
             quickArts.VerifyKeyboardPalette("mane");Layout(0,0);
             Require(quickArts.IsOpen&&quickArts.Projected&&quickArts.Caster.Visible,"Apaisement présente le groupe et sa zone.");
             quickArts.HandleInput(new InputEventKey{Pressed=true,Keycode=Key.Enter});
             for(int i=0;i<24;i++)Layout(0,.05f);
-            Require(bag.Vitality==85&&bag.ManaFor("mane")==hizumi-7&&!quickArts.ContextActive,"Apaisement choisi depuis la palette, soin et fermeture de la zone.");
+            Require(bag.Vitality==730&&bag.ManaFor("mane")==hizumi-35&&!quickArts.ContextActive,"Apaisement choisi depuis la palette, soin et fermeture de la zone.");
             var restored=NativePrologueInventory.Restore(bag.Export());
             Require(NativePrologueInventory.Equivalent(restored.Export(),bag.Export())&&restored.Collect(NativePrologueInventory.LensHiddenGreenSite)==null,"Le soin et le ramassage survivent à la reprise.");
 
@@ -609,7 +609,7 @@ public partial class TempleLentilles
             creature!.EmitSignal(Button.SignalName.Pressed);Layout(0,0);
             Require(RatQuickReady,"Créature à portée, ciblage explicite.");
             _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
-            Require(puzzlePhase==PuzzlePhase.RatHeal&&practice.LensRatHealed&&practice.ManaFor("mane")==ratMana-7&&practice.ArtsQuestCompleted,
+            Require(puzzlePhase==PuzzlePhase.RatHeal&&practice.LensRatHealed&&practice.ManaFor("mane")==ratMana-35&&practice.ArtsQuestCompleted,
                 "Apaisement termine la quête avec le vrai ciblage.");
             for(int i=0;i<100&&PuzzleBusy;i++){TickPuzzle(.05f);TickRat(.05f);}
             Require(!PuzzleBusy&&!RatAvailable&&practice.Count(ClearingEncounter.HerbKey)==2,"Récompenses et reprise du contrôle.");
@@ -634,7 +634,7 @@ public partial class TempleLentilles
             GD.Print("TEMPLE_SUPPLY_CHEST_LENTILLES_OK");
             GD.Print("EXPLORATION_QUICK_ARTS_OK : R, flèches et Entrée, cibles à portée, halo, compagnon, clic, annulation et soin.");
             GD.Print("ART_INTERACTION_MARKERS_OK : Érudition, Télékinésie, Apaisement, aucune cache révélée avant le Voile.");
-            GD.Print("LENTILLES_PUZZLE_OK : trois caches uniques, soin groupe 15 PV, parchemin, Érudition et Télékinésie 10 PM, passage physique, relire et reprise, migration.");
+            GD.Print("LENTILLES_PUZZLE_OK : trois caches uniques, soin groupe 120 PV, parchemin, Érudition et Télékinésie 10 PM, passage physique, relire et reprise, migration.");
         }
         finally
         {

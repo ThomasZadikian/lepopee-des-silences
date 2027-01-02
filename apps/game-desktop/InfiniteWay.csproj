@@ -10,6 +10,7 @@
     <ProjectReference Include="../../services/game-engine/src/Leds.GameEngine.Domain/Leds.GameEngine.Domain.csproj"/>
     <ProjectReference Include="../../services/player/src/Leds.Player.Domain/Leds.Player.Domain.csproj"/>
     <Compile Include="../../services/catalog/src/Leds.Catalog.Domain/Items/NoOoluthEquipment.cs" Link="Catalog/NoOoluthEquipment.cs"/>
+    <Compile Include="../../services/catalog/src/Leds.Catalog.Domain/Items/EquipmentBalanceV3.cs" Link="Catalog/EquipmentBalanceV3.cs"/>
     <Compile Include="../../services/catalog/src/Leds.Catalog.Domain/Npcs/CompanionKitSpec.cs" Link="Catalog/CompanionKitSpec.cs"/>
     <Compile Include="../../services/catalog/src/Leds.Catalog.Domain/Npcs/CampaignStarterRoster.cs" Link="Catalog/CampaignStarterRoster.cs"/>
     <Compile Include="../../services/game-engine/src/Leds.GameEngine.Infrastructure/Persistence/Entities/*.cs" Link="Persistence/Entities/%(Filename)%(Extension)"/>

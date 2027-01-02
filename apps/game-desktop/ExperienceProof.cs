@@ -213,17 +213,31 @@ internal static class ExperienceProof
         Check(bag.Experience.Read("mina").Total==50&&bag.Experience.Read("porteur").Total==50&&bag.CompleteLensLesson()==null,"Récompense de la leçon : 3 % une seule fois.");
         Check(QuestRegistry.Prologue("Explorer",bag,"Chambre des Arts").All(q=>q.Id!="temple-secrets"),"La quête redondante ne réapparaît pas dans l’historique.");
         Check(QuestRegistry.Prologue("Explorer",bag,"Chambre des Arts").Any(q=>q.Title=="Découvrir les Arts"&&q.State==QuestState.InProgress&&q.Objective.Contains("0/4")),"La quête pratique doit commencer après la leçon, sans compter la démonstration.");
-        Check(bag.TryApplyContextualArt("thomas","read-ancient-text",()=>true)&&bag.TryApplyContextualArt("thomas","read-ancient-text",()=>true),"Dépense de mana d’essai.");
+        for(int i=0;i<8;i++)Check(bag.TryApplyContextualArt("thomas","read-ancient-text",()=>true),"Dépense de mana d’essai.");
         var before=bag.ManaFor("thomas");
-        Check(bag.UseManaHerb("thomas")==15&&bag.ManaFor("thomas")==before+15&&bag.UseManaHerb("thomas")==5&&bag.Count(ExpeditionFinds.ManaHerbKey)==0,"Herbe de mana sur allié, plafonnement et consommation.");
+        Check(bag.UseManaHerb("thomas")==75&&bag.ManaFor("thomas")==before+75&&bag.UseManaHerb("thomas")==5&&bag.Count(ExpeditionFinds.ManaHerbKey)==0,"Herbe de mana sur allié, plafonnement et consommation.");
         Check(NativePrologueInventory.Equivalent(bag.Export(),NativePrologueInventory.Restore(bag.Export()).Export()),"Récompenses et consommation persistantes.");
+        // Field Art has an independent, shared cost; verify exact threshold,
+        // insufficient resources, dead caster, full target and free lesson.
+        var artBag=new NativePrologueInventory(400,200);
+        int demoMana=artBag.ManaFor("mane");
+        Check(artBag.DemonstrateSoothe("porteur")==100&&artBag.Vitality==500&&artBag.ManaFor("mane")==demoMana&&!artBag.CanSoothe("porteur"),"Démonstration gratuite.");
+        artBag.IntroduceArtsFromStory();
+        var artSnapshot=artBag.Export();
+        NativePrologueInventory WithCaster(int mana,int hp)=>NativePrologueInventory.Restore(artSnapshot with
+        {Companions=artSnapshot.Companions!.Select(c=>c.Key=="mane"?c with{Mana=mana,Vitality=hp}:c).ToArray()});
+        var shortMana=WithCaster(34,1000);var exactMana=WithCaster(35,1000);var deadCaster=WithCaster(35,0);
+        Check(!shortMana.CanSoothe("porteur")&&shortMana.Soothe("porteur")==0&&shortMana.ManaFor("mane")==34&&shortMana.Vitality==500&&
+            !deadCaster.CanSoothe("porteur")&&deadCaster.Soothe("porteur")==0&&
+            exactMana.CanSoothe("porteur")&&exactMana.Soothe("porteur")==100&&exactMana.Vitality==600&&exactMana.ManaFor("mane")==0,
+            "Apaisement : seuil exact, aucun débit sur échec, pas de lanceur KO.");
         // Independent, arbitrary-order practical quest, distinct from automatic lesson.
         var practice=new NativePrologueInventory();
         Check(!practice.HealLensRat(),"Pas d’Apaisement avant la leçon.");
         practice.IntroduceArtsFromStory();
         int healerMana=practice.ManaFor("mane");
-        Check(practice.HealLensRat()&&practice.ManaFor("mane")==healerMana-7&&!practice.HealLensRat()&&practice.ArtsDiscoveries.Length==1,
-            "Apaisement ne compte qu’une fois et coûte exactement 7 PM.");
+        Check(practice.HealLensRat()&&practice.ManaFor("mane")==healerMana-35&&!practice.HealLensRat()&&practice.ArtsDiscoveries.Length==1,
+            "Apaisement ne compte qu’une fois et coûte exactement 35 PM.");
         practice=NativePrologueInventory.Restore(practice.Export());
         practice.ObserveLensRock();Check(practice.MoveLensRock(),"Télékinésie.");
         practice.ObserveLensNote();Check(practice.ReadLensNote(),"Analyse.");

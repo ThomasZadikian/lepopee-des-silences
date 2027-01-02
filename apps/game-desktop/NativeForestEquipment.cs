@@ -16,11 +16,11 @@ internal sealed partial class NativePrologueInventory
     internal bool HasForestEquipment(string hero)=>forestGear.Any(g=>g.EquippedBy==hero)||FernRingOwner==hero;
     internal ForestGear? EquippedForest(string hero,ForestSlot slot)=>forestGear.SingleOrDefault(g=>g.EquippedBy==hero&&NoOoluthEquipment.Find(g.DefinitionKey)?.Slot==slot);
     internal ForestBonuses GearBonuses(string hero)=>Bonuses(forestGear,hero,FernRingOwner);
-    static ForestBonuses Bonuses(IEnumerable<ForestGear> gear,string hero,string? legacyOwner)
+    static ForestBonuses Bonuses(IEnumerable<ForestGear> gear,string hero,string? legacyOwner,bool legacy=false)
     {
-        var bonus=new ForestBonuses(Pv:RingBonus(hero,legacyOwner));
+        var bonus=new ForestBonuses(Pv:legacy?(hero==legacyOwner?8:0):RingBonus(hero,legacyOwner));
         foreach(var g in gear.Where(g=>g.EquippedBy==hero))
-            if(NoOoluthEquipment.Find(g.DefinitionKey) is {} def)bonus+=def.Bonuses;
+            if(NoOoluthEquipment.Find(g.DefinitionKey) is {} def)bonus+=legacy?NoOoluthEquipment.LegacyBonuses(def.Key):def.Bonuses;
         return bonus;
     }
     static PlayerCharacterStatBlock BaseStatsFor(string hero)
@@ -45,10 +45,18 @@ internal sealed partial class NativePrologueInventory
         var caps=hero switch {"porteur"=>(100,85),"mina"=>(85,85),"thomas"=>(110,65),_ =>(80,100)};
         return (caps.Item1+b.Pv,caps.Item2+b.Pm);
     }
+    static (int HP,int MP) SavedCaps(Snapshot snap,string hero)
+    {
+        bool legacy=snap.BalanceVersion<3;
+        var b=Bonuses(snap.ForestEquipment??[],hero,snap.FernRingOwner,legacy);
+        if(snap.BalanceVersion==0)return LegacyCaps(hero,b);
+        var stat=WithBonuses(hero,b,JourneyExperience.Restore(snap.Experience).Read(hero).Talents.Length);
+        return (stat.MaxVitality,stat.Mana);
+    }
     static (int HP,int MP) MigrateResources(Snapshot snap,string hero,int hp,int mp,PlayerCharacterStatBlock next)
     {
-        if(snap.BalanceVersion>=2)return (hp,mp);
-        var old=LegacyCaps(hero,Bonuses(snap.ForestEquipment??[],hero,snap.FernRingOwner));
+        if(snap.BalanceVersion>=3)return (hp,mp);
+        var old=SavedCaps(snap,hero);
         return (CampaignCombatBalance.Scale(next.MaxVitality,Math.Clamp(hp/(decimal)Math.Max(1,old.HP),0,1)),
             CampaignCombatBalance.Scale(next.Mana,Math.Clamp(mp/(decimal)Math.Max(1,old.MP),0,1)));
     }
@@ -159,14 +167,9 @@ internal sealed partial class NativePrologueInventory
     {
         bool Fits(string hero,int hp,int mp)
         {
-            var b=Bonuses(s.ForestEquipment??[],hero,s.FernRingOwner);
             if(!IsPartyKey(hero))return false;
-            if(s.BalanceVersion<2)
-            {
-                var old=LegacyCaps(hero,b);return hp>=0&&mp>=0&&hp<=old.HP&&mp<=old.MP;
-            }
-            var stat=WithBonuses(hero,b,JourneyExperience.Restore(s.Experience).Read(hero).Talents.Length);
-            return hp>=0&&mp>=0&&hp<=stat.MaxVitality&&mp<=stat.Mana;
+            var caps=SavedCaps(s,hero);
+            return hp>=0&&mp>=0&&hp<=caps.HP&&mp<=caps.MP;
         }
         return Fits("porteur",s.Vitality,s.Mana)&&(s.Companions==null||
             s.Companions.All(c=>c!=null&&IsPartyKey(c.Key)&&c.Key!="porteur"&&Fits(c.Key,c.Vitality,c.Mana)));

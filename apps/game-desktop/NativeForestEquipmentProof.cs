@@ -24,7 +24,8 @@ internal static class NativeForestEquipmentProof
                 "Arme de départ personnelle : "+hero);
             var stat=pack.EffectiveStatsFor(hero);
             var original=before[hero];
-            Require(stat.AttackPower==original.AttackPower+1+weapon.Bonuses.Attack&&stat.Defense==original.Defense+2&&stat.MagicAttack==original.MagicAttack+1+weapon.Bonuses.MagicAttack&&stat.MagicDefense==original.MagicDefense+1&&stat.Speed==original.Speed+1&&stat.MaxVitality==original.MaxVitality&&stat.Mana==original.Mana,"Bonus réellement appliqués : "+hero);
+            var bonus=NoOoluthEquipment.PrologueKit().Append(weapon).Aggregate(new ForestBonuses(),(b,d)=>b+d.Bonuses);
+            Require(EquipmentBalanceV3.CoreBudget(bonus)==152&&stat.AttackPower==original.AttackPower+bonus.Attack&&stat.Defense==original.Defense+bonus.Defense&&stat.MagicAttack==original.MagicAttack+bonus.MagicAttack&&stat.MagicDefense==original.MagicDefense+bonus.MagicDefense&&stat.Speed==original.Speed+bonus.Speed&&stat.MaxVitality==original.MaxVitality+100&&stat.Mana==original.Mana+45,"Bonus réellement appliqués : "+hero);
         }
         foreach(var d in NoOoluthEquipment.All.Where(d=>d.PrologueStarter))
             Require(d.Description!=null&&GD.Load<Texture2D>($"res://assets/noooluth-equipment/{d.IconKey}.png")!=null,"Descriptif ou icône manquante : "+d.Key);
@@ -39,6 +40,23 @@ internal static class NativeForestEquipmentProof
         Require(migrated.GrantPrologueKit()&&!migrated.GrantPrologueKit()&&migrated.ForestGearItems.Count==28&&
             old.ForestEquipment!.All(item=>migrated.ForestGearItems.Contains(item)),
             "Migration unique, identifiants des vêtements conservés.");
+        // Old small-scale and V2 saves keep equipment instance IDs, injury ratios and KO.
+        var priorProgress=new Leds.GameEngine.Application.Progression.JourneyExperience();
+        priorProgress.Discover("gear-migration-test",Leds.GameEngine.Application.Progression.DiscoveryKind.Observation,["porteur"]);
+        var previous=snapshot with {BalanceVersion=2,Vitality=425,Mana=125,Experience=priorProgress.Export(),
+            Companions=snapshot.Companions!.Select(c=>c.Key=="mina"?c with{Vitality=0,Mana=160}:c).ToArray()};
+        Require(NativePrologueInventory.Valid(previous),"V2 sauvegarde équipée valide.");
+        var upgraded=NativePrologueInventory.Restore(previous);
+        Require(upgraded.Vitality==475&&upgraded.Mana==148&&upgraded.VitalityFor("mina")==0&&upgraded.ManaFor("mina")==183&&
+            upgraded.Experience.HasDiscovery("gear-migration-test")&&upgraded.ForestGearItems.OrderBy(g=>g.Id).SequenceEqual(snapshot.ForestEquipment!.OrderBy(g=>g.Id))&&
+            NativePrologueInventory.Equivalent(upgraded.Export(),NativePrologueInventory.Restore(upgraded.Export()).Export()),
+            "Migration proportionnelle V2, KO, instances et deuxième chargement.");
+        var small=previous with {BalanceVersion=0,Vitality=50,Mana=40,Companions=previous.Companions!.Select(c=>c.Key switch
+        { "mina"=>c with {Vitality=0,Mana=40},"thomas"=>c with{Vitality=55,Mana=30},_=>c with{Vitality=40,Mana=50}}).ToArray()};
+        Require(NativePrologueInventory.Valid(small),"Sauvegarde V0 réelle équipée.");
+        var smallMigrated=NativePrologueInventory.Restore(small);
+        Require(smallMigrated.Vitality==475&&smallMigrated.VitalityFor("mina")==0&&smallMigrated.Export().BalanceVersion==3&&
+            NativePrologueInventory.Equivalent(smallMigrated.Export(),NativePrologueInventory.Restore(smallMigrated.Export()).Export()),"V0 migrée une seule fois.");
         var loaded=NativePrologueInventory.Restore(snapshot);
         Require(NativePrologueInventory.Equivalent(snapshot,loaded.Export())&&!loaded.GrantPrologueKit(),"Reprise sans duplication.");
         var lantern=loaded.EquippedForest("porteur",ForestSlot.MainWeapon)!;
@@ -75,19 +93,19 @@ internal static class NativeForestEquipmentProof
         Require(bag.ForestGearItems.Count==30&&!bag.GrantExplorerKit(["porteur","mina","thomas"]),"Duplicata du cadeau.");
         Require(bag.ForestGearItems.All(g=>NoOoluthEquipment.Find(g.DefinitionKey)!=null)&&bag.PalaceShards==0,"Cadeau non gratuit.");
         var m=bag.EffectiveStatsFor("mina");
-        Require(m.MaxVitality==925&&m.Mana==325&&m.AttackPower==Leds.Catalog.Domain.Npcs.CampaignStarterRoster.Create().Single(e=>e.Slug=="mina").Stats.AttackPower+3&&bag.GearBonuses("mina").Evasion==1,"Statistiques de Mina incohérentes.");
+        Require(m.MaxVitality==1110&&m.Mana==395&&m.AttackPower==Leds.Catalog.Domain.Npcs.CampaignStarterRoster.Create().Single(e=>e.Slug=="mina").Stats.AttackPower+64&&bag.GearBonuses("mina").Evasion==1,"Statistiques de Mina incohérentes.");
         var sword=bag.EquippedForest("porteur",ForestSlot.MainWeapon)!;
         Require(!bag.EquipForest(sword.Id,"mina"),"Arme étrangère autorisée.");
         var ring=bag.GrantForestReward("shop-ring");
-        Require(bag.EquipForest(ring.Id,"porteur")&&bag.EffectiveStatsFor("porteur").MaxVitality==857,"Anneau acheté mal appliqué.");
+        Require(bag.EquipForest(ring.Id,"porteur")&&bag.EffectiveStatsFor("porteur").MaxVitality==1110,"Anneau acheté mal appliqué.");
         var before=bag.Export();
-        var full=before with{Vitality=857,Mana=255};
+        var full=before with{Vitality=1110,Mana=325};
         Require(NativePrologueInventory.Valid(full),"PV / PM d’équipement refusés.");
         var restored=NativePrologueInventory.Restore(full);
-        Require(restored.Vitality==857&&restored.Mana==255&&restored.EffectiveStatsFor("porteur").MaxVitality==857,"Reprise de l’équipement.");
+        Require(restored.Vitality==1110&&restored.Mana==325&&restored.EffectiveStatsFor("porteur").MaxVitality==1110,"Reprise de l’équipement.");
         var prediction=restored.CompareGear("porteur",ForestSlot.Ring,null);
-        Require(prediction.LostHp==7&&prediction.LostMp==0&&restored.Vitality==857,"La projection doit annoncer la perte sans retirer de PV.");
-        Require(restored.EquipForest(ring.Id,"mina")&&restored.Vitality==850&&restored.MaxVitalityFor("mina")==927,"Transfert sans soin / clamping.");
+        Require(prediction.LostHp==220&&prediction.LostMp==0&&restored.Vitality==1110,"La projection doit annoncer la perte sans retirer de PV.");
+        Require(restored.EquipForest(ring.Id,"mina")&&restored.Vitality==890&&restored.MaxVitalityFor("mina")==1180,"Transfert sans soin / clamping.");
         var again=restored.Export();
         Require(!NativePrologueInventory.Valid(again with{ForestEquipment=[..again.ForestEquipment!,again.ForestEquipment![0]]}),"Identifiant dupliqué accepté.");
         var fight=PrologueFollyEncounter.Start("Test",DateTimeOffset.UtcNow,restored).RequireActiveTacticalCombat();
@@ -101,14 +119,14 @@ internal static class NativeForestEquipmentProof
         }
         // Preserve the rare prologue ring, old save resources and checkpoint.
         var legacy=NativePrologueInventory.Restore(NoOoluthSaveProof.CompletedFixture().Bag);
-        Require(legacy.FernRingOwner=="mina"&&legacy.MaxVitalityFor("mina")==928,"Bague de prologue perdue.");
+        Require(legacy.FernRingOwner=="mina"&&legacy.MaxVitalityFor("mina")==1100,"Bague de prologue perdue.");
         legacy.GrantExplorerKit(["porteur","mina","thomas"]);
-        Require(legacy.FernRingOwner=="mina"&&legacy.EquippedForest("mina",ForestSlot.Ring)==null&&legacy.MaxVitalityFor("mina")==928,
+        Require(legacy.FernRingOwner=="mina"&&legacy.EquippedForest("mina",ForestSlot.Ring)==null&&legacy.MaxVitalityFor("mina")==1140,
             "Le cadeau ne doit pas écraser la vieille bague.");
         var replacement=legacy.GrantForestReward("shop-ring");legacy.EquipForest(replacement.Id,"mina");
-        Require(legacy.FernRingOwner==null&&legacy.MaxVitalityFor("mina")==927,"Deux bagues équipées simultanément.");
+        Require(legacy.FernRingOwner==null&&legacy.MaxVitalityFor("mina")==1180,"Deux bagues équipées simultanément.");
         var migration=NativePrologueInventory.Restore(legacy.Export());
-        Require(migration.EquipFernRing("mina")&&migration.MaxVitalityFor("mina")==928&&migration.EquippedForest("mina",ForestSlot.Ring)==null,
+        Require(migration.EquipFernRing("mina")&&migration.MaxVitalityFor("mina")==1140&&migration.EquippedForest("mina",ForestSlot.Ring)==null,
             "Migration ou retour bague incorrect.");
         Require(NoOoluthEquipment.All.Count==48&&NoOoluthEquipment.All.All(d=>GD.Load<Texture2D>($"res://assets/noooluth-equipment/{d.IconKey}.png")!=null),"Icônes manquantes.");
         Require(NoOoluthEquipment.Stock(ForestShop.Weapons).Count()==4&&NoOoluthEquipment.Stock(ForestShop.Armor).Count()==6&&NoOoluthEquipment.Stock(ForestShop.Accessories).Count()==11,"Stocks incomplets.");

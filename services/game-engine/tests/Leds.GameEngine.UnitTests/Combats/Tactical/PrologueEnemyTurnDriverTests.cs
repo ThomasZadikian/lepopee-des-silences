@@ -19,7 +19,7 @@ public sealed class PrologueEnemyTurnDriverTests
     public void BurningAuraPrecedesAndDoesNotReplaceFlameBreath()
     {
         var salamander = PrologueEnemySkills.Salamander();
-        var survivor = Hero("survivor", 40);
+        var survivor = Hero("survivor", 100);
         var fragile = Hero("fragile", 1);
         var combat = Battle(salamander, [survivor, fragile]);
         var result = Driver().PlayWhileEnemyHasInitiative(combat);

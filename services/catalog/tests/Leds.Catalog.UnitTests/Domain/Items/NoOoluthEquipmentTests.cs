@@ -17,10 +17,10 @@ public sealed class NoOoluthEquipmentTests
     }
 
     [Theory]
-    [InlineData("porteur", "Lanterne", 1, 0)]
-    [InlineData("mina", "Ourson", 1, 0)]
-    [InlineData("thomas", "Livre", 0, 1)]
-    [InlineData("mane", "Sceptre", 0, 1)]
+    [InlineData("porteur", "Lanterne", 12, 20)]
+    [InlineData("mina", "Ourson", 28, 0)]
+    [InlineData("thomas", "Livre", 0, 28)]
+    [InlineData("mane", "Sceptre", 0, 26)]
     public void PrologueWeapon_IsPersonalAndWeakerThanTheExplorerGift(
         string hero, string name, int attack, int magicAttack)
     {
@@ -32,7 +32,10 @@ public sealed class NoOoluthEquipmentTests
         weapon.PrologueStarter.Should().BeTrue();
         weapon.Fits("another-hero").Should().BeFalse();
         weapon.Description.Should().NotBeNullOrEmpty();
-        weapon.Bonuses.Should().Be(new ForestBonuses(Attack: attack, MagicAttack: magicAttack));
+        weapon.Bonuses.Attack.Should().Be(attack);
+        weapon.Bonuses.MagicAttack.Should().Be(magicAttack);
+        EquipmentBalanceV3.CoreBudget(weapon.Bonuses).Should().Be(32);
+        weapon.Tier.Should().Be(ForestEquipmentTier.Prologue);
         NoOoluthEquipment.Find(weapon.IconKey).Should().BeSameAs(
             NoOoluthEquipment.ExplorerKit(hero).Single(d=>d.Slot==ForestSlot.MainWeapon));
         NoOoluthEquipment.PrologueKit().Should().NotContain(weapon);
@@ -44,17 +47,18 @@ public sealed class NoOoluthEquipmentTests
     {
         var boots = NoOoluthEquipment.Find(NoOoluthEquipment.LinedBoots)!;
         boots.Slot.Should().Be(ForestSlot.Feet);
-        boots.Bonuses.Should().Be(new ForestBonuses(Speed: 1, Evasion: 1));
+        boots.Bonuses.Should().Be(new ForestBonuses(Speed: 23, Defense:8, Evasion: 1));
         boots.Starter.Should().BeFalse();
         Enum.GetValues<ForestShop>().SelectMany(NoOoluthEquipment.Stock).Should().NotContain(boots);
     }
 
     [Fact]
-    public void SeasonedCape_IsTwoPointsAboveStarterAndNeverSold()
+    public void SeasonedCape_IsTempleRewardAndNeverSold()
     {
         var cape=NoOoluthEquipment.Find(NoOoluthEquipment.SeasonedCape)!;
         cape.Slot.Should().Be(ForestSlot.Cape);
-        cape.Bonuses.MagicDefense.Should().Be(NoOoluthEquipment.Find("starter-cape")!.Bonuses.MagicDefense+2);
+        cape.Bonuses.MagicDefense.Should().Be(20);
+        cape.Tier.Should().Be(ForestEquipmentTier.Temple);
         cape.Starter.Should().BeFalse();
         cape.Owner.Should().BeNull();
         Enum.GetValues<ForestShop>().SelectMany(NoOoluthEquipment.Stock).Should().NotContain(cape);
@@ -90,10 +94,10 @@ public sealed class NoOoluthEquipmentTests
     }
 
     [Theory]
-    [InlineData("porteur", 2, 0)]
-    [InlineData("mina", 2, 0)]
-    [InlineData("thomas", 2, 0)]
-    [InlineData("mane", 0, 2)]
+    [InlineData("porteur", 16, 27)]
+    [InlineData("mina", 36, 0)]
+    [InlineData("thomas", 0, 36)]
+    [InlineData("mane", 0, 34)]
     public void ExplorerKit_ContainsOneCommonStarterPerSlotWithTheHeroOwnWeapon(
         string hero, int weaponAttack, int weaponMagicAttack)
     {
@@ -106,7 +110,9 @@ public sealed class NoOoluthEquipmentTests
         var weapon = kit.Should().ContainSingle(item => item.Slot == ForestSlot.MainWeapon).Which;
         weapon.Key.Should().Be($"starter-{hero}");
         weapon.Owner.Should().Be(hero);
-        weapon.Bonuses.Should().Be(new ForestBonuses(Attack: weaponAttack, MagicAttack: weaponMagicAttack));
+        weapon.Bonuses.Attack.Should().Be(weaponAttack);
+        weapon.Bonuses.MagicAttack.Should().Be(weaponMagicAttack);
+        EquipmentBalanceV3.CoreBudget(weapon.Bonuses).Should().Be(43);
         weapon.Fits("another-hero").Should().BeFalse();
 
         kit.Where(item => item.Slot != ForestSlot.MainWeapon).Should()
@@ -133,10 +139,10 @@ public sealed class NoOoluthEquipmentTests
     }
 
     [Theory]
-    [InlineData("porteur", "Lanterne", 3, 0)]
-    [InlineData("mina", "Ourson", 3, 0)]
-    [InlineData("thomas", "Livre", 3, 0)]
-    [InlineData("mane", "Sceptre", 0, 3)]
+    [InlineData("porteur", "Lanterne", 21, 34)]
+    [InlineData("mina", "Ourson", 46, 0)]
+    [InlineData("thomas", "Livre", 0, 46)]
+    [InlineData("mane", "Sceptre", 0, 43)]
     public void MerchantWeapon_IsAnUpgradeOnlyForTheIntendedHero(
         string hero, string nameFragment, int weaponAttack, int weaponMagicAttack)
     {
@@ -146,9 +152,30 @@ public sealed class NoOoluthEquipmentTests
         weapon.Key.Should().Be($"shop-{hero}");
         weapon.Name.Should().Contain(nameFragment);
         weapon.Owner.Should().Be(hero);
-        weapon.Bonuses.Should().Be(new ForestBonuses(Attack: weaponAttack, MagicAttack: weaponMagicAttack));
+        weapon.Bonuses.Attack.Should().Be(weaponAttack);
+        weapon.Bonuses.MagicAttack.Should().Be(weaponMagicAttack);
+        EquipmentBalanceV3.CoreBudget(weapon.Bonuses).Should().Be(55);
         weapon.Fits(hero).Should().BeTrue();
         weapon.Fits("another-hero").Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("porteur")]
+    [InlineData("mina")]
+    [InlineData("thomas")]
+    [InlineData("mane")]
+    public void AcquisitionPalierAndRarityAreIndependent(string hero)
+    {
+        var starter=NoOoluthEquipment.PrologueKit().Append(NoOoluthEquipment.PrologueWeapon(hero)!).Aggregate(new ForestBonuses(),(b,d)=>b+d.Bonuses);
+        EquipmentBalanceV3.CoreBudget(starter).Should().Be(152);
+        starter.Pv.Should().Be(100);starter.Pm.Should().Be(45);
+        var arrival=NoOoluthEquipment.Find("starter-"+hero)!;
+        var market=NoOoluthEquipment.Find("shop-"+hero)!;
+        arrival.Rarity.Should().Be("Common");market.Rarity.Should().Be("Common");
+        arrival.Tier.Should().Be(ForestEquipmentTier.JungleArrival);market.Tier.Should().Be(ForestEquipmentTier.JungleMarket);
+        EquipmentBalanceV3.CoreBudget(arrival.Bonuses).Should().BeGreaterThan(32);
+        EquipmentBalanceV3.CoreBudget(market.Bonuses).Should().BeGreaterThan(EquipmentBalanceV3.CoreBudget(arrival.Bonuses));
+        NoOoluthEquipment.LegacyBonuses("prologue-torso").Should().Be(new ForestBonuses(Defense:1));
     }
 
     [Fact]

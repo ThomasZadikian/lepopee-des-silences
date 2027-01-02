@@ -275,7 +275,7 @@ internal sealed partial class NativePrologueInventory
     internal bool CanSoothe(string key)
     {
         var target=Resource(key);
-        return ArtsIntroduced&&ManaFor("mane")>=7&&target!=null&&!target.IsDefeated&&target.CurrentVitality<target.MaxVitality;
+        return ArtsIntroduced&&ManaFor("mane")>=CharacterArts.For("mane").Single().ExplorationManaCost&&Resource("mane") is {IsDefeated:false}&&target!=null&&!target.IsDefeated&&target.CurrentVitality<target.MaxVitality;
     }
     // Guided introduction demonstrates the art without draining the player's
     // resources for an action the player cannot choose to cancel.
@@ -283,13 +283,13 @@ internal sealed partial class NativePrologueInventory
     {
         var target=Resource(key);
         if(ArtsIntroduced||target==null||target.IsDefeated)return 0;
-        int before=target.CurrentVitality;target.Heal(10);return target.CurrentVitality-before;
+        int before=target.CurrentVitality;target.Heal(CampaignConsumableBalance.FieldSootheHealth);return target.CurrentVitality-before;
     }
     internal int Soothe(string key)
     {
         if(!CanSoothe(key)||!TrySpendArt("mane"))return 0;
         var target=Resource(key)!;int before=target.CurrentVitality;
-        target.Heal(10);return target.CurrentVitality-before;
+        target.Heal(CampaignConsumableBalance.FieldSootheHealth);return target.CurrentVitality-before;
     }
     // Scripted demonstration is a one-off story gift, not a second consumable
     // generated each time the scene is revisited.
@@ -381,12 +381,12 @@ internal sealed partial class NativePrologueInventory
     }
 
     internal Snapshot Export()=>new(Vitality,Mana,collected.OrderBy(p=>p.Key,StringComparer.Ordinal)
-        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen,TemplePresented,companions.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new CompanionResource(c.Key,c.Value.CurrentVitality,c.Value.Mana)).ToArray(),LensNoteObserved,LensNoteTranslated,LensRockObserved,LensRockMoved,analyzedEnemies.Order(StringComparer.OrdinalIgnoreCase).ToArray(),FolieEncounters.Export(),Grotto.Export(),FernIntroComplete,FernRuneObserved,FernPlantObserved,FernRingOwner,HotelCrystalCollected,PalaceShards,forestGear.OrderBy(g=>g.Id).ToArray(),explorerKitOwners.Order(StringComparer.Ordinal).ToArray(),ExportMerchantSupplies(),Experience.Export(),AnnexEncounters.Export(),Quests.Export(),ExportTempleRooms(),LibraryBooksRead,RelicDefeated,LensRatHealed,RelicWarningSeen,2);
+        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen,TemplePresented,companions.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new CompanionResource(c.Key,c.Value.CurrentVitality,c.Value.Mana)).ToArray(),LensNoteObserved,LensNoteTranslated,LensRockObserved,LensRockMoved,analyzedEnemies.Order(StringComparer.OrdinalIgnoreCase).ToArray(),FolieEncounters.Export(),Grotto.Export(),FernIntroComplete,FernRuneObserved,FernPlantObserved,FernRingOwner,HotelCrystalCollected,PalaceShards,forestGear.OrderBy(g=>g.Id).ToArray(),explorerKitOwners.Order(StringComparer.Ordinal).ToArray(),ExportMerchantSupplies(),Experience.Export(),AnnexEncounters.Export(),Quests.Export(),ExportTempleRooms(),LibraryBooksRead,RelicDefeated,LensRatHealed,RelicWarningSeen,3);
 
     internal static bool Valid(Snapshot? snapshot)
     {
         if(snapshot is null)return true; // legacy save
-        if(snapshot.BalanceVersion is not (0 or 2))return false;
+        if(snapshot.BalanceVersion is not (0 or 2 or 3))return false;
         if(!snapshot.ArtsIntroduced&&(snapshot.Experience?.Receipts??[]).Contains("find/"+SilentPrayerId,StringComparer.Ordinal))return false;
         if(!ValidSupplyChests(snapshot)||!ValidArtsQuest(snapshot)||!ValidExpeditionRewards(snapshot)||!ValidLibraryProgress(snapshot)||!ValidRelicProgress(snapshot)||!ValidTempleExploration(snapshot)||!QuestTracking.Valid(snapshot.Quests)||!JourneyExperience.Valid(snapshot.Experience)||snapshot.PalaceShards<0||snapshot.HotelCrystalCollected&&!snapshot.ArtsIntroduced||!ValidForestGear(snapshot)||!ValidMerchantSupplies(snapshot)||!ValidResourceCaps(snapshot))return false;
         var stats=Stats;
@@ -470,8 +470,8 @@ internal sealed partial class NativePrologueInventory
         if(a.BalanceVersion!=b.BalanceVersion)
         {
             if(!Valid(a)||!Valid(b))return false;
-            if(a.BalanceVersion<2)a=Restore(a).Export();
-            if(b.BalanceVersion<2)b=Restore(b).Export();
+            if(a.BalanceVersion<3)a=Restore(a).Export();
+            if(b.BalanceVersion<3)b=Restore(b).Export();
         }
         return EquivalentSameScale(a,b);
     }

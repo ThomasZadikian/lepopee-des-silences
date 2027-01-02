@@ -115,8 +115,8 @@ public sealed class RunUseItemTests
 
         run.UseItem(item.Id);
 
-        run.PlayerState.CurrentVitality.Should().Be(before + 15);
-        living.CurrentVitality.Should().Be(35);
+        run.PlayerState.CurrentVitality.Should().Be(Math.Min(run.PlayerState.MaxVitality,before+EngravedStones.GreenAmount));
+        living.CurrentVitality.Should().Be(80);
         capped.CurrentVitality.Should().Be(80);
         knockedOut.CurrentVitality.Should().Be(0);
         living.CurrentMana.Should().Be(4);

@@ -672,8 +672,8 @@ internal sealed partial class ExplorerNotebook : Control
         var bag=inventory();int count=bag.Count(EngravedStones.GreenKey);
         var before=entries().ToDictionary(e=>e.Key,e=>e.Vitality);
         button.EmitSignal(Button.SignalName.Pressed);
-        if(bag.Count(EngravedStones.GreenKey)!=count-1||entries().Any(e=>e.Vitality!=Math.Min(e.Stats.MaxVitality,before[e.Key]+15)))
-            throw new InvalidOperationException("La pierre verte doit soigner 15 PV à chaque membre sans dépasser son maximum.");
+        if(bag.Count(EngravedStones.GreenKey)!=count-1||entries().Any(e=>e.Vitality!=Math.Min(e.Stats.MaxVitality,before[e.Key]+EngravedStones.GreenAmount)))
+            throw new InvalidOperationException("La pierre verte doit soigner 120 PV à chaque membre sans dépasser son maximum.");
         motion?.Kill();FinishClose();
     }
 
@@ -687,8 +687,8 @@ internal sealed partial class ExplorerNotebook : Control
         int before=inventory().Vitality, mana=inventory().ManaFor("mane");
         if(target==null||target.Disabled||full==null||!full.Disabled)throw new InvalidOperationException("Cibles d’Apaisement incorrectes.");
         target.EmitSignal(Button.SignalName.Pressed);
-        if(inventory().Vitality!=before+10||inventory().ManaFor("mane")!=mana-7)
-            throw new InvalidOperationException("La vraie commande du carnet doit soigner 10 PV pour 7 PM.");
+        if(inventory().Vitality!=Math.Min(inventory().MaxVitality,before+100)||inventory().ManaFor("mane")!=mana-35)
+            throw new InvalidOperationException("La vraie commande du carnet doit soigner 100 PV pour 35 PM.");
         motion?.Kill();FinishClose();
     }
 
@@ -699,7 +699,7 @@ internal sealed partial class ExplorerNotebook : Control
         var bag=inventory();var labels=content.FindChildren("*","Label",true,false).OfType<Label>().Select(l=>l.Text).ToArray();
         var button=inspector.FindChild("Remedy-porteur",true,false) as Button;
         if(!IsOpen||page!=3||!labels.Contains("Éclats du Palais : 15")||!labels.Contains("Pomme ×1")||!labels.Contains("Commune · "+HotelFinds.AppleEffect)||button==null||button.Disabled)throw new InvalidOperationException("Pomme ou monnaie absente du carnet.");
-        int before=bag.Mana;int expected=Math.Min(5,bag.MaxMana-before);button.EmitSignal(Button.SignalName.Pressed);
+        int before=bag.Mana;int expected=Math.Min(HotelFinds.AppleMana,bag.MaxMana-before);button.EmitSignal(Button.SignalName.Pressed);
         if(bag.Mana-before!=expected||bag.Count(HotelFinds.AppleKey)!=0||bag.PalaceShards!=15)throw new InvalidOperationException("La vraie commande pomme ne restaure pas les PM.");
         motion?.Kill();FinishClose();Godot.GD.Print("NOOOLUTH_HOTEL_LOOT_MENU_OK : monnaie, description, ciblage et consommation réels.");
     }
@@ -715,12 +715,12 @@ internal sealed partial class ExplorerNotebook : Control
         var labels=InspectItem(NativePrologueInventory.TrinketKey).Concat(InspectItem(ClearingEncounter.HerbKey)).ToArray();
         var useHerbButton=inspector.FindChild("Remedy-porteur",true,false) as Button;
         if(!IsOpen||page!=3||!labels.Any(t=>t==$"Herbe médicinale ×{herbs}")||!labels.Any(t=>t==$"Babiole du camp ×{trinkets}")||
-            !labels.Contains("Commune · Restaure 20 PV")||!labels.Contains("Commune · Aucun effet")||labels.Any(t=>t.Contains("Prix",StringComparison.OrdinalIgnoreCase))||
+            !labels.Contains("Commune · Restaure 180 PV")||!labels.Contains("Commune · Aucun effet")||labels.Any(t=>t.Contains("Prix",StringComparison.OrdinalIgnoreCase))||
             useHerbButton==null||useHerbButton.Disabled==currentBag.CanUseHerb)
             throw new InvalidOperationException("Inventaire : les objets, leur rareté, leur effet ou l’absence de prix sont incorrects.");
         if(currentBag.CanUseHerb)
         {
-            int expected=Math.Min(20,currentBag.MaxVitality-currentBag.Vitality),before=currentBag.Vitality;
+            int expected=Math.Min(180,currentBag.MaxVitality-currentBag.Vitality),before=currentBag.Vitality;
             useHerbButton.EmitSignal(Button.SignalName.Pressed);
             if(currentBag.Vitality-before!=expected||currentBag.Count(ClearingEncounter.HerbKey)!=herbs-1||
                 currentBag.Count(NativePrologueInventory.TrinketKey)!=trinkets)
@@ -736,9 +736,10 @@ internal sealed partial class ExplorerNotebook : Control
         if(page!=0||content.FindChildren("Gallery-*","Button",true,false).Count!=expectedRoster)
             throw new InvalidOperationException("Galerie de l’équipe incomplète.");
         ((Button)content.FindChild("Gallery-porteur",true,false)!).EmitSignal(Button.SignalName.Pressed);
+        var expectedStats=inventory().EffectiveStatsFor("porteur");
         if (!IsOpen || current.Length != expectedRoster || roster.GetChildCount() != expectedRoster ||
-            page != 1 || figure.Texture is null || current[0].Stats.MaxVitality != 100 ||
-            current[0].Stats.Mana != 85 || current[0].Stats.AttackPower != 12+inventory().GearBonuses("porteur").Attack)
+            page != 1 || figure.Texture is null || current[0].Stats.MaxVitality != expectedStats.MaxVitality ||
+            current[0].Stats.Mana != expectedStats.Mana || current[0].Stats.AttackPower != expectedStats.AttackPower)
             throw new InvalidOperationException("Carnet : portrait, fiche ou équipe de départ incorrects.");
         if(!chapters.GetChildren().OfType<Button>().Any(b=>b.Text.Contains("Compagnons",StringComparison.Ordinal)))throw new InvalidOperationException("Le chapitre Compagnons est absent.");
         ((Button)chapters.GetChild(ControlsPage)).EmitSignal(Button.SignalName.Pressed);
@@ -752,7 +753,7 @@ internal sealed partial class ExplorerNotebook : Control
         {
             ((Button)roster.GetChild(1)).EmitSignal(Button.SignalName.Pressed);
             if (selected != 1 || current[1].Name != "Hizumi Mastore" ||
-                !details.GetChildren().OfType<Label>().Any(label => label.Text.Contains("80") && label.Text.Contains("100")))
+                !details.GetChildren().OfType<Label>().Any(label => label.Text.Contains(inventory().MaxVitalityFor("mane").ToString()) && label.Text.Contains(inventory().MaxManaFor("mane").ToString())))
                 throw new InvalidOperationException("Carnet : sélection de la fiche de Hizumi.");
         }
         ((Button)chapters.GetChild(0)).EmitSignal(Button.SignalName.Pressed);

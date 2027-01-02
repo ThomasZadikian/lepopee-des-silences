@@ -43,6 +43,7 @@
 | [Ouverture de No’Ooluth](reference/noooluth-intentions-narratives.md) | Trame de Thomas pour la cinématique d’arrivée, non raccordée. |
 | [Bibliothèque des cartes peintes](reference/bibliotheque-cartes.md) | Camp V2, catalogue, découpage et réglage des passages devant ou derrière le décor. |
 | [Équilibrage combat v2](reference/equilibrage-combat-v2.md) | Échelle de campagne, budgets de rareté, formule centrale et ressources. |
+| [Équilibrage équipements et consommables V3](reference/equilibrage-equipement-v3.md) | Paliers d’obtention, consommables et reprise des sauvegardes. |
 | [Règles de design](reference/regles-de-design.md) | Principes et critères à vérifier avant de dessiner une pièce, un événement, un menu ou un combat. |
 | [Sprites — Pixel expressif A](reference/sprites-pixel-expressif.md) | Référentiel graphique, appuis, cycles et poses communs de la DA native. |
 | [Génération d’unités](reference/generation-unites.md) | Comment raccorder une unité réelle du Catalogue à la simulation et à son rendu procédural. |

@@ -1275,8 +1275,8 @@ public partial class SideBattle
         catch(ConflictException) { }
         var itemEvents=session.Send(selection!.Order with {Target=heroId}).GetAwaiter().GetResult().Events;
         var itemImpact=itemEvents.Single(e=>e.Kind=="Item").Impacts.Single(e=>e.CombatantId==heroId);
-        if(-itemImpact.VitalityDelta!=Math.Min(20,missingBeforeItem)||session.View.UsableBattleItems.Any(i=>i.ItemId==herb.ItemId))
-            throw new Exception("L’herbe doit réellement soigner 20 PV au maximum et être consommée.");
+        if(-itemImpact.VitalityDelta!=Math.Min(180,missingBeforeItem)||session.View.UsableBattleItems.Any(i=>i.ItemId==herb.ItemId))
+            throw new Exception("L’herbe doit réellement soigner 180 PV au maximum et être consommée.");
         Enqueue(itemEvents);panel="";selection=null;Next();Drain();
         if(view.RoundNumber!=4||!view.Enemies.Single().CanInspect||TutorialAction!=ClearingEncounter.InspectAction)
             throw new Exception("Le loup doit être analysé au quatrième tour.");
@@ -1797,13 +1797,13 @@ public partial class SideBattle
         var response=native.Send(new("item",actor.Id.Value,Item:item.Id.Value)).GetAwaiter().GetResult();
         var use=response.Events.First(e=>e.Kind=="Item"&&e.SkillKey==item.DefinitionKey);
         if(item.Quantity!=0||native.View.UsableBattleItems.Any(i=>i.ItemId==item.Id.Value)||
-            actor.CurrentVitality!=before[0]+15||living.CurrentVitality!=before[1]+15||
+            actor.CurrentVitality!=Math.Min(actor.MaxVitality,before[0]+120)||living.CurrentVitality!=Math.Min(living.MaxVitality,before[1]+120)||
             capped.CurrentVitality!=capped.MaxVitality||defeated.CurrentVitality!=0||
             !combat.Enemies.Select(a=>a.CurrentVitality).SequenceEqual(enemiesBefore))
-            throw new Exception("La pierre verte doit soigner 15 PV par allié vivant et ne doit pas réanimer.");
+            throw new Exception("La pierre verte doit soigner 120 PV par allié vivant et ne doit pas réanimer.");
         if(use.Impacts?.Count!=3||Leds.GameEngine.Domain.Rewards.MerchantTrade.SalePrice(item)!=0)
             throw new Exception("La pierre verte requiert trois soins réels et aucun prix de vente.");
-        GD.Print("GREEN_STONE_OK : soin réel de 15 PV pour tous les alliés vivants, plafond, aucun ennemi ni résurrection et consommation unique.");
+        GD.Print("GREEN_STONE_OK : soin réel de 120 PV (plafonné) pour tous les alliés vivants, plafond, aucun ennemi ni résurrection et consommation unique.");
     }
 
     private static void VerifyPriestessProtection()

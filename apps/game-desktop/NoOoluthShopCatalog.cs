@@ -13,15 +13,15 @@ internal static class NoOoluthShopCatalog
         ForestSlot.Head or ForestSlot.Cape or ForestSlot.Wrist or ForestSlot.Hand=>8,
         ForestSlot.Legs or ForestSlot.Feet=>10,
         ForestSlot.Neck=>8,
-        ForestSlot.Ring=>d.Bonuses.Pv>=7?12:10,
-        ForestSlot.Relic=>d.Bonuses.Pm>=8?12:10,
+        ForestSlot.Ring=>d.Key=="shop-ring"?12:10,
+        ForestSlot.Relic=>d.Key=="shop-relic"?12:10,
         _=>throw new ArgumentOutOfRangeException(nameof(d))
     };
     static ForestShopProduct Supply(RunItem item,int price,string description)=>new(item.DefinitionKey,item.DisplayName,price,description);
     static readonly IReadOnlyDictionary<ForestShop,IReadOnlyList<ForestShopProduct>> Stocks=
         Enum.GetValues<ForestShop>().ToDictionary(shop=>shop,shop=>(IReadOnlyList<ForestShopProduct>)Array.AsReadOnly(
             shop==ForestShop.Consumables
-                ?new[]{Supply(CampaignItemCatalog.Create(ClearingEncounter.HerbKey),4,"Restaure 20 PV."),Supply(CampaignItemCatalog.Create(HotelFinds.AppleKey),6,HotelFinds.AppleEffect)}
+                ?new[]{Supply(CampaignItemCatalog.Create(ClearingEncounter.HerbKey),4,$"Restaure {CampaignConsumableBalance.MedicalHerb} PV."),Supply(CampaignItemCatalog.Create(HotelFinds.AppleKey),6,HotelFinds.AppleEffect)}
                 :NoOoluthEquipment.Stock(shop).Where(d=>d.Rarity=="Common")
                     .Select(d=>new ForestShopProduct(d.Key,d.Name,EquipmentPrice(d),d.Bonuses.Label,d)).ToArray()));
     internal static IReadOnlyList<ForestShopProduct> Stock(ForestShop shop)=>Stocks.GetValueOrDefault(shop)??[];

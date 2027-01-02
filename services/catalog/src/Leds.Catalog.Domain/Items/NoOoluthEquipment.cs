@@ -4,6 +4,8 @@ namespace Leds.Catalog.Domain.Items;
 /// intrinsic to the item; neither rolls nor complete-set multipliers exist.</summary>
 public enum ForestSlot { MainWeapon,Head,Neck,Cape,Wrist,Hand,Legs,Feet,Ring,Relic,Torso,Belt }
 public enum ForestShop { Weapons,Armor,Accessories,Consumables }
+/// <summary>Acquisition stage is independent of rarity and the wearer’s level.</summary>
+public enum ForestEquipmentTier { Prologue,Temple,JungleArrival,JungleMarket }
 public readonly record struct ForestBonuses(int Pv=0,int Pm=0,int Attack=0,int Defense=0,int MagicAttack=0,
     int MagicDefense=0,int Speed=0,int Focus=0,int Guard=0,int Evasion=0)
 {
@@ -16,7 +18,7 @@ public readonly record struct ForestBonuses(int Pv=0,int Pm=0,int Attack=0,int D
     }.Where(x=>x.Value!=0).Select(x=>$"{x.Value:+#;-#} {x.Name}"));
 }
 public sealed record ForestEquipmentDefinition(string Key,string Name,ForestSlot Slot,ForestBonuses Bonuses,
-    bool Starter,string? Owner=null,string Rarity="Common",bool PrologueStarter=false,string? Lore=null)
+    bool Starter,string? Owner=null,string Rarity="Common",bool PrologueStarter=false,string? Lore=null,ForestEquipmentTier Tier=ForestEquipmentTier.Prologue)
 {
     public bool EncounterOnly=>Key is "marsh-plate" or NoOoluthEquipment.LinedBoots or NoOoluthEquipment.SeasonedCape or NoOoluthEquipment.EmperorTrinket;
     public string IconKey=>PrologueStarter&&Slot==ForestSlot.MainWeapon&&Owner!=null?"starter-"+Owner:Key switch{"marsh-plate"=>"shop-wrist",NoOoluthEquipment.LinedBoots=>"shop-feet",NoOoluthEquipment.SeasonedCape=>"shop-cape",_=>Key};
@@ -44,7 +46,8 @@ public static class NoOoluthEquipment
         =>new("prologue-"+key,name,slot,bonus,false,PrologueStarter:true,Lore:lore);
     static ForestEquipmentDefinition BasicWeapon(string hero,string name,ForestBonuses bonus,string lore)
         =>new("prologue-weapon-"+hero,name,ForestSlot.MainWeapon,bonus,false,hero,PrologueStarter:true,Lore:lore);
-    public static IReadOnlyList<ForestEquipmentDefinition> All {get;}=Array.AsReadOnly(new[]
+    // Previous authored bonuses are retained only for save migration.
+    static readonly IReadOnlyList<ForestEquipmentDefinition> LegacyAll=Array.AsReadOnly(new[]
     {
         Base("torso","Gilet de fouilles",ForestSlot.Torso,new(Defense:1),"Un gilet de toile épaisse, renforcé de cuir aux endroits les plus exposés."),
         Base("belt","Ceinture de cuir",ForestSlot.Belt,new(MagicDefense:1),"Une lanière souple à boucle de fer qui maintient les outils de voyage à portée de main."),
@@ -95,6 +98,9 @@ public static class NoOoluthEquipment
         new ForestEquipmentDefinition("marsh-plate","Plaque souple",ForestSlot.Wrist,new(Defense:1,Guard:2),false),
         Alt("prisme","Prisme de lecture",ForestSlot.Relic,new(MagicAttack:1,Speed:1))
     });
+    public static IReadOnlyList<ForestEquipmentDefinition> All {get;}=Array.AsReadOnly(LegacyAll.Select(EquipmentBalanceV3.Calibrate).ToArray());
+    static readonly IReadOnlyDictionary<string,ForestEquipmentDefinition> LegacyByKey=LegacyAll.ToDictionary(d=>d.Key,StringComparer.Ordinal);
+    public static ForestBonuses LegacyBonuses(string key)=>LegacyByKey.GetValueOrDefault(key)?.Bonuses??default;
     static readonly IReadOnlyDictionary<string,ForestEquipmentDefinition> ByKey=All.ToDictionary(d=>d.Key,StringComparer.Ordinal);
     public static ForestEquipmentDefinition? Find(string? key)=>key==null?null:ByKey.GetValueOrDefault(key);
     public static IEnumerable<ForestEquipmentDefinition> PrologueKit()=>All.Where(d=>d.PrologueStarter&&d.Owner==null);

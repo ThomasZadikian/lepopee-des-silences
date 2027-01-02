@@ -76,8 +76,8 @@ public partial class TempleLentilles
     {
         if(!RatAvailable)return;
         puzzlePhase=PuzzlePhase.RatPrompt;ClearPuzzleChoices();
-        var heal=puzzleDialog.AddChoice("Apaisement · 7 PM",BeginRatHeal);
-        heal.Disabled=NativeProfile.Inventory.ManaFor("mane")<7||!ExplorationVeil.Contains(foot,ratFoot);
+        var heal=puzzleDialog.AddChoice($"Apaisement · {Leds.GameEngine.Application.Runs.CharacterArts.For("mane").Single().ExplorationManaCost} PM",BeginRatHeal);
+        heal.Disabled=NativeProfile.Inventory.ManaFor("mane")<Leds.GameEngine.Application.Runs.CharacterArts.For("mane").Single().ExplorationManaCost||NativeProfile.Inventory.VitalityFor("mane")==0||!ExplorationVeil.Contains(foot,ratFoot);
         puzzleDialog.AddChoice("Se retirer",EndPuzzle);
         SetPuzzleText("Petit rat blessé","Le petit rat peine à se relever. Hizumi pourrait apaiser sa douleur.");
     }

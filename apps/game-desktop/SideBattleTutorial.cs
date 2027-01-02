@@ -194,7 +194,7 @@ public partial class SideBattle
                 panel=="skills"?"Choisis Perce-nuit : dégâts magiques et récupération de 50 % des dégâts en PV.":
                 "Ouvre Talents pour utiliser Perce-nuit, ton premier talent inné.",
             "item"=>panel=="target"?"Clique sur le Porteur pour lui faire utiliser l’herbe.":
-                panel=="items"?"Choisis l’Herbe médicinale : elle restaure jusqu’à 20 PV.":"Ouvre Objets pour utiliser l’herbe récoltée.",
+                panel=="items"?$"Choisis l’Herbe médicinale : elle restaure jusqu’à {Leds.GameEngine.Domain.Runs.CampaignConsumableBalance.MedicalHerb} PV.":"Ouvre Objets pour utiliser l’herbe récoltée.",
             ClearingEncounter.InspectAction=>"Le loup est désormais analysé. Clique sur le loup ou sur Fiches pour consulter sa fiche.",
             _=>""
         };

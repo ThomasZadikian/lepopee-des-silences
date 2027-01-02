@@ -370,7 +370,7 @@ public partial class TempleLentilles : Node2D
             if(art.Toggle())throw new InvalidOperationException("L’annulation manuelle ne contourne pas la recharge.");
             var bag=NativeProfile.Inventory;
             int hizumi=bag.ManaFor("mane"),satyr=bag.ManaFor("thomas"),mina=bag.ManaFor("mina");
-            if(bag.Soothe("porteur")!=10||bag.Vitality!=65||bag.ManaFor("mane")!=hizumi-7||bag.Soothe("mina")!=0||
+            if(bag.Soothe("porteur")!=100||bag.Vitality!=155||bag.ManaFor("mane")!=hizumi-35||bag.Soothe("mina")!=0||
                bag.TryApplyContextualArt("thomas","move-heavy-object",()=>true)||bag.TryApplyContextualArt("thomas","read-ancient-text",()=>false)||
                bag.ManaFor("thomas")!=satyr||!bag.TryApplyContextualArt("thomas","read-ancient-text",()=>true)||bag.ManaFor("thomas")!=satyr-10||
                !bag.TryApplyContextualArt("mina","move-heavy-object",()=>true)||bag.ManaFor("mina")!=mina-10)
@@ -388,11 +388,11 @@ public partial class TempleLentilles : Node2D
             if(!timer.Toggle())throw new InvalidOperationException("Activation du Voile impossible.");
             timer.Advance(6);
             var nextMap=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced);
-            if(NativeProfile.Inventory.Mana!=85||nextMap.Active||nextMap.Toggle()||Math.Abs(nextMap.CooldownRemaining-9)>0.001)
+            if(NativeProfile.Inventory.Mana!=NativeProfile.Inventory.MaxMana||nextMap.Active||nextMap.Toggle()||Math.Abs(nextMap.CooldownRemaining-9)>0.001)
                 throw new InvalidOperationException("Recharge commune à deux cartes, aucun coût, même au franchissement de la limite.");
             nextMap.Advance(9);
             if(!nextMap.Toggle())throw new InvalidOperationException("Le changement de carte ne bloque pas la recharge.");
-            GD.Print("EXPLORATION_ART_MANA_OK : Voile gratuit 5 s, recharge 10 s commune, 10/10/7, soin ciblé 10 PV, reprise des ressources.");
+            GD.Print("EXPLORATION_ART_MANA_OK : Voile gratuit 5 s, recharge 10 s commune, 10/10/35, soin ciblé 100 PV, reprise des ressources.");
 
         }
         finally{NativeProfile.Inventory=original;NativeProfile.VeilCycle=originalCycle;}

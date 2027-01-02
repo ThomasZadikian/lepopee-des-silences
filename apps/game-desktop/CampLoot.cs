@@ -127,7 +127,7 @@ public partial class Camp
         if(bag.Count(NativePrologueInventory.TrinketKey)!=2||bag.Count(ClearingEncounter.HerbKey)!=3+(bag.CampTeamCompleted?2:0)||bag.Count(ExpeditionFinds.ManaHerbKey)!=(bag.CampTeamCompleted?2:0)||
             bag.Items.Any(item=>item.Rarity!=RunItemRarity.Common||MerchantTrade.SalePrice(item)!=0)||
             bag.Items.Where(item=>item.DefinitionKey==NativePrologueInventory.TrinketKey).Any(item=>item.EffectType!=RunItemEffectType.None||item.IsUsableInCombat||item.IsUsableOutsideCombat)||
-            bag.Items.Where(item=>item.DefinitionKey==ClearingEncounter.HerbKey).Any(item=>item.EffectType!=RunItemEffectType.Heal||item.EffectAmount!=20||!item.IsUsableInCombat||!item.IsUsableOutsideCombat))
+            bag.Items.Where(item=>item.DefinitionKey==ClearingEncounter.HerbKey).Any(item=>item.EffectType!=RunItemEffectType.Heal||item.EffectAmount!=180||!item.IsUsableInCombat||!item.IsUsableOutsideCombat))
             throw new Exception("Métadonnées, quantité ou prix des objets incorrects.");
         var saved=bag.Export();
         string path=System.IO.Path.Combine(System.IO.Path.GetTempPath(),$"camp-pickups-{Guid.NewGuid():N}.json");
@@ -150,17 +150,17 @@ public partial class Camp
         veil=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced);Layout();
         notebook.VerifyInventory(3+(NativeProfile.Inventory.CampTeamCompleted?2:0),2);
         // Exercise the existing player-domain heal with a large deficit, then a smaller deficit and at full life.
-        var healing=new NativePrologueInventory(55,85);
+        var healing=new NativePrologueInventory(450,85);
         foreach(var id in NativePrologueInventory.HerbSites)healing.Collect(id);
-        if(healing.UseHerb()!=20||healing.Vitality!=75||healing.UseHerb()!=20||healing.Vitality!=95||
-            healing.UseHerb()!=5||healing.Vitality!=100||healing.Count(ClearingEncounter.HerbKey)!=0||healing.UseHerb()!=0)
-            throw new Exception("Les herbes doivent restaurer 20 PV, plafonnés au maximum, et être consommées.");
+        if(healing.UseHerb()!=180||healing.Vitality!=630||healing.UseHerb()!=180||healing.Vitality!=810||
+            healing.UseHerb()!=40||healing.Vitality!=850||healing.Count(ClearingEncounter.HerbKey)!=0||healing.UseHerb()!=0)
+            throw new Exception("Les herbes doivent restaurer 180 PV, plafonnés au maximum, et être consommées.");
         if(healing.Collect(NativePrologueInventory.HerbSites[0])!=null)throw new Exception("Une herbe consommée ne doit pas repousser.");
         var full=new NativePrologueInventory();full.Collect(NativePrologueInventory.HerbSites[0]);
         if(full.UseHerb()!=0||full.Count(ClearingEncounter.HerbKey)!=1)throw new Exception("Un soin à vitalité maximale ne doit pas gaspiller l’herbe.");
         pos=original;Layout();
         GetTree().Root.SetMeta("camp_inventory_verified",System.Text.Json.JsonSerializer.Serialize(NativeProfile.Inventory.Export()));
-        GD.Print("CAMP_PICKUPS_OK : 5 trouvailles uniques, verrou narratif, halo ancré, portée locale, sortie/entrée de portée, chemin, clic/E, inventaire commun, soin 20 PV et reprise.");
+        GD.Print("CAMP_PICKUPS_OK : 5 trouvailles uniques, verrou narratif, halo ancré, portée locale, sortie/entrée de portée, chemin, clic/E, inventaire commun, soin 180 PV et reprise.");
     }
 }
 

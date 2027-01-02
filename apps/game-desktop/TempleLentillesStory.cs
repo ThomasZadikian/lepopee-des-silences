@@ -250,7 +250,7 @@ public partial class TempleLentilles
             if(dialog.Visible&&storyAction=="")_UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.Enter});
         }
         Require(!arrivalActive&&storyFinished&&NativeProfile.ArtsIntroduced&&!artsButton.Disabled&&
-            NativeProfile.Inventory.Count(Leds.GameEngine.Domain.Runs.EngravedStones.RedKey)==1&&NativeProfile.Inventory.Vitality==65,
+            NativeProfile.Inventory.Count(Leds.GameEngine.Domain.Runs.EngravedStones.RedKey)==1&&NativeProfile.Inventory.Vitality==155,
             "Fin réelle du dialogue : quatre démonstrations, objet rouge et Arts acquis.");
         Require(NativeProfile.Inventory.TempleSecretsRewarded&&NativeProfile.Inventory.Quests.IsFollowed(NativePrologueInventory.ArtsQuest)&&NativeProfile.Inventory.ArtsDiscoveries.Length==0,"La vraie leçon accorde sa récompense et démarre la pratique à zéro.");
         notebook.VerifySootheCommand();
@@ -260,7 +260,7 @@ public partial class TempleLentilles
         var checkpoint=NativePrologueTravel.Destination("lentilles",foot,4,2);
         NativePrologueTravel.VerifyCheckpoint(checkpoint);
         Require(dynamicGrid!=null&&!Grid.Can(blockEnd),"Le bloc déplacé conserve son empreinte au sol.");
-        GD.Print("LENTILLES_ARTS_LESSON_OK : dialogue paginé, quatre démonstrations, soin 10 PV, pierre unique, Arts débloqués et sauvegarde.");
+        GD.Print("LENTILLES_ARTS_LESSON_OK : dialogue paginé, quatre démonstrations, soin 100 PV, pierre unique, Arts débloqués et sauvegarde.");
         NativeProfile.Inventory=old;
     }
     void VerifyLensFlow()

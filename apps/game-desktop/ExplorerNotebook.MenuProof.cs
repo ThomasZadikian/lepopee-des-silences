@@ -69,7 +69,7 @@ internal sealed partial class ExplorerNotebook
         Press((Button)shop.FindChild("IncreaseQuantity",true,false)!);
         Press(shop.PurchaseButton(herb)!);
         Check(bag.Count(herb)==2&&bag.PalaceShards==7,"achat groupé");
-        Check(bag.ApplyRemedy(herb,"thomas",["thomas"]).Vitality==20&&bag.VitalityFor("thomas")==35&&
+        Check(bag.ApplyRemedy(herb,"thomas",["thomas"]).Vitality==180&&bag.VitalityFor("thomas")==195&&
             NativePrologueInventory.Restore(bag.Export()).Count(herb)==1,"herbe achetée utilisée sur Satyr");
         shop.Hide();shop.QueueFree();
         await Frame();await Frame();

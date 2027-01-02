@@ -119,7 +119,7 @@ public sealed class NarrativeDreamAndStonesTests
         var green = EngravedStones.CreateGreen();
         red.EffectAmount.Should().Be(10);
         blue.EffectAmount.Should().Be(5);
-        green.EffectAmount.Should().Be(15);
+        green.EffectAmount.Should().Be(EngravedStones.GreenAmount);
         red.Rarity.Should().Be(RunItemRarity.Common);
         blue.Rarity.Should().Be(RunItemRarity.Common);
         green.Rarity.Should().Be(RunItemRarity.Common);

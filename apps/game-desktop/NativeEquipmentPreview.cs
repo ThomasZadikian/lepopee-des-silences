@@ -11,7 +11,7 @@ internal sealed partial class NativePrologueInventory
     }
     // A view of the legacy ring, never a new saved item or merchant definition.
     static readonly ForestEquipmentDefinition LegacyRing=new(FernFinds.OldRingKey,
-        CampaignItemCatalog.Create(FernFinds.OldRingKey).DisplayName,ForestSlot.Ring,new(Pv:FernFinds.OldRingVitalityBonus),false);
+        CampaignItemCatalog.Create(FernFinds.OldRingKey).DisplayName,ForestSlot.Ring,new(Pv:FernFinds.OldRingVitalityBonus),false,Tier:ForestEquipmentTier.Temple);
     internal IEnumerable<Wearable> Wardrobe()
     {
         foreach(var g in forestGear)yield return new(NoOoluthEquipment.Find(g.DefinitionKey)!,g.Id,g.EquippedBy);

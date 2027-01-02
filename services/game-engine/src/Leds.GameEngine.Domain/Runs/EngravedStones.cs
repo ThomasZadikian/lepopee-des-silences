@@ -15,7 +15,8 @@ public static class EngravedStones
     public const int DurationTurns = 3;
     public const string RedEffect = "Augmente l’attaque de 10 % pendant 3 tours.";
     public const string BlueEffect = "Réduit les dégâts magiques subis de 5 % pendant 3 tours.";
-    public const string GreenEffect = "Restaure 15 PV à l’ensemble du groupe.";
+    public const int GreenAmount=CampaignConsumableBalance.GreenStone;
+    public static string GreenEffect=>$"Restaure {GreenAmount} PV à l’ensemble du groupe.";
 
     public static RunItem CreateRed() => RunItem.Create(RedKey, "Pierre gravée rouge",
         "Une pierre runique sur laquelle a été gravé un sceau à la teinte rougeoyante.",
@@ -29,10 +30,10 @@ public static class EngravedStones
 
     public static RunItem CreateGreen() => RunItem.Create(GreenKey, "Pierre gravée verte",
         "Une pierre runique sur laquelle a été gravé un sceau à la teinte verdoyante.",
-        RunItemType.Consumable, RunItemRarity.Common, 1, RunItemEffectType.Heal, 15,
+        RunItemType.Consumable, RunItemRarity.Common, 1, RunItemEffectType.Heal, GreenAmount,
         isUsableInCombat: true, isUsableOutsideCombat: true, maxStack: 1, tacticalAreaShape: "Map");
 
-    public static string? EffectLabel(RunItem item) => item.IsGroupHeal ? GreenEffect : item.EffectType switch
+    public static string? EffectLabel(RunItem item) => item.IsGroupHeal ? $"Restaure {item.EffectAmount} PV à l’ensemble du groupe." : item.EffectType switch
     {
         RunItemEffectType.AttackPowerBuff => RedEffect,
         RunItemEffectType.MagicDamageReductionBuff => BlueEffect,

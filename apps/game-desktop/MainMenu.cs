@@ -290,6 +290,12 @@ public partial class MainMenu : Control
         try
         {
             NativeProfile.Name="Alix";var bag=NativeProfile.Inventory=new NativePrologueInventory();
+            if(OS.GetCmdlineUserArgs().Contains("--gear-balance"))
+            {
+                bag.GrantPrologueKit();bag.RestoreAtInn(["porteur","mina","thomas","mane"]);
+                if(bag.EffectiveStatsFor("porteur").MaxVitality!=950)throw new InvalidOperationException("Équipement initial du test Salamandre absent.");
+                GD.Print("SALAMANDER_STARTER_KIT_OK : quatre héros équipés, ressources pleines.");
+            }
             bag.IntroduceArtsFromStory();bag.ObserveLensRock();
             if(!bag.MoveLensRock())throw new InvalidOperationException("Passage du temple fermé.");
             bag.FolieEncounters.MarkPresented();
@@ -631,7 +637,7 @@ public partial class MainMenu : Control
             {
                 NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=false;
                 NativeProfile.Resume=null;
-                NativeProfile.NewPrologue=true;NativeProfile.QuestNotices=new(announceInitial:true);NativeProfile.VeilCycle=new();NativeProfile.Inventory=new();NativeProfile.Inventory.GrantPrologueKit();NativeProfile.NoOoluth=new();NativeProfile.WorldTime=new();
+                NativeProfile.NewPrologue=true;NativeProfile.QuestNotices=new(announceInitial:true);NativeProfile.VeilCycle=new();NativeProfile.Inventory=new();NativeProfile.Inventory.GrantPrologueKit();NativeProfile.Inventory.RestoreAtInn(["porteur","mina","thomas","mane"]);NativeProfile.NoOoluth=new();NativeProfile.WorldTime=new();
                 NativeProfile.Name=name;
                 NativePrologueSave.StartNewClock();
                 TransitionTo(NativeProfile.ClearingScene,true);
