@@ -46,7 +46,7 @@ using (var scope = app.Services.CreateScope())
     if (runsEnabled && !oldPalaceRequested)
     {
         await CatalogCampaignLawsBootstrap.ApplyAsync(dbContext);
-        await integrityValidator.ValidateAsync(hallCombatLoop: false);
+        await integrityValidator.ValidateAsync();
     }
     else
     {

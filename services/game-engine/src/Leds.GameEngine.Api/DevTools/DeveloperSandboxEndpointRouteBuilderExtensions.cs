@@ -34,10 +34,6 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
 
         group.MapGet("/current", GetCurrentAsync);
         group.MapPost("/reset", ResetAsync);
-        if(endpoints.ServiceProvider.GetRequiredService<LegacyPalaceArchiveExecution>().Enabled)
-            group.MapPost("/from-hall/{runId:guid}", StartFromHallAsync)
-            .WithMetadata(new Middleware.AllowsSpatialRunAttribute(spatialOnly: true))
-            .AddEndpointFilter(new DeveloperRunAccessFilter());
         return endpoints;
     }
 
@@ -122,47 +118,6 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
         var response = await sender.Send(new StartRunCommand(
             PlayerId: playerId, CharacterId: request.CharacterId, Mode: RunMode.DeveloperSandbox, ExplorationMode: ExplorationMode.LegacyNode), cancellationToken);
         return Results.Ok(response);
-    }
-
-    private static async Task<IResult> StartFromHallAsync(
-        Guid runId, DeveloperTrainingSetup setup,
-        ClaimsPrincipal user, IRunRepository repository, IClock clock,
-        DeveloperCombatTrainingAccess trainingAccess, ICombatFactory combatFactory,
-        ICatalogContentGateway catalog, ITacticalCombatFactory tacticalFactory,
-        ITacticalEnemyTurnDriver enemyTurns, ICombatResolutionService resolution,
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetPlayerId(user, out var playerId)) return Results.Unauthorized();
-        if (!trainingAccess.Enabled) return Results.NotFound();
-        var source = await repository.GetByIdAsync(new RunId(runId), cancellationToken);
-        var character = source?.PlayerSnapshot?.Characters.FirstOrDefault();
-        if (source is null || source.PlayerId != playerId || character is null) return Results.NotFound();
-        if (source.GetSpatialMerchantIntent() is not null || !DeveloperHallTraining.CanEnter(source, character.CharacterId))
-            return Results.Conflict(new { message = "L’atelier est accessible depuis le Hall, hors combat et hors événement." });
-        if (setup.HeroTalent is not null || setup.HeroicRank is not null || setup.ReinforcedParty)
-            return Results.BadRequest(new { message = "L’équipe reprend les talents et caractéristiques de la traversée." });
-        if (DeveloperCombatTraining.ValidationError(setup,allowRetiredEnemies:true) is { } error)
-            return Results.BadRequest(new { message = error });
-
-        var now = clock.UtcNow;
-        var (run, combat, opening) = await DeveloperHallTraining.CreateAsync(source, setup,
-            combatFactory, catalog, tacticalFactory, enemyTurns, now, cancellationToken);
-
-        var previous = await repository.GetOpenByPlayerIdAsync(playerId, RunMode.DeveloperCombatTraining, cancellationToken);
-        if (previous is not null)
-        {
-            previous.Abandon(now);
-            await repository.UpdateAsync(previous, cancellationToken);
-        }
-
-        TacticalCombatRuntimeDto? terminal = null;
-        if (combat.Status is CombatStatus.Completed or CombatStatus.Failed)
-        {
-            terminal = TacticalCombatRuntimeDto.FromDomain(combat, run: run);
-            await resolution.ApplyOutcomeAsync(run, combat, now, cancellationToken);
-        }
-        await repository.AddAsync(run, cancellationToken);
-        return Results.Ok(new StartRunResponse(RunDto.FromDomain(run), opening, terminal));
     }
 
     private static bool TryGetPlayerId(ClaimsPrincipal user, out Guid playerId)

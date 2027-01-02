@@ -43,7 +43,7 @@ public sealed class EfRoomDefinitionReadStore : IRoomDefinitionReadStore
     /// (strict-chain-only rooms). Game-engine only ever sees a flat resolved list.
     /// </summary>
     private static IReadOnlyCollection<string> ResolveReachableKeys(
-        RoomDefinitionEntity room, IReadOnlyCollection<RoomDefinitionEntity> allRooms)
+        RoomDefinitionEntity room, IReadOnlyCollection<RoomDefinitionEntity> allRooms )
     {
         var listedKeys = room.ReachableTo
             .Where(r => !RetiredPalaceContent.Room(r.ToRoomDefinition.Key, r.ToRoomDefinition.WorldDefinition?.Key))

@@ -1,3 +1,4 @@
+using Leds.Catalog.Domain.CatalogContent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Leds.Catalog.Domain.Enemies;
@@ -23,8 +24,8 @@ public sealed class CatalogIntegrityValidator
 
     public CatalogIntegrityValidator(CatalogDbContext context) => _context = context;
 
-    public Task ValidateAsync(CancellationToken cancellationToken = default, bool hallCombatLoop = false) =>
-        ValidateCoreAsync(requirePublishedContent: true, cancellationToken, hallCombatLoop);
+    public Task ValidateAsync(CancellationToken cancellationToken = default) =>
+        ValidateCoreAsync(requirePublishedContent: true, cancellationToken);
 
     /// <summary>
     /// The catalog can be empty while traversals are unavailable. Existing active
@@ -33,14 +34,15 @@ public sealed class CatalogIntegrityValidator
     public Task ValidateDraftAsync(CancellationToken cancellationToken = default) =>
         ValidateCoreAsync(requirePublishedContent: false, cancellationToken);
 
-    private async Task ValidateCoreAsync(bool requirePublishedContent, CancellationToken cancellationToken, bool hallCombatLoop = false)
+    private async Task ValidateCoreAsync(bool requirePublishedContent, CancellationToken cancellationToken)
     {
         var errors = new List<string>();
         var skills = await _context.SkillDefinitions
             .Where(skill => skill.Status == "Active")
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
-        if (requirePublishedContent && !hallCombatLoop && skills.Length == 0)
+        skills = skills.Where(x => !RetiredPalaceContent.Skill(x.Key)).ToArray();
+        if (requirePublishedContent && skills.Length == 0)
             errors.Add("Catalog must publish at least one active skill.");
         var skillKeys = skills.Select(skill => skill.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var characters = CharacterCombatDefinitionCatalog.All;
@@ -92,17 +94,9 @@ public sealed class CatalogIntegrityValidator
             .Include(enemy => enemy.StatBlock)
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
+        enemies = enemies.Where(x => !RetiredPalaceContent.Enemy(x.Key)).ToArray();
         if (requirePublishedContent && enemies.Length == 0)
             errors.Add("Catalog must publish at least one active enemy.");
-
-        if (requirePublishedContent && enemies.Any(enemy => enemy.Key == "canon.enemy.veilleur-tapis"
-                && enemy.Version == "hall-watcher-1.0.0")
-            && !enemies.Any(enemy => enemy.Key != "canon.enemy.veilleur-tapis" && !enemy.IsBoss
-                && Deserialize<string>(errors, $"Enemy '{enemy.Key}' BoundRoomKeysJson", enemy.BoundRoomKeysJson)
-                    .Contains("room.halldentree", StringComparer.OrdinalIgnoreCase)
-                && !Deserialize<string>(errors, $"Enemy '{enemy.Key}' TagsJson", enemy.TagsJson)
-                    .Any(tag => tag is "boss" or "training-dummy" or "unique-escort")))
-            errors.Add("The Hall Watcher requires at least one other active Hall enemy to serve as escort.");
 
         foreach (var enemy in enemies)
         {
@@ -139,7 +133,8 @@ public sealed class CatalogIntegrityValidator
             .Where(npc => npc.Status == "Active")
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
-        if (requirePublishedContent && !hallCombatLoop && npcs.Length == 0)
+        npcs = npcs.Where(x => !RetiredPalaceContent.Npc(x.Key)).ToArray();
+        if (requirePublishedContent && npcs.Length == 0)
             errors.Add("Catalog must publish at least one active NPC.");
         foreach (var npc in npcs)
         {
@@ -195,7 +190,8 @@ public sealed class CatalogIntegrityValidator
             .Where(item => item.Status == "Active")
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
-        if (requirePublishedContent && !hallCombatLoop && items.Length == 0)
+        items = items.Where(x => !RetiredPalaceContent.Item(x.Key)).ToArray();
+        if (requirePublishedContent && items.Length == 0)
             errors.Add("Catalog must publish at least one active item.");
 
         foreach (var item in items)
@@ -269,13 +265,16 @@ public sealed class CatalogIntegrityValidator
 
         var rooms = await _context.RoomDefinitions
             .Where(room => room.Status == "Active")
+            .Include(room => room.WorldDefinition)
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
+        rooms = rooms.Where(x => !RetiredPalaceContent.Room(x.Key, x.WorldDefinition?.Key)).ToArray();
         var roomKeys = rooms.Select(room => room.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var bosses = await _context.RoomBossDefinitions
             .Where(boss => boss.Status == "Active")
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
+        bosses = bosses.Where(x => !RetiredPalaceContent.Boss(x.Key, x.EnemyDefinitionKey)).ToArray();
         var bossKeys = bosses.Select(boss => boss.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var enemyKeys = enemies.Select(enemy => enemy.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -304,18 +303,7 @@ public sealed class CatalogIntegrityValidator
             .Include(world => world.EntryRoomDefinition)
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
-        if (requirePublishedContent && hallCombatLoop)
-        {
-            var hall = worlds.FirstOrDefault(world => world.Key == CatalogHallCombatLoopBootstrap.WorldKey);
-            if (hall?.EntryRoomDefinition?.Key != CatalogHallCombatLoopBootstrap.HallKey)
-                errors.Add("The combat-only Palais must publish the Hall as its active world entry.");
-            if (!enemies.Any(enemy => !enemy.IsBoss
-                && Deserialize<string>(errors, $"Enemy '{enemy.Key}' BoundRoomKeysJson", enemy.BoundRoomKeysJson)
-                    .Contains(CatalogHallCombatLoopBootstrap.HallKey, StringComparer.OrdinalIgnoreCase)
-                && !Deserialize<string>(errors, $"Enemy '{enemy.Key}' TagsJson", enemy.TagsJson)
-                    .Any(tag => tag is "boss" or "training-dummy" or "unique-escort")))
-                errors.Add("The combat-only Hall requires an ordinary local enemy that can appear on its own.");
-        }
+        worlds = worlds.Where(x => !RetiredPalaceContent.World(x.Key)).ToArray();
         foreach (var world in worlds)
         {
             if (string.IsNullOrWhiteSpace(world.Key) || string.IsNullOrWhiteSpace(world.Version))

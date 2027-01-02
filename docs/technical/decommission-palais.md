@@ -5,9 +5,9 @@ Base : `feature/noooluth-exploration`, commit `cbcd6c1`. Le Palais de l'acte III
 - Les référentiels des héros sont devenus des référentiels de campagne, sans changement des identifiants.
 - Le bestiaire, les ateliers, les portraits, les animations et les ressources exclusifs à l'ancien Palais ont été retirés du client. Onze ennemis de campagne et leurs fiches demeurent actifs. Les 30 chemins face/plein pied de 15 identités sont contrôlés par la recette.
 - Les règles génériques de combat, d'états, d'équipement, de récompenses, de dialogues scriptés et de sauvegarde sont conservées.
-- Les scripts d'ennemis historiques ne sont plus enregistrés dans le runtime natif ni dans le service normal. Le harnais d'archive des tests peut encore les exercer explicitement.
+- Les 37 politiques de boss historiques et leurs tests de contenu ont été supprimés ; le socle générique de ciblage et de décisions des boss est conservé. Les copies sources exclusives du Hall/Palier, leurs cinématiques et le catalogue d'amorçage ont été retirés. Les anciens profils techniques de quelques enceintes backend restent à découpler de leurs contrats de persistance et tests génériques avant suppression définitive.
 - L'API refuse les nouvelles traversées historiques même si les anciens drapeaux de publication sont configurés. Les données existantes ne sont pas supprimées ; les lectures d'archive authentifiées restent possibles. Le catalogue ne republie pas l'ancien Hall et exclut ses définitions des listes actives.
-- Aucun changement de schéma/aucune migration destructive. Les anciennes définitions, les tests historiques et les lecteurs restent disponibles pour compatibilité, pas comme contenu jouable.
+- Aucun changement de schéma/aucune migration destructive. Les données des bases déjà déployées ne sont pas modifiées par cette branche ; seules les sources versionnées obsolètes et leurs usages actifs sont retirés. Les lecteurs et champs historiques nécessaires à la compatibilité des sauvegardes restent conservés jusqu'à preuve de leur inutilité.
 
 ## Contrôles de livraison
 

@@ -157,7 +157,7 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddSingleton<ICombatantTypeProfileProvider, EmotionalTypeProfileProvider>();
         services.AddSingleton<ICombatSkillEffectResolver, CombatSkillEffectResolver>();
-        // The historical encounter scripts are registered only by the archive test harness.
+        // No retired boss profiles are registered; future bosses use the generic behavior interface.
         services.AddSingleton<IEncounterCompositionPolicy, EncounterCompositionPolicy>();
         services.AddSingleton<CombatEncounterDraftGenerator>();
         services.AddSingleton<ICombatEncounterDraftGenerator>(provider => provider.GetRequiredService<CombatEncounterDraftGenerator>());
@@ -196,68 +196,4 @@ public static class InfrastructureServiceCollectionExtensions
         }
     }
 
-    // Scripted phases for the canon room bosses. Each is matched against the boss
-    // combatant's SourceKey; an enemy with no registered behavior uses the generic AI.
-    public static void RegisterLegacyPalaceArchiveBossBehaviors(IServiceCollection services)
-    {
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.ImperatriceVipereBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.PapeLouisXviiBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.HomonculeRoiBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.GrandCardinalBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.HimLitBossBehavior>();
-
-        // Bestiaire — Les Veilleurs du Seuil (famille 1).
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.VeilleurTapisBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.PorteurPlateauBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.EchoPolitesseBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.SentinelleSeuilBossBehavior>();
-
-        // Bestiaire — Les Copistes (famille 2).
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.CopisteAveugleBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.EncrierVivantBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.PageInacheveeBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.RelieurBossBehavior>();
-
-        // Bestiaire — Les Squelettes de Souvenirs (famille 3).
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.SqueletteSouvenirBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.PorteurCendreBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.ChoeurMuetBossBehavior>();
-
-        // Bestiaire — Les Chimères des Plaines (famille 4).
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.ChimereAffameeBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.BergerOrdresBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.AgneauInverseBossBehavior>();
-
-        // Bestiaire — Les Créations du Forgeron (famille 5).
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.CreationInstableBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.MarteauVivantBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.SentinelleFonteBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.ScorieRampanteBossBehavior>();
-
-        // Bestiaire — Les Blouses Blanches (famille 6).
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.InfirmiereDeniBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.SouvenirAliteBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.RegisseurBlancBossBehavior>();
-
-        // Bestiaire — Les Pénitents de la Montagne (famille 7).
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.PelerinSansVisageBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.PrieurLituiqueBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.FrayeurExhumeeBossBehavior>();
-
-        // Bestiaire — Les Faux Habitants du Jardin (famille 8).
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.PromeneurFigeBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.JardinierSansOmbreBossBehavior>();
-
-        // Bestiaire — Les Gardiens de Crystal (famille 9).
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.GardienIntemporelBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.EclatEveilleBossBehavior>();
-
-        // Bestiaire — Les Échos d'Émotions (famille 10).
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.EchoColereBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.EchoPeurBossBehavior>();
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.EchoTristesseBossBehavior>();
-
-        // Bestiaire — L'Impératrice de la Falaise (mini-boss).
-        services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.ImperatriceBossBehavior>();
-    }
 }

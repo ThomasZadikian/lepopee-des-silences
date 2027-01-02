@@ -42,7 +42,7 @@ public sealed class TraversalAvailabilityTests
 
     [Theory]
     [InlineData("POST", "/api/v2/runs")]
-    [InlineData("POST", "/api/dev/v2/sandboxes/from-hall")]
+    [InlineData("POST", "/api/dev/v2/sandboxes/from-hall/11111111-1111-1111-1111-111111111111")]
     [InlineData("GET", "/api/v2/hall-spatial-preview")]
     [InlineData("POST", "/api/v2/runs/11111111-1111-1111-1111-111111111111/resume")]
     public async Task LegacyConfigurationCannotReactivateRetiredPalace(string method, string path)

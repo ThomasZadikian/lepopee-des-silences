@@ -1,12 +1,4 @@
 {
-  "character-sprites/himlit.png": {
-    "path": "packages/palace-content/art-source/character-sprites/himlit.png",
-    "storage": "source"
-  },
-  "character-sprites/majordome.png": {
-    "path": "packages/palace-content/art-source/character-sprites/majordome.png",
-    "storage": "source"
-  },
   "character-sprites/mane-canon.png": {
     "path": "packages/palace-content/art-source/character-sprites/mane-canon.png",
     "storage": "source"
@@ -19,48 +11,12 @@
     "path": "packages/palace-content/art-source/character-sprites/mina.png",
     "storage": "source"
   },
-  "character-sprites/porteur-plateau.png": {
-    "path": "packages/palace-content/art-source/character-sprites/porteur-plateau.png",
-    "storage": "source"
-  },
   "character-sprites/porteur.png": {
     "path": "packages/palace-content/art-source/character-sprites/porteur.png",
     "storage": "source"
   },
-  "character-sprites/sentinelle-seuil.png": {
-    "path": "packages/palace-content/art-source/character-sprites/sentinelle-seuil.png",
-    "storage": "source"
-  },
   "character-sprites/thomas.png": {
     "path": "packages/palace-content/art-source/character-sprites/thomas.png",
-    "storage": "source"
-  },
-  "character-sprites/veilleur-lanterne.png": {
-    "path": "packages/palace-content/art-source/character-sprites/veilleur-lanterne.png",
-    "storage": "source"
-  },
-  "character-sprites/veilleur-tapis.png": {
-    "path": "packages/palace-content/art-source/character-sprites/veilleur-tapis.png",
-    "storage": "source"
-  },
-  "cinematics/hall-rest-common-still.webp": {
-    "path": "packages/palace-content/art-source/cinematics/hall-rest-common-still.webp",
-    "storage": "source"
-  },
-  "cinematics/hall-rest-common.mp4": {
-    "path": "packages/palace-content/art-source/cinematics/hall-rest-common.mp4",
-    "storage": "source"
-  },
-  "cinematics/palace-treasure-mina-v2.mp4": {
-    "path": "packages/palace-content/art-source/cinematics/palace-treasure-mina-v2.mp4",
-    "storage": "source"
-  },
-  "cinematics/reverence-0.webp": {
-    "path": "packages/palace-content/art-source/cinematics/reverence-0.webp",
-    "storage": "source"
-  },
-  "cinematics/reverence-1.webp": {
-    "path": "packages/palace-content/art-source/cinematics/reverence-1.webp",
     "storage": "source"
   },
   "cinematics/room-passage.mp4": {
@@ -115,24 +71,12 @@
     "path": "packages/palace-content/art-source/combat-fx/png/bloom.png",
     "storage": "source"
   },
-  "combat-fx/png/bluecast.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/bluecast.png",
-    "storage": "source"
-  },
   "combat-fx/png/blueguard.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/blueguard.png",
     "storage": "source"
   },
-  "combat-fx/png/bluehit.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/bluehit.png",
-    "storage": "source"
-  },
   "combat-fx/png/bluetick.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/bluetick.png",
-    "storage": "source"
-  },
-  "combat-fx/png/bluetrail.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/bluetrail.png",
     "storage": "source"
   },
   "combat-fx/png/bolt.png": {
@@ -187,10 +131,6 @@
     "path": "packages/palace-content/art-source/combat-fx/png/clock.png",
     "storage": "source"
   },
-  "combat-fx/png/cloth.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/cloth.png",
-    "storage": "source"
-  },
   "combat-fx/png/confirm.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/confirm.png",
     "storage": "source"
@@ -203,14 +143,6 @@
     "path": "packages/palace-content/art-source/combat-fx/png/crit.png",
     "storage": "source"
   },
-  "combat-fx/png/cut.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/cut.png",
-    "storage": "source"
-  },
-  "combat-fx/png/darklink.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/darklink.png",
-    "storage": "source"
-  },
   "combat-fx/png/dodge.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/dodge.png",
     "storage": "source"
@@ -221,10 +153,6 @@
   },
   "combat-fx/png/ember.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/ember.png",
-    "storage": "source"
-  },
-  "combat-fx/png/expose.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/expose.png",
     "storage": "source"
   },
   "combat-fx/png/eye.png": {
@@ -243,10 +171,6 @@
     "path": "packages/palace-content/art-source/combat-fx/png/fear.png",
     "storage": "source"
   },
-  "combat-fx/png/fearwave.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/fearwave.png",
-    "storage": "source"
-  },
   "combat-fx/png/finish.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/finish.png",
     "storage": "source"
@@ -257,10 +181,6 @@
   },
   "combat-fx/png/firetick.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/firetick.png",
-    "storage": "source"
-  },
-  "combat-fx/png/fold.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/fold.png",
     "storage": "source"
   },
   "combat-fx/png/freeze.png": {
@@ -303,10 +223,6 @@
     "path": "packages/palace-content/art-source/combat-fx/png/greentick.png",
     "storage": "source"
   },
-  "combat-fx/png/hat.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/hat.png",
-    "storage": "source"
-  },
   "combat-fx/png/heat.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/heat.png",
     "storage": "source"
@@ -321,22 +237,6 @@
   },
   "combat-fx/png/hit.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/hit.png",
-    "storage": "source"
-  },
-  "combat-fx/png/hush.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/hush.png",
-    "storage": "source"
-  },
-  "combat-fx/png/ink.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/ink.png",
-    "storage": "source"
-  },
-  "combat-fx/png/inkhit.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/inkhit.png",
-    "storage": "source"
-  },
-  "combat-fx/png/inktick.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/inktick.png",
     "storage": "source"
   },
   "combat-fx/png/iris.png": {
@@ -375,20 +275,8 @@
     "path": "packages/palace-content/art-source/combat-fx/png/lily.png",
     "storage": "source"
   },
-  "combat-fx/png/lines.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/lines.png",
-    "storage": "source"
-  },
   "combat-fx/png/link.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/link.png",
-    "storage": "source"
-  },
-  "combat-fx/png/lintel.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/lintel.png",
-    "storage": "source"
-  },
-  "combat-fx/png/loss.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/loss.png",
     "storage": "source"
   },
   "combat-fx/png/mana.png": {
@@ -423,10 +311,6 @@
     "path": "packages/palace-content/art-source/combat-fx/png/mistline.png",
     "storage": "source"
   },
-  "combat-fx/png/mistwave.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/mistwave.png",
-    "storage": "source"
-  },
   "combat-fx/png/needle.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/needle.png",
     "storage": "source"
@@ -445,14 +329,6 @@
   },
   "combat-fx/png/pageglow.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/pageglow.png",
-    "storage": "source"
-  },
-  "combat-fx/png/paper.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/paper.png",
-    "storage": "source"
-  },
-  "combat-fx/png/paperdust.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/paperdust.png",
     "storage": "source"
   },
   "combat-fx/png/pink.png": {
@@ -487,20 +363,8 @@
     "path": "packages/palace-content/art-source/combat-fx/png/quake.png",
     "storage": "source"
   },
-  "combat-fx/png/quiet.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/quiet.png",
-    "storage": "source"
-  },
-  "combat-fx/png/quill.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/quill.png",
-    "storage": "source"
-  },
   "combat-fx/png/readfloor.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/readfloor.png",
-    "storage": "source"
-  },
-  "combat-fx/png/redbook.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/redbook.png",
     "storage": "source"
   },
   "combat-fx/png/redtick.png": {
@@ -511,24 +375,8 @@
     "path": "packages/palace-content/art-source/combat-fx/png/resume.png",
     "storage": "source"
   },
-  "combat-fx/png/returnblue.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/returnblue.png",
-    "storage": "source"
-  },
-  "combat-fx/png/revers.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/revers.png",
-    "storage": "source"
-  },
-  "combat-fx/png/ricochet.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/ricochet.png",
-    "storage": "source"
-  },
   "combat-fx/png/rock.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/rock.png",
-    "storage": "source"
-  },
-  "combat-fx/png/rockbase.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/rockbase.png",
     "storage": "source"
   },
   "combat-fx/png/ruby.png": {
@@ -549,10 +397,6 @@
   },
   "combat-fx/png/shift.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/shift.png",
-    "storage": "source"
-  },
-  "combat-fx/png/sigil.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/sigil.png",
     "storage": "source"
   },
   "combat-fx/png/slide.png": {
@@ -595,24 +439,8 @@
     "path": "packages/palace-content/art-source/combat-fx/png/staff.png",
     "storage": "source"
   },
-  "combat-fx/png/steam.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/steam.png",
-    "storage": "source"
-  },
-  "combat-fx/png/still.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/still.png",
-    "storage": "source"
-  },
   "combat-fx/png/stone.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/stone.png",
-    "storage": "source"
-  },
-  "combat-fx/png/stonecast.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/stonecast.png",
-    "storage": "source"
-  },
-  "combat-fx/png/stonewave.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/stonewave.png",
     "storage": "source"
   },
   "combat-fx/png/strip.png": {
@@ -623,16 +451,8 @@
     "path": "packages/palace-content/art-source/combat-fx/png/sweep.png",
     "storage": "source"
   },
-  "combat-fx/png/tea.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/tea.png",
-    "storage": "source"
-  },
   "combat-fx/png/teaheal.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/teaheal.png",
-    "storage": "source"
-  },
-  "combat-fx/png/teatick.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/teatick.png",
     "storage": "source"
   },
   "combat-fx/png/thorn.png": {
@@ -651,14 +471,6 @@
     "path": "packages/palace-content/art-source/combat-fx/png/trail.png",
     "storage": "source"
   },
-  "combat-fx/png/tray.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/tray.png",
-    "storage": "source"
-  },
-  "combat-fx/png/trayarc.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/trayarc.png",
-    "storage": "source"
-  },
   "combat-fx/png/tremor.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/tremor.png",
     "storage": "source"
@@ -669,10 +481,6 @@
   },
   "combat-fx/png/violet.png": {
     "path": "packages/palace-content/art-source/combat-fx/png/violet.png",
-    "storage": "source"
-  },
-  "combat-fx/png/vortex.png": {
-    "path": "packages/palace-content/art-source/combat-fx/png/vortex.png",
     "storage": "source"
   },
   "combat-fx/png/ward.png": {
@@ -731,52 +539,16 @@
     "path": "packages/palace-content/art-source/combat-fx/signatures/star.webp",
     "storage": "source"
   },
-  "combat-illustre/art/copiste-aveugle.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/copiste-aveugle.webp",
-    "storage": "source"
-  },
-  "combat-illustre/art/echo-colere.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/echo-colere.webp",
-    "storage": "source"
-  },
-  "combat-illustre/art/echo-politesse.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/echo-politesse.webp",
-    "storage": "source"
-  },
   "combat-illustre/art/elise-canon.webp": {
     "path": "apps/game-desktop/assets/training/elise-canon.webp",
     "storage": "existing"
-  },
-  "combat-illustre/art/enfant-argile.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/enfant-argile.webp",
-    "storage": "source"
   },
   "combat-illustre/art/grand-mannequin.webp": {
     "path": "apps/game-desktop/assets/training/grand-mannequin.webp",
     "storage": "existing"
   },
-  "combat-illustre/art/himlit.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/himlit.webp",
-    "storage": "source"
-  },
-  "combat-illustre/art/homoncule.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/homoncule.webp",
-    "storage": "source"
-  },
-  "combat-illustre/art/imperatrice-vipere.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/imperatrice-vipere.webp",
-    "storage": "source"
-  },
   "combat-illustre/art/john.webp": {
     "path": "packages/palace-content/art-source/combat-illustre/art/john.webp",
-    "storage": "source"
-  },
-  "combat-illustre/art/majordome-reverence.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/majordome-reverence.webp",
-    "storage": "source"
-  },
-  "combat-illustre/art/majordome.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/majordome.webp",
     "storage": "source"
   },
   "combat-illustre/art/mane-canon.webp": {
@@ -786,14 +558,6 @@
   "combat-illustre/art/mina.webp": {
     "path": "apps/game-desktop/assets/training/mina.webp",
     "storage": "existing"
-  },
-  "combat-illustre/art/oeil-du-visionnaire.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/oeil-du-visionnaire.webp",
-    "storage": "source"
-  },
-  "combat-illustre/art/page-inachevee.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/page-inachevee.webp",
-    "storage": "source"
   },
   "combat-illustre/art/porteur-plateau.webp": {
     "path": "apps/game-desktop/assets/training/porteur-plateau.webp",
@@ -858,14 +622,6 @@
   "combat-illustre/art/training-warden.webp": {
     "path": "apps/game-desktop/assets/training/training-warden.webp",
     "storage": "existing"
-  },
-  "combat-illustre/art/veilleur-lanterne.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/veilleur-lanterne.webp",
-    "storage": "source"
-  },
-  "combat-illustre/art/veilleur-tapis.webp": {
-    "path": "packages/palace-content/art-source/combat-illustre/art/veilleur-tapis.webp",
-    "storage": "source"
   },
   "dialogue-portraits/elise-alert.webp": {
     "path": "packages/palace-content/art-source/dialogue-portraits/elise-alert.webp",
@@ -971,54 +727,6 @@
     "path": "packages/palace-content/art-source/dialogue-portraits/thomas-reassuring.webp",
     "storage": "source"
   },
-  "enemy-portraits/himlit-face.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/himlit-face.webp",
-    "storage": "source"
-  },
-  "enemy-portraits/himlit-figure.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/himlit-figure.webp",
-    "storage": "source"
-  },
-  "enemy-portraits/majordome-face.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/majordome-face.webp",
-    "storage": "source"
-  },
-  "enemy-portraits/majordome-figure.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/majordome-figure.webp",
-    "storage": "source"
-  },
-  "enemy-portraits/porteur-plateau-face.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/porteur-plateau-face.webp",
-    "storage": "source"
-  },
-  "enemy-portraits/porteur-plateau-figure.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/porteur-plateau-figure.webp",
-    "storage": "source"
-  },
-  "enemy-portraits/sentinelle-face.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/sentinelle-face.webp",
-    "storage": "source"
-  },
-  "enemy-portraits/sentinelle-figure.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/sentinelle-figure.webp",
-    "storage": "source"
-  },
-  "enemy-portraits/veilleur-face.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/veilleur-face.webp",
-    "storage": "source"
-  },
-  "enemy-portraits/veilleur-figure.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/veilleur-figure.webp",
-    "storage": "source"
-  },
-  "enemy-portraits/veilleur-lanterne-face.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/veilleur-lanterne-face.webp",
-    "storage": "source"
-  },
-  "enemy-portraits/veilleur-lanterne-figure.webp": {
-    "path": "packages/palace-content/art-source/enemy-portraits/veilleur-lanterne-figure.webp",
-    "storage": "source"
-  },
   "exploration-walk/walk-mane-canon.webp": {
     "path": "apps/game-desktop/assets/mane.webp",
     "storage": "existing"
@@ -1090,114 +798,6 @@
   "features/camp/art/tones/foret.webp": {
     "path": "apps/game-desktop/assets/foret.webp",
     "storage": "existing"
-  },
-  "features/infinite-way/palace/assis-mane-canon.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/assis-mane-canon.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/assis-mina.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/assis-mina.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/assis-porteur.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/assis-porteur.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/assis-thomas.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/assis-thomas.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/attente.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/attente.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/copiste.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/copiste.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/domestique-gestes.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/domestique-gestes.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/domestique.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/domestique.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/habitants.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/habitants.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/invite-gestes.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/invite-gestes.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/invite.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/invite.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/invitee-gestes.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/invitee-gestes.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/invitee.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/invitee.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/messager-gestes.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/messager-gestes.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/messager.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/messager.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/mobilier.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/mobilier.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/reception.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/reception.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/rites.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/rites.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/rondes.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/rondes.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/salles.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/salles.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/serveuse-gestes.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/serveuse-gestes.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/serveuse.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/serveuse.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/tentures.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/tentures.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/veilleurs.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/veilleurs.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/palace/violon.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/palace/violon.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/servant/servante-portrait.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/servant/servante-portrait.webp",
-    "storage": "source"
-  },
-  "features/infinite-way/servant/servante-poses.webp": {
-    "path": "packages/palace-content/art-source/features/infinite-way/servant/servante-poses.webp",
-    "storage": "source"
   },
   "features/painted-map/art/ash.webp": {
     "path": "apps/game-desktop/assets/scene/art/ash.webp",
@@ -1663,17 +1263,9 @@
     "path": "apps/game-desktop/assets/temple/temple.webp",
     "storage": "existing"
   },
-  "hall-diorama/fond.webp": {
-    "path": "packages/palace-content/art-source/hall-diorama/fond.webp",
-    "storage": "source"
-  },
   "hall-diorama/hall.spatial.1.json": {
     "path": "packages/palace-content/spatial/hall.spatial.1.json",
     "storage": "existing"
-  },
-  "hall-diorama/lateral.webp": {
-    "path": "packages/palace-content/art-source/hall-diorama/lateral.webp",
-    "storage": "source"
   },
   "hall-diorama/noeuds.json": {
     "path": "apps/game-desktop/assets/noeuds.json",
@@ -1682,54 +1274,6 @@
   "hall-diorama/noeuds.png": {
     "path": "apps/game-desktop/assets/noeuds.png",
     "storage": "existing"
-  },
-  "hall-diorama/painted/applique.webp": {
-    "path": "packages/palace-content/art-source/hall-diorama/painted/applique.webp",
-    "storage": "source"
-  },
-  "hall-diorama/painted/colonne.webp": {
-    "path": "apps/game-desktop/assets/palace/colonne.webp",
-    "storage": "existing"
-  },
-  "hall-diorama/painted/contremarche.webp": {
-    "path": "packages/palace-content/art-source/hall-diorama/painted/contremarche.webp",
-    "storage": "source"
-  },
-  "hall-diorama/painted/corniche.webp": {
-    "path": "packages/palace-content/art-source/hall-diorama/painted/corniche.webp",
-    "storage": "source"
-  },
-  "hall-diorama/painted/marche.webp": {
-    "path": "packages/palace-content/art-source/hall-diorama/painted/marche.webp",
-    "storage": "source"
-  },
-  "hall-diorama/painted/porte-fermee.webp": {
-    "path": "packages/palace-content/art-source/hall-diorama/painted/porte-fermee.webp",
-    "storage": "source"
-  },
-  "hall-diorama/salon.webp": {
-    "path": "packages/palace-content/art-source/hall-diorama/salon.webp",
-    "storage": "source"
-  },
-  "hall-diorama/sol.webp": {
-    "path": "packages/palace-content/art-source/hall-diorama/sol.webp",
-    "storage": "source"
-  },
-  "hall-pixel/copiste-aveugle.webp": {
-    "path": "packages/palace-content/art-source/hall-pixel/copiste-aveugle.webp",
-    "storage": "source"
-  },
-  "hall-pixel/echo-politesse.webp": {
-    "path": "packages/palace-content/art-source/hall-pixel/echo-politesse.webp",
-    "storage": "source"
-  },
-  "hall-pixel/himlit.webp": {
-    "path": "packages/palace-content/art-source/hall-pixel/himlit.webp",
-    "storage": "source"
-  },
-  "hall-pixel/majordome.webp": {
-    "path": "packages/palace-content/art-source/hall-pixel/majordome.webp",
-    "storage": "source"
   },
   "hall-pixel/mane-canon.webp": {
     "path": "packages/palace-content/art-source/hall-pixel/mane-canon.webp",
@@ -1759,32 +1303,12 @@
     "path": "packages/palace-content/art-source/hall-pixel/mina.webp",
     "storage": "source"
   },
-  "hall-pixel/page-inachevee.webp": {
-    "path": "packages/palace-content/art-source/hall-pixel/page-inachevee.webp",
-    "storage": "source"
-  },
-  "hall-pixel/porteur-plateau.webp": {
-    "path": "packages/palace-content/art-source/hall-pixel/porteur-plateau.webp",
-    "storage": "source"
-  },
   "hall-pixel/porteur.webp": {
     "path": "packages/palace-content/art-source/hall-pixel/porteur.webp",
     "storage": "source"
   },
-  "hall-pixel/sentinelle-seuil.webp": {
-    "path": "packages/palace-content/art-source/hall-pixel/sentinelle-seuil.webp",
-    "storage": "source"
-  },
   "hall-pixel/thomas.webp": {
     "path": "packages/palace-content/art-source/hall-pixel/thomas.webp",
-    "storage": "source"
-  },
-  "hall-pixel/veilleur-lanterne.webp": {
-    "path": "packages/palace-content/art-source/hall-pixel/veilleur-lanterne.webp",
-    "storage": "source"
-  },
-  "hall-pixel/veilleur-tapis.webp": {
-    "path": "packages/palace-content/art-source/hall-pixel/veilleur-tapis.webp",
     "storage": "source"
   },
   "hall-pixel/vitraux.webp": {
@@ -1835,34 +1359,6 @@
     "path": "packages/palace-content/art-source/npc-portraits/marchande-du-hall.webp",
     "storage": "source"
   },
-  "palace-maps/hall-painted.webp": {
-    "path": "apps/game-desktop/assets/palace/hall-painted.webp",
-    "storage": "existing"
-  },
-  "palace-maps/palier-painted.webp": {
-    "path": "apps/game-desktop/assets/palace/palier-painted.webp",
-    "storage": "existing"
-  },
-  "palace-painted/flammes.webp": {
-    "path": "packages/palace-content/art-source/palace-painted/flammes.webp",
-    "storage": "source"
-  },
-  "palace-painted/pierre-flottante.webp": {
-    "path": "packages/palace-content/art-source/palace-painted/pierre-flottante.webp",
-    "storage": "source"
-  },
-  "palace-painted/socle-angle.webp": {
-    "path": "packages/palace-content/art-source/palace-painted/socle-angle.webp",
-    "storage": "source"
-  },
-  "palace-painted/socle-ornement.webp": {
-    "path": "packages/palace-content/art-source/palace-painted/socle-ornement.webp",
-    "storage": "source"
-  },
-  "palace-painted/socle-pierre.webp": {
-    "path": "packages/palace-content/art-source/palace-painted/socle-pierre.webp",
-    "storage": "source"
-  },
   "palace-title/noctis-memoria-title.ogg": {
     "path": "apps/game-desktop/assets/title/noctis-memoria-title.ogg",
     "storage": "existing"
@@ -1875,81 +1371,9 @@
     "path": "apps/game-desktop/assets/title/palace-veilles.webp",
     "storage": "existing"
   },
-  "palier/archives.webp": {
-    "path": "packages/palace-content/art-source/palier/archives.webp",
-    "storage": "source"
-  },
-  "palier/implantation.json": {
-    "path": "packages/palace-content/art-source/palier/implantation.json",
-    "storage": "source"
-  },
   "palier/palier.spatial.1.json": {
     "path": "packages/palace-content/spatial/palier.spatial.1.json",
     "storage": "existing"
-  },
-  "palier/portraits/copiste-face.webp": {
-    "path": "packages/palace-content/art-source/palier/portraits/copiste-face.webp",
-    "storage": "source"
-  },
-  "palier/portraits/copiste-figure.webp": {
-    "path": "packages/palace-content/art-source/palier/portraits/copiste-figure.webp",
-    "storage": "source"
-  },
-  "palier/portraits/echo-face.webp": {
-    "path": "packages/palace-content/art-source/palier/portraits/echo-face.webp",
-    "storage": "source"
-  },
-  "palier/portraits/echo-figure.webp": {
-    "path": "packages/palace-content/art-source/palier/portraits/echo-figure.webp",
-    "storage": "source"
-  },
-  "palier/portraits/page-face.webp": {
-    "path": "packages/palace-content/art-source/palier/portraits/page-face.webp",
-    "storage": "source"
-  },
-  "palier/portraits/page-figure.webp": {
-    "path": "packages/palace-content/art-source/palier/portraits/page-figure.webp",
-    "storage": "source"
-  },
-  "palier/portraits/tome-face.webp": {
-    "path": "packages/palace-content/art-source/palier/portraits/tome-face.webp",
-    "storage": "source"
-  },
-  "palier/portraits/tome-figure.webp": {
-    "path": "packages/palace-content/art-source/palier/portraits/tome-figure.webp",
-    "storage": "source"
-  },
-  "palier/tome/dos.png": {
-    "path": "packages/palace-content/art-source/palier/tome/dos.png",
-    "storage": "source"
-  },
-  "palier/tome/face.png": {
-    "path": "apps/game-desktop/assets/palace/face.png",
-    "storage": "existing"
-  },
-  "palier/tome/ferme.png": {
-    "path": "packages/palace-content/art-source/palier/tome/ferme.png",
-    "storage": "source"
-  },
-  "palier/tome/feuillet.png": {
-    "path": "packages/palace-content/art-source/palier/tome/feuillet.png",
-    "storage": "source"
-  },
-  "palier/tome/pupitre.png": {
-    "path": "apps/game-desktop/assets/palace/pupitre.png",
-    "storage": "existing"
-  },
-  "palier/tome/tourne.png": {
-    "path": "packages/palace-content/art-source/palier/tome/tourne.png",
-    "storage": "source"
-  },
-  "public/cinematics/hall-himlit-intro.mp4": {
-    "path": "packages/palace-content/art-source/public/cinematics/hall-himlit-intro.mp4",
-    "storage": "source"
-  },
-  "public/cinematics/hall-himlit-outro.mp4": {
-    "path": "packages/palace-content/art-source/public/cinematics/hall-himlit-outro.mp4",
-    "storage": "source"
   },
   "public/favicon.svg": {
     "path": "packages/palace-content/art-source/public/favicon.svg",
