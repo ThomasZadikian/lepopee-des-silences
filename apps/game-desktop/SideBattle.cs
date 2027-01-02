@@ -274,7 +274,7 @@ public partial class SideBattle : Control
             if(cue.Kind!="Tick"&&!cue.Automatic&&cue.SkillKey is not ("action.basic.guard" or "skill.basic.guard")&&
                 seats.Any(x=>x.Id==cue.ActorId&&!x.Ally))
             {
-                Phase("enemy-choice",1.12f);
+                Phase("enemy-choice",cue.SentinelSeal!=null?1.12f:.34f);
             }
             else StartActionCue();
             return;
@@ -308,7 +308,7 @@ public partial class SideBattle : Control
             RebuildPresentation();
         }
     }
-    private void BeginTurn() => Phase("turn",reduced?.2f:.48f);
+    private void BeginTurn() => Phase("turn",HorizonLayout.TurnDuration(reduced));
 
     private void StartActionCue()
     {

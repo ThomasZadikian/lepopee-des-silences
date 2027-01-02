@@ -69,8 +69,8 @@ public partial class TempleLentilles
     void LayoutRatHint()
     {
         if(ratBubble==null)return;
-        ArtInteractionMarker.Place(ratBubble,"mane",world.Transform,ratFoot,viewport,
-            RatAvailable&&!quickArts.BlocksMovement,NativeProfile.Inventory.ArtsIntroduced);
+        ArtInteractionMarker.Place(ratBubble,world.Transform,ratFoot,viewport,
+            RatAvailable&&!quickArts.BlocksMovement,QuestUi.ObjectiveSymbol(NativeProfile.Inventory.ArtsIntroduced));
     }
     void InspectRat()
     {

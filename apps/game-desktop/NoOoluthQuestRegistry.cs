@@ -140,9 +140,9 @@ public partial class NoOoluth
         if(target?.Destination is not {} point||!cartography.IsObserved(point)||Foot.DistanceTo(point)>1100)return;
         var screen=world.GetGlobalTransformWithCanvas()*point-new Vector2(0,83);
         if(!new Rect2(25,110,1620,650).HasPoint(screen))return;
-        Vector2[] diamond=[screen+new Vector2(0,-17),screen+new Vector2(17,0),screen+new Vector2(0,17),screen+new Vector2(-17,0)];
-        hud.DrawColoredPolygon(diamond,new Color("171527"));hud.DrawPolyline([..diamond,diamond[0]],new Color("ffe6a3"),2.8f,true);
-        hud.DrawCircle(screen,4,new Color("ffe6a3"));
+        // The mechanism already has the same clickable quest glyph.
+        if(fieldArtMarkers.Any(site=>site.Marker.Visible&&site.At.DistanceSquaredTo(point)<4))return;
+        QuestUi.DrawMarker(hud,screen,QuestUi.ObjectiveSymbol(true));
     }
     void RefreshQuestMarkers()
     {
@@ -154,7 +154,7 @@ public partial class NoOoluth
             .Select(q=>new NoOoluthCartography.EventMarker("quest-"+q.Id,q.Title,q.Destination!.Value,true,
                 terrain.Region(q.Destination.Value).RegionId,
                 q.State==QuestState.Waiting?NoOoluthCartography.Access.Closed:NoOoluthCartography.Access.Open,
-                q.State==QuestState.Ready?"?":q.State==QuestState.Waiting?"…":q.Id==active?"◆":"◇",
+                QuestUi.ObjectiveSymbol(true),
                 inventory.Quests.IsFollowed(q.Id))).ToList();
         if(NativeProfile.NoOoluth.CityLabBriefed)
         {
@@ -162,7 +162,7 @@ public partial class NoOoluth
             {
                 if(entries.All(q=>q.Id!=id)&&cartography.IsObserved(at)&&terrain.Can(at))
                     markers.Add(new("quest-available-"+id,CampaignQuestCatalog.Require(id).Title,at,true,terrain.Region(at).RegionId,
-                        NoOoluthCartography.Access.Open,"!"));
+                        NoOoluthCartography.Access.Open,QuestUi.ObjectiveSymbol(false)));
             }
             Available("pump",PumpAt);
             Available("calf",RoofTracks);

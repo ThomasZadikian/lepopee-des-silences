@@ -330,6 +330,20 @@ internal static class QuestUi
         foreach(var state in new[]{"grabber","grabber_highlight","grabber_pressed"})bar.AddThemeStyleboxOverride(state,grab);
     }
     internal static readonly Vector2 MarkerSize=new(36,36);
+    // A quest's acceptance and subsequent interaction use a single semantic
+    // vocabulary; ordinal progress belongs only in the journal.
+    internal static string ObjectiveSymbol(bool started)=>started?"?":"!";
+    internal static void DrawMarker(CanvasItem canvas,Vector2 center,string symbol)
+    {
+        var box=new Rect2(center-MarkerSize*.5f,MarkerSize);
+        canvas.DrawRect(box,new Color("171527ed"));
+        canvas.DrawRect(box,NativeUi.Gold,false,1,true);
+        const int fontSize=22;
+        var font=ThemeDB.FallbackFont;
+        var at=new Vector2(box.Position.X,center.Y+(font.GetAscent(fontSize)-font.GetDescent(fontSize))*.5f);
+        canvas.DrawStringOutline(font,at,symbol,HorizontalAlignment.Center,box.Size.X,fontSize,3,new Color("1b1322"));
+        canvas.DrawString(font,at,symbol,HorizontalAlignment.Center,box.Size.X,fontSize,new Color("ffe6a3"));
+    }
     internal static Label CreateMarker(string text,string name="QuestMarker")
     {
         var marker=new Label{Name=name,Text=text,Size=MarkerSize,CustomMinimumSize=MarkerSize,

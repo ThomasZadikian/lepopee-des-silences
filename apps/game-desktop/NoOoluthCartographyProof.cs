@@ -86,8 +86,8 @@ internal sealed partial class NoOoluthCartographyProof : Control
             map.CycleNames();Assert(map.NameMode==0&&map.RevealRevision==maskBefore,"Le changement de noms ne révèle aucun secteur.");
             GD.Print("NOOOLUTH_ATLAS_NAMES_OK");
             Assert(map.IsOpen,"Carte complète ouverte.");
-            var qMarker=Known with{Id="quest-pump",QuestGlyph="◆",QuestFollowed=true};
-            var hidden=TooFar with{Id="quest-convoy",QuestGlyph="…",QuestFollowed=true};
+            var qMarker=Known with{Id="quest-pump",QuestGlyph=QuestUi.ObjectiveSymbol(true),QuestFollowed=true};
+            var hidden=TooFar with{Id="quest-convoy",QuestGlyph=QuestUi.ObjectiveSymbol(true),QuestFollowed=true};
             int revision=map.RevealRevision;
             map.SetQuestEvents([qMarker,hidden],qMarker.Id);
             Assert(map.EventVisible(qMarker)&&!map.EventVisible(hidden)&&map.RevealRevision==revision,"Le registre ne doit révéler aucun secteur.");

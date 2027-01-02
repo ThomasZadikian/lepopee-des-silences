@@ -154,6 +154,11 @@ public partial class NoOoluth
                 if(image.SavePng(Path.Combine(folder,name+".png"))!=Error.Ok)throw new IOException("Capture de quête impossible.");
             }
             await Frame("01-registre");
+            // Assert the real receipt rail at its first presentation, before
+            // PNG capture delays and the additional fifth-quest fixture can
+            // naturally consume the five-and-a-half-second lifetimes.
+            if(NativeProfile.QuestNotices.VisibleNotices.Count!=QuestNoticeQueue.VisibleLimit||NativeProfile.QuestNotices.VisibleNotices.Any(card=>card.Notice.Completed))
+                throw new Exception("Le HUD ne présente pas les nouvelles quêtes simultanées.");
             var register=hud.GetNode<QuestRegisterHud>("RegistreRPG");
             var followed=inventory.Quests.Visible(ReadQuests());
             var scroll=register.GetNode<ScrollContainer>("QuetesSuivies");
@@ -199,8 +204,6 @@ public partial class NoOoluth
                 throw new Exception("Le registre déplié doit restituer tous les suivis.");
             GD.Print("HORIZON_QUEST_COLLAPSE_OK");
             GD.Print("HORIZON_QUEST_CARDS_OK");
-            if(NativeProfile.QuestNotices.VisibleNotices.Count!=QuestNoticeQueue.VisibleLimit||NativeProfile.QuestNotices.VisibleNotices.Any(card=>card.Notice.Completed))
-                throw new Exception("Le HUD ne présente pas les nouvelles quêtes simultanées.");
             GD.Print("QUEST_SCROLL_ALL_OK : tous les suivis visibles, défilement natif et focus clavier.");
             _UnhandledInput(new InputEventKey{Keycode=GameControls.QuestKey,Pressed=true});
             if(!notebook.IsOpen)throw new Exception("Le raccourci de quête ne fonctionne pas.");

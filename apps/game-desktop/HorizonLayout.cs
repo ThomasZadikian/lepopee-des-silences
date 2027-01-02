@@ -26,7 +26,22 @@ internal static class HorizonLayout
         float y=Bottom-count*h-(count-1)*gap;
         return R(1920-Margin-SideWidth,y+index*(h+gap),SideWidth,h);
     }
-    internal static Rect2 Action=>R(Margin,Bottom-332,412,332);
+    // Shared ink glass, like the action bars. Contrast mode intentionally
+    // restores an opaque surface without changing the layout.
+    internal static Color Glass=>PlayerPreferences.Current.Contrast?new("101426"):new("101426c7");
+    internal static Color GlassBorder=>new(Gold,.44f);
+    internal static Rect2 Action=>TargetPanel(2,5);
+    internal static float TargetDescriptionY(int magnitudeLines)=>95+19*magnitudeLines+(magnitudeLines>0?5:0);
+    internal static float TargetRecipientY(int magnitudeLines,int descriptionLines)=>
+        TargetDescriptionY(magnitudeLines)+Math.Max(0,descriptionLines-1)*19+24;
+    internal static Rect2 TargetPanel(int magnitudeLines,int descriptionLines)
+    {
+        float height=TargetRecipientY(magnitudeLines,descriptionLines)+78;
+        return R(Margin,Bottom-height,412,height);
+    }
+    internal static Rect2 TurnBanner=>R(690,100,540,104);
+    internal static Rect2 TurnFigure=>R(704,102,107,100);
+    internal static float TurnDuration(bool reduced)=>reduced?.55f:1.02f;
     internal static Rect2 List(int count)=>R(Margin,Bottom-Math.Min(count,7)*48-54,360,Math.Min(count,7)*48+54);
     internal static Rect2 ListRow(int index,int count)=>new(List(count).Position+P(12,40+index*48),P(336,44));
     internal static Rect2 ActionBack=>R(Margin+12,Bottom-48,388,36);
@@ -74,6 +89,9 @@ internal static class HorizonLayout
         if(Math.Abs(f[ss[0].Id].Bounds.Size.Y-P(0,91).Y)>.02f||f[ss[0].Id].Foot.DistanceTo(RankPoint(0,true,580))>.02f)throw new Exception("Horizon : projection incohérente.");
         var boss=ss[1] with {Figure="prologue-salamandre",Boss=true};var big=Project([ss[0],boss],Logical,1.5f,BattleProjection.FloorProfile.PrologueUnderground)[boss.Id];
         if(big.Foot.DistanceTo(RankPoint(0,false,680,true))>.01f||Math.Abs(big.Bounds.Size.Y-P(0,304).Y)>.02f)throw new Exception("Horizon : le boss doit rester sur son rang à sa taille de référence.");
+        if(TargetPanel(0,1).Size.Y>=P(0,250).Y||TargetPanel(2,5).End.Y>Logical.Y||
+            !TurnBanner.Encloses(TurnFigure)||TurnDuration(false)<=.48f||TurnDuration(true)<=.2f)
+            throw new Exception("Horizon : le bandeau de tour et le ciblage compact ne respectent pas les dimensions.");
         GD.Print("HORIZON_LAYOUT_OK");
     }
 }

@@ -205,12 +205,12 @@ public partial class TempleLentilles
         }
         var bag=NativeProfile.Inventory;
         bool free=PuzzleFree&&!quickArts.BlocksMovement;
-        ArtInteractionMarker.Place(noteBubble,"thomas",world.Transform,NoteTarget,viewport,
-            free&&!bag.LensNoteTranslated,bag.ArtsIntroduced,offset:35);
+        ArtInteractionMarker.Place(noteBubble,world.Transform,NoteTarget,viewport,
+            free&&!bag.LensNoteTranslated,QuestUi.ObjectiveSymbol(bag.ArtsIntroduced),offset:35);
         ObservationMarker.Place(noteReadBubble,world.Transform,NoteTarget,viewport,
             free&&bag.LensNoteTranslated,true,offset:35);
-        ArtInteractionMarker.Place(rockBubble,"mina",world.Transform,rockStart,viewport,
-            free&&!bag.LensRockMoved,bag.ArtsIntroduced,offset:42);
+        ArtInteractionMarker.Place(rockBubble,world.Transform,rockStart,viewport,
+            free&&!bag.LensRockMoved,QuestUi.ObjectiveSymbol(bag.ArtsIntroduced),offset:42);
         foreach(var f in hiddenStones)
         {
             f.Sprite.Visible=FindVisible(f);Bubble(f.Bubble,f.Foot,PuzzleFree&&f.Sprite.Visible&&InteractionApproach.Reaches(foot,f.Foot,Grid));
@@ -493,9 +493,9 @@ public partial class TempleLentilles
             var bag=NativeProfile.Inventory;PositionRock(rockStart);PlaceBlock(blockEnd);foot=entrance;Layout(0,0);
             Require(Grid.Path(entrance,exit).Length==0&&Grid.Path(entrance,rockStand).Length>0&&Grid.Path(entrance,noteStand).Length>0,
                 "Rocher infranchissable et atelier accessible sans Art.");
-            Require(noteBubble.Visible&&noteBubble.Text.Contains("Érudition")&&rockBubble.Visible&&rockBubble.Text.Contains("Télékinésie")&&
-                ratBubble.Visible&&ratBubble.Text.Contains("Apaisement")&&hiddenStones.All(f=>!f.Bubble.Visible&&!f.Sprite.Visible),
-                "Indicateurs des trois Arts visibles après la leçon, sans révéler les caches du Voile.");
+            Require(noteBubble.Visible&&noteBubble.Text=="?"&&rockBubble.Visible&&rockBubble.Text=="?"&&
+                ratBubble.Visible&&ratBubble.Text=="?"&&hiddenStones.All(f=>!f.Bubble.Visible&&!f.Sprite.Visible),
+                "Repères communs des étapes après la leçon, sans révéler l’Art requis ni les caches du Voile.");
             int satyrBefore=bag.ManaFor("thomas");
             quickArts.VerifyKeyboardPalette("thomas");Layout(0,0);
             Require(quickArts.ContextOwner=="thomas"&&quickArts.Projected&&quickArts.Caster.Visible&&

@@ -91,7 +91,7 @@ public partial class SideBattle
         for(int i=0;i<ordered.Length;i++)
         {
             var u=ordered[i];var c=u.Combatant;var box=HorizonLayout.Party(i,party.Length);bool current=c.Id==(cue?.ActorId??view.ActiveCombatantId);
-            HPanel(box,current?new Color("352c29ca"):new Color("0d1322bd"));
+            HPanel(box,current?new Color("352c29ca"):HorizonLayout.Glass);
             if(current)DrawLine(box.Position+Vector2.Down*3,new Vector2(box.Position.X,box.End.Y-3),HorizonLayout.Gold,2,true);
             float sx=box.Position.X+7,sy=box.Position.Y+5;float sz=Math.Min(39,box.Size.Y-12);
             var portrait=new Rect2(sx,sy,sz,sz);Portrait(c.Id,portrait,current);portraitTargets.Add((c.Id,box));
@@ -115,7 +115,7 @@ public partial class SideBattle
             if(shown<states.Length)HorizonChip(c,null,new Rect2(x+shown*(cw+gap),y,cw,HorizonLayout.X(21)),states.Length-shown);
         }
     }
-    private sealed record HorizonLane(Vector2[] Ribbon,Color[] Colors,Vector2 Label,int Rank);
+    private sealed record HorizonLane(Vector2[] Ribbon,Color[] Colors,Vector2[] Center,Vector2 Label,int Rank,bool Ally);
     private readonly Dictionary<bool,HorizonLane[]> horizonLanes=[];
     private HorizonLane[] HorizonLanes(bool soloBoss)
     {
@@ -132,30 +132,46 @@ public partial class SideBattle
                 var c=HorizonLayout.RankPoint(rank,ally,heights[i],soloBoss);vertices[i]=c+Vector2.Left;vertices[7-i]=c+Vector2.Right;
                 colors[i]=colors[7-i]=new Color(color,alpha[i]);
             }
-            lanes.Add(new(vertices,colors,HorizonLayout.RankPoint(rank,ally,781,soloBoss),rank));
+            var center=Enumerable.Range(0,4).Select(i=>(vertices[i]+vertices[7-i])/2).ToArray();
+            lanes.Add(new(vertices,colors,center,HorizonLayout.RankPoint(rank,ally,781,soloBoss),rank,ally));
         }
         return horizonLanes[soloBoss]=lanes.ToArray();
+    }
+    private BattleProjection.Seat? HorizonTurnSeat()
+    {
+        if(phase is not ("ready" or "turn" or "action" or "enemy-choice"))return null;
+        Guid? id=phase=="ready"?view.ActiveCombatantId:cue?.ActorId;
+        return seats.FirstOrDefault(s=>s.Id==id&&!s.Dead&&life.GetValueOrDefault(s.Id)>0);
     }
     private void HorizonRankLines()
     {
         if(stage==BattleStage.MinaDream)return;
+        var current=HorizonTurnSeat();
         foreach(var lane in HorizonLanes(HorizonLayout.SoloBoss(seats)))
         {
             DrawPolygon(lane.Ribbon,lane.Colors);
+            bool active=current!=null&&current.Ally==lane.Ally&&current.Rank==lane.Rank;
+            if(active)
+            {
+                var color=HorizonLayout.RankColor(lane.Rank).Lerp(HorizonLayout.Gold,.45f);
+                float pulse=reduced?1:.76f+.24f*BattleTargetHalo.Pulse(visualClock,reduced);
+                DrawPolyline(lane.Center,new Color(color,.14f*pulse),5,true);
+                DrawPolyline(lane.Center,new Color(color,.86f*pulse),2,true);
+            }
             var rankLabel=new Rect2(lane.Label.X-38,lane.Label.Y-15,76,19);
-            DrawRect(rankLabel,new Color("111426c7"));
-            LabelAt(HorizonLayout.Name(lane.Rank),lane.Label.X-38,lane.Label.Y,12,new Color(HorizonLayout.RankColor(lane.Rank),.95f),76,true);
+            DrawRect(rankLabel,active?new Color("352c29ca"):HorizonLayout.Glass);
+            LabelAt(HorizonLayout.Name(lane.Rank),lane.Label.X-38,lane.Label.Y,12,active?HorizonLayout.Gold:new Color(HorizonLayout.RankColor(lane.Rank),.95f),76,true);
         }
     }
     private void HorizonTimeline()
     {
-        HPanel(HR(25,15,235,65),new Color("0d1222d7"));
+        HPanel(HR(25,15,235,65),HorizonLayout.Glass);
         HText("Tour "+view.RoundNumber.ToString("00"),36,47,33,HorizonLayout.Gold,210,title:true);
         HText(roomName.ToUpperInvariant(),37,67,13,HorizonLayout.Muted,235);
         var living=view.InitiativeOrder.Where(id=>life.GetValueOrDefault(id)>0).ToArray();
         int shown=Math.Min(12,living.Length);
         float timelineWidth=104+shown*50+(living.Length>12?40:0)+(view.NextInitiativeOrder is {Count:>0}?216:0);
-        HPanel(HR(278,15,Math.Min(1170,timelineWidth),65),new Color("0d1222d7"));
+        HPanel(HR(278,15,Math.Min(1170,timelineWidth),65),HorizonLayout.Glass);
         HText("CE TOUR",290,46,13,HorizonLayout.Gold,79);
         float x=370;float gap=50;int max=12;
         foreach(var id in living.Take(max))
@@ -224,19 +240,43 @@ public partial class SideBattle
         var target=roster.FirstOrDefault(u=>u.Combatant.Id==keyboardTarget);var skill=actor.Combatant.Skills.FirstOrDefault(s=>s.Key==choice.Order.Key);var art=actor.Arts?.FirstOrDefault(a=>a.Key==choice.Order.Key);
         var forecast=choice.Previews?.FirstOrDefault(p=>p.TargetId==keyboardTarget);var item=choice.Order.Item is Guid itemId?view.UsableBattleItems.FirstOrDefault(i=>i.ItemId==itemId):null;
         int? mana=forecast?.EffectiveManaCost??art?.ManaCost??skill?.EffectiveManaCost??skill?.ManaCost;
-        var r=HorizonLayout.Action;HPanel(r,new Color("0c1121f4"),new Color("e4bb7880"));
-        float x=HorizonLayout.Margin+16,w=380,top=HorizonLayout.Bottom-332;
-        HText("CIBLAGE"+(skill!=null?" · "+BattleDossierPanel.Register(skill.EmotionalRegister).ToUpperInvariant():"")+(mana.HasValue?$" · {mana} PM":""),x,top+27,15,HorizonLayout.Gold,w);
-        var icon=item!=null?ExpeditionUi.Icon(item.DefinitionKey):HorizonSkillIcon(choice.Order.Key,skill?.EmotionalRegister??"neutral");if(icon!=null)DrawTextureRect(icon,HR(x,top+40,42,42),false);
-        HText(hint,x+52,top+70,27,HorizonLayout.Gold,w-52,false,true);
-        DrawLine(HP(x,top+90),HP(x+w,top+90),new Color(HorizonLayout.Gold,.40f));
         var magnitude=skill!=null?SkillCardMagnitude.Lines(skill.Magnitude):[];
-        if(magnitude.Length>0){HText(magnitude[0],x,top+113,16,muted,w);if(magnitude.Length>1)HText(magnitude[1],x,top+136,16,ink,w);}
         var desc=item!=null?BattleItemEffect(item):art?.Description??(skill!=null?BattleSkillDescriptions.WithoutBasePower(view.SkillDescriptions?.GetValueOrDefault(skill.Key)??SkillSummary(skill),skill.Magnitude?.BasePower):"Choisir la cible de l’attaque.");
-        var clean=desc.Replace('\n',' ');var words=clean.Split(' ',StringSplitOptions.RemoveEmptyEntries);float descY=top+(magnitude.Length>0?163:117);string line="";int rows=0;foreach(var word in words){string next=line.Length==0?word:line+" "+word;if(ThemeDB.FallbackFont.GetStringSize(next,fontSize:HorizonLayout.Font(15)).X>HorizonLayout.X(w)&&line.Length>0){HText(line,x,descY+rows*19,15,ink,w);rows++;line=word;if(rows>=3)break;}else line=next;}if(rows<3&&line.Length>0)HText(line,x,descY+rows*19,15,ink,w);
+        float x=HorizonLayout.Margin+16,w=380;
+        var description=HorizonWrapDescription(desc,w);
+        var r=HorizonLayout.TargetPanel(magnitude.Length,description.Length);dock=r;
+        float top=HorizonLayout.Bottom-r.Size.Y*HorizonLayout.Design.Y/HorizonLayout.Logical.Y;
+        HPanel(r,HorizonLayout.Glass,HorizonLayout.GlassBorder);
+        HText("CIBLAGE"+(skill!=null?" · "+BattleDossierPanel.Register(skill.EmotionalRegister).ToUpperInvariant():"")+(mana.HasValue?$" · {mana} PM":""),x,top+22,15,HorizonLayout.Gold,w);
+        var icon=item!=null?ExpeditionUi.Icon(item.DefinitionKey):HorizonSkillIcon(choice.Order.Key,skill?.EmotionalRegister??"neutral");if(icon!=null)DrawTextureRect(icon,HR(x,top+32,36,36),false);
+        HText(hint,x+47,top+59,26,HorizonLayout.Gold,w-47,false,true);
+        DrawLine(HP(x,top+74),HP(x+w,top+74),HorizonLayout.GlassBorder);
+        for(int i=0;i<magnitude.Length;i++)HText(magnitude[i],x,top+95+i*19,15,i==0?muted:ink,w);
+        for(int i=0;i<description.Length;i++)
+            HText(description[i],x,top+HorizonLayout.TargetDescriptionY(magnitude.Length)+i*19,15,ink,w);
         string targets=HorizonRecipients.Count>1?$"{HorizonRecipients.Count} cibles concernées":target?.Combatant.DisplayName??"Cible";
-        HText(targets,x,top+229,16,ink,w);
-        HText("Clic sur la cible / Entrée : lancer",x,top+258,15,HorizonLayout.Gold,w);
+        float recipientY=top+HorizonLayout.TargetRecipientY(magnitude.Length,description.Length);
+        HText(targets,x,recipientY,16,ink,w);
+        HText("Clic sur la cible / Entrée : lancer",x,recipientY+20,15,HorizonLayout.Gold,w);
+    }
+    private static string[] HorizonWrapDescription(string description,float width)
+    {
+        var font=ThemeDB.FallbackFont;int size=HorizonLayout.Font(15);float max=HorizonLayout.X(width);
+        var lines=new List<string>();string line="";
+        foreach(var word in description.Replace('\n',' ').Split(' ',StringSplitOptions.RemoveEmptyEntries))
+        {
+            string next=line.Length==0?word:line+" "+word;
+            if(font.GetStringSize(next,fontSize:size).X>max&&line.Length>0){lines.Add(line);line=word;}
+            else line=next;
+        }
+        if(line.Length>0)lines.Add(line);
+        if(lines.Count>5)
+        {
+            string last=lines[4];
+            while(last.Length>0&&font.GetStringSize(last+" […]",fontSize:size).X>max)last=last[..^1].TrimEnd();
+            lines[4]=last+" […]";lines.RemoveRange(5,lines.Count-5);
+        }
+        return lines.Count==0?[""]:lines.ToArray();
     }
     private void HorizonReadyHud()
     {
@@ -246,10 +286,10 @@ public partial class SideBattle
         if(panel=="move"){DrawRanks();return;}
         if(panel is "skills" or "arts" or "register" or "art-direction" or "mobile")
         {
-            HPanel(dock,new Color("0c1121ed"),new Color("e4bb7870"));LabelAt(heading,dock.Position.X+12,dock.Position.Y+24,18,gold,dock.Size.X-24,false,true);
+            HPanel(dock,HorizonLayout.Glass,HorizonLayout.GlassBorder);LabelAt(heading,dock.Position.X+12,dock.Position.Y+24,18,gold,dock.Size.X-24,false,true);
 
         }
         if(TutorialAction!=null&&!HorizonModalOpen){HPanel(new Rect2(430,775,800,55),new Color("111426e6"));LabelAt(TutorialTitle(),442,797,16,gold,780);LabelAt(TutorialInstruction(),442,817,15,ink,780);}
-        if(hint!=""&&panel==""){HPanel(HR(25,754,292,24),new Color("0d1222d7"));HText(hint,32,772,13,HorizonLayout.Gold,278);}
+        if(hint!=""&&panel==""){HPanel(HR(25,754,292,24),HorizonLayout.Glass);HText(hint,32,772,13,HorizonLayout.Gold,278);}
     }
 }

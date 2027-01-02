@@ -54,7 +54,8 @@ public partial class SideBattle
         {
             if(life[seat.Id]<=0)continue;
             var at=frames[seat.Id].Foot;
-            if(seat.Id==view.ActiveCombatantId && panel!="move") GroundMark(at,gold,Math.Min(61,frames[seat.Id].Bounds.Size.X*.63f));
+            // The active turn uses the corresponding lit rank line; target
+            // and special mechanic circles retain their tactical meaning.
             if(panel=="target" && HorizonRecipients.Contains(seat.Id))GroundMark(at,gold,Math.Min(70,frames[seat.Id].Bounds.Size.X*.6f));
             if(seat.Ally && replay.Seals.Any(s=>s.Ranks.Contains(RankOrder[2-seat.Rank])))GroundMark(at,red,84);
         }

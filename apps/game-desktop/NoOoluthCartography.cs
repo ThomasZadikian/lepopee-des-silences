@@ -735,21 +735,11 @@ internal sealed partial class NoOoluthCartography : Node
                 {
                     bool active=marker.Id==owner.activeQuest;
                     var ink=marker.State==Access.Closed?new Color("d7bdeb"):active||marker.QuestGlyph is "!" or "?"?new Color("ffe6a3"):Text;
-                    if(active&&marker.QuestGlyph=="◆")
-                    {
-                        float r=size+3;
-                        Vector2[] diamond=[point+new Vector2(0,-r),point+new Vector2(r,0),point+new Vector2(0,r),point+new Vector2(-r,0)];
-                        c.DrawColoredPolygon(diamond,Dark);c.DrawPolyline([..diamond,diamond[0]],ink,2,true);
-                        c.DrawCircle(point,compact?2:3,ink);
-                    }
-                    else
-                    {
-                        c.DrawCircle(point,size+2,Dark);
-                        c.DrawArc(point,size+2,0,Mathf.Tau,24,ink,2,true);
-                        int glyphSize=marker.QuestGlyph is "!" or "?"?(compact?16:24):(compact?13:19);
-                        float baseline=(ThemeDB.FallbackFont.GetAscent(glyphSize)-ThemeDB.FallbackFont.GetDescent(glyphSize))*.5f;
-                        c.DrawString(ThemeDB.FallbackFont,point+new Vector2(-size-2,baseline),marker.QuestGlyph,HorizontalAlignment.Center,2*(size+2),glyphSize,ink);
-                    }
+                    c.DrawCircle(point,size+2,Dark);
+                    c.DrawArc(point,size+2,0,Mathf.Tau,24,ink,active?3:2,true);
+                    int glyphSize=compact?16:24;
+                    float baseline=(ThemeDB.FallbackFont.GetAscent(glyphSize)-ThemeDB.FallbackFont.GetDescent(glyphSize))*.5f;
+                    c.DrawString(ThemeDB.FallbackFont,point+new Vector2(-size-2,baseline),marker.QuestGlyph,HorizontalAlignment.Center,2*(size+2),glyphSize,ink);
                 }
                 else if(owner.PinnedMarker==marker.Id)
                     DrawPin(c,point,size,marker.State==Access.Closed?RouteInk(marker.State):new Color("ffdb88"));

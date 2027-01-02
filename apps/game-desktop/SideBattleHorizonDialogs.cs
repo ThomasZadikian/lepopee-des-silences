@@ -73,7 +73,7 @@ public partial class SideBattle
             var seat=seats.FirstOrDefault(x=>x.Id==owner.Id);var face=seat==null?null:Tex(PortraitPath(seat,false));
             var dialog=new HorizonDialog();dialog.Build("ÉTATS EN COURS",owner.DisplayName,$"{owner.StatusEffects.Count} états actifs",face,serif,[],"",_=>{},CloseHorizonModal);
             Control? selected=null;foreach(var e in HorizonOrdered(owner)){var row=dialog.Talent(e.DisplayName,HorizonBeneficial(e)?"BONUS":"ALTÉRATION",$"×{Math.Max(1,e.Stacks)} · {StatusDuration(e)}",string.Join("\n",StatusDescription(e)),HorizonStatusIcon(e),e.Key==statusKey);if(e.Key==statusKey)selected=row;}
-            horizonDialog=dialog;HorizonLayer().AddChild(dialog);if(selected!=null)dialog.Reveal(selected);return true;
+            horizonDialog=dialog;HorizonLayer().AddChild(dialog);dialog.FitToContent();if(selected!=null)dialog.Reveal(selected);return true;
         }
         if(inspect&&roster.FirstOrDefault(u=>u.Combatant.Id==inspecting) is {} unit)
         {
@@ -113,7 +113,7 @@ public partial class SideBattle
             }
             if(guided)guideButton=dialog.Guide(GuideTitle,GuideExplanation,profileLesson<DossierLessonCount?"Suivant   →":"Terminer   →",NextProfileLesson);
             if(!player&&!guided){dialog.Section("Ennemis présents");var row=new HBoxContainer();dialog.Body.AddChild(row);foreach(var e in EnemiesInPlay()){var id=e.Combatant.Id;row.AddChild(HorizonDialog.Button(e.Combatant.DisplayName,()=>{inspecting=id;Controls();},id==inspecting));}}
-            horizonDialog=dialog;HorizonLayer().AddChild(dialog);return true;
+            horizonDialog=dialog;HorizonLayer().AddChild(dialog);dialog.FitToContent();return true;
         }
         if(report)
         {
@@ -124,7 +124,7 @@ public partial class SideBattle
                 if(!IsClearing)foreach(var (key,title) in new[]{("melee","Mêlée"),("ranged","À distance"),("magic","Magie"),("area","Zone"),("grand-mannequin","Grand mannequin"),("talent-rafale","Rafale"),("talent-bond","Bond"),("talent-interposition","Interposition")})dialog.Body.AddChild(HorizonDialog.Button(title,()=>Reset(key)));
             }
             else foreach(var row in Report())dialog.Line(row);
-            horizonDialog=dialog;HorizonLayer().AddChild(dialog);return true;
+            horizonDialog=dialog;HorizonLayer().AddChild(dialog);dialog.FitToContent();return true;
         }
         return false;
     }

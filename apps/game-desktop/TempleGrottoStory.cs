@@ -365,8 +365,8 @@ public partial class TempleGrotto
             b.Visible=show;var p=world.Transform*pt;
             b.Position=new(Mathf.Clamp(p.X-b.CustomMinimumSize.X*.5f,20,viewport.X-b.CustomMinimumSize.X-20),Mathf.Clamp(p.Y-70,105,viewport.Y-140));
         }
-        ArtInteractionMarker.Place(runeBubble,"thomas",world.Transform,new Vector2(510,232),viewport,
-            CanExplore&&!arts.BlocksMovement&&!inventory.Grotto.RunesAnalyzed,inventory.ArtsIntroduced);
+        ArtInteractionMarker.Place(runeBubble,world.Transform,new Vector2(510,232),viewport,
+            CanExplore&&!arts.BlocksMovement&&!inventory.Grotto.RunesAnalyzed,QuestUi.ObjectiveSymbol(inventory.Grotto.RunesObserved));
         ObservationMarker.Place(runeReadBubble,world.Transform,new Vector2(510,232),viewport,
             CanExplore&&!arts.BlocksMovement&&inventory.Grotto.RunesAnalyzed,true);
         Bubble(plantBubble,PlantStand,CanExplore&&!arts.BlocksMovement&&!inventory.Grotto.PlantTriggered&&InteractionApproach.Reaches(foot,PlantStand,scenery.Grid));

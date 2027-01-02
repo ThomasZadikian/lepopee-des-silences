@@ -7,8 +7,7 @@ public partial class TempleAnnex
     enum LibraryMode { None, Prompt, Reading, Sketch, Find }
     LibraryMode libraryMode;
     NativeConversationOverlay? libraryDialog;
-    Label? libraryMarker;
-    Button? libraryArtMarker;
+    Button? libraryMarker;
     Button[] libraryRereadMarkers=[];
     TempleAtriumScenery.Piece[] libraryBooks=[];
     Vector2[] libraryStands=[];
@@ -24,15 +23,14 @@ public partial class TempleAnnex
         libraryBooks=Enumerable.Range(1,CampaignQuestGoals.Library.Target).Select(i=>scenery.Pieces.Single(p=>p.Id=="livre-ancien-"+i)).ToArray();
         libraryStands=libraryBooks.Select(p=>Grid.Recover(p.Foot+new Vector2(0,24),link.Entry)).ToArray();
         if(libraryStands.Any(p=>Grid.Path(link.Entry,p).Length==0))throw new InvalidDataException("Livre inaccessible.");
-        libraryMarker=QuestUi.CreateMarker("! 1","LibraryQuestMarker");hud.AddChild(libraryMarker);
-        libraryArtMarker=ArtInteractionMarker.Create("thomas",()=>
+        libraryMarker=QuestUi.CreateMarkerButton("!","Interagir",()=>
         {
             int n=NextLibraryBook;
             if(!CanExplore||!AvailableLibraryBook(n))return;
             if(LibraryNear(n)||LibraryArtReady(n))OpenLibraryBook(n);
             else{Go(libraryStands[n-1]);libraryPending=n;}
         });
-        hud.AddChild(libraryArtMarker);
+        libraryMarker.Name="LibraryQuestMarker";hud.AddChild(libraryMarker);
         libraryRereadMarkers=Enumerable.Range(1,CampaignQuestGoals.Library.Target)
             .Select(n=>ObservationMarker.Create("Relire le livre "+n,()=>
             {
@@ -60,15 +58,8 @@ public partial class TempleAnnex
             ObservationMarker.Place(libraryRereadMarkers[i],world.Transform,libraryBooks[i].Foot,GetViewportRect().Size,
                 CanExplore&&!arts.IsOpen&&i<LibraryBag.LibraryBooksRead,true,offset:0);
         libraryMarker.Visible=next<=CampaignQuestGoals.Library.Target&&CanExplore&&!arts.IsOpen;
-        if(libraryArtMarker!=null)
-        {
-            if(next<=CampaignQuestGoals.Library.Target)
-                ArtInteractionMarker.Place(libraryArtMarker,"thomas",world.Transform,libraryBooks[next-1].Foot,GetViewportRect().Size,
-                    libraryMarker.Visible,LibraryBag.ArtsIntroduced,offset:-5);
-            else libraryArtMarker.Hide();
-        }
         if(!libraryMarker.Visible)return;
-        libraryMarker.Text=(LibraryBag.LibraryBooksRead==0?"!":"")+next;
+        libraryMarker.Text=QuestUi.ObjectiveSymbol(LibraryBag.LibraryBooksRead>=0);
         QuestUi.PlaceMarker(libraryMarker,world.Transform,libraryBooks[next-1].Foot,GetViewportRect().Size,true,offset:32);
     }
     bool LibraryInput(InputEvent e)
@@ -216,11 +207,11 @@ public partial class TempleAnnex
                 if(!LibraryInput(new InputEventKey{Pressed=true,Keycode=Key.E}))throw new InvalidOperationException("Interaction livre indisponible.");
             }
             Layout(0,0);
-            Check(libraryArtMarker is {Visible:true}&&libraryArtMarker.Text.Contains("À déchiffrer")&&!libraryArtMarker.Text.Contains("Érudition"),
-                "Indice de livre visible sans révéler le nom de l’Art avant acquisition.");
+            Check(libraryMarker is {Visible:true,Text:"!"}&&libraryMarker.TooltipText=="Interagir",
+                "Repère de quête initial sans numéro ni indice sur l’Art.");
             ApproachBook(1);Check(libraryMode==LibraryMode.Prompt&&bag.LibraryBooksRead==0&&!bag.ArtsIntroduced,"Quête visible avant les Arts, lecture verrouillée.");
             Press("Repartir");bag.IntroduceArtsFromStory();Layout(0,0);
-            Check(libraryArtMarker is {Visible:true}&&libraryArtMarker.Text.Contains("Érudition"),"Le nom de l’Art apparaît après déverrouillage.");
+            Check(libraryMarker is {Visible:true,Text:"?"}&&libraryMarker.TooltipText=="Interagir","Repère suivi identique après découverte, sans révéler la solution.");
             int mana=bag.ManaFor("thomas");
             // Real quick selector and key press.
             foot=libraryStands[0];Layout(0,0);arts.VerifyKeyboardPalette("thomas");Layout(0,0);
@@ -228,6 +219,7 @@ public partial class TempleAnnex
             ApproachBook(1);Check(libraryMode==LibraryMode.Reading&&bag.LibraryBooksRead==1,"Lecture par palette rapide.");
             await Capture("livre-1");
             while(libraryMode==LibraryMode.Reading)AdvanceLibrary();
+            Layout(0,0);Check(libraryMarker is {Visible:true,Text:"?"},"Deuxième étape sans numéro.");
             ApproachBook(2);Check(libraryMode==LibraryMode.Prompt,"Deuxième livre seul disponible.");Press("Analyse · 10 PM");
             while(libraryMode==LibraryMode.Reading)AdvanceLibrary();
             Check(libraryMode==LibraryMode.Sketch&&GetNodeOrNull<EstrimViewer>("EstrimViewer")!=null,"Esquisse ouverte à la fin du second livre.");
@@ -235,6 +227,7 @@ public partial class TempleAnnex
             GetNode<EstrimViewer>("EstrimViewer")._Input(new InputEventKey{Pressed=true,Keycode=Key.Escape});
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             Check(!LibraryDialogueOpen,"Retour libre après esquisse.");
+            Layout(0,0);Check(libraryMarker is {Visible:true,Text:"?"},"Troisième étape sans numéro.");
             ApproachBook(3);Press("Analyse · 10 PM");while(libraryMode==LibraryMode.Reading)AdvanceLibrary();
             Check(libraryMode==LibraryMode.Find&&bag.LibraryBooksRead==3&&bag.ManaFor("thomas")==mana-30,"Récompense après troisième livre.");
             await Capture("cigue-obtenue");Press("Fermer");
@@ -245,7 +238,7 @@ public partial class TempleAnnex
             notebook.VerifyLibraryJournal();
             foot=libraryStands[0];Layout(0,0);
             var rereads=hud.GetChildren().OfType<ObservationButton>().Where(b=>b.Visible&&b.TooltipText.Contains("livre")).ToArray();
-            Check(rereads.Length==3,"Les trois livres lus gardent leurs loupes.");
+            Check(rereads.Length==3&&libraryMarker is {Visible:false},"Les trois livres lus gardent leurs loupes, le repère de quête disparaît.");
             var libraryComplete=bag.Export();
             rereads[0].EmitSignal(Button.SignalName.Pressed);
             Check(libraryMode==LibraryMode.Reading&&!libraryFresh,"Relecture libre par la loupe.");

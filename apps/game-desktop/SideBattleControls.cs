@@ -90,7 +90,7 @@ public partial class SideBattle
         foreach (var state in new[] { "normal", "hover", "focus", "pressed", "disabled" })
         {
             var on = state is "hover" or "focus" or "pressed";
-            var style=new StyleBoxFlat{BgColor=on?new("62462cdd"):command?new("101426c7"):state=="disabled"?new("141522e6"):new("1c1e30ed"),
+            var style=new StyleBoxFlat{BgColor=on?new("62462cdd"):state=="disabled"?new("141522c7"):HorizonLayout.Glass,
                 BorderColor=on?gold:new("ac915e85"),BorderWidthTop=command?0:1,BorderWidthBottom=on?2:command?0:1};
             if(state=="focus"){style.BorderWidthLeft=2;style.BorderWidthRight=2;}
             style.SetCornerRadiusAll(3);

@@ -80,7 +80,7 @@ public partial class SideBattle
     private void DrawRanks()
     {
         if (phase != "ready" || panel != "move" || !rankFeet.TryGetValue(rankCursor, out var foot)) return;
-        if(TutorialAction==null){HPanel(dock,new Color("0c1121f4"),new Color("e4bb7880"));LabelAt("FORMATION · 1 action",dock.Position.X+12,dock.Position.Y+24,18,gold,dock.Size.X-24);}
+        if(TutorialAction==null){HPanel(dock,HorizonLayout.Glass,HorizonLayout.GlassBorder);LabelAt("FORMATION · 1 action",dock.Position.X+12,dock.Position.Y+24,18,gold,dock.Size.X-24);}
         var at = cameraPose * foot;
         float pulse = reduced ? 0 : Mathf.Sin(visualClock * 4);
         var halo = new Vector2[49];

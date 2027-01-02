@@ -32,7 +32,14 @@ public partial class SideBattle
                 Browse("skills");for(int i=0;i<3&&!buttons.Any(b=>b.Text.StartsWith(name)&&!b.Disabled);i++)buttons.First(b=>b.Text.StartsWith("Suite")).EmitSignal(Button.SignalName.Pressed);
                 var b=buttons.Single(x=>x.Text.StartsWith(name)&&!x.Disabled);b.EmitSignal(Button.SignalName.Pressed);
             }
-            Reset(BattleCharsetReference.Horizon);Ready();HorizonLayout.Verify();await Draw("01-normal");
+            Reset(BattleCharsetReference.Horizon);
+            for(int i=0;i<100&&duration>0&&phase!="turn";i++)Next();
+            if(phase!="turn"||cue==null||duration!=HorizonLayout.TurnDuration(reduced)||
+                HorizonTurnSeat() is not {} turnSeat||turnSeat.Id!=cue.ActorId||!turnSeat.Ally||
+                !ResourceLoader.Exists("res://assets/"+PortraitPath(turnSeat,true)))
+                throw new Exception("Le bandeau doit présenter plus longtemps le combattant qui joue, en portrait entier.");
+            await Draw("00-tour-allie");
+            Ready();HorizonLayout.Verify();await Draw("01-normal");
             // Run the same production camera/idle functions with the actual formation.
             var savedSmoke=smoke;var savedReduced=reduced;var savedClock=visualClock;var savedCamera=cameraPose;
             try
@@ -58,6 +65,10 @@ public partial class SideBattle
             GD.Print("HORIZON_STATUS_GRID_OK");
             Browse("skills");if(buttons.Any(b=>b.Text.Contains(" PM")))throw new Exception("Coût redondant dans la liste des talents.");await Draw("02-talents");Browse("items");await Draw("03-objets");Browse("");
             int mana=hero.Mana;int round=view.RoundNumber;
+            Attack();await Draw("03b-attaque-compacte");
+            if(panel!="target"||dock.Size.Y>=HorizonLayout.P(0,250).Y)
+                throw new Exception("Le ciblage simple doit tenir dans un cadre compact.");
+            Browse("");
             Spell("Souffle de mana");await Draw("04-zone");
             if(panel!="target"||selection==null||selection.Targets.Length!=3||HorizonRecipients.Count!=3||selection.WireTarget(selection.Targets[1])!=hero.Id||Active!.Combatant.Mana!=mana||view.RoundNumber!=round||buttons.Any(b=>b.Text.StartsWith("Confirmer")))throw new Exception("Horizon : zone anticipée ou mauvais centre protocole.");
             var legalBefore=selection.Targets.ToArray();Profile(legalBefore[0]);await Draw("04b-zone-fiche");KeyPress(Key.Escape);
@@ -76,6 +87,9 @@ public partial class SideBattle
             Reset(BattleCharsetReference.Horizon);Ready();await Draw("06-before-modal");hero=Active!.Combatant;mana=hero.Mana;round=view.RoundNumber;
             var target=roster.First(u=>u.Combatant.Side=="Enemy").Combatant.Id;Profile(target);await Draw("07-essentiel");
             if(!HorizonModalOpen||horizonLayer?.Layer!=100||horizonDialog?.MouseFilter!=MouseFilterEnum.Stop||buttons.Count!=0)throw new Exception("Overlay modal non prioritaire.");
+            var modalPanel=horizonDialog!.GetChildren().OfType<Panel>().Single();
+            if(modalPanel.GetThemeStylebox("panel") is not StyleBoxFlat glass||glass.BgColor.A>=.9f)
+                throw new Exception("Les fenêtres doivent utiliser la matière translucide des commandes.");
             var behind=roster.Where(u=>u.Combatant.Side=="Enemy").Last().Combatant.Id;
             ClickCombatPoint(cameraPose*frames[behind].Bounds.GetCenter());
             KeyPress(Key.A);KeyPress(Key.T);if(!HorizonModalOpen||selection!=null||view.RoundNumber!=round||Active!.Combatant.Mana!=mana)throw new Exception("Une commande fuit derrière la fenêtre.");
@@ -84,6 +98,35 @@ public partial class SideBattle
             horizonDialog!.Tabs["Talents"].EmitSignal(Button.SignalName.Pressed);await Draw("09-six-talents");
             if(horizonDialog!.Body.GetChildren().OfType<PanelContainer>().Count()<6||roster.Single(u=>u.Combatant.Id==target).Combatant.EnemyTalents?.Talents.Count!=6)throw new Exception("Les six talents ne sont pas présentés.");
             KeyPress(Key.Escape);if(HorizonModalOpen||panel!=""||view.RoundNumber!=round||Active!.Combatant.Mana!=mana)throw new Exception("La fiche consomme une action.");
+            // The very same status shell is now glass and adapts to content.
+            var effects=roster.Single(u=>u.Combatant.Id==target).Combatant.StatusEffects;
+            OpenStatus(new StatusHit(target,effects.First().Key,default));
+            for(int i=0;i<3;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            await Draw("10-etats");
+            if(!StatusOpen||!HorizonModalOpen||
+                horizonDialog!.Body.GetChildren().OfType<PanelContainer>().Count()!=effects.Count)
+                throw new Exception($"Les états courts doivent tenir dans une fiche adaptée, sans perdre les lignes. status={StatusOpen}, modal={HorizonModalOpen}, height={horizonDialog?.PanelBounds.Size.Y}, cards={horizonDialog?.Body.GetChildren().OfType<PanelContainer>().Count()}, effects={effects.Count}.");
+            KeyPress(Key.Escape);
+            // The one-state case reported by Thomas, using the exact same
+            // status renderer and one real effect from this fixture.
+            var brief=new HorizonDialog();
+            var single=effects.First();
+            brief.Build("ÉTATS EN COURS","Le Veilleur","1 état actif",null,serif,[],"",_=>{},()=>{});
+            brief.Talent(single.DisplayName,"ALTÉRATION",StatusDuration(single),string.Join("\n",StatusDescription(single)),HorizonStatusIcon(single));
+            HorizonLayer().AddChild(brief);brief.FitToContent();
+            for(int i=0;i<5;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            if(brief.PanelBounds.Size.Y>=HorizonLayout.Modal.Size.Y*.66f)
+                throw new Exception($"Une fiche d’état unique ne doit pas remplir la hauteur : {brief.PanelBounds.Size.Y}, body={brief.Body.GetCombinedMinimumSize().Y}.");
+            await Draw("10b-etat-unique");brief.Hide();brief.QueueFree();
+            // Real roster and turn cue, isolated visual fixture of an enemy
+            // announcement; actual combat resolution is tested separately.
+            var enemy=roster.Single(u=>u.Combatant.Id==target).Combatant;
+            cue=TacticalCombatEventDto.Turn(enemy.Id,enemy.DisplayName);BeginTurn();
+            if(HorizonTurnSeat() is not {Ally:false} enemySeat||enemySeat.Id!=enemy.Id||
+                !ResourceLoader.Exists("res://assets/"+PortraitPath(enemySeat,true)))
+                throw new Exception("L’ennemi doit apparaître en portrait entier dans le bandeau.");
+            await Draw("11-tour-ennemi");
+            GD.Print("HORIZON_GLASS_TURN_COMPACT_OK");
             GD.Print("HORIZON_DOSSIER_OK");
             GD.Print("HORIZON_NATIVE_PROOF_OK");GetTree().Quit(0);
         }

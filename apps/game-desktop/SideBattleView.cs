@@ -11,7 +11,7 @@ public partial class SideBattle
     private void Box(float x, float y, float w, float h, Color? c = null)
     {
         var rect = new Rect2(x, y, w, h);
-        HPanel(rect,c??new Color("0c1121ed"),new Color(HorizonLayout.Gold,.55f));
+        HPanel(rect,c??HorizonLayout.Glass,HorizonLayout.GlassBorder);
     }
     private void LabelAt(string text, float x, float y, int size, Color? color = null, float width = -1, bool center = false, bool title = false)
     {
@@ -617,14 +617,16 @@ public partial class SideBattle
         portraitTargets.Clear();HorizonTimeline();HorizonParty();
         if(phase=="turn"&&cue!=null)
         {
-            var banner=HR(730,100,460,55);HPanel(banner,new Color("0c1121e8"),new Color("e4bb7870"));
-            HText("Tour de "+cue.ActorName,742,136,23,HorizonLayout.Gold,436,true,true);return;
+            HPanel(HorizonLayout.TurnBanner,HorizonLayout.Glass,HorizonLayout.GlassBorder);
+            Portrait(cue.ActorId,HorizonLayout.TurnFigure,full:true);
+            HText("TOUR",821,130,13,HorizonLayout.Muted,382);
+            HText(cue.ActorName,821,168,28,HorizonLayout.Gold,382,false,true);return;
         }
         if(phase=="action"&&cue!=null)
         {
             float feedback=ActionFeedbackAlpha;if(feedback<=.001f)return;
             var banner=HR(720,100,480,72);
-            HPanel(banner,new Color(new Color("0c1121"),feedback*.94f),new Color(HorizonLayout.Gold,feedback*.55f));
+            HPanel(banner,new Color(HorizonLayout.Glass,feedback*HorizonLayout.Glass.A),new Color(HorizonLayout.Gold,feedback*.44f));
             HText(cue.ActorName.ToUpperInvariant(),732,123,14,new Color(HorizonLayout.Gold,feedback),456,true);
             HText(ActionName(cue),732,155,27,new Color(HorizonLayout.Ink,feedback),456,true,true);
             if(hit&&ArtResult(cue) is { } result)
@@ -694,8 +696,8 @@ public partial class SideBattle
     {
         if(e.SentinelSeal is {} seal)
         {
-            HPanel(new Rect2(32,703,488,100),new Color("0c1121e8"),new Color(red,.55f));
-            HPanel(new Rect2(545,703,1085,100),new Color("0c1121e8"),new Color(red,.55f));
+            HPanel(new Rect2(32,703,488,100),HorizonLayout.Glass,new Color(red,.55f));
+            HPanel(new Rect2(545,703,1085,100),HorizonLayout.Glass,new Color(red,.55f));
             string ranks=string.Join(" · ",seal.Ranks.Select(Rank));
             LabelAt(ActionName(e),49,742,38,ink,468,false,true);
             LabelAt("SCEAU    /    "+ranks.ToUpperInvariant(),51,784,18,red,471);
@@ -703,9 +705,8 @@ public partial class SideBattle
             LabelAt("Quittez le rang marqué ou mettez le lanceur K.O.",564,779,21,gold,1020);
             return;
         }
-        HPanel(new Rect2(520,706,632,94),new Color("0c1121e8"),new Color(red,.55f));
-        LabelAt("INTENTION    ·    "+e.ActorName,542,737,16,red,588,true);
-        LabelAt(ActionName(e),542,778,32,ink,588,true,true);
+        // Ordinary enemy intentions no longer consume a visible window.
+        // Keep only the consequential seal warning and threatened figures.
     }
     private string[] Report()
     {
