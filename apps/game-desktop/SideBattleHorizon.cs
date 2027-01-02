@@ -211,9 +211,8 @@ public partial class SideBattle
             if(gauge)
             {
                 var r=new Rect2(Mathf.Clamp(x-87,8,Canvas.X-180),y-34,174,31);HPanel(r,new Color("111426e6"),new Color("b89b6e77"));
-                bool concealed=c.SourceDefinitionKey==Leds.GameEngine.Domain.Runs.Run.HallExitGuardEnemyKey;
-                LabelAt(c.DisplayName+(concealed?" · ??? PV":$" · {c.CurrentVitality} PV"),r.Position.X+3,r.Position.Y+15,14,ink,r.Size.X-6,true,true);
-                if(!concealed){float frac=Mathf.Clamp(c.CurrentVitality/(float)Math.Max(1,c.MaxVitality),0,1);DrawRect(new Rect2(r.Position.X+24,r.End.Y-6,r.Size.X-48,4),new Color("344053"));DrawRect(new Rect2(r.Position.X+24,r.End.Y-6,(r.Size.X-48)*frac,4),HorizonLayout.Hp);}
+                LabelAt(c.DisplayName+$" · {c.CurrentVitality} PV",r.Position.X+3,r.Position.Y+15,14,ink,r.Size.X-6,true,true);
+                {float frac=Mathf.Clamp(c.CurrentVitality/(float)Math.Max(1,c.MaxVitality),0,1);DrawRect(new Rect2(r.Position.X+24,r.End.Y-6,r.Size.X-48,4),new Color("344053"));DrawRect(new Rect2(r.Position.X+24,r.End.Y-6,(r.Size.X-48)*frac,4),HorizonLayout.Hp);}
                 blocked.Add(r);y=r.Position.Y-6;
             }
             var status=HorizonOrdered(c);if(status.Length==0)continue;

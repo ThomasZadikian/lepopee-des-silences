@@ -77,11 +77,11 @@ public partial class SideBattle
         }
         if(inspect&&roster.FirstOrDefault(u=>u.Combatant.Id==inspecting) is {} unit)
         {
-            var c=unit.Combatant;bool player=c.Side=="Player",known=player||Readable(unit);bool concealed=c.SourceDefinitionKey==Run.HallExitGuardEnemyKey;
+            var c=unit.Combatant;bool player=c.Side=="Player",known=player||Readable(unit);
             var seat=seats.FirstOrDefault(x=>x.Id==c.Id);var picture=seat==null?null:Tex(PortraitPath(seat,false));
             var dialog=new HorizonDialog();string sub=known?$"Niveau {unit.Level??1} · {RarityFrench(c.Rarity)} · {BattleDossierPanel.Register(c.NaturalEmotionalRegister)} · {Rank(unit.Rank)}":"Analyse requise";
             dialog.Build("FICHE DE COMBAT",c.DisplayName,sub,picture,serif,known?["Essentiel","Statistiques","Talents"]:[],horizonTab,tab=>{if(guided)return;horizonTab=tab;Controls();},CloseHorizonModal);
-            if(!known)dialog.Line(concealed?"Les informations de cet adversaire sont dissimulées.":"Les statistiques, affinités et talents seront révélés après Analyse de Satyr.",HorizonLayout.Muted);
+            if(!known)dialog.Line("Les statistiques, affinités et talents seront révélés après Analyse de Satyr.",HorizonLayout.Muted);
             else if(horizonTab=="Statistiques")
             {
                 dialog.Field("Élément naturel",BattleDossierPanel.Register(c.NaturalEmotionalRegister),HorizonLayout.Muted);

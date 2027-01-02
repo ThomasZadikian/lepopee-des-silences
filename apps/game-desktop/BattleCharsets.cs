@@ -11,24 +11,20 @@ internal static class BattleCharsets
         ["fantome-guerres"]=112,["allie-tombe"]=101,["porcelaire"]=69,["mue"]=78,["lithophage"]=88,
         ["prologue-veilleur"]=104,["prologue-particule"]=96,["prologue-salamandre"]=96,
         ["guette-vase"]=80,["dream-eye"]=102,
-        ["copiste-aveugle"]=104,["page-inachevee"]=104,["echo-politesse"]=104,
         ["porteur"]=110,["mina"]=80,["thomas"]=115,["mane-canon"]=96,["wolf"]=69,
-        ["sentinelle-seuil"]=106,["veilleur-tapis"]=107,["veilleur-lanterne"]=104,
-        ["himlit"]=104,["majordome"]=104,["porteur-plateau"]=104,
-        ["elise-canon"]=106,["john"]=104,["oeil-du-visionnaire"]=102,["homoncule"]=102,
-        ["enfant-argile"]=102,["echo-colere"]=102,["imperatrice-vipere"]=102,["grand-mannequin"]=102,
+        ["elise-canon"]=106,["john"]=104,["grand-mannequin"]=102,
         ["training-dummy"]=102,["training-warden"]=102,["training-instructor"]=102,
         ["training-archer"]=102,["training-mage"]=102,["training-rank-1"]=102,["training-rank-2"]=102,
         ["training-rank-3"]=102,["training-sweep"]=102,["training-sword"]=102,["training-claw"]=102,["training-fist"]=102
     };
     private static readonly int[] Breath=[0,0,1,2,2,1,0,0,0,3,0,0], Reading=[0,0,1,1,2,2,2,1,0,0],
-        Floating=[0,1,2,3,2,1], Heavy=[0,1,2,1,0,3];
+        Floating=[0,1,2,3,2,1];
     internal static int Idle(string figure,float seconds)
     {
-        bool floating=figure is "echo-politesse" or "page-inachevee" or "porteur-plateau" or "dream-eye" || figure.StartsWith("veilleur-") || figure.StartsWith("prologue-")&&figure!="prologue-salamandre";
-        bool heavy=figure=="sentinelle-seuil",reading=figure=="thomas";
-        var frames=floating?Floating:heavy?Heavy:reading?Reading:Breath;
-        float period=figure=="page-inachevee"?1.12f:floating?1.8f:heavy?2.8f:reading?3.4f:figure=="mina"?2.1f:2.55f;
+        bool floating=figure=="dream-eye" || figure.StartsWith("prologue-")&&figure!="prologue-salamandre";
+        bool reading=figure=="thomas";
+        var frames=floating?Floating:reading?Reading:Breath;
+        float period=floating?1.8f:reading?3.4f:figure=="mina"?2.1f:2.55f;
         return frames[(int)Mathf.Floor(Math.Max(0,seconds)/period*frames.Length)%frames.Length];
     }
     internal static float Progress(float seconds,float contact,float duration) =>
@@ -57,7 +53,6 @@ internal static class BattleCharsets
             return progress<.69f?Release(progress,[.15f,.34f,.50f]):Release(1-progress,[.08f,.19f]);
         if(figure=="dream-eye"&&cue.SkillKey=="skill.story.eye.regard-infini")
             return Release(progress,[.18f,.32f,.48f,.65f,.76f,.85f,.93f]);
-        if(cue.Visual=="butler-bow")return progress<.24f?4:progress<.72f?5:11;
         if(progress<.28f)return progress<.14f?4:5;
         if(progress<.54f)return progress<.38f?6:progress<.47f?7:8;
         return progress<.68f?9:progress<.8f?10:progress<.94f?11:0;

@@ -120,9 +120,8 @@ internal static class ExpressiveBattlePoses
     internal static Gait Style(string figure,string? visual)=>figure switch
     {
         "guette-vase"=>Gait.Ambush,
-        "prologue-salamandre" or "sentinelle-seuil" or "grand-mannequin" or "training-warden"=>Gait.Heavy,
-        "prologue-veilleur" or "prologue-particule" or "page-inachevee" or "echo-politesse"
-            or "veilleur-lanterne" or "veilleur-tapis" or "porteur-plateau"=>Gait.Drift,
+        "prologue-salamandre" or "grand-mannequin" or "training-warden"=>Gait.Heavy,
+        "prologue-veilleur" or "prologue-particule"=>Gait.Drift,
         "porteur"=>Gait.Bound,
         _=>visual=="leap"?Gait.Bound:Gait.Step
     };

@@ -17,7 +17,7 @@ internal static class BattleProjection
         string figure = Names.GetValueOrDefault(c.SourceKey) ?? Names.GetValueOrDefault(key)
             ?? (key == ClearingEncounter.Wolf ? "wolf" : ally ? "porteur" : throw new InvalidDataException(key));
         return new(c.Id, ally, figure, u.Rank switch { "back" => 2, "middle" => 1, _ => 0 }, u.Slot,
-            c.CurrentVitality == 0, c.Archetype.Equals("Boss", StringComparison.OrdinalIgnoreCase) || figure is "grand-mannequin" or "himlit" or "tome-ouvert" or "imperatrice-vipere");
+            c.CurrentVitality == 0, c.Archetype.Equals("Boss", StringComparison.OrdinalIgnoreCase) || figure=="grand-mannequin");
     }
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -36,22 +36,6 @@ internal static class BattleProjection
         ["summon.mina.earth-golem"]="mina-earth-golem",
         ["character.elise"] = "elise-canon",
         ["character.john"] = "john",
-        ["canon.enemy.veilleur-tapis"] = "veilleur-tapis",
-        ["canon.enemy.majordome"] = "majordome",
-        ["canon.enemy.porteur-plateau"] = "porteur-plateau",
-        ["canon.enemy.sentinelle-seuil"] = "sentinelle-seuil",
-        ["canon.enemy.oeil-du-visionnaire"] = "oeil-du-visionnaire",
-        ["canon.enemy.homoncule"] = "homoncule",
-        ["canon.enemy.enfant-argile"] = "enfant-argile",
-        ["canon.enemy.echo-colere"] = "echo-colere",
-        ["canon.enemy.imperatrice-vipere"] = "imperatrice-vipere",
-        ["canon.enemy.himlit"] = "himlit",
-        ["canon.enemy.himlit.weakened"] = "himlit",
-        ["boss.final.himlit"] = "himlit",
-        ["canon.enemy.echo-politesse"] = "echo-politesse",
-        ["canon.enemy.copiste-aveugle"] = "copiste-aveugle",
-        ["canon.enemy.page-inachevee"] = "page-inachevee",
-        ["boss.tome-ouvert"] = "tome-ouvert",
         ["developer.enemy.grand-mannequin"] = "grand-mannequin",
         ["developer.enemy.training-dummy"] = "training-dummy",
         ["developer.enemy.training-warden"] = "training-warden",
@@ -82,23 +66,8 @@ internal static class BattleProjection
         ["mina"] = (1.31, 0.859243697479, 1.01, 0.91875),
         ["thomas"] = (1.67, 0.93487394958, 1.23, 0.771535580524),
         ["mane-canon"] = (1.56, 0.809430255403, 1.17, 0.961904761905),
-        ["majordome"] = (1.72, 0.642398286938, 1.27, 0.654109589041),
-        ["sentinelle-seuil"] = (2.01, 0.942857142857, 1.46, 1.00757575758),
-        ["porteur-plateau"] = (1.29, 0.847826086957, 1.12, 1.01581027668),
-        ["himlit"] = (1.85, 0.946153846154, 1.4, 0.729824561404),
-        ["veilleur-tapis"] = (1.53, 0.967213114754, 1.43, 1.28086419753),
-        ["veilleur-lanterne"] = (1.53, 0.975308641975, 1.43, 1.28086419753),
-        ["majordome-reverence"] = (1.48, 0.88, 1.104, 1.03804347826),
-        ["copiste-aveugle"] = (1.34, 1.06300813008, 1.34, 1.01392111369),
-        ["page-inachevee"] = (0.94, 0.596715328467, 0.94, 0.630136986301),
-        ["echo-politesse"] = (1.86, 0.688442211055, 1.86, 0.959016393443),
         ["elise-canon"] = (1.65, 0.954022988506, 1.1373, 0.762331838565),
         ["john"] = (1.58, 1, 1.0098, 1.06060606061),
-        ["oeil-du-visionnaire"] = (1.18, 0.829971181556, 1.19, 1.25714285714),
-        ["homoncule"] = (1.43, 0.933139534884, 1.2, 0.885245901639),
-        ["enfant-argile"] = (1.06, 0.808306709265, 0.95, 0.865497076023),
-        ["echo-colere"] = (1.65, 0.899456521739, 1.27, 0.956349206349),
-        ["imperatrice-vipere"] = (1.96, 0.799465240642, 1.67, 1.19243986254),
         ["grand-mannequin"] = (2.1, 1, 1.69, 0.791836734694),
         ["training-dummy"] = (1.45, 0.702290076336, 1.15, 0.666666666667),
         ["training-warden"] = (1.72, 0.7075, 1.31, 1),
@@ -112,7 +81,6 @@ internal static class BattleProjection
         ["training-sword"] = (1.31, 1.22787193974, 1.104, 1.03804347826),
         ["training-claw"] = (1.27, 1.08097928437, 1.104, 1.03804347826),
         ["training-fist"] = (1.34, 0.745762711864, 1.104, 1.03804347826),
-        ["tome-ouvert"] = (3.264, 1 / 1.28, 3.264, 1 / 1.28),
         ["wolf"] = (1.34, 1.5, 1.104, 1.91 / 1.84)
     };
     private static readonly double[][] Rows = [[], [520], [427, 607], [410, 511, 612], [399, 472, 545, 618]];

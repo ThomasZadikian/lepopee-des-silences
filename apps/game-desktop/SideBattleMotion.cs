@@ -30,7 +30,7 @@ public partial class SideBattle
         var b=seats.FirstOrDefault(s=>s.Id==victim);
         if(a==null||b==null||a.Ally==b.Ally||a.Figure is "dream-eye" or "wolf"||b.Figure=="wolf"||
            !BattleCharsets.Heights.ContainsKey(a.Figure)||!BattleCharsets.Heights.ContainsKey(b.Figure)||
-           DreamFrozen(a.Id)||rewriteActor==a.Id)return null;
+           DreamFrozen(a.Id))return null;
 
         var gait=ExpressiveBattlePoses.Style(a.Figure,e.Visual);
         var strike=ExpressiveBattlePoses.Advance(gait,.54f);

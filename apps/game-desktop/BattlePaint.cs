@@ -110,7 +110,6 @@ internal sealed class BattlePaint
         var cast = i is null;
         var effects = Effects(i);
         bool has(string key) => effects.Contains(key);
-        bool prefix(string key) => effects.Any(v => v.StartsWith(key, StringComparison.Ordinal));
         bool hurt = i is not null && Hurt(i);
         bool heal = i is not null && !Failed(i) && i.VitalityDelta < 0;
         bool guard = i?.GuardGranted > 0;
@@ -214,47 +213,6 @@ internal sealed class BattlePaint
                 break;
             case "skill.thomas.tactical-alert": if(guard) yield return "ally"; if(has("thomas.alert.weakened")) yield return "enemy"; break;
             case "skill.thomas.synthesis": if(cast || has("thomas.analyzed")) yield return "read"; if(hurt) yield return "damage"; break;
-            case "skill.hall.watcher.ward": if(cast || has("hall.watcher.ward") || has("hall.watcher.mirror")) yield return "share"; break;
-            case "skill.hall.watcher.inquisition": if(hurt) yield return "strike"; if(has("hall.watcher.sentence")) yield return "sentence"; break;
-            case "skill.hall.watcher.vigil": if(has("hall.watcher.vigil")) yield return "expose"; if(has("hall.watcher.grace")) yield return "grace"; break;
-            case "skill.hall.watcher.sight": if(has("hall.watcher.sight")) yield return "mark"; if(e.WatcherPullSourceId.HasValue) yield return "pull"; break;
-            case "skill.hall.watcher.lantern": if(cast || hurt) yield return "cast"; break;
-            case "skill.hall.plateau.revers": if(hurt) yield return "melee"; break;
-            case "skill.hall.plateau.renverse": if(cast || e.GroundRanks?.Count > 0) yield return "row"; if(hurt) yield return "contact"; if(has("hall.plateau.delay")) yield return "delay"; break;
-            case "skill.hall.plateau.grand-service":
-                if(cast || i?.CombatantId == e.TargetId) yield return "primary";
-                // Rebounds require both the chosen target and a second intended result, never redirected/reflected impacts.
-                if(i is not null && i.CombatantId != e.TargetId && e.ThreatenedTargetIds?.Contains(i.CombatantId) == true
-                    && e.Impacts.Any(h => h.CombatantId == e.TargetId && !h.VitalityCapacityOnly)
-                    && i.SharedProtectionFor?.Count is not > 0 && i.ReflectionCues?.Any(r => r.Phase == "return") != true) yield return "bounce";
-                break;
-            case "skill.hall.sentinel.seal": case "skill.hall.sentinel.gate":
-                if(cast && e.SentinelSeal is not null) yield return "mark"; break;
-            case "skill.hall.sentinel.seal.release": case "skill.hall.sentinel.gate.release":
-                if(cast && e.GroundRanks?.Count > 0) yield return k.EndsWith("seal.release") ? "break" : "release";
-                if(hurt) yield return "contact"; break;
-            case "skill.hall.sentinel.wave": if(cast) yield return "send"; if(has("hall.sentinel.slow")) yield return "slow"; break;
-            case "skill.hall.sentinel.lintel": if(cast) yield return "windup"; if(hurt) yield return "drop"; break;
-            case "skill.hall.butler.bow": case "skill.hall.butler.bow-fear":
-                if(cast) yield return "bow";
-                if(cast && k.EndsWith("bow-fear")) yield return "wave";
-                if(heal) yield return "heal"; if(has("hall.butler.inspired")) yield return "buff";
-                if(k.EndsWith("bow-fear") && hurt) yield return "fear"; break;
-            case "skill.hall.butler.call": if(cast) yield return "call"; if(e.SpawnedId.HasValue && cast) yield return "spawn"; break;
-            case "skill.hall.butler.tea":
-                if(cast) yield return "pour"; if(heal) yield return "heal"; if(hurt) yield return "burn"; if(has("hall.butler.tea-exposure")) yield return "expose"; break;
-            case "hall.butler.loss": if(has("hall.butler.loss")) yield return has("hall.butler.loss-physical") || has("hall.butler.loss-magic") ? "strong" : "loss"; break;
-            case "skill.hall.himlit.rewrite":
-                if(e.Kind == "HimlitRewriteStart") {yield return "rise"; yield return "summon";}
-                if(e.Kind == "HimlitRewriteDistortion") yield return "distort";
-                if(e.Kind == "HimlitRewriteDialogue") yield return "dialogue";
-                if(e.Kind == "HimlitRewriteWave") yield return "final";
-                if(e.Kind == "HimlitRewriteComplete") yield return "release";
-                break;
-            case "canon.skill.sursaut-memoriel": if(cast || hurt) yield return "strike"; break;
-            case "canon.skill.repli-de-papier": if(guard) yield return "guard"; if(absorb) yield return "catch"; break;
-            case "canon.skill.brume": if(cast) yield return "mist"; if(prefix(k+":")) yield return "contact"; break;
-            case "canon.skill.se-taire": if(cast) yield return "wave"; if(prefix(k+":")) yield return "silence"; break;
             case "skill.training.dummy.sweep": if(cast) yield return "sweep"; if(hurt) yield return "contact"; break;
             case "skill.training.dummy.spring": if(guard) yield return "denial"; if(hurt) yield return e.Visual=="staff" ? "effroi" : "rupture"; if(has("skill.training.dummy.hesitation")) yield return "slow"; break;
             case "skill.training.boss.sweep": if(cast) yield return "sweep"; if(hurt) yield return "contact"; break;
@@ -264,7 +222,6 @@ internal sealed class BattlePaint
                 if(hurt) yield return "contact"; break;
             case "skill.training.sweep": if(cast) yield return "row"; if(hurt) yield return "contact"; break;
             case "item.intro.medical-herb": if(heal) yield return "heal"; break;
-            case "item.hall.butler-tea": if(cast) yield return "cast"; if(heal) yield return "heal"; break;
             default:
                 if(skills.TryGetValue(k,out var v) && v.Length==1 && (cast || hurt || heal || guard || effects.Count>0)) yield return v[0].VariantName;
                 break;
@@ -287,15 +244,13 @@ internal sealed class BattlePaint
         var key = Canonical(e.SkillKey);
         softenEdges=e.Kind==TacticalCombatEventDto.SkillKind&&!e.Automatic&&
             !TacticalBasicAttack.IsAnyBasicKey(key)&&key!="action.basic.guard";
-        if(e.Kind.StartsWith("HimlitRewrite",StringComparison.Ordinal)) key="skill.hall.himlit.rewrite";
         action=key;
         var choices = skills.GetValueOrDefault(key);
-        bool scripted = e.Kind.StartsWith("HimlitRewrite",StringComparison.Ordinal);
         Guid? castTarget=key==SatyrTalents.ManaBreath
             ? (e.ThreatenedTargetIds??e.Impacts.Select(i=>i.CombatantId).ToArray()).Skip(Math.Max(0,(e.ThreatenedTargetIds?.Count??e.Impacts.Count)/2)).Select(id=>(Guid?)id).FirstOrDefault()
             :e.TargetId;
         foreach (var variant in Variants(key,e,null))
-            Add(choices,variant,castTarget,m => (scripted && (e.Impacts.Count==0 || m.Anchor is "source" or "stage" or "shoulder")) || (!scripted && (m.Phase is "cast" or "travel" or "ground" or "hold" || e.SpawnedId.HasValue)));
+            Add(choices,variant,castTarget,m => m.Phase is "cast" or "travel" or "ground" or "hold" || e.SpawnedId.HasValue);
         foreach (var i in e.Impacts)
         {
             if(i.Dodged) { Row(96,"dodge",i.CombatantId); continue; }
@@ -304,8 +259,6 @@ internal sealed class BattlePaint
             if(e.Kind=="Tick" && i.PeriodicEffect?.EffectKey is string tick && (i.VitalityDelta!=0 || i.GuardAbsorbed>0))
             {
                 Row(93,tick,i.CombatantId);
-                if(tick=="canon.skill.sursaut-memoriel:DamageOverTime") Add(skills.GetValueOrDefault("canon.skill.sursaut-memoriel"),"tick",i.CombatantId);
-                if(tick.StartsWith("item.hall.butler-tea")) Add(skills.GetValueOrDefault("item.hall.butler-tea"),"tick",i.CombatantId);
             }
             else foreach(var variant in Variants(key,e,i))
                 Add(choices,variant,i.CombatantId,m => m.Phase is not "cast" and not "travel");
@@ -316,7 +269,7 @@ internal sealed class BattlePaint
             if(i.Defeated) Row(100,"ko",i.CombatantId);
             foreach(var r in i.ReflectionCues ?? [])
             {
-                var family = r.Kind.Contains("mina",StringComparison.OrdinalIgnoreCase) || r.Kind=="gold" ? "mina" : r.Kind.Contains("watcher",StringComparison.OrdinalIgnoreCase) ? "watcher" : null;
+                var family = r.Kind.Contains("mina",StringComparison.OrdinalIgnoreCase) || r.Kind=="gold" ? "mina" : null;
                 if(family is not null && r.Phase is "shield" or "return") Row(94,family+"-"+r.Phase,i.CombatantId);
             }
         }
@@ -669,10 +622,6 @@ internal sealed class BattlePaint
             [new(victim,-5,false),new(other,5,false)]),texture);
         Has(null,"call");Has(victim,"help",ResourceRestorationVisuals.Health);Has(other,"bear","pink");
         if(TrackIds(victim).Contains("pink"))throw new InvalidOperationException("Soin joué comme dégât");
-        Prepare(TacticalCombatEventDto.Tick(victim,"Cible",[new(victim,3,false,PeriodicEffect:new("Feu",[actor],"hall.watcher.blue-fire"))]),texture);
-        Has(victim,"bluetick");
-        Prepare(new("HimlitRewriteStart",actor,"Him'Lit",null,null,null,[]),texture);
-        if(!tracks.Any(t=>t.Id=="redbook")||!tracks.Any(t=>t.Id=="sigil"))throw new InvalidOperationException("Réécriture non raccordée");
         Prepare(TacticalCombatEventDto.Skill(actor,"Loup","skill.wolf.bite","Morsure",victim,[new(victim,9,false)],visual:"claw"),texture);
         Has(victim,"hit");
         if(TrackIds(victim).Contains("claws"))throw new InvalidOperationException("Morsure : le coup générique doit remplacer les griffes.");

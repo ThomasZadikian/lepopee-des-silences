@@ -26,7 +26,7 @@ public partial class SideBattle
 
     private EnemyGauge GaugeFor(CombatantRuntimeDto c)
     {
-        if (!CanRevealEnemyGauge(c) || c.SourceDefinitionKey == Run.HallExitGuardEnemyKey)
+        if (!CanRevealEnemyGauge(c))
             return default;
         float hp = Math.Clamp((float)c.CurrentVitality / Math.Max(1,c.MaxVitality), 0, 1);
         float mp = Math.Clamp((float)c.Mana / Math.Max(1,c.MaxMana), 0, 1);
@@ -79,11 +79,6 @@ public partial class SideBattle
             bool focus=c.Id==gaugeFocus, detail=focus||compare;
             if(!detail)continue;
             var center=box.GetCenter();
-            if(c.SourceDefinitionKey==Run.HallExitGuardEnemyKey)
-            {
-                if(detail)LabelAt(c.DisplayName+"   ??? PV",box.Position.X,box.End.Y-8,17,gold,box.Size.X,true,true);
-                continue;
-            }
             var g=GaugeFor(c);
             if(!g.Visible)continue;
             const float w=114, h=7;
@@ -116,7 +111,7 @@ public partial class SideBattle
     {
         if(gaugeFocus==Guid.Empty)return;
         var c=roster.FirstOrDefault(u=>u.Combatant.Id==gaugeFocus)?.Combatant;
-        if(c==null||!CanRevealEnemyGauge(c)||c.SourceDefinitionKey==Run.HallExitGuardEnemyKey)return;
+        if(c==null||!CanRevealEnemyGauge(c))return;
         int count=1+(c.MaxMana>0?1:0)+(c.Guard>0?1:0);
         float x=836-count*70;
         Veilles.Panel(this,new Rect2(x-16,128,count*140+32,c.StatusEffects.Count>0?56:33),new Color("120e20c8"),new Color("d2a86460"));

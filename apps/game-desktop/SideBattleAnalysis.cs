@@ -8,7 +8,6 @@ public partial class SideBattle
     private TacticalCombatantRuntimeDto[] EnemiesInPlay() =>
         roster.Where(u=>u.Combatant.Side=="Enemy" && u.Combatant.CurrentVitality>0).ToArray();
     private bool Readable(TacticalCombatantRuntimeDto unit) =>
-        unit.Combatant.SourceDefinitionKey!=Run.HallExitGuardEnemyKey &&
         (unit.CanInspect || stage==BattleStage.Training && unit.Combatant.EnemyTalents!=null);
 
     private void Profile(Guid? id=null,int step=0)

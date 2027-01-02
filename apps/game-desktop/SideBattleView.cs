@@ -60,6 +60,31 @@ public partial class SideBattle
         string path=seat.Ally?"hero-portraits/"+fig+suffix:"enemy-portraits/"+fig+suffix;
         return ResourceLoader.Exists("res://assets/"+path)?path:Art(seat.Figure);
     }
+    private void VerifyActivePortraitContract()
+    {
+        string[] heroes=["porteur","mina","thomas","mane-canon"];
+        string[] enemies=["wolf","prologue-veilleur","prologue-particule","porcelaire","mue","lithophage","prologue-salamandre","fantome-guerres","allie-tombe","guette-vase","dream-eye"];
+        foreach(var figure in heroes.Concat(enemies))
+        {
+            bool ally=heroes.Contains(figure);
+            var seat=new BattleProjection.Seat(Guid.NewGuid(),ally,figure,0,0,false,false);
+            var file=figure=="mane-canon"?"mane":figure;
+            foreach(bool full in new[]{false,true})
+            {
+                string suffix=full?"-figure.webp":"-face.webp";
+                string expected=figure switch
+                {
+                    "wolf"=>full?"clairiere/loup-figure.webp":"clairiere/loup-portrait.webp",
+                    "dream-eye"=>"mina-dream/eye.png",
+                    "guette-vase"=>"combat-illustre/art/guette-vase.webp",
+                    _=>(ally?"hero-portraits/":"enemy-portraits/")+file+suffix
+                };
+                if(PortraitPath(seat,full)!=expected||Tex(expected).GetWidth()<=0)
+                    throw new InvalidOperationException("Portrait actif modifié : "+figure+" "+full);
+            }
+        }
+        GD.Print("CAMPAIGN_PORTRAIT_CONTRACT_OK : 15 identités et 30 chemins face/plein pied stables.");
+    }
     private void Portrait(Guid id, Rect2 r, bool active=false, bool full=false)
     {
         var seat=seats.FirstOrDefault(x=>x.Id==id); if(seat==null)return;
@@ -96,7 +121,6 @@ public partial class SideBattle
     private Vector2 Offset(Guid id)
     {
         if(DreamEyeOffset(id) is Vector2 dreamOffset)return dreamOffset;
-        if(ScriptedOffset(id) is Vector2 scripted)return scripted;
         if (Paralyzed(id) || reduced || phase != "action" || cue == null || !frames.TryGetValue(cue.ActorId, out var actor)) return Vector2.Zero;
         if(cue.SkillKey==PorteurWindTalents.Tailwind&&seats.Any(s=>s.Id==id&&s.Ally)&&
             (cue.ThreatenedTargetIds?.Contains(id)==true||cue.Impacts.Any(i=>i.CombatantId==id)))

@@ -491,10 +491,9 @@ public partial class SideBattle
            GaugeFor(enemy with {MaxMana=0,Mana=0}).ManaVisible||
            GaugeFor(enemy with {Mana=0}) is not {ManaVisible:true,Mana:0})
             throw new Exception("Jauges de sélection, seuil critique ou réserve vide incorrects.");
-        if(GaugeFor(enemy with {SourceDefinitionKey=Leds.GameEngine.Domain.Runs.Run.HallExitGuardEnemyKey})!=default||
-           GaugeFor(enemy with {CurrentVitality=0})!=default||GaugeFor(enemy with {Id=Guid.NewGuid()})!=default||
+        if(GaugeFor(enemy with {CurrentVitality=0})!=default||GaugeFor(enemy with {Id=Guid.NewGuid()})!=default||
            GaugeFor(view.Allies.First().Combatant)!=default)
-            throw new Exception("Jauges interdites pour le duel secret, les K.O., les cibles illégales ou les alliés.");
+            throw new Exception("Jauges interdites pour les K.O., les cibles illégales ou les alliés.");
         var original=phase;
         foreach(var state in new[]{"action","enemy-choice","turn","verdict"})
         {
@@ -590,7 +589,7 @@ public partial class SideBattle
         if(ShowFloatingTargetPreview(new(enemy.Id,"Damage",21))||
            !ShowFloatingTargetPreview(new(enemy.Id,"Heal",21)))
             throw new Exception("La prévision de dégâts au-dessus de la cible doit rester masquée.");
-        GD.Print("ENEMY_GAUGES_OK : portraits, ciblage offensif uniquement, PV, PM, garde, secret ; chiffres d’impact rétablis, prévision flottante de dégâts masquée.");
+        GD.Print("ENEMY_GAUGES_OK : portraits, ciblage offensif uniquement, PV, PM, garde ; chiffres d’impact rétablis, prévision flottante de dégâts masquée.");
     }
 
     // Ground, projected width and height independently evaluated in formation.ts @85f0aa28.
@@ -767,6 +766,7 @@ public partial class SideBattle
         BattleDepthScenery.Verify();
         BattleArtSeal.Verify(Tex);
         BattleCharsets.Verify(Tex);
+        VerifyActivePortraitContract();
         ExpressiveBattlePoses.Verify(Tex);
         BattleTargetHalo.Verify();
         BattleFigureHitMask.Verify();
@@ -862,19 +862,19 @@ public partial class SideBattle
         if(!IsClearing)
         {
             // Validate the actual dialogue phase and its user-facing button, not only the DTO protocol.
-            cue=new TacticalCombatEventDto("HimlitRewriteDialogue",view.Enemies.First().Combatant.Id,
-                "Him’Lit","skill.hall.himlit.rewrite","Réécriture infinie",null,[]);
+            cue=new TacticalCombatEventDto(ScriptDialogueKind,view.Allies.First().Combatant.Id,
+                "Porteur",null,"Une réplique de contrôle",null,[]);
             Phase("action",.81f);
             if(!CompleteScriptedCue()||phase!="script-dialogue"||duration!=0||
                 buttons.Count!=1||buttons[0].Text!="Afficher")
-                throw new Exception("Le dialogue de réécriture doit suspendre le replay.");
+                throw new Exception("Le dialogue de combat doit suspendre le replay.");
             if(!CompleteScriptedCue()||!ScriptedInput(new InputEventKey{Pressed=true,Keycode=Key.Escape})||phase!="script-dialogue")
-                throw new Exception("Le dialogue de réécriture ne peut pas être passé par Échap.");
+                throw new Exception("Le dialogue de combat ne peut pas être passé par Échap.");
             buttons.Single().EmitSignal(Button.SignalName.Pressed);
             if(phase!="script-dialogue"||buttons.Single().Text!="Continuer")throw new Exception("Le premier clic doit afficher la réplique sans la passer.");
             buttons.Single().EmitSignal(Button.SignalName.Pressed);Drain();
             if(phase=="script-dialogue")throw new Exception("Le bouton Continuer n'a pas repris la scène.");
-            GD.Print("HIMLIT_DIALOGUE_GATE_OK");
+            GD.Print("COMBAT_DIALOGUE_GATE_OK");
             Reset(preset);Drain();
         }
         var resumed = NativeRunCheckpoint.Decode(NativeRunCheckpoint.Encode(((SideBattleSession)session).Run));
