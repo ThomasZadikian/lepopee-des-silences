@@ -151,7 +151,7 @@ public partial class TempleScene
         var ashes=_scenery.Pieces.Single(p=>p.Id=="foyer-cendres");
         Require(ashes.Sprite.ZIndex==-1999&&!Grid.Can(_hearthCenter)&&Grid.Can(_hearthStand)&&
             _scenery.Pieces.Count(p=>p.Id.StartsWith("foyer-pierre-"))==8,"foyer froid ancré, bordé de pierres et contournable");
-        var before=NativeProfile.Inventory.Export();var objective=_status.Objective;
+        var beforeApproach=NativeProfile.Inventory.Export();var objective=_status.Objective;
         _notebook.VerifyCompanionNotes(false);
         Require(_hearthBubble is ObservationButton&&_hearthBubble.Visible&&Grid.Path(_start,_hearthStand).Length>0,
             "loupe du foyer visible à distance, point facultatif accessible");
@@ -161,7 +161,8 @@ public partial class TempleScene
         _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
         for(int i=0;i<30&&!_hearthTransition;i++)Tick(.05f,false);
         Require(_hearthTransition&&!_hearthPlaced&&!_hearthBubble.Visible,"approche réelle puis fondu avant placement");
-        var original=_player;
+        var before=NativeProfile.Inventory.Export();var original=_player;
+        Require(CampDomainProof.EquivalentAfterWalking(beforeApproach,before),"approche : seule la récupération de marche est autorisée");
         WalkTo(_exit);
         _UnhandledInput(new InputEventKey{Keycode=Key.C,Pressed=true});
         _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
@@ -189,6 +190,7 @@ public partial class TempleScene
         Approach(Target.Hearth);
         for(int i=0;i<30&&!_hearthTransition;i++)Tick(.05f,false);
         for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
+        before=NativeProfile.Inventory.Export();
         while(_hearthLine<_hearthLines.Length-1)
         {
             while(RevealOrPage()){}
@@ -220,9 +222,11 @@ public partial class TempleScene
         Approach(Target.Hearth);
         for(int i=0;i<30&&!_hearthTransition;i++)Tick(.05f,false);
         for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
+        var beforeReplay=NativeProfile.Inventory.Export();
+        Require(CampDomainProof.EquivalentAfterWalking(saved,beforeReplay),"réapproche du foyer : récupération de marche uniquement");
         AdvanceAllHearthLines();
         for(int i=0;i<30&&_hearthTransition;i++)Tick(.05f,false);
-        Require(_panel==Target.None&&!DiscoveryLessonPending&&NativePrologueInventory.Equivalent(saved,NativeProfile.Inventory.Export()),
+        Require(_panel==Target.None&&!DiscoveryLessonPending&&NativePrologueInventory.Equivalent(beforeReplay,NativeProfile.Inventory.Export()),
             "relecture volontaire sans nouveau tutoriel ou doublon");
         GD.Print("COMPANION_NOTES_OK : conversation complète, tutoriel unique, notes sans divulgation et persistance.");
         GD.Print("HEARTH_OBSERVATION_OK : loupe, annulation, 0,5 % par héros, reprise sans doublon.");

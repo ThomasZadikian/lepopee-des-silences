@@ -768,24 +768,16 @@ internal sealed partial class NoOoluthCartography : Node
             }
             if(owner.hasLocation)
             {
-                var at=ToScreen(owner.playerUv);float r=compact?4:6;
-                c.DrawCircle(at,r+4,Dark,true);
-                c.DrawArc(at,r+4,0,Mathf.Tau,32,Gold,1.6f,true);
-                c.DrawCircle(at,r,new("ffe6a3"),true);
-            }
-            if(compact)
-            {
-                var center=Size*.5f;float r=Size.X*.5f-2;
-                c.DrawArc(center,r,0,Mathf.Tau,96,new Color("d0b782"),1.9f,true);
-                c.DrawArc(center,r-3,0,Mathf.Tau,96,new Color("625e50bd"),1f,true);
-                for(int i=0;i<4;i++)
+                var at=ToScreen(owner.playerUv);
+                if(compact)HorizonMiniMapChrome.DrawPlayer(c,at);
+                else
                 {
-                    var p=Vector2.Up.Rotated(i*Mathf.Pi/2);
-                    c.DrawLine(center+p*(r-8),center+p*(r+1),Gold,1.4f,true);
+                    c.DrawCircle(at,10,Dark,true);
+                    c.DrawArc(at,10,0,Mathf.Tau,32,Gold,1.6f,true);
+                    c.DrawCircle(at,6,new("ffe6a3"),true);
                 }
-                c.DrawString(Veilles.Title,new Vector2(center.X-12,19),"N",HorizontalAlignment.Center,24,20,Text);
-                c.DrawString(ThemeDB.FallbackFont,new Vector2(center.X-38,Size.Y-17),"M  ·  Carte",HorizontalAlignment.Center,76,11,Text);
             }
+            if(compact)HorizonMiniMapChrome.DrawFrame(c,new Rect2(Vector2.Zero,Size),true);
             else
             {
                 c.DrawRect(new Rect2(Vector2.Zero,Size),new Color(Gold,.68f),false,1.5f,true);

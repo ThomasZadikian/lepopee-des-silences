@@ -38,7 +38,7 @@ public partial class SideBattle
         Add("register","Statistiques","L’élément naturel décrit la créature. Ses faiblesses et résistances lui sont propres. Une attaque normale est toujours neutre.");
         Add("attack","Statistiques",$"Attaque : {c.AttackPower}. Elle détermine la puissance des attaques physiques, y compris les attaques de base physiques.");
         Add("defense","Statistiques",$"Défense : {c.Defense}. Elle réduit les dégâts physiques reçus, y compris ceux d’une attaque de base physique.");
-        Add("magic-attack","Statistiques",$"Attaque magique : {c.MagicAttack}. Elle amplifie les dégâts magiques, notamment ceux de Perce-nuit. L’attaque de base reste physique.");
+        Add("magic-attack","Statistiques",$"Attaque magique : {c.MagicAttack}. Elle amplifie les dégâts magiques. Le Porteur utilise automatiquement son attaque la plus élevée pour ses techniques offensives ; l’attaque de base reste physique.");
         Add("magic-defense","Statistiques",$"Défense magique : {c.MagicDefense}. Elle réduit les dégâts magiques reçus ; une attaque de base dépend toujours de la défense physique.");
         Add("speed","Statistiques",$"Vitesse : {c.Speed}. Au début de chaque tour complet, l’ordre d’initiative est recalculé : en règle générale, les plus rapides jouent en premier.");
         Add("focus","Statistiques",$"Focus : {c.Focus}. Chaque point donne {Leds.GameEngine.Domain.Combats.Typing.CriticalHitCalibration.CritChancePerFocus*100:0} % de chance de critique, jusqu’à {Leds.GameEngine.Domain.Combats.Typing.CriticalHitCalibration.MaxCritChance*100:0} %. Une attaque de base peut aussi être critique. Les soins et les effets périodiques peuvent également être critiques.");
@@ -191,7 +191,7 @@ public partial class SideBattle
             "move"=>panel=="move"?"Clique sur le rang arrière. Le déplacement consomme ton action.":
                 "Les rangs déterminent la portée des attaques. Choisis Se déplacer.",
             PorteurInnate.Key=>panel=="target"?"Clique sur le loup pour confirmer la cible.":
-                panel=="skills"?"Choisis Perce-nuit : dégâts magiques et récupération de 50 % des dégâts en PV.":
+                panel=="skills"?"Choisis Perce-nuit : dégâts calculés sur la meilleure attaque et récupération de 50 % des dégâts en PV.":
                 "Ouvre Talents pour utiliser Perce-nuit, ton premier talent inné.",
             "item"=>panel=="target"?"Clique sur le Porteur pour lui faire utiliser l’herbe.":
                 panel=="items"?$"Choisis l’Herbe médicinale : elle restaure jusqu’à {Leds.GameEngine.Domain.Runs.CampaignConsumableBalance.MedicalHerb} PV.":"Ouvre Objets pour utiliser l’herbe récoltée.",

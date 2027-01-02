@@ -27,4 +27,5 @@ public sealed record CombatRoster(
     string? ForgottenSkillKey,
     bool TurnOrderReversed = false,
     bool TurnOrderLocked = false,
-    bool CampaignBalance = false);
+    bool CampaignBalance = false,
+    bool CampaignFleeAllowed = false);

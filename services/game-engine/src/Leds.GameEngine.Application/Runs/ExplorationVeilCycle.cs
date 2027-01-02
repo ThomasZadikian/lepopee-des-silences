@@ -4,7 +4,7 @@ namespace Leds.GameEngine.Application.Runs;
 /// the effect, even when it is manually cancelled. No combat resource is used.</summary>
 public sealed class ExplorationVeilCycle
 {
-    public const double DurationSeconds = 5;
+    public const double DurationSeconds = 10;
     public const double RechargeSeconds = 10;
     public double ActiveRemaining { get; private set; }
     public double CooldownRemaining { get; private set; }

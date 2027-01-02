@@ -299,6 +299,9 @@ public partial class MainMenu : Control
             bag.IntroduceArtsFromStory();bag.ObserveLensRock();
             if(!bag.MoveLensRock())throw new InvalidOperationException("Passage du temple fermé.");
             bag.FolieEncounters.MarkPresented();
+            var wounded=bag.Export();
+            bag=NativeProfile.Inventory=NativePrologueInventory.Restore(wounded with{
+                Vitality=1,Mana=0,Companions=wounded.Companions!.Select(c=>c with{Vitality=1,Mana=0}).ToArray()});
             NativePrologueTravel.SetStage(GetTree(),"grotto-proof-folie");
             var checkpoint=NativePrologueTravel.Destination("folie",NativePrologueTravel.FolieGrottoReturn,4,2);
             NativePrologueTravel.VerifyCheckpoint(checkpoint);NativePrologueTravel.Pass(GetTree(),checkpoint);

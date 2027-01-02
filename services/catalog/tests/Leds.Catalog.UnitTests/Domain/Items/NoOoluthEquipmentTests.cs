@@ -199,4 +199,12 @@ public sealed class NoOoluthEquipmentTests
             "+1 PV · +2 PM · +3 att. phys. · +4 déf. phys. · +5 att. mag. · +6 déf. mag. · " +
             "+7 vitesse · +8 focus · +9 garde · +10 esquive");
     }
+    [Fact]
+    public void ExplorationEnduranceBonusCombinesWithoutChangingCombatStats()
+    {
+        var bonus=new ForestBonuses(Attack:5,Endurance:20)+new ForestBonuses(Endurance:10);
+        bonus.Endurance.Should().Be(30);
+        bonus.Attack.Should().Be(5);
+        bonus.Label.Should().Contain("+30 endurance");
+    }
 }

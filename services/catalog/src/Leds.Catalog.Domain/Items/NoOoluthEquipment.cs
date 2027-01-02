@@ -7,14 +7,14 @@ public enum ForestShop { Weapons,Armor,Accessories,Consumables }
 /// <summary>Acquisition stage is independent of rarity and the wearer’s level.</summary>
 public enum ForestEquipmentTier { Prologue,Temple,JungleArrival,JungleMarket }
 public readonly record struct ForestBonuses(int Pv=0,int Pm=0,int Attack=0,int Defense=0,int MagicAttack=0,
-    int MagicDefense=0,int Speed=0,int Focus=0,int Guard=0,int Evasion=0)
+    int MagicDefense=0,int Speed=0,int Focus=0,int Guard=0,int Evasion=0,int Endurance=0)
 {
     public static ForestBonuses operator +(ForestBonuses a,ForestBonuses b)=>new(
         a.Pv+b.Pv,a.Pm+b.Pm,a.Attack+b.Attack,a.Defense+b.Defense,a.MagicAttack+b.MagicAttack,
-        a.MagicDefense+b.MagicDefense,a.Speed+b.Speed,a.Focus+b.Focus,a.Guard+b.Guard,a.Evasion+b.Evasion);
+        a.MagicDefense+b.MagicDefense,a.Speed+b.Speed,a.Focus+b.Focus,a.Guard+b.Guard,a.Evasion+b.Evasion,a.Endurance+b.Endurance);
     public string Label=>string.Join(" · ",new (int Value,string Name)[]{
         (Pv,"PV"),(Pm,"PM"),(Attack,"att. phys."),(Defense,"déf. phys."),(MagicAttack,"att. mag."),
-        (MagicDefense,"déf. mag."),(Speed,"vitesse"),(Focus,"focus"),(Guard,"garde"),(Evasion,"esquive")
+        (MagicDefense,"déf. mag."),(Speed,"vitesse"),(Focus,"focus"),(Guard,"garde"),(Evasion,"esquive"),(Endurance,"endurance")
     }.Where(x=>x.Value!=0).Select(x=>$"{x.Value:+#;-#} {x.Name}"));
 }
 public sealed record ForestEquipmentDefinition(string Key,string Name,ForestSlot Slot,ForestBonuses Bonuses,

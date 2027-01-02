@@ -177,7 +177,8 @@ public sealed record TacticalCombatRuntimeDto(
             Skills = [.. runtime.Skills
                 .Where(skill => !string.Equals(skill.Key, TacticalBasicGuard.LegacyKey, StringComparison.OrdinalIgnoreCase))
                 .Select(skill => ProjectSkill(combat, combatant, targets[skill.Key], skill with
-                    { Magnitude = CombatSkillEffectResolver.PreviewMagnitude(combat, combatant, targets[skill.Key]) }))]
+                    { Magnitude = CombatSkillEffectResolver.PreviewMagnitude(combat, combatant, targets[skill.Key]),
+                      ResolvedDamageCategory = combat.UsesCampaignBalance&&targets[skill.Key].SkillType=="Damage"&&CampaignCombatBalance.DamageForm(combatant,targets[skill.Key]).Category!=skill.Category ? CampaignCombatBalance.DamageForm(combatant,targets[skill.Key]).Category : null }))]
         };
 
         // Reflect the same curve as the actual campaign stat sheet. Scripted

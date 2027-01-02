@@ -49,7 +49,7 @@ public partial class SideBattle
         var world = cameraPose.AffineInverse() * screen;
         string? closest = null;
         float best = 23f;
-        foreach (var lane in HorizonLanes(HorizonLayout.SoloBoss(seats)).Where(l => l.Ally))
+        foreach (var lane in HorizonLanes().Where(l => l.Ally))
         {
             string rank = RankOrder[2-lane.Rank];
             if (new Rect2(lane.Label.X-38, lane.Label.Y-15, 76, 19).HasPoint(world))

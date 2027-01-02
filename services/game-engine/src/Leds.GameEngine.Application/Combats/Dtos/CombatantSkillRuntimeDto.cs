@@ -31,7 +31,11 @@ public sealed record CombatantSkillRuntimeDto(
     IReadOnlyList<string>? RegisterChoices = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     SkillMagnitudeDto? Magnitude = null,
-    IReadOnlyDictionary<Guid,IReadOnlyList<Guid>>? AffectedTargetsByCenter = null)
+    IReadOnlyDictionary<Guid,IReadOnlyList<Guid>>? AffectedTargetsByCenter = null,
+    // Damage channel can differ from an authored casting style (Porteur).
+    // The animation must continue to use Category, not this combat projection.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? ResolvedDamageCategory = null)
 {
     public static CombatantSkillRuntimeDto FromDomain(CombatantSkill skill)
     {

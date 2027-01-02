@@ -132,7 +132,7 @@ internal sealed partial class ExplorationArtPalette : Control
             else
             {
                 var art=CharacterArts.For(key).SingleOrDefault();if(art==null)continue;
-                text=key=="porteur"?(veil.Active?"Désactiver le Voile":veil.Ready?"À travers le voile · 5 s":$"Voile · recharge {Math.Ceiling(veil.CooldownRemaining):0} s")
+                text=key=="porteur"?(veil.Active?"Désactiver le Voile":veil.Ready?"À travers le voile · 10 s":$"Voile · recharge {Math.Ceiling(veil.CooldownRemaining):0} s")
                     :$"{art.Name}   ·   {art.ExplorationManaCost} PM  ({member.Mana})";
                 disabled=key=="porteur"?(!veil.Active&&!veil.Ready):member.Mana<art.ExplorationManaCost;
                 action=()=>SelectOwner(key);

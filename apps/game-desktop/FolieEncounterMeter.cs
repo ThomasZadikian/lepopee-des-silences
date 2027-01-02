@@ -40,6 +40,11 @@ internal sealed class FolieEncounterMeter
         state=new(true,NewThreshold(),0,Completed+1,next);
     }
 
+    internal void Escape()
+    {
+        if(!Pending)throw new InvalidOperationException("Aucune rencontre en attente.");
+        state=state! with {ThresholdSteps=NewThreshold(),Distance=0};
+    }
     int NewThreshold()=>EncounterDistance.Standard.Draw(roll);
     internal Snapshot? Export()=>state;
     internal static bool Valid(Snapshot? s)=>s is null||s.Presented&&EncounterDistance.Standard.Valid(s.ThresholdSteps,s.Distance)

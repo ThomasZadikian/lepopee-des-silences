@@ -116,6 +116,8 @@ public partial class Camp : Node2D
             foreach(var e in data.GetProperty("sites").EnumerateArray()){
                 var s=new Site(Str(e,"id"),Str(e,"name"),P(e),Pair(e.GetProperty("approach")));sites.Add(s.Id,s);
             }
+            var restStand=grid.Recover(new Vector2(345,735),P(data.GetProperty("entrance")),160);
+            sites.Add("camp-rest",new Site("camp-rest","Se reposer",new Vector2(345,660),restStand));
             var westExit=new Site("clearing-return","Clairière",new(194,880),WestEntryFromClearing);
             if(!grid.Can(westExit.Stand))throw new InvalidOperationException("Sortie ouest impraticable.");
             sites.Add(westExit.Id,westExit);
@@ -181,6 +183,7 @@ public partial class Camp : Node2D
             if(resume is {Scene:"camp"}) Restore(resume.X,resume.Y,resume.Phase,resume.Follow,resume.Name,resume.CampArrival,resume.Bag);
             if(arrivedFromClearing)PresentArrival(ui);
             if(NativeProfile.NewPrologue){NativeProfile.NewPrologue=false;Save(showNotice:false);}
+            ExplorationEnduranceGauge.Attach(this,()=>player.Art.Sprite,()=>NativeProfile.Inventory,()=>!traveling&&!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!notebook.IsOpen&&!campPause.Visible&&!quickCampArts.BlocksMovement);
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.Outdoor,()=>pos,
                 ()=>!traveling&&!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!notebook.IsOpen&&!campPause.Visible&&!quickCampArts.BlocksMovement,
                 ()=>Save(showNotice:false),
@@ -284,6 +287,22 @@ public partial class Camp : Node2D
     }
     void Smoke(){
         CampDomainProof.Run();
+        var originalBag=NativeProfile.Inventory;
+        try
+        {
+            NativeProfile.Inventory=NativePrologueInventory.Restore(originalBag.Export());
+            var gauge=GetNode<ExplorationEnduranceGauge>("EnduranceHUD/JaugeEndurance");
+            var sprint=NativeProfile.Inventory.PlanSprint(1,100,true,true);
+            NativeProfile.Inventory.CompleteSprint(sprint,sprint.Budget);gauge._Process(0);
+            var sprite=player.Art.Sprite;var head=sprite.GetGlobalTransformWithCanvas()*new Vector2(sprite.Texture.GetWidth()*.5f,0);
+            if(!gauge.Visible||gauge.Size!=new Vector2(48,6)||Math.Abs(gauge.Position.X+gauge.Size.X/2-head.X)>.01f||gauge.Position.Y+gauge.Size.Y>=head.Y)
+                throw new Exception("Jauge d’endurance : ancrage au-dessus du Porteur incorrect.");
+            var recovery=NativeProfile.Inventory.PlanSprint(1,0,false,false);
+            NativeProfile.Inventory.CompleteSprint(recovery,0);gauge._Process(0);
+            if(gauge.Visible)throw new Exception("Jauge d’endurance encore visible à pleine capacité.");
+            GD.Print("EXPLORATION_ENDURANCE_GAUGE_OK");
+        }
+        finally{NativeProfile.Inventory=originalBag;}
         VerifyCampPassageMarkers();
         hud.VerifyMarkers();VerifyCampSharedNotices();
         campLife.Verify(AmbientLife.Room.Camp);
@@ -368,6 +387,23 @@ public partial class Camp : Node2D
         VerifyResidentDialogues();
         notebook.Verify(4);
         VerifyCampPickups();
+        var restBag=NativeProfile.Inventory;var restTime=NativeProfile.WorldTime.Export();var restPos=pos;var restArrival=arrivalStage;
+        try
+        {
+            var wounded=restBag.Export();
+            NativeProfile.Inventory=NativePrologueInventory.Restore(wounded with {Vitality=1,Mana=0,Companions=wounded.Companions!.Select(c=>c with {Vitality=1,Mana=0}).ToArray()});
+            arrivalStage=ArrivalCompleted;pos=sites["camp-rest"].Stand;
+            if(!grid.Can(pos)||grid.Path(restPos,pos).Length==0||!CanInteract(sites["camp-rest"]))throw new Exception("Tente de repos inaccessible.");
+            Interact(sites["camp-rest"]);Dismiss();
+            if(NativeProfile.Inventory.VitalityFor("porteur")!=1||NativeProfile.WorldTime.Export()!=restTime)throw new Exception("Repos annulé consommé.");
+            Interact(sites["camp-rest"]);while(dialog!=""){pageTime=999;Advance();}
+            foreach(var key in new[]{"porteur","mina","thomas","mane"})
+                if(NativeProfile.Inventory.VitalityFor(key)!=NativeProfile.Inventory.MaxVitalityFor(key)||NativeProfile.Inventory.ManaFor(key)!=NativeProfile.Inventory.MaxManaFor(key))
+                    throw new Exception("Le repos doit restaurer le groupe.");
+            if(NativeProfile.WorldTime.Day!=restTime.Day+1||NativeProfile.WorldTime.Elapsed!=0)throw new Exception("Le repos doit avancer à l’aube.");
+            GD.Print("CAMP_REST_NATIVE_OK");
+        }
+        finally{NativeProfile.Inventory=restBag;NativeProfile.WorldTime.Restore(restTime);pos=restPos;arrivalStage=restArrival;}
         var snapshot=new CampSave(1,pos.X,pos.Y,phase,follow);
         var saved=Encode(snapshot);
         if (!TryDecode(saved,out var roundtrip) || roundtrip!=snapshot || TryDecode(Encode(snapshot with{Version=2}),out _))throw new Exception("Contrat de sauvegarde");
@@ -645,7 +681,7 @@ public partial class Camp : Node2D
         else if(!ConversationActive&&dialog==""&&!notebook.IsOpen&&!quickCampArts.BlocksMovement){
             UpdateCampPeople(dt);
             var dir=ExplorationMovement.Direction();
-            if(dir!=Vector2.Zero){route.Clear();pending=null;preferredContact=null;var start=pos;pos=ExplorationMovement.Move(pos,dir,dt*WalkSpeed,p=>CanWalkAmongPeople(start,p));
+            if(dir!=Vector2.Zero){route.Clear();pending=null;preferredContact=null;var start=pos;pos=ExplorationMovement.MovePlayer(pos,dir,dt*WalkSpeed,p=>CanWalkAmongPeople(start,p),NativeProfile.Inventory,NativePrologueInventory.ExplorationParty(phase),dt:dt);
             }else{
                 WalkQueued(dt);
                 if(pending!=null)
@@ -695,7 +731,7 @@ public partial class Camp : Node2D
         // Preserve the click's destination and route around the new contact
         // instead of abandoning the journey at the first occupied point.
         Vector2? target=route.Count>0?route.Last():null;
-        pos=ExplorationMovement.Follow(pos,route,WalkSpeed*dt,arrivalInputLocked?grid.Can:p=>CanWalkAmongPeople(start,p),out _);
+        pos=ExplorationMovement.FollowPlayer(pos,route,WalkSpeed*dt,arrivalInputLocked?grid.Can:p=>CanWalkAmongPeople(start,p),out _,arrivalInputLocked?null:NativeProfile.Inventory,NativePrologueInventory.ExplorationParty(phase),dt:dt);
         if(!arrivalInputLocked&&pending==null&&target is {} goal&&route.Count==0&&pos.DistanceSquaredTo(goal)>.01f)
         {
             foreach(var step in PersonAwarePath(pos,goal))route.Enqueue(step);
@@ -761,12 +797,12 @@ public partial class Camp : Node2D
     IEnumerable<Actor> VisibleActors(Site site)=>actors.Where(a=>a.Site==site.Id&&a.Art.Sprite.Visible);
     float InteractionDistance(Site site,Vector2 point)
     {
-        if(pickups.ContainsKey(site.Id)||site.Id is "ruin" or "clearing-return")
+        if(pickups.ContainsKey(site.Id)||site.Id is "ruin" or "clearing-return" or "camp-rest")
             return Stand(site).DistanceTo(point);
         // Mina and Satyr share a conversation, but each has a real circle.
         return VisibleActors(site).Select(a=>InteractionFoot(a).DistanceTo(point)).DefaultIfEmpty(float.PositiveInfinity).Min();
     }
-    bool IsActorSite(Site site)=>!pickups.ContainsKey(site.Id)&&site.Id is not ("ruin" or "clearing-return");
+    bool IsActorSite(Site site)=>!pickups.ContainsKey(site.Id)&&site.Id is not ("ruin" or "clearing-return" or "camp-rest");
     bool CanInteractAt(Site site,Vector2 from)
     {
         if(!Available(site))return false;
@@ -793,10 +829,10 @@ public partial class Camp : Node2D
         if(hit!=null)return sites[hit.Site];
         return sites.Values.Where(Available).Where(s=>pickups.TryGetValue(s.Id,out var pickup)
             ?pickup.Sprite.GetRect().HasPoint(pickup.Sprite.ToLocal(worldPoint))
-            :s.Id is "ruin" or "clearing-return"&&s.At.DistanceTo(p)<43)
+            :s.Id is "ruin" or "clearing-return" or "camp-rest"&& (s.At.DistanceTo(p)<60||s.Id=="camp-rest"&&s.Stand.DistanceTo(p)<60))
             .OrderBy(s=>s.At.DistanceTo(p)).FirstOrDefault();
     }
-    bool Available(Site s)=>pickups.ContainsKey(s.Id)?PickupAvailable(s.Id): !(s.Id=="hizumi"&&phase>=2||s.Id=="siblings"&&phase>=3);
+    bool Available(Site s)=>s.Id=="camp-rest"?arrivalStage==ArrivalCompleted:pickups.ContainsKey(s.Id)?PickupAvailable(s.Id): !(s.Id=="hizumi"&&phase>=2||s.Id=="siblings"&&phase>=3);
     bool AutoPassage(Site site)=>site.Id=="ruin"&&phase==4||site.Id=="clearing-return"&&arrivalStage==ArrivalCompleted;
     Site? Nearby(bool interactionsOnly=false)
     {
@@ -812,7 +848,7 @@ public partial class Camp : Node2D
         preferredContact=null;
         if(!Available(site)){route.Clear();pending=null;return;}
         if(CanInteract(site)){Interact(site);return;}
-        if(pickups.ContainsKey(site.Id)||site.Id is "ruin" or "clearing-return"){Go(Stand(site),site);return;}
+        if(pickups.ContainsKey(site.Id)||site.Id is "ruin" or "clearing-return" or "camp-rest"){Go(Stand(site),site);return;}
         // NPC click chooses an accessible point on the live circle, nearest
         // the player; never routes to an unrelated fixed point behind a prop.
         var candidates=VisibleActors(site).SelectMany(a=>
@@ -867,6 +903,7 @@ public partial class Camp : Node2D
         if(IsActorSite(s))preferredContact=s;
         var portrait=data.GetProperty("residents").EnumerateArray().Where(a=>Str(a,"id")==s.Id).Select(a=>Str(a,"portrait")).FirstOrDefault();
         switch(s.Id){
+            case "camp-rest":Add("Repos","Dormir jusqu’à la prochaine aube ? Le groupe récupérera tous ses PV et PM. Entrée pour se reposer, Échap pour renoncer.");break;
             case "basile" when phase is 0 or 1 or 2:Add(s.Name,Str(data,"briefing"),portrait);break;
             case "basile" when phase==3:AddLines("basileReport");break;
             case "basile" when NativeProfile.Inventory.HasAlexPencil&&!NativeProfile.Inventory.AlexPencilReturned:PresentAlexPencil(s.Name,portrait);break;
@@ -951,6 +988,12 @@ public partial class Camp : Node2D
         if(ArrivalDialog){AdvanceArrival();return;}
         if(ConversationActive){EndConversationStage(true);return;}
         Dismiss();
+        if(ended=="camp-rest")
+        {
+            NativeProfile.Inventory.RestoreAtInn(["porteur","mina","thomas","mane"]);
+            NativeProfile.WorldTime.NextDawn();
+            Save(showNotice:false);Say("Le groupe est reposé.",immediate:true);return;
+        }
         if(ended==AlexPencilConversation){ReceiveAlexPencilReward();return;}
         if(ended=="pause"){ReturnCampToTitle();return;}
 

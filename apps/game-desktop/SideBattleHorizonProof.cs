@@ -68,7 +68,7 @@ public partial class SideBattle
             }
             GD.Print("HORIZON_STATUS_GRID_OK");
             Browse("move");await Draw("01b-rangs-directs");
-            var legalLane=HorizonLanes(HorizonLayout.SoloBoss(seats)).First(l=>l.Ally&&CanMoveTo(RankOrder[2-l.Rank]));
+            var legalLane=HorizonLanes().First(l=>l.Ally&&CanMoveTo(RankOrder[2-l.Rank]));
             if(RankAt(cameraPose*legalLane.Center[1])!=RankOrder[2-legalLane.Rank]||
                 buttons.Any(b=>b.Text.StartsWith("Confirmer")))throw new Exception("Le rang doit être sélectionnable sur sa ligne, sans confirmation.");
             Browse("");

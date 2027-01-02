@@ -38,6 +38,72 @@ public sealed class CampaignBalanceV2Tests
     }
 
     [Fact]
+    public void CampaignHeroPowerIncreasesByTwoOnceOnly()
+    {
+        foreach(var (skill,expected) in new[] {
+            (PorteurInnate.Skill(),12),
+            (MinaCombatKit.Skills([]).Single(),14),
+            (SatyrTalents.Skills([]).Single(),10),
+            (ManeTalents.Skills([]).Single(),12)})
+        {
+            var calibrated=CampaignCombatBalance.Skill(skill);
+            Assert.Equal(expected,calibrated.BasePower);
+            Assert.Equal(expected,CampaignCombatBalance.Skill(calibrated).BasePower);
+        }
+        Assert.Equal(9,CampaignCombatBalance.Skill(CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey).PermanentSkills.Single()).BasePower);
+    }
+
+    [Theory]
+    [InlineData(150,90,100,200,180,"Physical")]
+    [InlineData(90,150,100,200,90,"Magic")]
+    [InlineData(120,120,100,200,144,"Physical")]
+    public void PorteurUsesStrongerAttackAndCorrespondingDefense(int physical,int magic,int defense,int magicDefense,int expected,string category)
+    {
+        var skill=CombatantSkill.Create("skill.porteur.test","Coup","Damage","SingleEnemy","Damage",0,0,12,category:"Magic",emotionalRegister:"Neutral");
+        var hero=Combatant.Create(CombatantId.New(),"character.player.self","Porteur",CombatantSide.Player,"Fighter",850,850,0,0,250,0,[skill],attackPower:physical,defense:100,speed:100,maxMana:250,magicAttack:magic,sourceDefinitionKey:"character.player.self");
+        hero.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
+        var target=Combatant.CreateEnemy("target","Cible","Guard",1000,defense:defense,magicDefense:magicDefense,speed:1);
+        var fight=TacticalCombat.Create(CombatId.New(),RunId.New(),RoomId.New(),NodeId.New(),
+            [(hero,new SideBattlePosition(SideBattleRank.Front,0))],[(target,new SideBattlePosition(SideBattleRank.Front,0))],DateTime.UtcNow,
+            emotionalAffinityMatrix:ElementalCombatRules.Matrix,campaignBalance:true);
+        Assert.Equal(category,CampaignCombatBalance.DamageForm(hero,skill).Category);
+        Assert.Equal(Math.Max(physical,magic)*12/10,CombatSkillEffectResolver.PreviewMagnitude(fight,hero,skill).EstimatedDamage);
+        new CombatSkillEffectResolver().Resolve(fight,hero,skill,[target]);
+        Assert.Equal(expected,1000-target.CurrentVitality);
+        Assert.Equal("Physical",TacticalBasicAttack.For(hero).Category);
+    }
+
+    [Theory]
+    [InlineData(-3)]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void EncounterVarianceIsAppliedToTheInstanceAndPersists(int variation)
+    {
+        var original=CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey);
+        var enemy=CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey);
+        enemy.ApplyCampaignEncounterVariance(variation);
+        var factor=1m+variation/100m;
+        Assert.Equal(CampaignCombatBalance.Scale(original.MaxVitality,factor),enemy.MaxVitality);
+        Assert.Equal(enemy.MaxVitality,enemy.CurrentVitality);
+        Assert.Equal(CampaignCombatBalance.Scale(original.MaxMana,factor),enemy.MaxMana);
+        Assert.Equal(CampaignCombatBalance.Scale(original.EffectiveAttackPower,factor),enemy.EffectiveAttackPower);
+        Assert.Equal(CampaignCombatBalance.Scale(original.EffectiveDefense,factor),enemy.EffectiveDefense);
+        Assert.Equal(CampaignCombatBalance.Scale(original.EffectiveMagicAttack,factor),enemy.EffectiveMagicAttack);
+        Assert.Equal(CampaignCombatBalance.Scale(original.EffectiveMagicDefense,factor),enemy.EffectiveMagicDefense);
+        Assert.Equal(CampaignCombatBalance.Scale(original.EffectiveSpeed,factor),enemy.EffectiveSpeed);
+        Assert.Equal(original.MaxVitality,CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey).MaxVitality);
+        var hero=Combatant.Create(CombatantId.New(),"hero","Héros",CombatantSide.Player,"Fighter",850,850,0,0,250,0);
+        var fight=TacticalCombat.Create(CombatId.New(),RunId.New(),RoomId.New(),NodeId.New(),
+            [(hero,new SideBattlePosition(SideBattleRank.Front,0))],[(enemy,new SideBattlePosition(SideBattleRank.Middle,0))],DateTime.UtcNow,
+            emotionalAffinityMatrix:ElementalCombatRules.Matrix,campaignBalance:true);
+        var restored=TacticalCombatPersistenceMapper.ToDomain(TacticalCombatPersistenceMapper.ToEntity(fight,fight.RunId.Value),fight.EmotionalAffinityMatrix);
+        Assert.Equal(enemy.MaxVitality,restored.Enemies.Single().MaxVitality);
+        Assert.Equal(enemy.EffectiveAttackPower,restored.Enemies.Single().EffectiveAttackPower);
+        Assert.Throws<ArgumentOutOfRangeException>(()=>enemy.ApplyCampaignEncounterVariance(4));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>hero.ApplyCampaignEncounterVariance(3));
+    }
+
+    [Fact]
     public void CampaignRarityBudgetIsAppliedOnce()
     {
         var enemy=CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey);

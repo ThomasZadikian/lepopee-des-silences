@@ -22,7 +22,7 @@ public static class CharacterArts
         {
             new("art.porteur.travers-le-voile","character.player.self","À travers le voile",
                 CombatSkillKey:CombatArts.VeilSkill,ExplorationActionKey:"reveal-hidden",
-                ExplorationDescription:"La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu dans une zone autour du Porteur pendant 5 secondes. Recharge : 10 secondes. Aucun PM.",ExplorationManaCost:0, CombatManaCost:10,CombatDescription:"Réduit tous les dégâts subis par les alliés vivants de 5 % pendant 3 de leurs tours."),
+                ExplorationDescription:"La lanterne révèle les traces de pas et les éléments invisibles à l’œil nu dans une zone autour du Porteur pendant 10 secondes. Recharge : 10 secondes. Aucun PM.",ExplorationManaCost:0, CombatManaCost:10,CombatDescription:"Réduit tous les dégâts subis par les alliés vivants de 5 % pendant 3 de leurs tours."),
             new("art.hizumi.apaisement","character.mane","Apaisement",
                 CombatSkillKey:CombatArts.SoothingSkill,ExplorationActionKey:"calm-presence",
                 ExplorationDescription:$"Apaise une créature ou un personnage. Peut soigner {CampaignConsumableBalance.FieldSootheHealth} PV à un allié choisi.",ExplorationManaCost:CampaignConsumableBalance.FieldSootheMana,CombatManaCost:7,CombatDescription:"Retire une altération négative et restaure 5 % des PV maximum d’un allié vivant."),

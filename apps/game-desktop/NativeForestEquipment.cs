@@ -171,7 +171,8 @@ internal sealed partial class NativePrologueInventory
             var caps=SavedCaps(s,hero);
             return hp>=0&&mp>=0&&hp<=caps.HP&&mp<=caps.MP;
         }
-        return Fits("porteur",s.Vitality,s.Mana)&&(s.Companions==null||
+        int maxEndurance=Math.Max(1,ExplorationEndurance.BaseCapacity+Bonuses(s.ForestEquipment??[],"porteur",s.FernRingOwner).Endurance);
+        return (s.Endurance==null||s.Endurance.Value<=maxEndurance)&&Fits("porteur",s.Vitality,s.Mana)&&(s.Companions==null||
             s.Companions.All(c=>c!=null&&IsPartyKey(c.Key)&&c.Key!="porteur"&&Fits(c.Key,c.Vitality,c.Mana)));
     }
 }

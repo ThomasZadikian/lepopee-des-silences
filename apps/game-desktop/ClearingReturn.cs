@@ -142,6 +142,7 @@ public partial class ClearingIntro
         freePause.AddChoice("Reprendre",CloseFreePause);
         quickClearingArts=new ExplorationArtPalette(this,world,ui,()=>beat==Beat.FreeWalk&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true,
             ()=>ExplorerNotebook.Party(NativeProfile.DisplayName,returnCampPhase),freeVeil,SaveFree,()=>freeRoute.Clear(),p=>navigation.Can(p),-900,0,reducedMotion);
+        if(!HasNode("EnduranceHUD"))ExplorationEnduranceGauge.Attach(this,()=>hero,()=>NativeProfile.Inventory,()=>beat==Beat.FreeWalk&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true&&quickClearingArts?.BlocksMovement!=true);
         NativeUi.VerifyExplorationNavigation(freeNotebookButton,freeArtsButton,freeMenuButton);
     }
 
@@ -252,9 +253,9 @@ public partial class ClearingIntro
         float budget=178*dt;
         if(dir!=Vector2.Zero)
         {
-            freeRoute.Clear();heroFoot=ExplorationMovement.Move(heroFoot,dir,budget,navigation.Can);
+            freeRoute.Clear();heroFoot=ExplorationMovement.MovePlayer(heroFoot,dir,budget,navigation.Can,NativeProfile.Inventory,NativePrologueInventory.ExplorationParty(returnCampPhase),dt:dt);
         }
-        else heroFoot=ExplorationMovement.Follow(heroFoot,freeRoute,budget,navigation.Can,out _);
+        else heroFoot=ExplorationMovement.FollowPlayer(heroFoot,freeRoute,budget,navigation.Can,out _,NativeProfile.Inventory,NativePrologueInventory.ExplorationParty(returnCampPhase),dt:dt);
         var movement=heroFoot-previous;
         moving=movement.LengthSquared()>.0001f;
         if(moving){Face(movement);stride+=movement.Length();}

@@ -31,14 +31,15 @@ public partial class Camp
         // Legacy saves enrol projected quests on read. Establish the baseline
         // after migration, before opening the dialogue; the entire inventory
         // and tracking state must remain identical upon cancellation.
-        var before=NativeProfile.Inventory.Export();
-        var objective=ObjectiveText;
+        var beforeApproach=NativeProfile.Inventory.Export();var objective=ObjectiveText;
         int originalPhase=phase;
         var target=sites["basile"];
         Go(Stand(target),target);
         for(int i=0;i<1200&&dialog=="";i++)_Process(.05);
         if(dialog!=AlexPencilConversation||!pages.Any(p=>p.Text.Contains("Alex",StringComparison.Ordinal)))
             throw new Exception("Le retour du crayon doit proposer le dialogue de Basile.");
+        var before=NativeProfile.Inventory.Export();
+        if(!CampDomainProof.EquivalentAfterWalking(beforeApproach,before))throw new Exception("Approche de Basile : récupération uniquement.");
         _Input(new InputEventKey{Keycode=Key.Escape,Pressed=true});
         if(dialog!=""||!NativePrologueInventory.Equivalent(before,NativeProfile.Inventory.Export())||
             !NativeProfile.Inventory.HasAlexPencil||NativeProfile.Inventory.AlexPencilReturned)

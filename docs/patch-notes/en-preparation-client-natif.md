@@ -393,3 +393,14 @@
 - Les interactions d’exploration au clavier utilisent un rayon de deux mètres, autour du point de contact et indépendamment de l’orientation. Les murs, hauteurs et conditions des Arts restent pris en compte.
 - Les coffres neutralisent E pendant deux secondes après une ouverture réussie. Les acquisitions validées jouent un signal sonore commun respectant le volume des effets.
 - Le registre RPG est utilisé également au Camp, dans la clairière et pendant les tutoriels. Trois notifications de progression, d’acquisition ou de quête peuvent s’empiler ; la dernière est légèrement plus grande et chaque carte dispose d’au moins cinq secondes visibles.
+
+
+### Correctifs de recette — prologue, 2 janvier
+- Le Voile d’exploration dure 10 secondes, suivies de 10 secondes de recharge ; aucun PM.
+- La tente ouest du camp propose un repos jusqu’à l’aube avec restauration des PV/PM de toute l’équipe. Première arrivée dans la grotte de la Salamandre : récupération intégrale après le dialogue, une seule fois.
+- Puissance des techniques actives des héros : +2 si elles ont une puissance positive. Les états, coûts, recharges et attaques de base restent inchangés. Le Porteur utilise son attaque effective la plus élevée et la défense correspondante pour ses techniques offensives, sans altérer leur élément ni leur animation.
+- Chaque instance ennemie de rencontre jouable reçoit au démarrage une variation relative de −3 % à +3 %, sur les stats finales après rareté/talents. Les fiches de référence, simulations directes et le rêve scénarisé restent stables.
+- Emplacements et échelles des ennemis ancrés à leur rang et leur slot, indépendamment des arrivées, décès et tailles des autres unités.
+- Fuite : bouton derrière les rangs alliés, action immédiate quand un allié vivant dispose de son tour au rang arrière. Reprise de l’exploration sans XP, sans validation de victoire ou de quête, avec ressources consommées conservées ; les séquences scénarisées d’enseignement et de rêve restent protégées.
+- Récupération en exploration : chaque pas logique parcouru (30 unités de terrain, comme les rencontres) rend 1 PV et 1 PM aux membres présents et vivants, plafonnés à leur maximum. Le reliquat de distance est sauvegardé ; ni déplacement scénarisé/téléportation ni immobilité ne déclenche de récupération, et le K.O. nécessite toujours un soin adapté.
+- Endurance d’exploration : une capacité de base de 100 points extensible via le bonus d’équipement, course avec Maj tenue à 150 % de la vitesse normale, 10 points/s consommés et 15 points/s restaurés hors course. Un obstacle ne consomme rien ; à épuisement, relâcher Maj avant de recourir. La jauge vert sauge arrondie, liseré doré et fond noir translucide, suit la tête du personnage et disparaît à pleine capacité. Les dialogues, menus, combats et déplacements scénarisés ne consomment pas la ressource. L’endurance est sauvegardée et apparaît dans le carnet.

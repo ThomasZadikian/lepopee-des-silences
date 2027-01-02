@@ -1075,10 +1075,10 @@ public partial class SideBattle
             var movingHero = Active.Combatant.Id;
             if (rankCursor != origin || buttons.Any(b=>b.Text.StartsWith("Confirmer")||RankOrder.Any(r=>b.Text==Rank(r))))
                 throw new Exception("Le sélecteur conserve la destination annulée ou un bouton de rang.");
-            var enemyLane=HorizonLanes(HorizonLayout.SoloBoss(seats)).First(l=>!l.Ally&&l.Rank==1);
+            var enemyLane=HorizonLanes().First(l=>!l.Ally&&l.Rank==1);
             ClickCombatPoint(cameraPose*enemyLane.Center[1]);
             if(panel!="move"||Active.Rank!=origin)throw new Exception("Un rang ennemi ne doit pas déclencher le déplacement.");
-            var middleMovementLane=HorizonLanes(HorizonLayout.SoloBoss(seats)).First(l=>l.Ally&&l.Rank==1);
+            var middleMovementLane=HorizonLanes().First(l=>l.Ally&&l.Rank==1);
             ClickCombatPoint(cameraPose*middleMovementLane.Center[1]);Drain();
             if (view.Allies.Single(u => u.Combatant.Id == movingHero).Rank != "middle" || panel == "move")
                 throw new Exception("La destination confirmée ne correspond pas au déplacement.");
@@ -1093,6 +1093,13 @@ public partial class SideBattle
             if(view.Allies.Single(u=>u.Combatant.Id==keyboardHero).Rank!=expectedKeyboardRank)
                 throw new Exception("Entrée ne déclenche pas le déplacement sélectionné.");
             GD.Print("RANK_SELECTOR_OK");
+            Reset(BattleCharsetReference.Key);Drain();
+            if(buttons.Single(b=>b.Text=="Fuir").Disabled==false)throw new Exception("Le rang avant ne doit pas permettre la fuite.");
+            for(int i=0;i<5&&!view.CanFlee;i++)Press("Attendre");
+            if(Active?.Rank!="back"||buttons.Single(b=>b.Text=="Fuir").Disabled)throw new Exception("Bouton de fuite arrière indisponible.");
+            Press("Fuir");
+            if(view.Status!="Escaped")throw new Exception("La commande graphique de fuite doit résoudre la rencontre.");
+            GD.Print("HORIZON_FLEE_BUTTON_OK");
             Reset(BattleCharsetReference.Key);Drain();
             VerifyTeamMotion();
             if(view.Allies.Count!=4||view.Enemies.Count!=3||seats.Any(s=>!BattleCharsets.Heights.ContainsKey(s.Figure)))
@@ -1164,7 +1171,7 @@ public partial class SideBattle
             GD.Print("INFINITE_WAY_TRAINING_SMOKE_OK"); GetTree().Quit(); return;
         }
         if (seats.Length != 2 || seats[1].Figure != "wolf") throw new Exception("Loup absent");
-        if(view.Enemies.Single().Combatant.Guard!=20||view.Enemies.Single().CanInspect||
+        if(view.Enemies.Single().Combatant.Guard is <19 or >21||view.Enemies.Single().CanInspect||
             view.UsableBattleItems.Count(i=>i.DisplayName=="Herbe médicinale"&&i.Quantity==1)!=1)
             throw new Exception("Le tutoriel exige 20 points de garde, une herbe récoltée et une fiche non analysée.");
         if(view.RoundNumber!=1||Active?.Combatant.Side!="Player"||
@@ -1172,6 +1179,7 @@ public partial class SideBattle
             throw new Exception("Le premier tour doit enseigner uniquement l’attaque classique.");
         var heroId=Active.Combatant.Id;
         var wolfId=view.Enemies.Single().Combatant.Id;
+        int startingWolfVitality=view.Enemies.Single().Combatant.CurrentVitality;
         try { session.Send(new(PorteurInnate.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Le tutoriel permet de sauter le premier exercice."); }
         catch (ConflictException) { }
         if(TutorialFocusButton()?.Text!="Attaque")throw new Exception("L’attaque doit briller.");
@@ -1217,7 +1225,7 @@ public partial class SideBattle
         AdvanceReplayTime(duration-elapsed+.01f);
         GD.Print("CLEARING_PACED_ACTION_OK : attente réelle du contact, lecture, fondu, repos sans commandes.");
         Drain();
-        if(phase!="tutorial-guard"||!guardLessonShown||life[wolfId]!=ClearingEncounter.StartingWolfVitality-attackCue.Impacts.Single(i=>i.CombatantId==wolfId).VitalityDelta||
+        if(phase!="tutorial-guard"||!guardLessonShown||life[wolfId]!=startingWolfVitality-attackCue.Impacts.Single(i=>i.CombatantId==wolfId).VitalityDelta||
             replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=20)
             throw new Exception("La première attaque doit consommer la garde avant les PV et ouvrir son explication.");
         if(!TutorialInput(new InputEventKey{Pressed=true,Keycode=Key.Escape})||phase!="tutorial-guard")
@@ -1297,7 +1305,7 @@ public partial class SideBattle
             throw new Exception("Le dossier guidé doit présenter les statistiques et les talents.");
         string[] requiredLessons=["identity","level","vitality","guard","mana","charge","branch","bonus","talents","register","attack","defense","magic-attack","magic-defense","speed","focus","affinities","affinity-fire","skill-skill.wolf.bite"];
         if(!requiredLessons.All(key=>lessons.Any(l=>l.Key==key))||
-            !lessons.Single(l=>l.Key=="vitality").Explanation.Contains("100")||
+            !lessons.Single(l=>l.Key=="vitality").Explanation.Contains(view.Enemies.Single().Combatant.MaxVitality.ToString())||
             !lessons.Single(l=>l.Key=="bonus").Explanation.Contains("10 %")||
             !lessons.Single(l=>l.Key=="skill-skill.wolf.bite").Explanation.Contains("Morsure")||
             !lessons.Single(l=>l.Key=="defense").Explanation.Contains("attaque de base physique")||
@@ -1351,13 +1359,13 @@ public partial class SideBattle
             throw new Exception("Seul le rang arrière doit être proposé directement dans l’arène.");
         RankInput(new InputEventKey {Pressed=true,Keycode=Key.Left});
         if(rankCursor!="back")throw new Exception("Le tutoriel doit sauter le rang interdit.");
-        var middleLane=HorizonLanes(HorizonLayout.SoloBoss(seats)).Single(l=>l.Ally&&l.Rank==1);
+        var middleLane=HorizonLanes().Single(l=>l.Ally&&l.Rank==1);
         ClickCombatPoint(cameraPose*middleLane.Center[1]);
         if(panel!="move"||Active?.Combatant.Id!=heroId||Active.Rank=="back")
             throw new Exception("Un clic sur le rang interdit a déplacé le Porteur.");
         try { session.Send(new("move",heroId,Rank:"middle")).GetAwaiter().GetResult(); throw new Exception("Le rang imposé est contournable."); }
         catch(ConflictException) { }
-        var backLane=HorizonLanes(HorizonLayout.SoloBoss(seats)).Single(l=>l.Ally&&l.Rank==2);
+        var backLane=HorizonLanes().Single(l=>l.Ally&&l.Rank==2);
         int journalBeforeMove=journal.Count;
         ClickCombatPoint(cameraPose*backLane.Center[1]);Drain();
         if(journal.Skip(journalBeforeMove).Count(line=>line.Contains("Déplacement · Arrière"))!=2)
@@ -1461,7 +1469,7 @@ public partial class SideBattle
 
     private static void VerifyPerceNuit()
     {
-        foreach(var (enemyVitality,guard,missing) in new[]{(9,0,80),(46,200,80),(46,0,1),(46,0,0)})
+        foreach(var (enemyVitality,guard,missing) in new[]{(9,0,80),(46,400,80),(46,0,1),(46,0,0)})
         {
             var fight=ClearingEncounter.Start("Test",DateTimeOffset.UtcNow).RequireActiveTacticalCombat();
             var hero=fight.Allies.Single();var wolf=fight.Enemies.Single();

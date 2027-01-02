@@ -50,7 +50,7 @@ internal sealed partial class ExplorerNotebook : Control
         if (phase >= 2)
         {
             var definitions = CampaignStarterRoster.Create().ToDictionary(entry => entry.Slug, StringComparer.Ordinal);
-            foreach (string key in phase >= 3 ? new[] { "mane", "thomas", "mina" } : ["mane"])
+            foreach (string key in NativePrologueInventory.ExplorationParty(phase).Skip(1))
             {
                 var definition = definitions[key];
                 var s = definition.Stats;
@@ -371,6 +371,8 @@ internal sealed partial class ExplorerNotebook : Control
         Stat("Garde initiale", stats.StartingGuard, "Absorbe les dégâts avant la vitalité.");
         Stat("Vitesse", stats.Speed, "Intervient dans l’ordre d’initiative.");
         Stat("Focus", stats.Focus, "Augmente les chances de coup critique.");
+        if(hero.Key=="porteur")Write(values,$"Endurance  {(int)Math.Ceiling(inventory().Endurance)} / {inventory().MaxEnduranceFor(hero.Key)}",Vector2.Zero,new(262,31),25,Light).TooltipText="Maintenir Maj pour courir ; récupère hors course.";
+        else Stat("Endurance",inventory().MaxEnduranceFor(hero.Key),"Capacité d’exploration, utilisée par le meneur.");
         if(inventory().EquipmentAvailable)Stat("Esquive", inventory().GearBonuses(hero.Key).Evasion, "Chance d’esquiver une attaque.");
         Write(values, $"Charge  {stats.Charge} / 5", Vector2.Zero, new(262, 31), 25, Light).TooltipText = "La charge revient à zéro après chaque combat.";
         void Stat(string label, int value, string tip) =>
@@ -465,7 +467,7 @@ internal sealed partial class ExplorerNotebook : Control
             }
         }
         Section(113,200,"Exploration",("ZQSD · WASD","Marcher"),("Flèches · clic","Se déplacer"),
-            (GameControls.Label(GameControls.Use),"Interagir ou parler"),("Tab","Interlocuteur ou repère de carte"),
+            ("Maintenir Maj","Courir · endurance"),(GameControls.Label(GameControls.Use),"Interagir ou parler"),("Tab","Interlocuteur ou repère de carte"),
             (GameControls.Label(GameControls.Book),"Ouvrir ou fermer le carnet"),
             (GameControls.Label(GameControls.Arts),"Arts disponibles"),(GameControls.Label(GameControls.Map),"Carte de No’Ooluth"),
             (GameControls.Label(GameControls.Save),"Sauvegarder si autorisé"),("Échap","Menu ou retour"));

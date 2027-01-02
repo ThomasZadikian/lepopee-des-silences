@@ -39,6 +39,7 @@ internal static class HorizonLayout
         float height=TargetRecipientY(magnitudeLines,descriptionLines)+78;
         return R(Margin,Bottom-height,412,height);
     }
+    internal static Rect2 FleeButton=>R(226,610,135,42);
     internal static Rect2 TurnBanner=>R(690,117,540,62);
     internal static Rect2 TurnFigure=>R(703,87,116,122);
     internal static float TurnDuration(bool reduced)=>reduced?.55f:1.02f;
@@ -47,12 +48,11 @@ internal static class HorizonLayout
     internal static Rect2 ActionBack=>R(Margin+12,Bottom-48,388,36);
     internal static float IdleBreath(float clock,int slot)=>1f+.018f*Mathf.Sin(clock*2.35f+slot*.73f);
     internal static Rect2 Modal=>R(1213,77,672,963);
-    internal static bool SoloBoss(BattleProjection.Seat[] all)=>all.Count(s=>!s.Ally&&!s.Dead)==1&&all.Any(s=>!s.Ally&&!s.Dead&&s.Boss);
-    internal static float RankX(int rank,bool ally,bool soloBoss=false)=>ally?rank switch{2=>420,1=>535,_=>665}:soloBoss?rank switch{2=>1520,1=>1410,_=>1300}:rank switch{2=>1510,1=>1375,_=>1200};
+    internal static float RankX(int rank,bool ally)=>ally?rank switch{2=>420,1=>535,_=>665}:rank switch{2=>1640,1=>1430,_=>1220};
     internal static float DepthX(float x,float y)=>x+(960-x)*(762-y)*.0004f;
     internal static Color RankColor(int rank)=>rank switch{2=>Back,1=>Middle,_=>Front};
     internal static float RankTop(int rank,bool ally)=>ally?rank switch{2=>530,1=>480,_=>456}:rank switch{2=>540,1=>455,_=>470};
-    internal static Vector2 RankPoint(int rank,bool ally,float y,bool soloBoss=false)=>P(DepthX(RankX(rank,ally,soloBoss),y),y);
+    internal static Vector2 RankPoint(int rank,bool ally,float y)=>P(DepthX(RankX(rank,ally),y),y);
     internal static string Name(int rank)=>rank switch{2=>"Arrière",1=>"Milieu",_=>"Avant"};
     internal static Dictionary<Guid,BattleProjection.Frame> Project(BattleProjection.Seat[] all,Vector2 size,float visualScale,BattleProjection.FloorProfile floor)
     {
@@ -61,6 +61,20 @@ internal static class HorizonLayout
         foreach(var seat in all)
         {
             var old=source[seat.Id];
+            if(!seat.Ally)
+            {
+                // Slots are persistent formation identities, not the current living count.
+                // All enemies retain their scale and ground anchor after a summon or KO.
+                float yEnemy=seat.Boss?680:seat.Slot switch{0=>seat.Rank switch{2=>705,1=>488,_=>606},1=>480,2=>735,_=>540};
+                if(seat.Slot==1&&seat.Rank==1)yEnemy=610;
+                if(seat.Slot==2&&seat.Rank==2)yEnemy=590;
+                var anchor=RankPoint(seat.Rank,false,yEnemy);
+                float h=seat.Figure switch{"prologue-veilleur"=>103,"prologue-particule"=>82,"prologue-salamandre"=>228,"wolf"=>105,
+                    _=>Math.Clamp(BattleProjection.ReferenceHeight(seat.Figure)*72,seat.Boss?155:62,seat.Boss?300:140)};
+                var dimensions=P(h*BattleProjection.Aspect(seat.Figure),h);
+                result[seat.Id]=new(anchor,new Rect2(anchor-new Vector2(dimensions.X/2,dimensions.Y),dimensions));
+                continue;
+            }
             // Same rank/slot source for sprite, hit mask, shadows, animation paths and lane lines.
             var group=all.Where(u=>u.Ally==seat.Ally&&u.Rank==seat.Rank&&!u.Dead).OrderBy(u=>u.Slot).ThenBy(u=>u.Id).ToArray();
             int n=group.Length,index=Math.Max(0,Array.IndexOf(group,seat));
@@ -68,13 +82,11 @@ internal static class HorizonLayout
             if(n>1)y=520+185f*index/Math.Max(1,n-1);
             if(seat.Boss&&n<=1)y=680;
             if(seat.Dead)y=Math.Clamp(y+18,480,725);
-            var foot=RankPoint(seat.Rank,seat.Ally,y,SoloBoss(all));
+            var foot=RankPoint(seat.Rank,seat.Ally,y);
             float height=seat.Figure switch{ "porteur"=>91,"thomas"=>102,"mina"=>77,"mane-canon"=>88,"prologue-veilleur"=>103,"prologue-particule"=>82,"prologue-salamandre"=>228,"wolf"=>105,"mina-earth-golem"=>132,_=>Math.Clamp(old.Bounds.Size.Y*Design.Y/size.Y*.74f,seat.Boss?155:62,seat.Boss?300:140)};
             // Existing frame aspect from the atlas stays intact, including poses and feet.
             float factor=P(0,height).Y/Math.Max(1,old.Bounds.Size.Y);
             var bounds=old.Bounds.Size*factor;
-            // A solo boss uses a wider, dedicated enemy-side rank board. The
-            // common lane helper keeps all its stance points on their own rank.
             var rect=new Rect2(foot+(old.Bounds.Position-old.Foot)*factor,bounds);
             result[seat.Id]=new(foot,rect);
         }
@@ -89,7 +101,15 @@ internal static class HorizonLayout
         var f=Project(ss,Logical,1.5f,BattleProjection.FloorProfile.PrologueUnderground);
         if(Math.Abs(f[ss[0].Id].Bounds.Size.Y-P(0,91).Y)>.02f||f[ss[0].Id].Foot.DistanceTo(RankPoint(0,true,580))>.02f)throw new Exception("Horizon : projection incohérente.");
         var boss=ss[1] with {Figure="prologue-salamandre",Boss=true};var big=Project([ss[0],boss],Logical,1.5f,BattleProjection.FloorProfile.PrologueUnderground)[boss.Id];
-        if(big.Foot.DistanceTo(RankPoint(0,false,680,true))>.01f||Math.Abs(big.Bounds.Size.Y-P(0,228).Y)>.02f)throw new Exception("Horizon : le boss doit rester sur son rang à sa taille de référence.");
+        if(big.Foot.DistanceTo(RankPoint(0,false,680))>.01f||Math.Abs(big.Bounds.Size.Y-P(0,228).Y)>.02f)throw new Exception("Horizon : le boss doit rester sur son rang à sa taille de référence.");
+        var second=new BattleProjection.Seat(Guid.NewGuid(),false,"fantome-guerres",0,1,false,true);
+        var third=new BattleProjection.Seat(Guid.NewGuid(),false,"allie-tombe",0,2,false,false);
+        var expanded=Project([ss[0],ss[1],second,third],Logical,1.5f,BattleProjection.FloorProfile.PrologueUnderground);
+        var fallen=Project([ss[0],ss[1],second with {Dead=true},third],Logical,1.5f,BattleProjection.FloorProfile.PrologueUnderground);
+        if(f[ss[1].Id]!=expanded[ss[1].Id]||expanded[third.Id]!=fallen[third.Id]||
+            expanded[ss[1].Id].Foot.DistanceTo(expanded[third.Id].Foot)<100)
+            throw new Exception("Formation ennemie instable.");
+        GD.Print("HORIZON_ENEMY_ANCHORS_STABLE_OK");
         if(TargetPanel(0,1).Size.Y>=P(0,250).Y||TargetPanel(2,5).End.Y>Logical.Y||
             !TurnBanner.Intersects(TurnFigure)||TurnFigure.Position.Y>=TurnBanner.Position.Y||
             TurnFigure.End.Y<=TurnBanner.End.Y||TurnFigure.Position.Y<P(0,82).Y||

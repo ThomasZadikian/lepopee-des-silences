@@ -88,6 +88,7 @@ public partial class TempleGallery : Node2D
                 NativeProfile.Inventory.VisitTempleRoom("gallery");NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.TempleExplorationQuest,foot);
             }
             BuildUi();BuildGalleryEffects();MountGalleryPassages();
+            ExplorationEnduranceGauge.Attach(this,()=>hero,()=>connected?NativeProfile.Inventory:null,()=>!transitioning&&!dialog.Visible&&!notebook.IsOpen&&!quickGalleryArts.BlocksMovement);
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.Windowed,()=>foot,
                 ()=>connected&&!transitioning&&!dialog.Visible&&!notebook.IsOpen&&!quickGalleryArts.BlocksMovement,
                 SaveCheckpoint,()=>WorldTimePresentation.Lamps(scenery),scenery.SetNaturalLight,live:connected,radarGrid:()=>Grid);
@@ -325,11 +326,11 @@ public partial class TempleGallery : Node2D
             var keys=controls?ExplorationMovement.Direction():Vector2.Zero;
             if(keys!=Vector2.Zero)
             {
-                Stop();foot=ExplorationMovement.Move(foot,keys,Speed*dt,Grid.Can);
+                Stop();foot=ExplorationMovement.MovePlayer(foot,keys,Speed*dt,Grid.Can,connected?NativeProfile.Inventory:null,dt:dt);
             }
             else
             {
-                foot=ExplorationMovement.Follow(foot,path,Speed*dt,Grid.Can,out _);
+                foot=ExplorationMovement.FollowPlayer(foot,path,Speed*dt,Grid.Can,out _,connected?NativeProfile.Inventory:null,dt:dt);
                 if(path.Count==0&&pending!=RouteEnd.None)Arrive();
             }
             if(connected&&!checkingGeometry&&!transitioning&&!dialog.Visible&&TempleAnnexLinks.Reached("gallery",old,foot,Grid) is {} annex){EnterAnnex(annex);return;}
@@ -476,8 +477,7 @@ public partial class TempleGallery : Node2D
         }
         checkingGeometry=false;
         // An optional painting must be reached through the actual walkable room.
-        var observationPoint=new Vector2(880,608);
-        var bagBefore=NativeProfile.Inventory.Export();
+        var observationPoint=new Vector2(880,608);var beforeApproach=NativeProfile.Inventory.Export();
         Require(Grid.Can(observationPoint)&&Grid.Path(foot,observationPoint).Length>0,"le tableau est accessible dans la salle ouest");
         _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
         Require(!dialog.Visible,"aucune observation à distance");
@@ -485,6 +485,8 @@ public partial class TempleGallery : Node2D
         Require(foot.DistanceTo(observationPoint)<20,$"approche réelle du tableau : pied={foot}, cible={observationPoint}, transition={transitioning}, dialogue={dialog.Visible}, carnet={notebook.IsOpen}, Arts={quickGalleryArts.BlocksMovement}, chemin={path.Count}");
         _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
         for(int i=0;i<80&&!dialog.Visible;i++)Tick(.05f,false);
+        var bagBefore=NativeProfile.Inventory.Export();
+        Require(CampDomainProof.EquivalentAfterWalking(beforeApproach,bagBefore),"approche du tableau : récupération uniquement");
         Require(dialog.Visible&&speaker=="Tableau"&&sentence.Replace('\n',' ')=="Ce tableau semble représenter un temple assez ancien qui trône en haut d’une falaise.","observation et légende exacte du tableau");
         var picture=hud.GetNodeOrNull<Control>("PaintingBackdrop");
         Require(picture is {Visible:true},"l’illustration agrandie est affichée au-dessus de la carte");

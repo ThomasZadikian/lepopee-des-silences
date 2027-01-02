@@ -404,6 +404,13 @@ public sealed class Combatant
         ApplyStartingStatFactor(1m + percent / 100m);
     }
 
+    public void ApplyCampaignEncounterVariance(int percent)
+    {
+        if (Side != CombatantSide.Enemy || percent is < -3 or > 3)
+            throw new ArgumentOutOfRangeException(nameof(percent));
+        ApplyStartingStatFactor(1m + percent / 100m);
+    }
+
     private void ApplyStartingStatFactor(decimal factor)
     {
         if (factor == 1m) return;

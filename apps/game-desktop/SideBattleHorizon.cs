@@ -117,10 +117,10 @@ public partial class SideBattle
         }
     }
     private sealed record HorizonLane(Vector2[] Ribbon,Color[] Colors,Vector2[] Center,Vector2 Label,int Rank,bool Ally);
-    private readonly Dictionary<bool,HorizonLane[]> horizonLanes=[];
-    private HorizonLane[] HorizonLanes(bool soloBoss)
+    private HorizonLane[]? horizonLanes;
+    private HorizonLane[] HorizonLanes()
     {
-        if(horizonLanes.TryGetValue(soloBoss,out var cached))return cached;
+        if(horizonLanes!=null)return horizonLanes;
         var lanes=new List<HorizonLane>(6);
         for(int side=0;side<2;side++)for(int rank=0;rank<3;rank++)
         {
@@ -130,13 +130,13 @@ public partial class SideBattle
             // Avoid hundreds of per-frame line draw calls in the native client.
             var vertices=new Vector2[8];var colors=new Color[8];for(int i=0;i<4;i++)
             {
-                var c=HorizonLayout.RankPoint(rank,ally,heights[i],soloBoss);vertices[i]=c+Vector2.Left;vertices[7-i]=c+Vector2.Right;
+                var c=HorizonLayout.RankPoint(rank,ally,heights[i]);vertices[i]=c+Vector2.Left;vertices[7-i]=c+Vector2.Right;
                 colors[i]=colors[7-i]=new Color(color,alpha[i]);
             }
             var center=Enumerable.Range(0,4).Select(i=>(vertices[i]+vertices[7-i])/2).ToArray();
-            lanes.Add(new(vertices,colors,center,HorizonLayout.RankPoint(rank,ally,781,soloBoss),rank,ally));
+            lanes.Add(new(vertices,colors,center,HorizonLayout.RankPoint(rank,ally,781),rank,ally));
         }
-        return horizonLanes[soloBoss]=lanes.ToArray();
+        return horizonLanes=lanes.ToArray();
     }
     private BattleProjection.Seat? HorizonTurnSeat()
     {
@@ -148,7 +148,7 @@ public partial class SideBattle
     {
         if(stage==BattleStage.MinaDream&&panel!="move")return;
         var current=HorizonTurnSeat();
-        foreach(var lane in HorizonLanes(HorizonLayout.SoloBoss(seats)))
+        foreach(var lane in HorizonLanes())
         {
             bool picking=phase=="ready"&&panel=="move"&&lane.Ally;
             string rank=RankOrder[2-lane.Rank];

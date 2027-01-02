@@ -82,6 +82,7 @@ public partial class TempleFolie : Node2D
                 var restored=new Vector2(resume!.X,resume.Y);
                 foot=scenery.Grid.Recover(restored,arrivalMark);
             }
+            ExplorationEnduranceGauge.Attach(this,()=>hero,()=>connected?inventory:null,()=>CanExplore&&!arts.BlocksMovement);
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
                 ()=>connected&&CanExplore&&!arts.BlocksMovement,SaveFolie,live:connected,radarGrid:()=>scenery.Grid);
             Face(exit-entrance);
@@ -296,10 +297,10 @@ public partial class TempleFolie : Node2D
             var keys=controls?ExplorationMovement.Direction():Vector2.Zero;
             if(keys!=Vector2.Zero)
             {
-                path.Clear();pendingFind=null;foot=ExplorationMovement.Move(foot,keys,Speed*dt,scenery.Grid.Can);
+                path.Clear();pendingFind=null;foot=ExplorationMovement.MovePlayer(foot,keys,Speed*dt,scenery.Grid.Can,connected?inventory:null,dt:dt);
                 travelled=foot.DistanceTo(previous);
             }
-            else travelled=FollowPath(dt);
+            else foot=ExplorationMovement.FollowPlayer(foot,path,Speed*dt,scenery.Grid.Can,out travelled,connected?inventory:null,dt:dt);
         }
         var motion=foot-previous;float moved=motion.Length();
         if(moved>.01f){steps+=moved;Face(motion);}

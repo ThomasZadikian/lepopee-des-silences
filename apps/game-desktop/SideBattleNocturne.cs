@@ -101,7 +101,8 @@ public partial class SideBattle
         if(panel=="skills" && skill!=null)
         {
             name=skill.DisplayName;
-            var category=skill.Category=="Magic"?"Magie":skill.Category=="Physical"?"Physique":"Talent";
+            var damageCategory=skill.ResolvedDamageCategory??skill.Category;
+            var category=damageCategory=="Magic"?"Magie":damageCategory=="Physical"?"Physique":"Talent";
             meta=category+"   /   "+BattleDossierPanel.ElementLabel(skill.EmotionalRegister);
             body=BattleSkillDescriptions.WithoutBasePower(view.SkillDescriptions?.GetValueOrDefault(skill.Key)??SkillSummary(skill),skill.Magnitude?.BasePower);
             magnitudes=SkillCardMagnitude.Lines(skill.Magnitude);

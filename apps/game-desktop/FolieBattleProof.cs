@@ -45,7 +45,7 @@ internal static class FolieBattleProof
         var fight=native.Run.RequireActiveTacticalCombat();
         var hero=fight.Allies.Single(a=>a.SourceDefinitionKey=="character.player.self");
         var satyr=fight.Allies.Single(a=>a.SourceDefinitionKey=="character.thomas");
-        if(!native.View.ArtsIntroduced||native.View.CanFlee||!live.PriestessPending||tx.Inventory.PriestessPending||
+        if(!native.View.ArtsIntroduced||!fight.FleePermitted||native.View.CanFlee!=(fight.ActiveCombatantId is Guid activeId&&fight.Allies.Any(a=>a.Id.Value==activeId&&fight.RankOf(a)==SideBattleRank.Back))||!live.PriestessPending||tx.Inventory.PriestessPending||
            native.View.UsableBattleItems.All(i=>i.ItemId!=herb.Id.Value)||hero.CurrentVitality>initial.Vitality)
             throw new Exception("Entrée de combat : ressources, bénédiction, inventaire réel ou verrou incorrect.");
         bool analyzed=false,consumed=false,fragmentUsed=false,blindMiss=false;
@@ -127,6 +127,20 @@ internal static class FolieBattleProof
         NativePrologueTravel.VerifyCheckpoint(final);
         try{tx.Finish("Completed");throw new Exception("Deuxième validation de victoire.");}
         catch(InvalidOperationException){}
+        // Escape from a genuine campaign encounter returns to exploration with no XP.
+        var escape=CampaignBattleTransaction.Begin(live,checkpoint,CampaignEncounters.Folie);
+        for(int i=0;i<12&&escape.Session.View.Status=="Active"&&!escape.Session.View.CanFlee;i++)
+            escape.Session.Send(new("pass",escape.Session.View.ActiveCombatantId!.Value)).GetAwaiter().GetResult();
+        if(!escape.Session.View.CanFlee)throw new Exception("La fuite au rang arrière doit être disponible.");
+        var escapeOwner=escape.Session.View.ActiveCombatantId!.Value;
+        escape.Session.Send(new("flee",escapeOwner)).GetAwaiter().GetResult();
+        var escaped=escape.Finish("Escaped")??throw new Exception("La fuite doit reprendre l’exploration.");
+        var escapedBag=NativePrologueInventory.Restore(escaped.Bag);
+        if(escapedBag.FolieEncounters.Pending||escapedBag.FolieEncounters.Completed!=0||
+           escapedBag.Experience.Export()?.Receipts.Contains("win/folie.1")==true)
+            throw new Exception("La fuite ne doit pas compter comme victoire.");
+        Godot.GD.Print("CAMPAIGN_ESCAPE_REAR_OK");
+
         // Reload the exact pre-fight checkpoint and lose with live engine turns.
         var lost=CampaignBattleTransaction.Begin(live,checkpoint,CampaignEncounters.Folie);
         var loss=lost.Session;var losingFight=loss.Run.RequireActiveTacticalCombat();

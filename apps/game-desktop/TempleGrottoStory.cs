@@ -542,7 +542,11 @@ public partial class TempleGrotto
                     if(CanExplore||inventory.Grotto.Presented||path.Count>0||foot!=arrivalFoot||inventory.Grotto.PlantTriggered)
                         throw new Exception("La conversation d’arrivée doit suspendre déplacements et événement.");
                 });
-                GD.Print("GROTTO_ARRIVAL_DIALOGUE_OK : cinq répliques, Mina au bord de l’eau, exploration rendue ensuite.");
+                GD.Print("GROTTO_ARRIVAL_DIALOGUE_OK : six répliques, Mina au bord de l’eau, exploration rendue ensuite.");
+                foreach(var key in new[]{"porteur","mina","thomas","mane"})
+                    if(inventory.VitalityFor(key)!=inventory.MaxVitalityFor(key)||inventory.ManaFor(key)!=inventory.MaxManaFor(key))
+                        throw new Exception("La première entrée dans la grotte doit restaurer le groupe.");
+                GD.Print("GROTTO_FULL_RECOVERY_OK");
                 if(arriving||!inventory.Grotto.Presented)throw new Exception("Présentation initiale inachevée.");
                 if(!inventory.ExpeditionStoryRewarded||inventory.LatestDiscovery is not {Percent:6,Gains.Count:4}||
                     inventory.CompleteTempleExpedition()||QuestRegistry.Prologue("Ouvrir",inventory,"Grotte de la Salamandre").Single(q=>q.Id==QuestTracking.Main).Title!=QuestRegistry.DepthsTitle)

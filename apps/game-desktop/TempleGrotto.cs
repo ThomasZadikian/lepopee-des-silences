@@ -63,6 +63,7 @@ public partial class TempleGrotto : Node2D
             if(auditOpen){inventory.Grotto.Begin();inventory.Grotto.Complete();inventory.Grotto.FinishAftermath();}
             if(inventory.Grotto.PlantTriggered){scenery.MarkPlantEmerged();scenery.SetRed(1);}
             if(inventory.Grotto.AftermathComplete){scenery.SetGas(.36f);scenery.SetDoorOpen(1);}
+            ExplorationEnduranceGauge.Attach(this,()=>hero,()=>connected?inventory:null,()=>CanExplore&&!arts.BlocksMovement);
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
                 ()=>connected&&CanExplore&&!arts.BlocksMovement,SaveGrotto,live:connected,radarGrid:()=>scenery.Grid,radarExtra:p=>!scenery.IsWater(p));
             Face(scenery.Arrival-foot);Layout(0,0);
@@ -181,7 +182,8 @@ public partial class TempleGrotto : Node2D
         new("Satyr Omoncul","Et toute cette végétation qui se développe en l’absence de lumière naturelle… Décidément, cet endroit soulève davantage de questions qu’il n’apporte de réponses.","thomas"),
         new("Mina Omoncul","Regarde, grand frère ! On dirait qu’il y a des étoiles jusque dans l’eau.","mina"),
         new("Hizumi Mastore","C’est magnifique… Mais ne nous laissons pas distraire.","mane"),
-        new(connected?NativeProfile.DisplayName:"Porteur","La porte semble fermée. Observons les alentours, il doit bien y avoir un moyen de l’ouvrir.","porteur")
+        new(connected?NativeProfile.DisplayName:"Porteur","La porte semble fermée. Observons les alentours, il doit bien y avoir un moyen de l’ouvrir.","porteur"),
+        new("","L’air ambiant revigore le groupe.")
     ];
     void FinishArrival()
     {
@@ -189,6 +191,7 @@ public partial class TempleGrotto : Node2D
         arrivalDialogue.Begin(foot,[foot+new Vector2(-60,-31),foot+new Vector2(59,-46),foot+new Vector2(96,0)],
             WelcomeLines(),()=>{
                 inventory.Grotto.Present();
+                inventory.RestoreAtInn(["porteur","mina","thomas","mane"]);
                 if(connected&&inventory.CompleteTempleExpedition())inventory.AnchorDiscovery(NativePrologueInventory.ExpeditionStoryQuest,foot);
                 SaveGrotto();Layout(0,0);
             },new Vector2(310,480));
@@ -309,11 +312,11 @@ public partial class TempleGrotto : Node2D
         var keys=controls&&CanExplore&&!arts.BlocksMovement?ExplorationMovement.Direction():Vector2.Zero;
         if(keys!=Vector2.Zero)
         {
-            path.Clear();pendingTarget=null;foot=ExplorationMovement.Move(foot,keys,Speed*dt,p=>scenery.Grid.Can(p)&&!scenery.IsWater(p));
+            path.Clear();pendingTarget=null;foot=ExplorationMovement.MovePlayer(foot,keys,Speed*dt,p=>scenery.Grid.Can(p)&&!scenery.IsWater(p),connected?inventory:null,dt:dt);
         }
         else if(CanExplore&&!arts.BlocksMovement||arriving&&arrivalTime>1.3f)
         {
-            foot=ExplorationMovement.Follow(foot,path,Speed*dt,p=>scenery.Grid.Can(p)&&!scenery.IsWater(p),out _);
+            foot=ExplorationMovement.FollowPlayer(foot,path,Speed*dt,p=>scenery.Grid.Can(p)&&!scenery.IsWater(p),out _,connected&&!arriving?inventory:null,dt:dt);
         }
         var motion=foot-previous;distance+=motion.Length();Face(motion);
         if(arriving&&arrivalTime>=3.0f&&path.Count==0){FinishArrival();return;}

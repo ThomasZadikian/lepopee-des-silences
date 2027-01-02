@@ -46,6 +46,12 @@ internal sealed class AnnexEncounterLedger
         if(!Pending(state))throw new InvalidOperationException("Rencontre non déclenchée.");
         rooms[key]=New(key,checked(state!.Completed+1),level);
     }
+    internal void Escape(string key)
+    {
+        var state=Read(key);
+        if(!Pending(state))throw new InvalidOperationException("Rencontre non déclenchée.");
+        rooms[key]=state! with {Steps=CampaignEncounterPopulation.Annex(key)!.Meter.Draw(Random.Shared.Next),Distance=0};
+    }
     internal Room[] Export()=>rooms.Values.OrderBy(r=>r.Key,StringComparer.Ordinal).ToArray();
     internal static bool Valid(Room[]? states)
     {

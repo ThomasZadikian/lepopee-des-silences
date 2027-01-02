@@ -88,7 +88,7 @@ public partial class NoOoluth
         StopMovement();arts.CancelContext();if(veil.Active)veil.Toggle();veilTint.Hide();veilGround.Hide();
         world.Hide();cartography.HideForCinematic(true);artsButton.Hide();
         hotelCanvas=new CanvasLayer{Name="HotelInterior",Layer=1};AddChild(hotelCanvas);
-        hotel=new NoOoluthHotel((f,p)=>{int old=NativeProfile.NoOoluth.HotelFloor;NativeProfile.NoOoluth.RememberHotel(f,p);if(old>=0&&old!=f)Checkpoint();},LeaveHotel,HotelSpeak,reduced,()=>inventory,Checkpoint,HotelCurrencySpeech);hotelCanvas.AddChild(hotel);
+        hotel=new NoOoluthHotel((f,p)=>{int old=NativeProfile.NoOoluth.HotelFloor;NativeProfile.NoOoluth.RememberHotel(f,p);if(old>=0&&old!=f)Checkpoint();},LeaveHotel,HotelSpeak,reduced,()=>inventory,Checkpoint,HotelCurrencySpeech,()=>connected?inventory:null);hotelCanvas.AddChild(hotel);
         hotel.Mount(floor,interior);hotel.Tick(0,currentClimate,false,NightAmount,DawnAmount,DuskAmount);UpdateNightFilter();hud.QueueRedraw();Checkpoint();
         if(floor==0&&inventory.HotelCrystalCollected&&!NativeProfile.NoOoluth.HotelCurrencyExplained)hotel.BeginCurrencyApproach();
         else if(NativeProfile.NoOoluth.HotelDreamPending)BeginMinaDream();

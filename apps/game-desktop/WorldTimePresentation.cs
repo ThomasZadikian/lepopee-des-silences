@@ -43,7 +43,7 @@ internal sealed partial class WorldTimePresentation : Node
         if(radarGrid!=null)
         {
             var layer=new CanvasLayer{Name="HorizonRadarLayer",Layer=7};node.AddChild(layer);
-            layer.AddChild(new HorizonLocalRadar(radarGrid,foot,free,()=> (node.preview??NativeProfile.WorldTime).Elapsed,radarExtra));
+            layer.AddChild(new HorizonLocalRadar(radarGrid,foot,free,()=> (node.preview??NativeProfile.WorldTime).Elapsed,radarExtra,PrologueMiniMapArt.For(owner)));
         }
     }
     internal static Lamp[] Lamps(TempleAtriumScenery scenery)=>scenery.Pieces.Where(p=>p.Group=="luminaires"&&p.Sprite.Visible)

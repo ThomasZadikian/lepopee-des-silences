@@ -55,6 +55,7 @@ public partial class TempleCorridor : Node2D
             ExplorationCharsets.Configure(hero);world.AddChild(hero);
             veil=new(()=>inventory.ArtsIntroduced,()=>inventory);
             BuildUi();
+            ExplorationEnduranceGauge.Attach(this,()=>hero,()=>connected?inventory:null,()=>CanExplore&&!arts.BlocksMovement);
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
                 ()=>connected&&CanExplore&&!arts.BlocksMovement,Save,live:connected,radarGrid:()=>scenery.Grid);
             Layout(0,0,true);
@@ -189,11 +190,11 @@ public partial class TempleCorridor : Node2D
         var keys=controls&&CanExplore&&!arts.BlocksMovement?ExplorationMovement.Direction():Vector2.Zero;
         if(keys!=Vector2.Zero)
         {
-            path.Clear();foot=ExplorationMovement.Move(foot,keys,Speed*dt,scenery.Can);
+            path.Clear();foot=ExplorationMovement.MovePlayer(foot,keys,Speed*dt,scenery.Can,connected?inventory:null,dt:dt);
         }
         else if(CanExplore&&!arts.BlocksMovement)
         {
-            foot=ExplorationMovement.Follow(foot,path,Speed*dt,scenery.Can,out _);
+            foot=ExplorationMovement.FollowPlayer(foot,path,Speed*dt,scenery.Can,out _,connected?inventory:null,dt:dt);
         }
         var motion=foot-previous;distance+=motion.Length();Face(motion);
         if(connected&&CanExplore&&ExplorationPassageSequence.Reached(previous,foot,scenery.Entrance,scenery.Grid)){ReturnToFern();return;}

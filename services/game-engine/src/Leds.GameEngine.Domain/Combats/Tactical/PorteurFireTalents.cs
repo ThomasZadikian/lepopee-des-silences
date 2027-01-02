@@ -33,7 +33,7 @@ public static class PorteurFireTalents
     {
         PorteurInnate.Key=> (PorteurWindTalents.Sweeping(skill)
             ?(skill.Tags.Contains(PorteurEarthTalents.Earth(2))?"La lanterne projette des éclats de terre portés par le vent sur tous les ennemis.":"La lanterne projette une gerbe de flammes portée par le vent sur tous les ennemis.")
-                +" Inflige des dégâts magiques, sans soigner le lanceur."
+                +" Inflige des dégâts, sans soigner le lanceur. Toutes ses techniques offensives utilisent sa statistique d’attaque la plus élevée."
             :skill.Tags.Contains(PorteurEarthTalents.Earth(2))?PorteurInnate.EarthDescription:PorteurInnate.Description)
             +(skill.Tags.Contains(PorteurEarthTalents.Earth(2))?" Inflige également Faiblesse.":"")
             +(skill.Tags.Contains(Fire(2))?" Ignore jusqu’à 10 points de garde.":"")

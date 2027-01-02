@@ -26,7 +26,7 @@ public partial class NoOoluth
         StopTownExchange();StopMovement();arts.CancelContext();if(veil.Active)veil.Toggle();veilTint.Hide();veilGround.Hide();
         world.Hide();cartography.HideForCinematic(true);artsButton.Hide();ClearTownActors();
         labCanvas=new CanvasLayer{Name="MotenoLaboratory",Layer=1};AddChild(labCanvas);
-        lab=new NoOoluthLab((f,p)=>{int old=NativeProfile.NoOoluth.LabFloor;NativeProfile.NoOoluth.RememberLab(f,p);if(old>=0&&old!=f)Checkpoint();},LeaveLab,LabInteract,UpcomingSeasons,reduced);
+        lab=new NoOoluthLab((f,p)=>{int old=NativeProfile.NoOoluth.LabFloor;NativeProfile.NoOoluth.RememberLab(f,p);if(old>=0&&old!=f)Checkpoint();},LeaveLab,LabInteract,UpcomingSeasons,reduced,()=>connected?inventory:null);
         labCanvas.AddChild(lab);lab.Mount(floor,at);lab.Tick(0,currentClimate,false,NightAmount,DawnAmount,DuskAmount);UpdateNightFilter();hud.QueueRedraw();Checkpoint();
     }
     void LeaveLab()

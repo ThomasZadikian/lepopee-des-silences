@@ -66,6 +66,7 @@ internal static class ClearingEncounter
         // Scripted introductory duel guarantees the first two lessons can land.
         hero.ApplyEquipmentCombatModifiers(100, 0, 0);
         var wolf=CampaignEnemyCatalog.Spawn(Wolf);
+        if(pickedHerb!=null&&inventory!=null)wolf.ApplyCampaignEncounterVariance(Random.Shared.Next(-3,4));
         var roster = new CombatRoster([hero], [wolf],
             HitCounterDoubleDamageEnabled: false, FirstHitCriticalEnabled: false,
             LowHpDamageAmplificationEnabled: false, DotDurationExtensionTicks: 0,

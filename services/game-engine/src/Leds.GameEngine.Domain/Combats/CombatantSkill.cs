@@ -207,6 +207,11 @@ public sealed record CombatantSkill
             EmotionalRegister);
     }
 
+    public CombatantSkill WithCategory(string category) => new(
+        Key, DisplayName, SkillType, TargetingType, EffectType, ManaCost, ChargeCost, BasePower,
+        Tags, StatusEffects, category, BasePowerIsPercentOfMaxVitality, TacticalRange, TacticalAreaShape,
+        RequiresLineOfSight, Cooldown, IsUltimate, EmotionalRegister);
+
     public CombatantSkill WithEmotionalRegister(EmotionalType register) => new(
         Key, DisplayName, SkillType, TargetingType, EffectType, ManaCost, ChargeCost, BasePower,
         Tags, StatusEffects, Category, BasePowerIsPercentOfMaxVitality, TacticalRange, TacticalAreaShape,

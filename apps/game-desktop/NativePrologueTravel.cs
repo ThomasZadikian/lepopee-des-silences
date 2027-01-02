@@ -312,9 +312,10 @@ internal static class NativePrologueTravel
         var room=NativePrologueInventory.TempleRoomKeys.FirstOrDefault(r=>ScenePath(r)==scene);
         if(room!=null)expectedBag.VisitTempleRoom(room);
         expected=expectedBag.Export();
-        tree.Root.SetMeta(BagKey,System.Text.Json.JsonSerializer.Serialize(expected));
-        if(!NativePrologueInventory.Equivalent(expected,NativeProfile.Inventory.Export())||NativeProfile.DisplayName!="Alix")
+        var current=NativeProfile.Inventory.Export();
+        if(!CampDomainProof.EquivalentAfterWalking(expected,current)||NativeProfile.DisplayName!="Alix")
             throw new InvalidOperationException("L’aller-retour doit préserver l’inventaire, les découvertes, ressources et prénom.");
+        tree.Root.SetMeta(BagKey,System.Text.Json.JsonSerializer.Serialize(current));
     }
     internal static void VerifyCheckpoint(NativePrologueSave.Snapshot checkpoint)
     {

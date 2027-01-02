@@ -26,6 +26,11 @@ internal sealed class GrottoProgress
         if(!Presented||PlantTriggered)return false;
         Encounter=EncounterState.Pending;return true;
     }
+    internal void Escape()
+    {
+        if(!Pending)throw new InvalidOperationException("Rencontre non déclenchée.");
+        Encounter=EncounterState.Unseen;
+    }
     internal bool Complete()
     {
         if(!Pending)return false;

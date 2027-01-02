@@ -597,6 +597,12 @@ public partial class SideBattle
     {
         if(phase=="ready"){HorizonReadyHud();return;}
         portraitTargets.Clear();HorizonTimeline();HorizonParty();
+        if(!Ended&&!IsClearing&&stage!=BattleStage.MinaDream&&phase is "turn" or "enemy-choice" or "action")
+        {
+            var flee=HorizonLayout.FleeButton;
+            HPanel(flee,new Color("141522c7"),HorizonLayout.GlassBorder);
+            LabelAt("Fuir",flee.Position.X,flee.GetCenter().Y+6,HorizonLayout.Font(20),HorizonLayout.Muted,flee.Size.X,true,true);
+        }
         if(phase=="turn"&&cue!=null)
         {
             HPanel(HorizonLayout.TurnBanner,HorizonLayout.Glass,HorizonLayout.GlassBorder);

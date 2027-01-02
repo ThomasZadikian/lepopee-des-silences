@@ -75,7 +75,7 @@ public partial class NoOoluth : Node2D
     bool BaseFree=>!GroveBusy&&!HunterPrompt&&!LabTalking&&!ShopOpen&&!TownTalking&&!WakeActive&&!DreamActive&&!CityActive&&!OpeningActive&&!contemplation&&!notebook.IsOpen&&!menu.Visible&&!cartography.IsOpen&&!RestModal&&!StoryBarrierMessageVisible&&!HotelTalking&&!HotelSleeping&&hotel?.CurrencyBusy!=true;
     bool CanExplore=>BaseFree&&!arts.BlocksMovement&&!HotelActive&&!LabActive;
     ExplorerNotebook.Entry[] Party()=>ExplorerNotebook.Party(connected?NativeProfile.DisplayName:"Porteur",4,inventory)
-        .Where(e=>!NativeProfile.NoOoluth.HizumiMissing||e.Key!="mane").ToArray();
+        .Where(e=>NativePrologueInventory.ForestExplorationParty(NativeProfile.NoOoluth.HizumiMissing).Contains(e.Key)).ToArray();
     internal Vector2 Foot=>pose.Foot;
     internal string Height=>pose.Height;
     internal int Elevation=>pose.Height==NoOoluthTerrain.Upper?1:0;
@@ -156,7 +156,9 @@ public partial class NoOoluth : Node2D
             veil=new(()=>inventory.ArtsIntroduced,()=>inventory);
             hero=new Sprite2D{Name="Porteur",Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};
             ExplorationCharsets.Configure(hero);scenery.AddActor(hero);
-            BuildUi();UpdateProgress(false);RefreshClimateMap();
+            BuildUi();
+            ExplorationEnduranceGauge.Attach(this,()=>hero,()=>connected?inventory:null,()=>CanExplore);
+            UpdateProgress(false);RefreshClimateMap();
             if(pendingClimateTerrain is {} target)PrepareBasinRetreat(target);
             var openingSamples=args.FirstOrDefault(a=>a.StartsWith("--noooluth-opening-samples=",StringComparison.Ordinal));
             bool openingPreview=args.Contains("--noooluth-opening-smoke")||OpeningFilm||openingSamples!=null;
@@ -518,18 +520,24 @@ public partial class NoOoluth : Node2D
         if(motion.LengthSquared()<.01f)return;
         row=Rows[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(motion.X),motion.Y)*4/Mathf.Pi)];flip=motion.X<0;
     }
+    void RecoverForestWalking(float distance)
+    {
+        if(connected)inventory.RecoverWalking(distance,NativePrologueInventory.ForestExplorationParty(NativeProfile.NoOoluth.HizumiMissing));
+    }
     internal void Tick(float dt,bool controls=true,bool layout=true)
     {
-        clock+=dt;StabilizeRegion(dt);AdvanceWave(dt);AdvanceBell(dt);var last=pose;
+        clock+=dt;StabilizeRegion(dt);AdvanceWave(dt);AdvanceBell(dt);var last=pose;float walked=0;
         if(CanExplore&&veil.Advance(dt))Checkpoint();
         var direction=controls&&CanExplore?ExplorationMovement.Direction():Vector2.Zero;
+        var sprint=CanExplore&&connected?inventory.PlanSprint(dt,Speed*dt,direction!=Vector2.Zero||path.Count>0,GameControls.SprintHeld()):(ExplorationEndurance.Frame?)null;
+        float moveBudget=sprint?.Budget??Speed*dt;
         if(direction!=Vector2.Zero)
         {
-            routeNotice=0;StopMovement();pose=terrain.Move(pose,direction,Speed*dt);
+            routeNotice=0;StopMovement();pose=terrain.Move(pose,direction,moveBudget);walked=pose.Foot.DistanceTo(last.Foot);
         }
         else if(CanExplore)
         {
-            float budget=Speed*dt;
+            float budget=moveBudget;
             while(budget>0&&path.TryPeek(out var node))
             {
                 float distance=pose.Foot.DistanceTo(node.Foot);
@@ -540,7 +548,7 @@ public partial class NoOoluth : Node2D
                     if(!Replan())GD.Print($"NOOOLUTH_ROUTE_STOP collision à {pose.Foot} vers {at}, hauteur={pose.Height}");
                     break;
                 }
-                pose=next;budget-=Mathf.Min(distance,budget);
+                walked+=pose.Foot.DistanceTo(next.Foot);pose=next;budget-=Mathf.Min(distance,budget);
                 if(pose.Foot.DistanceTo(node.Foot)<.01f)
                 {
                     if(pose.Height!=node.Height)
@@ -552,6 +560,8 @@ public partial class NoOoluth : Node2D
                 }
             }
         }
+        if(sprint is {} plan)inventory.CompleteSprint(plan,walked);
+        RecoverForestWalking(walked);
         var motion=pose.Foot-last.Foot;float moved=motion.Length();stride+=moved;Face(motion);
         if(moved>0)
         {

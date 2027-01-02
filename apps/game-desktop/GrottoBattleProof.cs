@@ -19,6 +19,16 @@ internal static class GrottoBattleProof
         NativePrologueTravel.VerifyCheckpoint(checkpoint);
         if(NativePrologueSave.Valid(checkpoint with{Scene="folie",TempleLayout=NativePrologueSave.FolieLayout}))
             throw new Exception("Un combat en attente ne doit pas migrer hors de la grotte.");
+        var escape=CampaignBattleTransaction.Begin(inventory,checkpoint,CampaignEncounters.Salamander);
+        for(int i=0;i<8&&escape.Session.View.Status=="Active"&&!escape.Session.View.CanFlee;i++)
+            escape.Session.Send(new("pass",escape.Session.View.ActiveCombatantId!.Value)).GetAwaiter().GetResult();
+        if(!escape.Session.View.CanFlee)throw new Exception("Le rang arrière doit autoriser la fuite de la Salamandre.");
+        escape.Session.Send(new("flee",escape.Session.View.ActiveCombatantId!.Value)).GetAwaiter().GetResult();
+        var escaped=escape.Finish("Escaped")??throw new Exception("La fuite doit reprendre la grotte.");
+        var copy=NativePrologueInventory.Restore(escaped.Bag);
+        if(!copy.Grotto.Presented||copy.Grotto.PlantTriggered||copy.Grotto.Resolved||copy.Experience.Export()?.Receipts.Contains("win/grotto.salamander")==true||!copy.Grotto.Begin())
+            throw new Exception("La fuite doit permettre de retenter le boss sans valider la victoire.");
+        Godot.GD.Print("GROTTO_ESCAPE_RETRY_OK");
         var tx=CampaignBattleTransaction.Begin(inventory,checkpoint,CampaignEncounters.Salamander);
         var battle=tx.Session.Run.RequireActiveTacticalCombat();
         foreach(var ally in battle.Allies)ally.DebugSetVitals(1,0);

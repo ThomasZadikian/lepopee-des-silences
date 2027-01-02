@@ -17,7 +17,7 @@ internal static class CampaignEncounters
     static string Name(NativePrologueSave.Snapshot checkpoint)=>string.IsNullOrWhiteSpace(checkpoint.Name)?"Porteur":checkpoint.Name.Trim();
     internal static readonly CampaignEncounterDefinition Folie=new("folie",BattleStage.PrologueEncounter,_=>"Souterrains · La Folie",
         (save,bag)=>save.Scene=="folie"&&bag.ArtsIntroduced&&bag.FolieEncounters.Pending,
-        (save,bag)=>PrologueFollyEncounter.Start(Name(save),DateTimeOffset.UtcNow,bag,bag.FolieEncounters.Formation),
+        (save,bag)=>PrologueFollyEncounter.Start(Name(save),DateTimeOffset.UtcNow,bag,bag.FolieEncounters.Formation,liveEncounter:true),
         (save,bag)=>"folie."+checked(bag.FolieEncounters.Completed+1),
         (save,bag,session)=>
         {
@@ -26,7 +26,7 @@ internal static class CampaignEncounters
         });
     internal static readonly CampaignEncounterDefinition Annex=new("annex",BattleStage.AnnexEncounter,save=>NativePrologueTravel.RoomName(save.Scene),
         (save,bag)=>AnnexEncounterLedger.Eligible(save.Scene)&&bag.AnnexEncounters.EncounterPending(save.Scene),
-        (save,bag)=>PrologueFollyEncounter.StartAnnex(Name(save),DateTimeOffset.UtcNow,bag,bag.AnnexEncounters.Read(save.Scene)!),
+        (save,bag)=>PrologueFollyEncounter.StartAnnex(Name(save),DateTimeOffset.UtcNow,bag,bag.AnnexEncounters.Read(save.Scene)!,liveEncounter:true),
         (save,bag)=>AnnexEncounterLedger.Receipt(bag.AnnexEncounters.Read(save.Scene)!),
         (save,bag,session)=>
         {
@@ -35,7 +35,7 @@ internal static class CampaignEncounters
         });
     internal static readonly CampaignEncounterDefinition Salamander=new("grotto.salamander",BattleStage.GrottoEncounter,_=>"Grotte · Salamandre géante",
         (save,bag)=>save.Scene=="grotte"&&bag.Grotto.Pending,
-        (save,bag)=>PrologueFollyEncounter.StartSalamander(Name(save),DateTimeOffset.UtcNow,bag),
+        (save,bag)=>PrologueFollyEncounter.StartSalamander(Name(save),DateTimeOffset.UtcNow,bag,liveEncounter:true),
         (_,_)=>"grotto.salamander",
         (save,bag,session)=>
         {
@@ -45,12 +45,12 @@ internal static class CampaignEncounters
     internal static readonly CampaignEncounterDefinition Ghost=new(NativePrologueInventory.RelicBattleReceipt,BattleStage.AnnexEncounter,
         _=>"Chambre retirée · Fantôme des vieilles guerres",
         (save,bag)=>save.Scene=="annexe-chambre-cachee"&&bag.RelicAvailable&&!bag.RelicDefeated,
-        (save,bag)=>PrologueFollyEncounter.StartWithEnemies(save.Name??"Porteur",DateTimeOffset.UtcNow,bag,NativePrologueInventory.RelicBattleReceipt,[CampaignEnemyCatalog.Spawn(GhostEnemySkills.Ghost)]),
+        (save,bag)=>PrologueFollyEncounter.StartWithEnemies(save.Name??"Porteur",DateTimeOffset.UtcNow,bag,NativePrologueInventory.RelicBattleReceipt,[CampaignEnemyCatalog.Spawn(GhostEnemySkills.Ghost)],liveEncounter:true),
         (_,_)=>NativePrologueInventory.RelicBattleReceipt,
         (save,bag,session)=>{bag.MarkRelicVictory(session);return save;});
     internal static readonly CampaignEncounterDefinition Marsh=new(MarshHunter.Key,BattleStage.Marsh,_=>"Marécage · Guette-vase",
         (save,bag)=>save.Scene=="noooluth"&&NoOoluthProgress.Restore(save.NoOoluth) is {CityLabBriefed:true,HunterGone:false,RegionId:"marsh"},
-        (save,bag)=>PrologueFollyEncounter.StartHunter(save.Name??"Porteur",DateTimeOffset.UtcNow,bag),
+        (save,bag)=>PrologueFollyEncounter.StartHunter(save.Name??"Porteur",DateTimeOffset.UtcNow,bag,liveEncounter:true),
         (_,_)=>MarshHunter.Key,
         (save,bag,session)=>
         {
@@ -97,6 +97,17 @@ internal sealed class CampaignBattleTransaction
     {
         if(ended||Session.View.Status!=status||status=="Active")throw new InvalidOperationException("Verdict de rencontre invalide : "+definition.Key);
         ended=true;
+        if(status=="Escaped")
+        {
+            // Escape never pays XP and never marks a quest or boss as defeated.
+            // Retain already spent HP/MP/items and return to the real world.
+            if(definition==CampaignEncounters.Folie)Inventory.FolieEncounters.Escape();
+            else if(definition==CampaignEncounters.Annex)Inventory.AnnexEncounters.Escape(checkpoint.Scene);
+            else if(definition==CampaignEncounters.Salamander)Inventory.Grotto.Escape();
+            var escaped=checkpoint with {Bag=Inventory.Export()};
+            if(!NativePrologueSave.Valid(escaped))throw new InvalidOperationException("Checkpoint de fuite invalide.");
+            return escaped;
+        }
         if(status!="Completed")return definition.ResumeOnLoss?checkpoint:null;
         if(Inventory.CommitExperience(Session,receipt).Count==0)throw new InvalidOperationException("Récompense de victoire manquante : "+receipt);
         var completed=definition.Victory(checkpoint,Inventory,Session) with{Bag=Inventory.Export()};

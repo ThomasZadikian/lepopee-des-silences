@@ -43,7 +43,7 @@ public sealed class ChangeRunTalentsTests
         member.TalentTree.Should().NotBeNull();
         var tree = member.TalentTree!;
         tree.Innate.Key.Should().Be(PorteurInnate.Key);
-        tree.Innate.Description.Should().Contain("dégâts magiques").And.Contain("50 %");
+        tree.Innate.Description.Should().Contain("statistique d’attaque la plus élevée").And.Contain("50 %");
         tree.Branches.Select(branch => branch.Name).Should().Equal("Maîtrise du feu", "Maîtrise de la terre", "Maîtrise du vent");
         var rupture = tree.Branches.Single(branch => branch.Name == "Maîtrise de la terre").Talents;
         rupture[0].Key.Should().Be(selectedKeys[0]);

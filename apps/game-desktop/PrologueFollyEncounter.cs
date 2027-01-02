@@ -24,24 +24,24 @@ internal static class PrologueFollyEncounter
         return SideBattleSession.StartScenario(Start(NativeProfile.DisplayName,DateTimeOffset.UtcNow,inventory),inventory);
     }
 
-    internal static Run Start(string name,DateTimeOffset now,NativePrologueInventory inventory,int formation=0)
+    internal static Run Start(string name,DateTimeOffset now,NativePrologueInventory inventory,int formation=0,bool liveEncounter=false)
     {
         Combatant[] enemies=CampaignEncounterPopulation.Folie(formation).Select(key=>CampaignEnemyCatalog.Spawn(key)).ToArray();
-        return StartWithEnemies(name,now,inventory,Key,enemies);
+        return StartWithEnemies(name,now,inventory,Key,enemies,liveEncounter:liveEncounter);
     }
 
-    internal static Run StartHunter(string name,DateTimeOffset now,NativePrologueInventory inventory)
-        =>StartWithEnemies(name,now,inventory,MarshHunter.Key,[CampaignEnemyCatalog.Spawn(MarshHunter.Key)]);
+    internal static Run StartHunter(string name,DateTimeOffset now,NativePrologueInventory inventory,bool liveEncounter=false)
+        =>StartWithEnemies(name,now,inventory,MarshHunter.Key,[CampaignEnemyCatalog.Spawn(MarshHunter.Key)],liveEncounter:liveEncounter);
 
-    internal static Run StartSalamander(string name,DateTimeOffset now,NativePrologueInventory inventory)
-        =>StartWithEnemies(name,now,inventory,"intro-salamandre",[CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey)]);
+    internal static Run StartSalamander(string name,DateTimeOffset now,NativePrologueInventory inventory,bool liveEncounter=false)
+        =>StartWithEnemies(name,now,inventory,"intro-salamandre",[CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey)],liveEncounter:liveEncounter);
 
-    internal static Run StartAnnex(string name,DateTimeOffset now,NativePrologueInventory inventory,AnnexEncounterLedger.Room encounter)
+    internal static Run StartAnnex(string name,DateTimeOffset now,NativePrologueInventory inventory,AnnexEncounterLedger.Room encounter,bool liveEncounter=false)
         =>StartWithEnemies(name,now,inventory,AnnexEncounterLedger.Receipt(encounter),
-            encounter.Enemies.Select(e=>CampaignEnemyCatalog.Find(e.Species)?.Variants==true?CampaignEnemyCatalog.Spawn(e.Species,e.Branch,e.Rarity):CampaignEnemyCatalog.Spawn(e.Species)).ToArray());
+            encounter.Enemies.Select(e=>CampaignEnemyCatalog.Find(e.Species)?.Variants==true?CampaignEnemyCatalog.Spawn(e.Species,e.Branch,e.Rarity):CampaignEnemyCatalog.Spawn(e.Species)).ToArray(),liveEncounter:liveEncounter);
 
     internal static Run StartWithEnemies(string name,DateTimeOffset now,NativePrologueInventory inventory,string seed,Combatant[] enemies,
-        (string Owner,IReadOnlyCollection<string> Keys)? previewTalents=null)
+        (string Owner,IReadOnlyCollection<string> Keys)? previewTalents=null,bool liveEncounter=false)
     {
         int? DraftPoints(string key)=>previewTalents is {} draft&&draft.Owner==(key=="porteur"?"character.player.self":"character."+key)?draft.Keys.Count:null;
         var p=inventory.EffectiveStatsFor("porteur",DraftPoints("porteur"));
@@ -82,11 +82,13 @@ internal static class PrologueFollyEncounter
             if(evasion>0)ally.ApplyStatusEffect(CombatStatusEffect.Create(Combatant.EquipmentEvasionKey,"Esquive de l’équipement",StatusEffectKind.StatModifier,0,1,evasion,stat:CombatStat.Evasion,isPermanent:true));
             return ally;
         }).ToArray();
+        if(liveEncounter)
+            foreach(var enemy in enemies)enemy.ApplyCampaignEncounterVariance(Random.Shared.Next(-3,4));
         var roster=new CombatRoster(allies,enemies,
             HitCounterDoubleDamageEnabled:false,FirstHitCriticalEnabled:false,LowHpDamageAmplificationEnabled:false,
             DotDurationExtensionTicks:0,DuelDamageAsymmetryEnabled:false,DotMagnitudeBonus:0,HealingBlocked:false,
             FalaiseWindEnabled:false,PostDeathBasicAttackOnlyEnabled:false,TapisPropreEnabled:false,ThirdCupHealCorruptionEnabled:false,
-            PresentationsEnabled:false,MiroirEnabled:false,ForgottenSkillKey:null,CampaignBalance:true);
+            PresentationsEnabled:false,MiroirEnabled:false,ForgottenSkillKey:null,CampaignBalance:true,CampaignFleeAllowed:liveEncounter);
         run.StartTacticalCombat(new TacticalCombatFactory().CreateFromRoster(CombatId.New(),roster,room,site.Id,run,now.UtcDateTime));
         return run;
     }

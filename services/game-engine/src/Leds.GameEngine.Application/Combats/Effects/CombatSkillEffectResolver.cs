@@ -790,7 +790,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         foreach(var target in battle.Allies.Concat(battle.Enemies).Where(t=>hits.Contains(t.Id.Value)
             &&t.Side!=actor.Side&&!t.IsDefeated&&!AnnexEnemySkills.IsBurrowed(t)).ToArray())
         {
-            var mark=battle.UsesCampaignBalance?PorteurEarthTalents.Mark with {Magnitude=CampaignCombatBalance.Damage(PorteurEarthTalents.TickPower,actor.EffectiveMagicAttack,target.EffectiveMagicDefense)}:PorteurEarthTalents.Mark;
+            var mark=battle.UsesCampaignBalance?PorteurEarthTalents.Mark with {Magnitude=CampaignCombatBalance.Damage(PorteurEarthTalents.TickPower,CampaignCombatBalance.AttackStat(actor,skill),CampaignCombatBalance.DefenseStat(actor,skill,target))}:PorteurEarthTalents.Mark;
             ApplyStatusEffectSpec(battle,skill,mark,target,actor);
             if(!PorteurEarthTalents.ConsumeFullMark(target))continue;
             log.Add(CreateLog("EarthMarkBurst",$"La Marque terrestre de {target.DisplayName} explose.",actor,skill,[target]));
@@ -983,7 +983,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             sourceActionName: skill.DisplayName,
             sourceCasterName: caster.DisplayName,
             sourceIsPhysical: spec.Kind == StatusEffectKind.DamageOverTime
-                && string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)));
+                && (combat is TacticalCombat {UsesCampaignBalance:true}? CampaignCombatBalance.DamageForm(caster,skill).Category=="Physical":string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase))));
     }
 
     /// <returns>The ids of every target actually struck (not missed) by this skill.</returns>
@@ -1002,6 +1002,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         List<TacticalCombatEventDto>? talentEvents = null, bool heroicFlurryFinisher = false, bool guaranteedHit=false)
     {
         riposte = null;
+        if(combat is TacticalCombat {UsesCampaignBalance:true})skill=CampaignCombatBalance.DamageForm(actor,skill);
         if(combat is TacticalCombat golemBattle&&MinaEarthTalents.IsDirectHostile(actor,skill)&&targets.Count==1&&golemBattle.ActiveMinaGolem is {} summoned)
             targets=[summoned];
         // Attacks invoked by special techniques and reactions also use the
@@ -1713,6 +1714,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (TacticalBasicAttack.Is(skill))
             return PreviewBasicAttack(combat, actor, skill, target);
 
+        if(combat.UsesCampaignBalance)skill=CampaignCombatBalance.DamageForm(actor,skill);
         if (combat.IsPorteurFlurry(actor, skill))
             return PreviewPorteurFlurry(combat, actor, skill, target);
 
@@ -1811,13 +1813,15 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     // missing recipient means exactly zero defense and zero incoming reduction.
     private static int ResolveTacticalPower(ICombatContext combat, Combatant actor, CombatantSkill skill, Combatant? target)
     {
+        var campaign=combat is TacticalCombat {UsesCampaignBalance:true};
+        if(campaign)skill=CampaignCombatBalance.DamageForm(actor,skill);
         var isMagic = string.Equals(skill.Category, "Magic", StringComparison.OrdinalIgnoreCase);
         var attack = isMagic ? actor.EffectiveMagicAttack : actor.EffectiveAttackPower;
         if(skill.Key==MinaEarthTalents.Rengorgement&&CampaignStatusCatalog.Stacks(actor,CampaignStatusCatalog.GalvanizedKey)==0)
             attack+=MinaCombatKit.Percent(actor.BaseStatSnapshot.AttackPower,CampaignStatusCatalog.GalvanizedAttackPercent);
         var defense = isMagic ? target?.EffectiveMagicDefense : target?.EffectiveDefense;
         return ApplyStatMultiplier(
-            combat is TacticalCombat {UsesCampaignBalance:true}
+            campaign
                 ?CampaignCombatBalance.Damage(MinaEarthTalents.Power(actor,skill,target),attack,defense??CampaignCombatBalance.ReferenceDefense)
                 :TacticalDamageFormula.CalculateBaseDamage(MinaEarthTalents.Power(actor,skill,target), attack, defense ?? 0),
             MagicCategoryDamageMultiplier(skill, actor, target)

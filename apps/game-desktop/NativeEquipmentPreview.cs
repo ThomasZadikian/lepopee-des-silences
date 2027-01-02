@@ -54,6 +54,7 @@ internal sealed partial class NativePrologueInventory
         Add("Focus",now.Focus,next.Focus);
         Add("Garde",now.StartingGuard,next.StartingGuard);
         Add("Esquive",GearBonuses(hero).Evasion,bonus.Evasion);
+        Add("Endurance",MaxEnduranceFor(hero),Math.Max(1,ExplorationEndurance.BaseCapacity+bonus.Endurance));
         var special=previous?.Key==NoOoluthEquipment.EmperorTrinket&&candidate?.Key!=previous.Key
             ?"Effet perdu · "+previous.EffectLabel:null;
         return new(previous?.Name,delta.ToArray(),Math.Max(0,VitalityFor(hero)-next.MaxVitality),

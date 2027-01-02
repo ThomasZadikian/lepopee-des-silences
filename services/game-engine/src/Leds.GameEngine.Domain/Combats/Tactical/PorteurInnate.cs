@@ -5,8 +5,8 @@ public static class PorteurInnate
 {
     public const string Key = "skill.porteur.perce-nuit";
     public const string Name = "Perce-nuit";
-    public const string Description = "Lance une gerbe de flamme depuis la lanterne sur l’ennemi ciblé. Inflige des dégâts magiques et soigne le lanceur pour 50 % des dégâts infligés.";
-    public const string EarthDescription = "Lance un projectile de terre depuis la lanterne sur l’ennemi ciblé. Inflige des dégâts magiques et soigne le lanceur pour 50 % des dégâts infligés.";
+    public const string Description = "Lance une gerbe de flamme depuis la lanterne sur l’ennemi ciblé. Inflige des dégâts et soigne le lanceur pour 50 % des dégâts infligés. Toutes ses techniques offensives utilisent sa statistique d’attaque la plus élevée.";
+    public const string EarthDescription = "Lance un projectile de terre depuis la lanterne sur l’ennemi ciblé. Inflige des dégâts et soigne le lanceur pour 50 % des dégâts infligés. Toutes ses techniques offensives utilisent sa statistique d’attaque la plus élevée.";
     // Provisional tuning, pending the complete redesign of the Porteur's talents.
     public const int Power = 18;
     public const int ManaCost = 8;

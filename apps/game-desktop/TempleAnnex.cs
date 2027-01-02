@@ -83,6 +83,7 @@ public partial class TempleAnnex : Node2D
             gatherables=SceneGatherables.Mount(data,this,world,hud,scenery,()=>NativeProfile.Inventory,()=>foot,
                 ()=>CanExplore,()=>path.Count==0,Go,path.Clear,Save,reduced);
             bool windowed=link.Parent is "temple" or "gallery";
+            ExplorationEnduranceGauge.Attach(this,()=>hero,()=>connected?NativeProfile.Inventory:null,()=>CanExplore);
             WorldTimePresentation.Attach(this,world,windowed?WorldTimePresentation.Exposure.Windowed:WorldTimePresentation.Exposure.None,
                 ()=>foot,()=>connected&&CanExplore,Save,
                 windowed?()=>WorldTimePresentation.Lamps(scenery):null,windowed?scenery.SetNaturalLight:null,live:connected,radarGrid:()=>Grid);
@@ -179,8 +180,8 @@ public partial class TempleAnnex : Node2D
             if(EncounterEnabled&&NativeProfile.Inventory.AnnexEncounters.EncounterPending(link.Key)){BeginEncounter();return;}
             if(veil.Advance(dt))Save();
             var direction=controls?ExplorationMovement.Direction():Vector2.Zero;
-            if(direction!=Vector2.Zero){supplyChest?.Cancel();gatherables?.Cancel();relicPending=false;libraryPending=0;prayerPending=false;path.Clear();foot=ExplorationMovement.Move(foot,direction,185*dt,Grid.Can);}
-            else foot=ExplorationMovement.Follow(foot,path,185*dt,Grid.Can,out _);
+            if(direction!=Vector2.Zero){supplyChest?.Cancel();gatherables?.Cancel();relicPending=false;libraryPending=0;prayerPending=false;path.Clear();foot=ExplorationMovement.MovePlayer(foot,direction,185*dt,Grid.Can,connected?NativeProfile.Inventory:null,dt:dt);}
+            else foot=ExplorationMovement.FollowPlayer(foot,path,185*dt,Grid.Can,out _,connected?NativeProfile.Inventory:null,dt:dt);
             supplyChest?.Tick(dt);gatherables?.Tick(dt);TickLibrary();TickRelic(dt,previous);TickPrayer();
             if(encounterOpening)return;
             if(LibraryDialogueOpen||RelicDialogueOpen||PrayerDialogueOpen){Layout(0,dt);return;}

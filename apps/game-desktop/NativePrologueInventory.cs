@@ -132,7 +132,7 @@ internal sealed partial class NativePrologueInventory
     internal static readonly string[] HerbSites=["herbe-ouest","herbe-sud","herbe-est"];
     internal sealed record PickupRecord(string Site,Guid ItemId,DateTime CreatedAtUtc,bool Consumed=false);
     internal sealed record CompanionResource(string Key,int Vitality,int Mana);
-    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups,bool PriestessReceived=false,bool PriestessPending=false,bool PriestessInscriptionRead=false,bool ArtsIntroduced=false,string[]? CompanionConversations=null,bool CompanionsTutorialSeen=false,bool TemplePresented=false,CompanionResource[]? Companions=null,bool LensNoteObserved=false,bool LensNoteTranslated=false,bool LensRockObserved=false,bool LensRockMoved=false,string[]? AnalyzedEnemyKeys=null,FolieEncounterMeter.Snapshot? FolieEncounter=null,GrottoProgress.Snapshot? Grotto=null,bool FernIntroComplete=false,bool FernRuneObserved=false,bool FernPlantObserved=false,string? FernRingOwner=null,bool HotelCrystalCollected=false,int PalaceShards=0,ForestGear[]? ForestEquipment=null,string[]? ExplorerKitOwners=null,MerchantSupply[]? MerchantSupplies=null,JourneySnapshot? Experience=null,AnnexEncounterLedger.Room[]? AnnexEncounters=null,QuestTracking.Snapshot? Quests=null,string[]? TempleRooms=null,int LibraryBooks=-1,bool RelicDefeated=false,bool LensRatHealed=false,bool RelicWarningSeen=false,int BalanceVersion=0);
+    internal sealed record Snapshot(int Vitality,int Mana,PickupRecord[] Pickups,bool PriestessReceived=false,bool PriestessPending=false,bool PriestessInscriptionRead=false,bool ArtsIntroduced=false,string[]? CompanionConversations=null,bool CompanionsTutorialSeen=false,bool TemplePresented=false,CompanionResource[]? Companions=null,bool LensNoteObserved=false,bool LensNoteTranslated=false,bool LensRockObserved=false,bool LensRockMoved=false,string[]? AnalyzedEnemyKeys=null,FolieEncounterMeter.Snapshot? FolieEncounter=null,GrottoProgress.Snapshot? Grotto=null,bool FernIntroComplete=false,bool FernRuneObserved=false,bool FernPlantObserved=false,string? FernRingOwner=null,bool HotelCrystalCollected=false,int PalaceShards=0,ForestGear[]? ForestEquipment=null,string[]? ExplorerKitOwners=null,MerchantSupply[]? MerchantSupplies=null,JourneySnapshot? Experience=null,AnnexEncounterLedger.Room[]? AnnexEncounters=null,QuestTracking.Snapshot? Quests=null,string[]? TempleRooms=null,int LibraryBooks=-1,bool RelicDefeated=false,bool LensRatHealed=false,bool RelicWarningSeen=false,int BalanceVersion=0,double WalkingRecoveryDistance=0,double? Endurance=null,bool EnduranceExhausted=false);
     internal QuestTracking Quests {get;private set;}=new();
     internal FolieEncounterMeter FolieEncounters {get;}=new();
     internal AnnexEncounterLedger AnnexEncounters {get;}=new();
@@ -167,6 +167,7 @@ internal sealed partial class NativePrologueInventory
     internal void RefreshTalentResources()=>UpdateRingCaps();
     void UpdateRingCaps()
     {
+        endurance.Clamp(MaxEnduranceFor("porteur"));
         var p=EffectiveStatsFor("porteur");player.ReplaceEffectiveStats(p.MaxVitality,p.Mana,player.Charge);
         foreach(var (key,resource) in companions)
         {var stat=EffectiveStatsFor(key);resource.ReplaceEffectiveStats(stat.MaxVitality,stat.Mana,resource.Charge);}
@@ -239,8 +240,47 @@ internal sealed partial class NativePrologueInventory
     internal int VitalityFor(string key)=>Resource(key)?.CurrentVitality??0;
     internal int ManaFor(string key)=>Resource(key)?.Mana??0;
     internal int MaxManaFor(string key)=>Resource(key)?.MaxMana??0;
+    private readonly ExplorationEndurance endurance=new();
+    internal int MaxEnduranceFor(string hero)=>Math.Max(1,ExplorationEndurance.BaseCapacity+GearBonuses(hero).Endurance);
+    internal double Endurance=>endurance.Current;
+    internal ExplorationEndurance.Frame PlanSprint(float dt,float budget,bool moving,bool held)
+        =>endurance.Plan(dt,budget,moving,held,MaxEnduranceFor("porteur"));
+    internal void CompleteSprint(ExplorationEndurance.Frame frame,float walked)
+        =>endurance.Complete(frame,walked,MaxEnduranceFor("porteur"));
+    private double walkingRecoveryDistance;
+    private static readonly string[] SoloExploration=["porteur"], PartialExploration=["porteur","mane"],
+        FullExploration=["porteur","mane","thomas","mina"], NoOoluthExploration=["porteur","thomas","mina"];
+    internal static IReadOnlyList<string> ExplorationParty(int phase)=>phase>=3?FullExploration:phase>=2?PartialExploration:SoloExploration;
+    internal static IReadOnlyList<string> ForestExplorationParty(bool hizumiMissing)=>hizumiMissing?NoOoluthExploration:FullExploration;
+
+    // Same physical unit as the encounter meter. Fractional walking distance
+    // survives room transitions and save/load, not animation/frame boundaries.
+    internal void RecoverWalking(float distanceWorld,IReadOnlyCollection<string>? activeParty=null)
+    {
+        if(!float.IsFinite(distanceWorld)||distanceWorld<0)throw new ArgumentOutOfRangeException(nameof(distanceWorld));
+        if(distanceWorld==0)return;
+        var party=activeParty??FullExploration;
+        bool NeedsRecovery(PlayerRuntimeState member)=>!member.IsDefeated&&(member.CurrentVitality<member.MaxVitality||member.Mana<member.MaxMana);
+        if(!party.Any(key=>Resource(key) is {} member&&NeedsRecovery(member))){walkingRecoveryDistance=0;return;}
+        double total=walkingRecoveryDistance+distanceWorld;
+        var units=EncounterDistance.DefaultUnits;
+        int steps=(int)Math.Min(int.MaxValue,Math.Floor(total/units));
+        walkingRecoveryDistance=total%units;
+        if(steps<=0)return;
+        foreach(var key in party.Distinct(StringComparer.Ordinal))
+        {
+            if(Resource(key) is not {} member||member.IsDefeated)continue;
+            int hp=Math.Min(steps,member.MaxVitality-member.CurrentVitality);
+            int mp=Math.Min(steps,member.MaxMana-member.Mana);
+            if(hp>0)member.Heal(hp);
+            if(mp>0)member.GainMana(mp);
+        }
+        if(!party.Any(key=>Resource(key) is {} member&&NeedsRecovery(member)))walkingRecoveryDistance=0;
+    }
+
     internal void RestoreAtInn(IEnumerable<string> activeParty)
     {
+        if(activeParty.Contains("porteur"))endurance.Fill(MaxEnduranceFor("porteur"));
         foreach(var key in activeParty.Distinct(StringComparer.Ordinal))
             if(Resource(key) is {} member)member.SyncFromCombat(member.MaxVitality,member.Guard,member.MaxMana,member.Charge);
     }
@@ -381,12 +421,12 @@ internal sealed partial class NativePrologueInventory
     }
 
     internal Snapshot Export()=>new(Vitality,Mana,collected.OrderBy(p=>p.Key,StringComparer.Ordinal)
-        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen,TemplePresented,companions.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new CompanionResource(c.Key,c.Value.CurrentVitality,c.Value.Mana)).ToArray(),LensNoteObserved,LensNoteTranslated,LensRockObserved,LensRockMoved,analyzedEnemies.Order(StringComparer.OrdinalIgnoreCase).ToArray(),FolieEncounters.Export(),Grotto.Export(),FernIntroComplete,FernRuneObserved,FernPlantObserved,FernRingOwner,HotelCrystalCollected,PalaceShards,forestGear.OrderBy(g=>g.Id).ToArray(),explorerKitOwners.Order(StringComparer.Ordinal).ToArray(),ExportMerchantSupplies(),Experience.Export(),AnnexEncounters.Export(),Quests.Export(),ExportTempleRooms(),LibraryBooksRead,RelicDefeated,LensRatHealed,RelicWarningSeen,3);
+        .Select(p=>new PickupRecord(p.Key,p.Value.Id.Value,p.Value.CreatedAtUtc,p.Value.Quantity==0)).ToArray(),PriestessReceived,PriestessPending,PriestessInscriptionRead,ArtsIntroduced,companionConversations.Order(StringComparer.Ordinal).ToArray(),CompanionsTutorialSeen,TemplePresented,companions.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new CompanionResource(c.Key,c.Value.CurrentVitality,c.Value.Mana)).ToArray(),LensNoteObserved,LensNoteTranslated,LensRockObserved,LensRockMoved,analyzedEnemies.Order(StringComparer.OrdinalIgnoreCase).ToArray(),FolieEncounters.Export(),Grotto.Export(),FernIntroComplete,FernRuneObserved,FernPlantObserved,FernRingOwner,HotelCrystalCollected,PalaceShards,forestGear.OrderBy(g=>g.Id).ToArray(),explorerKitOwners.Order(StringComparer.Ordinal).ToArray(),ExportMerchantSupplies(),Experience.Export(),AnnexEncounters.Export(),Quests.Export(),ExportTempleRooms(),LibraryBooksRead,RelicDefeated,LensRatHealed,RelicWarningSeen,3,walkingRecoveryDistance,endurance.SaveValue(MaxEnduranceFor("porteur")),endurance.Exhausted);
 
     internal static bool Valid(Snapshot? snapshot)
     {
         if(snapshot is null)return true; // legacy save
-        if(snapshot.BalanceVersion is not (0 or 2 or 3))return false;
+        if(snapshot.BalanceVersion is not (0 or 2 or 3)||!double.IsFinite(snapshot.WalkingRecoveryDistance)||snapshot.WalkingRecoveryDistance<0||snapshot.WalkingRecoveryDistance>=EncounterDistance.DefaultUnits||snapshot.Endurance is {} stamina&&(!double.IsFinite(stamina)||stamina<0))return false;
         if(!snapshot.ArtsIntroduced&&(snapshot.Experience?.Receipts??[]).Contains("find/"+SilentPrayerId,StringComparer.Ordinal))return false;
         if(!ValidSupplyChests(snapshot)||!ValidArtsQuest(snapshot)||!ValidExpeditionRewards(snapshot)||!ValidLibraryProgress(snapshot)||!ValidRelicProgress(snapshot)||!ValidTempleExploration(snapshot)||!QuestTracking.Valid(snapshot.Quests)||!JourneyExperience.Valid(snapshot.Experience)||snapshot.PalaceShards<0||snapshot.HotelCrystalCollected&&!snapshot.ArtsIntroduced||!ValidForestGear(snapshot)||!ValidMerchantSupplies(snapshot)||!ValidResourceCaps(snapshot))return false;
         var stats=Stats;
@@ -430,6 +470,7 @@ internal sealed partial class NativePrologueInventory
         if(snapshot is {PalaceShards:>0})inventory.wallet.AwardCurrency(snapshot.PalaceShards);
         inventory.analyzedEnemies.UnionWith(snapshot?.AnalyzedEnemyKeys??[]);
         inventory.FolieEncounters.Restore(snapshot?.FolieEncounter);
+        inventory.walkingRecoveryDistance=snapshot?.WalkingRecoveryDistance??0;
         inventory.AnnexEncounters.Restore(snapshot?.AnnexEncounters);
         inventory.Grotto.Restore(snapshot?.Grotto);
         inventory.FernIntroComplete=snapshot?.FernIntroComplete??false;
@@ -459,6 +500,7 @@ internal sealed partial class NativePrologueInventory
         foreach(var record in snapshot?.Pickups??[])inventory.collected.Add(record.Site,CreatePickup(record));
         inventory.purchasedSupplies.AddRange((snapshot?.MerchantSupplies??[]).Select(CreateMerchantSupply));
         inventory.UpdateRingCaps();
+        inventory.endurance.Restore(snapshot?.Endurance,snapshot?.EnduranceExhausted??false,inventory.MaxEnduranceFor("porteur"));
         if(snapshot!=null){var resources=MigrateResources(snapshot,"porteur",snapshot.Vitality,snapshot.Mana,inventory.EffectiveStatsFor("porteur"));inventory.player.SyncFromCombat(resources.HP,0,resources.MP,0);}
         return inventory;
     }
@@ -477,7 +519,7 @@ internal sealed partial class NativePrologueInventory
     }
 
     private static bool EquivalentSameScale(Snapshot a,Snapshot b)=>
-        a.LensRatHealed==b.LensRatHealed&&a.RelicWarningSeen==b.RelicWarningSeen&&a.RelicDefeated==b.RelicDefeated&&a.LibraryBooks==b.LibraryBooks&&(a.TempleRooms??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.TempleRooms??[])&&QuestTracking.Equivalent(a.Quests,b.Quests)&&JourneyExperience.Equivalent(a.Experience,b.Experience)&&AnnexEncounterLedger.Equivalent(a.AnnexEncounters,b.AnnexEncounters)&&
+        a.Endurance==b.Endurance&&a.EnduranceExhausted==b.EnduranceExhausted&&a.WalkingRecoveryDistance==b.WalkingRecoveryDistance&&a.LensRatHealed==b.LensRatHealed&&a.RelicWarningSeen==b.RelicWarningSeen&&a.RelicDefeated==b.RelicDefeated&&a.LibraryBooks==b.LibraryBooks&&(a.TempleRooms??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.TempleRooms??[])&&QuestTracking.Equivalent(a.Quests,b.Quests)&&JourneyExperience.Equivalent(a.Experience,b.Experience)&&AnnexEncounterLedger.Equivalent(a.AnnexEncounters,b.AnnexEncounters)&&
         (a.MerchantSupplies??[]).OrderBy(g=>g.ItemId).SequenceEqual((b.MerchantSupplies??[]).OrderBy(g=>g.ItemId))&&
         (a.ForestEquipment??[]).OrderBy(g=>g.Id).SequenceEqual((b.ForestEquipment??[]).OrderBy(g=>g.Id))&&(a.ExplorerKitOwners??[]).ToHashSet(StringComparer.Ordinal).SetEquals(b.ExplorerKitOwners??[])&&a.HotelCrystalCollected==b.HotelCrystalCollected&&a.PalaceShards==b.PalaceShards&&a.FernRingOwner==b.FernRingOwner&&a.FernRuneObserved==b.FernRuneObserved&&a.FernPlantObserved==b.FernPlantObserved&&a.FernIntroComplete==b.FernIntroComplete&&a.Grotto==b.Grotto&&a.FolieEncounter==b.FolieEncounter&&(a.AnalyzedEnemyKeys??[]).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(b.AnalyzedEnemyKeys??[])&&a.LensNoteObserved==b.LensNoteObserved&&a.LensNoteTranslated==b.LensNoteTranslated&&a.LensRockObserved==b.LensRockObserved&&a.LensRockMoved==b.LensRockMoved&&a.TemplePresented==b.TemplePresented&&a.Vitality==b.Vitality&&a.Mana==b.Mana&&a.ArtsIntroduced==b.ArtsIntroduced&&a.PriestessInscriptionRead==b.PriestessInscriptionRead&&a.PriestessReceived==b.PriestessReceived&&a.PriestessPending==b.PriestessPending&&a.Pickups.SequenceEqual(b.Pickups)&&a.CompanionsTutorialSeen==b.CompanionsTutorialSeen&&
         (a.Companions??DefaultCompanions()).OrderBy(x=>x.Key,StringComparer.Ordinal).SequenceEqual((b.Companions??DefaultCompanions()).OrderBy(x=>x.Key,StringComparer.Ordinal))&&

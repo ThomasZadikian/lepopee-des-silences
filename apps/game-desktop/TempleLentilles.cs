@@ -82,6 +82,7 @@ public partial class TempleLentilles : Node2D
                 foot=restored==NativePrologueTravel.LentillesFolieReturn&&NativeProfile.Inventory.LensRockMoved
                     ?FindFolieReturn():Grid.Recover(restored,entrance);
             }
+            ExplorationEnduranceGauge.Attach(this,()=>hero,()=>connected?NativeProfile.Inventory:null,()=>PuzzleFree&&!quickArts.BlocksMovement);
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
                 ()=>connected&&PuzzleFree&&!quickArts.BlocksMovement,SaveLens,live:connected,radarGrid:()=>Grid);
             Layout(0,0);
@@ -252,11 +253,11 @@ public partial class TempleLentilles : Node2D
             var keys=controls?ExplorationMovement.Direction():Vector2.Zero;
             if(keys!=Vector2.Zero)
             {
-                supplyChest?.Cancel();path.Clear();pendingPuzzle=null;foot=ExplorationMovement.Move(foot,keys,Speed*dt,Grid.Can);
+                supplyChest?.Cancel();path.Clear();pendingPuzzle=null;foot=ExplorationMovement.MovePlayer(foot,keys,Speed*dt,Grid.Can,connected?NativeProfile.Inventory:null,dt:dt);
             }
             else
             {
-                foot=ExplorationMovement.Follow(foot,path,Speed*dt,Grid.Can,out _);
+                foot=ExplorationMovement.FollowPlayer(foot,path,Speed*dt,Grid.Can,out _,connected?NativeProfile.Inventory:null,dt:dt);
             }
         }
         supplyChest?.Tick(dt);
@@ -358,8 +359,8 @@ public partial class TempleLentilles : Node2D
             NativeProfile.Inventory.IntroduceArtsFromStory();
             if(!art.Toggle()||NativeProfile.Inventory.Mana!=0||!art.Active)
                 throw new InvalidOperationException("Le Voile doit être utilisable sans aucun PM.");
-            art.Advance(4.99);
-            if(!art.Active||NativeProfile.Inventory.Mana!=0)throw new InvalidOperationException("Durée active de cinq secondes.");
+            art.Advance(9.99);
+            if(!art.Active||NativeProfile.Inventory.Mana!=0)throw new InvalidOperationException("Durée active de dix secondes.");
             art.Advance(.01);
             if(art.Active||art.Toggle())throw new InvalidOperationException("Fin du Voile et début de la recharge.");
             art.Advance(9.99);
@@ -386,13 +387,13 @@ public partial class TempleLentilles : Node2D
             NativeProfile.VeilCycle=new();
             var timer=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced);
             if(!timer.Toggle())throw new InvalidOperationException("Activation du Voile impossible.");
-            timer.Advance(6);
+            timer.Advance(11);
             var nextMap=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced);
             if(NativeProfile.Inventory.Mana!=NativeProfile.Inventory.MaxMana||nextMap.Active||nextMap.Toggle()||Math.Abs(nextMap.CooldownRemaining-9)>0.001)
                 throw new InvalidOperationException("Recharge commune à deux cartes, aucun coût, même au franchissement de la limite.");
             nextMap.Advance(9);
             if(!nextMap.Toggle())throw new InvalidOperationException("Le changement de carte ne bloque pas la recharge.");
-            GD.Print("EXPLORATION_ART_MANA_OK : Voile gratuit 5 s, recharge 10 s commune, 10/10/35, soin ciblé 100 PV, reprise des ressources.");
+            GD.Print("EXPLORATION_ART_MANA_OK : Voile gratuit 10 s, recharge 10 s commune, 10/10/35, soin ciblé 100 PV, reprise des ressources.");
 
         }
         finally{NativeProfile.Inventory=original;NativeProfile.VeilCycle=originalCycle;}

@@ -110,6 +110,15 @@ public partial class SideBattle
         buttons.Clear();actionCards.Clear();reading=null;shortcuts.Clear();dock=default;ResetItemPanel();
         if(HorizonModalControls())return;
         if(DreamControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
+        if(!Ended&&!IsClearing&&stage!=BattleStage.MinaDream&&phase=="ready")
+        {
+            var flee=HorizonLayout.FleeButton;
+            bool enabled=phase=="ready"&&!busy&&view.CanFlee&&Active?.Combatant.Side=="Player"&&panel is "" or "inspect";
+            var b=Btn("Fuir",()=>{if(view.CanFlee&&Active is {} hero)Submit(new("flee",hero.Combatant.Id));},flee.Position.X,flee.Position.Y,flee.Size.X,
+                enabled?null:"Disponible au tour d’un allié au rang arrière.",command:true);
+            b.Size=flee.Size;b.Icon=HorizonAtlasIcon("wings");b.ExpandIcon=true;b.AddThemeConstantOverride("icon_max_width",18);
+            if(enabled)shortcuts[Key.F]=b;
+        }
         if (phase=="turn") return;
         if (phase=="opening") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
         if (phase is "action" or "enemy-choice") return;
@@ -239,7 +248,6 @@ public partial class SideBattle
                     Add("Arts  ›", () => Browse("arts"), !view.ArtsIntroduced?NativeProfile.ArtsLockedReason:LessonLock("arts"));
                 Add("Objets  ›", () => Browse("items"), LessonLock("item"));
                 Add("Se déplacer", () => Browse("move"), LessonLock("move") ?? (a.LegalMoveRanks?.Count > 0 ? null : "Aucun rang"));
-                if (view.CanFlee) Add("Fuir", () => Submit(new("flee", id)), LessonLock("flee"));
                 Add("Attendre", () => Submit(new("pass", id)), LessonLock("pass"));
                 break;
         }
@@ -274,13 +282,13 @@ public partial class SideBattle
             var baseStyle=(StyleBoxFlat)b.GetThemeStylebox("normal");baseStyle.BgColor=new Color("111629c9");baseStyle.ContentMarginLeft=10;baseStyle.ContentMarginRight=8;
             if(mainPanel)
             {
-                var key=o.Label switch {"Attaque"=>Key.A,"Talents  ›"=>Key.T,"Arts  ›"=>Key.R,"Objets  ›"=>Key.O,"Se déplacer"=>Key.D,"Attendre"=>Key.P,"Fuir"=>Key.F,_=>Key.None};
+                var key=o.Label switch {"Attaque"=>Key.A,"Talents  ›"=>Key.T,"Arts  ›"=>Key.R,"Objets  ›"=>Key.O,"Se déplacer"=>Key.D,"Attendre"=>Key.P,_=>Key.None};
                 if(key!=Key.None)
                 {
                     shortcuts[key]=b;
                     var tag=new Label{Text=key.ToString(),Position=new Vector2(r.Size.X-23,(r.Size.Y-18)/2),Size=new Vector2(18,18),HorizontalAlignment=HorizontalAlignment.Center,MouseFilter=Control.MouseFilterEnum.Ignore};tag.AddThemeFontSizeOverride("font_size",10);tag.AddThemeColorOverride("font_color",HorizonLayout.Muted);b.AddChild(tag);
                 }
-                b.Icon=HorizonAtlasIcon(o.Label switch{"Attaque"=>"blade","Talents  ›"=>"spark","Arts  ›"=>"eye","Objets  ›"=>"book","Se déplacer"=>"shift","Attendre"=>"clock","Fuir"=>"wings",_=>"spark"});b.ExpandIcon=true;b.AddThemeConstantOverride("icon_max_width",19);
+                b.Icon=HorizonAtlasIcon(o.Label switch{"Attaque"=>"blade","Talents  ›"=>"spark","Arts  ›"=>"eye","Objets  ›"=>"book","Se déplacer"=>"shift","Attendre"=>"clock",_=>"spark"});b.ExpandIcon=true;b.AddThemeConstantOverride("icon_max_width",19);
             }
             if(panel=="arts"&&o.Reason==null)
             {

@@ -71,6 +71,15 @@ internal static class HealthGauge
         if(shield.Size.X>0)PanelAt(shield,GuardStyle());
     }
 
+    static StyleBoxFlat? enduranceTrack,enduranceFill;
+    internal static void PaintResource(CanvasItem canvas,Rect2 rect,float value,int maximum)
+    {
+        canvas.DrawStyleBox(enduranceTrack??=Surface(new Color("111117bb"),new Color("d9b36b")),rect);
+        float fraction=maximum<=0?0:Math.Clamp(value/maximum,0,1);
+        var fill=new Rect2(rect.Position+Vector2.One,new Vector2(Math.Max(0,rect.Size.X-2)*fraction,Math.Max(0,rect.Size.Y-2)));
+        if(fill.Size.X>0)canvas.DrawStyleBox(enduranceFill??=Surface(Green),fill);
+    }
+
     internal static void Verify()
     {
         var cases=new[]{(100,100,Green),(75,100,Green),(74,100,Yellow),(50,100,Yellow),

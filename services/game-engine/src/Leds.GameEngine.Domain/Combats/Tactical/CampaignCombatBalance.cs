@@ -16,6 +16,23 @@ public static class CampaignCombatBalance
     public static int BasicDamage(int attack,int defense)=>attack<=0?0:Math.Max(1,RoundCap(attack*(decimal)BasicDefenseStability/(BasicDefenseStability+Math.Max(0m,defense))));
     public static int RoundCap(decimal amount)=>(int)Math.Clamp(Math.Round(amount,MidpointRounding.AwayFromZero),0m,(decimal)int.MaxValue);
 
+    // The Porteur channels his spells through the stronger current attack stat.
+    // Basic attacks stay physical; pure healing retains its healing formula.
+    private static bool IsAdaptivePorteurSpell(Combatant actor,CombatantSkill skill)
+        => !TacticalBasicAttack.IsAnyBasicKey(skill.Key) && actor.Side==CombatantSide.Player
+            && actor.SourceDefinitionKey is "character.player.self" or "player.self" or "archetype.porteur";
+    public static bool UsesMagicForDamage(Combatant actor,CombatantSkill skill)
+        => IsAdaptivePorteurSpell(actor,skill) ? actor.EffectiveMagicAttack>actor.EffectiveAttackPower
+            : string.Equals(skill.Category,"Magic",StringComparison.OrdinalIgnoreCase);
+    public static CombatantSkill DamageForm(Combatant actor,CombatantSkill skill)
+    {
+        if(!IsAdaptivePorteurSpell(actor,skill))return skill;
+        var category=UsesMagicForDamage(actor,skill)?"Magic":"Physical";
+        return skill.Category==category?skill:skill.WithCategory(category);
+    }
+    public static int AttackStat(Combatant actor,CombatantSkill skill)=>UsesMagicForDamage(actor,skill)?actor.EffectiveMagicAttack:actor.EffectiveAttackPower;
+    public static int DefenseStat(Combatant actor,CombatantSkill skill,Combatant target)=>UsesMagicForDamage(actor,skill)?target.EffectiveMagicDefense:target.EffectiveDefense;
+
     public static int RarityBudget(string rarity)=>rarity.ToLowerInvariant() switch
     {
         "uncommon"=>800,"rare"=>950,"epic"=>1100,"legendary"=>1250,"chromatic"=>1500,_=>600
@@ -47,18 +64,18 @@ public static class CampaignCombatBalance
     {
         var (mana,power)=s.Key switch
         {
-            PorteurInnate.Key => (63,10),
-            PorteurFireTalents.Gerbes=>(75,8),PorteurFireTalents.Veille=>(90,0),
+            PorteurInnate.Key => (63,12),
+            PorteurFireTalents.Gerbes=>(75,10),PorteurFireTalents.Veille=>(90,0),
             PorteurEarthTalents.Wall=>(85,0),PorteurEarthTalents.Crust=>(63,0),
-            PorteurWindTalents.Slash=>(63,12),PorteurWindTalents.Haste=>(40,0),PorteurWindTalents.Tailwind=>(95,3),
-            SatyrTalents.ManaBreath=>(67,s.BasePower==10?10:8),
-            SatyrTalents.Burn=>(63,12),SatyrTalents.Lightning=>(63,12),SatyrTalents.Stalactite=>(67,16),
-            SatyrTalents.StalactiteFall=>(0,16),SatyrTalents.IceTerrain=>(50,0),SatyrTalents.FrostArmor=>(30,0),SatyrTalents.IceColossus=>(55,0),
-            MinaCombatKit.StandProud=>(57,12),MinaEarthTalents.Rengorgement=>(53,8),MinaEarthTalents.Strike=>(61,7),MinaEarthTalents.Golem=>(82,0),
-            MinaWindTalents.Whirlwind=>(s.Tags.Contains(MinaWindTalents.Wind(4))?77:65,s.Tags.Contains(MinaWindTalents.Wind(4))?4:8),
-            MinaDarkTalents.MarkSkill=>(90,2),MinaDarkTalents.VowsSkill=>(77,0),
-            HizumiLightTalents.Prayer=>(47,10),HizumiLightTalents.Halo=>(60,8),HizumiWaterTalents.Shield=>(35,12),
-            HizumiWaterTalents.Serenity=>(37,0),HizumiWaterTalents.Wave=>(68,8),
+            PorteurWindTalents.Slash=>(63,14),PorteurWindTalents.Haste=>(40,0),PorteurWindTalents.Tailwind=>(95,5),
+            SatyrTalents.ManaBreath=>(67,s.Tags.Any(t=>t==SatyrTalents.Fire(4)||t==SatyrTalents.Thunder(4)||t==SatyrTalents.Ice(4))?12:10),
+            SatyrTalents.Burn=>(63,14),SatyrTalents.Lightning=>(63,14),SatyrTalents.Stalactite=>(67,18),
+            SatyrTalents.StalactiteFall=>(0,18),SatyrTalents.IceTerrain=>(50,0),SatyrTalents.FrostArmor=>(30,0),SatyrTalents.IceColossus=>(55,0),
+            MinaCombatKit.StandProud=>(57,14),MinaEarthTalents.Rengorgement=>(53,10),MinaEarthTalents.Strike=>(61,9),MinaEarthTalents.Golem=>(82,0),
+            MinaWindTalents.Whirlwind=>(s.Tags.Contains(MinaWindTalents.Wind(4))?77:65,s.Tags.Contains(MinaWindTalents.Wind(4))?6:10),
+            MinaDarkTalents.MarkSkill=>(90,4),MinaDarkTalents.VowsSkill=>(77,0),
+            HizumiLightTalents.Prayer=>(47,12),HizumiLightTalents.Halo=>(60,10),HizumiWaterTalents.Shield=>(35,14),
+            HizumiWaterTalents.Serenity=>(37,0),HizumiWaterTalents.Wave=>(68,10),
             "skill.wolf.bite"=>(18,8),PrologueEnemySkills.Disappear=>(55,0),PrologueEnemySkills.Whisper=>(115,5),PrologueEnemySkills.FlameBreath=>(80,9),
             AnnexEnemySkills.Mend or AnnexEnemySkills.Paste or AnnexEnemySkills.Toxic=>(65,s.BasePower),
             AnnexEnemySkills.Shard=>(65,10),AnnexEnemySkills.Thread or AnnexEnemySkills.Silk or AnnexEnemySkills.Fork or AnnexEnemySkills.Gold=>(80,6),

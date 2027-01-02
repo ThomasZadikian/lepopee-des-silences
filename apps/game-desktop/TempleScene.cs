@@ -88,6 +88,7 @@ public partial class TempleScene : Node2D
             if (resume is {Scene:"temple"}) {Restore(resume);if(NativeProfile.Inventory.VisitTempleRoom("temple")){NativeProfile.Inventory.AnchorDiscovery(NativePrologueInventory.TempleExplorationQuest,_player);SaveCheckpoint();}}
             else SaveCheckpoint();
             StartTempleArrival(resume);
+            ExplorationEnduranceGauge.Attach(this,()=>_heroes[0],()=>NativeProfile.Inventory,()=>!TempleArrivalActive&&!_arrived&&!_notebook.IsOpen&&_panel==Target.None&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition&&!_hearthPlaced&&!quickTempleArts.BlocksMovement);
             WorldTimePresentation.Attach(this,_world,WorldTimePresentation.Exposure.Windowed,()=>_player,
                 ()=>!TempleArrivalActive&&!_arrived&&!_notebook.IsOpen&&_panel==Target.None&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition&&!_hearthPlaced&&!quickTempleArts.BlocksMovement,
                 SaveCheckpoint,()=>WorldTimePresentation.Lamps(_scenery),_scenery.SetNaturalLight,radarGrid:()=>Grid);
@@ -119,7 +120,7 @@ public partial class TempleScene : Node2D
                 _notebook.VerifyDiscoveries(true,true);
                 _notebook.VerifyCompanionNotes(true);
                 Require(NativeProfile.Inventory.CompanionsTutorialSeen,"tutoriel Compagnons non rejoué après retour");
-                GD.Print("PROLOGUE_BACKTRACK_OK : Galerie → Temple → Camp → Clairière → Camp → Temple, sauvegarde et inventaire inchangés.");
+                GD.Print("PROLOGUE_BACKTRACK_OK : Galerie → Temple → Camp → Clairière → Camp → Temple, sauvegarde et inventaire préservés, récupération de marche autorisée.");
                 GetTree().Quit();return;
             }
             if (args.Contains("--temple-smoke") || args.Contains("--prologue-smoke") || args.Contains("--desktop-flow-smoke"))
@@ -544,11 +545,11 @@ public partial class TempleScene : Node2D
             var keys = controls ? ExplorationMovement.Direction() : Vector2.Zero;
             if (keys != Vector2.Zero)
             {
-                Stop(); _player=ExplorationMovement.Move(_player,keys,dt*TravelSpeed,Grid.Can);
+                Stop(); _player=ExplorationMovement.MovePlayer(_player,keys,dt*TravelSpeed,Grid.Can,NativeProfile.Inventory,dt:dt);
             }
             else
             {
-                _player=ExplorationMovement.Follow(_player,_path,TravelSpeed*dt,Grid.Can,out _);
+                _player=ExplorationMovement.FollowPlayer(_player,_path,TravelSpeed*dt,Grid.Can,out _,NativeProfile.Inventory,dt:dt);
                 if (_path.Count == 0 && _pending != Target.None) Arrive();
             }
         }
@@ -764,7 +765,7 @@ public partial class TempleScene : Node2D
         expected.ReceivePriestessBlessing();
         expected.Collect(NativePrologueInventory.PencilSite);
         expected.Collect(NativePrologueInventory.BlueSite);
-        Require(camp!=null&&NativePrologueInventory.Equivalent(camp with{Experience=expected.Experience.Export(),TempleRooms=expected.Export().TempleRooms,Quests=expected.Export().Quests},temple with{TemplePresented=camp.TemplePresented,Pickups=temple.Pickups.Where(p=>p.Site!=NativePrologueInventory.PencilSite&&p.Site!=NativePrologueInventory.BlueSite).ToArray(),PriestessReceived=false,PriestessPending=false,PriestessInscriptionRead=false,CompanionConversations=camp.CompanionConversations,CompanionsTutorialSeen=camp.CompanionsTutorialSeen})&&
+        Require(camp!=null&&CampDomainProof.EquivalentAfterWalking(camp with{Experience=expected.Experience.Export(),TempleRooms=expected.Export().TempleRooms,Quests=expected.Export().Quests},temple with{TemplePresented=camp.TemplePresented,Pickups=temple.Pickups.Where(p=>p.Site!=NativePrologueInventory.PencilSite&&p.Site!=NativePrologueInventory.BlueSite).ToArray(),PriestessReceived=false,PriestessPending=false,PriestessInscriptionRead=false,CompanionConversations=camp.CompanionConversations,CompanionsTutorialSeen=camp.CompanionsTutorialSeen})&&
             temple.PriestessInscriptionRead&&temple.PriestessReceived&&temple.PriestessPending&&temple.CompanionsTutorialSeen&&
             NativeProfile.Inventory.KnowsConversation(NativeCompanionNotes.HearthSource),
             "conservation exacte du Camp et acquisition unique de la bénédiction dans le Temple");

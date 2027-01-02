@@ -7,6 +7,8 @@ internal sealed partial class NoOoluthLab : Node2D
 {
     readonly ExplorationCamera explorationCamera=new();
     readonly Action<int,Vector2> save;
+    readonly Func<NativePrologueInventory?>? movementInventory;
+    bool enduranceGaugeFree;
     readonly Action leave;
     readonly Action<string> interact;
     readonly Func<NoOoluthAstronomy.ForecastPeriod[]> forecasts;
@@ -128,8 +130,8 @@ internal sealed partial class NoOoluthLab : Node2D
         if(passage.To<0)leave();else Mount(passage.To,passage.Arrival);
     }
     record Target(string Key,string Hint,Vector2 At,Rect2 Hit,bool Npc);
-    public NoOoluthLab(Action<int,Vector2> save,Action leave,Action<string> interact,Func<NoOoluthAstronomy.ForecastPeriod[]> forecasts,bool reduced)
-    {this.save=save;this.leave=leave;this.interact=interact;this.forecasts=forecasts;this.reduced=reduced;}
+    public NoOoluthLab(Action<int,Vector2> save,Action leave,Action<string> interact,Func<NoOoluthAstronomy.ForecastPeriod[]> forecasts,bool reduced,Func<NativePrologueInventory?>? movementInventory=null)
+    {this.movementInventory=movementInventory;this.save=save;this.leave=leave;this.interact=interact;this.forecasts=forecasts;this.reduced=reduced;}
     static Vector2[] P(params float[] xy)=>Enumerable.Range(0,xy.Length/2).Select(i=>new Vector2(xy[i*2],xy[i*2+1])).ToArray();
     Polygon2D Cut(Vector2[] p,int z,int layer)
     {
@@ -191,6 +193,7 @@ internal sealed partial class NoOoluthLab : Node2D
         grid=NoOoluthLabLayout.Grid(floor,Pass);Foot=grid.Recover(at,at);
         if(!Pass(Foot))Foot=grid.Recover(NoOoluthLabLayout.Passages.First(p=>p.To==floor).Arrival,NoOoluthLabLayout.Entry);
         hero=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};ExplorationCharsets.Configure(hero);layers[8].AddChild(hero);
+        if(!HasNode("EnduranceHUD"))ExplorationEnduranceGauge.Attach(this,()=>hero,()=>movementInventory?.Invoke(),()=>enduranceGaugeFree);
         shadow=Glow(Foot,new(.19f,.065f),0,7,false);shadow.Modulate=new Color(0,0,0,.60f);
         particles=new Node2D{ZIndex=1600};layers[15].AddChild(particles);
         particles.Draw+=()=>{
@@ -314,13 +317,15 @@ internal sealed partial class NoOoluthLab : Node2D
             .Lerp(new Color(.45f,.52f,.75f),night*.52f);
         for(int i=0;i<glows.Count;i++)glows[i].Modulate=new Color(1,.48f,.13f,reduced?.13f:.13f+.035f*Mathf.Sin(elapsed*3+i*1.6f));
         particles.QueueRedraw();if(Floor==0)dialLayer.QueueRedraw();
+        enduranceGaugeFree=input&&briefing.Count==0;
         if(briefing.Count>0){explorationCamera.Suspend();Scale=Vector2.One;Position=Vector2.Zero;TickBriefing(dt);return;}
         Vector2 before=Foot;
         if(input)
         {
             var d=ExplorationMovement.Direction();
-            if(d!=Vector2.Zero){StopPath();Foot=ExplorationMovement.Move(Foot,d,145*dt,Pass);}
-            else Foot=ExplorationMovement.Follow(Foot,path,145*dt,Pass,out _);
+            var bag=movementInventory?.Invoke();var party=NativePrologueInventory.ForestExplorationParty(NativeProfile.NoOoluth.HizumiMissing);
+            if(d!=Vector2.Zero){StopPath();Foot=ExplorationMovement.MovePlayer(Foot,d,145*dt,Pass,bag,party,dt);}
+            else Foot=ExplorationMovement.FollowPlayer(Foot,path,145*dt,Pass,out _,bag,party,dt);
         }
         var delta=Foot-before;bool moved=delta.LengthSquared()>.001f;
         if(moved){stride+=delta.Length();row=NoOoluthResidentArt.Facing(delta.Normalized());flip=delta.X<0;save(Floor,Foot);}

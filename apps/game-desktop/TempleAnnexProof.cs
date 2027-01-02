@@ -72,7 +72,7 @@ public partial class TempleAnnexProof : Node
                 resumed.VerifyResumedAndReturn(saved);
                 await tree.ToSignal(tree,SceneTree.SignalName.SceneChanged);
                 if(Foot(tree.CurrentScene)!=l.Return||tree.CurrentScene?.SceneFilePath!=NativePrologueTravel.ScenePath(l.Parent)||
-                    !NativePrologueInventory.Equivalent(before,NativeProfile.Inventory.Export()))
+                    !CampDomainProof.EquivalentAfterWalking(before,NativeProfile.Inventory.Export()))
                     throw new Exception("Retour d'annexe incorrect ou progression modifiée : "+l.Id);
                 GD.Print("TEMPLE_ANNEX_ROUNDTRIP_OK : "+l.Id);
                 if(l.Parent=="faille")

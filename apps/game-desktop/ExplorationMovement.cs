@@ -37,6 +37,25 @@ internal static class ExplorationMovement
         }
         return foot;
     }
+    internal static Vector2 MovePlayer(Vector2 foot,Vector2 direction,float distance,Func<Vector2,bool> can,
+        NativePrologueInventory? inventory,IReadOnlyCollection<string>? party=null,float dt=0)
+    {
+        var plan=inventory?.PlanSprint(dt,distance,direction.LengthSquared()>.0001f,GameControls.SprintHeld());
+        var next=Move(foot,direction,plan?.Budget??distance,can);
+        float moved=next.DistanceTo(foot);
+        if(plan is {} frame)inventory!.CompleteSprint(frame,moved);
+        inventory?.RecoverWalking(moved,party);
+        return next;
+    }
+    internal static Vector2 FollowPlayer(Vector2 foot,Queue<Vector2> path,float budget,Func<Vector2,bool> can,out float travelled,
+        NativePrologueInventory? inventory,IReadOnlyCollection<string>? party=null,float dt=0)
+    {
+        var plan=inventory?.PlanSprint(dt,budget,path.Count>0,GameControls.SprintHeld());
+        var next=Follow(foot,path,plan?.Budget??budget,can,out travelled);
+        if(plan is {} frame)inventory!.CompleteSprint(frame,travelled);
+        inventory?.RecoverWalking(travelled,party);
+        return next;
+    }
     internal static bool Clear(Vector2 a,Vector2 b,Func<Vector2,bool> can,float subdivision=2f)
     {
         int n=Math.Max(1,Mathf.CeilToInt(a.DistanceTo(b)/subdivision));

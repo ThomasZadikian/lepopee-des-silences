@@ -6,6 +6,8 @@ internal sealed partial class NoOoluthHotel : Node2D
 {
     readonly ExplorationCamera explorationCamera=new();
     readonly Action<int,Vector2> save;
+    readonly Func<NativePrologueInventory?>? movementInventory;
+    bool enduranceGaugeFree;
     readonly Action leave;
     readonly Action<int> dialogue;
     sealed record Resident(int Id,int Floor,Vector2 Foot){internal string Name=>NoOoluthHotelConversations.Get(Id).Name;}
@@ -87,7 +89,7 @@ internal sealed partial class NoOoluthHotel : Node2D
             if(sprite.Modulate!=WindowTint(at,FurnitureBaseTint,.60f))throw new InvalidOperationException("Meuble non éclairé par les fenêtres.");
 
     }
-    internal NoOoluthHotel(Action<int,Vector2> save,Action leave,Action<int> dialogue,bool reduced,Func<NativePrologueInventory> bag,Action checkpoint,Action<int> currencySpeech){this.save=save;this.leave=leave;this.dialogue=dialogue;this.reduced=reduced;this.bag=bag;this.checkpoint=checkpoint;this.currencySpeech=currencySpeech;}
+    internal NoOoluthHotel(Action<int,Vector2> save,Action leave,Action<int> dialogue,bool reduced,Func<NativePrologueInventory> bag,Action checkpoint,Action<int> currencySpeech,Func<NativePrologueInventory?>? movementInventory=null){this.movementInventory=movementInventory;this.save=save;this.leave=leave;this.dialogue=dialogue;this.reduced=reduced;this.bag=bag;this.checkpoint=checkpoint;this.currencySpeech=currencySpeech;}
     static Vector2[] P(params float[] xy)=>Enumerable.Range(0,xy.Length/2).Select(i=>new Vector2(xy[i*2],xy[i*2+1])).ToArray();
     static Vector2[] R(float x,float y,float w,float h)=>P(x,y,x+w,y,x+w,y+h,x,y+h);
     internal void Mount(int floor,Vector2 foot)
@@ -138,6 +140,7 @@ internal sealed partial class NoOoluthHotel : Node2D
         foreach(var light in lights){var s=new Sprite2D{Texture=Radial(),Position=light,Scale=new Vector2(1.7f,.9f),ZIndex=1700,Material=new CanvasItemMaterial{BlendMode=CanvasItemMaterial.BlendModeEnum.Add},Modulate=new Color(1,.46f,.10f,.20f)};layers[14].AddChild(s);glow.Add(s);}
         heroShadow=new Sprite2D{Texture=Radial(),Scale=new Vector2(.23f,.08f),Modulate=new Color(0,0,0,.60f),ZIndex=0};layers[7].AddChild(heroShadow);
         hero=new Sprite2D{Centered=false,Texture=new AtlasTexture{Atlas=GD.Load<Texture2D>(ExplorationCharsets.WalkPath("porteur")),Region=new(0,0,128,128)}};ExplorationCharsets.Configure(hero);layers[8].AddChild(hero);
+        if(!HasNode("EnduranceHUD"))ExplorationEnduranceGauge.Attach(this,()=>hero,()=>movementInventory?.Invoke(),()=>enduranceGaugeFree);
         MountLoot();MountHotelPassages();save(Floor,Foot);RenderHero(false);RefreshWindowLighting();
     }
     Polygon2D Cut(Vector2[] p,int z,int layer)
@@ -154,6 +157,7 @@ internal sealed partial class NoOoluthHotel : Node2D
     }
     internal void Tick(float dt,NoOoluthWeather.Climate climate,bool input,float night=0,float dawn=0,float dusk=0)
     {
+        enduranceGaugeFree=input&&!Sleeping&&!CurrencyBusy;
         elapsed+=dt;gestureTime+=dt;LayoutHotelPassages(input);atmosphere.QueueRedraw();glass.SetShaderParameter("weather_kind",(int)climate);glass.SetShaderParameter("motion",reduced?0f:1f);glass.SetShaderParameter("clock",elapsed);glass.SetShaderParameter("night_amount",night);glass.SetShaderParameter("dawn",dawn);glass.SetShaderParameter("dusk",dusk);
         for(int i=0;i<glow.Count;i++){float k=reduced?.17f:.17f+.04f*Mathf.Sin(elapsed*2.7f+i*1.9f)+.025f*Mathf.Sin(elapsed*6.6f+i);glow[i].Modulate=new Color(1,.46f,.1f,k);}
         float lightning=reduced?0:Mathf.Max(0,1-Mathf.Abs(elapsed%8-3)*9);
@@ -174,7 +178,12 @@ internal sealed partial class NoOoluthHotel : Node2D
         RefreshWindowLighting();RenderCast();if(CurrencyBusy)input=false;
         var before=Foot;var d=input?ExplorationMovement.Direction():Vector2.Zero;
         if(d==Vector2.Zero)hold=false;
-        if(input&&!hold){if(d!=Vector2.Zero){path.Clear();pendingResident=null;pendingLoot=null;Foot=ExplorationMovement.Move(Foot,d,145*dt,grid.Can);}else Foot=ExplorationMovement.Follow(Foot,path,145*dt,grid.Can,out _);}
+        if(input&&!hold)
+        {
+            var bag=movementInventory?.Invoke();var party=NativePrologueInventory.ForestExplorationParty(NativeProfile.NoOoluth.HizumiMissing);
+            if(d!=Vector2.Zero){path.Clear();pendingResident=null;pendingLoot=null;Foot=ExplorationMovement.MovePlayer(Foot,d,145*dt,grid.Can,bag,party,dt);}
+            else Foot=ExplorationMovement.FollowPlayer(Foot,path,145*dt,grid.Can,out _,bag,party,dt);
+        }
         var moved=Foot-before;if(moved.LengthSquared()>.001f){stride+=moved.Length();row=new[]{0,1,2,4,3}[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(moved.X),moved.Y)*4/Mathf.Pi)];flip=moved.X<0;save(Floor,Foot);}
         RenderHero(moved.LengthSquared()>.001f);SetVeil(showingVeil);
         if(input)explorationCamera.Apply(this,GetViewportRect().Size,NoOoluthHotelLayout.Extent,Foot,dt,reduced,ExplorationCameraProfile.Close);

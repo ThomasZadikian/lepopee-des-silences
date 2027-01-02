@@ -76,6 +76,7 @@ public partial class TempleFern : Node2D
             ExplorationCharsets.Configure(hero);hero.Modulate=new(.76f,.83f,.91f);world.AddChild(hero);
             BuildUi();BuildFernStory();BuildFernFinds();
             MountFernAnnexPassages();
+            ExplorationEnduranceGauge.Attach(this,()=>hero,()=>connected?inventory:null,()=>CanExplore&&!arts.BlocksMovement);
             WorldTimePresentation.Attach(this,world,WorldTimePresentation.Exposure.None,()=>foot,
                 ()=>connected&&CanExplore&&!arts.BlocksMovement,Save,live:connected,radarGrid:()=>scenery.Grid);
             Layout(0,0);
@@ -238,11 +239,11 @@ public partial class TempleFern : Node2D
         var keys=controls&&CanExplore&&!arts.BlocksMovement?ExplorationMovement.Direction():Vector2.Zero;
         if(keys!=Vector2.Zero)
         {
-            StopFernMovement();foot=ExplorationMovement.Move(foot,keys,Speed*dt,scenery.Can);
+            StopFernMovement();foot=ExplorationMovement.MovePlayer(foot,keys,Speed*dt,scenery.Can,connected?inventory:null,dt:dt);
         }
         else if(CanExplore&&!arts.BlocksMovement)
         {
-            foot=ExplorationMovement.Follow(foot,path,Speed*dt,scenery.Can,out _);
+            foot=ExplorationMovement.FollowPlayer(foot,path,Speed*dt,scenery.Can,out _,connected?inventory:null,dt:dt);
         }
         var motion=foot-previous;distance+=motion.Length();Face(motion);
         if(pendingFind is { } found&&(!FindVisible(found)||arts.BlocksMovement))StopFernMovement();

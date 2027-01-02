@@ -83,6 +83,8 @@ internal static class BattleProjection
         ["training-fist"] = (1.34, 0.745762711864, 1.104, 1.03804347826),
         ["wolf"] = (1.34, 1.5, 1.104, 1.91 / 1.84)
     };
+    internal static float Aspect(string figure)=>(float)Art[figure].A;
+    internal static float ReferenceHeight(string figure)=>(float)Art[figure].H;
     private static readonly double[][] Rows = [[], [520], [427, 607], [410, 511, 612], [399, 472, 545, 618]];
     private static readonly int[] Solo = [544, 591, 510, 485], Enemy = [554, 473, 526], Shift = [0, -32, 12];
     static double Axis(int rank, double y, bool ally)
